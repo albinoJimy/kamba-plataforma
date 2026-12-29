@@ -15920,6 +15920,7 @@ MODULOS_DO_AGR_UNIT = (
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
     "test_consulta_da_encomenda",
+    "test_regras_sem_modelo",  # KAM-563
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.

@@ -431,8 +431,22 @@ def classify(deps: Dependencias):
             # no `intencao_sem_llm`.
             # KAM-426: a resposta a uma pergunta nossa nao precisa de modelo. O modo nao
             # serve compras, e sai a explicacao dele (`MSG_SEM_CATALOGO`), e nao o menu.
-            if not botao and respondeu_a_quantidade(deps, estado, texto):
-                return {"intent": "comprar"}
+            if not botao:
+                # KAM-563: as mesmas regras do modo normal, e pela mesma ordem, nas que levam a uma
+                # intencao de `SERVIDAS`. O «aceito» de um orcamento fechado ou em curso e `outro`: da o menu.
+                das_regras = intencao_por_regras(texto)
+                if aceitou_o_colega(estado, texto):
+                    return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+                if _quer_o_comprovativo(deps, texto, das_regras) or _e_de_um_pedido(
+                    deps, estado, texto, das_regras
+                ):
+                    return {"intent": "encomenda"}
+                if respondeu_a_quantidade(deps, estado, texto):
+                    return {"intent": "comprar"}
+                if das_regras is None and pediu_para_aceitar(texto):
+                    aceito = await _decidir_o_aceito(deps, estado)
+                    if aceito is not None and aceito["intent"] == "humano":
+                        return aceito
             return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
 
         # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
@@ -448,9 +462,7 @@ def classify(deps: Dependencias):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         intencao = intencao_por_regras(texto)
-        if deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and pede_o_comprovativo(texto):
-            # KAM-407: a consulta do pedido traz o botao do comprovativo. Um colega, uma compra ou uma
-            # pergunta sobre a loja na mesma mensagem vem primeiro.
+        if _quer_o_comprovativo(deps, texto, intencao):
             return {"intent": "encomenda"}
         if intencao is None and deps.jornada and e_saudacao(texto):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
@@ -460,22 +472,7 @@ def classify(deps: Dependencias):
             # KAM-387: a referencia de um artigo da loja e uma pesquisa, e nao vai ao modelo.
             return {"intent": "produto"}
         lido = com_codigos(deps, texto)
-        if (
-            (intencao in (None, "outro", "encomenda", "pagamento_estado")
-             or (intencao == "produto" and fala_de_pagar(texto)))
-            and not pediu_para_aceitar(texto)
-            and _pedido_por_escolher(deps, estado, texto)
-        ):
-            # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
-            # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
-            # «quero pagar o X» cai em `produto` pelas regras, e so com «pag…»
-            # se le como pagamento (achado 3); um «aceito» e do orcamento
-            # (achado 6).
-            return {"intent": "encomenda"}
-        if intencao in (None, "pagamento_estado", "produto") and da_o_numero_do_pedido(
-            estado, texto, intencao
-        ):
-            # KAM-426: o numero do pedido e a consulta dele, e nao vai ao modelo.
+        if _e_de_um_pedido(deps, estado, texto, intencao):
             return {"intent": "encomenda"}
         if intencao in (None, "produto", "preco_stock", "comprar") and (
             respondeu_a_quantidade(deps, estado, texto)
@@ -558,6 +555,36 @@ def classify(deps: Dependencias):
         return _com_motivo_de_humano({"intent": intencao or "outro"})
 
     return no
+
+
+def _quer_o_comprovativo(deps: Dependencias, texto: str, intencao: str | None) -> bool:
+    """KAM-407: a consulta do pedido traz o botao do comprovativo.
+
+    Um colega, uma compra ou uma pergunta sobre a loja na mesma mensagem vem primeiro.
+    """
+    return deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and pede_o_comprovativo(texto)
+
+
+def _e_de_um_pedido(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, intencao: str | None
+) -> bool:
+    """Se a mensagem da um pedido a consultar. Vale nos dois modos (KAM-563): nao precisa de modelo."""
+    if (
+        (intencao in (None, "outro", "encomenda", "pagamento_estado")
+         or (intencao == "produto" and fala_de_pagar(texto)))
+        and not pediu_para_aceitar(texto)
+        and _pedido_por_escolher(deps, estado, texto)
+    ):
+        # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
+        # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
+        # «quero pagar o X» cai em `produto` pelas regras, e so com «pag…»
+        # se le como pagamento (achado 3); um «aceito» e do orcamento
+        # (achado 6).
+        return True
+    # KAM-426: o numero do pedido e a consulta dele, e nao vai ao modelo.
+    return intencao in (None, "pagamento_estado", "produto") and da_o_numero_do_pedido(
+        estado, texto, intencao
+    )
 
 
 def _artigo_a_vista_de_uma_quantidade_antiga(
