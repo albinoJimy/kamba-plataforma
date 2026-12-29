@@ -204,6 +204,18 @@ diferencas:
     credor: KAM-564
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_COPIA_DOS_DADOS"
+      - "onboarding-lote:KAMBA_COPIA_DOS_DADOS"
+      - "onboarding-web:KAMBA_COPIA_DOS_DADOS"
+      - "worker-canal-consumidor:ONBOARDING_ORIGEM"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-576: a cópia dos dados que um cliente pede na conversa, por um endereço de cinco minutos. Falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção; conta com a identificação do cliente ligada.
+    credor: KAM-576
+  - eixo: variavel
+    nomes:
       - "onboarding-lote:KAMBA_APAGAR_A_PEDIDO"
     difere: valor diferente
     staging: "ligada"

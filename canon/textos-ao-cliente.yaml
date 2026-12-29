@@ -1502,6 +1502,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.por_apagar"
 
+  - id: vendedor_dados_copia
+    texto: "Aqui está a cópia dos dados que a loja tem sobre si: [endereço da cópia]\nO endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, escreva outra vez «cópia dos meus dados»."
+    accao_seguinte: "abrir o endereço, ou escrever outra vez «cópia dos meus dados»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.copia"
+
+  - id: vendedor_dados_por_copiar
+    texto: "Não consegui preparar a cópia dos seus dados agora. Peça-a outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "pedir outra vez, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.por_copiar"
+      - "packages/core-ts/src/resposta/copia.ts#TEXTO_SEM_COPIA"
+
   - id: vendedor_dados_fica
     texto: "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer."
     accao_seguinte: "dizer o que quer da loja"

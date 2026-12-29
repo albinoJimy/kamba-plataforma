@@ -45,8 +45,9 @@ import type {
 
 import type { RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
-import { CABECALHO_DO_LOTE, CAMINHO_DO_COMPROVATIVO, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
+import { CABECALHO_DO_LOTE, CAMINHO_DA_COPIA_INTERNA, CAMINHO_DO_COMPROVATIVO, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
 import { type LerComprovativo, TIPOS_DO_COMPROVATIVO } from "./lote/comprovativo.ts";
+import type { CopiaDosDados, LerCopia } from "./lote/copia_dos_dados.ts";
 import { EstadoDoEncerramentoError } from "./painel/rotas.ts";
 
 /** O tecto de cada pedido ao lote, em ms. ***Proposta***: uma operação é uma transacção curta. */
@@ -55,9 +56,9 @@ export const TECTO_DO_LOTE_MS = 5_000;
 /** O lote não respondeu, ou respondeu fora do contrato. Ver a nota do módulo. */
 export class LoteIndisponivelError extends Error {
   override readonly name = "LoteIndisponivelError";
-  readonly operacao: OperacaoDoGuia | "encerramento" | "comprovativo";
+  readonly operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia";
 
-  constructor(operacao: OperacaoDoGuia | "encerramento" | "comprovativo", motivo: string) {
+  constructor(operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia", motivo: string) {
     super(`o lote nao respondeu a ${operacao}: ${motivo}`);
     this.operacao = operacao;
   }
@@ -123,7 +124,19 @@ export class ClienteDoLote {
     }
   };
 
-  async #pedir(operacao: OperacaoDoGuia | "encerramento" | "comprovativo", caminho: string, corpo: Record<string, unknown>): Promise<Response> {
+  /** A cópia dos dados de quem tem esta chave (KAM-576). `null` se já não abre. */
+  readonly lerCopia: LerCopia = async (chave) => {
+    const r = await this.#pedir("copia", CAMINHO_DA_COPIA_INTERNA, { chave });
+    if (r.status === 404) return null;
+    if (r.status !== 200) throw new LoteIndisponivelError("copia", `http_${r.status}`);
+    try {
+      return (await r.json()) as CopiaDosDados;
+    } catch (erro) {
+      throw new LoteIndisponivelError("copia", erro instanceof Error ? erro.name : "desconhecido");
+    }
+  };
+
+  async #pedir(operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia", caminho: string, corpo: Record<string, unknown>): Promise<Response> {
     try {
       return await this.#buscar(`${this.#o.base}${caminho}`, {
         method: "POST",

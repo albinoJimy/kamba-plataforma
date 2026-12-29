@@ -232,6 +232,7 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
+import type { LerCopia } from "./copia_dos_dados.ts";
 import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
@@ -1636,6 +1637,8 @@ export async function arrancar(o: {
   readonly metricasDoSms?: MetricasDoSms;
   /** O ambiente do gate de go-live (KAM-442). Sem ele, `prod`. */
   readonly ambiente?: string | undefined;
+  /** A cópia dos dados de um cliente (KAM-576). Só com a flag. */
+  readonly copia?: LerCopia;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
   /** As portas dos documentos das lojas novas (KAM-531). Só com a flag, e com a rota interna. */
@@ -1686,6 +1689,7 @@ export async function arrancar(o: {
           ...(o.comprovativos === undefined
             ? {}
             : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),
+          ...(o.copia === undefined ? {} : { copia: o.copia }),
           ...(documentos === null ? {} : { documentos: documentos.documentos }),
           log: o.log,
         });

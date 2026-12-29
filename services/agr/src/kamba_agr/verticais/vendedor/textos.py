@@ -857,6 +857,16 @@ TEXTOS_DOS_DADOS: Final = {
         "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco. Pode também falar "
         "com um colega da loja."
     ),
+    # KAM-576. A marca troca-a o envio pelo endereco (`saida.MARCA_DA_COPIA`); sem ele, sai o `por_copiar`.
+    "copia": (
+        "Aqui está a cópia dos dados que a loja tem sobre si: [endereço da cópia]\n"
+        "O endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, "
+        "escreva outra vez «cópia dos meus dados»."
+    ),
+    "por_copiar": (
+        "Não consegui preparar a cópia dos seus dados agora. Peça-a outra vez daqui a pouco, ou fale com um "
+        "colega da loja."
+    ),
     "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
 }
 

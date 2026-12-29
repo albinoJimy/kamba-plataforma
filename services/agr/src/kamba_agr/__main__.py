@@ -454,6 +454,11 @@ VARIAVEL_DO_CARRINHO_GUARDADO = "KAMBA_CARRINHO_GUARDADO"
 #: variavel no COM, que guarda os dados. Desligada por omissao.
 VARIAVEL_DA_IDENTIFICACAO = "KAMBA_IDENTIFICACAO_DO_CLIENTE"
 
+#: KAM-576. O cliente pede a copia dos dados dele e recebe um endereco de cinco minutos: so `ligada` a liga, com a
+#: `VARIAVEL_DA_IDENTIFICACAO`. A mesma no `onboarding-web`, que serve a pagina, e no `onboarding-lote`, que a escreve; o
+#: `worker-canal` poe o endereco, com a `ONBOARDING_ORIGEM`.
+VARIAVEL_DA_COPIA = "KAMBA_COPIA_DOS_DADOS"
+
 #: KAM-458. O tradutor de escolhas do Vendedor: a resposta escrita volta a opcao que o cliente
 #: tem no ecra, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista. So
 #: `ligada` o liga, e so com a `VARIAVEL_DA_JORNADA`, que e quem mostra as listas.
@@ -1205,6 +1210,7 @@ def main() -> int:
             cliente_do_com,
             abrir_ligacao=ligar_para_accoes,
             aviso=lambda motivo: log.warn(outcome="dados_do_cliente", error_code=motivo),
+            com_copia=os.environ.get(VARIAVEL_DA_COPIA, "") == "ligada",
         )
         if cliente_do_com is not None
         and os.environ.get(VARIAVEL_DA_IDENTIFICACAO, "") == "ligada"

@@ -159,6 +159,7 @@ _DECLARADAS: Final = (
             "nome_recusa",
             "nif_recusa",
             "por_apagar",
+            "por_copiar",
             "pedido",
             "reembolso",
             "ja_pedido",

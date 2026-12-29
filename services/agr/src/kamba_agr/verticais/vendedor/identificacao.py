@@ -148,6 +148,15 @@ _PEDE_APAGAR: Final = re.compile(
     r" (?:(?:os|as|o|a|de) )?(?:todos? os |todas? as )?(?:meus?|minhas?) "
     r"(?:dados?|informac\w+|nome|numero|telefone|contactos?|email|nif|registos?|conversas?)\b"
 )
+_OS_MEUS_DADOS: Final = r"(?:todos? |todas? )?(?:(?:os|as) )?(?:meus|minhas) (?:dados|informacoes)(?: pessoais)?"
+#: KAM-576: «quero uma cópia dos meus dados», «que dados têm sobre mim?», «quero ver os meus dados pessoais».
+#: «Mandem os dados» sozinho nao e: pode ser a conta para pagar.
+_PEDE_A_COPIA: Final = re.compile(
+    rf"\b(?<!nao quero )(?:uma |a )?copia (?:de |d)?{_OS_MEUS_DADOS}\b"
+    r"|\b(?:que|quais(?: sao)?(?: os)?|os) (?:dados|informacoes) (?:pessoais )?(?:e )?(?:que )?(?:voces |a loja )?"
+    r"(?:tem|teem|guardam?|sabem?) (?:guardados? )?(?:sobre|de|acerca de) mim\b"
+    rf"|\b(?:ver|consultar|receber|descarregar|exportar|aceder a|acesso a)(?:o?s)? {_OS_MEUS_DADOS}\b"
+)
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|quero|pode|podem|claro|apag\w+|confirmo)(?:\W+(?:quero|pode|podem|apagar|apaguem|tudo|os dados|por favor|pfv|obrigad[oa]))*\W*$")
 _NAO: Final = re.compile(r"^\W*(?:nao|deixa(?: estar)?|esquece)(?:\W+(?:quero|apagar|apaguem|apague|obrigad[oa]|e preciso|por favor))*\W*$")
 
@@ -170,6 +179,16 @@ class Lida:
 def pede_apagar(texto: str) -> bool:
     """Se o cliente pediu, com todas as letras, para apagar os dados dele."""
     return bool(_PEDE_APAGAR.search(sem_acento_minusculo(texto)))
+
+
+def pede_a_copia(deps: Dependencias, texto: str) -> bool:
+    """Se o cliente pediu a copia dos dados dele, e ha quem a de. Quem pede para apagar nao pede a copia."""
+    return (
+        deps.dados_do_cliente is not None
+        and deps.dados_do_cliente.com_copia
+        and not pede_apagar(texto)
+        and bool(_PEDE_A_COPIA.search(sem_acento_minusculo(texto)))
+    )
 
 
 def _e_uma_ordem(texto: str) -> bool:
@@ -408,7 +427,7 @@ def so_dados(estado: Mapping[str, Any]) -> bool:
 def fala_dos_dados(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
     """Se o texto e nosso, diga o modelo de guarda o que disser."""
     return deps.dados_do_cliente is not None and (
-        pede_apagar(texto) or _responde_ao_apagar(estado, texto) is not None
+        pede_apagar(texto) or pede_a_copia(deps, texto) or _responde_ao_apagar(estado, texto) is not None
     )
 
 
@@ -450,6 +469,12 @@ async def no_classify(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str
         return None
     if any(pede_apagar(t) for t in textos):
         return {"intent": "outro", "apagar_dados": "perguntar", "identificacao": None}
+    if any(pede_a_copia(deps, t) for t in textos):
+        try:
+            await _chamar(deps, estado, "copiar")
+            return {"intent": "outro", "apagar_dados": "copia"}
+        except Exception:  # noqa: BLE001 — a porta ja o registou, e diz-se ao cliente
+            return {"intent": "outro", "apagar_dados": "por_copiar"}
     ditas = {r for t in textos if (r := _responde_ao_apagar(estado, t)) is not None}
     return await _apagar(deps, estado, ditas.pop()) if len(ditas) == 1 else None
 
@@ -504,7 +529,7 @@ def resposta_ao_apagar(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]]
         if any(not (pede_apagar(t) or _so_cortesia(t)) for t in _mensagens_deste_turno(estado)):
             pergunta = f"{TEXTOS_DOS_DADOS['outra_mensagem']}\n{pergunta}"
         return pergunta, (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS)
-    return TEXTOS_DOS_DADOS[desfecho], (BOTAO_HUMANO,) if desfecho == "por_apagar" else ()
+    return TEXTOS_DOS_DADOS[desfecho], (BOTAO_HUMANO,) if desfecho in ("por_apagar", "por_copiar") else ()
 
 
 # --------------------------------------------------------- o `confirm_gate`

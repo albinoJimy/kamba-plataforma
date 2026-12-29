@@ -41,6 +41,7 @@ import { eBaseOcupada, healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
+import { rotasDaCopia, type OpcoesDaCopia } from "./copia/rotas.ts";
 import { rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { rotasDosContratos, type OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
 import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
@@ -57,6 +58,7 @@ export function createApp(
   documentos?: OpcoesDosDocumentosDoDono,
   contratos?: OpcoesDosContratosDoDono,
   recuperacao?: OpcoesDaRecuperacao,
+  copia?: OpcoesDaCopia,
 ): Hono {
   const app = new Hono();
 
@@ -114,6 +116,8 @@ export function createApp(
     app.route("/", rotasDoPainel({ ...painel, casoDoRegisto: (cookie) => inscricao.registo.casoDaSessao(cookie), metricas: metricasDoPainel, log }));
   }
   // O dono que perdeu o telemóvel (KAM-556): sem sessão, e só com a troca montada.
+  // KAM-576: a cópia dos dados que um cliente pediu na conversa. Só com a flag, e sem sessão: a chave é do pedido.
+  if (copia !== undefined) app.route("/", rotasDaCopia({ ...copia, log }));
   if (recuperacao !== undefined) app.route("/", rotasDaRecuperacao({ ...recuperacao, log }));
 
   return app;

@@ -91,6 +91,7 @@ import {
   envioPeloSaida,
   moradaPelaIdentidade,
   nomePelaIdentidade,
+  origemDasPaginas,
   type ClienteDoCanal,
   type DesfechoDaResposta,
   type LerArte,
@@ -204,6 +205,8 @@ export interface PortasDoOutbound {
   readonly nome?: LerNome | undefined;
   /** A morada de entrega no mesmo resumo (KAM-398). */
   readonly morada?: LerMoradaDoResumo | undefined;
+  /** A origem das páginas públicas, para o endereço da cópia dos dados (KAM-576). */
+  readonly origem?: string | null | undefined;
   /**
    * O leitor da arte no STO (KAM-246). `null` só em `dev` sem armazenamento: uma
    * resposta com imagem recua então pela escada (`ArteSemLeitorError`), e o texto
@@ -249,6 +252,7 @@ export function efeitoDoConsumidor(consumer: string, portas: PortasDoOutbound): 
       destinatario: portas.destinatario,
       ...(portas.nome === undefined ? {} : { nome: portas.nome }),
       ...(portas.morada === undefined ? {} : { morada: portas.morada }),
+      ...(portas.origem === undefined ? {} : { origem: portas.origem }),
       ...(portas.log === undefined ? {} : { log: portas.log }),
       ...(portas.metricas === undefined ? {} : { metricas: portas.metricas }),
       ...(portas.metricasDosModos === undefined ? {} : { metricasDosModos: portas.metricasDosModos }),
@@ -270,6 +274,8 @@ export interface PortasDeProducao {
   readonly nome: LerNome;
   /** A morada de entrega no mesmo resumo (KAM-398). */
   readonly morada: LerMoradaDoResumo;
+  /** A origem das páginas públicas (KAM-576). `null` sem a variável: a cópia não se dá, e diz-se ao cliente. */
+  readonly origem: string | null;
   /** O leitor da arte (KAM-246). `null` só em `dev`, sem armazenamento configurado. */
   readonly arte: LerArte | null;
 }
@@ -366,6 +372,7 @@ export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeP
     }),
     nome: nomePelaIdentidade({ identidade, tomar: a.tomarIdentidade, devolver: a.devolverIdentidade, log }),
     morada: moradaPelaIdentidade({ identidade, tomar: a.tomarIdentidade, devolver: a.devolverIdentidade, log }),
+    origem: origemDasPaginas(a.env),
     arte,
   };
 }
@@ -460,6 +467,7 @@ async function principal(): Promise<void> {
     destinatario: producao?.destinatario ?? null,
     nome: producao?.nome,
     morada: producao?.morada,
+    origem: producao?.origem,
     arte: producao?.arte ?? null,
     tomar,
     devolver,

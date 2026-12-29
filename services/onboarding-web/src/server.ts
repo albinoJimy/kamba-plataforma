@@ -138,6 +138,7 @@ import type { OpcoesDaRecuperacao } from "./recuperar/rotas.ts";
 import type { OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
 import { ContratosDoDono } from "./contratos/servico.ts";
 import { ClienteDosDocumentos } from "./documentos/cliente.ts";
+import type { OpcoesDaCopia } from "./copia/rotas.ts";
 import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { documentosLigados, entregaFechada } from "./lote/documentos/configuracao.ts";
 import { ClienteDoLote, portasDoGuia } from "./guia_pelo_lote.ts";
@@ -166,6 +167,7 @@ import { socialPeloAgr } from "./painel/social.ts";
 import { ComprovativosNaBase } from "./painel/comprovativos.ts";
 import { contaBancariaPeloPool, type ContaBancariaDoPainel } from "./painel/conta_bancaria.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { copiaLigada } from "./lote/copia_dos_dados.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
 import { goLiveDoPainel, testeDaActivacao } from "./painel/teste.ts";
@@ -1100,6 +1102,12 @@ exigirComunicacaoLimpa(
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
+/** A cópia dos dados que um cliente pediu (KAM-576): só com a flag e com o lote, que é quem a escreve. */
+function montarCopia(): OpcoesDaCopia | undefined {
+  if (!copiaLigada(process.env) || clienteDoLote === null) return undefined;
+  return { ler: clienteDoLote.lerCopia, pepper, contadores, proxiesDeConfianca: proxiesDeConfianca() };
+}
+
 /** As rotas dos documentos, com o `clienteDosDocumentos` de cima. */
 function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
   if (clienteDosDocumentos === undefined) return undefined;
@@ -1148,7 +1156,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia, doNumeroNovo.troca), montarDocumentos(), contratosDoDono, doNumeroNovo.recuperacao);
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia, doNumeroNovo.troca), montarDocumentos(), contratosDoDono, doNumeroNovo.recuperacao, montarCopia());
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor
