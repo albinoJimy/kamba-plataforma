@@ -615,6 +615,24 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.toque_para_escolher"
 
+  # KAM-587: quando uma frase nao chega para decidir. *Proposta*, por ver pelo fundador antes de producao. Saem so com
+  # KAMBA_ESTADO_DA_CONVERSA ligada.
+  - id: vendedor_quer_esvaziar
+    texto: "Quer esvaziar o carrinho? Enquanto não escolher, fica como está."
+    accao_seguinte: "tocar em «Esvaziar carrinho» ou em «Ver o carrinho», ou responder sim ou não"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quer_esvaziar"
+  - id: vendedor_o_que_quer
+    texto: "Não percebi o que precisa. Escolha uma destas opções, ou escreva de outra maneira."
+    accao_seguinte: "tocar numa opção da mesma mensagem, ou escrever outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.o_que_quer"
+  - id: vendedor_prefere_um_colega
+    texto: "Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega» ou responder sim"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.um_colega"
+
   # KAM-409: a consulta das encomendas. Aprovados pelo fundador a 2026-12-24. Saem
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.

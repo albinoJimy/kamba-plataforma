@@ -2029,6 +2029,21 @@ As regras do `classify` nasceram para quem compra: «quero» é uma procura e «
 
 Um «já paguei» sem número, com um pedido fechado por prazo ao lado de um por pagar, pergunta qual e não declara nada. Só conta o que fechou depois de o outro nascer: quem fez um pedido novo já com o primeiro fechado fala do novo.
 
+### O modelo lê, e uma tabela decide o que a leitura pode mudar (KAM-587, atrás de `KAMBA_ESTADO_DA_CONVERSA`, desligada)
+
+O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar`, `passar`, `declarar`, `registar`) e cada fonte (`toque`, regra `clara`, regra `vaga`, `modelo`), em que pontos da conversa vale. O que não está lá é uma pergunta com botões, e o estado fica como estava.
+
+- **O modelo só mostra, ou abre um carrinho que ainda não existe.** Não larga, não junta a um carrinho aberto, não passa a conversa, não declara um pagamento e não regista um pedido.
+- **Vê o ponto da conversa em frases fixas** (`situacao`): se há carrinho, se falta pagar, o que a loja acabou de perguntar, se se fala de um pedido. Nunca vê nomes, valores nem números. Pode responder `nao_sei`, e então pergunta-se ao cliente.
+- **«Não quero esta cor» e «deixa estar» perguntam «Quer esvaziar o carrinho?»**. Num lote com uma compra a seguir, trocam o artigo se for o único.
+- **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra.
+- **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
+- **As três situações** (`sem_carrinho`, `por_confirmar`, `por_pagar`) lêem-se do carrinho e do `stage`, e não do passo do KAM-416, que uma pesquisa muda com o carrinho aberto. São provisórias, até haver o ponto da compra calculado pelo que falta no carrinho.
+- **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
+- **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
+
+O `test_conversas_geradas.py` corre conversas inteiras ao acaso, com um modelo que responde ao acaso e que falha, e confirma em cada passo que a conversa, o carrinho, o pedido e o pagamento concordam. `KAMBA_CONVERSAS=2000` corre mais.
+
 ### O que este ticket não liga
 
 **A porta `grafos` do `turno.py` ficou por ligar neste ticket**, porque as cinco
@@ -3222,3 +3237,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.96 | 2026-12-28 | KAM-564 | §7-C: a `tool_audit` com mais de 90 dias sai na purga diária, e só por ela |
 | 1.97 | 2026-12-29 | KAM-576 | §7-F: o pedido de apagar só se regista, e a cópia dos dados pede-se na conversa, atrás de flag desligada |
 | 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |
+| 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |

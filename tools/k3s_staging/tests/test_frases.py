@@ -35,7 +35,12 @@ class TestGuiao(unittest.TestCase):
 
 
 class TestVeredicto(unittest.TestCase):
-    def _medir(self, trocada: str = "") -> list[tuple[str, bool]]:
+    def _medir(self, trocada: str = "", flag: str = "", **respostas: str) -> list[tuple[str, bool]]:
+        do_estado = {
+            "nao quero esta cor": "Quer esvaziar o carrinho?",
+            "mano, chama ai um kota de carne e osso": "Prefere falar com um colega da loja?",
+            **{k.replace("_", " "): v for k, v in respostas.items()},
+        }
         emitidos: list[tuple[str, bool]] = []
 
         def exigir(rotulo: str, certo: bool, porque: str, **_: Any) -> None:
@@ -44,12 +49,14 @@ class TestVeredicto(unittest.TestCase):
                 raise Falhou(porque)
 
         def escrever(_cliente: Any, frase: str) -> dict[str, Any]:
-            esperada = next(e for f, e, _ in espaco["FRASES"] if f == frase)
+            esperada = next((e for f, e, _ in espaco["FRASES"] if f == frase), None)
+            if esperada is None:
+                return {"id": "r", "texto": do_estado.get(frase, "Carregador")}
             nome = "fora_de_ambito" if frase == trocada else esperada
             return {"id": "r", "texto": espaco["RESPOSTAS"][nome][0]}
 
         espaco: dict[str, Any] = {
-            "um": lambda _q: "agora", "TENANT": "t", "Cliente": mock.Mock, "exigir": exigir, "escrever": escrever,
+            "flag_do_pod": lambda _s, _n: flag, "um": lambda _q: "agora", "TENANT": "t", "Cliente": mock.Mock, "exigir": exigir, "escrever": escrever,
             "emitir": lambda rotulo, certo, **_: emitidos.append((rotulo, certo)),
             "sql": lambda _q: [["classify", "ok", "7", "900", "20", "0.001", "800"]],
             "time": mock.Mock(sleep=lambda _s: None, time=time.time),
@@ -64,11 +71,17 @@ class TestVeredicto(unittest.TestCase):
     def test_todas_certas_passa(self) -> None:
         emitidos = self._medir()
         self.assertTrue(all(certo for _, certo in emitidos))
-        self.assertEqual(emitidos[-1][0], "as frases todas")
+        self.assertEqual([r for r, _ in emitidos[-2:]], ["as frases todas", "o estado da conversa"])
+        self.assertIn(("o estado da conversa por medir", True), emitidos)
+
+    def test_com_a_flag_um_carrinho_esvaziado_por_uma_frase_vaga_falha(self) -> None:
+        """KAM-587."""
+        self.assertEqual(self._medir(flag="ligada")[-1], ("o estado da conversa", True))
+        self.assertEqual(self._medir(flag="ligada", ver_carrinho="O carrinho est\u00e1 vazio.")[-1], ("o estado da conversa", False))
 
     def test_uma_errada_falha_e_as_outras_medem_se_na_mesma(self) -> None:
         emitidos = self._medir("quero devolver")
-        self.assertEqual(sum(r == "frase" for r, _ in emitidos), len(self._medir()) - 2)
+        self.assertEqual(sum(r == "frase" for r, _ in emitidos), len(self._medir()) - 4)
         self.assertEqual(emitidos[-1], ("as frases todas", False))
 
     def test_cada_marca_e_de_um_texto_do_assistente(self) -> None:

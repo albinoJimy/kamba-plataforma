@@ -126,6 +126,16 @@ def _recorte_da_janela(estado: Mapping[str, Any]) -> dict[str, Any]:
     return {"messages": [RemoveMessage(id=i) for i in ids]} if ids else {}
 
 
+def _espera_por_um_carrinho_vencido(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """KAM-587: o relogio venceu o carrinho entre dois turnos, e o `stage` ainda dizia «por confirmar».
+
+    So muda o `stage`: o carrinho fica, porque e dele que saem o aviso de que venceu e a oferta de o recuperar.
+    """
+    carrinho = estado.get("cart")
+    vence = float(carrinho.get("expira_at") or 0) if isinstance(carrinho, Mapping) else 0.0
+    return estado.get("stage") == "awaiting_confirm" and vence <= deps.relogio()
+
+
 def ingest(deps: Dependencias):
     """Linha 1: a entrada do turno. Migra, reinicia e decide se o turno corre."""
 
@@ -152,6 +162,8 @@ def ingest(deps: Dependencias):
         # `or` e nao `is None`: um `stage` vazio ou fora dos valores conhecidos e
         # tao inutilizavel como a ausencia dele, e o `ESTAGIOS` e lista fechada.
         if estado.get("stage") not in ESTAGIOS:
+            delta["stage"] = ESTAGIO_INICIAL
+        elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):
             delta["stage"] = ESTAGIO_INICIAL
         if estado.get("input_kind") == "location" and not espera_localizacao(
             deps, estado, delta["turn_seq"]

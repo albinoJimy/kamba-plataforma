@@ -573,6 +573,10 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     # autoriza. *Proposta* ao fundador, a primeira ja lida por ele.
     "toque_para_pedir": "Para registar o pedido, toque numa destas opções.",
     "toque_para_escolher": "Para escolher, toque numa destas opções.",
+    # KAM-587. *Proposta* ao fundador. O carrinho e o pedido ficam como estao ate a resposta.
+    "quer_esvaziar": "Quer esvaziar o carrinho? Enquanto não escolher, fica como está.",
+    "o_que_quer": "Não percebi o que precisa. Escolha uma destas opções, ou escreva de outra maneira.",
+    "um_colega": "Prefere falar com um colega da loja?",
 }
 
 #: KAM-388, aprovados pelo fundador a 2026-12-25. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.

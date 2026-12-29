@@ -86,6 +86,19 @@ SISTEMA_DA_INTENCAO: Final = (
 )
 
 
+#: KAM-587. O que o modelo responde quando a frase nao chega para decidir. **Nao e uma intencao**: o
+#: `classify` pergunta ao cliente, e nada muda.
+NAO_SEI: Final = "nao_sei"
+
+#: KAM-587. Com o ponto da conversa a frente. As origens dos blocos sao as do `guardas/prompt.py`.
+SISTEMA_COM_O_PONTO: Final = (
+    f"{SISTEMA_DA_INTENCAO} O bloco com a origem ponto_da_conversa diz onde vai a conversa, e o da origem "
+    "mensagem_do_cliente e a mensagem a classificar. Le a mensagem como resposta ao que se estava a falar: "
+    "com um pedido em conversa, «ja saiu?» e encomenda, e nao um artigo. Se a mensagem puder querer dizer duas "
+    f"coisas, ou se nao der para saber, responde {NAO_SEI}: a loja pergunta ao cliente. Nunca adivinhes."
+)
+
+
 def interpretar(resposta: str) -> str | None:
     """A palavra do modelo, se for uma intencao que ele pode dar; senao `None`."""
     palavra = (resposta or "").strip().strip(".!\"'`").strip().lower()
@@ -112,14 +125,17 @@ class ClassificadorDeIntencao:
         # Sem o estado nao ha *tenant*: o `ClienteDeLlm` nao tem chave nem destino.
         raise TypeError("o ClassificadorDeIntencao chama-se pelo com_estado(texto, estado)")
 
-    def com_estado(self, texto: str, estado: Mapping[str, Any]) -> str | None:
-        """Levanta `ErroDeLlm` (incluindo a `FalhaDeMinimizacao`); o `classify` decide."""
+    def com_estado(self, texto: str, estado: Mapping[str, Any], ponto: str | None = None) -> str | None:
+        """Levanta `ErroDeLlm` (incluindo a `FalhaDeMinimizacao`); o `classify` decide.
+
+        `ponto` (KAM-587) sao as frases fixas do `passos.situacao`. Um `nao_sei` devolve `None`, como uma
+        palavra fora da lista: nos dois casos quem decide e o cliente.
+        """
+        dados = como_dados("mensagem_do_cliente", texto[: politica.COMPRIMENTO_MAXIMO])
+        if ponto is None:
+            return interpretar(self._perguntar(SISTEMA_DA_INTENCAO, dados, estado))
         return interpretar(
-            self._perguntar(
-                SISTEMA_DA_INTENCAO,
-                como_dados("mensagem_do_cliente", texto[: politica.COMPRIMENTO_MAXIMO]),
-                estado,
-            )
+            self._perguntar(SISTEMA_COM_O_PONTO, como_dados("ponto_da_conversa", ponto) + "\n" + dados, estado)
         )
 
     def _perguntar(self, pedido: str, dado: str, estado: Mapping[str, Any]) -> str:
