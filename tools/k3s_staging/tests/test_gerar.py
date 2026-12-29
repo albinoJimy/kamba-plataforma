@@ -71,13 +71,10 @@ class TestFonte(unittest.TestCase):
         """A dos Node le-se de `prod`, e a do `registo-pg` e a dos outros da imagem do AGR."""
         prod = fonte.entradas_de_prod(RAIZ)
         # KAM-428: os tres que so `staging` tinha arrancam em `prod` como os outros.
-        nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos")
+        nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos",
+                  "com-reembolsos", "gwy-canais", "alertas-sms")  # os tres ultimos desde o KAM-592
         self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
-        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "com-reembolsos", "gwy-canais", "alertas-sms"})
-        # KAM-404: so em `staging`, e da imagem do `com`, como o `com-pagamentos`.
-        self.assertEqual(fonte.ENTRADAS["com-reembolsos"], prod["com-pagamentos"])
-        self.assertEqual(fonte.ENTRADAS["gwy-canais"], prod["gwy"])  # KAM-515
-        self.assertEqual(fonte.ENTRADAS["alertas-sms"], prod["onboarding-web"])  # KAM-527
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg"})
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):
@@ -243,7 +240,7 @@ class TestGerar(unittest.TestCase):
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
 
     def test_so_quatro_se_sobrepoem_entre_os_de_uma_replica(self):
-        """KAM-459, KAM-490, KAM-521: o `com`, o `proxy-tls` e o `onboarding-web` nao param, nem o `gwy-canais` (KAM-515), so de `staging`."""
+        """KAM-459, KAM-490, KAM-521: o `com`, o `proxy-tls` e o `onboarding-web` nao param, nem o `gwy-canais` (KAM-515)."""
         for amb in (STAGING, PROD):
             trocas = {}
             for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
@@ -251,7 +248,7 @@ class TestGerar(unittest.TestCase):
                     if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
                         trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
             with self.subTest(amb.nome):
-                for nome in ("com", "onboarding-web", "proxy-tls", *(("gwy-canais",) if amb is STAGING else ())):
+                for nome in ("com", "onboarding-web", "proxy-tls", "gwy-canais"):
                     self.assertEqual(
                         trocas.pop(nome), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
                     )

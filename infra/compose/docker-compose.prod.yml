@@ -2156,7 +2156,7 @@ services:
       - reserved_connections=2
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
-      - max_connections=460
+      - max_connections=480
       # KAM-575: o arquivo continuo, igual ao `infra/backup/postgres-arquivo.conf`. O comando so pousa o
       # segmento em `/arquivo`, de onde o `copia-base` o leva; sem destino escolhido devolve logo.
       - -c
