@@ -22,7 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "alertas-sms"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL || :\nIFS= read -r KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS < /run/kamba/valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}\"\nKAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS=\"${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}\"\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL || :\n[ ! -r /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR ] || IFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS < /run/kamba/valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}\"\nKAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS=\"${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}\"\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -152,5 +152,11 @@ items:
                         - key: "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
                           path: "valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
                       name: "kamba-staging-valores"
+                  - secret:
+                      items:
+                        - key: "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+                      name: "kamba-staging-valores-trocas"
+                      optional: true
                   - configMap:
                       name: "lancador"

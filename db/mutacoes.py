@@ -284,6 +284,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
@@ -298,6 +299,10 @@ IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 LOTE_APAGAR = 'services/onboarding-web/src/lote/apagamentos.ts'
 LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
 LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
+PASSAR_CHAVES = 'services/onboarding-web/src/passar_chaves.ts'
+PASSAR_GUARDADOS = 'packages/core-ts/src/keyring/guardados.ts'
+PASSAR_CONTACTOS = 'packages/core-ts/src/identity/contactos.ts'
+PASSAR_CONSULTAS = 'packages/core-ts/src/identity/consultas.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
 RET_POLITICA = "libs/py-core/src/kamba_core/retencao/politica.py"
@@ -8762,6 +8767,14 @@ MUTACOES = [
      """?.["minha"] !== true) return "em_conversa";""",
      """?.["minha"] === null) return "em_conversa";""",
      "tests_lote"),
+    ('apagamento a pedido: o pedido so se escreve fora quando se apaga', LOTE_APAGAR,
+     "if (p.fora !== null && d.aplicados.size === 0 && !this.#escritosFora.has(d.dsarId)) {",
+     "if (p.fora !== null && d.aplicados.size > 0 && !this.#escritosFora.has(d.dsarId)) {",
+     "tests_lote"),
+    ('depois de repor uma copia: repetir faz pedidos para fichas ja apagadas', LOTE_REAPLICAR,
+     "AND c.merged_into IS NULL AND c.erased_at IS NULL)",
+     ")",
+     "tests_lote"),
     ('depois de repor uma copia: so se repoe a ficha do pedido', LOTE_REAPLICAR,
      "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
      "for (const ficha of [a.contactId]) {",
@@ -8802,6 +8815,46 @@ MUTACOES = [
      " AND tipo = 'exportacao'\n            AND (estado <> 'concluido' OR recebido_at > now() - interval '1 hour')",
      " AND tipo = 'exportacao'",
      SAIDA),
+    # KAM-577. Quem as mata: `tests_lote/test_passar_chaves.py`, com o comando e os papeis verdadeiros.
+    ('passar chaves: uma chave destruida volta a ter embrulho', PASSAR_CONSULTAS,
+     '"WHERE tenant_id = $1 AND dek_id = $2 AND destroyed_at IS NULL AND wrapped_dek = $5";',
+     '"WHERE tenant_id = $1 AND dek_id = $2 AND ($5::bytea IS NOT NULL)";',
+     "tests_lote"),
+    ('passar chaves: o que nenhuma chave abre deixa de se contar', PASSAR_CONTACTOS,
+     "              fechadas.push(dekId);\n",
+     "",
+     "tests_lote"),
+    ('passar chaves: um numero gravado a meio perde-se', PASSAR_GUARDADOS,
+     "   WHERE id = $1::uuid AND endereco_enc = $2\n",
+     "   WHERE id = $1::uuid AND $2::bytea IS NOT NULL\n",
+     "tests_lote"),
+    ('passar chaves: contar ja escreve', PASSAR_GUARDADOS,
+     "if (!o.soContar && kidGuardado(linha.cifra) !== o.kid)",
+     "if (kidGuardado(linha.cifra) !== o.kid)",
+     "tests_lote"),
+    ('passar chaves: o numero da troca de telefone fica para tras', PASSAR_GUARDADOS,
+     """  coluna("owner_phone_changes", "change_id", "telefone_enc"),\n""",
+     "",
+     "tests_lote"),
+    ('passar chaves: as lojas por aprovar ficam de fora', PASSAR_CHAVES,
+     " UNION SELECT tenant_id FROM platform.onboarding_case",
+     "",
+     "tests_lote"),
+    ('passar chaves: com o papel errado le zero e diz que acabou', PASSAR_CHAVES,
+     'if (rows[0]?.papel !== papel) throw new FaltaError("papel_errado");',
+     "",
+     "tests_lote"),
+    ('passar chaves: uma lista de lojas cortada passa por inteira', PASSAR_CHAVES,
+     "if (total !== lojas.length)",
+     "if (total === null)",
+     "tests_lote"),
+    ('passar chaves: a versao antiga da pesquisa sai com contactos por passar', PASSAR_CHAVES,
+     "if (!o.soContar && total.porPassar === 0) await",
+     "if (!o.soContar) await",
+     "tests_lote"),
+    ('revisao 0205: o painel passa a mudar de quem e a troca', REV_PASSAR,
+     'op.execute(f"GRANT UPDATE (telefone_enc) ON {TROCAS} TO kamba_app")',
+     'op.execute(f"GRANT UPDATE (telefone_enc, contact_id) ON {TROCAS} TO kamba_app")'),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -8934,7 +8987,7 @@ MUTACOES = [
     # Um hold que nao se levanta e uma retencao para sempre. Quem a mata e o
     # `test_o_dominio_do_check_e_o_desta_bateria` do `test_auditoria.py`.
     ('particoes: a particao nova nasce sem FORCE', PARTICOES,
-     '            cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
+     '    cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
      ''),
     # A RLS do pai nao cobre quem le a particao directamente (KAM-005); sem
     # `FORCE`, o dono le-a toda. Quem a mata e o

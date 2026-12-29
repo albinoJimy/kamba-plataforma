@@ -1,9 +1,7 @@
 # Runbook — rotação de chaves do *gateway* de LLM
 
-**Esboço** (KAM-030, DoD «runbook de rotação esboçado»). Não é procedimento
-ratificado: o *deploy* é o KAM-078 e o cofre em produção é o OpenBao (KAM-010),
-e nenhum dos dois existe. O que está aqui é o que se consegue escrever hoje, com
-os passos que dependem de infra-estrutura marcados.
+**Proposta** (KAM-030), com os comandos do k3s desde o KAM-577. O proxy lê as chaves ao arrancar: mudar no cofre não chega. O
+comando `trocar` e o que se faz em produção estão no [`RB-K07`](RB-K07-rotacao-de-segredos.md) §3.0.
 
 | Segredo | `ops/secrets-inventory.yaml` | Rotação | Gatilho |
 |---|---|---|---|
@@ -23,25 +21,21 @@ Quem a tem cria chaves virtuais, lê orçamentos e vê os *spend logs* de todos 
 *tenants*. É o segredo mais sensível do componente que o `E4` chama «o de maior
 superfície de ataque do stack».
 
+**Não tem anel:** o proxy aceita uma só. Em `staging` os passos 1 a 3 são o `trocar` do RB-K07 §3.0.
+
 1. Gerar um valor novo (32 octetos aleatórios, prefixo `sk-`).
-2. Escrever no cofre em `litellm_master_key`, **sem apagar o anterior**: o
-   `EnvSecretProvider` do KAM-010 lê o anel por `_ANTERIOR`, e a janela de
-   `TTL_ULTIMO_VALOR_S` (15 min) cobre a indisponibilidade mas **não** a
-   revogação — um `SecretAusenteError` propaga-se sempre.
-3. Reiniciar o proxy (`LITELLM_MASTER_KEY` vem do ambiente, e o compose
-   recusa-se a arrancar sem ela).
+2. Escrever no cofre em `litellm_master_key`, com o anterior guardado à parte.
+3. Reiniciar o proxy: `kubectl -n <espaço> rollout restart deployment/litellm`, e esperar por ele.
 4. Confirmar com `python infra/llm/chaves.py orcamentos`: ele usa a *master key*
    e devolve 0 ou 1; um erro de credencial aparece como
    `/key/list respondeu 401`.
-5. Só depois apagar o valor anterior.
+5. Provar que a anterior é recusada: um `/key/list` com ela responde 401.
 
 **As chaves virtuais sobrevivem à rotação da *master key*** — vivem na base de
 dados do proxy e não são derivadas dela. Não há que reprovisionar nada.
 
-**Em falta (KAM-078):** reiniciar o proxy sem janela de indisponibilidade. Hoje
-o passo 3 interrompe as chamadas a modelos durante o reinício, e o AGR degrada —
-excepto que a degradação é o KAM-037 e também não existe, pelo que os turnos
-falham e os *jobs* voltam à fila. Não é perda de mensagens; é latência.
+**Há corte.** O proxy tem uma réplica, e enquanto reinicia o assistente responde pelo modo de recurso (KAM-563). Quanto dura
+depende do arranque dele, que se mede em cada instalação de `staging`.
 
 ---
 
@@ -53,11 +47,11 @@ variável é derivado e não escrito:
 `KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic`.
 
 1. Emitir a chave nova **na consola do fornecedor**, sem revogar a antiga.
-2. Escrever no cofre e reiniciar o proxy. Em `prod`, antes de reiniciar, reescrever
-   o ficheiro de segredos dos serviços (KAM-260, ADR-L002 §8, *proposta*):
-   `cd tools && doppler run -- python -m compose_prod --root .. segredos --destino /run/kamba/segredos`,
-   e só depois `docker compose restart litellm`. Sem isso o proxy volta a arrancar
-   com a chave antiga, e o passo 4 põe os *aliases* a falhar.
+2. Escrever no cofre, levar o valor ao servidor e reiniciar o proxy. Em `staging`:
+   `python -m k3s_staging … segredos --doppler --so KAMBA_SECRET_LLM_PROVIDER_KEY__<fornecedor>`, e depois
+   `kubectl -n kamba-staging rollout restart deployment/litellm`. Em produção: o `valores-de-prod`
+   ([`instalar-producao.md`](instalar-producao.md) §2 e §5). Sem o valor no servidor o proxy volta a arrancar com a chave antiga,
+   e o passo 4 põe os *aliases* a falhar.
 3. Fazer uma chamada de ensaio pelo alias afectado, em `staging`, com dados
    sintéticos.
 4. Revogar a antiga na consola do fornecedor.
@@ -157,7 +151,7 @@ NÃO VERIFICADO. A fonte é o `E4` §2.7, que herda o seu estado: a licença é
 | Apagar uma chave virtual (`/key/delete`) | MIT, por inferência | **CONFIRMADO** contra a imagem fixada, com base: 200, e a chave deixa de autenticar; 404 numa repetição (`../evidencia/KAM-233.md` §3). O `chaves.py revogar` usa-o, e o KAM-247 mediu-o contra o proxy com a `kamba_litellm` (`../evidencia/KAM-247.md` §3) | §3, «rodar o valor» |
 | Orçamentos e *rate limits* por chave | MIT | CONFIRMADO em resumo | §3 (corte por `max_budget: 0`) |
 | **Rotação automática de chaves** (*key rotation*) | Enterprise | CONFIRMADO em resumo | **manual**: §1, §2 e §3 |
-| ***Secret managers*** (ler as chaves de fornecedor de um cofre) | Enterprise | CONFIRMADO em resumo | **manual**: o valor entra por variável de ambiente no arranque (`ADR-L002`) e muda recriando o contentor |
+| ***Secret managers*** (ler as chaves de fornecedor de um cofre) | Enterprise | CONFIRMADO em resumo | **manual**: o valor lê-se no arranque (`ADR-L002`) e muda reiniciando o proxy |
 | ***Audit logs*** do proxy | Enterprise | CONFIRMADO em resumo | **manual**: o `Rotador` do `packages/core-ts/src/keyring/` aceita as três famílias, incluindo as por instância (`litellm_virtual_key/<tenant_id>`), e grava identificador e hora, nunca o valor — mas nenhum processo o corre, e o registo no `audit_log` é a caixa devolvida do critério 7 do KAM-072 |
 
 **Os passos manuais, com dono e data.** O dono é o `owner` das três entradas no

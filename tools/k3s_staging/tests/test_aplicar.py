@@ -16,6 +16,7 @@ from unittest import mock
 
 from compose_prod import envoy
 from k3s_staging import aplicar, cli, fonte, gerar, lint, valores
+from k3s_staging.ambiente import STAGING
 
 RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
@@ -259,8 +260,12 @@ class TestAplicar(Ensaio):
                 if "configMap" in v:
                     self.assertIn(v["configMap"]["name"], mapas)
                 for f in v.get("projected", {}).get("sources", []):
-                    # O Secret dos valores e o unico que o comando nao escreve: escreve-o o `segredos`.
-                    self.assertIn(f.get("secret", f.get("configMap"))["name"], segredos | mapas | {valores.SEGREDO})
+                    # O Secret dos valores escreve-o o `segredos`; o das trocas so existe a meio de uma (KAM-577).
+                    origem = f.get("secret", f.get("configMap"))
+                    if origem["name"] == STAGING.segredo_das_trocas:
+                        self.assertIs(origem.get("optional"), True, nome)
+                        continue
+                    self.assertIn(origem["name"], segredos | mapas | {valores.SEGREDO})
 
     def test_cada_ficheiro_montado_esta_no_seu_mapa(self):
         mapas = aplicar.configuracoes(RAIZ, SERVICOS)
@@ -323,7 +328,7 @@ class TestAplicar(Ensaio):
         self.assertIn("gwy-segredos", moldes)
         for nome, texto in moldes.items():
             for linha in texto.splitlines():
-                if linha.startswith(("#", "IFS= read", "unset ")):
+                if linha.startswith(("#", "IFS= read", "[ ! -r ", "unset ")):
                     continue
                 with self.subTest(nome, linha=linha):
                     self.assertRegex(linha, r'^[A-Za-z_][A-Za-z0-9_]*=".*"$')

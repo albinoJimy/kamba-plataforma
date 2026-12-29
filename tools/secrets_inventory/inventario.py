@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .canon import componentes_do_doc_00, normalizar, segredos_do_doc_08
@@ -63,7 +64,7 @@ CAMPOS_OBRIGATORIOS = (
     "kid",
 )
 
-CAMPOS_CONHECIDOS = frozenset(CAMPOS_OBRIGATORIOS) | {"nota", "introduzido_por"}
+CAMPOS_CONHECIDOS = frozenset(CAMPOS_OBRIGATORIOS) | {"nota", "introduzido_por", "procedimento"}
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ class Segredo:
     anel: bool
     kid: bool
     nota: str | None = None
+    procedimento: str | None = None
 
 
 @dataclass
@@ -229,6 +231,7 @@ def validar(bruto: dict[str, object], componentes: set[str]) -> tuple[Inventario
                 anel=bool(crua.get("anel")),
                 kid=bool(crua.get("kid")),
                 nota=nota if isinstance(nota, str) else None,
+                procedimento=crua["procedimento"] if isinstance(crua.get("procedimento"), str) else None,
             )
         )
 
@@ -277,6 +280,34 @@ def cobertura(raiz: Path, inventario: Inventario) -> tuple[list[str], list[str]]
     cobertas = [linha for linha in linhas if normalizar(linha) in reclamadas]
     em_falta = [linha for linha in linhas if normalizar(linha) not in reclamadas]
     return cobertas, em_falta
+
+
+RB_K07 = "docs/runbooks/RB-K07-rotacao-de-segredos.md"
+_SECCAO = re.compile(r"^### (3\.\d+) .*$", re.MULTILINE)
+
+
+def procedimentos(raiz: Path, inventario: Inventario) -> list[str]:
+    """Os erros de cada entrada sem procedimento, ou cujo procedimento nao fala dela (KAM-577).
+
+    O nome tem de estar na seccao, entre plicas e por inteiro, ou por um padrao (`db_*_password`): uma entrada nova que
+    aponte para uma seccao qualquer nao passa.
+    """
+    texto = (raiz / RB_K07).read_text(encoding="utf-8")
+    inicios = list(_SECCAO.finditer(texto))
+    seccoes = {}
+    for i, m in enumerate(inicios):
+        resto = texto[m.start():inicios[i + 1].start() if i + 1 < len(inicios) else len(texto)]
+        seccoes[f"RB-K07 §{m[1]}"] = re.split(r"^## ", resto, maxsplit=1, flags=re.MULTILINE)[0]
+    erros = []
+    for segredo in inventario.segredos:
+        seccao = seccoes.get(segredo.procedimento or "")
+        if segredo.procedimento is None:
+            erros.append(f"{segredo.id}: sem `procedimento` de troca")
+        elif seccao is None:
+            erros.append(f"{segredo.id}: `{segredo.procedimento}` nao e uma seccao do {RB_K07}")
+        elif not any(fnmatchcase(segredo.id, nome) for nome in re.findall(r"`([a-z0-9_*]+)`", seccao)):
+            erros.append(f"{segredo.id}: o `{segredo.procedimento}` nao fala dele")
+    return erros
 
 
 def orfas(raiz: Path, inventario: Inventario) -> list[Segredo]:

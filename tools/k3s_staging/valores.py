@@ -182,6 +182,8 @@ class Classificacao:
         self.base: dict[str, tuple[str, str]] = {}
         #: Os do cofre sem os quais algum servico ou passo nao arranca (KAM-574). So em `prod`.
         self.obrigatorios: set[str] = set(configuracao.obrigatorios)
+        #: KAM-577: as chaves anteriores que algum servico le, fora da `base` porque o `segredos` nao as escreve.
+        self.anteriores: set[str] = set()
         for servico in servicos.values():
             for chave, modelo in _do_molde(servico):
                 for achado in _INTERPOLACAO.finditer(modelo):
@@ -213,6 +215,8 @@ class Classificacao:
         if (
             not exigida and nome not in c.terceiros and nome not in c.cifrados and nome not in c.do_no
         ):
+            if c.ambiente.vem_das_trocas(nome):
+                self.anteriores.add(nome)
             return
         composto = compostos(nome)
         if composto is not None:
@@ -265,7 +269,7 @@ def _converter(modelo: str, classificacao: Classificacao, exigida: bool, lidos: 
         if nome in c.valores:
             partes.append(_aspas(c.valores[nome]))
             continue
-        if nome in classificacao.base:
+        if nome in classificacao.base or nome in classificacao.anteriores:
             lidos.add(nome)
         if (op.endswith("?") or exigida) and (nome in classificacao.base or compostos(nome) is not None):
             # A mensagem do compose nao vai: o `sh` ja diz o nome que falta.
@@ -304,7 +308,9 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
         "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.",
         f"# Os valores leem-se de {PASTA}, um ficheiro por chave, do Secret `{c.ambiente.segredo}`.",
     ]
-    leituras = [f"IFS= read -r {n} < {PASTA}/{n} || :" for n in sorted(lidos)]
+    # Uma chave anterior so existe a meio de uma troca (KAM-577): sem ficheiro, fica por definir.
+    leituras = [("[ ! -r %s ] || " % f"{PASTA}/{n}" if c.ambiente.vem_das_trocas(n) else "")
+                + f"IFS= read -r {n} < {PASTA}/{n} || :" for n in sorted(lidos)]
     sobra = sorted((lidos | set(montados)) - set(servico.do_deploy))
     fecho = [f"unset {' '.join(sobra)}"] if sobra else []
     linhas = [*cabeca, *leituras, *(f'{n}="{t}"' for n, t in montados.items()), *corpo, *fecho]
@@ -391,8 +397,9 @@ lido = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "secret", ESPEC
                "--ignore-not-found", "-o", "json")
 if lido.returncode != 0:
     sair(1, "o Secret nao se leu")
-actuais = {}
+actuais, versao_lida = {}, None
 if lido.stdout.strip():
+    versao_lida = json.loads(lido.stdout).get("metadata", {}).get("resourceVersion")
     for chave, valor in (json.loads(lido.stdout).get("data") or {}).items():
         actuais[chave] = base64.b64decode(valor).decode()
 
@@ -504,12 +511,17 @@ so = ESPEC["so"]
 if so:
     if not actuais:
         sair(2, "com `--so`, o Secret tem de existir ja")
-    em_falta = [n for n in so if not os.environ.get(n, "").strip()]
+    de = {n: ESPEC["cifrados"].get(n, {}).get("de", n) for n in so}
+    em_falta = [de[n] for n in so if not os.environ.get(de[n], "").strip()]
     if em_falta:
         sair(2, "nao vieram do ambiente do no: " + ", ".join(em_falta))
     valores = dict(actuais)
     for nome in so:
-        valores[nome] = os.environ[nome]
+        if nome in ESPEC["cifrados"]:
+            valores[nome], feito = cifrar(ESPEC["cifrados"][nome], actuais.get(nome, ""))
+            (cifrados if feito in ("cifrado", "mantido") else por_cifrar).append("%s: %s" % (nome, feito))
+        else:
+            valores[nome] = os.environ[nome]
     contas["mantidas"] = len(set(actuais) - set(so))
     por_preencher = sorted(n for n in valores if not valores[n])
     print("segredos: mudam: " + (", ".join(n for n in so if actuais.get(n) != valores[n]) or "nenhuma"))
@@ -540,10 +552,13 @@ objecto = {
     "metadata": {"name": ESPEC["segredo"], "namespace": ESPEC["espaco"]["metadata"]["name"]},
     "data": {n: base64.b64encode(v.encode()).decode() for n, v in valores.items()},
 }
+if versao_lida:
+    # KAM-577: uma troca que la escreva entretanto ganha. Sem isto, este comando repunha a chave de antes dela.
+    objecto["metadata"]["resourceVersion"] = versao_lida
 escrito = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
                   entrada=json.dumps(objecto))
 if escrito.returncode != 0:
-    sair(1, "o Secret nao se escreveu")
+    sair(1, "o Secret nao se escreveu, ou mudou entretanto por outro comando; repita")
 
 # O que se le de fora: os nomes, e uma versao que sobe quando um valor muda. Os Pods trocam-se
 # por ela, e nenhum valor sai do no para se saber que mudou.
@@ -581,8 +596,8 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
           so: Sequence[str] = ()) -> str:
     from . import aplicar, gerar
 
-    if fora := sorted(n for n in so if classificacao.base.get(n, ("",))[0] != "terceiro"):
-        raise aplicar.Recusado("segredos: `--so` leva so chaves de terceiros, e estas nao o sao: " + ", ".join(fora))
+    if fora := sorted(n for n in so if classificacao.base.get(n, ("",))[0] not in ("terceiro", "cifrado")):
+        raise aplicar.Recusado("segredos: `--so` leva so o que vem de fora, e isto nao vem: " + ", ".join(fora))
 
     especificacao = {
         "ambiente": ambiente,
@@ -672,7 +687,7 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--pais", required=True, help="o pais do armazenamento (ADR-008)")
     analisador.add_argument("--configuracao", type=Path)
     analisador.add_argument("--doppler", action="store_true", help="corre o guiao no no com `doppler run --`")
-    analisador.add_argument("--so", metavar="NOMES", help="muda so estas chaves de terceiros, separadas por virgulas")
+    analisador.add_argument("--so", metavar="NOMES", help="muda so estas chaves de fora, separadas por virgulas")
 
 
 __all__ = ["Classificacao", "Configuracao", "molde", "guiao", "comando", "segredos_de_prod"]

@@ -1,6 +1,6 @@
 # `secrets_inventory` — verificador do inventário de segredos (KAM-010)
 
-Verifica `ops/secrets-inventory.yaml` em três eixos, todos *fail-closed*.
+Verifica `ops/secrets-inventory.yaml` em quatro eixos, todos *fail-closed*.
 
 ```sh
 cd tools && python -m secrets_inventory --root .. all
@@ -122,6 +122,19 @@ passa por dicionário, se `d` não tiver nome de cofre, de porta ou de provedor.
 > `KAMBA_SECRET_<ID>=`, que lê melhor. A segunda era um defeito: `_ANTERIOR` é a
 > segunda posição do anel do mesmo segredo, e sem o corte todo o `.env` com um
 > anel definido falharia a verificação.
+
+### 3.1 `procedimentos` — cada segredo diz como se troca (KAM-577)
+
+O campo `procedimento` aponta para uma secção do `docs/runbooks/RB-K07-rotacao-de-segredos.md`. A verificação falha se
+o campo faltar, se a secção não existir, ou se a secção não disser o nome do segredo entre *backticks* (`db_*_password`
+vale para a família).
+
+```sh
+cd tools && python -m secrets_inventory --root .. procedimentos
+```
+
+Corre no *gate* 9, por último (`make ci-9`), e demora 0,1 s. Fica fora do `all`, que continua sem *gate* (§4). O limite dela: só
+vê os segredos que estão no inventário; um que ninguém lá pôs é do alvo `uso`.
 
 ## 4. Ligar a um *gate* — **decisão do fundador, por tomar**
 
