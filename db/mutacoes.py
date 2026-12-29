@@ -10315,10 +10315,10 @@ MUTACOES = [
      "UNIQUE (tenant_id, tipo, referencia_id),",
      "UNIQUE (tenant_id, tipo, referencia_id, reminder_id),",
      "tests"),
-    # O lote passa a ler quem e o cliente: `test_o_lote_le_os_vencidos_e_nao_le_quem_e_o_cliente`.
-    ("lembretes: o lote le o contacto", REV_FILA_DE_LEMBRETES,
+    # O lote passa a ler o que nao e dele: `test_o_lote_le_os_vencidos_e_nao_le_o_resto`. O contacto le-o desde a 0202.
+    ("lembretes: o lote le a chave", REV_FILA_DE_LEMBRETES,
      'SELECT_DO_LOTE = ("reminder_id", ',
-     'SELECT_DO_LOTE = ("reminder_id", "contact_id", ',
+     'SELECT_DO_LOTE = ("reminder_id", "chave", ',
      "tests"),
     # O consumidor esteve parado e o lembrete sai depois da hora:
     # o caso da validade em `packages/core-ts/tests_bd/resposta.bd.test.ts`.
