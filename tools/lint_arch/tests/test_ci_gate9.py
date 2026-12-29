@@ -142,6 +142,13 @@ class TestAlvoCi9(unittest.TestCase):
         for linha in linhas:
             self.assertIn("sys.exit(main(", linha)
 
+    def test_confere_o_procedimento_de_troca_e_a_falha_conta(self) -> None:
+        """A linha inteira: um `|| true` ou um `-` a cabeca deixava passar a falha (KAM-577)."""
+        self.assertIn(
+            "\n\t@cd tools && $(PYTHON) -m secrets_inventory --root .. procedimentos\n",
+            self.receita,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

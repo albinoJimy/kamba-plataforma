@@ -1366,6 +1366,8 @@ ci-9:
 	    exit 1; \
 	  fi; \
 	  echo "    canario fora da area: $$achados achados (prova de que o scanner morde)"
+	@# Cada segredo do inventario diz como se troca (KAM-577): le nomes, nunca valores.
+	@cd tools && $(PYTHON) -m secrets_inventory --root .. procedimentos
 
 ## ci-11: gate 11 — SCA (OSV), licencas e SBOM
 ci-11: ci-waivers
