@@ -16,6 +16,8 @@ from . import node
 
 OBRIGATORIOS = (
     "um registo aprovado sem evento dá uma loja com tudo, pára em aguarda_es, e repetir não faz nada",
+    "a loja nasce com uma conta para receber, vazia e uma só, e sem sinal de mudança de conta",
+    "uma loja que já abriu, ou que a saga não criou, fica como está",
     "dois processos ao mesmo tempo e duas lojas dão uma de cada, sem misturar nada",
     "um caso que outro processo tem não se toca, e um que ele já acabou não se repete",
     "um processo morto entre o efeito e o registo dele não duplica nada, em cada passo",
@@ -42,4 +44,4 @@ class TestCicloDoProvisionamento(ComBase):
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-6000:])
         for nome in OBRIGATORIOS:
             with self.subTest(teste=nome):
-                self.assertRegex(r.stdout, rf"(?m)^\s*ok \d+ - KAM-(?:530|537): {re.escape(nome)}$")
+                self.assertRegex(r.stdout, rf"(?m)^\s*ok \d+ - KAM-(?:530|537|595): {re.escape(nome)}$")

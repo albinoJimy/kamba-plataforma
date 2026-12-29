@@ -666,7 +666,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-559 | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | 1 | KAM-483, KAM-556 |
 | KAM-573 | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | 1 | KAM-116, KAM-580 |
 | KAM-580 | O dono recebe o código de entrada também por email | feature | M | P1 | 1 | KAM-483 |
-| KAM-595 | Uma loja nova nasce com uma conta para receber, e não abre sem o dono dizer como se paga | feature | M | P0 | 1 | — |
+| KAM-595 | Uma loja nova nasce com uma conta para receber, e o dono sabe o que lhe falta para receber | feature | M | P0 | 1 | — |
 
 ### EPIC-10 — Spikes, Validação e Gates
 

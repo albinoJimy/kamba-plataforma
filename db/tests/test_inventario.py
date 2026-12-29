@@ -1088,6 +1088,8 @@ INVENTARIO = {
         "banco": ("text", SIM, None, "nao — nome do banco"),
         "titular": ("text", SIM, None, "da loja — o nome que ela da aos clientes para receber; pode ser de pessoa singular"),
         "iban": ("text", SIM, None, "da loja — a conta que ela da aos clientes para receber"),
+        # KAM-595: so diz se ha para onde transferir, e nao para onde.
+        "com_instrucoes": ("boolean", NAO, None, "nao — gerada, so diz se ha para onde transferir"),
         "estado": ("text", NAO, "'nao_iniciado'::text", "nao"),
         # O caminho critico da secao 10.2, por conta. As chaves sao do
         # KAM-091 (onboarding de retaguarda) e por isso nasce vazio — divida

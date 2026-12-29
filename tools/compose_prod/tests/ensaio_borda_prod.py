@@ -13,10 +13,11 @@ o nome dele e o caminho que recebeu. A porta da borda sai so em `127.0.0.1`. Med
   lista fechada deixa de fora, e o inexistente, da 404 da borda;
 - **a forma**: as formas da lista do leitor, e as mesmas formas sobre o *webhook*, o
   painel e as paginas, dao 404 da borda;
+- **a politica** (KAM-593): `/privacidade` da 404 sem o ficheiro, e serve-o, e so a ele, quando existe;
 - **o registo**: um valor na consulta, outro no `Referer` e outro na consulta do `Location` que os servicos
   devolvem nao aparecem em linha nenhuma.
 
-Sai 0 com os quatro veredictos verdadeiros, 1 com algum falso, 2 sem Docker. O
+Sai 0 com todos os veredictos verdadeiros, 1 com algum falso, 2 sem Docker. O
 relatorio nao leva enderecos, portas nem os valores do registo.
 """
 
@@ -147,6 +148,11 @@ def correr() -> dict:
     nomes = [f"kam285-{s}-{sufixo}" for s in SERVICOS] + [f"kam285-borda-{sufixo}"]
     with tempfile.TemporaryDirectory() as pasta:
         simulado = Path(pasta) / "Caddyfile"
+        publico = Path(pasta) / "publico"
+        publico.mkdir()
+        (publico / "LEIA-ME.md").write_text("nao se serve", encoding="utf-8")
+        for caminho in (Path(pasta), publico):
+            caminho.chmod(0o755)
         destino = secrets.token_urlsafe(12)
         simulado.write_text(SIMULADO.replace("VALOR_DO_LOCATION", destino), encoding="utf-8")
         relatorio: dict = {"imagem": img, "validacao": validar(img)}
@@ -156,7 +162,7 @@ def correr() -> dict:
                 docker("run", "-d", "--name", nome, "--hostname", servico, "--network", rede,
                        "--network-alias", servico, "-v", f"{simulado}:/etc/caddy/Caddyfile:ro", img)
             docker("run", "-d", "--name", nomes[-1], "--network", rede, "-p", "127.0.0.1::8443",
-                   "-v", f"{PROD}:/etc/caddy/Caddyfile:ro", img)
+                   "-v", f"{PROD}:/etc/caddy/Caddyfile:ro", "-v", f"{publico}:/srv/publico:ro", img)
             porta = int(docker("port", nomes[-1], "8443/tcp").stdout.strip().splitlines()[0].rsplit(":", 1)[1])
             for _ in range(60):
                 try:
@@ -175,6 +181,14 @@ def correr() -> dict:
                     "certo": (r["codigo"], quem) == ((200, esperado) if esperado else (404, "")),
                 }
             relatorio["casos"] = medidos
+
+            # KAM-593: sem ficheiro, 404; com ele, e so ele, pelo caminho exacto.
+            politica = {"sem_texto": pedir(porta, "/privacidade")["codigo"]}
+            (publico / "privacidade.html").write_text("<p>POLITICA</p>", encoding="utf-8")
+            politica["com_texto"] = [(r := pedir(porta, "/privacidade?c=1"))["codigo"], r["texto"]]
+            politica["fora"] = sorted({pedir(porta, c)["codigo"] for c in (
+                "/privacidade/", "/privacidade.html", "/privacidade/LEIA-ME.md", "/LEIA-ME.md", "/onboarding/privacidade")})
+            relatorio["politica"] = politica
 
             consulta, referer = secrets.token_urlsafe(12), secrets.token_urlsafe(12)
             registada = pedir(porta, f"/entrar?c={consulta}", cabecalhos={"Referer": f"http://borda/entrar?c={referer}"})
@@ -204,6 +218,7 @@ def avaliar(r: dict) -> dict[str, bool]:
         "validacao": set(r["validacao"].values()) == {0},
         "rotas": all(m["certo"] for m in de(("gwy", "onboarding-web", "chatwoot", "fora"))),
         "forma": len(de(("forma",))) > 0 and all(m["certo"] for m in de(("forma",))),
+        "politica": r["politica"] == {"sem_texto": 404, "com_texto": [200, "<p>POLITICA</p>"], "fora": [404]},
         "registo": registo["linhas_de_acesso"] > 0 and registo["sem_os_tres_valores"]
         and registo["uri_do_pedido"] == "/entrar?" and registo["com_referer"] == 0
         and registo["location_do_pedido"] == ["/destino?"],

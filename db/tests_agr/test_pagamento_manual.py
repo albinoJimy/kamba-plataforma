@@ -112,6 +112,19 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
         )
         self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
 
+    def test_a_conta_vazia_de_uma_loja_nova_so_cobra_em_dinheiro(self) -> None:
+        """KAM-595: sem para onde transferir, nao se anunciam instrucoes que o `pay` nao vai mandar."""
+        def vale(**como: bool) -> bool:
+            return pm.cobra_pela_manual(self.app, self.tenant, VALOR, **como)
+
+        for instrucoes, transferencia in ((None, False), ("  ", False), ("Conta de ensaio", True)):
+            with self.subTest(instrucoes=instrucoes):
+                self.semente.execute(
+                    "UPDATE platform.payment_accounts SET manual_instrucoes = %s WHERE id = %s", (instrucoes, self.conta))
+                self.assertIs(vale(), transferencia)
+                self.assertIs(vale(escolhida=True), transferencia)
+                self.assertIs(vale(escolhida=True, numerario=True), True)
+
     def test_fora_dos_tectos_do_pay_nao_cobra_pela_manual(self) -> None:
         """Achado 2 da revisao do KAM-361: acima de um tecto o `emitirManual` recusa.
 

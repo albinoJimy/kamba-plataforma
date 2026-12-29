@@ -67,6 +67,20 @@ describe("emissao: cobra-se pelo meio que o cliente escolheu", () => {
     assert.equal(cobrancas(m).length, 0);
   });
 
+  it("KAM-595: a conta manual vazia serve para o dinheiro, e nao para a transferencia", async () => {
+    m = await montar({ manual: { vazia: true }, meio: "transferencia" });
+    assert.deepEqual(await emitir(m), { tipo: "recusada", motivo: "sem_conta" });
+    await m.fechar();
+    m = await montar({ manual: { vazia: true }, meio: "numerario_loja" });
+    assert.equal((await emitir(m)).tipo, "emitida_manual");
+    await m.fechar();
+    m = await montar({ manual: { vazia: true }, meio: "multicaixa_express" });
+    await emitir(m);
+    escolher(m, "transferencia");
+    assert.notEqual((await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m))).tipo, "mudada");
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"], "a referencia continua de pe");
+  });
+
   it("a conta do facilitador suspensa trava tambem os meios da manual", async () => {
     m = await montar({ estadoDaConta: "suspenso", manual: {}, meio: "numerario_loja" });
     assert.deepEqual(await emitir(m), { tipo: "recusada", motivo: "sem_conta" });

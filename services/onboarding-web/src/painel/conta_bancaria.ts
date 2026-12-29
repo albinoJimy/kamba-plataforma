@@ -13,6 +13,10 @@
  * O IBAN confere-se aqui e na base: a forma e os algarismos de controlo. Que a conta existe, e que é
  * da loja, ninguém o confere.
  *
+ * Antes de a loja abrir não se pede a mudança: o assistente ainda não lê o que o dono escreve à loja, e o
+ * código morria sem resposta. A página di-lo, e a `faixaDeReceber` diz-lhe nas outras que a loja ainda não
+ * tem por onde receber (KAM-595).
+ *
  * Sem a `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, 404 em todas e o menu não mostra a página.
  */
 
@@ -23,8 +27,9 @@ import { comTenant, type ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import { CONFIRMACOES_PARADAS, escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
-import { corpoDaReentrada, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
+import { actor, corpoDaReentrada, html, json, nonce, type ContextoDoPainel, type Corpo, type OpcoesDoPainel } from "./rotas_comum.ts";
 import { novoCodigo, resumoDoCodigo } from "./segunda_pessoa.ts";
+import type { SessaoDoPainel } from "./sessao.ts";
 
 export interface DadosDaConta {
   readonly banco: string;
@@ -40,11 +45,28 @@ export interface ContaBancariaDoPainel {
   ler(tenantId: string): Promise<EstadoDaConta>;
   pedir(tenantId: string, dados: DadosDaConta): Promise<{ readonly codigo: string } | "paradas" | "sem_conta">;
   cancelar(tenantId: string): Promise<boolean>;
+  /** O que a loja tem por onde receber. */
+  porOndeRecebe(tenantId: string): Promise<PorOndeRecebe>;
+}
+
+/** A conta manual, se ela já diz ao cliente para onde transferir, a do facilitador, e se este a suspendeu. */
+export interface PorOndeRecebe {
+  readonly manual: boolean;
+  readonly transferencia: boolean;
+  readonly facilitador: boolean;
+  readonly suspensa: boolean;
 }
 
 export const SQL_CONTA_ACTUAL = `
   SELECT a.banco, a.titular, a.iban FROM platform.payment_accounts a
    WHERE a.tenant_id = $1 AND a.provider = 'manual' AND a.estado = 'ativo'
+`;
+export const SQL_POR_ONDE_RECEBE = `
+  SELECT coalesce(bool_or(a.provider = 'manual' AND a.estado = 'ativo'), false) AS manual,
+         coalesce(bool_or(a.provider = 'manual' AND a.estado = 'ativo' AND a.com_instrucoes), false) AS transferencia,
+         coalesce(bool_or(a.provider = 'proxypay_rps' AND a.estado IN ('ativo', 'teste_sandbox_ok')), false) AS facilitador,
+         coalesce(bool_or(a.provider = 'proxypay_rps' AND a.estado = 'suspenso'), false) AS suspensa
+    FROM platform.payment_accounts a WHERE a.tenant_id = $1
 `;
 export const SQL_CONTA_PEDIDA = `
   SELECT r.iban, r.prazo FROM platform.payment_account_changes r
@@ -95,6 +117,12 @@ export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }): Co
         return desfecho === "pedido" ? { codigo } : (desfecho as "paradas" | "sem_conta");
       }),
     cancelar: (tenantId) => noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_CANCELAR)).rows[0]?.["feito"] === true),
+    porOndeRecebe: (tenantId) =>
+      noTenant(tenantId, async (c) => {
+        const l = (await c.query(SQL_POR_ONDE_RECEBE, [tenantId])).rows[0];
+        const [manual, transferencia, facilitador, suspensa] = ["manual", "transferencia", "facilitador", "suspensa"].map((k) => l?.[k] === true) as [boolean, boolean, boolean, boolean];
+        return { manual, transferencia, facilitador, suspensa };
+      }),
   };
 }
 
@@ -106,6 +134,7 @@ const TEXTOS = {
   paradas: CONFIRMACOES_PARADAS,
   sem_conta: "A loja ainda não pode receber por transferência. Fale com a KAMBÁ para a activar.",
   sem_pedido: "Não há nenhuma mudança à espera. Recarregue a página.",
+  por_abrir: "A conta escreve-se depois de a loja abrir, porque se confirma por WhatsApp com a loja.",
 } as const;
 
 /** Um nome que vai numa mensagem ao cliente: uma linha só, sem caracteres invisíveis. */
@@ -158,7 +187,58 @@ export const GUIAO_DA_CONTA = [
   "});",
 ].join("\n");
 
-export function paginaDaConta(n: string, { actual, pedido }: EstadoDaConta): string {
+/** A última fase do registo: a loja já abriu. Antes dela, o assistente não lê o que o dono lhe escreve. */
+export const FASE_ABERTA = "activo";
+
+const faixaSemMeio = (oQueFazer: string): string =>
+  `<p class="aviso" data-receber="sem_meio">A sua loja não tem como receber pagamentos.${oQueFazer}</p>`;
+
+/**
+ * A faixa das páginas por onde se entra (KAM-595): a loja não tem por onde receber, e o que fazer. São as regras do
+ * `meiosComConta` do COM: uma conta do facilitador suspensa tira todos os meios, e o dinheiro também pede a conta
+ * manual. Uma definição que o COM não serve é um meio que a plataforma não oferece; se ele não serve nenhuma, ninguém
+ * escolhe o meio e a cobrança vai pela conta. Sem a leitura não se diz nada: era assustar sem saber.
+ */
+export async function faixaDeReceber(
+  { contaBancaria, definicoes }: Pick<OpcoesDoPainel, "contaBancaria" | "definicoes">,
+  s: SessaoDoPainel,
+  fase: string,
+  falhou: (erro: unknown) => void,
+): Promise<string> {
+  if (contaBancaria === undefined || definicoes === undefined) return "";
+  try {
+    const [tem, r] = await Promise.all([contaBancaria.porOndeRecebe(s.tenantId), definicoes.listarDefinicoes(s.tenantId, actor(s))]);
+    if (r.tipo !== "ok") return "";
+    const ligada = (chave: string) => r.valor.find((d) => d.chave === chave)?.valor;
+    const numerario = ["pagamento.numerario_loja", "pagamento.numerario_entrega"].map(ligada);
+    const escolhe = r.valor.some((d) => d.chave.startsWith("pagamento."));
+    const oferece = (chave: string) => !escolhe || ligada(chave) === true;
+    if (
+      !tem.suspensa &&
+      ((tem.manual && numerario.includes(true)) ||
+        (tem.transferencia && oferece("pagamento.transferencia")) ||
+        (tem.facilitador && oferece("pagamento.multicaixa_express")))
+    ) {
+      return "";
+    }
+    // Aberta e sem a conta manual, ou com a do facilitador suspensa, nada do que o dono faça no painel chega.
+    if (tem.suspensa || (!tem.manual && fase === FASE_ABERTA)) return faixaSemMeio(" Fale com a KAMBÁ para a activar.");
+    const dinheiro = numerario.some((v) => v !== undefined)
+      ? ' Pode ligar já o pagamento em dinheiro nas <a href="/painel/definicoes">Definições</a>.'
+      : "";
+    const conta =
+      fase === FASE_ABERTA
+        ? ' Escreva a <a href="/painel/conta-bancaria">conta bancária</a> para onde o cliente transfere.'
+        : " A conta bancária escreve-se logo que a loja abrir.";
+    return faixaSemMeio(`${conta}${dinheiro}`);
+  } catch (erro) {
+    falhou(erro);
+    return "";
+  }
+}
+
+export function paginaDaConta(n: string, { actual, pedido }: EstadoDaConta, aberta = true): string {
+  if (!aberta) return moldura(n, "Conta bancária", `<p class="aviso">${TEXTOS.por_abrir}</p>`);
   if (actual === "sem_conta") return moldura(n, "Conta bancária", `<p class="aviso">${TEXTOS.sem_conta}</p>`);
   const vale =
     actual === null
@@ -203,11 +283,12 @@ export function rotasDaContaBancaria(app: Hono, contexto: ContextoDoPainel): voi
       falhou("conta_bancaria", "nao_encontrado");
       return html(paginaNaoEncontrada(n), 404, n, sessao.renovar);
     }
-    return html(paginaDaConta(n, await porta.ler(sessao.s.tenantId)), 200, n, sessao.renovar);
+    return html(paginaDaConta(n, await porta.ler(sessao.s.tenantId), sessao.fase === FASE_ABERTA), 200, n, sessao.renovar);
   });
 
   app.post("/painel/conta-bancaria", (c) =>
-    gravar(c, "conta_bancaria_pedir", async (p, tenantId, corpo) => {
+    gravar(c, "conta_bancaria_pedir", async (p, tenantId, corpo, fase) => {
+      if (fase !== FASE_ABERTA) return "por_abrir";
       const dados = lerDados(corpo);
       return typeof dados === "string" ? dados : p.pedir(tenantId, dados);
     }),
@@ -221,7 +302,7 @@ export function rotasDaContaBancaria(app: Hono, contexto: ContextoDoPainel): voi
   async function gravar(
     c: Context,
     rota: RotaDoPainel,
-    trabalho: (p: ContaBancariaDoPainel, tenantId: string, corpo: Corpo) => Promise<{ readonly codigo?: string } | keyof typeof TEXTOS>,
+    trabalho: (p: ContaBancariaDoPainel, tenantId: string, corpo: Corpo, fase: string) => Promise<{ readonly codigo?: string } | keyof typeof TEXTOS>,
   ): Promise<Response> {
     metricas.pedido(rota);
     const recusar = (estado: number, motivo: MotivoDeErro, corpo: object, extra: Record<string, string> = {}): Response => {
@@ -235,7 +316,7 @@ export function rotasDaContaBancaria(app: Hono, contexto: ContextoDoPainel): voi
     const corpo = await corpoDaReentrada(c);
     if (corpo === null) return recusar(400, "invalido", { erro: "corpo" }, renovar);
     if (await opcoes.revogacoes.revogada(s)) return recusar(401, "sem_sessao", { erro: "sessao" });
-    const r = await trabalho(porta, s.tenantId, corpo);
+    const r = await trabalho(porta, s.tenantId, corpo, sessao.fase);
     if (typeof r !== "string") return json(r, 200, renovar);
     const mal = r === "banco" || r === "titular" || r === "iban";
     return recusar(mal ? 400 : 409, mal ? "invalido" : "conflito", { erro: r, texto: TEXTOS[r] }, renovar);

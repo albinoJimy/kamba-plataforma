@@ -67,7 +67,7 @@ class ComConfirmacaoManual(ComLedger):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = self.criar_tenant()
-        self.conta = self.criar_conta(self.tenant, provider="manual")
+        self.conta = self.criar_conta(self.tenant, provider="manual", manual_instrucoes="Conta de ensaio")
         # A encomenda **explicita**, desde a revisao `0035` (KAM-055): o
         # `inserir_evento_humano` escreve um `payment_events` directo, e a
         # `payment_events_encomenda_do_mesmo_tenant_fk` recusa um `order_id` que

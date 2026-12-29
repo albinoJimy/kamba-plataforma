@@ -407,6 +407,8 @@ class TestOSinalDaMudanca(ComContaBancaria):
         super().setUp()
         factories.contexto(self.semente, self.tenant)
         factories.aceitar_contratos_vigentes(self.semente, self.tenant)
+        # Vazia como a de uma loja nova (KAM-595), e antes de abrir: depois, mudar o texto e um sinal.
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
         self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
         self.addCleanup(self.repor_a_base)
 
@@ -434,7 +436,6 @@ class TestOSinalDaMudanca(ComContaBancaria):
         self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
 
     def test_o_sinal_diz_que_foi_o_dono_e_nada_da_conta(self) -> None:
-        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
         self.mudar()
         self.mudar(OUTRO_IBAN)
         self.assertEqual(self.sinais(), [
@@ -568,6 +569,21 @@ class TestOQueOPainelLe(ComTransferencia):
         self.identidade.execute("SELECT platform.conta_bancaria_pedir('BAI', 'Ana', %s, %s)", (IBAN, CODIGO))
         self.confirmar(self.identidade, self.tenant)
         self.assertEqual([linha[0] for linha in ler("SQL_CONTA_PEDIDA")], [IBAN])
+
+    def test_por_onde_a_loja_recebe_ve_o_iban_e_o_texto_sem_ler_a_conta_de_outra(self) -> None:
+        """KAM-595: o que a faixa do painel le, com o papel do painel."""
+        def ler() -> tuple:
+            return tuple(self.ler(self.identidade, "painel/conta_bancaria.ts", "SQL_POR_ONDE_RECEBE", self.tenant)[0])
+
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'ativo', manual_instrucoes = NULL WHERE id = %s", (self.conta,))
+        self.criar_conta(self.criar_tenant(), provider="proxypay_rps")
+        self.assertEqual(ler(), (True, False, False, False))
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = 'Conta' WHERE id = %s", (self.conta,))
+        self.assertEqual(ler(), (True, True, False, False))
+        facilitador = self.criar_conta(self.tenant, provider="proxypay_rps")
+        self.assertEqual(ler(), (True, True, True, False))
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'suspenso' WHERE id = %s", (facilitador,))
+        self.assertEqual(ler(), (True, True, False, True))
 
 
 class TestDescida(ComTransferencia):

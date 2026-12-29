@@ -123,7 +123,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         ci-3b ci-3c canon-lint chatwoot-spike dict-export supply-chain ruleset \
         log-lint money-lint env-lint x11 storage-contrato mermaid reuso \
         compose-prod-lint compose-prod-egress compose-prod-inspeccao \
-        paridade paridade-tabela abertura \
+        paridade paridade-tabela abertura pagina-publica \
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
@@ -628,6 +628,10 @@ paridade:
 ## abertura: o que se liga em producao para a primeira loja, por ordem (LIGAR=a,b confere uma combinacao; KAM-594)
 abertura:
 	@$(PYTHON) -m paridade --root $(ROOT) abertura $(if $(LIGAR),--ligar $(LIGAR))
+
+## pagina-publica: escreve a pagina /privacidade de producao do texto aprovado em gov/contratos (KAM-593)
+pagina-publica:
+	@cd $(ROOT)/tools && $(PYTHON) -m pagina_publica --root .. gerar && $(PYTHON) -m k3s_staging --root .. gerar
 
 ## paridade-tabela: tudo o que staging tem, e se producao tem (KAM-428)
 paridade-tabela:

@@ -166,6 +166,8 @@ services:
       - /config:size=16m
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # KAM-593: a pagina da politica de privacidade, quando houver texto aprovado.
+      - ./caddy/publico:/srv/publico:ro
     # A **unica** capacidade concedida em toda a pilha, e e para o `exec`
     # funcionar e nao para ser usada: `/usr/bin/caddy` traz
     # `cap_net_bind_service=ep` como capacidade de **ficheiro**, e com

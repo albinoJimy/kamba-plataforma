@@ -1,0 +1,4 @@
+{
+  "_nota": "Quem aprovou cada versao do texto `privacidade` que produção mostra em /privacidade (KAM-593). Uma entrada por versao: versao, vigente_desde (AAAA-MM-DD, a mesma data com que se publica na base, KAM-546), aprovado_por, parecer (a referencia). Sem a entrada da ultima versao do manifesto não ha pagina. Vazio ate chegar o texto do KAM-104.",
+  "aprovacoes": []
+}

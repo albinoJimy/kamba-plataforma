@@ -10426,9 +10426,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.37"
     conceito: "Conta de pagamento"
-    canonico: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
+    canonico: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban, com_instrucoes)"
     literais:
-      - "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
+      - "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban, com_instrucoes)"
     nomes:
       - "payment_accounts"
       - "id"
@@ -10448,10 +10448,12 @@ entradas:
       - "banco"
       - "titular"
       - "iban"
+      - "com_instrucoes"
     nomes_nota:
       - "banco"
       - "titular"
       - "iban"
+      - "com_instrucoes"
       - "test_nao_ha_colunas_de_dinheiro_nem_saldos"
       - "saldo"
       - "balance"
@@ -38946,6 +38948,47 @@ entradas:
       - "ponto_da_conversa"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.212"
+    conceito: "A conta diz para onde transferir"
+    canonico: "payment_accounts.com_instrucoes"
+    literais:
+      - "payment_accounts.com_instrucoes"
+    nomes:
+      - "payment_accounts.com_instrucoes"
+    nomes_nota:
+      - "manual_instrucoes"
+      - "kamba_pay_encomendas"
+      - "false"
+      - "sem_conta"
+    variantes_literais: []
+  - seccao: "3.212"
+    conceito: "A conta de uma loja nova"
+    canonico: "payment_accounts com provider = 'manual', estado = 'ativo'"
+    literais:
+      - "payment_accounts"
+      - "provider = 'manual'"
+      - "estado = 'ativo'"
+    nomes:
+      - "payment_accounts"
+      - "provider"
+      - "manual"
+      - "estado"
+      - "ativo"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.212"
+    conceito: "A faixa de quem não recebe"
+    canonico: 'data-receber="sem_meio"'
+    literais:
+      - 'data-receber="sem_meio"'
+    nomes:
+      - "data"
+      - "receber"
+      - "sem_meio"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.213"
     conceito: "Interruptor dos casos de devolução"
     canonico: "KAMBA_REEMBOLSOS"
@@ -39582,8 +39625,9 @@ tabelas:
       - "banco"
       - "titular"
       - "iban"
+      - "com_instrucoes"
     aberta: false
-    assinatura: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
+    assinatura: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban, com_instrucoes)"
     seccao: "3.37"
     conceito: "Conta de pagamento"
   - nome: "minimise"

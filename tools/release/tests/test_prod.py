@@ -346,6 +346,18 @@ class TestPorDentro(Ensaio):
     def registar(self, **registo) -> None:
         self.cluster.por("kamba-release", {"registo": json.dumps(registo)})
 
+    def test_uma_pagina_da_politica_que_nao_e_a_aprovada_recusa_e_nao_trava_o_repor(self):
+        """KAM-593: dizia-se «404» e servia-se a que la estava."""
+        for falha in ({"return_value": ("404", ["existe sem texto aprovado"])},
+                      {"side_effect": prod.pagina_publica.NaoSeLeu("x")}):
+            with self.subTest(falha=str(falha)), mock.patch.object(prod.pagina_publica, "conferir", **falha):
+                self.registar(estado="em_curso", digest=digest("a"))
+                codigo, ultima = self.por_dentro(implantar=lambda _: self.fail("nao chega a aplicar"))
+                self.assertEqual((codigo, "RECUSADO" in ultima), (prod.RECUSOU, True))
+                self.registar(estado="a_repor", anterior={"digest": digest("a")})
+                with mock.patch.object(staging, "verificar", return_value=True):
+                    self.assertEqual(self.por_dentro("--repor")[0], 0)
+
     def test_repor_devolve_a_marca_da_base_antes_dos_servicos(self):
         self.registar(estado="a_repor", anterior={"digest": digest("a")})
         del self.cluster.mapas[PROD.espaco, "base-preparada"]

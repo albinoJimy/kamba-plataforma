@@ -271,9 +271,9 @@ def semear_base(como: Como, kid: str) -> None:
         # Antes da activacao: numa loja ja activa, uma conta nova e um sinal de T&S.
         c.execute(
             "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, "
-            " webhook_token, liquidacao_destino, estado) "
+            " webhook_token, liquidacao_destino, estado, manual_instrucoes) "
             "VALUES (%s, 'pme', %s, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', "
-            " 'ativo') ON CONFLICT (id) DO NOTHING",
+            " 'ativo', 'Conta de ensaio. Nao transfira.') ON CONFLICT (id) DO NOTHING",
             (CONTA, TENANT),
         )
         c.execute(

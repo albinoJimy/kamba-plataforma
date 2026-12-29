@@ -284,6 +284,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_CONTA_VAZIA = 'db/migrations/versions/0206_conta_que_diz_como_pagar.py'
 REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
@@ -8882,6 +8883,23 @@ MUTACOES = [
     ('revisao 0205: quem passa a cifra muda tambem a fase do registo', REV_PASSAR,
      "UPDATE ({CIFRAS}) ON {CASOS} TO",
      "UPDATE ({CIFRAS}, fase) ON {CASOS} TO"),
+    # KAM-595. A conta de uma loja nova nasce vazia: nao se cobra nem se anuncia uma transferencia por ela.
+    ('revisao 0206: a conta vazia diz que tem para onde transferir', REV_CONTA_VAZIA,
+     "btrim(coalesce(manual_instrucoes, '')) <> ''",
+     "coalesce(manual_instrucoes, '') = ''",
+     "tests_agr"),
+    ('pagamento manual: o assistente anuncia instrucoes de uma conta vazia', "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "AND (%s OR com_instrucoes)) ",
+     "AND (%s OR com_instrucoes OR true)) ",
+     "tests_agr"),
+    ('ciclo da loja: a loja desfeita continua com a conta para receber', CICLO_DA_LOJA,
+     'await bd.query(SQL_REVOGAR_CONTA_PARA_RECEBER, [tenantId]);',
+     '',
+     "tests_lote"),
+    ('ciclo da loja: uma loja que ja abriu ganha uma conta', CICLO_DA_LOJA,
+     "WHERE t.estado = 'onboarding' AND t.deleted_at IS NULL AND t.primeira_activacao_at IS NULL",
+     "WHERE t.estado = 'onboarding' AND t.deleted_at IS NULL",
+     "tests_lote"),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -12769,8 +12787,8 @@ MUTACOES = [
      '',
      "tests_lote"),
     ("loja por nascer: a loja desfeita aponta para a chave antiga", CICLO_DA_LOJA,
-     'await comTenant(bd, tenantId, () => bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]));',
-     '{}',
+     'await bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]);',
+     '',
      "tests_lote"),
     ("loja por nascer: so se desfazem os passos concluidos", CICLO_DA_LOJA,
      'l.status !== "compensado" && PASSOS',

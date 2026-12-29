@@ -430,16 +430,17 @@ class TestBorda(unittest.TestCase):
                 self.assertEqual(BORDA.count(velho), 1)
                 self.assertEqual(_desacordos(BORDA.replace(velho, novo)), esperado)
 
-    def test_a_privacidade_so_pelo_caminho_exacto_e_so_em_staging(self):
-        """KAM-310: a pagina da politica vai pelo caminho exacto, e `prod` nao a tem."""
+    def test_a_privacidade_so_pelo_caminho_exacto_e_o_texto_de_ensaio_so_em_staging(self):
+        """KAM-310 e KAM-593: `prod` nao tem o servico nem o texto de `staging`."""
         self.assertIn(borda.DO_PRIVACIDADE[0], borda.regras(BORDA))
         self.assertEqual(borda.destinos(borda.regras(BORDA), "/privacidade"), ["privacidade"])
         for caminho in ("/privacidade-nao-existe", "/privacidade/x", "/onboarding/privacidade"):
             with self.subTest(caminho):
                 self.assertEqual(borda.destinos(borda.regras(BORDA), caminho), [])
         prod = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
-        self.assertNotIn("privacidade", prod)
-        self.assertNotIn("privacidade", (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8"))
+        for texto in (prod, (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8")):
+            self.assertNotIn("privacidade:8080", texto)
+            self.assertNotIn("staging/privacidade", texto)
 
     def test_canario_da_privacidade(self):
         rota = "\t\thandle /privacidade {\n\t\t\treverse_proxy privacidade:8080\n"

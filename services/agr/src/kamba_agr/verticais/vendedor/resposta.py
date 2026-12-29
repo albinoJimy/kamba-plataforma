@@ -749,7 +749,10 @@ async def _frase_do_registo(
         # KAM-400: com o meio escolhido, a conta e a dele, e nao a do facilitador por ter prioridade.
         meio = dados.get("meio_pagamento")
         manual = meio != "multicaixa_express" and await porta.cobra_pela_manual(
-            str(estado["tenant_id"]), int(total), escolhida=meio is not None
+            str(estado["tenant_id"]),
+            int(total),
+            escolhida=meio is not None,
+            numerario=str(meio).startswith("numerario_"),
         )
     except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
         return MSG_PEDIDO_REGISTADO

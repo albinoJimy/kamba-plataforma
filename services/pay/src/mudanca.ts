@@ -53,6 +53,7 @@ import {
   type ResultadoDaEmissao,
   emitirReferencia,
   meioDaEncomenda,
+  servePara,
   tectoDoPrazo,
 } from "./emissao.ts";
 import {
@@ -203,7 +204,8 @@ async function _naoSePodeCobrar(
     }
     // A suspensa não se contorna pela manual, como na emissão.
     if ((await conta(proxypay.ID_PROXYPAY_RPS, ["suspenso"])) !== undefined) return "sem_conta";
-    if ((await conta(pagamentos.PROVIDER_MANUAL, pagamentos.ESTADOS_QUE_OCUPAM)) === undefined) return "sem_conta";
+    const manual = await conta(pagamentos.PROVIDER_MANUAL, pagamentos.ESTADOS_QUE_OCUPAM);
+    if (manual === undefined || !servePara(METODO_DO_MEIO[meio], manual)) return "sem_conta";
     const max = (await bd.query(SQL_TECTO_MANUAL_DA_LOJA, [tenantId])).rows[0]?.manual_max_minor;
     return acima || max === null || max === undefined || total > BigInt(String(max)) ? "tecto" : null;
   });

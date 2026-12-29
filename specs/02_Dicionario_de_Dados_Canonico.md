@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.341 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.343 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -2584,7 +2584,7 @@ política `pay_receita_propria` (§3.67) dá-lhe a leitura da conta própria, e 
 
 | Conceito | Nome canónico | Substitui | Nota |
 |---|---|---|---|
-| Conta de pagamento | `payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)` | — | **Dezassete colunas e a lista é fechada** (catorze da revisão `0027`; `banco`, `titular` e `iban` da `0143`, §3.134). Sem coluna de dinheiro nenhuma, e isso é a G-3 e não uma omissão: o `test_nao_ha_colunas_de_dinheiro_nem_saldos` recusa `%saldo%`, `%balance%`, `%_minor` e `%_kz` em `platform`. Os factos de dinheiro vivem no ledger (KAM-053) |
+| Conta de pagamento | `payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban, com_instrucoes)` | — | **Dezoito colunas e a lista é fechada** (catorze da revisão `0027`; `banco`, `titular` e `iban` da `0143`, §3.134; `com_instrucoes` da `0206`, §3.212). Sem coluna de dinheiro nenhuma, e isso é a G-3 e não uma omissão: o `test_nao_ha_colunas_de_dinheiro_nem_saldos` recusa `%saldo%`, `%balance%`, `%_minor` e `%_kz` em `platform`. Os factos de dinheiro vivem no ledger (KAM-053) |
 | Estado da conta de pagamento | `payment_accounts.estado` ∈ {`nao_iniciado`, `docs_recolhidos`, `banco_em_curso`, `facilitador_em_curso`, `credenciais_recebidas`, `teste_sandbox_ok`, `ativo`, `suspenso`, `revogado`} | — | **Nove**, do `CHECK` do §6.2, pela ordem do `stateDiagram-v2` do §10.2. A transição é função **pura** e a tabela de arestas é a do diagrama, com **nenhuma a mais**: 72 dos 81 pares `(estado, gatilho)` são recusados, e há ensaio a contá-los. `nao_iniciado → ativo` não existe; `teste_sandbox_ok → ativo` existe e exige o sinal «primeira cobrança real conciliada», que é a **única** aresta com sinal exigido. `suspenso → revogado` **não existe no diagrama**, e a lacuna fica na dívida **152** |
 | Estados em que a conta cobra | `ativo` **e** `teste_sandbox_ok` | — | **Dois, e não um.** É o predicado do índice parcial `payment_accounts_um_ativo` do §6.2, e tem de ser também o de «pode cobrar»: o §10.2 faz de `teste_sandbox_ok → ativo` uma transição com o gatilho «primeira cobrança **real** conciliada», pelo que a conta tem de poder cobrar **antes** de ser `ativo`. A primeira implementação lia «só o `ativo`» e deixava o *onboarding* num impasse em que nenhuma conta chegava a `ativo` — apanhado por revisão adversarial. A pergunta «está em produção plena?» é outra (`estaActiva`), e fundi-las foi o defeito |
 | Destino da liquidação | `payment_accounts.liquidacao_destino` ∈ {`conta_banco`, `carteira_unitel_money`, `conta_pme_fora_plataforma`} | — | Do `CHECK` do §6.2. Anulável: uma conta em `nao_iniciado` ainda não tem destino. A KAMBÁ **não** está no caminho do dinheiro em nenhum dos três (ADR-004, §10.1) |
@@ -7561,6 +7561,16 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | O modelo não sabe | `nao_sei` | — | *proposta*. Resposta do `kamba-router` que não é uma intenção: o cliente recebe uma pergunta, e nada muda |
 | O ponto da conversa | `<dados origem="ponto_da_conversa">` | — | *proposta*. Frases fixas, sem nomes, valores nem números |
 
+### 3.212 A conta para receber de uma loja nova (KAM-595)
+
+*Emenda 1.342, **proposta**.* DDL na revisão `0206`: uma coluna calculada, e a leitura dela. O desenho e as razões estão em `tickets/KAM-595.md`, e as provas em `../docs/evidencia/KAM-595.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A conta diz para onde transferir | `payment_accounts.com_instrucoes` | — | *proposta*. Calculada pela base: há IBAN ou `manual_instrucoes`. É o único que o `kamba_pay_encomendas` sabe dos dados bancários. Com `false`, uma transferência recusa-se com `sem_conta`; o numerário não a pede |
+| A conta de uma loja nova | `payment_accounts` com `provider = 'manual'`, `estado = 'ativo'` | — | *proposta*. O `onboarding-lote` cria-a **vazia** para cada loja que a saga criou e que ainda não abriu, e revoga-a se a loja se desfizer. O IBAN só o escreve o dono (§3.134) |
+| A faixa de quem não recebe | `data-receber="sem_meio"` | — | *proposta*. Nas páginas «Hoje», «Encomendas» e «Canal» do painel |
+
 ### 3.213 Os três processos de `prod` que esperam por ordem (KAM-592)
 
 *Emenda 1.343, **proposta**.* Sem DDL. O que falta antes de ligar cada um está em `../infra/k3s/prod/lista.yaml`.
@@ -7934,4 +7944,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.339 | Dezembro 2026 | **Emenda (*proposta*), KAM-577: a troca de um segredo.** §3.209 nova: os passos, onde fica a troca e a chave que saiu, e o procedimento de cada segredo. DDL na revisão `0205`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
 | 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.341 | Dezembro 2026 | **Emenda (*proposta*), KAM-587: o que uma frase pode mudar na conversa.** §3.211 nova: a flag `KAMBA_ESTADO_DA_CONVERSA`, desligada por omissão, a tabela de passos permitidos, o `pedido_visto` e o `nao_sei`. Sem DDL. As 1.339 e 1.340 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |
+| 1.342 | Dezembro 2026 | **Emenda (*proposta*), KAM-595: a conta para receber de uma loja nova.** §3.212 nova: a coluna calculada `com_instrucoes` e quem a lê, a conta vazia que nasce com a loja, e a faixa do painel. DDL na revisão `0206`. | Equipa KAMBÁ (redigido por agente) |
 | 1.343 | Dezembro 2026 | **Emenda (*proposta*), KAM-592: os três processos de `prod` que esperam por ordem.** §3.213 nova: a `KAMBA_REEMBOLSOS`, a `KAMBA_LIGAR_NUMERO` e o `sms_alertas_destino`. §3.155 e a nota da configuração do popup mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

@@ -187,6 +187,16 @@
 			}
 		}
 
+		# KAM-593: a politica de privacidade, servida daqui, so pelo caminho exacto. Nao depende de servico nenhum.
+		# O ficheiro gera-se do texto aprovado (`make pagina-publica`); sem ele, 404.
+		handle /privacidade {
+			root * /srv/publico
+			rewrite * /privacidade.html
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+			header X-Content-Type-Options nosniff
+			file_server
+		}
+
 		# O painel de atendimento, para operadores e PMEs, e o que ele pede (KAM-333, KAM-590):
 		# a sessao, a API da conta, o *websocket*, os activos e os anexos. So com o `/app/*` ninguem
 		# entrava. A lista e fechada, e a mesma de `staging`: a consola de administracao

@@ -185,6 +185,7 @@ funcoes:
       - carrinho
       - escolhas
       - definicoes
+      - comprovativos
     falta:
       - "codigo KAM-595"
   - id: revisao
@@ -339,6 +340,12 @@ funcoes:
   - id: estado_da_venda
     nome: "Guarda-se em que ponto está cada venda. O cliente não vê"
     abre: primeira_loja
+  - id: frases_vagas
+    nome: "Uma frase vaga pergunta, em vez de mudar o carrinho. Gasta com o modelo"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-583"
+      - "textos"
   - id: gestao
     nome: "Reservas, correcção de encomendas e ficha do cliente no painel"
     abre: primeira_loja
@@ -502,9 +509,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      KAM-310: a página da política que a app de teste da Meta exige, e só deste ambiente, como o próprio
-      compose diz.
-    credor: KAM-310
+      Em produção a página `/privacidade` serve-a a borda, de um ficheiro, sem serviço nem memória nova (KAM-593), e
+      só quando houver o texto do parecer. Este serviço tem o texto de ensaio que a app de teste da Meta pede (KAM-310).
+    credor: KAM-593
   - eixo: variavel
     nomes:
       - "agr:KAMBA_DADOS_DA_LOJA"
@@ -888,7 +895,8 @@ diferencas:
     razao: >-
       KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: medido em `staging`; falta
       a ordem do fundador para produção, e que uma loja nova tenha conta para receber (KAM-595). A transferência só se
-      oferece com o IBAN escrito, na página que a função `comprovativos` liga; o numerário liga-se nas definições.
+      oferece com o IBAN escrito, na página que a função `comprovativos` liga, e por isso a pede; o numerário liga-se
+      nas definições.
     credor: KAM-400
   - eixo: variavel
     nomes:
@@ -1248,6 +1256,7 @@ diferencas:
     nomes:
       - "agr:KAMBA_ESTADO_DA_CONVERSA"
     difere: só em staging
+    funcao: frases_vagas
     estado: em_falta
     razao: >-
       KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
@@ -1539,11 +1548,3 @@ diferencas:
       O callback do facilitador de pagamentos. Sem nenhum ligado, ninguém de fora chama o `pay`: a rota abre
       com a ordem do fundador que ligar o primeiro.
     credor: KAM-428
-  - eixo: rota
-    nomes:
-      - "/privacidade"
-    difere: só em staging
-    estado: aceite
-    razao: >-
-      A página do serviço `privacidade`, só de `staging` (KAM-310).
-    credor: KAM-310
