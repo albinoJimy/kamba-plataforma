@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import type { MotivoDaKassala } from "@kamba/core-ts/sms";
 
-import { criarApp } from "../src/alertas/processo.ts";
-import { NOME, A_PISCAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
+import { criarAlertas, criarApp, type Opcoes } from "../src/alertas/processo.ts";
+import { NOME, A_PISCAR_MS, ESPERAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
 import { montarEnvio } from "../src/alertas_sms.ts";
 
 const INICIO = Date.parse("2026-12-27T11:05:30Z");
@@ -39,8 +39,11 @@ const mandar = async (texto: string): Promise<MotivoDaKassala | null> => {
   textos.push(texto);
   return respostas.shift() ?? null;
 };
-const novo = (o: Partial<Parameters<typeof criarApp>[0]> = {}) =>
-  criarApp({ ambiente: "staging", mandar, ficheiro, log, agora: () => relogio, ...o });
+const novo = (o: Partial<Opcoes> = {}) => {
+  const opcoes: Opcoes = { ambiente: "staging", mandar, ficheiro, log, agora: () => relogio, ...o };
+  const alertas = criarAlertas(opcoes);
+  return Object.assign(criarApp(opcoes, alertas), { rever: alertas.rever });
+};
 
 type App = ReturnType<typeof novo>;
 const corpo = (status: string, etiquetas: Record<string, string> = {}, desde = INICIO) => ({
@@ -62,6 +65,13 @@ async function chamar(app: App, dado: unknown): Promise<number> {
 }
 const acender = (app: App, nome?: string) => chamar(app, corpo("firing", nome === undefined ? {} : { alertname: nome }));
 const apagar = (app: App) => chamar(app, corpo("resolved"));
+/** O tempo a passar, com a volta de minuto a minuto. */
+async function passar(app: App, ms: number): Promise<void> {
+  for (const fim = relogio + ms; relogio < fim; ) {
+    relogio += MINUTO;
+    await app.rever();
+  }
+}
 const metrica = async (app: App, nome: string) =>
   Number((await (await app.request("/metrics")).text()).split("\n").find((l) => l.startsWith(`${nome} `))?.split(" ")[1]);
 
@@ -90,19 +100,33 @@ describe("que alertas dão SMS", () => {
     assert.equal(textos[1], "KAMBA staging P1 CONTINUA: entrada publica em baixo, desde 27/12 12:05.");
   });
 
-  it("resolvido, di-lo; a piscar, espera meia hora", async () => {
+  it("resolvido, espera um quarto de hora e di-lo uma vez, com a hora a que se apagou", async () => {
     const app = novo();
     await acender(app);
     relogio += 10 * MINUTO;
-    await apagar(app);
-    assert.equal(textos[1], "KAMBA staging: resolvido as 27/12 12:15: entrada publica em baixo.");
-    relogio += MINUTO;
+    const apagou = corpo("resolved");
+    // O Alertmanager junta os avisos de 5 em 5 minutos: o fim chega atrasado, e conta a hora dele.
+    relogio += 5 * MINUTO;
+    await chamar(app, apagou);
+    await passar(app, ESPERAR_MS - 6 * MINUTO);
+    assert.equal(textos.length, 1);
+    await passar(app, 60 * MINUTO);
+    assert.deepEqual(textos.slice(1), ["KAMBA staging: resolvido as 27/12 12:15: entrada publica em baixo."]);
+  });
+
+  it("volta depois do resolvido: é novo, meia hora depois do último aceso", async () => {
+    const app = novo();
     await acender(app);
+    relogio += 5 * MINUTO;
+    await apagar(app);
+    await passar(app, ESPERAR_MS);
+    assert.equal(textos.length, 2);
+    const volta = relogio;
+    await chamar(app, corpo("firing", {}, volta));
     assert.equal(textos.length, 2);
     relogio = INICIO + A_PISCAR_MS;
-    await acender(app);
-    assert.equal(textos.length, 3);
-    assert.match(textos[2]!, /^KAMBA staging P1: /);
+    await chamar(app, corpo("firing", {}, volta));
+    assert.equal(textos[2], "KAMBA staging P1: entrada publica em baixo, desde 27/12 12:25.");
   });
 
   it("não diz que resolveu o que nunca disse que acendeu", async () => {
@@ -125,8 +149,96 @@ describe("que alertas dão SMS", () => {
       for (let m = 0; m < 26 ** 2; m += 1) cheio.alerts.push(corpo("firing", { alertname: nome, job: `c${String.fromCharCode(97 + (m % 26), 97 + Math.floor(m / 26))}` }).alerts[0]!);
       await chamar(app, cheio);
       await chamar(app, corpo("resolved", { alertname: nome, job }));
+      await passar(app, ESPERAR_MS);
     }
+    assert.ok(textos.some((t) => t.includes("resolvido")));
     for (const t of textos) assert.match(t, /^[\x20-\x7e]{1,160}$/);
+  });
+});
+
+describe("uma instalação que tira as séries por uns minutos (KAM-578)", () => {
+  const TRES_HORAS = 180 * MINUTO;
+
+  it("apaga-se e volta em 19 segundos: nenhum SMS, e o tecto fica como estava", async () => {
+    const app = novo();
+    await acender(app);
+    relogio += TRES_HORAS;
+    await apagar(app);
+    relogio += 19_000;
+    await chamar(app, corpo("firing", {}, relogio));
+    await passar(app, 60 * MINUTO);
+    assert.equal(textos.length, 1);
+    // O lembrete conta do SMS que saiu, e não da volta.
+    relogio = INICIO + LEMBRAR_MS;
+    await chamar(app, corpo("firing", {}, INICIO + TRES_HORAS + 19_000));
+    assert.match(textos[1]!, /^KAMBA staging P1 CONTINUA: /);
+  });
+
+  it("um reinício que só muda o início também não dá nenhum", async () => {
+    const app = novo();
+    for (; relogio < INICIO + TRES_HORAS; relogio += 15 * MINUTO) await acender(app);
+    await chamar(app, corpo("firing", {}, relogio));
+    assert.equal(textos.length, 1);
+  });
+
+  it("volta passado o prazo: é novo, mesmo que o resolvido não tenha saído", async () => {
+    const app = novo();
+    await acender(app);
+    relogio += TRES_HORAS;
+    await apagar(app);
+    relogio += ESPERAR_MS;
+    await chamar(app, corpo("firing", {}, relogio));
+    await passar(app, 60 * MINUTO);
+    assert.equal(textos.length, 2);
+    assert.match(textos[1]!, /^KAMBA staging P1: .* 15:20\.$/);
+  });
+
+  it("o novo que a Kassala recusou sai na chamada seguinte, e não passa por repetido", async () => {
+    const app = novo();
+    await acender(app);
+    relogio += TRES_HORAS;
+    await apagar(app);
+    relogio += ESPERAR_MS;
+    const volta = corpo("firing", {}, relogio);
+    respostas = ["sms_sem_ligacao"];
+    assert.equal(await chamar(app, volta), 503);
+    relogio += MINUTO;
+    assert.equal(await chamar(app, volta), 200);
+    assert.equal(textos.length, 3);
+  });
+
+  it("o alertas-sms também reinicia a meio, e o resolvido sai na mesma", async () => {
+    await acender(novo());
+    relogio += TRES_HORAS;
+    await apagar(novo());
+    await passar(novo(), ESPERAR_MS);
+    assert.match(textos[1]!, /: resolvido as /);
+  });
+
+  it("lê a conta que o KAM-527 escreveu: o que estava aceso continua, e os envios contam", async () => {
+    await acender(novo());
+    const velho = JSON.parse(readFileSync(ficheiro, "utf8")) as { grupos: Record<string, Record<string, unknown>> };
+    for (const g of Object.values(velho.grupos)) for (const campo of ["visto", "porDizer"]) delete g[campo];
+    writeFileSync(ficheiro, JSON.stringify(velho));
+    relogio += TRES_HORAS;
+    // A instalação que o troca também reinicia o Prometheus: o início já vem novo.
+    await chamar(novo(), corpo("firing", {}, relogio));
+    assert.equal(textos.length, 1);
+    assert.deepEqual(registo.map((r) => r.outcome), ["alerta_enviado"]);
+  });
+
+  it("um fim que o KAM-527 já disse não cala o aceso seguinte", async () => {
+    await acender(novo());
+    const velho = JSON.parse(readFileSync(ficheiro, "utf8")) as { grupos: Record<string, unknown> };
+    for (const c of Object.keys(velho.grupos)) velho.grupos[c] = { aceso: false, ultimo: INICIO };
+    writeFileSync(ficheiro, JSON.stringify(velho));
+    relogio += 10 * MINUTO;
+    const volta = corpo("firing", {}, relogio);
+    const app = novo();
+    await chamar(app, volta);
+    relogio = INICIO + A_PISCAR_MS;
+    await chamar(app, volta);
+    assert.equal(textos.length, 2);
   });
 });
 
@@ -159,9 +271,49 @@ describe("um alerta com vários alvos", () => {
     await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
     relogio += 40 * MINUTO;
     await chamar(app, grupo(["com", INICIO], ["pay", INICIO, "resolved"]));
+    await passar(app, ESPERAR_MS);
     await chamar(app, grupo(["com", INICIO], ["pay", relogio]));
     assert.equal(textos[0], "KAMBA staging P1: alvo em baixo (com e mais 1), desde 27/12 12:05.");
-    assert.equal(textos[1], "KAMBA staging P1: alvo em baixo (pay), desde 27/12 12:45.");
+    assert.equal(textos[1], "KAMBA staging P1: alvo em baixo (pay), desde 27/12 13:00.");
+  });
+
+  it("o resolvido espera pelo último alvo, e fala da hora dele", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
+    relogio += 10 * MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO, "resolved"]));
+    await passar(app, 20 * MINUTO);
+    assert.equal(textos.length, 1);
+    await chamar(app, corpo("resolved", { alertname: "alvo_em_baixo", job: "com" }));
+    await passar(app, 60 * MINUTO);
+    assert.deepEqual(textos.slice(1), ["KAMBA staging: resolvido as 27/12 12:35: alvo em baixo."]);
+  });
+
+  it("o prazo de um conta da hora a que se apagou, e não da hora a que se soube", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
+    relogio += 60 * MINUTO;
+    const fim = grupo(["com", INICIO], ["pay", INICIO, "resolved"]);
+    relogio += 5 * MINUTO;
+    await chamar(app, fim);
+    relogio += 11 * MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", relogio]));
+    assert.match(textos[1]!, /P1: alvo em baixo \(pay\)/);
+  });
+
+  it("um ainda aceso há mais de um dia, com os lembretes recusados, não deixa dizer que acabou", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO]));
+    relogio += 30 * MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", relogio]));
+    relogio += 10 * MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO, "resolved"]));
+    respostas = Array<MotivoDaKassala>(500).fill("sms_sem_saldo");
+    for (const fim = relogio + JANELA_MS + 60 * MINUTO; relogio < fim; ) {
+      await passar(app, 15 * MINUTO);
+      await chamar(app, grupo(["com", INICIO]));
+    }
+    assert.deepEqual(textos.filter((t) => t.includes("resolvido")), []);
   });
 
   it("o lembrete fala de todos, e só sai um", async () => {
@@ -193,8 +345,10 @@ describe("os tectos", () => {
   it("um alerta a piscar pára no tecto dele, o último é de aceso e di-lo", async () => {
     const app = novo();
     for (let n = 0; n < 6; n += 1, relogio += 40 * MINUTO) {
-      await acender(app);
+      await chamar(app, corpo("firing", {}, relogio));
       await apagar(app);
+      await passar(app, 20 * MINUTO);
+      relogio -= 20 * MINUTO;
     }
     assert.equal(textos.length, TECTO_POR_ALERTA);
     assert.match(textos.at(-1)!, /^KAMBA staging P1: .* ULTIMO SMS: tecto atingido\.$/);
@@ -216,6 +370,17 @@ describe("os tectos", () => {
     assert.equal(await metrica(app, "alertas_sms_no_tecto"), 0);
     await acender(app, "alerta_z");
     assert.equal(textos.length, TECTO_TOTAL + 1);
+  });
+
+  it("muitos a resolver-se juntos não passam o total, e o último lugar fica para um aceso", async () => {
+    const app = novo();
+    const nomes = Array.from({ length: 7 }, (_, n) => `alerta_${"abcdefg"[n]}`);
+    for (const n of nomes) await acender(app, n);
+    for (const alertname of nomes) await chamar(app, corpo("resolved", { alertname }));
+    await passar(app, 60 * MINUTO);
+    assert.equal(textos.length, TECTO_TOTAL - 1);
+    await acender(app, "alerta_z");
+    assert.match(textos.at(-1)!, /alerta z, .* ULTIMO SMS/);
   });
 
   it("dois ao mesmo tempo não passam os dois pelo último lugar", async () => {
@@ -274,9 +439,11 @@ describe("o que a Kassala responde", () => {
       await acender(app);
       relogio += 40 * MINUTO;
       respostas = [motivo];
-      assert.equal(await apagar(app), 200);
-      const antes = textos.length;
-      await acender(app);
+      await apagar(app);
+      const antes = textos.length + 1;
+      await passar(app, 60 * MINUTO);
+      assert.equal(textos.length, antes);
+      await chamar(app, corpo("firing", {}, relogio));
       assert.equal(textos.length, antes + 1);
     }
   });

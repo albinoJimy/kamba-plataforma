@@ -67,6 +67,8 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-565](tickets/KAM-565.md) | As chamadas à Anthropic podem ficar só nos Estados Unidos, por configuração | feature | S | P1 | KAM-030, KAM-359 |
 | [KAM-566](tickets/KAM-566.md) | Os ficheiros guardados ficam cifrados, com uma chave que não está no disco deles | feature | M | P1 | KAM-011 |
 | [KAM-570](tickets/KAM-570.md) | Uma retenção legal protege os áudios e as imagens de um cliente com duas fichas juntas | fix | S | P2 | KAM-564 |
+| [KAM-576](tickets/KAM-576.md) | Quando um cliente pede para apagar os dados, eles apagam-se em todos os sítios e o pedido fecha | feature | L | P1 | KAM-008, KAM-070, KAM-071, KAM-564 |
+| [KAM-577](tickets/KAM-577.md) | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | KAM-010, KAM-072 |
 
 ---
 
@@ -878,7 +880,7 @@ Testes: unit, integração com mock, arquitectura, go-live. PR com o template (�
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-008, KAM-005, KAM-006, KAM-022, KAM-026 |
-| Bloqueia | KAM-071, KAM-098 |
+| Bloqueia | KAM-071, KAM-098, KAM-576 |
 | Responsável sugerido | Responsável de Privacidade (PRIV) |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.2, §8.1, §8.4, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5, §7.2, §7.6), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.3), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§1, requisito 13), ADR-010 |
 
@@ -1271,7 +1273,7 @@ Testes: E2E com canários, idempotência, BSUID alheio, restauro. PR com o templ
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-026, KAM-011, KAM-020, KAM-070 |
-| Bloqueia | KAM-098, KAM-300, KAM-564 |
+| Bloqueia | KAM-098, KAM-300, KAM-564, KAM-576 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §7.5, §8.8, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§7.4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§6, requisitos 7, 14), ADR-010 |
 
@@ -1451,7 +1453,7 @@ Testes: relógio simulado, jobs, dry-run/hold, catálogo, fiscal. PR com o templ
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-010, KAM-013, KAM-056, KAM-008 |
-| Bloqueia | KAM-205 |
+| Bloqueia | KAM-205, KAM-577 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§5, §7.2), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§3.3, F-16), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.3), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §2.14), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
 
@@ -2121,7 +2123,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 573 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 578 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

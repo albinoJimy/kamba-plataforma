@@ -128,6 +128,9 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-562](tickets/KAM-562.md) | Uma instalação que corre bem fecha o alerta da reversão que falhou antes | fix | S | P2 | KAM-560 |
 | [KAM-568](tickets/KAM-568.md) | Os ficheiros guardados têm cópia de segurança noutro sítio | feature | M | P1 | KAM-011, KAM-079, KAM-105, KAM-566 |
 | [KAM-569](tickets/KAM-569.md) | O disco do servidor de produção fica cifrado, com a base e a fila dentro | feature | M | P1 | KAM-105 |
+| [KAM-574](tickets/KAM-574.md) | Produção instala-se e repõe-se com um comando, com os valores a vir do cofre | feature | L | P0 | KAM-075, KAM-077, KAM-078, KAM-105 |
+| [KAM-575](tickets/KAM-575.md) | A cópia de segurança da base corre, avisa quando pára e restaura-se noutro servidor | feature | L | P0 | KAM-079, KAM-085, KAM-105 |
+| [KAM-578](tickets/KAM-578.md) | Um alerta grave que falha e volta durante uma instalação não gasta SMS | fix | S | P2 | KAM-527 |
 
 ---
 
@@ -141,7 +144,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001 |
-| Bloqueia | KAM-076, KAM-077, KAM-259, KAM-342, KAM-344 |
+| Bloqueia | KAM-076, KAM-077, KAM-259, KAM-342, KAM-344, KAM-574 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§5.3, §6, §8.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§5), ADR-008, ADR-014, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 24) |
 
@@ -363,7 +366,7 @@ estão em [`../docs/evidencia/KAM-076.md`](../docs/evidencia/KAM-076.md).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-075, ext:KAM-105 |
-| Bloqueia | KAM-188, KAM-261 |
+| Bloqueia | KAM-188, KAM-261, KAM-574 |
 | Responsável sugerido | Plataforma/SRE (com Responsável de Segurança) |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.2, §5), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.3, §13 N1/N2, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, §7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), ADR-008, D1, D12 |
 
@@ -483,7 +486,7 @@ coordenação.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-002, KAM-076, KAM-024, KAM-293 |
-| Bloqueia | KAM-248, KAM-328 |
+| Bloqueia | KAM-248, KAM-328, KAM-574 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `specs/01_Engineering_Standards_e_Handoff.md` (§4, gates 14–18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§6, §7), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.8), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2), ADR-005, ADR-009 |
 
@@ -671,7 +674,7 @@ uma revisão por ticket. Confirmaram-se pelos linters do *backlog* e pelo `make 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-076, ext:KAM-105 |
-| Bloqueia | KAM-083, KAM-085, KAM-568 |
+| Bloqueia | KAM-083, KAM-085, KAM-568, KAM-575 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§6, §11, §13 N2, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, req. 14), ADR-008, ADR-009, ADR-014 |
 
@@ -1625,7 +1628,7 @@ morte do *worker* na corrida 5 revelou-se um artefacto do ensaio, porque o
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-079 |
-| Bloqueia | KAM-110 |
+| Bloqueia | KAM-110, KAM-575 |
 | Responsável sugerido | Plataforma/SRE (executa o *on-call* que não escreveu o runbook) |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§8.2, §8.3, §13 RB-K08), `../docs/tecnica/08_Seguranca_Conformidade.md` (§11), `specs/00_KAMBA_Carta.md` (§5), ADR-008, ADR-009 |
 

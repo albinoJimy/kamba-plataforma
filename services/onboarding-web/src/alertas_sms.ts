@@ -15,7 +15,7 @@ import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, SecretAusenteError, type SecretProvider } from "@kamba/core-ts/secrets";
 import { REF_DESTINOS, anelDaCredencial, numerosAutorizados, pedirNaKassala, transporteDaKassala } from "@kamba/core-ts/sms";
 
-import { criarApp, type Opcoes } from "./alertas/processo.ts";
+import { criarAlertas, criarApp, type Opcoes } from "./alertas/processo.ts";
 import { SERVICE } from "./meta.ts";
 
 const PORTA = 3017;
@@ -46,9 +46,12 @@ if (import.meta.main) {
   }
   const mandar = await montarEnvio(new EnvSecretProvider({ ambiente: "staging" }), process.env);
   if (mandar === null) log.error({ outcome: "alertas_por_sms_por_configurar" });
-  const app = criarApp({ ambiente: "staging", mandar, ficheiro: FICHEIRO, log });
+  const opcoes: Opcoes = { ambiente: "staging", mandar, ficheiro: FICHEIRO, log };
+  const alertas = criarAlertas(opcoes);
+  const app = criarApp(opcoes, alertas);
   const servidor = serve({ fetch: app.fetch, hostname: process.env["HOST"]?.trim() || "127.0.0.1", port: PORTA });
   log.info({ outcome: "service_started" });
+  setInterval(() => void alertas.rever().catch(() => log.error({ outcome: "alertas_por_rever" })), 60_000).unref();
   // Um SMS a meio acaba antes de sair: o prazo da Kassala é de 15 s, e o de saída 30 s.
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close());
 }

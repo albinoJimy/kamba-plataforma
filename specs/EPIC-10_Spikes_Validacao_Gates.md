@@ -593,7 +593,7 @@ Não expandas escopo: a decisão D1 é KAM-105. Testes: contagem 40/40 e verific
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-104 |
-| Bloqueia | KAM-069, KAM-077, KAM-079, KAM-110, KAM-568, KAM-569 |
+| Bloqueia | KAM-069, KAM-077, KAM-079, KAM-110, KAM-568, KAM-569, KAM-574, KAM-575 |
 | Responsável sugerido | Arquitecto de Plataforma e Responsável de Segurança (decide o fundador) |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§5, §19), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.3, §8.5, §8.6, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, §7), `specs/00_KAMBA_Carta.md` (§4.2), ADR-008, D1, D6, D9 |
 
