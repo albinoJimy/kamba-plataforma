@@ -762,6 +762,28 @@ CASOS: tuple[Caso, ...] = (
             "      - atendimento\n      - atendimento-dados\n      - app\n    mem_limit: 3072m",
         ),
     ),
+    # KAM-591: quem abre ficheiros de estranhos nao chega a mais nada.
+    Caso(
+        "conversor-com-outra-rede",
+        frozenset({"fora-da-documentos"}),
+        "o conversor ganha a `data`, onde estao a base e a fila",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - documentos\n    # 768m",
+            "    networks:\n      - documentos\n      - data\n    # 768m",
+        ),
+    ),
+    Caso(
+        "servico-na-documentos",
+        frozenset({"fora-da-documentos"}),
+        "o COM ganha a `documentos`, por onde passam os documentos de identidade",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - app\n      - data\n    mem_limit: 512m\n    memswap_limit: 512m\n    cpus: 1\.0$",
+            "    networks:\n      - app\n      - data\n      - documentos\n    mem_limit: 512m\n"
+            "    memswap_limit: 512m\n    cpus: 1.0",
+        ),
+    ),
     # KAM-255: a `sto` e so da borda e do armazenamento.
     Caso(
         "servico-na-sto",
@@ -1198,7 +1220,7 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
         {
             "servico-em-edge", "dados-fora-de-data", "servico-na-sto",
             "servico-no-atendimento", "chatwoot-fora-do-atendimento",
-            "membro-fora-do-atendimento",
+            "membro-fora-do-atendimento", "fora-da-documentos",
         }
     ),
     "r_saida_pelo_proxy": frozenset(

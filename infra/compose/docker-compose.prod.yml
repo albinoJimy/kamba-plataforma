@@ -1471,6 +1471,13 @@ services:
       LOTE_PORT: "3014"
       # KAM-574: a mesma escolha do `onboarding-web`, sempre nos dois.
       KAMBA_SMS_ENVIO: desligado
+      # KAM-591: onde estao os dois processos dos documentos das lojas novas. **Nao liga nada**: quem liga e a
+      # KAMBA_DOCUMENTOS_DA_LOJA, que nao esta aqui e pede a ordem do fundador, o parecer e o prazo de guarda (KAM-104).
+      KAMBA_CONVERSOR_URL: http://conversor:3018
+      KAMBA_ANTIVIRUS: antivirus:3310
+      KAMBA_ONBOARDING_WEB_URL: http://onboarding-web:3003
+      # A lista do `*saida` e mais o conversor, que so este processo chama.
+      NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,conversor,.internal
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
@@ -1587,13 +1594,11 @@ services:
       data: {}
       # KAM-333: a fase `revogacao` suspende a conta do tenant no Chatwoot.
       atendimento: {}
-    # shortcut: 128m sem medicao com os dezasseis *workers* BullMQ do consumidor
-    # de T&S (KAM-200), que o `worker-canal-consumidor` tem em 192m; reve-se com
-    # a primeira medicao de repouso do processo em `staging`.
-    # KAM-448: 192 e nao 128. O comando que liga uma loja corre aqui dentro, num segundo Node
-    # de 55 MiB (anon, medido), e o lote ocupa ~80 (KAM-360): com 128 morriam os dois.
-    mem_limit: 192m
-    memswap_limit: 192m
+      documentos: {}
+    # KAM-448: o comando que liga uma loja corre aqui dentro, num segundo Node de 55 MiB (anon, medido).
+    # KAM-591: 512 e nao 192, como em `staging`. Quatro registos a mandar ficheiros de 8 MiB levaram-no a 292 MiB (KAM-531).
+    mem_limit: 512m
+    memswap_limit: 512m
     cpus: 0.25
     healthcheck:
       test:
@@ -1611,6 +1616,77 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  conversor:
+    # KAM-591. **De pe e sem trabalho**: so o `onboarding-lote` o chama, e sem a KAMBA_DOCUMENTOS_DA_LOJA nao chama. KAM-531: abre os PDF e as fotografias que os donos enviam. Na imagem do `agr`, que ja traz o
+    # `tesseract`. **Sem segredos, sem base e sem saida**: so tem a rede `documentos`, onde so o
+    # `onboarding-lote` o chama. Cada ficheiro abre-se num processo proprio, com tecto de memoria e de
+    # tempo, que morre no fim.
+    <<: *endurecido
+    user: "nobody"
+    build:
+      context: ../..
+      dockerfile: services/agr/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["python", "-m", "kamba_agr.conversor"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3018"
+    networks:
+      - documentos
+    # 768m do processo que abre o ficheiro, um de cada vez, e o resto do servidor.
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sys, urllib.request;
+          sys.exit(0 if urllib.request.urlopen(
+          'http://127.0.0.1:3018/healthz', timeout=4).status == 200 else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+
+  antivirus:
+    # KAM-591. **De pe e sem documentos para ver**, como o `conversor`; as assinaturas descarrega-as na mesma. KAM-531: o ClamAV, num processo a parte e falado por TCP
+    # (ADR-L018, a excepcao de licenca do fundador de 2026-12-27). So recebe ficheiros do `onboarding-lote`, e so sai para as assinaturas.
+    <<: *endurecido
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
+    user: "100:101"
+    # Sem o `/init` da imagem: faz `chown` a pasta das assinaturas, e sem capacidades o cluster recusa-lho e ele morre.
+    entrypoint: ["sh", "/etc/kamba/antivirus/arranque.sh"]
+    environment:
+      # O `freshclam` le o proxy do ficheiro dele e nao daqui; esta e a rota declarada, que o `compose_prod` confere.
+      HTTPS_PROXY: http://proxy-saida:3128
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /run:size=8m,mode=1777
+    volumes:
+      # Nao na `/var/lib/clamav`: o volume tapava as assinaturas que a imagem traz, e sem rede nao arrancava. Esta e a
+      # unica pasta vazia que a imagem da ao utilizador `clamav`; nao se guardam la registos.
+      - antivirus-data:/var/log/clamav
+      - ./antivirus:/etc/kamba/antivirus:ro
+    networks:
+      - app
+      - documentos
+    # Medido: 1,03 GiB com as assinaturas de Dezembro de 2026, que crescem.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/etc/kamba/antivirus/clamd.conf", "--ping", "1"]
+      interval: 30s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
 
   onboarding-provisionamento:
     # KAM-215: o consumidor `dono`, terceiro processo da imagem do
@@ -2656,6 +2732,11 @@ networks:
     driver: bridge
     internal: true
 
+  # KAM-591. `internal: true`: os documentos das lojas novas, do `onboarding-lote` ao conversor e ao antivirus.
+  documentos:
+    driver: bridge
+    internal: true
+
 volumes:
   postgres-data:
   # KAM-225: o registo do servidor, em `jsonlog`. 24 h de retencao, pela rotacao.
@@ -2665,6 +2746,8 @@ volumes:
   postgres-descartavel:
   queue-data:
   seaweedfs-data:
+  # KAM-591: as assinaturas do antivirus.
+  antivirus-data:
   prometheus-data:
   # O Alertmanager precisa de disco: guarda os silencios e o estado das
   # notificacoes, e com `read_only: true` nao escreve em mais sitio nenhum. Sem

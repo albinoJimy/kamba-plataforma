@@ -1828,6 +1828,9 @@ services:
     user: "100:101"
     # Sem o `/init` da imagem: faz `chown` a pasta das assinaturas, e sem capacidades o cluster recusa-lho e ele morre.
     entrypoint: ["sh", "/etc/kamba/antivirus/arranque.sh"]
+    environment:
+      # O `freshclam` le o proxy do ficheiro dele; esta e a rota declarada, como em `prod` (KAM-591).
+      HTTPS_PROXY: http://proxy-saida:3128
     tmpfs:
       - /tmp:size=256m,mode=1777
       - /run:size=8m,mode=1777

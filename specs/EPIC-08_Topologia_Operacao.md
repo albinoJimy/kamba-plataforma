@@ -5100,8 +5100,8 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
 | `onboarding-web` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
 | `onboarding-web` | `KAMBA_CONTRATOS_DA_LOJA` | Interruptor do KAM-444: só `ligada` o liga, e `prod` não o liga | — |
-| `onboarding-web` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
-| `onboarding-web` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
+| `onboarding-web` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada, e só o `onboarding-lote` a usa | — |
+| `onboarding-web` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada, e só o `onboarding-lote` a usa | — |
 | `onboarding-web` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
 | `onboarding-web` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; o mesmo do `onboarding-lote`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_SECRET_KEK_CONTACTO_DONO` | Idem: só se lê com a `KAMBA_AVISOS_POR_SMS` | — |
@@ -5145,11 +5145,8 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
-| `onboarding-lote` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
-| `onboarding-lote` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
 | `onboarding-lote` | `KAMBA_TEMPLATES_DA_LOJA` | Interruptor do KAM-550, que `prod` não liga: pede análises à Meta em nome de cada loja | — |
 | `onboarding-lote` | `KAMBA_TEMPLATES_DOS_AVISOS` | Interruptor do KAM-553, que `prod` não liga: junta os treze avisos do pedido ao que o de cima pede à Meta | — |
-| `onboarding-lote` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
 | `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |

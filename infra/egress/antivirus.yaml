@@ -13,4 +13,3 @@ destinos:
       As assinaturas novas do ClamAV, de 12 em 12 h, pelo `proxy-saida`. O pedido leva a versao que ja ca esta e
       nenhum dado nosso.
     ticket: KAM-531
-    so_em: staging

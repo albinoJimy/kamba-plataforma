@@ -90,7 +90,7 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 
 - A escrita no Doppler e a retoma de uma conta que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
 - Ligar uma loja nova **depois** de purgar outra. Se o Chatwoot guardar a permissão de uma conta já apagada, a lista de contas pode falhar para todas. Mede-se em `staging`.
-- A memória do comando ao lado do processo, no limite do contentor (192 MiB em produção). Mede-se em `staging`, com a loja de teste.
+- A memória do comando ao lado do processo, no limite do contentor (512 MiB em produção desde o KAM-591). Mede-se em `staging`, com a loja de teste.
 
 ## Controlo de versões
 

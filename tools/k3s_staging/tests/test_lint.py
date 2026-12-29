@@ -582,7 +582,18 @@ class TestFlags(unittest.TestCase):
         em_prod = self.flags((lote, d, "ligada"), amb=PRODUCAO)
         for falta in ("KAMBA_DOCUMENTOS_PARECER", "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA"):
             self.assertIn(f"{d}: ligada em prod, e `{lote}` pode ficar sem `{falta}`", em_prod)
-        self.assertIn(f"{d}: ligada, e falta o servico `conversor`", em_prod)
+        # KAM-591: `prod` ja tem os dois. Sem um deles, a regra di-lo.
+        self.assertFalse([x for x in em_prod if "falta o servico" in x])
+        sem = {n: s for n, s in fonte.ler(RAIZ, STAGING).items() if n != "conversor"}
+        self.assertIn(f"{d}: ligada, e falta o servico `conversor`", lint.flags(RAIZ, sem, self.CLASSES[STAGING.nome], set()))
+
+    def test_os_dois_dos_documentos_sao_os_mesmos_nos_dois_ambientes(self):
+        """KAM-591: o que se mediu em `staging` vale para `prod` enquanto isto for verdade."""
+        em_staging, em_prod = fonte.ler(RAIZ, STAGING), fonte.ler(RAIZ, PRODUCAO)
+        for nome in ("antivirus", "conversor"):
+            with self.subTest(nome):
+                self.assertEqual(em_staging[nome], em_prod[nome])
+        self.assertEqual(em_staging["onboarding-lote"].memoria_mib, em_prod["onboarding-lote"].memoria_mib)
 
     def test_o_check_corre_a_regra_nos_dois_ambientes(self):
         with mock.patch.object(lint, "flags", return_value=["canario"]):

@@ -240,7 +240,7 @@ servicos:
   - nome: onboarding-lote
     estado: presente
     rede: app
-    memoria_mib: 192
+    memoria_mib: 512
     razao: >-
       O processo de lote do onboarding (KAM-198): a imagem do `onboarding-web`
       com outro `command:` (`services/onboarding-web/src/lote.ts`). Corre o ciclo
@@ -252,6 +252,25 @@ servicos:
       nao foram medidos com eles: reve-se com a primeira medicao de repouso em
       `staging`. **192 desde o KAM-448**: la dentro corre tambem o comando que
       liga uma loja, um segundo Node de 55 MiB medidos. A soma passa a 25 062.
+      **512 desde o KAM-591**, como em `staging`: quatro registos a mandar documentos levaram-no a 292 MiB (KAM-531).
+
+  # KAM-591. **Os dois nao cabem no *host* deste ficheiro**: com eles e o lote a 512 a soma passa de 25 574 para 28 454 MiB, e o
+  # tecto de 32 GiB e 26 214. O tecto e o tamanho do servidor sao do fundador (KAM-105); ate la o `soma-de-memoria` recusa, e e
+  # por isso que este ramo nao se funde. Num *host* de 48 GiB o tecto e 39 321.
+  - nome: conversor
+    estado: presente
+    rede: documentos
+    memoria_mib: 1024
+    razao: >-
+      Abre os PDF e as fotografias que os donos entregam (KAM-531), com a imagem do AGR, sem segredos nem saida. 768 MiB do
+      processo que abre um ficheiro, um de cada vez, e o resto do servidor.
+
+  - nome: antivirus
+    estado: presente
+    rede: documentos
+    memoria_mib: 1536
+    razao: >-
+      O ClamAV (KAM-531; ADR-L018). 1,03 GiB **medidos** parado, com as assinaturas de Dezembro de 2026, que crescem.
 
   # KAM-241, credor do KAM-238 (decisoes do fundador de 2026-11-21 e
   # 2026-11-22: o tecto nao se toca, e o limite nao baixa sem medicao). **Tambem

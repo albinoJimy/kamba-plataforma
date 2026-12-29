@@ -1413,41 +1413,16 @@ diferencas:
       - "onboarding-lote:NO_PROXY"
     difere: valor diferente
     staging: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal"
-    producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
-    funcao: documentos
-    estado: em_falta
+    producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,conversor,.internal"
+    estado: aceite
     razao: >-
-      O `langfuse`, como nos outros serviços, e o `conversor` do KAM-531, que o lote chama sem passar pelo proxy.
-    credor: KAM-104
-  - eixo: rede
-    nomes:
-      - "documentos"
-    difere: só em staging
-    funcao: documentos
-    estado: em_falta
-    razao: >-
-      KAM-531: do `onboarding-lote` ao conversor e ao antivírus. Entra em produção com eles.
-    credor: KAM-104
-  - eixo: servico
-    nomes:
-      - "antivirus"
-      - "conversor"
-    difere: só em staging
-    funcao: documentos
-    estado: em_falta
-    razao: >-
-      KAM-531: os documentos das lojas novas. O antivírus ocupa 1,03 GiB parado, e o tecto de memória de
-      produção só tem 1,2 GiB livres: ligá-lo pede primeiro essa conta feita, o parecer do KAM-104 e a ordem do
-      fundador.
-    credor: KAM-104
+      Como nos outros serviços: a lista de `staging` nomeia o `langfuse`, que produção não tem.
+    credor: ADR-018
   - eixo: variavel
     nomes:
       - "onboarding-web:KAMBA_DOCUMENTOS_DA_LOJA"
       - "onboarding-web:KAMBA_CONTRATOS_DA_LOJA"
       - "onboarding-lote:KAMBA_DOCUMENTOS_DA_LOJA"
-      - "onboarding-lote:KAMBA_CONVERSOR_URL"
-      - "onboarding-lote:KAMBA_ANTIVIRUS"
-      - "onboarding-lote:KAMBA_ONBOARDING_WEB_URL"
       - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"
       - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR"
       - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"

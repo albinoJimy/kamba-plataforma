@@ -57,6 +57,9 @@ items:
               command:
                 - "sh"
                 - "/etc/kamba/antivirus/arranque.sh"
+              env:
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
               readinessProbe:
                 exec:
                   command:

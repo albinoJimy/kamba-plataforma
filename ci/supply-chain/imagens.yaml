@@ -181,7 +181,7 @@ imagens:
       testes locais, em tmpfs, sem dados reais. Em falta: SBOM por imagem e
       varrimento das camadas (KAM-078).
 
-  # KAM-531. O antivirus dos documentos das lojas novas, so em `staging`. GPL-2.0, admitida pelo ADR-L018: corre
+  # KAM-531. O antivirus dos documentos das lojas novas; em `prod` desde o KAM-591. GPL-2.0, admitida pelo ADR-L018: corre
   # num processo a parte, sem se juntar ao nosso codigo.
   - nome: clamav/clamav
     etiqueta: "1.4"
@@ -872,6 +872,10 @@ fontes_adicionais:
   # inventario a ve sem passar por aqui.
   - ficheiro: infra/k3s/instalacao/ensaio/ensaio.py
     constante: IMAGEM
+  # KAM-591: o antivirus e o conversor de `prod`, com um registo de loja inteiro. Nao corre em gate nenhum.
+  - ficheiro: db/ensaio_documentos_prod.py
+    sem_imagem: >-
+      Corre a imagem do manifesto de `prod`, pelo digest dele, e a do AGR que quem ensaia construiu. Nao nomeia nenhuma.
   - ficheiro: tools/k3s_instalacao/imagens.py
     sem_imagem: >-
       Constroi os Dockerfile do repositorio com `docker buildx build`, cujas bases

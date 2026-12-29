@@ -62,7 +62,7 @@ ENVOY = "infra/compose/envoy/envoy.yaml"
 #: `edge` e a unica nao-interna: e a propriedade que faz o resto funcionar.
 #: A quinta, `sto`, e do KAM-255: interna, e so com os membros de `SO_NA_STO`.
 REDES = {"edge": False, "app": True, "data": True, "ops": True, "sto": True,
-         "atendimento": True, "atendimento-dados": True}
+         "atendimento": True, "atendimento-dados": True, "documentos": True}
 
 #: KAM-255: os **unicos** membros da `sto`. A borda le por ela um objecto do
 #: armazenamento por URL assinado, sem entrar em `data`, onde estao a base e a
@@ -89,6 +89,10 @@ MEMBROS_DO_ATENDIMENTO = {
     ),
     "atendimento-dados": frozenset({"chatwoot", "chatwoot-worker", "postgres", "queue"}),
 }
+#: KAM-591: os **unicos** membros da `documentos`. O `conversor` e o `antivirus` abrem ficheiros feitos por estranhos,
+#: e as redes deles sao estas e mais nenhuma: noutra, quem lhes tomasse o processo chegava ao que la estivesse.
+NA_DOCUMENTOS = frozenset({"antivirus", "conversor", "onboarding-lote"})
+REDES_DE_QUEM_ABRE = {"antivirus": frozenset({"app", "documentos"}), "conversor": frozenset({"documentos"})}
 CHATWOOT = frozenset({"chatwoot", "chatwoot-worker"})
 
 #: Criterio 5: duas replicas e `/healthz`. O bloco diz «GWY e *workers* AGR».
@@ -819,6 +823,15 @@ def r_redes_por_servico(dados: Dados) -> list[Achado]:
                     f"armazenamento ({', '.join(sorted(SO_NA_STO))}): a borda chegava "
                     "a ele, ou ele a borda, por uma rede que so existe para ler um "
                     "objecto por URL assinado (KAM-255).",
+                )
+            )
+        if ("documentos" in redes) != (nome in NA_DOCUMENTOS) or redes != REDES_DE_QUEM_ABRE.get(nome, redes):
+            achados.append(
+                Achado(
+                    "fora-da-documentos", dados.prod.ficheiro, linha,
+                    f"o servico `{nome}` esta em {sorted(redes)}. A `documentos` e de "
+                    f"{', '.join(sorted(NA_DOCUMENTOS))} e de mais ninguem; o `conversor` so esta nela, e o "
+                    "`antivirus` nela e na `app`: abrem ficheiros feitos por estranhos (KAM-591).",
                 )
             )
         for rede, membros in MEMBROS_DO_ATENDIMENTO.items():

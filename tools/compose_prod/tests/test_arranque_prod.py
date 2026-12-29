@@ -27,6 +27,9 @@ DO_TICKET = BLOCO[BLOCO.index("## KAM-293 ") : BLOCO.index("## KAM-294 ")]
 #: Os dois de leitor exacto.
 EXACTOS = {"gwy": exacto.exigido_pelo_gwy, "agr": exacto.exigido_pelo_agr}
 
+#: KAM-591: os que so leem o `HOST` e a `PORT` pelo `kamba_core`, os dois com omissao.
+SEM_AMBIENTE = {"conversor": prod.RAIZ / "services/agr/src/kamba_agr/conversor"}
+
 
 def _faltas_exactas(compose: str, servico: str) -> list[str]:
     exigido = EXACTOS[servico]()
@@ -97,8 +100,16 @@ class TestExactos(unittest.TestCase):
 
 class TestFormas(unittest.TestCase):
     def test_cobre_todos_os_servicos_com_imagem_construida_aqui(self):
-        self.assertEqual(prod.construidos_aqui(COMPOSE), set(prod.ENTRADAS) | set(EXACTOS))
-        self.assertEqual(len(prod.ENTRADAS) + len(EXACTOS), 19)
+        self.assertEqual(prod.construidos_aqui(COMPOSE), set(prod.ENTRADAS) | set(EXACTOS) | set(SEM_AMBIENTE))
+        self.assertEqual(len(prod.ENTRADAS) + len(EXACTOS) + len(SEM_AMBIENTE), 20)
+
+    def test_quem_nao_le_mais_nada_do_ambiente_continua_assim(self):
+        for servico, pasta in SEM_AMBIENTE.items():
+            with self.subTest(servico):
+                codigo = "".join(f.read_text(encoding="utf-8") for f in sorted(pasta.glob("*.py")))
+                self.assertIn("def ", codigo)
+                self.assertNotRegex(codigo, r"environ|getenv")
+                self.assertEqual(re.findall(r"from kamba_core import (.*)", codigo), ["healthz, host, port"])
 
     def test_canario_um_servico_novo_construido_aqui(self):
         novo = COMPOSE.replace("\n  agr:\n", "\n  agr-novo:\n    build:\n      context: ../..\n  agr:\n", 1)

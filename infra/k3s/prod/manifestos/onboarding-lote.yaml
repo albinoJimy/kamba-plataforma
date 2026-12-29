@@ -48,6 +48,7 @@ items:
             kamba/rede-app: "sim"
             kamba/rede-data: "sim"
             kamba/rede-atendimento: "sim"
+            kamba/rede-documentos: "sim"
             kamba/saida: "sim"
         spec:
           automountServiceAccountToken: false
@@ -70,16 +71,22 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "prod"
+                - name: "KAMBA_ANTIVIRUS"
+                  value: "antivirus:3310"
                 - name: "KAMBA_APAGAR_A_PEDIDO"
                   value: "desligada"
                 - name: "KAMBA_CHATWOOT_URL"
                   value: "http://chatwoot:3000"
+                - name: "KAMBA_CONVERSOR_URL"
+                  value: "http://conversor:3018"
                 - name: "KAMBA_ENV"
                   value: "prod"
                 - name: "KAMBA_HND_CALLBACK_URL"
                   value: "http://worker-canal-hnd:3026"
                 - name: "KAMBA_LLM_PROXY_URL"
                   value: "http://litellm:4000"
+                - name: "KAMBA_ONBOARDING_WEB_URL"
+                  value: "http://onboarding-web:3003"
                 - name: "KAMBA_PROVISIONAMENTO"
                   value: "desligado"
                 - name: "KAMBA_PURGA_DO_CHATWOOT"
@@ -101,7 +108,7 @@ items:
                 - name: "NODE_USE_ENV_PROXY"
                   value: "1"
                 - name: "NO_PROXY"
-                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,conversor,.internal"
               readinessProbe:
                 httpGet:
                   path: "/healthz"
@@ -112,10 +119,10 @@ items:
               resources:
                 limits:
                   cpu: "250m"
-                  memory: "192Mi"
+                  memory: "512Mi"
                 requests:
                   cpu: "25m"
-                  memory: "96Mi"
+                  memory: "256Mi"
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:

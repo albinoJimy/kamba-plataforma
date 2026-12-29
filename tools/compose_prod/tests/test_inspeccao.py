@@ -288,7 +288,12 @@ class TestComposeReal(unittest.TestCase):
 
     def test_quem_nao_tem_segredos_nao_tem_lancador(self) -> None:
         for servico, (_no, chaves) in self.compose.servicos.items():
-            if servico not in self.declarados:
+            if servico == "antivirus":  # KAM-591: a entrada e a nossa, e nao e o lancador
+                self.assertEqual(
+                    [f.texto() for f in chaves["entrypoint"].filhos] or chaves["entrypoint"].texto(),
+                    '["sh", "/etc/kamba/antivirus/arranque.sh"]',
+                )
+            elif servico not in self.declarados:
                 self.assertNotIn("entrypoint", chaves, servico)
 
     def test_o_egress_dez_tem_marcador_para_a_pasta(self) -> None:

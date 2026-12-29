@@ -105,6 +105,13 @@ destinos:
       le-os o `agr` e o `worker-canal-hnd`, e escreve-os o `onboarding-lote`.
     ticket: KAM-250
 
+  - fqdn: database.clamav.net
+    porta: 443
+    protocolo: https
+    razao: >-
+      Declarado por `antivirus`: as assinaturas dos documentos das lojas novas (KAM-531). So entra; nenhum ficheiro sai.
+    ticket: KAM-591
+
   - fqdn: entrada.invalid
     porta: 443
     protocolo: https

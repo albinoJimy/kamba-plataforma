@@ -60,9 +60,12 @@ class TestArvoreReal(unittest.TestCase):
         self.assertEqual(
             lint.REDES,
             {"edge": False, "app": True, "data": True, "ops": True, "sto": True,
-             "atendimento": True, "atendimento-dados": True},
+             "atendimento": True, "atendimento-dados": True, "documentos": True},
         )
         self.assertEqual(lint.SO_NA_STO, {"proxy-tls", "seaweedfs"})
+        # KAM-591: a dos documentos das lojas novas, interna; quem abre ficheiros de estranhos nao esta em `data`.
+        self.assertEqual(lint.NA_DOCUMENTOS, {"antivirus", "conversor", "onboarding-lote"})
+        self.assertEqual(lint.REDES_DE_QUEM_ABRE, {"antivirus": {"app", "documentos"}, "conversor": {"documentos"}})
 
     def test_a_soma_dos_limites_reconcilia_com_o_bloco_e_com_o_kam_187(self) -> None:
         """O bloco propoe limites que somam ~23,5 GB; o KAM-187 soma-lhes 1 088 MiB.
@@ -109,9 +112,9 @@ class TestArvoreReal(unittest.TestCase):
         self.assertEqual(do_kam_194, 576, "3x192")
         # KAM-198: o processo de lote do onboarding, uma replica — tambem sem linha
         # no bloco, pela mesma razao. 192 MiB desde o KAM-448, que corre la um
-        # segundo processo.
+        # segundo processo, e 512 desde o KAM-591, que lhe da os documentos das lojas novas.
         do_kam_198 = dados.manifesto["onboarding-lote"].memoria_mib
-        self.assertEqual(do_kam_198, 192)
+        self.assertEqual(do_kam_198, 512)
         # KAM-218: o processo das fases de dados do off-boarding, 256 MiB, uma
         # replica — tambem sem linha no bloco, pela mesma razao.
         do_kam_218 = dados.manifesto["offboarding-dados"].memoria_mib
@@ -137,14 +140,17 @@ class TestArvoreReal(unittest.TestCase):
         do_kam_575 = dados.manifesto["copia-base"].memoria_mib - 256
         self.assertEqual(do_kam_575, 512)
         self.assertNotIn("pgbackrest", dados.manifesto)
+        # KAM-591: o `conversor` e o `antivirus` dos documentos das lojas novas.
+        do_kam_591 = sum(dados.manifesto[nome].memoria_mib for nome in ("conversor", "antivirus"))
+        self.assertEqual(do_kam_591, 2560)
         do_medusa = 2048
         self.assertNotIn("medusa", dados.manifesto)
         self.assertEqual(
             soma,
             do_bloco - do_worker_antes + do_worker_agora + do_kam_194 + do_kam_198 + do_kam_218
-            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa + do_kam_575,
+            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa + do_kam_575 + do_kam_591,
         )
-        self.assertEqual(soma, 25574)
+        self.assertEqual(soma, 28454)
 
     def test_a_soma_cabe_nos_80_por_cento_da_ram_do_host(self) -> None:
         """Criterio 4: «a soma dos `mem_limit` <= 80% da RAM (<= 25,6 GB)»."""
@@ -236,9 +242,12 @@ class TestArvoreReal(unittest.TestCase):
         # 192, para la caber o comando do atendimento. O total do manifesto fica em 25 062.
         #
         # **KAM-575: de 28 para 29 presentes, e de 24 038 para 24 806 MiB.** O `copia-base` (768).
-        self.assertEqual(do_compose, 24806, "a reserva real dos 29 presentes, em MiB")
-        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 24806)
-        self.assertEqual(len(presentes), 29)
+        #
+        # **KAM-591: de 29 para 31 presentes, e de 24 806 para 27 686 MiB.** O `antivirus` (1536), o `conversor`
+        # (1024) e o `onboarding-lote`, que passa de 192 para 512. Nao cabe em 32 GiB.
+        self.assertEqual(do_compose, 27686, "a reserva real dos 31 presentes, em MiB")
+        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 27686)
+        self.assertEqual(len(presentes), 31)
         self.assertLessEqual(do_compose, 26214.4)
 
     def test_cada_variavel_obrigatoria_tem_marcador(self) -> None:
@@ -490,7 +499,7 @@ class TestCli(unittest.TestCase):
 #: As redes do `onboarding-lote` no compose de producao, em mapa (KAM-239).
 REDES_DO_LOTE_EM_MAPA = (
     r"^    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n      data: \{\}\n"
-    r"      # KAM-333[^\n]*\n      atendimento: \{\}$"
+    r"      # KAM-333[^\n]*\n      atendimento: \{\}\n      documentos: \{\}$"
 )
 
 
@@ -522,7 +531,7 @@ class TestRedesEmMapa(unittest.TestCase):
                 lint.PROD,
                 REDES_DO_LOTE_EM_MAPA,
                 "    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n"
-                "      data: {}\n      atendimento: {}\n      edge: {}",
+                "      data: {}\n      atendimento: {}\n      documentos: {}\n      edge: {}",
             )
             self.assertEqual(_regras(destino), {"servico-em-edge"})
 
@@ -533,7 +542,7 @@ class TestRedesEmMapa(unittest.TestCase):
                 lint.PROD,
                 REDES_DO_LOTE_EM_MAPA,
                 "    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n"
-                "      data: {}\n      atendimento: {}\n      outra: {}",
+                "      data: {}\n      atendimento: {}\n      documentos: {}\n      outra: {}",
             )
             self.assertEqual(_regras(destino), {"rede-nao-declarada"})
 
@@ -547,12 +556,12 @@ class TestRedesEmMapa(unittest.TestCase):
         pasta, destino = _copia()
         with pasta:
             copia = canario.Copia(destino)
-            copia.trocar(lint.PROD, REDES_DO_LOTE_EM_MAPA, "    networks:\n      - app\n      - data\n      - atendimento")
+            copia.trocar(lint.PROD, REDES_DO_LOTE_EM_MAPA, "    networks:\n      - app\n      - data\n      - atendimento\n      - documentos")
             self.assertEqual(_regras(destino), set(), "a lista das mesmas redes, conforme")
             copia.trocar(
                 lint.PROD,
-                r"^    networks:\n      - app\n      - data\n      - atendimento\n    # shortcut: 128m",
-                "    networks:\n      - app\n      - data\n      - atendimento\n      - edge\n    # shortcut: 128m",
+                r"^    networks:\n      - app\n      - data\n      - atendimento\n      - documentos\n    # KAM-448: o comando",
+                "    networks:\n      - app\n      - data\n      - atendimento\n      - documentos\n      - edge\n    # KAM-448: o comando",
             )
             self.assertEqual(_regras(destino), {"servico-em-edge"}, "e a lista com `edge`, recusada")
 

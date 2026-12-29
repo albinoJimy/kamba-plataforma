@@ -14,6 +14,12 @@ por_ligar:
     razao: >-
       Arranca e não copia nada enquanto não houver fornecedor em Angola nem referência da APD (KAM-575, KAM-105).
       Os alertas tocam: sem isto não se abre com dados reais.
+  - nome: antivirus
+    razao: >-
+      Arranca, descarrega as assinaturas e não vê documento nenhum: a entrega está desligada (KAM-591). Enquanto estiver,
+      ninguém mede a idade das assinaturas, e uma descarga parada não dá alerta.
+  - nome: conversor
+    razao: Arranca e ninguém o chama, porque a entrega de documentos está desligada (KAM-591).
   - nome: onboarding-web
     razao: >-
       Arranca com o envio de SMS desligado (KAM-574): ninguém se regista nem entra no painel, e quem pede um código

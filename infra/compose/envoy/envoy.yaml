@@ -58,6 +58,8 @@ static_resources:
                         - "api.doppler.com:443"
                         - "api.openai.com"
                         - "api.openai.com:443"
+                        - "database.clamav.net"
+                        - "database.clamav.net:443"
                         - "generativelanguage.googleapis.com"
                         - "generativelanguage.googleapis.com:443"
                         - "graph.facebook.com"
@@ -117,6 +119,8 @@ static_resources:
                             port_value: 443
                           - address: api.openai.com
                             port_value: 443
+                          - address: database.clamav.net
+                            port_value: 443
                           - address: entrada.invalid
                             port_value: 443
                           - address: generativelanguage.googleapis.com
@@ -146,6 +150,8 @@ static_resources:
               - address: api.doppler.com
                 port_value: 443
               - address: api.openai.com
+                port_value: 443
+              - address: database.clamav.net
                 port_value: 443
               - address: entrada.invalid
                 port_value: 443
