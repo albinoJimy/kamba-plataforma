@@ -86,7 +86,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
 from .admissao import Admissao, Pendente
-from .saida import CANAL_DO_TURNO, CANAL_PAINEL, INICIO_DO_TURNO
+from .saida import AVISOS_ENTREGUES, CANAL_DO_TURNO, CANAL_PAINEL, INICIO_DO_TURNO
 from .contexto import (
     MODO_DO_BOT,
     PERSONA_DONO,
@@ -507,7 +507,7 @@ class ExecutorDeTurnos:
             {janela[i]["id"]: textos[i] for i, m in marcas.items() if m == MARCA_DA_MORADA},
         )
 
-    async def _cliente_escreveu(self, invocacao: InvocacaoDoAgente) -> None:
+    async def _cliente_escreveu(self, invocacao: InvocacaoDoAgente) -> int:
         """O criterio 2 do KAM-221: a janela do cliente abriu.
 
         Corre **dentro da tranca da conversa e antes do grafo**, e as duas
@@ -526,17 +526,20 @@ class ExecutorDeTurnos:
         tranca da conversa. Passado o prazo o turno segue; o trabalho que ja
         estava a correr acaba noutro fio, e o que nao acabar fica para a
         mensagem seguinte.
+
+        Devolve quantos avisos sairam ao dono (KAM-380), e zero quando nao o sabe.
         """
         if self._ao_cliente_escrever is None:
-            return
+            return 0
         try:
-            await asyncio.wait_for(
+            entregues = await asyncio.wait_for(
                 self._ao_cliente_escrever(invocacao), PRAZO_DA_LIBERTACAO_S
             )
         except asyncio.CancelledError:
             raise
         except BaseException:  # noqa: BLE001 — ver docstring
-            pass
+            return 0
+        return entregues if isinstance(entregues, int) else 0
 
     async def _do_mesmo_album(
         self, grafo: Any, config: dict[str, Any], invocacoes: list[InvocacaoDoAgente]
@@ -730,6 +733,7 @@ class ExecutorDeTurnos:
             raise LoteMisturadoError("lote_atravessou_conversas")
         marca_do_inicio = None
         marca_do_canal = None
+        marca_dos_avisos = None
         # A invocacao de que o turno parte. E a `primeira`, salvo se a mensagem
         # dela nao se encontrar (KAM-223): ai e a primeira das que ficam.
         base = primeira
@@ -789,7 +793,15 @@ class ExecutorDeTurnos:
                 else:
                     # KAM-221: antes do grafo, para o valor chegar antes da
                     # resposta do bot.
-                    await self._cliente_escreveu(base)
+                    entregues = await self._cliente_escreveu(base)
+                    # KAM-380. Os avisos saem no WhatsApp: a pagina do Assistente nao os mostra,
+                    # e quem la escreveu ficava a espera de uma resposta. E um «ola» com uma nota
+                    # de voz ao lado nao foi so uma saudacao: o que nao se leu pede resposta.
+                    tudo_lido = all(
+                        i.message_id is not None or i.type in TIPOS_IGNORADOS for i in invocacoes
+                    )
+                    if canal != CANAL_PAINEL and tudo_lido:
+                        marca_dos_avisos = AVISOS_ENTREGUES.set(entregues)
                     resto, janela, textos = await self._sem_as_da_segunda_pessoa(
                         invocacoes, janela, textos
                     )
@@ -877,6 +889,8 @@ class ExecutorDeTurnos:
                 raise
             return
         finally:
+            if marca_dos_avisos is not None:
+                AVISOS_ENTREGUES.reset(marca_dos_avisos)
             if marca_do_canal is not None:
                 CANAL_DO_TURNO.reset(marca_do_canal)
             if marca_do_inicio is not None:

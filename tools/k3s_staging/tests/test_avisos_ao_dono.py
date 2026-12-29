@@ -33,6 +33,11 @@ class TestGuiao(unittest.TestCase):
         with self.assertRaises(aplicar.Recusado):
             avisos_ao_dono.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
 
+    def test_o_recurso_e_o_do_agr(self) -> None:
+        nos = (RAIZ / "services/agr/src/kamba_agr/verticais/dono/nos.py").read_text(encoding="utf-8")
+        self.assertIn('MSG_FORA_DE_AMBITO: Final = (\n    "Por aqui trato da sua loja', nos)
+        self.assertIn('\nRECURSO = "Por aqui trato da sua loja"\n', avisos_ao_dono.MEDICAO)
+
     def test_o_periodo_e_o_do_agr(self) -> None:
         agr = (RAIZ / "services/agr/src/kamba_agr/eventos/ao_dono.py").read_text(encoding="utf-8")
         self.assertIn("\nPERIODO_S: Final = 300\n", agr)
@@ -94,8 +99,11 @@ class No:
                 if self.defeito == "repete" and self.encomendas:
                     for e in list(self.encomendas.values())[-1:]:
                         e["linha"] = ["guardado", "por_enviar"]
+                antes = len(self.saidas)
                 if self.defeito != "nao entrega na volta":
                     self.entregar()
+                if len(self.saidas) == antes or self.defeito == "recurso depois dos avisos":
+                    self.dizer("Por aqui trato da sua loja: o catálogo e a informação da loja.")
             return
         toque = mensagem["interactive"]
         if toque[toque["type"]]["id"].startswith("confirm"):
@@ -217,6 +225,7 @@ class TestMedicao(unittest.TestCase):
             ("com a janela fechada fica por dar", "sai com a janela fechada"),
             ("o dono volta e recebe", "nao entrega na volta"),
             ("e so uma vez", "repete"),
+            ("a saudacao que soltou os avisos nao leva mais nada", "recurso depois dos avisos"),
             ("reposicao", "nao repoe"),
         ):
             with self.subTest(passo=passo, defeito=defeito):

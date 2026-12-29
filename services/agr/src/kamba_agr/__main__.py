@@ -1784,19 +1784,26 @@ def main() -> int:
     return 0
 
 
-def _em_sequencia(*ganchos: Callable[[Any], Awaitable[Any]]) -> Callable[[Any], Awaitable[None]]:
+def _em_sequencia(*ganchos: Callable[[Any], Awaitable[Any]]) -> Callable[[Any], Awaitable[int]]:
     """Os ganchos do `ao_cliente_escrever`, um depois do outro: cada um escolhe a persona.
 
     Uma falha num nao impede o seguinte (KAM-368): o aviso ao dono nao depende
     da libertacao das propostas do cliente.
+
+    Devolve a soma do que os do dono entregaram (KAM-380). O `libertar` devolve uma lista, e so
+    trabalha na mensagem de um cliente: nao conta.
     """
 
-    async def correr(invocacao: Any) -> None:
+    async def correr(invocacao: Any) -> int:
+        entregues = 0
         for gancho in ganchos:
             try:
-                await gancho(invocacao)
+                saidos = await gancho(invocacao)
             except Exception:  # noqa: BLE001 — a razao do `_cliente_escreveu` do `turno.py`
-                pass
+                continue
+            if isinstance(saidos, int):
+                entregues += saidos
+        return entregues
 
     correr.ganchos = ganchos  # type: ignore[attr-defined]  # o ensaio do arranque le-os
     return correr
