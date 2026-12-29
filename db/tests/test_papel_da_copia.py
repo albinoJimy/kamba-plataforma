@@ -69,6 +69,16 @@ class TestPapelDaCopia(unittest.TestCase):
         linha, fechado = cursor.fetchone()
         self.assertEqual(int(linha, 16), 1)
         self.assertTrue(fechado)
+        # A mesma consulta com as horas que esta base, que nao arquiva, nao pode dar.
+        for arquivou, falhou, fecha in ((89, None, False), (95, None, True), (95, 96, True), (95, 10, False), (None, 10, False)):
+            with self.subTest(arquivou=arquivou, falhou=falhou):
+                horas = ", ".join(
+                    f"now() - interval '{h} s' AS {nome}" if h is not None else f"NULL::timestamptz AS {nome}"
+                    for nome, h in (("last_archived_time", arquivou), ("last_failed_time", falhou))
+                )
+                self.assertEqual(_BATIDA.count("pg_stat_archiver"), 1)
+                cursor.execute(_BATIDA.replace("pg_stat_archiver", f"(SELECT {horas}) x"))
+                self.assertEqual(cursor.fetchone()[1] is not None, fecha)
 
     def test_nao_le_nem_escreve_nas_tabelas(self) -> None:
         with self.assertRaises(Exception) as capturado:

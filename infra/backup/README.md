@@ -22,7 +22,9 @@ copia-base   de 5 em 5 segundos            →  leva a fila ao destino, cifrada,
   `perdido`, e assim que o destino volta faz-se uma cópia incremental. Entre a perda e essa cópia não se
   consegue voltar a um instante. O alerta toca aos 5 minutos, muito antes.
 - **Depois de a base reiniciar**, o `archive_timeout` só conta a partir do primeiro *checkpoint*, até 5 minutos depois.
-  O `copia-base` fecha o segmento ele próprio, aos 90 s sem arquivo.
+  O `copia-base` fecha o segmento ele próprio, passados 90 s sem arquivo: 2 minutos e meio no pior caso.
+- **Um restauro segue a linha temporal mais nova.** Se alguém volta à base antiga depois de a reposta ter copiado, o
+  processo deixa de fazer cópias e o alerta toca. O `repor.py --linha` escolhe outra.
 - **Depois de um restauro** a base escreve noutra linha temporal. O processo dá por isso, manda a história da
   linha para o destino e faz logo uma cópia completa.
 - **Um restauro que não chega ao último segmento guardado falha**, mesmo que a base abra: para o PostgreSQL, um

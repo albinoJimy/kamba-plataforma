@@ -65,7 +65,7 @@ def info(*copias: tuple[str, datetime], codigo: int = 0, linha: int = 1, **mais:
     return json.dumps([{
         "name": "kamba", "status": {"code": codigo},
         "backup": [
-            {"type": t, "timestamp": {"stop": int(q.timestamp())}, "info": {"size": 1000, "repository": {"size": 10}},
+            {"label": f"{t}-{q:%d}-{linha}", "type": t, "timestamp": {"stop": int(q.timestamp())}, "info": {"size": 1000, "repository": {"size": 10}},
              "archive": {"start": f"{linha:08X}0000000000000002"}, **mais}
             for t, q in copias
         ],
@@ -180,6 +180,34 @@ class TestDestino(unittest.TestCase):
                 with self.subTest(mais), mock.patch.dict(os.environ, {"KAMBA_ENV": "prod"}, clear=True), redirect_stderr(erro):
                     self.assertEqual(comando.main(["--para", "/nao/existe", *mais]), 2)
                     self.assertIn(razao, erro.getvalue())
+
+    def test_o_que_a_base_nao_entregou_ou_se_perdeu_tambem_trava(self) -> None:
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(comando, "FILA", Path(t) / "fila"):
+            base, estado = Path(t) / "base", Path(t) / "estado.json"
+            self.assertIsNone(comando.so_neste_servidor(base))
+            estado.write_text('{"perda": "2026-12-27T03:00:00+00:00"}')
+            self.assertIn("perderam-se", comando.so_neste_servidor(base))
+            estado.write_text('{"abandonada": "2026-12-27T03:00:00+00:00"}')
+            self.assertIsNone(comando.so_neste_servidor(base), "e o restauro que o resolve")
+            (Path(t) / "perdido").touch()
+            self.assertIn("perderam-se", comando.so_neste_servidor(base))
+            prontos = base / "pg_wal/archive_status"
+            prontos.mkdir(parents=True)
+            (prontos / "000000010000000000000007.ready").touch()
+            self.assertIn("1 segmentos que nao chegou", comando.so_neste_servidor(base))
+
+    def test_sem_a_fila_guarda_a_ao_lado(self) -> None:
+        """Os segmentos de outra base ficavam a frente dos da reposta, e o destino recusava-os sempre."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(comando, "FILA", Path(t) / "fila"), mock.patch.object(
+            comando, "ligar_ao_destino", return_value={}
+        ), mock.patch.object(comando, "conferente"), mock.patch.object(comando, "repor", return_value=Reposta(1.0, 1.0, None)):
+            comando.FILA.mkdir()
+            (comando.FILA / "000000010000000000000001").touch()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(comando.main(["--para", f"{t}/base", "--sem-a-fila"]), 0)
+            self.assertEqual(list(comando.FILA.iterdir()), [])
+            [ao_lado] = Path(t).glob("fila.antes-*")
+            self.assertEqual(len(list(ao_lado.iterdir())), 1)
 
     def test_uma_hora_sem_fuso_recusa(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -301,6 +329,26 @@ class TestCopia(unittest.TestCase):
         self.linha = 2
         self.copia.bater()
         self.assertEqual([self.copia.trabalhar() for _ in range(3)], ["full", "restauro", None])
+
+    def test_uma_linha_temporal_abandonada_nao_copia_e_avisa(self) -> None:
+        """Voltar a base antiga depois de a reposta copiar: um restauro segue a outra, e nao trazia o que se escrevesse."""
+        self._feito()
+        self.linha = 2
+        self.copia.bater()
+        self.assertEqual(self.copia.trabalhar(), "full")
+        self.linha = 1
+        self.info = info(("full", self.agora), linha=1)  # O destino ainda so mostra a 1: conta o estado.
+        self.copia = self._nova()
+        self.copia.bater()
+        with self.assertRaisesRegex(CopiaFalhou, "linha temporal 1 e ja houve a 2"):
+            self.copia.trabalhar()
+        self.agora += timedelta(minutes=9)
+        self.copia._estado.escrever("arquivado", self.agora)  # Os segmentos continuam a sair.
+        self.copia.medir()
+        self.assertIn("backup_wal_idade_segundos 540", self.metricas.exposicao())
+        self.linha = 3
+        self.copia.bater()
+        self.assertEqual(self.copia.trabalhar(), "full")
 
     def test_uma_perda_faz_uma_copia_e_so_a_copia_a_salda(self) -> None:
         self._feito()
@@ -483,6 +531,26 @@ class TestRepor(unittest.TestCase):
         self.assertTrue((self.pasta / "PG_VERSION").exists())
         self.assertEqual(self._ao_lado(), [])
 
+    def test_sem_espaco_para_as_duas_a_base_fica_onde_esta(self) -> None:
+        self._com_uma_base()
+        with mock.patch.object(reposicao.shutil, "disk_usage", return_value=mock.Mock(free=1299)), self.assertRaisesRegex(
+            CopiaFalhou, "nao ha espaco"
+        ):
+            self._repor(por_de_lado=True)
+        self.assertEqual(self._ao_lado(), [])
+
+    def test_a_linha_pedida_leva_uma_copia_dela(self) -> None:
+        saida = json.loads(info(("full", DOMINGO)))
+        saida[0]["backup"] += json.loads(info(("full", DOMINGO + timedelta(days=1)), linha=2))[0]["backup"]
+        with mock.patch(f"{__name__}.info", return_value=json.dumps(saida)):
+            r = self._repor(linha=1)
+            self.assertIn("--target-timeline=1", self.pedidos[-1])
+            self.assertIn(f"--set=full-{DOMINGO:%d}-1", self.pedidos[-1])
+            self.assertEqual(r.linha, 1)
+            with self.assertRaisesRegex(CopiaFalhou, "copia que sirva"):
+                self._repor(linha=1, ate=DOMINGO - timedelta(hours=1), por_de_lado=True)
+        self.assertTrue(any(self.pasta.iterdir()))
+
     def test_um_instante_que_o_arquivo_nao_tem_diz_isso(self) -> None:
         falso = self.pasta.parent / "bin"
         falso.mkdir()
@@ -525,8 +593,8 @@ class TestRepor(unittest.TestCase):
     def test_voltar_a_um_instante_nao_exige_o_fim(self) -> None:
         self.historia = "1\t0/3000100\tx\n"
         self._repor(ate=DOMINGO)
-        self.assertEqual([a[-1] for a in self.pedidos], ["restore"])
-        self.assertIn(f"--target={DOMINGO.isoformat(sep=' ')}", self.pedidos[0])
+        self.assertEqual([a[-1] for a in self.pedidos], ["info", "restore"])
+        self.assertIn(f"--target={DOMINGO.isoformat(sep=' ')}", self.pedidos[-1])
 
     def test_o_que_o_conferente_recusa_falha(self) -> None:
         def recusar() -> dict[str, int]:

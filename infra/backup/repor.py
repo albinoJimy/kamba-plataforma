@@ -1,6 +1,6 @@
 """Repoe a base noutro servidor, a partir da copia (KAM-575). O procedimento e o RB-K08.
 
-    python repor.py --para <pasta vazia> [--ate T] [--destino-em T] [--por-de-lado] [--sem-a-fila]
+    python repor.py --para <pasta vazia> [--ate T] [--destino-em T] [--linha N] [--por-de-lado] [--sem-a-fila]
     python repor.py --ver       o que o destino guarda, e se o que a base fecha agora la chega
 
 Corre na imagem do `copia-base`, com as mesmas variaveis e a credencial de leitura. Repoe, recupera ate ao ultimo
@@ -15,7 +15,7 @@ import json
 import os
 import sys
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from kamba_core.backup.__main__ import ligar_ao_destino
@@ -23,8 +23,25 @@ from kamba_core.backup.reposicao import conferente, repor
 from kamba_core.backup.repositorio import CopiaFalhou, corredor
 
 
-#: O que a base entregou e ainda nao saiu deste servidor. Num servidor novo esta vazia.
+#: Onde a base entrega. Num servidor novo esta vazia.
 FILA = Path("/arquivo/fila")
+
+
+def so_neste_servidor(base: Path) -> str | None:
+    """O que se escreveu e o destino nao tem. Repor sem isso perdia-o calado."""
+    fila = sum(not p.name.startswith(".") for p in FILA.iterdir()) if FILA.is_dir() else 0
+    if fila:
+        return f"ha {fila} segmentos na fila. Liga o copia-base ate ela se esvaziar"
+    presos = len(list((base / "pg_wal/archive_status").glob("*.ready")))
+    if presos:
+        return f"a base que la esta tem {presos} segmentos que nao chegou a entregar (RB-K08 §3.2). Liga-a ate os entregar"
+    try:
+        perda = "perda" in json.loads((FILA.parent / "estado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        perda = False
+    if perda or (FILA.parent / "perdido").exists():
+        return "perderam-se segmentos e ainda nao houve copia depois. Liga a base e o copia-base ate ele fazer uma"
+    return None
 
 
 def _hora(texto: str) -> datetime:
@@ -48,15 +65,15 @@ def main(argumentos: list[str] | None = None) -> int:
         help="se a pasta ja tem uma base (a que a instalacao criou), guarda-a ao lado com outro nome",
     )
     a.add_argument(
-        "--sem-a-fila", action="store_true", help="repor mesmo com segmentos que a base entregou e nao chegaram ao destino"
+        "--sem-a-fila", action="store_true", help="repor mesmo sem o que so existe neste servidor; a fila fica guardada ao lado"
+    )
+    a.add_argument(
+        "--linha", type=int, help="a linha temporal a seguir. Sem ela segue-se a mais nova, a do ultimo restauro"
     )
     op = a.parse_args(argumentos)
-    por_entregar = [p.name for p in FILA.iterdir() if not p.name.startswith(".")] if FILA.is_dir() else []
-    if op.para and por_entregar and not op.sem_a_fila:
-        print(
-            f"NAO REPOS: ha {len(por_entregar)} segmentos na fila que o destino ainda nao tem, e o que se repusesse ficava "
-            "sem eles. Liga o copia-base ate ela se esvaziar; se o destino nao os aceita, --sem-a-fila", file=sys.stderr,
-        )
+    falta = so_neste_servidor(op.para) if op.para else None
+    if falta and not op.sem_a_fila:
+        print(f"NAO REPOS: {falta}; se nao pode ser, --sem-a-fila repoe sem isso", file=sys.stderr)
         return 2
     fonte = os.environ
     try:
@@ -80,8 +97,12 @@ def main(argumentos: list[str] | None = None) -> int:
             return 0
         reposta = repor(
             op.para, correr=corredor(ambiente), ambiente=ambiente, ate=op.ate, conferir=conferente(fonte, ambiente),
-            por_de_lado=op.por_de_lado,
+            por_de_lado=op.por_de_lado, linha=op.linha,
         )
+        if op.sem_a_fila and FILA.is_dir() and any(FILA.iterdir()):
+            # A fila sai por ordem e pára no primeiro que o destino recusa: estes prendiam os da base reposta.
+            FILA.rename(FILA.with_name(f"fila.antes-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"))
+            FILA.mkdir(mode=0o750)
     except CopiaFalhou as exc:
         print(f"{exc.texto}\nNAO {'CHEGOU' if op.ver else 'REPOS'}: {exc}", file=sys.stderr)
         return 1

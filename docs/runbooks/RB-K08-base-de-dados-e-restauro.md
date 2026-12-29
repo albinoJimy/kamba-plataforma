@@ -150,10 +150,12 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    cópia guardada fora ([RB-K07](RB-K07-rotacao-de-segredos.md) §3.6).
 
    No cluster, com a pilha já instalada, os segredos incluídos (`verificado` num cluster descartável, também num
-   servidor instalado de raiz). Corre-se numa pasta de trabalho: os dois ficheiros `.txt` fazem falta no passo 8.
+   servidor instalado de raiz). Corre-se numa pasta de trabalho: os dois ficheiros `.txt` fazem falta no passo 8. O `noclobber` recusa escrevê-los outra vez: se
+   recomeças a meio, guarda os que tens e salta essas duas linhas.
 
    ```bash
    # a. Pára quem usa a base e fecha a entrada. Guarda o que estava ligado.
+   set -o noclobber
    kubectl -n kamba-prod get deploy -o custom-columns=N:.metadata.name,R:.spec.replicas --no-headers \
      | grep -vE '^(postgres|copia-base|queue|seaweedfs|dns|proxy-saida|prometheus|alertmanager) ' > parados.txt
    kubectl -n kamba-prod get cronjob \
@@ -176,14 +178,21 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    kubectl -n kamba-prod logs -f pod/repor-a-base
    kubectl -n kamba-prod delete pod repor-a-base
    ```
-   - **O `parados.txt` só se escreve uma vez.** Repetido com tudo parado, guardava zeros.
+   - **O `parados.txt` e o `tarefas.txt` só se escrevem uma vez.** Repetidos com tudo parado, nada se religava no fim.
    - **`--por-de-lado`** muda o nome à base que lá está, a que a instalação criou ou a estragada, para
-     `docker.antes-<hora>`, e não apaga nada. Tem de haver espaço para as duas. Sem a opção, o comando recusa um volume
+     `docker.antes-<hora>`, e não apaga nada. Sem espaço para as duas, recusa. Se o passo d se
+     repete, a base verdadeira é a da hora **mais antiga**. Sem a opção, o comando recusa um volume
      com uma base.
-   - **«ha N segmentos na fila»**: o passo c não acabou. São escritas que só existem neste servidor. Se o destino não
-     as aceita, `--sem-a-fila` repõe sem elas, e perdem-se.
-   - **Para voltar atrás**, com a base parada, no servidor, em `/var/lib/rancher/k3s/storage/*_kamba-prod_postgres-data/18`:
+   - **«ha N segmentos na fila», «segmentos que nao chegou a entregar» ou «perderam-se segmentos»**: há escritas que só
+     existem neste servidor. Liga a base e o `copia-base`, espera, e volta ao passo b. Se o destino não as aceita (o
+     volume da base perdeu-se e a base nova encheu a fila, por exemplo), `--sem-a-fila` repõe sem elas e guarda a fila em
+     `/arquivo/fila.antes-<hora>`.
+   - **Para voltar atrás, só antes do passo 6.** Depois de o `copia-base` ligar sobre a base reposta, um restauro segue
+     essa e não a antiga, e o que se escrevesse na antiga perdia-se. Com a base parada, no servidor, em `/var/lib/rancher/k3s/storage/*_kamba-prod_postgres-data/18`:
      tira-se a pasta `docker` e muda-se o nome da `docker.antes-<hora>` para `docker`. `verificado`.
+   - **Se já se voltou atrás depois do passo 6**, o alerta do arquivo toca e o `/arquivo/estado.json` do `copia-base` tem
+     `abandonada`. Não se perdeu nada: repete o passo 3 com `--linha N`. O N lê-se antes de parar a base, como no §3.4,
+     passo 4, na pasta `docker`. `verificado`.
    - **«ainda corre, ou nao fechou em condicoes»**: liga e volta a parar a base, para ela fechar bem. Se ela já não
      arranca, muda à mão, na mesma pasta do servidor, o nome da `docker` para `docker.antes-<hora>`, e repete o passo d.
      A mudança à mão com esse ficheiro lá é `não verificado`.
@@ -208,12 +217,21 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 4. **Se alguém apagou ou estragou o que estava no destino**, acrescenta `--destino-em '<hora anterior ao estrago>'`:
    lê as versões guardadas. Só vale 35 dias.
 5. Com as duas purgas e o apagamento a pedido parados (§0), arrancar a base e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1).
-   No cluster: `kubectl -n kamba-prod scale deploy/postgres --replicas=1`.
+   No cluster:
+
+   ```bash
+   kubectl -n kamba-prod scale deploy/postgres --replicas=1
+   kubectl -n kamba-prod rollout status deploy/postgres --timeout=5m
+   kubectl -n kamba-prod exec deploy/postgres -- \
+     sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT pg_is_in_recovery()"'
+   ```
 6. Ligar o `copia-base` com a credencial de escrita (`kubectl -n kamba-prod scale deploy/copia-base --replicas=1`). A base reposta está noutra linha temporal, e ele faz logo
    uma cópia completa e um ensaio do restauro. **Até a completa acabar, o alerta do arquivo toca, e é verdade:** o
    que se escreve nesta base ainda não volta. Confirma com o `--ver` do §2.2. `verificado` no ensaio e no cluster.
 7. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
-   **antes** de ligar os serviços e de abrir a entrada aos clientes. Não se pode saltar.
+   **antes** de ligar os serviços e de abrir a entrada aos clientes. Não se pode saltar. Precisa do Chatwoot, que o
+   passo a desligou: `kubectl -n kamba-prod scale deploy/chatwoot deploy/chatwoot-worker --replicas=1`. **No cluster falta
+   o comando que o corre** (anexo B, passo 3).
 8. Ligar os serviços, correr o *smoke* da pilha, e só depois a entrada e as tarefas. No cluster (`verificado`, menos o *smoke*):
 
    ```bash
@@ -240,6 +258,11 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    viva fica ao lado até a nova estar conferida; fora dele repõe-se para um volume **novo**. **«o arquivo guardado
    nao chega ao instante pedido»**: o segmento de T ainda não estava no destino. Volta-se atrás (§3.3), liga-se a base e
    o `copia-base`, e repete-se o passo 1.
+   - **Segunda tentativa, com outro T, depois de a base já ter sido reposta uma vez:** junta `--linha N`, com a linha em que T
+     aconteceu. Sem ela o restauro segue a base reposta, e **dá a base errada sem erro nenhum**. O N lê-se na base verdadeira:
+     `kubectl -n kamba-prod exec deploy/postgres -- pg_controldata /var/lib/postgresql/18/docker.antes-<hora>`, em
+     «Latest checkpoint's TimeLineID».
+   - **Confere no resultado** a `linha` que se seguiu e o `ate`, que tem de ficar logo antes de T.
 5. **Os efeitos externos órfãos** (eventos posteriores a T que já tinham produzido
    efeito fora): **proposta deste runbook**, que fica por ensaiar — reimportar o
    exportado no passo 2 **só para os consumidores de efeito externo** e com o
@@ -352,4 +375,4 @@ saltar um traz a pessoa de volta.
 | 1.2 | 2026-12-28 | **KAM-564**: antes de arrancar sobre uma base reposta param-se as duas purgas (§0 e §3.3). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | 2026-12-29 | **KAM-576**: há um comando que repete os apagamentos feitos desde a cópia (anexo B), e o apagamento a pedido também se pára antes de arrancar (§0, §3.3, §3.4 e §4). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |
-| 1.5 | 2026-12-29 | **KAM-575**: os comandos do restauro no cluster, ensaiados num descartável (§3.3): a base pára primeiro e a fila esvazia-se, a base que lá estava fica ao lado, e religa-se só o que estava ligado. O mesmo caminho para voltar a um instante (§3.4). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-29 | **KAM-575**: os comandos do restauro no cluster, ensaiados num descartável (§3.3): a base pára primeiro e a fila esvazia-se, a base que lá estava fica ao lado, e religa-se só o que estava ligado. Voltar atrás só antes de o `copia-base` ligar, e `--linha` para repetir um restauro. O mesmo caminho para voltar a um instante (§3.4). | Equipa KAMBÁ (redigido por agente) |

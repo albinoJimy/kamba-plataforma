@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .repositorio import CopiaFalhou, Correr, executar, ler_guardado
+from .repositorio import CopiaFalhou, Correr, copia_da_linha, executar, ler_guardado
 
 #: Uma base de 20 GB com um dia de segmentos cabe em 2 horas, que e o alvo. *Proposta*.
 PRAZO_S = 4 * 3600.0
@@ -47,14 +47,18 @@ class Reposta:
     ate: str | None
     #: As linhas de cada tabela, se se conferiu.
     linhas: dict[str, int] | None = None
+    #: A linha temporal que se seguiu. Depois de um restauro ha mais do que uma, e sem escolha segue-se a mais nova.
+    linha: int | None = None
 
 
-def argumentos(pasta: Path, ate: datetime | None) -> list[str]:
+def argumentos(pasta: Path, ate: datetime | None, linha: int | None = None, copia: str | None = None) -> list[str]:
     base = [f"--pg1-path={pasta}", "--archive-mode=off"]
     if ate is not None:
         if ate.tzinfo is None:
             raise ValueError("o instante tem de trazer o fuso")
         base += ["--type=time", f"--target={ate.isoformat(sep=' ')}", "--target-action=promote"]
+    if linha is not None:
+        base += [f"--target-timeline={linha}", f"--set={copia}"]
     return [*base, "restore"]
 
 
@@ -154,25 +158,34 @@ def repor(
     ate: datetime | None = None,
     conferir: Callable[[], dict[str, int]] | None = None,
     por_de_lado: bool = False,
+    linha: int | None = None,
 ) -> Reposta:
     """Repoe em `pasta`, que tem de estar vazia. `conferir` corre com o servidor de pe.
 
     Com `por_de_lado`, a base que la estiver fica ao lado com outro nome, depois de se saber que ha copia para repor.
 
     Sem `ate`, tem de chegar ao ultimo segmento que o destino tinha no comeco. Se nao chega falha, e a base fica
-    na pasta: quem decide se a quer assim e uma pessoa.
+    na pasta: quem decide se a quer assim e uma pessoa. Com `linha` segue-se essa linha temporal, e o destino so diz
+    o ultimo segmento da mais nova: o fim confere-se pelo `ate`.
     """
-    if pasta.exists() and any(pasta.iterdir()):
-        if not por_de_lado:
-            raise CopiaFalhou("a pasta nao esta vazia: nao se escreve por cima de uma base (--por-de-lado guarda-a ao lado)")
-        if ler_guardado(correr(["--output=json", "info"], 120)).ultima is None:
+    ocupada = pasta.exists() and any(pasta.iterdir())
+    if ocupada and not por_de_lado:
+        raise CopiaFalhou("a pasta nao esta vazia: nao se escreve por cima de uma base (--por-de-lado guarda-a ao lado)")
+    saida = correr(["--output=json", "info"], 120)
+    guardado = ler_guardado(saida)
+    if ocupada:
+        if guardado.ultima is None:
             raise CopiaFalhou("o destino nao tem nenhuma copia: a base que la esta fica onde estava")
+        if shutil.disk_usage(pasta.parent).free < guardado.octetos * 1.3:
+            raise CopiaFalhou("nao ha espaco para as duas bases: a que la esta fica onde estava")
+    segmento = guardado.segmento if ate is None and linha is None else None
+    pedido = argumentos(pasta, ate, linha, None if linha is None else copia_da_linha(saida, linha, ate))
+    if ocupada:
         _por_de_lado(pasta)
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(pasta, 0o700)
-    segmento = None if ate is not None else ler_guardado(correr(["--output=json", "info"], 120)).segmento
     inicio = time.monotonic()
-    correr(argumentos(pasta, ate), PRAZO_S)
+    correr(pedido, PRAZO_S)
     copiada = time.monotonic()
     with servidor(pasta, ambiente) as registo:
         recuperada = time.monotonic()
@@ -182,7 +195,7 @@ def repor(
     _limpar_a_recuperacao(pasta)
     if ate is None:
         _exigir_o_fim(pasta, segmento, texto)
-    return Reposta(copiada - inicio, recuperada - copiada, horas[-1] if horas else None, linhas)
+    return Reposta(copiada - inicio, recuperada - copiada, horas[-1] if horas else None, linhas, _onde_parou(pasta)[0])
 
 
 _CONTAR = """
