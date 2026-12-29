@@ -7,12 +7,17 @@ papel, com a mesma palavra-passe, consegue.
 from __future__ import annotations
 
 import os
+import sys
 import unittest
+from pathlib import Path
 
 import bootstrap
 import ligacao
 import pg8000.dbapi
 from tests.base import PRIVILEGIO_INSUFICIENTE, alembic_ok, em_head, exigir_base_descartavel, sqlstate
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "libs/py-core/src"))
+from kamba_core.backup.copia import _BATIDA  # noqa: E402
 
 
 class TestPapelDaCopia(unittest.TestCase):
@@ -54,6 +59,26 @@ class TestPapelDaCopia(unittest.TestCase):
         self.assertTrue(self._uma("SELECT lsn::text FROM pg_backup_stop(false)"))
         self.assertTrue(self._uma("SELECT pg_switch_wal()::text"))
         self.assertTrue(self._uma("SELECT pg_current_xact_id()::text"))
+
+    def test_a_batida_fecha_o_segmento_quando_nada_se_arquiva(self) -> None:
+        """Depois de um arranque, o `archive_timeout` fica ate 5 minutos sem contar (medido num cluster)."""
+        cursor = self.conexao.cursor()
+        cursor.execute("SELECT last_archived_time FROM pg_stat_archiver")
+        self.assertIsNone(cursor.fetchone()[0], "esta base nao arquiva: e o caso de nada se fechar")
+        cursor.execute(_BATIDA)
+        linha, fechado = cursor.fetchone()
+        self.assertEqual(int(linha, 16), 1)
+        self.assertTrue(fechado)
+        # A mesma consulta com as horas que esta base, que nao arquiva, nao pode dar.
+        for arquivou, falhou, fecha in ((89, None, False), (95, None, True), (95, 96, True), (95, 10, False), (None, 10, False)):
+            with self.subTest(arquivou=arquivou, falhou=falhou):
+                horas = ", ".join(
+                    f"now() - interval '{h} s' AS {nome}" if h is not None else f"NULL::timestamptz AS {nome}"
+                    for nome, h in (("last_archived_time", arquivou), ("last_failed_time", falhou))
+                )
+                self.assertEqual(_BATIDA.count("pg_stat_archiver"), 1)
+                cursor.execute(_BATIDA.replace("pg_stat_archiver", f"(SELECT {horas}) x"))
+                self.assertEqual(cursor.fetchone()[1] is not None, fecha)
 
     def test_nao_le_nem_escreve_nas_tabelas(self) -> None:
         with self.assertRaises(Exception) as capturado:

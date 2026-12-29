@@ -75,11 +75,20 @@ class TestOTodo(unittest.TestCase):
 
     def test_o_pod_que_repoe_a_base_sai_do_copia_base(self):
         """KAM-575: escreve no volume da base, corre uma vez, e nao espera pela base que falta."""
-        d = copy.deepcopy(lint.implantacoes(OBJECTOS)["copia-base"])
-        with self.assertRaisesRegex(SystemExit, "ainda corre"):
-            repor_no_cluster.pod(d, [])
-        d["spec"]["replicas"] = 0
-        p = repor_no_cluster.pod(d, ["--ate", "T"])
+        dois = [copy.deepcopy(lint.implantacoes(OBJECTOS)[n]) for n in ("copia-base", "postgres")]
+        for d in dois:
+            # O outro parado: cada um, sozinho, chega para recusar.
+            [outro] = [x for x in dois if x is not d]
+            outro["spec"]["replicas"], d["spec"]["replicas"] = 0, 1
+            with self.assertRaisesRegex(SystemExit, f"{d['metadata']['name']} ainda corre"):
+                repor_no_cluster.pod({"items": dois}, [])
+            d["spec"]["replicas"], d["status"] = 0, {"replicas": 1}
+            with self.assertRaisesRegex(SystemExit, "ainda corre"):
+                repor_no_cluster.pod({"items": dois}, [])
+            d["status"] = {}
+        with self.assertRaisesRegex(SystemExit, "falta o postgres"):
+            repor_no_cluster.pod({"items": dois[:1]}, [])
+        p = repor_no_cluster.pod({"items": dois}, ["--ate", "T"])
         [c] = p["spec"]["containers"]
         self.assertEqual(c["command"] + c["args"], [
             "/bin/sh", "/run/kamba/lancador.sh", "python", "repor.py", "--para", PASTA_DA_BASE, "--ate", "T"])

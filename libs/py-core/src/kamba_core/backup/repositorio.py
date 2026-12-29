@@ -148,6 +148,18 @@ def ler_guardado(saida: str) -> Guardado:
     )
 
 
+def copia_da_linha(saida: str, linha: int, ate: datetime | None) -> str:
+    """A ultima copia que serve para seguir a linha temporal `linha`: sem isto o pgBackRest escolhe a mais nova de todas."""
+    boas = [
+        c for s in json.loads(saida, strict=False) if s.get("name") == STANZA for c in s.get("backup", [])
+        if not c.get("error") and int(c["archive"]["start"][:8], 16) <= linha
+        and (ate is None or c["timestamp"]["stop"] <= ate.timestamp())
+    ]
+    if not boas:
+        raise CopiaFalhou(f"o destino nao tem uma copia que sirva para a linha temporal {linha}")
+    return max(boas, key=lambda c: c["timestamp"]["stop"])["label"]
+
+
 def copia_devida(
     guardado: Guardado, agora: datetime, *, houve_perda: bool = False, linha: int | None = None
 ) -> str | None:
