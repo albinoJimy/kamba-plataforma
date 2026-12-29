@@ -21,7 +21,7 @@ from kamba_agr.estado import ENTRADA_SEM_TEXTO
 from kamba_agr.eventos import encomenda as enc
 from kamba_agr.saida import MAXIMO_DO_TITULO, titulo_do_botao
 from kamba_agr.tls.erros import NOT_FOUND, TOOL_NOT_ALLOWED, UPSTREAM_DOWN, Fact, ToolResult, falha
-from kamba_agr.tls.pagamento_manual import DECLARADO, QUAL_PEDIDO
+from kamba_agr.tls.pagamento_manual import DECLARADO, FORA_DO_PRAZO, QUAL_PEDIDO
 from kamba_agr.validador import render
 from kamba_agr.validador.veredicto import validar
 from kamba_agr.verticais.vendedor import arestas, encomendas as modulo, escolha, pos_venda, textos
@@ -601,6 +601,28 @@ class TestOPagueiComVariosPedidos(unittest.TestCase):
                 self.assertIsNotNone(final["pedido_por_escolher"])
                 tools.declarar = DECLARADO
                 self.assertEqual(faz(c)["avisos"], (arestas.PAGAMENTO_DECLARADO,))
+
+    def test_o_que_fechou_por_prazo_vem_na_lista_a_frente_do_por_pagar(self) -> None:
+        """KAM-584: o aviso do M9N2B3C4 mandou escrever «já paguei», e declarava-se o K7Q2M9XA."""
+        def declarar(argumentos: dict[str, Any]) -> Any:
+            if argumentos.get("pedido") == "M9N2B3C4":
+                return {"desfecho": FORA_DO_PRAZO, "order_id": "o-fechado", "numero_publico": "M9N2B3C4"}
+            if argumentos.get("pedido"):
+                return {"desfecho": DECLARADO, "numero_publico": argumentos["pedido"]}
+            return {"desfecho": QUAL_PEDIDO,
+                    "fora_do_prazo": [{"order_id": "o-fechado", "numero_publico": "M9N2B3C4"}]}
+
+        for escolhe, declarado in (("pago:K7Q2M9XA", True), ("pago:M9N2B3C4", False)):
+            with self.subTest(escolhe):
+                c = Conversa(A, tools=Tools(declarar, M9N2B3C4="expirada"))
+                c.diz("ja paguei")
+                self.assertIn(T["qual_pagou"], c.ecra)
+                self.assertEqual(
+                    [l["id"] for l in c.lista], ["pago:M9N2B3C4", "pago:K7Q2M9XA", "falar_com_humano"]
+                )
+                final = c.toca(escolhe)
+                self.assertIn(f"Pedido {escolhe[5:]}\n", c.ecra)
+                self.assertEqual(arestas.PAGAMENTO_DECLARADO in final["avisos"], declarado)
 
     def test_sem_dois_por_pagar_fica_a_pergunta_escrita(self) -> None:
         c = self._pagou(A, C)

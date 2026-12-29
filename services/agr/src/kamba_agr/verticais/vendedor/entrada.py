@@ -44,6 +44,7 @@ from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
+from .assuntos import assunto_do_turno
 from .leitura import cancela_na_loja
 
 
@@ -373,6 +374,7 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
     """
     return (
         cancela_na_loja(texto)
+        or assunto_do_turno(estado) is not None  # KAM-583
         or fala_dos_dados(deps, estado, texto)
         or diz_qual_cancelar(estado)
         or resposta_escrita(estado) is not None

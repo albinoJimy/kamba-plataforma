@@ -25,6 +25,7 @@ NAO_DESVIAM = {
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
     "canais": "nao compra: nem abre conversa",
     "conversa": "nao compra",
+    "frases": "nao compra",
     "activacao_da_loja": "nao compra",
     "conta_confirmada": "nao compra: nem abre conversa, e a loja e outra",
     "numero_da_loja": "nao compra: nem abre conversa",

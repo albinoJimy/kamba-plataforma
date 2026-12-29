@@ -2023,6 +2023,12 @@ para cinco. E uma guarda tem dois custos: «as minhas encomendas da loja já
 saíram?» saía como `injection`, com o contador de abuso a somar sobre a pergunta
 mais comum da vertical.
 
+### O que se diz de um pedido já feito lê-se antes do catálogo (KAM-583, KAM-584)
+
+As regras do `classify` nasceram para quem compra: «quero» é uma procura e «quanto» é um preço. O `assuntos.py` lê primeiro as frases de quem já comprou ou se despede, nos dois modos, e só as que não deixam dúvida: a despedida, pagar, a taxa de entrega, o contacto da loja, devolver ou reclamar, mudar a entrega e corrigir os dados. O que ele não conhece vai ao modelo, que escolhe da **mesma lista** (`DO_MODELO`), e quem responde é sempre o código. **Nenhum destes assuntos muda o carrinho, o pedido ou o pagamento, nem passa a conversa sozinho.**
+
+Um «já paguei» sem número, com um pedido fechado por prazo ao lado de um por pagar, pergunta qual e não declara nada. Só conta o que fechou depois de o outro nascer: quem fez um pedido novo já com o primeiro fechado fala do novo.
+
 ### O que este ticket não liga
 
 **A porta `grafos` do `turno.py` ficou por ligar neste ticket**, porque as cinco
@@ -3215,3 +3221,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.95 | 2026-12-28 | KAM-564 | §7-A: os checkpoints já substituídos de uma conversa activa saem ao fim de 30 dias, na volta diária |
 | 1.96 | 2026-12-28 | KAM-564 | §7-C: a `tool_audit` com mais de 90 dias sai na purga diária, e só por ela |
 | 1.97 | 2026-12-29 | KAM-576 | §7-F: o pedido de apagar só se regista, e a cópia dos dados pede-se na conversa, atrás de flag desligada |
+| 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |

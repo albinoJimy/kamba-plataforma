@@ -53,6 +53,7 @@ SO_EM_STAGING = {
     "passagem_com_motivo": "para o Chatwoot",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
+    "frases": "mede o que o modelo real percebe",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",

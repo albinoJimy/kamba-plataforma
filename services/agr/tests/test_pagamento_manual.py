@@ -238,6 +238,72 @@ class TestADeclaracao(_ComCursor):
         self.assertEqual(self.avisos, [])
 
 
+class TestOQueFechouPorPrazo(_ComCursor):
+    """KAM-584: o aviso do prazo de um pedido manda escrever «ja paguei», e declarava-se o outro."""
+
+    A = pm.FechadoPorPrazo(str(uuid.uuid4()), "M9N2B3C4")
+
+    def _declarar(self, cobrancas, expirados, *, fechado=None, com_prazo=True, **extra):
+        respostas = TestADeclaracao._respostas(self, cobrancas)  # type: ignore[arg-type]
+        respostas[pm.SQL_EXPIRADOS_DO_CONTACTO] = [[(e.order_id, e.numero_publico) for e in expirados]]
+        respostas[pm.SQL_FORA_DO_PRAZO] = [fechado]
+        cursor = self._com(respostas)
+        declaracao = pm.declarar(
+            None, TENANT, CLIENTE, "wamid.A", extra.pop("pedido", None), AGORA,
+            escolher_por_declarar=True, com_prazo=com_prazo, **extra,
+        )
+        return declaracao, cursor
+
+    def test_ao_lado_de_um_por_pagar_pergunta_e_nada_se_declara(self) -> None:
+        for estado in ("emitida", "pendente_confirmacao"):
+            with self.subTest(estado):
+                declaracao, cursor = self._declarar([(COBRANCA, NUMERO, estado)], [self.A])
+                self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO, fora_do_prazo=(self.A,)))
+                self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+                self.assertEqual(self.avisos, [])
+                self.assertEqual(
+                    dict(cursor.executados)[pm.SQL_EXPIRADOS_DO_CONTACTO],
+                    (TENANT, CLIENTE, "manual", AGORA - pm.DIAS_FORA_DO_PRAZO, [COBRANCA], [COBRANCA]),
+                )
+
+    def test_sem_nenhum_fechado_declara_o_unico(self) -> None:
+        self.assertEqual(self._declarar([(COBRANCA, NUMERO, "emitida")], [])[0].desfecho, pm.DECLARADO)
+
+    def test_quem_diz_o_numero_nao_e_perguntado(self) -> None:
+        declaracao, cursor = self._declarar([(COBRANCA, NUMERO, "emitida")], [self.A], pedido=NUMERO)
+        self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, NUMERO))
+        self.assertNotIn(pm.SQL_EXPIRADOS_DO_CONTACTO, cursor.sqls())
+
+    def test_com_a_flag_desligada_nada_muda(self) -> None:
+        declaracao, cursor = self._declarar([(COBRANCA, NUMERO, "emitida")], [self.A], com_prazo=False)
+        self.assertEqual(declaracao.desfecho, pm.DECLARADO)
+        self.assertNotIn(pm.SQL_EXPIRADOS_DO_CONTACTO, cursor.sqls())
+
+    def test_so_com_fechados_um_responde_e_dois_perguntam(self) -> None:
+        linha = (self.A.order_id, self.A.numero_publico)
+        declaracao, _ = self._declarar([], [self.A], fechado=linha)
+        self.assertEqual(
+            declaracao, pm.Declaracao(pm.FORA_DO_PRAZO, self.A.numero_publico, order_id=self.A.order_id)
+        )
+        dois = (self.A, pm.FechadoPorPrazo(str(uuid.uuid4()), OUTRO_NUMERO))
+        self.assertEqual(
+            self._declarar([], dois, fechado=linha)[0], pm.Declaracao(pm.QUAL_PEDIDO, fora_do_prazo=dois)
+        )
+
+    def test_o_executor_leva_os_fechados_e_o_numero_do_declarado(self) -> None:
+        executor = pm.executores(lambda: AGORA)["declarar_pagamento"]
+        for declaracao, dados in (
+            (pm.Declaracao(pm.DECLARADO, NUMERO), {"desfecho": pm.DECLARADO, "numero_publico": NUMERO}),
+            (pm.Declaracao(pm.QUAL_PEDIDO, fora_do_prazo=(self.A,)), {
+                "desfecho": pm.QUAL_PEDIDO,
+                "fora_do_prazo": [{"order_id": self.A.order_id, "numero_publico": "M9N2B3C4"}],
+            }),
+        ):
+            with self.subTest(declaracao.desfecho), mock.patch.object(pm, "declarar", lambda *a, **k: declaracao):
+                pedido = mock.Mock(ligacao=object(), args=pm.ArgumentosDeDeclararPagamento(pedido=None))
+                self.assertEqual(executor(pedido).data, dados)
+
+
 class TestAEscolhaDaCobranca(_ComCursor):
     """O «paguei» de 2026-12-16 em `staging` (emenda ao KAM-318).
 
@@ -677,9 +743,9 @@ class TestOPagueiDoCliente(unittest.TestCase):
         )
         self.assertEqual(final["avisos"], (tabela.PAGAMENTO_DECLARADO,))
         self.assertEqual(len(textos), 1)
-        # A frase e o aviso do `manual.ts`, e nenhum numero vai em prosa.
-        self.assertIn(pm.AO_CLIENTE_SEM_NUMERO, textos[0])
-        self.assertIsNone(re.search(r"\d", textos[0]))
+        # KAM-584: de que pedido e, e a seguir a frase do `manual.ts`, sem numero nenhum em prosa.
+        self.assertIn(f"Pedido {NUMERO}\n{pm.AO_CLIENTE_SEM_NUMERO}", textos[0])
+        self.assertIsNone(re.search(r"\d", textos[0].replace(NUMERO, "")))
 
     def test_as_outras_formas_de_o_dizer(self) -> None:
         for texto in ("fiz a transferencia", "Já paguei, pode confirmar?", "transferi agora", "ja fiz o pagamento"):

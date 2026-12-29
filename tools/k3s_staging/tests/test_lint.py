@@ -557,7 +557,7 @@ class TestFlags(unittest.TestCase):
     def test_em_producao_a_flag_ligada_sozinha_e_recusada(self):
         self.assertEqual(self.flags(abertos=(), amb=PRODUCAO), [])
         self.assertEqual(
-            self.flags(abertos=(self.MEDIA, self.ASSINATURAS)),
+            self.flags(("onboarding-web", "KAMBA_CODIGO_POR_EMAIL", "ligada"), abertos=(self.MEDIA, self.ASSINATURAS)),
             [f"KAMBA_CODIGO_POR_EMAIL: ligada, e a saida para {self.CORREIO} esta fechada"],
         )
         for ligada in ("ligada", "${KAMBA_CONFIRMAR_NO_PAINEL:-}"):

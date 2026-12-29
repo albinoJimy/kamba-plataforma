@@ -83,6 +83,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-534](tickets/KAM-534.md) | A mensalidade da loja cobra-se, avisa-se e regulariza-se sem ninguém se lembrar dela | feature | L | P2 | KAM-058, KAM-059, KAM-439, KAM-483, KAM-484, KAM-530 |
 | [KAM-554](tickets/KAM-554.md) | Um cliente cujo dinheiro entrou e não pagou o pedido fica a sabê-lo, e a loja sabe quando já não há stock | fix | S | P1 | KAM-399, KAM-404 |
 | [KAM-555](tickets/KAM-555.md) | Quem muda de meio de pagamento e paga pela referência antiga fica com o pedido pago, e não paga outra vez | fix | S | P1 | KAM-289, KAM-400 |
+| [KAM-584](tickets/KAM-584.md) | Um «já paguei» com dois pedidos possíveis pergunta qual, e a resposta diz o número | fix | S | P1 | KAM-401 |
 
 ---
 

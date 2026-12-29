@@ -2037,6 +2037,54 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.aviso_por_cancelar"
 
+  - id: vendedor_assunto_de_nada
+    texto: "De nada. Se precisar de mais alguma coisa, escreva aqui."
+    accao_seguinte: "escrever o que mais precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.de_nada"
+
+  - id: vendedor_assunto_esta_bem
+    texto: "Está bem. Se precisar de mais alguma coisa, escreva aqui."
+    accao_seguinte: "escrever o que mais precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.esta_bem"
+
+  - id: vendedor_assunto_por_registar
+    texto: "Está bem. O pedido ainda não ficou registado. Para continuar, escreva «ver carrinho»."
+    accao_seguinte: "escrever «ver carrinho»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.por_registar"
+
+  - id: vendedor_assunto_pos_venda
+    texto: "Quem trata disso é uma pessoa da loja. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.pos_venda"
+
+  - id: vendedor_assunto_mudar_a_entrega
+    texto: "Num pedido já registado, só a loja pode mudar onde o recebe. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.mudar_a_entrega"
+
+  - id: vendedor_assunto_corrigir_dados
+    texto: "Quem corrige os seus dados é uma pessoa da loja. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.corrigir_dados"
+
+  - id: vendedor_assunto_taxas
+    texto: "A taxa de entrega depende da zona:"
+    accao_seguinte: "ler as taxas que vêm a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.taxas"
+
+  - id: vendedor_assunto_taxas_por_ler
+    texto: "Não consegui ver as taxas de entrega agora. Pergunte outra vez daqui a pouco. Pode também falar com um colega da loja."
+    accao_seguinte: "perguntar outra vez, ou falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.taxas_por_ler"
+
   - id: evento_cancelamento_aceite
     linhas:
       - "A loja aceitou cancelar o seu pedido."

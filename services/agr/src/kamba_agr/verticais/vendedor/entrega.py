@@ -77,6 +77,7 @@ from .leitura_da_entrega import (
     NADA,
     NOUTRO_SITIO,
     ORDEM,
+    OUTRA_MORADA,
     PRECO,
     SERVE,
     Dito,
@@ -633,6 +634,9 @@ async def _aplicar(
         return (escolha, ()) if a_entregar and (falta is not None or logo_a_seguir) else None
     if tipo == SERVE:
         return await _pelo_destino(deps, estado, escolha, dito.texto) if falta in (MODALIDADE, ZONA) else None
+    if tipo == OUTRA_MORADA:
+        # Sem o `recusou`: a zona unica da loja continua a servir, e so se volta a pedir a rua.
+        return (_sem_zona(), ()) if a_entregar else None
     if tipo == NOUTRO_SITIO:
         if not a_entregar:
             return None
