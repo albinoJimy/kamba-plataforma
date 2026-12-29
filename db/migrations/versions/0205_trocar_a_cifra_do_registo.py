@@ -6,7 +6,7 @@ telefone para onde vai o codigo de entrada do dono.
 
 Quem as passa e o `kamba_identity`, dentro da RLS da loja: e o papel que ja troca o numero do dono, e o
 `onboarding-web`, o unico processo com estas duas chaves (decisao do fundador de 2026-11-20), ja o tem. O
-`kamba_app`, que e de varios servicos, continua sem escrever nenhuma. Dar o `UPDATE` ao `kamba_batch` obrigava a
+`kamba_app`, que e de todos os servicos, continua sem escrever nenhuma. Dar o `UPDATE` ao `kamba_batch` obrigava a
 levar-lhe a chave, que e o que essa decisao recusa. O criptograma esta preso a loja, ao registo e ao campo, e um
 copiado de outro sitio nao abre. Do registo, o `kamba_identity` le so estas colunas e as que dizem de quem sao.
 """

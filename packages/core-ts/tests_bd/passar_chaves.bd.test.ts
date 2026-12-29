@@ -357,8 +357,16 @@ describe("KAM-577", () => {
   it("quem passa o registo só mexe na loja do contexto", async () => {
     const [a, b] = [await loja(1), await loja(1)];
     rodar("z1");
-    const semContexto = await id.query("UPDATE platform.onboarding_case SET phone_enc = phone_enc WHERE id = $1 RETURNING id", [b.caso]).catch(() => ({ rows: [] }));
-    assert.equal(semContexto.rows.length, 0);
+    // Sem filtro de loja no SQL: só a RLS separa as duas. O caso de B muda no contexto de B, e em mais nenhum.
+    const mudar = async (tenant: string | null) => {
+      await id.query("BEGIN");
+      if (tenant !== null) await id.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+      const r = await id.query("UPDATE platform.onboarding_case SET phone_enc = phone_enc WHERE id = $1 RETURNING id", [b.caso]).then((x) => x.rows.length, (e: { code?: string }) => e.code);
+      await id.query("ROLLBACK");
+      return r;
+    };
+    assert.deepEqual([await mudar(b.tenant), await mudar(a.tenant)], [1, 0]);
+    assert.notEqual(await mudar(null), 1, "sem loja no contexto não se muda nada");
     const anel = await lerAnelDoTelefone(cofre);
     assert.equal((await passarTelefonesDoCaso({ sql: id, tenantId: a.tenant, anel })).passadas, 2);
     assert.equal((await passarTelefonesDoCaso({ sql: id, tenantId: b.tenant, anel, soContar: true })).porPassar, 2);
