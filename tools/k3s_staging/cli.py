@@ -20,7 +20,7 @@ from . import (
     lint,
     lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, trocar, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
     valores.argumentos(s)
+    trocar.argumentos(comandos.add_parser("trocar", help="troca no no um segredo de staging, sem o mostrar (KAM-577)"))
     cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
@@ -210,6 +211,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
+        if opcoes.comando == "trocar":
+            return trocar.comando(raiz, opcoes)
         if opcoes.comando == "valores-de-prod":
             return cofre.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":

@@ -3,17 +3,17 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 1.4 |
+| Versão | 2.0 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
 | Gatilho manual | O calendário de rotação (hoje de uma pessoa: não há agendador, KAM-071); o RB-K10 (suspeita de fuga); o RB-K02 §3.3 (*callbacks* inválidos depois de uma troca de chave) |
 | Nível de degradação | — (uma rotação bem feita não degrada nada; mal feita, o consumidor recusa: 401 no GWY, falha de autenticação no facilitador) |
 | Dono | Plataforma/SRE; executa com o `owner` da entrada no inventário (`eng_canais`, `eng_pagamentos`, `sre`…), e com o Responsável de Segurança em incidente |
-| Última revisão | 2026-11-18 (KAM-205) |
-| Último ensaio | **Nunca.** O critério 5 do bloco exige ensaio em *staging*; roteiro de mesa-redonda em [`folha-de-ensaio.md`](folha-de-ensaio.md) §3.3. Credor: o fundador; o *staging* com *host* é o KAM-077 |
+| Última revisão | 2026-12-29 (KAM-577) |
+| Último ensaio | **2026-12-29, num servidor descartável** (KAM-577): anel, senha da base, fila, *token* interno e chave dos ficheiros. **Em `staging`, com vendas a correr: nunca.** O que falta ensaiar, e porquê, está no §6. Evidência: [`../evidencia/KAM-577.md`](../evidencia/KAM-577.md) |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K07; [`../tecnica/08_Seguranca_Conformidade.md`](../tecnica/08_Seguranca_Conformidade.md) §5 |
-| Estado | **Proposta**, não ensaiada |
+| Estado | **Proposta**, ensaiada em parte |
 
 > **O que esta página não substitui.** A rotação das chaves de LLM tem procedimento
 > próprio em [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030), e a
@@ -25,90 +25,103 @@
 
 ## 0. Antes de começar
 
-- **A rotação fica no `audit_log` só se correr pelo `Rotador` com a auditoria ligada**
-  (KAM-072): a revisão `0066` acrescenta as duas acções ao domínio, e o
-  `AuditoriaDeRotacaoSql` (`packages/core-ts/src/keyring/auditoria.ts`) escreve cada uma
-  na cadeia de plataforma com o papel `kamba_batch` — identificador e versão, nunca o
-  valor. **Uma rotação feita à mão no cofre não passa por lá**: essa regista-se na linha
-  temporal (incidente) ou no registo de operações, com o identificador do segredo e a hora —
-  **nunca o valor**. A exportação do cofre continua sem acção no domínio
-  (`secrets-export.md` §4, `access.secrets_export`): credor **o fundador**.
-- **A ferramenta é uma biblioteca, não um comando.** O `Rotador` de
-  `packages/core-ts/src/keyring/rotacao.ts` (KAM-072) faz a rotação com janela, a
-  revogação, a revogação no fim da janela e a rotação de emergência, sobre uma porta de
-  cofre de anéis e uma de registo — mas **nenhum processo o corre** contra o cofre real:
-  não há adaptador Doppler da porta de anéis, e a escrita no cofre não está na porta de
-  leitura do KAM-010. Cada passo no cofre e no fornecedor continua manual, e a ordem é
-  a que o `Rotador` segue: cofre primeiro, registo depois, e repetir repara.
-- **Os segredos entram por variável de ambiente** (`KAMBA_SECRET_<ID>` e
-  `KAMBA_SECRET_<ID>_ANTERIOR`, [`../adr/ADR-L002-injeccao-de-segredos.md`](../adr/ADR-L002-injeccao-de-segredos.md)),
-  e **o ambiente de um processo não muda depois do arranque**: o laço de 60 s do GWY relê
-  o anel, mas do mesmo ambiente. Um segredo novo só entra **recriando** o contentor — um
-  `docker restart` (ou `docker compose restart`) **não** relê o ambiente.
-  **Em `prod`, desde o KAM-260, é ao contrário:** o valor entra no contentor pelo
-  ficheiro do serviço, que o lançador carrega em **cada** arranque (ADR-L002 §8,
-  *proposta*). Escreve-se primeiro o ficheiro, com o valor novo —
-  `cd tools && doppler run -- python -m compose_prod --root .. segredos --destino /run/kamba/segredos`
-  (a pasta é a do `KAMBA_SEGREDOS_DIR` do compose; o gravador recusa um destino vazio ou
-  dentro do repositório) —, e depois **reinicia-se** o serviço (`docker compose restart
-  <serviço>`, ou `up -d --force-recreate <serviço>`). Um `up -d` sozinho **não** chega: o
-  bloco `x-segredos` não entra no *hash* da configuração, e com só o ficheiro mudado o
-  compose deixa o contentor como está (medido pela revisão adversarial do KAM-260).
-- **O GWY do compose de produção não recebe os segredos da Meta** — o bloco `environment`
-  não os passa (RB-K01 §0). A primeira rotação do `meta_app_secret` tem esse defeito por
-  baixo.
-- **O `proxypay_api_key` tem adaptador e não tem serviço.** O adaptador e o reconciliador
-  existem desde o KAM-056 (`packages/core-ts/src/pagamentos/proxypay/`), e nenhum serviço
-  do compose os corre contra o facilitador (o *sandbox* é o `ext:KAM-103`).
+- **Um segredo de cada vez**, sem instalação a decorrer, e com alguém a ver os alertas.
+- **Nunca se escreve um valor** numa conversa, num registo, num *commit* nem na linha de comandos.
+- **Quem faz o quê.** O que o servidor gera troca-o quem opera, sozinho. O que vem de fora (Meta, fornecedores, Doppler)
+  gera-o o fundador, e pede-se-lhe tudo de uma vez.
+- **Em `staging`** os segredos internos nascem no servidor e trocam-se lá, com o comando do §3.0. Os de fora estão no
+  Doppler e entram pelo `segredos --doppler --so <NOME>`: **sempre com `--so`**.
+- **Em produção** estão todos no Doppler, e entram pelo `valores-de-prod`
+  ([`instalar-producao.md`](instalar-producao.md) §2 e §5).
+- **Trocar no cofre não chega:** cada processo lê os segredos ao arrancar. Só um serviço reiniciado tem o valor novo.
+- **Antes de trocar uma chave que cifra dados** (§3.5, §3.7, §3.8, §3.9 e §3.12), uma cópia da base feita e lida.
+- A troca feita por estes comandos **não fica no `audit_log`**. Regista-se à mão quem, o quê e a que horas, sem o valor.
+  O `Rotador` do KAM-072, que a gravaria, continua a ser uma biblioteca que nenhum processo corre contra o cofre.
 
 ## 1. Cenário e gatilho
 
 | Caminho | Gatilho | Ordem |
 |---|---|---|
-| **Planeado** (P3) | o calendário: `rotacao_dias` da entrada, menos 14 dias | um segredo de cada vez, com a janela do §3 |
-| **Incidente** (P1, RB-K10 comanda) | suspeita de que alguém de fora tem o segredo | **LLM e fornecedores primeiro**, porque dão acesso a terceiros e custam dinheiro; depois os de âmbito de plataforma; por fim os de *tenant* |
+| **Planeado** (P3) | o calendário: `rotacao_dias` da entrada, menos 14 dias | §3, pelo tipo do segredo |
+| **Incidente** (P1, o RB-K10 comanda) | alguém de fora tem ou pode ter o segredo | §4 |
+| **Cofre em baixo** | o Doppler não responde | §5 |
 
-## 2. Diagnóstico
+## 2. Diagnóstico: que tipo de segredo é
 
-```bash
-# O inventário é válido? Sai 0 e diz «verde».
-cd tools && python -m secrets_inventory --root .. esquema
-```
-`verificado` neste ramo a 2026-11-09: 41 entradas válidas, saída 0. (O alvo `all` sai 1
-na `main` por erros do passo `uso` que não são deste runbook — achado em
-[`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5.)
-
-**Para o segredo a rodar, ler no inventário**: `owner`, `rotacao_dias`,
-`rotacao_gatilho`, `consumidores`, `instancias`, **`anel`** e `kid`. O `anel` decide a
-janela: com `anel: true` o consumidor aceita `[actual, anterior]` e a rotação faz-se sem
-corte; com `anel: false` há corte, e planeia-se.
+Cada entrada do [`ops/secrets-inventory.yaml`](../../ops/secrets-inventory.yaml) diz no campo `procedimento` a secção desta
+página. Para confirmar que nenhuma ficou sem ela:
 
 ```bash
-# Depois de uma rotação de meta_app_secret: o GWY recusa assinaturas?
-docker exec kamba-prod-prometheus-1 \
-  promtool query instant http://127.0.0.1:9090 'increase(gwy_sig_fail[10m])'
+cd tools && python -m secrets_inventory --root .. procedimentos
 ```
-`verificado` como no RB-K01 §2.
 
-## 3. Mitigação — a ordem e as janelas, por segredo
+| Tipo | Corte | Secção |
+|---|---|---|
+| Com anel, sem dados cifrados por baixo | nenhum | §3.1, §3.11 |
+| Chave que cifra ou procura dados guardados | nenhum, mas a antiga só sai com zero por passar | §3.5, §3.7, §3.9, §3.12 |
+| Senha da base | **sim**, medido: 6 segundos no ensaio, com serviços de brincar | §3.13 |
+| Senha da fila | nenhum | §3.14 |
+| *Token* interno, par do armazenamento | **sim**, o tempo de reiniciar os dois lados | §3.15 |
+| De um fornecedor | depende do fornecedor | §3.2, §3.3, §3.16 a §3.18 |
 
-### 3.1 `meta_app_secret` (anel: sim; consumidor: GWY)
+## 3. Mitigação — um procedimento por tipo
 
-1. **O GWY primeiro, a Meta depois.** No cofre: o valor actual passa para
-   `meta_app_secret` *anterior* (`KAMBA_SECRET_META_APP_SECRET_ANTERIOR`) e o novo para o
-   actual (`KAMBA_SECRET_META_APP_SECRET`).
-2. Reescrever os ficheiros dos serviços (§0, KAM-260) e recriar o GWY:
-   `doppler run -- docker compose -f infra/compose/docker-compose.prod.yml up -d --force-recreate gwy`.
-   `não verificado`: o lançador `doppler run` está no ADR-L002 e não tem conta (NÃO
-   VERIFICADO), e o compose ainda não passa a variável ao serviço (§0).
-3. Só agora trocar o segredo no painel da aplicação Meta. O GWY aceita as duas
-   assinaturas (`assinaturaValida`, `packages/core-ts/src/entrada/assinatura.ts`).
-4. **Janela: 7 dias** (proposta) antes de retirar o *anterior* — a Meta re-entrega
-   *webhooks* falhados até 7 dias, e não se sabe se os re-assina com o segredo novo (NÃO
-   VERIFICADO). Retirar = apagar o *anterior* do cofre e recriar o GWY outra vez.
-5. Confirmar `increase(gwy_sig_fail[10m])` a 0 depois de cada passo.
+### 3.0 Os comandos
 
-### 3.2 `proxypay_api_key` (a chave da API **é** a chave do HMAC)
+**Em `staging`:**
+
+```bash
+cd tools && python -m k3s_staging --root .. trocar --ambiente staging --ssh root@<no> --chave <ficheiro> \
+  --nome KAMBA_SECRET_<ID> --passo <passo>
+```
+
+Corre no servidor e imprime nomes, contagens e tempos. Recusa outro ambiente, recusa começar outra enquanto houver um passo por acabar, e diz o
+passo seguinte. Uma chave já promovida pode esperar, com a antiga, enquanto se trocam outras. **Se cair a meio, corre-se primeiro o
+`--passo estado`:** se a troca ainda lá estiver, repete-se o mesmo passo, que não gera outro valor nem perde o que já se fez. Se
+disser «sem troca a meio; a última acabou em …», acabou, e repeti-la fazia outra.
+
+Se outro comando escrever ao mesmo tempo, este recusa com «mudou entretanto» e repete-se. O passo só acaba bem depois de confirmar,
+em cada serviço, que o processo arrancou com as chaves que se lhe deram.
+
+Num segredo com anel os passos são:
+
+| Passo | O que faz | Volta atrás |
+|---|---|---|
+| `preparar` | todos os serviços passam a saber abrir com a chave nova; ninguém a usa ainda | `abandonar` |
+| `promover` | a nova passa a ser a usada; a antiga ainda abre | `voltar`. Depois disso o `abandonar` recusa, porque a nova já foi usada: ou se promove outra vez, ou se aceita perder, com `--confirmado` |
+| `passar` | só nas do §3.5 e §3.9: o que está guardado passa para a nova, e conta o que falta | — |
+| `retirar` | a antiga sai dos serviços. Recusa se ainda fizer falta | — |
+
+**Porque não se promove logo.** Os serviços não reiniciam todos no mesmo segundo. Um que já tivesse a nova escrevia uma coisa
+que os outros ainda não abriam.
+
+Nos outros há um só passo, `trocar`.
+
+**A chave que sai não se apaga.** Fica guardada no servidor com o nome `RETIRADA.<nome>.<hora>`, fora do alcance dos serviços,
+porque **uma cópia da base feita antes da troca só se abre com ela**. Destrói-se quando a última dessas cópias expirar (35
+dias, `infra/backup/pgbackrest.conf`). Destruí-la não tem volta: pede o sim do fundador.
+
+**Em produção** faz-se o mesmo à mão, no Doppler (`kamba`, `prd`). Em cada linha: mudar no cofre, correr o `valores-de-prod`, e
+instalar outra vez a versão que lá está ([`instalar-producao.md`](instalar-producao.md) §5).
+
+| Passo | `KAMBA_SECRET_<ID>` | `KAMBA_SECRET_<ID>_ANTERIOR` |
+|---|---|---|
+| Hoje | antiga | vazio |
+| Preparar | antiga | **nova** |
+| Promover | **nova** | antiga |
+| Passar (§3.5, §3.9) | nova | antiga |
+| Retirar | nova | vazio, com a antiga guardada à parte, cifrada |
+
+### 3.1 `meta_app_secret` (com anel)
+
+1. O fundador gera o segredo novo na aplicação da Meta e guarda-o no Doppler, sem o activar.
+2. `preparar` (com `--doppler`), `promover`. O GWY aceita os avisos assinados com qualquer um dos dois.
+3. **Só agora** se activa o novo na aplicação da Meta.
+4. `retirar --confirmado` passados **7 dias** (proposta): a Meta volta a entregar durante esse tempo um aviso que falhou, e não
+   se sabe se o assina de novo (NÃO VERIFICADO).
+5. A cada passo, `increase(gwy_sig_fail[10m])` a zero.
+
+### 3.2 `proxypay_api_key` e `appypay_client_secret` (a chave da API **é** a chave do HMAC)
 
 1. O ProxyPay não tem janela dupla confirmada (`E2`); o anel é nosso. **O reconciliador
    tem de estar activo durante a troca**, para que os pagamentos cujos *callbacks* falhem a
@@ -121,13 +134,18 @@ docker exec kamba-prod-prometheus-1 \
 2. Quando houver: actual → anterior, novo → actual, recriar os consumidores (PAY, GWY),
    trocar no painel do ProxyPay, manter o anterior até a consulta do RB-K02 §2 (ponto 2)
    mostrar 0 falhas de autenticação durante 24 h (proposta).
+3. O `appypay_client_secret` é de OAuth: cria-se o novo no painel da AppyPay, guarda-se no cofre, reinicia-se o PAY e revoga-se
+   o antigo. **NÃO VERIFICADO:** se a AppyPay aceita dois ao mesmo tempo. Não há adaptador ligado nem conta de teste (KAM-278).
 
 ### 3.3 Chaves de LLM (`litellm_master_key`, `llm_provider_key`, `litellm_virtual_key`)
 
 O procedimento é o de [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md), com a
 ordem do §4 dele em incidente (parar o proxy, fornecedores, *master key*, chaves
-virtuais). **Atenção:** as chaves virtuais não existem no compose actual — o LiteLLM não
-tem base de dados (RB-K03 §0, ponto 3).
+virtuais). Em `staging` a `litellm_master_key` troca-se com `trocar` (§3.0): o proxy reinicia, e durante esse
+tempo as respostas saem do modo de recurso. A do fornecedor entra pelo `segredos --doppler --so`.
+
+A `stt_provider_key` troca-se como a do fornecedor: emitir, guardar, reiniciar, experimentar um áudio, revogar a antiga. A
+`litellm_screening_key` é uma chave virtual da própria plataforma: apaga-se a antiga no proxy e provisiona-se outra (§3 dessa página).
 
 ### 3.4 `backup_repo_cifra_passphrase` (anel: não)
 
@@ -139,24 +157,19 @@ saírem da retenção (35 dias, `infra/backup/cobertura.yaml`). Logo:
 2. criar a passphrase nova, a stanza num repositório novo e um completo novo;
 3. só depois retirar a antiga. Hoje não há `repo1` (D1/KAM-105): nada a rodar.
 
-### 3.5 `pepper_contact_hmac` (anel: sim; `kid`: sim)
+### 3.5 `pepper_contact_hmac` (com anel): a chave com que se procura um contacto
 
-O *job* de re-chaveamento existe desde o KAM-008 (`Identidade.rekeyLookup`, por tenant,
-em lotes, retomável e idempotente), e o ensaio dele corre sobre 10 000 contactos
-(`packages/core-ts/tests_bd/identity.bd.test.ts`). A ordem, que este runbook fixa
-(**proposta**, não ensaiada fora do ensaio):
+`preparar`, `promover`, `passar`, `retirar`. O `passar` regista a versão nova na base, refaz a pesquisa de cada contacto em todas
+as lojas, e só retira a antiga quando não falta nenhum.
 
-1. Gerar a versão nova com `gerarChaveVersionada(kid)` (`identity/chaves.ts`) — a forma
-   é `<kid>:<base64>` — e pô-la como actual no cofre, com a anterior em `_ANTERIOR`.
-2. `iniciarRotacao(kid)`: regista a versão nova em `platform.hmac_key_versions`. Daí em
-   diante a pesquisa tenta as duas versões, e quem é visto sobe para a nova.
-3. `rekeyLookup(tenant, kid)` para cada tenant, até `completo: true` em todos.
-4. `concluirRotacao()`: a anterior passa a `retirada`.
-5. Só agora retirar a anterior do cofre e recriar os consumidores.
+**De muitos contactos só se guardou a pesquisa do telefone, e não o número:** essa não se refaz. O `passar` conta-os e sai com 3.
+Há duas escolhas:
 
-Retirar a anterior do cofre antes do passo 4 deixa sem chave as linhas por re-chavear:
-é o erro que esta ordem existe para evitar. Em incidente, o RB-K10 decide se se aceita
-esse custo.
+- **esperar:** a antiga continua a servir, e cada um passa quando voltar a escrever;
+- **`passar --largar-telefones`:** apaga essa pesquisa. O contacto continua a ser reconhecido pelo identificador da Meta, mas não
+  por alguém que só saiba o telefone. **Não tem volta.**
+
+Depois de um `passar`, o `voltar` já não serve.
 
 ### 3.6 A cópia offline da `backup_repo_cifra_passphrase`
 
@@ -201,9 +214,9 @@ do KAM-072). Agora:
 antigos dizem `actual`, e uma KEK que passe a dizer outro `kid` deixa-os sem versão no anel.
 A forma antiga sai do cofre **rodando**, como qualquer outra.
 
-1. **Rodar.** Actual → `KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR`, nova (`<kid>:<base64>`) →
-   `KAMBA_SECRET_KEK_TOKEN_CLIENTE`, no cofre, e recriar os consumidores (GWY, TEN). A
-   leitura continua: cada criptograma escolhe a versão pelo `kid` que leva.
+1. **Rodar.** `preparar` e `promover` (§3.0). A leitura continua: cada criptograma escolhe a versão pelo `kid` que leva.
+   Em `staging`, correr a seguir o `segredos --doppler --so KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`: volta a cifrar com a nova o
+   *token* da loja de teste.
 2. **Re-cifrar.** Correr o `recifrarTokensGuardados` (`packages/core-ts/src/keyring/tokens.ts`)
    com uma ligação **`kamba_batch`** — é o único papel com `BYPASSRLS`; com outro, a
    `tenant_channels` lê-se vazia, e o *job* recusa (`RecifraSemPapelDeLoteError`) em vez de
@@ -214,8 +227,7 @@ A forma antiga sai do cofre **rodando**, como qualquer outra.
    `falhados: []`. Um `falhados` não vazio dá os `tenant_channels.id` dos canais que não
    abrem — **não se revoga** enquanto houver um; o *token* desse canal só volta com o dono a
    repetir o Embedded Signup (RB-K06).
-4. **Revogar.** Só então retirar `KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR` e recriar os
-   consumidores. Um criptograma que tenha ficado por re-cifrar deixa de abrir.
+4. **Revogar.** Só então `retirar --confirmado`. Um criptograma que tenha ficado por re-cifrar deixa de abrir.
 
 O *job* é idempotente e retomável: cair a meio deixa cada canal na referência antiga ou na
 nova, e a passagem seguinte faz o resto. O que pode ficar é uma referência **órfã** no cofre
@@ -227,46 +239,216 @@ passagem de cada vez: duas ao mesmo tempo não perdem nenhum *token* (ensaiado);
 troca conta o canal em `concorrentes`, ou em `falhados` se o leu depois de a outra ter revogado
 a referência antiga — e o passo 3 resolve os dois.
 
-**O que continua por fazer, e não é do KAM-205** (que o diz em «Fora deste ticket»): nenhum
-processo corre o *job* contra o cofre real — o critério 7 do KAM-072 —, e a porta de escrita
-do cofre (`cunhar`, `revogar`, em `secrets/escrita.ts`) só tem a implementação de ensaio do
-`OpenBaoFakeProvider`: o `EnvSecretProvider` não escreve, e não há adaptador Doppler de
-escrita. É a mesma lacuna que impede o onboarding de guardar um *token* fora dos ensaios. O
-ensaio em *staging* (critério 5 do KAM-072) está por fazer.
+**O que continua por fazer:** nenhum comando corre a recifra contra o cofre dos *tokens* (`kamba-meta-tokens`). Enquanto não
+houver, esta chave só se retira se todos os *tokens* estiverem no servidor.
 
-### 3.8 `storage_sse_kek` (anel: não)
+### 3.8 `storage_sse_kek`: a chave dos ficheiros guardados
 
-**Não se roda por calendário.** É a chave-mestra dos ficheiros (KAM-566), e o servidor lê uma só: com outra, o que já
-está guardado deixa de se abrir. Perdê-la é perder os ficheiros. Guarda-se no cofre e na cópia dele, nunca ao lado da
-cópia do volume.
+**Não se troca no sítio, nem por calendário.** O servidor dos ficheiros lê uma só, e com outra o que já está guardado responde
+500. Perdê-la é perder os ficheiros.
 
-Em `staging`, se o Secret se perder e o volume não, o `segredos` gera uma chave nova sem avisar: o servidor arranca, e os
-ficheiros antigos respondem 500. Repõe-se o Secret da cópia antes de correr o `segredos`.
+Se for comprometida, copiam-se os ficheiros para um servidor novo, que nasce com a chave nova:
 
-Se for comprometida: levanta-se um segundo armazenamento com a chave nova, copia-se cada ficheiro pelo S3 do primeiro
-para o segundo, conferem-se as contagens e os resumos, e só então se troca e se apaga o antigo. *Proposta*, nunca ensaiada.
+1. Parar tudo o que escreve ou apaga ficheiros, e tomar nota de quantas réplicas havia:
 
-## 4. Critério de recuperação
+   ```bash
+   kubectl -n <espaço> scale --replicas=0 deployment/worker-canal-entrada deployment/worker-canal-consumidor deployment/agr \
+     deployment/onboarding-web deployment/onboarding-lote deployment/offboarding-dados
+   kubectl -n <espaço> get cronjob -o name | xargs -I{} kubectl -n <espaço> patch {} -p '{"spec":{"suspend":true}}'
+   ```
 
-- o consumidor arrancou com o valor novo (logs sem `cofre_inacessivel_no_arranque`) e
-  responde no `/healthz`;
-- para o GWY: `increase(gwy_sig_fail[10m])` a 0;
-- o *anterior* foi retirado no fim da janela, e o consumidor recriado outra vez;
-- `python -m secrets_inventory --root .. esquema` continua verde (se a entrada mudou);
-- a rotação ficou registada (identificador e hora) no registo de operações ou na linha
-  temporal; no `audit_log` só se a rotação correu pelo `Rotador` com a auditoria ligada (§0).
+   **Pára o assistente inteiro, e não só as fotografias:** ninguém recebe resposta e o painel não abre. A Meta volta a entregar
+   durante 7 dias o que não entrou. Faz-se de noite, e avisa-se as lojas. Um ficheiro escrito depois da cópia ficava para trás, e
+   um apagado a pedido voltava: por isso pára tudo.
+2. Levantar o servidor novo ao lado, com volume e chave próprios.
+3. Copiar e restaurar com as funções do KAM-568 (`packages/core-ts/src/storage/copia.ts`), que conferem o resumo de cada um.
+4. Só com **zero ilegíveis** e o mesmo número dos dois lados, apontar os serviços para o novo, repor as réplicas e tirar o `suspend`.
+5. O servidor antigo fica parado, com a chave dele, até alguém abrir fotografias antigas no painel. Destruí-lo pede o sim do
+   fundador.
 
-## 5. Escalamento
+**Ensaiado numa pilha descartável** a 2026-12-29 (`python infra/storage/prova_da_copia.py`): 1202 ficheiros, iguais um a um no
+servidor com outra chave. O passo 3 ainda não tem comando para um servidor verdadeiro.
+
+Em `staging`, se o Secret se perder e o volume não, o `segredos` gera uma chave nova sem avisar: repõe-se o Secret da cópia
+(§5) antes de o correr.
+
+### 3.9 As chaves que cifram contactos: `kek_contact_dek`, `kek_contacto_dono`, `kek_telefone_do_caso`, `kek_dados_do_caso`
+
+| Chave | O que se perde se a antiga sair cedo demais |
+|---|---|
+| `kek_contact_dek` | o telefone e o identificador de cada cliente: a loja deixa de lhes responder |
+| `kek_contacto_dono` | o número e o email para onde vão os avisos ao dono |
+| `kek_telefone_do_caso` | o número do código de entrada: **o dono não entra no painel** |
+| `kek_dados_do_caso` | o NIF e o email do registo |
+
+`preparar`, `promover`, `passar`, `retirar`. O `passar` abre tudo o que está guardado, em todas as lojas, e volta a cifrar com a
+nova o que estava na antiga. Repete-se sem estragar nada. Sai com 3 se ficou alguma coisa por passar, ou se alguma não abre com
+nenhuma das duas.
+
+**Com «ilegíveis» acima de zero, pára-se.** Não se retira nada, e procura-se a chave que as abre nas `RETIRADA`.
+
+Em produção, dentro do servidor (`E=kamba-prod`):
+
+```bash
+k() { k3s kubectl -n kamba-prod exec -i "deployment/$1" -- /bin/sh /run/kamba/lancador.sh node services/onboarding-web/src/passar_chaves.ts "${@:2}"; }
+k onboarding-lote --chave kek_contact_dek
+k onboarding-lote --chave kek_contacto_dono
+k onboarding-lote --lojas | k onboarding-web --chave kek_telefone_do_caso
+k onboarding-lote --lojas | k onboarding-web --chave kek_dados_do_caso
+```
+
+A chave de pesquisa do §3.5 passa-se da mesma forma: `k onboarding-lote --lojas | k onboarding-web --chave pepper_contact_hmac`.
+
+As do registo correm noutro serviço porque o processo de lote não recebe essas chaves (decisão do fundador de 2026-11-20).
+
+### 3.10 `pepper_onboarding_ident` (com anel): troca-se uma vez, e a antiga fica
+
+É por ela que o painel encontra o dono pelo telefone. `preparar` e `promover` fazem-se sem corte, mas **nada refaz ainda essa
+pesquisa**: retirada a antiga, quem se registou antes não entra. O comando recusa o `retirar`, e por isso recusa também uma
+segunda troca. Com um ano entre trocas, falta tempo; num roubo, a primeira troca já serve.
+
+### 3.11 Com anel, sem dados por baixo
+
+`preparar`, `promover`, e `retirar --confirmado` depois da espera:
+
+| Segredo | Espera depois do `promover` |
+|---|---|
+| `segredo_intents`, `chave_da_ligacao_de_descarga`, `pepper_sms_destino` | 24 horas |
+| `segredo_onboarding_assinatura` | 30 dias (proposta), ou os convites mais velhos deixam de abrir |
+| `sms_agregador_credencial` | até sair um SMS com a nova; só então se revoga a antiga no fornecedor. `--doppler` |
+
+O `sms_recibo_segredo` e o `pepper_contact_xtenant` também têm anel, mas `staging` não os tem e o comando recusa-os. Quando se
+ligarem: no primeiro a antiga espera por um recibo assinado com o novo; no segundo pode sair logo, e hoje não existe em produção.
+
+### 3.12 `kek_documentos_da_loja` e `offboarding_certificate_key`
+
+- **`kek_documentos_da_loja`:** `preparar` e `promover`. Nada volta a cifrar os documentos: a antiga só se retira quando os
+  recebidos antes já saíram pelo prazo de guarda (a confirmar por parecer, KAM-104).
+- **`offboarding_certificate_key`:** `trocar`. Só assina, e o certificado diz a versão. A antiga **guarda-se sempre**: é com ela
+  que se confere um certificado antigo perante uma auditoria.
+
+### 3.13 As senhas da base (`db_*_password`)
+
+`trocar`. Muda no Secret e na base, reinicia ao mesmo tempo quem a usa, prova que a nova entra e que a antiga é recusada.
+
+**Há corte.** O PostgreSQL aceita uma senha por papel: entre a mudança e o arranque de cada serviço, as ligações novas dele
+falham. As abertas continuam. Faz-se fora das horas de venda. No ensaio, com serviços de brincar que arrancam num segundo, a base recusou ligações durante 6 segundos; com
+os verdadeiros conta-se com o tempo que o mais lento leva a ficar pronto.
+
+O inventário diz `anel: true` em algumas, e **isso não evita o corte**: a cadeia de ligação leva uma só. Em produção, a senha
+nova entra na base pelo passo que prepara a base em cada instalação. A do `db_copia_password` pede também reiniciar o serviço das cópias.
+
+### 3.14 `queue_password`
+
+`trocar`. A fila aceita as duas senhas enquanto os serviços reiniciam um a um: **sem corte** (medido: zero recusas). No fim tira
+a antiga e prova que é recusada. Em produção, enquanto não houver comando, é uma troca com corte: o §2 e o §5 do
+[`instalar-producao.md`](instalar-producao.md) mudam a fila e os serviços no mesmo passo.
+
+### 3.15 Os *tokens* entre serviços e as chaves do armazenamento
+
+`agr_internal_token`, `agr_painel_token`, `agr_screening_token`, `com_internal_token`, `gwy_canais_token`, `hnd_internal_token`,
+`idx_internal_token`, `onboarding_lote_token`, os dois pares `storage_*` e o `storage_grpc_tls`.
+
+`trocar`. Quem mostra e quem confere reiniciam ao mesmo tempo. **Há corte** enquanto só um dos lados tem o novo: o que falha fica
+na fila e repete-se. As ligações de fotografias já assinadas com o par antigo deixam de abrir.
+
+### 3.16 Os *tokens* do Chatwoot
+
+- **`chatwoot_platform_token`:** `trocar`, e a seguir o `atendimento`, que dá o novo ao Chatwoot.
+- **`chatwoot_bot_token`, `chatwoot_user_token`, `chatwoot_bot_secret`, por loja:** geram-se no Chatwoot e guardam-se pela ordem
+  de [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md): **primeiro o cofre, depois a ligação**. Ao contrário, a passagem
+  a uma pessoa pára.
+
+### 3.17 Os acessos ao cofre (`doppler_*`) e às cópias (`backup_repo_credenciais`, `copia_storage_*`)
+
+1. O fundador cria o acesso novo no fornecedor, com a mesma permissão, **sem apagar o antigo**.
+2. Guarda-o no Doppler. Em `staging`, `segredos --doppler --so <NOME>`; o `doppler_service_token` fica no próprio servidor.
+3. Reinicia-se quem o lê e confirma-se uma leitura.
+4. Só então se apaga o antigo no fornecedor, e se confirma que é recusado.
+
+A `email_codigo_senha` troca-se assim: a caixa aceita várias senhas de aplicação ao mesmo tempo (**NÃO VERIFICADO**, Gmail). Se
+mudar a própria caixa, a `email_codigo_caixa` e a senha mudam juntas; enquanto não coincidirem o código não sai por email, e sai por SMS.
+
+O `sms_destinos_autorizados` entra da mesma forma, e não se revoga em lado nenhum. A `vpn_wireguard_admin` troca-se quando
+alguém sai: gera-se o par da pessoa, tira-se o antigo do servidor, e prova-se que já não liga.
+
+### 3.18 Os segredos da Meta por loja, e a `sujeito_epoch_key`
+
+- **`meta_client_token`:** não tem troca com janela. O dono volta a ligar o número
+  ([`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md)), e o antigo revoga-se na Meta.
+- **`meta_verify_token`:** `trocar`, e o valor novo na aplicação da Meta. Só se usa quando ela volta a validar o endereço.
+- **`meta_pin_2fa`:** muda-se na Meta e depois no cofre. Nunca ensaiado: espera pela aplicação aprovada (KAM-102).
+- **`sujeito_epoch_key`:** nasce uma por mês e nunca se troca. A de um mês comprometido destrói-se: os pseudónimos desse mês
+  deixam de se poder calcular. Não tem volta.
+
+## 4. Emergência: alguém tem o segredo
+
+**O alvo é 24 horas da descoberta à troca feita** ([doc 08](../tecnica/08_Seguranca_Conformidade.md) §10). O relógio começa
+quando alguém o diz, e escreve-se a hora.
+
+| Quando | O quê |
+|---|---|
+| Já | Escrever a hora e o nome do segredo, nunca o valor. Abrir o RB-K10 |
+| Primeira hora | **Revogar no fornecedor antes de trocar**, se for de fora: LLM, Meta, SMS, pagamentos. Aceita-se o corte |
+| Primeira hora | Se foi o servidor que se perdeu, são **todos**, pela ordem: fornecedores, Doppler, senhas da base e da fila, *tokens* internos, chaves de cifra |
+| A seguir | A troca do §3, **sem as esperas**: `preparar`, `promover`, `passar`, `retirar --confirmado` logo de seguida. **Menos nas três de baixo** |
+| No fim | Provar que a antiga é recusada, e escrever a hora |
+
+**Trocar uma chave de cifra não protege o que já saiu.** Quem levou a base e a chave lê o que levou. A troca só protege o que se
+escrever a seguir, e o RB-K10 decide quem se avisa.
+
+**Três chaves não se retiram à pressa,** porque há dados que só elas abrem. Faz-se `preparar` e `promover`, que já deixa de escrever
+com a roubada, e pára-se aí:
+
+| Chave | O que se perdia |
+|---|---|
+| `kek_documentos_da_loja` | todos os documentos de registo que as lojas entregaram |
+| `kek_token_cliente` | o acesso ao WhatsApp de cada loja por recifrar (§3.7): deixava de responder |
+| `pepper_onboarding_ident` | os donos deixam de entrar no painel. O comando recusa |
+
+O que se aceita perder ao saltar as esperas: convites por abrir, ligações de descarga, e avisos da Meta que ela volte a entregar.
+
+## 5. O cofre em baixo
+
+**Nada pára.** Os serviços têm os valores no servidor, e o Doppler só se lê para mudar um. Excepção: os segredos por loja e as
+chaves de modelo lêem-se do Doppler em marcha; o que já foi lido continua a servir enquanto o processo não reiniciar. **Com o
+Doppler em baixo não se reinicia nada.**
+
+Se o cofre se perdeu, repõe-se da exportação ([`secrets-export.md`](../../ops/runbooks/secrets-export.md)). **A exportação do
+Doppler não traz os segredos que nasceram no servidor de `staging`**, nem as chaves `RETIRADA`: esses exportam-se do servidor, pelo §5.1
+dessa página. Sem isso, perder o servidor é perder as chaves que abrem a cópia da base.
+
+## 6. O que ainda não se ensaiou
+
+| Segredo ou troca | Porquê | Quem resolve |
+|---|---|---|
+| Tudo o que é em `staging`, com vendas a correr | falta instalar esta versão | KAM-577 |
+| `proxypay_api_key`, `appypay_client_secret` | não há contas de teste | KAM-278 |
+| `meta_app_secret`, `meta_pin_2fa` de produção | a aplicação da Meta por aprovar | KAM-102 |
+| `backup_repo_*`, `copia_storage_*` | o fornecedor das cópias por contratar | KAM-575 |
+| `kek_token_cliente`, com *tokens* no Doppler | não há comando que os recifre lá | ticket por abrir |
+| `pepper_onboarding_ident`, o `retirar` | nada refaz a pesquisa do telefone do dono: num roubo a chave antiga continua a servir de pesquisa | ticket por abrir |
+| Repor a exportação em 30 minutos, com o Doppler verdadeiro | pede o fundador e a conta | KAM-577 |
+
+## 7. Critério de recuperação
+
+- o `trocar` acabou com 0, e o `estado` diz «sem troca a meio»;
+- **a antiga foi recusada**, com um pedido, e não pela leitura da configuração. O comando prova-o na base e na fila; nos outros
+  faz-se à mão e escreve-se a resposta;
+- os alertas ficaram calados, e a fila de mortos não cresceu;
+- o registo tem quem, o quê, a hora do começo e a do fim.
+
+## 8. Escalamento
 
 O `owner` da entrada → Plataforma/SRE → Responsável de Segurança. Suspeita de fuga →
 **RB-K10**, que comanda a partir daí.
 
-## 6. Comunicação
+## 9. Comunicação
 
 Interna. Uma rotação bem feita não se comunica às PMEs; uma que corte o serviço é o
 RB-K01 ou o RB-K02, e comunica-se por esses.
 
-## 7. Factos de terceiros
+## 10. Factos de terceiros
 
 | Facto | Estado | Fonte |
 |---|---|---|
@@ -280,6 +462,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.0 | Dezembro 2026 | **KAM-577**: os procedimentos passam do *compose* para o k3s, um por tipo, com o corte de cada um e a prova de que a antiga é recusada. O §3.0 dá o comando `trocar` e a ordem em que ninguém deixa de ler; o §3.5 passa a ter comando; nascem os §3.9 a §3.18, a emergência (§4), o cofre em baixo (§5) e a lista do que não se ensaiou (§6). Deixa de valer o §0 antigo, do *compose* e do ficheiro de segredos | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-566**: o §3.8, a chave-mestra dos ficheiros, que não se roda por calendário. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Novembro 2026 | **KAM-260**: em `prod` o segredo entra no contentor pelo ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*); o §0 e o §3.1 passam a reescrever esse ficheiro antes de recriar. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-205**: o §3.7 deixa de proibir a rotação da `kek_token_cliente` e escreve a ordem — rodar, re-cifrar, confirmar, revogar. O `kid` vai dentro do valor da KEK (`<kid>:<base64>`) e o `EnvSecretProvider` lê-o de lá; o onboarding recusa cifrar com uma KEK sem `kid`; os criptogramas antigos, com `kid` `actual`, abrem pela versão sem `kid`; a re-cifra é o `recifrarTokensGuardados`, com o `kamba_batch`, e só se revoga com `falhados` vazio. O que falta para correr contra o cofre real continua com o KAM-072 (critérios 5 e 7) | KAM-205 |

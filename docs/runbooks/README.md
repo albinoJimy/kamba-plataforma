@@ -154,7 +154,7 @@ então pelo lançador do [ADR-L002](../adr/ADR-L002-injeccao-de-segredos.md)
 lançador carrega em cada arranque (ADR-L002 §8, *proposta*): escreve-se primeiro,
 com `doppler run -- python -m compose_prod segredos --destino /run/kamba/segredos`, e
 depois **reinicia-se** o serviço (`restart`, ou `up -d --force-recreate`). Um `up -d`
-sozinho não o recria quando só o ficheiro mudou ([RB-K07](RB-K07-rotacao-de-segredos.md) §0).
+sozinho não o recria quando só o ficheiro mudou (isto é do *compose*; no k3s, [RB-K07](RB-K07-rotacao-de-segredos.md) §3.0).
 
 **Segredos, pessoas e contactos.** Um segredo cita-se pelo **nome da entrada** em
 [`../../ops/secrets-inventory.yaml`](../../ops/secrets-inventory.yaml), nunca pelo

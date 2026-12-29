@@ -4,7 +4,7 @@
 |---|---|
 | Ticket | KAM-010 |
 | Âmbito | **Só** exportação e restauro do conteúdo do cofre. O runbook operacional completo é o **KAM-083**; a rotação é o **KAM-072** |
-| Estado | **Procedimento escrito, nunca ensaiado.** Ver §7 |
+| Estado | **Ensaiada só a parte do servidor (§5.1), numa máquina descartável, a 2026-12-29.** A do Doppler continua por ensaiar. Ver §7 |
 | Cofre | Doppler no Piloto; OpenBao nos Clusters (`../../docs/tecnica/08` §5) |
 | Alvo de restauro | ≤ 30 min em `staging` (**proposta** do critério de aceitação do KAM-010, não medida) |
 
@@ -27,7 +27,7 @@ Duas coisas que este runbook **não** é:
 
 ## 2. O que se exporta, e o que não
 
-**Exporta-se:** o conjunto de pares `KAMBA_SECRET_<ID>` → valor de **uma**
+**Exporta-se**, de cada projecto do cofre e do servidor (§5.1): o conjunto de pares `KAMBA_SECRET_<ID>` → valor de **uma**
 configuração (= um ambiente). Nada mais: o inventário
 (`../secrets-inventory.yaml`) já está no repositório e é esse que diz que
 segredos deviam existir.
@@ -127,6 +127,51 @@ em vez de conselhos.
 
 5. **Fechar o registo** e abrir a entrada no `audit_log`.
 
+**Um ficheiro por projecto.** O cofre tem quatro com valores: `kamba`, `kamba-llm-chaves`, `kamba-meta-tokens` e
+`kamba-atendimento`. Os três últimos guardam os segredos de cada loja, e perder um cala as lojas dele.
+
+### 5.1 Os segredos que nasceram no servidor de `staging` (KAM-577)
+
+**O Doppler não os tem.** São as senhas da base e da fila, os *tokens* internos, as chaves que cifram os contactos e as fotografias,
+e as chaves já retiradas, que ainda abrem as cópias antigas da base. Se o servidor se perder sem isto, a cópia da base não se
+abre. Faz-se depois de cada troca (RB-K07) e sempre que se fizer a do Doppler.
+
+Corre na máquina de quem opera, e não no servidor. O `gpg` pede a frase, que não pode estar no servidor nem no cofre:
+
+```sh
+limpar() { python3 -c '
+import json, sys
+itens = [{"apiVersion": "v1", "kind": "Secret", "type": s["type"], "data": s.get("data", {}),
+          "metadata": {"name": s["metadata"]["name"], "namespace": s["metadata"]["namespace"]}}
+         for s in json.load(sys.stdin)["items"] if s["type"] in ("Opaque", "kubernetes.io/tls")]
+print(json.dumps({"apiVersion": "v1", "kind": "List", "items": itens}, sort_keys=True))
+'; }
+ler() { ssh root@"$1" 'k3s kubectl -n kamba-staging get secret -o json' | limpar; }
+
+set -o pipefail
+ler <nó> | gpg --symmetric --cipher-algo AES256 --no-symkey-cache \
+  --output "kamba-servidor-stg-$(date -u +%Y%m%dT%H%M%SZ).json.gpg"
+ler <nó> | sha256sum
+gpg --no-symkey-cache --decrypt kamba-servidor-stg-*.json.gpg | sha256sum
+```
+
+Os dois resumos têm de ser iguais. O resumo não deixa voltar aos valores, e pode escrever-se no registo. O texto em claro só passa
+por memória.
+
+**Repor num servidor limpo**, antes de lá correr o `segredos`:
+
+```sh
+ssh root@<novo> 'k3s kubectl create namespace kamba-staging'
+gpg --no-symkey-cache --decrypt <ficheiro> \
+  | ssh root@<novo> 'k3s kubectl apply --server-side --field-manager kamba-staging -f -'
+ler <novo> | sha256sum      # igual ao da exportação
+```
+
+Depois corre-se o `segredos` sem o `--doppler`, e lê-se a linha dele: **`0 geradas`**. Se gerou alguma, a exportação estava
+incompleta, e essa chave já não é a que abre os dados.
+
+**A ordem não se troca.** Corrido antes, o `segredos` gera chaves novas sem se queixar, e a base restaurada fica por abrir.
+
 ---
 
 ## 6. Restauro
@@ -157,11 +202,10 @@ arrancar o serviço sem eles.
 | Afirmação | Estado |
 |---|---|
 | Os comandos da CLI do Doppler são estes | O `secrets download` **CONFIRMADO** no código da CLI (KAM-574); os outros **NÃO VERIFICADO** — sem conta e sem CLI; confirma-se em `docs.doppler.com` |
-| O restauro cabe em 30 min | **NÃO MEDIDO** — é *proposta* do critério de aceitação. Não há `staging` (KAM-075), pelo que não houve ensaio nem cronómetro |
+| O restauro cabe em 30 min | **NÃO MEDIDO** por inteiro: falta a parte do Doppler, que pede a conta e o fundador. Os 30 minutos são *proposta* |
+| Os segredos do servidor saem cifrados e repõem-se iguais (§5.1) | **CONFIRMADO** em dois k3s descartáveis, a 2026-12-29: 68 valores, resumos iguais, um segundo a repor, e o `segredos` a seguir gerou zero ([`KAM-577`](../../docs/evidencia/KAM-577.md) §5). Um ficheiro cortado a meio é recusado pelo `gpg`. Com o servidor de `staging`: por fazer |
 | A contagem do §5.3 detecta um export incompleto | **NÃO ENSAIADO** |
 | O prazo de 30 dias do §4.4 é o certo | *proposta*; calibra-se contra a rotação mais curta do inventário (90 dias) |
 
-**O que desbloqueia o ensaio:** o KAM-075 (ambiente de `staging`) e uma conta
-Doppler. Até lá este documento é procedimento escrito e revisto, e não
-procedimento ensaiado — e a diferença entre as duas coisas é a razão pela qual a
-caixa do critério de aceitação fica vazia.
+**O que falta para o ensaio inteiro:** o fundador, com a conta do Doppler, e um projecto de ensaio para onde repor. Até lá a
+parte do cofre é procedimento escrito, e a caixa do critério de aceitação fica vazia.

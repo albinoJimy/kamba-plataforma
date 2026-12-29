@@ -73,6 +73,18 @@ class Ambiente:
         return f"{self.espaco}-valores"
 
     @property
+    def segredo_das_trocas(self) -> str:
+        """KAM-577: as chaves anteriores e o registo de cada troca. So onde o no gera os valores.
+
+        E outro Secret, montado como opcional: um servico arranca sem ele, e o `segredos` nunca o escreve.
+        """
+        return f"{self.segredo}-trocas"
+
+    def vem_das_trocas(self, nome: str) -> bool:
+        """`true` se a chave se monta do Secret das trocas; em `prod` a anterior vem do cofre com as outras."""
+        return not self.tudo_do_cofre and nome.endswith("_ANTERIOR")
+
+    @property
     def nomes_do_segredo(self) -> str:
         """O ConfigMap com os nomes das chaves e a versao dos valores: o que se le sem ler o Secret."""
         return f"{self.segredo}-nomes"

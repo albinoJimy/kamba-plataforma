@@ -243,6 +243,20 @@ export const MOVER_MORADAS =
   "UPDATE platform.delivery_addresses SET contact_id = $3 " +
   "WHERE tenant_id = $1 AND contact_id = $2";
 
+/** As DEK vivas de uma loja, por páginas (KAM-577). As destruídas não têm embrulho, e não voltam. */
+export const DEKS_VIVAS =
+  "SELECT dek_id, wrapped_dek, kek_id FROM platform.contact_deks " +
+  "WHERE tenant_id = $1 AND dek_id > $2 AND destroyed_at IS NULL ORDER BY dek_id LIMIT $3";
+
+/** Só se ainda for o embrulho que se leu: um apagamento feito a meio ganha, e a DEK não volta. */
+export const TROCAR_EMBRULHO =
+  "UPDATE platform.contact_deks SET wrapped_dek = $3, kek_id = $4 " +
+  "WHERE tenant_id = $1 AND dek_id = $2 AND destroyed_at IS NULL AND wrapped_dek = $5";
+
+export const DEKS_POR_PASSAR =
+  "SELECT count(*)::int AS n FROM platform.contact_deks " +
+  "WHERE tenant_id = $1 AND destroyed_at IS NULL AND kek_id <> $2";
+
 /** *Crypto-shredding*: o embrulho desaparece, e fica a data em que desapareceu. */
 export const DESTRUIR_DEKS =
   "UPDATE platform.contact_deks SET wrapped_dek = NULL, destroyed_at = now() " +
