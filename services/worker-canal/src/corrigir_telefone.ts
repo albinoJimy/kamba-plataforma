@@ -21,7 +21,7 @@
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
-import { LIMITES_DA_ENTRADA } from "@kamba/core-ts";
+import { LIMITES_DA_ENTRADA, sairQuandoCair } from "@kamba/core-ts";
 import { ContactoApagadoError, IdentificadorInvalidoError, TelefoneDeOutroContactoError, type ClienteDeIdentidade, type Identidade } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
@@ -161,6 +161,7 @@ async function principal(log: Logger): Promise<void> {
     const url = process.env[variavel]?.trim();
     if (!url) throw new NaoSeCorrigeError("falta_a_base");
     const bd = new pg.Client({ connectionString: url, ...LIMITES_DA_ENTRADA, application_name: "worker-canal:corrigir-telefone" });
+    sairQuandoCair(bd, "ligacao_da_base_caiu", log);
     await bd.connect();
     return bd;
   };

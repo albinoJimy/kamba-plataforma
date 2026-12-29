@@ -28,6 +28,8 @@ PORTA = 5433
 
 #: O tamanho de um segmento e o da omissao do PostgreSQL, que a nossa base usa.
 _SEGMENTO = 16 << 20
+#: O PostgreSQL recusa abrir a base se o arquivo acaba antes do instante que se pediu.
+_ANTES_DO_INSTANTE = "recovery ended before configured recovery target was reached"
 #: O que o PostgreSQL escreve quando um registo nao se le (`xlogreader.c`, versao 18). No fim verdadeiro do arquivo
 #: nao escreve nada disto: so nao encontra o segmento seguinte. O pgBackRest entrega um segmento estragado sem
 #: se queixar, se o que decifra ainda descomprime, e a base abre a meio dele.
@@ -83,7 +85,10 @@ def servidor(pasta: Path, ambiente: Mapping[str, str], prazo: float = PRAZO_S) -
                 ["pg_isready", "-q", "-h", "127.0.0.1", "-p", str(PORTA)], env=dict(ambiente), check=False
             ).returncode != 0:
                 if processo.poll() is not None:
-                    raise CopiaFalhou("o servidor nao chegou a arrancar sobre a base reposta", registo.read_text(errors="replace"))
+                    texto = registo.read_text(errors="replace")
+                    if _ANTES_DO_INSTANTE in texto:
+                        raise CopiaFalhou("o arquivo guardado nao chega ao instante pedido", texto)
+                    raise CopiaFalhou("o servidor nao chegou a arrancar sobre a base reposta", texto)
                 if time.monotonic() > fim:
                     raise CopiaFalhou("a recuperacao passou do prazo")
                 time.sleep(0.5)
