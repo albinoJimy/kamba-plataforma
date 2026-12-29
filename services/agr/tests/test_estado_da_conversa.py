@@ -16,6 +16,7 @@ from kamba_agr.verticais.vendedor.classificador import (
     interpretar,
 )
 from kamba_agr.verticais.vendedor.pedido_visto import PRAZO_DO_PEDIDO_S
+from kamba_agr.verticais.vendedor.ponto_da_compra import COM_CARRINHO, PONTOS
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DAS_ESCOLHAS as T
 from test_carrinho_de_varias_linhas import CAMISA, PERFUME, _loja
 from test_conversas_geradas import Geradas
@@ -31,16 +32,17 @@ class TestATabela(unittest.TestCase):
         for efeito, por_fonte in p.PERMITIDOS.items():
             with self.subTest(efeito):
                 self.assertEqual(set(por_fonte), set(p.FONTES))
-                for fases in por_fonte.values():
-                    self.assertLessEqual(fases, set(p.FASES))
+                for pontos in por_fonte.values():
+                    self.assertLessEqual(pontos, PONTOS)
 
     def test_o_modelo_so_mostra_ou_abre_um_carrinho(self) -> None:
         for efeito in (p.LARGAR, p.PASSAR, p.DECLARAR, p.REGISTAR):
-            for fase in p.FASES:
-                with self.subTest(efeito=efeito, fase=fase):
-                    self.assertFalse(p.permitido(efeito, p.MODELO, fase))
-        self.assertFalse(p.permitido(p.JUNTAR, p.MODELO, p.POR_CONFIRMAR))
-        self.assertTrue(p.permitido(p.JUNTAR, p.MODELO, p.SEM_CARRINHO))
+            for ponto in PONTOS:
+                with self.subTest(efeito=efeito, ponto=ponto):
+                    self.assertFalse(p.permitido(efeito, p.MODELO, ponto))
+        for ponto in PONTOS:
+            with self.subTest(ponto):
+                self.assertIs(p.permitido(p.JUNTAR, p.MODELO, ponto), ponto not in COM_CARRINHO)
 
     def test_so_um_toque_regista_um_pedido(self) -> None:
         self.assertEqual([f for f in p.FONTES if p.PERMITIDOS[p.REGISTAR][f]], [p.TOQUE])

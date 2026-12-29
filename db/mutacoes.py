@@ -10640,12 +10640,12 @@ MUTACOES = [
     ("comandos: «menu» guarda-se como o nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
      "    if pede_o_menu(texto):\n", "    if False:\n", AGR_UNIT),
     ("estado da conversa: uma frase vaga volta a esvaziar o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/passos.py",
-     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: frozenset((SEM_CARRINHO, POR_PAGAR)), MODELO: _NENHUMA}",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: SEM_NADA_A_PERDER, MODELO: _NENHUMA}",
      "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _NENHUMA}", AGR_UNIT),
     ("estado da conversa: o modelo passa a conversa sozinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     'if lida == "humano" and not permitido(PASSAR, MODELO, fase):', "if False:", AGR_UNIT),
+     'if lida == "humano" and not permitido(PASSAR, MODELO, ponto):', "if False:", AGR_UNIT),
     ("estado da conversa: o modelo junta a um carrinho aberto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     'if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):', "if False:", AGR_UNIT),
+     'if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):', "if False:", AGR_UNIT),
     ("estado da conversa: num lote, uma frase vaga larga tudo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      "            and _larga_num_lote(estado, delta)\n", "", AGR_UNIT),
     ("estado da conversa: «sim» nao esvazia", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
@@ -10656,6 +10656,18 @@ MUTACOES = [
      "or not 0 <= deps.relogio() - float(visto.get(\"em\") or 0) <= PRAZO_DO_PEDIDO_S", "", AGR_UNIT),
     ("morada: «é Rua 9» junta-se a Rua 5", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
      'escolha = {**escolha, "morada_id": None}', "pass", AGR_UNIT),
+    # KAM-589. O ponto da compra, pelo que falta ao carrinho.
+    ("ponto da compra: um carrinho por confirmar conta como nenhum", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if carrinho is not None:\n", "    if False:\n", AGR_UNIT),
+    ("ponto da compra: o que falta da entrega nao se ve", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if falta is not None:\n", "    if False:\n", AGR_UNIT),
+    ("ponto da compra: o ponto de levantamento por escolher nao se ve", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     '    if carrinho.get("ponto_em_falta"):\n', "    if False:\n", AGR_UNIT),
+    ("ponto da compra: a pergunta do nome nunca vence", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     'return pergunta.get("passo") if agora - float(pergunta.get("em") or 0) <= PRAZO_DA_PERGUNTA_S else None',
+     'return pergunta.get("passo")', AGR_UNIT),
+    ("ponto da compra: um pedido registado esconde o artigo novo", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if _ultima_oferta_valida(deps, estado) is not None:\n", "    if False:\n", AGR_UNIT),
     # KAM-584. O aviso do prazo de um pedido manda escrever «já paguei», e declarava-se o outro.
     ("ja paguei: com um fechado por prazo ao lado, declara o outro", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "    if com_prazo and not pedido and cobranca is None:", "    if False:", AGR_UNIT),
@@ -16206,6 +16218,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_regras_sem_modelo",  # KAM-563
     "test_assuntos_do_pedido",  # KAM-583
     "test_estado_da_conversa",  # KAM-587
+    "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
@@ -16278,6 +16291,8 @@ MODULOS_DO_AGR_UNIT = (
 FORA_DO_AGR_UNIT = (
     # KAM-587: quinze segundos por mutacao, e o `test_estado_da_conversa` apanha as dela.
     "test_conversas_geradas",
+    # KAM-589: vinte segundos por mutacao, e o `test_ponto_da_compra` apanha as dela.
+    "test_tabela_da_compra",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
     "test_admissao",
