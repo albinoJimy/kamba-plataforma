@@ -23,6 +23,9 @@ SELECT d.dsar_id, d.tenant_id, d.recebido_at, d.prazo_interno_at, d.estado, d.es
   FROM platform.dsar_requests d WHERE d.tipo = 'eliminacao' AND d.estado <> 'concluido' ORDER BY d.recebido_at;
 ```
 
+Um pedido de cópia dos dados (`tipo = 'exportacao'`) com vinte dias também conta nos atrasados: o envio não saiu. O cliente pode
+pedi-la outra vez na conversa; se já não escreve, responde-lhe uma pessoa.
+
 | `espera_motivo` | O que quer dizer | O que fazer |
 |---|---|---|
 | vazio | ainda não lhe pegaram, ou está a andar | nada; a volta corre de 5 em 5 minutos |

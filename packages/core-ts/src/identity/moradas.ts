@@ -239,6 +239,20 @@ export async function lerMoradaPorUsar(
   });
 }
 
+/** As moradas de um contacto, para a cópia dos dados dele (KAM-576). Corre dentro de um `comAbertura`. */
+export async function lerMoradas(
+  cliente: ClienteDeIdentidade,
+  tenantId: string,
+  { contactId, abrir }: Abridor,
+): Promise<readonly (MoradaEmClaro & { readonly encomenda: string | null; readonly dadaEm: Date })[]> {
+  const { rows } = await cliente.query(SQL.MORADAS_DO_CONTACTO, [tenantId, contactId]);
+  const moradas = [];
+  for (const linha of rows) {
+    moradas.push({ ...(await emClaro(linha, abrir)), encomenda: linha["order_id"] as string | null, dadaEm: linha["criado_at"] as Date });
+  }
+  return moradas;
+}
+
 async function emClaro(linha: Linha, abrir: Abridor["abrir"]): Promise<MoradaEmClaro> {
   const campo = async (nome: CampoCifrado): Promise<string | null> => {
     const cifra = linha[nome];

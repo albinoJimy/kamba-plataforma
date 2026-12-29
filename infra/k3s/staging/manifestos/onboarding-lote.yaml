@@ -87,6 +87,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CONVERSOR_URL"
                   value: "http://conversor:3018"
+                - name: "KAMBA_COPIA_DOS_DADOS"
+                  value: "ligada"
                 - name: "KAMBA_DOCUMENTOS_DA_LOJA"
                   value: "ligada"
                 - name: "KAMBA_ENV"

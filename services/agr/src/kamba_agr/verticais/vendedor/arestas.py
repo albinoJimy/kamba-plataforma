@@ -202,7 +202,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: por pagar (KAM-411); *patch*, sem campo do estado, no nem aresta. So aparecem com a flag do COM.
 #: **1.29.2:** o aviso `PELA_DESCRICAO`, quando o que se mostra e do tipo que o cliente descreveu, atras da flag
 #: `KAMBA_PESQUISA_POR_DESCRICAO` (KAM-415); *patch*, sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.29.2"
+#: **1.29.3:** o pedido da copia dos dados toma a saida do pedido de os apagar, atras da flag
+#: `KAMBA_COPIA_DOS_DADOS` (KAM-576); *patch*, sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.29.3"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

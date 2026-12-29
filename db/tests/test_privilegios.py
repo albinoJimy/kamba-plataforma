@@ -2625,7 +2625,7 @@ COLUNAS_POR_PAPEL = {
     # dias do criterio 8 nunca disparava. Nenhuma matriz de tabela ve isso — o
     # `has_table_privilege(..., 'UPDATE')` devolve `false` com ou sem o `GRANT`
     # por coluna.
-    ("kamba_app", "dsar_requests", "UPDATE"): {"estado", "concluido_at"},
+    ("kamba_app", "dsar_requests", "UPDATE"): {"estado", "concluido_at", "copia_hash", "copia_em"},
     ("kamba_batch", "dsar_requests", "UPDATE"): {"estado", "concluido_at", "espera_motivo"},
     # KAM-054: tres colunas em cada uma das duas, e sao o ciclo de vida.
     #
