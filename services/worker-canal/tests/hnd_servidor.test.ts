@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
-import { MetricasDoHnd } from "@kamba/core-ts/hnd";
+import { MetricasDoHnd, TENTATIVAS_DA_PASSAGEM } from "@kamba/core-ts/hnd";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import { SecretAusenteError } from "@kamba/core-ts/secrets";
 import type pg from "pg";
@@ -168,7 +168,9 @@ test("cada pedido tira a sua ligacao e devolve-a, mesmo a falhar", async () => {
   const ligacoes = [ligacao(true), ligacao(true)];
   let tiradas = 0;
   const pool = { connect: async () => ligacoes[tiradas++]!.cliente };
-  const m = montagem(pool, portas().p);
+  const { p } = portas();
+  // Com a fila tambem em baixo, a passagem falha como o resto.
+  const m = montagem(pool, { ...p, fila: { ...p.fila, enfileirar: async () => { throw new Error("fila em baixo"); } } });
   const alvo = { tenantId: T, conversationId: V };
   const r = await Promise.allSettled([m.maquina.disparar(alvo, "handoff_pedido"), m.passagem.abrir(PEDIDO)]);
 
@@ -184,6 +186,63 @@ test("cada pedido tira a sua ligacao e devolve-a, mesmo a falhar", async () => {
 });
 
 // KAM-333, criterio 5 (decisao de 2026-12-10, opcao A): a mensagem sai do HND, fora do guarda.
+// KAM-579, visto em staging a 2026-12-29: um segundo sem ligacao livre, e o pedido do cliente desaparecia.
+test("**sem ligacao livre, o pedido de uma pessoa fica na fila com a hora dele** (KAM-579)", async () => {
+  const jobs: { id: string; carga: Record<string, unknown>; opcoes: unknown }[] = [];
+  const registo: unknown[] = [];
+  const { p: base } = portas();
+  const p = {
+    ...base,
+    fila: { ...base.fila, enfileirar: async (id: string, carga: Record<string, unknown>, opcoes: unknown) => jobs.push({ id, carga, opcoes }) > 0 },
+    log: { warn: (c: unknown) => registo.push(c), error: (c: unknown) => registo.push(c) },
+  } as unknown as Portas;
+  const pool = {
+    connect: async (): Promise<never> => {
+      throw new Error("timeout exceeded when trying to connect");
+    },
+  };
+  const antes = Date.now();
+  const r = await montagem(pool, p).passagem.abrir({ ...PEDIDO, mensagem: "o texto ao cliente", eventId: "e-1" });
+
+  assert.deepEqual(r, { aberto: { externalId: "", repetido: false, estado: "degraded" }, modo: null });
+  assert.equal(jobs.length, 1);
+  const { id, carga, opcoes } = jobs[0]!;
+  const { pedido_em, ...resto } = carga;
+  assert.equal(id, `por_registar:${PEDIDO.handoffId}`);
+  assert.ok(Date.parse(String(pedido_em)) >= antes && Date.parse(String(pedido_em)) <= Date.now());
+  // Sem o texto ao cliente, que nunca vai na carga da fila (KAM-476).
+  assert.deepEqual(resto, {
+    tenant_id: T,
+    contact_id: PEDIDO.contactId,
+    conversation_id: V,
+    handoff_id: PEDIDO.handoffId,
+    motivo: "m",
+    resumo: "r",
+  });
+  assert.deepEqual(opcoes, { tentativas: TENTATIVAS_DA_PASSAGEM });
+  assert.deepEqual(registo, [{ outcome: "passagem_por_registar", tenant_id: T, error_code: "sem_ligacao_a_base" }]);
+});
+
+test("**com a base e a fila em baixo o erro sobe, e o registo diz que se perdeu** (KAM-579)", async () => {
+  const erros: unknown[] = [];
+  const { p: base } = portas();
+  const sobe = async (): Promise<never> => {
+    throw new Error("fila em baixo");
+  };
+  const p = {
+    ...base,
+    fila: { ...base.fila, enfileirar: sobe },
+    log: { warn: () => {}, error: (c: unknown) => erros.push(c) },
+  } as unknown as Portas;
+  const pool = {
+    connect: async (): Promise<never> => {
+      throw new Error("timeout exceeded when trying to connect");
+    },
+  };
+  await assert.rejects(montagem(pool, p).passagem.abrir(PEDIDO), /timeout exceeded/);
+  assert.deepEqual(erros, [{ outcome: "passagem_perdida", tenant_id: T }]);
+});
+
 test("a mensagem da passagem sai sem doBot, com a chave da passagem e o canal da conversa", async () => {
   const pedidos: Record<string, unknown>[] = [];
   const bd = {

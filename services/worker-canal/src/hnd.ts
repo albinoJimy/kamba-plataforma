@@ -171,6 +171,13 @@ function lerPedido(corpo: unknown): PedidoDaPassagem | null {
 /** O tecto do texto da passagem: o do corpo de uma mensagem de texto da Graph. */
 export const TECTO_DA_MENSAGEM = 4_096;
 
+/** Os erros do `pg` sem ligação são `Error` sem classe: o registo tem de os distinguir. */
+export function porqueFalhou(erro: unknown): string {
+  return erro instanceof Error && /connection timeout|timeout exceeded when trying to connect/i.test(erro.message)
+    ? "sem_ligacao_a_base"
+    : codigoDoErro(erro);
+}
+
 /** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/apoio.py`). */
 export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;
 
@@ -186,7 +193,8 @@ function lerPausa(corpo: unknown): { tenantId: string; conversationId: string; m
 export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   const app = new Hono();
   app.onError((erro, c) => {
-    m.log?.excepcao(erro, "tratador_falhou");
+    if (porqueFalhou(erro) === "sem_ligacao_a_base") m.log?.excepcao(erro, "sem_ligacao_a_base");
+    else m.log?.excepcao(erro, "tratador_falhou");
     return c.json({ error: "internal" }, 500);
   });
 

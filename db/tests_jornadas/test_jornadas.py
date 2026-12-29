@@ -11,13 +11,15 @@ As jornadas correm pela ordem do nome; a que avaria o AGR repoe-no antes de sair
 from __future__ import annotations
 
 import contextlib
+import json
+import threading
 import time
 import unittest
 import uuid
 
 from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, defeito, esperar
 from tests_jornadas.partes import parte
-from tests_jornadas.pilha import TEMPLATE_DE_RETOMA, TEXTO_DO_AVISO, parar_a_pilha, pilha
+from tests_jornadas.pilha import TEMPLATE_DE_RETOMA, TEXTO_DO_AVISO, parar_a_pilha, pedir, pilha
 
 import ligacao
 import semente_dev as semente
@@ -475,6 +477,71 @@ class Jornadas(unittest.TestCase):
             raise InvarianteViolada("o «PARAR» perdeu-se com a espera pela tranca")
         presa.quieto()
         self.assertEqual(len(presa.aceites()) - antes, 1, "uma so confirmacao, apesar da repeticao")
+
+    @contextlib.contextmanager
+    def _hnd_sem_ligacoes(self):
+        """Enquanto dura, o HND nao tem ligacao livre a base (KAM-579).
+
+        Rascunhos da mesma conversa esperam todos pela tranca dela (`SQL_TRANCAR_RASCUNHO`), cada um com a sua ligacao.
+        """
+        outro = Cliente(self.pilha)
+        outro.consentir()
+        outro.quieto()
+        tenant, contacto, conversa = map(str, self.pilha.ler(
+            "SELECT tenant_id, contact_id, id FROM platform.conversations WHERE contact_id = %s", outro.contacto_id())[0])
+        dono = ligacao.ligar("admin")
+        self.addCleanup(dono.close)
+        dono.autocommit = True
+        dono.cursor().execute(
+            "SELECT pg_advisory_lock(hashtextextended(%s, 0))", (f"kam377:rascunho:{tenant}:{conversa}",)
+        )
+        corpo = json.dumps({"tenant_id": tenant, "contact_id": contacto, "conversation_id": conversa,
+                            "draft_id": uuid.uuid4().hex * 2, "texto": "rascunho do ensaio"}).encode()
+        cabecalhos = {"content-type": "application/json",
+                      "x-kamba-interno": self.pilha.ambiente["KAMBA_SECRET_AGR_INTERNAL_TOKEN"]}
+        acabou = threading.Event()
+
+        def ocupar() -> None:
+            while not acabou.is_set():
+                pedir("POST", self.pilha.porta_do_hnd, "/internal/rascunho", corpo, cabecalhos)
+
+        # Mais do que as ligacoes do HND (`LIGACOES`): a que se solta e logo tomada.
+        fios = [threading.Thread(target=ocupar, daemon=True) for _ in range(12)]
+        for fio in fios:
+            fio.start()
+        a_espera = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+        try:
+            if not esperar(lambda: self.pilha.ler(a_espera)[0][0] >= 8, 15):
+                raise AssertionError(f"o ensaio nao ocupou as ligacoes do HND{self._diagnostico()}")
+            yield
+        finally:
+            acabou.set()
+            dono.cursor().execute("SELECT pg_advisory_unlock_all()")
+            for fio in fios:
+                fio.join(20)
+
+    def test_18_o_pedido_de_uma_pessoa_nao_se_perde_com_a_base_ocupada(self) -> None:
+        """KAM-579: sem ligacao livre no HND, o pedido fica na fila e o colega recebe-o quando a base volta."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        cliente.quieto()
+        recusas = lambda: sum(p.texto().count("handoff_indisponivel") for p in self.pilha.processos)  # noqa: E731
+        antes = recusas()
+        with self._hnd_sem_ligacoes():
+            cliente.escrever(PEDIDO_DE_HUMANO)
+            if not esperar(lambda: recusas() > antes, 60):
+                raise AssertionError(f"o ensaio nao provocou a falha{self._diagnostico()}")
+            self.assertEqual(self._passagens(cliente), [], "o ensaio nao vale: a passagem guardou-se")
+        if not esperar(lambda: bool(self._passagens(cliente)), 90):
+            raise InvarianteViolada("I1: o pedido de uma pessoa perdeu-se, e ninguem da loja sabe dele")
+        passagem = str(self._passagens(cliente)[-1][0])
+        # Se a pausa tambem nao entrou, a abertura espera 3 min pela conversa antes de avancar (KAM-466).
+        if not esperar(lambda: self.pilha.chatwoot.conversa_da_passagem(passagem) is not None, 300):
+            raise InvarianteViolada("I1: a passagem ficou guardada e nao chegou ao colega")
+        if not esperar(lambda: cliente.modo() == "humano", 30):
+            raise InvarianteViolada(f"a conversa nao passou para o colega (modo {cliente.modo()!r})")
+        cliente.quieto()
+        self.assertEqual(len(self._passagens(cliente)), 1, "uma so passagem")
 
     def test_00_conversa_sa(self) -> None:
         """A linha de base: consentir e perguntar dao resposta. Se esta falha, o arnes falha."""

@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
-import { SQL_ESCRITO_NA_PASSAGEM } from "@kamba/core-ts/modos";
+import { SQL_ESCRITO_NA_PASSAGEM, chaveDoContactoNoProvedor } from "@kamba/core-ts/modos";
 import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
@@ -800,6 +800,20 @@ test("**o pedido que o HND nao recebeu abre-se quando ele volta** (criterio 10)"
       { tenantId: T, contactId: C, conversationId: V, handoffId: PASSAGEM.handoff_id, motivo: "falar_com_a_loja", resumo: "r" },
     ], modo);
   }
+});
+
+test("**o pedido que a base nao deixou guardar regista-se com a hora dele, e nao se abre aqui** (KAM-579)", async () => {
+  const registados: unknown[] = [];
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) =>
+    f({ handoff: { registarDegradada: async (...a: unknown[]) => registados.push(a) > 0 } } as never)) as never;
+  const carga = { ...PASSAGEM, pedido_em: "2026-12-29T11:18:33.000Z" };
+  await tratarDoEspelho(`por_registar/${PASSAGEM.handoff_id}`, carga, com, { fila: FILA }, async () => assert.fail("quem abre e a `abertura`"));
+  assert.deepEqual(registados, [
+    [
+      { tenantId: T, chaveDoContacto: chaveDoContactoNoProvedor(T, C), conversationId: V, handoffId: PASSAGEM.handoff_id, motivo: "falar_com_a_loja", resumo: "r" },
+      new Date("2026-12-29T11:18:33.000Z"),
+    ],
+  ]);
 });
 
 test("o pedido nao se abre outra vez, nem numa conversa que ja voltou ao bot, nem a quem disse PARAR", async () => {

@@ -286,6 +286,40 @@ export const SQL_MARCAR_DEGRADADA = `
    RETURNING handoff_id, status
 `;
 
+/**
+ * Regista já degradada a passagem que o HND não chegou a guardar, porque a base não respondeu (KAM-579).
+ *
+ * O `opened_at` é a hora do pedido e não a do registo: o «PARAR», as 23 h e a passagem mais nova da conversa
+ * medem-se por ele. A linha que já existe só muda se nunca abriu no provedor (`external_id` nulo): é a que ficou
+ * `waiting` quando a base falhou a meio. Uma fechada, ou uma que abriu, fica como está, e o `RETURNING` vem vazio.
+ *
+ * Não registo a de quem entretanto voltou ao assistente: sem linha, o `SQL_CANCELAR_DEGRADADAS` não teve o que
+ * cancelar, e a conversa saía-lhe das mãos minutos depois.
+ *
+ * Parâmetros: `handoff_id`, `tenant_id`, `conversation_id`, `motivo` e a hora do pedido.
+ */
+export const SQL_REGISTAR_DEGRADADA = `
+  INSERT INTO platform.handoffs
+         (handoff_id, tenant_id, conversation_id, motivo, status, opened_at)
+  SELECT $1, $2::uuid, $3::uuid, $4, 'degraded', LEAST($5::timestamptz, now())
+   WHERE NOT EXISTS (
+           SELECT 1
+             FROM platform.events_outbox e
+            WHERE e.tenant_id = $2::uuid
+              AND e.agregado_tipo = 'conversa'
+              AND e.agregado_id = $3::uuid::text
+              AND e.tipo = 'conversation.mode_changed'
+              AND e.envelope -> 'payload' ->> 'modo' = 'bot'
+              AND e.criado_at >= $5::timestamptz
+         )
+      ON CONFLICT (handoff_id) DO UPDATE
+     SET status = 'degraded'
+   WHERE handoffs.tenant_id = EXCLUDED.tenant_id
+     AND handoffs.status IN ('waiting', 'degraded')
+     AND handoffs.external_id IS NULL
+   RETURNING handoff_id
+`;
+
 /** O texto que espera com uma passagem degradada, e o evento que a pediu (KAM-476). */
 export const SQL_MENSAGEM_DA_PASSAGEM = `
   SELECT mensagem, event_id

@@ -45,6 +45,7 @@ import {
   ProvedorIndisponivelError,
   RESPOSTAS_AO_OPERADOR,
   TENTATIVAS,
+  TENTATIVAS_DA_PASSAGEM,
   type TratarDoEspelho,
   clienteDaConferencia,
   clienteDaDecisao,
@@ -100,7 +101,7 @@ import pg from "pg";
 
 import { Hono } from "hono";
 
-import { criarAppDoHnd, type MontagemDoHnd } from "./hnd.ts";
+import { criarAppDoHnd, type MontagemDoHnd, porqueFalhou } from "./hnd.ts";
 import { SERVICE, VERSION } from "./meta.ts";
 import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
@@ -452,13 +453,6 @@ interface MensagemDevida {
   readonly handoffId?: string;
 }
 
-/** Os erros do `pg` sem ligação são `Error` sem classe: o registo tem de os distinguir. */
-function porqueFalhou(erro: unknown): string {
-  return erro instanceof Error && /connection timeout|timeout exceeded when trying to connect/i.test(erro.message)
-    ? "sem_ligacao_a_base"
-    : codigoDoErro(erro);
-}
-
 /** As recusas que não são perda por vigiar: duas já têm alerta, e nas outras duas a regra é não enviar. */
 const RECUSAS_JA_VISTAS: readonly string[] = ["WINDOW_CLOSED", "SEND_FAILED", "STATE_REFUSED", "GUARD_REFUSED"];
 
@@ -715,6 +709,32 @@ export function montagem(
     return seguido;
   }
   /**
+   * O pedido que a base não deixou guardar (KAM-579). Quem pediu a passagem não a repete: o AGR degrada, pausa a
+   * conversa e promete a loja ao cliente. Sem linha e sem *job*, ninguém da loja sabia dele. Fica na fila, e quem
+   * pediu ouve o que ouve de uma passagem degradada. Com a fila também em baixo, o erro sobe.
+   *
+   * Qualquer erro serve: uma recusa do Chatwoot já fechou a linha, e o *job* não encontra o que registar. O texto
+   * ao cliente não vai na carga (KAM-476): quando a passagem abrir, sai o genérico.
+   *
+   * Não se repete aqui: as três chamadas ao Chatwoot já enchem os 10 s do AGR, e uma passagem que abre depois de ele
+   * desistir fica à espera de uma retoma que não vem.
+   */
+  async function guardarNaFila(pedido: PedidoDaPassagem, pedidoEm: string, erro: unknown): Promise<HandoffAberto> {
+    const { tenantId, contactId, conversationId, handoffId, motivo, resumo } = pedido;
+    p.log?.warn({ outcome: "passagem_por_registar", tenant_id: tenantId, error_code: porqueFalhou(erro) });
+    await p.fila
+      .enfileirar(
+        `por_registar:${handoffId}`,
+        { tenant_id: tenantId, contact_id: contactId, conversation_id: conversationId, handoff_id: handoffId, motivo, resumo, pedido_em: pedidoEm },
+        { tentativas: TENTATIVAS_DA_PASSAGEM },
+      )
+      .catch(() => {
+        p.log?.error({ outcome: "passagem_perdida", tenant_id: tenantId });
+        throw erro;
+      });
+    return { externalId: "", repetido: false, estado: "degraded" };
+  }
+  /**
    * O `handoff_pedido` e a mensagem da passagem, **depois** de responder ao AGR (KAM-333,
    * critério 9). O AGR chama de dentro do turno, com o *advisory lock* da conversa na mão,
    * e o `handoff_pedido` toma o mesmo lock: esperar por ele aqui era um impasse que só o
@@ -771,7 +791,10 @@ export function montagem(
     segredoDoBot: (t) => p.cofre.get(`chatwoot_bot_secret/${t}`), // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
     passagem: {
       abrir: async (pedido) => {
-        const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));
+        const pedidoEm = new Date().toISOString();
+        const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido)).catch((erro: unknown) =>
+          guardarNaFila(pedido, pedidoEm, erro),
+        );
         if (aberto.estado === "waiting") void depoisDeAberta(pedido, aberto);
         // O modo muda depois da resposta: ver `depoisDeAberta`. O AGR só lê o `aberto`.
         return { aberto, modo: null };
@@ -1099,6 +1122,8 @@ async function repetirMensagem(
  *   os avisos da pausa e do fim). Não sai se outra já chegou ao cliente ou se ele disse «PARAR».
  * - `modo/<handoff_id>`, KAM-466: a passagem abriu e a conversa não chegou a mudar para `humano`; com
  *   `resolvido`, o colega fechou-a e a conversa não chegou a voltar ao assistente.
+ * - `por_registar/<handoff_id>`, KAM-579: a passagem que a base não deixou guardar. Regista-a já `degraded`, com a hora
+ *   do pedido, e a `abertura/<handoff_id>` faz o resto.
  * - `passagem/<handoff_id>`, critério 10: o «Falar com a loja» que o HND não recebeu. Abre-o
  *   se a passagem ainda não existe e a conversa ainda espera por alguém.
  */
@@ -1131,7 +1156,7 @@ export async function tratarDoEspelho(
     await assistenteFalhou(tenantId, carga, com, p);
     return;
   }
-  if (jobId.startsWith("passagem")) {
+  if (jobId.startsWith("passagem") || jobId.startsWith("por_registar")) {
     const pedido = {
       tenantId,
       contactId: texto(carga.contact_id),
@@ -1141,11 +1166,22 @@ export async function tratarDoEspelho(
       resumo: texto(carga.resumo),
     };
     const { contactId, conversationId, handoffId, motivo, resumo } = pedido;
-    if (abrir === undefined || contactId === null || conversationId === null || handoffId === null || motivo === null || resumo === null) {
+    const pedidoEm = texto(carga.pedido_em);
+    if (contactId === null || conversationId === null || handoffId === null || motivo === null || resumo === null) {
       p.log?.warn({ outcome: "passagem_ilegivel", tenant_id: tenantId });
       return;
     }
-    const pedidoEm = texto(carga.pedido_em);
+    if (jobId.startsWith("por_registar")) {
+      const registada = await com(tenantId, (m) =>
+        m.handoff.registarDegradada(
+          { tenantId, chaveDoContacto: chaveDoContactoNoProvedor(tenantId, contactId), conversationId, handoffId, motivo, resumo },
+          pedidoEm === null ? new Date() : new Date(pedidoEm),
+        ),
+      );
+      if (!registada) p.log?.info({ outcome: "registo_sem_efeito", tenant_id: tenantId });
+      return;
+    }
+    if (abrir === undefined) return;
     const espera = await com(tenantId, async (m) => {
       const existe = await m.bd.query(SQL_PASSAGEM_EXISTE, [tenantId, handoffId]);
       if (existe.rows.length > 0) return false;

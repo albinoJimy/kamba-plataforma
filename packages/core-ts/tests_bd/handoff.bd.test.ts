@@ -34,6 +34,7 @@ import { after, before, describe, it } from "node:test";
 
 import type pg from "pg";
 
+import { emitirModoMudado } from "../src/modos/eventos.ts";
 import { SecretAusenteError } from "../src/secrets/port.ts";
 import {
   AtendimentoPorConfigurarError,
@@ -1057,6 +1058,64 @@ describe("o handoff contra a base", () => {
       assert.equal(await alheio.mensagemGuardada(tenant, p.handoffId), null);
       await alheio.largarMensagem(tenant, p.handoffId);
       assert.equal((await ler()).mensagem, TEXTO);
+    });
+  });
+
+  describe("o pedido que a base nao deixou guardar (KAM-579)", () => {
+    const HA_UM_MINUTO = () => new Date(Date.now() - 60_000);
+    const linhas = async (id: string) =>
+      (await admin.query("SELECT status, external_id, opened_at FROM platform.handoffs WHERE handoff_id = $1", [id])).rows;
+
+    async function loja(rotulo: string) {
+      const [tenant, conversa] = await tenantNovo(rotulo);
+      const provedor = new ProvedorFalso();
+      const fila = new FilaFalsa();
+      const hnd = hndDe(tenant, provedor, fila);
+      await hnd.ensureAccount(tenant);
+      return { tenant, conversa, provedor, fila, hnd, p: pedido(tenant, conversa, `h_${rotulo}`) };
+    }
+
+    it("**regista-se degradado, com a hora do pedido, e a abertura faz o resto**", async () => {
+      const { tenant, hnd, p, fila, provedor } = await loja("handoff-tarde");
+      const pedidoEm = HA_UM_MINUTO();
+      assert.equal(await hnd.registarDegradada(p, pedidoEm), true);
+      assert.deepEqual(await linhas(p.handoffId), [{ status: "degraded", external_id: null, opened_at: pedidoEm }]);
+      assert.deepEqual([...fila.jobs.keys()], [`abertura:${p.handoffId}`]);
+      // A repeticao do job nao da segunda linha nem segunda abertura.
+      assert.equal(await hnd.registarDegradada(p, pedidoEm), true);
+      const externo = await hnd.reabrir(tenant, p.handoffId, "k", "r");
+      assert.equal(provedor.conversasAbertas, 1);
+      assert.equal(await hnd.registarDegradada(p, pedidoEm), false, "a que ja abriu fica como esta");
+      assert.equal((await linhas(p.handoffId))[0].external_id, externo);
+    });
+
+    it("**a linha que ficou a meio recupera-se, e a que fechou nao**", async () => {
+      const { hnd, p } = await loja("handoff-a-meio");
+      await admin.query(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo) VALUES ($1, $2, $3, $4)",
+        [p.handoffId, p.tenantId, p.conversationId, p.motivo],
+      );
+      assert.equal(await hnd.registarDegradada(p, HA_UM_MINUTO()), true);
+      assert.equal((await linhas(p.handoffId))[0].status, "degraded");
+      await admin.query("UPDATE platform.handoffs SET status = 'cancelled' WHERE handoff_id = $1", [p.handoffId]);
+      assert.equal(await hnd.registarDegradada(p, HA_UM_MINUTO()), false);
+      assert.equal((await linhas(p.handoffId))[0].status, "cancelled");
+    });
+
+    it("**quem entretanto voltou ao assistente nao e passado ao colega**", async () => {
+      const { tenant, conversa, hnd, p, fila } = await loja("handoff-voltou");
+      const emitir = async (modo: string) => {
+        await definirContexto(app, tenant);
+        await emitirModoMudado(app, tenant, conversa, `${tenant}:${contactoA}`, modo as never);
+      };
+      await emitir("pausada");
+      const voltou = { ...p, handoffId: `${p.handoffId}_2` };
+      assert.equal(await hnd.registarDegradada(p, HA_UM_MINUTO()), true, "a pausa nao e uma volta");
+      await emitir("bot");
+      assert.equal(await hnd.registarDegradada(voltou, HA_UM_MINUTO()), false);
+      assert.deepEqual(await linhas(voltou.handoffId), []);
+      assert.equal(fila.jobs.size, 1);
+      assert.equal(await hnd.registarDegradada(voltou, new Date(Date.now() + 1_000)), true, "a volta de antes do pedido nao conta");
     });
   });
 

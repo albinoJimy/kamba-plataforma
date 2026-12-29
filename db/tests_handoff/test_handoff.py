@@ -100,6 +100,8 @@ TESTES_OBRIGATORIOS = (
     "com o contexto de A, uma escrita na passagem de B nao acontece",
     "o SQL_FORA_DO_SLA so ve as do proprio tenant",
     "**uma passagem degradada conta no SLA**",
+    "**regista-se degradado, com a hora do pedido, e a abertura faz o resto**",
+    "**quem entretanto voltou ao assistente nao e passado ao colega**",
     "**o account_id do bot nunca vai nulo**",
     "**o inbox e de tipo api e nao de WhatsApp** (criterio 2)",
     "**levanta SemPrivilegioError, e a mensagem diz de quem e o privilegio**",
