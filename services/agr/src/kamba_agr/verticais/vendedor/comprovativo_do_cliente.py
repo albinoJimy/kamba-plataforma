@@ -140,9 +140,16 @@ SQL_COBRANCAS: Final = (
     "AND c.metodo IS DISTINCT FROM %s) x "
     "WHERE x.aberta OR x.no_passo OR x.a_nascer ORDER BY x.criado_at DESC, x.id LIMIT 10"
 )
+#: KAM-555: o cliente mudou de meio e pagou pela cobranca que ja tinha. Esta anulou-se, e o pedido esta pago.
+PAGA_POR_OUTRA: Final = "paga_por_outra"
+_ESTADO: Final = (
+    "CASE WHEN c.estado IN ('cancelada', 'expirada') AND EXISTS (SELECT 1 FROM platform.payment_charges p "
+    f"WHERE p.tenant_id = c.tenant_id AND p.order_id = c.order_id AND p.estado = 'paga') THEN '{PAGA_POR_OUTRA}' "
+    "ELSE c.estado END"
+)
 #: A cobranca de um toque em «Já paguei», aberta ou nao, se for deste contacto.
 SQL_COBRANCA_TOCADA: Final = (
-    "SELECT o.numero_publico, c.estado, c.metodo FROM platform.payment_charges c "
+    f"SELECT o.numero_publico, {_ESTADO}, c.metodo FROM platform.payment_charges c "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     f"WHERE c.tenant_id = %s AND c.id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s"
 )
@@ -359,8 +366,8 @@ class _Lote:
         if linha is None:
             return self._responder(invocacao, "sem_cobranca", botoes=(BOTAO_HUMANO,))
         numero, estado, metodo = str(linha[0]), linha[1], linha[2]
-        if estado == "paga":
-            return self._responder(invocacao, "paga", numero)
+        if estado in ("paga", PAGA_POR_OUTRA):
+            return self._ja_paga(invocacao, numero, estado)
         desfecho = self._declarar(invocacao, charge_id, numero)
         if desfecho is None:
             pede = metodo != pm.METODO_EM_NUMERARIO and not self._tem_comprovativo(charge_id)
@@ -412,9 +419,13 @@ class _Lote:
         linha = self.cursor.fetchone()
         if linha is None:
             return self._responder(invocacao, "sem_cobranca", botoes=(BOTAO_HUMANO,))
-        if linha[1] == "paga":
-            return self._responder(invocacao, "paga", str(linha[0]))
+        if linha[1] in ("paga", PAGA_POR_OUTRA):
+            return self._ja_paga(invocacao, str(linha[0]), linha[1])
         return self._responder(invocacao, "fechada", str(linha[0]), botoes=(BOTAO_HUMANO,))
+
+    def _ja_paga(self, invocacao: Any, numero: str, estado: str) -> bool:
+        """Quem pagou pelas duas cobrancas tem um colega a um toque."""
+        return self._responder(invocacao, "paga", numero, botoes=(BOTAO_HUMANO,) if estado == PAGA_POR_OUTRA else ())
 
     # ----------------------------------------------------------- o ficheiro
 
