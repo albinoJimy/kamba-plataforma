@@ -17,11 +17,24 @@ Isto não o faz nenhum comando, e sem isto os comandos recusam ou não têm onde
 | O quê | Quem | Como se sabe |
 |---|---|---|
 | O servidor, o domínio e o certificado (D1, KAM-077, KAM-105) | o fundador | — |
+| Processadores que cheguem: a conta em baixo em 4 s ou menos (*proposta*). O nó de `staging` leva 8 a 10, e lá o proxy do modelo demorou 270 s a arrancar | quem entrega o servidor | Correr a conta, com o servidor parado |
 | O disco cifrado (KAM-569) | quem entrega o servidor | o `valores-de-prod` recusa sem ele |
 | `/etc/kamba/ambiente` com `KAMBA_ENV=prod`, e o k3s pelo [`instalar.sh --ambiente prod`](../../infra/k3s/instalacao/README.md) | quem entrega o servidor | `kube-system/kamba-ambiente` diz `prod` |
 | O cofre: o projecto `kamba`, configuração `prd`, com os nomes do §2 | o fundador | o `valores-de-prod` diz os que faltam |
 | Na máquina de quem opera: o CLI do Doppler com leitura de `prd` e de `stg`, `node`, `kubectl`, `cosign` e `crane`, e os pacotes construídos (`pnpm run build`) | quem opera | — |
 | Um *kubeconfig* só para isto, pelo túnel. O `~/.kube/config` recusa-se | quem opera | — |
+
+A conta dos processadores, na imagem do `litellm` para o Python ser o mesmo (`<imagem>` é a do *compose*):
+
+```bash
+docker run --rm -i --entrypoint python <imagem> - <<'FIM'
+import time
+a, s = time.process_time(), 0
+for i in range(20_000_000):
+    s += i * i % 7
+print(time.process_time() - a)
+FIM
+```
 
 ### Quem entra na API do cluster
 
@@ -147,3 +160,4 @@ KAM-577.
 | 0.1 | Dezembro 2026 | Primeira versão, ensaiada num cluster descartável (KAM-574) | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | 2026-12-29 | O que o `copia-base` faz ao instalar, e a ordem num servidor que substitui outro (KAM-575) | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | O Traefik deixa de ler os Secrets da pilha (KAM-581) | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |
