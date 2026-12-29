@@ -78,6 +78,7 @@ from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .pedido_visto import pedido_em_conversa
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
+from .ponto_da_compra import COM_CARRINHO, ponto_da_compra, registou_um_pedido
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
 from .passos import (
@@ -87,9 +88,7 @@ from .passos import (
     MODELO,
     PASSAR,
     REGISTAR,
-    SEM_CARRINHO,
     VAGA,
-    fase_de,
     larga_sem_o_dizer,
     o_que_quer,
     permitido,
@@ -233,7 +232,7 @@ def classify(deps: Dependencias):
             deps.estado_da_conversa
             and delta.get("intent") == "confirmar"
             and not botao
-            and not permitido(REGISTAR, CLARA, fase_de(deps, estado))
+            and not permitido(REGISTAR, CLARA, ponto_da_compra(deps, estado))
         ):
             # KAM-587. O fim da linha: por muito que um caminho novo se engane, so um toque regista.
             delta = _perguntar_o_que_quer(estado, aberta)
@@ -266,12 +265,12 @@ def classify(deps: Dependencias):
         estado: dict[str, Any], lida: str | None, aberta: Aberta | None, texto: str
     ) -> dict[str, Any]:
         """KAM-587. O que a leitura do modelo pode fazer. O que nao pode, pergunta-se."""
-        fase = fase_de(deps, estado)
+        ponto = ponto_da_compra(deps, estado)
         if lida is None:
             return _perguntar_o_que_quer(estado, aberta)
-        if lida == "humano" and not permitido(PASSAR, MODELO, fase):
+        if lida == "humano" and not permitido(PASSAR, MODELO, ponto):
             return _repetir(estado, um_colega(deps, estado), "ambigua", "um_colega")
-        if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):
+        if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):
             # O artigo mostra-se, e e o cliente que o junta.
             return {"intent": "produto"} if nomeia_artigo(texto) else _perguntar_o_que_quer(estado, aberta)
         return {"intent": lida}
@@ -368,7 +367,8 @@ def classify(deps: Dependencias):
         So com um carrinho ou um pedido em conversa e que se pergunta ao modelo, e so uma leitura que fale do
         pedido ou da loja muda a da regra. `None` e «fica a regra», tambem com o modelo em baixo.
         """
-        if fase_de(deps, estado) == SEM_CARRINHO and pedido_em_conversa(deps, estado) is None:
+        ha_carrinho = ponto_da_compra(deps, estado) in COM_CARRINHO
+        if not ha_carrinho and not registou_um_pedido(estado) and pedido_em_conversa(deps, estado) is None:
             return None
         if deps.classificador is None or _sem_destino(estado) or not deps.degradacao.pode_chamar_o_llm(estado["tenant_id"]):
             return None
@@ -489,7 +489,7 @@ def classify(deps: Dependencias):
             if (
                 pediu_cancelamento(texto_do_turno)
                 and carrinho_vivo(deps, estado) is not None
-                and not permitido(LARGAR, _fonte_de_largar(estado), fase_de(deps, estado))
+                and not permitido(LARGAR, _fonte_de_largar(estado), ponto_da_compra(deps, estado))
             ):
                 # KAM-587. «não quero esta cor» nao diz que se larga tudo.
                 return _repetir(estado, quer_esvaziar(deps, estado), "ambigua", "quer_esvaziar")

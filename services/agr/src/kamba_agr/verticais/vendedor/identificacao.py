@@ -416,6 +416,13 @@ def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[st
     )
 
 
+def passo_aberto(estado: Mapping[str, Any], agora: float) -> str | None:
+    """O dado que se perguntou e ainda se espera, ou `None`. Uma pergunta largada ou vencida ja nao espera."""
+    pergunta = estado.get("identificacao") or {}
+    # Uma pergunta largada ja perdeu o `passo` (`_fechada`).
+    return pergunta.get("passo") if agora - float(pergunta.get("em") or 0) <= PRAZO_DA_PERGUNTA_S else None
+
+
 def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
     if (
         aberta.get("mudar")

@@ -1,4 +1,6 @@
-"""O que uma mensagem pode fazer a conversa, conforme quem a leu e o ponto em que ela esta (KAM-587).
+"""O que uma mensagem pode fazer a conversa, conforme quem a leu e o ponto da compra (KAM-587).
+
+O ponto calcula-o o `ponto_da_compra.py`, pelo que falta ao carrinho (KAM-589).
 
     o modelo le a frase, com o ponto da conversa a frente -> uma palavra de uma lista fechada
     esta tabela diz se essa leitura pode ter efeito       -> senao, pergunta-se e nada muda
@@ -29,13 +31,8 @@ from .apoio import Dependencias
 from .leitura import _LARGA, _sem_a_negacao, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
 from .linhas import carrinho_vivo
 from .pedido_visto import pedido_em_conversa
+from .ponto_da_compra import COM_CARRINHO, PONTOS, SEM_NADA_A_PERDER, ponto_da_compra, registou_um_pedido
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
-
-# ---------------------------------------------------------------- o ponto da conversa
-# Le-se do carrinho e do `stage`, e nao do passo guardado do KAM-416: uma pesquisa muda esse passo com o carrinho
-# ainda aberto. Os nomes sao provisorios, ate o ponto da compra se calcular pelo que falta no carrinho.
-
-SEM_CARRINHO, POR_CONFIRMAR, POR_PAGAR = FASES = ("sem_carrinho", "por_confirmar", "por_pagar")
 
 # ---------------------------------------------------------------- quem leu a mensagem
 
@@ -52,17 +49,17 @@ MOSTRAR, JUNTAR, LARGAR, PASSAR, DECLARAR, REGISTAR = EFEITOS = (
     "registar",
 )
 
-_TODAS: Final = frozenset(FASES)
+_TODAS: Final = PONTOS
 _NENHUMA: Final[frozenset[str]] = frozenset()
 
-#: `PERMITIDOS[efeito][fonte]`: em que pontos da conversa. **Fechada**: um ensaio exige as quatro fontes em cada
+#: `PERMITIDOS[efeito][fonte]`: em que pontos da compra. **Fechada**: um ensaio exige as quatro fontes em cada
 #: efeito, e o que nao esta e recusado.
 PERMITIDOS: Final[Mapping[str, Mapping[str, frozenset[str]]]] = {
     MOSTRAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _TODAS},
     # Com um pedido por confirmar a frente, juntar muda o que se vai pagar.
-    JUNTAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: frozenset((SEM_CARRINHO, POR_PAGAR))},
+    JUNTAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: SEM_NADA_A_PERDER},
     # Sem carrinho nao ha o que perder, e a resposta e a de sempre.
-    LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: frozenset((SEM_CARRINHO, POR_PAGAR)), MODELO: _NENHUMA},
+    LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: SEM_NADA_A_PERDER, MODELO: _NENHUMA},
     # Fora do assistente, os avisos do pedido ficam guardados (KAM-475).
     PASSAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _NENHUMA, MODELO: _NENHUMA},
     DECLARAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _NENHUMA, MODELO: _NENHUMA},
@@ -70,15 +67,8 @@ PERMITIDOS: Final[Mapping[str, Mapping[str, frozenset[str]]]] = {
 }
 
 
-def permitido(efeito: str, fonte: str, fase: str) -> bool:
-    return fase in PERMITIDOS[efeito][fonte]
-
-
-def fase_de(deps: Dependencias, estado: Mapping[str, Any]) -> str:
-    """Pelo carrinho e nao so pelo `stage`: um carrinho que venceu ja nao esta por confirmar."""
-    if estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
-        return POR_CONFIRMAR
-    return POR_PAGAR if estado.get("stage") == "awaiting_payment" else SEM_CARRINHO
+def permitido(efeito: str, fonte: str, ponto: str) -> bool:
+    return ponto in PERMITIDOS[efeito][fonte]
 
 
 def larga_sem_o_dizer(texto: str) -> bool:
@@ -156,12 +146,11 @@ def _opcao(identificador: str) -> Opcao:
 # ---------------------------------------------------------------- o que o modelo ve
 
 
-#: O que cada ponto da conversa quer dizer, escrito para o modelo. **Sem nomes, valores nem numeros.**
-_DA_FASE: Final = {
-    SEM_CARRINHO: "o cliente nao tem carrinho aberto",
-    POR_CONFIRMAR: "o cliente tem um carrinho aberto, e o pedido ainda nao esta confirmado",
-    POR_PAGAR: "o cliente ja fez um pedido e falta paga-lo",
-}
+#: O que o ponto da compra quer dizer, escrito para o modelo. **Sem nomes, valores nem numeros.** O que falta ao
+#: carrinho nao se repete aqui: di-lo a ultima pergunta.
+_COM_O_CARRINHO: Final = "o cliente tem um carrinho aberto, e o pedido ainda nao esta confirmado"
+_COM_O_PEDIDO: Final = "o cliente ja fez um pedido e falta paga-lo"
+_SEM_NADA: Final = "o cliente nao tem carrinho aberto"
 
 
 #: A ultima pergunta, dita ao modelo. As que nao estao aqui nao lhe dizem nada, e calam-se.
@@ -193,7 +182,10 @@ _DA_PERGUNTA: Final = {
 
 def situacao(deps: Dependencias, estado: Mapping[str, Any], pergunta: str | None) -> str:
     """O ponto da conversa em frases fixas. `pergunta` e o nome da ultima (`perguntas.py`), e nao o texto dela."""
-    linhas = [_DA_FASE[fase_de(deps, estado)]]
+    if ponto_da_compra(deps, estado) in COM_CARRINHO:
+        linhas = [_COM_O_CARRINHO]
+    else:
+        linhas = [_COM_O_PEDIDO if registou_um_pedido(estado) else _SEM_NADA]
     if (dita := _DA_PERGUNTA.get(pergunta or "")) is not None:
         linhas.append(f"a loja acabou de lhe perguntar {dita}")
     if pedido_em_conversa(deps, estado) is not None:
@@ -212,7 +204,6 @@ __all__ = [
     "CLARA",
     "DECLARAR",
     "EFEITOS",
-    "FASES",
     "FONTES",
     "JUNTAR",
     "LARGAR",
@@ -220,13 +211,9 @@ __all__ = [
     "MOSTRAR",
     "PASSAR",
     "PERMITIDOS",
-    "POR_CONFIRMAR",
-    "POR_PAGAR",
     "REGISTAR",
-    "SEM_CARRINHO",
     "TOQUE",
     "VAGA",
-    "fase_de",
     "larga_sem_o_dizer",
     "respondeu_a_esvaziar",
     "um_colega",
