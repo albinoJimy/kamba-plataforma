@@ -79,8 +79,30 @@ def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: s
         return None
     if deps.relogio() - float(pergunta.get("em") or 0) > deps.ttl_do_carrinho_s:
         return None
+    if _nao_diz_que_foi_esse(texto):
+        return None
     achado = _NUMERO_DO_PEDIDO.search(texto.upper())
     return achado.group(1) if achado is not None else None
+
+
+#: O que, na oracao do numero, diz que nao foi esse ou que ainda nao foi (KAM-563).
+_NEGA_OU_ADIA: Final = re.compile(r"\b(?:nao|nem|sem ser|menos)\b")
+
+
+def _nao_diz_que_foi_esse(texto: str) -> bool:
+    """«Nao foi o X», «o X ainda nao», «vou pagar o X amanha» ou «o X ja saiu?» nao respondem a pergunta.
+
+    Declarar por elas avisava o dono de um pagamento que o cliente negou. O turno segue para a consulta
+    desse pedido. «O X, pode confirmar?» responde.
+    """
+    from ...validador.normalizacao import sem_acento
+
+    oracoes = _ORACOES.findall(sem_acento(texto.lower()))
+    return any(
+        (o.endswith("?") and "confirm" not in o)
+        or (_NUMERO_DO_PEDIDO.search(o.upper()) and (_NEGA_OU_ADIA.search(o) or _NAO_E_AGORA.search(o)))
+        for o in oracoes
+    )
 
 
 async def _qual_pagou(
