@@ -133,6 +133,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-578](tickets/KAM-578.md) | Um alerta grave que falha e volta durante uma instalação não gasta SMS | fix | S | P2 | KAM-527 |
 | [KAM-581](tickets/KAM-581.md) | A porta da Internet só lê o certificado dela, e não os segredos da pilha | fix | M | P1 | KAM-574 |
 | [KAM-582](tickets/KAM-582.md) | Alguém é avisado quando os meses seguintes da base ficam por criar | feature | S | P2 | KAM-574 |
+| [KAM-590](tickets/KAM-590.md) | Quem atende clientes entra no painel do atendimento em produção | fix | M | P0 | KAM-574 |
+| [KAM-591](tickets/KAM-591.md) | O antivírus e o conversor dos documentos existem em produção, desligados | feature | M | P1 | KAM-574, ext:KAM-105 |
 
 ---
 

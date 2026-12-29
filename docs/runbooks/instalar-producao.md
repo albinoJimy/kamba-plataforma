@@ -123,6 +123,10 @@ versão do meio, que já não a usa. O comando acredita no que a migração decl
 mude o nome de uma coluna. É a regra dos dois passos do
 [`db/migrations/README.md`](../../db/migrations/README.md).
 
+**Depois da primeira instalação, e antes da primeira loja,** corre-se o `prod atendimento`, com o mesmo `--kubeconfig` e
+`--contexto`: sem ele ninguém entra no painel do atendimento. As lojas e as pessoas ligam-se depois, uma a uma
+([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md)).
+
 ## 4. Repor a versão anterior
 
 ```bash
@@ -164,3 +168,4 @@ ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.m
 | 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | 2026-12-29 | A troca de um segredo passa a apontar para o RB-K07 (KAM-577) | Equipa KAMBÁ (redigido por agente) |
 | 0.6 | Dezembro 2026 | O aviso dos meses seguintes da base (KAM-582) | Equipa KAMBÁ (redigido por agente) |
+| 0.7 | 2026-12-29 | O passo que prepara o painel do atendimento (KAM-590) | Equipa KAMBÁ (redigido por agente) |

@@ -187,8 +187,12 @@
 			}
 		}
 
-		# O painel de atendimento, para operadores e PMEs.
-		handle /app/* {
+		# O painel de atendimento, para operadores e PMEs, e o que ele pede (KAM-333, KAM-590):
+		# a sessao, a API da conta, o *websocket*, os activos e os anexos. So com o `/app/*` ninguem
+		# entrava. A lista e fechada, e a mesma de `staging`: a consola de administracao
+		# (`/super_admin`), a API de plataforma (`/platform/*`) e a publica (`/public/*`) ficam de fora.
+		@painel_do_chatwoot path /app/* /auth/* /api/v1/* /cable /vite/* /brand-assets/* /rails/active_storage/* /manifest.json /favicon-16x16.png /favicon-32x32.png /favicon-96x96.png /android-icon-192x192.png /ms-icon-144x144.png /apple-icon-57x57.png /apple-icon-60x60.png /apple-icon-72x72.png /apple-icon-76x76.png /apple-icon-114x114.png /apple-icon-120x120.png /apple-icon-144x144.png /apple-icon-152x152.png /apple-icon-180x180.png
+		handle @painel_do_chatwoot {
 			reverse_proxy chatwoot:3000
 		}
 
