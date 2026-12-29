@@ -232,6 +232,7 @@ export {
   type ResultadoDaReposicao,
   SQL_PARTICAO,
   reporDeQuemLiga,
+  porLer,
   reporUmaVez,
 } from "./reconciliador.ts";
 

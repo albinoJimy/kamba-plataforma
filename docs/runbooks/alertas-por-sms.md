@@ -92,7 +92,9 @@ prova nada. Os `enviado` sobem dois.
 
 ## 5. Ligar em produção
 
-É ordem do fundador. Até lá o `alertas_sms_a_falhar` está aceso, e é verdade: ninguém está a ser avisado.
+É ordem do fundador. Até lá o `alertas_sms_a_falhar` acende, e é verdade: ninguém está a ser avisado. O Alertmanager esconde-o, como a
+todos os P2 e P3, enquanto o `ingress_parado` estiver aceso: sem clientes, das 7 às 23 h de Luanda. Um P1 fica à vista e o registo diz
+`alerta_por_sms_falhou` com a causa `sms_por_configurar`, que aqui quer dizer «desligado» e não avaria.
 
 O que tem de estar feito antes está em [`lista.yaml`](../../infra/k3s/prod/lista.yaml). O telefone de quem opera vem do cofre, do
 `KAMBA_SECRET_SMS_ALERTAS_DESTINO`. Ligado e incompleto, o processo não arranca e o registo `alertas_por_sms_recusado` diz o que falta.

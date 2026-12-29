@@ -478,10 +478,10 @@ describe("o arranque", () => {
   });
 
   it("em `prod` desligado arranca sem mandar; ligado e completo manda; sem escolha ou incompleto recusa", async () => {
-    const completo = { ...CHAVE, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
+    const completo = { ...CHAVE, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado", KAMBA_SMS_APD_REF: "ENSAIO-0001" };
     assert.equal(await envioDeProducao({ KAMBA_SMS_ENVIO: "desligado" }), null);
     assert.equal(typeof (await envioDeProducao(completo)), "function");
-    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_ALERTAS_DESTINO", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO"]) {
+    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_ALERTAS_DESTINO", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO", "KAMBA_SMS_APD_REF"]) {
       await assert.rejects(envioDeProducao({ ...completo, [falta]: "" }), Error, falta);
     }
     await assert.rejects(envioDeProducao({ ...completo, KAMBA_SMS_PROVIDER: "outro" }), EnvioDeSmsPorEscolherError);

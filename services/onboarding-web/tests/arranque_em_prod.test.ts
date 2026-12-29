@@ -92,15 +92,18 @@ describe("o arranque em `prod` pela escolha do SMS", { concurrency: true }, () =
       KAMBA_META_APP_ID: "123456",
       KAMBA_META_ES_CONFIG_ID: "654321",
     };
-    const [desligada, ligada] = await Promise.all([
+    const [desligada, ligada, incompleta] = await Promise.all([
       arrancar("server.ts", { ...guia, KAMBA_LIGAR_NUMERO: "desligada" }),
       arrancar("server.ts", { ...guia, KAMBA_LIGAR_NUMERO: "ligada" }),
+      arrancar("server.ts", { ...guia, KAMBA_META_ES_CONFIG_ID: "", KAMBA_LIGAR_NUMERO: "ligada" }),
     ]);
     assert.match(desligada.saida, /es_guia_desligado/);
     // Ligada, passa a exigir a credencial do `gwy-canais`, que aqui falta de propósito.
     assert.equal(ligada.arrancou, false, ligada.saida);
     assert.doesNotMatch(ligada.saida, /es_guia_desligado/);
     assert.match(ligada.saida, /ArranqueAbortadoError/);
+    assert.equal(incompleta.arrancou, false, incompleta.saida);
+    assert.match(incompleta.saida, /KAMBA_META_ES_CONFIG_ID/);
   });
 
   it("o lote recusa sem escolha e com `ligado` sem chave, antes de falar com a base", async () => {

@@ -40,7 +40,7 @@
 
 import { serve } from "@hono/node-server";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
-import { MaquinaNaBase, filasDe, METRICAS, reporDeQuemLiga } from "@kamba/core-ts/eventos";
+import { MaquinaNaBase, filasDe, METRICAS, porLer, reporDeQuemLiga } from "@kamba/core-ts/eventos";
 import { FilasBullmq } from "@kamba/core-ts/eventos/filas_bullmq";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
@@ -72,15 +72,31 @@ import { TIPOS_DOS_REEMBOLSOS, efeitoDeReembolso } from "./reembolsos.ts";
 
 const log = instalar(SERVICE);
 
+async function contarPorLer(): Promise<number> {
+  const bd = new Client({ connectionString: exigir(VARIAVEL_DA_OPERACAO), ...LIMITES_DO_CONSUMO, application_name: "com:reembolsos-operacao" });
+  try {
+    await bd.connect();
+    return await porLer(bd, exigir(VARIAVEL_DO_CONSUMER));
+  } finally {
+    await bd.end().catch(() => {});
+  }
+}
+
 async function principal(): Promise<void> {
   // KAM-197: o mesmo processo é o consumidor do PAY no modo `reembolsos`, com
   // a ligação do `kamba_pay`. A escolha e as guardas vivem no `./arranque.ts`.
   const qual = modo();
   const pagamentos = qual === "pagamentos";
   if (!consome(qual)) {
-    // Não abre a base nem a fila: de pé, e sem fazer nada.
+    // Não consome nem abre a fila. Conta de hora a hora o que espera por ele, e a base em baixo não o pára.
     log.info({ outcome: "reembolsos_desligados" });
-    const servidor = serve({ fetch: criarApp().fetch, port: porta() });
+    let esperam: number | null = null;
+    const contar = async (): Promise<void> => {
+      esperam = await contarPorLer().catch(() => (log.error({ outcome: "reembolsos_por_contar" }), null));
+    };
+    void contar();
+    setInterval(() => void contar(), 60 * 60 * 1000).unref();
+    const servidor = serve({ fetch: criarApp(() => esperam).fetch, port: porta() });
     log.info({ outcome: "service_started" });
     for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close());
     return;

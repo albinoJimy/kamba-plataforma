@@ -35,7 +35,7 @@ por_ligar:
       As regras avaliam, e os P1 chegam ao `alertas-sms`, que não os manda enquanto estiver desligado.
   - nome: alertas-sms
     razao: >-
-      Arranca com a `KAMBA_SMS_ENVIO` a `desligado` e não manda nenhum SMS; o alerta `alertas_sms_a_falhar` fica aceso.
+      Arranca com a `KAMBA_SMS_ENVIO` a `desligado` e não manda nenhum SMS; o alerta `alertas_sms_a_falhar` acende.
       Antes de a mudar para `ligado`: o KAM-578 medido, a autorização da APD para o fornecedor (KAM-558), a Kassala
       aberta em `infra/egress/alertas-sms.yaml` e em `infra/egress/proxy-saida.yaml`, e no cofre a chave dela, o
       `KAMBA_SECRET_SMS_ALERTAS_DESTINO` (o telefone de quem opera), o `KAMBA_SMS_PROVIDER`, o `KAMBA_SMS_COUNTRY`, o

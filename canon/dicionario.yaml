@@ -38961,6 +38961,16 @@ entradas:
       - "prod"
     variantes_literais: []
   - seccao: "3.213"
+    conceito: "Os pedidos que esperam que ele se ligue"
+    canonico: "com_reembolsos_por_ler"
+    literais:
+      - "com_reembolsos_por_ler"
+    nomes:
+      - "com_reembolsos_por_ler"
+    nomes_nota:
+      - "reembolsos_por_contar"
+    variantes_literais: []
+  - seccao: "3.213"
     conceito: "Os pedidos feitos com ele desligado"
     canonico: "reporDeQuemLiga, no arranque"
     literais:

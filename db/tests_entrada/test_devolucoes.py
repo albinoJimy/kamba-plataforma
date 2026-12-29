@@ -341,6 +341,9 @@ class TestDevolucoes(ComConsumidorDePagamentos):
         # Em `prod` a subscricao e da instalacao, mais velha do que o pedido; aqui nasceu com a suite.
         self.cursor.execute("UPDATE platform.evt_subscricoes SET desde = desde - interval '30 days' WHERE consumer = %s",
                             (CONSUMER_DOS_REEMBOLSOS,))
+        # E o ultimo que tratou foi antes do pedido: os outros ensaios acabaram de tratar os deles.
+        self.cursor.execute("UPDATE platform.events_consumed SET processado_at = processado_at - interval '4 days' "
+                            " WHERE consumer = %s", (CONSUMER_DOS_REEMBOLSOS,))
         perder = "local k = redis.call('KEYS', ARGV[1]) for _, c in ipairs(k) do redis.call('DEL', c) end return #k"
         with socket.create_connection((os.environ["KAMBA_FILA_HOST"], int(os.environ["KAMBA_FILA_PORT"])), 5) as fila:
             fila.sendall(f'EVAL "{perder}" 0 *evt.{CONSUMER_DOS_REEMBOLSOS}*\r\n'.encode())

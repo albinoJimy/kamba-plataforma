@@ -62,12 +62,9 @@ global:
 # O Alertmanager entra no compose com este ticket (Apache-2.0, 256 MiB, ja
 # orcamentado no `conjunto-reduzido.yaml` do KAM-076).
 #
-# **O que ele ainda nao faz e sair.** O `infra/egress/alertmanager.yaml` fica
-# com `destinos: []` porque o **canal de alertas nao esta escolhido**, e um FQDN
-# inventado aqui era pior do que a lista vazia. O efeito, dito sem rodeios: as
-# regras avaliam, os alertas agrupam-se e ficam visiveis no Alertmanager, e
-# **nenhum ser humano e notificado**. A caixa do criterio 4 que pede «chega ao
-# canal certo» fica vazia por esta razao.
+# Os P1 vao dele para o `alertas-sms`, que os manda por SMS (KAM-527). **Em
+# `prod` o envio esta desligado** (KAM-592): as regras avaliam, os alertas ficam
+# visiveis no Alertmanager, e **nenhum ser humano e notificado** ate se ligar.
 alerting:
   alertmanagers:
     - static_configs:

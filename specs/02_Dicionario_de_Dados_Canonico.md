@@ -7568,8 +7568,9 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Interruptor dos casos de devolução | `KAMBA_REEMBOLSOS` | — | *proposta*. Só `ligada` o liga, no `com-reembolsos`; **desligado por omissão**. Desligado, o processo serve a sonda e as métricas e regista `reembolsos_desligados`. Ligá-lo em `prod` é ordem do fundador |
-| Os pedidos feitos com ele desligado | `reporDeQuemLiga`, no arranque | — | *proposta*. Devolve à fila o que está na `events_log` há mais de 10 minutos e o `com_reembolsos` nunca leu, até **400 dias** e **10 000** por arranque. Regista `reembolsos_por_ler_repostos` |
-| Interruptor da ligação de números | `KAMBA_LIGAR_NUMERO` | — | *proposta*. Só `ligada` o liga, no `gwy-canais` e no `onboarding-web`, **sempre nos dois**; **desligado por omissão**. Desligado, a rota e a página dão 404, com `ligar_numero_desligado` e `es_guia_desligado` no registo. Ligado em `prod` sem a app da Meta, o `gwy-canais` não arranca |
+| Os pedidos que esperam que ele se ligue | `com_reembolsos_por_ler` | — | *proposta*. *Gauge*, sem etiquetas, até 10 000, contado de hora a hora e só com ele desligado. Sem a base falta a série, com `reembolsos_por_contar` no registo |
+| Os pedidos feitos com ele desligado | `reporDeQuemLiga`, no arranque | — | *proposta*. Devolve à fila o que está na `events_log` há mais de 10 minutos e o `com_reembolsos` não leu desde o último que tratou, menos 24 horas; se nunca tratou nenhum, até **400 dias**. No máximo **10 000** por arranque. Regista `reembolsos_por_ler_repostos` |
+| Interruptor da ligação de números | `KAMBA_LIGAR_NUMERO` | — | *proposta*. Só `ligada` o liga, no `gwy-canais` e no `onboarding-web`, **sempre nos dois**; **desligado por omissão**. Desligado, a rota e a página dão 404, com `ligar_numero_desligado` e `es_guia_desligado` no registo. Ligado em `prod` e incompleto, nenhum dos dois arranca |
 | Telefone de quem recebe os alertas | `sms_alertas_destino` (`KAMBA_SECRET_SMS_ALERTAS_DESTINO`) | — | *proposta*. Só em `prod`. Um número. Em `staging` é o primeiro da `sms_destinos_autorizados` (§3.120), que em `prod` não existe |
 
 ## 4. Itens que continuam por decidir

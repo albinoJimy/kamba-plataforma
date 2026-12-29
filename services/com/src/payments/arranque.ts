@@ -39,7 +39,7 @@ import { METRICAS, SQL_PAYMENT_SEM_ORDEM } from "@kamba/core-ts/eventos";
 import { Hono } from "hono";
 
 import { SERVICE, VERSION } from "../meta.ts";
-import { LAG, SINAIS, TIPO_DE_CONTEUDO } from "./metricas.ts";
+import { LAG, SINAIS, TIPO_DE_CONTEUDO, exposicaoPorLer } from "./metricas.ts";
 
 /** A porta do `/metrics` deste processo. A do servidor do COM é a 3002. */
 export const PORTA_POR_OMISSAO = 3013;
@@ -322,12 +322,12 @@ export async function exigirSubscricaoComOrdem(
  * nenhuma»). O `exposicao` do `Sinais` passa o seu próprio ensaio com esta linha
  * apagada; quem morre sem ela é o ensaio que lê o corpo desta rota.
  */
-export function criarApp(): Hono {
+export function criarApp(porLer: () => number | null = () => null): Hono {
   const app = new Hono();
   app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
   app.get("/metrics", (c) =>
     c.text(
-      `${METRICAS.exposicao()}${LAG.exposicao()}${SINAIS.exposicao()}`,
+      `${METRICAS.exposicao()}${LAG.exposicao()}${SINAIS.exposicao()}${exposicaoPorLer(porLer())}`,
       200,
       { "content-type": TIPO_DE_CONTEUDO },
     ),

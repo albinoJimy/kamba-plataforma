@@ -565,6 +565,12 @@ const clienteDoLote = GUIA_PELO_LOTE
   : null;
 
 function montarGuia(): OpcoesDoGuia | undefined {
+  // Em `prod`, ligada e incompleta não se cala: recusa, e diz o nome (KAM-592).
+  const falta = Object.values(VARIAVEIS_DO_GUIA).find((nome) => (process.env[nome] ?? "").trim() === "");
+  if (env === "prod" && LIGAR_NUMERO && falta !== undefined) {
+    log.error({ outcome: "variavel_em_falta", error_code: falta });
+    throw new ArranqueAbortadoError(SERVICE, `KAMBA_LIGAR_NUMERO ligada, e falta ${falta}`);
+  }
   const valores = Object.fromEntries(
     Object.entries(VARIAVEIS_DO_GUIA).map(([chave, nome]) => [chave, (process.env[nome] ?? "").trim()]),
   ) as Record<keyof typeof VARIAVEIS_DO_GUIA, string>;

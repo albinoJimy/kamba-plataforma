@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { VARIAVEL_DOS_REEMBOLSOS, consome } from "../src/payments/arranque.ts";
+import { VARIAVEL_DOS_REEMBOLSOS, consome, criarApp } from "../src/payments/arranque.ts";
 
 const ENTRADA = fileURLToPath(new URL("../src/payments/consumidor.ts", import.meta.url));
 const REEMBOLSOS = { PATH: process.env["PATH"] ?? "", COM_PAGAMENTOS_MODO: "reembolsos", COM_PAGAMENTOS_PORT: "38742" };
@@ -48,4 +48,10 @@ test("ligado sem configuração, não arranca e diz o nome que falta", () => {
   const r = spawnSync(process.execPath, [ENTRADA], { env: { ...REEMBOLSOS, KAMBA_REEMBOLSOS: "ligada" }, encoding: "utf8", timeout: 30_000 });
   assert.notEqual(r.status, 0);
   assert.match(r.stdout + r.stderr, /KAMBA_COM_PAGAMENTOS_CONSUMER/);
+});
+
+test("os pedidos que esperam saem no `/metrics`, e sem os contar a série falta em vez de dizer zero", async () => {
+  const servido = async (quantos: number | null): Promise<string> => (await criarApp(() => quantos).request("/metrics")).text();
+  assert.match(await servido(3), /^com_reembolsos_por_ler 3$/m);
+  assert.doesNotMatch(await servido(null), /com_reembolsos_por_ler/);
 });

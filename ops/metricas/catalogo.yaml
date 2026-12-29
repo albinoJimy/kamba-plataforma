@@ -1177,6 +1177,14 @@ metricas:
     ajuda: Atraso entre o ocorrido_em do evento de pagamento e o order.paid.
     etiquetas: []
 
+  - nome: com_reembolsos_por_ler
+    tipo: gauge
+    fonte: services/com/src/payments/metricas.ts
+    exposta_por:
+      - com-reembolsos
+    ajuda: Pedidos e decisoes de devolucao por ler, com o com-reembolsos desligado (KAM-592).
+    etiquetas: []
+
   # KAM-060. **Esta tem eixo e a de cima nao**, e a diferenca nao e descuido: o
   # `OBS-I` recusa **identificadores**, nao **dimensoes pequenas** — e a `regra`
   # e uma lista de oito valores fixos no codigo (o `REGRAS` do

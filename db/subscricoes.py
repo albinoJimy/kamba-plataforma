@@ -31,8 +31,8 @@ ate la nada o chama. **Numa loja sem conta de pagamento activa**, o `order.creat
                      anula a cobranca do meio novo quando o cliente pagou a antiga.
     com_reembolsos   o pedido de reembolso, que abre o caso, e a decisao do dono, que
                      o fecha (KAM-404). Sem ordem: o dono so decide sobre um caso que
-                     ja esta aberto. **Em `prod` o processo ainda nao existe**
-                     (`infra/paridade.yaml`): as linhas so se semeiam la com ele.
+                     ja esta aberto. Em `prod` o processo corre desligado (KAM-592) e os
+                     eventos esperam por ele: trata-os no arranque em que se ligar.
 
 Idempotente: uma linha que ja existe fica activa, com ordem e com a versao daqui. O
 dono (`kamba_migrator`) e o unico papel que escreve a tabela: o `kamba_batch` so a le

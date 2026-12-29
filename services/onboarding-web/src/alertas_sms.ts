@@ -48,7 +48,7 @@ export async function montarEnvio(
   }
 }
 
-/** Falta um segredo com o envio ligado. O `ref` é o nome dele, e vai no registo; o valor nunca. */
+/** Falta um valor com o envio ligado. O `ref` é o nome dele, e vai no registo; o valor nunca. */
 export class FaltaNoCofreError extends Error {
   override readonly name = "FaltaNoCofreError";
   readonly ref: string;
@@ -63,6 +63,7 @@ export async function envioDeProducao(env: Readonly<Record<string, string | unde
   if (envioEmProducao(env) === "desligado") return null;
   agregadorDeSms({ ...env, KAMBA_AMBIENTE: "prod" });
   if (env["KAMBA_SMS_PROVIDER"]?.trim() !== KASSALA) throw new EnvioDeSmsPorEscolherError("envio ligado sem um fornecedor que se conheca");
+  if (!env["KAMBA_SMS_APD_REF"]?.trim()) throw new FaltaNoCofreError("KAMBA_SMS_APD_REF");
   const cofre = new EnvSecretProvider({ ambiente: "prod", env: env as NodeJS.ProcessEnv });
   const mandar = await montarEnvio(cofre, env, REF_DESTINO_DOS_ALERTAS);
   if (mandar !== null) return mandar;
