@@ -1384,7 +1384,9 @@ DESFECHOS = {
     "levantada":
         "retomadas: volta a poder confirmar-se. Diga ao dono que escreva «ola» a loja, para receber os pagamentos "
         "que esperam por ele.",
-    "nao_suspensa": "esta suspensao nao existe, ou ja foi levantada. `paradas` mostra as que estao em vigor.",
+    "nao_suspensa":
+        "nada mudou: nenhuma paragem em vigor tem este id. O `retomar` pede o id da paragem, e nao o da loja. "
+        "`paradas` mostra-o, e se a loja continua parada.",
     # dlq_descartar_pagamento
     "descartada": "descartada: o evento nao sera aplicado.",
     "ja_fechada": "esta entrada ja foi fechada, e nao se fecha outra vez.",
