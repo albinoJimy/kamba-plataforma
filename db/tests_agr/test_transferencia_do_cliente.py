@@ -18,6 +18,7 @@ dois ficam, por ordem alfabetica, depois dos ensaios de descida: deixam encomend
 from __future__ import annotations
 
 import asyncio
+import datetime
 import os
 import re
 import unittest
@@ -57,6 +58,8 @@ class Mensagem:
 
 
 class _ComCliente(_ComDuasPessoas):
+    com_prazo = False
+
     def setUp(self) -> None:
         super().setUp()
         self.addCleanup(
@@ -96,7 +99,9 @@ class _ComCliente(_ComDuasPessoas):
         return m, asset
 
     def tratar(self, *mensagens: Mensagem) -> cc.Tratado:
-        return cc.tratar(self.app, mensagens, self.escritos, self.agora, incompletos=True, aviso=self.avisos.append)
+        return cc.tratar(
+            self.app, mensagens, self.escritos, self.agora, incompletos=True, aviso=self.avisos.append,
+            com_prazo=self.com_prazo)
 
     def tocar(self, botao: str) -> cc.Tratado:
         return self.tratar(self.mensagem("interactive", botao=botao))
@@ -465,6 +470,66 @@ class TestComOutroPedidoANascer(_ComCliente):
         m, asset = self.ficheiro()
         self.tratar(m)
         self.assertEqual((self.juntos(), self.juntos(self.nova_cobranca)), ([asset], []))
+
+
+class TestComUmFechadoPorPrazoAoLado(_ComCliente):
+    """KAM-584: o ficheiro pode ser do pedido que fechou, e juntava-se ao outro, declarando-o."""
+
+    com_prazo = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.aberta, self.numero_aberto = self.outra_encomenda()
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET estado = 'expirada', valid_until = %s WHERE id = %s",
+            (self.agora + datetime.timedelta(hours=1), self.cobranca))
+
+    def perguntou(self, asset: str) -> None:
+        self.assertEqual(self.ultima(), self.dito_com("de_que_pedido"))
+        self.assertEqual(self.botoes(), [f"anexo:{asset}:{c}" for c in (self.cobranca, self.aberta)])
+        self.assertEqual((self.juntos(self.aberta), self.estado(self.aberta)), ([], "emitida"))
+
+    def test_a_legenda_pergunta_e_cada_toque_vale_o_seu(self) -> None:
+        m, asset = self.ficheiro("já paguei")
+        self.tratar(m)
+        self.perguntou(asset)
+        self.tocar(f"anexo:{asset}:{self.cobranca}")
+        self.assertEqual(self.ultima(), self.dito_com("fechada"))
+        self.assertEqual(self.estado(self.aberta), "emitida")
+        self.tocar(f"anexo:{asset}:{self.aberta}")
+        self.assertEqual((self.juntos(self.aberta), self.estado(self.aberta)), ([asset], "pendente_confirmacao"))
+
+    def test_a_imagem_solta_nao_leva_o_pedido_no_botao(self) -> None:
+        m, asset = self.ficheiro()
+        botao = self.tratar(m).anexo
+        self.assertEqual(botao, f"anexo:{asset}")
+        self.tocar(botao)
+        self.perguntou(asset)
+
+    def test_o_numero_na_legenda_escolhe(self) -> None:
+        m, asset = self.ficheiro(f"já paguei o {self.numero_aberto}")
+        self.tratar(m)
+        self.assertEqual(self.juntos(self.aberta), [asset])
+
+    def test_quem_acabou_de_declarar_o_aberto_junta_a_esse(self) -> None:
+        self.paguei(self.aberta)
+        m, asset = self.ficheiro()
+        self.tratar(m)
+        self.assertEqual(self.juntos(self.aberta), [asset])
+
+    def test_o_que_fechou_antes_de_nascer_o_outro_nao_conta(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET valid_until = criado_at - interval '1 minute' WHERE id = %s",
+            (self.cobranca,))
+        m, asset = self.ficheiro("já paguei")
+        self.tratar(m)
+        self.assertEqual(self.juntos(self.aberta), [asset])
+
+    def test_sem_a_flag_fica_como_estava(self) -> None:
+        self.com_prazo = False
+        m, asset = self.ficheiro("já paguei")
+        self.tratar(m)
+        self.assertEqual(self.juntos(self.aberta), [asset])
 
 
 class TestOQueOChrPergunta(_ComCliente):

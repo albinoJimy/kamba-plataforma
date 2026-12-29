@@ -1682,6 +1682,7 @@ def main() -> int:
             aviso=lambda motivo: log.info(outcome="comprovativo_do_cliente", error_code=motivo),
             aviso_ao_dono=aviso_ao_dono,
             incompletos=incompletos,
+            com_prazo=numerario,
         ).tratar
         if de_transferencia
         else None,

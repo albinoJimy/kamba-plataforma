@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import datetime
 from collections.abc import Mapping
 from typing import Any
 
@@ -11,8 +13,11 @@ from kamba_core.catalogo.categorias import NOMES
 from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 
 from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_MAIS
+from ...moradas_de_entrega import MoradaPorGuardar
+from ...validador.normalizacao import kz_display
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from ...tls.erros import NOT_FOUND
+from ...tls.levantamento import factos_das_linhas
 from ...tls.vendedor import LIMITE_DA_QUERY
 from .ajuda import com_alternativas, com_categorias
 from .apoio import (
@@ -34,6 +39,7 @@ from .arestas import (
     QUAL_DAS_OPCOES,
     TERMO_DESCONHECIDO,
 )
+from .assuntos import TAXA, decidido
 from .ficha import ler_ficha
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
@@ -329,16 +335,43 @@ def tools_read(deps: Dependencias):
     return no
 
 
+async def _taxas_de_entrega(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-583: a taxa de cada zona, a quem a pergunta sem carrinho. Cada linha e um *fact*, como as da loja."""
+    zonas: tuple[tuple[str, int], ...] = ()
+    if deps.entrega and deps.moradas is not None:
+        try:
+            zonas = await asyncio.to_thread(
+                deps.moradas.taxas, tenant_id=str(estado["tenant_id"]), turn_id=str(estado["turn_id"])
+            )
+        except MoradaPorGuardar:
+            return {"draft": {"dados": {"taxas": "por_ler"}}}
+    if not zonas:
+        return {"draft": {"dados": {"taxas": "so_levantamento"}}}
+    lido_em = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC).isoformat()
+    ids = iter(range(1, len(zonas) + 1))
+    linhas = [f"{nome}: {kz_display(taxa)}" for nome, taxa in zonas]
+    return {
+        "draft": {"dados": {"taxas": "por_zona"}},
+        "facts": factos_das_linhas(linhas, lambda: f"taxa{next(ids)}", lido_em),
+    }
+
+
 def tools_info(deps: Dependencias):
     """Linha 27: o nome e a zona da loja, e onde ela se encontra (§6.2)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        taxas: dict[str, Any] = {}
+        if decidido(estado) == TAXA:
+            pelas_zonas = await _taxas_de_entrega(deps, estado)
+            if "facts" in pelas_zonas or pelas_zonas["draft"]["dados"]["taxas"] == "por_ler":
+                return pelas_zonas
+            taxas = {"taxas": "so_levantamento"}  # e a seguir onde se levanta
         resultado = await _com_retry(lambda: _invocar(deps, estado, "get_store_info", {}))
         if not resultado.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
         # KAM-397: a morada, o horario e o contacto de cada ponto vem em *facts* `store_line`.
         return {
-            "draft": {"dados": dict(resultado.data)},
+            "draft": {"dados": {**resultado.data, **taxas}},
             **({"facts": tuple(resultado.facts)} if resultado.facts else {}),
         }
 

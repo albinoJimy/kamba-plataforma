@@ -222,6 +222,21 @@ SQL_FORA_DO_PRAZO: Final = (
 )
 DIAS_FORA_DO_PRAZO: Final = datetime.timedelta(days=7)
 
+#: KAM-584. Os pedidos que fecharam por prazo e que um «ja paguei» **sem numero** pode querer dizer, ao lado
+#: dos que estao por pagar: os que fecharam depois de um destes nascer. Quem fez outro pedido ja com o
+#: primeiro fechado fala do novo. Um pedido com outra cobranca viva nao fechou.
+SQL_EXPIRADOS_DO_CONTACTO: Final = (
+    "SELECT o.id, o.numero_publico FROM platform.payment_charges c "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
+    "AND c.estado = 'expirada' AND o.estado IN ('aguarda_pagamento', 'expirada') AND c.valid_until > %s "
+    "AND NOT EXISTS (SELECT 1 FROM platform.payment_charges v WHERE v.tenant_id = c.tenant_id "
+    "AND v.order_id = c.order_id AND v.estado NOT IN ('expirada', 'cancelada')) "
+    "AND (%s::uuid[] IS NULL OR EXISTS (SELECT 1 FROM platform.payment_charges n "
+    "WHERE n.tenant_id = c.tenant_id AND n.id = ANY(%s::uuid[]) AND n.criado_at < c.valid_until)) "
+    "GROUP BY o.id, o.numero_publico ORDER BY max(c.valid_until) DESC, o.id LIMIT 5"
+)
+
 #: O estado de um pedido do contacto, pelo `numero_publico`. Filtra-se pelo
 #: contacto da encomenda: o numero de outro cliente nao revela nada desse pedido.
 SQL_PEDIDO_DO_CONTACTO: Final = (
@@ -369,6 +384,14 @@ class PagamentoManualRecusadoError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class FechadoPorPrazo:
+    """Um pedido que ninguem pagou a tempo: o que a lista do «qual pedido?» precisa dele."""
+
+    order_id: str
+    numero_publico: str
+
+
+@dataclass(frozen=True, slots=True)
 class Declaracao:
     """O desfecho da declaracao. `numero_publico` e `None` num `qual_pedido`."""
 
@@ -381,6 +404,8 @@ class Declaracao:
     numerario: bool = False
     #: So num `qual_pedido`: os numeros dos pedidos ainda a nascer, para a lista os trazer (KAM-535).
     a_nascer: tuple[str, ...] = ()
+    #: So num `qual_pedido`: os que fecharam por prazo e tambem podem ser o que se pagou (KAM-584).
+    fora_do_prazo: tuple[FechadoPorPrazo, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -499,6 +524,10 @@ def declarar_no_cursor(
     Com `cobranca` (o toque em «Já paguei», KAM-402) declara-se essa e nenhuma outra; se ja nao
     esta a espera, levanta `sem_cobranca_manual`.
 
+    Sem numero, um pedido que fechou por prazo **ao lado** de um por pagar tambem pode ser o que se
+    pagou: devolve `qual_pedido` com ele em `fora_do_prazo`, e nada se declara (KAM-584). O aviso do
+    prazo manda escrever «ja paguei», e declarava-se o outro.
+
     Com outro pedido ainda a nascer (`A_NASCER`, KAM-535), quem nao diz qual e perguntado: a unica
     candidata pode nao ser a que o cliente pagou. O que esta a nascer nunca se declara.
     """
@@ -521,10 +550,16 @@ def declarar_no_cursor(
             ),
         )
         fechado = cursor.fetchone()
+        if fechado is not None and not pedido and len(fora := _expirados(cursor, tenant_id, contact_id, None, agora)) > 1:
+            return Declaracao(QUAL_PEDIDO, fora_do_prazo=fora)
         if fechado is not None:
             return Declaracao(FORA_DO_PRAZO, str(fechado[1]), order_id=_texto(fechado[0]))
     if not candidatos:
         raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
+    if com_prazo and not pedido and cobranca is None:
+        fora = _expirados(cursor, tenant_id, contact_id, [c[0] for c in candidatos], agora)
+        if fora:
+            return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer, fora_do_prazo=fora)
     if not pedido and a_nascer:
         return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
     if not escolhidos and escolher_por_declarar and not pedido:
@@ -580,6 +615,16 @@ def declarar_no_cursor(
         numerario=numerario, incompletos=incompletos,
     )
     return Declaracao(DECLARADO, numero, action_id, numerario=numerario)
+
+
+def _expirados(
+    cursor: Any, tenant_id: str, contact_id: str, por_pagar: list[str] | None, agora: datetime.datetime
+) -> tuple[FechadoPorPrazo, ...]:
+    cursor.execute(
+        SQL_EXPIRADOS_DO_CONTACTO,
+        (tenant_id, contact_id, PROVIDER_MANUAL, agora - DIAS_FORA_DO_PRAZO, por_pagar, por_pagar),
+    )
+    return tuple(FechadoPorPrazo(_texto(o), str(n)) for o, n in cursor.fetchall())
 
 
 def _avisar(
@@ -1128,7 +1173,6 @@ def executores(
             )
         except PagamentoManualRecusadoError as erro:
             raise ErroDeBackend(NOT_FOUND, erro.codigo) from None
-        # **Sem *facts***: nada daqui e um numero que o cliente leia.
         if declaracao.desfecho == JA_PAGO:
             # O estado lido da base e o «evento» que deixa a guarda de saida
             # aceitar «pago» (criterio 6 do KAM-033): a frase cita a base.
@@ -1143,7 +1187,14 @@ def executores(
         return Resposta(data={
             "desfecho": declaracao.desfecho,
             **({"pede_comprovativo": True} if pede else {}),
+            # KAM-584: o cliente le de que pedido e a declaracao, e corrige-a se nao era esse.
+            **({"numero_publico": declaracao.numero_publico} if declaracao.numero_publico else {}),
             **({"a_nascer": list(declaracao.a_nascer)} if declaracao.a_nascer else {}),
+            **(
+                {"fora_do_prazo": [{"order_id": f.order_id, "numero_publico": f.numero_publico}
+                                   for f in declaracao.fora_do_prazo]}
+                if declaracao.fora_do_prazo else {}
+            ),
         })
 
     return {"declarar_pagamento": declarar_pagamento}

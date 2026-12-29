@@ -357,6 +357,8 @@ AVISOS_DO_ORCAMENTO: Final = (
 #: * `PAGAMENTO_JA_PAGO` — o numero dado e de um pedido do contacto ja pago (so
 #:   com a `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`; texto aprovado pelo fundador a 2026-12-17).
 PAGAMENTO_DECLARADO: Final = "PAGAMENTO_DECLARADO"
+#: O `fact_id` do numero do pedido que o «paguei» declarou (KAM-584).
+PEDIDO_DECLARADO: Final = "pedido_declarado"
 PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
 PAGAMENTO_JA_PAGO: Final = "PAGAMENTO_JA_PAGO"
 AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO)

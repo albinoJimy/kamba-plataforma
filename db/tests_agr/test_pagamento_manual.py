@@ -373,6 +373,39 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
         with self.assertRaises(pm.PagamentoManualRecusadoError):
             declarar()
 
+    def test_o_que_fechou_ao_lado_de_um_por_pagar_faz_perguntar(self) -> None:
+        """KAM-584: o aviso do prazo manda escrever «ja paguei», e declarava-se o outro pedido."""
+        tarde, numero = self._outro_pedido(self.comprador)
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET estado = 'expirada', valid_until = %s WHERE id = %s",
+            (self.agora + datetime.timedelta(hours=1), self.cobranca),
+        )
+        self.semente.execute(
+            "SELECT o.id::text, o.numero_publico FROM platform.orders_mirror o "
+            "JOIN platform.payment_charges c ON c.order_id = o.id WHERE c.id = %s", (self.cobranca,)
+        )
+        fechado = pm.FechadoPorPrazo(*self.semente.fetchone())
+
+        def declarar(pedido=None):
+            return pm.declarar(
+                self.app, self.tenant, self.comprador, "wamid.p584", pedido, self.agora,
+                escolher_por_declarar=True, com_prazo=True,
+            )
+
+        self.assertEqual(declarar(), pm.Declaracao(pm.QUAL_PEDIDO, fora_do_prazo=(fechado,)))
+        self.assertEqual(self._estado(tarde), "emitida")
+        self.assertEqual(declarar(fechado.numero_publico).desfecho, pm.FORA_DO_PRAZO)
+        # Quem fez o segundo pedido ja com o primeiro fechado fala do segundo.
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET valid_until = criado_at - interval '1 minute' WHERE id = %s",
+            (self.cobranca,),
+        )
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET criado_at = now() WHERE id = %s", (tarde,)
+        )
+        declarado = declarar()
+        self.assertEqual((declarado.desfecho, declarado.numero_publico), (pm.DECLARADO, numero))
+
     def test_a_resposta_so_com_a_referencia_declara_esse(self) -> None:
         tarde, numero = self._outro_pedido(self.comprador)
         declaracao = self._declarar(pedido=numero.lower())

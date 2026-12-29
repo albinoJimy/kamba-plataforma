@@ -113,5 +113,13 @@ class MoradasPeloCom:
             raise MoradaPorGuardar()
         return resultado, None
 
+    def taxas(self, *, tenant_id: str, turn_id: str) -> tuple[tuple[str, int], ...]:
+        """`(zona, taxa em unidade menor)` de cada zona activa, pela ordem do COM (KAM-583)."""
+        zonas = self._chamar(ROTA_DAS_ZONAS, tenant_id, turn_id, {"todas": False}).get("zonas")
+        try:
+            return tuple((str(z["nome"]), int(z["precoMinor"])) for z in zonas)  # type: ignore[union-attr]
+        except (KeyError, TypeError, ValueError):
+            raise MoradaPorGuardar() from None
+
 
 __all__ = ["MoradaEmRecolha", "MoradaPorGuardar", "MoradasPeloCom"]

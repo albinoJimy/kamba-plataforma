@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import datetime
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
-from ...tls.erros import ENTITLEMENT_DENIED, NOT_FOUND, TOOL_NOT_ALLOWED
+from ...tls.erros import ENTITLEMENT_DENIED, NOT_FOUND, TOOL_NOT_ALLOWED, Fact
 from ...tls.pagamento_manual import DECLARADO, FORA_DO_PRAZO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
 from .apoio import (
     Dependencias,
@@ -20,7 +21,13 @@ from .apoio import (
     chave_do_turno,
     numero_do_pedido,
 )
-from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO, PEDE_COMPROVATIVO
+from .arestas import (
+    PAGAMENTO_DECLARADO,
+    PAGAMENTO_JA_PAGO,
+    PAGAMENTO_QUAL_PEDIDO,
+    PEDE_COMPROVATIVO,
+    PEDIDO_DECLARADO,
+)
 from .encomendas import POR_PAGAR, ler_abertas, lista, uma
 from .textos import TEXTOS_DA_CONSULTA
 
@@ -106,18 +113,26 @@ def _nao_diz_que_foi_esse(texto: str) -> bool:
 
 
 async def _qual_pagou(
-    deps: Dependencias, estado: Mapping[str, Any], a_nascer: Sequence[str], *, escolheu_o_que_nasce: bool
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    a_nascer: Sequence[str],
+    fora_do_prazo: Sequence[Mapping[str, str]] = (),
+    *,
+    escolheu_o_que_nasce: bool,
 ) -> dict[str, Any]:
     """«Qual deles pagou?», com a lista quando ha mais do que um, ou com a pergunta escrita.
 
     O `pedido_por_escolher` fica: a referencia escrita continua a responder. Os que estao `a_nascer`
-    (KAM-535) vem na lista: quem os escolhe antes de tempo ouve a mesma pergunta outra vez.
+    (KAM-535) vem na lista: quem os escolhe antes de tempo ouve a mesma pergunta outra vez. Os que
+    fecharam por prazo (KAM-584) vem primeiro, porque foi o aviso deles que mandou escrever «já paguei».
     """
     guarda = {"pedido_por_escolher": {"em": deps.relogio()}} if deps.paguei_escolhe_o_pedido else {}
     if deps.consulta_da_encomenda:
-        por_pagar = [
+        fechados = [_fechado(f) for f in fora_do_prazo]
+        numeros = {e.numero_publico for e in fechados}
+        por_pagar = fechados + [
             e for e in await ler_abertas(deps, estado) or ()
-            if e.estado == POR_PAGAR or e.numero_publico in a_nascer
+            if (e.estado == POR_PAGAR or e.numero_publico in a_nascer) and e.numero_publico not in numeros
         ]
         if len(por_pagar) > 1:
             # A mesma lista outra vez sem explicacao («paguei os dois») parecia avaria. A quem escolheu
@@ -128,6 +143,13 @@ async def _qual_pagou(
             )
             return {**guarda, **lista(deps, por_pagar, pagou=True, repetida=repetida)}
     return {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO), **guarda}
+
+
+def _fechado(dados: Mapping[str, Any], **mais: Any) -> EncomendaAberta:
+    """O pedido que fechou por prazo, com o que a `declarar_pagamento` leu dele."""
+    return EncomendaAberta(
+        str(dados["order_id"]), str(dados["numero_publico"]), POR_PAGAR, cobranca_vencida=True, **mais
+    )
 
 
 async def _declarar_pagamento(
@@ -162,7 +184,10 @@ async def _declarar_pagamento(
         a_nascer = tuple(resultado.data.get("a_nascer") or ())
         escolheu_o_que_nasce = pedido is not None and pedido.upper() in a_nascer
         if desfecho == QUAL_PEDIDO and (escolheu_o_que_nasce or not so_o_pedido):
-            return await _qual_pagou(deps, estado, a_nascer, escolheu_o_que_nasce=escolheu_o_que_nasce)
+            return await _qual_pagou(
+                deps, estado, a_nascer, tuple(resultado.data.get("fora_do_prazo") or ()),
+                escolheu_o_que_nasce=escolheu_o_que_nasce,
+            )
         if desfecho == JA_PAGO:
             # So nasce com a flag (`declarar`), e fecha a pergunta como o declarado.
             # O estado que a tool leu vai no `draft.dados`: e o que a guarda de
@@ -175,11 +200,8 @@ async def _declarar_pagamento(
         if desfecho == FORA_DO_PRAZO:
             # KAM-401: o pedido, que o prazo passou, e o botao do colega.
             abertas = await ler_abertas(deps, estado) or ()
-            fechado = EncomendaAberta(
-                str(resultado.data["order_id"]),
-                str(resultado.data["numero_publico"]),
-                POR_PAGAR,
-                cobranca_vencida=True,
+            fechado = _fechado(
+                resultado.data,
                 # KAM-510: a parte que a loja ja recebeu diz-se tambem aqui. Sem a leitura, fica so o prazo.
                 pagamento=next((e.pagamento for e in abertas if e.order_id == str(resultado.data["order_id"])), None),
             )
@@ -187,6 +209,10 @@ async def _declarar_pagamento(
         if desfecho in (DECLARADO, JA_DECLARADO):
             pede = (PEDE_COMPROVATIVO,) if resultado.data.get("pede_comprovativo") else ()
             declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO, *pede)}
+            if numero := resultado.data.get("numero_publico"):
+                # KAM-584: diz-se de que pedido e, para o cliente ver se foi esse.
+                lido_em = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC).isoformat()
+                declarado["facts"] = (Fact(PEDIDO_DECLARADO, "order_number", str(numero), lido_em),)
             if deps.paguei_escolhe_o_pedido:
                 declarado["pedido_por_escolher"] = None
             return declarado

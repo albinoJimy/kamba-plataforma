@@ -153,6 +153,20 @@ SQL_COBRANCA_TOCADA: Final = (
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     f"WHERE c.tenant_id = %s AND c.id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s"
 )
+#: KAM-584: as que fecharam por prazo depois de nascer uma das que estao por pagar. O cliente pode estar a
+#: falar de qualquer delas, como no «ja paguei» (`SQL_EXPIRADOS_DO_CONTACTO`).
+SQL_FECHADAS_AO_LADO: Final = (
+    "SELECT * FROM (SELECT DISTINCT ON (o.id) c.id, o.numero_publico, c.valid_until FROM platform.payment_charges c "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
+    "AND c.metodo IS DISTINCT FROM %s AND c.estado = 'expirada' "
+    "AND o.estado IN ('aguarda_pagamento', 'expirada') AND c.valid_until > %s "
+    "AND NOT EXISTS (SELECT 1 FROM platform.payment_charges v WHERE v.tenant_id = c.tenant_id "
+    "AND v.order_id = c.order_id AND v.estado NOT IN ('expirada', 'cancelada')) "
+    "AND EXISTS (SELECT 1 FROM platform.payment_charges n "
+    "WHERE n.tenant_id = c.tenant_id AND n.id = ANY(%s::uuid[]) AND n.criado_at < c.valid_until) "
+    "ORDER BY o.id, c.valid_until DESC) x ORDER BY x.valid_until DESC, x.id LIMIT 2"
+)
 SQL_FICHEIRO: Final = (
     "SELECT asset_id, estado FROM platform.media_assets "
     "WHERE tenant_id = %s AND wamid = %s AND contact_id = %s ORDER BY criado_at DESC LIMIT 1"
@@ -244,6 +258,8 @@ class _Cobranca:
     aberta: bool
     no_passo: bool
     a_nascer: bool = False
+    #: Fechou por prazo ao lado de uma por pagar: so serve para perguntar (KAM-584).
+    fechada: bool = False
 
 
 def interessa(invocacoes: Sequence[Any], textos: Mapping[str, str]) -> bool:
@@ -294,7 +310,9 @@ class _Lote:
         incompletos: bool,
         suprimido: Callable[[str], None],
         aviso: Callable[[str], None],
+        com_prazo: bool = False,
     ) -> None:
+        self.com_prazo = com_prazo
         self.cursor, self.invocacoes, self.textos = cursor, invocacoes, textos
         self.agora, self.inicio, self.incompletos = agora, inicio, incompletos
         self.suprimido, self.aviso = suprimido, aviso
@@ -396,6 +414,8 @@ class _Lote:
                 return self._ja_nao_espera(invocacao, charge_id)
         elif not possiveis:
             return self._responder(invocacao, "sem_cobranca", botoes=(BOTAO_HUMANO,))
+        elif fechadas := self._fechadas_ao_lado(possiveis):
+            return self._perguntar_de_qual(invocacao, asset_id, [*fechadas, *possiveis])
         elif len(possiveis) > 1:
             return self._perguntar_de_qual(invocacao, asset_id, possiveis)
         else:
@@ -447,12 +467,15 @@ class _Lote:
         else:
             alvos = [c for c in abertas if c.no_passo] or (possiveis if fala else [])
         dito = legenda if fala else declara_ao_lado
-        alvos = [c for c in possiveis if c.numero in pm.numeros_no_texto(dito)] or alvos
+        ditos = [c for c in possiveis if c.numero in pm.numeros_no_texto(dito)]
+        alvos = ditos or alvos
         if not alvos or (legenda and not fala):
             return self._fora_do_passo(invocacao, linha, guardado, legenda, possiveis)
         if not guardado:
             return self._responder(invocacao, "outro_ficheiro")
         asset_id, estado = str(linha[0]), linha[1]
+        if not ditos and alvos is possiveis:
+            alvos = [*self._fechadas_ao_lado(possiveis), *possiveis]
         if len(alvos) > 1 or alvos[0].a_nascer:
             return self._perguntar_de_qual(invocacao, asset_id, alvos)
         alvo = alvos[0]
@@ -506,7 +529,7 @@ class _Lote:
             return False
         asset_id = str(linha[0])
         botao = f"{PREFIXO_DO_ANEXO}{asset_id}"
-        if len(possiveis) == 1:
+        if len(possiveis) == 1 and not self._fechadas_ao_lado(possiveis):
             botao = f"{botao}:{possiveis[0].charge_id}"
         if invocacao.type == "document" and not legenda:
             return self._responder(invocacao, "o_que_e", botoes=(botao, BOTAO_HUMANO))
@@ -518,6 +541,8 @@ class _Lote:
     ) -> bool:
         # shortcut: tres botoes, os pedidos mais recentes; quem tem quatro por pagar nao ve o quarto, e
         # manda o ficheiro com o numero na legenda. Revê-se se aparecer um cliente com mais.
+        fechadas = [c for c in alvos if c.fechada]
+        alvos = [c for c in alvos if not c.fechada]
         pergunta = self._pergunta()
         if pergunta is not None and pergunta[1] and not de_novo:
             # O resto do album: o toque junta-os todos (`SQL_DO_ALBUM`).
@@ -528,7 +553,7 @@ class _Lote:
             botoes=tuple(
                 {"id": f"{PREFIXO_DO_ANEXO}{asset_id}:{c.charge_id}", "titulo": f"Pedido {c.numero}"}
                 # Primeiro os que ja se podem escolher (KAM-535).
-                for c in sorted(alvos, key=lambda c: c.a_nascer)[:3]
+                for c in [*fechadas[: max(1, 3 - len(alvos))], *sorted(alvos, key=lambda c: c.a_nascer)][:3]
             ),
         )
 
@@ -628,6 +653,22 @@ class _Lote:
             for c, n, e, _criado, aberta, no_passo, a_nascer in self.cursor.fetchall()
         ]
 
+    def _fechadas_ao_lado(self, possiveis: list[_Cobranca]) -> list[_Cobranca]:
+        """Sem a `KAMBA_NUMERARIO` o aviso do prazo nao manda escrever «ja paguei», e nada muda."""
+        if not self.com_prazo:
+            return []
+        self.cursor.execute(
+            SQL_FECHADAS_AO_LADO,
+            (
+                self.tenant_id, self.contact_id, pm.PROVIDER_MANUAL, pm.METODO_EM_NUMERARIO,
+                self.agora - pm.DIAS_FORA_DO_PRAZO, [c.charge_id for c in possiveis],
+            ),
+        )
+        return [
+            _Cobranca(str(c).lower(), str(n), "expirada", False, False, fechada=True)
+            for c, n, _ate in self.cursor.fetchall()
+        ]
+
     def _tem_comprovativo(self, charge_id: str) -> bool:
         self.cursor.execute(pm.SQL_HA_COMPROVATIVO, (self.tenant_id, charge_id))
         return self.cursor.fetchone() is not None
@@ -647,20 +688,21 @@ def tratar(
     incompletos: bool = False,
     suprimido: Callable[[str], None] | None = None,
     aviso: Callable[[str], None] | None = None,
+    com_prazo: bool = False,
 ) -> Tratado:
     """O lote de um cliente, numa transaccao. `textos` por `message_id`, crus: nao vao a registo nenhum."""
     calado: Callable[[str], None] = lambda _motivo: None
     with tenant_guard.tx(ligacao, str(invocacoes[0].tenant_id)) as cursor:
         return _Lote(
             cursor, invocacoes, textos, agora, inicio_do_turno or agora, incompletos,
-            suprimido or calado, aviso or calado,
+            suprimido or calado, aviso or calado, com_prazo,
         ).correr()
 
 
 class PortaDoComprovativo:
     """A porta `comprovativos` do `ExecutorDeTurnos`: uma ligacao `kamba_app` por lote que lhe interesse."""
 
-    __slots__ = ("_abrir", "_relogio", "_incompletos", "_aviso", "_aviso_ao_dono")
+    __slots__ = ("_abrir", "_relogio", "_incompletos", "_com_prazo", "_aviso", "_aviso_ao_dono")
 
     def __init__(
         self,
@@ -669,12 +711,14 @@ class PortaDoComprovativo:
         aviso: Callable[[str], None],
         aviso_ao_dono: Callable[[str], None],
         incompletos: bool = False,
+        com_prazo: bool = False,
         relogio: Callable[[], datetime.datetime] | None = None,
     ) -> None:
         self._abrir = abrir_ligacao
         self._aviso = aviso
         self._aviso_ao_dono = aviso_ao_dono
         self._incompletos = incompletos
+        self._com_prazo = com_prazo
         self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
 
     def _tratar(
@@ -685,6 +729,7 @@ class PortaDoComprovativo:
             return tratar(
                 ligacao, invocacoes, textos, self._relogio(), inicio_do_turno=inicio,
                 incompletos=self._incompletos, suprimido=self._aviso_ao_dono, aviso=self._aviso,
+                com_prazo=self._com_prazo,
             )
         finally:
             ligacao.close()
