@@ -724,6 +724,7 @@ const GUIAO_DA_REENTRADA = [
   "  ev.preventDefault();",
   "  var x = await enviar('/painel/codigo', { telefone: ev.target.elements.telefone.value });",
   "  if (x.r.status === 429) { saida.textContent = 'Muitos pedidos desta rede. Tente daqui a uma hora.'; return; }",
+  "  if (x.r.status === 503) { saida.textContent = 'Agora não conseguimos enviar códigos por SMS. Tente mais tarde, ou fale com a KAMBÁ.'; return; }",
   "  if (!x.r.ok) { saida.textContent = 'Verifique o número de telefone.'; return; }",
   "  bilhete = x.j.referencia;",
   "  document.getElementById('conferir').hidden = false;",
@@ -800,6 +801,11 @@ export function paginaDaLigacaoFechada(nonce: string): string {
     "Ligar o número",
     "<p>O passo de ligação do número não está disponível para a sua loja neste momento. Contacte a equipa KAMBÁ.</p>",
   );
+}
+
+/** O envio de SMS desligado (KAM-574): não há código, e di-lo. */
+export function paginaSemCodigos(nonce: string): string {
+  return moldura(nonce, "Ligar o número", "<p>Agora não conseguimos enviar códigos por SMS. Fale com a equipa KAMBÁ.</p>");
 }
 
 /** A página de um recurso que não existe — ou que não é deste dono. A mesma. */

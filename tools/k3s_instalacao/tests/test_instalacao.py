@@ -65,8 +65,11 @@ class TestRecusa(unittest.TestCase):
 
     def test_pela_opcao(self) -> None:
         for outro, nome in OUTROS.items():
-            with self.subTest(outro):
-                self.recusou(self.correr(outro, "staging"), nome)
+            if outro != "prod":
+                with self.subTest(outro):
+                    self.recusou(self.correr(outro, "staging"), nome)
+        # `prod` na opcao, e `staging` na configuracao: recusa a configuracao.
+        self.recusou(self.correr("prod", "staging"), "staging")
 
     def test_pela_configuracao(self) -> None:
         for outro, nome in OUTROS.items():
@@ -98,6 +101,13 @@ class TestRecusa(unittest.TestCase):
         """O controlo: sem ele, um guiao que recusasse tudo passava os de cima."""
         feito = self.correr("staging", "staging")
         self.assertEqual(feito.returncode, 4, feito.stderr)
+
+    def test_prod_recusa_tudo_o_que_nao_seja_prod(self) -> None:
+        """KAM-574: um servidor de `staging` nunca fica marcado como producao, nem o contrario."""
+        self.recusou(self.correr("prod", "prod", "staging"), "staging")
+        self.recusou(self.correr("prod", "prod", ""), "vazio")
+        self.recusou(self.correr("staging", "prod", "prod"), "prod")
+        self.assertEqual(self.correr("prod", "prod", "prod").returncode, 4)
 
     def test_configuracao_que_nao_se_executa(self) -> None:
         ficheiro = self.pasta / "no.env"
@@ -299,19 +309,19 @@ class TestOQueSeVersiona(unittest.TestCase):
         self.assertEqual(
             corpo,
             "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kamba-ambiente\n  namespace: kube-system\n"
-            "data:\n  ambiente: staging\n",
+            "data:\n  ambiente: \"@AMBIENTE@\"\n",
         )
         self.assertIn("  publicar ambiente.yaml\n", (INSTALACAO / "instalar.sh").read_text(encoding="utf-8"))
 
-    def test_a_entrada_le_so_o_kamba_staging_e_sem_painel(self) -> None:
+    def test_a_entrada_le_so_o_espaco_da_pilha_e_sem_painel(self) -> None:
         """O HTTP-01 do cert-manager pede-lhe `Ingress` e `Secret`, e so no espaco da rota."""
         texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
         self.assertNotRegex(texto, r"--api|--accesslog|insecure|trustedips|kubernetescrd")
         self.assertEqual(texto.count("    kind: ClusterRole\n    metadata:"), 1)
-        self.assertIn("--providers.kubernetesingress.namespaces=kamba-staging", texto)
+        self.assertIn("--providers.kubernetesingress.namespaces=kamba-@AMBIENTE@", texto)
         papel_global = re.search(r"kind: ClusterRole\n    metadata:\n      name: kamba-traefik\n    rules:\n((?:      .*\n)+)", texto).group(1)
         self.assertEqual(re.findall(r"resources: \[(.*)\]", papel_global), ['"nodes"', '"ingressclasses"'])
-        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-staging\n", texto)
+        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-@AMBIENTE@\n", texto)
         pontos = set(re.findall(r"--entrypoints\.(\w+)\.address", texto))
         self.assertEqual(pontos, {"saude", "web", "websecure"})
 

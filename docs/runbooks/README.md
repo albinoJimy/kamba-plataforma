@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.47 |
+| Versão | 1.48 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -65,7 +65,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`numero-por-registar.md`](numero-por-registar.md), o KAM-544 o
 [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), e, sem alerta, o KAM-556 o
 [`dono-sem-telemovel.md`](dono-sem-telemovel.md) e o KAM-558 o
-[`autorizacao-da-apd.md`](autorizacao-da-apd.md), e o KAM-576 o
+[`autorizacao-da-apd.md`](autorizacao-da-apd.md), o KAM-574 o
+[`instalar-producao.md`](instalar-producao.md), também sem alerta, e o KAM-576 o
 [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
@@ -414,3 +415,4 @@ procedimento.
 | 1.45 | Dezembro 2026 | **KAM-571**: as três regras do tecto do modelo por loja, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |
 | 1.46 | Dezembro 2026 | **KAM-571**: o `orcamento_do_modelo_esgotado` passa a P1. | Equipa KAMBÁ (redigido por agente) |
 | 1.47 | Dezembro 2026 | **KAM-576**: as quatro regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.48 | Dezembro 2026 | **KAM-574**: o [`instalar-producao.md`](instalar-producao.md), na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

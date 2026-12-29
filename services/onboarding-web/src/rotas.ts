@@ -186,6 +186,8 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
   });
 
   app.post("/api/registo", async (c) => {
+    // Com o envio de SMS desligado não se abre um caso que ninguém pode acabar (KAM-574).
+    if (!opcoes.otp.disponivel) return c.json({ erro: "sem_codigos" }, 503);
     const corpo = await corpoJson(c.req.raw);
     try {
       const aceite = await opcoes.registo.inscrever({
@@ -228,6 +230,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     const corpo = await corpoJson(c.req.raw);
     const id = idDaReferencia(corpo.referencia, opcoes.anelDaAssinatura, relogio);
     if (id === null) return c.json({ erro: "token" }, 403);
+    if (!opcoes.otp.disponivel) return c.json({ erro: "sem_codigos" }, 503);
     const telefone = await opcoes.registo.telefoneDoCaso(id);
     if (telefone === null) return c.json({ erro: "indisponivel" }, 503);
     const resultado = await opcoes.otp.enviar(id, telefone);

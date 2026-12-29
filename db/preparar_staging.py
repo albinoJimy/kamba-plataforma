@@ -246,6 +246,20 @@ PASSOS: dict[str, Callable[[Pilha], str]] = {
 }
 
 
+def particoes(pilha: Pilha) -> str:
+    return pilha.na_base(DO_ALEMBIC, "python", "db/particoes.py", "criar")
+
+
+#: Os de producao (KAM-574). Sem o `consentimento`, que escreve um texto de ensaio, e com as particoes dos meses
+#: seguintes ja no primeiro dia: uma instalacao no fim do mes nao espera pela volta diaria.
+PASSOS_DE_PROD: dict[str, Callable[[Pilha], str]] = {
+    "bootstrap": bootstrap,
+    "alembic": alembic,
+    "particoes": particoes,
+    **{n: p for n, p in PASSOS.items() if n not in ("bootstrap", "alembic", "consentimento")},
+}
+
+
 def preparar(
     pilha: Pilha, passos: Mapping[str, Callable[[Pilha], str]] = PASSOS, quem: str = "preparar_staging"
 ) -> int:

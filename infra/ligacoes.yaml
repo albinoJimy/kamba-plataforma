@@ -95,6 +95,10 @@ servicos:
     - nome: o lote e o dono das tabelas
       maximo: 2
       porque: uma volta em serie, com um papel de cada vez e a ligacao das particoes
+  particoes-dos-meses-seguintes:
+    - nome: o dono das tabelas
+      maximo: 1
+      porque: um passo do alembic e uma ligacao de cada vez, com o papel que cria as particoes
   verificacao-da-auditoria:
     - nome: o lote
       maximo: 1

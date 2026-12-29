@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.334 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.335 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6280,7 +6280,8 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, ligado, o lote recusa e regista `sms_ao_dono_sem_fornecedor`: o envio lá é ordem do fundador |
+| Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, com a `KAMBA_SMS_ENVIO` a `desligado`, não manda e regista `sms_ao_dono_desligado` |
+| Envio de SMS em produção | `KAMBA_SMS_ENVIO` ∈ {`ligado`, `desligado`} | — | *proposta* (KAM-574). Só se lê em `prod`, onde é **obrigatória**: sem ela, ou com outro valor, o `onboarding-web`, o `onboarding-lote` e o `alertas-sms` não arrancam. `desligado` recusa cada envio, e quem pede um código lê que agora não é possível. `ligado` manda a todos pelo fornecedor, e sem a chave ou a autorização da APD não arranca. Ligá-la é ordem do fundador |
 | Número do dono para SMS | `owner_contacts` com `canal` = `sms` | — | *proposta*. O dono escreve-o no painel e confirma-o com o código do registo. Cifrado com a `kek_contacto_dono`, e não com a do telefone do registo |
 | Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms`, e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
 | Tentativas do código | `owner_contacts.confirmacao_tentativas` | — | *proposta*. Não desce de zero. O tecto é o do código do registo |
@@ -6290,7 +6291,7 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 | Tectos | **1** por hora e **3** em 24 h, por loja | — | *proposta*, por calibrar com o preço do fornecedor. Espera-se **10** minutos por mais avisos antes de contar |
 | Modelo do SMS | `avisos_por_dar`, com o parâmetro `por_ver` | — | *proposta*. Duas contagens e mais nada: nem nome, nem valor, nem número de pedido |
 | Métrica | `owner_sms_total`, com `desfecho` ∈ {`enviado`, `recusado`, `indisponivel`, `incerto`, `falhou`} | — | *proposta*. No `onboarding-lote`, sem a loja |
-| Fornecedor do SMS | `KAMBA_SMS_PROVIDER` = `kassala` | — | *proposta*. A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25. Vazio é o falso. No `onboarding-web` (o código) e no `onboarding-lote` (o aviso), só em `staging`; em `prod` a escolha recusa sempre |
+| Fornecedor do SMS | `KAMBA_SMS_PROVIDER` = `kassala` | — | *proposta*. A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25. Vazio é o falso. No `onboarding-web` (o código) e no `onboarding-lote` (o aviso), só em `staging`; em `prod` só conta com a `KAMBA_SMS_ENVIO` a `ligado` |
 | Chave da Kassala | `sms_agregador_credencial` (`KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL`) | — | O segredo do KAM-116. É a chave «sem restrição», e vai no corpo do pedido |
 | Números a que se manda a sério | `sms_destinos_autorizados` (`KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS`) | — | *proposta*. Separados por vírgulas, com ou sem o indicativo. Quem não está na lista recebe do falso, porque o fornecedor não tem ambiente de teste e os números de `staging` são inventados |
 | Alertas do fornecedor | `sms_chave_recusada`, `sms_sem_saldo`, `sms_recusado`, `sms_sem_ligacao`, `sms_incerto`, `sms_so_o_falso`, `sms_lista_invalida` | — | *proposta*. O `outcome` da linha de registo. Só `sms_incerto` pode ter saído, e não se repete |
@@ -7837,3 +7838,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-579: o pedido de passagem que a base não deixou guardar.** §3.204 nova: o *job* `por_registar:<handoff_id>`, as ligações que ficam abertas e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.334 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: o pedido de apagamento de um cliente aplica-se nos seis sítios.** §3.206 nova. §3.105: a rota `/internal/delete-customer-details` só larga as observações, e o «sim» do cliente só regista o pedido. DDL na revisão `0203`. | Equipa KAMBÁ (redigido por agente) |
+| 1.335 | Dezembro 2026 | **Emenda (*proposta*), KAM-574: em produção os SMS são uma escolha escrita.** §3.120 ganha a `KAMBA_SMS_ENVIO`, e as notas da `KAMBA_AVISOS_POR_SMS` e da `KAMBA_SMS_PROVIDER` mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

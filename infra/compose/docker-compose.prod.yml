@@ -1376,6 +1376,9 @@ services:
       # como `kamba_batch`; este processo continua sem essa ligacao. O nome so a
       # rede `app` o resolve. Com a URL, a credencial e obrigatoria no arranque.
       ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
+      # KAM-574: `ligado` ou `desligado`; sem uma das duas nao arranca. Liga-lo e ordem do fundador, e pede tambem o
+      # fornecedor, a chave, a autorizacao da APD e a Kassala em `infra/egress/onboarding-web.yaml`.
+      KAMBA_SMS_ENVIO: desligado
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
     x-segredos:
@@ -1439,7 +1442,7 @@ services:
   # falharam, recalcular as metricas), serve-as em `/metrics`, e e onde o KAM-092
   # liga o `amostrar` e a reconciliacao da saga (KAM-091) vai correr.
   #
-  # **Arranca em `prod`**, ao contrario do `server.ts` deste pacote: corre sobre os
+  # Em `prod` pede a escolha do SMS, como o `server.ts` deste pacote. Corre sobre os
   # adaptadores SQL. Sem as duas cadeias de ligacao, ou com uma de outro papel,
   # sai com codigo 1 antes de abrir a porta.
   #
@@ -1466,6 +1469,8 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: prod
       LOTE_PORT: "3014"
+      # KAM-574: a mesma escolha do `onboarding-web`, sempre nos dois.
+      KAMBA_SMS_ENVIO: desligado
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada

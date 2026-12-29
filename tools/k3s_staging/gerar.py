@@ -603,11 +603,13 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
     return objectos
 
 
-def api_do_cluster(enderecos: list[str], porta: int) -> dict:
+def api_do_cluster(enderecos: list[str], porta: int, amb: Ambiente = STAGING) -> dict:
     """A unica saida do resolvedor. A porta e a de depois da traducao do endereco do servico."""
-    return _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
+    politica = _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
         {"ports": _tcp(porta), "to": [{"ipBlock": {"cidr": f"{e}/32"}} for e in enderecos]}
     ])
+    politica["metadata"]["namespace"] = amb.espaco
+    return politica
 
 
 def resolvedor(amb: Ambiente = STAGING) -> list[dict]:

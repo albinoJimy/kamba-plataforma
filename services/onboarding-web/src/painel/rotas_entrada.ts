@@ -70,7 +70,7 @@ import {
 
 import type { LeitorDoCanal } from "./canal.ts";
 import type { RotaDoPainel } from "./metricas.ts";
-import { paginaDaLigacaoFechada, paginaDoCodigoDaLigacao, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { paginaDaLigacaoFechada, paginaDoCodigoDaLigacao, paginaNaoEncontrada, paginaSemCodigos, paginaSemSessao } from "./pagina.ts";
 import {
   corpoDaReentrada,
   FASES_COM_PAINEL,
@@ -86,7 +86,7 @@ import { cabecalhoDaSessao, cabecalhoQueApagaASessao, cunharBilhete, cunharSessa
 
 /** O que a reentrada por código precisa (KAM-190). Sem ela, as duas rotas respondem 503. */
 export interface OpcoesDaReentrada {
-  readonly otp: Pick<Otp, "enviar" | "verificar">;
+  readonly otp: Pick<Otp, "disponivel" | "enviar" | "verificar">;
   /** O telefone do dono de um caso (`Registo.telefoneDoCaso`), para o código da ligação. */
   readonly telefoneDoCaso: (id: string) => Promise<Telefone | null>;
   /** Os casos vivos cujo dono tem hoje este telefone (`RepositorioDeCasos.casosDoDono`, KAM-545). */
@@ -212,6 +212,10 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou(rota, "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
+    if (!r.otp.disponivel) {
+      falhou(rota, "indisponivel");
+      return html(paginaSemCodigos(n), 503, n, sessao.renovar);
+    }
     void r.otp
       .enviar(sessao.s.dono, telefone)
       .then((e) => {
@@ -250,6 +254,11 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       if (!(erro instanceof IdentificadorInvalidoError)) throw erro;
       falhou("codigo", "invalido");
       return json({ erro: "campo", campo: "telefone" }, 400);
+    }
+    // Antes de procurar o telefone, para a resposta ser a mesma exista ele ou não.
+    if (!r.otp.disponivel) {
+      falhou("codigo", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
     }
     const achados: { readonly id: string; readonly tenantId: string }[] = [];
     for (const hmac of telefone.hmacs) {

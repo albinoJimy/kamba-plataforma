@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.334"
+versao_dicionario: "1.335"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -31087,7 +31087,30 @@ entradas:
       - "web"
       - "lote"
       - "prod"
-      - "sms_ao_dono_sem_fornecedor"
+      - "KAMBA_SMS_ENVIO"
+      - "desligado"
+      - "sms_ao_dono_desligado"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Envio de SMS em produção"
+    canonico: "KAMBA_SMS_ENVIO ∈ {ligado, desligado}"
+    literais:
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
+      - "desligado"
+    nomes:
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
+      - "desligado"
+    nomes_nota:
+      - "prod"
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "alertas"
+      - "sms"
+      - "desligado"
+      - "ligado"
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Número do dono para SMS"
@@ -31215,6 +31238,8 @@ entradas:
       - "lote"
       - "staging"
       - "prod"
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Chave da Kassala"
@@ -43769,6 +43794,13 @@ dominios:
       - "recusa"
     seccao: "3.119"
     conceito: "Decisão da operação"
+    so_no_registo: false
+  - coluna: "KAMBA_SMS_ENVIO"
+    valores:
+      - "ligado"
+      - "desligado"
+    seccao: "3.120"
+    conceito: "Envio de SMS em produção"
     so_no_registo: false
   - coluna: "desfecho"
     valores:

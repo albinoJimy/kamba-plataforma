@@ -222,7 +222,7 @@ import {
 } from "@kamba/core-ts/avisos";
 import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
-import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
+import { anelDoPepper as anelDoPepperDoSms, envioEmProducao, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
@@ -1330,9 +1330,9 @@ export async function voltaDasPassagensDoLote(
 /**
  * O que a volta do SMS ao dono precisa (KAM-483), ou `null` com ela desligada.
  *
- * **Em `prod` não há envio**: o fornecedor está contratado, e ligá-lo lá é ordem do fundador. Ligar a
- * flag lá não manda nada, e o registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para
- * lado nenhum dava o dono como avisado. O mesmo sem as chaves: o resto do lote corre.
+ * **Em `prod` manda a `KAMBA_SMS_ENVIO`** (KAM-574): com `desligado`, ligar a flag não manda nada, e o
+ * registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para lado nenhum dava o dono como
+ * avisado. O arranque do lote já recusou a escolha em falta e o `ligado` sem chave (`exigirEnvioDeSms`).
  */
 export async function smsAoDono(o: {
   readonly lote: ConjuntoDoLote;
@@ -1347,7 +1347,7 @@ export async function smsAoDono(o: {
     o.log.error({ outcome: motivo, error_code: motivo });
     return null;
   };
-  if (o.ambiente === "prod") return desligado("sms_ao_dono_sem_fornecedor");
+  if (o.ambiente === "prod" && envioEmProducao(o.env) === "desligado") return desligado("sms_ao_dono_desligado");
   const cofre = new EnvSecretProvider({ ambiente: o.ambiente, env: o.env as NodeJS.ProcessEnv });
   let chaves: Pick<OpcoesDaVolta, "cifra" | "pepper">;
   try {
@@ -1365,6 +1365,14 @@ export async function smsAoDono(o: {
   } catch {
     return desligado("sms_ao_dono_sem_fornecedor");
   }
+}
+
+/** Em `prod`, o lote não arranca sem a escolha do envio, nem com ele ligado e a chave ou a autorização em falta. */
+export async function exigirEnvioDeSms(ambiente: "dev" | "staging" | "prod", env: Ambiente): Promise<void> {
+  if (ambiente !== "prod" || envioEmProducao(env) === "desligado") return;
+  const cofre = new EnvSecretProvider({ ambiente, env: env as NodeJS.ProcessEnv });
+  const [pepper] = await anelDoPepperDoSms(cofre);
+  await fornecedorDeSms({ ambiente, env, cofre, pepper, alerta: () => undefined });
 }
 
 /** Uma volta do SMS ao dono, e a sua linha de registo: em números, nunca pela loja. */
