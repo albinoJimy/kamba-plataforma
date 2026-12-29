@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K08** |
-| Versão | 1.4 |
+| Versão | 1.5 |
 | Cenário | WAL parado, *host* perdido, erro de integridade, corrupção lógica (migração, *bug*), ou restauro mensal falhado |
 | Severidade | **P1** (WAL parado, *host* perdido, corrupção); **P2** (restauro mensal falhado) |
 | Alertas que o activam | `copia_arquivo_parado` (P1, 5 minutos sem um segmento no destino); `copia_atrasada`, `copia_completa_atrasada`, `copia_restauro_por_provar` e `copia_restauro_falhado` (P2). Regras em [`kamba-copia.yml`](../../infra/compose/prometheus/regras/kamba-copia.yml) |
@@ -102,7 +102,7 @@ que lhe dá os segredos; sem ele, o comando recusa:
 kubectl -n kamba-prod exec deploy/copia-base -- sh /run/kamba/lancador.sh python repor.py --ver
 ```
 
-`verificado` no ensaio do KAM-575, em contentores; no cluster é `não verificado`.
+`verificado` no ensaio do KAM-575, em contentores e num cluster descartável.
 
 ### 2.3 A cadeia do `audit_log`
 
@@ -184,6 +184,9 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
      as aceita, `--sem-a-fila` repõe sem elas, e perdem-se.
    - **Para voltar atrás**, com a base parada, no servidor, em `/var/lib/rancher/k3s/storage/*_kamba-prod_postgres-data/18`:
      tira-se a pasta `docker` e muda-se o nome da `docker.antes-<hora>` para `docker`. `verificado`.
+   - **«ainda corre, ou nao fechou em condicoes»**: liga e volta a parar a base, para ela fechar bem. Se ela já não
+     arranca, muda à mão, na mesma pasta do servidor, o nome da `docker` para `docker.antes-<hora>`, e repete o passo d.
+     A mudança à mão com esse ficheiro lá é `não verificado`.
    - Uma base que ficou a meio não arranca: o `postgres` reinicia sem parar, com «could not restore file».
 
    Fora do cluster (`verificado` no ensaio), com a credencial de **leitura**:
@@ -349,3 +352,4 @@ saltar um traz a pessoa de volta.
 | 1.2 | 2026-12-28 | **KAM-564**: antes de arrancar sobre uma base reposta param-se as duas purgas (§0 e §3.3). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | 2026-12-29 | **KAM-576**: há um comando que repete os apagamentos feitos desde a cópia (anexo B), e o apagamento a pedido também se pára antes de arrancar (§0, §3.3, §3.4 e §4). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-29 | **KAM-575**: os comandos do restauro no cluster, ensaiados num descartável (§3.3): a base pára primeiro e a fila esvazia-se, a base que lá estava fica ao lado, e religa-se só o que estava ligado. O mesmo caminho para voltar a um instante (§3.4). | Equipa KAMBÁ (redigido por agente) |

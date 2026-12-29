@@ -21,6 +21,8 @@ copia-base   de 5 em 5 segundos            →  leva a fila ao destino, cifrada,
 - **A fila tem limite:** 8 GiB, ou 15% de disco livre. Acima disso os segmentos deitam-se fora, fica a marca
   `perdido`, e assim que o destino volta faz-se uma cópia incremental. Entre a perda e essa cópia não se
   consegue voltar a um instante. O alerta toca aos 5 minutos, muito antes.
+- **Depois de a base reiniciar**, o `archive_timeout` só conta a partir do primeiro *checkpoint*, até 5 minutos depois.
+  O `copia-base` fecha o segmento ele próprio, aos 90 s sem arquivo.
 - **Depois de um restauro** a base escreve noutra linha temporal. O processo dá por isso, manda a história da
   linha para o destino e faz logo uma cópia completa.
 - **Um restauro que não chega ao último segmento guardado falha**, mesmo que a base abra: para o PostgreSQL, um
