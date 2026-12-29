@@ -938,7 +938,9 @@ class TestDowngradeDa0003(unittest.TestCase):
         # `payment_account_changes`: o que o painel mostra dos dados bancarios.
         # **(22, 82, 8) e nao (22, 81, 8) desde o KAM-545.** O numero novo cifrado de uma troca.
         # **(22, 88, 8) e nao (22, 82, 8) desde o KAM-556.** Seis colunas do pedido do dono sem o telemovel.
-        self.assertEqual(em_head["identidade"], (True, 22, 88, 8))
+        # **(22, 93, 8) e nao (22, 88, 8) desde o KAM-577.** Cinco colunas do registo de uma loja: as tres cifradas, que
+        # passa para a chave actual, e as duas que dizem de quem sao.
+        self.assertEqual(em_head["identidade"], (True, 22, 93, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.

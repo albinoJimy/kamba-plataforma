@@ -21,7 +21,7 @@ OBRIGATORIOS = (
     "duas trocas da chave de pesquisa: cada contacto continua a ser encontrado, só com a chave nova",
     "uma loja por aprovar também passa: a lista não é só a das lojas que já nasceram",
     "com o papel errado recusa, em vez de ler zero e dizer que acabou",
-    "o kamba_app só mexe na loja do contexto",
+    "quem passa o registo só mexe na loja do contexto",
     "o comando: a lista das lojas sai de um processo e entra no outro, e nenhum valor aparece",
 )
 

@@ -150,7 +150,7 @@ async function correr(argumentos: readonly string[], entrada = ""): Promise<{ co
       PATH: process.env["PATH"] ?? "", ...env,
       KAMBA_LOTE_DB_URL: url("kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"),
       KAMBA_LOTE_IDENTITY_DB_URL: url("kamba_identity", "KAMBA_SECRET_DB_IDENTITY_PASSWORD"),
-      ONBOARDING_APP_DB_URL: url("kamba_app", "KAMBA_SECRET_DB_APP_PASSWORD"),
+      ONBOARDING_IDENTITY_DB_URL: url("kamba_identity", "KAMBA_SECRET_DB_IDENTITY_PASSWORD"),
     },
   });
   let [lido, erros] = ["", ""];
@@ -173,7 +173,7 @@ function portas(...lojas: readonly Loja[]): Portas {
       return sql === SQL_LOJAS ? { ...r, rows: r.rows.filter((l) => lojas.some((x) => x.tenant === l.id)) } : r;
     },
   };
-  const por: Record<string, unknown> = { KAMBA_LOTE_DB_URL: doLote, KAMBA_LOTE_IDENTITY_DB_URL: id, ONBOARDING_IDENTITY_DB_URL: id, ONBOARDING_APP_DB_URL: app };
+  const por: Record<string, unknown> = { KAMBA_LOTE_DB_URL: doLote, KAMBA_LOTE_IDENTITY_DB_URL: id, ONBOARDING_IDENTITY_DB_URL: id };
   return { env, ligar: async (v) => por[v] as never, entrada: async () => lista(...lojas) };
 }
 
@@ -347,18 +347,21 @@ describe("KAM-577", () => {
     await assert.rejects(passarContactosDoDono({ sql: app, cofre }), /kamba_batch/);
     const trocadas: Portas = { ...portas(), ligar: async () => app as never };
     await assert.rejects(passar("kek_contact_dek", trocadas, false), /papel_errado/);
-    const doLote: Portas = { ...portas(await loja(1)), ligar: async () => batch as never };
-    await assert.rejects(passar("kek_telefone_do_caso", doLote, false), /papel_errado/);
+    const a = await loja(1);
+    for (const outro of [batch, app]) {
+      const errada: Portas = { ...portas(a), ligar: async () => outro as never };
+      for (const chave of ["kek_telefone_do_caso", "kek_dados_do_caso"] as const) await assert.rejects(passar(chave, errada, false), /papel_errado/);
+    }
   });
 
-  it("o kamba_app só mexe na loja do contexto", async () => {
+  it("quem passa o registo só mexe na loja do contexto", async () => {
     const [a, b] = [await loja(1), await loja(1)];
     rodar("z1");
-    const semContexto = await app.query("UPDATE platform.onboarding_case SET phone_enc = phone_enc WHERE id = $1 RETURNING id", [b.caso]).catch(() => ({ rows: [] }));
+    const semContexto = await id.query("UPDATE platform.onboarding_case SET phone_enc = phone_enc WHERE id = $1 RETURNING id", [b.caso]).catch(() => ({ rows: [] }));
     assert.equal(semContexto.rows.length, 0);
     const anel = await lerAnelDoTelefone(cofre);
-    assert.equal((await passarTelefonesDoCaso({ sql: app, tenantId: a.tenant, anel })).passadas, 2);
-    assert.equal((await passarTelefonesDoCaso({ sql: app, tenantId: b.tenant, anel, soContar: true })).porPassar, 2);
+    assert.equal((await passarTelefonesDoCaso({ sql: id, tenantId: a.tenant, anel })).passadas, 2);
+    assert.equal((await passarTelefonesDoCaso({ sql: id, tenantId: b.tenant, anel, soContar: true })).porPassar, 2);
   });
 
   it("o comando: a lista das lojas sai de um processo e entra no outro, e nenhum valor aparece", async () => {
