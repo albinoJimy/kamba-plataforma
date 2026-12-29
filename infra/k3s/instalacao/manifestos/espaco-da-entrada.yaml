@@ -1,0 +1,13 @@
+# O espaco so da entrada (KAM-581): a rota e o certificado, e mais nada. E o unico cujos
+# Secrets o Traefik le.
+#
+# Num ficheiro so dele: o k3s apaga do cluster o que sai de um ficheiro que ja aplicou, e
+# um espaco leva consigo o que tem dentro. Aqui, nem uma versao anterior do
+# `entrada.yaml` nem uma posterior o levam.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kamba-entrada
+  labels:
+    # O unico Pod que aqui corre e o do desafio, que cabe nisto.
+    pod-security.kubernetes.io/enforce: restricted
