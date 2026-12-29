@@ -18,7 +18,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -154,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
+    jornada.argumentos(r)
+    r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
     jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
@@ -310,6 +312,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
+        if opcoes.comando == "purga-das-conversas":
+            return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":
             return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":

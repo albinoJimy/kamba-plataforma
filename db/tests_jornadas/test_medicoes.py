@@ -56,6 +56,7 @@ SO_EM_STAGING = {
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
+    "purga_das_conversas": "corre a tarefa diaria num Pod e a purga do Chatwoot, que esta pilha nao tem; o SQL e a tarefa correm em `tests.test_retencao_bd`",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
     "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "numero_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_numero_da_loja`",
