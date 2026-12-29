@@ -241,7 +241,7 @@ def verificador_scram(senha: str, sal: bytes | None = None) -> str:
 
 def _revogar_pertencas(cursor, feito: list[str]) -> None:
     """Nenhum dos papeis pertence a outro papel, nem tem membros, alem das
-    `PERTENCAS`; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
+    `PERTENCAS` e a do papel da copia; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
     tambem, para o `_repor_pertencas` a conceder de novo."""
     papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]
     cursor.execute(
@@ -252,7 +252,7 @@ def _revogar_pertencas(cursor, feito: list[str]) -> None:
         (papeis, papeis),
     )
     for grupo, membro, admin, herda, assume in cursor.fetchall():
-        if (grupo, membro) in PERTENCAS and (admin, herda, assume) == (False, True, False):
+        if (grupo, membro) in (*PERTENCAS, (GRUPO_DA_COPIA, PAPEL_DA_COPIA)) and (admin, herda, assume) == (False, True, False):
             continue
         _executar_formatado(cursor, "REVOKE %I FROM %I", grupo, membro)
         feito.append(f"pertenca revogada: {membro} deixou de pertencer a {grupo}")
@@ -267,7 +267,7 @@ def _repor_pertencas(cursor, feito: list[str]) -> None:
 
 
 def _papel_da_copia(cursor, base: str, senha: str, feito: list[str]) -> None:
-    """O papel `kamba_copia` (KAM-575). Corre depois do `_revogar_pertencas`, que lhe tirava o grupo."""
+    """O papel `kamba_copia` (KAM-575). O `_revogar_pertencas` deixa-lhe o grupo, se as opcoes forem estas."""
     papel = PAPEL_DA_COPIA
     cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (papel,))
     verbo = "CREATE" if cursor.fetchone() is None else "ALTER"
