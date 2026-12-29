@@ -634,6 +634,31 @@ registar_caso(
     origens=("corpo", "cabecalhos"),
 )
 
+# ------------------------------------------- a copia da base (KAM-575)
+
+#: A sonda e as metricas do `copia-base`: idades e tamanhos do servidor inteiro, sem tenant.
+SONDAS_DA_COPIA = (
+    "rota:py-core:kamba_core/backup/__main__:_servir:GET:/healthz",
+    "rota:py-core:kamba_core/backup/__main__:_servir:GET:/metrics",
+)
+
+
+def _conduzir_sondas_da_copia(ctx) -> list[str]:  # noqa: ANN001
+    from ._registo_pg import atacar_as_da_copia  # noqa: PLC0415
+
+    return atacar_as_da_copia(ctx)
+
+
+registar_caso(
+    id="X-01/copia-base/sondas",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=SONDAS_DA_COPIA,
+    fn=_conduzir_sondas_da_copia,
+    precisa="postgres",
+    origens=("corpo", "cabecalhos"),
+)
+
 registar_caso(
     id="X-01/ts/sondas",
     bateria="X-01",

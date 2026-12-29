@@ -124,7 +124,7 @@ def medir(pilha: preparar_prod.PilhaDeProd, env: dict[str, str], espera: int) ->
         "sem_o_papel": "password authentication failed" in sem.stdout + sem.stderr,
     }
 
-    relatorio["migracoes"] = [passo.bootstrap(pilha).count("\n") + 1, passo.alembic(pilha).count("\n") + 1]
+    relatorio["migracoes"] = [passo.bootstrap_de_prod(pilha).count("\n") + 1, passo.alembic(pilha).count("\n") + 1]
     voltas = []
     for _ in range(2):
         r = pilha.correr([sys.executable, str(RAIZ / "db/preparar_prod.py"), "--projecto", PROJECTO], tempo=3600)

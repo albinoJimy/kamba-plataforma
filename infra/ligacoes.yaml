@@ -29,6 +29,13 @@ servicos:
     - nome: o conjunto do Sidekiq
       maximo: 10
       porque: o SIDEKIQ_CONCURRENCY por omissao, lido no config/database.yml da imagem v4.18.0
+  copia-base:
+    - nome: a batida, uma por minuto
+      maximo: 1
+      porque: um psql de cada vez, no kamba_core/backup/copia.py
+    - nome: o pgBackRest
+      maximo: 2
+      porque: uma ligacao por copia e outra ao criar a stanza, e nunca duas copias ao mesmo tempo
   litellm:
     - nome: o conjunto do Prisma
       maximo: 10

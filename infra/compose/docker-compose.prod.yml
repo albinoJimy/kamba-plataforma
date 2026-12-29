@@ -2025,6 +2025,14 @@ services:
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
       - max_connections=460
+      # KAM-575: o arquivo continuo, igual ao `infra/backup/postgres-arquivo.conf`. O comando so pousa o
+      # segmento em `/arquivo`, de onde o `copia-base` o leva; sem destino escolhido devolve logo.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=/etc/kamba/entregar-ao-pgbackrest.sh --stanza=kamba archive-push %p
     volumes:
       # O ponto de montagem e `/var/lib/postgresql` e **nao**
       # `/var/lib/postgresql/data`: as imagens do PostgreSQL 18+ guardam os
@@ -2040,6 +2048,8 @@ services:
       # registo-pg` num volume que ainda nao existe da-lhe o dono da imagem do
       # AGR, e o servidor deixa de conseguir escrever nele.
       - postgres-log:/var/log/postgresql
+      - postgres-arquivo:/arquivo
+      - ../backup/entregar-ao-pgbackrest.sh:/etc/kamba/entregar-ao-pgbackrest.sh:ro
       - *lancador
       - type: bind
         source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/postgres.env
@@ -2369,6 +2379,75 @@ services:
       postgres:
         condition: service_healthy
 
+  # KAM-575: tira a base do servidor. Leva os segmentos que o `postgres` pousa em `postgres-arquivo`, faz as
+  # copias e, uma vez por mes, repoe a ultima em `postgres-descartavel` e confere-a. Um contentor a parte: nada
+  # do que falhe aqui para a base. **Sem `KAMBA_COPIA_ENDPOINT` nada sai**, e os alertas dizem que nao ha copia.
+  # Ligar o destino e por o endereco aqui, no `infra/egress/copia-base.yaml` e no `proxy-saida`.
+  copia-base:
+    <<: *endurecido
+    # O dono dos ficheiros da base (uid 999): e ele que os le e que arranca o servidor do ensaio.
+    user: "999:999"
+    build:
+      context: ../..
+      dockerfile: infra/backup/Dockerfile
+    command: ["python", "-m", "kamba_core.backup"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      HOST: 0.0.0.0
+      COPIA_BASE_PORT: "8226"
+      HTTPS_PROXY: http://proxy-saida:3128
+      KAMBA_ENV: prod
+      # Sem `KAMBA_DATA_CLASS`: em `prod` a copia trata tudo como dados reais, e sem a referencia da APD recusa.
+      KAMBA_COPIA_ENDPOINT: ${KAMBA_COPIA_ENDPOINT:-}
+      KAMBA_COPIA_BUCKET: ${KAMBA_COPIA_BUCKET:-}
+      KAMBA_COPIA_REGIAO: ${KAMBA_COPIA_REGIAO:-}
+      KAMBA_COPIA_APD_REF: ${KAMBA_COPIA_APD_REF:-}
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_NAME: ${POSTGRES_DB:-kamba_platform}
+      POSTGRES_USER: ${POSTGRES_USER:?do cofre (KAM-010)}
+    x-segredos:
+      KAMBA_SECRET_DB_COPIA_PASSWORD: ${KAMBA_SECRET_DB_COPIA_PASSWORD:?o cofre entrega a senha do kamba_copia}
+      KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE: ${KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE:-}
+      KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita: ${KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita:-}
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh"]
+    volumes:
+      - postgres-data:/var/lib/postgresql:ro
+      - postgres-arquivo:/arquivo
+      - postgres-descartavel:/descartavel
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/copia-base.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
+    # `data` pela base, `app` pelo `proxy-saida`, `ops` pelo Prometheus.
+    networks:
+      - app
+      - data
+      - ops
+    # Medido no `docs/evidencia/KAM-575.md`: o pico e o servidor do ensaio mensal.
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          { printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 &&
+          head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/8226 |
+          grep -q '^HTTP/1.0 200'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   prometheus:
     # Prometheus 3.7.3 (Apache-2.0). Verificado por execucao a 2026-11-03:
     # `prometheus --version` dentro desta imagem deu `version 3.7.3`.
@@ -2429,6 +2508,7 @@ services:
       # compose.
       - ./prometheus/regras:/etc/prometheus/regras:ro
       - ./prometheus/alvos/entrada.yml:/etc/prometheus/alvos/entrada.yml:ro
+      - ./prometheus/alvos/copia.yml:/etc/prometheus/alvos/copia.yml:ro
       - prometheus-data:/prometheus
     # KAM-522: so para a sonda da entrada publica.
     environment:
@@ -2578,6 +2658,9 @@ volumes:
   postgres-data:
   # KAM-225: o registo do servidor, em `jsonlog`. 24 h de retencao, pela rotacao.
   postgres-log:
+  # KAM-575: os segmentos a espera de sair, e a base que o ensaio mensal repoe e deita fora.
+  postgres-arquivo:
+  postgres-descartavel:
   queue-data:
   seaweedfs-data:
   prometheus-data:

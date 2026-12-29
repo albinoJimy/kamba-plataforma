@@ -1001,33 +1001,23 @@ metricas:
     ajuda: Segundos desde a ultima modificacao do ficheiro jsonlog mais recente do PostgreSQL.
     etiquetas: []
 
-  # ------------------------------------------------- backup (KAM-079)
+  # ------------------------------------------------- backup (KAM-079, KAM-575)
   #
-  # **As quatro tem `exposta_por` vazio, e e a declaracao que importa.** A
-  # promessa escrita no topo deste ficheiro — «nenhuma regra de alerta pode
-  # citar uma metrica que ninguem expoe» — e imposta pela regra
-  # `metrica_sem_produtor` do `tools/obs_lint`, e e ela que faz destas quatro
-  # linhas uma declaracao verificada e nao prosa: escrever a regra de alerta do
-  # WAL hoje poe o *lint* vermelho.
-  #
-  # Estao aqui, e nao so no modulo, porque este ficheiro e onde se le o que
-  # existe e quem o serve. Entram no `exposta_por` com o processo que as
-  # produzir, que depende do `repo1` (D1/KAM-105).
-  #
-  # Nenhuma leva etiqueta de `tenant` nem de destino: um backup e do **cluster**
-  # e nao de um tenant, e o nome do `repo1` e um FQDN — a localizacao do
-  # repositorio de backup num painel que muita gente le.
+  # Serve-as o `copia-base`. As idades sao infinitas enquanto o facto nunca aconteceu. Nenhuma leva etiqueta
+  # de `tenant` nem de destino: a copia e do servidor inteiro, e o destino e um endereco.
   - nome: backup_wal_idade_segundos
     tipo: gauge
     fonte: libs/py-core/src/kamba_core/backup/metricas.py
-    exposta_por: []
-    ajuda: Idade do ultimo segmento de WAL arquivado, em segundos.
+    exposta_por:
+      - copia-base
+    ajuda: Idade do ultimo segmento de WAL arquivado, ou da perda por saldar, em segundos.
     etiquetas: []
 
   - nome: backup_restauro_desfecho_total
     tipo: counter
     fonte: libs/py-core/src/kamba_core/backup/metricas.py
-    exposta_por: []
+    exposta_por:
+      - copia-base
     ajuda: Restauros mensais por desfecho.
     etiquetas:
       # Dominio fechado em tres, que e o que o `OBS-I` permite. O
@@ -1045,15 +1035,49 @@ metricas:
   - nome: backup_restauro_duracao_segundos
     tipo: gauge
     fonte: libs/py-core/src/kamba_core/backup/metricas.py
-    exposta_por: []
+    exposta_por:
+      - copia-base
     ajuda: Duracao do ultimo restauro completo medido, em segundos.
     etiquetas: []
 
   - nome: backup_restauro_debito_mbps
     tipo: gauge
     fonte: libs/py-core/src/kamba_core/backup/metricas.py
-    exposta_por: []
+    exposta_por:
+      - copia-base
     ajuda: Debito efectivo do ultimo restauro, em megabits por segundo.
+    etiquetas: []
+
+  - nome: backup_fila_octetos
+    tipo: gauge
+    fonte: libs/py-core/src/kamba_core/backup/metricas.py
+    exposta_por:
+      - copia-base
+    ajuda: Octetos de WAL a espera de ir para o destino.
+    etiquetas: []
+
+  - nome: backup_copia_idade_segundos
+    tipo: gauge
+    fonte: libs/py-core/src/kamba_core/backup/metricas.py
+    exposta_por:
+      - copia-base
+    ajuda: Idade da ultima copia da base, completa ou diferencial, em segundos.
+    etiquetas: []
+
+  - nome: backup_completa_idade_segundos
+    tipo: gauge
+    fonte: libs/py-core/src/kamba_core/backup/metricas.py
+    exposta_por:
+      - copia-base
+    ajuda: Idade da ultima copia completa da base, em segundos.
+    etiquetas: []
+
+  - nome: backup_restauro_idade_segundos
+    tipo: gauge
+    fonte: libs/py-core/src/kamba_core/backup/metricas.py
+    exposta_por:
+      - copia-base
+    ajuda: Idade do ultimo restauro conferido, em segundos.
     etiquetas: []
 
   # ------------------------------------------- sinteticas do Prometheus
@@ -1525,17 +1549,11 @@ series_do_criterio_2:
       arranque: continua sem processo que a sirva, de proposito.
 
   - serie: idade do WAL
-    estado: declarada_nao_exposta
+    estado: exposta
     metricas:
       - backup_wal_idade_segundos
     nota: >-
-      **Mudou de `inexistente` com o KAM-079, e o que falta mudou com ela.** A
-      metrica existe em `libs/py-core/src/kamba_core/backup/metricas.py`, com o
-      limite de 300 s, a severidade P1 e o RB-K08 fixados em dado no
-      `infra/backup/cobertura.yaml`. **Nenhum processo a serve**, e a razao e a
-      mesma por tres niveis: servi-la exige o pgBackRest a correr, que exige um
-      `repo1` alcancavel, que exige a **D1/KAM-105** decidida. Nao se escreve a
-      regra de alerta por isso — ver `regras_por_escrever`.
+      Serve-a o `copia-base` desde o KAM-575. Sem destino escolhido vale infinito, e o alerta toca: nao ha copia.
 
   - serie: memoria e CPU por servico
     estado: inexistente
@@ -1548,8 +1566,8 @@ series_do_criterio_2:
 
 # ------------------------------------------------- regras que faltam escrever
 #
-# Seis das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
-# DLQ de `payment.*` escreveu-a o KAM-465, e a dos callbacks o KAM-463), e a
+# Quatro das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
+# DLQ de `payment.*` escreveu-a o KAM-465, a dos callbacks o KAM-463, e as duas da copia o KAM-575), e a
 # razao e sempre a mesma: nao ha metrica que o processo sirva.
 #
 # **Nao se escrevem como YAML inerte de proposito.** Uma regra sobre uma serie
@@ -1563,31 +1581,6 @@ series_do_criterio_2:
 regras_por_escrever:
   # As duas do KAM-060 sairam daqui com o KAM-533: o motor corre com hora, e as regras `pagamento_anomalia_grave` e
   # `pagamento_anomalia_por_ver` leem o que ninguem viu. Um orfao toca logo, e nao ao fim de 24 h.
-  # As duas do backup mudaram com o KAM-079, e o que mudou foi **o que falta**.
-  # Antes faltava a metrica; hoje ela existe e falta o processo que a sirva.
-  # Nao e uma distincao de forma: a metrica era trabalho deste repositorio, e o
-  # processo que a serve depende de uma decisao que nao e de engenharia.
-  - alerta: WAL (ultimo arquivo > 5 min)
-    severidade: P1
-    runbook: RB-K08
-    falta: >-
-      ha `backup_wal_idade_segundos` declarada (KAM-079) e **nenhum processo a
-      serve**: servi-la exige o pgBackRest a correr, que exige um `repo1`
-      alcancavel. O limite (300 s), a severidade e o runbook estao fixados em
-      `infra/backup/cobertura.yaml` e o `tools/backup_lint` confronta-os com
-      esta entrada
-    credor: KAM-079
-
-  - alerta: restauro mensal falhado
-    severidade: P2
-    runbook: RB-K08
-    falta: >-
-      ha `backup_restauro_desfecho_total{desfecho}` declarada (KAM-079) e
-      nenhum processo a serve; e **nao ha agendador** no repositorio (medido:
-      sem `cron`, `repeat:` nem `delay:`), pelo que nao ha *job* mensal que
-      produza o desfecho. O predicado `restauro_devido` existe e e chamavel
-    credor: KAM-079 (a metrica e o predicado); KAM-071/KAM-078 (o agendador)
-
   - alerta: free tier (80% P3, 100% P2)
     severidade: P2/P3
     runbook: RB-K05

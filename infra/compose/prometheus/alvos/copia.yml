@@ -1,0 +1,5 @@
+# O alvo da copia da base (KAM-575). So o compose de producao monta este ficheiro: em `staging` nao ha copia
+# (ADR-L013, linha (g)), e la um alvo fixo dava um `alvo_em_baixo` P1 que nunca se calava.
+#
+# Fixo, e nao pelo DNS, pela razao do `registo_pg`: um processo morto tem de dar `up` a 0.
+- targets: ["copia-base:8226"]

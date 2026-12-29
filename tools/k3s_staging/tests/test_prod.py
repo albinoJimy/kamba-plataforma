@@ -11,16 +11,22 @@ import copy
 import dataclasses
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from compose_prod import segredos
-from k3s_staging import fonte, gerar, jobs, lint, valores
+from k3s_staging import aplicar, fonte, gerar, jobs, lint, valores
 from k3s_staging.ambiente import AMBIENTES, PROD, RELEITURA_PARADA_EM, STAGING, _medida
 from kamba_yaml import load_file
 
 RAIZ = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(RAIZ / "infra/backup"), str(RAIZ / "libs/py-core/src")]
+import repor_no_cluster  # noqa: E402
+from kamba_core.backup.repositorio import PASTA_DA_BASE  # noqa: E402
+
 SERVICOS = fonte.ler(RAIZ, PROD)
 OBJECTOS = lint.ler(RAIZ, PROD)
 CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ, amb=PROD))
@@ -66,6 +72,41 @@ class TestOTodo(unittest.TestCase):
 
         achados = [t for t in textos(OBJECTOS) if re.search("staging|sandbox", t.replace("python -m k3s_staging", ""))]
         self.assertEqual(achados, [])
+
+    def test_o_pod_que_repoe_a_base_sai_do_copia_base(self):
+        """KAM-575: escreve no volume da base, corre uma vez, e nao espera pela base que falta."""
+        d = copy.deepcopy(lint.implantacoes(OBJECTOS)["copia-base"])
+        with self.assertRaisesRegex(SystemExit, "ainda corre"):
+            repor_no_cluster.pod(d, [])
+        d["spec"]["replicas"] = 0
+        p = repor_no_cluster.pod(d, ["--ate", "T"])
+        [c] = p["spec"]["containers"]
+        self.assertEqual(c["command"] + c["args"], [
+            "/bin/sh", "/run/kamba/lancador.sh", "python", "repor.py", "--para", PASTA_DA_BASE, "--ate", "T"])
+        self.assertNotIn("initContainers", p["spec"])
+        self.assertEqual(p["spec"]["restartPolicy"], "Never")
+        montagens = {x["mountPath"]: x.get("readOnly", False) for x in c["volumeMounts"]}
+        self.assertEqual((montagens["/var/lib/postgresql"], montagens["/run/kamba"]), (False, True))
+        [base] = [v for v in p["spec"]["volumes"] if v["name"] == "postgres-data"]
+        self.assertEqual(base["persistentVolumeClaim"], {"claimName": "postgres-data"})
+        self.assertEqual(p["metadata"]["labels"]["kamba/rede-app"], "sim")
+
+    def test_o_passo_da_base_cria_o_papel_da_copia(self):
+        """KAM-575: sem a senha no passo, o `bootstrap` nao cria o `kamba_copia` e a base nunca se copia."""
+        passo = aplicar.preparar_staging(RAIZ)
+        pilha = mock.Mock()
+        passo.PASSOS_DE_PROD["bootstrap"](pilha)
+        nome = "KAMBA_SECRET_" + "DB_COPIA_PASSWORD"
+        self.assertIn(nome, pilha.na_base.call_args.args[0])
+        self.assertIn(nome, CLASSIFICACAO.obrigatorios)
+
+    def test_o_ficheiro_que_a_base_corre_e_executavel(self):
+        """KAM-575: um ConfigMap da 0644, e o `archive_command` falhava em todos os segmentos."""
+        espec = lint.implantacoes(OBJECTOS)["postgres"]["spec"]["template"]["spec"]
+        [montagem] = [m for c in espec["containers"] for m in c["volumeMounts"]
+                      if m["mountPath"] == "/etc/kamba/entregar-ao-pgbackrest.sh"]
+        [volume] = [v for v in espec["volumes"] if v["name"] == montagem["name"]]
+        self.assertEqual(volume["configMap"].get("defaultMode"), 0o555)
 
     def test_canarios(self):
         def mexer(mudanca) -> list[str]:

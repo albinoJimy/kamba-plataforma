@@ -21,7 +21,7 @@ const { corrigir } = await import(raiz + '/services/worker-canal/src/corrigir_te
 const { identidadeDaEntrada } = await import(raiz + '/services/worker-canal/src/entrada.ts');
 const { createRequire } = await import('node:module');
 const pg = createRequire(raiz + '/services/worker-canal/src/entrada.ts')('pg');
-const ligar = async (url) => { const c = new pg.Client({ connectionString: url }); await c.connect(); return c; };
+const ligar = async (url) => { const c = new pg.Client(url.startsWith('{') ? JSON.parse(url) : { connectionString: url }); await c.connect(); return c; };
 const app = await ligar(process.env.APP), cofre = await ligar(process.env.COFRE);
 const identidade = await identidadeDaEntrada(process.env);
 await identidade.registarPrimeiraChave(cofre);
@@ -76,13 +76,16 @@ class TestCorrigirTelefone(ComBase):
 
     def correr(self, *passos: dict) -> list:
         node._ligar_modulos(("node_modules", "packages/core-ts/node_modules", "services/worker-canal/node_modules"))
-        admin = f"postgres://{os.environ['POSTGRES_USER']}:{os.environ['POSTGRES_PASSWORD']}@{os.environ.get('KAMBA_DB_HOST', '127.0.0.1')}:{os.environ['KAMBA_DB_PORT']}/{os.environ['KAMBA_DB_NAME']}"
+        admin = {
+            "host": os.environ.get("KAMBA_DB_HOST", "127.0.0.1"), "port": int(os.environ["KAMBA_DB_PORT"]),
+            "user": os.environ["POSTGRES_USER"], "password": os.environ["POSTGRES_PASSWORD"], "database": os.environ["KAMBA_DB_NAME"],
+        }
         feito = subprocess.run(
             ["node", "--input-type=module", "-e", GUIAO],
             cwd=node.RAIZ / "packages" / "core-ts",
             env={
                 "PATH": os.environ["PATH"], "KAMBA_ENV": "dev", **node.chaves_de_identidade(),
-                "APP": node.url_da_base("app"), "COFRE": node.url_da_base("identity"), "ADMIN": admin,
+                "APP": node.url_da_base("app"), "COFRE": node.url_da_base("identity"), "ADMIN": json.dumps(admin),
                 "OPCOES": json.dumps({"loja": self.loja, "passos": passos}),
             },
             capture_output=True, text=True, timeout=120,

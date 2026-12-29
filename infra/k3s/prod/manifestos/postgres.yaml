@@ -26,6 +26,17 @@ items:
         requests:
           storage: "2Gi"
   - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "postgres-arquivo"
+      namespace: "kamba-prod"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "10Gi"
+  - apiVersion: "v1"
     kind: "ConfigMap"
     metadata:
       name: "postgres-segredos"
@@ -101,6 +112,12 @@ items:
                 - "reserved_connections=2"
                 - "-c"
                 - "max_connections=460"
+                - "-c"
+                - "archive_mode=on"
+                - "-c"
+                - "archive_timeout=60"
+                - "-c"
+                - "archive_command=/etc/kamba/entregar-ao-pgbackrest.sh --stanza=kamba archive-push %p"
               env:
                 - name: "POSTGRES_HOST_AUTH_METHOD"
                   value: "scram-sha-256"
@@ -144,9 +161,15 @@ items:
                   name: "postgres-data"
                 - mountPath: "/var/log/postgresql"
                   name: "postgres-log"
+                - mountPath: "/arquivo"
+                  name: "postgres-arquivo"
                 - mountPath: "/docker-entrypoint-initdb.d"
                   name: "ficheiros-1"
                   readOnly: true
+                - mountPath: "/etc/kamba/entregar-ao-pgbackrest.sh"
+                  name: "ficheiros-4"
+                  readOnly: true
+                  subPath: "entregar-ao-pgbackrest.sh"
                 - mountPath: "/run/kamba"
                   name: "segredos"
                   readOnly: true
@@ -171,12 +194,22 @@ items:
             - name: "postgres-log"
               persistentVolumeClaim:
                 claimName: "postgres-log"
+            - name: "postgres-arquivo"
+              persistentVolumeClaim:
+                claimName: "postgres-arquivo"
             - configMap:
                 items:
                   - key: "1-01-bases-e-extensoes.sql"
                     path: "01-bases-e-extensoes.sql"
                 name: "postgres-ficheiros"
               name: "ficheiros-1"
+            - configMap:
+                items:
+                  - key: "4-entregar-ao-pgbackrest.sh"
+                    path: "entregar-ao-pgbackrest.sh"
+                name: "postgres-ficheiros"
+                defaultMode: 365
+              name: "ficheiros-4"
             - name: "segredos"
               projected:
                 defaultMode: 288

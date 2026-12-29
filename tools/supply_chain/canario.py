@@ -277,7 +277,8 @@ MUTACOES: tuple[Mutacao, ...] = (
     Mutacao(
         "compose-com-bom",
         "um compose de producao com BOM no inicio e `image: litellm:latest`",
-        frozenset({"imagem-sem-digest", "fs-so-de-leitura", "egress-em-falta"}),
+        # O `egress-orfao` e do `copia-base` (KAM-575), o primeiro servico que so este compose tem.
+        frozenset({"imagem-sem-digest", "fs-so-de-leitura", "egress-em-falta", "egress-orfao"}),
         lambda c: c.escrever(
             "infra/compose/docker-compose.prod.yml",
             "\ufeffservices:\n  llm:\n    image: litellm:latest\n",

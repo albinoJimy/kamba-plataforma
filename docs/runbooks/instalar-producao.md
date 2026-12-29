@@ -138,10 +138,13 @@ KAM-577.
   verdadeiros.
 - **Ninguém avisa se a criação das partições dos meses seguintes falhar.** Cada instalação cria-as outra vez, com dois meses de
   avanço.
-- As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro.
+- As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro. O `copia-base` instala-se com o
+  resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
+  novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
 
 ## 7. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Primeira versão, ensaiada num cluster descartável (KAM-574) | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | 2026-12-29 | O que o `copia-base` faz ao instalar, e a ordem num servidor que substitui outro (KAM-575) | Equipa KAMBÁ (redigido por agente) |

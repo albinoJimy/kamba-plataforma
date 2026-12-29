@@ -7500,6 +7500,19 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Os alertas | `apagamento_a_falhar`, `apagamento_parado`, `apagamento_atrasado`, `apagamentos_por_medir` | — | *proposta*, P2, com o `../docs/runbooks/apagamento-de-um-cliente.md` |
 | Correcção do telefone | `corrigir_telefone.ts`, no `worker-canal-entrada`; `Identidade.corrigirTelefone` | — | *proposta* (emenda 1.338). Muda a cifra e o `contacts.phone_hmac`, e tira os BSUID do número antigo. O pedido é um `dsar_requests` de tipo `rectificacao` (§3.50), que fecha com a linha `privacy.dsar_rectificado` |
 
+### 3.207 A cópia da base a correr (KAM-575)
+
+*Emenda 1.337, **proposta**.* Sem DDL. O processo está ensaiado contra um destino descartável, e não copia nada em produção até haver fornecedor (KAM-105) e referência da APD. O desenho está em `../infra/backup/README.md`, e a prova em `../docs/evidencia/KAM-575.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Processo da cópia | `copia-base` | — | *proposta*. No conjunto reduzido, fica no lugar que o pgBackRest tinha. Só em produção. Leva o arquivo contínuo, faz as cópias e ensaia o restauro de 30 em 30 dias |
+| Papel da cópia na base | `kamba_copia` | — | *proposta*. Criado pelo `db/bootstrap.py` se houver `KAMBA_SECRET_DB_COPIA_PASSWORD`. Começa e acaba uma cópia física, e não lê tabelas pelo SQL. **Não quer dizer que não alcance os dados:** o processo lê os ficheiros da base |
+| Fila do arquivo | «fila», a pasta `/arquivo/fila`; `backup_fila_octetos` | — | *proposta*. Até 8 GiB, ou até só sobrarem 15% de disco. Acima disso deita-se fora, fica a marca `perdido`, e segue-se uma cópia incremental |
+| Idades | `backup_copia_idade_segundos`, `backup_completa_idade_segundos`, `backup_restauro_idade_segundos` | — | *proposta*. Ao lado da `backup_wal_idade_segundos`, que com uma perda por saldar conta desde a perda. Infinita quando nunca aconteceu |
+| Destino da cópia | `KAMBA_COPIA_ENDPOINT`, `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO`, `KAMBA_COPIA_APD_REF` | — | *proposta*. Sem a primeira nada sai. Em `prod`, sem a última o processo recusa enviar, seja qual for o `KAMBA_DATA_CLASS` |
+| Credencial do destino | `KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita` e `__leitura` | — | *proposta*. Um valor só, `<id da chave>:<chave secreta>`. A de leitura é a do restauro noutro servidor |
+
 ### 3.208 A cópia dos dados que um cliente pede (KAM-576)
 
 *Emenda 1.338, **proposta**.* DDL na revisão `0204`: duas colunas em `platform.dsar_requests`. O pedido é o de tipo `exportacao` (§3.50). Prova e limites em `../docs/evidencia/KAM-576.md` §10.
@@ -7869,4 +7882,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.334 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: o pedido de apagamento de um cliente aplica-se nos seis sítios.** §3.206 nova. §3.105: a rota `/internal/delete-customer-details` só larga as observações, e o «sim» do cliente só regista o pedido. DDL na revisão `0203`. | Equipa KAMBÁ (redigido por agente) |
 | 1.335 | Dezembro 2026 | **Emenda (*proposta*), KAM-574: em produção os SMS são uma escolha escrita.** §3.120 ganha a `KAMBA_SMS_ENVIO`, e as notas da `KAMBA_AVISOS_POR_SMS` e da `KAMBA_SMS_PROVIDER` mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.336 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |
+| 1.337 | Dezembro 2026 | **Emenda (*proposta*), KAM-575: a cópia da base a correr.** §3.207 nova: o processo, o papel da base, a fila, as idades e o destino. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. §3.206: a correcção do telefone a pedido. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |

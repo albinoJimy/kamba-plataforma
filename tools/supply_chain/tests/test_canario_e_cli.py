@@ -95,7 +95,7 @@ class TestRepositorioReal(unittest.TestCase):
         # politica de privacidade, **so em *staging***.
         # KAM-328: mais cinco, o cosign, o crane e o kubectl da imagem do runner, e o
         # Trivy e o Grype do workflow de release; todas por apurar.
-        self.assertEqual(resumo["imagens"], 29)  # KAM-531: a 29.a e a do ClamAV
+        self.assertEqual(resumo["imagens"], 31)  # KAM-575: a 30.a compila o pgBackRest, a 31.a e a do Python do `copia-base`
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -106,7 +106,7 @@ class TestRepositorioReal(unittest.TestCase):
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
         # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 28)
+        self.assertEqual(resumo["cosign"]["por_apurar"], 30)  # KAM-575: as duas da imagem da copia
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -121,7 +121,7 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-278: de 8 para 9.** O `services/pay/Dockerfile`, o servico de
         # pagamentos, com a mesma base Node dos servicos.
         # KAM-328: o decimo e o `infra/release/Dockerfile`, o do runner.
-        self.assertEqual(resumo["dockerfiles"], 10)
+        self.assertEqual(resumo["dockerfiles"], 11)  # KAM-575: o `infra/backup/Dockerfile`
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -200,7 +200,7 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-527: de 84 para 85.** O `alertas-sms` (imagem do `onboarding-web`, os alertas
         # graves), **+1 so em *staging***.
         # **KAM-531: de 85 para 87.** O `conversor` (imagem do `agr`) e o `antivirus`, **+2 so em *staging***.
-        self.assertEqual(resumo["servicos"], 87)
+        self.assertEqual(resumo["servicos"], 88)  # KAM-575: o `copia-base`, so em producao
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -259,7 +259,7 @@ class TestRepositorioReal(unittest.TestCase):
         # KAM-515: o 41.o e o `gwy-canais` (`infra/egress/`), com a Graph API e o Doppler.
         # KAM-527: o 42.o e o `alertas-sms` (`infra/egress/`), com o fornecedor de SMS.
         # KAM-531: o 43.o e o `conversor`, com `destinos: []`, e o 44.o o `antivirus`.
-        self.assertEqual(resumo["servicos"], 44)
+        self.assertEqual(resumo["servicos"], 46)  # KAM-575: o `copia-base` e a imagem dele
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a

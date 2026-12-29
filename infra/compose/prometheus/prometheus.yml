@@ -222,6 +222,12 @@ scrape_configs:
     static_configs:
       - targets:
           - registo-pg:8225
+  # KAM-575: a copia da base, que so ha em producao. O alvo e fixo pela mesma razao, e vem de um ficheiro que so o
+  # compose de producao monta. Sem ele este `job` nao tem alvos, e nada toca.
+  - job_name: copia_base
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/alvos/copia.yml
   - job_name: onboarding_web
     dns_sd_configs:
       - names:
