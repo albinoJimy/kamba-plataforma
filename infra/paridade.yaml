@@ -186,6 +186,7 @@ funcoes:
       - carrinho
       - escolhas
       - definicoes
+      - comprovativos
     falta:
       - "codigo KAM-595"
   - id: revisao
@@ -916,7 +917,8 @@ diferencas:
     razao: >-
       KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: medido em `staging`; falta
       a ordem do fundador para produção, e que uma loja nova tenha conta para receber (KAM-595). A transferência só se
-      oferece com o IBAN escrito, na página que a função `comprovativos` liga; o numerário liga-se nas definições.
+      oferece com o IBAN escrito, na página que a função `comprovativos` liga, e por isso a pede; o numerário liga-se
+      nas definições.
     credor: KAM-400
   - eixo: variavel
     nomes:

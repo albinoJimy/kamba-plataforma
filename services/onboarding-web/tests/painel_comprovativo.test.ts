@@ -11,7 +11,7 @@ import { ClienteDoLote, LoteIndisponivelError } from "../src/guia_pelo_lote.ts";
 import { comprovativoDoLote, type LerComprovativo } from "../src/lote/comprovativo.ts";
 import { CABECALHO_DO_LOTE, CAMINHO_DO_COMPROVATIVO, criarAppInterna } from "../src/lote/interno.ts";
 import { parteDosComprovativos, type ComprovativoNaLista } from "../src/painel/comprovativos.ts";
-import { GUIAO_DA_CONTA, lerDados, type ContaBancariaDoPainel, type EstadoDaConta } from "../src/painel/conta_bancaria.ts";
+import { GUIAO_DA_CONTA, lerDados, type ContaBancariaDoPainel, type EstadoDaConta, type PorOndeRecebe } from "../src/painel/conta_bancaria.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "../src/painel/rotas.ts";
 import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria } from "../src/painel/sessao.ts";
@@ -30,15 +30,21 @@ const CONTA = { banco: "BFA", titular: "Loja da Ana, Lda.", iban: IBAN };
 const NA_LISTA: ComprovativoNaLista = { assetId: ASSET, estado: "armazenado", pdf: false, recebidoAt: "2026-12-25T08:30:00.000Z" };
 const PDF = Buffer.from("%PDF-1.4 x", "latin1");
 
+/** Uma loja nova: a conta manual existe, vazia. */
+const NADA: PorOndeRecebe = { manual: true, transferencia: false, facilitador: false, suspensa: false };
+
 interface Troca {
   lista?: () => Promise<readonly ComprovativoNaLista[]>;
   abrir?: LerComprovativo;
   estado?: EstadoDaConta;
   conta?: Partial<ContaBancariaDoPainel>;
   ligada?: boolean;
+  tem?: PorOndeRecebe;
+  definicoes?: Record<string, boolean>;
+  fase?: string;
 }
 
-function montar({ lista, abrir, estado, conta, ligada = true }: Troca = {}) {
+function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, transferencia: true }, definicoes, fase = "activo" }: Troca = {}) {
   const feito: unknown[][] = [];
   const revogacoes = new RevogacoesEmMemoria();
   const metricas = new MetricasDoPainel();
@@ -46,10 +52,12 @@ function montar({ lista, abrir, estado, conta, ligada = true }: Troca = {}) {
     ler: async () => estado ?? { actual: CONTA, pedido: null },
     pedir: async (...a) => (feito.push(["pedir", ...a]), { codigo: "7KQ4-M2XD" }),
     cancelar: async (...a) => (feito.push(["cancelar", ...a]), true),
+    porOndeRecebe: async () => tem,
     ...conta,
   };
   const app = rotasDoPainel({
-    comercio: { obterEncomenda: async () => ({ tipo: "ok", valor: { orderId: ORDEM, numeroPublico: "N0001", estado: "pendente_confirmacao" } }) },
+    comercio: { obterEncomenda: async () => ({ tipo: "ok", valor: { orderId: ORDEM, numeroPublico: "N0001", estado: "pendente_confirmacao" } }), listarEncomendas: async () => ({ tipo: "ok", valor: { itens: [], proximo: null } }) },
+    dia: { lerODia: async () => ({ tipo: "ok", valor: { dia: "2026-12-25", contagens: { encomendas: 0, pagas: 0, porPagar: 0, emPreparacao: null }, fila: [], haMais: false } }) },
     pagamento: { confirmar: async () => ({ tipo: "indisponivel" }) },
     ...(ligada
       ? {
@@ -63,7 +71,11 @@ function montar({ lista, abrir, estado, conta, ligada = true }: Troca = {}) {
           },
         }
       : {}),
-    casos: { porId: async () => ({ tenantId: TENANT, fase: "activo" }) },
+    ...(definicoes === undefined
+      ? {}
+      : { definicoes: { listarDefinicoes: async () => ({ tipo: "ok", valor: Object.entries(definicoes).map(([chave, valor]) => ({ chave, valor })) }) } }),
+    canal: { ler: async () => ({ estado: "ligado", restrito: false, avisos: [], aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, ownerChannelWa: null }) },
+    casos: { porId: async () => ({ tenantId: TENANT, fase }) },
     anelDaAssinatura: [CHAVE, null], revogacoes, metricas, relogio: () => AGORA,
   } as unknown as OpcoesDoPainel);
   const get = (caminho: string, cookie = COOKIE) => app.request(caminho, { headers: { cookie } });
@@ -252,4 +264,78 @@ test("KAM-402: o guião mostra o código, e a recusa em texto", async () => {
     assert.equal(elementos["novo"]?.hidden, !ok);
     assert.equal(saida.textContent, ok ? "A gravar..." : "Recusado.");
   }
+});
+
+const FAIXA = /data-receber="sem_meio"/;
+const DEFINICOES = {
+  "pagamento.transferencia": true, "pagamento.multicaixa_express": true,
+  "pagamento.numerario_loja": false, "pagamento.numerario_entrega": false,
+};
+
+test("KAM-595: a loja que não tem por onde receber lê-o no painel, e o que fazer antes e depois de abrir", async () => {
+  const canal = async (t: Troca) => (await montar({ definicoes: DEFINICOES, tem: NADA, ...t }).get("/painel/canal")).text();
+  const aberta = await canal({});
+  assert.match(aberta, FAIXA);
+  assert.match(aberta, /Escreva a <a href="\/painel\/conta-bancaria">conta bancária/);
+  assert.match(aberta, /pagamento em dinheiro nas <a href="\/painel\/definicoes">/);
+  const porAbrir = await canal({ fase: "aguarda_teste" });
+  assert.match(porAbrir, /A conta bancária escreve-se logo que a loja abrir/);
+  assert.doesNotMatch(porAbrir, /Escreva a <a/);
+  // Um meio que a plataforma não oferece não se propõe.
+  assert.doesNotMatch(await canal({ definicoes: { "pagamento.transferencia": true } }), /em dinheiro/);
+});
+
+test("KAM-595: com um meio a funcionar, ou sem se conseguir ler, a página não diz que falta", async () => {
+  const canal = async (t: Troca) => (await montar({ definicoes: DEFINICOES, tem: NADA, ...t }).get("/painel/canal")).text();
+  for (const t of [
+    { tem: { ...NADA, transferencia: true } },
+    { tem: { ...NADA, transferencia: true }, definicoes: {} },
+    { tem: { ...NADA, facilitador: true } },
+    { definicoes: { ...DEFINICOES, "pagamento.numerario_loja": true } },
+    { definicoes: { ...DEFINICOES, "pagamento.numerario_entrega": true } },
+    { conta: { porOndeRecebe: () => Promise.reject(new Error("em baixo")) } },
+    { ligada: false },
+  ] satisfies Troca[]) {
+    assert.doesNotMatch(await canal(t), FAIXA, JSON.stringify(t));
+  }
+  // Uma conta com o meio desligado pela loja não recebe.
+  const tudo = { ...NADA, transferencia: true, facilitador: true };
+  assert.match(await canal({ tem: tudo, definicoes: { "pagamento.transferencia": false, "pagamento.multicaixa_express": false } }), FAIXA);
+  // E uma que a plataforma não oferece também não: só há o dinheiro, e está desligado.
+  assert.match(await canal({ tem: tudo, definicoes: { "pagamento.numerario_loja": false } }), FAIXA);
+});
+
+test("KAM-595: quando o dono não o pode resolver sozinho, a página manda-o falar com a KAMBÁ", async () => {
+  const dinheiro = { ...DEFINICOES, "pagamento.numerario_loja": true };
+  const canal = async (t: Troca) => (await montar({ definicoes: dinheiro, ...t }).get("/painel/canal")).text();
+  for (const tem of [
+    { ...NADA, manual: false },
+    { ...NADA, transferencia: true, suspensa: true },
+  ]) {
+    const pagina = await canal({ tem });
+    assert.match(pagina, /não tem como receber pagamentos\. Fale com a KAMBÁ/, JSON.stringify(tem));
+    assert.doesNotMatch(pagina, /Escreva a <a|Pode ligar já/);
+  }
+  // Por abrir, a conta ainda pode estar a caminho: não se manda ninguém falar connosco.
+  const aCaminho = await canal({ tem: { ...NADA, manual: false }, fase: "aguarda_teste" });
+  assert.match(aCaminho, FAIXA);
+  assert.doesNotMatch(aCaminho, /Fale com a KAMBÁ/);
+});
+
+test("KAM-595: a faixa está nas três páginas por onde o dono entra", async () => {
+  for (const caminho of ["/painel/dia", "/painel/encomendas", "/painel/canal"]) {
+    const r = await montar({ definicoes: DEFINICOES, tem: NADA }).get(caminho);
+    assert.equal(r.status, 200, caminho);
+    assert.match(await r.text(), FAIXA, caminho);
+  }
+});
+
+test("KAM-595: antes de a loja abrir não se pede a conta, porque o código morria sem resposta", async () => {
+  const p = montar({ fase: "aguarda_teste", estado: { actual: null, pedido: null } });
+  const pagina = await (await p.get("/painel/conta-bancaria")).text();
+  assert.match(pagina, /depois de a loja abrir/);
+  assert.doesNotMatch(pagina, /name="iban"/);
+  const r = await p.gravar("", { banco: "BAI", titular: "Ana", iban: CONTA.iban });
+  assert.deepEqual([r.status, ((await r.json()) as { erro: string }).erro], [409, "por_abrir"]);
+  assert.deepEqual(p.feito, []);
 });

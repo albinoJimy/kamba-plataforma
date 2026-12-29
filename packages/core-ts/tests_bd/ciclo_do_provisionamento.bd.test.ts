@@ -257,6 +257,65 @@ describe("de um registo aprovado a uma loja, contra a base (KAM-530)", () => {
     assert.deepEqual([m.chatwoot.pedidos.length, m.llm.pedidos.length], [pedidosAoChatwoot, pedidosAoLlm]);
   });
 
+  it("KAM-595: a loja nasce com uma conta para receber, vazia e uma só, e sem sinal de mudança de conta", async () => {
+    const m = new Mundo();
+    const l = await registo();
+    const portas = await m.portas();
+    const contas = async () =>
+      (await admin.query(
+        "SELECT provider, estado, beneficiary_kind, iban, manual_instrucoes, liquidacao_destino FROM platform.payment_accounts WHERE tenant_id = $1 ORDER BY criado_at", [l.tenant],
+      )).rows;
+    const vazia = { provider: "manual", estado: "ativo", beneficiary_kind: "pme", iban: null, manual_instrucoes: null, liquidacao_destino: "conta_pme_fora_plataforma" };
+    sossegada(await doCodigo(portas).correr());
+    assert.deepEqual(await contas(), [vazia]);
+    // Uma loja criada antes disto ganha-a na volta seguinte, também com a criação de lojas desligada, e duas voltas dão uma.
+    await admin.query("DELETE FROM platform.payment_accounts WHERE tenant_id = $1", [l.tenant]);
+    (await Promise.all([doCodigo("desligado").correr(), doCodigo("desligado").correr()])).forEach(sossegada);
+    assert.deepEqual(await contas(), [vazia]);
+    const sinais = await admin.query("SELECT 1 FROM platform.ts_signal WHERE tenant_id = $1", [l.tenant]);
+    assert.equal(sinais.rows.length, 0);
+    // A página do dono já aceita o IBAN: sem a conta, a base respondia `sem_conta`.
+    const pedido = await comTenant(admin as never, l.tenant, () =>
+      admin.query("SELECT platform.conta_bancaria_pedir('Banco de Ensaio', 'Ana', 'AO06004400006729503010102', repeat('a', 64)) AS dito"));
+    assert.equal((pedido as { rows: { dito: string }[] }).rows[0]?.dito, "pedido");
+    await admin.query("DELETE FROM platform.payment_account_changes WHERE tenant_id = $1", [l.tenant]);
+    // Desfeita, deixa de receber, e a revogada não volta. Ganho o recurso, tem outra.
+    await admin.query("UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = $1", [l.caso]);
+    sossegada(await doCodigo(portas).correr());
+    assert.deepEqual((await contas()).map((c) => c.estado), ["revogado"]);
+    sossegada(await doCodigo(portas).correr());
+    assert.deepEqual((await contas()).map((c) => c.estado), ["revogado"]);
+    await admin.query("UPDATE platform.onboarding_case SET fase = 'aprovado' WHERE id = $1", [l.caso]);
+    sossegada(await doCodigo(portas).correr());
+    assert.deepEqual((await contas()).map((c) => c.estado), ["revogado", "ativo"]);
+  });
+
+  it("KAM-595: uma loja que já abriu, ou que a saga não criou, fica como está", async () => {
+    const m = new Mundo();
+    const l = await registo();
+    sossegada(await doCodigo(await m.portas()).correr());
+    const quantas = async () => (await admin.query("SELECT 1 FROM platform.payment_accounts WHERE tenant_id = $1", [l.tenant])).rows.length;
+    for (const antes of [
+      "UPDATE platform.tenants SET primeira_activacao_at = now() WHERE id = $1",
+      "UPDATE platform.tenants SET primeira_activacao_at = NULL, estado = 'suspenso' WHERE id = $1",
+    ]) {
+      await admin.query("DELETE FROM platform.payment_accounts WHERE tenant_id = $1", [l.tenant]);
+      await admin.query("SET session_replication_role = replica");
+      await admin.query(antes, [l.tenant]);
+      await admin.query("RESET session_replication_role");
+      sossegada(await doCodigo("desligado").correr());
+      assert.equal(await quantas(), 0, antes);
+    }
+    await admin.query("SET session_replication_role = replica");
+    await admin.query("UPDATE platform.tenants SET estado = 'onboarding' WHERE id = $1", [l.tenant]);
+    await admin.query("DELETE FROM platform.provisioning_step WHERE onboarding_id = $1", [l.caso]);
+    await admin.query("RESET session_replication_role");
+    sossegada(await doCodigo("desligado").correr());
+    assert.equal(await quantas(), 0, "sem o passo da saga");
+    // Arruma-se: sem os passos, os ensaios seguintes criavam-na outra vez.
+    await admin.query("UPDATE platform.onboarding_case SET fase = 'cancelado' WHERE id = $1", [l.caso]);
+  });
+
   it("KAM-530: dois processos ao mesmo tempo e duas lojas dão uma de cada, sem misturar nada", async () => {
     const m = new Mundo();
     const [a, b] = [await registo(), await registo()];

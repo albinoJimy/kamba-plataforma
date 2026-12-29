@@ -366,7 +366,8 @@ SQL_LOJA_COBRA_PELA_MANUAL: Final = (
     "AND (estado = 'suspenso' OR (NOT %s AND estado IN ('ativo', 'teste_sandbox_ok')))) "
     "AND EXISTS (SELECT 1 FROM platform.payment_accounts "
     "WHERE tenant_id = %s AND provider = 'manual' "
-    "AND estado IN ('ativo', 'teste_sandbox_ok')) "
+    # KAM-595: a conta de uma loja nova nasce vazia, e o `pay` nao cobra por ela uma transferencia.
+    "AND estado IN ('ativo', 'teste_sandbox_ok') AND (%s OR com_instrucoes)) "
     # Os dois tectos do `emitirManual` (KAM-318): sem nivel de confianca, acima
     # dele ou acima do M-2, o `pay` recusa e nao ha instrucoes a anunciar.
     "AND EXISTS (SELECT 1 FROM platform.trust_level "
@@ -814,16 +815,17 @@ def numerario_do_pedido(
 
 
 def cobra_pela_manual(
-    ligacao: Any, tenant_id: str, total_minor: int, escolhida: bool = False
+    ligacao: Any, tenant_id: str, total_minor: int, escolhida: bool = False, numerario: bool = False
 ) -> bool:
     """`True` se o `pay` vai emitir a cobranca manual desta encomenda (KAM-361).
 
     `escolhida`: o cliente escolheu um meio da conta manual (KAM-400), e a do facilitador nao ganha.
+    `numerario`: paga-se em dinheiro, e nao faltam instrucoes.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(
             SQL_LOJA_COBRA_PELA_MANUAL,
-            (tenant_id, escolhida, tenant_id, tenant_id, total_minor, total_minor, tenant_id),
+            (tenant_id, escolhida, tenant_id, numerario, tenant_id, total_minor, total_minor, tenant_id),
         )
         linha = cursor.fetchone()
     return bool(linha and linha[0])
@@ -1090,11 +1092,11 @@ class PortaDePagamentoManual:
         return entregues
 
     async def cobra_pela_manual(
-        self, tenant_id: str, total_minor: int, *, escolhida: bool = False
+        self, tenant_id: str, total_minor: int, *, escolhida: bool = False, numerario: bool = False
     ) -> bool:
         try:
             return await asyncio.to_thread(
-                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor, escolhida
+                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor, escolhida, numerario
             )
         except Exception:
             # O no cai na frase de sempre; sem isto a queda nao deixava rasto.

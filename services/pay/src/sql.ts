@@ -32,7 +32,7 @@ export const SQL_ENCOMENDA_A_COBRAR = `
  * índice único parcial da `0027`, pelo que há no máximo uma.
  */
 export const SQL_CONTA_DA_LOJA = `
-  SELECT id, credenciais_ref, entidade, pos_id, estado
+  SELECT id, credenciais_ref, entidade, pos_id, estado, com_instrucoes
     FROM platform.payment_accounts
    WHERE tenant_id = $1 AND provider = $2 AND estado = ANY($3::text[])
 `;

@@ -3146,6 +3146,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_identity", "payment_account_changes", "SELECT"): {"tenant_id", "iban", "prazo", "aplicado_at"},
     ("kamba_identity", "payment_accounts", "SELECT"): {
         "tenant_id", "provider", "estado", "banco", "titular", "iban",
+        # KAM-595 (0206): se a conta diz para onde transferir.
+        "com_instrucoes",
     },
     # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
     ("kamba_app", "saved_carts", "INSERT"): {
@@ -3409,6 +3411,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay_encomendas", "payment_accounts", "SELECT"): {
         "id", "tenant_id", "provider", "estado", "beneficiary_kind", "entidade",
         "pos_id", "credenciais_ref",
+        # KAM-595 (0206): se a conta diz para onde transferir, sem dizer para onde.
+        "com_instrucoes",
     },
     # A encomenda: so leitura, e so o que a emissao e o gatilho do tecto leem.
     ("kamba_pay_encomendas", "orders_mirror", "SELECT"): {

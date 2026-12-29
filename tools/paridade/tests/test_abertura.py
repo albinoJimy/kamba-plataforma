@@ -272,6 +272,7 @@ class ContraOCodigo(unittest.TestCase):
             ("gestao", "devolucoes", "a correcção depois de paga usa o caso do KAM-404"),
             ("preparacao", "devolucoes", "«Pedir reembolso» num artigo em falta (KAM-406)"),
             ("meios", "definicoes", "é lá que a loja liga o numerário (KAM-400)"),
+            ("meios", "comprovativos", "a página do IBAN é dessa flag, e sem IBAN não há transferência (KAM-402)"),
             ("saida", "preparacao", "só sai o que está pronto (KAM-408)"),
             ("menu", "incompletos", "retoma o pagamento a meio (KAM-383)"),
             ("avisos_fora_das_24h", "incompletos", "um dos treze avisos só existe com ela (KAM-553)"),

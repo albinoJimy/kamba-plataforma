@@ -120,6 +120,14 @@ export const METODO_DO_MEIO = {
 } as const satisfies Readonly<Record<string, pagamentos.Metodo>>;
 export type MeioDePagamento = keyof typeof METODO_DO_MEIO;
 
+/**
+ * A conta manual serve para este método? Uma loja nova tem-na vazia até o dono escrever o IBAN (KAM-595): cobrar uma
+ * transferência por ela deixava o cliente sem saber para onde pagar. O numerário não pede instruções.
+ */
+export function servePara(metodo: pagamentos.Metodo, conta: Readonly<Record<string, unknown>>): boolean {
+  return metodo === "cod" || conta["com_instrucoes"] === true;
+}
+
 /** O meio gravado na encomenda. Um valor que este serviço não conhece levanta: não se adivinha. */
 export function meioDaEncomenda(encomenda: Readonly<Record<string, unknown>>): MeioDePagamento | null {
   const meio = encomenda.meio_pagamento;
@@ -215,15 +223,17 @@ export async function emitirReferencia(
         : undefined;
     const meio = encomenda === undefined ? null : meioDaEncomenda(encomenda);
     const pelaManual = meio === null ? doFacilitador === undefined : METODO_DO_MEIO[meio] !== "referencia";
-    const contaManual =
+    const metodo = meio === null ? "manual" : METODO_DO_MEIO[meio];
+    const manual =
       pelaManual && suspensa === undefined
         ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, pagamentos.PROVIDER_MANUAL, estados])).rows[0]
         : undefined;
+    const contaManual = manual !== undefined && servePara(metodo, manual) ? manual : undefined;
     const tecto = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0];
     // Uma cobrança a meio retoma pelo fornecedor dela, seja qual for o meio de agora.
     const aRetomar = cobranca !== undefined && String(cobranca.provider) === proxypay.ID_PROXYPAY_RPS;
     const conta = pelaManual && !aRetomar ? undefined : doFacilitador;
-    return { encomenda, cobranca, conta, contaManual, tecto, metodo: meio === null ? "manual" : METODO_DO_MEIO[meio] };
+    return { encomenda, cobranca, conta, contaManual, tecto, metodo };
   });
   if (lido.encomenda === undefined) {
     // O `order.created` sai na transacção do `INSERT` na `orders_mirror`: uma
