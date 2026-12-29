@@ -396,6 +396,8 @@ describe("a volta da releitura contra a base", () => {
       const t = await loja(["a", "Camisola"]);
       await admin.query("INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256, criado_at) VALUES ($1, 'produto', 'velho', 'permitida', '{}', $2, 'regra', $3, now() - interval '30 days')", [t, NOVA.versao, randomBytes(32)]);
       await rascunho(t);
+      // O nome já fora lido há muito: sem isto a tentativa era também a primeira leitura dele, e a idade saía de lá.
+      await decidir(t, "a", "Camisola", { versao: "0.0.1+antiga", ha: "40 days" });
       // Uma hora à frente, para ser a mais recente das três: a categoria da loja é de agora.
       // Desfaz-se, porque a idade lê as datas de todas as lojas.
       await admin.query("BEGIN");

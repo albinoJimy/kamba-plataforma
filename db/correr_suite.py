@@ -55,6 +55,29 @@ class DetalheNaHora(unittest.TextTestResult):
                 self._na_hora(lista)
 
 
+#: O que sai quando so correu o modulo pedido, e verde: nunca 0, para um gate nao passar com um pedaco.
+SO_UM_MODULO = 3
+
+
+def _com_o_modulo_a_frente(suite: unittest.TestSuite, modulo: str) -> list | None:
+    """Os modulos da suite, com `modulo` em primeiro. `None` se ela nao o tem."""
+    partes = list(suite)
+    do_modulo = [p for p in partes if f"{modulo}." in _primeiro_id(p)]
+    if not do_modulo:
+        return None
+    return do_modulo + [p for p in partes if p not in do_modulo]
+
+
+def _primeiro_id(parte) -> str:
+    while isinstance(parte, unittest.TestSuite):
+        dentro = list(parte)
+        if not dentro:
+            return ""
+        # Uma classe sem ensaios da uma suite vazia: procura-se na seguinte.
+        parte = next((d for d in dentro if _primeiro_id(d)), None)
+    return parte.id() if parte is not None else ""
+
+
 def main() -> int:
     sys.path.insert(0, str(DB))
     directorio = sys.argv[1] if len(sys.argv) > 1 else "tests"
@@ -108,6 +131,16 @@ def main() -> int:
     suite = unittest.defaultTestLoader.discover(
         start_dir=str(DB / directorio), top_level_dir=str(DB)
     )
+    # So a prova por mutacao os poe: o modulo que costuma apanhar a mutacao corre antes dos outros, e a linha
+    # de base dele corre-o sozinho, para um modulo que cai sem mutacao nao contar como «apanhada».
+    a_frente = os.environ.get("KAMBA_MODULO_A_FRENTE", "")
+    so_ele = os.environ.get("KAMBA_SO_O_DA_FRENTE") == "1"
+    if a_frente:
+        partes = _com_o_modulo_a_frente(suite, a_frente)
+        if partes is None:
+            print(f"a suite {directorio!r} nao tem o modulo {a_frente!r}", file=sys.stderr)
+            return 2
+        suite = unittest.TestSuite(partes[:1] if so_ele else partes)
     # So no G1: a saida das outras suites e lida pela prova por mutacao, que corta nas primeiras linhas.
     classe = DetalheNaHora if directorio == "tests_jornadas" else None
     # So na prova por mutacao: a um gate interessam todas as falhas, a ela a primeira.
@@ -126,7 +159,9 @@ def main() -> int:
         for teste, razao in resultado.skipped[:5]:
             print(f"  - {teste}: {razao}", file=sys.stderr)
         return 1
-    return 0 if resultado.wasSuccessful() else 1
+    if not resultado.wasSuccessful():
+        return 1
+    return SO_UM_MODULO if a_frente and so_ele else 0
 
 
 if __name__ == "__main__":

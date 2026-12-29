@@ -202,6 +202,16 @@ class TestDescricao(ComFicha):
             depois = descricao.completar(self.conexao, self.loja, texto, antes, tecto_ms=_agr().idx.TECTO_DA_DESCRICAO_MS)
             self.assertTrue(depois.descrito)
 
+    def test_a_leitura_da_descricao_nunca_cruza_tudo(self) -> None:
+        """O ensaio de cima mede tempo, e numa maquina rapida passa tambem sem a proteccao: aqui ve-se que ela esta posta."""
+        self.casa()
+        leitura = descricao.SQL_DO_TIPO.replace(
+            "AS com_o_pedido\n", "AS com_o_pedido, 1 / (current_setting('enable_nestloop') = 'off')::int AS sem_cruzar\n", 1)
+        self.assertNotEqual(leitura, descricao.SQL_DO_TIPO)
+        antes = self.procurar("algo para segurar as calças", esgotados_no_fim=True)
+        with mock.patch.object(descricao, "SQL_DO_TIPO", leitura):
+            descricao.completar(self.conexao, self.loja, "algo para segurar as calças", antes, tecto_ms=5_000)
+
 
 class TestTecto(unittest.TestCase):
     def test_os_nomes_a_procurar_sao_uma_tsquery_e_nao_texto_do_cliente(self) -> None:
