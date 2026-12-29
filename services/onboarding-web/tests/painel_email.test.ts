@@ -22,7 +22,7 @@ const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(novaSessao(TENANT, DO
 const NUMERO = new Telefone("923 456 789", [SEGREDO, null]);
 const SEM_PAINEL = "923 456 780";
 
-function montar({ ligada = true, semEmail = false } = {}) {
+function montar({ ligada = true, semEmail = false, sms = true } = {}) {
   const ditos: unknown[][] = [];
   const estado = { vista: { estado: "nenhum" } as EstadoDoEmail, recusa: false, falha: false, cheio: false };
   const contacto = {
@@ -52,6 +52,7 @@ function montar({ ligada = true, semEmail = false } = {}) {
     casos: { porId: async (id) => (id === DONO ? { tenantId: TENANT, fase: "activo" } : null) },
     reentrada: {
       otp: {
+        disponivel: sms,
         enviar: async (id) => (ditos.push(["sms", id]), { enviado: true, expiraEm: INICIO }),
         verificar: async (id, codigo) => (ditos.push(["otp", id, codigo]), codigo === "111111" ? "acertou" : "errou"),
       },
@@ -173,6 +174,14 @@ test("a resposta é a mesma com email, sem email, sem painel e com a flag deslig
   const { referencia } = (await (await m.pedir("/codigo", { telefone: SEM_PAINEL, por: "email" }, {})).json()) as { referencia: string };
   await m.pedir("/verificar", { referencia, codigo: "000000", por: "email" }, {});
   assert.deepEqual(m.ditos, [["entrar", "outra", "000000"]]);
+});
+
+test("com os SMS desligados, o código por email continua a sair, e o por SMS diz que não pode", async () => {
+  const { pedir, ditos } = montar({ sms: false });
+  assert.equal((await pedir("/codigo", { telefone: "923 456 789", por: "email" }, {})).status, 200);
+  assert.deepEqual(ditos.map(([o]) => o), ["mandar"]);
+  assert.equal((await pedir("/codigo", { telefone: "923 456 789" }, {})).status, 503);
+  assert.equal(ditos.length, 1);
 });
 
 test("a página diz em que ponto está, com o email mascarado e o formulário que cabe", async () => {

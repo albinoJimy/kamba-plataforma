@@ -257,8 +257,8 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou("codigo", "invalido");
       return json({ erro: "campo", campo: "telefone" }, 400);
     }
-    // Antes de procurar o telefone, para a resposta ser a mesma exista ele ou não.
-    if (!r.otp.disponivel) {
+    // Antes de procurar o telefone, para a resposta ser a mesma exista ele ou não. O email não passa pelo SMS (KAM-580).
+    if (corpo["por"] !== "email" && !r.otp.disponivel) {
       falhou("codigo", "indisponivel");
       return json({ erro: "indisponivel" }, 503);
     }
