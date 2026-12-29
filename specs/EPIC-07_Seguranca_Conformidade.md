@@ -1812,9 +1812,11 @@ Entrega: pacote, relatório, re-teste, decisão. PR com o template (§7).
 |---|---|
 | O âmbito está a par do que existe: seis áreas novas (16 a 21), a ordem por dano se o tempo não chegar, e o que mudou desde o modelo de ameaças | [`../docs/seguranca/revisao_independente/escopo.md`](../docs/seguranca/revisao_independente/escopo.md) §2 e §8 |
 | Dois testes de exploração propostos, para superfícies que os sete não cobriam: o painel do dono e a consola | [`../docs/seguranca/revisao_independente/relatorio.md`](../docs/seguranca/revisao_independente/relatorio.md) §4 |
-| Uma autoavaliação, que corre as provas de isolamento, de pagamento e de acesso e relê cada lacuna no código de hoje | fica fora deste repositório, com o fundador, pela regra do `relatorio.md` §1 |
+| Uma autoavaliação, para entregar ao revisor com a matriz e o modelo de ameaças | fica fora deste repositório, com o fundador, pela regra do `relatorio.md` §1 |
 
-**A autoavaliação não é a revisão.** Quem a fez é da mesma família de quem escreveu o código. O que ela encontrou por corrigir vira ticket próprio.
+**A autoavaliação não é a revisão.** Quem a fez é da mesma família de quem escreveu o código.
+
+**Revisão adversarial**, por um subagente que não viu o raciocínio do autor: 22 achados, todos tratados no mesmo ramo. O de maior peso: o `staging` em k3s não serve o perfil de acesso que o âmbito prometia ao revisor, e o `escopo.md` §6 passa a dizê-lo.
 
 **Só o fundador decide:** quem revê e com que orçamento, quem assina como Responsável de Segurança, quando se abre o acesso, e se se aceita por escrito um substituto que não seja de fora.
 
