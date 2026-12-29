@@ -659,6 +659,12 @@ class TestALeitura(unittest.TestCase):
         ("nome", "prefiro não dizer", ("recusa", "nome", None)),
         ("nome", "olá", ("invalido", "nome", None)),
         ("nome", "quero falar com um colega", None),
+        # KAM-587: um comando nao e um dado.
+        ("nome", "menu", None),
+        ("nome", "voltar", ("invalido", "nome", None)),
+        ("observacoes", "menu", None),
+        ("observacoes", "voltar", ("invalido", "observacoes", None)),
+        ("observacoes", "pode voltar mais tarde", ("dado", "observacoes", "pode voltar mais tarde")),
         ("numero", "outro", ("outro", "numero", None)),
         ("numero", "+351 912 345 678", ("dado", "numero", "+351 912 345 678")),
         ("numero", "o meu nome é Rui Costa", ("dado", "nome", "Rui Costa")),

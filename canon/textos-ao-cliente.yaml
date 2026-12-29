@@ -32,7 +32,7 @@ textos:
       - "• Quem responde é um assistente automático, um programa de inteligência artificial da plataforma KAMBÁ, em nome da loja. Pode pedir para falar com uma pessoa da loja a qualquer momento."
       - "• Usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos e pagamentos, só para lhe responder e tratar dos seus pedidos."
       - "• Quem os vê: a {loja}, a KAMBÁ e os fornecedores técnicos do serviço, como o WhatsApp e o serviço de inteligência artificial, alguns fora de Angola."
-      - "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para não receber promoções, escreva PARAR."
+      - "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para deixar de receber promoções e todas as mensagens do assistente, incluindo as dos seus pedidos, escreva PARAR."
       - ""
       - "Toque em Continuar para seguir com o assistente, ou em Falar com a loja para ser atendido por uma pessoa."
     accao_seguinte: "tocar em Continuar ou em Falar com a loja"
@@ -40,7 +40,7 @@ textos:
       - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DO_SABER_MAIS"
 
   - id: confirmacao_do_parar
-    texto: "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
+    texto: "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa e de lhe enviar os avisos dos seus pedidos. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
     accao_seguinte: "voltar a escrever, e escolher continuar ou falar com uma pessoa"
     copias:
       - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DA_CONFIRMACAO_DO_PARAR"
@@ -614,6 +614,24 @@ textos:
     accao_seguinte: "tocar numa opção, nos botões ou na lista da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.toque_para_escolher"
+
+  # KAM-587: quando uma frase nao chega para decidir. *Proposta*, por ver pelo fundador antes de producao. Saem so com
+  # KAMBA_ESTADO_DA_CONVERSA ligada.
+  - id: vendedor_quer_esvaziar
+    texto: "Quer esvaziar o carrinho? Enquanto não escolher, fica como está."
+    accao_seguinte: "tocar em «Esvaziar carrinho» ou em «Ver o carrinho», ou responder sim ou não"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quer_esvaziar"
+  - id: vendedor_o_que_quer
+    texto: "Não percebi o que precisa. Escolha uma destas opções, ou escreva de outra maneira."
+    accao_seguinte: "tocar numa opção da mesma mensagem, ou escrever outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.o_que_quer"
+  - id: vendedor_prefere_um_colega
+    texto: "Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega» ou responder sim"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.um_colega"
 
   # KAM-409: a consulta das encomendas. Aprovados pelo fundador a 2026-12-24. Saem
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
@@ -1473,7 +1491,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.indisponiveis"
 
   - id: vendedor_dados_completos
-    texto: "Obrigado, já tenho o que preciso. Falta só confirmar o pedido no botão."
+    texto: "Obrigado, já tenho o que preciso. Falta confirmar o pedido no botão."
     accao_seguinte: "tocar em «Confirmar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos"
@@ -1485,13 +1503,13 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos_sem_carrinho"
 
   - id: vendedor_dados_apagar
-    texto: "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, o carrinho e as imagens que mandou. Ficam as encomendas e os pagamentos, com os comprovativos, porque a loja tem de os guardar."
+    texto: "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, o carrinho e as imagens que mandou. Ficam os pedidos e os pagamentos, com os comprovativos, porque a loja tem de os guardar."
     accao_seguinte: "tocar em «Apagar os dados» ou em «Não apagar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagar"
 
   - id: vendedor_dados_apagados
-    texto: "O seu pedido ficou registado, e não precisa de fazer mais nada. Começamos a apagar quando esta conversa parar, e acabamos no prazo de trinta dias. Se tiver uma encomenda por acabar, o nome, os contactos e a morada ficam até ela acabar, sem passar desse prazo. Só demora mais se a lei obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
+    texto: "Fica registado que quer apagar os seus dados, e não precisa de fazer mais nada. Começamos a apagar quando esta conversa parar, e acabamos no prazo de trinta dias. Se tiver um pedido por acabar, o nome, os contactos e a morada ficam até ele acabar, sem passar desse prazo. Só demora mais se a lei obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
     accao_seguinte: "não precisa de fazer mais nada; se voltar a escrever, tem resposta"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagados"
@@ -1923,6 +1941,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar"
 
+  - id: vendedor_cancelar_encomenda_confirmar_por_aceitar
+    texto: "A loja ainda não aceitou este pedido{valor} e não tem nada a pagar. Quer cancelar o pedido {pedido}?"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar_por_aceitar"
+
   - id: vendedor_cancelar_encomenda_confirmar_paga
     texto: "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
     accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
@@ -1930,8 +1954,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar_paga"
 
   - id: vendedor_cancelar_encomenda_qual_cancelar
-    texto: "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva a referência."
-    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever a referência"
+    texto: "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva o número do pedido."
+    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever o número do pedido"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.qual_cancelar"
 
@@ -1942,8 +1966,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.continua_outro"
 
   - id: vendedor_cancelar_encomenda_qual_tambem
-    texto: "Está bem, esvaziei o carrinho. Tem outros pedidos que continuam registados. Se também quer cancelar algum, escolha na lista, ou escreva a referência."
-    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever a referência"
+    texto: "Está bem, esvaziei o carrinho. Tem outros pedidos que continuam registados. Se também quer cancelar algum, escolha na lista, ou escreva o número do pedido."
+    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever o número do pedido"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.qual_tambem"
 

@@ -152,6 +152,7 @@ def resumo(encomenda: EncomendaAberta) -> dict[str, Any]:
         "total_minor": encomenda.total_minor,
         "quem": encomenda.cancelamento,
         "estado": rotulo_da_encomenda(encomenda),
+        "por_aceitar": encomenda.aprovacao_ate is not None,
     }
 
 
@@ -189,6 +190,8 @@ def confirmar(encomenda: Mapping[str, Any]) -> dict[str, Any]:
     """A pergunta com a referencia e o total. Sem o total em kwanzas do COM, sem ele."""
     total = encomenda["total_minor"]
     chave = "confirmar_paga" if encomenda["quem"] == LOJA else "confirmar"
+    if chave == "confirmar" and encomenda.get("por_aceitar"):  # um turno guardado antes do KAM-586 nao a traz
+        chave = "confirmar_por_aceitar"
     texto = TEXTOS[chave].format(
         pedido=encomenda["numero"], valor="" if total is None else f", no valor de {kz_display(total)},"
     )

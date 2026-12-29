@@ -10624,6 +10624,35 @@ MUTACOES = [
      'return {"draft": {"dados": {"taxas": "por_ler"}}}', "pass", AGR_UNIT),
     ("morada: «quero mudar a morada» fica como referencia", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
      "if _MUDA_A_MORADA.match(dito):", "if False:", AGR_UNIT),
+    # KAM-587. O que uma frase vaga, ou uma leitura do modelo, pode mudar.
+    ("estado da conversa: um carrinho vencido continua a espera de confirmacao", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):", "elif False:", AGR_UNIT),
+    # KAM-586.
+    ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
+     'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
+    ("comandos: «voltar» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "    if quer_voltar(texto):\n        return Dito(ESPERA)\n", "", AGR_UNIT),
+    ("comandos: «menu» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "    if pede_o_menu(texto):\n        return Dito(FORA)\n", "", AGR_UNIT),
+    ("comandos: «menu» guarda-se como o nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     "    if pede_o_menu(texto):\n", "    if False:\n", AGR_UNIT),
+    ("estado da conversa: uma frase vaga volta a esvaziar o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/passos.py",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: frozenset((SEM_CARRINHO, POR_PAGAR)), MODELO: _NENHUMA}",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _NENHUMA}", AGR_UNIT),
+    ("estado da conversa: o modelo passa a conversa sozinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'if lida == "humano" and not permitido(PASSAR, MODELO, fase):', "if False:", AGR_UNIT),
+    ("estado da conversa: o modelo junta a um carrinho aberto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):', "if False:", AGR_UNIT),
+    ("estado da conversa: num lote, uma frase vaga larga tudo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "            and _larga_num_lote(estado, delta)\n", "", AGR_UNIT),
+    ("estado da conversa: «sim» nao esvazia", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "da_pergunta = respondeu_a_esvaziar(aberta, texto_do_turno)", "da_pergunta = None", AGR_UNIT),
+    ("estado da conversa: o modelo deixa de ver o ponto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "*((_ponto(estado, aberta),) if deps.estado_da_conversa else ()),", "", AGR_UNIT),
+    ("estado da conversa: o pedido visto nunca passa de prazo", "services/agr/src/kamba_agr/verticais/vendedor/pedido_visto.py",
+     "or not 0 <= deps.relogio() - float(visto.get(\"em\") or 0) <= PRAZO_DO_PEDIDO_S", "", AGR_UNIT),
+    ("morada: «é Rua 9» junta-se a Rua 5", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     'escolha = {**escolha, "morada_id": None}', "pass", AGR_UNIT),
     # KAM-584. O aviso do prazo de um pedido manda escrever «já paguei», e declarava-se o outro.
     ("ja paguei: com um fechado por prazo ao lado, declara o outro", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "    if com_prazo and not pedido and cobranca is None:", "    if False:", AGR_UNIT),
@@ -16173,6 +16202,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     "test_regras_sem_modelo",  # KAM-563
     "test_assuntos_do_pedido",  # KAM-583
+    "test_estado_da_conversa",  # KAM-587
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
@@ -16243,6 +16273,8 @@ MODULOS_DO_AGR_UNIT = (
 #: o `test_toda_a_bateria_do_agr_esta_numa_das_listas` recusa a que ninguem decidiu. A lista de cima era a
 #: unica, e uma bateria esquecida so se via de noite, com as mutacoes dela vivas (KAM-143, dez vezes).
 FORA_DO_AGR_UNIT = (
+    # KAM-587: quinze segundos por mutacao, e o `test_estado_da_conversa` apanha as dela.
+    "test_conversas_geradas",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
     "test_admissao",

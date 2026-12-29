@@ -23,7 +23,9 @@ from .leitura import (
     e_saudacao,
     intencao_por_regras,
     nao_quer_cancelar,
+    pede_o_menu,
     pediu_cancelamento,
+    quer_voltar,
     sem_acento_minusculo,
 )
 
@@ -232,6 +234,11 @@ def ler(texto: str) -> Dito:
     dito = " ".join(sem_acento_minusculo(texto).split())
     if not dito or e_saudacao(texto) or _CORTESIA.match(dito) or _SO_ACUSA.match(dito):
         return Dito(NADA)
+    # KAM-587: um comando nao e um bairro nem um ponto de referencia. O menu abre-se, e a pergunta repete-se.
+    if pede_o_menu(texto):
+        return Dito(FORA)
+    if quer_voltar(texto):
+        return Dito(ESPERA)
     nega_levantar, nega_entrega = _NAO_LEVANTA.search(dito), _NAO_ENTREGA.search(dito)
     # O que sobra sem a clausula negada: «não quero ir à loja» nao larga o carrinho.
     resto = _NAO_ENTREGA.sub(" ", _NAO_LEVANTA.sub(" ", dito))

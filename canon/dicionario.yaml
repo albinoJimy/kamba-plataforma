@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.340"
+versao_dicionario: "1.341"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38869,6 +38869,81 @@ entradas:
     nomes: []
     nomes_nota:
       - "kamba_migrator"
+    variantes_literais: []
+  - seccao: "3.211"
+    conceito: "Interruptor do estado da conversa"
+    canonico: "KAMBA_ESTADO_DA_CONVERSA"
+    literais:
+      - "KAMBA_ESTADO_DA_CONVERSA"
+    nomes:
+      - "KAMBA_ESTADO_DA_CONVERSA"
+    nomes_nota:
+      - "ligada"
+      - "agr"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    variantes_literais: []
+  - seccao: "3.211"
+    conceito: "Passos permitidos"
+    canonico: "PERMITIDOS[efeito][fonte], no passos.py"
+    literais:
+      - "PERMITIDOS[efeito][fonte]"
+      - "passos.py"
+    nomes:
+      - "PERMITIDOS"
+      - "efeito"
+      - "fonte"
+      - "passos.py"
+    nomes_nota:
+      - "mostrar"
+      - "juntar"
+      - "largar"
+      - "passar"
+      - "declarar"
+      - "registar"
+      - "toque"
+      - "clara"
+      - "vaga"
+      - "modelo"
+      - "sem_carrinho"
+      - "por_confirmar"
+      - "por_pagar"
+      - "stage"
+    variantes_literais: []
+  - seccao: "3.211"
+    conceito: "O último pedido visto"
+    canonico: "state.pedido_visto = {numero, em}"
+    literais:
+      - "state.pedido_visto"
+      - "{numero, em}"
+    nomes:
+      - "state.pedido_visto"
+      - "numero"
+      - "em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.211"
+    conceito: "O modelo não sabe"
+    canonico: "nao_sei"
+    literais:
+      - "nao_sei"
+    nomes:
+      - "nao_sei"
+    nomes_nota:
+      - "kamba"
+      - "router"
+    variantes_literais: []
+  - seccao: "3.211"
+    conceito: "O ponto da conversa"
+    canonico: '<dados origem="ponto_da_conversa">'
+    literais:
+      - '<dados origem="ponto_da_conversa">'
+    nomes:
+      - "dados"
+      - "origem"
+      - "ponto_da_conversa"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

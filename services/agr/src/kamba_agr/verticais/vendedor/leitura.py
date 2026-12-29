@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from ...escolhas import frase_limpa
 from .apoio import _mensagens_deste_turno, _ultima_resposta, numero_do_pedido
 from .pagamento import declarou_pagamento
 from .quantidade import PALAVRAS_DE_QUANTIDADE, comeca_por_quantidade, ler_quantidade
@@ -341,6 +342,20 @@ def e_saudacao(texto: str) -> bool:
 
     encolhido = re.sub(r"([a-z])\1+", r"\1", sem_acento(texto.lower()))
     return bool(_SAUDACAO.match(encolhido.strip()))
+
+
+#: Vale em qualquer turno, como o botao, que fica no ecra.
+_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
+#: So a mensagem inteira: «volta da igreja» e uma morada.
+_QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
+
+
+def pede_o_menu(texto: str) -> bool:
+    return bool(_PEDE_O_MENU.match(frase_limpa(texto)))
+
+
+def quer_voltar(texto: str) -> bool:
+    return bool(_QUER_VOLTAR.match(frase_limpa(texto)))
 
 
 #: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:

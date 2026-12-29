@@ -119,6 +119,16 @@ class TestUma(Cancelar):
         self.assertIsNone(final["cancelamento_pedido"])
         self.assertEqual(self.modelo, [])
 
+    def test_por_aceitar_nao_fala_de_artigos_guardados(self) -> None:
+        """KAM-586: a reserva so nasce quando a loja aceita."""
+        self.com.registar(B, aprovacaoAte="2030-01-01T10:00:00Z")
+        self.com.registadas[:] = [r for r in self.com.registadas if r["numeroPublico"] == B]
+        self.conversa.turno("cancelar")
+        self.assertIn(TEXTOS["confirmar_por_aceitar"].partition("{")[0], self.ultima[0])
+        self.assertNotIn("guardados", self.ultima[0])
+        self.conversa.turno("sim")
+        self.assertEqual(self.com.canceladas, [B])
+
     def test_manter_nao_muda_nada(self) -> None:
         self.com.registar(A)
         self.conversa.turno("cancelar")
@@ -469,10 +479,10 @@ class TestSemAFlagDoCom(Cancelar):
 
 class TestAsPecas(unittest.TestCase):
     def test_as_perguntas_acabam_como_o_sim_escrito_as_le(self) -> None:
-        for chave in ("confirmar", "confirmar_paga", "cancelar_por_confirmar"):
+        for chave in ("confirmar", "confirmar_por_aceitar", "confirmar_paga", "cancelar_por_confirmar"):
             texto = TEXTOS[chave].format(pedido=A, valor=", no valor de 12 500 Kz,")
             self.assertEqual(cancelar_encomenda.pedido_da_pergunta(texto), A)
-        outros = set(TEXTOS) - {"confirmar", "confirmar_paga", "cancelar_por_confirmar"}
+        outros = set(TEXTOS) - {"confirmar", "confirmar_por_aceitar", "confirmar_paga", "cancelar_por_confirmar"}
         for chave in outros:
             self.assertIsNone(cancelar_encomenda.pedido_da_pergunta(TEXTOS[chave].format(pedido=A)))
 

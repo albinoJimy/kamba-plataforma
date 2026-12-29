@@ -562,6 +562,11 @@ def pesquisa_por_descricao_ligada() -> bool:
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
+#: KAM-587. O modelo le a frase com o ponto da conversa a frente, e uma frase vaga pergunta em vez de mudar o
+#: carrinho ou de passar a conversa a um colega: so `ligada` a liga.
+VARIAVEL_DO_ESTADO_DA_CONVERSA = "KAMBA_ESTADO_DA_CONVERSA"
+
+
 #: KAM-413. Quem junta um artigo ao carrinho ve ate tres produtos da mesma loja, uma vez por carrinho: so
 #: `ligada` a liga, com a jornada, a `VARIAVEL_DO_TRADUTOR`, a do carrinho de varias linhas e a
 #: `VARIAVEL_DOS_FILTROS`, que escreve a categoria no indice. A loja desliga-as na definicao
@@ -1477,6 +1482,7 @@ def main() -> int:
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
         "pesquisa_por_descricao": pesquisa_por_descricao_ligada(),
+        "estado_da_conversa": os.environ.get(VARIAVEL_DO_ESTADO_DA_CONVERSA, "") == "ligada",
         "sugestoes": sugestoes_ligadas(),
         "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto

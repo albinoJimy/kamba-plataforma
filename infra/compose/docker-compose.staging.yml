@@ -876,6 +876,10 @@ services:
       # KAM-415: quem diz para que serve o artigo, ou lhe chama outro nome, encontra-o. Ligada so em staging, para
       # medir; o texto e a lista de usos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
       KAMBA_PESQUISA_POR_DESCRICAO: ligada
+      # KAM-587: o modelo le a frase com o ponto da conversa a frente, e uma frase vaga pergunta em vez de esvaziar o
+      # carrinho. Ligada so em staging, para medir; os textos sao proposta. So vale com a jornada, o tradutor e as
+      # varias linhas.
+      KAMBA_ESTADO_DA_CONVERSA: ligada
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada

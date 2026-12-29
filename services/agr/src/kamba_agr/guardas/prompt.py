@@ -29,7 +29,7 @@ ETIQUETA: Final = "dados"
 
 #: As origens que um bloco pode ter. Lista fechada: e o que o *system prompt*
 #: explica ao modelo, e uma origem que ele nao conhece e um rotulo sem sentido.
-ORIGENS: Final = ("mensagem_do_cliente", "catalogo_da_loja")
+ORIGENS: Final = ("mensagem_do_cliente", "catalogo_da_loja", "ponto_da_conversa")
 
 _ROTULO: Final = re.compile(r"^[a-z_]{1,40}$")
 

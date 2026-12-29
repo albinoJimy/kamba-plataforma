@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.340 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.341 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7549,6 +7549,18 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Os alertas | `mes_seguinte_da_base_por_criar`, `particoes_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/meses-da-base-por-criar.md` |
 | Levar um mês para a partição dele | `python db/particoes.py mover <aaaa-mm>` | — | *proposta*. Como `kamba_migrator`. Cria o mês e muda as linhas dele que estavam na partição por omissão, numa transacção por tabela |
 
+### 3.211 O que uma frase pode mudar na conversa (KAM-587)
+
+*Emenda 1.341, **proposta**.* Sem DDL. O desenho e as razões estão em `tickets/KAM-587.md`, e as medições em `../docs/evidencia/KAM-587.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do estado da conversa | `KAMBA_ESTADO_DA_CONVERSA` | — | *proposta*. Só `ligada` o liga, no `agr`; **desligado por omissão**. Só vale com a `KAMBA_JORNADA_DO_VENDEDOR`, a `KAMBA_TRADUTOR_DE_ESCOLHAS` e a `KAMBA_CARRINHO_DE_VARIAS_LINHAS` |
+| Passos permitidos | `PERMITIDOS[efeito][fonte]`, no `passos.py` | — | *proposta*. Efeitos: `mostrar`, `juntar`, `largar`, `passar`, `declarar`, `registar`. Fontes: `toque`, `clara`, `vaga`, `modelo`. Diz em que pontos da conversa (`sem_carrinho`, `por_confirmar`, `por_pagar`) cada leitura pode ter efeito. As três são um agrupamento provisório, lido do carrinho e do `stage`; os estados da venda são os da §3.113 |
+| O último pedido visto | `state.pedido_visto` = `{numero, em}` | — | *proposta*. Atravessa turnos e vale **1800** segundos. Só diz qual: o estado, o valor e o prazo lêem-se sempre no COM |
+| O modelo não sabe | `nao_sei` | — | *proposta*. Resposta do `kamba-router` que não é uma intenção: o cliente recebe uma pergunta, e nada muda |
+| O ponto da conversa | `<dados origem="ponto_da_conversa">` | — | *proposta*. Frases fixas, sem nomes, valores nem números |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7909,3 +7921,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. §3.206: a correcção do telefone a pedido. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |
 | 1.339 | Dezembro 2026 | **Emenda (*proposta*), KAM-577: a troca de um segredo.** §3.209 nova: os passos, onde fica a troca e a chave que saiu, e o procedimento de cada segredo. DDL na revisão `0205`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
 | 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.341 | Dezembro 2026 | **Emenda (*proposta*), KAM-587: o que uma frase pode mudar na conversa.** §3.211 nova: a flag `KAMBA_ESTADO_DA_CONVERSA`, desligada por omissão, a tabela de passos permitidos, o `pedido_visto` e o `nao_sei`. Sem DDL. As 1.339 e 1.340 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |

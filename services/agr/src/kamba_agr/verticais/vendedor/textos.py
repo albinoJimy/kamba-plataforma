@@ -403,13 +403,17 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
         "Este pedido{valor} ainda não está pago. Se o cancelar, os artigos deixam de estar "
         "guardados para si. Quer cancelar o pedido {pedido}?"
     ),
+    # KAM-586: por aceitar pela loja ainda nao ha nada guardado (KAM-432, a reserva nasce com o aceite).
+    "confirmar_por_aceitar": (
+        "A loja ainda não aceitou este pedido{valor} e não tem nada a pagar. Quer cancelar o pedido {pedido}?"
+    ),
     "confirmar_paga": (
         "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o "
         "dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
     ),
     "qual_cancelar": (
-        "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva a "
-        "referência."
+        "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva o "
+        "número do pedido."
     ),
     # Largou o carrinho, e pode nao querer mais nada: nao se pergunta, oferece-se.
     "continua_outro": (
@@ -418,7 +422,7 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
     ),
     "qual_tambem": (
         "Está bem, esvaziei o carrinho. Tem outros pedidos que continuam registados. Se também "
-        "quer cancelar algum, escolha na lista, ou escreva a referência."
+        "quer cancelar algum, escolha na lista, ou escreva o número do pedido."
     ),
     "cancelada": (
         "O pedido {pedido} ficou cancelado, e já não precisa de o pagar. Se quiser outra coisa, "
@@ -573,6 +577,10 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     # autoriza. *Proposta* ao fundador, a primeira ja lida por ele.
     "toque_para_pedir": "Para registar o pedido, toque numa destas opções.",
     "toque_para_escolher": "Para escolher, toque numa destas opções.",
+    # KAM-587. *Proposta* ao fundador. O carrinho e o pedido ficam como estao ate a resposta.
+    "quer_esvaziar": "Quer esvaziar o carrinho? Enquanto não escolher, fica como está.",
+    "o_que_quer": "Não percebi o que precisa. Escolha uma destas opções, ou escreva de outra maneira.",
+    "um_colega": "Prefere falar com um colega da loja?",
 }
 
 #: KAM-388, aprovados pelo fundador a 2026-12-25. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.
@@ -859,20 +867,20 @@ TEXTOS_DOS_DADOS: Final = {
         "Não consegui avançar com o pedido agora, e ele ainda não ficou registado. Toque outra vez "
         "em «Confirmar» daqui a pouco."
     ),
-    "completos": "Obrigado, já tenho o que preciso. Falta só confirmar o pedido no botão.",
+    "completos": "Obrigado, já tenho o que preciso. Falta confirmar o pedido no botão.",
     "completos_sem_carrinho": (
         "Obrigado, já tenho o que preciso. O pedido ainda não ficou registado: diga-me outra vez o "
         "que quer comprar."
     ),
     "apagar": (
         "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, "
-        "o carrinho e as imagens que mandou. Ficam as encomendas e os pagamentos, com os comprovativos, "
+        "o carrinho e as imagens que mandou. Ficam os pedidos e os pagamentos, com os comprovativos, "
         "porque a loja tem de os guardar."
     ),
     "apagados": (
-        "O seu pedido ficou registado, e não precisa de fazer mais nada. Começamos a apagar quando esta "
-        "conversa parar, e acabamos no prazo de trinta dias. Se tiver uma encomenda por acabar, o nome, "
-        "os contactos e a morada ficam até ela acabar, sem passar desse prazo. Só demora mais se a lei "
+        "Fica registado que quer apagar os seus dados, e não precisa de fazer mais nada. Começamos a apagar "
+        "quando esta conversa parar, e acabamos no prazo de trinta dias. Se tiver um pedido por acabar, o "
+        "nome, os contactos e a morada ficam até ele acabar, sem passar desse prazo. Só demora mais se a lei "
         "obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
     ),
     "por_apagar": (
