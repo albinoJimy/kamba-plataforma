@@ -53,6 +53,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+import pagina_publica
 from k3s_staging import aplicar, gerar, valores
 from k3s_staging.ambiente import PROD
 
@@ -304,6 +305,14 @@ def por_dentro(raiz: Path, opcoes: argparse.Namespace) -> int:
             com_base=not opcoes.repor,
         )
 
+    # KAM-593: diz o que a politica responde. Repor nunca pára por causa dela.
+    try:
+        politica, defeitos = pagina_publica.conferir(raiz)
+    except pagina_publica.NaoSeLeu as erro:
+        politica, defeitos = f"/privacidade: nao se conseguiu ler ({erro})", ["o texto da politica nao se le"]
+    print("; ".join([politica, *defeitos]))
+    if defeitos and not opcoes.repor:
+        raise Recusado(f"a pagina da politica nao e a do texto aprovado: {defeitos[0]}")
     if opcoes.repor:
         registo: list[str] = []
         ok = correr(raiz, opcoes, ClusterDeReposicao) == 0

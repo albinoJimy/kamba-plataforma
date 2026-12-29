@@ -152,6 +152,9 @@ def regras(texto: str) -> list[Regra]:
             elif cabeca == "handle @sto_publico":
                 _exigir(prefixo == "" and filhos == STO_COMO, "o encaminhamento do STO")
                 saida.append(STO)
+            elif cabeca == "handle /privacidade" and filhos == PRIVACIDADE_DA_BORDA:
+                _exigir(prefixo == "", "a pagina da politica")
+                saida.append(DA_BORDA)
             elif directiva.startswith("@"):
                 _exigir(resto[:1] == ["path"] and len(resto) > 1 and not filhos, cabeca)
                 nomes[directiva] = resto[1:]
@@ -361,6 +364,15 @@ DO_CHATWOOT_FORA = (
 #: exacto que a app de teste da Meta pede. Outra forma (`/privacidade/*`, um prefixo)
 #: avermelha como rota que ninguem serve. So existe em *staging*.
 DO_PRIVACIDADE = [("", "/privacidade", "privacidade")]
+#: KAM-593: em `prod` serve-a a propria borda, de um ficheiro, e de mais nenhum.
+DA_BORDA = ("", "/privacidade", "borda")
+PRIVACIDADE_DA_BORDA = [
+    ("root * /srv/publico", []),
+    ("rewrite * /privacidade.html", []),
+    ("header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\"", []),
+    ("header X-Content-Type-Options nosniff", []),
+    ("file_server", []),
+]
 
 PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING, "pay": PAY}
 #: O `onboarding-web` tem duas portas para as mesmas rotas (ver o Caddyfile).
@@ -384,6 +396,6 @@ def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dic
         achados += [f"{servico} {r}: na lista fechada, e nao existe" for r in sorted(set(fora[servico]) - rotas)]
     achados += [
         f"{r[0]}{r[1]}: a borda encaminha o que ninguem serve"
-        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE and r != STO
+        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE + [DA_BORDA, STO]
     ]
     return achados

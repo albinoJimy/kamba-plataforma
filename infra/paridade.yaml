@@ -512,9 +512,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      KAM-310: a página da política que a app de teste da Meta exige, e só deste ambiente, como o próprio
-      compose diz.
-    credor: KAM-310
+      Em produção a página `/privacidade` serve-a a borda, de um ficheiro, sem serviço nem memória nova (KAM-593), e
+      só quando houver o texto do parecer. Este serviço tem o texto de ensaio que a app de teste da Meta pede (KAM-310).
+    credor: KAM-593
   - eixo: variavel
     nomes:
       - "agr:KAMBA_DADOS_DA_LOJA"
@@ -1564,11 +1564,3 @@ diferencas:
       KAM-557: a página onde o dono liga o número, e a lista de espera dela. Em produção não se monta sem a app
       da Meta aprovada e o `gwy-canais`, e abri-la é decisão do fundador.
     credor: KAM-102
-  - eixo: rota
-    nomes:
-      - "/privacidade"
-    difere: só em staging
-    estado: aceite
-    razao: >-
-      A página do serviço `privacidade`, só de `staging` (KAM-310).
-    credor: KAM-310
