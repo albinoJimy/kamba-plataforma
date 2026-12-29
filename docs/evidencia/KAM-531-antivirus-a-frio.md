@@ -80,12 +80,16 @@ do arranque, com ele ainda a carregar, e partilhava o mesmo processador (12:45:5
 - O antivírus passa a pedir **500m** (*proposta*). O limite continua em 1 CPU. Os pedidos de `staging` somam 3,5 CPU num nó de 8.
 - A descarga começa quando o `clamd` responde, e não a uma hora marcada.
 - **A espera de 120 s da instalação, o que ela confere e a sonda ficam iguais.** Em `staging` ganha-se só na parte dos 79 s: os 42 s de preparar o Pod e criar o contentor continuam. O total deve ficar
-  perto de um minuto (INDÍCIO, por medir). **Não ficou: ver o §8.1.**
+  perto de um minuto (INDÍCIO, por medir). **Na única medição não ficou, e ela está contaminada: ver o §8.1.**
 
-### 8.1 Medido em `staging`, a 2026-12-29: a previsão falhou
+### 8.1 Medido em `staging`, a 2026-12-29: a previsão não se confirmou, e a medição está contaminada
 
 Com o lote 41 (`d59bb6fd1`) o antivírus levou **184 s** do arranque do contentor até pronto, e **260 s** desde a criação do Pod (11:08:11, 11:09:27 e 11:12:31 UTC). A carga do nó era 44 em 8 processadores.
 Os 130 s do §7 são de outra hora, com outra carga, e não se comparam com estes.
+
+**Esta medição está contaminada, e não serve de arranque normal** (correcção de 2026-12-29). Durante o arranque corria no nó uma pesquisa ao disco inteiro, que uma leitura nossa deixou presa às 11:05:32 UTC, e às 11:21:18
+começou outra. Gastavam cerca de 41% de um processador e liam o disco sem parar, até às 11:47, quando se pararam e a pressão do disco do nó desceu de 15,4 para 1 a 3 (`some avg10`). Quanto isso atrasou o antivírus:
+**NÃO VERIFICADO**. O tempo normal, e a previsão de um minuto, ficam por medir no próximo arranque dele, com o nó calmo.
 
 | O que se leu às 11:28, desde o arranque do contentor | Valor |
 |---|---|
@@ -93,10 +97,10 @@ Os 130 s do §7 são de outra hora, com outra carga, e não se comparam com este
 | Tempo travado pelo limite de 1 CPU | 45 s |
 | Tempo à espera do disco | 13 s |
 
-- **O disco não explica a demora** (CONFIRMADO): são 13 s em 19 minutos.
-- **A carga gasta muito mais processador no nó** (INDÍCIO). No contentor, um arranque gastou 11 a 14 s ao todo, com o nó livre ou cheio, e cada sonda 0,04 s. Os 187 s juntam o arranque, a descarga das 11:12 e o que veio
+- **À espera do disco, o antivírus passou 13 s em 19 minutos.** A pesquisa também lhe disputava o processador, e isso estes números não separam.
+- **O antivírus gastou muito mais processador no nó do que no contentor** (INDÍCIO). No contentor, um arranque gastou 11 a 14 s ao todo, com o nó livre ou cheio, e cada sonda 0,04 s. Os 187 s juntam o arranque, a descarga das 11:12 e o que veio
   depois: não se sabe quanto é de cada um, nem porquê.
-- **O ensaio só reproduzia a disputa pelo processador.** Foi por isso que prometeu de mais.
+- **O ensaio só reproduzia a disputa pelo processador.** Se foi por isso que prometeu de mais, não se sabe.
 
 **A instalação não reverteu por folga.** O `aplicar` lança os 31 serviços juntos e espera por um de cada vez, 120 s por réplica. O antivírus é o 23.º, e a espera dele só começa com os 22 anteriores prontos. Com esses prontos
 cedo, 260 s reverteriam. O Pod só reinicia quando mudam o manifesto, os ficheiros dele ou o lançador, e não a cada release: **um lote que lhe mexa instala-se com o nó calmo**.
@@ -115,3 +119,4 @@ Própria, sem revisor independente: a correcção é do mesmo ticket, que já te
 | 0.1 | 2026-12-28 | Primeira versão | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | 2026-12-28 | O que se leu em `staging`, e o arranque mais curto com o nó cheio | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | 2026-12-29 | O arranque medido em `staging`: a previsão falhou, e o risco na instalação | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | 2026-12-29 | A medição do §8.1 está contaminada por uma pesquisa ao disco: o tempo normal fica por medir | Equipa KAMBÁ (redigido por agente) |
