@@ -868,6 +868,18 @@ dominios_historicos:
       declaracao que esta entrada cobre. O passo de descida recusa-se se houver
       linhas com ela, porque o audit_log e append-only e nenhum papel tem
       DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0180_registo_da_mudanca_do_produto.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-454"
+    data: "2026-12-27"
+    razao: >-
+      A 0180 (KAM-454) acrescenta ao dominio product.update, e o dicionario §3.2
+      passa a declarar trinta e quatro. O upgrade escreve as trinta e quatro; o
+      downgrade repoe as trinta e tres da 0166, e e essa declaracao que esta
+      entrada cobre. O passo de descida recusa-se se houver linhas com ela,
+      porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0123_avisos_guardados.py"
     tabela: "held_notices"
     coluna: "motivo"
@@ -1108,6 +1120,22 @@ dominios_historicos:
     razao: >-
       O upgrade escreve os oito; o downgrade repoe os cinco da 0172, depois de apagar as
       linhas dos tres novos. E a segunda declaracao que esta entrada cobre.
+  - revisao: "db/migrations/versions/0181_casos_por_ver.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-540"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade escreve os dez, com loja_suspensa e loja_reposta (emenda 1.303); o downgrade
+      repoe os oito da 0178, depois de apagar as linhas dos dois novos.
+  - revisao: "db/migrations/versions/0191_templates_da_loja.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-550"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade escreve os treze; o downgrade repoe os dez da 0181, depois de apagar as
+      linhas dos tres novos.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

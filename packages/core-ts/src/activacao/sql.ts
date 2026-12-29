@@ -1,8 +1,8 @@
 /**
  * Os adaptadores SQL da activação (KAM-094).
  *
- *     CatalogoSql.produtos   a `offer_terms` com a ingestão confirmada do
- *                            KAM-049 (`catalog_ingestions` em `publicada`)
+ *     CatalogoSql.produtos   a `offer_terms`, venha o produto de uma fotografia
+ *                            (`catalog_ingestions`, KAM-049) ou de um ficheiro
  *     CategoriaSql           a categoria declarada, como o `SQL_POR_REANALISAR`
  *     GatesSql               o `onboarding_gate` e o `onboarding_gates_em_falta`
  *     MaquinaSql             o `advance_case` do KAM-092
@@ -44,7 +44,20 @@ import type {
 } from "./contrato.ts";
 
 /**
- * Os produtos do tenant, com a confirmação e a categoria da ingestão.
+ * Os produtos do tenant, com a categoria e a confirmação do dono.
+ *
+ * **Um produto não precisa de fotografia para contar** (KAM-549): o que entra por
+ * ficheiro (KAM-390) não tem linha na `catalog_ingestions`.
+ *
+ * - A categoria é a da oferta (revisão 0088), que a base exige a quem publica; a da
+ *   ingestão serve as ofertas publicadas antes dela.
+ * - Uma oferta `publicado` está confirmada: o único `UPDATE` que a põe nesse estado é
+ *   o `SQL_PUBLICAR` do COM, e o `publishProduct` recusa sem a `OwnerConfirmation`,
+ *   cujo rasto é a `audit_log`, que a aplicação não lê. As combinações de um produto
+ *   publicam-se por outro caminho (KAM-389), e o `variante_de IS NULL` tira-as daqui. O
+ *   `test_so_o_com_poe_uma_oferta_a_venda` pára quem escreva o estado noutro sítio.
+ *   Por isso o `sem_confirmacao` do `motivoDeExclusao` já não acontece com esta leitura:
+ *   um produto que ninguém publicou cai antes, em `nao_publicado`.
  *
  * O `tenant_id = $1` não é redundante com a RLS: o `kamba_batch` não tem RLS
  * por tenant em todas as tabelas, e o predicado é a barreira que não depende
@@ -53,7 +66,8 @@ import type {
 export const SQL_PRODUTOS = `
 SELECT o.tenant_id::text AS tenant_id, o.sku, o.nome, o.preco_tipo, o.estado,
        o.categoria_restrita, o.deleted_at IS NOT NULL AS apagado,
-       i.categoria, i.sku IS NOT NULL AS confirmado
+       coalesce(o.categoria, i.categoria) AS categoria,
+       (o.estado = 'publicado' OR i.sku IS NOT NULL) AS confirmado
   FROM platform.offer_terms o
   LEFT JOIN LATERAL (
     SELECT c.sku, nullif(btrim(c.extraido -> 'categoria' ->> 'valor'), '') AS categoria
@@ -92,11 +106,19 @@ INSERT INTO platform.onboarding_smoke (onboarding_id, tenant_id, iniciada_em, ex
 SELECT c.id, c.tenant_id, $2, $3 FROM platform.onboarding_case c WHERE c.id = $1
 RETURNING onboarding_id::text AS onboarding_id, iniciada_em, expira_em, resultado, causa`;
 
+/**
+ * A tentativa `s` é do número que a loja tem agora (KAM-540). O guia escreve o `numero_ligado_at` a cada ligação, e um
+ * teste anterior a ela passou, ou falhou, com outro: contá-lo abria a loja com um número que ninguém experimentou, e um
+ * `ok` não se repetia. Ligar outra vez o mesmo número também pede outro teste: a subscrição e o *token* são novos.
+ */
+export const TESTE_DO_NUMERO_DE_AGORA = `NOT EXISTS (SELECT 1 FROM platform.onboarding_guia n
+                    WHERE n.onboarding_id = s.onboarding_id AND n.numero_ligado_at > s.iniciada_em)`;
+
 export const SQL_TENTATIVA_CORRENTE = `
-SELECT onboarding_id::text AS onboarding_id, iniciada_em, expira_em, resultado, causa
-  FROM platform.onboarding_smoke
- WHERE onboarding_id = $1
- ORDER BY iniciada_em DESC, id DESC
+SELECT s.onboarding_id::text AS onboarding_id, s.iniciada_em, s.expira_em, s.resultado, s.causa
+  FROM platform.onboarding_smoke s
+ WHERE s.onboarding_id = $1 AND ${TESTE_DO_NUMERO_DE_AGORA}
+ ORDER BY s.iniciada_em DESC, s.id DESC
  LIMIT 1`;
 
 /** Fecha a tentativa corrente, se ainda estiver pendente. Corre como `kamba_batch`. */
@@ -114,8 +136,8 @@ RETURNING id`;
  * marcador repetido é o que a suite do gate 8 lê pior.
  */
 export const SQL_FALHAS_SEGUIDAS = `
-WITH t AS (SELECT resultado, levou_a_fila, iniciada_em, expira_em FROM platform.onboarding_smoke
-            WHERE onboarding_id = $1)
+WITH t AS (SELECT resultado, levou_a_fila, iniciada_em, expira_em FROM platform.onboarding_smoke s
+            WHERE s.onboarding_id = $1 AND ${TESTE_DO_NUMERO_DE_AGORA})
 SELECT count(*)::int AS falhas FROM t
  WHERE (t.resultado = 'falhou' OR (t.resultado = 'pendente' AND t.expira_em <= $2))
    AND t.iniciada_em > coalesce((SELECT max(b.iniciada_em) FROM t b

@@ -5,7 +5,8 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `consulta`. S
 1. **depois da escrita:** o COM demora 21 s a fechar a encomenda que ja escreveu, e o Assistente desiste antes (duas voltas,
    cerca de 11 s). O cliente le que se esta a confirmar; a encomenda fecha-se, e o numero chega sem ele escrever nada, na
    confirmacao ou nas instrucoes para pagar. Uma encomenda, com a cobranca dela;
-2. **cortada a meio:** a mesma demora, e corta-se a ligacao do COM, como quando o Pod ou a rede caem. A encomenda desfaz-se;
+2. **cortada a meio:** a mesma demora, e corta-se a ligacao do COM, como quando o Pod ou a rede caem. A encomenda desfaz-se.
+   Olha-se para a base durante o toque, e nao depois da resposta: com o Assistente lento, ela chegava com a encomenda fechada;
 3. **a base presa:** uma tranca na oferta do `stg-carregador` dura mais do que as duas tentativas do COM (KAM-539). Ele desiste
    e nao grava nada.
 
@@ -39,6 +40,10 @@ A_CONFIRMAR = "Estou a confirmar se o seu pedido ficou registado"
 FICOU = "o seu pedido ficou registado. O n\u00famero \u00e9 "
 NAO_FICOU = "o seu pedido n\u00e3o ficou registado"
 DE_CADA_VEZ = 7
+#: Com que idade da encomenda por fechar o Assistente ja desistiu dela: as duas voltas dele levam cerca de 11 s.
+JA_DESISTIU = 12
+#: Do toque a encomenda a meio. A falha dura 90 s.
+ESPERA_DO_MEIO = 75
 PRESO = ("application_name = 'com' AND EXISTS (SELECT 1 FROM pg_stat_activity m WHERE m.application_name = '%s' "
          "AND m.pid = ANY(pg_blocking_pids(a.pid)))" % PRENDE)
 #: Tres instrucoes seguidas da mesma transaccao: a encomenda, a reserva e o recibo. So a primeira conhece o contacto.
@@ -66,10 +71,6 @@ class Falha:
     def a_espera(self):
         """Quantas transaccoes do COM estao paradas pela falha: ja escreveram a encomenda."""
         return int(um("/*q:a-espera*/ SELECT count(*) FROM pg_stat_activity a WHERE %s;" % self.espera) or 0)
-
-    def cortar(self):
-        """O COM perde a ligacao a meio: a base desfaz a encomenda."""
-        sql("/*q:cortar*/ SELECT pg_terminate_backend(a.pid) FROM pg_stat_activity a WHERE %s;" % self.espera)
 
     def soltar(self):
         sql("/*q:soltar*/ SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = '%s';" % PRENDE)
@@ -109,7 +110,7 @@ class com_demorado(Falha):
     espera = "application_name = 'com' AND wait_event = 'PgSleep'"
 
     def __init__(self, cliente):
-        self.contacto = cliente.contacto
+        self.cliente = cliente
 
     def texto(self):
         funcao = (
@@ -117,11 +118,30 @@ class com_demorado(Falha):
             "IF TG_TABLE_NAME = 'orders_mirror' THEN IF NEW.contact_id = '%s' THEN "
             "PERFORM set_config('kamba.medicao_440', '1', true); END IF; END IF; "
             "IF current_setting('kamba.medicao_440', true) = '1' AND clock_timestamp() < '%%s' THEN PERFORM pg_sleep(%d); "
-            "END IF; RETURN NULL; END $f$;" % (self.contacto, DE_CADA_VEZ))
+            "END IF; RETURN NULL; END $f$;" % (self.cliente.contacto, DE_CADA_VEZ))
         funcao = funcao % um("SELECT now() + interval '90 s';")
         return funcao + " ".join(
             "CREATE TRIGGER medicao_440 AFTER %s ON platform.%s FOR EACH ROW EXECUTE FUNCTION pg_temp.medicao_440();"
             % (quando, tabela) for tabela, quando in ONDE)
+
+    def a_meio(self, cortar):
+        """As encomendas escritas e por fechar de que o Assistente ja desistiu, sem ninguem atras delas. `cortar`: o COM
+        perde a ligacao na mesma instrucao, e a base desfaz a encomenda."""
+        return int(um(
+            "/*q:%s*/ SELECT count(*)%s FROM pg_stat_activity a WHERE %s AND clock_timestamp() - a.xact_start >= interval '%d s' "
+            "AND NOT EXISTS (SELECT 1 FROM pg_stat_activity m WHERE a.pid = ANY(pg_blocking_pids(m.pid)));"
+            % ("cortar" if cortar else "a-meio", " FILTER (WHERE pg_terminate_backend(a.pid))" if cortar else "",
+               self.espera, JA_DESISTIU)) or 0)
+
+    def confirmar(self, passo, botao, cortar=False):
+        """Toca no Confirmar e, ao mesmo tempo, apanha a encomenda a meio."""
+        vistas = []
+        vigia = threading.Thread(daemon=True, target=lambda: vistas.append(
+            esperar(lambda: self.a_meio(cortar), ESPERA_DO_MEIO)))
+        vigia.start()
+        confirmar_sem_resposta(self.cliente, passo, botao)
+        vigia.join(ESPERA_DO_MEIO + 30)
+        exigir(passo + ": a falha", vistas == [1], "inconclusivo: nao se apanhou o COM parado depois de escrever", a_meio=vistas)
 
     def __exit__(self, *erro):
         # Tirar os `trigger` espera pela encomenda a meio, e quem viesse a seguir esperava pelos dois.
@@ -138,28 +158,24 @@ def ditas_com(cliente, trecho, desde):
     return [l for l in lidas if trecho in l[0]]
 
 
-def confirmar_sem_resposta(cliente, passo):
-    """Toca no Confirmar com a falha posta. Devolve o id do botao."""
+def chegar_ao_confirmar(cliente, passo):
+    """Antes de por a falha, que so dura 90 s. Devolve o id do botao."""
     r = pedir_o_carregador(cliente)
     exigir(passo + ": o resumo", len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar", reply_id=r["id"])
-    botao = ids_de(r, "confirm:")[0]
+    return ids_de(r, "confirm:")[0]
+
+
+def confirmar_sem_resposta(cliente, passo, botao):
     r = tocar_no_id(cliente, botao)
     exigir(passo + ": a duvida", A_CONFIRMAR in r["texto"] and not ids_de(r, "confirm:"),
            "nao disse que esta a confirmar, ou deixou pedir outra vez", reply_id=r["id"])
-    return botao
-
-
-def exigir_a_meio(cliente, passo, falha):
-    esperam = falha.a_espera()
-    exigir(passo + ": a falha", esperam >= 1 and encomendas(cliente) == 0,
-           "inconclusivo: o COM nao ficou parado depois de escrever", a_espera=esperam, encomendas=encomendas(cliente))
 
 
 def depois_da_escrita(cliente):
+    botao = chegar_ao_confirmar(cliente, "depois da escrita")
     with com_demorado(cliente) as falha:
-        confirmar_sem_resposta(cliente, "depois da escrita")
+        falha.confirmar("depois da escrita", botao)
         desde = cliente.escritas[-1]
-        exigir_a_meio(cliente, "depois da escrita", falha)
     # As instrucoes para pagar tambem levam o numero; se sairem antes, a verificacao cala-se.
     ditas = esperar(lambda: [d for n in cobrancas(cliente) for d in ditas_com(cliente, n, desde)], ESPERA_DA_VERIFICACAO) or []
     numeros, confirmadas = list(cobrancas(cliente)), ditas_com(cliente, FICOU, desde)
@@ -172,10 +188,9 @@ def depois_da_escrita(cliente):
 
 
 def cortada_a_meio(cliente):
+    botao = chegar_ao_confirmar(cliente, "cortada a meio")
     with com_demorado(cliente) as falha:
-        botao = confirmar_sem_resposta(cliente, "cortada a meio")
-        exigir_a_meio(cliente, "cortada a meio", falha)
-        falha.cortar()
+        falha.confirmar("cortada a meio", botao, cortar=True)
         exigir("a encomenda desfeita", bool(esperar(lambda: falha.a_espera() == 0, 20)) and encomendas(cliente) == 0,
                "a ligacao do COM nao se cortou", encomendas=encomendas(cliente))
     return botao
@@ -183,8 +198,9 @@ def cortada_a_meio(cliente):
 
 def com_a_base_presa(cliente):
     """KAM-539: o COM desiste das duas vezes, com a oferta ainda presa."""
+    botao = chegar_ao_confirmar(cliente, "a base presa")
     with oferta_presa() as falha:
-        botao = confirmar_sem_resposta(cliente, "a base presa")
+        confirmar_sem_resposta(cliente, "a base presa", botao)
         exigir("a base presa: o COM desistiu", bool(esperar(lambda: falha.a_espera() == 0, 20)) and falha.presa()
                and encomendas(cliente) == 0, "inconclusivo: o COM ainda espera, ou a oferta soltou-se antes",
                encomendas=encomendas(cliente))

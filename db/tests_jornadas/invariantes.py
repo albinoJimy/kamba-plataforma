@@ -85,6 +85,9 @@ class Cliente:
         self, pilha, numero: str | None = None, *, com_bsuid: bool = True, utilizador: str | None = None
     ) -> None:
         self.pilha = pilha
+        # A `loja_staging` da `PilhaDaLoja` nao tem numero proprio; com ela vale o da loja de dev.
+        self.phone_number_id = getattr(pilha.LOJA, "PHONE_NUMBER_ID", semente.PHONE_NUMBER_ID)
+        self.waba_id = getattr(pilha.LOJA, "WABA_ID", semente.WABA_ID)
         # O indicativo `999` nao e de pais nenhum; os dois recusados vem do meta-sim.
         self.numero = numero or "999" + "".join(secrets.choice("0123456789") for _ in range(9))
         self.utilizador = utilizador or ("AO." + secrets.token_hex(12).upper() if com_bsuid else None)
@@ -104,14 +107,19 @@ class Cliente:
             item["from_user_id"] = perfil["user_id"] = self.utilizador
         valor = {
             "messaging_product": "whatsapp",
-            "metadata": {"display_phone_number": "999000266001", "phone_number_id": semente.PHONE_NUMBER_ID},
+            "metadata": {"display_phone_number": "999000266001", "phone_number_id": self.phone_number_id},
             "contacts": [perfil],
             "messages": [item],
         }
+        self._webhook(valor)
+        return wamid
+
+    def _webhook(self, valor: dict) -> None:
+        """Um *webhook* do campo `messages`, assinado como a Meta."""
         corpo = json.dumps(
             {
                 "object": "whatsapp_business_account",
-                "entry": [{"id": semente.WABA_ID, "changes": [{"field": "messages", "value": valor}]}],
+                "entry": [{"id": self.waba_id, "changes": [{"field": "messages", "value": valor}]}],
             }
         ).encode()
         assinatura = "sha256=" + hmac.new(self.pilha.app_secret.encode(), corpo, hashlib.sha256).hexdigest()
@@ -124,7 +132,18 @@ class Cliente:
         with urllib.request.urlopen(pedido, timeout=30) as resposta:
             if resposta.status != 200:
                 raise RuntimeError(f"o GWY respondeu {resposta.status}")
-        return wamid
+
+    def entregar(self, wamid: str, estado: str = "delivered") -> None:
+        """A Meta diz que a mensagem `wamid` chegou ao telefone (`read`: que foi lida). O Graph falso aceita, e nao o diz sozinho."""
+        self._webhook(
+            {
+                "messaging_product": "whatsapp",
+                "metadata": {"display_phone_number": "999000266001", "phone_number_id": self.phone_number_id},
+                "statuses": [
+                    {"id": wamid, "status": estado, "timestamp": str(int(time.time())), "recipient_id": self.numero}
+                ],
+            }
+        )
 
     def escrever(self, texto: str) -> str:
         return self._enviar({"type": "text", "text": {"body": texto}})

@@ -59,8 +59,6 @@ import {
   type PedidoDeRegisto,
   type RepositorioDeCasos,
   type Telefone,
-  resumoDaProva,
-  zerosACabeca,
 } from "../src/inscricao/index.ts";
 import { FakeSmsProvider } from "../src/sms/index.ts";
 
@@ -109,6 +107,10 @@ class RepositorioComRasto implements RepositorioDeCasos {
     this.rasto.push("telefoneDe");
     return this.interno.telefoneDe(id);
   }
+  async telefoneDaLoja(id: string): Promise<Telefone | null> {
+    this.rasto.push("telefoneDaLoja");
+    return this.interno.telefoneDaLoja(id);
+  }
   async porChave(chave: string): Promise<Caso | null> {
     this.rasto.push("porChave");
     return this.interno.porChave(chave);
@@ -120,6 +122,14 @@ class RepositorioComRasto implements RepositorioDeCasos {
   async porTelefoneHmac(hmac: string): Promise<readonly Caso[]> {
     this.rasto.push("porTelefoneHmac");
     return this.interno.porTelefoneHmac(hmac);
+  }
+  async casosDoDono(hmac: string): Promise<readonly Caso[]> {
+    this.rasto.push("casosDoDono");
+    return this.interno.casosDoDono(hmac);
+  }
+  async trocouDesde(): Promise<boolean> {
+    this.rasto.push("trocouDesde");
+    return this.interno.trocouDesde();
   }
   async contarPorDispositivo(hmac: string, desde: Date): Promise<number> {
     this.rasto.push("contarPorDispositivo");
@@ -307,6 +317,16 @@ describe("inscricao: idempotencia do registo (criterio 2)", () => {
     await m.registo.inscrever(p);
     await m.registo.inscrever(p);
     assert.equal(m.sms.quantosSairam, 1);
+  });
+
+  it("quem já entrou e pede outro código recebe um novo, e o intervalo diz-se", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m));
+    const onboardingId = m.casos.todos[0]!.id;
+    assert.equal(await m.registo.pedirCodigo(onboardingId), "intervalo");
+    m.relogio.avancar(61_000);
+    assert.equal(await m.registo.pedirCodigo(onboardingId), null);
+    assert.equal(m.sms.quantosSairam, 2);
   });
 
   it("a segunda passagem NAO gasta a quota da rede", async () => {
@@ -814,11 +834,8 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
   it("sem prova de trabalho, com o campo escondido cheio, ou com um NIF errado, não se procura nada", async () => {
     let perguntas = 0;
     const m = montar(undefined, async () => ((perguntas += 1), null));
-    for (const [mau, codigo] of [[{ solucao: "x" }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
-      const entrada = await volta(m, mau);
-      // Um texto fixo resolvia um em cada dezasseis desafios de 4 bits, e o ensaio ficava vermelho sem defeito.
-      const errada = (n = 0): string => (zerosACabeca(resumoDaProva(String(entrada.desafio), `x${n}`)) < 4 ? `x${n}` : errada(n + 1));
-      const erro = await capturarAsync(m.registo.voltar("solucao" in mau ? { ...entrada, solucao: errada() } : entrada));
+    for (const [mau, codigo] of [[{ solucao: "x".repeat(65) }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
+      const erro = await capturarAsync(m.registo.voltar(await volta(m, mau)));
       assert.ok(erro instanceof RegistoRecusado && erro.codigo === codigo, codigo);
     }
     assert.equal(perguntas, 0);

@@ -645,13 +645,16 @@ def promover_dono(como: Como, contacto: str | None) -> dict:
 
 
 def conferir_base(como: Como, numero: str, conta_meta: str) -> None:
-    """O que um `ON CONFLICT` deixaria passar calado. Os nomes, nunca os valores."""
+    """O que um `ON CONFLICT` deixaria passar calado. Os nomes, nunca os valores.
+
+    Um modulo desligado nao conta: a medicao do KAM-526 deixa la o `catalogo` assim.
+    """
     with como("batch") as c:
         c.execute(
             "SELECT t.estado, ch.estado, ch.phone_number_id = %s, "
             "       ch.waba_id = %s, ch.token_ref, ch.vertical, "
             "       (SELECT jsonb_agg(jsonb_build_array(e.modulo, e.ativo, e.limites)) "
-            "          FROM platform.entitlements e WHERE e.tenant_id = t.id), "
+            "          FROM platform.entitlements e WHERE e.tenant_id = t.id AND e.ativo), "
             "       (SELECT l.tecto_pedido_minor >= %s FROM platform.trust_level l WHERE l.tenant_id = t.id) "
             "  FROM platform.tenants t JOIN platform.tenant_channels ch ON ch.tenant_id = t.id "
             " WHERE t.id = %s AND ch.id = %s",

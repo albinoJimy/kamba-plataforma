@@ -180,12 +180,14 @@ export {
 
 export {
   PARADA_MS,
+  SQL_TENANT_DO_CASO,
   avisoEnviadoNaBase,
   casosNaBase,
   contadoresNaBase,
   linhas as linhasDaInscricao,
   numaLigacaoDaInscricao,
   otpNaBase,
+  registoDaLoja,
   type CifraDoCaso,
   type LigacaoDaInscricao,
   type OpcoesDosCasos,

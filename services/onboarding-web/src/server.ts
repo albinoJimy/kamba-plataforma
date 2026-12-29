@@ -53,6 +53,8 @@
  * `Secrets.arrancar`.
  */
 
+import { randomUUID } from "node:crypto";
+
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { LIMITES_DA_CHAVE_DO_PEDIDO, LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
@@ -67,19 +69,23 @@ import {
   invocadorPorHttp,
   recepcaoDoPainel,
   trocaPeloPool,
+  RecuperacaoDoDono,
+  type TrocaDeTelefone,
+  recuperacoesNaBase,
   type DestinoDoAviso,
   type MomentoDoAviso,
+  completarTroca,
 } from "@kamba/core-ts/dono";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { AvisosDaListaEmMemoria, ListaDeEspera, ListaEmMemoria, MetricasDaLista } from "@kamba/core-ts/capacidade";
 import {
-  AvisosEmMemoria,
   GatesEmMemoria,
   GuiaEmMemoria,
   PassoGuiado,
   RevisaoEmMemoria,
   guiaNaBase,
   type RepositorioDoGuia,
+  quemConfirmaOCartao,
 } from "@kamba/core-ts/guia";
 import {
   Actividade,
@@ -101,7 +107,9 @@ import {
   contadoresNaBase,
   lerAnelDoTelefone,
   otpNaBase,
+  registoDaLoja,
   type Contadores,
+  type Telefone,
   type RepositorioDeCasos,
   type RepositorioDeOtp,
 } from "@kamba/core-ts/inscricao";
@@ -116,6 +124,7 @@ import {
 } from "@kamba/core-ts/storage";
 import {
   FakeSmsProvider,
+  cunharDestino,
   fornecedorDeSms,
   REF_PEPPER as REF_PEPPER_DO_SMS,
   anelDoPepper as anelDoPepperDoSms,
@@ -124,6 +133,10 @@ import {
 import { createApp } from "./app.ts";
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
+import { contratosLigados } from "./contratos/configuracao.ts";
+import type { OpcoesDaRecuperacao } from "./recuperar/rotas.ts";
+import type { OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
+import { ContratosDoDono } from "./contratos/servico.ts";
 import { ClienteDosDocumentos } from "./documentos/cliente.ts";
 import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { documentosLigados, entregaFechada } from "./lote/documentos/configuracao.ts";
@@ -452,17 +465,17 @@ const [pepperDoDestino] = await anelDoPepperDoSms(provider);
  */
 const poolDaInscricao = NA_BASE ? poolDe(URL_DA_APP, "inscricao", LIGACOES_DA_INSCRICAO) : null;
 
-const casos: RepositorioDeCasos =
+const cifra =
   poolDaInscricao === null
+    ? null
+    : cifraDoCaso(
+        await lerAnelDoTelefone(secrets),
+        anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)), // kamba:secrets-inventory dinamico a constante REF_KEK_DOS_DADOS deste ficheiro e a dona do nome; alcanca kek_dados_do_caso
+      );
+const casos: RepositorioDeCasos =
+  poolDaInscricao === null || cifra === null
     ? new CasosEmMemoria()
-    : casosNaBase({
-        pool: poolDaInscricao,
-        cifra: cifraDoCaso(
-          await lerAnelDoTelefone(secrets),
-          anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)), // kamba:secrets-inventory dinamico a constante REF_KEK_DOS_DADOS deste ficheiro e a dona do nome; alcanca kek_dados_do_caso
-        ),
-        anelDoPepper: [pepper, pepperAnterior],
-      });
+    : casosNaBase({ pool: poolDaInscricao, cifra, anelDoPepper: [pepper, pepperAnterior] });
 const contadores: Contadores = poolDaInscricao === null ? new ContadoresEmMemoria() : contadoresNaBase(poolDaInscricao);
 const repositorioDoOtp: RepositorioDeOtp = poolDaInscricao === null ? new OtpEmMemoria() : otpNaBase(poolDaInscricao);
 const revogacoes: Revogacoes =
@@ -536,11 +549,14 @@ const actividade = new Actividade({ repositorio: casos, contadores });
  * navegador; não a montar é a página dar 404, e o arranque di-lo numa linha.
  * Com a rota interna do lote, o estado vive na base e a lista, os *gates* e a
  * fila correm no lote (KAM-239); sem ela, fora de `prod`, em memória. O aviso
- * ao dono continua em memória (o canal é do KAM-115), e o detector de pagamento
- * responde `desconhecido`, que deixa o `meta_pagamento` vermelho: **não há fonte
- * CONFIRMADA** de que a Graph diga se o WABA tem cartão antes do primeiro envio
- * (credor: KAM-023 / ext:KAM-102).
+ * ao dono é do lote, que o lê do estado do guia (KAM-550), e o detector de pagamento
+ * responde `desconhecido`, que deixa o `meta_pagamento` vermelho: a Meta não diz
+ * a uma aplicação como a nossa se o WABA tem cartão. Com a
+ * `KAMBA_CARTAO_DA_META`, o dono confirma-o na página e o lote vigia-o (KAM-544).
  */
+/** O número dos SMS da loja: a página e a passagem para o número novo do dono usam o mesmo. */
+const avisosPorSms = await montarAvisosPorSms();
+
 /**
  * O estado do guia, partilhado com a troca de telefone (KAM-216): o
  * `numeroConfirmado` é o que diz que o número da loja é o telefone do caso. **Na
@@ -582,6 +598,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     }),
   });
   const lista = portas.lista;
+  const cartaoPeloDono = quemConfirmaOCartao(process.env) === "dono";
   log.info({ outcome: portas.voltaNoProcesso ? "es_guia_em_memoria" : "es_guia_pelo_lote" });
   const guia = new PassoGuiado({
     casos,
@@ -591,7 +608,9 @@ function montarGuia(): OpcoesDoGuia | undefined {
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },
-    aviso: new AvisosEmMemoria(),
+    cartaoPeloDono,
+    // Quem avisa o dono é o lote, a partir do estado do guia (KAM-550): este processo não guarda o que há a dizer.
+    aviso: { avisar: async () => undefined },
     anelDoPepper: [pepper, pepperAnterior],
     chaveDaAssinatura: assinatura,
     origem: valores.origem,
@@ -621,6 +640,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     otp,
     anelDaAssinatura: [assinatura, assinaturaAnterior],
     appIdDaMeta: valores.appId,
+    cartaoPeloDono,
     versaoDaGraph: versaoDaGraph(),
   };
 }
@@ -682,6 +702,50 @@ function poolDe(
 }
 
 /**
+ * Os SMS da loja, se os havia, passam para o número novo do dono (KAM-552). Se falhar, param: o de antes já não recebe
+ * nada. Tenta-se quando a troca se faz e, outra vez, sempre que o dono pede o código para entrar.
+ */
+async function passarOsAvisos(tenantId: string, telefone?: Telefone): Promise<void> {
+  try {
+    if (!avisosPorSmsLigados(process.env) || poolDaInscricao === null) return;
+    const contacto = avisosPorSms?.contacto;
+    if (contacto === undefined) return log.error({ outcome: "painel_sms_por_passar", error_code: "sem_chave" });
+    let novo = telefone ?? null;
+    if (novo === null) {
+      const casoId = await registoDaLoja(poolDaInscricao)(tenantId);
+      novo = casoId === null ? null : await registo.telefoneDoCaso(casoId);
+    }
+    if (novo === null) log.error({ outcome: "painel_sms_por_passar", error_code: "sem_numero" });
+    else if (await contacto.passarPara(tenantId, novo)) log.info({ outcome: "painel_sms_passado" });
+  } catch (erro) {
+    log.excepcao(erro, "painel_sms_por_passar");
+  }
+}
+
+/**
+ * Diz ao dono, no número que ainda é o dele, que pediram para o mudar (KAM-545), e devolve se o SMS saiu. Um que não sai não
+ * desfaz a troca; na que a KAMBÁ abriu (KAM-556), as 72 horas esperam por ele. A chave é nova de cada vez: um aviso a dobrar
+ * não faz mal, e um que ficou por saber não pode calar o seguinte.
+ */
+async function avisarDaTroca(tenantId: string): Promise<boolean> {
+  let saiu = false;
+  try {
+    const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
+    const telefone = casoId === null ? null : await registo.telefoneDoCaso(casoId);
+    if (telefone === null) {
+      log.error({ outcome: AVISO_POR_ENTREGAR.numero_antigo, error_code: MOMENTO_DO_AVISO.pendente });
+    } else {
+      await sms.send(cunharDestino(telefone.revelar(), pepperDoDestino), "numero_do_dono_a_mudar", {}, `troca-${randomUUID()}`);
+      log.info({ outcome: "painel_troca_aviso_enviado" });
+      saiu = true;
+    }
+  } catch (erro) {
+    log.excepcao(erro, AVISO_POR_ENTREGAR.numero_antigo);
+  }
+  return saiu;
+}
+
+/**
  * A troca de telefone do dono (KAM-211), **só se a ligação do `kamba_identity`
  * estiver configurada**.
  *
@@ -701,33 +765,60 @@ function poolDe(
  * os contadores também lá estão, e duas réplicas partilham o orçamento; sem a
  * ligação da aplicação, ficam em memória por processo.
  */
-async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefined> {
-  if (URL_DA_IDENTIDADE === "") {
+async function montarTroca(guiaMontado: boolean): Promise<{ troca?: OpcoesDaTroca; recuperacao?: OpcoesDaRecuperacao }> {
+  // Sem a cifra, o número novo não tinha onde se guardar, e ninguém entrava depois da troca (KAM-545).
+  if (URL_DA_IDENTIDADE === "" || cifra === null) {
     log.info({ outcome: "painel_troca_desligada" });
-    return undefined;
+    return {};
   }
   const identidade = await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: env }) });
   const pool = poolDe(URL_DA_IDENTIDADE, "identidade", LIGACOES_DA_IDENTIDADE);
-  return {
-    troca: trocaPeloPool({
+  const cifrar = cifra.telefone;
+  const trocaQue = (avisarPendente: (tenantId: string) => Promise<unknown>, recuperacoes = false): TrocaDeTelefone =>
+    trocaPeloPool({
       pool,
       identidade,
+      cifrar,
+      recuperacoes,
       otp: (repositorio) =>
         new Otp({ repositorio, contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp }),
-      // **Não entrega nada** (KAM-115 sem canal): a espera das 72 h não avisa
-      // ninguém até lá, e o bloco do KAM-223 di-lo.
-      avisar: async ({ destino, momento }) => {
+      // Só a troca pendente avisa, por SMS ao número que o dono ainda tem (KAM-545). O resto espera pelo canal do KAM-115.
+      avisar: async ({ tenantId, destino, momento }) => {
+        if (destino === "numero_antigo" && momento === "pendente") return void (await avisarPendente(tenantId));
+        if (destino === "numero_antigo" && momento === "feita") await passarOsAvisos(tenantId);
         log.info({ outcome: AVISO_POR_ENTREGAR[destino], error_code: MOMENTO_DO_AVISO[momento] });
       },
-    }),
-    anelDoPepper: [pepper, pepperAnterior],
-    contadores,
-    proxiesDeConfianca: proxiesDeConfianca(),
-    // Sem o guia montado, nenhum número da loja foi confirmado: a troca guarda o
-    // painel (KAM-216).
-    numeroDaLojaConfirmado: guiaMontado
-      ? async (casoId) => (await repositorioDoGuia.ler(casoId))?.numeroConfirmado === true
-      : undefined,
+    });
+  // Sem o guia montado, nenhum número da loja foi confirmado: a troca guarda o
+  // painel (KAM-216).
+  const numeroDaLojaConfirmado = guiaMontado
+    ? async (casoId: string) => (await repositorioDoGuia.ler(casoId))?.numeroConfirmado === true
+    : undefined;
+  const comuns = { anelDoPepper: [pepper, pepperAnterior] as const, contadores, proxiesDeConfianca: proxiesDeConfianca() };
+  return {
+    troca: { troca: trocaQue(avisarDaTroca), ...comuns, numeroDaLojaConfirmado },
+    recuperacao: {
+      ...comuns,
+      recuperacao: new RecuperacaoDoDono({
+        repositorio: recuperacoesNaBase(pool),
+        // O aviso desta manda-o a `RecuperacaoDoDono`, que só conta as 72 horas depois de ele sair (KAM-556).
+        troca: trocaQue(async () => undefined, true),
+        avisar: ({ tenantId }) => avisarDaTroca(tenantId),
+        hmacDaLoja: async (tenantId) => {
+          const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
+          if (casoId === null || (await numeroDaLojaConfirmado?.(casoId)) !== true) return null;
+          return (await casos.porId(casoId))?.telefoneHmac ?? null;
+        },
+      }),
+    },
+  };
+}
+
+/** O número com que o dono entra é o dele: se os SMS da loja ficaram no de antes, seguem-no agora (KAM-552). */
+function aoCompletar(completar: ReturnType<typeof completarTroca>): (tenantId: string, telefone: Telefone) => Promise<void> {
+  return async (tenantId, telefone) => {
+    await completar(tenantId, telefone);
+    await passarOsAvisos(tenantId, telefone);
   };
 }
 
@@ -806,7 +897,7 @@ async function montarConversa(): Promise<{ conversa?: OpcoesDaConversa; foto?: O
  * A religação de um caso activo (KAM-207) é a do guia montado: sem o guia, o
  * painel não a oferece e o caso activo tem o 409 de antes.
  */
-async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPainel | undefined> {
+async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca | undefined): Promise<OpcoesDoPainel | undefined> {
   const com = URL_DO_COM;
   if (com === "") {
     log.info({ outcome: "painel_desligado" });
@@ -861,8 +952,9 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         ? new ComprovativosNaBase(poolDaInscricao, clienteDoLote.lerComprovativo)
         : undefined,
     contaBancaria: montarContaBancaria(),
-    avisosPorSms: await montarAvisosPorSms(),
+    avisosPorSms,
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
+    contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,
@@ -877,13 +969,14 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     reentrada: {
       otp,
       telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
-      casosPorTelefone: (hmac) => casos.porTelefoneHmac(hmac),
+      casosPorTelefone: (hmac) => casos.casosDoDono(hmac),
+      completar: URL_DA_IDENTIDADE === "" || cifra === null ? undefined : aoCompletar(completarTroca(paginasDoDono(), cifra.telefone)),
       anelDoPepper: [pepper, pepperAnterior],
       contadores,
       proxiesDeConfianca: proxiesDeConfianca(),
       religar: guia === undefined ? undefined : (id) => guia.religar(id),
     },
-    troca: await montarTroca(guia !== undefined),
+    troca,
     conversa,
     foto,
     // KAM-526: a mesma do AGR, que sem ela recusa os botões do painel. Só «ligada» a liga.
@@ -907,7 +1000,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
  * O número para SMS (KAM-483), só com a `KAMBA_AVISOS_POR_SMS` e a base. **Sem a chave que cifra o
  * número, a página fica desligada e o resto do painel serve**: é um extra, e não segura o arranque.
  */
-async function montarAvisosPorSms(): Promise<OpcoesDosAvisosPorSms | undefined> {
+async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly contacto: ContactoPorSms }) | undefined> {
   if (!avisosPorSmsLigados(process.env) || poolDaInscricao === null) return undefined;
   const cifra = cifraDoContacto(provider);
   try {
@@ -1007,14 +1100,6 @@ exigirComunicacaoLimpa(
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
-// **A consola da fila de revisão (KAM-196) não se monta aqui**, e não é
-// esquecimento: ela só existe atrás da identidade da equipa com MFA, e o IdP
-// que a serve não está escolhido — a escolha e as contas de staff são do
-// fundador (critério 1 do bloco). O único IdP que existe é o falso dos ensaios,
-// que não entra num processo. Montá-la sem ele era uma porta para os dados de
-// todos os onboardings; o arranque di-lo numa linha.
-log.info({ outcome: "equipa_desligada" });
-
 /** As rotas dos documentos, com o `clienteDosDocumentos` de cima. */
 function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
   if (clienteDosDocumentos === undefined) return undefined;
@@ -1031,7 +1116,30 @@ function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
   };
 }
 
+/**
+ * O ecrã dos contratos (KAM-444): com a flag, com a página dos documentos, que é por onde se lá chega, e com a
+ * base, que é onde o aceite se guarda. Sem isso, a página do registo manda falar com o contacto da KAMBÁ, como antes.
+ */
+function montarContratos(): (OpcoesDosContratosDoDono & { readonly contratos: ContratosDoDono }) | undefined {
+  if (!contratosLigados(process.env)) return undefined;
+  if (clienteDosDocumentos === undefined || poolDaInscricao === null) {
+    log.error({ outcome: "contratos_por_configurar", error_code: "contratos_por_configurar" });
+    return undefined;
+  }
+  const anelDaAssinatura = [assinatura, assinaturaAnterior];
+  return {
+    contratos: new ContratosDoDono({
+      pool: poolDaInscricao, registo, otp, anel: anelDaAssinatura, chaveDoIp: pepper, producao: env === "prod",
+    }),
+    registo,
+    proxiesDeConfianca: proxiesDeConfianca(),
+  };
+}
+
 const opcoesDoGuia = montarGuia();
+const contratosDoDono = montarContratos();
+// Sem o painel não há onde entrar com o número novo, e nenhuma das duas serve.
+const doNumeroNovo = URL_DO_COM === "" ? {} : await montarTroca(opcoesDoGuia?.guia !== undefined);
 const app = createApp(log, {
   registo,
   otp,
@@ -1040,7 +1148,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos());
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia, doNumeroNovo.troca), montarDocumentos(), contratosDoDono, doNumeroNovo.recuperacao);
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor

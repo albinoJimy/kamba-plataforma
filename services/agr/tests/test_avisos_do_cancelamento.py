@@ -70,6 +70,45 @@ class TestOCliente(ComEventos):
                 self.assertEqual(self.enviadas, [])
 
 
+class TestODinheiroQueNaoPagaOPedido(ComEventos):
+    """KAM-554: o dinheiro entrou, a encomenda nao mudou de estado, e o cliente nao ouvia nada."""
+
+    @staticmethod
+    def excedente(qual: str) -> dict[str, Any]:
+        return envelope_cru(
+            tipo="order.exception",
+            versao=5,
+            payload={"order_id": ORDEM, "excepcao": qual, "evento_pagamento_id": PEDIDO},
+        )
+
+    def test_o_cliente_sabe_que_o_dinheiro_entrou_e_com_quem_falar(self) -> None:
+        for qual, estado, diz in (
+            ("pagamento_apos_cancelamento", "cancelada", "já estava cancelado"),
+            ("pagamento_duplicado", "paga", "já estava pago"),
+            ("pagamento_duplicado", "reembolsada", "já estava pago"),
+        ):
+            with self.subTest(qual, estado=estado):
+                self.setUp()
+                self.assertEqual(self.entrega(self.excedente(qual), leitura(estado)), "aplicado")
+                [aviso] = self.enviadas
+                self.assertIn(diz, aviso.texto)
+                self.assertIn(f"Pedido: {leitura(estado).numero_publico}\n", aviso.texto)
+                self.assertTrue(aviso.texto.endswith("fale com um colega da loja."), aviso.texto)
+                self.assertEqual([o.id for o in aviso.opcoes], [COLEGA])
+
+    def test_a_mesma_entrega_duas_vezes_fala_uma(self) -> None:
+        envelope = self.excedente("pagamento_apos_cancelamento")
+        self.entrega(envelope, leitura("cancelada"))
+        self.entrega(envelope, leitura("cancelada"))
+        self.assertEqual(len(self.enviadas), 1)
+
+    def test_a_loja_nao_le_dois_avisos_do_mesmo_dinheiro(self) -> None:
+        """Quem lho diz e o `payment.confirmed`."""
+        for qual in handlers.TEXTOS_DO_EXCEDENTE:
+            with self.subTest(qual):
+                self.assertFalse(handlers.interessa_ao_dono(ler_envelope(self.excedente(qual))))
+
+
 class TestALoja(unittest.TestCase):
     def test_so_ouve_o_que_o_cliente_fez(self) -> None:
         casos = {
@@ -81,6 +120,8 @@ class TestALoja(unittest.TestCase):
             "cancelamento_recusado": False,
             "artigo_em_falta": False,
             "pagamento_duplicado": False,
+            "pagamento_apos_cancelamento": False,
+            "pagamento_tardio_sem_stock": True,
         }
         for qual, ouve in casos.items():
             with self.subTest(qual):

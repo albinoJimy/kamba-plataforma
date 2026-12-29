@@ -9,7 +9,7 @@ import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { RegistoRecusado, cunharReferencia, lerReferencia } from "@kamba/core-ts/inscricao";
+import { RegistoRecusado, cunharReferencia, lerReferencia, type Registo } from "@kamba/core-ts/inscricao";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 
 import { createApp } from "../src/app.ts";
@@ -21,6 +21,7 @@ import { soTermosPermitidos } from "../src/lote/documentos/categoria.ts";
 import { DocumentosPorConfigurarError, VARIAVEIS_DOS_DOCUMENTOS as V, entregaFechada, lerDocumentos } from "../src/lote/documentos/configuracao.ts";
 import { estadoDoRegisto, type EstadoDoRegisto, type LeituraDoRegisto } from "../src/lote/documentos/estado.ts";
 import { portasDosDocumentos } from "../src/lote/documentos/montagem.ts";
+import { registoDeEnsaio } from "./apoio/sessao_do_registo.ts";
 
 const CHAVE = Buffer.alloc(32, 7);
 const REGISTO = "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69";
@@ -33,7 +34,7 @@ const ESTADO: EstadoDoRegisto = {
   recurso: null,
 };
 
-function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; ligar?: boolean } = {}) {
+function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; ligar?: boolean; registo?: Registo } = {}) {
   const visto: string[] = [];
   const sms: unknown[][] = [];
   const app = rotasDosDocumentosDoDono({
@@ -58,6 +59,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
     },
   }, {
     registo: {
+      casoDaSessao: (cookie) => (o.registo ?? registoDeEnsaio([CHAVE, null])).casoDaSessao(cookie),
       desafioPara: async () => ({ desafio: "d.1", dificuldade: 4 }) as never,
       voltar: async (p) => {
         visto.push(`voltar:${String(p.nif)}`);
@@ -70,6 +72,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
     otp: { verificar: async (_id, codigo) => (codigo === "123456" ? "acertou" : codigo === "000000" ? "sem_desafio" : "errou") as never },
     ligar: o.ligar ?? true,
     painel: true,
+    contratos: true,
   });
   return { app, visto, sms };
 }
@@ -301,18 +304,6 @@ describe("KAM-538: o dono volta dias depois para ver o estado", () => {
   });
 });
 
-describe("KAM-538: a página da equipa continua desligada", () => {
-  it("sem ela montada, nenhuma das suas rotas existe", async () => {
-    const fonte = readFileSync(new URL("../src/equipa/rotas.ts", import.meta.url), "utf8");
-    const rotas = [...fonte.matchAll(/app\.(get|post|put|patch|delete)\("(\/[^"]+)"/g)].map((m) => [m[1]!.toUpperCase(), m[2]!.replaceAll(/:[a-z]+/g, REGISTO)] as const);
-    assert.ok(rotas.length >= 9, "a leitura das rotas deixou de as achar");
-    const app = createApp();
-    for (const [method, caminho] of rotas) assert.equal((await app.request(caminho, { method })).status, 404, caminho);
-    // E o processo público não a monta: ligá-la é decisão do fundador (KAM-538, parte B).
-    assert.match(readFileSync(new URL("../src/server.ts", import.meta.url), "utf8"), /equipa_desligada/);
-  });
-});
-
 describe("KAM-531: a flag e a configuração", () => {
   it("desligada, as rotas não existem e a página de registo não promete os documentos", async () => {
     const app = createApp();
@@ -369,7 +360,7 @@ describe("KAM-531: a categoria pela lista fechada", () => {
 /** Corre o guião da página com um DOM mínimo: só os `id` que o HTML tem, com o `hidden` que lá está. */
 async function desenhar(html: string, estado: EstadoDoRegisto | null): Promise<Record<string, { hidden: boolean; textContent: string }>> {
   const no = (hidden = false): Record<string, unknown> => ({
-    hidden, textContent: "", dataset: {}, style: {}, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
+    hidden, textContent: "", dataset: {}, style: {}, firstElementChild: { textContent: "" }, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
     addEventListener: () => undefined, setAttribute: () => undefined, querySelector: () => no(), querySelectorAll: () => [],
   });
   const nos: Record<string, ReturnType<typeof no>> = {};
@@ -400,7 +391,7 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(etapa({ fase: "rejeitado" }), "recusado");
     assert.equal(etapa({ fase: "rejeitado", emRecurso: true }), "recurso");
     for (const [fase, esperada] of [
-      ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["aguarda_es", "ligar"],
+      ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["cartao", "cartao"], ["aguarda_es", "ligar"],
       ["aguarda_catalogo", "preparar"], ["aguarda_teste", "preparar"], ["activo", "aberta"], ["suspenso", "suspensa"], ["cancelado", "cancelado"], ["abandonado", "parado"],
     ] as const) {
       assert.equal(etapa({ fase }), esperada, fase);
@@ -433,21 +424,22 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "aprovado" }, "O seu pedido foi aprovado. Estamos a criar a sua loja, e não tem de fazer nada. Avisamos por SMS quando puder ligar o número do WhatsApp.", []],
       [{ etapa: "ligar" }, "A sua loja está criada. Falta ligar o número do WhatsApp.", ["ligar"]],
       [{ etapa: "vaga" }, "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.", []],
+      [{ etapa: "cartao" }, "O número da sua loja está ligado. Falta juntar um cartão à conta da loja na Meta. Depois, falta ter produtos à venda e fazer uma mensagem de teste.", ["ligar"]],
       [{ etapa: "preparar" }, "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.", ["painel"]],
       [{ etapa: "aberta" }, "A sua loja está aberta.", ["painel"]],
       [{ etapa: "recusado", motivo: "documento_expirado", podeRecorrer: true }, "O seu pedido não foi aprovado.", ["motivo", "recurso", "contacto"]],
       [{ etapa: "recusado", motivo: "documento_expirado", recurso: "mantido" }, "O seu pedido não foi aprovado.", ["motivo", "recurso-decidido"]],
       [{ etapa: "suspensa" }, "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.", []],
-      [{ etapa: "contratos", recurso: "aceite" }, "", ["recurso-decidido"]],
+      [{ etapa: "contratos", recurso: "aceite" }, "Os seus documentos estão certos. Falta ler e aceitar os contratos.", ["contratos", "recurso-decidido"]],
       [{ etapa: "cancelado" }, "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.", []],
       [{ etapa: "parado" }, "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.", []],
     ];
     for (const montado of [true, false]) {
       for (const [e, texto, avista] of casos) {
-        const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: montado, painel: montado }), { ...ESTADO, documentos: { nif: "recebido", alvara: "recebido", bi: "recebido", banco: "recebido" }, ...e });
+        const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: montado, painel: montado, contratos: montado }), { ...ESTADO, documentos: { nif: "recebido", alvara: "recebido", bi: "recebido", banco: "recebido" }, ...e });
         if (texto !== "") assert.equal(nos["etapa"]!.textContent, texto);
-        const esperados = avista.map((x) => (!montado && (x === "ligar" || x === "painel") ? "falar" : x)).filter((x) => x !== "contacto");
-        const a = ["ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
+        const esperados = avista.map((x) => (!montado && ["contratos", "ligar", "painel"].includes(x) ? "falar" : x)).filter((x) => x !== "contacto");
+        const a = ["contratos", "ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
         assert.deepEqual(a.sort(), [...esperados].sort(), `${e.etapa} ${montado}`);
       }
     }
@@ -456,17 +448,17 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "recusado", motivo: "categoria_nao_permitida", recurso: "mantido" }, "Uma pessoa da KAMBÁ viu o seu recurso, e a decisão mantém-se. É final."],
       [{ etapa: "aprovado", recurso: "aceite" }, "O seu recurso foi aceite."],
     ] as const) {
-      const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), { ...ESTADO, ...e });
+      const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), { ...ESTADO, ...e });
       assert.equal(nos["recurso-decidido"]!.textContent, texto);
     }
-    const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), null);
+    const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), null);
     assert.equal(nos["voltar"]!.hidden, false, "sem sessão, diz por onde se volta");
   });
 
   it("os guiões das páginas são JavaScript válido, e nada neles vem de um pedido", () => {
-    const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false });
+    const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false, contratos: false });
     assert.ok(!sem.includes('href="/ligar"') && !sem.includes('href="/painel/entrar"'), "o que não está montado não se oferece");
-    for (const html of [sem, paginaDosDocumentos("ab12", { ligar: true, painel: true }), paginaDoDocumento("ab12"), paginaDeVolta("ab12", "d.1", 4)]) {
+    for (const html of [sem, paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), paginaDoDocumento("ab12"), paginaDeVolta("ab12", "d.1", 4)]) {
       const guiao = /<script nonce="ab12">([\s\S]*)<\/script>/.exec(html)?.[1];
       assert.ok(guiao !== undefined && guiao.length > 200);
       assert.doesNotThrow(() => new Function(guiao));

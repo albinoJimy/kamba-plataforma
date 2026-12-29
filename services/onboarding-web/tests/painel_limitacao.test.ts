@@ -22,7 +22,7 @@ const SESSAO = novaSessao(TENANT, CASO, AGORA);
 const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(SESSAO, CHAVE)}`;
 const LIMITADA: Limitacao = { desde: new Date("2026-12-25T23:30:00.000Z"), automatica: true, recurso: "por_pedir" };
 
-function montar(limitacao: Partial<LimitacaoDoPainel> | null = {}) {
+function montar(limitacao: Partial<LimitacaoDoPainel> | null = {}, contratos?: { versaoNova: (id: string) => Promise<boolean> }) {
   const pedidos: string[] = [];
   const registado: string[] = [];
   const revogacoes = new RevogacoesEmMemoria();
@@ -32,6 +32,7 @@ function montar(limitacao: Partial<LimitacaoDoPainel> | null = {}) {
     ...(limitacao === null
       ? {}
       : { limitacao: { porMarcar: async () => 0, ler: async () => LIMITADA, recorrer: async (t: string) => (pedidos.push(t), "pedido"), ...limitacao } }),
+    ...(contratos === undefined ? {} : { contratos }),
     casos: { porId: async () => ({ tenantId: TENANT, fase: "activo" }) },
     log: { excepcao: (_: unknown, o: string) => registado.push(o), erro: () => {}, aviso: () => {}, info: () => {} },
     anelDaAssinatura: [CHAVE, null], revogacoes, metricas: new MetricasDoPainel(), relogio: () => AGORA,
@@ -45,6 +46,19 @@ function montar(limitacao: Partial<LimitacaoDoPainel> | null = {}) {
       method: "POST", headers: { cookie: COOKIE, "content-type": "application/json", ...extra }, body: corpo });
   return { pedidos, registado, revogacoes, pagina, recorrer };
 }
+
+test("KAM-444: a loja que já vende lê no painel que há contratos novos, e uma falha não lhe tira a página", async () => {
+  const vistos: string[] = [];
+  const com = montar(null, { versaoNova: async (id) => (vistos.push(id), true) });
+  assert.match((await com.pagina("/painel/canal")).texto, /Há uma versão nova dos contratos[^<]*<a href="\/entrar\/contratos">/);
+  assert.deepEqual(vistos, [CASO]);
+  assert.doesNotMatch((await montar(null, { versaoNova: async () => false }).pagina("/painel/canal")).texto, /contratos/);
+  const falha = montar(null, { versaoNova: async () => { throw new Error("base"); } });
+  const { estado, texto } = await falha.pagina("/painel/canal");
+  assert.equal(estado, 200);
+  assert.doesNotMatch(texto, /contratos/);
+  assert.deepEqual(falha.registado, ["contratos"]);
+});
 
 test("KAM-529: a página do canal diz desde quando, o que muda e como recorrer, sem dizer o que a regra mediu", async () => {
   const { estado, texto } = await montar().pagina("/painel/canal");

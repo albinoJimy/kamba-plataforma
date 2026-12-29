@@ -46,14 +46,15 @@ export const ALERTA_FILA_ILEGIVEL = "pay_fila_ilegivel";
 /** O alerta de um pagamento sem cobrança nossa (F-03). */
 export const ALERTA_ORFAO = "pay_pagamento_orfao";
 /**
- * Dinheiro numa cobrança que já não valia (KAM-400): anulada por uma mudança de meio, por
- * exemplo. Fica no *ledger*, ninguém mais o vê, e a encomenda continua por pagar. Se foi a
- * encomenda que se cancelou, abre-se também a devolução (KAM-399).
+ * Dinheiro numa cobrança anulada: a referência antiga continuava a poder pagar-se, e devia ter
+ * acabado com o `DELETE`. O dinheiro não se perde: paga a encomenda (KAM-555) ou, se foi ela que
+ * se cancelou, abre a devolução (KAM-399). O alerta diz que o facilitador não está a cancelar.
  */
 export const ALERTA_PAGO_DEPOIS_DE_ANULADA = "pay_pagamento_em_cobranca_anulada";
 
 export function pagouUmaAnulada(resultado: ResultadoDoWorker): boolean {
-  return resultado.veredicto.tipo === "duplo" && resultado.veredicto.estadoDaCobranca === "cancelada";
+  const { veredicto } = resultado;
+  return (veredicto.tipo === "duplo" || veredicto.tipo === "tardio") && veredicto.estadoDaCobranca === pagamentos.ESTADO_ANULADO;
 }
 
 /** Os pagamentos lidos dos corpos já verificados, para o *worker*. */

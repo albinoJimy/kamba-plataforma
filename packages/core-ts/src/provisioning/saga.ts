@@ -89,8 +89,11 @@ export interface Desfecho {
    * forma documentada de compensar **nunca** disparava. Quem escrevesse o
    * consumidor (KAM-092) a partir daquele exemplo não compensava nada.
    * Encontrado pela revisão adversarial. Quem compensa olha para `escalada`.
+   *
+   * `adiada` só sai com `umaTentativaPorPassagem`: o passo falhou, ainda tem
+   * tentativas, e a próxima é noutra passagem (KAM-530).
    */
-  readonly estado: "concluida" | "aguarda" | "escalada";
+  readonly estado: "concluida" | "aguarda" | "escalada" | "adiada";
   /** O passo onde parou, ou `null` se terminou. */
   readonly passo: Passo | null;
   /**
@@ -129,6 +132,18 @@ export interface Dependencias extends DependenciasDosPassos {
    * torna medível é uma propriedade de negócio sem segunda chance.
    */
   readonly passos?: ReadonlyMap<Passo, DefinicaoDePasso>;
+  /**
+   * Os passos que esta saga corre, pela ordem. Por omissão, os sete.
+   *
+   * O lote corre os quatro de antes do Embedded Signup (KAM-530): dali em diante
+   * o canal e a rota são do KAM-443, e o teste e a activação do KAM-442.
+   */
+  readonly ordem?: readonly Passo[];
+  /**
+   * Uma tentativa por passagem, e a espera entre elas é de quem chama. Sem isto
+   * as três cabem em três segundos, e um Chatwoot a reiniciar escalava a loja.
+   */
+  readonly umaTentativaPorPassagem?: boolean;
 }
 
 /** A saga. */
@@ -167,7 +182,7 @@ export class Saga {
    */
   async correr(caso: Caso): Promise<Desfecho> {
     let primeiraTentativa = true;
-    for (const nome of PASSOS) {
+    for (const nome of this.#d.ordem ?? PASSOS) {
       const jaFeito = await this.#d.armazem.passo(caso.onboardingId, nome);
       if (jaFeito?.status === "concluido") {
         if (jaFeito.attempt > 1) primeiraTentativa = false;
@@ -212,7 +227,7 @@ export class Saga {
 
     for (;;) {
       const linha = await this.#d.armazem.abrir(caso, nome);
-      await this.#dormir(atrasoDaTentativa(linha.attempt));
+      if (this.#d.umaTentativaPorPassagem !== true) await this.#dormir(atrasoDaTentativa(linha.attempt));
       const comecou = this.#agora();
       try {
         const externalId = await definicao.ensure(caso);
@@ -255,7 +270,8 @@ export class Saga {
         }
         const codigo = codigoDoErro(erro);
         this.#m.contar(METRICA_FALHAS, nome);
-        if (linha.attempt >= TENTATIVAS) {
+        // Aos múltiplos: uma pessoa que mande repetir (KAM-530) dá outras três sem apagar as que falharam.
+        if (linha.attempt % TENTATIVAS === 0) {
           // **O 3.º falhanço escala e não levanta.** Levantar fazia a fila
           // repetir o *job* — e o critério diz «sem retry infinito». O
           // `review_case` do KAM-089 não existe (ver o `contrato.ts`): grava-se
@@ -279,6 +295,9 @@ export class Saga {
           };
         }
         await this.#d.armazem.marcarFalhado(caso.onboardingId, nome, codigo);
+        if (this.#d.umaTentativaPorPassagem === true) {
+          return { estado: "adiada", passo: nome, tentativa: linha.attempt, primeiraTentativa: false };
+        }
       }
     }
   }
@@ -477,6 +496,10 @@ function mensagemDoErro(erro: Error): string {
  */
 export function codigoDoErro(erro: unknown): string {
   if (!(erro instanceof Error)) return "erro_nao_error";
+  // O `pg` chama «error» a todos os da base: o SQLSTATE é que diz qual foi, e só tem algarismos e letras. O
+  // algarismo separa-o dos do sistema, como o `EPIPE`.
+  const estado = (erro as { code?: unknown }).code;
+  if (typeof estado === "string" && /^(?=.*[0-9])[0-9A-Z]{5}$/.test(estado)) return `sql_${estado}`;
   const nome = nomeDoErro(erro);
   if (nome !== "" && nome !== "Error" && FORMA_DO_CODIGO.test(nome)) return nome;
   // A mensagem só passa na mesma forma fechada — é como os nossos próprios

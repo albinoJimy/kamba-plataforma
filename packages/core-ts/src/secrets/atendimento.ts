@@ -21,7 +21,13 @@
 
 import { DopplerSecretProvider, transportePorFetch, type Transporte } from "./doppler.ts";
 import { EspelhoDoProjecto } from "./espelho.ts";
-import { DopplerGravador, transporteDeEscritaPorFetch, type TransporteDeEscrita } from "./gravacao.ts";
+import {
+  DopplerGravador,
+  PROJECTO_DAS_CHAVES_POR_OMISSAO,
+  VARIAVEL_DO_PROJECTO,
+  transporteDeEscritaPorFetch,
+  type TransporteDeEscrita,
+} from "./gravacao.ts";
 import { CONFIGURACAO_DO_DOPPLER, SecretAusenteError, type SecretProvider, type SecretRef } from "./port.ts";
 import { CofrePorFamilia } from "./tokens_do_waba.ts";
 
@@ -40,6 +46,9 @@ export const REF_DA_LEITURA_DO_ATENDIMENTO = "doppler_atendimento_leitura";
 
 /** O *service token* de escrita, como referência do cofre do processo. */
 export const REF_DA_ESCRITA_DO_ATENDIMENTO = "doppler_atendimento_escrita";
+
+/** O *service token* de escrita do projecto das chaves virtuais (KAM-250). */
+export const REF_DA_ESCRITA_DAS_CHAVES = "doppler_llm_chaves_escrita";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -96,7 +105,7 @@ export async function cofreDoAtendimento(o: {
   };
 }
 
-/** O cofre de quem liga, confere e retira uma loja. Só as três famílias. */
+/** O cofre de quem liga, confere e retira uma loja. Só as famílias do projecto dele. */
 export interface CofreDaLigacao {
   /** Os valores que existem, por referência, de **uma** leitura nova. Levanta com o cofre em baixo. */
   ler(refs: readonly SecretRef[]): Promise<ReadonlyMap<SecretRef, string>>;
@@ -111,7 +120,7 @@ function sempreDeNovo(leitor: DopplerSecretProvider): CofreDaLigacao["ler"] {
     leitor.descartarDescarga();
     const lidos = new Map<SecretRef, string>();
     for (const ref of refs) {
-      const valor = await lerOuNada(() => leitor.get(ref)); // kamba:secrets-inventory dinamico a porta a delegar no leitor do projecto; alcanca chatwoot_bot_token, chatwoot_user_token e chatwoot_bot_secret
+      const valor = await lerOuNada(() => leitor.get(ref)); // kamba:secrets-inventory dinamico a porta a delegar no leitor do projecto; alcanca chatwoot_bot_token, chatwoot_user_token, chatwoot_bot_secret e litellm_virtual_key
       if (valor !== null) lidos.set(ref, valor);
     }
     return lidos;
@@ -138,21 +147,36 @@ export async function cofreDeConferenciaDoAtendimento(o: {
  * O cofre da ligação, ou `null` sem o *token* de escrita. Um só *token*: o de
  * escrita também lê, e é a leitura de volta que confirma o que se gravou.
  */
-export async function cofreDeEscritaDoAtendimento(o: {
+export async function cofreDeEscritaDoAtendimento(o: OpcoesDoCofreDeEscrita): Promise<CofreDaLigacao | null> {
+  const token = await lerOuNada(() => o.base.get(REF_DA_ESCRITA_DO_ATENDIMENTO)); // kamba:secrets-inventory dinamico a constante REF_DA_ESCRITA_DO_ATENDIMENTO deste ficheiro e a dona do nome; alcanca doppler_atendimento_escrita
+  return token === null ? null : cofreDeEscrita(doProjecto(o.base, o.env, token), FAMILIAS_DO_ATENDIMENTO, o);
+}
+
+/**
+ * O cofre das chaves virtuais do LiteLLM (KAM-250), para a criação de lojas (KAM-530):
+ * ler, gravar e apagar no projecto delas. `null` sem o *token* de escrita.
+ */
+export async function cofreDeEscritaDasChavesDoLlm(o: OpcoesDoCofreDeEscrita): Promise<CofreDaLigacao | null> {
+  const token = await lerOuNada(() => o.base.get(REF_DA_ESCRITA_DAS_CHAVES)); // kamba:secrets-inventory dinamico a constante REF_DA_ESCRITA_DAS_CHAVES deste ficheiro e a dona do nome; alcanca doppler_llm_chaves_escrita
+  if (token === null) return null;
+  const projecto = o.env[VARIAVEL_DO_PROJECTO]?.trim() || PROJECTO_DAS_CHAVES_POR_OMISSAO;
+  return cofreDeEscrita({ ...doProjecto(o.base, o.env, token), projecto }, ["litellm_virtual_key"], o);
+}
+
+interface OpcoesDoCofreDeEscrita {
   readonly base: SecretProvider;
   readonly env: Env;
   readonly transporte?: Transporte;
   readonly transporteDeEscrita?: TransporteDeEscrita;
-}): Promise<CofreDaLigacao | null> {
-  const token = await lerOuNada(() => o.base.get(REF_DA_ESCRITA_DO_ATENDIMENTO)); // kamba:secrets-inventory dinamico a constante REF_DA_ESCRITA_DO_ATENDIMENTO deste ficheiro e a dona do nome; alcanca doppler_atendimento_escrita
-  if (token === null) return null;
-  const comum = doProjecto(o.base, o.env, token);
+}
+
+function cofreDeEscrita(
+  comum: ReturnType<typeof doProjecto>,
+  familias: readonly string[],
+  o: Pick<OpcoesDoCofreDeEscrita, "transporte" | "transporteDeEscrita">,
+): CofreDaLigacao {
   const leitor = new DopplerSecretProvider({ ...comum, transporte: o.transporte ?? transportePorFetch });
-  const gravador = new DopplerGravador({
-    ...comum,
-    transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch,
-    familias: FAMILIAS_DO_ATENDIMENTO,
-  });
+  const gravador = new DopplerGravador({ ...comum, transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch, familias });
   return {
     ler: sempreDeNovo(leitor),
     gravar: (ref, valor) => gravador.gravar(ref, valor),

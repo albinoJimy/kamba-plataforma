@@ -43,6 +43,7 @@
 import { DOMINIO_DA_PROVA, NOME_DO_HONEYPOT } from "@kamba/core-ts/inscricao";
 
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
+import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
 
 /** O que a página precisa de saber para se desenhar. */
 export interface DadosDaPagina {
@@ -343,6 +344,7 @@ com autoridades esta a confirmar por parecer juridico.
 <section id="passo-otp" hidden>
 <h2>Confirmar o telefone</h2>
 <form id="otp">
+${PROCURAR_O_SMS}
 <label for="codigo">Codigo recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button type="submit">Confirmar</button>

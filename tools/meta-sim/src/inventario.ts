@@ -676,9 +676,27 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "packages/core-ts/tests_bd/avisos_sms.bd.test.ts",
-    ocorrencias: 12,
+    ocorrencias: 20,
     razao:
       "o numero que o dono da para SMS e o que o troca (KAM-483): a base guarda-os cifrados, e o ensaio procura-os em claro e exige zero. Sequenciais ou repetidos, e nao pertencem a ninguem que o repositorio conheca",
+  },
+  {
+    ficheiro: "packages/core-ts/tests_bd/guia.bd.test.ts",
+    ocorrencias: 3,
+    razao:
+      "o numero que a Meta diz estar ligado a uma loja, comparado com o do dono (KAM-541). Ficticios, seguidos de zeros",
+  },
+  {
+    ficheiro: "services/onboarding-web/tests/recuperar.test.ts",
+    ocorrencias: 2,
+    razao:
+      "o numero novo que o dono escreve para voltar a loja sem o telemovel antigo (KAM-556), contra um servico falso. Inventado, 999000601",
+  },
+  {
+    ficheiro: "services/worker-canal/tests/entrada.test.ts",
+    ocorrencias: 2,
+    razao:
+      "o contacto dentro de um aviso de historico da Meta (KAM-543), que o ensaio exige que nao saia no registo. Inventado, 900000001",
   },
   {
     ficheiro: "services/onboarding-web/tests/documentos.test.ts",

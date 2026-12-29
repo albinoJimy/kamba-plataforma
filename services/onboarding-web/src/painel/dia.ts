@@ -16,6 +16,7 @@ import { CONFIRMACOES_PARADAS, escapar, jaRecebido, kz, moldura, NOMES_DOS_ESTAD
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { blocoDaEntrega, blocoDaSaida, NOMES_DA_ENTREGA, saidaLigada, type EntregaDaEncomenda } from "./saida.ts";
+import { faixaDaTroca } from "./telefone.ts";
 
 /** Uma encomenda da fila, como o COM a devolve ao dono. */
 export interface EncomendaDoDia {
@@ -117,7 +118,7 @@ ${d.haMais ? `<p class="aviso">Mostram-se ${d.fila.length} encomendas. As outras
 }
 
 export function rotasDoDia(app: Hono, contexto: ContextoDoPainel): void {
-  const { opcoes, metricas, falhou, sessaoDe } = contexto;
+  const { opcoes, log, relogio, metricas, falhou, sessaoDe } = contexto;
   app.get("/painel/dia", async (c) => {
     metricas.pedido("dia");
     const n = nonce();
@@ -135,7 +136,10 @@ export function rotasDoDia(app: Hono, contexto: ContextoDoPainel): void {
       falhou("dia", "indisponivel");
       return html(paginaIndisponivel(n), 503, n, sessao.renovar);
     }
-    const porAceitar = await lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s));
-    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined, porAceitar), 200, n, sessao.renovar);
+    const [troca, porAceitar] = await Promise.all([
+      faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono")),
+      lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s)),
+    ]);
+    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined, `${troca}${porAceitar}`), 200, n, sessao.renovar);
   });
 }

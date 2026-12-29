@@ -111,6 +111,8 @@ ARESTAS = {
     ("pendente_confirmacao", "confirmacao_manual_rejeitada"): "emitida",
     ("expirada", "pagamento_confirmado"): "paga",
     ("falhada", "pagamento_confirmado"): "paga",
+    # KAM-555, revisao `0196`: a referencia antiga de quem mudou de meio.
+    ("cancelada", "pagamento_confirmado"): "paga",
     # A quinta aresta, pela revisao `0032` (KAM-054). A `0029` deixou-a de fora
     # e nomeou a condicao: «sem evento, nao ha aresta — e inventar um tipo era
     # alargar o escopo.» Com a `refund_cases` a existir, o evento que faltava

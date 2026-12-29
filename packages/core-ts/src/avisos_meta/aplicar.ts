@@ -91,6 +91,14 @@ export const ESTADO_DO_TEMPLATE: Readonly<Record<string, string>> = {
   DELETED: "disabled",
 };
 
+const SQL_TEMPLATE_DE_OUTRA_CONTA = `
+  SELECT 1 FROM platform.message_templates WHERE tenant_id = $1 AND name = $2 AND lang = $3 AND waba_id <> $4`;
+
+/** O motivo de uma recusa como se guarda (KAM-550): em minúsculas, e nulo se a Meta não o disse. */
+export function motivoDaMeta(v: unknown): string | null {
+  return typeof v === "string" && /^[A-Za-z_]{1,64}$/.test(v) && v.toUpperCase() !== "NONE" ? v.toLowerCase() : null;
+}
+
 /** O `motivo` que o `SQL_RELIGAR_CANAL` do onboarding escreve. A volta seguinte di-lo ao dono, uma vez. */
 const RELIGADO = "religado";
 
@@ -156,7 +164,7 @@ export class AvisosDaMeta {
     const [linha] = (await bd.query<Linha>(SQL_CANAL_TRANCADO, [canal.tenantId, canal.channelId])).rows;
     if (linha === undefined) return "sem_canal";
     // Também com o canal trancado: dois avisos do mesmo *template* ao mesmo tempo, e o mais velho podia ficar.
-    if (c.de === "template") return this.#template(bd, canal, aviso.kind, c, em, chave);
+    if (c.de === "template") return this.#template(bd, canal, aviso.gestao.wabaId, aviso.kind, c, em, chave);
     const antes = avisosDaBase(linha.avisos_meta);
     const { depois, mudou } = juntar(antes, mudancasDe(c), em);
     const gestao = this.#gestaoDeCanal(bd, em);
@@ -252,6 +260,7 @@ export class AvisosDaMeta {
   async #template(
     bd: ClienteSql,
     canal: CanalDaMeta,
+    wabaId: string,
     kind: KindDeGestao,
     c: Extract<Gestao["conteudo"], { de: "template" }>,
     em: Date,
@@ -259,6 +268,8 @@ export class AvisosDaMeta {
   ): Promise<DesfechoDoAviso> {
     const prefixo = `${c.nome}:${c.idioma}:`;
     const m = c.mudanca;
+    // KAM-550: a loja mudou de conta e o canal da antiga ficou. O que se passa lá não é da mensagem que ela usa agora.
+    if ((await bd.query(SQL_TEMPLATE_DE_OUTRA_CONTA, [canal.tenantId, c.nome, c.idioma, wabaId])).rows.length > 0) return "sem_canal";
     const recentes = await bd.query(SQL_TEMPLATE_MAIS_RECENTE, [canal.tenantId, kind, prefixo, em]);
     const atrasado = recentes.rows.length > 0;
     if (m.que === "qualidade" && !atrasado) {
@@ -275,7 +286,9 @@ export class AvisosDaMeta {
     if (m.que === "estado") {
       const estado = ESTADO_DO_TEMPLATE[m.valor];
       if (estado === undefined) return "registado";
-      return (await bd.query(SQL_ESTADO_DO_TEMPLATE, [...alvo, estado])).rows.length > 0 ? "aplicado" : "registado";
+      // KAM-550: só uma recusa leva motivo. Fora dela a Meta manda `NONE`.
+      const motivo = estado === "rejected" ? motivoDaMeta(m.motivo) : null;
+      return (await bd.query(SQL_ESTADO_DO_TEMPLATE, [...alvo, estado, motivo])).rows.length > 0 ? "aplicado" : "registado";
     }
     if (m.que !== "categoria" || !m.feita) return "registado";
     // A regra do KAM-015 (critério 9): só a passagem a `marketing` bloqueia.

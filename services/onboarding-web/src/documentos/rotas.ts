@@ -7,7 +7,7 @@
  * POST /api/documentos/:tipo         um ficheiro, no corpo
  * POST /api/recurso-do-registo       o recurso, uma vez
  * GET  /entrar/voltar                quem já se registou pede para ver o estado (KAM-538)
- * POST /api/voltar                   manda um código ao telefone do registo desse NIF, se houver
+ * POST /api/voltar                   manda um código ao telefone do dono desse NIF, se houver
  * POST /api/voltar/codigo            confere-o, e só então dá a sessão
  * GET  /entrar/documento             a página onde uma pessoa da KAMBÁ abre um documento, com a chave da consola
  * POST /api/documento-aberto         gasta a chave e devolve as páginas em píxeis
@@ -24,12 +24,9 @@ import { bodyLimit } from "hono/body-limit";
 import { Hono, type Context } from "hono";
 
 import {
-  ReferenciaInvalidaError,
   RegistoRecusado,
   cabecalhoDoCookie,
-  cookieDoCabecalho,
   cunharReferencia,
-  lerReferencia,
   type Contadores,
   type Otp,
   type Registo,
@@ -80,12 +77,14 @@ export interface OpcoesDosDocumentosDoDono {
 
 /** O que a app acrescenta: por onde o dono volta, e se há para onde o mandar a seguir. */
 export interface ContextoDosDocumentos {
-  readonly registo: Pick<Registo, "voltar" | "podeConferirVolta" | "concluirOtp" | "desafioPara">;
+  readonly registo: Pick<Registo, "voltar" | "podeConferirVolta" | "concluirOtp" | "desafioPara" | "casoDaSessao">;
   readonly otp: Pick<Otp, "verificar">;
   readonly proxiesDeConfianca?: number | undefined;
   /** O passo guiado do número está montado (KAM-093). */
   readonly ligar: boolean;
   readonly painel: boolean;
+  /** A página dos contratos está montada (KAM-444). */
+  readonly contratos: boolean;
 }
 
 function iguais(apresentada: string | undefined, nossa: string): boolean {
@@ -101,16 +100,7 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
   // Um ficheiro de cada vez por registo: quem abrir quatro ligações e não mandar nada só ocupa um lugar.
   const comEnvio = new Set<string>();
 
-  const registoDa = (c: Context): string | null => {
-    const valor = cookieDoCabecalho(c.req.header("cookie"));
-    if (valor === null) return null;
-    try {
-      return lerReferencia("sessao", valor, o.anelDaAssinatura, relogio);
-    } catch (erro) {
-      if (erro instanceof ReferenciaInvalidaError) return null;
-      throw erro;
-    }
-  };
+  const registoDa = (c: Context): Promise<string | null> => x.registo.casoDaSessao(c.req.header("cookie"));
 
   app.onError((erro, c) => {
     if (!(erro instanceof DocumentosIndisponiveisError)) throw erro;
@@ -118,14 +108,14 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     return c.json({ erro: "indisponivel" }, 503);
   });
 
-  app.get("/entrar/documentos", (c) => {
+  app.get("/entrar/documentos", async (c) => {
     const nonce = randomBytes(12).toString("hex");
-    if (registoDa(c) === null) return c.html(paginaSemSessao(), 403, cabecalhos(nonce));
+    if ((await registoDa(c)) === null) return c.html(paginaSemSessao(), 403, cabecalhos(nonce));
     return c.html(paginaDosDocumentos(nonce, x), 200, cabecalhos(nonce));
   });
 
   app.get("/api/documentos", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     return c.json(await o.cliente.estado(id), 200, { "cache-control": "no-store" });
   });
@@ -134,14 +124,14 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     "/api/documentos/:tipo",
     // A sessão vê-se antes de o corpo se ler: sem ela, ninguém ocupa memória.
     async (c, seguinte) => {
-      if (registoDa(c) === null) return c.json({ erro: "token" }, 403);
+      if ((await registoDa(c)) === null) return c.json({ erro: "token" }, 403);
       // Sem o tamanho dito, o `bodyLimit` lê tudo antes de haver lugar marcado. O navegador diz sempre.
       if (!/^\d+$/.test(c.req.header("content-length") ?? "")) return c.json({ erro: "pedido" }, 411);
       return seguinte();
     },
     bodyLimit({ maxSize: OCTETOS_DO_FICHEIRO, onError: (c) => c.json({ aceite: false, motivo: "tamanho" }, 200) }),
     async (c) => {
-      const id = registoDa(c);
+      const id = await registoDa(c);
       const tipo = c.req.param("tipo");
       if (id === null) return c.json({ erro: "token" }, 403);
       if (!eTipoDeDocumento(tipo)) return c.json({ erro: "pedido" }, 404);
@@ -174,7 +164,7 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
   );
 
   app.post("/api/recurso-do-registo", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
     return c.json({ aberto: await o.cliente.recorrer(id) }, 200);
@@ -216,12 +206,14 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     if (!(await x.registo.podeConferirVolta(enderecoDaLigacao(c, x.proxiesDeConfianca)))) return c.json({ erro: "limite" }, 429);
     const id = lerBilhete(corpo["referencia"], o.anelDaAssinatura, relogio(), DOMINIO_DO_BILHETE_DA_VOLTA);
     if (id === null) return c.json({ erro: "token" }, 403);
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     // **Uma só resposta para tudo o que não acerta**: «sem desafio» dizia que o NIF não tem registo.
     if ((await x.otp.verificar(id, corpo["codigo"])) !== "acertou") return c.json({ certo: false }, 200);
     await x.registo.concluirOtp(id);
     const chave = o.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
-    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, relogio)));
+    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, () => antes)));
     return c.json({ certo: true }, 200);
   });
 

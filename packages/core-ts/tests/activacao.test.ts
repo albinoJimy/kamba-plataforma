@@ -45,9 +45,12 @@ import {
   ObservadorPorWebhook,
   RegistoDoTesteEmMemoria,
   RemetenteVedadoError,
+  SinaisSql,
+  type SinalDeGate,
   SmokeOwnerAssisted,
   TesteNaoIniciadoError,
   causaDosFactos,
+  abrirEncadeado,
   filaDoTeste,
   eMensagemDeTeste,
   identificaAssistenteELoja,
@@ -126,7 +129,7 @@ const GO_LIVE_COMPLETO: SinaisDeGoLive = {
   mapaEsperado: "1.0+0123456789ab",
 };
 
-function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string; atendimento?: readonly string[] } = {}) {
+function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string; atendimento?: readonly string[]; sinais?: readonly SinalDeGate[] } = {}) {
   const catalogo = new CatalogoEmMemoria();
   const categoria = new CategoriaEmMemoria();
   categoria.semear(A, "moda");
@@ -147,15 +150,18 @@ function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: s
   maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "aguarda_catalogo" });
   for (const g of ["meta_es", "meta_pagamento", "consentimento", "dpa"] as const) gates.semear(CASO_A, g, true);
   const vistos: AvaliacaoDeGoLive[] = [];
+  const canais: string[] = [];
   const activacao = new Activacao({
     catalogo: minimo,
     gates,
     maquina,
+    sinais: { avaliar: async () => opcoes.sinais ?? [] },
+    canais: { ligar: async (t) => void canais.push(t) },
     goLive: { avaliar: async () => avaliarGoLive(opcoes.ambiente ?? "prod", opcoes.goLive ?? GO_LIVE_COMPLETO) },
     aoFaltarGoLive: (a) => void vistos.push(a),
     atendimento: { avaliar: async () => ({ faltas: opcoes.atendimento ?? [], recusa: (opcoes.atendimento ?? []).length > 0 }) },
   });
-  return { vistos, catalogo, categoria, decisoes: d, classificador, minimo, gates, maquina, activacao };
+  return { vistos, canais, catalogo, categoria, decisoes: d, classificador, minimo, gates, maquina, activacao };
 }
 
 async function publicarModa(m: ReturnType<typeof montar>, tenantId = A, nomes = MODA) {
@@ -367,9 +373,9 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
 
     const inicio = await t.probe.start(CASO_A);
     assert.match(inicio.instrucoes, /«teste»/);
-    assert.match(inicio.instrucoes, /60 segundos/);
+    assert.match(inicio.instrucoes, /toque em «Continuar».*5 minutos/);
     assert.doesNotMatch(inicio.instrucoes, /\+?244|\d{9}/, "as instrucoes nao levam o numero");
-    assert.equal(inicio.expiraEm.getTime() - t.relogio().getTime(), 60_000);
+    assert.equal(inicio.expiraEm.getTime() - t.relogio().getTime(), 300_000);
 
     t.avancar(10);
     tudoCerto(t);
@@ -407,10 +413,10 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     const t = montarTeste();
     await emAguardaTeste(t);
     const a = await t.probe.start(CASO_A);
-    t.avancar(20);
+    t.avancar(60);
     const b = await t.probe.start(CASO_A);
     assert.equal(a.expiraEm.getTime(), b.expiraEm.getTime());
-    assert.match(b.instrucoes, /40 segundos/);
+    assert.match(b.instrucoes, /4 minutos/);
   });
 
   it("factos fora da janela nao contam: o «teste» de antes do start, a resposta depois do prazo", async () => {
@@ -419,7 +425,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     t.observador.aplicar(inbound("teste"), t.relogio());
     t.avancar(1);
     await t.probe.start(CASO_A);
-    t.avancar(61);
+    t.avancar(301);
     t.observador.respondeu(CASO_A, "wamid.tarde", RESPOSTA, t.relogio());
     assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_inbound" });
   });
@@ -440,7 +446,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     await emAguardaTeste(t);
     await t.probe.start(CASO_A);
     t.observador.aplicar(inbound("teste", "outro-pnid"), t.relogio());
-    t.avancar(61);
+    t.avancar(301);
     assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_inbound" });
     assert.equal(t.marcador.marcadas.size, 0);
   });
@@ -450,7 +456,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     await emAguardaTeste(t);
     for (let i = 1; i <= FALHAS_ATE_A_FILA; i++) {
       await t.probe.start(CASO_A);
-      t.avancar(61);
+      t.avancar(301);
       assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_inbound" });
       assert.equal(t.fila.abertos.length, i === FALHAS_ATE_A_FILA ? 1 : 0, `tentativa ${i}`);
     }
@@ -460,7 +466,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
 
     // A contagem recomeca: a quarta falha nao abre outro caso.
     await t.probe.start(CASO_A);
-    t.avancar(61);
+    t.avancar(301);
     await t.probe.verify(CASO_A);
     assert.equal(t.fila.abertos.length, 1);
 
@@ -479,11 +485,11 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
       await t.probe.start(CASO_A);
       t.avancar(5);
       assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_inbound" }, "dentro da janela");
-      t.avancar(60);
+      t.avancar(300);
     }
     // A terceira e verificada depois do prazo: as duas pendentes vencidas contam.
     await t.probe.start(CASO_A);
-    t.avancar(61);
+    t.avancar(301);
     assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_inbound" });
     assert.deepEqual(t.fila.abertos, [{ onboardingId: CASO_A, tipo: "es_falhado", causa: "sem_inbound" }]);
   });
@@ -493,13 +499,29 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     await emAguardaTeste(t);
     for (let i = 0; i < FALHAS_ATE_A_FILA - 1; i++) {
       await t.probe.start(CASO_A);
-      t.avancar(61);
+      t.avancar(301);
       await t.probe.verify(CASO_A);
     }
     await t.probe.start(CASO_A);
-    t.avancar(61);
+    t.avancar(301);
     await Promise.all([t.probe.verify(CASO_A), t.probe.verify(CASO_A)]);
     assert.equal(t.fila.abertos.length, 1);
+  });
+
+  it("KAM-530: um caso novo com o mesmo motivo encadeia nos decididos, e pára ao fim de vinte", async () => {
+    const pedidos: string[] = [];
+    const servico = (decididos: number) => ({
+      abrir: async (p: { motivoCodigo: string }) => {
+        pedidos.push(p.motivoCodigo);
+        return { estado: pedidos.length <= decididos ? "ja_decidido" : "aberto", caso: { id: "c0ffee00-0000-4000-8000-000000000001" } } as never;
+      },
+    });
+    const pedido = { motivoCodigo: "saga:chave_llm" } as never;
+    await abrirEncadeado(servico(2) as never, pedido);
+    assert.deepEqual(pedidos, ["saga:chave_llm", "saga:chave_llm.c0ffee00", "saga:chave_llm.c0ffee00"]);
+    pedidos.length = 0;
+    await assert.rejects(abrirEncadeado(servico(99) as never, pedido));
+    assert.equal(pedidos.length, 20);
   });
 
   it("a fila de producao abre o caso pelo servico da revisao, com o tenant do caso, e encadeia depois de decidido", async () => {
@@ -519,7 +541,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
       pedidos.map((p) => [p.tipo, p.tenantId, p.motivoCodigo, p.motivoPublico]),
       [
         ["saga", A, "smoke:sem_resposta", "nao_foi_possivel_validar"],
-        ["saga", A, "smoke:sem_resposta:c0ffee00", "nao_foi_possivel_validar"],
+        ["saga", A, "smoke:sem_resposta.c0ffee00", "nao_foi_possivel_validar"],
       ],
     );
     await assert.rejects(filaDoTeste(servico as never, m.maquina).abrir("nao-existe", "saga", "sem_resposta"));
@@ -543,7 +565,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
       t.observador.aplicar(inbound("teste"), t.relogio());
       t.observador.respondeu(CASO_A, `wamid.${i}`, RESPOSTA, t.relogio());
       t.observador.aplicar(estadoDaResposta(`wamid.${i}`, "delivered"), t.relogio());
-      t.avancar(61);
+      t.avancar(301);
       assert.deepEqual(await t.probe.verify(CASO_A), { ok: false, causa: "sem_consentimento" });
     }
     assert.deepEqual(t.fila.abertos, [{ onboardingId: CASO_A, tipo: "saga", causa: "sem_consentimento" }]);
@@ -831,5 +853,57 @@ describe("KAM-442: a activacao passa pelo gate de go-live", () => {
     m.maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "activo" });
     assert.equal(await m.activacao.activar(CASO_A), "activo");
     assert.deepEqual(m.vistos, []);
+  });
+});
+
+// ------------------------------------------- KAM-547: os gates que ninguem escrevia, e o canal
+
+describe("KAM-547: a activacao escreve o dpa e o consentimento, e liga o canal", () => {
+  const DPA_EM_FALTA: SinalDeGate = { gate: "dpa", ok: false, evidencia: "contratos:falta:dpa" };
+
+  it("um sinal vermelho fecha o gate que estava verde, e a loja nao se activa nem liga o canal", async () => {
+    const m = montar({ sinais: [DPA_EM_FALTA] });
+    await publicarModa(m);
+    await m.activacao.fecharCatalogo(CASO_A);
+    assert.deepEqual(m.gates.ler(CASO_A, "dpa"), { ok: false, evidencia: "contratos:falta:dpa" });
+    m.gates.semear(CASO_A, "e2e", true);
+    await assert.rejects(m.activacao.activar(CASO_A), (e: ActivacaoRecusadaError) => {
+      assert.equal(e.motivo, "gates_em_falta");
+      assert.deepEqual(e.emFalta, ["dpa"]);
+      return true;
+    });
+    assert.deepEqual(m.canais, []);
+  });
+
+  it("um sinal verde abre o gate que ninguem tinha escrito, e o canal liga-se uma vez, com a activacao", async () => {
+    const m = montar({
+      sinais: [
+        { gate: "dpa", ok: true, evidencia: "contratos:aceites" },
+        { gate: "consentimento", ok: true, evidencia: "aviso:em_vigor" },
+      ],
+    });
+    await publicarModa(m);
+    m.gates.semear(CASO_A, "dpa", false);
+    m.gates.semear(CASO_A, "consentimento", false);
+    await m.activacao.fecharCatalogo(CASO_A);
+    m.gates.semear(CASO_A, "e2e", true);
+    assert.deepEqual(m.canais, []);
+    assert.equal(await m.activacao.activar(CASO_A), "activo");
+    assert.equal(await m.activacao.activar(CASO_A), "activo");
+    assert.deepEqual(m.canais, [A]);
+  });
+
+  it("um texto de ensaio conta em staging e nao conta em producao nem num ambiente desconhecido", async () => {
+    const linha = { em_falta: [], contratos_de_ensaio: true, ha_aviso: true, aviso_de_ensaio: true };
+    const sinais = async (ambiente: string, l: Record<string, unknown> = linha) =>
+      (await new SinaisSql({ query: async <T,>() => ({ rows: [l] as unknown as readonly T[] }) }, ambiente).avaliar(A)).map((s) => [s.gate, s.ok, s.evidencia]);
+    assert.deepEqual(await sinais("staging"), [["dpa", true, "contratos:aceites"], ["consentimento", true, "aviso:em_vigor"]]);
+    for (const ambiente of ["prod", "outro", ""]) {
+      assert.deepEqual(await sinais(ambiente), [["dpa", false, "contratos:de_ensaio"], ["consentimento", false, "aviso:de_ensaio"]], ambiente);
+    }
+    assert.deepEqual(await sinais("staging", { ...linha, em_falta: ["dpa", "tos"], ha_aviso: false, aviso_de_ensaio: false }), [
+      ["dpa", false, "contratos:falta:dpa.tos"],
+      ["consentimento", false, "aviso:em_falta"],
+    ]);
   });
 });

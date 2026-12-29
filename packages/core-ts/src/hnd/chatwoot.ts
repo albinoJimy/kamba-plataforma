@@ -450,7 +450,7 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
   }
 
   async #retomarOuCriar(tenantId: string): Promise<ContaRecolhida> {
-    const nome = `kamba-${tenantId}`;
+    const nome = nomeDaConta(tenantId);
     const utilizador = await this.#plataforma<UtilizadorDoChatwoot>("POST", "/users", {
       name: `kamba-provisioner-${tenantId}`,
       email: `${nome}@handoff.invalid`,
@@ -518,6 +518,11 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
   }
 }
 
+/** O nome da conta de um *tenant*. É por ele que se retoma e que se desfaz uma criação a meio. */
+export function nomeDaConta(tenantId: string): string {
+  return `kamba-${tenantId}`;
+}
+
 /** O único estado para que se arquiva. Um valor fora do `enum` do Chatwoot dá 500 (medido). */
 export const ESTADO_DA_CONTA_ARQUIVADA = "suspended";
 
@@ -568,6 +573,11 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
       throw new RespostaInesperadaError(caminho, 200, "a conta nao ficou suspensa");
     }
     return "arquivada";
+  }
+
+  /** As contas que a nossa chave da Platform API vê, para as achar pelo nome (KAM-530). */
+  async listarContas(): Promise<readonly { readonly id: number; readonly name: string }[]> {
+    return this.#chamador.json("GET", "/platform/api/v1/accounts", this.#tokenDaPlataforma, {});
   }
 
   /**

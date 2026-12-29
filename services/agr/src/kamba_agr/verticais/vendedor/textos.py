@@ -1061,7 +1061,8 @@ FRASE_DO_ESTADO: Final = {
     "em_disputa": "O seu pedido está em análise.",
     "reembolso_pendente": "O reembolso do seu pedido está em curso.",
     "reembolsada": "O seu pedido foi reembolsado.",
-    "cancelada": "O seu pedido foi cancelado.",
+    # KAM-554, *proposta*. Quem ja tinha pago perguntava por ele, e lia so que estava cancelado.
+    "cancelada": "O seu pedido foi cancelado. Se já o pagou, fale com um colega da loja.",
 }
 
 #: Os botoes do turno de confirmacao (§7.3, fluxo de dois turnos).

@@ -18,11 +18,13 @@ import { describe, it } from "node:test";
 
 import {
   Chr,
+  type ConsentimentoDoChr,
   type ClienteDoChr,
   type EntregaDoChr,
   MetricasDoChr,
   ResolvedorDeCanal,
   SQL_MARCAR_TESTE_RECEBIDO,
+  SQL_TESTE_ABERTO,
 } from "../src/chr/index.ts";
 import type { AgentInvocation } from "../src/chr/index.ts";
 import { quandoChegou } from "../src/chr/chr.ts";
@@ -71,9 +73,13 @@ function evento(corpo: unknown) {
 }
 
 class CanalFalso implements ClienteDoChr {
+  readonly estados: Readonly<Record<string, string>>;
+  constructor(estados: Readonly<Record<string, string>> = {}) {
+    this.estados = estados;
+  }
   async query(_sql: string, parametros: readonly unknown[] = []) {
     return parametros[0] === PNID
-      ? { rows: [linhaDeCanal({ tenant_id: TENANT, channel_id: CANAL })] }
+      ? { rows: [linhaDeCanal({ tenant_id: TENANT, channel_id: CANAL, ...this.estados })] }
       : { rows: [] };
   }
 }
@@ -82,10 +88,14 @@ class CanalFalso implements ClienteDoChr {
 class Base implements ClienteDoChr {
   readonly feitas: { sql: string; parametros: readonly unknown[]; transaccao: number }[] = [];
   transaccao = 0;
+  papel = "cliente";
+  aberto = false;
+  modo = "bot";
   async query(sql: string, parametros: readonly unknown[] = []) {
     this.feitas.push({ sql, parametros, transaccao: this.transaccao });
-    if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: CONVERSA, mode: "bot" }] };
-    if (/SELECT\s+papel/i.test(sql)) return { rows: [{ papel: "cliente" }] };
+    if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: CONVERSA, mode: this.modo }] };
+    if (/SELECT\s+papel/i.test(sql)) return { rows: [{ papel: this.papel }] };
+    if (sql === SQL_TESTE_ABERTO) return { rows: [{ aberto: this.aberto }] };
     return { rows: [] };
   }
 }
@@ -98,12 +108,14 @@ class Entrega implements EntregaDoChr {
   async dono(): Promise<void> {}
 }
 
-function chr() {
+function chr(o: { estados?: Readonly<Record<string, string>>; consentimento?: ConsentimentoDoChr } = {}) {
   const base = new Base();
+  const entrega = new Entrega();
   const instancia = new Chr({
-    resolvedor: new ResolvedorDeCanal(new CanalFalso()),
+    resolvedor: new ResolvedorDeCanal(new CanalFalso(o.estados)),
     contacto: async () => ({ contactId: CONTACTO }),
-    entrega: new Entrega(),
+    entrega,
+    ...(o.consentimento === undefined ? {} : { consentimento: o.consentimento }),
     quarentena: async () => {},
     metricas: new MetricasDoChr(),
     comTenant: async (_tenant, trabalho) => {
@@ -112,7 +124,7 @@ function chr() {
     },
     agora: () => AGORA,
   });
-  return { instancia, base };
+  return { instancia, base, entrega };
 }
 
 describe("KAM-202 — o sinal do teste sai da explosao", () => {
@@ -180,5 +192,89 @@ describe("KAM-202 — o CHR grava o instante do teste na conversa", () => {
 
   it("a instrucao so escreve o instante, e e da conversa do tenant", () => {
     assert.match(SQL_MARCAR_TESTE_RECEBIDO, /SET\s+teste_recebido_at\s*=\s*\$3\s+WHERE\s+tenant_id\s*=\s*\$1\s+AND\s+id\s*=\s*\$2/);
+  });
+});
+
+describe("KAM-547 — a conversa do teste passa numa loja por activar", () => {
+  const POR_ACTIVAR = { estado_tenant: "onboarding", estado_canal: "pendente" };
+  const ola = () => evento(texto("ola"));
+
+  it("com o teste aberto nesta conversa, a mensagem passa pelo aviso e vai ao assistente", async () => {
+    const vistos: string[] = [];
+    const { instancia, base, entrega } = chr({
+      estados: POR_ACTIVAR,
+      consentimento: async (p) => {
+        vistos.push(p.conversationId);
+        return { invocaAgr: true, modo: p.modo };
+      },
+    });
+    base.aberto = true;
+    assert.equal((await instancia.tratar(evento(texto("teste")))).desfecho, "encaminhado");
+    assert.deepEqual(vistos, [CONVERSA]);
+    assert.equal(entrega.aoAgr.length, 1);
+    const pergunta = base.feitas.find((f) => f.sql === SQL_TESTE_ABERTO)!;
+    const sinal = base.feitas.find((f) => f.sql === SQL_MARCAR_TESTE_RECEBIDO)!;
+    // Na mesma transaccao e depois do sinal: a propria palavra do teste ja conta.
+    assert.deepEqual(pergunta.parametros, [TENANT, CONVERSA, AGORA]);
+    assert.equal(pergunta.transaccao, sinal.transaccao);
+    assert.ok(base.feitas.indexOf(pergunta) > base.feitas.indexOf(sinal));
+  });
+
+  it("sem teste aberto nesta conversa, ninguem recebe nada: nem o aviso", async () => {
+    let avisos = 0;
+    const { instancia, entrega } = chr({
+      estados: POR_ACTIVAR,
+      consentimento: async (p) => {
+        avisos += 1;
+        return { invocaAgr: true, modo: p.modo };
+      },
+    });
+    const r = await instancia.tratar(ola());
+    assert.equal(r.desfecho, "estado_recusou");
+    assert.equal(avisos, 0);
+    assert.equal(entrega.aoAgr.length, 0);
+  });
+
+  it("o dono da loja nao e o cliente do teste, e nem se pergunta", async () => {
+    const { instancia, base, entrega } = chr({ estados: POR_ACTIVAR });
+    base.aberto = true;
+    base.papel = "dono";
+    assert.equal((await instancia.tratar(evento(texto("teste")))).desfecho, "estado_recusou");
+    assert.equal(entrega.aoAgr.length, 0);
+    assert.ok(!base.feitas.some((f) => f.sql === SQL_TESTE_ABERTO || f.sql === SQL_MARCAR_TESTE_RECEBIDO));
+  });
+
+  it("durante o teste, o «PARAR» e o «Falar com a loja» valem, e o assistente nao responde", async () => {
+    for (const [escrito, modo] of [["PARAR", "pausada"], ["Falar com a loja", "humano"]] as const) {
+      const { instancia, base, entrega } = chr({ estados: POR_ACTIVAR, consentimento: async () => ({ invocaAgr: false, modo }) });
+      base.aberto = true;
+      assert.equal((await instancia.tratar(evento(texto(escrito)))).desfecho, "entregue_ao_dono", modo);
+      assert.equal(entrega.aoAgr.length, 0);
+    }
+    // Com a conversa ja numa pessoa, repetir o teste do mesmo telefone nao chega ao assistente.
+    const { instancia, base, entrega } = chr({ estados: POR_ACTIVAR });
+    base.aberto = true;
+    base.modo = "humano";
+    await instancia.tratar(evento(texto("teste")));
+    assert.equal(entrega.aoAgr.length, 0);
+  });
+
+  it("um teste aberto nao abre uma loja suspensa, encerrada, nem um canal parado; e uma loja activa nao pergunta", async () => {
+    for (const estados of [
+      { estado_tenant: "suspenso", estado_canal: "ativo" },
+      { estado_tenant: "encerrado", estado_canal: "ativo" },
+      { estado_tenant: "onboarding", estado_canal: "suspenso" },
+      { estado_tenant: "onboarding", estado_canal: "encerrado" },
+      { estado_tenant: "onboarding", estado_canal: "desligado" },
+      { estado_tenant: "ativo", estado_canal: "pendente" },
+    ]) {
+      const { instancia, base, entrega } = chr({ estados });
+      base.aberto = true;
+      assert.equal((await instancia.tratar(ola())).desfecho, "estado_recusou", JSON.stringify(estados));
+      assert.equal(entrega.aoAgr.length, 0);
+    }
+    const { instancia, base } = chr({ estados: { estado_tenant: "ativo", estado_canal: "ativo" } });
+    assert.equal((await instancia.tratar(ola())).desfecho, "encaminhado");
+    assert.ok(!base.feitas.some((f) => f.sql === SQL_TESTE_ABERTO));
   });
 });

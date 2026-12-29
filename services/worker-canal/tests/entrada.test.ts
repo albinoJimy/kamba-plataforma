@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { type AvisoDaMeta, KINDS_DE_GESTAO } from "@kamba/core-ts/avisos_meta";
+import type { AvisoDeSincronizacao } from "@kamba/core-ts/coexistencia";
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 import { sha256Hex, tratarCorpo } from "@kamba/core-ts/entrada";
 import type { ClienteSql } from "@kamba/core-ts/entrada";
@@ -30,6 +31,7 @@ import {
   mensagemEstatica,
   repeticaoPelaFila,
   gestaoPelaFila,
+  ingestaoPelaFila,
 } from "../src/entrada.ts";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import {
@@ -140,6 +142,38 @@ describe("KAM-441: o braco da gestao de canal", () => {
       throw new Error("fila em baixo");
     }));
     await assert.rejects(tratarCorpo(new BaseQueAceita(), trabalho, emBaixo, resumo), /fila em baixo/);
+  });
+});
+
+describe("KAM-543: o braco da ingestao", () => {
+  const chr = {} as unknown as ConstructorParameters<typeof EncaminhadorDoCanal>[0];
+  const historico = mudanca("history", {
+    metadata: { phone_number_id: "555" },
+    history: [{ metadata: { progress: 100 }, threads: [{ id: "244900000001", messages: [{ text: { body: "segredo" } }] }] }],
+  });
+
+  it("os avisos da sincronizacao vao a fila com contagens, e nada do que trazem", async () => {
+    const recebidos: AvisoDeSincronizacao[] = [];
+    const encaminhador = new EncaminhadorDoCanal(chr, undefined, undefined, undefined, ingestaoPelaFila(async (a) => void recebidos.push(a)));
+    const semNumero = mudanca("history", { history: [] });
+    for (const c of [historico, semNumero, mudanca("smb_app_state_sync", { metadata: { phone_number_id: "555" }, state_sync: [{ type: "contact", contact: { phone_number: "244900000001" } }] })]) {
+      const { trabalho, resumo } = trabalhoDe(c);
+      await tratarCorpo(new BaseQueAceita(), trabalho, encaminhador, resumo);
+    }
+    const base = { ocorridoEm: null, completo: false, erros: [] };
+    assert.deepEqual(recebidos, [
+      { kind: "history", wabaId: WABA, phoneNumberId: "555", sincronizacao: { ...base, contactos: 0, mensagens: 1, completo: true } },
+      { kind: "smb_app_state_sync", wabaId: WABA, phoneNumberId: "555", sincronizacao: { ...base, contactos: 1, mensagens: 0 } },
+    ]);
+  });
+
+  it("com a fila em baixo, o corpo repete-se; sem o braco ligado, conta-se e mais nada", async () => {
+    const { trabalho, resumo } = trabalhoDe(historico);
+    const emBaixo = new EncaminhadorDoCanal(chr, undefined, undefined, undefined, ingestaoPelaFila(async () => {
+      throw new Error("fila em baixo");
+    }));
+    await assert.rejects(tratarCorpo(new BaseQueAceita(), trabalho, emBaixo, resumo), /fila em baixo/);
+    assert.deepEqual((await tratarCorpo(new BaseQueAceita(), trabalho, new EncaminhadorDoCanal(chr), resumo)).destinos, ["ingestao"]);
   });
 });
 

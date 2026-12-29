@@ -113,6 +113,7 @@ class TestInventarioDoRepositorio(unittest.TestCase):
         versao = self.inventario.versao_do_mapa()
         for relativo, conteudo in (
             (documentos.CAMINHO_PUBLICO, documentos.lista_publica(self.inventario, versao)),
+            (documentos.CAMINHO_DO_CONTRATO, documentos.lista_publica(self.inventario, versao)),
             (documentos.CAMINHO_MAPA, documentos.mapa_de_tratamentos(self.inventario, versao)),
         ):
             with self.subTest(documento=relativo):

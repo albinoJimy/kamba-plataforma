@@ -47,11 +47,13 @@ import {
   type MoradaDaEncomenda,
   type NumeroDeixado,
   type Encomenda,
+  type FaltaParaVender,
   type NomePorAprovar,
   type Oferta,
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 export { cabecalhos };
 
@@ -167,6 +169,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const conta = comprovativosLigados(process.env) ? '<a href="/painel/conta-bancaria">Conta bancária</a>' : "";
   // KAM-483: o mesmo, com a do número para SMS.
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
+  // KAM-551: a do número do dono, onde a troca está montada (o `montarTroca` do `../server.ts`).
+  const telefone = (process.env["ONBOARDING_IDENTITY_DB_URL"] ?? "").trim() === "" ? "" : '<a href="/painel/telefone">Número do dono</a>';
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
   const dia = process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? '<a href="/painel/dia">Hoje</a>' : "";
   // KAM-412: o mesmo, com a dos indicadores de vendas.
@@ -179,7 +183,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -280,6 +284,21 @@ const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
   bloqueada: ["Nome recusado", "Não está à venda, porque as regras de conteúdos não aceitam este nome. Se achar que é engano, fale com a KAMBÁ."],
 };
 
+/** O que falta a um produto, além do nome (KAM-549). *Proposta*. Diz onde se resolve: o painel não tem outro sítio. */
+const FALTA_PARA_VENDER: Record<FaltaParaVender, readonly [string, string]> = {
+  categoria_restrita: ["Não se pode vender", "Não está à venda, porque a KAMBÁ não aceita produtos deste tipo. Se achar que é engano, fale com a KAMBÁ."],
+  sem_categoria: ["Falta a categoria", "Sem categoria, este produto não pode ser posto à venda. Escreva-a num ficheiro CSV, com o código do produto, e carregue-o com «Pôr à venda» marcado."],
+  por_publicar: ["Por pôr à venda", "Os clientes ainda não vêem este produto. Para o pôr à venda, carregue um ficheiro CSV com ele e com «Pôr à venda» marcado."],
+};
+
+/** O que falta a um produto, cada coisa em curto (0) ou por extenso (1). */
+function oQueFalta(o: Oferta, forma: 0 | 1): readonly string[] {
+  return [
+    ...(o.nomePorAprovar === undefined ? [] : [NOME_POR_APROVAR[o.nomePorAprovar][forma]]),
+    ...(o.faltaParaVender === undefined ? [] : [FALTA_PARA_VENDER[o.faltaParaVender][forma]]),
+  ];
+}
+
 /**
  * A lista de produtos (critério 2 do KAM-099), **sem formulários e sem guião**
  * (KAM-206).
@@ -290,11 +309,11 @@ const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
  * para a página dele, é o que o telemóvel desenha sem montar 600 controlos; o
  * formulário e o guião vivem na página de **um** produto (`paginaDoProduto`).
  */
-export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false, comFicha = false): string {
+export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false, comFicha = false, faixa = ""): string {
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${o.nomePorAprovar === undefined ? "" : `<br><strong>${NOME_POR_APROVAR[o.nomePorAprovar][0]}</strong>`}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${oQueFalta(o, 0).map((f) => `<br><strong>${f}</strong>`).join("")}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -303,7 +322,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
       : `<table><thead><tr><th>Produto</th><th>Preço</th><th>Stock</th></tr></thead><tbody>${linhas}</tbody></table>`;
   const aviso = truncada ? '<p class="aviso">A lista mostra os primeiros 200 produtos.</p>' : "";
   const ligacao = importar ? '<p><a href="/painel/importacao">Importar produtos por CSV</a></p>' : "";
-  return moldura(nonce, "Produtos", `${ligacao}${aviso}${tabela}`);
+  return moldura(nonce, "Produtos", `${faixa}${ligacao}${aviso}${tabela}`);
 }
 
 /**
@@ -325,7 +344,7 @@ export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProdut
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const aviso = o.nomePorAprovar === undefined ? "" : `<p class="aviso">${NOME_POR_APROVAR[o.nomePorAprovar][1]}</p>\n`;
+  const aviso = oQueFalta(o, 1).map((f) => `<p class="aviso">${f}</p>\n`).join("");
   const formulario = `${aviso}<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
@@ -617,6 +636,9 @@ function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
   return `<p class="aviso" data-numero="${escapar(a.que)}">${escapar(texto)}</p>`;
 }
 
+const CONTRATOS_NOVOS =
+  '<div class="cartao"><h2>Contratos</h2><p>Há uma versão nova dos contratos da sua loja por ler e aceitar. A loja continua a vender. <a href="/entrar/contratos">Ver os contratos</a></p></div>';
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -630,6 +652,7 @@ export function paginaDoCanal(
   dono: CanalDoDono = PAINEL_DO_DONO,
   porAbrir: readonly FaltaDeGoLive[] = [],
   limitacao = "",
+  contratos = false,
 ): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
@@ -655,7 +678,7 @@ export function paginaDoCanal(
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
-${oQueFaltaParaAbrir(porAbrir)}${limitacao}<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
   );
 }
@@ -724,9 +747,9 @@ export function paginaSemSessao(nonce: string): string {
   return `<!doctype html><html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — KAMBÁ</title>${estilo(nonce)}</head>
 <body><h1>Entrar no painel</h1><p>A sua sessão terminou ou não existe. Entre outra vez com o código que recebe por SMS.</p>
-<form id="pedir" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
+<form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
-<form id="conferir" class="cartao" hidden><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" hidden>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Entrar</button></form>
 <p id="saida" role="status"></p>
 <script nonce="${escapar(nonce)}">${GUIAO_DA_REENTRADA}</script></body></html>`;
@@ -760,7 +783,8 @@ export function paginaDoCodigoDaLigacao(nonce: string, bilhete: string): string 
     nonce,
     "Ligar o número",
     `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar.</p>
-<form id="conferir" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+${PROCURAR_O_SMS}
+<form id="conferir" method="post" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Continuar</button></form><p id="saida" role="status"></p>`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIGACAO}</script>`,
   );

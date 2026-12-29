@@ -53,6 +53,8 @@ COPY tsconfig.base.json ./
 COPY packages/contracts packages/contracts
 COPY packages/core-ts packages/core-ts
 COPY services/onboarding-web services/onboarding-web
+# KAM-546: os textos dos contratos, que o `onboarding-lote` propoe ao arrancar.
+COPY gov/contratos gov/contratos
 RUN pnpm run build
 # KAM-241: o consumidor `dono` (`onboarding-provisionamento`) corre compilado, e
 # so ele. Apagar os tipos no arranque carrega o amaro (WASM) do Node, +8,5 MiB de

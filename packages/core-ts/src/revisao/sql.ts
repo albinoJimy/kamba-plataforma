@@ -191,6 +191,9 @@ export const SQL_VISTA_SLA = `SELECT case_id, tipo, estado, fila_at, sla_due_at,
 /** As limitações que ninguém decidiu, ou cuja decisão ninguém aplicou, a tempo (KAM-529). */
 export const SQL_LIMITACOES_PARADAS = `SELECT count(*)::int AS n FROM platform.v_limitacoes_por_decidir WHERE parado`;
 
+/** O mesmo, dos casos que nenhuma outra lista mostra (KAM-540). */
+export const SQL_CASOS_PARADOS = `SELECT count(*)::int AS n FROM platform.v_casos_por_ver WHERE parado`;
+
 export const SQL_CONTADORES = `SELECT r.tipo, split_part(r.motivo_codigo, ':', 1) AS motivo, d.decisao, count(*)::int AS n
   FROM platform.review_case r
   LEFT JOIN LATERAL (

@@ -65,6 +65,13 @@ async function principal(): Promise<void> {
     });
     const anel = await lerAnelDoTelefone(secrets);
     const identidade = await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: config.ambiente }) });
+    // KAM-557: este processo cria o primeiro contacto de cada loja, o dono. Numa base nova, regista antes a chave deles.
+    const ligacao = await identidadeBd.connect();
+    try {
+      if (await identidade.registarPrimeiraChave(ligacao)) log.info({ outcome: "primeira_chave_registada" });
+    } finally {
+      ligacao.release();
+    }
     const efeito = provisionamentoPelaBase({ anel, identidade, pool: identidadeBd });
 
     const servidor = await new Promise<ReturnType<typeof serve>>((aberto, falhou) => {

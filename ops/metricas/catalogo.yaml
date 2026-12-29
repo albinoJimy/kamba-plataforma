@@ -537,6 +537,91 @@ metricas:
     ajuda: Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- o numero ligado a uma loja (KAM-541)
+  - nome: guia_numero_por_confirmar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a sincronizacao do WhatsApp de uma loja (KAM-543)
+  - nome: guia_sincronizacao_por_pedir_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da ligacao mais antiga com a sincronizacao por aceitar pela Meta, em segundos.
+    etiquetas: []
+
+  - nome: guia_sincronizacao_por_acabar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da ligacao mais antiga com a sincronizacao por acabar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- o numero novo por registar na Meta (KAM-548)
+  - nome: guia_numero_por_registar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero novo ligado ha mais tempo e por registar na Meta, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+  - nome: guia_pagamento_por_fechar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja mais antiga a que so falta o pagamento a Meta, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a loja que passou o teste e nao se activou (KAM-547)
+  - nome: onboarding_activacao_parada_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do teste passado mais antigo de uma loja por activar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- as mensagens-modelo das lojas (KAM-550)
+  #
+  # Lidas tambem com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Faltam as duas quando a leitura falha.
+  - nome: loja_template_por_aprovar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja ligada ha mais tempo a espera da resposta da Meta a uma mensagem-modelo, em segundos.
+    etiquetas: []
+  - nome: loja_templates_parados
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Mensagens-modelo de lojas que nao podem sair, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - abusive_content
+          - incorrect_category
+          - invalid_format
+          - promotional
+          - scam
+          - tag_content_mismatch
+          - apagada_na_meta
+          - em_pausa
+          - desactivada
+          - marketing
+          - texto_diferente
+          - sem_motivo
+          - outro
   # ------------------------------------- a releitura dos conteudos (KAM-499)
   #
   # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.
@@ -617,6 +702,15 @@ metricas:
     exposta_por:
       - onboarding-lote
     ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
+    etiquetas: []
+
+  # ------------------------------------- os casos que nenhuma outra lista mostra (KAM-540)
+  - nome: review_casos_parados
+    tipo: gauge
+    fonte: packages/core-ts/src/revisao/metricas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Casos que so a lista `casos` mostra, a espera de uma pessoa ha tempo a mais.
     etiquetas: []
 
   # ------------------------------------- as credenciais sem dono (KAM-514)
@@ -709,6 +803,25 @@ metricas:
       - onboarding-lote
     ajuda: 1 com a entrega dos documentos ligada na configuracao.
     etiquetas: []
+
+  # ------------------------------------- as lojas aprovadas que nao nascem (KAM-530)
+  #
+  # Conta-se na base, em cada volta, tambem com a flag desligada. Falta quando a contagem
+  # falha, e a regra `lojas_por_nascer_por_medir` ve a falta.
+  - nome: saga_lojas_paradas
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/provisionamento.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas aprovadas que nao nascem, ou desfeitas por apagar, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - escalada
+          - atrasada
+          - por_desfazer
+          - sem_configuracao
+          - desligado
 
   # ------------------------------------- confianca gradual (KAM-203)
   #

@@ -152,7 +152,7 @@ O que é deste ticket é o que se **faz** com cada resposta:
 | `desligado` | não | não | nada: não abre conversa e não entrega |
 | `encerrado` | sim | não | abre a conversa e descarta |
 | `suspenso` | sim | não | abre a conversa; devolve `mensagem_estatica` como saída autorizada |
-| `pendente` | sim | não | abre a conversa; devolve `mensagem_de_teste` |
+| `pendente` | sim | não, salvo o teste do dono | abre a conversa; devolve `mensagem_de_teste`. Com um teste aberto, a conversa de onde veio a palavra do teste segue como numa loja activa (KAM-547). Quando o teste fecha, passe ou não, a loja volta a calar-se até se activar |
 | `restrito` | sim | sim | normal — a restrição é de quem envia |
 | `ativo` | sim | sim | normal |
 
@@ -365,3 +365,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.3 | Dezembro 2026 | KAM-384: a imagem do cliente guarda-se e a legenda lê-se como texto, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | KAM-402: o PDF de quem tem uma transferência por pagar, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | KAM-441: um aviso da Meta que muda o canal esquece-o logo na *cache* da entrada (§9). | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | KAM-547: numa loja por activar, a conversa do teste do dono vai ao aviso e ao assistente (§4). | Equipa KAMBÁ (redigido por agente) |

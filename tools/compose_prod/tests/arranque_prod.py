@@ -650,6 +650,10 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-lote", "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"): (
         "so se le com a `KAMBA_DOCUMENTOS_DA_LOJA` do KAM-531 ligada, e `prod` nao a liga", None,
     ),
+    ("onboarding-web", "KAMBA_CONTRATOS_DA_LOJA"): ("interruptor do KAM-444: so «ligada» o liga, e `prod` nao o liga", None),
+    ("onboarding-lote", "KAMBA_TEMPLATES_DA_LOJA"): (
+        "interruptor do KAM-550: so «ligada» o liga. Pede analises a Meta em nome de cada loja, e e o fundador que o liga", None,
+    ),
     ("com", "KAMBA_LEMBRETES"): ("interruptor do KAM-438: le-o o *job* `lembretes`, e nao o servico", None),
     ("onboarding-web", "KAMBA_LEMBRETES"): (
         "interruptor do KAM-438: so «ligada» o liga; espera pela vertical de Servicos (KAM-435)", None,

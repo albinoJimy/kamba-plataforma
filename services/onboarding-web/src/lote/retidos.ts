@@ -5,6 +5,8 @@
  * ```text
  * manual_retido_age_seconds                    gauge   a idade do mais antigo; 0 sem nenhum
  * manual_confirmacoes_suspensas_age_seconds    gauge   o mesmo, das suspensões por levantar
+ * guia_numero_por_confirmar_age_seconds        gauge   o mesmo, dos números ligados e por conferir (KAM-541)
+ * onboarding_activacao_parada_age_seconds      gauge   o mesmo, das lojas com o teste passado e por activar (KAM-547)
  * ```
  *
  * Um limite da loja reteve-o, o dono leu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém
@@ -16,6 +18,9 @@
  * falta delas.
  */
 
+import { SQL_ACTIVACAO_PARADA } from "@kamba/core-ts/activacao";
+import { SQL_NUMERO_POR_CONFIRMAR, SQL_PAGAMENTO_POR_FECHAR, SQL_SINCRONIZACAO_POR_ACABAR, SQL_SINCRONIZACAO_POR_PEDIR } from "@kamba/core-ts/guia";
+import { SQL_NUMERO_POR_REGISTAR } from "@kamba/core-ts/onboarding";
 import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
@@ -68,6 +73,24 @@ export class MetricaDaEspera {
 /** As do processo: a volta escreve-as e o `/metrics` serve-as. */
 export const RETIDOS = new MetricaDaEspera(
   METRICA_DOS_RETIDOS, "Idade do pagamento retido mais antigo, em segundos.", SQL_IDADE_DOS_RETIDOS, "retidos_por_ler",
+);
+export const NUMERO_POR_CONFIRMAR = new MetricaDaEspera(
+  "guia_numero_por_confirmar_age_seconds", "Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.", SQL_NUMERO_POR_CONFIRMAR, "numeros_por_ler",
+);
+export const SINCRONIZACAO_POR_PEDIR = new MetricaDaEspera(
+  "guia_sincronizacao_por_pedir_age_seconds", "Idade da ligacao mais antiga com a sincronizacao por aceitar pela Meta, em segundos.", SQL_SINCRONIZACAO_POR_PEDIR, "sincronizacoes_por_ler",
+);
+export const SINCRONIZACAO_POR_ACABAR = new MetricaDaEspera(
+  "guia_sincronizacao_por_acabar_age_seconds", "Idade da ligacao mais antiga com a sincronizacao por acabar, em segundos.", SQL_SINCRONIZACAO_POR_ACABAR, "sincronizacoes_por_ler",
+);
+export const NUMERO_POR_REGISTAR = new MetricaDaEspera(
+  "guia_numero_por_registar_age_seconds", "Idade do numero novo ligado ha mais tempo e por registar na Meta, em segundos.", SQL_NUMERO_POR_REGISTAR, "numeros_por_registar_por_ler",
+);
+export const PAGAMENTO_POR_FECHAR = new MetricaDaEspera(
+  "guia_pagamento_por_fechar_age_seconds", "Idade da loja mais antiga a que so falta o pagamento a Meta, em segundos.", SQL_PAGAMENTO_POR_FECHAR, "pagamentos_por_fechar_por_ler",
+);
+export const ACTIVACAO_PARADA = new MetricaDaEspera(
+  "onboarding_activacao_parada_age_seconds", "Idade do teste passado mais antigo de uma loja por activar, em segundos.", SQL_ACTIVACAO_PARADA, "activacao_parada_por_ler",
 );
 export const SUSPENSAS = new MetricaDaEspera(
   METRICA_DAS_SUSPENSAS, "Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.", SQL_IDADE_DAS_SUSPENSAS, "suspensas_por_ler",

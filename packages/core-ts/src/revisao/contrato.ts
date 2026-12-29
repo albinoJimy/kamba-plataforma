@@ -468,6 +468,10 @@ export const AVISOS = [
   "aprovado", "rejeitado", "pedir_info", "recurso_decidido", "falta_aceitar",
   // KAM-538: a loja está criada e falta o dono ligar o número; o registo acabou sem loja, ou parou por falta de resposta dele.
   "ligar_numero", "cancelado", "abandonado",
+  // KAM-540: uma pessoa suspendeu a loja, ou levantou a suspensão.
+  "loja_suspensa", "loja_reposta",
+  // KAM-550: os três do guia, com os nomes das `MENSAGENS_AO_DONO` dele.
+  "reconectar", "sincronizacao_falhou", "sincronizacao_lembrete",
 ] as const;
 export type Aviso = (typeof AVISOS)[number];
 

@@ -75,6 +75,10 @@ export class ChatwootFalso {
         this.contas.find((c) => c.id === Number(qual))?.utilizadores.push(Number(corpo["user_id"]));
         return {};
       }
+      if (tipo === "accounts" && metodo === "DELETE") {
+        const onde = this.contas.findIndex((c) => c.id === Number(qual));
+        return onde < 0 ? undefined : this.contas.splice(onde, 1)[0];
+      }
       if (tipo === "accounts" && metodo === "GET") return this.contas.map(({ id: i, name }) => ({ id: i, name }));
       if (tipo === "accounts") {
         const conta = { id: id(), name: String(corpo["name"]), utilizadores: [] };

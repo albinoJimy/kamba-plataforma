@@ -15,13 +15,11 @@
  * Códigos: 0 feito ou completo, 1 falta alguma coisa ou falhou, 2 recusado.
  */
 
-import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 
 import { sairQuandoCair } from "@kamba/core-ts";
 import {
   LigacaoRecusadaError,
-  ProvisionadorDoChatwoot,
   codigoDoErro,
   ligarAtendimento,
   retirarSegredos,
@@ -32,11 +30,17 @@ import { Logger } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, cofreDeEscritaDoAtendimento, isAmbiente, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import pg from "pg";
 
+import { provisionadorDoTenant } from "./lote/provisionamento.ts";
+
 const FORMA_DO_TENANT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** As lojas que já existem e ainda não se encerraram. Lê-se como `kamba_batch`. */
+/** As lojas que já existem, ainda não se encerraram e não se desfizeram antes de abrir. Lê-se como `kamba_batch`. */
 export const SQL_LOJAS_POR_CONFERIR = `
-  SELECT id::text AS id FROM platform.tenants WHERE estado <> 'encerrado' AND deleted_at IS NULL ORDER BY id
+  SELECT t.id::text AS id FROM platform.tenants t
+   WHERE t.estado <> 'encerrado' AND t.deleted_at IS NULL
+     AND NOT (t.estado = 'onboarding' AND EXISTS (SELECT 1 FROM platform.onboarding_case c
+           WHERE c.tenant_id = t.id AND c.fase IN ('cancelado', 'abandonado', 'rejeitado')))
+   ORDER BY t.id
 `;
 
 export interface PortasDoComando {
@@ -135,12 +139,11 @@ async function principal(log: Logger): Promise<number> {
         (await bd.query<{ id: string }>(SQL_LOJAS_POR_CONFERIR)).rows.map((l) => l.id),
       ),
     provisionador: async (tenantId) =>
-      new ProvisionadorDoChatwoot({
+      provisionadorDoTenant({
         base: exigir("KAMBA_CHATWOOT_URL"),
         tokenDaPlataforma: await base.get("chatwoot_platform_token"),
-        urlDeSaida: `${exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "")}/hnd/callback/${tenantId}`,
-        // Só para o Chatwoot aceitar o utilizador (maiúscula e dígito): entra-se sempre pelo token.
-        palavraPasseDoUtilizador: async () => `Aa1-${randomBytes(24).toString("base64url")}`,
+        callback: exigir("KAMBA_HND_CALLBACK_URL"),
+        tenantId,
       }),
     log,
   });

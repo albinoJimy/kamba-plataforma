@@ -302,7 +302,7 @@ export interface VoltaDaInactividade {
 }
 
 /**
- * Uma volta do `sem_humano_24h` (critério 9 do KAM-327): cada tenant `ativo`,
+ * Uma volta do `sem_humano_24h` (critério 9 do KAM-327): cada tenant `ativo` ou por activar (KAM-547),
  * na sua transacção da máquina.
  *
  * `lote` é uma ligação que **lê** `platform.tenants` (o `kamba_batch` do
@@ -357,7 +357,7 @@ export interface VoltaDasPassagens {
 }
 
 /**
- * Uma volta das passagens por concluir (KAM-343, critérios 5 e 6): cada tenant `ativo`, na
+ * Uma volta das passagens por concluir (KAM-343, critérios 5 e 6): cada tenant `ativo` ou por activar (KAM-547), na
  * sua transacção (`daTenant`, com o `kamba_app`), e cada passagem achada vai ao HND pela fila
  * `hnd-espelho`, num *job* por passagem e por hora. Idempotente pelo predicado: a passagem só
  * sai da consulta quando fecha, e uma falha a meio apanha-se na volta seguinte.

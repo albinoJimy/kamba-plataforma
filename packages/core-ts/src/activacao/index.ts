@@ -60,6 +60,15 @@ export type { DependenciasDoTeste } from "./smoke.ts";
 
 export { ACTOR_DA_ACTIVACAO, Activacao } from "./gates.ts";
 export {
+  CanaisSql,
+  SinaisSql,
+  SQL_ACTIVACAO_PARADA,
+  SQL_LIGAR_CANAIS,
+  SQL_LIGAR_CANAIS_ESQUECIDOS,
+  SQL_SINAIS_DOS_GATES,
+} from "./sinais.ts";
+export type { CanaisDaLoja, SinaisDosGates, SinalDeGate } from "./sinais.ts";
+export {
   avaliarGoLive,
   codigoDaFalta,
   CONDICOES_DO_GO_LIVE,
@@ -77,7 +86,7 @@ export type {
   RazaoDaFalta,
   SinaisDeGoLive,
 } from "./golive.ts";
-export { filaDoTeste } from "./fila.ts";
+export { abrirEncadeado, filaDoTeste } from "./fila.ts";
 export type { DependenciasDaActivacao } from "./gates.ts";
 
 export {

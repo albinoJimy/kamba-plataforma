@@ -545,6 +545,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # troca decidida nao se apaga: e a prova de quem pediu, por que
             # numero e como acabou. Saem no encerramento.
             _t("platform.owner_phone_changes", pendencia=_RELACAO),
+            # KAM-556 (revisao do dono sem o telemovel). Os pedidos para devolver a
+            # loja ao dono: quem da KAMBA confirmou quem ele e, e o SHA-256 das duas
+            # metades do codigo. Sem telefone. Saem no encerramento, como as trocas.
+            _t("platform.owner_recovery", pendencia=_RELACAO),
             # KAM-123 (revisao do Orcamento expresso). Os pedidos de
             # orcamento: conversa comercial do tenant com o cliente, sem
             # numeracao fiscal (nao e factura). Vivem com a relacao e saem no
@@ -677,12 +681,14 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.payment_checks": "a hora das duas verificacoes dos pagamentos, sem tenant (KAM-533)",
     "platform.payment_outbox_map": "mapa de tipos de evento, sem tenant",
     "platform.consent_texts": "texto do consentimento, igual para todos",
-    "platform.contract_document": "texto do contrato, igual para todos",
+    "platform.contract_document": "texto do contrato, igual para todos; quem o publicou e o codigo de uma pessoa da KAMBA (KAM-546)",
+    "platform.contract_proposal": "o texto do contrato que a versao instalada traz, por publicar (KAM-546)",
     "platform.message_templates": "modelos de mensagem do negocio",
     "platform.tenant_usage": "contadores de uso",
     "platform.usage_ledger": "contadores de uso",
     "platform.channel_quality_log": "qualidade do numero do negocio",
     "platform.tenant_destinations": "destinos de transferencia do negocio",
+    "platform.destination_authorization": "o documento da APD para um fornecedor, sem dados de loja; quem o registou e o codigo de uma pessoa da KAMBA (KAM-558)",
     "platform.offer_terms": "catalogo: vida do catalogo",
     # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
     "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",

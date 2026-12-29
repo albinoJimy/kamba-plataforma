@@ -4,7 +4,7 @@
  * Três operações, e nenhuma reimplementa o screening:
  *
  *     contar      quantos produtos estão publicados **e** são elegíveis — a
- *                 oferta publicada, a ingestão confirmada pelo dono, o preço, o
+ *                 oferta publicada, a confirmação do dono, o preço, o
  *                 nome, a categoria, e o `assertPublishable` do KAM-088 a passar
  *                 para o conteúdo **de agora**
  *     publicar    `screen` (se ainda não há decisão para este conteúdo) e depois

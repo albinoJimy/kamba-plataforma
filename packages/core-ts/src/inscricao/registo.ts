@@ -105,8 +105,8 @@ import {
   normalizarTexto,
   prefixoDeIp,
 } from "./identificadores.ts";
-import type { Otp } from "./otp.ts";
-import { cunharReferencia } from "./sessao.ts";
+import type { Otp, RecusaDeEnvio } from "./otp.ts";
+import { ReferenciaInvalidaError, cookieDoCabecalho, cunharReferencia, lerReferenciaEmitida } from "./sessao.ts";
 import { TokenInvalidoError, verificarToken } from "./token.ts";
 
 // **Este caso de uso não tem chaves de contagem próprias, e tinha uma.**
@@ -275,7 +275,24 @@ export class Registo {
   }
 
   /**
-   * O telefone registado de um caso, para um reenvio de código.
+   * O caso desta sessão do registo, ou `null`: sem ela, vencida, forjada, ou aberta antes de o dono trocar de número
+   * (KAM-545). **É por aqui que toda a rota lê a sessão**: o `lerReferencia` sozinho não sabe da troca.
+   */
+  async casoDaSessao(cabecalho: string | undefined): Promise<string | null> {
+    const valor = cookieDoCabecalho(cabecalho);
+    if (valor === null) return null;
+    let lida: { readonly id: string; readonly emitidaEm: Date };
+    try {
+      lida = lerReferenciaEmitida("sessao", valor, this.#anelDaSessao, this.#relogio);
+    } catch (erro) {
+      if (erro instanceof ReferenciaInvalidaError) return null;
+      throw erro;
+    }
+    return (await this.#repositorio.trocouDesde(lida.id, lida.emitidaEm)) ? null : lida.id;
+  }
+
+  /**
+   * O telefone do dono de um caso, para lhe mandar um código ou um aviso: o registado, ou o novo depois de uma troca.
    *
    * Passa pelo caso de uso e não pelo repositório directamente, e isso é a
    * fronteira que importa: o `telefoneDe` é a única operação da porta que
@@ -404,6 +421,19 @@ export class Registo {
     return this.#antiabuso.contarConferencia(this.#redeHmac(ip));
   }
 
+  /**
+   * Um código **novo** para quem já entrou confirmar um acto, como o aceite dos contratos (KAM-444); `null` se saiu.
+   * Sai mesmo com outro ainda válido: quem o pede outra vez não recebeu o primeiro. O intervalo e o tecto por hora
+   * são os do `Otp`, e a recusa diz-se, porque quem pergunta é o dono deste telefone.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async pedirCodigo(id: string): Promise<RecusaDeEnvio | null> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    return this.#enviarCodigo(id, telefone);
+  }
+
   async #mandarCodigo(id: string): Promise<void> {
     const telefone = await this.#repositorio.telefoneDe(id);
     if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
@@ -492,9 +522,9 @@ export class Registo {
     // tinha, e isso esvazia a garantia do critério 5. Achado da revisão
     // adversarial. (O `ChaveReutilizadaError` acima já recusa o caso em que o
     // NIF difere; este fecha o caso em que só o telefone difere.)
-    const destino = repetido
-      ? ((await this.#repositorio.telefoneDe(caso.id)) ?? campos.telefone)
-      : campos.telefone;
+    const destino = repetido ? await this.#repositorio.telefoneDe(caso.id) : campos.telefone;
+    // Nunca o do pedido em vez dele: pode ser o de quem já não é o dono (KAM-545).
+    if (destino === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
 
     try {
       await this.#garantirDesafio(caso.id, destino);
@@ -567,6 +597,10 @@ export class Registo {
   async #garantirDesafio(id: string, destino: Telefone): Promise<void> {
     const vivo = await this.#otp.validade(id);
     if (vivo !== null) return;
+    await this.#enviarCodigo(id, destino);
+  }
+
+  async #enviarCodigo(id: string, destino: Telefone): Promise<RecusaDeEnvio | null> {
     let resultado;
     try {
       resultado = await this.#otp.enviar(id, destino);
@@ -581,7 +615,7 @@ export class Registo {
         ? new RegistoRecusado("campo", "telefone_recusado")
         : new RegistoRecusado("indisponivel", erro.codigo.toLowerCase());
     }
-    if (resultado.enviado) return;
+    if (resultado.enviado) return null;
     // **Só o orçamento sobe ao cliente.** O `intervalo` e a `frequencia` são do
     // telefone de destino, e o destino difere entre os dois caminhos: devolvê-los
     // era o oráculo de enumeração do critério 9, pela porta do lado. Eles já
@@ -595,6 +629,7 @@ export class Registo {
     if (resultado.recusa === "orcamento") {
       throw new RegistoRecusado("limite", resultado.recusa);
     }
+    return resultado.recusa;
   }
 
   #aceite(id: string): Aceite {

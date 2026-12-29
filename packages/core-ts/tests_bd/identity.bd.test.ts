@@ -154,6 +154,20 @@ describe("antes de haver chave", () => {
     assert.deepEqual(await contar(admin, tenant), { contactos: 0, endpoints: 0, deks: 0 });
   });
 
+  test("a primeira chave regista-se só numa base sem nenhuma", async () => {
+    const versoes = "SELECT kid, estado FROM platform.hmac_key_versions";
+    assert.deepEqual((await id.query(versoes)).rows, []);
+    // Numa transacção que se desfaz: os ensaios seguintes contam com a tabela vazia.
+    await id.query("BEGIN");
+    assert.equal(await identidade.registarPrimeiraChave(id), true);
+    assert.deepEqual((await id.query(versoes)).rows, [{ kid: "k1", estado: "actual" }]);
+    assert.equal(await identidade.registarPrimeiraChave(id), false);
+    // Uma rotação a meio não é uma base nova.
+    await id.query("UPDATE platform.hmac_key_versions SET estado = 'anterior'");
+    assert.equal(await identidade.registarPrimeiraChave(id), false);
+    await id.query("ROLLBACK");
+  });
+
   test("iniciarRotacao regista a primeira versão, e é idempotente", async () => {
     assert.deepEqual(await identidade.iniciarRotacao(id, "k1"), {
       kid: "k1",

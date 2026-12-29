@@ -348,7 +348,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 111)  # KAM-538: as tres de quem volta; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 111)  # KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
@@ -396,15 +396,15 @@ class TestBorda(unittest.TestCase):
         self.assertLessEqual(alvos, set(_servicos()[1]))
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
-    def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
-        """A razao da lista fechada e o compose: com as quatro variaveis, as rotas mudam de sitio."""
+    def test_a_pagina_de_ligar_o_numero_tem_tudo_o_que_pede(self):
+        """KAM-557. O servico so a monta com as quatro variaveis, e tres nunca la chegaram: calado, sem ela."""
         dado = arranque.ambiente_de(COMPOSE, "onboarding-web")
         texto = (borda.ONBOARDING / "server.ts").read_text(encoding="utf-8")
         bloco = re.search(r"const VARIAVEIS_DO_GUIA = \{([^}]*)\}", texto)
         quatro = re.findall(r": \"([A-Z_]+)\"", bloco[1])
         self.assertEqual(len(quatro), 4)
-        # KAM-443: a do `gwy-canais` ja la esta, para medir a rota dos canais. Sozinha nao monta o guia: faltam as outras tres.
-        self.assertEqual([n for n in quatro if n in dado], ["ONBOARDING_GWY_INTERNO_URL"])
+        self.assertLessEqual(set(quatro), set(dado))
+        self.assertEqual({r for r in borda.DO_GUIA if borda.destinos(borda.regras(BORDA), r) != ["onboarding-web"]}, set())
 
     def test_staging_monta_a_sua_borda_e_prod_a_dela(self):
         self.assertIn("      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro\n", COMPOSE)
@@ -415,7 +415,7 @@ class TestBorda(unittest.TestCase):
         casos = (
             (" /painel/foto ", " ", ["onboarding-web /painel/foto: a borda nao a encaminha, e nao esta na lista"]),
             (" /entrar ", " /entrar /metrics ", ["onboarding-web /metrics: na lista fechada, e a borda encaminha-a"]),
-            (" /entrar ", " /entrar /ligar ", ["onboarding-web /ligar: na lista fechada, e a borda encaminha-a"]),
+            (" /entrar ", " /entrar /painel/encerramento ", ["onboarding-web /painel/encerramento: na lista fechada, e a borda encaminha-a"]),
             (" /entrar ", " /entrar /inventada ", [
                 "/onboarding/inventada: a borda encaminha o que ninguem serve",
                 "/inventada: a borda encaminha o que ninguem serve",
@@ -508,7 +508,7 @@ class TestBorda(unittest.TestCase):
 
     def test_canario_da_lista(self):
         fora = borda.FORA_DA_BORDA
-        for servico, rota in (("gwy", "/metrics"), ("onboarding-web", "/equipa/casos")):
+        for servico, rota in (("gwy", "/metrics"), ("onboarding-web", "/alerta")):
             sem = {s: {r: x for r, x in ls.items() if (s, r) != (servico, rota)} for s, ls in fora.items()}
             self.assertEqual(
                 _desacordos(BORDA, sem), [f"{servico} {rota}: a borda nao a encaminha, e nao esta na lista"]

@@ -325,10 +325,12 @@ export interface Coexistencia {
 
 /** O que a ingestão de um lote de `history` ou de `smb_app_state_sync` produziu. */
 export interface ResultadoDaIngestao {
-  /** Contactos resolvidos **por `contact_id`**; nunca telefones. */
+  /** Quantos contactos o lote trazia. **Uma contagem**: nenhum se guarda (KAM-543). */
   readonly contactos: number;
   /** Quantas mensagens o lote trazia. **Uma contagem, nunca um corpo.** */
   readonly mensagens: number;
+  /** `false` quando já não havia nada a que somar: acabou, venceu, ou o canal caiu. */
+  readonly entrou: boolean;
   /** `true` quando este lote completou o passo (e, logo, quando o escreveu). */
   readonly passoConcluido: boolean;
   /** O estado em que a sincronização ficou. */
@@ -387,6 +389,8 @@ export interface ResultadoDoDesligamento {
 /** O que uma varredura de prazos fez. */
 export interface ResultadoDaVarredura {
   readonly alertados: readonly string[];
+  /** Chegaram ao prazo com os dois pedidos aceites, e fecharam com o que tinha chegado (KAM-543). */
+  readonly fechados: readonly string[];
   readonly falhados: readonly string[];
   /** Os canais cujo *offboard* ficou pedido — os mesmos do `falhados`. */
   readonly offboards: readonly string[];

@@ -4,7 +4,7 @@
  *     contrato.ts    o vocabulário: tipos, domínios fechados, constantes
  *     consultas.ts   as cadeias SQL, confrontadas pelo gate 8
  *     formato.ts     `precoDisplay`, disponibilidade e avisos (funções puras)
- *     auditoria.ts   `audit_append` para `price.update` e `stock.adjust`
+ *     auditoria.ts   `audit_append` para o preço, o stock, o nome e a categoria
  *     eventos.ts     os quatro eventos de catálogo e de stock, pelo outbox
  *     produtos.ts    as operações, ctx-first
  *
