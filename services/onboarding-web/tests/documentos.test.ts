@@ -461,6 +461,39 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(nos["voltar"]!.hidden, false, "sem sessão, diz por onde se volta");
   });
 
+  it("KAM-596: uma fotografia com píxeis a mais encolhe-se, mesmo com poucos MB", async () => {
+    const guiao = paginaDosDocumentos("ab12", { ligar: false, painel: false, contratos: false });
+    const pecas = [/const LIMITE = [\s\S]*?const PIXEIS_A_MAIS = .*\n/, /async function encolher[\s\S]*?\n}\n/, /async function pixeisDe[\s\S]*?\n}\n/].map((r) => r.exec(guiao)![0]).join("");
+    const jpeg = (l: number, a: number): Buffer => {
+      const b = Buffer.from("ffd8ffe100080000000000ff" + "ffffc0000b0800000000", "hex"); // APP1, um enchimento, e o SOF0
+      b.writeUInt16BE(a, b.length - 4);
+      b.writeUInt16BE(l, b.length - 2);
+      return Buffer.concat([b, Buffer.alloc(8)]);
+    };
+    const png = (l: number, a: number): Buffer => {
+      const b = Buffer.from("89504e470d0a1a0a0000000d494844520000000000000000", "hex");
+      b.writeUInt32BE(l, 16);
+      b.writeUInt32BE(a, 20);
+      return b;
+    };
+    const enviado = async (cabeca: Buffer, mb: number, { lados = [8064, 6048], type = "image/jpeg", sai = true }: { lados?: [number, number] | null; type?: string; sai?: boolean } = {}): Promise<unknown> => {
+      const ficheiro = { size: mb * 1024 * 1024, type, slice: () => new Blob([new Uint8Array(cabeca)]) };
+      let aberta = 0;
+      const tela = { width: 0, height: 0, getContext: () => ({ drawImage: () => undefined, fillRect: () => undefined }), toBlob: (r: (b: unknown) => void) => r(sai ? [tela.width, tela.height] : null) };
+      const abrir = async () => { aberta += 1; if (lados === null) throw new Error("não abre"); return { width: lados[0], height: lados[1], close: () => undefined }; };
+      const corpo = await new Function("document", "createImageBitmap", `${pecas}return encolher;`)({ createElement: () => tela }, abrir)(ficheiro);
+      return corpo === ficheiro ? `como veio, aberta ${aberta}` : corpo;
+    };
+    assert.deepEqual(await enviado(jpeg(8064, 6048), 5), [3000, 2250], "48 megapixels em 5 MB");
+    assert.deepEqual(await enviado(png(8064, 6048), 5), [3000, 2250]);
+    assert.deepEqual(await enviado(jpeg(4000, 3000), 9, { lados: [4000, 3000] }), [3000, 2250], "poucos píxeis em muitos MB");
+    assert.equal(await enviado(jpeg(8000, 5000), 5), "como veio, aberta 0", "no limite certo do conversor, e sem gastar memória");
+    assert.equal(await enviado(Buffer.from("ffd8"), 5), "como veio, aberta 0", "não se lê: decide o servidor");
+    assert.equal(await enviado(jpeg(8064, 6048), 5, { type: "application/pdf" }), "como veio, aberta 0");
+    assert.equal(await enviado(jpeg(4000, 3000), 9, { lados: null }), "como veio, aberta 1");
+    for (const o of [{ lados: null }, { sai: false }]) await assert.rejects(enviado(jpeg(8064, 6048), 5, o), /Baixe a resolução da câmara/);
+  });
+
   it("os guiões das páginas são JavaScript válido, e nada neles vem de um pedido", () => {
     const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false, contratos: false });
     assert.ok(!sem.includes('href="/ligar"') && !sem.includes('href="/painel/entrar"'), "o que não está montado não se oferece");

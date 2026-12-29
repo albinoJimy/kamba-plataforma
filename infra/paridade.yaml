@@ -469,6 +469,7 @@ antes_de_abrir:
   - KAM-592
   - KAM-593
   - KAM-595
+  - KAM-596
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -1067,7 +1068,8 @@ diferencas:
     funcao: devolucoes
     estado: em_falta
     razao: >-
-      KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr. Medido em
+      KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr, e liga-se antes da
+      `KAMBA_REEMBOLSOS`: sem a página, o dono não vê os casos que se abrem. Medido em
       `staging`; falta a ordem do fundador para produção.
     credor: KAM-404
   - eixo: variavel
@@ -1404,7 +1406,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-592: a escolha do envio, que em produção está a `desligado`, e a declaração do fornecedor, vazia. Ligar pede
-      a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`.
+      a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`. Antes, o fundador decide o
+      `ingress_parado`: com poucas lojas acende sem avaria e gasta SMS, e em `staging` não os manda.
     credor: KAM-558
   - eixo: variavel
     nomes:
