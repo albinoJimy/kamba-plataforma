@@ -4789,7 +4789,7 @@ escreve, sem produção, e reverte-as um PR pequeno; **o fundador pode reabri-la
 
 | # | Pergunta | Escolha | Recusada |
 |---|---|---|---|
-| C1 | O SMS do OTP em `prod`, sem adaptador de agregador real (achado 1 da revisão adversarial) | **A**: o arranque em `prod` recusa enquanto o SMS for o `FakeSmsProvider` (`SmsFalsoEmProducaoError`). O critério 1 fica **bloqueado pelo agregador**, o **KAM-116** | B, arrancar em `prod` com o registo e o OTP desligados |
+| C1 | O SMS do OTP em `prod`, sem adaptador de agregador real (achado 1 da revisão adversarial) | **A**: o arranque em `prod` recusa enquanto o SMS for o `FakeSmsProvider` (`SmsFalsoEmProducaoError`). O critério 1 fica **bloqueado pelo agregador**, o **KAM-116** **Revisto pelo KAM-574 (2026-12-29):** o arranque pede a escolha escrita; com `desligado` arranca e nenhum código sai, e com `ligado` só o fornecedor verdadeiro serve | B, arrancar em `prod` com o registo e o OTP desligados |
 | C2 | A idempotência do `PATCH /painel/produtos/:id`, que continua num `Map` do processo (achado 4) | **A**: vai para um credor, o **KAM-240** (aberto como KAM-239 e renumerado na integração, depois do KAM-125, que tomou o 237). O critério 1 fica parcial nesse ponto | B, persisti-la neste ticket |
 
 **Duas consequências medidas, escritas aqui porque mudam o que as decisões entregam:**

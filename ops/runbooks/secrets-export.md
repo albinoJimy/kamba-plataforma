@@ -86,10 +86,8 @@ em vez de conselhos.
 
 ## 5. Exportação
 
-> Os comandos abaixo usam a CLI do Doppler. **NÃO VERIFICADO:** os nomes exactos
-> dos comandos e das suas opções não foram executados neste ticket (não há conta
-> nem CLI instalada). Confirmam-se em `docs.doppler.com`, referência da CLI,
-> antes do primeiro ensaio. A **forma** do procedimento — um ficheiro por
+> O comando do passo 2 está **CONFIRMADO** no código da CLI (`DopplerHQ/cli`, `pkg/cmd/secrets.go`, lido a
+> 2026-12-29, KAM-574), e não foi corrido contra uma conta. Os outros continuam **NÃO VERIFICADO**. A **forma** do procedimento — um ficheiro por
 > ambiente, cifrado à saída, com contagem conferida — não depende disso.
 
 1. **Registar o início.** Hora, operadores, ambiente.
@@ -97,8 +95,8 @@ em vez de conselhos.
 2. **Exportar a configuração do ambiente para um ficheiro, já cifrado.**
 
    ```sh
-   # NÃO VERIFICADO: confirmar o subcomando e as opções em docs.doppler.com.
-   doppler secrets download --no-file --format json \
+   # `--no-fallback`: sem ela a CLI guarda uma cópia em disco, e serve-a calada quando o Doppler não responde.
+   doppler secrets download --no-file --no-fallback --format json \
        --project kamba --config stg \
      | gpg --symmetric --cipher-algo AES256 \
            --output "kamba-stg-$(date -u +%Y%m%dT%H%M%SZ).json.gpg"
@@ -158,7 +156,7 @@ arrancar o serviço sem eles.
 
 | Afirmação | Estado |
 |---|---|
-| Os comandos da CLI do Doppler são estes | **NÃO VERIFICADO** — sem conta e sem CLI; confirma-se em `docs.doppler.com` |
+| Os comandos da CLI do Doppler são estes | O `secrets download` **CONFIRMADO** no código da CLI (KAM-574); os outros **NÃO VERIFICADO** — sem conta e sem CLI; confirma-se em `docs.doppler.com` |
 | O restauro cabe em 30 min | **NÃO MEDIDO** — é *proposta* do critério de aceitação. Não há `staging` (KAM-075), pelo que não houve ensaio nem cronómetro |
 | A contagem do §5.3 detecta um export incompleto | **NÃO ENSAIADO** |
 | O prazo de 30 dias do §4.4 é o certo | *proposta*; calibra-se contra a rotação mais curta do inventário (90 dias) |

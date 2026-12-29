@@ -8,7 +8,7 @@ Medido em `staging` a 2026-12-28 com SMS verdadeiros ([KAM-527](../evidencia/KAM
 | Severidade | A do alerta que o SMS diz. As três regras deste runbook são P2 (*proposta*) |
 | Quem age | O fundador: é o único número que recebe |
 | Alertas que apontam para aqui | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` |
-| Estado | Só `staging`: em `prod` o processo recusa arrancar, e ligá-lo é ordem do fundador |
+| Estado | Só `staging`. Em `prod` o processo não está na pilha, e só enviava com `KAMBA_SMS_ENVIO: ligado`, que é ordem do fundador (KAM-574) |
 
 ## 1. O que chega, e quando
 
@@ -91,3 +91,4 @@ prova nada. Os `enviado` sobem dois.
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Criado pelo KAM-527 | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | Dezembro 2026 | **KAM-574**: em `prod` a escolha dos SMS passa a ser explícita | Equipa KAMBÁ (redigido por agente) |
