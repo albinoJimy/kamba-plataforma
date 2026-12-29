@@ -56,6 +56,8 @@ static_resources:
                         - "lookaside.fbsbx.com:443"
                         - "smsapi.sudomakes.com"
                         - "smsapi.sudomakes.com:443"
+                        - "smtp.gmail.com"
+                        - "smtp.gmail.com:465"
                       routes:
                         - match:
                             connect_matcher: {}
@@ -119,6 +121,8 @@ static_resources:
                             port_value: 443
                           - address: smsapi.sudomakes.com
                             port_value: 443
+                          - address: smtp.gmail.com
+                            port_value: 465
                   - name: envoy.filters.http.router
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
@@ -151,3 +155,5 @@ static_resources:
                 port_value: 443
               - address: smsapi.sudomakes.com
                 port_value: 443
+              - address: smtp.gmail.com
+                port_value: 465

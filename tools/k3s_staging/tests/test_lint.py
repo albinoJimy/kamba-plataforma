@@ -419,6 +419,10 @@ class TestSaidas(unittest.TestCase):
         mudar(dados)
         return lint.saidas(RAIZ, SERVICOS, dados)
 
+    @staticmethod
+    def do_correio(dados):
+        return next(d for d in dados["destinos"] if d["fqdn"] == "smtp.gmail.com")
+
     def test_canarios(self):
         destino = {"fqdn": "exemplo.ao", "porta": 443, "protocolo": "https"}
         casos = (
@@ -430,6 +434,9 @@ class TestSaidas(unittest.TestCase):
             (lambda d: d["destinos"].append(destino | {"fqdn": "api.openai.com"}), "api.openai.com: aberto e fechado ao mesmo tempo"),
             (lambda d: d["sem_destino"][0].update(razao=""), "api.openai.com: sem razao"),
             (lambda d: d["destinos"][0].update(porta=80), "graph.facebook.com: so a 443, e por https"),
+            (lambda d: d["destinos"][0].update(porta=465, protocolo="smtps"), "graph.facebook.com: so a 443, e por https"),
+            (lambda d: self.do_correio(d).update(porta=587), "smtp.gmail.com: so a 443, e por https"),
+            (lambda d: self.do_correio(d).update(protocolo="smtp"), "smtp.gmail.com: so a 443, e por https"),
             (lambda d: d["destinos"][0].update(fqdn="*"), "*: nao e um nome"),
             (lambda d: d["destinos"][0].update(fqdn="192.0.2.1"), "192.0.2.1: nao e um nome"),
         )
@@ -451,6 +458,7 @@ class TestSaidas(unittest.TestCase):
                 "graph.facebook.com", "graph.facebook.com:443",
                 "lookaside.fbsbx.com", "lookaside.fbsbx.com:443",
                 "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
+                "smtp.gmail.com", "smtp.gmail.com:465",  # KAM-580: o codigo de entrada por email
             ],
         )
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]
@@ -465,13 +473,14 @@ class TestFlags(unittest.TestCase):
     DO_PAINEL = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
     MEDIA = "lookaside.fbsbx.com"
     ASSINATURAS = "database.clamav.net"
+    CORREIO = "smtp.gmail.com"
     DOCUMENTOS = "KAMBA_DOCUMENTOS_DA_LOJA"
     CLASSES = {
         amb.nome: valores.Classificacao(RAIZ, fonte.ler(RAIZ, amb), valores.Configuracao(RAIZ, amb=amb))
         for amb in (STAGING, PRODUCAO)
     }
 
-    def flags(self, *mudancas, abertos=(MEDIA, ASSINATURAS), amb=STAGING):
+    def flags(self, *mudancas, abertos=(MEDIA, ASSINATURAS, CORREIO), amb=STAGING):
         """Cada mudanca e `(servico, variavel, valor)`: `None` tira-a, e um `${...}` interpola-a."""
         servicos = copy.deepcopy(fonte.ler(RAIZ, amb))
         for nome, chave, valor in mudancas:
@@ -538,7 +547,7 @@ class TestFlags(unittest.TestCase):
     def test_a_flag_da_imagem_pede_a_saida_da_media(self):
         """KAM-384: a saida da media estava fechada."""
         self.assertEqual(
-            self.flags(abertos=(self.ASSINATURAS,)),
+            self.flags(abertos=(self.ASSINATURAS, self.CORREIO)),
             [
                 f"{flag}: ligada, e a saida para {self.MEDIA} esta fechada"
                 for flag in ("KAMBA_COMPROVATIVO_DE_TRANSFERENCIA", "KAMBA_IMAGEM_DO_CLIENTE")
@@ -547,6 +556,10 @@ class TestFlags(unittest.TestCase):
 
     def test_em_producao_a_flag_ligada_sozinha_e_recusada(self):
         self.assertEqual(self.flags(abertos=(), amb=PRODUCAO), [])
+        self.assertEqual(
+            self.flags(abertos=(self.MEDIA, self.ASSINATURAS)),
+            [f"KAMBA_CODIGO_POR_EMAIL: ligada, e a saida para {self.CORREIO} esta fechada"],
+        )
         for ligada in ("ligada", "${KAMBA_CONFIRMAR_NO_PAINEL:-}"):
             with self.subTest(ligada):
                 self.assertIn(
