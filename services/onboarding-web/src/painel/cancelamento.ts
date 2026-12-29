@@ -15,7 +15,7 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 import type { Hono } from "hono";
 
 import type { Actor, Encomenda, Resposta } from "./comercio.ts";
-import { lerAte } from "./importacao.ts";
+import { lerAte } from "@kamba/core-ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { dataEmLuanda, escapar, horaEmLuanda, kz } from "./pagina.ts";
 import { actor, type ContextoDoPainel } from "./rotas_comum.ts";

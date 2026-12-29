@@ -52,7 +52,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-071 | Retenção e purga por classe de dados | feature | M | P1 | KAM-026, KAM-011, KAM-020, KAM-070 |
 | KAM-072 | Rotação de chaves Meta, facilitador e HMAC | feature | M | P1 | KAM-010, KAM-013, KAM-056, KAM-008 |
 | KAM-073 | Red-team do AGR: injecção directa e indirecta, exfiltração | chore | M | P0 | KAM-033 |
-| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
+| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287, KAM-588 |
 | KAM-112 | Minimização de PII antes do LLM | feature | M | P0 | KAM-030, KAM-008, KAM-068 |
 | KAM-113 | Resposta a incidentes e notificação de violação de dados | chore | S | P0 | KAM-065, KAM-068 |
 | KAM-149 | `docs/seguranca/validar.py` aborta com a contagem do canon fixada | fix | S | P1 | KAM-065 |
@@ -69,6 +69,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-570](tickets/KAM-570.md) | Uma retenção legal protege os áudios e as imagens de um cliente com duas fichas juntas | fix | S | P2 | KAM-564 |
 | [KAM-576](tickets/KAM-576.md) | Quando um cliente pede para apagar os dados, eles apagam-se em todos os sítios e o pedido fecha | feature | L | P1 | KAM-008, KAM-070, KAM-071, KAM-564 |
 | [KAM-577](tickets/KAM-577.md) | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | KAM-010, KAM-072 |
+| [KAM-588](tickets/KAM-588.md) | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | — |
 
 ---
 
@@ -1723,7 +1724,7 @@ Uma revisão, por um subagente que não viu o raciocínio do autor, sobre `5e6a3
 | Tipo | chore |
 | Prioridade | P0 |
 | Estimativa | M |
-| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
+| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287, KAM-588 |
 | Bloqueia | KAM-109, KAM-110 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3, §4, §8.5 requisito 11, §10, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§5), `specs/01_Engineering_Standards_e_Handoff.md` (§3) |
@@ -2146,7 +2147,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 582 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 583 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

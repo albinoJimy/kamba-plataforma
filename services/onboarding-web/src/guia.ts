@@ -38,6 +38,7 @@
  * assinatura de alguém.
  */
 
+import { lerJsonAte } from "@kamba/core-ts";
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 
@@ -53,6 +54,7 @@ import {
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { cabecalhosDaLigacao, paginaDaLigacao, paginaDeRecusaDaLigacao } from "./pagina_guia.ts";
+import { CORPO_MAXIMO } from "./rotas.ts";
 
 /**
  * A lista de espera que as rotas usam: o `CapacityGate` do guia e as quatro da
@@ -82,12 +84,8 @@ export interface OpcoesDoGuia {
 type Corpo = Record<string, unknown>;
 
 async function corpoJson(pedido: Request): Promise<Corpo> {
-  try {
-    const bruto: unknown = await pedido.json();
-    return typeof bruto === "object" && bruto !== null && !Array.isArray(bruto) ? (bruto as Corpo) : {};
-  } catch {
-    return {};
-  }
+  const bruto = await lerJsonAte(pedido, CORPO_MAXIMO);
+  return typeof bruto === "object" && bruto !== null && !Array.isArray(bruto) ? (bruto as Corpo) : {};
 }
 
 function lerRetoma(
