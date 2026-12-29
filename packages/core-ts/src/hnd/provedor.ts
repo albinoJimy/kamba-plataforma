@@ -91,6 +91,7 @@ import {
   SQL_MARCAR_ABERTA,
   SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
+  SQL_REGISTAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
   SQL_MENSAGEM_DA_PASSAGEM,
   SQL_PASSAGEM_DA_CONVERSA,
@@ -695,6 +696,26 @@ export class Handoff implements HandoffProvider {
     this.#log?.info({ outcome: "handoff_aberto", tenant_id: pedido.tenantId });
     await this.#depoisDeAbrir(pedido.tenantId, pedido.handoffId);
     return { externalId, repetido: false, estado: "waiting" };
+  }
+
+  /**
+   * O *job* `por_registar:<handoff_id>` (KAM-579): guarda, já `degraded`, a passagem que a base não deixou guardar, e
+   * põe a abertura na fila. Repetir é seguro. `false` quando já não há o que registar.
+   */
+  async registarDegradada(pedido: PedidoDeHandoff, pedidoEm: Date): Promise<boolean> {
+    const { rows } = await this.#bd.query(SQL_REGISTAR_DEGRADADA, [
+      pedido.handoffId,
+      pedido.tenantId,
+      pedido.conversationId,
+      pedido.motivo,
+      pedidoEm,
+    ]);
+    if (rows.length === 0) return false;
+    if (await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido))) {
+      this.#metricas.contar(METRICA_HANDOFFS, "degraded");
+    }
+    this.#log?.warn({ outcome: "handoff_registado_tarde", tenant_id: pedido.tenantId });
+    return true;
   }
 
   #cargaDaAbertura(pedido: Omit<PedidoDeHandoff, "motivo" | "conversationId">): Readonly<Record<string, unknown>> {
