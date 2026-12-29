@@ -77,10 +77,14 @@ python -m release --root .. prod dar-acesso --kubeconfig <ficheiro> --contexto <
 Escreve um endereço para a pessoa escolher a palavra-passe. Serve uma vez e dura 6 horas. **Quem o tiver entra por ela**: manda-se só à própria, e não se guarda.
 Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o comando: dá outro e mata o anterior. O Chatwoot não envia emails.
 
+- **Quem já atende noutra loja não recebe endereço**: entra com a palavra-passe que tem. Se a esqueceu, `--abre-todas-as-lojas` dá um, que abre todas as lojas dela.
 - A pessoa entra em `<endereço do painel>/app/login`, vê só esta loja e não é administradora dela.
-- Quem sai da loja perde o acesso com `prod tirar-acesso`, com o `--tenant` e o `--email`. A sessão que tenha aberta acaba.
-- **Antes de encerrar uma loja, tira-se o acesso a cada pessoa dela.** A purga apaga a conta e não as pessoas: o nome e o email ficavam no Chatwoot.
-- «loja sem conta» quer dizer que falta o §2.
+- Quem sai da loja perde o acesso com `prod tirar-acesso`, com o `--tenant` e o `--email`. A sessão que tenha aberta acaba. Um email enganado recusa.
+- `prod acessos --tenant <uuid>` diz quem atende a loja.
+- Um separador que a pessoa tenha aberto pode continuar ligado até o fechar (NÃO VERIFICADO). Se houver razão para o cortar já, reinicia-se o `deployment/chatwoot`.
+- Quem sai de uma loja, continua noutra e volta à primeira pode ficar sem ver as conversas, se voltar logo: repete-se o `dar-acesso`.
+- **Antes de encerrar uma loja, tira-se o acesso a cada pessoa que o `acessos` disser.** A purga apaga a conta e não as pessoas: o nome e o email ficavam no Chatwoot.
+- «a loja nao tem conta» quer dizer que falta o §2.
 
 ## 6. O que não está visto
 

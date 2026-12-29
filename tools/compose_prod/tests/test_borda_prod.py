@@ -145,6 +145,13 @@ class TestRotas(unittest.TestCase):
                 self.assertEqual([r for r in borda.regras(texto) if r[2] == "chatwoot"], borda.DO_CHATWOOT)
                 self.assertEqual([c for c in borda.DO_CHATWOOT_FORA if borda.destinos(borda.regras(texto), c)], [])
 
+    def test_canario_o_forwarded_de_quem_pede(self):
+        # Sem isto, quem inventasse o cabecalho nunca chegava ao limite de entradas falhadas.
+        aberta = PROD.replace("\t\t\t\theader_up -Forwarded\n", "")
+        self.assertNotEqual(aberta, PROD)
+        with self.assertRaises(borda.BordaInesperada):
+            borda.regras(aberta)
+
     def test_canario_a_consola_do_chatwoot_na_borda(self):
         aberta = PROD.replace("path /app/* /auth/*", "path /app/* /super_admin/* /auth/*")
         self.assertNotEqual(aberta, PROD)
