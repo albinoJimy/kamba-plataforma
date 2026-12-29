@@ -282,8 +282,9 @@ describe("o inventario deste repositorio", () => {
     // **328 em 71** com o KAM-543: o contacto de um aviso de historico, que nao pode sair no registo.
     // **330 em 72** com o KAM-556: o numero novo do dono que perdeu o telemovel.
     // **332 em 73** com o KAM-573: a lista inventada do ensaio dos textos do codigo.
-    assert.equal(totalDeclarado(), 332);
-    assert.equal(INVENTARIO.length, 73);
+    // **334 em 74** com o KAM-580: o numero inventado do dono que passa a receber o codigo por email.
+    assert.equal(totalDeclarado(), 334);
+    assert.equal(INVENTARIO.length, 74);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {
