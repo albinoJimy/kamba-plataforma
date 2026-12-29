@@ -675,6 +675,11 @@ export const INVENTARIO: readonly Entrada[] = [
       "os numeros autorizados e os de fora da lista nos ensaios da Kassala (KAM-483), contra um servidor falso: a escolha normaliza e compara numeros angolanos, e so um de forma real passa por ela. Inventados, todos do bloco 900000001 a 900000003",
   },
   {
+    ficheiro: "packages/core-ts/tests_bd/avisos_email.bd.test.ts",
+    ocorrencias: 2,
+    razao: "o numero inventado do dono que troca o SMS pelo email no codigo de entrada (KAM-580): o envio e um duplo, e nada sai",
+  },
+  {
     ficheiro: "packages/core-ts/tests_bd/avisos_sms.bd.test.ts",
     ocorrencias: 20,
     razao:

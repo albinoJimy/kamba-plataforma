@@ -142,6 +142,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-515](tickets/KAM-515.md) | Quem liga o número de uma loja não é o processo que recebe a Internet | fix | S | P1 | KAM-443 |
 | [KAM-524](tickets/KAM-524.md) | Uma repetição do aviso a um contacto que já não existe acaba logo | fix | S | P3 | KAM-487 |
 | [KAM-553](tickets/KAM-553.md) | O cliente que não escreveu nas últimas 24 horas sabe o que aconteceu ao pedido | feature | L | P1 | KAM-477, KAM-550 |
+| [KAM-579](tickets/KAM-579.md) | O pedido de falar com uma pessoa não se perde com a base ocupada | fix | S | P1 | KAM-447 |
 
 ---
 

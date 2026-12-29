@@ -46,10 +46,9 @@ export const SQL_GUARDAR = `
   DO UPDATE SET estado = EXCLUDED.estado, valor_enc = EXCLUDED.valor_enc, dek_id = EXCLUDED.dek_id, mudado_at = now()
 `;
 
-export const SQL_APAGAR = `
+export const SQL_LARGAR_OBSERVACOES = `
   DELETE FROM platform.contact_details
-   WHERE tenant_id = $1 AND contact_id = $2::uuid
-     AND (NOT $3::boolean OR (campo = 'observacoes' AND order_id IS NULL))
+   WHERE tenant_id = $1 AND contact_id = $2::uuid AND campo = 'observacoes' AND order_id IS NULL
 `;
 
 export const SQL_LER = `
@@ -65,15 +64,6 @@ export const SQL_PRENDER_OBSERVACOES = `
      AND mudado_at > now() - make_interval(mins => $4)
      AND NOT EXISTS (SELECT 1 FROM platform.contact_details d WHERE d.tenant_id = $1 AND d.order_id = $3::uuid)
   RETURNING campo
-`;
-
-/**
- * KAM-384: as imagens que o cliente mandou perdem o prazo, e a purga da noite leva o objecto e a
- * linha. O mesmo da `LARGAR_MIDIA` da identidade, para quem apaga os dados e continua cliente.
- */
-export const SQL_LARGAR_MIDIA = `
-  UPDATE platform.media_assets SET retain_until = now()
-   WHERE tenant_id = $1 AND contact_id = $2::uuid AND retain_until > now()
 `;
 
 /** O cofre: o *pool* do `kamba_identity` e o módulo que cifra. */
@@ -144,15 +134,14 @@ export function operacoesDosClientes(comTenant: ComTenant, cofre: CofreDosClient
       return ok({ guardado: true });
     },
 
-    async apagar(ctx, contactId, soObservacoes) {
+    async largarObservacoes(ctx, contactId) {
       const { tenantId } = exigirCtx(ctx);
       if (!eUuid(contactId)) return erro("VALIDATION_ERROR");
       if (cofre === null) return erro("UPSTREAM_DOWN");
       try {
         const apagados = await comLigacao(cofre, (ligacao) =>
           cofre.identidade.comSelo(ligacao, tenantId, contactId, async (s) => {
-            const { rowCount } = await ligacao.query(SQL_APAGAR, [tenantId, s.contactId, soObservacoes]);
-            if (!soObservacoes) await ligacao.query(SQL_LARGAR_MIDIA, [tenantId, s.contactId]);
+            const { rowCount } = await ligacao.query(SQL_LARGAR_OBSERVACOES, [tenantId, s.contactId]);
             return rowCount ?? 0;
           }),
         );

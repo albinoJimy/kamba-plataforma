@@ -171,6 +171,23 @@ class TestJaPaguei(_ComCliente):
         self.assertEqual(self.ultima(), self.dito_com("paga"))
         self.assertEqual(self.estado(aberta), "emitida")
 
+    def test_pago_pela_outra_cobranca_do_pedido_diz_que_esta_pago(self) -> None:
+        """KAM-555: o dinheiro entrou pela cobranca antiga, e esta anulou-se. Dizia «não registei nada»."""
+        self.semente.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
+        self.semente.execute("SELECT order_id FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
+        encomenda = self.semente.fetchone()[0]
+        self.appendar(self.semente, self.cobranca, self.conta, "cobranca_cancelada", p_authn_method="sistema",
+                      p_decisao="informativo", p_actor_kind="sistema")
+        self.paguei()
+        self.assertEqual(self.ultima(), self.dito_com("fechada"), "anulada e por pagar, fala com a loja")
+        outra = self.criar_cobranca(self.tenant, self.conta, provider="manual", metodo="cod", referencia=None,
+                                    order_id=encomenda, amount_minor=VALOR, tentativa=2)
+        self.appendar(self.semente, outra, self.conta, "pagamento_confirmado", p_provider_event_id="rps:555")
+        self.assertIsNone(self.paguei().declarado)
+        self.assertEqual((self.ultima(), self.botoes()), (self.dito_com("paga"), ["falar_com_humano"]))
+        self.tocar(f"anexo:{self.ficheiro()[1]}:{self.cobranca}")
+        self.assertEqual((self.ultima(), self.estado()), (self.dito_com("paga"), "cancelada"))
+
     def test_o_toque_num_pedido_de_outra_pessoa_nao_o_mostra(self) -> None:
         self.tratar(self.mensagem("interactive", botao=f"paguei:{self.cobranca}", contacto=self.cliente))
         self.assertEqual(self.estado(), "emitida")

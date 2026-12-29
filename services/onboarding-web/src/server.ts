@@ -35,11 +35,10 @@
  * dos 30 minutos e a da lista também passaram ao lote. Em `prod`, com o guia
  * configurado e sem a rota interna, o arranque recusa (`LoteEmFaltaEmProducaoError`).
  *
- * **E o arranque em `prod` continua a recusar**, agora por outra razão
- * (`SmsFalsoEmProducaoError`): o envio de SMS em `prod` está desligado. O
- * fornecedor está contratado e tem adaptador (KAM-483), e ligá-lo lá é ordem do
- * fundador. A recusa vem da decisão da coordenação de 2026-11-22 (C1, no bloco
- * do KAM-236).
+ * **Em `prod` o SMS escolhe-se** na `KAMBA_SMS_ENVIO` (KAM-574): sem escolha o
+ * arranque recusa; `desligado` arranca, e quem pede um código lê que agora não é
+ * possível; `ligado` pede a chave e a autorização, e ligá-lo é ordem do fundador.
+ * O falso nunca entra em `prod` (C1, no bloco do KAM-236).
  *
  * Em `dev` e `staging` sem a ligação, arranca sobre memória, e é o que torna o
  * fluxo exercitável ponta a ponta com o `FakeSmsProvider` (critério 8 do
@@ -59,7 +58,15 @@ import { serve } from "@hono/node-server";
 import pg from "pg";
 import { LIMITES_DA_CHAVE_DO_PEDIDO, LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import type { GateDeGoLive } from "@kamba/core-ts/activacao";
-import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
+import {
+  avisosPorSmsLigados,
+  cifraDoContacto,
+  codigoPorEmailLigado,
+  SemFornecedorDeEmailError,
+  ContactoPorSms,
+  correioDoCodigo,
+  EmailDoDono,
+} from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   assistenteNoPainelLigado,
@@ -125,6 +132,7 @@ import {
 import {
   FakeSmsProvider,
   cunharDestino,
+  envioEmProducao,
   fornecedorDeSms,
   REF_PEPPER as REF_PEPPER_DO_SMS,
   anelDoPepper as anelDoPepperDoSms,
@@ -158,6 +166,7 @@ import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { LimitacaoNaBase } from "./painel/limitacao.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
+import type { OpcoesDoEmailDeEntrada } from "./painel/email_de_entrada.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { indicadoresLigados } from "./painel/indicadores.ts";
@@ -299,25 +308,6 @@ const LIGACOES_DA_INSCRICAO = 6;
  */
 const LIGACOES_DA_IDEMPOTENCIA = 4;
 
-/**
- * Levantado em `prod` enquanto o SMS lá estiver desligado (KAM-236, achado 1 da
- * revisão adversarial; KAM-483). O `../../packages/core-ts/src/sms/fake.ts` promete
- * que o falso nunca corre em `prod`. Com o registo na base, `prod` arrancava:
- * o `Otp.enviar` dizia «enviado», nenhum SMS saía, os códigos ficavam em claro
- * na memória do processo e cada caso parava em `otp_pendente`. Falha fechado até
- * haver ordem de ligar o fornecedor aqui.
- */
-export class SmsFalsoEmProducaoError extends Error {
-  override readonly name = "SmsFalsoEmProducaoError";
-
-  constructor() {
-    super(
-      "o onboarding-web nao arranca em prod com o FakeSmsProvider: o envio de SMS esta " +
-        "desligado em prod ate ordem do fundador, e o OTP do registo e da reentrada nao chegava a ninguem",
-    );
-  }
-}
-
 /** Levantado em `prod` sem a ligação da aplicação. Ver a nota do módulo. */
 export class BaseEmFaltaEmProducaoError extends Error {
   override readonly name = "BaseEmFaltaEmProducaoError";
@@ -371,8 +361,8 @@ if (env === "prod" && !NA_BASE) throw new BaseEmFaltaEmProducaoError();
 if (GUIA_PELO_LOTE && !NA_BASE) {
   throw new Error(`a ${VARIAVEL_DO_LOTE} pede a ${VARIAVEL_DA_APP}: o estado do guia vive na base`);
 }
-// O SMS está desligado em `prod` (ver o erro).
-if (env === "prod") throw new SmsFalsoEmProducaoError();
+// Em `prod`, o SMS escolhe-se por configuração; sem escolha não se arranca (KAM-574).
+if (env === "prod") envioEmProducao(process.env);
 
 /** O STO é obrigatório fora de `dev` (KAM-243). Ver `SEGREDOS_DO_STO`. */
 const STO_OBRIGATORIO = env !== "dev";
@@ -484,14 +474,15 @@ log.info({ outcome: NA_BASE ? "registo_na_base" : "registo_em_memoria" });
 const antiabuso = new AntiAbuso({ contadores, chave: pepper });
 const alertaDoOtp = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
 // O falso, a não ser para os números autorizados de `staging` com a chave da Kassala (KAM-483).
-// Uma configuração errada do SMS não derruba o painel: fica o falso. Em `prod` não se chega aqui.
+// Uma configuração errada do SMS não derruba o painel: fica o falso. Em `prod` derruba, porque lá não há falso.
 const sms = await fornecedorDeSms({
   ambiente: env,
   env: process.env,
   cofre: provider,
   pepper: pepperDoDestino,
   alerta: alertaDoOtp,
-}).catch(() => {
+}).catch((erro: unknown) => {
+  if (env === "prod") throw erro;
   alertaDoOtp("sms_so_o_falso");
   return new FakeSmsProvider();
 });
@@ -953,6 +944,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
         : undefined,
     contaBancaria: montarContaBancaria(),
     avisosPorSms,
+    emailDeEntrada: await montarEmailDeEntrada(),
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
     contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
@@ -1022,6 +1014,32 @@ async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly
     contadores,
     proxiesDeConfianca: proxiesDeConfianca(),
   };
+}
+
+/**
+ * O email para o código de entrada (KAM-580), só com a `KAMBA_CODIGO_POR_EMAIL` e a base. Sem a chave que cifra o endereço, a
+ * entrada fica só por SMS e o resto do painel serve. Em `prod` não arranca: ligá-lo lá é ordem do fundador.
+ */
+async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefined> {
+  if (!codigoPorEmailLigado(process.env) || poolDaInscricao === null) return undefined;
+  const cifra = cifraDoContacto(provider);
+  try {
+    await cifra.conferir();
+    const alerta = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
+    const correio = await correioDoCodigo({ ambiente: env, env: process.env, cofre: provider, alerta });
+    return {
+      contacto: new EmailDoDono({ app: poolDaInscricao, cifra, contadores, correio, pepper, alerta: alertaDoOtp }),
+      pepper,
+      contadores,
+      proxiesDeConfianca: proxiesDeConfianca(),
+    };
+  } catch (erro) {
+    if (erro instanceof SemFornecedorDeEmailError) throw erro;
+    log.excepcao(erro, "codigo_por_email_desligado");
+    // O menu e o botão da entrada lêem a variável: sem isto, prometiam um código que nunca sai.
+    delete process.env["KAMBA_CODIGO_POR_EMAIL"];
+    return undefined;
+  }
 }
 
 /** As ligações das provas do encerramento: uma por pedido, e os donos que encerram são poucos. *Proposta*. */

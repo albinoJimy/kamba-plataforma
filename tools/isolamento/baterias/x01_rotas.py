@@ -1297,6 +1297,12 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+    # KAM-580: o email de entrada do dono.
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
@@ -1447,6 +1453,12 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar": (200,),
+    # KAM-580: so ha o email da loja da sessao.
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar": (200,),
     # KAM-410: o dia e o do tenant da sessao, e a encomenda de B nao tem pagina nem pagamento.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
@@ -1691,6 +1703,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A segunda pessoa (KAM-433) leu-se ou mudou-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if ":painel/email_de_entrada:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O email de entrada do dono (KAM-580) leu-se ou gravou-se noutra loja "
+                "que nao a da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/avisos_sms:" in item:

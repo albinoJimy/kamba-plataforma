@@ -20,8 +20,9 @@ from pathlib import Path
 
 from . import aplicar, reserva, valores
 
-#: Os comandos que falam com o no e nao pedem reserva: dois nao medem, a `instalacao` mede uma instalacao a decorrer.
-SEM_RESERVA = frozenset({"aplicar", "segredos", "atendimento", "instalacao", "reserva", "lote"})
+#: Os comandos que falam com o no e nao pedem reserva: dois nao medem, a `instalacao` mede uma instalacao a decorrer. O
+#: `valores-de-prod` fala com o no de producao, onde nao se mede (KAM-574).
+SEM_RESERVA = frozenset({"aplicar", "segredos", "atendimento", "instalacao", "reserva", "lote", "valores-de-prod"})
 #: O separador da resposta: o `ssh` pode trazer outras linhas.
 MARCA = "kamba-reserva:"
 

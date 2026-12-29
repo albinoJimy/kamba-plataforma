@@ -124,7 +124,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-557](tickets/KAM-557.md) | Uma loja nova vai da aprovação à primeira resposta a um cliente, com os serviços como instalados, e a CI prova-o | test | L | P1 | KAM-543, KAM-547, KAM-548, KAM-550 |
 | [KAM-558](tickets/KAM-558.md) | Duas pessoas da KAMBÁ registam a autorização da APD, e sem ela nenhuma loja nova abre | fix | M | P1 | KAM-557, ext:KAM-105 |
 | [KAM-559](tickets/KAM-559.md) | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | KAM-483, KAM-556 |
-| [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116 |
+| [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116, KAM-580 |
+| [KAM-580](tickets/KAM-580.md) | O dono recebe o código de entrada também por email | feature | M | P1 | KAM-483 |
 
 ---
 
@@ -4789,7 +4790,7 @@ escreve, sem produção, e reverte-as um PR pequeno; **o fundador pode reabri-la
 
 | # | Pergunta | Escolha | Recusada |
 |---|---|---|---|
-| C1 | O SMS do OTP em `prod`, sem adaptador de agregador real (achado 1 da revisão adversarial) | **A**: o arranque em `prod` recusa enquanto o SMS for o `FakeSmsProvider` (`SmsFalsoEmProducaoError`). O critério 1 fica **bloqueado pelo agregador**, o **KAM-116** | B, arrancar em `prod` com o registo e o OTP desligados |
+| C1 | O SMS do OTP em `prod`, sem adaptador de agregador real (achado 1 da revisão adversarial) | **A**: o arranque em `prod` recusa enquanto o SMS for o `FakeSmsProvider` (`SmsFalsoEmProducaoError`). O critério 1 fica **bloqueado pelo agregador**, o **KAM-116** **Revisto pelo KAM-574 (2026-12-29):** o arranque pede a escolha escrita; com `desligado` arranca e nenhum código sai, e com `ligado` só o fornecedor verdadeiro serve | B, arrancar em `prod` com o registo e o OTP desligados |
 | C2 | A idempotência do `PATCH /painel/produtos/:id`, que continua num `Map` do processo (achado 4) | **A**: vai para um credor, o **KAM-240** (aberto como KAM-239 e renumerado na integração, depois do KAM-125, que tomou o 237). O critério 1 fica parcial nesse ponto | B, persisti-la neste ticket |
 
 **Duas consequências medidas, escritas aqui porque mudam o que as decisões entregam:**

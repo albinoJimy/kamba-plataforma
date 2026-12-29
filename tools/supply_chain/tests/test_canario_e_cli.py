@@ -317,7 +317,8 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-527: de 31 para 32.** O `alertas-sms` declara `smsapi.sudomakes.com`, um
         # declarante novo de um destino que ja existia.
         # **KAM-531: de 32 para 33.** O `antivirus` declara o `database.clamav.net`, so em `staging`.
-        self.assertEqual(resumo["destinos"], 33)
+        # **KAM-580: de 33 para 34.** O `onboarding-web` declara o `smtp.gmail.com`, so em `staging`.
+        self.assertEqual(resumo["destinos"], 34)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

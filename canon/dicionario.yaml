@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.333"
+versao_dicionario: "1.337"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28912,7 +28912,9 @@ entradas:
     canonico: "POST /internal/customer-details, POST /internal/save-customer-detail, POST /internal/delete-customer-details"
     literais: []
     nomes: []
-    nomes_nota: []
+    nomes_nota:
+      - "so_observacoes"
+      - "true"
     variantes_literais: []
   - seccao: "3.105"
     conceito: "Pedir um segundo contacto"
@@ -31085,7 +31087,30 @@ entradas:
       - "web"
       - "lote"
       - "prod"
-      - "sms_ao_dono_sem_fornecedor"
+      - "KAMBA_SMS_ENVIO"
+      - "desligado"
+      - "sms_ao_dono_desligado"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Envio de SMS em produção"
+    canonico: "KAMBA_SMS_ENVIO ∈ {ligado, desligado}"
+    literais:
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
+      - "desligado"
+    nomes:
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
+      - "desligado"
+    nomes_nota:
+      - "prod"
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "alertas"
+      - "sms"
+      - "desligado"
+      - "ligado"
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Número do dono para SMS"
@@ -31111,6 +31136,7 @@ entradas:
     nomes_nota:
       - "canal"
       - "sms"
+      - "email"
       - "owner_contacts_retirado_ck"
     variantes_literais: []
   - seccao: "3.120"
@@ -31213,6 +31239,8 @@ entradas:
       - "lote"
       - "staging"
       - "prod"
+      - "KAMBA_SMS_ENVIO"
+      - "ligado"
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Chave da Kassala"
@@ -32290,15 +32318,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.127"
     conceito: "Apagar"
-    canonico: "LARGAR_MIDIA e MOVER_MIDIA da identidade, SQL_LARGAR_MIDIA do COM"
+    canonico: "MOVER_MIDIA da identidade"
     literais:
-      - "LARGAR_MIDIA"
       - "MOVER_MIDIA"
-      - "SQL_LARGAR_MIDIA"
     nomes:
-      - "LARGAR_MIDIA"
       - "MOVER_MIDIA"
-      - "SQL_LARGAR_MIDIA"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.127"
@@ -38292,7 +38316,274 @@ entradas:
     nomes_nota:
       - "orcamentos_por_ler"
     variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O pedido que espera por registo"
+    canonico: "job por_registar:<handoff_id> na hnd-espelho"
+    literais:
+      - "por_registar:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "por_registar"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "passagem"
+      - "handoff_id"
+      - "pedido_em"
+      - "degraded"
+      - "opened_at"
+      - "abertura"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "As ligações que ficam abertas sem trabalho"
+    canonico: "LIGACOES_PRONTAS = 2"
+    literais:
+      - "LIGACOES_PRONTAS"
+    nomes:
+      - "LIGACOES_PRONTAS"
+    nomes_nota:
+      - "LIGACOES"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O que fica no registo"
+    canonico: "outcome passagem_por_registar, handoff_registado_tarde, registo_sem_efeito e passagem_perdida"
+    literais:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Interruptor do código por email"
+    canonico: "KAMBA_CODIGO_POR_EMAIL"
+    literais:
+      - "KAMBA_CODIGO_POR_EMAIL"
+    nomes:
+      - "KAMBA_CODIGO_POR_EMAIL"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email de entrada do dono"
+    canonico: "owner_contacts com canal = email"
+    literais:
+      - "owner_contacts"
+      - "canal"
+      - "email"
+    nomes:
+      - "owner_contacts"
+      - "canal"
+      - "email"
+    nomes_nota:
+      - "kek_contacto_dono"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email retirado"
+    canonico: "owner_contacts.endereco_enc nulo"
+    literais:
+      - "owner_contacts.endereco_enc"
+    nomes:
+      - "owner_contacts.endereco_enc"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email de antes de uma troca"
+    canonico: "estado do_anterior"
+    literais:
+      - "do_anterior"
+    nomes:
+      - "do_anterior"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Caixa que manda o código"
+    canonico: "email_codigo_caixa (KAMBA_SECRET_EMAIL_CODIGO_CAIXA) e email_codigo_senha (KAMBA_SECRET_EMAIL_CODIGO_SENHA)"
+    literais:
+      - "email_codigo_caixa"
+      - "KAMBA_SECRET_EMAIL_CODIGO_CAIXA"
+      - "email_codigo_senha"
+      - "KAMBA_SECRET_EMAIL_CODIGO_SENHA"
+    nomes:
+      - "email_codigo_caixa"
+      - "KAMBA_SECRET_EMAIL_CODIGO_CAIXA"
+      - "email_codigo_senha"
+      - "KAMBA_SECRET_EMAIL_CODIGO_SENHA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Alertas do envio"
+    canonico: "email_senha_recusada, email_recusado, email_sem_ligacao, email_incerto, email_so_o_falso"
+    literais:
+      - "email_senha_recusada"
+      - "email_recusado"
+      - "email_sem_ligacao"
+      - "email_incerto"
+      - "email_so_o_falso"
+    nomes:
+      - "email_senha_recusada"
+      - "email_recusado"
+      - "email_sem_ligacao"
+      - "email_incerto"
+      - "email_so_o_falso"
+    nomes_nota:
+      - "outcome"
+      - "email_senha_recusada"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Rotas do email no painel"
+    canonico: "GET /painel/email, POST /painel/email, POST /painel/email/codigo, POST /painel/email/confirmar, POST /painel/email/retirar"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Por onde vai o código de entrar"
+    canonico: "por = email, no POST /painel/codigo e no POST /painel/verificar"
+    literais:
+      - "por"
+      - "email"
+    nomes:
+      - "por"
+      - "email"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.206"
+    conceito: "Quem aplica o pedido"
+    canonico: "a volta dos apagamentos do onboarding-lote, de 5 em 5 minutos"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Interruptor"
+    canonico: "KAMBA_APAGAR_A_PEDIDO = ligada no onboarding-lote"
+    literais:
+      - "KAMBA_APAGAR_A_PEDIDO"
+      - "ligada"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_APAGAR_A_PEDIDO"
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Porque espera um pedido"
+    canonico: "dsar_requests.espera_motivo ∈ {retencao_legal, pessoa_da_loja, em_conversa, encomenda_por_acabar, falha}"
+    literais:
+      - "dsar_requests.espera_motivo"
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    nomes:
+      - "dsar_requests.espera_motivo"
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    nomes_nota:
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Sossego da conversa"
+    canonico: "10 minutos sem mensagens com o assistente, 24 horas com uma pessoa; 10 minutos desde a última resposta e desde o fim da encomenda"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Espera máxima"
+    canonico: "25 dias desde o pedido"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Registo de fora"
+    canonico: "apagamentos/{dsar_id}.json, no armazenamento das variáveis KAMBA_COPIA_STORAGE_"
+    literais:
+      - "KAMBA_COPIA_STORAGE_*"
+    nomes:
+      - "KAMBA_COPIA_STORAGE_"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "As credenciais dele"
+    canonico: "copia_storage_access_key_id, copia_storage_secret_access_key"
+    literais:
+      - "copia_storage_access_key_id"
+      - "copia_storage_secret_access_key"
+    nomes:
+      - "copia_storage_access_key_id"
+      - "copia_storage_secret_access_key"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Repetir depois de um restauro"
+    canonico: "services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais:
+      - "RB-K08"
+  - seccao: "3.206"
+    conceito: "As métricas"
+    canonico: "apagamento_pedidos_por_fechar{motivo}, apagamento_pedidos_atrasados, apagamento_falhas{escopo}, apagamento_ligado, apagamento_registo_fora"
+    literais:
+      - "apagamento_pedidos_por_fechar{motivo}"
+      - "apagamento_pedidos_atrasados"
+      - "apagamento_falhas{escopo}"
+      - "apagamento_ligado"
+      - "apagamento_registo_fora"
+    nomes:
+      - "apagamento_pedidos_por_fechar"
+      - "motivo"
+      - "apagamento_pedidos_atrasados"
+      - "apagamento_falhas"
+      - "escopo"
+      - "apagamento_ligado"
+      - "apagamento_registo_fora"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "motivo"
+      - "por_aplicar"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Os alertas"
+    canonico: "apagamento_a_falhar, apagamento_parado, apagamento_atrasado, apagamentos_por_medir"
+    literais:
+      - "apagamento_a_falhar"
+      - "apagamento_parado"
+      - "apagamento_atrasado"
+      - "apagamentos_por_medir"
+    nomes:
+      - "apagamento_a_falhar"
+      - "apagamento_parado"
+      - "apagamento_atrasado"
+      - "apagamentos_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.207"
     conceito: "Processo da cópia"
     canonico: "copia-base"
     literais:
@@ -38302,7 +38593,7 @@ entradas:
       - "base"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.206"
+  - seccao: "3.207"
     conceito: "Papel da cópia na base"
     canonico: "kamba_copia"
     literais:
@@ -38312,7 +38603,7 @@ entradas:
     nomes_nota:
       - "KAMBA_SECRET_DB_COPIA_PASSWORD"
     variantes_literais: []
-  - seccao: "3.206"
+  - seccao: "3.207"
     conceito: "Fila do arquivo"
     canonico: "«fila», a pasta /arquivo/fila; backup_fila_octetos"
     literais:
@@ -38322,7 +38613,7 @@ entradas:
     nomes_nota:
       - "perdido"
     variantes_literais: []
-  - seccao: "3.206"
+  - seccao: "3.207"
     conceito: "Idades"
     canonico: "backup_copia_idade_segundos, backup_completa_idade_segundos, backup_restauro_idade_segundos"
     literais:
@@ -38336,7 +38627,7 @@ entradas:
     nomes_nota:
       - "backup_wal_idade_segundos"
     variantes_literais: []
-  - seccao: "3.206"
+  - seccao: "3.207"
     conceito: "Destino da cópia"
     canonico: "KAMBA_COPIA_ENDPOINT, KAMBA_COPIA_BUCKET, KAMBA_COPIA_REGIAO, KAMBA_COPIA_APD_REF"
     literais:
@@ -38353,7 +38644,7 @@ entradas:
       - "prod"
       - "KAMBA_DATA_CLASS"
     variantes_literais: []
-  - seccao: "3.206"
+  - seccao: "3.207"
     conceito: "Credencial do destino"
     canonico: "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita e __leitura"
     literais:
@@ -43678,6 +43969,13 @@ dominios:
     seccao: "3.119"
     conceito: "Decisão da operação"
     so_no_registo: false
+  - coluna: "KAMBA_SMS_ENVIO"
+    valores:
+      - "ligado"
+      - "desligado"
+    seccao: "3.120"
+    conceito: "Envio de SMS em produção"
+    so_no_registo: false
   - coluna: "desfecho"
     valores:
       - "enviado"
@@ -44007,6 +44305,16 @@ dominios:
       - "retirada"
     seccao: "3.194"
     conceito: "Em que ponto está"
+    so_no_registo: false
+  - coluna: "dsar_requests.espera_motivo"
+    valores:
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    seccao: "3.206"
+    conceito: "Porque espera um pedido"
     so_no_registo: false
 
 variantes:

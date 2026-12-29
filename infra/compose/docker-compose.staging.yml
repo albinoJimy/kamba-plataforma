@@ -1509,6 +1509,10 @@ services:
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
       KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
+      # KAM-580: o codigo de entrada por email, directamente pela nossa caixa de correio. Sem a caixa ou sem a senha, o falso.
+      KAMBA_CODIGO_POR_EMAIL: ligada
+      KAMBA_SECRET_EMAIL_CODIGO_CAIXA: ${KAMBA_SECRET_EMAIL_CODIGO_CAIXA:-}
+      KAMBA_SECRET_EMAIL_CODIGO_SENHA: ${KAMBA_SECRET_EMAIL_CODIGO_SENHA:-}
       # KAM-223: a conversa do dono com o Assistente. Opcional no codigo, ligada aqui (KAM-507):
       # so monta com o painel, com esta cadeia (`kamba_app`) e com o AGR, e entao
       # a credencial do painel passa a obrigatoria no arranque. A rota do lote, abaixo,
@@ -1703,6 +1707,18 @@ services:
       # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias apagam-se. Ligada so em staging: apagar nao se
       # desfaz, e em producao so com a ordem do fundador. A loja de ensaio tem o token no ambiente, como no HND.
       KAMBA_PURGA_DO_CHATWOOT: ligada
+      # KAM-576: o pedido de apagamento de um cliente aplica-se aos seis sitios. Ligada so em staging, pela mesma razao.
+      KAMBA_APAGAR_A_PEDIDO: ligada
+      # O registo dos apagamentos, fora do servidor (KAM-576): sem fornecedor (KAM-575) fica vazio, e a
+      # `apagamento_registo_fora` a 0.
+      KAMBA_COPIA_STORAGE_ENDPOINT: ${KAMBA_COPIA_STORAGE_ENDPOINT:-}
+      KAMBA_COPIA_STORAGE_BUCKET: ${KAMBA_COPIA_STORAGE_BUCKET:-}
+      KAMBA_COPIA_STORAGE_REGION: ${KAMBA_COPIA_STORAGE_REGION:-}
+      KAMBA_COPIA_STORAGE_DESTINO_COUNTRY: ${KAMBA_COPIA_STORAGE_DESTINO_COUNTRY:-}
+      KAMBA_COPIA_STORAGE_DESTINO_PROVIDER: ${KAMBA_COPIA_STORAGE_DESTINO_PROVIDER:-}
+      KAMBA_COPIA_STORAGE_DESTINO_APD_REF: ${KAMBA_COPIA_STORAGE_DESTINO_APD_REF:-}
+      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
+      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
       # KAM-530: um registo aprovado chega a loja. Ligada so em staging, para medir. A mensalidade e *proposta*: os
       # 45 000 Kz decididos pelo fundador, a 913 Kz por dolar.

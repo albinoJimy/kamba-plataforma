@@ -197,6 +197,7 @@ function dispositivo() {
 }
 
 let referencia = null;
+const SEM_CODIGOS = "Agora nao conseguimos enviar codigos por SMS, e o pedido nao ficou registado. Tente mais tarde, ou fale com o seu contacto da KAMBA.";
 const OCUPADO = "O servico esta ocupado neste momento. Tente outra vez daqui a um minuto.";
 
 f.addEventListener("submit", async (ev) => {
@@ -231,7 +232,7 @@ f.addEventListener("submit", async (ev) => {
   });
   const json = await resposta.json().catch(() => ({}));
   if (resposta.status === 503) {
-    estado.textContent = OCUPADO;
+    estado.textContent = json.erro === "sem_codigos" ? SEM_CODIGOS : OCUPADO;
     return;
   }
   if (!resposta.ok) {

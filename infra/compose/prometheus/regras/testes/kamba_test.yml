@@ -1605,6 +1605,101 @@ tests:
         alertname: conversas_do_chatwoot_por_medir
         exp_alerts: []
 
+  # KAM-576.
+  - interval: 1m
+    name: "apagamento_a_falhar: uma volta falhada nao chega, meia hora TEM de disparar"
+    input_series:
+      - series: 'apagamento_falhas{escopo="chatwoot",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5 1x5 0x5 1x60'
+      - series: 'apagamento_falhas{escopo="cofre",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: apagamento_a_falhar
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: apagamento_a_falhar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+              escopo: chatwoot
+            exp_annotations:
+              resumo: "Os dados de um cliente que pediu para sair falham a apagar-se num dos sitios."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+  - interval: 1m
+    name: "apagamento_parado: falha antes de chegar aos sitios TEM de disparar, a retencao legal nao"
+    input_series:
+      - series: 'apagamento_pedidos_por_fechar{motivo="falha",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5 1x60'
+      - series: 'apagamento_pedidos_por_fechar{motivo="retencao_legal",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x65'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: apagamento_parado
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: apagamento_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+              motivo: falha
+            exp_annotations:
+              resumo: "Um pedido de apagamento de um cliente nao anda sozinho."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+  - interval: 1m
+    name: "apagamento_atrasado: vinte dias, TEM de disparar"
+    input_series:
+      - series: 'apagamento_pedidos_atrasados{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x20 1x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: apagamento_atrasado
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: apagamento_atrasado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Um pedido de apagamento de um cliente esta aberto ha vinte dias, e o prazo sao trinta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+  - interval: 1m
+    name: "apagamentos_por_medir: sem contagem, TEM de disparar"
+    input_series:
+      - series: 'apagamento_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x60'
+      - series: 'apagamento_pedidos_atrasados{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x10 stale'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: apagamentos_por_medir
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: apagamentos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem confirma ha quinze minutos que os pedidos de apagamento se aplicam."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+  - interval: 1m
+    name: "apagamentos_por_medir: desligado, nao dispara"
+    input_series:
+      - series: 'apagamento_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: apagamentos_por_medir
+        exp_alerts: []
+
   # KAM-541.
   - interval: 1m
     name: "numero_da_loja_por_confirmar: uma hora certa nao chega, mais de uma hora TEM de disparar"

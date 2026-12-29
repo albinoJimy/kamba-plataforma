@@ -68,6 +68,7 @@ export {
   CONTADORES_DE_IDENTIDADE,
   ClienteInvalidoError,
   ContactoApagadoError,
+  FichaInesperadaError,
   ContactoDesconhecidoError,
   DekDestruidaError,
   FINALIDADES,

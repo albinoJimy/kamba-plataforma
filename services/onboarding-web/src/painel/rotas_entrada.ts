@@ -6,7 +6,9 @@
  *     POST  /painel/sair            revoga a sessão do painel
  *     POST  /painel/codigo          a reentrada (KAM-190): o telefone, e o código
  *                                   vai por SMS ao telefone do dono, que depois
- *                                   de uma troca é o novo (KAM-545)
+ *                                   de uma troca é o novo
+ *                                   (KAM-545); com `por: "email"`, vai antes para o
+ *                                   email confirmado do dono (KAM-580)
  *     POST  /painel/verificar       o código: acertou, e a sessão do painel é
  *                                   cunhada sem passar pela do registo
  *     GET   /painel/ligar           a reconexão (KAM-190): manda o código ao
@@ -70,7 +72,7 @@ import {
 
 import type { LeitorDoCanal } from "./canal.ts";
 import type { RotaDoPainel } from "./metricas.ts";
-import { paginaDaLigacaoFechada, paginaDoCodigoDaLigacao, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { paginaDaLigacaoFechada, paginaDoCodigoDaLigacao, paginaNaoEncontrada, paginaSemCodigos, paginaSemSessao } from "./pagina.ts";
 import {
   corpoDaReentrada,
   FASES_COM_PAINEL,
@@ -86,7 +88,7 @@ import { cabecalhoDaSessao, cabecalhoQueApagaASessao, cunharBilhete, cunharSessa
 
 /** O que a reentrada por código precisa (KAM-190). Sem ela, as duas rotas respondem 503. */
 export interface OpcoesDaReentrada {
-  readonly otp: Pick<Otp, "enviar" | "verificar">;
+  readonly otp: Pick<Otp, "disponivel" | "enviar" | "verificar">;
   /** O telefone do dono de um caso (`Registo.telefoneDoCaso`), para o código da ligação. */
   readonly telefoneDoCaso: (id: string) => Promise<Telefone | null>;
   /** Os casos vivos cujo dono tem hoje este telefone (`RepositorioDeCasos.casosDoDono`, KAM-545). */
@@ -212,6 +214,10 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou(rota, "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
+    if (!r.otp.disponivel) {
+      falhou(rota, "indisponivel");
+      return html(paginaSemCodigos(n), 503, n, sessao.renovar);
+    }
     void r.otp
       .enviar(sessao.s.dono, telefone)
       .then((e) => {
@@ -251,6 +257,11 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou("codigo", "invalido");
       return json({ erro: "campo", campo: "telefone" }, 400);
     }
+    // Antes de procurar o telefone, para a resposta ser a mesma exista ele ou não. O email não passa pelo SMS (KAM-580).
+    if (corpo["por"] !== "email" && !r.otp.disponivel) {
+      falhou("codigo", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
+    }
     const achados: { readonly id: string; readonly tenantId: string }[] = [];
     for (const hmac of telefone.hmacs) {
       for (const caso of await r.casosPorTelefone(hmac)) {
@@ -259,7 +270,20 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
     }
     // Um dono com mais do que uma loja entra na mais antiga. Para as outras há o `/entrar/voltar`, com o NIF.
     const casoId = achados[0]?.id ?? null;
-    if (casoId !== null) {
+    const email = corpo["por"] === "email" ? opcoes.emailDeEntrada : undefined;
+    if (corpo["por"] === "email") {
+      // KAM-580. Também fora do pedido, e a resposta é a mesma com email, sem email ou com a flag desligada.
+      const loja = achados[0]?.tenantId;
+      if (loja !== undefined && email !== undefined) {
+        void email.contacto
+          .mandarEntrada(loja, telefone)
+          .then((r) => {
+            if (r === "enviado") log?.info({ outcome: "painel_codigo_por_email" });
+            else log?.warn({ outcome: "painel_codigo_por_email_nao_enviado", error_code: r });
+          })
+          .catch((erro: unknown) => log?.excepcao(erro, "painel_codigo_por_email_falhou"));
+      }
+    } else if (casoId !== null) {
       // **Fora do pedido**: o envio é o único trabalho que só um telefone com
       // painel faz, e esperar por ele punha a diferença no tempo de resposta. Os
       // limites por destino do `Otp` recusam em silêncio, como no registo.
@@ -298,11 +322,19 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       return json({ erro: "limite" }, 429);
     }
     const ligar = corpo["destino"] === "ligar";
+    const porEmail = corpo["por"] === "email";
     // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
     const antes = relogio();
     const casoId = lerBilhete(corpo["referencia"], opcoes.anelDaAssinatura, relogio());
-    const veredicto = casoId === null ? null : await r.otp.verificar(casoId, corpo["codigo"]);
-    const caso = casoId === null || veredicto !== "acertou" ? null : await opcoes.casos.porId(casoId);
+    let acertou = false;
+    if (casoId !== null && !porEmail) acertou = (await r.otp.verificar(casoId, corpo["codigo"])) === "acertou";
+    // KAM-580: o email abre o painel, e não a ligação do número, que dá a sessão do registo. Um bilhete sem caso pergunta na
+    // mesma, por uma loja que não existe. Não iguala a demora ao milissegundo: um código vivo custa mais umas consultas.
+    if (casoId !== null && porEmail && !ligar && opcoes.emailDeEntrada !== undefined) {
+      const loja = (await opcoes.casos.porId(casoId))?.tenantId ?? randomUUID();
+      acertou = await opcoes.emailDeEntrada.contacto.verificarEntrada(loja, corpo["codigo"]);
+    }
+    const caso = casoId === null || !acertou ? null : await opcoes.casos.porId(casoId);
     // A religação de um caso activo (KAM-207) pergunta **outra vez** ao COM, e
     // só aqui: entre o `GET /painel/ligar` e este pedido cabem dez minutos e
     // uma suspensão. Um COM que não responde é 503 — quem chegou aqui acertou

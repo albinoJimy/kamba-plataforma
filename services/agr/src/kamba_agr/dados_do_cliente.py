@@ -119,14 +119,11 @@ class DadosDoCliente:
         self._chamar(APAGAR, tenant_id, turn_id, {"contact_id": contact_id, "so_observacoes": True})
 
     def apagar(self, *, tenant_id: str, contact_id: str, turn_id: str) -> None:
-        """O pedido de eliminacao do titular, e a ficha apagada ja.
+        """Regista o pedido de eliminacao do titular. **Nao apaga nada** (KAM-576).
 
-        **Primeiro o pedido**: se a ficha nao se apagar, ele ja esta registado e o cliente e
-        convidado a tentar outra vez, que encontra o mesmo pedido aberto.
-
-        shortcut: nenhum processo aplica ainda o `privacy.erasure_requested` aos seis escopos, e
-        o resto do apagamento faz-se a mao pelo pedido, dentro do prazo interno; revê-se quando
-        houver um consumidor dele.
+        Apaga o `onboarding-lote`, pelo pedido: e ele que ve a retencao legal e a encomenda por
+        entregar, e que espera que a conversa pare, para esta resposta chegar a quem a pediu. O
+        `turn_id` fica na assinatura, que e a das outras operacoes.
         """
 
         def registar(cursor: Any) -> None:
@@ -143,7 +140,6 @@ class DadosDoCliente:
         except Exception:  # noqa: BLE001 — a base em baixo; nada se diz por feito
             self.avisar("erro")
             raise DadosPorTratar("pedido_de_eliminacao") from None
-        self._chamar(APAGAR, tenant_id, turn_id, {"contact_id": contact_id})
 
 
 __all__ = [

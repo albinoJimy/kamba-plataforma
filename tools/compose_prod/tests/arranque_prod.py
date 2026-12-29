@@ -82,6 +82,10 @@ DINAMICOS: dict[tuple[str, str], tuple[str, Callable[[Mapping[str, str], Callabl
         )
         for ref, var in (("chatwoot_bot_secret", "t"), ("chatwoot_bot_token", "tenantId"), ("chatwoot_user_token", "tenantId"))
     },
+    ("services/onboarding-web/src/lote/apagamentos.ts", "`chatwoot_user_token/${tenantId}`"): (
+        "o mesmo segredo, para apagar o contacto de quem o pediu (KAM-576); a falta dele e a falha desse sitio",
+        lambda _ambiente, _constante: set(),
+    ),
     ("services/pay/src/server.ts", "ref"): (
         "a chave do facilitador de cada conta, pela `credenciais_ref`; em `prod` nenhuma se pede, com o ProxyPay "
         "desligado", lambda _ambiente, _constante: set(),
@@ -590,6 +594,10 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "KAMBA_CODIGO_POR_EMAIL"): (
+        "interruptor do KAM-580: so «ligada» o liga, e `prod` recusa arrancar com ele ligado",
+        None,
+    ),
     ("onboarding-web", "KAMBA_AVISOS_AO_DONO"): (
         "interruptor do KAM-434: so «ligada» o liga, e `prod` nao o liga",
         None,

@@ -15,9 +15,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from compose_prod import segredos
-from k3s_staging import fonte, gerar, jobs, lint, valores
+from k3s_staging import aplicar, fonte, gerar, jobs, lint, valores
 from k3s_staging.ambiente import AMBIENTES, PROD, RELEITURA_PARADA_EM, STAGING, _medida
 from kamba_yaml import load_file
 
@@ -89,6 +90,15 @@ class TestOTodo(unittest.TestCase):
         [base] = [v for v in p["spec"]["volumes"] if v["name"] == "postgres-data"]
         self.assertEqual(base["persistentVolumeClaim"], {"claimName": "postgres-data"})
         self.assertEqual(p["metadata"]["labels"]["kamba/rede-app"], "sim")
+
+    def test_o_passo_da_base_cria_o_papel_da_copia(self):
+        """KAM-575: sem a senha no passo, o `bootstrap` nao cria o `kamba_copia` e a base nunca se copia."""
+        passo = aplicar.preparar_staging(RAIZ)
+        pilha = mock.Mock()
+        passo.PASSOS_DE_PROD["bootstrap"](pilha)
+        nome = "KAMBA_SECRET_" + "DB_COPIA_PASSWORD"
+        self.assertIn(nome, pilha.na_base.call_args.args[0])
+        self.assertIn(nome, CLASSIFICACAO.obrigatorios)
 
     def test_o_ficheiro_que_a_base_corre_e_executavel(self):
         """KAM-575: um ConfigMap da 0644, e o `archive_command` falhava em todos os segmentos."""

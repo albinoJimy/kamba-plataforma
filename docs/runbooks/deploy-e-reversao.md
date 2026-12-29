@@ -317,7 +317,8 @@ O resto do esqueleto não muda:
    `GITHUB_TOKEN` com `pull-requests: read` baste é **NÃO VERIFICADO**) e um
    `environment` do GitHub com revisores obrigatórios para `prod`;
 6. em `prod`, o *rolling* e a verificação pós-deploy, e o `tag`. **Sem deploy a
-   `prod`** até decisão sua (2026-12-06).
+   `prod`** até decisão sua (2026-12-06). **O comando existe desde o KAM-574**
+   ([`instalar-producao.md`](instalar-producao.md)), e só se ensaiou num cluster descartável.
 
 E três decisões que vêm antes do primeiro passo: o **registo** de contentores
 (ligado à escolha acima), o ***scanner*** de imagens (com licença a registar em
@@ -486,7 +487,7 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
-| Alerta para `reversao_falhou` | Aceso pelo `puxar` (§6.4) a 2026-12-28 (INDÍCIO: relato de quem instalou); fecha-se na instalação boa seguinte (§4.2), por ver em `staging` | KAM-328, KAM-562 |
+| Alerta para `reversao_falhou` | Aceso pelo `puxar` (§6.4) a 2026-12-28 (INDÍCIO: relato de quem instalou); fechado pela instalação boa de 2026-12-29 (§4.2) | KAM-328, KAM-562 |
 | O gatilho automático `merge → staging` | Escrito (§6.4): o *workflow* e o *job* que puxa. Falta a primeira corrida em `main`, a visibilidade dos pacotes (o fundador) e a instalação do *job* (o operador, dito antes à coordenação) | KAM-328 |
 | O *smoke* em `staging` | A guarda aborta sem as listas de produção, e o fundador decidiu a 2026-12-09 mantê-la assim (§5) | o fundador, ao criar o projecto `prod` do cofre |
 
@@ -515,3 +516,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.9 | Dezembro 2026 | O KAM-446 no §3.1: quando se corre o `segredos` completo, e o que fazer antes de voltar a uma versão que pedia uma chave a mais | Equipa KAMBÁ |
 | 1.10 | Dezembro 2026 | O KAM-560 nos §3.1 e §4.2: a reversão repõe todos os `ConfigMap` que a release mudou, e como se repõem à mão | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |
+| 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |

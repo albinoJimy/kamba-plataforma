@@ -32,10 +32,19 @@ recusadas:
   do `db/rls.py` (o mesmo predicado, importado), e sem privilegio nenhum: quem
   le, le pelo pai. E o que o `verificar_particoes` do X-05 exige — a RLS do pai
   nao cobre quem le a particao directamente (medido no KAM-005).
+
+## Sozinho, so cria (KAM-574)
+
+    python db/particoes.py criar
+
+Cria as dos dois meses seguintes nas duas tabelas, e mais nada: e o que corre em producao com a
+`retencao-e-purga` parada. O mes corrente nao, pela razao do `_criar_meses`: sem mensais, as linhas dele estao
+na `DEFAULT`. **Largar nao tem linha de comando**, para que ligar isto nunca apague nada.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections.abc import Callable
 from datetime import date, datetime, timezone
@@ -48,6 +57,7 @@ if _NUCLEO not in sys.path:
 
 from kamba_core.retencao import politica  # noqa: E402
 
+import ligacao  # noqa: E402
 import rls  # noqa: E402
 
 #: tabela -> (esquema, pai, classe da politica).
@@ -158,4 +168,37 @@ class GestorDeParticoes:
         self._transaccao(trabalho)
 
 
-__all__ = ["ALVOS", "GestorDeParticoes", "ParticaoRecusada", "nome_da_particao"]
+def meses_seguintes(hoje: date, quantos: int = 2) -> list[date]:
+    """O primeiro dia de cada um dos `quantos` meses a seguir ao de `hoje`."""
+    return [date(hoje.year + (hoje.month - 1 + n) // 12, (hoje.month - 1 + n) % 12 + 1, 1) for n in range(1, quantos + 1)]
+
+
+def criar_as_seguintes(gestor: GestorDeParticoes, hoje: date) -> list[str]:
+    """Garante as particoes, uma a uma. Devolve as que falharam, pelo nome: uma falha nao impede as outras."""
+    falhas = []
+    for tabela in ALVOS:
+        for mes in meses_seguintes(hoje):
+            try:
+                gestor.criar(tabela, mes)
+            except Exception as erro:  # noqa: BLE001 — o nome da particao e o tipo do erro, nunca a mensagem da base
+                falhas.append(f"{nome_da_particao(tabela, mes)} ({type(erro).__name__})")
+    return falhas
+
+
+def main(argv: list[str] | None = None) -> int:
+    analisador = argparse.ArgumentParser(prog="particoes", description=__doc__.split("\n")[0])
+    analisador.add_argument("accao", choices=("criar",))
+    analisador.parse_args(argv)
+    hoje = datetime.now(timezone.utc).date()
+    falhas = criar_as_seguintes(GestorDeParticoes(lambda: ligacao.ligar("migrator")), hoje)
+    if falhas:
+        print("particoes: por criar: " + ", ".join(falhas), file=sys.stderr)
+        return 1
+    print("particoes: garantidas as de " + " e ".join(f"{m:%Y-%m}" for m in meses_seguintes(hoje)))
+    return 0
+
+
+__all__ = ["ALVOS", "GestorDeParticoes", "ParticaoRecusada", "criar_as_seguintes", "meses_seguintes", "nome_da_particao"]
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -582,7 +582,8 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
                   ingress=[{"from": [{"podSelector": quem_sai}], "ports": _tcp(envoy.PORTA)}]),
         _politica("proxy-sai", so_o_proxy, egress=[
             # Para fora, e nunca para uma rede privada: quem chega ao proxy nao volta para dentro.
-            {"ports": _tcp(443), "to": [{"ipBlock": {
+            # A 465 e a do correio (KAM-580), so em `staging`; o nome e a porta certos impoe-nos o Envoy.
+            {"ports": _tcp(443) + (_tcp(465) if amb.saidas else []), "to": [{"ipBlock": {
                 "cidr": "0.0.0.0/0", "except": list(PRIVADAS),
             }}]},
             # KAM-522: a sonda da entrada. O nome publico leva ao proprio no, que troca o destino
@@ -613,11 +614,13 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
     return objectos
 
 
-def api_do_cluster(enderecos: list[str], porta: int) -> dict:
+def api_do_cluster(enderecos: list[str], porta: int, amb: Ambiente = STAGING) -> dict:
     """A unica saida do resolvedor. A porta e a de depois da traducao do endereco do servico."""
-    return _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
+    politica = _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
         {"ports": _tcp(porta), "to": [{"ipBlock": {"cidr": f"{e}/32"}} for e in enderecos]}
     ])
+    politica["metadata"]["namespace"] = amb.espaco
+    return politica
 
 
 def resolvedor(amb: Ambiente = STAGING) -> list[dict]:

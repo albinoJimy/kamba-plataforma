@@ -5,7 +5,7 @@
 # `docker-compose.prod.yml` e com os manifestos, e falha se um serviço aparecer só de um lado.
 #
 # **Nada disto está instalado.** Os manifestos descrevem a produção; aplicá-los é outro passo, com a
-# ordem do fundador, e o comando que aplica recusa hoje qualquer ambiente que não seja `staging`.
+# ordem do fundador: o comando é o `python -m release prod` (KAM-574, docs/runbooks/instalar-producao.md).
 
 version: 1
 fora: []
@@ -15,7 +15,9 @@ por_ligar:
       Arranca e não copia nada enquanto não houver fornecedor em Angola nem referência da APD (KAM-575, KAM-105).
       Os alertas tocam: sem isto não se abre com dados reais.
   - nome: onboarding-web
-    razao: Recusa arrancar em produção enquanto não houver agregador de SMS (KAM-116); o de ensaio é proibido lá.
+    razao: >-
+      Arranca com o envio de SMS desligado (KAM-574): ninguém se regista nem entra no painel, e quem pede um código
+      lê que agora não é possível. Ligá-lo pede a ordem do fundador.
   - nome: pay
     razao: >-
       Arranca sem nenhum meio de pagamento activo (decisão do fundador de 2026-12-23). Ligar o primeiro

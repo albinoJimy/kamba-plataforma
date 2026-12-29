@@ -69,6 +69,9 @@ terceiros:
   #   pessoas, e por isso entram pelo cofre. Sem os dois, o fornecedor é o falso.
   - KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL
   - KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS
+  # KAM-580: a caixa de correio que manda o código de entrada, e a senha dela. Sem as duas, o envio é o falso.
+  - KAMBA_SECRET_EMAIL_CODIGO_CAIXA
+  - KAMBA_SECRET_EMAIL_CODIGO_SENHA
 gerados:
   - KAMBA_LOJA_PROXYPAY_WEBHOOK
   # KAM-483: cifra o número do dono para SMS. Opcional nos dois serviços, e por isso o nó gera-o por estar aqui.

@@ -12,7 +12,16 @@
 # O que aqui falta de propósito, porque ninguém o decidiu ainda: o *bucket*, a região e o país do
 # armazenamento, os endereços públicos e a base do Chatwoot. Entram pelo cofre até haver decisão.
 
+# `publicos`: vêm do cofre e não são segredo; os passos da base lêem-nos pelo nome, do ConfigMap
+# `kamba-prod-valores-nomes`, sem abrir o Secret. `obrigatorios`: o *compose* tem-nos por opcionais, e sem eles a
+# pilha arranca e as imagens do WhatsApp não abrem (KAM-255). O resto do que é obrigatório sai do `:?` do *compose*.
+
 version: 1
+publicos:
+  - KAMBA_STORAGE_BUCKET
+  - CHATWOOT_DB
+obrigatorios:
+  - KAMBA_STORAGE_ENDPOINT_PUBLICO
 valores:
   KAMBA_DB_NAME: kamba_platform
   POSTGRES_DB: kamba_platform

@@ -422,7 +422,7 @@ def caminhos(objectos: Objectos, amb: Ambiente = STAGING) -> set[Caminho]:
 
 
 def caminhos_do_compose(
-    servicos: Mapping[str, fonte.Servico], saem: set[str], portas: frozenset[Porta]
+    servicos: Mapping[str, fonte.Servico], saem: set[str], portas: frozenset[Porta], amb: Ambiente = STAGING
 ) -> set[Caminho]:
     """O que as redes do compose deixam, com as cinco diferencas fechadas.
 
@@ -443,6 +443,8 @@ def caminhos_do_compose(
     }
     resultado |= {(n, gerar.PROXY, envoy.PORTA, "TCP") for n in saem & set(servicos)}
     resultado |= {("traefik", gerar.BORDA_SERVICO, 8443, "TCP"), (gerar.PROXY, "mundo", 443, "TCP")}
+    if amb.saidas:
+        resultado |= {(gerar.PROXY, "mundo", int(porta), "TCP") for _, porta, _ in OUTRAS_SAIDAS}
     resultado |= {(gerar.PROXY, "traefik", gerar.PORTA_DO_TRAEFIK, "TCP")}
     for x in ("TCP", "UDP"):
         resultado |= {(n, gerar.DNS, 1053, x) for n in (*dentro, IMPREVISTO)}
@@ -454,7 +456,7 @@ def caminhos_do_compose(
 def redes(
     objectos: Objectos, servicos: Mapping[str, fonte.Servico], saem: set[str], amb: Ambiente = STAGING,
 ) -> list[str]:
-    real, esperado = caminhos(objectos, amb), caminhos_do_compose(servicos, saem, universo(objectos))
+    real, esperado = caminhos(objectos, amb), caminhos_do_compose(servicos, saem, universo(objectos), amb)
 
     def dizer(c: Caminho) -> str:
         return f"{c[0]} -> {c[1]}:{c[2]}/{c[3]}"
@@ -465,6 +467,11 @@ def redes(
 
 
 # --------------------------------------------------------------- as saidas
+
+
+#: As saidas que nao sao a 443 por https, uma a uma: `(fqdn, porta, protocolo)`. Cada uma e decisao do fundador.
+#: KAM-580: o servidor da caixa que manda o codigo de entrada, por SMTP com TLS desde o inicio.
+OUTRAS_SAIDAS = frozenset({("smtp.gmail.com", "465", "smtps")})
 
 
 def saidas(raiz: Path, servicos: Mapping[str, fonte.Servico], dados: dict | None = None) -> list[str]:
@@ -482,6 +489,7 @@ def saidas(raiz: Path, servicos: Mapping[str, fonte.Servico], dados: dict | None
     achados += [
         f"{f}: so a 443, e por https" for f, d in sorted(abertos.items())
         if (str(d.get("porta")), d.get("protocolo")) != ("443", "https")
+        and (f, str(d.get("porta")), d.get("protocolo")) not in OUTRAS_SAIDAS
     ]
     achados += [f"{f}: nao e um nome" for f in sorted(abertos) if not re.fullmatch(r"([a-z0-9-]+\.)+[a-z]+", f)]
     return achados
@@ -503,6 +511,8 @@ PEDE: dict[str, dict] = {
         ),
         "flags": (("agr", "KAMBA_CONFIRMAR_NO_PAINEL"), ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL")),
     },
+    # KAM-580: sem a saida, o codigo por email falhava sempre, e so se via no registo.
+    "KAMBA_CODIGO_POR_EMAIL": {"saidas": ("smtp.gmail.com",)},
     # KAM-526: a resposta do Assistente so aparece depois de o lote a dar por entregue.
     "KAMBA_ASSISTENTE_NO_PAINEL": {
         "variaveis": (

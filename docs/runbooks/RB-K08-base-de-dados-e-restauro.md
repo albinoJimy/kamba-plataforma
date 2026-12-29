@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K08** |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Cenário | WAL parado, *host* perdido, erro de integridade, corrupção lógica (migração, *bug*), ou restauro mensal falhado |
 | Severidade | **P1** (WAL parado, *host* perdido, corrupção); **P2** (restauro mensal falhado) |
 | Alertas que o activam | `copia_arquivo_parado` (P1, 5 minutos sem um segmento no destino); `copia_atrasada`, `copia_completa_atrasada`, `copia_restauro_por_provar` e `copia_restauro_falhado` (P2). Regras em [`kamba-copia.yml`](../../infra/compose/prometheus/regras/kamba-copia.yml) |
@@ -24,12 +24,11 @@
   Até lá, perder o *host* é perder os dados.
 - **Quem faz a cópia é o `copia-base`**, e não o contentor da base. O que o anexo A, linha 1, mediu (uma cópia
   a falhar reiniciava a base) deixou de se aplicar: o PostgreSQL só pousa ficheiros numa pasta.
-- **A reaplicação do *erasure ledger* não tem ferramenta.** Existem os predicados
-  (`sujeitos_apagados` e `sujeitos_a_reaplicar` em
-  `libs/py-core/src/kamba_core/direitos/eliminacao.py`) e nenhum comando que faça o
-  apagamento. Credor: **KAM-070**.
-- **Antes de arrancar os serviços sobre uma base reposta, pára as duas purgas** (KAM-564): suspende o
-  `retencao-e-purga` e põe a `KAMBA_PURGA_DO_CHATWOOT` em `desligada`. As retenções legais postas depois
+- **Quem pediu para se apagar depois da cópia volta com ela.** A base reposta não sabe que se apagou, nem que
+  pediu. O registo está fora do servidor (`apagamentos/`), e o comando do anexo B repete os apagamentos. **Sem o
+  fornecedor da cópia (KAM-575) não há registo de fora**, e em produção, por isso, também não se apaga ninguém.
+- **Antes de arrancar os serviços sobre uma base reposta, pára as duas purgas e o apagamento a pedido** (KAM-564,
+  KAM-576): suspende o `retencao-e-purga` e põe a `KAMBA_PURGA_DO_CHATWOOT` e a `KAMBA_APAGAR_A_PEDIDO` em `desligada`. As retenções legais postas depois
   da cópia não estão nela, e a purga apagava o que elas guardam. Volta a aplicá-las, e só depois liga.
 - **Não há âncora diária automática do `audit_log`** (KAM-071/KAM-078).
 
@@ -181,13 +180,13 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    sido a rede. Se se repete, usa o passo 4. Aceitá-la assim é decisão de quem dirige o incidente, com a perda escrita.
 4. **Se alguém apagou ou estragou o que estava no destino**, acrescenta `--destino-em '<hora anterior ao estrago>'`:
    lê as versões guardadas. Só vale 35 dias.
-5. Com as duas purgas paradas (§0), arrancar a base e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1).
+5. Com as duas purgas e o apagamento a pedido parados (§0), arrancar a base e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1).
 6. Correr o *smoke* da pilha.
 7. Ligar o `copia-base` com a credencial de escrita. A base reposta está noutra linha temporal, e ele faz logo
    uma cópia completa e um ensaio do restauro. **Até a completa acabar, o alerta do arquivo toca, e é verdade:** o
    que se escreve nesta base ainda não volta. Confirma com o `--ver` do §2.2. `verificado` no ensaio.
-8. **Reaplicar o *erasure ledger*** — sem ferramenta (§0). Até ao KAM-070, é um passo
-   manual que **não se pode saltar** e que fica por escrever.
+8. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
+   **antes** de abrir a entrada aos clientes. Não se pode saltar.
 
 ### 3.4 Ramo D — corrupção lógica (PITR)
 
@@ -209,7 +208,7 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    63 internos; a escolha entre os dois é do Arquitecto, registada, até haver
    ensaio.
 6. Verificar a cadeia com a **última âncora anterior a T** (anexo A, linha 9) e
-   reaplicar o *erasure ledger* (§0).
+   repetir os apagamentos (anexo B), com T como instante da cópia.
 
 ### 3.5 Ramo E — restauro mensal falhou
 
@@ -225,7 +224,7 @@ passo 3, para um volume descartável.
 - `python db/auditoria.py verificar` sai 0 para os *tenants* verificados (§2.3);
 - o *smoke* da pilha passa e o `ingress_parado` e o `alvo_em_baixo` resolvem
   (`amtool … alert query` sem eles; ver RB-K01 §2);
-- o *erasure ledger* foi reaplicado, com registo — **hoje não se cumpre** (§0).
+- o comando do anexo B saiu com 0, ou com 3 e só pedidos em `retencao_legal`, `pessoa_da_loja` ou `encomenda_por_acabar`.
 
 ## 5. Escalamento
 
@@ -284,6 +283,26 @@ estado em que ficou:
 
 ---
 
+## Anexo B — repetir os apagamentos depois de um restauro (KAM-576)
+
+Escrito e ensaiado contra um PostgreSQL e um armazém S3 descartáveis; **não ensaiado num restauro verdadeiro**.
+
+1. Os serviços parados: `gwy`, `worker-canal-*`, `agr`, `com` e `onboarding-lote`. O PostgreSQL, o armazém de ficheiros
+   e o Chatwoot de pé.
+2. Voltar a aplicar as retenções legais postas depois da cópia. **Antes** do comando: ele apaga quem não as tem.
+3. Numa execução única da imagem do `onboarding-lote`, com o ambiente dele, e o instante **da cópia** e não o do restauro:
+
+   ```bash
+   node services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de 2027-01-10T03:00:00Z
+   ```
+
+4. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com o porquê no registo. Com `1`,
+   ou com `falha` ou `por_aplicar`, corrige-se a causa e repete-se: repetir não faz nada a mais.
+5. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
+
+Em dúvida quanto ao instante, usa-se um **mais antigo**: repetir um apagamento que a cópia já tinha não faz nada, e
+saltar um traz a pessoa de volta.
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -291,4 +310,5 @@ estado em que ficou:
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): cinco ramos (A–E), diagnóstico com comandos marcados, mitigação por ramo que remete para as linhas medidas pelo KAM-085, critério de recuperação e escalamento. A tabela do KAM-085 passa do §4 para o **anexo A**, sem alteração de conteúdo | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-225**: o §2.1 diz que o `docker logs` do `postgres` só tem o arranque, porque o servidor passou a registar em `jsonlog` no volume `postgres-log`, e dá o comando que o lê. | Equipa KAMBÁ |
 | 1.2 | 2026-12-28 | **KAM-564**: antes de arrancar sobre uma base reposta param-se as duas purgas (§0 e §3.3). | Equipa KAMBÁ (redigido por agente) |
-| 1.3 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | 2026-12-29 | **KAM-576**: há um comando que repete os apagamentos feitos desde a cópia (anexo B), e o apagamento a pedido também se pára antes de arrancar (§0, §3.3, §3.4 e §4). | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |

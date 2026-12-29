@@ -850,6 +850,30 @@ class TestAsParticoes(ComRetencao):
             lote.criar("platform.events_log", self.MES)
         self.assertEqual(sqlstate(erro.exception), PRIVILEGIO_INSUFICIENTE)
 
+    def test_sozinho_cria_os_dois_meses_seguintes_e_nao_larga_nada(self) -> None:
+        """KAM-574: o que corre em producao com a purga parada. O fim do ano e a segunda corrida incluidos."""
+        self.gestor.criar("platform.events_log", self.MES)
+        for _ in range(2):
+            self.assertEqual(particoes.criar_as_seguintes(self.gestor, date(2031, 11, 30)), [])
+        esperadas = [f"{esquema}.{particoes.nome_da_particao(tabela, date(ano, mes, 1))}"
+                     for tabela, (esquema, *_) in particoes.ALVOS.items() for ano, mes in ((2031, 12), (2032, 1))]
+        antiga = "platform." + particoes.nome_da_particao("platform.events_log", self.MES)
+        for nome in (*esperadas, antiga):
+            self.cursor.execute("SELECT to_regclass(%s) IS NOT NULL", (nome,))
+            self.assertTrue(self.cursor.fetchone()[0], nome)
+
+    def test_uma_que_falha_diz_se_e_nao_impede_as_outras(self) -> None:
+        criadas = []
+
+        def criar(tabela, mes):
+            if mes.month == 12:
+                raise RuntimeError("um texto da base que nao se repete")
+            criadas.append((tabela, mes))
+
+        falhas = particoes.criar_as_seguintes(SimpleNamespace(criar=criar), date(2031, 11, 30))
+        self.assertEqual((len(falhas), len(criadas)), (len(particoes.ALVOS), len(particoes.ALVOS)))
+        self.assertNotIn("nao se repete", " ".join(falhas))
+
     def test_o_prazo_do_gestor_e_o_da_politica(self) -> None:
         """Importado e nao repetido: a mesma referencia."""
         self.assertIs(particoes.politica, politica)

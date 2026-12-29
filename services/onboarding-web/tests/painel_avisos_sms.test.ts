@@ -166,7 +166,10 @@ test("no lote: sem a flag cala-se; em produção, ou sem uma chave, fica desliga
   };
   assert.deepEqual(await montarSms("staging", CHAVES), { ligado: true, ditos: [] });
   assert.deepEqual(await montarSms("prod", { ...CHAVES, KAMBA_AVISOS_POR_SMS: "" }), { ligado: false, ditos: [] });
-  assert.deepEqual(await montarSms("prod", CHAVES), { ligado: false, ditos: ["sms_ao_dono_sem_fornecedor"] });
+  assert.deepEqual(await montarSms("prod", { ...CHAVES, KAMBA_SMS_ENVIO: "desligado" }), { ligado: false, ditos: ["sms_ao_dono_desligado"] });
+  const LIGADO = { ...CHAVES, KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
+  assert.deepEqual(await montarSms("prod", LIGADO), { ligado: false, ditos: ["sms_ao_dono_sem_fornecedor"] });
+  assert.deepEqual(await montarSms("prod", { ...LIGADO, KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: "chave-de-ensaio" }), { ligado: true, ditos: [] });
   for (const falta of ["KAMBA_SECRET_KEK_CONTACTO_DONO", "KAMBA_SECRET_PEPPER_SMS_DESTINO"]) {
     assert.deepEqual(await montarSms("staging", { ...CHAVES, [falta]: "" }), { ligado: false, ditos: ["sms_ao_dono_sem_chave"] });
   }
