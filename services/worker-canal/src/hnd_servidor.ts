@@ -118,6 +118,12 @@ export const ESPERA_POR_CHAMADA_MS = 2_900;
 /** Ligações do *pool*. *Proposta*: duas réplicas de 192 MiB, e a base tem tecto por papel. */
 export const LIGACOES = 8;
 
+/**
+ * As ligações que ficam abertas sem trabalho (KAM-579). *Proposta*. O *pool* fecha-as ao fim de 10 s paradas, e com
+ * pouco movimento quase cada pedido abria uma nova: num nó carregado isso passa do segundo que se espera por ela.
+ */
+export const LIGACOES_PRONTAS = 2;
+
 /** O tecto de espera por uma ligação livre do *pool*. *Proposta*: cede 1 s às chamadas ao Chatwoot (KAM-333). */
 export const ESPERA_POR_LIGACAO_MS = 1_000;
 
@@ -1603,6 +1609,7 @@ async function principal(): Promise<void> {
     ...LIMITES_DO_HND,
     application_name: "worker-canal:hnd",
     max: LIGACOES,
+    min: LIGACOES_PRONTAS,
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   });
   vigiarConjunto(pool, "ligacao_da_base_caiu", log);
