@@ -1509,7 +1509,7 @@ services:
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
       KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
-      # KAM-580: o codigo de entrada por email, pela mesma chave da Kassala. Sem a caixa ou sem a senha, o falso.
+      # KAM-580: o codigo de entrada por email, directamente pela nossa caixa de correio. Sem a caixa ou sem a senha, o falso.
       KAMBA_CODIGO_POR_EMAIL: ligada
       KAMBA_SECRET_EMAIL_CODIGO_CAIXA: ${KAMBA_SECRET_EMAIL_CODIGO_CAIXA:-}
       KAMBA_SECRET_EMAIL_CODIGO_SENHA: ${KAMBA_SECRET_EMAIL_CODIGO_SENHA:-}

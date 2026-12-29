@@ -48,8 +48,8 @@ export interface Resposta {
   readonly corpo: string;
 }
 
-/** Manda o corpo, em JSON se não se disser outro tipo. Levanta `SemRespostaError` se não houve resposta. */
-export type Transporte = (corpo: string, tipo?: string) => Promise<Resposta>;
+/** Manda o corpo. Levanta `SemRespostaError` se não houve resposta. */
+export type Transporte = (corpo: string) => Promise<Resposta>;
 
 /** Não houve resposta. `podeTerSaido` é `false` só quando nem ligação houve. */
 export class SemRespostaError extends Error {
@@ -83,7 +83,7 @@ export function transporteDaKassala(o: {
   // Só o que é do *proxy*: o resto do ambiente tem segredos.
   const { HTTP_PROXY, HTTPS_PROXY, NO_PROXY } = o.env;
   const agent = new modulo.Agent({ proxyEnv: { HTTP_PROXY, HTTPS_PROXY, NO_PROXY } });
-  return (corpo, tipo = "application/json") =>
+  return (corpo) =>
     new Promise((aceitar, recusar) => {
       let ligado = false;
       const falhou = (erro?: { readonly code?: unknown }): void => {
@@ -102,7 +102,7 @@ export function transporteDaKassala(o: {
           method: "POST",
           agent,
           headers: {
-            "content-type": tipo,
+            "content-type": "application/json",
             accept: "application/json",
             "content-length": Buffer.byteLength(corpo),
           },

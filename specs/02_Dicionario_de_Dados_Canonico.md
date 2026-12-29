@@ -7476,8 +7476,8 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Email de entrada do dono | `owner_contacts` com `canal` = `email` | — | *proposta*. Dado pessoal do dono. Cifrado com a `kek_contacto_dono`. Grava-se só com um código que foi por SMS ao número dele, e só serve depois de confirmado |
 | Email retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Como o número dos SMS (§3.120). A linha fica, o email não |
 | Email de antes de uma troca | estado `do_anterior` | — | *proposta*. Confirmado antes de o dono mudar de número (§3.189): deixa de servir até se confirmar outra vez |
-| Caixa que manda o código | `email_codigo_caixa` (`KAMBA_SECRET_EMAIL_CODIGO_CAIXA`) e `email_codigo_senha` (`KAMBA_SECRET_EMAIL_CODIGO_SENHA`) | — | *proposta*. Uma caixa só para isto. A Kassala recebe a senha em cada pedido. Sem as duas, o envio é o falso |
-| Alertas do envio | `email_chave_recusada`, `email_recusado`, `email_sem_ligacao`, `email_incerto`, `email_outro_remetente`, `email_so_o_falso` | — | *proposta*. O `outcome` da linha de registo. `email_outro_remetente`: a nossa caixa recusou a entrada e o código saiu pelo remetente da Kassala |
+| Caixa que manda o código | `email_codigo_caixa` (`KAMBA_SECRET_EMAIL_CODIGO_CAIXA`) e `email_codigo_senha` (`KAMBA_SECRET_EMAIL_CODIGO_SENHA`) | — | *proposta*. Uma caixa só para isto, no Gmail. O nosso serviço manda por ela directamente, e a senha não vai a mais ninguém. Sem as duas, o envio é o falso |
+| Alertas do envio | `email_senha_recusada`, `email_recusado`, `email_sem_ligacao`, `email_incerto`, `email_so_o_falso` | — | *proposta*. O `outcome` da linha de registo. `email_senha_recusada`: a caixa não deixou entrar com a senha guardada |
 | Rotas do email no painel | `GET /painel/email`, `POST /painel/email`, `POST /painel/email/codigo`, `POST /painel/email/confirmar`, `POST /painel/email/retirar` | — | *proposta*. O tenant é o da sessão. O email só volta mascarado |
 | Por onde vai o código de entrar | `por` = `email`, no `POST /painel/codigo` e no `POST /painel/verificar` | — | *proposta*. Sem ele é o SMS. Não vale para a ligação do número |
 

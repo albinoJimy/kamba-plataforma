@@ -38401,24 +38401,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.205"
     conceito: "Alertas do envio"
-    canonico: "email_chave_recusada, email_recusado, email_sem_ligacao, email_incerto, email_outro_remetente, email_so_o_falso"
+    canonico: "email_senha_recusada, email_recusado, email_sem_ligacao, email_incerto, email_so_o_falso"
     literais:
-      - "email_chave_recusada"
+      - "email_senha_recusada"
       - "email_recusado"
       - "email_sem_ligacao"
       - "email_incerto"
-      - "email_outro_remetente"
       - "email_so_o_falso"
     nomes:
-      - "email_chave_recusada"
+      - "email_senha_recusada"
       - "email_recusado"
       - "email_sem_ligacao"
       - "email_incerto"
-      - "email_outro_remetente"
       - "email_so_o_falso"
     nomes_nota:
       - "outcome"
-      - "email_outro_remetente"
+      - "email_senha_recusada"
     variantes_literais: []
   - seccao: "3.205"
     conceito: "Rotas do email no painel"

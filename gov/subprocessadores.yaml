@@ -309,6 +309,7 @@ subprocessadores:
       inventario nao existia. Agora existe, e continua `pendente`: o fundador
       contratou a Kassala, da SudoMakes, para SMS a 2026-12-25 (KAM-483), que so
       corre em `staging` e para numeros autorizados. Falta saber onde guarda os
-      dados e a autorizacao. Desde o KAM-580 manda tambem, so em
-      `staging`, o codigo de entrada por email: recebe o email do dono, o
-      codigo, e a senha da caixa de correio que o manda.
+      dados e a autorizacao. O codigo de entrada por email (KAM-580),
+      so em `staging`, nao passa por ela: vai directamente pelo Gmail, e a
+      Google recebe o email do dono e o codigo. Falta a autorizacao tambem
+      para esse.
