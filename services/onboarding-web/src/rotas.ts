@@ -37,6 +37,7 @@
  * preencheu o que fazer e não diz nada sobre o estado de um NIF.
  */
 
+import { lerJsonAte } from "@kamba/core-ts";
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 
@@ -131,13 +132,12 @@ export function enderecoDaLigacao(
 /** Levantado nunca: o tipo do corpo JSON que se aceita. */
 type Corpo = Record<string, unknown>;
 
+/** O tecto do corpo do registo e do guia, em octetos (*proposta*): o maior, o do registo, não chega a 4 KiB. */
+export const CORPO_MAXIMO = 16 * 1024;
+
 async function corpoJson(pedido: Request): Promise<Corpo> {
-  try {
-    const bruto: unknown = await pedido.json();
-    return typeof bruto === "object" && bruto !== null ? (bruto as Corpo) : {};
-  } catch {
-    return {};
-  }
+  const bruto = await lerJsonAte(pedido, CORPO_MAXIMO);
+  return typeof bruto === "object" && bruto !== null ? (bruto as Corpo) : {};
 }
 
 /** Monta as rotas do ticket numa aplicação Hono. */

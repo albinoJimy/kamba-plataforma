@@ -139,13 +139,8 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       falhou("gravar", "invalido");
       return json({ erro: "idempotency_key" }, 400, renovar);
     }
-    const texto = await c.req.text();
-    let corpo: Corpo;
-    try {
-      const lido: unknown = Buffer.byteLength(texto, "utf8") > CORPO_MAXIMO_DO_PAINEL ? null : JSON.parse(texto);
-      if (typeof lido !== "object" || lido === null || Array.isArray(lido)) throw new Error("corpo");
-      corpo = lido as Corpo;
-    } catch {
+    const corpo = await corpoDaReentrada(c);
+    if (corpo === null) {
       falhou("gravar", "invalido");
       return json({ erro: "corpo" }, 400, renovar);
     }

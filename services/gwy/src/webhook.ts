@@ -35,6 +35,7 @@
 
 import { timingSafeEqual } from "node:crypto";
 
+import { lerAte } from "@kamba/core-ts";
 import type { Context, Hono } from "hono";
 import {
   CABECALHO_DA_ASSINATURA,
@@ -243,19 +244,10 @@ export function montarWebhook(
     const inicio = agora();
     METRICAS.contar(METRICA_PEDIDOS);
 
-    // **O tecto confere-se antes de ler o corpo.** O `content-length` é de quem
-    // chama e pode mentir, pelo que há duas guardas: esta, que evita alocar o
-    // que já se sabe ser grande demais, e a de baixo, que mede o que chegou de
-    // facto — um pedido com `transfer-encoding: chunked` não traz
-    // `content-length` nenhum, e sem a segunda guarda passava por aqui.
-    const declarado = Number(c.req.header("content-length") ?? "");
-    if (Number.isFinite(declarado) && declarado > CORPO_MAXIMO) {
-      log?.warn({ outcome: "corpo_grande_demais", latency_ms: agora() - inicio });
-      return c.text("payload too large", 413);
-    }
-
-    const bruto = new Uint8Array(await c.req.arrayBuffer());
-    if (bruto.byteLength > CORPO_MAXIMO) {
+    // **O tecto confere-se enquanto o corpo chega** (KAM-588): o `content-length` é de quem chama e pode faltar
+    // (`transfer-encoding: chunked`). O `lerAte` recusa o que se declara grande demais e pára no que o passa.
+    const bruto = await lerAte(c.req.raw, CORPO_MAXIMO);
+    if (bruto === null) {
       log?.warn({ outcome: "corpo_grande_demais", latency_ms: agora() - inicio });
       return c.text("payload too large", 413);
     }

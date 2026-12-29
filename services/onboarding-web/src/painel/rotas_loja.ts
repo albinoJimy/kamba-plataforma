@@ -21,7 +21,7 @@ import { parteDaLimitacao } from "./limitacao.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { paginaDasDefinicoes, paginaDoCanal, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { FASE_DO_TESTE } from "./rotas_conta.ts";
-import { actor, canonico, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
+import { actor, canonico, corpoDaReentrada, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 
 export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
   app.get("/painel/canal", async (c) => {
@@ -88,13 +88,8 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     }
     const idem = c.req.header("idempotency-key") ?? "";
     if (!FORMA_DA_CHAVE.test(idem)) return recusarDefinicao("invalido", "idempotency_key", 400, renovar);
-    const texto = await c.req.text();
-    let corpo: Corpo;
-    try {
-      const lido: unknown = Buffer.byteLength(texto, "utf8") > CORPO_MAXIMO_DO_PAINEL ? null : JSON.parse(texto);
-      if (typeof lido !== "object" || lido === null || Array.isArray(lido)) throw new Error("corpo");
-      corpo = lido as Corpo;
-    } catch {
+    const corpo = await corpoDaReentrada(c);
+    if (corpo === null) {
       return recusarDefinicao("invalido", "corpo", 400, renovar);
     }
     const chave = c.req.param("chave");

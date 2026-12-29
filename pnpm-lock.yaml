@@ -206,8 +206,8 @@ importers:
   services/com:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.4
-        version: 2.1.4(hono@4.13.13)
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.28)
       '@kamba/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -215,8 +215,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core-ts
       hono:
-        specifier: 4.13.13
-        version: 4.13.13
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -228,8 +228,8 @@ importers:
   services/gwy:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.4
-        version: 2.1.4(hono@4.13.13)
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.28)
       '@kamba/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -237,8 +237,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core-ts
       hono:
-        specifier: 4.13.13
-        version: 4.13.13
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -253,8 +253,8 @@ importers:
   services/onboarding-web:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.4
-        version: 2.1.4(hono@4.13.13)
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.28)
       '@kamba/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -262,8 +262,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core-ts
       hono:
-        specifier: 4.13.13
-        version: 4.13.13
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -275,8 +275,8 @@ importers:
   services/pay:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.4
-        version: 2.1.4(hono@4.13.13)
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.28)
       '@kamba/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -284,8 +284,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core-ts
       hono:
-        specifier: 4.13.13
-        version: 4.13.13
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -297,8 +297,8 @@ importers:
   services/worker-canal:
     dependencies:
       '@hono/node-server':
-        specifier: 2.1.4
-        version: 2.1.4(hono@4.13.13)
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.28)
       '@kamba/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -306,8 +306,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core-ts
       hono:
-        specifier: 4.13.13
-        version: 4.13.13
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -417,8 +417,8 @@ packages:
     resolution: {integrity: sha512-aalGyl7dbB5PArRebDIX43ZvBlXrYm9uWzGJ26t+4SzJVPsOuvfILGGbw5X4yX7i50YEmJ8zvbiWnqH/AAnZqg==}
     engines: {node: '>=22'}
 
-  '@hono/node-server@2.1.4':
-    resolution: {integrity: sha512-2g1qeHl4BduwDn6L8nkAvDrPUWPMlkQ//a5NhP/zIyaXKMjZNRV+cG9Csu+BiJFf6+68pqzjf4Hi5sJGKHuS1g==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -604,8 +604,8 @@ packages:
     resolution: {integrity: sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w==}
     engines: {node: '>=20'}
 
-  hono@4.13.13:
-    resolution: {integrity: sha512-CQ46U0ZkAGmbT/4UxdzzGJpacP2IeKgY4a5/tOI9AABbpOMfK739wfDXmv1usCk+3RkKj1hQy4/fjhiwa2xlrA==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   import-fresh@3.3.1:
@@ -941,9 +941,9 @@ snapshots:
 
   '@conventional-changelog/template@1.4.0': {}
 
-  '@hono/node-server@2.1.4(hono@4.13.13)':
+  '@hono/node-server@2.1.13(hono@4.13.28)':
     dependencies:
-      hono: 4.13.13
+      hono: 4.13.28
 
   '@ioredis/commands@1.10.0': {}
 
@@ -1083,7 +1083,7 @@ snapshots:
     dependencies:
       ini: 6.0.0
 
-  hono@4.13.13: {}
+  hono@4.13.28: {}
 
   import-fresh@3.3.1:
     dependencies:

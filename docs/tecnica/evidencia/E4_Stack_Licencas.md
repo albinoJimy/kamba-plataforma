@@ -153,7 +153,7 @@ Recomendação: abstrair por interface S3 e começar com SeaweedFS ou um S3 geri
 
 ### 2.13 Hono, Keycloak, ClickHouse, Meilisearch
 
-- **Hono** 4.13.13 estável. O `v5.0.0-rc.0` saiu hoje (2026-10-08): fixar 4.x. `@hono/node-server` 2.1.4 já em major 2.
+- **Hono** 4.13.13 estável. O `v5.0.0-rc.0` saiu hoje (2026-10-08): fixar 4.x. `@hono/node-server` 2.1.4 já em major 2. *Relido a 2026-12-29 (KAM-588): em uso a 4.13.28 e a 2.1.13, as duas MIT (npm).*
 - **Keycloak** 26.8.0 (Apache-2.0), release 2026-10-01. Multi-tenancy por realms ou Organizations: não verifiquei a documentação nesta sessão (NÃO VERIFICADO); validar antes de decidir realms-por-tenant (custo de memória) vs organizations.
 - **ClickHouse** v26.9 stable (Apache-2.0); nomenclatura passou a `YY.M`. Só entra se usado pelo Langfuse ou para analytics próprios.
 - **Meilisearch** 1.54.3: o ficheiro `LICENSE` diz `SPDX-License-Identifier: MIT AND BUSL-1.1`. O LICENSE-EE tem um Additional Use Grant só para não-produção: "Production use of the Licensed Work requires a commercial license agreement". Basta não usar módulos "Enterprise Edition". Alerta: aparece "Copyright (c) 2019-2025 Meili SAS" e o repo agora inclui `crates/` e `enterprise_editions`; verificar na build que não activamos funções EE.

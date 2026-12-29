@@ -17,6 +17,7 @@
 
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { lerJsonAte } from "@kamba/core-ts";
 import { DOMINIOS, hmacDe, prefixoDeIp } from "@kamba/core-ts/inscricao";
 import type { Logger } from "@kamba/core-ts/logger";
 
@@ -246,18 +247,12 @@ export function redeDoPedido(
 
 /** O corpo JSON de um `POST` da reentrada, ou `null`. O tecto é o do `PATCH`, salvo outro. */
 export async function corpoDaReentrada(
-  c: { req: { header(n: string): string | undefined; text(): Promise<string> } },
+  c: { req: { header(n: string): string | undefined; raw: Request } },
   maximo: number = CORPO_MAXIMO_DO_PAINEL,
 ): Promise<Corpo | null> {
   if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) return null;
-  const texto = await c.req.text();
-  if (Buffer.byteLength(texto, "utf8") > maximo) return null;
-  try {
-    const lido: unknown = JSON.parse(texto);
-    return typeof lido === "object" && lido !== null && !Array.isArray(lido) ? (lido as Corpo) : null;
-  } catch {
-    return null;
-  }
+  const lido = await lerJsonAte(c.req.raw, maximo);
+  return typeof lido === "object" && lido !== null && !Array.isArray(lido) ? (lido as Corpo) : null;
 }
 
 /** Quem pede ao COM: o dono do caso da sessão. */

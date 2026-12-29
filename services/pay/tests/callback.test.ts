@@ -149,6 +149,13 @@ describe("callback: os tres codigos, e nenhum deixa linha no ledger", () => {
     assert.equal(recebidos(cena), 0);
   });
 
+  it("acima do tecto: 413, sem entrega gravada e sem factos", async () => {
+    cena = await preparar();
+    const r = await cena.enviar(" ".repeat(pagamentos.TECTO_DO_CORPO + 1));
+    assert.equal(r.status, 413);
+    assert.deepEqual([cena.entregas, recebidos(cena)], [[], 0]);
+  });
+
   it("corpo alterado num byte: 401", async () => {
     cena = await preparar();
     const corpo = pagar(cena, "700000002");

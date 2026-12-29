@@ -231,7 +231,8 @@ export type DependenciasDoHook = {
 export type PedidoDoHook = {
   readonly provider: string;
   readonly token: string;
-  readonly corpo: Uint8Array;
+  /** `null`: passou do `TECTO_DO_CORPO`, e quem o lia parou aí (KAM-588). */
+  readonly corpo: Uint8Array | null;
   readonly cabecalhos: Readonly<Record<string, string>>;
   readonly sourceIp?: string;
 };
@@ -270,11 +271,12 @@ export async function atenderCallback(
   // Um corpo de megabytes não é uma entrega de um facilitador: é uma via para
   // encher a tabela que o §5.1 manda tornar durável, e guardá-lo seria usar a
   // própria prova como munição.
-  if (pedido.corpo.byteLength > TECTO_DO_CORPO) {
+  const corpo = pedido.corpo;
+  if (corpo === null || corpo.byteLength > TECTO_DO_CORPO) {
     return terminar({ estado: 413, corpo: { recibo: "corpo_grande" } });
   }
 
-  const corpoHash = deps.sha256(pedido.corpo);
+  const corpoHash = deps.sha256(corpo);
   const conta = await deps.resolverToken(pedido.token);
 
   // ------------------------------------------------- *token* desconhecido
@@ -284,7 +286,7 @@ export async function atenderCallback(
     // linha, o 404 uniforme não deixa rasto nenhum.
     await deps.inbox.inserir({
       accountId: null,
-      corpo: pedido.corpo,
+      corpo,
       corpoHash,
       cabecalhos: redigir(pedido.cabecalhos),
       sourceIp: pedido.sourceIp,
@@ -296,7 +298,7 @@ export async function atenderCallback(
   // --------------------------------------------- a gravação, antes do 2xx
   const recibo = await deps.inbox.inserir({
     accountId: conta.accountId,
-    corpo: pedido.corpo,
+    corpo,
     corpoHash,
     cabecalhos: redigir(pedido.cabecalhos),
     sourceIp: pedido.sourceIp,
@@ -331,7 +333,7 @@ export async function atenderCallback(
   try {
     eventos = await comPrazo(
       adaptador.verifyCallback(
-        { corpo: pedido.corpo, cabecalhos: pedido.cabecalhos },
+        { corpo, cabecalhos: pedido.cabecalhos },
         conta,
       ),
       deps.prazoDaVerificacao ?? PRAZO_DA_VERIFICACAO_MS,
