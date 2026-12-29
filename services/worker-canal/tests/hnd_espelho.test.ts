@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
+import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, TENTATIVAS_DA_PASSAGEM, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import { SQL_ESCRITO_NA_PASSAGEM, chaveDoContactoNoProvedor } from "@kamba/core-ts/modos";
@@ -814,6 +814,16 @@ test("**o pedido que a base nao deixou guardar regista-se com a hora dele, e nao
       new Date("2026-12-29T11:18:33.000Z"),
     ],
   ]);
+});
+
+test("um pedido por registar que esgota a fila deixa um erro no registo (KAM-579)", () => {
+  const { linhas, log } = registo();
+  const falhou = aoFalharNaFila(log);
+  falhou("por_registar/h1", TENTATIVAS_DA_PASSAGEM - 1, new Error("x"), T);
+  assert.deepEqual(linhas.filter((l) => l.nivel === "error"), []);
+  falhou("por_registar/h1", TENTATIVAS_DA_PASSAGEM, new Error("x"), T);
+  falhou("por_registar/h1", 1, Object.assign(new Error("x"), { name: "UnrecoverableError" }), T);
+  assert.deepEqual(linhas.filter((l) => l.nivel === "error").map((l) => l.outcome), ["passagem_perdida", "passagem_perdida"]);
 });
 
 test("o pedido nao se abre outra vez, nem numa conversa que ja voltou ao bot, nem a quem disse PARAR", async () => {

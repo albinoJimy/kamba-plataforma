@@ -35,6 +35,7 @@ import { after, before, describe, it } from "node:test";
 import type pg from "pg";
 
 import { emitirModoMudado } from "../src/modos/eventos.ts";
+import { PREFIXO_DO_AVISO, SUFIXO_EM_PAUSA } from "../src/consentimento/contrato.ts";
 import { SecretAusenteError } from "../src/secrets/port.ts";
 import {
   AtendimentoPorConfigurarError,
@@ -1116,6 +1117,25 @@ describe("o handoff contra a base", () => {
       assert.deepEqual(await linhas(voltou.handoffId), []);
       assert.equal(fila.jobs.size, 1);
       assert.equal(await hnd.registarDegradada(voltou, new Date(Date.now() + 1_000)), true, "a volta de antes do pedido nao conta");
+    });
+
+    it("**quem escreveu na pausa e recebeu o aviso dela nao e passado ao colega**", async () => {
+      // Sem linha na base, escrever na pausa nao devolve a conversa ao assistente: sai o aviso, com os dois botoes.
+      const { tenant, conversa, hnd, p } = await loja("handoff-aviso-na-pausa");
+      const canal = (await admin.query("SELECT channel_id, contact_id FROM platform.conversations WHERE id = $1", [conversa])).rows[0];
+      const avisar = (sufixo: string, estado: string) =>
+        admin.query(
+          "INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind, state) " +
+            "VALUES ($1, $2, $3, $4, $5, 'service', $6)",
+          [tenant, canal.channel_id, canal.contact_id, conversa, `${PREFIXO_DO_AVISO}:${conversa}:${sufixo}`, estado],
+        );
+      const outro = (n: number) => ({ ...p, handoffId: `${p.handoffId}_${n}` });
+      await avisar("a", "sent");
+      await avisar(`b${SUFIXO_EM_PAUSA}`, "failed");
+      assert.equal(await hnd.registarDegradada(outro(1), HA_UM_MINUTO()), true, "nem o aviso de fora da pausa nem o que falhou contam");
+      await avisar(`c${SUFIXO_EM_PAUSA}`, "sent");
+      assert.equal(await hnd.registarDegradada(outro(2), HA_UM_MINUTO()), false);
+      assert.deepEqual(await linhas(outro(2).handoffId), []);
     });
   });
 

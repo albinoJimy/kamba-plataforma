@@ -102,6 +102,7 @@ TESTES_OBRIGATORIOS = (
     "**uma passagem degradada conta no SLA**",
     "**regista-se degradado, com a hora do pedido, e a abertura faz o resto**",
     "**quem entretanto voltou ao assistente nao e passado ao colega**",
+    "**quem escreveu na pausa e recebeu o aviso dela nao e passado ao colega**",
     "**o account_id do bot nunca vai nulo**",
     "**o inbox e de tipo api e nao de WhatsApp** (criterio 2)",
     "**levanta SemPrivilegioError, e a mensagem diz de quem e o privilegio**",

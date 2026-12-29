@@ -293,8 +293,9 @@ export const SQL_MARCAR_DEGRADADA = `
  * medem-se por ele. A linha que já existe só muda se nunca abriu no provedor (`external_id` nulo): é a que ficou
  * `waiting` quando a base falhou a meio. Uma fechada, ou uma que abriu, fica como está, e o `RETURNING` vem vazio.
  *
- * Não registo a de quem entretanto voltou ao assistente: sem linha, o `SQL_CANCELAR_DEGRADADAS` não teve o que
- * cancelar, e a conversa saía-lhe das mãos minutos depois.
+ * Não registo a de quem entretanto voltou ao assistente, ou escreveu na pausa e recebeu o aviso dela: com a linha
+ * na base, escrever cancelava-a (`SQL_CANCELAR_DEGRADADAS`, KAM-459). Sem ela, a conversa saía-lhe das mãos minutos
+ * depois. O aviso leva os dois botões, e «Falar com a loja» pede outra passagem.
  *
  * Parâmetros: `handoff_id`, `tenant_id`, `conversation_id`, `motivo` e a hora do pedido.
  */
@@ -311,6 +312,15 @@ export const SQL_REGISTAR_DEGRADADA = `
               AND e.tipo = 'conversation.mode_changed'
               AND e.envelope -> 'payload' ->> 'modo' = 'bot'
               AND e.criado_at >= $5::timestamptz
+         )
+     AND NOT EXISTS (
+           SELECT 1
+             FROM platform.outbound_messages m
+            WHERE m.tenant_id = $2::uuid
+              AND m.conversation_id = $3::uuid
+              AND m.idempotency_key LIKE 'aviso:' || $3::uuid::text || ':%:pausa'
+              AND m.created_at >= $5::timestamptz
+              AND m.state NOT IN ('failed', 'suppressed_by_human')
          )
       ON CONFLICT (handoff_id) DO UPDATE
      SET status = 'degraded'

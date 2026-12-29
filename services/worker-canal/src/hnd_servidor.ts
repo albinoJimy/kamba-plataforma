@@ -529,7 +529,10 @@ export function aoFalharNaFila(log: Pick<Logger, "warn" | "error">) {
     const deQuem = tenantId === undefined ? {} : { tenant_id: tenantId };
     log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${tipo}:${porqueFalhou(erro)}`, ...deQuem });
     // O processo que morre duas vezes a meio do mesmo *job* esgota-o à primeira tentativa: o BullMQ dá-o por `UnrecoverableError`.
-    if (tipo !== "mensagem" || (tentativas < TENTATIVAS && erro.name !== "UnrecoverableError")) return;
+    const morto = erro.name === "UnrecoverableError";
+    // KAM-579: sem linha na base, mais ninguém dá por ela.
+    if (tipo === "por_registar" && (morto || tentativas >= TENTATIVAS_DA_PASSAGEM)) log.error({ outcome: "passagem_perdida", ...deQuem });
+    if (tipo !== "mensagem" || (tentativas < TENTATIVAS && !morto)) return;
     METRICAS_DO_HND.contar(METRICA_PERDIDAS, "esgotada");
     log.error({ outcome: "mensagem_esgotada", ...deQuem });
   };
@@ -713,8 +716,10 @@ export function montagem(
    * conversa e promete a loja ao cliente. Sem linha e sem *job*, ninguém da loja sabia dele. Fica na fila, e quem
    * pediu ouve o que ouve de uma passagem degradada. Com a fila também em baixo, o erro sobe.
    *
-   * Qualquer erro serve: uma recusa do Chatwoot já fechou a linha, e o *job* não encontra o que registar. O texto
-   * ao cliente não vai na carga (KAM-476): quando a passagem abrir, sai o genérico.
+   * Qualquer erro serve: uma recusa do Chatwoot já fechou a linha, e o *job* não encontra o que registar.
+   *
+   * shortcut: o texto próprio da passagem perde-se, porque não pode ir na carga da fila (KAM-476), e quando ela abrir
+   * sai o genérico; revê-se se `passagem_por_registar` aparecer em produção em passagens pedidas por um evento.
    *
    * Não se repete aqui: as três chamadas ao Chatwoot já enchem os 10 s do AGR, e uma passagem que abre depois de ele
    * desistir fica à espera de uma retoma que não vem.
@@ -1172,13 +1177,17 @@ export async function tratarDoEspelho(
       return;
     }
     if (jobId.startsWith("por_registar")) {
+      if (pedidoEm === null) {
+        p.log?.warn({ outcome: "passagem_ilegivel", tenant_id: tenantId });
+        return;
+      }
       const registada = await com(tenantId, (m) =>
         m.handoff.registarDegradada(
           { tenantId, chaveDoContacto: chaveDoContactoNoProvedor(tenantId, contactId), conversationId, handoffId, motivo, resumo },
-          pedidoEm === null ? new Date() : new Date(pedidoEm),
+          new Date(pedidoEm),
         ),
       );
-      if (!registada) p.log?.info({ outcome: "registo_sem_efeito", tenant_id: tenantId });
+      if (!registada) p.log?.warn({ outcome: "registo_sem_efeito", tenant_id: tenantId });
       return;
     }
     if (abrir === undefined) return;
