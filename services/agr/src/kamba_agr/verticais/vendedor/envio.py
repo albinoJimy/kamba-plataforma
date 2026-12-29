@@ -439,7 +439,7 @@ def safe_reply(deps: Dependencias):
         entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
         if entrada is not None:
             fora = entrada.texto
-        dos_dados = resposta_ao_apagar(estado)
+        dos_dados = resposta_ao_apagar(deps, estado)
         if dos_dados is not None:
             fora = dos_dados[0]
         texto = texto_seguro_da_guarda(estado, fora)

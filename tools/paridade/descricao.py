@@ -30,7 +30,7 @@ SUBSCRICOES = "db/subscricoes.py"
 BORDA_STAGING = "infra/compose/staging/Caddyfile"
 BORDA_PROD = "infra/compose/caddy/Caddyfile"
 #: Onde o TLS de `staging` termina: o `Ingress` do cluster, e não a borda.
-ENTRADA_STAGING = "infra/k3s/instalacao/manifestos/rota.yaml"
+ENTRADA_STAGING = "infra/k3s/instalacao/manifestos/rota-publica.yaml"
 ENTRADA_PROD = "infra/k3s/prod/rota.yaml"
 
 EIXOS = ("servico", "rede", "variavel", "subscricao", "job", "rota")

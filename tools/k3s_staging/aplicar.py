@@ -286,16 +286,25 @@ def configuracoes(raiz: Path, servicos: dict[str, fonte.Servico], amb: Ambiente 
 _NOME_PUBLICO = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9]")
 
 
+#: O nome publico, no Service `entrada` do espaco da pilha (`infra/k3s/instalacao/manifestos/rota-publica.yaml`, KAM-581).
+LER_O_NOME = ("get", "service", "entrada", "--ignore-not-found", "-o", r"jsonpath={.metadata.annotations.kamba/nome-publico}")
+#: Onde estava antes. shortcut: so um servidor por passar ao `kamba-entrada` o tem; sai quando `staging` passar (KAM-581).
+LER_O_NOME_ANTIGO = ("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
+
+
 def escrever_a_entrada(cluster: Cluster, mapas: dict[str, dict]) -> bool:
-    """O nome publico, lido do `Ingress`, no alvo da sonda e na lista do proxy de saida (KAM-522).
+    """O nome publico, lido do Service `entrada`, no alvo da sonda e na lista do proxy de saida (KAM-522).
 
     Nunca trava uma instalacao: sem o nome a sonda fica sem alvo, e o alerta `sonda_da_entrada_ausente` di-lo. O nome
-    nao se imprime. A conta do `puxar` so o le com a `Role` do `infra/k3s/release/puxar.yaml`, que o operador aplica.
+    nao se imprime.
     """
-    lido = cluster.tentar("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
-    nome = lido.stdout.strip() if lido is not None and lido.returncode == 0 else ""
+    for pedido in (LER_O_NOME, LER_O_NOME_ANTIGO):
+        lido = cluster.tentar(*pedido)
+        nome = lido.stdout.strip() if lido is not None and lido.returncode == 0 else ""
+        if nome:
+            break
     if not _NOME_PUBLICO.fullmatch(nome):
-        porque = "o cluster nao deixou ler o Ingress" if lido is None or lido.returncode else "o Ingress nao tem um nome"
+        porque = "o cluster nao deixou ler o nome" if lido is None or lido.returncode else "a instalacao nao tem um nome"
         print(f"k3s_staging: aviso: a entrada publica fica sem sonda ({porque})", file=sys.stderr)
         return False
     for mapa, fim, texto in (

@@ -256,8 +256,8 @@ class TestOQueSeVersiona(unittest.TestCase):
         self.assertIn(digest, (RAIZ / "ci" / "supply-chain" / "imagens.yaml").read_text(encoding="utf-8"))
 
     def test_nenhum_endereco_na_instalacao(self) -> None:
-        # `0.0.0.0`, o laco local e a rede de documentacao do ensaio nao sao de ninguem.
-        permitidos = {"0.0.0.0", "127.0.0.1", "192.0.2.9"}
+        # `0.0.0.0`, o laco local, a rede de documentacao do ensaio e a dos servicos do k3s nao sao de ninguem.
+        permitidos = {"0.0.0.0", "127.0.0.1", "192.0.2.9", "10.43.0.0", "10.43.0.10", "10.43.0.81"}
         for nome, texto in self.textos().items():
             vistos = set(re.findall(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])", texto))
             self.assertLessEqual(vistos, permitidos, nome)
@@ -313,28 +313,46 @@ class TestOQueSeVersiona(unittest.TestCase):
         )
         self.assertIn("  publicar ambiente.yaml\n", (INSTALACAO / "instalar.sh").read_text(encoding="utf-8"))
 
-    def test_a_entrada_le_so_o_espaco_da_pilha_e_sem_painel(self) -> None:
-        """O HTTP-01 do cert-manager pede-lhe `Ingress` e `Secret`, e so no espaco da rota."""
+    def test_a_entrada_le_so_o_espaco_dela_e_sem_painel(self) -> None:
+        """O HTTP-01 do cert-manager pede-lhe `Ingress` e `Secret`, e so no espaco da rota (KAM-581)."""
         texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
         self.assertNotRegex(texto, r"--api|--accesslog|insecure|trustedips|kubernetescrd")
         self.assertEqual(texto.count("    kind: ClusterRole\n    metadata:"), 1)
-        self.assertIn("--providers.kubernetesingress.namespaces=kamba-@AMBIENTE@", texto)
+        self.assertIn("--providers.kubernetesingress.namespaces=kamba-entrada", texto)
         papel_global = re.search(r"kind: ClusterRole\n    metadata:\n      name: kamba-traefik\n    rules:\n((?:      .*\n)+)", texto).group(1)
         self.assertEqual(re.findall(r"resources: \[(.*)\]", papel_global), ['"nodes"', '"ingressclasses"'])
-        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-@AMBIENTE@\n", texto)
+        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-entrada\n", texto)
         pontos = set(re.findall(r"--entrypoints\.(\w+)\.address", texto))
         self.assertEqual(pontos, {"saude", "web", "websecure"})
 
     def test_a_rota_so_pelo_https_e_com_o_certificado_do_emissor(self) -> None:
-        texto = (INSTALACAO / "manifestos" / "rota.yaml").read_text(encoding="utf-8")
+        texto = (INSTALACAO / "manifestos" / "rota-publica.yaml").read_text(encoding="utf-8")
         self.assertIn("cert-manager.io/cluster-issuer: kamba-http", texto)
         self.assertIn("router.entrypoints: websecure", texto)
         self.assertIn("name: proxy-tls\n", texto)
         self.assertIn("number: 8443\n", texto)
+        # O caminho entre os dois espacos: o endereco do Service da pilha e o que o Traefik recebe.
+        fixo = re.search(r"clusterIP: (10\.43\.0\.\d+)\n", texto).group(1)
+        self.assertIn(f'- addresses: ["{fixo}"]', texto)
+        self.assertNotIn("ExternalName", re.sub(r"#.*", "", texto))
         emissor = (INSTALACAO / "manifestos" / "emissor.yaml").read_text(encoding="utf-8")
         self.assertIn("name: kamba-http\n", emissor)
         self.assertIn("ingressClassName: traefik", emissor)
         self.assertRegex(emissor, r"caBundle: .*# so com KAMBA_ACME_CA\n")
+
+    def test_a_passagem_so_apaga_a_rota_antiga_no_fim(self) -> None:
+        """KAM-581: o certificado copia-se antes da rota, e a rota antiga so sai com a nova a servir."""
+        guiao = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
+        corpo = guiao[guiao.index("passar_a_entrada() {"):]
+        passos = ["kc $verbo -f -", "publicar rota-publica.yaml", " caminho_ate_a_borda\n", "publicar entrada.yaml", " serve_o_novo\n",
+                  ' responde_como_antes "$antes"', " sem_os_segredos\n", ": > $LIMPEZA", "rm -f $M/kamba-rota.yaml",
+                  '{"spec":{"checksum":""}}', "delete ingress entrada", "rm -f $LIMPEZA"]
+        onde = [corpo.index(p) for p in passos]
+        self.assertEqual(onde, sorted(onde))
+        self.assertNotIn("delete secret", guiao)
+        # Fora da passagem, um servidor por passar nao recebe nenhum dos dois manifestos.
+        for ficheiro in ("entrada.yaml", "rota-publica.yaml"):
+            self.assertRegex(guiao, rf"\[ -e \$M/kamba-rota.yaml \] \|\| publicar {ficheiro}\n")
 
     def test_as_imagens_do_cert_manager_por_digest(self) -> None:
         texto = (INSTALACAO / "imagens-do-cert-manager.yaml").read_text(encoding="utf-8")

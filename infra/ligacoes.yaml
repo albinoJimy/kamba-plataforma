@@ -271,6 +271,9 @@ aberturas:
     quantas: 3
   - ficheiro: services/worker-canal/src/consumidor.ts
     quantas: 4
+  # Corre-o quem opera, de vez em quando e por segundos (KAM-576): cabe na folga.
+  - ficheiro: services/worker-canal/src/corrigir_telefone.ts
+    quantas: 1
   - ficheiro: services/worker-canal/src/entrada.ts
     quantas: 6
   - ficheiro: services/worker-canal/src/hnd_servidor.ts

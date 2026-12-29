@@ -296,6 +296,7 @@ IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 LOTE_APAGAR = 'services/onboarding-web/src/lote/apagamentos.ts'
+LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
 LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -8765,6 +8766,42 @@ MUTACOES = [
      "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
      "for (const ficha of [a.contactId]) {",
      "tests_lote"),
+    # KAM-576, a correccao do telefone. Quem as mata: `tests_entrada/test_corrigir_telefone.py`.
+    ('corrigir telefone: a conta do numero antigo continua a abrir a ficha', ID_SERVICO,
+     """        await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     """        await executar(cliente, SQL.APAGAR_TELEFONES, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     "tests_entrada"),
+    ('corrigir telefone: acabar uma correccao tira a conta que ja entrou', ID_SERVICO,
+     "if (contacto === alvo.id) return { contactId: alvo.id, jaEra: true, linhas: 0 };\n        if (contacto !== null)",
+     "if (contacto !== null && contacto !== alvo.id)",
+     "tests_entrada"),
+    ('corrigir telefone: o dono da loja muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     """?.["da_loja"] !== false)""",
+     """?.["da_loja"] === undefined)""",
+     "tests_entrada"),
+    ('corrigir telefone: o dono com a ficha juntada muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     "SQL_DA_LOJA, [tenantId, fichas]",
+     "SQL_DA_LOJA, [tenantId, [contactId]]",
+     "tests_entrada"),
+    # KAM-576, a copia dos dados. Quem as mata: `tests_lote/test_copia_dos_dados.py`, e a do envio o `resposta.bd.test.ts`.
+    ('copia dos dados: deixa de filtrar a pessoa', LOTE_COPIA,
+     "AND ${tabela}.contact_id = ANY($2::text[]::uuid[])`;",
+     "AND (${tabela}.contact_id = ANY($2::text[]::uuid[]) OR true)`;",
+     "tests_lote"),
+    ('copia dos dados: o endereco deixa de ter prazo', LOTE_COPIA,
+     "     AND d.copia_em > now() - make_interval(mins => $2::int)\n",
+     "     AND $2::int IS NOT NULL\n",
+     "tests_lote"),
+    ('copia dos dados: uma loja encerrada continua a dar a copia', LOTE_COPIA,
+     " AND t.estado <> 'encerrado'\n",
+     "\n",
+     "tests_lote"),
+    ('copia dos dados: o endereco da-se sem pedido', "packages/core-ts/src/resposta/copia.ts",
+     " AND tipo = 'exportacao'\n            AND (estado <> 'concluido' OR recebido_at > now() - interval '1 hour')",
+     " AND tipo = 'exportacao'",
+     SAIDA),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -10693,10 +10730,10 @@ MUTACOES = [
     ("revisao: a morada sai de outra encomenda ou fora do prazo", "packages/core-ts/src/identity/consultas.ts",
      """"WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
 
-export const MOVER_MORADAS =""",
+/** Todas""",
      """"WHERE tenant_id = $1 AND contact_id = $2";
 
-export const MOVER_MORADAS =""",
+/** Todas""",
      SAIDA),
     ("revisao: a marca da morada chega ao cliente", RESPOSTA_ENVIO,
      "if (lerMorada !== undefined) corpo =",

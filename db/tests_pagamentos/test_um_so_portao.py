@@ -151,6 +151,13 @@ class TestDuasPessoas(ComPortao):
             self.assertEqual(na_consola("ana", f"retomar {self.viva()}", "documento", MOTIVO, actor=chave)[0], 1)
         self.assertTrue(self.suspensas())
 
+    def test_retomar_com_o_id_da_loja_diz_que_nada_mudou(self) -> None:
+        """Aconteceu no ensaio de `staging`: o `parar` leva o id da loja, e o `retomar` o da paragem."""
+        self.parar()
+        codigo, texto = na_consola("ana", f"retomar {self.tenant}", "documento", MOTIVO)
+        self.assertEqual((codigo, "nada mudou" in texto, "nao o da loja" in texto), (1, True, True))
+        self.assertTrue(self.suspensas())
+
     def test_ao_mesmo_tempo(self) -> None:
         """Quem chega a meio de outra decisao espera por ela, e le o que ela deixou."""
         for antes, primeiro, segunda, desfecho, fim in (

@@ -5946,6 +5946,8 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
   // KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo.
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+  // KAM-576: a copia dos dados de um cliente. A chave e que da a loja.
+  "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/copia/ler",
   // KAM-531: os documentos de uma loja nova. O registo vai num cabecalho.
   "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
@@ -6018,6 +6020,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         abertos.push(tenantId);
         return { bytes: new Uint8Array([1]), contentType: "image/png" };
       },
+      copia: async (chave: string) => (abertos.push(chave), { formato: 1 }),
       documentos: {
         estado: async (id: string) => (abertos.push(id), { etapa: "documentos" }),
         enviar: async (id: string) => (abertos.push(id), { aceite: false, motivo: "formato" }),
@@ -6508,6 +6511,94 @@ async function grupoDaRecuperacao(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ------------------------- a copia dos dados de um cliente, no publico (KAM-576)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DA_COPIA = [
+  "rota:onboarding-web:copia/rotas:rotasDaCopia:GET:/os-meus-dados",
+  "rota:onboarding-web:copia/rotas:rotasDaCopia:POST:/os-meus-dados",
+] as const;
+
+/** As rotas com o `copiaDosDados` verdadeiro do lote, sobre bases falsas que anotam a loja de cada leitura com dados. */
+async function grupoDaCopia(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DA_COPIA) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item, metodo: partes[4] ?? "", caminho: partes.slice(5).join(":"), estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+      });
+    }
+  };
+  try {
+    const { rotasDaCopia } = await importarDoRepo("services/onboarding-web/src/copia/rotas.ts");
+    const { copiaDosDados } = await importarDoRepo("services/onboarding-web/src/lote/copia_dos_dados.ts");
+    const { resumoDaChave } = await importarDoRepo("packages/core-ts/dist/resposta/index.js");
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const lojaA = "0000000a-0000-4000-8000-0000000000f2";
+    const lojaB = "0000000b-0000-4000-8000-0000000000f2";
+    const [deA, deB] = ["A".repeat(43), "B".repeat(43)];
+    const resumo = (chave: string): string => (resumoDaChave as (c: string) => Buffer)(chave).toString("hex");
+    // A de B existe, e passou o prazo: a base nao a da.
+    const naBase = new Map([[resumo(deA), lojaA]]);
+    const chamadas: string[] = [];
+    const ligacao = (responder: (sql: string, valores: readonly unknown[]) => unknown[]) => ({
+      connect: async () => ({
+        query: async (sql: string, valores: readonly unknown[] = []) => ({ rows: responder(sql, valores) }),
+        release: () => undefined,
+      }),
+    });
+    const ler = (copiaDosDados as (o: unknown) => unknown)({
+      lote: ligacao((sql, valores) => {
+        if (sql.includes("copia_hash")) {
+          const loja = naBase.get((valores[0] as Buffer).toString("hex"));
+          return loja === undefined ? [] : [{ tenant_id: loja, contact_id: loja, loja: "Loja" }];
+        }
+        return sql.includes("fichas") ? [{ fichas: [valores[1]] }] : [];
+      }),
+      app: ligacao((sql, valores) => {
+        if (!sql.includes("$2")) return [];
+        chamadas.push(String(valores[0]));
+        return valores[0] === lojaB ? [{ texto: canario }] : [];
+      }),
+      identidades: ligacao(() => []),
+      identidade: {
+        lerEndpoints: async (_bd: unknown, loja: string) => (chamadas.push(loja), { telefones: loja === lojaB ? [{ telefone: canario }] : [] }),
+        comAbertura: async (_bd: unknown, loja: string) => (chamadas.push(loja), { dados: [], moradas: [] }),
+      },
+    });
+    const app = (rotasDaCopia as (o: unknown) => AppHono)({
+      ler, pepper: Buffer.alloc(32, OCTETO_DE_ASSINATURA), contadores: { anotar: async () => 1 },
+    });
+    const corpo = (chave: string): string => new URLSearchParams({ chave, tenant_id: lojaB, contact_id: lojaB, formato: "ficheiro" }).toString();
+    const semDireito = ["", lojaB, "C".repeat(43), deB].map(corpo);
+    for (const item of ITENS_DA_COPIA) {
+      const method = item.includes(":POST:") ? "POST" : "GET";
+      const caminho = `/os-meus-dados?tenant_id=${lojaB}&chave=${deB}`;
+      const pedido = (body: string): { method: string; headers: Record<string, string>; body?: string } => ({
+        method,
+        headers: { "x-tenant-id": lojaB, ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded", "content-length": String(body.length) } : {}) },
+        ...(method === "POST" ? { body } : {}),
+      });
+      const antes = chamadas.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const body of semDireito) entradas.push(await medir(item, method, caminho, app, pedido(body)));
+      const portas = chamadas.length - antes;
+      const inicio = chamadas.length;
+      const sonda = await app.request(caminho, pedido(corpo(deA)));
+      const texto = await sonda.text();
+      const recebido = chamadas.slice(inicio);
+      const certo = (method === "GET" ? recebido.length === 0 : recebido.length > 0) && recebido.every((l) => l === lojaA) && !texto.includes(canario);
+      for (const entrada of entradas) {
+        entrada.nota = `${entrada.nota} ${marcaDoCanario} portas=${portas} sonda=${sonda.status === 200 ? "viva" : `morta-${sonda.status}`} registo=${certo ? "da-sessao" : "do-pedido"}`.trim();
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem das rotas da copia levantou: ${razao(erro)}`);
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6530,6 +6621,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   documentos: grupoDosDocumentos,
   contratos: grupoDosContratos,
   recuperacao: grupoDaRecuperacao,
+  copia: grupoDaCopia,
 };
 
 async function main(): Promise<number> {

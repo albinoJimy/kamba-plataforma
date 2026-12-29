@@ -184,6 +184,12 @@ export const SQL_ESPERA = `
   UPDATE platform.dsar_requests SET espera_motivo = $2
    WHERE dsar_id = $1::uuid AND estado <> 'concluido' AND espera_motivo IS DISTINCT FROM $2
 `;
+/** Os pedidos de cópia que ninguém respondeu e os de correcção que pararam a meio (KAM-576). `$1` o limite. */
+const SQL_OUTROS_ATRASADOS = `
+  SELECT count(*)::int AS n FROM platform.dsar_requests d JOIN platform.tenants t ON t.id = d.tenant_id
+   WHERE d.tipo IN ('exportacao', 'rectificacao') AND d.estado <> 'concluido' AND t.estado <> 'encerrado' AND d.recebido_at <= $1::timestamptz
+`;
+
 /** O anúncio, com o envelope do `eliminacao.py`. Só o `kamba_app` o pode pôr no *outbox*. */
 export const SQL_ANUNCIAR = `
   SELECT platform.evt_emitir('privacy.erasure_applied', 2::smallint, $1::uuid, 'contact', $2::text,
@@ -324,6 +330,7 @@ export class MetricaDosApagamentos {
         porFechar.set(motivo, (porFechar.get(motivo) ?? 0) + 1);
         if (agora.getTime() - data(linha, "recebido_at").getTime() >= DIAS_DO_ALERTA * DIA_MS) atrasados += 1;
       }
+      atrasados += Number((await consultar(lote, SQL_OUTROS_ATRASADOS, [new Date(agora.getTime() - DIAS_DO_ALERTA * DIA_MS)]))[0]?.["n"] ?? 0);
       this.#porFechar = porFechar;
       this.#atrasados = atrasados;
       this.#acabouEm = Date.now();
@@ -473,7 +480,7 @@ export class MetricaDosApagamentos {
     return (
       "# HELP apagamento_pedidos_por_fechar Pedidos de apagamento de clientes por fechar, pelo que os segura.\n# TYPE apagamento_pedidos_por_fechar gauge\n" +
       porFechar +
-      "# HELP apagamento_pedidos_atrasados Pedidos de apagamento por fechar ha 20 dias ou mais.\n# TYPE apagamento_pedidos_atrasados gauge\n" +
+      "# HELP apagamento_pedidos_atrasados Pedidos de apagamento, ou de copia dos dados, por fechar ha 20 dias ou mais.\n# TYPE apagamento_pedidos_atrasados gauge\n" +
       (this.#atrasados === null ? "" : `apagamento_pedidos_atrasados ${this.#atrasados}\n`) +
       "# HELP apagamento_falhas Pedidos de apagamento em que um sitio falhou na ultima volta.\n# TYPE apagamento_falhas gauge\n" +
       falhas +

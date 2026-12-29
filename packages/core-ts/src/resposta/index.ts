@@ -54,6 +54,18 @@ export {
   type LigacaoDoEnvio,
   type OpcoesDoEnvio,
 } from "./envio.ts";
+export {
+  CAMINHO_DA_COPIA,
+  FORMA_DA_CHAVE,
+  MARCA_DA_COPIA,
+  MINUTOS_DA_COPIA,
+  SQL_COPIA_ENTREGUE,
+  SQL_DAR_ENDERECO,
+  TEXTO_SEM_COPIA,
+  comACopia,
+  origemDasPaginas,
+  resumoDaChave,
+} from "./copia.ts";
 export { ESPERAS_DA_MARCA_MS, MarcasPorGravar, type OpcoesDasMarcas } from "./marcas.ts";
 export {
   CanalSemCredencialError,

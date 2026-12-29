@@ -69,6 +69,7 @@ export {
   ClienteInvalidoError,
   ContactoApagadoError,
   FichaInesperadaError,
+  TelefoneDeOutroContactoError,
   ContactoDesconhecidoError,
   DekDestruidaError,
   FINALIDADES,
@@ -121,6 +122,7 @@ export {
   juntarPin,
   lerMorada,
   lerMoradaPorUsar,
+  lerMoradas,
   pinValido,
 } from "./moradas.ts";
 export type { EstadoDaMorada, MoradaEmClaro, Pin, TextoDaMorada } from "./moradas.ts";

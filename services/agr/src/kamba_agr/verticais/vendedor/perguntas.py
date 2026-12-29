@@ -159,6 +159,7 @@ _DECLARADAS: Final = (
             "nome_recusa",
             "nif_recusa",
             "por_apagar",
+            "por_copiar",
             "pedido",
             "reembolso",
             "ja_pedido",
@@ -276,6 +277,13 @@ _DECLARADAS: Final = (
             "outra_mensagem",
             "observacoes_a_rever",
         ),
+    ),
+    # KAM-576.
+    Pergunta(
+        "copia_dos_dados",
+        TEXTO,
+        "a cópia pede-se por escrito, e o endereço dela vai no próprio texto",
+        textos=("copia", "copia_antes"),
     ),
     # KAM-398.
     Pergunta(

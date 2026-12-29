@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import re
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
@@ -30,6 +31,7 @@ from kamba_agr.saida import (
     BOTAO_ESTE_NUMERO,
     BOTAO_NAO_APAGAR_DADOS,
     BOTAO_OUTRO_NUMERO,
+    MARCA_DA_COPIA,
     PREFIXO_DE_SALTAR,
     titulo_do_botao,
 )
@@ -134,6 +136,7 @@ def pelo_turno(
 
 class ComDados(ComVariasLinhas):
     COM = ComDosDados
+    COPIA = False
 
     def setUp(self) -> None:
         self.registados: list[str] = []
@@ -149,7 +152,7 @@ class ComDados(ComVariasLinhas):
 
     def nova_conversa(self, produtos: Any, **portas: Any) -> None:
         porta = DadosDoCliente(
-            _ClienteDaConversa(self), abrir_ligacao=lambda: None, aviso=self.registados.append
+            _ClienteDaConversa(self), abrir_ligacao=lambda: None, aviso=self.registados.append, com_copia=self.COPIA
         )
         super().nova_conversa(produtos, **{"dados_do_cliente": porta, **portas})
 
@@ -505,6 +508,81 @@ class TestApagar(ComDados):
             self.toca(BOTAO_APAGAR_DADOS)
         self.assertTrue(self.texto.endswith(T["por_apagar"]))
         self.assertEqual(self.botoes, (BOTAO_HUMANO,))
+
+
+class TestACopia(ComDados):
+    """KAM-576: a copia dos dados que o cliente pede."""
+
+    COPIA = True
+
+    def test_quem_pede_recebe_o_endereco_e_o_pedido_fica_registado(self) -> None:
+        for texto in (
+            "quero uma cópia dos meus dados", "Cópia dos meus dados", "que dados têm sobre mim?",
+            "quais são os dados que vocês guardam sobre mim", "quero ver os meus dados pessoais",
+            "quero ter acesso aos meus dados", "podem mandar cópia de todos os meus dados?", "quero os meus dados",
+            "manda-me os meus dados", "enviem-me os meus dados pessoais", "mostra os meus dados",
+            "quero uma cópia dos dados que têm sobre mim", "que dados tem a loja sobre mim",
+            "que informação têm sobre mim?", "o que sabem sobre mim?", "quero uma cópia da minha informação",
+            "quero fazer download dos meus dados", "não quero apagar, quero uma cópia dos meus dados",
+        ):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                antes = self.pedidos_de_eliminacao
+                self.escreve(texto)
+                self.assertTrue(self.texto.endswith(T["copia"]), self.texto)
+                self.assertEqual((self.pedidos_de_eliminacao - antes, self.botoes), (1, ()))
+
+    def test_o_que_nao_e_um_pedido_da_copia(self) -> None:
+        for texto in (
+            "mandem os dados para eu pagar", "quais são os dados bancários?", "quero ver os vestidos",
+            "mandei a cópia do comprovativo", "os meus dados estão certos?",
+            "posso ver os meus dados de entrega antes de confirmar?", "não quero que a loja tenha acesso aos meus dados",
+            "não preciso de uma cópia dos meus dados", "não quero receber os meus dados",
+            "já enviei a cópia dos meus dados para o vosso email", "quem tem acesso aos meus dados?",
+            "quero ver os meus dados bancários", "os dados que têm de mim estão errados, corrijam",
+            "posso enviar os meus dados?", "quero os meus dados corrigidos",
+        ):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                self.escreve(texto)
+                self.assertNotIn(MARCA_DA_COPIA, self.texto)
+
+    def test_quem_pede_as_duas_sabe_que_a_copia_se_pede_antes(self) -> None:
+        for texto in ("quero ver os meus dados e apaguem os meus dados", "quero uma cópia dos meus dados e depois apaguem os meus dados"):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                antes = self.pedidos_de_eliminacao
+                self.escreve(texto)
+                self.assertTrue(self.texto.endswith(f"{T['copia_antes']}\n{T['apagar']}"), self.texto)
+                self.assertEqual(self.pedidos_de_eliminacao, antes)
+
+    def test_o_resto_da_mensagem_nao_se_perde(self) -> None:
+        self.escreve("quero comprar duas camisas azuis e quero ver os meus dados")
+        self.assertTrue(self.texto.endswith(f"{T['outra_mensagem']}\n{T['copia']}"), self.texto)
+
+    def test_a_meio_das_perguntas_nao_e_a_resposta(self) -> None:
+        for passo in ("nome", "numero", "outro_numero", "nif", "segundo_contacto", "email", "observacoes"):
+            for texto in ("Cópia dos meus dados", "quero uma cópia dos meus dados", "Que dados têm sobre mim?"):
+                with self.subTest(passo=passo, texto=texto):
+                    self.assertIsNone(ler_resposta(passo, texto))
+
+    def test_sem_a_flag_nao_se_promete(self) -> None:
+        self.COPIA = False
+        self.nova_conversa(_loja())
+        self.escreve("quero uma cópia dos meus dados")
+        self.assertNotIn(MARCA_DA_COPIA, self.texto)
+
+    def test_a_base_em_baixo_diz_que_nao_deu(self) -> None:
+        with mock.patch("kamba_agr.dados_do_cliente.com_tenant", side_effect=OSError("base")):
+            self.escreve("quero uma cópia dos meus dados")
+        self.assertTrue(self.texto.endswith(T["por_copiar"]))
+        self.assertEqual(self.botoes, (BOTAO_HUMANO,))
+
+    def test_a_marca_e_o_texto_sao_os_do_envio(self) -> None:
+        fonte = (Path(__file__).resolve().parents[3] / "packages/core-ts/src/resposta/copia.ts").read_text(encoding="utf-8")
+        self.assertIn(f'MARCA_DA_COPIA = "{MARCA_DA_COPIA}"', fonte)
+        self.assertIn(T["por_copiar"], fonte)
+        self.assertIn(MARCA_DA_COPIA, T["copia"])
 
 
 class TestAPorta(unittest.TestCase):

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — instalação do k3s do ambiente de validação |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Data | Dezembro de 2026 |
 | Ticket | KAM-271 (EPIC-08) |
 | Documento-fonte | [`../../../docs/adr/ADR-L013-ambiente-de-validacao.md`](../../../docs/adr/ADR-L013-ambiente-de-validacao.md) |
@@ -108,6 +108,17 @@ lá, ou leva o `/etc/rancher/k3s/k3s.yaml` para um ficheiro fora do repositório
 (`ssh -L 6443:<endereço do servidor>:6443`), com o `server:` desse ficheiro a apontar para o túnel. Nunca pelo
 contexto de outro cluster desta máquina, e nunca pelo `~/.kube/config`.
 
+### Passar um servidor à entrada separada (KAM-581)
+
+Num servidor instalado antes do KAM-581, a rota e o certificado estão no espaço da pilha. Corre-se o `instalar.sh` desta versão, com o mesmo `no.env`,
+e ele passa-os: copia o certificado em uso, espera que a rota nova esteja pronta, muda o Traefik, confere que o domínio dá esse certificado e responde
+como antes, e que a API recusa os Secrets da pilha ao Traefik. Só então apaga a rota antiga. A entrada pára enquanto o Traefik se troca, cerca de 1 s no ensaio. Falhada a meio, corre-se outra vez.
+
+**Voltar atrás** é correr o `instalar.sh` da versão anterior com o mesmo `no.env`, e o Traefik volta a ler os Secrets da pilha. O Secret `entrada-tls` do
+espaço da pilha fica lá para isso, e já não se renova: serve até à data em que acaba. Apaga-se à mão uma semana depois da passagem (*proposta*): `k3s kubectl -n kamba-staging delete secret entrada-tls`.
+
+**Nunca se tira um `Namespace` de um ficheiro de `manifestos/`:** o k3s apaga-o do cluster com tudo o que tem.
+
 ## 4. O registo e as imagens próprias
 
 Decisão do fundador de 2026-12-01: registo próprio num dos servidores, só na rede privada; com um só servidor,
@@ -133,8 +144,8 @@ primeiro servidor). Uma CA que não se valide a si própria refaz-se.
 
 - **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, nas portas do HTTPS e do HTTP que vêm da configuração.
   Encaminha o domínio, só pelo HTTPS, para o `proxy-tls` da pilha (KAM-272), que decide que caminhos passam; pela
-  porta do HTTP só passa o desafio do cert-manager. Lê `Ingress` e `Secret`, e só no espaço da pilha (`kamba-staging` ou `kamba-prod`); fora dele só lê
-  os nós e as `IngressClass`. Sem domínio não há rota nem pedido de certificado.
+  porta do HTTP só passa o desafio do cert-manager. Lê `Ingress` e `Secret`, e só no `kamba-entrada`, que tem a rota e o certificado e nada da pilha
+  (KAM-581); fora dele só lê os nós e as `IngressClass`. Chega ao `proxy-tls` pelo endereço fixo 10.43.0.81, do Service `entrada` da pilha. Sem domínio não há rota nem pedido de certificado.
 - **Certificado:** o cert-manager v1.21.3, com um `ClusterIssuer` ACME por HTTP-01 pelo Traefik (decisão do fundador
   de 2026-12-02). A conta ACME pode vir de uma chave preservada (`KAMBA_ACME_CONTA`, um ficheiro fora do repositório
   com o `tls.key`): só a chave sai dele.
@@ -169,3 +180,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.1 | Dezembro 2026 | O primeiro servidor: um nó só (`KAMBA_NOS=1`), o cert-manager por HTTP-01, cgroup v2, e a CA do registo feita com configuração própria | Executor do KAM-271 |
 | 1.2 | Dezembro 2026 | O portão das decisões de pagamento, `acesso-de-excepcao.sh` | KAM-484 (redigido por agente) |
 | 1.3 | Dezembro 2026 | O `instalar.sh` aceita `prod`: a opção, a configuração e a marca do servidor têm de dizer o mesmo | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Dezembro 2026 | A rota e o certificado no `kamba-entrada`, o único espaço cujos Secrets o Traefik lê (KAM-581) | Equipa KAMBÁ (redigido por agente) |

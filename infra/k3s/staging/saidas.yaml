@@ -52,7 +52,7 @@ destinos:
   - fqdn: entrada.invalid
     porta: 443
     protocolo: https
-    razao: A nossa própria entrada, só pelo prometheus, para a sonda do KAM-522. O nome público não se versiona; o `aplicar` lê-o do `Ingress` e escreve-o neste lugar.
+    razao: A nossa própria entrada, só pelo prometheus, para a sonda do KAM-522. O nome público não se versiona; o `aplicar` lê-o do Service `entrada` e escreve-o neste lugar.
     ticket: KAM-522
 sem_destino:
   - fqdn: api.openai.com

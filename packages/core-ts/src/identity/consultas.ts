@@ -234,6 +234,11 @@ export const MORADA_POR_USAR =
   "SELECT bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
   "WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
 
+/** Todas as que ainda estão no prazo, para a cópia dos dados que o próprio cliente pede (KAM-576). */
+export const MORADAS_DO_CONTACTO =
+  "SELECT order_id::text, criado_at, bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND expira_at > now() ORDER BY criado_at, address_id";
+
 export const MOVER_MORADAS =
   "UPDATE platform.delivery_addresses SET contact_id = $3 " +
   "WHERE tenant_id = $1 AND contact_id = $2";
@@ -363,4 +368,5 @@ export const TODAS: Readonly<Record<string, string>> = {
   JUNTAR_PIN,
   MORADA_DA_ENCOMENDA,
   MORADA_POR_USAR,
+  MORADAS_DO_CONTACTO,
 };

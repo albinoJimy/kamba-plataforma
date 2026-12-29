@@ -62,9 +62,11 @@ import {
   efeitoDoPainel,
   envioPeloSaida,
   MARCA_DA_MORADA_NO_RESUMO,
+  MARCA_DA_COPIA,
   MARCA_DO_NOME,
   moradaPelaIdentidade,
   nomePelaIdentidade,
+  resumoDaChave,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
 import { VARIAVEL_DOS_AVISOS_DA_META } from "../src/resposta/envio.ts";
@@ -499,6 +501,7 @@ describe("a resposta do AGR contra a base", () => {
             tomar: async () => identidades.connect(),
             devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
           }),
+          origem: "https://loja.invalid",
           nome: nomePelaIdentidade({
             identidade,
             tomar: async () => identidades.connect(),
@@ -574,6 +577,52 @@ describe("a resposta do AGR contra a base", () => {
 
       await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1 AND campo = 'nome'", [c.tenant]);
       assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome3:0")), /Nome/, "o nome foi apagado");
+    });
+
+    it("KAM-576: o endereço da cópia sai só para a Meta; na base ficam a marca e o resumo, e o pedido fecha", async (t) => {
+      const c = await conversaComBsuid("resposta-copia");
+      await tokenDoCanal(c.tenant, await canalDe(c), "token-de-ensaio-kam576");
+      await admin.query(
+        "INSERT INTO platform.dsar_requests (tenant_id, contact_id, tipo, estado, papel_kamba, recebido_at, prazo_dias, prazo_interno_at) VALUES ($1, $2, 'exportacao', 'recebido', 'subcontratada', now(), 30, now() + interval '30 days')",
+        [c.tenant, c.contacto],
+      );
+      // Antes da limpeza da suite: o pedido aponta para o contacto.
+      t.after(() => admin.query("DELETE FROM platform.dsar_requests WHERE tenant_id = $1", [c.tenant]));
+      const reply = await turno(c, "wamid.copia:0");
+      await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [reply, `Aqui está: ${MARCA_DA_COPIA}`]);
+      const envelope = (await envelopes(c.tenant)).at(-1)!;
+      await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa: 1 }, producao());
+      assert.equal(await entregue(reply!), true);
+      const chave = /https:\/\/loja\.invalid\/os-meus-dados#([\w-]{43})/.exec(JSON.stringify(ultimoCorpo))?.[1] ?? "";
+      assert.notEqual(chave, "");
+      const { rows } = await admin.query(
+        `SELECT d.estado, d.copia_hash,
+                (SELECT string_agg(o::text, '') FROM platform.outbound_messages o WHERE tenant_id = $1) ||
+                (SELECT string_agg(r::text, '') FROM platform.agent_replies r WHERE tenant_id = $1) || d::text AS tudo
+           FROM platform.dsar_requests d WHERE tenant_id = $1`,
+        [c.tenant],
+      );
+      assert.deepEqual([rows[0].estado, rows[0].copia_hash], ["concluido", resumoDaChave(chave)]);
+      assert.ok(rows[0].tudo.includes(MARCA_DA_COPIA));
+      assert.equal(rows[0].tudo.includes(chave), false);
+
+      // O consumo morre depois de a Meta aceitar, e a fila entrega outra vez: nada sai, e o endereço que já lá está vale.
+      await admin.query("UPDATE platform.dsar_requests SET estado = 'em_curso', concluido_at = NULL WHERE tenant_id = $1", [c.tenant]);
+      await admin.query("DELETE FROM platform.events_consumed WHERE event_id = $1", [envelope.id]);
+      const antes = graph.envios;
+      await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa: 1 }, producao());
+      assert.equal(graph.envios, antes);
+      const agora = await admin.query("SELECT estado, copia_hash FROM platform.dsar_requests WHERE tenant_id = $1", [c.tenant]);
+      assert.deepEqual(agora.rows, [{ estado: "em_curso", copia_hash: resumoDaChave(chave) }]);
+
+      // Um pedido fechado há mais de uma hora já não dá endereço: diz-se, e a chave de antes fica como estava.
+      await admin.query("UPDATE platform.dsar_requests SET estado = 'concluido', concluido_at = now(), recebido_at = recebido_at - interval '2 hours' WHERE tenant_id = $1", [c.tenant]);
+      const outra = await turno(c, "wamid.copia:1");
+      await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [outra, `Aqui está: ${MARCA_DA_COPIA}`]);
+      const segundo = (await envelopes(c.tenant)).at(-1)!;
+      await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope: segundo, exigeOrdem: false, tentativa: 1 }, producao());
+      assert.doesNotMatch(JSON.stringify(ultimoCorpo), /os-meus-dados/);
+      assert.match(JSON.stringify(ultimoCorpo), /Não consegui preparar a cópia/);
     });
 
     it("KAM-398: a morada em recolha sai só para a Meta, e na base fica a marca; de outro contacto não sai", async () => {
