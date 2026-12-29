@@ -11,7 +11,7 @@ import { ContadoresEmMemoria } from "@kamba/core-ts/inscricao";
 
 import { rotasDaCopia, type OpcoesDaCopia } from "../src/copia/rotas.ts";
 import { ClienteDoLote, LoteIndisponivelError } from "../src/guia_pelo_lote.ts";
-import type { CopiaDosDados, LerCopia } from "../src/lote/copia_dos_dados.ts";
+import { NAO_INCLUIDO, type CopiaDosDados, type LerCopia } from "../src/lote/copia_dos_dados.ts";
 import { CABECALHO_DO_LOTE, CAMINHO_DA_COPIA_INTERNA, criarAppInterna } from "../src/lote/interno.ts";
 
 const CHAVE = "a".repeat(43);
@@ -36,6 +36,8 @@ const COPIA: CopiaDosDados = {
   autorizacoes: [{ para: "marketing", aceite: false, ocorrido_em: EM }],
   ficheiros: [{ tipo: "media_imagem", criado_at: EM }],
   mensagens: [{ em: EM, de: "cliente", texto: MAU }],
+  mensagens_cortadas: true,
+  nao_incluido: NAO_INCLUIDO,
 };
 
 function montar(ler: LerCopia = async (c) => (c === CHAVE ? COPIA : null), contadores: OpcoesDaCopia["contadores"] = new ContadoresEmMemoria()) {
@@ -82,7 +84,7 @@ test("KAM-576: com a chave vê-se tudo, sem código de ninguém, e a chave não 
   assert.equal(corpo.includes("undefined") || corpo.includes("[object"), false);
   for (const visto of [
     "+244999000601", "NIF: 5417032198", "Pedido QWGMV4GK, de 29", "2 x &lt;script&gt;", "12 500", "com a localização",
-    "O que mudou depois neste pedido está no ficheiro", "por transferência: pago", "Promoções e novidades. Recusou", "Imagem", "O que não está aqui",
+    "O que mudou depois neste pedido está no ficheiro", "por transferência: pago", "Promoções e novidades. Recusou", "Imagem", "O que não está aqui", ...NAO_INCLUIDO, "Só estão aqui as mensagens mais recentes",
   ]) assert.ok(corpo.replaceAll(/[\u00a0\u202f]/gu, " ").includes(visto), visto);
   assert.deepEqual(linhas, [{ outcome: "copia_dos_dados_aberta" }]);
 });

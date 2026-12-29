@@ -148,14 +148,28 @@ _PEDE_APAGAR: Final = re.compile(
     r" (?:(?:os|as|o|a|de) )?(?:todos? os |todas? as )?(?:meus?|minhas?) "
     r"(?:dados?|informac\w+|nome|numero|telefone|contactos?|email|nif|registos?|conversas?)\b"
 )
-_OS_MEUS_DADOS: Final = r"(?:todos? |todas? )?(?:(?:os|as) )?(?:meus|minhas) (?:dados|informacoes)(?: pessoais)?"
-#: KAM-576: «quero uma cópia dos meus dados», «que dados têm sobre mim?», «quero ver os meus dados pessoais».
-#: «Mandem os dados» sozinho nao e: pode ser a conta para pagar.
+#: Os dados da pessoa, e nao os de uma entrega ou de uma conta para pagar.
+_OS_MEUS_DADOS: Final = (
+    r"(?:todos? |todas? )?(?:(?:os|as|a) )?(?:meus|minhas?) (?:dados|informac(?:oes|ao))(?: pessoais)?\b"
+    r"(?! (?:(?:de|da|do|dos|das|para) )?(?:a |o )?(?:entrega|envio|pagamento|encomenda|pedido|factur\w*|banc\w*|conta)\b)"
+)
+_SOBRE_MIM: Final = r"(?:sobre|de|acerca de) mim\b"
+_QUEM_TEM: Final = r"(?:(?:voces|a loja|esta loja) )?"
+#: KAM-576: «quero uma cópia dos meus dados», «que dados têm sobre mim?», «mandem-me os meus dados». Uma oracao de cada vez.
 _PEDE_A_COPIA: Final = re.compile(
-    rf"\b(?<!nao quero )(?:uma |a )?copia (?:de |d)?{_OS_MEUS_DADOS}\b"
-    r"|\b(?:que|quais(?: sao)?(?: os)?|os) (?:dados|informacoes) (?:pessoais )?(?:e )?(?:que )?(?:voces |a loja )?"
-    r"(?:tem|teem|guardam?|sabem?) (?:guardados? )?(?:sobre|de|acerca de) mim\b"
-    rf"|\b(?:ver|consultar|receber|descarregar|exportar|aceder a|acesso a)(?:o?s)? {_OS_MEUS_DADOS}\b"
+    rf"\bcopia (?:de |d)?{_OS_MEUS_DADOS}"
+    rf"|\bcopia (?:de |d)(?:todos |todas )?(?:os |as |a )?(?:dados|informac\w+)\b[^,.;!?]{{0,40}}\b{_SOBRE_MIM}"
+    r"|\b(?:que|quais(?: sao)?(?: os| as)?|(?:ver|saber|receber|consultar) (?:os|as)) (?:dados|informac(?:oes|ao)) (?:pessoais )?(?:e )?(?:que )?"
+    rf"{_QUEM_TEM}(?:tem|teem|guardam?|sabem?) {_QUEM_TEM}(?:guardad\w+ )?{_SOBRE_MIM}"
+    rf"|\bo que (?:e que )?{_QUEM_TEM}(?:tem|teem|guardam?|sabem?) {_QUEM_TEM}(?:guardado )?(?:sobre|acerca de) mim\b"
+    rf"|\b(?:ver|consultar|receber|descarregar|baixar|exportar|aceder a|acesso a|download d)(?:o?s)? {_OS_MEUS_DADOS}"
+    rf"|\b(?:mand|envi|mostr|pass|d)(?:a|e|em|ar|eem)[- ]me {_OS_MEUS_DADOS}"
+    rf"|\b(?:mandem?|enviem?|mostr(?:a|em?)) {_OS_MEUS_DADOS}"
+    rf"|\b(?:quero|queria) {_OS_MEUS_DADOS}(?=(?:\W+(?:por favor|pfv|obrigad[oa]))*\W*$)"
+)
+#: Quem nega, quem ja mandou os dele, e quem fala do acesso de outra pessoa.
+_NAO_PEDE_A_COPIA: Final = re.compile(
+    r"\b(?:nao|nunca|sem|mandei|enviei|entreguei|anexei|tenham?|tem acesso|teem acesso|tiver(?:em)?|(?:da|dar|dao|deem) acesso)\b"
 )
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|quero|pode|podem|claro|apag\w+|confirmo)(?:\W+(?:quero|pode|podem|apagar|apaguem|tudo|os dados|por favor|pfv|obrigad[oa]))*\W*$")
 _NAO: Final = re.compile(r"^\W*(?:nao|deixa(?: estar)?|esquece)(?:\W+(?:quero|apagar|apaguem|apague|obrigad[oa]|e preciso|por favor))*\W*$")
@@ -181,14 +195,31 @@ def pede_apagar(texto: str) -> bool:
     return bool(_PEDE_APAGAR.search(sem_acento_minusculo(texto)))
 
 
+def _onde_pede_a_copia(texto: str) -> tuple[int, int] | None:
+    """O bocado em que se pede a copia. A recusa so conta na mesma oracao, e antes dele."""
+    for oracao in re.finditer(r"(?:(?! mas )[^,.;!?\n])+\??", sem_acento_minusculo(texto)):
+        achado = _PEDE_A_COPIA.search(oracao.group())
+        if achado is not None and not _NAO_PEDE_A_COPIA.search(oracao.group()[: achado.end()]):
+            return oracao.start() + achado.start(), oracao.start() + achado.end()
+    return None
+
+
+def _da_a_copia(deps: Dependencias) -> bool:
+    return deps.dados_do_cliente is not None and deps.dados_do_cliente.com_copia
+
+
 def pede_a_copia(deps: Dependencias, texto: str) -> bool:
-    """Se o cliente pediu a copia dos dados dele, e ha quem a de. Quem pede para apagar nao pede a copia."""
-    return (
-        deps.dados_do_cliente is not None
-        and deps.dados_do_cliente.com_copia
-        and not pede_apagar(texto)
-        and bool(_PEDE_A_COPIA.search(sem_acento_minusculo(texto)))
-    )
+    """Se o cliente pediu a copia dos dados dele, e ha quem a de."""
+    return _da_a_copia(deps) and _onde_pede_a_copia(texto) is not None
+
+
+def _pede_mais_do_que_a_copia(texto: str) -> bool:
+    """«quero duas camisas e quero ver os meus dados»: o resto da mensagem tambem pede resposta."""
+    onde = _onde_pede_a_copia(texto)
+    if onde is None:
+        return not _so_cortesia(texto)
+    dito = sem_acento_minusculo(texto)
+    return intencao_por_regras(f"{dito[: onde[0]]} {dito[onde[1] :]}") in _OUTRA_COISA
 
 
 def _e_uma_ordem(texto: str) -> bool:
@@ -198,6 +229,7 @@ def _e_uma_ordem(texto: str) -> bool:
         or largou_o_carrinho(texto)
         or nao_quer_cancelar(texto)
         or pede_apagar(texto)
+        or _onde_pede_a_copia(texto) is not None
         or intencao_por_regras(texto) == "humano"
         or bool(re.match(r"^\W*(?:ver|mostrar?) (?:o )?(?:meu )?carrinho\W*$", sem_acento_minusculo(texto)))
     )
@@ -519,16 +551,21 @@ def fechar_a_pergunta(estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[
     return dict(delta, identificacao={**_fechada(estado, aberta), "largada": True})
 
 
-def resposta_ao_apagar(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]] | None:
+def resposta_ao_apagar(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]] | None:
     """`(texto, botoes)` do `safe_reply`, ou `None` se o turno nao falou disto."""
     desfecho = estado.get("apagar_dados")
     if desfecho is None:
         return None
     if desfecho == "perguntar":
         pergunta = TEXTOS_DOS_DADOS["apagar"]
-        if any(not (pede_apagar(t) or _so_cortesia(t)) for t in _mensagens_deste_turno(estado)):
+        ditas = _mensagens_deste_turno(estado)
+        if any(pede_a_copia(deps, t) for t in ditas):
+            pergunta = f"{TEXTOS_DOS_DADOS['copia_antes']}\n{pergunta}"
+        if any(not (pede_apagar(t) or pede_a_copia(deps, t) or _so_cortesia(t)) for t in ditas):
             pergunta = f"{TEXTOS_DOS_DADOS['outra_mensagem']}\n{pergunta}"
         return pergunta, (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS)
+    if desfecho == "copia" and any(_pede_mais_do_que_a_copia(t) for t in _mensagens_deste_turno(estado)):
+        return f"{TEXTOS_DOS_DADOS['outra_mensagem']}\n{TEXTOS_DOS_DADOS['copia']}", ()
     return TEXTOS_DOS_DADOS[desfecho], (BOTAO_HUMANO,) if desfecho in ("por_apagar", "por_copiar") else ()
 
 

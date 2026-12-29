@@ -3,17 +3,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { SQL_POR_CHAVE } from "../src/outbound/index.ts";
 import { CAMINHO_DA_COPIA, comACopia, FORMA_DA_CHAVE, MARCA_DA_COPIA, origemDasPaginas, resumoDaChave, SQL_DAR_ENDERECO, TEXTO_SEM_COPIA } from "../src/resposta/index.ts";
 
-const QUEM = { tenantId: "t1", contactId: "c1" };
+const QUEM = { tenantId: "t1", contactId: "c1", idempotencyKey: "k1" };
 const ORIGEM = "https://loja.invalid";
 const TEXTO = { tipo: "texto", texto: `Aqui está: ${MARCA_DA_COPIA}\nDura cinco minutos.` } as const;
 
-function base(dsarId: string | null = "d1") {
+function base(dsarId: string | null = "d1", jaTemLinha = false) {
   const pedidos: (readonly unknown[])[] = [];
   return {
     pedidos,
     query: async (sql: string, valores: readonly unknown[] = []) => {
+      if (sql === SQL_POR_CHAVE) {
+        assert.deepEqual(valores, ["t1", "k1"]);
+        return { rows: (jaTemLinha ? [{ id: "o1" }] : []) as never[] };
+      }
       assert.equal(sql, SQL_DAR_ENDERECO);
       pedidos.push(valores);
       return { rows: (dsarId === null ? [] : [{ dsar_id: dsarId }]) as never[] };
@@ -44,6 +49,12 @@ describe("comACopia", () => {
       assert.deepEqual([corpo, dsarId], [{ tipo: "texto", texto: TEXTO_SEM_COPIA }, null]);
     }
     assert.deepEqual(semOrigem.pedidos, []);
+  });
+
+  it("uma repetição do mesmo envio não cunha outra chave: a de antes já está no telefone do cliente", async () => {
+    const bd = base("d1", true);
+    assert.equal((await comACopia(TEXTO, bd, QUEM, ORIGEM)).dsarId, null);
+    assert.deepEqual(bd.pedidos, []);
   });
 
   it("sem a marca não toca na base, e o corpo sai como veio", async () => {

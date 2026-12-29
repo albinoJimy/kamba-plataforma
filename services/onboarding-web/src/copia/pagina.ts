@@ -8,7 +8,6 @@ import { CAMINHO_DA_COPIA, MINUTOS_DA_COPIA } from "@kamba/core-ts/resposta";
 
 import { pagina } from "../documentos/pagina.ts";
 import type { CopiaDosDados } from "../lote/copia_dos_dados.ts";
-import { MAXIMO_DE_MENSAGENS } from "../lote/copia_dos_dados.ts";
 import { dataEmLuanda, escapar, horaEmLuanda, kz, NOMES_DOS_ESTADOS } from "../painel/pagina.ts";
 
 const TITULO = "Os meus dados";
@@ -160,10 +159,9 @@ ${seccao("Marcações", c.marcacoes.map((l) => linhaDe(quando(l["inicio_at"]), t
 ${seccao("O que autorizou", c.autorizacoes.map((l) => linhaDe(legivel(l["para"], NOMES_DO_QUE_AUTORIZOU), l["aceite"] === true ? "Aceitou" : "Recusou", quando(l["ocorrido_em"]))))}
 ${seccao("Ficheiros que mandou", c.ficheiros.map((l) => linhaDe(NOMES_DOS_FICHEIROS[String(l["tipo"])] ?? "Ficheiro", quando(l["criado_at"]))))}
 ${seccao("Mensagens", c.mensagens.map((l) => `<strong>${l["de"] === "cliente" ? "Escreveu" : "A loja respondeu"}</strong>, ${quando(l["em"])}: ${texto(l["texto"])}`))}
-${c.mensagens.length === MAXIMO_DE_MENSAGENS ? "<p>Só estão aqui as mensagens mais recentes.</p>" : ""}
+${c.mensagens_cortadas ? "<p>Só estão aqui as mensagens mais recentes.</p>" : ""}
 <h2>O que não está aqui</h2>
-<p>As imagens e os ficheiros que mandou, e o que falou directamente com um colega da loja. Para os ter, fale com a loja na
-conversa do WhatsApp. Os registos técnicos do serviço também não estão.</p>
+${c.nao_incluido.map((n) => `<p>${escapar(n)}</p>`).join("\n")}
 <p>Se algum dado estiver errado, diga-o à loja. Se quiser que apague os seus dados, escreva na conversa «apaguem os meus dados».</p>`;
   return pagina(TITULO, nonce, corpo, "");
 }

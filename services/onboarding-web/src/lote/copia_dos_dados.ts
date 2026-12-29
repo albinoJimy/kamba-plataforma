@@ -39,7 +39,10 @@ export const SQL_DA_CHAVE = `
 /** `$1` a loja, `$2` as fichas da pessoa. */
 const dela = (tabela: string): string => `${tabela}.tenant_id = $1::uuid AND ${tabela}.contact_id = ANY($2::text[]::uuid[])`;
 
-/** Tudo em `jsonb_agg` dentro da encomenda dela: estas tabelas só chegam à pessoa pela encomenda. */
+/**
+ * Tudo em `jsonb_agg` dentro da encomenda dela: estas tabelas só chegam à pessoa pela encomenda. O `motivo` de uma devolução
+ * fica de fora: é texto livre de quem opera.
+ */
 const daEncomenda = (nome: string, tabela: string, campos: string, ordem: string): string => `
          (SELECT jsonb_agg(jsonb_build_object(${campos}) ORDER BY ${ordem}) FROM platform.${tabela} x
            WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id) AS ${nome}`;
@@ -50,7 +53,7 @@ export const CONSULTAS = {
          o.entrega_modo, o.entrega_zona_nome, o.entrega_minor::text, o.levantamento_ponto_nome, o.meio_pagamento,
          o.paga_at, o.paga_via, o.entregue_at, o.deleted_at AS anulada_at,${[
            daEncomenda("pagamentos", "payment_charges", "'metodo', x.metodo, 'referencia', x.referencia, 'estado', x.estado, 'valor_minor', x.amount_minor, 'criado_at', x.criado_at", "x.criado_at, x.id"),
-           daEncomenda("devolucoes", "refund_cases", "'motivo', x.motivo, 'estado', x.estado, 'valor_minor', x.valor_minor, 'criado_at', x.criado_at, 'fechado_at', x.fechado_at", "x.criado_at, x.id"),
+           daEncomenda("devolucoes", "refund_cases", "'estado', x.estado, 'valor_minor', x.valor_minor, 'criado_at', x.criado_at, 'fechado_at', x.fechado_at", "x.criado_at, x.id"),
            daEncomenda("artigos_em_falta", "order_missing_items", "'linhas', x.linhas, 'valor_minor', x.valor_minor, 'escolha', x.escolha, 'escolhida_at', x.escolhida_at, 'resolucao', x.resolucao", "x.criada_at, x.id"),
            daEncomenda("pedidos_de_cancelamento", "order_cancel_requests", "'pedido_at', x.pedido_at, 'decisao', x.decisao, 'decidido_at', x.decidido_at", "x.pedido_at, x.id"),
            daEncomenda("entregas", "order_delivery_log", "'estado', x.para, 'motivo_falha', x.motivo_falha, 'recebido_por', x.recebido_por, 'nova_data', x.nova_data, 'novo_periodo', x.novo_periodo, 'criado_at', x.criado_at", "x.version"),
@@ -75,6 +78,12 @@ export const CONSULTAS = {
   ) t ORDER BY em DESC LIMIT ${String(MAXIMO_DE_MENSAGENS)}`,
 } as const;
 
+/** O que a cópia não traz, dito na página e no ficheiro. Se se tem de dar é `(a confirmar por parecer)`. */
+export const NAO_INCLUIDO = [
+  "As imagens e os ficheiros que mandou, e o que falou directamente com um colega da loja. Para os ter, fale com a loja na conversa do WhatsApp.",
+  "Os lembretes que a loja lhe mandou, os preços que pediu sem encomendar, as escolhas de autorização que já mudou, as verificações contra abusos e os registos técnicos do serviço.",
+] as const;
+
 /** O nome da cifra de cada campo que o cliente deu: os do `CIFRA_DO_CAMPO` do COM. */
 const SQL_DETALHES = `
   SELECT campo, valor_enc, dek_id, criado_at FROM platform.contact_details
@@ -94,6 +103,9 @@ export interface CopiaDosDados {
   readonly autorizacoes: Linhas;
   readonly ficheiros: Linhas;
   readonly mensagens: Linhas;
+  /** Havia mais mensagens do que as que aqui estão. */
+  readonly mensagens_cortadas: boolean;
+  readonly nao_incluido: readonly string[];
 }
 
 /** A cópia de quem tem esta chave, ou `null`: passou o prazo, houve outra depois, ou nunca existiu. */
@@ -130,7 +142,7 @@ export function copiaDosDados(o: {
         return lidas;
       }),
     );
-    return { formato: 1, loja: quem.loja, escrita_em: new Date().toISOString(), contactos, ...resto };
+    return { formato: 1, loja: quem.loja, escrita_em: new Date().toISOString(), contactos, ...resto, mensagens_cortadas: resto.mensagens.length === MAXIMO_DE_MENSAGENS, nao_incluido: NAO_INCLUIDO };
   };
 }
 

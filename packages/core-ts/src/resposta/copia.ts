@@ -12,6 +12,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
+import { SQL_POR_CHAVE } from "../outbound/consultas.ts";
 import type { ClienteSql, Corpo } from "../outbound/contrato.ts";
 
 /** A mesma do `saida.py` do AGR; um ensaio dele confronta as duas. */
@@ -45,15 +46,20 @@ export const SQL_COPIA_ENTREGUE = `
    WHERE tenant_id = $1 AND dsar_id = $2::uuid AND estado <> 'concluido'
 `;
 
-/** O corpo com o endereço, e o pedido que ele responde. Sem a marca, o corpo sai como veio. */
+/**
+ * O corpo com o endereço, e o pedido que ele responde. Sem a marca, o corpo sai como veio.
+ *
+ * Uma chave de envio que já tem linha não volta a sair (`Saida`, passo 4): cunhar outra matava o endereço que o cliente já
+ * tem. Aí o texto que daqui sai não vai a lado nenhum.
+ */
 export async function comACopia(
   corpo: Corpo,
   bd: ClienteSql,
-  quem: { readonly tenantId: string; readonly contactId: string },
+  quem: { readonly tenantId: string; readonly contactId: string; readonly idempotencyKey: string },
   origem: string | null,
 ): Promise<{ readonly corpo: Corpo; readonly dsarId: string | null }> {
   if (corpo.tipo === "template" || corpo.tipo === "imagem" || !corpo.texto.includes(MARCA_DA_COPIA)) return { corpo, dsarId: null };
-  if (origem !== null) {
+  if (origem !== null && (await bd.query(SQL_POR_CHAVE, [quem.tenantId, quem.idempotencyKey])).rows.length === 0) {
     const chave = randomBytes(32).toString("base64url");
     const { rows } = await bd.query(SQL_DAR_ENDERECO, [quem.tenantId, quem.contactId, resumoDaChave(chave)]);
     const dsarId = rows[0]?.["dsar_id"];

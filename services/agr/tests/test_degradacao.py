@@ -728,7 +728,8 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-440 a 1.27.0 (a encomenda que ficou sem resposta).
         O KAM-389 a 1.28.0 (o campo `variante`).
         O KAM-413 a 1.29.0 (as sugestoes, a chave `sugestao` do `cart` e do `draft`), e o KAM-411 so a
-        *correccao*, 1.29.1. O KAM-415 a 1.29.3 (o aviso do que se achou pela descricao).
+        *correccao*, 1.29.1. O KAM-415 a 1.29.2 (o aviso do que se achou pela
+        descricao), e o KAM-576 a 1.29.3 (a copia dos dados).
         """
         self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.29.3")
 

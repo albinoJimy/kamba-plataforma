@@ -301,7 +301,8 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
   });
 
   app.post(CAMINHO_DA_COPIA_INTERNA, async (c) => {
-    const chave = (await corpoDe(c.req.raw))?.["chave"];
+    const corpo = await corpoDe(c.req.raw);
+    const chave = corpo?.["chave"];
     if (typeof chave !== "string") return c.json({ erro: "pedido" }, 400);
     if (o.copia === undefined) return c.json({ erro: "indisponivel" }, 503);
     const copia = await o.copia(chave);

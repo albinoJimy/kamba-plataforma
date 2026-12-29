@@ -30,10 +30,12 @@ const raiz = process.cwd() + '/../..';
 const { copiaDosDados } = await import(raiz + '/services/onboarding-web/src/lote/copia_dos_dados.ts');
 const { paginaDaCopia } = await import(raiz + '/services/onboarding-web/src/copia/pagina.ts');
 const { opcoesDoConjunto } = await import(raiz + '/services/onboarding-web/src/lote/processo.ts');
-const { Identidade, EnvKeyProvider } = await import(raiz + '/packages/core-ts/dist/identity/index.js');
 const { comACopia, comTenantPorInstrucao, SQL_COPIA_ENTREGUE } = await import(raiz + '/packages/core-ts/dist/resposta/index.js');
 const { createRequire } = await import('node:module');
-const pg = createRequire(raiz + '/services/onboarding-web/src/lote.ts')('pg');
+const doServico = createRequire(raiz + '/services/onboarding-web/src/lote.ts');
+const pg = doServico('pg');
+// O mesmo modulo que o servico usa: a copia das mutacoes tem outro, e um erro dele nao se reconhecia.
+const { Identidade, EnvKeyProvider } = await import(doServico.resolve('@kamba/core-ts/identity'));
 const url = (papel, senha) => Object.assign(new URL(`postgresql://${o.onde}`), { username: papel, password: process.env[senha] }).href;
 const lote = new pg.Pool(opcoesDoConjunto(url('kamba_batch', 'KAMBA_SECRET_DB_BATCH_PASSWORD'), 'lote'));
 const app = new pg.Pool(opcoesDoConjunto(url('kamba_app', 'KAMBA_SECRET_DB_APP_PASSWORD'), 'app'));
@@ -57,7 +59,7 @@ for (const p of o.passos) {
   if (p.endereco) {
     const l = await app.connect();
     const bd = comTenantPorInstrucao(l, p.endereco.tenant);
-    const r = await comACopia({ tipo: 'texto', texto: 'Aqui está: [endereço da cópia]' }, bd, { tenantId: p.endereco.tenant, contactId: p.endereco.contacto }, 'https://exemplo.invalid');
+    const r = await comACopia({ tipo: 'texto', texto: 'Aqui está: [endereço da cópia]' }, bd, { tenantId: p.endereco.tenant, contactId: p.endereco.contacto, idempotencyKey: `copia:${pedidos.length}` }, 'https://exemplo.invalid');
     if (r.dsarId) await bd.query(SQL_COPIA_ENTREGUE, [p.endereco.tenant, r.dsarId]);
     l.release();
     pedidos.push(r.corpo.texto);
@@ -125,6 +127,7 @@ class TestCopiaDosDados(_P):
         self.assertEqual({m["texto"] for m in copia["mensagens"]}, {ela["canario"]})
         self.assertEqual({k: len(copia[k]) for k in ("encomendas", "carrinhos", "orcamentos", "marcacoes", "ficheiros")},
                          {"encomendas": 1, "carrinhos": 1, "orcamentos": 1, "marcacoes": 1, "ficheiros": 4})
+        self.assertFalse(copia["mensagens_cortadas"])
         self.assertEqual([p["valor_minor"] for p in copia["encomendas"][0]["pagamentos"]], [100])
         self.cursor.execute("SELECT estado, copia_hash FROM platform.dsar_requests WHERE dsar_id = %s", (dsar,))
         estado, guardado = self.cursor.fetchone()

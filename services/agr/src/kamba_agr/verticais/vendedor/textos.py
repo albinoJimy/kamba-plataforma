@@ -863,6 +863,10 @@ TEXTOS_DOS_DADOS: Final = {
         "O endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, "
         "escreva outra vez «cópia dos meus dados»."
     ),
+    #: Por cima da pergunta, a quem pede as duas coisas de uma vez: depois de apagados ja nao ha copia.
+    "copia_antes": (
+        "Se quer uma cópia dos seus dados, peça-a antes de os apagar: escreva «cópia dos meus dados»."
+    ),
     "por_copiar": (
         "Não consegui preparar a cópia dos seus dados agora. Peça-a outra vez daqui a pouco, ou fale com um "
         "colega da loja."

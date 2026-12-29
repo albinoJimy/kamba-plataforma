@@ -519,7 +519,11 @@ class TestACopia(ComDados):
         for texto in (
             "quero uma cópia dos meus dados", "Cópia dos meus dados", "que dados têm sobre mim?",
             "quais são os dados que vocês guardam sobre mim", "quero ver os meus dados pessoais",
-            "quero ter acesso aos meus dados", "podem mandar cópia de todos os meus dados?",
+            "quero ter acesso aos meus dados", "podem mandar cópia de todos os meus dados?", "quero os meus dados",
+            "manda-me os meus dados", "enviem-me os meus dados pessoais", "mostra os meus dados",
+            "quero uma cópia dos dados que têm sobre mim", "que dados tem a loja sobre mim",
+            "que informação têm sobre mim?", "o que sabem sobre mim?", "quero uma cópia da minha informação",
+            "quero fazer download dos meus dados", "não quero apagar, quero uma cópia dos meus dados",
         ):
             with self.subTest(texto=texto):
                 self.nova_conversa(_loja())
@@ -532,15 +536,35 @@ class TestACopia(ComDados):
         for texto in (
             "mandem os dados para eu pagar", "quais são os dados bancários?", "quero ver os vestidos",
             "mandei a cópia do comprovativo", "os meus dados estão certos?",
+            "posso ver os meus dados de entrega antes de confirmar?", "não quero que a loja tenha acesso aos meus dados",
+            "não preciso de uma cópia dos meus dados", "não quero receber os meus dados",
+            "já enviei a cópia dos meus dados para o vosso email", "quem tem acesso aos meus dados?",
+            "quero ver os meus dados bancários", "os dados que têm de mim estão errados, corrijam",
+            "posso enviar os meus dados?", "quero os meus dados corrigidos",
         ):
             with self.subTest(texto=texto):
                 self.nova_conversa(_loja())
                 self.escreve(texto)
                 self.assertNotIn(MARCA_DA_COPIA, self.texto)
 
-    def test_apagar_ganha_a_copia(self) -> None:
-        self.escreve("quero ver os meus dados e apaguem os meus dados")
-        self.assertTrue(self.texto.endswith(T["apagar"]), self.texto)
+    def test_quem_pede_as_duas_sabe_que_a_copia_se_pede_antes(self) -> None:
+        for texto in ("quero ver os meus dados e apaguem os meus dados", "quero uma cópia dos meus dados e depois apaguem os meus dados"):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                antes = self.pedidos_de_eliminacao
+                self.escreve(texto)
+                self.assertTrue(self.texto.endswith(f"{T['copia_antes']}\n{T['apagar']}"), self.texto)
+                self.assertEqual(self.pedidos_de_eliminacao, antes)
+
+    def test_o_resto_da_mensagem_nao_se_perde(self) -> None:
+        self.escreve("quero comprar duas camisas azuis e quero ver os meus dados")
+        self.assertTrue(self.texto.endswith(f"{T['outra_mensagem']}\n{T['copia']}"), self.texto)
+
+    def test_a_meio_das_perguntas_nao_e_a_resposta(self) -> None:
+        for passo in ("nome", "numero", "outro_numero", "nif", "segundo_contacto", "email", "observacoes"):
+            for texto in ("Cópia dos meus dados", "quero uma cópia dos meus dados", "Que dados têm sobre mim?"):
+                with self.subTest(passo=passo, texto=texto):
+                    self.assertIsNone(ler_resposta(passo, texto))
 
     def test_sem_a_flag_nao_se_promete(self) -> None:
         self.COPIA = False

@@ -228,7 +228,7 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         ...(o.ambiente === undefined ? {} : { ambiente: o.ambiente }),
       });
       const resultado = await saida.enviar({ ...pedido, corpo });
-      if (resultado.ok && copia.dsarId !== null) await fecharACopia(bd, pedido.tenantId, copia.dsarId, o.log);
+      if (resultado.ok && !resultado.repetido && copia.dsarId !== null) await fecharACopia(bd, pedido.tenantId, copia.dsarId, o.log);
       // KAM-354: a resposta **do bot** que a janela fechada recusa leva o template, uma vez por
       // janela fechada (a chave é a da conversa e do fim da janela), e pelo guarda do bot: em
       // `pausada`, `dono` ou `humano` não sai. Os textos da plataforma e do HND (`doBot: false`)

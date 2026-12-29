@@ -1510,6 +1510,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.copia"
 
+  - id: vendedor_dados_copia_antes
+    texto: "Se quer uma cópia dos seus dados, peça-a antes de os apagar: escreva «cópia dos meus dados»."
+    accao_seguinte: "escrever «cópia dos meus dados», ou tocar num dos botões"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.copia_antes"
+
   - id: vendedor_dados_por_copiar
     texto: "Não consegui preparar a cópia dos seus dados agora. Peça-a outra vez daqui a pouco, ou fale com um colega da loja."
     accao_seguinte: "pedir outra vez, ou falar com um colega"

@@ -8759,7 +8759,7 @@ MUTACOES = [
      "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
      "for (const ficha of [a.contactId]) {",
      "tests_lote"),
-    # KAM-576, a copia dos dados. Quem as mata: `tests_lote/test_copia_dos_dados.py`.
+    # KAM-576, a copia dos dados. Quem as mata: `tests_lote/test_copia_dos_dados.py`, e a do envio o `resposta.bd.test.ts`.
     ('copia dos dados: deixa de filtrar a pessoa', LOTE_COPIA,
      "AND ${tabela}.contact_id = ANY($2::text[]::uuid[])`;",
      "AND (${tabela}.contact_id = ANY($2::text[]::uuid[]) OR true)`;",
@@ -8775,7 +8775,7 @@ MUTACOES = [
     ('copia dos dados: o endereco da-se sem pedido', "packages/core-ts/src/resposta/copia.ts",
      " AND tipo = 'exportacao'\n            AND (estado <> 'concluido' OR recebido_at > now() - interval '1 hour')",
      " AND tipo = 'exportacao'",
-     "tests_lote"),
+     SAIDA),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
