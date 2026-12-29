@@ -14,7 +14,7 @@
 # os manda por SMS a quem opera: o canal que o fundador escolheu a 2026-12-27 (KAM-527).
 #
 # **Enquanto a `KAMBA_SMS_ENVIO` dele for `desligado`, nenhum ser humano e notificado** (KAM-592): os alertas avaliam,
-# agrupam-se e ficam visiveis no Alertmanager. Liga-lo e ordem do fundador (`infra/k3s/prod/lista.yaml`). Os P2 e os P3
+# agrupam-se e ficam visiveis no Alertmanager. Liga-lo e ordem do fundador (na lista dos manifestos de producao). Os P2 e os P3
 # nao tem notificador de proposito: veem-se so aqui.
 #
 # ## O escalamento do §16 nao se escreve aqui, e vale dizer porque

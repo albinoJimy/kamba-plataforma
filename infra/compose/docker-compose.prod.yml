@@ -2748,8 +2748,8 @@ services:
     # KAM-527: os P1 do Alertmanager, por SMS, a quem opera. Na imagem do `onboarding-web`.
     #
     # KAM-592: **desligado**. Recebe os alertas e nao manda nada. O `alertas_sms_a_falhar` (P2) fica
-    # aceso, e e verdade: ninguem esta a ser avisado. O que falta para ligar esta em
-    # `infra/k3s/prod/lista.yaml`.
+    # aceso, e e verdade: ninguem esta a ser avisado. O que falta para ligar esta na
+    # lista dos manifestos de producao.
     <<: *node
     build:
       context: ../..
