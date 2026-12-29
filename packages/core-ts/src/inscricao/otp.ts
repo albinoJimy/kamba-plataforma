@@ -129,7 +129,7 @@ export interface OpcoesDeOtp {
   readonly repositorio: RepositorioDeOtp;
   readonly contadores: Contadores;
   /** Só o envio: o código de entrada também vai por email (KAM-580). */
-  readonly provedor: Pick<OtpProvider, "enviar">;
+  readonly provedor: Pick<OtpProvider, "enviar" | "disponivel">;
   /** A chave **actual** do anel do `pepper_onboarding_ident`. */
   readonly chave: Uint8Array;
   readonly relogio?: Relogio;
@@ -186,7 +186,7 @@ export function hmacDoCodigo(chave: Uint8Array, onboardingId: string, codigo: st
 export class Otp {
   readonly #repositorio: RepositorioDeOtp;
   readonly #contadores: Contadores;
-  readonly #provedor: Pick<OtpProvider, "enviar">;
+  readonly #provedor: Pick<OtpProvider, "enviar" | "disponivel">;
   readonly #chave: Uint8Array;
   readonly #relogio: Relogio;
   readonly #alerta: Alerta;
