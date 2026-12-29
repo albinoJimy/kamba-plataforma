@@ -56,8 +56,15 @@ class TestAtendimento(test_prod.Ensaio):
         codigo, texto = self.comando("dar-acesso", "--tenant", LOJA, "--email", "ana@exemplo.invalid", "--nome", " Ana ")
         self.assertEqual((codigo, texto.splitlines()[-1]), (0, ENDERECO))
         (args, dados), = self.pedidos
-        self.assertEqual(dados, {"tenant": LOJA, "email": "ana@exemplo.invalid", "nome": "Ana"})
+        self.assertEqual(dados, {"tenant": LOJA, "email": "ana@exemplo.invalid", "nome": "Ana", "todas": False})
         self.assertNotIn("ana@", " ".join(args))
+
+    def test_quem_ja_atende_noutra_loja_nao_recebe_endereco(self):
+        self.responde = (0, json.dumps({"acesso": "dado"}), "")
+        codigo, texto = self.comando("dar-acesso", "--tenant", LOJA, "--email", "ana@exemplo.invalid", "--nome", "Ana")
+        self.assertEqual(codigo, 0)
+        self.assertIn("Ja atende noutra loja", texto)
+        self.assertNotIn("http", texto)
 
     def test_uma_pessoa_mal_escrita_recusa_sem_correr_nada(self):
         for tenant, email, nome in ((LOJA[:-1], "a@b", "A"), (LOJA, "sem-arroba", "A"), (LOJA, "a@b", " ")):

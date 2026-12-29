@@ -14,8 +14,7 @@ fora:
 por_ligar:
   - nome: chatwoot
     razao: >-
-      A borda só lhe encaminha o `/app/*`; as outras rotas precisam de um nome próprio na entrada (KAM-271). Está
-      fora do caminho da compra (decisão P2 do ADR-L013).
+      Serve o painel de quem atende (KAM-333). Está fora do caminho da compra (decisão P2 do ADR-L013).
   - nome: chatwoot-worker
     razao: O mesmo do `chatwoot`; sem conta nem caixa de entrada, não tem trabalho.
   - nome: litellm

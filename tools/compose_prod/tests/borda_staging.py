@@ -83,6 +83,8 @@ FORMAS_ESTRANHAS = (
 #: E as que passam: a consulta nao conta para a forma.
 FORMAS_SIMPLES = ("/entrar?c=a%2fb/../c", "/wa/webhook?hub.mode=subscribe&x=%2E%5c", "/painel/produtos/x.y")
 DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
+#: O Chatwoot conta as entradas falhadas pelo `Forwarded`, se vier: a borda tira-o sempre (KAM-590).
+DENTRO_DO_CHATWOOT = {"header_up -Forwarded"}
 
 # ------------------------------------------------- o STO pela borda (KAM-255)
 
@@ -161,8 +163,9 @@ def regras(texto: str) -> list[Regra]:
                 ((accao, opcoes),) = filhos
                 palavras = accao.split()
                 _exigir(len(palavras) == 2 and palavras[0] == "reverse_proxy", accao)
-                _exigir({c for c, _ in opcoes} <= DENTRO_DO_PROXY, accao)
                 servico, _, porta = palavras[1].partition(":")
+                ditas = {c for c, _ in opcoes}
+                _exigir(ditas == DENTRO_DO_CHATWOOT if servico == "chatwoot" else ditas <= DENTRO_DO_PROXY, accao)
                 _exigir(PORTAS.get(servico) == porta, accao)
                 for padrao in nomes[resto[0]] if resto[0].startswith("@") else resto:
                     _exigir("*" not in padrao.removesuffix("/*"), padrao)

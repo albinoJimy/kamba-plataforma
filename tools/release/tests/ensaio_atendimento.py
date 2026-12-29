@@ -124,12 +124,12 @@ class Pilha:
         docker("network", "rm", f"kam590-{self.s}", verificar=False)
 
     def pedir(self, verbo: str, caminho: str, corpo: dict | None = None, sessao: dict | None = None,
-              de: str = QUEM_PEDE) -> tuple[int, dict, dict]:
+              de: str = QUEM_PEDE, **mais: str) -> tuple[int, dict, dict]:
         """Um pedido pela borda, com o `X-Forwarded-For` que o Traefik escreve."""
         pedido = urllib.request.Request(
             f"http://127.0.0.1:{self.porta}{caminho}", method=verbo,
             data=json.dumps(corpo).encode() if corpo is not None else None,
-            headers={"Content-Type": "application/json", "X-Forwarded-For": f"{de}, {TRAEFIK}", **(sessao or {})})
+            headers={"Content-Type": "application/json", "X-Forwarded-For": f"{de}, {TRAEFIK}", **(sessao or {}), **mais})
 
         class SemSeguir(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *_args):
@@ -182,6 +182,16 @@ def mandar(pilha: Pilha, accao: str, *args: str) -> tuple[int, str]:
     return codigo, saida.getvalue()
 
 
+#: Quem gere a outra loja, e quem gere a instalacao: o comando nao lhes toca.
+GESTORES = """
+d = JSON.parse(STDIN.read)
+faz = ->(classe, email) { u = classe.new(name: "G", email: email, password: "Aa1!xxxxxxxx"); u.skip_confirmation!; u.save!; u }
+AccountUser.create!(account: Account.find_by!(name: "kamba-#{d["loja"]}"), user: faz.(User, "gestor@exemplo.invalid"), role: :administrator)
+faz.(SuperAdmin, "raiz@exemplo.invalid")
+puts "{}"
+"""
+
+
 def correr(pilha: Pilha) -> dict[str, object]:
     v: dict[str, object] = {}
     estado, cabecalhos, _ = pilha.pedir("GET", "/app/login")
@@ -226,17 +236,45 @@ def correr(pilha: Pilha) -> dict[str, object]:
                                          {"webhook": {"url": "http://queue:6379"}}, sessao)[0] == 401
     v["ninguem se regista sozinho"] = pilha.pedir("POST", "/api/v1/accounts", {
         "account_name": "x", "email": "x@exemplo.invalid", "user_full_name": "x", "password": senha})[0] in (403, 404)
-    v["prod tirar-acesso"] = mandar(pilha, "tirar-acesso", *pessoa) == (0, "atendimento: acesso tirado, pessoa apagada\n")
-    v["a sessao aberta acabou"] = pilha.pedir("GET", "/api/v1/profile", sessao=sessao)[0] == 401
-    v["e repeti-lo nao falha"] = mandar(pilha, "tirar-acesso", *pessoa) == (0, "atendimento: acesso nao_tinha\n")
+    # A mesma pessoa em duas lojas, e as recusas, com o Ruby verdadeiro.
+    noutra = ("--tenant", OUTRA, "--email", EMAIL)
+    codigo, texto = mandar(pilha, "dar-acesso", *noutra, "--nome", "Ana")
+    v["quem ja atende noutra loja junta-se sem endereco"] = codigo == 0 and "acesso dado" in texto and "http" not in texto
+    v["e a palavra-passe dela continua"] = pilha.pedir("GET", f"/api/v1/accounts/{alheia}/conversations", sessao=sessao)[0] == 200
+    codigo, texto = mandar(pilha, "dar-acesso", *noutra, "--nome", "Ana", "--abre-todas-as-lojas")
+    pendente = texto.strip().rsplit("=", 1)[-1]
+    v["o endereco para todas as lojas pede-se por escrito"] = codigo == 0 and "http" in texto
+    v["prod acessos"] = mandar(pilha, "acessos", "--tenant", LOJA) == (0, f"atendimento: 1 pessoa(s)\n  Ana <{EMAIL}>\n")
+    v["tirar de uma loja deixa a outra"] = mandar(pilha, "tirar-acesso", *noutra) == (
+        0, "atendimento: acesso tirado; continua noutra loja\n")
+    v["e mata o endereco por usar"] = escolher(pendente) == 422
+    v["e as sessoes"] = pilha.pedir("GET", "/api/v1/profile", sessao=sessao)[0] == 401
+    pilha.rails(GESTORES, {"loja": OUTRA})
+    for quem in ("gestor", "raiz"):
+        for accao, mais in (("dar-acesso", ("--nome", "G", "--abre-todas-as-lojas")), ("tirar-acesso", ())):
+            codigo, texto = mandar(pilha, accao, "--tenant", LOJA, "--email", f"{quem}@exemplo.invalid", *mais)
+            v[f"{accao} recusa: {quem}"] = codigo == 1 and "administradora" in texto and "http" not in texto
+    codigo, texto = mandar(pilha, "tirar-acesso", "--tenant", LOJA, "--email", "anna@exemplo.invalid")
+    v["um email enganado recusa"] = codigo == 1 and "prod acessos" in texto
+    codigo, texto = mandar(pilha, "tirar-acesso", "--tenant", LOJA, "--email", f"kamba-{LOJA}@handoff.invalid")
+    v["o utilizador da KAMBA recusa"] = codigo == 1
 
-    def errar(de: str) -> int:
-        return pilha.pedir("POST", "/auth/sign_in", {"email": f"{secrets.token_hex(4)}@exemplo.invalid", "password": "x"}, de=de)[0]
+    estado, cabecalhos, _ = pilha.pedir("POST", "/auth/sign_in", {"email": EMAIL, "password": senha}, de="203.0.113.9")
+    sessao = {n: cabecalhos.get(n, "") for n in ("access-token", "client", "uid", "token-type")}
+    v["a pessoa volta a entrar na primeira"] = estado == 200 and pilha.pedir("GET", "/api/v1/profile", sessao=sessao)[0] == 200
+    v["prod tirar-acesso"] = mandar(pilha, "tirar-acesso", *pessoa) == (0, "atendimento: acesso tirado; pessoa apagada do Chatwoot\n")
+    v["a sessao aberta acabou"] = pilha.pedir("GET", "/api/v1/profile", sessao=sessao)[0] == 401
+
+    def errar(de: str, **mais: str) -> int:
+        return pilha.pedir("POST", "/auth/sign_in", {"email": f"{secrets.token_hex(4)}@exemplo.invalid", "password": "x"},
+                           de=de, **mais)[0]
 
     ensaios = [errar("203.0.113.5") for _ in range(6)]
     v["cinco tentativas, e a sexta trava"] = ensaios == [401] * 5 + [429]
     # O Traefik poe o endereco verdadeiro no fim, e o que quem pede inventou fica antes dele.
     v["inventar outro endereco nao destrava"] = errar("192.0.2.77, 203.0.113.5") == 429
+    # O Rack le o `Forwarded` antes do outro: a borda tira-o.
+    v["nem pelo Forwarded"] = errar("203.0.113.5", Forwarded="for=198.51.100.44") == 429
     v["outra pessoa entra a mesma"] = errar("203.0.113.6") == 401
     return v
 
