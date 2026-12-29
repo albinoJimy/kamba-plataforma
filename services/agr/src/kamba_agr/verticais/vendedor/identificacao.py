@@ -56,8 +56,10 @@ from .leitura import (
     intencao_por_regras,
     largou_o_carrinho,
     nao_quer_cancelar,
+    pede_o_menu,
     pediu_cancelamento,
     quer_cancelar,
+    quer_voltar,
     sem_acento_minusculo,
 )
 from .leitura_da_entrega import e_de_morada
@@ -352,6 +354,10 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
     """O que o texto responde a pergunta do `passo`, ou `None` se fala de outra coisa."""
     if not texto.strip():
         return None
+    if pede_o_menu(texto):
+        return None  # KAM-587: abre-se o menu, e ninguem fica a chamar-se assim
+    if quer_voltar(texto):
+        return _mal_dito(texto, "numero" if passo == OUTRO_NUMERO else passo)  # a pergunta repete-se
     dito = sem_acento_minusculo(texto)
     if passo == "nome":
         return _ler_nome(texto)

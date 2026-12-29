@@ -528,6 +528,28 @@ class TestValidacao(ComEntrega):
                 self.assertGreaterEqual(len(self.conversa.saida.enviadas), antes)
                 self.assertIsNone(next(iter(self.com.moradas.values()))["referencia"])
 
+    def test_um_comando_nao_e_a_morada_nem_o_bairro(self) -> None:
+        """KAM-587: «voltar» ficava guardado como o ponto de referencia, e saia o «Confirmar»."""
+        for dito in ("voltar", "Voltar atrás", "menu", "ver o menu", "sair", "ajuda"):
+            with self.subTest(dito, passo="referencia"):
+                self.nova_conversa(_loja())
+                self.ate_a_referencia()
+                self.diz(dito)
+                self.assertIsNone(next(iter(self.com.moradas.values()))["referencia"])
+                self.assertFalse(any(b.startswith("confirm:") for b in self.botoes))
+            with self.subTest(dito, passo="bairro"):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.toca(RECEBER)
+                self.toca(f"zona:{MAIANGA['id']}")
+                final = self.diz(dito)
+                self.assertFalse(final["cart"]["entrega"].get("bairro"), final["cart"]["entrega"])
+
+    def test_voltar_dentro_de_uma_frase_ainda_e_a_morada(self) -> None:
+        self.ate_a_referencia()
+        self.diz("na volta da igreja, casa azul")
+        self.assertEqual(next(iter(self.com.moradas.values()))["referencia"], "na volta da igreja, casa azul")
+
     def test_a_morada_escrita_mais_tarde_ainda_serve(self) -> None:
         self.ate_a_referencia()
         self.diz("a que horas fecham?")

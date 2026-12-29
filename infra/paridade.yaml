@@ -743,6 +743,16 @@ diferencas:
     credor: KAM-391
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ESTADO_DA_CONVERSA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
+      carrinho. Falta medir em `staging` com o modelo verdadeiro, aprovar os três textos e a ordem do fundador para
+      produção.
+    credor: KAM-587
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
     difere: só em staging
     estado: em_falta

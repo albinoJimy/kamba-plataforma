@@ -3,6 +3,9 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e o `escrever` do `carrinho`. Um contacto ficticio, sem pedido
 nenhum, escreve cada frase e diz-se que resposta leu: umas decidem-se por regra, as outras so o modelo as percebe.
 
+Com a `KAMBA_ESTADO_DA_CONVERSA` ligada (KAM-587) mede ainda o que uma frase vaga pode mudar: poe um artigo no carrinho,
+diz que nao o quer, chama uma pessoa por palavras soltas, e o carrinho tem de la estar no fim, sem passagem nenhuma.
+
 **Nao compra, nao declara pagamentos, nao escreve ao dono e nao chama ninguem da loja**: a oferta do colega le-se, e nao
 se aceita. O contacto sai no fim, como no G2. O traco leva a frase, que esta neste ficheiro, e nunca a resposta.
 
@@ -52,6 +55,29 @@ def qual_resposta(texto):
     return vistas[0] if len(vistas) == 1 else "outra"
 
 
+def medir_o_estado(cliente):
+    """KAM-587. Sem a flag nao ha o que medir, e diz-se."""
+    flag = flag_do_pod("agr", "KAMBA_ESTADO_DA_CONVERSA")
+    if flag != "ligada":
+        emitir("o estado da conversa por medir", True, flag=flag)
+        return True
+    certo = "Carregador" in escrever(cliente, "quero comprar carregador")["texto"]
+    emitir("um artigo no carrinho", certo)
+    # (a frase, o que a resposta pode trazer, se as regras a decidem)
+    for frase, marcas, por_regra in (
+        ("nao quero esta cor", ("Quer esvaziar o carrinho?",), True),
+        ("nao", ("Carregador",), True),
+        ("mano, chama ai um kota de carne e osso", ("Prefere falar com um colega", "N\u00e3o percebi"), False),
+        ("ver carrinho", ("Carregador",), True),
+    ):
+        r = escrever(cliente, frase)
+        bem = any(m in r["texto"] for m in marcas)
+        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"])
+        certo = certo and bem
+    escrever(cliente, "cancelar")
+    return certo
+
+
 def medir_as_frases():
     inicio = um("/*q:relogio*/ SELECT clock_timestamp();")
     cliente = Cliente()
@@ -63,6 +89,7 @@ def medir_as_frases():
         if vista != esperada:
             erradas.append(frase)
         emitir("frase", vista == esperada, frase=frase, vista=vista, esperada=esperada, por_regra=por_regra, reply_id=r["id"])
+    estado_certo = medir_o_estado(cliente)
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(tokens_in), 0), "
                  "coalesce(sum(tokens_out), 0), coalesce(sum(custo_usd), 0), coalesce(max(latencia_ms), 0) "
@@ -72,6 +99,7 @@ def medir_as_frases():
         {"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "tokens_in": int(l[3]), "tokens_out": int(l[4]),
          "custo_usd": l[5], "latencia_maxima_ms": int(l[6])} for l in linhas])
     exigir("as frases todas", not erradas, "%d de %d com outra resposta" % (len(erradas), len(FRASES)))
+    exigir("o estado da conversa", estado_certo, "uma frase vaga mudou o carrinho, ou passou a conversa")
 '''
 
 

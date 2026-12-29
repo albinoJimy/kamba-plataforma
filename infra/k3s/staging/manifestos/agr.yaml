@@ -109,6 +109,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_ESGOTADOS_NO_FIM"
                   value: "ligada"
+                - name: "KAMBA_ESTADO_DA_CONVERSA"
+                  value: "ligada"
                 - name: "KAMBA_ESTADO_DA_VENDA"
                   value: "ligada"
                 - name: "KAMBA_FICHA_DO_PRODUTO"
