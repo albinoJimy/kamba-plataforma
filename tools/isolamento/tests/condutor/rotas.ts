@@ -3871,6 +3871,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           ? new Telefone(TELEFONE_DE_A_NO_PAINEL, [pepper, null])
           : null,
       otp: {
+        disponivel: true,
         async enviar(id: string) {
           enviados.push(id);
           return { enviado: true, expiraEm: new Date(agora.getTime() + 300_000) };
@@ -6153,7 +6154,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
         podeConferirVolta: async () => true,
         concluirOtp: async (id: string) => (chamadas.push(id), true),
       },
-      otp: { verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
+      otp: { disponivel: true, verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
       ligar: true,
       painel: true,
       contratos: true,

@@ -603,6 +603,7 @@ describe("a criação de lojas pelo processo verdadeiro (KAM-530)", () => {
     ambiente = {
       PATH: process.env.PATH ?? "",
       KAMBA_AMBIENTE: "prod",
+      KAMBA_SMS_ENVIO: "desligado",
       KAMBA_LOTE_DB_URL: url("kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"),
       KAMBA_LOTE_APP_DB_URL: url("kamba_app", "KAMBA_SECRET_DB_APP_PASSWORD"),
       KAMBA_QUEUE_URL: "redis://127.0.0.1:1",
