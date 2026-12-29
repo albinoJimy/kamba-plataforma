@@ -5,7 +5,7 @@
 
 Lê a mesma `infra/paridade.yaml`. As `funcoes` dizem quando cada uma se liga (`abre`), que outras têm de estar
 ligadas (`pede`) e o que falta antes (`falta`); cada diferença aponta para a sua com `funcao`. Uma função sem
-diferenças já está igual nos dois lados: conta como ligada. O `antes_de_abrir` são os tickets que não ligam nada
+diferenças e sem nada em falta já está igual nos dois lados: conta como ligada. O `antes_de_abrir` são os tickets que não ligam nada
 e sem os quais não se abre.
 
 Não liga nada, não fala com servidor nenhum e não corre nos gates: ler estes campos na CI é decisão do fundador.
@@ -53,7 +53,7 @@ class Ticket:
 @dataclasses.dataclass(frozen=True)
 class Lista:
     funcoes: dict[str, Funcao]
-    #: As que ainda diferem entre os dois ambientes: o que há para ligar.
+    #: As que ainda diferem entre os dois ambientes, ou têm uma condição por cumprir: o que há para ligar.
     por_ligar: frozenset[str]
     antes: tuple[str, ...]
     fora: dict[str, str]
@@ -94,6 +94,8 @@ def ler(raiz: Path) -> tuple[Lista, list[str]]:
             por_ligar.add(funcao)
         elif d.get("estado") == "em_falta":
             defeitos.append(f"entrada {numero} ({d['nomes'][0]}): em falta e sem `funcao`; ninguém sabe quando se liga")
+    # Desligada nos dois lados não é diferença nenhuma, e está por ligar na mesma: di-lo a condição por cumprir.
+    por_ligar |= {f.id for f in funcoes.values() if f.falta}
     fora = {f["ticket"]: str(f.get("razao") or "") for f in dados.get("nao_trava") or ()}
     lista = Lista(funcoes, frozenset(por_ligar), tuple(dados.get("antes_de_abrir") or ()), fora, ler_tickets(raiz))
     return lista, defeitos + _defeitos(lista)

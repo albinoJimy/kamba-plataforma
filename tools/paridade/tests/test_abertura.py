@@ -149,8 +149,18 @@ class Lista(Caso):
         self.recusa("função `menu`: é da primeira loja, e pede `mapa`, que não é")
 
     def test_ligada_em_producao_sem_a_que_pede(self):
-        self.tabela(TABELA.replace("      - escolhas\n", "      - escolhas\n").replace("    funcao: menu\n", "    funcao: escolhas\n"))
+        self.tabela(TABELA.replace('    falta:\n      - "textos"\n', "").replace("    funcao: menu\n", "    funcao: escolhas\n"))
         self.recusa("função `menu`: está ligada em produção, e pede `escolhas`, que não está")
+
+    def test_desligada_nos_dois_lados_nao_passa_por_ligada(self):
+        self.tabela(TABELA.replace("""    nome: "Já ligada nos dois"
+    abre: primeira_loja
+""", """    nome: "Já ligada nos dois"
+    abre: primeira_loja
+    falta:
+      - "chave KAM-101"
+"""))
+        self.recusa("`mapa` pede `base`, que não está na combinação", "--ligar", "mapa")
 
     def test_um_circulo_diz_se(self):
         self.tabela(TABELA.replace('    nome: "As escolhas"\n    abre: primeira_loja\n',

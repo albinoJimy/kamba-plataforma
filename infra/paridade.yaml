@@ -342,6 +342,12 @@ funcoes:
   - id: estado_da_venda
     nome: "Guarda-se em que ponto está cada venda. O cliente não vê"
     abre: primeira_loja
+  - id: frases_vagas
+    nome: "Uma frase vaga pergunta, em vez de mudar o carrinho. Gasta com o modelo"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-583"
+      - "textos"
   - id: gestao
     nome: "Reservas, correcção de encomendas e ficha do cliente no painel"
     abre: primeira_loja
@@ -1270,6 +1276,7 @@ diferencas:
     nomes:
       - "agr:KAMBA_ESTADO_DA_CONVERSA"
     difere: só em staging
+    funcao: frases_vagas
     estado: em_falta
     razao: >-
       KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
