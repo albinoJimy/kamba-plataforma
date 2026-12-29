@@ -46,7 +46,26 @@ export class RegistoIlegivelError extends Error {
   override readonly name = "RegistoIlegivelError";
 }
 
-export function registoNoMotor(motor: Pick<Motor, "put" | "get" | "list">): RegistoFora {
+/** O destino de fora não respondeu ou recusou. Tem nome próprio para o registo não o confundir com o armazém da pilha. */
+export class RegistoDeForaIndisponivelError extends Error {
+  override readonly name = "RegistoDeForaIndisponivelError";
+}
+
+/** O mesmo motor, com as falhas do destino pelo nome. */
+function deFora(motor: Pick<Motor, "put" | "get" | "list">): Pick<Motor, "put" | "get" | "list"> {
+  const nomear = async <T>(pedido: Promise<T>): Promise<T> => {
+    try {
+      return await pedido;
+    } catch (erro) {
+      if (erro instanceof ObjectoInexistenteError) throw erro;
+      throw new RegistoDeForaIndisponivelError("o registo dos apagamentos, fora do servidor, nao respondeu", { cause: erro });
+    }
+  };
+  return { put: (...a) => nomear(motor.put(...a)), get: (...a) => nomear(motor.get(...a)), list: (...a) => nomear(motor.list(...a)) };
+}
+
+export function registoNoMotor(dado: Pick<Motor, "put" | "get" | "list">): RegistoFora {
+  const motor = deFora(dado);
   return {
     async guardar(a) {
       // Junta às fichas que já lá estão: uma base reposta pode não ter uma delas, e uma cópia mais nova trazia-a de volta.

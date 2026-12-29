@@ -73,7 +73,8 @@ não alcança o que está guardado, e o `repor.py --destino-em` lê o destino co
 
 1. O endereço em `KAMBA_COPIA_ENDPOINT`, e o mesmo nome em `../egress/copia-base.yaml` e
    `../egress/proxy-saida.yaml`. O do registo dos apagamentos (`KAMBA_COPIA_STORAGE_ENDPOINT`) vai também em
-   `../egress/onboarding-lote.yaml`.
+   `../egress/onboarding-lote.yaml`, e o fornecedor tem de aceitar escritas que pedem cifra AES256
+   (`x-amz-server-side-encryption`): no ensaio, um destino sem chave de cifra recusou-as com 500.
 2. `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO` e `KAMBA_COPIA_APD_REF`. Sem a última o processo recusa enviar: em
    produção trata tudo como dados reais.
 3. No cofre, `db_copia_password`, `backup_repo_cifra_passphrase` e `backup_repo_credenciais/escrita`, e a cópia

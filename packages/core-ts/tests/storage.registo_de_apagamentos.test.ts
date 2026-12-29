@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import { ObjectoInexistenteError } from "../src/storage/port.ts";
 import type { Motor } from "../src/storage/motor.ts";
-import { registoForaDoServidor, registoNoMotor, RegistoIlegivelError, type ApagamentoRegistado } from "../src/storage/registo_de_apagamentos.ts";
+import { registoForaDoServidor, registoNoMotor, RegistoDeForaIndisponivelError, RegistoIlegivelError, type ApagamentoRegistado } from "../src/storage/registo_de_apagamentos.ts";
 
 const PEDIDO: ApagamentoRegistado = {
   dsarId: "00000000-0000-4000-8000-0000000000d1",
@@ -50,6 +50,14 @@ describe("o registo dos apagamentos (KAM-576)", () => {
     await registo.guardar(PEDIDO);
     await registo.guardar({ ...PEDIDO, fichas: [PEDIDO.contactId] });
     assert.deepEqual((await registo.ler())[0]?.fichas, PEDIDO.fichas);
+  });
+
+  it("o destino que recusa tem nome próprio, a escrever e a ler", async () => {
+    const recusa = async () => { throw new Error("500"); };
+    const { falso } = motor();
+    await assert.rejects(registoNoMotor({ ...falso, put: recusa } as never).guardar(PEDIDO), RegistoDeForaIndisponivelError);
+    await assert.rejects(registoNoMotor({ ...falso, get: recusa } as never).guardar(PEDIDO), RegistoDeForaIndisponivelError);
+    await assert.rejects(registoNoMotor({ ...falso, list: recusa } as never).ler(), RegistoDeForaIndisponivelError);
   });
 
   it("uma lista cortada ou um registo estragado levantam: calados, traziam alguém de volta", async () => {

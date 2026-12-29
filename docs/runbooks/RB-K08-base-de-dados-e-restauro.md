@@ -390,12 +390,14 @@ Escrito e ensaiado contra um PostgreSQL e um armazém S3 descartáveis; **não e
    - `sem_registo_fora` ou `apagamento_por_configurar`: faltam as `KAMBA_COPIA_STORAGE_*`. **Não se ligam os serviços.**
    - `registo_vazio`: o destino está trocado, ou nunca ninguém pediu para se apagar. Só no segundo caso se repete com
      `--registo-vazio`.
-   - Um erro de ligação ao registo pode ser a saída: o nome do destino tem de estar em `infra/egress/onboarding-lote.yaml`.
+   - `RegistoDeForaIndisponivelError`: o destino de fora recusou ou não respondeu. Pode ser a credencial, a cifra (tem de
+     aceitar AES256) ou a saída: o nome do destino tem de estar em `infra/egress/onboarding-lote.yaml`.
 6. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
 
 O comando não pergunta de que hora é a cópia: repete o registo todo, porque repetir um apagamento que ela já tinha não faz
 nada e saltar um traz a pessoa de volta. **O que não alcança:** um pedido escreve-se fora até cinco minutos depois de feito, e só
-com a `KAMBA_APAGAR_A_PEDIDO` ligada. Os que se fizeram antes disso, e depois da cópia, perdem-se com a base.
+com a `KAMBA_APAGAR_A_PEDIDO` ligada. Os que se fizeram antes disso, e depois da cópia, perdem-se com a base. E **não dá por
+um ficheiro que falte entre outros**: se alguém mexeu no destino, compara antes a pasta `apagamentos/` com as versões guardadas.
 
 ## Controlo de versões
 
