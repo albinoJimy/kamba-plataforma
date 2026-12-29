@@ -721,7 +721,8 @@ class TestDescidasDoContacto(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "owner_contacts_retirado_ck"):
             self.cursor.execute(INSERIR_CONTACTO, (tenants[1], "email", None))
         alembic_ok("upgrade", "head")
-        self.cursor.execute("DELETE FROM platform.tenants WHERE id = ANY(%s::uuid[])", ([str(t) for t in tenants],))
+        for tabela, coluna in (("owner_contacts", "tenant_id"), ("tenants", "id")):
+            self.cursor.execute(f"DELETE FROM platform.{tabela} WHERE {coluna} = ANY(%s::uuid[])", ([str(t) for t in tenants],))
 
     def test_desce_com_linhas_e_sobe_outra_vez(self) -> None:
         """Desce **com linhas** e nao recusa, ao contrario da `0015`.
