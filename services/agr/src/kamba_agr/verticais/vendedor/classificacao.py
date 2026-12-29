@@ -39,6 +39,7 @@ from .apoio import (
     registar_entrada,
 )
 from .arestas import INTENCOES
+from .assuntos import CONTACTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .escolha import (
@@ -70,7 +71,7 @@ from .leitura import (
     quer_cancelar,
     sem_acento_minusculo,
 )
-from .linhas import toque_do_carrinho, toque_no_ponto
+from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
 from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
@@ -235,6 +236,34 @@ def classify(deps: Dependencias):
                 **({"seguir": seguir} if seguir else {}),
             },
         }
+
+    def _pelo_assunto(estado: dict[str, Any], texto: str, aberta: Aberta | None) -> dict[str, Any] | None:
+        """KAM-583: o que se diz de um pedido ja feito nao e uma procura no catalogo. Vale nos dois modos."""
+        dito = assunto_do_turno(estado)
+        if dito in (None, DESPEDIDA) or (deps.comprovativo and pede_o_comprovativo(texto)):
+            return None
+        return _servir(estado, dito, aberta)
+
+    def _da_despedida(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any] | None:
+        """«obrigado», «ok», «até amanhã»: nao vai ao modelo."""
+        return _servir(estado, DESPEDIDA, aberta) if assunto_do_turno(estado) == DESPEDIDA else None
+
+    def _servir(estado: dict[str, Any], dito: str, aberta: Aberta | None) -> dict[str, Any]:
+        """O caminho de um assunto. **Nenhum muda o carrinho nem o pedido**: mostra-se, ou oferece-se o colega."""
+        if dito in (DESPEDIDA, PAGAR, MUDAR_A_ENTREGA) and (por_fechar := _por_fechar(estado, aberta)) is not None:
+            return por_fechar
+        if dito == PAGAR and estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
+            dito = DESPEDIDA  # sem opcoes a mostrar: o texto diz que falta registar o pedido, e como se continua
+        intencao = {TAXA: "info_loja", CONTACTO: "info_loja", PAGAR: "encomenda"}.get(dito, "outro")
+        return {"intent": intencao, "escolha_do_turno": {"assunto": dito}}
+
+    def _por_fechar(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any] | None:
+        """As opcoes do carrinho que ainda nao e um pedido, outra vez, ou `None` se nao ha nenhum a frente."""
+        if aberta is None or estado.get("stage") != "awaiting_confirm" or carrinho_vivo(deps, estado) is None:
+            return None
+        ids = [o.id for o in aberta.opcoes]
+        regista = any(i.startswith((PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_MEIO)) for i in ids)
+        return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_pedir" if regista else "toque_para_escolher")
 
     async def _pelo_modelo(
         estado: dict[str, Any], texto: str, aberta: Aberta
@@ -438,6 +467,9 @@ def classify(deps: Dependencias):
                 das_regras = intencao_por_regras(texto)
                 if aceitou_o_colega(estado, texto):
                     return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+                do_assunto = _pelo_assunto(estado, texto, aberta)
+                if do_assunto is not None:
+                    return do_assunto
                 if _quer_o_comprovativo(deps, texto, das_regras) or _e_de_um_pedido(
                     deps, estado, texto, das_regras
                 ):
@@ -448,6 +480,8 @@ def classify(deps: Dependencias):
                     aceito = await _decidir_o_aceito(deps, estado)
                     if aceito is not None and aceito["intent"] == "humano":
                         return aceito
+                if das_regras is None and (despedida := _da_despedida(estado, aberta)) is not None:
+                    return despedida
             return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
 
         # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
@@ -462,6 +496,9 @@ def classify(deps: Dependencias):
         if aceitou_o_colega(estado, texto):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+        do_assunto = _pelo_assunto(estado, texto, aberta)
+        if do_assunto is not None:
+            return do_assunto
         intencao = intencao_por_regras(texto)
         if _quer_o_comprovativo(deps, texto, intencao):
             return {"intent": "encomenda"}
@@ -520,6 +557,8 @@ def classify(deps: Dependencias):
                 return {"intent": "preco_stock", "orcamento": dict(anterior, negociacao=True)}
             if intencao is None:
                 return {"intent": "preco_stock"}
+        if intencao is None and (despedida := _da_despedida(estado, aberta)) is not None:
+            return despedida
         if (
             intencao is None
             and aberta is not None
@@ -548,6 +587,9 @@ def classify(deps: Dependencias):
             # Um valor fora das nove **nao** entra no estado: o `r_intent`
             # mandava-o a `other` de qualquer maneira, e escrever no estado uma
             # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
+            if escolhida in DO_MODELO:
+                # KAM-583: a mesma lista das regras, para o que elas nao conhecem dito de outra maneira.
+                return _servir(estado, DO_MODELO[escolhida], aberta)
             intencao = escolhida if escolhida in INTENCOES else None
         if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):
             # KAM-415: nem as regras nem um modelo decidiram, e a lista diz que artigo ele descreve. O «outro»

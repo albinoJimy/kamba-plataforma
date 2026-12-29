@@ -155,6 +155,28 @@ MSG_FORA_DE_AMBITO: Final = (
     "Prefere falar com um colega da loja?"
 )
 
+#: KAM-583. *Proposta* ao fundador. O que se diz a quem se despede, e a quem pede para um pedido ja feito o
+#: que so a loja faz. As ultimas tres oferecem o colega e nao o chamam: a passagem guarda os avisos do pedido.
+TEXTOS_DOS_ASSUNTOS: Final = {
+    "de_nada": "De nada. Se precisar de mais alguma coisa, escreva aqui.",
+    "esta_bem": "Está bem. Se precisar de mais alguma coisa, escreva aqui.",
+    "por_registar": (
+        "Está bem. O pedido ainda não ficou registado. Para continuar, escreva «ver carrinho»."
+    ),
+    "pos_venda": "Quem trata disso é uma pessoa da loja. Prefere falar com um colega da loja?",
+    "mudar_a_entrega": (
+        "Num pedido já registado, só a loja pode mudar onde o recebe. Prefere falar com um colega da loja?"
+    ),
+    "corrigir_dados": (
+        "Quem corrige os seus dados é uma pessoa da loja. Prefere falar com um colega da loja?"
+    ),
+    "taxas": "A taxa de entrega depende da zona:",
+    "taxas_por_ler": (
+        "Não consegui ver as taxas de entrega agora. Pergunte outra vez daqui a pouco. Pode também falar "
+        "com um colega da loja."
+    ),
+}
+
 #: KAM-333 (criterio 5): ja nao sai pelo `send` daqui. Vai ao HND no pedido da
 #: passagem (`mensagem`), e e o anfitriao que a envia depois de a aceitar.
 MSG_HUMANO_A_CAMINHO: Final = (

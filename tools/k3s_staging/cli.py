@@ -16,7 +16,7 @@ from . import (
     avisos_guardados, avisos_por_sms,
     canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
@@ -92,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
+    jornada.argumentos(f)
+    f = comandos.add_parser("frases", help="as frases que o cliente escreve por palavras dele, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-583)")
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
@@ -265,6 +267,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
+        if opcoes.comando == "frases":
+            return frases.comando(raiz, opcoes)
         if opcoes.comando == "menu":
             return menu.comando(raiz, opcoes)
         if opcoes.comando == "templates-da-loja":

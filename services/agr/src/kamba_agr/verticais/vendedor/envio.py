@@ -40,10 +40,12 @@ from .cancelamento import (
     pergunta_do_turno,
     resposta_ao_cancelar,
 )
+from .assuntos import COM_TEXTO, DESPEDIDA, agradeceu, decidido
 from .cancelar_encomenda import larga_a_lista
 from .encomendas import acerto_do_estagio
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
+from .linhas import carrinho_vivo
 from .menu import responder as responder_a_entrada
 from .perguntas import PERGUNTAS, contar, pergunta_dos_ids
 from .textos import (
@@ -68,6 +70,7 @@ from .textos import (
     TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_AJUDA,
     TEXTOS_DA_JORNADA,
+    TEXTOS_DOS_ASSUNTOS,
 )
 
 
@@ -423,6 +426,8 @@ def safe_reply(deps: Dependencias):
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
             if deps.ajuda_na_pesquisa:
                 fora = f"{fora} {TEXTOS_DA_AJUDA['dica']}"
+        if fora == MSG_FORA_DE_AMBITO and estado.get("intent") == "outro":
+            fora = _do_assunto(deps, estado) or fora
         # KAM-384: uma legenda que nao pede nada («segue o comprovativo») fala da imagem.
         acerto: dict[str, str] = {}
         da_imagem = None
@@ -465,6 +470,20 @@ def safe_reply(deps: Dependencias):
         return {**resposta, **acerto}
 
     return no
+
+
+def _do_assunto(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:
+    """KAM-583: a resposta a uma despedida, ou ao que so a loja faz num pedido ja registado."""
+    dito = decidido(estado)
+    if dito not in COM_TEXTO:
+        return None
+    if dito != DESPEDIDA:
+        return TEXTOS_DOS_ASSUNTOS[dito]
+    if estado.get("asset_id") or estado.get("anexo"):
+        return None  # a legenda «obrigado»: responde-se a imagem
+    if deps.varias_linhas and estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
+        return TEXTOS_DOS_ASSUNTOS["por_registar"]
+    return TEXTOS_DOS_ASSUNTOS["de_nada" if agradeceu(_texto_do_turno(estado)) else "esta_bem"]
 
 
 def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:

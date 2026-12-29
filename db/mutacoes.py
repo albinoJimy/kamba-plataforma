@@ -10586,6 +10586,31 @@ MUTACOES = [
     ("numero do pedido: a capacidade de uma bateria", "services/agr/src/kamba_agr/verticais/vendedor/apoio.py", "AKZ|MAH)$", "AKZ)$", AGR_UNIT),
     ("modo reduzido: o aceito de uma proposta valida perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      'aceito is not None and aceito["intent"] == "humano"', 'aceito is None and aceito["intent"] == "humano"', AGR_UNIT),
+    # KAM-583. O `test_assuntos_do_pedido.py` corre cada frase nos dois modos.
+    ("assuntos: a despedida volta a oferecer o colega", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     "fora = _do_assunto(deps, estado) or fora", "pass", AGR_UNIT),
+    ("assuntos: «quero devolver» volta ao catalogo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        do_assunto = _pelo_assunto(estado, texto, aberta)\n        if do_assunto is not None:",
+     "        do_assunto = None\n        if do_assunto is not None:", AGR_UNIT),
+    ("assuntos: em modo reduzido voltam ao menu", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "                do_assunto = _pelo_assunto(estado, texto, aberta)\n", "                do_assunto = None\n", AGR_UNIT),
+    ("assuntos: a resposta do modelo perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if escolhida in DO_MODELO:", "if False:", AGR_UNIT),
+    ("assuntos: a taxa de entrega que nao se leu diz que so se levanta", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
+     'return {"draft": {"dados": {"taxas": "por_ler"}}}', "pass", AGR_UNIT),
+    ("morada: «quero mudar a morada» fica como referencia", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "if _MUDA_A_MORADA.match(dito):", "if False:", AGR_UNIT),
+    # KAM-584. O aviso do prazo de um pedido manda escrever «já paguei», e declarava-se o outro.
+    ("ja paguei: com um fechado por prazo ao lado, declara o outro", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if com_prazo and not pedido and cobranca is None:", "    if False:", AGR_UNIT),
+    ("ja paguei: o fechado nao vem na lista", "services/agr/src/kamba_agr/verticais/vendedor/pagamento.py",
+     "fechados = [_fechado(f) for f in fora_do_prazo]", "fechados = []", AGR_UNIT),
+    ("ja paguei: a resposta nao diz de que pedido e", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if aviso == PAGAMENTO_DECLARADO and any(", "if False and any(", AGR_UNIT),
+    ("ja paguei: um pedido fechado antes de nascer o outro tambem conta", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "AND n.criado_at < c.valid_until)", "AND n.criado_at IS NOT NULL)", "tests_agr"),
+    ("comprovativo: com um fechado por prazo ao lado, junta-se ao outro", "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py",
+     "        if not self.com_prazo:\n            return []\n", "        return []\n", "tests_agr"),
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
@@ -16123,6 +16148,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_escolhas",
     "test_consulta_da_encomenda",
     "test_regras_sem_modelo",  # KAM-563
+    "test_assuntos_do_pedido",  # KAM-583
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
