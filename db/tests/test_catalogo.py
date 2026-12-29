@@ -2620,7 +2620,7 @@ class TestPapeis(ComBase):
         )
         return {linha[0]: linha[1:] for linha in linhas}
 
-    def test_existem_os_doze_e_so_os_doze(self) -> None:
+    def test_existem_os_treze_e_so_os_treze(self) -> None:
         """Os tres do KAM-003, o `kamba_resolver` do KAM-004, o `kamba_identity`
         do KAM-008, o `kamba_audit` do KAM-012, o `kamba_agr` do KAM-026 e o
         `kamba_pay_hooks` do KAM-053.
@@ -2669,12 +2669,17 @@ class TestPapeis(ComBase):
         correr como `kamba_app`. Por coluna, sem escrever encomendas nem ver
         cobrancas de assinatura; o que alcanca mede-se em
         `tests_pagamentos/test_papel_do_pay.py`.
+
+        **O decimo terceiro e o `kamba_copia` do KAM-575**: comeca e acaba uma
+        copia fisica, sem privilegio em tabela nenhuma. So existe com a
+        palavra-passe no ambiente; mede-se em `test_papel_da_copia.py`.
         """
         self.assertEqual(
             set(self.atributos()),
             {"kamba_migrator", "kamba_app", "kamba_batch", "kamba_resolver",
              "kamba_identity", "kamba_audit", "kamba_agr", "kamba_pay_hooks",
-             "kamba_pay", "kamba_litellm", "kamba_breakglass", "kamba_pay_encomendas"},
+             "kamba_pay", "kamba_litellm", "kamba_breakglass", "kamba_pay_encomendas",
+             "kamba_copia"},
         )
 
     def test_nenhum_e_superutilizador_nem_cria_bases_ou_papeis(self) -> None:
@@ -2724,6 +2729,8 @@ class TestPapeis(ComBase):
                 # KAM-247: o proxy de LLM nao tem RLS a contornar na base dele,
                 # e na da plataforma nem entra.
                 "kamba_litellm": False,
+                # KAM-575: nao le tabelas por SQL; os dados saem pelos ficheiros.
+                "kamba_copia": False,
                 # KAM-259: o portao do acesso de excepcao escreve a cadeia de
                 # plataforma pela porta `SECURITY DEFINER`, e e a politica
                 # `breakglass_registo` do dono que o deixa. Com `BYPASSRLS`
