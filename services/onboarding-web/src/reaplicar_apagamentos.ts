@@ -8,9 +8,10 @@
  * reaplicarem as retenções legais** (`docs/runbooks/RB-K08-base-de-dados-e-restauro.md`): por isso não espera que as
  * conversas parem. Repetir não faz nada a mais.
  *
- * Sai com 0 quando não ficou nenhum por aplicar, 1 se falhou, e 3 se ficou algum à espera (diz quantos e porquê).
+ * Sai com 0 quando não ficou nenhum por aplicar, 1 se falhou, e 3 se ficou algum à espera (diz porquê).
  */
 
+import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 
 import { instalar, type Logger } from "@kamba/core-ts/logger";
@@ -18,6 +19,7 @@ import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import type { ApagamentoRegistado } from "@kamba/core-ts/storage/registo_de_apagamentos";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
+import { vigiarConjunto } from "@kamba/core-ts";
 import pg from "pg";
 
 import { APAGAMENTOS, portasDosApagamentos, SQL_POR_FECHAR, VARIAVEL_DO_APAGAMENTO, type PortasDosApagamentos } from "./lote/apagamentos.ts";
@@ -35,21 +37,30 @@ export const SQL_REPOR_PEDIDO = `
 const VOLTAS = 20;
 const ENTRE_VOLTAS_MS = 15_000;
 
-/** Repõe os que começaram depois da cópia. Uma ficha que a cópia não tem também não voltou. */
+/** O pedido da ficha `contactId` leva o identificador dele; o de cada uma das outras sai dos dois, e repetir dá o mesmo. */
+export function idDoPedido(a: ApagamentoRegistado, ficha: string): string {
+  if (ficha === a.contactId) return a.dsarId;
+  const h = createHash("sha256").update(`${a.dsarId}:${ficha}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Repõe os que começaram depois da cópia, um por ficha: nela podem estar ainda separadas. Uma ficha que a cópia não tem não voltou. */
 export async function reporPedidos(app: ConjuntoDoLote, registados: readonly ApagamentoRegistado[], copiaDe: Date): Promise<number> {
   let repostos = 0;
   for (const a of registados) {
     if (a.comecouEm.getTime() <= copiaDe.getTime()) continue;
-    const ligacao = await app.connect();
-    try {
-      const { rows } = await comTenant(ligacao, a.tenantId, () =>
-        ligacao.query(SQL_REPOR_PEDIDO, [a.dsarId, a.tenantId, a.contactId, a.papel, a.recebidoEm, a.prazoDias, a.prazoEm]),
-      );
-      repostos += rows.length;
-    } catch (erro) {
-      if ((erro as { code?: string }).code !== "23503") throw erro;
-    } finally {
-      ligacao.release();
+    for (const ficha of new Set([a.contactId, ...a.fichas])) {
+      const ligacao = await app.connect();
+      try {
+        const { rows } = await comTenant(ligacao, a.tenantId, () =>
+          ligacao.query(SQL_REPOR_PEDIDO, [idDoPedido(a, ficha), a.tenantId, ficha, a.papel, a.recebidoEm, a.prazoDias, a.prazoEm]),
+        );
+        repostos += rows.length;
+      } catch (erro) {
+        if ((erro as { code?: string }).code !== "23503") throw erro;
+      } finally {
+        ligacao.release();
+      }
     }
   }
   return repostos;
@@ -75,18 +86,28 @@ export async function repetir(
   }
 }
 
-async function principal(): Promise<void> {
-  const log = instalar(SERVICE);
+/** O que falta para correr, pelo código que sai no registo. */
+class FaltaError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+
+async function principal(log: Logger): Promise<void> {
   const { values } = parseArgs({ options: { "copia-de": { type: "string" } } });
   const copiaDe = new Date(values["copia-de"] ?? "");
-  if (Number.isNaN(copiaDe.getTime())) throw new Error("falta --copia-de com o instante da copia reposta (ISO 8601)");
+  if (Number.isNaN(copiaDe.getTime())) throw new FaltaError("falta_o_instante_da_copia");
   const config = lerConfiguracao(process.env);
   const urlDaIdentidade = process.env[VARIAVEL_DA_IDENTIDADE_DO_LOTE]?.trim();
-  if (!urlDaIdentidade) throw new Error(`falta a ${VARIAVEL_DA_IDENTIDADE_DO_LOTE}`);
-  const conjuntos = [config.urlDoLote, config.urlDaApp, urlDaIdentidade].map(
-    (url, i) => new pg.Pool({ ...opcoesDoConjunto(url, i === 1 ? "app" : "lote"), application_name: "reaplicar-apagamentos" }),
-  );
-  const [lote, app, identidades] = conjuntos as [pg.Pool, pg.Pool, pg.Pool];
+  if (!urlDaIdentidade) throw new FaltaError("sem_identidade");
+  const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
+  const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
+  const identidades = new pg.Pool(opcoesDoConjunto(urlDaIdentidade, "lote"));
+  vigiarConjunto(lote, "ligacao_perdida", log);
+  vigiarConjunto(app, "ligacao_perdida", log);
+  vigiarConjunto(identidades, "ligacao_perdida", log);
   try {
     await verificarPapeis(lote, app);
     const portas = await portasDosApagamentos({
@@ -100,21 +121,23 @@ async function principal(): Promise<void> {
       env: { ...process.env, [VARIAVEL_DO_APAGAMENTO]: "ligada" },
       log,
     });
-    if (portas === null) throw new Error("o apagamento esta por configurar: ver o registo");
-    if (portas.fora === null) throw new Error("sem o registo guardado fora do servidor nao se sabe quem se apagou depois da copia");
-    const repostos = await reporPedidos(app as never, await portas.fora.ler(), copiaDe);
+    if (portas === null) throw new FaltaError("apagamento_por_configurar");
+    if (portas.fora === null) throw new FaltaError("sem_registo_fora");
+    await reporPedidos(app as never, await portas.fora.ler(), copiaDe);
     const ficaram = await repetir(portas, log);
-    process.stdout.write(`${JSON.stringify({ pedidos_repostos: repostos, por_fechar: ficaram })}\n`);
+    for (const motivo of Object.keys(ficaram)) log.warn({ outcome: "apagamentos_por_fechar", error_code: motivo });
+    log.info({ outcome: "apagamentos_repetidos" });
     if (Object.keys(ficaram).length > 0) process.exitCode = 3;
   } finally {
-    await Promise.allSettled(conjuntos.map((c) => c.end()));
+    await Promise.allSettled([lote, app, identidades].map((c) => c.end()));
   }
 }
 
 if (import.meta.main) {
-  principal()
+  const log = instalar(SERVICE);
+  principal(log)
     .catch((erro: unknown) => {
-      process.stderr.write(`${erro instanceof Error ? erro.message : "erro desconhecido"}\n`);
+      log.error({ outcome: "reaplicar_falhou", error_code: erro instanceof FaltaError ? erro.code : erro instanceof Error ? erro.name : "desconhecido" });
       process.exitCode = 1;
     })
     .finally(() => process.exit());

@@ -1629,6 +1629,28 @@ tests:
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
 
   - interval: 1m
+    name: "apagamento_parado: falha antes de chegar aos sitios TEM de disparar, a retencao legal nao"
+    input_series:
+      - series: 'apagamento_pedidos_por_fechar{motivo="falha",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5 1x60'
+      - series: 'apagamento_pedidos_por_fechar{motivo="retencao_legal",job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x65'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: apagamento_parado
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: apagamento_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+              motivo: falha
+            exp_annotations:
+              resumo: "Um pedido de apagamento de um cliente nao anda sozinho."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+  - interval: 1m
     name: "apagamento_atrasado: vinte dias, TEM de disparar"
     input_series:
       - series: 'apagamento_pedidos_atrasados{job="onboarding-lote",instance="onboarding-lote:3014"}'

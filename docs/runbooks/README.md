@@ -65,7 +65,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`numero-por-registar.md`](numero-por-registar.md), o KAM-544 o
 [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), e, sem alerta, o KAM-556 o
 [`dono-sem-telemovel.md`](dono-sem-telemovel.md) e o KAM-558 o
-[`autorizacao-da-apd.md`](autorizacao-da-apd.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`autorizacao-da-apd.md`](autorizacao-da-apd.md), e o KAM-576 o
+[`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -239,6 +240,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conversas_do_chatwoot_fora_do_prazo` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; a severidade e as 13 h são *proposta* |
 | `conversas_do_chatwoot_por_medir` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; as 13 h são *proposta* |
 | `apagamento_a_falhar` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; a severidade e a meia hora são *proposta* |
+| `apagamento_parado` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; a severidade e a meia hora são *proposta* |
 | `apagamento_atrasado` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; os 20 dias são os do KAM-070 |
 | `apagamentos_por_medir` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; os 15 min são *proposta* |
 | `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
@@ -411,4 +413,4 @@ procedimento.
 | 1.44 | Dezembro 2026 | **KAM-564**: as duas regras das conversas do Chatwoot fora do prazo, com o [`conversas-fora-do-prazo.md`](conversas-fora-do-prazo.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.45 | Dezembro 2026 | **KAM-571**: as três regras do tecto do modelo por loja, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |
 | 1.46 | Dezembro 2026 | **KAM-571**: o `orcamento_do_modelo_esgotado` passa a P1. | Equipa KAMBÁ (redigido por agente) |
-| 1.47 | Dezembro 2026 | **KAM-576**: as três regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.47 | Dezembro 2026 | **KAM-576**: as quatro regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

@@ -10,6 +10,7 @@ const PEDIDO: ApagamentoRegistado = {
   dsarId: "00000000-0000-4000-8000-0000000000d1",
   tenantId: "00000000-0000-4000-8000-0000000000a1",
   contactId: "00000000-0000-4000-8000-0000000000c1",
+  fichas: ["00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"],
   papel: "subcontratada",
   recebidoEm: new Date("2027-01-01T10:00:00Z"),
   prazoDias: 30,
@@ -40,12 +41,12 @@ describe("o registo dos apagamentos (KAM-576)", () => {
     assert.deepEqual(await registo.ler(), [PEDIDO]);
     assert.deepEqual([...guardados.keys()], [`apagamentos/${PEDIDO.dsarId}.json`]);
     const campos = Object.keys(JSON.parse(Buffer.from([...guardados.values()][0]!).toString("utf8")) as object).sort();
-    assert.deepEqual(campos, ["comecouEm", "contactId", "dsarId", "formato", "papel", "prazoDias", "prazoEm", "recebidoEm", "tenantId"], "só identificadores e datas");
+    assert.deepEqual(campos, ["comecouEm", "contactId", "dsarId", "fichas", "formato", "papel", "prazoDias", "prazoEm", "recebidoEm", "tenantId"], "só identificadores e datas");
   });
 
   it("uma lista cortada ou um registo estragado levantam: calados, traziam alguém de volta", async () => {
     await assert.rejects(registoNoMotor(motor(true).falso).ler(), RegistoIlegivelError);
-    for (const texto of ["{", "{}", JSON.stringify({ formato: 1, ...PEDIDO, comecouEm: "ontem" }), JSON.stringify({ formato: 2, ...PEDIDO })]) {
+    for (const texto of ["{", "{}", JSON.stringify({ formato: 1, ...PEDIDO, comecouEm: "ontem" }), JSON.stringify({ formato: 2, ...PEDIDO }), JSON.stringify({ formato: 1, ...PEDIDO, fichas: [] })]) {
       const { falso, guardados } = motor();
       guardados.set("apagamentos/x.json", Buffer.from(texto));
       await assert.rejects(registoNoMotor(falso).ler(), RegistoIlegivelError, texto);

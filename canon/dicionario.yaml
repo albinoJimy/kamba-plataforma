@@ -32292,15 +32292,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.127"
     conceito: "Apagar"
-    canonico: "LARGAR_MIDIA e MOVER_MIDIA da identidade, SQL_LARGAR_MIDIA do COM"
+    canonico: "MOVER_MIDIA da identidade"
     literais:
-      - "LARGAR_MIDIA"
       - "MOVER_MIDIA"
-      - "SQL_LARGAR_MIDIA"
     nomes:
-      - "LARGAR_MIDIA"
       - "MOVER_MIDIA"
-      - "SQL_LARGAR_MIDIA"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.127"

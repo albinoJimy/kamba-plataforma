@@ -259,8 +259,8 @@ Escrito e ensaiado contra um PostgreSQL e um armazém S3 descartáveis; **não e
    node services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de 2027-01-10T03:00:00Z
    ```
 
-4. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com quantos e porquê. Com `1`,
-   ou com `falha` ou `por_aplicar` no resumo, corrige-se a causa e repete-se: repetir não faz nada a mais.
+4. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com o porquê no registo. Com `1`,
+   ou com `falha` ou `por_aplicar`, corrige-se a causa e repete-se: repetir não faz nada a mais.
 5. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
 
 Em dúvida quanto ao instante, usa-se um **mais antigo**: repetir um apagamento que a cópia já tinha não faz nada, e

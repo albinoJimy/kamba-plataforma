@@ -754,7 +754,15 @@ metricas:
     exposta_por:
       - onboarding-lote
     ajuda: Pedidos de apagamento de clientes por fechar, pelo que os segura.
-    etiquetas: [motivo]
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - por_aplicar
+          - retencao_legal
+          - pessoa_da_loja
+          - em_conversa
+          - encomenda_por_acabar
+          - falha
 
   - nome: apagamento_pedidos_atrasados
     tipo: gauge
@@ -770,7 +778,15 @@ metricas:
     exposta_por:
       - onboarding-lote
     ajuda: Pedidos de apagamento em que um sitio falhou na ultima volta.
-    etiquetas: [escopo]
+    etiquetas:
+      - nome: escopo
+        dominio:
+          - cofre
+          - agr
+          - sto
+          - dat
+          - idx
+          - chatwoot
 
   - nome: apagamento_ligado
     tipo: gauge

@@ -26,6 +26,8 @@ export interface ApagamentoRegistado {
   readonly dsarId: string;
   readonly tenantId: string;
   readonly contactId: string;
+  /** Todas as fichas da pessoa: numa cópia anterior a juntarem-se, cada uma está inteira. */
+  readonly fichas: readonly string[];
   readonly recebidoEm: Date;
   readonly prazoDias: number;
   readonly prazoEm: Date;
@@ -82,9 +84,13 @@ function interpretar(texto: string): ApagamentoRegistado {
     if (Number.isNaN(d.getTime())) throw new RegistoIlegivelError(`um registo de apagamento traz ${nome} ilegivel`);
     return d;
   };
+  const fichas = l["fichas"];
+  if (!Array.isArray(fichas) || fichas.length === 0 || !fichas.every((f) => typeof f === "string" && f !== "")) {
+    throw new RegistoIlegivelError("um registo de apagamento nao traz as fichas");
+  }
   if (l["formato"] !== FORMATO || !Number.isInteger(l["prazoDias"])) throw new RegistoIlegivelError("um registo de apagamento com outro formato");
   return {
-    dsarId: cadeia("dsarId"), tenantId: cadeia("tenantId"), contactId: cadeia("contactId"), papel: cadeia("papel"),
+    dsarId: cadeia("dsarId"), tenantId: cadeia("tenantId"), contactId: cadeia("contactId"), fichas, papel: cadeia("papel"),
     recebidoEm: instante("recebidoEm"), prazoEm: instante("prazoEm"), comecouEm: instante("comecouEm"), prazoDias: l["prazoDias"] as number,
   };
 }

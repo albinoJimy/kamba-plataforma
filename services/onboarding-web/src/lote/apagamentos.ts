@@ -28,7 +28,7 @@
  */
 
 import { PurgaDoChatwoot } from "@kamba/core-ts/hnd";
-import { EnvKeyProvider, Identidade, type ClienteDeIdentidade } from "@kamba/core-ts/identity";
+import { EnvKeyProvider, FichaInesperadaError, Identidade, type ClienteDeIdentidade } from "@kamba/core-ts/identity";
 import type { Logger } from "@kamba/core-ts/logger";
 import { chaveDoContactoNoProvedor } from "@kamba/core-ts/modos";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
@@ -53,6 +53,7 @@ export const SOSSEGO_COM_PESSOA_MS = 24 * HORA_MS;
 /** O máximo que uma encomenda por acabar, ou uma conversa que não pára, segura o pedido: o cliente leu trinta dias. ***Proposta***. */
 export const ESPERA_MAXIMA_MS = 25 * DIA_MS;
 /** O `ALERTA_AOS_DIAS` do `direitos/contrato.py`; o `db/tests_lote/test_apagamentos.py` confronta-os. */
+export const VALIDADE_DA_CONTA_MS = 15 * 60_000;
 export const DIAS_DO_ALERTA = 20;
 
 /** Os do `direitos/contrato.py`, na mesma ordem. */
@@ -96,12 +97,17 @@ export const SQL_SITUACAO = `
          EXISTS (SELECT 1 FROM platform.conversations c
                   WHERE c.tenant_id = $1::uuid AND c.contact_id = ANY($2::text[]::uuid[])
                     AND greatest(c.last_inbound_at, c.last_human_activity_at)
-                        > CASE WHEN c.mode = 'bot' THEN $3::timestamptz ELSE $4::timestamptz END) AS em_conversa,
+                        > CASE WHEN c.mode = 'bot' THEN $3::timestamptz ELSE $4::timestamptz END)
+           OR EXISTS (SELECT 1 FROM platform.agent_replies r
+                       WHERE r.tenant_id = $1::uuid AND r.contact_id = ANY($2::text[]::uuid[]) AND r.criado_at > $3::timestamptz) AS em_conversa,
          EXISTS (SELECT 1 FROM platform.conversations c
                   WHERE c.tenant_id = $1::uuid AND c.contact_id = ANY($2::text[]::uuid[]) AND c.mode <> 'bot') AS com_pessoa,
          EXISTS (SELECT 1 FROM platform.orders_mirror o
                   WHERE o.tenant_id = $1::uuid AND o.contact_id = ANY($2::text[]::uuid[]) AND o.deleted_at IS NULL
-                    AND o.estado NOT IN ('entregue', 'cancelada', 'expirada', 'reembolsada'))
+                    AND (o.estado NOT IN ('entregue', 'cancelada', 'expirada', 'reembolsada')
+                      -- Acabou agora mesmo: o aviso ao cliente ainda vai a caminho.
+                      OR EXISTS (SELECT 1 FROM platform.order_state_log l
+                                  WHERE l.tenant_id = o.tenant_id AND l.order_id = o.id AND l.em > $3::timestamptz)))
            OR EXISTS (SELECT 1 FROM platform.refund_cases r
                         JOIN platform.orders_mirror o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
                        WHERE r.tenant_id = $1::uuid AND o.contact_id = ANY($2::text[]::uuid[]) AND r.fechado_at IS NULL)
@@ -271,8 +277,8 @@ interface Pedido {
   readonly recebidoEm: Date;
   readonly aplicados: ReadonlySet<Escopo>;
   readonly cofreEm: Date | null;
-  /** O que se guarda fora do servidor, menos a hora. */
-  readonly registo: Omit<ApagamentoRegistado, "comecouEm">;
+  /** O que se guarda fora do servidor, menos a hora e as fichas. */
+  readonly registo: Omit<ApagamentoRegistado, "comecouEm" | "fichas">;
 }
 interface Situacao {
   readonly motivo: Motivo | null;
@@ -280,9 +286,14 @@ interface Situacao {
   readonly comPessoa: boolean;
 }
 
-/** Um *hold* posto a meio: pára ali, e o que falta espera. */
-class RetidoEntretanto extends Error {
-  override readonly name = "RetidoEntretanto";
+/** Um *hold* ou outra ficha apareceram a meio: pára ali, e o que falta é da volta seguinte. */
+class ParouAMeio extends Error {
+  override readonly name = "ParouAMeio";
+  readonly motivo: "retencao_legal" | null;
+  constructor(motivo: "retencao_legal" | null) {
+    super("parou a meio");
+    this.motivo = motivo;
+  }
 }
 
 export class MetricaDosApagamentos {
@@ -290,6 +301,7 @@ export class MetricaDosApagamentos {
   #fora = false;
   #porFechar: ReadonlyMap<string, number> | null = null;
   #atrasados: number | null = null;
+  #acabouEm = 0;
   #falhas: ReadonlyMap<Escopo, number> | null = null;
 
   /** Uma volta por todos os pedidos por fechar. Nunca levanta. `null` com o interruptor desligado: só conta. */
@@ -314,10 +326,8 @@ export class MetricaDosApagamentos {
       }
       this.#porFechar = porFechar;
       this.#atrasados = atrasados;
+      this.#acabouEm = Date.now();
     } catch (erro) {
-      // Sem conta, o alerta de quem não mede é que fala: um número velho parecia bom.
-      this.#porFechar = null;
-      this.#atrasados = null;
       log.error({ outcome: "apagamento_volta_falhou", error_code: nomeDo(erro) });
     }
   }
@@ -337,7 +347,7 @@ export class MetricaDosApagamentos {
       }
       motivo = desfecho;
     } catch (erro) {
-      motivo = erro instanceof RetidoEntretanto ? "retencao_legal" : "falha";
+      motivo = erro instanceof ParouAMeio ? erro.motivo : "falha";
       if (motivo === "falha") log.error({ outcome: "apagamento_pedido_falhou", tenant_id: d.tenantId, error_code: nomeDo(erro) });
     }
     try {
@@ -348,7 +358,8 @@ export class MetricaDosApagamentos {
   }
 
   async #aplicar(p: PortasDosApagamentos, d: Pedido, agora: Date, falhou: (e: Escopo, erro: unknown) => void): Promise<Motivo | null | "fechado"> {
-    const fichas = (await consultar(p.lote, SQL_FICHAS, [d.tenantId, d.contactId]))[0]?.["fichas"] as string[];
+    const lerFichas = async () => (await consultar(p.lote, SQL_FICHAS, [d.tenantId, d.contactId]))[0]?.["fichas"] as string[];
+    const fichas = await lerFichas();
     const situacao = async (): Promise<Situacao> => await lerSituacao(p, d, fichas, agora);
     const antes = await situacao();
     if (antes.motivo !== null) return antes.motivo;
@@ -356,23 +367,23 @@ export class MetricaDosApagamentos {
     const alvo = [d.tenantId, fichas] as const;
     let falhas = 0;
     let porAcabar = false;
-    /** O *hold* confere-se antes de cada sítio. `false`: o sítio ainda não acabou, e a volta seguinte repete-o. */
-    const escopo = async (nome: Escopo, apagar: () => Promise<boolean | void>): Promise<void> => {
-      if ((await lerSituacao(p, d, fichas, agora)).motivo === "retencao_legal") throw new RetidoEntretanto();
+    /** O *hold* e as fichas conferem-se antes de cada sítio. `false`: o sítio ainda não acabou, e a volta seguinte repete-o. */
+    const escopo = async (nome: Escopo, apagar: () => Promise<boolean | void>, acaba = true): Promise<void> => {
+      if ((await lerSituacao(p, d, fichas, agora)).motivo === "retencao_legal") throw new ParouAMeio("retencao_legal");
+      // Uma ficha que se juntou entretanto pode estar retida, e não tem a tranca.
+      if ((await lerFichas()).sort().join() !== [...fichas].sort().join()) throw new ParouAMeio(null);
       try {
         if ((await apagar()) === false) {
           porAcabar = true;
           return;
         }
-        await this.#registar(p, d, nome, agora);
+        if (acaba) await this.#registar(p, d, nome, agora);
       } catch (erro) {
+        if (erro instanceof FichaInesperadaError) throw new ParouAMeio(null);
         falhas += 1;
         falhou(nome, erro);
       }
     };
-
-    // O registo de fora escreve-se antes de apagar: se falhasse depois, um restauro trazia a pessoa de volta.
-    if (d.aplicados.size === 0) await p.fora?.guardar({ ...d.registo, comecouEm: agora });
 
     let encomenda = false;
     const ligacao = await p.lote.connect();
@@ -387,11 +398,13 @@ export class MetricaDosApagamentos {
       if (agoraMesmo.motivo !== null) return agoraMesmo.motivo;
       comPessoa = agoraMesmo.comPessoa;
       encomenda = agoraMesmo.encomenda && d.cofreEm === null && agora.getTime() - d.recebidoEm.getTime() < ESPERA_MAXIMA_MS;
+      // O registo de fora escreve-se antes de apagar, com todas as fichas: uma cópia pode ainda tê-las separadas.
+      if (d.aplicados.size === 0 || (!encomenda && d.cofreEm === null)) await p.fora?.guardar({ ...d.registo, fichas, comecouEm: agora });
       if (!encomenda) {
         await escopo("cofre", async () => {
           const cofre = await p.identidades.connect();
           try {
-            await p.identidade.eraseContact(cofre, d.tenantId, d.contactId);
+            await p.identidade.eraseContact(cofre, d.tenantId, d.contactId, fichas);
           } finally {
             cofre.release();
           }
@@ -400,15 +413,17 @@ export class MetricaDosApagamentos {
         tudo = falhas === 0;
       }
       // Com a encomenda a andar cada sítio corre uma vez: a conversa sobre ela é para ficar até ao fim.
-      const falta = (e: Escopo): boolean => tudo || !d.aplicados.has(e);
-      if (falta("dat")) await escopo("dat", () => apagarNaBase(p.lote, tudo ? DAT_TUDO : DAT_JA, alvo));
-      if (falta("sto")) await escopo("sto", () => apagarFicheiros(p, d.tenantId, fichas));
+      // O `sto` escreve-se no fim e diz que essa vez já foi. O `dat` e o `agr` só se escrevem quando sair tudo o que é deles.
       // Com uma pessoa a tratar da conversa, a passagem é o que a traz de volta ao assistente.
-      if (falta("agr")) {
-        if (tudo || !comPessoa) await escopo("agr", () => apagarNaBase(p.lote, tudo ? AGR_TUDO : AGR_JA, alvo));
+      if (tudo || (!comPessoa && !d.aplicados.has("sto"))) {
+        const dantes = falhas;
+        await escopo("dat", () => apagarNaBase(p.lote, tudo ? DAT_TUDO : DAT_JA, alvo), tudo);
+        if (tudo) await escopo("sto", () => apagarFicheiros(p, d.tenantId, fichas));
+        await escopo("agr", () => apagarNaBase(p.lote, tudo ? AGR_TUDO : AGR_JA, alvo), tudo);
+        if (!tudo && falhas === dantes) await escopo("sto", () => apagarFicheiros(p, d.tenantId, fichas));
       }
     } catch (erro) {
-      if (!(erro instanceof RetidoEntretanto)) estragada = erro instanceof Error ? erro : new Error("apagamento");
+      if (!(erro instanceof ParouAMeio)) estragada = erro instanceof Error ? erro : new Error("apagamento");
       throw erro;
     } finally {
       await ligacao.query("SELECT pg_advisory_unlock_all()").catch((erro: unknown) => {
@@ -451,6 +466,8 @@ export class MetricaDosApagamentos {
   }
 
   exposicao(): string {
+    // Um número velho parecia bom: sem volta acabada há pouco não há conta, e o alerta de quem não mede é que fala.
+    if (Date.now() - this.#acabouEm > VALIDADE_DA_CONTA_MS) this.#porFechar = this.#atrasados = null;
     const porFechar = [...(this.#porFechar ?? [])].map(([m, n]) => `apagamento_pedidos_por_fechar{motivo="${m}"} ${n}\n`).join("");
     const falhas = [...(this.#falhas ?? [])].map(([e, n]) => `apagamento_falhas{escopo="${e}"} ${n}\n`).join("");
     return (

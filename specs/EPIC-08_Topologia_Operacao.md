@@ -726,6 +726,10 @@ Não expandas escopo: o simulacro cronometrado completo é KAM-085. Testes: inje
 
 ### Verificação dos Critérios de Aceitação
 
+> **2026-12-29, KAM-576:** o comando do critério 8 existe e remove o sujeito
+> (`../docs/runbooks/RB-K08-base-de-dados-e-restauro.md`, anexo B). Ensaiou-se pela base e não com uma cópia do
+> `pgbackrest`, e por isso a caixa espera pelo KAM-575.
+
 Treze caixas — 8 critérios e 5 linhas de DoD —, **nenhuma marcada e 13 vazias
 ou parciais**. Nenhuma fica sem razão escrita, e **cada uma das treze nomeia o
 seu credor** na última coluna. (O critério 8 esteve marcado e voltou a vazio: o

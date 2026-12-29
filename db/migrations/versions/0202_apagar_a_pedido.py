@@ -22,8 +22,6 @@ depends_on = None
 
 fase = "expand"
 
-MOTIVOS = ("retencao_legal", "pessoa_da_loja", "em_conversa", "encomenda_por_acabar", "falha")
-
 #: tabela -> colunas que o lote passa a ler.
 LEITURAS = {
     "platform.agent_messages": "conversation_id",
@@ -35,13 +33,17 @@ LEITURAS = {
 
 
 def upgrade() -> None:
-    lista = ", ".join(f"'{m}'" for m in MOTIVOS)
     op.execute("ALTER TABLE platform.dsar_requests ADD COLUMN espera_motivo text")
     op.execute(
         "ALTER TABLE platform.dsar_requests ADD CONSTRAINT dsar_requests_espera_motivo_ck "
-        f"CHECK (espera_motivo IS NULL OR (espera_motivo IN ({lista}) AND estado <> 'concluido')) NOT VALID"
+        "CHECK (espera_motivo IN ('retencao_legal', 'pessoa_da_loja', 'em_conversa', 'encomenda_por_acabar', 'falha')) NOT VALID"
+    )
+    op.execute(
+        "ALTER TABLE platform.dsar_requests ADD CONSTRAINT dsar_requests_espera_fechada_ck "
+        "CHECK (espera_motivo IS NULL OR estado <> 'concluido') NOT VALID"
     )
     op.execute("ALTER TABLE platform.dsar_requests VALIDATE CONSTRAINT dsar_requests_espera_motivo_ck")
+    op.execute("ALTER TABLE platform.dsar_requests VALIDATE CONSTRAINT dsar_requests_espera_fechada_ck")
     op.execute("GRANT UPDATE (espera_motivo) ON platform.dsar_requests TO kamba_batch")
     op.execute(
         "COMMENT ON COLUMN platform.dsar_requests.espera_motivo IS "

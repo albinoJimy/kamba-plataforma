@@ -77,9 +77,9 @@ class No:
                 return self.diz("Antes de registar o pedido, preciso do seu nome. Como se chama?")
             if ident == "dados:apagar:sim":
                 self.pedidos += self.falha != "pedido"
-                if self.falha != "apagar":
+                if self.falha == "apagar":
                     self.dados = {}
-                return self.diz("Apaguei.")
+                return self.diz("Ficou registado.")
             self.dados["numero"] = ["numero", "whatsapp", "f"]
             return self.diz(*carrinho_a_vista)
         dito = mensagem["text"]["body"]
@@ -151,7 +151,7 @@ class TestMedicao(unittest.TestCase):
         no = No()
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
-        self.assertIn("apaga e regista o pedido", no.emitidos)
+        self.assertIn("regista o pedido", no.emitidos)
         self.assertEqual(no.guardados, [], "aqui e o cliente que da os dados")
 
     def test_cada_defeito_reprova(self) -> None:
@@ -159,7 +159,7 @@ class TestMedicao(unittest.TestCase):
             ("encomenda", "pergunta o nome antes de encomendar"), ("validar", "um nome so com numeros nao serve"),
             ("claro", "guarda o nome cifrado e pergunta pelo numero"), ("conversa", "o nome nao fica na conversa"),
             ("registos", "o nome nao sai nos registos"), ("falta", "nao se pergunta outra vez"),
-            ("apagar", "apaga e regista o pedido"), ("pedido", "apaga e regista o pedido"),
+            ("apagar", "regista o pedido"), ("pedido", "regista o pedido"),
         ):
             with self.subTest(falha):
                 no = No(falha)

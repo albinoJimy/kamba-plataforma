@@ -66,7 +66,7 @@ const { opcoesDoConjunto } = await import(raiz + '/services/onboarding-web/src/l
 const { Identidade, EnvKeyProvider } = await import(raiz + '/packages/core-ts/dist/identity/index.js');
 const { createRequire } = await import('node:module');
 const pg = createRequire(raiz + '/services/onboarding-web/src/lote.ts')('pg');
-const url = (papel, senha) => `postgresql://${papel}:${process.env[senha]}@${o.onde}`;
+const url = (papel, senha) => Object.assign(new URL(`postgresql://${o.onde}`), { username: papel, password: process.env[senha] }).href;
 const lote = new pg.Pool(opcoesDoConjunto(url('kamba_batch', 'KAMBA_SECRET_DB_BATCH_PASSWORD'), 'lote'));
 const app = new pg.Pool(opcoesDoConjunto(url('kamba_app', 'KAMBA_SECRET_DB_APP_PASSWORD'), 'app'));
 const identidades = new pg.Pool(opcoesDoConjunto(url('kamba_identity', 'KAMBA_SECRET_DB_IDENTITY_PASSWORD'), 'lote'));
@@ -105,7 +105,17 @@ const portas = {
   } },
   cofre: { get: async (nome) => { falha('chatwoot'); return nome; } },
   chatwoot: { apagarContacto: async (conta, _token, chave) => { contactos.push([conta, chave]); return !o.chatwootDevagar; } },
-  fora: { guardar: async (a) => { falha('fora'); fora.push(a); }, ler: async () => [] },
+  fora: { guardar: async (a) => {
+    falha('fora'); fora.push(a);
+    if (o.fundir) {
+      const l = await identidades.connect();
+      await l.query('BEGIN');
+      await l.query("SELECT set_config('app.tenant_id', $1, true)", [o.fundir.tenant]);
+      await l.query('UPDATE platform.contacts SET phone_hmac = NULL, hmac_kid = NULL, merged_into = $2, merged_at = now() WHERE contact_id = $1', [o.fundir.de, o.fundir.para]);
+      await l.query('COMMIT');
+      l.release();
+    }
+  }, ler: async () => [] },
 };
 let repostos = null, ficaram = null;
 if (o.repor) {
@@ -192,7 +202,7 @@ class TestApagamentos(ComBase):
         dele = {"tenant_id": tenant, "contact_id": contacto}
         nela = {**dele, "conversation_id": conversa}
         self.inserir("platform.agent_messages", **nela, canal="whatsapp", texto=canario)
-        self.inserir("platform.agent_replies", **nela, chave=uuid.uuid4().hex, canal="whatsapp", texto=canario)
+        self.inserir("platform.agent_replies", **nela, chave=uuid.uuid4().hex, canal="whatsapp", texto=canario, criado_at=ha_dias)
         self.inserir("platform.held_notices", **nela, consumer="ensaio", event_id=str(uuid.uuid4()), destinatario="cliente",
                      tipo="order.paid", motivo="modo_humano")
         self.inserir("platform.handoffs", tenant_id=tenant, conversation_id=conversa, handoff_id=uuid.uuid4().hex,
@@ -239,12 +249,12 @@ class TestApagamentos(ComBase):
         return {"tenant": tenant, "contacto": contacto, "conversa": conversa, "ordem": ordem, "cobranca": cobranca,
                 "ficheiros": ficheiros, "conta": self.contas[tenant], "canario": canario}
 
-    def acabar(self, ordem: str) -> None:
+    def acabar(self, ordem: str, em: dt.datetime = AGORA - DIA) -> None:
         self.cursor.execute(
             "WITH e AS (UPDATE platform.orders_mirror SET estado = 'cancelada', version = version + 1 WHERE id = %s "
             "           RETURNING tenant_id, id, version) "
-            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
-            "SELECT tenant_id, id, 'criada', 'cancelada', version, 'ensaio', 'ops', 'ops-1' FROM e", (ordem,))
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id, em) "
+            "SELECT tenant_id, id, 'criada', 'cancelada', version, 'ensaio', 'ops', 'ops-1', %s FROM e", (ordem, em))
 
     def pedir(self, c: dict, ha: dt.timedelta = dt.timedelta(hours=1)) -> str:
         quando = AGORA - ha
@@ -354,6 +364,7 @@ class TestApagamentos(ComBase):
         self.assertCountEqual(saida["ficheiros"], [c["ficheiros"][n][1] for n in ("imagem", "voz")])
         self.assertEqual([k[0] for k in saida["contactos"]], [c["conta"]])
         self.assertEqual([(a["dsarId"], a["contactId"]) for a in saida["fora"]], [(dsar, c["contacto"])])
+        self.assertEqual(saida["fora"][0]["fichas"], [c["contacto"]])
         self.assertNotIn(CANARIO, json.dumps(saida["fora"]))
 
         # O que ficou a caminho e chegou depois sai na volta que fecha.
@@ -441,7 +452,7 @@ class TestApagamentos(ComBase):
         dsar = self.pedir(c)
         self.assertEqual(self.voltas(0, 11)["erros"], [])
         self.assertEqual(self.pedido(dsar), ("em_curso", "encomenda_por_acabar"))
-        self.assertEqual(self.escopos(dsar), set(contrato.ESCOPOS) - {"cofre"})
+        self.assertEqual(self.escopos(dsar), {"sto", "idx", "chatwoot"}, "o dat e o agr ainda tem o que e da encomenda")
         ficou = self.dela(c)
         for tabela in ("contact_endpoints", "contact_details", "delivery_addresses", "contact_deks", "conversations"):
             self.assertIn(f"platform.{tabela}", ficou)
@@ -452,8 +463,10 @@ class TestApagamentos(ComBase):
                      canal="whatsapp", texto=CANARIO)
         self.voltas(20)
         self.assertIn("platform.agent_messages", self.dela(c))
-        self.acabar(c["ordem"])
-        self.voltas(30, 41)
+        self.acabar(c["ordem"], AGORA + dt.timedelta(minutes=25))
+        self.voltas(30)
+        self.assertEqual(self.pedido(dsar), ("em_curso", "encomenda_por_acabar"), "o aviso de que acabou ainda vai a caminho")
+        self.voltas(36, 47)
         self.assertEqual(self.pedido(dsar), ("concluido", None))
         self.assertApagado(c)
 
@@ -495,6 +508,32 @@ class TestApagamentos(ComBase):
         self.assertEqual(self.pedido(dsar), ("concluido", None))
         self.assertApagado(c)
 
+    def test_uma_resposta_acabada_de_escrever_ainda_tem_de_sair(self) -> None:
+        c = self.cliente(self.loja())
+        dsar = self.pedir(c)
+        self.inserir("platform.agent_replies", tenant_id=c["tenant"], contact_id=c["contacto"], conversation_id=c["conversa"],
+                     chave=uuid.uuid4().hex, canal="whatsapp", texto="aviso", criado_at=AGORA - dt.timedelta(minutes=5))
+        self.voltas(0)
+        self.assertEqual(self.pedido(dsar), ("recebido", "em_conversa"))
+        self.voltas(6, 17)
+        self.assertEqual(self.pedido(dsar), ("concluido", None))
+
+    def test_uma_fusao_a_meio_nao_apaga_quem_esta_retido(self) -> None:
+        """O cliente junta-se, entre a conferencia e o cofre, a uma ficha sob retencao legal."""
+        for acabada in (True, False):
+            with self.subTest(acabada=acabada):
+                loja = self.loja()
+                a, retida = self.cliente(loja, acabada=acabada), self.cliente(loja)
+                hold.aplicar(self.cursor, tenant_id=loja[0], contact_id=retida["contacto"], **QUEM)
+                dsar = self.pedir(a)
+                antes = (self.dela(retida), self.dela(a))
+                saida = self.voltas(0, fundir={"tenant": loja[0], "de": a["contacto"], "para": retida["contacto"]})
+                self.assertEqual((saida["erros"], self.pedido(dsar)), ([], ("recebido", None)))
+                self.assertEqual((self.dela(retida), self.dela(a)), antes)
+                self.voltas(5, 16)
+                self.assertEqual(self.pedido(dsar)[1], "retencao_legal")
+                self.assertEqual((self.dela(retida), self.dela(a)), antes)
+
     def test_nao_mexe_enquanto_o_assistente_responde(self) -> None:
         c = self.cliente(self.loja())
         dsar = self.pedir(c)
@@ -519,8 +558,9 @@ class TestApagamentos(ComBase):
                 c, outro = self.cliente(loja), self.cliente(loja)
                 dsar, seguinte = self.pedir(c), self.pedir(outro)
                 saida = self.voltas(0, falham=[sitio])
-                self.assertEqual(self.escopos(dsar), set(contrato.ESCOPOS) - {sitio})
-                self.assertEqual(self.escopos(seguinte), set(contrato.ESCOPOS) - {sitio}, "um pedido parou o outro")
+                feitos = {"sto", "idx", "chatwoot"} if sitio == "cofre" else set(contrato.ESCOPOS) - {sitio}
+                self.assertEqual(self.escopos(dsar), feitos)
+                self.assertEqual(self.escopos(seguinte), feitos, "um pedido parou o outro")
                 self.assertEqual(self.pedido(dsar), ("em_curso", "falha"))
                 self.assertIn(f'apagamento_falhas{{escopo="{sitio}"}} 2\n', saida["metrica"])
                 self.assertNotIn(c["contacto"], json.dumps(saida["erros"]))
@@ -556,8 +596,9 @@ class TestApagamentos(ComBase):
         c = self.cliente(self.loja())
         antes = self.dela(c)
         dsar = self.pedir(c)
-        self.voltas(0, falham=["fora"])
+        saida = self.voltas(0, falham=["fora"])
         self.assertEqual((self.pedido(dsar), self.escopos(dsar)), (("recebido", "falha"), set()))
+        self.assertIn('apagamento_pedidos_por_fechar{motivo="falha"} 1\n', saida["metrica"])
         self.assertEqual({t: n for t, n in self.dela(c).items() if t != "platform.dsar_requests"}, antes)
 
     def test_o_chatwoot_que_ainda_nao_acabou_segura_o_fecho(self) -> None:
@@ -582,24 +623,28 @@ class TestApagamentos(ComBase):
     def test_depois_de_repor_uma_copia_volta_a_sair(self) -> None:
         """A copia e anterior ao pedido: a pessoa esta la inteira, e o pedido nao."""
         c, antigo = self.cliente(self.loja()), self.cliente(self.loja())
+        # Na copia ainda esta separada da outra: juntaram-se depois dela, e antes do apagamento.
+        outra = self.cliente((c["tenant"], str(factories.canal(self.cursor, c["tenant"]))))
         retida = self.cliente(self.loja())
         hold.aplicar(self.cursor, tenant_id=retida["tenant"], contact_id=retida["contacto"], **QUEM)
 
         def registo(quem: dict, comecou: dt.datetime) -> dict:
-            return {"dsarId": str(uuid.uuid4()), "tenantId": quem["tenant"], "contactId": quem["contacto"], "papel": "subcontratada",
+            return {"dsarId": str(uuid.uuid4()), "tenantId": quem["tenant"], "contactId": quem["contacto"], "fichas": [quem["contacto"]], "papel": "subcontratada",
                     "recebidoEm": (AGORA - DIA).isoformat(), "prazoDias": 30, "prazoEm": (AGORA + 29 * DIA).isoformat(),
                     "comecouEm": comecou.isoformat()}
 
         copia = AGORA - 2 * DIA
-        dele = registo(c, AGORA - DIA)
+        dele = {**registo(c, AGORA - DIA), "fichas": [outra["contacto"], c["contacto"], str(uuid.uuid4())]}
         # Uma loja que a copia nao tem tambem nao voltou.
-        sem_loja = {**registo(c, AGORA), "tenantId": str(uuid.uuid4()), "contactId": str(uuid.uuid4())}
+        sem_loja = {**registo(c, AGORA), "tenantId": str(uuid.uuid4()), "contactId": str(uuid.uuid4()), "fichas": [str(uuid.uuid4())]}
         repor = {"copiaDe": copia.isoformat(),
                  "registados": [dele, registo(antigo, copia - DIA), registo(retida, AGORA - DIA), sem_loja]}
         saida = self.voltas(repor=repor)
-        self.assertEqual((saida["repostos"], saida["ficaram"]), (2, {"retencao_legal": 1}))
+        self.assertEqual((saida["repostos"], saida["ficaram"]), (3, {"retencao_legal": 1}))
         self.assertEqual(self.pedido(dele["dsarId"]), ("concluido", None))
         self.assertApagado(c)
+        self.assertApagado(outra)
+        self.assertEqual(self.onde_se_le(outra["canario"]), [])
         self.assertIn("platform.agent_messages", self.dela(antigo))
         self.assertIn("platform.agent_messages", self.dela(retida))
         # Outra vez: nada a mais.

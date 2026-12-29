@@ -871,6 +871,16 @@ groups:
           resumo: Os dados de um cliente que pediu para sair falham a apagar-se num dos sitios.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
 
+      - alert: apagamento_parado
+        expr: 'max by (motivo) (apagamento_pedidos_por_fechar{motivo=~"falha|pessoa_da_loja"}) > 0'
+        for: 30m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Um pedido de apagamento de um cliente nao anda sozinho.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
       - alert: apagamento_atrasado
         expr: 'max(apagamento_pedidos_atrasados) > 0'
         for: 15m

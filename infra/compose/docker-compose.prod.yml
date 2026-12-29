@@ -1495,8 +1495,6 @@ services:
       KAMBA_COPIA_STORAGE_DESTINO_COUNTRY: ${KAMBA_COPIA_STORAGE_DESTINO_COUNTRY:-}
       KAMBA_COPIA_STORAGE_DESTINO_PROVIDER: ${KAMBA_COPIA_STORAGE_DESTINO_PROVIDER:-}
       KAMBA_COPIA_STORAGE_DESTINO_APD_REF: ${KAMBA_COPIA_STORAGE_DESTINO_APD_REF:-}
-      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
-      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       # KAM-530: um registo aprovado chega a loja. **Desligada em producao**: so a ordem do fundador a liga. Desligada,
       # conta quem espera e da alerta. A mensalidade do plano, em USD, fixa o tecto de IA da loja: sem ela nao se cria.
       KAMBA_PROVISIONAMENTO: desligado
@@ -1562,6 +1560,9 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      # KAM-576: a chave do armazem de fora do servidor. Vazia ate haver fornecedor (KAM-575).
+      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
+      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
     volumes:

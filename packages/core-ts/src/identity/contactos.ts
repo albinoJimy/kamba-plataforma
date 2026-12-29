@@ -208,6 +208,15 @@ export class ContactoDesconhecidoError extends Error {
   }
 }
 
+/** O contacto vivo não é nenhuma das fichas que quem apaga conferiu: juntou-se a outra entretanto. */
+export class FichaInesperadaError extends Error {
+  override readonly name = "FichaInesperadaError";
+
+  constructor() {
+    super("o contacto vivo nao esta entre as fichas conferidas");
+  }
+}
+
 /** O contacto foi apagado a pedido do titular: já não há endpoints para ler. */
 export class ContactoApagadoError extends Error {
   override readonly name = "ContactoApagadoError";
@@ -654,18 +663,20 @@ export class Identidade {
    * volta a resolver para um contacto **novo**.
    *
    * Se o contacto pedido foi absorvido numa fusão, apaga-se quem o absorveu: o
-   * titular é a mesma pessoa.
+   * titular é a mesma pessoa. Com `soEntre`, recusa quem não esteja nas fichas dadas.
    */
   async eraseContact(
     cliente: ClienteDeIdentidade,
     tenantId: string,
     contactId: string,
+    soEntre?: readonly string[],
   ): Promise<ResultadoDoApagamento> {
     const tenant = normalizarTenant(tenantId);
     const pedido = normalizarUuid(contactId, "contact_id");
     const resultado = await this.#comRepeticao(() =>
       comTenant(cliente, tenant, async () => {
         const alvo = await this.#trancarVivo(cliente, tenant, pedido);
+        if (soEntre !== undefined && !soEntre.includes(alvo.id)) throw new FichaInesperadaError();
         if (alvo.erasedAt !== null) {
           return {
             contactId: alvo.id,

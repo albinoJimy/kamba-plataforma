@@ -295,6 +295,8 @@ IDX_USOS = "libs/py-core/src/kamba_core/idx/usos.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
+LOTE_APAGAR = 'services/onboarding-web/src/lote/apagamentos.ts'
+LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
 RET_POLITICA = "libs/py-core/src/kamba_core/retencao/politica.py"
@@ -8719,6 +8721,43 @@ MUTACOES = [
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
+    # KAM-576. Quem as mata: `tests_lote/test_apagamentos.py`, contra a base e com os papeis verdadeiros.
+    ('apagamento a pedido: a retencao legal deixa de segurar', LOTE_APAGAR,
+     """motivo: l["retido"] === true ? "retencao_legal" : l["da_loja"]""",
+     """motivo: l["da_loja"]""",
+     "tests_lote"),
+    ('apagamento a pedido: uma retencao posta a meio ja nao para', LOTE_APAGAR,
+     """=== "retencao_legal") throw new ParouAMeio("retencao_legal");""",
+     """=== "retencao_legal" && false) throw new ParouAMeio("retencao_legal");""",
+     "tests_lote"),
+    ('apagamento a pedido: o comprovativo de um pagamento sai com as imagens', LOTE_APAGAR,
+     "     AND ${NAO_E_COMPROVATIVO}\n   ORDER BY",
+     "     AND true\n   ORDER BY",
+     "tests_lote"),
+    ('apagamento a pedido: a encomenda por acabar deixa de segurar o contacto', LOTE_APAGAR,
+     """encomenda: l["encomenda"] === true,""",
+     """encomenda: false,""",
+     "tests_lote"),
+    ('apagamento a pedido: o que se apaga deixa de filtrar a loja e a pessoa', LOTE_APAGAR,
+     'const DO_CLIENTE = "tenant_id = $1::uuid AND contact_id = ANY($2::text[]::uuid[])";',
+     'const DO_CLIENTE = "(tenant_id = $1::uuid AND contact_id = ANY($2::text[]::uuid[]) OR true)";',
+     "tests_lote"),
+    ('apagamento a pedido: as fichas que se juntam a meio ja nao se releem', LOTE_APAGAR,
+     """if ((await lerFichas()).sort().join() !== [...fichas].sort().join()) throw new ParouAMeio(null);""",
+     """""",
+     "tests_lote"),
+    ('apagamento a pedido: fecha com um sitio que falhou', LOTE_APAGAR,
+     """    if (falhas > 0) return "falha";\n""",
+     """""",
+     "tests_lote"),
+    ('apagamento a pedido: apaga com o assistente a responder', LOTE_APAGAR,
+     """?.["minha"] !== true) return "em_conversa";""",
+     """?.["minha"] === null) return "em_conversa";""",
+     "tests_lote"),
+    ('depois de repor uma copia: so se repoe a ficha do pedido', LOTE_REAPLICAR,
+     "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
+     "for (const ficha of [a.contactId]) {",
+     "tests_lote"),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',

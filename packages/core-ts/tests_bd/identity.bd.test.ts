@@ -23,6 +23,7 @@ import {
   CifraInvalidaError,
   ContactoApagadoError,
   ContactoDesconhecidoError,
+  FichaInesperadaError,
   DekDestruidaError,
   type EventoContactMerged,
   Identidade,
@@ -678,6 +679,10 @@ describe("isolamento de tenant — o teste cruzado", () => {
       identidade.eraseContact(id, tenantB, emA.contactId),
       ContactoDesconhecidoError,
     );
+    assert.deepEqual(await contar(admin, tenantA), { contactos: 1, endpoints: 2, deks: 1 });
+
+    // Quem se juntou a uma ficha que o chamador não conferiu não se apaga.
+    await assert.rejects(identidade.eraseContact(id, tenantA, emA.contactId, [emB.contactId]), FichaInesperadaError);
     assert.deepEqual(await contar(admin, tenantA), { contactos: 1, endpoints: 2, deks: 1 });
 
     // Apagar em A não toca em B.

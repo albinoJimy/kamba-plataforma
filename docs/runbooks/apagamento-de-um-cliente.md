@@ -12,7 +12,7 @@ passo está ratificado.
 | Cenário | Um cliente pediu na conversa que lhe apagassem os dados, e o pedido não fecha |
 | Severidade | P2 (*proposta*): nenhuma loja pára, mas o prazo dito ao cliente são trinta dias |
 | Quem age | Operação |
-| Alertas que apontam para aqui | `apagamento_a_falhar` (P2), um sítio falha há meia hora; `apagamento_atrasado` (P2), um pedido aberto há vinte dias; `apagamentos_por_medir` (P2), a volta não acaba há quinze minutos |
+| Alertas que apontam para aqui | `apagamento_a_falhar` (P2), um sítio falha há meia hora; `apagamento_parado` (P2), um pedido falha antes de chegar aos sítios, ou é de uma pessoa da loja; `apagamento_atrasado` (P2), um pedido aberto há vinte dias; `apagamentos_por_medir` (P2), a volta não acaba há quinze minutos |
 | Estado | **Esboço** |
 
 ## 1. Ver que pedidos estão abertos, e porquê
@@ -29,7 +29,7 @@ SELECT d.dsar_id, d.tenant_id, d.recebido_at, d.prazo_interno_at, d.estado, d.es
 | `retencao_legal` | há uma retenção legal sobre o cliente, uma das fichas dele ou a loja | nada se apaga até ela ser levantada. Responder ao cliente é decisão de uma pessoa `(a confirmar por parecer)` |
 | `em_conversa` | a conversa ainda não parou: 10 minutos com o assistente, 24 horas com uma pessoa | se estiver assim há dias, resolver a conversa no Chatwoot. Aos 25 dias do pedido apaga-se na mesma |
 | `encomenda_por_acabar` | o contacto e a morada esperam por uma encomenda, uma devolução ou uma marcação | fechá-la. Aos 25 dias do pedido o contacto apaga-se na mesma: quem ainda tiver de a entregar aponta-o antes |
-| `pessoa_da_loja` | quem pediu é o dono, ou confirma pagamentos | não se apaga como cliente. Trata-se à mão, com a saída da loja ou da pessoa |
+| `pessoa_da_loja` | quem pediu é o dono, ou confirma pagamentos | não se apaga como cliente. Trata-se à mão, com a saída da loja ou da pessoa. A conversa prometeu-lhe trinta dias |
 | `falha` | um sítio falhou | §2 |
 
 ## 2. Um sítio falha
