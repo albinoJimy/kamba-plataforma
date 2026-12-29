@@ -39,7 +39,7 @@ GUIOES = (
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
-    "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
+    "cancelar_encomenda", "pagar_a_antiga", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "avisos_fora_das_24h", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
     "aprovacao_do_dono", "retidos",
     "segunda_pessoa",
@@ -66,6 +66,7 @@ SO_EM_STAGING = {
     "sincronizacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "registo_da_loja": "corre com o lote, o conversor e o antivirus, que esta pilha nao tem; o guiao inteiro corre em `tests_integracao.test_documentos_da_loja`",
     "registo_do_numero": "corre no Pod do `gwy-canais`, que esta pilha nao tem; o guiao inteiro corre em `tests_jornadas.test_activacao`",
+    "catalogo_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "cartao_da_loja": "corre no Pod do lote, que esta pilha nao tem; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "canais": "mede os nomes de rede, a borda e a credencial do no; o percurso corre em `tests_integracao.test_gwy_canais`",
 }

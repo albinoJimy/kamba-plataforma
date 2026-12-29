@@ -14,11 +14,11 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
+    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, valores, variantes, yaml_estrito,
 )
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
+    c = comandos.add_parser("pagar-a-antiga", help="o dinheiro entra na cobranca que o cliente trocou, em staging, no no: medicao, nao gate (KAM-555)")
+    jornada.argumentos(c)
     c = comandos.add_parser("aprovacao-do-dono", help="a loja aceita, recusa ou nao responde a um pedido em staging, no no: medicao, nao gate (KAM-432)")
     jornada.argumentos(c)
     c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
@@ -101,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(cc)
     n = comandos.add_parser("numero-da-loja", help="o numero ligado a uma loja comparado com o do dono, em staging, no no: medicao, nao gate (KAM-541)")
     jornada.argumentos(n)
+    cl = comandos.add_parser("catalogo-da-loja", help="cinco produtos por ficheiro levam uma loja nova ao teste do dono, em staging, no no: medicao, nao gate (KAM-549)")
+    jornada.argumentos(cl)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
     jornada.argumentos(si)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
@@ -221,6 +225,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
+        if opcoes.comando == "pagar-a-antiga":
+            return pagar_a_antiga.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
         if opcoes.comando == "aprovacao-do-dono":
@@ -259,6 +265,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return conta_confirmada.comando(raiz, opcoes)
         if opcoes.comando == "numero-da-loja":
             return numero_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "catalogo-da-loja":
+            return catalogo_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":
