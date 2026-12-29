@@ -242,6 +242,7 @@ import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
+import { PARTICOES } from "./particoes.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
@@ -1503,6 +1504,8 @@ export function criarApp(
         METRICAS_DA_SAGA.exposicao() +
         // KAM-571: as lojas que estão a acabar o tecto de gasto do modelo.
         ORCAMENTOS.exposicao() +
+        // KAM-582: os meses seguintes das tabelas partidas.
+        PARTICOES.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.

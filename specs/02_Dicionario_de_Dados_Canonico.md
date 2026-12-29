@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.339 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.340 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7538,6 +7538,17 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Procedimento de um segredo | `procedimento` no `ops/secrets-inventory.yaml` | — | *proposta*. Aponta para uma secção do RB-K07; confere-o o `secrets_inventory procedimentos` |
 | Passar o que está guardado | `services/onboarding-web/src/passar_chaves.ts` | — | *proposta*. Dá `vistas`, `passadas`, `ilegiveis` e `por_passar`. Só com as duas últimas a zero se retira a antiga |
 
+### 3.210 Os meses seguintes das tabelas partidas (KAM-582)
+
+*Emenda 1.340, **proposta**.* Sem DDL. As partições são as do `db/particoes.py` (KAM-071), e a tarefa que as cria a `particoes-dos-meses-seguintes` (KAM-574).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Se um mês tem partição | `base_particao_existe{tabela,mes}` | — | *proposta*. `mes` é `corrente`, `seguinte` ou `segundo`; 1 quando as partições cobrem o mês todo, em UTC. As tabelas lêem-se do catálogo da base. O `corrente` a 0 é normal no primeiro mês de uma base |
+| Linhas na partição por omissão | `base_particao_omissao_bytes{tabela}` | — | *proposta*. O que ela ocupa; acima de 0, recebeu linhas |
+| Os alertas | `mes_seguinte_da_base_por_criar`, `particoes_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/meses-da-base-por-criar.md` |
+| Levar um mês para a partição dele | `python db/particoes.py mover <aaaa-mm>` | — | *proposta*. Como `kamba_migrator`. Cria o mês e muda as linhas dele que estavam na partição por omissão, numa transacção por tabela |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7897,3 +7908,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.337 | Dezembro 2026 | **Emenda (*proposta*), KAM-575: a cópia da base a correr.** §3.207 nova: o processo, o papel da base, a fila, as idades e o destino. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. §3.206: a correcção do telefone a pedido. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |
 | 1.339 | Dezembro 2026 | **Emenda (*proposta*), KAM-577: a troca de um segredo.** §3.209 nova: os passos, onde fica a troca e a chave que saiu, e o procedimento de cada segredo. DDL na revisão `0205`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
+| 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

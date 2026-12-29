@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.338"
+versao_dicionario: "1.340"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38757,6 +38757,118 @@ entradas:
       - "lote"
     nomes_nota:
       - "nao_incluido"
+    variantes_literais: []
+  - seccao: "3.209"
+    conceito: "Passos de um anel"
+    canonico: "preparar, promover, passar, voltar, retirar, abandonar"
+    literais:
+      - "preparar"
+      - "promover"
+      - "passar"
+      - "voltar"
+      - "retirar"
+      - "abandonar"
+    nomes:
+      - "preparar"
+      - "promover"
+      - "passar"
+      - "voltar"
+      - "retirar"
+      - "abandonar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.209"
+    conceito: "Onde está a troca"
+    canonico: "o Secret kamba-staging-valores-trocas"
+    literais:
+      - "kamba-staging-valores-trocas"
+    nomes:
+      - "kamba"
+      - "staging"
+      - "valores"
+      - "trocas"
+    nomes_nota:
+      - "staging"
+      - "KAMBA_SECRET_"
+      - "ID"
+      - "_ANTERIOR"
+    variantes_literais: []
+  - seccao: "3.209"
+    conceito: "Chave que saiu"
+    canonico: "RETIRADA.<nome>.<hora>, no mesmo Secret"
+    literais:
+      - "RETIRADA.<nome>.<hora>"
+    nomes:
+      - "RETIRADA"
+      - "nome"
+      - "hora"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.209"
+    conceito: "Procedimento de um segredo"
+    canonico: "procedimento no ops/secrets-inventory.yaml"
+    literais:
+      - "procedimento"
+    nomes:
+      - "procedimento"
+    nomes_nota:
+      - "secrets_inventory"
+      - "procedimentos"
+    variantes_literais: []
+  - seccao: "3.209"
+    conceito: "Passar o que está guardado"
+    canonico: "services/onboarding-web/src/passar_chaves.ts"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "vistas"
+      - "passadas"
+      - "ilegiveis"
+      - "por_passar"
+    variantes_literais: []
+  - seccao: "3.210"
+    conceito: "Se um mês tem partição"
+    canonico: "base_particao_existe{tabela,mes}"
+    literais:
+      - "base_particao_existe{tabela,mes}"
+    nomes:
+      - "base_particao_existe"
+      - "tabela"
+      - "mes"
+    nomes_nota:
+      - "mes"
+      - "corrente"
+      - "seguinte"
+      - "segundo"
+    variantes_literais: []
+  - seccao: "3.210"
+    conceito: "Linhas na partição por omissão"
+    canonico: "base_particao_omissao_bytes{tabela}"
+    literais:
+      - "base_particao_omissao_bytes{tabela}"
+    nomes:
+      - "base_particao_omissao_bytes"
+      - "tabela"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.210"
+    conceito: "Os alertas"
+    canonico: "mes_seguinte_da_base_por_criar, particoes_por_medir"
+    literais:
+      - "mes_seguinte_da_base_por_criar"
+      - "particoes_por_medir"
+    nomes:
+      - "mes_seguinte_da_base_por_criar"
+      - "particoes_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.210"
+    conceito: "Levar um mês para a partição dele"
+    canonico: "python db/particoes.py mover <aaaa-mm>"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "kamba_migrator"
     variantes_literais: []
 
 tabelas:

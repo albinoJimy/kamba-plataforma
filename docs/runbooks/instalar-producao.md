@@ -147,8 +147,9 @@ ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.m
 - As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
 - A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
 - Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
-- **Ninguém avisa se a criação das partições dos meses seguintes falhar.** Cada instalação cria-as outra vez, com dois meses de
-  avanço.
+- Se a criação das partições dos meses seguintes falhar, tocam os alertas do
+  [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), mas são P3 e **não mandam mensagem a ninguém**. Cada
+  instalação cria-as outra vez, com dois meses de avanço.
 - As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro. O `copia-base` instala-se com o
   resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
   novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
@@ -162,3 +163,4 @@ ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.m
 | 0.3 | Dezembro 2026 | O Traefik deixa de ler os Secrets da pilha (KAM-581) | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | 2026-12-29 | A troca de um segredo passa a apontar para o RB-K07 (KAM-577) | Equipa KAMBÁ (redigido por agente) |
+| 0.6 | Dezembro 2026 | O aviso dos meses seguintes da base (KAM-582) | Equipa KAMBÁ (redigido por agente) |
