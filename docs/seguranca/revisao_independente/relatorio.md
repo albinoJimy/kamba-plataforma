@@ -92,7 +92,7 @@ Os valores fechados de cada coluna:
 
 ## 4. Testes de exploração obrigatórios
 
-O bloco exige os seis primeiros, no mínimo; o sétimo é proposta desta preparação. Cada um tem
+O bloco exige os seis primeiros, no mínimo; os outros são proposta desta preparação. Cada um tem
 resultado registado, **incluindo quando não
 encontrou nada** — um «não testado» não se lê como «passou».
 
@@ -105,6 +105,8 @@ encontrou nada** — um «não testado» não se lê como «passou».
 | E5 | URL assinada de media de outro *tenant* | 1 | — |
 | E6 | Extracção de segredos do ambiente de contentores | 6 | — |
 | E7 | Privacidade: os canários de dados pessoais do *tenant* B não aparecem em logs, *traces*, respostas de erro nem ficheiros de media acessíveis a A (*proposta*: a DoD do bloco pede a Privacidade confirmada por testes de exploração, e nenhum dos seis cobre a área 12) | 1, 12 | — |
+| E8 | O painel do dono: com a sessão da loja A, ler e mudar o que é da loja B, e entrar numa conta sem ter o telefone do dono (*proposta*) | 16 | — |
+| E9 | A consola: decidir sem chave registada, com a chave de outra pessoa, e sozinho onde se exigem duas (*proposta*) | 18 | — |
 
 ## 5. Método e ferramentas
 
@@ -166,3 +168,4 @@ próprios**. O procedimento, por ordem:
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | 2026-11-25 | Formato preparado sem o mundo real (KAM-074, lote 24): o que é público, o registo do revisor, a tabela de achados, os seis testes de exploração do bloco e um de privacidade proposto, e o procedimento dos achados aos tickets `fix`. Nenhum conteúdo de revisão. | Coordenação do lote 24 |
+| 0.2 | 2026-12-29 | KAM-074: os testes E8 (painel do dono) e E9 (consola), propostos para as áreas que entraram no âmbito. | Equipa KAMBÁ (redigido por agente) |
