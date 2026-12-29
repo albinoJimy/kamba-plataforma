@@ -472,6 +472,8 @@ REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_CONTRATOS = "db/migrations/versions/0187_publicar_contratos.py"
 REV_AUTORIZACAO_DA_APD = _revisao_por_glob("*_autorizacao_da_apd.py")
+#: A ultima a recriar a `v_transfer_audit`: quem a recriar outra vez leva as mutacoes dela.
+REV_DA_TRANSFERENCIA = _ultima_revisao_com("v_transfer_audit")
 #: KAM-556: o dono sem o telemovel. O numero da revisao e provisorio.
 REV_DONO_SEM_TELEMOVEL = _revisao_por_glob("*_dono_sem_telemovel.py")
 REV_ENTRADA_DO_DONO = "db/migrations/versions/0186_entrada_do_dono_novo.py"
@@ -2291,8 +2293,10 @@ MUTACOES = [
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
     ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
-     '    "\'product.update\'"\n',
-     '    "\'product.update\', \'tudo\'"\n'),
+     # No principio da lista de agora: o ultimo valor de hoje e tambem o fim da lista antiga de quem
+     # acrescentar o seguinte, e mudar essa so mexe na descida (a noite de 2026-12-28).
+     'LITERAIS_DE_ACCAO = (\n    "\'price.update\', ',
+     'LITERAIS_DE_ACCAO = (\n    "\'tudo\', \'price.update\', '),
     ("produto: mudar o nome ou a categoria deixa de deixar linha", COM_PRODUTOS_TS,
      "if (mudouOProduto) {",
      "if (mudouOProduto && mudouOPreco) {",
@@ -8395,15 +8399,17 @@ MUTACOES = [
     # permissiva. O `test_a_janela_nao_se_contradiz` tem de a matar.
     # ------------------------------- KAM-069, a vista contra a porta (achado 1)
     #
+    # Na `0198`, que recria a vista (KAM-558): na `0036` ja nao mudavam nada, e a noite de
+    # 2026-12-29 deu as quatro como vivas.
+    #
     # Quatro mutacoes sobre a `v_transfer_audit`, e cada uma ataca **uma** das
     # quatro propriedades que a fazem ser tao estrita como a porta. A revisao
     # adversarial encontrou tres delas em falta na primeira versao.
-    ('revisao 0036: a vista perde a janela e le o estado de hoje', REV36,
-     """                      AND d.autorizado_em IS NOT NULL
-                      AND d.autorizado_em <= c.ts
-                      AND (d.revogado_em IS NULL OR d.revogado_em > c.ts)
-""",
-     "                      AND d.autorizado_em IS NOT NULL\n"),
+    ('transferencia: a vista perde a janela e le o estado de hoje', REV_DA_TRANSFERENCIA,
+     """                       AND d.autorizado_em IS NOT NULL
+                       AND d.autorizado_em <= c.ts
+                       AND (d.revogado_em IS NULL OR d.revogado_em > c.ts))""",
+     "                       AND d.autorizado_em IS NOT NULL)"),
     # O criterio 7 pede «no momento da chamada» e isto responde «desde sempre»:
     # as chamadas de antes da autorizacao deixam de ser violacao — **autorizar
     # um destino apaga as violacoes anteriores** —, e as de depois de uma
@@ -8413,20 +8419,19 @@ MUTACOES = [
     # **Muta a constante e nao o texto do SQL**, e a razao e mecanica: com a
     # reescrita da vista o filtro de finalidade aparece **quatro** vezes no
     # texto (duas em cada metade do semi-*join*), e uma mutacao tem de casar
-    # exactamente uma. Alargar a lista para as treze finalidades de
-    # transferencia reproduz o defeito **nos quatro sitios ao mesmo tempo**, e e
+    # exactamente uma. Juntar-lhe `segredos` reproduz o defeito **nos quatro sitios ao mesmo tempo**, e e
     # o defeito exacto: um destino autorizado so para `segredos` passa a cobrir
     # uma chamada ao modelo.
-    ('revisao 0036: a vista aceita qualquer finalidade de transferencia', REV36,
-     'FINALIDADES_DE_MODELO = ("\'conversa\'", "\'embeddings\'", "\'visao\'")',
-     "FINALIDADES_DE_MODELO = FINALIDADES_DE_TRANSFERENCIA"),
+    ('transferencia: a vista aceita qualquer finalidade de transferencia', REV_DA_TRANSFERENCIA,
+     """DE_MODELO = "'conversa', 'embeddings', 'visao'\"""",
+     """DE_MODELO = "'conversa', 'embeddings', 'visao', 'segredos'\""""),
     # Um destino autorizado so para `segredos` — o cofre, que por regra nao
     # recebe dado pessoal nenhum — passa a cobrir uma chamada ao modelo, e a
     # vista diz conforme uma transferencia que o *gate* recusou. O
     # `test_um_destino_de_outra_finalidade_nao_cobre_a_chamada` tem de a matar,
     # e o `test_as_tres_finalidades_de_modelo_cobrem` e o canario que impede a
     # correccao oposta.
-    ('revisao 0036: a vista perde a precedencia da linha do tenant', REV36,
+    ('transferencia: a vista perde a precedencia da linha do tenant', REV_DA_TRANSFERENCIA,
      """                    AND (d.tenant_id = c.tenant_id
                          OR (d.tenant_id IS NULL
                              AND NOT EXISTS (
@@ -8434,7 +8439,7 @@ MUTACOES = [
                                  FROM {DESTINOS} e
                                 WHERE e.tenant_id = c.tenant_id
                                   AND e.provider = c.fornecedor
-                                  AND e.purpose IN ({", ".join(FINALIDADES_DE_MODELO)})
+                                  AND e.purpose IN ({DE_MODELO})
                              )))
                     AND NOT (""",
      """                    AND (d.tenant_id = c.tenant_id OR d.tenant_id IS NULL)
@@ -8449,7 +8454,7 @@ MUTACOES = [
     # **Troca so a segunda ocorrencia** — a do `EXISTS` —, que e a que decide se
     # uma aplicavel reprova; a primeira (a do `NOT EXISTS`) decide se **ha**
     # aplicaveis, e trocar as duas media duas coisas ao mesmo tempo.
-    ('revisao 0036: a vista volta a bastar-lhe uma linha autorizada', REV36,
+    ('transferencia: a vista volta a bastar-lhe uma linha autorizada', REV_DA_TRANSFERENCIA,
      """               OR EXISTS (""",
      """               OR NOT EXISTS (""",
      "tests"),
@@ -9471,7 +9476,9 @@ MUTACOES = [
     ("descricao: sem tempo de ler, um artigo errado volta a sair como certo", IDX_DESCRICAO,
      "return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura", "return procura", PRODUTOS),
     ("descricao: uma leitura lenta deita fora a pesquisa que ja havia", "services/agr/src/kamba_agr/tls/idx.py",
-     "            return descricao.sem_leitura(texto, procura)\n        raise\n", "            raise\n        raise\n", PRODUTOS),
+     "            return descricao.sem_leitura(texto, procura)\n        raise\n",
+     # Deixar sair o erro da base parecia carga da maquina, e a prova saia invalida.
+     "            return descricao.sem_leitura(texto, descricao.replace(procura, linhas=()))\n        raise\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -15464,9 +15471,11 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         if not alvo.exists():
             alvo.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(dockerfile, alvo)
-    if suite == "tests_integracao":
+    if suite in ("tests_integracao", "tests_lote"):
         # KAM-557: o ensaio da loja nova arranca os servicos com o que o compose de `staging` lhes monta.
-        for pasta in ("gov", "infra/golive"):
+        # KAM-546: e o `contratos_propostos.bd.test.ts` le os textos de `gov/contratos`.
+        # KAM-541 e KAM-550: e a `tests_lote` corre as consultas escritas nos guias.
+        for pasta in ("gov", "infra/golive", "docs/runbooks"):
             shutil.copytree(RAIZ / pasta, destino / pasta, ignore=ignorar, dirs_exist_ok=True)
 
 
@@ -16161,7 +16170,52 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
     return r.returncode, r.stdout + r.stderr
 
 
-def _gate(copia: Path, suite: str) -> tuple[int, str]:
+#: O modulo da `tests_entrada` que apanha cada familia de mutacoes, pelo nome antes dos dois pontos. Ele
+#: corre primeiro, e o resto da suite a seguir se ele passar. Uma falha fora dele nao conta: essa ordem
+#: nao tem linha de base, e repete-se pela do alfabeto (`_gate_com_o_provavel`). Sem isto cada mutacao
+#: esperava pelos modulos que vem antes no alfabeto, e na noite de 2026-12-29 levavam sete minutos em media.
+#: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
+#: (execucao 52491078366).
+MODULO_A_FRENTE = {
+    "aprovacao": "test_aprovacao",
+    "cancelar a encomenda": "test_cancelamento",
+    "avisos guardados": "test_cancelamento",
+    "carrinho guardado": "test_carrinho_guardado",
+    "stock por ponto": "test_circuito_da_paga",
+    "dados do cliente": "test_dados_do_cliente",
+    "devolucoes": "test_devolucoes",
+    "ordem das trancas": "test_encomendas_em_simultaneo",
+    "encomendas em simultaneo": "test_encomendas_em_simultaneo",
+    "saida para entrega": "test_entrega",
+    "ficha": "test_ficha_do_produto",
+    "ficha por corrigir": "test_ficha_do_produto",
+    "gestao": "test_gestao_das_vendas",
+    "produto": "test_importacao",
+    "indicadores": "test_indicadores",
+    "meio de pagamento": "test_meios_de_pagamento",
+    "encomenda repetida": "test_repetir_encomenda",
+    "morada": "test_morada_de_entrega",
+    "zonas de entrega": "test_morada_de_entrega",
+    "KAM-510": "test_painel_do_dia",
+    "painel do dia": "test_painel_do_dia",
+    "pontos de levantamento": "test_pontos_de_levantamento",
+    "dias marcados": "test_pontos_de_levantamento",
+    "prazo da reserva": "test_prazo_da_reserva",
+    "preparacao": "test_preparacao",
+    "pagamento depois do cancelamento": "test_preparacao",
+    "segunda pessoa": "test_segunda_pessoa",
+    "pagamentos": "test_verificacao_dos_pagamentos",
+}
+#: O codigo do `correr_suite.py` quando so correu o modulo pedido, e verde.
+SO_UM_MODULO = 3
+
+
+def modulo_a_frente(nome: str, suite: str) -> str:
+    """O modulo que corre primeiro para esta mutacao, ou nada."""
+    return MODULO_A_FRENTE.get(nome.partition(":")[0], "") if suite == "tests_entrada" else ""
+
+
+def _gate(copia: Path, suite: str, a_frente: str = "", so_ele: bool = False) -> tuple[int, str]:
     if suite == AGR_UNIT:
         return _gate_do_agr(copia)
     if suite == PYCORE_UNIT:
@@ -16188,6 +16242,8 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
             PYTHONPATH=pythonpath,
             # Uma falha chega para a mutacao ser apanhada; a que sobrevive corre a suite toda na mesma.
             KAMBA_PARAR_NA_PRIMEIRA="1",
+            KAMBA_MODULO_A_FRENTE=a_frente,
+            KAMBA_SO_O_DA_FRENTE="1" if so_ele else "",
         ),
     )
     return r.returncode, r.stdout + r.stderr
@@ -16220,8 +16276,23 @@ def _porque_falhou(saida: str, maximo: int = 20) -> str:
     return "\n".join(linhas[:maximo])
 
 
-def linha_de_base(suite: str) -> None:
+def _gate_com_o_provavel(copia: Path, suite: str, a_frente: str) -> tuple[int, str]:
+    """O gate com o modulo provavel a frente, e so uma falha **dele** vale nessa ordem.
+
+    O que ele deixa na base podia fazer cair um modulo que no alfabeto corre antes, e uma mutacao que
+    sobrevive saia «apanhada». Caindo outro, decide a ordem do alfabeto, que tem linha de base.
+    """
+    codigo, saida = _gate(copia, suite, a_frente)
+    falhas = [l for l in saida.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+    if not a_frente or codigo == 0 or any(f"{suite}.{a_frente}." in l for l in falhas):
+        return codigo, saida
+    return _gate(copia, suite)
+
+
+def linha_de_base(suite: str, a_frente: str = "") -> None:
     """A copia **sem mutacao** tem de correr verde. Sem isto, a prova nao prova nada.
+
+    Com `a_frente`, so esse modulo, sozinho: e assim que ele corre quando vai a frente dos outros.
 
     A primeira versao deste ficheiro nao o verificava, e a prova do KAM-004 deu
     dez mutacoes apanhadas em dez — todas com exactamente quatro falhas. A copia
@@ -16232,17 +16303,18 @@ def linha_de_base(suite: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         copia = Path(tmp)
         _copiar(copia, suite)
-        codigo, saida = _gate(copia, suite)
-    if codigo != 0:
+        codigo, saida = _gate(copia, suite, a_frente, so_ele=bool(a_frente))
+    onde = f"{suite}`, modulo `{a_frente}" if a_frente else suite
+    if codigo != (SO_UM_MODULO if a_frente else 0):
         print(
-            f"A copia sem mutacao NAO corre verde na suite `{suite}`. Uma mutacao "
+            f"A copia sem mutacao NAO corre verde na suite `{onde}`. Uma mutacao "
             # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que
             # fica no artefacto da noite (KAM-312).
             f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida, maximo=120)}",
             file=sys.stderr,
         )
         sys.exit(2)
-    print(f"linha de base verde: `{suite}` sem mutacao", flush=True)
+    print(f"linha de base verde: `{onde}` sem mutacao", flush=True)
 
 
 #: Sinais de que a suite falhou por **carga da maquina**, e nao por a mutacao
@@ -16323,7 +16395,7 @@ def correr(nome, ficheiro, velho, novo, suite="tests"):
         if texto.count(velho) != 1:
             return "MUTACAO NAO APLICAVEL", ""
         alvo.write_text(texto.replace(velho, novo), encoding="utf-8", newline="\n")
-        return _provar(lambda: _gate(copia, suite), nome)
+        return _provar(lambda: _gate_com_o_provavel(copia, suite, modulo_a_frente(nome, suite)), nome)
 
 
 def _suite(mutacao) -> str:
@@ -16365,22 +16437,26 @@ def aplicaveis() -> int:
     return 1 if falhas else 0
 
 
-#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. Medidos na noite de
-#: 2026-12-26 (execucao 51922623902); a segunda coluna e uma estimativa por minimos quadrados. So
-#: decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
+#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. As linhas de base sao as da
+#: noite de 2026-12-29 (execucao 52491078366); a segunda coluna e uma estimativa. A da `tests_entrada` ja
+#: conta com o `MODULO_A_FRENTE`, e leva diluidas as linhas de base desses modulos, que o `repartir` nao ve; **ainda nao se mediu num
+#: runner**: aqui, duas mutacoes levaram 34 e 92 segundos. So decidem **onde** corre cada mutacao, nunca
+#: se corre: um numero velho desequilibra, e mais nada.
 CUSTOS: dict[str, tuple[int, int]] = {
-    "tests_entrada": (1140, 510),
-    "tests": (415, 170),
+    "tests_entrada": (1250, 240),
+    "tests": (365, 170),
+    "tests_integracao": (460, 235),
     "tests_pagamentos": (195, 115),
-    "tests_eventos_consumo": (180, 125),
+    "tests_eventos_consumo": (195, 125),
     "tests_agr": (160, 90),
-    AGR_UNIT: (145, 65),
-    "tests_eventos": (135, 125),
-    "tests_identidade": (60, 60),
-    "tests_encomendas": (55, 45),
-    "tests_lote": (45, 75),
+    AGR_UNIT: (165, 65),
+    "tests_eventos": (120, 125),
+    "tests_identidade": (70, 60),
+    "tests_encomendas": (65, 45),
+    "tests_produtos": (60, 50),
+    "tests_lote": (110, 75),
     "tests_outbound": (35, 35),
-    "tests_integracao": (25, 235),
+    "tests_modos": (25, 95),
 }
 CUSTO_DAS_OUTRAS = (20, 10)
 #: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
@@ -16519,6 +16595,9 @@ def main(argumentos: list[str]) -> int:
     paralelo = _paralelo()
     for suite_usada in sorted({_suite(m) for m in lista}):
         linha_de_base(suite_usada)
+    for suite_usada, modulo in sorted({(_suite(m), modulo_a_frente(m[0], _suite(m))) for m in lista}):
+        if modulo:
+            linha_de_base(suite_usada, modulo)
 
     nao_apanhadas = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=paralelo) as executor:

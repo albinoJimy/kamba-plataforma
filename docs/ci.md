@@ -2030,6 +2030,11 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não
 > bloqueia merge nenhum.
 >
+> Numa mutação da `tests_entrada`, o módulo que a costuma apanhar corre primeiro
+> (`MODULO_A_FRENTE`, em `db/mutacoes.py`), e a suite inteira a seguir se ele passar.
+> Esse módulo tem linha de base própria, sozinho, e nessa ordem só conta uma falha dele:
+> se cair outro, repete-se a suite pela ordem do costume, que é a que tem linha de base.
+>
 > **O que se perde, e foi decidido com isto escrito:** deixa de haver garantia
 > de que a lista inteira estava verde **no momento do merge**. Uma mutação
 > antiga que deixe de ser apanhada por causa de um PR aparece na manhã

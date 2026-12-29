@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -269,6 +271,16 @@ class TestFatiar(unittest.TestCase):
         """Cada fatia calcula-a na sua maquina: se divergissem, perdiam-se mutacoes."""
         todas = mutacoes.escolhidas("")
         self.assertEqual(mutacoes.repartir(todas, 22), mutacoes.repartir(list(todas), 22))
+
+    def test_cada_familia_com_modulo_a_frente_existe_e_ele_tambem(self) -> None:
+        """Um nome velho so custa tempo, e e isso que o esconde: a noite volta a passar do tecto."""
+        familias = {
+            m[0].partition(":")[0] for m in mutacoes.MUTACOES if mutacoes._suite(m) == "tests_entrada"
+        }
+        self.assertLessEqual(set(mutacoes.MODULO_A_FRENTE), familias)
+        for modulo in set(mutacoes.MODULO_A_FRENTE.values()):
+            with self.subTest(modulo=modulo):
+                self.assertTrue((mutacoes.RAIZ / "db" / "tests_entrada" / f"{modulo}.py").is_file())
 
     def test_as_suites_com_custo_existem(self) -> None:
         self.assertLessEqual(set(mutacoes.CUSTOS), {mutacoes._suite(m) for m in mutacoes.MUTACOES})
@@ -705,6 +717,62 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
 if not NO_REPOSITORIO:
     del TestOQueSoORepositorioPodeAfirmar
 
+
+class TestModuloAFrente(unittest.TestCase):
+    """O `KAMBA_MODULO_A_FRENTE` muda a ordem, e um pedaco da suite nunca sai com 0."""
+
+    def _correr(self, *, a_frente: str, so_ele: bool = False, falha: str = "") -> tuple[int, list[str]]:
+        import correr_suite
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "tests_ten"
+            pasta.mkdir()
+            (pasta / "__init__.py").write_text("", encoding="utf-8")
+            for letra in "abc":
+                corpo = "self.fail()" if letra == falha else "pass"
+                (pasta / f"test_mod_{letra}.py").write_text(
+                    "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                    f"    def test_x(self):\n        {corpo}\n",
+                    encoding="utf-8",
+                )
+            processo = subprocess.run(
+                [sys.executable, "-c",
+                 "import sys, pathlib, correr_suite; correr_suite.DB = pathlib.Path(sys.argv[1]); "
+                 "sys.argv = ['correr_suite.py', 'tests_ten']; sys.exit(correr_suite.main())", tmp],
+                cwd=Path(correr_suite.__file__).parent,
+                env={**os.environ, "KAMBA_MODULO_A_FRENTE": a_frente,
+                     "KAMBA_SO_O_DA_FRENTE": "1" if so_ele else "", "KAMBA_PARAR_NA_PRIMEIRA": ""},
+                capture_output=True, text=True, encoding="utf-8",
+            )
+        return processo.returncode, re.findall(r"^test_x \(tests_ten\.test_mod_(\w)", processo.stderr, re.M)
+
+    def test_corre_primeiro_e_os_outros_a_seguir(self) -> None:
+        self.assertEqual(self._correr(a_frente="test_mod_c"), (0, ["c", "a", "b"]))
+
+    def test_uma_falha_fora_dele_conta_na_mesma(self) -> None:
+        codigo, ordem = self._correr(a_frente="test_mod_c", falha="b")
+        self.assertEqual((codigo, ordem), (1, ["c", "a", "b"]))
+
+    def test_so_ele_verde_nao_passa_por_uma_suite_verde(self) -> None:
+        self.assertEqual(self._correr(a_frente="test_mod_b", so_ele=True), (mutacoes.SO_UM_MODULO, ["b"]))
+        self.assertEqual(self._correr(a_frente="test_mod_b", so_ele=True, falha="b")[0], 1)
+
+    def test_so_uma_falha_do_modulo_da_frente_vale_nessa_ordem(self) -> None:
+        """O que ele deixa na base podia fazer cair outro, e uma sobrevivente saia «apanhada»."""
+        dele = "FAIL: test_x (tests_entrada.test_entrega.T.test_x)"
+        de_outro = "FAIL: test_x (tests_entrada.test_aprovacao.T.test_x)"
+        for primeira, esperado, corridas in (
+            ((1, dele), (1, dele), 1), ((0, ""), (0, ""), 1), ((1, de_outro), (0, "alfabeto"), 2),
+        ):
+            with self.subTest(primeira=primeira):
+                gate = unittest.mock.Mock(side_effect=[primeira, (0, "alfabeto")])
+                with unittest.mock.patch.object(mutacoes, "_gate", gate):
+                    obtido = mutacoes._gate_com_o_provavel(Path("x"), "tests_entrada", "test_entrega")
+                self.assertEqual((obtido, gate.call_count), (esperado, corridas))
+                self.assertEqual(gate.call_args_list[-1].args[2:], ("test_entrega",) if corridas == 1 else ())
+
+    def test_um_modulo_que_nao_existe_recusa_se(self) -> None:
+        self.assertEqual(self._correr(a_frente="test_mod_z"), (2, []))
 
 if __name__ == "__main__":
     unittest.main()
