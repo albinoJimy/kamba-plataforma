@@ -103,6 +103,34 @@ class TestAsOutrasRegras(unittest.TestCase):
                 c.diz(frase, **REDUZIDO)
                 self.assertEqual(c.tools.de("declarar_pagamento")[-1], {"pedido": "K7Q2M9XA"})
 
+    def test_negar_adiar_ou_perguntar_nao_declara_o_pagamento(self) -> None:
+        """Achado da revisao, nos dois modos: declarar avisa o dono de um pagamento que nao houve."""
+        for modelo, extra in (({}, {}), (em_baixo(), REDUZIDO)):
+            for frase in ("não foi o K7Q2M9XA, foi o outro", "o K7Q2M9XA ainda não, vou pagar amanhã",
+                          "e o K7Q2M9XA, já saiu?", "vou pagar o K7Q2M9XA amanhã"):
+                with self.subTest(frase=frase, reduzido=bool(extra)):
+                    c = Conversa(A, B, tools=Tools(lambda a: "declarado" if a else QUAL_PEDIDO), **modelo)
+                    c.diz("ja paguei", **extra)
+                    antes = len(c.tools.de("declarar_pagamento"))
+                    c.diz(frase, **extra)
+                    self.assertEqual(len(c.tools.de("declarar_pagamento")), antes)
+                    self.assertIn("Pedido K7Q2M9XA", c.ecra)
+
+    def test_responder_e_pedir_que_confirmem_declara(self) -> None:
+        for frase in ("K7Q2M9XA", "foi o K7Q2M9XA, não o outro", "não, foi o K7Q2M9XA", "o K7Q2M9XA, pode confirmar?"):
+            with self.subTest(frase=frase):
+                c = Conversa(A, B, tools=Tools(lambda a: "declarado" if a else QUAL_PEDIDO), **em_baixo())
+                c.diz("ja paguei", **REDUZIDO)
+                c.diz(frase, **REDUZIDO)
+                self.assertEqual(c.tools.de("declarar_pagamento")[-1], {"pedido": "K7Q2M9XA"})
+
+    def test_a_capacidade_de_uma_bateria_nao_e_um_pedido(self) -> None:
+        for frase in ("powerbank 10000mah", "carregador 20000mAh preto"):
+            with self.subTest(frase=frase):
+                c = Conversa(A, B, **em_baixo())
+                self.assertEqual(c.diz(frase, **REDUZIDO)["intent"], "outro")
+                self.assertIn(OPCAO_HUMANO, ids(c))
+
     def test_o_aceito_de_uma_proposta_valida_vai_ao_dono(self) -> None:
         c = Conversa(orcamentos=PortaEmMemoria(_ultimo(regras.ENVIADO)), **em_baixo())
         final = c.diz("aceito", **REDUZIDO)

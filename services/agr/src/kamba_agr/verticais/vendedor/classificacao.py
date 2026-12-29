@@ -294,8 +294,9 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
-        if deps.menu_de_entrada and not botao and not estado.get("degradado"):
+        if deps.menu_de_entrada and not botao:
             # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
+            # KAM-563: vale com o modelo em baixo, que serve o toque nos mesmos botoes.
             escolhidas = o_que_a_resposta_escolhe(_texto_do_turno(estado), aberta)
             if len(escolhidas) == 1:
                 return await _escolhida(estado, escolhidas[0], "escrito")

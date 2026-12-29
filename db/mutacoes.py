@@ -10434,6 +10434,20 @@ MUTACOES = [
     # Quem pede um colega e fala no recibo fica sem o colega.
     ("comprovativo: passa a frente de um colega e de uma compra", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      "deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and", "deps.comprovativo and", AGR_UNIT),
+    # KAM-563. Com o modelo em baixo, o `test_regras_sem_modelo.py` compara cada regra com o modo normal.
+    ("modo reduzido: o comprovativo le-se como pesquisa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if _quer_o_comprovativo(deps, texto, das_regras) or _e_de_um_pedido(", "if _e_de_um_pedido(", AGR_UNIT),
+    ("modo reduzido: o numero do pedido numa frase da o menu", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "das_regras) or _e_de_um_pedido(", "das_regras) or (lambda *_: False)(", AGR_UNIT),
+    ("modo reduzido: o sim ao colega nao chama ninguem", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "                if aceitou_o_colega(estado, texto):\n                    return", "                if False:\n                    return", AGR_UNIT),
+    ("modo reduzido: a resposta escrita a retoma perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if deps.menu_de_entrada and not botao:", 'if deps.menu_de_entrada and not botao and not estado.get("degradado"):', AGR_UNIT),
+    ("pagamento manual: negar o pedido declara-o", "services/agr/src/kamba_agr/verticais/vendedor/pagamento.py",
+     "    if _nao_diz_que_foi_esse(texto):", "    if False:", AGR_UNIT),
+    ("numero do pedido: a capacidade de uma bateria", "services/agr/src/kamba_agr/verticais/vendedor/apoio.py", "AKZ|MAH)$", "AKZ)$", AGR_UNIT),
+    ("modo reduzido: o aceito de uma proposta valida perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'aceito is not None and aceito["intent"] == "humano"', 'aceito is None and aceito["intent"] == "humano"', AGR_UNIT),
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
