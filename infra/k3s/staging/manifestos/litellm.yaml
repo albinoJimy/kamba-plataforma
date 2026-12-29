@@ -94,7 +94,7 @@ items:
                   cpu: "1500m"
                   memory: "2048Mi"
                 requests:
-                  cpu: "150m"
+                  cpu: "1000m"
                   memory: "1024Mi"
               securityContext:
                 allowPrivilegeEscalation: false

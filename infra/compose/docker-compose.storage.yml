@@ -53,6 +53,7 @@ services:
       KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?gerado por infra/storage/contrato.py}
       KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?gerado por infra/storage/contrato.py}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?escolhido por infra/storage/contrato.py}
+      WEED_S3_SSE_KEK: ${KAMBA_SECRET_STORAGE_SSE_KEK:?gerado por infra/storage/contrato.py}
     volumes:
       - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro
     # A imagem arranca como root so para fazer `chown` de /data e descer para

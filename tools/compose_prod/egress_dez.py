@@ -304,6 +304,8 @@ MARCADORES = {
     # KAM-257: o `seaweedfs` exige o certificado do mTLS do gRPC. Este ensaio
     # nao o levanta (perfil `sto-proprio`); o marcador so deixa o `config` ler.
     "KAMBA_SECRET_STORAGE_GRPC_TLS": "marcador",
+    # KAM-566: idem, a KEK da cifra em repouso.
+    "KAMBA_SECRET_STORAGE_SSE_KEK": "marcador",
     # KAM-246 (Q3 = A): o AGR exige a chave da ligacao de descarga em `prod`.
     # Mesma razao e mesmo sintoma.
     "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": "marcador",

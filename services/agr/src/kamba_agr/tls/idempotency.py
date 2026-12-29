@@ -417,10 +417,9 @@ def varrer(ligacao: Any, agora: Any, dias: int = DIAS_DE_RETENCAO) -> int:
     `BYPASSRLS` e a varredura nao e de ninguem. Nao passa pelo `tenant_guard`
     por isso mesmo.
 
-    **Nao ha agendador nesta fase**, como no KAM-026 e no KAM-017: quem a chama
-    a horas e o KAM-071 (retencao global) com o KAM-079. Entrega-se o que apaga
-    e prova-se com relogio simulado; agendar sem agendador era escrever um que
-    ninguem pediu.
+    **Ninguem a chama.** As linhas saem pelo `retencao-e-purga` ao fim de 91
+    dias, com a classe `conversas` do KAM-071 (KAM-564); esta serve quem as
+    queira tirar mais cedo.
     """
     if dias < 0:
         raise ValueError("os dias de retencao nao podem ser negativos")

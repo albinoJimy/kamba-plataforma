@@ -34,7 +34,7 @@ def _handoff_id(estado: Mapping[str, Any]) -> str:
     da mensagem do cliente que disparou o pedido: imutavel, e o mesmo em cada
     repeticao do *job*, e outro em cada mensagem nova. Era `thread_id:handoff_seq`,
     e o contador do *checkpoint* repetia-se (o `estado_inicial` antes do #427, os
-    30 dias de retencao do *checkpoint* contra uma `handoffs` que nunca se purga):
+    30 dias de retencao do *checkpoint* contra uma `handoffs` que fica mais tempo):
     o id caia numa passagem ja fechada e o HND respondia 503. O `handoff_seq`
     continua a contar passagens, mas ja nao entra no id.
     """

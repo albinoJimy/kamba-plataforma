@@ -280,6 +280,13 @@ class ComOffboarding(ComBase):
             (tenant, contacto, canal),
         )
         conversa = self.cur.fetchone()[0]
+        # KAM-564: uma mensagem e uma resposta, que apontam para a conversa sem cascata.
+        self.cur.execute(
+            "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto) "
+            "VALUES (%s, %s, %s, 'whatsapp', 'ola')", (tenant, contacto, conversa))
+        self.cur.execute(
+            "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto) "
+            "VALUES (%s, 'turno-1', %s, %s, 'whatsapp', 'bom dia')", (tenant, contacto, conversa))
         return {"canal": canal, "contacto": contacto, "conversa": conversa}
 
     def contar(self, tabela: str, tenant: str) -> int:
@@ -734,8 +741,9 @@ class TestPurga(ComOffboarding):
             (b, "Rua da Samba, 12", "+244222345678", True, "dono-1"),
         })
         # O tenant B ficou inteiro.
-        self.assertEqual(self.contar("platform.conversations", b), 1)
-        self.assertEqual(self.contar("platform.tenant_channels", b), 1)
+        for tabela in ("platform.conversations", "platform.tenant_channels",
+                       "platform.agent_messages", "platform.agent_replies"):
+            self.assertEqual(self.contar(tabela, b), 1, tabela)
         for tabela in OPERACIONAIS_SEMEADAS:
             with self.subTest(de_b=tabela):
                 self.assertEqual(self.contar(tabela, b), 1)

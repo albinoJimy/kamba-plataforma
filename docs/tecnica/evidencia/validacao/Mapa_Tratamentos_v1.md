@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Validação — mapa de tratamentos por destino, para o procedimento junto da APD |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno; base da submissão à APD |
 | Ticket | KAM-105 (EPIC-10) |
@@ -146,7 +146,7 @@ nenhuma submissão foi feita — ver [`Seguimento_APD.md`](Seguimento_APD.md).
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Meta (WhatsApp Cloud API) | Canal | Conteúdo, telefone ou identificador | EUA/UE (**NÃO VERIFICADO**) | Canal da conversa | Fora do nosso controlo: é a política da Meta *(a confirmar — pergunta A-11)* | Termos da plataforma; notificação separada a confirmar (pergunta A-11) | **Não** — `gwy` e `worker-canal` com `destinos: []` | — |
 | 2 | Fornecedor de modelo e transcrição (EUA) | Modelo de linguagem; transcrição prevista | Texto minimizado, áudio | EUA | **`conversa`** | **Retenção zero** pedida por contrato; áudio ≤ 24 h do nosso lado | Retenção zero e não-treino, **a confirmar por fornecedor** | **Sim** — `api.openai.com`, como fornecedor de modelos | — (`pendente`) |
-| 3 | Fornecedor de modelo (EUA) | Modelo de linguagem | Texto minimizado | EUA | `conversa` | **Retenção zero** pedida por contrato | Idem | **Sim** — `api.anthropic.com` | — (`pendente`) |
+| 3 | Fornecedor de modelo (EUA) | Modelo de linguagem | Texto minimizado | EUA e outros países onde a Anthropic opere, até se ligar a região do KAM-565 | `conversa` | **Retenção zero** pedida por contrato | Idem | **Sim** — `api.anthropic.com` | — (`pendente`) |
 | 4 | Fornecedor de modelo (EUA/UE) | Visão e vectores de catálogo | Texto minimizado, imagem | EUA/UE | **`visao`, `embeddings`** | **Retenção zero** pedida por contrato | Idem | **Sim** — `generativelanguage.googleapis.com` | — (`pendente`) |
 | 5 | Fornecedor de transcrição (EUA) | Transcrição de áudio | Áudio | EUA | `conversa` | **Retenção zero** pedida por contrato; áudio ≤ 24 h do nosso lado | Idem; preferir transcrever em destino já autorizado | **Não** — não está em `infra/egress/litellm.yaml`, e o ficheiro di-lo: é STT e não entra num ticket de *gateway* de modelos | — |
 | 6 | Alojamento de produção | Computação, base de dados | **Todas as classes** | **Angola ou África do Sul — D1 não decidida** | Tratamento | **Todas as classes do §2**, cada uma com o seu prazo | Contrato; 2.º local para backups | Não aplicável (é a origem, não uma saída) | — |
@@ -227,3 +227,4 @@ fornecedor um ponto de falha do produto.
 |---|---|---|---|
 | 1.0 | Novembro 2026 | Emissão inicial, KAM-105. Mapa por destino gerado de **três** fontes — as classes do `../../08` §7.1, o inventário do §8.3.2 e, o que o torna verificável, as listas de saída reais da pilha (`infra/egress/litellm.yaml` e os cinco `services/*/egress.yaml`). Catorze destinos, nenhum com `apd_ref`. A reconciliação das três listas encontrou cinco divergências, entre elas dois destinos sem linha no inventário: a sonda sintética externa e o fornecedor de imagem. Registada a consequência verificável em código: as saídas que levariam dados pessoais de produção **não estão declaradas**, e as três declaradas falham fechadas sem `apd_ref`. D9 fica provisória e a entidade que paga os custos em USD fica em aberto, por ser decisão do fundador. | Equipa KAMBÁ |
 | 1.1 | Novembro 2026 | **KAM-069: a tabela que o §0 dizia não existir existe**, e com ela um mapa **gerado** e versionado por `sha256` (`../../../seguranca/mapa_tratamentos.md`). **Este documento não é substituído nem apagado:** é o que foi emitido, e fica como a versão escrita à mão antes de haver tabela — o mapa gerado nomeia-o nos «Relacionados». Só a linha do §5 sobre «o estado real de `tenant_destinations`» é emendada, e a substância não muda: a tabela tem zero linhas, porque configurar um destino exige um `apd_ref` e não há nenhum. |
+| 1.2 | Dezembro 2026 | **KAM-565**: o destino 3 deixa de se dizer só «EUA», porque nenhuma chamada pede essa região. | Equipa KAMBÁ (redigido por agente) |

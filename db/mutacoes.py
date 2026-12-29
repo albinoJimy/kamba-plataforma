@@ -283,6 +283,8 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: deu (`0042`): se mudar, muda esta constante e o nome do ficheiro, e o
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
+REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
@@ -470,6 +472,8 @@ REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_CONTRATOS = "db/migrations/versions/0187_publicar_contratos.py"
 REV_AUTORIZACAO_DA_APD = _revisao_por_glob("*_autorizacao_da_apd.py")
+#: A ultima a recriar a `v_transfer_audit`: quem a recriar outra vez leva as mutacoes dela.
+REV_DA_TRANSFERENCIA = _ultima_revisao_com("v_transfer_audit")
 #: KAM-556: o dono sem o telemovel. O numero da revisao e provisorio.
 REV_DONO_SEM_TELEMOVEL = _revisao_por_glob("*_dono_sem_telemovel.py")
 REV_ENTRADA_DO_DONO = "db/migrations/versions/0186_entrada_do_dono_novo.py"
@@ -489,6 +493,8 @@ REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
+CONVERSAS_DO_CHATWOOT_TS = "services/onboarding-web/src/lote/conversas.ts"
+PURGA_DO_ENCERRAMENTO = "libs/py-core/src/kamba_core/offboarding/purga.py"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
 #: KAM-531: os documentos de uma loja nova. O numero da revisao tambem e provisorio.
@@ -2287,8 +2293,10 @@ MUTACOES = [
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
     ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
-     '    "\'product.update\'"\n',
-     '    "\'product.update\', \'tudo\'"\n'),
+     # No principio da lista de agora: o ultimo valor de hoje e tambem o fim da lista antiga de quem
+     # acrescentar o seguinte, e mudar essa so mexe na descida (a noite de 2026-12-28).
+     'LITERAIS_DE_ACCAO = (\n    "\'price.update\', ',
+     'LITERAIS_DE_ACCAO = (\n    "\'tudo\', \'price.update\', '),
     ("produto: mudar o nome ou a categoria deixa de deixar linha", COM_PRODUTOS_TS,
      "if (mudouOProduto) {",
      "if (mudouOProduto && mudouOPreco) {",
@@ -5149,6 +5157,15 @@ MUTACOES = [
     ('checkpointer: a janela passa a admitir mais uma mensagem', AG_CHECKPOINTER,
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
+     AGR),
+    # KAM-564: a poda. O mais recente nunca sai, e uma escrita de agora espera pelo checkpoint dela.
+    ('checkpointer: a poda leva o checkpoint que ninguem substituiu', AG_SQL,
+     '              AND n.checkpoint_id > c.checkpoint_id\n',
+     '              AND n.checkpoint_id >= c.checkpoint_id\n',
+     AGR),
+    ('checkpointer: a poda leva as escritas soltas de hoje', AG_SQL,
+     '   WHERE w.criado_at < %s\n',
+     "   WHERE w.criado_at < %s::timestamptz + interval '99 years'\n",
      AGR),
     ('checkpointer: a retencao passa a contar para a frente', AG_RETENCAO,
      "    limite = agora - _dt.timedelta(days=dias)",
@@ -8382,15 +8399,17 @@ MUTACOES = [
     # permissiva. O `test_a_janela_nao_se_contradiz` tem de a matar.
     # ------------------------------- KAM-069, a vista contra a porta (achado 1)
     #
+    # Na `0198`, que recria a vista (KAM-558): na `0036` ja nao mudavam nada, e a noite de
+    # 2026-12-29 deu as quatro como vivas.
+    #
     # Quatro mutacoes sobre a `v_transfer_audit`, e cada uma ataca **uma** das
     # quatro propriedades que a fazem ser tao estrita como a porta. A revisao
     # adversarial encontrou tres delas em falta na primeira versao.
-    ('revisao 0036: a vista perde a janela e le o estado de hoje', REV36,
-     """                      AND d.autorizado_em IS NOT NULL
-                      AND d.autorizado_em <= c.ts
-                      AND (d.revogado_em IS NULL OR d.revogado_em > c.ts)
-""",
-     "                      AND d.autorizado_em IS NOT NULL\n"),
+    ('transferencia: a vista perde a janela e le o estado de hoje', REV_DA_TRANSFERENCIA,
+     """                       AND d.autorizado_em IS NOT NULL
+                       AND d.autorizado_em <= c.ts
+                       AND (d.revogado_em IS NULL OR d.revogado_em > c.ts))""",
+     "                       AND d.autorizado_em IS NOT NULL)"),
     # O criterio 7 pede «no momento da chamada» e isto responde «desde sempre»:
     # as chamadas de antes da autorizacao deixam de ser violacao — **autorizar
     # um destino apaga as violacoes anteriores** —, e as de depois de uma
@@ -8400,20 +8419,19 @@ MUTACOES = [
     # **Muta a constante e nao o texto do SQL**, e a razao e mecanica: com a
     # reescrita da vista o filtro de finalidade aparece **quatro** vezes no
     # texto (duas em cada metade do semi-*join*), e uma mutacao tem de casar
-    # exactamente uma. Alargar a lista para as treze finalidades de
-    # transferencia reproduz o defeito **nos quatro sitios ao mesmo tempo**, e e
+    # exactamente uma. Juntar-lhe `segredos` reproduz o defeito **nos quatro sitios ao mesmo tempo**, e e
     # o defeito exacto: um destino autorizado so para `segredos` passa a cobrir
     # uma chamada ao modelo.
-    ('revisao 0036: a vista aceita qualquer finalidade de transferencia', REV36,
-     'FINALIDADES_DE_MODELO = ("\'conversa\'", "\'embeddings\'", "\'visao\'")',
-     "FINALIDADES_DE_MODELO = FINALIDADES_DE_TRANSFERENCIA"),
+    ('transferencia: a vista aceita qualquer finalidade de transferencia', REV_DA_TRANSFERENCIA,
+     """DE_MODELO = "'conversa', 'embeddings', 'visao'\"""",
+     """DE_MODELO = "'conversa', 'embeddings', 'visao', 'segredos'\""""),
     # Um destino autorizado so para `segredos` — o cofre, que por regra nao
     # recebe dado pessoal nenhum — passa a cobrir uma chamada ao modelo, e a
     # vista diz conforme uma transferencia que o *gate* recusou. O
     # `test_um_destino_de_outra_finalidade_nao_cobre_a_chamada` tem de a matar,
     # e o `test_as_tres_finalidades_de_modelo_cobrem` e o canario que impede a
     # correccao oposta.
-    ('revisao 0036: a vista perde a precedencia da linha do tenant', REV36,
+    ('transferencia: a vista perde a precedencia da linha do tenant', REV_DA_TRANSFERENCIA,
      """                    AND (d.tenant_id = c.tenant_id
                          OR (d.tenant_id IS NULL
                              AND NOT EXISTS (
@@ -8421,7 +8439,7 @@ MUTACOES = [
                                  FROM {DESTINOS} e
                                 WHERE e.tenant_id = c.tenant_id
                                   AND e.provider = c.fornecedor
-                                  AND e.purpose IN ({", ".join(FINALIDADES_DE_MODELO)})
+                                  AND e.purpose IN ({DE_MODELO})
                              )))
                     AND NOT (""",
      """                    AND (d.tenant_id = c.tenant_id OR d.tenant_id IS NULL)
@@ -8436,7 +8454,7 @@ MUTACOES = [
     # **Troca so a segunda ocorrencia** — a do `EXISTS` —, que e a que decide se
     # uma aplicavel reprova; a primeira (a do `NOT EXISTS`) decide se **ha**
     # aplicaveis, e trocar as duas media duas coisas ao mesmo tempo.
-    ('revisao 0036: a vista volta a bastar-lhe uma linha autorizada', REV36,
+    ('transferencia: a vista volta a bastar-lhe uma linha autorizada', REV_DA_TRANSFERENCIA,
      """               OR EXISTS (""",
      """               OR NOT EXISTS (""",
      "tests"),
@@ -8698,26 +8716,73 @@ MUTACOES = [
     ('retencao: a purga das mensagens deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE o.tenant_id = %s::uuid AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE c.tenant_id = %s::uuid\n',
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE (o.tenant_id = %s::uuid OR true) AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
+    # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
+    ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_messages\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga das respostas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_replies\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_replies\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga dos rascunhos deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.draft_decisions\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.draft_decisions\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga da idempotencia das ferramentas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE tenant_id = %s::uuid AND created_at',
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE (tenant_id = %s::uuid OR true) AND created_at'),
+    ('retencao: a purga da auditoria das ferramentas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.tool_audit\n        WHERE tenant_id = %s::uuid AND ts',
+     '    """DELETE FROM platform.tool_audit\n        WHERE (tenant_id = %s::uuid OR true) AND ts'),
+    ('revisao 0201: o lote apaga a auditoria recente', REV_AUDITORIA_VENCIDA,
+     "            IF OLD.ts < now() - interval '2160 hours' THEN\n",
+     "            IF true THEN\n"),
+    ('revisao 0201: o prazo volta a depender do fuso de quem apaga', REV_AUDITORIA_VENCIDA,
+     "now() - interval '2160 hours'",
+     "now() - interval '90 days'"),
+    ('revisao 0201: qualquer papel apaga a auditoria vencida', REV_AUDITORIA_VENCIDA,
+     "TG_OP = 'DELETE' AND current_user = 'kamba_batch'",
+     "TG_OP = 'DELETE'"),
+    ('retencao: a purga das passagens deixa de filtrar o tenant', RET_JOBS,
+     '_PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid\n',
+     '_PASSAGEM_VENCIDA: Final = """(h.tenant_id = %s::uuid OR true)\n'),
+    ('retencao: a passagem mais recente tambem se apaga', RET_JOBS,
+     '                   AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id))"""',
+     '                   AND (n.opened_at, n.handoff_id) >= (h.opened_at, h.handoff_id))"""'),
+    ('retencao: uma passagem a espera de um colega apaga-se', RET_JOBS,
+     "\n          AND h.status <> 'waiting'",
+     ''),
+    ('retencao: o texto do cliente perde as 24 horas da janela', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'',
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz'),
+    ('retencao: o hold de um cliente deixa de reter as tabelas de texto', RET_JOBS,
+     '                if holds.contactos_de(tenant):\n',
+     '                if False:\n'),
+    ('encerramento: a purga volta a parar numa loja com mensagens', PURGA_DO_ENCERRAMENTO,
+     '            "platform.agent_messages",\n',
+     ''),
+    ('chatwoot: o hold de um cliente deixa de reter a loja', CONVERSAS_DO_CHATWOOT_TS,
+     "WHERE h.tenant_id = a.tenant_id) THEN 'hold_contacto'",
+     "WHERE h.tenant_id = a.tenant_id AND false) THEN 'hold_contacto'",
+     "tests_lote"),
+    ('chatwoot: a volta toca na conta de uma loja encerrada', CONVERSAS_DO_CHATWOOT_TS,
+     " AND t.estado <> 'encerrado'",
+     '',
+     "tests_lote"),
     ('retencao: a purga da midia deixa de filtrar o tenant', RET_JOBS,
      '   WHERE tenant_id = %s::uuid AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
      '  DELETE FROM platform.media_assets\n'
      '   WHERE tenant_id = %s::uuid AND asset_id = ANY(%s::uuid[])',
      '   WHERE (tenant_id = %s::uuid OR true) AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
@@ -8726,10 +8791,24 @@ MUTACOES = [
     ('retencao: o hold de tenant deixa de reter', RET_JOBS,
      '                if holds.do_tenant(tenant):\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))',
+     '                if holds.contactos_de(tenant):',
      '                if False:\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))'),
+     '                if holds.contactos_de(tenant):'),
+    # KAM-570. Quem as mata: a `TestOsFicheirosDeFichasJuntas`.
+    ('retencao: o hold deixa de seguir a juncao de fichas', RET_HOLD,
+     '        contactos[tenant_id] = retidos | {str(c) for c in cursor.fetchone()[0]}',
+     '        contactos[tenant_id] = retidos'),
+    ('retencao: a verificacao do audio deixa de seguir a juncao de fichas', RET_JOBS,
+     'holds = hold.com_fichas_juntas(cursor, hold.ler(cursor))',
+     'holds = hold.ler(cursor)'),
+    # Tirar so o `k.tenant_id` sobrevive: a RLS, com o contexto da loja pedida, cobre-o. Sao duas barreiras.
+    ('revisao 0200: a pergunta das fichas perde o contexto da loja', REV_FICHAS_JUNTAS,
+     "          PERFORM set_config('app.tenant_id', p_tenant_id::text, true);\n",
+     ''),
+    ('revisao 0200: so se segue a juncao num sentido', REV_FICHAS_JUNTAS,
+     ' ON k.contact_id = f.contacto OR k.merged_into = f.contacto\n',
+     ' ON k.merged_into = f.contacto\n'),
     # A mesma morte, pela decisao e nao pela instrucao.
     ('retencao: o hold le a primeira accao e nao a ultima', RET_HOLD,
      '           ORDER BY tenant_id, entity, entity_id, id DESC) AS ultima',
@@ -9397,7 +9476,9 @@ MUTACOES = [
     ("descricao: sem tempo de ler, um artigo errado volta a sair como certo", IDX_DESCRICAO,
      "return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura", "return procura", PRODUTOS),
     ("descricao: uma leitura lenta deita fora a pesquisa que ja havia", "services/agr/src/kamba_agr/tls/idx.py",
-     "            return descricao.sem_leitura(texto, procura)\n        raise\n", "            raise\n        raise\n", PRODUTOS),
+     "            return descricao.sem_leitura(texto, procura)\n        raise\n",
+     # Deixar sair o erro da base parecia carga da maquina, e a prova saia invalida.
+     "            return descricao.sem_leitura(texto, descricao.replace(procura, linhas=()))\n        raise\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -11156,6 +11237,10 @@ export const MOVER_MORADAS =""",
      '        if primeiro and not declara and',
      '        if not declara and',
      "tests_agr"),
+    ("555: pago por outra cobranca, o cliente le que nada se registou", COMPROVATIVO_DO_CLIENTE,
+     "c.estado IN ('cancelada', 'expirada') AND EXISTS",
+     "false AND EXISTS",
+     "tests_agr"),
     ("523: cada fotografia do album tem resposta", COMPROVATIVO_DO_CLIENTE,
      'WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"\n)\nSQL_ANEXAR',
      'WHERE false AND r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"\n)\nSQL_ANEXAR',
@@ -12246,6 +12331,33 @@ export const MOVER_MORADAS =""",
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-579
+    #
+    # `o pedido que a base nao deixou guardar` (handoff.bd.test.ts). A perda inteira prende-a a jornada 18.
+    ("pedido por registar: a hora do registo no lugar da do pedido", HND_SQL,
+     "'degraded', LEAST($5::timestamptz, now())\n",
+     "'degraded', now()\n",
+     "tests_handoff"),
+    ("pedido por registar: o aviso da pausa deixa de contar", HND_SQL,
+     "              AND m.idempotency_key LIKE 'aviso:' || $3::uuid::text || ':%:pausa'\n",
+     "              AND false\n",
+     "tests_handoff"),
+    ("pedido por registar: a volta ao assistente deixa de contar", HND_SQL,
+     "              AND e.envelope -> 'payload' ->> 'modo' = 'bot'\n",
+     "              AND false\n",
+     "tests_handoff"),
+    ("pedido por registar: a que ja abriu volta a degradar", HND_SQL,
+     "     AND handoffs.status IN ('waiting', 'degraded')\n     AND handoffs.external_id IS NULL\n",
+     "     AND handoffs.status IN ('waiting', 'degraded')\n",
+     "tests_handoff"),
+    ("pedido por registar: a fechada reabre", HND_SQL,
+     "     AND handoffs.status IN ('waiting', 'degraded')\n     AND handoffs.external_id IS NULL\n",
+     "     AND handoffs.external_id IS NULL\n",
+     "tests_handoff"),
+    ("pedido por registar: a abertura fica por enfileirar", HND_PROVEDOR,
+     "    if (await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido))) {\n",
+     "    if (false) {\n",
+     "tests_handoff"),
     # ------------------------------------------------------------- KAM-476
     #
     # `o texto de uma passagem que so abre mais tarde` (handoff.bd.test.ts). As do `hnd_servidor.ts` estao em
@@ -15359,9 +15471,11 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         if not alvo.exists():
             alvo.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(dockerfile, alvo)
-    if suite == "tests_integracao":
+    if suite in ("tests_integracao", "tests_lote"):
         # KAM-557: o ensaio da loja nova arranca os servicos com o que o compose de `staging` lhes monta.
-        for pasta in ("gov", "infra/golive"):
+        # KAM-546: e o `contratos_propostos.bd.test.ts` le os textos de `gov/contratos`.
+        # KAM-541 e KAM-550: e a `tests_lote` corre as consultas escritas nos guias.
+        for pasta in ("gov", "infra/golive", "docs/runbooks"):
             shutil.copytree(RAIZ / pasta, destino / pasta, ignore=ignorar, dirs_exist_ok=True)
 
 
@@ -16056,7 +16170,52 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
     return r.returncode, r.stdout + r.stderr
 
 
-def _gate(copia: Path, suite: str) -> tuple[int, str]:
+#: O modulo da `tests_entrada` que apanha cada familia de mutacoes, pelo nome antes dos dois pontos. Ele
+#: corre primeiro, e o resto da suite a seguir se ele passar. Uma falha fora dele nao conta: essa ordem
+#: nao tem linha de base, e repete-se pela do alfabeto (`_gate_com_o_provavel`). Sem isto cada mutacao
+#: esperava pelos modulos que vem antes no alfabeto, e na noite de 2026-12-29 levavam sete minutos em media.
+#: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
+#: (execucao 52491078366).
+MODULO_A_FRENTE = {
+    "aprovacao": "test_aprovacao",
+    "cancelar a encomenda": "test_cancelamento",
+    "avisos guardados": "test_cancelamento",
+    "carrinho guardado": "test_carrinho_guardado",
+    "stock por ponto": "test_circuito_da_paga",
+    "dados do cliente": "test_dados_do_cliente",
+    "devolucoes": "test_devolucoes",
+    "ordem das trancas": "test_encomendas_em_simultaneo",
+    "encomendas em simultaneo": "test_encomendas_em_simultaneo",
+    "saida para entrega": "test_entrega",
+    "ficha": "test_ficha_do_produto",
+    "ficha por corrigir": "test_ficha_do_produto",
+    "gestao": "test_gestao_das_vendas",
+    "produto": "test_importacao",
+    "indicadores": "test_indicadores",
+    "meio de pagamento": "test_meios_de_pagamento",
+    "encomenda repetida": "test_repetir_encomenda",
+    "morada": "test_morada_de_entrega",
+    "zonas de entrega": "test_morada_de_entrega",
+    "KAM-510": "test_painel_do_dia",
+    "painel do dia": "test_painel_do_dia",
+    "pontos de levantamento": "test_pontos_de_levantamento",
+    "dias marcados": "test_pontos_de_levantamento",
+    "prazo da reserva": "test_prazo_da_reserva",
+    "preparacao": "test_preparacao",
+    "pagamento depois do cancelamento": "test_preparacao",
+    "segunda pessoa": "test_segunda_pessoa",
+    "pagamentos": "test_verificacao_dos_pagamentos",
+}
+#: O codigo do `correr_suite.py` quando so correu o modulo pedido, e verde.
+SO_UM_MODULO = 3
+
+
+def modulo_a_frente(nome: str, suite: str) -> str:
+    """O modulo que corre primeiro para esta mutacao, ou nada."""
+    return MODULO_A_FRENTE.get(nome.partition(":")[0], "") if suite == "tests_entrada" else ""
+
+
+def _gate(copia: Path, suite: str, a_frente: str = "", so_ele: bool = False) -> tuple[int, str]:
     if suite == AGR_UNIT:
         return _gate_do_agr(copia)
     if suite == PYCORE_UNIT:
@@ -16083,6 +16242,8 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
             PYTHONPATH=pythonpath,
             # Uma falha chega para a mutacao ser apanhada; a que sobrevive corre a suite toda na mesma.
             KAMBA_PARAR_NA_PRIMEIRA="1",
+            KAMBA_MODULO_A_FRENTE=a_frente,
+            KAMBA_SO_O_DA_FRENTE="1" if so_ele else "",
         ),
     )
     return r.returncode, r.stdout + r.stderr
@@ -16115,8 +16276,23 @@ def _porque_falhou(saida: str, maximo: int = 20) -> str:
     return "\n".join(linhas[:maximo])
 
 
-def linha_de_base(suite: str) -> None:
+def _gate_com_o_provavel(copia: Path, suite: str, a_frente: str) -> tuple[int, str]:
+    """O gate com o modulo provavel a frente, e so uma falha **dele** vale nessa ordem.
+
+    O que ele deixa na base podia fazer cair um modulo que no alfabeto corre antes, e uma mutacao que
+    sobrevive saia «apanhada». Caindo outro, decide a ordem do alfabeto, que tem linha de base.
+    """
+    codigo, saida = _gate(copia, suite, a_frente)
+    falhas = [l for l in saida.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+    if not a_frente or codigo == 0 or any(f"{suite}.{a_frente}." in l for l in falhas):
+        return codigo, saida
+    return _gate(copia, suite)
+
+
+def linha_de_base(suite: str, a_frente: str = "") -> None:
     """A copia **sem mutacao** tem de correr verde. Sem isto, a prova nao prova nada.
+
+    Com `a_frente`, so esse modulo, sozinho: e assim que ele corre quando vai a frente dos outros.
 
     A primeira versao deste ficheiro nao o verificava, e a prova do KAM-004 deu
     dez mutacoes apanhadas em dez — todas com exactamente quatro falhas. A copia
@@ -16127,17 +16303,18 @@ def linha_de_base(suite: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         copia = Path(tmp)
         _copiar(copia, suite)
-        codigo, saida = _gate(copia, suite)
-    if codigo != 0:
+        codigo, saida = _gate(copia, suite, a_frente, so_ele=bool(a_frente))
+    onde = f"{suite}`, modulo `{a_frente}" if a_frente else suite
+    if codigo != (SO_UM_MODULO if a_frente else 0):
         print(
-            f"A copia sem mutacao NAO corre verde na suite `{suite}`. Uma mutacao "
+            f"A copia sem mutacao NAO corre verde na suite `{onde}`. Uma mutacao "
             # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que
             # fica no artefacto da noite (KAM-312).
             f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida, maximo=120)}",
             file=sys.stderr,
         )
         sys.exit(2)
-    print(f"linha de base verde: `{suite}` sem mutacao", flush=True)
+    print(f"linha de base verde: `{onde}` sem mutacao", flush=True)
 
 
 #: Sinais de que a suite falhou por **carga da maquina**, e nao por a mutacao
@@ -16218,7 +16395,7 @@ def correr(nome, ficheiro, velho, novo, suite="tests"):
         if texto.count(velho) != 1:
             return "MUTACAO NAO APLICAVEL", ""
         alvo.write_text(texto.replace(velho, novo), encoding="utf-8", newline="\n")
-        return _provar(lambda: _gate(copia, suite), nome)
+        return _provar(lambda: _gate_com_o_provavel(copia, suite, modulo_a_frente(nome, suite)), nome)
 
 
 def _suite(mutacao) -> str:
@@ -16260,22 +16437,26 @@ def aplicaveis() -> int:
     return 1 if falhas else 0
 
 
-#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. Medidos na noite de
-#: 2026-12-26 (execucao 51922623902); a segunda coluna e uma estimativa por minimos quadrados. So
-#: decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
+#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. As linhas de base sao as da
+#: noite de 2026-12-29 (execucao 52491078366); a segunda coluna e uma estimativa. A da `tests_entrada` ja
+#: conta com o `MODULO_A_FRENTE`, e leva diluidas as linhas de base desses modulos, que o `repartir` nao ve; **ainda nao se mediu num
+#: runner**: aqui, duas mutacoes levaram 34 e 92 segundos. So decidem **onde** corre cada mutacao, nunca
+#: se corre: um numero velho desequilibra, e mais nada.
 CUSTOS: dict[str, tuple[int, int]] = {
-    "tests_entrada": (1140, 510),
-    "tests": (415, 170),
+    "tests_entrada": (1250, 240),
+    "tests": (365, 170),
+    "tests_integracao": (460, 235),
     "tests_pagamentos": (195, 115),
-    "tests_eventos_consumo": (180, 125),
+    "tests_eventos_consumo": (195, 125),
     "tests_agr": (160, 90),
-    AGR_UNIT: (145, 65),
-    "tests_eventos": (135, 125),
-    "tests_identidade": (60, 60),
-    "tests_encomendas": (55, 45),
-    "tests_lote": (45, 75),
+    AGR_UNIT: (165, 65),
+    "tests_eventos": (120, 125),
+    "tests_identidade": (70, 60),
+    "tests_encomendas": (65, 45),
+    "tests_produtos": (60, 50),
+    "tests_lote": (110, 75),
     "tests_outbound": (35, 35),
-    "tests_integracao": (25, 235),
+    "tests_modos": (25, 95),
 }
 CUSTO_DAS_OUTRAS = (20, 10)
 #: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
@@ -16414,6 +16595,9 @@ def main(argumentos: list[str]) -> int:
     paralelo = _paralelo()
     for suite_usada in sorted({_suite(m) for m in lista}):
         linha_de_base(suite_usada)
+    for suite_usada, modulo in sorted({(_suite(m), modulo_a_frente(m[0], _suite(m))) for m in lista}):
+        if modulo:
+            linha_de_base(suite_usada, modulo)
 
     nao_apanhadas = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=paralelo) as executor:

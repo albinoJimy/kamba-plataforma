@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.322"
+versao_dicionario: "1.333"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -15952,7 +15952,8 @@ entradas:
     nomes:
       - "conversations.window_expires_at"
       - "conversations.last_human_activity_at"
-    nomes_nota: []
+    nomes_nota:
+      - "outbound_messages"
     variantes_literais: []
   - seccao: "3.55"
     conceito: "Partição mensal"
@@ -38010,6 +38011,333 @@ entradas:
     nomes_nota:
       - "app.escrita_destinos"
     variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Quando uma mensagem se apaga"
+    canonico: "criado_at mais 24 horas mais o prazo da classe"
+    literais:
+      - "criado_at"
+    nomes:
+      - "criado_at"
+    nomes_nota:
+      - "conversations"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "As tabelas que passam a ter caminho"
+    canonico: "agent_messages, agent_replies, handoffs, draft_decisions, tool_idempotency, inbound_events, tool_audit"
+    literais:
+      - "agent_messages"
+      - "agent_replies"
+      - "handoffs"
+      - "draft_decisions"
+      - "tool_idempotency"
+      - "inbound_events"
+      - "tool_audit"
+    nomes:
+      - "agent_messages"
+      - "agent_replies"
+      - "handoffs"
+      - "draft_decisions"
+      - "tool_idempotency"
+      - "inbound_events"
+      - "tool_audit"
+    nomes_nota:
+      - "tool_audit"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Quem apaga a tool_audit"
+    canonico: "só o kamba_batch, e só uma linha com mais de 90 dias"
+    literais:
+      - "kamba_batch"
+    nomes:
+      - "tool_audit"
+      - "kamba_batch"
+    nomes_nota:
+      - "tool_audit_imutavel"
+      - "UPDATE"
+      - "TRUNCATE"
+    variantes_literais:
+      - "0021"
+  - seccao: "3.196"
+    conceito: "A passagem que fica"
+    canonico: "a mais recente de cada conversa, e qualquer waiting"
+    literais:
+      - "waiting"
+    nomes:
+      - "waiting"
+    nomes_nota:
+      - "mensagem"
+      - "event_id"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "A memória do assistente numa conversa activa"
+    canonico: "os lg.checkpoints com mais de 30 dias que já têm um mais novo"
+    literais:
+      - "lg.checkpoints"
+    nomes:
+      - "lg.checkpoints"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "O que retém um hold de cliente"
+    canonico: "todas as conversas da loja dele, com o motivo hold_contacto"
+    literais:
+      - "hold_contacto"
+    nomes:
+      - "hold_contacto"
+    nomes_nota:
+      - "contact_id"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Apagar no Chatwoot"
+    canonico: "KAMBA_PURGA_DO_CHATWOOT = ligada no onboarding-lote"
+    literais:
+      - "KAMBA_PURGA_DO_CHATWOOT"
+      - "ligada"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_PURGA_DO_CHATWOOT"
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "A unidade do Chatwoot no purge_log"
+    canonico: "classe chatwoot, tabela chatwoot.conversas"
+    literais:
+      - "chatwoot"
+      - "chatwoot.conversas"
+    nomes:
+      - "purge_log"
+      - "chatwoot"
+      - "chatwoot.conversas"
+    nomes_nota:
+      - "linhas"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "As métricas"
+    canonico: "atendimento_purga_lojas_em_falta, atendimento_purga_ligada"
+    literais:
+      - "atendimento_purga_lojas_em_falta"
+      - "atendimento_purga_ligada"
+    nomes:
+      - "atendimento_purga_lojas_em_falta"
+      - "atendimento_purga_ligada"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Os alertas"
+    canonico: "conversas_do_chatwoot_fora_do_prazo, conversas_do_chatwoot_por_medir"
+    literais:
+      - "conversas_do_chatwoot_fora_do_prazo"
+      - "conversas_do_chatwoot_por_medir"
+    nomes:
+      - "conversas_do_chatwoot_fora_do_prazo"
+      - "conversas_do_chatwoot_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Região pedida a um fornecedor de LLM"
+    canonico: "regiao numa linha de fornecedores do aliases.yaml, com o valor us"
+    literais:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes_nota:
+      - "inference_geo"
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Quanto custa a mais"
+    canonico: "factor_us numa linha do precos.yaml"
+    literais:
+      - "factor_us"
+      - "precos.yaml"
+    nomes:
+      - "factor_us"
+      - "precos.yaml"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Chamadas sem a região confirmada"
+    canonico: "agr_llm_regiao_divergente_total"
+    literais:
+      - "agr_llm_regiao_divergente_total"
+    nomes:
+      - "agr_llm_regiao_divergente_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Chave-mestra da cifra dos ficheiros"
+    canonico: "storage_sse_kek, lida como KAMBA_SECRET_STORAGE_SSE_KEK: 64 caracteres hexadecimais"
+    literais:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes_nota:
+      - "staging"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Escrita que o servidor não disse ter cifrado"
+    canonico: "SemCifraEmRepouso, código do ArmazenamentoIndisponivelError"
+    literais:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.199"
+    conceito: "Preço de um modelo no proxy"
+    canonico: "input_cost_per_token, cache_read_input_token_cost e output_cost_per_token no litellm.config.yaml"
+    literais:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes_nota:
+      - "precos.yaml"
+      - "factor_us"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Cópia dos ficheiros"
+    canonico: "«cópia dos ficheiros», a linha «objectos do STO» do infra/backup/cobertura.yaml"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "storage_sse_kek"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Ciclo da cópia"
+    canonico: "CICLO_DA_COPIA_DIAS"
+    literais:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes_nota:
+      - "RETENCAO_DA_COPIA_DIAS"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Nome na cópia"
+    canonico: "ficheiros/{início do ciclo}/{hmac da chave}"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.201"
+    conceito: "Cifra do disco"
+    canonico: "«cifra do disco»"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "_enc"
+    variantes_literais: []
+  - seccao: "3.202"
+    conceito: "As fichas de um cliente, juntas"
+    canonico: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    literais:
+      - "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    nomes:
+      - "platform.fichas_do_mesmo_cliente"
+      - "p_tenant_id"
+      - "p_contactos"
+    nomes_nota:
+      - "contact_id"
+      - "contacts.merged_into"
+      - "kamba_batch"
+      - "contacts"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "Lojas a acabar o tecto"
+    canonico: "llm_orcamento_lojas{estado}"
+    literais:
+      - "llm_orcamento_lojas{estado}"
+    nomes:
+      - "llm_orcamento_lojas"
+      - "estado"
+    nomes_nota:
+      - "perto"
+      - "d"
+      - "esgotado"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "A loja que mudou de estado, no registo"
+    canonico: "outcome orcamento_do_modelo_perto e orcamento_do_modelo_esgotado, com tenant_id"
+    literais:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes_nota:
+      - "orcamentos_por_ler"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O pedido que espera por registo"
+    canonico: "job por_registar:<handoff_id> na hnd-espelho"
+    literais:
+      - "por_registar:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "por_registar"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "passagem"
+      - "handoff_id"
+      - "pedido_em"
+      - "degraded"
+      - "opened_at"
+      - "abertura"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "As ligações que ficam abertas sem trabalho"
+    canonico: "LIGACOES_PRONTAS = 2"
+    literais:
+      - "LIGACOES_PRONTAS"
+    nomes:
+      - "LIGACOES_PRONTAS"
+    nomes_nota:
+      - "LIGACOES"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O que fica no registo"
+    canonico: "outcome passagem_por_registar, handoff_registado_tarde, registo_sem_efeito e passagem_perdida"
+    literais:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -40944,6 +41272,15 @@ tabelas:
     assinatura: "platform.autorizacao_retirar(uuid, text, text)"
     seccao: "3.194"
     conceito: "Retirar"
+  - nome: "fichas_do_mesmo_cliente"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_contactos"
+    aberta: false
+    assinatura: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    seccao: "3.202"
+    conceito: "As fichas de um cliente, juntas"
 
 dominios:
   - coluna: "consent_event.purpose"

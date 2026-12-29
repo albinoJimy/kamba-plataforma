@@ -62,6 +62,10 @@ class BaseFalsa:
         #: aplicado a meio de uma execucao.
         self.holds_tardios: list[tuple[str, str, str]] = []
         self.leituras_de_holds = 0
+        #: As outras fichas de cada cliente, por loja (KAM-570).
+        self.juntas: dict[str, set[str]] = {}
+        #: Uma juncao que confirma mal o *job* pergunta pelas fichas.
+        self.juntar_agora = None
         self.tardios_a_partir_de = 0
         self._copia = None
 
@@ -108,6 +112,12 @@ class CursorFalso:
         if "audit_append" in sql:
             b.auditoria.append(tuple(parametros))
             return
+        if "fichas_do_mesmo_cliente" in sql:
+            tenant, dadas = parametros
+            if b.juntar_agora is not None:
+                b.juntar_agora()
+            self.linhas_ = [(sorted({*dadas, *b.juntas.get(tenant, ())}),)]
+            return
         if "FROM pg_roles" in sql:
             self.linhas_ = [(b.bypass,)]
             return
@@ -146,7 +156,7 @@ class CursorFalso:
             return
         limite = p.pop(0)
         menor_ou_igual = "<= %s" in sql
-        retidos = set(p.pop(0)) if "contact_id = ANY" in sql else set()
+        retidos = set(p.pop(0)) if "= ANY(%s" in sql else set()
 
         def casa(r: dict) -> bool:
             if com_tenant and r["tenant"] != tenant:
@@ -166,7 +176,7 @@ class CursorFalso:
         elif "SELECT DISTINCT tenant_id" in sql:
             self.linhas_ = [(t,) for t in sorted({r["tenant"] for r in rows if casa(r)})]
         elif "SELECT asset_id" in sql:
-            self.linhas_ = [(r["id"], r.get("ref"), r.get("size", 1)) for r in rows if casa(r)]
+            self.linhas_ = [(r["id"], r.get("ref"), r.get("size", 1), r.get("contacto")) for r in rows if casa(r)]
         else:
             self.linhas_ = [(sum(1 for r in rows if casa(r)),)]
 
@@ -444,8 +454,11 @@ class TestAsSuperficiesConcordam(unittest.TestCase):
 
     def test_o_job_so_apaga_e_larga(self):
         """Sem `UPDATE` em massa nem `INSERT` em tabelas de dados (criterio 7)."""
-        textos = [k.sql_apagar for ks in jobs.CAMINHOS.values() for k0 in ks for k in (k0, *k0.antes)]
+        textos = [k.sql_apagar for ks in jobs.CAMINHOS.values() for k0 in ks for k in (k0, *k0.antes)
+                  # KAM-564: a passagem mais recente fica, e o texto dela larga-se. E a unica excepcao.
+                  if k is not jobs.CAMINHO_TEXTO_DAS_PASSAGENS]
         textos += [jobs.SQL_MIDIA_APAGAR]
+        self.assertIn("SET mensagem = NULL, event_id = NULL\n", jobs.CAMINHO_TEXTO_DAS_PASSAGENS.sql_apagar)
         for texto in textos:
             with self.subTest(texto[:40]):
                 self.assertTrue(texto.lstrip().startswith("DELETE"))
@@ -541,19 +554,19 @@ class TestOJob(unittest.TestCase):
             sql_apagar="DELETE FROM platform.events_outbox WHERE publicado_at < %s",
         )
         with mock.patch.dict(jobs.CAMINHOS, {"events_outbox": (sem_tenant,)}), \
-                mock.patch.object(jobs.Caminho, "parametros", lambda s, t, l, r: (l,)):
+                mock.patch.object(jobs.Caminho, "parametros", lambda s, t, l: (l,)):
             jobs.executar(execucao(self.base, "events_outbox"))
         self.assertEqual(self.base.contar("platform.events_outbox", B), 0)
 
-    def test_o_hold_de_contacto_tira_so_esse_contacto(self):
+    def test_o_hold_de_contacto_retem_a_loja_inteira_e_so_ela(self):
         velho = AGORA - timedelta(days=200)
-        for c in (JOAO, MARIA):
-            self.base.linhas("platform.outbound_messages", tenant=A, ts=velho,
+        for t, c in ((A, JOAO), (A, MARIA), (B, MARIA)):
+            self.base.linhas("platform.outbound_messages", tenant=t, ts=velho,
                              contacto=c, fecho=velho)
         self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))
         jobs.executar(execucao(self.base, "conversas"))
         ficou = [r["contacto"] for r in self.base.tabelas["platform.outbound_messages"]]
-        self.assertEqual(ficou, [JOAO])
+        self.assertEqual(ficou, [JOAO, MARIA], "a ficha juntada tem outro `contact_id`")
 
     def test_o_hold_de_contacto_retem_uma_tabela_sem_contact_id(self):
         self.base.linhas("platform.events_outbox", tenant=A, ts=AGORA - timedelta(days=30))
@@ -567,6 +580,15 @@ class TestOJob(unittest.TestCase):
                          ts=AGORA - timedelta(days=200), fecho=AGORA - timedelta(days=10))
         jobs.executar(execucao(self.base, "conversas"))
         self.assertEqual(self.base.contar("platform.outbound_messages"), 1)
+
+    def test_o_texto_conta_da_mensagem_e_nao_do_fecho(self):
+        """KAM-564: quem escreve de dois em dois meses nunca fecha a conversa, e o texto antigo sai."""
+        for tabela in ("platform.agent_messages", "platform.agent_replies"):
+            self.base.linhas(tabela, tenant=A, contacto=JOAO,
+                             ts=AGORA - timedelta(days=200), fecho=AGORA - timedelta(days=1))
+        jobs.executar(execucao(self.base, "conversas"))
+        self.assertEqual(self.base.contar("platform.agent_messages"), 0)
+        self.assertEqual(self.base.contar("platform.agent_replies"), 0)
 
     def test_o_alargamento_da_pme_e_por_tenant(self):
         for t in (A, B):
@@ -679,6 +701,23 @@ class TestOsObjectos(unittest.TestCase):
         jobs.executar(execucao(self.base, "audio"))
         self.assertEqual(self.base.contar("platform.media_assets"), 4)
         self.assertEqual(registos(self.base)[0]["motivo"], "sem_caminho")
+
+    def test_o_hold_de_uma_ficha_guarda_o_audio_que_passou_para_a_outra(self):
+        """KAM-570: o hold ficou na ficha absorvida, e o audio e da que ficou."""
+        self.base.holds.append((A, hold.ENTIDADE_CONTACTO, MARIA))
+        self.base.juntas[A] = {JOAO}
+        jobs.executar(execucao(self.base, "audio", storage=StorageFalso()))
+        self.assertEqual(self.base.contar("platform.media_assets"), 4)
+
+    def test_uma_juncao_a_meio_da_purga_nao_solta_o_audio(self):
+        """O audio era da ficha retida quando se leu; a juncao da-o a outra antes de se apagar."""
+        def juntar():
+            for r in self.base.tabelas["platform.media_assets"]:
+                r["contacto"] = MARIA
+        self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))
+        self.base.juntar_agora = juntar
+        jobs.executar(execucao(self.base, "audio", storage=StorageFalso()))
+        self.assertEqual(self.base.contar("platform.media_assets"), 4)
 
     def test_o_hold_de_contacto_guarda_o_audio(self):
         self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))

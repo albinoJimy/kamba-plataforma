@@ -14,13 +14,13 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
+    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
+    c = comandos.add_parser("pagar-a-antiga", help="o dinheiro entra na cobranca que o cliente trocou, em staging, no no: medicao, nao gate (KAM-555)")
+    jornada.argumentos(c)
     c = comandos.add_parser("aprovacao-do-dono", help="a loja aceita, recusa ou nao responde a um pedido em staging, no no: medicao, nao gate (KAM-432)")
     jornada.argumentos(c)
     c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
@@ -97,8 +99,12 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(t)
     al = comandos.add_parser("activacao-da-loja", help="a loja de ensaio faz o teste do dono e activa-se sozinha, em staging, no no: medicao, nao gate (KAM-547)")
     jornada.argumentos(al)
+    cc = comandos.add_parser("conta-confirmada", help="a conta bancaria que o dono confirma, numa loja propria, em staging, no no: medicao, nao gate (KAM-504)")
+    jornada.argumentos(cc)
     n = comandos.add_parser("numero-da-loja", help="o numero ligado a uma loja comparado com o do dono, em staging, no no: medicao, nao gate (KAM-541)")
     jornada.argumentos(n)
+    cl = comandos.add_parser("catalogo-da-loja", help="cinco produtos por ficheiro levam uma loja nova ao teste do dono, em staging, no no: medicao, nao gate (KAM-549)")
+    jornada.argumentos(cl)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
     jornada.argumentos(si)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
@@ -155,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
     jornada.argumentos(r)
+    r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
+    jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     t = comandos.add_parser("avisos-da-meta", help="os avisos da Meta sobre o numero, simulados em staging, no no: medicao, nao gate (KAM-441)")
@@ -170,6 +178,9 @@ def main(argv: list[str] | None = None) -> int:
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
     medicoes = frozenset(n for n, sub in comandos.choices.items()
                          if "--ssh" in sub._option_string_actions and n not in reserva_cli.SEM_RESERVA)
+    # Fora do lote de proposito: so diz alguma coisa com SMS pagos, e corre-se com quem tem o telefone na mao.
+    c = comandos.add_parser("textos-do-codigo", help="que texto do codigo por SMS escapa a marca de spam, com `--a-serio`: medicao, nao gate (KAM-573)")
+    textos_do_codigo.argumentos(c)
     w = comandos.add_parser("lote", help="varias medicoes de seguida, com staging reservado e um so relatorio (KAM-470)")
     lote.argumentos(w)
     w.set_defaults(conhecidas=medicoes)
@@ -214,6 +225,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
+        if opcoes.comando == "pagar-a-antiga":
+            return pagar_a_antiga.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
         if opcoes.comando == "aprovacao-do-dono":
@@ -248,8 +261,12 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return templates_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "activacao-da-loja":
             return activacao_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "conta-confirmada":
+            return conta_confirmada.comando(raiz, opcoes)
         if opcoes.comando == "numero-da-loja":
             return numero_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "catalogo-da-loja":
+            return catalogo_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":
@@ -294,6 +311,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return retidos.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
+        if opcoes.comando == "textos-do-codigo":
+            return textos_do_codigo.comando(raiz, opcoes)
         if opcoes.comando == "textos-da-compra":
             return textos_da_compra.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
@@ -310,6 +329,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
+        if opcoes.comando == "purga-das-conversas":
+            return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":
             return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":

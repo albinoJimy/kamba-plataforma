@@ -461,7 +461,7 @@ class TestRetencao(ComCheckpointer):
 
     def test_o_maximo_da_thread_manda_e_nao_cada_linha(self) -> None:
         # Uma *thread* com um checkpoint velho **e** um recente esta viva.
-        # Apagar-lhe o velho era poda, e a poda nao se faz aqui.
+        # Apagar-lhe o velho e a `podar`, a seguir.
         thread = self.thread()
         for ident in ("cp-1", "cp-2"):
             asyncio.run(self.saver.aput(config(thread), checkpoint(ident), {}, {}))
@@ -474,6 +474,34 @@ class TestRetencao(ComCheckpointer):
         self.addCleanup(lote.close)
         self.assertEqual(retencao.varrer(lote, AGORA), [])
 
+
+    def test_a_poda_leva_o_substituido_e_a_conversa_continua(self) -> None:
+        """KAM-564: o checkpoint velho e as escritas dele saem; o de agora e as escritas soltas de hoje, nao."""
+        activa, sozinha = self.thread(), self.thread()
+        for ident in ("cp-1", "cp-2", "cp-3"):
+            asyncio.run(self.saver.aput(config(activa), checkpoint(ident), {}, {}))
+            asyncio.run(self.saver.aput_writes(config(activa, ident), [("c", 1)], "tarefa"))
+        asyncio.run(self.saver.aput_writes(config(activa, "cp-9"), [("c", 1)], "tarefa"))
+        asyncio.run(self.saver.aput(config(sozinha), checkpoint("cp-1"), {}, {}))
+        self._envelhecer(sozinha, 200)
+        for tabela in ("checkpoints", "checkpoint_writes"):
+            for ident, dias in (("cp-1", 31), ("cp-2", 30)):
+                self.semente.execute(
+                    f"UPDATE lg.{tabela} SET criado_at = %s WHERE thread_id = %s AND checkpoint_id = %s",
+                    (AGORA - dt.timedelta(days=dias), activa, ident))
+        lote = ligacao.ligar("batch")
+        self.addCleanup(lote.close)
+        retencao.podar(lote, AGORA)
+
+        def ficaram(tabela: str, thread: str) -> list[str]:
+            self.semente.execute(
+                f"SELECT checkpoint_id FROM lg.{tabela} WHERE thread_id = %s ORDER BY 1", (thread,))
+            return [l[0] for l in self.semente.fetchall()]
+
+        self.assertEqual(ficaram("checkpoints", activa), ["cp-2", "cp-3"])
+        self.assertEqual(ficaram("checkpoint_writes", activa), ["cp-2", "cp-3", "cp-9"])
+        self.assertEqual(ficaram("checkpoints", sozinha), ["cp-1"], "o mais recente nunca e da poda")
+        self.assertEqual(asyncio.run(self.saver.aget_tuple(config(activa))).checkpoint["id"], "cp-3")
 
     def test_a_lista_de_candidatas_sai_do_maximo_e_a_fronteira_e_pelo_valor(self) -> None:
         """O `SQL_THREADS_INACTIVAS` sozinho, que e o que escolhe quem se olha.

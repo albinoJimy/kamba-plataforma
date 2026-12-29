@@ -25,7 +25,9 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 | Um P1 novo | Um, na hora, de dia ou de noite. Se acenderam vários alvos juntos, diz «(com e mais 2)» |
 | Outro alvo do mesmo alerta (o `pay` cai uma hora depois do `com`) | Outro, com o nome dele |
 | O mesmo ainda aceso | Outro ao fim de 12 h |
-| Resolvido, e aceso outra vez em menos de 30 min | Espera pelos 30 min |
+| Resolvido | Um, 15 min depois, com a hora a que se apagou |
+| Apagou-se e voltou em menos de 15 min | Nenhum: conta como o mesmo incidente |
+| Voltou depois do «resolvido» | Um, mas só 30 min depois do último SMS dele aceso |
 | Mais de 4 do mesmo alerta, ou 12 ao todo, em 24 h | Nenhum. O último diz «ULTIMO SMS: tecto atingido» |
 | Um alvo resolvido, com outro do mesmo alerta ainda aceso | Nenhum: o «resolvido» sai quando estiverem todos |
 | O `ingress_parado` (dez minutos de dia sem webhooks) | Nenhum em `staging`: uma loja de teste parada não é avaria. Continua à vista no Alertmanager |
@@ -33,8 +35,11 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
 
-**O «desde» pode ser o do último reinício do Prometheus**, e não o da avaria: quando ele reinicia, um P1 aceso há dias parece
-novo e dá outro SMS, se o anterior saiu há mais de 30 min. Conta para os tectos.
+**Só acabou quando chega o «resolvido».** Se o mesmo alvo falhar outra vez nos 15 min depois de se apagar, não chega SMS nenhum até ao
+lembrete das 12 h: depois de um conserto, confirma-se no Alertmanager. A espera existe porque uma instalação tira as séries do
+Prometheus por uns minutos, e cada volta custava dois SMS (KAM-578). Com um silêncio pelo meio, os 15 min são 30.
+
+**O «desde» do lembrete pode ser o do último reinício do Prometheus**, e não o da avaria.
 
 **«ULTIMO SMS» não quer dizer que acabou.** A partir daí, os alertas novos só se vêem no Alertmanager.
 
@@ -80,7 +85,7 @@ k3s kubectl -n kamba-staging exec deployment/alertmanager -- amtool --alertmanag
 
 1. Em menos de um minuto chega «KAMBA staging P1: ensaio do sms».
 2. Entre os 15 e os 25 min o Alertmanager volta a chamar, e não chega nada.
-3. Aos 40 min, mais até 5, chega «resolvido».
+3. Aos 55 min, mais até 6, chega «resolvido», com a hora dos 40.
 
 **Só conta com `alertas_sms_total{resultado="repetido"}` a subir pelo menos um**: sem repetição, o silêncio do passo 2 não
 prova nada. Os `enviado` sobem dois.
@@ -91,3 +96,4 @@ prova nada. Os `enviado` sobem dois.
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Criado pelo KAM-527 | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | Dezembro 2026 | **KAM-578**: o «resolvido» espera 15 min, e um alerta que volta nesse prazo não dá SMS | Equipa KAMBÁ (redigido por agente) |

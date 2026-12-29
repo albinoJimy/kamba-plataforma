@@ -53,10 +53,8 @@ TS = "packages/core-ts/src/storage"
 #: As mutacoes que tiram a verificacao do dono a uma operacao mantem as outras
 #: duas (contexto e forma), para que o que as apanha seja o teste de isolamento
 #: e nao um `NameError`. Para isso precisam de mais dois nomes importados.
-IMPORTA_PY = "from .chave import chave_do_ctx, prefixo_do_ctx, validar_classe\n"
-IMPORTA_PY_MUTADO = (
-    "from .chave import chave_do_ctx, partes_da_chave, prefixo_do_ctx, tenant_do_ctx, validar_classe\n"
-)
+IMPORTA_PY = "from .chave import (\n    chave_do_ctx,\n"
+IMPORTA_PY_MUTADO = IMPORTA_PY + "    tenant_do_ctx,\n"
 IMPORTA_TS = 'import { chaveDoCtx, prefixoDoCtx, validarClasse } from "./chave.ts";\n'
 IMPORTA_TS_MUTADO = (
     'import { chaveDoCtx, partesDaChave, prefixoDoCtx, tenantDoCtx, validarClasse } from "./chave.ts";\n'

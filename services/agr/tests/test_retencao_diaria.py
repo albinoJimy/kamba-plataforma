@@ -61,10 +61,13 @@ class TestMontar(unittest.TestCase):
         self.assertEqual({x["application_name"] for x in falso.ligados}, {"kamba-retencao-diaria"})
 
     def test_a_execucao_leva_o_armazenamento_o_relogio_e_o_delegado_do_lg(self):
-        with mock.patch.object(retencao, "varrer", return_value=["t1", "t2"]) as varrer:
+        with mock.patch.object(retencao, "varrer", return_value=["t1", "t2"]) as varrer, mock.patch.object(
+            retencao, "podar", return_value=3
+        ) as podar:
             execucao = self.montar()
-            self.assertEqual(execucao.delegados["lg_checkpoints"]("a-ligacao-do-lote", AGORA), 2)
+            self.assertEqual(execucao.delegados["lg_checkpoints"]("a-ligacao-do-lote", AGORA), 5)
         varrer.assert_called_once_with("a-ligacao-do-lote", AGORA)
+        podar.assert_called_once_with("a-ligacao-do-lote", AGORA)
         self.assertEqual(execucao.storage, "o-armazenamento")
         self.assertEqual(execucao.agora, AGORA)
         self.assertFalse(execucao.dry_run)

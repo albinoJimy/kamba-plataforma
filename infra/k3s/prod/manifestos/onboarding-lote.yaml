@@ -80,6 +80,8 @@ items:
                   value: "http://litellm:4000"
                 - name: "KAMBA_PROVISIONAMENTO"
                   value: "desligado"
+                - name: "KAMBA_PURGA_DO_CHATWOOT"
+                  value: "desligada"
                 - name: "KAMBA_RELEITURA_DOS_CONTEUDOS"
                   value: "desligada"
                 - name: "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"

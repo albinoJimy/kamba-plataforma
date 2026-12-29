@@ -69,8 +69,8 @@ PEPPER = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
 ACEITES = ("sent", "delivered", "read")
 
 #: As linhas do contacto, pela ordem em que as chaves estrangeiras as deixam sair (todas `NO ACTION`,
-#: medido no `pg_constraint` de `staging` a 2026-12-15). A `tool_audit` e a `audit_log` sao *append-only*
-#: de proposito e ficam: so levam identificadores. **A `agent_replies` antes da `outbound_messages`**, a mesma ordem
+#: medido no `pg_constraint` de `staging` a 2026-12-15). A `audit_log` e *append-only* de proposito e
+#: fica, e a `tool_audit` so deixa sair, pela purga diaria, o que tem mais de 90 dias: so levam identificadores. **A `agent_replies` antes da `outbound_messages`**, a mesma ordem
 #: do consumidor: ele tranca a resposta numa ligacao e escreve o envio noutra, e ao contrario prendiam-se um ao outro
 #: sem a base o ver (`docs/evidencia/KAM-396.md`, §2).
 LIMPEZA = (

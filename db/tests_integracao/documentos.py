@@ -22,6 +22,34 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-" + b"ANTIVIRUS-TEST-FILE!$H+H*"
 
 
+#: O resumo visual do padrao de cada semente, e a tentativa que o deu: a mesma semente da sempre a mesma folha.
+_PADROES: dict[int, tuple[int, int]] = {}
+#: A regra `imagem_reutilizada` acende ate 6 bits de distancia (`hammingMaximo`); aqui fica folga para o JPEG.
+AFASTADOS = 10
+
+
+def _padrao_da(semente: int, pincel, folha) -> None:
+    """Desenha o padrao da semente, longe do de todas as outras.
+
+    Ao acaso, duas folhas ficavam a 6 bits ou menos umas 2 vezes em 100 000 pares (medido em 719 400), e a suite faz
+    milhares de pares: o caso subia a prioridade 1, passava a pedir duas pessoas, e o ensaio falhava sem defeito.
+    """
+    from PIL import Image
+
+    for tentativa in [_PADROES[semente][0]] if semente in _PADROES else range(1000):
+        tons = random.Random(f"{semente}:{tentativa}")
+        for y in range(7):
+            for x in range(9):
+                pincel.rectangle((x * 138, 700 + y * 150, x * 138 + 137, 849 + y * 150), fill=tons.choice((60, 120, 180, 240)))
+        # So o padrao, sem as linhas de texto por cima: as que o texto muda nao contam para a distancia.
+        meios = folha.crop((0, 657, folha.width, folha.height)).resize((9, 5), Image.Resampling.BOX).tobytes()
+        resumo = sum(1 << (8 * y + x) for y in range(5) for x in range(8) if meios[9 * y + x] < meios[9 * y + x + 1])
+        if semente in _PADROES or all((resumo ^ outro).bit_count() > AFASTADOS for _, outro in _PADROES.values()):
+            _PADROES[semente] = (tentativa, resumo)
+            return
+    raise AssertionError("mil padroes, e nenhum longe dos que ja sairam")
+
+
 def papel(linhas: list[str], semente: int, formato: str = "JPEG", paginas: int = 1) -> bytes:
     """Uma folha com `linhas` e um padrao proprio por baixo: a «fotografia», que da a cada uma o seu resumo visual."""
     from PIL import Image, ImageDraw, ImageFont
@@ -34,10 +62,7 @@ def papel(linhas: list[str], semente: int, formato: str = "JPEG", paginas: int =
         letra = ImageFont.load_default(size=44)
     for i, linha in enumerate(linhas):
         pincel.text((90, 90 + 95 * i), linha, font=letra, fill=0)
-    tons = random.Random(semente)
-    for y in range(7):
-        for x in range(9):
-            pincel.rectangle((x * 138, 700 + y * 150, x * 138 + 137, 849 + y * 150), fill=tons.choice((60, 120, 180, 240)))
+    _padrao_da(semente, pincel, folha)
     saida = io.BytesIO()
     extra = {"save_all": True, "append_images": [folha] * (paginas - 1), "resolution": 150.0} if formato == "PDF" else {}
     folha.save(saida, formato, **extra)
@@ -120,7 +145,11 @@ class _PedidoDeArmazenamento(BaseHTTPRequestHandler):
             return self._dizer(501)
         guardar = {n.lower(): v for n, v in self.headers.items() if n.lower().startswith("x-amz-meta-") or n.lower() == "content-type"}
         self.server.objectos[self.path] = (corpo, guardar)
-        self._dizer(200, cabecalhos={"etag": '"ensaio"'})
+        self._dizer(200, cabecalhos={
+            "etag": '"ensaio"',
+            # KAM-566: o motor recusa uma escrita que o servidor nao diga ter cifrado.
+            "x-amz-server-side-encryption": self.headers.get("x-amz-server-side-encryption", ""),
+        })
 
     def do_GET(self) -> None:
         if "?" in self.path:

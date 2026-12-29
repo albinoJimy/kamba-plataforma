@@ -1942,6 +1942,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: contexto esta a encerrar, so do `kamba_app`.
     AVISOS_DA_META_NA_ALLOWLIST = (
         "platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()", "platform.loja_a_encerrar()",
+        # KAM-570: a purga segue as fichas juntas sem ler a `contacts`.
+        "platform.fichas_do_mesmo_cliente(p_tenant_id uuid, p_contactos uuid[])",
     )
 
     MARCA_DE_ACERTO_NA_ALLOWLIST = (

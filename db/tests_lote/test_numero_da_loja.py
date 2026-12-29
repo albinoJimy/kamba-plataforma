@@ -42,11 +42,15 @@ class Falhou(Exception):
     pass
 
 
-class TestNumeroDaLoja(ComBase):
+class ComLote(ComBase):
+    """A base, o administrador e o Node daqui com o ambiente do lote."""
+
+    base = BASE_DESCARTAVEL
+
     def setUp(self) -> None:
         super().setUp()
         onde = (os.environ["KAMBA_DB_HOST"], os.environ["KAMBA_DB_PORT"]) if shutil.which("node") else ("127.0.0.1", "5432")
-        url = "postgresql://{}:{}@{}:{}/" + BASE_DESCARTAVEL
+        url = "postgresql://{}:{}@{}:{}/" + self.base
         remendo = mock.patch.dict(os.environ, {
             "ONBOARDING_APP_DB_URL": url.format("kamba_app", os.environ["KAMBA_SECRET_DB_APP_PASSWORD"], *onde),
             "KAMBA_LOTE_DB_URL": url.format("kamba_batch", os.environ["KAMBA_SECRET_DB_BATCH_PASSWORD"], *onde),
@@ -71,6 +75,8 @@ class TestNumeroDaLoja(ComBase):
         with tempfile.TemporaryDirectory() as pasta:
             return node.correr(["--input-type=module", "-e", programa, entrada], Path(pasta) / "saida")
 
+
+class TestNumeroDaLoja(ComLote):
     def medir(self, forma: str = "+999 999 999 999", respostas=None) -> None:
         leitura, _, resto = numero_da_loja.NODE.partition("const pedido = ")
         self.assertIn("process.stdin", leitura)

@@ -12,7 +12,7 @@ nenhuma). As classes fiscais nao se tocam: ficam pelo prazo do CGT, que esta
 `CAMINHOS_DO_ENCERRAMENTO` sao as tabelas da classe `relacao` em que o
 `kamba_batch` tem `DELETE` e que nenhum gatilho recusa, pela ordem das FK (os
 filhos primeiro). As `antes` de cada uma sao as que lhe apontam por FK sem
-cascata e saem com ela: as mensagens, os *handoffs* e a midia de uma conversa;
+cascata e saem com ela: as mensagens, as respostas, os *handoffs* e a midia de uma conversa;
 o registo de qualidade de um canal. **As linhas da midia saem, e os bytes no
 STO nao**: expiram pelo `retain_until` de cada objecto, e o certificado di-lo.
 
@@ -223,7 +223,15 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("dat.procura_dia"),
     Caminho(
         "platform.conversations",
-        ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),
+        # KAM-564: as duas de texto tambem lhe apontam sem cascata. Sem elas, a purga de uma loja
+        # com uma unica mensagem falhava.
+        (
+            "platform.outbound_messages",
+            "platform.agent_messages",
+            "platform.agent_replies",
+            "platform.handoffs",
+            "platform.media_assets",
+        ),
     ),
     Caminho("platform.tenant_channels", ("platform.channel_quality_log",)),
 )

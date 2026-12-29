@@ -86,8 +86,8 @@ quem **impoe** o orcamento e o proxy, e e dele que se le quanto falta. Somar a
 nossa `dat.llm_call_log` daria outro numero — e, hoje, daria zero, porque o
 `custo_usd` e nulo enquanto o modelo for `por_decidir` (KAM-040).
 
-**Nao ha agendador nesta fase** (KAM-071), como no KAM-026 e no KAM-029: o
-comando `orcamentos` existe e correr-se a horas e desse ticket. O que ele devolve
+**Quem avisa sozinho e o `onboarding-lote`** (KAM-571), de cinco em cinco
+minutos e so para as lojas; este comando e para correr a mao. O que ele devolve
 e um codigo de saida — 0 se nenhuma chave passou os 80%, 1 se alguma passou —
 para que um `cron` o possa usar sem interpretar texto.
 """

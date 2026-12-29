@@ -138,6 +138,11 @@ jobs:
     #
     # **Passou outra vez, a 2026-12-28** (KAM-557): com 2675 mutacoes a conta dava 126. Vinte e duas fatias, onze de cada
     # vez, que continuam a ser duas voltas: 115 minutos.
+    #
+    # **Duas fatias morreram nos 150 a 2026-12-29**, com 17 de 26 e 18 de 44 mutacoes corridas: as da `tests_entrada`
+    # levavam ate vinte minutos cada par, a espera dos modulos que vem antes no alfabeto. Cada mutacao dela passa a
+    # correr primeiro o modulo que a costuma apanhar (`MODULO_A_FRENTE`), e a suite inteira so se ele passar. As fatias
+    # ficam vinte e duas: 103 minutos, por conta e nao por medicao.
     timeout-minutes: 150
     permissions:
       contents: read

@@ -632,6 +632,13 @@ fontes_adicionais:
       db/gate_bd.py (IMAGEM, e a fila do db/fila_do_gate.py) e no
       infra/storage/contrato.py (IMAGEM_NODE e o compose do armazenamento),
       declarados neste inventario. Nao nomeia imagem nem cria contentor.
+  # KAM-568: a prova da copia dos ficheiros levanta dois armazenamentos com o
+  # mesmo compose do contrato, um de origem e um de destino.
+  - ficheiro: infra/storage/prova_da_copia.py
+    sem_imagem: >-
+      Chama `docker compose -f infra/compose/docker-compose.storage.yml` (up,
+      exec e down). Nao nomeia imagem: a do armazenamento e o digest sao os
+      desse compose, que a verificacao dos servicos de compose ja confere.
   # KAM-014: a suite do CHR corre o modulo TypeScript contra a base, com os
   # tres papeis verdadeiros, num contentor Node quando a maquina nao tem `node`.
   # Nao levanta fila nenhuma: a porta do AGR e uma interface, e o que se faz com

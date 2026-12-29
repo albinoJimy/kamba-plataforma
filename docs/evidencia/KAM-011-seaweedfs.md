@@ -281,7 +281,7 @@ E o que a escolha deveria pesar e este ticket não mediu:
   monitorização, e o que acontece quando o disco enche — nada disto foi
   ensaiado;
 - **cifra em repouso**: o servidor tem a opção `-s3.encryptVolumeData`; não foi
-  ligada nem testada;
+  ligada nem testada (o KAM-566 escolheu outra via e mediu-a, [`KAM-566.md`](KAM-566.md));
 - **TLS** até ao servidor: os testes correram em HTTP, em `127.0.0.1`;
 - **a edição comercial** do SeaweedFS e o que ela reserva (§2);
 - **desempenho e limites**: tamanho máximo de objecto, concorrência, latência a

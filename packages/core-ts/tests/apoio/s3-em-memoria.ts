@@ -65,6 +65,12 @@ function etagDe(bytes: Uint8Array): string {
   return `"${createHash("md5").update(bytes).digest("hex")}"`;
 }
 
+/** A resposta de um servidor que cifra: devolve o cabeçalho que o pedido trouxe (KAM-566). */
+function cifra(cabecalhos: Readonly<Record<string, string>>): Record<string, string> {
+  const valor = cabecalhos["x-amz-server-side-encryption"];
+  return valor === undefined ? {} : { "x-amz-server-side-encryption": valor };
+}
+
 function quando(amz: string): number {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(amz);
   if (m === null) return Number.NaN;
@@ -148,9 +154,9 @@ export class S3EmMemoria {
       if (valor === undefined) return erro(403, "SignatureDoesNotMatch");
       assinados[nome] = valor;
     }
-    // Todo o cabeçalho de metadados tem de estar assinado.
+    // Todo o cabeçalho de metadados, e o da cifra, tem de estar assinado.
     for (const nome of Object.keys(pedido.cabecalhos)) {
-      if (nome.startsWith("x-amz-meta-") && !(nome in assinados)) {
+      if (/^x-amz-(meta-|server-side-)/.test(nome) && !(nome in assinados)) {
         return erro(403, "SignatureDoesNotMatch");
       }
     }
@@ -193,7 +199,7 @@ export class S3EmMemoria {
       if (pedido.metodo === "PUT" && q.has("partNumber")) {
         const etag = etagDe(corpo);
         aberto.partes.set(Number(q.get("partNumber")), { bytes: Uint8Array.from(corpo), etag });
-        return { estado: 200, cabecalhos: { etag }, corpo: umBloco(new Uint8Array(0)) };
+        return { estado: 200, cabecalhos: { etag, ...cifra(aberto.cabecalhos) }, corpo: umBloco(new Uint8Array(0)) };
       }
       if (pedido.metodo === "DELETE") {
         this.envios.delete(envio);
@@ -226,7 +232,7 @@ export class S3EmMemoria {
     switch (pedido.metodo) {
       case "PUT":
         this.objectos.set(chave, { bytes: Uint8Array.from(corpo), cabecalhos: { ...pedido.cabecalhos } });
-        return { estado: 200, cabecalhos: { etag: etagDe(corpo) }, corpo: umBloco(new Uint8Array(0)) };
+        return { estado: 200, cabecalhos: { etag: etagDe(corpo), ...cifra(pedido.cabecalhos) }, corpo: umBloco(new Uint8Array(0)) };
       case "GET":
       case "HEAD": {
         const objecto = this.objectos.get(chave);

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.322 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.333 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1193,7 +1193,9 @@ sem `USAGE` no `platform`; e o ensaio cruzado que mede as duas contra a base. O
 fecho**, que é também o que o KAM-071 toma. E não são o mesmo relógio: um conta
 inactividade, o outro conta do **fecho da conversa** — que **não está definido
 em documento nenhum**. Fica o valor do §12 como *proposta*, porque é o que o
-bloco cita, e o prazo espera parecer, como o próprio §11 já diz.
+bloco cita, e o prazo espera parecer, como o próprio §11 já diz. *Desde a emenda
+1.324 (§3.196) os 90 dias contam da janela de cada mensagem, e a memória do
+assistente tem linha própria no §11.*
 
 **O que esta emenda não decide.** A cifra do conteúdo do `lg`: o
 `../docs/tecnica/06` §7.6, ponto 2, diz que mensagens e *checkpoints* do AGR são
@@ -1356,7 +1358,7 @@ ticket. Fonte 3 sobre fonte 7.
 | Entrada de catálogo sem executor | `declarada`, com `credor` obrigatório | — | O estado de dez das onze tools depois deste ticket: têm nome, `klass` e o ticket que as liga (KAM-031 ou KAM-035), e **não** têm modelo nem executor. Uma entrada sem executor e sem `credor` é recusada — a mesma disciplina do `modo: aviso` do `registry/gates.yaml` (§3.26): um atalho sem o ticket que o fecha não é atalho. Uma entrada `declarada` **não é visível ao modelo**: o `for_context` não a liga e o `invoke` recusa-a com `TOOL_NOT_ALLOWED` |
 | Entrada de catálogo com executor | `ligada` | — | Tem modelo e executor. Depois deste ticket é **uma**: o `get_store_info` |
 | Backend de uma tool | `backend` ∈ {`com`, `pay`, `idx`, `plataforma`} | — | Lista **fechada**. Os três primeiros são os componentes do `../docs/tecnica/00` §4; o `plataforma` é a nossa própria base, e é o do `get_store_info`. É a unidade do *circuit breaker*: o §6.5 diz «*circuit breaker* por backend» |
-| Registo de todas as invocações | `platform.tool_audit` | — | DDL do §6.4. *Append-only* pelo padrão da `audit_log` (§3.2, KAM-012): `REVOKE UPDATE, DELETE, TRUNCATE` **mais** *trigger* `ENABLE ALWAYS`. **Distinta** da `audit_log`: esta cobre **todas** as invocações, aquela cobre dinheiro, stock e preço — e `money` escreve nas duas |
+| Registo de todas as invocações | `platform.tool_audit` | — | DDL do §6.4. *Append-only* pelo padrão da `audit_log` (§3.2, KAM-012): `REVOKE UPDATE, DELETE, TRUNCATE` **mais** *trigger* `ENABLE ALWAYS`; desde a emenda 1.331, a purga pode apagar as linhas com mais de 90 dias (§3.196). **Distinta** da `audit_log`: esta cobre **todas** as invocações, aquela cobre dinheiro, stock e preço — e `money` escreve nas duas |
 | Colunas de `tool_audit` | `id`, `ts`, `tenant_id`, `contact_id`, `conversation_id`, `turn_id`, `run_id`, `vertical`, `graph_version`, `tool`, `tool_version`, `klass`, `args_hash`, `args_redacted`, `idempotency_key`, `status`, `error_code`, `result_hash`, `fact_ids`, `latency_ms` | — | **Vinte**, as do §6.4 e mais nenhuma. Nenhuma guarda texto de mensagem nem telefone — é o critério 5 do bloco e o `../docs/tecnica/08` §6 |
 | Impressão dos argumentos | `args_hash` | — | `sha256` da forma canónica dos `args`, 32 octetos, `NOT NULL`. É o que permite dizer «foi a mesma chamada» sem guardar a chamada |
 | Argumentos redigidos | `args_redacted` | — | `jsonb`. **Só a forma**: por cada argumento, o nome e o tipo, nunca o valor. Um `query` de pesquisa é texto do cliente, e texto do cliente não entra num registo de auditoria |
@@ -3976,7 +3978,7 @@ diz a um restauro o que tem de tirar outra vez.
 | Resultado de uma unidade | `purge_log.resultado` ∈ {`ok`, `recusada`, `retida`, `falhou`} | — | *proposta* (emenda 1.78, KAM-071). **Quatro.** `retida` é o *hold* legal; `falhou` é o alerta Sev2, e a unidade reverteu inteira. **Só um `ok` apagou alguma coisa**, e é `CHECK`: uma linha `falhou` com contagem afirmava uma eliminação que a transacção desfez |
 | Motivo de uma unidade sem `ok` | `purge_log.motivo` ∈ {`fiscal_sem_prazo`, `fiscal_imutavel`, `hold_tenant`, `hold_contacto`, `sem_caminho`, `particao_por_criar`, `erro`, `branqueamento_sem_parecer`} | — | *proposta* (emenda 1.78, KAM-071). **Oito** desde a emenda 1.138 (KAM-233, revisão `0086`), e fechado de propósito: um motivo em texto livre é o sítio onde um dia alguém escreve o identificador do titular que a purga acabou de apagar. Um `ok` não tem motivo e tudo o resto tem, por `CHECK`. O oitavo é o da retenção por parecer em falta, decisão do fundador de 2026-11-21 (Q3 = B): a lei de prevenção do branqueamento pode pedir que a identificação se guarde anos, e o `kyc_check` e o `fraud_signals` ficam `retida` com ele até o parecer chegar |
 | *Hold* legal no registo de auditoria | `retention.hold_aplicado` e `retention.hold_levantado` | — | *proposta* (emenda 1.78, KAM-071). As duas entram no domínio fechado de `audit_log.action` do §3.2, que passa de nove a **onze**. **O *hold* vive no registo, e não numa tabela própria**: uma tabela de *holds* e uma linha de auditoria por mudança eram dois registos do mesmo facto. O *job* lê o estado pela última acção de cada alvo. O alvo vai no `entity` — o texto `retention_hold_tenant` ou `retention_hold_contact`, que não é domínio fechado da coluna — e o `uuid` dele no `entity_id`. O motivo do *hold* vai **só** no `payload_hash` |
-| Fecho de uma conversa | o mais tardio de `conversations.window_expires_at` e `conversations.last_human_activity_at` | — | *proposta* (emenda 1.78, KAM-071). O bloco manda definir o evento de fecho no PR. Um contacto com várias conversas só sai quando **todas** fecharam antes do limite, e um sem conversa nenhuma não sai — sem fecho, os 90 dias não têm início |
+| Fecho de uma conversa | o mais tardio de `conversations.window_expires_at` e `conversations.last_human_activity_at` | — | *proposta* (emenda 1.78, KAM-071). O bloco manda definir o evento de fecho no PR. Um contacto com várias conversas só sai quando **todas** fecharam antes do limite, e um sem conversa nenhuma não sai — sem fecho, os 90 dias não têm início. **Desde a emenda 1.324 só vale para a `outbound_messages`**, que não guarda texto: o resto da classe conta-se por mensagem (§3.196) |
 | Partição mensal | `<pai>_aaaa_mm`, em `platform.events_log` e `dat.llm_call_log`, criada e largada por `../db/particoes.py` | — | *proposta* (emenda 1.78, KAM-071). Com a ligação do **dono**, e não por função `SECURITY DEFINER`: DDL dinâmico dentro de `$$` é o que o *gate* 3b recusa por desenho. Nasce com RLS `FORCE` e a `tenant_iso`, que não se herdam do pai. A `DEFAULT` **nunca** se larga |
 | Retenção, o módulo | `../libs/py-core/src/kamba_core/retencao/` | `services/retention/{policy,jobs,purge_log}` (bloco do KAM-071) | *proposta* (emenda 1.78, KAM-071). No núcleo partilhado e não num serviço, pela razão do §3.49 e do §3.50: é uma biblioteca de lote sem servidor |
 
@@ -7374,6 +7376,96 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 | Retirar | `platform.autorizacao_retirar(uuid, text, text)` | — | *proposta*. Uma pessoa. A linha global passa a `revogado`, e a porta deixa de a ler em 60 segundos |
 | Política da escrita | `destinos_da_apd` em `platform.tenant_destinations` | — | *proposta*. Só para o dono das funções, só linhas sem loja, e só com a variável `app.escrita_destinos`, que a função liga e desliga |
 
+### 3.196 As conversas apagam-se ao fim de 90 dias (KAM-564)
+
+*Emendas 1.323 e 1.331, **proposta**.* DDL na revisão `0201`: o `DELETE` do `kamba_batch` na `tool_audit`, e o gatilho dela. DDL na revisão `0199`: só privilégios do `kamba_batch` nas `agent_messages` e `agent_replies`, sem leitura do texto. O prazo é o da classe `conversas` do §3.55 e
+continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão em `tickets/KAM-564.md` e em `../docs/evidencia/KAM-564.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quando uma mensagem se apaga | `criado_at` mais 24 horas mais o prazo da classe | o fecho da conversa (§3.55) | *proposta*. Há uma linha de `conversations` por cliente e canal, para a vida toda: contados do fecho dela, os 90 dias nunca chegavam para quem volta de dois em dois meses |
+| As tabelas que passam a ter caminho | `agent_messages`, `agent_replies`, `handoffs`, `draft_decisions`, `tool_idempotency`, `inbound_events`, `tool_audit` | — | *proposta*. A `tool_audit` desde a emenda 1.331, por decisão do fundador de 2026-12-28: não guarda texto, mas liga cada cliente ao que o assistente fez |
+| Quem apaga a `tool_audit` | só o `kamba_batch`, e só uma linha com mais de 90 dias | o gatilho da `0021`, que recusava a toda a gente | *proposta*. Quem o impõe é o gatilho `tool_audit_imutavel`, e não só a tarefa. O `UPDATE` e o `TRUNCATE` continuam recusados a todos |
+| A passagem que fica | a mais recente de cada conversa, e qualquer `waiting` | — | *proposta*. São elas que dizem ao assistente como sair da pausa. A `mensagem` e o `event_id` largam-se nelas também |
+| A memória do assistente numa conversa activa | os `lg.checkpoints` com mais de 30 dias que já têm um mais novo | — | *proposta*. O último de cada *thread* fica sempre |
+| O que retém um *hold* de cliente | todas as conversas da loja dele, com o motivo `hold_contacto` | tirar só as linhas do contacto | *proposta*. Duas fichas juntas deixam as linhas antigas com outro `contact_id` |
+| Apagar no Chatwoot | `KAMBA_PURGA_DO_CHATWOOT` = `ligada` no `onboarding-lote` | — | *proposta*. **Desligada por omissão**; qualquer outro valor é desligada. Em produção só por ordem do fundador |
+| A unidade do Chatwoot no `purge_log` | classe `chatwoot`, tabela `chatwoot.conversas` | — | *proposta*. Uma linha por loja com alguma coisa a apagar, com quantas em `linhas` |
+| As métricas | `atendimento_purga_lojas_em_falta`, `atendimento_purga_ligada` | — | *proposta*. Dois *gauges* do `onboarding-lote`, sem etiquetas |
+| Os alertas | `conversas_do_chatwoot_fora_do_prazo`, `conversas_do_chatwoot_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/conversas-fora-do-prazo.md` |
+
+### 3.197 A região onde corre o modelo (KAM-565)
+
+*Emenda 1.324, **proposta**.* Sem DDL. Desligada em todas as linhas: ligá-la é um custo novo, e a decisão é do fundador.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Região pedida a um fornecedor de LLM | `regiao` numa linha de `fornecedores` do `aliases.yaml`, com o valor `us` | — | *proposta*. Só na Anthropic. Gera o `inference_geo` do pedido. Ausente, os dados podem correr em qualquer país |
+| Quanto custa a mais | `factor_us` numa linha do `precos.yaml` | — | *proposta*. 1,1 na Anthropic, sobre as três tarifas. Ausente, vale 1 |
+| Chamadas sem a região confirmada | `agr_llm_regiao_divergente_total` | — | *proposta*. Pediu-se uma região e a resposta diz outra, ou nenhuma. A zero é preciso, mas não chega: só conta as respostas que chegaram, e com a região desligada fica sempre a zero |
+
+### 3.198 A cifra em repouso dos ficheiros (KAM-566)
+
+*Emenda 1.325, **proposta**.* Sem DDL. Vale para os ficheiros do armazenamento, e não para a base nem para a fila.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Chave-mestra da cifra dos ficheiros | `storage_sse_kek`, lida como `KAMBA_SECRET_STORAGE_SSE_KEK`: 64 caracteres hexadecimais | — | *proposta*. Só o servidor SeaweedFS a recebe, em `staging` e `prod`, e sem ela não arranca. Sem anel: trocá-la torna ilegível o que já está escrito. Perdê-la é perder os ficheiros |
+| Escrita que o servidor não disse ter cifrado | `SemCifraEmRepouso`, código do `ArmazenamentoIndisponivelError` | — | *proposta*. O cliente trata-a como falha |
+
+### 3.199 O tecto de gasto do modelo (KAM-567)
+
+*Emenda 1.326, **proposta**.* Sem DDL. Os tectos por chave somam o custo que o proxy calcula, e ele não conhecia o preço do modelo escolhido.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Preço de um modelo no proxy | `input_cost_per_token`, `cache_read_input_token_cost` e `output_cost_per_token` no `litellm.config.yaml` | o mapa de preços do LiteLLM | *proposta*. São nomes do LiteLLM. Gerados do `precos.yaml`, com o `factor_us` quando a linha pede a região; não se escrevem à mão. Um modelo escolhido sem linha no `precos.yaml` é recusado |
+
+### 3.200 A cópia de segurança dos ficheiros (KAM-568)
+
+*Emendas 1.327 e 1.332, **proposta**.* Sem DDL. A cópia e o restauro estão escritos e provados, por ligar: o destino é um fornecedor em Angola, por contratar (escolha do fundador de 2026-12-28).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Cópia dos ficheiros | «cópia dos ficheiros», a linha «objectos do STO» do `infra/backup/cobertura.yaml` | — | *proposta*. Cifrada antes de sair do servidor, com uma chave que não é a `storage_sse_kek`. Vai em menos de uma hora, e guarda 35 dias |
+| Ciclo da cópia | `CICLO_DA_COPIA_DIAS` | — | *proposta*: 14. De quantos em quantos dias se copia tudo de novo, para que o destino possa apagar sozinho o que passe dos 35 dias (`RETENCAO_DA_COPIA_DIAS`) |
+| Nome na cópia | `ficheiros/{início do ciclo}/{hmac da chave}` | — | *proposta*. Não diz a loja nem a classe, e muda em cada ciclo |
+
+### 3.201 A cifra do disco de produção (KAM-569)
+
+*Emenda 1.328, **proposta**.* Sem DDL nem código. É condição para escolher o alojamento (D1).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Cifra do disco | «cifra do disco» | — | *proposta*. Cobre a base, a fila, os Secrets do k3s e os registos. A chave não está no servidor. Não se confunde com a cifra dos ficheiros (§3.198) nem com a dos campos (`_enc`) |
+
+### 3.202 Uma retenção legal segue as fichas que se juntam (KAM-570)
+
+*Emenda 1.329, **proposta**.* DDL na revisão `0200`: uma função. O desenho está em `tickets/KAM-570.md` e a prova em `../docs/evidencia/KAM-570.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| As fichas de um cliente, juntas | `platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)` | — | *proposta*. Devolve os `contact_id` dados e os que se ligam a eles por `contacts.merged_into`, nos dois sentidos, numa só loja. Só o `kamba_batch` a executa, e continua sem ler a `contacts` |
+
+### 3.203 O aviso antes de o tecto do modelo acabar (KAM-571)
+
+*Emenda 1.330, **proposta**.* Sem DDL. O gasto lê-se no LiteLLM, que é quem impõe o tecto.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
+| A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
+
+### 3.204 O pedido de passagem que a base não deixou guardar (KAM-579)
+
+*Emenda 1.333, **proposta**.* Sem DDL. A passagem usa as colunas que já existem.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O pedido que espera por registo | *job* `por_registar:<handoff_id>` na `hnd-espelho` | — | *proposta*. Leva os mesmos campos do `passagem:<handoff_id>`, com o `pedido_em`, e nunca o texto ao cliente. Regista a passagem já `degraded`, com o `opened_at` à hora do pedido, e a `abertura:<handoff_id>` faz o resto |
+| As ligações que ficam abertas sem trabalho | `LIGACOES_PRONTAS` = 2 | — | *proposta*. Das 8 do HND (`LIGACOES`). As outras fecham ao fim de 10 s paradas |
+| O que fica no registo | `outcome` `passagem_por_registar`, `handoff_registado_tarde`, `registo_sem_efeito` e `passagem_perdida` | — | *proposta*. Só o último é um erro: o pedido não ficou em lado nenhum |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7695,9 +7787,9 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.299 | Dezembro 2026 | **Emenda (*proposta*), KAM-539: quanto um pedido espera pela base.** §3.175 nova: os limites do `com`, do `pay` e do `onboarding-web`, e a resposta 503 quando se esgotam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.300 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |
 | 1.301 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: a loja que parou antes de existir.** §3.173 nova: a leitura `por-nascer` mostra também os registos sem linha em `tenants`. DDL na revisão `0177`, só o corpo de uma função. | Equipa KAMBÁ (redigido por agente) |
-| 1.302 | Dezembro 2026 | **Emenda (*proposta*), KAM-454: a mudança do nome ou da categoria de um produto fica no registo.** §3.2: a acção `product.update`, a trigésima quarta, por revisão. DDL na revisão `0180`. Número provisório: reservada a 1.305. | Equipa KAMBÁ (redigido por agente) |
+| 1.302 | Dezembro 2026 | **Emenda (*proposta*), KAM-454: a mudança do nome ou da categoria de um produto fica no registo.** §3.2: a acção `product.update`, a trigésima quarta, por revisão. DDL na revisão `0180`. | Equipa KAMBÁ (redigido por agente) |
 | 1.303 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: os casos que o sistema abre e ninguém via.** §3.177 nova: a vista `platform.v_casos_por_ver`, a função `platform.revisao_caso_responder`, os comandos da consola, os avisos `loja_suspensa` e `loja_reposta` e a métrica `review_casos_parados`. DDL na revisão `0181`. | Equipa KAMBÁ (redigido por agente) |
-| 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. Número provisório: reservada a 1.317. | Equipa KAMBÁ (redigido por agente) |
+| 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.305 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: a consola `/equipa` sai.** §3.65: retirados as nove rotas, a porta de identidade e a sessão dela. Sem DDL. Número provisório. | Equipa KAMBÁ (redigido por agente) |
 | 1.306 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. | Equipa KAMBÁ (redigido por agente) |
 | 1.307 | Dezembro 2026 | **Emenda (*proposta*), KAM-444: o dono lê e aceita os contratos.** §3.176 nova: a flag, as sete rotas, os estados de cada contrato, os motivos de recusa, o texto de ensaio que não vale em produção, e o que se cita como desafio e signatário. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
@@ -7711,8 +7803,19 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.315 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: solta-se um número errado em qualquer passo antes de a loja abrir.** §3.177: o `soltar` da `platform.revisao_caso_responder` vale também em `aguarda_catalogo` e `aguarda_teste`, e um teste anterior à ligação do número de agora deixa de contar. Os SMS `guia_reconectar` e `guia_sincronizacao_falhou` mandam o dono à página de registo. Só o corpo de uma função, na revisão `0195`. | Equipa KAMBÁ (redigido por agente) |
 | 1.316 | Dezembro 2026 | **Emenda (*proposta*), KAM-555: quem paga a referência antiga paga a encomenda.** §3.192 nova: a aresta `cancelada → paga`, o `order.paid` lido pelo `pay` e dois alertas. O §3.101 deixa de dizer que a encomenda fica por pagar. DDL na revisão `0196`, só o corpo de três funções. | Equipa KAMBÁ (redigido por agente) |
 | 1.317 | Dezembro 2026 | **Emenda (*proposta*), KAM-548: o número novo fica registado na Meta.** §3.185 nova, com as cinco colunas da revisão `0189` na `channel_onboarding`, quem regista, quando se repete, o limite por número e a série `guia_numero_por_registar_age_seconds`. O `pin_ref` passa a usar-se, e apaga-se com a loja. | Equipa KAMBÁ (redigido por agente) |
-| 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
+| 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. | Equipa KAMBÁ (redigido por agente) |
 | 1.319 | Dezembro 2026 | **Emenda (*proposta*), KAM-544: o pagamento da loja à Meta.** §3.181 nova: as sete colunas da revisão `0185` na `onboarding_guia`, a variável que diz quem confirma o cartão, desligada, e os dois factos que fecham o passo. | Equipa KAMBÁ (redigido por agente) |
 | 1.320 | Dezembro 2026 | **Emenda (*proposta*), KAM-558: a autorização da APD regista-se com duas pessoas.** §3.194 nova: `destination_authorization`, as quatro funções e a política `destinos_da_apd`. DDL na revisão `0198`. | Equipa KAMBÁ (redigido por agente) |
 | 1.321 | Dezembro 2026 | **Emenda (*proposta*), KAM-553: os avisos do pedido fora das 24 horas.** §3.190 nova: duas flags, desligadas por omissão, os treze textos aprovados e os três toques que a entrada passa a aceitar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.322 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: as quatro colunas do Medusa saem da base.** §3.40: a `offer_terms` perde a `medusa_variant_id`. §3.43: a `orders_mirror` perde a `medusa_order_id`. Saem também a `medusa_merchant_id` e a `medusa_sales_channel_id` da `tenants`. DDL na revisão `0170`, só depois de instalada a imagem que deixou de as ler. | Equipa KAMBÁ (redigido por agente) |
+| 1.323 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: as conversas apagam-se ao fim de 90 dias.** §3.196 nova: o prazo conta de cada mensagem, seis tabelas ganham caminho, a memória do assistente poda-se e o Chatwoot apaga-se por uma flag, desligada por omissão. §3.55: o fecho da conversa só vale para a `outbound_messages`. DDL na revisão `0199`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
+| 1.324 | Dezembro 2026 | **Emenda (*proposta*), KAM-565: a região onde corre o modelo.** §3.197 nova: a opção `regiao` do `aliases.yaml`, desligada, o `factor_us` da tabela de preços e a métrica que conta as respostas sem a região pedida. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.325 | Dezembro 2026 | **Emenda (*proposta*), KAM-566: a cifra em repouso dos ficheiros.** §3.198 nova: o segredo `storage_sse_kek` e o erro de uma escrita sem cifra confirmada. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.326 | Dezembro 2026 | **Emenda (*proposta*), KAM-567: o tecto de gasto do modelo.** §3.199 nova: o preço de cada modelo passa ao proxy, gerado do `precos.yaml`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.327 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia de segurança dos ficheiros.** §3.200 nova: o conceito, o prazo e a chave própria. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
+| 1.328 | Dezembro 2026 | **Emenda (*proposta*), KAM-569: a cifra do disco de produção.** §3.201 nova: o que cobre e onde não fica a chave. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
+| 1.329 | Dezembro 2026 | **Emenda (*proposta*), KAM-570: uma retenção legal segue as fichas que se juntam.** §3.202 nova: a função `platform.fichas_do_mesmo_cliente`, só para o `kamba_batch`. DDL na revisão `0200`. | Equipa KAMBÁ (redigido por agente) |
+| 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
+| 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-579: o pedido de passagem que a base não deixou guardar.** §3.204 nova: o *job* `por_registar:<handoff_id>`, as ligações que ficam abertas e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

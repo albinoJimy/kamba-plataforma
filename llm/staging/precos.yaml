@@ -15,6 +15,9 @@ version: 1
 # 2026-10-08, e a tabela da Anthropic de 2026-11-03, que da os mesmos valores).
 lido_em: "2026-10-08"
 
+# `factor_us` (KAM-565): correr so nos EUA (`inference_geo: us`) multiplica as tres
+# tarifas por 1,1. CONFIRMADO na documentacao da Anthropic a 2026-12-28. So conta
+# quando a chamada correu la; sem ele, o factor e 1.
 precos:
   - fornecedor: anthropic
     modelo: claude-haiku-5-5
@@ -22,6 +25,7 @@ precos:
     cache: "0.01"
     saida: "0.50"
     estado: CONFIRMADO
+    factor_us: "1.1"
     fonte: "E4 §3.1 (prompts <= 100k; acima disso 0,50 / 0,05 / 2,50)"
   - fornecedor: anthropic
     modelo: claude-sonnet-5-5
@@ -29,4 +33,5 @@ precos:
     cache: "0.10"
     saida: "10.00"
     estado: CONFIRMADO
+    factor_us: "1.1"
     fonte: "E4 §3.1"

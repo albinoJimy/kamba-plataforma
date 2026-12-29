@@ -237,7 +237,9 @@ import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
+import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
+import { ORCAMENTOS } from "./orcamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
@@ -1489,10 +1491,14 @@ export function criarApp(
         // KAM-530: as lojas aprovadas que não nascem, e os passos da criação.
         LOJAS_PARADAS.exposicao() +
         METRICAS_DA_SAGA.exposicao() +
+        // KAM-571: as lojas que estão a acabar o tecto de gasto do modelo.
+        ORCAMENTOS.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
         SEM_DONO.exposicao() +
+        // KAM-564: as lojas com conversas do Chatwoot fora do prazo.
+        CONVERSAS_DO_ATENDIMENTO.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.

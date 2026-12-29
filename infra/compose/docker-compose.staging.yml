@@ -1677,6 +1677,9 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-541: o token do canal da loja de ensaio, cifrado, como no `worker-canal-consumidor`. So `staging` o tem: sem
+      # ele nem o projecto do Doppler, nenhuma leitura na Meta em nome dessa loja sai daqui.
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
       # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
       # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
@@ -1697,6 +1700,10 @@ services:
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
       # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
       KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+      # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias apagam-se. Ligada so em staging: apagar nao se
+      # desfaz, e em producao so com a ordem do fundador. A loja de ensaio tem o token no ambiente, como no HND.
+      KAMBA_PURGA_DO_CHATWOOT: ligada
+      KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
       # KAM-530: um registo aprovado chega a loja. Ligada so em staging, para medir. A mensalidade e *proposta*: os
       # 45 000 Kz decididos pelo fundador, a 913 Kz por dolar.
       KAMBA_PROVISIONAMENTO: ligado
@@ -2185,6 +2192,8 @@ services:
       KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
+      # KAM-566: a KEK da cifra em repouso, como em `prod`.
+      WEED_S3_SSE_KEK: ${KAMBA_SECRET_STORAGE_SSE_KEK:?o cofre entrega a chave da cifra em repouso do armazenamento}
     volumes:
       - seaweedfs-data:/data
       - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro

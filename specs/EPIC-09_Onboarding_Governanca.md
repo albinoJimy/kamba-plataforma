@@ -124,6 +124,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-557](tickets/KAM-557.md) | Uma loja nova vai da aprovação à primeira resposta a um cliente, com os serviços como instalados, e a CI prova-o | test | L | P1 | KAM-543, KAM-547, KAM-548, KAM-550 |
 | [KAM-558](tickets/KAM-558.md) | Duas pessoas da KAMBÁ registam a autorização da APD, e sem ela nenhuma loja nova abre | fix | M | P1 | KAM-557, ext:KAM-105 |
 | [KAM-559](tickets/KAM-559.md) | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | KAM-483, KAM-556 |
+| [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116 |
 
 ---
 
@@ -2198,7 +2199,7 @@ Testes: unit, integração, isolamento (IDOR), idempotência, conflito 409, XSS 
 | Prioridade | P0 |
 | Estimativa | S |
 | Dependências | — |
-| Bloqueia | KAM-086, KAM-115, KAM-248 |
+| Bloqueia | KAM-086, KAM-115, KAM-248, KAM-573 |
 | Responsável sugerido | Responsável de Produto, com Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passo 2, §6.3, §19), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§13 RB-K01, §14), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§18, L10), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.3.2), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§1, Art. 19.º), ADR-008, ADR-010, ADR-019 |
 

@@ -40,6 +40,9 @@ model_list:
       api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
       timeout: 8
       thinking: {"type": "disabled"}
+      input_cost_per_token: 0.0000001
+      cache_read_input_token_cost: 0.00000001
+      output_cost_per_token: 0.0000005
     model_info:
       papel: router
       ordem: 1

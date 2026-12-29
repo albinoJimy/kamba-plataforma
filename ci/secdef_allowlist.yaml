@@ -967,3 +967,11 @@ funcoes:
       numero dela. O `kamba_app` nao le a `offboarding_run`, e continua a nao ler. Devolve so sim ou nao, e a RLS com
       `FORCE` prende-a ao tenant do contexto. `EXECUTE` so do `kamba_app`.
       `packages/core-ts/tests_bd/avisos_meta.bd.test.ts`.
+
+  - funcao: platform.fichas_do_mesmo_cliente(p_tenant_id uuid, p_contactos uuid[])
+    adr: ADR-010
+    razao: >-
+      As fichas que se juntaram com as que um `legal_hold` ja nomeia (KAM-570): sem isto a purga apagava os
+      audios e as imagens retidos de um cliente com duas fichas. O `kamba_batch` nao le a `contacts`, que e o
+      cofre de identidade, e com `SECURITY INVOKER` precisava de `SELECT` nela, ele que tem `BYPASSRLS`.
+      Devolve so `contact_id`, de uma so loja, e repoe o contexto que havia. `EXECUTE` so do `kamba_batch`.

@@ -48,10 +48,9 @@ em silencio.
 - **`aprune` (a poda «ultimos N» do criterio 8).** A propria interface avisa que
   um `keep_latest` ingenuo corta a cadeia de um canal `DeltaChannel` e que o
   valor «would silently reconstruct as empty (no error raised)». Ela nomeia como
-  opcao segura «skip pruning threads whose graph uses `DeltaChannel`» — e hoje
-  **nao existe grafo nenhum**, pelo que nao ha como saber quais usam. Quem
-  decide isso e o KAM-031. A metade do criterio 8 que a lei pede — apagar o que
-  esta inactivo — faz-se com `adelete_thread`, e essa nao tem este perigo.
+  opcao segura «skip pruning threads whose graph uses `DeltaChannel`». Nenhum
+  grafo daqui o usa, e a poda faz-se fora deste ficheiro, na volta diaria da
+  retencao (`retencao.podar`, KAM-564), como `kamba_batch`.
 - **`acopy_thread` (a fusao de contactos).** O `docs/tecnica/02` §12 diz que a
   fusao migra o *thread*, e o §12 do `docs/tecnica/01` repete-o. Nenhum criterio
   deste bloco o pede, e quem funde contactos e o modulo de identidade noutro

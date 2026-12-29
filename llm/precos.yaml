@@ -43,6 +43,9 @@ lido_em: "2026-10-08"
 # `fonte` e `estado` por linha, porque nao sao todas do mesmo grau: as do
 # Anthropic e do OpenAI foram lidas da pagina oficial, as do Google sao resumo
 # de WebFetch.
+# `factor_us` (KAM-565): correr so nos EUA (`inference_geo: us`) multiplica as tres
+# tarifas por 1,1. CONFIRMADO na documentacao da Anthropic a 2026-12-28. So conta
+# quando a chamada correu la; sem ele, o factor e 1.
 precos:
   # --- Anthropic (E4 §3.1, CONFIRMADO) ---------------------------------------
   # O Haiku 5.5 e o modelo do exemplo de custo do `docs/tecnica/02` §13.3
@@ -53,6 +56,7 @@ precos:
     cache: "0.01"
     saida: "0.50"
     estado: CONFIRMADO
+    factor_us: "1.1"
     fonte: "E4 §3.1 (prompts <= 100k; acima disso 0,50 / 0,05 / 2,50)"
   - fornecedor: anthropic
     modelo: claude-sonnet-5-5
@@ -60,6 +64,7 @@ precos:
     cache: "0.10"
     saida: "10.00"
     estado: CONFIRMADO
+    factor_us: "1.1"
     fonte: "E4 §3.1"
 
   # --- OpenAI (E4 §3.2, CONFIRMADO, tier Standard) ---------------------------

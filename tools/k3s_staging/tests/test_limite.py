@@ -86,7 +86,8 @@ class TestLimitada(unittest.TestCase):
     def test_as_que_criam_produtos_estao_na_lista(self) -> None:
         cria = re.compile(r"/internal/(upsert-product-draft|import-catalog)\b|INSERT INTO platform\.offer_terms\b")
         modulos = {f.stem.replace("_", "-"): f.read_text(encoding="utf-8") for f in Path(limite.__file__).parent.glob("*.py")}
-        self.assertEqual({n for n, t in modulos.items() if n in guioes() and cria.search(t)}, limite.CRIAM_PRODUTOS)
+        # A `catalogo-da-loja` escreve na loja que ela propria cria, e a limitacao e da loja de ensaio.
+        self.assertEqual({n for n, t in modulos.items() if n in guioes() and cria.search(t)} - {"catalogo-da-loja"}, limite.CRIAM_PRODUTOS)
 
     def test_so_essas_param_com_a_loja_limitada(self) -> None:
         self.assertIn("limitada", limite.porque_nao_cria("variantes", lambda: True))

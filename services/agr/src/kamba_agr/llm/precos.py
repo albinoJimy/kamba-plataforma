@@ -84,6 +84,8 @@ class Preco:
     estado: str
     fonte: str
     valido_ate: dt.date | None = None
+    #: Quanto custa a mais correr so nos EUA (KAM-565): multiplica as tres tarifas.
+    factor_us: Decimal = Decimal(1)
 
 
 def carregar(pasta: Path) -> dict[tuple[str, str], Preco]:
@@ -109,9 +111,18 @@ def carregar(pasta: Path) -> dict[tuple[str, str], Preco]:
                 estado=str(linha["estado"]),
                 fonte=str(linha["fonte"]),
                 valido_ate=dt.date.fromisoformat(str(validade)) if validade else None,
+                factor_us=Decimal(str(linha.get("factor_us", "1"))),
             )
         except (KeyError, ArithmeticError, ValueError) as excepcao:
             raise PrecoInvalido(f"{FICHEIRO}: linha {chave} invalida: {excepcao}") from excepcao
+        lida = tabela[chave]
+        # A tabela e tambem a tarifa do proxy (KAM-567): a zero, os tectos de gasto nao travam.
+        if not all(t.is_finite() for t in (lida.entrada, lida.cache, lida.saida)) or (
+            lida.entrada <= 0 or lida.saida <= 0 or lida.cache < 0
+        ):
+            raise PrecoInvalido(f"{FICHEIRO}: linha {chave}: tarifa a zero, negativa ou sem valor")
+        if not 1 <= lida.factor_us <= 2:
+            raise PrecoInvalido(f"{FICHEIRO}: linha {chave}: 'factor_us' fora de 1 a 2")
     if not tabela:
         raise PrecoInvalido(f"{FICHEIRO}: tabela vazia")
     return tabela
@@ -160,12 +171,13 @@ def custo(
     tokens_out: int,
     tokens_cache: int = 0,
     hoje: dt.date | None = None,
+    regiao: str | None = None,
 ) -> Decimal | None:
     """O custo em USD, com seis casas. `None` quando nao ha preco.
 
     `tokens_in` sao os cobrados a tarifa de entrada e `tokens_cache` os cobrados
     a tarifa de cache; a soma dos tres multiplica-se pelas tarifas e divide-se
-    por 1M. Ver a nota do modulo sobre quem normaliza a contagem de cache.
+    por 1M. Com `regiao="us"`, leva o `factor_us` do modelo (KAM-565). Ver a nota do modulo sobre quem normaliza a contagem de cache.
 
         >>> from decimal import Decimal
         >>> p = Preco("anthropic", "x", Decimal("0.10"), Decimal("0.01"),
@@ -196,4 +208,6 @@ def custo(
         + Decimal(tokens_cache) * preco.cache
         + Decimal(tokens_out) * preco.saida
     ) / POR
+    if regiao == "us":
+        total *= preco.factor_us
     return total.quantize(CASAS)

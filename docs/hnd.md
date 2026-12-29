@@ -314,6 +314,11 @@ repetição do KAM-487, que é de uma passagem aceite cujo envio levantou, conti
 **Um limite do atendimento por configurar:** só o Vendedor lê o evento. Numa loja que só tenha Serviços, que ainda não está ligado em lado nenhum, o
 dono não é avisado; a operação continua a ver o alerta.
 
+**O pedido que a base não deixou guardar** (KAM-579). O HND espera um segundo por uma ligação. Sem ela não há linha, e o pedido vai para o *job*
+`por_registar/<handoff_id>`; quem o fez recebe 503, e o cliente ouve o mesmo de uma passagem degradada. O *job* regista-a já `degraded`, com a hora do
+pedido, e a abertura segue o caminho das outras, com o texto genérico. Não se regista a de quem voltou ao assistente, ou escreveu na pausa e recebeu o aviso dela.
+Com a base e a fila em baixo o pedido perde-se, e fica o erro `passagem_perdida`.
+
 O cofre que não responde é o provedor em baixo, e não uma loja por configurar: o cliente lê o texto de sempre.
 
 ---
@@ -508,3 +513,4 @@ pede, e o que ela responde está em
 | 1.10 | 2026-12-27 | **KAM-447: a loja sem o atendimento configurado degrada em vez de cancelar** (§6): a fila espera pela configuração até às 23 h, o cliente lê um texto que não promete resposta, e o dono é avisado. |
 | 1.11 | 2026-12-27 | **KAM-476: a passagem que só abre mais tarde diz o motivo** (§6): o texto espera na base, o AGR confirma se ainda é verdade, e com a janela fechada o colega sabe que o cliente não foi avisado. |
 | 1.12 | 2026-12-27 | **KAM-466: o HND deixa de poder esperar pela base sem fim** (§7): 10 s por uma tranca, 90 s pelo turno do assistente, e o modo que ficou por mudar vai para a fila. |
+| 1.13 | 2026-12-29 | **KAM-579: o pedido de uma pessoa não se perde com a base ocupada** (§6): fica na fila e regista-se com a hora dele; duas ligações ficam sempre abertas (*proposta*). |

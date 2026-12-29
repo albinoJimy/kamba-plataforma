@@ -9,10 +9,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
+import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, TENTATIVAS_DA_PASSAGEM, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
-import { SQL_ESCRITO_NA_PASSAGEM } from "@kamba/core-ts/modos";
+import { SQL_ESCRITO_NA_PASSAGEM, chaveDoContactoNoProvedor } from "@kamba/core-ts/modos";
 import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
@@ -419,6 +419,16 @@ test("uma resposta de outra conversa no provedor nao sai", async () => {
   assert.equal(enviados.length, 0);
 });
 
+test("KAM-564: a resposta numa passagem que a retencao ja apagou nao sai, e o colega fica a saber", async () => {
+  const { enviados, enviar } = enviador();
+  const notas: string[] = [];
+  const handoff = { notaNaConversa: async (_t: string, e: string, n: string) => (notas.push(`${e}:${n}`), true) };
+  await respostaDoAgente(T, resposta(), { query: async () => ({ rows: [] }) } as never, handoff, enviar);
+  assert.equal(enviados.length, 0);
+  assert.equal(notas.length, 1);
+  assert.match(notas[0] ?? "", /^cw-1:.*não chegou ao cliente/);
+});
+
 test("**com a janela fechada o agente ve uma nota privada**", async () => {
   const notas: string[] = [];
   const handoff = { notaNaConversa: async (_t: string, e: string, n: string) => (notas.push(`${e}:${n}`), true) };
@@ -790,6 +800,30 @@ test("**o pedido que o HND nao recebeu abre-se quando ele volta** (criterio 10)"
       { tenantId: T, contactId: C, conversationId: V, handoffId: PASSAGEM.handoff_id, motivo: "falar_com_a_loja", resumo: "r" },
     ], modo);
   }
+});
+
+test("**o pedido que a base nao deixou guardar regista-se com a hora dele, e nao se abre aqui** (KAM-579)", async () => {
+  const registados: unknown[] = [];
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) =>
+    f({ handoff: { registarDegradada: async (...a: unknown[]) => registados.push(a) > 0 } } as never)) as never;
+  const carga = { ...PASSAGEM, pedido_em: "2026-12-29T11:18:33.000Z" };
+  await tratarDoEspelho(`por_registar/${PASSAGEM.handoff_id}`, carga, com, { fila: FILA }, async () => assert.fail("quem abre e a `abertura`"));
+  assert.deepEqual(registados, [
+    [
+      { tenantId: T, chaveDoContacto: chaveDoContactoNoProvedor(T, C), conversationId: V, handoffId: PASSAGEM.handoff_id, motivo: "falar_com_a_loja", resumo: "r" },
+      new Date("2026-12-29T11:18:33.000Z"),
+    ],
+  ]);
+});
+
+test("um pedido por registar que esgota a fila deixa um erro no registo (KAM-579)", () => {
+  const { linhas, log } = registo();
+  const falhou = aoFalharNaFila(log);
+  falhou("por_registar/h1", TENTATIVAS_DA_PASSAGEM - 1, new Error("x"), T);
+  assert.deepEqual(linhas.filter((l) => l.nivel === "error"), []);
+  falhou("por_registar/h1", TENTATIVAS_DA_PASSAGEM, new Error("x"), T);
+  falhou("por_registar/h1", 1, Object.assign(new Error("x"), { name: "UnrecoverableError" }), T);
+  assert.deepEqual(linhas.filter((l) => l.nivel === "error").map((l) => l.outcome), ["passagem_perdida", "passagem_perdida"]);
 });
 
 test("o pedido nao se abre outra vez, nem numa conversa que ja voltou ao bot, nem a quem disse PARAR", async () => {

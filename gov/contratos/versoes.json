@@ -45,6 +45,12 @@
       "sha256": "31946fda9623ff7e7e93a03dd4b45b955f703235a8215fce4d1393ec5038aed4"
     },
     {
+      "tipo": "subprocessadores",
+      "versao": "0.6.0",
+      "ficheiro": "gov/contratos/subprocessadores.md",
+      "sha256": "1eef28cb2bd6ff29cc193df930e3b6314d00cd141d308beb513e47c966057679"
+    },
+    {
       "tipo": "tos",
       "versao": "0.1.0",
       "ficheiro": "gov/contratos/tos.md",

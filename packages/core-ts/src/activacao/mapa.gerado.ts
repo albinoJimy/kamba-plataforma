@@ -8,5 +8,5 @@ import type { MapaDeTratamentos } from "./golive.ts";
 
 export const MAPA_DE_TRATAMENTOS: MapaDeTratamentos = {
   aprovada: null,
-  viva: "1.0+dd526557cda0",
+  viva: "1.0+092385aa7a16",
 };

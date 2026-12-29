@@ -156,6 +156,11 @@ def _tls(valor: str) -> str | None:
     return None
 
 
+def _hex_32(valor: str) -> str | None:
+    # KAM-566: a forma que o `weed` 4.48 exige a `WEED_S3_SSE_KEK`.
+    return None if re.fullmatch(r"[0-9a-fA-F]{64}", valor) else "nao sao 64 caracteres hexadecimais"
+
+
 Forma = tuple[Callable[[], str], Callable[[str], "str | None"]]
 
 VERSIONADA: Forma = (lambda: f"dev1:{_b64()}", _versionada)
@@ -165,6 +170,7 @@ OPACO: Forma = (lambda: secrets.token_urlsafe(32), _opaco)
 ENSAIO: Forma = (lambda: PREFIXO_DE_ENSAIO + secrets.token_hex(16), _ensaio)
 LONGA: Forma = (lambda: secrets.token_urlsafe(48), _longa)
 TLS: Forma = (_tls_gerado, _tls)
+HEX_32: Forma = (lambda: secrets.token_hex(32), _hex_32)
 
 #: As formas que nao sao a da senha de um papel (`_SENHA_DE_PAPEL`).
 FORMAS: dict[str, Forma] = {
@@ -193,6 +199,7 @@ FORMAS: dict[str, Forma] = {
     "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": OPACO,
     "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": OPACO,
     "KAMBA_SECRET_STORAGE_GRPC_TLS": TLS,
+    "KAMBA_SECRET_STORAGE_SSE_KEK": HEX_32,
     "KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY": VERSIONADA,
     "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": LONGA,
 }

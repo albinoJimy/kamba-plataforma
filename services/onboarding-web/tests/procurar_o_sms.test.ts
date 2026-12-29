@@ -1,4 +1,4 @@
-/** Cada página que pede um código por SMS diz de quem ele vem e onde o procurar (KAM-559). */
+/** Cada página que pede um código por SMS diz de quem ele vem e onde o procurar (KAM-559, KAM-573). */
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -52,5 +52,5 @@ test("uma página nova que peça um código entra neste ensaio", () => {
 
 test("o SMS do código diz «KAMBA», como a página promete", () => {
   assert.match(MODELOS.otp_posse_telefone.corpo, /^KAMBA: /);
-  assert.match(PROCURAR_O_SMS, /«KAMBA».*«SUDOMAKE».*spam/);
+  assert.match(PROCURAR_O_SMS, /«KAMBA».*«SUDOMAKE».*sem o telefone tocar.*marcado como spam.*pasta de spam/);
 });

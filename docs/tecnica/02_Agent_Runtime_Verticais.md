@@ -383,7 +383,7 @@ não dá prazo. Recalibra-se quando o `04` o fixar.
 ### 6.4 Auditoria
 
 ```sql
-CREATE TABLE tool_audit (                -- append-only; sem UPDATE/DELETE para o papel da aplicacao
+CREATE TABLE tool_audit (                -- append-only; sem UPDATE/DELETE para o papel da aplicacao; a purga leva o que tem mais de 90 dias
   id bigserial PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now(),
   tenant_id uuid NOT NULL, contact_id uuid, conversation_id uuid, turn_id text, run_id text,
   vertical text, graph_version text, tool text NOT NULL, tool_version text, klass text NOT NULL,
@@ -864,7 +864,7 @@ Alvo: custo de IA por conversa ≤ 15% da mensalidade (H6, a validar). Orçament
 | Tema | Regra |
 |---|---|
 | Treino | Dados de conversas **não** são usados para treinar/afinar modelos (Termos Meta §4.7, leitura automática: NÃO VERIFICADO o texto exacto); contratos com fornecedor sem retenção/treino por defeito (a confirmar por fornecedor) |
-| Transferência | Cada fornecedor fora de Angola é subprocessador e destino de transferência: inventário e procedimento APD antes de produção (ADR-008, D1; a confirmar por parecer). A Anthropic indica `inference_geo` com custo 1,1× — **não** resolve por si a questão angolana |
+| Transferência | Cada fornecedor fora de Angola é subprocessador e destino de transferência: inventário e procedimento APD antes de produção (ADR-008, D1; a confirmar por parecer). A Anthropic indica `inference_geo` com custo 1,1×, que se liga por `regiao: us` no `aliases.yaml` (KAM-565; desligado) — **não** resolve por si a questão angolana |
 | *Fallback* | Só entre fornecedores previamente aprovados; o fallback não cria novo destino de dados |
 | Segurança | Chaves de fornecedor só no cofre/variáveis do proxy; logs do proxy sem corpo de mensagens |
 | Metering | Tag `tenant_id`, `vertical`, `papel`, `graph_version` por chamada → `llm_call_log` e Langfuse (custos por tenant e por vertical) |

@@ -253,3 +253,20 @@ test("a pausa da degradacao que falha avisa na mesma; a do abuso nao (KAM-333, 3
   await esperar();
   assert.deepEqual(b.avisados, []);
 });
+
+test("um tratador que falha sem ligacao a base di-lo no registo (KAM-579)", async () => {
+  for (const [mensagem, codigo] of [
+    ["timeout exceeded when trying to connect", "sem_ligacao_a_base"],
+    ["outra falha", "tratador_falhou"],
+  ] as const) {
+    const codigos: unknown[] = [];
+    const hono = criarAppDoHnd({
+      credencial: () => {
+        throw new Error(mensagem);
+      },
+      log: { excepcao: (_erro: unknown, codigo: unknown) => codigos.push(codigo) },
+    } as never);
+    assert.equal((await post(hono, "/internal/handoff", PEDIDO, {})).status, 500);
+    assert.deepEqual(codigos, [codigo]);
+  }
+});

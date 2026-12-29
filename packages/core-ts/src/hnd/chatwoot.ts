@@ -613,6 +613,70 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
   }
 }
 
+/** Quantas conversas uma volta apaga em cada loja. ***Proposta***: as que ficam vão na volta seguinte. */
+export const MAXIMO_POR_VOLTA = 1_000;
+
+/**
+ * As conversas paradas de uma conta, e o fim delas (KAM-564), com o *token* do utilizador da conta: apagar
+ * uma conversa é de administrador, e o do *bot* responde 401.
+ *
+ * O `DELETE` responde logo e quem apaga é um *job* do Chatwoot, com as mensagens e os anexos. Por isso
+ * lêem-se primeiro as que há a apagar e só depois se apaga: a lista não muda entre as duas coisas.
+ * CONFIRMADO contra a v4.18.0 fixada (`docs/evidencia/KAM-564.md`).
+ */
+export class PurgaDoChatwoot {
+  readonly #chamador: Chamador;
+
+  constructor(transporte: Transporte) {
+    this.#chamador = new Chamador(transporte);
+  }
+
+  /** As conversas sem actividade desde antes de `limite`, da mais parada para a mais recente. */
+  async paradas(accountId: number, token: string, limite: Date): Promise<readonly { readonly id: number; readonly parada: Date }[]> {
+    const caminho = `/api/v1/accounts/${accountId}/conversations`;
+    const achadas = new Map<number, Date>();
+    for (let pagina = 1; achadas.size < MAXIMO_POR_VOLTA; pagina += 1) {
+      const lida = await this.#chamador.json<{ data?: { payload?: { id?: unknown; last_activity_at?: unknown }[] } }>(
+        "GET", `${caminho}?status=all&assignee_type=all&sort_by=last_activity_at_asc&page=${pagina}`, token, {},
+      );
+      const linhas = lida.data?.payload;
+      if (!Array.isArray(linhas)) throw new RespostaInesperadaError(caminho, 200, "a lista de conversas veio sem payload");
+      const antes = achadas.size;
+      for (const { id, last_activity_at: hora } of linhas) {
+        // Sem hora não se sabe se está parada, e apagar não se desfaz.
+        if (typeof id !== "number" || typeof hora !== "number" || hora <= 0) {
+          throw new RespostaInesperadaError(caminho, 200, "uma conversa veio sem id ou sem last_activity_at");
+        }
+        if (hora * 1_000 < limite.getTime()) achadas.set(id, new Date(hora * 1_000));
+      }
+      // Uma página que não trouxe nenhuma nova é o fim das paradas (ou da lista).
+      if (achadas.size === antes) break;
+    }
+    return [...achadas].slice(0, MAXIMO_POR_VOLTA).map(([id, parada]) => ({ id, parada }));
+  }
+
+  /**
+   * Apaga a conversa, se continuar parada desde antes de `limite`: entre a lista e a vez dela pode ter chegado uma
+   * mensagem. `false` se já não há o que apagar. Um 404 é uma que o *job* de outra volta já levou.
+   *
+   * shortcut: uma mensagem que chegue entre esta leitura e o *job* do Chatwoot (segundos) sai com a conversa; revê-se
+   * se o Chatwoot passar a aceitar uma condição no `DELETE`.
+   */
+  async apagarConversa(accountId: number, token: string, id: number, limite: Date): Promise<boolean> {
+    const caminho = `/api/v1/accounts/${accountId}/conversations/${id}`;
+    try {
+      const { last_activity_at: hora } = await this.#chamador.json<{ last_activity_at?: unknown }>("GET", caminho, token, {});
+      if (typeof hora !== "number" || hora <= 0) throw new RespostaInesperadaError(caminho, 200, "a conversa veio sem last_activity_at");
+      if (hora * 1_000 >= limite.getTime()) return false;
+      await this.#chamador.vazio("DELETE", caminho, token, {});
+      return true;
+    } catch (erro) {
+      if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 404) throw erro;
+      return false;
+    }
+  }
+}
+
 export interface Configuracao extends Transporte {
   /** O *token* do *agent bot* de uma conta. Nunca é registado. */
   readonly tokenDoBot: (conta: ContaDeAtendimento) => Promise<string>;

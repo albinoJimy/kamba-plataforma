@@ -182,6 +182,33 @@ test("respostas incompletas do servidor num envio em partes são erro, não suce
   }
 });
 
+test("cada escrita pede a cifra em repouso", async () => {
+  for (const tamanho of [10, PARTE_MINIMA + 10]) {
+    const { alvo, servidor } = montarS3EmMemoria({ tamanhoDaParte: PARTE_MINIMA });
+    await alvo.storage.put(ctx, novaChave(ctx, "audio"), randomBytes(tamanho), META);
+    assert.equal(servidor.pedidos[0]?.cabecalhos["x-amz-server-side-encryption"], "AES256");
+  }
+});
+
+test("uma escrita que o servidor não diz ter cifrado é erro", async () => {
+  // KAM-566: o objecto simples, e a parte de um envio, que então se aborta.
+  const cifras: readonly Record<string, string>[] = [{}, { "x-amz-server-side-encryption": "aws:kms" }];
+  for (const tamanho of [10, PARTE_MINIMA + 10]) {
+    for (const cifra of cifras) {
+      const { alvo, servidor } = montarS3EmMemoria({ tamanhoDaParte: PARTE_MINIMA });
+      servidor.interceptar = (p) => (p.metodo === "PUT" ? resposta(200, "", { etag: '"x"', ...cifra }) : null);
+      await assert.rejects(
+        alvo.storage.put(ctx, novaChave(ctx, "audio"), randomBytes(tamanho), META),
+        (erro: unknown) =>
+          erro instanceof ArmazenamentoIndisponivelError && erro.codigo === "SemCifraEmRepouso",
+      );
+      assert.equal(servidor.envios.size, 0);
+      // O que já estava escrito apaga-se: ficou em claro.
+      assert.equal(servidor.pedidos.at(-1)?.metodo, "DELETE");
+    }
+  }
+});
+
 test("uma parte abaixo de 5 MiB não se configura", () => {
   for (const tamanhoDaParte of [PARTE_MINIMA - 1, 0, 1.5 * PARTE_MINIMA + 0.5, Number.NaN]) {
     assert.throws(() => montarS3EmMemoria({ tamanhoDaParte }), RangeError);
@@ -366,7 +393,7 @@ test("todos os pedidos vão assinados, com os metadados dentro da assinatura", a
   const assinados = /SignedHeaders=(\S+),/.exec(servidor.pedidos[0]!.cabecalhos["authorization"] ?? "")?.[1];
   assert.equal(
     assinados,
-    "content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-classe;x-amz-meta-retain-until",
+    "content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-classe;x-amz-meta-retain-until;x-amz-server-side-encryption",
   );
 });
 

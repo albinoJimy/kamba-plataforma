@@ -486,7 +486,7 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
-| Alerta para `reversao_falhou` | Aceso pelo `puxar` (§6.4) a 2026-12-28 (INDÍCIO: relato de quem instalou); fecha-se na instalação boa seguinte (§4.2), por ver em `staging` | KAM-328, KAM-562 |
+| Alerta para `reversao_falhou` | Aceso pelo `puxar` (§6.4) a 2026-12-28 (INDÍCIO: relato de quem instalou); fechado pela instalação boa de 2026-12-29 (§4.2) | KAM-328, KAM-562 |
 | O gatilho automático `merge → staging` | Escrito (§6.4): o *workflow* e o *job* que puxa. Falta a primeira corrida em `main`, a visibilidade dos pacotes (o fundador) e a instalação do *job* (o operador, dito antes à coordenação) | KAM-328 |
 | O *smoke* em `staging` | A guarda aborta sem as listas de produção, e o fundador decidiu a 2026-12-09 mantê-la assim (§5) | o fundador, ao criar o projecto `prod` do cofre |
 

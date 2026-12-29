@@ -12,7 +12,8 @@ O que faz, por esta ordem:
 4. corre, contra esse servidor: a escrita de interoperabilidade do lado Python,
    a suite TypeScript (bateria de contrato + testes de capacidade) e a suite
    Python (bateria de contrato + leitura de interoperabilidade + o off-boarding
-   com chaves fora da forma canonica, KAM-304);
+   com chaves fora da forma canonica, KAM-304), e a prova da cifra em repouso
+   (KAM-566);
 5. apaga o contentor, corra o que correr.
 
 So biblioteca padrao, e nao precisa do `.venv`: o `kamba_core` nao tem
@@ -31,12 +32,15 @@ escritas em ficheiro nenhum.
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import os
 import secrets as _aleatorio
 import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from datetime import UTC, datetime
@@ -117,6 +121,71 @@ def correr(titulo: str, comando: list[str], ambiente: dict[str, str], cwd: Path)
     return subprocess.run(comando, env=ambiente, cwd=cwd, check=False).returncode == 0
 
 
+def prova_da_cifra(endpoint: str, ambiente: dict[str, str], compose: list[str]) -> bool:
+    """KAM-566: o que o `StorageProvider` escreve nao esta em claro no disco do servidor, nem a KEK.
+
+    O controlo e um objecto escrito a mao **sem** o pedido de cifra: tem de se achar em claro.
+    Sem ele, um `grep` que nao procurasse nada dava verde. Os octetos sao aleatorios, porque o
+    SeaweedFS comprime o que e repetitivo e a marca desaparecia sem cifra nenhuma.
+    """
+    from kamba_core.storage.motor import MetaBruta
+    from kamba_core.storage.s3 import MotorS3, PedidoHttp, transporte_por_http
+    from kamba_core.storage.sigv4 import Credenciais, assinar_pedido
+
+    print("\n==> cifra em repouso: o disco do servidor (KAM-566)", flush=True)
+    credenciais = Credenciais(
+        ambiente["KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"],
+        ambiente["KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"],
+    )
+
+    def corpo(marca: str) -> bytes:
+        return b"".join(marca.encode() + os.urandom(200) for _ in range(500))
+
+    marcas = {n: f"KAM566-{n}-{_aleatorio.token_hex(8)}" for n in ("cifrado", "partes", "controlo")}
+    pasta = "t/00000000-0000-4000-8000-000000000566/audio/2026/12"
+    motor = MotorS3(
+        endpoint=endpoint, bucket=BUCKET, regiao=REGIAO, credenciais=lambda: credenciais,
+        tamanho_da_parte=5 * 1024 * 1024,
+    )
+    lidos = True
+    for nome, dados in (
+        ("cifrado", corpo(marcas["cifrado"])),
+        ("partes", corpo(marcas["partes"]) + os.urandom(5 * 1024 * 1024)),
+    ):
+        motor.put(f"{pasta}/{nome}", [dados], MetaBruta("audio/ogg", {}))
+        lidos &= b"".join(motor.get(f"{pasta}/{nome}")) == dados
+    url = f"{endpoint}/{BUCKET}/{pasta}/controlo"
+    controlo = corpo(marcas["controlo"])
+    cabecalhos = assinar_pedido(
+        metodo="PUT", url=url, corpo=controlo, credenciais=credenciais, regiao=REGIAO,
+        agora=datetime.now(UTC),
+    )
+    del cabecalhos["host"]
+    estado = transporte_por_http(30)(PedidoHttp("PUT", url, cabecalhos, controlo)).estado
+
+    # A pasta sai inteira e procura-se aqui: a KEK em argumento ficava na lista de processos do contentor,
+    # e o `grep` nao a achava em bytes.
+    kek = ambiente["KAMBA_SECRET_STORAGE_SSE_KEK"]
+    formas = {n: (m.encode(),) for n, m in marcas.items()}
+    formas["kek"] = (kek.encode(), kek.upper().encode(), bytes.fromhex(kek), base64.b64encode(bytes.fromhex(kek)))
+    copia = subprocess.run(
+        [*compose, "exec", "-T", "seaweedfs", "tar", "-cf", "-", "/data"],
+        env=ambiente, check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    ).stdout
+    contagem = dict.fromkeys(formas, 0)
+    with tarfile.open(fileobj=io.BytesIO(copia)) as pasta_do_servidor:
+        for membro in pasta_do_servidor:
+            if membro.isfile():
+                conteudo = pasta_do_servidor.extractfile(membro).read()
+                for nome, agulhas in formas.items():
+                    contagem[nome] += any(a in conteudo for a in agulhas)
+    print(f"    lidos iguais: {lidos}; controlo sem cifra: HTTP {estado}; ficheiros com cada marca: {contagem}")
+    return (
+        lidos and estado == 200 and contagem["controlo"] > 0
+        and not any(contagem[n] for n in ("cifrado", "partes", "kek"))
+    )
+
+
 def comando_ts(
     endpoint_no_host: str, porta: int, ambiente: dict[str, str], suite: str = TS_SUITE
 ) -> tuple[list[str], dict[str, str]]:
@@ -174,6 +243,7 @@ def main() -> int:
         "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": _aleatorio.token_hex(24),
         "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": f"kamba-painel-{_aleatorio.token_hex(4)}",
         "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": _aleatorio.token_hex(24),
+        "KAMBA_SECRET_STORAGE_SSE_KEK": _aleatorio.token_hex(32),
         "PYTHONPATH": str(PY_SRC),
     }
     # O SeaweedFS vem pelo espelho no GHCR, com o mesmo digest: o compose fica
@@ -227,6 +297,8 @@ def main() -> int:
                 ambiente,
                 RAIZ,
             )
+        if opcoes.so is None:
+            resultados["cifra em repouso (KAM-566)"] = prova_da_cifra(endpoint, ambiente, compose)
     finally:
         if opcoes.manter:
             print(f"\n(contentor mantido; para o apagar: docker compose -p {projecto} down -v)")

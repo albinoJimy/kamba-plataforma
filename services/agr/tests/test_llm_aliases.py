@@ -20,6 +20,7 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 import sys
+import tempfile
 import unittest
 
 from kamba_agr.llm import aliases as servico
@@ -107,6 +108,19 @@ class TestLerOFicheiroReal(unittest.TestCase):
         """Criterio 3: `timeout` 8 s no router e 20 s no chat."""
         self.assertEqual(self.aliases["router"].timeout, 8)
         self.assertEqual(self.aliases["chat"].timeout, 20)
+
+    def test_a_regiao_le_se_da_linha_do_fornecedor(self) -> None:
+        """KAM-565: hoje desligada em todas; com ela, so na linha que a pede."""
+        self.assertEqual(self.aliases["chat"].regioes, (None, None))
+        texto = (_raiz() / "llm" / "aliases.yaml").read_text(encoding="utf-8")
+        linha = "    modelo: claude-haiku-5-5\n"
+        with tempfile.TemporaryDirectory() as pasta:
+            pathlib.Path(pasta, "aliases.yaml").write_text(
+                texto.replace(linha, linha + "    regiao: us\n"), encoding="utf-8"
+            )
+            lidos = servico.ler(pathlib.Path(pasta))
+        self.assertEqual(lidos["router"].regioes, ("us",))
+        self.assertEqual(lidos["screening"].regioes, (None,))
 
     def test_o_chat_tem_dois_fornecedores(self) -> None:
         """Criterio 3: «`kamba-chat` (este com 2 fornecedores)»."""

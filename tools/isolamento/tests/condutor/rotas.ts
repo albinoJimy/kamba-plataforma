@@ -6095,7 +6095,9 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
   let insc: Record<string, unknown>;
   let rotas: Record<string, unknown>;
   try {
-    insc = await importarDoRepo("packages/core-ts/dist/inscricao/index.js");
+    // Pelo pacote que a rota resolve, para o `instanceof RegistoRecusado` dela ser o mesmo: na copia da prova por
+    // mutacao o `dist` da copia e outro, e a recusa saia como avaria.
+    insc = await importarDoRepo("services/onboarding-web/node_modules/@kamba/core-ts/dist/inscricao/index.js");
     rotas = await importarDoRepo("services/onboarding-web/src/documentos/rotas.ts");
   } catch (erro) {
     falhar(`nao se conseguiu importar as rotas dos documentos: ${razao(erro)}`);

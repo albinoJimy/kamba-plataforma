@@ -34,6 +34,7 @@ import {
   PAPEL_DO_UTILIZADOR,
   ProvedorIndisponivelError,
   ProvisionadorDoChatwoot,
+  PurgaDoChatwoot,
   RespostaInesperadaError,
   TIPO_DE_BOT,
   TIPO_DE_INBOX,
@@ -751,5 +752,60 @@ describe("o espelho e o fecho", () => {
       assert.ok(!pedido.url.includes("/platform/api/"), pedido.url);
     }
     assert.ok(!JSON.stringify(cliente).includes(PLATAFORMA));
+  });
+});
+
+describe("a purga das conversas paradas (KAM-564)", () => {
+  const LIMITE = new Date(1_000_000 * 1_000);
+  const conversa = (id: number, hora: unknown) => ({ id, last_activity_at: hora });
+
+  function montar(paginas: unknown[][], estadoDoApagar = 200, corpoDaConversa: unknown = { last_activity_at: 10 }) {
+    const pedidos: Pedido[] = [];
+    const purga = new PurgaDoChatwoot({
+      base: "http://chatwoot.ensaio",
+      buscar: buscarFalso(pedidos, (url) => {
+        const pagina = new URL(url).searchParams.get("page");
+        if (pagina === null) return { estado: estadoDoApagar, texto: JSON.stringify(corpoDaConversa) };
+        return { estado: 200, corpo: { data: { payload: paginas[Number(pagina) - 1] ?? [] } } };
+      }),
+    });
+    return { purga, pedidos };
+  }
+
+  it("junta as páginas até à primeira sem paradas, e a hora do limite fica", async () => {
+    const { purga, pedidos } = montar([
+      [conversa(1, 10), conversa(2, 20)],
+      [conversa(3, 999_999), conversa(4, 1_000_000), conversa(5, 1_000_001)],
+      [conversa(6, 2_000_000)],
+      [conversa(7, 5)],
+    ]);
+    const paradas = await purga.paradas(10, DO_UTILIZADOR, LIMITE);
+    assert.deepEqual(paradas.map((c) => c.id), [1, 2, 3]);
+    assert.equal(pedidos.length, 3);
+    for (const pedido of pedidos) {
+      assert.equal(pedido.metodo, "GET");
+      assert.equal(pedido.token, DO_UTILIZADOR);
+      assert.match(pedido.url, /\/api\/v1\/accounts\/10\/conversations\?status=all&assignee_type=all&sort_by=last_activity_at_asc&page=/);
+    }
+  });
+
+  it("uma conversa sem hora pára a volta, em vez de se apagar", async () => {
+    for (const hora of [undefined, null, 0, "10"]) {
+      await assert.rejects(montar([[conversa(1, hora)]]).purga.paradas(10, DO_UTILIZADOR, LIMITE), RespostaInesperadaError);
+    }
+  });
+
+  it("relê a hora antes de apagar; a que já não existe não conta, e uma recusa levanta", async () => {
+    const { purga, pedidos } = montar([]);
+    assert.equal(await purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), true);
+    assert.deepEqual(pedidos.map((p) => p.metodo), ["GET", "DELETE"]);
+    for (const p of pedidos) assert.equal(p.url, "http://chatwoot.ensaio/api/v1/accounts/10/conversations/7");
+    const mexeu = montar([], 200, { last_activity_at: 1_000_000 });
+    assert.equal(await mexeu.purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), false);
+    assert.deepEqual(mexeu.pedidos.map((p) => p.metodo), ["GET"], "voltou a mexer: fica");
+    assert.equal(await montar([], 404).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), false);
+    await assert.rejects(montar([], 200, {}).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), RespostaInesperadaError);
+    await assert.rejects(montar([], 401).purga.apagarConversa(10, DO_BOT, 7, LIMITE), RespostaInesperadaError);
+    await assert.rejects(montar([], 503).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), ProvedorIndisponivelError);
   });
 });

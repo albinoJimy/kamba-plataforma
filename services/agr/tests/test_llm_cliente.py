@@ -13,8 +13,10 @@ contexto, e que os catorze valores da linha sao os que se esperam.
 
 from __future__ import annotations
 
+import dataclasses
 import pathlib
 import unittest
+from unittest import mock
 from decimal import Decimal
 from typing import Any
 
@@ -229,6 +231,36 @@ def _cliente(
         agora=lambda: next(relogio, 0.25),
     )
     return cliente, lig, met
+
+
+class TestARegiao(unittest.TestCase):
+    """KAM-565: a regiao que a resposta diz decide o custo, e a que falta conta-se."""
+
+    def _chamar(self, pedida: str | None, usada: str | None) -> tuple[Any, int]:
+        corpo = _resposta()
+        if usada is not None:
+            corpo["usage"]["inference_geo"] = usada
+        cliente, _, metricas = _cliente(_Transporte((200, corpo, {})))
+        alias = dataclasses.replace(ALIAS_ROUTER, regioes=(pedida,))
+        precos = {c: dataclasses.replace(p, factor_us=Decimal("1.1")) for c, p in PRECOS.items()}
+        with mock.patch.object(cliente, "_aliases", {"router": alias}), \
+                mock.patch.object(cliente, "_precos", precos):
+            resposta = cliente.chamar("router", _msg("ola"), CTX)
+        return resposta.custo_usd, metricas.ler().get(metricas_mod.METRICA_LLM_REGIAO_DIVERGENTE, 0)
+
+    def test_o_custo_e_a_contagem(self) -> None:
+        normal, us = Decimal("0.000450"), Decimal("0.000495")
+        for pedida, usada, custo, divergentes in (
+            (None, None, normal, 0),
+            (None, "global", normal, 0),
+            # O *workspace* da Anthropic pode ter `us` por omissao sem o pedirmos.
+            (None, "us", us, 0),
+            ("us", "us", us, 0),
+            ("us", "global", normal, 1),
+            ("us", None, us, 1),
+        ):
+            with self.subTest(pedida=pedida, usada=usada):
+                self.assertEqual(self._chamar(pedida, usada), (custo, divergentes))
 
 
 class TestUmaLinhaPorChamada(unittest.TestCase):

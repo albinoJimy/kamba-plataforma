@@ -64,6 +64,10 @@ SQL_HOLDS_ACTIVOS: Final = """
 """
 
 
+#: As fichas que se juntaram com as retidas (`0200`). Parametros: tenant, contactos.
+SQL_FICHAS_JUNTAS: Final = "SELECT platform.fichas_do_mesmo_cliente(%s::uuid, %s::uuid[])"
+
+
 @dataclass(frozen=True)
 class Holds:
     """Os holds activos: tenants inteiros, e contactos por tenant."""
@@ -112,6 +116,21 @@ def ler(cursor: Any) -> Holds:
     return Holds(
         frozenset(tenants), {t: frozenset(c) for t, c in contactos.items()}
     )
+
+
+def com_fichas_juntas(cursor: Any, holds: Holds) -> Holds:
+    """Os mesmos holds, mais as outras fichas de cada cliente retido (KAM-570).
+
+    Juntar duas fichas passa os ficheiros para a que fica, e o hold continua a
+    apontar para a que o recebeu. So o `kamba_batch` pode perguntar.
+    """
+    contactos = {}
+    for tenant_id, retidos in holds.contactos.items():
+        if not retidos:
+            continue
+        cursor.execute(SQL_FICHAS_JUNTAS, (tenant_id, sorted(retidos)))
+        contactos[tenant_id] = retidos | {str(c) for c in cursor.fetchone()[0]}
+    return Holds(holds.tenants, contactos)
 
 
 def _escrever(

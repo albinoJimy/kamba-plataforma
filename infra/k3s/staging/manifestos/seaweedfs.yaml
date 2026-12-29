@@ -22,7 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "seaweedfs"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_GRPC_TLS < /run/kamba/valores/KAMBA_SECRET_STORAGE_GRPC_TLS || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_SECRET_STORAGE_GRPC_TLS=\"${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_GRPC_TLS < /run/kamba/valores/KAMBA_SECRET_STORAGE_GRPC_TLS || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_SECRET_STORAGE_SSE_KEK < /run/kamba/valores/KAMBA_SECRET_STORAGE_SSE_KEK || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_SECRET_STORAGE_GRPC_TLS=\"${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nWEED_S3_SSE_KEK=\"${KAMBA_SECRET_STORAGE_SSE_KEK:?}\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY KAMBA_SECRET_STORAGE_SSE_KEK\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -164,6 +164,8 @@ items:
                           path: "valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
                         - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
                           path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                        - key: "KAMBA_SECRET_STORAGE_SSE_KEK"
+                          path: "valores/KAMBA_SECRET_STORAGE_SSE_KEK"
                       name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
