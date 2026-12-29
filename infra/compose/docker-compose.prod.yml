@@ -1883,6 +1883,8 @@ services:
       - "1"
     environment:
       <<: *saida
+      # O valor que ele ja tem por omissao. Escrito, a sonda do cluster e um `httpGet`, e de 3 em 3 s ao arrancar.
+      HOST: 0.0.0.0
       # Sem isto o proxy sai para `raw.githubusercontent.com` no arranque, para
       # descarregar o mapa de precos — medido no KAM-030. Aquele FQDN **nao**
       # esta na allowlist do `proxy-saida` e nao vai estar: fecha-se desligando

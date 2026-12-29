@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.48 |
+| Versão | 1.49 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -154,7 +154,7 @@ então pelo lançador do [ADR-L002](../adr/ADR-L002-injeccao-de-segredos.md)
 lançador carrega em cada arranque (ADR-L002 §8, *proposta*): escreve-se primeiro,
 com `doppler run -- python -m compose_prod segredos --destino /run/kamba/segredos`, e
 depois **reinicia-se** o serviço (`restart`, ou `up -d --force-recreate`). Um `up -d`
-sozinho não o recria quando só o ficheiro mudou ([RB-K07](RB-K07-rotacao-de-segredos.md) §0).
+sozinho não o recria quando só o ficheiro mudou (isto é do *compose*; no k3s, [RB-K07](RB-K07-rotacao-de-segredos.md) §3.0).
 
 **Segredos, pessoas e contactos.** Um segredo cita-se pelo **nome da entrada** em
 [`../../ops/secrets-inventory.yaml`](../../ops/secrets-inventory.yaml), nunca pelo
@@ -238,6 +238,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `casos_por_ver_parados` | P2 | `caso-por-ver.md` | sim | KAM-540. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
+| `mes_seguinte_da_base_por_criar` | P3 | `meses-da-base-por-criar.md` | sim | KAM-582. Não é do §9.2; a severidade, os 10 dias e as horas são *proposta* |
+| `particoes_por_medir` | P3 | `meses-da-base-por-criar.md` | sim | KAM-582. Não é do §9.2; os 15 min são *proposta* |
 | `conversas_do_chatwoot_fora_do_prazo` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; a severidade e as 13 h são *proposta* |
 | `conversas_do_chatwoot_por_medir` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; as 13 h são *proposta* |
 | `apagamento_a_falhar` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; a severidade e a meia hora são *proposta* |
@@ -416,3 +418,4 @@ procedimento.
 | 1.46 | Dezembro 2026 | **KAM-571**: o `orcamento_do_modelo_esgotado` passa a P1. | Equipa KAMBÁ (redigido por agente) |
 | 1.47 | Dezembro 2026 | **KAM-576**: as quatro regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.48 | Dezembro 2026 | **KAM-574**: o [`instalar-producao.md`](instalar-producao.md), na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.49 | Dezembro 2026 | **KAM-582**: as duas regras dos meses seguintes da base, com o [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

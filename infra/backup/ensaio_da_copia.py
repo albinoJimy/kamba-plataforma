@@ -228,6 +228,7 @@ def levantar_o_postgres(volume: str) -> None:
         "postgres", "-c", "archive_mode=on", "-c", "archive_timeout=60",
         "-c", 'archive_command=/etc/kamba/entregar-ao-pgbackrest.sh --stanza=kamba archive-push %p', "-c", "max_wal_size=2GB",
         # Uma copia espera pelo fim de um `checkpoint`: aqui encurta-se, para o ensaio nao esperar minutos.
+        # Esconde por isso o `archive_timeout` parado depois de um arranque: prova-o o `db/tests/test_papel_da_copia.py`.
         "-c", "checkpoint_timeout=30s",
     )
     ate("a base arrancar", lambda: "accepting" in docker("exec", f"{P}-pg", "pg_isready", "-h", "127.0.0.1", falha=False), 90)

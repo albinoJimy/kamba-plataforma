@@ -107,7 +107,8 @@ const portas = {
   chatwoot: { apagarContacto: async (conta, _token, chave) => { contactos.push([conta, chave]); return !o.chatwootDevagar; } },
   fora: { guardar: async (a) => {
     falha('fora'); fora.push(a);
-    if (o.fundir) {
+    // A segunda escrita e a de antes de apagar.
+    if (o.fundir && fora.length === 2) {
       const l = await identidades.connect();
       await l.query('BEGIN');
       await l.query("SELECT set_config('app.tenant_id', $1, true)", [o.fundir.tenant]);
@@ -120,7 +121,7 @@ const portas = {
 let repostos = null, ficaram = null;
 if (o.repor) {
   const datas = (a) => ({ ...a, recebidoEm: new Date(a.recebidoEm), prazoEm: new Date(a.prazoEm), comecouEm: new Date(a.comecouEm) });
-  repostos = await reporPedidos(app, o.repor.registados.map(datas), new Date(o.repor.copiaDe));
+  repostos = await reporPedidos(app, o.repor.registados.map(datas), log);
   ficaram = await repetir(portas, log, async () => {});
 }
 for (const agora of o.voltas ?? []) await metrica.volta(o.desligada ? null : { ...portas, agora: () => new Date(agora) }, lote, log);
@@ -363,7 +364,7 @@ class TestApagamentos(ComBase):
         self.assertEqual(self.pedido(dsar), ("em_curso", None), "fecha noutra volta, para apanhar o que vinha a caminho")
         self.assertCountEqual(saida["ficheiros"], [c["ficheiros"][n][1] for n in ("imagem", "voz")])
         self.assertEqual([k[0] for k in saida["contactos"]], [c["conta"]])
-        self.assertEqual([(a["dsarId"], a["contactId"]) for a in saida["fora"]], [(dsar, c["contacto"])])
+        self.assertEqual([(a["dsarId"], a["contactId"]) for a in saida["fora"]], [(dsar, c["contacto"])] * 2, "a chegada e antes de apagar")
         self.assertEqual(saida["fora"][0]["fichas"], [c["contacto"]])
         self.assertNotIn(CANARIO, json.dumps(saida["fora"]))
 
@@ -428,7 +429,9 @@ class TestApagamentos(ComBase):
         antes = (self.dela(viva), self.dela(da_retida))
         a, b = self.pedir(viva), self.pedir(da_retida)
         saida = self.voltas(0, 11, 60 * 24 * 40)
-        self.assertEqual((saida["ficheiros"], saida["contactos"], saida["fora"]), ([], [], []))
+        self.assertEqual((saida["ficheiros"], saida["contactos"]), ([], []))
+        # Escreve-se fora a chegada: perder o servidor antes de se apagar perdia o pedido, e ninguem sabia dele.
+        self.assertEqual(sorted(f["dsarId"] for f in saida["fora"]), sorted([a, b]))
         self.assertEqual((self.pedido(a), self.pedido(b)), (("recebido", "retencao_legal"),) * 2)
         for c, era in zip((viva, da_retida), antes):
             self.assertEqual({t: n for t, n in self.dela(c).items() if t != "platform.dsar_requests"}, era)
@@ -622,31 +625,31 @@ class TestApagamentos(ComBase):
 
     def test_depois_de_repor_uma_copia_volta_a_sair(self) -> None:
         """A copia e anterior ao pedido: a pessoa esta la inteira, e o pedido nao."""
-        c, antigo = self.cliente(self.loja()), self.cliente(self.loja())
+        c, alheia = self.cliente(self.loja()), self.cliente(self.loja())
         # Na copia ainda esta separada da outra: juntaram-se depois dela, e antes do apagamento.
         outra = self.cliente((c["tenant"], str(factories.canal(self.cursor, c["tenant"]))))
         retida = self.cliente(self.loja())
         hold.aplicar(self.cursor, tenant_id=retida["tenant"], contact_id=retida["contacto"], **QUEM)
 
-        def registo(quem: dict, comecou: dt.datetime) -> dict:
+        def registo(quem: dict) -> dict:
             return {"dsarId": str(uuid.uuid4()), "tenantId": quem["tenant"], "contactId": quem["contacto"], "fichas": [quem["contacto"]], "papel": "subcontratada",
                     "recebidoEm": (AGORA - DIA).isoformat(), "prazoDias": 30, "prazoEm": (AGORA + 29 * DIA).isoformat(),
-                    "comecouEm": comecou.isoformat()}
+                    "comecouEm": AGORA.isoformat()}
 
-        copia = AGORA - 2 * DIA
-        dele = {**registo(c, AGORA - DIA), "fichas": [outra["contacto"], c["contacto"], str(uuid.uuid4())]}
+        dele = {**registo(c), "fichas": [outra["contacto"], c["contacto"], str(uuid.uuid4())]}
         # Uma loja que a copia nao tem tambem nao voltou.
-        sem_loja = {**registo(c, AGORA), "tenantId": str(uuid.uuid4()), "contactId": str(uuid.uuid4()), "fichas": [str(uuid.uuid4())]}
-        repor = {"copiaDe": copia.isoformat(),
-                 "registados": [dele, registo(antigo, copia - DIA), registo(retida, AGORA - DIA), sem_loja]}
+        sem_loja = {**registo(c), "tenantId": str(uuid.uuid4()), "contactId": str(uuid.uuid4()), "fichas": [str(uuid.uuid4())]}
+        repor = {"registados": [dele, registo(retida), sem_loja]}
         saida = self.voltas(repor=repor)
         self.assertEqual((saida["repostos"], saida["ficaram"]), (3, {"retencao_legal": 1}))
         self.assertEqual(self.pedido(dele["dsarId"]), ("concluido", None))
         self.assertApagado(c)
         self.assertApagado(outra)
         self.assertEqual(self.onde_se_le(outra["canario"]), [])
-        self.assertIn("platform.agent_messages", self.dela(antigo))
+        self.assertIn("platform.agent_messages", self.dela(alheia))
         self.assertIn("platform.agent_messages", self.dela(retida))
-        # Outra vez: nada a mais.
+        # Outra vez, agora com o registo que o pedido da outra ficha deixou la fora: nada a mais.
+        self.cursor.execute("SELECT dsar_id::text FROM platform.dsar_requests WHERE contact_id = %s", (outra["contacto"],))
+        repor["registados"].append({**registo(outra), "dsarId": self.cursor.fetchone()[0], "fichas": [outra["contacto"], c["contacto"]]})
         saida = self.voltas(repor=repor)
         self.assertEqual((saida["repostos"], saida["ficheiros"]), (0, []))

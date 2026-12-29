@@ -85,10 +85,20 @@ class Estado:
         valor = self._dados.get(nome)
         return datetime.fromisoformat(valor) if valor else None
 
+    def maior_linha(self, linha: int) -> int:
+        maior = max(linha, int(self._dados.get("linha", 0)))
+        if str(maior) != self._dados.get("linha"):
+            self._dados["linha"] = str(maior)
+            self._gravar()
+        return maior
+
     def escrever(self, nome: str, valor: datetime | None) -> None:
         self._dados.pop(nome, None)
         if valor is not None:
             self._dados[nome] = valor.isoformat()
+        self._gravar()
+
+    def _gravar(self) -> None:
         novo = self._ficheiro.with_suffix(".novo")
         novo.write_text(json.dumps(self._dados), encoding="utf-8")
         os.replace(novo, self._ficheiro)
@@ -133,10 +143,13 @@ class Copia:
             ligado.touch()
         self._pronto = True
 
-    def _dever_uma_copia(self, desde: datetime) -> None:
+    def _marcar(self, nome: str, desde: datetime) -> None:
         with self._trinco:
-            if self._estado.ler("perda") is None:
-                self._estado.escrever("perda", desde)
+            if self._estado.ler(nome) is None:
+                self._estado.escrever(nome, desde)
+
+    def _dever_uma_copia(self, desde: datetime) -> None:
+        self._marcar("perda", desde)
 
     def bater(self) -> None:
         self._linha = self._bater()
@@ -168,6 +181,10 @@ class Copia:
     def ver_o_destino(self) -> None:
         self._guardado = ler_guardado(self._correr(["--output=json", "info"], PRAZO_DO_SEGMENTO_S))
 
+    def _maior_linha(self, linha: int) -> int:
+        with self._trinco:
+            return self._estado.maior_linha(linha)
+
     def trabalhar(self) -> str | None:
         """Uma coisa em divida de cada vez, e nada antes da hora de repetir. Devolve o que fez."""
         agora = self._agora()
@@ -179,6 +196,17 @@ class Copia:
             perdido.unlink()
             self._registar("segmentos_perdidos", None)
         linha = self._linha
+        if linha is not None:
+            # A mais nova que este servidor ou o destino ja viram. O `info` nao conta as historias, e o estado conta.
+            maior = max(self._maior_linha(linha), int((self._guardado.segmento or "0")[:8], 16))
+            if linha < maior:
+                # Alguem voltou a base antiga depois de a reposta ter comecado a copiar. Um restauro segue a linha mais
+                # nova, que e a outra, e nao traz o que se escreve aqui. Os segmentos continuam a sair: com
+                # `repor.py --linha` traz. Ate la a idade do arquivo cresce, e o alerta toca.
+                self._marcar("abandonada", agora)
+                raise CopiaFalhou(f"a base escreve na linha temporal {linha} e ja houve a {maior} (RB-K08 §3.3)")
+            with self._trinco:
+                self._estado.escrever("abandonada", None)
         if self._guardado.linha is not None and linha is not None and linha != self._guardado.linha:
             # E o que se provou com o servidor antigo nao vale para este.
             self._dever_uma_copia(agora)
@@ -260,10 +288,8 @@ class Copia:
         def idade(quando: datetime | None) -> float:
             return float("inf") if quando is None else max(0.0, (agora - quando).total_seconds())
 
-        perda = self._estado.ler("perda")
-        self._metricas.definir(
-            METRICA_WAL_IDADE, max(idade(self._estado.ler("arquivado")), 0.0 if perda is None else idade(perda))
-        )
+        desde = [self._estado.ler("arquivado"), *(x for n in ("perda", "abandonada") if (x := self._estado.ler(n)))]
+        self._metricas.definir(METRICA_WAL_IDADE, max(map(idade, desde)))
         self._metricas.definir(METRICA_COPIA_IDADE, idade(self._guardado.ultima))
         self._metricas.definir(METRICA_COMPLETA_IDADE, idade(self._guardado.completa))
         self._metricas.definir(METRICA_RESTAURO_IDADE, idade(self._estado.ler("restauro")))
@@ -304,6 +330,18 @@ class Copia:
             parar.wait(BATIDA_S if sabe else VOLTA_S)
 
 
+#: Escreve, e diz a linha temporal. **E fecha o segmento se a base nao fecha nenhum ha 90 s**: depois de arrancar, o
+#: `archive_timeout` so comeca a contar no primeiro `checkpoint`, ate 5 minutos depois (medido num cluster). Com uma
+#: entrega a falhar nao fecha nada: cada segmento preso fica no `pg_wal`.
+_BATIDA = """
+SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8),
+       CASE WHEN coalesce(last_archived_time, '-infinity') < now() - interval '90 s'
+             AND coalesce(last_failed_time, '-infinity') <= coalesce(last_archived_time, '-infinity')
+            THEN pg_switch_wal() END
+  FROM pg_current_xact_id(), pg_stat_archiver
+"""
+
+
 def batida(ambiente: Mapping[str, str], base: str) -> Callable[[], int]:
     """Uma transaccao vazia. Devolve a linha temporal em que a base escreve."""
 
@@ -311,9 +349,9 @@ def batida(ambiente: Mapping[str, str], base: str) -> Callable[[], int]:
         return int(executar(
             "batida",
             ["psql", "-X", "-q", "-A", "-t", "-U", "kamba_copia", "-d", base,
-             "-c", "SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8) FROM pg_current_xact_id()"],
+             "-c", _BATIDA],
             {**ambiente, "PGCONNECT_TIMEOUT": "10"}, 30,
-        ), 16)
+        ).split("|")[0], 16)
 
     return bater
 

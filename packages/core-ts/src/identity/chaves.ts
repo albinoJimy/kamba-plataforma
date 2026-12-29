@@ -186,6 +186,8 @@ export interface KeyProvider {
   getLookupKey(kid: string): Promise<Uint8Array>;
   /** A chave da época `YYYYMM`. */
   getEpochKey(epoca: string): Promise<Uint8Array>;
+  /** O `kid` da KEK com que se embrulha agora. */
+  kidDaKek(): Promise<string>;
   /**
    * Embrulha uma DEK com a KEK actual.
    *
@@ -331,6 +333,12 @@ export class SecretsKeyProvider implements KeyProvider {
       throw erro;
     }
     return descodificarChave(ref, valor);
+  }
+
+  async kidDaKek(): Promise<string> {
+    const [actual] = await this.#anel(REF_KEK);
+    if (actual === undefined) throw new ChaveMalFormadaError(REF_KEK, "anel vazio");
+    return actual.kid;
   }
 
   async wrapDek(dek: Uint8Array, contexto: Uint8Array): Promise<DekEmbrulhada> {

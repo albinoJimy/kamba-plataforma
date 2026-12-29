@@ -140,12 +140,13 @@ class TestSondaHttp(unittest.TestCase):
     SERVICOS = fonte.ler(RAIZ)
 
     def test_os_do_no_medido(self):
-        """Os nossos que responderam 200 ao GET no IP do Pod (medido no no a 2026-12-22); os de terceiros ficam com o exec."""
+        """Os nossos que responderam 200 ao GET no IP do Pod (medido no no a 2026-12-22); dos de terceiros, so o litellm (KAM-567)."""
         com_http = {n: s.sonda_http for n, s in self.SERVICOS.items() if s.sonda_http}
         self.assertEqual(com_http["agr"], ("/healthz", 8000))
         self.assertEqual(com_http["onboarding-provisionamento"], ("/healthz", 3015))
         self.assertEqual(com_http["worker-canal-ponte-agr"], ("/healthz", 3194))
-        self.assertEqual(len(com_http), 22)  # KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404, o `gwy-canais` do KAM-515 e o `alertas-sms` do KAM-527
+        self.assertEqual(len(com_http), 23)  # KAM-567: o `litellm`; KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404, o `gwy-canais` do KAM-515 e o `alertas-sms` do KAM-527
+        self.assertEqual(com_http["litellm"], ("/health/liveliness", 4000))
         # Presos ao 127.0.0.1, ou sem GET: ficam com o `exec`.
         for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):
             self.assertIsNone(self.SERVICOS[nome].sonda_http, nome)

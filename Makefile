@@ -758,7 +758,7 @@ obs-promtool:
 	@# `kamba-manutencao.yml` nao estava sob ensaio nenhum: po-lo a `vector(1)`
 	@# isentava toda a indisponibilidade nocturna e os outros ensaios ficavam
 	@# verdes. Medido pela revisao adversarial do KAM-082.
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml /w/infra/compose/prometheus/regras/testes/kamba_particoes_test.yml
 
 ## compose-prod-egress: egress default-deny com dez destinos reais (KAM-076)
 compose-prod-egress:
@@ -1366,6 +1366,8 @@ ci-9:
 	    exit 1; \
 	  fi; \
 	  echo "    canario fora da area: $$achados achados (prova de que o scanner morde)"
+	@# Cada segredo do inventario diz como se troca (KAM-577): le nomes, nunca valores.
+	@cd tools && $(PYTHON) -m secrets_inventory --root .. procedimentos
 
 ## ci-11: gate 11 — SCA (OSV), licencas e SBOM
 ci-11: ci-waivers
