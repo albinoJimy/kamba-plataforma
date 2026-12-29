@@ -1,6 +1,7 @@
 # Runbook — uma pessoa decide se uma loja fica limitada
 
-**Esboço** (KAM-529). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro **não foi ensaiado em `staging`**.
+**Esboço** (KAM-529). Os comandos correm nos testes contra um PostgreSQL real. Em `staging` ensaiou-se a 2026-12-29 o recurso de uma limitação automática,
+aceite com `nao-limitar` (o lote aplicou-o cerca de dez minutos depois); `limitar` e as vendas por marcar **não foram ensaiados em `staging`**.
 
 | Campo | Valor |
 |---|---|
