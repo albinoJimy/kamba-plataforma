@@ -671,6 +671,99 @@ def _traz(origem: str, ficheiros: set[str]) -> bool:
     return any(caminho == PurePosixPath(f) or caminho in PurePosixPath(f).parents for f in ficheiros)
 
 
+# --------------------------------------------- a porta da Internet (KAM-581)
+
+INSTALACAO = "infra/k3s/instalacao/manifestos"
+ESPACO_DA_ENTRADA = "kamba-entrada"
+#: Quem o Traefik e para a API: a conta dele, e os grupos em que ela entra sem ninguem a nomear.
+_CONTA_DO_TRAEFIK = ("kube-system", "traefik")
+_GRUPOS_DO_TRAEFIK = {"system:serviceaccounts", "system:serviceaccounts:kube-system", "system:authenticated"}
+#: O que a conta le em todo o cluster. Nada disto tem um valor.
+_LE_NO_CLUSTER = {"nodes", "ingressclasses"}
+
+
+def _simples(documento: arvore_yaml.Documento, no: arvore_yaml.No) -> object:
+    no = documento.resolver(no)
+    if no.e_lista():
+        return [_simples(documento, x) for x in no.filhos]
+    if no.filhos:
+        return {k: _simples(documento, v) for k, v in documento.mapa(no).items()}
+    texto = no.texto()
+    if texto.startswith("["):
+        return [x.strip().strip("\"'") for x in texto.strip("[]").split(",") if x.strip()]
+    return texto
+
+
+def instalados(raiz: Path) -> Objectos:
+    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, e a conta do `puxar`."""
+    objectos: Objectos = {}
+    for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), raiz / "infra/k3s/release/puxar.yaml"]:
+        documento = arvore_yaml.ler(ficheiro.read_text(encoding="utf-8"))
+        lido = _simples(documento, documento.raiz)
+        lista = lido.get("items") if isinstance(lido, dict) and lido.get("kind") == "List" else [lido]
+        if not isinstance(lista, list) or not all(isinstance(o, dict) and "kind" in o and "metadata" in o for o in lista):
+            raise FormaDesconhecida(f"{ficheiro.name}: nao se leem os objectos")
+        objectos[ficheiro.name] = lista
+    return objectos
+
+
+def porta_da_internet(ficheiros: Objectos) -> list[str]:
+    """O Traefik so le Secrets no espaco da entrada, e esse espaco nao tem nada da pilha (KAM-581).
+
+    Quem tomasse o processo exposto a Internet lia o que a conta dele le. Segue-se cada ligacao de papeis que o
+    apanhe, pelo nome ou por um grupo, e nao so a que se chama `kamba-traefik`.
+    """
+    achados: list[str] = []
+    objectos = [o for lista in ficheiros.values() for o in lista]
+    papeis = {(o["kind"], o["metadata"].get("namespace", ""), o["metadata"]["name"]): o.get("rules") or []
+              for o in objectos if o["kind"] in ("Role", "ClusterRole")}
+
+    def apanha(sujeito: dict) -> bool:
+        if sujeito.get("kind") == "Group":
+            return sujeito.get("name") in _GRUPOS_DO_TRAEFIK
+        return sujeito.get("name") == ":".join(("system:serviceaccount", *_CONTA_DO_TRAEFIK)) or (
+            sujeito.get("namespace"), sujeito.get("name")) == _CONTA_DO_TRAEFIK
+
+    ligado = False
+    for o in objectos:
+        if o["kind"] not in ("RoleBinding", "ClusterRoleBinding") or not any(apanha(s) for s in o.get("subjects") or []):
+            continue
+        nome, espaco = o["metadata"]["name"], o["metadata"].get("namespace", "")
+        papel = o["roleRef"]
+        chave = (papel["kind"], espaco if papel["kind"] == "Role" else "", papel["name"])
+        if chave not in papeis:
+            achados.append(f"traefik: a ligacao `{nome}` da-lhe o papel `{papel['name']}`, que nao esta aqui")
+            continue
+        recursos = {r for regra in papeis[chave] for r in regra.get("resources") or ["*"]}
+        verbos = {v for regra in papeis[chave] for v in regra.get("verbs") or ["*"]}
+        if o["kind"] == "ClusterRoleBinding":
+            achados += [f"traefik: le `{r}` em todo o cluster" for r in sorted(recursos - _LE_NO_CLUSTER)]
+        elif espaco != ESPACO_DA_ENTRADA:
+            achados.append(f"traefik: tem um papel em `{espaco}`; so o pode ter em `{ESPACO_DA_ENTRADA}`")
+        else:
+            ligado = True
+        if verbos - {"get", "list", "watch", "update"} or ("update" in verbos and any(
+            "update" in r["verbs"] and set(r["resources"]) != {"ingresses/status"} for r in papeis[chave]
+        )):
+            achados.append(f"traefik: o papel `{papel['name']}` escreve no cluster")
+    if not ligado:
+        achados.append(f"traefik: sem papel em `{ESPACO_DA_ENTRADA}`")
+
+    for o in objectos:
+        if o["metadata"].get("namespace") == ESPACO_DA_ENTRADA and o["kind"] in ("Deployment", "Secret", "ConfigMap", "Pod"):
+            achados.append(f"{ESPACO_DA_ENTRADA}: {o['kind']}/{o['metadata']['name']} nao e da entrada")
+        if o["kind"] == "Deployment" and o["spec"]["template"]["spec"].get("serviceAccountName") == _CONTA_DO_TRAEFIK[1]:
+            modelo = o["spec"]["template"]["spec"]
+            olha = [a.partition("=")[2] for c in modelo["containers"] for a in c.get("args", ())
+                    if a.startswith("--providers.kubernetesingress.namespaces")]
+            if olha != [ESPACO_DA_ENTRADA]:
+                achados.append(f"traefik: olha para {olha or 'todos os espacos'}, e nao so para `{ESPACO_DA_ENTRADA}`")
+    # O k3s apaga do cluster o que sai de um ficheiro que ja aplicou, mesmo que passe para outro. Visto no ensaio.
+    if "kamba-@AMBIENTE@" not in {o["metadata"]["name"] for o in ficheiros.get("entrada.yaml", ()) if o["kind"] == "Namespace"}:
+        achados.append("entrada.yaml: o espaco da pilha saiu daqui, e o k3s apagava-o do cluster com tudo o que tem")
+    return achados
+
+
 # ----------------------------------------------------------------- o todo
 
 
@@ -711,7 +804,7 @@ def varrer_ambiente(raiz: Path, amb: Ambiente) -> list[str]:
 
 
 def varrer(raiz: Path) -> list[str]:
-    achados = varrer_ambiente(raiz, STAGING)
+    achados = varrer_ambiente(raiz, STAGING) + porta_da_internet(instalados(raiz))
     achados += [f"{a.nome}: {x}" for a in AMBIENTES if a is not STAGING for x in varrer_ambiente(raiz, a)]
     prod = (raiz / fonte.PROD).read_text(encoding="utf-8")
     return achados + [f"prod refere staging: {x}" for x in refere(prod, proprios(raiz))]

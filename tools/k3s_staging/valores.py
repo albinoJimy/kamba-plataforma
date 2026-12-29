@@ -444,11 +444,14 @@ GERAR = {
 
 def do_no(como):
     if como == "entrada":
-        lida = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "ingress", "entrada",
-                       "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
-        if lida.returncode != 0:
-            sair(1, "a entrada nao se leu")
-        nome = lida.stdout.strip()
+        # O Service da instalacao de hoje, e o Ingress da de antes do KAM-581 (os dois pedidos do `aplicar`).
+        for pedido in ESPEC["nome_publico"]:
+            lida = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], *pedido)
+            if lida.returncode != 0:
+                sair(1, "a entrada nao se leu")
+            nome = lida.stdout.strip()
+            if nome:
+                break
         return "https://" + nome if nome else ""
     return ESPEC["dados"].get(como, "")
 
@@ -585,6 +588,7 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "segredo": SEGREDO,
         "nomes_cm": NOMES,
         "espaco": gerar.espaco(),
+        "nome_publico": [list(aplicar.LER_O_NOME), list(aplicar.LER_O_NOME_ANTIGO)],
         "dados": dict(dados),
         "so": sorted(set(so)),
         "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},

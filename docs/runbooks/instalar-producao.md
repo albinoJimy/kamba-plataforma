@@ -36,7 +36,7 @@ Entra quem tem as duas coisas: uma sessão SSH no servidor e o *kubeconfig* de a
 
 | Quem | O que pode | O que isso quer dizer |
 |---|---|---|
-| O Traefik, que é a porta da Internet | Ler **todos** os Secrets do `kamba-prod`, por causa do certificado | Quem o tomasse lia as chaves todas. **Fecha-se antes de dados verdadeiros**: o certificado num espaço só da entrada (§6) |
+| O Traefik, que é a porta da Internet | Ler os Secrets do `kamba-entrada`, que só tem o certificado do domínio (KAM-581) | Quem o tomasse ficava com o certificado, e com o que passa por ele. As chaves da pilha não as lê |
 | O cert-manager | Ler e escrever Secrets em todo o cluster | O mesmo |
 | O que cria os volumes (`local-path-provisioner`) | Criar Pods que montam pastas do servidor | Vale tanto como `root` |
 | O resolvedor de nomes | Ler nomes de serviços | Nada de secreto |
@@ -134,8 +134,6 @@ KAM-577.
 - As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
 - A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
 - Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
-- **O Traefik lê todos os segredos** (§1). Separar o certificado dos outros é trabalho por fazer, e vem antes de dados
-  verdadeiros.
 - **Ninguém avisa se a criação das partições dos meses seguintes falhar.** Cada instalação cria-as outra vez, com dois meses de
   avanço.
 - As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro.
@@ -145,3 +143,4 @@ KAM-577.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Primeira versão, ensaiada num cluster descartável (KAM-574) | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | Dezembro 2026 | O Traefik deixa de ler os Secrets da pilha (KAM-581) | Equipa KAMBÁ (redigido por agente) |

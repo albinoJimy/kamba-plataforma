@@ -176,9 +176,11 @@ while read -r local; do
   fi
 done < <(ss -Htnp state established | awk '/sshd/ {print $3}' | sort -u)
 M=/var/lib/rancher/k3s/server/manifests
-if [ -e $M/kamba-rota.yaml ] && [ -z "$(c KAMBA_DOMINIO)" ]; then
-  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o Ingress entrada do kamba-$AMBIENTE, e corre outra vez" 2
-fi
+for rota in "kamba-rota.yaml kamba-$AMBIENTE" "kamba-rota-publica.yaml kamba-entrada"; do
+  if [ -e "$M/${rota% *}" ] && [ -z "$(c KAMBA_DOMINIO)" ]; then
+    falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/${rota% *} e o Ingress entrada do ${rota#* }, e corre outra vez" 2
+  fi
+done
 
 # --- Os artefactos ----------------------------------------------------------
 
@@ -412,7 +414,9 @@ if [ "$PAPEL" = primeiro ]; then
   publicar ambiente.yaml
   publicar discos.yaml
   publicar registo.yaml
-  publicar entrada.yaml
+  publicar espaco-da-entrada.yaml
+  # Com a rota antiga ainda la, o Traefik so muda de espaco no fim (`passar_a_entrada`).
+  [ -e $M/kamba-rota.yaml ] || publicar entrada.yaml
   # O cert-manager e o manifesto da versao, fixado por soma, com cada imagem trocada pelo
   # digest do `imagens-do-cert-manager.yaml`. Uma imagem que fique por etiqueta recusa.
   cert_manager() {
@@ -435,7 +439,7 @@ if [ "$PAPEL" = primeiro ]; then
       escrever "$M/kamba-acme-conta.yaml" 600 < <(conta) || true
     fi
     publicar emissor.yaml
-    publicar rota.yaml
+    [ -e $M/kamba-rota.yaml ] || publicar rota-publica.yaml
   fi
 fi
 
@@ -479,4 +483,65 @@ if [ -e $REGISTO ]; then
   fi
   rm -f $REGISTO
 fi
+
+# --- A passagem da entrada ao espaco dela (KAM-581) --------------------------
+#
+# So num servidor instalado antes: a rota e o certificado viviam no espaco da pilha, e o
+# Traefik lia la todos os Secrets. O certificado em uso copia-se primeiro, para o emissor
+# o adoptar em vez de pedir outro; a rota nova fica pronta com a antiga a servir; so depois
+# o Traefik muda, e so com ele a servir sai a rota antiga. Falhada a meio, corre-se outra
+# vez. O Secret antigo fica: e com ele que a versao anterior deste guiao volta atras.
+
+kc() { k3s kubectl "$@"; }
+aguardar() { # <segundos> <o que> <comando...>
+  local fim=$((SECONDS + $1)) o_que=$2
+  shift 2
+  until "$@" > /dev/null 2>&1; do
+    [ $SECONDS -lt $fim ] || falhar "a entrada ficou a meio da passagem: $o_que. A rota antiga nao se apagou; corre outra vez, ou a versao anterior deste guiao para voltar atras"
+    sleep 1
+  done
+}
+# O certificado do Secret novo e o que responde ao nome publico, neste servidor.
+impressao() { openssl x509 -noout -fingerprint -sha256 2> /dev/null; }
+serve_o_novo() {
+  local nosso servido
+  nosso=$(kc -n kamba-entrada get secret entrada-tls -o 'jsonpath={.data.tls\.crt}' | base64 -d | impressao)
+  servido=$(openssl s_client -connect "$(c KAMBA_IP_PRIVADO):$(c KAMBA_PORTA_DA_ENTRADA)" -servername "$(c KAMBA_DOMINIO)" \
+    < /dev/null 2> /dev/null | impressao)
+  [ -n "$nosso" ] && [ "$nosso" = "$servido" ]
+}
+traefik_no_novo() {
+  [[ "$(kc -n kube-system get deploy/traefik -o 'jsonpath={.spec.template.spec.containers[0].args}')" == *namespaces=kamba-entrada* ]] \
+    && kc -n kube-system rollout status deploy/traefik --timeout=5s
+}
+certificado_pronto() {
+  [ "$(kc -n kamba-entrada get certificate entrada-tls -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}')" = True ]
+}
+passar_a_entrada() {
+  local antigo=kamba-$AMBIENTE
+  aguardar 90 "o espaco kamba-entrada nao apareceu" kc get namespace kamba-entrada
+  if ! kc -n kamba-entrada get secret entrada-tls > /dev/null 2>&1 && kc -n "$antigo" get secret entrada-tls > /dev/null 2>&1; then
+    # O valor passa de um comando ao outro, e nao toca no disco nem num argumento.
+    kc -n "$antigo" get secret entrada-tls -o go-template='{"apiVersion":"v1","kind":"Secret","type":{{printf "%q" .type}},"metadata":{"name":"entrada-tls","namespace":"kamba-entrada","annotations":{ {{- $v := "" -}}{{range $k, $x := .metadata.annotations}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}} }},"data":{ {{- $v := "" -}}{{range $k, $x := .data}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}} }}' \
+      | kc create -f - > /dev/null || falhar "o certificado em uso nao se copiou; a rota antiga continua a servir"
+    mudou "certificado em uso copiado para o kamba-entrada"
+  fi
+  publicar rota-publica.yaml
+  # Sem certificado a copiar, so o Traefik ja mudado leva o desafio ao emissor.
+  if kc -n kamba-entrada get secret entrada-tls > /dev/null 2>&1; then
+    aguardar 300 "o emissor nao adoptou o certificado copiado" certificado_pronto
+  fi
+  publicar entrada.yaml
+  aguardar 180 "o Traefik nao ficou pronto" traefik_no_novo
+  aguardar 300 "o certificado nao ficou pronto" certificado_pronto
+  aguardar 60 "o dominio nao responde com o certificado do kamba-entrada" serve_o_novo
+  rm -f $M/kamba-rota.yaml
+  kc -n "$antigo" delete ingress entrada --ignore-not-found > /dev/null
+  # O k3s nao volta a aplicar um ficheiro cuja soma ja viu: sem isto, a versao anterior
+  # deste guiao nao repunha a rota.
+  kc -n kube-system patch addon kamba-rota --type merge -p '{"spec":{"checksum":""}}' > /dev/null
+  mudou "a entrada passou ao espaco kamba-entrada"
+}
+if [ -e $M/kamba-rota.yaml ]; then passar_a_entrada; fi
+
 echo "pronto: no do papel $PAPEL; mudancas=$MUDANCAS"
