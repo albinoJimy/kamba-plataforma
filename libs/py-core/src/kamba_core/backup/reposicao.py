@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .repositorio import CopiaFalhou, Correr, executar, ler_guardado
@@ -134,6 +134,13 @@ def _exigir_o_fim(pasta: Path, segmento: str | None, registo: str) -> None:
             raise CopiaFalhou(f"a recuperacao parou antes do ultimo segmento guardado ({segmento})", registo)
 
 
+def _por_de_lado(pasta: Path) -> None:
+    """Muda o nome a base que la esta, e nao apaga nada: se afinal era precisa, volta-se atras com outro `mv`."""
+    if (pasta / "postmaster.pid").exists():
+        raise CopiaFalhou("a base que la esta ainda corre, ou nao fechou em condicoes: nao se lhe mexe")
+    pasta.rename(pasta.with_name(f"{pasta.name}.antes-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"))
+
+
 def repor(
     pasta: Path,
     *,
@@ -141,14 +148,21 @@ def repor(
     ambiente: Mapping[str, str],
     ate: datetime | None = None,
     conferir: Callable[[], dict[str, int]] | None = None,
+    por_de_lado: bool = False,
 ) -> Reposta:
     """Repoe em `pasta`, que tem de estar vazia. `conferir` corre com o servidor de pe.
+
+    Com `por_de_lado`, a base que la estiver fica ao lado com outro nome, depois de se saber que ha copia para repor.
 
     Sem `ate`, tem de chegar ao ultimo segmento que o destino tinha no comeco. Se nao chega falha, e a base fica
     na pasta: quem decide se a quer assim e uma pessoa.
     """
     if pasta.exists() and any(pasta.iterdir()):
-        raise CopiaFalhou("a pasta nao esta vazia: nao se escreve por cima de uma base")
+        if not por_de_lado:
+            raise CopiaFalhou("a pasta nao esta vazia: nao se escreve por cima de uma base (--por-de-lado guarda-a ao lado)")
+        if ler_guardado(correr(["--output=json", "info"], 120)).ultima is None:
+            raise CopiaFalhou("o destino nao tem nenhuma copia: a base que la esta fica onde estava")
+        _por_de_lado(pasta)
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(pasta, 0o700)
     segmento = None if ate is not None else ler_guardado(correr(["--output=json", "info"], 120)).segmento

@@ -441,6 +441,33 @@ class TestRepor(unittest.TestCase):
         self.assertEqual((r.ate, r.linhas), ("2026-12-27 03:00:00+00", {"a.b": 1}))
         self.assertEqual((self.pasta / "postgresql.auto.conf").read_text(), "work_mem = '4MB'\n")
 
+    def _com_uma_base(self) -> None:
+        self.pasta.mkdir()
+        (self.pasta / "PG_VERSION").write_text("18")
+
+    def _ao_lado(self) -> list[Path]:
+        return [p for p in self.pasta.parent.glob("base.antes-*") if (p / "PG_VERSION").exists()]
+
+    def test_a_base_que_la_estava_fica_ao_lado(self) -> None:
+        """Num servidor novo, a instalacao cria uma base vazia antes de se repor a verdadeira."""
+        self._com_uma_base()
+        self._repor(por_de_lado=True)
+        self.assertEqual(len(self._ao_lado()), 1)
+        self.assertFalse((self.pasta / "PG_VERSION").exists())
+
+    def test_uma_base_que_corre_ou_sem_copia_no_destino_fica_onde_esta(self) -> None:
+        self._com_uma_base()
+        (self.pasta / "postmaster.pid").touch()
+        with self.assertRaisesRegex(CopiaFalhou, "ainda corre"):
+            self._repor(por_de_lado=True)
+        (self.pasta / "postmaster.pid").unlink()
+        with self.assertRaisesRegex(CopiaFalhou, "nenhuma copia"), mock.patch.object(
+            reposicao, "ler_guardado", return_value=Guardado()
+        ):
+            self._repor(por_de_lado=True)
+        self.assertTrue((self.pasta / "PG_VERSION").exists())
+        self.assertEqual(self._ao_lado(), [])
+
     def test_parar_antes_do_ultimo_segmento_falha(self) -> None:
         # O ultimo e o 5: parar no comeco dele, ou numa linha temporal anterior, e nao o ter lido.
         for historia in ("1\t0/5000000\tx\n", "1\t0/3000100\tx\n"):

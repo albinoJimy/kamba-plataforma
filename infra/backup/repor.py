@@ -1,6 +1,6 @@
 """Repoe a base noutro servidor, a partir da copia (KAM-575). O procedimento e o RB-K08.
 
-    python repor.py --para <pasta vazia> [--ate T] [--destino-em T]
+    python repor.py --para <pasta vazia> [--ate T] [--destino-em T] [--por-de-lado]
     python repor.py --ver       o que o destino guarda, e se o que a base fecha agora la chega
 
 Corre na imagem do `copia-base`, com as mesmas variaveis e a credencial de leitura. Repoe, recupera ate ao ultimo
@@ -39,6 +39,10 @@ def main(argumentos: list[str] | None = None) -> int:
     a.add_argument(
         "--destino-em", type=_hora, help="ler o destino como estava nessa hora: se alguem la apagou ou estragou copias"
     )
+    a.add_argument(
+        "--por-de-lado", action="store_true",
+        help="se a pasta ja tem uma base (a que a instalacao criou), guarda-a ao lado com outro nome",
+    )
     op = a.parse_args(argumentos)
     fonte = os.environ
     try:
@@ -61,7 +65,8 @@ def main(argumentos: list[str] | None = None) -> int:
             print("check: um segmento fechado agora chegou ao destino")
             return 0
         reposta = repor(
-            op.para, correr=corredor(ambiente), ambiente=ambiente, ate=op.ate, conferir=conferente(fonte, ambiente)
+            op.para, correr=corredor(ambiente), ambiente=ambiente, ate=op.ate, conferir=conferente(fonte, ambiente),
+            por_de_lado=op.por_de_lado,
         )
     except CopiaFalhou as exc:
         print(f"{exc.texto}\nNAO {'CHEGOU' if op.ver else 'REPOS'}: {exc}", file=sys.stderr)
