@@ -278,9 +278,30 @@ describe("a escolha do fornecedor", () => {
     }
   });
 
-  it("em `prod` recusa, mesmo com tudo declarado, e um fornecedor desconhecido também", async () => {
+  it("em `prod` sem escolha recusa, e `desligado` recusa cada envio sem dizer enviado", async () => {
     const tudo = { ...ENV, KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
-    await assert.rejects(escolher(tudo, dePapel(), "prod"), { name: "SemFornecedorDeSmsError" });
+    for (const envio of ["", "sim", "LIGADO", "falso"]) {
+      await assert.rejects(escolher({ ...tudo, KAMBA_SMS_ENVIO: envio }, dePapel(), "prod"), { name: "EnvioDeSmsPorEscolherError" });
+    }
+    const f = dePapel();
+    const sms = await escolher({ ...tudo, KAMBA_SMS_ENVIO: "desligado" }, f, "prod");
+    await assert.rejects(mandar(sms), { name: "SmsError" });
+    assert.equal(f.recebidos.length, 0);
+  });
+
+  it("em `prod` ligado manda a todos pela Kassala, e sem a chave, a autorização ou o fornecedor recusa", async () => {
+    const ligado = { ...ENV, KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado", KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" };
+    const f = dePapel();
+    const sms = await escolher(ligado, f, "prod");
+    // O segundo número não está na lista: em `prod` não há parte nenhuma que vá para o falso.
+    for (const r of [await mandar(sms), await mandar(sms, "aviso-0002", OUTRO)]) assert.doesNotMatch(r.id, /^fake-/);
+    assert.equal(f.recebidos.length, 2);
+    await assert.rejects(escolher({ ...ligado, KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: "" }, dePapel(), "prod"), { name: "EnvioDeSmsPorEscolherError" });
+    await assert.rejects(escolher({ ...ligado, KAMBA_SMS_SUBPROCESSADOR_ESTADO: "" }, dePapel(), "prod"));
+    await assert.rejects(escolher({ ...ligado, KAMBA_SMS_PROVIDER: "" }, dePapel(), "prod"));
+  });
+
+  it("um fornecedor desconhecido recusa", async () => {
     await assert.rejects(escolher({ ...ENV, KAMBA_SMS_PROVIDER: "outro" }), { name: "SemFornecedorDeSmsError" });
   });
 });

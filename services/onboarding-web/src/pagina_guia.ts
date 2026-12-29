@@ -291,6 +291,7 @@ const GUIAO_DA_RETOMA = `
   }
   document.getElementById('enviar').addEventListener('click',function(){
     post('/api/es/retoma',{r:r}).then(function(x){
+      if(x.estado===503){caixa.textContent='Agora não conseguimos enviar códigos por SMS. Tente mais tarde, ou fale com a KAMBÁ.';return;}
       if(x.estado!==200){caixa.textContent='Esta ligação já não serve. Peça uma nova ao apoio.';return;}
       referencia=x.corpo.referencia;document.getElementById('codigo').hidden=false;
     });

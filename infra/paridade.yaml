@@ -204,6 +204,17 @@ diferencas:
     credor: KAM-564
   - eixo: variavel
     nomes:
+      - "onboarding-lote:KAMBA_APAGAR_A_PEDIDO"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    estado: em_falta
+    razao: >-
+      KAM-576: aplicar aos seis sítios o pedido de apagamento de um cliente. Ligada só em `staging`: apagar não se
+      desfaz. Faltam o fornecedor da cópia (KAM-575) e a ordem do fundador para produção.
+    credor: KAM-576
+  - eixo: variavel
+    nomes:
       - "onboarding-lote:KAMBA_PROVISIONAMENTO"
     difere: valor diferente
     staging: "ligado"
@@ -646,6 +657,16 @@ diferencas:
     credor: KAM-434
   - eixo: variavel
     nomes:
+      - "onboarding-web:KAMBA_SMS_ENVIO"
+      - "onboarding-lote:KAMBA_SMS_ENVIO"
+    difere: só em produção
+    estado: aceite
+    razao: >-
+      KAM-574: em produção o envio de SMS escolhe-se, e sem escolha o processo não arranca. Fica `desligado` até
+      à ordem do fundador. Em `staging` quem decide é o `KAMBA_SMS_PROVIDER` com a lista de números autorizados.
+    credor: KAM-574
+  - eixo: variavel
+    nomes:
       - "onboarding-web:KAMBA_AVISOS_POR_SMS"
       - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO"
       - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR"
@@ -752,8 +773,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
-      `kamba_identity`. Hoje não muda nada: o `onboarding-web` recusa arrancar em produção sem agregador
-      de SMS (KAM-116).
+      `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
+      pede um código.
     credor: KAM-217
   - eixo: variavel
     nomes:
@@ -868,13 +889,12 @@ diferencas:
   - eixo: job
     nomes:
       - "retencao-e-purga"
-      - "particoes-dos-meses-seguintes"
     difere: só em staging
     estado: em_falta
     razao: >-
       O manifesto de produção descreve-o parado (`suspend: true`): apaga dados por prazos que ainda são
       proposta, e o fundador autorizou-o só para os dados sintéticos de `staging` (2026-12-02). As partições dos
-      meses seguintes criam-se dentro dele, e por isso liga-se antes de haver dados reais.
+      meses seguintes criam-se à parte, nos dois lados (KAM-574). Liga-se antes de haver dados reais.
     credor: KAM-071
   - eixo: job
     nomes:

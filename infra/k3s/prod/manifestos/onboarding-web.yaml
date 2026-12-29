@@ -71,6 +71,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "prod"
+                - name: "KAMBA_SMS_ENVIO"
+                  value: "desligado"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"

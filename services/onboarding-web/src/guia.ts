@@ -283,6 +283,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
     }
     const telefone = await opcoes.registo.telefoneDoCaso(id);
     if (telefone === null) return c.json({ erro: "token" }, 403);
+    if (!opcoes.otp.disponivel) return c.json({ erro: "sem_codigos" }, 503);
     const envio = await opcoes.otp.enviar(id, telefone);
     if (!envio.enviado) return c.json({ erro: "limite" }, 429);
     return c.json({ referencia: cunharReferencia("ticket", id, chave, relogio) }, 200);

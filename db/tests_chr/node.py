@@ -82,12 +82,21 @@ def _raiz_dos_modulos() -> Path:
     return Path(os.environ.get(VARIAVEL_DOS_MODULOS) or RAIZ)
 
 
+#: As pastas de `node_modules` a ligar quando os modulos vivem noutra raiz. A do `onboarding-web`
+#: serve o `dono.bd.test.ts`, que importa a sessao e as revogacoes do painel pelo `src` dele.
+PASTAS_DE_MODULOS = (
+    "node_modules",
+    "packages/core-ts/node_modules",
+    "services/onboarding-web/node_modules",
+)
+
+
 def _ligar_modulos() -> None:
     """Com `node` no `PATH` e os modulos noutra raiz, liga-os por atalho simbolico."""
     origem = _raiz_dos_modulos()
     if origem == RAIZ:
         return
-    for relativo in ("node_modules", "packages/core-ts/node_modules"):
+    for relativo in PASTAS_DE_MODULOS:
         destino = RAIZ / relativo
         if not destino.exists():
             destino.symlink_to(origem / relativo, target_is_directory=True)
@@ -127,7 +136,7 @@ def correr(argumentos: list[str], saida: Path) -> subprocess.CompletedProcess:
     ]
     modulos = _raiz_dos_modulos()
     if modulos != RAIZ:
-        for relativo in ("node_modules", "packages/core-ts/node_modules"):
+        for relativo in PASTAS_DE_MODULOS:
             (RAIZ / relativo).mkdir(parents=True, exist_ok=True)
             comando += ["--volume", f"{modulos / relativo}:/repo/{relativo}:ro"]
     for nome in (*VARIAVEIS, "KAMBA_DB_HOST", "KAMBA_DB_PORT"):

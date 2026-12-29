@@ -65,11 +65,13 @@ import {
   INTERVALO_DAS_24H_MS,
   voltaDasPassagensDoLote,
   voltaDosModos,
+  exigirEnvioDeSms,
   smsAoDono,
   voltaDoSms,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
@@ -92,6 +94,7 @@ const log = instalar(SERVICE);
 
 async function principal(): Promise<void> {
   const config = lerConfiguracao(process.env);
+  await exigirEnvioDeSms(config.ambiente, process.env);
   const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
   const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
   // Uma ligação que a base corta (um reinício, o
@@ -364,6 +367,24 @@ async function principal(): Promise<void> {
     const pararConversas = setInterval(purgarConversas, INTERVALO_DA_PURGA_DO_CHATWOOT_MS);
     pararConversas.unref();
     purgarConversas();
+    // KAM-576: os pedidos de apagamento dos clientes. Uma volta de cada vez; desligada por omissão, e então só os conta.
+    const apagamentos = await portasDosApagamentos({
+      lote,
+      app,
+      identidades: identidades as never,
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }),
+      ambiente: config.ambiente,
+      env: process.env,
+      log,
+    });
+    let apagamentosEmCurso: Promise<void> | null = null;
+    const aplicarApagamentos = (): void => {
+      apagamentosEmCurso ??= APAGAMENTOS.volta(apagamentos, lote, log).finally(() => (apagamentosEmCurso = null));
+    };
+    const pararApagamentos = setInterval(aplicarApagamentos, INTERVALO_DOS_APAGAMENTOS_MS);
+    pararApagamentos.unref();
+    aplicarApagamentos();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -433,6 +454,7 @@ async function principal(): Promise<void> {
     clearInterval(pararSms);
     clearInterval(pararSemDono);
     clearInterval(pararConversas);
+    clearInterval(pararApagamentos);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

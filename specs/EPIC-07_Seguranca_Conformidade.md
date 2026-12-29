@@ -924,6 +924,10 @@ Implementar o fluxo de pedido do titular pelo mesmo canal (identificação por B
 
 ### Verificação dos Critérios de Aceitação
 
+> **2026-12-29, KAM-576:** os seis sítios já apagam e o pedido fecha pelo *ledger*. A prova dos critérios 3 a 6, 8 e 9
+> está em `../docs/evidencia/KAM-576.md` §4 e §5; o 2 (a cópia para o cliente) ainda não. As caixas ficam como estão até à
+> medição em `staging` (§6 da mesma evidência), e a letra do 4 não se cumpre (§9).
+
 **9 critérios; 1 marcado, 6 parciais, 2 vazios. 6 caixas de DoD; 2 marcadas, 4
 por satisfazer.** Era «2 marcados» antes da revisão adversarial: o critério 7 voltou
 a **parcial**, porque a rectificação que ele pede não podia correr — ver o achado 2
@@ -1316,6 +1320,9 @@ Implementar o registo de classes de retenção como configuração versionada, o
 - [ ] Migração reversível; prazos documentados como propostas; itens CGT e D7 com critério de saída.
 
 ### Verificação dos Critérios de Aceitação
+
+> **2026-12-29, KAM-576:** o `erasure_ledger` do critério 7 passou a ter quem o escreva, e um apagamento repete-se depois
+> de um restauro (`../docs/evidencia/KAM-576.md` §4). A caixa fica como está.
 
 **9 critérios; 4 marcados, 4 parciais, 1 vazio. 6 caixas de DoD; 2 marcadas, 4
 por satisfazer.** Medido no ramo `feature/KAM-071-retencao-e-purga`, sobre a

@@ -882,6 +882,7 @@ describe("KAM-551 — a página da troca", () => {
     for (const [id, erro, texto] of [
       ["pedir", "campo", /telemóvel de Angola/],
       ["pedir", "limite", /Espere um minuto/],
+      ["pedir", "indisponivel", /não conseguimos enviar códigos/],
       ["pedir", "ocupado", /já tem uma troca à espera/],
       ["pedir-antigo", "campo", /e não o novo/],
       ["pedir-antigo", "sem_troca", /já não está à espera/],

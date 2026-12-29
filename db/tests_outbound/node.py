@@ -82,7 +82,7 @@ VARIAVEL_DO_CONTENTOR = "KAMBA_GATE_CONTENTOR"
 
 #: As pastas de `node_modules` a ligar quando os modulos vivem noutra raiz.
 #:
-#: Tres e nao duas: o ensaio importa `@kamba/meta-sim` para contar as chamadas
+#: O ensaio importa `@kamba/meta-sim` para contar as chamadas
 #: HTTP com o `GraphFalso` (KAM-024), e sem a pasta do simulador o `import`
 #: falha com `ERR_MODULE_NOT_FOUND` — o mesmo defeito que a copia da prova por
 #: mutacao do KAM-014 pagou por lhe faltar o `packages/contracts`.
@@ -90,6 +90,8 @@ PASTAS_DE_MODULOS = (
     "node_modules",
     "packages/core-ts/node_modules",
     "tools/meta-sim/node_modules",
+    # KAM-543: o `sincronizacao.bd.test.ts` le o registo pelo `src` do `onboarding-web`.
+    "services/onboarding-web/node_modules",
 )
 
 

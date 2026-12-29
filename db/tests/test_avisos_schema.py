@@ -714,7 +714,7 @@ class TestDescidasDoContacto(unittest.TestCase):
             )
             tenants.append(self.cursor.fetchone()[0])
             self.cursor.execute(INSERIR_CONTACTO, (tenants[-1], "email", endereco))
-        alembic_ok("downgrade", "0201")
+        alembic_ok("downgrade", "0203")
         self.cursor.execute("SELECT tenant_id FROM platform.owner_contacts WHERE tenant_id = ANY(%s::uuid[])",
                             ([str(t) for t in tenants],))
         self.assertEqual([linha[0] for linha in self.cursor.fetchall()], tenants[:1])

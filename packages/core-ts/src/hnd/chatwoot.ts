@@ -675,6 +675,47 @@ export class PurgaDoChatwoot {
       return false;
     }
   }
+
+  /**
+   * Apaga um só cliente (KAM-576): as conversas do contacto com esta chave opaca, e depois o contacto. **`true` só
+   * quando o Chatwoot já não o tem**: ele apaga as conversas numa fila, e quem chama volta até não haver nenhuma.
+   */
+  async apagarContacto(accountId: number, token: string, chaveDoContacto: string): Promise<boolean> {
+    const conta = `/api/v1/accounts/${accountId}`;
+    const id = await this.#contactoCom(conta, token, chaveDoContacto);
+    if (id === null) return true;
+    const caminho = `${conta}/contacts/${id}/conversations`;
+    const { payload } = await this.#chamador.json<{ payload?: { id?: unknown }[] }>("GET", caminho, token, {});
+    if (!Array.isArray(payload)) throw new RespostaInesperadaError(caminho, 200, "as conversas do contacto vieram sem payload");
+    if (payload.length === 0) {
+      await this.#apagarSeExistir(`${conta}/contacts/${id}`, token);
+      return (await this.#contactoCom(conta, token, chaveDoContacto)) === null;
+    }
+    for (const { id: conversa } of payload) {
+      if (typeof conversa !== "number") throw new RespostaInesperadaError(caminho, 200, "uma conversa veio sem id");
+      await this.#apagarSeExistir(`${conta}/conversations/${conversa}`, token);
+    }
+    return false;
+  }
+
+  /** A pesquisa é um `LIKE`: só conta a chave **igual** (a nota do `#origemDoContacto`). */
+  async #contactoCom(conta: string, token: string, chaveDoContacto: string): Promise<number | null> {
+    const caminho = `${conta}/contacts/search?q=${encodeURIComponent(chaveDoContacto)}`;
+    const { payload } = await this.#chamador.json<{ payload?: { id?: unknown; identifier?: unknown }[] }>("GET", caminho, token, {});
+    if (!Array.isArray(payload)) throw new RespostaInesperadaError("/contacts/search", 200, "a pesquisa veio sem payload");
+    const achado = payload.find((c) => c.identifier === chaveDoContacto);
+    if (achado === undefined) return null;
+    if (typeof achado.id !== "number") throw new RespostaInesperadaError("/contacts/search", 200, "o contacto veio sem id");
+    return achado.id;
+  }
+
+  async #apagarSeExistir(caminho: string, token: string): Promise<void> {
+    try {
+      await this.#chamador.vazio("DELETE", caminho, token, {});
+    } catch (erro) {
+      if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 404) throw erro;
+    }
+  }
 }
 
 export interface Configuracao extends Transporte {

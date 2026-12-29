@@ -38,6 +38,7 @@ import {
   OtpPorSmsLocal,
   Registo,
   SEGUNDOS_MINIMOS,
+  Telefone,
   cunharReferencia,
   cunharToken,
   idSequencial,
@@ -47,7 +48,7 @@ import {
   zerosACabeca,
   type Caso,
 } from "@kamba/core-ts/inscricao";
-import { FakeSmsProvider } from "@kamba/core-ts/sms";
+import { FakeSmsProvider, SmsDesligado } from "@kamba/core-ts/sms";
 
 import { createApp } from "../src/app.ts";
 import { FRASES_PROIBIDAS, FRASE_OBRIGATORIA, normalizar } from "../src/comunicacao.ts";
@@ -73,7 +74,7 @@ function relogioFalso(inicio = "2026-11-08T10:00:00.000Z") {
   };
 }
 
-function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number } = {}) {
+function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number; readonly desligado?: boolean } = {}) {
   const relogio = relogioFalso();
   const casos = new CasosEmMemoria(relogio.agora);
   const contadores = new ContadoresEmMemoria();
@@ -87,7 +88,7 @@ function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number
   const otp = new Otp({
     repositorio: new OtpEmMemoria(),
     contadores,
-    provedor: new OtpPorSmsLocal({ sms, pepperDoDestino: PEPPER_DO_DESTINO }),
+    provedor: new OtpPorSmsLocal({ sms: opcoes.desligado ? new SmsDesligado() : sms, pepperDoDestino: PEPPER_DO_DESTINO }),
     chave: PEPPER,
     relogio: relogio.agora,
     ...(opcoes.orcamento === undefined ? {} : { orcamentoDiario: opcoes.orcamento }),
@@ -712,5 +713,26 @@ describe("onboarding-web: isolamento por referencia", () => {
     // servidor, pelo que um cliente que mande «mais mil segundos» soma 30.
     const comLixo = await bater(JSON.stringify({ somados: 1000, teclas: "nif: 5410000123AB" }));
     assert.deepEqual(await json(comLixo), { somados: 30, total: 30 });
+  });
+});
+
+describe("onboarding-web: com o envio de SMS desligado (KAM-574)", () => {
+  it("o registo recusa antes de abrir o caso, e a pagina tem um texto que o diz", async () => {
+    const m = montar({ desligado: true });
+    const r = await submeter(m);
+    assert.deepEqual([r.status, await json(r)], [503, { erro: "sem_codigos" }]);
+    assert.equal(m.casos.quantos, 0);
+    assert.equal(m.sms.quantosSairam, 0);
+    const pagina = await (await m.app.request(`/entrar?c=${encodeURIComponent(token(m))}`)).text();
+    assert.match(pagina, /"sem_codigos" \? SEM_CODIGOS/);
+    assert.match(pagina, /nao conseguimos enviar codigos/);
+  });
+
+  it("o envio recusa sem gastar a quota do telefone", async () => {
+    const m = montar({ desligado: true });
+    await assert.rejects(m.otp.enviar("0f0f0f0f-0000-4000-8000-000000000001", new Telefone(TELEFONE, [PEPPER])), { name: "SmsError" });
+    const referencia = cunharReferencia("ticket", "0f0f0f0f-0000-4000-8000-000000000001", ASSINATURA, m.relogio.agora);
+    const r = await m.app.request("/api/otp/reenviar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ referencia }) });
+    assert.deepEqual([r.status, await json(r)], [503, { erro: "sem_codigos" }]);
   });
 });
