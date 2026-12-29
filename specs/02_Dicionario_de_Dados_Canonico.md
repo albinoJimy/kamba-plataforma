@@ -7528,7 +7528,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 
 ### 3.209 A troca de um segredo (KAM-577)
 
-*Emenda 1.339, **proposta**.* DDL na revisão `0205`: só privilégios. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md`, e a prova em `../docs/evidencia/KAM-577.md`.
+*Emenda 1.339, **proposta**.* DDL na revisão `0205`: só privilégios. O `kamba_identity` lê e escreve `phone_enc`, `nif_enc` e `email_enc` de `onboarding_case`, dentro da loja; o `kamba_app` não os escreve. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md`, e a prova em `../docs/evidencia/KAM-577.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
