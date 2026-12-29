@@ -16,6 +16,7 @@
  * um *hold*       da loja ou de um cliente dela retém a loja inteira: a conversa do Chatwoot não diz de quem é
  * o `purge_log`   uma linha por loja com alguma coisa a apagar, na `chatwoot.conversas`
  * uma loja        que falha não pára as outras, e a volta seguinte repete-a
+ * o Chatwoot      que não responde (numa instalação arranca depois deste processo) repete-se daí a minutos, com limite
  * ```
  *
  * shortcut: uma conversa que nunca pára 91 dias guarda no Chatwoot as mensagens antigas dela. Uma passagem nova abre
@@ -24,8 +25,9 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as dormir } from "node:timers/promises";
 
-import { PurgaDoChatwoot } from "@kamba/core-ts/hnd";
+import { ProvedorIndisponivelError, PurgaDoChatwoot } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import { VERSAO_DA_POLITICA_DA_PURGA } from "@kamba/core-ts/offboarding";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
@@ -36,6 +38,13 @@ export const VARIAVEL_DA_PURGA_DO_CHATWOOT = "KAMBA_PURGA_DO_CHATWOOT";
 
 /** Quatro voltas por dia. ***Proposta***. */
 export const INTERVALO_DA_PURGA_DO_CHATWOOT_MS = 6 * 3_600_000;
+
+/**
+ * Com o Chatwoot sem responder, a volta repete-se de 5 em 5 minutos, seis vezes no máximo; depois espera pelas 6 horas. A
+ * 2026-12-29 ele ficou pronto em `staging` 110 s depois da primeira volta. ***Proposta***.
+ */
+export const ESPERA_PELO_CHATWOOT_MS = 5 * 60_000;
+export const REPETICOES_SEM_CHATWOOT = 6;
 
 const DIA_MS = 86_400_000;
 
@@ -103,13 +112,21 @@ export class MetricaDasConversas {
   #ligada = false;
   #emFalta: number | null = null;
 
-  /** Uma volta por todas as lojas. Nunca levanta; os números estão na métrica e no `purge_log`. */
-  async volta(p: PortasDasConversas, log: Registo): Promise<void> {
+  /** Uma volta, repetida enquanto o Chatwoot não responder, até ao limite. As outras falhas não passam com minutos. */
+  async voltaComEspera(p: PortasDasConversas, log: Registo, esperar: (ms: number) => Promise<unknown> = semPrender): Promise<void> {
+    for (let repetidas = 0; !(await this.volta(p, log)) && repetidas < REPETICOES_SEM_CHATWOOT; repetidas += 1) {
+      await esperar(ESPERA_PELO_CHATWOOT_MS);
+    }
+  }
+
+  /** Uma volta por todas as lojas. Nunca levanta; os números estão na métrica e no `purge_log`. `false`: o Chatwoot não respondeu. */
+  async volta(p: PortasDasConversas, log: Registo): Promise<boolean> {
     this.#ligada = true;
     const agora = p.agora?.() ?? new Date();
     const limite = new Date(agora.getTime() - DIAS_DAS_CONVERSAS * DIA_MS - HORAS_DO_FECHO * 3_600_000);
     const execucao = randomUUID();
     let emFalta = 0;
+    let respondeu = true;
     try {
       const contas = await this.#consultar(p, SQL_CONTAS_A_PURGAR, [null]);
       for (const conta of contas) {
@@ -117,6 +134,7 @@ export class MetricaDasConversas {
           if (!(await this.#loja(p, conta, { agora, limite, execucao }))) emFalta += 1;
         } catch (erro) {
           emFalta += 1;
+          if (erro instanceof ProvedorIndisponivelError) respondeu = false;
           const codigo = erro instanceof SecretAusenteError ? "sem_token_do_atendimento" : erro instanceof Error ? erro.name : "desconhecido";
           log.error({ outcome: "atendimento_purga_loja_falhou", tenant_id: String(conta["tenant_id"]), error_code: codigo });
           await this.#escrever(p, conta, { agora, limite, execucao }, "falhou", "erro", 0);
@@ -128,6 +146,7 @@ export class MetricaDasConversas {
       this.#emFalta = null;
       log.error({ outcome: "atendimento_purga_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" });
     }
+    return respondeu;
   }
 
   /** `false` se a loja ainda tinha conversas que a volta de ontem já devia ter levado. */
@@ -181,6 +200,9 @@ export class MetricaDasConversas {
     );
   }
 }
+
+/** O relógio não segura o processo: um `SIGTERM` a meio da espera sai logo. */
+const semPrender = (ms: number): Promise<unknown> => dormir(ms, undefined, { ref: false });
 
 type Linha = Readonly<Record<string, unknown>>;
 interface Volta {

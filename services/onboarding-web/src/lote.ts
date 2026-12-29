@@ -376,7 +376,7 @@ async function principal(): Promise<void> {
     });
     let conversasEmCurso: Promise<void> | null = null;
     const purgarConversas = (): void => {
-      if (conversas !== null) conversasEmCurso ??= CONVERSAS_DO_ATENDIMENTO.volta(conversas, log).finally(() => (conversasEmCurso = null));
+      if (conversas !== null) conversasEmCurso ??= CONVERSAS_DO_ATENDIMENTO.voltaComEspera(conversas, log).finally(() => (conversasEmCurso = null));
     };
     const pararConversas = setInterval(purgarConversas, INTERVALO_DA_PURGA_DO_CHATWOOT_MS);
     pararConversas.unref();

@@ -27,7 +27,7 @@ O registo do `onboarding-lote` diz porquê, com `outcome` `atendimento_purga_loj
 | `error_code` | O que quer dizer |
 |---|---|
 | `sem_token_do_atendimento` | o cofre não tem o *token* do Chatwoot dessa loja. Segue o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md) |
-| `ProvedorIndisponivelError` | o Chatwoot não respondeu; a volta repete-se de 6 em 6 horas |
+| `ProvedorIndisponivelError` | o Chatwoot não respondeu; a volta repete-se de 5 em 5 minutos, seis vezes, e depois de 6 em 6 horas. Logo a seguir a uma instalação é de esperar: o Chatwoot arranca depois |
 | `RespostaInesperadaError` | o Chatwoot recusou: o *token* já não é de um administrador da conta, ou a conta está suspensa |
 
 Com `ok` em todas e o alerta a tocar, o Chatwoot aceitou os pedidos e não os cumpriu: quem apaga é a fila `low` do
