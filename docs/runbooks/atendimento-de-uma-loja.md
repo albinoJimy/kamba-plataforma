@@ -18,6 +18,15 @@
    - `KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA`, que o `worker-canal-hnd`, o `agr` e o `onboarding-lote` recebem. A activação confere por este, porque é o que quem atende usa.
 3. Reiniciar os três. O `worker-canal-hnd` regista `atendimento_pelo_projecto`, e o `agr` `segredos_do_atendimento` com `atendimento_do_projecto_proprio`. Se qualquer deles registar `atendimento_ilegivel`, o *token* ou o projecto estão errados, ou o Doppler não responde; `atendimento_legivel` diz que voltou.
 
+**Em produção, antes da primeira loja,** e outra vez se o *token* da plataforma mudar:
+
+```bash
+python -m release --root .. prod atendimento --kubeconfig <ficheiro> --contexto <nome>
+```
+
+Regista no Chatwoot o *token* com que o §2 cria as contas; sem isso o `ligar` acaba em `atendimento_falhou`. Fecha também a página em que um Chatwoot novo cria o primeiro
+administrador, e que tapa a de entrada (KAM-590). Repetir não muda nada.
+
 **Em `staging`, atenção à ordem.** Os segredos da loja de teste vivem no ambiente. Com o *token* de leitura, os dois processos deixam de os procurar lá, e a passagem a uma pessoa pára.
 Põe-se primeiro só o de escrita, corre-se o `ligar` da loja de teste, que os copia do Chatwoot para o projecto, e só depois se põe o de leitura.
 Para recuar, esvazia-se a chave no Secret e reiniciam-se os três.
@@ -56,7 +65,28 @@ Uma loja que se encerra não precisa disto: a purga apaga a conta e os três seg
 serve para uma loja que não chegou a abrir, ou para trocar segredos: apaga os três dela e só os dela, e a conta fica. Só aceita uma loja em `onboarding` ou `encerrado`: uma suspensa volta a abrir sem passar pelo gate. O `ligar` repõe-nos.
 **Não revoga nada no Chatwoot:** um segredo que alguém tenha visto continua a valer lá, até se trocar no Chatwoot.
 
-## 5. O que não está visto
+## 5. Dar e tirar o acesso a quem atende
+
+A conta de uma loja nasce sem nenhuma pessoa. Em produção, a partir de `tools/`:
+
+```bash
+python -m release --root .. prod dar-acesso --kubeconfig <ficheiro> --contexto <nome> \
+  --tenant <uuid da loja> --nome "<nome>" --email <email>
+```
+
+Escreve um endereço para a pessoa escolher a palavra-passe. Serve uma vez e dura 6 horas. **Quem o tiver entra por ela**: manda-se só à própria, e não se guarda.
+Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o comando: dá outro e mata o anterior. O Chatwoot não envia emails.
+
+- **Quem já atende noutra loja não recebe endereço**: entra com a palavra-passe que tem. Se a esqueceu, `--abre-todas-as-lojas` dá um, que abre todas as lojas dela.
+- A pessoa entra em `<endereço do painel>/app/login`, vê só esta loja e não é administradora dela.
+- Quem sai da loja perde o acesso com `prod tirar-acesso`, com o `--tenant` e o `--email`. A sessão que tenha aberta acaba. Um email enganado recusa.
+- `prod acessos --tenant <uuid>` diz quem atende a loja.
+- Um separador que a pessoa tenha aberto pode continuar ligado até o fechar (NÃO VERIFICADO). Se houver razão para o cortar já, reinicia-se o `deployment/chatwoot`.
+- Quem sai de uma loja, continua noutra e volta à primeira pode ficar sem ver as conversas, se voltar logo: repete-se o `dar-acesso`.
+- **Antes de encerrar uma loja, tira-se o acesso a cada pessoa que o `acessos` disser.** A purga apaga a conta e não as pessoas: o nome e o email ficavam no Chatwoot.
+- «a loja nao tem conta» quer dizer que falta o §2.
+
+## 6. O que não está visto
 
 - A escrita no Doppler e a retoma de uma conta que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
 - Ligar uma loja nova **depois** de purgar outra. Se o Chatwoot guardar a permissão de uma conta já apagada, a lista de contas pode falhar para todas. Mede-se em `staging`.
@@ -67,3 +97,4 @@ serve para uma loja que não chegou a abrir, ou para trocar segredos: apaga os t
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Esboço (KAM-448) | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | 2026-12-29 | Preparar o Chatwoot de produção, e dar e tirar o acesso a uma pessoa (KAM-590) | Equipa KAMBÁ (redigido por agente) |

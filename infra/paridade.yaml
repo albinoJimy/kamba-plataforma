@@ -1563,34 +1563,3 @@ diferencas:
     razao: >-
       A página do serviço `privacidade`, só de `staging` (KAM-310).
     credor: KAM-310
-  - eixo: rota
-    nomes:
-      - "@painel_do_chatwoot"
-      - "/auth/*"
-      - "/api/v1/*"
-      - "/cable"
-      - "/vite/*"
-      - "/brand-assets/*"
-      - "/rails/active_storage/*"
-      - "/manifest.json"
-      - "/favicon-16x16.png"
-      - "/favicon-32x32.png"
-      - "/favicon-96x96.png"
-      - "/android-icon-192x192.png"
-      - "/ms-icon-144x144.png"
-      - "/apple-icon-57x57.png"
-      - "/apple-icon-60x60.png"
-      - "/apple-icon-72x72.png"
-      - "/apple-icon-76x76.png"
-      - "/apple-icon-114x114.png"
-      - "/apple-icon-120x120.png"
-      - "/apple-icon-144x144.png"
-      - "/apple-icon-152x152.png"
-      - "/apple-icon-180x180.png"
-    difere: só em staging
-    funcao: atendimento
-    estado: em_falta
-    razao: >-
-      As que o painel do atendimento pede ao Chatwoot, medidas em `staging` (KAM-333); produção só serve o
-      `/app/*`, até o painel ter um nome próprio na entrada. Sem elas, o painel não abre em produção.
-    credor: KAM-077

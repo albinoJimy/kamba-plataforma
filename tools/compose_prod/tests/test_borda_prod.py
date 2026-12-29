@@ -53,11 +53,11 @@ def _servicos() -> dict:
 
 
 def _de_staging() -> list:
-    """A borda de *staging* sem o que so la existe: o `pay`, a privacidade (KAM-310) e as
-    rotas da UI do agente do Chatwoot (KAM-333), e a pagina que liga o numero (KAM-557)."""
+    """A borda de *staging* sem o que so la existe: o `pay`, a privacidade (KAM-310)
+    e a pagina que liga o numero (KAM-557)."""
     return [
         r for r in borda.regras(STAGING)
-        if r[2] not in ("pay", "privacidade") and r not in borda.SO_EM_STAGING_DO_CHATWOOT
+        if r[2] not in ("pay", "privacidade")
         and not (r[2] == "onboarding-web" and r[1] in borda.DO_GUIA)
     ]
 
@@ -137,6 +137,26 @@ class TestRotas(unittest.TestCase):
 
     def test_a_borda_encaminha_o_que_os_servicos_servem(self):
         self.assertEqual(_desacordos(PROD), [])
+
+    def test_o_painel_do_atendimento_abre_e_a_administracao_nao(self):
+        # KAM-590: o que a pagina pede chega ao Chatwoot; a consola, a API de plataforma e o resto nao.
+        for nome, texto in (("prod", PROD), ("staging", STAGING)):
+            with self.subTest(nome):
+                self.assertEqual([r for r in borda.regras(texto) if r[2] == "chatwoot"], borda.DO_CHATWOOT)
+                self.assertEqual([c for c in borda.DO_CHATWOOT_FORA if borda.destinos(borda.regras(texto), c)], [])
+
+    def test_canario_o_forwarded_de_quem_pede(self):
+        # Sem isto, quem inventasse o cabecalho nunca chegava ao limite de entradas falhadas.
+        aberta = PROD.replace("\t\t\t\theader_up -Forwarded\n", "")
+        self.assertNotEqual(aberta, PROD)
+        with self.assertRaises(borda.BordaInesperada):
+            borda.regras(aberta)
+
+    def test_canario_a_consola_do_chatwoot_na_borda(self):
+        aberta = PROD.replace("path /app/* /auth/*", "path /app/* /super_admin/* /auth/*")
+        self.assertNotEqual(aberta, PROD)
+        self.assertEqual(borda.destinos(borda.regras(aberta), "/super_admin/sign_in"), ["chatwoot"])
+        self.assertEqual(_desacordos(aberta), ["/super_admin/*: a borda encaminha o que ninguem serve"])
 
     def test_as_portas_sao_as_do_compose(self):
         for servico in DE_PROD:

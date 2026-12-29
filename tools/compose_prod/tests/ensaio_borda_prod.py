@@ -6,8 +6,8 @@ Levanta, numa rede Docker propria, a imagem do `proxy-tls` do compose de `prod` 
 `caddy/Caddyfile`, e no lugar de cada servico um Caddy da mesma imagem que responde com
 o nome dele e o caminho que recebeu. A porta da borda sai so em `127.0.0.1`. Mede:
 
-- **a validacao** das tres bordas pelo proprio servidor (`caddy validate`): a de `prod`,
-  a de *staging* e a gerada para o k3s;
+- **a validacao** das quatro bordas pelo proprio servidor (`caddy validate`): a de `prod`,
+  a de *staging* e as duas geradas para o k3s;
 - **as rotas**, da lista fechada: cada rota que o `gwy` e o `onboarding-web` declaram no
   codigo, por cada porta da borda, chega ao servico certo e no caminho dele; o que a
   lista fechada deixa de fora, e o inexistente, da 404 da borda;
@@ -43,6 +43,7 @@ BORDAS = {
     "prod": PROD,
     "staging": RAIZ / "infra/compose/staging/Caddyfile",
     "k3s": RAIZ / "infra/k3s/staging/Caddyfile",
+    "k3s de prod": RAIZ / "infra/k3s/prod/Caddyfile",
 }
 #: Os servicos que a borda de `prod` encaminha, e as portas do leitor.
 SERVICOS = ("gwy", "chatwoot", "onboarding-web")
@@ -57,6 +58,9 @@ SIMULADO = """{
 """
 #: Um caminho servido por cada porta da borda, para as formas.
 SERVIDOS = ("/wa/webhook", "/app/login", "/entrar", "/onboarding/entrar")
+
+#: O painel do Chatwoot, um caminho por cada rota da lista (KAM-590).
+DO_CHATWOOT = tuple(r.replace("*", "x") for _, r, _ in borda.DO_CHATWOOT)
 
 
 def imagem() -> str:
@@ -118,14 +122,15 @@ def formas(caminho: str) -> list[str]:
 def casos() -> dict[str, tuple[str, str, str | None]]:
     """`nome: (verbo, caminho, servico e caminho que o servico recebe | None para 404 da borda)`."""
     saida: dict[str, tuple[str, str, str | None]] = {
-        "chatwoot GET /app/login": ("GET", "/app/login", "chatwoot /app/login"),
+        **{f"chatwoot GET {c}": ("GET", c, f"chatwoot {c}") for c in DO_CHATWOOT},
+        **{f"fora GET {c}": ("GET", c, None) for c in borda.DO_CHATWOOT_FORA},
         "fora GET /nao-existe": ("GET", "/nao-existe", None),
         "fora GET /onboarding/wa/webhook": ("GET", "/onboarding/wa/webhook", None),
-        "fora GET /api/v1/accounts": ("GET", "/api/v1/accounts", None),
     }
     for servico in ("gwy", "onboarding-web"):
         for verbo, rota in sorted(borda.chamadas_de(borda.PASTAS[servico])):
-            fora = rota in borda.FORA_DA_BORDA[servico]
+            # A pagina que liga o numero nao esta na borda de `prod` (KAM-557).
+            fora = rota in borda.FORA_DA_BORDA[servico] or (servico == "onboarding-web" and rota in borda.DO_GUIA)
             for prefixo in borda.PREFIXOS[servico]:
                 if fora and prefixo + rota == "/healthz":
                     continue  # na raiz, o `/healthz` e o do gwy, que esta na lista dele
