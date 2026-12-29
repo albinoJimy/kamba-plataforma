@@ -38,8 +38,8 @@ sys.path[:0] = [str(RAIZ / "tools"), str(RAIZ / "infra/backup")]
 
 import repor as comando  # noqa: E402
 from kamba_core.backup import __main__ as processo  # noqa: E402
+from kamba_core.backup import copia, reposicao, tunel  # noqa: E402
 from kamba_core.backup import metricas as m  # noqa: E402
-from kamba_core.backup import reposicao, tunel  # noqa: E402
 from kamba_core.backup.copia import Copia, Estado  # noqa: E402
 from kamba_core.backup.reposicao import Reposta, argumentos, repor  # noqa: E402
 from kamba_core.backup.repositorio import (  # noqa: E402
@@ -165,6 +165,21 @@ class TestDestino(unittest.TestCase):
             with self.subTest(razao), mock.patch.dict(os.environ, ambiente, clear=True), redirect_stderr(erro):
                 self.assertEqual(comando.main(["--para", "/nao/existe"]), 2)
                 self.assertIn(razao, erro.getvalue())
+
+    def test_a_batida_diz_a_linha_temporal_feche_ou_nao_um_segmento(self) -> None:
+        for saida in ("0000000A|", "0000000A|0/5000000"):
+            with self.subTest(saida), mock.patch.object(copia, "executar", return_value=f"{saida}\n"):
+                self.assertEqual(copia.batida({}, "b")(), 10)
+
+    def test_segmentos_por_entregar_travam_o_restauro(self) -> None:
+        """Visto num cluster: a base e a copia paradas ao mesmo tempo deixavam o ultimo segmento na fila, calado."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(comando, "FILA", Path(t)):
+            (Path(t) / "000000010000000000000001").touch()
+            for mais, razao in (((), "1 segmentos na fila"), (("--sem-a-fila",), "nao ha destino")):
+                erro = io.StringIO()
+                with self.subTest(mais), mock.patch.dict(os.environ, {"KAMBA_ENV": "prod"}, clear=True), redirect_stderr(erro):
+                    self.assertEqual(comando.main(["--para", "/nao/existe", *mais]), 2)
+                    self.assertIn(razao, erro.getvalue())
 
     def test_uma_hora_sem_fuso_recusa(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

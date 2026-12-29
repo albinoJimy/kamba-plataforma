@@ -54,6 +54,8 @@ class TestPapelDaCopia(unittest.TestCase):
         self.assertTrue(self._uma("SELECT lsn::text FROM pg_backup_stop(false)"))
         self.assertTrue(self._uma("SELECT pg_switch_wal()::text"))
         self.assertTrue(self._uma("SELECT pg_current_xact_id()::text"))
+        # A `_BATIDA` do `kamba_core.backup.copia`: sem esta leitura nao sabe ha quanto tempo nada se fecha.
+        self._uma("SELECT last_archived_time, last_failed_time FROM pg_stat_archiver")
 
     def test_nao_le_nem_escreve_nas_tabelas(self) -> None:
         with self.assertRaises(Exception) as capturado:

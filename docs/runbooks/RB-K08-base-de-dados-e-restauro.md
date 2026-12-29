@@ -149,18 +149,42 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 3. **Com a base e o `copia-base` parados**, repor sobre o volume novo e vazio. Sem cofre, a chave da cifra é a da
    cópia guardada fora ([RB-K07](RB-K07-rotacao-de-segredos.md) §3.6).
 
-   No cluster, com os segredos já instalados (`não verificado` num cluster; o Pod sai do `copia-base` e está coberto
-   por testes):
+   No cluster, com a pilha já instalada, os segredos incluídos (`verificado` num cluster descartável, também num
+   servidor instalado de raiz). Corre-se numa pasta de trabalho: os dois ficheiros `.txt` fazem falta no passo 8.
 
    ```bash
-   kubectl -n kamba-prod scale deploy/copia-base deploy/postgres --replicas=0
-   kubectl -n kamba-prod get deploy copia-base -o json \
-     | python infra/backup/repor_no_cluster.py | kubectl create -f -
+   # a. Pára quem usa a base e fecha a entrada. Guarda o que estava ligado.
+   kubectl -n kamba-prod get deploy -o custom-columns=N:.metadata.name,R:.spec.replicas --no-headers \
+     | grep -vE '^(postgres|copia-base|queue|seaweedfs|dns|proxy-saida|prometheus|alertmanager) ' > parados.txt
+   kubectl -n kamba-prod get cronjob \
+     -o jsonpath='{range .items[?(@.spec.suspend==false)]}{.metadata.name}{"\n"}{end}' > tarefas.txt
+   while read -r n; do kubectl -n kamba-prod patch cronjob "$n" -p '{"spec":{"suspend":true}}' < /dev/null; done < tarefas.txt
+   kubectl -n kamba-prod scale $(awk '{print "deploy/" $1}' parados.txt) --replicas=0
+
+   # b. A base primeiro, e só ela.
+   kubectl -n kamba-prod scale deploy/postgres --replicas=0
+   kubectl -n kamba-prod wait --for=delete pod -l app.kubernetes.io/name=postgres --timeout=5m
+
+   # c. O copia-base leva o que falta. Repete até não listar nada; num servidor novo já está vazia.
+   kubectl -n kamba-prod exec deploy/copia-base -c copia-base -- ls /arquivo/fila
+   kubectl -n kamba-prod scale deploy/copia-base --replicas=0
+   kubectl -n kamba-prod wait --for=delete pod -l app.kubernetes.io/name=copia-base --timeout=5m
+
+   # d. Repõe. Repete o `logs` até sair o resultado.
+   kubectl -n kamba-prod get deploy copia-base postgres -o json \
+     | python infra/backup/repor_no_cluster.py --por-de-lado | kubectl create -f -
    kubectl -n kamba-prod logs -f pod/repor-a-base
    kubectl -n kamba-prod delete pod repor-a-base
    ```
-   Se o volume já traz a base que o `postgres` criou ao instalar-se, o comando recusa escrever por cima. Só se
-   esvazia um volume que se sabe ser novo.
+   - **O `parados.txt` só se escreve uma vez.** Repetido com tudo parado, guardava zeros.
+   - **`--por-de-lado`** muda o nome à base que lá está, a que a instalação criou ou a estragada, para
+     `docker.antes-<hora>`, e não apaga nada. Tem de haver espaço para as duas. Sem a opção, o comando recusa um volume
+     com uma base.
+   - **«ha N segmentos na fila»**: o passo c não acabou. São escritas que só existem neste servidor. Se o destino não
+     as aceita, `--sem-a-fila` repõe sem elas, e perdem-se.
+   - **Para voltar atrás**, com a base parada, no servidor, em `/var/lib/rancher/k3s/storage/*_kamba-prod_postgres-data/18`:
+     tira-se a pasta `docker` e muda-se o nome da `docker.antes-<hora>` para `docker`. `verificado`.
+   - Uma base que ficou a meio não arranca: o `postgres` reinicia sem parar, com «could not restore file».
 
    Fora do cluster (`verificado` no ensaio), com a credencial de **leitura**:
 
@@ -181,12 +205,23 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 4. **Se alguém apagou ou estragou o que estava no destino**, acrescenta `--destino-em '<hora anterior ao estrago>'`:
    lê as versões guardadas. Só vale 35 dias.
 5. Com as duas purgas e o apagamento a pedido parados (§0), arrancar a base e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1).
-6. Correr o *smoke* da pilha.
-7. Ligar o `copia-base` com a credencial de escrita. A base reposta está noutra linha temporal, e ele faz logo
+   No cluster: `kubectl -n kamba-prod scale deploy/postgres --replicas=1`.
+6. Ligar o `copia-base` com a credencial de escrita (`kubectl -n kamba-prod scale deploy/copia-base --replicas=1`). A base reposta está noutra linha temporal, e ele faz logo
    uma cópia completa e um ensaio do restauro. **Até a completa acabar, o alerta do arquivo toca, e é verdade:** o
-   que se escreve nesta base ainda não volta. Confirma com o `--ver` do §2.2. `verificado` no ensaio.
-8. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
-   **antes** de abrir a entrada aos clientes. Não se pode saltar.
+   que se escreve nesta base ainda não volta. Confirma com o `--ver` do §2.2. `verificado` no ensaio e no cluster.
+7. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
+   **antes** de ligar os serviços e de abrir a entrada aos clientes. Não se pode saltar.
+8. Ligar os serviços, correr o *smoke* da pilha, e só depois a entrada e as tarefas. No cluster (`verificado`, menos o *smoke*):
+
+   ```bash
+   grep -v '^proxy-tls ' parados.txt \
+     | while read -r n r; do kubectl -n kamba-prod scale "deploy/$n" --replicas="$r" < /dev/null; done
+   # o smoke, e depois:
+   kubectl -n kamba-prod scale deploy/proxy-tls --replicas="$(awk '$1 == "proxy-tls" { print $2 }' parados.txt)"
+   while read -r n; do kubectl -n kamba-prod patch cronjob "$n" -p '{"spec":{"suspend":false}}' < /dev/null; done < tarefas.txt
+   ```
+9. Com a base conferida e uma cópia completa nova, apagar a antiga:
+   `kubectl -n kamba-prod exec deploy/postgres -- sh -c 'rm -rf /var/lib/postgresql/18/docker.antes-*'`.
 
 ### 3.4 Ramo D — corrupção lógica (PITR)
 
@@ -198,8 +233,10 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 3. Se a corrupção está confinada a **uma tabela**: restaurar para um *host* lateral e
    corrigir só essa tabela, em vez de PITR do primário — perde-se menos (anexo A,
    linha 8; **proposta**, não ensaiada).
-4. Senão, PITR: o comando do §3.3, passo 3, com `--ate '<T, com fuso>'` (`repor_no_cluster.py` aceita-o também) e para um volume **novo**. O da base viva
-   só se apaga depois de a nova estar conferida.
+4. Senão, PITR: o §3.3 do passo 3 ao 9, com `--ate '<T, com fuso>'`. No cluster junta-se ao `--por-de-lado`, e a base
+   viva fica ao lado até a nova estar conferida; fora dele repõe-se para um volume **novo**. **«o arquivo guardado
+   nao chega ao instante pedido»**: o segmento de T ainda não estava no destino. Volta-se atrás (§3.3), liga-se a base e
+   o `copia-base`, e repete-se o passo 1.
 5. **Os efeitos externos órfãos** (eventos posteriores a T que já tinham produzido
    efeito fora): **proposta deste runbook**, que fica por ensaiar — reimportar o
    exportado no passo 2 **só para os consumidores de efeito externo** e com o

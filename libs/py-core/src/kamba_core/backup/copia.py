@@ -304,6 +304,18 @@ class Copia:
             parar.wait(BATIDA_S if sabe else VOLTA_S)
 
 
+#: Escreve, e diz a linha temporal. **E fecha o segmento se a base nao fecha nenhum ha 90 s**: depois de arrancar, o
+#: `archive_timeout` so comeca a contar no primeiro `checkpoint`, ate 5 minutos depois (medido num cluster). Com uma
+#: entrega a falhar nao fecha nada: cada segmento preso fica no `pg_wal`.
+_BATIDA = """
+SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8),
+       CASE WHEN coalesce(last_archived_time, '-infinity') < now() - interval '90 s'
+             AND coalesce(last_failed_time, '-infinity') <= coalesce(last_archived_time, '-infinity')
+            THEN pg_switch_wal() END
+  FROM pg_current_xact_id(), pg_stat_archiver
+"""
+
+
 def batida(ambiente: Mapping[str, str], base: str) -> Callable[[], int]:
     """Uma transaccao vazia. Devolve a linha temporal em que a base escreve."""
 
@@ -311,9 +323,9 @@ def batida(ambiente: Mapping[str, str], base: str) -> Callable[[], int]:
         return int(executar(
             "batida",
             ["psql", "-X", "-q", "-A", "-t", "-U", "kamba_copia", "-d", base,
-             "-c", "SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8) FROM pg_current_xact_id()"],
+             "-c", _BATIDA],
             {**ambiente, "PGCONNECT_TIMEOUT": "10"}, 30,
-        ), 16)
+        ).split("|")[0], 16)
 
     return bater
 

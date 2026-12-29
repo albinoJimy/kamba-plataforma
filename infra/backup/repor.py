@@ -1,6 +1,6 @@
 """Repoe a base noutro servidor, a partir da copia (KAM-575). O procedimento e o RB-K08.
 
-    python repor.py --para <pasta vazia> [--ate T] [--destino-em T] [--por-de-lado]
+    python repor.py --para <pasta vazia> [--ate T] [--destino-em T] [--por-de-lado] [--sem-a-fila]
     python repor.py --ver       o que o destino guarda, e se o que a base fecha agora la chega
 
 Corre na imagem do `copia-base`, com as mesmas variaveis e a credencial de leitura. Repoe, recupera ate ao ultimo
@@ -23,6 +23,10 @@ from kamba_core.backup.reposicao import conferente, repor
 from kamba_core.backup.repositorio import CopiaFalhou, corredor
 
 
+#: O que a base entregou e ainda nao saiu deste servidor. Num servidor novo esta vazia.
+FILA = Path("/arquivo/fila")
+
+
 def _hora(texto: str) -> datetime:
     hora = datetime.fromisoformat(texto)
     if hora.tzinfo is None:
@@ -43,7 +47,17 @@ def main(argumentos: list[str] | None = None) -> int:
         "--por-de-lado", action="store_true",
         help="se a pasta ja tem uma base (a que a instalacao criou), guarda-a ao lado com outro nome",
     )
+    a.add_argument(
+        "--sem-a-fila", action="store_true", help="repor mesmo com segmentos que a base entregou e nao chegaram ao destino"
+    )
     op = a.parse_args(argumentos)
+    por_entregar = [p.name for p in FILA.iterdir() if not p.name.startswith(".")] if FILA.is_dir() else []
+    if op.para and por_entregar and not op.sem_a_fila:
+        print(
+            f"NAO REPOS: ha {len(por_entregar)} segmentos na fila que o destino ainda nao tem, e o que se repusesse ficava "
+            "sem eles. Liga o copia-base ate ela se esvaziar; se o destino nao os aceita, --sem-a-fila", file=sys.stderr,
+        )
+        return 2
     fonte = os.environ
     try:
         ambiente = ligar_ao_destino(fonte)
