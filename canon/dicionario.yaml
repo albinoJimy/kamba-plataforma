@@ -38544,7 +38544,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.206"
     conceito: "Repetir depois de um restauro"
-    canonico: "services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>"
+    canonico: "services/onboarding-web/src/reaplicar_apagamentos.ts, e no cluster infra/backup/repetir_apagamentos_no_cluster.py"
     literais: []
     nomes: []
     nomes_nota: []

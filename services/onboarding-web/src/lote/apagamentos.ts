@@ -309,6 +309,8 @@ export class MetricaDosApagamentos {
   #atrasados: number | null = null;
   #acabouEm = 0;
   #falhas: ReadonlyMap<Escopo, number> | null = null;
+  /** Os pedidos já escritos fora por este processo: um arranque escreve-os outra vez, e fica o mesmo. */
+  readonly #escritosFora = new Set<string>();
 
   /** Uma volta por todos os pedidos por fechar. Nunca levanta. `null` com o interruptor desligado: só conta. */
   async volta(p: PortasDosApagamentos | null, lote: ConjuntoDoLote, log: Registo): Promise<void> {
@@ -367,6 +369,11 @@ export class MetricaDosApagamentos {
   async #aplicar(p: PortasDosApagamentos, d: Pedido, agora: Date, falhou: (e: Escopo, erro: unknown) => void): Promise<Motivo | null | "fechado"> {
     const lerFichas = async () => (await consultar(p.lote, SQL_FICHAS, [d.tenantId, d.contactId]))[0]?.["fichas"] as string[];
     const fichas = await lerFichas();
+    // À chegada: com o pedido só na base, perder o servidor antes de se apagar perdia-o calado.
+    if (p.fora !== null && d.aplicados.size === 0 && !this.#escritosFora.has(d.dsarId)) {
+      await p.fora.guardar({ ...d.registo, fichas, comecouEm: agora });
+      this.#escritosFora.add(d.dsarId);
+    }
     const situacao = async (): Promise<Situacao> => await lerSituacao(p, d, fichas, agora);
     const antes = await situacao();
     if (antes.motivo !== null) return antes.motivo;
