@@ -38491,7 +38491,8 @@ entradas:
     nomes:
       - "onboarding"
       - "lote"
-    nomes_nota: []
+    nomes_nota:
+      - "nao_incluido"
     variantes_literais: []
 
 tabelas:

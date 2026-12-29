@@ -7484,7 +7484,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | A chave | `dsar_requests.copia_hash` | — | *proposta*. Só o SHA-256; os 32 octetos ao acaso existem na mensagem e em mais lado nenhum. Um endereço novo substitui o de antes |
 | O prazo | `dsar_requests.copia_em` | — | *proposta*. Quando a mensagem saiu. Abre durante **5** minutos, as vezes que o cliente quiser |
 | A marca na conversa | `MARCA_DA_COPIA` = `[endereço da cópia]` | — | *proposta*. Fica na resposta guardada, no painel e no Chatwoot; o endereço só o recebe o WhatsApp do cliente |
-| Quem escreve a cópia | `POST /interno/copia/ler`, no `onboarding-lote` | — | *proposta*. Escreve-se quando se abre, e não se guarda |
+| Quem escreve a cópia | `POST /interno/copia/ler`, no `onboarding-lote` | — | *proposta*. Escreve-se quando se abre, e não se guarda. O que lhe falta vai no `nao_incluido` |
 
 ## 4. Itens que continuam por decidir
 
