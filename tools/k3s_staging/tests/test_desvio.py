@@ -26,6 +26,7 @@ NAO_DESVIAM = {
     "canais": "nao compra: nem abre conversa",
     "conversa": "nao compra",
     "activacao_da_loja": "nao compra",
+    "conta_confirmada": "nao compra: nem abre conversa, e a loja e outra",
     "numero_da_loja": "nao compra: nem abre conversa",
     "templates_da_loja": "nao compra: nem abre conversa",
     "sincronizacao_da_loja": "nao compra: nem abre conversa",

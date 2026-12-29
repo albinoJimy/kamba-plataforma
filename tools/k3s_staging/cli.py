@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
+    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(t)
     al = comandos.add_parser("activacao-da-loja", help="a loja de ensaio faz o teste do dono e activa-se sozinha, em staging, no no: medicao, nao gate (KAM-547)")
     jornada.argumentos(al)
+    cc = comandos.add_parser("conta-confirmada", help="a conta bancaria que o dono confirma, numa loja propria, em staging, no no: medicao, nao gate (KAM-504)")
+    jornada.argumentos(cc)
     n = comandos.add_parser("numero-da-loja", help="o numero ligado a uma loja comparado com o do dono, em staging, no no: medicao, nao gate (KAM-541)")
     jornada.argumentos(n)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
@@ -250,6 +252,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return templates_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "activacao-da-loja":
             return activacao_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "conta-confirmada":
+            return conta_confirmada.comando(raiz, opcoes)
         if opcoes.comando == "numero-da-loja":
             return numero_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
