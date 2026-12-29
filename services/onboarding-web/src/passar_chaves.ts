@@ -18,6 +18,7 @@
 
 import { parseArgs } from "node:util";
 
+import { sairQuandoCair } from "@kamba/core-ts";
 import { Identidade, EnvKeyProvider } from "@kamba/core-ts/identity";
 import { anelDosDados, lerAnelDoTelefone } from "@kamba/core-ts/inscricao";
 import {
@@ -51,7 +52,7 @@ export class FaltaError extends Error {
   }
 }
 
-type Registo = Pick<ReturnType<typeof instalar>, "info">;
+type Registo = Pick<ReturnType<typeof instalar>, "info" | "excepcao">;
 
 /** A lista que o outro processo lê, pelo registo. Acaba na contagem: cortada a meio, a passagem parecia completa sem o ser. */
 export function escreverLojas(log: Registo, lojas: readonly string[]): void {
@@ -210,8 +211,7 @@ async function principal(log: Registo): Promise<void> {
         idle_in_transaction_session_timeout: 60_000,
         application_name: "passar-chaves",
       });
-      // Uma ligação que cai a meio faz falhar a instrução em curso; sem ouvinte, derrubava o processo sem o dizer.
-      cliente.on("error", () => {});
+      sairQuandoCair(cliente, "ligacao_perdida", log);
       await cliente.connect();
       abertas.push(cliente);
       return cliente;
