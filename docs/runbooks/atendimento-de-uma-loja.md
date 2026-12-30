@@ -1,6 +1,6 @@
 # Runbook — ligar o atendimento de uma loja
 
-**Esboço** (KAM-448). O comando corre nos testes contra um PostgreSQL real, com um Chatwoot e um Doppler a fingir. **Nunca correu contra os verdadeiros.**
+**Esboço** (KAM-448). O comando corre nos testes contra um PostgreSQL real, com um Chatwoot e um Doppler a fingir. Contra os verdadeiros correu em `staging` a 2026-12-30, numa loja que já tinha conta; criar uma conta nova continua por ver.
 
 | Campo | Valor |
 |---|---|
@@ -16,6 +16,8 @@
 2. Criar dois *tokens* limitados a essa configuração, um que escreve e um que só lê. Entram no cofre do ambiente:
    - `KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA`, que só o `onboarding-lote` recebe;
    - `KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA`, que o `worker-canal-hnd`, o `agr` e o `onboarding-lote` recebem. A activação confere por este, porque é o que quem atende usa.
+   **Nenhum dos dois se guarda dentro do `kamba-atendimento`.** Um *token* de leitura lê a configuração inteira: se o de escrita lá
+   estivesse, quem só pode ler passava a poder escrever. O sítio deles é o projecto do ambiente.
 3. Reiniciar os três. O `worker-canal-hnd` regista `atendimento_pelo_projecto`, e o `agr` `segredos_do_atendimento` com `atendimento_do_projecto_proprio`. Se qualquer deles registar `atendimento_ilegivel`, o *token* ou o projecto estão errados, ou o Doppler não responde; `atendimento_legivel` diz que voltou.
 
 **Em produção, antes da primeira loja,** e outra vez se o *token* da plataforma mudar:
@@ -88,7 +90,8 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 
 ## 6. O que não está visto
 
-- A escrita no Doppler e a retoma de uma conta que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
+- A escrita no Doppler, com uma conta que já existia: **CONFIRMADO** em `staging`, a 2026-12-30 (`docs/evidencia/KAM-448.md` §4).
+- Criar uma conta nova no Chatwoot e retomar uma que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
 - Ligar uma loja nova **depois** de purgar outra. Se o Chatwoot guardar a permissão de uma conta já apagada, a lista de contas pode falhar para todas. Mede-se em `staging`.
 - A memória do comando ao lado do processo, no limite do contentor (192 MiB em produção). Mede-se em `staging`, com a loja de teste.
 
@@ -98,3 +101,4 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Esboço (KAM-448) | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | 2026-12-29 | Preparar o Chatwoot de produção, e dar e tirar o acesso a uma pessoa (KAM-590) | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | 2026-12-30 | O que se viu em `staging`, e onde não se guardam os dois *tokens* (KAM-448) | Equipa KAMBÁ (redigido por agente) |
