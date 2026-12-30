@@ -72,6 +72,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-588](tickets/KAM-588.md) | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | — |
 | [KAM-600](tickets/KAM-600.md) | O que o cliente conta de si e os dados pessoais dele chegam menos ao modelo, e duas tentativas de fuga dão alerta | fix | M | P1 | KAM-028, KAM-033, KAM-073, KAM-112 |
 | [KAM-601](tickets/KAM-601.md) | Quem lê o registo de auditoria deixa registo, e o isolamento entre lojas mede-se nos ficheiros, nas conversas e no número | feature | M | P1 | KAM-012, KAM-066 |
+| [KAM-602](tickets/KAM-602.md) | Um erro da base diz sempre o seu código no registo | fix | S | P2 | — |
 
 ---
 
@@ -2158,7 +2159,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 601 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 602 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

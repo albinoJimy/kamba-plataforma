@@ -7,7 +7,7 @@
  */
 
 import type { AntivirusClamd, CasosMortos, ServicoKyc } from "@kamba/core-ts/kyc";
-import type { Logger } from "@kamba/core-ts/logger";
+import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
 import { MetricaDaEspera } from "../retidos.ts";
@@ -180,7 +180,7 @@ export class CicloDosDocumentos {
     } catch (erro) {
       // O nome e o código, nunca a mensagem: pode levar o que a base disse da linha.
       const codigo = (erro as { code?: unknown }).code;
-      this.#o.log.error({ outcome: nome, error_code: typeof codigo === "string" ? codigo : erro instanceof Error ? erro.name : "desconhecido" });
+      this.#o.log.error({ outcome: nome, error_code: typeof codigo === "string" ? codigoDaBase(codigo) : erro instanceof Error ? erro.name : "desconhecido" });
     }
   }
 

@@ -15,9 +15,9 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { test } from "node:test";
+import { describe, it, test } from "node:test";
 
 import {
   CAMPOS,
@@ -36,11 +36,14 @@ import {
   type ProcessoMinimo,
   ServicoInvalidoError,
   VARIAVEL_ESTRITO,
+  codigoDaBase,
   idOpaco,
   instalar,
   mascararReferencia,
 } from "../src/logger/index.ts";
+import { codigoDe } from "../src/guia/conferencia.ts";
 import { codigoComClasse, nomeLegivel, validar, validarSvc } from "../src/logger/politica.ts";
+import { codigoDoErro } from "../src/provisioning/saga.ts";
 
 interface Vectores {
   campos: string[];
@@ -1052,4 +1055,48 @@ export function provaDeCompilacao(registo: Logger): void {
 
 test("a prova de compilacao existe e nao e chamada", () => {
   assert.equal(typeof provaDeCompilacao, "function");
+});
+
+describe("o SQLSTATE no `error_code` (KAM-602)", () => {
+  // Um por classe do Apêndice A do PostgreSQL com letras ou zeros a mais, e os que o repositório trata.
+  const CODIGOS = "40P01 55P03 57014 23505 42P01 42501 P0001 P0004 0A000 08006 22P02 25P02 2BP01 3D000 53300 57P01 F0000 HV000 HV00A XX000 XXA01".split(" ");
+
+  it("cada um sai na linha, em modo estrito, e nenhum se confunde com outro", () => {
+    for (const codigo of CODIGOS) assert.equal(validar("error_code", codigoDaBase(codigo)), codigoDaBase(codigo), codigo);
+    assert.equal(new Set(CODIGOS.map(codigoDaBase)).size, CODIGOS.length);
+    assert.deepEqual(["40P01", "55P03", "P0001", "57014"].map(codigoDaBase), ["40_P01", "55_P03", "P_0001", "57014"]);
+  });
+
+  it("o que não é um SQLSTATE volta como veio, e um conteúdo continua recusado", () => {
+    for (const codigo of ["ECONNREFUSED", "EPIPE", "E2BIG", "leitura_falhou", "TimeoutError", "http_503"]) assert.equal(codigoDaBase(codigo), codigo);
+    for (const conteudo of ["923456789", "Maria Joana", "A923456789"]) assert.equal(validar("error_code", codigoDaBase(conteudo)), null);
+  });
+
+  it("os que fazem o código antes de o registar já o dão nessa forma", () => {
+    const erro = Object.assign(new Error("deadlock detected"), { name: "error", code: "40P01" });
+    assert.deepEqual([codigoDe(erro), codigoDoErro(erro)], ["40_P01", "sql_40_P01"]);
+    assert.equal(validar("error_code", codigoDoErro(erro)), "sql_40_P01");
+  });
+
+  it("nenhum sítio põe no `error_code` o `code` de um erro sem passar pela função", () => {
+    const raiz = new URL("../../../", import.meta.url);
+    const DIRECTO = /error_code:(?!.*codigoDaBase).*\bas \{[^}]*\bcode\?[^}]*\}\)\.code/;
+    assert.match('error_code: (erro as { code?: string }).code ?? "x"', DIRECTO);
+    const achados: string[] = [];
+    let lidos = 0;
+    for (const pasta of ["packages", "services"]) {
+      for (const pacote of readdirSync(new URL(`${pasta}/`, raiz))) {
+        const src = new URL(`${pasta}/${pacote}/src/`, raiz);
+        if (!existsSync(src)) continue;
+        for (const f of readdirSync(src, { recursive: true, encoding: "utf8" }).filter((n) => n.endsWith(".ts"))) {
+          lidos += 1;
+          readFileSync(new URL(f, src), "utf8").split("\n").forEach((linha, n) => {
+            if (DIRECTO.test(linha)) achados.push(`${pasta}/${pacote}/src/${f}:${n + 1}`);
+          });
+        }
+      }
+    }
+    assert.ok(lidos > 200, `só se leram ${lidos} ficheiros`);
+    assert.deepEqual(achados, []);
+  });
 });

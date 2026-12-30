@@ -23,6 +23,7 @@
  */
 
 import { linhas } from "../inscricao/sql.ts";
+import { codigoDaBase } from "../logger/politica.ts";
 import { ANFITRIAO_DA_GRAPH, ESPERA_MAXIMA_MS, VERSAO_DA_GRAPH } from "../outbound/cliente.ts";
 import type { ClienteSql } from "../tenant_guard/index.ts";
 import { numeroCoincide } from "./numero.ts";
@@ -107,7 +108,7 @@ export class LeituraDoNumeroError extends Error {
 /** O código de uma falha, para o registo. O `motivo` do token e da leitura, o da base, ou o nome do erro. */
 export function codigoDe(erro: unknown): string {
   const e = erro as { motivo?: unknown; code?: unknown; name?: unknown } | null;
-  for (const v of [e?.motivo, e?.code, e?.name]) if (typeof v === "string" && /^[\w-]{1,64}$/.test(v)) return v;
+  for (const v of [e?.motivo, e?.code, e?.name]) if (typeof v === "string" && /^[\w-]{1,64}$/.test(v)) return codigoDaBase(v);
   return "desconhecido";
 }
 
