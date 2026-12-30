@@ -3037,7 +3037,7 @@ As condições de um orçamento chegam ao `screen` do KAM-088 em produção, e o
 
 ### Critérios de Aceitação
 
-- [ ] O `submit_quote` passa ao `responder` um `ScreeningPeloCom` com o sujeito das condições, sobre o `ClienteDoCom` do `KAMBA_COM_URL`; e corre numa *thread* (`asyncio.to_thread`, como os executores da ToolLayer), porque o AGR espera o COM até 20 s e o COM chama o `/internal/screening` do mesmo AGR — com o ciclo de eventos preso, o classificador sai por tempo e as condições recusam sempre.
+- [x] O `submit_quote` passa ao `responder` um `ScreeningPeloCom` com o sujeito das condições, sobre o `ClienteDoCom` do `KAMBA_COM_URL`; e corre numa *thread* (`asyncio.to_thread`, como os executores da ToolLayer), porque o AGR espera o COM até 20 s e o COM chama o `/internal/screening` do mesmo AGR — com o ciclo de eventos preso, o classificador sai por tempo e as condições recusam sempre.
 - [x] Os três *compose* definem o `KAMBA_AGR_URL` no COM e o `agr_screening_token` no AGR, que o verifica, e no COM, que o apresenta; o `secrets-inventory` passa a declarar onde é obrigatório.
 
 ### Detalhes Técnicos
@@ -3051,7 +3051,7 @@ As condições de um orçamento chegam ao `screen` do KAM-088 em produção, e o
 
 ### Definition of Done
 
-- [ ] Critérios de Aceitação satisfeitos; os critérios 1 e 2 do KAM-222 e a nota do critério 4 do KAM-123 revistos com a evidência.
+- [x] Critérios de Aceitação satisfeitos; os critérios 1 e 2 do KAM-222 e a nota do critério 4 do KAM-123 revistos com a evidência.
 - [x] Nenhum texto do dono em logs (ADR-010), e o `env_lint` e o `compose_prod` sem achados.
 
 ### Handoff para Claude Code
@@ -3100,18 +3100,18 @@ A revisão adversarial mostrou que, com a porta montada, o texto das condições
 
 ### Verificação dos Critérios de Aceitação
 
-Dois critérios: **o 2 marcado e o 1 parcial**, pela decisão do fundador de 2026-11-20 (secção acima). Os ensaios estão em [`services/agr/tests/test_submit_quote_screening.py`](../services/agr/tests/test_submit_quote_screening.py) (gate 4, AGR): o executor pela ToolLayer, com o transporte real (`httpx`) contra um COM de ensaio em `127.0.0.1` que fala o contrato do `POST /internal/screen`, e com o classificador desse COM a chamar o «AGR» no ciclo de eventos do ensaio.
+Dois critérios, **os dois marcados** desde 2026-12-30: o 1 esteve parcial pela decisão do fundador de 2026-11-20 (secção acima), até o KAM-230 abrir a porta. Os ensaios estão em [`services/agr/tests/test_submit_quote_screening.py`](../services/agr/tests/test_submit_quote_screening.py) (gate 4, AGR): o executor pela ToolLayer, com o transporte real (`httpx`) contra um COM de ensaio em `127.0.0.1` que fala o contrato do `POST /internal/screen`, e com o classificador desse COM a chamar o «AGR» no ciclo de eventos do ensaio.
 
 | Critério | Estado | Evidência nomeada |
 |---|---|---|
-| 1 | parcial | **A metade entregue, medida com a porta aberta por remendo:** condições limpas seguem — uma chamada ao COM com os dois cabeçalhos, o sujeito das condições, o `quote_id` como referência, a categoria do tenant (`null`) e o `actor` `grafo-dono`, e uma ao classificador do «AGR» (`test_condicoes_limpas_seguem_pelo_com_e_pelo_classificador`). O mesmo executor no ciclo recusa (`test_com_o_ciclo_preso_as_condicoes_recusam`). Sem condições nada vai ao COM (`test_sem_condicoes_nao_vai_ao_com`); sem COM as condições recusam e a resposta sem elas segue (`test_sem_com_as_condicoes_recusam_e_sem_elas_segue`). A porta é a do sujeito das condições, com a vertical do turno e o tecto do executor (`TestAPortaDasCondicoes`), e o `__main__` passa-lhe o cliente (`TestOArranque`). **A metade por entregar, por decisão do fundador (opção B):** em produção a porta fica fechada até as condições terem finalidade de transferência própria; o executor não passa porta nenhuma, e as condições recusam sem irem ao COM (`test_sem_finalidade_as_condicoes_recusam_sem_ir_ao_com`, `test_sem_finalidade_nao_ha_porta`). Credor **KAM-230**. **Revisto pelo KAM-230:** a porta abre com a `classificacao_de_condicoes`; os dois ensaios da porta fechada saíram, substituídos pelos do `TestAFinalidade` (a finalidade no corpo do COM e no classificador), e a montagem mede-se de ponta a ponta contra o COM a correr |
+| 1 | marcado (2026-12-30) | **A porta abre em produção desde o KAM-230**, reconferido na árvore de hoje: `porta_das_condicoes` devolve o `ScreeningPeloCom` com o sujeito das condições, o `__main__` passa o cliente do COM aos `executores`, e a *thread* é o `asyncio.to_thread` da ToolLayer (`tls/camada.py`). A finalidade até ao classificador: `TestAFinalidade`. O texto que segue é o de antes. **A metade entregue, medida com a porta aberta por remendo:** condições limpas seguem — uma chamada ao COM com os dois cabeçalhos, o sujeito das condições, o `quote_id` como referência, a categoria do tenant (`null`) e o `actor` `grafo-dono`, e uma ao classificador do «AGR» (`test_condicoes_limpas_seguem_pelo_com_e_pelo_classificador`). O mesmo executor no ciclo recusa (`test_com_o_ciclo_preso_as_condicoes_recusam`). Sem condições nada vai ao COM (`test_sem_condicoes_nao_vai_ao_com`); sem COM as condições recusam e a resposta sem elas segue (`test_sem_com_as_condicoes_recusam_e_sem_elas_segue`). A porta é a do sujeito das condições, com a vertical do turno e o tecto do executor (`TestAPortaDasCondicoes`), e o `__main__` passa-lhe o cliente (`TestOArranque`). **A metade por entregar, por decisão do fundador (opção B):** em produção a porta fica fechada até as condições terem finalidade de transferência própria; o executor não passa porta nenhuma, e as condições recusam sem irem ao COM (`test_sem_finalidade_as_condicoes_recusam_sem_ir_ao_com`, `test_sem_finalidade_nao_ha_porta`). Credor **KAM-230**. **Revisto pelo KAM-230:** a porta abre com a `classificacao_de_condicoes`; os dois ensaios da porta fechada saíram, substituídos pelos do `TestAFinalidade` (a finalidade no corpo do COM e no classificador), e a montagem mede-se de ponta a ponta contra o COM a correr |
 | 2 | marcado | Os três *compose* lidos pelo `docker compose config` (Docker 29.7.2, 2026-11-19): o COM com `KAMBA_AGR_URL=http://agr:8000` e o `KAMBA_SECRET_AGR_SCREENING_TOKEN`, o AGR com o mesmo segredo, nos três; o `prod` sem o segredo recusa na interpolação. O marcador no `egress_dez` (`test_cada_variavel_obrigatoria_tem_marcador`). O inventário com `obrigatorio_em: [dev, staging, prod]` (`secrets_inventory`, suite: 77 ensaios). **Não medido:** o arranque da pilha com o classificador a responder, que pede o LiteLLM e uma chave |
 
 ### Verificação da Definition of Done
 
 | Caixa | Estado | Evidência nomeada |
 |---|---|---|
-| 1 | parcial | O critério 2 marcado e o 1 parcial, com o credor (**KAM-230**); o critério 1 e a nota da verificação do KAM-222 e a nota do critério 4 do KAM-123 revistos, com o fecho da decisão do fundador de 2026-11-20 |
+| 1 | marcado (2026-12-30) | Os dois critérios estão marcados. O texto que segue é o de antes. O critério 2 marcado e o 1 parcial, com o credor (**KAM-230**); o critério 1 e a nota da verificação do KAM-222 e a nota do critério 4 do KAM-123 revistos, com o fecho da decisão do fundador de 2026-11-20 |
 | 2 | marcado | A recusa de uma regra da política não leva o texto à saída, ao erro, ao `repr` do resultado nem a registo nenhum (`test_uma_regra_da_politica_recusa_sem_o_texto_em_registo_nenhum`); o COM em baixo e o AGR em baixo recusam sem prender o turno (`test_com_em_baixo_recusa_depressa`, `test_agr_em_baixo_durante_o_screen_recusa`, `test_um_com_lento_nao_prende_o_turno`). `env_lint lint` e `compose_prod lint`: **0 achados**; os canários deles, 25 de 25 e 67 de 67 casos a morder |
 
 ### Verificação da revisão adversarial
