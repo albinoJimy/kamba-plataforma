@@ -78,7 +78,7 @@ DESENHO = (
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/2Q=="
 )
 
-#: No Pod do `onboarding-lote`, o processo que escreve em qualquer classe. Entrada: `{"tenant": t, "jpeg": base64}`.
+#: No Pod do `onboarding-lote`, o processo que escreve em qualquer classe. Entrada: `{"tenant": t, "jpeg": base64, "tiradas": n}`.
 NODE = r"""
 const raiz = process.cwd();
 const { armazenamentoDoLote } = await import(raiz + '/services/onboarding-web/src/lote/processo.ts');
@@ -87,8 +87,8 @@ for await (const p of process.stdin) entrada += p;
 const o = JSON.parse(entrada);
 const ctx = { tenantId: o.tenant };
 const sto = armazenamentoDoLote({ ambiente: 'staging', env: process.env });
-// Sempre a mesma: repetir escreve por cima, e nao deixa ficheiros soltos.
-const chave = `t/${o.tenant}/produto/2026/12/00000000-0000-4000-8000-000000000362`;
+// Repetir escreve por cima, e nao deixa ficheiros soltos. Uma que o dono tirou nunca volta (KAM-606): a seguinte tem outro numero.
+const chave = `t/${o.tenant}/produto/2026/12/00000000-0000-4000-8000-${String(o.tiradas * 1000 + 362).padStart(12, '0')}`;
 await sto.put(ctx, chave, Buffer.from(o.jpeg, 'base64'), { contentType: 'image/jpeg', classe: 'produto', retainUntil: new Date(Date.now() + 3650 * 86400000) });
 process.stdout.write('\n' + JSON.stringify({ chave }) + '\n');
 """
@@ -102,11 +102,16 @@ def foto_do_produto():
               % (TENANT, SKU)).strip()
 
 
+def fotos_tiradas():
+    return int(um("/*q:tiradas*/ SELECT coalesce(max(cardinality(fotos_retiradas)), 0) FROM platform.offer_terms "
+                  "WHERE tenant_id = '%s' AND sku = '%s';" % (TENANT, SKU)))
+
+
 def por_a_foto():
     """So se faltar: nao se toma o lugar de uma que o dono da loja de ensaio la tenha posto."""
     if foto_do_produto():
         return False
-    feito = no_pod("onboarding-lote", NODE_DA_FOTO, json.dumps({"tenant": TENANT, "jpeg": DESENHO}))
+    feito = no_pod("onboarding-lote", NODE_DA_FOTO, json.dumps({"tenant": TENANT, "jpeg": DESENHO, "tiradas": fotos_tiradas()}))
     try:
         chave = json.loads(feito.stdout.strip().splitlines()[-1])["chave"]
     except (IndexError, ValueError, KeyError):
