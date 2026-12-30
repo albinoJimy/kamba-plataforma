@@ -80,7 +80,7 @@ A terceira é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s 
 dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
 ficheiro das rotas antes dos Deployments. A quarta é o `onboarding-web`, o painel e o registo (KAM-521): faz como o `com`, e só abre a
 porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar. A quinta é o `litellm` (KAM-567): o antigo atende enquanto o novo arranca, que em `staging` já passou de dois minutos. A
-instalação continua a esperar 120 s: se reverter por isso, o assistente não chegou a parar.
+instalação espera 360 s por ele (*proposta*): se vier avariado, a reversão passa dos 300 s, com o antigo a atender.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot só pára, e o
 LiteLLM só se troca, quando a versão, a configuração ou os segredos deles mudam.
 Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira

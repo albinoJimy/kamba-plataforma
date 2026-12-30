@@ -145,7 +145,7 @@ def pedido_de_memoria(memoria_mib: int) -> int:
 #: KAM-531: o pedido e tambem o peso, quando o no esta cheio. Com um decimo, o antivirus levou 79 s de `staging` a carregar as
 #: assinaturas; ensaiado com 12 vizinhos ocupados, 52 s com 100m e 14 s com 500m (*proposta*). O tecto nao muda.
 #: KAM-567: o `litellm` gasta cerca de 32 s de CPU a arrancar. Com o no cheio: 302 s com 150m, 61 s com 500m e 32 s com
-#: 1000m (*proposta*), e a instalacao espera 120 s: em `staging` ja levou 270, com o antigo a servir desde o §5.1.
+#: 1000m (*proposta*), e a instalacao espera 360 s (`ESPERAS`): em `staging` ja levou 270.
 PEDIDO_DE_CPU = {"antivirus": 500, "litellm": 1000}
 
 
@@ -488,6 +488,10 @@ def pod(
 #: versoes diferentes, mediram-se no `docs/evidencia/KAM-567.md` §5.1. **Uma imagem nova dele repete essa medicao.** Um
 #: nome novo aqui pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
 SOBREPOEM = frozenset({"com", "gwy-canais", "onboarding-web", BORDA_SERVICO, LITELLM})
+
+#: KAM-567: quantas esperas da instalacao tem um servico de uma replica que arranca devagar. So serve a quem esta no
+#: `SOBREPOEM`: o antigo continua a servir, e esperar mais nao corta nada. *Proposta*: com 3, 360 s; o `litellm` ja levou 270.
+ESPERAS = {LITELLM: 3}
 
 
 def troca(servico: fonte.Servico) -> dict:
