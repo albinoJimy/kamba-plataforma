@@ -403,7 +403,7 @@ groups:
       # LIMITE: um alerta por tipo, e nao por entrada. Com um ligado, a entrada
       # seguinte do mesmo tipo nao da alerta novo: o runbook manda sempre listar.
       #
-      # Quatro regras, e nao uma: o prazo muda com o tipo.
+      # Varias regras, e nao uma: o prazo muda com o tipo.
 
       # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. O
       # `order.created` e do KAM-465: e o que o `pay` le para criar a cobranca, e o
@@ -424,9 +424,8 @@ groups:
 
       # Uma resposta que o cliente nao recebeu nao espera uma hora. A serie so existe
       # enquanto a resposta tem menos de 24 h (`HORAS_DE_UMA_RESPOSTA`): depois, a
-      # janela da Meta fechou e um texto livre ja nao sai. As que ainda podiam sair (um
-      # *template*, ou a resposta ao dono no painel) perdem o alerta na mesma. **Passado o dia o alerta
-      # cala-se sem ninguem ter agido**, e a entrada fica contada no `evt_dlq_open`.
+      # janela da Meta fechou e um texto livre ja nao sai. A entrada continua por tratar,
+      # e quem o diz passa a ser a `resposta_por_tratar_na_fila_de_mortos`, abaixo.
       # A severidade e as 24 h sao *proposta*.
       - alert: resposta_na_fila_de_mortos
         expr: 'max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"}) >= 0'
@@ -437,6 +436,21 @@ groups:
           componente: worker-canal
         annotations:
           resumo: Uma resposta ao cliente falhou de vez e ele nao a recebeu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # Passadas as 24 h, a resposta antiga continua a alertar ate alguem fechar a entrada
+      # (KAM-006, criterio 5). E outro nome, e nao a regra de cima sem prazo: assim uma
+      # resposta nova ainda se distingue das antigas, que e porque a de cima se cala (KAM-465).
+      # Sem idade publicada ha so antigas; com uma recente, e a de cima que esta ligada.
+      - alert: resposta_por_tratar_na_fila_de_mortos
+        expr: 'max by (tipo) (evt_dlq_open{tipo="agent.replied"}) > 0 unless on (tipo) max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"})'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Uma resposta que o cliente nao recebeu esta por tratar ha mais de um dia.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
       # Os outros tipos, ao fim de uma hora (KAM-006, `HORAS_ATE_ALERTAR`). A idade
@@ -452,7 +466,7 @@ groups:
           resumo: Um evento esta na fila de mortos ha mais de uma hora e o efeito dele nao se aplicou.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
-      # Fila vazia e fila por ler dao as tres regras acima caladas. Esta separa-as: a
+      # Fila vazia e fila por ler dao as regras acima caladas. Esta separa-as: a
       # hora da ultima leitura falta, ou tem mais de tres passagens (900 s). O `for`
       # deixa passar uma instalacao, em que o Pod novo pode esperar uma passagem
       # pela lideranca. Os 900 s e os 10 min sao *proposta*.

@@ -216,6 +216,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `mensagem_ao_cliente_perdida` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-488. Não é do §9.2; a severidade e a janela são *proposta* |
 | `pagamento_na_fila_de_mortos` | P1 | `evento-na-fila-de-mortos.md` | sim | KAM-465. É a linha «DLQ de `payment.*`» do §9.2, que lhe dá o RB-K02; esse é o do facilitador em baixo e não trata a entrada |
 | `resposta_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. Não é do §9.2; a severidade e as 24 h são *proposta* |
+| `resposta_por_tratar_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-006. A mesma resposta depois das 24 h, até alguém fechar a entrada |
 | `evento_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. A hora é a do KAM-006 |
 | `fila_de_mortos_por_ler` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. Não é do §9.2; os 900 s e os 10 min são *proposta* |
 | `avisos_de_pagamento_recusados` | P1 | RB-K02 | sim | KAM-463. A linha *Callbacks* do §9.2, primeira metade |

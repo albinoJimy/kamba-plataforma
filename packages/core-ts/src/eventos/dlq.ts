@@ -63,10 +63,10 @@ export const TIPO_DA_RESPOSTA = 'agent.replied';
  * Durante quantas horas uma resposta por entregar ainda alerta (*proposta*).
  *
  * São as da janela da Meta: passadas, a resposta já não sai como texto livre. Um
- * *template* e a resposta ao dono no painel ainda podiam sair, e perdem o alerta
- * na mesma: um dia de alerta é o limite para todas. A entrada fica aberta e contada em `evt_dlq_open`; só
- * deixa de ter idade. Sem isto, uma resposta antiga deixava o alerta ligado para
- * sempre, e a seguinte já não se notava.
+ * *template* e a resposta ao dono no painel ainda podiam sair, e perdem este alerta
+ * na mesma. A entrada fica aberta e contada em `evt_dlq_open`; só deixa de ter idade, e é por isso
+ * que passa a alertar pela `resposta_por_tratar_na_fila_de_mortos`, até alguém a fechar (KAM-006).
+ * São dois alertas porque, com um só, uma resposta antiga deixava-o ligado e a seguinte já não se notava.
  */
 export const HORAS_DE_UMA_RESPOSTA = 24;
 
