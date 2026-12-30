@@ -103,6 +103,9 @@ O que tem de estar feito antes está em [`lista.yaml`](../../infra/k3s/prod/list
 **Com poucas lojas, o `ingress_parado` gasta SMS sem haver avaria**: acende com dez minutos de dia sem mensagens de cliente nenhum, até quatro
 SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não manda, ou se espera por mais movimento.
 
+**Risco aceite pelo fundador a 2026-12-30, que não trava a abertura:** o SMS é o único caminho. Um alerta grave pode cair no spam do telefone, ou não chegar com
+ele desligado ou sem rede, e ninguém o sabe. No telefone de quem opera, marca-se antes o remetente «KAMBA» como seguro. Só uma segunda pessoa a receber cobre o resto.
+
 ## 6. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
