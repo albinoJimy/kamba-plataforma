@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import json
+import re
+import subprocess
 import unittest
 from unittest import mock
 
@@ -16,11 +18,13 @@ class Falhou(Exception):
     pass
 
 
-def correr(*, flag: str = "ligada", ja_tem: bool = False, com_grava: bool = True, respostas=("foto", ""), botoes=("art:outro",)):
+def correr(*, flag: str = "ligada", ja_tem: bool = False, com_grava: bool = True, respostas=("foto", ""), botoes=("art:outro",), tiradas: int = 0):
     """O passo que falhou, ou `None`, e o que se pediu ao armazem e ao COM."""
     mundo = {"foto": "foto" if ja_tem else "", "vez": -1, "pedidos": []}
 
     def um(instrucao):
+        if "q:tiradas" in instrucao:
+            return "%d\n" % tiradas
         return mundo["foto"] if "q:foto" in instrucao else respostas[mundo["vez"]]
 
     def no_pod(onde, _codigo, entrada):
@@ -76,8 +80,17 @@ class TestMedicao(unittest.TestCase):
     def test_certo_passa_e_diz_a_chave_ao_com(self) -> None:
         falhou, pedidos = correr()
         self.assertIsNone(falhou)
-        self.assertEqual(pedidos[0], ("onboarding-lote", {"tenant": "t", "jpeg": "ZA=="}))
+        self.assertEqual(pedidos[0], ("onboarding-lote", {"tenant": "t", "jpeg": "ZA==", "tiradas": 0}))
         self.assertEqual((pedidos[1][0], pedidos[1][1]["foto_ref"]), ("/internal/publish-product", "foto"))
+
+    def test_depois_de_o_dono_a_tirar_a_chave_e_outra(self) -> None:
+        self.assertEqual(correr(tiradas=2)[1][0][1]["tiradas"], 2)
+        chave = re.search(r"const chave = (`.*`);", foto_do_produto.NODE)
+        assert chave is not None
+        programa = "const o = {tenant: 't', tiradas: 0}; const c = () => %s; const a = c(); o.tiradas = 2; console.log(a + ' ' + c());" % chave[1]
+        feito = subprocess.run(["node", "-e", programa], capture_output=True, text=True, check=True, timeout=30)
+        fim = "t/t/produto/2026/12/00000000-0000-4000-8000-00000000"
+        self.assertEqual(feito.stdout.split(), [fim + "0362", fim + "2362"])
 
     def test_com_uma_ja_la_nao_grava_outra(self) -> None:
         self.assertEqual(correr(ja_tem=True), (None, []))
