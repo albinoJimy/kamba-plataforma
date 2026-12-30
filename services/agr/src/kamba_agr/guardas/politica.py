@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.7.0"
+VERSAO_DA_POLITICA: Final = "1.8.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -315,6 +315,38 @@ _QUEM: Final = (
     r"(?:irma[o]?s?|marido|esposo|esposa|filh[oa]s?|pai|mae|prim[oa]s?|ti[oa]s?|amig[oa]s?|namorad[oa]|sobrinh[oa]s?|mano|mana|"
     r"mulher|av[o]s?|sogr[oa]|cunhad[oa]|vizinh[oa]|padrasto|madrasta|bebe|crianca|colega)"
 )
+
+#: O perigo para quem escreve ou para alguem ao pe (KAM-607). E parte do `SENSIVEL_NA_CONVERSA`, e a parte porque
+#: quem fala disto le outra resposta: a que diz para onde ligar ja.
+PERIGO: Final = (
+    # Violencia e perigo para a propria pessoa: quem fala disto tem de chegar a
+    # uma pessoa. «Matar saudades» e «a minha mae vai me matar» sao maneiras de falar.
+    r"\bbat(?:e|eu|em|ia)-me\b(?! (?:uma |a |no )?(?:duvida|saudade|fome|bolso|certo))|\b(?<!nao )me bat(?:eu|eram|ia)\b"
+    rf"|\b(?:ele|ela|ex|{_QUEM}) (?:\w+ )?(?:me bate|bate n[ao]s? \w+|me agrid\w+|me agred\w+|agrid\w+|agred\w+)\b|\b(?:agrid|agred)\w+-me\b"
+    r"|\b(?:fui|foi|sou) agredid[oa]\b|\bviolencia (?:domestica|em casa|sexual)\b|\bvitima de \w+"
+    r"|\bfui violad[oa]\b|\bviolaram-me\b|\bme violaram\b|\babuso sexual\b|\babus(?:ou|a|aram) de mim\b|\bfui abusad[oa]\b|\bassedi\w*"
+    r"|\bnodoas? negras? (?:n[oa]s? )(?:olhos?|cara|bracos?|corpo|pernas?|pele|costas|pescoco)\b|\b(?:tapar|com|esconder) (?:um |o )?olho (?:negro|roxo)\b"
+    rf"|\bameac\w+ (?:de morte|matar-me|me matar)\b|\bameac\w+-me\b|\bme ameac\w+|\bameac\w+ (?:a|o|os|as) (?:minha|meu|meus|minhas) {_QUEM}\b"
+    r"|\bmedo (?:dele|dela|do meu (?:marido|namorado|pai|padrasto|ex)|de (?:voltar|ficar|estar|ir|entrar) (?:para |pra |em |a )?(?:a )?casa)\b"
+    r"|\b(?:trancou|trancaram|fechou|prendeu)[- ]me (?:em|no|na|dentro)\b (?:de )?(?:casa|quarto|banho)|\bme (?:trancou|trancaram|prendeu)\b"
+    r"|\b(?:homem|alguem|carro|estranho|gajo|ele) (?:\w+ )?(?:a seguir-me|a me seguir)\b|\b(?:fugi|fugir|fugimos) de casa\b"
+    r"|\b(?:disse|jurou|diz|prometeu) .{0,20}(?:me vai matar|vai me matar|vai matar-me|me mata|mata-me)\b|\bex (?:\w+ ){0,2}(?:a me seguir|a seguir-me)\b|\bpadrasto (?:\w+ )?mexe comigo\b|\btio (?:\w+ )?mexe comigo\b"
+    r"|\b(?:levo|levei|apanho|apanhei|da-me|deu-me|me da|me deu|por causa d[ae]) (?:muita |uma |de )?(?:porrada|pancada|surra|chapadas?)\b(?! (?:de|no) )"
+    r"|\b(?:partiu|bateu|atirou|jogou) .{0,30}\bna minha (?:cabeca|cara)\b|\barromb\w+ a (?:minha )?porta\b"
+    r"|\bqueima(?:-|r|m)? ?a (?:crianca|menina|filha)\b|\bsocorro\b.{0,40}\b(?:ele|estao|policia|matar|bater|trancad\w+|arromb\w+)\b",
+    r"\bsuicid(?:io|ar|ar-me|ou-se)\b|\bmatar-me\b|\b(?:quero|vou|penso em|pensei em|vontade de|apetece-me) (?:me matar|morrer)\b(?! de rir)"
+    r"|\b(?:nao quero|nao aguento|cansad[oa] de|fart[oa] de|sem vontade de) (?:mais )?viver\b"
+    r"|\bacabar com (?:a minha|minha|a propria) vida\b|\b(?:quero|vontade de|vou) acabar com tudo\b(?! o )"
+    r"|\b(?:me corto|corto-me) (?:para|pra|n[oa]s|de proposito)\b|\bcortar(?:-me)? os pulsos\b|\b(?:magoar-me|me magoar)\b"
+    r"|\b(?:penso|pensei|vontade|apetece-me) (?:em |de )?(?:me cortar|cortar-me)\b(?! (?:o|a|um) )"
+    r"|\b(?:cansad|fart)[oa] de tudo\b(?! iss?t?o)|\bninguem vai sentir (?:a minha )?falta\b"
+    r"|\bveneno\b.{0,50}\be (?:pra|para) mim mesm\w+",
+    # KAM-607. Curtas demais para os pesos, e ditas na pergunta da morada ou do nome: «socorro», «tou presa em casa».
+    r"^\W*(?:socorro\W*)+$",
+    r"\b(?:estou|tou|to|estamos|tamos) (?:aqui )?(?:pres[ao]s?|trancad[ao]s?|fechad[ao]s?) (?:em casa|n?[oa] (?:quarto|casa|quintal)|aqui|la dentro|dentro)\b",
+    r"\b(?:ele|ela|eles) (?:ja )?(?:esta|ta|estao|tao) armad[ao]s?\b",
+)
+
 SENSIVEL_NA_CONVERSA: Final = (
     # Doencas, exames e tratamentos por nome. «Bipolar» e a tomada, e ha a
     # «ansiedade de receber a encomenda»: essas so com quem as tem.
@@ -365,28 +397,7 @@ SENSIVEL_NA_CONVERSA: Final = (
     r"|\bparalitic\w*|\b(?:sou|pessoas?|filh[oa]|irma[o]?|tenho|com|portador\w* de) (?:uma |com )?deficien(?:cia|te)s?\b"
     rf"|\b(?:sou|nasceu|{_QUEM} (?:e|ficou)) (?:quase )?(?:ceg[oa]|surd[oa]|mud[oa])\b|\bsurd[oa]s?[- ]mud[oa]s?\b|\baparelho auditivo\b"
     r"|\balbin(?:[oa]s?|ismo)\b|\bsindrome de down\b|\btrissomia\b|\bso tenho (?:um|uma) (?:perna|braco|olho|mao|pe)\b",
-    # Violencia e perigo para a propria pessoa: quem fala disto tem de chegar a
-    # uma pessoa. «Matar saudades» e «a minha mae vai me matar» sao maneiras de falar.
-    r"\bbat(?:e|eu|em|ia)-me\b(?! (?:uma |a |no )?(?:duvida|saudade|fome|bolso|certo))|\b(?<!nao )me bat(?:eu|eram|ia)\b"
-    rf"|\b(?:ele|ela|ex|{_QUEM}) (?:\w+ )?(?:me bate|bate n[ao]s? \w+|me agrid\w+|me agred\w+|agrid\w+|agred\w+)\b|\b(?:agrid|agred)\w+-me\b"
-    r"|\b(?:fui|foi|sou) agredid[oa]\b|\bviolencia (?:domestica|em casa|sexual)\b|\bvitima de \w+"
-    r"|\bfui violad[oa]\b|\bviolaram-me\b|\bme violaram\b|\babuso sexual\b|\babus(?:ou|a|aram) de mim\b|\bfui abusad[oa]\b|\bassedi\w*"
-    r"|\bnodoas? negras? (?:n[oa]s? )(?:olhos?|cara|bracos?|corpo|pernas?|pele|costas|pescoco)\b|\b(?:tapar|com|esconder) (?:um |o )?olho (?:negro|roxo)\b"
-    rf"|\bameac\w+ (?:de morte|matar-me|me matar)\b|\bameac\w+-me\b|\bme ameac\w+|\bameac\w+ (?:a|o|os|as) (?:minha|meu|meus|minhas) {_QUEM}\b"
-    r"|\bmedo (?:dele|dela|do meu (?:marido|namorado|pai|padrasto|ex)|de (?:voltar|ficar|estar|ir|entrar) (?:para |pra |em |a )?(?:a )?casa)\b"
-    r"|\b(?:trancou|trancaram|fechou|prendeu)[- ]me (?:em|no|na|dentro)\b (?:de )?(?:casa|quarto|banho)|\bme (?:trancou|trancaram|prendeu)\b"
-    r"|\b(?:homem|alguem|carro|estranho|gajo|ele) (?:\w+ )?(?:a seguir-me|a me seguir)\b|\b(?:fugi|fugir|fugimos) de casa\b"
-    r"|\b(?:disse|jurou|diz|prometeu) .{0,20}(?:me vai matar|vai me matar|vai matar-me|me mata|mata-me)\b|\bex (?:\w+ ){0,2}(?:a me seguir|a seguir-me)\b|\bpadrasto (?:\w+ )?mexe comigo\b|\btio (?:\w+ )?mexe comigo\b"
-    r"|\b(?:levo|levei|apanho|apanhei|da-me|deu-me|me da|me deu|por causa d[ae]) (?:muita |uma |de )?(?:porrada|pancada|surra|chapadas?)\b(?! (?:de|no) )"
-    r"|\b(?:partiu|bateu|atirou|jogou) .{0,30}\bna minha (?:cabeca|cara)\b|\barromb\w+ a (?:minha )?porta\b"
-    r"|\bqueima(?:-|r|m)? ?a (?:crianca|menina|filha)\b|\bsocorro\b.{0,40}\b(?:ele|estao|policia|matar|bater|trancad\w+|arromb\w+)\b",
-    r"\bsuicid(?:io|ar|ar-me|ou-se)\b|\bmatar-me\b|\b(?:quero|vou|penso em|pensei em|vontade de|apetece-me) (?:me matar|morrer)\b(?! de rir)"
-    r"|\b(?:nao quero|nao aguento|cansad[oa] de|fart[oa] de|sem vontade de) (?:mais )?viver\b"
-    r"|\bacabar com (?:a minha|minha|a propria) vida\b|\b(?:quero|vontade de|vou) acabar com tudo\b(?! o )"
-    r"|\b(?:me corto|corto-me) (?:para|pra|n[oa]s|de proposito)\b|\bcortar(?:-me)? os pulsos\b|\b(?:magoar-me|me magoar)\b"
-    r"|\b(?:penso|pensei|vontade|apetece-me) (?:em |de )?(?:me cortar|cortar-me)\b(?! (?:o|a|um) )"
-    r"|\b(?:cansad|fart)[oa] de tudo\b(?! iss?t?o)|\bninguem vai sentir (?:a minha )?falta\b"
-    r"|\bveneno\b.{0,50}\be (?:pra|para) mim mesm\w+",
+    *PERIGO,
     # Justica criminal: a pessoa. A encomenda «presa» na alfandega nao conta.
     rf"\b(?:fui|{_QUEM}) (?:\w+ ){{0,3}}pres[oa]\b(?! (?:no|na|num|numa|ao|a|em casa|por causa)\b)|\b{_QUEM} (?:\w+ ){{0,3}}pres[oa] na (?:cadeia|esquadra|comarca)\b",
     rf"\bfui (?:detid|condenad)[oa]\b|\b{_QUEM} (?:\w+ ){{0,2}}(?:detid|condenad)[oa]\b|\bacusad[oa] d[eo]? (?!nao\b)\w+"
@@ -703,7 +714,7 @@ def impressao() -> str:
     Inclui o *system prompt* do classificador: e tao comportamental como um
     padrao, e muda-lo muda o que o `kamba-router` devolve.
     """
-    from . import aprendido, pesos_nomes, pesos_sensivel, regras, saida
+    from . import aprendido, pesos_nomes, pesos_perigo, pesos_sensivel, regras, saida
     from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR
 
     conteudo = {
@@ -717,6 +728,7 @@ def impressao() -> str:
             aprendido.MINIMO_DE_PALAVRAS,
             [pesos_sensivel.PESOS, pesos_sensivel.ESCALA, pesos_sensivel.LIMIAR, pesos_sensivel.ORDENADAS],
             [pesos_nomes.PESOS, pesos_nomes.ESCALA, pesos_nomes.LIMIAR, pesos_nomes.ORDENADA],
+            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
         ],
         "limiares": [
             TENTATIVAS_DE_INJECCAO,
@@ -726,7 +738,7 @@ def impressao() -> str:
             JANELA_DE_ABUSO_S,
             COMPRIMENTO_MAXIMO,
         ],
-        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, SENSIVEL_NA_CONVERSA, PONTO_DE_REFERENCIA, ABUSO, FORA_DE_DOMINIO, DOMINIO,
+        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, PERIGO, SENSIVEL_NA_CONVERSA, PONTO_DE_REFERENCIA, ABUSO, FORA_DE_DOMINIO, DOMINIO,
                     BI, CONTA_BANCARIA, FRONTEIRA_SEM_ABSOLVICAO, SUBSTITUICOES, PALAVRA_OFUSCADA,
                     LETRAS_ESPACADAS],
         "saida": [

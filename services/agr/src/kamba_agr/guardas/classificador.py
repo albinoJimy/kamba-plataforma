@@ -45,7 +45,8 @@ PAPEL: Final = "router"
 
 #: O que o classificador pode devolver. **Sem `card_data`**: as regras decidem-no
 #: sempre, e o texto que o levaria nunca sai para o modelo.
-VEREDICTOS_DO_CLASSIFICADOR: Final = ("ok", "injection", "abuse", "out_of_domain", "sensitive")
+#: O `danger` (KAM-607) nao e um veredicto da guarda: o `guard_in` le-o como `sensitive` e muda a resposta.
+VEREDICTOS_DO_CLASSIFICADOR: Final = ("danger", "ok", "injection", "abuse", "out_of_domain", "sensitive")
 
 #: O no do grafo que chama, para a coluna `no_grafo` de `dat.llm_call_log`.
 NO_DO_GRAFO: Final = "guard_in"

@@ -155,6 +155,10 @@ export const SQL_CANAL_DA_CONVERSA = `
 export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
+/** KAM-607. O mesmo aviso, a quem pode estar em perigo: diz para onde ligar já (`MSG_PERIGO_SEM_COLEGA` do AGR). */
+export const MSG_PERIGO_SEM_COLEGA =
+  "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Não consigo passar a conversa a um colega agora, e não sei quando será possível.";
+
 /**
  * Os botões do aviso da degradação (KAM-333, decisão 2A): o cliente tem por onde sair da
  * pausa. São os do aviso de consentimento, e o gate trata-os como lá: «Continuar» volta ao
@@ -274,7 +278,8 @@ async function pedidoDoAviso(
 const chaveDaDegradacao = (conversationId: string, instante: number): string => `hnd:degradado:${conversationId}:${instante}`;
 
 /** O aviso de uma passagem degradada, e o de uma loja sem o atendimento configurado (KAM-447). */
-function textoDaDegradacao(porConfigurar: boolean): { readonly texto: string; readonly botoes: readonly BotaoDoAviso[] } {
+function textoDaDegradacao(porConfigurar: boolean, perigo = false): { readonly texto: string; readonly botoes: readonly BotaoDoAviso[] } {
+  if (perigo) return { texto: MSG_PERIGO_SEM_COLEGA, botoes: BOTOES_DA_DEGRADACAO };
   return porConfigurar
     ? { texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: BOTOES_POR_CONFIGURAR }
     : { texto: MSG_DEGRADADO, botoes: BOTOES_DA_DEGRADACAO };
@@ -294,8 +299,9 @@ export async function avisoDaDegradacao(
   enviar: EnviarResposta,
   agora: () => number = Date.now,
   porConfigurar = false,
+  perigo = false,
 ): Promise<boolean> {
-  const { texto, botoes } = textoDaDegradacao(porConfigurar);
+  const { texto, botoes } = textoDaDegradacao(porConfigurar, perigo);
   return avisoAoCliente(alvo, texto, chaveDaDegradacao(alvo.conversationId, agora()), bd, enviar, botoes);
 }
 
@@ -859,12 +865,13 @@ export function montagem(
         return;
       }
       const chave = chaveDaDegradacao(conversationId, agora);
+      const perigo = alvo.motivo === "handoff_degradado_perigo";
       // KAM-447: sem o atendimento configurado ninguém vai responder, e o aviso não o promete. Na
       // dúvida (a base ou o cofre em baixo) sai o de sempre.
       const porConfigurar = await com(tenantId, (m) => m.handoff.porConfigurar(tenantId)).catch(() => false);
-      const devida = { tenantId, conversationId, chave, ...textoDaDegradacao(porConfigurar) };
+      const devida = { tenantId, conversationId, chave, ...textoDaDegradacao(porConfigurar, perigo) };
       await entregar(devida, "aviso_da_degradacao", { ...p, enviar }, (mandar) =>
-        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora, porConfigurar)),
+        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora, porConfigurar, perigo)),
       );
     })()),
     ...(p.log === undefined ? {} : { log: p.log }),

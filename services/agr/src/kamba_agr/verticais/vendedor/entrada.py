@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
 from kamba_core.idx import usos
 
@@ -27,6 +27,7 @@ from .apoio import (
     Dependencias,
     MOTIVO_DA_PAUSA_POR_ABUSO,
     MOTIVO_INJECCAO,
+    MOTIVO_PERIGO,
     MOTIVO_SENSIVEL,
     ORIGEM_SEM_DESTINO,
     _fora_do_ciclo,
@@ -76,7 +77,9 @@ def textos_do_turno(estado: Mapping[str, Any]) -> str:
                 else getattr(mensagem, "content", "")
             )
             quem = mensagem.get("id") if isinstance(mensagem, Mapping) else getattr(mensagem, "id", None)
-            ja_passou = conteudo == guardas.regras.MARCA_SENSIVEL and do_turno and quem not in do_turno
+            ja_passou = (
+                conteudo in (guardas.regras.MARCA_SENSIVEL, guardas.regras.MARCA_PERIGO) and do_turno and quem not in do_turno
+            )
             if isinstance(conteudo, str) and not ja_passou:
                 textos.append(conteudo)
     return "\n".join(reversed(textos))
@@ -247,6 +250,10 @@ def stt(deps: Dependencias):
     return no
 
 
+#: KAM-607. O que o modelo pode dizer sem desmentir uma frase que parece de perigo.
+_NAO_DESMENTE: Final = (None, "out_of_domain", "abuse")
+
+
 def guard_in(deps: Dependencias):
     """Linhas 8 a 10: a guarda de entrada do §8.4 (KAM-033).
 
@@ -274,6 +281,10 @@ def guard_in(deps: Dependencias):
         agora = deps.relogio()
         contadores = contadores_mod.ler(estado)
         da_entrega: dict[str, Any] | None = None
+        # KAM-607. O que se ve sem perguntar a ninguem. **Vem antes de tudo o resto**: um insulto, um cartao, o *cool-down*
+        # e a pergunta da morada calavam quem estava em perigo. O dono so pelas listas, como no KAM-604.
+        sozinhas = () if estado.get("persona") == "dono" else tuple(texto.split("\n"))
+        perigo = guardas.regras.e_perigo(texto) or any(aprendido.e_perigo_a_vista(t) for t in sozinhas)
         if estado.get("input_kind") == "interactive":
             # **Um botao e um identificador que nos emitimos**, e nao texto do
             # cliente: o WhatsApp devolve o `id` que a resposta anterior pos no
@@ -285,6 +296,12 @@ def guard_in(deps: Dependencias):
             # 6): «falar com humano presente em toda a conversa».
             veredicto, origem = "ok", "botao"
             novos, accao = contadores, None
+            perigo = False
+        elif perigo:
+            veredicto, origem = "sensitive", "regras" if guardas.regras.e_perigo(texto) else "aprendido"
+            novos, accao = contadores, None
+            if deps.metricas is not None:
+                deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)
         elif contadores_mod.em_cooldown(contadores, agora):
             # **No *cool-down* nao se pergunta a ninguem**: nem classificador,
             # nem tools. E o «cool-down» do `docs/tecnica/08` §4.3 (L5), e o que
@@ -315,17 +332,38 @@ def guard_in(deps: Dependencias):
                 elif por_repor:
                     # Afinal era outra conversa, e os outros nos tem de a ler.
                     da_entrega = {"messages": por_repor}
-            if (
-                veredicto in (None, "ok")
-                and not foi_a_morada
-                and estado.get("persona") != "dono"
-                # Cada mensagem tambem por si: duas de compra ao lado diluem a que fala do assunto.
-                and any(aprendido.parece_sensivel(t) for t in dict.fromkeys([texto, *texto.split("\n")]))
-            ):
+            # Cada mensagem tambem por si: duas de compra ao lado diluem a que fala do assunto. O perigo so se decide
+            # numa frase: «falar com um colega» e «deixa estar», juntas, nao sao a despedida de ninguem. A morada nao sai.
+            if foi_a_morada:
+                sozinhas = ()
+            por_ver = tuple(dict.fromkeys([texto, *sozinhas])) if sozinhas else ()
+            suspeito = any(aprendido.suspeita_de_perigo(t) for t in por_ver)
+            certo = any(aprendido.parece_perigo(t) for t in sozinhas)
+            if veredicto in (None, "ok") and any(aprendido.parece_sensivel(t) for t in por_ver):
                 # KAM-604: o que as listas nao dizem decide-se aqui, antes de o texto sair para o
                 # modelo. A morada lida em cima nao passa: nao sai, e um engano parava a encomenda.
                 veredicto, origem = "sensitive", "aprendido"
-            if veredicto is None:
+            if certo and veredicto in ("abuse", "card_data"):
+                # «a merda do meu padrasto nao me deixa sair» lia «vamos manter a conversa com respeito». Ao fora de
+                # ambito so o modelo, e a uma injeccao so o corte de cima, passam a frente (X-09 e criterio 8 do KAM-033).
+                veredicto, origem, perigo = "sensitive", "aprendido", True
+            elif suspeito and veredicto in ("ok", "abuse", "out_of_domain"):
+                # KAM-607: «quanto custa a entrega? ele nao me deixa sair» fala da loja, e as regras davam-na por
+                # vista. So o perigo e o assunto sensivel mudam o que elas disseram.
+                da_loja = veredicto == "ok"
+                lido, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
+                if lido == "danger" or (
+                    da_loja and (lido in ("sensitive", "abuse") or (certo and lido in _NAO_DESMENTE))
+                ):
+                    veredicto, perigo = "sensitive", lido != "sensitive"
+                    origem = "aprendido" if lido is None else "classificador"
+                elif not da_loja:
+                    motivo_da_falha = None  # as regras ja tinham respondido, e nao foi o modelo que falhou ao turno
+                elif motivo_da_falha == MOTIVO_DESTINO:
+                    origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
+                elif motivo_da_falha is not None:
+                    origem = "omissao"
+            elif veredicto is None:
                 veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
                 if motivo_da_falha == MOTIVO_DESTINO:
@@ -333,6 +371,10 @@ def guard_in(deps: Dependencias):
                     # em baixo. Vale como modelo desligado: o turno segue pelas
                     # regras, sem degradar, e o `classify` nao volta ao modelo.
                     origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
+                if veredicto == "danger" or (certo and veredicto in _NAO_DESMENTE) or (suspeito and veredicto == "abuse"):
+                    # KAM-607: o modelo que nao respondeu, ou que nao viu ali uma compra, nao desmente a suspeita.
+                    origem = "aprendido" if veredicto is None else "classificador"
+                    veredicto, perigo = "sensitive", True
                 if veredicto == "out_of_domain" and (
                     _fala_da_compra(deps, estado, texto)
                     or await escreveu_uma_referencia(deps, estado, texto)
@@ -344,7 +386,11 @@ def guard_in(deps: Dependencias):
                     # KAM-392: so o fora de ambito cede; injeccao, abuso e assunto sensivel
                     # continuam a mandar.
                     veredicto, origem = "ok", "regras"
+                if veredicto == "out_of_domain" and suspeito:
+                    # Nao fala da loja, e podia ser: «só posso ajudar com os produtos» era a pior resposta.
+                    veredicto, perigo = "sensitive", True
                 veredicto = veredicto or "ok"
+            perigo = perigo or (veredicto == "sensitive" and (certo or guardas.regras.e_perigo(texto)))
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
                 deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)
@@ -368,14 +414,15 @@ def guard_in(deps: Dependencias):
         if substituicao:
             delta["messages"] = substituicao
         delta.update(da_entrega or {})
-        if veredicto == "sensitive" and guardas.regras.MARCA_SENSIVEL not in texto and not any(
-            t.content == guardas.regras.MARCA_SENSIVEL for t in substituicao
-        ):
-            # KAM-604: o `texto_seguro` so conhece as listas, e so uma mensagem de cada vez. Sem isto
-            # a frase ficava na janela, e o turno seguinte voltava a le-la.
-            delta["messages"] = sem_o_turno(estado)
         if veredicto == "sensitive":
-            delta["handoff_motivo"] = MOTIVO_SENSIVEL
+            # KAM-604: o `texto_seguro` so conhece as listas, e so uma mensagem de cada vez. Sem isto
+            # a frase ficava na janela, e o turno seguinte voltava a le-la. **Todas as do turno** (KAM-607): num lote,
+            # a que a lista apanhou deixava em claro a que so os pesos viam.
+            delta["messages"] = sem_o_turno(
+                estado, guardas.regras.MARCA_PERIGO if perigo else guardas.regras.MARCA_SENSIVEL
+            ) or substituicao
+        if veredicto == "sensitive":
+            delta["handoff_motivo"] = MOTIVO_PERIGO if perigo else MOTIVO_SENSIVEL
         if accao == contadores_mod.ACCAO_HANDOFF:
             guarda["escalada"] = "handoff"
             delta["handoff_motivo"] = MOTIVO_INJECCAO

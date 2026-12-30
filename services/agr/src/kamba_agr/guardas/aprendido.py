@@ -31,7 +31,7 @@ from typing import Final
 
 from ..privacidade.dicionarios import APELIDOS, LOCAIS, NOMES_PROPRIOS, dobrar
 from . import politica
-from .regras import normalizar, sem_lugares
+from .regras import e_perigo, normalizar, sem_lugares
 
 _PALAVRA: Final = re.compile(r"[a-z0-9']+")
 _ALGARISMOS: Final = re.compile(r"[0-9]")
@@ -40,6 +40,10 @@ _MAXIMO: Final = politica.COMPRIMENTO_MAXIMO
 #: Com menos palavras nao ha frase que o modelo possa ler: «voltar», «sem ele» e «como pago?» sao respostas a um ecra,
 #: e passavam do limiar por uma so palavra. As listas continuam a decidir sobre elas.
 MINIMO_DE_PALAVRAS: Final = 4
+#: O perigo pergunta-se ao modelo do fornecedor antes de decidir, e por isso aceita uma frase mais curta (KAM-607).
+MINIMO_DE_PERIGO: Final = 3
+#: Para decidir sozinho pede mais: «nao fico com ela» e «tira a camisa azul» sao respostas a um ecra.
+MINIMO_PARA_DECIDIR: Final = 5
 
 
 def pedacos(texto: str) -> dict[str, float]:
@@ -92,6 +96,52 @@ def parece_sensivel(texto: str) -> bool:
     if len(_PALAVRA.findall(sem_lugares(normalizar(texto[:_MAXIMO])))) < MINIMO_DE_PALAVRAS:
         return False
     return pontos_de_sensivel(texto) > _sensivel()[3]
+
+
+# ------------------------------------------------------------------ perigo
+
+
+@functools.cache
+def _perigo() -> tuple[dict[str, float], float, dict[str, float]]:
+    from . import pesos_perigo as p
+
+    tabela = {}
+    for linha in p.PESOS.splitlines():
+        pedaco, _, valor = linha.rpartition("|")
+        if pedaco:
+            tabela[pedaco] = (int(valor, 16) - 128) * p.ESCALA
+    return tabela, p.ORDENADA, {"suspeita": p.SUSPEITA, "certeza": p.CERTEZA, "decisao": p.DECISAO}
+
+
+def pontos_de_perigo(texto: str, minimo: int = MINIMO_DE_PERIGO) -> float:
+    tabela, ordenada, _ = _perigo()
+    if len(_PALAVRA.findall(normalizar(texto[:_MAXIMO]))) < minimo:
+        return -math.inf
+    # Aos bocados: os `pedacos` so leem o principio, e o perigo pode vir no fim de uma mensagem comprida.
+    return ordenada + max(
+        sum(tabela.get(k, 0.0) * v for k, v in pedacos(texto[i : i + _MAXIMO]).items())
+        for i in range(0, max(len(texto), 1), _MAXIMO)
+    )
+
+
+def suspeita_de_perigo(texto: str) -> bool:
+    """Se vale a pena perguntar (KAM-607). **Nao decide nada**: uma em dez compras tambem passa daqui."""
+    return pontos_de_perigo(texto) > _perigo()[2]["suspeita"]
+
+
+def parece_perigo(texto: str) -> bool:
+    """O corte apertado, para quando o modelo do fornecedor nao responde ou nao ve ali uma compra."""
+    return pontos_de_perigo(texto, MINIMO_PARA_DECIDIR) > _perigo()[2]["certeza"]
+
+
+def e_perigo_a_vista(texto: str) -> bool:
+    """O corte que decide sozinho, com tantos enganos como o `parece_sensivel`: a frase nao chega a sair."""
+    return pontos_de_perigo(texto, MINIMO_PARA_DECIDIR) > _perigo()[2]["decisao"]
+
+
+def perigo_a_vista(texto: str) -> bool:
+    """O que se ve sem perguntar a ninguem: a lista, ou o corte que decide sozinho."""
+    return e_perigo(texto) or any(e_perigo_a_vista(t) for t in texto.split("\n"))
 
 
 # ------------------------------------------------------------------- nomes

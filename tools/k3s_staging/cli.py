@@ -16,7 +16,7 @@ from . import (
     avisos_guardados, avisos_por_sms,
     aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
+    x = comandos.add_parser("frases-de-perigo", help="o fim que tem, com o modelo verdadeiro, quem pode estar em perigo em staging, no no: medicao, nao gate (KAM-607)")
+    frases_de_perigo.argumentos(x)
     x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
@@ -243,6 +245,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return escolhas.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "frases-de-perigo":
+            return frases_de_perigo.comando(raiz, opcoes)
         if opcoes.comando == "aviso-do-ritmo":
             return aviso_do_ritmo.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":

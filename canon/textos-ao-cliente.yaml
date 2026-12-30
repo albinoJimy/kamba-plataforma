@@ -461,6 +461,21 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
       - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
 
+  # KAM-607: a quem pode estar em perigo, ou ter alguém em perigo ao pé. PROPOSTA: escolhidos pelo Claude, por ver
+  # pelo fundador. O 111 é INDÍCIO (docs/evidencia/KAM-607.md): confirma-se por telefone antes de produção.
+  - id: passagem_por_perigo
+    texto: "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Vou também passar a conversa a um colega da loja, que lhe responde aqui."
+    accao_seguinte: "ligar para o 111; e esperar: um colega responde nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_PERIGO"
+
+  - id: passagem_por_perigo_degradada
+    texto: "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Não consigo passar a conversa a um colega agora, e não sei quando será possível."
+    accao_seguinte: "ligar para o 111, ou tocar em Continuar"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_PERIGO_SEM_COLEGA"
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_PERIGO_SEM_COLEGA"
+
   # KAM-447: a loja sem a conta ou sem os segredos do atendimento. PROPOSTA: escolhido pelo Claude, por
   # ver pelo fundador. «Escreva-me o que precisa» cumpre-se: em `pausada`, quem escreve volta ao assistente.
   - id: passagem_por_configurar

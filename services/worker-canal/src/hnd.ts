@@ -178,8 +178,8 @@ export function porqueFalhou(erro: unknown): string {
     : codigoDoErro(erro);
 }
 
-/** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/apoio.py`). */
-export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;
+/** Os tres motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/apoio.py`). */
+export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "handoff_degradado_perigo", "abuso"] as const;
 
 function lerPausa(corpo: unknown): { tenantId: string; conversationId: string; motivo: (typeof MOTIVOS_DA_PAUSA)[number] } | null {
   if (typeof corpo !== "object" || corpo === null) return null;
@@ -251,7 +251,7 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
         // KAM-333, decisão 3A: o AGR já não compõe o aviso da degradação quando esta rota
         // respondeu 200, pelo que uma pausa falhada sem aviso deixava o cliente sem mensagem
         // nenhuma. A conversa ficou em `bot`, e o aviso sai daqui na mesma.
-        if (!desconhecida && alvo.motivo === "handoff_degradado") await m.avisarPausa?.(alvo);
+        if (!desconhecida && alvo.motivo !== "abuso") await m.avisarPausa?.(alvo);
       });
     return c.json({ aceite: true }, 200);
   });

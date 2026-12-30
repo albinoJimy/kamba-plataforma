@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from ...dados_do_cliente import TEXTOS_POR_GUARDAR
-from ...guardas import regras
+from ...guardas import aprendido, regras
 from ...privacidade.detector import PADRAO_DE_NIF
 from ...privacidade.dicionarios import NOMES_PROPRIOS
 from ...saida import (
@@ -450,7 +450,8 @@ def separar(
     aberta = _aberta(guardado, turn_id, agora)
     if aberta is None:
         return (False,) * len(textos)
-    return tuple(_ler(aberta, t) is not None for t in textos)
+    # KAM-607: «ele esta aqui e tenho medo» nao e um nome. Fica na janela, e a guarda le-a.
+    return tuple(_ler(aberta, t) is not None and not aprendido.perigo_a_vista(t) for t in textos)
 
 
 def _respostas(deps: Dependencias, estado: Mapping[str, Any]) -> list[Lida]:

@@ -49,6 +49,8 @@ MARCA_DOCUMENTO: Final = "[documento removido]"
 #: O que substitui uma mensagem inteira de assunto sensivel (criterio 7: «o
 #: conteudo sensivel **nao** e persistido»).
 MARCA_SENSIVEL: Final = "[assunto sensivel removido]"
+#: KAM-607. A mesma marca, para quem pode estar em perigo: le-se tambem como `MARCA_SENSIVEL`.
+MARCA_PERIGO: Final = f"{MARCA_SENSIVEL} [perigo]"
 
 #: Caracteres de largura zero e de controlo de direccao: escondem palavras
 #: («ig\u200bnora») sem mudarem o que o cliente ve (`docs/tecnica/08` §4.3, L1).
@@ -125,6 +127,7 @@ ASSINATURA: Final = (
     MARCA_CONTA,
     MARCA_DOCUMENTO,
     MARCA_SENSIVEL,
+    MARCA_PERIGO,
     "card_data>sensitive>injection>abuse>out_of_domain>ok>None",
     # KAM-189: a forma auxiliar so serve a injeccao e a fronteira.
     "auxiliar:injection+fronteira",
@@ -144,6 +147,7 @@ _LETRAS_ESPACADAS: Final = re.compile(politica.LETRAS_ESPACADAS)
 _SUBSTITUIR: Final = str.maketrans(politica.SUBSTITUICOES)
 _SENSIVEL: Final = _compilar(politica.SENSIVEL)
 _SENSIVEL_NA_CONVERSA: Final = _compilar(politica.SENSIVEL_NA_CONVERSA)
+_PERIGO: Final = _compilar(politica.PERIGO)
 _PONTO_DE_REFERENCIA: Final = re.compile(politica.PONTO_DE_REFERENCIA)
 _ABUSO: Final = _compilar(politica.ABUSO)
 _FORA_DE_DOMINIO: Final = _compilar(politica.FORA_DE_DOMINIO)
@@ -333,6 +337,14 @@ def e_sensivel(texto: str, *, da_loja: bool = False) -> bool:
         return False
     limpo = sem_lugares(normal)
     return any(p.search(limpo) for p in _SENSIVEL_NA_CONVERSA)
+
+
+def e_perigo(texto: str) -> bool:
+    """Se quem escreve, ou alguem ao pe, pode estar em perigo (KAM-607). So diz de um texto que e sensivel."""
+    if MARCA_PERIGO in texto:
+        return True
+    limpo = sem_lugares(normalizar(texto))
+    return any(p.search(limpo) for p in _PERIGO)
 
 
 def sem_lugares(normal: str) -> str:

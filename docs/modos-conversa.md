@@ -346,7 +346,7 @@ O `worker-canal-entrada` constrói **uma** máquina (`maquinaDaEntrada`), com o
 `/metrics` do processo serve com as da coexistência. A máquina continua a ser a
 única escritora do `conversations.mode`.
 
-A `PortaDeModos.pausar` do AGR (motivos `handoff_degradado` e `abuso`) tem
+A `PortaDeModos.pausar` do AGR (motivos `handoff_degradado`, `handoff_degradado_perigo` e `abuso`) tem
 gatilho próprio desde a emenda aceite a 2026-12-10: uma degradação não é um
 opt-out, e não se regista como tal.
 
@@ -387,3 +387,4 @@ este ticket não fecha:
 | 1.9 | Dezembro 2026 | KAM-425: o silêncio do dono passa a ser uma definição da loja (`atendimento.silencio_dono_min`), atrás da flag `KAMBA_DEFINICOES_DA_LOJA`. A tabela não muda: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |
 | 1.10 | Dezembro 2026 | KAM-459: o cliente que sai da pausa para o assistente cancela as passagens `degraded` da conversa, na mesma transacção; o `handoff_pedido` de uma reabertura confere, com a tranca, que a passagem ainda espera. A tabela não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.11 | Dezembro 2026 | KAM-466: a tranca da conversa tem prazo de quem a pede (`modos/trancar.ts`), e o `handoff_pedido` que chega tarde confere, com a tranca, que a passagem ainda espera e que a conversa está em `bot`. A tabela não muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | KAM-607: a pausa de uma passagem falhada por perigo tem motivo próprio, que escolhe o aviso ao cliente. A tabela não muda. | Equipa KAMBÁ (redigido por agente) |
