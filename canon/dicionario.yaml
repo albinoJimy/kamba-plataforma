@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.348"
+versao_dicionario: "1.349"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10170,11 +10170,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.30.1"
+    canonico: "1.31.0"
     literais:
-      - "1.30.1"
+      - "1.31.0"
     nomes: []
     nomes_nota:
+      - "fotos_vistas"
       - "duvida"
       - "entrega"
       - "cart"
@@ -11709,6 +11710,7 @@ entradas:
       - "sob_consulta"
       - "disponibilidade"
       - "stock_modo"
+      - "media_ref"
     variantes_literais: []
   - seccao: "3.41"
     conceito: "Ambiente"
@@ -24050,6 +24052,7 @@ entradas:
       - "kamba_app"
       - "agent.replied"
       - "outbound"
+      - "produto"
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Lista de uma resposta"
@@ -39533,6 +39536,107 @@ entradas:
       - "mensalidade.yml"
     variantes_literais:
       - "tenants_suspended_by_dunning_total"
+  - seccao: "3.219"
+    conceito: "A fotografia que o cliente vê"
+    canonico: "offer_terms.foto_ref"
+    literais:
+      - "offer_terms.foto_ref"
+    nomes:
+      - "offer_terms.foto_ref"
+    nomes_nota:
+      - "produto"
+      - "CHECK"
+      - "catalog_ingestions.media_ref"
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "A classe das cópias"
+    canonico: "produto, em t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}"
+    literais:
+      - "produto"
+    nomes:
+      - "produto"
+    nomes_nota: []
+    variantes_literais:
+      - "media_imagem"
+      - "arte"
+  - seccao: "3.219"
+    conceito: "A fotografia na oferta viva"
+    canonico: "v_oferta_viva.media_ref"
+    literais:
+      - "v_oferta_viva.media_ref"
+    nomes:
+      - "v_oferta_viva.media_ref"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "A fotografia ao publicar"
+    canonico: "foto_ref no corpo do POST /internal/publish-product"
+    literais:
+      - "foto_ref"
+    nomes:
+      - "foto_ref"
+    nomes_nota:
+      - "NOT_FOUND"
+      - "VALIDATION_ERROR"
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "Se uma foto se pode mostrar"
+    canonico: "foto_sem_preco, etiqueta_por_ler, foto_por_ler no preco_sugerido da ingestão"
+    literais:
+      - "foto_sem_preco"
+      - "etiqueta_por_ler"
+      - "foto_por_ler"
+      - "preco_sugerido"
+    nomes:
+      - "foto_sem_preco"
+      - "etiqueta_por_ler"
+      - "foto_por_ler"
+      - "preco_sugerido"
+    nomes_nota:
+      - "foto_sem_preco"
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "As fotografias que o cliente já viu"
+    canonico: "state.fotos_vistas = {sku: em}"
+    literais:
+      - "state.fotos_vistas"
+      - "{sku: em}"
+    nomes:
+      - "state.fotos_vistas"
+      - "sku"
+      - "em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "Interruptor"
+    canonico: "KAMBA_FOTO_DO_PRODUTO"
+    literais:
+      - "KAMBA_FOTO_DO_PRODUTO"
+    nomes:
+      - "KAMBA_FOTO_DO_PRODUTO"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "Quanto o dono espera pela cópia"
+    canonico: "TECTO_DA_FOTO_S = 3,0"
+    literais:
+      - "TECTO_DA_FOTO_S"
+    nomes:
+      - "TECTO_DA_FOTO_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.219"
+    conceito: "Quanto a resposta espera por ela"
+    canonico: "ESPERA_PELA_FOTO_MS = 3 000, ESPERA_PELO_CARREGAMENTO_MS = 4 000"
+    literais:
+      - "ESPERA_PELA_FOTO_MS"
+      - "ESPERA_PELO_CARREGAMENTO_MS"
+    nomes:
+      - "ESPERA_PELA_FOTO_MS"
+      - "ESPERA_PELO_CARREGAMENTO_MS"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.222"
     conceito: "Assunto sensível, pelo modelo linear"
     canonico: "parece_sensivel"
@@ -45359,4 +45463,12 @@ variantes:
     conceito: "Métricas"
     canonico: "dunning_step_total{passo}, mensalidade_paragens_adiadas, mensalidade_parada_age_seconds, mensalidade_lojas_sem_preco, mensalidade_aviso_por_entregar_age_seconds, mensalidade_paragens_do_dia"
 
-contradicoes: []
+contradicoes:
+  - nome: "media_imagem"
+    seccao: "3.219"
+    conceito: "A classe das cópias"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
+  - nome: "arte"
+    seccao: "3.219"
+    conceito: "A classe das cópias"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"

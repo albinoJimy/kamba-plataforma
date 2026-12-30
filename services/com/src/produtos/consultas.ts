@@ -238,6 +238,17 @@ export const SQL_PUBLICAR = `
 `;
 
 /**
+ * A fotografia que o cliente vê (KAM-362), só num produto à venda. Não há evento: o índice não a guarda, e quem pesquisa lê-a na `v_oferta_viva`.
+ */
+export const SQL_GRAVAR_FOTO = `
+  UPDATE platform.offer_terms
+     SET foto_ref = $3,
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado = 'publicado'
+  RETURNING sku
+`;
+
+/**
  * Renova o `stock_verificado_at` de um SKU. É o ajuste de stock do critério 5.
  *
  * **Não escreve a `stock_quantidade`**: o `kamba_app` não tem `UPDATE` nessa

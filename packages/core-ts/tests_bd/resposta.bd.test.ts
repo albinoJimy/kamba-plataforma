@@ -949,7 +949,7 @@ describe("a resposta do AGR contra a base", () => {
     const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 2, 3]);
 
     /** O que o `enfileirar` do AGR faz com imagem: a linha com a chave da arte, e o evento. */
-    async function turnoComImagem(c: Conversa, chave: string, media: string): Promise<string | null> {
+    async function turnoComImagem(c: Conversa, chave: string, media: string, botoes = "[]"): Promise<string | null> {
       await produtor.query("BEGIN");
       try {
         await produtor.query("SELECT set_config('app.tenant_id', $1, true)", [c.tenant]);
@@ -960,7 +960,7 @@ describe("a resposta do AGR contra a base", () => {
           c.conversa,
           "whatsapp",
           "Pre-visualizacao. Legenda: Vestidos novos.",
-          "[]",
+          botoes,
           new Date(Date.now() - 2_000),
           media,
         ]);
@@ -1003,11 +1003,11 @@ describe("a resposta do AGR contra a base", () => {
       }
     }
 
-    async function guardarArte(sto: StorageProvider, tenant: string): Promise<string> {
-      const chave = novaChave({ tenantId: tenant }, "arte");
+    async function guardarArte(sto: StorageProvider, tenant: string, classe = "arte"): Promise<string> {
+      const chave = novaChave({ tenantId: tenant }, classe);
       await sto.put({ tenantId: tenant }, chave, JPEG, {
         contentType: "image/jpeg",
-        classe: "arte",
+        classe,
         retainUntil: new Date(Date.now() + 86_400_000),
       });
       return chave;
@@ -1037,6 +1037,28 @@ describe("a resposta do AGR contra a base", () => {
         const mensagens = graph.registo.filter((r) => r.pedido.caminho.endsWith("/messages")).slice(-2);
         assert.deepEqual(mensagens[0]!.pedido.corpo?.["image"], { id });
         assert.equal(mensagens[1]!.pedido.corpo?.["type"], "text");
+      });
+    });
+
+    it("a fotografia de um produto com botões é uma só mensagem, com a imagem no cabeçalho (KAM-362)", async () => {
+      const c = await conversaNova("resposta-foto-do-produto");
+      const botoes = JSON.stringify([{ id: "art:outro", titulo: "Outro produto" }]);
+      await comAGraphAEscuta(async (efeito, sto) => {
+        const foto = await guardarArte(sto, c.tenant, "produto");
+        const reply = await turnoComImagem(c, "wamid.foto:0", foto, botoes);
+        const [envelope] = await envelopes(c.tenant);
+        const antes = { envios: graph.envios, carregamentos: graph.carregamentos };
+        const correr = () => processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope: envelope!, exigeOrdem: false, tentativa: 1 }, efeito);
+        assert.equal((await correr()).desfecho, "aplicado");
+        assert.equal((await correr()).desfecho, "duplicado");
+        assert.equal(graph.carregamentos - antes.carregamentos, 1);
+        assert.equal(graph.envios - antes.envios, 1, "a imagem e o texto numa mensagem");
+        assert.deepEqual(await enviadas(c.tenant), ["wamid.foto:0"]);
+        assert.equal(await entregue(reply!), true);
+        const carregado = graph.registo.filter((r) => r.pedido.caminho.endsWith("/media")).at(-1)!;
+        const enviada = graph.registo.filter((r) => r.pedido.caminho.endsWith("/messages")).at(-1)!;
+        const interactivo = enviada.pedido.corpo?.["interactive"] as { header?: unknown };
+        assert.deepEqual(interactivo.header, { type: "image", image: { id: (carregado.resposta.corpo as { id: string }).id } });
       });
     });
 

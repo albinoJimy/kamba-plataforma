@@ -96,6 +96,12 @@
  * `imagem_nao_enviada:arte_inexistente`. Qualquer outra falha do STO (em baixo,
  * uma resposta sem forma) recua pela escada, como uma falha da base.
  *
+ * ## A fotografia de um produto vai no cabeçalho dos botões (KAM-362)
+ *
+ * Com botões, a fotografia (classe `produto`) e o texto são **uma** mensagem, com a chave do turno. É um extra: um
+ * ficheiro que não serve, o armazenamento parado ou a Meta a recusá-la deixam sair a mesma mensagem sem ela, com o
+ * desfecho `imagem_nao_enviada`. Sem botões, sai antes do texto como a arte, mas uma que não se consiga ler não o prende.
+ *
  * ## O botão da localização sai depois do texto (KAM-505)
  *
  * O WhatsApp do computador não mostra um pedido de localização: no lugar dele diz que se abra a
@@ -127,7 +133,7 @@ import {
   type Resultado,
 } from "../outbound/contrato.ts";
 import { ObjectoInexistenteError } from "../storage/port.ts";
-import { ArteRecusadaError, chaveDaArte, type LerArte } from "./arte.ts";
+import { ArteRecusadaError, chaveDaArte, eFotoDeProduto, type LerArte } from "./arte.ts";
 import { CanalSemCredencialError } from "./credencial.ts";
 import {
   CONSUMIDOR_DO_OUTBOUND,
@@ -275,6 +281,8 @@ export interface OpcoesDoEfeito {
   readonly aoTratar?: (desfecho: DesfechoDaResposta, motivo?: string) => void;
   /** O JPEG da arte (`arteDoSto`, em produção). Só o `outbound` o usa. */
   readonly lerArte?: LerArte;
+  /** Quanto se espera pela fotografia de um produto (KAM-362), para os ensaios. */
+  readonly esperaPelaFotoMs?: number;
   /** O relógio da validade de uma resposta (KAM-438), para os ensaios. */
   readonly agora?: () => Date;
 }
@@ -467,7 +475,7 @@ function naoSaiu(resultado: { readonly motivo: string; readonly codigo: number |
 
 /** O desfecho de uma mensagem: saiu (e como), ou não saiu (e porquê). */
 type DesfechoDeUma =
-  | { readonly saiu: true; readonly desfecho: "enviada" | "reenviada" | "repetida" }
+  | { readonly saiu: true; readonly desfecho: "enviada" | "reenviada" | "repetida"; readonly semImagem?: true }
   | {
       readonly saiu: false;
       readonly desfecho: "recusada" | "falhou" | "sem_credencial" | "repetida_sem_envio";
@@ -491,11 +499,22 @@ async function enviarUma(bd: ClienteSql, enviar: EnviarResposta, pedido: Pedido)
     const envio = await estadoDoEnvio(bd, pedido.tenantId, pedido.idempotencyKey);
     if (envio.podeReenviar) {
       // A chave já tinha linha, e sabe-se que não saiu: o único reenvio.
-      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });
+      return reenviar(bd, enviar, { ...semCabecalho(pedido), idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });
     }
     if (!envio.saiu) return { saiu: false, desfecho: "repetida_sem_envio", motivo: envio.estado };
   }
-  return { saiu: true, desfecho: resultado.repetido ? "repetida" : "enviada" };
+  return {
+    saiu: true,
+    desfecho: resultado.repetido ? "repetida" : "enviada",
+    ...(resultado.semImagem === true ? { semImagem: true as const } : {}),
+  };
+}
+
+/** O mesmo pedido sem a imagem do cabeçalho (KAM-362): o segundo envio é o último, e não a arrisca. */
+function semCabecalho(pedido: Pedido): Pedido {
+  if (pedido.corpo.tipo !== "botoes" || pedido.corpo.imagem === undefined) return pedido;
+  const { imagem: _, ...corpo } = pedido.corpo;
+  return { ...pedido, corpo };
 }
 
 /** O envio pela chave derivada. É o último: nada aqui volta a adiar. */
@@ -531,6 +550,7 @@ async function enviarImagem(
   opcoes: OpcoesDoEfeito,
 ): Promise<boolean> {
   let jpeg: Uint8Array;
+  let aLer = false;
   try {
     // A chave confere-se antes de tudo, e sem o leitor: 0 bytes à Meta.
     chaveDaArte(pedido.tenantId, mediaRef);
@@ -540,9 +560,15 @@ async function enviarImagem(
       opcoes.aoTratar?.("imagem_enviada", "repetida");
       return true;
     }
-    if (opcoes.lerArte === undefined) throw new ArteSemLeitorError();
-    jpeg = await opcoes.lerArte(pedido.tenantId, mediaRef);
+    aLer = true;
+    jpeg = await (eFotoDeProduto(mediaRef) ? lerFoto : lerArte)(opcoes, pedido.tenantId, mediaRef);
   } catch (erro) {
+    // KAM-362: sem a fotografia do produto, a resposta continua a servir. Só a arte é o que o dono espera. Uma falha da
+    // base não entra aqui: deixou a transacção por usar.
+    if (eFotoDeProduto(mediaRef) && (aLer || erro instanceof ArteRecusadaError)) {
+      opcoes.aoTratar?.("imagem_nao_enviada", motivoDaFoto(erro));
+      return true;
+    }
     if (erro instanceof ArteRecusadaError) {
       opcoes.aoTratar?.("arte_recusada", erro.motivo);
       return false;
@@ -558,6 +584,52 @@ async function enviarImagem(
   if (imagem.saiu) opcoes.aoTratar?.("imagem_enviada", imagem.desfecho);
   else opcoes.aoTratar?.("imagem_nao_enviada", `${imagem.desfecho}:${imagem.motivo}`);
   return true;
+}
+
+/**
+ * O pedido com a fotografia do produto no cabeçalho dos botões (KAM-362). **Nada do que lhe aconteça chega à resposta**: uma
+ * chave que não serve, um ficheiro que já não existe ou o armazenamento em baixo deixam o pedido como estava.
+ */
+async function comCabecalho(pedido: Pedido, mediaRef: string, opcoes: OpcoesDoEfeito): Promise<Pedido> {
+  if (pedido.corpo.tipo !== "botoes") return pedido;
+  try {
+    chaveDaArte(pedido.tenantId, mediaRef);
+    return { ...pedido, corpo: { ...pedido.corpo, imagem: await lerFoto(opcoes, pedido.tenantId, mediaRef) } };
+  } catch (erro) {
+    opcoes.aoTratar?.("imagem_nao_enviada", motivoDaFoto(erro));
+    return pedido;
+  }
+}
+
+async function lerArte(opcoes: OpcoesDoEfeito, tenantId: string, mediaRef: string): Promise<Uint8Array> {
+  if (opcoes.lerArte === undefined) throw new ArteSemLeitorError();
+  return opcoes.lerArte(tenantId, mediaRef);
+}
+
+/** Quanto a resposta espera pela fotografia de um produto (KAM-362, *proposta*). */
+export const ESPERA_PELA_FOTO_MS = 3_000;
+
+/** O armazenamento parado não prende a resposta: ao fim da espera, sai sem a fotografia. */
+async function lerFoto(opcoes: OpcoesDoEfeito, tenantId: string, mediaRef: string): Promise<Uint8Array> {
+  let relogio: NodeJS.Timeout | undefined;
+  const tarde = new Promise<never>((_, recusar) => {
+    relogio = setTimeout(() => recusar(new FotoAtrasadaError()), opcoes.esperaPelaFotoMs ?? ESPERA_PELA_FOTO_MS);
+  });
+  try {
+    return await Promise.race([lerArte(opcoes, tenantId, mediaRef), tarde]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+class FotoAtrasadaError extends Error {
+  override readonly name = "FotoAtrasadaError";
+}
+
+function motivoDaFoto(erro: unknown): string {
+  if (erro instanceof ArteRecusadaError) return erro.motivo;
+  if (erro instanceof ObjectoInexistenteError) return "arte_inexistente";
+  return erro instanceof Error ? erro.name : "excepcao";
 }
 
 /** O `Pedido` do botão da localização: o da pergunta, com o corpo e a chave dele. */
@@ -656,8 +728,12 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
       opcoes.aoTratar?.("recusada", "TEMPLATE_NOT_APPROVED");
       return;
     }
-    const pedido = pedidoDaResposta(tenantId, resposta);
-    if (resposta.mediaRef !== null) {
+    let pedido = pedidoDaResposta(tenantId, resposta);
+    const noCabecalho =
+      resposta.mediaRef !== null && pedido.corpo.tipo === "botoes" && eFotoDeProduto(resposta.mediaRef);
+    if (noCabecalho) {
+      pedido = await comCabecalho(pedido, resposta.mediaRef!, opcoes);
+    } else if (resposta.mediaRef !== null) {
       // A base recusa a linha (o `CHECK` da revisão do KAM-246); esta é a outra metade.
       if (resposta.template !== null) throw new RespostaInvalidaError("media com template");
       if (!(await enviarImagem(bd, enviar, pedido, resposta.mediaRef, opcoes))) return;
@@ -669,6 +745,11 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
       return;
     }
     await bd.query(SQL_MARCAR_ENTREGUE, [tenantId, resposta.replyId]);
+    if (pedido.corpo.tipo === "botoes" && pedido.corpo.imagem !== undefined && texto.desfecho !== "repetida") {
+      // Sem ela: a Meta não a quis, ou o segundo envio não a levou.
+      const saiu = texto.semImagem !== true && texto.desfecho === "enviada";
+      opcoes.aoTratar?.(saiu ? "imagem_enviada" : "imagem_nao_enviada", "cabecalho");
+    }
     opcoes.aoTratar?.(texto.desfecho);
     if (resposta.pedeLocalizacao) await enviarLocalizacao(enviar, pedido, opcoes);
   };

@@ -238,7 +238,7 @@ class TestPesquisar(unittest.TestCase):
 
     def test_a_linha_sai_no_contrato(self) -> None:
         lido = datetime.datetime(2026, 11, 10, 12, tzinfo=datetime.timezone.utc)
-        ligacao = _Ligacao([("arroz", "arroz", "Arroz", 1250000, "fixo", lido, 0.01, "nao_declarado")])
+        ligacao = _Ligacao([("arroz", "arroz", "Arroz", 1250000, "fixo", lido, 0.01, "nao_declarado", "t/x/produto")])
         (linha,) = pesquisa.pesquisar(ligacao, self.TENANT, "arroz")
         self.assertEqual(tuple(linha), pesquisa.CAMPOS_DO_CONTRATO)
         self.assertEqual(
@@ -252,12 +252,13 @@ class TestPesquisar(unittest.TestCase):
                 "disponivel": None,
                 "fonte": "registo",
                 "lido_em": "2026-11-10T12:00:00+00:00",
+                "media_ref": "t/x/produto",
             },
         )
 
     def test_candidatos_traz_o_score_e_o_tecto(self) -> None:
         lido = "2026-11-10T12:00:00+00:00"
-        ligacao = _Ligacao([("a", "a", "A", 1, "fixo", lido, 0.008, "nao_declarado")])
+        ligacao = _Ligacao([("a", "a", "A", 1, "fixo", lido, 0.008, "nao_declarado", None)])
         ((linha, score),) = pesquisa.candidatos(ligacao, self.TENANT, "a", tecto_ms=1500)
         self.assertEqual((linha["sku"], score), ("a", 0.008))
         self.assertNotIn("score", linha)
@@ -294,9 +295,9 @@ class TestPaginacao(unittest.TestCase):
 
     @staticmethod
     def _linhas(n: int) -> list[tuple]:
-        # (sku, product_ref, nome, preco_minor, preco_tipo, lido_em, o_score, stock_nivel)
+        # (sku, product_ref, nome, preco_minor, preco_tipo, lido_em, o_score, stock_nivel, media_ref)
         return [
-            (f"s{i}", f"s{i}", f"N{i}", 1000 + i, "fixo", "2026-01-01T00:00:00+00:00", 0.9 - i * 0.1, "com_stock")
+            (f"s{i}", f"s{i}", f"N{i}", 1000 + i, "fixo", "2026-01-01T00:00:00+00:00", 0.9 - i * 0.1, "com_stock", None)
             for i in range(n)
         ]
 
@@ -382,7 +383,7 @@ class TestPaginacao(unittest.TestCase):
     def test_o_disponivel_vem_do_nivel_de_stock(self) -> None:
         for nivel, esperado in (("com_stock", True), ("esgotado", False), ("nao_declarado", None)):
             with self.subTest(nivel=nivel):
-                ligacao = _Ligacao([(*self._linhas(1)[0][:7], nivel)])
+                ligacao = _Ligacao([(*self._linhas(1)[0][:7], nivel, None)])
                 (linha,) = pesquisa.pesquisar(ligacao, self.TENANT, "arroz")
                 self.assertIs(linha["disponivel"], esperado)
 

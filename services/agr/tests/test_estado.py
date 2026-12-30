@@ -178,6 +178,8 @@ class TestEstadoInicial(unittest.TestCase):
             "variante",
             # KAM-587: «esse» pedido e o do turno anterior.
             "pedido_visto",
+            # KAM-362: a fotografia nao se repete nos turnos seguintes.
+            "fotos_vistas",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

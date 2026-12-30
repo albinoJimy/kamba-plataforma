@@ -41,7 +41,7 @@ import {
 
 import { operacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import type { ClienteSql, ComTenant, Ctx } from "../src/port/index.ts";
-import { TIPO_PRODUCT_CHANGED } from "../src/produtos/index.ts";
+import { SQL_GRAVAR_FOTO, TIPO_PRODUCT_CHANGED } from "../src/produtos/index.ts";
 import {
   operacaoDePublicar,
   SQL_CATEGORIA_DO_TENANT,
@@ -129,6 +129,11 @@ function base(opcoes: Opcoes = {}) {
         if (sql === SQL_DESPUBLICAR) {
           escritas.push("despublicar");
           return { rows: [{ sku: SKU }] };
+        }
+        if (sql === SQL_GRAVAR_FOTO) {
+          assert.deepEqual(parametros.slice(0, 2), [TENANT, SKU]);
+          escritas.push(`foto:${String(parametros[2])}`);
+          return { rows: opcoes.estado === "publicado" ? [{ sku: SKU }] : [] };
         }
         if (/^\s*UPDATE/i.test(sql)) {
           escritas.push("publicar");
@@ -243,6 +248,45 @@ test("KAM-231: a quantidade do dono vai ao Registo com a publicacao, na mesma tr
   // sai depois do `product.changed`, e nao ha terceira transaccao.
   assert.deepEqual(b.eventos, [TIPO_PRODUCT_CHANGED, "stock.adjusted"]);
   assert.equal(b.transaccoes, 2);
+});
+
+const FOTO = `t/${TENANT}/produto/2026/12/0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b`;
+
+test("KAM-362: a fotografia grava-se num produto a venda, e nao poe a venda um que o nao esteja", async () => {
+  for (const [estado, resposta] of [
+    ["publicado", { tipo: "ok", valor: undefined }],
+    ["rascunho", { tipo: "erro", erro: "NOT_FOUND" }],
+  ] as const) {
+    const b = base({ categoria: "moda", estado });
+    b.decidir("permitida", "moda", NOME);
+    const operar = operacoesDoCom({ comTenant: b.comTenant, anel: ANEL }).publicarProduto;
+    assert.deepEqual(await operar(CTX, { sku: SKU, confirmacao: CONFIRMACAO, fotoRef: FOTO }), resposta);
+    assert.deepEqual(b.escritas, [`foto:${FOTO}`]);
+    assert.equal(b.transaccoes, 2);
+  }
+});
+
+test("KAM-362: uma chave que nao e a fotografia de um produto desta loja recusa-se, e nada se publica", async () => {
+  for (const fotoRef of [
+    FOTO.replace(TENANT, "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"),
+    // A que o dono enviou, com a classe dela.
+    FOTO.replace("/produto/", "/catalogo/"),
+    "https://exemplo.invalid/foto.jpg",
+    "",
+  ]) {
+    const b = base({ categoria: "moda" });
+    b.decidir("permitida", "moda", NOME);
+    const operar = operacoesDoCom({ comTenant: b.comTenant, anel: ANEL }).publicarProduto;
+    assert.deepEqual(await operar(CTX, { sku: SKU, confirmacao: CONFIRMACAO, fotoRef }), { tipo: "erro", erro: "VALIDATION_ERROR" });
+    assert.equal(b.transaccoes, 0, fotoRef);
+  }
+});
+
+test("KAM-362: uma publicacao recusada nao grava a fotografia", async () => {
+  const b = base({ categoria: "moda" });
+  const operar = operacoesDoCom({ comTenant: b.comTenant, anel: ANEL }).publicarProduto;
+  assert.deepEqual(await operar(CTX, { sku: SKU, confirmacao: CONFIRMACAO, fotoRef: FOTO }), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.deepEqual(b.escritas, []);
 });
 
 test("KAM-231: sem quantidade, a publicacao nao ajusta o stock", async () => {

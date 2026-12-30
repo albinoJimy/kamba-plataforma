@@ -1317,6 +1317,17 @@ test("KAM-231: o publish-product passa a quantidade do dono, e so um inteiro nao
   assert.equal(chamadas.contagem.get("publicarProduto"), 1);
 });
 
+test("KAM-362: o publish-product passa a chave da fotografia, e so texto", async () => {
+  publicacoes.length = 0;
+  const { aplicacao } = app();
+  const enviar = (foto_ref: unknown) =>
+    aplicacao.fetch(pedido("/internal/publish-product", { ...CTX_DO_CORPO, ...PUBLICACAO_BOA, foto_ref }, BONS));
+  assert.equal((await enviar("t/x")).status, 200);
+  assert.equal((publicacoes[0] as { pedido: { fotoRef?: string } }).pedido.fotoRef, "t/x");
+  for (const mau of [1, null, ["t/x"]]) assert.equal((await enviar(mau)).status, 400);
+  assert.equal(publicacoes.length, 1);
+});
+
 test("KAM-119: um corpo de publish-product que nao valida da 400, e a operacao nao corre", async () => {
   const { aplicacao, chamadas } = app();
   const maus: Record<string, unknown>[] = [

@@ -384,6 +384,7 @@ export class Saida {
           wamid: resposta.wamid,
           kind: decisao.kind,
           repetido: false,
+          ...(resposta.semImagem === true ? { semImagem: true as const } : {}),
         };
       }
 

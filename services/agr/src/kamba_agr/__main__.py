@@ -118,6 +118,7 @@ from .encomenda_expirada import EncomendasExpiradas
 from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
+from .foto_do_produto import FotosDoProduto
 from .variantes_do_produto import VariantesDoProduto
 from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
@@ -298,7 +299,11 @@ def _portas_da_foto(entrada: Any, ambiente: str, desligados: frozenset[str]) -> 
 
 
 def _executores_do_catalogo(
-    credencial: CredencialDoCom, entrada: Any, ambiente: str, desligados: frozenset[str] = frozenset()
+    credencial: CredencialDoCom,
+    entrada: Any,
+    ambiente: str,
+    desligados: frozenset[str] = frozenset(),
+    foto_falhou: Callable[[str, str], None] = lambda _tenant, _erro: None,
 ) -> dict[str, Any]:
     """As quatro tools do catalogo do dono (KAM-119). **Ligam-se sempre.**
 
@@ -315,6 +320,7 @@ def _executores_do_catalogo(
     """
     from kamba_core.catalogo.screening import ScreeningPorLigar
 
+    from .catalogo.descodificador import copia_para_o_cliente
     from .catalogo.montagem import PortasDoCatalogo
     from .tls.registo_com import RegistoPeloCom, RegistoPorLigar
     from .tls.screening import SUJEITO_DO_PRODUTO, ScreeningPeloCom
@@ -332,6 +338,8 @@ def _executores_do_catalogo(
             screening=ScreeningPeloCom(cliente=cliente, sujeito_tipo=SUJEITO_DO_PRODUTO, vertical="dono"),
             registo=RegistoPeloCom(cliente=cliente),
             ficha=os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada",
+            copia_da_foto=copia_para_o_cliente if os.environ.get(VARIAVEL_DA_FOTO, "") == "ligada" else None,
+            foto_falhou=foto_falhou,
             **_portas_da_foto(entrada, ambiente, desligados),
         )
     return catalogo_tools.executores(portas)
@@ -474,6 +482,10 @@ VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
 #: botoes. **O COM sobe antes com a `COM_FICHA_DO_PRODUTO`**: sem ela nenhum produto tem ficha.
 #: Desligada por omissao: os textos esperam pela aprovacao do fundador.
 VARIAVEL_DA_FICHA = "KAMBA_FICHA_DO_PRODUTO"
+#: KAM-362. O artigo que se mostra sozinho leva a fotografia dele, e publicar pelo catalogo do dono faz a copia que o
+#: cliente ve: so `ligada` a liga. **A `0210`, o COM e o `worker-canal` sobem antes**: sem eles a imagem nao se guarda nem sai.
+#: Desligada por omissao: a loja ainda nao tem como tirar uma fotografia depois de a publicar.
+VARIAVEL_DA_FOTO = "KAMBA_FOTO_DO_PRODUTO"
 #: KAM-389. Um produto com variantes pergunta a cor, o tamanho e o resto, um de cada vez, e compra-se a
 #: combinacao: so `ligada` a liga, com a `VARIAVEL_DA_FICHA`. **Liga-se antes da `COM_VARIANTES`**, que e a
 #: que deixa criar variantes no painel: sem ela o COM recusa a compra desses produtos.
@@ -937,7 +949,15 @@ def main() -> int:
                 aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
-            **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
+            **_executores_do_catalogo(
+                credencial_do_com,
+                entrada_da_foto,
+                ambiente,
+                desligados,
+                lambda tenant_id, erro: log.warn(
+                    tenant_id=tenant_id, outcome="foto_do_produto_falhou", error_code=erro
+                ),
+            ),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
             **_executores_do_social(credencial_do_com),
         }
@@ -1500,6 +1520,7 @@ def main() -> int:
         "fichas": FichasDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
         else None,
+        "fotos": FotosDoProduto(ligar_para_leitura) if os.environ.get(VARIAVEL_DA_FOTO, "") == "ligada" else None,
         "variantes": VariantesDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DAS_VARIANTES, "") == "ligada"
         else None,

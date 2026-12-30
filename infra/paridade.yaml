@@ -318,6 +318,15 @@ funcoes:
     pede:
       - escolhas
       - reler_conteudos
+  - id: foto_do_produto
+    nome: "A fotografia do produto na conversa"
+    abre: depois
+    pede:
+      - ficha
+    falta:
+      - "codigo KAM-606"
+      - "medicao KAM-362"
+      - textos
   - id: variantes
     nome: "A cor e o tamanho"
     abre: primeira_loja
@@ -1050,6 +1059,16 @@ diferencas:
       KAM-388: a ficha do produto e os botões do artigo escolhido. Medido em `staging`; falta a ordem do fundador
       para produção.
     credor: KAM-388
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_FOTO_DO_PRODUTO"
+    difere: só em staging
+    funcao: foto_do_produto
+    estado: em_falta
+    razao: >-
+      KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. Antes de produção, o dono tem
+      de poder tirar uma fotografia (KAM-606), e falta a ordem do fundador.
+    credor: KAM-606
   - eixo: variavel
     nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"

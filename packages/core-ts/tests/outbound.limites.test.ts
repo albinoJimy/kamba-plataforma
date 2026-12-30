@@ -27,6 +27,7 @@ import {
   CODIGOS_QUE_SE_REPETEM,
   eDefinitivo,
   CODIGO_DO_CARREGAMENTO,
+  ESPERA_PELO_CARREGAMENTO_MS,
   CODIGO_SEM_CODIGO,
   ClienteDaGraph,
   Limites,
@@ -603,6 +604,71 @@ describe("a imagem pelo cliente da Meta (KAM-246)", () => {
       assert.equal(resposta.esperar, 2);
       assert.ok(vaiRepetir(resposta.codigo, 1));
     }
+  });
+
+  describe("no cabeçalho dos botões (KAM-362)", () => {
+    const BOTOES: Corpo = { tipo: "botoes", texto: "O que quer fazer?", botoes: [{ id: "art:outro", titulo: "Outro produto" }], imagem: JPEG };
+    const erro = (code: number) => new Response(JSON.stringify({ error: { code } }), { status: 400 });
+    const corpos = (pedidos: { url: string; init: RequestInit }[]) =>
+      pedidos.filter((p) => p.url.endsWith("/messages")).map((p) => JSON.parse(String(p.init.body)).interactive);
+
+    it("carrega e envia uma só mensagem, com a imagem pelo id", async () => {
+      const { pedidos, cliente } = graph();
+      assert.deepEqual(await cliente.enviar("pnid-1", PARA, BOTOES), { ok: true, wamid: "wamid.IMG" });
+      assert.deepEqual(corpos(pedidos), [
+        {
+          type: "button",
+          header: { type: "image", image: { id: "media.42" } },
+          body: { text: "O que quer fazer?" },
+          action: { buttons: [{ type: "reply", reply: { id: "art:outro", title: "Outro produto" } }] },
+        },
+      ]);
+    });
+
+    it("sem a imagem carregada, ou recusada pela Meta, sai a mesma mensagem sem ela", async () => {
+      for (const codigo of [130429, 131053, 2]) {
+        const { pedidos, cliente } = graph({ media: () => erro(codigo) });
+        assert.deepEqual(await cliente.enviar("pnid-1", PARA, BOTOES), { ok: true, wamid: "wamid.IMG", semImagem: true });
+        assert.deepEqual(corpos(pedidos).map((c) => c.header), [undefined]);
+      }
+      for (const codigo of [100, 131008, 131009, 131051, 131052, 131053]) {
+        let vez = 0;
+        const { pedidos, cliente } = graph({
+          messages: () => (vez++ === 0 ? erro(codigo) : new Response(JSON.stringify({ messages: [{ id: "w2" }] }), { status: 200 })),
+        });
+        assert.deepEqual(await cliente.enviar("pnid-1", PARA, BOTOES), { ok: true, wamid: "w2", semImagem: true }, String(codigo));
+        assert.deepEqual(corpos(pedidos).map((c) => c.header !== undefined), [true, false]);
+      }
+    });
+
+    it("um carregamento parado não prende a resposta os dez segundos de um envio (KAM-362)", async (t) => {
+      t.mock.timers.enable({ apis: ["setTimeout"] });
+      const pedidos: string[] = [];
+      const buscar = ((url: string, init: RequestInit) => {
+        pedidos.push(String(url).split("/").at(-1)!);
+        if (!String(url).endsWith("/media")) {
+          return Promise.resolve(new Response(JSON.stringify({ messages: [{ id: "w3" }] }), { status: 200 }));
+        }
+        return new Promise((_, recusar) => init.signal!.addEventListener("abort", () => recusar(new Error("abortado"))));
+      }) as typeof fetch;
+      const envio = new ClienteDaGraph({ token: "t", base: "http://graph.invalid", buscar }).enviar("pnid-1", PARA, BOTOES);
+      t.mock.timers.tick(ESPERA_PELO_CARREGAMENTO_MS);
+      assert.deepEqual(await envio, { ok: true, wamid: "w3", semImagem: true });
+      assert.deepEqual(pedidos, ["media", "messages"]);
+    });
+
+    it("uma falha que não é do conteúdo, ou ambígua, não se repete aqui: podia sair duas vezes", async () => {
+      for (const [messages, codigo] of [
+        [() => erro(130429), 130429],
+        [() => erro(131047), 131047],
+        [() => new Response("nao e json", { status: 502 }), CODIGO_SEM_CODIGO],
+      ] as const) {
+        const { pedidos, cliente } = graph({ messages });
+        const resposta = await cliente.enviar("pnid-1", PARA, BOTOES);
+        assert.equal(resposta.ok ? null : resposta.codigo, codigo);
+        assert.equal(corpos(pedidos).length, 1);
+      }
+    });
   });
 
   it("o corpo da imagem é só pelo id, com o destinatário por BSUID ou telefone", () => {

@@ -22,15 +22,11 @@ so se sustenta num `payment_entity` e a referencia num `payment_reference`
 
 **O setimo e o `media`** (KAM-357, calibracao do fundador de 2026-12-16): cita um
 `sku` como o `item`, e e **este modulo** que poe o `media_ref` da oferta
-(`media://{asset_id}` ou nulo, dicionario §3.16) — o modelo nunca escreve o URL
-(ADR-007). **Nao escreve linha nenhuma**: a imagem sai como mensagem propria, com o
-texto dos outros blocos por legenda; sem imagem (`media_ref` nulo) **nao ha bloco**, e
+(a chave do STO da fotografia ou nulo, dicionario §3.219) — o modelo nunca a escreve
+(ADR-007). **Nao escreve linha nenhuma**: a imagem sai no cabecalho dos botoes, ou antes do
+texto se nao os houver; sem imagem (`media_ref` nulo) **nao ha bloco**, e
 degrada a so-texto. A regra de citacao e a do `item`: so um `sku` que esta no *output*.
-**A entrega ao cliente fica por decidir** e nao se liga aqui: a `agent_replies.media_ref`
-e o consumidor `outbound` so levam a classe `arte` do KAM-246 (chave do STO, bytes), nao
-a `media_imagem` do KAM-020 (`media://`, `signUrl`); este modulo define e aceita o bloco
-e preenche o `media_ref`, e o caminho ate a Meta espera a decisao de contrato (spike D3 e
-`agent_replies`/Outbound).
+**Quem a entrega** e o `send` do Vendedor (KAM-362), so com a `KAMBA_FOTO_DO_PRODUTO` ligada.
 
 **O oitavo e a `lista`** (KAM-375, P13 *select-first* do ADR-L015; decisao do
 fundador de 2026-12-18, opcoes A da ANALISE-55): uma lista seleccionavel de ate
@@ -85,6 +81,9 @@ import datetime
 import re
 from dataclasses import dataclass
 from typing import Any, Final
+
+from kamba_core.storage import ChaveInvalidaError
+from kamba_core.storage.chave import partes_da_chave
 
 from ..saida import (
     MODO_POR_MUDAR,
@@ -209,9 +208,17 @@ MODOS_DE_PRECO: Final = (PRECO_FIXO, PRECO_A_PARTIR_DE, PRECO_SOB_CONSULTA)
 #: O que se mostra quando nao ha preco publicado (EPIC-04, criterio 2).
 SOB_CONSULTA_DISPLAY: Final = "preço sob consulta"
 
-#: O prefixo de uma referencia interna de midia (dicionario §3.16, KAM-020). Um
-#: `media_ref` de oferta e `media://{asset_id}`, nunca um URL nem a chave do STO.
-PREFIXO_DE_MIDIA: Final = "media://"
+#: A classe do STO da fotografia que o cliente ve (KAM-362, dicionario §3.219).
+CLASSE_DA_FOTO: Final = "produto"
+
+
+def e_foto_de_produto(ref: object) -> bool:
+    """Se `ref` e a chave do STO de uma fotografia de produto: nunca um URL, nem a foto que o dono enviou."""
+    try:
+        return partes_da_chave(ref).classe == CLASSE_DA_FOTO  # type: ignore[arg-type]
+    except ChaveInvalidaError:
+        return False
+
 
 _DIGITO: Final = re.compile(r"\d")
 
@@ -266,11 +273,9 @@ class Oferta:
     sku: str
     nome: str
     preco_tipo: str
-    #: KAM-357. A referencia interna da imagem da oferta (`media://{asset_id}` ou
-    #: `None`), vinda do *output* do §6.3 (`docs/tecnica/05`). **Nao e texto da PME**:
+    #: KAM-357 e KAM-362. A chave do STO da fotografia da oferta, ou `None`, vinda do *output* do §6.3 (`docs/tecnica/05`). **Nao e texto da PME**:
     #: e uma referencia do servidor, pelo que nao abre o buraco que o campo de
-    #: descricao fecharia. A forma (`media://`) e conferida no `__post_init__` — quem
-    #: a resolve numa imagem e o caminho de entrega, por decidir.
+    #: descricao fecharia. A forma e conferida no `__post_init__`; o tenant confere-o a saida.
     media_ref: str | None = None
 
     def __post_init__(self) -> None:
@@ -283,14 +288,12 @@ class Oferta:
                 f"o nome {self.nome!r} traz marca de moeda ou valor monetario: um "
                 "nome e texto da PME e o seu intervalo nao e validado (ADR-007)"
             )
-        if self.media_ref is not None and not (
-            isinstance(self.media_ref, str) and self.media_ref.startswith(PREFIXO_DE_MIDIA)
-        ):
-            # Fail-closed na fronteira do COM: so uma referencia `media://` do
+        if self.media_ref is not None and not e_foto_de_produto(self.media_ref):
+            # Fail-closed na fronteira do COM: so a chave de uma fotografia do
             # servidor pode seguir para o envio, nunca um URL arbitrario (ADR-007).
             raise ValueError(
-                f"um `media_ref` e `{PREFIXO_DE_MIDIA}{{asset_id}}` ou None, "
-                f"nao {self.media_ref!r} (dicionario §3.16)"
+                f"um `media_ref` e a chave de uma fotografia de produto ou None, "
+                f"nao {self.media_ref!r} (dicionario §3.219)"
             )
 
 
@@ -303,7 +306,7 @@ class Renderizacao:
     #: KAM-358. `(linha, sku)` de cada linha de `item`: o vinculo que o texto ja
     #: nao mostra, e que a camada 2 recebe (ver a decisao 2 do cabecalho).
     vinculos: tuple[tuple[str, str], ...] = ()
-    #: KAM-357. O `media_ref` da imagem a enviar (`media://{asset_id}`), ou `None`
+    #: KAM-357. O `media_ref` da imagem a enviar (a chave do STO), ou `None`
     #: quando nenhum bloco `media` o pediu. Preenchido aqui, nunca pelo modelo.
     media: str | None = None
     #: KAM-375. As linhas da `lista`, cada uma `{id, titulo}` e `descricao`

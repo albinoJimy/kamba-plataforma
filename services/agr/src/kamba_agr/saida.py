@@ -579,14 +579,14 @@ SQL_INSERIR_COM_MEDIA: Final = (
     "RETURNING reply_id"
 )
 
-#: A classe do STO de uma imagem de resposta: so a arte do modulo social
-#: (KAM-122, dicionario §3.82). A foto do dono, um documento de KYC ou o pacote
-#: de um off-boarding nao saem por aqui.
-CLASSE_DA_MEDIA: Final = "arte"
+#: As classes do STO de uma imagem de resposta: a arte do modulo social (KAM-122,
+#: dicionario §3.82) e a fotografia de um produto (KAM-362, §3.219). A foto do dono, um
+#: documento de KYC ou o pacote de um off-boarding nao saem por aqui.
+CLASSES_DA_MEDIA: Final = ("arte", "produto")
 
 
 def media_da_resposta(media: str | None, tenant_id: Any) -> str | None:
-    """A chave da imagem, conferida: do tenant da resposta e da classe `arte`.
+    """A chave da imagem, conferida: do tenant da resposta e de uma das `CLASSES_DA_MEDIA`.
 
     Levanta `RespostaInvalidaError` antes da base, que repete a regra no `CHECK`
     da coluna. **E uma chave, nunca um URL**: um URL nao tem a forma.
@@ -598,8 +598,8 @@ def media_da_resposta(media: str | None, tenant_id: Any) -> str | None:
         partes = chave_do_ctx(Ctx(tenant_guard.normalizar_tenant(tenant_id)), media, "media")
     except (ChaveInvalidaError, ChaveForaDoTenantError, ValueError):
         raise RespostaInvalidaError("a imagem nao e uma chave do STO deste tenant") from None
-    if partes.classe != CLASSE_DA_MEDIA:
-        raise RespostaInvalidaError("a imagem de uma resposta e so da classe arte")
+    if partes.classe not in CLASSES_DA_MEDIA:
+        raise RespostaInvalidaError("a imagem de uma resposta e uma arte ou a fotografia de um produto")
     return media
 
 
@@ -770,7 +770,7 @@ def _par(botao: str | Mapping[str, Any]) -> dict[str, str]:
     raise RespostaInvalidaError("um botao e um identificador, ou um par com a forma da Meta")
 
 
-def _depois_do_envio(texto: str) -> int:
+def depois_do_envio(texto: str) -> int:
     """O tamanho do texto com o maior valor que o envio poe no lugar de cada marca (KAM-398)."""
     for marca, maximo in _MARCAS_DO_ENVIO:
         texto = texto.replace(marca, "x" * maximo)
@@ -792,14 +792,15 @@ def accao_que_cabe(
     texto podia separar um total do artigo dele.
 
     shortcut: com imagem a base recusa a lista, e os botoes ficam como estavam; so a arte do
-    social do dono o faz. Revê-se com a imagem do produto (KAM-362).
+    social do dono o faz, porque a do produto larga-se antes (`vendedor/foto.py`). Revê-se se a
+    arte passar a levar um texto comprido.
     """
     if (
         not botoes
         or lista
         or template is not None
         or media is not None
-        or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        or depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
     ):
         return tuple(botoes), tuple(lista)
     return (), tuple(_par(b) for b in botoes)
@@ -855,8 +856,8 @@ def emitir_resposta(
     diria com a janela aberta, e o consumidor do WhatsApp nao o envia com o
     *template*. Um *template* nao leva botoes.
 
-    Com `media` (KAM-246), a chave do STO da arte: o consumidor do WhatsApp
-    envia-a como imagem antes do texto. Nunca com *template*.
+    Com `media` (KAM-246), a chave do STO da imagem: o consumidor do WhatsApp
+    envia-a antes do texto, ou no cabecalho dos botoes se for a de um produto (KAM-362). Nunca com *template*.
 
     Com `lista` (KAM-375), as linhas da lista seleccionavel que o *renderer*
     montou: o consumidor envia-a como *interactive list*, com o
@@ -1066,7 +1067,7 @@ __all__ = [
     "AVISOS_ENTREGUES",
     "CANAL_DO_TURNO",
     "CANAL_WHATSAPP",
-    "CLASSE_DA_MEDIA",
+    "CLASSES_DA_MEDIA",
     "FINALIDADE",
     "FORMA_DO_TEMPLATE",
     "INICIO_DO_TURNO",

@@ -173,6 +173,7 @@ class RegistoPeloCom:
         confirmacao: ConfirmacaoDoDono,
         *,
         stock: int | None = None,
+        foto_ref: str | None = None,
         tecto_s: float | None = None,
     ) -> None:
         if confirmacao.em.tzinfo is None:
@@ -185,6 +186,8 @@ class RegistoPeloCom:
         }
         if stock is not None:
             corpo["stock"] = stock
+        if foto_ref is not None:
+            corpo["foto_ref"] = foto_ref
         self.cliente.chamar(ROTA_DA_PUBLICACAO, self._ctx(tenant_id), corpo, self._tecto_ms(tecto_s))
 
     def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
@@ -243,6 +246,7 @@ class RegistoPorLigar:
         confirmacao: ConfirmacaoDoDono,
         *,
         stock: int | None = None,
+        foto_ref: str | None = None,
         tecto_s: float | None = None,
     ) -> None:
         raise ErroDeBackend("UPSTREAM_DOWN", "registo_por_ligar")

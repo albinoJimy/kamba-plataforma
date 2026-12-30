@@ -80,6 +80,7 @@ from __future__ import annotations
 import hashlib
 import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -125,6 +126,11 @@ CLASSE_STO: Final = "catalogo"
 #: publicado passa a ser do Registo (KAM-120); esta e a copia da ingestao.
 RETENCAO_DA_FOTO: Final = timedelta(days=90)
 
+#: KAM-362: a classe da copia que o cliente pode ver. A do `CLASSE_STO` nunca sai para um cliente.
+CLASSE_DA_FOTO_DO_PRODUTO: Final = "produto"
+#: Dura enquanto o produto se vende, e sai com a loja (*proposta*: dez anos, porque o STO pede um instante).
+RETENCAO_DA_FOTO_DO_PRODUTO: Final = timedelta(days=3650)
+
 #: A validade da URL interna assinada. *Proposta*.
 TTL_DA_URL_INTERNA: Final = 300
 
@@ -164,6 +170,10 @@ RESERVA_DEPOIS_DO_SCREENING_MS: Final = RESERVA_DO_REGISTO_MS + RESERVA_DAS_ESCR
 #: KAM-388: quanto se espera pela ficha, com o produto ja publicado (*proposta*). Curto porque a
 #: `publish_product` e cortada aos 8,5 s; o COM acaba de a gravar, e regista o que aconteceu.
 TECTO_DA_FICHA_S: Final = 2.0
+#: KAM-362, *proposta*. Quanto o dono espera, no maximo, pela copia da fotografia de um produto que ja esta a venda.
+TECTO_DA_FOTO_S: Final = 3.0
+#: Uma copia de cada vez em cada processo: descodificar uma foto grande gasta dezenas de MB, e o AGR responde a clientes ao lado.
+_COPIAS: Final = ThreadPoolExecutor(max_workers=1, thread_name_prefix="copia-da-foto")
 
 #: As regras de uma `bloqueada_categoria` que **nao** sao uma decisao sobre o
 #: produto, e sim o screening que nao chegou a decidir: a porta em baixo ou sem
@@ -180,6 +190,14 @@ REGRAS_RETOMAVEIS: Final = (SCREENING_INDISPONIVEL, SEM_LEITURA)
 #: produto: nunca entra no Registo, no resumo, na completude nem na
 #: confirmacao — e o «vi 45 mil na etiqueta» que a pergunta do preco mostra.
 SUGESTAO: Final = "preco_sugerido"
+
+#: KAM-362: no lugar do preco sugerido, quando nao se sabe qual e mas a fotografia nao pode ir ao cliente: a etiqueta esta
+#: la e nao se leu, ou a visao falhou e ninguem viu se ha uma. Sem algarismos, e por isso nunca se sugerem ao dono.
+ETIQUETA_POR_LER: Final = "etiqueta_por_ler"
+FOTO_POR_LER: Final = "foto_por_ler"
+#: Escreve-se, em vez de se deixar o campo por preencher: uma ingestao anterior ao KAM-362 nao o tem, e nao se sabe se a foto
+#: dela tem um preco. So com esta marca a foto vai ao cliente.
+FOTO_SEM_PRECO: Final = "foto_sem_preco"
 
 
 # ---------------------------------------------------------------- portas
@@ -262,9 +280,13 @@ class PortaDoRegisto(Protocol):
         confirmacao: ConfirmacaoDoDono,
         *,
         stock: int | None = None,
+        foto_ref: str | None = None,
         tecto_s: float | None = None,
     ) -> None:
-        """Publica. `stock` e a quantidade que o dono deu (KAM-231), ou `None`."""
+        """Publica. `stock` e a quantidade que o dono deu (KAM-231), ou `None`.
+
+        `foto_ref` e a chave da fotografia que o cliente ve (KAM-362), ou `None` para nao lhe mexer.
+        """
         ...
 
     def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
@@ -545,6 +567,10 @@ class ServicoDeIngestao:
     fora_da_ligacao: Callable[[Callable[[], Any]], Any] = field(default=lambda trabalho: trabalho())
     #: KAM-388: publicar leva ao Registo a ficha, com o que a ingestao ja sabe do produto.
     ficha: bool = False
+    #: KAM-362: faz a copia da fotografia que o cliente ve, ou `None` com a capacidade desligada.
+    copia_da_foto: Callable[[bytes], bytes] | None = None
+    #: `(tenant, tipo do erro)` de uma copia que nao ficou: este modulo nao tem registo.
+    foto_falhou: Callable[[str, str], None] = field(default=lambda _tenant, _erro: None)
 
     # ------------------------------------------------------------ entradas
 
@@ -911,15 +937,16 @@ class ServicoDeIngestao:
             extraccao = None
         if extraccao is None:
             # Sem extraccao, pergunta-se tudo ao dono: a foto continua a servir.
-            return self._screening_e_completude(linha, {}, preco_sugerido=None, custo=custo)
+            return self._screening_e_completude(linha, {}, preco_sugerido=FOTO_POR_LER, custo=custo)
 
         # Etapa 5: normalizacao PT-AO.
         normalizada = normalizar(extraccao, self.lexico(linha.tenant_id))
-        sugestao = ler_preco(normalizada.preco_etiqueta) if normalizada.preco_etiqueta else None
+        etiqueta = normalizada.preco_etiqueta
+        sugestao = ler_preco(etiqueta) if etiqueta else None
         return self._screening_e_completude(
             linha,
             dict(normalizada.campos),
-            preco_sugerido=str(sugestao.minor) if sugestao else None,
+            preco_sugerido=str(sugestao.minor) if sugestao else ETIQUETA_POR_LER if etiqueta else FOTO_SEM_PRECO,
             custo=custo,
         )
 
@@ -1090,6 +1117,47 @@ class ServicoDeIngestao:
             )
         if self.ficha:
             self._fora(lambda: self._ficha_no_registo(linha.tenant_id, linha.sku or "", produto))
+        if self.copia_da_foto is not None and foto_vai_ao_cliente(linha):
+            self._fora(lambda: self._foto_no_registo(linha, confirmacao))
+
+    def _foto_no_registo(self, linha: Ingestao, confirmacao: ConfirmacaoDoDono) -> None:
+        """A fotografia que o cliente ve (KAM-362): a copia no STO, e a chave dela na oferta.
+
+        Como a ficha, e um extra de um produto ja publicado: uma falha nao desfaz a publicacao, e o mesmo botao
+        repete-a. A chave deriva da da ingestao, e repetir escreve por cima sem deixar ficheiros soltos.
+
+        **O dono nao espera pelo armazenamento** mais do que `TECTO_DA_FOTO_S`: vem depois da ficha, e fora da *thread* do
+        turno. Uma copia que acabe tarde fica no STO sem ninguem a apontar, e o mesmo botao usa-a.
+        """
+        resta = self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
+        copia = _COPIAS.submit(self._copiar_a_foto, linha)
+        try:
+            chave = copia.result(timeout=TECTO_DA_FOTO_S if resta is None else max(0.0, min(resta, TECTO_DA_FOTO_S)))
+            self.registo.publicar(
+                linha.tenant_id,
+                linha.sku or "",
+                confirmacao,
+                foto_ref=chave,
+                tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS),
+            )
+        except Exception as erro:  # noqa: BLE001 — ver acima
+            copia.cancel()
+            self.foto_falhou(linha.tenant_id, type(erro).__name__)
+
+    def _copiar_a_foto(self, linha: Ingestao) -> str:
+        assert self.copia_da_foto is not None
+        chave = chave_da_foto_do_produto(linha.media_ref)
+        self.storage.put(
+            Ctx(linha.tenant_id),
+            chave,
+            self.copia_da_foto(self._imagem(linha)),
+            ObjectMeta(
+                content_type="image/jpeg",
+                classe=CLASSE_DA_FOTO_DO_PRODUTO,
+                retain_until=self.agora() + RETENCAO_DA_FOTO_DO_PRODUTO,
+            ),
+        )
+        return chave
 
     def _ficha_no_registo(self, tenant_id: str, sku: str, produto: Mapping[str, Campo]) -> None:
         """A ficha e um extra de um produto ja publicado: sem ela ele vende-se na mesma.
@@ -1162,6 +1230,23 @@ class ServicoDeIngestao:
     def _preco_sugerido(linha: Ingestao) -> str | None:
         c = linha.campos.get(SUGESTAO)
         return c.valor if c is not None and isinstance(c.valor, str) else None
+
+
+def foto_vai_ao_cliente(linha: Ingestao) -> bool:
+    """Se a visao leu a foto e nao viu nela preco nenhum (KAM-362).
+
+    A etiqueta ficava a vista do cliente a dizer um preco que o dono pode ter mudado, e o preco vem do Registo (ADR-007).
+    """
+    marca = linha.campos.get(SUGESTAO)
+    return marca is not None and marca.valor == FOTO_SEM_PRECO
+
+
+def chave_da_foto_do_produto(media_ref: str) -> str:
+    """A chave da copia que o cliente ve, a partir da da foto do dono: o mesmo id, noutra classe (KAM-362)."""
+    partes = media_ref.split("/")
+    if len(partes) != 6 or partes[2] != CLASSE_STO:
+        raise ValueError("a foto do dono nao tem a chave da classe dela")
+    return "/".join((*partes[:2], CLASSE_DA_FOTO_DO_PRODUTO, *partes[3:]))
 
 
 def _preco_legivel(minor: str | None) -> str | None:

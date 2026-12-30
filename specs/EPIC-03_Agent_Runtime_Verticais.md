@@ -123,6 +123,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-598](tickets/KAM-598.md) | Uma conversa não entra na morada, uma lista antiga não troca o bairro, e dois artigos entram os dois | fix | M | P1 | KAM-597 |
 | [KAM-599](tickets/KAM-599.md) | Nenhuma resposta fica sem saída, e a meio da compra há sempre por onde voltar a ela | feature | M | P1 | KAM-598 |
 | [KAM-603](tickets/KAM-603.md) | Quem passa das 20 mensagens num minuto lê um aviso, uma só vez | fix | S | P2 | KAM-599 |
+| [KAM-606](tickets/KAM-606.md) | O dono tira a fotografia que os clientes vêem de um produto | feature | S | P2 | KAM-362 |
 
 ---
 
@@ -8069,9 +8070,9 @@ Testes: a suite do AGR, o gate 8 (db/tests_agr) e o lint_cliente.
 | Prioridade | P2 |
 | Estimativa | L |
 | Dependências | KAM-051, KAM-061, KAM-246, KAM-357 |
-| Bloqueia | — |
+| Bloqueia | KAM-606 |
 | Responsável sugerido | Equipa do AGR com Engenheiro de Canais |
-| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`, `send`), `../packages/core-ts/src/resposta/efeito.ts`, `../packages/core-ts/src/resposta/arte.ts`, `../libs/py-core/src/kamba_core/idx/pesquisa.py` (`CAMPOS_DO_CONTRATO`), `../db/tests_produtos` (contrato, gate 8), `specs/02_Dicionario_de_Dados_Canonico.md` (§3.16, §3.80), `../docs/tecnica/05` §6.3; `platform.v_oferta_viva` (KAM-051), KAM-061 (índice e contrato de leitura), KAM-020 (mídia, `signUrl`), KAM-246 (a arte como imagem), KAM-357 (o bloco `media`), ADR-007, ADR-008 |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/foto.py`, `../packages/core-ts/src/resposta/efeito.ts`, `../packages/core-ts/src/resposta/arte.ts`, `../libs/py-core/src/kamba_core/idx/pesquisa.py` (`CAMPOS_DO_CONTRATO`), `../db/tests_produtos` (contrato, gate 8), `specs/02_Dicionario_de_Dados_Canonico.md` (§3.16, §3.80), `../docs/tecnica/05` §6.3; `platform.v_oferta_viva` (KAM-051), KAM-061 (índice e contrato de leitura), KAM-020 (mídia, `signUrl`), KAM-246 (a arte como imagem), KAM-357 (o bloco `media`), ADR-007, ADR-008 |
 
 ### Contexto
 
@@ -8085,45 +8086,57 @@ Como ainda não há produtor do `media_ref` da oferta (depende do spike **D3**, 
 
 **Toca dois contratos — proposta, decisão do fundador (L6).** O contrato de leitura da oferta viva (a vista `platform.v_oferta_viva`, KAM-051, que o §6.3 nomeia ilustrativamente `com.v_oferta_viva`; a coluna da mídia depende do spike D3) e o contrato do *Outbound*/`agent_replies` (a classe da mídia e o corpo de imagem na Meta). E **toca egress**: a imagem-por-URL carrega um URL assinado para a Meta, o que passa pelo *gate* de destino (ADR-008) e pela `security-review`. Nada se decide aqui: o ticket entrega a proposta e a medição.
 
+### Emenda de 2026-12-30: a via
+
+A D3 fechou (KAM-381) e os produtos vivem na `offer_terms`, mas a premissa do contexto não se confirmou: um produto nunca aponta para um `media_assets`. A foto que o dono envia fica na `catalog_ingestions.media_ref`, na classe `catalogo`, com 90 dias de prazo. O coordenador deixou a escolha técnica ao executor. Pesaram-se três vias:
+
+| Via | Porque sim ou não |
+|---|---|
+| A. Um URL assinado na mensagem (`image.link`) | **Não.** Um URL válido saía para fora, expirava antes de uma repetição, e obrigava a abrir ao público o armazenamento |
+| B. Enviar a foto do dono, ou copiá-la para a classe `arte` | **Não.** A do dono é o original inteiro, apaga-se aos 90 dias com o produto à venda, e a `arte` tem outra regra: sem ela a resposta espera |
+| C. Uma cópia para mostrar, feita ao publicar, numa classe própria (`produto`) | **Sim.** Mais pequena, sem metadados, não acaba aos 90 dias, e o cliente nunca vê o original. Sai com a loja; tirá-la antes é o KAM-606 |
+
+A imagem carrega-se na Meta pela credencial do canal, como a arte do KAM-246: o destino é o de qualquer resposta ao cliente, e não há destino novo no ADR-008.
+
 ### Objectivo
 
-A oferta viva leva o `media_ref` da imagem do produto do catálogo (`media://{asset_id}`, classe `media_imagem`), e o caminho `compose` → `send` → *Outbound* entrega-a ao cliente antes do texto, degradando a só-texto quando não há imagem — se e como o fundador aprovar a via.
+O cliente que pergunta por um artigo vê a fotografia dele na mesma mensagem dos botões. O que acontecer à imagem nunca lhe tira a resposta.
 
-### Caminho da imagem (catálogo → WhatsApp)
+### Critérios de Aceitação
 
-1. **Origem — o `media_ref` da oferta em três superfícies concordantes (ext:D3).** O `media_ref` produz-se no contrato de leitura da oferta viva, em três superfícies que o **gate 8** (`db/tests_produtos`) obriga a concordar: a lista de saída do §6.3 do `../docs/tecnica/05` (a tool `search_products` da TLS), o `pesquisa.CAMPOS_DO_CONTRATO` (`libs/py-core/src/kamba_core/idx/pesquisa.py`, KAM-061) e a coluna da vista `platform.v_oferta_viva` (KAM-051). O §6.3 nomeia o contrato de leitura do COM ilustrativamente `com.v_oferta_viva` e di-lo dependente do spike **D3**: a coluna da mídia **não se inventa** — enquanto o D3 não a fixar, o `media_ref` é nulo e o `compose` degrada. (O KAM-357 retira o `media_ref` do contrato de saída do §6.3 por o código e a vista ainda não o produzirem; produzi-lo, concordante nas três superfícies, é a entrega deste ticket.)
-2. **Bloco (KAM-357).** O `compose` preenche o bloco `media` com o `media://{asset_id}` da oferta e o validador aceita-o (entrega do KAM-357).
-3. **Entrega (este ticket).** O `send` tem de levar a classe `media_imagem` até ao *Outbound*: **migração** (relaxar ou estender o `CHECK` da `agent_replies.media_ref` para a classe `media_imagem`, ou classe/caminho novo) e **mudança no consumidor** `outbound` (resolver o `media://` por `signUrl` em vez de bytes de uma chave de arte), provavelmente com um **corpo de imagem-por-URL** na Meta (`image.link`), já que o *Outbound* da arte só carrega bytes.
+- [x] O `media_ref` da oferta entra, **concordante nas três superfícies que o gate 8 (`db/tests_produtos`) verifica**: a saída do §6.3 do `../docs/tecnica/05`, o `pesquisa.CAMPOS_DO_CONTRATO` (KAM-061) e a coluna da vista `platform.v_oferta_viva` (KAM-051); nulo quando o produto não tem fotografia.
+- [x] A `agent_replies.media_ref` aceita a classe `produto`, sem partir a classe `arte` do KAM-246 e sem aceitar a foto do dono (migração reversível, com `downgrade`).
+- [x] O consumidor `outbound` lê a cópia do STO e entrega-a. Ao contrário da arte, a que não saia não adia a resposta: sai o mesmo texto sem ela.
+- [x] O caminho `compose` → `send` liga o `Renderizacao.media` do KAM-357 à inserção na `agent_replies`, e degrada a só-texto quando o `media_ref` é nulo.
+- [x] Nenhum URL assinado sai para a Meta. A revisão adversarial cobriu a segurança do caminho da imagem (`../docs/evidencia/KAM-362.md` §3).
+- [x] Oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
+- [x] Com os botões do artigo ligados (`KAMBA_FICHA_DO_PRODUTO`), a imagem vai no cabeçalho dessa mensagem de botões («Comprar», «Ver detalhes», «Outro produto»). Uma lista não aceita imagem. Transferido do KAM-388, critério 7.
+- [x] Uma foto com um preço escrito, ou que a visão não leu, não vai ao cliente, e o dono sabe-o antes de confirmar.
+- [ ] Em `staging`, com uma imagem sintética, `foto-do-produto` passa. Por medir.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+### O que fica de fora
 
-- [ ] O `media_ref` da oferta entra, **concordante nas três superfícies que o gate 8 (`db/tests_produtos`) verifica**: a saída do §6.3 do `../docs/tecnica/05`, o `pesquisa.CAMPOS_DO_CONTRATO` (KAM-061) e a coluna da vista `platform.v_oferta_viva` (KAM-051); nulo enquanto o D3 não der a coluna de origem.
-- [ ] A `agent_replies.media_ref` (ou o caminho equivalente) aceita a classe `media_imagem` da mídia do catálogo, sem partir a classe `arte` do KAM-246 (migração reversível, com `downgrade`).
-- [ ] O consumidor `outbound` resolve o `media://{asset_id}` da classe `media_imagem` por `signUrl` (TTL ≤ 300 s) e entrega a imagem ao cliente antes do texto; a que se sabe não ter saído adia a resposta inteira, como a arte faz.
-- [ ] O caminho `compose` → `send` liga o `Renderizacao.media` do KAM-357 à inserção na `agent_replies`, e degrada a só-texto quando o `media_ref` é nulo.
-- [ ] A imagem-por-URL à Meta (se for a via) passa pelo *gate* de destino (ADR-008); o destino e a finalidade ficam registados e a `security-review` corre sobre o egress.
-- [ ] *Golden* do Vendedor com oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
-- [ ] Com os botões do artigo ligados (`KAMBA_FICHA_DO_PRODUTO`), a imagem vai no cabeçalho dessa mensagem de botões («Comprar», «Ver detalhes», «Outro produto»). Uma lista não aceita imagem. Transferido do KAM-388, critério 7.
+- **Tirar ou trocar a fotografia depois de publicar**: KAM-606, obrigatório antes de produção.
+- **Os produtos que já estão à venda, os do painel e os de um ficheiro**: ficam sem fotografia até o dono os publicar por foto.
+- **A fotografia de cada variante** e várias por produto.
 
 ### Detalhes Técnicos
 
-A ligação é cross-componente, em dois troços. **Origem:** acrescentar o `media_ref` às três superfícies concordantes da oferta viva — a vista `platform.v_oferta_viva` (KAM-051), o `pesquisa.CAMPOS_DO_CONTRATO` (KAM-061) e a saída do §6.3 do `../docs/tecnica/05` —, com a coluna de origem no COM a vir do spike **D3** (o §6.3 di-lo «nome ilustrativo»). **Entrega:** a migração e o consumidor `outbound` são do contrato do KAM-246 (`agent_replies`), e o corpo de imagem é do *Outbound* (KAM-015). Nada se liga antes da decisão do fundador sobre a via — (A) imagem-por-URL via `signUrl` + `image.link`, ou (B) copiar o asset do catálogo para a classe `arte` — e do D3, que dá a coluna. O nome de qualquer classe ou campo novo entra no dicionário §3 marcado como **proposta** antes de ser implementado.
+Os nomes estão no dicionário §3.219, como *proposta*, e a migração é a `0210`. O `KAMBA_FOTO_DO_PRODUTO` liga-se no AGR, só em `staging`; a `0210`, o COM e o `worker-canal` sobem antes dele, e ao reverter desliga-se primeiro. A cópia grava-se depois de publicar, porque o armazenamento pode demorar e a venda não espera por ela. A prova está em `../docs/evidencia/KAM-362.md`.
 
 ### Definition of Done
 
-- [ ] Decisão do fundador sobre a via de entrega (A/B) e sobre o contrato do COM (D3) registada (dicionário §3 como proposta; ADR local se mudar o consumidor ou a migração).
+- [x] A via de entrega está escolhida e escrita, com a razão, e os nomes novos no dicionário §3 como proposta.
 - [ ] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
 
 ### Handoff para Claude Code
 
 ```text
-És o executor do ticket KAM-362 da KAMBÁ (a entrega da imagem do produto ao cliente).
-NÃO começes sem a decisão do fundador sobre a via de entrega (A: imagem-por-URL via signUrl; B: copiar o asset para a classe arte) nem sem o spike D3 (a coluna de origem da mídia no COM, que a vista platform.v_oferta_viva lê).
-Depende do KAM-357 (o bloco media), do KAM-246 (a agent_replies.media_ref e o consumidor outbound) e do KAM-051/KAM-061 (a oferta viva: a vista platform.v_oferta_viva, o pesquisa.CAMPOS_DO_CONTRATO e a saida do §6.3).
-Dois troços: (1) produzir o media_ref nas tres superficies concordantes que o gate 8 (db/tests_produtos) verifica — a vista platform.v_oferta_viva, o pesquisa.CAMPOS_DO_CONTRATO e a saida do §6.3 do docs/tecnica/05; (2) a entrega: a media:// da classe media_imagem chega ao Outbound (migracao do CHECK da agent_replies.media_ref + consumidor por signUrl + corpo de imagem-por-URL), e o compose liga a Renderizacao.media ao send, degradando a so-texto.
-Le specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-362), services/agr/src/kamba_agr/verticais/vendedor/nos.py (compose/send), packages/core-ts/src/resposta/efeito.ts e resposta/arte.ts, libs/py-core/src/kamba_core/idx/pesquisa.py, db/migrations (platform.v_oferta_viva) e specs/02_Dicionario_de_Dados_Canonico.md §3.16 e §3.80.
-Testes: a golden do Vendedor com e sem imagem ponta a ponta ate ao Outbound, e o contrato do db/tests_produtos (gate 8).
+És o executor do ticket KAM-362 da KAMBÁ (a fotografia do produto ao cliente).
+A via está escolhida: uma cópia para mostrar, feita ao publicar, na classe produto do STO. Lê o dicionário §3.219 e docs/evidencia/KAM-362.md.
+O test_foto_do_produto.py do AGR diz quando sai, o resposta.test.ts do core-ts diz que uma imagem que falha nunca cala a resposta, e o db/tests/test_foto_do_produto_schema.py diz que chaves a base aceita.
+Falta a medição foto-do-produto em staging, só com a imagem sintética do guião (KAM-049). Nada se liga em produção sem o KAM-606 e a ordem do fundador.
 ```
 
 ---

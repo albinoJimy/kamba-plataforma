@@ -98,6 +98,8 @@ from kamba_core.catalogo.pipeline import (
     NOME_PUBLICADO,
     NOME_RECUSADO,
     REGRAS_RETOMAVEIS,
+    FOTO_POR_LER,
+    foto_vai_ao_cliente,
     SUGESTAO,
     ConfirmacaoDoDono,
     ConfirmacaoRecusada,
@@ -487,6 +489,16 @@ def executores(
             dados["action_id"] = action_id
             dados["melhorar_foto"] = bool(portas.enhance.disponivel(pedido.ctx.tenant_id))
             dados["nome_nao_sai"] = _nome_nao_sai(linha)
+            if portas.copia_da_foto is not None:
+                # KAM-362: o dono sabe, antes de confirmar, se o cliente vai ver a foto.
+                sugestao = linha.campos.get(SUGESTAO)
+                dados["foto_ao_cliente"] = (
+                    "sim"
+                    if foto_vai_ao_cliente(linha)
+                    else "por_ler"
+                    if sugestao is None or sugestao.valor == FOTO_POR_LER
+                    else "com_preco"
+                )
             return Resposta(data=dados, facts=_facts_do_produto(linha, instante))
         return Resposta(data=dados)
 

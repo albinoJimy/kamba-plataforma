@@ -36,6 +36,7 @@ import {
   TIPO_DA_IMAGEM,
   type ClienteDaMeta,
   type Corpo,
+  type CorpoDeBotoes,
   type CorpoDeImagem,
   type Destinatario,
   type RespostaDaMeta,
@@ -68,6 +69,9 @@ export interface Configuracao {
 /** O *timeout* por omissão. Nosso, e *proposta*: a Meta não o publica. */
 export const ESPERA_MAXIMA_MS = 10_000;
 
+/** Quanto uma resposta com botões espera pelo carregamento da imagem dela (KAM-362, *proposta*). Depois sai sem ela. */
+export const ESPERA_PELO_CARREGAMENTO_MS = 4_000;
+
 function baseDaMeta(para: Destinatario): Record<string, unknown> {
   // **O destinatário vai por BSUID quando existe** (critério 9, DoD
   // «Privacidade»). O campo é `recipient` para BSUID e `to` para telefone, e a
@@ -86,10 +90,11 @@ export function corpoDaImagem(para: Destinatario, mediaId: string): Record<strin
   return { ...baseDaMeta(para), type: "image", image: { id: mediaId } };
 }
 
-/** O corpo que a Meta espera, para um `Corpo` nosso que não é imagem. */
+/** O corpo que a Meta espera, para um `Corpo` nosso que não é imagem. `mediaId`: a do cabeçalho dos botões, já carregada. */
 export function corpoDaMeta(
   para: Destinatario,
   corpo: Exclude<Corpo, CorpoDeImagem>,
+  mediaId?: string,
 ): Record<string, unknown> {
   const base = baseDaMeta(para);
 
@@ -102,6 +107,7 @@ export function corpoDaMeta(
         type: "interactive",
         interactive: {
           type: "button",
+          ...(mediaId === undefined ? {} : { header: { type: "image", image: { id: mediaId } } }),
           body: { text: corpo.texto },
           action: {
             buttons: corpo.botoes.map((botao) => ({
@@ -184,6 +190,13 @@ export const CODIGO_SEM_CODIGO = -1;
  */
 export const CODIGO_DO_CARREGAMENTO = -2;
 
+/**
+ * Os códigos com que a Meta recusa a mensagem **por causa do que lá vai** (KAM-362): parâmetro inválido ou em falta, e a
+ * média que não aceita. Sabe-se que não saiu, e a mesma sem a imagem pode sair. Se o erro for de outra parte da mensagem,
+ * a segunda recusa diz o mesmo código.
+ */
+const RECUSAS_DO_CONTEUDO: readonly number[] = [100, 131008, 131009, 131051, 131052, 131053];
+
 /** O débito excedido da Meta (CONFIRMADO, `E1` §5): o `Saida` repete-o. */
 const CODIGO_DE_DEBITO = 130429;
 
@@ -241,7 +254,33 @@ export class ClienteDaGraph implements ClienteDaMeta {
       if (!carregada.ok) return carregada;
       return this.#publicar(phoneNumberId, corpoDaImagem(para, carregada.mediaId));
     }
+    if (corpo.tipo === "botoes" && corpo.imagem !== undefined) {
+      return this.#enviarComCabecalho(phoneNumberId, para, corpo, corpo.imagem);
+    }
     return this.#publicar(phoneNumberId, corpoDaMeta(para, corpo));
+  }
+
+  /**
+   * Os botões com a imagem no cabeçalho, numa só mensagem (KAM-362). A imagem nunca custa a resposta: se o carregamento
+   * falhar, ou se a Meta recusar o conteúdo, sai a mesma mensagem sem ela. Uma falha ambígua não se repete aqui, porque a
+   * mensagem pode ter saído.
+   *
+   * shortcut: carrega-se a mesma fotografia em cada envio, e o identificador que a Meta devolve não se guarda. Revê-se
+   * quando o carregamento pesar no débito do canal ou no tempo da resposta.
+   */
+  async #enviarComCabecalho(
+    phoneNumberId: string,
+    para: Destinatario,
+    corpo: CorpoDeBotoes,
+    imagem: Uint8Array,
+  ): Promise<RespostaDaMeta> {
+    const carregada = await this.#carregar(phoneNumberId, { tipo: "imagem", jpeg: imagem }, ESPERA_PELO_CARREGAMENTO_MS);
+    if (carregada.ok) {
+      const resposta = await this.#publicar(phoneNumberId, corpoDaMeta(para, corpo, carregada.mediaId));
+      if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;
+    }
+    const sem = await this.#publicar(phoneNumberId, corpoDaMeta(para, corpo));
+    return sem.ok ? { ...sem, semImagem: true } : sem;
   }
 
   async #publicar(phoneNumberId: string, corpo: Record<string, unknown>): Promise<RespostaDaMeta> {
@@ -288,14 +327,15 @@ export class ClienteDaGraph implements ClienteDaMeta {
   async #carregar(
     phoneNumberId: string,
     corpo: CorpoDeImagem,
+    espera: number = this.#espera,
   ): Promise<{ readonly ok: true; readonly mediaId: string } | Extract<RespostaDaMeta, { ok: false }>> {
     const url = `${this.#base}/${this.#versao}/${phoneNumberId}/media`;
     const formulario = new FormData();
     formulario.set("messaging_product", "whatsapp");
     formulario.set("type", TIPO_DA_IMAGEM);
-    formulario.set("file", new Blob([corpo.jpeg], { type: TIPO_DA_IMAGEM }), "arte.jpg");
+    formulario.set("file", new Blob([corpo.jpeg], { type: TIPO_DA_IMAGEM }), "imagem.jpg");
     const controlo = new AbortController();
-    const relogio = setTimeout(() => controlo.abort(), this.#espera);
+    const relogio = setTimeout(() => controlo.abort(), Math.min(espera, this.#espera));
     const falha = (estadoHttp: number, codigo: number, esperar: number | null) => ({
       ok: false as const,
       codigo: codigo === CODIGO_DE_DEBITO ? codigo : CODIGO_DO_CARREGAMENTO,

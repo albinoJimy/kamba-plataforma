@@ -82,7 +82,7 @@ SQL_SUGESTOES: Final = f"""
      GROUP BY l.ref HAVING count(DISTINCT l.contact_id) >= {MINIMO_DE_PESSOAS}
   )
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         0::real AS o_score, v.stock_nivel
+         0::real AS o_score, v.stock_nivel, v.media_ref
     FROM a
     JOIN idx.search_doc d ON d.tenant_id = {_DO_TENANT} AND d.visivel
     JOIN platform.v_oferta_viva v ON v.tenant_id = d.tenant_id AND v.product_ref = d.product_ref
