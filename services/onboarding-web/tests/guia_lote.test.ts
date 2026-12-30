@@ -638,7 +638,7 @@ test("KAM-550: uma leitura que falha tira as séries, em vez de deixar o último
   assert.match(MODELOS_PARADOS.exposicao(), /^loja_templates_parados\{motivo="scam"\} 2$/m);
   await MODELOS_PARADOS.ler({ query: async () => Promise.reject(Object.assign(new Error("x"), { code: "57P01" })) } as never, log);
   assert.doesNotMatch(MODELOS_PARADOS.exposicao(), /^loja_/m);
-  assert.deepEqual(erros, [{ outcome: "templates_por_ler", error_code: "57P01" }]);
+  assert.deepEqual(erros, [{ outcome: "templates_por_ler", error_code: "57_P01" }]);
 });
 
 test("KAM-550: com os SMS do registo ligados, o convite da lista não se diz por entregar, e a lista não muda", async () => {

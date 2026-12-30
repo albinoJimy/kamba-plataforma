@@ -14,7 +14,7 @@
  * pede. Sozinho, o segundo não pede nada.
  */
 
-import type { Logger } from "@kamba/core-ts/logger";
+import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import {
   MOTIVOS_DE_PARAGEM,
   SQL_MODELOS_PARADOS,
@@ -85,7 +85,7 @@ export const MODELOS_PARADOS = {
       this.quantas = quantas;
     } catch (erro) {
       this.quantas = null;
-      log.error({ outcome: "templates_por_ler", error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
+      log.error({ outcome: "templates_por_ler", error_code: codigoDaBase((erro as { code?: string }).code ?? "leitura_falhou") });
     }
   },
 

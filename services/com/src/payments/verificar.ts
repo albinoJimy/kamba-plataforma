@@ -15,7 +15,7 @@
  */
 
 import { sairQuandoCair } from "@kamba/core-ts";
-import { instalar } from "@kamba/core-ts/logger";
+import { codigoDaBase, instalar } from "@kamba/core-ts/logger";
 import { comBatch } from "@kamba/core-ts/tenant_guard";
 import type { ClienteSql as ClienteDaGuarda } from "@kamba/core-ts/tenant_guard";
 import { Client } from "pg";
@@ -54,7 +54,7 @@ async function principal(argumentos: readonly string[]): Promise<number> {
       falhou: (erro) =>
         log.error({
           outcome: "verificacao_dos_pagamentos_incompleta",
-          error_code: (erro as { code?: string }).code ?? (erro as Error).name,
+          error_code: codigoDaBase((erro as { code?: string }).code ?? (erro as Error).name),
         }),
     };
     const { vistas, falhas } =
