@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import apagar_a_pedido, aplicar, conversa, jornada
@@ -76,6 +77,16 @@ class TestMedicao(unittest.TestCase):
             espaco["linhas_de"](mock.Mock(contacto="c"), sem_repeticoes=sem)
         self.assertEqual([p.count("!~") for p in pedidos], [0, 1])
         self.assertIn("FROM platform.outbound_messages WHERE contact_id = 'c' AND idempotency_key !~ ':r[0-9]+(:pausa)?$'", pedidos[1])
+
+    def test_recua_tudo_o_que_faz_a_volta_esperar(self) -> None:
+        """Cada data que o `SQL_SITUACAO` compara com o sossego: uma que falte, e a medicao desiste antes da volta."""
+        lote = (Path(__file__).resolve().parents[3] / "services/onboarding-web/src/lote/apagamentos.ts").read_text(encoding="utf-8")
+        situacao = lote.split("export const SQL_SITUACAO = `")[1].split("AS em_conversa")[0].split("AS da_loja")[1]
+        datas = set(re.findall(r"\b[cr]\.(\w+_at)\b", situacao))
+        self.assertEqual(datas, {"last_inbound_at", "last_human_activity_at", "criado_at"})
+        recuar = apagar_a_pedido.MEDICAO.split("/*q:recuar*/")[1].split("COMMIT;")[0]
+        for data in datas | {"recebido_at"}:
+            self.assertIn("%s = %s - interval" % (data, data), recuar)
 
     def test_a_prova_do_pedido_sai_antes_dele(self) -> None:
         """A `erasure_ledger` aponta para a `dsar_requests`: ao contrario, a limpeza de qualquer medicao falhava."""

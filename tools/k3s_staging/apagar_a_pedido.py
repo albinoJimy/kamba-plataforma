@@ -142,17 +142,20 @@ def medir_o_apagamento():
     exigir("ha o que apagar em cada sitio", all(linhas_de(sai).values()) and all(antes.values()) and la["contactos"] == [1, 1] and
            all(no_armazem(chaves=[guardados[c]["chave"] for c in (sai, fica)]).values()) and "platform.agent_messages" in onde_se_le(canarios[sai]),
            "falta semear um sitio", linhas=linhas_de(sai), chatwoot=la)
-    # So as datas deste cliente: a conversa com a pessoa parou ha dois dias, e o pedido tem uma hora.
+    # So as datas deste cliente: a conversa com a pessoa parou ha dois dias, o Assistente calou-se ha uma hora, e o pedido tem
+    # uma hora. Sem recuar as respostas, a volta esperava dez minutos pela ultima, com razao, e a medicao desistia antes dela.
     sql("/*q:recuar*/ BEGIN; UPDATE platform.conversations SET last_inbound_at = last_inbound_at - interval '2 days', "
         "window_expires_at = window_expires_at - interval '2 days', last_human_activity_at = last_human_activity_at - interval '2 days' "
         "WHERE contact_id = '%s'; UPDATE platform.dsar_requests SET recebido_at = recebido_at - interval '1 hour' WHERE contact_id = '%s'; "
-        "COMMIT;" % (sai.contacto, sai.contacto))
+        "UPDATE platform.agent_replies SET criado_at = criado_at - interval '1 hour' WHERE contact_id = '%s'; "
+        "COMMIT;" % (sai.contacto, sai.contacto, sai.contacto))
     def os_seis():
         time.sleep(5)
         visto = pedido_de(sai)
         return visto if visto and visto[2] == SITIOS else None
-    feito = esperar(os_seis, 600)
-    exigir("a volta passa pelos seis sitios", bool(feito), "em dez minutos, duas voltas, nao acabou", pedido=pedido_de(sai))
+    # O Chatwoot pede duas voltas: a primeira tira as conversas, e a segunda o contacto. Sao ate dez minutos, e a folga.
+    feito = esperar(os_seis, 780)
+    exigir("a volta passa pelos seis sitios", bool(feito), "em treze minutos, duas voltas e a folga, nao acabou", pedido=pedido_de(sai))
     ficou = linhas_de(sai)
     exigir("na base nao ficou nada", not any(ficou.values()), "ficaram linhas", linhas=ficou)
     exigir("o que escreveu nao se le em tabela nenhuma", onde_se_le(canarios[sai]) == [], "ainda se le", tabelas=onde_se_le(canarios[sai]))
