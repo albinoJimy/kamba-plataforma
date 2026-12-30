@@ -227,7 +227,9 @@ dos dados, cada uma com a sua linha no `purge_log`, debaixo do mesmo trinco cons
 
 Com um *hold* ou uma encomenda em disputa, as duas não correm. Uma unidade em `ok` não volta a correr. A purga
 Python **espera** pelas duas: sem a última linha de cada uma em `ok`, não apaga nada, a fase fica `em_curso` e o alerta
-da fase parada di-lo. A forma do `DELETE` do Chatwoot, e se ele apaga a conta de imediato, é NÃO VERIFICADO.
+da fase parada di-lo. O 200 do `DELETE` do Chatwoot só diz que o pedido ficou na fila dele (CONFIRMADO na v4.18.0,
+[`evidencia/KAM-530.md`](evidencia/KAM-530.md)): a conta só conta como apagada quando a leitura dela dá 404. Espera-se até
+cerca de dez segundos; se ainda lá estiver, a unidade fica em `falhou` e a volta seguinte repete-a.
 
 **O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): medir em *staging* a página, a ligação por
 email e a entrega do certificado, escritas no KAM-098 e desligadas; o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
@@ -292,3 +294,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.9 | Dezembro 2026 | KAM-548: numa loja encerrada, o PIN da confirmação em dois passos apaga-se do cofre pela volta do `gwy-canais`, antes da purga; o aviso ao dono diz-lhe que a desligue antes de usar o número noutro serviço. | Equipa KAMBÁ (redigido por agente) |
 | 1.10 | Dezembro 2026 | KAM-564: a purga apaga as mensagens e as respostas do assistente antes das conversas; sem isso parava numa loja com mensagens. | Equipa KAMBÁ (redigido por agente) |
 | 1.11 | Dezembro 2026 | KAM-098: a página de encerrar a loja, a ligação e o certificado por email, o texto das conversas no pacote, e o certificado guardado até o dono o receber. Desligado. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | KAM-098: a conta do Chatwoot só conta como apagada quando deixa de existir. | Equipa KAMBÁ (redigido por agente) |

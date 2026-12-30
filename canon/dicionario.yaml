@@ -22508,11 +22508,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O resto da purga, no processo de lote"
-    canonico: "purgarExternas, PortasDaPurgaExterna (chatwoot.apagarConta, fila.removerDoTenant), PURGA_SEM_ADAPTADOR, PurgaEmCursoError, SQL_PURGAS_EXTERNAS_POR_CORRER; as unidades chatwoot.conta (UNIDADE_DO_CHATWOOT) e valkey.trabalhos (UNIDADE_DA_FILA) do purge_log; o apagarConta do ArquivoDoChatwoot; filaPelaValkey, eDoTenant, TrabalhoQueFicouError, LOTE_DA_FILA = 1 000"
+    canonico: "purgarExternas, PortasDaPurgaExterna (chatwoot.apagarConta, chatwoot.esperarQueDesapareca, fila.removerDoTenant), PURGA_SEM_ADAPTADOR, PurgaEmCursoError, SQL_PURGAS_EXTERNAS_POR_CORRER; as unidades chatwoot.conta (UNIDADE_DO_CHATWOOT) e valkey.trabalhos (UNIDADE_DA_FILA) do purge_log; o apagarConta do ArquivoDoChatwoot; filaPelaValkey, eDoTenant, TrabalhoQueFicouError, LOTE_DA_FILA = 1 000"
     literais:
       - "purgarExternas"
       - "PortasDaPurgaExterna"
       - "chatwoot.apagarConta"
+      - "chatwoot.esperarQueDesapareca"
       - "fila.removerDoTenant"
       - "PURGA_SEM_ADAPTADOR"
       - "PurgaEmCursoError"
@@ -22532,6 +22533,7 @@ entradas:
       - "purgarExternas"
       - "PortasDaPurgaExterna"
       - "chatwoot.apagarConta"
+      - "chatwoot.esperarQueDesapareca"
       - "fila.removerDoTenant"
       - "PURGA_SEM_ADAPTADOR"
       - "PurgaEmCursoError"
