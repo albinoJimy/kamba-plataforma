@@ -31,7 +31,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
-from . import aplicar, fonte, gerar, valores
+from . import aplicar, fonte, gerar, valores, versoes
 from .ambiente import PROD
 
 PROJECTO = "kamba"
@@ -78,6 +78,7 @@ import base64, json, os, re, secrets, subprocess, sys
 
 ESPEC = json.loads(base64.b64decode("@ESPEC@").decode())
 
+@SUBIR@
 
 def correr(comando, entrada=None):
     try:
@@ -191,6 +192,26 @@ if lido.returncode != 0:
 antes = json.loads(lido.stdout) if lido.stdout.strip() else {}
 actuais = {k: base64.b64decode(v).decode() for k, v in (antes.get("data") or {}).items()}
 mudam = sorted(n for n in set(valores) | set(actuais) if valores.get(n) != actuais.get(n))
+anotadas = antes.get("metadata", {}).get("annotations") or {}
+
+
+def subir(dados):
+    """O maior dos dois registos: o do Secret, ou o dos nomes se uma corrida caiu depois de o subir e antes dos valores."""
+    no_secret = {"versao": anotadas.get("kamba/versao"), "versoes": anotadas.get("kamba/versoes")}
+    return subir_as_versoes(max(no_secret, dados, key=lambda r: int(r.get("versao") or "0")), mudam, valores)
+
+
+versoes = {}
+
+
+def primeiro_o_numero(dados):
+    versoes.update(subir(dados))
+    return dict(dados, **versoes)
+
+
+# KAM-610: antes dos valores. Uma instalacao que apareca depois de um corte reinicia quem le a chave que mudou.
+if mudar_os_nomes(nome_do_espaco, ESPEC["nomes_cm"], primeiro_o_numero) is None:
+    sair(1, "o ConfigMap nao se escreveu, e nenhum valor mudou: corra outra vez")
 sobram = sorted(set(actuais) - set(valores))
 if sobram:
     # O `apply` do lado do servidor so tira as chaves de que este gestor e dono: uma posta a mao ficava.
@@ -199,22 +220,22 @@ if sobram:
         sair(1, "as chaves que sairam do cofre nao se tiraram: corra outra vez")
     print("valores-de-prod: saem: " + ", ".join(sobram))
 # A versao vive no proprio Secret e muda na mesma escrita: um corte antes dos nomes nao a deixava para tras.
-numero = int((antes.get("metadata", {}).get("annotations") or {}).get("kamba/versao", "0")) + (1 if mudam else 0)
 for objecto in (
     {"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
-     "metadata": {"name": ESPEC["segredo"], "namespace": nome_do_espaco, "annotations": {"kamba/versao": str(numero)}},
+     "metadata": {"name": ESPEC["segredo"], "namespace": nome_do_espaco,
+                  "annotations": {"kamba/versao": versoes["versao"], "kamba/versoes": versoes["versoes"]}},
      "data": {n: base64.b64encode(v.encode()).decode() for n, v in valores.items()}},
-    # A versao sobe quando um valor muda, e e por ela que os Pods se trocam.
+    # A versao de uma chave sobe quando o valor muda, e e por ela que se trocam os Pods que a leem (KAM-610).
     {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": ESPEC["nomes_cm"], "namespace": nome_do_espaco},
      "data": dict({n: valores[n] for n in ESPEC["publicos"] if valores.get(n)},
-                  nomes=" ".join(sorted(valores)), versao=str(numero))},
+                  nomes=" ".join(sorted(valores)), **versoes)},
 ):
     if kubectl("apply", *gestor, entrada=json.dumps(objecto)).returncode != 0:
         sair(1, "o %s nao se escreveu: corra outra vez" % objecto["kind"])
-print("valores-de-prod: %d chaves escritas, versao %d" % (len(valores), numero))
+print("valores-de-prod: %d chaves escritas, versao %s" % (len(valores), versoes["versao"]))
 print("valores-de-prod: mudam: " + (", ".join(mudam) or "nenhuma"))
 print("valores-de-prod: vazias: " + (", ".join(sorted(n for n in valores if not valores[n])) or "nenhuma"))
-'''
+'''.replace("@SUBIR@", versoes.SUBIR)
 
 
 def correr(comando: list[str], entrada: str | None = None, pasta: Path | None = None) -> subprocess.CompletedProcess:
@@ -318,6 +339,7 @@ def guiao_dos_valores(classificacao: valores.Classificacao, escolhidos: Mapping[
           sondas: Mapping[str, list[str]] | None = None) -> str:
     especificacao = {
         "kubectl": kubectl, "espaco": gerar.espaco(PROD), "segredo": PROD.segredo, "nomes_cm": PROD.nomes_do_segredo,
+        "gestor": PROD.espaco,
         "publicos": sorted(classificacao.configuracao.publicos),
         "valores": None if escolhidos is None else dict(escolhidos),
         "cifra_do_k3s": ["k3s", "secrets-encrypt", "status"],

@@ -132,6 +132,12 @@ de 120 a 200. Depois, 29 Deployments prontos e zero reinícios.
 réplica tira a garantia de «uma de cada vez», que é o que permite ao AGR
 reexecutar nós sem efeito duplicado.
 
+**Que serviços uma chave nova reinicia** (KAM-610). Só os que a lêem. Cada chave tem um número, no `ConfigMap` `kamba-staging-valores-nomes`,
+que sobe quando o valor muda; um serviço troca-se quando sobe o de uma das que lê. Se o registo faltar ou vier de uma versão
+anterior, trocam-se todos. O `trocar` (KAM-577) reinicia ele próprio quem lê a chave, e a instalação seguinte não o repete. Ficam de fora o `postgres` e a
+fila, que não precisam. Quem mexer no
+Secret à mão reinicia também à mão: o número não sobe sozinho.
+
 ## 4. A reversão
 
 ### 4.1 Automática
@@ -563,3 +569,4 @@ revoga-se no GitHub.
 | 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |
 | 1.13 | Dezembro 2026 | O KAM-608 no §6.5: o *job* que mede em `staging` sem o PC de ninguém, como se lhe pede uma medição e como se instala | Equipa KAMBÁ |
+| 1.14 | Dezembro 2026 | O KAM-610 no §3.1: uma chave nova só reinicia os serviços que a lêem | Equipa KAMBÁ (redigido por agente) |

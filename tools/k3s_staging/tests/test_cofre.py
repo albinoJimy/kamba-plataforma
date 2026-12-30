@@ -62,6 +62,8 @@ NO_FALSO = textwrap.dedent('''
             sys.exit("recusado: " + json.dumps(objecto))
         dados["objectos"][objecto["kind"]] = objecto
         json.dump(dados, open(estado, "w"))
+    elif "kamba-prod-valores-nomes" in args:
+        print(json.dumps(dados["objectos"]["ConfigMap"]) if "ConfigMap" in dados["objectos"] else "", end="")
     elif "kamba-ambiente" in args:
         print(dados["ambiente"], end="")
     elif "secret" in args:
@@ -157,7 +159,7 @@ class TestValoresDeProd(Ensaio):
         self.assertEqual(nomes["nomes"].split(), sorted(CLASSIFICACAO.base))
         self.assertEqual(nomes["versao"], "1")
         # Fora do Secret so vao os que a configuracao declara publicos.
-        self.assertEqual(set(nomes) - {"nomes", "versao"}, set(CLASSIFICACAO.configuracao.publicos))
+        self.assertEqual(set(nomes) - {"nomes", "versao", "versoes"}, set(CLASSIFICACAO.configuracao.publicos))
 
     def test_nenhum_valor_vai_num_argumento(self):
         self.correr()
@@ -178,6 +180,10 @@ class TestValoresDeProd(Ensaio):
         self.cofres["prd"][DA_BASE] = "outra-senha-de-ensaio-2"
         self.assertIn(f"mudam: {DA_BASE}\n", self.correr()[1])
         self.assertEqual(self.estado()["objectos"]["ConfigMap"]["data"]["versao"], "2")
+        # KAM-610: so a que mudou, e o registo do Secret manda: o ConfigMap e a copia que o `aplicar` le.
+        dados, no_secret = (self.estado()["objectos"][k] for k in ("ConfigMap", "Secret"))
+        self.assertEqual(json.loads(dados["data"]["versoes"]), {"de": 2, "chaves": {n: 2 if n == DA_BASE else 1 for n in CLASSIFICACAO.base}})
+        self.assertEqual(no_secret["metadata"]["annotations"]["kamba/versoes"], dados["data"]["versoes"])
 
     def test_cortado_entre_o_secret_e_os_nomes_a_repeticao_acaba(self):
         self.correr()
@@ -187,6 +193,18 @@ class TestValoresDeProd(Ensaio):
         self.por(falha=None)
         self.assertEqual(self.correr()[0], 0)
         self.assertEqual(self.estado()["objectos"]["ConfigMap"]["data"]["versao"], "2")
+
+    def test_cortado_antes_do_secret_o_numero_ja_subiu_e_a_repeticao_da_outro(self):
+        """KAM-610: uma instalacao entre as duas corridas reinicia com o valor velho; a repeticao tem de os reiniciar outra vez."""
+        self.correr()
+        self.cofres["prd"][DA_BASE] = "outra-senha-de-ensaio-2"
+        self.por(falha="Secret")
+        self.assertEqual(self.correr()[0], 1)
+        numeros = lambda: json.loads(self.estado()["objectos"]["ConfigMap"]["data"]["versoes"])["chaves"]  # noqa: E731
+        self.assertEqual(numeros()[DA_BASE], 2)
+        self.por(falha=None)
+        self.assertEqual(self.correr()[0], 0)
+        self.assertEqual(numeros(), {n: 3 if n == DA_BASE else 1 for n in CLASSIFICACAO.base})
 
     def test_o_cluster_de_staging_recusa(self):
         self.por(ambiente="staging")
