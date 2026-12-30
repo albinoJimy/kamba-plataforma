@@ -28,7 +28,7 @@ from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.tls.erros import ToolResult
 from kamba_agr.verticais.vendedor import pagamento
 from kamba_agr.verticais.vendedor.apoio import TOOLS_DO_VENDEDOR, TTL_DO_CARRINHO_S
-from kamba_agr.verticais.vendedor.classificador import INTENCOES_DO_MODELO, interpretar
+from kamba_agr.verticais.vendedor.classificador import INTENCOES_DO_MODELO, PERIGO, interpretar
 from kamba_agr.verticais.vendedor.entrega import separar_a_morada
 from kamba_agr.verticais.vendedor.identificacao import separar
 from kamba_agr.verticais.vendedor.ponto_da_compra import COM_CARRINHO, ponto_da_compra
@@ -97,11 +97,12 @@ class ModeloAoAcaso:
     """Le mal de proposito: uma palavra qualquer da lista, `nao_sei`, lixo, ou uma avaria."""
 
     def __init__(self, sorte: random.Random) -> None:
-        self.sorte, self.vistos = sorte, []
+        self.sorte, self.vistos, self.perigo = sorte, [], False
 
     def com_estado(self, texto: str, _estado: Mapping[str, Any], ponto: str | None = None) -> str | None:
         self.vistos.append((texto, ponto))
         dito = self.sorte.choice((*INTENCOES_DO_MODELO, "nao_sei", "confirmar", "cancelar", None))
+        self.perigo = dito == PERIGO
         if dito is None:
             raise TempoEsgotado("ensaio")
         return interpretar(dito)
@@ -243,8 +244,11 @@ class Geradas(ComMenu, ComRevisao):
             escrito += [valor for _, valor in self.com.ficha.values()]
             self.assertFalse(set(COMANDOS) & set(escrito), f"guardou um comando. {onde}")
             if passou:
+                # KAM-607: a leitura do perigo e a unica do modelo que passa a conversa sem perguntar.
+                do_perigo = modelo.perigo and len(modelo.vistos) > chamadas and final["handoff_motivo"] == PERIGO
                 self.assertTrue(
-                    frase in PEDEM_UM_COLEGA or frase in RESPONDEM or botao in DE_UM_COLEGA, f"passou a um colega. {onde}"
+                    do_perigo or frase in PEDEM_UM_COLEGA or frase in RESPONDEM or botao in DE_UM_COLEGA,
+                    f"passou a um colega. {onde}",
                 )
             contas["turnos"] += 1
             contas["textos"] += bool(frase)

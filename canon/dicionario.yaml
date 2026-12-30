@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.352"
+versao_dicionario: "1.353"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -14960,12 +14960,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.51"
     conceito: "Marcas de redacção"
-    canonico: "[cartao removido], [conta removida], [documento removido], [assunto sensivel removido]"
+    canonico: "[cartao removido], [conta removida], [documento removido], [assunto sensivel removido], e [assunto sensivel removido] [perigo] (proposta, emenda 1.353)"
     literais:
       - "[cartao removido]"
       - "[conta removida]"
       - "[documento removido]"
       - "[assunto sensivel removido]"
+      - "[assunto sensivel removido] [perigo]"
     nomes:
       - "cartao"
       - "removido"
@@ -14974,6 +14975,7 @@ entradas:
       - "documento"
       - "assunto"
       - "sensivel"
+      - "perigo"
     nomes_nota:
       - "guardas.mensagem_do_cliente"
       - "guard_in"
@@ -39898,6 +39900,75 @@ entradas:
       - "lares"
       - "c"
       - "mbio"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Motivo da passagem de quem pode estar em perigo"
+    canonico: "perigo"
+    literais:
+      - "perigo"
+    nomes:
+      - "perigo"
+    nomes_nota:
+      - "saude"
+      - "state.handoff_motivo"
+      - "platform.handoffs.motivo"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Resposta do classificador da guarda"
+    canonico: "danger"
+    literais:
+      - "danger"
+    nomes:
+      - "danger"
+    nomes_nota:
+      - "guard_in"
+      - "sensitive"
+      - "perigo"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Resposta do classificador da intenção"
+    canonico: "perigo"
+    literais:
+      - "perigo"
+    nomes:
+      - "perigo"
+    nomes_nota:
+      - "classify"
+      - "humano"
+      - "perigo"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Motivo da pausa, quando essa passagem falha"
+    canonico: "handoff_degradado_perigo"
+    literais:
+      - "handoff_degradado_perigo"
+    nomes:
+      - "handoff_degradado_perigo"
+    nomes_nota:
+      - "handoff_degradado"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Marca da mensagem na janela"
+    canonico: "MARCA_PERIGO"
+    literais:
+      - "MARCA_PERIGO"
+    nomes:
+      - "MARCA_PERIGO"
+    nomes_nota:
+      - "MARCA_SENSIVEL"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Os três cortes do modelo linear"
+    canonico: "suspeita_de_perigo, parece_perigo, e_perigo_a_vista"
+    literais:
+      - "suspeita_de_perigo"
+      - "parece_perigo"
+      - "e_perigo_a_vista"
+    nomes:
+      - "suspeita_de_perigo"
+      - "parece_perigo"
+      - "e_perigo_a_vista"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

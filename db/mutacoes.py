@@ -6500,8 +6500,8 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-604: a frase que as listas nao dizem volta a sair para o fornecedor.
     ('guardas: o modelo aprendido deixa de correr', AG_VEN_ENTRADA,
-     'and any(aprendido.parece_sensivel(t) for t in',
-     'and any(False for t in',
+     'any(aprendido.parece_sensivel(t) for t in por_ver)',
+     'any(False for t in por_ver)',
      AGR_UNIT),
     # KAM-604: depois de um assunto sensivel, cada mensagem volta a abrir uma passagem.
     ('guardas: a marca de um turno passado volta a contar', AG_VEN_ENTRADA,
@@ -6510,8 +6510,33 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-604: a frase fica na janela quando quem decide nao foi uma lista.
     ('guardas: o sensivel fora das listas fica na janela', AG_VEN_ENTRADA,
-     '            delta["messages"] = sem_o_turno(estado)',
-     '            pass',
+     '            delta["messages"] = sem_o_turno(\n',
+     '            sem_o_turno(\n',
+     AGR_UNIT),
+    # KAM-607: «quanto custa a entrega? ele nao me deixa sair» volta a nunca chegar a quem a possa ler.
+    ('guardas: uma compra com um perigo ao lado nao se pergunta', AG_VEN_ENTRADA,
+     'elif suspeito and veredicto in ("ok", "abuse", "out_of_domain"):',
+     'elif False:',
+     AGR_UNIT),
+    # KAM-607: um insulto, um cartao ou a pergunta da morada voltam a calar quem esta em perigo.
+    ('guardas: o perigo deixa de vir antes do resto', AG_VEN_ENTRADA,
+     '        elif perigo:\n',
+     '        elif False:\n',
+     AGR_UNIT),
+    # KAM-607: com o modelo em baixo, quem esta em perigo le o que a loja vende.
+    ('guardas: a certeza do perigo nao vale sem o modelo', AG_VEN_ENTRADA,
+     'certo = any(aprendido.parece_perigo(t) for t in sozinhas)',
+     'certo = False',
+     AGR_UNIT),
+    # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
+    ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,
+     'MOTIVO_PERIGO if perigo else MOTIVO_SENSIVEL',
+     'MOTIVO_SENSIVEL',
+     AGR_UNIT),
+    # KAM-607: o aviso da pausa volta a nao dizer para onde ligar.
+    ('handoff: a pausa de quem esta em perigo perde o motivo', AG_HND_SERVICO,
+     'MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA',
+     'MOTIVO_DA_PAUSA',
      AGR_UNIT),
     # KAM-600: as condicoes que a loja escreve voltam a ser lidas como se fossem do cliente.
     ('guardas: o texto da loja corre a lista do cliente', AG_GUA_REGRAS,
@@ -7250,7 +7275,7 @@ MUTACOES = [
      '''        self._modos.pausar(
             tenant_id=tenant_id,
             conversation_id=conversation_id,
-            motivo=MOTIVO_DA_PAUSA,
+            motivo=MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA,
         )''',
      '        return',
      AGR_UNIT),
@@ -14844,7 +14869,7 @@ MUTACOES = [
     # O que o cliente respondeu ficava no *checkpoint* e ia ao modelo:
     # `test_o_nome_nao_fica_na_conversa_nem_nas_respostas`.
     ("dados do cliente: a resposta fica na conversa", DADOS_NO_AGR,
-     "return tuple(_ler(aberta, t) is not None for t in textos)",
+     "return tuple(_ler(aberta, t) is not None and not aprendido.perigo_a_vista(t) for t in textos)",
      "return tuple(False for t in textos)",
      "agr_unit"),
     # `test_transitoria_nao_avanca_e_pede_para_tentar_depois`.

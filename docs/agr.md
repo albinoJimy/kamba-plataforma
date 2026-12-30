@@ -3038,6 +3038,16 @@ palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o class
 `guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
 turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
 
+**Quem pode estar em perigo tem três cortes próprios** (KAM-607), porque aqui enganar-se para o lado da
+compra é o pior dos dois erros. Uma suspeita larga só **pergunta** ao classificador, mesmo quando as
+regras já disseram `ok` por a frase falar da loja: era assim que «quanto custa a entrega? ele não me
+deixa sair» nunca chegava a quem a pudesse ler. Um corte médio vale quando o classificador não
+responde ou diz que a frase não é da loja. Um corte apertado decide sem perguntar, frase a frase, e vem antes de
+tudo: do insulto, do cartão, da injecção, do *cool-down* e da resposta à pergunta da morada ou do nome. O classificador responde
+`danger`, e o `classify` tem a mesma saída (`perigo`), que é a única leitura de um modelo que passa a
+conversa sem perguntar ao cliente. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
+o colega que leia a conversa já.
+
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
 (`prompt.como_dados`). Um erro do modelo **não** falha nem recusa o turno: segue
@@ -3298,3 +3308,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.107 | 2026-12-30 | KAM-604 | §7-J: um modelo pequeno dentro do processo decide o assunto sensível que as listas não vêem, antes do classificador |
 | 1.108 | 2026-12-30 | KAM-362 | §7-F: o artigo que se mostra sozinho leva a fotografia dele, atrás de uma flag |
 | 1.109 | 2026-12-30 | KAM-605 | Numa loja com o assistente parado, os avisos não convidam a escrever, e só ficam os botões que o CHR deixa passar (`loja_parada.py`), com as duas *flags* da mensalidade ligadas |
+| 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |

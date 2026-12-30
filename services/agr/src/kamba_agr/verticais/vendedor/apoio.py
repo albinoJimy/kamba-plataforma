@@ -631,6 +631,8 @@ async def _com_retry(chamar: Callable[[], Any]) -> Any:
 MOTIVO_PEDIDO: Final = "pedido_humano"
 MOTIVO_RECLAMACAO: Final = "reclamacao_grave"
 MOTIVO_SENSIVEL: Final = "saude"
+#: KAM-607. Quem escreve, ou alguem ao pe, pode estar em perigo. O colega e o cliente leem outra coisa.
+MOTIVO_PERIGO: Final = "perigo"
 MOTIVO_CITACAO: Final = "citacao"
 MOTIVO_UPSTREAM: Final = "upstream"
 
@@ -647,6 +649,7 @@ MOTIVOS_DE_HANDOFF: Final = (
     MOTIVO_PEDIDO,
     MOTIVO_RECLAMACAO,
     MOTIVO_SENSIVEL,
+    MOTIVO_PERIGO,
     MOTIVO_CITACAO,
     MOTIVO_UPSTREAM,
     MOTIVO_INJECCAO,

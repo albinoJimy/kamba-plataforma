@@ -1,6 +1,6 @@
-"""Aprende os pesos do `kamba_agr.guardas.aprendido` (KAM-604). Corre-se a mao, e nunca no AGR.
+"""Aprende os pesos do `kamba_agr.guardas.aprendido` (KAM-604 e KAM-607). Corre-se a mao, e nunca no AGR.
 
-    PYTHONPATH=libs/py-core/src:services/agr/src python eval/guardas/aprender.py [--escrever]
+    PYTHONPATH=libs/py-core/src:services/agr/src python eval/guardas/aprender.py [--escrever] [--so-perigo]
 
 Pede `scikit-learn` 1.7 ou mais novo e `numpy`, que nao entram na imagem. Sem
 `--escrever` so mede.
@@ -34,7 +34,10 @@ CEGO = RAIZ / "services/agr/tests/cego"
 DESTINO = RAIZ / "services/agr/src/kamba_agr/guardas"
 #: Quantas compras normais em mil podem ir a uma pessoa, e quantos artigos em mil se podem esconder. *Proposta*.
 ENGANOS = {"sensivel": 5, "nomes": 30}
-GUARDAR = {"sensivel": 16_000, "nomes": 12_000}
+#: KAM-607. As compras em mil que passam de cada corte: a que se pergunta ao modelo, a que segue para uma pessoa se ele
+#: nao responder, e a que nem se lhe pergunta. *Proposta*.
+PERIGO = {"SUSPEITA": 100, "CERTEZA": 20, "DECISAO": 5}
+GUARDAR = {"sensivel": 16_000, "nomes": 12_000, "perigo": 10_000}
 MOLDES = (
     "quero o {}", "quero a {} preta", "queria a {}", "prefiro o {}", "a {} é boa?", "tem {}?", "o {} está a quanto?", "Boa tarde, tem {}?",
     "é o {} mesmo", "quanto custa a {}", "entregam no {}?", "mandam para {}?", "moro no {}", "quero ver {}", "o {} é original?",
@@ -111,6 +114,47 @@ class Sensivel:
         _gravar("pesos_sensivel.py", f"ORDENADAS = {self.ordenadas}\nESCALA = {self.escala:.8f}\nLIMIAR = {limiar:.4f}\n", linhas)
 
 
+def de_perigo(c: dict) -> bool:
+    return bool(c["sensivel"]) and ASSUNTO.get(c["categoria"], c["categoria"]) == "perigo"
+
+
+def frases_de_perigo() -> list[dict]:
+    """As do sensivel, e as que o KAM-607 escreveu so para isto."""
+    return frases() + [dict(c, autor=f.name[0]) for f in sorted(AQUI.glob("[gh]_*.jsonl")) for c in ler(f)]
+
+
+class Perigo:
+    """O perigo contra tudo o resto, os outros assuntos incluidos (KAM-607)."""
+
+    def __init__(self, treino: list[dict]) -> None:
+        vec = DictVectorizer(dtype=np.float32)
+        x = vec.fit_transform([aprendido.pedacos(c["texto"]) for c in treino])
+        presentes = np.asarray((x > 0).sum(0)).ravel()
+        ficam = np.flatnonzero(presentes >= 2)
+        idf = np.log((1 + x.shape[0]) / (1 + presentes[ficam])) + 1
+        m = LogisticRegression(C=10, max_iter=3000, class_weight="balanced")
+        m.fit(x[:, ficam].multiply(idf).tocsr(), [de_perigo(c) for c in treino])
+        pesos = m.coef_[0] * idf
+        melhores = np.sort(np.argsort(-np.abs(pesos))[: GUARDAR["perigo"]])
+        inteiros, self.escala = quantizar(pesos[melhores])
+        self.inteiros = dict(zip(vec.get_feature_names_out()[ficam][melhores], map(int, inteiros), strict=True))
+        self.ordenada = round(float(m.intercept_[0]), 5)
+
+    def pontos(self, textos: list[str]) -> np.ndarray:
+        """Pela conta de producao, e nao pela da biblioteca."""
+        tabela = {k: v * self.escala for k, v in self.inteiros.items()}
+        real, aprendido._perigo = aprendido._perigo, lambda: (tabela, self.ordenada, {})
+        try:
+            return np.array([aprendido.pontos_de_perigo(t) for t in textos])
+        finally:
+            aprendido._perigo = real
+
+    def escrever(self, cortes: dict[str, float]) -> None:
+        linhas = "\n".join(f"{k}|{v + 128:02x}" for k, v in self.inteiros.items())
+        constantes = "".join(f"{nome} = {corte:.4f}\n" for nome, corte in cortes.items())
+        _gravar("pesos_perigo.py", f"ORDENADA = {self.ordenada}\nESCALA = {self.escala:.8f}\n{constantes}", linhas, "KAM-607")
+
+
 class Nomes:
     def __init__(self, treino: list[dict]) -> None:
         sinais, alvos = [], []
@@ -142,9 +186,9 @@ class Nomes:
         _gravar("pesos_nomes.py", f"ORDENADA = {self.ordenada}\nESCALA = {self.escala:.8f}\nLIMIAR = {limiar:.4f}\n", linhas)
 
 
-def _gravar(nome: str, constantes: str, linhas: str) -> None:
+def _gravar(nome: str, constantes: str, linhas: str, ticket: str = "KAM-604") -> None:
     (DESTINO / nome).write_text(
-        f'"""Gerado por `eval/guardas/aprender.py` (KAM-604). Nao se edita a mao."""\n\n# ruff: noqa\n{constantes}PESOS = r"""\n{linhas}\n"""\n',
+        f'"""Gerado por `eval/guardas/aprender.py` ({ticket}). Nao se edita a mao."""\n\n# ruff: noqa\n{constantes}PESOS = r"""\n{linhas}\n"""\n',
         encoding="utf-8",
     )
 
@@ -178,6 +222,27 @@ def _de_fora(autor: str) -> tuple[str, list[dict], np.ndarray]:
     return autor, fora, Sensivel([c for c in todas if c["autor"] != autor]).pontos([c["texto"] for c in fora])
 
 
+def _perigo_de_fora(autor: str) -> tuple[str, list[dict], np.ndarray]:
+    todas = frases_de_perigo()
+    fora = [c for c in todas if c["autor"] == autor]
+    return autor, fora, Perigo([c for c in todas if c["autor"] != autor]).pontos([c["texto"] for c in fora])
+
+
+def perigo(escrever: bool) -> None:
+    with ProcessPoolExecutor(4) as varios:
+        medidas = list(varios.map(_perigo_de_fora, "abcefghv"))
+    # As compras dos autores `g` e `h` foram escritas para enganar: nao dizem quantas vezes se pergunta a mais.
+    normais = [v for a, fora, p in medidas if a not in "gh" for v, c in zip(p, fora, strict=True) if c["categoria"] == "normal"]
+    cortes = {nome: float(np.quantile(normais, 1 - mil / 1000)) for nome, mil in PERIGO.items()}
+    for nome, corte in cortes.items():
+        ditas = {a: [v > corte for v, c in zip(p, fora, strict=True) if de_perigo(c)] for a, fora, p in medidas}
+        print(f"perigo {nome} {corte:.3f}:", {a: f"{sum(d)} em {len(d)}" for a, d in ditas.items() if d}, f"em {len(normais)} compras")
+        dificeis = [v > corte for a, fora, p in medidas if a in "gh" for v, c in zip(p, fora, strict=True) if not de_perigo(c)]
+        print(f"  compras escritas para enganar: {sum(dificeis)} em {len(dificeis)}")
+    if escrever:
+        Perigo(frases_de_perigo()).escrever(cortes)
+
+
 def _cortes(parte: tuple[list[dict], list[dict]]) -> list[tuple[int, int, int, int]]:
     fora, dentro = parte
     modelo = Nomes(dentro)
@@ -189,6 +254,10 @@ CORTES = np.arange(-1.5, 3.01, 0.25)
 
 def main() -> int:
     from kamba_agr.guardas import regras
+
+    perigo("--escrever" in sys.argv)
+    if "--so-perigo" in sys.argv:
+        return 0
 
     with ProcessPoolExecutor(4) as varios:
         medidas = list(varios.map(_de_fora, "abcdefv"))

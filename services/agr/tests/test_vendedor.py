@@ -553,14 +553,17 @@ class TestTextosEstaticos(unittest.TestCase):
         self.assertEqual(fora, [])
 
     def test_nenhum_texto_estatico_leva_digitos(self) -> None:
-        """Saem pela linha 34, ao lado do `validate`: um numero aqui nao e visto."""
+        """Saem pela linha 34, ao lado do `validate`: um numero aqui nao e visto.
+
+        KAM-607: o 111 nao e um preco nem um prazo, e so nos dois textos de quem pode estar em perigo.
+        """
         import re
 
         for nome in dir(textos_do_vendedor):
             if not nome.startswith("MSG_"):
                 continue
             with self.subTest(texto=nome):
-                self.assertIsNone(re.search(r"\d", getattr(textos_do_vendedor, nome)))
+                self.assertIsNone(re.search(r"\d", getattr(textos_do_vendedor, nome).replace("para o 111.", "") if nome in ("MSG_PERIGO", "MSG_PERIGO_SEM_COLEGA") else getattr(textos_do_vendedor, nome)))
 
     def test_ha_uma_frase_por_cada_aviso_do_dominio(self) -> None:
         self.assertEqual(set(nos_mod.FRASE_DO_AVISO), set(tabela.AVISOS))

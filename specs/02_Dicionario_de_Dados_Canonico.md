@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.352 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.353 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -873,7 +873,7 @@ por abuso, que a tabela não tem — ver a nota da emenda em `../docs/tecnica/01
 o gatilho chama-se `pausa_do_assistente`, leva `bot` a `pausada` e é sem efeito
 nos outros três modos; o contrato v3 do `conversation.mode_changed` não muda. O
 AGR pede-o pela rota interna `POST /internal/modos/pausa` do HND, com o motivo
-(`handoff_degradado` ou `abuso`) no corpo e não na etiqueta.
+(`handoff_degradado`, `handoff_degradado_perigo` desde a emenda 1.353, ou `abuso`) no corpo e não na etiqueta.
 
 **A carga do evento, emendada na 1.170 (KAM-326).** O tipo
 `conversation.mode_changed` já estava no catálogo
@@ -3805,7 +3805,7 @@ vetadas do `guard_out` e o domínio da violação de saída.
 | Motivo do *handoff* por injecção repetida | `injeccao_repetida` | Valor de `state.handoff_motivo` (§3.31), ao lado dos cinco que o KAM-031 já tinha. **É motivo de guardrail e não `handoff_trigger` da vertical**: vale nas duas, porque o `guard_in` é partilhado (ADR-012) |
 | Motivo da pausa por abuso | `abuso` | O `motivo` da `PortaDeModos.pausar` do §3.32, como o `MOTIVO_DA_PAUSA` da degradação. A transição é do **KAM-018**, e a ligação da porta em produção também |
 | Versão da política | `VERSAO_DA_POLITICA`, SemVer, **1.5.1** | **1.5.1 desde a emenda 1.298** (KAM-453: dois telefones, ou uma entidade com a referência, deixam de ser um cartão, e um IBAN leva país e comprimento; *patch*, só estreita). Os padrões, os limiares e o *system prompt* do classificador. A bateria fixa o SHA-256 de cada versão: mudar um sem subir a versão falha o *gate* 4. Regra de subida: a do `graph_version` (§3.31) |
-| Marcas de redacção | `[cartao removido]`, `[conta removida]`, `[documento removido]`, `[assunto sensivel removido]` | **Sem dígitos**, para que a marca não seja ela própria candidata. A redacção acontece na **entrada** (`guardas.mensagem_do_cliente`), e o `guard_in` reconhece a marca e decide `card_data` ou `sensitive` por ela |
+| Marcas de redacção | `[cartao removido]`, `[conta removida]`, `[documento removido]`, `[assunto sensivel removido]`, e `[assunto sensivel removido] [perigo]` (*proposta*, emenda 1.353) | **Sem dígitos**, para que a marca não seja ela própria candidata. A redacção acontece na **entrada** (`guardas.mensagem_do_cliente`), e o `guard_in` reconhece a marca e decide `card_data` ou `sensitive` por ela |
 | Turnos pela guarda de entrada | `agr_guard_in_total{veredicto}` | Seis valores, **derivados** do `guardas.regras.VEREDICTOS`. **O `out_of_domain_total` dos Detalhes Técnicos do bloco é a série `agr_guard_in_total{veredicto="out_of_domain"}`** e não uma métrica própria: a prova de âmbito que a Meta pede (CONFIRMADO, E1 §4) é uma proporção, e o denominador — os turnos guardados — tem de ser contado no mesmo sítio. O prefixo `agr_` é a tradução do §3.38 |
 | Respostas pela guarda de saída | `agr_guard_out_total{veredicto}` | Quatro valores, derivados do `VEREDICTOS_DE_SAIDA`. A série `fuga` é o «alerta de segurança» do §8.4 |
 | Limiares | **3** tentativas de injecção em **3 600 s**; *cool-down* de **3 600 s**; **3** ocorrências de abuso em **86 400 s**; **1 000** caracteres para o classificador | ***Propostas***. O «3/h» é do `../docs/tecnica/08` §4.3; o *cool-down* é nomeado lá sem duração; o N de abuso é o «N *proposta*» do critério 5. Calibram-se no *golden* (KAM-040) e no Piloto (KAM-109) |
@@ -7718,6 +7718,19 @@ fotografia depois de publicar: é o KAM-606, obrigatório antes de produção.
 | Custo e cobrança de cada loja num mês | `platform.custo_das_lojas_ler(p_mes)` | — | *proposta*. `SECURITY DEFINER`, `EXECUTE` só do `kamba_breakglass`. O `p_mes` é o primeiro dia do mês. Devolve uma linha por loja com custo, cobrança ou assinatura, e a `base_minor`, a mensalidade em vigor nesse mês. Os dólares saem em texto, para não perderem casas |
 | Comando da consola | `custos` | — | *proposta*. No perfil `pagamentos`: `custos [<mês>] [<custo fixo em dólares>] [<câmbio>]`. Só lê. O custo fixo e o câmbio não se guardam |
 
+### 3.224 Quem pode estar em perigo (KAM-607)
+
+*Emenda 1.353, **proposta**.* Sem DDL. As medições estão em `../docs/evidencia/KAM-607.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Motivo da passagem de quem pode estar em perigo | `perigo` | — | *proposta*. Só nestes casos, em vez de `saude`. Valor de `state.handoff_motivo` (§3.31) e de `platform.handoffs.motivo`. O cliente lê para onde ligar e o colega lê que tem de ver a conversa já |
+| Resposta do classificador da guarda | `danger` | — | *proposta*. Não é um sétimo veredicto: o `guard_in` lê-o como `sensitive`, com o motivo `perigo` |
+| Resposta do classificador da intenção | `perigo` | — | *proposta*. Não é uma décima intenção: o `classify` lê-o como `humano`, com o motivo `perigo` |
+| Motivo da pausa, quando essa passagem falha | `handoff_degradado_perigo` | — | *proposta*. Só nestes casos, em vez de `handoff_degradado`. Um HND que não o conheça recusa-o, e o aviso sai do AGR |
+| Marca da mensagem na janela | `MARCA_PERIGO` | — | *proposta*. Só nestes casos, em vez de `MARCA_SENSIVEL`. Contém a `MARCA_SENSIVEL`, para que quem procura essa a encontre |
+| Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; vale quando ele não responde; decide sem perguntar. Política de guarda **1.8.0** |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8090,3 +8103,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.350 | Dezembro 2026 | **Emenda (*proposta*), KAM-605: a loja parada e o «já transferi».** §3.220 nova, com a revisão `0211`: o dono declara a transferência com a referência, com tecto, e a KAMBÁ responde. O §3.217 perde a lista dos dois botões. | Equipa KAMBÁ (redigido por agente) |
 | 1.351 | Dezembro 2026 | **Emenda (*proposta*), KAM-098: o dono encerra a loja pelo painel.** §3.218 nova: o interruptor, as rotas, o certificado guardado e a entrega dele. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.352 | Dezembro 2026 | **Emenda (*proposta*), KAM-081: uma pessoa vê o que cada loja custa e deixa.** §3.223 nova: a função `platform.custo_das_lojas_ler` e o comando `custos` (revisão `0213`). | Equipa KAMBÁ (redigido por agente) |
+| 1.353 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: quem pode estar em perigo.** §3.224 nova: o motivo `perigo`, a pausa e a marca dele, e o que os dois classificadores respondem. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

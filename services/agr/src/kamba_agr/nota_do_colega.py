@@ -15,6 +15,7 @@ FRASE_DO_MOTIVO: Final[Mapping[str, str]] = {
     "reclamacao_grave": "O cliente fez uma reclamação.",
     # Apesar do nome, o motivo cobre tudo o que a `politica` nao deixa responder: saude, alcool, apostas, credito.
     "saude": "O cliente falou de um assunto a que o assistente não pode responder.",
+    "perigo": "ATENÇÃO: o cliente, ou alguém ao pé dele, pode estar em perigo. Leia a conversa já. Se for preciso, ligue para o 111.",
     "citacao": "O assistente não conseguiu dar uma resposta segura ao cliente.",
     "upstream": "O assistente não conseguiu continuar, por uma falha no sistema.",
     "injeccao_repetida": "O cliente insistiu em mensagens que o assistente não aceita.",

@@ -217,6 +217,12 @@ test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (K
   await esperar();
   assert.deepEqual(a.avisados, [[T, V, "handoff_degradado"]], "a degradacao avisa");
 
+  // KAM-607: o motivo chega ao aviso, que e quem diz para onde ligar.
+  const p = app("waiting");
+  assert.equal((await post(p.hono, "/internal/modos/pausa", { ...corpo, motivo: "handoff_degradado_perigo" }, cab)).status, 200);
+  await esperar();
+  assert.deepEqual(p.avisados, [[T, V, "handoff_degradado_perigo"]]);
+
   // KAM-343, criterio 4: a pausa por abuso tambem avisa, com o motivo dela.
   const b = app("waiting");
   await post(b.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
@@ -247,6 +253,11 @@ test("a pausa da degradacao que falha avisa na mesma; a do abuso nao (KAM-333, 3
   await esperar();
   assert.deepEqual(a.avisados, [[T, FALHA, "handoff_degradado"]]);
   assert.equal(a.avisos.at(-1)?.["outcome"], "pausa_falhou");
+  const p = app("waiting");
+  await post(p.hono, "/internal/modos/pausa", { tenant_id: T, conversation_id: FALHA, motivo: "handoff_degradado_perigo" }, cab);
+  await esperar();
+  await esperar();
+  assert.deepEqual(p.avisados, [[T, FALHA, "handoff_degradado_perigo"]], "KAM-607");
   const b = app("waiting");
   await post(b.hono, "/internal/modos/pausa", { tenant_id: T, conversation_id: FALHA, motivo: "abuso" }, cab);
   await esperar();

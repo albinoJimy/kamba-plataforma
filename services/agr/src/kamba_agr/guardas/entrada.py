@@ -32,13 +32,15 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .regras import MARCA_SENSIVEL, e_sensivel, redigir_cartao
+from .regras import MARCA_PERIGO, MARCA_SENSIVEL, e_perigo, e_sensivel, redigir_cartao
 
 
 def texto_seguro(texto: str) -> str:
     """O texto sem PAN nem IBAN, e sem nada se for de assunto sensivel."""
     redigido = redigir_cartao(texto)
-    return MARCA_SENSIVEL if e_sensivel(redigido) else redigido
+    if not e_sensivel(redigido):
+        return redigido
+    return MARCA_PERIGO if e_perigo(redigido) else MARCA_SENSIVEL
 
 
 def mensagem_do_cliente(texto: str, identificador: str | None = None) -> dict[str, str]:
@@ -107,7 +109,7 @@ def substituicao_na_janela(estado: Mapping[str, Any]) -> list[Any]:
     return list(reversed(trocas))
 
 
-def sem_o_turno(estado: Mapping[str, Any]) -> list[Any]:
+def sem_o_turno(estado: Mapping[str, Any], marca: str = MARCA_SENSIVEL) -> list[Any]:
     """As mensagens deste turno trocadas pela marca, quando quem decidiu nao foi uma lista (KAM-604)."""
     ids: list[str] = []
     for item in reversed(list(estado.get("messages") or ())):
@@ -117,4 +119,4 @@ def sem_o_turno(estado: Mapping[str, Any]) -> list[Any]:
         identificador = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
         if papel in ("user", "human") and identificador:
             ids.append(identificador)
-    return mascara_na_janela(reversed(ids), MARCA_SENSIVEL)
+    return mascara_na_janela(reversed(ids), marca)
