@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.7 |
+| Versão | 1.8 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |
@@ -134,10 +134,10 @@ kubectl -n kamba-staging exec deploy/prometheus -- wget -qO- 'http://127.0.0.1:9
 
 | O erro diz | A causa provável | Onde ver |
 |---|---|---|
-| `failed to verify certificate` | O certificado acabou, ou o Traefik está a dar o dele por não ter o nosso | `kubectl -n kamba-staging get certificate` |
+| `failed to verify certificate` | O certificado acabou, ou o Traefik está a dar o dele por não ter o nosso | `kubectl -n kamba-entrada get certificate` (`-n kamba-staging`, enquanto o servidor não passar pelo KAM-581) |
 | `Service Unavailable` | Nada atende na porta (o Traefik parou), ou o proxy de saída nunca conseguiu resolver o nome | `kubectl -n kube-system get pods`, e o `motivo` no registo do `proxy-saida` |
-| `502 Bad Gateway` | A borda está bem e o GWY não | `kubectl -n kamba-staging get pods`, os `gwy` |
-| `404` | Nenhuma borda está pronta, e o Traefik não tem para onde mandar; ou a borda ou o GWY são de uma versão sem a rota `/sonda` | os Pods `proxy-tls` e `gwy`, e a imagem deles |
+| `502 Bad Gateway` | O GWY não atende, ou nenhuma borda está pronta | `kubectl -n kamba-staging get pods`, os `gwy` e o `proxy-tls` |
+| `404` | O Traefik não tem a rota (`kubectl -n kamba-entrada get ingress`); ou a borda ou o GWY são de uma versão sem a rota `/sonda` | os Pods `proxy-tls` e `gwy`, e a imagem deles |
 | `Forbidden` | O proxy de saída não tem o nome na lista: o nome mudou, e o proxy ainda é o antigo | `kubectl -n kamba-staging get pods`, a idade do `proxy-saida` |
 | `context deadline exceeded` | Alguém aceita a ligação e não responde em 10 s | os registos do Traefik, da borda e do GWY, por esta ordem |
 | `lookup proxy-saida` ou `proxyconnect` | **O proxy de saída parou.** A entrada pode estar boa, mas as respostas aos clientes também não saem | `kubectl -n kamba-staging get pods`, o `proxy-saida` |
@@ -272,4 +272,5 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.4 | Dezembro 2026 | **KAM-518**: o `ingress_parado` soma os pedidos de todas as réplicas antes de comparar com zero, e as consultas do §2 e do §4 também | KAM-518 |
 | 1.5 | Dezembro 2026 | **KAM-518**: o que uma réplica nova recebe antes da primeira leitura do Prometheus passa a contar no `ingress_parado` | KAM-518 |
 | 1.6 | Dezembro 2026 | **KAM-522**: a sonda da entrada pública, com o §2.1 para ler a causa e o que ela não vê | KAM-522 |
+| 1.8 | Dezembro 2026 | **KAM-581**: o certificado e a rota mudam para o `kamba-entrada`, e uma borda em baixo passa a dar 502 | KAM-581 |
 | 1.7 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS; em `prod` ninguém é avisado | KAM-527 |

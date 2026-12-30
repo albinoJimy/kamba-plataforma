@@ -5,8 +5,9 @@
 #
 # O certificado emite-o o cert-manager por HTTP-01 (decisao do fundador de
 # 2026-12-02): o desafio chega pela porta do HTTP, e o certificado fica num Secret. Por
-# isso o Traefik le `Ingress` e `Secret`, e so no `kamba-staging`, que e onde estao a
-# rota e o certificado; fora dele so le os nos e as `IngressClass`. As duas portas vem da
+# isso o Traefik le `Ingress` e `Secret`, e so no `kamba-entrada`, onde estao a rota e o
+# certificado e mais nada (KAM-581): e o processo exposto a Internet, e quem o tomasse lia
+# o que ele le. Fora dali so le os nos e as `IngressClass`. As duas portas vem da
 # configuracao. Sem painel, sem API, sem registo de acesso (guardava a consulta do
 # endereco, que leva convites) e sem confiar em `X-Forwarded-*` de fora, que e a
 # omissao do Traefik.
@@ -15,10 +16,12 @@
 apiVersion: v1
 kind: List
 items:
+  # NAO tirar daqui, nem para outro ficheiro: o k3s apaga do cluster o que sai de um que ja
+  # aplicou, e com o espaco ia a pilha inteira, a base incluida. Visto no ensaio do KAM-581.
   - apiVersion: v1
     kind: Namespace
     metadata:
-      name: kamba-staging
+      name: kamba-@AMBIENTE@
   - apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -53,7 +56,7 @@ items:
     kind: Role
     metadata:
       name: kamba-traefik
-      namespace: kamba-staging
+      namespace: kamba-entrada
     rules:
       - apiGroups: [""]
         resources: ["services", "secrets"]
@@ -71,7 +74,7 @@ items:
     kind: RoleBinding
     metadata:
       name: kamba-traefik
-      namespace: kamba-staging
+      namespace: kamba-entrada
     roleRef:
       apiGroup: rbac.authorization.k8s.io
       kind: Role
@@ -129,7 +132,10 @@ items:
                 - --entrypoints.websecure.asdefault=true
                 - --providers.kubernetesingress=true
                 - --providers.kubernetesingress.ingressclass=traefik
-                - --providers.kubernetesingress.namespaces=kamba-staging
+                - --providers.kubernetesingress.namespaces=kamba-entrada
+                # Uma ligacao por pedido ate a borda: o endereco dela e um so, e uma ligacao
+                # guardada ficava presa ao Pod que uma instalacao esta a parar (KAM-490).
+                - --serverstransport.maxidleconnsperhost=-1
               ports:
                 - name: web
                   containerPort: 8080

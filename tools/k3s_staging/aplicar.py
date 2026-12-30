@@ -45,6 +45,7 @@ from compose_prod import envoy, segredos
 
 from . import fonte, gerar, jobs, lint
 from . import valores as valores_mod
+from .ambiente import STAGING, Ambiente
 
 IMAGENS = "infra/k3s/imagens.local.json"
 DB = "db/Dockerfile"
@@ -81,12 +82,17 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
 # --------------------------------------------------------------- as recusas
 
 
-def exigir_staging(pedido: str, valores: dict[str, str]) -> None:
-    if pedido != AMBIENTE:
-        raise Recusado(f"o ambiente `{pedido}` nao se aplica aqui: so `{AMBIENTE}`")
+def exigir_ambiente(pedido: str, valores: dict[str, str], ambiente: str) -> None:
+    """O pedido e o processo dizem o ambiente deste comando, e nenhum diz outro."""
+    if pedido != ambiente:
+        raise Recusado(f"o ambiente `{pedido}` nao se aplica aqui: so `{ambiente}`")
     for nome in ("KAMBA_ENV", "KAMBA_AMBIENTE"):
-        if valores.get(nome, "") not in ("", AMBIENTE):
-            raise Recusado(f"`{nome}` diz `{valores[nome]}`, e aqui so se aplica `{AMBIENTE}`")
+        if valores.get(nome, "") not in ("", ambiente):
+            raise Recusado(f"`{nome}` diz `{valores[nome]}`, e aqui so se aplica `{ambiente}`")
+
+
+def exigir_staging(pedido: str, valores: dict[str, str]) -> None:
+    exigir_ambiente(pedido, valores, AMBIENTE)
     if valores.get("KAMBA_DATA_CLASS", "") not in ("", "synthetic"):
         raise Recusado("`KAMBA_DATA_CLASS` nao e `synthetic`: este ambiente nunca tem dados reais")
 
@@ -109,13 +115,17 @@ TEMPO_DO_PASSO = 3600
 IDENTIDADE = "kamba-ambiente"
 
 
-def exigir_cluster_de_staging(cluster: Cluster) -> None:
+def exigir_cluster_de(cluster: Cluster, ambiente: str) -> None:
     """A segunda trava: e o cluster que diz que ambiente e, e le-se antes de escrever."""
     saida = cluster.exigir(
         "get", "configmap", IDENTIDADE, "-n", "kube-system", "--ignore-not-found", "-o", "jsonpath={.data.ambiente}"
     ).strip()
-    if saida != AMBIENTE:
-        raise Recusado(f"o cluster diz ser `{saida or 'nenhum'}` (kube-system/{IDENTIDADE}): so `{AMBIENTE}`")
+    if saida != ambiente:
+        raise Recusado(f"o cluster diz ser `{saida or 'nenhum'}` (kube-system/{IDENTIDADE}): so `{ambiente}`")
+
+
+def exigir_cluster_de_staging(cluster: Cluster) -> None:
+    exigir_cluster_de(cluster, AMBIENTE)
 
 
 #: So se aplica o que ja fundiu (KAM-350). A 2026-12-14 a migracao 0102 de um ramo por fundir
@@ -221,15 +231,15 @@ def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Class
     escreve ao lado, com os nomes e a versao.
     """
     lido = cluster.exigir(
-        "get", "configmap", valores_mod.NOMES, "--ignore-not-found", "-o", "jsonpath={.data.nomes}|{.data.versao}",
+        "get", "configmap", classificacao.configuracao.ambiente.nomes_do_segredo, "--ignore-not-found", "-o", "jsonpath={.data.nomes}|{.data.versao}",
     ).strip()
     nomes_texto, _, versao = lido.partition("|")
     nomes_ = nomes_texto.split()
     em_falta = sorted(set(classificacao.base) - set(nomes_))
     if em_falta:
         raise Recusado(
-            f"o Secret `{valores_mod.SEGREDO}` nao tem {len(em_falta)} chave(s): corra antes o comando `segredos` "
-            "no no (" + ", ".join(em_falta[:5]) + ("..." if len(em_falta) > 5 else "") + ")"
+            f"o Secret `{classificacao.configuracao.ambiente.segredo}` nao tem {len(em_falta)} chave(s): corra antes "
+            f"o comando `{'valores-de-prod' if classificacao.configuracao.ambiente.tudo_do_cofre else 'segredos'}` (" + ", ".join(em_falta[:5]) + ("..." if len(em_falta) > 5 else "") + ")"
         )
     return versao
 
@@ -250,42 +260,51 @@ def redigir(texto: str) -> str:
 # -------------------------------------------------------------- os objectos
 
 
-def _configuracao(nome: str, dados: dict[str, str]) -> dict:
+def _configuracao(nome: str, dados: dict[str, str], amb: Ambiente = STAGING) -> dict:
     return {
-        "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": nome, "namespace": gerar.ESPACO}, "data": dados,
+        "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": nome, "namespace": amb.espaco}, "data": dados,
     }
 
 
-def configuracoes(raiz: Path, servicos: dict[str, fonte.Servico]) -> dict[str, dict]:
+def configuracoes(raiz: Path, servicos: dict[str, fonte.Servico], amb: Ambiente = STAGING) -> dict[str, dict]:
     """{nome: ConfigMap} com os ficheiros do repositorio."""
 
     def texto(caminho: str) -> str:
         return (raiz / caminho).read_text(encoding="utf-8")
 
     resultado = {
-        "lancador": _configuracao("lancador", {"lancador.sh": texto(gerar.LANCADOR)}),
-        f"{gerar.DNS}-ficheiros": _configuracao(f"{gerar.DNS}-ficheiros", {"Corefile": gerar.COREFILE}),
+        "lancador": _configuracao("lancador", {"lancador.sh": texto(gerar.LANCADOR)}, amb),
+        f"{gerar.DNS}-ficheiros": _configuracao(f"{gerar.DNS}-ficheiros", {"Corefile": gerar.corefile(amb)}, amb),
     }
     for nome, servico in servicos.items():
-        dados = {k: texto(c) for _, chaves, _, _ in gerar.ficheiros_de(raiz, servico) for k, c in chaves.items()}
+        dados = {k: texto(c) for _, chaves, _, _ in gerar.ficheiros_de(raiz, servico, amb) for k, c in chaves.items()}
         if dados:
-            resultado[f"{nome}-ficheiros"] = _configuracao(f"{nome}-ficheiros", dados)
+            resultado[f"{nome}-ficheiros"] = _configuracao(f"{nome}-ficheiros", dados, amb)
     return resultado
 
 
 _NOME_PUBLICO = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9]")
 
 
+#: O nome publico, no Service `entrada` do espaco da pilha (`infra/k3s/instalacao/manifestos/rota-publica.yaml`, KAM-581).
+LER_O_NOME = ("get", "service", "entrada", "--ignore-not-found", "-o", r"jsonpath={.metadata.annotations.kamba/nome-publico}")
+#: Onde estava antes. shortcut: so um servidor por passar ao `kamba-entrada` o tem; sai quando `staging` passar (KAM-581).
+LER_O_NOME_ANTIGO = ("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
+
+
 def escrever_a_entrada(cluster: Cluster, mapas: dict[str, dict]) -> bool:
-    """O nome publico, lido do `Ingress`, no alvo da sonda e na lista do proxy de saida (KAM-522).
+    """O nome publico, lido do Service `entrada`, no alvo da sonda e na lista do proxy de saida (KAM-522).
 
     Nunca trava uma instalacao: sem o nome a sonda fica sem alvo, e o alerta `sonda_da_entrada_ausente` di-lo. O nome
-    nao se imprime. A conta do `puxar` so o le com a `Role` do `infra/k3s/release/puxar.yaml`, que o operador aplica.
+    nao se imprime.
     """
-    lido = cluster.tentar("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
-    nome = lido.stdout.strip() if lido is not None and lido.returncode == 0 else ""
+    for pedido in (LER_O_NOME, LER_O_NOME_ANTIGO):
+        lido = cluster.tentar(*pedido)
+        nome = lido.stdout.strip() if lido is not None and lido.returncode == 0 else ""
+        if nome:
+            break
     if not _NOME_PUBLICO.fullmatch(nome):
-        porque = "o cluster nao deixou ler o Ingress" if lido is None or lido.returncode else "o Ingress nao tem um nome"
+        porque = "o cluster nao deixou ler o nome" if lido is None or lido.returncode else "a instalacao nao tem um nome"
         print(f"k3s_staging: aviso: a entrada publica fica sem sonda ({porque})", file=sys.stderr)
         return False
     for mapa, fim, texto in (
@@ -303,16 +322,17 @@ def resumo(*partes: object) -> str:
     return hashlib.sha256(json.dumps(partes, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def nomes(resolvedor: str) -> dict:
+def nomes(resolvedor: str, amb: Ambiente = STAGING) -> dict:
     return {
         "nameservers": [resolvedor],
         "options": [{"name": "ndots", "value": "1"}],
-        "searches": [f"{gerar.ESPACO}.svc.cluster.local"],
+        "searches": [f"{amb.espaco}.svc.cluster.local"],
     }
 
 
 def completar(
     objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: dict[str, str], imagem_de_espera: str,
+    amb: Ambiente = STAGING,
 ) -> dict:
     """O manifesto versionado, com o que nao se versiona."""
     if objecto["kind"] not in ("Deployment", "CronJob") or objecto["metadata"]["name"] == gerar.DNS:
@@ -331,7 +351,7 @@ def completar(
         entrada["image"] = imagem_de_espera
     modelo["metadata"]["annotations"] = {"kamba/resumo": marcas[objecto["metadata"]["name"]]}
     if modelo["spec"]["dnsPolicy"] == "None":
-        modelo["spec"]["dnsConfig"] = nomes(resolvedor)
+        modelo["spec"]["dnsConfig"] = nomes(resolvedor, amb)
     return objecto
 
 
@@ -365,6 +385,12 @@ class Cluster:
     so_do_espaco: bool = False
     #: As nossas imagens desta release, por *digest*; o `correr` escreve-as depois de as ler (KAM-422).
     imagens_da_release: tuple[str, ...] = ()
+    #: De que ambiente e o cluster: o espaco em que se fala e quem fica dono dos campos.
+    amb: Ambiente = STAGING
+
+    @property
+    def gestor(self) -> str:
+        return self.amb.espaco
 
     def __init__(self, kubeconfig: Path, contexto: str, espera: int) -> None:
         self.kubeconfig = kubeconfig.resolve()
@@ -373,7 +399,7 @@ class Cluster:
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 1800) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["kubectl", "--kubeconfig", str(self.kubeconfig), "--context", self.contexto, "-n", gerar.ESPACO, *args],
+            ["kubectl", "--kubeconfig", str(self.kubeconfig), "--context", self.contexto, "-n", self.amb.espaco, *args],
             input=entrada, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tempo,
         )
 
@@ -413,7 +439,7 @@ class Cluster:
         # Do lado do servidor: a outra forma guarda uma copia do Secret numa anotacao. E a
         # lista vai pela entrada: nenhum valor passa por um argumento nem por um ficheiro.
         self.exigir(
-            "apply", "--server-side", "--field-manager", GESTOR, "--force-conflicts", "-f", "-",
+            "apply", "--server-side", "--field-manager", self.gestor, "--force-conflicts", "-f", "-",
             entrada=json.dumps({"apiVersion": "v1", "kind": "List", "items": objectos}),
         )
         print("aplicado: " + " ".join(f"{o['kind']}/{o['metadata']['name']}" for o in objectos))
@@ -449,7 +475,7 @@ class Cluster:
                 if s in c and c["name"] in pedidos and s not in pedidos[c["name"]]
             ]
             if trocas:
-                self.exigir("patch", "deployment", nome, "--type", "json", "--field-manager", GESTOR,
+                self.exigir("patch", "deployment", nome, "--type", "json", "--field-manager", self.gestor,
                             "-p", json.dumps(trocas))
                 print(f"sondas trocadas ou retiradas: deployment/{nome} ({len(trocas)})")
 
@@ -481,7 +507,7 @@ ESPERA_PELA_BASE = gerar.ESPERA_PELA_BASE
 
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
              memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str] | None = None,
-             imagem_de_espera: str = "") -> dict:
+             imagem_de_espera: str = "", amb: Ambiente = STAGING) -> dict:
     """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde.
 
     Sem `chaves`, a forma de antes do KAM-294: o trabalho monta um Secret proprio (`_segredo`),
@@ -490,17 +516,18 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
     pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(memoria)]
     if chaves is None:
         pares.append(gerar.montagem_do_segredo_proprio(nome))
-        return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [])
-    pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
+        return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [], amb)
+    pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves, amb))
     entrada = [gerar.contentor_de_espera(imagem_de_espera)]
-    return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada)
+    return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada, amb)
 
 
 def _job(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
-         redes: tuple[str, ...], recursos: dict, pares: list[tuple[dict, dict]], entrada: list[dict]) -> dict:
+         redes: tuple[str, ...], recursos: dict, pares: list[tuple[dict, dict]], entrada: list[dict],
+         amb: Ambiente = STAGING) -> dict:
     return {
         "apiVersion": "batch/v1", "kind": "Job",
-        "metadata": {"name": nome, "namespace": gerar.ESPACO, "labels": {gerar.NOME: nome}},
+        "metadata": {"name": nome, "namespace": amb.espaco, "labels": {gerar.NOME: nome}},
         "spec": {
             # Um passo que falha para a preparacao: quem repete e quem a corre.
             "backoffLimit": 0,
@@ -515,7 +542,7 @@ def _job(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tupl
                         "securityContext": gerar.endurecimento(*dono),
                         "volumeMounts": [m for _, m in pares],
                     }],
-                    "dnsConfig": nomes(resolvedor), "dnsPolicy": "None", "enableServiceLinks": False,
+                    "dnsConfig": nomes(resolvedor, amb), "dnsPolicy": "None", "enableServiceLinks": False,
                     **({"initContainers": entrada} if entrada else {}),
                     "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
                     "volumes": [v for v, _ in pares],
@@ -579,6 +606,7 @@ class PilhaDoCluster:
         self.resolvedor = resolvedor
         self.intervalo = intervalo
         self.feitos = 0
+        self.amb = classificacao.configuracao.ambiente if classificacao is not None else STAGING
 
     def compose(self, *args: str) -> list[str]:
         return [x for x in args if x not in self.passo.PERFIL_DO_STO]
@@ -627,7 +655,7 @@ class PilhaDoCluster:
         nome = f"passo-{self.feitos}"
         objecto = trabalho(
             nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves,
-            self.servicos["postgres"].imagem or "",
+            self.servicos["postgres"].imagem or "", self.amb,
         )
         if literais:
             objecto["spec"]["template"]["spec"]["containers"][0]["env"] = [
@@ -636,7 +664,7 @@ class PilhaDoCluster:
         # Um Job nao se altera: o da corrida anterior sai, e o mesmo passo corre outra vez.
         self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
         try:
-            self.cluster.aplicar([gerar.configmap_do_molde(nome, molde), objecto])
+            self.cluster.aplicar([gerar.configmap_do_molde(nome, molde, self.amb), objecto])
             return self._esperar(nome)
         except Falhou as erro:
             raise self.passo.Falha(f"{erro}\n{redigir(erro.saida)[-1500:]}") from None
@@ -677,8 +705,7 @@ def api_do_cluster(cluster: Cluster) -> dict:
     portas = {p["port"] for p in fatia.get("ports") or []}
     if not enderecos or len(portas) != 1:
         raise Falhou("a API do cluster nao diz onde esta")
-    return gerar.api_do_cluster(enderecos, portas.pop())
-
+    return gerar.api_do_cluster(enderecos, portas.pop(), cluster.amb)
 
 
 def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Cluster] = Cluster) -> int:
@@ -689,35 +716,53 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     if configuracao.valores != valores_mod.Configuracao(raiz).valores and not getattr(opcoes, "ensaio", False):
         # Os moldes dos servicos levam os literais da versionada: outra so os passos a veriam.
         raise Recusado("a --configuracao tem outros valores do que a versionada: os moldes nao os veriam")
-    servicos = fonte.ler(raiz)
+
+    def provar(imagens: dict[str, str]) -> None:
+        if not getattr(opcoes, "ensaio", False):
+            # O ensaio do KAM-272 corre de proposito sobre um ramo por fundir, num k3s descartavel.
+            exigir_na_principal(raiz, imagens)
+
+    feito = por_no_cluster(raiz, opcoes, cluster_de, configuracao, provar)
+    if feito == 0:
+        g2(raiz, opcoes)
+    return feito
+
+
+def por_no_cluster(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Cluster],
+                   configuracao: valores_mod.Configuracao, provar: Callable[[dict[str, str]], None],
+                   travar: Callable[[Cluster], None] = lambda cluster: None, com_base: bool = True) -> int:
+    """O que e igual nos dois ambientes, depois das recusas de cada um: le, confere o cluster, e aplica.
+
+    `provar` recusa imagens de que nao se sabe a origem; `travar` corre com o cluster a mao e antes da primeira escrita.
+    `com_base=False` repoe uma versao anterior: a base nao anda para tras, e os passos dela nao correm (KAM-574).
+    """
+    amb = configuracao.ambiente
+    servicos = fonte.ler(raiz, amb)
     classificacao = valores_mod.Classificacao(raiz, servicos, configuracao)
     imagens = ler_imagens(raiz, opcoes.imagens, servicos.values())
-    if not getattr(opcoes, "ensaio", False):
-        # O ensaio do KAM-272 corre de proposito sobre um ramo por fundir, num k3s descartavel.
-        exigir_na_principal(raiz, imagens)
-    mapas = configuracoes(raiz, servicos)
-    divergentes = gerar.gerar(raiz, escrever=False)
+    provar(imagens)
+    mapas = configuracoes(raiz, servicos, amb)
+    divergentes = gerar.gerar(raiz, escrever=False, amb=amb)
     if divergentes:
         raise Recusado("os manifestos versionados nao sao os gerados: " + ", ".join(divergentes))
-    objectos = lint.ler(raiz)
+    objectos = lint.ler(raiz, amb)
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
+    cluster.amb = amb
     cluster.so_do_espaco = getattr(opcoes, "sem_objectos_do_cluster", False)
     # So as que os servicos e os passos da base usam: o ficheiro pode trazer outras (achado da revisao do KAM-422).
     cluster.imagens_da_release = tuple(sorted({imagens[s.dockerfile] for s in servicos.values() if s.dockerfile} | {imagens[DB]}))
     try:
-        exigir_cluster_de_staging(cluster)
+        exigir_cluster_de(cluster, amb.nome)
+        travar(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)
         escrever_a_entrada(cluster, mapas)
-        feito = _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
+        return _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao, com_base)
     except Falhou as erro:
         # A ultima linha da saida, redigida, diz porque (KAM-423): o `puxar` so dizia «apply saiu com 1».
         linhas = redigir(erro.saida).strip().splitlines()
         cauda = f" ({linhas[-1][:300]})" if linhas and linhas[-1][:200] not in str(erro) else ""
         print(f"k3s_staging: {erro}{cauda}", file=sys.stderr)
         return 1
-    if feito == 0:
-        g2(raiz, opcoes)
-    return feito
 
 
 #: O que o G2 diz no fim. So o primeiro deixa testar.
@@ -748,9 +793,34 @@ def g2(raiz: Path, opcoes: argparse.Namespace, correr_jornada: Callable[..., int
     return codigo
 
 
+def publicos(cluster: Cluster, configuracao: valores_mod.Configuracao) -> dict[str, str]:
+    """O que os passos da base leem e que em `prod` vem do cofre sem ser segredo: do ConfigMap dos nomes."""
+    if not configuracao.publicos:
+        return {}
+    lido = cluster.exigir("get", "configmap", cluster.amb.nomes_do_segredo, "--ignore-not-found", "-o", "json").strip()
+    dados = json.loads(lido).get("data", {}) if lido else {}
+    return {n: dados[n] for n in sorted(configuracao.publicos) if dados.get(n)}
+
+
+def _preparar_a_base(raiz: Path, cluster: Cluster, servicos: dict[str, fonte.Servico], imagens: dict[str, str],
+                     classificacao: valores_mod.Classificacao, resolvedor: str) -> bool:
+    passo = preparar_staging(raiz)
+    passos = passo.PASSOS if cluster.amb is STAGING else passo.PASSOS_DE_PROD
+    pilha = PilhaDoCluster(cluster, passo, classificacao, imagens, servicos, resolvedor)
+    pilha.valores |= publicos(cluster, classificacao.configuracao)
+    # Antes do primeiro passo, e nao depois de um que falhe: assim, o que quer que corra mal
+    # daqui para a frente deixa a base por preparar, e nenhum Pod novo a abre.
+    cluster.exigir("delete", "configmap", gerar.MARCA, "--ignore-not-found")
+    if passo.preparar(pilha, passos) != 0:
+        return False
+    cluster.aplicar([_configuracao(gerar.MARCA, {"passos": " ".join(passos)}, cluster.amb)])
+    return True
+
+
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],
              imagens: dict[str, str], mapas: dict[str, dict], classificacao: valores_mod.Classificacao,
-             versao: str = "") -> int:
+             versao: str = "", com_base: bool = True) -> int:
+    amb = cluster.amb
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
     cluster.aplicar(list(mapas.values()))
@@ -768,29 +838,24 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     } | {
         # Os *jobs* (KAM-280): o molde deles e a versao dos valores, como os servicos.
         j.nome: resumo(moldes.get(f"{j.nome}-segredos"), mapas["lancador"]["data"], versao)
-        for j in jobs.agendados(jobs.ler(raiz))
+        for j in jobs.agendados(jobs.ler(raiz, amb))
     }
 
     espera = servicos["postgres"].imagem or ""
 
     def dos(quais: Iterable[str]) -> list[dict]:
-        return [completar(o, imagens, resolvedor, marcas, espera) for n in quais for o in objectos[f"{n}.yaml"]]
+        return [completar(o, imagens, resolvedor, marcas, espera, amb) for n in quais for o in objectos[f"{n}.yaml"]]
 
     cluster.aplicar(dos(gerar.ESTADO))
     cluster.prontos(gerar.ESTADO)
-    passo = preparar_staging(raiz)
-    # Antes do primeiro passo, e nao depois de um que falhe: assim, o que quer que corra mal
-    # daqui para a frente deixa a base por preparar, e nenhum Pod novo a abre.
-    cluster.exigir("delete", "configmap", gerar.MARCA, "--ignore-not-found")
-    if passo.preparar(PilhaDoCluster(cluster, passo, classificacao, imagens, servicos, resolvedor)) != 0:
+    if com_base and not _preparar_a_base(raiz, cluster, servicos, imagens, classificacao, resolvedor):
         return 1
-    cluster.aplicar([_configuracao(gerar.MARCA, {"passos": " ".join(passo.PASSOS)})])
     resto = [n for n in servicos if n not in gerar.ESTADO]
     cluster.aplicar(dos(resto))
     cluster.prontos(resto)
     print(f"k3s_staging: {len(servicos)} servicos prontos")
     # KAM-280: os *jobs* por ultimo, quando o que eles abrem ja responde: os moldes e os `CronJob`.
-    agenda = [completar(o, imagens, resolvedor, marcas, espera) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
+    agenda = [completar(o, imagens, resolvedor, marcas, espera, amb) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
     if agenda:
         cluster.aplicar(agenda)
         print(f"k3s_staging: {sum(o['kind'] == 'CronJob' for o in agenda)} jobs agendados")

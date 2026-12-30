@@ -2625,8 +2625,8 @@ COLUNAS_POR_PAPEL = {
     # dias do criterio 8 nunca disparava. Nenhuma matriz de tabela ve isso — o
     # `has_table_privilege(..., 'UPDATE')` devolve `false` com ou sem o `GRANT`
     # por coluna.
-    ("kamba_app", "dsar_requests", "UPDATE"): {"estado", "concluido_at"},
-    ("kamba_batch", "dsar_requests", "UPDATE"): {"estado", "concluido_at"},
+    ("kamba_app", "dsar_requests", "UPDATE"): {"estado", "concluido_at", "copia_hash", "copia_em"},
+    ("kamba_batch", "dsar_requests", "UPDATE"): {"estado", "concluido_at", "espera_motivo"},
     # KAM-054: tres colunas em cada uma das duas, e sao o ciclo de vida.
     #
     # No `payment_confirmers`, as que ficam **fora** sao o `tenant_id` e o
@@ -3057,7 +3057,7 @@ COLUNAS_POR_PAPEL = {
     # nao lhe da a marca, o pedido, o conteudo nem as accoes do dono.
     ("kamba_batch", "owner_actions", "SELECT"): {"tenant_id"},
     ("kamba_batch", "owner_phone_changes", "SELECT"): {"tenant_id"},
-    ("kamba_batch", "quote_requests", "SELECT"): {"tenant_id"},
+    ("kamba_batch", "quote_requests", "SELECT"): {"tenant_id", "contact_id", "conversation_id"},
     ("kamba_batch", "brand_profile", "SELECT"): {"tenant_id"},
     ("kamba_batch", "content_calendar", "SELECT"): {"tenant_id"},
     ("kamba_batch", "content_items", "SELECT"): {"tenant_id"},
@@ -3130,6 +3130,7 @@ COLUNAS_POR_PAPEL = {
         "enviar_at", "proxima_at", "validade_ate", "estado", "motivo", "chave", "tratado_at", "atualizado_at",
     },
     ("kamba_batch", "reminders", "SELECT"): {
+        "contact_id",
         "reminder_id", "tenant_id", "tipo", "referencia_id", "estado", "proxima_at",
     },
     # KAM-433 (revisao da segunda pessoa). O painel so le: com `INSERT` ou `UPDATE` nos pedidos
@@ -3157,9 +3158,9 @@ COLUNAS_POR_PAPEL = {
         "tenant_id", "contact_id", "linhas", "estado", "criado_at", "mexido_at", "expira_at",
     },
     # KAM-412: quem escreveu e quando. **Nunca o `texto`.**
-    ("kamba_batch", "agent_messages", "SELECT"): {"tenant_id", "contact_id", "canal", "criado_at"},
+    ("kamba_batch", "agent_messages", "SELECT"): {"tenant_id", "contact_id", "conversation_id", "canal", "criado_at"},
     # KAM-564: so o predicado da purga. **Nunca o `texto`.**
-    ("kamba_batch", "agent_replies", "SELECT"): {"tenant_id", "criado_at"},
+    ("kamba_batch", "agent_replies", "SELECT"): {"tenant_id", "contact_id", "conversation_id", "criado_at"},
     # KAM-412: conta uma vez, e soma. O `vezes` de uma linha nova e sempre um.
     ("kamba_app", "procura_dia", "INSERT"): {"tenant_id", "dia", "tipo", "chave"},
     ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},
@@ -3176,7 +3177,7 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "held_notices", "UPDATE"): {
         "estado", "motivo", "supressoes", "nota_at", "mudado_at", "sai_apos", "junto_a",
     },
-    ("kamba_batch", "held_notices", "SELECT"): {"tenant_id"},
+    ("kamba_batch", "held_notices", "SELECT"): {"tenant_id", "contact_id", "conversation_id"},
     # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
     # e do registo so se acrescenta.
     ("kamba_app", "order_preparations", "INSERT"): {

@@ -150,6 +150,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DOS_CONTRATOS
             # KAM-556: o dono sem o telemovel.
             + x01_rotas.ROTAS_DA_RECUPERACAO
+            # KAM-576: a copia dos dados que o cliente pediu.
+            + x01_rotas.ROTAS_DA_COPIA
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR
@@ -178,6 +180,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             - set(x01_rotas.SONDA_DO_OFFBOARDING)
             # KAM-225: as duas do recolector do registo do PostgreSQL, idem.
             - set(x01_rotas.SONDAS_DO_REGISTO_PG)
+            # KAM-575: as duas da copia da base, idem.
+            - set(x01_rotas.SONDAS_DA_COPIA)
         )
         self.assertEqual(set(declaradas), enumeradas)
 
@@ -202,12 +206,13 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             item for item in self.itens if item.startswith("rota:py-core:kamba_core/offboarding/")
         }
         self.assertEqual(do_offboarding, set(x01_rotas.SONDA_DO_OFFBOARDING))
-        # E as rotas Python da biblioteca padrao sao so estas seis (as duas do
-        # recolector do registo do PostgreSQL desde o KAM-225).
+        # E as rotas Python da biblioteca padrao sao so estas (as duas do recolector do
+        # registo do PostgreSQL desde o KAM-225, e as duas da copia desde o KAM-575).
         self.assertEqual(
             {item for item in self.itens if item.startswith("rota:py-core:")},
             set(x01_rotas.ROTA_INTERNA_DO_IDX) | set(x01_rotas.SONDAS_DO_IDX)
-            | set(x01_rotas.SONDA_DO_OFFBOARDING) | set(x01_rotas.SONDAS_DO_REGISTO_PG),
+            | set(x01_rotas.SONDA_DO_OFFBOARDING) | set(x01_rotas.SONDAS_DO_REGISTO_PG)
+            | set(x01_rotas.SONDAS_DA_COPIA),
         )
 
     def test_as_sondas_do_recolector_do_registo(self) -> None:

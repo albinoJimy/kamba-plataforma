@@ -1,7 +1,7 @@
 # Runbook — um pagamento retido, e parar as confirmações de uma loja
 
-**Esboço** (KAM-433, KAM-484 e KAM-495). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro
-**não foi ensaiado em `staging`**, e nenhum passo está ratificado.
+**Esboço** (KAM-433, KAM-484 e KAM-495). Os comandos correm nos testes contra um PostgreSQL real; libertar,
+recusar, parar e retomar **ensaiaram-se em `staging`** a 2026-12-29, com duas chaves e uma só pessoa, e nenhum passo está ratificado.
 
 **Não leva número RB-K**, pela razão do [`orcamento-de-erro.md`](orcamento-de-erro.md): a série
 `RB-K01`–`RB-K10` é a lista fechada do [`docs/tecnica/09`](../tecnica/09_Topologia_Operacao_Escala.md)
@@ -134,6 +134,8 @@ pagamentos> paradas
 pagamentos> retomar <id da suspensão>
 ```
 
+**O id é o da suspensão, que o `paradas` mostra, e não o da loja.** Com o da loja nada muda, e ela continua parada.
+
 **Duas pessoas, cada uma na sua sessão.** À primeira continua parada. Se houver notícia nova entre as duas, corre outra vez o
 `parar`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
 pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi cancelado: pede-se outro código no painel.
@@ -179,3 +181,4 @@ Com menos de duas pessoas na lista pode parar-se e recusar-se, mas nada se liber
 | 1.1 | Dezembro 2026 | §6: parar e retomar as confirmações de uma loja (KAM-495) | Equipa KAMBÁ (redigido por agente) |
 | 1.2 | Dezembro 2026 | §6: o dono que trocou de número recebe os pagamentos à espera (KAM-497) | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | Decide-se pelo acesso de excepção, com a chave de cada pessoa, e não por um nome escrito; §7 nova, quem tem chave (KAM-484) | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Dezembro 2026 | Ensaiado em `staging` com duas chaves; §6: o `retomar` pede o id da suspensão (KAM-484) | Equipa KAMBÁ (redigido por agente) |

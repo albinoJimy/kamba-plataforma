@@ -141,6 +141,6 @@ export interface OperacoesDosClientes {
   falta(ctx: Ctx, contactId: string): Promise<Resultado<{ readonly falta: readonly Campo[] }>>;
   /** `guardado: false` se o valor não serve para o campo; nada se escreve. */
   guardar(ctx: Ctx, contactId: string, campo: Campo, resposta: Resposta): Promise<Resultado<{ readonly guardado: boolean }>>;
-  /** Tudo o que o cliente deu, ou só as observações ainda sem encomenda. */
-  apagar(ctx: Ctx, contactId: string, soObservacoes: boolean): Promise<Resultado<{ readonly apagados: number }>>;
+  /** As observações ainda sem encomenda. */
+  largarObservacoes(ctx: Ctx, contactId: string): Promise<Resultado<{ readonly apagados: number }>>;
 }

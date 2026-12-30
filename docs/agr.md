@@ -1399,7 +1399,11 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 - **Quem recusa o nome, o número ou um NIF exigido** fica a saber que o pedido ainda não ficou registado, e pode escrever ou falar com um colega. O
   carrinho fica.
 - **O COM em baixo** não avança nem encomenda: diz-se que não se guardou e pede-se a resposta outra vez.
-- **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» regista o pedido de eliminação do titular e apaga já a ficha.
+- **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» só regista o pedido de eliminação do titular: quem apaga é o
+  `onboarding-lote` (KAM-576).
+- **«Quero uma cópia dos meus dados»** (KAM-576, atrás de `KAMBA_COPIA_DOS_DADOS`, desligada) regista o pedido e responde com a marca
+  `[endereço da cópia]`. O endereço põe-no o envio, à saída para a Meta, e dura cinco minutos: o AGR, o modelo e a memória da
+  conversa nunca o têm.
 
 **Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome;
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
@@ -3210,3 +3214,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.94 | 2026-12-28 | KAM-553 | §7-F: os avisos do pedido fora das 24 horas saem por mensagem-modelo, atrás de flag desligada |
 | 1.95 | 2026-12-28 | KAM-564 | §7-A: os checkpoints já substituídos de uma conversa activa saem ao fim de 30 dias, na volta diária |
 | 1.96 | 2026-12-28 | KAM-564 | §7-C: a `tool_audit` com mais de 90 dias sai na purga diária, e só por ela |
+| 1.97 | 2026-12-29 | KAM-576 | §7-F: o pedido de apagar só se regista, e a cópia dos dados pede-se na conversa, atrás de flag desligada |

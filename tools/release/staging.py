@@ -105,6 +105,10 @@ class Desfecho:
         )
 
 
+#: O que a reversao repoe num `CronJob`.
+DO_CRONJOB = ("jobTemplate", "schedule", "suspend")
+
+
 def fotografia(cluster: aplicar.Cluster) -> Fotografia:
     deployments = json.loads(cluster.exigir("get", "deployments", "-o", "json"))["items"]
     cronjobs = json.loads(cluster.exigir("get", "cronjobs", "-o", "json"))["items"]
@@ -116,7 +120,8 @@ def fotografia(cluster: aplicar.Cluster) -> Fotografia:
             )
             for d in deployments
         },
-        {c["metadata"]["name"]: c["spec"]["jobTemplate"] for c in cronjobs},
+        # Com a hora e a paragem: uma release que ligasse a purga e falhasse deixava-a ligada (KAM-574).
+        {c["metadata"]["name"]: {campo: c["spec"].get(campo) for campo in DO_CRONJOB} for c in cronjobs},
     )
 
 
@@ -143,7 +148,7 @@ class PrepullFalhou(RuntimeError):
     """O `Job` do pre-pull nao acabou bem no prazo: nada da release se escreveu (KAM-422)."""
 
 
-def trabalho_de_prepull(imagens: tuple[str, ...], prazo: int = PRAZO_DO_PREPULL_S) -> dict:
+def trabalho_de_prepull(imagens: tuple[str, ...], prazo: int = PRAZO_DO_PREPULL_S, espaco: str = gerar.ESPACO) -> dict:
     """Um `Job` com um contentor por imagem, cada um a fazer `exit 0`; o pull e o que conta."""
     contentores = [{
         "name": f"imagem-{n}", "image": imagem, "imagePullPolicy": "IfNotPresent",
@@ -152,7 +157,7 @@ def trabalho_de_prepull(imagens: tuple[str, ...], prazo: int = PRAZO_DO_PREPULL_
     } for n, imagem in enumerate(imagens)]
     return {
         "apiVersion": "batch/v1", "kind": "Job",
-        "metadata": {"name": TRABALHO_DO_PREPULL, "namespace": gerar.ESPACO, "labels": {gerar.NOME: TRABALHO_DO_PREPULL}},
+        "metadata": {"name": TRABALHO_DO_PREPULL, "namespace": espaco, "labels": {gerar.NOME: TRABALHO_DO_PREPULL}},
         "spec": {
             "backoffLimit": 0, "activeDeadlineSeconds": prazo, "ttlSecondsAfterFinished": 300,
             "template": {
@@ -174,7 +179,7 @@ def prepuxar(cluster: aplicar.Cluster, imagens: tuple[str, ...], relogio: Callab
     inicio = relogio()
     try:
         # O `aplicar` da classe de base: o do `ClusterMedido` fotografava antes de tempo.
-        aplicar.Cluster.aplicar(cluster, [trabalho_de_prepull(imagens, prazo)])
+        aplicar.Cluster.aplicar(cluster, [trabalho_de_prepull(imagens, prazo, cluster.amb.espaco)])
         while True:
             estado = json.loads(cluster.exigir("get", "job", TRABALHO_DO_PREPULL, "-o", "json")).get("status", {})
             if estado.get("succeeded"):
@@ -241,7 +246,7 @@ def repor_mapas(cluster: ClusterMedido, registo: list[str]) -> bool:
         # O `aplicar` da classe de base, com o nosso gestor: um `patch` deixava o campo a outro.
         aplicar.Cluster.aplicar(cluster, [{
             "apiVersion": "v1", "kind": "ConfigMap",
-            "metadata": {"name": n, "namespace": gerar.ESPACO, "labels": antes[n]["labels"]}, "data": antes[n]["data"],
+            "metadata": {"name": n, "namespace": cluster.amb.espaco, "labels": antes[n]["labels"]}, "data": antes[n]["data"],
         } for n in mudaram])
     except aplicar.Falhou:
         registo.append("reposicao-falhou " + " ".join(f"configmap/{n}" for n in mudaram))
@@ -276,9 +281,10 @@ def reverter(cluster: ClusterMedido, antes: Fotografia, registo: list[str]) -> s
             registo.append(f"reposicao-falhou deployment/{nome}")
             ok = False
     for nome in jobs:
-        # Um JSON patch `replace` troca o modelo inteiro; um merge patch deixava as chaves novas.
+        # Um JSON patch troca o modelo inteiro; um merge patch deixava as chaves novas. O `add` escreve por cima.
         registo.append(f"repor cronjob/{nome}")
-        troca = [{"op": "replace", "path": "/spec/jobTemplate", "value": modelos[nome]}]
+        troca = [{"op": "add", "path": f"/spec/{campo}", "value": valor} for campo, valor in modelos[nome].items()
+                 if valor is not None and valor != agora_mod[nome][campo]]
         if not _correu(cluster.tentar("patch", "cronjob", nome, "--type", "json", "-p", json.dumps(troca))):
             registo.append(f"reposicao-falhou cronjob/{nome}")
             ok = False

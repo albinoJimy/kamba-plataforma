@@ -63,6 +63,7 @@ import { Limites } from "../outbound/limites.ts";
 import { MetricasDaSaida } from "../outbound/metricas.ts";
 import { comTenant } from "../tenant_guard/index.ts";
 import { CanalSemCredencialError, type ClienteDoCanal } from "./credencial.ts";
+import { comACopia, SQL_COPIA_ENTREGUE } from "./copia.ts";
 import type { EnviarResposta } from "./efeito.ts";
 import type { MarcasPorGravar } from "./marcas.ts";
 import { comAMorada, type LerMoradaDoResumo } from "./morada.ts";
@@ -142,6 +143,15 @@ async function retomar(
   }
 }
 
+/** A mensagem já saiu: uma falha aqui não a pode repetir, e o pedido por fechar fecha com a cópia seguinte. */
+async function fecharACopia(bd: ClienteSql, tenantId: string, dsarId: string, log?: Logger): Promise<void> {
+  try {
+    await bd.query(SQL_COPIA_ENTREGUE, [tenantId, dsarId]);
+  } catch {
+    log?.warn({ outcome: "copia_por_fechar", tenant_id: tenantId });
+  }
+}
+
 export interface OpcoesDoEnvio {
   /** Toma uma ligação `kamba_app` exclusiva para este envio. */
   readonly tomar: () => Promise<LigacaoDoEnvio>;
@@ -154,6 +164,8 @@ export interface OpcoesDoEnvio {
   readonly nome?: LerNome;
   /** Quem troca a marca da morada (`./morada.ts`, KAM-398). Sem ele, o texto sai como veio. */
   readonly morada?: LerMoradaDoResumo;
+  /** A origem das páginas públicas, para o endereço da cópia dos dados (`./copia.ts`, KAM-576). */
+  readonly origem?: string | null;
   readonly limites?: Limites;
   readonly metricas?: MetricasDaSaida;
   readonly metricasDosModos?: MetricasDosModos;
@@ -184,6 +196,8 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
       let corpo = pedido.corpo;
       if (lerNome !== undefined) corpo = await comONome(corpo, () => lerNome(pedido.tenantId, pedido.contactId));
       if (lerMorada !== undefined) corpo = await comAMorada(corpo, () => lerMorada(pedido.tenantId, pedido.contactId));
+      const copia = await comACopia(corpo, bd, pedido, o.origem ?? null);
+      corpo = copia.corpo;
       const guarda = criarGuarda({
         comTenant: (tenantId, trabalho) => comTenant(ligacao, tenantId, () => trabalho(ligacao)),
         ...(o.esperaPelaConversaMs === undefined ? {} : { esperaPelaConversaMs: o.esperaPelaConversaMs }),
@@ -214,6 +228,7 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         ...(o.ambiente === undefined ? {} : { ambiente: o.ambiente }),
       });
       const resultado = await saida.enviar({ ...pedido, corpo });
+      if (resultado.ok && !resultado.repetido && copia.dsarId !== null) await fecharACopia(bd, pedido.tenantId, copia.dsarId, o.log);
       // KAM-354: a resposta **do bot** que a janela fechada recusa leva o template, uma vez por
       // janela fechada (a chave é a da conversa e do fim da janela), e pelo guarda do bot: em
       // `pausada`, `dono` ou `humano` não sai. Os textos da plataforma e do HND (`doBot: false`)

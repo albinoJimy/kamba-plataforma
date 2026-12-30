@@ -119,6 +119,11 @@ export const ROTAS_DO_PAINEL = [
   "avisos_sms_pedir",
   "avisos_sms_confirmar",
   "avisos_sms_retirar",
+  "email",
+  "email_codigo",
+  "email_pedir",
+  "email_confirmar",
+  "email_retirar",
   // KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
   "comprovativo",
   "conta_bancaria",

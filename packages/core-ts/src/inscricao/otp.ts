@@ -57,6 +57,7 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 import { CodigoOtp } from "../sms/codigo.ts";
+import { SmsError } from "../sms/contrato.ts";
 
 import type {
   Alerta,
@@ -127,7 +128,8 @@ export type Veredicto = (typeof VEREDICTOS)[number];
 export interface OpcoesDeOtp {
   readonly repositorio: RepositorioDeOtp;
   readonly contadores: Contadores;
-  readonly provedor: OtpProvider;
+  /** Só o envio: o código de entrada também vai por email (KAM-580). */
+  readonly provedor: Pick<OtpProvider, "enviar" | "disponivel">;
   /** A chave **actual** do anel do `pepper_onboarding_ident`. */
   readonly chave: Uint8Array;
   readonly relogio?: Relogio;
@@ -184,7 +186,7 @@ export function hmacDoCodigo(chave: Uint8Array, onboardingId: string, codigo: st
 export class Otp {
   readonly #repositorio: RepositorioDeOtp;
   readonly #contadores: Contadores;
-  readonly #provedor: OtpProvider;
+  readonly #provedor: Pick<OtpProvider, "enviar" | "disponivel">;
   readonly #chave: Uint8Array;
   readonly #relogio: Relogio;
   readonly #alerta: Alerta;
@@ -244,7 +246,17 @@ export class Otp {
     return naJanela >= this.enviosPorJanela ? "frequencia" : null;
   }
 
+  /**
+   * Os códigos podem sair? Quem responde o mesmo a um telefone que existe e a um que não existe pergunta-o antes de
+   * procurar: com o envio desligado, «se o número tiver painel, recebe um código» era mentira (KAM-574).
+   */
+  get disponivel(): boolean {
+    return this.#provedor.disponivel ?? true;
+  }
+
   async enviar(onboardingId: string, telefone: Telefone): Promise<ResultadoDeEnvio> {
+    // Antes das quotas: um envio desligado não gasta a vez do telefone nem o orçamento do dia.
+    if (!this.disponivel) throw new SmsError("PROVIDER_DOWN", "desligado");
     const agora = this.#relogio();
     const chaveDoTelefone = CHAVES.envios(telefone.hmac);
 

@@ -1,6 +1,6 @@
 """As metricas de backup do KAM-079.
 
-    TestDeclaracao   os quatro nomes, o tipo e a ajuda sao o que o bloco pede?
+    TestDeclaracao   os nomes, o tipo e a ajuda sao o que o bloco pede?
     TestContador     o desfecho tem dominio fechado e aparece sempre?
     TestGauges       o que acontece quando ainda nao ha medicao?
     TestExposicao    o formato de exposicao e legivel por um raspador?
@@ -15,13 +15,17 @@ from kamba_core.backup import metricas as m
 
 
 class TestDeclaracao(unittest.TestCase):
-    def test_os_quatro_nomes(self) -> None:
+    def test_os_nomes(self) -> None:
         self.assertEqual(
             sorted(m._AJUDA),
             [
+                "backup_completa_idade_segundos",
+                "backup_copia_idade_segundos",
+                "backup_fila_octetos",
                 "backup_restauro_debito_mbps",
                 "backup_restauro_desfecho_total",
                 "backup_restauro_duracao_segundos",
+                "backup_restauro_idade_segundos",
                 "backup_wal_idade_segundos",
             ],
         )

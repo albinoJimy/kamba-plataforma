@@ -402,6 +402,8 @@ export const CANAIS_ACTIVOS: Readonly<Record<CanalDeOtp, boolean>> = {
  */
 export interface OtpProvider {
   readonly canal: CanalDeOtp;
+  /** `false` com o envio desligado por configuração (KAM-574). Em falta, é `true`. */
+  readonly disponivel?: boolean;
   /**
    * Entrega o código, uma vez por `chave`.
    *

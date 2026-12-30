@@ -288,6 +288,10 @@ class Ensaio:
     def _ambiente_do_host(self, com_cifra: bool) -> list[str]:
         variaveis = ["-e", "POSTGRES_PASSWORD",
                      "-e", f"POSTGRES_USER={ADMIN}", "-e", f"POSTGRES_DB={BASE}",
+                     # O repositorio deste ensaio e uma pasta, com o envio dentro do servidor. A producao usa S3 e
+                     # outro contentor desde o KAM-575, que tem o ensaio dele (`infra/backup/ensaio_da_copia.py`).
+                     "-e", "PGBACKREST_REPO1_TYPE=posix", "-e", "PGBACKREST_ARCHIVE_ASYNC=y",
+                     "-e", "PGBACKREST_SPOOL_PATH=/var/spool/pgbackrest",
                      "-e", f"PGBACKREST_REPO1_PATH={REPO_NO_CONTENTOR}",
                      "-e", f"PGBACKREST_PG1_PATH={PGDATA}",
                      "-e", f"PGBACKREST_PG1_USER={ADMIN}",
@@ -298,7 +302,7 @@ class Ensaio:
 
     def opcoes_do_postgres(self, sem: tuple[str, ...] = ()) -> list[str]:
         texto = (self.raiz / "infra" / "backup" / "postgres-arquivo.conf").read_text(encoding="utf-8")
-        return opcoes_do_arquivo(texto, sem=sem)
+        return opcoes_do_arquivo(texto.replace("/etc/kamba/entregar-ao-pgbackrest.sh", "pgbackrest"), sem=sem)
 
     def primario(self, nome: str, repo: str, geracao: bool = False,
                  init: bool = True, esperar: bool = True) -> None:

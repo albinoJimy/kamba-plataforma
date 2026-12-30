@@ -269,6 +269,7 @@ MARCADORES = {
     "KAMBA_DB_NAME": "marcador",
     "KAMBA_SECRET_DB_APP_PASSWORD": "marcador",
     "KAMBA_SECRET_DB_BATCH_PASSWORD": "marcador",
+    "KAMBA_SECRET_DB_COPIA_PASSWORD": "marcador",
     # KAM-247: o `litellm` exige a palavra-passe do papel da base dele. Mesma
     # razao: o `:?` recusa interpolar o compose sem ela.
     "KAMBA_SECRET_DB_LITELLM_PASSWORD": "marcador",

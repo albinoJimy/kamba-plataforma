@@ -88,7 +88,9 @@ class Falso(staging.ClusterMedido):
             return self._ok("" if not achados else json.dumps(achados[0] if len(achados) == 1 else {"items": achados}))
         if args[:2] == ("get", "cronjobs"):
             return self._ok(json.dumps({"items": [
-                {"metadata": {"name": n}, "spec": {"jobTemplate": m}} for n, m in jobs.items()
+                {"metadata": {"name": n}, "spec": {"jobTemplate": m, "schedule": "0 3 * * *",
+                                                   "suspend": n not in self.estado.get("ligados", ())}}
+                for n, m in jobs.items()
             ]}))
         if args[:2] == ("get", "job"):
             self.relogio_falso.agora += 30
@@ -112,7 +114,9 @@ class Falso(staging.ClusterMedido):
                     self._nova_revisao(o["metadata"]["name"], o["image"])
                 if o["kind"] == "ConfigMap":
                     self.estado.setdefault("mapas", {})[o["metadata"]["name"]] = o["data"]
-                if o["kind"] == "CronJob":
+                if o["kind"] == "CronJob" and o.get("ligar"):
+                    self.estado.setdefault("ligados", []).append(o["metadata"]["name"])
+                elif o["kind"] == "CronJob":
                     jobs[o["metadata"]["name"]] = o["jobTemplate"]
             return self._ok("")
         if args[:2] == ("rollout", "undo"):
@@ -137,9 +141,13 @@ class Falso(staging.ClusterMedido):
         if args[:2] == ("patch", "cronjob"):
             if self.falhas.get("patch"):
                 return subprocess.CompletedProcess(args, 1, "", "erro")
-            (troca,) = json.loads(args[args.index("-p") + 1])
-            assert args[args.index("--type") + 1] == "json" and troca["op"] == "replace"
-            jobs[args[2]] = troca["value"]
+            assert args[args.index("--type") + 1] == "json"
+            for troca in json.loads(args[args.index("-p") + 1]):
+                assert troca["op"] == "add"
+                if troca["path"] == "/spec/suspend" and troca["value"]:
+                    self.estado["ligados"].remove(args[2])
+                elif troca["path"] == "/spec/jobTemplate":
+                    jobs[args[2]] = troca["value"]
             return self._ok("")
         if args[:2] == ("delete", "cronjob"):
             jobs.pop(args[2], None)
@@ -304,6 +312,12 @@ class TestDeploy(Ensaio):
         desfecho = self.implantar([deployment("gwy", QUEBRADA), novo], patch=True)
         self.assertEqual(desfecho.estado, "reversao_falhou")
         self.assertIn("reposicao-falhou cronjob/prazo-do-dono", desfecho.registo)
+
+    def test_um_cronjob_que_a_release_liga_volta_a_parar(self):
+        # A `retencao-e-purga` esta parada em producao: ligada por uma release que falhou, apagava as 03:00 (KAM-574).
+        desfecho = self.implantar([deployment("gwy", QUEBRADA), {"kind": "CronJob", "metadata": {"name": "prazo-do-dono"}, "ligar": True}])
+        self.assertEqual(desfecho.estado, "revertido", desfecho.registo)
+        self.assertEqual(self.estado["ligados"], [])
 
     def test_cronjob_novo_sai_na_reversao(self):
         novo = {"kind": "CronJob", "metadata": {"name": "novo"}, "jobTemplate": {"spec": {}}}

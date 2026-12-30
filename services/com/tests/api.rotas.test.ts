@@ -107,7 +107,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/drop-cart", "carrinhos.largar", { contact_id: UUID }],
   ["/internal/customer-details", "clientes.falta", { contact_id: UUID }],
   ["/internal/save-customer-detail", "clientes.guardar", { contact_id: UUID, campo: "nome", resposta: "dado", valor: "Ana" }],
-  ["/internal/delete-customer-details", "clientes.apagar", { contact_id: UUID, so_observacoes: false }],
+  ["/internal/delete-customer-details", "clientes.largarObservacoes", { contact_id: UUID, so_observacoes: true }],
   ["/internal/preparations", "preparacao.listar", {}],
   ["/internal/report-missing-item", "preparacao.registarFalta", { order_id: UUID, linhas: [{ sku: "s", qty: 1 }] }],
   ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],

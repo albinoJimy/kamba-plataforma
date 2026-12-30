@@ -60,8 +60,9 @@ class Falso(aplicar.Cluster):
         #: As chaves que o Secret dos valores tem no cluster: os nomes, e nunca um valor.
         self.chaves = sorted(CLASSIFICACAO.base)
         self.versao = "1"
-        #: O nome do `Ingress` `entrada` (KAM-522).
+        #: O nome publico no Service `entrada` (KAM-581), e o do `Ingress` de antes (KAM-522).
         self.entrada = ""
+        self.entrada_antiga = ""
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -74,8 +75,10 @@ class Falso(aplicar.Cluster):
             job = next(o for o in reversed(self.aplicados) if o["metadata"]["name"] == args[2])
             mau = bool(self.falha) and self.falha in " ".join(job["spec"]["template"]["spec"]["containers"][0]["args"])
             saida = json.dumps({"status": {"failed": 1} if mau else {"succeeded": 1}})
-        elif args[:3] == ("get", "ingress", "entrada"):
+        elif args == aplicar.LER_O_NOME:
             saida = self.entrada
+        elif args == aplicar.LER_O_NOME_ANTIGO:
+            saida = self.entrada_antiga
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
         elif args[:3] == ("get", "configmap", valores.NOMES):
@@ -269,7 +272,7 @@ class TestAplicar(Ensaio):
         self.assertEqual({k.partition("-")[2] for k in mapas["prometheus-ficheiros"]["data"]}, regras | {"prometheus.yml", "entrada.yml"})
 
     def test_a_entrada_publica_escreve_se_na_sonda_e_no_proxy(self):
-        """KAM-522: o nome le-se do `Ingress`, e nao se imprime."""
+        """KAM-522: o nome le-se do cluster, e nao se imprime."""
         def cluster(codigo: int, saida: str):
             return mock.Mock(tentar=mock.Mock(return_value=subprocess.CompletedProcess([], codigo, saida, "")))
 
@@ -300,9 +303,10 @@ class TestAplicar(Ensaio):
             return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
                     for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
 
-        com, sem = Falso(), Falso()
-        com.entrada = "loja.exemplo.test"
+        com, sem, por_passar = Falso(), Falso(), Falso()
+        com.entrada = por_passar.entrada_antiga = "loja.exemplo.test"
         antes, depois = resumos(sem), resumos(com)
+        self.assertEqual(depois, resumos(por_passar), "a instalacao de antes do KAM-581 da o mesmo nome")
         self.assertEqual({n for n in antes if antes[n] != depois[n]}, {"prometheus", "proxy-saida"})
         mapa = next(o for o in com.aplicados if o["metadata"]["name"] == "prometheus-ficheiros" and o["kind"] == "ConfigMap")
         self.assertIn("loja.exemplo.test", "".join(mapa["data"].values()))

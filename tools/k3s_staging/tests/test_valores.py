@@ -48,6 +48,8 @@ KUBECTL_FALSO = textwrap.dedent('''
     elif "secret" in args:
         objecto = dados["objectos"].get("Secret/kamba-staging-valores")
         print(json.dumps(objecto) if objecto else "", end="")
+    elif "service" in args:
+        print(dados.get("entrada_nova", ""), end="")
     elif "ingress" in args:
         print(dados.get("entrada", "exemplo.invalid"), end="")
     elif "exec" in args:
@@ -198,7 +200,7 @@ class TestGuiao(Guiao):
         """Uma leitura do Secret que falhe nao pode passar por «nao ha», senao gerava as senhas outra vez."""
         self.correr()
         antes = self.segredo()
-        for falha in ("get secret", "get ingress", "get configmap kamba-staging-valores-nomes"):
+        for falha in ("get secret", "get service entrada", "get ingress", "get configmap kamba-staging-valores-nomes"):
             with self.subTest(falha):
                 r = self.correr(KAMBA_FALHA=falha)
                 self.assertEqual(r.returncode, 1, r.stderr)
@@ -214,6 +216,17 @@ class TestGuiao(Guiao):
         self.correr()
         r = self.correr(KAMBA_VERSAO_DE_OUTRO="1")
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_o_nome_publico_vem_primeiro_do_service_da_instalacao(self):
+        """KAM-581: a rota saiu do espaco da pilha; o Ingress so conta num servidor por passar."""
+        self.correr()
+        dados = json.loads(self.estado.read_text()) | {"entrada": "", "entrada_nova": "novo.exemplo.invalid"}
+        self.estado.write_text(json.dumps(dados))
+        self.correr()
+        self.assertEqual(self.segredo()["CHATWOOT_FRONTEND_URL"], "https://novo.exemplo.invalid")
+        self.estado.write_text(json.dumps(json.loads(self.estado.read_text()) | {"entrada_nova": "mau.exemplo/x?y"}))
+        self.assertEqual(self.correr().returncode, 1)
+        self.assertEqual(self.segredo()["CHATWOOT_FRONTEND_URL"], "https://novo.exemplo.invalid")
 
     def test_a_entrada_que_hoje_nao_se_le_guarda_a_de_ontem(self):
         self.correr()

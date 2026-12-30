@@ -8,7 +8,8 @@ Le **tres superficies que dizem o mesmo** e falha quando discordam:
 
 E mais duas, para os alertas:
 
-    ops/metricas/catalogo.yaml                            o limite e o credor
+    infra/compose/prometheus/regras/kamba-copia.yml       o limite, a severidade e o runbook
+    infra/compose/docker-compose.prod.yml                 o arquivo como o `postgres` o corre
     docs/runbooks/RB-K08-base-de-dados-e-restauro.md       o gatilho e a severidade
 
 ## PORQUE E QUE SAO CINCO E NAO UMA
@@ -18,7 +19,7 @@ Porque a divergencia entre elas **nao da erro em sitio nenhum hoje**. Um
 todos os portoes deste repositorio: os dois ficheiros sao validos, nenhum
 compilador os le, e o defeito so aparece em producao como um RPO que ninguem
 prometeu. O mesmo vale para o limite do alerta do WAL, que esta escrito em
-**quatro** sitios (aqui, no catalogo de metricas, no stub RB-K08 e no
+**quatro** sitios (aqui, na regra do Prometheus, no stub RB-K08 e no
 `docs/tecnica/09` §9.2).
 
 E a leitura do `tools/lint_contagens` e do `tools/compose_prod`: o erro de
@@ -26,11 +27,8 @@ conteudo aparece **a contar**, nao a ler.
 
 ## O QUE ESTE LINT NAO FAZ
 
-Nao corre `pgbackrest check` nem `pgbackrest info`. Nao ha pgBackRest instalado
-nesta maquina, nao ha `repo1` decidido (D1/KAM-105) e nao ha producao. Correr um
-`check` contra um repositorio inexistente devolveria um erro de ligacao, e
-registar isso como «verificado» era pior do que nao verificar. As duas caixas
-que pedem aqueles dois comandos ficam **vazias**, com o credor.
+Nao corre a copia nem o restauro: quem o faz, contra um destino descartavel, e o
+`infra/backup/ensaio_da_copia.py` (KAM-575).
 
 Nao esta ligado a nenhum portao. O `cli.py` explica porque.
 """
@@ -52,9 +50,9 @@ PGBACKREST = "infra/backup/pgbackrest.conf"
 #: O fragmento do arquivo de WAL.
 ARQUIVO = "infra/backup/postgres-arquivo.conf"
 
-#: O catalogo de metricas do KAM-080, onde os dois alertas ainda vivem como
-#: `regras_por_escrever`.
-CATALOGO = "ops/metricas/catalogo.yaml"
+#: As regras de alerta da copia, e o compose onde o arquivo se liga (KAM-575).
+REGRAS_DA_COPIA = "infra/compose/prometheus/regras/kamba-copia.yml"
+COMPOSE_DE_PROD = "infra/compose/docker-compose.prod.yml"
 
 #: Os runbooks.
 RUNBOOKS = "docs/runbooks"
@@ -164,7 +162,7 @@ class Dados:
     cobertura: dict
     pgbackrest: dict[str, str]
     arquivo: dict[str, str]
-    catalogo: dict
+    regras: list[dict]
     raiz: Path
 
 
@@ -229,19 +227,20 @@ def ler(raiz: Path) -> Dados:
         if chave not in cobertura:
             raise ConfiguracaoInvalida(f"{COBERTURA}: falta `{chave}`")
 
-    caminho_catalogo = raiz / CATALOGO
-    if not caminho_catalogo.is_file():
-        raise ConfiguracaoInvalida(f"{CATALOGO} nao existe")
+    caminho_das_regras = raiz / REGRAS_DA_COPIA
+    if not caminho_das_regras.is_file():
+        raise ConfiguracaoInvalida(f"{REGRAS_DA_COPIA} nao existe")
     try:
-        catalogo = kamba_yaml.load_file(caminho_catalogo)
-    except Exception as erro:  # noqa: BLE001
-        raise ConfiguracaoInvalida(f"{CATALOGO}: {erro}") from erro
+        grupos = kamba_yaml.load_file(caminho_das_regras)["groups"]
+        regras = [r for g in grupos for r in g["rules"]]
+    except Exception as erro:  # noqa: BLE001 - idem
+        raise ConfiguracaoInvalida(f"{REGRAS_DA_COPIA}: {erro}") from erro
 
     return Dados(
         cobertura=cobertura,
         pgbackrest=_ler_conf(raiz / PGBACKREST, PGBACKREST),
         arquivo=_ler_conf(raiz / ARQUIVO, ARQUIVO),
-        catalogo=catalogo if isinstance(catalogo, dict) else {},
+        regras=regras,
         raiz=raiz,
     )
 
@@ -760,7 +759,7 @@ def r_destinos(dados: Dados) -> list[Achado]:
 
 
 def r_alertas(dados: Dados) -> list[Achado]:
-    """Os dois alertas: limite, severidade e runbook, cruzados com o catalogo.
+    """Os dois alertas: limite, severidade e runbook, cruzados com as regras do Prometheus.
 
     E a regra que vale mais, porque e a unica que apanha um defeito que **nenhum
     outro portao deste repositorio ve**: o limite do WAL esta escrito em quatro
@@ -812,58 +811,77 @@ def r_alertas(dados: Dados) -> list[Achado]:
             )
         )
 
-    achados += _cruzar_com_o_catalogo(dados)
+    achados += _cruzar_com_as_regras(dados)
     return achados
 
 
-def _cruzar_com_o_catalogo(dados: Dados) -> list[Achado]:
-    """As duas entradas de `regras_por_escrever` que nomeiam o KAM-079.
+def _cruzar_com_as_regras(dados: Dados) -> list[Achado]:
+    """Os dois alertas estao escritos, com a metrica, a severidade e o runbook daqui (KAM-575).
 
-    O catalogo do KAM-080 escreve, por entrada, o que **falta** e o **credor**.
-    Este ticket muda o que falta: ja ha metrica declarada, e o que falta e um
-    processo que a sirva. Uma entrada que continue a dizer «nao ha metrica de
-    idade do WAL» depois deste ramo e prosa parada, e prosa parada sobre
-    cobertura e pior do que nenhuma.
+    Ate haver processo que servisse as metricas, isto conferia as entradas do que faltava no catalogo. Hoje
+    confere as regras: o limite do WAL na expressao, e a severidade e o runbook nas etiquetas.
     """
     achados: list[Achado] = []
-    regras = dados.catalogo.get("regras_por_escrever")
-    if not isinstance(regras, list):
-        raise ConfiguracaoInvalida(f"{CATALOGO}: sem `regras_por_escrever`")
-
-    nossas = [
-        r
-        for r in regras
-        if isinstance(r, dict) and "KAM-079" in str(r.get("credor", ""))
-    ]
-    if len(nossas) != 2:
-        achados.append(
-            Achado(
-                "alertas-do-ticket-em-falta",
-                CATALOGO,
-                f"{len(nossas)} entrada(s) de `regras_por_escrever` com credor "
-                "KAM-079, e o bloco tem dois alertas (WAL P1 e restauro P2)",
-            )
-        )
-        return achados
-
-    declaradas = {
-        str(dados.cobertura["alerta_do_wal"].get("metrica")),
-        str(dados.cobertura["alerta_do_restauro"].get("metrica")),
-    }
-    for regra in nossas:
-        falta = str(regra.get("falta", ""))
-        if not any(nome in falta for nome in declaradas):
+    for chave in ("alerta_do_wal", "alerta_do_restauro"):
+        alerta = dados.cobertura[chave]
+        metrica = str(alerta.get("metrica"))
+        nossas = [r for r in dados.regras if metrica in str(r.get("expr", ""))]
+        if not nossas:
             achados.append(
-                Achado(
-                    "falta-desactualizada",
-                    CATALOGO,
-                    f"a entrada «{regra.get('alerta')}» diz que falta «{falta}» e "
-                    "nao nomeia nenhuma das metricas que este ramo declara "
-                    f"({', '.join(sorted(declaradas))}). O que falta mudou: nao e "
-                    "a metrica, e o processo que a serve",
-                )
+                Achado("alertas-do-ticket-em-falta", REGRAS_DA_COPIA, f"nenhuma regra le `{metrica}` (`{chave}`)")
             )
+        for regra in nossas:
+            errado = [
+                o_que
+                for o_que, certo in (
+                    ("a severidade", regra.get("labels", {}).get("severity") == alerta.get("severidade")),
+                    ("o runbook", str(alerta.get("runbook")) in str(regra.get("annotations", {}).get("runbook_url"))),
+                    # Uma regra que espera um dia inteiro, ou que conta os restauros que correram bem, le a metrica
+                    # certa e nunca avisa a tempo.
+                    ("a espera", re.fullmatch(r"[0-5]m|[1-5]?[0-9]s", str(regra.get("for", "0s"))) is not None),
+                    ("o desfecho", 'desfecho="ok"' not in str(regra.get("expr"))),
+                    ("o limite", "limite_segundos" not in alerta
+                     or str(regra.get("expr")).split()[-2:] == [">", str(alerta["limite_segundos"])]),
+                )
+                if not certo
+            ]
+            if errado:
+                achados.append(
+                    Achado(
+                        "regra-divergente", REGRAS_DA_COPIA,
+                        f"`{regra.get('alert')}` nao tem {', '.join(errado)} do `{chave}` do `{COBERTURA}`",
+                    )
+                )
     return achados
+
+
+def _bloco_do_postgres(texto: str) -> str:
+    """So o servico `postgres`: a mesma linha noutro servico nao arquiva nada."""
+    bloco = re.search(r"^  postgres:\n(.*?)(?=^  [a-z]|^[a-z]|\Z)", texto, re.M | re.S)
+    if bloco is None:
+        raise ConfiguracaoInvalida(f"{COMPOSE_DE_PROD}: nao ha servico `postgres`")
+    return bloco[1]
+
+
+def r_compose(dados: Dados) -> list[Achado]:
+    """O `postgres` de `prod` arquiva como o `postgres-arquivo.conf` diz (KAM-575)."""
+    texto = _bloco_do_postgres((dados.raiz / COMPOSE_DE_PROD).read_text(encoding="utf-8"))
+    # Sem a pasta, o guiao nao encontra o `ligado` e deita fora todos os segmentos.
+    sem_pasta = [] if re.search(r"^      - [a-z-]+:/arquivo$", texto, re.M) else [
+        Achado("compose-divergente", COMPOSE_DE_PROD, "o `postgres` nao monta a `/arquivo`, para onde entrega os segmentos")
+    ]
+    return sem_pasta + [
+        Achado(
+            "compose-divergente", COMPOSE_DE_PROD,
+            f"o `command:` do `postgres` nao tem `{chave}` como o `{ARQUIVO}`",
+        )
+        for chave, valor in (
+            ("archive_mode", dados.arquivo.get("archive_mode")),
+            ("archive_timeout", str(_segundos(dados.arquivo.get("archive_timeout") or ""))),
+            ("archive_command", (dados.arquivo.get("archive_command") or "").strip("'")),
+        )
+        if f"      - {chave}={valor}\n" not in texto
+    ]
 
 
 def r_segredos_no_inventario(dados: Dados) -> list[Achado]:
@@ -938,6 +956,7 @@ REGRAS = (
     r_segredo_em_claro,
     r_numeros_do_ciclo,
     r_comando_do_arquivo,
+    r_compose,
     r_repo_fora_do_host,
     r_cobertura,
     r_destinos,

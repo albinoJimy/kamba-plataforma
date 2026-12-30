@@ -191,7 +191,7 @@ class TestArquivo(unittest.TestCase):
         self.assertEqual(opcoes[0::2], ["-c"] * len(pares))
         self.assertEqual(pares["archive_mode"], "on")
         self.assertEqual(pares["archive_timeout"], "60s")
-        self.assertEqual(pares["archive_command"], "pgbackrest --stanza=kamba archive-push %p")
+        self.assertEqual(pares["archive_command"], "/etc/kamba/entregar-ao-pgbackrest.sh --stanza=kamba archive-push %p")
         self.assertEqual(set(pares), {"archive_mode", "archive_timeout", "archive_command",
                                       "wal_level", "max_wal_senders", "wal_compression"})
 

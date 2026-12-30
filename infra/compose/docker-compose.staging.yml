@@ -509,6 +509,8 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_CONSUMER: outbound
+      # KAM-576: o endereco da copia dos dados que o cliente pede. Sem ela, diz-se que nao deu.
+      ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para o endereco da copia dos dados}
       # KAM-441: a flag do `worker-canal-entrada`. Quem envia recusa o que a Meta proibiu ao numero.
       KAMBA_AVISOS_DA_META: ligada
       KAMBA_ENV: staging
@@ -800,6 +802,8 @@ services:
       # so em staging, para medir; prod espera por eles e pelo parecer. A mesma flag no `com`,
       # que e quem guarda, e no `onboarding-web`.
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
+      # KAM-576: a copia dos dados que o cliente pede. A mesma no `agr`, no `onboarding-web` e no `onboarding-lote`.
+      KAMBA_COPIA_DOS_DADOS: ligada
       # KAM-395: levantar ou receber em casa, a zona e a morada, com textos *proposta*. Ligada so
       # em staging, para medir. Conta com a `COM_MORADA_DE_ENTREGA` no `com` e no
       # `worker-canal-entrada`; sem zonas activas, a loja continua so a levantar.
@@ -1487,6 +1491,8 @@ services:
       KAMBA_LEMBRETE_DO_CARRINHO: ligada
       # KAM-394: as definicoes dos dados do cliente; a mesma flag do `com`.
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
+      # KAM-576: a copia dos dados que o cliente pede. A mesma no `agr`, no `onboarding-web` e no `onboarding-lote`.
+      KAMBA_COPIA_DOS_DADOS: ligada
       # KAM-398: as definicoes do prazo para pagar; a mesma flag do `com`.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
       # KAM-413: a definicao que desliga as sugestoes; a mesma flag do `agr`.
@@ -1703,6 +1709,20 @@ services:
       # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias apagam-se. Ligada so em staging: apagar nao se
       # desfaz, e em producao so com a ordem do fundador. A loja de ensaio tem o token no ambiente, como no HND.
       KAMBA_PURGA_DO_CHATWOOT: ligada
+      # KAM-576: o pedido de apagamento de um cliente aplica-se aos seis sitios. Ligada so em staging, pela mesma razao.
+      KAMBA_APAGAR_A_PEDIDO: ligada
+      # KAM-576: e a copia deles, que o lote escreve quando o cliente abre o endereco.
+      KAMBA_COPIA_DOS_DADOS: ligada
+      # O registo dos apagamentos, fora do servidor (KAM-576): sem fornecedor (KAM-575) fica vazio, e a
+      # `apagamento_registo_fora` a 0.
+      KAMBA_COPIA_STORAGE_ENDPOINT: ${KAMBA_COPIA_STORAGE_ENDPOINT:-}
+      KAMBA_COPIA_STORAGE_BUCKET: ${KAMBA_COPIA_STORAGE_BUCKET:-}
+      KAMBA_COPIA_STORAGE_REGION: ${KAMBA_COPIA_STORAGE_REGION:-}
+      KAMBA_COPIA_STORAGE_DESTINO_COUNTRY: ${KAMBA_COPIA_STORAGE_DESTINO_COUNTRY:-}
+      KAMBA_COPIA_STORAGE_DESTINO_PROVIDER: ${KAMBA_COPIA_STORAGE_DESTINO_PROVIDER:-}
+      KAMBA_COPIA_STORAGE_DESTINO_APD_REF: ${KAMBA_COPIA_STORAGE_DESTINO_APD_REF:-}
+      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
+      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
       # KAM-530: um registo aprovado chega a loja. Ligada so em staging, para medir. A mensalidade e *proposta*: os
       # 45 000 Kz decididos pelo fundador, a 913 Kz por dolar.
@@ -2002,6 +2022,8 @@ services:
       - "1"
     environment:
       <<: *saida
+      # O valor que ele ja tem por omissao. Escrito, a sonda do cluster e um `httpGet`, e de 3 em 3 s ao arrancar.
+      HOST: 0.0.0.0
       # Chave propria e *budget* baixo em *staging* (doc 09 §6).
       # **Os nomes sao os que o `llm/staging/litellm.config.yaml` **gerado** le**, e
       # nao os do `docker-compose.llm.yml`: aquele ficheiro define

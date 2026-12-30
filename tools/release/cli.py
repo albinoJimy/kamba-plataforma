@@ -13,6 +13,7 @@
         [--sem-objectos-do-cluster]
     python -m release puxar --referencia ghcr.io/<dono>/kamba/release --identidade I [--emissor E]
     python -m release migracoes --base SHA
+    python -m release prod {instalar,repor,estado} --kubeconfig F --contexto C ...   (`prod.py`, KAM-574)
 
 O `puxar` e o *job* do cluster do KAM-328 (`puxar.py`): confere a release assinada e corre
 o `staging` da arvore dela. O `migracoes` e o criterio 7 do KAM-328 (`migracoes.py`): cada
@@ -32,7 +33,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import aprovacao, imagem, lock, migracoes, pipeline, puxar, rolling, smoke, staging, tag
+from . import aprovacao, imagem, lock, migracoes, pipeline, prod, puxar, rolling, smoke, staging, tag
 
 COMPOSE_DE_PRODUCAO = Path("infra") / "compose" / "docker-compose.prod.yml"
 
@@ -183,6 +184,10 @@ def _puxar(args: argparse.Namespace, _raiz: Path) -> int:
     return puxar.puxar(args)
 
 
+def _prod(args: argparse.Namespace, raiz: Path) -> int:
+    return prod.comando(raiz, args)
+
+
 def _migracoes(args: argparse.Namespace, raiz: Path) -> int:
     achados = migracoes.verificar(raiz, args.base)
     for achado in achados:
@@ -243,6 +248,8 @@ def _parser() -> argparse.ArgumentParser:
 
     staging.argumentos(sub.add_parser("staging", help="deploy em staging, com reversao automatica"))
 
+    prod.argumentos(sub.add_parser("prod", help="instala a producao e repoe a versao anterior (KAM-574)"))
+
     s = sub.add_parser("puxar", help="o job do cluster: confere a release assinada e implanta em staging (KAM-328)")
     s.add_argument("--referencia", required=True, help="ghcr.io/<dono>/kamba/release, sem etiqueta nem digest")
     s.add_argument("--identidade", required=True, help="o workflow que assina, como o cosign o le no certificado")
@@ -256,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
 _COMANDOS = {
     "lock": _lock, "imagem": _imagem, "aprovacao": _aprovacao, "pipeline": _pipeline,
     "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag, "staging": _staging,
-    "puxar": _puxar, "migracoes": _migracoes,
+    "puxar": _puxar, "migracoes": _migracoes, "prod": _prod,
 }
 
 

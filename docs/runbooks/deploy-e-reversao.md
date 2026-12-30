@@ -317,7 +317,8 @@ O resto do esqueleto não muda:
    `GITHUB_TOKEN` com `pull-requests: read` baste é **NÃO VERIFICADO**) e um
    `environment` do GitHub com revisores obrigatórios para `prod`;
 6. em `prod`, o *rolling* e a verificação pós-deploy, e o `tag`. **Sem deploy a
-   `prod`** até decisão sua (2026-12-06).
+   `prod`** até decisão sua (2026-12-06). **O comando existe desde o KAM-574**
+   ([`instalar-producao.md`](instalar-producao.md)), e só se ensaiou num cluster descartável.
 
 E três decisões que vêm antes do primeiro passo: o **registo** de contentores
 (ligado à escolha acima), o ***scanner*** de imagens (com licença a registar em
@@ -473,6 +474,7 @@ no separador *Actions*.
 As permissões são só `Role`. Em `kamba-staging`, as do `aplicar`, sem `secrets`.
 Desde o KAM-522 levam também `get` do `Ingress` `entrada`, para a sonda saber o nome público: quem tinha o
 `puxar.yaml` aplicado aplica-o outra vez, uma só vez. Sem isso a instalação corre e a entrada fica sem sonda.
+Desde o KAM-581 o nome lê-se do Service `entrada`, que as permissões de sempre já deixam ler; o do `Ingress` fica até `staging` passar.
 Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 `kube-system/kamba-ambiente` e a `EndpointSlice` `default/kubernetes`. Na prática,
 `pods/exec` mais criar Pods equivale a ler os Secrets do espaço (INDÍCIO).
@@ -515,3 +517,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.9 | Dezembro 2026 | O KAM-446 no §3.1: quando se corre o `segredos` completo, e o que fazer antes de voltar a uma versão que pedia uma chave a mais | Equipa KAMBÁ |
 | 1.10 | Dezembro 2026 | O KAM-560 nos §3.1 e §4.2: a reversão repõe todos os `ConfigMap` que a release mudou, e como se repõem à mão | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |
+| 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |

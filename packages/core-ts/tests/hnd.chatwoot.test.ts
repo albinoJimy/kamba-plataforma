@@ -809,3 +809,53 @@ describe("a purga das conversas paradas (KAM-564)", () => {
     await assert.rejects(montar([], 503).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), ProvedorIndisponivelError);
   });
 });
+
+describe("o apagamento de um só cliente (KAM-576)", () => {
+  /** Um Chatwoot que apaga as conversas numa fila: saem no pedido seguinte. */
+  function montar(o: { conversas?: number; falha?: number } = {}) {
+    const pedidos: Pedido[] = [];
+    let restam = o.conversas ?? 2;
+    let ha = true;
+    const purga = new PurgaDoChatwoot({
+      base: "http://chatwoot.ensaio",
+      buscar: buscarFalso(pedidos, (url) => {
+        const { metodo } = pedidos.at(-1)!;
+        if (metodo === "DELETE") {
+          if (o.falha !== undefined) return { estado: o.falha, corpo: {} };
+          if (url.includes("/conversations/")) restam -= 1;
+          else ha = false;
+          return { estado: 200, corpo: {} };
+        }
+        if (url.includes("/contacts/search")) {
+          // A pesquisa do Chatwoot é um `LIKE`, e traz também quem só tem a chave lá dentro.
+          return { estado: 200, corpo: { payload: [{ id: 8, identifier: "chave-1x" }, ...(ha ? [{ id: 7, identifier: "chave-1" }] : [])] } };
+        }
+        return { estado: 200, corpo: { payload: Array.from({ length: restam }, (_, i) => ({ id: 100 + i })) } };
+      }),
+    });
+    return { purga, pedidos };
+  }
+  const apagados = (pedidos: Pedido[]) => pedidos.filter((p) => p.metodo === "DELETE").map((p) => p.url.split("/accounts/10/")[1]);
+
+  it("primeiro as conversas, e só depois o contacto; `true` quando já não o há", async () => {
+    const { purga, pedidos } = montar();
+    assert.equal(await purga.apagarContacto(10, DO_UTILIZADOR, "chave-1"), false);
+    assert.deepEqual(apagados(pedidos), ["conversations/100", "conversations/101"]);
+    assert.equal(await purga.apagarContacto(10, DO_UTILIZADOR, "chave-1"), true);
+    assert.deepEqual(apagados(pedidos).slice(2), ["contacts/7"]);
+    const ate = pedidos.length;
+    assert.equal(await purga.apagarContacto(10, DO_UTILIZADOR, "chave-1"), true);
+    assert.deepEqual(pedidos.slice(ate).map((p) => p.metodo), ["GET"], "repetir não apaga nada");
+  });
+
+  it("quem só tem a chave parecida não se toca", async () => {
+    const { purga, pedidos } = montar();
+    assert.equal(await purga.apagarContacto(10, DO_UTILIZADOR, "chave"), true);
+    assert.deepEqual(apagados(pedidos), []);
+  });
+
+  it("uma conversa que já não existe não pára, e uma recusa levanta", async () => {
+    assert.equal(await montar({ falha: 404 }).purga.apagarContacto(10, DO_UTILIZADOR, "chave-1"), false);
+    await assert.rejects(montar({ falha: 401 }).purga.apagarContacto(10, DO_BOT, "chave-1"), RespostaInesperadaError);
+  });
+});

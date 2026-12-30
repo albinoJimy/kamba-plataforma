@@ -23,3 +23,9 @@ destinos:
     razao: "O codigo por SMS, pela Kassala (SudoMakes), so para os numeros autorizados de staging"
     ticket: KAM-483
     so_em: staging
+  - fqdn: smtp.gmail.com
+    porta: 465
+    protocolo: smtps
+    razao: "O codigo de entrada por email, directamente pela nossa caixa de correio"
+    ticket: KAM-580
+    so_em: staging

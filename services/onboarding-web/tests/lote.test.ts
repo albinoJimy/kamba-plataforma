@@ -93,13 +93,14 @@ import {
 } from "../src/lote/processo.ts";
 import { EnvSecretProvider, SecretAusenteError } from "@kamba/core-ts/secrets";
 import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
-import { conversasDoAtendimento, MetricaDasConversas, SQL_REGISTAR_A_PURGA } from "../src/lote/conversas.ts";
+import { portasDosApagamentos } from "../src/lote/apagamentos.ts";
+import { conversasDoAtendimento, ESPERA_PELO_CHATWOOT_MS, MetricaDasConversas, REPETICOES_SEM_CHATWOOT, SQL_REGISTAR_A_PURGA } from "../src/lote/conversas.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "../src/lote/retidos.ts";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
-import { SQL_CONTA } from "@kamba/core-ts/hnd";
+import { ProvedorIndisponivelError, SQL_CONTA } from "@kamba/core-ts/hnd";
 import { SQL_REVOGAR_DO_TENANT } from "../src/painel/revogacoes_sql.ts";
 import { TECTO_DO_PAINEL_S } from "../src/painel/sessao.ts";
 import { CanalDaMetaPelaGraph, REVOGACAO_SEM_ADAPTADOR, SQL_TOKENS_DO_WABA } from "@kamba/core-ts/offboarding";
@@ -1444,8 +1445,63 @@ test("KAM-564: uma loja que falha diz-se e não pára a seguinte, e o que já sa
   assert.match(r.log, /sem_token_do_atendimento/);
 });
 
+test("KAM-564: com o Chatwoot sem responder a volta repete-se daí a minutos, com limite, e outra falha espera pela seguinte", async () => {
+  const em = async (falhas: number, erro: Error) => {
+    const query = async (sql: string) => ({
+      rows: sql.includes("handoff_accounts") ? [{ tenant_id: "00000000-0000-4000-8000-00000000000a", account_id: "1", retida: null }] : [],
+    });
+    const esperas: number[] = [];
+    let pedidos = 0;
+    const metrica = new MetricaDasConversas();
+    await metrica.voltaComEspera(
+      {
+        lote: { query, connect: async () => ({ query, release: () => undefined }) } as never,
+        cofre: { get: async () => "token" },
+        chatwoot: { paradas: async () => { if (++pedidos <= falhas) throw erro; return []; }, apagarConversa: async () => false },
+      },
+      semRegisto,
+      async (ms) => esperas.push(ms),
+    );
+    return { pedidos, esperas, emFalta: /lojas_em_falta (\d)$/m.exec(metrica.exposicao())?.[1] };
+  };
+  const embaixo = new ProvedorIndisponivelError("ensaio");
+  assert.deepEqual(await em(0, embaixo), { pedidos: 1, esperas: [], emFalta: "0" });
+  assert.deepEqual(await em(2, embaixo), { pedidos: 3, esperas: [ESPERA_PELO_CHATWOOT_MS, ESPERA_PELO_CHATWOOT_MS], emFalta: "0" });
+  const sempre = await em(Infinity, embaixo);
+  assert.deepEqual([sempre.pedidos, sempre.esperas.length, sempre.emFalta], [REPETICOES_SEM_CHATWOOT + 1, REPETICOES_SEM_CHATWOOT, "1"]);
+  assert.deepEqual(await em(Infinity, new Error("recusada")), { pedidos: 1, esperas: [], emFalta: "1" });
+});
+
 test("KAM-564: uma conversa que a volta de ontem já devia ter levado conta como falta", async () => {
   const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(92.1)] } } });
   assert.deepEqual(r.apagadas, ["a:1"]);
   assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 1$/m);
+});
+
+const CHAVE_DO_CONTACTO = `kek-ensaio:${Buffer.alloc(32, 7).toString("base64")}`;
+const APAGAR_LIGADA = { KAMBA_APAGAR_A_PEDIDO: "ligada", KAMBA_CHATWOOT_URL: "http://chatwoot.ensaio" };
+
+async function portasDoApagar(ambiente: "staging" | "prod", env: Record<string, string>, semIdentidade = false) {
+  const vistos: unknown[] = [];
+  const ver = (l: object) => void vistos.push("error_code" in l ? l.error_code : (l as { outcome?: string }).outcome);
+  const portas = await portasDosApagamentos({
+    lote: {} as never, app: {} as never, identidades: semIdentidade ? null : ({} as never),
+    base: { get: async () => "x" } as never, armazenamento: () => ({ delete: async () => {} }) as never, ambiente,
+    env: { KAMBA_ENV: ambiente, KAMBA_SECRET_KEK_CONTACT_DEK: CHAVE_DO_CONTACTO, ...env }, log: { info: ver, warn: ver, error: ver } as never,
+  });
+  return { portas, vistos };
+}
+
+test("KAM-576: só a palavra «ligada» a liga, e o que falta diz-se pelo nome", async () => {
+  for (const valor of ["", "desligada", "1", "true", "Ligada"]) {
+    assert.deepEqual(await portasDoApagar("staging", { ...APAGAR_LIGADA, KAMBA_APAGAR_A_PEDIDO: valor }), { portas: null, vistos: ["apagamento_desligado"] });
+  }
+  assert.deepEqual((await portasDoApagar("staging", { ...APAGAR_LIGADA, KAMBA_CHATWOOT_URL: "" })).vistos, ["sem_chatwoot"]);
+  assert.deepEqual((await portasDoApagar("staging", APAGAR_LIGADA, true)).vistos, ["sem_identidade"]);
+});
+
+test("KAM-576: em produção não apaga sem o registo de fora; em staging apaga e di-lo", async () => {
+  const semFora = await portasDoApagar("staging", APAGAR_LIGADA);
+  assert.equal(semFora.portas?.fora, null);
+  assert.deepEqual(await portasDoApagar("prod", APAGAR_LIGADA), { portas: null, vistos: ["sem_registo_fora"] });
 });

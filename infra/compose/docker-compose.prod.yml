@@ -1376,6 +1376,9 @@ services:
       # como `kamba_batch`; este processo continua sem essa ligacao. O nome so a
       # rede `app` o resolve. Com a URL, a credencial e obrigatoria no arranque.
       ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
+      # KAM-574: `ligado` ou `desligado`; sem uma das duas nao arranca. Liga-lo e ordem do fundador, e pede tambem o
+      # fornecedor, a chave, a autorizacao da APD e a Kassala em `infra/egress/onboarding-web.yaml`.
+      KAMBA_SMS_ENVIO: desligado
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
     x-segredos:
@@ -1439,7 +1442,7 @@ services:
   # falharam, recalcular as metricas), serve-as em `/metrics`, e e onde o KAM-092
   # liga o `amostrar` e a reconciliacao da saga (KAM-091) vai correr.
   #
-  # **Arranca em `prod`**, ao contrario do `server.ts` deste pacote: corre sobre os
+  # Em `prod` pede a escolha do SMS, como o `server.ts` deste pacote. Corre sobre os
   # adaptadores SQL. Sem as duas cadeias de ligacao, ou com uma de outro papel,
   # sai com codigo 1 antes de abrir a porta.
   #
@@ -1466,6 +1469,8 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: prod
       LOTE_PORT: "3014"
+      # KAM-574: a mesma escolha do `onboarding-web`, sempre nos dois.
+      KAMBA_SMS_ENVIO: desligado
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
@@ -1484,6 +1489,17 @@ services:
       # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias. **Desligada em producao**: apagar nao se desfaz, e
       # so a ordem do fundador a liga. Desligada, a `atendimento_purga_ligada` fica a 0.
       KAMBA_PURGA_DO_CHATWOOT: desligada
+      # KAM-576: o pedido de apagamento de um cliente aplica-se aos seis sitios. **Desligada em producao**: so a ordem do
+      # fundador a liga, junto com a KAMBA_IDENTIFICACAO_DO_CLIENTE, que e quem aceita o pedido.
+      KAMBA_APAGAR_A_PEDIDO: desligada
+      # O registo dos apagamentos, fora do servidor (KAM-576): sem fornecedor (KAM-575) fica vazio, e a
+      # `apagamento_registo_fora` a 0. Em producao, sem ele nao se apaga nada.
+      KAMBA_COPIA_STORAGE_ENDPOINT: ${KAMBA_COPIA_STORAGE_ENDPOINT:-}
+      KAMBA_COPIA_STORAGE_BUCKET: ${KAMBA_COPIA_STORAGE_BUCKET:-}
+      KAMBA_COPIA_STORAGE_REGION: ${KAMBA_COPIA_STORAGE_REGION:-}
+      KAMBA_COPIA_STORAGE_DESTINO_COUNTRY: ${KAMBA_COPIA_STORAGE_DESTINO_COUNTRY:-}
+      KAMBA_COPIA_STORAGE_DESTINO_PROVIDER: ${KAMBA_COPIA_STORAGE_DESTINO_PROVIDER:-}
+      KAMBA_COPIA_STORAGE_DESTINO_APD_REF: ${KAMBA_COPIA_STORAGE_DESTINO_APD_REF:-}
       # KAM-530: um registo aprovado chega a loja. **Desligada em producao**: so a ordem do fundador a liga. Desligada,
       # conta quem espera e da alerta. A mensalidade do plano, em USD, fixa o tecto de IA da loja: sem ela nao se cria.
       KAMBA_PROVISIONAMENTO: desligado
@@ -1549,6 +1565,9 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      # KAM-576: a chave do armazem de fora do servidor. Vazia ate haver fornecedor (KAM-575).
+      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
+      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
     volumes:
@@ -1864,6 +1883,8 @@ services:
       - "1"
     environment:
       <<: *saida
+      # O valor que ele ja tem por omissao. Escrito, a sonda do cluster e um `httpGet`, e de 3 em 3 s ao arrancar.
+      HOST: 0.0.0.0
       # Sem isto o proxy sai para `raw.githubusercontent.com` no arranque, para
       # descarregar o mapa de precos — medido no KAM-030. Aquele FQDN **nao**
       # esta na allowlist do `proxy-saida` e nao vai estar: fecha-se desligando
@@ -2006,6 +2027,14 @@ services:
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
       - max_connections=460
+      # KAM-575: o arquivo continuo, igual ao `infra/backup/postgres-arquivo.conf`. O comando so pousa o
+      # segmento em `/arquivo`, de onde o `copia-base` o leva; sem destino escolhido devolve logo.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=/etc/kamba/entregar-ao-pgbackrest.sh --stanza=kamba archive-push %p
     volumes:
       # O ponto de montagem e `/var/lib/postgresql` e **nao**
       # `/var/lib/postgresql/data`: as imagens do PostgreSQL 18+ guardam os
@@ -2021,6 +2050,8 @@ services:
       # registo-pg` num volume que ainda nao existe da-lhe o dono da imagem do
       # AGR, e o servidor deixa de conseguir escrever nele.
       - postgres-log:/var/log/postgresql
+      - postgres-arquivo:/arquivo
+      - ../backup/entregar-ao-pgbackrest.sh:/etc/kamba/entregar-ao-pgbackrest.sh:ro
       - *lancador
       - type: bind
         source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/postgres.env
@@ -2350,6 +2381,75 @@ services:
       postgres:
         condition: service_healthy
 
+  # KAM-575: tira a base do servidor. Leva os segmentos que o `postgres` pousa em `postgres-arquivo`, faz as
+  # copias e, uma vez por mes, repoe a ultima em `postgres-descartavel` e confere-a. Um contentor a parte: nada
+  # do que falhe aqui para a base. **Sem `KAMBA_COPIA_ENDPOINT` nada sai**, e os alertas dizem que nao ha copia.
+  # Ligar o destino e por o endereco aqui, no `infra/egress/copia-base.yaml` e no `proxy-saida`.
+  copia-base:
+    <<: *endurecido
+    # O dono dos ficheiros da base (uid 999): e ele que os le e que arranca o servidor do ensaio.
+    user: "999:999"
+    build:
+      context: ../..
+      dockerfile: infra/backup/Dockerfile
+    command: ["python", "-m", "kamba_core.backup"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      HOST: 0.0.0.0
+      COPIA_BASE_PORT: "8226"
+      HTTPS_PROXY: http://proxy-saida:3128
+      KAMBA_ENV: prod
+      # Sem `KAMBA_DATA_CLASS`: em `prod` a copia trata tudo como dados reais, e sem a referencia da APD recusa.
+      KAMBA_COPIA_ENDPOINT: ${KAMBA_COPIA_ENDPOINT:-}
+      KAMBA_COPIA_BUCKET: ${KAMBA_COPIA_BUCKET:-}
+      KAMBA_COPIA_REGIAO: ${KAMBA_COPIA_REGIAO:-}
+      KAMBA_COPIA_APD_REF: ${KAMBA_COPIA_APD_REF:-}
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_NAME: ${POSTGRES_DB:-kamba_platform}
+      POSTGRES_USER: ${POSTGRES_USER:?do cofre (KAM-010)}
+    x-segredos:
+      KAMBA_SECRET_DB_COPIA_PASSWORD: ${KAMBA_SECRET_DB_COPIA_PASSWORD:?o cofre entrega a senha do kamba_copia}
+      KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE: ${KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE:-}
+      KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita: ${KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita:-}
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh"]
+    volumes:
+      - postgres-data:/var/lib/postgresql:ro
+      - postgres-arquivo:/arquivo
+      - postgres-descartavel:/descartavel
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/copia-base.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
+    # `data` pela base, `app` pelo `proxy-saida`, `ops` pelo Prometheus.
+    networks:
+      - app
+      - data
+      - ops
+    # Medido no `docs/evidencia/KAM-575.md`: o pico e o servidor do ensaio mensal.
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          { printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 &&
+          head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/8226 |
+          grep -q '^HTTP/1.0 200'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   prometheus:
     # Prometheus 3.7.3 (Apache-2.0). Verificado por execucao a 2026-11-03:
     # `prometheus --version` dentro desta imagem deu `version 3.7.3`.
@@ -2410,6 +2510,7 @@ services:
       # compose.
       - ./prometheus/regras:/etc/prometheus/regras:ro
       - ./prometheus/alvos/entrada.yml:/etc/prometheus/alvos/entrada.yml:ro
+      - ./prometheus/alvos/copia.yml:/etc/prometheus/alvos/copia.yml:ro
       - prometheus-data:/prometheus
     # KAM-522: so para a sonda da entrada publica.
     environment:
@@ -2559,6 +2660,9 @@ volumes:
   postgres-data:
   # KAM-225: o registo do servidor, em `jsonlog`. 24 h de retencao, pela rotacao.
   postgres-log:
+  # KAM-575: os segmentos a espera de sair, e a base que o ensaio mensal repoe e deita fora.
+  postgres-arquivo:
+  postgres-descartavel:
   queue-data:
   seaweedfs-data:
   prometheus-data:
