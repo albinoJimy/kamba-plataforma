@@ -53,7 +53,7 @@ Esquecida uma saída, ou com nomes diferentes nos três serviços, falha o ensai
 }
 ```
 
-- **Marcas:** `{chave}`, `{texto}`, e o número como `{nacional}` (`900000001`), `{internacional}` (`244900000001`) ou `{e164}` (`+244900000001`).
+- **Marcas:** `{chave}`, `{texto}`, e o número como `{nacional}` (os nove algarismos), `{internacional}` (244 e os nove) ou `{e164}` (+244 e os nove).
 - **`formato`:** `json` ou `formulario`.
 - **`resposta.recusado`:** só o que quer dizer, sem dúvida, que o SMS **não saiu**. O resto fica incerto, e só os alertas graves o repetem. Pôr aqui
   um valor a mais pode mandar o mesmo SMS duas vezes. Também aceita `"negativo"`, para um número abaixo de zero.

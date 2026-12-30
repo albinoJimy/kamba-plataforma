@@ -24,9 +24,9 @@ export type Molde = string | number | boolean | readonly Molde[] | { readonly [c
 /** O que se troca no corpo e nos cabeçalhos. Uma marca que não esteja aqui recusa a entrada. */
 export const MARCAS = {
   "{chave}": "a chave do fornecedor",
-  "{nacional}": "900000001",
-  "{internacional}": "244900000001",
-  "{e164}": "+244900000001",
+  "{nacional}": "os nove algarismos do numero",
+  "{internacional}": "244 e os nove algarismos",
+  "{e164}": "+244 e os nove algarismos",
   "{texto}": "o texto do SMS",
 } as const;
 export type Marca = keyof typeof MARCAS;
