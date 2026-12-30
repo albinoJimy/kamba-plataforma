@@ -2288,6 +2288,8 @@ MUTACOES = [
     ("trabalhador: o evento que o arquivo nao tem deixa de ser adiado", EV_TRABALHADOR,
      "          if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
      "", CONSUMO),
+    ("trabalhador: o evento ainda por arquivar volta a esperar os 5 s do adiar", EV_TRABALHADOR,
+     "for (const ms of ESPERAS_PELO_ARQUIVO_MS) {", "for (const ms of [] as number[]) {", CONSUMO),
     # KAM-494: a base ficou sem ligacoes porque cada fila guardava a sua.
     ("trabalhador: o consumidor deixa de ter maximo de ligacoes", EV_TRABALHADOR,
      "paradas.length + maximo - abertas", "paradas.length + 16 - abertas", CONSUMO),
