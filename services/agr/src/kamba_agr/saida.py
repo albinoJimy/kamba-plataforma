@@ -642,6 +642,17 @@ CANAL_DO_TURNO: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 )
 
 
+#: Quantos avisos o gancho deste turno entregou ao dono, no WhatsApp, antes do grafo (KAM-380).
+#:
+#: Posto e reposto pelo `ExecutorDeTurnos`, como o `CANAL_DO_TURNO`. Fica a zero quando o gancho
+#: falha ou passa do prazo, mesmo que os avisos ainda saiam noutro fio: o dono recebe entao tambem
+#: a resposta de recurso, que e o lado seguro. O mesmo num turno que se repete depois de falhar, e
+#: numa segunda saudacao, ja noutro turno: os avisos sairam no primeiro.
+AVISOS_ENTREGUES: contextvars.ContextVar[int] = contextvars.ContextVar(
+    "kamba_agr_avisos_entregues", default=0
+)
+
+
 def canal_por_omissao(_estado: Mapping[str, Any]) -> str:
     """O canal de uma resposta quando ninguem sabe outro: o WhatsApp.
 
@@ -1047,6 +1058,7 @@ __all__ = [
     "AGREGADO",
     "CANAIS",
     "CANAL_PAINEL",
+    "AVISOS_ENTREGUES",
     "CANAL_DO_TURNO",
     "CANAL_WHATSAPP",
     "CLASSE_DA_MEDIA",

@@ -107,7 +107,7 @@ repositório, a 2026-11-09.
 ## 4. Critério de recuperação
 
 - a contenção do §6 do procedimento está feita e cada acção tem linha temporal;
-- se houve rotação, o RB-K07 §4 passa para cada segredo rodado;
+- se houve rotação, o RB-K07 §7 passa para cada segredo rodado;
 - `python db/auditoria.py verificar --tenant "<tenant_id>"` sai **0** para cada
   *tenant* afectado (`não verificado` contra produção);
 - a decisão de notificar está registada, com quem a tomou;

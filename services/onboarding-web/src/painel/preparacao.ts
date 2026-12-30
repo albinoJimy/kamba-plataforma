@@ -17,7 +17,7 @@ import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Deduplicacao, type Guardada } from "./idempotencia.ts";
-import { lerAte } from "./importacao.ts";
+import { lerAte } from "@kamba/core-ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import {
   type AccaoDaEntrega,

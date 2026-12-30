@@ -16,11 +16,11 @@ from . import (
     avisos_guardados, avisos_por_sms,
     canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, trocar, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
     valores.argumentos(s)
+    trocar.argumentos(comandos.add_parser("trocar", help="troca no no um segredo de staging, sem o mostrar (KAM-577)"))
     cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
@@ -91,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
+    jornada.argumentos(f)
+    f = comandos.add_parser("frases", help="as frases que o cliente escreve por palavras dele, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-583)")
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
@@ -158,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
     expirados_juntos.argumentos(e)
+    q = comandos.add_parser("paguei-qual", help="um ja paguei com dois pedidos possiveis pergunta qual em staging, no no: medicao, nao gate (KAM-584)")
+    jornada.argumentos(q)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
@@ -210,6 +215,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
+        if opcoes.comando == "trocar":
+            return trocar.comando(raiz, opcoes)
         if opcoes.comando == "valores-de-prod":
             return cofre.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":
@@ -262,6 +269,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
+        if opcoes.comando == "frases":
+            return frases.comando(raiz, opcoes)
         if opcoes.comando == "menu":
             return menu.comando(raiz, opcoes)
         if opcoes.comando == "templates-da-loja":
@@ -334,6 +343,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_fora_das_24h.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "paguei-qual":
+            return paguei_qual.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
         if opcoes.comando == "apagar-a-pedido":

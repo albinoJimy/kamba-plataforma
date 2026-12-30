@@ -46,7 +46,7 @@ from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, regist
 from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
 from .guardado import ler_o_guardado, por_verificar, resposta_ao_lembrete
-from .leitura import _CORTESIA, e_saudacao, sem_acento_minusculo
+from .leitura import _CORTESIA, e_saudacao, pede_o_menu, sem_acento_minusculo
 from .linhas import carrinho_vivo
 from .perguntas import PERGUNTAS
 from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
@@ -73,8 +73,6 @@ _QUER_PAGAR: Final = re.compile(
     r"^(?:(?:sim|ok|quero|queria|vou|posso|como|eu) )*(?:pagar|(?<=como )pago|(?<=como eu )pago)"
     r"(?: (?:o|a|agora|ja|meu|minha|esse|essa|pedido|encomenda|por favor))*$"
 )
-#: Vale em qualquer turno, como o botao, que fica no ecra.
-_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
 
 _FALHOU: Final = object()
 
@@ -134,7 +132,7 @@ def o_que_a_resposta_escolhe(texto: str, aberta: Aberta | None) -> tuple[Opcao, 
     So o que as regras do KAM-458 nao leem no rotulo: «quero pagar», «sim», «não quero», «menu».
     """
     dito = frase_limpa(texto)
-    if _PEDE_O_MENU.match(dito):
+    if pede_o_menu(texto):
         return (_opcao(OPCAO_VER_O_MENU),)
     opcoes = () if aberta is None else aberta.opcoes
     if not any(o.id == OPCAO_VER_O_MENU for o in opcoes):

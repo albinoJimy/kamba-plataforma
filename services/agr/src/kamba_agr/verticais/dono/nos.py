@@ -60,6 +60,7 @@ from ...tls.erros import (
     VALIDATION_ERROR,
 )
 from ...estado import ENTRADA_SEM_TEXTO
+from ...saida import AVISOS_ENTREGUES
 from ..vendedor.apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -76,6 +77,7 @@ from ..vendedor.envio import (
     validate,
     _primeiro_turno,
 )
+from ..vendedor.menu import so_saudou
 from ..vendedor.passagem import (
     draft_prepare,
     draft_wait,
@@ -902,10 +904,17 @@ def safe_reply(deps: Dependencias):
 
     O fora de ambito e **deste** grafo; os outros (cartao, abuso, pausa, saida
     bloqueada) sao da plataforma e vem da funcao partilhada, como em Servicos.
+
+    **So saudou, e a saudacao soltou os avisos retidos: nao se responde mais nada** (KAM-380,
+    decisao do fundador de 2026-12-22). Os avisos que acabaram de sair sao a resposta, e o `send`
+    nao envia um texto vazio. Um pedido a serio continua a receber a oferta de uma pessoa.
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        resposta = _resposta_estatica(texto_seguro_da_guarda(estado, MSG_FORA_DE_AMBITO))
+        texto = texto_seguro_da_guarda(estado, MSG_FORA_DE_AMBITO)
+        if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):
+            return _resposta_estatica("")
+        resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, resposta["draft"]["texto"])
         return resposta
 

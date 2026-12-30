@@ -1,0 +1,197 @@
+"""O que o cliente diz de um pedido que ja fez, e as despedidas, por regras e sem modelo (KAM-583).
+
+O `quero` das regras do `classify` e uma procura, o `quanto` um preco e a `morada` a da loja. Certo
+antes da compra; depois dela, «quero pagar», «quero devolver» e «quero mudar a morada» falam do
+pedido. Le-se aqui primeiro, e so o que nao deixa duvida: a compra e o artigo nomeado ficam onde
+estavam.
+
+**Nada daqui passa a conversa a um colega**: oferece-o numa pergunta. Fora do assistente os avisos do
+pedido ficam guardados (KAM-475), e quem diz «obrigado» ou «ok» nao pediu isso.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+
+from .leitura import _texto_do_turno, e_saudacao, pediu_cancelamento, sem_acento_minusculo
+
+DESPEDIDA, PAGAR, TAXA, CONTACTO = "despedida", "pagar", "taxa", "contacto"
+POS_VENDA, MUDAR_A_ENTREGA, CORRIGIR_DADOS = "pos_venda", "mudar_a_entrega", "corrigir_dados"
+#: Os que se respondem com um texto fixo, pelo `safe_reply`.
+COM_TEXTO: Final = (DESPEDIDA, POS_VENDA, MUDAR_A_ENTREGA, CORRIGIR_DADOS)
+
+#: A palavra que o modelo devolve -> o assunto. O modelo so escolhe: quem responde e o codigo.
+DO_MODELO: Final = {
+    "despedida": DESPEDIDA,
+    "pagar": PAGAR,
+    "taxa_entrega": TAXA,
+    "pos_venda": POS_VENDA,
+    "mudar_entrega": MUDAR_A_ENTREGA,
+    "corrigir_dados": CORRIGIR_DADOS,
+}
+
+#: Quem quer comprar compra primeiro, fale do que falar.
+_COMPRA: Final = re.compile(r"\b(?:comprar|compro|levar|levo|encomendar|pedir)\b")
+
+#: Agradecer, concordar ou despedir-se, **e mais nada**. O que sobra depois de tirar isto e outra conversa.
+_DESPEDE: Final = re.compile(
+    r"\b(?:(?:muito |muitissimo )?obrigad[oa]s?|obg|obrigadinh[oa]|agradecid[oa]|agradeco|grat[oa]|valeu|"
+    r"tchau|xau|adeus|ate (?:logo|ja|amanha|breve|a proxima|mais(?: logo| tarde)?)|"
+    r"(?:bom|boa|bons|boas) (?:trabalho|dia|tarde|noite|semana|fim de semana|continuacao|festas)|"
+    r"feliz (?:natal|ano novo)|igualmente|"
+    r"ok|okay|okey|esta (?:bem|bom|certo)|ta (?:bem|bom|certo)|tudo (?:bem|bom|certo)|certo|certinho|combinado|"
+    r"perfeito|optimo|otimo|excelente|fixe|entendi|percebi|entendido|percebido|"
+    r"era (?:so|tudo)(?: isso)?|e (?:so|tudo)(?: isso)?|(?:por agora )?mais nada)\b"
+)
+_A_VOLTA: Final = re.compile(
+    r"\b(?:e|pel[oa]|pelos|pela|por|de|da|do|a|o|ai|entao|ja|eu|muito|mesmo|sim|nada|tudo|para|voce|voces|si|"
+    r"ajuda|atencao|atendimento|informacao|resposta|servico|senhor|senhora|mano|mana|amig[oa]|chefe|kota)\b"
+)
+_LETRA: Final = re.compile(r"[a-z0-9]")
+
+_PAGAR: Final = re.compile(
+    r"^\W*(?:(?:ola|bom dia|boa tarde|boa noite|sim|ok|mas|e|entao)\W+)*(?:"
+    r"(?:(?:eu|ja|agora|quero|queria|gostava de|gostaria de|vou|posso|preciso de|preciso|ver|saber|como|onde|quando|e|que|"
+    r"faco|fazer|se|para|nao|consigo|estou a conseguir) )+(?:pagar|pago|paga)"
+    r"|(?:ate quando|quanto tempo|que prazo|qual (?:e )?o prazo|quantas horas)\b[\w ]*\bpag(?:ar|amento)"
+    r"|(?:qual (?:e )?(?:o|a)|quero o|quero a|manda(?:-me)? (?:o|a)|preciso d[oa]|onde esta (?:o|a)) (?:vosso |vossa |seu |sua )?"
+    r"(?:iban|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade)"
+    r"(?: (?:para|de|da loja)(?: \w+){0,2})?"
+    r")(?: (?:o|a|agora|ja|meu|minha|esse|essa|este|esta|pedido|encomenda|por favor|com|tudo|isto|isso|la))*\W*$"
+)
+
+#: O que so uma pessoa da loja resolve. «livro de facturas» e um artigo.
+_DEVOLVE_OU_RECLAMA: Final = re.compile(
+    r"\b(?:devolver|devolvo|devoluc\w+|devolvam|devolvem|reembols\w+|dinheiro de volta|meu dinheiro|"
+    r"reclamar|reclamo|reclamac\w+|queixa|queixar)\b"
+)
+_FACTURA: Final = re.compile(
+    r"\b(?:quero|queria|preciso|precisava|podem?|manda\w*|mande\w*|envi\w+|passa\w*|passe\w*|emit\w+|dao|da-me|falta|recebi|tem|teem)\b"
+    r"[\w ]*?\b(?<!de )(?:fact?uras?|recibo fiscal)\b"
+    r"|\b(?:preciso|precisava|gostava|gostaria) d(?:e|e uma|a|a minha|uma) fact?uras?\b"
+)
+_ARTIGO_DE_PAPEL: Final = re.compile(r"\b(?:livros?|blocos?|papel|impressoras?|maquinas?|modelos?) d?[aeo]?s? ?fact?uras?\b")
+_VEIO_MAL: Final = re.compile(
+    r"\b(?:cheg\w+|veio|vieram|recebi|recebemos|trouxeram|entregaram|mandaram)\b[\w ,]*?"
+    r"\b(?:estragad\w*|partid\w*|rasgad\w*|errad\w*|trocad\w*|avariad\w*|danificad\w*|com defeito|defeituos\w*|"
+    r"incomplet\w*|a menos|outr[oa] (?:artigo|produto|cor|tamanho))\b"
+)
+
+_MUDA: Final = r"(?:mud|troc|alter|corrig|corrij|actualiz|atualiz|rectific|retific)\w*"
+_SITIO: Final = (
+    r"(?:morada|endereco|ponto(?: de levantamento)?|sitio|local(?: (?:de|da) entrega)?|zona|bairro|"
+    r"entrega|levantamento)"
+)
+_MUDA_A_ENTREGA: Final = re.compile(
+    rf"\b{_MUDA}(?: \w+){{0,3}}? {_SITIO}\b"
+    r"|\b(?:minha |a )(?:morada|entrega|zona) (?:esta|ficou|foi|e|mudou|vai)(?: \w+)?(?: (?:errad[oa]|mal|outra|para))?\b"
+    r"|\b(?:enganei-me|errei)(?: \w+){0,2} (?:morada|endereco|zona|bairro|ponto)\b"
+)
+#: «a morada da loja esta errada no mapa», «mudaram de morada?»: a da loja.
+_DA_LOJA: Final = re.compile(r"\b(?:da|d[ae] vossa|vossa) (?:loja|morada)\b|\bmudaram\b")
+
+_DADOS: Final = (
+    r"(?:meus? dados|meu nome|nome|(?:meu |o )?(?:numero|telefone|contacto|email|e-mail|nif)|telemovel)"
+)
+_CORRIGE_DADOS: Final = re.compile(
+    rf"\b(?:{_MUDA}(?: (?:o|os|a|as|no|do))?|mudei de) {_DADOS}\b(?! d[oae]s? (?:pedido|encomenda|conta|cartao))"
+    r"|\bmeu (?:nome|numero|telefone|email|nif) (?:esta|ficou) (?:errado|mal)\b"
+)
+
+#: A pergunta e pela taxa, e nao por um artigo com entrega: entre uma coisa e a outra so ha palavras de ligacao.
+_TAXA: Final = re.compile(
+    r"\b(?:quanto|preco|precos|valor|taxa|taxas|custo|custa|custam|cobram)\b"
+    r"(?: (?:e|custa|custam|fica|ficam|cobram|pago|paga|se|que|me|vao|cobrar|pela|pelas|por|para|a|o|as|os|de|da|das|do|"
+    r"taxa|taxas|preco|valor|custo|fazer|vossa|vossas|cada))* (?:entregas?|entregar|envio|domicilio|transporte|frete)\b"
+)
+_ENTREGAM_EM: Final = re.compile(
+    r"\b(?:(?:fazem|teem|tem|ha|fazer) (?:entregas?|envios?)|entregam)\b"
+    r"(?: (?:ao domicilio|em casa|tambem|aqui|ca|em|no|na|nos|nas|para|ate|ao|a)(?: [\w'-]+){0,3})?\W*$"
+)
+_TEMPO: Final = re.compile(r"\b(?:tempo|horas?|quando|dias?|demora\w*|prazo|hoje|amanha|domingos?|sabados?|feriados?)\b")
+
+_CONTACTO: Final = re.compile(
+    r"\b(?:contactos?|telefones?|numeros?)(?: de telefone)? (?:da|d[ae] vossa) loja\b|\b(?:vosso|vossos) (?:contactos?|telefones?|numeros?)\b"
+)
+
+
+def so_se_despediu(texto: str) -> bool:
+    """Se tudo o que se escreveu e um agradecimento, um «esta bem» ou uma despedida. Emojis contam por nada."""
+    if "?" in texto:
+        return False
+    dito = sem_acento_minusculo(texto)
+    if not _LETRA.search(dito):
+        # So sinais: um «👍» acena, e um «...» nao diz nada.
+        return re.search("[\U0001F44C\U0001F44D\U0001F64F\U0001F64C\U0001F91D\U0001F60A\u2764\u2705]", texto) is not None
+    if not _DESPEDE.search(dito) or e_saudacao(texto):
+        return False
+    return _LETRA.search(_A_VOLTA.sub(" ", _DESPEDE.sub(" ", dito))) is None
+
+
+def agradeceu(texto: str) -> bool:
+    return re.search(r"\b(?:obrig|obg|agrad|grat[oa]\b|valeu)", sem_acento_minusculo(texto)) is not None
+
+
+def assunto(texto: str) -> str | None:
+    """De que fala a mensagem, ou `None` se e das regras de sempre."""
+    dito = " ".join(sem_acento_minusculo(texto).split())
+    if not dito or pediu_cancelamento(texto):
+        return None
+    if _TAXA.search(dito) and not _TEMPO.search(dito):
+        return TAXA
+    if _COMPRA.search(dito):
+        return None
+    if _ENTREGAM_EM.search(dito) and not _TEMPO.search(dito):
+        return TAXA
+    if _PAGAR.match(dito):
+        return PAGAR
+    if (
+        _DEVOLVE_OU_RECLAMA.search(dito)
+        or _VEIO_MAL.search(dito)
+        or (_FACTURA.search(dito) and not _ARTIGO_DE_PAPEL.search(dito))
+    ):
+        return POS_VENDA
+    if _CORRIGE_DADOS.search(dito):
+        return CORRIGIR_DADOS
+    if _MUDA_A_ENTREGA.search(dito) and not _DA_LOJA.search(dito):
+        return MUDAR_A_ENTREGA
+    if _CONTACTO.search(dito):
+        return CONTACTO
+    return DESPEDIDA if so_se_despediu(texto) else None
+
+
+def decidido(estado: Mapping[str, Any]) -> str | None:
+    """O assunto com que o `classify` ficou neste turno, venha das regras ou do modelo."""
+    return (estado.get("escolha_do_turno") or {}).get("assunto")
+
+
+def assunto_do_turno(estado: Mapping[str, Any]) -> str | None:
+    """O `assunto` do que se escreveu neste turno. Num lote, o de cada mensagem, e a despedida so se for tudo."""
+    linhas = [linha for linha in _texto_do_turno(estado).split("\n") if linha.strip()]
+    ditos = [assunto(linha) for linha in linhas]
+    uteis = [d for d in ditos if d != DESPEDIDA]
+    if not uteis:
+        return DESPEDIDA if ditos else None
+    # «bom dia» ao lado de «quero devolver» nao muda de que se fala; «quero 2 camisas» muda.
+    uteis = [d for d, linha in zip(ditos, linhas, strict=True) if d != DESPEDIDA and not e_saudacao(linha)]
+    return uteis[0] if uteis and uteis[0] is not None and len(set(uteis)) == 1 else None
+
+
+__all__ = [
+    "COM_TEXTO",
+    "CONTACTO",
+    "CORRIGIR_DADOS",
+    "DESPEDIDA",
+    "DO_MODELO",
+    "MUDAR_A_ENTREGA",
+    "PAGAR",
+    "POS_VENDA",
+    "TAXA",
+    "agradeceu",
+    "assunto",
+    "assunto_do_turno",
+    "decidido",
+    "so_se_despediu",
+]

@@ -142,10 +142,10 @@ componentes:
       imagem de base nao estao cobertos (ver o cabecalho).
 
   - componente: hono
-    versao: "4.13.13"
+    versao: "4.13.28"
     licenca: MIT
-    data_verificacao: "2026-10-08"
-    fonte: "docs/tecnica/evidencia/E4_Stack_Licencas.md §1 e §2.13 (github.com/honojs/hono; npm)"
+    data_verificacao: "2026-12-29"
+    fonte: "docs/tecnica/evidencia/E4_Stack_Licencas.md §1 e §2.13 (github.com/honojs/hono; npm); a 4.13.28, `license` do registo do npm"
     estado_verificacao: CONFIRMADO
     estado: permitido
     ligacoes:

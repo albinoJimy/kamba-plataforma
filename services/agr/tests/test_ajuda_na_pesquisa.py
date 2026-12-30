@@ -397,8 +397,9 @@ class TestCodigoDeBarras(ComAjuda):
         for frase in (f"o {self.CODIGO} veio rasgado", f"comprei o {self.CODIGO} ontem e chegou estragado"):
             with self.subTest(frase=frase):
                 conversa, modelo = self.com_codigo()
-                self.assertNotEqual(conversa.turno(frase)["intent"], "produto")
-                self.assertEqual(modelo, [frase])
+                # KAM-583: uma queixa le-se por regra, e ja nao vai ao modelo.
+                self.assertEqual(conversa.turno(frase)["intent"], "outro")
+                self.assertEqual(modelo, [])
 
     def test_com_a_flag_desligada_nem_se_repara_nele(self) -> None:
         """Nenhuma leitura muda com ela desligada: o codigo marca-se so com a flag."""

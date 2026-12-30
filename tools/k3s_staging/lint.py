@@ -199,22 +199,24 @@ def moldes(objectos: Objectos) -> dict[str, str]:
 
 def _segredo_como(fontes: list, nome: str, molde: str | None, amb: Ambiente = STAGING) -> bool:
     """O molde do servico, as chaves que ele le e mais nenhuma, e o lancador de `prod`."""
-    if molde is None or len(fontes) not in (2, 3):
+    if molde is None or len(fontes) not in (2, 3, 4):
         return False
     if fontes[0] != ("configMap", {"name": f"{nome}-segredos"}) or fontes[-1] != ("configMap", {"name": "lancador"}):
         return False
     lidas = set(re.findall(rf"read -r (\w+) < {re.escape(valores.PASTA)}/(\w+)", molde))
     if any(a != b for a, b in lidas):
         return False
-    if len(fontes) == 2:
-        return not lidas
-    tipo, segredo = fontes[1]
-    itens = segredo.get("items", [])
-    return (
-        tipo == "secret" and set(segredo) == {"name", "items"} and segredo["name"] == amb.segredo
-        and all(i["path"] == f"valores/{i['key']}" for i in itens)
-        and {i["key"] for i in itens} == {a for a, _ in lidas}
-    )
+    nomes = sorted(a for a, _ in lidas)
+    # KAM-577: a chave anterior de uma troca vem de outro Secret, opcional; as outras nunca o sao.
+    das_trocas = [n for n in nomes if amb.vem_das_trocas(n)]
+
+    def fonte_de(chaves: list[str], segredo: str, **resto: bool) -> list:
+        itens = [{"key": n, "path": f"valores/{n}"} for n in chaves]
+        return [("secret", {"items": itens, "name": segredo, **resto})] if chaves else []
+
+    esperadas = fonte_de([n for n in nomes if n not in das_trocas], amb.segredo) + fonte_de(
+        das_trocas, amb.segredo_das_trocas, optional=True)
+    return [(t, {**s, "items": sorted(s.get("items", []), key=lambda i: i["key"])}) for t, s in fontes[1:-1]] == esperadas
 
 
 def _como_no_compose(

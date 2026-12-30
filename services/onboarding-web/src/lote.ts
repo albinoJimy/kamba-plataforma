@@ -83,6 +83,7 @@ import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
+import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
@@ -331,6 +332,8 @@ async function principal(): Promise<void> {
       void ACTIVACAO_PARADA.ler(lote, log);
       void MODELO_POR_APROVAR.ler(lote, log);
       void MODELOS_PARADOS.ler(lote, log);
+      // KAM-582: os meses seguintes das tabelas partidas, e a partição por omissão.
+      void PARTICOES.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };

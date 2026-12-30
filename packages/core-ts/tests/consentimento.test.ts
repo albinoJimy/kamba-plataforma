@@ -275,7 +275,13 @@ describe("a deteccao do PARAR (criterio 5)", () => {
     assert.doesNotMatch(TEXTO_DA_CONFIRMACAO_DO_PARAR, /como antes/);
     assert.match(TEXTO_DA_CONFIRMACAO_DO_PARAR, /deixa de responder/);
     assert.match(TEXTO_DA_CONFIRMACAO_DO_PARAR, /continuar com o assistente/);
-    assert.equal(VERSAO_DOS_TEXTOS_DO_GATE, "3");
+    assert.equal(VERSAO_DOS_TEXTOS_DO_GATE, "4");
+  });
+
+  it("**quem lê sobre o PARAR fica a saber que ele cala também os avisos dos pedidos** (KAM-585)", () => {
+    for (const texto of [TEXTO_DO_SABER_MAIS, TEXTO_DA_CONFIRMACAO_DO_PARAR]) {
+      assert.match(texto, /(?:incluindo as|os avisos) dos seus pedidos/);
+    }
   });
 
   it("**a palavra dentro de uma frase nao dispara**, e isso e escolha", () => {

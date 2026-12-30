@@ -67,6 +67,7 @@ from .arestas import (
     STALE_CONFIRMATION,
     VEREDICTOS_DE_GUARDA,
 )
+from .assuntos import COM_TEXTO, decidido
 from .cancelamento import diz_qual_cancelar
 from .cancelar_encomenda import larga_a_lista
 from .entrega import ja_respondeu
@@ -243,6 +244,8 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
         _botao_do_turno(estado) == BOTAO_CANCELAR
         # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
         or (intencao == "outro" and _fala_de_cancelar(estado))
+        # KAM-583: uma despedida ou uma devolucao tem resposta propria, e o menu nao a dava.
+        or (intencao == "outro" and decidido(estado) in COM_TEXTO)
         or (estado.get("escolha_do_turno") or {}).get("repetir")
         # KAM-388 e KAM-384: «Outro produto» e «Procurar produto» so perguntam o que se procura.
         or quer_outro_produto(estado)

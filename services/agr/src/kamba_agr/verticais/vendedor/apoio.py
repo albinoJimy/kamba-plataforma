@@ -389,6 +389,10 @@ class Dependencias:
     #: KAM-415. A flag `KAMBA_PESQUISA_POR_DESCRICAO`: «algo para passar a roupa» e uma pesquisa, ainda que
     #: nenhum modelo o diga. O que se acha decide-se no `search_catalog`. Desligada por omissao.
     pesquisa_por_descricao: bool = False
+    #: KAM-587. A flag `KAMBA_ESTADO_DA_CONVERSA`: o modelo le a frase com o ponto da conversa a frente, e o
+    #: que ela pode fazer decide-se no `passos.py`. Conta com a `jornada`, o `tradutor` e as `varias_linhas`,
+    #: que sao quem le a resposta as perguntas que faz. Desligada por omissao.
+    estado_da_conversa: bool = False
     #: KAM-413. A flag `KAMBA_SUGESTOES`: quem junta um artigo ao carrinho ve, uma vez, ate tres produtos
     #: da mesma loja. Conta com a `jornada`, o `tradutor`, que le a resposta escrita, e as `varias_linhas`,
     #: sem as quais um segundo artigo tomava o lugar do primeiro; e com os filtros do KAM-386, como a ajuda.
@@ -405,6 +409,7 @@ class Dependencias:
             object.__setattr__(self, "codigo_do_artigo", False)
         if not (self.jornada and self.tradutor and self.varias_linhas):
             object.__setattr__(self, "sugestoes", False)
+            object.__setattr__(self, "estado_da_conversa", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:

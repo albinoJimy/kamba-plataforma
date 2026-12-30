@@ -62,6 +62,14 @@ export {
   verificarSeparacaoDeAmbientes,
 } from "./separacao.ts";
 export {
+  PASSAGEM_VAZIA,
+  type ResultadoDaPassagem,
+  passarContactosDoDono,
+  passarDadosDoCaso,
+  passarTelefonesDoCaso,
+  somarPassagens,
+} from "./guardados.ts";
+export {
   type DependenciasDaRecifra,
   LOTE_DA_RECIFRA,
   type Recifra,

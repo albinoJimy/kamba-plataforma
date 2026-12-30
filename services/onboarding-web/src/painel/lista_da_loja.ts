@@ -12,6 +12,7 @@
 
 import { randomBytes } from "node:crypto";
 
+import { lerJsonAte } from "@kamba/core-ts";
 import type { Context } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
@@ -166,13 +167,7 @@ export function tratadoresDaLista<
     }
     const chave = c.req.header("idempotency-key") ?? "";
     if (!FORMA_DA_CHAVE.test(chave)) return responder(400, { erro: "idempotency_key" }, renovar);
-    const texto = await c.req.text();
-    let corpo: unknown = null;
-    try {
-      if (Buffer.byteLength(texto, "utf8") <= l.corpoMaximo) corpo = JSON.parse(texto);
-    } catch {
-      // Fica `null`, e recusa-se já a seguir.
-    }
+    const corpo = (await lerJsonAte(c.req.raw, l.corpoMaximo)) ?? null;
     const lido = l.ler(corpo);
     if (typeof lido === "string") return responder(400, recusa(lido), renovar);
 

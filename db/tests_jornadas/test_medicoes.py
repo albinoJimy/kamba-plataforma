@@ -34,7 +34,7 @@ from k3s_staging import encomendas_de_ensaio, jornada, limite, valores
 #: o fim, porque levanta uma suspensao e durante 24 h nenhum pedido da loja expira (KAM-495): os que medem isso falhavam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
-    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
+    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos", "paguei_qual",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
@@ -53,6 +53,7 @@ SO_EM_STAGING = {
     "passagem_com_motivo": "para o Chatwoot",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
+    "frases": "mede o que o modelo real percebe",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
