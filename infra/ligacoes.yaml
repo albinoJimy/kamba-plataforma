@@ -110,6 +110,10 @@ servicos:
     - nome: o lote
       maximo: 1
       porque: uma volta em serie
+  leitura-da-auditoria:
+    - nome: quem le o registo
+      maximo: 1
+      porque: uma pessoa, a mao, um comando de cada vez
   gwy-canais:
     - nome: a rota interna dos canais (KAM-443)
       ficheiro: services/gwy/src/canais_internos.ts
