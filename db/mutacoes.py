@@ -15221,10 +15221,11 @@ MUTACOES = [
      "tests_pagamentos"),
     # ------------------------------ KAM-605 (o dono diz que ja transferiu)
     #
-    # A declaracao nao segura nada, e quem transferiu para na mesma: `quem diz que já transferiu não pára`.
+    # Uma declaracao feita a meio da volta nao se ve, e o aviso ou a paragem saem na mesma. O `continue` da volta nao se muta: com
+    # esta guarda, tira-lo nao muda nada.
     ("ja transferi: a declaracao nao segura a paragem", REGUA_TS,
-     "      if (linha.declarada === true) continue;\n",
-     "",
+     "AND NOT ${HA_DECLARACAO} AND ($3 <> 'paragem'",
+     "AND ($3 <> 'paragem'",
      "tests_lote"),
     # Sem o tecto, uma loja adia sem fim: `test_o_tecto`.
     ("ja transferi: a terceira por encontrar ainda segura", REV_JA_TRANSFERI,
