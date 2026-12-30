@@ -1,0 +1,530 @@
+{"conjunto": 1, "id": "P001", "texto": "liga (+244) 995 031 462 ou 953306714 se eu não atender", "pii": ["(+244) 995 031 462", "953306714"], "tipo": ["TELEFONE", "TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P002", "texto": "bloco A5 quadriculado e caneta bic azul", "pii": [], "tipo": [], "negocio": ["bloco A5", "caneta bic"]}
+{"conjunto": 1, "id": "P003", "texto": "nascido aos 19.06.79 o bilhete tá vencido, serve pra levantar o fogão?", "pii": ["19.06.79"], "tipo": ["NASCIMENTO"], "negocio": ["o fogão"]}
+{"conjunto": 1, "id": "P004", "texto": "comprovativo enviado, 86.400 kz, Silvano Neto Kahango", "pii": ["Silvano Neto Kahango"], "tipo": ["PESSOA"], "negocio": ["86.400 kz"]}
+{"conjunto": 1, "id": "P005", "texto": "o preço é 1.250.000 kz mesmo? ou é 125.000?", "pii": [], "tipo": [], "negocio": ["1.250.000 kz", "125.000"]}
+{"conjunto": 1, "id": "P006", "texto": "deixa com o guarda Venâncio no condomínio Vista Lua, rua 3 casa 27", "pii": ["Venâncio", "condomínio Vista Lua, rua 3 casa 27"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P007", "texto": "iban AO06005500002847193610174 em nome de Félix Catumbela", "pii": ["AO06005500002847193610174", "Félix Catumbela"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P008", "texto": "abre às 8h30 ou às 9h?", "pii": [], "tipo": [], "negocio": ["8h30", "9h"]}
+{"conjunto": 1, "id": "P009", "texto": "tou no prédio amarelo atrás da bomba da Pumangol do Rocha, 2 andar traz as 5 garrafas de óleo", "pii": ["prédio amarelo atrás da bomba da Pumangol do Rocha, 2 andar"], "tipo": ["MORADA"], "negocio": ["5 garrafas de óleo"]}
+{"conjunto": 1, "id": "P010", "texto": "Lubango, bairro Comercial, rua Pinheiro Chagas 41 fazem envio? é 1 máquina de lavar 8kg", "pii": ["Lubango, bairro Comercial, rua Pinheiro Chagas 41"], "tipo": ["MORADA"], "negocio": ["1 máquina de lavar 8kg"]}
+{"conjunto": 1, "id": "P011", "texto": "Lobito, Restinga, edifício Marés, apartamento 4B pode ser sexta", "pii": ["Lobito, Restinga, edifício Marés, apartamento 4B"], "tipo": ["MORADA"], "negocio": ["sexta"]}
+{"conjunto": 1, "id": "P012", "texto": "insta: keila.mua_shop, faço revenda, quero 30 batons", "pii": ["keila.mua_shop"], "tipo": ["REDE"], "negocio": ["30 batons"]}
+{"conjunto": 1, "id": "P013", "texto": "quero 2 kg de feijão e 5 sabões, deixa no apto 12, prédio 38, Nova Vida", "pii": ["apto 12, prédio 38, Nova Vida"], "tipo": ["MORADA"], "negocio": ["2 kg de feijão", "5 sabões"]}
+{"conjunto": 1, "id": "P014", "texto": "pede pra Dona Esperança assinar a entrega", "pii": ["Esperança"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P015", "texto": "O meu filho Wandi vai buscar a mochila azul às 17h", "pii": ["Wandi"], "tipo": ["PESSOA"], "negocio": ["a mochila azul", "17h"]}
+{"conjunto": 1, "id": "P016", "texto": "tou aqui: https://maps.app.goo.gl/k7RtQz2WvLp9xYb3A traz 4 cadeiras", "pii": ["https://maps.app.goo.gl/k7RtQz2WvLp9xYb3A"], "tipo": ["MORADA"], "negocio": ["4 cadeiras"]}
+{"conjunto": 1, "id": "P017", "texto": "moro no Prenda lote 9, 7º andar, porta A, elevador n trabalha rs, é a cómoda", "pii": ["Prenda lote 9, 7º andar, porta A"], "tipo": ["MORADA"], "negocio": ["a cómoda"]}
+{"conjunto": 1, "id": "P018", "texto": "o bloco de post-it 76x76 amarelo a quanto", "pii": [], "tipo": [], "negocio": ["bloco", "76x76"]}
+{"conjunto": 1, "id": "P019", "texto": "chamo me edmilson e quero 3 calças 34", "pii": ["edmilson"], "tipo": ["PESSOA"], "negocio": ["3 calças 34"]}
+{"conjunto": 1, "id": "P020", "texto": "nr do pedido 2026120917 quando chega", "pii": [], "tipo": [], "negocio": ["2026120917"]}
+{"conjunto": 1, "id": "P021", "texto": "Máquina LG F4WV3008S6W 8kg 1400rpm", "pii": [], "tipo": [], "negocio": ["LG F4WV3008S6W", "8kg", "1400rpm"]}
+{"conjunto": 1, "id": "P022", "texto": "Quero ref 923417 na cor bege", "pii": [], "tipo": [], "negocio": ["923417"]}
+{"conjunto": 1, "id": "P023", "texto": "sapato Hugo Boss 44", "pii": [], "tipo": [], "negocio": ["Hugo Boss", "44"]}
+{"conjunto": 1, "id": "P024", "texto": "mesa 120x80x75 cm cabe no elevador?", "pii": [], "tipo": [], "negocio": ["120x80x75 cm"]}
+{"conjunto": 1, "id": "P025", "texto": "cartolina 50x65 pacote de 100", "pii": [], "tipo": [], "negocio": ["50x65", "pacote de 100"]}
+{"conjunto": 1, "id": "P026", "texto": "leite Nido 2,5kg subiu pra 21.300?", "pii": [], "tipo": [], "negocio": ["Nido 2,5kg", "21.300"]}
+{"conjunto": 1, "id": "P027", "texto": "kota Katumbo aqui, meu novo num 998120476 apaga o outro", "pii": ["Katumbo", "998120476"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P028", "texto": "conta BAI 138827401 10 001, já não quero o perfume", "pii": ["138827401 10 001"], "tipo": ["CONTA"], "negocio": ["o perfume"]}
+{"conjunto": 1, "id": "P029", "texto": "Ginga Samuel Pedro", "pii": ["Ginga Samuel Pedro"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P030", "texto": "quero 912 unidades pra revenda, qual preço por cada", "pii": [], "tipo": [], "negocio": ["912 unidades"]}
+{"conjunto": 1, "id": "P031", "texto": "O meu IBAN é 0006.0000.8842.1937.3015.9 devolve os 22 mil", "pii": ["0006.0000.8842.1937.3015.9"], "tipo": ["CONTA"], "negocio": ["22 mil"]}
+{"conjunto": 1, "id": "P032", "texto": "o meu facebook é Tio Manuel Kandjimbo, mandei msg por la sobre o sofá", "pii": ["Tio Manuel Kandjimbo"], "tipo": ["REDE"], "negocio": ["o sofá"]}
+{"conjunto": 1, "id": "P033", "texto": "Ténis Jordan 1 do 39 ao 45", "pii": [], "tipo": [], "negocio": ["Jordan 1", "39 ao 45"]}
+{"conjunto": 1, "id": "P034", "texto": "Pedido #10482 em nome da Arminda Lukoki, falta entregar 1 candeeiro", "pii": ["Arminda Lukoki"], "tipo": ["PESSOA"], "negocio": ["#10482", "1 candeeiro"]}
+{"conjunto": 1, "id": "P035", "texto": "sou a Weza, a prima da Nayole, ela disse q fazem 10% de desconto", "pii": ["Weza", "Nayole"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["10%"]}
+{"conjunto": 1, "id": "P036", "texto": "conta nº 0094437281620 do bfa, reembolso de 15.750 kz", "pii": ["0094437281620"], "tipo": ["CONTA"], "negocio": ["15.750 kz"]}
+{"conjunto": 1, "id": "P037", "texto": "coordenadas 8°54'22\"S 13°11'08\"E, casa castanha", "pii": ["8°54'22\"S 13°11'08\"E"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P038", "texto": "Mochila Paul Frank pra menina 18 litros", "pii": [], "tipo": [], "negocio": ["Paul Frank", "18 litros"]}
+{"conjunto": 1, "id": "P039", "texto": "Dolce & Gabbana light blue tem?", "pii": [], "tipo": [], "negocio": ["Dolce & Gabbana"]}
+{"conjunto": 1, "id": "P040", "texto": "resma 80g 500 folhas qual o preço", "pii": [], "tipo": [], "negocio": ["80g", "500 folhas"]}
+{"conjunto": 1, "id": "P041", "texto": "manda pro Morro Bento, rua da Samba, prédio Atlântico, 5º esq ao cuidado de Hélder, são 3 perfumes", "pii": ["Morro Bento, rua da Samba, prédio Atlântico, 5º esq", "Hélder"], "tipo": ["MORADA", "PESSOA"], "negocio": ["3 perfumes"]}
+{"conjunto": 1, "id": "P042", "texto": "912003445", "pii": ["912003445"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P043", "texto": "Kilamba, bloco X14, prédio 7, 3º andar, apto 32 manda a geleira pra la", "pii": ["Kilamba, bloco X14, prédio 7, 3º andar, apto 32"], "tipo": ["MORADA"], "negocio": ["geleira"]}
+{"conjunto": 1, "id": "P044", "texto": "moto LDA-316-FT é o meu estafeta, entrega lhe as 2 caixas", "pii": ["LDA-316-FT"], "tipo": ["MATRICULA"], "negocio": ["as 2 caixas"]}
+{"conjunto": 1, "id": "P045", "texto": "Fwd: entrega amanha 8h, Camama, rua dos Eucaliptos, lote 56, contacto 991 740 263", "pii": ["Camama, rua dos Eucaliptos, lote 56", "991 740 263"], "tipo": ["MORADA", "TELEFONE"], "negocio": ["8h"]}
+{"conjunto": 1, "id": "P046", "texto": "o Dr. Evaristo Chipenda quer 2 camisas brancas 41 até quinta", "pii": ["Evaristo Chipenda"], "tipo": ["PESSOA"], "negocio": ["2 camisas brancas 41", "quinta"]}
+{"conjunto": 1, "id": "P047", "texto": "mudei d numero agora é 9 2 6 - 5 5 1 - 0 3 8 encomenda KB-7731", "pii": ["9 2 6 - 5 5 1 - 0 3 8"], "tipo": ["TELEFONE"], "negocio": ["KB-7731"]}
+{"conjunto": 1, "id": "P048", "texto": "nif da empresa: 5000 847 219. são 20 cadernos", "pii": ["5000 847 219"], "tipo": ["NIF"], "negocio": ["20 cadernos"]}
+{"conjunto": 1, "id": "P049", "texto": "estante com 5 andares de madeira, altura 1,80m", "pii": [], "tipo": [], "negocio": ["5 andares", "1,80m"]}
+{"conjunto": 1, "id": "P050", "texto": "Entrega na Travessa do Sossego 9, Ingombota e chama por Adalgiza", "pii": ["Travessa do Sossego 9, Ingombota", "Adalgiza"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P051", "texto": "artigo KZ-90214-B ainda ha?", "pii": [], "tipo": [], "negocio": ["KZ-90214-B"]}
+{"conjunto": 1, "id": "P052", "texto": "tou sem net, manda sms pro 917.225.640 c o preço da arca 200L", "pii": ["917.225.640"], "tipo": ["TELEFONE"], "negocio": ["arca 200L"]}
+{"conjunto": 1, "id": "P053", "texto": "o motoqueiro q venha no Benfica, rua do Mercado do Peixe, vivenda 23, pago 32.000 kz na mão", "pii": ["Benfica, rua do Mercado do Peixe, vivenda 23"], "tipo": ["MORADA"], "negocio": ["32.000 kz"]}
+{"conjunto": 1, "id": "P054", "texto": "o Jack & Jones azul XL ta esgotado?", "pii": [], "tipo": [], "negocio": ["Jack & Jones", "XL"]}
+{"conjunto": 1, "id": "P055", "texto": "BI 005612947LA038 pra levantar a encomenda às 15h", "pii": ["005612947LA038"], "tipo": ["DOCUMENTO"], "negocio": ["às 15h"]}
+{"conjunto": 1, "id": "P056", "texto": "Prateleira de 3 andares ref. PR-3344", "pii": [], "tipo": [], "negocio": ["3 andares", "ref. PR-3344"]}
+{"conjunto": 1, "id": "P057", "texto": "troco a camisola 10 pela camisola 7", "pii": [], "tipo": [], "negocio": ["camisola 10", "camisola 7"]}
+{"conjunto": 1, "id": "P058", "texto": "2 dúzias de copos + 1 jarro", "pii": [], "tipo": [], "negocio": ["2 dúzias", "1 jarro"]}
+{"conjunto": 1, "id": "P059", "texto": "minha conta do atlantico 2049 3817 10 001, IBAN mando dps, sao 4.800 kz", "pii": ["2049 3817 10 001"], "tipo": ["CONTA"], "negocio": ["4.800 kz"]}
+{"conjunto": 1, "id": "P060", "texto": "levo 5 se fizeres a 4.500 cada", "pii": [], "tipo": [], "negocio": ["5", "4.500"]}
+{"conjunto": 1, "id": "P061", "texto": "transfiram o reembolso pra AO06 0040 0000 7318 4452 1012 6, são 9.500 kz", "pii": ["AO06 0040 0000 7318 4452 1012 6"], "tipo": ["CONTA"], "negocio": ["9.500 kz"]}
+{"conjunto": 1, "id": "P062", "texto": "Calvin Klein boxers pack de 3 tamanho L", "pii": [], "tipo": [], "negocio": ["Calvin Klein", "pack de 3", "L"]}
+{"conjunto": 1, "id": "P063", "texto": "Vi vossa promo no perfil da @_nayma.tchipa , 2 por 5000", "pii": ["@_nayma.tchipa"], "tipo": ["REDE"], "negocio": ["2 por 5000"]}
+{"conjunto": 1, "id": "P064", "texto": "Hilux branca BG-63-20-CC chega às 9h", "pii": ["BG-63-20-CC"], "tipo": ["MATRICULA"], "negocio": ["às 9h"]}
+{"conjunto": 1, "id": "P065", "texto": "vestido S/M estampado ou 38/40?", "pii": [], "tipo": [], "negocio": ["S/M", "38/40"]}
+{"conjunto": 1, "id": "P066", "texto": "moro perto, na rua atrás do Colégio Estrela Viva, casa de 2 pisos com grade preta", "pii": ["rua atrás do Colégio Estrela Viva, casa de 2 pisos com grade preta"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P067", "texto": "Sou o nsimba, falámos ontem do samsung A15", "pii": ["nsimba"], "tipo": ["PESSOA"], "negocio": ["samsung A15"]}
+{"conjunto": 1, "id": "P068", "texto": "sim confirmo, 3 unidades, preto, telemóvel +244 951-338-620", "pii": ["+244 951-338-620"], "tipo": ["TELEFONE"], "negocio": ["3 unidades", "preto"]}
+{"conjunto": 1, "id": "P069", "texto": "código 5601234567890 é do shampoo, ve o preço", "pii": [], "tipo": [], "negocio": ["5601234567890"]}
+{"conjunto": 1, "id": "P070", "texto": "https://www.google.com/maps?q=-8.9137,13.2046 é esse portão", "pii": ["https://www.google.com/maps?q=-8.9137,13.2046"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P071", "texto": "o meu bilhete é 003984112BA021, a minha irmã leva o dela tbm", "pii": ["003984112BA021"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 1, "id": "P072", "texto": "sou jandira, jandiramp@live.com, quero a base nº 04", "pii": ["jandira", "jandiramp@live.com"], "tipo": ["PESSOA", "EMAIL"], "negocio": ["a base nº 04"]}
+{"conjunto": 1, "id": "P073", "texto": "moro no bairro Palanca, rua F, casa nº 18, a entrega fica 1500?", "pii": ["bairro Palanca, rua F, casa nº 18"], "tipo": ["MORADA"], "negocio": ["1500"]}
+{"conjunto": 1, "id": "P074", "texto": "nove dois quatro nao da, usa este 924-873-105", "pii": ["924-873-105"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P075", "texto": "Aqui Osvaldina, tamanho 38 afinal não serve, quero o 39", "pii": ["Osvaldina"], "tipo": ["PESSOA"], "negocio": ["tamanho 38", "39"]}
+{"conjunto": 1, "id": "P076", "texto": "tv Samsung UN43T5300 faz quanto", "pii": [], "tipo": [], "negocio": ["Samsung UN43T5300"]}
+{"conjunto": 1, "id": "P077", "texto": "Pago com multicaixa express 934 118 902, 13.300 kz certo?", "pii": ["934 118 902"], "tipo": ["TELEFONE"], "negocio": ["13.300 kz"]}
+{"conjunto": 1, "id": "P078", "texto": "o kit casa completa tem 48 peças?", "pii": [], "tipo": [], "negocio": ["casa completa", "48 peças"]}
+{"conjunto": 1, "id": "P079", "texto": "moro no Cazenga, rua dos Comandos, beco 3, casa sem número junto ao tanque de água", "pii": ["Cazenga, rua dos Comandos, beco 3, casa sem número junto ao tanque de água"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P080", "texto": "Anota aí: 9 3 1 2 0 4 7 7 5. O vestido é tamanho M", "pii": ["9 3 1 2 0 4 7 7 5"], "tipo": ["TELEFONE"], "negocio": ["tamanho M"]}
+{"conjunto": 1, "id": "P081", "texto": "fala com a Luzia Tchissola Cambinda, ela é q encomendou 6 pratos", "pii": ["Luzia Tchissola Cambinda"], "tipo": ["PESSOA"], "negocio": ["6 pratos"]}
+{"conjunto": 1, "id": "P082", "texto": "relógio Daniel Wellington 36mm a 57.000", "pii": [], "tipo": [], "negocio": ["Daniel Wellington", "36mm", "57.000"]}
+{"conjunto": 1, "id": "P083", "texto": "auscultador JBL Tune 510BT", "pii": [], "tipo": [], "negocio": ["JBL Tune 510BT"]}
+{"conjunto": 1, "id": "P084", "texto": "verniz Risqué cor Gabriela", "pii": [], "tipo": [], "negocio": ["Risqué", "Gabriela"]}
+{"conjunto": 1, "id": "P085", "texto": "geleira a 244.900 ainda ta?", "pii": [], "tipo": [], "negocio": ["244.900"]}
+{"conjunto": 1, "id": "P086", "texto": "decoração da casa de banho, tem tapete 40x60?", "pii": [], "tipo": [], "negocio": ["casa de banho", "40x60"]}
+{"conjunto": 1, "id": "P087", "texto": "quero bloco de notas pequeno, 10 unidades", "pii": [], "tipo": [], "negocio": ["bloco de notas", "10 unidades"]}
+{"conjunto": 1, "id": "P088", "texto": "escreve pra t.domingas92 @ gmail . com o corrector mete espaço sozinho", "pii": ["t.domingas92 @ gmail . com"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 1, "id": "P089", "texto": "A minha patroa Djamila Fortunato quer 12 toalhas brancas", "pii": ["Djamila Fortunato"], "tipo": ["PESSOA"], "negocio": ["12 toalhas brancas"]}
+{"conjunto": 1, "id": "P090", "texto": "Bento Calunga, 928 640 117, Rangel rua da Vala casa 88. 1 ventoinha", "pii": ["Bento Calunga", "928 640 117", "Rangel rua da Vala casa 88"], "tipo": ["PESSOA", "TELEFONE", "MORADA"], "negocio": ["1 ventoinha"]}
+{"conjunto": 1, "id": "P091", "texto": "Nike Air 42 branco quanto custa", "pii": [], "tipo": [], "negocio": ["Nike Air 42"]}
+{"conjunto": 1, "id": "P092", "texto": "Infinix Hot 40i vem com capa?", "pii": [], "tipo": [], "negocio": ["Infinix Hot 40i"]}
+{"conjunto": 1, "id": "P093", "texto": "Cacuaco, vila sede, casa 71 perto da administração, pago por tpa às 13h", "pii": ["Cacuaco, vila sede, casa 71 perto da administração"], "tipo": ["MORADA"], "negocio": ["às 13h"]}
+{"conjunto": 1, "id": "P094", "texto": "são 12 mil kwanzas ou 12 mil dólares kkk", "pii": [], "tipo": [], "negocio": ["12 mil kwanzas", "12 mil dólares"]}
+{"conjunto": 1, "id": "P095", "texto": "bilhete de identidade nº 007 330 581 HO 046 serve pra garantia da TV LG 50?", "pii": ["007 330 581 HO 046"], "tipo": ["DOCUMENTO"], "negocio": ["TV LG 50"]}
+{"conjunto": 1, "id": "P096", "texto": "Lampada E27 12W pack 4", "pii": [], "tipo": [], "negocio": ["E27 12W", "pack 4"]}
+{"conjunto": 1, "id": "P097", "texto": "Casa e jardim: a secção ainda tem promoção de 20%?", "pii": [], "tipo": [], "negocio": ["Casa", "promoção de 20%"]}
+{"conjunto": 1, "id": "P098", "texto": "liga pro Mingota no +244 933 27 81 04, ele sabe da TV", "pii": ["Mingota", "+244 933 27 81 04"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["TV"]}
+{"conjunto": 1, "id": "P099", "texto": "é no km 14 da estrada de Catete, portão verde ao lado da igreja do Bom Pastor", "pii": ["km 14 da estrada de Catete, portão verde ao lado da igreja do Bom Pastor"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P100", "texto": "vou aí buscar a arca de 300 litros, matrícula LD 15-09-AC", "pii": ["LD 15-09-AC"], "tipo": ["MATRICULA"], "negocio": ["arca de 300 litros"]}
+{"conjunto": 1, "id": "P101", "texto": "Creme Johnson's 500ml", "pii": [], "tipo": [], "negocio": ["Johnson's", "500ml"]}
+{"conjunto": 1, "id": "P102", "texto": "fogão 4 bocas 60x60 marca Midea", "pii": [], "tipo": [], "negocio": ["4 bocas", "60x60", "Midea"]}
+{"conjunto": 1, "id": "P103", "texto": "quilómetro 30, bairro Paz, paragem do embondeiro, casa cor de rosa", "pii": ["quilómetro 30, bairro Paz, paragem do embondeiro, casa cor de rosa"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P104", "texto": "E-mail: compras@papelariandongo.co.ao queremos 40 resmas A4", "pii": ["compras@papelariandongo.co.ao"], "tipo": ["EMAIL"], "negocio": ["40 resmas"]}
+{"conjunto": 1, "id": "P105", "texto": "artigos para casa 20 peças quanto fica o lote", "pii": [], "tipo": [], "negocio": ["artigos para casa", "20 peças"]}
+{"conjunto": 1, "id": "P106", "texto": "no Sequele bloco 6 predio 21 apartamento 104 toca a campainha 2x", "pii": ["Sequele bloco 6 predio 21 apartamento 104"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P107", "texto": "Dona Maria é a marca da fuba, tem 5kg?", "pii": [], "tipo": [], "negocio": ["Dona Maria", "5kg"]}
+{"conjunto": 1, "id": "P108", "texto": "Tecno Spark 20C 8+128 preço", "pii": [], "tipo": [], "negocio": ["Tecno Spark 20C", "8+128"]}
+{"conjunto": 1, "id": "P109", "texto": "Chama a Tchissola no 222017845, extensão da loja balcão 3", "pii": ["Tchissola", "222017845"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["balcão 3"]}
+{"conjunto": 1, "id": "P110", "texto": "o contribuinte é 5401936627 em nome de Horácio Muxito", "pii": ["5401936627", "Horácio Muxito"], "tipo": ["NIF", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P111", "texto": "carregador tipo c 25W da Samsung", "pii": [], "tipo": [], "negocio": ["25W", "Samsung"]}
+{"conjunto": 1, "id": "P112", "texto": "Quem levanta é o senhor Abílio Sapalo, paga os 64.000 kz", "pii": ["Abílio Sapalo"], "tipo": ["PESSOA"], "negocio": ["64.000 kz"]}
+{"conjunto": 1, "id": "P113", "texto": "aqui é o mano Zeca do outro dia, ainda tem os ténis 43?", "pii": ["Zeca"], "tipo": ["PESSOA"], "negocio": ["ténis 43"]}
+{"conjunto": 1, "id": "P114", "texto": "o meu email é marlenedasilva arroba hotmail ponto com", "pii": ["marlenedasilva arroba hotmail ponto com"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 1, "id": "P115", "texto": "Yolanda dos Santos Quissanga, é esse o nome pra factura do microondas", "pii": ["Yolanda dos Santos Quissanga"], "tipo": ["PESSOA"], "negocio": ["microondas"]}
+{"conjunto": 1, "id": "P116", "texto": "localizaçao -8.838512, 13.289447 entrega hoje", "pii": ["-8.838512, 13.289447"], "tipo": ["MORADA"], "negocio": ["hoje"]}
+{"conjunto": 1, "id": "P117", "texto": "915 482 039 fala com o Paizinho ele tem os 25.000 kz", "pii": ["915 482 039", "Paizinho"], "tipo": ["TELEFONE", "PESSOA"], "negocio": ["25.000 kz"]}
+{"conjunto": 1, "id": "P118", "texto": "para a garantia: Rosária Epalanga, bi 006183027HA041, frigorífico Hisense 230L", "pii": ["Rosária Epalanga", "006183027HA041"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": ["frigorífico Hisense 230L"]}
+{"conjunto": 1, "id": "P119", "texto": "Av. Deolinda Rodrigues nº 331 r/c é loja de esquina, leva a impressora HP 2720", "pii": ["Av. Deolinda Rodrigues nº 331 r/c"], "tipo": ["MORADA"], "negocio": ["impressora HP 2720"]}
+{"conjunto": 1, "id": "P120", "texto": "Victoria's Secret body splash 250ml tem quais cheiros", "pii": [], "tipo": [], "negocio": ["Victoria's Secret", "250ml"]}
+{"conjunto": 1, "id": "P121", "texto": "nasci a 14/03/1991, tenho direito ao desconto d aniversário de 15%?", "pii": ["14/03/1991"], "tipo": ["NASCIMENTO"], "negocio": ["15%"]}
+{"conjunto": 1, "id": "P122", "texto": "a black friday é 29 de Novembro?", "pii": [], "tipo": [], "negocio": ["29 de Novembro"]}
+{"conjunto": 1, "id": "P123", "texto": "30% de desconto em tudo ou só na roupa", "pii": [], "tipo": [], "negocio": ["30%"]}
+{"conjunto": 1, "id": "P124", "texto": "Maisena Tio João não, arroz Tio Lucas pacote 1kg", "pii": [], "tipo": [], "negocio": ["Tio João", "Tio Lucas", "1kg"]}
+{"conjunto": 1, "id": "P125", "texto": "A senhora Generosa do bloco C 4º andar porta 12 recebe por mim", "pii": ["Generosa", "bloco C 4º andar porta 12"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P126", "texto": "factura FT 2026/1843 tem erro no valor 33.200", "pii": [], "tipo": [], "negocio": ["FT 2026/1843", "33.200"]}
+{"conjunto": 1, "id": "P127", "texto": "bi 002745908ue019 e nome Celestina Chilala, confirma os 38.900", "pii": ["002745908ue019", "Celestina Chilala"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": ["38.900"]}
+{"conjunto": 1, "id": "P128", "texto": "joao_kapa@yahoo.com.br manda o catalogo pra ai", "pii": ["joao_kapa@yahoo.com.br"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 1, "id": "P129", "texto": "NIF 004718362LA047 se faz favor na factura do tablet", "pii": ["004718362LA047"], "tipo": ["NIF"], "negocio": ["tablet"]}
+{"conjunto": 1, "id": "P130", "texto": "Mete contribuinte 5480.112.375, artigo REF-20418", "pii": ["5480.112.375"], "tipo": ["NIF"], "negocio": ["REF-20418"]}
+{"conjunto": 1, "id": "P131", "texto": "boa tarde liga pra mim no 923 417 086 quero 2 pares do ténis 42", "pii": ["923 417 086"], "tipo": ["TELEFONE"], "negocio": ["2 pares", "42"]}
+{"conjunto": 1, "id": "P132", "texto": "whatsapp da minha irma 00244 944 610 273 ela é q vai pagar os 18.500 kz", "pii": ["00244 944 610 273"], "tipo": ["TELEFONE"], "negocio": ["18.500 kz"]}
+{"conjunto": 1, "id": "P133", "texto": "Redmi Note 13 a 165.000 kz é o último preço?", "pii": [], "tipo": [], "negocio": ["Redmi Note 13", "165.000 kz"]}
+{"conjunto": 1, "id": "P134", "texto": "o cartão de cliente ficou com Pascoal Ndala 01/12/1975, corrige", "pii": ["Pascoal Ndala", "01/12/1975"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": []}
+{"conjunto": 1, "id": "P135", "texto": "faço anos hoje! 22 de Agosto de 1996 kkk qual é a prenda", "pii": ["22 de Agosto de 1996"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 1, "id": "P136", "texto": "cabo USB-C 2 metros 1.999 kz", "pii": [], "tipo": [], "negocio": ["USB-C 2 metros", "1.999 kz"]}
+{"conjunto": 1, "id": "P137", "texto": "Telefone da minha mãe 923.60.41.97 ela não tem whats", "pii": ["923.60.41.97"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P138", "texto": "vivo em benguela, bairro da Fronteira rua 12 casa 6. quanto fica o ferro de engomar?", "pii": ["bairro da Fronteira rua 12 casa 6"], "tipo": ["MORADA"], "negocio": ["ferro de engomar"]}
+{"conjunto": 1, "id": "P139", "texto": "entregar na Rua Comandante Kuenha, casa 47, Maianga às 16h30", "pii": ["Rua Comandante Kuenha, casa 47, Maianga"], "tipo": ["MORADA"], "negocio": ["16h30"]}
+{"conjunto": 1, "id": "P140", "texto": "açúcar 50 kg a 38.000,00 AOA", "pii": [], "tipo": [], "negocio": ["50 kg", "38.000,00 AOA"]}
+{"conjunto": 1, "id": "P141", "texto": "data nasc 07-11-1988, pro cartão de cliente", "pii": ["07-11-1988"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 1, "id": "P142", "texto": "sutiã 36B e 38C", "pii": [], "tipo": [], "negocio": ["36B", "38C"]}
+{"conjunto": 1, "id": "P143", "texto": "sou estrangeiro só tenho passaporte N2147835, dá pra levantar?", "pii": ["N2147835"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 1, "id": "P144", "texto": "face facebook.com/osvaldo.kinanga.52 ve se é esse o modelo", "pii": ["facebook.com/osvaldo.kinanga.52"], "tipo": ["REDE"], "negocio": ["modelo"]}
+{"conjunto": 1, "id": "P145", "texto": "matricula ld2871hb é o meu taxi, deixem entrar", "pii": ["ld2871hb"], "tipo": ["MATRICULA"], "negocio": []}
+{"conjunto": 1, "id": "P146", "texto": "HP DeskJet 2720 gasta tinteiro 305?", "pii": [], "tipo": [], "negocio": ["HP DeskJet 2720", "305"]}
+{"conjunto": 1, "id": "P147", "texto": "tão a 3 por 10.000 as t-shirts?", "pii": [], "tipo": [], "negocio": ["3 por 10.000"]}
+{"conjunto": 1, "id": "P148", "texto": "Makiesse mandou me aqui, diz q o galaxy A24 tá 115.000", "pii": ["Makiesse"], "tipo": ["PESSOA"], "negocio": ["galaxy A24", "115.000"]}
+{"conjunto": 1, "id": "P149", "texto": "paguei do iban AO06.0051.0000.4419.2038.1015.7 às 10h42", "pii": ["AO06.0051.0000.4419.2038.1015.7"], "tipo": ["CONTA"], "negocio": ["10h42"]}
+{"conjunto": 1, "id": "P150", "texto": "o carro q vai levantar o sofá de 3 lugares é um hiace LD-90-14-BD, motorista Quintino", "pii": ["LD-90-14-BD", "Quintino"], "tipo": ["MATRICULA", "PESSOA"], "negocio": ["sofá de 3 lugares"]}
+{"conjunto": 1, "id": "P151", "texto": "Morada: condomínio Jardim das Acácias, casa 112, Talatona. Obrigada", "pii": ["condomínio Jardim das Acácias, casa 112, Talatona"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P152", "texto": "meu numero é +244912558301, me chama qdo chegar", "pii": ["+244912558301"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P153", "texto": "a promoção é de 01/12 a 15/12?", "pii": [], "tipo": [], "negocio": ["01/12 a 15/12"]}
+{"conjunto": 1, "id": "P154", "texto": "ela nasceu em 3 de maio de 2001, chama-se Eunice Vunge", "pii": ["3 de maio de 2001", "Eunice Vunge"], "tipo": ["NASCIMENTO", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P155", "texto": "passaporte P0984412 nome Moussa Keita, 1 telemóvel", "pii": ["P0984412", "Moussa Keita"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": ["1 telemóvel"]}
+{"conjunto": 1, "id": "P156", "texto": "a mala Michael Kors preta tá 89.990 kz?", "pii": [], "tipo": [], "negocio": ["Michael Kors", "89.990 kz"]}
+{"conjunto": 1, "id": "P157", "texto": "factura com NIF 5417283960, valor 145.000 kz", "pii": ["5417283960"], "tipo": ["NIF"], "negocio": ["145.000 kz"]}
+{"conjunto": 1, "id": "P158", "texto": "sandália Beira Rio ref 8224.1057 preta", "pii": [], "tipo": [], "negocio": ["Beira Rio", "ref 8224.1057"]}
+{"conjunto": 1, "id": "P159", "texto": "esse é o insta do meu negócio @kubico_da_lena, sou a Lena", "pii": ["@kubico_da_lena", "Lena"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P160", "texto": "Nome: Isaura Mukinda\nTel: 949302856\nMorada: Viana, Vila Nova, rua 4, casa 15\nPedido: 2 lençóis casal", "pii": ["Isaura Mukinda", "949302856", "Viana, Vila Nova, rua 4, casa 15"], "tipo": ["PESSOA", "TELEFONE", "MORADA"], "negocio": ["2 lençóis casal"]}
+{"conjunto": 1, "id": "P161", "texto": "o nif q pus tava errado, o certo é 5417 660 392, valor 61.200 kz", "pii": ["5417 660 392"], "tipo": ["NIF"], "negocio": ["61.200 kz"]}
+{"conjunto": 1, "id": "P162", "texto": "O fixo do escritório é 226 41 07 93, pedir pela dona Zulmira", "pii": ["226 41 07 93", "Zulmira"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P163", "texto": "batom Ruby Rose cor nº 263", "pii": [], "tipo": [], "negocio": ["Ruby Rose", "nº 263"]}
+{"conjunto": 1, "id": "P164", "texto": "a carrinha é a LD-47-82-GH, abram o portão", "pii": ["LD-47-82-GH"], "tipo": ["MATRICULA"], "negocio": []}
+{"conjunto": 1, "id": "P165", "texto": "bateria 5000mAh ecrã 6,7\" é qual modelo", "pii": [], "tipo": [], "negocio": ["5000mAh", "ecrã 6,7\""]}
+{"conjunto": 1, "id": "P166", "texto": "942 08 13 57 este é o do meu marido, ele levanta o plasma 55 polegadas", "pii": ["942 08 13 57"], "tipo": ["TELEFONE"], "negocio": ["plasma 55 polegadas"]}
+{"conjunto": 1, "id": "P167", "texto": "meu mail é nzinga ponto cardoso arroba outlook ponto pt, total 27.900?", "pii": ["nzinga ponto cardoso arroba outlook ponto pt"], "tipo": ["EMAIL"], "negocio": ["27.900"]}
+{"conjunto": 1, "id": "P168", "texto": "manda no BETOFONSECA@SAPO.AO ou liga 936771240", "pii": ["BETOFONSECA@SAPO.AO", "936771240"], "tipo": ["EMAIL", "TELEFONE"], "negocio": []}
+{"conjunto": 1, "id": "P169", "texto": "iPhone 14 Pro Max 128 ou 256 gb", "pii": [], "tipo": [], "negocio": ["iPhone 14 Pro Max", "128", "256 gb"]}
+{"conjunto": 1, "id": "P170", "texto": "podem ligar pro fixo 222 394 118 depois das 14h", "pii": ["222 394 118"], "tipo": ["TELEFONE"], "negocio": ["14h"]}
+{"conjunto": 1, "id": "P171", "texto": "camisa Pierre Cardin colarinho 41", "pii": [], "tipo": [], "negocio": ["Pierre Cardin", "colarinho 41"]}
+{"conjunto": 1, "id": "P172", "texto": "em nome de Kiaku Mbemba por favor, 2 blusas e 1 saia", "pii": ["Kiaku Mbemba"], "tipo": ["PESSOA"], "negocio": ["2 blusas"]}
+{"conjunto": 1, "id": "P173", "texto": "os saldos vão até 31/01/2027 certo", "pii": [], "tipo": [], "negocio": ["31/01/2027"]}
+{"conjunto": 1, "id": "P174", "texto": "Massa Cuca não existe kkk quero massa 500g qualquer", "pii": [], "tipo": [], "negocio": ["Massa Cuca", "500g"]}
+{"conjunto": 1, "id": "P175", "texto": "923.000 kz o sofá de canto?? muito", "pii": [], "tipo": [], "negocio": ["923.000 kz"]}
+{"conjunto": 1, "id": "P176", "texto": "Boneca Barbie e boneco Max Steel 7.500 cada?", "pii": [], "tipo": [], "negocio": ["Barbie", "Max Steel", "7.500"]}
+{"conjunto": 1, "id": "P177", "texto": "geral.kutunga(arroba)gmail.com pede proposta pra 100 canetas", "pii": ["geral.kutunga(arroba)gmail.com"], "tipo": ["EMAIL"], "negocio": ["100 canetas"]}
+{"conjunto": 1, "id": "P178", "texto": "chinelos Havaianas 37/38", "pii": [], "tipo": [], "negocio": ["Havaianas 37/38"]}
+{"conjunto": 1, "id": "P179", "texto": "manda factura pra kiesse.lopes87@gmail.com pf, foram 3 caixas", "pii": ["kiesse.lopes87@gmail.com"], "tipo": ["EMAIL"], "negocio": ["3 caixas"]}
+{"conjunto": 1, "id": "P180", "texto": "a encomenda nº 000384721 já saiu?", "pii": [], "tipo": [], "negocio": ["nº 000384721"]}
+{"conjunto": 1, "id": "P181", "texto": "lapis Faber-Castell 24 cores", "pii": [], "tipo": [], "negocio": ["Faber-Castell", "24 cores"]}
+{"conjunto": 1, "id": "P182", "texto": "o talão diz total 48.750,00 mas paguei 50.000", "pii": [], "tipo": [], "negocio": ["total 48.750,00", "50.000"]}
+{"conjunto": 1, "id": "P183", "texto": "fico na rua da escola 5 de Abril, terceira casa a direita com muro azul, 2 sacos de arroz", "pii": ["rua da escola 5 de Abril, terceira casa a direita com muro azul"], "tipo": ["MORADA"], "negocio": ["2 sacos de arroz"]}
+{"conjunto": 1, "id": "P184", "texto": "meu nome é Teodora Kapitango, reservei 1 vestido tamanho 40", "pii": ["Teodora Kapitango"], "tipo": ["PESSOA"], "negocio": ["1 vestido", "tamanho 40"]}
+{"conjunto": 1, "id": "P185", "texto": "me segue no insta @bela_kizua.oficial mando la as fotos do vestido verde", "pii": ["@bela_kizua.oficial"], "tipo": ["REDE"], "negocio": ["vestido verde"]}
+{"conjunto": 1, "id": "P186", "texto": "liga antes de vir, 244927704158, o portão é o nº 5 da rua Kimbangu, Sambizanga", "pii": ["244927704158", "nº 5 da rua Kimbangu, Sambizanga"], "tipo": ["TELEFONE", "MORADA"], "negocio": []}
+{"conjunto": 1, "id": "P187", "texto": "entrega Zango 3, quadra C, casa 209 antes das 11h", "pii": ["Zango 3, quadra C, casa 209"], "tipo": ["MORADA"], "negocio": ["11h"]}
+{"conjunto": 1, "id": "P188", "texto": "A15 ou A16, qual compensa por 130 mil", "pii": [], "tipo": [], "negocio": ["A15", "A16", "130 mil"]}
+{"conjunto": 1, "id": "P189", "texto": "lava tudo Sr. Limpo lata grande 2 litros", "pii": [], "tipo": [], "negocio": ["Sr. Limpo", "2 litros"]}
+{"conjunto": 1, "id": "P190", "texto": "Arca Beko de 205 litros voltagem 220-240V", "pii": [], "tipo": [], "negocio": ["Beko", "205 litros", "220-240V"]}
+{"conjunto": 1, "id": "P191", "texto": "tem Galaxy A54 de 256GB?", "pii": [], "tipo": [], "negocio": ["Galaxy A54", "256GB"]}
+{"conjunto": 1, "id": "P192", "texto": "perfume Carolina Herrera 100ml é original?", "pii": [], "tipo": [], "negocio": ["Carolina Herrera", "100ml"]}
+{"conjunto": 1, "id": "P193", "texto": "bom dia, Ngola Mateus aqui, já paguei os 7.250 kz", "pii": ["Ngola Mateus"], "tipo": ["PESSOA"], "negocio": ["7.250 kz"]}
+{"conjunto": 1, "id": "P194", "texto": "o recibo saiu com nome errado, é Tchilombo Hossi e n Chilombo", "pii": ["Tchilombo Hossi"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 1, "id": "P195", "texto": "Air Max 97 41 tem?", "pii": [], "tipo": [], "negocio": ["Air Max 97", "41"]}
+{"conjunto": 1, "id": "P196", "texto": "calça Tommy Hilfiger tamanho 32", "pii": [], "tipo": [], "negocio": ["Tommy Hilfiger", "tamanho 32"]}
+{"conjunto": 1, "id": "P197", "texto": "manda 6 metros de pano Wax ref 22 917 pf", "pii": [], "tipo": [], "negocio": ["6 metros", "Wax ref 22 917"]}
+{"conjunto": 1, "id": "P198", "texto": "manda a proposta das 60 camisolas pra direccao.umbi@colegioluena.ao", "pii": ["direccao.umbi@colegioluena.ao"], "tipo": ["EMAIL"], "negocio": ["60 camisolas"]}
+{"conjunto": 1, "id": "P199", "texto": "arroz 25kg a 19.800, óleo 5L a 11.500 confirma o total", "pii": [], "tipo": [], "negocio": ["arroz 25kg", "19.800", "óleo 5L", "11.500"]}
+{"conjunto": 1, "id": "P200", "texto": "esqueci a mochila aí, tem um BI em nome de Lwena Sachipengo, 008205716MO052", "pii": ["Lwena Sachipengo", "008205716MO052"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q001", "texto": "Lurdes Kaquarta, email lurdeskq@exemplo.com, cartão de 30 mil de oferta", "pii": ["Lurdes Kaquarta", "lurdeskq@exemplo.com"], "tipo": ["PESSOA", "EMAIL"], "negocio": ["30 mil"]}
+{"conjunto": 2, "id": "Q002", "texto": "meu email é kiala_domingos88@gmail.com, quero o catálogo de ferragens", "pii": ["kiala_domingos88@gmail.com"], "tipo": ["EMAIL"], "negocio": ["ferragens"]}
+{"conjunto": 2, "id": "Q003", "texto": "é nzinga ponto mateus arroba gmail ponto com, tudo minúsculo", "pii": ["nzinga ponto mateus arroba gmail ponto com"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 2, "id": "Q004", "texto": "escreve aí paizinho underscore 7 arroba yahoo ponto com ponto br", "pii": ["paizinho underscore 7 arroba yahoo ponto com ponto br"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 2, "id": "Q005", "texto": "farinha Tia Maria ainda ta a 980 kz o kilo?", "pii": [], "tipo": [], "negocio": ["Tia Maria", "980 kz"]}
+{"conjunto": 2, "id": "Q006", "texto": "qual a diferença do A05 pro A05s", "pii": [], "tipo": [], "negocio": ["A05", "A05s"]}
+{"conjunto": 2, "id": "Q007", "texto": "passaporte N1847362, serve pra levantar a encomenda KB-2093?", "pii": ["N1847362"], "tipo": ["DOCUMENTO"], "negocio": ["KB-2093"]}
+{"conjunto": 2, "id": "Q008", "texto": "quero 30 metros de cabo 2,5 mm²", "pii": [], "tipo": [], "negocio": ["30 metros", "2,5 mm²"]}
+{"conjunto": 2, "id": "Q009", "texto": "Kilamba, bloco X14, prédio 9, 3º andar, apto 32, são 2 colchões", "pii": ["Kilamba, bloco X14, prédio 9, 3º andar, apto 32"], "tipo": ["MORADA"], "negocio": ["2 colchões"]}
+{"conjunto": 2, "id": "Q010", "texto": "entrega na Rua 12 casa 47, bairro Palanca, é o fogão de 4 bocas", "pii": ["Rua 12 casa 47, bairro Palanca"], "tipo": ["MORADA"], "negocio": ["fogão de 4 bocas"]}
+{"conjunto": 2, "id": "Q011", "texto": "no instagram sou dj.pretinho_oficial sem arroba", "pii": ["dj.pretinho_oficial"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 2, "id": "Q012", "texto": "Entre as 8h e as 10h30 dá pra levantar o pedido A-7731?", "pii": [], "tipo": [], "negocio": ["8h", "10h30", "A-7731"]}
+{"conjunto": 2, "id": "Q013", "texto": "encomenda da Mariza, Viana, vila de Viana, rua 5, casa 203, pagar 13.750 kz na entrega", "pii": ["Mariza", "Viana, vila de Viana, rua 5, casa 203"], "tipo": ["PESSOA", "MORADA"], "negocio": ["13.750 kz"]}
+{"conjunto": 2, "id": "Q014", "texto": "+244 934 712 009 esse é o whatsapp certo, o outro perdi", "pii": ["+244 934 712 009"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q015", "texto": "bateria 12V 100Ah pra inversor, qual a garantia, 12 meses?", "pii": [], "tipo": [], "negocio": ["12V 100Ah", "12 meses"]}
+{"conjunto": 2, "id": "Q016", "texto": "carta de condução LDA-448291 serve como identificação?", "pii": ["LDA-448291"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q017", "texto": "faço anos a 14 de março, têm desconto de aniversário de 10%?", "pii": ["14 de março"], "tipo": ["NASCIMENTO"], "negocio": ["10%"]}
+{"conjunto": 2, "id": "Q018", "texto": "esse pedido é da minha cunhada Mbiavanga, ela veste XL", "pii": ["Mbiavanga"], "tipo": ["PESSOA"], "negocio": ["XL"]}
+{"conjunto": 2, "id": "Q019", "texto": "o PIN 4 dígitos do cartão presente vem na embalagem?", "pii": [], "tipo": [], "negocio": ["PIN 4 dígitos"]}
+{"conjunto": 2, "id": "Q020", "texto": "meu nmr 9 3 6 5 5 0 8 1 2, escrevi separado pq o teclado ta maluco", "pii": ["9 3 6 5 5 0 8 1 2"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q021", "texto": "data de nascimento 05-11-1986, NIF 002276341ZE047", "pii": ["05-11-1986", "002276341ZE047"], "tipo": ["NASCIMENTO", "NIF"], "negocio": []}
+{"conjunto": 2, "id": "Q022", "texto": "o frete pra Malanje é 7.000 ou 7.500?", "pii": [], "tipo": [], "negocio": ["Malanje", "7.000", "7.500"]}
+{"conjunto": 2, "id": "Q023", "texto": "cinto Calvin Klein 105 cm, 19 mil?", "pii": [], "tipo": [], "negocio": ["Calvin Klein", "105 cm", "19 mil"]}
+{"conjunto": 2, "id": "Q024", "texto": "vai no pin -8.8391, 13.2894, as 4 torneiras são pra hoje", "pii": ["-8.8391, 13.2894"], "tipo": ["MORADA"], "negocio": ["4 torneiras"]}
+{"conjunto": 2, "id": "Q025", "texto": "tá aqui a localização https://maps.app.goo.gl/Zk7Qw2Lp9TxFictic1 traz o frango congelado de 10kg", "pii": ["https://maps.app.goo.gl/Zk7Qw2Lp9TxFictic1"], "tipo": ["MORADA"], "negocio": ["o frango congelado de 10kg"]}
+{"conjunto": 2, "id": "Q026", "texto": "manda pro iban 0006 0000 5518 2047 3016 9 q tá no nome do Fernando Cahunda", "pii": ["0006 0000 5518 2047 3016 9", "Fernando Cahunda"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q027", "texto": "perfume Paco Rabanne 1 Million 100ml por 120 000 akz?", "pii": [], "tipo": [], "negocio": ["Paco Rabanne 1 Million", "100ml", "120 000 akz"]}
+{"conjunto": 2, "id": "Q028", "texto": "o Samsung Galaxy S23 Ultra 256GB ta quanto?", "pii": [], "tipo": [], "negocio": ["Samsung Galaxy S23 Ultra 256GB"]}
+{"conjunto": 2, "id": "Q029", "texto": "Boa tarde, contacto fixo do escritório: 222 338 914. Atendem até às 17h", "pii": ["222 338 914"], "tipo": ["TELEFONE"], "negocio": ["17h"]}
+{"conjunto": 2, "id": "Q030", "texto": "km 14 da estrada de Catete, portão azul logo depois da bomba, dá pra levar 10 sacos de cimento?", "pii": ["km 14 da estrada de Catete, portão azul logo depois da bomba"], "tipo": ["MORADA"], "negocio": ["10 sacos", "cimento"]}
+{"conjunto": 2, "id": "Q031", "texto": "O e-mail da empresa: geral.kuditemo@outlook.pt e o fixo 222 019 773", "pii": ["geral.kuditemo@outlook.pt", "222 019 773"], "tipo": ["EMAIL", "TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q032", "texto": "máquina LG F4WV3008S6W de 8kg tem?", "pii": [], "tipo": [], "negocio": ["LG F4WV3008S6W", "8kg"]}
+{"conjunto": 2, "id": "Q033", "texto": "minha conta no BAI é 07733981510001, titular Rosalina Mucuta", "pii": ["07733981510001", "Rosalina Mucuta"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q034", "texto": "1 000 000 de kz pelas duas geleiras, fechamos?", "pii": [], "tipo": [], "negocio": ["1 000 000", "duas geleiras"]}
+{"conjunto": 2, "id": "Q035", "texto": "parafuso M10x80 caixa de 100, 6 caixas", "pii": [], "tipo": [], "negocio": ["M10x80", "100", "6 caixas"]}
+{"conjunto": 2, "id": "Q036", "texto": "promoção vai de 15/12 a 31/12, certo?", "pii": [], "tipo": [], "negocio": ["15/12 a 31/12"]}
+{"conjunto": 2, "id": "Q037", "texto": "perfume Carolina Herrera de 80ml, original?", "pii": [], "tipo": [], "negocio": ["Carolina Herrera", "80ml"]}
+{"conjunto": 2, "id": "Q038", "texto": "máquina de costura Singer 4423, 189.900 kz", "pii": [], "tipo": [], "negocio": ["Singer 4423", "189.900 kz"]}
+{"conjunto": 2, "id": "Q039", "texto": "o batom é da Mary Kay? qual o tom 317", "pii": [], "tipo": [], "negocio": ["Mary Kay", "317"]}
+{"conjunto": 2, "id": "Q040", "texto": "lote L240917-B, validade 09/2027, é esse?", "pii": [], "tipo": [], "negocio": ["L240917-B", "09/2027"]}
+{"conjunto": 2, "id": "Q041", "texto": "o meu nome é Adilson Tchivinda Capita", "pii": ["Adilson Tchivinda Capita"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q042", "texto": "a factura proforma FP 2026/0914 dá 345.670,50 kz, posso pagar metade?", "pii": [], "tipo": [], "negocio": ["FP 2026/0914", "345.670,50 kz"]}
+{"conjunto": 2, "id": "Q043", "texto": "esse televisor é 55\" ou 50\"? 4K?", "pii": [], "tipo": [], "negocio": ["55\"", "50\""]}
+{"conjunto": 2, "id": "Q044", "texto": "a empresa tem o nif 5000 412 776, são 3 ar condicionados 12000 BTU", "pii": ["5000 412 776"], "tipo": ["NIF"], "negocio": ["3 ar condicionados 12000 BTU"]}
+{"conjunto": 2, "id": "Q045", "texto": "2x camisola M, 1x L, total 27.000?", "pii": [], "tipo": [], "negocio": ["2x", "M", "1x", "L", "27.000"]}
+{"conjunto": 2, "id": "Q046", "texto": "liga 958771326 depois das 14h30 pra falar do tamanho 42", "pii": ["958771326"], "tipo": ["TELEFONE"], "negocio": ["14h30", "tamanho 42"]}
+{"conjunto": 2, "id": "Q047", "texto": "liga pro 912-305-884 q é o do meu marido, ele recebe as 2 caixas", "pii": ["912-305-884"], "tipo": ["TELEFONE"], "negocio": ["2 caixas"]}
+{"conjunto": 2, "id": "Q048", "texto": "é o nove dois quatro, trezentos e onze, seiscentos e dois, guarda aí", "pii": ["nove dois quatro, trezentos e onze, seiscentos e dois"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q049", "texto": "923 mil por uma arca? ta puxado", "pii": [], "tipo": [], "negocio": ["923 mil"]}
+{"conjunto": 2, "id": "Q050", "texto": "ténis Michael Jordan retro 44, tem?", "pii": [], "tipo": [], "negocio": ["Michael Jordan", "44"]}
+{"conjunto": 2, "id": "Q051", "texto": "bi nº 006218745LA041, é preciso mais alguma coisa pra comprar a prestações?", "pii": ["006218745LA041"], "tipo": ["DOCUMENTO"], "negocio": ["prestações"]}
+{"conjunto": 2, "id": "Q052", "texto": "Bilhete de identidade 00 754 1209 HA 033, quem levanta é o Celestino Epalanga", "pii": ["00 754 1209 HA 033", "Celestino Epalanga"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q053", "texto": "o motoboy zequinha ficou com o meu troco de 1500 kz", "pii": ["zequinha"], "tipo": ["PESSOA"], "negocio": ["1500 kz"]}
+{"conjunto": 2, "id": "Q054", "texto": "nif: 5402-118-653 e a factura vai em nome de Fragoso Lukamba", "pii": ["5402-118-653", "Fragoso Lukamba"], "tipo": ["NIF", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q055", "texto": "Nome Wilson Baptista Zau. BI 001884306CC052. Tel 948 226 017. Levo o TV de 32", "pii": ["Wilson Baptista Zau", "001884306CC052", "948 226 017"], "tipo": ["PESSOA", "DOCUMENTO", "TELEFONE"], "negocio": ["o TV de 32"]}
+{"conjunto": 2, "id": "Q056", "texto": "vou aí de mota, chapa BG 22-71 FM, levo as 2 latas de verniz", "pii": ["BG 22-71 FM"], "tipo": ["MATRICULA"], "negocio": ["2 latas de verniz"]}
+{"conjunto": 2, "id": "Q057", "texto": "têm calças Levi's 501 tamanho W32 L34?", "pii": [], "tipo": [], "negocio": ["Levi's 501", "W32 L34"]}
+{"conjunto": 2, "id": "Q058", "texto": "creme Johnson's Baby de 500 ml, 3 unidades", "pii": [], "tipo": [], "negocio": ["Johnson's Baby", "500 ml", "3 unidades"]}
+{"conjunto": 2, "id": "Q059", "texto": "Redmi Note 13 Pro 5G, 8/256, quanto a pronto?", "pii": [], "tipo": [], "negocio": ["Redmi Note 13 Pro 5G", "8/256"]}
+{"conjunto": 2, "id": "Q060", "texto": "bloco de 20 ta a quanto o milheiro", "pii": [], "tipo": [], "negocio": ["bloco de 20"]}
+{"conjunto": 2, "id": "Q061", "texto": "põe em nome de ndalu sebastião, levanto às 16h", "pii": ["ndalu sebastião"], "tipo": ["PESSOA"], "negocio": ["16h"]}
+{"conjunto": 2, "id": "Q062", "texto": "mano Osvaldo Ngola me indicou a vossa loja, têm parafusos M8?", "pii": ["Osvaldo Ngola"], "tipo": ["PESSOA"], "negocio": ["parafusos M8"]}
+{"conjunto": 2, "id": "Q063", "texto": "zango 3, quadra B, casa 1027 perto do campo. chega hoje?", "pii": ["zango 3, quadra B, casa 1027"], "tipo": ["MORADA"], "negocio": ["hoje"]}
+{"conjunto": 2, "id": "Q064", "texto": "tou no projecto nova vida, rua 61, edifício 204, ap 5, tragam o REF-4471", "pii": ["projecto nova vida, rua 61, edifício 204, ap 5"], "tipo": ["MORADA"], "negocio": ["REF-4471"]}
+{"conjunto": 2, "id": "Q065", "texto": "conta do BFA 114 507 882 30 001, é pra devolver os 9 mil", "pii": ["114 507 882 30 001"], "tipo": ["CONTA"], "negocio": ["9 mil"]}
+{"conjunto": 2, "id": "Q066", "texto": "nasci em 23/07/1991, é preciso pra o cartão de cliente né", "pii": ["23/07/1991"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q067", "texto": "sr. Hermenegildo Quissanga vai pagar os 250 mil em dinheiro", "pii": ["Hermenegildo Quissanga"], "tipo": ["PESSOA"], "negocio": ["250 mil"]}
+{"conjunto": 2, "id": "Q068", "texto": "manda pro tchissola.w arroba hotmail.com o recibo dos 18 500 kz", "pii": ["tchissola.w arroba hotmail.com"], "tipo": ["EMAIL"], "negocio": ["18 500 kz"]}
+{"conjunto": 2, "id": "Q069", "texto": "o meu face é Mingota Do Prenda, manda lá as fotos", "pii": ["Mingota Do Prenda"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 2, "id": "Q070", "texto": "chuveiro eléctrico 5500W 220V, tem?", "pii": [], "tipo": [], "negocio": ["5500W", "220V"]}
+{"conjunto": 2, "id": "Q071", "texto": "nº de conta 0217.6634.10.001, reembolso da capa", "pii": ["0217.6634.10.001"], "tipo": ["CONTA"], "negocio": ["capa"]}
+{"conjunto": 2, "id": "Q072", "texto": "o meu número é 923 418 706, liga quando chegar a geleira", "pii": ["923 418 706"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q073", "texto": "cédula do miúdo é 118/2017 se precisarem pro kit escolar", "pii": ["118/2017"], "tipo": ["DOCUMENTO"], "negocio": ["kit escolar"]}
+{"conjunto": 2, "id": "Q074", "texto": "o vestido modelo Luena tem no 38?", "pii": [], "tipo": [], "negocio": ["modelo Luena", "38"]}
+{"conjunto": 2, "id": "Q075", "texto": "Euclides... é assim q me chamo, falei contigo ontem sobre o Galaxy A15", "pii": ["Euclides"], "tipo": ["PESSOA"], "negocio": ["Galaxy A15"]}
+{"conjunto": 2, "id": "Q076", "texto": "o rapaz q entregou disse q se chama délcio panzo, trouxe tamanho 38 e eu pedi 40", "pii": ["délcio panzo"], "tipo": ["PESSOA"], "negocio": ["tamanho 38", "40"]}
+{"conjunto": 2, "id": "Q077", "texto": "lâmpada E27 de 9W, luz fria, caixa de 10", "pii": [], "tipo": [], "negocio": ["E27", "9W", "10"]}
+{"conjunto": 2, "id": "Q078", "texto": "caderno Ana Frozen A4 quadriculado, 8", "pii": [], "tipo": [], "negocio": ["Ana Frozen", "8"]}
+{"conjunto": 2, "id": "Q079", "texto": "email: compras@escolamundonovo.exemplo.ao, são 120 cadernos de 96 folhas", "pii": ["compras@escolamundonovo.exemplo.ao"], "tipo": ["EMAIL"], "negocio": ["120 cadernos", "96 folhas"]}
+{"conjunto": 2, "id": "Q080", "texto": "Pedido nº 20261104, já saiu?", "pii": [], "tipo": [], "negocio": ["20261104"]}
+{"conjunto": 2, "id": "Q081", "texto": "(+244) 917 843 550 whatsapp da minha irmã, ela quer 3 pares", "pii": ["(+244) 917 843 550"], "tipo": ["TELEFONE"], "negocio": ["3 pares"]}
+{"conjunto": 2, "id": "Q082", "texto": "porta de madeira 210 x 80 cm, já vem com aro?", "pii": [], "tipo": [], "negocio": ["porta", "210 x 80 cm"]}
+{"conjunto": 2, "id": "Q083", "texto": "Teresa Kambundo, 931 774 208, Maianga, rua Amílcar Ferraz 40, 2º dto. 1 fritadeira de 5L", "pii": ["Teresa Kambundo", "931 774 208", "Maianga, rua Amílcar Ferraz 40, 2º dto"], "tipo": ["PESSOA", "TELEFONE", "MORADA"], "negocio": ["1 fritadeira", "5L"]}
+{"conjunto": 2, "id": "Q084", "texto": "o meu bilhete é 003997120BE058", "pii": ["003997120BE058"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q085", "texto": "sou a Jacira Vunge da encomenda #88213", "pii": ["Jacira Vunge"], "tipo": ["PESSOA"], "negocio": ["#88213"]}
+{"conjunto": 2, "id": "Q086", "texto": "sou de 2 de Setembro de 1979, pode activar o cartão de pontos", "pii": ["2 de Setembro de 1979"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q087", "texto": "Código 9234187, ainda têm em stock?", "pii": [], "tipo": [], "negocio": ["9234187"]}
+{"conjunto": 2, "id": "Q088", "texto": "bloco de notas A5 com espiral, 10 unidades", "pii": [], "tipo": [], "negocio": ["bloco de notas", "10 unidades"]}
+{"conjunto": 2, "id": "Q089", "texto": "não tenho BI, só o passaporte N 2206519. dá?", "pii": ["N 2206519"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 2, "id": "Q090", "texto": "coordenadas da obra: 8°54'21\"S 13°12'07\"E e são 80 blocos de 15", "pii": ["8°54'21\"S 13°12'07\"E"], "tipo": ["MORADA"], "negocio": ["80 blocos de 15"]}
+{"conjunto": 2, "id": "Q091", "texto": "transfere pra Abel Sangueve, express no 939 604 115, os 7.800", "pii": ["Abel Sangueve", "939 604 115"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["7.800"]}
+{"conjunto": 2, "id": "Q092", "texto": "manda o comprovativo dos 45.000 kz pra este nr 00244 991 220 437", "pii": ["00244 991 220 437"], "tipo": ["TELEFONE"], "negocio": ["45.000 kz"]}
+{"conjunto": 2, "id": "Q093", "texto": "cerâmica 60x60, preciso de 48 m2, quanto fica?", "pii": [], "tipo": [], "negocio": ["60x60", "48 m2"]}
+{"conjunto": 2, "id": "Q094", "texto": "o carro é LD-47-83-GH, uma Hiace branca, vai carregar 40 chapas de zinco", "pii": ["LD-47-83-GH"], "tipo": ["MATRICULA"], "negocio": ["40 chapas de zinco"]}
+{"conjunto": 2, "id": "Q095", "texto": "quero tinta pra casa, balde de 15 litros", "pii": [], "tipo": [], "negocio": ["tinta pra casa", "15 litros"]}
+{"conjunto": 2, "id": "Q096", "texto": "cartucho HP 305XL preto, 9 unidades", "pii": [], "tipo": [], "negocio": ["HP 305XL", "9 unidades"]}
+{"conjunto": 2, "id": "Q097", "texto": "porta-moedas castanho a 6.500, ainda há?", "pii": [], "tipo": [], "negocio": ["porta-moedas", "6.500"]}
+{"conjunto": 2, "id": "Q098", "texto": "Cacuaco, bairro dos Pescadores, casa 7-B, procurar por Jú, 3 bidões de lixívia", "pii": ["Cacuaco, bairro dos Pescadores, casa 7-B", "Jú"], "tipo": ["MORADA", "PESSOA"], "negocio": ["3 bidões de lixívia"]}
+{"conjunto": 2, "id": "Q099", "texto": "quero gravar no estojo o nome da miúda, Yolene Cassova", "pii": ["Yolene Cassova"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q100", "texto": "Morro Bento, rua da antena, vivenda amarela nº 6, podem vir às 9h", "pii": ["Morro Bento, rua da antena, vivenda amarela nº 6"], "tipo": ["MORADA"], "negocio": ["9h"]}
+{"conjunto": 2, "id": "Q101", "texto": "moro no bairro popular, rua do mercadinho, casa sem número ao lado da padaria Tia Zefa", "pii": ["bairro popular, rua do mercadinho, casa sem número ao lado da padaria Tia Zefa"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q102", "texto": "o código de barras é 5601234567890, vê o preço pf", "pii": [], "tipo": [], "negocio": ["5601234567890"]}
+{"conjunto": 2, "id": "Q103", "texto": "o gerador ta mesmo 1.250.000 kz? dá pra negociar", "pii": [], "tipo": [], "negocio": ["1.250.000 kz"]}
+{"conjunto": 2, "id": "Q104", "texto": "quero o artigo REF 222-338-914 do catálogo", "pii": [], "tipo": [], "negocio": ["REF 222-338-914"]}
+{"conjunto": 2, "id": "Q105", "texto": "a minha filha nasceu dia 30.01.2018, quero a bicicleta aro 16 pra ela", "pii": ["30.01.2018"], "tipo": ["NASCIMENTO"], "negocio": ["bicicleta aro 16"]}
+{"conjunto": 2, "id": "Q106", "texto": "essa carteira é Michael Kors verdadeira? pago 85.000,00 Kz", "pii": [], "tipo": [], "negocio": ["Michael Kors", "85.000,00 Kz"]}
+{"conjunto": 2, "id": "Q107", "texto": "instagram.com/nelo.kaluanda.fit vê aí o ténis q eu quero, número 43", "pii": ["instagram.com/nelo.kaluanda.fit"], "tipo": ["REDE"], "negocio": ["número 43"]}
+{"conjunto": 2, "id": "Q108", "texto": "pode entregar à dona Fininha, ela tá sempre na loja dela. São 25 kg de açúcar", "pii": ["dona Fininha"], "tipo": ["PESSOA"], "negocio": ["25 kg de açúcar"]}
+{"conjunto": 2, "id": "Q109", "texto": "corta esse vidro em 120x75x0,6 cm?", "pii": [], "tipo": [], "negocio": ["120x75x0,6 cm"]}
+{"conjunto": 2, "id": "Q110", "texto": "o iphone é prenda, escreve no cartão: pra Djamila, do teu Edgar. iPhone 12 128GB", "pii": ["Djamila", "Edgar"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["iPhone 12 128GB"]}
+{"conjunto": 2, "id": "Q111", "texto": "devolve no meu iban AO06005500004471982210338", "pii": ["AO06005500004471982210338"], "tipo": ["CONTA"], "negocio": []}
+{"conjunto": 2, "id": "Q112", "texto": "IBAN AO06 0040 0000 7312 5598 1014 7, manda pra aí o reembolso de 22.300 kz", "pii": ["AO06 0040 0000 7312 5598 1014 7"], "tipo": ["CONTA"], "negocio": ["22.300 kz"]}
+{"conjunto": 2, "id": "Q113", "texto": "vivo no Lubango, bairro Comercial, rua Pinheiro Seco, 58 r/c, quanto custa mandar uma TV de 55\"?", "pii": ["Lubango, bairro Comercial, rua Pinheiro Seco, 58 r/c"], "tipo": ["MORADA"], "negocio": ["uma TV de 55\""]}
+{"conjunto": 2, "id": "Q114", "texto": "Rua Direita da Samba, prédio 31, apt 6B, levem o microondas ref MW-720", "pii": ["Rua Direita da Samba, prédio 31, apt 6B"], "tipo": ["MORADA"], "negocio": ["o microondas ref MW-720"]}
+{"conjunto": 2, "id": "Q115", "texto": "Falei com a Tchilombo aí do balcão e ela disse 32.900 kz", "pii": ["Tchilombo"], "tipo": ["PESSOA"], "negocio": ["32.900 kz"]}
+{"conjunto": 2, "id": "Q116", "texto": "massa Dona Flor esparguete, 20 pacotes", "pii": [], "tipo": [], "negocio": ["Dona Flor", "20 pacotes"]}
+{"conjunto": 2, "id": "Q117", "texto": "factura em nome de Bernarda Kapitango Lussati por favor", "pii": ["Bernarda Kapitango Lussati"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q118", "texto": "o motorista chega às 11h num Hilux HL-60-14-BC", "pii": ["HL-60-14-BC"], "tipo": ["MATRICULA"], "negocio": ["11h"]}
+{"conjunto": 2, "id": "Q119", "texto": "https://www.google.com/maps?q=-8.91234,13.20456 é esse ponto, casa de grade branca", "pii": ["https://www.google.com/maps?q=-8.91234,13.20456"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q120", "texto": "quero um fato Hugo Boss preto, número 50", "pii": [], "tipo": [], "negocio": ["Hugo Boss", "50"]}
+{"conjunto": 2, "id": "Q121", "texto": "oi sou o Nhanga do Rocha Pinto, rua do tanque, casa 88, ainda há arroz 25kg?", "pii": ["Nhanga", "Rocha Pinto, rua do tanque, casa 88"], "tipo": ["PESSOA", "MORADA"], "negocio": ["arroz 25kg"]}
+{"conjunto": 2, "id": "Q122", "texto": "Manda a factura pra lueji.tchipenda@exemplo.co.ao pf", "pii": ["lueji.tchipenda@exemplo.co.ao"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 2, "id": "Q123", "texto": "mochila Tommy Hilfiger azul, 55 mil né?", "pii": [], "tipo": [], "negocio": ["Tommy Hilfiger", "55 mil"]}
+{"conjunto": 2, "id": "Q124", "texto": "Facebook: facebook.com/jojo.muhatu.33, identifica-me no sorteio", "pii": ["facebook.com/jojo.muhatu.33"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 2, "id": "Q125", "texto": "tubo pvc 110 mm vara de 6 metros, 15 varas", "pii": [], "tipo": [], "negocio": ["110 mm", "6 metros", "15 varas"]}
+{"conjunto": 2, "id": "Q126", "texto": "bolachas Maria, o pacote de 200g, manda 24", "pii": [], "tipo": [], "negocio": ["Maria", "200g", "24"]}
+{"conjunto": 2, "id": "Q127", "texto": "933.208.471 é meu, 995 647 030 é da Kássia, liga em qualquer", "pii": ["933.208.471", "995 647 030", "Kássia"], "tipo": ["TELEFONE", "TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q128", "texto": "caixa forte bloco de bronze pra canalizador, 3/4", "pii": [], "tipo": [], "negocio": ["bloco de bronze", "3/4"]}
+{"conjunto": 2, "id": "Q129", "texto": "maps.google.com/?q=-14.9172,13.4925 pedido de 2 baldes de tinta", "pii": ["maps.google.com/?q=-14.9172,13.4925"], "tipo": ["MORADA"], "negocio": ["2 baldes de tinta"]}
+{"conjunto": 2, "id": "Q130", "texto": "fui eu q pedi duas pias, Gertrudes Txipa, 244 913 557 820", "pii": ["Gertrudes Txipa", "244 913 557 820"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["duas pias"]}
+{"conjunto": 2, "id": "Q131", "texto": "NIF 5417203986, pra factura dos 12 toners", "pii": ["5417203986"], "tipo": ["NIF"], "negocio": ["12 toners"]}
+{"conjunto": 2, "id": "Q132", "texto": "o fixo daqui é +244 222 471 065 ramal da recepção", "pii": ["+244 222 471 065"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q133", "texto": "quem vai buscar é o Kinanga Muxito, meu sobrinho", "pii": ["Kinanga Muxito"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q134", "texto": "chegaram as Havaianas 37/38 pretas?", "pii": [], "tipo": [], "negocio": ["Havaianas 37/38"]}
+{"conjunto": 2, "id": "Q135", "texto": "ld 08 36 ej é a carrinha q vai buscar a arca de 300 litros", "pii": ["ld 08 36 ej"], "tipo": ["MATRICULA"], "negocio": ["300 litros"]}
+{"conjunto": 2, "id": "Q136", "texto": "pode deixar com o guarda Sabalo na portaria do condomínio Vila Mufete, chega às 19h?", "pii": ["Sabalo", "portaria do condomínio Vila Mufete"], "tipo": ["PESSOA", "MORADA"], "negocio": ["19h"]}
+{"conjunto": 2, "id": "Q137", "texto": "Entregar em Benguela, bairro da Camunda, travessa 3, casa 19. São 6 cadeiras", "pii": ["Benguela, bairro da Camunda, travessa 3, casa 19"], "tipo": ["MORADA"], "negocio": ["6 cadeiras"]}
+{"conjunto": 2, "id": "Q138", "texto": "https://waze.com/ul?ll=-12.5763,13.4055 segue isso até ao portão", "pii": ["https://waze.com/ul?ll=-12.5763,13.4055"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q139", "texto": "fico no condomínio Jardim das Acácias, casa 81, Talatona", "pii": ["condomínio Jardim das Acácias, casa 81, Talatona"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q140", "texto": "me segue lá no insta @bruxinha_do_sambila, tenho foto do vestido midi", "pii": ["@bruxinha_do_sambila"], "tipo": ["REDE"], "negocio": ["vestido midi"]}
+{"conjunto": 2, "id": "Q141", "texto": "cabo hdmi de 3 m, 4.500 kz?", "pii": [], "tipo": [], "negocio": ["3 m", "4.500 kz"]}
+{"conjunto": 2, "id": "Q142", "texto": "manda 200 esferográficas e 50 lápis nº 2", "pii": [], "tipo": [], "negocio": ["200 esferográficas", "50 lápis nº 2"]}
+{"conjunto": 2, "id": "Q143", "texto": "a vossa casa fecha a que horas? passo às 17h45", "pii": [], "tipo": [], "negocio": ["casa", "17h45"]}
+{"conjunto": 2, "id": "Q144", "texto": "pneu 195/65 R15, vendem aí?", "pii": [], "tipo": [], "negocio": ["195/65 R15"]}
+{"conjunto": 2, "id": "Q145", "texto": "é no Sequele bloco 7 edificio 22 apartamento 104, leva troco pra 10.000", "pii": ["Sequele bloco 7 edificio 22 apartamento 104"], "tipo": ["MORADA"], "negocio": ["troco pra 10.000"]}
+{"conjunto": 2, "id": "Q146", "texto": "Fico por trás do hospital dos Cajueiros, beco do sapateiro, casa 12", "pii": ["por trás do hospital dos Cajueiros, beco do sapateiro, casa 12"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q147", "texto": "O desconto de 25% acaba dia 05/01/2027?", "pii": [], "tipo": [], "negocio": ["25%", "05/01/2027"]}
+{"conjunto": 2, "id": "Q148", "texto": "Uno 45, o outro 46. são os dois pares que ficaram por 62.400", "pii": [], "tipo": [], "negocio": ["45", "46", "dois pares", "62.400"]}
+{"conjunto": 2, "id": "Q149", "texto": "liga à minha mãe, a Dona Ximinha, no 926-018-553, ela quer 5 metros de tecido", "pii": ["Dona Ximinha", "926-018-553"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["5 metros de tecido"]}
+{"conjunto": 2, "id": "Q150", "texto": "matrícula LDA 19 05 AC, deixa entrar no parque pf", "pii": ["LDA 19 05 AC"], "tipo": ["MATRICULA"], "negocio": []}
+{"conjunto": 2, "id": "Q151", "texto": "impressora Epson L3250, serie X8ZT-0093, pedi troca ontem", "pii": [], "tipo": [], "negocio": ["Epson L3250", "X8ZT-0093", "ontem"]}
+{"conjunto": 2, "id": "Q152", "texto": "envia pra Huambo, Cidade Alta, rua Garcia Mendonça 17, ao cuidado de Isaura Tchinhama", "pii": ["Huambo, Cidade Alta, rua Garcia Mendonça 17", "Isaura Tchinhama"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 2, "id": "Q153", "texto": "meu contribuinte é 004518872LA039, põe na factura", "pii": ["004518872LA039"], "tipo": ["NIF"], "negocio": []}
+{"conjunto": 2, "id": "Q154", "texto": "moro na rua da Missão Velha nº 114, bairro Ingombota, entregam até às 18h?", "pii": ["rua da Missão Velha nº 114, bairro Ingombota"], "tipo": ["MORADA"], "negocio": ["18h"]}
+{"conjunto": 2, "id": "Q155", "texto": "tel 927.660.143 ou 945 102 738, qualquer um serve", "pii": ["927.660.143", "945 102 738"], "tipo": ["TELEFONE", "TELEFONE"], "negocio": []}
+{"conjunto": 2, "id": "Q156", "texto": "O escritório já mudou, agora é Largo do Kinaxixi, prédio Treme-Treme novo, 4º andar porta 12. mandem as 15 resmas", "pii": ["Largo do Kinaxixi, prédio Treme-Treme novo, 4º andar porta 12"], "tipo": ["MORADA"], "negocio": ["15 resmas"]}
+{"conjunto": 2, "id": "Q157", "texto": "A morada é Avenida dos Combatentes 233, 7.º esq., toca duas vezes", "pii": ["Avenida dos Combatentes 233, 7.º esq."], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 2, "id": "Q158", "texto": "sofá Benguela 3 lugares, fica em 410 mil?", "pii": [], "tipo": [], "negocio": ["Benguela 3 lugares", "410 mil"]}
+{"conjunto": 2, "id": "Q159", "texto": "Aqui é a Weza Kiluange, fiz o pedido dos ténis 39", "pii": ["Weza Kiluange"], "tipo": ["PESSOA"], "negocio": ["ténis 39"]}
+{"conjunto": 2, "id": "Q160", "texto": "preciso de meia dúzia de baldes de 12L e 5 vassouras", "pii": [], "tipo": [], "negocio": ["meia dúzia", "12L", "5"]}
+{"conjunto": 3, "id": "P001", "texto": "Bom dia, sou a Delfina Quissanga, quero 2 blusas brancas", "pii": ["Delfina Quissanga"], "tipo": ["PESSOA"], "negocio": ["2 blusas"]}
+{"conjunto": 3, "id": "P002", "texto": "entrega na rua 12, casa 45, bairro Palanca pf", "pii": ["rua 12, casa 45, bairro Palanca"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P003", "texto": "o meu nº é 923 451 806, liga quando chegares", "pii": ["923 451 806"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P004", "texto": "manda a factura pro nelo.kapita@gmail.com", "pii": ["nelo.kapita@gmail.com"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 3, "id": "P005", "texto": "NIF 5417098236, factura do frigorífico Hisense de 285.000 kz", "pii": ["5417098236"], "tipo": ["NIF"], "negocio": ["frigorífico Hisense", "285.000 kz"]}
+{"conjunto": 3, "id": "P006", "texto": "meu BI é 006482913LA047", "pii": ["006482913LA047"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P007", "texto": "devolvam pro IBAN AO06004000008341726510189 os 18.500 kz", "pii": ["AO06004000008341726510189"], "tipo": ["CONTA"], "negocio": ["18.500 kz"]}
+{"conjunto": 3, "id": "P008", "texto": "o motoboy vem numa mota LD-48-17-HG, abram o portão", "pii": ["LD-48-17-HG"], "tipo": ["MATRICULA"], "negocio": []}
+{"conjunto": 3, "id": "P009", "texto": "nasci a 14/03/1991, tenho direito ao desconto de 10%?", "pii": ["14/03/1991"], "tipo": ["NASCIMENTO"], "negocio": ["desconto de 10%"]}
+{"conjunto": 3, "id": "P010", "texto": "segue-me no insta @tchissola_beauty e vê o vestido q eu quero", "pii": ["@tchissola_beauty"], "tipo": ["REDE"], "negocio": ["vestido"]}
+{"conjunto": 3, "id": "P011", "texto": "Quem vai receber é o meu primo Adérito, ele tá com o 912-330-574", "pii": ["Adérito", "912-330-574"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P012", "texto": "+244 934 118 027 é o whatsapp da minha esposa Nzinga Mateus, combina com ela a entrega do sofá de 3 lugares", "pii": ["+244 934 118 027", "Nzinga Mateus"], "tipo": ["TELEFONE", "PESSOA"], "negocio": ["sofá de 3 lugares"]}
+{"conjunto": 3, "id": "P013", "texto": "moro no Kilamba, bloco F, prédio 22, apto 104. quanto fica a entrega?", "pii": ["Kilamba, bloco F, prédio 22, apto 104"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P014", "texto": "fala com a dona Esperança do armazém, ela sabe das 40 chapas de zinco", "pii": ["Esperança"], "tipo": ["PESSOA"], "negocio": ["40 chapas de zinco"]}
+{"conjunto": 3, "id": "P015", "texto": "joao domingos cassoma 945207713 1 saco de arroz 25kg", "pii": ["joao domingos cassoma", "945207713"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["1 saco de arroz 25kg"]}
+{"conjunto": 3, "id": "P016", "texto": "chamo me Yuri mano, qnt é o redmi 13c", "pii": ["Yuri"], "tipo": ["PESSOA"], "negocio": ["redmi 13c"]}
+{"conjunto": 3, "id": "P017", "texto": "o meu mail mudou agora é ana_paula.sebastiao@hotmail.com", "pii": ["ana_paula.sebastiao@hotmail.com"], "tipo": ["EMAIL"], "negocio": []}
+{"conjunto": 3, "id": "P018", "texto": "Paguei da conta 0055 7213 1904 6 do BAI, foram 42 mil", "pii": ["0055 7213 1904 6"], "tipo": ["CONTA"], "negocio": ["42 mil"]}
+{"conjunto": 3, "id": "P019", "texto": "põe no nome de Teresa Ngueve Chilombo, BI 003915627HO032", "pii": ["Teresa Ngueve Chilombo", "003915627HO032"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P020", "texto": "ponto de referência: atrás da escola 3014, portão verde, Hoji ya Henda", "pii": ["atrás da escola 3014, portão verde, Hoji ya Henda"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P021", "texto": "liga pro nove dois três, zero zero um, oito quatro cinco ou melhor nove um sete quatro quatro dois zero nove seis", "pii": ["nove dois três, zero zero um, oito quatro cinco", "nove um sete quatro quatro dois zero nove seis"], "tipo": ["TELEFONE", "TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P022", "texto": "sou eu a Mingota kkk a das perucas, mudei de numero", "pii": ["Mingota"], "tipo": ["PESSOA"], "negocio": ["perucas"]}
+{"conjunto": 3, "id": "P023", "texto": "O carro que vai buscar os 20 sacos de cimento é um Hilux LD 73 05 AC, motorista Baptista", "pii": ["LD 73 05 AC", "Baptista"], "tipo": ["MATRICULA", "PESSOA"], "negocio": ["20 sacos de cimento"]}
+{"conjunto": 3, "id": "P024", "texto": "Meu facebook é facebook.com/zeca.muhongo.7 manda lá as fotos", "pii": ["facebook.com/zeca.muhongo.7"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 3, "id": "P025", "texto": "O meu passaporte é o N2417735, serve pra levantar a encomenda?", "pii": ["N2417735"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P026", "texto": "faço anos dia 7 de Novembro de 1988, qual é a prenda da loja rsrs", "pii": ["7 de Novembro de 1988"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P027", "texto": "Av. Deolinda Rodrigues nº 318, 2º andar, deixa com o porteiro sr Kiala", "pii": ["Av. Deolinda Rodrigues nº 318, 2º andar", "Kiala"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P028", "texto": "express no 931.662.408, valor 7.500", "pii": ["931.662.408"], "tipo": ["TELEFONE"], "negocio": ["7.500"]}
+{"conjunto": 3, "id": "P029", "texto": "Assinado: Eng. Osvaldo Tchipenda, osvaldo@tchipendaobras.co.ao", "pii": ["Eng. Osvaldo Tchipenda", "osvaldo@tchipendaobras.co.ao"], "tipo": ["PESSOA", "EMAIL"], "negocio": []}
+{"conjunto": 3, "id": "P030", "texto": "quero 3 pares de ténis Nike nº 42, entrega em nome da minha filha Luzia", "pii": ["Luzia"], "tipo": ["PESSOA"], "negocio": ["3 pares de ténis Nike", "42"]}
+{"conjunto": 3, "id": "P031", "texto": "nif da empresa 5000 731 942, a empresa é da minha mulher", "pii": ["5000 731 942"], "tipo": ["NIF"], "negocio": []}
+{"conjunto": 3, "id": "P032", "texto": "Olá, aqui é o Fernando Sachipengo de Benguela. Encomendei uma arca de 300L na 3ª feira e o rapaz da entrega ligou para o número errado, o certo é 00244 926 540 183. Obrigado", "pii": ["Fernando Sachipengo", "00244 926 540 183"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["arca de 300L"]}
+{"conjunto": 3, "id": "P033", "texto": "iban AO06 0006 0000 4418 2093 3017 5 bfa", "pii": ["AO06 0006 0000 4418 2093 3017 5"], "tipo": ["CONTA"], "negocio": []}
+{"conjunto": 3, "id": "P034", "texto": "MARIA JOSÉ KATUMBELA", "pii": ["MARIA JOSÉ KATUMBELA"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P035", "texto": "MARCOLINO AQUI. CADÊ O MEU CARREGADOR???", "pii": ["MARCOLINO"], "tipo": ["PESSOA"], "negocio": ["CARREGADOR"]}
+{"conjunto": 3, "id": "P036", "texto": "o miudo que vai buscar chama-se Dadinho, tem 12 anos, dá-lhe o açúcar e o troco", "pii": ["Dadinho"], "tipo": ["PESSOA"], "negocio": ["açúcar"]}
+{"conjunto": 3, "id": "P037", "texto": "estou na travessa do Cemitério, casa sem número ao lado da cantina do Mamadu, Rangel", "pii": ["travessa do Cemitério, casa sem número ao lado da cantina do Mamadu, Rangel"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P038", "texto": "tira esse numero 992084361 da lista, é do meu ex Hélder", "pii": ["992084361", "Hélder"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P039", "texto": "quem pagou foi a minha cunhada Arminda dos Santos Capemba, vê aí 65.000,00 Kz", "pii": ["Arminda dos Santos Capemba"], "tipo": ["PESSOA"], "negocio": ["65.000,00 Kz"]}
+{"conjunto": 3, "id": "P040", "texto": "tiktok @kota.jo_ao, faço publicidade em troca do iphone 13?", "pii": ["@kota.jo_ao"], "tipo": ["REDE"], "negocio": ["iphone 13"]}
+{"conjunto": 3, "id": "P041", "texto": "carta de condução nº LA-0483627, pode ser em vez do BI?", "pii": ["LA-0483627"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P042", "texto": "917 66 03 82 ou 222 390 415, qualquer um dá", "pii": ["917 66 03 82", "222 390 415"], "tipo": ["TELEFONE", "TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P043", "texto": "data de nascimento da criança 02-09-2019, que tamanho lhe serve? pensei no 6 anos", "pii": ["02-09-2019"], "tipo": ["NASCIMENTO"], "negocio": ["6 anos"]}
+{"conjunto": 3, "id": "P044", "texto": "fica no condomínio Vila Flor, casa D17, Talatona, a entrega é 2.000kz?", "pii": ["condomínio Vila Flor, casa D17, Talatona"], "tipo": ["MORADA"], "negocio": ["2.000kz"]}
+{"conjunto": 3, "id": "P045", "texto": "Venho da parte do Chico Bento, disse q faziam 5% de desconto", "pii": ["Chico Bento"], "tipo": ["PESSOA"], "negocio": ["5% de desconto"]}
+{"conjunto": 3, "id": "P046", "texto": "vou mandar o meu sobrinho, Edmilson Kassoma, bilhete 009073418BE051", "pii": ["Edmilson Kassoma", "009073418BE051"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"conjunto": 3, "id": "P047", "texto": "deposita os 12.300 no meu cartão multicaixa 4031 7725 0916 3348", "pii": ["4031 7725 0916 3348"], "tipo": ["CONTA"], "negocio": ["12.300"]}
+{"conjunto": 3, "id": "P048", "texto": "Pode escrever-me para l.v.muteka@outlook.pt com o orçamento dos azulejos", "pii": ["l.v.muteka@outlook.pt"], "tipo": ["EMAIL"], "negocio": ["azulejos"]}
+{"conjunto": 3, "id": "P049", "texto": "Bela: 1 base Ruby Rose + 2 batons", "pii": ["Bela"], "tipo": ["PESSOA"], "negocio": ["1 base Ruby Rose", "2 batons"]}
+{"conjunto": 3, "id": "P050", "texto": "Rosa é o meu nome, a cor que quero é preto", "pii": ["Rosa"], "tipo": ["PESSOA"], "negocio": ["preto"]}
+{"conjunto": 3, "id": "P051", "texto": "A Vitória pagou, falta só a Graça pagar os 4.000 dela", "pii": ["Vitória", "Graça"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["4.000"]}
+{"conjunto": 3, "id": "P052", "texto": "o meu contribuinte: 2401187365", "pii": ["2401187365"], "tipo": ["NIF"], "negocio": []}
+{"conjunto": 3, "id": "P053", "texto": "Endereço: Rua Comandante Gika, 87 r/c dto, Maianga, Luanda. 2 ventoinhas.", "pii": ["Rua Comandante Gika, 87 r/c dto, Maianga, Luanda"], "tipo": ["MORADA"], "negocio": ["2 ventoinhas"]}
+{"conjunto": 3, "id": "P054", "texto": "sou vizinho da loja, prédio amarelo, 3º esq, sobe lá com o gás", "pii": ["prédio amarelo, 3º esq"], "tipo": ["MORADA"], "negocio": ["gás"]}
+{"conjunto": 3, "id": "P055", "texto": "telegram @dr_matondo", "pii": ["@dr_matondo"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 3, "id": "P056", "texto": "Meu nome completo: Pedro Afonso Kalandula Neto. Nascido em 1979-06-21. Tel 924730915. Morada: Bairro Azul, rua 6, nº 19", "pii": ["Pedro Afonso Kalandula Neto", "1979-06-21", "924730915", "Bairro Azul, rua 6, nº 19"], "tipo": ["PESSOA", "NASCIMENTO", "TELEFONE", "MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P057", "texto": "o meu amigo Wilson comprou aí um Tecno Spark 20 por 95 mil, faz o msm preço", "pii": ["Wilson"], "tipo": ["PESSOA"], "negocio": ["Tecno Spark 20", "95 mil"]}
+{"conjunto": 3, "id": "P058", "texto": "manda pro vendas.kissama@yahoo.com.br e confirma no +244-941-275-390", "pii": ["vendas.kissama@yahoo.com.br", "+244-941-275-390"], "tipo": ["EMAIL", "TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P059", "texto": "deixa na portaria, centralidade do Sequele quadra 9 edificio 14 porta 32", "pii": ["centralidade do Sequele quadra 9 edificio 14 porta 32"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P060", "texto": "a matrícula do meu carro é LDA-62-90-CB, quero 4 pneus 195/65 R15", "pii": ["LDA-62-90-CB"], "tipo": ["MATRICULA"], "negocio": ["4 pneus 195/65 R15"]}
+{"conjunto": 3, "id": "P061", "texto": "Cama de casal pra Isabel, entregar dia 5", "pii": ["Isabel"], "tipo": ["PESSOA"], "negocio": ["Cama de casal"]}
+{"conjunto": 3, "id": "P062", "texto": "nao sou Carlos, sou a Carla kkk o vestido é pra mim", "pii": ["Carlos", "Carla"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["vestido"]}
+{"conjunto": 3, "id": "P063", "texto": "Transfere p 000400007716203310142 que é a conta da minha mãe Joaquina Vunge", "pii": ["000400007716203310142", "Joaquina Vunge"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P064", "texto": "9 3 3 1 4 7 0 2 8 assim separado pq o whatsapp bloqueia", "pii": ["9 3 3 1 4 7 0 2 8"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P065", "texto": "oi aqui é o marido da Neusa, ela pediu a panela de pressão 7L mas n precisa mais", "pii": ["Neusa"], "tipo": ["PESSOA"], "negocio": ["panela de pressão 7L"]}
+{"conjunto": 3, "id": "P066", "texto": "km 14, entrada da Fapa, 2a rua à esquerda, casa cor de laranja viana", "pii": ["km 14, entrada da Fapa, 2a rua à esquerda, casa cor de laranja"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P067", "texto": "Número de residente estrangeiro R0048215/11, sou o Ibrahima Diallo", "pii": ["R0048215/11", "Ibrahima Diallo"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P068", "texto": "o entregador Nelson foi mt simpático, parabéns. o ferro funciona bem", "pii": ["Nelson"], "tipo": ["PESSOA"], "negocio": ["ferro"]}
+{"conjunto": 3, "id": "P069", "texto": "tenho 34 anos, sou de 22.01.92, esse creme anti-idade serve?", "pii": ["22.01.92"], "tipo": ["NASCIMENTO"], "negocio": ["creme anti-idade"]}
+{"conjunto": 3, "id": "P070", "texto": "o cartão de prenda diz assim: Para Kieza com amor do Gerson. e embrulho azul", "pii": ["Kieza", "Gerson"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["azul"]}
+{"conjunto": 3, "id": "P071", "texto": "email? kiluanje99@gmail.com. tel? 936.018.257. pronto, agora manda a TV LG 43", "pii": ["kiluanje99@gmail.com", "936.018.257"], "tipo": ["EMAIL", "TELEFONE"], "negocio": ["TV LG 43"]}
+{"conjunto": 3, "id": "P072", "texto": "sou o mesmo de ontem, Tio Zé Maria do cimento", "pii": ["Tio Zé Maria"], "tipo": ["PESSOA"], "negocio": ["cimento"]}
+{"conjunto": 3, "id": "P073", "texto": "vou de táxi, matrícula BG-20-81-EA, tou a chegar pra carregar a mesa", "pii": ["BG-20-81-EA"], "tipo": ["MATRICULA"], "negocio": ["mesa"]}
+{"conjunto": 3, "id": "P074", "texto": "snapchat lindinha_kz04 ve la os meus looks com a saia plissada", "pii": ["lindinha_kz04"], "tipo": ["REDE"], "negocio": ["saia plissada"]}
+{"conjunto": 3, "id": "P075", "texto": "Samsung S21 imei 356938104477215, o ecrã apagou", "pii": ["356938104477215"], "tipo": ["DOCUMENTO"], "negocio": ["Samsung S21"]}
+{"conjunto": 3, "id": "P076", "texto": "Boa tarde, o meu pai (sr. Abílio Ndala) tem dificuldade em ler, falem com ele por chamada: 914559023", "pii": ["Abílio Ndala", "914559023"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P077", "texto": "facturar a Edna Lukoki nif 006218754LA039", "pii": ["Edna Lukoki", "006218754LA039"], "tipo": ["PESSOA", "NIF"], "negocio": []}
+{"conjunto": 3, "id": "P078", "texto": "Rocha Pinto, rua da Igreja Metodista, casa 7B, 6 grades de gasosa", "pii": ["rua da Igreja Metodista, casa 7B"], "tipo": ["MORADA"], "negocio": ["6 grades de gasosa"]}
+{"conjunto": 3, "id": "P079", "texto": "o recibo saiu em nome de Manoel mas é Manuel Bumba, corrijam pf", "pii": ["Manoel", "Manuel Bumba"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P080", "texto": "Kátia Van-Dúnem tamanho S, Jéssica tamanho XL, Suely M", "pii": ["Kátia Van-Dúnem", "Jéssica", "Suely"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": ["S", "XL", "M"]}
+{"conjunto": 3, "id": "P081", "texto": "a minha conta do bic é 1048273615001 reembolso 9.900 se faz favor", "pii": ["1048273615001"], "tipo": ["CONTA"], "negocio": ["9.900"]}
+{"conjunto": 3, "id": "P082", "texto": "chama a Leopoldina da caixa, foi ela q me atendeu", "pii": ["Leopoldina"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P083", "texto": "Hi, I'm Grace Okafor, staying at Rua da Missão 52, flat 3. 2 dresses please", "pii": ["Grace Okafor", "Rua da Missão 52, flat 3"], "tipo": ["PESSOA", "MORADA"], "negocio": ["2 dresses"]}
+{"conjunto": 3, "id": "P084", "texto": "moro mesmo em frente a loja, casa 112", "pii": ["casa 112"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 3, "id": "P085", "texto": "ola sou o flavio do lobito, meu contacto 949 700 162, preciso 15 caixas de mosaico", "pii": ["flavio", "949 700 162"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["15 caixas de mosaico"]}
+{"conjunto": 3, "id": "P086", "texto": "quem recebe: D. Conceição Mussunda; onde: Rua Amílcar Cabral, 140; o quê: microondas Midea", "pii": ["D. Conceição Mussunda", "Rua Amílcar Cabral, 140"], "tipo": ["PESSOA", "MORADA"], "negocio": ["microondas Midea"]}
+{"conjunto": 3, "id": "P087", "texto": "927381640", "pii": ["927381640"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 3, "id": "P088", "texto": "O meu apelido é Preto, nao é a cor kkk. a mochila é vermelha", "pii": ["Preto"], "tipo": ["PESSOA"], "negocio": ["mochila", "vermelha"]}
+{"conjunto": 3, "id": "P089", "texto": "sai da transferência BFA pro Silvestre M. Kapapelo, 31.750,00 AOA, ref 0098231", "pii": ["Silvestre M. Kapapelo"], "tipo": ["PESSOA"], "negocio": ["31.750,00 AOA", "0098231"]}
+{"conjunto": 3, "id": "P090", "texto": "esse n é o meu insta, o meu é instagram.com/mila.nadira_ao", "pii": ["instagram.com/mila.nadira_ao"], "tipo": ["REDE"], "negocio": []}
+{"conjunto": 3, "id": "P091", "texto": "Domingas vai aí no domingo buscar as cortinas", "pii": ["Domingas"], "tipo": ["PESSOA"], "negocio": ["domingo", "cortinas"]}
+{"conjunto": 3, "id": "P092", "texto": "Quero 2kg de feijão, o meu filho Leão passa aí às 16h", "pii": ["Leão"], "tipo": ["PESSOA"], "negocio": ["2kg de feijão", "16h"]}
+{"conjunto": 3, "id": "P093", "texto": "passei no Zango 4, rua do Posto Médico, casa 233, o senhor q abriu disse q n mora lá nenhuma Zulmira", "pii": ["rua do Posto Médico, casa 233", "Zulmira"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 3, "id": "P094", "texto": "registo comercial em nome de Américo Paulo Songo, preciso 10 cadeiras de escritório a 38.000 cada", "pii": ["Américo Paulo Songo"], "tipo": ["PESSOA"], "negocio": ["10 cadeiras de escritório", "38.000 cada"]}
+{"conjunto": 3, "id": "P095", "texto": "Mota pra entrega do fogão? nao cabe. leva a carrinha do meu irmao LD-15-66-FQ", "pii": ["LD-15-66-FQ"], "tipo": ["MATRICULA"], "negocio": ["fogão"]}
+{"conjunto": 3, "id": "P096", "texto": "aniversário do meu marido Quim é amanhã, faz 50, quero relógio Casio", "pii": ["Quim"], "tipo": ["PESSOA"], "negocio": ["relógio Casio"]}
+{"conjunto": 3, "id": "P097", "texto": "reclamo do telemóvel itel comprado por Sílvia T. Cambinda, BI n. 001 736 482 UE 028", "pii": ["Sílvia T. Cambinda", "001 736 482 UE 028"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": ["telemóvel itel"]}
+{"conjunto": 3, "id": "P098", "texto": "a Flor do salão mandou-me, quero 5 frascos de acetona iguais aos dela", "pii": ["Flor"], "tipo": ["PESSOA"], "negocio": ["5 frascos de acetona"]}
+{"conjunto": 3, "id": "P099", "texto": "Troquem o destinatário: em vez da Yolanda Cassinda fica o Moisés, mesma bicicleta aro 26", "pii": ["Yolanda Cassinda", "Moisés"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["bicicleta aro 26"]}
+{"conjunto": 3, "id": "P100", "texto": "esquentador Junex pra Rua dos Mirantes, lote 41, Benfica, das 9h às 12h", "pii": ["Rua dos Mirantes, lote 41, Benfica"], "tipo": ["MORADA"], "negocio": ["esquentador Junex", "9h às 12h"]}
+{"conjunto": 3, "id": "P101", "texto": "quanto custa o Samsung A54 de 256GB?", "pii": [], "tipo": [], "negocio": ["Samsung A54", "256GB"]}
+{"conjunto": 3, "id": "P102", "texto": "tem calça levi's 501 nº 34", "pii": [], "tipo": [], "negocio": ["calça levi's 501", "34"]}
+{"conjunto": 3, "id": "P103", "texto": "a ref 923-100 ainda está a 15.000 kz?", "pii": [], "tipo": [], "negocio": ["ref 923-100", "15.000 kz"]}
+{"conjunto": 3, "id": "P104", "texto": "camisa Hugo Boss tem no XL?", "pii": [], "tipo": [], "negocio": ["camisa Hugo Boss", "XL"]}
+{"conjunto": 3, "id": "P105", "texto": "quero 2 perfumes Carolina Herrera, o 212 VIP", "pii": [], "tipo": [], "negocio": ["2 perfumes Carolina Herrera", "212 VIP"]}
+{"conjunto": 3, "id": "P106", "texto": "Ténis Jordan 4 preço", "pii": [], "tipo": [], "negocio": ["Ténis Jordan 4"]}
+{"conjunto": 3, "id": "P107", "texto": "3 kg de tomate, 1 cartão de ovos e 5L de óleo", "pii": [], "tipo": [], "negocio": ["3 kg de tomate", "1 cartão de ovos", "5L de óleo"]}
+{"conjunto": 3, "id": "P108", "texto": "bolsa Michael Kors preta é original?", "pii": [], "tipo": [], "negocio": ["Michael Kors"]}
+{"conjunto": 3, "id": "P109", "texto": "pneu 205/55 R16 quanto o par", "pii": [], "tipo": [], "negocio": ["pneu 205/55 R16"]}
+{"conjunto": 3, "id": "P110", "texto": "tinta CIN cor NCS S 1050-Y90R fazem?", "pii": [], "tipo": [], "negocio": ["tinta CIN", "NCS S 1050-Y90R"]}
+{"conjunto": 3, "id": "P111", "texto": "pedido nº 20481 já saiu?", "pii": [], "tipo": [], "negocio": ["20481"]}
+{"conjunto": 3, "id": "P112", "texto": "leite Nido 900g x 12", "pii": [], "tipo": [], "negocio": ["leite Nido", "12"]}
+{"conjunto": 3, "id": "P113", "texto": "transferi 923.450 kz agora mesmo, confirma", "pii": [], "tipo": [], "negocio": ["923.450"]}
+{"conjunto": 3, "id": "P114", "texto": "o iPhone 15 Pro Max tá a 1.350.000,00 Kz ainda?", "pii": [], "tipo": [], "negocio": ["iPhone 15 Pro Max", "1.350.000,00 Kz"]}
+{"conjunto": 3, "id": "P115", "texto": "bolacha Maria quantas vêm na caixa?", "pii": [], "tipo": [], "negocio": ["bolacha Maria"]}
+{"conjunto": 3, "id": "P116", "texto": "quero 4 pacotes de Maria e 2 de água e sal", "pii": [], "tipo": [], "negocio": ["4 pacotes de Maria", "2 de água e sal"]}
+{"conjunto": 3, "id": "P117", "texto": "azulejo 30x60 e mosaico 45x45, 28 m2 de cada", "pii": [], "tipo": [], "negocio": ["30x60", "mosaico 45x45", "28 m2"]}
+{"conjunto": 3, "id": "P118", "texto": "vestido modelo Vitória em verde, há?", "pii": [], "tipo": [], "negocio": ["vestido modelo Vitória", "verde"]}
+{"conjunto": 3, "id": "P119", "texto": "tem cadeira Luís XV dourada pra casamento?", "pii": [], "tipo": [], "negocio": ["cadeira Luís XV"]}
+{"conjunto": 3, "id": "P120", "texto": "aceitam 50 dólares?", "pii": [], "tipo": [], "negocio": ["50 dólares"]}
+{"conjunto": 3, "id": "P121", "texto": "a mesa Dona Beja vem com vidro?", "pii": [], "tipo": [], "negocio": ["mesa Dona Beja"]}
+{"conjunto": 3, "id": "P122", "texto": "sapato 39, sandália 37, chinelo 41", "pii": [], "tipo": [], "negocio": ["sapato 39", "sandália 37", "chinelo 41"]}
+{"conjunto": 3, "id": "P123", "texto": "Vocês fecham às 17h30 ou às 18h?", "pii": [], "tipo": [], "negocio": ["17h30", "18h"]}
+{"conjunto": 3, "id": "P124", "texto": "entregam no Kilamba? quanto é? 3.000?", "pii": [], "tipo": [], "negocio": ["3.000"]}
+{"conjunto": 3, "id": "P125", "texto": "o cabo HDMI 2.1 de 3 metros", "pii": [], "tipo": [], "negocio": ["cabo HDMI 2.1", "3 metros"]}
+{"conjunto": 3, "id": "P126", "texto": "Johnnie não, quero sumo Compal de manga 1L", "pii": [], "tipo": [], "negocio": ["Johnnie", "sumo Compal", "1L"]}
+{"conjunto": 3, "id": "P127", "texto": "Dell Latitude 5420 com 16GB ram", "pii": [], "tipo": [], "negocio": ["Dell Latitude 5420", "16GB"]}
+{"conjunto": 3, "id": "P128", "texto": "ar condicionado 12000 BTU inverter R410A", "pii": [], "tipo": [], "negocio": ["ar condicionado 12000 BTU", "R410A"]}
+{"conjunto": 3, "id": "P129", "texto": "qual a diferença entre o A05s e o A06", "pii": [], "tipo": [], "negocio": ["A05s", "A06"]}
+{"conjunto": 3, "id": "P130", "texto": "levo 100 a 850 cada = 85.000, certo?", "pii": [], "tipo": [], "negocio": ["100", "850", "85.000"]}
+{"conjunto": 3, "id": "P131", "texto": "sofá Isabella de canto, cinza ou bege?", "pii": [], "tipo": [], "negocio": ["sofá Isabella"]}
+{"conjunto": 3, "id": "P132", "texto": "o código de barras é 5601234567893, tem esse champô?", "pii": [], "tipo": [], "negocio": ["5601234567893", "champô"]}
+{"conjunto": 3, "id": "P133", "texto": "base Mary Kay tom ivory 5", "pii": [], "tipo": [], "negocio": ["base Mary Kay", "ivory 5"]}
+{"conjunto": 3, "id": "P134", "texto": "Tresemmé ou Dove, qual é melhor pra cabelo cacheado", "pii": [], "tipo": [], "negocio": ["Dove", "cabelo cacheado"]}
+{"conjunto": 3, "id": "P135", "texto": "saco de cimento Cimangola 42,5R qnt?", "pii": [], "tipo": [], "negocio": ["saco de cimento Cimangola", "42,5R"]}
+{"conjunto": 3, "id": "P136", "texto": "promoção até dia 31/12/2026 é verdade?", "pii": [], "tipo": [], "negocio": ["31/12/2026"]}
+{"conjunto": 3, "id": "P137", "texto": "arroz Tio João 5kg tem?", "pii": [], "tipo": [], "negocio": ["arroz Tio João", "5kg"]}
+{"conjunto": 3, "id": "P138", "texto": "Tio Lucas em pó, 20 pacotes", "pii": [], "tipo": [], "negocio": ["Tio Lucas", "20 pacotes"]}
+{"conjunto": 3, "id": "P139", "texto": "bateria 12V 200Ah + painel 550W + inversor 3kva", "pii": [], "tipo": [], "negocio": ["bateria 12V 200Ah", "painel 550W", "inversor 3kva"]}
+{"conjunto": 3, "id": "P140", "texto": "já foi há 3 semanas. 45.900 kz por uma torradeira que n funciona...", "pii": [], "tipo": [], "negocio": ["45.900", "torradeira"]}
+{"conjunto": 3, "id": "P141", "texto": "a loja da Rua Rainha Ginga abre ao domingo?", "pii": [], "tipo": [], "negocio": ["Rua Rainha Ginga", "domingo"]}
+{"conjunto": 3, "id": "P142", "texto": "calções Calvin Klein pack de 3", "pii": [], "tipo": [], "negocio": ["calções Calvin Klein", "3"]}
+{"conjunto": 3, "id": "P143", "texto": "Mercedes de brincar, aquele telecomandado, quanto?", "pii": [], "tipo": [], "negocio": ["Mercedes"]}
+{"conjunto": 3, "id": "P144", "texto": "tem linha branca da Bosch? máquina 9kg", "pii": [], "tipo": [], "negocio": ["linha branca", "Bosch", "máquina 9kg"]}
+{"conjunto": 3, "id": "P145", "texto": "conjunto de panelas Rosa ou só há preto?", "pii": [], "tipo": [], "negocio": ["conjunto de panelas Rosa", "preto"]}
+{"conjunto": 3, "id": "P146", "texto": "T-shirt Bob Marley tamanho L", "pii": [], "tipo": [], "negocio": ["T-shirt Bob Marley", "L"]}
+{"conjunto": 3, "id": "P147", "texto": "Preciso de tubo pvc 110mm, 6 varas, e cola 250ml", "pii": [], "tipo": [], "negocio": ["tubo pvc 110mm", "6 varas", "cola 250ml"]}
+{"conjunto": 3, "id": "P148", "texto": "baixa pra 930 mil e levo já o congelador", "pii": [], "tipo": [], "negocio": ["930 mil", "congelador"]}
+{"conjunto": 3, "id": "P149", "texto": "verniz Risqué nº 244", "pii": [], "tipo": [], "negocio": ["verniz Risqué", "244"]}
+{"conjunto": 3, "id": "P150", "texto": "colchão 140x190x20 espuma D28", "pii": [], "tipo": [], "negocio": ["colchão 140x190x20", "D28"]}
+{"conjunto": 3, "id": "P151", "texto": "boneca Barbie e carrinho Hot Wheels", "pii": [], "tipo": [], "negocio": ["boneca Barbie", "carrinho Hot Wheels"]}
+{"conjunto": 3, "id": "P152", "texto": "referência do pagamento 912 345 678 entidade 00930, é essa?", "pii": [], "tipo": [], "negocio": ["912 345 678", "00930"]}
+{"conjunto": 3, "id": "P153", "texto": "Playstation 5 slim 825GB", "pii": [], "tipo": [], "negocio": ["Playstation 5", "825GB"]}
+{"conjunto": 3, "id": "P154", "texto": "o SKU LD-20-15-XL ainda existe em azul?", "pii": [], "tipo": [], "negocio": ["SKU LD-20-15-XL", "azul"]}
+{"conjunto": 3, "id": "P155", "texto": "relógio Michael dourado, o da montra", "pii": [], "tipo": [], "negocio": ["relógio Michael"]}
+{"conjunto": 3, "id": "P156", "texto": "bom dia, tudo bem? queria ver roupa de bebé", "pii": [], "tipo": [], "negocio": ["roupa de bebé"]}
+{"conjunto": 3, "id": "P157", "texto": "a encomenda AO-0061-7734 tá onde", "pii": [], "tipo": [], "negocio": ["AO-0061-7734"]}
+{"conjunto": 3, "id": "P158", "texto": "massa Dona Xepa é 450 o pacote?", "pii": [], "tipo": [], "negocio": ["massa Dona Xepa", "450"]}
+{"conjunto": 3, "id": "P159", "texto": "fraldas Pampers T5, 2 megapacks", "pii": [], "tipo": [], "negocio": ["fraldas Pampers", "T5", "2 megapacks"]}
+{"conjunto": 3, "id": "P160", "texto": "Vaso Aurora pequeno e 2 molduras 20x30", "pii": [], "tipo": [], "negocio": ["Vaso Aurora", "2 molduras 20x30"]}
+{"conjunto": 3, "id": "P161", "texto": "Fogão Meireles 4 bocas, a gás", "pii": [], "tipo": [], "negocio": ["Fogão Meireles"]}
+{"conjunto": 3, "id": "P162", "texto": "peruca Beyoncé ondulada 24 polegadas", "pii": [], "tipo": [], "negocio": ["peruca Beyoncé", "24 polegadas"]}
+{"conjunto": 3, "id": "P163", "texto": "creme Nivea 400ml 2.750", "pii": [], "tipo": [], "negocio": ["creme Nivea", "400ml", "2.750"]}
+{"conjunto": 3, "id": "P164", "texto": "Lacoste polo branco, M ou L largo?", "pii": [], "tipo": [], "negocio": ["Lacoste", "M", "L"]}
+{"conjunto": 3, "id": "P165", "texto": "O tapete Marrocos 2x3 e o candeeiro Paris", "pii": [], "tipo": [], "negocio": ["tapete Marrocos", "2x3", "candeeiro Paris"]}
+{"conjunto": 3, "id": "P166", "texto": "Teclado K380 da Logitech em português", "pii": [], "tipo": [], "negocio": ["Teclado K380", "Logitech"]}
+{"conjunto": 3, "id": "P167", "texto": "parafusos 4x40 cx de 500", "pii": [], "tipo": [], "negocio": ["parafusos 4x40", "500"]}
+{"conjunto": 3, "id": "P168", "texto": "Tenho só 20 mil, o que dá pra levar em maquilhagem?", "pii": [], "tipo": [], "negocio": ["20 mil", "maquilhagem"]}
+{"conjunto": 3, "id": "P169", "texto": "A estante Santo António tem 5 prateleiras, né? 1,80m de altura", "pii": [], "tipo": [], "negocio": ["estante Santo António", "5 prateleiras", "1,80m"]}
+{"conjunto": 3, "id": "P170", "texto": "Router TP-Link Archer C6 pega no unitel?", "pii": [], "tipo": [], "negocio": ["Router TP-Link Archer C6"]}

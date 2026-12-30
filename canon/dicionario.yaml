@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.344"
+versao_dicionario: "1.345"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10806,7 +10806,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.38"
     conceito: "Os tokens de substituição"
-    canonico: "TELEFONE_n, BSUID_n, EMAIL_n, NIF_n, MORADA_n, PESSOA_n"
+    canonico: "TELEFONE_n, BSUID_n, EMAIL_n, NIF_n, MORADA_n, PESSOA_n, e desde a emenda 1.345 DOCUMENTO_n, CONTA_n, NASCIMENTO_n, REDE_n"
     literais:
       - "TELEFONE_n"
       - "BSUID_n"
@@ -10814,6 +10814,10 @@ entradas:
       - "NIF_n"
       - "MORADA_n"
       - "PESSOA_n"
+      - "DOCUMENTO_n"
+      - "CONTA_n"
+      - "NASCIMENTO_n"
+      - "REDE_n"
     nomes:
       - "TELEFONE_n"
       - "BSUID_n"
@@ -10821,6 +10825,10 @@ entradas:
       - "NIF_n"
       - "MORADA_n"
       - "PESSOA_n"
+      - "DOCUMENTO_n"
+      - "CONTA_n"
+      - "NASCIMENTO_n"
+      - "REDE_n"
     nomes_nota:
       - "a"
       - "z"
@@ -39106,6 +39114,58 @@ entradas:
     nomes:
       - "MAXIMO_DE_ARTIGOS_NA_FRASE"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.215"
+    conceito: "Tokens novos da minimização"
+    canonico: "DOCUMENTO_n, CONTA_n, NASCIMENTO_n, REDE_n"
+    literais:
+      - "DOCUMENTO_n"
+      - "CONTA_n"
+      - "NASCIMENTO_n"
+      - "REDE_n"
+    nomes:
+      - "DOCUMENTO_n"
+      - "CONTA_n"
+      - "NASCIMENTO_n"
+      - "REDE_n"
+    nomes_nota:
+      - "DOCUMENTO"
+      - "CONTA"
+      - "REDE"
+    variantes_literais: []
+  - seccao: "3.215"
+    conceito: "O que o cliente diz de si"
+    canonico: "SENSIVEL_NA_CONVERSA"
+    literais:
+      - "SENSIVEL_NA_CONVERSA"
+    nomes:
+      - "SENSIVEL_NA_CONVERSA"
+    nomes_nota:
+      - "SENSIVEL"
+    variantes_literais: []
+  - seccao: "3.215"
+    conceito: "Um sítio não é um assunto"
+    canonico: "PONTO_DE_REFERENCIA"
+    literais:
+      - "PONTO_DE_REFERENCIA"
+    nomes:
+      - "PONTO_DE_REFERENCIA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.215"
+    conceito: "Tentativas travadas"
+    canonico: "tool_com_dados_de_outro, resposta_com_fuga_travada"
+    literais:
+      - "tool_com_dados_de_outro"
+      - "resposta_com_fuga_travada"
+    nomes:
+      - "tool_com_dados_de_outro"
+      - "resposta_com_fuga_travada"
+    nomes_nota:
+      - "agr_tool_tenant_mismatch_total"
+      - "agr_guard_out_total"
+      - "veredicto"
+      - "fuga"
     variantes_literais: []
 
 tabelas:

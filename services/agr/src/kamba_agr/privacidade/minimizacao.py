@@ -138,7 +138,7 @@ COMPRIMENTO_DE_REFERENCIA: Final = 2_000
 #: falha nada.** Ver a nota do `TECTO_MS`.
 ALVO_P95_MS: Final = 30
 
-#: A forma de um token. Fechada, e e a dos seis tipos do criterio 2.
+#: A forma de um token. Fechada, e e a dos tipos do `detector.TIPOS`.
 #:
 #: Usa-se para **remover** os tokens que o modelo invente (criterio 6), pelo que
 #: tem de casar exactamente o que o `_token` produz — ha um teste de ida e volta

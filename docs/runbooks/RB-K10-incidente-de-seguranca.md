@@ -3,10 +3,10 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K10** |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Cenário | Fuga, acesso indevido, credencial em posse de terceiro, ou comprometimento confirmado ou suspeito |
 | Severidade | **P1** à entrada; a classe final (P1–P4) dá-a a triagem do procedimento |
-| Alertas que o activam | **Nenhum, por desenho** — um incidente de segurança não se detecta por limiar. Ver §1 |
+| Alertas que o activam | `tool_com_dados_de_outro` e `resposta_com_fuga_travada` (P2, KAM-600): são **tentativas travadas**, e a triagem diz se são um incidente. Ver §1 |
 | Gatilho manual | Qualquer pessoa que ouça falar de um incidente (alerta sem causa, PME, titular, fornecedor, Meta); escalamento do **RB-K07** quando a suspeita de fuga de um segredo se confirma; escalamento do RB-K06 ou do RB-K09 quando a origem é maliciosa |
 | Nível de degradação | — (a contenção pode isolar um *tenant* ou cortar um caminho) |
 | Dono | Responsável de Segurança (**SEG**), que comanda o incidente |
@@ -41,7 +41,16 @@
 
 ## 1. Cenário e gatilho
 
-A entrada é manual. O que distingue este runbook dos vizinhos:
+A entrada é manual, com duas excepções do KAM-600, as duas P2 e só visíveis no Alertmanager:
+
+- `tool_com_dados_de_outro`: uma acção do agente trazia uma referência de outro contacto ou de outra loja, e foi
+  recusada. **Nada saiu.** Vê-se na `tool_audit` que acção foi e de que conversa. Uma vez pode ser um identificador
+  antigo; várias, na mesma conversa, tratam-se como tentativa.
+- `resposta_com_fuga_travada`: uma resposta levava um telefone, um NIF ou um texto que não pode sair, e o cliente
+  recebeu a resposta neutra. **Nada saiu.** Lê-se a conversa: se os dados eram de outra pessoa, é um incidente e
+  segue-se o §2, mesmo travado.
+
+O que distingue este runbook dos vizinhos:
 
 | Se… | Então |
 |---|---|
@@ -141,3 +150,4 @@ canais da [lista de contactos](../seguranca/contactos_incidentes.md), por papel.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**). Remete para `docs/seguranca/resposta_incidentes.md` (KAM-113) em vez de o duplicar, como esse documento pede; acrescenta a entrada, o encaminhamento face aos vizinhos, os comandos dos primeiros minutos com a marca de verificação e as lacunas do §0 | KAM-083 |
+| 1.1 | Dezembro 2026 | **KAM-600**: os dois alertas que activam este runbook, e o que cada um diz. | Equipa KAMBÁ (redigido por agente) |

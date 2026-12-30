@@ -73,6 +73,8 @@ IMPRESSOES = {
     "1.5.0": "b69ca99a90ec3685e1be4325b2357be37df05bf98ee7d40686f105efcaa4271e",
     # KAM-453: dois telefones, ou uma referencia, deixam de ser um cartao; o IBAN tem pais.
     "1.5.1": "230494fc9a809bf7f72b08323ed3bd23255255cac2488cbb6bb331593da83195",
+    # KAM-600: o que o cliente diz de si, numa lista a parte da dos artigos.
+    "1.6.0": "5ca6d88b68076fa7c7cba744e858a96c3e3c7b898caa01e87bc1f1f24254864d",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.

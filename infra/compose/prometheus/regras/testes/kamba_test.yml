@@ -573,6 +573,61 @@ tests:
               resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
 
+  # ========================== KAM-600: os dois alertas de seguranca do AGR
+
+  - interval: 1m
+    name: "tool_com_dados_de_outro: a primeira, serie nascida a 1 — dispara, e resolve passada a janela"
+    input_series:
+      - series: 'agr_tool_tenant_mismatch_total{job="agr",instance="agr-1:8000"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: tool_com_dados_de_outro
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+              job: agr
+              instance: agr-1:8000
+            exp_annotations:
+              resumo: Uma accao com dados de outro contacto ou de outra loja foi recusada.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+      - eval_time: 60m
+        alertname: tool_com_dados_de_outro
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_com_fuga_travada: a primeira, serie nascida a 1 — dispara, e resolve passada a janela"
+    input_series:
+      - series: 'agr_guard_out_total{job="agr",instance="agr-1:8000",veredicto="fuga"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: resposta_com_fuga_travada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+              job: agr
+              instance: agr-1:8000
+              veredicto: fuga
+            exp_annotations:
+              resumo: Uma resposta ao cliente levava dados que nao podem sair, e foi travada.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+      - eval_time: 60m
+        alertname: resposta_com_fuga_travada
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_com_fuga_travada: as respostas aceites a subir nao disparam"
+    input_series:
+      - series: 'agr_guard_out_total{job="agr",instance="agr-1:8000",veredicto="ok"}'
+        values: '0+3x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: resposta_com_fuga_travada
+        exp_alerts: []
+
   # ===================================== KAM-353: o que nao chega ao cliente
 
   - interval: 1m
