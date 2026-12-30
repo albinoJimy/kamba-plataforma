@@ -43,6 +43,7 @@ class TestVeredicto(unittest.TestCase):
             **{k.replace("_", " "): v for k, v in respostas.items()},
         }
         emitidos: list[tuple[str, bool]] = []
+        self.consultas: list[str] = []
 
         def exigir(rotulo: str, certo: bool, porque: str, **_: Any) -> None:
             emitidos.append((rotulo, certo))
@@ -60,7 +61,7 @@ class TestVeredicto(unittest.TestCase):
             "flag_do_pod": lambda _s, _n: flag, "um": lambda q: "900" if "q:demora" in q else "agora", "TENANT": "t", "Cliente": lambda: mock.Mock(escritas=["agora"]), "exigir": exigir, "escrever": escrever,
             "tocar": lambda _c, _r, _t: {"id": "r", "texto": "Carregador"},
             "emitir": lambda rotulo, certo, **_: emitidos.append((rotulo, certo)),
-            "sql": lambda _q: [["classify", "ok", "7", "900", "20", "0.001", "800"]],
+            "sql": lambda q: self.consultas.append(q) or [["classify", "ok", "7", "900", "20", "0.001", "800"]],
             "time": mock.Mock(sleep=lambda _s: None, time=time.time),
         }
         exec(compile(frases.MEDICAO, "<medicao>", "exec"), espaco)  # noqa: S102 — o guiao e do repositorio
@@ -80,6 +81,8 @@ class TestVeredicto(unittest.TestCase):
     def test_com_a_flag_um_carrinho_esvaziado_por_uma_frase_vaga_falha(self) -> None:
         """KAM-587."""
         self.assertEqual(self._medir(flag="ligada")[-1], ("o estado da conversa", True))
+        vistas = sum("q:a-vista" in q for q in self.consultas)
+        self.assertEqual(vistas, 5, "a Meta recusa o numero ficticio: cada pergunta da-se como entregue")
         self.assertEqual(self._medir(flag="ligada", ver_carrinho="O carrinho est\u00e1 vazio.")[-1], ("o estado da conversa", False))
         calado = self._medir(flag="ligada", quero_comprar_um_carregador_e_um_submarino="Carregador")
         self.assertEqual(calado[-1], ("o estado da conversa", False), "KAM-598")
