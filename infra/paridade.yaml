@@ -348,7 +348,6 @@ funcoes:
     nome: "Uma frase vaga pergunta, em vez de mudar o carrinho. Gasta com o modelo"
     abre: primeira_loja
     falta:
-      - "medicao KAM-583"
       - "textos"
   - id: gestao
     nome: "Reservas, correcção de encomendas e ficha do cliente no painel"
@@ -1271,8 +1270,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
-      carrinho. Falta medir em `staging` com o modelo verdadeiro, aprovar os três textos e a ordem do fundador para
-      produção.
+      carrinho. Medido em `staging` com o modelo verdadeiro; falta aprovar os três textos e a ordem do fundador
+      para produção.
     credor: KAM-587
   - eixo: variavel
     nomes:
