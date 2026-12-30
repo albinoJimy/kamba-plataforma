@@ -155,7 +155,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As sessenta e sete rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As sessenta e oito rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -194,6 +194,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as duas da morada** (KAM-395): guardar o que o cliente disse, e mostrá-la ao dono, em
  * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
  * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
+ * **E a da fotografia** (KAM-606): o dono tira-a de um produto dele (`../produtos/foto.ts`).
  *
  * **E as duas das variantes** (KAM-389): lê-las, sempre, e gravá-las com a `COM_VARIANTES` (`../produtos/variantes.ts`).
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
@@ -267,6 +268,7 @@ export const ROTAS = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/remove-product-photo",
   "/internal/product-variants",
   "/internal/save-product-variants",
   "/internal/pending-approvals",
@@ -544,6 +546,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/order-address": moradas.moradaDaEncomenda,
   "/internal/product-details": catalogo.lerFicha,
   "/internal/save-product-details": catalogo.gravarFicha,
+  "/internal/remove-product-photo": catalogo.tirarFotografia,
   "/internal/product-variants": catalogo.lerVariantes,
   "/internal/save-product-variants": catalogo.gravarVariantes,
   "/internal/cancel-order": cancelamento.cancelar,

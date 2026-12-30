@@ -74,7 +74,7 @@ import { identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDo
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
-import { operacoesDaFicha, operacoesDasVariantes } from "./produtos/index.ts";
+import { operacoesDaFicha, operacoesDaFotografia, operacoesDasVariantes } from "./produtos/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
@@ -532,6 +532,9 @@ const fichas =
       )
     : undefined;
 
+/** Tirar a fotografia de um produto (KAM-606). */
+const fotografias = operacoesDaFotografia(transaccaoDeTenant);
+
 /** As variantes dos produtos (KAM-389). Lê-las não depende da flag: as que há têm de se poder vender. */
 const variantes = operacoesDasVariantes(transaccaoDeTenant, operacoes.screen, comVariantes);
 
@@ -540,7 +543,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, aprovacao, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, aprovacao, dia, gestao, indicadores, fichas, fotografias, variantes, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

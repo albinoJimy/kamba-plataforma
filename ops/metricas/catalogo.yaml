@@ -608,6 +608,15 @@ metricas:
     ajuda: Idade do teste passado mais antigo de uma loja por activar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- a fotografia que um dono tirou (KAM-606)
+  - nome: foto_retirada_por_apagar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/fotografias.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da fotografia tirada mais antiga ainda por apagar, em segundos.
+    etiquetas: []
+
   # ------------------------------------- as mensagens-modelo das lojas (KAM-550)
   #
   # Lidas tambem com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Faltam as duas quando a leitura falha.

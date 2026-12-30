@@ -246,6 +246,7 @@ import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { MENSALIDADE } from "./mensalidade.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
+import { FOTOGRAFIAS_POR_APAGAR } from "./fotografias.ts";
 import { PARTICOES } from "./particoes.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
@@ -1511,6 +1512,8 @@ export function criarApp(
         ORCAMENTOS.exposicao() +
         // KAM-582: os meses seguintes das tabelas partidas.
         PARTICOES.exposicao() +
+        // KAM-606: a fotografia tirada mais antiga por apagar.
+        FOTOGRAFIAS_POR_APAGAR.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.

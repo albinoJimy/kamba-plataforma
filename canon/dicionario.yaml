@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.353"
+versao_dicionario: "1.354"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39760,6 +39760,73 @@ entradas:
       - "ESPERA_PELA_FOTO_MS"
       - "ESPERA_PELO_CARREGAMENTO_MS"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "As fotografias que o dono tirou"
+    canonico: "offer_terms.fotos_retiradas"
+    literais:
+      - "offer_terms.fotos_retiradas"
+    nomes:
+      - "offer_terms.fotos_retiradas"
+    nomes_nota:
+      - "produto"
+      - "CHECK"
+      - "foto_ref"
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "Há um ficheiro por apagar"
+    canonico: "offer_terms.foto_por_apagar_at"
+    literais:
+      - "offer_terms.foto_por_apagar_at"
+    nomes:
+      - "offer_terms.foto_por_apagar_at"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "Tirar a fotografia"
+    canonico: "POST /internal/remove-product-photo com {sku}"
+    literais:
+      - "{sku}"
+    nomes:
+      - "sku"
+    nomes_nota:
+      - "dono"
+      - "ok"
+      - "NOT_FOUND"
+      - "settings.update"
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "Se os clientes vêem uma"
+    canonico: "comFotografia na resposta do POST /internal/get-offer"
+    literais:
+      - "comFotografia"
+    nomes:
+      - "comFotografia"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "A rota do painel"
+    canonico: "POST /painel/produtos/{sku}/fotografia, rota fotografia_tirar"
+    literais:
+      - "fotografia_tirar"
+    nomes:
+      - "fotografia_tirar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.221"
+    conceito: "A espera pelo ficheiro"
+    canonico: "foto_retirada_por_apagar_age_seconds"
+    literais:
+      - "foto_retirada_por_apagar_age_seconds"
+    nomes:
+      - "foto_retirada_por_apagar_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "fotos_retiradas"
+      - "fotografia_por_apagar"
     variantes_literais: []
   - seccao: "3.220"
     conceito: "O dono diz que transferiu"

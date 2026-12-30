@@ -324,7 +324,6 @@ funcoes:
     pede:
       - ficha
     falta:
-      - "codigo KAM-606"
       - "medicao KAM-362"
       - textos
   - id: variantes
@@ -1068,9 +1067,9 @@ diferencas:
     funcao: foto_do_produto
     estado: em_falta
     razao: >-
-      KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. Antes de produção, o dono tem
-      de poder tirar uma fotografia (KAM-606), e falta a ordem do fundador.
-    credor: KAM-606
+      KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
+      (KAM-606). Falta medir, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-362
   - eixo: variavel
     nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"

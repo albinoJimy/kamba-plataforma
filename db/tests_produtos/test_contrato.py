@@ -332,6 +332,9 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_recusada_at",
                 # KAM-362 (0210): a chave da fotografia, ao publicar.
                 "foto_ref",
+                # KAM-606 (0212): as que o dono tirou, e o ficheiro por apagar.
+                "fotos_retiradas",
+                "foto_por_apagar_at",
                 # KAM-385: o codigo de barras, pelo `/internal/set-offer` e pela importacao.
                 "codigo_barras",
                 # KAM-389: muda-se o nome de um valor sem fazer outra combinacao.
@@ -383,6 +386,9 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_recusada_at",
                 # KAM-362 (0210): a chave da fotografia, ao publicar.
                 "foto_ref",
+                # KAM-606 (0212): as que o dono tirou, e o ficheiro por apagar.
+                "fotos_retiradas",
+                "foto_por_apagar_at",
                 # KAM-385 (0149).
                 "codigo_barras",
                 # KAM-389 (0153): os `eixos` escreve-os a `variantes_definir`.

@@ -109,6 +109,8 @@ export const ROTAS_DO_PAINEL = [
   "cliente",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
+  // KAM-606: tirar a fotografia de um produto.
+  "fotografia_tirar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
   "segunda_pessoa",
   "segunda_pessoa_pedir",

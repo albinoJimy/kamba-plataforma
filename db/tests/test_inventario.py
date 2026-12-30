@@ -1380,6 +1380,9 @@ INVENTARIO = {
         "ficha_recusada_at": ("timestamp with time zone", SIM, None, "nao"),
         # KAM-362 (0210): a fotografia que o cliente ve.
         "foto_ref": ("text", SIM, None, "nao — a chave do STO da fotografia do produto, nunca um URL"),
+        # KAM-606 (0212): as que o dono tirou.
+        "fotos_retiradas": ("ARRAY", NAO, "'{}'::text[]", "nao — as chaves do STO das fotografias que o dono tirou"),
+        "foto_por_apagar_at": ("timestamp with time zone", SIM, None, "nao"),
         "codigo_barras": ("text", SIM, None, "nao — o codigo impresso no produto, por `CHECK`"),
         # KAM-389 (0153): as variantes.
         "eixos": ("jsonb", SIM, None, "nao — os eixos e os valores de um produto com variantes («cor», «azul»)"),
@@ -6693,6 +6696,8 @@ class TestInventario(ComBase):
                     "offer_terms_garantia_ck",
                     # KAM-362 (0210).
                     "offer_terms_foto_ref_ck",
+                    # KAM-606 (0212).
+                    "offer_terms_fotos_retiradas_ck",
                     # KAM-045 (0033): as **tres** que a reserva de stock
                     # acrescenta a tabela do KAM-043. Eram quatro: o
                     # `offer_terms_stock_garantido_exige_quantidade_ck` saiu

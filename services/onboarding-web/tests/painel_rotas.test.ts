@@ -40,6 +40,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   // KAM-534: o que a loja paga à KAMBÁ.
   ["GET /painel/mensalidade", "mensalidade", "painel"],
   ["POST /painel/mensalidade/transferi", "mensalidade_transferi", "painel"],
+  ["POST /painel/produtos/:id/fotografia", "fotografia_tirar", "painel"],
   ["GET /painel/importacao", "importacao", "painel"],
   ["GET /painel/importacao/modelo", "importacao_modelo", "painel"],
   ["POST /painel/importacao", "importar", "painel"],
