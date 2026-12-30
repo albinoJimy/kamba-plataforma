@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.343"
+versao_dicionario: "1.344"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9986,7 +9986,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, cart:seguir:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, aprov:sim:{order_id}, aprov:nao:{order_id}, aprov:{motivo}:{order_id}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, cart:seguir:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, aprov:sim:{order_id}, aprov:nao:{order_id}, aprov:{motivo}:{order_id}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro, morada:certa, morada:outra"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -10029,6 +10029,8 @@ entradas:
       - "zona:outra"
       - "bairro:{resumo}"
       - "bairro:outro"
+      - "morada:certa"
+      - "morada:outra"
     nomes:
       - "opt"
       - "sku"
@@ -10083,6 +10085,8 @@ entradas:
       - "outra"
       - "bairro"
       - "resumo"
+      - "morada"
+      - "certa"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -10115,6 +10119,9 @@ entradas:
       - "valor"
       - "cart"
       - "seguir"
+      - "morada"
+      - "certa"
+      - "outra"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -10161,16 +10168,20 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.29.3"
+    canonico: "1.30.1"
     literais:
-      - "1.29.3"
+      - "1.30.1"
     nomes: []
     nomes_nota:
+      - "duvida"
+      - "entrega"
+      - "cart"
+      - "FALTAM_ARTIGOS"
+      - "pedido_visto"
       - "apagar_dados"
       - "PELA_DESCRICAO"
       - "corr"
       - "sugestao"
-      - "cart"
       - "draft"
       - "seguir"
       - "variante"
@@ -39055,6 +39066,46 @@ entradas:
       - "prod"
       - "staging"
       - "sms_destinos_autorizados"
+    variantes_literais: []
+  - seccao: "3.214"
+    conceito: "A morada está por confirmar"
+    canonico: "cart.entrega.duvida"
+    literais:
+      - "cart.entrega.duvida"
+    nomes:
+      - "cart.entrega.duvida"
+    nomes_nota:
+      - "true"
+    variantes_literais: []
+  - seccao: "3.214"
+    conceito: "A resposta do cliente"
+    canonico: "morada:certa, morada:outra"
+    literais:
+      - "morada:certa"
+      - "morada:outra"
+    nomes:
+      - "morada"
+      - "certa"
+      - "outra"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.214"
+    conceito: "Faltou juntar um artigo"
+    canonico: "aviso FALTAM_ARTIGOS"
+    literais:
+      - "FALTAM_ARTIGOS"
+    nomes:
+      - "FALTAM_ARTIGOS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.214"
+    conceito: "Quantos artigos se juntam de uma frase"
+    canonico: "MAXIMO_DE_ARTIGOS_NA_FRASE = 5"
+    literais:
+      - "MAXIMO_DE_ARTIGOS_NA_FRASE"
+    nomes:
+      - "MAXIMO_DE_ARTIGOS_NA_FRASE"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

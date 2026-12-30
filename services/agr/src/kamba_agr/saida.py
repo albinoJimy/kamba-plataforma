@@ -326,6 +326,9 @@ ZONA_MAIS: Final = "zona:mais"
 ZONA_OUTRA: Final = "zona:outra"
 PREFIXO_DO_BAIRRO: Final = "bairro:"
 BAIRRO_OUTRO: Final = "bairro:outro"
+#: KAM-598. A resposta a «É esta a morada?».
+MORADA_CERTA: Final = "morada:certa"
+MORADA_OUTRA: Final = "morada:outra"
 TITULOS_DA_ENTREGA: Final = {
     MODO_DE_LEVANTAMENTO: "Levantar na loja",
     MODO_DE_ENTREGA: "Entrega ao domicílio",
@@ -333,6 +336,8 @@ TITULOS_DA_ENTREGA: Final = {
     ZONA_MAIS: TITULO_DE_MAIS,
     ZONA_OUTRA: "Outra zona",
     BAIRRO_OUTRO: "Outro bairro",
+    MORADA_CERTA: "Sim, é esta",
+    MORADA_OUTRA: "Escrever outra",
 }
 
 #: KAM-406. O que o cliente escolhe num artigo em falta: `falta:{saida}:{falta_id}`. As saidas sao
