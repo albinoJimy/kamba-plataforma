@@ -11,6 +11,7 @@ Le-se dela, e nao de um campo do *checkpoint*, por estas razoes:
 * as instrucoes de pagamento (KAM-402) saltam-se: o «Já paguei» delas nao fecha uma lista;
 * a resposta a uma imagem (KAM-384) salta-se: quem manda uma foto a meio de uma lista e depois
   escreve «o segundo» responde a lista, e nao aos dois botoes da imagem;
+* um ecra so de saidas (KAM-599) salta-se, pela mesma razao: nao perguntava nada (`saidas_do_ecra.so_de_saida`);
 * o turno que se repete nao le a resposta que ele proprio deu (a chave leva o `turn_id`).
 """
 
@@ -22,8 +23,11 @@ from typing import Any, Final
 from kamba_core import tenant_guard
 
 from .escolhas import Aberta, aberta_de
-from .saida import BOTAO_PROCURAR, PREFIXO_DE_PAGUEI, PREFIXO_DO_ANEXO
+from .saida import BOTAO_PROCURAR, OPCAO_VER_O_MENU, PREFIXO_DE_ABRIR, PREFIXO_DE_PAGUEI, PREFIXO_DO_ANEXO
+from .saidas_do_ecra import COLEGA, O_PEDIDO
 
+#: As opcoes de uma linha: com um texto comprido, os botoes gravam-se como lista (`saida.accao_que_cabe`).
+_ECRA: Final = "coalesce(lista, botoes)"
 #: Vai pelo indice `agent_replies_conversa_idx (tenant_id, conversation_id, criado_at)`.
 SQL_OPCOES_ABERTAS: Final = (
     "SELECT botoes, lista, entregue_at IS NOT NULL FROM platform.agent_replies "
@@ -34,6 +38,9 @@ SQL_OPCOES_ABERTAS: Final = (
     f"AND NOT botoes @> '[{{\"id\": \"{BOTAO_PROCURAR}\"}}]'::jsonb "
     f"AND NOT starts_with(coalesce(botoes->0->>'id', ''), '{PREFIXO_DE_PAGUEI}') "
     f"AND NOT starts_with(coalesce(botoes->0->>'id', ''), '{PREFIXO_DO_ANEXO}') "
+    f"AND NOT (jsonb_array_length({_ECRA}) = 2 AND coalesce({_ECRA}->1->>'id', '') = '{COLEGA}' "
+    f"AND (starts_with(coalesce({_ECRA}->0->>'id', ''), '{PREFIXO_DE_ABRIR}') "
+    f"OR {_ECRA}->0->>'id' IN ('{O_PEDIDO}', '{OPCAO_VER_O_MENU}'))) "
     "AND NOT starts_with(chave, %s) "
     "ORDER BY criado_at DESC LIMIT 1"
 )

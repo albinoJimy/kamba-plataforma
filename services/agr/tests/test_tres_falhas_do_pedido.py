@@ -12,6 +12,7 @@ from typing import Any, Final
 from kamba_agr import saida
 from kamba_agr.escolhas import Aberta, Opcao, aberta_de
 from kamba_agr.moradas_de_entrega import MARCA_DA_MORADA
+from kamba_agr.saidas_do_ecra import so_de_saida
 from kamba_agr.verticais.vendedor import varios_artigos
 from kamba_agr.verticais.vendedor.entrega import ja_respondida
 from kamba_agr.verticais.vendedor.fakes import Produto
@@ -32,7 +33,8 @@ class ComoEmProducao(NosPontos):
     def _no_ecra(self, _estado: Any) -> Any:
         saida_ = self.conversa.saida
         for (_, _, botoes), lista in reversed(list(zip(saida_.enviadas, saida_.listas, strict=True))):
-            if botoes or lista:
+            ids = [b["id"] if isinstance(b, dict) else b for b in lista or botoes]
+            if ids and not so_de_saida(ids):
                 pares = [b if isinstance(b, dict) else {"id": b, "titulo": saida.titulo_do_botao(b)} for b in botoes]
                 return aberta_de(pares, lista)
         return None
