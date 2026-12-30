@@ -152,6 +152,13 @@ coalescência a 1,5 s as vinte davam **um** turno e com o tecto a 3 davam
 dezessete recusas. A tensão entre os critérios 2 e 3 está escrita na *docstring*
 de [`admissao.py`](../services/agr/src/kamba_agr/admissao.py).
 
+**Quem passa do ritmo sabe-o (KAM-603).** A mensagem continua a descartar-se, e o cliente lê uma vez
+«Recebi muitas mensagens seguidas e não consegui ler todas. Espere um minuto e envie outra vez o que falta.»
+Outro aviso só depois de um minuto sem descartes. Não sai ao dono, nem numa conversa que está com uma
+pessoa. A memória do ritmo é de cada réplica: com duas, o tecto de um contacto fica entre 20 e 40 mensagens por
+minuto, e as duas combinam-se pela base para não avisarem as duas (`aviso_do_ritmo.py`).
+Numa conversa que se mantenha perto do limite vários minutos pode sair mais do que um, nunca mais de um por minuto.
+
 Um valor que não seja inteiro **levanta** no arranque, em vez de cair na
 omissão: um tecto mal escrito que caia em silêncio é um tecto que ninguém
 configurou a parecer configurado.
@@ -3261,3 +3268,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.102 | 2026-12-30 | KAM-597 | §7-F: um artigo cancelado não volta com um «sim», «2» escolhe o ponto de levantamento, e «cancelar» não esquece um pedido por pagar |
 | 1.103 | 2026-12-30 | KAM-598 | §7-F: na dúvida a morada pergunta-se, uma lista já respondida não troca o bairro, e os vários artigos de uma frase juntam-se todos |
 | 1.104 | 2026-12-30 | KAM-599 | §7-F: nenhuma resposta fica sem saída, por uma regra só, no envio |
+| 1.105 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |

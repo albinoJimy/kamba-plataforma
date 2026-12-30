@@ -122,6 +122,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-597](tickets/KAM-597.md) | Um artigo cancelado não volta com um «sim», e «2» escolhe o ponto de levantamento | fix | S | P1 | KAM-589 |
 | [KAM-598](tickets/KAM-598.md) | Uma conversa não entra na morada, uma lista antiga não troca o bairro, e dois artigos entram os dois | fix | M | P1 | KAM-597 |
 | [KAM-599](tickets/KAM-599.md) | Nenhuma resposta fica sem saída, e a meio da compra há sempre por onde voltar a ela | feature | M | P1 | KAM-598 |
+| [KAM-603](tickets/KAM-603.md) | Quem passa das 20 mensagens num minuto lê um aviso, uma só vez | fix | S | P2 | KAM-599 |
 
 ---
 

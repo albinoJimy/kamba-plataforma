@@ -3474,6 +3474,8 @@ MUTACOES = [
      "   WHERE tenant_id = $1 AND id = $2\n     FOR UPDATE`;", "   WHERE tenant_id = $1 AND id = $2`;", SAIDA),
     ('avisos da meta: a leitura da qualidade mexe num canal desligado', AM_APLICAR,
      '(linha.estado !== "ativo" && linha.estado !== "restrito")', "false", SAIDA),
+    ('avisos da meta: o aviso do ritmo toma o lugar da resposta por sair', AM_SQL,
+     "|ritmo)'", ")'", SAIDA),
     ('avisos da meta: a resposta por sair repete a que ja saiu', AM_SQL,
      "r ON r.entregue_at IS NULL", "r ON true", SAIDA),
     ('avisos da meta: levantar a restricao apaga a de pagamento', AM_SQL,
@@ -10749,6 +10751,27 @@ MUTACOES = [
     ("pedido estragado: 5 kg sao cinco sacos", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
      '        if _PEDE_A_MEDIDA.search(sem_acento_minusculo(pedido)):',
      '        if False:', AGR_UNIT),
+    # KAM-603. Morrem no `test_aviso_do_ritmo.py` do AGR, menos as duas da base.
+    ("aviso do ritmo: sai um por mensagem descartada", "services/agr/src/kamba_agr/admissao.py",
+     "        novo = invocacao.conversation_id not in self._excedido\n", "        novo = True\n", AGR_UNIT),
+    ("aviso do ritmo: a memoria do excesso nunca acaba", "services/agr/src/kamba_agr/admissao.py",
+     "            del self._excedido[chave]\n", "            pass\n", AGR_UNIT),
+    ("aviso do ritmo: o descarte volta a ser calado", "services/agr/src/kamba_agr/api_interna.py",
+     "                        and not await avisar_o_cliente(invocacao)\n", "                        and False\n", AGR_UNIT),
+    ("aviso do ritmo: uma falha gasta o aviso do excesso", "services/agr/src/kamba_agr/api_interna.py",
+     "                        admissao.esquecer_o_excesso(invocacao)\n", "                        pass\n", AGR_UNIT),
+    ("aviso do ritmo: o dono le uma frase que nao e verdade para ele", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "invocacao.persona != PERSONA_DONO and ", "", AGR_UNIT),
+    ("aviso do ritmo: uma reaccao gasta o aviso", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     " and invocacao.type not in TIPOS_IGNORADOS", "", AGR_UNIT),
+    ("aviso do ritmo: o assistente fala por cima de uma pessoa", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     " or palavra.do_humano or ", " or ", AGR_UNIT),
+    ("aviso do ritmo: uma falha do aviso repete a mensagem", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "        except Exception:  # noqa: BLE001 — ver a nota do modulo\n", "        except ZeroDivisionError:\n", AGR_UNIT),
+    ("aviso do ritmo: cada replica avisa", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "            if cursor.fetchone() is not None:\n", "            if False:\n", "tests_agr"),
+    ("aviso do ritmo: as replicas nao esperam uma pela outra", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", "SELECT hashtextextended(%s, 0)", "tests_agr"),
     # KAM-599. Morrem no `test_saidas_do_ecra.py`, menos a do SQL, que so a base prova.
     ("saida do ecra: uma resposta sem opcoes sai sem saida", "services/agr/src/kamba_agr/saidas_do_ecra.py",
      "    if not ids:\n", "    if False:\n", AGR_UNIT),
@@ -16394,6 +16417,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-598 e KAM-599: idem, para as mutacoes delas.
     "test_tres_falhas_do_pedido",
     "test_saidas_do_ecra",
+    # KAM-603: idem, para as mutacoes `aviso do ritmo:` do AGR.
+    "test_aviso_do_ritmo",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

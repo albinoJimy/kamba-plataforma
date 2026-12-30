@@ -350,6 +350,8 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, envelope!, 1, ligada)).desfecho, "aplicado");
       assert.equal(graph.envios - antes, 0);
       assert.deepEqual(await enviadas(c.tenant), []);
+      // KAM-603: quem insiste com o número parado passa do ritmo, e o aviso não toma o lugar da resposta.
+      await turno(c, "wamid.parado-insiste:ritmo");
       assert.equal(await entregue(reply!), false);
 
       await proibir(false);
@@ -357,7 +359,7 @@ describe("a resposta do AGR contra a base", () => {
       const repor = () => comTenant(produtor, c.tenant, () => produtor.query(SQL_RESPOSTAS_POR_SAIR, [c.tenant, rows[0].id]));
       await repor();
       await repor();
-      const novos = (await envelopes(c.tenant)).filter((e) => e.id !== envelope!.id);
+      const novos = (await envelopes(c.tenant)).filter((e) => e.id !== envelope!.id && e.payload.reply_id === reply);
       assert.equal(novos.length, 2);
       for (const e of novos) await consumir(CONSUMIDOR_DO_OUTBOUND, e, 1, ligada);
       assert.equal(graph.envios - antes, 1, "dois eventos da mesma resposta, um so envio");
