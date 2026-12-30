@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados,
+    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -170,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
     r = comandos.add_parser("apagar-a-pedido", help="o pedido de apagamento de um cliente, nos seis sitios, em staging, no no: medicao, nao gate; apaga (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("copia-dos-dados", help="a copia dos dados que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
+    jornada.argumentos(r)
+    r = comandos.add_parser("corrigir-telefone", help="a correccao do telefone que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
     jornada.argumentos(r)
@@ -351,6 +353,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return apagar_a_pedido.comando(raiz, opcoes)
         if opcoes.comando == "copia-dos-dados":
             return copia_dos_dados.comando(raiz, opcoes)
+        if opcoes.comando == "corrigir-telefone":
+            return corrigir_telefone.comando(raiz, opcoes)
         if opcoes.comando == "purga-das-conversas":
             return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":
