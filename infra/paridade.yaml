@@ -1543,6 +1543,15 @@ diferencas:
     credor: KAM-412
   - eixo: job
     nomes:
+      - "leitura-da-auditoria"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-601: não há diferença. Está parado (`suspend: true`) nos dois manifestos e serve só de molde ao Job que uma
+      pessoa cria à mão num incidente. Aparece aqui porque de staging se lê o inventário, que o diz agendado, e de
+      produção o manifesto.
+  - eixo: job
+    nomes:
       - "reanalise-do-screening"
     difere: só em staging
     funcao: reler_conteudos
