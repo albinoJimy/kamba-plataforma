@@ -31,8 +31,8 @@ No Prometheus:
 | Série | O que diz |
 |---|---|
 | `base_particao_existe{tabela,mes}` | 1 se o mês existe. `seguinte` e `segundo` são os dois que a tarefa cria. A soma dos dois é quantos há |
-| `base_particao_existe{mes="corrente"}` a 0 | normal no primeiro mês de uma base. Nos outros, o mês virou sem partição: vai ao §3 |
-| `base_particao_omissao_bytes{tabela}` | acima de 0, a partição por omissão recebeu linhas. No primeiro mês de uma base é o esperado, e fica assim até se fazer o §3. Pode não descer enquanto lá houver linhas de outros meses: quem diz é a consulta do §3 |
+| `base_particao_existe{mes="corrente"}` a 0 | normal no primeiro mês de `staging`. Uma base instalada depois do KAM-582 nasce com ele. Nos outros meses, virou sem partição: vai ao §3 |
+| `base_particao_omissao_bytes{tabela}` | acima de 0, a partição por omissão recebeu linhas. Em `staging` são as de Dezembro de 2026, e ficam assim até se fazer o §3. Pode não descer enquanto lá houver linhas de outros meses: quem diz é a consulta do §3 |
 
 E a tarefa, com o registo do último *Job*:
 
@@ -106,10 +106,10 @@ O `onboarding-lote` não lê a base, ou não corre. O registo dele diz `particoe
 
 ## 5. Limites
 
-- A tarefa não cria o mês corrente, porque no primeiro mês de uma base as linhas dele já estão na partição por omissão. Essas
-  linhas **não se apagam no fim do prazo** enquanto lá estiverem: depois de o mês acabar, o §3 leva-as.
-- **Um mês que virou sem partição deixa de tocar assim que a tarefa volta a correr**: ela cria os seguintes, e nunca o
-  corrente. As linhas dele ficam na partição por omissão até alguém fazer o §3. Depois de reparar a tarefa, vê sempre a
+- A tarefa só cria o mês corrente se ele ainda não tiver linhas, que é o caso de uma instalação de raiz. Se já tiver, essas linhas
+  **não se apagam no fim do prazo** enquanto estiverem na partição por omissão: depois de o mês acabar, o §3 leva-as.
+- **Um mês que virou sem partição deixa de tocar assim que a tarefa volta a correr**: ela cria os seguintes, e não o
+  corrente, que já tem linhas. As linhas dele ficam na partição por omissão até alguém fazer o §3. Depois de reparar a tarefa, vê sempre a
   `base_particao_existe{mes="corrente"}`.
 - A métrica não vê tabelas partidas por mais de uma coluna, por uma expressão, ou por mês só no segundo nível. Hoje não há
   nenhuma.
@@ -120,3 +120,4 @@ O `onboarding-lote` não lê a base, ou não corre. O registo dele diz `particoe
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Primeira versão, com a reparação ensaiada numa base descartável (KAM-582) | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | Dezembro 2026 | A tarefa cria o mês corrente numa base que ainda não o tem escrito (KAM-582) | Equipa KAMBÁ (redigido por agente) |
