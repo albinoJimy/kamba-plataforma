@@ -3,7 +3,8 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas da `carrinho`. Dois clientes ficticios conversam, dao o
 nome, guardam um carrinho, tem um ficheiro no armazem e pedem uma pessoa. O primeiro pede para se apagar; o segundo nao.
 **Quem apaga e a volta verdadeira do `onboarding-lote`**, de cinco em cinco minutos: aqui so se recuam as datas deste cliente,
-para nao esperar um dia pelo fim da conversa com a pessoa. Demora entre vinte e cinco e cinquenta minutos.
+para nao esperar um dia pelo fim da conversa com a pessoa, nem dez minutos pelo fecho: essas esperas medem-se em
+`db/tests_lote/test_apagamentos.py`. Demora cerca de meia hora, e cabe na reserva.
 
 1. antes de comecar, nao ha outro pedido a andar: com um que seja, para;
 2. o cliente pede, toca em «Apagar os dados», e o pedido fica registado **sem se apagar nada** enquanto se fala;
@@ -150,8 +151,8 @@ def medir_o_apagamento():
         time.sleep(5)
         visto = pedido_de(sai)
         return visto if visto and visto[2] == SITIOS else None
-    feito = esperar(os_seis, 900)
-    exigir("a volta passa pelos seis sitios", bool(feito), "em quinze minutos nao acabou", pedido=pedido_de(sai))
+    feito = esperar(os_seis, 600)
+    exigir("a volta passa pelos seis sitios", bool(feito), "em dez minutos, duas voltas, nao acabou", pedido=pedido_de(sai))
     ficou = linhas_de(sai)
     exigir("na base nao ficou nada", not any(ficou.values()), "ficaram linhas", linhas=ficou)
     exigir("o que escreveu nao se le em tabela nenhuma", onde_se_le(canarios[sai]) == [], "ainda se le", tabelas=onde_se_le(canarios[sai]))
@@ -169,11 +170,14 @@ def medir_o_apagamento():
     volta.numero, volta.bsuid = sai.numero, sai.bsuid
     volta.consentir("voltei, tem carregadores?")
     exigir("quem volta e um contacto novo, e tem resposta", volta.contacto != sai.contacto, "e o mesmo contacto")
+    # O fecho espera dez minutos depois do cofre, por uma mensagem que venha a caminho. Quem volta ja voltou: recua-se a hora.
+    sql("/*q:recuar_o_cofre*/ UPDATE platform.erasure_ledger SET aplicado_at = aplicado_at - interval '10 minutes' "
+        "WHERE escopo = 'cofre' AND contact_id = '%s';" % sai.contacto)
     def fechado():
         time.sleep(5)
         visto = pedido_de(sai)
         return visto if visto and visto[0] == "concluido" else None
-    fim = esperar(fechado, 1200)
+    fim = esperar(fechado, 600)
     exigir("o pedido fecha com seis provas e seis anuncios", fim == ["concluido", "", SITIOS, "6"], "nao fechou", pedido=pedido_de(sai))
     exigir("fechar nao tocou em quem voltou", linhas_de(volta)["agent_messages"] > 0, "apagou o contacto novo", linhas=linhas_de(volta))
 '''
@@ -193,4 +197,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=3600, em_directo=True)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=2600, em_directo=True)
