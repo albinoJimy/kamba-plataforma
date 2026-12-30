@@ -21200,15 +21200,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.72"
     conceito: "Métricas da régua"
-    canonico: "dunning_step_total{passo,resultado}, tenants_suspended_by_dunning_total"
+    canonico: "dunning_step_total{passo,resultado}"
     literais:
       - "dunning_step_total{passo,resultado}"
-      - "tenants_suspended_by_dunning_total"
     nomes:
       - "dunning_step_total"
       - "passo"
       - "resultado"
-      - "tenants_suspended_by_dunning_total"
     nomes_nota:
       - "MetricasDaRegua"
       - "LIMIAR_DE_SUSPENSOES_POR_DIA"
@@ -45331,9 +45329,10 @@ variantes:
     seccao: "3.66"
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
-
-contradicoes:
   - nome: "tenants_suspended_by_dunning_total"
+    tipo: "nome"
     seccao: "3.217"
     conceito: "Métricas"
-    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
+    canonico: "dunning_step_total{passo}, mensalidade_paragens_adiadas, mensalidade_parada_age_seconds, mensalidade_lojas_sem_preco, mensalidade_aviso_por_entregar_age_seconds, mensalidade_paragens_do_dia"
+
+contradicoes: []
