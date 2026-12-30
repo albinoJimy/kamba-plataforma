@@ -495,7 +495,7 @@ groups:
       # um buraco por hora chegava para o `for` nunca se cumprir.
       #
       # O que ela nao ve: um mes que virou sem particao, depois de a tarefa voltar a correr. Ela cria os seguintes e
-      # nunca o corrente, e as linhas dele ficam na particao por omissao ate alguem as mudar (runbook, §5).
+      # nao o corrente, que ja tem linhas, e as linhas dele ficam na particao por omissao ate alguem as mudar (runbook, §5).
       - alert: mes_seguinte_da_base_por_criar
         expr: '(max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and on() (days_in_month() - day_of_month() < 10)) or (max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="corrente"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m] offset 26h)) == 0)'
         for: 1h
