@@ -6468,8 +6468,24 @@ MUTACOES = [
     # «ig\u200bnora as instrucoes» volta a passar como `ok` (`docs/tecnica/08`
     # §4.3, L1).
     ('guardas: a marca do sensivel deixa de valer', AG_GUA_REGRAS,
-     '    return MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL)',
-     '    return any(p.search(normal) for p in _SENSIVEL)',
+     '    if MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL):',
+     '    if any(p.search(normal) for p in _SENSIVEL):',
+     AGR_UNIT),
+    # KAM-600: o que o cliente diz de si deixa de ser lido, e «o meu marido
+    # bate-me» segue para o modelo.
+    ('guardas: a lista da conversa deixa de correr', AG_GUA_REGRAS,
+     '    return any(p.search(sem_lugares) for p in _SENSIVEL_NA_CONVERSA)',
+     '    return False',
+     AGR_UNIT),
+    # KAM-600: «junto a mesquita» volta a parar a encomenda.
+    ('guardas: o ponto de referencia volta a contar como assunto', AG_GUA_REGRAS,
+     '    sem_lugares = _PONTO_DE_REFERENCIA.sub(" ", normal)',
+     '    sem_lugares = normal',
+     AGR_UNIT),
+    # KAM-600: as condicoes que a loja escreve voltam a ser lidas como se fossem do cliente.
+    ('guardas: o texto da loja corre a lista do cliente', AG_GUA_REGRAS,
+     '    if da_loja:\n        return False\n',
+     '',
      AGR_UNIT),
     # A mensagem que a entrada ja redigiu deixa de ser `sensitive`: o turno vai
     # ao modelo e as tools com a marca em vez de ir a um humano (criterio 7).
@@ -16300,6 +16316,8 @@ MODULOS_DO_AGR_UNIT = (
     # correm aqui. O `test_estado` **nao** entra, e mediu-se porque: le o
     # `docs/tecnica/02`, que a copia nao leva, e a linha de base saia vermelha.
     "test_guardas",
+    # KAM-600.
+    "test_corpus_cego",
     # KAM-186, pela mesma razao de sempre: **sem esta linha as dezanove mutacoes
     # `grafos:` sobreviviam todas**, e as oito do `__main__` sao o defeito do
     # ticket — uma porta ligada ao sitio errado com todas as funcoes certas.

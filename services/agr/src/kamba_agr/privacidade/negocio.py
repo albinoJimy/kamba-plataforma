@@ -108,7 +108,9 @@ UNIDADES: Final = (
 #: recusou-a, e a recusa apareceu como dez casos vermelhos no corpus. Sem a regra,
 #: a reclamacao curta era aceite, o `912` ficava protegido, o `500000` nao, e o
 #: resultado era um total meio mascarado — uma falha mais calada e pior.
-_NUMERO: Final = r"\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
+#: Vinte algarismos e nao `\d+` (KAM-600): um texto so de algarismos custava 3,8 s,
+#: porque cada posicao relia o resto. Nenhum numero de negocio tem vinte.
+_NUMERO: Final = r"\d{1,3}(?:[.\s]\d{3}){1,8}(?:,\d{1,20})?|\d{1,20}(?:[.,]\d{1,20})?"
 
 #: Um numero com marcador de moeda, dos dois lados. A moeda pode vir antes
 #: («Kz 12.500») ou depois («12.500 Kz»), que e como as duas se escrevem em

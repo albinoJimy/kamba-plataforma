@@ -37,6 +37,8 @@
 #       reconciliacao que falha, que nao e do §9.2. Ficam **18**
 #   +2  do KAM-433: o pagamento retido por um limite
 #   +1  do KAM-488, que nao e do §9.2: a mensagem do HND que se perdeu de vez. Ficam **21**
+#   +2  do KAM-600, que nao sao do §9.2: as duas series que o AGR ja contava como
+#       «alerta de seguranca» e que ninguem lia
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -302,6 +304,33 @@ groups:
         annotations:
           resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
+
+      # ------------------------------------------- NAO SAO DO §9.2 (KAM-600)
+      #
+      # Os dois «alertas de seguranca» que o codigo ja contava e que ninguem lia: o
+      # `TENANT_MISMATCH` (KAM-028, criterio 8) e a resposta com fuga que o
+      # `guard_out` travou (`docs/tecnica/08` §8.4). Nos dois a barreira segurou, e
+      # por isso sao P2 e nao P1 (*proposta*): o que se quer saber e que alguem, ou
+      # um defeito nosso, la chegou. Nascem a 1, e levam o remedio do «nasceu».
+      - alert: tool_com_dados_de_outro
+        expr: 'increase(agr_tool_tenant_mismatch_total[15m]) > 0 or (agr_tool_tenant_mismatch_total > 0 unless agr_tool_tenant_mismatch_total offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Uma accao com dados de outro contacto ou de outra loja foi recusada.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+
+      - alert: resposta_com_fuga_travada
+        expr: 'increase(agr_guard_out_total{veredicto="fuga"}[15m]) > 0 or (agr_guard_out_total{veredicto="fuga"} > 0 unless agr_guard_out_total{veredicto="fuga"} offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Uma resposta ao cliente levava dados que nao podem sair, e foi travada.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
 
       # ------------------------------------ NAO SAO DO §9.2 (KAM-353, I1 e I3)
       #

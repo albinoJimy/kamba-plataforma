@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.50 |
+| Versão | 1.51 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -30,7 +30,7 @@
 | RB-K07 | [`RB-K07-rotacao-de-segredos.md`](RB-K07-rotacao-de-segredos.md) | Rotação de um segredo, planeada ou em incidente | P3 (P1 em incidente) | **manual** (calendário do inventário) | — |
 | RB-K08 | [`RB-K08-base-de-dados-e-restauro.md`](RB-K08-base-de-dados-e-restauro.md) | BD indisponível ou corrompida; restauro PITR | P1, P2 | **manual** (as regras estão por escrever) | N5 |
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
-| RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
+| RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | `tool_com_dados_de_outro`, `resposta_com_fuga_travada` (P2, uma tentativa travada); manual | — |
 
 Fora da lista fechada do §13 há mais doze: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
@@ -320,7 +320,7 @@ o critério 3 aceita como alternativa.
 | RB-K05 | `meta_free_tier_used_ratio` sem serviço | *free tier* — KAM-023 |
 | RB-K07 | nada publica a idade dos segredos | segredo a expirar — KAM-072 |
 | RB-K08 | o pgBackRest não corre em compose nenhum (D1) | WAL e restauro mensal — KAM-079, KAM-071/KAM-078, D1/KAM-105 |
-| RB-K10 | **por desenho**: um incidente de segurança não se detecta por limiar | nenhuma |
+| RB-K10 | tem as duas do KAM-600, que vêem uma tentativa travada. Um incidente que ninguém travou não se detecta por limiar | nenhuma |
 
 O **RB-K09** fica entre as duas listas: nenhuma regra aponta para ele, e o
 `llm_sem_budget` nomeia-o num comentário da regra. O runbook declara os dois
@@ -420,3 +420,4 @@ procedimento.
 | 1.48 | Dezembro 2026 | **KAM-574**: o [`instalar-producao.md`](instalar-producao.md), na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.49 | Dezembro 2026 | **KAM-582**: as duas regras dos meses seguintes da base, com o [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.50 | Dezembro 2026 | **KAM-592**: o §6 diz que em `prod` o envio dos alertas por SMS está desligado. | Equipa KAMBÁ (redigido por agente) |
+| 1.51 | Dezembro 2026 | **KAM-600**: o RB-K10 passa a ter duas regras, que vêem uma tentativa travada. | Equipa KAMBÁ (redigido por agente) |

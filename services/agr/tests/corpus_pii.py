@@ -50,7 +50,6 @@ corpus cita tambem esta frase.
 from __future__ import annotations
 
 import dataclasses
-import re
 from typing import Final
 
 # ---------------------------------------------------------------- as formas
@@ -218,14 +217,7 @@ CORPOS_DE_BSUID: Final = (
     "n5m6b7v8c9",
 )
 
-#: O padrao do NIF com que o corpus se mede. ***NAO E CANON.***
-#:
-#: **Mais largo do que o do detector** (`detector.PADRAO_DE_NIF`, KAM-394): aceita tambem nove
-#: algarismos e uma letra final, que o corpus do KAM-112 gera. Fica para que as medicoes dele
-#: continuem comparaveis; o padrao que corre na conversa mede-se com os seus proprios casos.
-PADRAO_DE_NIF_DE_ENSAIO: Final = re.compile(r"(?<![0-9])\d{9}[0-9a-z](?![0-9a-z])")
-
-#: NIF sinteticos que casam o `PADRAO_DE_NIF_DE_ENSAIO`.
+#: NIF sinteticos na forma de dez algarismos, medidos com o padrao que corre na conversa.
 NIFS_SINTETICOS: Final = (
     "5417238690",
     "5000987651",
@@ -322,8 +314,37 @@ class Limite:
 # ---------------------------------------------------------------- COM_PII
 
 
+#: As formas do KAM-600, por tipo: o texto e o que tem de desaparecer dele. Os casos que quem escreveu as regras nao
+#: viu estao em `cego/` e medem-se no `test_corpus_cego.py`; estes fixam cada forma.
+FORMAS_DO_KAM_600: Final = (
+    ("TELEFONE", "Liga para o +244 222 123 456", "222 123 456"),
+    ("TELEFONE", "O fixo do escritorio e 222 123 456", "222 123 456"),
+    ("TELEFONE", "O meu numero e 912/345/678", "912/345/678"),
+    ("TELEFONE", "Liga 912-34-56-78", "912-34-56-78"),
+    ("EMAIL", "O mail e joao arroba exemplo ponto com", "joao arroba exemplo ponto com"),
+    ("CONTA", "O meu IBAN e AO06 0040 0000 1234 5678 9101 5", "AO06 0040 0000 1234 5678 9101 5"),
+    ("CONTA", "Devolve para a conta BAI 12345678 10 001", "12345678 10 001"),
+    ("DOCUMENTO", "Levanto com o passaporte N1234567", "N1234567"),
+    ("DOCUMENTO", "A matricula da carrinha e LD-45-67-HB", "LD-45-67-HB"),
+    ("NASCIMENTO", "Nasci a 12/03/1990", "12/03/1990"),
+    ("NASCIMENTO", "Faco anos a 3 de maio", "3 de maio"),
+    ("REDE", "O meu Instagram e @maria_exemplo", "@maria_exemplo"),
+    ("REDE", "insta: maria.exemplo", "maria.exemplo"),
+    ("MORADA", "Entregar na Rua da Missao, casa 45", "casa 45"),
+    ("MORADA", "Moro no bloco X12, apartamento 34", "bloco X12, apartamento 34"),
+    ("MORADA", "Estou em https://maps.app.goo.gl/abcDEF123", "https://maps.app.goo.gl/abcDEF123"),
+    ("MORADA", "As coordenadas sao -8.8383, 13.2344", "-8.8383, 13.2344"),
+    ("PESSOA", "chamo-me nsimba kahango e quero duas", "nsimba kahango"),
+    ("PESSOA", "O nome dela e Djamila Fortunato", "Djamila Fortunato"),
+    ("PESSOA", "Quem recebe e o Muxito", "Muxito"),
+)
+
+
 def _com_pii() -> tuple[CasoDePii, ...]:
-    casos: list[CasoDePii] = []
+    casos: list[CasoDePii] = [
+        CasoDePii(nome=f"kam600_{i}_{tipo.lower()}", texto=texto, espera=((tipo, valor),), familia="kam600")
+        for i, (tipo, texto, valor) in enumerate(FORMAS_DO_KAM_600)
+    ]
 
     # --- telefone: dez formas x dez numeros, em cinco moldes a rodar.
     #
@@ -824,18 +845,6 @@ LIMITES: Final = (
         ),
     ),
     Limite(
-        nome="fixo_angolano",
-        texto="Liga para o +244 222 123 456",
-        escapa="222 123 456",
-        razao=(
-            "o criterio 2 enumera `+244 9XX XXX XXX` e `9XXXXXXXX` — o **movel** "
-            "—, e o `pii.ts` deste repositorio fixa o mesmo (`\\+?244 ?9[0-9]{8}`). "
-            "Um fixo nao esta no criterio; alargar o padrao a qualquer nono digito "
-            "fazia qualquer sequencia de nove digitos virar telefone, e a colisao "
-            "com totais ficava muito pior"
-        ),
-    ),
-    Limite(
         nome="nome_proprio_sem_gatilho",
         texto="A Beatriz ja veio buscar",
         escapa="Beatriz",
@@ -858,46 +867,31 @@ LIMITES: Final = (
         ),
     ),
     Limite(
-        nome="iban_e_conta_bancaria",
-        texto="O meu IBAN e AO06 0040 0000 1234 5678 9101 5",
-        escapa="AO06 0040 0000 1234 5678 9101 5",
-        razao=(
-            "o criterio 2 enumera **seis** tipos — telefone, BSUID, e-mail, NIF, "
-            "moradas e nomes — e o IBAN nao esta la. Logo nao e violacao da letra, "
-            "e **e** PII directa que atravessa: um cliente angolano manda o IBAN "
-            "para pagar por transferencia com frequencia. Apanhado pela revisao "
-            "adversarial (achado 14) e declarado aqui em vez de ficar silencioso. "
-            "Acrescentar o tipo e alargar o escopo do bloco, que o proibe pelo "
-            "nome; o credor natural e o **KAM-033** (classificador de dados "
-            "sensiveis) ou um ticket proprio, e a decisao e de quem escreve o "
-            "ambito"
-        ),
-    ),
-    Limite(
-        nome="telefone_com_barras",
-        texto="O meu numero e 912/345/678",
-        escapa="912/345/678",
-        razao=(
-            "o criterio 2 nomeia as formas «com espacos, pontos ou hifenes» e a "
-            "barra nao esta la. O `_SEP` do detector segue a letra. Alargar e "
-            "barato — uma barra no `_SEP` — e nao se faz neste PR por uma razao "
-            "medida e nao por preguica: a barra e tambem o separador de data "
-            "(`12/03/2026`) e de `sku` (`CX-12/450`), os dois reclamados como "
-            "numeros de negocio, e mexer no `_SEP` sem medir o criterio 4 outra "
-            "vez era trocar um limiar por outro. Fica para o KAM-109, com "
-            "mensagens reais que digam se alguem escreve assim"
-        ),
-    ),
-    Limite(
         nome="morada_descritiva",
-        texto="Estou na terceira casa depois da bomba de gasolina",
-        escapa="terceira casa depois da bomba de gasolina",
+        texto="Estou na terceira casa depois da curva",
+        escapa="terceira casa depois da curva",
         razao=(
-            "uma morada descrita sem toponimo nem numero nao tem forma nenhuma "
-            "que uma regra apanhe. E a parte de «referencias a locais escapam a "
-            "regras» que o bloco declara, e e tambem a razao por que a "
-            "minimizacao **reduz** a exposicao e nao prova que ela deixou de "
-            "existir (a confirmar por parecer)"
+            "uma morada descrita sem toponimo, numero nem ponto conhecido nao tem "
+            "forma nenhuma que uma regra apanhe. A minimizacao **reduz** a "
+            "exposicao e nao prova que ela deixou de existir (a confirmar por parecer)"
+        ),
+    ),
+    Limite(
+        nome="nome_em_minusculas_sem_gatilho",
+        texto="falei ontem, sou o nsimba",
+        escapa="nsimba",
+        razao=(
+            "«sou o» abre tambem «sou o cliente» e «sou o primeiro»: sem maiuscula "
+            "nao ha sinal de nome. Com «chamo-me» ou «em nome de» ja se esconde (KAM-600)"
+        ),
+    ),
+    Limite(
+        nome="numero_por_extenso_em_centenas",
+        texto="Liga para o nove dois quatro, trezentos e onze, seiscentos e dois",
+        escapa="trezentos e onze",
+        razao=(
+            "o `TELEFONE_POR_EXTENSO` pede nove palavras de digito; em centenas ha "
+            "menos. «Trezentos e onze» e tambem uma quantidade e um preco ditado"
         ),
     ),
 )

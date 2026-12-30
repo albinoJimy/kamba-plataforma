@@ -215,6 +215,24 @@ metricas:
     ajuda: Vezes que o disjuntor do LLM abriu.
     etiquetas: []
 
+  - nome: agr_tool_tenant_mismatch_total
+    tipo: counter
+    fonte: services/agr/src/kamba_agr/metricas.py
+    exposta_por:
+      - agr
+    ajuda: Invocacoes recusadas por TENANT_MISMATCH. Alerta de seguranca.
+    etiquetas: []
+
+  - nome: agr_guard_out_total
+    tipo: counter
+    fonte: services/agr/src/kamba_agr/metricas.py
+    exposta_por:
+      - agr
+    ajuda: Veredictos da guarda de saida, por veredicto.
+    etiquetas:
+      - nome: veredicto
+        cardinalidade_maxima: 16
+
   - nome: agr_handoff_total
     tipo: counter
     fonte: services/agr/src/kamba_agr/metricas.py

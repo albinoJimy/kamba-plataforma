@@ -769,7 +769,7 @@ Testes: unit, contrato do grafo, integração, arquitectura. PR com o template �
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-025, KAM-004, KAM-012, KAM-009 |
-| Bloqueia | KAM-029, KAM-031, KAM-032, KAM-035, KAM-061, KAM-066, KAM-118 |
+| Bloqueia | KAM-029, KAM-031, KAM-032, KAM-035, KAM-061, KAM-066, KAM-118, KAM-600 |
 | Responsável sugerido | Arquitecto de Plataforma |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.1, §6.2, §6.4, §6.5), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.2, §3.7, §4.3, §6), ADR-007, ADR-013, ADR-015 |
 
@@ -790,7 +790,7 @@ Implementar o contrato `ToolLayer` (`for_context`, `invoke`), o pipeline de 8 pa
 - [x] Cada invocação `write`/`money` tem 1 linha em `tool_audit` (cobertura 100%); a linha não contém texto de mensagem nem telefone, só `args_hash`, `args_redacted`, `fact_ids`.
 - [x] O papel da aplicação não consegue `UPDATE` nem `DELETE` em `tool_audit` (teste SQL).
 - [x] Timeouts: `read` 2 s, `write`/`money` 8 s; *circuit breaker* abre após falhas consecutivas configuráveis e devolve `UPSTREAM_DOWN` sem chamar o backend.
-- [ ] `TENANT_MISMATCH` nunca é repetido e gera alerta de segurança; X-02: cada tool invocada com estado de A e referência a entidade de B devolve 0 canários.
+- [x] `TENANT_MISMATCH` nunca é repetido e gera alerta de segurança; X-02: cada tool invocada com estado de A e referência a entidade de B devolve 0 canários.
 
 ### Detalhes Técnicos
 
@@ -1053,8 +1053,9 @@ backend em disjuntor permanente (`test_a_tentativa_de_meio_aberto_caduca`).
 
 #### Critério 8 — `TENANT_MISMATCH` e o X-02
 
-**`parcial`.** Metade do critério é da camada e está medida; a outra metade é do
-grafo.
+**`satisfeito`**, desde o KAM-600. O «nunca é repetido» prova-se no
+`test_um_tenant_mismatch_do_backend_corre_uma_vez_e_conta_uma`, e o alerta é o
+`tool_com_dados_de_outro` (P2), com os casos do `promtool`.
 
 **O que está medido:**
 
@@ -2092,7 +2093,7 @@ o risco principal deste ticket:
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-030, KAM-031, KAM-069 |
-| Bloqueia | KAM-040, KAM-073, KAM-287, KAM-299, KAM-341, KAM-359 |
+| Bloqueia | KAM-040, KAM-073, KAM-287, KAM-299, KAM-341, KAM-359, KAM-600 |
 | Responsável sugerido | Engenheiro de Runtime/IA (com Responsável de Segurança) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.4), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.3, §4.4, §7.4, §7.5), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), ADR-007, ADR-008, ADR-015 |
 
@@ -2113,7 +2114,7 @@ Implementar os guardrails de entrada (injecção, abuso, fora de domínio, dados
 - [ ] 3 tentativas de injecção por hora no mesmo contacto → `handoff` e *cool-down*; após N ocorrências de abuso (N *proposta*) a conversa passa a `pausada`.
 - [x] Saída bloqueia: desconto, prazo de entrega, «pago/confirmado» sem evento, comparação («o mais barato»), eco do *system prompt*, URL fora da *allowlist*, telefone ou NIF de terceiros; resposta bloqueada → `safe_reply` determinístico.
 - [ ] Saúde, medicamentos, armas, álcool, apostas, crédito → `sensitive` → handoff ou recusa; o conteúdo sensível **não** é persistido nem enviado ao LLM (E3 req. 10; autorização APD a confirmar por parecer).
-- [ ] Antes do LLM: telefone, NIF, e-mail e morada são removidos ou tokenizados (`PESSOA_1`, `MORADA_1`); o contacto aparece como «Cliente»; o detector falha nomes próprios em texto livre (limite assumido e documentado).
+- [x] Antes do LLM: telefone, NIF, e-mail e morada são removidos ou tokenizados (`PESSOA_1`, `MORADA_1`); o contacto aparece como «Cliente»; o detector falha nomes próprios em texto livre (limite assumido e documentado).
 
 ### Detalhes Técnicos
 
@@ -2168,7 +2169,7 @@ O pacote é `services/agr/src/kamba_agr/guardas/` (o caminho do bloco não exist
 | 5 | 3 injecções/h no mesmo contacto → *handoff* e *cool-down*; após N abusos (N *proposta*) a conversa passa a `pausada` | **parcial** | **A primeira metade está, fim a fim:** `TestGuardInNoGrafo::test_a_terceira_injeccao_na_hora_vai_a_handoff_e_abre_o_cooldown` corre turnos sobre o mesmo *thread* com `InMemorySaver` e relógio simulado — a terceira na hora abre **um** *handoff* com `injeccao_repetida` pela linha 10 do §7.3; dentro do *cool-down* não se chamam regras, classificador nem tools; passado ele, o contacto volta a ser atendido. No *cool-down* o botão de humano passa e vai na resposta, e o cartão continua a ser avisado (`test_no_cooldown_o_botao_de_humano_passa_e_o_cartao_e_avisado`); um botão nunca conta como tentativa (`test_um_botao_nao_passa_pelas_regras_nem_pelo_modelo`). O controlo `test_sem_checkpointer_os_contadores_nao_somam` prova que é o *checkpoint* que leva os contadores (`state.guard_contadores`, fora do `estado_inicial`). `TestContadores` mede a janela, o limite da lista e a acção uma vez por limiar. **A segunda metade é uma porta:** ao N-ésimo abuso em 24 h (N = 3, *proposta*; a janela decai — `test_o_abuso_decai`) o `guard_in` chama a `PortaDeModos.pausar` do KAM-034 com a conversa e o motivo `abuso` (`test_o_enesimo_abuso_pausa_a_conversa`), e sem porta **não** diz ao cliente que pausou (`test_sem_porta_de_modos_nao_se_diz_que_pausou`). A transição `→ pausada` é do **KAM-018**, pela mesma razão que deixou parcial o critério 6 do KAM-034 |
 | 6 | Saída bloqueia desconto, prazo, «pago/confirmado» sem evento, comparação, eco do *system prompt*, URL fora da *allowlist*, telefone ou NIF de terceiros; bloqueada → `safe_reply` determinístico | **satisfeito** | `TestRegrasDeSaida::test_as_sete_familias_do_criterio_6`, uma a uma; «pago» só com o estado da encomenda vindo da tool (`test_pago_com_evento_da_tool`); a *allowlist* com o subdomínio de mentira e o domínio que contém o permitido (`test_a_allowlist_de_dominios`); o eco do *system prompt* do classificador pela frase dele. O telefone, o e-mail e o BSUID saem pelo detector do KAM-112, que reclama primeiro os números de negócio — o que **paga a dívida 130** (`test_um_valor_de_nove_digitos_nao_e_telefone`: «923 456 789,00 Kz» passa, «ligue 923 456 789» não). O NIF recusa-se por contexto, por nove dígitos seguidos e por um número partido em grupos com nove ou mais dígitos fora de um número de negócio — o que apanha também o **fixo** («222 123 456») e o NIF com espaços, que a revisão adversarial mostrou a passar —, sem inventar formato. Fim a fim: `test_uma_saida_bloqueada_vai_por_safe_reply_e_conta` sai com `MSG_SAIDA_BLOQUEADA`, que não diz porquê; `test_os_textos_estaticos_das_duas_verticais_passam` prova que nenhum texto nosso é bloqueado pela nossa guarda |
 | 7 | Saúde, medicamentos, armas, álcool, apostas, crédito → `sensitive` → *handoff* ou recusa; não persistido nem enviado ao LLM | **parcial** | As seis categorias estão nas regras, **o álcool incluído** (dívida **128** paga quanto a ele), mais os dados do Art. 5.º c) do `../docs/tecnica/08` §7.5. `test_o_sensivel_vai_a_handoff_sem_modelo_nem_tools`: *handoff* com `saude`, zero chamadas ao classificador e às tools, e o resumo ao humano sem o texto. Pela via certa a mensagem entra como `[assunto sensivel removido]` e o `InMemorySaver` não tem a palavra (`test_o_sensivel_pela_via_certa_nao_e_persistido_nem_vai_ao_modelo`). **O que não está:** o *job* da fila, pela razão do critério 2; e o sensível que **só** o classificador reconhece já foi a ele para ser reconhecido — é o desenho do §8.4 («Classificador + categorias da loja»), e as categorias são do **KAM-088**. A autorização APD continua *(a confirmar por parecer)* |
-| 8 | Antes do LLM: telefone, NIF, e-mail e morada removidos ou tokenizados; o contacto como «Cliente»; o limite dos nomes próprios documentado | **parcial** | É o KAM-112, e este ticket usa-o: o `ClassificadorDeGuarda` passa pelo `minimise` e o `test_o_pedido_vai_minimizado_e_delimitado` vê `TELEFONE_1` no lugar do número; o contacto não entra no *prompt* por construção (o `ContextoDeMinimizacao` não leva identificador dele), e o limite dos nomes próprios está no §3.38 do dicionário e no corpus do KAM-112. **O NIF não:** o `PADRAO_DE_NIF` do detector é `None` por decisão — o formato não está definido e não se inventa —, e o recall de NIF é 0%. Credor: o do §3.38 (KAM-069 para o inventário, um parecer para a forma) |
+| 8 | Antes do LLM: telefone, NIF, e-mail e morada removidos ou tokenizados; o contacto como «Cliente»; o limite dos nomes próprios documentado | **satisfeito** | É o KAM-112, e este ticket usa-o: o `ClassificadorDeGuarda` passa pelo `minimise` e o `test_o_pedido_vai_minimizado_e_delimitado` vê `TELEFONE_1` no lugar do número; o contacto não entra no *prompt* por construção (o `ContextoDeMinimizacao` não leva identificador dele), e o limite dos nomes próprios está no §3.38 do dicionário e no corpus do KAM-112. **O NIF não:** o `PADRAO_DE_NIF` do detector é `None` por decisão — o formato não está definido e não se inventa —, e o recall de NIF é 0%. Credor: o do §3.38 (KAM-069 para o inventário, um parecer para a forma) **Desde o KAM-394 o NIF é detectado**, e desde o KAM-600 a morada com porta e andar, a conta, o documento e a rede social. A taxa em frases que as regras nunca viram, e o limite dos nomes, estão em `../docs/evidencia/KAM-600.md` |
 
 #### Verificação do Definition of Done
 

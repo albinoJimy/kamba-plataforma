@@ -366,7 +366,7 @@ def conferir_condicoes(
         or _tem_numero_por_extenso(limpo)
     ):
         raise ValueError(CONDICOES_COM_NUMEROS)
-    if veredicto_por_regras(limpo) in _VEREDICTOS_QUE_RECUSAM:
+    if veredicto_por_regras(limpo, da_loja=True) in _VEREDICTOS_QUE_RECUSAM:
         raise ValueError(CONDICOES_RECUSADAS)
     if getattr(screening, "sujeito_tipo", SUJEITO_DAS_CONDICOES) != SUJEITO_DAS_CONDICOES:
         # KAM-119: o adaptador do COM passou a servir tambem o `produto`. Uma

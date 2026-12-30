@@ -50,6 +50,7 @@ import dataclasses
 import re
 from typing import Final
 
+from . import formas as formas_mod
 from . import negocio
 from .dicionarios import (
     APELIDOS,
@@ -62,7 +63,7 @@ from .dicionarios import (
     dobrar,
 )
 
-#: Os seis tipos, e sao os seis do criterio 2. O nome do tipo e a raiz do token
+#: Os tipos: os seis do criterio 2 e os quatro do KAM-600. O nome do tipo e a raiz do token
 #: (`TELEFONE` -> `TELEFONE_1`) e e **etiqueta de `pii_masked_total`**, pelo que
 #: cada um tem de casar a gramatica de etiqueta em minusculas
 #: (`^[a-z][a-z0-9_]{1,62}$`). Ha um teste que o verifica.
@@ -72,12 +73,18 @@ EMAIL: Final = "EMAIL"
 NIF: Final = "NIF"
 MORADA: Final = "MORADA"
 PESSOA: Final = "PESSOA"
+#: Os quatro do KAM-600: o §8.4 pede minimizacao de dados pessoais e nao de seis
+#: formas. `DOCUMENTO` e o passaporte, a cedula, a carta e a matricula.
+DOCUMENTO: Final = "DOCUMENTO"
+CONTA: Final = "CONTA"
+NASCIMENTO: Final = "NASCIMENTO"
+REDE: Final = "REDE"
 
 #: Lista **fechada**, pela ordem de deteccao (ver a nota do modulo).
-TIPOS: Final = (EMAIL, BSUID, NIF, TELEFONE, MORADA, PESSOA)
+TIPOS: Final = (EMAIL, BSUID, NIF, TELEFONE, MORADA, PESSOA, DOCUMENTO, CONTA, NASCIMENTO, REDE)
 
 #: Os tipos com limiar de 99% (criterio 3): tem **forma**, nao dicionario.
-TIPOS_DE_FORMA: Final = (TELEFONE, BSUID, EMAIL, NIF)
+TIPOS_DE_FORMA: Final = (TELEFONE, BSUID, EMAIL, NIF, DOCUMENTO, CONTA, NASCIMENTO, REDE)
 #: Os tipos com limiar de 90% (criterio 3): dependem de dicionario e contexto.
 TIPOS_DE_DICIONARIO: Final = (MORADA, PESSOA)
 
@@ -122,7 +129,7 @@ NIF_DE_PESSOA: Final = re.compile(
 #: antes do `reclamar`, pela mesma razao. Sem marcador, os grupos nao contam: «100 200 3000» sao tres
 #: numeros.
 _NIF_NOMEADO: Final = re.compile(
-    r"(?<![a-z])(?:nif|contribuinte|fiscal|facturas?|faturas?)\b(?:(?!total|valor)[^0-9]){0,24}?"
+    r"(?<![a-z])(?:nif|contribuinte|fiscal|facturas?|faturas?)\b(?:(?!total|valor)[^0-9]){0,40}?"
     r"(?P<nif>[0-9]{10}|[0-9]{4}[ .\-][0-9]{3}[ .\-][0-9]{3}|[0-9]{3}[ .\-][0-9]{3}[ .\-][0-9]{4})"
     r"(?![0-9a-z])(?!\s*(?:kz|akz|aoa|kwanza|usd|eur|[$€]))"
 )
@@ -458,12 +465,15 @@ def detectar(
     do_catalogo: frozenset[str] = frozenset(),
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
     contexto: bool = True,
+    formas: bool = True,
 ) -> tuple[Achado, ...]:
     """Os achados de PII em `texto`, por ordem de posicao.
 
     `do_catalogo` sao os nomes que nao se mascaram (criterio 5), na forma
     dobrada; `padrao_de_nif` e o padrao do NIF, e `None` desliga-o (ver a nota do
-    modulo); `contexto` vai ao `negocio.reclamar` (ver la).
+    modulo); `contexto` vai ao `negocio.reclamar` (ver la). `formas` junta o que o
+    `formas.py` reconhece (KAM-600): a guarda de saida desliga-o, porque o texto
+    dela e o da loja e nao o do cliente.
 
     Levanta `negocio.ReclamouDemais` quando os intervalos de negocio cobrem quase
     tudo — que e o sinal de uma expressao errada, e sobe para falhar fechado.
@@ -495,6 +505,15 @@ def detectar(
             inicio, fim = nomeado.span("nif")
             if _aceitar(inequivocos, (), inicio, fim):
                 inequivocos.append(Achado(inicio, fim, NIF, texto[inicio:fim]))
+    if formas:
+        # O que esta **dentro** de um nome do catalogo e o artigo, e nao se mascara (criterio 5):
+        # «Tapete Rua Grande» e um produto. Uma morada que contem um nome de la continua a ser morada.
+        artigos = [m.span() for nome in do_catalogo if nome in dobrado for m in re.finditer(rf"(?<![a-z0-9]){re.escape(nome)}(?![a-z0-9])", dobrado)]
+        for tipo, inicio, fim in formas_mod.com_marcador(dobrado, texto):
+            if any(i <= inicio and fim <= f for i, f in artigos):
+                continue
+            if _aceitar(inequivocos, (), inicio, fim):
+                inequivocos.append(Achado(inicio, fim, tipo, texto[inicio:fim]))
     protegidos = tuple((a.inicio, a.fim) for a in inequivocos)
 
     reclamados = negocio.reclamar(texto, protegidos, contexto=contexto)
@@ -510,6 +529,14 @@ def detectar(
         ]
     _por_expressao(dobrado, texto, TELEFONE_PADRAO, TELEFONE, achados, reclamados)
     _por_expressao(dobrado, texto, TELEFONE_POR_EXTENSO, TELEFONE, achados, reclamados)
+    if formas:
+        for inicio, fim in formas_mod.telefones(dobrado):
+            if _aceitar(achados, reclamados, inicio, fim):
+                achados.append(Achado(inicio, fim, TELEFONE, texto[inicio:fim]))
+        protegidas = do_catalogo | palavras_de(do_catalogo)
+        for inicio, fim in formas_mod.pessoas(dobrado, texto, protegidas):
+            if _aceitar(achados, reclamados, inicio, fim):
+                achados.append(Achado(inicio, fim, PESSOA, texto[inicio:fim]))
     _locais(dobrado, texto, achados, reclamados)
     _pessoas(dobrado, texto, achados, reclamados, do_catalogo)
 
