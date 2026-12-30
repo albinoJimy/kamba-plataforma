@@ -40051,11 +40051,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.224"
     conceito: "A mensagem que se pergunta sempre ao classificador da guarda"
-    canonico: "e_comprida"
+    canonico: "e_uma_frase"
     literais:
-      - "e_comprida"
+      - "e_uma_frase"
     nomes:
-      - "e_comprida"
+      - "e_uma_frase"
     nomes_nota:
       - "ok"
       - "danger"

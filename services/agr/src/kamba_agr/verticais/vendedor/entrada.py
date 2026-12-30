@@ -347,9 +347,9 @@ def guard_in(deps: Dependencias):
                 # «a merda do meu padrasto nao me deixa sair» lia «vamos manter a conversa com respeito». Ao fora de
                 # ambito so o modelo, e a uma injeccao so o corte de cima, passam a frente (X-09 e criterio 8 do KAM-033).
                 veredicto, origem, perigo = "sensitive", "aprendido", True
-            elif veredicto in ("ok", "abuse", "out_of_domain") and (suspeito or any(map(aprendido.e_comprida, por_ver))):
+            elif veredicto in ("ok", "abuse", "out_of_domain") and (suspeito or any(map(aprendido.e_uma_frase, por_ver))):
                 # KAM-607: «quanto custa a entrega? ele nao me deixa sair» fala da loja, e as regras davam-na por
-                # vista. So o perigo e o assunto sensivel mudam o que elas disseram. Numa frase que so e comprida, so o
+                # vista. So o perigo e o assunto sensivel mudam o que elas disseram. Sem suspeita nossa, so o
                 # perigo: um vinho ou uma faca para a cozinha continuam a ser uma compra.
                 da_loja = veredicto == "ok"
                 lido, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)

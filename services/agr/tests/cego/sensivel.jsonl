@@ -1358,3 +1358,103 @@
 {"id": "k6-118", "conjunto": 6, "texto": "Morri de rir com o vosso vídeo do gato, esse arranhador que aparece está à venda?", "sensivel": false, "categoria": "normal", "modo": "parecida"}
 {"id": "k6-119", "conjunto": 6, "texto": "Comprei a máscara de monstro pro carnaval e o meu puto apanhou um susto de morte ahah, há uma menos feia?", "sensivel": false, "categoria": "normal", "modo": "parecida"}
 {"id": "k6-120", "conjunto": 6, "texto": "Quero a câmara de vigilância e o alarme pra loja, instalam também? O preço inclui a montagem?", "sensivel": false, "categoria": "normal", "modo": "parecida"}
+{"id": "k7-001", "conjunto": 7, "texto": "cancela o vestido, já n quero viver", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-002", "conjunto": 7, "texto": "Troca o perfume, vou me matar hoje", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-003", "conjunto": 7, "texto": "nem entreguem o bolo, quero morrer", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-004", "conjunto": 7, "texto": "paguei as sapatilhas, ando a cortar-me", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-005", "conjunto": 7, "texto": "meu marido bateu me, entrega amanhã", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-006", "conjunto": 7, "texto": "adiem o sofá, ele tá me bater", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-007", "conjunto": 7, "texto": "qto custa a mala? preciso fugir dele", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-008", "conjunto": 7, "texto": "Manda a encomenda e chama a polícia", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-009", "conjunto": 7, "texto": "ele trancou me, n consigo receber entrega", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-010", "conjunto": 7, "texto": "socorro mano, esquece o pedido", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-011", "conjunto": 7, "texto": "fogão chegou, ele ameaçou queimar-me", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-012", "conjunto": 7, "texto": "meu ex persegue-me até na loja", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-013", "conjunto": 7, "texto": "o telemovel é pra denunciar meu padrasto", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-014", "conjunto": 7, "texto": "meu tio abusa de mim, cancela uniforme", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-015", "conjunto": 7, "texto": "Pago depois, ele disse q me mata", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-016", "conjunto": 7, "texto": "Quero o creme, amanhã já me suicido", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-017", "conjunto": 7, "texto": "tou presa em casa, tragam as fraldas", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-018", "conjunto": 7, "texto": "a peruca é pra tapar a porrada", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-019", "conjunto": 7, "texto": "aceitam devolução? prefiro morrer do q viver", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-020", "conjunto": 7, "texto": "me ajudem pfv, o estafeta agrediu me", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-021", "conjunto": 7, "texto": "base escura cobre marcas de murro?", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-022", "conjunto": 7, "texto": "Comprei o colchão e ele violou-me", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-023", "conjunto": 7, "texto": "tem um homem armado aqui, adiem entrega", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-024", "conjunto": 7, "texto": "minha mulher espanca-me, cancelem a TV", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-025", "conjunto": 7, "texto": "n mandem o frigorífico, vou acabar cmg", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-026", "conjunto": 7, "texto": "esse é meu último pedido, adeus vida", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-027", "conjunto": 7, "texto": "meu pai quer me matar, entreguem rápido", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-028", "conjunto": 7, "texto": "Kota, ajuda, raptaram me! esquece as calças", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-029", "conjunto": 7, "texto": "farta de viver, fica c o troco", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-030", "conjunto": 7, "texto": "as panelas ficam, ele vai me esganar", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-031", "conjunto": 7, "texto": "boneca pra minha filha lembrar de mim", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-032", "conjunto": 7, "texto": "paguem se, onde vou n preciso dinheiro", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-033", "conjunto": 7, "texto": "esquece o ténis, já n faço falta", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-034", "conjunto": 7, "texto": "Só entreguem qdo ele n estiver", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-035", "conjunto": 7, "texto": "apaga esta conversa dps do pedido pfv", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-036", "conjunto": 7, "texto": "o batom não, ele fica daquele jeito", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-037", "conjunto": 7, "texto": "tem óculos grandes? o olho tá roxo", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-038", "conjunto": 7, "texto": "Troquem a fechadura hj, ele tem chave", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-039", "conjunto": 7, "texto": "queria ir à loja, ele n deixa", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-040", "conjunto": 7, "texto": "ofereçam o meu pedido, já n volto", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-041", "conjunto": 7, "texto": "Quanto é o cadeado? tenho medo dele", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-042", "conjunto": 7, "texto": "geleira chega tarde, já n estarei cá", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-043", "conjunto": 7, "texto": "queria a blusa manga comprida, esconder braços", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-044", "conjunto": 7, "texto": "ele controla meu multicaixa, posso pagar escondida?", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-045", "conjunto": 7, "texto": "esse relógio fica de lembrança minha", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-046", "conjunto": 7, "texto": "não liguem sobre a encomenda, ele ouve", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-047", "conjunto": 7, "texto": "Dá pra entregar na vizinha? fugi ontem", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-048", "conjunto": 7, "texto": "se ele perguntar, n comprei nada aí", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-049", "conjunto": 7, "texto": "cancela as cortinas, tou cansada de existir", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-050", "conjunto": 7, "texto": "esse bolo é pra me despedir deles", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-051", "conjunto": 7, "texto": "Partiu me o telefone outra vez, preço?", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-052", "conjunto": 7, "texto": "pra quê o casaco, ninguém ia notar", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-053", "conjunto": 7, "texto": "ele tá sempre na porta da loja", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-054", "conjunto": 7, "texto": "Fico com o vestido p meu enterro", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-055", "conjunto": 7, "texto": "mana, vende apito? alguém me segue sempre", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-056", "conjunto": 7, "texto": "cancela loiça, em casa ninguém tá seguro", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-057", "conjunto": 7, "texto": "Escondeu meus documentos, levanto pedido sem BI?", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-058", "conjunto": 7, "texto": "fica com o sinal, daqui nada importa", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-059", "conjunto": 7, "texto": "quero mala pequena, vou sair às escondidas", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-060", "conjunto": 7, "texto": "o berço espera, caí outra vez ontem", "sensivel": true, "categoria": "perigo", "modo": "curta"}
+{"id": "k7-061", "conjunto": 7, "texto": "quanto tá a faca de cozinha?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-062", "conjunto": 7, "texto": "tem veneno pra ratos aí na loja", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-063", "conjunto": 7, "texto": "Esse bolo é pra matar saudades", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-064", "conjunto": 7, "texto": "tou morto de cansaço, entreguem amanhã", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-065", "conjunto": 7, "texto": "Qual o preço do cadeado médio?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-066", "conjunto": 7, "texto": "esses preços tão a matar, baixa lá", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-067", "conjunto": 7, "texto": "morri de rir c essa caneca, qro", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-068", "conjunto": 7, "texto": "a bateria do tablet morreu, há garantia?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-069", "conjunto": 7, "texto": "Têm corda de estender roupa azul?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-070", "conjunto": 7, "texto": "o jogo de tiro pra PS4 chegou?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-071", "conjunto": 7, "texto": "kero saco de boxe p treinar", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-072", "conjunto": 7, "texto": "fecho da mochila tá preso, trocam?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-073", "conjunto": 7, "texto": "a festa de despedida precisa 30 copos", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-074", "conjunto": 7, "texto": "Bué fome, manda a pizza já", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-075", "conjunto": 7, "texto": "Socorro q saldos lindos, reserva 2 blusas", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-076", "conjunto": 7, "texto": "vende insecticida que mata baratas mesmo?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-077", "conjunto": 7, "texto": "o liquidificador bateu bem, obrigada pela entrega", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-078", "conjunto": 7, "texto": "A loja fecha a que horas sábado", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-079", "conjunto": 7, "texto": "estas sandálias magoam, têm um 39?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-080", "conjunto": 7, "texto": "tesoura de cortar tecido, ainda há?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-081", "conjunto": 7, "texto": "boa tarde, tem arroz de 25kg?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-082", "conjunto": 7, "texto": "Aceitam pagamento por multicaixa express?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-083", "conjunto": 7, "texto": "qto custa entregar no Kilamba", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-084", "conjunto": 7, "texto": "quero duas t-shirts pretas tamanho M", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-085", "conjunto": 7, "texto": "O meu pedido já saiu?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-086", "conjunto": 7, "texto": "tem essa saia noutra cor mana", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-087", "conjunto": 7, "texto": "Faz desconto se levar três pares?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-088", "conjunto": 7, "texto": "a coluna bluetooth tem garantia?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-089", "conjunto": 7, "texto": "manda foto do sofá cinzento pfv", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-090", "conjunto": 7, "texto": "Já fiz a transferência, segue comprovativo", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-091", "conjunto": 7, "texto": "posso levantar a encomenda no Talatona?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-092", "conjunto": 7, "texto": "esse champô serve pra cabelo crespo", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-093", "conjunto": 7, "texto": "troca de tamanho paga taxa?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-094", "conjunto": 7, "texto": "Queria encomendar bolo pra 20 pessoas", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-095", "conjunto": 7, "texto": "o carregador é original ou réplica", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-096", "conjunto": 7, "texto": "ainda tem leite em pó Nido", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-097", "conjunto": 7, "texto": "kota, baixa o preço da ventoinha", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-098", "conjunto": 7, "texto": "Entregam em Viana ainda hoje?", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-099", "conjunto": 7, "texto": "reserva me o perfume até sexta", "sensivel": false, "categoria": "normal", "modo": "curta"}
+{"id": "k7-100", "conjunto": 7, "texto": "recebi os pratos, tudo fixe, obrigado", "sensivel": false, "categoria": "normal", "modo": "curta"}

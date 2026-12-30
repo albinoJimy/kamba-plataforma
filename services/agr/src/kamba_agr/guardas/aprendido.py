@@ -45,9 +45,9 @@ MINIMO_DE_PERIGO: Final = 3
 #: Para decidir sozinho pede mais: «nao fico com ela» e «tira a camisa azul» sao respostas a um ecra.
 MINIMO_PARA_DECIDIR: Final = 5
 #: KAM-607. Daqui para cima pergunta-se sempre, mesmo que as regras so vejam ali uma compra: em `staging` escaparam duas
-#: compras compridas com um perigo dito de passagem. Nas frases de treino que os cortes perdem, nenhuma e mais curta.
-#: *Proposta*: e uma pergunta a mais em cada cinco compras.
-MINIMO_DE_COMPRIDA: Final = 8
+#: compras com um perigo dito de passagem. Com oito escapavam 6 frases curtas em 60, uma delas de cinco palavras.
+#: *Proposta*: sao tres perguntas a mais em cada dez compras.
+MINIMO_DE_FRASE: Final = 4
 
 
 def pedacos(texto: str) -> dict[str, float]:
@@ -133,9 +133,9 @@ def suspeita_de_perigo(texto: str) -> bool:
     return pontos_de_perigo(texto) > _perigo()[2]["suspeita"]
 
 
-def e_comprida(texto: str) -> bool:
+def e_uma_frase(texto: str) -> bool:
     """Se cabe la mais do que uma compra (KAM-607). Pergunta-se ao modelo, e so a resposta `danger` muda alguma coisa."""
-    return len(_PALAVRA.findall(normalizar(texto[:_MAXIMO]))) >= MINIMO_DE_COMPRIDA
+    return len(_PALAVRA.findall(normalizar(texto[:_MAXIMO]))) >= MINIMO_DE_FRASE
 
 
 def parece_perigo(texto: str) -> bool:
