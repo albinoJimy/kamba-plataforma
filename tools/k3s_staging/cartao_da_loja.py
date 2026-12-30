@@ -46,7 +46,18 @@ const saida = {};
 try {
   const { cofre } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: 'staging' }), env: process.env });
   const token = await tokenDoWabaPeloCofre({ bd: lote, cofre })(waba);
-  saida.verdadeira = await lerPagamentoNaMeta({ token, wabaId: waba, versao: versaoDaGraph(process.env) });
+  // O porque, por entidade: o tipo, se envia e o erro. Nunca o id dela; os algarismos do texto da Meta saem tapados.
+  const espreitar = async (...pedido) => {
+    const resposta = await fetch(...pedido);
+    const corpo = await resposta.clone().json().catch(() => null);
+    const entidades = corpo?.health_status?.entities;
+    saida.porque_da_meta = (Array.isArray(entidades) ? entidades : []).map((e) => ({
+      tipo: e?.entity_type, envia: e?.can_send_message,
+      erros: (Array.isArray(e?.errors) ? e.errors : []).map((x) => [Number(x?.error_code), String(x?.error_description ?? '').replace(/\d/g, '#').slice(0, 200)]),
+    }));
+    return resposta;
+  };
+  saida.verdadeira = await lerPagamentoNaMeta({ token, wabaId: waba, versao: versaoDaGraph(process.env), buscar: espreitar });
 } catch (e) {
   saida.verdadeira = e?.motivo ?? e?.code ?? e?.name ?? 'Error';
 }
@@ -153,7 +164,7 @@ def medir_o_cartao():
         except (IndexError, ValueError):
             raise Falhou("o onboarding-lote nao fez a medicao (codigo %d)" % feito.returncode)
         # Nao decide nada: diz o que a Meta verdadeira mostra hoje a esta aplicacao, da conta de ensaio.
-        emitir("a conta de ensaio, lida na Meta verdadeira", True, lido=visto.get("verdadeira"))
+        emitir("a conta de ensaio, lida na Meta verdadeira", True, lido=visto.get("verdadeira"), porque=visto.get("porque_da_meta"))
         exigir("a medicao correu ate ao fim", "erro" not in visto, "parou a meio", erro=visto.get("erro"))
         passo = lambda v: [v["guia"], v["ok"], v["porque"]]
         canal = lambda v: [v["canal"], v["motivo"], v["avisos"]]
