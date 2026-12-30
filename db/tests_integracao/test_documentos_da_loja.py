@@ -825,6 +825,9 @@ class TestDocumentosDaLoja(ComServico):
         self.antivirus.ligado = False
         self.assertEqual(self.enviar(dono, "bi", papel("bi")), {"aceite": False, "motivo": "mais_tarde"})
         self.assertEqual(self.uma("SELECT count(*) FROM platform.kyc_check WHERE onboarding_id = %s", registo), 0)
+        # Ao dono diz-se «mais tarde»; a nos, qual dos tres falhou.
+        linhas = [json.loads(x) for x in self.lote.registo.read_text(encoding="utf-8").splitlines() if '"documento_por_receber"' in x]
+        self.assertEqual([(x["error_code"], x["latency_ms"] >= 0) for x in linhas], [("AntivirusIndisponivelError", True)])
         # O incidente de 2026-12-28: a porta fechada, enquanto o antivirus nao arranca. Nao entra, nao passa por limpo, e o
         # mesmo `onboarding-lote` volta a receber quando ele abrir.
         porta = self.antivirus.parar()
