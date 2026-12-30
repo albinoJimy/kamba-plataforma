@@ -114,7 +114,7 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "eval/guardas/treino/d_nomes.jsonl",
-    ocorrencias: 2,
+    ocorrencias: 3,
     razao:
       "telefones inventados nas frases com que se treina o reconhecimento de nomes (KAM-604)",
   },
