@@ -110,7 +110,7 @@ servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
 `0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), desde a
 `0181` responde aos casos por ver (KAM-540), desde a `0187` publica os contratos (KAM-546), desde a `0197` devolve a loja ao dono
-que perdeu o telemovel (KAM-556), e desde a `0198` grava as autorizacoes da APD (KAM-558), e mais ninguem as executa. Continua sem ler nem
+que perdeu o telemovel (KAM-556), e desde a `0198` grava as autorizacoes da APD (KAM-558), e desde a `0213` le o custo de cada loja (KAM-081), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -142,7 +142,8 @@ import subprocess
 import sys
 import uuid
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 #: As tres accoes do dominio de `audit_log.action` (revisoes `0093` e `0099`).
 ACCAO_ABRIR = "breakglass.open"
@@ -207,6 +208,7 @@ ACCOES_DE_PAGAMENTOS = {
     "confirmar-autorizacao": "confirmar-autorizacao <id>  a segunda pessoa, com o mesmo documento; passa a valer para todas as lojas",
     "retirar-autorizacao": "retirar-autorizacao <id>    uma pessoa; as lojas ficam sem esse fornecedor em menos de um minuto",
     "mensalidades": "mensalidades                o que cada loja paga a KAMBA, o que esta por pagar, e a conta onde se recebe",
+    "custos": "custos [<mes>] [<custo fixo em dolares>] [<cambio>]  o que cada loja custou, o que paga, e quantas pagam o custo fixo",
     "aprovar-mes": "aprovar-mes <id>            duas pessoas, cada uma depois de ver o dinheiro no extracto",
     "avisado": "avisado <id>                uma pessoa; diz que falou com o dono, porque o SMS nao lhe chegou",
     "acordo": "acordo <loja> <valor> [<data>]  uma pessoa; o que a loja paga por cima da base, em kwanzas, a partir do mes seguinte",
@@ -1298,6 +1300,8 @@ SQL_CONFIRMAR_AUTORIZACAO = (
 SQL_RETIRAR_AUTORIZACAO = "SELECT platform.autorizacao_retirar(:'alvo'::uuid, :'motivo', :'pessoa');\n"
 #: A mensalidade (KAM-534). As lojas que pagam estao todas numa leitura, e a conta tambem.
 SQL_LER_MENSALIDADES = "SELECT platform.mensalidades_ler();\n"
+#: O que cada loja custou num mes (KAM-081). So le.
+SQL_LER_CUSTOS = "SELECT platform.custo_das_lojas_ler(:'mes'::date);\n"
 SQL_DA_MENSALIDADE = {
     "aprovar-mes": "SELECT platform.mensalidade_aprovar(:'loja'::uuid, :'alvo'::uuid, :'valor'::bigint, :'motivo', :'pessoa');\n",
     "avisado": "SELECT platform.mensalidade_avisado(:'loja'::uuid, nullif(:'alvo', '')::uuid, :'motivo', :'pessoa');\n",
@@ -1309,6 +1313,14 @@ SQL_DA_MENSALIDADE = {
     "propor-conta": "SELECT platform.mensalidade_conta_propor(:'banco', :'titular', :'iban', :'pessoa');\n",
     "confirmar-conta": "SELECT platform.mensalidade_conta_confirmar(:'alvo'::uuid, :'iban', :'pessoa');\n",
 }
+#: Kwanzas por dolar, a venda: e a que se compra o dolar. BNI, 2026-10-08 (`docs/tecnica/09` §14.1). Envelhece, e por isso se mostra.
+CAMBIO = Decimal("981")
+#: O que nao cresce com as lojas, em dolares por mes: infra e ferramentas do Piloto. ESTIMATIVA do `docs/tecnica/09` §14.4.
+FIXO_ESTIMADO = (Decimal("470"), Decimal("730"))
+#: Um SMS para a Unitel, em centimos. INDICIO: pagina publica do fornecedor, 2026-12-25. As outras redes tem outro preco.
+SMS_MINOR = 2800
+#: O registo de envio, de onde sai a Meta, apaga-se passados estes dias (`kamba_core.retencao`).
+DIAS_DO_REGISTO_DE_ENVIO = 90
 #: Cada aviso ao dono, em palavras.
 AVISOS_DA_MENSALIDADE = {"pedido": "o pedido", "lembrete": "o lembrete", "aviso": "o ultimo aviso", "paragem": "que o assistente parou"}
 #: O que sai para fora, em palavras de quem autoriza: o dominio da `tenant_destinations.purpose`.
@@ -1815,6 +1827,19 @@ def _pedido_da_mensalidade(accao_: str, partes: list[str], perguntar_a_pessoa: C
     return PedidoDeAccao(accao_, dados=tuple(d.values()))
 
 
+def _o_que_pedem_os_custos(partes: list[str]) -> tuple[str, str, str]:
+    """`(primeiro dia do mes, custo fixo ou vazio, cambio)`. O mes por omissao e o de hoje, em Luanda."""
+    este = datetime.now(LUANDA).strftime("%Y-%m")
+    mes, fixo, cambio = [*partes, *[este, "", str(CAMBIO)][len(partes):]] if len(partes) <= 3 else ("", "", "")
+    if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", mes) or any(
+            not re.fullmatch(r"[1-9][0-9]{0,6}([.,][0-9]{1,3})?", n) for n in (fixo or "1", cambio)):
+        raise PedidoInvalido("escreve-se assim: custos 2027-01 600 981, e o cambio sao kwanzas por dolar")
+    ha = int(este[:4]) * 12 + int(este[5:]) - int(mes[:4]) * 12 - int(mes[5:])
+    if not 0 <= ha <= 12:
+        raise PedidoInvalido("so ha custos deste mes e dos doze antes dele")
+    return f"{mes}-01", fixo.replace(",", "."), cambio.replace(",", ".")
+
+
 def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
     """O pedido de uma linha da consola. Os `dados` vao por esta ordem: `(alvo)` a ler,
     `(loja ou vazio, alvo, motivo, prova)` a decidir."""
@@ -1827,6 +1852,8 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
+    if accao_ == "custos":
+        return PedidoDeAccao(accao_, dados=_o_que_pedem_os_custos(partes))
     if accao_ == "lojas":
         if not partes:
             raise PedidoInvalido("falta parte do nome da loja")
@@ -1925,6 +1952,57 @@ def _mostrar_mensalidades(tudo: dict) -> list[str]:
                 else f"EM USO, proposta por {c['propos']} e confirmada por {c['confirmou']}") for c in tudo["conta"]]
     return ([loja(l) for l in lojas] or ["nenhuma loja com assinatura."]) + (
         conta or ["SEM CONTA para receber: nenhum mes se abre. `propor-conta` comeca."])
+
+
+def _mostrar_custos(tudo: dict, mes: str, fixo: str, cambio: str) -> list[str]:
+    """Loja a loja, a que deixa menos primeiro; e no fim quantas pagam o custo fixo."""
+    um_dolar = Decimal(cambio) * 100
+
+    def em_minor(dolares: str) -> int:
+        return int((Decimal(dolares) * um_dolar).quantize(Decimal(1), ROUND_HALF_UP))
+
+    def custo(l: dict) -> int:
+        return em_minor(l["modelo_usd"]) + em_minor(l["imagens_usd"]) + l["sms"] * SMS_MINOR
+
+    def loja(l: dict) -> str:
+        if l["cobrado_minor"] is not None:
+            paga = f"cobrou-se {_em_kwanzas(l['cobrado_minor'])}, e pagou {_em_kwanzas(l['pago_minor'])}"
+        else:
+            paga = "nada se cobrou neste mes" + (f" (em teste ate {l['teste_ate']})" if (l["teste_ate"] or "") > mes else "")
+        deixa = l["pago_minor"] - custo(l)
+        dito = [f"loja {l['loja']} ({_limpo(l['nome'])})  {paga}",
+                f"    custou-nos {_em_kwanzas(custo(l))}: modelo {_em_kwanzas(em_minor(l['modelo_usd']))} ({l['chamadas']} chamadas), "
+                f"{l['sms']} SMS {_em_kwanzas(l['sms'] * SMS_MINOR)}, imagens {_em_kwanzas(em_minor(l['imagens_usd']))}",
+                f"    deixou {'-' if deixa < 0 else ''}{_em_kwanzas(abs(deixa))} para o custo fixo",
+                f"    a parte: Meta {_em_kwanzas(em_minor(l['meta_usd']))}, que contamos ser a loja a pagar na conta dela (por decidir)"
+                + (f". {l['meta_sem_preco']} mensagens sem preco conhecido" if l["meta_sem_preco"] else "")]
+        if l["sem_preco"]:
+            dito.append(f"    ATENCAO: {l['sem_preco']} chamadas sem preco conhecido. O custo verdadeiro e maior")
+        if l["sms_incertos"]:
+            dito.append(f"    ATENCAO: {l['sms_incertos']} SMS sem resposta do fornecedor. Podem ter saido, e nao estao na conta")
+        return "\n".join(dito)
+
+    lojas = sorted(tudo["lojas"], key=lambda l: l["pago_minor"] - custo(l))
+    inicio, hoje = date(int(mes[:4]), int(mes[5:7]), 1), datetime.now(LUANDA).date()
+    a_meio = inicio == hoje.replace(day=1)
+    dito = [f"custos de {mes[:7]}, a {cambio} Kz por dolar" + (": O MES AINDA NAO ACABOU" if a_meio else "")]
+    if inicio < hoje - timedelta(days=DIAS_DO_REGISTO_DE_ENVIO):
+        dito.append(f"mensagens com mais de {DIAS_DO_REGISTO_DE_ENVIO} dias podem ja ter-se apagado: a Meta deste mes conta por baixo.")
+    dito += [loja(l) for l in lojas] or ["nenhuma loja custou nem pagou nada."]
+    fixos = [Decimal(fixo)] if fixo else list(FIXO_ESTIMADO)
+    dito.append("custo fixo por mes: " + " a ".join(_em_kwanzas(em_minor(str(f))) for f in fixos)
+                + ("" if fixo else ". E uma ESTIMATIVA: escreva o verdadeiro, em dolares, a seguir ao mes"))
+    if a_meio:
+        dito.append("quantas lojas pagam o custo fixo so se diz de um mes que ja acabou: este ainda vai custar mais.")
+    elif tudo["base_minor"]:
+        cara = max([custo(l) for l in lojas] or [0])
+        sobra = tudo["base_minor"] - cara
+        dito.append(f"a {_em_kwanzas(tudo['base_minor'])} por loja, e se todas custarem como a mais cara ({_em_kwanzas(cara)}), " + (
+            "nenhum numero de lojas paga o custo fixo." if sobra <= 0 else "pagam o custo fixo "
+            + " a ".join(str(int((em_minor(str(f)) / Decimal(sobra)).to_integral_value(ROUND_CEILING))) for f in fixos) + " lojas a pagar."))
+    dito.append("nao conta pessoas nem impostos (o IVA, se o houver, esta dentro da mensalidade), nem os SMS que nao sao avisos do dia a dia: "
+                "codigos de entrada, sancoes, respostas ao registo e mudancas de numero.")
+    return dito
 
 
 def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
@@ -2123,6 +2201,11 @@ def correr_pagamentos(
         try:
             if pedido.accao == "mensalidades" or pedido.accao in SQL_DA_MENSALIDADE:
                 return da_mensalidade(pedido)
+            if pedido.accao == "custos":
+                mes, fixo, cambio = pedido.dados
+                for texto in _mostrar_custos(json.loads(perguntar(SQL_LER_CUSTOS, {"mes": mes})), mes, fixo, cambio):
+                    dizer(texto)
+                return 0
             if pedido.accao == "publicar-contrato":
                 desde, alvo, motivo, versao = pedido.dados
                 vista, _, resumo_ = vistos.get(alvo, "").partition(" ")

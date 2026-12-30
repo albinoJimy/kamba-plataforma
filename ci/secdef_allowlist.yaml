@@ -823,6 +823,13 @@ funcoes:
       mesma politica. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
 
+  - funcao: platform.custo_das_lojas_ler(p_mes date)
+    adr: ADR-013
+    razao: >-
+      O que cada loja custou num mes, em dolares, quantos SMS recebeu o dono e o que se lhe cobrou (KAM-081). So le, percorre as
+      lojas com o contexto de cada uma, como a `mensalidades_ler`, e nao devolve nada de clientes. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_ve_o_custo_das_lojas.py`.
+
   - funcao: platform.mensalidades_ler()
     adr: ADR-013
     razao: >-

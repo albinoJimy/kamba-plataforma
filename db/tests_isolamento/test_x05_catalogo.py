@@ -1926,6 +1926,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)",
     )
 
+    #: KAM-081: o que cada loja custou num mes, na consola.
+    CUSTOS_NA_ALLOWLIST = ("platform.custo_das_lojas_ler(p_mes date)",)
+
     #: KAM-534: a mensalidade das lojas, na consola.
     MENSALIDADE_NA_ALLOWLIST = (
         "platform.mensalidades_ler()",
@@ -2053,6 +2056,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.CONTRATOS_NA_ALLOWLIST)
             | set(self.AUTORIZACOES_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
+            | set(self.CUSTOS_NA_ALLOWLIST)
             | set(self.MENSALIDADE_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)

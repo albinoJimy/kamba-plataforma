@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.348"
+versao_dicionario: "1.349"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39553,6 +39553,42 @@ entradas:
       - "PESSOA_n"
       - "mensagem_do_cliente"
     variantes_literais: []
+  - seccao: "3.223"
+    conceito: "Custo e cobrança de cada loja num mês"
+    canonico: "platform.custo_das_lojas_ler(p_mes)"
+    literais:
+      - "platform.custo_das_lojas_ler(p_mes)"
+    nomes:
+      - "platform.custo_das_lojas_ler"
+      - "p_mes"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "EXECUTE"
+      - "kamba_breakglass"
+      - "p_mes"
+      - "base_minor"
+    variantes_literais: []
+  - seccao: "3.223"
+    conceito: "Comando da consola"
+    canonico: "custos"
+    literais:
+      - "custos"
+    nomes:
+      - "custos"
+    nomes_nota:
+      - "pagamentos"
+      - "custos"
+      - "m"
+      - "s"
+      - "custo"
+      - "fixo"
+      - "em"
+      - "d"
+      - "lares"
+      - "c"
+      - "mbio"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -42515,6 +42551,14 @@ tabelas:
     assinatura: "platform.mensalidade_proximo_inicio(p_tenant, p_hoje)"
     seccao: "3.217"
     conceito: "O mês seguinte"
+  - nome: "custo_das_lojas_ler"
+    esquema: "platform"
+    colunas:
+      - "p_mes"
+    aberta: false
+    assinatura: "platform.custo_das_lojas_ler(p_mes)"
+    seccao: "3.223"
+    conceito: "Custo e cobrança de cada loja num mês"
 
 dominios:
   - coluna: "consent_event.purpose"
