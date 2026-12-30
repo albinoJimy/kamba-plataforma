@@ -3014,6 +3014,13 @@ O `card_data` cobre o PAN (grupos de três ou mais dígitos, com espaço, ponto,
 barra ou hífen), o IBAN, o BI (forma INDÍCIO: nove dígitos, duas letras, três) e
 o número de conta **com a palavra que o nomeia**.
 
+**Entre as regras e o classificador corre o `aprendido.parece_sensivel`** (KAM-604): um modelo
+linear, dentro do processo, para a frase que fala do assunto sem o nomear. Sai `sensitive` com
+`origem = aprendido`, sem chamada ao fornecedor. Não lê toques, respostas com menos de quatro
+palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o classificador, o
+`guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
+turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
+
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
 (`prompt.como_dados`). Um erro do modelo **não** falha nem recusa o turno: segue
@@ -3271,3 +3278,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.104 | 2026-12-30 | KAM-599 | §7-F: nenhuma resposta fica sem saída, por uma regra só, no envio |
 | 1.105 | 2026-12-30 | KAM-587 | §7-F: uma palavra solta a meio da frase deixa de decidir sozinha, e um «não» sozinho com um carrinho aberto não vai ao modelo, atrás da mesma flag |
 | 1.106 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |
+| 1.107 | 2026-12-30 | KAM-604 | §7-J: um modelo pequeno dentro do processo decide o assunto sensível que as listas não vêem, antes do classificador |

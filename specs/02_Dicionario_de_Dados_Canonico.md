@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.346 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.347 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -3798,7 +3798,7 @@ vetadas do `guard_out` e o domínio da violação de saída.
 | Conceito | Nome canónico | Nota |
 |---|---|---|
 | Veredicto da guarda de saída | `draft.violacao` ∈ {`promessa`, `identidade`, `fuga`}; `ok` quando não há violação | **Quatro**, contando o `ok`, como os seis de entrada contam o deles: `guardas.VEREDICTOS_DE_SAIDA`. São os três que o `../docs/tecnica/02` §7.3 linha 33 nomeia («promessa proibida, identidade, fuga de dados»). O KAM-031 escrevia `pii` para o telefone; passa a `fuga`, que cobre também o NIF, o e-mail, os URL fora da *allowlist*, a imagem remota e o pedido de dados de cartão |
-| Quem decidiu o veredicto de entrada | `state.guard.origem` ∈ {`regras`, `classificador`, `omissao`, `sem_destino`, `cooldown`, `botao`} | `omissao` quando as regras não decidiram e não houve classificador, ou ele não respondeu com um dos cinco que pode dar — o turno segue como `ok`. `sem_destino` (*proposta*, emenda 1.187, KAM-364) quando o classificador foi recusado pelo destino de transferência (`destino_negado`): o turno segue como `ok` e **sem degradar**, como com o modelo desligado, e o `classify` não volta ao modelo. `cooldown` quando o contacto está no *cool-down*: só o cartão é visto (para o aviso), e a resposta leva o botão de humano. `botao` quando a entrada é `interactive`: o texto é um identificador que nós emitimos, e não passa por regras nem pelo modelo — o `confirm:{hold_id}` leva um UUID, que a regra de fronteira recusa |
+| Quem decidiu o veredicto de entrada | `state.guard.origem` ∈ {`regras`, `aprendido`, `classificador`, `omissao`, `sem_destino`, `cooldown`, `botao`} | `aprendido` (*proposta*, emenda 1.347, KAM-604) quando nenhuma lista deu a frase por sensível e o modelo linear do nosso serviço a deu: não há chamada ao fornecedor. `omissao` quando as regras não decidiram e não houve classificador, ou ele não respondeu com um dos cinco que pode dar — o turno segue como `ok`. `sem_destino` (*proposta*, emenda 1.187, KAM-364) quando o classificador foi recusado pelo destino de transferência (`destino_negado`): o turno segue como `ok` e **sem degradar**, como com o modelo desligado, e o `classify` não volta ao modelo. `cooldown` quando o contacto está no *cool-down*: só o cartão é visto (para o aviso), e a resposta leva o botão de humano. `botao` quando a entrada é `interactive`: o texto é um identificador que nós emitimos, e não passa por regras nem pelo modelo — o `confirm:{hold_id}` leva um UUID, que a regra de fronteira recusa |
 | Versão da política no estado | `state.guard.politica` | A `VERSAO_DA_POLITICA` do turno, para que dois turnos com o mesmo `graph_version` e políticas diferentes se distingam |
 | Escalada da guarda | `state.guard.escalada` ∈ {`handoff`, `pausa`, `pausa_por_ligar`, `pausa_falhou`} | `handoff` à terceira injecção na hora (vai pela linha 10 do §7.3, a mesma aresta do `sensitive`, e o grafo continua com as quarenta e duas arestas); `pausa` ao N-ésimo abuso com a `PortaDeModos` ligada; `pausa_por_ligar` sem ela — e então o cliente **não** lê que a conversa parou; `pausa_falhou` (emenda 1.174, KAM-329) quando a porta ligada levanta `HandoffIndisponivel` (o HND em baixo ou a conversa desconhecida), e o turno segue sem o dizer |
 | Contadores da guarda por contacto | `state.guard_contadores` = {`injection`, `abuse`, `cooldown_ate`} | **Persiste entre turnos** e por isso fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `pii_map` (§3.38) e o `turn_seq` (§3.34). É **por contacto** porque o `thread_id` é `{tenant_id}:{contact_id}` (§3.1). **Sem texto**: as duas listas são de instantes, cada uma com a sua janela, e limitadas pelo limiar e não pelo ritmo de quem ataca |
@@ -7614,6 +7614,15 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Abrir uma leitura | `audit_leitura_abrir` | — | *proposta*. Escreve `audit.read` na cadeia da loja, com quem lê e o motivo, e devolve uma chave aleatória, de que o `payload_hash` da linha guarda só o resumo. `SECURITY DEFINER`, só do `kamba_audit` |
 | Ler as linhas de uma loja | `audit_leitura_linhas` | — | *proposta*. Dá as linhas e a cabeça da cadeia a quem abriu a leitura há menos de quinze minutos, noutra transacção já confirmada. `SECURITY DEFINER`, só do `kamba_audit`, que deixa de ter `SELECT` na `audit_log` e na `audit_heads` |
 
+### 3.222 O que se aprendeu a reconhecer, por cima das listas (KAM-604)
+
+*Emenda 1.347, **proposta**.* Sem DDL. As medições estão em `../docs/evidencia/KAM-604.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Assunto sensível, pelo modelo linear | `parece_sensivel` | — | *proposta*. `guardas/aprendido.py`, na política de guarda **1.7.0**. Corre depois das listas, só sobre a mensagem do cliente com quatro palavras ou mais, e nunca as desdiz |
+| Nome de pessoa, pelo modelo linear | `nomes_de_pessoa` | — | *proposta*. Dá mais `PESSOA_n` do §3.38, só dentro do bloco `mensagem_do_cliente` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7980,3 +7989,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.344 | Dezembro 2026 | **Emenda (*proposta*), KAM-598: a morada em dúvida e os vários artigos de uma frase.** §3.214 nova: a marca `duvida`, os toques `morada:certa` e `morada:outra`, o aviso `FALTAM_ARTIGOS` e o máximo de artigos. A versão do grafo passa a `1.30.1`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.345 | Dezembro 2026 | **Emenda (*proposta*), KAM-600: o que o cliente conta de si, e as formas novas de dado pessoal.** §3.215 nova: quatro tokens da minimização, as duas listas da política 1.6.0 e dois alertas. O §3.38 muda com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.346 | Dezembro 2026 | **Emenda (*proposta*), KAM-601: ler o registo de auditoria deixa registo.** §3.216 nova: as duas funções por onde o papel de auditoria lê, na revisão `0207`. | Equipa KAMBÁ (redigido por agente) |
+| 1.347 | Dezembro 2026 | **Emenda (*proposta*), KAM-604: o que se aprendeu a reconhecer, por cima das listas.** §3.222 nova, e o `state.guard.origem` ganha `aprendido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

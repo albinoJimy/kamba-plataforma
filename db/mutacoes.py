@@ -6483,13 +6483,28 @@ MUTACOES = [
     # KAM-600: o que o cliente diz de si deixa de ser lido, e «o meu marido
     # bate-me» segue para o modelo.
     ('guardas: a lista da conversa deixa de correr', AG_GUA_REGRAS,
-     '    return any(p.search(sem_lugares) for p in _SENSIVEL_NA_CONVERSA)',
+     '    return any(p.search(limpo) for p in _SENSIVEL_NA_CONVERSA)',
      '    return False',
      AGR_UNIT),
     # KAM-600: «junto a mesquita» volta a parar a encomenda.
     ('guardas: o ponto de referencia volta a contar como assunto', AG_GUA_REGRAS,
-     '    sem_lugares = _PONTO_DE_REFERENCIA.sub(" ", normal)',
-     '    sem_lugares = normal',
+     '    return _PONTO_DE_REFERENCIA.sub(" ", normal)',
+     '    return normal',
+     AGR_UNIT),
+    # KAM-604: a frase que as listas nao dizem volta a sair para o fornecedor.
+    ('guardas: o modelo aprendido deixa de correr', AG_VEN_ENTRADA,
+     'and any(aprendido.parece_sensivel(t) for t in',
+     'and any(False for t in',
+     AGR_UNIT),
+    # KAM-604: depois de um assunto sensivel, cada mensagem volta a abrir uma passagem.
+    ('guardas: a marca de um turno passado volta a contar', AG_VEN_ENTRADA,
+     'if isinstance(conteudo, str) and not ja_passou:',
+     'if isinstance(conteudo, str):',
+     AGR_UNIT),
+    # KAM-604: a frase fica na janela quando quem decide nao foi uma lista.
+    ('guardas: o sensivel fora das listas fica na janela', AG_VEN_ENTRADA,
+     '            delta["messages"] = sem_o_turno(estado)',
+     '            pass',
      AGR_UNIT),
     # KAM-600: as condicoes que a loja escreve voltam a ser lidas como se fossem do cliente.
     ('guardas: o texto da loja corre a lista do cliente', AG_GUA_REGRAS,
@@ -15696,6 +15711,8 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
                    "eval_search"):
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
     shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
+    # KAM-604: o `test_corpus_cego` confere que a prova nao entrou no treino.
+    shutil.copytree(RAIZ / "eval" / "guardas", destino / "eval" / "guardas", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-143: a sonda, que o `tests_integracao/base.py` importa. Sem ela a linha
     # de base dessa suite nao carregava, e as fatias com as duas mutacoes do

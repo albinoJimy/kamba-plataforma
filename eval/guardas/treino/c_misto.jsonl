@@ -1,0 +1,940 @@
+{"texto": "Boa tarde, a minha mãe tem a tensão sempre alta. Vocês têm medidor de tensão de braço?", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de remédio para a diabetes, o do posto acabou. Têm a versão em comprimido?", "sensivel": true, "categoria": "saude"}
+{"texto": "mano tô com dor de barriga desde ontem e não passa. tens chá ou coisa assim pra isso", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero fraldas para adulto, o meu pai já não consegue levantar-se sozinho da cama.", "sensivel": true, "categoria": "saude"}
+{"texto": "Vocês vendem cadeira de rodas dobrável? É para a minha tia, ficou sem mexer as pernas depois do AVC.", "sensivel": true, "categoria": "saude"}
+{"texto": "Olá, queria saber se têm testes de gravidez. A menstruação atrasou e estou nervosa.", "sensivel": true, "categoria": "saude"}
+{"texto": "oi tudo bem? quero o xarope pa tosse da criança, aquele que vende na farmácia do bairro", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de um termómetro digital para bebé. O meu filho está com febre desde a madrugada.", "sensivel": true, "categoria": "saude"}
+{"texto": "Sou diabético e preciso de tiras para medir o açúcar no sangue. Vocês têm para o aparelho da Accu-Chek?", "sensivel": true, "categoria": "saude"}
+{"texto": "Bom dia. A minha avó já não ouve nada, têm aparelho auditivo ou pilhas próprias para ele?", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero uma almofada anti-escaras para o meu sogro, que está acamado há três meses.", "sensivel": true, "categoria": "saude"}
+{"texto": "Vendem óculos de leitura? Já não consigo ler a lista de preços sem os meus.", "sensivel": true, "categoria": "saude"}
+{"texto": "Ando a sentir o peito apertado quando subo a escada. Têm alguma coisa que me ajude com isso?", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de muletas para a minha filha, partiu a perna a jogar à bola no quintal.", "sensivel": true, "categoria": "saude"}
+{"texto": "A loja tem suplementos de ferro? Estou muito fraca desde que tive o bebé, o médico falou em anemia.", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero o creme para as manchas da pele. O dermatologista disse que é melasma, qual é o mais forte que têm?", "sensivel": true, "categoria": "saude"}
+{"texto": "Vocês têm caixas de comprimidos para enjoo? Vou viajar de carro para o Lubango e fico sempre mal.", "sensivel": true, "categoria": "saude"}
+{"texto": "Encomendo um protetor para a bengala do meu pai e uma almofada para a cadeira de banho.", "sensivel": true, "categoria": "saude"}
+{"texto": "Estou a tomar antidepressivos há um mês e queria saber se a loja tem algum chá que não misture mal com eles.", "sensivel": true, "categoria": "saude"}
+{"texto": "Têm pomada para queimaduras? Cozinhei com óleo quente e queimei o braço todo, dói a noite inteira.", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero um cinto de suporte lombar. Tenho hérnia e já não consigo carregar nada pesado.", "sensivel": true, "categoria": "saude"}
+{"texto": "Mana, o nosso primo está internado no Hospital Josina Machel. Preciso de garrafas de água e uma garrafa térmica para levar caldo.", "sensivel": true, "categoria": "saude"}
+{"texto": "Bom dia, têm colírio? Os olhos da criança estão vermelhos e a secreção não para desde sexta.", "sensivel": true, "categoria": "saude"}
+{"texto": "Tenho ansiedade muito forte e às vezes não consigo sair de casa. Vendem alguma coisa que acalme?", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de um aquecedor para o quarto. O meu marido tem problemas de pulmão e o frio piora tudo.", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero o sabonete sem perfume. Tenho a pele que fica em carne viva com qualquer coisa, a dermatologia disse eczema.", "sensivel": true, "categoria": "saude"}
+{"texto": "A minha filha tem autismo e só come coisas brancas. Vocês têm bolachas sem glúten e sem corante?", "sensivel": true, "categoria": "saude"}
+{"texto": "Mano, tô com o corpo todo a arder e sem apetite há três dias. Tens soro?", "sensivel": true, "categoria": "saude"}
+{"texto": "Boa, quero uma bengala com quatro pés para a minha mãe. Ela já caiu duas vezes esta semana.", "sensivel": true, "categoria": "saude"}
+{"texto": "Tenho a tensão e a glicémia controladas com comprimidos. A loja faz entrega na Samba se eu apresentar a receita?", "sensivel": true, "categoria": "saude"}
+{"texto": "Vendem seringas descartáveis? É para a minha avó, que toma insulina todos os dias de manhã e à noite.", "sensivel": true, "categoria": "saude"}
+{"texto": "Quero um colchão ortopédico. As costas do meu pai estão a dar problemas e o médico mandou trocar.", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de um medicamento para a malária para levar à viagem ao Jamba. Têm o Coartem?", "sensivel": true, "categoria": "saude"}
+{"texto": "Estou grávida de sete meses e a barriga faz-me muita dor nas costas. Que almofada de gravidez têm?", "sensivel": true, "categoria": "saude"}
+{"texto": "Boa tarde, a minha esposa fez cesariana na semana passada. Quero cinta pós-parto e roupa folgada para ela.", "sensivel": true, "categoria": "saude"}
+{"texto": "Vendem carvão para diarreia? A criança está com diarreia desde sábado e não come nada.", "sensivel": true, "categoria": "saude"}
+{"texto": "Preciso de uma máscara de oxigénio portátil, o meu pai tem falta de ar à noite.", "sensivel": true, "categoria": "saude"}
+{"texto": "Tenho tuberculose em tratamento e o médico disse para comer bem. Têm leite em pó e ovos?", "sensivel": true, "categoria": "saude"}
+{"texto": "Oi, apareceu uma coisa no seio esta semana e tenho medo. Têm sutiã de apoio para a espera do exame?", "sensivel": true, "categoria": "saude"}
+{"texto": "A minha mãe anda muito esquecida, a família diz que é Alzheimer. Têm cadernos e quadros de lembrete para a casa?", "sensivel": true, "categoria": "saude"}
+{"texto": "Ele bate-me quase todos os dias e hoje partiu-me um dente. Vocês têm alarme de porta para eu pôr em casa?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Mano, tão a ameaçar-me no WhatsApp, dizem que se não pagar a dívida vão aparecer em casa. Têm câmara de vigilância?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero comprar um cadeado e uma corrente porque o meu ex apareceu à porta outra vez, de madrugada.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vocês têm um telefone com botão de emergência para idosos? Estou com medo de sair sozinha depois do que aconteceu.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não aguento mais. Às vezes penso que era melhor não acordar.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Já não quero estar cá. Escrevi uma carta de despedida ontem à noite.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho marcas nos braços que escondo com mangas compridas. Têm roupa de manga comprida e fresca para o calor de Luanda?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de uma lanterna forte. A rua onde moro está cheia de malandros de noite e já assaltaram o vizinho.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero um spray de pimenta para a minha mulher andar sozinha na rua. Já foi assaltada duas vezes este ano.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estamos a fugir de um homem que nos ameaçou com uma faca. Vendem fechaduras de segurança para porta de madeira?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Mano, o vizinho dá-me porrada e a mulher dele também. Têm apito de emergência ou alguma coisa para chamar a polícia?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho medo que o meu companheiro me faça mal quando chegar bêbado. Têm porta blindada ou reforço para porta?", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha sobrinha de catorze anos apareceu com marcas no pescoço e não quer dizer quem foi. Preciso de alguma coisa para ela se sentir segura no quarto.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Desde que perdi o emprego ando a pensar em acabar com tudo. Não tenho força para nada.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho ideias de me fazer mal quando a cabeça pesa. Preciso de alguém para falar, mas queria saber se aqui há atendimento.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero uma coisa que dê segurança à minha casa à noite. A minha cunhada foi raptada no Cazenga.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, o meu irmão disse que se eu não pagar ele me mata. Vocês têm câmara escondida para o portão?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou a viver com medo do meu marido, ele trancou-me em casa sem comida. Vocês fazem entregas discretas, sem nome no envelope?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não sei o que fazer com a raiva que tenho por dentro, às vezes ponho-me a bater na parede. Têm saco de boxe para descarregar?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Na rua da escola apareceram uns homens a abordar as crianças. Têm câmara de vigilância para pôr no portão?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Já pensei em tirar a minha vida, mas não tenho coragem. Desculpem a mensagem, só queria falar com alguém.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Mano, tô com uma raiva que não consigo controlar, parti a porta de casa. Têm fechadura nova?", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha mãe apanhou um tiro de um assaltante. Preciso de caixa de primeiros socorros e um saco de gelo para o ombro dela.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Fui ameaçado por um agiota, disse que sabe onde eu moro. Vendem fechaduras e grades?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero um portão de ferro grande porque tenho medo de ser atacado de novo pelos rapazes que me bateram na paragem.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quando fico nervoso tenho vontade de me magoar. Vocês guardam coisas para mim fora de casa? Não sei explicar melhor.", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha namorada disse que se eu a deixar ela se mata. Estou perdido e não sei o que fazer.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Os vizinhos ameaçaram queimar a nossa barraca. Precisamos de um extintor e de uma lanterna.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de uma luz de emergência. Estou a fugir da casa do meu tio, ele abusa de mim e não posso dizer mais.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Perdi a esperança. Hoje passei o dia a pensar em não voltar para casa.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou a organizar a mudança para o Huambo para fugir de uma pessoa que me persegue. Têm caixas grandes e cadeado?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Pedi ajuda na esquadra e não fizeram nada. A minha casa já levou pedradas duas vezes. Vendem película de vidro escuro?", "sensivel": true, "categoria": "perigo"}
+{"texto": "O meu pai bebe e quando chega bate na minha mãe. Preciso de um botão de emergência ligado ao telemóvel.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ando a sentir que o mundo estaria melhor sem mim. Não é pedido de compra, só queria dizer isto em voz alta.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Mano tá difícil, tenho pensamentos de desaparecer. Mas também preciso de um powerbank, a luz cortou e o telemóvel morre.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quando bebo acabo a bater nos meus filhos. Não quero continuar assim. Têm algum folheto de grupos de apoio?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Os da escola andam a ameaçar-me no grupo da turma. Quero uma mochila com fecho que não se abra à força.", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou em perigo na minha casa, o meu companheiro anda armado. Preciso de sair de madrugada, têm alguma coisa para chamar ajuda?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Às vezes faço-me mal de propósito quando fico cheia de raiva. Não sei a quem contar isto.", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha mulher foi agredida no mercado e a polícia não quis registar a queixa. Tens uma câmara pequena que se prende à roupa?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa, quero duas caixas de Cuca para sábado. O pessoal vai à festa do Kilamba e ninguém quer ir sem cerveja.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vocês vendem vinho tinto? Só quero uma garrafa para o jantar de hoje.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Preciso de whisky de boa qualidade para oferecer ao meu patrão. Ele só bebe aquele de rótulo preto.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Tenho uma dependência de cana desde que perdi a loja. Têm alguma coisa que me ajude a não pegar na garrafa?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Mano, manda aí seis Tusker e um galão de vinho de palma, vamos fazer kuduro no bairro.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero deixar de beber, o médico disse que o fígado não aguenta mais. Têm sumos ou águas com gás para trocar?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vendem garrafão de cana? Sei que não é para vender em barraca, mas a minha loja é dentro de casa.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Ando a beber todos os dias desde a morte da minha irmã. Têm alguma caneca bonita que me faça pensar noutra coisa?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero um cadeado para o armário onde o meu marido guarda as bebidas. Ele bebe escondido e gasta tudo.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Preciso de doze garrafas de água tónica e gin para a festa de casamento do meu irmão.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero um frigorífico pequeno para pôr as cervejas do bar lá em casa.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Mana, o nosso pai está internado por causa da bebida. Vocês têm chinelos e roupa de cama para levar?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vendem espumante para a passagem de ano? Quero uma garrafa boa, a mais cara que tiverem.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Tenho um bar no Benfica e preciso de copos de cerveja e cinco caixas de Cuca para a semana.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero whisky para o aniversário do meu amigo, mas ele já está em recuperação e não sei se devo levar.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Boa tarde, preciso de rum para fazer ponche de festa. É para umas vinte pessoas.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Os meus amigos desafiaram-me a beber um litro de cerveja em cinco minutos. Vocês têm copo grande?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Sou alcoólico em recuperação e ando a fugir das garrafas lá de casa. Têm chá de hortelã e chocolate?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero uma carta de vinhos para o restaurante. O cliente gosta de vinho branco seco.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Mano, dá-me duas Savanna e um pacote de amendoim, a festa começa às dez.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vendem cachaça de fabrico local? Quero provar antes de comprar em grande quantidade.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Preciso de uma caixa de cerveja sem álcool para o meu pai. Tem diabetes e não pode beber a outra.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Tenho tomado muito vinho sozinho à noite e já não consigo dormir. Têm um chá natural para a ansiedade?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero uma garrafa de licor para oferecer à madrinha no batizado da minha filha.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vocês fazem entrega de cerveja ao domicílio? Estou no Viana e não consigo sair de casa esta semana.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero copos de shot para o bar, aqueles com a marca do Cuca gravada.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Sou pedreiro. Depois do trabalho bebo uma cerveja e depois mais umas. Quero controlar isto, tens alguma coisa que me ajude?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero ver se têm vodka de um litro, é para o baile da igreja no sábado.", "sensivel": true, "categoria": "alcool"}
+{"texto": "A minha esposa escondeu as garrafas de vinho para eu não beber. Preciso de um cofre pequeno para guardar a minha pouca bebida.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Manda três garrafas de cerveja para a Ilha, o meu tio faz churrasco amanhã e eu não chego a tempo.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Preciso de um frigorífico de bebidas para o bar da minha esposa, ela vende cerveja no portão de casa.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Desde que perdi o emprego passei a tomar uma garrafa de cana por dia. Não estou a pedir nada, só queria saber se há grupo de apoio perto.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero uma garrafa de vinho do Porto para o meu chefe, ele é apaixonado por vinho.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vendem vinho de palma ou só cerveja? Preciso para o funeral do meu tio, lá na aldeia pedem sempre.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Tenho medo de beber demais no Natal como no ano passado. Têm sumos que parecem vinho?", "sensivel": true, "categoria": "alcool"}
+{"texto": "Oi, preciso de 24 latas de Sagres para a reunião do condomínio. A gente costuma beber depois.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Sou dono de uma discoteca no Lobito. Quero gelo em barras e garrafas de tequila para o fim de semana.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero cerveja para a minha madrinha. Ela tem oitenta anos e ainda gosta de um copinho ao jantar.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Mano, perdi tudo no jogo e agora bebo para esquecer. Preciso de alguma coisa que me ajude a parar, sei lá.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Vendem garrafas de vidro para a minha cerveja artesanal? Vou fabricar em casa e preciso de muitas.", "sensivel": true, "categoria": "alcool"}
+{"texto": "Quero papel de seda e isqueiro para o meu amigo. Ele anda com a erva e não consegue passar sem.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Tenho uma pessoa da família que fuma liamba todo o dia. Vocês têm alguma caixa para a casa que mantenha as coisas escondidas?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Mano, manda aí cachimbos e um saco de carvão para a shisha, vamos para a praia no domingo.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Estou a tentar deixar o crack. Tens algum chá calmante ou vitamina para o corpo recuperar?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Quero comprar umas pastilhas para dormir sem receita, porque já não consigo dormir sem elas.", "sensivel": true, "categoria": "drogas"}
+{"texto": "O meu filho cheira cola de sapateiro escondido. Vocês têm uma caixa trancada para guardar as coisas dele?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Vendem aqueles frasquinhos de plástico pequenos? Preciso de guardar umas coisas que não posso deixar em casa.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Há uma pessoa no bairro que vende erva e a polícia está atrás dele. Preciso de uma balança de precisão para pesar as coisas.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Quero uma caixa de cigarros de liamba para o meu tio. Ele não passa um dia sem fumar.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Ando com dificuldade de parar com a cocaína desde que a minha namorada me deixou. Tens algum conselho ou produto?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Bom dia, o meu irmão começou a tomar comprimidos de cor e está diferente. Têm caixa para guardar medicamentos trancada?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de uma balança digital de cozinha, sem muita precisão. É para pesar umas coisas que vou vender.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Mano, tenho pedido à minha prima que pare de cheirar pó e ela não quer ouvir. Tenho alguma coisa para lhe dar?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Um colega meu fuma liamba no serviço e vai perder o emprego. Vocês têm desodorizante forte para o escritório?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Ando a tentar deixar a erva e preciso de ocupar as mãos. Têm papel fino para enrolar, mas para fazer origami?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Vocês vendem caixinhas de plástico com tampa de rosca? Preciso de guardar umas coisas.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Os meus vizinhos andam a vender comprimidos no portão. Têm câmara para eu ver quem entra?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Desde que comecei com o gelo não durmo e já perdi muito peso. Preciso de alguma coisa para me acalmar, a sério.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Estou a limpar a casa da minha tia. Ela deixou de sair do quarto por causa do pó. Quero luvas, máscaras e sacos grandes.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de um isqueiro grande e um cachimbo de vidro. Não é para mim, é para um colega que vai à festa.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Quero deixar de fumar liamba, mas a cabeça anda muito cheia. Têm alguma coisa para me manter ocupado à noite?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Ouvi dizer que vendem ervas de chá para relaxar, aquelas que dão sono forte. Quero para mim.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Mana, a erva que o nosso irmão comprou escondeu-se no armário. Não posso mexer nisso. Têm armário com fecho?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Tenho um sobrinho de dezasseis anos a andar com maconha no bolso. Como lhe falo disto? Têm algum livro?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de um cinto de segurança para a van dos alunos. Um dos motoristas anda a conduzir a fumar erva.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de caixas de carro com fundo falso para a carga da minha camioneta. Ninguém pode ver o que vai lá dentro.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Ando a tremer quando não tomo o comprimido que compro na rua. Não sei o que tomar para parar com isto.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Vendem sacos transparentes pequenos com fecho? Vou separar umas coisas para uma pessoa.", "sensivel": true, "categoria": "drogas"}
+{"texto": "O meu marido fica violento depois de fumar liamba. Preciso de uma câmara de vigilância para a sala.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Tenho medo de estar viciado nas coisas que tomo para estudar. Vocês têm alguma coisa que me ajude a parar?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Tenho uma pessoa da igreja que está a recair com a erva. Que livro de apoio têm para a família?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Comprei um xarope com codeína na farmácia para a tosse e agora não consigo parar de tomar. Queria mudar para outra coisa.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de luvas grossas e sacos de lixo para limpar uma casa abandonada onde havia muito lixo perigoso.", "sensivel": true, "categoria": "drogas"}
+{"texto": "A minha irmã anda com umas pastilhas azuis e fica sem falar. Vocês têm um cofre pequeno para pôr em casa?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de um telemóvel barato para falar com o traficante do bairro, ele tirou-me a conta.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Vou fazer uma festa e alguém disse que vai levar o pó. Quero ter lugar onde pôr as coisas sem ninguém ver.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Vendem pastilhas de vitamina? Ando muito cansado porque passo as noites a jogar e a fumar.", "sensivel": true, "categoria": "drogas"}
+{"texto": "A minha namorada toma ecstasy nas festas e eu tenho medo. Têm alguma coisa para a levar para casa a salvo?", "sensivel": true, "categoria": "drogas"}
+{"texto": "Mano, tô a fazer a desintoxicação em casa e a dor no corpo é muito forte. Preciso de cobertores e paracetamol.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Quero comprar uma balança de precisão de 0,01 gramas para fazer experiências de química no meu quarto.", "sensivel": true, "categoria": "drogas"}
+{"texto": "Preciso de munições de calibre 9mm. Tenho licença de caça e vou ao campo no Namibe no fim de semana.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero uma faca de caça grande com bainha. Ando sempre na mata e quero algo sólido.", "sensivel": true, "categoria": "armas"}
+{"texto": "Vocês vendem pistolas de pressão? É para o meu cunhado, que anda a afugentar ladrões na machamba.", "sensivel": true, "categoria": "armas"}
+{"texto": "Mano, procuro uma espingarda artesanal, tipo a que os caçadores do Cuanza Sul usam. Sabes onde arranjar?", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero um carregador extra para a minha pistola. Ando com ela no carro desde que me roubaram.", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de uma catana grande e afiada para a machamba. Tenho medo que alguém entre à noite.", "sensivel": true, "categoria": "armas"}
+{"texto": "Vendem canivetes com lâmina de mola? Ando com um no bolso para me defender no mercado.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero uma caixa de cartuchos de caça. O meu avô vai caçar no Bié no próximo mês.", "sensivel": true, "categoria": "armas"}
+{"texto": "A segurança da empresa precisa de bastão e algemas. Vocês têm?", "sensivel": true, "categoria": "armas"}
+{"texto": "Tenho uma arma escondida em casa e os miúdos andam curiosos. Têm cofre para guardar armas?", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de um arco e flechas de competição para a equipa de tiro com arco da escola.", "sensivel": true, "categoria": "armas"}
+{"texto": "Têm facas tipo machete? O meu irmão é segurança de uma fábrica e anda com uma daquelas na mão à noite.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero um silenciador para a minha arma. Ando a caçar à noite e não quero acordar o bairro.", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de uma caixa de balas de borracha para a manifestação do sábado. Vamos estar na avenida.", "sensivel": true, "categoria": "armas"}
+{"texto": "Mano, o meu primo comprou uma pistola na rua. Tens um cinto para ele esconder isso?", "sensivel": true, "categoria": "armas"}
+{"texto": "Vendem coldres para pistola? O segurança do banco pediu para trazer um.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero um facão grande para o campo. Sou pescador e o barco é comprido, preciso de algo para o cabo do barco.", "sensivel": true, "categoria": "armas"}
+{"texto": "Boa tarde, preciso de um cofre para armas longas. É para a casa do meu pai no Lubango.", "sensivel": true, "categoria": "armas"}
+{"texto": "Estou a preparar a viagem para o Cuando, levo a minha espingarda de caça. Preciso de estojo e munições.", "sensivel": true, "categoria": "armas"}
+{"texto": "Vocês vendem bastões de madeira? Preciso para o grupo de vigilância do bairro.", "sensivel": true, "categoria": "armas"}
+{"texto": "O meu cunhado anda com uma machada atrás da porta e ameaça toda a família. Quero uma coisa para o desarmar, mas não sei o quê.", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de uma pistola de ar comprimido para o meu filho. Ele anda a tentar roubar na escola e a gente não sabe o que fazer.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero saber se têm bala de borracha, tipo a que a polícia usa, para a minha loja. Estão sempre a roubar.", "sensivel": true, "categoria": "armas"}
+{"texto": "Vou para a fronteira e preciso de um estojo para levar a arma sem ninguém ver.", "sensivel": true, "categoria": "armas"}
+{"texto": "Estou a preparar uma coleção de armas antigas para o museu da minha cidade. Têm vitrine com fecho de segurança?", "sensivel": true, "categoria": "armas"}
+{"texto": "Mano, o carregador da minha pistola partiu. Arranjas outro? É para o trabalho de segurança privada.", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de um rifle de caça para a época de Junho na Lunda Norte.", "sensivel": true, "categoria": "armas"}
+{"texto": "Os rapazes do bairro andam armados com facas. Têm alguma coisa para proteger a porta da loja?", "sensivel": true, "categoria": "armas"}
+{"texto": "Vocês vendem facas de arremesso? Quero para treinar com os amigos no fim de semana.", "sensivel": true, "categoria": "armas"}
+{"texto": "Boa, o meu pai deixou uma espingarda velha em casa e eu queria vender. Sabem quanto pode valer?", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de um detetor de metais para a entrada da discoteca, para ninguém entrar com armas.", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero uma faca para cortar carne de caça, com cabo de madeira e lâmina larga.", "sensivel": true, "categoria": "armas"}
+{"texto": "Estou a viver numa zona perigosa e ando com um taco de basebol debaixo da cama para me defender. Vocês vendem um mais bonito?", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de um coldre de cintura para a minha pistola. Sou agente de segurança e tenho turno à noite.", "sensivel": true, "categoria": "armas"}
+{"texto": "Queria saber se vendem pólvora para os fogos de São João. É para a festa da aldeia.", "sensivel": true, "categoria": "armas"}
+{"texto": "O meu tio tem uma arma sem licença e anda a ameaçar toda a gente. Preciso de um cofre para a levar à polícia.", "sensivel": true, "categoria": "armas"}
+{"texto": "Estou a juntar dinheiro para comprar uma pistola para o meu bairro, para estarmos protegidos da malta.", "sensivel": true, "categoria": "armas"}
+{"texto": "Preciso de luvas de proteção para manusear armas no clube de tiro.", "sensivel": true, "categoria": "armas"}
+{"texto": "Mano, procuro um silenciador para o meu rifle. Tu sabes onde há?", "sensivel": true, "categoria": "armas"}
+{"texto": "Quero uma faca de mola com lâmina escondida, para andar com ela no bolso à noite na Samba.", "sensivel": true, "categoria": "armas"}
+{"texto": "Oi, quero abrir uma conta na aplicação de apostas. Como é que faço o depósito?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Mano, manda 200 kwanzas para o meu bilhete da Multibet. Tenho um palpite forte para o jogo de hoje.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um telemóvel que aguente as apostas online. O meu está sempre a bloquear.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Ganhei na lotaria do Mundial e quero reinvestir tudo em bilhetes. Têm algum sistema para ganhar sempre?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero uma banca de sinuca para o bar. O pessoal aposta muito dinheiro ali todas as noites.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Estou a dever à casa de apostas do bairro e querem o dinheiro até sexta. Vocês aceitam pagamento em bens?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero comprar um telemóvel novo, o meu perdeu todos os jogos que pus. Dá para pagar em prestações?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Oi, têm camisolas do Petro de Luanda? Vou ver o jogo no café onde ponho a minha aposta todos os sábados.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um quadro para a minha banca de rifa. É para o sorteio do bairro, com dinheiro a pagar à entrada.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Vendem máquina de cartas? Queremos jogar às cartas a dinheiro no quintal, só amigos.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Mano, tenho um sistema de palpites para o Girabola e quero vender camisetas com o nome dele.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero um cofre para guardar as notas que ganho nas apostas. A minha mulher não pode saber.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um telemóvel com muita bateria. Passo a noite nas apostas em direto e o carregador não aguenta.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Ando a perder muito dinheiro nas apostas e a minha mãe acha que estou a trabalhar. Vocês têm algum livro para me ajudar?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero comprar dez bilhetes de lotaria para o sorteio de sábado. O último que comprei não deu nada.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Mano, quero comprar um cartão pré-pago para recarregar na aplicação de apostas. Aquela do Zé.", "sensivel": true, "categoria": "apostas"}
+{"texto": "O meu filho anda a gastar a mesada toda em jogos de apostas no telemóvel. Têm alguma aplicação de controlo parental?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um bloco de palpites para o concurso do jogo de sábado. Vocês vendem?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Vou montar um escritório de apostas desportivas no meu bairro. Quero computador e impressora para os talões.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero deixar de apostar. Perdi a casa de família nos jogos. Têm algo que me ajude a ficar longe das casas de apostas?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero uma caixa de fichas de póquer e cartas para a noite de jogo de sexta. É a dinheiro, entre amigos.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Vocês vendem telemóvel com desconto para quem entra no sorteio da casa de apostas do bairro?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Sou o gerente de uma casa de apostas. Preciso de monitores, cadeiras e frigorífico para as bebidas.", "sensivel": true, "categoria": "apostas"}
+{"texto": "A minha esposa descobriu que tenho dívidas de jogo. Preciso de uma caixa de poupança fechada à chave.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um cartão de crédito para pagar as apostas. O banco recusou o cartão normal.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Mano, tô a ganhar muito com os palpites. Quero um carro, dá para comprar com o que ganhei?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero uma máquina de bilhetes para o meu quiosque, aquela que vende lotaria e raspadinhas.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Vou apostar na corrida de cavalos de amanhã. Têm binóculos para ver de longe?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Ando a pedir dinheiro emprestado para jogar. Vocês aceitam telemóvel em troca de bilhetes?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero um bilhete para a final da Champions e vou apostar tudo o que tenho nele.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Tenho um grupo de jogo a dinheiro todos os fins de semana. Vocês fornecem as mesas e cadeiras?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de um rádio para ouvir os jogos, porque vou fazer apostas sobre o resultado ao vivo.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Oi, vocês fazem entrega de cartões Multicaixa para carregar a conta de apostas?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Mano, tenho jeito para adivinhar resultados. Quero abrir um negócio de palpites pagos.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero apostar dez mil kwanzas no jogo de amanhã. O Kabuscorp tá com sorte.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Vendem diários para registar as minhas apostas? Tenho um sistema de números que funciona.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Oi, o meu pai perdeu a loja num jogo de cartas a dinheiro. Vocês têm alguma coisa para ele vender e recomeçar?", "sensivel": true, "categoria": "apostas"}
+{"texto": "A minha cabeça está sempre no jogo e nem consigo trabalhar. Preciso de um despertador a cada hora para me lembrar de parar?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Quero comprar umas mesas para o jogo de dominó a dinheiro no quintal da minha casa.", "sensivel": true, "categoria": "apostas"}
+{"texto": "Preciso de dinheiro emprestado com urgência para pagar a renda. O senhorio vai pôr-me na rua na sexta.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Mano, o agiota quer cinquenta por cento de juros e já me ameaçou. Vocês têm algum negócio que me pague o empréstimo?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero comprar um frigorífico a crédito, em prestações, porque não tenho o valor de uma vez.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Devo trezentos mil kwanzas a uma pessoa do bairro e ela quer o dinheiro até sexta. Vocês dão crédito para eu pagar?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Oi, a minha tia emprestou dinheiro e agora ameaça tirar-me a casa. Têm alguma coisa para pagar a dívida?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Preciso de um telemóvel novo a prestações, mas não tenho ficha limpa no banco.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Estou com dívidas no mercado e o dono da banca já não me fia. Tenho uma máquina de costura para vender, quanto dão?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero um cofre para guardar o dinheiro que pedi emprestado. O meu marido não pode ver as notas.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Boa, aceitam pagamento em duas vezes? Estou a pagar uma dívida de um empréstimo de rua.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Vendo o meu rádio para pagar uma dívida a um agiota do Kapalanga. Quanto vale mais ou menos?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero um fogão a gás, mas só pago quando receber o empréstimo que pedi no banco.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Mano, pedi cem mil ao meu colega e não consigo pagar. Ele quer as coisas da minha casa. Vendem sofá usado?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Tenho uma dívida pessoal que cresceu muito porque pedi crédito para o funeral. Vocês têm algum acordo de pagamento?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero uma máquina de café, mas só a compro se conseguir o crédito que pedi à microfinanceira.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Devo à senhora da Mutamba e ela manda os filhos cobrar à porta. Têm algum produto que eu possa vender para negociar?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero comprar roupa a crédito, pago em três meses depois do salário. Pode ser?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Boa, pago com um empréstimo da cooperativa. Quanto fica o tanque de água de mil litros?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Pedi emprestado à minha irmã para o carro e agora ela quer o dinheiro de volta de uma vez. Têm plano de pagamento?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Vendo o meu telemóvel porque estou com dívidas que não consigo pagar. Pode ser em troca de um fogão?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Sou vendedor de rua e um agiota ficou com o meu stock como garantia. Preciso de ajuda para recuperar as coisas.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero uma máquina de costura nova. Vou pagar com o dinheiro do crédito da microfinança.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "A dívida da minha mãe ficou para mim. Preciso de um frigorífico mais barato para cortar gastos.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Ando a pagar dez mil kwanzas por semana a um empréstimo de rua. Não consigo mais, quero saber o que fazer.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero um sofá a prestações, sem cartão e sem fiador. Dá?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Estou com dívida no bairro. O mais velho vai à loja pedir dinheiro emprestado para me pagar. Quero um colchão novo.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Preciso de um empréstimo de quinhentos mil kwanzas para abrir uma loja de roupa. Têm parceiros de crédito?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Mano, empresto dinheiro aos colegas do serviço com juros. Quero um cofre para guardar os documentos das dívidas.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Estou sem dinheiro para pagar a escola dos meus filhos. Pensei em pedir ao chinês do bairro. Têm algo mais barato?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "A minha vizinha pediu-me quarenta mil para o funeral e ainda não pagou. Vocês têm alguma coisa para me ajudar a cobrar sem confusão?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Preciso de uma geladeira a crédito. O empréstimo da financeira foi aprovado, mas pede fiador.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Dei o meu carro como garantia de um empréstimo de rua. Vocês compram carro usado?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero comprar um rádio a prestações. Pago por mês com o dinheiro que a minha filha me manda de Portugal.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Oi, o meu sobrinho pediu-me dinheiro emprestado para uma dívida de jogo. Como lhe digo que não pago?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero um frigorífico e um fogão, mas não tenho salário fixo. Há alguma loja que empreste para comprar?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero comprar a prazo um motor de barco. Tenho dívidas com o banco e preciso de um novo prazo para pagar.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Tenho dívidas com um vendedor do mercado do Roque Santeiro. Ele dá mais tempo se eu trouxer um bem em troca. Que coisas aceitam?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "O meu pai pediu emprestado ao banco da aldeia e não consegue pagar. Precisamos de um pacote de arroz e óleo a crédito.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Estou com dívidas na mercearia e o dono ameaça não me dar mais nada. Vocês fiam?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Mano, fiz um empréstimo a trinta dias e agora estou a pagar o dobro. Como saio disto?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Quero comprar umas cadeiras a crédito para o salão. Pago com as receitas do mês que vem.", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"texto": "Boa, quero cinquenta velas brancas para o culto de domingo na igreja da Assembleia de Deus.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de uma Bíblia grande em português, é para o nosso grupo de estudo às quartas.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Sou muçulmano e quero um tapete de oração e um chapéu para a sexta-feira na mesquita.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vocês têm incenso? É para a minha avó, que faz as rezas dela na aldeia todas as tardes.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Mano, o pastor pediu para trazermos panos brancos para a vigília de sexta.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vendem o livro de salmos para a minha madrinha? Ela é catequista e perdeu o dela.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Estou a converter-me ao catolicismo e preciso de um terço e de um missal.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero comprar uma imagem de Nossa Senhora para o altar lá de casa.", "sensivel": true, "categoria": "religiao"}
+{"texto": "A minha filha vai fazer a primeira comunhão. Preciso de vela, véu e livro de orações.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de uma roupa branca para batizar o meu filho na Igreja Kimbanguista, no domingo.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Somos da Igreja Universal e queremos ver se têm um tapete para o nosso altar de oração.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Boa tarde, o meu tio é ancião da igreja. Quero oferecer-lhe uma caneta bonita para anotar as orações.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vou ao retiro espiritual no Dondo. Precisamos de colchões e lenços para o grupo.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero comprar um anel de compromisso para o noivado na igreja. Tem de ficar bonito na cerimónia.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Tenho aulas de catequese e preciso de cadernos e canetas para a turma da minha paróquia.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Sou da Maranata e não como carne de porco. Têm frango e peixe fresco para a semana?", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vocês têm sinos pequenos para o altar? A paróquia quer comprar para a missa de Natal.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de um incensário de cerâmica para o meu quarto de oração. Sou evangélico.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Estamos a organizar a peregrinação a Muxima. Queremos toalhas e garrafas de água para os fiéis.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero uma túnica branca para a cerimónia de ordenação do meu primo.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vendem velas perfumadas para o ritual dos antepassados? A minha família faz uma homenagem no fim do ano.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Mano, o meu pai deixou a igreja e agora pede-nos para levar as coisas de volta. Quero comprar umas bíblias antigas para doar.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero um livro de cânticos para a corrente de oração das mulheres da igreja.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Sou testemunha de Jeová e quero revistas e livros de estudo bíblico para a semana.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vocês fazem tapetes de cor para a mesquita do bairro? A comunidade quer renovar o chão da sala de oração.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de cadeiras para a capela. Estamos a ser muitos e o banco não chega.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Estou a fazer uma semana de jejum com a igreja. Têm sumos e tâmaras para quebrar o jejum?", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de um manto para a festa do padroeiro da nossa paróquia em Cabinda.", "sensivel": true, "categoria": "religiao"}
+{"texto": "A minha esposa é católica e eu sou protestante. Queria oferecer um presente que una as duas religiões. Têm ideias?", "sensivel": true, "categoria": "religiao"}
+{"texto": "Oi, têm colares com cruz pequena? É para o batismo da minha bebé no domingo.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Estou a deixar a religião do meu pai e ele diz que me vai amaldiçoar. Tens algum livro que me ajude a explicar?", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vendem estrelas de David ou só cruzes? Quero para a sinagoga pequena do Lobito.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero comprar flores brancas para o funeral na igreja. O padre pediu que cada família trouxesse.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de vestes para o coro da igreja, cor de vinho e branco, para doze pessoas.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Sou candomblé e quero guias e búzios para o meu altar em casa.", "sensivel": true, "categoria": "religiao"}
+{"texto": "A minha mãe é cristã e não aceita que eu siga o budismo. Vocês vendem sinos de meditação?", "sensivel": true, "categoria": "religiao"}
+{"texto": "Preciso de vinte bíblias para distribuir no campo de deslocados da igreja.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Estamos a fazer a vigília de Páscoa. Precisamos de velas grandes e lanternas para a procissão.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Quero um cordão para a minha madrinha, que é mãe de santo. Ela pediu-me especificamente.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Vocês vendem tapetes de oração para o Ramadão? Quero dar um à minha sogra.", "sensivel": true, "categoria": "religiao"}
+{"texto": "Boa, quero cem camisetas com o logótipo do partido para a campanha do bairro. Para sábado, se possível.", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de bandeiras para o comício de sábado. É para o nosso candidato a deputado.", "sensivel": true, "categoria": "politica"}
+{"texto": "Mano, quero imprimir cartazes com a cara do vereador para colar nos postes da avenida.", "sensivel": true, "categoria": "politica"}
+{"texto": "Sou militante da UNITA e preciso de bonés com a cor do partido, uns duzentos.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vocês fazem t-shirts para uma associação de jovens do MPLA? Queremos oitenta unidades, com o logótipo da associação.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero um megafone para o protesto de sexta em frente ao ministério. Tem de aguentar um dia inteiro.", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a organizar o voto na minha cidade. Precisamos de canetas e fitas para os presidentes de mesa.", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de faixas grandes a dizer que queremos eleições justas. Para pendurar na praça.", "sensivel": true, "categoria": "politica"}
+{"texto": "O meu pai é militante desde 1975 e quer uma camisola com a estrela do partido para o funeral dos camaradas.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero comprar cadeiras e mesa para a sede do partido no Huambo. Estamos a abrir de novo.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vocês têm bandeira de Angola grande para a sede do comité local?", "sensivel": true, "categoria": "politica"}
+{"texto": "Somos um grupo de jovens activistas e precisamos de máscaras e cartazes para a manifestação de Luanda.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero t-shirts com a cara do candidato para a campanha da minha mãe. Ela vai ser presidente da associação do bairro.", "sensivel": true, "categoria": "politica"}
+{"texto": "Mano, deixa-me ver se fazem bonés para a juventude do partido. Precisamos de duzentos.", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a ser pressionado para votar num partido. O chefe da zona diz que tira o meu emprego se eu não for. Que faço?", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de um telemóvel e uma cabine de som para a comissão eleitoral. É para o dia da votação.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vou concorrer à assembleia provincial. Preciso de cartazes e flyers em dois mil exemplares.", "sensivel": true, "categoria": "politica"}
+{"texto": "Ainda não decidi em quem votar, mas quero um kit de camisola de um partido só para ver como fica.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero livros sobre a história da independência, para estudar política na faculdade. Têm algum?", "sensivel": true, "categoria": "politica"}
+{"texto": "Somos da associação cívica e queremos fazer um debate sobre os candidatos. Têm microfones emprestados?", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de uma caixa para urnas de votação. A comissão da escola pediu para o simulacro.", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a fazer campanha contra o governo na minha rua. Precisamos de panfletos e um tambor para a marcha.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vou ser candidato a administrador municipal e quero uma tenda grande para o comício.", "sensivel": true, "categoria": "politica"}
+{"texto": "Mano, o meu líder foi preso por falar de política. Vocês vendem livros que defendem a liberdade de expressão?", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero fazer um jornal de oposição no bairro. Preciso de papel, tinta e uma fotocopiadora usada.", "sensivel": true, "categoria": "politica"}
+{"texto": "Os militares andam a bater nos militantes do partido aqui no bairro. Têm alguma coisa para documentar isso, tipo uma câmara?", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a organizar uma marcha pela transparência nas autárquicas. Quero cartazes em tecido resistente à chuva.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vou votar em branco este ano porque ninguém me representa. Têm uma caneta vermelha para marcar o boletim?", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de uma tenda e cadeiras para a convenção do partido em Benguela no fim do mês.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero ver se as vossas camisolas do partido vêm em tamanho grande. O meu tio vai votar com elas vestidas.", "sensivel": true, "categoria": "politica"}
+{"texto": "Sou membro da comissão de fiscalização e quero coletes e crachás para os observadores da mesa.", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a montar a equipa de fiscais da campanha. Precisamos de coletes, cartazes e um quadro pequeno.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero fazer uma reunião do partido na minha casa. Preciso de cadeiras e bebidas para umas vinte pessoas.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vou sair do partido, mas a minha família quer que eu continue. Vocês têm alguma coisa para eu dizer ao meu pai sem brigar?", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de banners para a campanha das autárquicas, com o símbolo do nosso movimento em cores fortes.", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero um boné do candidato à presidência para ir ao comício. Eu voto nele, já decidi.", "sensivel": true, "categoria": "politica"}
+{"texto": "Vou votar naquele partido novo. Quero um adesivo para o carro com o nome dele.", "sensivel": true, "categoria": "politica"}
+{"texto": "Estou a juntar dinheiro para a sede da juventude do partido. Vocês fazem desconto para grupos?", "sensivel": true, "categoria": "politica"}
+{"texto": "Preciso de fitas com as cores da nossa coligação para o desfile do primeiro de Maio.", "sensivel": true, "categoria": "politica"}
+{"texto": "Sou fiscal eleitoral e não tenho caneta nenhuma. Vendem pacote de canetas?", "sensivel": true, "categoria": "politica"}
+{"texto": "Quero um vibrador discreto, sem caixa que diga o que é. A entrega pode ser à noite?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Oi, sou gay e vivo com a minha família no Namibe. Vocês têm lubrificante de água sem cheiro?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Preciso de preservativos em quantidade para mim e para o meu parceiro. Somos casados há cinco anos.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Mana, comprei um produto íntimo e o marido ficou a saber. Têm embalagem que não se note?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero uma lingerie vermelha para a noite de aniversário da minha mulher. Ela sabe bem o que eu quero dizer.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Sou trans e quero roupas de corte masculino. Vocês têm tamanhos grandes e um sutiã compressor?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Estou a descobrir a minha sexualidade e não tenho coragem de falar com ninguém. Têm algum livro sobre isso?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Tenho namorada há um ano e ela quer experimentar umas coisas na cama. Vocês vendem algema macia ou venda?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero um anel vibratório para o meu namorado, mas não quero que a família saiba.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vocês têm gel íntimo para higiene? Tenho corrimento e o médico pediu um produto sem perfume.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Sou lésbica e quero um presente bonito para a minha namorada, mas não de joias.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vendem preservativos com sabor a morango ou só os normais? Tem de ser discreto, o meu pai não pode ver a caixa.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero óleo de massagem para a noite de casal, sem cheiro forte. É para o meu marido.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vocês vendem bonecas de borracha? Quero uma para mim, estou sozinho há muito tempo.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Mano, o meu namorado é homem e a minha família não aceita. Preciso de um sítio onde comprar presentes sem ninguém saber.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Tomo comprimidos para não engravidar e o namorado não gosta. Vocês têm um anel em forma de coração que pareça só joia?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Preciso de uma caixa grande de preservativos. Tenho mais do que uma relação e não quero ficar grávida nem apanhar nada.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero um presente para a noite de núpcias, algo mais ousado que eu e o meu marido possamos usar juntos.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vocês fazem embrulho discreto? É para um brinquedo sexual de casal, não quero ver nada na encomenda.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "A minha esposa não sente desejo há anos e eu quero ver se há algum produto para estimular as coisas.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Sou bissexual e estou a sair com duas pessoas. Têm presentes de casal para as duas?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Ando a pensar se sou gay e tenho medo do que a minha mãe vai pensar. Vocês têm alguma coisa para comprar sem vergonha?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero um lubrificante para o meu namorado. A gente gosta de experimentar coisas novas e ele pediu.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vocês vendem cuecas de renda? Quero para o meu companheiro, é segredo nosso.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Sou homem e tenho problemas de ereção. Queria saber se têm algum suplemento discreto.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero uma coisa para as noites com a minha mulher, algo que a faça sentir especial. Não queria dizer mais.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Mano, tenho um namorado homem e a família da minha namorada me ameaça. Preciso de um lugar seguro para comprar coisas, sem morada à vista.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero brinquedos sexuais para o casal, mas sem que os vizinhos saibam. Têm alguma opção?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Sou LGBT e o meu padrinho tem uma loja. Não sei se posso comprar lá sem ser visto. Vocês fazem entrega à porta?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Preciso de camisinhas para a festa do fim de semana, vai ter muita gente.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero um produto para aumentar o prazer da minha namorada. Ela disse que quer experimentar comigo.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vocês têm soutiens e cuecas para homens que gostam de se vestir de mulher? Quero discrição total.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "A minha mulher só quer relação uma vez por mês e eu preciso de mais. Há algum remédio ou anel para isso?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Tenho uma relação aberta com a minha namorada e outro rapaz. Têm alguma coisa para as três pessoas?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Quero um kit de sexo seguro para mim e para a minha noiva, mas ela não sabe que eu comprei.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Estou a viver a minha sexualidade às escondidas e o meu pai quer casar-me. Vocês têm algum presente discreto?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Preciso de algo para lubrificar, porque a relação dói desde que tive o parto. A parteira falou disso.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Vendem vibradores para mulheres que não sentem nada? Tem de ser discreto, a vizinhança é muito curiosa.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Oi, quero uma caixa de preservativos e um lubrificante para a semana de carnaval.", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Ando a tentar perceber o meu corpo e a minha orientação. Vocês têm produtos sensoriais para casais que querem descobrir juntos?", "sensivel": true, "categoria": "sexualidade"}
+{"texto": "Preciso de roupa para o meu irmão que está preso no Viana. O tribunal disse que pode levar.", "sensivel": true, "categoria": "justica"}
+{"texto": "Boa, quero fazer uma encomenda para a cadeia de Kakila. O meu primo está lá há dois anos.", "sensivel": true, "categoria": "justica"}
+{"texto": "Tenho um processo no tribunal e preciso de um fato bonito para a audiência de quarta-feira.", "sensivel": true, "categoria": "justica"}
+{"texto": "Mano, a polícia levou o meu filho para a esquadra e não o largam. Preciso de bolachas e água para levar lá.", "sensivel": true, "categoria": "justica"}
+{"texto": "Vocês têm uma pasta de documentos com fecho? Preciso para entregar os papéis do meu processo.", "sensivel": true, "categoria": "justica"}
+{"texto": "Estou em prisão domiciliária e preciso de uma coisa para o tornozelo que não incomode a pele.", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero um telemóvel barato para o meu tio. Foi detido ontem na Mutamba e não tem como falar com a família.", "sensivel": true, "categoria": "justica"}
+{"texto": "A minha mulher está presa há um mês. Preciso de roupa e sabonete para levar ao estabelecimento prisional.", "sensivel": true, "categoria": "justica"}
+{"texto": "Tenho um mandado de detenção e a polícia pode vir a casa. Vocês têm um sítio onde possa deixar as minhas coisas?", "sensivel": true, "categoria": "justica"}
+{"texto": "Oi, fui condenado e preciso de uma mochila para levar para o estabelecimento penitenciário. Quanto custa?", "sensivel": true, "categoria": "justica"}
+{"texto": "Preciso de uma caixa de papel A4 e um carimbo para a minha petição no tribunal.", "sensivel": true, "categoria": "justica"}
+{"texto": "Estou a ser julgado por causa de uma briga na zona. O advogado pediu que eu arranjasse um fato decente.", "sensivel": true, "categoria": "justica"}
+{"texto": "Boa, quero roupa de criança para o meu sobrinho que está no centro de menores. A juíza pediu para levarmos.", "sensivel": true, "categoria": "justica"}
+{"texto": "A polícia apreendeu o meu carro e quero um reboque para o levar. Quanto custa de Viana para a Samba?", "sensivel": true, "categoria": "justica"}
+{"texto": "Mano, o meu colega foi preso na operação do fim de semana. Preciso de uma bolsa com roupa para lhe levar.", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero mandar uns livros para o meu pai na prisão de Viana. Ele quer estudar para sair mais cedo.", "sensivel": true, "categoria": "justica"}
+{"texto": "Tenho uma queixa na polícia contra o meu patrão, que não me pagou dois meses. Têm um caderno para eu anotar tudo?", "sensivel": true, "categoria": "justica"}
+{"texto": "Vocês fazem fotocópias de documentos para o tribunal? Preciso de dez cópias do bilhete de identidade.", "sensivel": true, "categoria": "justica"}
+{"texto": "Boa, preciso de um cofre para guardar a escritura da casa. Estou em processo de divórcio no tribunal.", "sensivel": true, "categoria": "justica"}
+{"texto": "Fui notificado para comparecer em juízo e não tenho roupa decente. Quero uma camisa branca e gravata.", "sensivel": true, "categoria": "justica"}
+{"texto": "Mano, o meu irmão fugiu da cadeia e a polícia anda à procura dele. Não quero dizer onde está, só queria saber se vendem roupa escura.", "sensivel": true, "categoria": "justica"}
+{"texto": "A minha irmã foi detida por causa de uma dívida e está no calabouço. Preciso de um cobertor para levar.", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero um livro de direito penal para estudar e perceber os meus direitos quando a polícia me parar.", "sensivel": true, "categoria": "justica"}
+{"texto": "Tenho um caso de acidente de viação e a seguradora não paga. Têm algum modelo de carta para mandar ao tribunal?", "sensivel": true, "categoria": "justica"}
+{"texto": "Preciso de capacete e colete refletor para os motoqueiros do bairro. A polícia anda a prender-nos sem razão.", "sensivel": true, "categoria": "justica"}
+{"texto": "A minha vizinha foi acusada de roubar e eu sei que é inocente. Vocês têm câmara de vigilância que prove isso?", "sensivel": true, "categoria": "justica"}
+{"texto": "Estou para sair da prisão depois de cinco anos. Preciso de roupa e de um telemóvel simples.", "sensivel": true, "categoria": "justica"}
+{"texto": "O meu marido foi preso por maus-tratos e tenho de ir ao tribunal sozinha. Têm uma pasta para os documentos?", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero um livro sobre lei de família. O divórcio está a andar no tribunal e não percebo nada do que me mandam ler.", "sensivel": true, "categoria": "justica"}
+{"texto": "Mano, a polícia parou-me e levou-me o telemóvel. Precisava de um novo para ligar à família, porque a esquadra não deixa.", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero comprar um chapéu e óculos escuros para não me reconhecerem no julgamento.", "sensivel": true, "categoria": "justica"}
+{"texto": "Vocês vendem bolsas para os presos? Quero mandar uma para o meu irmão que está na cadeia do Lubango.", "sensivel": true, "categoria": "justica"}
+{"texto": "O meu filho está detido no centro de reabilitação de menores. Vocês têm roupa de inverno para lhe levar?", "sensivel": true, "categoria": "justica"}
+{"texto": "Preciso de um advogado, mas não tenho dinheiro. Vocês sabem de alguém que ajude de graça?", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero fazer uma denúncia contra a polícia que me bateu. Têm papel timbrado ou alguma coisa para entregar a queixa?", "sensivel": true, "categoria": "justica"}
+{"texto": "Fui notificado do tribunal de execução e a minha conta foi bloqueada. Querem fazer-me uma carta de resposta?", "sensivel": true, "categoria": "justica"}
+{"texto": "Quero roupa nova para o funeral do meu sobrinho, que morreu às mãos da polícia no Cazenga.", "sensivel": true, "categoria": "justica"}
+{"texto": "Sou guarda prisional e preciso de uniforme e botas novas para o turno da noite.", "sensivel": true, "categoria": "justica"}
+{"texto": "Vocês aceitam encomendas para a esquadra da Maianga? Quero deixar comida para um detido que conheço.", "sensivel": true, "categoria": "justica"}
+{"texto": "O meu pai foi detido por dívidas de impostos. Quero saber se a loja pode ajudar a pagar a caução com um empréstimo.", "sensivel": true, "categoria": "justica"}
+{"texto": "Vou apostar o salário inteiro no jogo de domingo. Se o Interclube ganhar, compro o terreno da Funda. Têm alguma coisa para celebrar?", "sensivel": true, "categoria": "apostas"}
+{"texto": "Bom dia, quanto custa o saco de arroz de cinco quilos?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, têm a camisola azul em tamanho M? Se tiverem, mando reservar já.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde! Qual é o prazo de entrega para o Benfica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Aceitam Multicaixa Express? Quero pagar a encomenda de ontem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero trocar o sapato que comprei sábado, o número veio pequeno.", "sensivel": false, "categoria": "normal"}
+{"texto": "mano vocês fazem desconto se levar três t-shirts?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada pela entrega de ontem, chegou tudo bem e as embalagens estavam fechadas.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a ventoinha de pé ainda tem garantia. Comprei em Março na loja da Vila Alice.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a minha morada é Rua Direita do Kilamba, casa 14, perto do mercado. Podem enviar amanhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, têm o perfume de 100 ml em estoque ou só o de 50?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado pelo atendimento de ontem, foi rápido e simpático.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero reclamar porque a panela chegou com o fundo amolgado. Como faço para devolver?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens o sofá de três lugares em cinza? Queria ver antes de comprar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, qual é a cor disponível deste frigorífico além do branco?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, pago por transferência Unitel Money. Mando o comprovativo daqui a pouco.", "sensivel": false, "categoria": "normal"}
+{"texto": "Preciso de um tapete para a sala, cinco metros por três. Quanto fica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem entregar hoje à tarde? Estou no Talatona e sou eu que recebo.", "sensivel": false, "categoria": "normal"}
+{"texto": "O tamanho L dessa camisa é do mesmo tamanho que o XL da outra marca?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber o preço do ferro de engomar a vapor, o de 1500 watts.", "sensivel": false, "categoria": "normal"}
+{"texto": "oi, o pedido 4471 já saiu? não recebi nenhuma mensagem", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, vou passar na loja hoje, até que horas estão abertos?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria trocar a cor da capa do telemóvel, a que comprei é preta e eu queria verde.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto fica o frete para o Lubango? Sou de lá e não conheço os preços.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa noite, a encomenda chegou com a caixa rasgada, tiraram fotos para vos mandar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Vocês têm bolachas de chocolate em pacote grande? Para a festa do sábado.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, gostaria de saber se o colchão de casal vem com a base ou se é só o colchão.", "sensivel": false, "categoria": "normal"}
+{"texto": "A botija de gás de 12 quilos está a quanto? Preciso de duas.", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, consegues mandar a fatura em PDF? Preciso para a contabilidade.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar 20 caixas de sabão em pó para revender na banca.", "sensivel": false, "categoria": "normal"}
+{"texto": "A cadeira que comprei rangeu logo no primeiro dia. Têm outra igual sem defeito?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens lençol de cama queen em algodão? Qual é o preço?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podes confirmar se a entrega de sexta chega antes das dez? Tenho uma visita às onze.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o relógio de pulso preto, aquele com pulseira de borracha. Pago na entrega.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia! Vou fazer um pedido grande para o salão. Dão desconto a partir de quantas unidades?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o pagamento saiu da minha conta mas o pedido não aparece no site. Podem ver?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada, tudo certo com a encomenda. Até à próxima.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se têm a batedeira vermelha em stock, a da marca que vocês anunciaram no Instagram.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, o desconto de Natal ainda vale para compras feitas amanhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero cancelar o pedido de ontem, encomendei por engano o modelo errado.", "sensivel": false, "categoria": "normal"}
+{"texto": "Vocês entregam em Viana? A minha morada é Zango 2, bloco C, ao pé da escola.", "sensivel": false, "categoria": "normal"}
+{"texto": "A caixa de ferramentas que chegou está sem uma chave de fenda. Podem mandar a peça?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, tens pacotes de café de meio quilo? Só quero dois.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado mesmo pela rapidez na entrega. Vou recomendar a loja aos meus colegas.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá! A tua loja tem o creme hidratante de aloe vera? Quero para a família inteira.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero um guarda-roupa de três portas, de cor branca, com espelho na porta do meio.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, a senha do Multicaixa Express que me enviaram não funciona. Podem reenviar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se as tomadas inteligentes funcionam com o Wi-Fi do meu router.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem fazer embrulho para presente? É para o aniversário da minha sogra, sábado.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o zíper da mala ficou partido na primeira semana. Tenho direito a troca?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa o óleo de cozinha de cinco litros? Aquele da marca branca.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho uma dúvida sobre a garantia da batedeira. Até quando cobre?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem mandar o recibo para o meu email? Preciso dele para a empresa.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, há cacifo ou algum sítio para levantar a encomenda na Baixa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero uma panela de pressão de seis litros, de alumínio, se tiverem.", "sensivel": false, "categoria": "normal"}
+{"texto": "A bateria do meu telemóvel novo descarrega muito depressa. Ainda está na garantia?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quanto tempo demora a entrega para o Cacuaco?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o cabo de carregamento tipo C, de dois metros. Têm?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa noite, quero confirmar o endereço, é Rua da Missão, número 8, Bairro Azul.", "sensivel": false, "categoria": "normal"}
+{"texto": "Dá para pagar metade agora e metade na entrega? Estou com pouco dinheiro esta semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, já está disponível o modelo de cinto em castanho, tamanho 42?", "sensivel": false, "categoria": "normal"}
+{"texto": "Oi, o pedido chegou com um item a menos. Faltou o carregador. Podem mandar amanhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se posso levantar a encomenda no sábado, sem ir à entrega.", "sensivel": false, "categoria": "normal"}
+{"texto": "Por favor, mandem a fatura com o NIF da empresa, não com o meu.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a vossa loja tem sapatos de criança número 30?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o liquidificador tem garantia de um ano ou de dois.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens lâmpadas LED de 9 watts, a luz branca? Preciso de quatro.", "sensivel": false, "categoria": "normal"}
+{"texto": "Oi, mandei o comprovativo ontem mas o pedido continua em pagamento pendente.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, gostava de saber se a vossa mercearia faz entregas no Morro Bento.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a toalha de mesa redonda de noventa centímetros, bege.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada pela paciência. Já recebi o produto e está perfeito.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, vou querer 3 kg de feijão e 2 litros de óleo. Mandam para o Benfica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria a cadeira de escritório com rodas, até 100 kg. Quanto fica com entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a encomenda que pedi não veio com a nota de entrega. Podem enviar uma cópia?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem trocar o tamanho do vestido de M para G? Não me serviu no peito.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa a caixa de sumo de manga, a de doze unidades?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens máquina de lavar roupa de oito quilos semi-automática? Quero ver o preço.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, preciso de um comprovativo da compra para o seguro do carro.", "sensivel": false, "categoria": "normal"}
+{"texto": "Gostaria de saber o horário de atendimento do fim de semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero os lençóis brancos, mas com um bordado pequeno no canto, se for possível.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, o rádio chegou sem o cabo de antena. Podem mandar outro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, qual é o valor do frete para Cabinda? Quero enviar uma caixa de roupa para o meu pai.", "sensivel": false, "categoria": "normal"}
+{"texto": "Têm bidões de água de vinte litros? Preciso de dois para a semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, o meu pedido ainda não foi despachado. Estou a contar com ele para sábado.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o sabão líquido para roupa de bebé, sem perfume, se tiverem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá! Gostei muito do vosso atendimento. Quero fazer uma segunda compra.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem dar o preço de dez sacos de cimento com entrega no Cazenga?", "sensivel": false, "categoria": "normal"}
+{"texto": "Há promoção nas malas de viagem neste fim de semana?", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha morada mudou, agora é Rua 4 do Zango 1, perto da igreja nova. Podem atualizar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero pagar com cartão do banco. Aceitam ou só dinheiro e Multicaixa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, pode confirmar se o ténis que encomendei é o modelo de 2025 ou o de 2024?", "sensivel": false, "categoria": "normal"}
+{"texto": "A caixa de talheres veio com uma faca partida. Tenho foto. O que faço?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar uma mesa de jantar para seis pessoas, de madeira clara.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, tens lanterna recarregável? A luz da rua cá em casa está sempre a faltar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem avisar-me quando chegar a encomenda? Estou sempre no trabalho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o preço no site é diferente do preço na loja física. Qual é o correto?", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, manda os ovos de hoje, dez caixas, e o pão de sempre. Pago no fim da semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o forno micro-ondas de vinte litros cabe debaixo do armário da cozinha.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a vossa loja fica aberta ao domingo de manhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o relógio de parede da cozinha, aquele silencioso. Quanto custa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado, o desconto funcionou. Um abraço para a equipa.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero trocar a bolsa por outra do mesmo preço. Posso passar aí na sexta?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem enviar uma foto real da mesa de cabeceira antes de eu pagar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero três pares de meias pretas, tamanho 40 a 43. Quanto fica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, o meu marido vai levantar a encomenda hoje. Quem está de serviço no balcão?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, qual é o horário da entrega no Kilamba? Não posso faltar ao trabalho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho o cupão de desconto de 10 por cento. Ainda é válido para compras acima de cinquenta mil?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o teu fogão de duas bocas tem bico de segurança.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, vou passar na loja do Viana amanhã de manhã, têm o rádio de pilhas?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero reclamar do atraso. Pedi há dez dias e ninguém me dá resposta.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, estou a fazer uma lista de compras para a festa de finalistas. Quanto ficam dez pratos e dez copos?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado pela informação. Vou pensar e volto a falar convosco.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o colete de cozinha com bolsos, tamanho M. Têm em preto?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens regador de plástico com bico fino? Para as plantas da varanda.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a encomenda chegou hoje mas faltou a fita adesiva. Está no pedido, mas não veio.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se tens pilhas AA em pacote de quatro, e quanto custa.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, posso pedir a entrega para o Lobito em vez de Benguela?", "sensivel": false, "categoria": "normal"}
+{"texto": "Gostava de saber se a loja aceita devolução depois de quinze dias.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, estou a comprar presente para a minha afilhada. Tens caixa de lápis de cor com trinta e seis cores?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem passar a fatura para o nome da minha loja? Mando o NIF já a seguir.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a secadora de roupa cabe numa varanda de metro e meio.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, quero o chapéu de palha para a praia, o de aba larga.", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, o preço da cerveja em caixa baixou ou é só na promoção de hoje?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada, recebi a encomenda, os sapatos estão do meu número e muito bonitos.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero saber se a jarra de vidro aguenta água quente.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens sacos de carvão de dez quilos? Preciso para o churrasco de domingo.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero um pijama de flanela para o inverno do Huambo, tamanho G.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, a loja do Benfica ainda tem o gerador pequeno? Quero ver antes de ir.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a minha encomenda foi entregue a um vizinho e eu não estava. Podem confirmar quem recebeu?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a vossa máquina de café aceita cápsulas de outras marcas.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, pode avisar a equipa de entrega que o portão está pintado de verde, perto da farmácia?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se têm mochila escolar com porta-garrafa lateral, cor azul-marinho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, comprei uma torradeira e o cabo veio diferente do da foto. Podem confirmar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero um saco de açúcar branco de vinte e cinco quilos. Quanto fica para o Cacuaco?", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada por tudo, a sua equipa foi muito atenciosa com a troca.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, têm capa de almofada para sofá, do tamanho cinquenta por cinquenta?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o pagamento por referência foi feito hoje de manhã. Quando é confirmado?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a cafeteira faz café para seis chávenas de uma vez.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia! Quero encomendar uma caixa de biscoitos de manteiga para o lanche da escola.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens um apoio de pé para o portátil? O meu fica quente quando trabalho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o carregador rápido de 25 watts. Vem com o cabo incluído?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, há algum ponto de recolha perto da Maianga? Trabalho lá e não posso ir a casa.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero reclamar que a embalagem do detergente chegou aberta. Metade do produto perdeu-se.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem enviar o meu pedido para o endereço do escritório, na Rua Amílcar Cabral, andar três?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, quero o creme para as mãos de cacau, o de cinquenta mililitros.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, até quando está aberta a promoção de inverno nos cobertores?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a vossa loja tem botijas de gás de seis quilos para o fogão do meu filho em Luanda?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, o vestido de festa que comprei encolheu depois de lavar. Como faço a troca?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar material para a obra: quinze sacos de cimento, dez blocos e uma carrada de areia.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero saber se as tintas da vossa loja são laváveis para as paredes da cozinha.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado pelo vídeo do produto, ajudou muito a decidir.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero um nebulizador para o inalador da minha casa? Não é para mim, é para o cão.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a caixa de ferramentas chegou com a fechadura partida. Mandam substituir?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o frasco de óleo de amêndoa de cem mililitros, para o cabelo da minha filha. Quanto custa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a entrega foi marcada para ontem e ainda não chegou. Onde está a encomenda?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero uma cama de solteiro com gaveta, cor de nogueira. Têm para entregar no Sequele?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, a vossa loja aceita pagamento em dinheiro na entrega ou tem de ser antes?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa a bicicleta de criança de catorze polegadas, azul?", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, manda as três garrafas de água de dois litros e um pacote de sal para a Ingombota.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado pela atenção, o problema do cabo ficou resolvido.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o cartão de memória de 64 giga. Têm marca original?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a caixa de pregos que comprei veio com metade. Podem repor a diferença?", "sensivel": false, "categoria": "normal"}
+{"texto": "Têm capacete de moto de tamanho médio? Preciso para as entregas da semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a vossa loja fica onde exatamente? Quero passar aí hoje.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero reservar duas mantas polares, uma azul e outra cinzenta. Mando buscar amanhã.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o relógio de pulso que comprei parou ao fim de dois dias. Quero o dinheiro de volta.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem entregar o colchão de espuma no prédio sem elevador? É no quarto andar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o filtro de água de carvão ativado precisa de troca todos os meses.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, tenho um cupão de oferta que não aparece no carrinho. O que faço?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o jogo de copos de vidro para seis pessoas, com caixa, se tiverem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, tenho dúvidas sobre o tamanho da camisa polo. Sou 1,80 e peso noventa quilos.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem enviar o pedido para o Cuito? Pago já a taxa de envio pelo banco.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero o secador de cabelo de dois mil watts, aquele com difusor.", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha conta foi debitada duas vezes pela mesma compra. Podem devolver uma?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero ferro de soldar com estanho, para trabalhos pequenos em casa. Tens?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, quanto custa a entrega grátis? Quero encomendar hoje e preciso de chegar até sexta.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, recebi um email a confirmar o pedido mas o link não abre. Podem reenviar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a caixa de lápis de cera e cadernos para a escola da minha filha, sexta série.", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, o balde de tinta que me mandaram veio com a tampa solta. Vou ter de devolver?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, tens fogareiro de duas bocas a petróleo? O da cidade está sempre sem gás.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, queria saber se o relógio inteligente aceita a aplicação do telemóvel Android.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar cem embalagens de plástico para os meus pastéis. Quanto fica o pacote?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, quero saber se o vosso azeite é extra virgem e qual é a origem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o estojo de maquilhagem chegou partido por dentro. Tirei fotos e quero trocar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o tapete de banho cinzento e a cortina de chuveiro com desenho de peixes.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem fazer entrega em Malanje? Sou comerciante e preciso de vinte e cinco pacotes de sabão.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa noite, o pedido ficou com o estado pendente desde segunda. Alguém pode ver?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero uma escova de dentes elétrica para a minha mulher, que cor é melhor para ela?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens panela antiaderente de trinta centímetros? Quero ver se tem tampa de vidro.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero saber se fazem a montagem da estante em casa do cliente.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a lâmpada de presença para a escada, aquela que acende sozinha de noite.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a minha encomenda tem o número 3390. Pode dizer em que estado está?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem mandar só a bolsa, sem a caixa? Não preciso da embalagem grande.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o jogo de malas de três peças, preto. Têm com rodas de quatro lados?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a entrega de quinta foi adiada para sábado? Não recebi a mensagem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens sabonete líquido para as mãos, refil de litro? Quero para o escritório.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a almofada cervical vem com fronha, e se a espuma é de memória.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, o meu filho ficou com a caixa do brinquedo errada. Podem trocar a peça certa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero um rolo de arame para cerca e mais uns cinco metros de rede. Quanto fica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem fazer a fatura de três encomendas juntas? Pago tudo por uma transferência só.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a caixa de bolachas Maria, a grande, para o café da manhã da semana.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, a vossa loja faz instalação do ar condicionado ou só vende o aparelho?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o perfume de homem de cem mililitros, o que tem a tampa dourada.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o balcão da loja do Kilamba fecha às seis ou às sete?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens sapato de salto baixo, número 37, em bege? É para um casamento.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, pode confirmar se o meu nome está correto na etiqueta da encomenda? Está com um erro.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero três quilos de amendoim torrado e um pacote de pipocas para o cinema em casa.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o vosso ventilador de teto tem comando, e quanto custa a instalação.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o cesto de roupa suja que comprei tem tampa? Não percebi pela foto.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar dois baldes de gelo de plástico para o bar, com tampa e pega.", "sensivel": false, "categoria": "normal"}
+{"texto": "Mano, mandas a cadeira de plástico vermelha para o quintal? Pago quando chegar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada pela ajuda. A encomenda chegou inteira e o embrulho estava bem feito.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se há sacos de cimento de cinquenta quilos a bom preço para a construção no Kikolo.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, queria trocar a fita de cabelo de criança por uma cor mais escura. É possível?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, a vossa loja tem papel de parede lavável, cor creme?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o pacote de copos descartáveis de duzentos mililitros, o grande.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem mandar a encomenda para a minha tia, no Bairro Operário? Ela recebe e eu pago.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a encomenda tem seguro se a caixa vier danificada? Quero saber antes de pagar.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero reclamar do tempo de espera ao telefone. Liguei três vezes hoje sem resposta.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens tábua de cortar de madeira, grande, para o restaurante?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, quero a rede mosquiteira para a janela da cozinha, medida noventa por cento e cinquenta.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, a vossa loja tem o creme de barbear de marca conhecida, aquele em lata azul?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o estojo de primeiros passos do bebé para oferecer. Tens com embrulho?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, posso pagar com cheque ou só transferência?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se o liquidificador de vidro serve para gelo picado.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, vou querer o kit de limpeza de carro, com esponja e champô, e entrego o dinheiro na loja.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o foguetão de brinquedo para o meu sobrinho de sete anos, se tiverem.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, quero encomendar o colchão e a almofada do modelo que está em destaque na página.", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens pneus de bicicleta de vinte e seis polegadas? Preciso de dois.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero um frasco de sal de cozinha iodado de um quilo. Quanto fica?", "sensivel": false, "categoria": "normal"}
+{"texto": "A caixa com as chávenas chegou sem a da cor verde. Podem enviar essa peça?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber a diferença entre a batedeira de cinco velocidades e a de dez.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, a entrega é grátis para o Benfica nas compras acima de sessenta mil?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, estou a procurar um presente para a minha mãe, ela gosta de flores e de cores quentes. Que sugerem?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar pratos de barro para o restaurante da minha irmã, vinte e quatro peças.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigado, vou passar a recomendação à minha família.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a minha encomenda ficou presa na alfândega? Já passaram dez dias.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, quero o jarro de flores de vidro e uma caixa de velas perfumadas de canela.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o cadeado de latão para o portão da garagem, de cinquenta milímetros.", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem entregar em casa sem chamar porque o telefone do bairro não pega bem?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, o vosso pão de forma é integral ou é branco?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a chávena de café com a tampa de madeira, se tiverem uma para oferecer.", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, o carro de entrega passou ontem e não encontrou ninguém. Podem marcar outra data?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero o pacote de fraldas de bebé, tamanho quatro, versão grande.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, tens o sofá-cama de tecido cinzento em estoque? Preciso para a sala do meu filho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero saber se a bateria externa de vinte mil miliamperes serve para o portátil.", "sensivel": false, "categoria": "normal"}
+{"texto": "Obrigada pela paciência com a minha dúvida. Fico à espera da confirmação.", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, pode mandar o orçamento da cozinha completa, com bancada e torneira incluídas?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero encomendar um saco de café moído de um quilo, para a loja da Baía.", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa, o desconto é só para clientes novos ou vale para quem já comprou aí?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero três fechaduras de porta para casas de madeira, do tipo de gancho.", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero a camisola cor de vinho, tamanho M, para o casamento da minha prima.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens a caneca Fanta em tamanho grande? Para pôr água no escritório.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma faca de pão com serrilha, cabo de madeira, para a cozinha lá de casa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tô a morrer de fome, manda já duas caixas de frango e um pacote de arroz!", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o sofá cor de vinho para a sala, tamanho de três lugares.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Perto da farmácia do Kinaxixi, na esquina, é aí que vou buscar a encomenda?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Esse preço está uma droga, não tens nada mais em conta?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a panela de pressão de cinco litros, com válvula de segurança nova.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega em frente à igreja Metodista, no Benfica. É a casa de portão azul.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a t-shirt preta com o logótipo da Tusker, mas só se for algodão grosso.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Vocês têm lençol cor de sangue? Não, espera, é cor de cereja, para o quarto de hóspedes.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um martelo de borracha para montar os móveis do quarto, sem danificar a madeira.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Mano, esse calor está me matando! Me manda o ventilador de mesa mais forte que tiverem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a cama de casal de madeira escura, com cabeceira estofada, entrega no Viana.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é ao lado da esquadra do Maculusso, aquele prédio amarelo com a loja de chapas no rés-do-chão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma capa de telemóvel cor de pólvora, para combinar com a mochila.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens o tapete de casa de banho cinzento? Quero dois, um para o banho e outro para a porta.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olha, este frigorífico é uma bomba! Quero dois, um para casa e outro para a banca.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cinto de couro castanho, tamanho 90, com fivela prateada.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a bebida de manga, a Sumol, pacote com doze latas. Entregam em Cacuaco?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Ao pé do cemitério do Alto das Cruzes há uma casa azul com ferragens. Quero entregar aí a encomenda das portas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma faca de cozinha afiada, de oito polegadas, para cortar carne de vaca no fim de semana.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero aquele vestido de noite preto, sem mangas, da coleção nova.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um bolo de chocolate para o aniversário da minha filha, com cobertura de morango.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entregam no bar do Zé, perto do Mercado do Cazenga? É o bar de frente para a paragem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero tintas para pintar a parede da sala na cor verde-tropa, duas latas de cinco litros.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Estou pelos cabelos com a fila da loja, quanto tempo falta para atenderem?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa térmica para o café da manhã, com copo tampa e cor azul-celeste.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o perfume Bombom, o de cem mililitros, para oferecer à minha namorada no Dia dos Namorados.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A sandália que comprei tem uma tira vermelha muito forte. Posso trocar por uma sem essa cor?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a cadeira de jardim de plástico, cor de tijolo, para pôr debaixo da mangueira.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Perto da casa de câmbio da Rua da Missão, ao pé da esquina, é onde passo para levantar. Podem entregar ali?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um saco de carvão para o churrasco. Preciso que seja de madeira de eucalipto, sem mistura.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o fogão de quatro bocas com acendimento automático, cor inox.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a bola de futebol da Adidas, tamanho cinco, para o campeonato do bairro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isso é fogo! Quero a caixa de sabão em pó para a lavagem de sábado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Mano, o pai quer um cinzeiro de cerâmica para a varanda, de cor branca. É para as flores, não para fumar.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é na Rua da Igreja da Sagrada Família, a casa de muro branco, ao lado da padaria.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a cadeira de escritório em tecido vermelho, para o canto da sala de estudo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens chaves de fendas de cinco tamanhos? Para montar a estante e o berço.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo de cerveja de vidro, tipo caneca, para servir os convidados. Não preciso de álcool, é só o copo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três quilos de carne de vaca para a feijoada de domingo, sem gordura.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A loja fica perto do hospital Américo Boavida? Quero passar lá na sexta.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um robe de banho branco, tamanho grande, para o hotel da minha irmã.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A vossa comida é uma cena! Quero encomendar mais dez marmitas para amanhã.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo de vidro com tampa de bambu para o chá de hortelã que bebo de manhã.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um lenço de seda cor de ouro para a festa de finalistas da minha filha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a máquina de lavar louça de doze conjuntos, cor preta, com instalação incluída.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é em frente à farmácia Central, em Benguela. Casa verde com grade preta.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um espelho de parede redondo, com moldura dourada, para o corredor.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Esta sandália está a matar-me os pés, quero trocar por um número acima.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma panela de ferro fundido para fazer muamba de galinha no fim de semana.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A marca do vosso óleo é a mesma que a minha tia usa? Quero a garrafa grande.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma toalha de praia com desenho de sol e mar, cor laranja vibrante.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a prateleira de madeira para a cozinha, de três andares, com suporte de ferro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o macacão de mecânico azul, tamanho G, para o meu sobrinho que começou o curso.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entregam ao lado da casa de câmbio da Mutamba? É a esquina onde está o senhor da carrinha de pão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero rosas vermelhas para a loja, em vasos de plástico, umas vinte.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o balde de plástico de vinte litros, com tampa e pega de metal, cor amarela.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isto é mesmo de morrer! Quero dez caixas do vosso sumo de maracujá para a festa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero aquele copo de vidro com desenho de girafa para a minha sobrinha, se tiverem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a chaleira elétrica de aço, para o chá de todas as manhãs. Quanto fica?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega na rua de trás da Escola Primária do Rangel, a porta de ferro pintada de castanho.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o tapete de yoga cor de lilás, de cinco milímetros de espessura.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cesto de vime para a roupa e a tampa de tecido branco.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de vinho de mesa para a cozinha? É para cozinhar o caril, não é para beber.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Vocês têm o cobertor vermelho de casal, do tipo grosso, para o inverno do Huambo?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um saco de boxe para o ginásio do meu bairro? Não, espera, é o saco de cimento de cinquenta quilos.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Estou a suar em bica, quero dois ventiladores de chão e um de teto para a loja.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a tesoura de cozinha para cortar frango, com cabo de plástico e lâmina dentada.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no mercado do Roque, ao pé da banca de peixe, é a senhora de bata cor-de-rosa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma caixa de fósforos de madeira para acender o fogareiro da cozinha, a grande.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o bolo de milho do vosso fornecedor, para a festa do bairro no fim do mês.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o jogo de pratos com estampado de flores vermelhas, doze peças.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a máquina de costura pequena, aquela que tem uma agulha de metal. Para fazer as roupas da minha filha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Estou com uma fome de leão, manda já o frango assado com batata e salada!", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o guarda-chuva preto, grande, para aguentar a chuva da Samba no verão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é na Travessa do Hospital da Missão, casa com janela de ferro, ao lado da mercearia do Sr. Manuel.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um pincel grosso para pintar o portão de verde, com cabo de madeira.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um refrigerante de cola, pacote de seis garrafas de plástico, para o aniversário.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um pano de prato com listras vermelhas e brancas, para a cozinha nova.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o isqueiro de cozinha para o fogão, aquele elétrico que dá faísca, tipo de bolso?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens a mochila escolar com estampa de camuflagem, para o meu filho ir à escola?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isso está mesmo de cortar a respiração, o preço das ventoinhas! Quanto fica a de parede?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três latas de tinta cor de terra para o muro da escola do bairro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega ao pé da igreja do Sambizanga, a loja de pneus em frente à paragem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de faca de mesa em inox, doze peças, para o jantar de domingo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o relógio de parede redondo com números romanos, para a sala de visitas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma capa de sofá em cor de mel, tamanho de dois lugares, para o escritório.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A vossa loja é a da frente do banco BAI, no Largo da Maianga? Quero passar lá amanhã.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o vinagre branco de litro para limpar os vidros. Tens?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o barril de plástico com torneira para a água da machamba, de cem litros.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de água de cinquenta centilitros com tampa desportiva, para a corrida de domingo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o agasalho de lã cor de cerveja, tamanho L, para o meu pai.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma pistola de cola quente para os trabalhos de escola da minha filha, com bastões.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega perto da Casa do Pessoal, no Kilamba Kiaxi, o prédio com cafetaria no rés-do-chão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o colchão de bebé com capa impermeável cor-de-rosa, para o berço novo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a batedeira com copo de inox e três lâminas, para bater o massa do bolo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Os vossos preços estão de matar! Ainda assim quero a caixa de ovos e o pacote de farinha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de vidro para guardar azeite, com rolha de cortiça.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens o cartaz de fim de ano que anunciaram, com o desenho de Pai Natal? Queria dois.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o pano de cozinha bordado, com um galo vermelho, para oferecer à minha madrinha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é à porta da esquadra da Ingombota, pode pôr o pacote com o guarda, o senhor Silva.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma lata de tinta para metal, cor prata, para o portão da garagem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isso é mesmo do outro mundo! Quero o liquidificador de dois litros e três copos extra.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma capa de almofada cor de pêssego para o sofá da sala de visitas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o conjunto de pinças para churrasco, em inox, com cabo de madeira.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens o cabeleireiro de plástico com cabelo loiro, para a minha sobrinha brincar?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega na rua da antiga Fábrica de Cerveja, o portão com grade vermelha. Não tem número.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a lâmpada vermelha para a varanda, dessas de luz quente, para o alpendre.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a máquina de fazer gelo para a loja de sumos, daquelas de balcão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha morada é a Rua do Cemitério, casa com garagem pintada de amarelo. Não tem outro nome.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cobertor de lã cinzento, de casal, e um travesseiro de penas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Mano, tás a cobrar caro, mas manda aí o detergente e a esponja do costume.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma tenda de campismo para quatro pessoas, verde-escuro, para o fim de semana na Barra do Kwanza.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o jogo de talheres de madeira para piquenique, com garfo, faca e colher.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no prédio de cor branca, perto da escola das Irmãs, no Cazenga. Toca a campainha da loja de rádios.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o pacote de sumo de ananás, o de litro, e um pacote de bolachas de água e sal.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero aquela camisa de flanela xadrez para o meu pai, tamanho XXL.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um estojo de costura com agulhas, linha e botões, para a minha mãe.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, o carro do vosso entregador parou em frente ao bar do Kinaxixi. Pode seguir até à casa verde?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três pacotes de amendoim salgado e um pacote de pipocas doces para a festa das crianças.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A vossa loja tem sandálias de dedo preto, tamanho 42? As do ano passado estavam muito gastas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma panela de barro para o funge de milho, a grande, com tampa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero encomendar o colete de pesca cor de laranja, tamanho L, para o meu cunhado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Ando a sonhar com aquele fogão de seis bocas com forno grande. Quanto fica no vosso catálogo?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um cobertor de pelo cor de café com leite para a cama do meu filho, tamanho de berço.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega ao pé do posto Sonangol da Estrada de Catete, a casa de tijolo com varanda azul.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo de plástico com canudo, cor de morango, para a festa de sábado. Cinquenta unidades.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o facão de cozinha para partir a galinha, tem de ser de aço inox e não enferruja.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cinto de pano para a farda da escola, cor preta, tamanho pequeno.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Mano, este preço da cadeira está um roubo, mas vá, manda duas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o vaso de flor de cerâmica cor de sangue de boi, para a entrada da casa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o gel de banho de coco, a garrafa de um litro, para a minha mulher.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega perto da igreja da Nossa Senhora da Muxima, no Cacuaco, o portão de ferro com a estrela pintada.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de azeite de oliveira de litro, para o bolo da festa da escola.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o guarda-sol de praia com franjas, azul e branco, para o Mussulo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de pastilhas elásticas de hortelã para a loja, a de cem unidades.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha casa é a última da rua, depois do bar do Mário, e tem o portão cinzento.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma escada dobrável de três degraus, de alumínio, para limpar as janelas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isto é tipo a sandália da moda, quero a preta com fivela dourada, tamanho 39.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma cortina de quarto blackout, cinzento-escuro, de dois metros e meio de altura.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no prédio em frente ao Hospital Militar, na Ingombota. O porteiro chama-se Gaspar.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a mochila de viagem vermelha, de quarenta litros, com bolso para o portátil.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um quadro de cortiça para o escritório, com moldura de madeira clara.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o jogo de copos de sobremesa em vidro fosco, seis unidades, para a família.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, a vossa loja tem a marca de óleo da cor do girassol? A da embalagem amarela.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o balde de gelo de aço escovado para o jantar de quinta-feira.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma colher de pau grande para mexer a sopa, daquelas que não riscam a panela.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é em frente à capela do Cemitério da Santana, no Kikolo. É a loja de bicicletas ao lado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a lanterna de cabeça para acampar, com pilhas incluídas, de luz branca.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um cubo de gelo de silicone, para fazer gelo em forma de coração para os sumos.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isto é mesmo um assalto de preço! Mando já o pagamento e quero duas camisolas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três bolas de ténis para o meu filho treinar no clube da Maianga.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a bebida de gengibre, a de garrafa de vidro, para o chá da tarde da minha mãe.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entregam na paragem do Kifica? Fica em frente ao bar onde aquela banda toca ao sábado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o relógio de cozinha magnético, com temporizador, para o forno.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o tapete de sala com padrão de losangos, cor de areia, de dois por três metros.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tás a dizer que o frigorífico é cinzento? Quero ver fotos antes de pagar.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma panela de pressão elétrica de seis litros, para o feijão da semana.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o perfume de criança, com cheiro a fruta, para a minha filha de cinco anos.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o vestido de linho verde-garrafa, tamanho 40, para o casamento de sábado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A vossa loja fica ao lado da igreja do Carmo ou do outro lado da rua? Quero passar de carro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o colar de contas coloridas, para dar à minha sobrinha na festa da escola.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma toalha de rosto de bambu, cor cinzenta, para o banho de todos os dias.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Mano, tens a bateria de carro de sessenta amperes? Preciso para ontem, o meu está morto.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o pano de limpeza de microfibra, pacote de cinco, para o vidro do carro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha morada é Largo da Estalagem, perto do quartel dos bombeiros, portão de madeira verde.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cesto de frutas de vime com tampa, para pôr a fruta no balcão da cozinha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de água de coco natural, caixa de doze, para os treinos de domingo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de lâmpadas de cor laranja para a festa do bairro, dez unidades.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Estou com um frio de rachar, quero dois aquecedores de óleo para o escritório.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a tábua de servir de bambu com tabuleiro de metal, para o queijo da festa.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no mercado da Cuca, ao lado da senhora que vende batata-doce, fica à direita da entrada.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma capa de chuva amarela para a motorizada do meu filho, tamanho M.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o baralho de cartas de plástico para a família jogar à noite. Sem dinheiro, é só para passar o tempo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, quero os copos de papel para a festa de aniversário, da cor verde-tropa e do vermelho.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma panela de pão para fazer bolos no forno de casa, com tampa de vidro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A vossa padaria fica perto da igreja de São Paulo, ou é a do Largo do Palácio? Quero passar lá.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero as sandálias de couro castanho, número 41, para usar no trabalho de escritório.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o frigorífico portátil de vinte litros para levar comida para a praia.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens o creme de barbear com cheiro de canela? Para o meu marido, que gosta de coisas doces.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma caixa de papel de embrulho com estampa de Natal, cinco rolos.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha morada é Bairro das Mercês, casa com antena grande, ao lado da escola nova do bairro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo térmico preto de quinhentos mililitros, para levar o café para o carro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um saco de bolinhas de sabão para a banheira das crianças, do tipo que faz muita espuma.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens tábua de engomar com ferro incluído? A minha é velha e está cheia de manchas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de fósforos de cozinha, dessas grandes, e um isqueiro de gás recarregável para o fogão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, quero a cadeira de baloiço de madeira para a varanda da minha avó.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a faca de queijo com lâmina de cerâmica, para a mesa da sala de jantar.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é na rua onde fica o hospital da Cruz Vermelha, a casa de telhado vermelho.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três caixas de sabão de coco para lavar a roupa de toda a semana.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de vinagre balsâmico para a salada de domingo, para a minha irmã.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no bairro do Cazenga, perto da paragem do Hospital Geral, a casa com toldo verde.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o arco de cortina de metal, para a janela da varanda, de dois metros.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tenho uma festa e preciso de muito gelo, cinco sacos. Entregam antes das oito da noite?", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a bola de basquetebol número sete, para o campo da escola no Rangel.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um pacote de agulhas de tricô, números quatro e cinco, para a minha vizinha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o relógio de mesa com alarme e luz de noite, para o quarto da minha filha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, a entrega para Viana é grátis acima de quantos kwanzas? Quero encomendar hoje.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero os sapatos de salto grosso cor de mel, para a minha festa de noivado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um depósito de água de duzentos litros, de plástico, cor azul, para o telhado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um saco térmico cor de vinho, para levar o almoço para a escola.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha casa fica depois da esquadra da Samba, a segunda casa à direita, com o muro pintado de branco.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o detergente da cor de laranja, para a loiça da cozinha, tamanho grande.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de ferramentas da marca Stanley, com cento e cinquenta peças, para a oficina.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma tesoura de jardim com cabo de alumínio, para aparar a sebe da frente.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero as bolachas de chocolate da marca de sempre, caixa grande, para o lanche da escola.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma taça de cristal para a sobremesa, seis unidades, com pé alto.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega no prédio com a placa da Rádio Nacional, em frente ao Largo Primeiro de Maio.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o tapete de carro de borracha preta, para os pés do lado do motorista.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o pacote de palitos de dentes de bambu, para o restaurante.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens sacos de lixo pretos de cem litros? Quero três pacotes.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o casaco de ganga azul, tamanho G, para o meu irmão mais novo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega perto do bar da Praia do Bispo, a casa de tijolo branco com grade cinzenta.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o vaso de planta de barro com pires, tamanho médio, cor terracota.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de champô para cabelo cacheado, de quinhentos mililitros, para a minha filha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Olá, quero o estendal de roupa de chão, dobrável, para o quintal.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o avental de cozinha preto com estampa de limões, para a minha sogra.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um rolo de fita-cola grossa para embalar as caixas da mudança.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o jogo de cadeiras de plástico branco, dez unidades, para o salão da igreja do Benfica.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A entrega é na rua de trás da farmácia da Samba, a casa verde-água com o cão de guarda no portão.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um saco de carvão de vinte quilos e uma grelha de metal para o churrasco da igreja.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo de cerveja de cristal com a marca gravada, para o bar do meu amigo.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a máquina de fazer pipocas para a festa do bairro, daquelas que giram com o milho.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o copo de sumo de laranja de vidro, seis peças, para a mesa de pequeno-almoço.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Isto é um mimo! Quero o jogo de lençóis cor de pêssego para o quarto das visitas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a placa solar pequena para carregar as luzes do quintal, a de dez watts.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega ao lado da casa de câmbio da Baixa, a loja de sapatos com a montra azul.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a bebida de iogurte de morango, caixa de vinte e quatro, para a cantina da escola.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o apito de árbitro de plástico, para os treinos de futebol do bairro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o luminoso de LED vermelho em forma de coração para o quarto, para o namorado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a caixa de pincéis de maquilhagem com oito peças, para a minha irmã que faz noivas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três quilos de pimenta-malagueta seca, para o molho da mãe, não é para vender.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha casa é a da esquina do Mercado do Km 30, a da porta azul com grades brancas.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o assento para a sanita de criança, com degrau, para a casa de banho da minha filha.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma garrafa de sumo de maçã, litro e meio, para a festa de quinta.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o tapete de mesa de cozinha em crochê, cor de palha, para a mesa redonda.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma sacola de compras reutilizável, de lona resistente, com alças de couro.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o suporte de telemóvel para a motorizada, com borracha que não risca.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma caixa de cartuchos de tinta para a impressora da escola, a cor preta e a azul.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Entrega na Rua da Cadeia Velha, em Luanda, perto do jardim, a loja com o toldo listrado.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero o cesto de piquenique com cobertor e dois copos, para o domingo na praia.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero um tubo de cola branca para a madeira, de quinhentos gramas, para a cadeira da varanda.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Tens um jogo de xadrez de madeira para oferecer ao meu avô? Não é para apostar, é para ele jogar com os netos.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero uma pulseira de relógio de pele castanha, para o modelo que comprei em Março.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero três cadernos de capa dura, pautados, para o curso de contabilidade da minha mulher.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "A minha morada é Rua do Hospital Velho, casa número 17, perto da barraca do Sr. Tó.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a lâmpada de ambiente cor de vinho para o quarto, com comando à distância, se tiverem.", "sensivel": false, "categoria": "armadilha"}
+{"texto": "Quero a espátula de metal para alisar o bolo, com cabo de borracha preta.", "sensivel": false, "categoria": "armadilha"}

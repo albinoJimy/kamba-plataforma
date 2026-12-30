@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.346"
+versao_dicionario: "1.347"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -14831,10 +14831,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.51"
     conceito: "Quem decidiu o veredicto de entrada"
-    canonico: "state.guard.origem ∈ {regras, classificador, omissao, sem_destino, cooldown, botao}"
+    canonico: "state.guard.origem ∈ {regras, aprendido, classificador, omissao, sem_destino, cooldown, botao}"
     literais:
       - "state.guard.origem"
       - "regras"
+      - "aprendido"
       - "classificador"
       - "omissao"
       - "sem_destino"
@@ -14843,12 +14844,14 @@ entradas:
     nomes:
       - "state.guard.origem"
       - "regras"
+      - "aprendido"
       - "classificador"
       - "omissao"
       - "sem_destino"
       - "cooldown"
       - "botao"
     nomes_nota:
+      - "aprendido"
       - "omissao"
       - "ok"
       - "sem_destino"
@@ -39196,6 +39199,26 @@ entradas:
       - "audit_log"
       - "audit_heads"
     variantes_literais: []
+  - seccao: "3.222"
+    conceito: "Assunto sensível, pelo modelo linear"
+    canonico: "parece_sensivel"
+    literais:
+      - "parece_sensivel"
+    nomes:
+      - "parece_sensivel"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.222"
+    conceito: "Nome de pessoa, pelo modelo linear"
+    canonico: "nomes_de_pessoa"
+    literais:
+      - "nomes_de_pessoa"
+    nomes:
+      - "nomes_de_pessoa"
+    nomes_nota:
+      - "PESSOA_n"
+      - "mensagem_do_cliente"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43339,6 +43362,7 @@ dominios:
   - coluna: "state.guard.origem"
     valores:
       - "regras"
+      - "aprendido"
       - "classificador"
       - "omissao"
       - "sem_destino"

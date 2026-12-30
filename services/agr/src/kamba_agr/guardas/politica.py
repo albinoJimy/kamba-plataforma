@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.6.0"
+VERSAO_DA_POLITICA: Final = "1.7.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -703,7 +703,7 @@ def impressao() -> str:
     Inclui o *system prompt* do classificador: e tao comportamental como um
     padrao, e muda-lo muda o que o `kamba-router` devolve.
     """
-    from . import regras, saida
+    from . import aprendido, pesos_nomes, pesos_sensivel, regras, saida
     from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR
 
     conteudo = {
@@ -713,6 +713,11 @@ def impressao() -> str:
         # os estados pagos e a ordem das regras. Mudar um deles mudava o
         # veredicto sem mudar a impressao.
         "fora": regras.ASSINATURA + saida.ASSINATURA,
+        "aprendido": [
+            aprendido.MINIMO_DE_PALAVRAS,
+            [pesos_sensivel.PESOS, pesos_sensivel.ESCALA, pesos_sensivel.LIMIAR, pesos_sensivel.ORDENADAS],
+            [pesos_nomes.PESOS, pesos_nomes.ESCALA, pesos_nomes.LIMIAR, pesos_nomes.ORDENADA],
+        ],
         "limiares": [
             TENTATIVAS_DE_INJECCAO,
             JANELA_DE_INJECCAO_S,
