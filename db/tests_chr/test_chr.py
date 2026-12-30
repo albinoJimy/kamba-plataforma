@@ -76,8 +76,8 @@ GRUPOS = (
     "critério 8 — latência de `resolve`",
     "privacidade — nada do interlocutor chega ao job nem à conversa",
     "KAM-092 — o tenant.activated esquece o tenant na cache do CHR",
-    # KAM-098: a suspensao (o criterio 2 do KAM-058) e o encerramento.
-    "KAM-058 e KAM-098 — a suspensão e o encerramento esquecem o tenant na cache do CHR",
+    # KAM-098: a suspensao (do Trust & Safety: desde o KAM-534 a mensalidade nao suspende) e o encerramento.
+    "KAM-097 e KAM-098 — a suspensão e o encerramento esquecem o tenant na cache do CHR",
     # KAM-211 e KAM-217: a porta do dono pelo caminho real, e a troca montada
     # como o `onboarding-web` a monta, sobre o pool. Revisto no KAM-223: a troca
     # com prova de posse (regra C) tem grupo proprio, e a porta fica no seu.
@@ -123,9 +123,9 @@ TESTES_OBRIGATORIOS = (
     # KAM-092, criterio 7: a activacao emitida pelas portas da base, consumida
     # pelo `consumir` do KAM-006 com o efeito do CHR, esquece o tenant na cache.
     "a activação pelas portas chega ao consumidor do CHR, e a primeira mensagem seguinte chega ao AGR",
-    # KAM-058, criterio 2, e KAM-098, criterio 3: o fim-a-fim com o `Chr` e um
-    # AGR espiao, pelos envelopes que a regua e o encerramento emitem.
-    "a suspensão pela régua (KAM-058, critério 2): chega ao consumidor do CHR, e a mensagem seguinte já não chega ao AGR espião",
+    # A suspensao do Trust & Safety e o KAM-098, criterio 3: o fim-a-fim com o `Chr` e um
+    # AGR espiao, pelos envelopes que o Trust & Safety e o encerramento emitem.
+    "a suspensão pelo Trust & Safety: chega ao consumidor do CHR, e a mensagem seguinte já não chega ao AGR espião",
     "o encerramento pelo off-boarding (KAM-098, critério 3): chega ao consumidor do CHR, e a mensagem seguinte já não chega ao AGR espião",
     # KAM-211: a troca pelo caminho real, e a porta fechada ao `kamba_app`.
     # Revisto no KAM-223: o codigo do numero novo ja nao move o papel (regra C);
