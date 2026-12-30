@@ -72,16 +72,17 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há quatro excepções. Uma é o
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há cinco excepções. Uma é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 A segunda é o `gwy-canais` (KAM-515), que faz como o `com` e tem 180 s para acabar os pedidos a meio.
 A terceira é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
 dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
 ficheiro das rotas antes dos Deployments. A quarta é o `onboarding-web`, o painel e o registo (KAM-521): faz como o `com`, e só abre a
-porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar.
-Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
-quando a versão, a configuração ou os segredos deles mudam.
+porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar. A quinta é o `litellm` (KAM-567): o antigo atende enquanto o novo arranca, que em `staging` já passou de dois minutos. A
+instalação continua a esperar 120 s: se reverter por isso, o assistente não chegou a parar.
+Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot só pára, e o
+LiteLLM só se troca, quando a versão, a configuração ou os segredos deles mudam.
 Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
 resposta; depois vale a de prontidão, de 30 em 30 s. Se um contentor não responder em 15 minutos, o k3s
 **reinicia-o**: um `restartCount` a subir de 15 em 15 minutos é um serviço que não chega a arrancar.
@@ -570,3 +571,4 @@ revoga-se no GitHub.
 | 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |
 | 1.13 | Dezembro 2026 | O KAM-608 no §6.5: o *job* que mede em `staging` sem o PC de ninguém, como se lhe pede uma medição e como se instala | Equipa KAMBÁ |
 | 1.14 | Dezembro 2026 | O KAM-610 no §3.1: uma chave nova só reinicia os serviços que a lêem | Equipa KAMBÁ (redigido por agente) |
+| 1.15 | Dezembro 2026 | O KAM-567 no §3.1: o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |

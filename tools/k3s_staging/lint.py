@@ -94,7 +94,7 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     if len(especificacao["containers"]) != 1:
         achados.append(f"{nome}: mais do que um contentor")
     contentor = especificacao["containers"][0]
-    # KAM-490: um gancho pode correr comandos. So passa a espera a saida da entrada, tal e qual.
+    # KAM-490: um gancho pode correr comandos. So passa a espera a saida que o `saida_de` da a este servico, tal e qual.
     esperado = DO_CONTENTOR | ({"lifecycle"} if contentor.get("lifecycle") == gerar.saida_de(nome) else set())
     achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - esperado)]
     contexto = contentor.get("securityContext", {})

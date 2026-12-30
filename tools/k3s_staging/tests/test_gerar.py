@@ -239,8 +239,8 @@ class TestGerar(unittest.TestCase):
         self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
 
-    def test_so_quatro_se_sobrepoem_entre_os_de_uma_replica(self):
-        """KAM-459, KAM-490, KAM-521: o `com`, o `proxy-tls` e o `onboarding-web` nao param, nem o `gwy-canais` (KAM-515)."""
+    def test_so_cinco_se_sobrepoem_entre_os_de_uma_replica(self):
+        """KAM-459, KAM-490, KAM-521: o `com`, o `proxy-tls` e o `onboarding-web` nao param, nem o `gwy-canais` (KAM-515) e o `litellm` (KAM-567)."""
         for amb in (STAGING, PROD):
             trocas = {}
             for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
@@ -248,7 +248,7 @@ class TestGerar(unittest.TestCase):
                     if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
                         trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
             with self.subTest(amb.nome):
-                for nome in ("com", "onboarding-web", "proxy-tls", "gwy-canais"):
+                for nome in ("com", "onboarding-web", "proxy-tls", "gwy-canais", "litellm"):
                     self.assertEqual(
                         trocas.pop(nome), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
                     )
@@ -256,13 +256,14 @@ class TestGerar(unittest.TestCase):
                 self.assertEqual({t["type"] for t in trocas.values()}, {"Recreate"})
 
     def test_quem_liga_um_numero_tem_tempo_de_acabar(self):
-        """KAM-515: o `code` da Meta so serve uma vez; aos 30 s do Kubernetes, uma ligacao a meio perdia-se. So ele o pede."""
+        """KAM-515: o `code` da Meta so serve uma vez; aos 30 s do Kubernetes, uma ligacao a meio perdia-se."""
         prazos = {}
         for caminho in sorted((RAIZ / STAGING.manifestos).glob("*.yaml")):
             for o in yaml_estrito.ler(caminho.read_text(encoding="utf-8")).get("items", []):
                 if o["kind"] == "Deployment" and "terminationGracePeriodSeconds" in o["spec"]["template"]["spec"]:
                     prazos[o["metadata"]["name"]] = o["spec"]["template"]["spec"]["terminationGracePeriodSeconds"]
-        self.assertEqual(prazos, {"gwy-canais": 180})
+        # KAM-567: o `litellm` espera 20 s antes de parar, e um pedido ao fornecedor leva ate 20 s, com uma repeticao.
+        self.assertEqual(prazos, {"gwy-canais": 180, "litellm": 60})
 
     def test_a_entrada_nova_espera_pela_rede_e_a_antiga_pelo_traefik(self):
         """KAM-490: sem a primeira, o Pod novo fica pronto sem rede; sem a segunda, o antigo recusa o que o Traefik ainda manda."""

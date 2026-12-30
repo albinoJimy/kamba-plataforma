@@ -2050,6 +2050,9 @@ services:
       KAMBA_SECRET_LLM_PROVIDER_KEY__google: ${KAMBA_SECRET_LLM_PROVIDER_KEY__google:?do cofre (KAM-010)}
       DATABASE_PASSWORD: ${KAMBA_SECRET_DB_LITELLM_PASSWORD:?do cofre (KAM-010); o db/bootstrap.py cria o papel com ela}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/app/docker/prod_entrypoint.sh"]
+    # KAM-567: no k3s o antigo atende enquanto o novo arranca. Ao parar acaba os pedidos a meio (ate 20 s, com uma repeticao) e
+    # escreve o gasto que ainda so esta em memoria. Com os 30 s do Kubernetes, um pedido lento perdia as duas coisas.
+    stop_grace_period: 60s
     networks:
       - app
       - data
