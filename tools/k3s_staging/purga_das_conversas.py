@@ -14,7 +14,8 @@ memoria do assistente parada ha 30 dias) saem umas horas antes das 03:00, em que
 
 **Limites.** O tempo anda pelas datas, e nao pelo relogio. A `draft_decisions`, a `tool_idempotency` e a `tool_audit` levam
 linhas ficticias: a ultima nao deixa mudar uma data. As passagens so se medem nos ensaios: a mais recente de cada conversa fica
-sempre. Fica uma linha ficticia na `tool_audit`, que a volta das 03:00 leva um ou dois dias depois.
+sempre. Fica uma linha ficticia na `tool_audit`, que a volta das 03:00 leva um ou dois dias depois; uma
+medicao que pare a meio deixa duas, e a seguinte conta com elas.
 
 `python -m k3s_staging --root .. purga-das-conversas --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -121,11 +122,37 @@ def linhas_de(cliente):
         for t, (data, _) in DE_QUEM.items()) + ";")}
 
 
+def com_as_de_outra_vez(sai):
+    """Uma medicao que parou a meio deixa na `tool_audit` a linha ficticia vencida, que so a tarefa pode apagar: conta-se com as desta."""
+    sobras = um("/*q:de_outra_vez*/ SELECT count(*) FROM platform.tool_audit WHERE tenant_id = '%s' AND turn_id LIKE 'medicao-564-%%' "
+                "AND turn_id NOT LIKE '%s-%%' AND tool = 'medicao' AND ts < now() - interval '91 days';" % (TENANT, MARCA))
+    return {**sai, "tool_audit": sai["tool_audit"] + int(sobras)}
+
+
 def no_purge_log(modo, desde):
     """tabela -> linhas, da classe `conversas`, e o que nao acabou em `ok`."""
     lidas = sql("/*q:purge_log*/ SELECT split_part(tabela, '.', 2), resultado, coalesce(motivo, ''), sum(linhas) FROM platform.purge_log "
                 "WHERE classe = 'conversas' AND modo = '%s' AND registado_at >= '%s' GROUP BY 1, 2, 3;" % (modo, desde))
     return {l[0]: int(l[3]) for l in lidas if l[1] == "ok" and int(l[3])}, [l[:3] for l in lidas if l[1] != "ok"]
+
+
+def do_registo(texto):
+    """O que se pode dizer do registo de um Pod que falhou: codigos, o sitio e o nome do erro. Nunca a mensagem, que pode levar valores."""
+    visto = []
+    for linha in texto.splitlines():
+        sitio = re.match(r'  File "([^"]+)", line ([0-9]+)', linha)
+        erro = re.match(r"([A-Za-z_][A-Za-z0-9_.]*)(:|$)", linha)
+        if sitio:
+            visto.append("%s:%s" % sitio.groups())
+        elif linha.startswith("{"):
+            try:
+                lida = json.loads(linha)
+                visto.append(" ".join(str(lida[c]) for c in ("outcome", "error_code") if lida.get(c)))
+            except ValueError:
+                continue
+        elif erro and not linha.startswith("Traceback"):
+            visto.append(erro.group(1))
+    return [v for v in visto if v][-8:]
 
 
 def correr_a_tarefa(sufixo, codigo=None):
@@ -150,7 +177,12 @@ def correr_a_tarefa(sufixo, codigo=None):
         estado = json.loads(kubectl("-n", ESPACO, "get", "job", nome, "-o", "json", tempo=60).stdout or "{}").get("status", {})
         return "ok" if estado.get("succeeded") else "falhou" if estado.get("failed") else None
     try:
-        return esperar(fim, 600)
+        acabou = esperar(fim, 600)
+        if acabou != "ok":
+            # Antes de o `Job` se apagar: o registo vai com ele, e a 2026-12-30 a causa perdeu-se assim.
+            registo = kubectl("-n", ESPACO, "logs", "job/" + nome, "-c", TAREFA, "--tail=60", tempo=60)
+            emitir("o registo do Pod que falhou", False, visto=do_registo(registo.stdout), lido=registo.returncode == 0)
+        return acabou
     finally:
         with a_repor():
             kubectl("-n", ESPACO, "delete", "job", nome, "--wait=false", tempo=60)
@@ -171,16 +203,18 @@ def medir_a_base(vencido, por_vencer):
     envelhecer(por_vencer, POR_VENCER)
     sai, fica = linhas_de(vencido), linhas_de(por_vencer)
     exigir("ha o que medir em cada tabela", all(sai.values()) and all(fica.values()), "uma tabela ficou sem linhas", sai=sai, fica=fica)
+    esperado = com_as_de_outra_vez(sai)
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     fim = correr_a_tarefa("conta", SO_CONTAR)
     contado, por_fazer = no_purge_log("dry_run", desde)
-    exigir("a contagem diz so o que envelheceu", fim == "ok" and contado == sai and not por_fazer,
-           "ha mais do que o cliente ficticio para apagar, ou a contagem falhou: nada se apagou", fim=fim, contado=contado, sem_ok=por_fazer)
+    exigir("a contagem diz so o que envelheceu", fim == "ok" and contado == esperado and not por_fazer,
+           "ha mais do que o cliente ficticio para apagar, ou a contagem falhou: nada se apagou", fim=fim, contado=contado, esperado=esperado, sem_ok=por_fazer)
     exigir("contar nao apaga", (linhas_de(vencido), linhas_de(por_vencer)) == (sai, fica), "faltam linhas depois de so contar")
+    esperado = com_as_de_outra_vez(sai)
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     fim = correr_a_tarefa("apaga")
     apagado, por_fazer = no_purge_log("efectiva", desde)
-    exigir("a tarefa corre e diz o que apagou", fim == "ok" and apagado == sai and not por_fazer, "os numeros nao sao os da contagem",
+    exigir("a tarefa corre e diz o que apagou", fim == "ok" and apagado == esperado and not por_fazer, "os numeros nao sao os da contagem",
            fim=fim, apagado=apagado, sem_ok=por_fazer)
     exigir("o que venceu saiu", not any(linhas_de(vencido).values()), "ficou conteudo com mais de 91 dias", ficou=linhas_de(vencido))
     exigir("o que falta meio dia para vencer ficou", linhas_de(por_vencer) == fica, "saiu conteudo dentro do prazo", ficou=linhas_de(por_vencer))

@@ -6,6 +6,7 @@ O SQL dela e a tarefa correm contra o PostgreSQL no `db/tests/test_retencao_bd.p
 from __future__ import annotations
 
 import json
+import re
 import time
 import unittest
 from types import SimpleNamespace
@@ -42,6 +43,14 @@ class Falhou(Exception):
 MOLDE = {"spec": {"activeDeadlineSeconds": 3600, "template": {"spec": {"containers": [{"args": ["python", "-m", "a.tarefa"]}]}}}}
 
 
+REGISTO = """Traceback (most recent call last):
+  File "/app/db/particoes.py", line 68, in <module>
+    import ligacao  # noqa: E402
+ModuleNotFoundError: segredo
+{"outcome": "retencao_falhou", "error_code": "X", "mensagem": "segredo"}
+"""
+
+
 class No:
     """A tarefa apaga o que a contagem disse, e o Chatwoot apaga a conversa vencida."""
 
@@ -50,6 +59,8 @@ class No:
         self.apaga_tudo, self.outras, self.lote = apaga_tudo, outras, lote
         self.jobs: list[list[str]] = []
         self.apagados: list[str] = []
+        self.lidos: list[tuple] = []
+        self.visto: list[str] = []
         self.voltou_o_chatwoot = False
         self.emitidos: dict[str, bool] = {}
 
@@ -66,6 +77,9 @@ class No:
             self.jobs.append(job["spec"]["template"]["spec"]["containers"][0]["args"])
         elif pedido[:2] == ("get", "job"):
             saida = json.dumps({"status": {self.tarefa: 1}})
+        elif pedido[0] == "logs":
+            self.lidos.append((pedido[1].split("/")[1], list(self.apagados)))
+            saida = REGISTO
         elif pedido[0] == "delete":
             self.apagados.append(pedido[2])
         elif pedido[0] == "exec":
@@ -76,6 +90,10 @@ class No:
     def no_pod(self, *_):
         self.voltou_o_chatwoot = True
         return SimpleNamespace(returncode=0, stdout="\n" + self.lote + "\n")
+
+    def emitir(self, passo, ok, **visto) -> None:
+        self.emitidos[passo] = ok
+        self.visto = visto.get("visto", self.visto) if passo == "o registo do Pod que falhou" else self.visto
 
     def linhas_de(self, cliente) -> dict:
         ficou = not self.apagou or (cliente.idade == "por_vencer" and not self.apaga_tudo)
@@ -100,9 +118,9 @@ class No:
                   "time": mock.Mock(monotonic=time.monotonic, sleep=lambda _s: None), "esperar": lambda condicao, *_: condicao(),
                   "pedir_humano": lambda c: "p-" + c.idade, "esperar_pelos_avisos": lambda *_: None, "kubectl": self.kubectl,
                   "no_pod": self.no_pod, "SO_CONTAR": "conta", "NODE_DA_PURGA": "", "RUBY_DA_PURGA": "",
-                  "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
+                  "emitir": self.emitir, "re": re}
         exec(jornada.A_REPOR + purga_das_conversas.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
-        espaco.update(envelhecer=lambda *_: None, linhas_de=self.linhas_de, no_purge_log=self.no_purge_log)
+        espaco.update(envelhecer=lambda *_: None, linhas_de=self.linhas_de, no_purge_log=self.no_purge_log, com_as_de_outra_vez=dict)
         try:
             espaco["medir_a_purga"]()
         except Falhou:
@@ -127,6 +145,12 @@ class TestMedicao(unittest.TestCase):
         no = No(outras=1)
         self.assertFalse(no.correr())
         self.assertFalse(no.voltou_o_chatwoot, "havia outra conversa vencida no Chatwoot")
+
+    def test_diz_porque_falhou_o_pod_antes_de_o_apagar_e_sem_a_mensagem(self) -> None:
+        no = No(tarefa="failed")
+        self.assertFalse(no.correr())
+        self.assertEqual(no.visto, ["/app/db/particoes.py:68", "ModuleNotFoundError", "retencao_falhou X"])
+        self.assertEqual(no.lidos, [(no.apagados[0], [])])
 
     def test_o_que_sai_a_mais_ou_nao_corre_reprova(self) -> None:
         for passo, no in (("o que falta meio dia para vencer ficou", No(apaga_tudo=True)),

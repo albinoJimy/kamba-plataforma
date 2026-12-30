@@ -475,7 +475,7 @@ class TestAMedicaoDeStaging(ComRetencao):
         self.emitidos: dict[str, bool] = {}
         self.espaco = {"TENANT": self.loja, "TRACO": uuid.uuid4().hex[:12], "Falhou": self.Parou, "sql": self._sql,
                        # Numa transaccao o `registado_at` e o `now()` dela: o relogio do guiao tem de ser o mesmo.
-                       "um": lambda _t: self._sql("SELECT now();")[0][0], "SO_CONTAR": "conta",
+                       "um": lambda t: self._sql("SELECT now();" if "q:relogio" in t else t)[0][0], "SO_CONTAR": "conta",
                        "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         exec(jornada.A_REPOR + purga_das_conversas.MEDICAO, self.espaco)  # noqa: S102 - o texto e do modulo
         self.espaco["correr_a_tarefa"] = self._tarefa
@@ -515,6 +515,14 @@ class TestAMedicaoDeStaging(ComRetencao):
         # Uma tabela nova na classe tem de entrar na medicao. As passagens ficam de fora, e o modulo diz porque.
         medidas = {f"platform.{t}" for t in self.espaco["DE_QUEM"]}
         self.assertEqual({c.tabela for c in jobs.CAMINHOS["conversas"]} - medidas, {"platform.handoffs"})
+
+    def test_a_linha_que_uma_medicao_parada_a_meio_deixou_nao_para_a_seguinte(self) -> None:
+        """2026-12-30: a primeira medicao parou antes de apagar, e a linha dela so a tarefa a pode tirar."""
+        self.cursor.execute(
+            "INSERT INTO platform.tool_audit (tenant_id, turn_id, tool, klass, args_hash, status, ts) VALUES "
+            "(%s, 'medicao-564-antiga-x', 'medicao', 'read', sha256('a'), 'ok', now() - interval '92 days')", (self.loja,))
+        self.espaco["medir_a_base"](self.cliente(), self.cliente())
+        self.assertEqual(self._sql(f"SELECT count(*) FROM platform.tool_audit WHERE tenant_id = '{self.loja}'"), [["1"]])
 
     def test_uma_linha_vencida_de_outra_loja_para_a_medicao_antes_de_apagar(self) -> None:
         outra = self.tenant()
