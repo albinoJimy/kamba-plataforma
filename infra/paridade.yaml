@@ -28,7 +28,6 @@ funcoes:
     pede:
       - https
     falta:
-      - "medicao KAM-578"
       - "parecer KAM-558"
   - id: limpeza
     nome: "Os dados apagam-se no prazo de cada classe"
