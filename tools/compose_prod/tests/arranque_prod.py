@@ -607,6 +607,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "interruptor do KAM-580: so «ligada» o liga, e `prod` recusa arrancar com ele ligado",
         None,
     ),
+    ("onboarding-web", "KAMBA_SAIDA_DA_LOJA"): ("interruptor do KAM-098: so «ligada» o liga, e `prod` nao o liga", None),
     ("onboarding-web", "KAMBA_AVISOS_AO_DONO"): (
         "interruptor do KAM-434: so «ligada» o liga, e `prod` nao o liga",
         None,

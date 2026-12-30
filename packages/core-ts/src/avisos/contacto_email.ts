@@ -28,7 +28,7 @@ import { TokenCifradoInvalidoError } from "../onboarding/cifra.ts";
 import type { CifraDoContacto } from "./cifra.ts";
 import { sqlDoContacto } from "./consultas.ts";
 import { consultasDoContacto, desafioNaLinha, type RespostaAoPedido } from "./contacto_sms.ts";
-import type { CorreioDoCodigo } from "./email.ts";
+import type { CorreioDoCodigo, Mensagem } from "./email.ts";
 import { linhas, naLoja, type Conjunto } from "./sms.ts";
 
 const SQL = consultasDoContacto("email");
@@ -144,6 +144,17 @@ export class EmailDoDono {
       },
     }).enviar(idDoDesafio(tenantId, "entrada"), telefone);
     return r.enviado ? "enviado" : r.recusa;
+  }
+
+  /**
+   * Manda uma mensagem ao email do dono (KAM-098). Só ao que serve para entrar: provado, e provado depois da última troca de
+   * número. O endereço não volta a quem chama. Sem limite aqui: conta-os quem chama.
+   */
+  async mandar(tenantId: string, mensagem: Mensagem): Promise<"enviado" | "sem_email"> {
+    const l = await this.#ler(tenantId);
+    if (l?.email == null || !l.provado || l.doAnterior) return "sem_email";
+    await this.#o.correio.mandar(l.email, mensagem);
+    return "enviado";
   }
 
   /** O código de entrar acertou, e o email ainda serve? */

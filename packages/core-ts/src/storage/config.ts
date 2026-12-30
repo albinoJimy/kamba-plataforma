@@ -248,6 +248,8 @@ export function criarStorageS3(o: {
   readonly transporte?: Transporte;
   readonly agora?: () => Date;
   readonly tamanhoDaParte?: number;
+  /** Quanto pode durar um pedido, até ao último byte. Por omissão, o do `MotorS3`. */
+  readonly tempoLimiteMs?: number;
 }): StorageProvider {
   const secrets = o.secrets;
   return new ArmazenamentoPorTenant(
@@ -264,6 +266,7 @@ export function criarStorageS3(o: {
       ...(o.credenciais === undefined ? {} : { credenciais: o.credenciais }),
       ...(o.transporte === undefined ? {} : { transporte: o.transporte }),
       ...(o.agora === undefined ? {} : { agora: o.agora }),
+      ...(o.tempoLimiteMs === undefined ? {} : { tempoLimiteMs: o.tempoLimiteMs }),
       ...(o.tamanhoDaParte === undefined ? {} : { tamanhoDaParte: o.tamanhoDaParte }),
     }),
   );

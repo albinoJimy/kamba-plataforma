@@ -4,7 +4,7 @@
  * **Não vai pela Kassala**, que também manda email: ela pede a palavra-passe da caixa em cada pedido, e quem a tem lê os códigos
  * enviados e entra em qualquer painel. Assim a palavra-passe só está no cofre e neste processo.
  *
- * A caixa é só para isto. Nenhum erro deste ficheiro leva o que se mandou nem o que se recebeu: leva uma palavra de uma lista
+ * A caixa é só para isto e para as duas mensagens de quem encerra a loja (KAM-098, `saida.ts`). Nenhum erro deste ficheiro leva o que se mandou nem o que se recebeu: leva uma palavra de uma lista
  * fechada.
  *
  * shortcut: só o Gmail, e uma ligação por email; uma conta pessoal manda até 500 por dia (INDÍCIO, ajuda do Google). Revê-se
@@ -36,9 +36,18 @@ export function codigoPorEmailLigado(env: Readonly<Record<string, string | undef
   return env[VARIAVEL_DO_EMAIL]?.trim() === "ligada";
 }
 
+/** Uma mensagem já escrita. O anexo é JSON nosso: o nome dele não vem de ninguém. */
+export interface Mensagem {
+  readonly assunto: string;
+  readonly texto: string;
+  readonly anexo?: { readonly nome: string; readonly corpo: string };
+}
+
 /** Manda um código. Levanta `EmailNaoSaiuError` se não há certeza de que saiu: o código deixa de valer, e o dono pede outro. */
 export interface CorreioDoCodigo {
   enviar(para: Email, codigo: CodigoOtp, validadeMin: number): Promise<void>;
+  /** Uma mensagem à saída da loja (KAM-098). As mesmas falhas do `enviar`. */
+  mandar(para: Email, mensagem: Mensagem): Promise<void>;
 }
 
 export const MOTIVOS_DO_EMAIL = ["email_senha_recusada", "email_recusado", "email_sem_ligacao", "email_incerto"] as const;
@@ -79,23 +88,38 @@ const ENDERECO = /^[!#$%&'*+/=?^_`{|}~\w.-]+@[A-Za-z0-9.-]+$/;
 
 const base64 = (texto: string): string => Buffer.from(texto, "utf8").toString("base64");
 
-/** Um texto de cabeçalho em UTF-8 (RFC 2047). O nosso é fixo e curto: cabe numa só palavra. */
+/** Um texto de cabeçalho em UTF-8 (RFC 2047). Os nossos são fixos e curtos: cabem numa só palavra. */
 const deCabecalho = (texto: string): string => `=?UTF-8?B?${base64(texto)}?=`;
 
-export function mensagemDoCodigo(caixa: string, para: string, texto: string, agora: Date): string {
+/** Em base64 nenhuma linha começa por um ponto, que no SMTP fecha a mensagem. */
+const corpoDe = (texto: string): string[] => base64(texto).match(/.{1,76}/g) ?? [];
+
+export function mensagemDeEmail(caixa: string, para: string, m: Mensagem, agora: Date): string {
+  const texto = ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", ...corpoDe(m.texto)];
+  const separador = `kamba-${randomUUID()}`;
   return [
     `From: ${deCabecalho("KAMBÁ")} <${caixa}>`,
     `To: <${para}>`,
-    `Subject: ${deCabecalho(ASSUNTO)}`,
+    `Subject: ${deCabecalho(m.assunto)}`,
     `Date: ${agora.toUTCString().replace("GMT", "+0000")}`,
     `Message-ID: <${randomUUID()}@${caixa.slice(caixa.lastIndexOf("@") + 1)}>`,
     "Auto-Submitted: auto-generated",
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    // Em base64 nenhuma linha começa por um ponto, que no SMTP fecha a mensagem.
-    ...(base64(texto).match(/.{1,76}/g) ?? []),
+    ...(m.anexo === undefined
+      ? texto
+      : [
+          `Content-Type: multipart/mixed; boundary="${separador}"`,
+          "",
+          `--${separador}`,
+          ...texto,
+          `--${separador}`,
+          "Content-Type: application/json; charset=utf-8",
+          `Content-Disposition: attachment; filename="${m.anexo.nome}"`,
+          "Content-Transfer-Encoding: base64",
+          "",
+          ...corpoDe(m.anexo.corpo),
+          `--${separador}--`,
+        ]),
     "",
   ].join("\r\n");
 }
@@ -183,7 +207,7 @@ export function emailPelaCaixa(o: {
   readonly prazoMs?: number;
 }): CorreioDoCodigo {
   /** `null` se o servidor aceitou a mensagem. */
-  async function mandar(para: string, texto: string): Promise<MotivoDoEmail | null> {
+  async function mandar(para: string, mensagem: Mensagem): Promise<MotivoDoEmail | null> {
     if (!ENDERECO.test(para)) return "email_recusado";
     const corte = new AbortController();
     let ligacao: Duplex | null = null;
@@ -205,7 +229,7 @@ export function emailPelaCaixa(o: {
       if ((await dizer("DATA")) !== 354) return "email_recusado";
       // Daqui em diante, sem resposta, não se sabe se o servidor ficou com ela.
       entregue = true;
-      if ((await dizer(`${mensagemDoCodigo(o.caixa, para, texto, new Date())}.`)) !== 250) return "email_recusado";
+      if ((await dizer(`${mensagemDeEmail(o.caixa, para, mensagem, new Date())}.`)) !== 250) return "email_recusado";
       aberta.end("QUIT\r\n", () => void aberta.destroy());
       return null;
     } catch {
@@ -215,13 +239,16 @@ export function emailPelaCaixa(o: {
       if (ligacao?.writableEnded !== true) ligacao?.destroy();
     }
   }
+  async function ouFalhar(para: Email, mensagem: Mensagem): Promise<void> {
+    const motivo = await mandar(para.revelar(), mensagem);
+    if (motivo === null) return;
+    o.alerta(motivo);
+    throw new EmailNaoSaiuError(motivo);
+  }
   return {
-    async enviar(para, codigo, validadeMin) {
-      const motivo = await mandar(para.revelar(), textoDoCodigo(codigo.revelar(), validadeMin));
-      if (motivo === null) return;
-      o.alerta(motivo);
-      throw new EmailNaoSaiuError(motivo);
-    },
+    enviar: (para, codigo, validadeMin) =>
+      ouFalhar(para, { assunto: ASSUNTO, texto: textoDoCodigo(codigo.revelar(), validadeMin) }),
+    mandar: ouFalhar,
   };
 }
 
@@ -232,6 +259,13 @@ export class CorreioFalso implements CorreioDoCodigo {
   async enviar(para: Email, codigo: CodigoOtp): Promise<void> {
     this.enviados.push({ para, codigo });
     if (this.enviados.length > 100) this.enviados.shift();
+  }
+
+  readonly mensagens: { readonly para: Email; readonly mensagem: Mensagem }[] = [];
+
+  async mandar(para: Email, mensagem: Mensagem): Promise<void> {
+    this.mensagens.push({ para, mensagem });
+    if (this.mensagens.length > 100) this.mensagens.shift();
   }
 }
 
@@ -265,7 +299,9 @@ export async function correioDoCodigo(o: {
     return falso;
   }
   const verdadeiro = emailPelaCaixa({ caixa, senha, ligar: o.ligar ?? ligarAoCorreio(o.env), alerta: o.alerta });
+  const de = (para: Email): CorreioDoCodigo => (RESERVADO.test(para.revelar()) ? falso : verdadeiro);
   return {
-    enviar: (para, codigo, validadeMin) => (RESERVADO.test(para.revelar()) ? falso : verdadeiro).enviar(para, codigo, validadeMin),
+    enviar: (para, codigo, validadeMin) => de(para).enviar(para, codigo, validadeMin),
+    mandar: (para, mensagem) => de(para).mandar(para, mensagem),
   };
 }

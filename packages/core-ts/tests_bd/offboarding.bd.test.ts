@@ -27,7 +27,7 @@
  */
 
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 import type pg from "pg";
@@ -64,6 +64,15 @@ import {
   telefonesPeloCofre,
   type PoolDaIdentidade,
   type PortaDosTelefones,
+  canceladoEm,
+  certificadoDaSaida,
+  certificadoEntregue,
+  fecharOPainelSeTrocou,
+  certificadosPorEntregar,
+  estadoDaSaida,
+  INTERVALO_DA_ENTREGA_MS,
+  pacoteDaSaida,
+  pedirNovaExportacao,
 } from "../src/offboarding/index.ts";
 import { ContadoresEmMemoria, OtpPorSmsLocal, Telefone } from "../src/inscricao/index.ts";
 import type { ConjuntoSql } from "../src/revisao/sql.ts";
@@ -942,5 +951,152 @@ describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332
     );
     assert.equal(rows[0].n, 2, "reemitir não apaga a marca");
     await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: otp, email$/);
+  });
+});
+
+// ------------------------------------------- o que o dono vê e pede depois (KAM-098)
+
+describe("a saída vista pelo dono, contra a base (KAM-098)", () => {
+  const certificados: string[] = [];
+  const escrever = (tenant: string, fase: string, estado: string, resultado: object) =>
+    admin.query("UPDATE platform.offboarding_run SET estado = $3, resultado = $4 WHERE tenant_id = $1 AND fase = $2", [
+      tenant, fase, estado, JSON.stringify(resultado),
+    ]);
+  const auditados = async (tenant: string): Promise<number> =>
+    Number((await admin.query("SELECT count(*) AS n FROM platform.audit_log WHERE tenant_id = $1 AND entity = 'offboarding_exportacao'", [tenant])).rows[0]?.n);
+
+  it("um pedido cancelado não se reabre com as provas que já serviram, e reabre-se com outras", async () => {
+    const app = await ligar("app");
+    try {
+      const { tenant } = await tenantAtivo("off-reabrir");
+      const { provas, codigo, relogio } = provasNaBase(app);
+      relogio.agora = new Date();
+      const provar = async (): Promise<void> => {
+        await provas.emitirOtp(tenant, new Telefone("+244 999 000 617", [PEPPER_DAS_PROVAS]));
+        assert.equal(await provas.otpConfere(tenant, codigo()), true);
+        const { token } = await provas.emitirLigacao(tenant);
+        assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+      };
+      const marca = CONFERIDA_NO_PAINEL;
+      const conferidas = { otp: marca, tokenDoEmail: marca };
+      const abrir = async () =>
+        abrirPedido(
+          lote,
+          { tenantId: tenant, origem: "titular", ...conferidas, agora: new Date() },
+          provasConferidasNaBase(app, undefined, await canceladoEm(lote, tenant)),
+        );
+      await provar();
+      assert.equal(await canceladoEm(lote, tenant), null);
+      assert.equal((await abrir()).aberto, true);
+      await cancelarPedido(lote, { tenantId: tenant, canal: metaEspia().canal, agora: new Date() });
+      assert.ok((await canceladoEm(lote, tenant)) instanceof Date);
+      await assert.rejects(abrir(), ConfirmacaoIncompletaError);
+      relogio.agora = new Date(relogio.agora.getTime() + 61_000);
+      await provar();
+      assert.equal((await abrir()).aberto, true);
+    } finally {
+      await admin.query("DELETE FROM platform.offboarding_prova WHERE tenant_id = ANY($1::uuid[])", [meus]);
+      await app.end();
+    }
+  });
+
+  it("o estado segue o pedido: sem ele não há, até ao D7 cancela-se, e a loja do lado não aparece", async () => {
+    const { tenant } = await tenantAtivo("off-vista");
+    const { tenant: outra } = await tenantAtivo("off-vista-b");
+    assert.equal(await estadoDaSaida(lote, tenant, D0), null);
+    await pedidoVerificado(tenant);
+    await escrever(tenant, "pendentes", "em_curso", { encomendas: 2, reservas: 0, reembolsos: 1 });
+    const v = await estadoDaSaida(lote, tenant, dia(3));
+    assert.deepEqual([v?.origem, v?.d0, v?.canceladoAt, v?.cancelavelAte], ["titular", D0, null, dia(7)]);
+    assert.deepEqual(v?.fases.map((f) => f.fase), ["verificacao", "canal", "pendentes", "exportacao", "revogacao", "purga", "certificado"]);
+    assert.deepEqual(v?.porFechar, { encomendas: 2, reservas: 0, reembolsos: 1 });
+    assert.deepEqual(v?.dados, { estado: "por_fazer", geradoAt: null, podeRefazer: false });
+    assert.equal(v?.certificado, false);
+    assert.equal((await estadoDaSaida(lote, tenant, dia(7)))?.cancelavelAte, null);
+    assert.equal(await estadoDaSaida(lote, outra, dia(3)), null);
+  });
+
+  it("os dados: outra geração pede-se uma vez por hora e antes da purga, e o pacote de antes serve até lá", async () => {
+    const { tenant } = await tenantAtivo("off-dados");
+    await pedidoVerificado(tenant);
+    assert.equal(await pacoteDaSaida(lote, tenant), null);
+    await assert.rejects(pedirNovaExportacao(lote, tenant, dia(8)), PedidoError);
+    const chave = `t/${tenant}/dsar/2026/01/${randomUUID()}`;
+    await escrever(tenant, "exportacao", "concluida", { chave, gerado_at: dia(8).toISOString() });
+    const cedo = new Date(dia(8).getTime() + 59 * 60_000);
+    assert.equal((await estadoDaSaida(lote, tenant, cedo))?.dados.podeRefazer, false);
+    await assert.rejects(pedirNovaExportacao(lote, tenant, cedo), PedidoError);
+    assert.equal((await estadoDaSaida(lote, tenant, dia(9)))?.dados.podeRefazer, true);
+    await assert.rejects(pedirNovaExportacao(lote, tenant, dia(29)), PedidoError, "a 24 horas da purga já não");
+    await pedirNovaExportacao(lote, tenant, dia(9));
+    assert.equal((await fases(tenant)).exportacao?.estado, "pendente");
+    assert.deepEqual((await estadoDaSaida(lote, tenant, dia(9)))?.dados, { estado: "a_refazer", geradoAt: dia(8), podeRefazer: false });
+    const antes = await auditados(tenant);
+    assert.equal(await pacoteDaSaida(lote, tenant), chave);
+    assert.equal(await auditados(tenant), antes + 1, "levar os dados fica na auditoria");
+    // Parada por uma disputa, a purga ainda não apagou nada. A correr, já não há o que levar.
+    await escrever(tenant, "purga", "suspensa_disputa", {});
+    assert.equal(await pacoteDaSaida(lote, tenant), chave);
+    await escrever(tenant, "purga", "suspensa_disputa", { apagou: true });
+    assert.equal(await pacoteDaSaida(lote, tenant), null, "parou a meio: o pacote pode já não estar lá");
+    await escrever(tenant, "purga", "em_curso", {});
+    assert.equal(await pacoteDaSaida(lote, tenant), null);
+    assert.equal((await estadoDaSaida(lote, tenant, dia(30)))?.dados.estado, "fechados");
+  });
+
+  it("com a entrega, o painel fecha-se só na loja que mudou de dono: o número de antes não volta a entrar", async () => {
+    const app = await ligar("app");
+    const contactos: string[] = [];
+    try {
+      const { tenant: trocou } = await tenantAtivo("off-trocou");
+      const { tenant: pediu } = await tenantAtivo("off-pediu");
+      const { tenant: igual } = await tenantAtivo("off-igual");
+      const contacto = async (t: string): Promise<string> => {
+        const id = String((await admin.query("INSERT INTO platform.contacts (tenant_id) VALUES ($1) RETURNING contact_id::text", [t])).rows[0]?.["contact_id"]);
+        contactos.push(id);
+        return id;
+      };
+      for (const [t, estado] of [[trocou, "feita"], [pediu, "cancelada"]] as const) {
+        await admin.query(
+          `INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at, telefone_enc)
+           VALUES ($1, $2, $3, true, now(), $4, $5, now(), '\\x01')`,
+          [t, `troca:${randomUUID()}`, randomBytes(32).toString("hex"), estado, await contacto(t)],
+        );
+      }
+      for (const t of [trocou, pediu, igual, trocou]) await fecharOPainelSeTrocou(app, t);
+      const { rows } = await admin.query("SELECT tenant_id::text AS t, ate FROM platform.painel_revogacao WHERE tenant_id = ANY($1::uuid[])", [[trocou, pediu, igual]]);
+      assert.deepEqual(rows.map((r) => r["t"]), [trocou]);
+      assert.ok(Number(rows[0]?.["ate"]) > dia(365_000).getTime() / 1000);
+    } finally {
+      await admin.query("DELETE FROM platform.painel_revogacao WHERE tenant_id = ANY($1::uuid[])", [meus]);
+      await admin.query("DELETE FROM platform.owner_phone_changes WHERE tenant_id = ANY($1::uuid[])", [meus]);
+      await admin.query("DELETE FROM platform.contacts WHERE contact_id = ANY($1::uuid[])", [contactos]);
+      await app.end();
+    }
+  });
+
+  it("o certificado: reserva-se uma vez de cada vez, volta a tentar-se horas depois, e a primeira entrega é a que fica", async () => {
+    const documento = { versao: "1.3.0", tabelas: [] };
+    for (const r of ["off-cert-a", "off-cert-b", "off-cert-c"]) {
+      const { tenant } = await tenantAtivo(r);
+      await pedidoVerificado(tenant);
+      certificados.push(tenant);
+    }
+    const [a, b, semDocumento] = certificados as [string, string, string];
+    for (const t of [a, b]) await escrever(t, "certificado", "em_curso", { documento });
+    await escrever(semDocumento, "certificado", "em_curso", {});
+    const nossos = async (agora: Date): Promise<string[]> =>
+      (await certificadosPorEntregar(lote, agora)).map((c) => (assert.deepEqual(c.documento, documento), c.tenantId)).filter((t) => certificados.includes(t)).sort();
+    assert.deepEqual(await nossos(dia(31)), [a, b].sort());
+    assert.deepEqual(await nossos(dia(31)), [], "reservados: outra volta não os manda");
+    await certificadoEntregue(lote, a, "email", dia(31));
+    await certificadoEntregue(lote, a, "painel", dia(32));
+    await certificadoEntregue(lote, semDocumento, "painel", dia(32));
+    assert.deepEqual((await fases(a)).certificado?.resultado.entrega, { canal: "email", at: dia(31).toISOString() });
+    assert.equal((await fases(semDocumento)).certificado?.resultado.entrega, undefined, "sem documento não há o que entregar");
+    assert.deepEqual(await nossos(new Date(dia(31).getTime() + INTERVALO_DA_ENTREGA_MS)), [b]);
+    assert.deepEqual(await certificadoDaSaida(lote, a), documento);
+    assert.equal(await certificadoDaSaida(lote, semDocumento), null);
+    assert.equal((await estadoDaSaida(lote, a, dia(32)))?.certificado, true);
   });
 });

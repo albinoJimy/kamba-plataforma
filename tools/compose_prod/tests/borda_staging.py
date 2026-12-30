@@ -272,9 +272,6 @@ def rotas_de(pasta: Path) -> set[str]:
 DO_GUIA = ("/ligar", "/api/es/estado", "/api/es/preflight", "/api/es/iniciar", "/api/es/cancelar", "/api/es/concluir",
            "/api/es/pagamento", "/api/es/retoma", "/api/lista/posicao", "/api/lista/convite", "/api/lista/recusar",
            "/api/lista/desistir")
-#: KAM-332: o pedido de encerramento do titular. Sem fornecedor de e-mail, a ligacao nao sai e
-#: o primeiro passo responde 503; a borda leva as duas quando o criterio 1 fechar (KAM-115).
-_ENCERRAMENTO = "o pedido do titular espera o fornecedor de e-mail (KAM-332, criterio 1); quem o ligar poe-no na borda"
 
 #: O que um servico serve e a borda **nao** encaminha, e porque. Fechada: uma rota
 #: nova sem linha na borda nem aqui avermelha, e uma linha daqui sem rota tambem.
@@ -288,7 +285,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         "/metrics": "so para o Prometheus, na rede `app`",
         "/alerta": "do `alertas-sms`: so o Alertmanager o chama, na rede `ops` (KAM-527)",
         "/interno/aviso-do-registo": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-531)",
-        **dict.fromkeys(("/painel/encerramento", "/painel/encerramento/provas"), _ENCERRAMENTO),
+        "/interno/certificado-da-saida": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-098)",
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",

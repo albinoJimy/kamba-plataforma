@@ -42,10 +42,11 @@ import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca"
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
-import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
+import { saidaDaLojaLigada, type PortaDosTelefones, type ResultadoDoCicloDoOffboarding } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
 import { SERVICE } from "./meta.ts";
+import { TECTO_DO_PACOTE_MS } from "./saida/contrato.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE, servirRotaInterna } from "./lote/interno.ts";
 import {
   arrancar,
@@ -75,6 +76,7 @@ import {
 import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { copiaLigada } from "./copia/contrato.ts";
+import { certificadoPeloWeb, entregarCertificados, VARIAVEL_DO_WEB } from "./lote/saida.ts";
 import { copiaDosDados } from "./lote/copia_dos_dados.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
@@ -204,6 +206,10 @@ async function principal(): Promise<void> {
         cofre: cofreDosTokens,
         ...(telefones === null ? {} : { telefones }),
       }),
+      // KAM-098: o pacote dos dados de quem encerra a loja. Só com a flag, como a página.
+      ...(saidaDaLojaLigada(process.env)
+        ? { armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env, tempoLimiteMs: TECTO_DO_PACOTE_MS }) }
+        : {}),
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
@@ -282,10 +288,18 @@ async function principal(): Promise<void> {
       falhouAConfianca,
     );
     // KAM-210: as fases do off-boarding deste lado, e as métricas das sete.
-    const pararOffboarding = processo.cicloDoOffboarding.agendar(config.intervaloDoOffboardingMs, (r) =>
-      registarVoltaDoOffboarding(log, r),
-    );
-    void processo.cicloDoOffboarding.correr().then((r) => registarVoltaDoOffboarding(log, r));
+    // KAM-098: a seguir a cada volta, os certificados por mandar. Só com a flag e o endereço de quem tem a caixa.
+    const web = (process.env[VARIAVEL_DO_WEB] ?? "").trim();
+    const certificados =
+      saidaDaLojaLigada(process.env) && web !== "" && credencialDoGuia !== null
+        ? { lote, app: app as never, mandar: certificadoPeloWeb({ base: web, credencial: credencialDoGuia }), log }
+        : null;
+    const depoisDoOffboarding = (r: ResultadoDoCicloDoOffboarding): void => {
+      registarVoltaDoOffboarding(log, r);
+      if (certificados !== null) void entregarCertificados(certificados);
+    };
+    const pararOffboarding = processo.cicloDoOffboarding.agendar(config.intervaloDoOffboardingMs, depoisDoOffboarding);
+    void processo.cicloDoOffboarding.correr().then(depoisDoOffboarding);
     // KAM-202: a activação dos casos — o catálogo mínimo, o teste e o `activar` —,
     // ao ritmo do ciclo da fila, que é o da janela do teste.
     const pararActivacao = processo.cicloDaActivacao.agendar(config.intervaloMs, (r) =>

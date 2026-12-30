@@ -70,6 +70,7 @@ describe("o email de entrada contra a base", () => {
           await aoMandar();
           enviados.push({ para: para.revelar(), codigo: codigo.revelar() });
         },
+        mandar: async (para, mensagem) => void enviados.push({ para: para.revelar(), codigo: mensagem.assunto }),
       },
     });
   });
@@ -181,11 +182,25 @@ describe("o email de entrada contra a base", () => {
     assert.equal(await contacto.podePedir(loja, telefone), false, "ainda não passou o minuto");
   });
 
+  it("uma mensagem de quem encerra a loja (KAM-098) só vai a um email provado, e do dono de agora", async () => {
+    const mensagem = { assunto: "A sua loja foi encerrada", texto: "Guarde-o." };
+    assert.equal(await contacto.mandar(loja, mensagem), "sem_email");
+    assert.deepEqual(await contacto.pedir(loja, telefone, new Email(EMAIL)), { enviado: true });
+    assert.equal(await contacto.mandar(loja, mensagem), "sem_email", "por provar");
+    assert.equal(await contacto.confirmar(loja, ultimo(), SESSAO), "acertou");
+    assert.equal(await contacto.mandar(outra, mensagem), "sem_email");
+    assert.equal(await contacto.mandar(loja, mensagem), "enviado");
+    assert.deepEqual(enviados.at(-1), { para: EMAIL, codigo: mensagem.assunto });
+    mais(61_000);
+    await troca(agora);
+    assert.equal(await contacto.mandar(loja, mensagem), "sem_email", "o dono mudou de número");
+  });
+
   it("um email retirado enquanto se confere o código já não abre a porta", async () => {
     await provar();
     await contacto.mandarEntrada(loja, telefone);
     const comAtaque = new EmailDoDono({
-      cifra, contadores, pepper: PEPPER, relogio: () => agora, correio: { enviar: async () => {} },
+      cifra, contadores, pepper: PEPPER, relogio: () => agora, correio: { enviar: async () => {}, mandar: async () => {} },
       app: {
         connect: async () => {
           // O código já se gastou: é entre isso e a última leitura.

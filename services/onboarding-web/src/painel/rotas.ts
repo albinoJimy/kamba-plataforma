@@ -53,6 +53,8 @@
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  *     GET   /painel/email           o email por onde o dono recebe o código de entrada
  *                                   (KAM-580); 404 com a flag desligada. Ver `./email_de_entrada.ts`
+ *     GET   /painel/encerramento    encerrar a loja, e o que vem depois (KAM-098); 404 com
+ *                                   a flag desligada. Ver `./encerramento.ts`
  */
 
 import { Hono } from "hono";
@@ -82,6 +84,7 @@ import { rotasDaEntrada } from "./rotas_entrada.ts";
 import { rotasDaLoja } from "./rotas_loja.ts";
 import { rotasDosProdutos } from "./rotas_produtos.ts";
 import { rotasDoSocial } from "./rotas_social.ts";
+import { rotasDaSaidaDaLoja } from "./encerramento.ts";
 import { rotasDaSegundaPessoa } from "./segunda_pessoa.ts";
 import { rotasDasZonas } from "./zonas.ts";
 
@@ -118,6 +121,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDaSegundaPessoa(app, contexto);
   rotasDosAvisosPorSms(app, contexto);
   rotasDoEmailDeEntrada(app, contexto);
+  rotasDaSaidaDaLoja(app, contexto);
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
   rotasDaGestao(app, contexto);

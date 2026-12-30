@@ -3802,6 +3802,14 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
+  // KAM-098: a pagina de encerrar a loja, e o que o dono la pede depois.
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
   // KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -4569,6 +4577,25 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-098: o lote de duplo regista a loja de cada pergunta e de cada pedido.
+    const daLoja = async <T>(t: string, valor: T): Promise<T> => (tenantsDosAvisosPorSms.push(t), valor);
+    const saidaDaLoja = {
+      contadores: { anotar: async () => 1 },
+      credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
+      contacto: {
+        estado: (t: string) => daLoja(t, { estado: "provado", emailMascarado: t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario }),
+        mandar: (t: string) => daLoja(t, "enviado"),
+      },
+      saida: {
+        estado: (t: string) => daLoja(t, null),
+        cancelar: (t: string) => daLoja(t, undefined),
+        gerar: (t: string) => daLoja(t, undefined),
+        pacote: (t: string) => daLoja(t, new Blob([t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario]).stream()),
+        certificado: (t: string) => daLoja(t, { nota: t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario }),
+        entregue: (t: string) => daLoja(t, undefined),
+      },
+    };
+
     // KAM-402: os duplos registam o tenant. O ficheiro so existe na loja e na encomenda de A.
     const FICHEIRO_DO_PAINEL = "0000000a-0000-4000-8000-0000000000f2";
     const tenantsDaTransferencia: string[] = [];
@@ -4641,6 +4668,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       emailDeEntrada,
+      saida: saidaDaLoja,
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -5139,6 +5167,38 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
               };
         await empurrar(item, metodo, c, init, (resposta) => {
           const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone];
+          const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
+    }
+
+    // ---- KAM-098: encerrar a loja, com o mesmo ataque: o que se le, se cancela e se descarrega e da sessao.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/encerramento", null],
+      ["POST", "/painel/encerramento/cancelar", {}],
+      ["POST", "/painel/encerramento/gerar", {}],
+      ["POST", "/painel/encerramento/codigo", {}],
+      ["POST", "/painel/encerramento/dados", { codigo: "424242" }],
+      ["GET", "/painel/encerramento/certificado", null],
+      ["POST", "/painel/encerramento/certificado", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        casosDoTelefone.length = 0;
+        tenantsDoEncerramento.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone, ...tenantsDoEncerramento];
           const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });
@@ -6049,6 +6109,14 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
+  // KAM-098: o que o painel pede ao lote depois do encerramento, e o certificado que o lote pede ao painel que mande.
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/estado",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/cancelar",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/gerar",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/pacote",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/certificado",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/entregue",
+  "rota:onboarding-web:saida/rotas:rotasDoCertificado:POST:/interno/certificado-da-saida",
 ] as const;
 
 /**
@@ -6079,8 +6147,10 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
   };
 
   let interno: Record<string, unknown>;
+  let doCertificado: Record<string, unknown>;
   try {
     interno = await importarDoRepo("services/onboarding-web/src/lote/interno.ts");
+    doCertificado = await importarDoRepo("services/onboarding-web/src/saida/rotas.ts");
   } catch (erro) {
     falhar(`nao se conseguiu importar a rota interna do lote: ${razao(erro)}`);
     return;
@@ -6123,18 +6193,32 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         ultimo: async (nif: string[]) => (abertos.push(...nif), null),
         abrir: async (chave: string) => (abertos.push(chave), { tipo: "nif", paginas: [] }),
       },
+      saida: {
+        estado: async (t: string) => (abertos.push(t), null),
+        cancelar: async (t: string) => void abertos.push(t),
+        gerar: async (t: string) => void abertos.push(t),
+        pacote: async (t: string) => (abertos.push(t), new Blob(["zip"]).stream()),
+        certificado: async (t: string) => (abertos.push(t), {}),
+        entregue: async (t: string) => void abertos.push(t),
+      },
       credencial: CREDENCIAL_DO_GUIA_INTERNO,
+    });
+    // KAM-098: a unica do grupo que e do servidor das paginas, e nao do lote.
+    const appDasPaginas = (doCertificado["rotasDoCertificado"] as (o: unknown) => AppHono)({
+      contacto: { mandar: async (t: string) => (abertos.push(t), "enviado") },
+      credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
     });
     const errada = "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length);
     /** O corpo e os cabecalhos de um pedido certo de cada operacao, para o tenant ou o registo dado. */
     const pedidoDe = (id: string): { headers: Record<string, string>; corpo: Record<string, unknown> } => ({
       headers: { "content-type": "application/json", "x-kamba-registo": id, "x-kamba-documento": "nif" },
-      corpo: { tenant_id: id, order_id: id, asset_id: id, nif: ["0".repeat(64)], chave: "A".repeat(43) },
+      corpo: { tenant_id: id, order_id: id, asset_id: id, nif: ["0".repeat(64)], chave: "A".repeat(43), canal: "painel", documento: {} },
     });
     for (const item of ITENS_DO_ENCERRAMENTO_INTERNO) {
+      const alvo = item.includes(":saida/rotas:") ? appDasPaginas : app;
       const caminho = item.split(":").slice(5).join(":");
       const [deA, deB] = [pedidoDe(tenantA), pedidoDe(tenantB)];
-      const sonda = await app.request(caminho, {
+      const sonda = await alvo.request(caminho, {
         method: "POST",
         headers: { ...deA.headers, "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
         body: JSON.stringify(deA.corpo),
@@ -6149,7 +6233,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
       const entradas: EntradaDeRota[] = [];
       for (const ataque of ataques) {
         entradas.push(
-          await medir(item, "POST", caminho, app, {
+          await medir(item, "POST", caminho, alvo, {
             method: "POST",
             headers: ataque.headers,
             body: JSON.stringify({ ...deB.corpo, motivo: canario }),

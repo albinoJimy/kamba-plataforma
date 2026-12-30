@@ -12,13 +12,14 @@
  * POST /interno/guia/revisao    abre o caso es_falhado na fila de revisão
  * POST /interno/encerramento/abrir
  *                               o pedido de encerramento do titular (KAM-332)
+ * POST /interno/encerramento/*  o que o dono vê e pede depois de encerrar (KAM-098, `saida.ts`)
  * POST /interno/comprovativo/ler
  *                               o ficheiro que um cliente mandou, para o painel (KAM-402)
  * POST /interno/copia/ler      a cópia dos dados que um cliente pediu, pela chave do endereço (KAM-576)
  * POST /interno/documentos/*    os documentos de uma loja nova (KAM-531, `documentos/rotas.ts`)
  * ```
  *
- * **A do encerramento lê o `tenant_id` do corpo**, e é a única: o pedido é do
+ * **A `abrir` do encerramento lê o `tenant_id` do corpo**: o pedido é do
  * tenant, e não de um caso. Não confia nele às cegas: abre com o
  * `provasConferidasNaBase`, que só diz sim se as duas provas **desse** tenant têm
  * a marca de acerto há minutos (KAM-339). Com a credencial e sem as provas, nada
@@ -91,6 +92,8 @@ import type { LerComprovativo } from "./comprovativo.ts";
 import type { LerCopia } from "../copia/contrato.ts";
 import { rotasDosDocumentos } from "./documentos/rotas.ts";
 import type { DocumentosDoRegisto } from "./documentos/servico.ts";
+import { rotasDaSaida } from "./saida.ts";
+import type { Saida } from "../saida/contrato.ts";
 
 /** O cabeçalho da credencial. O nome é o da API interna do COM. */
 export const CABECALHO_DO_LOTE = "x-kamba-interno";
@@ -143,6 +146,8 @@ export interface OpcoesDaRotaInterna {
   readonly credencial: string;
   /** O pedido de encerramento (KAM-332). Sem ele, a operação responde 503. */
   readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
+  /** O que o dono vê e pede depois de encerrar (KAM-098). Sem ela, as operações respondem 503. */
+  readonly saida?: Saida;
   /** O ficheiro de um cliente (KAM-402). Sem a flag não há, e a operação responde 503. */
   readonly comprovativo?: LerComprovativo;
   /** A cópia dos dados de um cliente (KAM-576). Sem a flag não há, e a operação responde 503. */
@@ -153,7 +158,7 @@ export interface OpcoesDaRotaInterna {
 }
 
 /** A credencial apresentada é a nossa? Em tempo constante; o comprimento sai cedo, e só ele. */
-function credencialValida(apresentada: string | undefined, nossa: string): boolean {
+export function credencialValida(apresentada: string | undefined, nossa: string): boolean {
   if (typeof apresentada !== "string" || apresentada.length === 0 || nossa.length === 0) return false;
   const a = Buffer.from(apresentada, "utf8");
   const b = Buffer.from(nossa, "utf8");
@@ -226,6 +231,7 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
   });
 
   app.route("/", rotasDosDocumentos(o.documentos ?? null));
+  app.route("/", rotasDaSaida(o.saida ?? null));
 
   app.post("/interno/guia/reservar", async (c) => {
     const id = casoDe(await corpoDe(c.req.raw));
