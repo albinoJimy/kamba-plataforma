@@ -5,6 +5,7 @@
     python db/auditoria.py verificar --tenant <uuid>
     python db/auditoria.py breakglass --actor <SHA256:...> --por <quem> --motivo <caso>   # as sessoes de uma chave
     python db/auditoria.py ler --papel audit --tenant <uuid> --por <quem> --motivo <caso>  # as linhas de uma loja
+    python db/auditoria.py esperar            # nao le nada: o Pod onde uma pessoa corre o `ler`
 
 **Uma pessoa que le deixa registo antes de ler** (KAM-601, criterio 9 do
 KAM-012): `ler`, `breakglass` e o `verificar --papel audit` pedem `--por` e
@@ -71,7 +72,9 @@ import hashlib
 import json
 import os
 import re
+import signal
 import sys
+import time
 from pathlib import Path
 
 import ligacao
@@ -429,11 +432,24 @@ def sessoes_de_breakglass(cursor, actor: str) -> list[tuple]:
     ]
 
 
+def esperar(segundos: float = 3600) -> int:
+    """Mantem de pe o Pod da `leitura-da-auditoria`, sem abrir ligacao nenhuma.
+
+    Uma pessoa corre la o `ler` por `kubectl exec`: o que ele escreve vai so para o terminal dela. Se fosse o proprio
+    Pod a ler, as linhas da loja ficavam nos registos do no. O prazo do Job acaba com ele antes desta espera.
+    """
+    # O primeiro processo de um contentor ignora o SIGTERM sem um tratador, e apagar o Job esperava meio minuto.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    print("auditoria: a espera de quem le")
+    time.sleep(segundos)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(
         prog="auditoria", description=__doc__.split("\n")[0]
     )
-    analisador.add_argument("accao", choices=("verificar", "ancorar", "breakglass", "ler"))
+    analisador.add_argument("accao", choices=("verificar", "ancorar", "breakglass", "ler", "esperar"))
     analisador.add_argument("--tenant", default=None, help="so esta cadeia")
     analisador.add_argument(
         "--ancora", default=None,
@@ -453,6 +469,8 @@ def main(argv: list[str] | None = None) -> int:
     analisador.add_argument("--por", default=None, help="quem le: o codigo da pessoa ou a impressao da chave")
     analisador.add_argument("--motivo", default=None, help="porque le: o numero do caso ou do incidente, sem espacos")
     argumentos = analisador.parse_args(argv)
+    if argumentos.accao == "esperar":
+        return esperar()
     argumentos.papel = argumentos.papel or os.environ.get("KAMBA_AUDIT_PAPEL", "batch")
     if argumentos.accao == "breakglass" or argumentos.papel == "audit":
         # Antes de ligar: sem nome e motivo nao se chega a abrir ligacao nenhuma.
