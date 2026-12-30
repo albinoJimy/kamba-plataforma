@@ -102,6 +102,8 @@ export const SQL_TRANCAR_CARRINHO = `
  */
 export const SQL_POR_LEMBRAR = `
   SELECT c.estado = 'aberto' AND c.expira_at > now() AND NOT ${ENCOMENDOU_DEPOIS} AS aberto,
+         EXISTS (SELECT 1 FROM platform.subscriptions b
+                  WHERE b.tenant_id = c.tenant_id AND b.assistente_parado_em IS NOT NULL) AS parado,
          EXISTS (SELECT 1 FROM platform.consent_actual a
                   WHERE a.tenant_id = c.tenant_id AND a.contact_id = c.contact_id
                     AND a.purpose = 'marketing' AND NOT a.accepted) AS parou,

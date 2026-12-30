@@ -12,6 +12,8 @@ from ...encomenda_expirada import EXPIRADA
 from ...pagamento_por_concluir import TEXTOS_EM_CURSO, TEXTOS_NA_CONSULTA
 from ...saida import (
     BAIRRO_OUTRO,
+    MORADA_CERTA,
+    MORADA_OUTRA,
     MODO_DE_ENTREGA,
     MODO_DE_LEVANTAMENTO,
     PREFIXO_DE_ABRIR,
@@ -69,6 +71,7 @@ from .entrega import (
     BAIRROS_NA_LISTA,
     MODALIDADE,
     POR_GUARDAR,
+    A_CONFIRMAR,
     REFERENCIA,
     ZONA,
     ZONAS_POR_PAGINA,
@@ -575,6 +578,8 @@ def _o_que_falta_da_entrega(
         ]
     if falta == REFERENCIA:
         return [texto("referencia")]
+    if falta == A_CONFIRMAR:
+        return [texto("e_esta_a_morada"), perguntar("morada_certa", ids=(MORADA_CERTA, MORADA_OUTRA))]
     # A frase manda tocar em «Ver o carrinho», que torna a tentar.
     ids = (f"{PREFIXO_DE_ABRIR}{carrinho['cart_id']}",)
     return [texto("por_ler"), perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,))]

@@ -119,6 +119,26 @@ class TestUma(Cancelar):
         self.assertIsNone(final["cancelamento_pedido"])
         self.assertEqual(self.modelo, [])
 
+    def test_so_o_cancelado_deixa_de_esperar_pelo_pagamento(self) -> None:
+        """KAM-597. Uma fotografia a seguir ao «não» ainda ouve que nao confirma o pagamento."""
+        for resposta, estagio in (("não", "awaiting_payment"), ("sim", "done")):
+            with self.subTest(resposta):
+                self.setUp()
+                self.confirmar()
+                self.assertEqual(self.conversa.turno("cancelar")["stage"], "awaiting_payment")
+                self.assertEqual(self.conversa.turno(resposta)["stage"], estagio)
+
+    def test_cancelar_um_nao_esquece_o_outro_por_pagar(self) -> None:
+        self.com.registar("BBBB3333")
+        self.confirmar()
+        final = self.conversa.turno(botao="desistir:sim:BBBB3333")
+        self.assertEqual((self.com.canceladas, final["stage"]), (["BBBB3333"], "awaiting_payment"))
+
+    def test_um_pedido_que_ja_acabou_deixa_de_se_esperar(self) -> None:
+        self.confirmar()
+        self.com.registadas.clear()
+        self.assertEqual(self.conversa.turno("cancelar")["stage"], "browsing")
+
     def test_por_aceitar_nao_fala_de_artigos_guardados(self) -> None:
         """KAM-586: a reserva so nasce quando a loja aceita."""
         self.com.registar(B, aprovacaoAte="2030-01-01T10:00:00Z")

@@ -125,8 +125,12 @@ def _ctx(**extra: object) -> ContextoDeMinimizacao:
 
 
 def _ctx_com_nif(**extra: object) -> ContextoDeMinimizacao:
-    """O contexto com o padrao de NIF **de ensaio**. Ver a nota no corpus."""
-    return _ctx(padrao_de_nif=corpus.PADRAO_DE_NIF_DE_ENSAIO, **extra)
+    """O contexto com o NIF **como corre na conversa**: o padrao de omissao.
+
+    Ate ao KAM-600 media-se com um padrao de ensaio, mais largo do que o que
+    protege a conversa: o recall publicado nao era o do produto.
+    """
+    return _ctx(**extra)
 
 
 # ------------------------------------------------------------- criterio 1
@@ -372,11 +376,12 @@ class TestArquitectura(unittest.TestCase):
 class TestTokens(unittest.TestCase):
     """As formas de cada identificador, e os tokens que saem (criterio 2)."""
 
-    def test_os_seis_tipos_sao_os_do_criterio(self) -> None:
+    def test_os_tipos_sao_os_do_criterio_e_os_do_kam_600(self) -> None:
         self.assertEqual(
-            set(TIPOS), {TELEFONE, BSUID, EMAIL, NIF, MORADA, PESSOA}
+            set(TIPOS),
+            {TELEFONE, BSUID, EMAIL, NIF, MORADA, PESSOA, "DOCUMENTO", "CONTA", "NASCIMENTO", "REDE"},
         )
-        self.assertEqual(len(TIPOS), 6)
+        self.assertEqual(len(TIPOS), 10)
         self.assertEqual(set(TIPOS_DE_FORMA) | set(TIPOS_DE_DICIONARIO), set(TIPOS))
 
     def test_cada_tipo_casa_a_gramatica_de_etiqueta_em_minusculas(self) -> None:
@@ -533,7 +538,7 @@ class TestCorpusDePii(unittest.TestCase):
         nomes = [caso.nome for caso in corpus.COM_PII]
         self.assertEqual(len(nomes), len(set(nomes)))
 
-    def test_os_seis_tipos_estao_no_corpus(self) -> None:
+    def test_os_tipos_estao_todos_no_corpus(self) -> None:
         """Um tipo sem casos dava um recall ausente que ninguem notava."""
         self.assertEqual(set(self.esperados), set(TIPOS))
 
@@ -605,8 +610,8 @@ class TestCorpusDePii(unittest.TestCase):
                     "nota": (
                         "Corpus sintetico PT-AO, 0 dados reais. Os limiares sao "
                         "propostas a calibrar no Piloto (KAM-109). O NIF e medido "
-                        "com um padrao de ensaio, nao com canon: o docs/tecnica/08 "
-                        "nao define o formato e o bloco manda nao o inventar."
+                        "com o padrao que corre na conversa (KAM-600), INDICIO ate "
+                        "haver fonte da AGT."
                     ),
                     "casos": len(corpus.COM_PII),
                     "limiares_propostos": {

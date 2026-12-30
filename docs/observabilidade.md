@@ -138,6 +138,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara no **esgotamento**, não aos 80%; aos 80% do tecto mensal dispara o `orcamento_do_modelo_perto` (KAM-571) |
 | `degradacao_acima_do_limiar` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 | `disjuntor_do_llm_aberto` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
+| `tool_com_dados_de_outro`, `resposta_com_fuga_travada` | P2 | **não** (KAM-600) | RB-K10 | Uma tentativa **travada**. Contam desde a primeira amostra, porque o contador nasce a 1. Os limiares são *proposta* |
 
 **Três das que vêm do §9.2 medem um predicado mais fraco** do que ele escreve, e está dito na anotação `limite` de cada uma. Não se marca uma caixa com prova que não é a pedida, e uma regra que diga «p95» sobre um *gauge* do último valor seria exactamente isso — o AGR não tem histogramas, por decisão do ADR-018 escrita no próprio `metricas.py`.
 
@@ -349,3 +350,5 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.53 | Dezembro 2026 | **KAM-576**: o `onboarding-lote` serve as cinco `apagamento_*`, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.54 | Dezembro 2026 | **KAM-582**: o `onboarding-lote` serve a `base_particao_existe{tabela,mes}` e a `base_particao_omissao_bytes{tabela}`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-592**: o §4.1 diz que o `alertas-sms` corre em `prod`, com o envio desligado, e que o `primario-p1` o chama nos dois ambientes. | Equipa KAMBÁ (redigido por agente) |
+| 1.56 | Dezembro 2026 | **KAM-600**: dois alertas de segurança do AGR no §3, com o RB-K10. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.57 | Dezembro 2026 | **KAM-534**: o `onboarding-lote` serve o `dunning_step_total{passo}` e os cinco `mensalidade_*`, só com a `KAMBA_MENSALIDADE` ligada, com cinco regras em ficheiro próprio. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

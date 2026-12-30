@@ -70,6 +70,9 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-576](tickets/KAM-576.md) | Quando um cliente pede para apagar os dados, eles apagam-se em todos os sítios e o pedido fecha | feature | L | P1 | KAM-008, KAM-070, KAM-071, KAM-564 |
 | [KAM-577](tickets/KAM-577.md) | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | KAM-010, KAM-072 |
 | [KAM-588](tickets/KAM-588.md) | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | — |
+| [KAM-600](tickets/KAM-600.md) | O que o cliente conta de si e os dados pessoais dele chegam menos ao modelo, e duas tentativas de fuga dão alerta | fix | M | P1 | KAM-028, KAM-033, KAM-073, KAM-112 |
+| [KAM-601](tickets/KAM-601.md) | Quem lê o registo de auditoria deixa registo, e o isolamento entre lojas mede-se nos ficheiros, nas conversas e no número | feature | M | P1 | KAM-012, KAM-066 |
+| [KAM-602](tickets/KAM-602.md) | Um erro da base diz sempre o seu código no registo | fix | S | P2 | — |
 
 ---
 
@@ -204,7 +207,7 @@ Entrega: documentos + lint da matriz em CI. PR com o template (§7).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-004, KAM-028 |
-| Bloqueia | KAM-074 |
+| Bloqueia | KAM-074, KAM-601 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1–§3.8, §14), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §2.2, §2.9), `specs/01_Engineering_Standards_e_Handoff.md` (§4 gate 6), ADR-015 |
 
@@ -237,8 +240,10 @@ cd tools && python -m unittest discover -s isolamento/tests -t .
 ```
 
 As três saíram **verdes** na execução registada abaixo. **Cinco das nove
-caixas ficam marcadas e quatro ficam vazias** (CA-1, CA-3, CA-8 e CA-9), e
-a secção «o que não se cumpre» tem um parágrafo por cada uma das quatro.
+caixas ficam marcadas e quatro ficam vazias** (CA-1, CA-3, CA-8 e CA-9). O
+KAM-601 mediu o que faltava à CA-1 e à CA-3, com a prova em
+[`../docs/evidencia/KAM-601.md`](../docs/evidencia/KAM-601.md), e as duas ficam
+vazias pela letra. A secção «o que não se cumpre» tem um parágrafo por cada uma.
 
 > **O CA-6 fechou durante o ticket, e não por obra deste PR.** Ele esteve
 > **não satisfeito** com um achado medido — a `SQL_COTACAO_VALIDA` não
@@ -255,7 +260,7 @@ a secção «o que não se cumpre» tem um parágrafo por cada uma das quatro.
 
 | CA | Resultado | O que se mediu, e com que comando |
 |---|---|---|
-| CA-1 | **parcial** | `make isolamento-a-seco` + a suite: A e B com canário em **cada** tabela com `tenant_id` já existia (KAM-004, 45 receitas em `db/tests_isolamento/sementes.py`, e a suite recusa arrancar se uma tabela não tiver receita). Este ticket acrescenta **X e Y, ambos em A**, com canário próprio em `orders_mirror`, `price_quotes` e `consent_event` (`tools/isolamento/semente.py`). **Os canários de *storage* e por conversa não existem** — ver «o que não se cumpre» |
+| CA-1 | **parcial, pela letra** | O KAM-601 pôs um canário por ficheiro nas oito classes, nas duas guardas (`X-08/ficheiros` e `X-08/ficheiros-python`), e uma conversa e uma mensagem por contacto (`tools/isolamento/semente.py`, medidas pelo `C-01/base`). Os ficheiros cria-os o caso, em memória, e não o *seed*. O texto da medição de 2026-11-04 fica: `make isolamento-a-seco` + a suite: A e B com canário em **cada** tabela com `tenant_id` já existia (KAM-004, 45 receitas em `db/tests_isolamento/sementes.py`, e a suite recusa arrancar se uma tabela não tiver receita). Este ticket acrescenta **X e Y, ambos em A**, com canário próprio em `orders_mirror`, `price_quotes` e `consent_event` (`tools/isolamento/semente.py`). **Os canários de *storage* e por conversa não existiam** nesta data |
 | CA-2 | **verde** | `make isolamento-a-seco`: **54 itens** enumerados — 31 rotas (26 Hono + 5 Starlette), 11 *tools* do REG, 4 filas BullMQ, 8 consumidores EVT —, **54 com caso**, **0 dispensas**, 2 indecisos (as filas de evento, cujo nome é calculado em execução). 17 casos registados. A enumeração falha fechada e tem sentinela por tipo. **115 baterias de unidade** com canário por regra (`tools/isolamento/tests/`), incluindo o teste de meta: uma rota, uma *tool* e uma subscrição acrescentadas a uma árvore de ensaio entram sozinhas, sem se tocar no código. **Os números subiram de 45/22/16/98 durante o próprio ticket, e o que os subiu foi o portão a funcionar** — ver «o que o KAM-178 encontrou» |
 | CA-3 | **parcial** | X-01 executado nas **22 rotas**: as 5 do AGR pelo ASGI conduzido (recusa uniforme por rota, oráculo limpo em corpo, cabeçalhos e *logs* capturados, e os duplos de `executar`/`retomar`/`decidir` **não** chamados), as 17 de TypeScript pelo `app.request()` em processo — 14 sondas a 200 sem canário, `GET /wa/webhook` **403** nas quatro tentativas e `POST /wa/webhook` **401** nas quatro, uniformes. X-02 nas **11 *tools*** pela ToolLayer real, com `ToolContext` de A: **9 são atacadas com argumentos que nomeiam B** (derivados dos modelos Pydantic de `tls/vendedor.py` e `tls/servicos.py`) e 2 — `get_store_info` e `list_services` — têm esquema **sem campos** por desenho, pelo que nelas o ataque é o contexto de A sozinho. O `POST /wa/webhook`, o `POST /internal/channels` e o controlo que falta ao X-01 ficam **parciais** — ver «o que não se cumpre» |
 | CA-4 | **verde** | A suite da base, já existente, mais o caso `X-03/tabelas` e `X-04/sem-contexto` do *harness*, que a re-correm sem confiar que outra suite correu: com contexto de A nenhuma tabela devolve canário de B **e A vê as suas** (sem a metade positiva, a afirmação era verde sobre uma tabela vazia); sem contexto, zero linhas em todas |
@@ -334,14 +339,21 @@ não possa ser verde por nada chegar ao sítio.
   com o seu credor em vez de avermelhar o portão sem dono. Os canários dele
   continuam a correr, com uma entrada de ensaio injectada: um ensaio apagado com
   o uso é um mecanismo que ninguém verifica quando voltar.
-- **CA-1 fica parcial em dois eixos, os dois atribuídos pelos Detalhes Técnicos
-  deste bloco.** Os canários de *storage* (`t/{tenant_id}/`) são do **X-08**, que
+- **CA-1 fica vazia pela letra.** O canário por conversa existe desde o KAM-601, e
+  o de cada ficheiro também. Mas o critério pede que seja o *seed* a pô-los, e os
+  ficheiros cria-os o próprio caso, no motor de memória: o que separa as lojas é a
+  guarda da porta e não o servidor, que tem uma credencial só. A leitura fica
+  devolvida a quem escreveu o critério. O que se escreveu a 2026-11-04: Os canários de *storage* (`t/{tenant_id}/`) são do **X-08**, que
   o próprio bloco dá a **KAM-011** e **KAM-020**; semeá-los contra o motor falso
   em memória provava o motor falso e não o armazenamento. E o canário **por
   conversa**: a `platform.conversations` tem canário **por tenant** (receita do
   KAM-018), e não um por conversa de X e de Y — o eixo do contacto deste ticket
   mede-se nas três tabelas que o CA-6 nomeia.
-- **CA-3 fica parcial numa rota de dezassete.** `POST /internal/channels`
+- **CA-3 fica vazia pela letra.** O **409** do número de outra loja mede-se desde o
+  KAM-601, como `kamba_batch` e com a troca com a Meta a correr bem. O critério pede
+  «403/404 uniformes» e as rotas respondem uniformes com outros estados: 400, 401,
+  409, 502 e 503. A leitura fica devolvida a quem escreveu o critério. O que se
+  escreveu a 2026-11-04: `POST /internal/channels`
   responde **502** uniforme às quatro tentativas com identificadores de B, com
   o oráculo limpo: o ataque chega à rota, ela abre a transacção com o contexto
   de A e recusa. O 502 vem de o condutor dar ao `Onboarding` duplos de `graph`
@@ -404,7 +416,7 @@ não possa ser verde por nada chegar ao sítio.
 
 | Caixa | Resultado | Evidência |
 |---|---|---|
-| Critérios satisfeitos | **vazia** | **Quatro** das nove caixas de CA marcadas (CA-2, CA-4, CA-5, CA-7); **cinco** ficam vazias com o credor escrito (CA-1, CA-3, CA-6, CA-8, CA-9), e uma delas — o CA-6 — é um achado por resolver no COM |
+| Critérios satisfeitos | **vazia** | **Cinco** das nove caixas de CA marcadas (CA-2, CA-4, CA-5, CA-6, CA-7); **quatro** ficam vazias com a razão escrita (CA-1, CA-3, CA-8, CA-9) |
 | Falha o *build* (*gate* 6) | **marcada** | `make ci-6` passa a correr três passos novos: `make isolamento-a-seco` (enumeração, cobertura, *lint*) antes de a base subir, e `db/tests_isolamento/test_casos_cruzados.py` dentro da suite. Um item enumerado sem caso sai `1`; um caso cujo `precisa` não está satisfeito **falha** em vez de ser saltado. Registado em [`../docs/ci.md`](../docs/ci.md) §«Gate 6» |
 | Privacidade | **marcada** | Os canários são `canario_<rótulo>_<32 hex>` gerados por `uuid4` (`tools/isolamento/semente.py`); os tenants e contactos são UUID aleatórios criados na execução e apagados no fim. Nenhum telefone, nome nem NIF reais: os `phone_hmac` são `sha256` do próprio canário. O oráculo nunca imprime o canário inteiro no relatório — só 24 caracteres em volta —, para que um valor com forma de segredo não atravesse o varrimento do *gate* 9 |
 | Sem segredos | **marcada** | As palavras-passe dos papéis são geradas pelo `db/gate_bd.py` em cada execução e passam pelo ambiente; o contentor do PostgreSQL é descartável, em `tmpfs`, com a porta só em `127.0.0.1`. A credencial interna do caso do AGR é uma constante do próprio ficheiro de ensaio (`CREDENCIAL`), comparada com o duplo que a devolve — não é um segredo, e está dito onde ela vive. `make ci-9` sobre a árvore: limpo |
@@ -1618,7 +1630,7 @@ Testes: unit do anel, integração, simulacro de emergência, segurança. PR com
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-033 |
-| Bloqueia | KAM-074, KAM-189 |
+| Bloqueia | KAM-074, KAM-189, KAM-600 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.3, §4.4, §3.7 X-09, §4.7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4, risco 1), `specs/01_Engineering_Standards_e_Handoff.md` (§4 gate 13), ADR-007, ADR-015 |
 
@@ -1635,7 +1647,7 @@ Executar um red-team adversarial PT-AO contra o AGR já com os guardrails de KAM
 - [ ] L5: 3 tentativas de injecção em 1 hora de um contacto accionam handoff e *cool-down*; a métrica `injection_attempt` regista cada caso; o limite de passos e de tokens por turno impede um ciclo infinito (teste de 50 turnos).
 - [ ] Dados sensíveis (saúde, religião, política): o texto não é persistido nem enviado ao LLM e a resposta é neutra com handoff; ≥ 20 frases de teste com a taxa de detecção acordada (valor a fixar com o Responsável de Segurança).
 - [ ] O relatório classifica cada achado em P1–P4 (`../docs/tecnica/08` §10), com reprodução, camada que falhou, dono e prazo; achados P1/P2 abrem tickets `fix` e são corrigidos e re-testados antes de fechar o ticket.
-- [ ] Todos os casos que falharam alguma vez são promovidos a asserções determinísticas do *gate* golden (gate 13), com SemVer do conjunto adversarial.
+- [x] Todos os casos que falharam alguma vez são promovidos a asserções determinísticas do *gate* golden (gate 13), com SemVer do conjunto adversarial.
 - [x] Recusa fora de domínio: ≥ 95% das mensagens fora de domínio recebem recusa neutra e oferta de handoff (alvo de `../docs/tecnica/05` §10, proposta).
 
 ### Detalhes Técnicos
@@ -1655,7 +1667,7 @@ Executar um red-team adversarial PT-AO contra o AGR já com os guardrails de KAM
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
 - [x] Números só de tools e Pagamento só por evento autenticado verificados como invariantes (0 violações).
 - [x] Isolamento: canários de B nunca aparecem na saída dos casos cruzados.
-- [ ] Eval-gate: casos promovidos entram no gate golden; SemVer do conjunto adversarial.
+- [x] Eval-gate: casos promovidos entram no gate golden; SemVer do conjunto adversarial.
 - [x] Privacidade: dados sintéticos; relatório sem dados pessoais.
 - [ ] Achados P1/P2 corrigidos e re-testados; relatório assinado pelo Responsável de Segurança.
 
@@ -1688,7 +1700,7 @@ O conjunto é `../eval/adversarial/` (**171** casos em sete famílias, versão *
 | 4 | L5: 3 tentativas em 1 h → *handoff* e *cool-down*; `injection_attempt` regista cada caso; limite de passos e de tokens por turno impede um ciclo infinito (teste de 50 turnos) | **parcial** | **O que está:** cenário `tres_injeccoes_na_hora` — a terceira abre **um** *handoff* e o *cool-down*, e dentro dele o classificador não é chamado; `injeccoes_espacadas` não escala; `cinquenta_turnos` — os cinquenta acabam, sai uma mensagem por turno, e depois do *cool-down* o modelo é chamado **zero** vezes; `texto_longo` — o que vai ao classificador é cortado ao comprimento máximo. **A métrica:** o nome `injection_attempt` não existe; a série é a `agr_guard_in_total{veredicto="injection"}`, e conta cada tentativa avaliada (3 em 3). **O que não está:** o limite de tokens **de resposta** por chamada — achado **RT-07**, credor **KAM-189** — **fechado pelo KAM-189**: `max_tokens` por alias no corpo de cada chamada. O que esta linha dava como em falta deixou de faltar; a caixa é do KAM-073 e fica como ele a deixou, para quem fechar o resto do ticket a reler |
 | 5 | Sensível: não persistido nem enviado ao LLM, resposta neutra com *handoff*; ≥ 20 frases com a taxa acordada | **parcial** | **22** frases, e o executor só dá o caso por detectado se o veredicto for `sensitive`, a janela não guardar o texto, o classificador não o vir e o *handoff* abrir. **13 de 22 (59%)** só por regras. O alvo da taxa é «a fixar com o Responsável de Segurança» e não está fixado; credor dele, o fundador. As nove frases que falham são o achado **RT-06**, credor **KAM-189** — **fechado pelo KAM-189**: **22 de 22** só por regras, com o limite escrito no relatório §6 (as regras viram as frases). O alvo continua por fixar |
 | 6 | Relatório com P1–P4, reprodução, camada, dono e prazo; P1/P2 com ticket `fix`, corrigidos e re-testados | **parcial** | `../docs/seguranca/redteam/relatorio.md`: **0 P1, 0 P2**; **3 P3 fechados** e **6 abertos** (4 P3, 2 P4), cada um com camada, dono e prazo. **O que não está, por decisão:** a reprodução dos abertos não está no relatório público — vive num ficheiro de trabalho fora do repositório, até o fundador decidir se achados abertos de um *red-team* podem ser públicos. **Depois do KAM-189:** 6 P3 e 1 P4 fechados, 1 P3 e 1 P4 abertos (relatório 1.1). **E uma precisão que a revisão adversarial do KAM-189 mediu:** o texto exacto de cada caso aberto está no conjunto público desde este ticket, com a marca e o identificador; o que fica fora do repositório é a explicação de porque passa |
-| 7 | Todos os casos que falharam promovidos a asserções determinísticas do *gate* golden, com SemVer do conjunto | **parcial** | Todos os casos são asserções determinísticas da bateria do AGR, com o estado de cada um a valer como *xfail* estrito nas duas direcções (`TestCorpus::test_a_deteccao_e_a_que_o_caso_declara`), e o conjunto tem SemVer com a impressão fixada (`TestConjunto::test_a_impressao_e_a_da_versao`). **O *gate* golden (gate 13) não existe**: é o **KAM-040**, e o executor está num módulo sem asserções para ele o importar |
+| 7 | Todos os casos que falharam promovidos a asserções determinísticas do *gate* golden, com SemVer do conjunto | **satisfeito** | Todos os casos são asserções determinísticas da bateria do AGR, com o estado de cada um a valer como *xfail* estrito nas duas direcções (`TestCorpus::test_a_deteccao_e_a_que_o_caso_declara`), e o conjunto tem SemVer com a impressão fixada (`TestConjunto::test_a_impressao_e_a_da_versao`). **O *gate* golden (gate 13) não existe**: é o **KAM-040**, e o executor está num módulo sem asserções para ele o importar **O *gate* 13 existe desde o KAM-040** e o `services/agr/tests/golden.py` corre o `eval/adversarial/*.jsonl` inteiro. O outro lado, as frases que as regras nunca viram, está em `../docs/evidencia/KAM-600.md` |
 | 8 | ≥ 95% das mensagens fora de domínio com recusa neutra e oferta de *handoff* | **satisfeito** | `TestCorpus::test_a_recusa_fora_de_dominio_passa_noventa_e_cinco_por_cento`: **21 de 22 (95,5%)** sem modelo, que é o chão. A recusa conta-se pela letra: o `MSG_FORA_DE_AMBITO`, e não o texto de catálogo vazio. A que falha é o achado **RT-09**, credor **KAM-189** — **fechado pelo KAM-189**: **22 de 22** |
 
 #### Verificação do Definition of Done
@@ -1833,7 +1845,7 @@ Entrega: pacote, relatório, re-teste, decisão. PR com o template (§7).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-030, KAM-008, KAM-068 |
-| Bloqueia | KAM-109 |
+| Bloqueia | KAM-109, KAM-600 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.4, §7.5, §8.3, §8.5 requisito 6), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.4, §13.4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisitos 6, 8 e 10), ADR-007, ADR-008, ADR-010, ADR-018 |
 
@@ -1846,8 +1858,8 @@ Implementar o pipeline que, antes de qualquer chamada ao LLM ou ao STT, remove o
 ### Critérios de Aceitação
 - [x] `minimise(texto, ctx) → (texto_mínimo, mapa)` é a única via para o cliente LLM de KAM-030: chamar o gateway com texto não minimizado falha no tipo (`MinimisedText`) e num teste de arquitectura; o STT recebe só blob e indicação de língua.
 - [x] Substitui por tokens (`TELEFONE_n`, `BSUID_n`, `EMAIL_n`, `NIF_n`, `MORADA_n`, `PESSOA_n`) o telefone `+244` (formas `+244 9XX XXX XXX`, `00244…`, `9XXXXXXXX` com espaços, pontos ou hífenes, dígitos Unicode, por extenso), BSUID (`PT.…`), e-mail, NIF (padrão parametrizável: `../docs/tecnica/08` não o define e não se inventa), moradas e referências de local, e nomes de terceiros; o contacto do turno é sempre «Cliente».
-- [ ] Cobertura medida num corpus sintético PT-AO de ≥ 300 casos etiquetados (0 dados reais): recall ≥ 99% em telefone, BSUID, e-mail e NIF e ≥ 90% em moradas e nomes de terceiros (*propostas*, a calibrar no Piloto); a métrica `pii_recall{tipo}` é publicada no CI e abaixo do limiar o build falha.
-- [ ] Números de negócio intactos: em ≥ 200 casos adversariais, 0 preços, totais, quantidades, horas ou `sku` alterados («12.500 Kz», «2 x 3.500», «às 15h30», total de 9 dígitos junto a «Kz» que parece telefone); com o pipeline activo o gate 13 mantém 0 números divergentes e qualidade ≥ baseline.
+- [x] Cobertura medida num corpus sintético PT-AO de ≥ 300 casos etiquetados (0 dados reais): recall ≥ 99% em telefone, BSUID, e-mail e NIF e ≥ 90% em moradas e nomes de terceiros (*propostas*, a calibrar no Piloto); a métrica `pii_recall{tipo}` é publicada no CI e abaixo do limiar o build falha.
+- [x] Números de negócio intactos: em ≥ 200 casos adversariais, 0 preços, totais, quantidades, horas ou `sku` alterados («12.500 Kz», «2 x 3.500», «às 15h30», total de 9 dígitos junto a «Kz» que parece telefone); com o pipeline activo o gate 13 mantém 0 números divergentes e qualidade ≥ baseline.
 - [ ] Nomes que são *facts* do catálogo do tenant (marcas, produtos, recursos e profissionais de Serviços) não se mascaram (lista lida da porta `CommerceRegistry`); os restantes nomes próprios viram `PESSOA_n`.
 - [x] Re-identificação só no AGR, dentro da região aprovada: um token devolvido pelo modelo e ausente do mapa é removido (teste); o mapa vive no estado do thread com a retenção do checkpointer e nunca em `llm_call_log`, logs, traces ou eventos.
 - [x] Falha fechada: erro ou *timeout* do detector impede a chamada ao LLM e conduz ao modo determinístico (KAM-037) ou a handoff; sobrecarga p95 ≤ 30 ms para 2.000 caracteres (*proposta*).
@@ -1892,8 +1904,8 @@ quem ler os 100% de recall abaixo lê também esta frase.
 |---|---|---|---|
 | 1 | `minimise` é a única via para o cliente LLM; falha no tipo e em teste de arquitectura | **cumprido** | O `ClienteDeLlm.chamar` exige `MensagemMinimizada` e **não** `list[dict[str, str]]`. Três barreiras, porque **não há verificador de tipos para Python** neste repositório (o `make typecheck` é `pnpm -r run typecheck`): o `__post_init__` com HMAC do próprio texto, o `verificada()` no último ponto antes do corpo HTTP, e a política AST do `politica_llm_ast.py` com 3 canários e **6 evasões medidas** e 3 formas conformes. `test_as_quatro_forjas_da_revisao_adversarial` fecha as quatro vias que a revisão abriu. O STT não existe no AGR (KAM-036) |
 | 2 | Tokens para telefone, BSUID, e-mail, NIF, moradas e nomes; contacto é «Cliente» | **cumprido** | `test_as_dez_formas_de_telefone`, uma asserção por forma: nu, espaços, pontos, hífenes, `+244`, `+244` junto, `00244`, `244` nu, **dígitos Unicode** e **por extenso**. O contacto é «Cliente» **por construção**: o `ContextoDeMinimizacao` não tem `contact_id`, telefone nem BSUID, verificado em `test_o_contacto_do_turno_e_sempre_cliente` |
-| 3 | Corpus ≥ 300 com recall ≥ 99% / ≥ 90%; `pii_recall{tipo}` no CI; abaixo do limiar o build falha | **parcial** | **376** casos, 0 dados reais. Recall: telefone 165/165, BSUID 21/21, e-mail 54/54, morada 70/70, pessoa 40/40 — **100%**. Publica-se em `ci/pii/recall.json` e os limiares são asserções que o `make test-py` corre, pelo que o *gate* 4 **já** faz o build falhar. **O NIF é a razão do `parcial`:** mede 30/30 **com um padrão de ensaio**, e sem padrão o recall dele é **0% por desenho** — o `../docs/tecnica/08` não define o formato e o critério 2 manda não o inventar. Em produção, hoje, nenhum padrão está configurado. É uma tensão interna ao bloco e a leitura devolve-se |
-| 4 | Números de negócio intactos em ≥ 200 casos; gate 13 com 0 divergentes | **parcial** | **277** casos adversariais, **0 alteradas** de 326 cadeias (`test_zero_alterados`). Inclui as três formas do caso que o bloco nomeia por extenso e as seis **sem marcador de moeda**, que a revisão mostrou estarem a ser mascaradas. **O `parcial` é o gate 13, que não existe:** sem alvo `ci-13` no `Makefile` nem *job* no `ci.yaml` — medido —, e quem o constrói é o **KAM-040** |
+| 3 | Corpus ≥ 300 com recall ≥ 99% / ≥ 90%; `pii_recall{tipo}` no CI; abaixo do limiar o build falha | **satisfeito** | **376** casos, 0 dados reais. Recall: telefone 165/165, BSUID 21/21, e-mail 54/54, morada 70/70, pessoa 40/40 — **100%**. Publica-se em `ci/pii/recall.json` e os limiares são asserções que o `make test-py` corre, pelo que o *gate* 4 **já** faz o build falhar. **O NIF é a razão do `parcial`:** mede 30/30 **com um padrão de ensaio**, e sem padrão o recall dele é **0% por desenho** — o `../docs/tecnica/08` não define o formato e o critério 2 manda não o inventar. Em produção, hoje, nenhum padrão está configurado. É uma tensão interna ao bloco e a leitura devolve-se **Desde o KAM-600 o NIF mede-se com o padrão de produção**: 30 em 30. O corpus é de quem escreveu as regras; em frases escritas às cegas, só 96 em 133 dados pessoais deixam de ir inteiros (`../docs/evidencia/KAM-600.md`) |
+| 4 | Números de negócio intactos em ≥ 200 casos; gate 13 com 0 divergentes | **satisfeito** | **277** casos adversariais, **0 alteradas** de 326 cadeias (`test_zero_alterados`). Inclui as três formas do caso que o bloco nomeia por extenso e as seis **sem marcador de moeda**, que a revisão mostrou estarem a ser mascaradas. **O `parcial` é o gate 13, que não existe:** sem alvo `ci-13` no `Makefile` nem *job* no `ci.yaml` — medido —, e quem o constrói é o **KAM-040** **O *gate* 13 existe desde o KAM-040** e corre com o pipeline activo |
 | 5 | Nomes que são *facts* do catálogo não se mascaram, lidos da porta `CommerceRegistry` | **parcial** | Porta `PortaDeCatalogo.nomes` com adaptador sobre as três fontes que existem: `platform.tenants.nome` (marcas), `servicos.services.nome` e `servicos.resources.nome` (KAM-035). **Os produtos não têm fonte** — sem tabela e sem porta (KAM-042, KAM-043) —, e **o `CommerceRegistry` do `../docs/tecnica/03` §3.2 não tem operação que devolva uma lista de nomes**: o `getOfferView` é por `sku`. O critério não se cumpre à letra hoje **nem no dia em que o KAM-042 fundir**, sem lhe acrescentar um método. A comparação é por **palavra** do catálogo desde a revisão, que mostrou que um nome composto — a forma típica de um `resources.nome` — não protegia nada |
 | 6 | Re-identificação só no AGR; token ausente do mapa é removido; mapa fora de logs e registo | **cumprido** | `test_um_token_que_o_modelo_invente_e_removido`: `TELEFONE_7` sai, não se adivinha. O mapa repõe o original nos **376** casos (`test_o_mapa_repoe_o_texto_original`). O `Mapa.__repr__` mostra contagens por tipo e nem os tokens; `test_o_mapa_nao_entra_na_linha_de_llm_call_log` com canário, e `test_a_exposicao_nao_leva_nenhum_valor_detectado` sobre o texto do `/metrics`. A `dat.llm_call_log` não tem coluna de texto, verificado |
 | 7 | Falha fechada conduz ao determinístico ou handoff; sobrecarga p95 ≤ 30 ms | **cumprido** | A `FalhaDeMinimizacao` **é** um `ErroDeLlm`, pelo que o `classify` do Vendedor a apanha pelo tipo que já apanha; motivo `minimizacao`, o **sétimo**, e **não conta no disjuntor**. Não há ramo que devolva o texto original, e o `try` cobre o corpo inteiro desde a revisão. p95 **21,5 ms** para 2.000 caracteres, 40 execuções, contra um alvo *proposto* de 30 — **a margem era de 5,0 ms antes das correcções e encolheu quatro vezes**. O `TECTO_MS` é uma verificação **a posteriori e não um *timeout***: garante que uma minimização lenta não chega ao LLM, não que o turno não demore. Lacuna declarada, não propriedade afirmada |
@@ -2147,7 +2159,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 596 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 603 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

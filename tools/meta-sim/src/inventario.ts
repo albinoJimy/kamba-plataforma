@@ -107,6 +107,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "Sequenciais, como os das outras entradas desta lista",
   },
   {
+    ficheiro: "services/agr/tests/cego/pessoais.jsonl",
+    ocorrencias: 5,
+    razao:
+      "telefones inventados nas frases escritas as cegas, para medir se o detector os esconde do modelo (KAM-600)",
+  },
+  {
     ficheiro: "services/agr/tests/test_minimizacao.py",
     ocorrencias: 1,
     razao:

@@ -15,10 +15,13 @@ O modelo nao entra: o duplo responde sempre `nao_sei`, e o que se ve e o que as 
 ## O que esta como esta, e ainda ninguem decidiu
 
 * `voltar` repete a pergunta, ou diz que nao percebeu. Um passo atras e da navegacao.
-* `2` escolhe a segunda opcao na zona e no bairro, e muda a quantidade na modalidade, no ponto de levantamento, na
-  morada e no resumo. A modalidade e o ponto tambem sao escolhas numa lista, aos olhos do cliente.
-* `cancelar` com carrinho deixa o artigo a vista (`>qua`): um `sim` ou um `2` a seguir volta a po-lo no carrinho.
-* `cancelar`, `não quero` e `deixa estar` com um pedido registado tiram a conversa dele, e o pedido continua no COM.
+
+## O que se decidiu (KAM-597)
+
+* `2` escolhe o que esta numa **lista**: a zona, o bairro e o ponto de levantamento. Os botoes nao tem ordem a vista,
+  e na modalidade, na morada e no resumo `2` continua a ser a quantidade do artigo que se acabou de mostrar.
+* `cancelar` larga tambem o artigo (`x>sem`): so volta quem fala dele outra vez.
+* `cancelar`, `não quero` e `deixa estar` nao tiram a conversa de um pedido por pagar.
 """
 
 from __future__ import annotations
@@ -54,12 +57,12 @@ olá                 |.     |.     |.     |.     |.     |.     |.     |.     |. 
 menu                |.     |.     |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |.
 voltar              |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 ajuda               |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
-cancelar            |.     |>sem  |.     |x>qua |x>qua |x>qua |x>qua |x>qua |x>qua |x>qua |x>qua |x>qua |>sem
-não quero           |.     |>sem  |.     |.     |.     |.     |.     |.     |.     |.     |g>cnf |.     |>sem
-deixa estar         |.     |>sem  |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |>sem
+cancelar            |.     |>sem  |>sem  |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |.
+não quero           |.     |>sem  |>sem  |.     |.     |.     |.     |.     |.     |.     |g>cnf |.     |.
+deixa estar         |.     |>sem  |>sem  |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |.
 obrigado            |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 sim                 |.     |.     |+1>mod|.     |.     |.     |.     |.     |.     |g>cnf |.     |.     |.
-2                   |.     |.     |+2>mod|+2    |>mor  |g>mor |+2    |+2    |.     |.     |.     |+2    |.
+2                   |.     |.     |+2>mod|+2    |>mor  |g>mor |+2    |>cnf  |.     |.     |.     |+2    |.
 quero mais uma      |.     |.     |+1>mod|+2    |+2    |+2    |+2    |+2    |+2>cnf|+2>cnf|+2>cnf|+2    |.
 tem perfume rosa?   |>qua  |.     |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |>qua
 os meus pedidos     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.

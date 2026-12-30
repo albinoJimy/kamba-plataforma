@@ -23,7 +23,7 @@ from typing import Any, Final
 
 from . import entrega, identificacao
 from .apoio import Dependencias
-from .escolha import _ultima_oferta_valida
+from .escolha import _largada, _ultima_oferta_valida
 from .linhas import carrinho_vivo
 from .variantes import guardada
 
@@ -56,6 +56,7 @@ _DA_ENTREGA: Final = {
     entrega.POR_GUARDAR: ZONA,
     entrega.BAIRRO: BAIRRO,
     entrega.REFERENCIA: MORADA,
+    entrega.A_CONFIRMAR: MORADA,
 }
 _DOS_DADOS: Final = {"nome": NOME, "numero": CONTACTO, identificacao.OUTRO_NUMERO: CONTACTO}
 
@@ -67,7 +68,7 @@ def ponto_da_compra(deps: Dependencias, estado: Mapping[str, Any]) -> str:
         return _do_carrinho(deps, estado, carrinho)
     if (guardada(deps, estado) or {}).get("pergunta"):
         return VARIANTE
-    if _ultima_oferta_valida(deps, estado) is not None:
+    if _ultima_oferta_valida(deps, estado) is not None and not _largada(deps, estado):
         return QUANTIDADE  # um artigo a vista: «2» compra dois, com a pergunta feita ou por fazer
     return POR_PAGAR if registou_um_pedido(estado) else SEM_CARRINHO
 

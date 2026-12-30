@@ -112,6 +112,39 @@ class TestRitmo(unittest.TestCase):
         self.assertTrue(self.admissao.deve_avisar(invocacao))
 
 
+class TestUmAvisoPorExcesso(unittest.TestCase):
+    """KAM-603: um aviso por cada vez que se passa do limite, e nao um por minuto."""
+
+    def setUp(self) -> None:
+        self.relogio = Relogio()
+        self.admissao = Admissao(relogio=self.relogio)
+
+    def test_quem_nunca_para_de_escrever_recebe_um_so(self) -> None:
+        quem = inv()
+        avisos = 0
+        for _ in range(100):
+            avisos += self.admissao.novo_excesso(quem)
+            self.relogio.avancar(JANELA_DO_RITMO_S - 1)
+        self.assertEqual(avisos, 1)
+
+    def test_quem_esperou_o_minuto_e_volta_a_passar_recebe_outro(self) -> None:
+        quem = inv()
+        self.assertTrue(self.admissao.novo_excesso(quem))
+        self.relogio.avancar(JANELA_DO_RITMO_S)
+        self.assertTrue(self.admissao.novo_excesso(quem))
+
+    def test_o_excesso_de_um_nao_cala_o_de_outro(self) -> None:
+        self.assertTrue(self.admissao.novo_excesso(inv()))
+        self.assertTrue(self.admissao.novo_excesso(inv()))
+
+    def test_a_memoria_encolhe(self) -> None:
+        for _ in range(200):
+            self.admissao.novo_excesso(inv())
+        self.relogio.avancar(JANELA_DO_RITMO_S)
+        self.admissao.novo_excesso(inv())
+        self.assertEqual(len(self.admissao._excedido), 1)
+
+
 class TestRitmoEIdempotencia(unittest.TestCase):
     """A re-entrega do mesmo *job* nao gasta quota nova.
 

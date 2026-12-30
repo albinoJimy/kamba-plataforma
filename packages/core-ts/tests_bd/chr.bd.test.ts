@@ -26,11 +26,11 @@
  *   activação       o `tenant.activated` que as portas do KAM-092 emitem,
  *                   consumido pelo `consumir` do KAM-006 com o efeito do CHR,
  *                   esquece o tenant na *cache* — e só esse (critério 7 do KAM-092);
- *   suspensão e     o `tenant.suspended` que a régua do KAM-058 emite e o
+ *   suspensão e     o `tenant.suspended` que o Trust & Safety emite e o
  *   encerramento    `tenant.closed` do off-boarding (KAM-098), consumidos pelo
  *                   mesmo efeito: o `Chr` com um AGR espião deixa de encaminhar
- *                   na mensagem seguinte, sem esperar o TTL (critério 2 do
- *                   KAM-058, critério 3 do KAM-098).
+ *                   na mensagem seguinte, sem esperar o TTL (critério 3 do
+ *                   KAM-098).
  *
  * Nada aqui é um dado real: os BSUID são `AO.ENSAIO…` e os telefones usam o
  * indicativo `999`, que a UIT não atribui a nenhum país.
@@ -68,13 +68,7 @@ import { processar } from "../src/eventos/trabalho.ts";
 import { porEmQuarentena } from "../src/entrada/index.ts";
 import type { Identidade } from "../src/identity/index.ts";
 import { comTenant as comTenantReal } from "../src/tenant_guard/index.ts";
-import {
-  ACTOR_DA_REGUA,
-  MOTIVO_DA_SUSPENSAO,
-  MOTIVO_NO_EVENTO,
-  SQL_REGUA_EMITIR,
-  SQL_REGUA_TRANSITAR,
-} from "../src/pagamentos/index.ts";
+import { MOTIVO_DO_TRUST, SQL_TRUST_EMITIR, SQL_TRUST_TRANSITAR } from "../src/trust/index.ts";
 import {
   ACTOR_DO_ENCERRAMENTO,
   MOTIVO_DO_ENCERRAMENTO,
@@ -1210,17 +1204,17 @@ describe("KAM-092 — o tenant.activated esquece o tenant na cache do CHR", () =
   });
 });
 
-describe("KAM-058 e KAM-098 — a suspensão e o encerramento esquecem o tenant na cache do CHR", () => {
+describe("KAM-097 e KAM-098 — a suspensão e o encerramento esquecem o tenant na cache do CHR", () => {
   /**
    * A transição e o evento como o lote os escreve, numa transacção com o
-   * contexto do tenant: as **cadeias** da régua (`SQL_REGUA_TRANSITAR` e
-   * `SQL_REGUA_EMITIR`) e as do encerramento, e não cópias delas — o envelope
+   * contexto do tenant: as **cadeias** do T&S (`SQL_TRUST_TRANSITAR` e
+   * `SQL_TRUST_EMITIR`) e as do encerramento, e não cópias delas — o envelope
    * que chega ao consumidor é o que cada uma emite.
    */
   async function transitar(
     batch: pg.Client,
     tenant: string,
-    sqls: { transitar: string; emitir: string },
+    sqls: { transitar: string; emitir: (tipo: string, tenant: string, payload: string) => [string, unknown[]] },
     parametros: readonly unknown[],
     evento: { tipo: string; payload: object },
   ): Promise<Envelope> {
@@ -1230,7 +1224,7 @@ describe("KAM-058 e KAM-098 — a suspensão e o encerramento esquecem o tenant 
       await batch.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
       const t = await batch.query(sqls.transitar, [tenant, ...parametros]);
       assert.equal(t.rows[0]?.mudou, true);
-      await batch.query(sqls.emitir, [evento.tipo, 1, tenant, "tenant", tenant, JSON.stringify(evento.payload)]);
+      await batch.query(...sqls.emitir(evento.tipo, tenant, JSON.stringify(evento.payload)));
       await batch.query("COMMIT");
     } catch (erro) {
       await batch.query("ROLLBACK");
@@ -1246,17 +1240,25 @@ describe("KAM-058 e KAM-098 — a suspensão e o encerramento esquecem o tenant 
 
   for (const caso of [
     {
-      nome: "a suspensão pela régua (KAM-058, critério 2)",
+      nome: "a suspensão pelo Trust & Safety",
       tipo: "tenant.suspended",
-      sqls: { transitar: SQL_REGUA_TRANSITAR, emitir: SQL_REGUA_EMITIR },
-      parametros: ["suspenso", MOTIVO_DA_SUSPENSAO, ACTOR_DA_REGUA],
-      payload: { motivo: MOTIVO_NO_EVENTO },
+      sqls: {
+        transitar: SQL_TRUST_TRANSITAR,
+        emitir: (tipo: string, tenant: string, payload: string): [string, unknown[]] => [SQL_TRUST_EMITIR, [tipo, tenant, payload]],
+      },
+      parametros: ["suspenso", MOTIVO_DO_TRUST, "ops"],
+      payload: { motivo: MOTIVO_DO_TRUST },
       estado: "suspenso",
     },
     {
       nome: "o encerramento pelo off-boarding (KAM-098, critério 3)",
       tipo: "tenant.closed",
-      sqls: { transitar: SQL_TRANSITAR_DO_ENCERRAMENTO, emitir: SQL_EMITIR_DO_ENCERRAMENTO },
+      sqls: {
+        transitar: SQL_TRANSITAR_DO_ENCERRAMENTO,
+        emitir: (tipo: string, tenant: string, payload: string): [string, unknown[]] => [
+          SQL_EMITIR_DO_ENCERRAMENTO, [tipo, 1, tenant, "tenant", tenant, payload],
+        ],
+      },
       parametros: [MOTIVO_DO_ENCERRAMENTO.titular, ACTOR_DO_ENCERRAMENTO],
       payload: { motivo: MOTIVO_DO_ENCERRAMENTO.titular },
       estado: "encerrado",

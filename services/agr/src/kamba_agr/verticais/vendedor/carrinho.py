@@ -32,6 +32,7 @@ from .apoio import (
 from .arestas import (
     ARTIGO_EM_FALTA,
     FALHA_DE_MOMENTO,
+    FALTAM_ARTIGOS,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
     PEDIDO_POR_VERIFICAR,
@@ -57,6 +58,7 @@ from .variantes import (
     respondeu_ao_eixo,
     tocar_no_valor,
 )
+from .varios_artigos import diz_o_artigo, pedidos_da_frase, procurar_os_artigos, talvez_varios
 
 #: KAM-459. Quanto tempo, desde a primeira queda do `cart_build` numa conversa, se pede ao
 #: cliente que tente outra vez antes de o passar a uma pessoa. ***Proposta***: cerca do dobro
@@ -209,6 +211,7 @@ def cart_build(deps: Dependencias):
             from .guardado import tratar_o_guardado
             from .linhas import (
                 escolher_ponto,
+                juntar_varios,
                 mostrar_a_entrega,
                 tratar_a_entrega,
                 toque_do_carrinho,
@@ -294,6 +297,30 @@ def cart_build(deps: Dependencias):
             for c in pesquisa.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
+        if (
+            deps.varias_linhas
+            and deps.estado_da_conversa
+            and not any(diz_o_artigo(escrito, str(c.get("nome") or "")) for c in candidatos[:1])
+        ):
+            # KAM-598. A pesquisa da frase inteira acha os dois, e daqui so seguia o primeiro.
+            pedidos = pedidos_da_frase(escrito)
+            certos = len(pedidos) > 1
+            pedidos = pedidos if certos else talvez_varios(escrito)
+            achados, por_achar = await procurar_os_artigos(deps, estado, pedidos) if len(pedidos) > 1 else ([], 0)
+            if certos or (len(achados) > 1 and not por_achar):
+                juntos = await juntar_varios(deps, estado, achados, faltam=por_achar > 0) if achados else None
+                if juntos is not None:
+                    return juntos
+                delta = await _de_uma_pesquisa(estado, escrito, texto, pesquisa, candidatos)
+                if not delta.get("ofertas"):
+                    return delta  # nada se achou, e e isso que se diz
+                return {**delta, "avisos": (*(delta.get("avisos") or estado.get("avisos") or ()), FALTAM_ARTIGOS)}
+        return await _de_uma_pesquisa(estado, escrito, texto, pesquisa, candidatos)
+
+    async def _de_uma_pesquisa(
+        estado: dict[str, Any], escrito: str, texto: str, pesquisa: Any, candidatos: list[Any]
+    ) -> dict[str, Any]:
+        """A compra do artigo que a pesquisa da frase inteira achou."""
         aviso = aviso_dos_filtros(pesquisa)
         if candidatos and pesquisa.data.get("so_parecidos"):
             return await os_parecidos(deps, estado, candidatos, aviso)

@@ -215,6 +215,24 @@ metricas:
     ajuda: Vezes que o disjuntor do LLM abriu.
     etiquetas: []
 
+  - nome: agr_tool_tenant_mismatch_total
+    tipo: counter
+    fonte: services/agr/src/kamba_agr/metricas.py
+    exposta_por:
+      - agr
+    ajuda: Invocacoes recusadas por TENANT_MISMATCH. Alerta de seguranca.
+    etiquetas: []
+
+  - nome: agr_guard_out_total
+    tipo: counter
+    fonte: services/agr/src/kamba_agr/metricas.py
+    exposta_por:
+      - agr
+    ajuda: Veredictos da guarda de saida, por veredicto.
+    etiquetas:
+      - nome: veredicto
+        cardinalidade_maxima: 16
+
   - nome: agr_handoff_total
     tipo: counter
     fonte: services/agr/src/kamba_agr/metricas.py
@@ -892,6 +910,63 @@ metricas:
         dominio:
           - perto
           - esgotado
+
+  # --------------------------------------------------- a mensalidade das lojas (KAM-534)
+  #
+  # So se servem com a `KAMBA_MENSALIDADE` ligada, e nenhum ambiente a tem. Nenhuma leva tenant (`OBS-I`): qual loja le-se
+  # na consola, com `mensalidades`. As regras estao no `kamba-mensalidade.yml`.
+  - nome: dunning_step_total
+    tipo: counter
+    fonte: packages/core-ts/src/pagamentos/regua.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Passos da regua da mensalidade dados, por passo.
+    etiquetas:
+      - nome: passo
+        dominio:
+          - pedido
+          - lembrete
+          - aviso
+          - paragem
+  - nome: mensalidade_paragens_adiadas
+    tipo: gauge
+    fonte: packages/core-ts/src/pagamentos/regua.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Assistentes que deviam parar e esperam por uma aprovacao ou pela cobranca.
+    etiquetas: []
+
+  - nome: mensalidade_parada_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/mensalidade.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima volta boa da tarefa da mensalidade mais atrasada.
+    etiquetas: []
+
+  - nome: mensalidade_lojas_sem_preco
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/mensalidade.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas activas sem preco para o proximo mes.
+    etiquetas: []
+
+  - nome: mensalidade_aviso_por_entregar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/mensalidade.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do aviso da mensalidade mais antigo por entregar, em segundos.
+    etiquetas: []
+
+  - nome: mensalidade_paragens_do_dia
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/mensalidade.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Assistentes parados hoje por falta de pagamento.
+    etiquetas: []
 
   # ------------------------------------- os meses seguintes da base (KAM-582)
   #

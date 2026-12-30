@@ -36,11 +36,15 @@
 
 import { SmsError, type SmsProvider } from "../sms/contrato.ts";
 import { cunharDestino } from "../sms/destino.ts";
-import type { PorVer } from "../sms/modelos.ts";
+import type { NomeDeModelo, Parametros, PorVer } from "../sms/modelos.ts";
+import type { Carteiro } from "../pagamentos/regua.ts";
 import { comTenant, type ClienteSql } from "../tenant_guard/index.ts";
 import type { CifraDoContacto } from "./cifra.ts";
 import { SQL_CONTACTO_POR_SMS, SQL_ENTREGUE, SQL_FALHOU, SQL_REGISTAR } from "./consultas.ts";
-import { chaveDoEpisodio, GATILHO_POR_DAR } from "./decisao.ts";
+import { chaveDoEpisodio, GATILHO_DA_MENSALIDADE, GATILHO_POR_DAR } from "./decisao.ts";
+import { emSilencio, SILENCIO } from "./silencio.ts";
+
+export { emSilencio, SILENCIO };
 
 export const CANAL_SMS = "sms";
 
@@ -57,8 +61,6 @@ export const FOLGA_MS = 10 * 60_000;
 export const INTERVALO_MS = 60 * 60_000;
 export const TECTO_POR_DIA = 3;
 const DIA_MS = 24 * 60 * 60_000;
-/** As horas de silêncio, em Luanda: as dos lembretes ao cliente (KAM-393). */
-export const SILENCIO = { das: 20, as: 8 } as const;
 
 export interface Situacao extends PorVer {
   /** O mais novo dos que se contam. `null` sem nenhum. */
@@ -73,12 +75,6 @@ export interface Situacao extends PorVer {
 
 export const RAZOES = ["nada_por_ver", "janela_aberta", "ja_avisado", "silencio", "intervalo", "tecto_diario"] as const;
 export type Razao = (typeof RAZOES)[number];
-
-/** Angola está uma hora à frente de UTC, sem hora de Verão. */
-export function emSilencio(agora: Date): boolean {
-  const hora = (agora.getUTCHours() + 1) % 24;
-  return hora >= SILENCIO.das || hora < SILENCIO.as;
-}
 
 /** `null` se o SMS sai agora, ou porque não sai. */
 export function decidirSms(s: Situacao, agora: Date): Razao | null {
@@ -283,27 +279,42 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
     if (!doNumero && decidirSms({ ...situacao, janelaAberta: situacao.janelaAberta && !haTempo }, agora) !== null) {
       return null;
     }
-    const [contacto] = await linhas(bd, SQL_CONTACTO_POR_SMS, [tenantId]);
-    // O dono pode tê-lo retirado, ou mudado, depois da lista. E um de antes de ele trocar de número já não é dele (KAM-552).
-    if (contacto === undefined || contacto["do_anterior"] === true || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
-    // Decifra-se antes de registar: sem a chave, não fica um aviso que ninguém tentou mandar.
-    const endereco = contacto["endereco_enc"] as Uint8Array;
-    const numero = await o.cifra.decifrar(tenantId, endereco);
+    const contacto = await numeroDoDono(bd, o.cifra, tenantId);
+    if (contacto === null) return null;
     // O episódio é a hora: duas voltas ao mesmo tempo escrevem a mesma chave, e uma delas desiste.
     const episodio = agora.toISOString().slice(0, 13);
     const gatilho = doNumero ? "canal_desligado" : GATILHO_POR_DAR;
     const chave = chaveDoEpisodio(tenantId, gatilho, episodio);
     const [aviso] = await linhas(bd, SQL_REGISTAR, [tenantId, gatilho, episodio, chave, 0, CANAL_SMS, agora]);
-    return aviso === undefined ? null : { id: String(aviso["id"]), endereco, numero, porVer: doNumero ? null : porVer, parado: haTempo };
+    return aviso === undefined ? null : { id: String(aviso["id"]), contacto, porVer: doNumero ? null : porVer, parado: haTempo };
   });
   if (registado === null) return null;
-  const { id, endereco, numero, porVer, parado } = registado;
+  const { id, contacto, porVer, parado } = registado;
+  // Com o número parado, mandar escrever no WhatsApp era mandar para uma porta fechada.
+  return porVer === null
+    ? mandar(o, tenantId, id, contacto, "numero_parado", {}, agora)
+    : mandar(o, tenantId, id, contacto, parado ? "avisos_no_painel" : "avisos_por_dar", { por_ver: porVer }, agora);
+}
+
+type OpcoesDoEnvio = Pick<OpcoesDaVolta, "app" | "sms" | "cifra" | "pepper">;
+type NumeroDoDono = { readonly endereco: Uint8Array; readonly numero: string };
+
+/** O número confirmado do dono, decifrado, ou `null` se não há a quem mandar. */
+async function numeroDoDono(bd: ClienteSql, cifra: CifraDoContacto, tenantId: string): Promise<NumeroDoDono | null> {
+  const [contacto] = await linhas(bd, SQL_CONTACTO_POR_SMS, [tenantId]);
+  // O dono pode tê-lo retirado, ou mudado, depois da lista. E um de antes de ele trocar de número já não é dele (KAM-552).
+  if (contacto === undefined || contacto["do_anterior"] === true || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
+  // Decifra-se antes de registar: sem a chave, não fica um aviso que ninguém tentou mandar.
+  const endereco = contacto["endereco_enc"] as Uint8Array;
+  return { endereco, numero: await cifra.decifrar(tenantId, endereco) };
+}
+
+/** Manda um aviso já registado, e escreve o que lhe aconteceu. */
+async function mandar(
+  o: OpcoesDoEnvio, tenantId: string, id: string, { endereco, numero }: NumeroDoDono,
+  modelo: NomeDeModelo, parametros: Parametros, agora: Date,
+): Promise<Exclude<Desfecho, "falhou">> {
   try {
-    // Com o número parado, mandar escrever no WhatsApp era mandar para uma porta fechada.
-    const [modelo, parametros] =
-      porVer === null
-        ? (["numero_parado", {}] as const)
-        : ([parado ? "avisos_no_painel" : "avisos_por_dar", { por_ver: porVer }] as const);
     await o.sms.send(cunharDestino(numero, o.pepper), modelo, parametros, `aviso-${id}`);
   } catch (erro) {
     const codigo = erro instanceof SmsError ? erro.codigo : null;
@@ -317,6 +328,47 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
   }
   await naLoja(o.app, tenantId, (bd) => bd.query(SQL_ENTREGUE, [tenantId, id, agora]));
   return "enviado";
+}
+
+/** Um SMS da mensalidade que o fornecedor recusou volta a tentar-se de hora a hora, até este número de vezes. *Propostas*. */
+const TENTATIVAS_DA_MENSALIDADE = 10;
+
+/** O aviso de um episódio: o primeiro a chegar regista-o, e um que falhou há mais de uma hora volta a tentar-se. */
+const SQL_REGISTAR_OU_REPETIR = `
+  INSERT INTO platform.owner_notices AS n (tenant_id, gatilho, episodio, chave, lembrete, canal, criado_at, actualizado_at)
+  VALUES ($1, $2, $3, $4, 0, 'sms', $5, $5)
+  ON CONFLICT (tenant_id, chave, lembrete, canal) DO UPDATE
+     SET estado = 'pendente', falha_motivo = NULL, actualizado_at = EXCLUDED.actualizado_at
+   WHERE n.estado = 'falhado' AND n.actualizado_at <= $5::timestamptz - make_interval(secs => $6::int) AND n.tentativas < $7::int
+  RETURNING n.id`;
+
+const SQL_QUANDO_CHEGOU = `
+  SELECT entregue_at FROM platform.owner_notices
+   WHERE tenant_id = $1 AND chave = $2 AND canal = 'sms' AND estado = 'entregue'`;
+
+/**
+ * Os SMS da mensalidade (KAM-534), pela mesma via e com a mesma regra de cima: regista-se antes de mandar, e um envio
+ * de que não se sabe o fim não se repete. Fica então por entregar, e é uma pessoa que diz ao dono.
+ */
+export function carteiroDaMensalidade(o: OpcoesDoEnvio): Carteiro {
+  return {
+    async mandar({ tenantId, episodio, aviso, valorMinor, data, agora }) {
+      const chave = chaveDoEpisodio(tenantId, GATILHO_DA_MENSALIDADE, episodio);
+      const passo = await naLoja(o.app, tenantId, async (bd) => {
+        const [feito] = await linhas(bd, SQL_QUANDO_CHEGOU, [tenantId, chave]);
+        if (feito !== undefined) return new Date(feito["entregue_at"] as string | Date);
+        const contacto = await numeroDoDono(bd, o.cifra, tenantId);
+        if (contacto === null) return null;
+        const [linha] = await linhas(bd, SQL_REGISTAR_OU_REPETIR, [
+          tenantId, GATILHO_DA_MENSALIDADE, episodio, chave, agora, INTERVALO_MS / 1000, TENTATIVAS_DA_MENSALIDADE,
+        ]);
+        return linha === undefined ? null : { id: String(linha["id"]), contacto };
+      });
+      if (passo === null || passo instanceof Date) return passo;
+      const parametros = { valor_minor: valorMinor, ...(data === undefined ? {} : { data }) };
+      return (await mandar(o, tenantId, passo.id, passo.contacto, aviso, parametros, agora)) === "enviado" ? agora : null;
+    },
+  };
 }
 
 /** Uma volta por todas as lojas com número. Uma loja que falha não pára as outras. */

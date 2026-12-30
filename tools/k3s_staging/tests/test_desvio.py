@@ -46,6 +46,7 @@ NAO_DESVIAM = {
     "purga_das_conversas": "nao compra",
     "apagar_a_pedido": "nao compra",
     "copia_dos_dados": "nao compra",
+    "corrigir_telefone": "nao compra",
     "releitura": "nao compra: os produtos dela estao pausados",
     "resposta_no_painel": "desvia ela propria, porque escreve como o ficticio",
     "aprovacao_do_dono": "desvia ela propria, porque responde como o ficticio",

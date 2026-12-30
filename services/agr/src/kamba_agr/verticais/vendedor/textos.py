@@ -48,6 +48,7 @@ from .arestas import (
     CONTINUAR_A_COMPRAR,
     ENCOMENDA_POR_CONFIRMAR,
     FALHA_DE_MOMENTO,
+    FALTAM_ARTIGOS,
     LISTA_ANTIGA,
     MOEDA_ESTRANGEIRA,
     MUDAR_O_QUE,
@@ -535,6 +536,8 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
     "vencido": "O carrinho que tinha passou do prazo, e os artigos dele já não contam.",
     "lista_antiga": "Essa lista já não está válida. Este é o seu carrinho como está agora.",
+    # KAM-598, *proposta*.
+    "faltam_artigos": "Ainda não juntei tudo o que pediu. Para o artigo que falta, escreva «quero comprar» e o nome dele.",
     # KAM-393, aprovados a 2026-12-24. O carrinho de outra conversa: a primeira sai com o total e o botao, a
     # segunda quando nenhum artigo dele sobrou.
     "guardado": (
@@ -696,6 +699,8 @@ TEXTOS_DA_ENTREGA: Final = {
         "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, "
         "escreva «outra zona»."
     ),
+    # KAM-598, *proposta*. A marca troca-se pela morada em recolha, como na revisao.
+    "e_esta_a_morada": "É esta a morada da entrega?\n[morada de entrega]",
     "morada_guardada": (
         "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."
     ),
@@ -1022,6 +1027,7 @@ FRASE_DO_AVISO: Final = {
     CONTINUAR_A_COMPRAR: MSG_DIGA_O_QUE_PROCURA,
     MUDAR_O_QUE: TEXTOS_DO_CARRINHO["mudar_o_que"],
     ALTERAR_QUAL: TEXTOS_DO_CARRINHO["alterar_qual"],
+    FALTAM_ARTIGOS: TEXTOS_DO_CARRINHO["faltam_artigos"],
     REMOVER_QUAL: TEXTOS_DO_CARRINHO["remover_qual"],
     CARRINHO_VAZIO: TEXTOS_DO_CARRINHO["vazio"],
     CARRINHO_VENCIDO: TEXTOS_DO_CARRINHO["vencido"],

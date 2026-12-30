@@ -93,7 +93,6 @@ funcoes:
     pede:
       - ligar_numero
     falta:
-      - "medicao KAM-544"
       - "textos"
   - id: atendimento
     nome: "A equipa da loja abre o painel do atendimento e responde ao cliente"
@@ -251,7 +250,6 @@ funcoes:
       - confirmar_no_painel
       - identidade_no_painel
     falta:
-      - "medicao KAM-504"
       - "textos"
   - id: preparacao
     nome: "A loja prepara o pedido e avisa quando está pronto"
@@ -292,7 +290,6 @@ funcoes:
     pede:
       - incompletos
     falta:
-      - "medicao KAM-553"
       - "terceiro KAM-102"
   - id: filtros
     nome: "A marca, a categoria e o preço na pesquisa"
@@ -452,19 +449,14 @@ antes_de_abrir:
   - KAM-537
   - KAM-538
   - KAM-540
-  - KAM-541
-  - KAM-549
   - KAM-550
   - KAM-554
   - KAM-558
-  - KAM-567
   - KAM-568
   - KAM-569
-  - KAM-571
   - KAM-574
   - KAM-575
   - KAM-577
-  - KAM-579
   - KAM-581
   - KAM-592
   - KAM-593
@@ -476,8 +468,6 @@ nao_trava:
     razao: "Só falta aprovar os textos, na função `cancelar`."
   - ticket: KAM-433
     razao: "Só falta aprovar textos, na função `segunda_pessoa`."
-  - ticket: KAM-519
-    razao: "O código está instalado. Só falta a caixa dos gates."
   - ticket: KAM-534
     razao: "A mensalidade: decisão do fundador de não a exigir para a primeira loja, escrita no ticket."
   - ticket: KAM-506
@@ -987,7 +977,7 @@ diferencas:
     funcao: avisos_fora_das_24h
     estado: em_falta
     razao: >-
-      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Falta medir em `staging`,
+      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Medido em `staging` a 2026-12-30; falta
       a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se. Para as pedir
       à Meta ligam-se antes a `KAMBA_TEMPLATES_DA_LOJA` e a `KAMBA_TEMPLATES_DOS_AVISOS` no `onboarding-lote`, que nenhum
       ambiente tem, e por isso esta tabela não as mostra.
@@ -1379,8 +1369,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-544: o dono confirma que juntou o cartão na Meta, e o `onboarding-lote` vigia o erro de pagamento. Sem ela
-      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; falta medir
-      em `staging`, aprovar os textos e a ordem dele para produção.
+      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; medido em
+      `staging`; falta aprovar os textos e a ordem dele para produção.
     credor: KAM-544
   - eixo: variavel
     nomes:

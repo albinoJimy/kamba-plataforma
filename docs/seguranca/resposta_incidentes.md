@@ -306,9 +306,9 @@ O `audit_log` tem uma cadeia de hash **por tenant** (`prev_hash`, `row_hash`; KA
    python db/auditoria.py verificar --tenant <uuid>
    ```
 
-   O comando usa a identidade omissa (`batch`), que vê tudo. Com `--papel audit` o papel é o
-   `kamba_audit` (só leitura), mas **só vê linhas com `--tenant`**: sem ele, vê zero linhas e
-   responde «intacta» sobre nada (`db/auditoria.py`, comentário em `main`).
+   O comando usa a identidade omissa (`batch`), que vê tudo. Com `--papel audit` pede `--tenant`,
+   `--por` e `--motivo`, e deixa a leitura registada (KAM-601). Para ler as linhas de uma loja, a
+   acção é `ler` (`../auditoria.md` §6).
 
    **O que um `0` vale hoje é pouco**, e o texto não o esconde: nada escreve ainda no `audit_log`
    em produção (`../auditoria.md` §8, item 8), o *job* nocturno é o KAM-078 e o conteúdo das
@@ -521,3 +521,4 @@ exigida: ≥ 90% (*proposta*; 9 em 10 coincidem entre os dois e com a árvore).
 | 0.2 | Novembro 2026 | **KAM-069**: a acção de contenção «suspender um destino de transferência» deixa de ser uma intenção e passa a ter mecanismo — pôr a linha de `platform.tenant_destinations` em `revogado` com `revogado_em`, e a chamada seguinte falha em **≤ 60 s** (o TTL da *cache* da porta), ou de imediato com `invalidar`. Escreve o `kamba_batch`. Era uma das três acções que a nota do critério 1 marcava como dependentes do que ainda não existia; as outras duas continuam (KAM-072, KAM-079). |
 | 0.3 | Novembro 2026 | **KAM-083**: propagação. O campo «Runbook operacional» dizia que o RB-K10 no modelo comum ainda não existia; passa a apontá-lo, em `docs/runbooks/` (onde os alertas e os *linters* os procuram) e não em `ops/runbooks/` | KAM-083 |
 | 0.4 | Novembro 2026 | **KAM-247**: o «Isolar um tenant» deixa de dizer que a chave virtual não existe no compose; o proxy tem base, e o corte por `max_budget: 0` fica por medir em *staging*. | KAM-083 |
+| 0.5 | 2026-12-30 | KAM-601: a leitura do registo com o papel de auditoria pede quem lê e o motivo. | Equipa KAMBÁ (redigido por agente) |

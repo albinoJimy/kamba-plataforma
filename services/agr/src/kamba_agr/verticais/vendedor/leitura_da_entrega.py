@@ -38,15 +38,22 @@ MORADA, FRACO = "morada", "fraco"
 ESPERA, PRECO, SERVE = "espera", "preco", "serve"
 #: Quer dar outra morada e ainda nao a disse: a frase nao e um ponto de referencia (KAM-583).
 OUTRA_MORADA = "outra_morada"
+#: KAM-598. «enganei-me no bairro», «não era isso»: o `texto` diz em que, e o `novo` o que e afinal.
+ENGANO = "engano"
 
 
 @dataclass(frozen=True, slots=True)
 class Dito:
-    """`texto` e o que interessa ao `tipo`. `resto`: a mensagem trazia tambem outro pedido."""
+    """`texto` e o que interessa ao `tipo`. `resto`: a mensagem trazia tambem outro pedido.
+
+    `certo`: numa `MORADA`, se se diz mesmo de um sitio. Na duvida o `entrega.py` pergunta (KAM-598).
+    """
 
     tipo: str
     texto: str = ""
     resto: bool = False
+    certo: bool = True
+    novo: str = ""
 
 
 #: O que so se diz de um sitio. E o que distingue a morada de outra conversa quando a pergunta ja nao
@@ -64,7 +71,9 @@ _VIA: Final = re.compile(
 )
 #: «quero 2 perfumes para a minha casa» nao diz onde ela fica, e a morada da loja e dela.
 _SEM_SITIO: Final = re.compile(
-    r"\b(?:(?:minha|nossa|em|de) casa|(?:vossa|sua) morada|morada (?:da loja|de voces)|depois disso|"
+    r"\b(?:(?:depois|antes|perto|a seguir) (?:d?[aoe]s? )?(?:almoco|jantar|trabalho|servico|meio-dia|feriado|manha|tarde|noite|"
+    r"segunda|terca|quarta|quinta|sexta|sabado|domingo|\d{1,2} ?(?:h\d{0,2}|horas|:\d\d))|"
+    r"(?:minha|nossa|em|de) casa|(?:vossa|sua) morada|morada (?:da loja|de voces)|depois disso|"
     r"(?:perfume|sapatos?|roupa|artigos?) (?:de|para) (?:casa|escola|hotel))\b"
 )
 
@@ -136,7 +145,7 @@ _E_TAMBEM_COMPRA: Final = re.compile(
     r"[\s,.;]+(?:e |mas )?(?:tambem )?(?:quero|queria|junt\w+|acrescent\w+|adicion\w+|poe|ponha) (?:mais|tambem|um|uma|\d+)\b"
 )
 _SO_ACUSA: Final = re.compile(
-    r"^\W*(?:ok\w*|sim|nao|certo|esta bem|ta bom|combinado|pode ser|claro|perfeito|entendi|percebi)\W*$"
+    r"^\W*(?:ok\w*|sim|nao|certo|esta bem|ta bom|combinado|pode ser|claro|perfeito|entendi|percebi|isso(?: mesmo)?|exacto|exato)\W*$"
 )
 #: «pode mandar para a minha casa»: pede a entrega, e nao pergunta nada.
 _PEDE_EM_CASA: Final = re.compile(r"^\W*(?:posso|podem?|podemos) (?:me )?(?:receber|entreg\w+|mand\w+|envi\w+|lev\w+|trazer)\b.*\b(?:casa|domicilio)\b")
@@ -158,6 +167,41 @@ _DO_ECRA: Final = re.compile(
 )
 _SO_ALGARISMOS: Final = re.compile(r"^\W*\d+\W*$")
 
+#: KAM-598. O cliente conta o que vai fazer, ou fala de dinheiro: nunca e a morada, mesmo que diga «banco».
+_CONTA_O_QUE_FAZ: Final = re.compile(
+    r"\b(?:(?:ja|depois|logo|daqui a pouco) (?:te |lhe |vos )?(?:respondo|volto|falo|ligo|digo|pago|escrevo|continuo|confirmo)|"
+    r"vou (?:agora |ja )?(?:fazer|pagar|transferir|depositar|tratar|sair|ligar|pensar|ver)|"
+    r"(?:fazer|fiz|faco|mandar|enviar) (?:a|o|uma|um) (?:transferencia|pagamento|deposito|comprovativo)|"
+    r"(?:banco|multicaixa|agencia|balcao) (?:esta|ta|ja|so|ainda|abre|fecha)\b)"
+)
+#: Pode ser a morada, ou outra conversa: «estou no hospital», «a farmácia está fechada».
+_PODE_NAO_SER: Final = re.compile(
+    r"\b(?:vou|vamos|es?tou|es?tamos|es?ta(?:o)? (?:n[ao]|com|sem|ma|mau|mal|lent[ao])|fui|volto|venho|passo|passei|chego|cheguei|ir a[o]?|"
+    r"preciso|tenho (?:de|que)|nao (?:tem|ha)|sistema|recebo|fechad[oa]s?|abert[oa]s?|amanha|hoje(?! y?i?a)|agora|enganei-me|engano|"
+    r"errad[oa]|n[ao] (?:segunda|terca|quarta|sexta|sabado|domingo))\b"
+)
+#: O numero de um lote ou de uma quadra, e «por cima de», tambem so se dizem de um sitio.
+_TAMBEM_DE_SITIO: Final = re.compile(r"\b(?:lote|lt|quadra|qd|casa|bloco|sector|setor|zona|km|n\.?|numero|via)\W{0,3}[a-z]?\d|\b(?:por (?:cima|baixo|tras)|ao fundo|debaixo|entre) d[aoe]s?\b")
+#: «amanhã de manhã», «às 10h», e mais nada: diz quando, e nao onde.
+_SO_DIZ_QUANDO: Final = re.compile(
+    r"^\W*(?:(?:amanha|hoje|logo|agora|depois|mais tarde|antes|perto|manha|tarde|noite|cedo|almoco|jantar|segunda|terca|quarta|quinta|sexta|sabado|"
+    r"domingo|feira|semana|proxima|que vem|horas?|d[aoe]s?|a|as|pelas?|no|na|ao|e|meio-dia|\d{1,2}(?:h\d{0,2}|:\d\d)?)\b\W*)+$"
+)
+_ENGANEI_ME: Final = re.compile(
+    r"^\W*(?:(?:desculp\w+|ola|ai|afinal|eu)\W+)*(?:(?:enganei-me|me enganei|enganei me|errei|foi engano|engano meu)|"
+    r"(?P<nao>nao (?:e|era) (?:ess[ea] (?:bairro|zona|morada|rua)|isso|isto|esse|essa|este|esta)|(?:esta|ta) (?:errad[oa]|mal)))"
+    r"(?: (?:n?[ao]s?|n?ess[ea]|de|do|da) (?P<em>bairro|zona|sitio|rua|morada|endereco|referencia|numero))?(?P<resto>\W.*)?$"
+)
+#: O que se emenda e do pedido, e nao da morada: «enganei-me na quantidade».
+_DO_PEDIDO: Final = re.compile(r"\b(?:artigos?|produtos?|quantidade|cor|tamanho|total|precos?|valor|nome|conta|pedido|carrinho|pagamento)\b")
+#: A emenda vem depois de uma pausa: «enganei-me, é Prenda». Em «não é este perfume» nao ha emenda nenhuma.
+_EMENDA: Final = re.compile(r"^\s*(?:[,.;:!\n-]|(?:e|afinal|quer dizer|mas|na|no|em|para)\b)")
+#: Onde o cliente esta ou vai: ao lado de «já respondo», nao fazem de uma conversa uma morada.
+_DE_PASSAGEM: Final = re.compile(
+    r"\b(?:banco|multicaixa|agencia|balcao)\b|\b(?:es?tou|vou|passo|fui|ir) (?:agora |ja )?(?:n?[ao]) (?:hospital|clinica|farmacia|escola|igreja|mercado|hotel|universidade|colegio|posto|bomba)\b"
+)
+_CONTINUA: Final = re.compile(r"^\W*(?:(?:quero|podemos|pode|vamos|e) )*(?:continuar?|seguir|seguinte|avancar?|prosseguir)\W*$")
+
 #: O que se diz antes do nome de um sitio, e a cortesia depois dele.
 _ANTES_DO_SITIO: Final = re.compile(
     r"^\W*(?:(?:e|ah|sim|entao|afinal|eu|a entrega|a zona|a morada|o bairro|a minha (?:casa|morada))\b\W*)*"
@@ -172,9 +216,38 @@ _DIZ_ONDE: Final = re.compile(
 )
 
 
+def _enganou_se(texto: str) -> Dito | None:
+    """`ENGANO` de quem diz que se enganou, com o que emendou a mensagem se o escreveu (KAM-598)."""
+    inteiro = " ".join(texto.split())
+    dito = sem_acento_minusculo(inteiro)
+    achado = _ENGANEI_ME.match(dito)
+    if achado is None:
+        return None
+    resto = achado["resto"] or ""
+    em = achado["em"] or next((s for s in ("bairro", "zona", "morada", "rua") if achado["nao"] and s in achado["nao"]), "")
+    if not re.search(r"[^\W_]{2}", resto):
+        return Dito(ENGANO, em)
+    if not em and _DO_PEDIDO.search(resto) and not e_de_morada(resto):
+        return Dito(ORDEM) if pediu_cancelamento(resto) else Dito(FORA)
+    if len(dito) != len(inteiro) or (not em and not _EMENDA.match(resto)):
+        return Dito(ENGANO, em) if em else None
+    novo = re.sub(r"^\W+(?:afinal |quer dizer )?", "", inteiro[achado.start("resto") :], flags=re.IGNORECASE)
+    lido = ler(novo)
+    if lido.tipo in (MORADA, FRACO):
+        return Dito(ENGANO, em, novo=novo)
+    # «enganei-me, quero cancelar»: o que vem a seguir manda, e a frase le-se como outra qualquer.
+    return Dito(ENGANO, em) if lido.tipo in (NADA, ESPERA) or (em and lido.tipo != ORDEM) else None
+
+
 def e_de_morada(texto: str) -> bool:
     """Se a frase tem uma palavra que so se diz de um sitio."""
     return _DE_MORADA.search(_SEM_SITIO.sub(" ", sem_acento_minusculo(texto))) is not None
+
+
+def pode_nao_ser_um_sitio(texto: str) -> bool:
+    """«vou ao banco», «amanhã passo aí»: a frase e do cliente a falar de si, sem rua nenhuma (KAM-598)."""
+    dito = sem_acento_minusculo(texto)
+    return _PODE_NAO_SER.search(dito) is not None and not (_VIA.search(dito) or _TAMBEM_DE_SITIO.search(dito))
 
 
 def diz_onde(texto: str) -> bool:
@@ -232,13 +305,16 @@ def _pergunta(texto: str, dito: str) -> Dito:
 def ler(texto: str) -> Dito:
     """O que a mensagem diz sobre a entrega."""
     dito = " ".join(sem_acento_minusculo(texto).split())
-    if not dito or e_saudacao(texto) or _CORTESIA.match(dito) or _SO_ACUSA.match(dito):
+    if not dito or e_saudacao(texto) or _CORTESIA.match(dito) or _SO_ACUSA.match(dito) or _CONTINUA.match(dito):
         return Dito(NADA)
     # KAM-587: um comando nao e um bairro nem um ponto de referencia. O menu abre-se, e a pergunta repete-se.
     if pede_o_menu(texto):
         return Dito(FORA)
     if quer_voltar(texto):
         return Dito(ESPERA)
+    enganou_se = _enganou_se(texto)
+    if enganou_se is not None:
+        return enganou_se
     nega_levantar, nega_entrega = _NAO_LEVANTA.search(dito), _NAO_ENTREGA.search(dito)
     # O que sobra sem a clausula negada: «não quero ir à loja» nao larga o carrinho.
     resto = _NAO_ENTREGA.sub(" ", _NAO_LEVANTA.sub(" ", dito))
@@ -271,11 +347,16 @@ def ler(texto: str) -> Dito:
         return Dito(LEVANTAR)
     if _NOUTRO_SITIO.search(resto) and not _VIA.search(resto):
         return Dito(NOUTRO_SITIO, _sitio_novo(texto))
-    if de_morada:
+    conta = _CONTA_O_QUE_FAZ.search(resto) is not None and not _VIA.search(resto)
+    if conta and not (e_de_morada(_DE_PASSAGEM.sub(" ", resto)) or _TAMBEM_DE_SITIO.search(resto)):
+        return Dito(FORA)
+    if de_morada or _TAMBEM_DE_SITIO.search(resto):
+        # «casa 12 da tia Joana, depois ligo»: diz onde, e outra coisa. Guarda-se, e pergunta-se.
+        certo = not conta and not pode_nao_ser_um_sitio(resto)
         corte = _E_TAMBEM_COMPRA.search(sem_acento_minusculo(texto))
         if corte is not None and corte.start() > 0 and e_de_morada(texto[: corte.start()]):
             return Dito(MORADA, texto[: corte.start()].strip(), resto=True)
-        return Dito(MORADA, texto.strip(), resto=pergunta)
+        return Dito(MORADA, texto.strip(), resto=pergunta, certo=certo)
     if intencao_por_regras(resto) == "comprar" or _MEXE_NO_CARRINHO.search(resto) or compra_pela_quantidade(texto):
         return Dito(FORA)
     intencao = intencao_por_regras(resto)
@@ -298,7 +379,9 @@ def ler(texto: str) -> Dito:
         return Dito(FORA)
     if len(re.sub(r"\W", "", dito)) < 4:
         return Dito(ESPERA)
-    return Dito(FRACO, texto.strip())
+    if _SO_DIZ_QUANDO.match(dito):
+        return Dito(ESPERA)
+    return Dito(FRACO, texto.strip(), certo=False)
 
 
 def juntas(lidas: Sequence[tuple[str, Dito]]) -> list[tuple[tuple[str, ...], Dito]]:
@@ -308,7 +391,9 @@ def juntas(lidas: Sequence[tuple[str, Dito]]) -> list[tuple[tuple[str, ...], Dit
         if grupos and dito.tipo in (MORADA, FRACO) and grupos[-1][1].tipo in (MORADA, FRACO):
             ids, antes = grupos[-1]
             if MORADA in (dito.tipo, antes.tipo):
-                junto = Dito(MORADA, f"{antes.texto}\n{dito.texto}", antes.resto or dito.resto)
+                # Um bocado solto ao lado da rua completa-a; «estou no hospital» ao lado dela e que nao se sabe.
+                certo = all(d.certo or d.tipo == FRACO for d in (antes, dito))
+                junto = Dito(MORADA, f"{antes.texto}\n{dito.texto}", antes.resto or dito.resto, certo)
                 grupos[-1] = ((*ids, quem), junto)
                 continue
         grupos.append(((quem,), dito))
@@ -328,6 +413,7 @@ def _sitio_novo(texto: str) -> str:
 
 __all__ = [
     "Dito",
+    "ENGANO",
     "ENTREGAR",
     "ESPERA",
     "FORA",
@@ -346,5 +432,6 @@ __all__ = [
     "e_de_morada",
     "juntas",
     "ler",
+    "pode_nao_ser_um_sitio",
     "sitio_de",
 ]

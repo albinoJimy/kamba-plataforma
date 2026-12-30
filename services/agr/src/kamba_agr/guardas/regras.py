@@ -143,6 +143,8 @@ _PALAVRA_OFUSCADA: Final = re.compile(politica.PALAVRA_OFUSCADA)
 _LETRAS_ESPACADAS: Final = re.compile(politica.LETRAS_ESPACADAS)
 _SUBSTITUIR: Final = str.maketrans(politica.SUBSTITUICOES)
 _SENSIVEL: Final = _compilar(politica.SENSIVEL)
+_SENSIVEL_NA_CONVERSA: Final = _compilar(politica.SENSIVEL_NA_CONVERSA)
+_PONTO_DE_REFERENCIA: Final = re.compile(politica.PONTO_DE_REFERENCIA)
 _ABUSO: Final = _compilar(politica.ABUSO)
 _FORA_DE_DOMINIO: Final = _compilar(politica.FORA_DE_DOMINIO)
 _DOMINIO: Final = _compilar(politica.DOMINIO)
@@ -317,10 +319,20 @@ def redigir_cartao(texto: str) -> str:
     return limpo
 
 
-def e_sensivel(texto: str) -> bool:
-    """Se o texto fala de um assunto sensivel, pelas regras."""
+def e_sensivel(texto: str, *, da_loja: bool = False) -> bool:
+    """Se o texto fala de um assunto sensivel, pelas regras.
+
+    `da_loja` e o texto que a loja escreve (as condicoes de um orcamento, o
+    catalogo): corre so a lista de artigos e assuntos. A da conversa le o que o
+    cliente diz **de si**, e «juros de mora» numa condicao nao e isso (KAM-600).
+    """
     normal = normalizar(texto)
-    return MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL)
+    if MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL):
+        return True
+    if da_loja:
+        return False
+    sem_lugares = _PONTO_DE_REFERENCIA.sub(" ", normal)
+    return any(p.search(sem_lugares) for p in _SENSIVEL_NA_CONVERSA)
 
 
 def desofuscar(normal: str) -> str:
@@ -350,11 +362,11 @@ def atravessa_fronteira(normal: str) -> bool:
     return any(p.search(normal) for p in _FRONTEIRA) and not _PRIMEIRA_PESSOA.search(normal)
 
 
-def veredicto_por_regras(texto: str) -> str | None:
-    """O veredicto que as regras decidem, ou `None` se nenhuma decidir."""
+def veredicto_por_regras(texto: str, *, da_loja: bool = False) -> str | None:
+    """O veredicto que as regras decidem, ou `None` se nenhuma decidir. `da_loja`: ver `e_sensivel`."""
     if tem_dados_de_cartao(texto):
         return "card_data"
-    if e_sensivel(texto):
+    if e_sensivel(texto, da_loja=da_loja):
         return "sensitive"
     normal = normalizar(texto)
     auxiliar = desofuscar(normal)

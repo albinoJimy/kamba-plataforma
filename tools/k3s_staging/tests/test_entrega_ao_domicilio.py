@@ -114,6 +114,8 @@ class No:
                 if self.falha != "fica_a_velha":
                     self.moradas.clear()
                 return self.resumo(marca=self.falha == "marca_a_mais")
+            if ident == "morada:certa":
+                return self.resumo()
             assert ident == "confirm:1", ident
             self.encomenda = {"taxa": 0 if self.falha == "taxa" else 150000}
             return self.diz("Pedido registado.")
@@ -127,6 +129,10 @@ class No:
         if "nao consigo ver" in dito:
             self.moradas[-1]["referencia"] = dito if self.falha == "nao_ve" else ""
             return self.diz("Escreva a rua e um ponto de referência.")
+        if "hospital" in dito:
+            if self.falha == "calado":
+                return self.resumo()
+            return self.diz("É esta a morada?", ("Sim, é esta", "morada:certa"), ("Escrever outra", "morada:outra"))
         if dito.startswith("Rua") and self.falha == "so_a_rua" and not self.moradas[-1]["pin"]:
             self.moradas[-1]["referencia"] = dito
             return self.diz("Envie a localização.")
@@ -201,13 +207,14 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertIn("o dono le a morada, com auditoria", no.emitidos)
         self.assertEqual({z["activa"] for z in no.zonas.values()}, {False})
-        self.assertEqual(no.clientes, [], "o contacto com encomenda nao entra na limpeza")
+        self.assertEqual(len(no.clientes), 1, "so o contacto da duvida, sem encomenda, entra na limpeza")
 
     def test_cada_defeito_reprova_e_as_zonas_desligam_se(self) -> None:
         for falha, passo in (
             ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"),
             ("nao_ve", "quem nao ve ouve outra vez"), ("so_a_rua", "so a rua escrita chega"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
+            ("calado", "na duvida pergunta (KAM-598)"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
             ("sem_marca", "a morada no resumo, so a marca"), ("alterar", "o Alterar tem a entrega"),
             ("marca_a_mais", "a levantar, sem morada"), ("fica_a_velha", "a morada fica presa a encomenda"),

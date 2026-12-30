@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import unittest
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any, Final
 
 from kamba_agr.verticais.vendedor.apoio import TTL_DO_CARRINHO_S
@@ -152,6 +153,83 @@ class TestOPonto(NosPontos):
                 self.assertEqual((fechada["stage"], self.ponto(fechada)), ("done", ZONA))
                 self.assertEqual(self.carrinho(self.fala("deixa estar")), tinha)
                 self.assertEqual(self.texto, TEXTOS_DAS_ESCOLHAS["quer_esvaziar"])
+
+
+class TestDepoisDeCancelar(NosPontos):
+    """KAM-597: o que a tabela do KAM-589 mostrou."""
+
+    def test_um_sim_ou_um_numero_nao_repoe_o_artigo_cancelado(self) -> None:
+        for ponto, larga in ((POR_CONFIRMAR, "cancelar"), (ZONA, "cancelar"), (QUANTIDADE, "não quero")):
+            for frase in ("sim", "2", "duas", "ok então", "sim, por favor"):
+                with self.subTest(ponto=ponto, frase=frase):
+                    self.ir_ate(ponto)
+                    self.assertEqual(self.ponto(self.fala(larga)), SEM_CARRINHO)
+                    self.assertEqual(self.carrinho(self.fala(frase)), {})
+
+    def test_o_que_vem_pelo_meio_nao_o_traz_de_volta(self) -> None:
+        for meio in ("onde fica a loja?", "ver carrinho", "#modo:entrega"):
+            with self.subTest(meio):
+                self.ir_ate(MODALIDADE)
+                botao = self.no_ecra(meio[1:]) if meio[0] == "#" else None
+                self.fala("cancelar")
+                self.conversa.turno(botao=botao) if botao else self.fala(meio)
+                self.assertEqual(self.carrinho(self.fala("sim")), {})
+
+    def test_um_ok_pelo_meio_nao_impede_de_o_querer(self) -> None:
+        self.ir_ate(POR_CONFIRMAR)
+        for frase in ("cancelar", "ok", "sim"):
+            self.fala(frase)
+        self.assertEqual(sum(self.carrinho(self.fala("quero essa")).values()), 1)
+
+    def test_quem_volta_a_falar_do_artigo_compra_o(self) -> None:
+        for frase, quantas in (("quero essa", 1), ("sim, quero", 1), ("quero 2", 2), ("2 unidades", 2)):
+            with self.subTest(frase):
+                self.ir_ate(POR_CONFIRMAR)
+                self.fala("cancelar")
+                self.assertEqual(sum(self.carrinho(self.fala(frase)).values()), quantas)
+                self.assertEqual(sum(self.carrinho(self.fala("3")).values()), 3, "a quantidade volta a corrigir-se")
+
+    def test_cancelar_e_perguntar_no_mesmo_lote(self) -> None:
+        self.ir_ate(POR_CONFIRMAR)
+        self.fala("cancela", "onde fica a loja?")
+        self.assertEqual(self.carrinho(self.fala("sim")), {})
+
+
+class TestNaListaDosPontos(NosPontos):
+    def test_um_numero_solto_e_o_ponto_e_nao_a_quantidade(self) -> None:
+        for *ditas, onde in (("2", "Loja 2 Viana"), ("1", "Loja Talatona"), ("o 2", "Loja 2 Viana"), ("ok, 2 por favor", "Loja 2 Viana"),
+                            ("2", "obrigado", "Loja 2 Viana")):
+            with self.subTest(ditas):
+                tinha = self.carrinho(self.ir_ate(PONTO_DE_LEVANTAMENTO))
+                final = self.fala(*ditas)
+                self.assertEqual((self.carrinho(final), self.ponto(final)), (tinha, POR_CONFIRMAR))
+                self.assertIn(f"Levantar em: {onde}", self.texto)
+
+    def test_o_que_diz_a_quantidade_continua_a_ser_a_quantidade(self) -> None:
+        for frase, quantas in (("quero 2", 2), ("2 unidades", 2), ("5", 5)):
+            with self.subTest(frase):
+                self.ir_ate(PONTO_DE_LEVANTAMENTO)
+                final = self.fala(frase)
+                self.assertEqual((sum(self.carrinho(final).values()), self.ponto(final)), (quantas, PONTO_DE_LEVANTAMENTO))
+
+
+class TestComUmPedidoPorPagar(NosPontos):
+    def pergunta(self, frase: str) -> dict[str, Any]:
+        self.ir_ate(POR_PAGAR)
+        self.encomendas.lidas = tuple(replace(e, cancelamento="cliente") for e in self.encomendas.lidas)
+        return self.fala(frase)
+
+    def test_cancelar_pergunta_pelo_pedido_e_nao_se_esquece_dele(self) -> None:
+        final = self.pergunta("cancelar")
+        self.assertRegex(self.texto, r"Quer cancelar o pedido \w+\?$")
+        self.assertEqual(self.ponto(final), POR_PAGAR)
+        self.assertEqual(self.ponto(self.fala("não")), POR_PAGAR)
+
+    def test_nao_quero_e_deixa_estar_dizem_que_ele_continua(self) -> None:
+        for frase in ("não quero", "deixa estar"):
+            with self.subTest(frase):
+                self.assertEqual(self.ponto(self.pergunta(frase)), POR_PAGAR)
+                self.assertIn("continua registado", self.texto)
 
 
 if __name__ == "__main__":

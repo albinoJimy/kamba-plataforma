@@ -77,9 +77,11 @@ class TestOInventario(unittest.TestCase):
                 "reconciliacao-do-proxypay",
                 # KAM-571: o gasto das lojas no modelo, no `onboarding-lote`.
                 "varredura-dos-orcamentos-llm",
+                # KAM-534: a mensalidade, no `pay` e no `onboarding-lote`. Só com a flag, que ninguém tem ligada.
+                "meses-da-mensalidade", "regua-da-mensalidade",
             },
         )
-        self.assertGreaterEqual(len(por_estado["por_agendar"]), 11)
+        self.assertGreaterEqual(len(por_estado["por_agendar"]), 10)
 
     def test_cada_linha_tem_o_ponto_de_entrada_com_linha(self):
         for job in INVENTARIO:
@@ -143,7 +145,7 @@ class TestOInventario(unittest.TestCase):
 
     def test_canario_um_ciclo_proprio_sem_servico(self):
         mexido = [dataclasses.replace(j, servico="nao-existe") if j.estado == "ciclo_proprio" else j for j in INVENTARIO]
-        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 7)
+        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 9)
 
     def test_canario_dentro_de_um_job_que_nao_e_agendado(self):
         nome = next(j.nome for j in INVENTARIO if j.estado == "por_agendar")

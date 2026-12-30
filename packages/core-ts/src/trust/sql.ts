@@ -157,7 +157,7 @@ export const SQL_TRUST_DE_ONDE_VEIO = `
  * casos, e falha fechado nos três — o tenant fica `suspenso` e o recurso não o
  * levanta:
  *
- * * uma suspensão da régua de cobrança (KAM-058): o tenant continua a dever;
+ * * uma suspensão da régua de cobrança de antes do KAM-534: era dela, e não de T&S;
  * * uma suspensão de T&S que partiu de `restrito` (a restrição da Meta): voltar
  *   a `ativo` apagava-a, e o grafo da `0058` não tem `suspenso → restrito` (a
  *   razão do critério 7 da régua; achado 1 da revisão adversarial);
@@ -175,7 +175,7 @@ export const SQL_TRUST_SUSPENSAO_E_DO_TRUST = `
             WHERE u.motivo = $2 AND u.de = 'ativo') AS do_trust
 `;
 
-/** O evento da transição, na transacção dela. A forma do `SQL_REGUA_EMITIR`. */
+/** O evento da transição, na transacção dela. */
 export const SQL_TRUST_EMITIR = `
   SELECT platform.evt_emitir(
     $1, 1::smallint, $2::uuid, 'tenant', $2::text, $3::jsonb

@@ -154,10 +154,10 @@ class Geradas(ComMenu, ComRevisao):
         self.com.declarados.append(qual)
         return ToolResult(ok=True, data={"desfecho": "declarado", "numero_publico": qual})
 
-    def fala(self, frase: str) -> dict[str, Any]:
+    def fala(self, *frases: str) -> dict[str, Any]:
         self.vezes += 1
         return pelo_turno(
-            self.conversa, f"m{self.vezes}", (frase,),
+            self.conversa, f"m{self.vezes}", frases,
             dados=lambda g, thread, textos: separar(g, thread, textos, self.conversa.relogio()),
             morada=separar_a_morada,
         )  # fmt: skip
@@ -203,7 +203,11 @@ class Geradas(ComMenu, ComRevisao):
             ids = de_agora if de_agora and sorte.random() < 0.8 else list(vistos)
             if sorte.random() < 0.95:
                 ids = [b for b in ids if b not in DE_UM_COLEGA]  # um colega acaba a conversa
-            if ids and sorte.random() < 0.6:
+            if len(declarados) < len(pedidos) and sorte.random() < 0.3:
+                frase = sorte.choice(PAGARAM)  # senao declara-se em tres conversas de 350 (KAM-599)
+                historia.append(frase)
+                final = self.fala(frase)
+            elif ids and sorte.random() < 0.6:
                 botao = sorte.choices(ids, [4 if b.startswith(A_COMPRA) else 1 for b in ids])[0]
                 historia.append(f"[{botao}]")
                 final = self.conversa.turno(botao=botao)

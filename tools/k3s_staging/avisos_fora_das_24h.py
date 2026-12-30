@@ -16,7 +16,8 @@ documenta, assinado por nos, e nao um telefone. Os outros onze avisos estao em `
 se pede a Meta: a `KAMBA_TEMPLATES_DOS_AVISOS` continua desligada.
 
 **O que muda em `staging`.** Fica **uma encomenda sintetica** cancelada do `stg-carregador`, com o contacto dela: a base nao
-deixa apaga-la. Nao corras isto durante uma instalacao.
+deixa apaga-la. Nao corras isto durante uma instalacao. Pode acender o alerta P3 `resposta_com_janela_fechada`, porque a janela se
+fecha de proposito: durante a medicao e esperado.
 
 `python -m k3s_staging --root .. avisos-fora-das-24h --ambiente staging --ssh <destino> --chave <chave>`.
 """

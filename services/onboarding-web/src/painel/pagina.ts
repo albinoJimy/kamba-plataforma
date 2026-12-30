@@ -35,6 +35,7 @@ import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from 
 import { avisosPorSmsLigados, codigoPorEmailLigado } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
+import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
 
 import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
@@ -53,7 +54,7 @@ import {
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
-import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 export { cabecalhos };
 
@@ -171,6 +172,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
   // KAM-580: o mesmo, com a do email para entrar.
   const email = codigoPorEmailLigado(process.env) ? '<a href="/painel/email">Email para entrar</a>' : "";
+  // KAM-534: o mesmo, com a da mensalidade.
+  const mensalidade = mensalidadeLigada(process.env) ? '<a href="/painel/mensalidade">Mensalidade</a>' : "";
   // KAM-551: a do número do dono, onde a troca está montada (o `montarTroca` do `../server.ts`).
   const telefone = (process.env["ONBOARDING_IDENTITY_DB_URL"] ?? "").trim() === "" ? "" : '<a href="/painel/telefone">Número do dono</a>';
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
@@ -185,7 +188,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${email}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${email}${mensalidade}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -765,7 +768,7 @@ export function paginaSemSessao(nonce: string): string {
 <body><h1>Entrar no painel</h1><p>A sua sessão terminou ou não existe. Entre outra vez com o código que recebe por SMS.</p>
 <form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
-<form id="conferir" method="post" class="cartao" hidden>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" hidden><p>${VALIDADE_DO_CODIGO} Se passar, peça outro.</p>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Entrar</button>${
     codigoPorEmailLigado(process.env) ? ' <button type="button" id="por-email">Não recebi o SMS: mandar para o meu email</button>' : ""
   }</form>
@@ -800,7 +803,7 @@ export function paginaDoCodigoDaLigacao(nonce: string, bilhete: string): string 
   return moldura(
     nonce,
     "Ligar o número",
-    `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar.</p>
+    `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar. ${VALIDADE_DO_CODIGO} Se passar, recarregue a página para receber outro. Se não chegar, espere uma hora e recarregue outra vez.</p>
 ${PROCURAR_O_SMS}
 <form id="conferir" method="post" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Continuar</button></form><p id="saida" role="status"></p>`,

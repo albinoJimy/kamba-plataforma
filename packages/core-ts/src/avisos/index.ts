@@ -195,6 +195,7 @@ export {
   SQL_SITUACAO,
   TECTO_POR_DIA,
   VARIAVEL_DO_SMS,
+  carteiroDaMensalidade,
   voltaDoSmsAoDono,
   type Conjunto,
   type OpcoesDaVolta,

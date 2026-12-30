@@ -4,7 +4,7 @@
  * As barreiras — um ciclo por período, a conta da KAMBÁ, o `paga` atado ao
  * ledger, a dupla de ops, a sombra — medem-se contra a base em
  * `db/tests_pagamentos/test_billing.py`, com as cadeias SQL deste módulo. Aqui
- * mede-se o período, o preço em vigor, a validade, o cálculo da sombra, e a
+ * mede-se o período, a validade, o cálculo da sombra, e a
  * **ordem** e a atomicidade dos *jobs* com uma ligação falsa que regista o que
  * recebe.
  */
@@ -24,23 +24,25 @@ import {
   SQL_BILLING_CONFIRMAR_OPS,
   SQL_BILLING_CONTEXTO,
   SQL_BILLING_EMITIR,
-  SQL_BILLING_PRECARIO,
+  SQL_BILLING_CONCLUIR,
+  SQL_BILLING_CONTA,
+  SQL_BILLING_POR_CONCLUIR,
+  SQL_BILLING_TRANCAR_CICLO,
   SQL_BILLING_SUBSCRICOES,
   SQL_MUDAR_PLANO,
   SQL_SOMBRA_GRAVAR,
   SQL_SOMBRA_POR_MEDIR,
   SubscricaoInexistente,
   TaxaInvalida,
-  type LinhaDoPrecario,
   abrirCiclos,
   acumularSombra,
   aprovarPorOps,
   comissaoEmSombra,
+  concluirAprovadas,
   dataEmLuanda,
   emissorManual,
   mudarPlano,
   periodoDe,
-  precoEmVigor,
   validadeDaCobranca,
 } from "../src/pagamentos/index.ts";
 import type { ClienteSql } from "../src/eventos/publicador.ts";
@@ -68,10 +70,6 @@ const vazio: Resposta = { rows: [], rowCount: 0 };
 const TENANT = "00000000-0000-4000-8000-0000000000a1";
 const SUB = "00000000-0000-4000-8000-0000000000b1";
 const CONTA = { id: "00000000-0000-4000-8000-0000000000c1", provider: "manual" };
-
-function linha(plano: string, valor: bigint, de: string, ate: string | null = null): LinhaDoPrecario {
-  return { id: `${plano}-${de}`, plano, valorMinor: valor, validoDe: de, validoAte: ate };
-}
 
 describe("billing: o periodo", () => {
   it("vai de dia a dia do mes seguinte, meio-aberto", () => {
@@ -103,45 +101,6 @@ describe("billing: o periodo", () => {
   });
 });
 
-describe("billing: o preco em vigor (criterio 6)", () => {
-  const linhas = [
-    linha("base", 1_000_000n, "2026-01-01"),
-    linha("base", 1_200_000n, "2026-11-15"),
-    linha("outro", 9n, "2026-01-01"),
-  ];
-
-  it("e o do inicio do periodo, e nao o do dia do job", () => {
-    assert.equal(precoEmVigor(linhas, "base", "2026-11-01")?.valorMinor, 1_000_000n);
-    assert.equal(precoEmVigor(linhas, "base", "2026-12-01")?.valorMinor, 1_200_000n);
-  });
-
-  it("no proprio valido_de ja vale", () => {
-    assert.equal(precoEmVigor(linhas, "base", "2026-11-15")?.valorMinor, 1_200_000n);
-  });
-
-  it("o valido_ate e exclusivo, e sem linha nao ha preco", () => {
-    const comFim = [linha("fim", 5n, "2026-01-01", "2026-06-01")];
-    assert.equal(precoEmVigor(comFim, "fim", "2026-05-31")?.valorMinor, 5n);
-    assert.equal(precoEmVigor(comFim, "fim", "2026-06-01"), null);
-    assert.equal(precoEmVigor(linhas, "base", "2025-12-31"), null);
-    assert.equal(precoEmVigor(linhas, "inexistente", "2026-11-01"), null);
-  });
-
-  it("um plano descontinuado nao ressuscita o preco anterior", () => {
-    const descontinuado = [
-      linha("velho", 1_000n, "2026-01-01"),
-      linha("velho", 2_000n, "2026-06-01", "2026-09-01"),
-    ];
-    assert.equal(precoEmVigor(descontinuado, "velho", "2026-08-01")?.valorMinor, 2_000n);
-    assert.equal(precoEmVigor(descontinuado, "velho", "2026-09-01"), null);
-    assert.equal(precoEmVigor(descontinuado, "velho", "2026-05-01")?.valorMinor, 1_000n);
-  });
-
-  it("nao se engana pela ordem das linhas", () => {
-    assert.equal(precoEmVigor([...linhas].reverse(), "base", "2026-12-01")?.valorMinor, 1_200_000n);
-  });
-});
-
 describe("billing: validade e sombra", () => {
   it("a cobranca vale 72 h", () => {
     assert.equal(HORAS_DE_VALIDADE, 72);
@@ -170,52 +129,37 @@ describe("billing: validade e sombra", () => {
   });
 });
 
+const DA_KAMBA = { ...CONTA, pagar_para: "Banco X · KAMBA · AO06" };
+const SUBSCRICAO = { id: SUB, tenant_id: TENANT, periodo_dia: 1, cobrar_desde: "2026-11-01" };
+
+/** `ciclo` e o que a instrucao que abre o mes devolve; o valor e a RLS medem-se contra a base (`regua.bd.test.ts`). */
 function baseDoJob(opcoes: {
-  cicloNovo: boolean;
-  preco?: string;
+  ciclo?: { total: string | null; id: string | null };
+  subscricoes?: Record<string, unknown>[];
   falhaNa?: string;
+  semConta?: boolean;
   contaInactiva?: boolean;
 }): BaseFalsa {
+  const linhas = (rows: Record<string, unknown>[]): Resposta => ({ rows, rowCount: rows.length });
   return new BaseFalsa((sql) => {
-    if (opcoes.falhaNa !== undefined && sql === opcoes.falhaNa) throw new Error("falha forcada");
-    if (sql === SQL_BILLING_SUBSCRICOES) {
-      return {
-        rows: [{ id: SUB, tenant_id: TENANT, plano: "base", estado: "ativa", periodo_dia: 1 }],
-        rowCount: 1,
-      };
-    }
-    if (sql === SQL_BILLING_PRECARIO) {
-      return opcoes.preco === undefined
-        ? vazio
-        : {
-            rows: [
-              { id: "p1", plano: "base", valor_minor: opcoes.preco, valido_de: "2026-01-01", valido_ate: null },
-            ],
-            rowCount: 1,
-          };
-    }
-    if (sql === SQL_BILLING_ABRIR_CICLO) {
-      return opcoes.cicloNovo ? { rows: [{ id: "ciclo-1" }], rowCount: 1 } : vazio;
-    }
-    if (sql === SQL_BILLING_COBRANCA) {
-      return opcoes.contaInactiva === true ? vazio : { rows: [{ id: "cobranca-1" }], rowCount: 1 };
-    }
+    if (sql === opcoes.falhaNa) throw new Error("falha forcada");
+    if (sql === SQL_BILLING_CONTA) return linhas(opcoes.semConta === true ? [] : [DA_KAMBA]);
+    if (sql === SQL_BILLING_SUBSCRICOES) return linhas(opcoes.subscricoes ?? [SUBSCRICAO]);
+    if (sql === SQL_BILLING_ABRIR_CICLO) return linhas([opcoes.ciclo ?? { total: "1000000", id: "ciclo-1" }]);
+    if (sql === SQL_BILLING_COBRANCA) return linhas(opcoes.contaInactiva === true ? [] : [{ id: "cobranca-1" }]);
     return vazio;
   });
 }
 
 const AGORA = new Date("2026-11-13T10:00:00Z");
+const OPCOES = { agora: AGORA, gerarId: () => "cobranca-1" };
 
 describe("billing: o job de abertura (criterio 2)", () => {
   it("abre o ciclo, a cobranca de 72 h, emite no ledger e marca o ciclo, numa transaccao", async () => {
-    const bd = baseDoJob({ cicloNovo: true, preco: "1000000" });
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "cobranca-1",
+    const bd = baseDoJob({});
+    assert.deepEqual(await abrirCiclos(bd, OPCOES), {
+      semConta: false, abertos: ["ciclo-1"], jaAbertos: 0, porComecar: 0, semPreco: [], falhas: [],
     });
-    assert.deepEqual(relatorio, { abertos: ["ciclo-1"], jaAbertos: 0, semPreco: [], falhas: [] });
     assert.deepEqual(bd.sqls.slice(2), [
       "BEGIN",
       SQL_BILLING_CONTEXTO,
@@ -225,74 +169,54 @@ describe("billing: o job de abertura (criterio 2)", () => {
       SQL_BILLING_CICLO_EMITIDO,
       "COMMIT",
     ]);
-    const ciclo = bd.chamadas.find((c) => c.sql === SQL_BILLING_ABRIR_CICLO);
-    assert.deepEqual(ciclo?.parametros, [SUB, TENANT, "2026-11-01", "2026-12-01", "1000000"]);
-    const cobranca = bd.chamadas.find((c) => c.sql === SQL_BILLING_COBRANCA);
-    assert.deepEqual(cobranca?.parametros, [
-      "cobranca-1",
-      TENANT,
-      "ciclo-1",
-      CONTA.id,
-      "manual",
-      null,
-      "1000000",
-      "2026-11-16T10:00:00.000Z",
+    assert.deepEqual(bd.chamadas.find((c) => c.sql === SQL_BILLING_ABRIR_CICLO)?.parametros, [
+      SUB, TENANT, "2026-11-01", "2026-12-01", DA_KAMBA.pagar_para,
     ]);
-    const contexto = bd.chamadas.find((c) => c.sql === SQL_BILLING_CONTEXTO);
-    assert.deepEqual(contexto?.parametros, [TENANT]);
+    assert.deepEqual(bd.chamadas.find((c) => c.sql === SQL_BILLING_COBRANCA)?.parametros, [
+      "cobranca-1", TENANT, "ciclo-1", CONTA.id, "manual", null, "1000000", "2026-11-16T10:00:00.000Z",
+    ]);
+    assert.deepEqual(bd.chamadas.find((c) => c.sql === SQL_BILLING_CONTEXTO)?.parametros, [TENANT]);
   });
 
-  it("um ciclo que ja existe nao abre cobranca nenhuma", async () => {
-    const bd = baseDoJob({ cicloNovo: false, preco: "1000000" });
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "nunca",
-    });
-    assert.equal(relatorio.jaAbertos, 1);
-    assert.deepEqual(relatorio.abertos, []);
-    assert.ok(!bd.sqls.includes(SQL_BILLING_COBRANCA));
-    assert.equal(bd.sqls.at(-1), "COMMIT");
-  });
-
-  it("sem preco, ou com preco zero, nao abre e diz quem ficou de fora", async () => {
-    for (const preco of [undefined, "0"]) {
-      const bd = baseDoJob({ cicloNovo: true, ...(preco === undefined ? {} : { preco }) });
-      const relatorio = await abrirCiclos(bd, {
-        agora: AGORA,
-        conta: CONTA,
-        emissor: emissorManual,
-        gerarId: () => "nunca",
-      });
-      assert.deepEqual(relatorio.semPreco, [SUB]);
-      assert.ok(!bd.sqls.includes("BEGIN"));
+  it("um ciclo que ja existe, ou um mes sem preco, nao abre cobranca nenhuma, e distinguem-se", async () => {
+    const aberto = baseDoJob({ ciclo: { total: "1000000", id: null } });
+    const a = await abrirCiclos(aberto, OPCOES);
+    assert.deepEqual([a.jaAbertos, a.abertos, a.semPreco], [1, [], []]);
+    const semPreco = baseDoJob({ ciclo: { total: null, id: null } });
+    const b = await abrirCiclos(semPreco, OPCOES);
+    assert.deepEqual([b.jaAbertos, b.abertos, b.semPreco], [0, [], [SUB]]);
+    for (const bd of [aberto, semPreco]) {
+      assert.ok(!bd.sqls.includes(SQL_BILLING_COBRANCA));
+      assert.equal(bd.sqls.at(-1), "COMMIT");
     }
   });
 
+  it("um mes que comeca antes do fim do teste nao se abre: ninguem paga dias gratis", async () => {
+    const bd = baseDoJob({ subscricoes: [{ ...SUBSCRICAO, cobrar_desde: "2026-11-02" }] });
+    const relatorio = await abrirCiclos(bd, OPCOES);
+    assert.equal(relatorio.porComecar, 1);
+    assert.ok(!bd.sqls.includes("BEGIN"));
+  });
+
+  it("sem conta da KAMBA com IBAN nao se le loja nenhuma, e diz-se", async () => {
+    const bd = baseDoJob({ semConta: true });
+    assert.equal((await abrirCiclos(bd, OPCOES)).semConta, true);
+    assert.deepEqual(bd.sqls, [SQL_BILLING_CONTA]);
+  });
+
   it("uma falha a meio reverte a transaccao e nao para as outras subscricoes", async () => {
-    const bd = baseDoJob({ cicloNovo: true, preco: "1000000", falhaNa: SQL_BILLING_EMITIR });
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "cobranca-1",
-    });
-    assert.equal(relatorio.falhas.length, 1);
-    assert.equal(relatorio.falhas[0]?.subscricao, SUB);
-    assert.match(relatorio.falhas[0]?.erro ?? "", /falha forcada/);
+    const bd = baseDoJob({ subscricoes: [SUBSCRICAO, { ...SUBSCRICAO, id: "s2" }], falhaNa: SQL_BILLING_EMITIR });
+    const relatorio = await abrirCiclos(bd, OPCOES);
+    assert.deepEqual(relatorio.falhas, [
+      { subscricao: SUB, erro: "falha forcada" }, { subscricao: "s2", erro: "falha forcada" },
+    ]);
     assert.equal(bd.sqls.at(-1), "ROLLBACK");
     assert.ok(!bd.sqls.includes("COMMIT"));
   });
 
   it("uma conta da KAMBA inactiva nao cobra: reverte o ciclo e diz porque", async () => {
-    const bd = baseDoJob({ cicloNovo: true, preco: "1000000", contaInactiva: true });
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "cobranca-1",
-    });
+    const bd = baseDoJob({ contaInactiva: true });
+    const relatorio = await abrirCiclos(bd, OPCOES);
     assert.deepEqual(relatorio.abertos, []);
     assert.match(relatorio.falhas[0]?.erro ?? "", /receita propria activa/);
     assert.ok(!bd.sqls.includes(SQL_BILLING_EMITIR));
@@ -300,42 +224,34 @@ describe("billing: o job de abertura (criterio 2)", () => {
   });
 
   it("um periodo_dia que nao vem inteiro da base e uma falha dita, e nao um NaN", async () => {
-    const bd = new BaseFalsa((sql) =>
-      sql === SQL_BILLING_SUBSCRICOES
-        ? { rows: [{ id: SUB, tenant_id: TENANT, plano: "base", estado: "ativa", periodo_dia: "1" }], rowCount: 1 }
-        : vazio,
-    );
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "x",
+    const bd = baseDoJob({ subscricoes: [{ ...SUBSCRICAO, periodo_dia: "1" }] });
+    assert.match((await abrirCiclos(bd, OPCOES)).falhas[0]?.erro ?? "", /periodo_dia/);
+  });
+});
+
+describe("billing: o que duas pessoas aprovaram fica pago (KAM-534)", () => {
+  const base = (falhaNa?: string): BaseFalsa =>
+    new BaseFalsa((sql) => {
+      if (sql === falhaNa) throw new Error("G-8");
+      if (sql === SQL_BILLING_POR_CONCLUIR) {
+        return { rows: ["c1", "c2"].map((id) => ({ id, tenant_id: TENANT, actor_id: "a2", motivo: "extracto" })), rowCount: 2 };
+      }
+      return sql === SQL_BILLING_CONCLUIR ? { rows: [{ estado_novo: "paga" }], rowCount: 1 } : vazio;
     });
-    assert.match(relatorio.falhas[0]?.erro ?? "", /periodo_dia/);
+
+  it("cada cobranca na sua transaccao, com o contexto da loja e o ciclo trancado", async () => {
+    const bd = base();
+    assert.deepEqual(await concluirAprovadas(bd), { pagas: ["c1", "c2"], falhas: [] });
+    assert.deepEqual(bd.sqls.slice(1, 6), [
+      "BEGIN", SQL_BILLING_CONTEXTO, SQL_BILLING_TRANCAR_CICLO, SQL_BILLING_CONCLUIR, "COMMIT",
+    ]);
   });
 
-  it("le o precario uma vez por plano", async () => {
-    const bd = new BaseFalsa((sql) => {
-      if (sql === SQL_BILLING_SUBSCRICOES) {
-        return {
-          rows: [
-            { id: "s1", tenant_id: "t1", plano: "base", estado: "ativa", periodo_dia: 1 },
-            { id: "s2", tenant_id: "t2", plano: "base", estado: "em_atraso", periodo_dia: 1 },
-          ],
-          rowCount: 2,
-        };
-      }
-      if (sql === SQL_BILLING_PRECARIO) return vazio;
-      return vazio;
-    });
-    const relatorio = await abrirCiclos(bd, {
-      agora: AGORA,
-      conta: CONTA,
-      emissor: emissorManual,
-      gerarId: () => "x",
-    });
-    assert.equal(bd.sqls.filter((s) => s === SQL_BILLING_PRECARIO).length, 1);
-    assert.deepEqual(relatorio.semPreco, ["s1", "s2"]);
+  it("uma recusa da base reverte, diz-se, e a seguinte corre na mesma", async () => {
+    const bd = base(SQL_BILLING_CONCLUIR);
+    const r = await concluirAprovadas(bd);
+    assert.deepEqual(r.falhas.map((f) => f.cobranca), ["c1", "c2"]);
+    assert.ok(!bd.sqls.includes("COMMIT"));
   });
 });
 

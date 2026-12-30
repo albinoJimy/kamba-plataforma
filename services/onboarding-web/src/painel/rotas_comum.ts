@@ -61,6 +61,7 @@ import type { ContaBancariaDoPainel } from "./conta_bancaria.ts";
 import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
 import type { LimitacaoDoPainel } from "./limitacao.ts";
+import type { MensalidadeDoPainel } from "./mensalidade.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
 
@@ -130,6 +131,8 @@ export interface OpcoesDoPainel {
   readonly emailDeEntrada?: OpcoesDoEmailDeEntrada | undefined;
   /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
   readonly limitacao?: LimitacaoDoPainel | undefined;
+  /** KAM-534: o que a loja paga à KAMBÁ. Ausente com a flag desligada, e a rota dá 404. */
+  readonly mensalidade?: MensalidadeDoPainel | undefined;
   /** Há uma versão nova dos contratos por aceitar? (KAM-444) */
   readonly contratos?: { readonly versaoNova: (casoId: string) => Promise<boolean> } | undefined;
   readonly canal: LeitorDoCanal;

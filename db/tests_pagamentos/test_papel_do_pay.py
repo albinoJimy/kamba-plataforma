@@ -128,8 +128,8 @@ class TestCobrancasDeAssinatura(ComBilling):
         super().setUp()
         self.cur = self.ligar("admin").cursor()
         self.cur.execute(CONTEXTO.sql, CONTEXTO.args(self.tenant))
-        self.cur.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, PRECO))
-        self.ciclo = str(self.cur.fetchone()[0])
+        self.cur.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, "Banco de ensaio"))
+        self.ciclo = str(self.cur.fetchone()[1])
         self.cobranca = str(uuid.uuid4())
         validade = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=72)
         self.cur.execute(
@@ -294,7 +294,8 @@ class TestLojasAReconciliar(ComLedger):
         1. as funcoes que leem a conta, de qualquer seguranca;
         2. as `SECURITY DEFINER` entre elas: a porta, e as duas da conta bancaria (KAM-402), que
            filtram pelo tenant do contexto: com a variavel ligada continuam a ver so a loja delas. A
-           `ts_mudanca_de_conta` (KAM-504) so compara o nome da tabela que a disparou, e nao le conta nenhuma;
+           `ts_mudanca_de_conta` (KAM-504) so compara o nome da tabela que a disparou, e nao le conta nenhuma. A
+           `mensalidade_conta_confirmar` (KAM-534) so mexe na conta da KAMBA, a que nao tem loja, e so a consola a chama;
         3. as `SECURITY DEFINER` que escrevem na tabela do G-1 ou chamam uma das
            da lista 1: nenhuma.
 
@@ -311,6 +312,7 @@ class TestLojasAReconciliar(ComLedger):
                 ("assert_beneficiary", False),
                 ("conta_bancaria_confirmar", True),
                 ("conta_bancaria_pedir", True),
+                ("mensalidade_conta_confirmar", True),
                 ("pay_lojas_a_reconciliar", True),
                 ("resolve_webhook_token", False),
                 ("ts_mudanca_de_conta", True),

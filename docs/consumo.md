@@ -312,7 +312,7 @@ A métrica é `evt_dlq_open{tipo}`, a primeira de etiqueta aberta do repositóri
 admite nomes com a gramática `familia.verbo` e tem tecto (`MAXIMO_DE_TIPOS = 64`)
 — uma métrica que cresce sem fim deixa de ser observabilidade. O KAM-465 juntou-lhe
 a idade da mais antiga por tratar (`evt_dlq_age_seconds{tipo}`; uma `agent.replied` com
-mais de 24 h não conta) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
+mais de 24 h não conta, e alerta à parte) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
 que separa a fila vazia da fila que ninguém leu. É um *gauge* da
 realidade e não um contador de chamadas, pelo que quem o publica é o processo,
 pela ligação de operação, com `publicarAbertas()` — e não quem acabou de falhar

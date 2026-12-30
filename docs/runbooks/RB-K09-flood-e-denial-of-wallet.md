@@ -53,7 +53,8 @@ docker logs --since 1h kamba-prod-agr-1 2>&1 | grep ritmo_excedido
 ```
 A consulta: `verificado` o comando e a sintaxe contra o Prometheus v3.7.3 do compose,
 isolado, a 2026-11-09. O `grep`: `não verificado` contra produção; `ritmo_excedido` é o
-aviso que o AGR emite (`services/agr/src/kamba_agr/api_interna.py`).
+aviso que o AGR emite (`services/agr/src/kamba_agr/api_interna.py`). Desde o KAM-603 o cliente
+também lê um aviso, uma vez por excesso: `ritmo_cliente_avisado` no mesmo registo.
 
 ```bash
 # 2. Custo de LLM nas últimas 24 h, por tenant

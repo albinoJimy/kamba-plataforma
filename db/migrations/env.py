@@ -24,6 +24,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 import ligacao
+import trancas
 
 config = context.config
 if config.config_file_name is not None:
@@ -37,6 +38,8 @@ target_metadata = None
 
 def run_migrations_online() -> None:
     motor = create_engine(ligacao.url_sqlalchemy("migrator"), poolclass=pool.NullPool)
+    # KAM-572: um GRANT ou REVOKE toma a tabela primeiro, senao encrava com a limpeza automatica.
+    trancas.ligar(motor)
     with motor.connect() as conexao:
         context.configure(
             connection=conexao,

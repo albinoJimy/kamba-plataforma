@@ -45,7 +45,8 @@ from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
 from .assuntos import assunto_do_turno
-from .leitura import cancela_na_loja
+from .leitura import cancela_na_loja, pediu_cancelamento
+from .linhas import carrinho_vivo
 
 
 def textos_do_turno(estado: Mapping[str, Any]) -> str:
@@ -320,6 +321,7 @@ def guard_in(deps: Dependencias):
                     _fala_da_compra(deps, estado, texto)
                     or await escreveu_uma_referencia(deps, estado, texto)
                     or await escolheu_por_escrito(deps, estado, texto)
+                    or _quer_largar_o_carrinho(deps, estado, texto)
                     # KAM-415: «algo para ouvir música no ouvido» nao parece compra a um modelo, e e.
                     or (deps.pesquisa_por_descricao and usos.e_um_pedido(texto))
                 ):
@@ -376,6 +378,15 @@ def guard_in(deps: Dependencias):
         return delta
 
     return no
+
+
+def _quer_largar_o_carrinho(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """KAM-587: «não quero esta cor» com um carrinho aberto.
+
+    O classificador ve a frase sem a conversa: se a barrar, o cliente le o fora de ambito em vez de «Quer
+    esvaziar o carrinho?».
+    """
+    return deps.estado_da_conversa and carrinho_vivo(deps, estado) is not None and pediu_cancelamento(texto)
 
 
 def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:

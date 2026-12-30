@@ -349,6 +349,9 @@ class TestDicionarioReal(unittest.TestCase):
                     # proposito: e o nome do *ledger* do KAM-124, e a escolha
                     # entre ele e o `custo_usd` esta devolvida.
                     ("origem_asset_id", "nome"), ("versao_asset_id", "nome"),
+                    # Emenda 1.347 (KAM-534): a contagem das lojas suspensas pela
+                    # regua, que ja nao suspende. Ninguem a serve.
+                    ("tenants_suspended_by_dunning_total", "nome"),
                 ]
             ),
         )

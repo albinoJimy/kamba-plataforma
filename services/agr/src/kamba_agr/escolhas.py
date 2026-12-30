@@ -54,6 +54,7 @@ from .saida import (
     PREFIXO_DE_PAGO,
     PREFIXO_DE_PAGUEI,
     PREFIXO_DE_REFAZER,
+    PREFIXO_DE_ABRIR,
     PREFIXO_DE_SEGUIR,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_ANEXO,
@@ -109,6 +110,7 @@ SAIDAS: Final = (
     ZONA_OUTRA,
     BAIRRO_OUTRO,
     PREFIXO_DE_SEGUIR,
+    PREFIXO_DE_ABRIR,
 )
 
 
@@ -218,6 +220,8 @@ class Aberta:
             for o in self.por_escrito
             if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))
         )
+        if all(o.id == "falar_com_humano" or o.id.startswith(PREFIXO_DE_ABRIR) for o in opcoes):
+            return ()  # KAM-599: so saidas, e nao ha pergunta que o modelo desempate
         return opcoes if len(opcoes) > 1 else ()
 
 

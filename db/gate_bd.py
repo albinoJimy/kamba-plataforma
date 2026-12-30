@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import secrets
 import signal
 import subprocess
@@ -381,6 +382,28 @@ def _esperar_pela_base(ambiente: dict[str, str]) -> None:
     )
 
 
+def encravamentos(registo: str) -> list[str]:
+    """Cada `deadlock detected` do registo do servidor, com as linhas que dizem quem eram os processos.
+
+    O `DETAIL` nomeia a limpeza automatica quando e ela. As linhas de continuacao comecam por uma tabulacao, e as do
+    mesmo erro levam o mesmo prefixo `[pid]`.
+    """
+    achados: list[str] = []
+    linhas = registo.splitlines()
+    for n, linha in enumerate(linhas):
+        if "deadlock detected" not in linha:
+            continue
+        pid = re.search(r"\[\d+\]", linha)
+        bloco = [linha]
+        for seguinte in linhas[n + 1 :]:
+            mesmo = pid is not None and pid[0] in seguinte and re.search(r"(?:DETAIL|HINT|CONTEXT|STATEMENT):", seguinte)
+            if not mesmo and not seguinte.startswith("\t"):
+                break
+            bloco.append(seguinte)
+        achados.append("\n".join(bloco))
+    return achados
+
+
 def _correr_suite(ambiente: dict[str, str], suite: str) -> int:
     # Pelo `correr_suite.py` e nao por `python -m unittest`: este sai com 0
     # quando todos os testes sao saltados, e o trinco da suite salta. Num gate,
@@ -481,7 +504,17 @@ def com_contentor(suite: str, *, com_fila: bool | None = None, correr=None) -> i
                 }
             )
         _esperar_pela_base(ambiente)
-        return (correr or _correr_suite)(ambiente, suite)
+        codigo = (correr or _correr_suite)(ambiente, suite)
+        if codigo != 0:
+            # O registo morre com o contentor, e um 40P01 sem ele nao diz quem era o outro (KAM-572).
+            registo = _docker("logs", nome)
+            for achado in encravamentos(registo.stdout + registo.stderr):
+                print(
+                    "gate de BD: o servidor desfez um encravamento (o da `screening_decision` com um `ANALYZE` "
+                    f"provoca-o de proposito o test_trancas_das_migracoes.py):\n{achado}",
+                    file=sys.stderr,
+                )
+        return codigo
     except RuntimeError as erro:
         print(f"gate de BD: {erro}", file=sys.stderr)
         registo = _docker("logs", "--tail", "20", nome)

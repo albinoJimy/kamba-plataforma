@@ -100,7 +100,13 @@ def por_esclarecer(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
 
 def largar_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
     """O delta de quem cancela: o carrinho sai, a nao ser que possa ja ser uma encomenda."""
-    return {} if por_esclarecer(deps, estado) else {"cart": None, "stage": "browsing"}
+    if por_esclarecer(deps, estado):
+        return {}
+    from .linhas import carrinho_vivo  # o `linhas.py` chega aqui pelo `carrinho.py`
+
+    # KAM-597. O pedido ja registado nao se largou: quem o cancela mesmo e o `cancelar_encomenda.py`.
+    fica = estado.get("stage") == "awaiting_payment" and carrinho_vivo(deps, estado) is None
+    return {"cart": None} if fica else {"cart": None, "stage": "browsing"}
 
 
 def _confirma_outra_vez(estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> bool:

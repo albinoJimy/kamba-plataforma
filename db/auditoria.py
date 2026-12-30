@@ -3,7 +3,13 @@
     python db/auditoria.py verificar          # a cadeia inteira, por tenant
     python db/auditoria.py ancorar            # a ancora do dia, por tenant
     python db/auditoria.py verificar --tenant <uuid>
-    python db/auditoria.py breakglass --actor <SHA256:...>   # as sessoes e as accoes de uma chave
+    python db/auditoria.py breakglass --actor <SHA256:...> --por <quem> --motivo <caso>   # as sessoes de uma chave
+    python db/auditoria.py ler --papel audit --tenant <uuid> --por <quem> --motivo <caso>  # as linhas de uma loja
+
+**Uma pessoa que le deixa registo antes de ler** (KAM-601, criterio 9 do
+KAM-012): `ler`, `breakglass` e o `verificar --papel audit` pedem `--por` e
+`--motivo` e escrevem `audit.read`. O `verificar` e o `ancorar` do *job*
+nocturno nao: nao ha pessoa, e o que sai sao numeros de linha e hashes.
 
 O `docs/tecnica/08` §6 pede, proporcional ao Piloto, «verificacao nocturna da
 cadeia e **ancora diaria** do ultimo `row_hash` exportada para o repo de
@@ -64,6 +70,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -80,6 +87,10 @@ SEPARADOR = "\x1f"
 #: Onde fica a ancora, quando nao se diz outra coisa. O repositorio fora do
 #: host e o KAM-079; ate la, local e reproduzivel a partir da base.
 ANCORA_POR_OMISSAO = Path("ci") / "ancoras"
+
+#: As formas da `0207`, repetidas para a recusa sair antes de abrir ligacao.
+QUEM_LE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+/=@-]{2,127}")
+MOTIVO_DA_LEITURA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,63}")
 
 #: A variavel que muda o destino da ancora.
 VARIAVEL_DA_ANCORA = "KAMBA_AUDIT_ANCORA_DIR"
@@ -123,7 +134,8 @@ def _ligar(papel: str | None = None):
     que o contexto lhe der acesso — e **nao** ve a cadeia de plataforma. Quem
     verifica tudo e o `kamba_batch`, que e quem corre o *job* nocturno; o
     `--papel` existe para que uma verificacao pontual de um tenant possa
-    correr com o papel estreito.
+    correr com o papel estreito — que desde a `0207` so le pelas duas portas
+    `audit_leitura_*`, e deixa registo.
     """
     return ligacao.ligar(papel or os.environ.get("KAMBA_AUDIT_PAPEL", "batch"))
 
@@ -188,7 +200,26 @@ def cabecas(cursor) -> dict:
     return {linha[0]: bytes(linha[1]) for linha in cursor.fetchall()}
 
 
-def verificar(cursor, tenant: str | None = None, ancora: dict | None = None) -> list[str]:
+def ler_com_registo(cursor, tenant: str, por: str, motivo: str) -> tuple[dict, dict]:
+    """As linhas e a cabeca de uma loja, pelas portas da `0207`. O registo fica confirmado **antes** da leitura.
+
+    A segunda porta recusa uma abertura da mesma transaccao, e por isso o `commit` nao e opcional: sem ele, quem
+    lesse e desfizesse a transaccao ficava com as linhas e sem rasto.
+    """
+    cursor.execute("SELECT platform.audit_leitura_abrir(%s, %s, %s)", (tenant, por, motivo))
+    chave = cursor.fetchone()[0]
+    cursor.connection.commit()
+    cursor.execute("SELECT * FROM platform.audit_leitura_linhas(%s, %s)", (tenant, chave))
+    linhas = [tuple(linha) for linha in cursor.fetchall()]
+    return (
+        {linhas[0][0]: [linha[:12] for linha in linhas]},
+        {} if linhas[0][12] is None else {linhas[0][0]: bytes(linhas[0][12])},
+    )
+
+
+def verificar(
+    cursor, tenant: str | None = None, ancora: dict | None = None, *, lidas: tuple[dict, dict] | None = None
+) -> list[str]:
     """Todos os achados. Lista vazia e uma cadeia intacta.
 
     Com `ancora` — o conteudo de um ficheiro escrito por `ancorar` —, compara
@@ -196,10 +227,11 @@ def verificar(cursor, tenant: str | None = None, ancora: dict | None = None) -> 
     ela, apagar as linhas de um tenant **e** a sua cabeca nao produzia achado
     nenhum: o verificador percorre o que existe, e o que deixou de existir nao
     esta em lado nenhum para ser percorrido. Apanhado pela revisao adversarial.
+
+    `lidas` e o que `ler_com_registo` devolveu, para quem so le pelas portas.
     """
     achados: list[str] = []
-    por_cadeia = cadeias(cursor, tenant)
-    declaradas = cabecas(cursor)
+    por_cadeia, declaradas = lidas or (cadeias(cursor, tenant), cabecas(cursor))
 
     for dono, linhas_por_id in sorted(por_cadeia.items(), key=lambda par: str(par[0])):
         nome = str(dono) if dono is not None else "(plataforma)"
@@ -370,6 +402,16 @@ SQL_SESSOES_DE_BREAKGLASS = """
 """
 
 
+def registar_leitura_da_plataforma(cursor, por: str, motivo: str) -> None:
+    """`audit.read` na cadeia de plataforma, confirmado, antes de alguem ler as sessoes de uma chave."""
+    cursor.execute(
+        "SELECT platform.audit_append(NULL, 'staff', %s, 'audit.read', 'audit_log', %s, NULL, "
+        "sha256(convert_to(%s, 'UTF8')))",
+        (por, motivo, motivo),
+    )
+    cursor.connection.commit()
+
+
 def sessoes_de_breakglass(cursor, actor: str) -> list[tuple]:
     """As aberturas, as accoes e os fechos de acesso de excepcao de uma chave.
 
@@ -391,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(
         prog="auditoria", description=__doc__.split("\n")[0]
     )
-    analisador.add_argument("accao", choices=("verificar", "ancorar", "breakglass"))
+    analisador.add_argument("accao", choices=("verificar", "ancorar", "breakglass", "ler"))
     analisador.add_argument("--tenant", default=None, help="so esta cadeia")
     analisador.add_argument(
         "--ancora", default=None,
@@ -408,16 +450,23 @@ def main(argv: list[str] | None = None) -> int:
         "--papel", default=None,
         help="identidade de base de dados: `batch` (omissao, ve tudo) ou `audit`",
     )
+    analisador.add_argument("--por", default=None, help="quem le: o codigo da pessoa ou a impressao da chave")
+    analisador.add_argument("--motivo", default=None, help="porque le: o numero do caso ou do incidente, sem espacos")
     argumentos = analisador.parse_args(argv)
+    argumentos.papel = argumentos.papel or os.environ.get("KAMBA_AUDIT_PAPEL", "batch")
+    if argumentos.accao == "breakglass" or argumentos.papel == "audit":
+        # Antes de ligar: sem nome e motivo nao se chega a abrir ligacao nenhuma.
+        for nome, forma in (("por", QUEM_LE), ("motivo", MOTIVO_DA_LEITURA)):
+            if not forma.fullmatch(getattr(argumentos, nome) or ""):
+                analisador.error(f"--{nome} em falta ou com outra forma: a leitura do registo fica registada")
+    if argumentos.papel == "audit" and (argumentos.accao not in ("verificar", "ler") or not argumentos.tenant):
+        analisador.error("o papel audit so verifica ou le uma loja: --tenant")
+    if argumentos.accao == "ler" and argumentos.papel != "audit":
+        analisador.error("ler e do papel de auditoria: --papel audit")
 
     # Fecha-se aqui: por fechar, a leitura fica com a tranca do `audit_log` ate o colector passar, e uma migracao espera.
     with contextlib.closing(_ligar(argumentos.papel)) as conexao:
         cursor = conexao.cursor()
-        if argumentos.papel == "audit" and argumentos.tenant:
-            # O `kamba_audit` e `NOBYPASSRLS`: sem contexto ve zero linhas, e o
-            # verificador respondia «cadeia intacta» sobre nada. A primeira versao
-            # prometia este `--papel` no docstring e nao o tinha no `argparse`.
-            cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (argumentos.tenant,))
         return _executar(argumentos, analisador, cursor)
 
 
@@ -425,14 +474,23 @@ def _executar(argumentos: argparse.Namespace, analisador: argparse.ArgumentParse
     if argumentos.accao == "breakglass":
         if not argumentos.actor:
             analisador.error("breakglass exige --actor")
+        registar_leitura_da_plataforma(cursor, argumentos.por, argumentos.motivo)
         for linha in sessoes_de_breakglass(cursor, argumentos.actor):
             print("	".join(str(campo) for campo in linha))
+        return 0
+    lidas = None
+    if argumentos.papel == "audit":
+        lidas = ler_com_registo(cursor, argumentos.tenant, argumentos.por, argumentos.motivo)
+    if argumentos.accao == "ler":
+        for linhas in lidas[0].values():
+            for linha in linhas:
+                print("\t".join([str(linha[1]), iso_utc(linha[2]), *("" if c is None else str(c) for c in linha[3:9])]))
         return 0
     if argumentos.accao == "verificar":
         ancora = None
         if argumentos.ancora:
             ancora = json.loads(Path(argumentos.ancora).read_text(encoding="utf-8"))
-        achados = verificar(cursor, argumentos.tenant, ancora)
+        achados = verificar(cursor, argumentos.tenant, ancora, lidas=lidas)
         if achados:
             print(
                 f"SEV1 auditoria: {len(achados)} achado(s) na cadeia de auditoria. "

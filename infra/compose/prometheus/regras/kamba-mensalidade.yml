@@ -1,0 +1,75 @@
+# Regras de alerta da mensalidade das lojas — KAM-534.
+#
+# Validado por `make obs-promtool`: `promtool check rules` e `promtool test rules` (`testes/kamba_mensalidade_test.yml`).
+#
+# **Ficheiro proprio**, pela razao do `kamba-trust.yml`: a prosa do `kamba.yml` conta as suas regras.
+#
+# ## Com a `KAMBA_MENSALIDADE` desligada nenhuma destas dispara
+#
+# O `onboarding-lote` so serve as series com ela ligada, e nenhum ambiente a tem. Estao aqui antes para que liga-la nao
+# seja cobrar sem ninguem a ver. Por isso nenhuma leva `absent()`: com ela desligada tocava para sempre. O que cala isto
+# com ela ligada e o lote parado, e esse tem o `alvo_em_baixo`.
+#
+# **Sem tenant** (`OBS-I`): qual loja le-se na consola, com `mensalidades`.
+#
+# Os numeros e as severidades sao *proposta*: nao ha Piloto para os calibrar.
+
+groups:
+  - name: kamba-mensalidade
+    interval: 30s
+    rules:
+      # A mais atrasada das duas voltas: a do `pay`, que abre os meses e da por pagos os aprovados, e a do lote. Correm
+      # de 20 em 20 s; uma que falha nao actualiza a hora dela. P2: um pagamento aprovado nao entra, e ninguem para.
+      - alert: mensalidade_parada
+        expr: 'max(mensalidade_parada_age_seconds) > 1800'
+        for: 5m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Ha mais de meia hora que a cobranca da mensalidade nao acaba uma volta sem falhas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
+      # Um assistente que devia parar e espera por nos: ha uma aprovacao a meio, ou o `pay` esta parado.
+      - alert: mensalidade_paragem_a_espera
+        expr: 'max(mensalidade_paragens_adiadas) > 0'
+        for: 12h
+        labels:
+          severity: P2
+          componente: gov
+        annotations:
+          resumo: Ha uma loja por parar que espera por uma segunda aprovacao, ou pela cobranca.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
+      # Um dia: o SMS falhou, a loja nao tem telemovel, ou os SMS estao desligados. A loja nao para sem o ter recebido,
+      # e por isso ninguem lhe cobra nada ate uma pessoa a avisar.
+      - alert: mensalidade_aviso_por_entregar
+        expr: 'max(mensalidade_aviso_por_entregar_age_seconds) > 86400'
+        for: 10m
+        labels:
+          severity: P3
+          componente: gov
+        annotations:
+          resumo: Um aviso da mensalidade nao chegou ao dono ha mais de um dia, e uma pessoa tem de o dar.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
+      - alert: mensalidade_sem_preco
+        expr: 'max(mensalidade_lojas_sem_preco) > 0'
+        for: 1h
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Ha lojas activas sem preco para o mes que vem, e esse mes nao se abre.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
+      # Muitas no mesmo dia parece mais um defeito nosso (um extracto por ler, uma conta trocada) do que lojas a falhar.
+      - alert: mensalidade_muitas_paragens
+        expr: 'max(mensalidade_paragens_do_dia) > 5'
+        for: 0m
+        labels:
+          severity: P2
+          componente: gov
+        annotations:
+          resumo: Hoje pararam mais de cinco assistentes por falta de pagamento. Confirma no extracto que nenhuma pagou.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md

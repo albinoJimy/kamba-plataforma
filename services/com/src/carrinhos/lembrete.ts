@@ -28,6 +28,8 @@ import {
   lerDefinicoes,
 } from "@kamba/core-ts/definicoes";
 
+import { paragemLigada } from "@kamba/core-ts/pagamentos";
+
 import { CONTACTO_PAROU, LOJA_DESLIGOU, type Ambiente, type ClienteSql, type Tratador } from "../lembretes/contrato.ts";
 import { desmarcar, marcar } from "../lembretes/fila.ts";
 import { pelaResposta } from "../lembretes/saida.ts";
@@ -56,6 +58,8 @@ export const PREFIXO_DE_LARGAR = "cart:largar:";
 export const CARRINHO_FECHADO = "CARRINHO_FECHADO";
 export const SEM_ARTIGOS_A_VENDA = "SEM_ARTIGOS_A_VENDA";
 export const CLIENTE_ACTIVO = "CLIENTE_ACTIVO";
+/** O assistente desta loja está parado (KAM-534): o lembrete convidava a uma conversa sem resposta. */
+export const ASSISTENTE_PARADO = "ASSISTENTE_PARADO";
 export const HORAS_DE_SILENCIO = "HORAS_DE_SILENCIO";
 
 export interface EscolhasDoCarrinho {
@@ -134,6 +138,7 @@ export function tratadorDosCarrinhos(
       if (carrinho?.["aberto"] !== true) return { tipo: "saltado", motivo: CARRINHO_FECHADO };
       const e = await escolhas(cliente, l.tenantId, ambiente);
       if (!e.lembrar) return { tipo: "adiado", motivo: LOJA_DESLIGOU };
+      if (carrinho["parado"] === true && paragemLigada(ambiente)) return { tipo: "adiado", motivo: ASSISTENTE_PARADO };
       if (carrinho["vende_se"] !== true) return { tipo: "saltado", motivo: SEM_ARTIGOS_A_VENDA };
       if (carrinho["parou"] === true) return { tipo: "saltado", motivo: CONTACTO_PAROU };
       const semConsentimento = await portaoDoConsentimento(cliente, l.tenantId, l.contactId);

@@ -35,8 +35,8 @@ criterio da proxima vez; nao se marca uma caixa com a outra leitura.
 
 **Ritmo por contacto — 20 msgs/min, *descarte silencioso* (criterio 5).**
 Janela deslizante e nao *token bucket*: o criterio conta «msgs/min», e um
-*bucket* com a mesma media aceita vinte de rajada e depois nada. O descarte e
-**silencioso para o cliente** e nao para nos: conta em
+*bucket* com a mesma media aceita vinte de rajada e depois nada. O cliente sabe-o
+**uma vez por excesso** (KAM-603, `aviso_do_ritmo.py`), e nos sempre: conta em
 `agr_admitted_rejected_total{motivo="ritmo"}` e escreve **um** aviso por
 contacto por janela — o «aviso unico» do criterio. Um aviso por mensagem
 descartada era o atacante a escolher quantas linhas de registo escrevemos.
@@ -268,6 +268,8 @@ class Admissao:
         #: nova — ver a *docstring* do modulo.
         self._contados: dict[str, dict[str, float]] = {}
         self._avisado: dict[str, float] = {}
+        #: KAM-603. O ultimo descarte de cada conversa, para saber se este e o mesmo excesso.
+        self._excedido: dict[str, float] = {}
         self._em_curso: dict[str, int] = {}
         self._a_espera = 0
 
@@ -362,6 +364,27 @@ class Admissao:
             return False
         self._avisado[invocacao.thread_id] = agora
         return True
+
+    def novo_excesso(self, invocacao: InvocacaoDoAgente) -> bool:
+        """`True` no primeiro descarte de cada vez que o contacto passa do limite (KAM-603).
+
+        Por **conversa**, e nao por contacto: quem escreve a dois canais da loja le o aviso em cada um.
+
+        O excesso acaba quando passa uma janela inteira sem descartes. Contar da primeira vez, como o
+        `deve_avisar`, dava um aviso por minuto a quem nunca parasse de escrever.
+        A memoria e deste processo, como a do ritmo: o que as replicas combinam esta no `aviso_do_ritmo.py`.
+        """
+        agora = self._agora()
+        limite = agora - JANELA_DO_RITMO_S
+        for chave in [c for c, visto in self._excedido.items() if visto <= limite]:
+            del self._excedido[chave]
+        novo = invocacao.conversation_id not in self._excedido
+        self._excedido[invocacao.conversation_id] = agora
+        return novo
+
+    def esquecer_o_excesso(self, invocacao: InvocacaoDoAgente) -> None:
+        """O aviso falhou: a proxima mensagem descartada tenta outra vez."""
+        self._excedido.pop(invocacao.conversation_id, None)
 
     # ------------------------------------------------------- tecto e fila
 

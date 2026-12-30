@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados,
+    aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -68,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     m = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
+    jornada.argumentos(x)
+    x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
@@ -163,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     expirados_juntos.argumentos(e)
     q = comandos.add_parser("paguei-qual", help="um ja paguei com dois pedidos possiveis pergunta qual em staging, no no: medicao, nao gate (KAM-584)")
     jornada.argumentos(q)
+    q = comandos.add_parser("comprovativo-sem-modelo", help="o comprovativo pedido num turno em modo reduzido em staging, no no: medicao, nao gate (KAM-563)")
+    jornada.argumentos(q)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
@@ -170,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     r = comandos.add_parser("apagar-a-pedido", help="o pedido de apagamento de um cliente, nos seis sitios, em staging, no no: medicao, nao gate; apaga (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("copia-dos-dados", help="a copia dos dados que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
+    jornada.argumentos(r)
+    r = comandos.add_parser("corrigir-telefone", help="a correccao do telefone que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
     jornada.argumentos(r)
@@ -237,6 +243,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return escolhas.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "aviso-do-ritmo":
+            return aviso_do_ritmo.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "pagar-a-antiga":
@@ -343,6 +351,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_fora_das_24h.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "comprovativo-sem-modelo":
+            return comprovativo_sem_modelo.comando(raiz, opcoes)
         if opcoes.comando == "paguei-qual":
             return paguei_qual.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
@@ -351,6 +361,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return apagar_a_pedido.comando(raiz, opcoes)
         if opcoes.comando == "copia-dos-dados":
             return copia_dos_dados.comando(raiz, opcoes)
+        if opcoes.comando == "corrigir-telefone":
+            return corrigir_telefone.comando(raiz, opcoes)
         if opcoes.comando == "purga-das-conversas":
             return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":

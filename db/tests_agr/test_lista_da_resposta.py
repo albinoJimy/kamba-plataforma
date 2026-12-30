@@ -26,6 +26,7 @@ from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
 # O `tests_agr.base` poe o `services/agr/src` no caminho, e por isso vem antes.
 from kamba_agr import saida  # noqa: E402
 from kamba_agr.opcoes_abertas import SQL_OPCOES_ABERTAS, SQL_ULTIMA_RESPOSTA  # noqa: E402
+from kamba_agr.saidas_do_ecra import so_de_saida  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 
 LINHAS = (
@@ -211,6 +212,34 @@ class TestOpcoesAbertas(resposta_do_agr.ComSaida):
         self.emitir(chave="wamid.b:0", botoes=("img:procurar", "falar_com_humano"))
         self._entregar("wamid.b:0")
         self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
+
+    def _em_lista(self, chave: str) -> list[dict[str, str]]:
+        self.semente.execute("SELECT lista FROM platform.agent_replies WHERE tenant_id = %s AND chave = %s", (self.tenant, chave))
+        return self.semente.fetchone()[0]
+
+    def test_um_ecra_so_de_saidas_nao_tapa_a_lista(self) -> None:
+        """KAM-599: «o segundo», depois de «onde fica a loja?», continua a ser o segundo da lista."""
+        casos = [
+            (f"cart:abrir:{self.tenant}", "falar_com_humano"), ("menu:pedido", "falar_com_humano"),
+            ("menu:ver", "falar_com_humano"), ("falar_com_humano",), ("falar_com_humano", "menu:ver"),
+            ("menu:ver", "falar_com_humano", "menu:pedido"), ("cart:abrir:c1",),
+        ]
+        for n, botoes in enumerate(casos):
+            with self.subTest(botoes=botoes):
+                self.emitir(chave=f"wamid.l{n}:0", lista=LINHAS)
+                self._entregar(f"wamid.l{n}:0")
+                self.emitir(chave=f"wamid.s{n}:0", botoes=botoes)
+                self._entregar(f"wamid.s{n}:0")
+                da_lista = ["opt:SKU-100", "opt:SKU-200"]
+                self.assertEqual(self._abertas(), da_lista if so_de_saida(botoes) else list(botoes))
+        # Com um texto comprido, os botoes gravam-se como lista.
+        self.emitir(chave="wamid.l:0", lista=LINHAS)
+        self._entregar("wamid.l:0")
+        self.emitir(chave="wamid.s:0", texto="x" * 1025, botoes=("menu:ver", "falar_com_humano"))
+        self._entregar("wamid.s:0")
+        self.assertEqual([l["id"] for l in self._em_lista("wamid.s:0")], ["menu:ver", "falar_com_humano"])
+        self.assertEqual(self._abertas(), da_lista)
+        self.assertEqual([so_de_saida(b) for b in casos], [True, True, True, False, False, False, False])
 
     def test_uma_resposta_sem_opcoes_nao_apaga_as_de_antes(self) -> None:
         self.emitir(chave="wamid.a:0", lista=LINHAS)

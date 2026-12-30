@@ -60,6 +60,7 @@ export {
   NIVEIS,
   type Nivel,
   VARIAVEL_ESTRITO,
+  codigoDaBase,
   idOpaco,
   mascararReferencia,
 } from "./politica.ts";

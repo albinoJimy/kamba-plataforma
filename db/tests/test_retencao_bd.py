@@ -864,11 +864,23 @@ class TestAsParticoes(ComRetencao):
         for _ in range(2):
             self.assertEqual(particoes.criar_as_seguintes(self.gestor, date(2031, 11, 30)), [])
         esperadas = [f"{esquema}.{particoes.nome_da_particao(tabela, date(ano, mes, 1))}"
-                     for tabela, (esquema, *_) in particoes.ALVOS.items() for ano, mes in ((2031, 12), (2032, 1))]
+                     for tabela, (esquema, *_) in particoes.ALVOS.items() for ano, mes in ((2031, 11), (2031, 12), (2032, 1))]
         antiga = "platform." + particoes.nome_da_particao("platform.events_log", self.MES)
         for nome in (*esperadas, antiga):
             self.cursor.execute("SELECT to_regclass(%s) IS NOT NULL", (nome,))
             self.assertTrue(self.cursor.fetchone()[0], nome)
+
+    def test_o_mes_corrente_que_ja_tem_linhas_fica_como_esta_e_nao_e_falha(self) -> None:
+        """KAM-582: numa base vazia nasce com os outros; numa que ja escreveu, so o `mover` o cria."""
+        tenant = self.tenant()
+        antes = self._na_omissao(tenant)
+        # Fevereiro tambem tem uma linha la, e esse e o mes que vem: continua a ser uma falha.
+        falhas = particoes.criar_as_seguintes(self.gestor, self.MES.replace(day=20))
+        self.assertEqual(falhas, ["events_log_2020_02 (23514)", "llm_call_log_2020_02 (23514)"])
+        self.assertEqual(self._conteudo(tenant), antes)
+        for tabela, (esquema, *_) in particoes.ALVOS.items():
+            for mes, existe in ((self.MES, False), (date(2020, 3, 1), True)):
+                self.assertEqual(self._existe(f"{esquema}.{particoes.nome_da_particao(tabela, mes)}"), existe, (tabela, mes))
 
     def test_uma_que_falha_diz_se_e_nao_impede_as_outras(self) -> None:
         criadas = []
@@ -879,7 +891,7 @@ class TestAsParticoes(ComRetencao):
             criadas.append((tabela, mes))
 
         falhas = particoes.criar_as_seguintes(SimpleNamespace(criar=criar), date(2031, 11, 30))
-        self.assertEqual((len(falhas), len(criadas)), (len(particoes.ALVOS), len(particoes.ALVOS)))
+        self.assertEqual((len(falhas), len(criadas)), (len(particoes.ALVOS), 2 * len(particoes.ALVOS)))
         self.assertNotIn("nao se repete", " ".join(falhas))
 
     def _na_omissao(self, tenant: str) -> dict[str, list]:

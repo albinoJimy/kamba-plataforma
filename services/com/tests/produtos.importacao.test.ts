@@ -530,6 +530,23 @@ test("KAM-390: o COMMIT que entra e perde a resposta nao para a importacao nem r
   assert.equal(m.base.auditorias.length, 4);
 });
 
+test("KAM-602: uma importacao interrompida pela base diz o codigo na forma que o registo aceita", async () => {
+  const m = montar();
+  let avisado: (codigo: string | undefined) => void = () => undefined;
+  const aviso = new Promise<string | undefined>((feito) => { avisado = feito; });
+  const motor = importacoes({
+    ...m.daImportacao,
+    async abrir(ctx, trabalho) {
+      if (m.base.importacoes.length > 0) throw Object.assign(new Error("encravou"), { code: "40P01" });
+      return m.daImportacao.abrir(ctx, trabalho);
+    },
+    aviso: (desfecho, codigo) => { if (desfecho === "importacao_interrompida") avisado(codigo); },
+  });
+  // O estado que se le a seguir falha tambem: so o aviso interessa.
+  await motor.iniciar(CTX, pedido(CSV)).catch(() => undefined);
+  assert.equal(await aviso, "40_P01");
+});
+
 test("KAM-390 concorrente: a segunda importacao da loja e recusada enquanto a primeira corre", async () => {
   const m = montar();
   const [a, b] = await Promise.all([carregar(m, pedido(CSV)), carregar(m, pedido("sku;stock\nA-1;1\n"))]);

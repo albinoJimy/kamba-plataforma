@@ -107,6 +107,7 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
 - **Principal:** `services/worker-canal/src/entrada.ts:346`, `encaminhadorDaEntrada`.
   - O «Falar com a loja» está em `modoPeloHnd` (`:481`), com o `handoff_id` de `sha256(consentimento:tenant:wamid)` (`:495-496`, semente imutável).
   - Loja ou canal suspenso: `mensagemEstatica` (`:294`).
+  - Loja que não pagou a mensalidade: nada, por decisão do fundador (KAM-534). O estado da loja não muda.
 - **Consumidor:** `services/worker-canal/src/consumidor.ts:205`, `efeitoDoConsumidor`.
 - **Parte-se:** I1, quando a mensagem estática ou a recusa não diz ao cliente o que fazer.
 

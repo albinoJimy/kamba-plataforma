@@ -536,7 +536,7 @@ class TestEncadeamento(_ComCadeiaDePlataforma):
         )
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.assertEqual(auditoria.main(["breakglass", "--actor", actor]), 0)
+            self.assertEqual(auditoria.main(["breakglass", "--actor", actor, "--por", actor, "--motivo", "KAM-259"]), 0)
         impressas = saida.getvalue().splitlines()
         self.assertEqual(len(impressas), 2)
         self.assertIn("breakglass.open", impressas[0])
@@ -989,7 +989,7 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
         self.assertNotIn(bg.resumo(outro).hex(), {linha[4] for linha in linhas})
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.assertEqual(auditoria.main(["breakglass", "--actor", pedido.actor]), 0)
+            self.assertEqual(auditoria.main(["breakglass", "--actor", pedido.actor, "--por", pedido.actor, "--motivo", "KAM-263"]), 0)
         self.assertEqual(
             [linha.split("\t")[2] for linha in saida.getvalue().splitlines()],
             ["breakglass.open", "breakglass.action", "breakglass.close"],

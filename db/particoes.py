@@ -38,8 +38,8 @@ recusadas:
     python db/particoes.py criar
 
 Cria as dos dois meses seguintes nas duas tabelas, e mais nada: e o que corre em producao com a
-`retencao-e-purga` parada. O mes corrente nao, pela razao do `_criar_meses`: sem mensais, as linhas dele estao
-na `DEFAULT`. **Largar nao tem linha de comando**, para que ligar isto nunca apague nada.
+`retencao-e-purga` parada. O mes corrente tambem, se ainda nao tiver linhas: e o da instalacao, com a base vazia. Com
+linhas dele na `DEFAULT` fica como esta, e nao e uma falha: leva-as o `mover`. **Largar nao tem linha de comando**, para que ligar isto nunca apague nada.
 
 ## Um mes que ja tem linhas na `DEFAULT` (KAM-582)
 
@@ -259,14 +259,21 @@ def _codigo(erro: Exception) -> str:
     return str(detalhe.get("C", type(erro).__name__)) if isinstance(detalhe, dict) else type(erro).__name__
 
 
+#: O `check_violation`: a `DEFAULT` ja tem linhas do mes que se quer criar.
+JA_TEM_LINHAS = "23514"
+
+
 def criar_as_seguintes(gestor: GestorDeParticoes, hoje: date) -> list[str]:
     """Garante as particoes, uma a uma. Devolve as que falharam, pelo nome: uma falha nao impede as outras."""
     falhas = []
+    corrente = hoje.replace(day=1)
     for tabela in ALVOS:
-        for mes in meses_seguintes(hoje):
+        for mes in (corrente, *meses_seguintes(hoje)):
             try:
                 gestor.criar(tabela, mes)
             except Exception as erro:  # noqa: BLE001 — o nome da particao e o codigo, nunca a mensagem da base
+                if mes == corrente and _codigo(erro) == JA_TEM_LINHAS:
+                    continue
                 falhas.append(f"{nome_da_particao(tabela, mes)} ({_codigo(erro)})")
     return falhas
 
@@ -298,7 +305,7 @@ def mover_o_mes(gestor: GestorDeParticoes, mes: date) -> bool:
 def main(argv: list[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(prog="particoes", description=__doc__.split("\n")[0])
     accoes = analisador.add_subparsers(dest="accao", required=True)
-    accoes.add_parser("criar", help="cria as dos dois meses seguintes")
+    accoes.add_parser("criar", help="cria as dos dois meses seguintes, e a do corrente se ainda nao tiver linhas")
     accoes.add_parser("mover", help="cria um mes que ja tem linhas na DEFAULT, e leva-as").add_argument("mes", type=_mes)
     pedido = analisador.parse_args(argv)
     # So aqui: a imagem do AGR leva este ficheiro para a purga diaria, e nao leva o `ligacao.py` (KAM-564).

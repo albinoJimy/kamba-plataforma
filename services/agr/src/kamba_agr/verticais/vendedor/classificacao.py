@@ -18,7 +18,14 @@ from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DE_SEGUIR, PREFIXO_DO_MEIO
+from ...saida import (
+    OPCAO_VER_O_MENU,
+    PREFIXO_DE_ABRIR,
+    PREFIXO_DE_MAIS,
+    PREFIXO_DE_REFAZER,
+    PREFIXO_DE_SEGUIR,
+    PREFIXO_DO_MEIO,
+)
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.correccao import respondeu_a_correccao
 from ...tls.saida_da_encomenda import escreveu_um_dia
@@ -45,9 +52,11 @@ from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
+    oferta_largada,
     opcoes_que_o_texto_escolhe,
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
+    so_responde_ao_que_largou,
 )
 from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
@@ -69,7 +78,9 @@ from .leitura import (
     nao_quer_cancelar,
     pediu_cancelamento,
     quer_cancelar,
+    regra_incerta,
     sem_acento_minusculo,
+    so_sim_ou_nao,
 )
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
 from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
@@ -159,6 +170,8 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta, recusas = None, ()
         botao = _botao_do_turno(estado)
+        if not botao and so_responde_ao_que_largou(deps, estado, _texto_do_turno(estado)):
+            estado = dict(estado, ultima_oferta=None)  # KAM-597: so neste turno. «quero essa» ainda a acha
         if deps.entrega and ja_respondeu(estado):
             # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
             return fechar_a_pergunta(estado, {"intent": "comprar"})
@@ -216,13 +229,15 @@ def classify(deps: Dependencias):
                 **largar_o_carrinho(deps, estado), **await ler_o_que_continua(deps, estado), **delta
             }
             delta["avisos"] = avisos_do_cancelar(estado, delta)
+            if delta.get("intent") != "comprar":
+                delta = {**oferta_largada(estado), **delta}
         if _pergunta_da_quantidade(deps, estado) is not None and (
             delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
         ):
             # KAM-426: o cliente largou o artigo ou mudou de assunto, e um «2» daqui a dez
             # minutos ja nao e a resposta. Com a jornada o artigo continua a ser «esse».
-            ultima = dict(estado["ultima_oferta"])
-            ultima.pop("quantidade_por_dizer")
+            ultima = dict(delta.get("ultima_oferta") or estado["ultima_oferta"])
+            ultima.pop("quantidade_por_dizer", None)
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
             delta = dict(delta, variante=None)  # KAM-389: largou a compra
@@ -332,6 +347,19 @@ def classify(deps: Dependencias):
         regista = any(i.startswith((PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_MEIO)) for i in ids)
         return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_pedir" if regista else "toque_para_escolher")
 
+    def _so_sim_ou_nao(estado: dict[str, Any], texto: str, aberta: Aberta | None) -> Opcao | dict[str, Any] | None:
+        """KAM-587. Um «não» sozinho com um carrinho aberto, que nenhuma opcao leu: nao diz nada a um modelo.
+
+        Repetem-se as opcoes que estavam a vista. Sem elas (a leitura falhou, ou a pergunta ainda nao saiu),
+        mostra-se o carrinho. Nenhum dos dois o muda.
+        """
+        vivo = carrinho_vivo(deps, estado)
+        if vivo is None or not so_sim_ou_nao(texto):
+            return None
+        if aberta is not None:
+            return _repetir(estado, aberta.opcoes, "ambigua")
+        return Opcao(f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}", "")
+
     async def _pelo_modelo(
         estado: dict[str, Any], texto: str, aberta: Aberta
     ) -> dict[str, Any] | None:
@@ -360,15 +388,23 @@ def classify(deps: Dependencias):
         return situacao(deps, estado, None if aberta is None else pergunta_dos_ids([o.id for o in aberta.opcoes]))
 
     async def _a_segunda_leitura(
-        estado: dict[str, Any], texto: str, aberta: Aberta | None
+        estado: dict[str, Any], texto: str, aberta: Aberta | None, intencao: str | None
     ) -> dict[str, Any] | None:
         """KAM-587. «quero», «tem» e «quanto» sao uma procura, a nao ser que se esteja a falar de um pedido.
 
-        So com um carrinho ou um pedido em conversa e que se pergunta ao modelo, e so uma leitura que fale do
-        pedido ou da loja muda a da regra. `None` e «fica a regra», tambem com o modelo em baixo.
+        So com um carrinho ou um pedido em conversa, ou com uma regra que casou a meio da frase
+        (`regra_incerta`), e que se pergunta ao modelo, e so uma leitura que fale do pedido ou da loja muda a
+        da regra. `None` e «fica a regra», tambem com o modelo em baixo.
         """
-        ha_carrinho = ponto_da_compra(deps, estado) in COM_CARRINHO
-        if not ha_carrinho and not registou_um_pedido(estado) and pedido_em_conversa(deps, estado) is None:
+        incerta = regra_incerta(texto, intencao)
+        if intencao not in ("produto", "preco_stock") and not incerta:
+            return None
+        em_conversa = (
+            ponto_da_compra(deps, estado) in COM_CARRINHO
+            or registou_um_pedido(estado)
+            or pedido_em_conversa(deps, estado) is not None
+        )
+        if not incerta and not em_conversa:
             return None
         if deps.classificador is None or _sem_destino(estado) or not deps.degradacao.pode_chamar_o_llm(estado["tenant_id"]):
             return None
@@ -509,6 +545,7 @@ def classify(deps: Dependencias):
             # Le-se, e o `safe_reply` diz que ela continua.
             return {
                 "intent": "outro",
+                **oferta_largada(estado),
                 **largar_o_carrinho(deps, estado),
                 **await ler_o_que_continua(deps, estado),
             }
@@ -662,8 +699,12 @@ def classify(deps: Dependencias):
                 return {"intent": "preco_stock"}
         if intencao is None and (despedida := _da_despedida(estado, aberta)) is not None:
             return despedida
-        if deps.estado_da_conversa and intencao in ("produto", "preco_stock"):
-            segunda = await _a_segunda_leitura(estado, texto, aberta)
+        if deps.estado_da_conversa and intencao is None and (
+            sem_mais := _so_sim_ou_nao(estado, texto, aberta)
+        ) is not None:
+            return await _escolhida(estado, sem_mais, "escrito") if isinstance(sem_mais, Opcao) else sem_mais
+        if deps.estado_da_conversa and intencao is not None:
+            segunda = await _a_segunda_leitura(estado, texto, aberta, intencao)
             if segunda is not None:
                 return segunda
         if (
