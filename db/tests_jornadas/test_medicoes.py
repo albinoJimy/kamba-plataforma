@@ -52,6 +52,7 @@ SO_EM_STAGING = {
     "passagem_falhada": "para o Chatwoot",
     "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
     "passagem_com_motivo": "para o Chatwoot",
+    "corrigir_telefone": "le a conversa que o Chatwoot verdadeiro abriu, que esta pilha nao tem; a correccao corre em `tests_entrada.test_corrigir_telefone`",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "frases": "mede o que o modelo real percebe",
