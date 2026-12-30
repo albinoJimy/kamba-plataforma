@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     r = comandos.add_parser("copia-dos-dados", help="a copia dos dados que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
-    jornada.argumentos(r)
+    purga_das_conversas.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     t = comandos.add_parser("avisos-da-meta", help="os avisos da Meta sobre o numero, simulados em staging, no no: medicao, nao gate (KAM-441)")

@@ -24,7 +24,8 @@ class TestGuiao(unittest.TestCase):
         compile(texto, "guiao", "exec")
         compile(purga_das_conversas.SO_CONTAR, "contagem", "exec")
         self.assertNotIn(conversa.LACO_DO_G2, texto)
-        self.assertIn("    medir_a_purga()\n", texto)
+        self.assertIn("    medir_a_purga(com_a_base=True)\n", texto)
+        self.assertIn("    medir_a_purga(com_a_base=False)\n", purga_das_conversas.guiao("staging", ["k"], CONFIGURACAO, True))
 
     def test_um_g2_mudado_recusa_em_vez_de_correr_outra_coisa(self) -> None:
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
@@ -102,7 +103,7 @@ class No:
     def no_purge_log(self, *_):
         return {"agent_messages": 2 + self.a_mais}, [["agent_messages", "retida", "hold_tenant"]] if self.retida else []
 
-    def correr(self) -> bool:
+    def correr(self, com_a_base=True) -> bool:
         clientes = iter(("vencido", "por_vencer"))
 
         class Cliente:
@@ -122,7 +123,7 @@ class No:
         exec(jornada.A_REPOR + purga_das_conversas.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         espaco.update(envelhecer=lambda *_: None, linhas_de=self.linhas_de, no_purge_log=self.no_purge_log, com_as_de_outra_vez=dict)
         try:
-            espaco["medir_a_purga"]()
+            espaco["medir_a_purga"](com_a_base)
         except Falhou:
             return False
         return True
@@ -144,6 +145,14 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.voltou_o_chatwoot)
         no = No(outras=1)
         self.assertFalse(no.correr())
+        self.assertFalse(no.voltou_o_chatwoot, "havia outra conversa vencida no Chatwoot")
+
+    def test_so_o_chatwoot_nao_lanca_a_tarefa_da_base(self) -> None:
+        no = No()
+        self.assertTrue(no.correr(com_a_base=False), no.emitidos)
+        self.assertEqual((no.jobs, no.voltou_o_chatwoot), ([], True))
+        no = No(outras=1)
+        self.assertFalse(no.correr(com_a_base=False))
         self.assertFalse(no.voltou_o_chatwoot, "havia outra conversa vencida no Chatwoot")
 
     def test_diz_porque_falhou_o_pod_antes_de_o_apagar_e_sem_a_mensagem(self) -> None:
