@@ -65,7 +65,7 @@ Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo:
 | O `proxy-saida` | O SMS não sai. A `entrada_publica_em_baixo` dispara, mas só se vê no Alertmanager | **Ninguém**: a vigia de fora vê a entrada, que continua boa |
 | A Meta deixa de entregar os webhooks, com a entrada de pé | O `ingress_parado` acende e não dá SMS em `staging`: não se distingue de uma loja sem clientes | **Ninguém**, em `staging` |
 | A Kassala a responder mal (5xx, ou sem resposta) | Não se sabe se o SMS saiu, por isso conta para o tecto e tenta-se na chamada seguinte. Com três P1 acesos, pouco mais de uma hora disto gasta as 24 h | **Ninguém**: o `alertas_sms_a_falhar` e o `alertas_sms_tecto_atingido` só se vêem no Alertmanager |
-| A aplicação de mensagens do telefone | Pode pôr o SMS no spam, sem tocar. Aconteceu a dois códigos do KAM-483, do mesmo remetente; o primeiro alerta não ficou marcado | **Ninguém**. Guardar o remetente «KAMBA» nos contactos pode ajudar: NÃO VERIFICADO |
+| A aplicação de mensagens do telefone | Pode pôr o SMS no spam, e talvez sem tocar. Aconteceu aos códigos do KAM-483 e, a 2026-12-30, aos dois SMS da `entrada_publica_em_baixo` ([evidência](../evidencia/KAM-527.md) §7) | **Ninguém**. Marcar o remetente «KAMBA» como seguro pode ajudar: NÃO VERIFICADO. Antes de produção é preciso um segundo caminho, com confirmação |
 | A Kassala, o saldo ou a rede do telemóvel | O SMS não sai, ou sai e não chega. A Kassala não diz se chegou | **Ninguém** |
 
 A base, a fila, o WhatsApp e os nossos serviços podem estar todos em baixo: este caminho não os usa.
@@ -109,5 +109,6 @@ SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não 
 | 0.1 | Dezembro 2026 | Criado pelo KAM-527 | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | **KAM-578**: o «resolvido» espera 15 min, e um alerta que volta nesse prazo não dá SMS | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | Dezembro 2026 | **KAM-527**: dois alertas também vieram marcados como spam | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Dezembro 2026 | **KAM-574**: em `prod` a escolha dos SMS passa a ser explícita | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | Dezembro 2026 | **KAM-592**: o processo passa a existir em `prod`, desligado, e o que é preciso para o ligar (§5) | Equipa KAMBÁ (redigido por agente) |
