@@ -56,7 +56,7 @@ class TestVeredicto(unittest.TestCase):
             return {"id": "r", "texto": espaco["RESPOSTAS"][nome][0]}
 
         espaco: dict[str, Any] = {
-            "flag_do_pod": lambda _s, _n: flag, "um": lambda _q: "agora", "TENANT": "t", "Cliente": mock.Mock, "exigir": exigir, "escrever": escrever,
+            "flag_do_pod": lambda _s, _n: flag, "um": lambda q: "900" if "q:demora" in q else "agora", "TENANT": "t", "Cliente": lambda: mock.Mock(escritas=["agora"]), "exigir": exigir, "escrever": escrever,
             "emitir": lambda rotulo, certo, **_: emitidos.append((rotulo, certo)),
             "sql": lambda _q: [["classify", "ok", "7", "900", "20", "0.001", "800"]],
             "time": mock.Mock(sleep=lambda _s: None, time=time.time),
@@ -73,6 +73,7 @@ class TestVeredicto(unittest.TestCase):
         self.assertTrue(all(certo for _, certo in emitidos))
         self.assertEqual([r for r, _ in emitidos[-2:]], ["as frases todas", "o estado da conversa"])
         self.assertIn(("o estado da conversa por medir", True), emitidos)
+        self.assertIn(("a demora", True), emitidos)
 
     def test_com_a_flag_um_carrinho_esvaziado_por_uma_frase_vaga_falha(self) -> None:
         """KAM-587."""
@@ -81,7 +82,7 @@ class TestVeredicto(unittest.TestCase):
 
     def test_uma_errada_falha_e_as_outras_medem_se_na_mesma(self) -> None:
         emitidos = self._medir("quero devolver")
-        self.assertEqual(sum(r == "frase" for r, _ in emitidos), len(self._medir()) - 4)
+        self.assertEqual(sum(r == "frase" for r, _ in emitidos), len(self._medir()) - 5)
         self.assertEqual(emitidos[-1], ("as frases todas", False))
 
     def test_cada_marca_e_de_um_texto_do_assistente(self) -> None:
