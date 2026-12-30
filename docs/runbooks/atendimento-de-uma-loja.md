@@ -91,8 +91,8 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 ## 6. O que não está visto
 
 - A escrita no Doppler, com uma conta que já existia: **CONFIRMADO** em `staging`, a 2026-12-30 (`docs/evidencia/KAM-448.md` §4).
-- Criar uma conta nova no Chatwoot e retomar uma que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
-- Ligar uma loja nova **depois** de purgar outra. Se o Chatwoot guardar a permissão de uma conta já apagada, a lista de contas pode falhar para todas. Mede-se em `staging`.
+- Criar uma conta nova e retomar uma que ficou a meio: **CONFIRMADO** contra um Chatwoot v4.18.0 à parte (`docs/evidencia/KAM-530.md` §6). Falta em `staging`.
+- Ligar uma loja nova **depois** de apagar outra: a lista de contas do Chatwoot fica partida para sempre (**CONFIRMADO**), e a ligação já não depende dela. Falta em `staging`.
 - A memória do comando ao lado do processo, no limite do contentor (192 MiB em produção). Mede-se em `staging`, com a loja de teste.
 
 ## Controlo de versões
@@ -102,3 +102,4 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 | 0.1 | Dezembro 2026 | Esboço (KAM-448) | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | 2026-12-29 | Preparar o Chatwoot de produção, e dar e tirar o acesso a uma pessoa (KAM-590) | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | 2026-12-30 | O que se viu em `staging`, e onde não se guardam os dois *tokens* (KAM-448) | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | 2026-12-30 | Uma conta apagada parte a lista de contas do Chatwoot, e a ligação deixou de depender dela (KAM-530) | Equipa KAMBÁ (redigido por agente) |
