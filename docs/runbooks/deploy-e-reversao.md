@@ -133,6 +133,12 @@ de 120 a 200. Depois, 29 Deployments prontos e zero reinícios.
 réplica tira a garantia de «uma de cada vez», que é o que permite ao AGR
 reexecutar nós sem efeito duplicado.
 
+**A consola do servidor não se actualiza com a instalação.** O `kamba-breakglass`, por onde se decidem os pagamentos retidos, é um
+ficheiro do servidor e não uma imagem. CONFIRMADO em `staging` a 2026-12-30: com a release `793c599bb` instalada, a consola era a de 2026-12-29, sem
+os comandos de quatro tickets. Quando uma release mexe no `infra/modules/host-base/kamba_breakglass.py`, quem administra o servidor corre
+outra vez o [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/README.md), da árvore instalada e **com a lista completa das chaves**: ela substitui a anterior.
+Para saber se está atrasada, compara-se `sha256sum /usr/local/sbin/kamba-breakglass`, no servidor, com o do ficheiro no commit instalado.
+
 **Que serviços uma chave nova reinicia** (KAM-610). Só os que a lêem. Cada chave tem um número, no `ConfigMap` `kamba-staging-valores-nomes`,
 que sobe quando o valor muda; um serviço troca-se quando sobe o de uma das que lê. Se o registo faltar ou vier de uma versão
 anterior, trocam-se todos. O `trocar` (KAM-577) reinicia ele próprio quem lê a chave, e a instalação seguinte não o repete. Ficam de fora o `postgres` e a
@@ -572,3 +578,4 @@ revoga-se no GitHub.
 | 1.13 | Dezembro 2026 | O KAM-608 no §6.5: o *job* que mede em `staging` sem o PC de ninguém, como se lhe pede uma medição e como se instala | Equipa KAMBÁ |
 | 1.14 | Dezembro 2026 | O KAM-610 no §3.1: uma chave nova só reinicia os serviços que a lêem | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | O KAM-567 no §3.1: o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
+| 1.16 | 2026-12-30 | O §3.1 diz que a consola do servidor não se actualiza com a instalação, e como se actualiza (KAM-464) | Equipa KAMBÁ (redigido por agente) |

@@ -96,7 +96,7 @@ O ficheiro fica **fora do repositório**: uma linha `<pessoa> <tipo> <base64>` p
 produtos (KAM-503); com `documentos:<pessoa>`, só vê os documentos dos registos e decide os casos deles (KAM-531), e uma chave de pagamentos não os
 abre; sem prefixo, decide pagamentos, nomes e se uma loja fica limitada (KAM-529). Substitui a lista anterior toda, e
 duas chaves da mesma pessoa levam o mesmo código. Corre-se outra vez **quando a senha do `kamba_breakglass` rodar**, porque o servidor guarda uma
-cópia. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
+cópia, e **quando uma release mexer no programa da consola**, porque a instalação não o actualiza. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
 
 Ensaiado num servidor descartável, Ubuntu 20.04, com k3s 1.31.5 (`../../../docs/evidencia/KAM-484.md`). Como se usa:
 [`../../../docs/runbooks/pagamento-retido.md`](../../../docs/runbooks/pagamento-retido.md).
@@ -181,3 +181,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.2 | Dezembro 2026 | O portão das decisões de pagamento, `acesso-de-excepcao.sh` | KAM-484 (redigido por agente) |
 | 1.3 | Dezembro 2026 | O `instalar.sh` aceita `prod`: a opção, a configuração e a marca do servidor têm de dizer o mesmo | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | A rota e o certificado no `kamba-entrada`, o único espaço cujos Secrets o Traefik lê (KAM-581) | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-30 | O portão corre-se outra vez quando uma release mexe no programa da consola | KAM-464 (redigido por agente) |

@@ -167,6 +167,10 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
 
 - **Nada disto correu num servidor de produção.** Falta medir lá o tempo da instalação, a rede cifrada (WireGuard) e o
   acesso de emergência do KAM-342.
+- **A consola do servidor, por onde se decidem os pagamentos retidos, não tem forma de funcionar em produção com o k3s.** O `prod instalar` não
+  a põe nem a actualiza. O [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/README.md) recusa `prod`, e a que o `host-base` põe ao criar o servidor procura
+  a base num contentor de Docker, que no k3s não existe (lido no código a 2026-12-30; não ensaiado). Tem de se resolver antes da primeira venda. Mesmo
+  depois, **uma versão nova não a actualiza**: é um passo à parte, como em `staging` ([`deploy-e-reversao.md`](deploy-e-reversao.md) §3.1).
 - As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
 - A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
 - Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
@@ -189,3 +193,4 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
 | 0.6 | Dezembro 2026 | O aviso dos meses seguintes da base (KAM-582) | Equipa KAMBÁ (redigido por agente) |
 | 0.7 | 2026-12-29 | Como se liga uma função, e a ordem para a primeira loja (KAM-594) | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | 2026-12-29 | O passo que prepara o painel do atendimento (KAM-590) | Equipa KAMBÁ (redigido por agente) |
+| 0.9 | 2026-12-30 | O §7 diz que a consola do servidor não funciona nem se actualiza em produção com o k3s (KAM-464) | Equipa KAMBÁ (redigido por agente) |
