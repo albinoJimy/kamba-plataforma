@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.53 |
+| Versão | 1.54 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -58,7 +58,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
 [`caso-por-ver.md`](caso-por-ver.md), o KAM-541 o
 [`numero-por-confirmar.md`](numero-por-confirmar.md), o KAM-547 o
-[`activacao-parada.md`](activacao-parada.md), o KAM-550 o
+[`activacao-parada.md`](activacao-parada.md), o KAM-606 o
+[`fotografia-por-apagar.md`](fotografia-por-apagar.md), o KAM-550 o
 [`templates-da-loja.md`](templates-da-loja.md), o KAM-546 o
 [`publicar-contratos.md`](publicar-contratos.md), um procedimento sem alerta, o KAM-543 o
 [`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), o KAM-548 o
@@ -265,6 +266,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `numero_da_loja_por_confirmar` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; a hora é *proposta* |
 | `numeros_das_lojas_por_medir` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; os 15 min são *proposta* |
 | `activacao_parada` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; a hora é *proposta* |
+| `fotografia_por_apagar` | P2 | `fotografia-por-apagar.md` | sim | KAM-606. Não é do §9.2; a hora é *proposta* |
 | `activacoes_por_medir` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; os 15 min são *proposta* |
 | `template_da_loja_recusado` | P2 | `templates-da-loja.md` | sim | KAM-550. Não é do §9.2; a severidade é *proposta* |
 | `template_da_loja_por_aprovar` | P2 | `templates-da-loja.md` | sim | KAM-550. Não é do §9.2; os dois dias são *proposta* |
@@ -432,3 +434,4 @@ procedimento.
 | 1.51 | Dezembro 2026 | **KAM-600**: o RB-K10 passa a ter duas regras, que vêem uma tentativa travada. | Equipa KAMBÁ (redigido por agente) |
 | 1.52 | Dezembro 2026 | **KAM-534**: as cinco regras da mensalidade das lojas, com o [`mensalidade.md`](mensalidade.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.53 | Dezembro 2026 | **KAM-605**: as duas regras do dono que diz que já transferiu, no [`mensalidade.md`](mensalidade.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.54 | Dezembro 2026 | **KAM-606**: a regra da fotografia que um dono tirou e continua guardada, com o [`fotografia-por-apagar.md`](fotografia-por-apagar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

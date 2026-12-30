@@ -1226,6 +1226,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
     ...(falta === undefined ? {} : { faltaParaVender: falta }),
     ...(linha["com_variantes"] === true ? { comVariantes: true as const } : {}),
+    ...(linha["com_fotografia"] === true ? { comFotografia: true as const } : {}),
   };
 }
 

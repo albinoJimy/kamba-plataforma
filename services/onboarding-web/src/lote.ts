@@ -86,6 +86,7 @@ import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
 import { ligarRegua } from "./lote/mensalidade.ts";
+import { apagarFotografias, FOTOGRAFIAS_POR_APAGAR, INTERVALO_DA_VOLTA_COMPLETA_MS, INTERVALO_DAS_FOTOGRAFIAS_MS } from "./lote/fotografias.ts";
 import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
@@ -349,6 +350,8 @@ async function principal(): Promise<void> {
       void MODELOS_PARADOS.ler(lote, log);
       // KAM-582: os meses seguintes das tabelas partidas, e a partição por omissão.
       void PARTICOES.ler(lote, log);
+      // KAM-606: a fotografia que um dono tirou há mais tempo e cujo ficheiro ainda não se apagou.
+      void FOTOGRAFIAS_POR_APAGAR.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
@@ -417,6 +420,19 @@ async function principal(): Promise<void> {
     const pararApagamentos = setInterval(aplicarApagamentos, INTERVALO_DOS_APAGAMENTOS_MS);
     pararApagamentos.unref();
     aplicarApagamentos();
+    // KAM-606: os ficheiros das fotografias que os donos tiraram. Uma volta de cada vez.
+    let fotografiasEmCurso: Promise<void> | null = null;
+    let ultimaCompleta = Number.NEGATIVE_INFINITY;
+    const tirarFicheiros = (): void => {
+      if (fotografiasEmCurso !== null) return;
+      const todas = performance.now() - ultimaCompleta >= INTERVALO_DA_VOLTA_COMPLETA_MS;
+      if (todas) ultimaCompleta = performance.now();
+      const armazenamento = () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env });
+      fotografiasEmCurso = apagarFotografias(lote, armazenamento, log, todas).finally(() => (fotografiasEmCurso = null));
+    };
+    const pararFotografias = setInterval(tirarFicheiros, INTERVALO_DAS_FOTOGRAFIAS_MS);
+    pararFotografias.unref();
+    tirarFicheiros();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -489,6 +505,7 @@ async function principal(): Promise<void> {
     clearInterval(pararSemDono);
     clearInterval(pararConversas);
     clearInterval(pararApagamentos);
+    clearInterval(pararFotografias);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

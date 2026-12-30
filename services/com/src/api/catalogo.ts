@@ -248,6 +248,13 @@ export const gravarFicha: Tratador = async (ctx, corpo, deps) => {
   return ficha === null ? CORPO_INVALIDO : await deps.fichas.gravar(ctx, ficha);
 };
 
+/** `POST /internal/remove-product-photo` (KAM-606) */
+export const tirarFotografia: Tratador = async (ctx, corpo, deps) => {
+  if (deps.fotografias === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { sku } = corpo;
+  return typeof sku === "string" && sku.length > 0 ? await deps.fotografias.tirar(ctx, sku) : CORPO_INVALIDO;
+};
+
 /** `POST /internal/product-variants` */
 export const lerVariantes: Tratador = async (ctx, corpo, deps) => {
   if (deps.variantes === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };

@@ -869,6 +869,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/order-address",
     "rota:com:api/interna:apiInterna:POST:/internal/product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
+    "rota:com:api/interna:apiInterna:POST:/internal/remove-product-photo",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
@@ -1321,6 +1322,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha",
+    # KAM-606: tirar a fotografia de um produto.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1436,6 +1439,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock": (404,),
     # KAM-388: gravar a ficha do `sku` de B com a sessao de A responde **so** 404.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha": (404,),
+    # KAM-606: como a ficha.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia": (404,),
     # KAM-389: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
@@ -1598,6 +1603,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A ficha do produto (KAM-388) gravou-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/fotografia"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A fotografia do produto (KAM-606) tirou-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )

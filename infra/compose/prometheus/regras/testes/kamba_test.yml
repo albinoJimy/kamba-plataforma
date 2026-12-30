@@ -2084,6 +2084,38 @@ tests:
               resumo: "Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
 
+  # KAM-606.
+  - interval: 1m
+    name: "fotografia_por_apagar: uma hora certa nao chega; mais de uma hora, ou sem medida, TEM de disparar"
+    input_series:
+      - series: 'foto_retirada_por_apagar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x20 _x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: fotografia_por_apagar
+        exp_alerts: []
+      - eval_time: 38m
+        alertname: fotografia_por_apagar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
+      - eval_time: 58m
+        alertname: fotografia_por_apagar
+        exp_alerts: []
+      - eval_time: 95m
+        alertname: fotografia_por_apagar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
+
   # KAM-547.
   - interval: 1m
     name: "activacao_parada: uma hora certa nao chega, mais de uma hora TEM de disparar"
