@@ -3297,3 +3297,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.106 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |
 | 1.107 | 2026-12-30 | KAM-604 | §7-J: um modelo pequeno dentro do processo decide o assunto sensível que as listas não vêem, antes do classificador |
 | 1.108 | 2026-12-30 | KAM-362 | §7-F: o artigo que se mostra sozinho leva a fotografia dele, atrás de uma flag |
+| 1.109 | 2026-12-30 | KAM-605 | Numa loja com o assistente parado, os avisos não convidam a escrever, e só ficam os botões que o CHR deixa passar (`loja_parada.py`), com as duas *flags* da mensalidade ligadas |

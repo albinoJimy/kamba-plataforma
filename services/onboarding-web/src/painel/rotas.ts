@@ -36,6 +36,7 @@
  *     GET   /painel/indicadores     os indicadores de vendas de 7 e 30 dias (KAM-412); 404 com a
  *                                   flag desligada — ver `./indicadores.ts`
  *     GET   /painel/mensalidade     o que a loja paga à KAMBÁ (KAM-534); 404 com a flag desligada — ver `./mensalidade.ts`
+ *     POST  /painel/mensalidade/transferi   o dono diz que já transferiu um mês (KAM-605)
  *           /painel/gestao          as reservas activas, as vendas perdidas e os carrinhos parados
  *                                   (KAM-411); 404 com a flag desligada — ver `./gestao.ts`
  *     GET   /painel/encomendas/:id/correccao  corrigir uma encomenda (KAM-411)

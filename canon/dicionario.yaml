@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.349"
+versao_dicionario: "1.350"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39469,9 +39469,7 @@ entradas:
       - "assistente_parado"
     nomes:
       - "assistente_parado"
-    nomes_nota:
-      - "falta"
-      - "dia"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.217"
     conceito: "Avisos ao dono"
@@ -39636,6 +39634,90 @@ entradas:
       - "ESPERA_PELA_FOTO_MS"
       - "ESPERA_PELO_CARREGAMENTO_MS"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "O dono diz que transferiu"
+    canonico: "platform.billing_payment_claims, com declarado_at"
+    literais:
+      - "platform.billing_payment_claims"
+      - "declarado_at"
+    nomes:
+      - "platform.billing_payment_claims"
+      - "declarado_at"
+    nomes_nota:
+      - "billing_payment_claims_uma_uq"
+      - "referencia"
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "Se o assistente espera pela resposta"
+    canonico: "billing_payment_claims.segura"
+    literais:
+      - "billing_payment_claims.segura"
+    nomes:
+      - "billing_payment_claims.segura"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "A resposta da KAMBÁ"
+    canonico: "billing_payment_claims.recusado_at, recusado_por, motivo"
+    literais:
+      - "billing_payment_claims.recusado_at"
+      - "recusado_por"
+      - "motivo"
+    nomes:
+      - "billing_payment_claims.recusado_at"
+      - "recusado_por"
+      - "motivo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "As funções"
+    canonico: "platform.mensalidade_declarar, mensalidade_declaracoes_ler, mensalidade_nao_encontrada"
+    literais:
+      - "platform.mensalidade_declarar"
+      - "mensalidade_declaracoes_ler"
+      - "mensalidade_nao_encontrada"
+    nomes:
+      - "platform.mensalidade_declarar"
+      - "mensalidade_declaracoes_ler"
+      - "mensalidade_nao_encontrada"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_app"
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "A rota do dono"
+    canonico: "POST /painel/mensalidade/transferi"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "mes"
+      - "referencia"
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "Métrica"
+    canonico: "mensalidade_declaracao_por_ver_age_seconds"
+    literais:
+      - "mensalidade_declaracao_por_ver_age_seconds"
+    nomes:
+      - "mensalidade_declaracao_por_ver_age_seconds"
+    nomes_nota:
+      - "mensalidade_declaracao_por_ver"
+      - "mensalidade_declaracao_esquecida"
+    variantes_literais: []
+  - seccao: "3.220"
+    conceito: "Os botões que passam numa loja parada"
+    canonico: "BOTOES_COM_O_ASSISTENTE_PARADO (CHR), BOTOES_QUE_PASSAM (AGR)"
+    literais:
+      - "BOTOES_COM_O_ASSISTENTE_PARADO"
+      - "BOTOES_QUE_PASSAM"
+    nomes:
+      - "BOTOES_COM_O_ASSISTENTE_PARADO"
+      - "BOTOES_QUE_PASSAM"
+    nomes_nota:
+      - "falar_com_humano"
     variantes_literais: []
   - seccao: "3.222"
     conceito: "Assunto sensível, pelo modelo linear"

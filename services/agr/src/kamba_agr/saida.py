@@ -75,6 +75,8 @@ from kamba_core import tenant_guard
 from kamba_core.storage import ChaveForaDoTenantError, ChaveInvalidaError, Ctx
 from kamba_core.storage.chave import chave_do_ctx
 
+from . import loja_parada
+
 #: O tipo do evento. Dicionario §3.5 e §3.80 (emenda 1.118).
 TIPO: Final = "agent.replied"
 
@@ -985,7 +987,7 @@ class SaidaPorEvento:
     ligacoes do `kamba_app` (`ligacao.ligar_para_saida`).
     """
 
-    __slots__ = ("_abrir", "_canal_de", "_relogio", "_aviso")
+    __slots__ = ("_abrir", "_canal_de", "_relogio", "_aviso", "_paragem")
 
     def __init__(
         self,
@@ -994,7 +996,9 @@ class SaidaPorEvento:
         canal_de: Callable[[Mapping[str, Any]], str] = canal_por_omissao,
         relogio: Callable[[], datetime.datetime] = _agora,
         aviso: Callable[[str], None] | None = None,
+        paragem: bool = False,
     ) -> None:
+        self._paragem = paragem
         self._abrir = abrir_ligacao
         self._canal_de = canal_de
         self._relogio = relogio
@@ -1041,6 +1045,11 @@ class SaidaPorEvento:
         """O corpo sincrono do envio, na *thread*: abre, grava e emite, fecha."""
         ligacao = self._abrir()
         try:
+            if self._paragem and canal == CANAL_WHATSAPP:
+                # KAM-605: numa loja parada so passam os toques de um pedido ja feito, e a resposta nao abre outra conversa.
+                texto, botoes, lista = loja_parada.adaptar(
+                    ligacao, estado, texto, botoes, lista, titulo_do_botao=titulo_do_botao
+                )
             return emitir_resposta(
                 ligacao,
                 estado,

@@ -24,7 +24,7 @@ import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
 import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
-import { SQL_ASSISTENTE_PARADO, SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
+import { SQL_ASSISTENTE_PARADO, SQL_CONFIRMA_PAGAMENTOS, SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
 import { explodir } from "../src/entrada/explosao.ts";
 import { BOTAO_DO_TEMPLATE_DE_RETOMA } from "../src/resposta/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
@@ -48,6 +48,7 @@ class Base implements ClienteDoChr {
   /** O `message_id` que a `SQL_PERGUNTA_PENDENTE` devolve, ou nenhum. */
   pendente: string | null = null;
   parado = false;
+  confirma = false;
   constructor(modo: Modo, papel: "cliente" | "dono") {
     this.modo = modo;
     this.papel = papel;
@@ -55,6 +56,7 @@ class Base implements ClienteDoChr {
   async query(sql: string) {
     this.consultas.push(sql);
     if (sql === SQL_ASSISTENTE_PARADO) return { rows: [{ parado: this.parado }] };
+    if (sql === SQL_CONFIRMA_PAGAMENTOS) return { rows: [{ confirma: this.confirma }] };
     if (sql === SQL_PERGUNTA_PENDENTE) {
       return { rows: this.pendente === null ? [] : [{ message_id: this.pendente }] };
     }
@@ -175,7 +177,7 @@ describe("o assistente parado por falta de pagamento (KAM-534)", () => {
   it("o «PARAR» vale na mesma", async () => {
     const { chr, pedidos } = montar("bot", "cliente", { invocaAgr: false, modo: "pausada" }, PARADA);
     assert.equal((await chr.tratar(mensagemDe({ texto: "Parar" }))).desfecho, "entregue_ao_dono");
-    assert.equal(pedidos.length, 1);
+    assert.deepEqual(pedidos.map((p) => p.assistenteParado), [true]);
   });
 
   it("em pausa não sai o aviso, que prometia uma resposta; com o dono ou um colega a conversa segue", async () => {
@@ -196,12 +198,36 @@ describe("o assistente parado por falta de pagamento (KAM-534)", () => {
     for (const [botao, modo, desfecho] of [
       ["falta:pedir_reembolso:9b2d", "bot", "encaminhado"],
       ["dia:K-1042:2027-01-20:manha", "bot", "encaminhado"],
+      ["enc:K-1042", "bot", "encaminhado"],
+      ["corr:aceitar:9b2d", "bot", "encaminhado"],
+      ["paguei:9b2d", "bot", "encaminhado"],
+      [BOTAO_DO_COLEGA, "bot", "encaminhado"],
       ["refazer:K-1042", "bot", "assistente_parado"],
+      ["confirm:9b2d", "bot", "assistente_parado"],
+      ["menu:comprar", "bot", "assistente_parado"],
       ["falta:pedir_reembolso:9b2d", "pausada", "entregue_ao_dono"],
     ] as const) {
       const passagem = modo === "bot" ? AUTORIZA : ({ invocaAgr: false, modo } as const);
       const { chr } = montar(modo, "cliente", passagem, PARADA);
       assert.equal((await chr.tratar(mensagemDe({ waType: "interactive", texto: null, botao }))).desfecho, desfecho, `${botao} ${modo}`);
+    }
+  });
+
+  it("a segunda pessoa que confirma pagamentos continua a escrever ao assistente (KAM-605)", async () => {
+    const { chr, bd } = montar("bot", "cliente", AUTORIZA, PARADA);
+    bd.confirma = true;
+    assert.equal((await chr.tratar(TEXTO)).desfecho, "encaminhado");
+  });
+
+  it("os botões do aviso, que um toque numa encomenda pode abrir, chegam ao gate; nenhum acorda o assistente (KAM-605)", async () => {
+    for (const [botao, passagem, desfecho] of [
+      ["continuar", AUTORIZA, "assistente_parado"],
+      ["saber_mais", { invocaAgr: false, modo: "bot" }, "barrado_pelo_consentimento"],
+      ["falar_com_a_loja", { invocaAgr: false, modo: "humano" }, "entregue_ao_dono"],
+    ] as const) {
+      const { chr, pedidos, entrega } = montar("bot", "cliente", passagem, PARADA);
+      assert.equal((await chr.tratar(mensagemDe({ waType: "interactive", texto: null, botao }))).desfecho, desfecho, botao);
+      assert.deepEqual([pedidos.length, entrega.aoAgr.length], [1, 0], botao);
     }
   });
 

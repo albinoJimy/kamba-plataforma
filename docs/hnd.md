@@ -514,3 +514,4 @@ pede, e o que ela responde está em
 | 1.11 | 2026-12-27 | **KAM-476: a passagem que só abre mais tarde diz o motivo** (§6): o texto espera na base, o AGR confirma se ainda é verdade, e com a janela fechada o colega sabe que o cliente não foi avisado. |
 | 1.12 | 2026-12-27 | **KAM-466: o HND deixa de poder esperar pela base sem fim** (§7): 10 s por uma tranca, 90 s pelo turno do assistente, e o modo que ficou por mudar vai para a fila. |
 | 1.13 | 2026-12-29 | **KAM-579: o pedido de uma pessoa não se perde com a base ocupada** (§6): fica na fila e regista-se com a hora dele; duas ligações ficam sempre abertas (*proposta*). |
+| 1.14 | 2026-12-30 | **KAM-605: numa loja com o assistente parado** as mensagens da passagem não convidam a escrever nem trazem botões (`services/worker-canal/src/loja_parada.ts`), com as duas *flags* da mensalidade ligadas. |

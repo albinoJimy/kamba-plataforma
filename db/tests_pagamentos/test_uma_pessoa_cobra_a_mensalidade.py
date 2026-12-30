@@ -17,6 +17,7 @@ from tests_pagamentos.test_subscricao_e_billing import PRECO, RAIZ, ComBilling, 
 
 MOTIVO = "transferencia do dia 3, em nome da loja"
 [REVISAO] = (RAIZ / "db" / "migrations" / "versions").glob("*_mensalidade_da_loja.py")
+[REVISAO_JA_TRANSFERI] = (RAIZ / "db" / "migrations" / "versions").glob("*_ja_transferi.py")
 
 
 class ComMensalidade(ComBilling):
@@ -169,6 +170,113 @@ class TestOQueALojaPagaPorCima(ComMensalidade):
         self.assertEqual((codigo, "nao tem assinatura" in texto), (1, True), texto)
 
 
+class TestODonoDizQueTransferiu(ComMensalidade):
+    """KAM-605: o dono declara, uma pessoa responde, e so duas dao o mes por pago (`0211`)."""
+
+    SQL = "SELECT platform.mensalidade_declarar(%s, %s)"
+    PROCUREI = "li o extracto ate dia 30/12/2026"
+
+    def declarar(self, cobranca: str, referencia: str | None = "FT-2027/001", tenant: str | None = None) -> str:
+        cursor = self.cursor_papel("app", tenant or self.tenant)
+        cursor.execute(self.SQL, (cobranca, referencia))
+        desfecho = cursor.fetchone()[0]
+        self.confirmar(cursor, tenant or self.tenant)
+        return desfecho
+
+    def declaracoes(self) -> list[tuple]:
+        self.semente.execute(
+            "SELECT referencia, segura, recusado_por, motivo FROM platform.billing_payment_claims WHERE tenant_id = %s "
+            "ORDER BY declarado_at", (self.tenant,))
+        return [tuple(x) for x in self.semente.fetchall()]
+
+    def recusadas_antes(self, quantas: int, dias: int, estado: str) -> None:
+        """Declaracoes de outros meses que ninguem encontrou, ha tantos dias. Nascem ja no estado pedido, e por isso sem o gatilho."""
+        self.semente.execute("ALTER TABLE platform.billing_cycles DISABLE TRIGGER billing_cycles_transicao")
+        self.addCleanup(self.semente.execute, "ALTER TABLE platform.billing_cycles ENABLE ALWAYS TRIGGER billing_cycles_transicao")
+        self.semente.execute(
+            "WITH meses AS (INSERT INTO platform.billing_cycles (tenant_id, subscription_id, periodo, valor_minor, estado) "
+            "  SELECT s.tenant_id, s.id, daterange((DATE '2020-01-01' + make_interval(months => i))::date, "
+            "         (DATE '2020-02-01' + make_interval(months => i))::date), 1, %s "
+            "    FROM platform.subscriptions s, generate_series(1, %s) i WHERE s.tenant_id = %s RETURNING id, tenant_id) "
+            "INSERT INTO platform.billing_payment_claims "
+            "  (tenant_id, billing_cycle_id, referencia, segura, declarado_at, recusado_at, recusado_por, motivo) "
+            "SELECT tenant_id, id, 'TRF 001', true, now() - make_interval(days => %s), now() - make_interval(days => %s), 'ana', "
+            "       'nada no extracto' FROM meses", (estado, quantas, self.tenant, dias, dias))
+
+    def test_o_dono_declara_uma_vez_e_a_consola_mostra_o(self) -> None:
+        cobranca = self.cobranca_do_ciclo(self.abrir())
+        self.assertNotIn("TRANSFERIU", na_consola("ana", "mensalidades")[1])
+        self.assertEqual(self.declarar(cobranca, "  FT-2027/001 "), "declarada")
+        self.assertEqual(self.declarar(cobranca, "outra 002"), "ja_declarada")
+        self.assertEqual(self.declaracoes(), [("FT-2027/001", True, None, None)])
+        _, texto = na_consola("ana", "mensalidades")
+        self.assertIn("O DONO DIZ QUE TRANSFERIU ha 0h00m, com a referencia FT-2027/001", texto)
+        self.assertNotIn("nao segura", texto)
+        self.assertEqual(self.estado_da_cobranca(cobranca), "emitida", "declarar nao paga nada")
+
+        for quem, codigo, dito in (("rui", 0, "o prazo volta a contar"), ("ana", 1, "ja lhe respondemos")):
+            with self.subTest(quem=quem):
+                saiu = na_consola(quem, f"nao-encontrada {cobranca}", self.PROCUREI)
+                self.assertEqual((saiu[0], dito in saiu[1].lower()), (codigo, True), saiu[1])
+        self.assertEqual(self.declaracoes(), [("FT-2027/001", True, "rui", self.PROCUREI)])
+        self.assertIn("rui nao a encontrou", na_consola("ana", "mensalidades")[1])
+        self.assertEqual([x[:3] for x in self.rasto("billing_payment_claims")], [("staff", "rui", "review.acesso")])
+        # Nao se volta a declarar o mesmo mes, e se o dinheiro aparecer aprova-se na mesma.
+        self.assertEqual(self.declarar(cobranca), "ja_declarada")
+        self.assertEqual(na_consola("ana", f"aprovar-mes {cobranca}", "10000", MOTIVO)[0], 0)
+
+    def test_quem_ja_viu_o_dinheiro_ganha(self) -> None:
+        cobranca = self.cobranca_do_ciclo(self.abrir())
+        self.declarar(cobranca)
+        self.assertEqual(na_consola("ana", f"aprovar-mes {cobranca}", "10000", MOTIVO)[0], 0)
+        codigo, texto = na_consola("rui", f"nao-encontrada {cobranca}", self.PROCUREI)
+        self.assertEqual((codigo, "ja houve quem visse" in texto), (1, True), texto)
+        self.assertEqual(self.declaracoes(), [("FT-2027/001", True, None, None)])
+
+    def test_o_tecto(self) -> None:
+        for antes, dias, estado, segura in (
+            (1, 10, "em_atraso", True), (2, 200, "em_atraso", True), (2, 10, "paga", True), (2, 10, "em_atraso", False),
+        ):
+            with self.subTest(antes=antes, dias=dias, estado=estado):
+                self.semente.execute("DELETE FROM platform.billing_payment_claims WHERE tenant_id = %s", (self.tenant,))
+                self.semente.execute("DELETE FROM platform.billing_cycles WHERE tenant_id = %s AND periodo << '[2022-01-01,)'", (self.tenant,))
+                cobranca = self._cobranca if hasattr(self, "_cobranca") else self.cobranca_do_ciclo(self.abrir())
+                self._cobranca = cobranca
+                self.recusadas_antes(antes, dias, estado)
+                self.assertEqual(self.declarar(cobranca), "declarada")
+                self.assertEqual(self.declaracoes()[-1][1], segura)
+        self.assertIn("Esta nao segura o assistente", na_consola("ana", "mensalidades")[1])
+
+    def test_numa_loja_parada_nao_segura(self) -> None:
+        cobranca = self.cobranca_do_ciclo(self.abrir())
+        self.semente.execute("UPDATE platform.subscriptions SET assistente_parado_em = now() WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.declarar(cobranca), "declarada")
+        self.assertEqual(self.declaracoes(), [("FT-2027/001", False, None, None)])
+
+    def test_o_que_a_base_recusa(self) -> None:
+        cobranca = self.cobranca_do_ciclo(self.abrir())
+        for referencia in (None, "", "ab", "x" * 41, "<b>123</b>", iban_de_ensaio(), " ".join(re.findall("..?.?.?", iban_de_ensaio()))):
+            with self.subTest(referencia=referencia):
+                self.assertEqual(self.declarar(cobranca, referencia), "referencia_invalida")
+        outra = self.criar_tenant()
+        self.assertEqual(self.declarar(cobranca, tenant=outra), "sem_mes", "o mes de outra loja nao existe")
+        self.semente.execute("UPDATE platform.billing_cycles SET estado = 'anulado' WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.declarar(cobranca), "ja_pago")
+        self.assertEqual(self.declaracoes(), [])
+        codigo, texto = na_consola("ana", f"nao-encontrada {cobranca}", self.PROCUREI)
+        self.assertEqual((codigo, "nenhum mes por pagar" in texto), (1, True), texto)
+        for motivo, quem in (("ok", "ana"), ("liguei ao 9 2 3 4 5 6 7 8 9", "ana"), (self.PROCUREI, "Ana Maria"), (self.PROCUREI, None)):
+            with self.subTest(motivo=motivo, quem=quem), self.assertRaisesRegex(Exception, "23514"):
+                na_base(self.tenant, "SELECT platform.mensalidade_nao_encontrada(%s, %s, %s, %s)", self.tenant, cobranca, motivo, quem)
+
+    def test_a_descida_recusa_se_com_uma_declaracao(self) -> None:
+        self.declarar(self.cobranca_do_ciclo(self.abrir()))
+        self.addCleanup(alembic_ok, "upgrade", "head")
+        desceu = alembic("downgrade", REVISAO_JA_TRANSFERI.name.split("_")[0] + "-1")
+        self.assertNotEqual(desceu.returncode, 0)
+        self.assertIn("ha donos que disseram ter transferido", desceu.stdout + desceu.stderr)
+
+
 class TestAvisadoDeVivaVoz(ComMensalidade):
     def test_uma_pessoa_diz_que_avisou_e_so_uma_vez(self) -> None:
         ciclo = self.abrir()
@@ -234,7 +342,8 @@ class TestAContaDaKamba(ComMensalidade):
 
 class TestQuemPodeOQue(ComMensalidade):
     def test_cada_desfecho_das_funcoes_tem_texto_na_consola(self) -> None:
-        ditos = set(re.findall(r"(?:RETURN|THEN|ELSE) '((?:mensalidade|conta)_[a-z_]+)'", REVISAO.read_text(encoding="utf-8")))
+        ditos = set(re.findall(r"(?:RETURN|THEN|ELSE) '((?:mensalidade|conta)_[a-z_]+)'",
+                               REVISAO.read_text(encoding="utf-8") + REVISAO_JA_TRANSFERI.read_text(encoding="utf-8")))
         self.assertGreater(len(ditos), 20)
         self.assertEqual(ditos - set(bg.DESFECHOS), set())
 
@@ -258,6 +367,12 @@ class TestQuemPodeOQue(ComMensalidade):
             ("app", "DELETE FROM platform.billing_cycle_items", ()),
             ("app", "SELECT 1 FROM platform.billing_account_changes", ()),
             ("pay", "UPDATE platform.billing_cycle_items SET valor_minor = 1", ()),
+            ("app", "UPDATE platform.billing_payment_claims SET segura = true", ()),
+            ("app", "SELECT platform.mensalidade_declaracoes_ler()", ()),
+            ("app", "SELECT platform.mensalidade_nao_encontrada(%s, %s, 'um motivo', 'ana')", (self.tenant, self.tenant)),
+            ("batch", "UPDATE platform.billing_payment_claims SET recusado_at = NULL", ()),
+            ("breakglass", "SELECT platform.mensalidade_declarar(%s, 'TRF 001')", (self.tenant,)),
+            ("breakglass", "SELECT 1 FROM platform.billing_payment_claims", ()),
             ("batch", "UPDATE platform.billing_dunning_steps SET passo = 'pedido'", ()),
         ]
         for papel, sql, valores in casos:

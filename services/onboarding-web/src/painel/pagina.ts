@@ -711,6 +711,30 @@ export const GUIAO_DA_LIMITACAO = [
   "});",
 ].join("\n");
 
+/** O guião do «Já transferi» da mensalidade (KAM-605). **Literal**, pela razão do dos produtos. */
+export const GUIAO_DA_TRANSFERENCIA = [
+  "document.querySelectorAll('form.transferi').forEach(function (f) {",
+  "  f.addEventListener('submit', async function (ev) {",
+  "    ev.preventDefault();",
+  "    var botao = f.querySelector('button');",
+  "    var saida = f.querySelector('.saida');",
+  "    botao.disabled = true;",
+  "    saida.textContent = 'A enviar...';",
+  "    try {",
+  "      var r = await fetch('/painel/mensalidade/transferi', { method: 'POST', credentials: 'same-origin',",
+  "        headers: { 'content-type': 'application/json' },",
+  "        body: JSON.stringify({ mes: f.dataset.mes, referencia: f.elements.referencia.value }) });",
+  "      if (r.ok) { window.location.reload(); return; }",
+  "      var j = await r.json().catch(function () { return {}; });",
+  "      saida.textContent = r.status === 401 ? 'A sessão terminou. Entre outra vez.' : j.texto || 'Não foi possível enviar. Tente outra vez daqui a pouco.';",
+  "    } catch (x) {",
+  "      saida.textContent = 'Sem ligação. Tente outra vez.';",
+  "    }",
+  "    botao.disabled = false;",
+  "  });",
+  "});",
+].join("\n");
+
 /**
  * O guião da reentrada (KAM-190). **Literal**, pela razão do dos produtos: pede
  * o código, confere-o, e vai para os produtos. Não guarda nada no navegador além

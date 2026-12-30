@@ -20,8 +20,9 @@ const AGORA = new Date("2027-01-30T09:00:00.000Z");
 const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(novaSessao(TENANT, "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a", AGORA), CHAVE)}`;
 
 const base = { tipo: "base", modulo: null, valorMinor: 4_500_000n } as const;
+const COBRANCA = "0a1b2c3d-0000-4000-8000-000000000001";
 const MES: MesDaLoja = {
-  referencia: "0a1b2c3d", inicio: "2027-01-28", fim: "2027-02-27", valorMinor: 4_500_000n, paga: false,
+  id: COBRANCA, declarada: null, referencia: "0a1b2c3d", inicio: "2027-01-28", fim: "2027-02-27", valorMinor: 4_500_000n, paga: false,
   pagarPara: "Banco <X> · KAMBA Lda · conta de ensaio", parcelas: [base], vista: false, ate: "2027-02-07", avisadoDaParagem: false,
 } as unknown as MesDaLoja;
 const LOJA: MensalidadeDaLoja = {
@@ -51,7 +52,7 @@ test("KAM-534: um mês por pagar diz quanto, para onde, o que escrever e até qu
     assert.match(texto, dito);
   }
   // Sem o último aviso entregue, ninguém prometeu uma paragem.
-  assert.doesNotMatch(texto, /Está no período grátis|assistente está parado|<ul>|<form class|deixa de responder/);
+  assert.doesNotMatch(texto, /Está no período grátis|assistente está parado|<ul>|deixa de responder/);
   assert.match((await com({ meses: [{ ...MES, avisadoDaParagem: true }] })).texto, /07\/02\/2027<\/strong>\. Depois desse dia, o assistente deixa de responder/);
 });
 
@@ -90,6 +91,66 @@ test("KAM-534: o período grátis, a loja suspensa, sem preço, sem conta e sem 
   assert.match((await com({ meses: [{ ...MES, pagarPara: null }] })).texto, /Fale com a KAMBÁ antes de transferir/);
   assert.match((await abrir(async () => null)).texto, /Não tem nada a pagar/);
   assert.match((await com({ meses: [{ ...MES, paga: true }] })).texto, /<h2>Pagos<\/h2><ul><li>28\/01\/2027 a 27\/02\/2027: 45 000 Kz/);
+});
+
+test("KAM-605: quem já transferiu diz com que referência, e depois lê em que ponto está", async () => {
+  const declarada = { referencia: "FT-2027/001", em: new Date("2027-02-05T09:00:00Z"), recusada: false, segura: true };
+  const ver = async (muda: object, loja: Partial<MensalidadeDaLoja> = {}) => (await com({ ...loja, meses: [{ ...MES, avisadoDaParagem: true, ...muda }] })).texto;
+
+  const formulario = await ver({});
+  assert.match(formulario, new RegExp(`<form class="transferi" data-mes="${COBRANCA}">`));
+  assert.match(formulario, /<script nonce="[^"]+">document\.querySelectorAll\('form\.transferi'\)/);
+
+  const espera = await ver({ declarada });
+  assert.match(espera, /Disse-nos a 05\/02\/2027 que já transferiu<\/strong>, com a referência FT-2027\/001/);
+  assert.match(espera, /Até lhe respondermos nesta página, o assistente não pára/);
+  assert.doesNotMatch(espera, /form class="transferi"|<script|Pague até|KAMBA Lda/);
+
+  const semSegurar = await ver({ declarada: { ...declarada, segura: false } });
+  assert.match(semSegurar, /desta vez o prazo continua a contar/i);
+  assert.match(semSegurar, /Pague até <strong>07\/02\/2027/);
+  assert.doesNotMatch(semSegurar, /o assistente não pára/);
+
+  const recusada = await ver({ declarada: { ...declarada, recusada: true }, ate: null });
+  assert.match(recusada, /não encontrámos a transferência/);
+  assert.match(recusada, /avisamos por SMS antes de o assistente parar/);
+  assert.match(recusada, /KAMBA Lda/);
+  assert.doesNotMatch(recusada, /form class="transferi"|Pague até|Tem dez dias/);
+  assert.match(await ver({ declarada: { ...declarada, recusada: true } }), /Pague até <strong>07\/02\/2027/, "depois do aviso novo a data volta");
+
+  const parada = await ver({ declarada: { ...declarada, segura: false }, ate: null }, { paradoEm: new Date("2027-02-07T23:30:00Z") });
+  assert.match(parada, /O assistente volta quando o mês por que parou estiver pago/);
+  assert.doesNotMatch(parada, /o prazo continua|o assistente não pára/);
+});
+
+test("KAM-605: o «já transferi» grava na loja da sessão, e só com a flag, a sessão e uma referência que sirva", async () => {
+  const gravados: string[][] = [];
+  const mandar = async (corpo: unknown, muda: { cookie?: string; ligada?: boolean; desfecho?: string; tipo?: string } = {}) => {
+    const app = rotasDoPainel({
+      comercio: {}, canal: new CanalEmMemoria(),
+      ...(muda.ligada === false ? {} : { mensalidade: { ler: async () => LOJA, transferi: async (...a: string[]) => (gravados.push(a), muda.desfecho ?? "declarada") } }),
+      casos: { porId: async () => ({ tenantId: TENANT, fase: "activo" }) },
+      log: { excepcao: () => {}, erro: () => {}, aviso: () => {}, info: () => {} },
+      anelDaAssinatura: [CHAVE, null], revogacoes: new RevogacoesEmMemoria(), metricas: new MetricasDoPainel(), relogio: () => AGORA,
+    } as unknown as OpcoesDoPainel);
+    const r = await app.request("/painel/mensalidade/transferi", {
+      method: "POST", headers: { cookie: muda.cookie ?? COOKIE, "content-type": muda.tipo ?? "application/json" }, body: JSON.stringify(corpo),
+    });
+    return [r.status, (await r.json() as { texto?: string }).texto ?? ""] as const;
+  };
+  const certo = { mes: COBRANCA, referencia: " FT-2027/001 " };
+  assert.equal((await mandar({ ...certo, tenant_id: "outra" }))[0], 200);
+  assert.deepEqual(gravados.splice(0), [[TENANT, COBRANCA, "FT-2027/001"]]);
+  assert.equal((await mandar(certo, { desfecho: "ja_declarada" }))[0], 200, "dois toques sao o mesmo pedido");
+  assert.match((await mandar(certo, { desfecho: "ja_pago" }))[1], /já está pago/);
+  assert.equal((await mandar(certo, { desfecho: "sem_mes" }))[0], 409);
+  gravados.length = 0;
+  assert.equal((await mandar(certo, { cookie: "" }))[0], 401);
+  assert.equal((await mandar(certo, { ligada: false }))[0], 404);
+  for (const corpo of [{}, { ...certo, mes: "1" }, { mes: COBRANCA }]) assert.equal((await mandar(corpo))[0], 400);
+  assert.notEqual((await mandar(certo, { tipo: "text/plain" }))[0], 200);
+  for (const referencia of ["", "ab", "<b>1</b>", "x".repeat(41)]) assert.deepEqual((await mandar({ ...certo, referencia }))[0], 422);
+  assert.deepEqual(gravados, []);
 });
 
 test("KAM-534: sem sessão 401, com a flag desligada 404, e uma leitura que falha não é «nada por pagar»", async () => {

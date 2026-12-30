@@ -3826,6 +3826,7 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
   // KAM-534: o que a loja paga a KAMBA.
   "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
+  "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi",
   // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
   "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
 ] as const;
@@ -4470,6 +4471,10 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     // KAM-534: um mes por pagar, com a conta e a referencia de quem se leu.
     const tenantsDaMensalidade: string[] = [];
     const mensalidade = {
+      transferi: async (tenant: string) => {
+        tenantsDaMensalidade.push(tenant);
+        return "declarada";
+      },
       ler: async (tenant: string) => {
         tenantsDaMensalidade.push(tenant);
         const parcelas = [{ tipo: "base", modulo: null, valorMinor: 4_500_000n }];
@@ -4481,7 +4486,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           semTelemovel: false,
           proximo: { inicio: "2026-12-01", parcelas },
           meses: [
-            { referencia: "0000000a", inicio: "2026-11-01", fim: "2026-11-30", valorMinor: 4_500_000n, paga: false,
+            { id: "00000000-0000-4000-8000-00000000000a", declarada: null, referencia: "0000000a", inicio: "2026-11-01", fim: "2026-11-30", valorMinor: 4_500_000n, paga: false,
               pagarPara: marcadorDo(tenant), parcelas, vista: false, ate: null, avisadoDaParagem: false },
           ],
         };
@@ -5148,6 +5153,22 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       await empurrar(item, "GET", c, { headers }, (corpo) => {
         const so = tenantsDaMensalidade.length > 0 && tenantsDaMensalidade.every((t) => t === TENANT_DE_A_NO_PAINEL);
         return `${sonda(corpo)} tenant=${so ? "sessao" : "alheio"}`;
+      });
+    }
+
+    // ---- KAM-605: o «ja transferi», com o tenant de B no pedido. A cobranca vai no corpo, e quem a procura e a base.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/mensalidade/transferi", vez);
+      tenantsDaMensalidade.length = 0;
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith("POST:/painel/mensalidade/transferi")) as string;
+      const init = {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ mes: "00000000-0000-4000-8000-00000000000a", referencia: "TRF 001", tenant_id: TENANT_DE_B_NO_PAINEL }),
+      };
+      await empurrar(item, "POST", c, init, () => {
+        const so = tenantsDaMensalidade.length === 1 && tenantsDaMensalidade[0] === TENANT_DE_A_NO_PAINEL;
+        return `sonda=viva tenant=${so ? "sessao" : "alheio"}`;
       });
     }
 

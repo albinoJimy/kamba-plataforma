@@ -51,6 +51,10 @@ export const TEXTO_DO_SABER_MAIS = [
 export const TEXTO_DA_CONFIRMACAO_DO_PARAR =
   "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa e de lhe enviar os avisos dos seus pedidos. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja.";
 
+/** A mesma, com o assistente da loja parado por falta da mensalidade (KAM-605): escrever outra vez não teria resposta. */
+export const TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA =
+  "Feito: a {loja} não lhe vai enviar promoções, nem os avisos dos seus pedidos, e o assistente deixa de responder nesta conversa.";
+
 /**
  * O aviso de pausa (KAM-343, decisão 6A do fundador de 2026-12-14), `(a confirmar por
  * parecer)`. Até aqui, quem escrevia numa conversa em `pausada` recebia o aviso de
