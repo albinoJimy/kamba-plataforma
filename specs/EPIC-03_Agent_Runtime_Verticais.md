@@ -119,6 +119,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-586](tickets/KAM-586.md) | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece | fix | XS | P2 | — |
 | [KAM-587](tickets/KAM-587.md) | Uma frase vaga pergunta, e nunca muda o carrinho, o pedido ou o pagamento sozinha | feature | L | P1 | KAM-583 |
 | [KAM-589](tickets/KAM-589.md) | O ponto da compra calcula-se pelo que falta ao carrinho, e uma tabela diz o que cada ponto aceita | feature | M | P1 | KAM-587 |
+| [KAM-597](tickets/KAM-597.md) | Um artigo cancelado não volta com um «sim», e «2» escolhe o ponto de levantamento | fix | S | P1 | KAM-589 |
 
 ---
 

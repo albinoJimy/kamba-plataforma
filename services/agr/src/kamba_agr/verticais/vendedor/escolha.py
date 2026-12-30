@@ -144,7 +144,8 @@ def opcoes_que_o_texto_escolhe(
     """As opcoes da ultima pergunta que a frase escolhe, por regras (KAM-458).
 
     Um numero solto so e uma posicao sem artigo a vista: «2» depois de um artigo mostrado, ou de
-    um «quantas unidades?», sao duas unidades.
+    um «quantas unidades?», sao duas unidades. A lista dos pontos de levantamento e a excepcao, como a das
+    zonas: «2» e o segundo ponto, e um numero que ela nao tem continua a ser a quantidade (KAM-597).
     """
     if aberta is None:
         return ()
@@ -157,7 +158,50 @@ def opcoes_que_o_texto_escolhe(
         _pergunta_da_quantidade(deps, estado) is not None
         or _ultima_oferta_valida(deps, estado) is not None
     )
-    return resolver(texto, aberta, numero_e_posicao=not ha_artigo)
+    ponto = _um_dos_pontos(texto, aberta)
+    return resolver(ponto or texto, aberta, numero_e_posicao=not ha_artigo or ponto is not None)
+
+
+#: Um algarismo, so com cortesias a volta. «dois» e «duas» ficam de fora: tanto dizem unidades como o ponto.
+_SO_O_NUMERO: Final = re.compile(
+    r"^\W*(?:(?:sim|ok|okay|por favor|obrigad[oa])\W+)*0?(\d{1,2})(?:\W+(?:por favor|obrigad[oa]))*\W*$"
+)
+
+
+def _um_dos_pontos(texto: str, aberta: Aberta) -> str | None:
+    """O numero, se a lista a vista e a dos pontos de levantamento e ela o tem."""
+    pontos = sum(o.id.startswith("ponto:") for o in aberta.opcoes)
+    dito = _SO_O_NUMERO.match(sem_acento_minusculo(texto))
+    return dito[1] if dito is not None and 1 <= int(dito[1]) <= pontos else None
+
+
+#: «sim», «ok», «2»: respondem ao que se perguntou, e nao dizem que se quer o artigo. «sim, quero» ja o diz.
+_SO_RESPONDE: Final = re.compile(
+    r"^\W*(?:(?:sim|ok|okay|pode ser|claro|certo|isso|entao|por favor|\d{1,4}"
+    r"|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\b\W*)+$"
+)
+
+
+def oferta_largada(estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O delta de quem cancelou: o artigo fica lembrado, e so volta se o cliente falar dele (KAM-597)."""
+    ultima = estado.get("ultima_oferta")
+    if not isinstance(ultima, Mapping):
+        return {}
+    return {"ultima_oferta": {**{c: v for c, v in ultima.items() if c != "quantidade_por_dizer"}, "largada": True}}
+
+
+def _largada(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se o ultimo artigo foi largado e nao voltou ao carrinho. **A marca nao se apaga**: quem manda e o carrinho."""
+    from .linhas import carrinho_vivo  # o `linhas.py` chega aqui pelo `carrinho.py`
+
+    ultima = estado.get("ultima_oferta") or {}
+    linhas = (carrinho_vivo(deps, estado) or {}).get("linhas") or ()
+    return bool(ultima.get("largada")) and all(linha.get("sku") != ultima.get("sku") for linha in linhas)
+
+
+def so_responde_ao_que_largou(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Um «sim» ou um «2» depois de «cancelar»: punha no carrinho o artigo que o cliente acabou de recusar."""
+    return _largada(deps, estado) and _SO_RESPONDE.match(sem_acento_minusculo(texto)) is not None
 
 
 async def escolheu_por_escrito(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:

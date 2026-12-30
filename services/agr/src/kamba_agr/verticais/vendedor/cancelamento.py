@@ -138,7 +138,10 @@ async def ler_o_que_continua(
     largou = vivo or guardado or bool(anterior.get("carrinho"))
     if larga:
         await largar_observacoes(deps, estado)
+    # KAM-597. O COM diz que ja nao ha pedido nenhum: a conversa deixa de esperar que ele se pague.
+    acabaram = larga and abertas == () and not por_achar and not incerta
     return {
+        **({"stage": "browsing"} if acabaram and estado.get("stage") == "awaiting_payment" else {}),
         **({"identificacao": None} if larga and deps.dados_do_cliente is not None else {}),
         "cancelamento_pedido": {
             "pedidos": abertas or (),

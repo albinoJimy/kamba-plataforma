@@ -154,10 +154,10 @@ class Geradas(ComMenu, ComRevisao):
         self.com.declarados.append(qual)
         return ToolResult(ok=True, data={"desfecho": "declarado", "numero_publico": qual})
 
-    def fala(self, frase: str) -> dict[str, Any]:
+    def fala(self, *frases: str) -> dict[str, Any]:
         self.vezes += 1
         return pelo_turno(
-            self.conversa, f"m{self.vezes}", (frase,),
+            self.conversa, f"m{self.vezes}", frases,
             dados=lambda g, thread, textos: separar(g, thread, textos, self.conversa.relogio()),
             morada=separar_a_morada,
         )  # fmt: skip

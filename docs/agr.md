@@ -610,6 +610,9 @@ mesmo número estaria a implementá-lo por acidente.
 - **O carrinho vale mais do que o `stage`.** Depois de um colega fechar a conversa, o `stage` fica `done` com o carrinho ainda aberto, e o ponto é o do carrinho: «deixa estar» pergunta antes de o esvaziar.
 - **`por_pagar` quer dizer que a conversa registou um pedido**, e não que falta pagá-lo: isso pergunta-se à cobrança (KAM-383).
 - **O passo do KAM-416 fica para os relatórios.** Nenhum nó o lê.
+- **Um artigo cancelado só volta se o cliente falar dele (KAM-597).** A `ultima_oferta` fica com a marca `largada`: «sim», «ok» e «2» já não o compram, e «quero essa» ainda o acha. A marca deixa de contar quando o artigo volta ao carrinho.
+- **«2» na lista dos pontos de levantamento é o segundo ponto (KAM-597)**, como nas zonas. Entre botões, que não têm ordem à vista, continua a ser a quantidade.
+- **«Cancelar» não tira a conversa de um pedido por pagar (KAM-597).** Só o cancelamento feito no COM, ou o COM dizer que já não há pedido, muda o `stage`.
 - **A tabela é o `test_tabela_da_compra.py`**: treze pontos por dezassete frases, sobre o grafo inteiro. Quem muda o que uma frase faz corrige a casa dela no mesmo PR, e uma casa por decidir faz falhar o ensaio.
 
 ### O que este ticket não liga
@@ -3250,3 +3253,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |
 | 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |
 | 1.101 | 2026-12-29 | KAM-589 | §7-F: o ponto da compra calcula-se pelo que falta ao carrinho, e uma tabela em forma de ensaio diz o que cada ponto aceita |
+| 1.102 | 2026-12-30 | KAM-597 | §7-F: um artigo cancelado não volta com um «sim», «2» escolhe o ponto de levantamento, e «cancelar» não esquece um pedido por pagar |

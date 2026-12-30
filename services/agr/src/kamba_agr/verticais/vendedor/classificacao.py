@@ -45,9 +45,11 @@ from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
+    oferta_largada,
     opcoes_que_o_texto_escolhe,
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
+    so_responde_ao_que_largou,
 )
 from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
@@ -159,6 +161,8 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta, recusas = None, ()
         botao = _botao_do_turno(estado)
+        if not botao and so_responde_ao_que_largou(deps, estado, _texto_do_turno(estado)):
+            estado = dict(estado, ultima_oferta=None)  # KAM-597: so neste turno. «quero essa» ainda a acha
         if deps.entrega and ja_respondeu(estado):
             # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
             return fechar_a_pergunta(estado, {"intent": "comprar"})
@@ -216,13 +220,15 @@ def classify(deps: Dependencias):
                 **largar_o_carrinho(deps, estado), **await ler_o_que_continua(deps, estado), **delta
             }
             delta["avisos"] = avisos_do_cancelar(estado, delta)
+            if delta.get("intent") != "comprar":
+                delta = {**oferta_largada(estado), **delta}
         if _pergunta_da_quantidade(deps, estado) is not None and (
             delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
         ):
             # KAM-426: o cliente largou o artigo ou mudou de assunto, e um «2» daqui a dez
             # minutos ja nao e a resposta. Com a jornada o artigo continua a ser «esse».
-            ultima = dict(estado["ultima_oferta"])
-            ultima.pop("quantidade_por_dizer")
+            ultima = dict(delta.get("ultima_oferta") or estado["ultima_oferta"])
+            ultima.pop("quantidade_por_dizer", None)
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
             delta = dict(delta, variante=None)  # KAM-389: largou a compra
@@ -509,6 +515,7 @@ def classify(deps: Dependencias):
             # Le-se, e o `safe_reply` diz que ela continua.
             return {
                 "intent": "outro",
+                **oferta_largada(estado),
                 **largar_o_carrinho(deps, estado),
                 **await ler_o_que_continua(deps, estado),
             }
