@@ -122,7 +122,7 @@ sys.exit(agr.main())
 
 
 def no_agr_a_parte(pod, corpo):
-    """Corre o segundo processo e devolve o que ele disse. Sem desfecho, so os codigos do ultimo erro: o resto nao sai do Pod."""
+    """Corre o segundo processo e devolve o que ele disse. Sem desfecho, so codigos e o nome da excepcao: o resto nao sai do Pod."""
     feito = kubectl("-n", ESPACO, "exec", "-i", pod, "-c", "agr", "--",
                     *(ESPEC["lancador"] + ["python", "-c", TURNO_REDUZIDO]), entrada=json.dumps(corpo), tempo=180)
     ditas = []
@@ -137,7 +137,10 @@ def no_agr_a_parte(pod, corpo):
         if {"http", "recusado", "cabe"} & set(dita):
             return dita
     erros = [d for d in ditas if d.get("level") == "error"] or [{}]
-    return {"codigo": feito.returncode, "outcome": erros[-1].get("outcome"), "error_code": erros[-1].get("error_code")}
+    # Antes de o registo do AGR estar montado, a excepcao sai no `stderr`, e o `kubectl` acrescenta-lhe a linha dele.
+    nomes = re.findall(r"^([A-Za-z_.]+(?:Error|Exception|Exit|Interrupt))\b", feito.stderr, re.M)
+    return {"codigo": feito.returncode, "outcome": erros[-1].get("outcome"), "error_code": erros[-1].get("error_code"),
+            "excepcao": nomes[-1] if nomes else None}
 
 
 def pod_com_folga():

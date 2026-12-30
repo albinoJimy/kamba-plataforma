@@ -49,6 +49,9 @@ def executar(estado: dict, alvo: str, comando: list[str]) -> int:
         return SEM_RESPOSTA
     if tuple(comando[:2]) == LANCADOR:
         comando = comando[2:]
+    if comando[:1] == ["python"]:
+        # O `python` do Pod tem as bibliotecas do servico; o do `PATH` daqui pode nao ser o que as tem.
+        comando = [sys.executable, *comando[1:]]
     return subprocess.run(comando, cwd=RAIZ, env={**os.environ, **estado["servicos"][nome]}).returncode
 
 
