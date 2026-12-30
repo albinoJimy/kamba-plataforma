@@ -23,7 +23,7 @@ funcoes:
     falta:
       - "servidor KAM-077"
   - id: alertas
-    nome: "Quem opera recebe um SMS quando algo grave pára"
+    nome: "Quem opera recebe um SMS quando algo grave pára. É o único aviso e pode cair no spam: risco aceite a 2026-12-30"
     abre: primeira_loja
     pede:
       - https
@@ -1418,6 +1418,7 @@ diferencas:
       KAM-592: a escolha do envio, que em produção está a `desligado`, e a declaração do fornecedor, vazia. Ligar pede
       a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`. Antes, o fundador decide o
       `ingress_parado`: com poucas lojas acende sem avaria e gasta SMS, e em `staging` não os manda.
+      Risco aceite pelo fundador a 2026-12-30, que não trava: o SMS é o único caminho, e pode cair no spam ou não chegar sem se saber.
     credor: KAM-558
   - eixo: variavel
     nomes:
