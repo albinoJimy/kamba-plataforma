@@ -2420,6 +2420,10 @@ INVENTARIO["dsar_requests"] = {
     "prazo_dias": ("smallint", NAO, None, "nao"),
     "prazo_interno_at": ("timestamp with time zone", NAO, None, "nao"),
     "concluido_at": ("timestamp with time zone", SIM, None, "nao"),
+    "espera_motivo": ("text", SIM, None, "nao"),  # KAM-576 (0203)
+    # KAM-576 (0204): o resumo da chave do endereco da copia, e quando se deu.
+    "copia_hash": ("bytea", SIM, None, "nao"),
+    "copia_em": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 #: O ledger de apagamentos (KAM-070, revisao `0038`). **Seis colunas**, uma
@@ -5470,6 +5474,8 @@ class TestInventario(ComBase):
             # chegaram no mesmo.
             "dsar_requests_aberto_uq": True,
             "dsar_requests_prazo_idx": False,
+            # KAM-576 (0204): uma chave e de um pedido so.
+            "dsar_requests_copia_uq": True,
             # KAM-087: o NIF de um caso **vivo** e unico (o indice do bloco do
             # KAM-086). Unico e parcial: um caso rejeitado deixa o NIF voltar.
             # KAM-239 (revisao do guia na base): os dois do guia, **nao unicos**.
@@ -6368,6 +6374,11 @@ class TestInventario(ComBase):
                     "dsar_requests_prazo_ordenado_ck",
                     "dsar_requests_concluido_par_ck",
                     "dsar_requests_concluido_ordenado_ck",
+                    # KAM-576 (0203): os cinco motivos, e nenhum num pedido fechado.
+                    "dsar_requests_espera_motivo_ck",
+                    "dsar_requests_espera_fechada_ck",
+                    # KAM-576 (0204): a chave e o prazo andam juntos, e so numa copia.
+                    "dsar_requests_copia_ck",
                     "erasure_ledger_pkey",
                     "erasure_ledger_escopo_ck",
                     "erasure_ledger_escopo_uq",
@@ -6819,7 +6830,7 @@ class TestInventario(ComBase):
                     "owner_contacts_canal_ck",
                     # KAM-483 (0132): as tentativas do codigo do SMS nao descem de zero.
                     "owner_contacts_tentativas_ck",
-                    # KAM-483 (0132): so o SMS fica sem numero, e entao nada nele esta provado.
+                    # KAM-483 (0132) e KAM-580 (0202): sem endereco, nada esta provado.
                     "owner_contacts_retirado_ck",
                     "owner_contacts_motivo_ck",
                     "owner_contacts_invalidez_ck",

@@ -55,6 +55,7 @@ ENTRADAS = {
     "onboarding-web": "services/onboarding-web/src/server.ts",
     "onboarding-lote": "services/onboarding-web/src/lote.ts",
     "onboarding-provisionamento": "services/onboarding-web/src/provisionamento.ts",
+    "copia-base": "kamba_core.backup",
     "idx": "kamba_core.idx",
     "offboarding-dados": "kamba_core.offboarding",
     "registo-pg": "kamba_core.registo_pg",
@@ -81,6 +82,10 @@ DINAMICOS: dict[tuple[str, str], tuple[str, Callable[[Mapping[str, str], Callabl
         )
         for ref, var in (("chatwoot_bot_secret", "t"), ("chatwoot_bot_token", "tenantId"), ("chatwoot_user_token", "tenantId"))
     },
+    ("services/onboarding-web/src/lote/apagamentos.ts", "`chatwoot_user_token/${tenantId}`"): (
+        "o mesmo segredo, para apagar o contacto de quem o pediu (KAM-576); a falta dele e a falha desse sitio",
+        lambda _ambiente, _constante: set(),
+    ),
     ("services/pay/src/server.ts", "ref"): (
         "a chave do facilitador de cada conta, pela `credenciais_ref`; em `prod` nenhuma se pede, com o ProxyPay "
         "desligado", lambda _ambiente, _constante: set(),
@@ -589,6 +594,10 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "KAMBA_CODIGO_POR_EMAIL"): (
+        "interruptor do KAM-580: so «ligada» o liga, e `prod` recusa arrancar com ele ligado",
+        None,
+    ),
     ("onboarding-web", "KAMBA_AVISOS_AO_DONO"): (
         "interruptor do KAM-434: so «ligada» o liga, e `prod` nao o liga",
         None,
@@ -621,6 +630,12 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
             "interruptor do KAM-394: so «ligada» o liga, e `prod` nao o liga", None,
         )
         for servico in ("com", "onboarding-web")
+    },
+    **{
+        (servico, "KAMBA_COPIA_DOS_DADOS"): (
+            "interruptor do KAM-576: so «ligada» o liga, e `prod` nao o liga", None,
+        )
+        for servico in ("onboarding-web", "onboarding-lote")
     },
     **{
         (servico, "KAMBA_REVISAO_DA_ENCOMENDA"): (
@@ -706,6 +721,17 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("pay", "KAMBA_PAGAMENTOS_INCOMPLETOS"): (
         "interruptor do KAM-403: so «ligada» o liga, e `prod` nao o liga", None,
     ),
+    **{
+        ("copia-base", nome): (
+            "sem destino o processo arranca e nao copia nada, e com destino e sem ela recusa arrancar (KAM-575)", "KAM-105",
+        )
+        for nome in (
+            "KAMBA_COPIA_BUCKET", "KAMBA_COPIA_REGIAO", "KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE",
+            "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita",
+        )
+    },
+    ("copia-base", "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__leitura"): ("so no restauro noutro servidor (RB-K08)", None),
+    ("copia-base", "KAMBA_DATA_CLASS"): ("em `prod` nao se le: tudo e tratado como dados reais", None),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("idx", "KAMBA_FILTROS_DA_PESQUISA"): ("interruptor do KAM-386: so «ligada» o liga, e `prod` nao o liga", None),

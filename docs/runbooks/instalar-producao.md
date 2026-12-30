@@ -1,0 +1,163 @@
+# Instalar a produção, repor a versão anterior e trocar um valor
+
+| Campo | Valor |
+|---|---|
+| Ticket | KAM-574 (`../../specs/EPIC-08_Topologia_Operacao.md`) |
+| Âmbito | Do servidor vazio à produção instalada; a versão seguinte; voltar atrás; um valor que muda |
+| Estado | **Ensaiado num cluster descartável com valores a fingir** ([`../evidencia/KAM-574.md`](../evidencia/KAM-574.md)). **Nunca correu num servidor de produção**, que ainda não existe |
+| Ferramentas | [`../../tools/k3s_staging/cofre.py`](../../tools/k3s_staging/cofre.py) (os valores) e [`../../tools/release/prod.py`](../../tools/release/prod.py) (instalar e repor), a partir de `tools/` |
+
+> **Instalar não liga nada.** Os SMS, os pagamentos, as purgas e tudo o que está desligado no *compose* de `prod` ficam
+> desligados. Cada um liga-se com a ordem do fundador, num PR próprio.
+
+## 1. Antes da primeira vez
+
+Isto não o faz nenhum comando, e sem isto os comandos recusam ou não têm onde correr.
+
+| O quê | Quem | Como se sabe |
+|---|---|---|
+| O servidor, o domínio e o certificado (D1, KAM-077, KAM-105) | o fundador | — |
+| Processadores que cheguem: a conta em baixo em 4 s ou menos (*proposta*). O nó de `staging` leva 8 a 10, e lá o proxy do modelo demorou 270 s a arrancar | quem entrega o servidor | Correr a conta, com o servidor parado |
+| O disco cifrado (KAM-569) | quem entrega o servidor | o `valores-de-prod` recusa sem ele |
+| `/etc/kamba/ambiente` com `KAMBA_ENV=prod`, e o k3s pelo [`instalar.sh --ambiente prod`](../../infra/k3s/instalacao/README.md) | quem entrega o servidor | `kube-system/kamba-ambiente` diz `prod` |
+| O cofre: o projecto `kamba`, configuração `prd`, com os nomes do §2 | o fundador | o `valores-de-prod` diz os que faltam |
+| Na máquina de quem opera: o CLI do Doppler com leitura de `prd` e de `stg`, `node`, `kubectl`, `cosign` e `crane`, e os pacotes construídos (`pnpm run build`) | quem opera | — |
+| Um *kubeconfig* só para isto, pelo túnel. O `~/.kube/config` recusa-se | quem opera | — |
+
+A conta dos processadores, na imagem do `litellm` para o Python ser o mesmo (`<imagem>` é a do *compose*):
+
+```bash
+docker run --rm -i --entrypoint python <imagem> - <<'FIM'
+import time
+a, s = time.process_time(), 0
+for i in range(20_000_000):
+    s += i * i % 7
+print(time.process_time() - a)
+FIM
+```
+
+### Quem entra na API do cluster
+
+A API do k3s só escuta no endereço do servidor que o `instalar.sh` recebe, e as regras de entrada fecham-na à Internet.
+Entra quem tem as duas coisas: uma sessão SSH no servidor e o *kubeconfig* de administrador, que é um só
+(`/etc/rancher/k3s/k3s.yaml`, legível só por `root`).
+
+- **Em produção, essa pessoa é o fundador, e mais ninguém.** Quem tem esse ficheiro lê todos os Secrets: a cifra em
+  repouso protege o disco, e não protege de quem entra na API.
+- Nenhum processo fora do servidor tem uma conta. O *job* `puxar`, que instala sozinho, é só de `staging`.
+- Dentro do cluster, os Pods da pilha não montam *token* da API. Têm conta própria:
+
+| Quem | O que pode | O que isso quer dizer |
+|---|---|---|
+| O Traefik, que é a porta da Internet | Ler os Secrets do `kamba-entrada`, que só tem o certificado do domínio (KAM-581) | Quem o tomasse ficava com o certificado, e com o que passa por ele em claro: mensagens, códigos de entrada, sessões. Também podia mentir sobre o endereço de quem pede. As chaves da pilha não as lê |
+| O cert-manager | Ler e escrever Secrets em todo o cluster | O mesmo |
+| O que cria os volumes (`local-path-provisioner`) | Criar Pods que montam pastas do servidor | Vale tanto como `root` |
+| O resolvedor de nomes | Ler nomes de serviços | Nada de secreto |
+
+- Uma pessoa a mais pede uma conta com o nome dela e uma `Role`, e não uma cópia do ficheiro. Não está feito.
+
+## 2. Os valores
+
+```bash
+python -m k3s_staging --root .. valores-de-prod --ssh root@<servidor> --chave <ficheiro>
+```
+
+Lê os dois cofres para a memória, recusa uma chave igual à de `staging`, e manda os valores ao servidor pela entrada do
+`ssh`. Escreve só nomes. **Nada se gera no servidor**: o que falta recusa, com o nome.
+
+- **As senhas** (`*_PASSWORD`) têm 20 ou mais letras, algarismos, `-` e `_`, com letras e algarismos. Uma mais curta não se
+  tapava num registo de falha.
+- **As que somos nós a gerar** (as senhas, as KEK, os *tokens* internos) não podem ser as de `staging`.
+- **As formas que não são texto livre**, e que um serviço recusa ao arrancar:
+
+| Forma | Nomes |
+|---|---|
+| `<versão>:<32 bytes em base64>` | os `KAMBA_SECRET_KEK_*`, `KAMBA_SECRET_PEPPER_CONTACT_HMAC`, `KAMBA_SECRET_SEGREDO_INTENTS`, `KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY` |
+| 32 bytes em base64 | `KAMBA_SECRET_PEPPER_ONBOARDING_IDENT`, `KAMBA_SECRET_PEPPER_SMS_DESTINO`, `KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA` |
+| 64 hexadecimais | `KAMBA_SECRET_STORAGE_SSE_KEK`, `CHATWOOT_SECRET_KEY_BASE` |
+| começa por `sk-` | `KAMBA_SECRET_LITELLM_MASTER_KEY` |
+| a CA e o par do gRPC do armazenamento, numa linha | `KAMBA_SECRET_STORAGE_GRPC_TLS` |
+
+  A lista que manda é o dicionário `GERAR` do [`valores.py`](../../tools/k3s_staging/valores.py), que os gera em `staging`.
+- **`KAMBA_SECRET_STORAGE_SSE_KEK` e as `KAMBA_SECRET_KEK_*` não se trocam aqui.** Com outra, o que já se cifrou deixa de
+  se ler. A troca é o KAM-577.
+
+| Recusa | O que fazer |
+|---|---|
+| «o cluster diz ser …» | É o servidor errado. Nenhum valor chegou a sair |
+| «o k3s não cifra os Secrets em repouso» | O k3s não veio do `instalar.sh`: `secrets-encryption: true` no `config.yaml` |
+| «um Secret a fingir não apareceu cifrado» | O k3s diz que cifra e não cifra: reinstalar pelo `instalar.sh`, antes de haver valores |
+| «o disco … não está todo cifrado», «a memória de troca» | KAM-569. Não se contorna. Um volume `btrfs` recusa-se sempre: não se sabe em quantos discos está |
+| «o cluster tem de ter um nó» | Só se confere o disco deste servidor. Com mais, o comando tem de mudar |
+| O `ssh` recusa o servidor | A chave dele não está no `known_hosts`: confere-se à parte, e não se aceita às cegas |
+| «o cofre … não respondeu» | Autenticar o CLI, ou esperar pelo Doppler. A cópia que o CLI guarda em disco não se usa |
+| «a chave … é a mesma em produção e em staging» | Emitir outra para produção no fornecedor |
+| «faltam no cofre», «com um caracter que não serve» | Corrigir no cofre, e repetir |
+
+## 3. Instalar uma versão
+
+O *digest* está no resumo da corrida do `release` da `main` (a linha «runner»).
+
+```bash
+python -m release --root .. prod instalar --kubeconfig <ficheiro> --contexto <nome> \
+  --referencia ghcr.io/<dono>/kamba/release@sha256:<digest> --versao v0.1.0 [--sonda https://<domínio>/healthz]
+```
+
+Confere a assinatura da release e de cada imagem, prepara a base, põe os serviços e espera que fiquem prontos. No fim:
+
+| Acaba em | O que ficou | O que fazer |
+|---|---|---|
+| `implantado`, 0 | A versão nova, com a marca `kamba-release-vX.Y.Z` no cluster | Pôr a etiqueta no repositório, com a linha que ele imprime |
+| «nada a mudar», 0 | O que já lá estava | Nada |
+| `revertido`, 1 | **A versão anterior, sozinha.** Alerta `release_revertida` | Ver no registo o serviço que não ficou pronto |
+| «a reversão não chegou», e depois `reposto`, 1 | **A versão anterior, sozinha**, reinstalada inteira. É o que acontece quando a versão nova traz um serviço que a anterior não tem | O mesmo |
+| `falhou_antes_dos_servicos` ou `prepull_falhou`, 1 | A versão anterior, sem ter parado | O mesmo |
+| `reposicao_falhou` ou `reversao_falhou`, 1 | Não se sabe. Alerta `reversao_falhou` | **Já: `prod repor`** (§4) |
+| «primeira instalação por acabar», 1 | Uma produção incompleta, sem nada para onde voltar | Corrigir e repetir |
+| Cortado a meio (a rede, o portátil) | O registo diz `em_curso` | **Repetir o mesmo comando.** Espera um minuto pelo sinal da outra corrida, e acaba-a |
+
+`prod estado` diz a versão que lá está, a anterior e a última tentativa.
+
+**Uma migração que tira da base o que a versão instalada ainda usa recusa-se antes de escrever.** Instala-se primeiro a
+versão do meio, que já não a usa. O comando acredita no que a migração declara, e só apanha à vista uma que apague ou
+mude o nome de uma coluna. É a regra dos dois passos do
+[`db/migrations/README.md`](../../db/migrations/README.md).
+
+## 4. Repor a versão anterior
+
+```bash
+python -m release --root .. prod repor --kubeconfig <ficheiro> --contexto <nome>
+```
+
+Reinstala a versão que o registo diz ser a anterior, com os ficheiros dela, e retira os serviços que ela não conhece.
+
+- **A base não anda para trás**, e não precisa: as migrações da versão nova só acrescentaram.
+- **Os valores ficam os de agora.** Se a causa foi um valor trocado, corrige-se no cofre e corre-se o §2 e o §3.
+- Há um passo só para trás. Repor duas vezes seguidas recusa.
+
+## 5. Um valor mudou
+
+O §2, e depois o §3 com o mesmo *digest* e a mesma versão: os Pods que o lêem trocam-se. A troca de cada segredo, um a um, é o
+KAM-577.
+
+## 6. O que não está feito
+
+- **Nada disto correu num servidor de produção.** Falta medir lá o tempo da instalação, a rede cifrada (WireGuard) e o
+  acesso de emergência do KAM-342.
+- As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
+- A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
+- Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
+- **Ninguém avisa se a criação das partições dos meses seguintes falhar.** Cada instalação cria-as outra vez, com dois meses de
+  avanço.
+- As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro. O `copia-base` instala-se com o
+  resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
+  novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
+
+## 7. Controlo de versões
+
+| Versão | Data | Alteração | Autor |
+|---|---|---|---|
+| 0.1 | Dezembro 2026 | Primeira versão, ensaiada num cluster descartável (KAM-574) | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | 2026-12-29 | O que o `copia-base` faz ao instalar, e a ordem num servidor que substitui outro (KAM-575) | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | Dezembro 2026 | O Traefik deixa de ler os Secrets da pilha (KAM-581) | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |

@@ -634,6 +634,31 @@ registar_caso(
     origens=("corpo", "cabecalhos"),
 )
 
+# ------------------------------------------- a copia da base (KAM-575)
+
+#: A sonda e as metricas do `copia-base`: idades e tamanhos do servidor inteiro, sem tenant.
+SONDAS_DA_COPIA = (
+    "rota:py-core:kamba_core/backup/__main__:_servir:GET:/healthz",
+    "rota:py-core:kamba_core/backup/__main__:_servir:GET:/metrics",
+)
+
+
+def _conduzir_sondas_da_copia(ctx) -> list[str]:  # noqa: ANN001
+    from ._registo_pg import atacar_as_da_copia  # noqa: PLC0415
+
+    return atacar_as_da_copia(ctx)
+
+
+registar_caso(
+    id="X-01/copia-base/sondas",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=SONDAS_DA_COPIA,
+    fn=_conduzir_sondas_da_copia,
+    precisa="postgres",
+    origens=("corpo", "cabecalhos"),
+)
+
 registar_caso(
     id="X-01/ts/sondas",
     bateria="X-01",
@@ -1272,6 +1297,12 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+    # KAM-580: o email de entrada do dono.
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
@@ -1422,6 +1453,12 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar": (200,),
+    # KAM-580: so ha o email da loja da sessao.
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar": (200,),
+    "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar": (200,),
     # KAM-410: o dia e o do tenant da sessao, e a encomenda de B nao tem pagina nem pagamento.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
@@ -1666,6 +1703,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A segunda pessoa (KAM-433) leu-se ou mudou-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if ":painel/email_de_entrada:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O email de entrada do dono (KAM-580) leu-se ou gravou-se noutra loja "
+                "que nao a da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/avisos_sms:" in item:
@@ -2055,6 +2103,8 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
     # KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo, e corre sob a RLS dele.
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+    # KAM-576: a copia dos dados de um cliente. Nao leva loja nenhuma: a chave e que a da.
+    "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/copia/ler",
     # KAM-531: os documentos de uma loja nova. O registo vem no cabecalho, e quem o tirou da sessao foi o publico.
     "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
@@ -2238,6 +2288,35 @@ registar_caso(
         com_idor=True,
         # A pagina e a mesma para todos, e nao pergunta nada a ninguem.
         aceitaveis_por_item={ROTAS_DA_RECUPERACAO[0]: (200,), ROTAS_DA_RECUPERACAO[1]: (401,)},
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
+# --------------------------- a copia dos dados de um cliente, no publico (KAM-576)
+#
+# As duas rotas do `services/onboarding-web/src/copia/rotas.ts`, com o `copiaDosDados` verdadeiro do lote. Nao ha
+# sessao: a pessoa sai da chave. Sem chave, com uma que nao existe, com a de B ja fora do prazo e com a loja de B
+# escrita no pedido, 404, e nenhuma ligacao com dados se abre (`portas=0`). Com a de A e a loja de B no pedido, so se
+# le a loja de A (`registo=da-sessao`: aqui, da chave).
+ROTAS_DA_COPIA = (
+    "rota:onboarding-web:copia/rotas:rotasDaCopia:GET:/os-meus-dados",
+    "rota:onboarding-web:copia/rotas:rotasDaCopia:POST:/os-meus-dados",
+)
+
+registar_caso(
+    id="X-01/ts/copia",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_COPIA,
+    fn=_caso_ts(
+        "copia",
+        ROTAS_DA_COPIA,
+        com_idor=True,
+        # A pagina com o botao e a mesma para todos, e nao pergunta nada a ninguem.
+        aceitaveis_por_item={ROTAS_DA_COPIA[0]: (200,), ROTAS_DA_COPIA[1]: (404,)},
         afirmacoes=_afirmacoes_dos_documentos,
     ),
     precisa="node",

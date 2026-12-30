@@ -32,7 +32,7 @@
  */
 
 import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
-import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
+import { avisosPorSmsLigados, codigoPorEmailLigado } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 
@@ -169,6 +169,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const conta = comprovativosLigados(process.env) ? '<a href="/painel/conta-bancaria">Conta bancária</a>' : "";
   // KAM-483: o mesmo, com a do número para SMS.
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
+  // KAM-580: o mesmo, com a do email para entrar.
+  const email = codigoPorEmailLigado(process.env) ? '<a href="/painel/email">Email para entrar</a>' : "";
   // KAM-551: a do número do dono, onde a troca está montada (o `montarTroca` do `../server.ts`).
   const telefone = (process.env["ONBOARDING_IDENTITY_DB_URL"] ?? "").trim() === "" ? "" : '<a href="/painel/telefone">Número do dono</a>';
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
@@ -183,7 +185,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${email}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -712,7 +714,7 @@ export const GUIAO_DA_LIMITACAO = [
  * do bilhete numa variável, que morre com a página.
  */
 const GUIAO_DA_REENTRADA = [
-  "var bilhete = null;",
+  "var bilhete = null, porEmail = false;",
   "var saida = document.getElementById('saida');",
   "async function enviar(rota, corpo) {",
   "  var r = await fetch(rota, { method: 'POST', credentials: 'same-origin',",
@@ -724,14 +726,28 @@ const GUIAO_DA_REENTRADA = [
   "  ev.preventDefault();",
   "  var x = await enviar('/painel/codigo', { telefone: ev.target.elements.telefone.value });",
   "  if (x.r.status === 429) { saida.textContent = 'Muitos pedidos desta rede. Tente daqui a uma hora.'; return; }",
+  "  if (x.r.status === 503) { saida.textContent = 'Agora não conseguimos enviar códigos por SMS. Tente mais tarde, ou fale com a KAMBÁ.'; return; }",
   "  if (!x.r.ok) { saida.textContent = 'Verifique o número de telefone.'; return; }",
   "  bilhete = x.j.referencia;",
+  "  porEmail = false;",
   "  document.getElementById('conferir').hidden = false;",
   "  saida.textContent = 'Se o número tiver painel, recebe um código por SMS.';",
   "});",
+  "var outro = document.getElementById('por-email');",
+  "if (outro) outro.addEventListener('click', async function () {",
+  "  var x = await enviar('/painel/codigo', { telefone: document.getElementById('pedir').elements.telefone.value, por: 'email' });",
+  "  if (x.r.status === 429) { saida.textContent = 'Muitos pedidos desta rede. Tente daqui a uma hora.'; return; }",
+  "  if (!x.r.ok) { saida.textContent = 'Verifique o número de telefone.'; return; }",
+  "  bilhete = x.j.referencia;",
+  "  porEmail = true;",
+  "  saida.textContent = 'Se tiver um email confirmado no painel, recebe lá um código. Procure também na pasta de spam.';",
+  "});",
   "document.getElementById('conferir').addEventListener('submit', async function (ev) {",
   "  ev.preventDefault();",
-  "  var x = await enviar('/painel/verificar', { referencia: bilhete, codigo: ev.target.elements.codigo.value });",
+  "  var codigo = ev.target.elements.codigo.value, x = null;",
+  // Quem pediu por email pode ter encontrado o SMS entretanto: o código de um não serve no outro, e tentam-se os dois.
+  "  if (porEmail) x = await enviar('/painel/verificar', { referencia: bilhete, codigo: codigo, por: 'email' });",
+  "  if (!x || x.r.status === 401) x = await enviar('/painel/verificar', { referencia: bilhete, codigo: codigo, por: 'sms' });",
   "  if (x.r.ok) { window.location.assign('/painel/produtos'); return; }",
   "  saida.textContent = 'O código não está certo, ou já passou o prazo. Peça outro.';",
   "});",
@@ -750,7 +766,9 @@ export function paginaSemSessao(nonce: string): string {
 <form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
 <form id="conferir" method="post" class="cartao" hidden>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
-<button type="submit">Entrar</button></form>
+<button type="submit">Entrar</button>${
+    codigoPorEmailLigado(process.env) ? ' <button type="button" id="por-email">Não recebi o SMS: mandar para o meu email</button>' : ""
+  }</form>
 <p id="saida" role="status"></p>
 <script nonce="${escapar(nonce)}">${GUIAO_DA_REENTRADA}</script></body></html>`;
 }
@@ -800,6 +818,11 @@ export function paginaDaLigacaoFechada(nonce: string): string {
     "Ligar o número",
     "<p>O passo de ligação do número não está disponível para a sua loja neste momento. Contacte a equipa KAMBÁ.</p>",
   );
+}
+
+/** O envio de SMS desligado (KAM-574): não há código, e di-lo. */
+export function paginaSemCodigos(nonce: string): string {
+  return moldura(nonce, "Ligar o número", "<p>Agora não conseguimos enviar códigos por SMS. Fale com a equipa KAMBÁ.</p>");
 }
 
 /** A página de um recurso que não existe — ou que não é deste dono. A mesma. */

@@ -843,16 +843,33 @@ TEXTOS_DOS_DADOS: Final = {
         "que quer comprar."
     ),
     "apagar": (
-        "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No "
-        "próximo pedido volto a perguntar."
+        "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, "
+        "o carrinho e as imagens que mandou. Ficam as encomendas e os pagamentos, com os comprovativos, "
+        "porque a loja tem de os guardar."
     ),
     "apagados": (
-        "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de "
-        "eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
+        "O seu pedido ficou registado, e não precisa de fazer mais nada. Começamos a apagar quando esta "
+        "conversa parar, e acabamos no prazo de trinta dias. Se tiver uma encomenda por acabar, o nome, "
+        "os contactos e a morada ficam até ela acabar, sem passar desse prazo. Só demora mais se a lei "
+        "obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
     ),
     "por_apagar": (
         "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco. Pode também falar "
         "com um colega da loja."
+    ),
+    # KAM-576. A marca troca-a o envio pelo endereco (`saida.MARCA_DA_COPIA`); sem ele, sai o `por_copiar`.
+    "copia": (
+        "Aqui está a cópia dos dados que a loja tem sobre si: [endereço da cópia]\n"
+        "O endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, "
+        "escreva outra vez «cópia dos meus dados»."
+    ),
+    #: Por cima da pergunta, a quem pede as duas coisas de uma vez: depois de apagados ja nao ha copia.
+    "copia_antes": (
+        "Se quer uma cópia dos seus dados, peça-a antes de os apagar: escreva «cópia dos meus dados»."
+    ),
+    "por_copiar": (
+        "Não consegui preparar a cópia dos seus dados agora. Peça-a outra vez daqui a pouco, ou fale com um "
+        "colega da loja."
     ),
     "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
 }

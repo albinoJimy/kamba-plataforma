@@ -432,7 +432,7 @@ class ConversaState(TypedDict, total=False):
     #: desligada. Do turno (`CAMPOS_DO_TURNO`).
     escolha_do_turno: dict[str, Any] | None
     #: KAM-394. O que este turno fez ao pedido de apagar os dados do cliente: `perguntar`,
-    #: `apagados`, `por_apagar` ou `fica`. Do turno (`CAMPOS_DO_TURNO`).
+    #: `apagados`, `por_apagar` ou `fica`; e ao da copia deles (KAM-576): `copia` ou `por_copiar`. Do turno (`CAMPOS_DO_TURNO`).
     apagar_dados: str | None
     handoff_motivo: str | None
     #: O carrinho proposto (Vendedor). **Atravessa turnos** (KAM-283), e por isso

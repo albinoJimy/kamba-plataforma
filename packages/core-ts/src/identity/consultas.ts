@@ -181,15 +181,6 @@ export const DEK_POR_ID =
 export const APAGAR_MORADAS =
   "DELETE FROM platform.delivery_addresses WHERE tenant_id = $1 AND contact_id = $2";
 
-/**
- * KAM-384: o prazo das imagens e dos áudios que o contacto mandou acaba já, e a purga da noite
- * leva o objecto e a linha. A identidade não chega ao armazenamento, e uma linha apagada aqui
- * deixava lá o objecto para sempre. Uma linha sem prazo é uma foto do catálogo, e é da loja.
- */
-export const LARGAR_MIDIA =
-  "UPDATE platform.media_assets SET retain_until = now() " +
-  "WHERE tenant_id = $1 AND contact_id = $2 AND retain_until > now()";
-
 export const MOVER_MIDIA =
   "UPDATE platform.media_assets SET contact_id = $3 " +
   "WHERE tenant_id = $1 AND contact_id = $2";
@@ -242,6 +233,11 @@ export const MORADA_DA_ENCOMENDA =
 export const MORADA_POR_USAR =
   "SELECT bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
   "WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
+
+/** Todas as que ainda estão no prazo, para a cópia dos dados que o próprio cliente pede (KAM-576). */
+export const MORADAS_DO_CONTACTO =
+  "SELECT order_id::text, criado_at, bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND expira_at > now() ORDER BY criado_at, address_id";
 
 export const MOVER_MORADAS =
   "UPDATE platform.delivery_addresses SET contact_id = $3 " +
@@ -365,7 +361,6 @@ export const TODAS: Readonly<Record<string, string>> = {
   APAGAR_MORADAS,
   LARGAR_MORADA_POR_USAR,
   MOVER_MORADAS,
-  LARGAR_MIDIA,
   MOVER_MIDIA,
   ABRIR_MORADA,
   JUNTAR_A_MORADA,
@@ -373,4 +368,5 @@ export const TODAS: Readonly<Record<string, string>> = {
   JUNTAR_PIN,
   MORADA_DA_ENCOMENDA,
   MORADA_POR_USAR,
+  MORADAS_DO_CONTACTO,
 };

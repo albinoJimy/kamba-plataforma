@@ -419,6 +419,10 @@ class TestSaidas(unittest.TestCase):
         mudar(dados)
         return lint.saidas(RAIZ, SERVICOS, dados)
 
+    @staticmethod
+    def do_correio(dados):
+        return next(d for d in dados["destinos"] if d["fqdn"] == "smtp.gmail.com")
+
     def test_canarios(self):
         destino = {"fqdn": "exemplo.ao", "porta": 443, "protocolo": "https"}
         casos = (
@@ -430,6 +434,9 @@ class TestSaidas(unittest.TestCase):
             (lambda d: d["destinos"].append(destino | {"fqdn": "api.openai.com"}), "api.openai.com: aberto e fechado ao mesmo tempo"),
             (lambda d: d["sem_destino"][0].update(razao=""), "api.openai.com: sem razao"),
             (lambda d: d["destinos"][0].update(porta=80), "graph.facebook.com: so a 443, e por https"),
+            (lambda d: d["destinos"][0].update(porta=465, protocolo="smtps"), "graph.facebook.com: so a 443, e por https"),
+            (lambda d: self.do_correio(d).update(porta=587), "smtp.gmail.com: so a 443, e por https"),
+            (lambda d: self.do_correio(d).update(protocolo="smtp"), "smtp.gmail.com: so a 443, e por https"),
             (lambda d: d["destinos"][0].update(fqdn="*"), "*: nao e um nome"),
             (lambda d: d["destinos"][0].update(fqdn="192.0.2.1"), "192.0.2.1: nao e um nome"),
         )
@@ -451,6 +458,7 @@ class TestSaidas(unittest.TestCase):
                 "graph.facebook.com", "graph.facebook.com:443",
                 "lookaside.fbsbx.com", "lookaside.fbsbx.com:443",
                 "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
+                "smtp.gmail.com", "smtp.gmail.com:465",  # KAM-580: o codigo de entrada por email
             ],
         )
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]
@@ -465,13 +473,14 @@ class TestFlags(unittest.TestCase):
     DO_PAINEL = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
     MEDIA = "lookaside.fbsbx.com"
     ASSINATURAS = "database.clamav.net"
+    CORREIO = "smtp.gmail.com"
     DOCUMENTOS = "KAMBA_DOCUMENTOS_DA_LOJA"
     CLASSES = {
         amb.nome: valores.Classificacao(RAIZ, fonte.ler(RAIZ, amb), valores.Configuracao(RAIZ, amb=amb))
         for amb in (STAGING, PRODUCAO)
     }
 
-    def flags(self, *mudancas, abertos=(MEDIA, ASSINATURAS), amb=STAGING):
+    def flags(self, *mudancas, abertos=(MEDIA, ASSINATURAS, CORREIO), amb=STAGING):
         """Cada mudanca e `(servico, variavel, valor)`: `None` tira-a, e um `${...}` interpola-a."""
         servicos = copy.deepcopy(fonte.ler(RAIZ, amb))
         for nome, chave, valor in mudancas:
@@ -538,7 +547,7 @@ class TestFlags(unittest.TestCase):
     def test_a_flag_da_imagem_pede_a_saida_da_media(self):
         """KAM-384: a saida da media estava fechada."""
         self.assertEqual(
-            self.flags(abertos=(self.ASSINATURAS,)),
+            self.flags(abertos=(self.ASSINATURAS, self.CORREIO)),
             [
                 f"{flag}: ligada, e a saida para {self.MEDIA} esta fechada"
                 for flag in ("KAMBA_COMPROVATIVO_DE_TRANSFERENCIA", "KAMBA_IMAGEM_DO_CLIENTE")
@@ -547,6 +556,10 @@ class TestFlags(unittest.TestCase):
 
     def test_em_producao_a_flag_ligada_sozinha_e_recusada(self):
         self.assertEqual(self.flags(abertos=(), amb=PRODUCAO), [])
+        self.assertEqual(
+            self.flags(("onboarding-web", "KAMBA_CODIGO_POR_EMAIL", "ligada"), abertos=(self.MEDIA, self.ASSINATURAS)),
+            [f"KAMBA_CODIGO_POR_EMAIL: ligada, e a saida para {self.CORREIO} esta fechada"],
+        )
         for ligada in ("ligada", "${KAMBA_CONFIRMAR_NO_PAINEL:-}"):
             with self.subTest(ligada):
                 self.assertIn(
@@ -576,6 +589,101 @@ class TestFlags(unittest.TestCase):
             for amb in AMBIENTES:
                 with self.subTest(amb.nome):
                     self.assertIn("canario", lint.varrer_ambiente(RAIZ, amb))
+
+
+class TestAPortaDaInternet(unittest.TestCase):
+    """KAM-581: o Traefik so le os Secrets do espaco da entrada."""
+
+    def setUp(self) -> None:
+        self.objectos = lint.instalados(RAIZ)
+
+    def do(self, tipo: str, nome: str) -> dict:
+        return next(o for lista in self.objectos.values() for o in lista if o["kind"] == tipo and o["metadata"]["name"] == nome)
+
+    def achados(self) -> str:
+        return "\n".join(lint.porta_da_internet(self.objectos))
+
+    def test_os_versionados_passam(self) -> None:
+        self.assertEqual(self.achados(), "")
+
+    def test_o_manifesto_de_antes_e_recusado(self) -> None:
+        for tipo in ("Role", "RoleBinding"):
+            self.do(tipo, "kamba-traefik")["metadata"]["namespace"] = "kamba-@AMBIENTE@"
+        self.assertIn("tem um papel em `kamba-@AMBIENTE@`", self.achados())
+
+    def test_os_secrets_em_todo_o_cluster(self) -> None:
+        papel = self.do("ClusterRole", "kamba-traefik")
+        for recursos in (["secrets"], ["*"]):
+            papel["rules"].append({"apiGroups": [""], "resources": recursos, "verbs": ["get"]})
+            self.assertIn(f"le `{recursos[0]}` em todo o cluster", self.achados())
+            papel["rules"].pop()
+
+    def test_uma_ligacao_com_outro_nome_ou_por_um_grupo(self) -> None:
+        self.objectos["registo.yaml"].append({
+            "kind": "Role", "metadata": {"name": "outro", "namespace": "kamba-@AMBIENTE@"},
+            "rules": [{"resources": ["secrets"], "verbs": ["get"]}],
+        })
+        ligacao = {"kind": "RoleBinding", "metadata": {"name": "outra", "namespace": "kamba-@AMBIENTE@"},
+                   "roleRef": {"kind": "Role", "name": "outro"}}
+        self.objectos["registo.yaml"].append(ligacao)
+        for sujeito in (
+            {"kind": "ServiceAccount", "name": "traefik", "namespace": "kube-system"},
+            {"kind": "User", "name": "system:serviceaccount:kube-system:traefik"},
+            {"kind": "Group", "name": "system:serviceaccounts"}, {"kind": "Group", "name": "system:authenticated"},
+        ):
+            with self.subTest(sujeito=sujeito):
+                ligacao["subjects"] = [sujeito]
+                self.assertIn("tem um papel em `kamba-@AMBIENTE@`", self.achados())
+        ligacao["subjects"] = [{"kind": "ServiceAccount", "name": "traefik", "namespace": "outro"}]
+        self.assertEqual(self.achados(), "")
+
+    def test_um_papel_que_nao_se_conhece(self) -> None:
+        self.do("ClusterRoleBinding", "kamba-traefik")["roleRef"]["name"] = "cluster-admin"
+        self.assertIn("`cluster-admin`, que nao esta aqui", self.achados())
+
+    def test_o_traefik_a_olhar_para_mais_espacos(self) -> None:
+        argumentos = self.do("Deployment", "traefik")["spec"]["template"]["spec"]["containers"][0]["args"]
+        onde = next(i for i, a in enumerate(argumentos) if "ingress.namespaces" in a)
+        argumentos[onde] += ",kamba-@AMBIENTE@"
+        self.assertIn("olha para", self.achados())
+        del argumentos[onde]
+        self.assertIn("todos os espacos", self.achados())
+
+    def test_a_pilha_nao_entra_no_espaco_da_entrada(self) -> None:
+        self.objectos["rota-publica.yaml"].append({"kind": "Secret", "metadata": {"name": "valores", "namespace": "kamba-entrada"}})
+        self.assertIn("Secret/valores nao e da entrada", self.achados())
+        self.objectos["rota-publica.yaml"][-1] = {"kind": "StatefulSet", "metadata": {"name": "base", "namespace": "kamba-entrada"}}
+        self.assertIn("StatefulSet/base nao e da entrada", self.achados())
+
+    def test_um_papel_que_a_api_preenche(self) -> None:
+        papel = self.do("ClusterRole", "kamba-traefik")
+        papel["aggregationRule"] = {"clusterRoleSelectors": [{"matchLabels": {"x": "y"}}]}
+        self.assertIn("`kamba-traefik`, que nao esta aqui", self.achados())
+        del papel["aggregationRule"], papel["rules"]
+        self.assertIn("`kamba-traefik`, que nao esta aqui", self.achados())
+
+    def test_o_traefik_com_outra_conta_ou_a_montar_o_disco(self) -> None:
+        modelo = self.do("Deployment", "traefik")["spec"]["template"]["spec"]
+        modelo["volumes"].append({"name": "no", "hostPath": {"path": "/"}})
+        self.assertIn("monta mais do que", self.achados())
+        modelo["serviceAccountName"] = "porta"
+        self.assertIn("corre com a conta `porta`", self.achados())
+        self.do("Deployment", "traefik")["metadata"]["name"] = "outro"
+        self.assertIn("corre com a conta `porta`", self.achados())
+
+    def test_uma_ligacao_nos_manifestos_da_pilha(self) -> None:
+        self.objectos["prod/20-dns.yaml"].append({
+            "kind": "ClusterRoleBinding", "metadata": {"name": "x"}, "roleRef": {"kind": "ClusterRole", "name": "kamba-prod-dns"},
+            "subjects": [{"kind": "Group", "name": "system:authenticated"}],
+        })
+        self.assertIn("em todo o cluster", self.achados())
+
+    def test_o_espaco_da_pilha_nao_sai_do_ficheiro(self) -> None:
+        """Visto no ensaio: o k3s apagava o espaco, com a base dentro. Passa-lo para outro ficheiro nao chega."""
+        espaco = self.do("Namespace", "kamba-@AMBIENTE@")
+        self.objectos["entrada.yaml"].remove(espaco)
+        self.objectos["espaco-da-entrada.yaml"].append(espaco)
+        self.assertIn("o k3s apagava-o", self.achados())
 
 
 class TestProdNaoRefereStaging(unittest.TestCase):

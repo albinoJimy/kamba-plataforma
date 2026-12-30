@@ -34,6 +34,8 @@ NOS = ["kam271-a", "kam271-b", "kam271-c"]
 PRIVADA, PUBLICA, ARTEFACTOS = "kam271-privada", "kam271-publica", "kam271-artefactos"
 DOMINIO = "loja.kam271.test"
 KUBECTL = ["k3s", "kubectl"]
+#: O commit da `main` com a rota e o certificado ainda no espaco da pilha: de onde a `passagem` parte (KAM-581).
+ANTES_DO_KAM_581 = "d59bb6fd120f9c9dd55afefcb11e0cc235fd1a4b"
 
 
 class FalhouError(Exception):
@@ -180,9 +182,9 @@ def configurar(nome: str, dominio: bool = False) -> None:
     no(nome, "sh", "-c", "cat > /no.env", entrada="".join(f"{k}={v}\n" for k, v in linhas.items()))
 
 
-def aplicar(nome: str) -> int:
+def aplicar(nome: str, pasta: str = "/instalacao") -> int:
     juncao = [] if nome == NOS[0] else ["--juncao", "/juncao"]
-    saida = no(nome, "bash", "/instalacao/instalar.sh", "--ambiente", "staging", "--config", "/no.env",
+    saida = no(nome, "bash", f"{pasta}/instalar.sh", "--ambiente", "staging", "--config", "/no.env",
                "--artefactos", "/artefactos", *juncao)
     ultima = saida.splitlines()[-1]
     print(f"  {ultima}", flush=True)
@@ -379,7 +381,7 @@ metadata: {name: kamba-staging}
 ---
 apiVersion: v1
 kind: Pod
-metadata: {name: eco, namespace: kamba-staging, labels: {app: eco}}
+metadata: {name: eco, namespace: kamba-staging, labels: {app.kubernetes.io/name: proxy-tls}}
 spec:
   containers:
     - name: eco
@@ -390,7 +392,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: proxy-tls, namespace: kamba-staging}
 spec:
-  selector: {app: eco}
+  selector: {app.kubernetes.io/name: proxy-tls}
   ports: [{port: 8443, targetPort: 8443}]
 """
 CODIGO_DO_ECO = (
@@ -403,8 +405,8 @@ CODIGO_DO_ECO = (
 )
 
 
-def entrada() -> None:
-    """O certificado por ACME e a rota. A cadeia e a do servidor ACME local, e nao publica."""
+def entrada(pasta: str = "/instalacao", espaco: str = "kamba-entrada") -> str:
+    """O certificado por ACME e a rota. A cadeia e a do servidor ACME local, e nao publica. Devolve a raiz dela."""
     docker("rm", "-f", "kam271-pebble", "kam271-pebble-rede", falha=False)
     docker("volume", "rm", "kam271-pebble", falha=False)
     # Quem tem o endereco e um contentor a parte: so assim o certificado do Pebble o leva.
@@ -432,13 +434,13 @@ def entrada() -> None:
     }))
     kubectl("-n", "kube-system", "rollout", "restart", "deploy/coredns")
     # O servidor ACME e novo em cada corrida: a conta e os pedidos da anterior nao valem nele.
-    kubectl("-n", "kamba-staging", "delete", "certificate,certificaterequest,order,challenge", "--all",
+    kubectl("-n", espaco, "delete", "certificate,certificaterequest,order,challenge", "--all",
             "--ignore-not-found", falha=False)
-    kubectl("-n", "kamba-staging", "delete", "secret", "entrada-tls", "--ignore-not-found", falha=False)
+    kubectl("-n", espaco, "delete", "secret", "entrada-tls", "--ignore-not-found", falha=False)
     kubectl("-n", "cert-manager", "delete", "secret", "kamba-acme-conta", "--ignore-not-found", falha=False)
     kubectl("-n", "cert-manager", "rollout", "restart", "deploy/cert-manager", falha=False)
     configurar(NOS[0], dominio=True)
-    exigir(aplicar(NOS[0]) > 0, "o primeiro recebe o dominio")
+    exigir(aplicar(NOS[0], pasta) > 0, "o primeiro recebe o dominio")
     raiz = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c",
                   "import ssl,urllib.request as u; c=ssl._create_unverified_context(); "
                   f"print(u.urlopen('https://{fixo}:15000/roots/0',context=c).read().decode())")
@@ -453,7 +455,7 @@ def entrada() -> None:
         "-n", "cert-manager", "get", "deploy", "-o", "jsonpath={.items[*].status.readyReplicas}", falha=False) == "1 1 1",
         900)
     esperar("o certificado emitido pelo cert-manager, por HTTP-01", lambda: kubectl(
-        "-n", "kamba-staging", "get", "certificate", "entrada-tls", "-o",
+        "-n", espaco, "get", "certificate", "entrada-tls", "-o",
         "jsonpath={.status.conditions[?(@.type=='Ready')].status}", falha=False) == "True", 600)
     esperar("openssl s_client -verify_return_error sai com 0 (CA do ensaio)", cadeia, 240)
     exigir(not docker("run", "--rm", "-i", "--network", PUBLICA, IMAGEM, "sh", "-c",
@@ -469,6 +471,130 @@ def entrada() -> None:
                       f'cat > /raiz.pem; python -c "{pedido}"', entrada=raiz + "\n").split("|")
     exigir(resposta[0] == resposta[2], "a borda ve o endereco verdadeiro do cliente, e nao o que ele diz")
     exigir(resposta[1] == "https", "a borda ve o esquema https")
+    return raiz
+
+
+#: Um pedido novo de 50 em 50 ms, cada um com a sua ligacao e com a cadeia conferida. No fim diz os que falharam, e quando.
+SONDA = f"""
+import ssl, sys, time, urllib.request as u
+c = ssl.create_default_context(cafile='/raiz.pem')
+feitos, falhas, inicio = 0, [], time.time()
+while not __import__('os').path.exists('/parar'):
+    t = time.time(); feitos += 1
+    try: u.urlopen('https://{DOMINIO}/x', context=c, timeout=5).read()
+    except Exception as e: falhas.append((t, time.time(), str(e)[:60]))
+    time.sleep(0.05)
+print(feitos, len(falhas), round(falhas[-1][1] - falhas[0][0], 1) if falhas else 0, sorted({{f[2] for f in falhas}}))
+"""
+
+
+def com_pedidos(raiz: str, o_que: str, fazer) -> None:
+    """Mede de fora o que um cliente veria enquanto `fazer` corre. Diz os numeros; nao os julga."""
+    docker("rm", "-f", "kam271-sonda", falha=False)
+    docker("run", "-d", "-i", "--name", "kam271-sonda", "--network", PUBLICA, IMAGEM, "sleep", "infinity")
+    no("kam271-sonda", "sh", "-c", "cat > /raiz.pem", entrada=raiz + "\n")
+    no("kam271-sonda", "sh", "-c", "cat > /sonda.py", entrada=SONDA)
+    with subprocess.Popen(["docker", "exec", "kam271-sonda", "python", "/sonda.py"], stdout=subprocess.PIPE, text=True) as sonda:
+        try:
+            time.sleep(3)
+            fazer()
+            time.sleep(3)
+        finally:
+            no("kam271-sonda", "touch", "/parar")
+        print(f"  medido: {o_que}: pedidos, falhados, segundos entre o primeiro e o ultimo, causas: {sonda.stdout.read().strip()}", flush=True)
+    docker("rm", "-f", "kam271-sonda")
+
+
+def pode(verbo: str, recurso: str, espaco: str) -> bool:
+    """O que a API responde a conta do Traefik."""
+    return kubectl("auth", "can-i", verbo, recurso, "-n", espaco, "--as=system:serviceaccount:kube-system:traefik",
+                   "--as-group=system:serviceaccounts", "--as-group=system:serviceaccounts:kube-system",
+                   "--as-group=system:authenticated", falha=False) == "yes"
+
+
+def servido() -> str:
+    """A impressao do certificado que o dominio da, lida no no."""
+    return no(NOS[0], "sh", "-c", f"openssl s_client -connect {ip(NOS[0], PRIVADA)}:443 -servername {DOMINIO} < /dev/null 2>/dev/null "
+              "| openssl x509 -noout -fingerprint -sha256", falha=False)
+
+
+def passagem() -> None:
+    """KAM-581: um servidor com a rota no espaco da pilha passa ao espaco da entrada, volta atras, e torna a passar."""
+    if docker("ps", "-aq", "--filter", f"name=^{NOS[0]}$"):
+        docker("rm", "-f", NOS[0])
+        docker("volume", "rm", NOS[0])
+    criar_no(NOS[0])
+    with tempfile.TemporaryDirectory() as pasta:
+        arquivo = subprocess.run(["git", "archive", ANTES_DO_KAM_581, "infra/k3s/instalacao"], cwd=RAIZ, check=True, capture_output=True)
+        subprocess.run(["tar", "-x", "-C", pasta], input=arquivo.stdout, check=True)
+        docker("cp", f"{pasta}/infra/k3s/instalacao/.", f"{NOS[0]}:/antes")
+    configurar(NOS[0])
+    exigir(aplicar(NOS[0], "/antes") > 0, "a instalacao de antes")
+    raiz = entrada("/antes", "kamba-staging")
+    exigir(pode("list", "secrets", "kamba-staging"), "controlo: antes, a conta do Traefik le os Secrets da pilha")
+    # O que ha na pilha e nao pode desaparecer com a troca dos manifestos.
+    kubectl("-n", "kamba-staging", "create", "configmap", "canario", "--from-literal=ficou=sim")
+    pilha = kubectl("get", "namespace", "kamba-staging", "-o", "jsonpath={.metadata.uid}")
+    antes = servido()
+
+    def conferir(o_que: str) -> None:
+        exigir(kubectl("get", "namespace", "kamba-staging", "-o", "jsonpath={.metadata.uid}") == pilha
+               and kubectl("-n", "kamba-staging", "get", "configmap", "canario", "-o", "jsonpath={.data.ficou}") == "sim",
+               f"{o_que}: a pilha esta inteira")
+
+    def cortada(pasta: str, com: str) -> None:
+        corrida = subprocess.run(
+            ["docker", "exec", NOS[0], "bash", f"{pasta}/instalar.sh", "--ambiente", "staging", "--config", "/no.env",
+             "--artefactos", "/artefactos"], capture_output=True, text=True)
+        exigir(corrida.returncode != 0 and com in corrida.stderr + corrida.stdout, f"pára, e diz: {com}")
+
+    # O endereco fixo ja tomado: o certificado ficava bom e nao se chegava a borda.
+    kubectl("-n", "default", "create", "service", "clusterip", "tomado", "--clusterip=10.43.0.81", "--tcp=80:80")
+    com_pedidos(raiz, "o endereco tomado", lambda: cortada("/instalacao", "o Service entrada nao chega ao proxy-tls"))
+    exigir(servido() == antes and pode("list", "secrets", "kamba-staging"), "a rota antiga serve, e nada mudou no Traefik")
+    kubectl("-n", "default", "delete", "service", "tomado")
+    # O k3s volta sozinho ao ficheiro que nao conseguiu aplicar, com esperas que crescem.
+    esperar("o k3s cria o Service que faltava", lambda: kubectl("-n", "kamba-staging", "get", "service", "entrada", "-o", "name", falha=False) != "", 300)
+
+    com_pedidos(raiz, "a passagem", lambda: exigir(aplicar(NOS[0]) > 0, "a passagem ao espaco da entrada"))
+    conferir("passada a entrada")
+    exigir(servido() == antes, "o certificado servido e o mesmo: nao se pediu outro")
+    for verbo in ("get", "list", "watch"):
+        exigir(not pode(verbo, "secrets", "kamba-staging"), f"a conta do Traefik nao faz {verbo} aos Secrets da pilha")
+        exigir(not pode(verbo, "secrets", "cert-manager"), f"nem aos do cert-manager ({verbo})")
+    exigir(pode("list", "secrets", "kamba-entrada"), "controlo: le os do espaco da entrada")
+    exigir(kubectl("-n", "kamba-entrada", "get", "secrets", "-o", "name") == "secret/entrada-tls",
+           "no espaco da entrada so esta o certificado")
+    exigir(kubectl("-n", "kamba-staging", "get", "ingress", "-o", "name") == "", "a rota antiga saiu")
+    exigir(aplicar(NOS[0]) == 0, "a segunda corrida nao muda nada")
+
+    traefik = kubectl("-n", "kube-system", "get", "pod", "-l", "app.kubernetes.io/name=traefik", "-o", "jsonpath={.items[*].metadata.uid}")
+
+    def renovar() -> None:
+        # O que o `cmctl renew` faz: a condicao `Issuing` no estado do certificado.
+        kubectl("-n", "kamba-entrada", "patch", "certificate", "entrada-tls", "--subresource=status", "--type=merge", "-p", json.dumps(
+            {"status": {"conditions": [{"type": "Issuing", "status": "True", "reason": "ManuallyTriggered", "message": "ensaio",
+                                        "lastTransitionTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}]}}))
+        esperar("o certificado renovado e servido", lambda: servido() not in ("", antes), 300)
+
+    com_pedidos(raiz, "a renovacao", renovar)
+    exigir(kubectl("-n", "kube-system", "get", "pod", "-l", "app.kubernetes.io/name=traefik", "-o", "jsonpath={.items[*].metadata.uid}")
+           == traefik, "o Traefik nao reiniciou")
+
+    def voltar() -> None:
+        exigir(aplicar(NOS[0], "/antes") > 0, "a volta atras, com o guiao de antes")
+        esperar("o dominio responde outra vez pelo espaco da pilha", lambda: servido() == antes, 180)
+
+    com_pedidos(raiz, "a volta atras", voltar)
+    conferir("voltada atras")
+    # Cortada no pior sitio: com a rota nova a servir e a antiga meio apagada.
+    no(NOS[0], "sh", "-c", r"cp -r /instalacao /cortada; sed -i 's/^  rm -f \$M\/kamba-rota.yaml$/&; falhar cortada-aqui/' /cortada/instalar.sh")
+    com_pedidos(raiz, "a segunda passagem, cortada a limpar", lambda: cortada("/cortada", "cortada-aqui"))
+    com_pedidos(raiz, "a limpeza retomada", lambda: exigir(aplicar(NOS[0]) > 0, "corre outra vez e acaba"))
+    exigir(kubectl("-n", "kamba-staging", "get", "ingress", "-o", "name") == "", "a rota antiga saiu, depois de cortada")
+    exigir(aplicar(NOS[0]) == 0, "e a seguir nada muda")
+    conferir("passada outra vez")
+    exigir(not pode("list", "secrets", "kamba-staging"), "e a conta do Traefik deixa outra vez de ler a pilha")
 
 
 VARRER = (
@@ -575,7 +701,7 @@ PASSOS = {
     f.__name__: f
     for f in (
         preparar, recusar, instalar, repetir, interrompida, cifra, volumes, registo, entrada, varrimento, reinstalar,
-        um_so, limpar,
+        um_so, passagem, limpar,
     )
 }
 

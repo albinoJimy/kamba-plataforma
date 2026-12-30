@@ -753,6 +753,7 @@ describe("o processo de lote contra a base", () => {
       env: {
         PATH: process.env.PATH ?? "",
         KAMBA_AMBIENTE: "prod",
+        KAMBA_SMS_ENVIO: "desligado",
         KAMBA_LOTE_DB_URL: url("kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"),
         KAMBA_LOTE_APP_DB_URL: url("kamba_app", "KAMBA_SECRET_DB_APP_PASSWORD"),
         // KAM-200: a fila do consumidor de T&S é obrigatória. Esta suite não

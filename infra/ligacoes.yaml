@@ -29,6 +29,13 @@ servicos:
     - nome: o conjunto do Sidekiq
       maximo: 10
       porque: o SIDEKIQ_CONCURRENCY por omissao, lido no config/database.yml da imagem v4.18.0
+  copia-base:
+    - nome: a batida, uma por minuto
+      maximo: 1
+      porque: um psql de cada vez, no kamba_core/backup/copia.py
+    - nome: o pgBackRest
+      maximo: 2
+      porque: uma ligacao por copia e outra ao criar a stanza, e nunca duas copias ao mesmo tempo
   litellm:
     - nome: o conjunto do Prisma
       maximo: 10
@@ -95,6 +102,10 @@ servicos:
     - nome: o lote e o dono das tabelas
       maximo: 2
       porque: uma volta em serie, com um papel de cada vez e a ligacao das particoes
+  particoes-dos-meses-seguintes:
+    - nome: o dono das tabelas
+      maximo: 1
+      porque: um passo do alembic e uma ligacao de cada vez, com o papel que cria as particoes
   verificacao-da-auditoria:
     - nome: o lote
       maximo: 1
@@ -249,6 +260,9 @@ aberturas:
     quantas: 2
   - ficheiro: services/onboarding-web/src/provisionamento/processo.ts
     quantas: 1
+  # Depois de repor uma copia, com os servicos parados (KAM-576): cabe no que eles largaram, e nao conta em cima.
+  - ficheiro: services/onboarding-web/src/reaplicar_apagamentos.ts
+    quantas: 3
   - ficheiro: services/onboarding-web/src/server.ts
     quantas: 1
   - ficheiro: services/pay/src/sandbox_real.ts
@@ -257,6 +271,9 @@ aberturas:
     quantas: 3
   - ficheiro: services/worker-canal/src/consumidor.ts
     quantas: 4
+  # Corre-o quem opera, de vez em quando e por segundos (KAM-576): cabe na folga.
+  - ficheiro: services/worker-canal/src/corrigir_telefone.ts
+    quantas: 1
   - ficheiro: services/worker-canal/src/entrada.ts
     quantas: 6
   - ficheiro: services/worker-canal/src/hnd_servidor.ts

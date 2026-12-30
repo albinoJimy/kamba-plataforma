@@ -62,6 +62,8 @@ SENHAS = tuple(sorted(ligacao.VARIAVEL_DA_SENHA.values()))
 #: Montada em duas metades: o `secrets_inventory` le o nome inteiro como um pedido.
 SENHA_DO_LITELLM = "KAMBA_SECRET_" + "DB_LITELLM_PASSWORD"
 DO_BOOTSTRAP = (*COMUNS, *SENHAS, SENHA_DO_LITELLM)
+#: So em producao: `staging` nao tem copia (ADR-L013). Sem ela o papel nao nasce, e a base nunca se copia (KAM-575).
+DO_BOOTSTRAP_DE_PROD = (*DO_BOOTSTRAP, "KAMBA_SECRET_" + "DB_COPIA_PASSWORD")
 DO_ALEMBIC = ("KAMBA_DB_NAME", "KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD")
 DO_PAPEL = (*COMUNS, "CHATWOOT_DB_USER", "CHATWOOT_DB_PASSWORD")
 #: As que o papel le se la estiverem.
@@ -151,6 +153,10 @@ class Pilha:
 
 def bootstrap(pilha: Pilha) -> str:
     return pilha.na_base(DO_BOOTSTRAP, "python", "db/bootstrap.py")
+
+
+def bootstrap_de_prod(pilha: Pilha) -> str:
+    return pilha.na_base(DO_BOOTSTRAP_DE_PROD, "python", "db/bootstrap.py")
 
 
 def alembic(pilha: Pilha) -> str:
@@ -243,6 +249,20 @@ PASSOS: dict[str, Callable[[Pilha], str]] = {
     "papel": papel,
     "chatwoot": chatwoot,
     "bucket": bucket,
+}
+
+
+def particoes(pilha: Pilha) -> str:
+    return pilha.na_base(DO_ALEMBIC, "python", "db/particoes.py", "criar")
+
+
+#: Os de producao (KAM-574). Sem o `consentimento`, que escreve um texto de ensaio, e com as particoes dos meses
+#: seguintes ja no primeiro dia: uma instalacao no fim do mes nao espera pela volta diaria.
+PASSOS_DE_PROD: dict[str, Callable[[Pilha], str]] = {
+    "bootstrap": bootstrap_de_prod,
+    "alembic": alembic,
+    "particoes": particoes,
+    **{n: p for n, p in PASSOS.items() if n not in ("bootstrap", "alembic", "consentimento")},
 }
 
 

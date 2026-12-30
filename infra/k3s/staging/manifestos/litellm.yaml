@@ -70,6 +70,8 @@ items:
                   value: "kamba_litellm"
                 - name: "DATABASE_USERNAME"
                   value: "kamba_litellm"
+                - name: "HOST"
+                  value: "0.0.0.0"
                 - name: "HTTPS_PROXY"
                   value: "http://proxy-saida:3128"
                 - name: "HTTP_PROXY"
@@ -79,13 +81,9 @@ items:
                 - name: "NO_PROXY"
                   value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
               readinessProbe:
-                exec:
-                  command:
-                    - "/bin/sh"
-                    - "/run/kamba/lancador.sh"
-                    - "/bin/sh"
-                    - "-c"
-                    - "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=2).status==200 else 1)\""
+                httpGet:
+                  path: "/health/liveliness"
+                  port: 4000
                 failureThreshold: 8
                 periodSeconds: 30
                 timeoutSeconds: 10
@@ -120,6 +118,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/health/liveliness"
+                  port: 4000
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

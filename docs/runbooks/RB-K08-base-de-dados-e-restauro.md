@@ -3,14 +3,14 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K08** |
-| Versão | 1.2 |
+| Versão | 1.5 |
 | Cenário | WAL parado, *host* perdido, erro de integridade, corrupção lógica (migração, *bug*), ou restauro mensal falhado |
 | Severidade | **P1** (WAL parado, *host* perdido, corrupção); **P2** (restauro mensal falhado) |
-| Alertas que o activam | **Nenhum, hoje.** As duas regras (WAL > 5 min, P1; restauro mensal falhado, P2) estão fixadas em dado em [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml) e por escrever: `backup_wal_idade_segundos` e `backup_restauro_desfecho_total` existem (`libs/py-core/src/kamba_core/backup/metricas.py`) e **nenhum processo as serve**, porque o pgBackRest não corre em compose nenhum. Credores: KAM-079, KAM-071/KAM-078 (agendador), **D1/KAM-105** (`repo1`) |
+| Alertas que o activam | `copia_arquivo_parado` (P1, 5 minutos sem um segmento no destino); `copia_atrasada`, `copia_completa_atrasada`, `copia_restauro_por_provar` e `copia_restauro_falhado` (P2). Regras em [`kamba-copia.yml`](../../infra/compose/prometheus/regras/kamba-copia.yml) |
 | Gatilho manual | Serviços com erro de ligação à base nos logs (o Prometheus não raspa o Postgres, e o caminho do *webhook* não toca na base: o `ingress_parado` não o apanha, embora o §9.2 lhe dê o destino «RB-K01/K08»); erro de integridade visto em logs; uma migração ou *bug* que escreveu mal; o simulacro trimestral ([`simulacro-de-dr.md`](simulacro-de-dr.md)) |
 | Nível de degradação | **N5** (doc 09 §12): BD só de leitura ou lenta — o ingress continua a aceitar e a enfileirar, sem confirmações de dinheiro |
 | Dono | Plataforma/SRE |
-| Última revisão | 2026-11-09 (KAM-083) |
+| Última revisão | 2026-12-29 (KAM-575) |
 | Último ensaio | **Nunca como mesa-redonda** (roteiro em [`folha-de-ensaio.md`](folha-de-ensaio.md) §3.3). Os comandos de restauro correram no **ensaio local** do KAM-085 (anexo A), conduzido por quem escreveu o ensaio — não é o critério 2. Credor: o fundador |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K08; §8 (backups e DR) |
 | Estado | **Proposta**, não ensaiada por quem não a escreveu |
@@ -19,33 +19,28 @@
 
 ## 0. Antes de começar
 
-- **Não há backup de produção para restaurar.** A configuração do pgBackRest está em
-  [`../../infra/backup/`](../../infra/backup/) e **não está montada por nenhum
-  compose**: `archive_mode = on` com um `repo1` inalcançável enche o `pg_wal` até o
-  cluster deixar de aceitar escritas. O destino do `repo1` é a **D1/KAM-105**. Até
-  lá, uma perda do *host* é perda de dados, e este runbook não a resolve.
-- **O contentor do `postgres` não tem `init: true`** (anexo A, linha 1). Antes de
-  montar o arquivo em produção, é a primeira coisa a mudar — sem ele, um
-  `archive-push` a falhar reinicia o cluster.
-- **A reaplicação do *erasure ledger* não tem ferramenta.** Existem os predicados
-  (`sujeitos_apagados` e `sujeitos_a_reaplicar` em
-  `libs/py-core/src/kamba_core/direitos/eliminacao.py`) e nenhum comando que faça o
-  apagamento. Credor: **KAM-070**.
-- **Antes de arrancar os serviços sobre uma base reposta, pára as duas purgas** (KAM-564): suspende o
-  `retencao-e-purga` e põe a `KAMBA_PURGA_DO_CHATWOOT` em `desligada`. As retenções legais postas depois
+- **Enquanto não houver fornecedor (KAM-105), não há cópia nenhuma para restaurar.** O processo está escrito e
+  ensaiado ([`../evidencia/KAM-575.md`](../evidencia/KAM-575.md)), arranca, não envia nada, e os alertas tocam.
+  Até lá, perder o *host* é perder os dados.
+- **Quem faz a cópia é o `copia-base`**, e não o contentor da base. O que o anexo A, linha 1, mediu (uma cópia
+  a falhar reiniciava a base) deixou de se aplicar: o PostgreSQL só pousa ficheiros numa pasta.
+- **Quem pediu para se apagar depois da cópia volta com ela.** A base reposta não sabe que se apagou, nem que
+  pediu. O registo está fora do servidor (`apagamentos/`), e o comando do anexo B repete os apagamentos. **Sem o
+  fornecedor da cópia (KAM-575) não há registo de fora**, e em produção, por isso, também não se apaga ninguém.
+- **Antes de arrancar os serviços sobre uma base reposta, pára as duas purgas e o apagamento a pedido** (KAM-564,
+  KAM-576): suspende o `retencao-e-purga` e põe a `KAMBA_PURGA_DO_CHATWOOT` e a `KAMBA_APAGAR_A_PEDIDO` em `desligada`. As retenções legais postas depois
   da cópia não estão nela, e a purga apagava o que elas guardam. Volta a aplicá-las, e só depois liga.
-- **Não há agendador**, logo não há restauro mensal automático nem âncora diária
-  automática do `audit_log` (KAM-071/KAM-078).
+- **Não há âncora diária automática do `audit_log`** (KAM-071/KAM-078).
 
 ## 1. Cenário e gatilho
 
 | Ramo | Sinal | Vai para |
 |---|---|---|
 | **A — o Postgres não responde** | `pg_isready` falha; serviços com erro de ligação | §2.1, depois §3.1 |
-| **B — disco cheio ou WAL parado** | `df` acima de 90%; `pg_wal` a crescer | §2.2, depois §3.2 |
+| **B — disco cheio ou WAL parado** | `copia_arquivo_parado`; `df` acima de 90%; `pg_wal` a crescer | §2.2, depois §3.2 |
 | **C — *host* perdido** | o *host* não volta | §3.3 (restauro completo) |
 | **D — corrupção lógica** | dados errados escritos por migração ou *bug*, com o primário vivo | §3.4 (PITR) |
-| **E — restauro mensal falhou** | o *job* de restauro deu desfecho falhado | §3.5 |
+| **E — uma cópia em atraso, ou o restauro mensal falhou** | os quatro alertas P2 | §3.5 |
 
 O WAL é P1 e o restauro mensal é P2, e a ordem não é arbitrária: o WAL parado é perda
 de dados **a acontecer agora**; o restauro falhado é a descoberta de que a rede de
@@ -86,21 +81,28 @@ docker exec kamba-prod-postgres-1 df -h /var/lib/postgresql
 docker exec kamba-prod-postgres-1 \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT * FROM pg_stat_archiver"'
 ```
-O `df` está `verificado` na mesma imagem; o `pg_stat_archiver` é vista do
-PostgreSQL e `não verificado` com arquivo ligado (não há arquivo em compose
-nenhum). Um `failed_count` a subir com `last_archived_time` parado é o WAL parado.
+Um `failed_count` a subir quer dizer que o PostgreSQL não consegue pousar segmentos na pasta. Com o destino em
+baixo ele **não** sobe: aí o que cresce é a fila do `copia-base`.
+
+No cluster, e no compose com `docker exec kamba-prod-copia-base-1` no lugar de `kubectl … --`:
 
 ```bash
-# Com o pgBackRest montado (hoje não está): o repositório é alcançável e o arquivo funciona?
-docker exec -u postgres kamba-prod-postgres-1 \
-  pgbackrest --stanza=kamba check
-docker exec -u postgres kamba-prod-postgres-1 \
-  pgbackrest --stanza=kamba info --output=json
+kubectl -n kamba-prod exec deploy/copia-base -- sh -c 'ls -l /arquivo /arquivo/fila; tail -n 20 /arquivo/falha-*'
+kubectl -n kamba-prod logs deploy/copia-base --since=1h
 ```
-`não verificado` nesta forma: o serviço que correrá o pgBackRest em produção não
-existe (D1/KAM-105). Os mesmos subcomandos, com a stanza `kamba`, correram no ensaio
-local do KAM-085 como `docker exec -u postgres <contentor> pgbackrest --stanza=kamba
-check` ([`../evidencia/KAM-085.md`](../evidencia/KAM-085.md)).
+- `ligado` em falta: não há destino, ou os dados não podem sair (`sem_destino`, `copia_recusada` no registo).
+- fila a crescer: o destino não responde. O `falha-archive-push.txt` diz porquê.
+- `perdido`: a fila encheu e há segmentos que se perderam. O processo faz uma cópia nova sozinho, e até ela acabar
+  a idade do arquivo conta desde a perda.
+
+O que o destino guarda, e se um segmento fechado agora lá chega (`info` e `check` do pgBackRest). O lançador é o
+que lhe dá os segredos; sem ele, o comando recusa:
+
+```bash
+kubectl -n kamba-prod exec deploy/copia-base -- sh /run/kamba/lancador.sh python repor.py --ver
+```
+
+`verificado` no ensaio do KAM-575, em contentores e num cluster descartável.
 
 ### 2.3 A cadeia do `audit_log`
 
@@ -129,12 +131,14 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 
 ### 3.2 Ramo B — disco cheio ou WAL parado
 
-1. Se o `pg_wal` cresce porque o arquivo falha: o `repo1` está alcançável? (`check`
-   do §2.2). **Não se apaga WAL à mão** — um segmento apagado antes de arquivado é
-   RPO perdido.
-2. Se o `repo1` não volta e o disco vai encher: decisão do Arquitecto, registada,
-   entre aumentar o disco e desligar temporariamente o arquivo (que **suspende o RPO**
-   e tem de ser dito na comunicação).
+1. **A loja não pára.** Com o destino em baixo a base continua a escrever, e a fila guarda até 8 GiB, ou até só
+   sobrarem 15% de disco. **Enquanto não voltar, perder o servidor é perder tudo desde o último segmento
+   arquivado.** Escreve essa hora no incidente: é a da idade que o alerta mostra.
+2. Vê a razão no §2.2 e fala com o fornecedor. Quando ele volta, a fila esvazia-se sozinha.
+3. Acima do limite os segmentos deitam-se fora, para a base não parar. Entre a perda e a cópia seguinte não se
+   consegue voltar a um instante. **Não se apaga nada à mão**, nem na fila nem no `pg_wal`.
+4. Se o `pg_wal` cresce e a fila não, é a pasta: permissões ou disco. O PostgreSQL guarda o segmento até a
+   entrega resultar, e aí sim um disco cheio pára a base.
 
 ### 3.3 Ramo C — *host* perdido (restauro completo)
 
@@ -142,30 +146,123 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    que o simulacro do KAM-085 não mede).
 2. Novo *host* por IaC: [`../../infra/README.md`](../../infra/README.md) §5 («host
    novo em 30 min»).
-3. Restaurar até ao fim do WAL arquivado, com o repositório montado **só de leitura**
-   e a credencial de **leitura** (`backup_repo_credenciais/leitura`):
-   `pgbackrest --stanza=kamba restore` (anexo A, linha 2).
-4. Sem cofre: a passphrase (`backup_repo_cifra_passphrase`) tem de chegar **ao
-   servidor**, não só ao `restore` (anexo A, linha 4).
-5. Com as duas purgas paradas (§0), arrancar e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1; anexo A, linha 3).
-6. Verificar a cadeia (§2.3) e correr o *smoke* da pilha.
-7. Passar à credencial de escrita e fazer um completo novo (anexo A, linha 10,
-   `não verificado`).
-8. **Reaplicar o *erasure ledger*** — sem ferramenta (§0). Até ao KAM-070, é um passo
-   manual que **não se pode saltar** e que fica por escrever.
+3. **Com a base e o `copia-base` parados**, repor sobre o volume novo e vazio. Sem cofre, a chave da cifra é a da
+   cópia guardada fora ([RB-K07](RB-K07-rotacao-de-segredos.md) §3.6).
+
+   No cluster, com a pilha já instalada, os segredos incluídos (`verificado` num cluster descartável, também num
+   servidor instalado de raiz). Corre-se numa pasta de trabalho: os dois ficheiros `.txt` fazem falta no passo 8. O `noclobber` recusa escrevê-los outra vez: se
+   recomeças a meio, guarda os que tens e salta essas duas linhas.
+
+   ```bash
+   # a. Pára quem usa a base e fecha a entrada. Guarda o que estava ligado.
+   set -o noclobber
+   kubectl -n kamba-prod get deploy -o custom-columns=N:.metadata.name,R:.spec.replicas --no-headers \
+     | grep -vE '^(postgres|copia-base|queue|seaweedfs|dns|proxy-saida|prometheus|alertmanager) ' > parados.txt
+   kubectl -n kamba-prod get cronjob \
+     -o jsonpath='{range .items[?(@.spec.suspend==false)]}{.metadata.name}{"\n"}{end}' > tarefas.txt
+   while read -r n; do kubectl -n kamba-prod patch cronjob "$n" -p '{"spec":{"suspend":true}}' < /dev/null; done < tarefas.txt
+   kubectl -n kamba-prod scale $(awk '{print "deploy/" $1}' parados.txt) --replicas=0
+
+   # b. A base primeiro, e só ela.
+   kubectl -n kamba-prod scale deploy/postgres --replicas=0
+   kubectl -n kamba-prod wait --for=delete pod -l app.kubernetes.io/name=postgres --timeout=5m
+
+   # c. O copia-base leva o que falta. Repete até não listar nada; num servidor novo já está vazia.
+   kubectl -n kamba-prod exec deploy/copia-base -c copia-base -- ls /arquivo/fila
+   kubectl -n kamba-prod scale deploy/copia-base --replicas=0
+   kubectl -n kamba-prod wait --for=delete pod -l app.kubernetes.io/name=copia-base --timeout=5m
+
+   # d. Repõe. Repete o `logs` até sair o resultado.
+   kubectl -n kamba-prod get deploy copia-base postgres -o json \
+     | python infra/backup/repor_no_cluster.py --por-de-lado | kubectl create -f -
+   kubectl -n kamba-prod logs -f pod/repor-a-base
+   kubectl -n kamba-prod delete pod repor-a-base
+   ```
+   - **O `parados.txt` e o `tarefas.txt` só se escrevem uma vez.** Repetidos com tudo parado, nada se religava no fim.
+   - **`--por-de-lado`** muda o nome à base que lá está, a que a instalação criou ou a estragada, para
+     `docker.antes-<hora>`, e não apaga nada. Sem espaço para as duas, recusa. Se o passo d se
+     repete, a base verdadeira é a da hora **mais antiga**. Sem a opção, o comando recusa um volume
+     com uma base.
+   - **«ha N segmentos na fila», «segmentos que nao chegou a entregar» ou «perderam-se segmentos»**: há escritas que só
+     existem neste servidor. Liga a base e o `copia-base`, espera, e volta ao passo b. Se o destino não as aceita (o
+     volume da base perdeu-se e a base nova encheu a fila, por exemplo), `--sem-a-fila` repõe sem elas e guarda a fila em
+     `/arquivo/fila.antes-<hora>`.
+   - **Para voltar atrás, só antes do passo 6.** Depois de o `copia-base` ligar sobre a base reposta, um restauro segue
+     essa e não a antiga, e o que se escrevesse na antiga perdia-se. Com a base parada, no servidor, em `/var/lib/rancher/k3s/storage/*_kamba-prod_postgres-data/18`:
+     tira-se a pasta `docker` e muda-se o nome da `docker.antes-<hora>` para `docker`. `verificado`.
+   - **Se já se voltou atrás depois do passo 6**, o alerta do arquivo toca e o `/arquivo/estado.json` do `copia-base` tem
+     `abandonada`. Não se perdeu nada: repete o passo 3 com `--linha N`. O N lê-se antes de parar a base, como no §3.4,
+     passo 4, na pasta `docker`. `verificado`.
+   - **«ainda corre, ou nao fechou em condicoes»**: liga e volta a parar a base, para ela fechar bem. Se ela já não
+     arranca, muda à mão, na mesma pasta do servidor, o nome da `docker` para `docker.antes-<hora>`, e repete o passo d.
+     A mudança à mão com esse ficheiro lá é `não verificado`.
+   - Uma base que ficou a meio não arranca: o `postgres` reinicia sem parar, com «could not restore file».
+
+   Fora do cluster (`verificado` no ensaio), com a credencial de **leitura**:
+
+   ```bash
+   docker run --rm --env-file repor.env -v <volume novo da base>:/var/lib/postgresql <imagem do copia-base> \
+     python repor.py --para /var/lib/postgresql/18/docker
+   ```
+   O `repor.env` tem modo 0600 e apaga-se no fim. Leva `KAMBA_ENV=prod`, `KAMBA_COPIA_ENDPOINT`,
+   `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO`, `KAMBA_COPIA_APD_REF`, `KAMBA_DB_NAME`, `POSTGRES_USER`,
+   `KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE` e `KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__leitura`. **Não leva o
+   `HTTPS_PROXY`** do compose: fora da rede da pilha esse nome não existe, e o comando falha a ligar.
+
+   Repõe, recupera até ao último segmento guardado, confere os índices, as contagens e a cadeia do `audit_log`, e
+   imprime até que minuto voltou (`ate`; vazio quer dizer o fim da última cópia, sem nada escrito depois). Sai com «NAO REPOS» se alguma coisa não confere, e aí não se arranca.
+   **«a recuperacao parou antes do ultimo segmento»** ou **«um segmento do arquivo nao se conseguiu ler»**: a base
+   está na pasta, inteira até esse ponto, e falta o que vem depois. Tenta outra vez num volume vazio, que pode ter
+   sido a rede. Se se repete, usa o passo 4. Aceitá-la assim é decisão de quem dirige o incidente, com a perda escrita.
+4. **Se alguém apagou ou estragou o que estava no destino**, acrescenta `--destino-em '<hora anterior ao estrago>'`:
+   lê as versões guardadas. Só vale 35 dias.
+5. Com as duas purgas e o apagamento a pedido parados (§0), arrancar a base e esperar por `SELECT pg_is_in_recovery()` = `f` (§2.1).
+   No cluster:
+
+   ```bash
+   kubectl -n kamba-prod scale deploy/postgres --replicas=1
+   kubectl -n kamba-prod rollout status deploy/postgres --timeout=5m
+   kubectl -n kamba-prod exec deploy/postgres -- \
+     sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT pg_is_in_recovery()"'
+   ```
+6. Ligar o `copia-base` com a credencial de escrita (`kubectl -n kamba-prod scale deploy/copia-base --replicas=1`). A base reposta está noutra linha temporal, e ele faz logo
+   uma cópia completa e um ensaio do restauro. **Até a completa acabar, o alerta do arquivo toca, e é verdade:** o
+   que se escreve nesta base ainda não volta. Confirma com o `--ver` do §2.2. `verificado` no ensaio e no cluster.
+7. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
+   **antes** de ligar os serviços e de abrir a entrada aos clientes. Não se pode saltar. Precisa do Chatwoot, que o
+   passo a desligou: `kubectl -n kamba-prod scale deploy/chatwoot deploy/chatwoot-worker --replicas=1`. **No cluster falta
+   o comando que o corre** (anexo B, passo 3).
+8. Ligar os serviços, correr o *smoke* da pilha, e só depois a entrada e as tarefas. No cluster (`verificado`, menos o *smoke*):
+
+   ```bash
+   grep -v '^proxy-tls ' parados.txt \
+     | while read -r n r; do kubectl -n kamba-prod scale "deploy/$n" --replicas="$r" < /dev/null; done
+   # o smoke, e depois:
+   kubectl -n kamba-prod scale deploy/proxy-tls --replicas="$(awk '$1 == "proxy-tls" { print $2 }' parados.txt)"
+   while read -r n; do kubectl -n kamba-prod patch cronjob "$n" -p '{"spec":{"suspend":false}}' < /dev/null; done < tarefas.txt
+   ```
+9. Com a base conferida e uma cópia completa nova, apagar a antiga:
+   `kubectl -n kamba-prod exec deploy/postgres -- sh -c 'rm -rf /var/lib/postgresql/18/docker.antes-*'`.
 
 ### 3.4 Ramo D — corrupção lógica (PITR)
 
 1. Com o primário **vivo**, fixar T: ler a hora no registo da migração ou do
-   *deploy*; correr `SELECT pg_switch_wal();` e o `check` (anexo A, linha 5).
+   *deploy*; correr o `--ver` do §2.2, que fecha um segmento e espera por ele no destino (anexo A, linha 5).
 2. **Antes do PITR**, exportar as linhas do `events_outbox` e as marcas de
    `events_consumed` dos consumidores com efeito externo, com margem antes de T
    (anexo A, linha 5).
 3. Se a corrupção está confinada a **uma tabela**: restaurar para um *host* lateral e
    corrigir só essa tabela, em vez de PITR do primário — perde-se menos (anexo A,
    linha 8; **proposta**, não ensaiada).
-4. Senão, PITR: `pgbackrest --stanza=kamba restore --type=time --target="<T>"
-   --target-action=promote` (anexo A, linha 6).
+4. Senão, PITR: o §3.3 do passo 3 ao 9, com `--ate '<T, com fuso>'`. No cluster junta-se ao `--por-de-lado`, e a base
+   viva fica ao lado até a nova estar conferida; fora dele repõe-se para um volume **novo**. **«o arquivo guardado
+   nao chega ao instante pedido»**: o segmento de T ainda não estava no destino. Volta-se atrás (§3.3), liga-se a base e
+   o `copia-base`, e repete-se o passo 1.
+   - **Segunda tentativa, com outro T, depois de a base já ter sido reposta uma vez:** junta `--linha N`, com a linha em que T
+     aconteceu. Sem ela o restauro segue a base reposta, e **dá a base errada sem erro nenhum**. O N lê-se na base verdadeira:
+     `kubectl -n kamba-prod exec deploy/postgres -- pg_controldata /var/lib/postgresql/18/docker.antes-<hora>`, em
+     «Latest checkpoint's TimeLineID».
+   - **Confere no resultado** a `linha` que se seguiu e o `ate`, que tem de ficar logo antes de T.
 5. **Os efeitos externos órfãos** (eventos posteriores a T que já tinham produzido
    efeito fora): **proposta deste runbook**, que fica por ensaiar — reimportar o
    exportado no passo 2 **só para os consumidores de efeito externo** e com o
@@ -174,12 +271,14 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    63 internos; a escolha entre os dois é do Arquitecto, registada, até haver
    ensaio.
 6. Verificar a cadeia com a **última âncora anterior a T** (anexo A, linha 9) e
-   reaplicar o *erasure ledger* (§0).
+   repetir os apagamentos (anexo B), com T como instante da cópia.
 
 ### 3.5 Ramo E — restauro mensal falhou
 
-P2, sem relógio. Abrir incidente, ler o desfecho do *job*, repetir o restauro para um
-*host* descartável à mão pelo ramo C, passos 3 a 6. **Hoje não há *job*** (§0).
+P2, sem relógio. O resultado de cada ensaio está em `/arquivo/restauros/`, e a razão em `/arquivo/falha-*.txt`
+(§2.2). `inconclusivo` é falta de espaço para o ensaio, e não uma cópia má. Um que falha repete-se no dia
+seguinte, e uma cópia que falha repete-se ao fim de 15 minutos. Se falhar duas vezes, repete-o à mão pelo ramo C,
+passo 3, para um volume descartável.
 
 ## 4. Critério de recuperação
 
@@ -188,7 +287,7 @@ P2, sem relógio. Abrir incidente, ler o desfecho do *job*, repetir o restauro p
 - `python db/auditoria.py verificar` sai 0 para os *tenants* verificados (§2.3);
 - o *smoke* da pilha passa e o `ingress_parado` e o `alvo_em_baixo` resolvem
   (`amtool … alert query` sem eles; ver RB-K01 §2);
-- o *erasure ledger* foi reaplicado, com registo — **hoje não se cumpre** (§0).
+- o comando do anexo B saiu com 0, ou com 3 e só pedidos em `retencao_legal`, `pessoa_da_loja` ou `encomenda_por_acabar`.
 
 ## 5. Escalamento
 
@@ -247,6 +346,26 @@ estado em que ficou:
 
 ---
 
+## Anexo B — repetir os apagamentos depois de um restauro (KAM-576)
+
+Escrito e ensaiado contra um PostgreSQL e um armazém S3 descartáveis; **não ensaiado num restauro verdadeiro**.
+
+1. Os serviços parados: `gwy`, `worker-canal-*`, `agr`, `com` e `onboarding-lote`. O PostgreSQL, o armazém de ficheiros
+   e o Chatwoot de pé.
+2. Voltar a aplicar as retenções legais postas depois da cópia. **Antes** do comando: ele apaga quem não as tem.
+3. Numa execução única da imagem do `onboarding-lote`, com o ambiente dele, e o instante **da cópia** e não o do restauro:
+
+   ```bash
+   node services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de 2027-01-10T03:00:00Z
+   ```
+
+4. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com o porquê no registo. Com `1`,
+   ou com `falha` ou `por_aplicar`, corrige-se a causa e repete-se: repetir não faz nada a mais.
+5. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
+
+Em dúvida quanto ao instante, usa-se um **mais antigo**: repetir um apagamento que a cópia já tinha não faz nada, e
+saltar um traz a pessoa de volta.
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -254,3 +373,6 @@ estado em que ficou:
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): cinco ramos (A–E), diagnóstico com comandos marcados, mitigação por ramo que remete para as linhas medidas pelo KAM-085, critério de recuperação e escalamento. A tabela do KAM-085 passa do §4 para o **anexo A**, sem alteração de conteúdo | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-225**: o §2.1 diz que o `docker logs` do `postgres` só tem o arranque, porque o servidor passou a registar em `jsonlog` no volume `postgres-log`, e dá o comando que o lê. | Equipa KAMBÁ |
 | 1.2 | 2026-12-28 | **KAM-564**: antes de arrancar sobre uma base reposta param-se as duas purgas (§0 e §3.3). | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | 2026-12-29 | **KAM-576**: há um comando que repete os apagamentos feitos desde a cópia (anexo B), e o apagamento a pedido também se pára antes de arrancar (§0, §3.3, §3.4 e §4). | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-29 | **KAM-575**: os comandos do restauro no cluster, ensaiados num descartável (§3.3): a base pára primeiro e a fila esvazia-se, a base que lá estava fica ao lado, e religa-se só o que estava ligado. Voltar atrás só antes de o `copia-base` ligar, e `--linha` para repetir um restauro. O mesmo caminho para voltar a um instante (§3.4). | Equipa KAMBÁ (redigido por agente) |

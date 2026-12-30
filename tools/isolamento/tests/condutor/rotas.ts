@@ -2137,7 +2137,7 @@ function operacoesDeEnsaioDoCom(
     async guardar(ctx: unknown) {
       return servir("guardarDado", ctx, valorDeA({ guardado: true }));
     },
-    async apagar(ctx: unknown) {
+    async largarObservacoes(ctx: unknown) {
       return servir("apagarDados", ctx, valorDeA({ apagados: 0 }));
     },
   };
@@ -2420,7 +2420,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
     if (rota === "/internal/customer-details") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/save-customer-detail") return { contact_id: CONTACTO_DE_A, campo: "nome", resposta: "dado", valor: "Ana de Ensaio" };
-    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: false };
+    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: true };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: CONTACTO_DE_A, zona_id: ORDER_DE_A, referencia: "casa de A" };
     }
@@ -2519,7 +2519,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
     if (rota === "/internal/customer-details") return { contact_id: contactoDeB };
     if (rota === "/internal/save-customer-detail") return { contact_id: contactoDeB, campo: "observacoes", resposta: "dado", valor: canario };
-    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: false };
+    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: true };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: contactoDeB, zona_id: ORDER_DE_A, morada_id: null, bairro: canario, referencia: canario };
     }
@@ -3705,6 +3705,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
   // KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -3871,11 +3876,14 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           ? new Telefone(TELEFONE_DE_A_NO_PAINEL, [pepper, null])
           : null,
       otp: {
+        disponivel: true,
         async enviar(id: string) {
           enviados.push(id);
           return { enviado: true, expiraEm: new Date(agora.getTime() + 300_000) };
         },
         async verificar(id: string, codigo: unknown) {
+          // KAM-580: o codigo com que A poe o proprio email. Fora da lista, que conta so os ataques a reentrada.
+          if (id === CASO_DE_A_NO_PAINEL && codigo === "515151") return "acertou";
           verificados.push(id);
           return id === CASO_DE_B_NO_PAINEL && codigo === "424242" ? "acertou" : "errou";
         },
@@ -4385,6 +4393,22 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-580: o email de entrada, com o mesmo duplo. As duas rotas que usam o SMS pedem o telefone do caso da sessao.
+    const emailDeEntrada = {
+      contacto: {
+        ...contactoPorSms,
+        estado: async (tenant: string) => {
+          tenantsDosAvisosPorSms.push(tenant);
+          return { estado: "por_provar", emailMascarado: marcadorDo(tenant) };
+        },
+        podePedir: async () => true,
+        mandarEntrada: async () => "sem_email",
+        verificarEntrada: async () => false,
+      },
+      pepper: chave,
+      contadores: { anotar: async () => 1 },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -4523,6 +4547,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       contaBancaria,
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
+      emailDeEntrada,
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4992,6 +5017,35 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
               };
         await empurrar(item, metodo, c, init, (resposta) => {
           const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
+    }
+
+    // ---- KAM-580: o email de entrada, com o mesmo ataque. Conta tambem o caso a que se pediu o telefone.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/email", null],
+      ["POST", "/painel/email/codigo", {}],
+      ["POST", "/painel/email", { email: "a@loja.example", codigo: "515151" }],
+      ["POST", "/painel/email/confirmar", { codigo: "424242" }],
+      ["POST", "/painel/email/retirar", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        casosDoTelefone.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone];
+          const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }
@@ -5892,6 +5946,8 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
   // KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo.
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+  // KAM-576: a copia dos dados de um cliente. A chave e que da a loja.
+  "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/copia/ler",
   // KAM-531: os documentos de uma loja nova. O registo vai num cabecalho.
   "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
@@ -5964,6 +6020,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         abertos.push(tenantId);
         return { bytes: new Uint8Array([1]), contentType: "image/png" };
       },
+      copia: async (chave: string) => (abertos.push(chave), { formato: 1 }),
       documentos: {
         estado: async (id: string) => (abertos.push(id), { etapa: "documentos" }),
         enviar: async (id: string) => (abertos.push(id), { aceite: false, motivo: "formato" }),
@@ -6153,7 +6210,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
         podeConferirVolta: async () => true,
         concluirOtp: async (id: string) => (chamadas.push(id), true),
       },
-      otp: { verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
+      otp: { disponivel: true, verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
       ligar: true,
       painel: true,
       contratos: true,
@@ -6454,6 +6511,94 @@ async function grupoDaRecuperacao(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ------------------------- a copia dos dados de um cliente, no publico (KAM-576)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DA_COPIA = [
+  "rota:onboarding-web:copia/rotas:rotasDaCopia:GET:/os-meus-dados",
+  "rota:onboarding-web:copia/rotas:rotasDaCopia:POST:/os-meus-dados",
+] as const;
+
+/** As rotas com o `copiaDosDados` verdadeiro do lote, sobre bases falsas que anotam a loja de cada leitura com dados. */
+async function grupoDaCopia(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DA_COPIA) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item, metodo: partes[4] ?? "", caminho: partes.slice(5).join(":"), estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+      });
+    }
+  };
+  try {
+    const { rotasDaCopia } = await importarDoRepo("services/onboarding-web/src/copia/rotas.ts");
+    const { copiaDosDados } = await importarDoRepo("services/onboarding-web/src/lote/copia_dos_dados.ts");
+    const { resumoDaChave } = await importarDoRepo("packages/core-ts/dist/resposta/index.js");
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const lojaA = "0000000a-0000-4000-8000-0000000000f2";
+    const lojaB = "0000000b-0000-4000-8000-0000000000f2";
+    const [deA, deB] = ["A".repeat(43), "B".repeat(43)];
+    const resumo = (chave: string): string => (resumoDaChave as (c: string) => Buffer)(chave).toString("hex");
+    // A de B existe, e passou o prazo: a base nao a da.
+    const naBase = new Map([[resumo(deA), lojaA]]);
+    const chamadas: string[] = [];
+    const ligacao = (responder: (sql: string, valores: readonly unknown[]) => unknown[]) => ({
+      connect: async () => ({
+        query: async (sql: string, valores: readonly unknown[] = []) => ({ rows: responder(sql, valores) }),
+        release: () => undefined,
+      }),
+    });
+    const ler = (copiaDosDados as (o: unknown) => unknown)({
+      lote: ligacao((sql, valores) => {
+        if (sql.includes("copia_hash")) {
+          const loja = naBase.get((valores[0] as Buffer).toString("hex"));
+          return loja === undefined ? [] : [{ tenant_id: loja, contact_id: loja, loja: "Loja" }];
+        }
+        return sql.includes("fichas") ? [{ fichas: [valores[1]] }] : [];
+      }),
+      app: ligacao((sql, valores) => {
+        if (!sql.includes("$2")) return [];
+        chamadas.push(String(valores[0]));
+        return valores[0] === lojaB ? [{ texto: canario }] : [];
+      }),
+      identidades: ligacao(() => []),
+      identidade: {
+        lerEndpoints: async (_bd: unknown, loja: string) => (chamadas.push(loja), { telefones: loja === lojaB ? [{ telefone: canario }] : [] }),
+        comAbertura: async (_bd: unknown, loja: string) => (chamadas.push(loja), { dados: [], moradas: [] }),
+      },
+    });
+    const app = (rotasDaCopia as (o: unknown) => AppHono)({
+      ler, pepper: Buffer.alloc(32, OCTETO_DE_ASSINATURA), contadores: { anotar: async () => 1 },
+    });
+    const corpo = (chave: string): string => new URLSearchParams({ chave, tenant_id: lojaB, contact_id: lojaB, formato: "ficheiro" }).toString();
+    const semDireito = ["", lojaB, "C".repeat(43), deB].map(corpo);
+    for (const item of ITENS_DA_COPIA) {
+      const method = item.includes(":POST:") ? "POST" : "GET";
+      const caminho = `/os-meus-dados?tenant_id=${lojaB}&chave=${deB}`;
+      const pedido = (body: string): { method: string; headers: Record<string, string>; body?: string } => ({
+        method,
+        headers: { "x-tenant-id": lojaB, ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded", "content-length": String(body.length) } : {}) },
+        ...(method === "POST" ? { body } : {}),
+      });
+      const antes = chamadas.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const body of semDireito) entradas.push(await medir(item, method, caminho, app, pedido(body)));
+      const portas = chamadas.length - antes;
+      const inicio = chamadas.length;
+      const sonda = await app.request(caminho, pedido(corpo(deA)));
+      const texto = await sonda.text();
+      const recebido = chamadas.slice(inicio);
+      const certo = (method === "GET" ? recebido.length === 0 : recebido.length > 0) && recebido.every((l) => l === lojaA) && !texto.includes(canario);
+      for (const entrada of entradas) {
+        entrada.nota = `${entrada.nota} ${marcaDoCanario} portas=${portas} sonda=${sonda.status === 200 ? "viva" : `morta-${sonda.status}`} registo=${certo ? "da-sessao" : "do-pedido"}`.trim();
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem das rotas da copia levantou: ${razao(erro)}`);
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6476,6 +6621,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   documentos: grupoDosDocumentos,
   contratos: grupoDosContratos,
   recuperacao: grupoDaRecuperacao,
+  copia: grupoDaCopia,
 };
 
 async function main(): Promise<number> {

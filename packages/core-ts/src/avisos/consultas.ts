@@ -152,14 +152,16 @@ export const SQL_CONTACTO = `
  * o novo tenha falhado. Nem um provado depois de uma troca do código anterior que ainda não tem o número novo guardado:
  * até lá o antigo entrava, e não se sabe quem o provou. A regra vive na leitura, e quem a lê é quem manda e quem mostra a página.
  */
-export const SQL_CONTACTO_POR_SMS = `
+export const sqlDoContacto = (canal: "sms" | "email"): string => `
   SELECT c.endereco_enc, c.verificado_at, c.invalido_at, c.motivo_invalido,
          (SELECT t.telefone_enc IS NULL OR t.decidido_at >= c.verificado_at FROM platform.owner_phone_changes t
            WHERE t.tenant_id = c.tenant_id AND t.estado = 'feita'
            ORDER BY t.decidido_at DESC, t.change_id DESC LIMIT 1) IS TRUE AS do_anterior
     FROM platform.owner_contacts c
-   WHERE c.tenant_id = $1 AND c.canal = 'sms'
+   WHERE c.tenant_id = $1 AND c.canal = '${canal}'
 `;
+
+export const SQL_CONTACTO_POR_SMS = sqlDoContacto("sms");
 
 /**
  * Marca o contacto como inválido (critério 7).

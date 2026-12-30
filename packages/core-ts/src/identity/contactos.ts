@@ -208,6 +208,24 @@ export class ContactoDesconhecidoError extends Error {
   }
 }
 
+/** O contacto vivo não é nenhuma das fichas que quem apaga conferiu: juntou-se a outra entretanto. */
+export class FichaInesperadaError extends Error {
+  override readonly name = "FichaInesperadaError";
+
+  constructor() {
+    super("o contacto vivo nao esta entre as fichas conferidas");
+  }
+}
+
+/** O número certo já é de outra pessoa desta loja: uma correcção não junta fichas (KAM-576). */
+export class TelefoneDeOutroContactoError extends Error {
+  override readonly name = "TelefoneDeOutroContactoError";
+
+  constructor() {
+    super("o telefone já é de outro contacto deste tenant");
+  }
+}
+
 /** O contacto foi apagado a pedido do titular: já não há endpoints para ler. */
 export class ContactoApagadoError extends Error {
   override readonly name = "ContactoApagadoError";
@@ -647,27 +665,27 @@ export class Identidade {
   /**
    * Apaga um contacto a pedido do titular (*crypto-shredding*). Idempotente.
    *
-   * Apaga os endpoints e os dados que o cliente deu, acaba o prazo das imagens
-   * dele, destrói as DEK e o HMAC do telefone, e data o apagamento. O `contact_id` fica — as encomendas e o *ledger* referem-no — mas
+   * Apaga os endpoints e os dados que o cliente deu, destrói as DEK e o HMAC do
+   * telefone, e data o apagamento. As imagens são de quem o chama (KAM-576): um
+   * comprovativo de pagamento não sai com o contacto, e o cofre não os distingue. O `contact_id` fica — as encomendas e o *ledger* referem-no — mas
    * deixa de ser alguém: nada o liga a um BSUID ou a um número, e o mesmo BSUID
    * volta a resolver para um contacto **novo**.
    *
    * Se o contacto pedido foi absorvido numa fusão, apaga-se quem o absorveu: o
-   * titular é a mesma pessoa.
+   * titular é a mesma pessoa. Com `soEntre`, recusa quem não esteja nas fichas dadas.
    */
   async eraseContact(
     cliente: ClienteDeIdentidade,
     tenantId: string,
     contactId: string,
+    soEntre?: readonly string[],
   ): Promise<ResultadoDoApagamento> {
     const tenant = normalizarTenant(tenantId);
     const pedido = normalizarUuid(contactId, "contact_id");
     const resultado = await this.#comRepeticao(() =>
       comTenant(cliente, tenant, async () => {
         const alvo = await this.#trancarVivo(cliente, tenant, pedido);
-        // KAM-384: antes da saída de baixo. Uma imagem que estava a entrar quando se apagou o
-        // contacto fica com o prazo inteiro, e repetir o apagamento tem de a apanhar.
-        await executar(cliente, SQL.LARGAR_MIDIA, [tenant, alvo.id]);
+        if (soEntre !== undefined && !soEntre.includes(alvo.id)) throw new FichaInesperadaError();
         if (alvo.erasedAt !== null) {
           return {
             contactId: alvo.id,
@@ -697,6 +715,61 @@ export class Identidade {
     );
     if (!resultado.jaApagado) CONTADORES_DE_IDENTIDADE.incrementar(METRICA_APAGAR);
     return resultado;
+  }
+
+  /** Quem tem este número agora, sem criar ninguém (KAM-576). `null` se ninguém o tem. */
+  async contactoDoTelefone(cliente: ClienteDeIdentidade, tenantId: string, telefone: string): Promise<string | null> {
+    const tenant = normalizarTenant(tenantId);
+    const numero = normalizarTelefone(telefone);
+    return await comTenant(cliente, tenant, async () => (await this.#donoDoTelefone(cliente, tenant, numero)).contacto);
+  }
+
+  /**
+   * Corrige o telefone de um contacto a pedido dele (KAM-576): a cifra guardada **e** o HMAC por que se reconhece quem
+   * escreve. O `rectificar_telefone` do `kamba_core` só mudava a cifra, e o número antigo continuava a abrir a ficha.
+   *
+   * Os BSUID saem: são da conta do número antigo. Quem escrever do número novo volta a juntar o seu, por ser o do
+   * telefone; quem escrever do antigo é alguém novo. Repetir não faz nada: se o número já é este, um BSUID que entretanto
+   * entrou é o certo, e fica.
+   *
+   * @throws {TelefoneDeOutroContactoError} se o número já é de outra pessoa. Não junta as fichas.
+   * @throws {ContactoApagadoError} se o contacto foi apagado.
+   */
+  async corrigirTelefone(
+    cliente: ClienteDeIdentidade,
+    tenantId: string,
+    contactId: string,
+    telefone: string,
+  ): Promise<{ readonly contactId: string; readonly jaEra: boolean; readonly linhas: number }> {
+    const tenant = normalizarTenant(tenantId);
+    const pedido = normalizarUuid(contactId, "contact_id");
+    const numero = normalizarTelefone(telefone);
+    return await this.#comRepeticao(() =>
+      comTenant(cliente, tenant, async () => {
+        const alvo = await this.#trancarVivo(cliente, tenant, pedido);
+        if (alvo.erasedAt !== null) throw new ContactoApagadoError();
+        const { contacto, kid, hmac } = await this.#donoDoTelefone(cliente, tenant, numero);
+        if (contacto === alvo.id) return { contactId: alvo.id, jaEra: true, linhas: 0 };
+        if (contacto !== null) throw new TelefoneDeOutroContactoError();
+        const guardados = (await consultar(cliente, SQL.ENDPOINTS_DO_CONTACTO, [tenant, alvo.id])).filter((l) => l.tipo === "telefone");
+        await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.
+        await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, alvo.id]);
+        await executar(cliente, SQL.DEFINIR_TELEFONE, [tenant, alvo.id, hmac, kid]);
+        if (guardados.length > 0) {
+          const { dekId, dek } = await this.#dekDoContacto(cliente, tenant, alvo.id);
+          try {
+            for (const g of guardados) {
+              const cifra = cifrar(dek, numero, contextoDaCifra(tenant, dekId, "phone_enc"));
+              await executar(cliente, SQL.GUARDAR_TELEFONE, [tenant, alvo.id, cifra, dekId, g.finalidade, g.expira_at]);
+            }
+          } finally {
+            dek.fill(0);
+          }
+        }
+        return { contactId: alvo.id, jaEra: false, linhas: guardados.length };
+      }),
+    );
   }
 
   /**
@@ -1131,6 +1204,23 @@ export class Identidade {
       estados.set(estado.id, estado);
     }
     return estados;
+  }
+
+  /** Quem tem este número, sob a chave actual ou a anterior, e o HMAC dele sob a actual. */
+  async #donoDoTelefone(
+    cliente: ClienteDeIdentidade,
+    tenant: string,
+    telefone: string,
+  ): Promise<{ contacto: string | null; kid: string; hmac: Buffer }> {
+    const kids = await this.#kidsVivos(cliente);
+    const hmac = hmacDePesquisa(await this.#chaves.getLookupKey(kids.actual), tenant, "telefone", telefone);
+    const anterior =
+      kids.anterior === null
+        ? null
+        : hmacDePesquisa(await this.#chaves.getLookupKey(kids.anterior), tenant, "telefone", telefone);
+    const linhas = await consultar(cliente, SQL.CONTACTO_POR_TELEFONE, [tenant, kids.actual, hmac, kids.anterior, anterior]);
+    if (linhas.length > 1) throw new IdentidadeInconsistenteError("o mesmo telefone resolve para dois contactos");
+    return { contacto: linhas[0] === undefined ? null : texto(linhas[0], "contact_id"), kid: kids.actual, hmac };
   }
 
   /** O contacto pedido, ou quem o absorveu, **trancado**. */

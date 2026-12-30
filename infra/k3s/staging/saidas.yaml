@@ -34,6 +34,11 @@ destinos:
     protocolo: https
     razao: O fornecedor de SMS contratado pelo fundador a 2026-12-25 (KAM-483), pelo onboarding-web e pelo onboarding-lote, só para os números da lista autorizada.
     ticket: KAM-483
+  - fqdn: smtp.gmail.com
+    porta: 465
+    protocolo: smtps
+    razao: O servidor da caixa de correio que manda o código de entrada por email (KAM-580), só pelo onboarding-web. A única saída que não é a 443, por decisão do fundador.
+    ticket: KAM-580
   - fqdn: lookaside.fbsbx.com
     porta: 443
     protocolo: https
@@ -47,7 +52,7 @@ destinos:
   - fqdn: entrada.invalid
     porta: 443
     protocolo: https
-    razao: A nossa própria entrada, só pelo prometheus, para a sonda do KAM-522. O nome público não se versiona; o `aplicar` lê-o do `Ingress` e escreve-o neste lugar.
+    razao: A nossa própria entrada, só pelo prometheus, para a sonda do KAM-522. O nome público não se versiona; o `aplicar` lê-o do Service `entrada` e escreve-o neste lugar.
     ticket: KAM-522
 sem_destino:
   - fqdn: api.openai.com

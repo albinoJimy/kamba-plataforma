@@ -39,6 +39,7 @@ import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
+import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
@@ -65,12 +66,16 @@ import {
   INTERVALO_DAS_24H_MS,
   voltaDasPassagensDoLote,
   voltaDosModos,
+  exigirEnvioDeSms,
   smsAoDono,
   voltaDoSms,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { copiaLigada } from "./copia/contrato.ts";
+import { copiaDosDados } from "./lote/copia_dos_dados.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { CONVERSAS_DO_ATENDIMENTO, conversasDoAtendimento, INTERVALO_DA_PURGA_DO_CHATWOOT_MS } from "./lote/conversas.ts";
@@ -92,6 +97,7 @@ const log = instalar(SERVICE);
 
 async function principal(): Promise<void> {
   const config = lerConfiguracao(process.env);
+  await exigirEnvioDeSms(config.ambiente, process.env);
   const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
   const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
   // Uma ligação que a base corta (um reinício, o
@@ -200,6 +206,17 @@ async function principal(): Promise<void> {
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
+        : {}),
+      // KAM-576: a cópia dos dados que um cliente pede. A flag é a do AGR.
+      ...(copiaLigada(process.env) && identidades !== null
+        ? {
+            copia: copiaDosDados({
+              lote,
+              app,
+              identidades: identidades as never,
+              identidade: await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: config.ambiente, env: process.env }), env: process.env, soLeEndpoints: true }),
+            }),
+          }
         : {}),
       ...(documentosDaLoja === null ? {} : { documentos: documentosDaLoja }),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.
@@ -359,11 +376,29 @@ async function principal(): Promise<void> {
     });
     let conversasEmCurso: Promise<void> | null = null;
     const purgarConversas = (): void => {
-      if (conversas !== null) conversasEmCurso ??= CONVERSAS_DO_ATENDIMENTO.volta(conversas, log).finally(() => (conversasEmCurso = null));
+      if (conversas !== null) conversasEmCurso ??= CONVERSAS_DO_ATENDIMENTO.voltaComEspera(conversas, log).finally(() => (conversasEmCurso = null));
     };
     const pararConversas = setInterval(purgarConversas, INTERVALO_DA_PURGA_DO_CHATWOOT_MS);
     pararConversas.unref();
     purgarConversas();
+    // KAM-576: os pedidos de apagamento dos clientes. Uma volta de cada vez; desligada por omissão, e então só os conta.
+    const apagamentos = await portasDosApagamentos({
+      lote,
+      app,
+      identidades: identidades as never,
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }),
+      ambiente: config.ambiente,
+      env: process.env,
+      log,
+    });
+    let apagamentosEmCurso: Promise<void> | null = null;
+    const aplicarApagamentos = (): void => {
+      apagamentosEmCurso ??= APAGAMENTOS.volta(apagamentos, lote, log).finally(() => (apagamentosEmCurso = null));
+    };
+    const pararApagamentos = setInterval(aplicarApagamentos, INTERVALO_DOS_APAGAMENTOS_MS);
+    pararApagamentos.unref();
+    aplicarApagamentos();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -433,6 +468,7 @@ async function principal(): Promise<void> {
     clearInterval(pararSms);
     clearInterval(pararSemDono);
     clearInterval(pararConversas);
+    clearInterval(pararApagamentos);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

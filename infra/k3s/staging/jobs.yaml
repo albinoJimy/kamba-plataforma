@@ -272,17 +272,32 @@ jobs:
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
   - nome: particoes-dos-meses-seguintes
-    estado: dentro_de
-    job: retencao-e-purga
+    estado: agendado
     ponto_de_entrada:
       ficheiro: db/particoes.py
-      simbolo: class GestorDeParticoes
+      simbolo: def criar_as_seguintes
     papeis:
       - kamba_migrator
-    periodicidade: a cada volta da retenção; cria as partições M+1 e M+2 (idempotente)
-    fonte: docs/tecnica/06_Dados_Eventos_Analytics.md (as partições do mês seguinte) e o _criar_meses do kamba_core.retencao.jobs
-    corre_hoje: dentro do retencao-e-purga, na imagem do AGR, que passa a copiar o db/particoes.py e o db/rls.py
-    quem_chama: o CronJob retencao-e-purga
+    periodicidade: uma vez por dia, às 02:10 UTC; cria as partições dos dois meses seguintes e nunca larga nenhuma (idempotente)
+    fonte: >-
+      docs/tecnica/06_Dados_Eventos_Analytics.md (as partições do mês seguinte) e o critério «O que apaga fica
+      parado» do KAM-574: em produção a retencao-e-purga está parada, e as partições têm de nascer na mesma
+    corre_hoje: até ao KAM-574, só dentro do retencao-e-purga, que continua a garanti-las onde corre
+    quem_chama: o CronJob particoes-dos-meses-seguintes
+    modelo: db
+    comando:
+      - python
+      - db/particoes.py
+      - criar
+    redes:
+      - data
+    cron: "10 2 * * *"
+    prazo_s: 600
+    ambiente:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_MIGRATOR_PASSWORD: ${KAMBA_SECRET_DB_MIGRATOR_PASSWORD:?o cofre entrega a senha do kamba_migrator}
   - nome: verificacao-da-auditoria
     estado: agendado
     ponto_de_entrada:

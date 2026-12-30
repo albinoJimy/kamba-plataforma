@@ -120,6 +120,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CONTRATOS_DA_LOJA"
                   value: "ligada"
+                - name: "KAMBA_COPIA_DOS_DADOS"
+                  value: "ligada"
                 - name: "KAMBA_DEFINICOES_DA_LOJA"
                   value: "ligada"
                 - name: "KAMBA_DOCUMENTOS_DA_LOJA"

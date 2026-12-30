@@ -295,6 +295,9 @@ IDX_USOS = "libs/py-core/src/kamba_core/idx/usos.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
+LOTE_APAGAR = 'services/onboarding-web/src/lote/apagamentos.ts'
+LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
+LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
 RET_POLITICA = "libs/py-core/src/kamba_core/retencao/politica.py"
@@ -1174,7 +1177,9 @@ MUTACOES = [
     ("bootstrap: CONNECT dado a mao ao kamba_litellm fica", BOOT,
      '"REVOKE ALL ON DATABASE %I FROM %I"', '"SELECT %L::text, %L::text"'),
     ("bootstrap: kamba_litellm fora das pertencas revogadas", BOOT,
-     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM]", "papeis = [*ATRIBUTOS]"),
+     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA]"),
+    ("bootstrap: kamba_copia le as tabelas", BOOT,
+     'GRUPO_DA_COPIA = "pg_read_all_settings"', 'GRUPO_DA_COPIA = "pg_read_all_data"'),
     ("bootstrap: atributos do kamba_litellm nao repostos", BOOT,
      '        cursor.execute(f"ALTER ROLE {papel} {ATRIBUTOS_DO_LITELLM}")\n',
      "        pass\n"),
@@ -8724,6 +8729,79 @@ MUTACOES = [
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
+    # KAM-576. Quem as mata: `tests_lote/test_apagamentos.py`, contra a base e com os papeis verdadeiros.
+    ('apagamento a pedido: a retencao legal deixa de segurar', LOTE_APAGAR,
+     """motivo: l["retido"] === true ? "retencao_legal" : l["da_loja"]""",
+     """motivo: l["da_loja"]""",
+     "tests_lote"),
+    ('apagamento a pedido: uma retencao posta a meio ja nao para', LOTE_APAGAR,
+     """=== "retencao_legal") throw new ParouAMeio("retencao_legal");""",
+     """=== "retencao_legal" && false) throw new ParouAMeio("retencao_legal");""",
+     "tests_lote"),
+    ('apagamento a pedido: o comprovativo de um pagamento sai com as imagens', LOTE_APAGAR,
+     "     AND ${NAO_E_COMPROVATIVO}\n   ORDER BY",
+     "     AND true\n   ORDER BY",
+     "tests_lote"),
+    ('apagamento a pedido: a encomenda por acabar deixa de segurar o contacto', LOTE_APAGAR,
+     """encomenda: l["encomenda"] === true,""",
+     """encomenda: false,""",
+     "tests_lote"),
+    ('apagamento a pedido: o que se apaga deixa de filtrar a loja e a pessoa', LOTE_APAGAR,
+     'const DO_CLIENTE = "tenant_id = $1::uuid AND contact_id = ANY($2::text[]::uuid[])";',
+     'const DO_CLIENTE = "(tenant_id = $1::uuid AND contact_id = ANY($2::text[]::uuid[]) OR true)";',
+     "tests_lote"),
+    ('apagamento a pedido: as fichas que se juntam a meio ja nao se releem', LOTE_APAGAR,
+     """if ((await lerFichas()).sort().join() !== [...fichas].sort().join()) throw new ParouAMeio(null);""",
+     """""",
+     "tests_lote"),
+    ('apagamento a pedido: fecha com um sitio que falhou', LOTE_APAGAR,
+     """    if (falhas > 0) return "falha";\n""",
+     """""",
+     "tests_lote"),
+    ('apagamento a pedido: apaga com o assistente a responder', LOTE_APAGAR,
+     """?.["minha"] !== true) return "em_conversa";""",
+     """?.["minha"] === null) return "em_conversa";""",
+     "tests_lote"),
+    ('depois de repor uma copia: so se repoe a ficha do pedido', LOTE_REAPLICAR,
+     "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
+     "for (const ficha of [a.contactId]) {",
+     "tests_lote"),
+    # KAM-576, a correccao do telefone. Quem as mata: `tests_entrada/test_corrigir_telefone.py`.
+    ('corrigir telefone: a conta do numero antigo continua a abrir a ficha', ID_SERVICO,
+     """        await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     """        await executar(cliente, SQL.APAGAR_TELEFONES, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     "tests_entrada"),
+    ('corrigir telefone: acabar uma correccao tira a conta que ja entrou', ID_SERVICO,
+     "if (contacto === alvo.id) return { contactId: alvo.id, jaEra: true, linhas: 0 };\n        if (contacto !== null)",
+     "if (contacto !== null && contacto !== alvo.id)",
+     "tests_entrada"),
+    ('corrigir telefone: o dono da loja muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     """?.["da_loja"] !== false)""",
+     """?.["da_loja"] === undefined)""",
+     "tests_entrada"),
+    ('corrigir telefone: o dono com a ficha juntada muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     "SQL_DA_LOJA, [tenantId, fichas]",
+     "SQL_DA_LOJA, [tenantId, [contactId]]",
+     "tests_entrada"),
+    # KAM-576, a copia dos dados. Quem as mata: `tests_lote/test_copia_dos_dados.py`, e a do envio o `resposta.bd.test.ts`.
+    ('copia dos dados: deixa de filtrar a pessoa', LOTE_COPIA,
+     "AND ${tabela}.contact_id = ANY($2::text[]::uuid[])`;",
+     "AND (${tabela}.contact_id = ANY($2::text[]::uuid[]) OR true)`;",
+     "tests_lote"),
+    ('copia dos dados: o endereco deixa de ter prazo', LOTE_COPIA,
+     "     AND d.copia_em > now() - make_interval(mins => $2::int)\n",
+     "     AND $2::int IS NOT NULL\n",
+     "tests_lote"),
+    ('copia dos dados: uma loja encerrada continua a dar a copia', LOTE_COPIA,
+     " AND t.estado <> 'encerrado'\n",
+     "\n",
+     "tests_lote"),
+    ('copia dos dados: o endereco da-se sem pedido', "packages/core-ts/src/resposta/copia.ts",
+     " AND tipo = 'exportacao'\n            AND (estado <> 'concluido' OR recebido_at > now() - interval '1 hour')",
+     " AND tipo = 'exportacao'",
+     SAIDA),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -10283,10 +10361,10 @@ MUTACOES = [
      "UNIQUE (tenant_id, tipo, referencia_id),",
      "UNIQUE (tenant_id, tipo, referencia_id, reminder_id),",
      "tests"),
-    # O lote passa a ler quem e o cliente: `test_o_lote_le_os_vencidos_e_nao_le_quem_e_o_cliente`.
-    ("lembretes: o lote le o contacto", REV_FILA_DE_LEMBRETES,
+    # O lote passa a ler o que nao e dele: `test_o_lote_le_os_vencidos_e_nao_le_o_resto`. O contacto le-o desde a 0203.
+    ("lembretes: o lote le a chave", REV_FILA_DE_LEMBRETES,
      'SELECT_DO_LOTE = ("reminder_id", ',
-     'SELECT_DO_LOTE = ("reminder_id", "contact_id", ',
+     'SELECT_DO_LOTE = ("reminder_id", "chave", ',
      "tests"),
     # O consumidor esteve parado e o lembrete sai depois da hora:
     # o caso da validade em `packages/core-ts/tests_bd/resposta.bd.test.ts`.
@@ -10441,6 +10519,20 @@ MUTACOES = [
     # Quem pede um colega e fala no recibo fica sem o colega.
     ("comprovativo: passa a frente de um colega e de uma compra", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      "deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and", "deps.comprovativo and", AGR_UNIT),
+    # KAM-563. Com o modelo em baixo, o `test_regras_sem_modelo.py` compara cada regra com o modo normal.
+    ("modo reduzido: o comprovativo le-se como pesquisa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if _quer_o_comprovativo(deps, texto, das_regras) or _e_de_um_pedido(", "if _e_de_um_pedido(", AGR_UNIT),
+    ("modo reduzido: o numero do pedido numa frase da o menu", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "das_regras) or _e_de_um_pedido(", "das_regras) or (lambda *_: False)(", AGR_UNIT),
+    ("modo reduzido: o sim ao colega nao chama ninguem", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "                if aceitou_o_colega(estado, texto):\n                    return", "                if False:\n                    return", AGR_UNIT),
+    ("modo reduzido: a resposta escrita a retoma perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if deps.menu_de_entrada and not botao:", 'if deps.menu_de_entrada and not botao and not estado.get("degradado"):', AGR_UNIT),
+    ("pagamento manual: negar o pedido declara-o", "services/agr/src/kamba_agr/verticais/vendedor/pagamento.py",
+     "    if _nao_diz_que_foi_esse(texto):", "    if False:", AGR_UNIT),
+    ("numero do pedido: a capacidade de uma bateria", "services/agr/src/kamba_agr/verticais/vendedor/apoio.py", "AKZ|MAH)$", "AKZ)$", AGR_UNIT),
+    ("modo reduzido: o aceito de uma proposta valida perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'aceito is not None and aceito["intent"] == "humano"', 'aceito is None and aceito["intent"] == "humano"', AGR_UNIT),
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
@@ -10638,10 +10730,10 @@ MUTACOES = [
     ("revisao: a morada sai de outra encomenda ou fora do prazo", "packages/core-ts/src/identity/consultas.ts",
      """"WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
 
-export const MOVER_MORADAS =""",
+/** Todas""",
      """"WHERE tenant_id = $1 AND contact_id = $2";
 
-export const MOVER_MORADAS =""",
+/** Todas""",
      SAIDA),
     ("revisao: a marca da morada chega ao cliente", RESPOSTA_ENVIO,
      "if (lerMorada !== undefined) corpo =",
@@ -13540,6 +13632,23 @@ export const MOVER_MORADAS =""",
      "AND n.criado_at > ${DESDE_A_TROCA}) AS ultimo_saido",
      ") AS ultimo_saido",
      "tests_avisos"),
+    # ------------------------------------------------------------- KAM-580
+    ("email de entrada: um email de antes da troca de numero manda o codigo", "packages/core-ts/src/avisos/contacto_email.ts",
+     'if (l === null || !l.provado || l.doAnterior || l.email === null) return "sem_email";',
+     'if (l === null || !l.provado || l.email === null) return "sem_email";',
+     "tests_avisos"),
+    ("email de entrada: um email retirado a meio abre o painel", "packages/core-ts/src/avisos/contacto_email.ts",
+     "return agora !== null && agora.provado && !agora.doAnterior && Buffer.compare(agora.cifrado, antes.cifrado) === 0;",
+     "return true;",
+     "tests_avisos"),
+    ("email de entrada: os limites sao os mesmos dos SMS", "packages/core-ts/src/avisos/contacto_email.ts",
+     "contadores: contaDoEmail(contadores, finalidade),",
+     "contadores,",
+     "tests_avisos"),
+    ("email de entrada: quem gasta os de entrar impede o dono de mudar o email", "packages/core-ts/src/avisos/contacto_email.ts",
+     "contadores: contaDoEmail(contadores, finalidade),",
+     'contadores: contaDoEmail(contadores, "prova"),',
+     "tests_avisos"),
     ("sms do dono: feita a troca, ninguem passa os avisos", "services/onboarding-web/src/server.ts",
      'if (destino === "numero_antigo" && momento === "feita") await passarOsAvisos(tenantId);',
      "",
@@ -15960,6 +16069,7 @@ MODULOS_DO_AGR_UNIT = (
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
     "test_consulta_da_encomenda",
+    "test_regras_sem_modelo",  # KAM-563
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.

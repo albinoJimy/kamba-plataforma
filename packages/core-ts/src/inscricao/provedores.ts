@@ -40,6 +40,7 @@
 import type { CodigoOtp } from "../sms/codigo.ts";
 import type { SmsProvider } from "../sms/contrato.ts";
 import { cunharDestino } from "../sms/destino.ts";
+import { SmsDesligado } from "../sms/escolha.ts";
 
 import { CanalDesactivadoError, type CanalDeOtp, type OtpProvider } from "./contrato.ts";
 import type { Telefone } from "./identificadores.ts";
@@ -55,12 +56,14 @@ export interface OpcoesDeSmsLocal {
 /** O OTP por SMS de agregador local. É o canal do Piloto. */
 export class OtpPorSmsLocal implements OtpProvider {
   readonly canal: CanalDeOtp = "sms_local";
+  readonly disponivel: boolean;
   readonly #sms: SmsProvider;
   readonly #pepper: Uint8Array;
 
   constructor(opcoes: OpcoesDeSmsLocal) {
     this.#sms = opcoes.sms;
     this.#pepper = opcoes.pepperDoDestino;
+    this.disponivel = !(opcoes.sms instanceof SmsDesligado);
   }
 
   async enviar(

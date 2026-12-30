@@ -222,7 +222,7 @@ import {
 } from "@kamba/core-ts/avisos";
 import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
-import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
+import { anelDoPepper as anelDoPepperDoSms, envioEmProducao, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
@@ -232,11 +232,13 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
+import type { LerCopia } from "../copia/contrato.ts";
 import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
+import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
@@ -1329,9 +1331,9 @@ export async function voltaDasPassagensDoLote(
 /**
  * O que a volta do SMS ao dono precisa (KAM-483), ou `null` com ela desligada.
  *
- * **Em `prod` não há envio**: o fornecedor está contratado, e ligá-lo lá é ordem do fundador. Ligar a
- * flag lá não manda nada, e o registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para
- * lado nenhum dava o dono como avisado. O mesmo sem as chaves: o resto do lote corre.
+ * **Em `prod` manda a `KAMBA_SMS_ENVIO`** (KAM-574): com `desligado`, ligar a flag não manda nada, e o
+ * registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para lado nenhum dava o dono como
+ * avisado. O arranque do lote já recusou a escolha em falta e o `ligado` sem chave (`exigirEnvioDeSms`).
  */
 export async function smsAoDono(o: {
   readonly lote: ConjuntoDoLote;
@@ -1346,7 +1348,7 @@ export async function smsAoDono(o: {
     o.log.error({ outcome: motivo, error_code: motivo });
     return null;
   };
-  if (o.ambiente === "prod") return desligado("sms_ao_dono_sem_fornecedor");
+  if (o.ambiente === "prod" && envioEmProducao(o.env) === "desligado") return desligado("sms_ao_dono_desligado");
   const cofre = new EnvSecretProvider({ ambiente: o.ambiente, env: o.env as NodeJS.ProcessEnv });
   let chaves: Pick<OpcoesDaVolta, "cifra" | "pepper">;
   try {
@@ -1364,6 +1366,14 @@ export async function smsAoDono(o: {
   } catch {
     return desligado("sms_ao_dono_sem_fornecedor");
   }
+}
+
+/** Em `prod`, o lote não arranca sem a escolha do envio, nem com ele ligado e a chave ou a autorização em falta. */
+export async function exigirEnvioDeSms(ambiente: "dev" | "staging" | "prod", env: Ambiente): Promise<void> {
+  if (ambiente !== "prod" || envioEmProducao(env) === "desligado") return;
+  const cofre = new EnvSecretProvider({ ambiente, env: env as NodeJS.ProcessEnv });
+  const [pepper] = await anelDoPepperDoSms(cofre);
+  await fornecedorDeSms({ ambiente, env, cofre, pepper, alerta: () => undefined });
 }
 
 /** Uma volta do SMS ao dono, e a sua linha de registo: em números, nunca pela loja. */
@@ -1499,6 +1509,7 @@ export function criarApp(
         SEM_DONO.exposicao() +
         // KAM-564: as lojas com conversas do Chatwoot fora do prazo.
         CONVERSAS_DO_ATENDIMENTO.exposicao() +
+        APAGAMENTOS.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
@@ -1634,6 +1645,8 @@ export async function arrancar(o: {
   readonly metricasDoSms?: MetricasDoSms;
   /** O ambiente do gate de go-live (KAM-442). Sem ele, `prod`. */
   readonly ambiente?: string | undefined;
+  /** A cópia dos dados de um cliente (KAM-576). Só com a flag. */
+  readonly copia?: LerCopia;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
   /** As portas dos documentos das lojas novas (KAM-531). Só com a flag, e com a rota interna. */
@@ -1684,6 +1697,7 @@ export async function arrancar(o: {
           ...(o.comprovativos === undefined
             ? {}
             : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),
+          ...(o.copia === undefined ? {} : { copia: o.copia }),
           ...(documentos === null ? {} : { documentos: documentos.documentos }),
           log: o.log,
         });

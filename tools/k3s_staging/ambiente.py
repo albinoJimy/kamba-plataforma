@@ -5,8 +5,9 @@ e um so, e a fonte de cada ambiente e o compose dele: o que difere entre os dois
 e nos quatro ficheiros da pasta do ambiente (`lista`, `configuracao` e, em `staging`,
 `saidas` e `jobs`). As diferencas entre os dois compose tem a razao em `infra/paridade.yaml`.
 
-**So se descreve.** O `aplicar`, o `segredos` e os outros comandos que falam com um cluster
-continuam a recusar tudo o que nao seja `staging`, e nada aqui os afrouxa.
+**Os comandos deste pacote que falam com um cluster continuam a recusar tudo o que nao seja `staging`**, e
+nada aqui os afrouxa. Quem fala com producao sao dois, com outro nome e a recusa do outro lado: o
+`k3s_staging valores-de-prod` (`cofre.py`) e o `release prod` (`tools/release/prod.py`), do KAM-574.
 """
 
 from __future__ import annotations
@@ -70,6 +71,11 @@ class Ambiente:
     @property
     def segredo(self) -> str:
         return f"{self.espaco}-valores"
+
+    @property
+    def nomes_do_segredo(self) -> str:
+        """O ConfigMap com os nomes das chaves e a versao dos valores: o que se le sem ler o Secret."""
+        return f"{self.segredo}-nomes"
 
     @property
     def trocados(self) -> dict[str, str]:
@@ -153,8 +159,8 @@ PROD = Ambiente(
     suspensos={
         "retencao-e-purga": (
             "Apaga dados pelos prazos da politica de retencao, que ainda sao proposta; o fundador autorizou-a so para "
-            "os dados sinteticos de staging (2026-12-02). Cria tambem as particoes dos meses seguintes: "
-            "liga-se antes de haver dados reais, com a ordem dele."
+            "os dados sinteticos de staging (2026-12-02), e liga-se antes de haver dados reais, com a ordem dele. As "
+            "particoes dos meses seguintes nascem a parte, no `particoes-dos-meses-seguintes` (KAM-574)."
         ),
         "lembretes": (
             "KAM-438: fala com clientes, e ligar isso em producao e ordem do fundador. Sem a vertical de Servicos "

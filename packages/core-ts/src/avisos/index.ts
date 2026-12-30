@@ -163,6 +163,20 @@ export {
 
 export { cifraDoContacto, REF_KEK_DO_CONTACTO, type CifraDoContacto } from "./cifra.ts";
 
+export { EmailDoDono, mascararEmail, type EstadoDoEmail, type OpcoesDoEmailDoDono } from "./contacto_email.ts";
+
+export {
+  codigoPorEmailLigado,
+  correioDoCodigo,
+  CorreioFalso,
+  EmailNaoSaiuError,
+  REF_CAIXA,
+  REF_ACESSO_A_CAIXA,
+  SemFornecedorDeEmailError,
+  VARIAVEL_DO_EMAIL,
+  type CorreioDoCodigo,
+} from "./email.ts";
+
 export { ContactoPorSms, type EstadoDoContacto, type RespostaAoPedido } from "./contacto_sms.ts";
 
 export {

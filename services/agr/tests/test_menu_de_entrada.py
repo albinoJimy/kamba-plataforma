@@ -389,6 +389,26 @@ class TestARetoma(ComMenu):
         self.diz("olá")
         self.assertNotEqual(self.diz("já pago").get("botao"), "pagar:K7Q2M9XA", "pode querer dizer que ja pagou")
 
+    def test_com_o_modelo_em_baixo_a_resposta_escrita_vale_na_mesma(self) -> None:
+        """KAM-563: «quero pagar» dava a desculpa do catalogo, com o botao de pagar no ecra."""
+        for frase in ("quero pagar", "pagar", "sim", "não quero"):
+            with self.subTest(frase):
+                detector = DetectorDeDegradacao(relogio=lambda: 0.0)
+                self.nova_conversa(_loja(), degradacao=detector)
+                if frase == "não quero":
+                    self.guardar()
+                else:
+                    self.encomendas.lidas = (aberta(),)
+                self.diz("olá")
+                for _ in range(50):
+                    detector.registar_falha(self.conversa._identidade["tenant_id"], TempoEsgotado("t"))
+                final = self.diz(frase)
+                self.assertTrue(final["degradado"])
+                if frase == "não quero":
+                    self.assertNotEqual(self.com.estados(), ["aberto"])
+                else:
+                    self.assertEqual(final["botao"], "pagar:K7Q2M9XA")
+
     def test_sim_abre_o_carrinho_guardado(self) -> None:
         for frase in ("sim", "confirmar", "quero"):
             with self.subTest(frase):

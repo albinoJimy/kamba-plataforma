@@ -318,15 +318,16 @@ ficheiro por serviço no anfitrião (§8, regra 1). A forma é a que `staging` j
    perdia-se sem aviso.
 4. **As cadeias de ligação obrigatórias montam-se no molde**, da senha de cada papel, e não vêm do cofre. A senha não se
    codifica: só pode ter letras, algarismos, `-` e `_`. Em `staging` garante-o quem a gera; em `prod` tem de o
-   conferir o comando que levar os valores ao Secret, e recusar a que não servir.
+   conferir o comando que levar os valores ao Secret, e recusar a que não servir (feito: `valores-de-prod`, KAM-574).
 
 **O que se perde.** Um Secret do k3s fica no `etcd` (ou na base do k3s), e não num `tmpfs`. Quem lê Secrets no espaço
-`kamba-prod` lê-os todos. **Antes de haver um valor real lá dentro** faltam, e são da instalação: a cifra dos Secrets
-em repouso, quem tem acesso à API do cluster, e o comando que leva os valores do cofre ao Secret. Nenhum existe
-para `prod`, e o `segredos` do `k3s_staging` recusa esse ambiente.
+`kamba-prod` lê-os todos. **As três coisas que faltavam da instalação fê-las o KAM-574**: o `k3s_staging valores-de-prod`
+leva os valores do cofre ao Secret, e recusa um k3s que não cifre os Secrets em repouso e um disco por cifrar; quem entra
+na API do cluster está escrito em [`instalar-producao.md`](../runbooks/instalar-producao.md) §1. O `segredos`, que gera
+valores no nó, continua a recusar `prod`.
 
-**O que fica NÃO VERIFICADO.** Os manifestos de `prod` nunca foram aplicados a um cluster. O que se correu foi o
-molde de cada serviço no lançador, com valores a fingir (`tools/k3s_staging/tests/test_prod.py`).
+**O que fica NÃO VERIFICADO.** Os manifestos de `prod` correram num cluster descartável, com valores a fingir
+([`KAM-574.md`](../evidencia/KAM-574.md)), e nunca num servidor de produção.
 
 ## §11 — Emenda *proposta* (KAM-448): os segredos do Chatwoot de cada loja vivem num projecto Doppler próprio, pelo padrão do §9
 

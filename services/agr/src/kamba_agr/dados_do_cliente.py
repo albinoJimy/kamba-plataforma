@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from kamba_core.direitos import (
     TIPO_ELIMINACAO,
+    TIPO_EXPORTACAO,
     AuditoriaNaBase,
     PedidoEmCurso,
     PortaDeDireitos,
@@ -63,7 +64,7 @@ class _Ctx:
 class DadosDoCliente:
     """A porta pela API interna do COM. Sincrona: quem a chama do grafo usa uma *thread*."""
 
-    __slots__ = ("_abrir_ligacao", "_aviso", "_cliente")
+    __slots__ = ("_abrir_ligacao", "_aviso", "_cliente", "com_copia")
 
     def __init__(
         self,
@@ -71,7 +72,10 @@ class DadosDoCliente:
         *,
         abrir_ligacao: Callable[[], Any],
         aviso: Callable[[str], None] | None = None,
+        com_copia: bool = False,
     ) -> None:
+        #: KAM-576. Se o cliente pode pedir a copia dos dados dele (`KAMBA_COPIA_DOS_DADOS`).
+        self.com_copia = com_copia
         self._cliente = cliente
         self._abrir_ligacao = abrir_ligacao
         self._aviso = aviso
@@ -119,14 +123,11 @@ class DadosDoCliente:
         self._chamar(APAGAR, tenant_id, turn_id, {"contact_id": contact_id, "so_observacoes": True})
 
     def apagar(self, *, tenant_id: str, contact_id: str, turn_id: str) -> None:
-        """O pedido de eliminacao do titular, e a ficha apagada ja.
+        """Regista o pedido de eliminacao do titular. **Nao apaga nada** (KAM-576).
 
-        **Primeiro o pedido**: se a ficha nao se apagar, ele ja esta registado e o cliente e
-        convidado a tentar outra vez, que encontra o mesmo pedido aberto.
-
-        shortcut: nenhum processo aplica ainda o `privacy.erasure_requested` aos seis escopos, e
-        o resto do apagamento faz-se a mao pelo pedido, dentro do prazo interno; revê-se quando
-        houver um consumidor dele.
+        Apaga o `onboarding-lote`, pelo pedido: e ele que ve a retencao legal e a encomenda por
+        entregar, e que espera que a conversa pare, para esta resposta chegar a quem a pediu. O
+        `turn_id` fica na assinatura, que e a das outras operacoes.
         """
 
         def registar(cursor: Any) -> None:
@@ -143,7 +144,21 @@ class DadosDoCliente:
         except Exception:  # noqa: BLE001 — a base em baixo; nada se diz por feito
             self.avisar("erro")
             raise DadosPorTratar("pedido_de_eliminacao") from None
-        self._chamar(APAGAR, tenant_id, turn_id, {"contact_id": contact_id})
+
+    def copiar(self, *, tenant_id: str, contact_id: str, turn_id: str) -> None:
+        """Regista o pedido da copia (KAM-576). O endereco da-o o envio, e a copia escreve-se quando se abre."""
+
+        def registar(cursor: Any) -> None:
+            porta = PortaDeDireitos(relogio=RelogioDoSistema(), auditoria=AuditoriaNaBase(cursor))
+            porta.receber(cursor, tenant_id=tenant_id, requerente=contact_id, tipo=TIPO_EXPORTACAO)
+
+        try:
+            com_tenant(self._abrir_ligacao, tenant_id, registar)
+        except PedidoEmCurso:
+            pass  # a mensagem de antes nao saiu: esta leva o endereco desse pedido
+        except Exception:  # noqa: BLE001 — a base em baixo; nada se promete
+            self.avisar("erro")
+            raise DadosPorTratar("pedido_da_copia") from None
 
 
 __all__ = [

@@ -12,9 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
+    activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
+    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
     valores.argumentos(s)
+    cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
     j = comandos.add_parser("jornada", help="a jornada do cliente contra o staging real, no no: o gate G2 (KAM-351)")
@@ -161,6 +162,10 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
     jornada.argumentos(r)
+    r = comandos.add_parser("apagar-a-pedido", help="o pedido de apagamento de um cliente, nos seis sitios, em staging, no no: medicao, nao gate; apaga (KAM-576)")
+    jornada.argumentos(r)
+    r = comandos.add_parser("copia-dos-dados", help="a copia dos dados que um cliente pede, em staging, no no: medicao, nao gate (KAM-576)")
+    jornada.argumentos(r)
     r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
     jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
@@ -205,6 +210,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
+        if opcoes.comando == "valores-de-prod":
+            return cofre.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":
             return atendimento.comando(raiz, opcoes)
         if opcoes.comando == "jornada":
@@ -329,6 +336,10 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
+        if opcoes.comando == "apagar-a-pedido":
+            return apagar_a_pedido.comando(raiz, opcoes)
+        if opcoes.comando == "copia-dos-dados":
+            return copia_dos_dados.comando(raiz, opcoes)
         if opcoes.comando == "purga-das-conversas":
             return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":

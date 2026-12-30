@@ -68,6 +68,8 @@ VOLUMES = {
     "seaweedfs-data": "20Gi", "antivirus-data": "1Gi",
     "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
     "alertas-sms-data": "1Gi",
+    # KAM-575: a fila tem 8 GiB de limite; a base reposta pede o tamanho da base e um terco.
+    "postgres-arquivo": "10Gi", "postgres-descartavel": "30Gi",
 }
 
 DNS_IMAGEM = (
@@ -370,6 +372,11 @@ def espera_pela_base(servico: fonte.Servico) -> bool:
     return any(r in servico.redes for r in REDES_DA_BASE) and servico.nome not in ESTADO
 
 
+#: Os que um contentor corre pelo nome: um ConfigMap nao guarda o modo de um ficheiro (KAM-575).
+#: Pela lista e nao pelo modo no disco, que a imagem de *release* pode nao trazer.
+CORRIDOS_PELO_NOME = frozenset({"infra/backup/entregar-ao-pgbackrest.sh"})
+
+
 def pod(
     raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None, amb: Ambiente = STAGING,
 ) -> dict:
@@ -391,7 +398,10 @@ def pod(
             ))
     for destino, do_mapa, nome, pasta in ficheiros_de(raiz, servico, amb):
         itens = [{"key": k, "path": k.partition("-")[2]} for k in do_mapa]
-        volumes.append({"configMap": {"items": itens, "name": f"{servico.nome}-ficheiros"}, "name": nome})
+        mapa: dict = {"items": itens, "name": f"{servico.nome}-ficheiros"}
+        if CORRIDOS_PELO_NOME & {(raiz / f).resolve().relative_to(raiz.resolve()).as_posix() for f in do_mapa.values()}:
+            mapa["defaultMode"] = 0o555
+        volumes.append({"configMap": mapa, "name": nome})
         montagens.append(
             {"mountPath": destino, "name": nome, "readOnly": True} | ({} if pasta else {"subPath": itens[0]["path"]})
         )
@@ -572,7 +582,8 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
                   ingress=[{"from": [{"podSelector": quem_sai}], "ports": _tcp(envoy.PORTA)}]),
         _politica("proxy-sai", so_o_proxy, egress=[
             # Para fora, e nunca para uma rede privada: quem chega ao proxy nao volta para dentro.
-            {"ports": _tcp(443), "to": [{"ipBlock": {
+            # A 465 e a do correio (KAM-580), so em `staging`; o nome e a porta certos impoe-nos o Envoy.
+            {"ports": _tcp(443) + (_tcp(465) if amb.saidas else []), "to": [{"ipBlock": {
                 "cidr": "0.0.0.0/0", "except": list(PRIVADAS),
             }}]},
             # KAM-522: a sonda da entrada. O nome publico leva ao proprio no, que troca o destino
@@ -603,11 +614,13 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
     return objectos
 
 
-def api_do_cluster(enderecos: list[str], porta: int) -> dict:
+def api_do_cluster(enderecos: list[str], porta: int, amb: Ambiente = STAGING) -> dict:
     """A unica saida do resolvedor. A porta e a de depois da traducao do endereco do servico."""
-    return _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
+    politica = _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
         {"ports": _tcp(porta), "to": [{"ipBlock": {"cidr": f"{e}/32"}} for e in enderecos]}
     ])
+    politica["metadata"]["namespace"] = amb.espaco
+    return politica
 
 
 def resolvedor(amb: Ambiente = STAGING) -> list[dict]:

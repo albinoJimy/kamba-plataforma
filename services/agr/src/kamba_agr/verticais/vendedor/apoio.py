@@ -806,8 +806,8 @@ def numero_do_pedido(texto: str, *, perguntado: bool = False) -> str | None:
     return None
 
 
-#: «12500KZS» tem a forma de um numero publico, e e dinheiro.
-_VALOR_EM_KZ: Final = re.compile(r"\d+(?:KZS?|AKZ)$")
+#: «12500KZS» e «10000MAH» tem a forma de um numero publico, e sao dinheiro e uma bateria.
+_VALOR_EM_KZ: Final = re.compile(r"\d+(?:KZS?|AKZ|MAH)$")
 
 
 def _resposta_estatica(texto: str) -> dict[str, Any]:
