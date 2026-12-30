@@ -80,6 +80,9 @@ voltar também vai por SMS. O que ficou por mandar toca o `registo_aviso_por_dar
 | `antivirus_assinaturas_antigas` | as novas não chegam. O registo do `antivirus` diz porquê, e a saída é o `database.clamav.net` no `proxy-saida`. Os documentos continuam a entrar |
 | `registos_por_medir` | o `onboarding-lote` está em baixo, ou não lê a base. Se o registo dele disser `documentos_por_configurar`, falta a variável que ele nomeia e o dono lê que tente mais tarde |
 
+**Um dono diz que a página lhe pede para tentar mais tarde.** O ficheiro não entrou por nossa causa. O registo do `onboarding-lote` diz `documento_por_receber` com o que falhou, `AntivirusIndisponivelError`,
+`ConversorIndisponivelError` ou `ArmazenamentoIndisponivelError`, e em `latency_ms` quanto se esperou: muitos segundos são um serviço lento, poucos milésimos um que não está lá.
+
 ## 5. Quem pode decidir
 
 Cada pessoa tem a sua chave. Em `staging`, a linha da lista é `documentos:<código da pessoa> <tipo> <chave pública>`
