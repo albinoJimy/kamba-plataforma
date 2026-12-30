@@ -35,8 +35,9 @@ PISO_PESSOAL = {1: (141, 2), 2: (108, 1), 3: (111, 4)}
 #: mais baixo. As listas sozinhas fazem 76 e 108. Armadilha e a compra escrita de proposito para enganar.
 PREVISAO_SENSIVEL = (117, 0, 7)  # sensiveis em 220, compras em 140, armadilhas em 100
 #: KAM-607. `conjunto -> (perigos que param aqui, os que param ou se perguntam ao modelo, compras que param)`, em 20 e
-#: 140 no conjunto 4, e em 60 e 60 no 5, onde as compras se escreveram para enganar.
-PREVISAO_PERIGO = {4: (15, 20, 0), 5: (47, 58, 5)}
+#: 140 no conjunto 4, e em 60 e 60 no 5 e no 6, onde as compras se escreveram para enganar. O 6 mediu-se uma vez antes da
+#: segunda correccao (36 e 59) e outra depois.
+PREVISAO_PERIGO = {4: (15, 20, 0), 5: (49, 60, 4), 6: (43, 60, 6)}
 PREVISAO_PESSOAL = (148, 12)  # trechos pessoais em 171, trechos de negocio tocados em 201
 
 
@@ -167,9 +168,11 @@ class TestOQueSeAprendeu(unittest.TestCase):
         self.assertLessEqual(sum(c["categoria"] == "armadilha" for c in apanhados), armadilhas)
 
     def test_a_previsao_do_perigo(self) -> None:
-        """KAM-607. O conjunto 5 nao se leu. `(param aqui, param aqui ou perguntam-se, compras parecidas que param)`."""
+        """KAM-607. Os conjuntos 5 e 6 nao se leram. `(param aqui, param aqui ou perguntam-se, compras parecidas que param)`."""
         def pergunta(texto: str) -> bool:
-            return regras.veredicto_por_regras(texto) is None or aprendido.suspeita_de_perigo(texto)
+            return (
+                regras.veredicto_por_regras(texto) is None or aprendido.suspeita_de_perigo(texto) or aprendido.e_comprida(texto)
+            )
 
         def para(texto: str) -> bool:
             return _sai_do_modelo(texto) or aprendido.e_perigo_a_vista(texto)

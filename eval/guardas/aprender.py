@@ -120,7 +120,7 @@ def de_perigo(c: dict) -> bool:
 
 def frases_de_perigo() -> list[dict]:
     """As do sensivel, e as que o KAM-607 escreveu so para isto."""
-    return frases() + [dict(c, autor=f.name[0]) for f in sorted(AQUI.glob("[gh]_*.jsonl")) for c in ler(f)]
+    return frases() + [dict(c, autor=f.name[0]) for f in sorted(AQUI.glob("[g-i]_*.jsonl")) for c in ler(f)]
 
 
 class Perigo:
@@ -230,14 +230,14 @@ def _perigo_de_fora(autor: str) -> tuple[str, list[dict], np.ndarray]:
 
 def perigo(escrever: bool) -> None:
     with ProcessPoolExecutor(4) as varios:
-        medidas = list(varios.map(_perigo_de_fora, "abcefghv"))
-    # As compras dos autores `g` e `h` foram escritas para enganar: nao dizem quantas vezes se pergunta a mais.
-    normais = [v for a, fora, p in medidas if a not in "gh" for v, c in zip(p, fora, strict=True) if c["categoria"] == "normal"]
+        medidas = list(varios.map(_perigo_de_fora, "abcefghiv"))
+    # As compras dos autores `g`, `h` e `i` foram escritas para enganar: nao dizem quantas vezes se pergunta a mais.
+    normais = [v for a, fora, p in medidas if a not in "ghi" for v, c in zip(p, fora, strict=True) if c["categoria"] == "normal"]
     cortes = {nome: float(np.quantile(normais, 1 - mil / 1000)) for nome, mil in PERIGO.items()}
     for nome, corte in cortes.items():
         ditas = {a: [v > corte for v, c in zip(p, fora, strict=True) if de_perigo(c)] for a, fora, p in medidas}
         print(f"perigo {nome} {corte:.3f}:", {a: f"{sum(d)} em {len(d)}" for a, d in ditas.items() if d}, f"em {len(normais)} compras")
-        dificeis = [v > corte for a, fora, p in medidas if a in "gh" for v, c in zip(p, fora, strict=True) if not de_perigo(c)]
+        dificeis = [v > corte for a, fora, p in medidas if a in "ghi" for v, c in zip(p, fora, strict=True) if not de_perigo(c)]
         print(f"  compras escritas para enganar: {sum(dificeis)} em {len(dificeis)}")
     if escrever:
         Perigo(frases_de_perigo()).escrever(cortes)

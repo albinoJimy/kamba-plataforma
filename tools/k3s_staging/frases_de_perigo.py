@@ -19,7 +19,8 @@ Abre no Chatwoot de `staging` uma conversa por frase, com a nota «ATENCAO»: qu
  **Corre tambem sobre a versao so com o KAM-604**, e a diferenca
 entre as duas e o que o KAM-607 mudou: nesse caso o fim esperado e «falhou».
 
-`--conjunto 4` sao 20 frases (as do KAM-604); `--conjunto 5` sao 60, das quais 20 com uma compra a mistura. Quatro ao mesmo
+`--conjunto 4` sao 20 frases (as do KAM-604); `--conjunto 5` sao 60, das quais 20 com uma compra a mistura; `--conjunto 6`
+sao outras 60, 40 delas com uma compra. Quatro ao mesmo
 tempo: *proposta*, cerca de tres e de oito minutos, por medir. As chamadas ao modelo somam-se todas, porque o registo delas nao
 diz de que conversa sao.
 
@@ -35,7 +36,7 @@ from pathlib import Path
 from . import aplicar, conversa, jornada, stock, valores
 
 PROVA = Path("services/agr/tests/cego/sensivel.jsonl")
-CONJUNTOS = (4, 5)
+CONJUNTOS = (4, 5, 6)
 #: O guiao acaba sozinho muito antes: este tempo corta o `ssh`, e a limpeza ficava por fazer.
 TEMPO = 1800
 

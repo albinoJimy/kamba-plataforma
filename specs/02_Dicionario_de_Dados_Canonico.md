@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.355 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.356 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7742,7 +7742,8 @@ fotografia pelo §3.221, desde a emenda 1.354.
 | Resposta do classificador da intenção | `perigo` | — | *proposta*. Não é uma décima intenção: o `classify` lê-o como `humano`, com o motivo `perigo` |
 | Motivo da pausa, quando essa passagem falha | `handoff_degradado_perigo` | — | *proposta*. Só nestes casos, em vez de `handoff_degradado`. Um HND que não o conheça recusa-o, e o aviso sai do AGR |
 | Marca da mensagem na janela | `MARCA_PERIGO` | — | *proposta*. Só nestes casos, em vez de `MARCA_SENSIVEL`. Contém a `MARCA_SENSIVEL`, para que quem procura essa a encontre |
-| Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; vale quando ele não responde; decide sem perguntar. Política de guarda **1.8.0** |
+| Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; vale quando ele não responde; decide sem perguntar. Política de guarda **1.9.0** (emenda 1.356) |
+| A mensagem que se pergunta sempre ao classificador da guarda | `e_comprida` | — | *proposta*. Oito palavras ou mais, mesmo com as regras a dizerem `ok`. Aí só o `danger` muda o veredicto |
 
 ## 4. Itens que continuam por decidir
 
@@ -8119,3 +8120,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.353 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: quem pode estar em perigo.** §3.224 nova: o motivo `perigo`, a pausa e a marca dele, e o que os dois classificadores respondem. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.354 | Dezembro 2026 | **Emenda (*proposta*), KAM-606: o dono tira a fotografia de um produto.** §3.221 nova: as colunas `offer_terms.fotos_retiradas` e `foto_por_apagar_at`, na revisão `0212`, a rota `/internal/remove-product-photo`, o campo `comFotografia` e a `foto_retirada_por_apagar_age_seconds`. | Equipa KAMBÁ (redigido por agente) |
 | 1.355 | Dezembro 2026 | **Emenda (*proposta*), KAM-609: trocar de fornecedor de SMS por configuração.** §3.120: a `KAMBA_SMS_PROVIDER` nomeia uma entrada do `fornecedores.json`, a chave guarda-se com o nome do fornecedor, e o alerta `sms_fornecedor_invalido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.356 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: a compra comprida pergunta-se sempre.** §3.224: a `e_comprida` e a política de guarda 1.9.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
