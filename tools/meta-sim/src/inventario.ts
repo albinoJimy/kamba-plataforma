@@ -108,7 +108,7 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "services/agr/tests/cego/pessoais.jsonl",
-    ocorrencias: 4,
+    ocorrencias: 5,
     razao:
       "telefones inventados nas frases escritas as cegas, para medir se o detector os esconde do modelo (KAM-600)",
   },
