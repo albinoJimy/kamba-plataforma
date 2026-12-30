@@ -60,7 +60,7 @@ class Falso(aplicar.Cluster):
         self.baldes = "  kamba-staging\n"
         #: As chaves que o Secret dos valores tem no cluster: os nomes, e nunca um valor.
         self.chaves = sorted(CLASSIFICACAO.base)
-        self.versao = "1"
+        self.versoes = {"versao": "1"}
         #: O nome publico no Service `entrada` (KAM-581), e o do `Ingress` de antes (KAM-522).
         self.entrada = ""
         self.entrada_antiga = ""
@@ -83,7 +83,7 @@ class Falso(aplicar.Cluster):
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
         elif args[:3] == ("get", "configmap", valores.NOMES):
-            saida = " ".join(self.chaves) + "|" + self.versao
+            saida = json.dumps({"data": {"nomes": " ".join(self.chaves), **self.versoes}})
         elif args[:2] == ("get", "configmap"):
             saida = self.ambiente
         elif args[:2] == ("get", "secret"):
@@ -509,14 +509,31 @@ class TestAplicar(Ensaio):
     def test_um_valor_que_muda_troca_o_pod_que_o_le(self):
         def anotacoes(versao: str) -> dict[str, str]:
             cluster = Falso()
-            cluster.versao = versao
+            cluster.versoes = {"versao": versao}
             self.aplicar(cluster)
             return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
                     for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
 
         antes, depois = anotacoes("1"), anotacoes("2")
         mudaram = {n for n in antes if antes[n] != depois[n]}
-        self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.com_lancador})
+        # Sem o numero de cada chave, contam todas as que alguem le. O `registo-pg` tem lancador e nao le nenhuma.
+        self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.com_lancador and valores.molde(s, CLASSIFICACAO)[1]})
+
+    def test_uma_chave_que_muda_so_troca_quem_a_le(self):
+        """KAM-610: por servico, e nunca o `litellm` por uma chave que ele nao le."""
+        def anotacoes(versao: int, **mudadas: int) -> dict[str, str]:
+            cluster = Falso()
+            chaves = dict.fromkeys(CLASSIFICACAO.base, 1) | mudadas
+            cluster.versoes = {"versao": str(versao), "versoes": json.dumps({"de": versao, "chaves": chaves})}
+            self.aplicar(cluster)
+            return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
+                    for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
+
+        chave = "KAMBA_SECRET_HND_INTERNAL_TOKEN"
+        antes, depois = anotacoes(1), anotacoes(2, **{chave: 2})
+        leem = {n for n, s in SERVICOS.items() if s.com_lancador and chave in valores.molde(s, CLASSIFICACAO)[1]}
+        self.assertEqual({n for n in antes if antes[n] != depois[n]}, leem)
+        self.assertNotIn("litellm", leem)
 
     def test_uma_configuracao_com_outros_valores_so_no_ensaio(self):
         caminho = self.configuracao(KAMBA_DB_NAME="outra")

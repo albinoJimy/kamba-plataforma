@@ -154,6 +154,7 @@ def dizer(mensagem):
 #: A versao com que cada Secret se leu. Se outro comando la escreveu entretanto, o servidor recusa a escrita: sem isto, duas
 #: trocas ao mesmo tempo apagavam a chave uma da outra.
 LIDAS = {ESPEC["segredo"]: versao_lida}
+AS_DUAS = (NOME, NOME + "_ANTERIOR")
 if not actuais.get(NOME):
     sair(2, "`%s` nao esta no Secret: corra antes o `segredos`" % NOME)
 lido = kubectl("-n", ESPACO, "get", "secret", ESPEC["trocas"], "--ignore-not-found", "-o", "json")
@@ -187,35 +188,67 @@ def escrever(nome, dados):
     LIDAS[nome] = escrito.stdout.strip()
 
 
-def subir_versao():
-    lida = kubectl("-n", ESPACO, "get", "configmap", ESPEC["nomes_cm"], "--ignore-not-found",
-                   "-o", "jsonpath={.data.versao}")
-    if lida.returncode != 0:
-        sair(1, "a versao dos valores nao se leu; repita o mesmo passo")
-    versao = int(lida.stdout.strip() or "0") + 1
-    objecto = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": ESPEC["nomes_cm"], "namespace": ESPACO},
-               "data": {"nomes": " ".join(sorted(actuais)), "versao": str(versao)}}
-    if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-staging", "-f", "-",
-               entrada=json.dumps(objecto)).returncode != 0:
+def mudar_os_numeros(mudar):
+    if mudar_os_nomes(ESPACO, ESPEC["nomes_cm"], mudar) is None:
         sair(1, "a versao dos valores nao se escreveu; repita o mesmo passo")
+
+
+#: O numero que este passo deu a chave.
+DADO = None
 
 
 def gravar(estado, actual, anterior):
     """O registo primeiro, com os dois valores; so depois o que os servicos leem."""
+    if NOME + "_VERSAO" not in trocas:
+        lida = kubectl("-n", ESPACO, "get", "configmap", ESPEC["nomes_cm"], "--ignore-not-found", "-o", "json")
+        if lida.returncode != 0:
+            sair(1, "a versao dos valores nao se leu; repita o mesmo passo")
+        numeros = ler_as_versoes((json.loads(lida.stdout).get("data") or {}) if lida.stdout.strip() else {}, actuais)[1]
+        trocas[NOME + "_VERSAO"] = json.dumps({n: numeros.get(n) for n in AS_DUAS})
     trocas[NOME + "_PASSO"] = estado
     trocas[NOME + "_NOVA"], trocas[NOME + "_VELHA"] = NOVA, VELHA
     trocas.pop(NOME + "_ANTERIOR", None)
     if anterior:
         trocas[NOME + "_ANTERIOR"] = anterior
     escrever(ESPEC["trocas"], trocas)
+    # Antes do valor: se o passo cair a meio, a instalacao seguinte reinicia quem le estas chaves.
+
+    def subir(dados):
+        global DADO
+        novos = subir_as_versoes(dados, AS_DUAS, actuais)
+        DADO = int(novos["versao"])
+        return dict(dados, **novos)
+
+    mudar_os_numeros(subir)
     if actuais[NOME] != actual:
         actuais[NOME] = actual
         escrever(ESPEC["segredo"], actuais)
-    subir_versao()
+
+
+def assentar():
+    """KAM-610: quem le a chave ja arrancou com ela. O numero volta ao que era, e a instalacao seguinte nao os reinicia.
+
+    Se outro comando mexeu entretanto nos valores ou neste numero, fica o novo: os Pods podem ter arrancado antes dele."""
+    guardados = json.loads(trocas.pop(NOME + "_VERSAO", "{}"))
+    lido = kubectl("-n", ESPACO, "get", "secret", ESPEC["segredo"], "-o", "json")
+    if not guardados or lido.returncode != 0 or json.loads(lido.stdout)["metadata"]["resourceVersion"] != LIDAS[ESPEC["segredo"]]:
+        return
+
+    def repor(dados):
+        versao, numeros = ler_as_versoes(dados, actuais)
+        for nome, numero in guardados.items():
+            if numeros.get(nome) == DADO:
+                numeros.pop(nome)
+                if numero is not None:
+                    numeros[nome] = numero
+        return dict(dados, versao=str(versao), versoes=json.dumps({"de": versao, "chaves": numeros}, sort_keys=True))
+
+    mudar_os_numeros(repor)
 
 
 def fechar(sai):
     """A troca acabou: a chave que sai guarda-se a parte, onde nenhum servico a monta."""
+    assentar()
     trocas["RETIRADA.%s.%s" % (NOME, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))] = sai
     for fim in ("_PASSO", "_NOVA", "_VELHA", "_ANTERIOR", "_PROMOVIDA"):
         trocas.pop(NOME + fim, None)
@@ -247,6 +280,7 @@ def reiniciar(juntos):
 
 
 def marcar(feito):
+    assentar()
     trocas[NOME + "_PASSO"] = feito
     escrever(ESPEC["trocas"], trocas)
 
