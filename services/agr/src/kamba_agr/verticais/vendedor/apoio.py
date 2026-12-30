@@ -28,7 +28,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
-from ...validador.render import PREFIXO_DE_MIDIA
+from ...validador.render import e_foto_de_produto
 from .arestas import AVISOS, VERSAO_DO_GRAFO
 
 #: O limiar do IDX abaixo do qual o `retrieve` vai a `unknown_reply` (§7.3 linha
@@ -355,6 +355,9 @@ class Dependencias:
     #: «Comprar», «Ver detalhes» e «Outro produto», e a quantidade pergunta-se depois. `None` com
     #: a `KAMBA_FICHA_DO_PRODUTO` desligada ou sem COM. So vale com a `jornada` e o `tradutor`.
     fichas: Any | None = None
+    #: KAM-362. A fotografia do produto (`foto_do_produto.FotosDoProduto`): o artigo que se mostra
+    #: sozinho leva a imagem. `None` com a `KAMBA_FOTO_DO_PRODUTO` desligada, e nenhuma sai.
+    fotos: Any | None = None
     #: KAM-389. As variantes de um produto (`variantes_do_produto.VariantesDoProduto`): pergunta-se um
     #: eixo de cada vez, e compra-se a combinacao. `None` com a `KAMBA_VARIANTES` desligada ou sem COM. So
     #: vale com as `fichas`: e o «Comprar» delas que abre a pergunta. **Nao e uma tool**.
@@ -690,8 +693,8 @@ def _oferta_crua(dados: Mapping[str, Any]) -> dict[str, str]:
     diz que os digitos dela nao sao *facts* — a forma de o garantir e nao haver
     campo, que e a decisao que a `Oferta` do validador ja tomou.
 
-    KAM-357: o `media_ref` (`media://{asset_id}`) segue quando a tool o traz, e
-    so nessa forma. Qualquer outro valor (um URL, uma chave do STO) **cai** aqui,
+    KAM-357: o `media_ref` segue quando a tool o traz, e so com a forma da chave de uma
+    fotografia de produto (KAM-362). Qualquer outro valor (um URL, a foto do dono) **cai** aqui,
     e a oferta degrada a so-texto, em vez de a `Oferta` levantar e o turno ir a
     *handoff* por uma imagem.
     """
@@ -701,7 +704,7 @@ def _oferta_crua(dados: Mapping[str, Any]) -> dict[str, str]:
         "preco_tipo": str(dados.get("preco_tipo", "fixo")),
     }
     media_ref = dados.get("media_ref")
-    if isinstance(media_ref, str) and media_ref.startswith(PREFIXO_DE_MIDIA):
+    if e_foto_de_produto(media_ref):
         crua["media_ref"] = media_ref
     return crua
 

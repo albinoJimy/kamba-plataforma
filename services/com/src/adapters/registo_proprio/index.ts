@@ -177,6 +177,7 @@ import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
   SQL_EMITIR,
+  SQL_GRAVAR_FOTO,
   ajustarStock as ajustarStockDoModulo,
   alterarOferta as alterarOfertaDoModulo,
   confirmacaoValida,
@@ -1248,11 +1249,17 @@ export function operacoesDoCom(
     // `stock.adjusted`). Um stock recusado **lança** dentro da transacção, e o
     // `comTenant` desfaz a publicação com ele: não fica um produto publicado
     // sem a quantidade, e a repetição do botão refaz as duas.
-    publicar: async (ctx, ref, c, nomeEsperado, stock) => {
+    publicar: async (ctx, ref, c, nomeEsperado, stock, fotoRef) => {
       try {
         return await comRegisto(deps, ctx, async (r) => {
+          // KAM-362: a fotografia chega depois da publicação, e não publica: o dono pode ter posto o produto em pausa.
+          if (fotoRef !== undefined) {
+            const gravada = await r.repo.noTenant(SQL_GRAVAR_FOTO, [ref.sku, fotoRef]);
+            return gravada.length > 0 ? { tipo: "ok", valor: undefined } : { tipo: "erro", erro: "NOT_FOUND" };
+          }
           const publicado = await publishProductDoModulo(r, ref, c, { nomeEsperado });
-          if (publicado.tipo !== "ok" || stock === undefined) return publicado;
+          if (publicado.tipo !== "ok") return publicado;
+          if (stock === undefined) return publicado;
           const ajustado = await ajustarStockDoModulo(r, {
             sku: ref.sku,
             qty: stock,

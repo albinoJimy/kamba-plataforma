@@ -91,7 +91,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 
 | Ficheiro | Descrição |
 |---|---|
-| `packages/core-ts/src/resposta/arte.ts` | A arte do módulo social, lida do STO para sair como imagem (KAM-246). |
+| `packages/core-ts/src/resposta/arte.ts` | A imagem de uma resposta, lida do STO: a arte do módulo social (KAM-246) ou a fotografia de um produto (KAM-362). |
 | `packages/core-ts/src/resposta/contrato.ts` | A resposta do AGR, do lado de quem a entrega (KAM-224). |
 | `packages/core-ts/src/resposta/copia.ts` | O endereço da cópia dos dados que um cliente pediu (KAM-576), pelo caminho do nome (`./nome.ts`). |
 | `packages/core-ts/src/resposta/credencial.ts` | A credencial da Meta de cada canal, para o envio da resposta do AGR (KAM-227). |
@@ -196,6 +196,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py` | Em que ponto da venda ficou a conversa, a partir do que o turno deixou (KAM-416). |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/ficha.py` | Etapa **ficha**: depois de escolher um artigo, «Comprar», «Ver detalhes» e «Outro produto» (KAM-388). |
+| `services/agr/src/kamba_agr/verticais/vendedor/foto.py` | A fotografia do artigo (KAM-362): quando se mostra, e quando cabe na mensagem. |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |

@@ -857,6 +857,8 @@ services:
       # KAM-388: «Comprar», «Ver detalhes» e «Outro produto», e a ficha que o Catalogo AI extrai.
       # Ligada so em staging, para medir; os textos sao proposta. Conta com a `COM_FICHA_DO_PRODUTO`.
       KAMBA_FICHA_DO_PRODUTO: ligada
+      # KAM-362: a fotografia do produto, ao cliente. Ligada so em staging, com imagens sinteticas (KAM-049).
+      KAMBA_FOTO_DO_PRODUTO: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada

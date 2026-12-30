@@ -442,6 +442,9 @@ class ConversaState(TypedDict, total=False):
     #: KAM-587. `{numero, em}`: o ultimo pedido que o cliente viu, para se saber de qual se fala. **Atravessa
     #: turnos**, como o `cart`. So diz qual: o estado, o valor e o prazo leem-se sempre no COM.
     pedido_visto: dict[str, Any] | None
+    #: KAM-362. `{sku: em}` dos artigos de que o cliente ja recebeu a fotografia, para nao a repetir. **Atravessa turnos**,
+    #: com o prazo do carrinho e dez artigos no maximo. So com a `KAMBA_FOTO_DO_PRODUTO`.
+    fotos_vistas: dict[str, float]
     slots: dict[str, Any] | None
     draft: dict[str, Any] | None
     citation_retries: int

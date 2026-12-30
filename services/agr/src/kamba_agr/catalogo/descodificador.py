@@ -46,7 +46,7 @@ from __future__ import annotations
 import io
 from typing import Final
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from kamba_core.catalogo.imagem import ImagemIlegivel, Matriz
 
@@ -60,6 +60,37 @@ PIXEIS_MAXIMOS: Final = 50_000_000
 #: O lado menor maximo da matriz que vai ao `imagem.analisar`. Fica acima do
 #: `LADO_MINIMO` (320), para a recusa por tamanho nao mudar.
 LADO_DA_ANALISE: Final = 512
+
+#: KAM-362, *proposta*. O lado maior da copia que o cliente ve, e a qualidade do JPEG: chega para ver o produto no ecra
+#: de um telefone e gasta poucos dados a quem o abre.
+LADO_DA_COPIA: Final = 1280
+QUALIDADE_DA_COPIA: Final = 80
+#: *Proposta*. Um PNG descodifica-se inteiro: um liso de 49 MP em 160 KB pedia 670 MB ao processo. Um JPEG reduz-se ao ler.
+PIXEIS_DA_COPIA_DE_UM_PNG: Final = 25_000_000
+
+
+def copia_para_o_cliente(corpo: bytes) -> bytes:
+    """A copia da fotografia que vai ao cliente (KAM-362): um JPEG novo, mais pequeno e sem metadados.
+
+    Desenha-se outra vez em vez de se copiar: do ficheiro do telefone do dono so passam os pixeis. A foto chega do STO ja
+    sem EXIF (`exif.limpar_metadados`); a rotacao, se la estiver, aplica-se antes de se perder.
+    """
+    try:
+        with Image.open(io.BytesIO(corpo), formats=FORMATOS) as imagem:
+            if imagem.width * imagem.height > (PIXEIS_MAXIMOS if imagem.format == "JPEG" else PIXEIS_DA_COPIA_DE_UM_PNG):
+                raise ImagemIlegivel("imagem com pixeis a mais")
+            imagem.draft("RGB", (LADO_DA_COPIA, LADO_DA_COPIA))
+            # Reduz-se antes de rodar e de juntar a transparencia. Uma paleta converte-se primeiro: nao se sabe reduzir.
+            pequena = imagem.convert("RGBA") if imagem.mode == "P" else imagem
+            pequena.thumbnail((LADO_DA_COPIA, LADO_DA_COPIA), Image.Resampling.LANCZOS)
+            direita = ImageOps.exif_transpose(pequena).convert("RGBA")
+            fundo = Image.new("RGB", direita.size, "white")
+            fundo.paste(direita, mask=direita.getchannel("A"))
+            saida = io.BytesIO()
+            fundo.save(saida, "JPEG", quality=QUALIDADE_DA_COPIA, optimize=True)
+            return saida.getvalue()
+    except (OSError, ValueError, SyntaxError, EOFError, Image.DecompressionBombError) as erro:
+        raise ImagemIlegivel(f"o Pillow nao leu a imagem ({type(erro).__name__})") from None
 
 
 class DescodificadorPillow:
@@ -104,4 +135,4 @@ def _alvo_com(largura: int, altura: int, lado: int) -> tuple[int, int]:
     return max(1, round(largura * lado / menor)), max(1, round(altura * lado / menor))
 
 
-__all__ = ["DescodificadorPillow", "FORMATOS", "LADO_DA_ANALISE", "PIXEIS_MAXIMOS"]
+__all__ = ["DescodificadorPillow", "FORMATOS", "LADO_DA_ANALISE", "PIXEIS_MAXIMOS", "copia_para_o_cliente"]

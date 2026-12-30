@@ -112,10 +112,14 @@ function pedidoDePublicacaoDoCorpo(corpo: Record<string, unknown>): PedidoDePubl
   // KAM-231: a quantidade que o dono confirmou, inteiro seguro e não negativo.
   const stock = corpo["stock"];
   if (stock !== undefined && (!Number.isSafeInteger(stock) || (stock as number) < 0)) return null;
+  // KAM-362: a chave da fotografia que o cliente vê. A classe e o tenant confere-os a operação.
+  const fotoRef = corpo["foto_ref"];
+  if (fotoRef !== undefined && typeof fotoRef !== "string") return null;
   return {
     sku,
     confirmacao: { actor: { kind: "dono", id: actorId }, em },
     ...(stock === undefined ? {} : { stock: stock as number }),
+    ...(fotoRef === undefined ? {} : { fotoRef }),
   };
 }
 

@@ -1406,6 +1406,104 @@ describe("a arte como imagem, antes do texto (KAM-246)", () => {
   });
 });
 
+describe("a fotografia de um produto (KAM-362)", () => {
+  const FOTO = `t/${TENANT}/produto/2026/12/0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b`;
+  const TEXTO_DA_FOTO = "Vestido Azul - 9 500 Kz";
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]);
+  const BOTOES = [{ id: "art:comprar:SKU-1", titulo: "Comprar" }];
+  const NO_CABECALHO = { tipo: "botoes", texto: TEXTO_DA_FOTO, botoes: BOTOES, imagem: JPEG };
+
+  async function correr(
+    linhaExtra: Partial<Linha>,
+    saida: ReturnType<typeof outbound>,
+    lerArte: () => Promise<Uint8Array> = async () => JPEG,
+    preparar: (bd: BaseFalsa, linha: Linha) => void = () => {},
+  ) {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ media_ref: FOTO, texto: TEXTO_DA_FOTO, botoes: BOTOES, ...linhaExtra });
+    preparar(bd, linha);
+    const desfechos: string[] = [];
+    await efeitoDoOutbound(saida.enviar, {
+      lerArte,
+      esperaPelaFotoMs: 20,
+      aoTratar: (d, m) => desfechos.push(m === undefined ? d : `${d}:${m}`),
+    })(bd, envelope(payload(linha)));
+    return { linha, desfechos };
+  }
+
+  it("com botões, vai no cabeçalho de uma só mensagem, com a chave do turno", async () => {
+    const saida = outbound();
+    const { linha, desfechos } = await correr({}, saida);
+    assert.deepEqual(saida.pedidos.map((p) => p.corpo), [NO_CABECALHO]);
+    assert.equal(saida.pedidos[0]!.idempotencyKey, linha.chave);
+    assert.deepEqual(desfechos, ["imagem_enviada:cabecalho", "enviada"]);
+    assert.notEqual(linha.entregue_at, null);
+  });
+
+  it("uma fotografia que não se lê nunca prende a resposta: sai a mesma mensagem sem ela", { timeout: 10_000 }, async () => {
+    const falhas: [string, Partial<Linha>, () => Promise<Uint8Array>][] = [
+      ["arte_inexistente", {}, async () => { throw new ObjectoInexistenteError(); }],
+      ["Error", {}, async () => { throw new Error("sto em baixo"); }],
+      ["nao_e_jpeg", {}, async () => exigirJpeg(new Uint8Array([1, 2, 3]))],
+      ["FotoAtrasadaError", {}, () => new Promise<Uint8Array>(() => {})],
+      ["de_outro_tenant", { media_ref: FOTO.replace(TENANT, OUTRO) }, async () => JPEG],
+    ];
+    for (const [motivo, extra, ler] of falhas) {
+      for (const botoes of [BOTOES, []]) {
+        const saida = outbound();
+        const { linha, desfechos } = await correr({ ...extra, botoes }, saida, ler);
+        assert.equal(saida.pedidos.length, 1, motivo);
+        assert.equal((saida.pedidos[0]!.corpo as { imagem?: unknown }).imagem, undefined);
+        assert.deepEqual(desfechos, [`imagem_nao_enviada:${motivo}`, "enviada"]);
+        assert.notEqual(linha.entregue_at, null);
+      }
+    }
+  });
+
+  it("a Meta não quis a imagem: a resposta conta como entregue, e a imagem como não enviada", async () => {
+    const saida = outbound({ ...ENVIADO, semImagem: true } as Resultado);
+    const { desfechos } = await correr({}, saida);
+    assert.deepEqual(desfechos, ["imagem_nao_enviada:cabecalho", "enviada"]);
+  });
+
+  it("o reenvio pela chave derivada, que é o último, vai sem a imagem", async () => {
+    const saida = outboundEmSequencia(REPETIDO, ENVIADO);
+    const { desfechos } = await correr({}, saida, undefined, (bd, linha) => {
+      bd.envios.set(`${TENANT}|${linha.chave}`, { state: "failed", wamid: null, error_code: -2 });
+    });
+    assert.deepEqual(saida.pedidos.map((p) => p.corpo), [
+      NO_CABECALHO,
+      { tipo: "botoes", texto: TEXTO_DA_FOTO, botoes: BOTOES },
+    ]);
+    assert.deepEqual(desfechos, ["imagem_nao_enviada:cabecalho", "reenviada"]);
+  });
+
+  it("sem botões, sai antes do texto, com a chave da imagem", async () => {
+    const saida = outbound();
+    const { linha, desfechos } = await correr({ botoes: [] }, saida);
+    assert.deepEqual(
+      saida.pedidos.map((p) => [p.idempotencyKey, p.corpo.tipo]),
+      [[chaveDaImagem(linha.chave), "imagem"], [linha.chave, "texto"]],
+    );
+    assert.deepEqual(desfechos, ["imagem_enviada:enviada", "enviada"]);
+  });
+
+  it("uma falha da base não passa por falta da fotografia", async () => {
+    const saida = outbound();
+    await assert.rejects(
+      correr({ botoes: [] }, saida, undefined, (bd) => {
+        const query = bd.query.bind(bd);
+        bd.query = async (sql: string, p?: readonly unknown[]) => {
+          if (sql === SQL_ESTADO_DO_ENVIO) throw new Error("base em baixo");
+          return query(sql, p);
+        };
+      }),
+      /base em baixo/,
+    );
+    assert.equal(saida.pedidos.length, 0);
+  });
+});
+
 describe("arteDoSto e chaveDaArte (KAM-246)", () => {
   const CHAVE = `t/${TENANT}/arte/2026/11/0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b`;
   const PRAZO = new Date("2027-01-01T00:00:00Z");
@@ -1414,7 +1512,7 @@ describe("arteDoSto e chaveDaArte (KAM-246)", () => {
     assert.equal(chaveDaArte(TENANT, CHAVE), CHAVE);
     assert.throws(() => chaveDaArte(OUTRO, CHAVE), (e: unknown) => e instanceof ArteRecusadaError && e.motivo === "de_outro_tenant");
     assert.throws(
-      () => chaveDaArte(TENANT, CHAVE.replace("/arte/", "/foto/")),
+      () => chaveDaArte(TENANT, CHAVE.replace("/arte/", "/catalogo/")),
       (e: unknown) => e instanceof ArteRecusadaError && e.motivo === "de_outra_classe",
     );
     for (const ma of ["", "arte.jpg", `${CHAVE}/x`, CHAVE.toUpperCase()]) {
@@ -1428,6 +1526,10 @@ describe("arteDoSto e chaveDaArte (KAM-246)", () => {
     await sto.put({ tenantId: TENANT }, CHAVE, jpeg, { contentType: "image/jpeg", classe: "arte", retainUntil: PRAZO });
     const lidos = await arteDoSto(sto)(TENANT, CHAVE);
     assert.deepEqual([...lidos], [...jpeg]);
+    // KAM-362: e a fotografia de um produto, da classe dela.
+    const foto = CHAVE.replace("/arte/", "/produto/");
+    await sto.put({ tenantId: TENANT }, foto, jpeg, { contentType: "image/jpeg", classe: "produto", retainUntil: PRAZO });
+    assert.deepEqual([...(await arteDoSto(sto)(TENANT, foto))], [...jpeg]);
   });
 
   it("recusa outro tipo de conteúdo, um objecto acima do tecto e bytes que não são JPEG", async () => {

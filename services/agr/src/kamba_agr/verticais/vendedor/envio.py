@@ -44,6 +44,7 @@ from .cancelamento import (
 from .assuntos import COM_TEXTO, DESPEDIDA, agradeceu, decidido
 from .cancelar_encomenda import larga_a_lista
 from .encomendas import acerto_do_estagio
+from .foto import foto_que_cabe, viu_a_foto
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .linhas import carrinho_vivo
@@ -227,9 +228,8 @@ def validate(deps: Dependencias):
                 botoes=saida.botoes,
                 lista=saida.lista,
                 # KAM-357: a imagem que o bloco `media` citou, posta pelo
-                # *renderer*. **O `send` ainda nao a leva** (KAM-362): a
-                # `agent_replies.media_ref` so aceita a classe `arte` do KAM-246,
-                # e por isso fica numa chave propria e nao no `media` da arte.
+                # *renderer*. Numa chave propria e nao no `media` da arte: esta e um
+                # extra, e o `send` larga-a quando nao cabe (KAM-362).
                 media_ref=saida.media,
             ),
             "citation_retries": novas,
@@ -612,12 +612,15 @@ def send(deps: Dependencias):
 
         # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
         # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
-        media = rascunho.get("media")
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
         final = com_apresentacao(deps, estado, texto)
         botoes, lista = com_saida(deps, estado, rascunho, final)
         # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        # A fotografia do produto (KAM-362) larga-se quando nao cabe; a arte nao.
+        media = rascunho.get("media") or (
+            None if pede else foto_que_cabe(deps, estado, rascunho.get("media_ref"), final, botoes=botoes, lista=lista)
+        )
         await deps.saida.enfileirar(
             estado,
             final,
@@ -635,6 +638,7 @@ def send(deps: Dependencias):
         return {
             "messages": [{"role": "assistant", "content": texto}],
             "concierge": dict(concierge, estado="enviado"),
+            **viu_a_foto(deps, estado, media),
         }
 
     return no

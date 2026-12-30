@@ -1378,6 +1378,8 @@ INVENTARIO = {
         "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
         # KAM-479: desde quando a politica nova cala a ficha.
         "ficha_recusada_at": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-362 (0210): a fotografia que o cliente ve.
+        "foto_ref": ("text", SIM, None, "nao — a chave do STO da fotografia do produto, nunca um URL"),
         "codigo_barras": ("text", SIM, None, "nao — o codigo impresso no produto, por `CHECK`"),
         # KAM-389 (0153): as variantes.
         "eixos": ("jsonb", SIM, None, "nao — os eixos e os valores de um produto com variantes («cor», «azul»)"),
@@ -3106,7 +3108,7 @@ INVENTARIO["agent_replies"] = {
     # KAM-246 (0092): a chave do STO da arte do modulo social, do tenant da
     # linha e da classe `arte`. Nunca um URL nem os bytes: a imagem le-se do
     # STO pelo consumidor, que confere a chave outra vez.
-    "media_ref": ("text", SIM, None, "nao — a chave do STO da arte (KAM-246), nunca um URL"),
+    "media_ref": ("text", SIM, None, "nao — a chave do STO da arte (KAM-246) ou da fotografia de um produto (KAM-362), nunca um URL"),
     # KAM-375 (0106): a lista seleccionavel do P13 e o texto do botao que a
     # abre. Ids de opcao e nomes do catalogo do tenant, escritos pelo AGR.
     "lista": ("jsonb", SIM, None, "nao — ids de opcao e titulos do catalogo, escritos pelo AGR"),
@@ -4121,6 +4123,8 @@ INVENTARIO["v_oferta_viva"] = {
     "lido_em": ("timestamp with time zone", SIM, None, "nao"),
     "stock_nivel": ("text", SIM, None, "nao — o nivel, em tres valores, e nunca a quantidade (KAM-390)"),
     "variante_de": ("text", SIM, None, "nao — o `sku` do produto, numa combinacao (KAM-389)"),
+    # KAM-362 (0210).
+    "media_ref": ("text", SIM, None, "nao — a `foto_ref` do `offer_terms`: a chave do STO da fotografia do produto"),
 }
 
 INVENTARIO["v_payment_events_audit"] = {
@@ -6577,6 +6581,8 @@ class TestInventario(ComBase):
                     "offer_terms_ficha_origem_ck",
                     "offer_terms_ficha_tamanho_ck",
                     "offer_terms_garantia_ck",
+                    # KAM-362 (0210).
+                    "offer_terms_foto_ref_ck",
                     # KAM-045 (0033): as **tres** que a reserva de stock
                     # acrescenta a tabela do KAM-043. Eram quatro: o
                     # `offer_terms_stock_garantido_exige_quantidade_ck` saiu

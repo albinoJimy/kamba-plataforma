@@ -479,6 +479,10 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+#: KAM-362. A fotografia do produto.
+REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
+FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
+CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_CONTRATOS = "db/migrations/versions/0187_publicar_contratos.py"
@@ -6121,7 +6125,7 @@ MUTACOES = [
     # uma vez, pela chave derivada (KAM-227)». O KAM-246 passou o reenvio a
     # `reenviar`, partilhada com o da imagem: a linha mutada e a chamada.
     ('resposta: o reenvio usa a chave do turno', RESPOSTA_EFEITO,
-     '      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
+     '      return reenviar(bd, enviar, { ...semCabecalho(pedido), idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
      '      return reenviar(bd, enviar, pedido);',
      SAIDA),
     # KAM-505: «a pergunta da morada sai como texto, e o botão da localização a seguir».
@@ -11053,7 +11057,7 @@ MUTACOES = [
      "if False:",
      AGR_UNIT),
     ("revisao: o tecto dos botoes conta a marca em vez do nome", AG_SAIDA,
-     "or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
+     "or depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      "or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      AGR_UNIT),
     # A morada (KAM-398): os do `TestComARevisao` da entrega, e o ensaio da base que olha para a Graph.
@@ -12509,6 +12513,68 @@ MUTACOES = [
      "        if not _autenticado_ou_fechado(pedido, credencial):\n            return _nao_autorizado()\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-362 (a fotografia do produto)
+    #
+    # `test_foto_do_produto_schema`: a foto que o dono enviou nunca e a que o cliente ve.
+    ("foto do produto: a base aceita a foto do dono na oferta", REV_FOTO_DO_PRODUTO,
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('produto')}'",
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('(produto|catalogo)')}'",
+     "tests"),
+    ("foto do produto: o downgrade nao ve as respostas com fotografia", REV_FOTO_DO_PRODUTO,
+     '    op.execute(f"ALTER TABLE {RESPOSTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `tests_produtos/test_foto_do_produto.py`.
+    ("foto do produto: grava-se num produto apagado", "services/com/src/produtos/consultas.ts",
+     "SET foto_ref = $3,\n         atualizado_at = clock_timestamp()\n   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL",
+     "SET foto_ref = $3,\n         atualizado_at = clock_timestamp()\n   WHERE tenant_id = $1 AND sku = $2",
+     PRODUTOS),
+    ("foto do produto: grava-se num produto que o dono parou", "services/com/src/produtos/consultas.ts",
+     "AND deleted_at IS NULL AND estado = 'publicado'\n  RETURNING sku\n", "AND deleted_at IS NULL\n  RETURNING sku\n", PRODUTOS),
+    ("foto do produto: le-se a de um artigo fora da venda", "services/agr/src/kamba_agr/foto_do_produto.py",
+     "AND sku = %s AND publicado", "AND sku = %s", PRODUTOS),
+    ("foto do produto: uma pesquisa le a coluna do lado", IDX_AJUDA,
+     "         0::real AS o_score, v.stock_nivel, v.media_ref\n    FROM a",
+     "         0::real AS o_score, v.stock_nivel, v.sku\n    FROM a",
+     PRODUTOS),
+    # `test_foto_do_produto.TestQuandoSai` e `TestSeCabe`.
+    ("foto do produto: sai em cada mensagem sobre o artigo", FOTO_NO_VENDEDOR,
+     "    return sku not in _vistas(deps, estado)\n", "    return True\n", AGR_UNIT),
+    ("foto do produto: uma leitura que falha parte o turno", FOTO_NO_VENDEDOR,
+     "        except Exception:  # noqa: BLE001 — sem a imagem, o artigo mostra-se na mesma\n            return sem\n",
+     "        except ZeroDivisionError:\n            return sem\n",
+     AGR_UNIT),
+    ("foto do produto: com botoes, um texto comprido leva-a", FOTO_NO_VENDEDOR,
+     "if botoes and depois_do_envio(texto) > MAXIMO_DO_TEXTO_COM_BOTOES:", "if False:", AGR_UNIT),
+    ("foto do produto: sai no que uma pessoa aprovou sem a ver", FOTO_NO_VENDEDOR,
+     ' or (estado.get("concierge") or {}).get("decisao") is not None:', ":", AGR_UNIT),
+    ("foto do produto: a loja em baixo mostra-a sem o preco", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if com_foto and not tem_o_total and not em_baixo:", "if com_foto and not tem_o_total:", AGR_UNIT),
+    # `tests/resposta.test.ts` e `tests/outbound.limites.test.ts`: a fotografia nunca custa a resposta.
+    ("foto do produto: um ficheiro que falta cala a resposta", RESPOSTA_EFEITO,
+     '  } catch (erro) {\n    opcoes.aoTratar?.("imagem_nao_enviada", motivoDaFoto(erro));\n    return pedido;\n',
+     '  } catch (erro) {\n    throw erro;\n',
+     SAIDA),
+    ("foto do produto: o armazenamento parado prende a resposta", RESPOSTA_EFEITO,
+     "    return await Promise.race([lerArte(opcoes, tenantId, mediaRef), tarde]);",
+     "    void tarde.catch(() => undefined);\n    return await lerArte(opcoes, tenantId, mediaRef);",
+     SAIDA),
+    ("foto do produto: a Meta recusa a imagem e a resposta nao sai", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "return resposta;", SAIDA),
+    ("foto do produto: repete-se um envio que pode ter saido", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "if (resposta.ok) return resposta;",
+     SAIDA),
+    # `libs/py-core/tests/test_catalogo.py`.
+    ("foto do produto: a que tem um preco escrito vai ao cliente", CATALOGO_PIPELINE_DO_DONO,
+     "self.copia_da_foto is not None and foto_vai_ao_cliente(linha):", "self.copia_da_foto is not None:", PYCORE_UNIT),
+    ("foto do produto: o dono espera pelo armazenamento parado", CATALOGO_PIPELINE_DO_DONO,
+     "copia.result(timeout=TECTO_DA_FOTO_S if resta is None else max(0.0, min(resta, TECTO_DA_FOTO_S)))", "copia.result()",
+     PYCORE_UNIT),
+    ("foto do produto: sem se saber se tem preco, vai na mesma", CATALOGO_PIPELINE_DO_DONO,
+     "{}, preco_sugerido=FOTO_POR_LER, custo=custo)", "{}, preco_sugerido=FOTO_SEM_PRECO, custo=custo)",
+     PYCORE_UNIT),
+    ("foto do produto: a copia que falha desfaz a publicacao", CATALOGO_PIPELINE_DO_DONO,
+     "            self.foto_falhou(linha.tenant_id, type(erro).__name__)\n", "            raise\n", PYCORE_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -16415,6 +16481,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_estado_da_venda",
     # KAM-388: idem, para as mutacoes `ficha:` do AGR.
     "test_ficha_do_produto",
+    # KAM-362: idem, para as mutacoes `foto do produto:`.
+    "test_foto_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
     # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
@@ -16594,6 +16662,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_idx_entrega",
     # KAM-415: a lista de usos.
     "test_usos",
+    # KAM-362: a fotografia do produto, ao publicar.
+    "test_catalogo",
 )
 
 

@@ -57,7 +57,8 @@ import ligacao
 from tests.base import alembic_ok, em_head, exigir_base_descartavel
 from tests_produtos.base import PRECO, SKU_PARTILHADO, ComOfertas, daqui_a
 
-#: As nove colunas do criterio 1 o `stock_nivel` do KAM-390 e a `variante_de` do KAM-389, **pela ordem em que a vista as projecta**.
+#: As nove colunas do criterio 1 o `stock_nivel` do KAM-390, a `variante_de` do KAM-389 e a `media_ref` do
+#: KAM-362, **pela ordem em que a vista as projecta**.
 #:
 #: A ordem conta: o contrato e consumido por posicao por quem escreve
 #: `SELECT v.*`, e uma vista que reordenasse colunas com os mesmos nomes era uma
@@ -74,6 +75,7 @@ COLUNAS = (
     "lido_em",
     "stock_nivel",
     "variante_de",
+    "media_ref",
 )
 
 #: O documento que **declara** o contrato de saida da tool. Nao se copia: le-se.
@@ -489,7 +491,7 @@ class TestLeituraDoIndice(ComOfertas):
             for parte in achado.group(1).split(",")
             if parte.strip()
         }
-        # Os oito do documento, e nao menos: se o documento mudar, muda aqui.
+        # Os nove do documento, e nao menos: se o documento mudar, muda aqui.
         self.assertEqual(
             campos,
             {
@@ -501,9 +503,10 @@ class TestLeituraDoIndice(ComOfertas):
                 "disponivel",
                 "fonte",
                 "lido_em",
+                "media_ref",
             },
         )
-        # Sete saem da vista. O `fonte` e constante e o `disponivel` esta
+        # Oito saem da vista. O `fonte` e constante e o `disponivel` esta
         # bloqueado — e e **nomeado** aqui para que o desbloqueio o encontre.
         da_vista = campos - {"fonte", "disponivel"}
         colunas = {

@@ -255,6 +255,9 @@ class PortasDoCatalogo:
     sintetica: bool = False
     #: KAM-388: publicar leva a ficha ao Registo. So com a `KAMBA_FICHA_DO_PRODUTO` ligada.
     ficha: bool = False
+    #: KAM-362: a copia da fotografia que o cliente ve. So com a `KAMBA_FOTO_DO_PRODUTO` ligada.
+    copia_da_foto: Callable[[bytes], bytes] | None = None
+    foto_falhou: Callable[[str, str], None] = field(default=lambda _tenant, _erro: None)
     repositorio: Callable[[Any], Repositorio] = repositorio_sobre
     agora: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
@@ -271,6 +274,8 @@ class PortasDoCatalogo:
         return ServicoDeIngestao(
             prazo=prazo,
             ficha=self.ficha,
+            copia_da_foto=self.copia_da_foto,
+            foto_falhou=self.foto_falhou,
             **extra,
             repositorio=self.repositorio(ligacao),
             fonte=self.fonte if self.fonte_sobre is None else self.fonte_sobre(ligacao),

@@ -32,7 +32,7 @@ from ...saida import (
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.entrega import ENTREGA, LEVANTAMENTO
-from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
+from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.preparacao import PRONTA, TEXTOS_DA_PREPARACAO, ainda_prepara
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .ajuda import ajuda_do_turno, anuncia_os_resultados, frase_das_categorias, lista_da_ajuda
@@ -291,7 +291,10 @@ def compose(deps: Dependencias):
         # carrinho. A Meta leva uma imagem por mensagem, e a de um entre tres
         # mostrava um artigo como se fosse os outros. Sem `media_ref` nao ha
         # bloco, e a resposta sai so com texto.
-        if len(ofertas) == 1 and ofertas[0].get("media_ref") and not tem_o_total:
+        # KAM-362: e so ao lado do preco: com a loja em baixo, o artigo sai pelo nome.
+        em_baixo = {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos)
+        com_foto = deps.fotos is not None and len(ofertas) == 1 and ofertas[0].get("media_ref")
+        if com_foto and not tem_o_total and not em_baixo:
             blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
         blocos.extend(linhas_da_ficha(estado, facts))
 
