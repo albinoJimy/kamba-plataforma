@@ -874,6 +874,91 @@ class TestAsParticoes(ComRetencao):
         self.assertEqual((len(falhas), len(criadas)), (len(particoes.ALVOS), len(particoes.ALVOS)))
         self.assertNotIn("nao se repete", " ".join(falhas))
 
+    def _na_omissao(self, tenant: str) -> dict[str, list]:
+        """Tres linhas em cada tabela: duas de Janeiro, nas pontas do mes, e uma de Fevereiro. Devolve o conteudo."""
+        for quando in ("2020-01-01 00:00Z", "2020-01-31 23:59:59.999999Z", "2020-02-01 00:00Z"):
+            self.cursor.execute(
+                "INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, "
+                " agregado_id, agregado_seq, ocorrido_em, registado_em, classe_pii, envelope) "
+                "VALUES (gen_random_uuid(), 'order.created', 1, %s, 'order', 'agg', 1, "
+                " %s::timestamptz, now(), 'P1', '{\"a\": 1}'::jsonb)", (tenant, quando))
+            self.cursor.execute(
+                "INSERT INTO dat.llm_call_log (ts, tenant_id, trace_id, papel, modelo, fornecedor, resultado) "
+                "VALUES (%s::timestamptz, %s, 't', 'chat', 'm', 'f', 'ok')", (quando, tenant))
+        return self._conteudo(tenant)
+
+    def _conteudo(self, tenant: str) -> dict[str, list]:
+        """As linhas inteiras de um tenant, lidas pelo pai."""
+        lido = {}
+        for tabela in particoes.ALVOS:
+            self.cursor.execute(f"SELECT t::text FROM {tabela} t WHERE tenant_id = %s ORDER BY 1", (tenant,))
+            lido[tabela] = [linha[0] for linha in self.cursor.fetchall()]
+        return lido
+
+    def _estado_da_omissao(self, tabela: str) -> tuple:
+        """O que o `mover` tira e tem de repor: a RLS, a politica, o gatilho, a geracao do id e o lugar de `DEFAULT`."""
+        self.cursor.execute(
+            "SELECT c.relrowsecurity, c.relforcerowsecurity, c.relacl IS NULL, pg_get_expr(c.relpartbound, c.oid), "
+            " (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid), "
+            " (SELECT array_agg(t.tgname || t.tgenabled::text ORDER BY 1) FROM pg_trigger t WHERE t.tgrelid = c.oid), "
+            " (SELECT string_agg(a.attidentity::text, '' ORDER BY a.attnum) FROM pg_attribute a "
+            "   WHERE a.attrelid = c.oid AND a.attnum > 0), "
+            " (SELECT count(*) FROM pg_index i JOIN pg_inherits h ON h.inhrelid = i.indexrelid WHERE i.indrelid = c.oid) "
+            "FROM pg_class c WHERE c.oid = (SELECT partdefid FROM pg_partitioned_table WHERE partrelid = %s::regclass)",
+            (tabela,))
+        return tuple(self.cursor.fetchone())
+
+    def test_um_mes_com_linhas_na_omissao_recusa_criar_se(self) -> None:
+        """KAM-582: o `23514` que o ticket dava por INDICIO, medido."""
+        self._na_omissao(self.tenant())
+        for tabela in particoes.ALVOS:
+            with self.subTest(tabela), self.assertRaises(Exception) as erro:
+                self.gestor.criar(tabela, self.MES)
+            self.assertEqual(sqlstate(erro.exception), VIOLACAO_DE_CHECK)
+
+    def test_mover_cria_o_mes_e_nao_perde_nenhuma_linha(self) -> None:
+        """KAM-582, criterio 5. As linhas comparam-se inteiras, com o `id` do registo do custo."""
+        antes = self._na_omissao(self.tenant())
+        for tabela, (esquema, pai, _) in particoes.ALVOS.items():
+            with self.subTest(tabela):
+                estado = self._estado_da_omissao(tabela)
+                self.assertEqual(self.gestor.mover(tabela, self.MES), 2)
+                self.assertEqual(self._estado_da_omissao(tabela), estado)
+                for nome, quantas in (("2020_01", 2), ("default", 1)):
+                    self.cursor.execute(f"SELECT count(*) FROM {esquema}.{pai}_{nome} WHERE {'ts' if esquema == 'dat' else 'ocorrido_em'} < '2021-01-01'")
+                    self.assertEqual(self.cursor.fetchone()[0], quantas, nome)
+                self.cursor.execute(
+                    "SELECT relrowsecurity, relforcerowsecurity, relacl IS NULL, "
+                    "(SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) FROM pg_class c WHERE c.oid = %s::regclass",
+                    (f"{esquema}.{pai}_2020_01",))
+                self.assertEqual(tuple(self.cursor.fetchone()), (True, True, True, 1))
+                with self.assertRaises(particoes.MesJaExiste):
+                    self.gestor.mover(tabela, self.MES)
+        tenant = antes["platform.events_log"][0].split(",")[3]
+        self.assertEqual(self._conteudo(tenant), antes)
+
+    def test_mover_que_falha_a_meio_nao_muda_nada(self) -> None:
+        tenant = self.tenant()
+        antes = self._na_omissao(tenant)
+        estados = {tabela: self._estado_da_omissao(tabela) for tabela in particoes.ALVOS}
+        with mock.patch.object(particoes, "_isolar", side_effect=RuntimeError("a base caiu")):
+            self.assertFalse(particoes.mover_o_mes(self.gestor, self.MES))
+        self.assertEqual(self._conteudo(tenant), antes)
+        for tabela, estado in estados.items():
+            self.assertEqual(self._estado_da_omissao(tabela), estado)
+            self.assertFalse(self._existe("{}.{}_2020_01".format(*particoes.ALVOS[tabela][:2])))
+
+    def test_mover_repetido_completa_o_que_faltava(self) -> None:
+        self._na_omissao(self.tenant())
+        self.gestor.mover("platform.events_log", self.MES)
+        self.assertTrue(particoes.mover_o_mes(self.gestor, self.MES))
+        self.assertTrue(self._existe("dat.llm_call_log_2020_01"))
+
+    def test_o_mes_escreve_se_aaaa_mm(self) -> None:
+        for texto in ("2027-13", "2027-1", "2027", "2027-01-01", "x"):
+            with self.subTest(texto), mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                particoes.main(["mover", texto])
+
     def test_o_prazo_do_gestor_e_o_da_politica(self) -> None:
         """Importado e nao repetido: a mesma referencia."""
         self.assertIs(particoes.politica, politica)

@@ -204,7 +204,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `KAMBA_PESQUISA_POR_DESCRICAO` (KAM-415); *patch*, sem campo do estado, no nem aresta.
 #: **1.29.3:** o pedido da copia dos dados toma a saida do pedido de os apagar, atras da flag
 #: `KAMBA_COPIA_DOS_DADOS` (KAM-576); *patch*, sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.29.3"
+#: **1.30.0:** um campo que atravessa turnos, `pedido_visto`, atras da flag `KAMBA_ESTADO_DA_CONVERSA`
+#: (KAM-587). Pela leitura do 1.4.0: nao e *patch*, e um *checkpoint* de antes le-se sem ele. Sem no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.30.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -357,6 +359,8 @@ AVISOS_DO_ORCAMENTO: Final = (
 #: * `PAGAMENTO_JA_PAGO` — o numero dado e de um pedido do contacto ja pago (so
 #:   com a `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`; texto aprovado pelo fundador a 2026-12-17).
 PAGAMENTO_DECLARADO: Final = "PAGAMENTO_DECLARADO"
+#: O `fact_id` do numero do pedido que o «paguei» declarou (KAM-584).
+PEDIDO_DECLARADO: Final = "pedido_declarado"
 PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
 PAGAMENTO_JA_PAGO: Final = "PAGAMENTO_JA_PAGO"
 AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO)

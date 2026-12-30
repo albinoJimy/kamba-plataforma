@@ -207,10 +207,17 @@ def montagem_dos_segredos(molde: str, chaves: list[str], amb: Ambiente = STAGING
     """
     pasta = str(PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).parent)
     fontes: list[dict] = [{"configMap": {"name": molde}}]
-    if chaves:
-        prefixo = PurePosixPath(valores.PASTA).relative_to(pasta)
+    prefixo = PurePosixPath(valores.PASTA).relative_to(pasta)
+    das_trocas = [c for c in chaves if amb.vem_das_trocas(c)]
+    if do_segredo := [c for c in chaves if c not in das_trocas]:
         fontes.append({"secret": {
-            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in chaves], "name": amb.segredo,
+            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in do_segredo], "name": amb.segredo,
+        }})
+    if das_trocas:
+        # Opcional: fora de uma troca nao ha chave anterior, e o Pod tem de arrancar na mesma (KAM-577).
+        fontes.append({"secret": {
+            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in das_trocas], "name": amb.segredo_das_trocas,
+            "optional": True,
         }})
     fontes.append({"configMap": {"name": "lancador"}})
     volume = {"name": "segredos", "projected": {"defaultMode": 0o440, "sources": fontes}}

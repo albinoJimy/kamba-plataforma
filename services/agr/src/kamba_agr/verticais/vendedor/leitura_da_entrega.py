@@ -23,7 +23,9 @@ from .leitura import (
     e_saudacao,
     intencao_por_regras,
     nao_quer_cancelar,
+    pede_o_menu,
     pediu_cancelamento,
+    quer_voltar,
     sem_acento_minusculo,
 )
 
@@ -34,6 +36,8 @@ LEVANTAR, ENTREGAR, MUDAR, NOUTRO_SITIO = "levantar", "entregar", "mudar", "nout
 MORADA, FRACO = "morada", "fraco"
 #: `ESPERA` ainda nao responde; `PRECO` pergunta pela taxa; `SERVE` pergunta se a loja vai a um sitio.
 ESPERA, PRECO, SERVE = "espera", "preco", "serve"
+#: Quer dar outra morada e ainda nao a disse: a frase nao e um ponto de referencia (KAM-583).
+OUTRA_MORADA = "outra_morada"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +92,14 @@ _NOUTRO_SITIO: Final = re.compile(
 )
 _MUDA: Final = re.compile(
     r"\b(?:mud(?:ar|o|a|ei)|troc(?:ar|o|a)|alter(?:ar|o|a)) (?:de |a |o )?(?:modo de )?(?:entrega|modalidade|levantamento)\b"
+)
+#: A frase **inteira**: com a rua ao lado, e a morada nova.
+_MUDA_A_MORADA: Final = re.compile(
+    r"^\W*(?:(?:quero|queria|preciso(?: de)?|posso|gostava de|ola|sim|nao|afinal)\W+)*(?:"
+    r"(?:mud|troc|alter|corrig|corrij|actualiz|atualiz)\w* (?:de |a |o )?(?:minha |meu )?(?:morada|endereco)|"
+    r"(?:a |o )?(?:minha |meu )?(?:morada|endereco) (?:esta|ficou|foi|e) (?:mal|errad[oa]|outr[oa])|"
+    r"(?:enganei-me|errei) (?:n?[ao] )(?:minha |meu )?(?:morada|endereco))"
+    r"(?: (?:de entrega|da entrega|do pedido|por favor))*\W*$"
 )
 _MUDOU_DE_IDEIAS: Final = re.compile(r"\bmudei de (?:ideias?|opiniao)\b")
 
@@ -222,6 +234,11 @@ def ler(texto: str) -> Dito:
     dito = " ".join(sem_acento_minusculo(texto).split())
     if not dito or e_saudacao(texto) or _CORTESIA.match(dito) or _SO_ACUSA.match(dito):
         return Dito(NADA)
+    # KAM-587: um comando nao e um bairro nem um ponto de referencia. O menu abre-se, e a pergunta repete-se.
+    if pede_o_menu(texto):
+        return Dito(FORA)
+    if quer_voltar(texto):
+        return Dito(ESPERA)
     nega_levantar, nega_entrega = _NAO_LEVANTA.search(dito), _NAO_ENTREGA.search(dito)
     # O que sobra sem a clausula negada: «não quero ir à loja» nao larga o carrinho.
     resto = _NAO_ENTREGA.sub(" ", _NAO_LEVANTA.sub(" ", dito))
@@ -239,6 +256,8 @@ def ler(texto: str) -> Dito:
         return Dito(ENTREGAR)
     if _MUDA.search(resto) and not pergunta:
         return Dito(MUDAR)
+    if _MUDA_A_MORADA.match(dito):
+        return Dito(OUTRA_MORADA)
     sem_duvida = _NAO_SABE.sub("", resto, count=1)
     if sem_duvida != resto:
         if not sem_duvida.strip(" .,;!"):
@@ -319,6 +338,7 @@ __all__ = [
     "NADA",
     "NOUTRO_SITIO",
     "ORDEM",
+    "OUTRA_MORADA",
     "PRECO",
     "SERVE",
     "bairro_e_resto",

@@ -284,6 +284,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
@@ -298,6 +299,10 @@ IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 LOTE_APAGAR = 'services/onboarding-web/src/lote/apagamentos.ts'
 LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
 LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
+PASSAR_CHAVES = 'services/onboarding-web/src/passar_chaves.ts'
+PASSAR_GUARDADOS = 'packages/core-ts/src/keyring/guardados.ts'
+PASSAR_CONTACTOS = 'packages/core-ts/src/identity/contactos.ts'
+PASSAR_CONSULTAS = 'packages/core-ts/src/identity/consultas.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
 RET_POLITICA = "libs/py-core/src/kamba_core/retencao/politica.py"
@@ -5908,9 +5913,33 @@ MUTACOES = [
     # O turno deixa de chamar a libertacao:
     # `test_a_mensagem_liberta_dentro_da_tranca_e_antes_do_grafo`.
     ('orc: o turno deixa de libertar a janela', AG_TURNO,
-     '                    await self._cliente_escreveu(base)\n'
-     '                    resto, janela, textos =',
-     '                    resto, janela, textos =',
+     '                    entregues = await self._cliente_escreveu(base)\n',
+     '                    entregues = 0\n',
+     AGR_UNIT),
+    # KAM-380. Quem as mata: `test_saudacao_depois_dos_avisos.py`.
+    ('saudacao do dono: a saudacao que soltou os avisos volta a levar o recurso', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if False:',
+     AGR_UNIT),
+    ('saudacao do dono: um pedido a serio depois dos avisos fica sem resposta', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get():',
+     AGR_UNIT),
+    ('saudacao do dono: a saudacao sem avisos fica sem resposta', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if texto == MSG_FORA_DE_AMBITO and so_saudou(estado):',
+     AGR_UNIT),
+    ('saudacao do dono: os avisos calam tambem os outros textos seguros', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     AGR_UNIT),
+    ('saudacao do dono: a pagina do Assistente fica sem resposta', AG_TURNO,
+     '                    if canal != CANAL_PAINEL and tudo_lido:\n',
+     '                    if tudo_lido:\n',
+     AGR_UNIT),
+    ('saudacao do dono: a nota de voz ao lado da saudacao fica sem resposta', AG_TURNO,
+     '                    if canal != CANAL_PAINEL and tudo_lido:\n',
+     '                    if canal != CANAL_PAINEL:\n',
      AGR_UNIT),
     # Uma imagem volta a correr sobre a frase do turno anterior, e soma outra vez no carrinho:
     # `test_pede_se_por_escrito_e_o_carrinho_fica_como_estava` (KAM-481).
@@ -5971,10 +6000,10 @@ MUTACOES = [
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
     ('orc: a libertacao perde o prazo', AG_TURNO,
-     '            await asyncio.wait_for(\n'
+     '            entregues = await asyncio.wait_for(\n'
      '                self._ao_cliente_escrever(invocacao), PRAZO_DA_LIBERTACAO_S\n'
      '            )',
-     '            await self._ao_cliente_escrever(invocacao)',
+     '            entregues = await self._ao_cliente_escrever(invocacao)',
      AGR_UNIT),
     # Uma mensagem do dono abre uma ligacao e liberta:
     # `test_o_dono_nao_abre_ligacao_e_o_cliente_abre_e_fecha_uma`.
@@ -8762,6 +8791,14 @@ MUTACOES = [
      """?.["minha"] !== true) return "em_conversa";""",
      """?.["minha"] === null) return "em_conversa";""",
      "tests_lote"),
+    ('apagamento a pedido: o pedido so se escreve fora quando se apaga', LOTE_APAGAR,
+     "if (p.fora !== null && d.aplicados.size === 0 && !this.#escritosFora.has(d.dsarId)) {",
+     "if (p.fora !== null && d.aplicados.size > 0 && !this.#escritosFora.has(d.dsarId)) {",
+     "tests_lote"),
+    ('depois de repor uma copia: repetir faz pedidos para fichas ja apagadas', LOTE_REAPLICAR,
+     "AND c.merged_into IS NULL AND c.erased_at IS NULL)",
+     ")",
+     "tests_lote"),
     ('depois de repor uma copia: so se repoe a ficha do pedido', LOTE_REAPLICAR,
      "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
      "for (const ficha of [a.contactId]) {",
@@ -8802,6 +8839,49 @@ MUTACOES = [
      " AND tipo = 'exportacao'\n            AND (estado <> 'concluido' OR recebido_at > now() - interval '1 hour')",
      " AND tipo = 'exportacao'",
      SAIDA),
+    # KAM-577. Quem as mata: `tests_lote/test_passar_chaves.py`, com o comando e os papeis verdadeiros.
+    ('passar chaves: uma chave destruida volta a ter embrulho', PASSAR_CONSULTAS,
+     '"WHERE tenant_id = $1 AND dek_id = $2 AND destroyed_at IS NULL AND wrapped_dek = $5";',
+     '"WHERE tenant_id = $1 AND dek_id = $2 AND ($5::bytea IS NOT NULL)";',
+     "tests_lote"),
+    ('passar chaves: o que nenhuma chave abre deixa de se contar', PASSAR_CONTACTOS,
+     "              fechadas.push(dekId);\n",
+     "",
+     "tests_lote"),
+    ('passar chaves: um numero gravado a meio perde-se', PASSAR_GUARDADOS,
+     "   WHERE id = $1::uuid AND endereco_enc = $2\n",
+     "   WHERE id = $1::uuid AND $2::bytea IS NOT NULL\n",
+     "tests_lote"),
+    ('passar chaves: contar ja escreve', PASSAR_GUARDADOS,
+     "if (!o.soContar && kidGuardado(linha.cifra) !== o.kid)",
+     "if (kidGuardado(linha.cifra) !== o.kid)",
+     "tests_lote"),
+    ('passar chaves: o numero da troca de telefone fica para tras', PASSAR_GUARDADOS,
+     """  coluna("owner_phone_changes", "change_id", "telefone_enc"),\n""",
+     "",
+     "tests_lote"),
+    ('passar chaves: as lojas por aprovar ficam de fora', PASSAR_CHAVES,
+     " UNION SELECT tenant_id FROM platform.onboarding_case",
+     "",
+     "tests_lote"),
+    ('passar chaves: com o papel errado le zero e diz que acabou', PASSAR_CHAVES,
+     'if (rows[0]?.papel !== papel) throw new FaltaError("papel_errado");',
+     "",
+     "tests_lote"),
+    ('passar chaves: uma lista de lojas cortada passa por inteira', PASSAR_CHAVES,
+     "if (total !== lojas.length)",
+     "if (total === null)",
+     "tests_lote"),
+    ('passar chaves: a versao antiga da pesquisa sai com contactos por passar', PASSAR_CHAVES,
+     "if (!o.soContar && total.porPassar === 0) await",
+     "if (!o.soContar) await",
+     "tests_lote"),
+    ('revisao 0205: os outros servicos passam a escrever o telefone do dono', REV_PASSAR,
+     "ON {CASOS} TO kamba_identity",
+     "ON {CASOS} TO kamba_identity, kamba_app"),
+    ('revisao 0205: quem passa a cifra muda tambem a fase do registo', REV_PASSAR,
+     "UPDATE ({CIFRAS}) ON {CASOS} TO",
+     "UPDATE ({CIFRAS}, fase) ON {CASOS} TO"),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -8934,7 +9014,7 @@ MUTACOES = [
     # Um hold que nao se levanta e uma retencao para sempre. Quem a mata e o
     # `test_o_dominio_do_check_e_o_desta_bateria` do `test_auditoria.py`.
     ('particoes: a particao nova nasce sem FORCE', PARTICOES,
-     '            cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
+     '    cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
      ''),
     # A RLS do pai nao cobre quem le a particao directamente (KAM-005); sem
     # `FORCE`, o dono le-a toda. Quem a mata e o
@@ -10533,6 +10613,60 @@ MUTACOES = [
     ("numero do pedido: a capacidade de uma bateria", "services/agr/src/kamba_agr/verticais/vendedor/apoio.py", "AKZ|MAH)$", "AKZ)$", AGR_UNIT),
     ("modo reduzido: o aceito de uma proposta valida perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      'aceito is not None and aceito["intent"] == "humano"', 'aceito is None and aceito["intent"] == "humano"', AGR_UNIT),
+    # KAM-583. O `test_assuntos_do_pedido.py` corre cada frase nos dois modos.
+    ("assuntos: a despedida volta a oferecer o colega", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     "fora = _do_assunto(deps, estado) or fora", "pass", AGR_UNIT),
+    ("assuntos: «quero devolver» volta ao catalogo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        do_assunto = _pelo_assunto(estado, texto, aberta)\n        if do_assunto is not None:",
+     "        do_assunto = None\n        if do_assunto is not None:", AGR_UNIT),
+    ("assuntos: em modo reduzido voltam ao menu", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "                do_assunto = _pelo_assunto(estado, texto, aberta)\n", "                do_assunto = None\n", AGR_UNIT),
+    ("assuntos: a resposta do modelo perde-se", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if escolhida in DO_MODELO:", "if False:", AGR_UNIT),
+    ("assuntos: a taxa de entrega que nao se leu diz que so se levanta", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
+     'return {"draft": {"dados": {"taxas": "por_ler"}}}', "pass", AGR_UNIT),
+    ("morada: «quero mudar a morada» fica como referencia", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "if _MUDA_A_MORADA.match(dito):", "if False:", AGR_UNIT),
+    # KAM-587. O que uma frase vaga, ou uma leitura do modelo, pode mudar.
+    ("estado da conversa: um carrinho vencido continua a espera de confirmacao", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):", "elif False:", AGR_UNIT),
+    # KAM-586.
+    ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
+     'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
+    ("comandos: «voltar» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "    if quer_voltar(texto):\n        return Dito(ESPERA)\n", "", AGR_UNIT),
+    ("comandos: «menu» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     "    if pede_o_menu(texto):\n        return Dito(FORA)\n", "", AGR_UNIT),
+    ("comandos: «menu» guarda-se como o nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     "    if pede_o_menu(texto):\n", "    if False:\n", AGR_UNIT),
+    ("estado da conversa: uma frase vaga volta a esvaziar o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/passos.py",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: frozenset((SEM_CARRINHO, POR_PAGAR)), MODELO: _NENHUMA}",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _NENHUMA}", AGR_UNIT),
+    ("estado da conversa: o modelo passa a conversa sozinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'if lida == "humano" and not permitido(PASSAR, MODELO, fase):', "if False:", AGR_UNIT),
+    ("estado da conversa: o modelo junta a um carrinho aberto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):', "if False:", AGR_UNIT),
+    ("estado da conversa: num lote, uma frase vaga larga tudo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "            and _larga_num_lote(estado, delta)\n", "", AGR_UNIT),
+    ("estado da conversa: «sim» nao esvazia", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "da_pergunta = respondeu_a_esvaziar(aberta, texto_do_turno)", "da_pergunta = None", AGR_UNIT),
+    ("estado da conversa: o modelo deixa de ver o ponto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "*((_ponto(estado, aberta),) if deps.estado_da_conversa else ()),", "", AGR_UNIT),
+    ("estado da conversa: o pedido visto nunca passa de prazo", "services/agr/src/kamba_agr/verticais/vendedor/pedido_visto.py",
+     "or not 0 <= deps.relogio() - float(visto.get(\"em\") or 0) <= PRAZO_DO_PEDIDO_S", "", AGR_UNIT),
+    ("morada: «é Rua 9» junta-se a Rua 5", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     'escolha = {**escolha, "morada_id": None}', "pass", AGR_UNIT),
+    # KAM-584. O aviso do prazo de um pedido manda escrever «já paguei», e declarava-se o outro.
+    ("ja paguei: com um fechado por prazo ao lado, declara o outro", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if com_prazo and not pedido and cobranca is None:", "    if False:", AGR_UNIT),
+    ("ja paguei: o fechado nao vem na lista", "services/agr/src/kamba_agr/verticais/vendedor/pagamento.py",
+     "fechados = [_fechado(f) for f in fora_do_prazo]", "fechados = []", AGR_UNIT),
+    ("ja paguei: a resposta nao diz de que pedido e", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if aviso == PAGAMENTO_DECLARADO and any(", "if False and any(", AGR_UNIT),
+    ("ja paguei: um pedido fechado antes de nascer o outro tambem conta", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "AND n.criado_at < c.valid_until)", "AND n.criado_at IS NOT NULL)", "tests_agr"),
+    ("comprovativo: com um fechado por prazo ao lado, junta-se ao outro", "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py",
+     "        if not self.com_prazo:\n            return []\n", "        return []\n", "tests_agr"),
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
@@ -16070,6 +16204,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_escolhas",
     "test_consulta_da_encomenda",
     "test_regras_sem_modelo",  # KAM-563
+    "test_assuntos_do_pedido",  # KAM-583
+    "test_estado_da_conversa",  # KAM-587
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
@@ -16113,6 +16249,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_comprovativo_do_cliente",
     # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
     "test_procura_do_dia",
+    # KAM-380.
+    "test_saudacao_depois_dos_avisos",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
     "test_dados_do_cliente",
     "test_minimizacao",
@@ -16138,6 +16276,8 @@ MODULOS_DO_AGR_UNIT = (
 #: o `test_toda_a_bateria_do_agr_esta_numa_das_listas` recusa a que ninguem decidiu. A lista de cima era a
 #: unica, e uma bateria esquecida so se via de noite, com as mutacoes dela vivas (KAM-143, dez vezes).
 FORA_DO_AGR_UNIT = (
+    # KAM-587: quinze segundos por mutacao, e o `test_estado_da_conversa` apanha as dela.
+    "test_conversas_geradas",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
     "test_admissao",

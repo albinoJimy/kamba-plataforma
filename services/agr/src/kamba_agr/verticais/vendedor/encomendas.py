@@ -79,6 +79,7 @@ from .apoio import (
 )
 from .arestas import PEDIDO_NAO_ENCONTRADO
 from .meios import encomenda_do_toque, ha_outro_meio, mudar_de_meio
+from .pedido_visto import viu
 from .textos import (
     BOTAO_HUMANO,
     FRASE_DO_AVISO,
@@ -459,6 +460,8 @@ async def uma(
     return {
         "facts": (*_facts(deps, (encomenda,)), *da_loja),
         "draft": {"dados": {"estado": encomenda.estado, "consulta": consulta}},
+        # KAM-587. E deste que se fala a seguir.
+        **(viu(deps, encomenda.numero_publico) if deps.estado_da_conversa else {}),
     }
 
 

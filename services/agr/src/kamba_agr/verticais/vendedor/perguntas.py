@@ -169,12 +169,16 @@ _DECLARADAS: Final = (
             "recusa_entregue",
             "recusa_expirada",
             "recusa_outra",
+            "pos_venda",
+            "mudar_a_entrega",
+            "corrigir_dados",
+            "taxas_por_ler",
         ),
     ),
     # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
     Pergunta("menu", textos=("menu",)),
     Pergunta("retoma", textos=("o_que_fazer_agora",)),
-    Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher")),
+    Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher", "quer_esvaziar", "o_que_quer", "um_colega")),
     Pergunta(
         "pedidos",
         LISTA,
@@ -198,7 +202,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "cancelar_a_encomenda",
         efeito=True,
-        textos=("confirmar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
+        textos=("confirmar", "confirmar_por_aceitar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
     ),
     # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
     Pergunta("pagamento_por_concluir", efeito=True),
@@ -237,6 +241,10 @@ _DECLARADAS: Final = (
             "procurar",
             "procurar_com_dica",
             "dica",
+            # KAM-583. A quem se despede.
+            "de_nada",
+            "esta_bem",
+            "por_registar",
         ),
     ),
     Pergunta(

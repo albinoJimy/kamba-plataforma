@@ -77,6 +77,7 @@ from .leitura_da_entrega import (
     NADA,
     NOUTRO_SITIO,
     ORDEM,
+    OUTRA_MORADA,
     PRECO,
     SERVE,
     Dito,
@@ -633,6 +634,9 @@ async def _aplicar(
         return (escolha, ()) if a_entregar and (falta is not None or logo_a_seguir) else None
     if tipo == SERVE:
         return await _pelo_destino(deps, estado, escolha, dito.texto) if falta in (MODALIDADE, ZONA) else None
+    if tipo == OUTRA_MORADA:
+        # Sem o `recusou`: a zona unica da loja continua a servir, e so se volta a pedir a rua.
+        return (_sem_zona(), ()) if a_entregar else None
     if tipo == NOUTRO_SITIO:
         if not a_entregar:
             return None
@@ -643,6 +647,13 @@ async def _aplicar(
     if tipo == MORADA:
         return await _pela_morada(deps, estado, escolha, dito.texto, logo_a_seguir)
     return await _pelo_texto_fraco(deps, estado, escolha, dito.texto, logo_a_seguir)
+
+
+#: Quem corrige di-lo: «afinal é…», «não é a Rua 5», «é na Rua 9». «É perto do banco» e «casa 3» so acrescentam.
+_CORRIGE_A_MORADA: Final = re.compile(
+    r"^\W*(?:(?:desculp\w+|enganei-me|errei|ola)\W+)*(?:afinal|alias|corrijo|corrigindo|quer dizer|nao e\b"
+    r"|(?:a (?:minha )?morada )?e (?:n?[ao] )?(?:rua|r\.|avenida|av\.?|travessa|largo|quarteirao)\b)"
+)
 
 
 async def _pela_morada(
@@ -663,6 +674,9 @@ async def _pela_morada(
         outra = await _outra_zona(deps, estado, escolha, sitio, resto)
         if outra is not None:
             return outra
+    if deps.estado_da_conversa and falta is None and _CORRIGE_A_MORADA.match(sem_acento_minusculo(texto)):
+        # KAM-587. A morada ja estava completa: «é Rua 9» toma o lugar da Rua 5, e nao se lhe junta.
+        escolha = {**escolha, "morada_id": None}
     return await _guardar(deps, estado, escolha, referencia=texto)
 
 

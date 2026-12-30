@@ -115,6 +115,9 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-563](tickets/KAM-563.md) | Quem pede o comprovativo com o modelo em baixo recebe o pedido dele, e não uma desculpa do catálogo | fix | S | P2 | KAM-407 |
 | [KAM-567](tickets/KAM-567.md) | O tecto de gasto do modelo trava, também com o Claude Haiku 5.5 | fix | S | P1 | KAM-247 |
 | [KAM-571](tickets/KAM-571.md) | Quem opera sabe que uma loja está a acabar o limite do modelo antes de ela ficar só com menus | feature | S | P2 | KAM-567 |
+| [KAM-583](tickets/KAM-583.md) | «Obrigado», «quero pagar», «quero devolver» e «quero mudar a morada» têm a resposta certa | fix | M | P1 | KAM-409 |
+| [KAM-586](tickets/KAM-586.md) | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece | fix | XS | P2 | — |
+| [KAM-587](tickets/KAM-587.md) | Uma frase vaga pergunta, e nunca muda o carrinho, o pedido ou o pagamento sozinha | feature | L | P1 | KAM-583 |
 
 ---
 

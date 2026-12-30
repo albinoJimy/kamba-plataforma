@@ -8,11 +8,12 @@ verificacao de inventario existe para fechar.
 
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 
 from secrets_inventory.canon import componentes_do_doc_00, normalizar, segredos_do_doc_08
-from secrets_inventory.inventario import carregar, cobertura, orfas, validar
+from secrets_inventory.inventario import RB_K07, carregar, cobertura, orfas, procedimentos, validar
 
 RAIZ = Path(__file__).resolve().parents[3]
 
@@ -284,6 +285,41 @@ class TestInventarioReal(unittest.TestCase):
             texto = " ".join(filter(None, (segredo.nota, segredo.id)))
             for suspeito in suspeitos:
                 self.assertNotIn(suspeito, texto, f"{segredo.id}: parece um valor")
+
+
+class TestProcedimentos(unittest.TestCase):
+    """KAM-577. A arvore real confere-a quem corre o alvo a mao: aqui, um inventario e um runbook de ensaio."""
+
+    RUNBOOK = """# RB
+## 3. Mitigacao
+### 3.1 `meta_app_secret`
+Texto.
+### 3.2 As senhas (`db_*_password`)
+Texto.
+## 4. Emergencia
+O `queue_password` so aparece fora das seccoes.
+"""
+
+    def erros(self, **campos: object) -> list[str]:
+        inventario, do_esquema = validar(documento(segredos=[entrada(**campos)]), COMPONENTES)
+        self.assertEqual(do_esquema, [])
+        with tempfile.TemporaryDirectory() as pasta:
+            runbook = Path(pasta) / RB_K07
+            runbook.parent.mkdir(parents=True)
+            runbook.write_text(self.RUNBOOK, encoding="utf-8")
+            return procedimentos(Path(pasta), inventario)
+
+    def test_o_que_a_seccao_nomeia_passa(self) -> None:
+        self.assertEqual(self.erros(procedimento="RB-K07 §3.1"), [])
+        self.assertEqual(self.erros(id="db_app_password", procedimento="RB-K07 §3.2"), [])
+
+    def test_uma_entrada_nova_sem_procedimento_falha(self) -> None:
+        self.assertEqual(self.erros(), ["meta_app_secret: sem `procedimento` de troca"])
+
+    def test_uma_seccao_que_nao_existe_ou_que_nao_fala_dele_falha(self) -> None:
+        self.assertIn("nao e uma seccao", self.erros(procedimento="RB-K07 §3.9")[0])
+        self.assertIn("nao fala dele", self.erros(procedimento="RB-K07 §3.2")[0])
+        self.assertIn("nao fala dele", self.erros(id="queue_password", procedimento="RB-K07 §3.2")[0])
 
 
 if __name__ == "__main__":

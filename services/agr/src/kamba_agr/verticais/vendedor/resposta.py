@@ -50,7 +50,9 @@ from .arestas import (
     MUDAR_O_QUE,
     MEIO_INDISPONIVEL,
     MEIO_POR_ESCOLHER,
+    PAGAMENTO_DECLARADO,
     PAGAMENTO_JA_PAGO,
+    PEDIDO_DECLARADO,
     PONTO_POR_LER,
     PONTO_SEM_STOCK,
     QUANTIDADE_EM_FALTA,
@@ -98,6 +100,7 @@ from .textos import (
     TEXTOS_DA_REVISAO,
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
+    TEXTOS_DOS_ASSUNTOS,
     TEXTOS_DOS_MEIOS,
     TEXTOS_DO_LEVANTAMENTO,
 )
@@ -225,6 +228,8 @@ def compose(deps: Dependencias):
                 continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
             if em_espera and not com_o_botao and aviso in (*AVISOS_DO_LEVANTAMENTO, STALE_CONFIRMATION):
                 continue  # o que falta vem depois do carrinho de que fala
+            if aviso == PAGAMENTO_DECLARADO and any(f.fact_id == PEDIDO_DECLARADO for f in facts):
+                blocos.append({"type": "encomenda", "fact_id": PEDIDO_DECLARADO})  # KAM-584
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
             if aviso == PRICE_CHANGED and PEDIDO_REFEITO in avisos:
                 frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
@@ -837,6 +842,13 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     consulta = dados.get("consulta")
     if isinstance(consulta, Mapping):
         return _blocos_da_consulta(consulta, str(dados.get("estado") or ""))
+    if (taxas := dados.get("taxas")) is not None:
+        # KAM-583. As linhas com as taxas, ou onde se levanta, saem a seguir, de *facts*.
+        frase_das_taxas = {
+            "por_zona": TEXTOS_DOS_ASSUNTOS["taxas"],
+            "por_ler": TEXTOS_DOS_ASSUNTOS["taxas_por_ler"],
+        }.get(taxas, TEXTOS_DA_ENTREGA["so_levantamento"])
+        return [{"type": "text", "text": frase_das_taxas}]
     blocos: list[dict[str, Any]] = []
     for campo in ("nome", "zona"):
         valor = str(dados.get(campo) or "").strip()

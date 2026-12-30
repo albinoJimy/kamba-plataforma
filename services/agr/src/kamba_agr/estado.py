@@ -439,6 +439,9 @@ class ConversaState(TypedDict, total=False):
     #: fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `stage`.
     cart: dict[str, Any] | None
     stage: str
+    #: KAM-587. `{numero, em}`: o ultimo pedido que o cliente viu, para se saber de qual se fala. **Atravessa
+    #: turnos**, como o `cart`. So diz qual: o estado, o valor e o prazo leem-se sempre no COM.
+    pedido_visto: dict[str, Any] | None
     slots: dict[str, Any] | None
     draft: dict[str, Any] | None
     citation_retries: int

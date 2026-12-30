@@ -20,6 +20,7 @@
 
 import { randomBytes } from "node:crypto";
 
+import { lerAte } from "@kamba/core-ts";
 import { CATEGORIAS_DE_PRODUTO } from "@kamba/core-ts/trust";
 import type { Hono } from "hono";
 
@@ -195,27 +196,6 @@ export interface OpcoesDaImportacao {
   readonly sessaoDe: (cookie: string | undefined) => Promise<SessaoAberta | null>;
   readonly pedido: (rota: RotaDoPainel) => void;
   readonly falhou: (rota: RotaDoPainel, motivo: MotivoDeErro) => void;
-}
-
-/** Os bytes de um corpo, ou `null` se passar do tecto. Lê aos pedaços, e pára nele. */
-export async function lerAte(pedido: Request, maximo: number): Promise<Uint8Array | null> {
-  const declarado = Number(pedido.headers.get("content-length") ?? Number.NaN);
-  if (Number.isFinite(declarado) && declarado > maximo) return null;
-  if (pedido.body === null) return new Uint8Array();
-  const leitor = pedido.body.getReader();
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maximo) {
-      await leitor.cancel().catch(() => undefined);
-      return null;
-    }
-    partes.push(value);
-  }
-  return Buffer.concat(partes);
 }
 
 function resposta(corpo: unknown, estado: number, extra: Record<string, string>): Response {

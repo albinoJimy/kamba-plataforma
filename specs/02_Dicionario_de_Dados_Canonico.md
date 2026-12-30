@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.338 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.341 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7495,7 +7495,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Espera máxima | 25 dias desde o pedido | — | *proposta*. Por uma encomenda por acabar esperam só o contacto, a ficha e a morada; por uma conversa que não pára espera tudo. Cinco dias antes do prazo interno (§3.50) |
 | Registo de fora | `apagamentos/{dsar_id}.json`, no armazenamento das variáveis `KAMBA_COPIA_STORAGE_*` | — | *proposta*. Identificadores, de todas as fichas da pessoa, e datas. Escreve-se antes de apagar a primeira linha. O fornecedor está por contratar (KAM-575) |
 | As credenciais dele | `copia_storage_access_key_id`, `copia_storage_secret_access_key` | — | *proposta* |
-| Repetir depois de um restauro | `services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>` | o passo por escrever do `RB-K08` | *proposta* |
+| Repetir depois de um restauro | `services/onboarding-web/src/reaplicar_apagamentos.ts`, e no cluster `infra/backup/repetir_apagamentos_no_cluster.py` | o passo por escrever do `RB-K08` | *proposta* |
 | As métricas | `apagamento_pedidos_por_fechar{motivo}`, `apagamento_pedidos_atrasados`, `apagamento_falhas{escopo}`, `apagamento_ligado`, `apagamento_registo_fora` | — | *proposta*. *Gauges* do `onboarding-lote`. O `motivo` tem os valores acima e `por_aplicar` |
 | Os alertas | `apagamento_a_falhar`, `apagamento_parado`, `apagamento_atrasado`, `apagamentos_por_medir` | — | *proposta*, P2, com o `../docs/runbooks/apagamento-de-um-cliente.md` |
 | Correcção do telefone | `corrigir_telefone.ts`, no `worker-canal-entrada`; `Identidade.corrigirTelefone` | — | *proposta* (emenda 1.338). Muda a cifra e o `contacts.phone_hmac`, e tira os BSUID do número antigo. O pedido é um `dsar_requests` de tipo `rectificacao` (§3.50), que fecha com a linha `privacy.dsar_rectificado` |
@@ -7525,6 +7525,41 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | O prazo | `dsar_requests.copia_em` | — | *proposta*. Quando a mensagem saiu. Abre durante **5** minutos, as vezes que o cliente quiser |
 | A marca na conversa | `MARCA_DA_COPIA` = `[endereço da cópia]` | — | *proposta*. Fica na resposta guardada, no painel e no Chatwoot; o endereço só o recebe o WhatsApp do cliente |
 | Quem escreve a cópia | `POST /interno/copia/ler`, no `onboarding-lote` | — | *proposta*. Escreve-se quando se abre, e não se guarda. O que lhe falta vai no `nao_incluido` |
+
+### 3.209 A troca de um segredo (KAM-577)
+
+*Emenda 1.339, **proposta**.* DDL na revisão `0205`: só privilégios. O `kamba_identity` lê e escreve `phone_enc`, `nif_enc` e `email_enc` de `onboarding_case`, dentro da loja; o `kamba_app` não os escreve. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md`, e a prova em `../docs/evidencia/KAM-577.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Passos de um anel | `preparar`, `promover`, `passar`, `voltar`, `retirar`, `abandonar` | «rodar» | *proposta*. A nova entra primeiro no lugar da anterior, para todos a saberem abrir antes de alguém a usar |
+| Onde está a troca | o Secret `kamba-staging-valores-trocas` | — | *proposta*. Só em `staging`, montado como opcional: os serviços vêem dele só a `KAMBA_SECRET_<ID>_ANTERIOR` |
+| Chave que saiu | `RETIRADA.<nome>.<hora>`, no mesmo Secret | — | *proposta*. Nenhum serviço a monta. Guarda-se enquanto houver uma cópia da base que só ela abra |
+| Procedimento de um segredo | `procedimento` no `ops/secrets-inventory.yaml` | — | *proposta*. Aponta para uma secção do RB-K07; confere-o o `secrets_inventory procedimentos` |
+| Passar o que está guardado | `services/onboarding-web/src/passar_chaves.ts` | — | *proposta*. Dá `vistas`, `passadas`, `ilegiveis` e `por_passar`. Só com as duas últimas a zero se retira a antiga |
+
+### 3.210 Os meses seguintes das tabelas partidas (KAM-582)
+
+*Emenda 1.340, **proposta**.* Sem DDL. As partições são as do `db/particoes.py` (KAM-071), e a tarefa que as cria a `particoes-dos-meses-seguintes` (KAM-574).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Se um mês tem partição | `base_particao_existe{tabela,mes}` | — | *proposta*. `mes` é `corrente`, `seguinte` ou `segundo`; 1 quando as partições cobrem o mês todo, em UTC. As tabelas lêem-se do catálogo da base. O `corrente` a 0 é normal no primeiro mês de uma base |
+| Linhas na partição por omissão | `base_particao_omissao_bytes{tabela}` | — | *proposta*. O que ela ocupa; acima de 0, recebeu linhas |
+| Os alertas | `mes_seguinte_da_base_por_criar`, `particoes_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/meses-da-base-por-criar.md` |
+| Levar um mês para a partição dele | `python db/particoes.py mover <aaaa-mm>` | — | *proposta*. Como `kamba_migrator`. Cria o mês e muda as linhas dele que estavam na partição por omissão, numa transacção por tabela |
+
+### 3.211 O que uma frase pode mudar na conversa (KAM-587)
+
+*Emenda 1.341, **proposta**.* Sem DDL. O desenho e as razões estão em `tickets/KAM-587.md`, e as medições em `../docs/evidencia/KAM-587.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do estado da conversa | `KAMBA_ESTADO_DA_CONVERSA` | — | *proposta*. Só `ligada` o liga, no `agr`; **desligado por omissão**. Só vale com a `KAMBA_JORNADA_DO_VENDEDOR`, a `KAMBA_TRADUTOR_DE_ESCOLHAS` e a `KAMBA_CARRINHO_DE_VARIAS_LINHAS` |
+| Passos permitidos | `PERMITIDOS[efeito][fonte]`, no `passos.py` | — | *proposta*. Efeitos: `mostrar`, `juntar`, `largar`, `passar`, `declarar`, `registar`. Fontes: `toque`, `clara`, `vaga`, `modelo`. Diz em que pontos da conversa (`sem_carrinho`, `por_confirmar`, `por_pagar`) cada leitura pode ter efeito. As três são um agrupamento provisório, lido do carrinho e do `stage`; os estados da venda são os da §3.113 |
+| O último pedido visto | `state.pedido_visto` = `{numero, em}` | — | *proposta*. Atravessa turnos e vale **1800** segundos. Só diz qual: o estado, o valor e o prazo lêem-se sempre no COM |
+| O modelo não sabe | `nao_sei` | — | *proposta*. Resposta do `kamba-router` que não é uma intenção: o cliente recebe uma pergunta, e nada muda |
+| O ponto da conversa | `<dados origem="ponto_da_conversa">` | — | *proposta*. Frases fixas, sem nomes, valores nem números |
 
 ## 4. Itens que continuam por decidir
 
@@ -7884,3 +7919,6 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.336 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |
 | 1.337 | Dezembro 2026 | **Emenda (*proposta*), KAM-575: a cópia da base a correr.** §3.207 nova: o processo, o papel da base, a fila, as idades e o destino. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. §3.206: a correcção do telefone a pedido. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |
+| 1.339 | Dezembro 2026 | **Emenda (*proposta*), KAM-577: a troca de um segredo.** §3.209 nova: os passos, onde fica a troca e a chave que saiu, e o procedimento de cada segredo. DDL na revisão `0205`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
+| 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.341 | Dezembro 2026 | **Emenda (*proposta*), KAM-587: o que uma frase pode mudar na conversa.** §3.211 nova: a flag `KAMBA_ESTADO_DA_CONVERSA`, desligada por omissão, a tabela de passos permitidos, o `pedido_visto` e o `nao_sei`. Sem DDL. As 1.339 e 1.340 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |

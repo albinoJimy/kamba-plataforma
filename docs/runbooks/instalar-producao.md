@@ -80,7 +80,7 @@ Lê os dois cofres para a memória, recusa uma chave igual à de `staging`, e ma
 
   A lista que manda é o dicionário `GERAR` do [`valores.py`](../../tools/k3s_staging/valores.py), que os gera em `staging`.
 - **`KAMBA_SECRET_STORAGE_SSE_KEK` e as `KAMBA_SECRET_KEK_*` não se trocam aqui.** Com outra, o que já se cifrou deixa de
-  se ler. A troca é o KAM-577.
+  se ler. A troca está no [`RB-K07`](RB-K07-rotacao-de-segredos.md).
 
 | Recusa | O que fazer |
 |---|---|
@@ -137,8 +137,8 @@ Reinstala a versão que o registo diz ser a anterior, com os ficheiros dela, e r
 
 ## 5. Um valor mudou
 
-O §2, e depois o §3 com o mesmo *digest* e a mesma versão: os Pods que o lêem trocam-se. A troca de cada segredo, um a um, é o
-KAM-577.
+O §2, e depois o §3 com o mesmo *digest* e a mesma versão: os Pods que o lêem trocam-se. A troca de cada segredo, um a um, e a
+ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.md) §3.
 
 ## 6. O que não está feito
 
@@ -147,8 +147,9 @@ KAM-577.
 - As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
 - A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
 - Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
-- **Ninguém avisa se a criação das partições dos meses seguintes falhar.** Cada instalação cria-as outra vez, com dois meses de
-  avanço.
+- Se a criação das partições dos meses seguintes falhar, tocam os alertas do
+  [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), mas são P3 e **não mandam mensagem a ninguém**. Cada
+  instalação cria-as outra vez, com dois meses de avanço.
 - As cópias da base são o KAM-575, e têm de existir antes do primeiro dado verdadeiro. O `copia-base` instala-se com o
   resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
   novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
@@ -161,3 +162,5 @@ KAM-577.
 | 0.2 | 2026-12-29 | O que o `copia-base` faz ao instalar, e a ordem num servidor que substitui outro (KAM-575) | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | O Traefik deixa de ler os Secrets da pilha (KAM-581) | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |
+| 0.5 | 2026-12-29 | A troca de um segredo passa a apontar para o RB-K07 (KAM-577) | Equipa KAMBÁ (redigido por agente) |
+| 0.6 | Dezembro 2026 | O aviso dos meses seguintes da base (KAM-582) | Equipa KAMBÁ (redigido por agente) |

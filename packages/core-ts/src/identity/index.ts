@@ -106,6 +106,7 @@ export type {
   OpcoesDeRotacao,
   PedidoDeResolucao,
   ResultadoDaRotacao,
+  ResultadoDoReembrulho,
   ResultadoDeIniciarRotacao,
   ResultadoDoApagamento,
   ResultadoSql,

@@ -2,7 +2,7 @@
 
     python -m secrets_inventory --root <raiz> all
 
-Alvos: `esquema`, `cobertura`, `uso`, `all`. Todos falham fechados: codigo de
+Alvos: `esquema`, `cobertura`, `uso`, `all`, e `procedimentos`, que nao entra no `all`. Todos falham fechados: codigo de
 saida 1 com a lista de erros, 0 e um resumo quando passam.
 
 Corre-se de dentro de `tools/` (como o `lint_arch`), para que o `python -m`
@@ -17,10 +17,11 @@ import sys
 from pathlib import Path
 
 from .canon import CanonError
-from .inventario import carregar, cobertura, orfas
+from .inventario import carregar, cobertura, orfas, procedimentos
 from .uso import verificar
 
-ALVOS = ("esquema", "cobertura", "uso", "all")
+#: O `procedimentos` (KAM-577) corre no gate 9 e fica fora do `all`, que nao corre em *gate* nenhum.
+ALVOS = ("esquema", "cobertura", "uso", "all", "procedimentos")
 
 
 def _imprimir(erros: list[str]) -> None:
@@ -45,6 +46,12 @@ def correr(raiz: Path, alvo: str) -> int:
             falhou = True
         else:
             print(f"    {len(inventario.segredos)} entradas validas")
+
+    if alvo == "procedimentos":
+        sem = erros_esquema or procedimentos(raiz, inventario)
+        print(f"==> procedimentos de troca: {len(inventario.segredos)} segredos, {len(sem)} por resolver")
+        _imprimir(sem)
+        return 1 if sem else 0
 
     if alvo in ("cobertura", "all"):
         if erros_esquema and alvo == "cobertura":

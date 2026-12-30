@@ -172,7 +172,7 @@ class TestFechoPorAlvo(unittest.TestCase):
         for servico, quantas in self.DEPENDENCIAS_POR_SERVICO.items():
             with self.subTest(servico=servico):
                 fecho = pnpm_lock.fecho(servico, self.grafo)
-                self.assertIn("hono@4.13.13", fecho.terceiros)
+                self.assertIn("hono@4.13.28", fecho.terceiros)
                 self.assertEqual(
                     len(fecho.terceiros), quantas, sorted(fecho.terceiros)
                 )
