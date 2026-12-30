@@ -76,6 +76,15 @@ def medir_o_estado(cliente):
         bem = any(m in r["texto"] for m in marcas)
         emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"])
         certo = certo and bem
+    # KAM-599: uma pergunta sobre a loja, a meio da compra, deixa por onde voltar ao carrinho.
+    r = escrever(cliente, "onde fica a loja?")
+    volta = [i for i in r["opcoes"].values() if i.startswith("cart:abrir:")]
+    emitir("a meio da compra ha por onde voltar", len(volta) == 1, reply_id=r["id"], opcoes=len(r["opcoes"]))
+    certo = certo and len(volta) == 1
+    if volta:
+        r = tocar(cliente, r, "Ver o carrinho")
+        emitir("e o carrinho abre-se", "Carregador" in r["texto"], reply_id=r["id"])
+        certo = certo and "Carregador" in r["texto"]
     escrever(cliente, "cancelar")
     return certo
 

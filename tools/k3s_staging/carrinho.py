@@ -76,6 +76,11 @@ def escrever(cliente, texto):
     return dizer(cliente, texto, {"type": "text", "text": {"body": texto}})
 
 
+def so_saidas(r):
+    """Sem opcoes do passo: nenhuma, ou so as que o envio junta (KAM-599)."""
+    return all(i == "falar_com_humano" or i.startswith(("cart:abrir:", "menu:")) for i in r["opcoes"].values())
+
+
 def tocar(cliente, dada, titulo, tipo="button_reply"):
     if titulo not in dada["opcoes"]:
         raise Falhou("a resposta nao traz a opcao '%s'" % titulo)
@@ -141,7 +146,7 @@ def medir_o_carrinho():
            "Confirmar" in r["opcoes"], "nao ficou so o cabo", reply_id=r["id"])
     velho = r
     r = imagem(cliente, "uma imagem")
-    exigir("a imagem nao compra", "mensagens escritas" in r["texto"] and not r["opcoes"],
+    exigir("a imagem nao compra", "mensagens escritas" in r["texto"] and so_saidas(r),
            "a imagem nao teve o pedido de escrever", reply_id=r["id"], opcoes=len(r["opcoes"]))
     try:
         gravar_preco(posto)
