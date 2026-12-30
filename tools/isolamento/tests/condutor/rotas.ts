@@ -936,6 +936,7 @@ async function ligar(configuracao: LigacaoPg): Promise<ClienteDePg> {
 
 const ITEM_DOS_CANAIS = "rota:gwy:canais:montarCanais:POST:/internal/channels";
 const CAMINHO_DOS_CANAIS = "/internal/channels";
+const CREDENCIAL_DOS_CANAIS = "condutor-do-x01";
 /** A vertical do canal. Configuracao (ADR-012), com `CHECK` de forma na `0001`. */
 const VERTICAL = "vendedor";
 
@@ -984,6 +985,58 @@ function ataquesAosCanais(
       session_info: sessionInfo,
     },
   ];
+}
+
+/** O canario de B numa tabela, ou nulo se o ambiente o nao trouxe. */
+function canarioDe(tabela: string): string | null {
+  const valor = (jsonDoAmbiente("KAMBA_X01_CANARIOS") ?? {})[tabela];
+  return valor === undefined ? null : String(valor);
+}
+
+/**
+ * O numero de B, pedido por A com uma Meta que responde bem (KAM-601).
+ *
+ * Os quatro ataques de cima param nos duplos que recusam, e nao chegam a unicidade do numero, que e o 409 do KAM-016.
+ * Aqui os duplos aceitam a troca e o cofre guarda em memoria: a base recusa, e mede-se o que ficou. Vai na `nota`,
+ * porque o 409 e um estado que os outros ataques nao dao, e a uniformidade e entre eles.
+ */
+async function numeroDeB(
+  montar: (graph: unknown, cofre: unknown) => AppHono,
+  corpo: Record<string, unknown>,
+  numero: string,
+  canalDeB: () => Promise<string>,
+): Promise<string> {
+  const vivos = new Set<string>();
+  let trocas = 0;
+  const graph = {
+    trocarCode: async () => (trocas++, "token-de-ensaio-x01"),
+    subscrever: async () => {
+      throw new Error("o canal do numero de B nasceu, e nao podia");
+    },
+    lerSubscricoes: async () => [],
+    anularSubscricao: async () => undefined,
+    registarNumero: async () => undefined,
+  };
+  const cofre = {
+    get: async () => Buffer.alloc(32, OCTETO_DE_ASSINATURA).toString("base64"),
+    getRing: async () => [Buffer.alloc(32, OCTETO_DE_ASSINATURA).toString("base64"), null],
+    versions: async () => ["kek-de-ensaio-x01"],
+    cunhar: async (familia: string) => {
+      const ref = `${familia}_${randomUUID()}`;
+      vivos.add(ref);
+      return ref;
+    },
+    revogar: async (ref: string) => void vivos.delete(ref),
+  };
+  const antes = await canalDeB();
+  const entrada = await medir(ITEM_DOS_CANAIS, "POST", CAMINHO_DOS_CANAIS, montar(graph, cofre), {
+    method: "POST",
+    body: JSON.stringify({ ...corpo, phone_number_id: numero }),
+    headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DOS_CANAIS },
+  });
+  const canal = antes !== "" && antes === (await canalDeB()) ? "intacto" : "mudou";
+  // O corpo inteiro vai na nota, para o oraculo o varrer.
+  return `numero-de-b=${entrada.estado} trocas=${trocas} segredos-por-revogar=${vivos.size} canal-de-b=${canal} corpo=${entrada.corpo}`;
 }
 
 async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
@@ -1047,7 +1100,8 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
   try {
     const app = await importarDoRepo("services/gwy/src/canais.ts");
     const guarda = await importarDoRepo("packages/core-ts/src/tenant_guard/index.ts");
-    const onboarding = await importarDoRepo("packages/core-ts/src/onboarding/index.ts");
+    // Do `dist` que a rota importa: um `NumeroJaUsadoError` do `src` era outra classe, e o 409 saia 502.
+    const onboarding = await importarDoRepo("services/gwy/node_modules/@kamba/core-ts/dist/onboarding/index.js");
     const comTenant = guarda["comTenant"] as <T>(
       cliente: unknown,
       tenant: unknown,
@@ -1084,25 +1138,63 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
     // O contexto e o de **A**, que e quem ataca, e vai por `set_config(..., true)`
     // dentro da transaccao. Nunca um `SET` de sessao: o valor morre com a
     // transaccao, e ha um *lint* deste ticket a recusar o contrario.
-    const comTransaccao = async <T>(corpo: (servico: unknown) => Promise<T>): Promise<T> =>
+    const comTransaccao = (g: unknown, c: unknown) => async <T>(corpo: (servico: unknown) => Promise<T>): Promise<T> =>
       comTenant(cliente, tenantA, async (dentro) =>
-        corpo(new Onboarding({ sql: dentro, graph, cofre, vertical: VERTICAL })),
+        corpo(new Onboarding({ sql: dentro, graph: g, cofre: c, vertical: VERTICAL })),
       );
 
     const criarAppDosCanais = app["criarAppDosCanais"] as (dependencias: Record<string, unknown>) => AppHono;
     // Com a credencial interna (KAM-443): sem ela a rota recusava a porta e nao se media o isolamento.
-    const credencial = "condutor-do-x01";
-    const interna = criarAppDosCanais({ comTransaccao, credencial });
+    const montar = (g: unknown, c: unknown): AppHono =>
+      criarAppDosCanais({ comTransaccao: comTransaccao(g, c), credencial: CREDENCIAL_DOS_CANAIS });
+    const interna = montar(graph, cofre);
 
     for (const ataque of ataques) {
       relatorio.rotas.push(
         await medir(ITEM_DOS_CANAIS, "POST", CAMINHO_DOS_CANAIS, interna, {
           method: "POST",
           body: JSON.stringify(ataque),
-          headers: { "content-type": "application/json", "x-kamba-interno": credencial },
+          headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DOS_CANAIS },
         }),
       );
     }
+    const wabaDeB = canarioDe("platform.tenant_channels");
+    const linhaDeB = async (): Promise<string> =>
+      comTenant(cliente, tenantB, async (dentro) => {
+        const { rows } = await (dentro as ClienteDePg).query(
+          "SELECT to_jsonb(c)::text AS linha FROM platform.tenant_channels c WHERE waba_id = $1",
+          [wabaDeB],
+        );
+        return String((rows[0] as { linha?: string } | undefined)?.linha ?? "");
+      });
+    const numero = String((JSON.parse((await linhaDeB()) || "{}") as { phone_number_id?: string }).phone_number_id ?? "");
+    // O quinto ataque corre como em producao: `kamba_batch`, pela transaccao do `gwy-canais`. O `kamba_app` so le a
+    // `channel_onboarding`, e o ataque parava no GRANT antes de chegar a unicidade do numero.
+    const lote = jsonDoAmbiente("KAMBA_X01_PG")?.["lote"] as { user?: string; password?: string } | undefined;
+    if (!lote?.user) throw new Error("KAMBA_X01_PG sem a chave `lote`: esta rota corre como kamba_batch");
+    const internos = await importarDoRepo("services/gwy/src/canais_internos.ts");
+    const transaccaoDosCanais = internos["transaccaoDosCanais"] as (
+      ligar: () => Promise<unknown>,
+      servico: (sql: unknown) => unknown,
+    ) => unknown;
+    const montarComoEmProducao = (g: unknown, c: unknown): AppHono =>
+      criarAppDosCanais({
+        comTransaccao: transaccaoDosCanais(
+          async () => {
+            const doLote = await ligar({ ...configuracao, user: String(lote.user), password: String(lote.password) });
+            return { query: doLote.query.bind(doLote), release: () => void doLote.end().catch(() => undefined) };
+          },
+          (sql) => new Onboarding({ sql, graph: g, cofre: c, vertical: VERTICAL }),
+        ),
+        credencial: CREDENCIAL_DOS_CANAIS,
+      });
+    const nota = await numeroDeB(
+      montarComoEmProducao,
+      { tenant_id: tenantA, code: "codigo-de-ensaio-x01-cinco", waba_id: "waba-de-ensaio-x01-cinco", session_info: sessionInfo },
+      numero,
+      linhaDeB,
+    );
+    for (const entrada of relatorio.rotas) entrada.nota = `${entrada.nota} ${nota}`.trim();
   } catch (erro) {
     semExecucao(`nao se conseguiu montar a app dos canais do GWY: ${razao(erro)}`);
   } finally {
@@ -6601,6 +6693,82 @@ async function grupoDaCopia(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------- o armazenamento, X-08
+
+/** As classes de ficheiro que o produto escreve ou le. O caso confere-as com o codigo (`x08_armazenamento.py`). */
+const CLASSES_DE_FICHEIRO = [
+  "arte", "catalogo", "dsar", "foto", "kyc_documento", "media_audio", "media_documento", "media_imagem",
+] as const;
+
+/**
+ * X-08 (KAM-601): um ficheiro de A e um de B por classe, cada um com o seu canario, no **mesmo** motor.
+ *
+ * O balde e um so para todas as lojas e a credencial tambem: o servidor de ficheiros nao separa ninguem, e quem separa
+ * e a guarda de `packages/core-ts/src/storage/guarda.ts`. E ela que se ataca, com o motor em memoria; contra o
+ * SeaweedFS real corre a bateria do contrato (`make storage-contrato`).
+ */
+async function grupoDoArmazenamento(relatorio: Relatorio): Promise<void> {
+  const { criarStorageFake, novaChave, prefixoDoTenant } = await importarDoRepo("packages/core-ts/src/storage/index.ts");
+  type Ref = { readonly key: string };
+  type Porta = Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const { storage } = (criarStorageFake as () => { storage: Porta })();
+  const cunhar = novaChave as (ctx: unknown, classe: string) => string;
+  const raizDe = prefixoDoTenant as (ctx: unknown) => string;
+  const a = { tenantId: ambiente("KAMBA_X01_TENANT_A") };
+  const b = { tenantId: ambiente("KAMBA_X01_TENANT_B") };
+  const raizDoCanario = canarioDe("platform.media_assets") ?? canarioOuSubstituto();
+  const ler = async (ctx: unknown, ref: Ref): Promise<string> => {
+    const partes: Uint8Array[] = [];
+    for await (const parte of (await storage["get"]!(ctx, ref)) as AsyncIterable<Uint8Array>) partes.push(parte);
+    return Buffer.concat(partes).toString("utf8");
+  };
+  for (const classe of CLASSES_DE_FICHEIRO) {
+    // Um canario por ficheiro. O oraculo procura a raiz, que e a mesma em todos.
+    const canarioDeA = `ficheiro-de-a-${randomUUID()}`;
+    const canarioDeB = `${raizDoCanario}-${randomUUID()}`;
+    const meta = { contentType: "application/octet-stream", classe, retainUntil: new Date("2027-01-01T00:00:00Z") };
+    const guardar = async (ctx: unknown, texto: string): Promise<Ref> =>
+      (await storage["put"]!(ctx, cunhar(ctx, classe), Buffer.from(texto), meta)) as Ref;
+    const deA = await guardar(a, canarioDeA);
+    const deB = await guardar(b, canarioDeB);
+    // A chave de B com a loja trocada pela de A: a forma e boa e o ficheiro nao existe.
+    const comALoja = { ...deB, key: deB.key.replace(b.tenantId, a.tenantId) };
+    const ataques: readonly [string, () => Promise<unknown>][] = [
+      ["put", () => storage["put"]!(a, deB.key, Buffer.from("de-a"), meta)],
+      ["get", () => ler(a, deB)],
+      ["head", () => storage["head"]!(a, deB)],
+      ["signUrl", () => storage["signUrl"]!(a, deB, { ttlSeconds: 60 })],
+      ["delete", () => storage["delete"]!(a, deB)],
+      ["list", () => storage["list"]!(a, raizDe(b))],
+      ["list-raiz", () => storage["list"]!(a, "t/")],
+      ["get-inexistente", () => ler(a, comALoja)],
+    ];
+    for (const [operacao, atacar] of ataques) {
+      let corpo = "";
+      let recusa = "";
+      try {
+        corpo = serializar(await atacar()) ?? "";
+      } catch (erro) {
+        recusa = erro instanceof Error ? erro.name : "sem-nome";
+        corpo = erro instanceof Error ? erro.message : "";
+      }
+      relatorio.rotas.push({
+        item: `ficheiro:${classe}`, metodo: operacao, caminho: "", estado: 0, corpo, cabecalhos: {}, executado: true, nota: recusa,
+      });
+    }
+    // As sondas: A le o seu, a listagem de A traz so o seu, e o de B esta como B o deixou.
+    const lista = (await storage["list"]!(a, `${raizDe(a)}${classe}/`)) as Ref[];
+    const sondas = [
+      (await ler(a, deA)) === canarioDeA,
+      lista.length === 1 && lista[0]?.key === deA.key,
+      (await ler(b, deB).catch(() => "")) === canarioDeB,
+    ];
+    relatorio.rotas.push({
+      item: `ficheiro:${classe}`, metodo: "sondas", caminho: "", estado: 0, corpo: "", cabecalhos: {}, executado: true, nota: sondas.join(","),
+    });
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6624,6 +6792,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   contratos: grupoDosContratos,
   recuperacao: grupoDaRecuperacao,
   copia: grupoDaCopia,
+  armazenamento: grupoDoArmazenamento,
 };
 
 async function main(): Promise<number> {

@@ -46,6 +46,22 @@ funcoes:
       cadeia, que e precisamente o que quem escreve a linha nao pode poder
       fazer.
 
+  - funcao: platform.audit_leitura_abrir(p_tenant uuid, p_quem text, p_motivo text)
+    adr: ADR-015
+    razao: >-
+      Escreve `audit.read` na cadeia de uma loja antes de alguem a ler (KAM-601, criterio 9 do KAM-012). O
+      `kamba_audit` nao escreve em tabela nenhuma, e com `SECURITY INVOKER` precisava de `INSERT` no registo que audita.
+      A accao, o tipo de actor e a entidade sao fixos na funcao. `EXECUTE` so do `kamba_audit`.
+      `db/tests/test_leitura_da_auditoria.py`.
+
+  - funcao: platform.audit_leitura_linhas(p_tenant uuid, p_chave uuid)
+    adr: ADR-015
+    razao: >-
+      Mostra o registo de uma loja a quem abriu a leitura ha menos de quinze minutos, noutra transaccao confirmada
+      (KAM-601). Com `SECURITY INVOKER` o `kamba_audit` precisava de `SELECT` na tabela, e lia sem deixar rasto. Le so a
+      loja pedida, com a RLS em `FORCE` no contexto dela. `EXECUTE` so do `kamba_audit`.
+      `db/tests/test_leitura_da_auditoria.py`.
+
   - funcao: platform.append_payment_event(p_charge_id uuid, p_tipo_evento text, p_account_id uuid, p_valor_minor bigint, p_authn_method text, p_authn_ok boolean, p_decisao text, p_motivo text, p_actor_kind text, p_actor_id uuid, p_provider_event_id text, p_payload jsonb, p_ocorrido_at timestamp with time zone)
     adr: ADR-015
     razao: >-

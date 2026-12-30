@@ -639,23 +639,16 @@ class TestPrivilegios(ComAuditoria):
         self.escrever(cursor=cursor)
         self.assertErroSql("42501", cursor, "SELECT 1 FROM platform.audit_log LIMIT 1")
 
-    def test_o_papel_de_auditoria_le_e_nao_escreve(self) -> None:
-        self.escrever()
-        self.ligacao.commit()
-        self.addCleanup(self._limpar_tudo)
+    def test_o_papel_de_auditoria_nao_le_a_tabela_nem_escreve(self) -> None:
+        """Le pelas portas da `0207`, que deixam registo: `test_leitura_da_auditoria.py` (KAM-601)."""
         cursor = self.ligar("audit").cursor()
-        # `count(*) >= 0` e sempre verdadeiro: o teste anterior passava com as
-        # **zero** linhas que o papel ve sem contexto de tenant, que e o estado
-        # real. Apanhado pela revisao adversarial. Agora exige o numero certo,
-        # e por isso tem de pôr o contexto — que e o que o verificador faz.
-        cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
-        cursor.execute("SELECT count(*) FROM platform.audit_log")
-        self.assertEqual(int(cursor.fetchone()[0]), 1)
-        self.assertErroSql(
-            "42501", cursor,
-            "SELECT platform.audit_append(%s,'staff','o','audit.read','e','1',NULL,sha256('x'))",
-            (self.tenant,),
-        )
+        for sql in (
+            "SELECT 1 FROM platform.audit_log",
+            "SELECT 1 FROM platform.audit_heads",
+            "SELECT platform.audit_append(NULL,'staff','o','audit.read','e','1',NULL,sha256('x'))",
+        ):
+            with self.subTest(sql=sql):
+                self.assertErroSql("42501", cursor, sql)
 
     def test_ninguem_tem_delete(self) -> None:
         """Nem o batch: a retencao do `audit_log` depende de um prazo fiscal

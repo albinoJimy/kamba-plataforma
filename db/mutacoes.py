@@ -115,6 +115,7 @@ ISO_LINTS = "tools/isolamento/lints.py"
 ISO_ORACULO = "tools/isolamento/oraculo.py"
 ISO_C01 = "tools/isolamento/baterias/c01_contacto.py"
 ISO_TEXTO = "tools/isolamento/texto.py"
+ISO_X08 = "tools/isolamento/baterias/x08_armazenamento.py"
 COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
 COM_PRODUTOS_TS = "services/com/src/produtos/produtos.ts"
@@ -286,6 +287,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
 REV_CONTA_VAZIA = 'db/migrations/versions/0206_conta_que_diz_como_pagar.py'
 REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
+REV_LEITURA = 'db/migrations/versions/0207_leitura_registada_da_auditoria.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
@@ -8904,6 +8906,26 @@ MUTACOES = [
      "btrim(coalesce(manual_instrucoes, '')) <> ''",
      "coalesce(manual_instrucoes, '') = ''",
      "tests_agr"),
+    # KAM-601. Quem le o registo deixa registo, e nao o pode desfazer.
+    ('revisao 0207: abre-se e le-se na mesma transaccao', REV_LEITURA,
+     "AND a.criado_at < now() AND a.criado_at >",
+     "AND a.criado_at >"),
+    ('revisao 0207: uma leitura aberta serve para sempre', REV_LEITURA,
+     " AND a.criado_at > now() - interval '15 minutes'",
+     ""),
+    # A loja nao se muta: sem o predicado dela, a RLS com `FORCE` recusa na mesma, e a mutacao nao provava nada.
+    ('revisao 0207: a abertura de uma pessoa serve a outra', REV_LEITURA,
+     " AND a.payload_hash = sha256(convert_to(p_chave::text, 'UTF8'))",
+     ""),
+    ('revisao 0207: o papel de auditoria volta a ler a tabela', REV_LEITURA,
+     '    op.execute("REVOKE SELECT ON platform.audit_log FROM kamba_audit")\n',
+     ''),
+    ('isolamento: o ataque aos ficheiros deixa de exigir a recusa', ISO_X08,
+     'if entrada.get("nota") != recusa:',
+     'if False:', ISOLAMENTO_UNIT),
+    ('isolamento: uma classe de ficheiro nova passa sem ataque', ISO_X08,
+     "if sitio not in ESCRITORES:",
+     "if False:", ISOLAMENTO_UNIT),
     ('pagamento manual: o assistente anuncia instrucoes de uma conta vazia', "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "AND (%s OR com_instrucoes)) ",
      "AND (%s OR com_instrucoes OR true)) ",
@@ -16017,10 +16039,8 @@ def _copiar_para_o_isolamento(destino: Path, ignorar) -> None:
         ignore=ignorar,
     )
     # **Todo o `db/*.py`, e nao so este ficheiro.** O corpus do *lint* passou a
-    # ser `db/*.py` inteiro (achado 5 da revisao adversarial), e com ele vem a
-    # excepcao declarada de `db/auditoria.py#main` e o ensaio que exige o
-    # `db/auditoria.py` e o `db/ligacao.py` dentro do corpus. Com um ficheiro so
-    # na copia, a excepcao parecia **morta** e a linha de base ficava vermelha.
+    # ser `db/*.py` inteiro (achado 5 da revisao adversarial), e com ele vem o
+    # ensaio que exige o `db/auditoria.py` e o `db/ligacao.py` dentro do corpus.
     #
     # Medido no *gate* 8 a 2026-11-05, pelo
     # `test_cada_suite_de_tools_corre_verde_so_com_o_que_a_receita_copia` — o

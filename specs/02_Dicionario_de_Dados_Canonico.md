@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.345 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.346 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7605,6 +7605,15 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Um sítio não é um assunto | `PONTO_DE_REFERENCIA` | — | *proposta*. Sai do texto antes de correr a lista de cima, para «junto à cadeia» não parar uma encomenda |
 | Tentativas travadas | `tool_com_dados_de_outro`, `resposta_com_fuga_travada` | — | *proposta*. Alertas P2, sobre `agr_tool_tenant_mismatch_total` e `agr_guard_out_total{veredicto="fuga"}`, com o RB-K10 |
 
+### 3.216 Ler o registo de auditoria deixa registo (KAM-601)
+
+*Emenda 1.346, **proposta**.* Revisão `0207`. A acção `audit.read` já estava no §3.2 e passa a ser escrita.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Abrir uma leitura | `audit_leitura_abrir` | — | *proposta*. Escreve `audit.read` na cadeia da loja, com quem lê e o motivo, e devolve uma chave aleatória, de que o `payload_hash` da linha guarda só o resumo. `SECURITY DEFINER`, só do `kamba_audit` |
+| Ler as linhas de uma loja | `audit_leitura_linhas` | — | *proposta*. Dá as linhas e a cabeça da cadeia a quem abriu a leitura há menos de quinze minutos, noutra transacção já confirmada. `SECURITY DEFINER`, só do `kamba_audit`, que deixa de ter `SELECT` na `audit_log` e na `audit_heads` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7970,3 +7979,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.343 | Dezembro 2026 | **Emenda (*proposta*), KAM-592: os três processos de `prod` que esperam por ordem.** §3.213 nova: a `KAMBA_REEMBOLSOS`, a `KAMBA_LIGAR_NUMERO` e o `sms_alertas_destino`. §3.155 e a nota da configuração do popup mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.344 | Dezembro 2026 | **Emenda (*proposta*), KAM-598: a morada em dúvida e os vários artigos de uma frase.** §3.214 nova: a marca `duvida`, os toques `morada:certa` e `morada:outra`, o aviso `FALTAM_ARTIGOS` e o máximo de artigos. A versão do grafo passa a `1.30.1`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.345 | Dezembro 2026 | **Emenda (*proposta*), KAM-600: o que o cliente conta de si, e as formas novas de dado pessoal.** §3.215 nova: quatro tokens da minimização, as duas listas da política 1.6.0 e dois alertas. O §3.38 muda com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.346 | Dezembro 2026 | **Emenda (*proposta*), KAM-601: ler o registo de auditoria deixa registo.** §3.216 nova: as duas funções por onde o papel de auditoria lê, na revisão `0207`. | Equipa KAMBÁ (redigido por agente) |

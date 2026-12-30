@@ -211,17 +211,14 @@ class TestORepositorio(unittest.TestCase):
     def test_conforme(self) -> None:
         self.assertEqual(lints.verificar(self.RAIZ), [])
 
-    def test_as_duas_excepcoes_sao_as_medidas_e_cada_uma_conta_um_sitio(self) -> None:
-        """Ha **duas**, e as duas apareceram por medicao e nao por conveniencia.
+    def test_a_excepcao_e_a_medida_e_conta_um_sitio(self) -> None:
+        """Ha **uma**, e apareceu por medicao: a leitura do envelope fora de transaccao (KAM-038).
 
-        A primeira e a leitura do envelope fora de transaccao (KAM-038). A
-        segunda e o verificador da cadeia de auditoria (KAM-012), e **so entrou
-        quando o corpus deixou de ser quatro globs**: a revisao adversarial
-        mediu que `db/auditoria.py` tem um `set_config(..., false)` escrito a
-        letra e ficava fora da varredura, pelo que o «0 achados» media menos do
-        que dizia.
+        Havia segunda, o verificador da cadeia de auditoria (KAM-012). O KAM-601
+        pagou-a: o papel de auditoria le por duas portas da base, e o
+        `db/auditoria.py` deixou de pôr contexto.
 
-        Este ensaio existe para que uma terceira entrada seja uma alteracao
+        Este ensaio existe para que uma entrada nova seja uma alteracao
         visivel, e para que o `ocorrencias` de cada uma nao cresca sem ninguem
         dar por isso — e com ele que «um segundo `false` no mesmo sitio e achado
         novo» passa de promessa a verdade.
@@ -232,7 +229,6 @@ class TestORepositorio(unittest.TestCase):
             {
                 "packages/core-ts/src/eventos/trabalhador_bullmq.ts"
                 "#SQL_DEFINIR_TENANT": "KAM-038",
-                "db/auditoria.py#main": "KAM-012",
             },
         )
         for chave, entrada in excepcoes.items():
@@ -240,7 +236,7 @@ class TestORepositorio(unittest.TestCase):
                 self.assertEqual(entrada.ocorrencias, 1)
 
     def test_o_corpus_ve_o_db_inteiro_e_nao_tres_ficheiros(self) -> None:
-        """O `db/auditoria.py` **tem** de estar no corpus: e la o segundo `false`.
+        """O `db/auditoria.py` **tem** de estar no corpus: era la o segundo `false`.
 
         A primeira versao do `CORPUS` levava `rls.py`, `bootstrap.py` e as
         revisoes, debaixo da frase «codigo que corre contra a base, e so esse» —

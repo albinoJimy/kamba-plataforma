@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.345"
+versao_dicionario: "1.346"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39166,6 +39166,35 @@ entradas:
       - "agr_guard_out_total"
       - "veredicto"
       - "fuga"
+    variantes_literais: []
+  - seccao: "3.216"
+    conceito: "Abrir uma leitura"
+    canonico: "audit_leitura_abrir"
+    literais:
+      - "audit_leitura_abrir"
+    nomes:
+      - "audit_leitura_abrir"
+    nomes_nota:
+      - "audit.read"
+      - "payload_hash"
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_audit"
+    variantes_literais: []
+  - seccao: "3.216"
+    conceito: "Ler as linhas de uma loja"
+    canonico: "audit_leitura_linhas"
+    literais:
+      - "audit_leitura_linhas"
+    nomes:
+      - "audit_leitura_linhas"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_audit"
+      - "SELECT"
+      - "audit_log"
+      - "audit_heads"
     variantes_literais: []
 
 tabelas:
