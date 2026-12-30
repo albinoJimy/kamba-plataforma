@@ -604,6 +604,7 @@ class TestConvencoes(ComBase):
                 # pela regra geral («billing_c» < «billing_d» < «billing_o»).
                 ("billing_dunning_steps", "id", "uuid", "gen_random_uuid()"),
                 ("billing_ops_approvals", "id", "uuid", "gen_random_uuid()"),
+                ("billing_payment_claims", "id", "uuid", "gen_random_uuid()"),
                 # KAM-121 (revisao do social do dono): o perfil de marca tem o
                 # `tenant_id` por chave, uma linha por tenant, pela razao da
                 # `trust_level` («billing_o» < «br» < «ca»).

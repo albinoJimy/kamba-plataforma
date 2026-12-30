@@ -16308,6 +16308,8 @@ FORA_DO_AGR_UNIT = (
     "test_conversas_geradas",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
+    # KAM-605: nenhuma mutacao da lista toca nos avisos de uma loja parada.
+    "test_loja_parada",
     "test_admissao",
     "test_arranque",
     "test_arranque_validacao",
