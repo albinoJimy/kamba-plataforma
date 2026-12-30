@@ -97,6 +97,40 @@ tests:
         alertname: mensalidade_sem_preco
         exp_alerts: []
 
+  - interval: 5m
+    name: "mensalidade_declaracao: dois dias avisa, cinco dias toca mais alto, e a resposta apaga os dois"
+    input_series:
+      - series: 'mensalidade_declaracao_por_ver_age_seconds{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '0+300x1560 0x240'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: gov
+            exp_annotations:
+              resumo: Um dono disse ha mais de dois dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 119h
+        alertname: mensalidade_declaracao_esquecida
+        exp_alerts: []
+      - eval_time: 123h
+        alertname: mensalidade_declaracao_esquecida
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: gov
+            exp_annotations:
+              resumo: Um dono disse ha mais de cinco dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 135h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+
   - interval: 1m
     name: "mensalidade_muitas_paragens"
     input_series:
@@ -139,4 +173,10 @@ tests:
         exp_alerts: []
       - eval_time: 24h
         alertname: mensalidade_muitas_paragens
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_declaracao_esquecida
         exp_alerts: []

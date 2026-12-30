@@ -2852,6 +2852,17 @@ INVENTARIO["subscription_items"] = {
     "acabado_motivo": ("text", SIM, None, "nao — como o `motivo`"),
     "acabado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
+INVENTARIO["billing_payment_claims"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "billing_cycle_id": ("uuid", NAO, None, "nao"),
+    "referencia": ("text", NAO, None, "nao — o numero da operacao no banco, da propria loja; um IBAN recusa-se por CHECK"),
+    "segura": ("boolean", NAO, None, "nao — se o assistente espera pela resposta; decide-o a base"),
+    "declarado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recusado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "recusado_por": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "motivo": ("text", SIM, None, "nao — porque nao se encontrou; nem telefone nem IBAN, por CHECK"),
+}
 INVENTARIO["billing_cycle_items"] = {
     "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
     "tenant_id": ("uuid", NAO, None, "nao"),
@@ -4851,6 +4862,8 @@ class TestInventario(ComBase):
                         "billing_ops_approvals_charge_fk",
                         # KAM-534 (revisao da mensalidade): sem cascata. Uma parcela cobrada nao se apaga com o acordo.
                         "subscription_items_tenant_fk",
+                        # KAM-605: sem cascata, pela mesma razao.
+                        "billing_payment_claims_ciclo_fk",
                         "billing_cycle_items_ciclo_fk",
                         "billing_cycle_items_item_fk",
                         "billing_account_changes_conta_fk",
@@ -6097,6 +6110,12 @@ class TestInventario(ComBase):
                     "billing_cycle_items_valor_ck",
                     "billing_dunning_steps_entregue_ck",
                     "billing_ops_approvals_pessoa_ck",
+                    "billing_payment_claims_motivo_ck",
+                    "billing_payment_claims_pkey",
+                    "billing_payment_claims_recusa_ck",
+                    "billing_payment_claims_recusado_por_ck",
+                    "billing_payment_claims_referencia_ck",
+                    "billing_payment_claims_uma_uq",
                     "subscription_items_acabado_ck",
                     "subscription_items_acabado_por_ck",
                     "subscription_items_criado_por_ck",

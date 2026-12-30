@@ -130,8 +130,9 @@ export const ROTAS_DO_PAINEL = [
   "conta_bancaria_pedir",
   "conta_bancaria_cancelar",
   "limitacao_recorrer",
-  // KAM-534: a página da mensalidade.
+  // KAM-534: a página da mensalidade. KAM-605: o dono diz que já transferiu.
   "mensalidade",
+  "mensalidade_transferi",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

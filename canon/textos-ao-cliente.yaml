@@ -45,6 +45,12 @@ textos:
     copias:
       - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DA_CONFIRMACAO_DO_PARAR"
 
+  - id: confirmacao_do_parar_parada
+    texto: "Feito: a {loja} não lhe vai enviar promoções, nem os avisos dos seus pedidos, e o assistente deixa de responder nesta conversa."
+    accao_seguinte: "nenhuma: a loja não tem o assistente a responder"
+    copias:
+      - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA"
+
   - id: aviso_de_pausa
     texto: "Esta conversa está em pausa: o assistente da {loja} não está a responder. Toque em Continuar para voltar a falar com o assistente, ou em Falar com a loja para ser atendido por uma pessoa."
     accao_seguinte: "tocar em Continuar ou em Falar com a loja"
@@ -462,6 +468,44 @@ textos:
     accao_seguinte: "tocar em Continuar"
     copias:
       - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.noConsentimento"
+
+  # KAM-605: os mesmos avisos numa loja com o assistente parado por falta da mensalidade, onde escrever não
+  # tem resposta. PROPOSTA. Os que não dão saída nenhuma são de uma conversa que ficou tratada, ou de um abuso.
+  - id: loja_parada_atendimento_terminou
+    texto: "O seu atendimento com o colega terminou."
+    accao_seguinte: "nada: a conversa com o colega acabou"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.fim"
+
+  - id: loja_parada_alternativas
+    texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá."
+    accao_seguinte: "ligar, escrever um e-mail ou ir à loja"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.alternativas"
+
+  - id: loja_parada_sem_passagem
+    texto: "Não conseguimos passar a sua conversa a uma pessoa da loja. Pode ligar para a loja, ou passar por lá."
+    accao_seguinte: "ligar ou ir à loja"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.semPassagem"
+
+  - id: loja_parada_assistente_falhou
+    texto: "Desculpe, não consegui responder à sua mensagem por uma falha técnica. Pode ligar para a loja, ou passar por lá."
+    accao_seguinte: "ligar ou ir à loja"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.falhou"
+
+  - id: loja_parada_pausa_por_abuso
+    texto: "Vou fazer uma pausa nesta conversa."
+    accao_seguinte: "nada: a conversa fica em pausa"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.abuso"
+
+  - id: loja_parada_por_configurar
+    texto: "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Pode também ligar para a loja, ou passar por lá."
+    accao_seguinte: "esperar, ligar ou ir à loja"
+    copias:
+      - "services/worker-canal/src/loja_parada.ts#TEXTOS_DA_LOJA_PARADA.porConfigurar"
 
   - id: alternativas_ao_fim_das_24h
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."

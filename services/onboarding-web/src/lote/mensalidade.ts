@@ -7,6 +7,7 @@
  * mensalidade_parada_age_seconds                 gauge    desde a última volta boa da tarefa mais atrasada
  * mensalidade_lojas_sem_preco                    gauge    lojas activas sem preço no próximo mês
  * mensalidade_aviso_por_entregar_age_seconds     gauge    a idade do aviso mais antigo que ninguém recebeu
+ * mensalidade_declaracao_por_ver_age_seconds     gauge    a idade do «já transferi» mais antigo a que ninguém respondeu
  * mensalidade_paragens_do_dia                    gauge    assistentes parados hoje
  * ```
  *
@@ -17,6 +18,7 @@
 import { carteiroDaMensalidade, type OpcoesDaVolta } from "@kamba/core-ts/avisos";
 import type { Logger } from "@kamba/core-ts/logger";
 import {
+  HA_DECLARACAO,
   INTERVALO_DA_REGUA_MS,
   MetricasDaRegua,
   type RelatorioDaRegua,
@@ -48,7 +50,16 @@ export const SQL_AVISO_POR_ENTREGAR = `
     FROM platform.billing_dunning_steps d
     JOIN platform.billing_cycles c ON c.id = d.billing_cycle_id AND c.tenant_id = d.tenant_id
     JOIN platform.subscriptions s ON s.id = c.subscription_id AND s.estado IN ('ativa', 'em_atraso')
-   WHERE d.entregue_at IS NULL AND c.estado IN ('cobranca_emitida', 'em_atraso')
+   WHERE d.entregue_at IS NULL AND c.estado IN ('cobranca_emitida', 'em_atraso') AND NOT ${HA_DECLARACAO}
+`;
+
+/** O «já transferi» mais antigo a que ninguém respondeu (KAM-605). Conta até o mês ficar pago: com uma só aprovação, quem espera continua a ser o dono. */
+export const SQL_DECLARACAO_POR_VER = `
+  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - k.declarado_at))), 0)::float8 AS valor
+    FROM platform.billing_payment_claims k
+    JOIN platform.billing_cycles c ON c.id = k.billing_cycle_id AND c.tenant_id = k.tenant_id
+    JOIN platform.subscriptions s ON s.id = c.subscription_id AND s.estado <> 'cancelada'
+   WHERE k.recusado_at IS NULL AND c.estado IN ('cobranca_emitida', 'em_atraso')
 `;
 
 export const SQL_PARAGENS_DO_DIA = `
@@ -71,6 +82,10 @@ export class Mensalidade {
     new MetricaDaEspera(
       "mensalidade_aviso_por_entregar_age_seconds", "Idade do aviso da mensalidade mais antigo por entregar, em segundos.",
       SQL_AVISO_POR_ENTREGAR, "mensalidade_por_ler",
+    ),
+    new MetricaDaEspera(
+      "mensalidade_declaracao_por_ver_age_seconds", "Idade da transferencia declarada mais antiga por responder, em segundos.",
+      SQL_DECLARACAO_POR_VER, "mensalidade_por_ler",
     ),
     new MetricaDaEspera(
       "mensalidade_paragens_do_dia", "Assistentes parados hoje por falta de pagamento.", SQL_PARAGENS_DO_DIA, "mensalidade_por_ler",

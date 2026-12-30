@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.50 |
+| Versão | 1.51 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -241,9 +241,11 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
 | `mes_seguinte_da_base_por_criar` | P3 | `meses-da-base-por-criar.md` | sim | KAM-582. Não é do §9.2; a severidade, os 10 dias e as horas são *proposta* |
 | `particoes_por_medir` | P3 | `meses-da-base-por-criar.md` | sim | KAM-582. Não é do §9.2; os 15 min são *proposta* |
-| `mensalidade_parada` | P2 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; a meia hora é *proposta*. Só toca com a mensalidade ligada, como as quatro seguintes |
+| `mensalidade_parada` | P2 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; a meia hora é *proposta*. Só toca com a mensalidade ligada, como as outras da mensalidade |
 | `mensalidade_paragem_a_espera` | P2 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; as 12 h são *proposta* |
 | `mensalidade_aviso_por_entregar` | P3 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; o dia é *proposta* |
+| `mensalidade_declaracao_por_ver` | P3 | `mensalidade.md` | sim | KAM-605. Não é do §9.2; os dois dias são *proposta* |
+| `mensalidade_declaracao_esquecida` | P2 | `mensalidade.md` | sim | KAM-605. Não é do §9.2; os cinco dias são *proposta* |
 | `mensalidade_sem_preco` | P2 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; a hora é *proposta* |
 | `mensalidade_muitas_paragens` | P2 | `mensalidade.md` | sim | KAM-534. Não é do §9.2; as cinco são a *proposta* do KAM-058 |
 | `conversas_do_chatwoot_fora_do_prazo` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; a severidade e as 13 h são *proposta* |
@@ -426,3 +428,4 @@ procedimento.
 | 1.48 | Dezembro 2026 | **KAM-574**: o [`instalar-producao.md`](instalar-producao.md), na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.49 | Dezembro 2026 | **KAM-582**: as duas regras dos meses seguintes da base, com o [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.50 | Dezembro 2026 | **KAM-534**: as cinco regras da mensalidade das lojas, com o [`mensalidade.md`](mensalidade.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.51 | Dezembro 2026 | **KAM-605**: as duas regras do dono que diz que já transferiu, no [`mensalidade.md`](mensalidade.md). | Equipa KAMBÁ (redigido por agente) |

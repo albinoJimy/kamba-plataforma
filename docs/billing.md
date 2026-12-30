@@ -126,7 +126,8 @@ seguidos, um SMS que não chegou trava os seguintes, e a data que cada aviso pro
 chega é uma tarefa para uma pessoa, à vista na consola.
 
 **Ninguém pára por falha nossa.** A paragem espera, com alerta, enquanto o `pay` estiver parado ou houver uma aprovação a
-meio. Pago o mês, o assistente volta na volta seguinte, e os dias parados não se cobram.
+meio. Espera também quando o dono diz, na página «Mensalidade», que já transferiu, até uma pessoa da KAMBÁ responder: uma vez
+por mês, e já sem efeito para quem tem dois meses não encontrados em 180 dias e ainda por pagar (KAM-605). Pago o mês, o assistente volta na volta seguinte, e os dias parados não se cobram.
 
 **O Trust & Safety manda.** A uma loja suspensa por ele não se abre mês nem se avisa, e pagar não lhe levanta a sanção.
 
@@ -143,3 +144,4 @@ O aviso prévio que a lei exige para parar um serviço pago é INDÍCIO (Art. 16
 | 1.0 | Novembro 2026 | KAM-059: emissão inicial — o ciclo, a dupla de ops, o processo manual da factura-recibo e a comissão em sombra. | Equipa KAMBÁ |
 | 1.1 | Novembro 2026 | KAM-058: a régua de cobrança (§5) e o agendamento pelo `ProcessoDaCobranca` (§1). | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-534: os dois processos que correm isto, desligados; o teste de 30 dias, as parcelas e a consola; a falta da mensalidade pára o assistente e já não suspende a loja (§1, §2 e §5). | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | KAM-605: o dono diz que já transferiu, e o assistente não pára até a KAMBÁ responder (§5). | Equipa KAMBÁ (redigido por agente) |

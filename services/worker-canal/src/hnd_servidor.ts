@@ -103,6 +103,7 @@ import { Hono } from "hono";
 
 import { criarAppDoHnd, type MontagemDoHnd, porqueFalhou } from "./hnd.ts";
 import { SERVICE, VERSION } from "./meta.ts";
+import { TEXTOS_DA_LOJA_PARADA, lojaParada } from "./loja_parada.ts";
 import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
 export const PORTA_POR_OMISSAO = 3026;
@@ -242,6 +243,18 @@ async function enviarAviso(
   return pedido === null ? null : enviar(pedido);
 }
 
+/** Cada texto que convida o cliente a escrever, e o que sai com o assistente parado (KAM-605). */
+export const NA_LOJA_PARADA: Readonly<Record<string, string>> = {
+  [MSG_FIM_DO_ATENDIMENTO]: TEXTOS_DA_LOJA_PARADA.fim,
+  [MSG_ALTERNATIVAS]: TEXTOS_DA_LOJA_PARADA.alternativas,
+  [TEXTOS_APROVADOS.alternativas]: TEXTOS_DA_LOJA_PARADA.alternativas,
+  [MSG_SEM_PASSAGEM]: TEXTOS_DA_LOJA_PARADA.semPassagem,
+  [MSG_ASSISTENTE_FALHOU]: TEXTOS_DA_LOJA_PARADA.falhou,
+  [MSG_PAUSADA_POR_ABUSO]: TEXTOS_DA_LOJA_PARADA.abuso,
+  [TEXTOS_APROVADOS.pausaPorAbuso]: TEXTOS_DA_LOJA_PARADA.abuso,
+  [TEXTOS_POR_CONFIGURAR.aoCliente]: TEXTOS_DA_LOJA_PARADA.porConfigurar,
+};
+
 /** O pedido ao `Saida` de um aviso do HND, ou `null` sem conversa. */
 async function pedidoDoAviso(
   alvo: { readonly tenantId: string; readonly conversationId: string },
@@ -256,6 +269,7 @@ async function pedidoDoAviso(
   );
   const canal = rows[0];
   if (canal === undefined) return null;
+  if (await lojaParada(bd, alvo.tenantId)) [texto, botoes] = [NA_LOJA_PARADA[texto] ?? texto, []];
   return {
     tenantId: alvo.tenantId,
     channelId: canal.channel_id,

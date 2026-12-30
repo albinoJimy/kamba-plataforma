@@ -388,6 +388,7 @@ REV_LISTA_DE_ESPERA = _revisao_por_glob("*_lista_de_espera.py")
 REV_REGUA = _revisao_por_glob("*_regua_de_cobranca.py")
 #: KAM-534: a mensalidade da loja, que reescreve parte do que a de cima criou.
 REV_MENSALIDADE = _revisao_por_glob("*_mensalidade_da_loja.py")
+REV_JA_TRANSFERI = _revisao_por_glob("*_ja_transferi.py")
 #: KAM-058: o motor da regua. So o `tests_bd/regua.bd.test.ts` (suite
 #: `tests_lote`) o corre contra a base.
 REGUA_TS = "packages/core-ts/src/pagamentos/regua.ts"
@@ -14936,6 +14937,23 @@ MUTACOES = [
     ("mensalidade: aprova-se outro valor", REV_MENSALIDADE,
      "          ELSIF p_valor_minor IS DISTINCT FROM v_valor THEN\n",
      "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # ------------------------------ KAM-605 (o dono diz que ja transferiu)
+    #
+    # A declaracao nao segura nada, e quem transferiu para na mesma: `quem diz que já transferiu não pára`.
+    ("ja transferi: a declaracao nao segura a paragem", REGUA_TS,
+     "      if (linha.declarada === true) continue;\n",
+     "",
+     "tests_lote"),
+    # Sem o tecto, uma loja adia sem fim: `test_o_tecto`.
+    ("ja transferi: a terceira por encontrar ainda segura", REV_JA_TRANSFERI,
+     "d.recusado_at > now() - interval '180 days') < 2\n",
+     "d.recusado_at > now() - interval '180 days') < 99\n",
+     "tests_pagamentos"),
+    # Uma recusa por cima de quem ja viu o dinheiro: `test_quem_ja_viu_o_dinheiro_ganha`.
+    ("ja transferi: recusa-se o que outra pessoa ja viu", REV_JA_TRANSFERI,
+     "            RETURN 'mensalidade_ja_vista';\n",
+     "            NULL;\n",
      "tests_pagamentos"),
     # ------------------------------ KAM-117 (revisao dos KPIs de churn)
     #

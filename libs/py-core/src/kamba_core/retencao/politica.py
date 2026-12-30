@@ -695,6 +695,7 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.billing_cycles": "ciclos de facturacao do negocio",
     # KAM-534: a mensalidade. Quem decide e o codigo de uma pessoa da KAMBA, e o motivo recusa telefones e IBAN.
     "platform.subscription_items": "o que a loja paga a KAMBA por cima da base",
+    "platform.billing_payment_claims": "o dono diz que transferiu um mes: o numero da operacao, que recusa IBAN",
     "platform.billing_cycle_items": "as parcelas de um mes da assinatura do negocio",
     "platform.billing_account_changes": "a conta da KAMBA, e quem a propos e confirmou",
     "platform.billing_checks": "a hora de cada tarefa da mensalidade, sem tenant",

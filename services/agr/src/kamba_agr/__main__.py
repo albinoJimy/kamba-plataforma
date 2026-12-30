@@ -123,6 +123,7 @@ from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
+from .loja_parada import paragem_ligada
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
 from .ligacao import (
@@ -1389,6 +1390,7 @@ def main() -> int:
             # (`painel` ou `whatsapp`), que o executor poe no `CANAL_DO_TURNO`.
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
+            paragem=paragem_ligada(os.environ),
         ),
         "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS, log=log),
         "modos": modos_do_hnd,
@@ -1610,7 +1612,7 @@ def main() -> int:
             aviso=lambda onde, motivo: log.warn(outcome=onde, error_code=motivo),
         ),
         notificador=evt.Notificador(
-            cliente=NotificacaoPelaResposta(ligar_para_saida),
+            cliente=NotificacaoPelaResposta(ligar_para_saida, paragem=paragem_ligada(os.environ)),
             dono=avisos_ao_dono,
             metricas=METRICAS,
             aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),

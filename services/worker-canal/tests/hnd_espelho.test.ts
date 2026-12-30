@@ -14,8 +14,10 @@ import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import { SQL_ESCRITO_NA_PASSAGEM, chaveDoContactoNoProvedor } from "@kamba/core-ts/modos";
 import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
+import { SQL_ASSISTENTE_PARADO } from "@kamba/core-ts/chr";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
+import * as hnd from "../src/hnd_servidor.ts";
 import {
   MSG_ALTERNATIVAS,
   MSG_FIM_DO_ATENDIMENTO,
@@ -474,6 +476,35 @@ test("o aviso do HND sai com doBot false e a chave que lhe dao (KAM-343)", async
   const vazio = { query: async () => ({ rows: [] }) } as never;
   assert.equal(await avisoAoCliente({ tenantId: T, conversationId: V }, MSG_FIM_DO_ATENDIMENTO, "k", vazio, enviar), false);
   assert.equal(enviados.length, 1);
+});
+
+test("numa loja com o assistente parado nenhum aviso convida a escrever, e nenhum leva botões (KAM-605)", async (t) => {
+  const flags = ["KAMBA_MENSALIDADE", "KAMBA_PARAGEM_DO_ASSISTENTE"];
+  const antes = flags.map((f) => process.env[f]);
+  t.after(() => flags.forEach((f, i) => (antes[i] === undefined ? delete process.env[f] : (process.env[f] = antes[i]))));
+  const dizer = async (texto: string, parado: boolean) => {
+    const { enviados, enviar } = enviador();
+    const bd = {
+      query: async (sql: string) =>
+        ({ rows: sql === SQL_ASSISTENTE_PARADO ? [{ parado }] : [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] }),
+    } as never;
+    await avisoAoCliente({ tenantId: T, conversationId: V }, texto, "k", bd, enviar, ["continuar"]);
+    return enviados[0]?.corpo as { tipo: string; texto: string };
+  };
+  // Todos os textos ao cliente deste processo: um novo que convide a escrever e não entre na lista cai aqui.
+  const todos = Object.entries(hnd).flatMap(([nome, v]) =>
+    nome.startsWith("MSG_") ? [v as string] : nome === "TEXTOS_APROVADOS" ? Object.values(v as Record<string, string>) : [],
+  );
+  assert.ok(todos.length >= 9, String(todos.length));
+  for (const f of flags) process.env[f] = "ligada";
+  for (const texto of [...todos, TEXTOS_POR_CONFIGURAR.aoCliente]) {
+    const corpo = await dizer(texto, true);
+    assert.equal(corpo.tipo, "texto", texto);
+    assert.doesNotMatch(corpo.texto, /escreva|escrever-|é só escrever|o assistente|toque|peça/i, corpo.texto);
+    assert.deepEqual([(await dizer(texto, false)).texto, (await dizer(texto, false)).tipo], [texto, "botoes"], "a loja que paga lê o de sempre");
+  }
+  delete process.env["KAMBA_PARAGEM_DO_ASSISTENTE"];
+  assert.equal((await dizer(MSG_FIM_DO_ATENDIMENTO, true)).texto, MSG_FIM_DO_ATENDIMENTO, "sem a flag, nada muda");
 });
 
 test("os textos do HND nao prometem um colega que ninguem chamou (KAM-343, criterio 4)", () => {

@@ -974,6 +974,11 @@ TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "pa
 #: duas sem tenant: as propostas da conta da KAMBA (`billing_account_changes`) e a hora de cada tarefa (`billing_checks`).
 TABELAS_MENSALIDADE = ("billing_account_changes", "billing_checks", "billing_cycle_items", "subscription_items")
 
+#: O que a revisao do «ja transferi» (KAM-605, `0211`) acrescenta, pelo nome.
+#:
+#: Uma, de tenant e com RLS `FORCE` pela `tenant_iso`: o dono diz que transferiu um mes. So as duas funcoes a escrevem.
+TABELAS_JA_TRANSFERI = ("billing_payment_claims",)
+
 #: O que a revisao dos documentos da loja (KAM-531) acrescenta, pelo nome.
 #:
 #: Duas, com RLS `FORCE` pela `tenant_iso` e so do `kamba_batch`: o aviso por dar ao dono de um registo
@@ -1042,11 +1047,15 @@ TABELAS = tuple(
         + TABELAS_DONO_SEM_TELEMOVEL
         + TABELAS_AUTORIZACAO_DA_APD
         + TABELAS_MENSALIDADE
+        + TABELAS_JA_TRANSFERI
     )
 )
 
-#: O que existe em `platform` antes da revisao da mensalidade da loja (KAM-534), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DA_MENSALIDADE = tuple(sorted(set(TABELAS) - set(TABELAS_MENSALIDADE)))
+#: O que existe em `platform` antes da revisao do «ja transferi» (KAM-605), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DO_JA_TRANSFERI = tuple(sorted(set(TABELAS) - set(TABELAS_JA_TRANSFERI)))
+
+#: O que existe em `platform` antes da revisao da mensalidade da loja (KAM-534). Deriva do de cima desde o KAM-605.
+TABELAS_ANTES_DA_MENSALIDADE = tuple(sorted(set(TABELAS_ANTES_DO_JA_TRANSFERI) - set(TABELAS_MENSALIDADE)))
 
 #: O que existe em `platform` antes da revisao da autorizacao da APD (KAM-558). Deriva do de cima desde o KAM-534.
 TABELAS_ANTES_DA_AUTORIZACAO_DA_APD = tuple(sorted(set(TABELAS_ANTES_DA_MENSALIDADE) - set(TABELAS_AUTORIZACAO_DA_APD)))

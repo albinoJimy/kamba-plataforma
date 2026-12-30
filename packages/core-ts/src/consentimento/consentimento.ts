@@ -105,7 +105,12 @@ import {
 } from "./metricas.ts";
 import { idEstavel } from "../id_estavel/index.ts";
 import { preencher, provaDeConsentimento } from "./prova.ts";
-import { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_AVISO_DE_PAUSA, TEXTO_DO_SABER_MAIS } from "./textos.ts";
+import {
+  TEXTO_DA_CONFIRMACAO_DO_PARAR,
+  TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA,
+  TEXTO_DO_AVISO_DE_PAUSA,
+  TEXTO_DO_SABER_MAIS,
+} from "./textos.ts";
 
 /** O que uma passagem pelo gate precisa de saber da mensagem que chegou. */
 export interface Mensagem {
@@ -311,7 +316,7 @@ export class ConsentGate {
    * fechada), e isso é deliberado: o caminho de uma mensagem de um cliente não
    * se interrompe por uma decisão de política, interrompe-se por um defeito.
    */
-  async tratar(mensagem: Mensagem, opcoes: { readonly emPausa?: boolean } = {}): Promise<Resultado> {
+  async tratar(mensagem: Mensagem, opcoes: { readonly emPausa?: boolean; readonly assistenteParado?: boolean } = {}): Promise<Resultado> {
     const emPausa = opcoes.emPausa === true;
     const vigente = await this.textoVigente();
     if (vigente === null) {
@@ -465,7 +470,7 @@ export class ConsentGate {
       // e a confirmação do «PARAR» têm texto próprio; só o aviso repete o vigente.
       const corpo: CorpoDoAviso =
         accao === "registar_revogacao"
-          ? { texto: preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR, loja), botoes: [] }
+          ? { texto: preencher(opcoes.assistenteParado === true ? TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA : TEXTO_DA_CONFIRMACAO_DO_PARAR, loja), botoes: [] }
           : accao === "enviar_politica"
             ? { texto: preencher(TEXTO_DO_SABER_MAIS, loja), botoes: [...BOTOES] }
             : emPausa

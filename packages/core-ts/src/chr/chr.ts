@@ -61,10 +61,12 @@
 
 import { eParar } from "../consentimento/parar.ts";
 import type { BotaoDoAviso } from "../consentimento/contrato.ts";
+import { BOTOES } from "../consentimento/contrato.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
 import type { Pin } from "../identity/moradas.ts";
+import { BOTAO_DO_COLEGA } from "../modos/ligacao.ts";
 import type { PedidoDeMidia, ResultadoDeMidia } from "../med/contrato.ts";
 import { type Accao, type DecisaoDoGate, tenantGate } from "../ten/estados.ts";
 import type { ResolvedorDeCanal } from "./canal.ts";
@@ -72,6 +74,7 @@ import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
   SQL_MARCAR_TESTE_RECEBIDO,
   SQL_ASSISTENTE_PARADO,
+  SQL_CONFIRMA_PAGAMENTOS,
   SQL_PAPEL,
   SQL_TESTE_ABERTO,
   SQL_TRANSFERENCIA_POR_PAGAR,
@@ -172,6 +175,8 @@ export interface ConsentimentoDoChr {
     readonly botao: string | null;
     readonly texto: string | null;
     readonly modo: Modo;
+    /** KAM-605: a loja não pagou a mensalidade, e a confirmação do «PARAR» não convida a escrever outra vez. */
+    readonly assistenteParado?: boolean;
   }): Promise<{
     readonly invocaAgr: boolean;
     readonly modo: Modo;
@@ -319,11 +324,13 @@ export function quandoChegou(hora: string | undefined, agora: Date): Date {
 }
 
 /**
- * Os botões que o AGR manda a quem já tem uma encomenda (`PREFIXO_DA_FALTA` e `PREFIXO_DO_NOVO_DIA`, em
- * `services/agr/src/kamba_agr/saida.py`), e que valem com o assistente parado (KAM-534).
+ * O que ainda se toca com o assistente parado (KAM-534 e KAM-605): os botões de uma encomenda já feita, que o AGR manda
+ * (`BOTOES_QUE_PASSAM`, em `services/agr/src/kamba_agr/loja_parada.py`; um ensaio confronta as duas listas). Incluem os
+ * das mensagens-modelo da Meta, que não se podem tirar de lá. Os que começam uma compra não passam.
  */
-const BOTOES_DE_UMA_ENCOMENDA_JA_FEITA = ["falta:", "dia:"] as const;
-
+const BOTOES_COM_O_ASSISTENTE_PARADO = [
+  "falta:", "dia:", "corr:", "enc:", "pagar:", "tentar:", "resto:", "pago:", "paguei:", "anexo:", "comprovativo:",
+] as const;
 /**
  * O CHR. Uma instância por processo.
  *
@@ -540,7 +547,9 @@ export class Chr {
         const calado =
           this.#paragem &&
           quem === "cliente" &&
-          (await cliente.query(SQL_ASSISTENTE_PARADO, [contexto.tenant_id])).rows[0]?.["parado"] === true;
+          (await cliente.query(SQL_ASSISTENTE_PARADO, [contexto.tenant_id])).rows[0]?.["parado"] === true &&
+          // KAM-605: a segunda pessoa da loja confirma pagamentos do que já se vendeu, como o dono.
+          (await cliente.query(SQL_CONFIRMA_PAGAMENTOS, [contexto.tenant_id, contactId])).rows[0]?.["confirma"] !== true;
         return { conversa: aberta, persona: quem, emTeste: aberto, parado: calado };
       },
     );
@@ -587,13 +596,15 @@ export class Chr {
     // Só com a matriz de estados a deixar processar: num tenant `pendente`,
     // `suspenso` ou `encerrado` (fora do teste do dono) o gate não grava prova nem muda modos, e a
     // mensagem segue para a recusa do estado como antes (achado 4 da revisão).
-    // KAM-534: com o assistente parado só o «PARAR» passa por aqui. O aviso e o «Continuar» prometiam uma resposta
-    // que não vinha.
+    // KAM-534: com o assistente parado o que se escreve não passa por aqui, salvo o «PARAR»: o aviso prometia uma resposta
+    // que não vinha. KAM-605: os três botões do aviso passam, porque o toque numa encomenda já feita pode abri-lo. O
+    // «Falar com a loja» vai a uma pessoa, e o «Continuar» só grava a prova: o botão da encomenda, tocado outra vez, já serve.
+    const doAviso = lojaParada && modo === MODO_POR_OMISSAO && (BOTOES as readonly string[]).includes(evento.botao ?? "");
     if (
       this.#consentimento !== undefined &&
       persona === "cliente" &&
       evento.kind === "message" &&
-      (!parado || (evento.texto != null && eParar(evento.texto))) &&
+      (!parado || doAviso || (evento.texto != null && eParar(evento.texto))) &&
       (modo === MODO_POR_OMISSAO ||
         modo === "pausada" ||
         // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
@@ -617,6 +628,7 @@ export class Chr {
         botao: evento.botao ?? null,
         texto: evento.texto ?? null,
         modo,
+        assistenteParado: lojaParada,
       });
       // KAM-343, achado 1 da revisão da fase 4a: o «PARAR» com um colega a responder pausa a
       // conversa, mas o colega tem de o ver no Chatwoot, e o espelho só leva o que se entrega
@@ -885,7 +897,9 @@ export class Chr {
 
   async #eDeUmaEncomendaJaFeita(evento: EventoDeEntrada, contexto: ChannelContext, contactId: string): Promise<boolean> {
     if (contexto.vertical !== "vendedor") return false;
-    if (BOTOES_DE_UMA_ENCOMENDA_JA_FEITA.some((p) => evento.botao?.startsWith(p) === true)) return true;
+    // Leva a conversa a uma pessoa da loja, e não ao assistente.
+    if (evento.botao === BOTAO_DO_COLEGA) return true;
+    if (BOTOES_COM_O_ASSISTENTE_PARADO.some((p) => evento.botao?.startsWith(p) === true)) return true;
     return (
       this.#comprovativos && this.#midia !== undefined && evento.kind === "message" && typeof evento.mediaId === "string" &&
       (evento.waType === "image" || evento.waType === "document") &&

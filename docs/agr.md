@@ -3239,3 +3239,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |
 | 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |
 | 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |
+| 1.101 | 2026-12-30 | KAM-605 | Numa loja com o assistente parado, os avisos não convidam a escrever, e só ficam os botões que o CHR deixa passar (`loja_parada.py`), com as duas *flags* da mensalidade ligadas |

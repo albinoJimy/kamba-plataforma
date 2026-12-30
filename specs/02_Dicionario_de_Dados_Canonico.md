@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.347 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.350 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7588,11 +7588,25 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | O preço da base | `price_book`, plano `vendedor`, **4500000** (45 000 Kz) desde 2026-12-23 | — | Decisão do fundador de 2026-12-23. O total, com o IVA dentro quando o houver; o `iva_pct` continua por confirmar com contabilista |
 | Interruptores | `KAMBA_MENSALIDADE`, `KAMBA_PARAGEM_DO_ASSISTENTE` | — | *proposta*. Só `ligada` os liga, e estão **desligados em todos os ambientes**. O primeiro cobra e avisa (`pay`, `onboarding-lote`, `onboarding-web`); o segundo pára (`onboarding-lote`, `worker-canal-entrada`, *job* `lembretes`), e só vale com o primeiro ligado no mesmo processo |
 | A ligação que abre os meses | `KAMBA_PAY_BILLING_DB_URL` | — | *proposta*. A cadeia do `kamba_pay`, só no `pay` e só com a mensalidade ligada; sem ela o serviço recusa arrancar |
-| O assistente calado | `assistente_parado`, desfecho do CHR | — | *proposta*. A mensagem do cliente não vai ao assistente e **ele não recebe nada**: excepção à invariante I1, decidida pelo fundador a 2026-12-27. O PARAR e as passagens já abertas continuam a funcionar, e passam ao assistente os botões `falta:` e `dia:` de uma encomenda já feita e o ficheiro de quem tem uma transferência por pagar |
+| O assistente calado | `assistente_parado`, desfecho do CHR | — | *proposta*. A mensagem do cliente não vai ao assistente e **ele não recebe nada**: excepção à invariante I1, decidida pelo fundador a 2026-12-27. O PARAR e as passagens já abertas continuam a funcionar, e passam ao assistente os botões de uma encomenda já feita (§3.220) e o ficheiro de quem tem uma transferência por pagar |
 | Avisos ao dono | gatilho `mensalidade` em `owner_notices`; modelos `mensalidade_pedido`, `mensalidade_lembrete`, `mensalidade_aviso`, `mensalidade_aviso_sem_telemovel`, `mensalidade_paragem`, `mensalidade_valor` | — | *proposta*, por aprovar. Sem conta nem ligação no texto |
 | Referência da transferência | os primeiros 8 caracteres do id da cobrança, em maiúsculas | — | *proposta*. Só ajuda uma pessoa a achar a linha no extracto; nada a lê sozinho |
-| Página do dono | `GET /painel/mensalidade` | — | *proposta*. Só lê, como `kamba_app` |
+| Página do dono | `GET /painel/mensalidade` | — | *proposta*. Como `kamba_app`. O que o dono lá escreve está no §3.220 |
 | Métricas | `dunning_step_total{passo}`, `mensalidade_paragens_adiadas`, `mensalidade_parada_age_seconds`, `mensalidade_lojas_sem_preco`, `mensalidade_aviso_por_entregar_age_seconds`, `mensalidade_paragens_do_dia` | `tenants_suspended_by_dunning_total` | *proposta*. Servidas pelo `onboarding-lote`, só com a mensalidade ligada; as regras estão no `kamba-mensalidade.yml` |
+
+### 3.220 A loja parada e o «já transferi» (KAM-605)
+
+*Emenda 1.350, **proposta**.* Revisão [`0211`](../db/migrations/versions/0211_ja_transferi.py). O procedimento está em `../docs/runbooks/mensalidade.md` §2.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O dono diz que transferiu | `platform.billing_payment_claims`, com `declarado_at` | — | *proposta*. Uma por mês (`billing_payment_claims_uma_uq`), com a `referencia` do banco, que recusa um IBAN. Não dá nada por pago |
+| Se o assistente espera pela resposta | `billing_payment_claims.segura` | — | *proposta*. Decide-o a base ao declarar: falso numa loja já parada, e falso com dois meses não encontrados nos últimos **180 dias** que continuem por pagar |
+| A resposta da KAMBÁ | `billing_payment_claims.recusado_at`, `recusado_por`, `motivo` | — | *proposta*. Só para «não encontrámos». Encontrada, aprova-se o mês, e a resposta é essa |
+| As funções | `platform.mensalidade_declarar`, `mensalidade_declaracoes_ler`, `mensalidade_nao_encontrada` | — | *proposta*. `SECURITY DEFINER`; a primeira só do `kamba_app`, no tenant do contexto, e as outras só do `kamba_breakglass` |
+| A rota do dono | `POST /painel/mensalidade/transferi` | — | *proposta*. Corpo `mes` e `referencia` |
+| Métrica | `mensalidade_declaracao_por_ver_age_seconds` | — | *proposta*. Alertas `mensalidade_declaracao_por_ver` aos dois dias e `mensalidade_declaracao_esquecida` aos cinco |
+| Os botões que passam numa loja parada | `BOTOES_COM_O_ASSISTENTE_PARADO` (CHR), `BOTOES_QUE_PASSAM` (AGR) | — | *proposta*. Os de uma encomenda já feita, e o `falar_com_humano`. A mesma lista nos dois lados, com um ensaio que as compara |
 
 ## 4. Itens que continuam por decidir
 
@@ -7956,3 +7970,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.341 | Dezembro 2026 | **Emenda (*proposta*), KAM-587: o que uma frase pode mudar na conversa.** §3.211 nova: a flag `KAMBA_ESTADO_DA_CONVERSA`, desligada por omissão, a tabela de passos permitidos, o `pedido_visto` e o `nao_sei`. Sem DDL. As 1.339 e 1.340 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |
 | 1.347 | Dezembro 2026 | **Emenda (*proposta*), KAM-534: a mensalidade da loja.** §3.217 nova, com a revisão `0208`: as parcelas, o acordo, o teste, a conta com duas pessoas e a consola. A falta da mensalidade deixa de suspender a loja e passa a parar o assistente (§3.67 e §3.72). O preço da base entra no precário. As 1.342 a 1.346 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |
+| 1.350 | Dezembro 2026 | **Emenda (*proposta*), KAM-605: a loja parada e o «já transferi».** §3.220 nova, com a revisão `0211`: o dono declara a transferência com a referência, com tecto, e a KAMBÁ responde. O §3.217 perde a lista dos dois botões. As 1.348 e 1.349 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |

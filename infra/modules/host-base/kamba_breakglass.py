@@ -208,6 +208,7 @@ ACCOES_DE_PAGAMENTOS = {
     "retirar-autorizacao": "retirar-autorizacao <id>    uma pessoa; as lojas ficam sem esse fornecedor em menos de um minuto",
     "mensalidades": "mensalidades                o que cada loja paga a KAMBA, o que esta por pagar, e a conta onde se recebe",
     "aprovar-mes": "aprovar-mes <id>            duas pessoas, cada uma depois de ver o dinheiro no extracto",
+    "nao-encontrada": "nao-encontrada <id>         uma pessoa; procurou no extracto a transferencia que o dono declarou, e nao esta la",
     "avisado": "avisado <id>                uma pessoa; diz que falou com o dono, porque o SMS nao lhe chegou",
     "acordo": "acordo <loja> <valor> [<data>]  uma pessoa; o que a loja paga por cima da base, em kwanzas, a partir do mes seguinte",
     "modulo": "modulo <loja> <modulo> [<data>]  uma pessoa; liga um modulo com preco decidido, a partir do mes seguinte",
@@ -1297,9 +1298,11 @@ SQL_CONFIRMAR_AUTORIZACAO = (
     "SELECT platform.autorizacao_confirmar(:'alvo'::uuid, :'apd_ref', decode(:'sha256', 'hex'), :'pessoa');\n")
 SQL_RETIRAR_AUTORIZACAO = "SELECT platform.autorizacao_retirar(:'alvo'::uuid, :'motivo', :'pessoa');\n"
 #: A mensalidade (KAM-534). As lojas que pagam estao todas numa leitura, e a conta tambem.
-SQL_LER_MENSALIDADES = "SELECT platform.mensalidades_ler();\n"
+SQL_LER_MENSALIDADES = (
+    "SELECT platform.mensalidades_ler() || jsonb_build_object('declaradas', platform.mensalidade_declaracoes_ler());\n")
 SQL_DA_MENSALIDADE = {
     "aprovar-mes": "SELECT platform.mensalidade_aprovar(:'loja'::uuid, :'alvo'::uuid, :'valor'::bigint, :'motivo', :'pessoa');\n",
+    "nao-encontrada": "SELECT platform.mensalidade_nao_encontrada(:'loja'::uuid, :'alvo'::uuid, :'motivo', :'pessoa');\n",
     "avisado": "SELECT platform.mensalidade_avisado(:'loja'::uuid, nullif(:'alvo', '')::uuid, :'motivo', :'pessoa');\n",
     "acordo": "SELECT platform.mensalidade_acrescentar(:'loja'::uuid, NULL, :'valor'::bigint, nullif(:'ate', '')::date, "
               ":'total'::bigint, :'motivo', :'pessoa');\n",
@@ -1573,6 +1576,12 @@ DESFECHOS = {
         "nada mudou: o valor que viu no extracto nao e o deste mes. Se a loja transferiu outro valor, fale com ela; nao se aprova uma "
         "parte.",
     "mensalidade_desconhecida": "nao ha nenhum mes por pagar com este id. `mensalidades` mostra-os.",
+    # mensalidade_nao_encontrada
+    "mensalidade_nao_encontrada":
+        "ficou escrito, e o dono le-o na pagina da mensalidade. O prazo volta a contar, e ele recebe o ultimo aviso outra vez antes de "
+        "o assistente parar.",
+    "mensalidade_sem_declaracao": "nada mudou: o dono nao declarou nenhuma transferencia deste mes, ou ja lhe respondemos.",
+    "mensalidade_ja_vista": "nada mudou: ja houve quem visse este dinheiro no extracto. Falem um com o outro antes de responder ao dono.",
     # mensalidade_acrescentar e mensalidade_acabar
     "mensalidade_acordo":
         "fica assim a partir do mes seguinte. O mes aberto nao muda. O dono recebe um SMS com o valor novo; se nao lhe chegar, "
@@ -1617,7 +1626,7 @@ FEITOS = (
     "recuperacao_aberta", "recuperacao_falta_outra", "recuperacao_confirmada", "recuperacao_parada",
     "autorizacao_proposta", "autorizacao_em_vigor", "autorizacao_fechada_por_outro_pais", "autorizacao_retirada", "autorizacao_desistida",
     "mensalidade_paga", "mensalidade_falta_outra", "mensalidade_acordo", "mensalidade_modulo", "mensalidade_acabada",
-    "mensalidade_avisado", "conta_proposta", "conta_confirmada",
+    "mensalidade_avisado", "mensalidade_nao_encontrada", "conta_proposta", "conta_confirmada",
 )
 
 #: Cada anomalia, em palavras de quem a le. O que fazer com ela esta em `docs/runbooks/anomalia-de-pagamento.md`.
@@ -1745,7 +1754,7 @@ def _pedido_de_autorizacao(partes: list[str], perguntar_a_pessoa: Callable[[str]
         raise PedidoInvalido("a referencia do contrato leva 5 a 120 letras, e nem telefone nem IBAN")
     for garantia in ("nao guarda o que lhe mandamos", "nao treina modelos com isso"):
         if perguntar_a_pessoa(f"o fornecedor confirmou por escrito que {garantia} (sim/nao): ").strip().lower() != "sim":
-            raise PedidoInvalido(DESFECHOS["autorizacao_sem_garantias"].removeprefix("nada mudou: ").removesuffix("."))
+            raise PedidoInvalido(DESFECHOS["autorizacao_sem_garantias"][len("nada mudou: "):-1])
     so_aqui = perguntar_a_pessoa(f"o fornecedor trata estes dados so em {pais}, e em mais nenhum pais (sim/nao): ").strip().lower()
     if so_aqui not in ("sim", "nao"):
         raise PedidoInvalido("responde-se `sim` ou `nao`")
@@ -1809,6 +1818,7 @@ def _pedido_da_mensalidade(accao_: str, partes: list[str], perguntar_a_pessoa: C
         if accao_ == "aprovar-mes":
             d["valor"] = _kwanzas(perguntar_a_pessoa("quanto entrou na conta da KAMBA, no extracto, em kwanzas: "))
         d["motivo"] = perguntar_a_pessoa({"aprovar-mes": "o que viu no extracto (dia e descricao): ",
+                                          "nao-encontrada": "ate que dia leu o extracto, e o que procurou: ",
                                           "avisado": "como falou com o dono, e quando: "}.get(accao_, "motivo: ")).strip()
         if not 5 <= len(d["motivo"]) <= 300 or _NOVE_ALGARISMOS.search(d["motivo"]):
             raise PedidoInvalido("o motivo leva 5 a 300 letras, e nem telefone nem IBAN. Uma data escreve-se 30/12/2026")
@@ -1898,6 +1908,18 @@ def _dia(instante: str) -> str:
 
 def _mostrar_mensalidades(tudo: dict) -> list[str]:
     """Primeiro quem deve, depois as outras, e no fim a conta."""
+    declaradas = {d["cobranca"]: d for d in tudo["declaradas"]}
+
+    def declarou(cobranca: str) -> str:
+        d = declaradas.get(cobranca)
+        if d is None:
+            return ""
+        dito = f"\n        O DONO DIZ QUE TRANSFERIU ha {_idade(d['segundos'])}, com a referencia {_limpo(d['referencia'])}"
+        if d["recusou"]:
+            return f"{dito}; {d['recusou']} nao a encontrou"
+        return (f"{dito}: procure-a no extracto, e escreva `aprovar-mes` ou `nao-encontrada`"
+                + ("" if d["segura"] else ". Esta nao segura o assistente"))
+
     def loja(l: dict) -> str:
         como = {"ativa": "por pagar, dentro do prazo" if l["cobrancas"] else "em dia", "em_atraso": "EM ATRASO", "suspensa": "suspensa, nao se cobra"}[l["estado"]]
         if l["parada"] is not None:
@@ -1913,7 +1935,7 @@ def _mostrar_mensalidades(tudo: dict) -> list[str]:
                         + f"  ({i['por']}: {_limpo(i['motivo'])})")
         for c in l["cobrancas"] or []:
             dito.append(f"    POR PAGAR {c['id']}  {_em_kwanzas(c['valor_minor'])}  de {c['inicio']} a {c['fim']}, pedido ha "
-                        f"{_idade(c['segundos'])}" + (f"\n        ja aprovou: {', '.join(c['aprovou'])}" if c["aprovou"] else ""))
+                        f"{_idade(c['segundos'])}" + (f"\n        ja aprovou: {', '.join(c['aprovou'])}" if c["aprovou"] else "") + declarou(c["id"]))
             for a in c["avisos"] or []:
                 dito.append(f"        aviso {a['id']}  {AVISOS_DA_MENSALIDADE.get(a['passo'], a['passo'])} nao chegou ao dono, ha "
                             f"{_idade(a['segundos'])}: diga-lho, e escreva `avisado` com este id")
@@ -2094,12 +2116,13 @@ def correr_pagamentos(
                     break
                 ids = [i["id"] for i in l["itens"] or []] if pedido.accao == "acabar-parcela" else [
                     x for c in l["cobrancas"] or []
-                    for x in ([c["id"]] if pedido.accao == "aprovar-mes" else [a["id"] for a in c["avisos"] or []])]
+                    for x in ([c["id"]] if pedido.accao in ("aprovar-mes", "nao-encontrada") else [a["id"] for a in c["avisos"] or []])]
                 if d["alvo"] in ids:
                     d["loja"] = l["loja"]
                     break
             else:
-                dizer(DESFECHOS[{"aprovar-mes": "mensalidade_desconhecida", "avisado": "mensalidade_aviso_desconhecido",
+                dizer(DESFECHOS[{"aprovar-mes": "mensalidade_desconhecida", "nao-encontrada": "mensalidade_desconhecida",
+                                 "avisado": "mensalidade_aviso_desconhecido",
                                  "acabar-parcela": "mensalidade_item_desconhecido"}[pedido.accao]])
                 return 1
         if pedido.accao in ("acordo", "modulo"):
@@ -2146,7 +2169,7 @@ def correr_pagamentos(
                         return 1
                 else:
                     sql, nomes = SQL_RETIRAR_AUTORIZACAO, ("loja", "alvo", "motivo", "prova")
-                desfecho = perguntar(sql, {**dict(zip(nomes, pedido.dados, strict=True)), "pessoa": sessao_aberta.pessoa}).strip()
+                desfecho = perguntar(sql, {**dict(zip(nomes, pedido.dados)), "pessoa": sessao_aberta.pessoa}).strip()
                 dizer(DESFECHOS[desfecho])
                 return 0 if desfecho in FEITOS else 1
             if pedido.accao not in SQL_DECIDIR:

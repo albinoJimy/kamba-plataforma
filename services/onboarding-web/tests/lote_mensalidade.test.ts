@@ -36,7 +36,7 @@ test("KAM-534: as séries só existem depois de ligada, e a que não se consegue
   };
   await m.ler(lote as never, log);
   const texto = m.exposicao();
-  for (const serie of ["mensalidade_parada_age_seconds", "mensalidade_lojas_sem_preco", "mensalidade_paragens_do_dia"]) {
+  for (const serie of ["mensalidade_parada_age_seconds", "mensalidade_lojas_sem_preco", "mensalidade_declaracao_por_ver_age_seconds", "mensalidade_paragens_do_dia"]) {
     assert.match(texto, new RegExp(`^${serie} 7$`, "m"));
   }
   assert.doesNotMatch(texto, /^mensalidade_aviso_por_entregar_age_seconds 7$/m);

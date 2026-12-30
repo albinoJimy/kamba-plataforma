@@ -447,6 +447,7 @@ export {
   ACTOR_NO_AUDIT_LOG,
   DIAS_DE_TESTE,
   LIMIAR_DE_PARAGENS_POR_DIA,
+  HA_DECLARACAO,
   METRICA_PARAGENS_ADIADAS,
   METRICA_PASSOS,
   MetricasDaRegua,
@@ -477,7 +478,18 @@ export {
   paragemLigada,
 } from "./processo.ts";
 
-export { SQL_MENSALIDADE_DA_LOJA, SQL_MESES_DA_LOJA, type MensalidadeDaLoja, type MesDaLoja, type ParcelaDoMes, mensalidadeDaLoja } from "./loja.ts";
+export {
+  SQL_DECLARAR_TRANSFERENCIA,
+  SQL_MENSALIDADE_DA_LOJA,
+  SQL_MESES_DA_LOJA,
+  type DeclaracaoDoMes,
+  type DesfechoDaDeclaracao,
+  type MensalidadeDaLoja,
+  type MesDaLoja,
+  type ParcelaDoMes,
+  declararTransferencia,
+  mensalidadeDaLoja,
+} from "./loja.ts";
 
 export {
   ADAPTADORES_COM_LICENCA_BNA,

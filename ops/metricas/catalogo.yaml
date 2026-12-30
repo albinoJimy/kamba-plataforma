@@ -942,6 +942,14 @@ metricas:
     ajuda: Idade do aviso da mensalidade mais antigo por entregar, em segundos.
     etiquetas: []
 
+  - nome: mensalidade_declaracao_por_ver_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/mensalidade.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da transferencia declarada mais antiga por responder, em segundos.
+    etiquetas: []
+
   - nome: mensalidade_paragens_do_dia
     tipo: gauge
     fonte: services/onboarding-web/src/lote/mensalidade.ts

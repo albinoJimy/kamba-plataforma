@@ -2359,6 +2359,8 @@ ESPERADO_POR_TABELA.update(
         # acordos, e so o `kamba_pay` (no `ESPERADO_DO_PAY`) as parcelas de um mes. A conta da KAMBA so a auditoria a le.
         "subscription_items": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
         "billing_cycle_items": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
+        # KAM-605: escrevem-na so a funcao do dono e a da consola.
+        "billing_payment_claims": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
         "billing_account_changes": _billing(kamba_audit={"SELECT"}),
         "billing_checks": _billing(kamba_batch={"SELECT"}),
         "commission_accruals": _billing(
@@ -3749,6 +3751,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "subscription_items",
     "billing_checks",
     "billing_account_changes",
+    # KAM-605: um `GRANT UPDATE (segura)` a mais deixava a loja decidir se o assistente dela para.
+    "billing_payment_claims",
     # KAM-117: o episodio de churn tem `UPDATE` por coluna para o lote. Um
     # `GRANT UPDATE (sinal)` a mais era invisivel na matriz de tabela.
     "churn_signal_episode",
@@ -4766,6 +4770,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.mensalidade_acrescentar": {"kamba_breakglass"},
     "platform.mensalidade_acabar": {"kamba_breakglass"},
     "platform.mensalidade_avisado": {"kamba_breakglass"},
+    # KAM-605: o dono diz que transferiu, e uma pessoa responde.
+    "platform.mensalidade_declarar": {"kamba_app"},
+    "platform.mensalidade_declaracoes_ler": {"kamba_breakglass"},
+    "platform.mensalidade_nao_encontrada": {"kamba_breakglass"},
     "platform.mensalidade_conta_propor": {"kamba_breakglass"},
     "platform.mensalidade_conta_confirmar": {"kamba_breakglass"},
     # KAM-556: duas pessoas devolvem a loja ao dono, e so quem lhe troca o numero procura o codigo.

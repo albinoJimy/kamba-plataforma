@@ -1854,6 +1854,15 @@ def _parcela_da_loja(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _ja_transferi(cursor, tenant_id: str, canario: str) -> None:
+    """O dono disse que transferiu o mes (KAM-605). O canario vai no `id`: a `referencia` recusa o que pareca um IBAN."""
+    cursor.execute(
+        "INSERT INTO platform.billing_payment_claims (id, tenant_id, billing_cycle_id, referencia, segura) "
+        "SELECT %s, tenant_id, id, 'TRF 001', true FROM platform.billing_cycles WHERE tenant_id = %s",
+        (_uuid(canario), tenant_id),
+    )
+
+
 def _parcela_do_ciclo(cursor, tenant_id: str, canario: str) -> None:
     """A base de um mes, igual ao valor dele (KAM-534). O canario vai no `id`."""
     cursor.execute(
@@ -2014,6 +2023,9 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # KAM-534: o que a loja paga. O `kamba_app` le, e nunca escreve.
     ("platform", "subscription_items"): Receita(
         _parcela_da_loja, "id", None, None, semeador="admin", guardado=_uuid, escrita_do_papel=False,
+    ),
+    ("platform", "billing_payment_claims"): Receita(
+        _ja_transferi, "id", None, None, semeador="admin", guardado=_uuid, escrita_do_papel=False,
     ),
     ("platform", "billing_cycle_items"): Receita(
         _parcela_do_ciclo, "id", None, None, semeador="admin", guardado=_uuid, escrita_do_papel=False,
@@ -3164,6 +3176,7 @@ ORDEM = (
     # KAM-534: as parcelas de um mes depois dele e do acordo que apontam.
     ("platform", "subscription_items"),
     ("platform", "billing_cycle_items"),
+    ("platform", "billing_payment_claims"),
 )
 
 #: As identidades com que as receitas semeiam.
