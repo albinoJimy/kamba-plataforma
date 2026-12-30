@@ -127,7 +127,11 @@ class TestConversasDoChatwoot(ComBase):
     def test_o_troco_da_medicao_de_staging_corre_a_volta_do_servico(self) -> None:
         """2026-12-30: a medicao trazia outra copia do cofre, e a volta parava num segredo que o servico sabe que pode faltar."""
         loja = self.loja(9_640_001)
-        texto = (CHATWOOT_FALSO.replace("@LOJA@", loja.replace("-", "_")) + purga_das_conversas.NODE
+        # A volta corre por todas as lojas, e outras baterias deixam contas: com token e sem conversas, nao contam como falta.
+        self.cursor.execute("SELECT tenant_id::text FROM platform.handoff_accounts WHERE tenant_id <> %s", (loja,))
+        outras = {f"KAMBA_SECRET_CHATWOOT_USER_TOKEN__{t.replace('-', '_')}": "outra-loja" for (t,) in self.cursor.fetchall()}
+        texto = (CHATWOOT_FALSO.replace("@LOJA@", loja.replace("-", "_"))
+                 + f"Object.assign(process.env, {json.dumps(outras)});\n" + purga_das_conversas.NODE
                  + "servidor.close();\nprocess.stdout.write(JSON.stringify([...ha.keys()]) + '\\n');\n")
         with tempfile.TemporaryDirectory() as pasta:
             r = node.correr(["--input-type=module", "-e", texto], Path(pasta) / "saida")
