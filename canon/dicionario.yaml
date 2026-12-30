@@ -39553,10 +39553,10 @@ entradas:
       - "produto"
     nomes:
       - "produto"
-    nomes_nota: []
-    variantes_literais:
+    nomes_nota:
       - "media_imagem"
       - "arte"
+    variantes_literais: []
   - seccao: "3.219"
     conceito: "A fotografia na oferta viva"
     canonico: "v_oferta_viva.media_ref"
@@ -45545,12 +45545,4 @@ variantes:
     conceito: "Métricas"
     canonico: "dunning_step_total{passo}, mensalidade_paragens_adiadas, mensalidade_parada_age_seconds, mensalidade_lojas_sem_preco, mensalidade_aviso_por_entregar_age_seconds, mensalidade_paragens_do_dia"
 
-contradicoes:
-  - nome: "media_imagem"
-    seccao: "3.219"
-    conceito: "A classe das cópias"
-    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
-  - nome: "arte"
-    seccao: "3.219"
-    conceito: "A classe das cópias"
-    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
+contradicoes: []

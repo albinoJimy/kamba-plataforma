@@ -479,6 +479,8 @@ nao_trava:
     razao: "Só falta aprovar textos, na função `segunda_pessoa`."
   - ticket: KAM-534
     razao: "A mensalidade: decisão do fundador de não a exigir para a primeira loja, escrita no ticket."
+  - ticket: KAM-605
+    razao: "É o que falta antes de ligar a paragem do KAM-534, e vai desligado com ela."
   - ticket: KAM-506
     razao: "Só conta com a vertical Serviços ligada."
   - ticket: KAM-594
