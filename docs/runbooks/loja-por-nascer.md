@@ -79,6 +79,9 @@ cada uma corre num processo só, com uma tranca que se larga quando ele morre.
 Uma loja por desfazer tenta-se de minuto a minuto até conseguir, e não gasta tentativas. Se a causa for `conta_de_outra`, a linha da loja aponta para
 uma conta do Chatwoot que não tem o nome dela: **não apagues nada à mão**, abre um ticket.
 
+`conta_por_procurar` diz que a loja se desfez sem se achar conta nenhuma, com a lista de contas do Chatwoot partida (fica assim desde a primeira
+conta apagada). Pode ter ficado uma conta vazia, sem conversas. Não trava nada.
+
 ## 5. O que fica por cobrir
 
 - O utilizador do Chatwoot de uma loja desfeita fica lá, sem conta nenhuma, como na purga.

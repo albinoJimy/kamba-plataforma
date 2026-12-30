@@ -274,8 +274,10 @@ export class CicloDoProvisionamento {
         if (r.estado === "concluida") criadas += 1;
       });
       await this.#porCada(SQL_CASOS_POR_DESFAZER, [], parte, async (bd, caso) => {
-        await this.#desfazer(bd, portas, caso);
+        const { contaPorProcurar } = await this.#desfazer(bd, portas, caso);
         desfeitas += 1;
+        // A loja desfez-se, e pode ter ficado uma conta vazia que ninguém vê: diz-se uma vez, a quem lê o registo.
+        if (contaPorProcurar) falhas.push({ tenantId: caso.tenantId, codigo: "conta_por_procurar" });
       });
     }
     // Sem depender das portas: a loja já existe, e a conta não pede nada ao mundo de fora.
@@ -406,7 +408,8 @@ export class CicloDoProvisionamento {
    * seguinte repete a partir dali. Não é o `Saga.compensar`, que só desfaz os passos concluídos e engole a
    * falha. O caso e a linha da loja ficam: são histórico.
    */
-  async #desfazer(bd: ClienteSql, portas: PortasDoProvisionamento, caso: Caso): Promise<void> {
+  async #desfazer(bd: ClienteSql, portas: PortasDoProvisionamento, caso: Caso): Promise<{ contaPorProcurar: boolean }> {
+    let contaPorProcurar = false;
     const armazem = new ArmazemSql(bd);
     const { tenantId } = caso;
     const porDesfazer = (await armazem.passosDoCaso(caso.onboardingId)).filter(
@@ -415,9 +418,11 @@ export class CicloDoProvisionamento {
     for (const { step } of ordemInversa(porDesfazer)) {
       if (step === "entitlements") await new EntitlementsSql(bd).desactivar(tenantId);
       if (step === "conta_atendimento") {
-        await desfazerAtendimento({ bd, cofre: portas.cofreDoAtendimento, arquivo: portas.arquivo, tenantId }).catch((erro: unknown) => {
+        ({ contaPorProcurar } = await desfazerAtendimento({
+          bd, cofre: portas.cofreDoAtendimento, arquivo: portas.arquivo, tenantId,
+        }).catch((erro: unknown) => {
           throw comMotivo(erro);
-        });
+        }));
       }
       if (step === "chave_llm") {
         await portas.chaveDeLlm.revogarDoTenant(tenantId);
@@ -431,5 +436,6 @@ export class CicloDoProvisionamento {
       }
       await armazem.marcarCompensado(caso.onboardingId, step);
     }
+    return { contaPorProcurar };
   }
 }
