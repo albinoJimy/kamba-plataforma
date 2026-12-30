@@ -725,6 +725,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("pay", "KAMBA_PAGAMENTOS_INCOMPLETOS"): (
         "interruptor do KAM-403: so «ligada» o liga, e `prod` nao o liga", None,
     ),
+    ("pay", "KAMBA_PAY_BILLING_DB_URL"): (
+        "so se exige com a `KAMBA_MENSALIDADE` ligada, e `prod` nao a liga (KAM-534)", None,
+    ),
     **{
         ("copia-base", nome): (
             "sem destino o processo arranca e nao copia nada, e com destino e sem ela recusa arrancar (KAM-575)", "KAM-105",

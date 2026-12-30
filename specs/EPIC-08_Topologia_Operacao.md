@@ -5158,6 +5158,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_PAY_CONFORMIDADE` | Idem: vazia, nenhum adaptador activa | — |
 | `pay` | `KAMBA_NUMERARIO` | Interruptor do KAM-401, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
+| `pay` | `KAMBA_PAY_BILLING_DB_URL` | Só se exige com a `KAMBA_MENSALIDADE` ligada, e `prod` não a liga (KAM-534) | — |
 | `onboarding-web` | `KAMBA_SECRET_GWY_CANAIS_TOKEN` | Só se exige com a página de ligar o número, e `prod` tem-na desligada (KAM-592) | KAM-102 |
 | `com-pagamentos` | `KAMBA_REEMBOLSOS` | O interruptor do KAM-592 é do modo `reembolsos`, e este é o outro | — |
 | `copia-base` | `KAMBA_COPIA_BUCKET` | Sem destino não se copia nada; com destino e sem ela recusa arrancar (KAM-575) | KAM-105 |
