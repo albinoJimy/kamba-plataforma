@@ -55,6 +55,22 @@ def qual_resposta(texto):
     return vistas[0] if len(vistas) == 1 else "outra"
 
 
+DEMORAS = {True: [], False: []}
+
+
+def demora(cliente, r, por_regra):
+    """Os ms da mensagem do cliente ate a resposta escrita na base, pelo relogio dela. Nao conta a entrega da Meta."""
+    ms = int(um("/*q:demora*/ SELECT round(extract(epoch FROM criado_at - '%s'::timestamptz) * 1000) "
+                "FROM platform.agent_replies WHERE reply_id = '%s';" % (cliente.escritas[-1], r["id"])))
+    DEMORAS[por_regra].append(ms)
+    return ms
+
+
+def resumo_das_demoras():
+    return {nome: {"mensagens": len(v), "mediana_ms": sorted(v)[len(v) // 2], "maxima_ms": max(v)}
+            for nome, v in (("por_regra", DEMORAS[True]), ("pelo_modelo", DEMORAS[False])) if v}
+
+
 def medir_o_estado(cliente):
     """KAM-587. Sem a flag nao ha o que medir, e diz-se."""
     flag = flag_do_pod("agr", "KAMBA_ESTADO_DA_CONVERSA")
@@ -72,7 +88,7 @@ def medir_o_estado(cliente):
     ):
         r = escrever(cliente, frase)
         bem = any(m in r["texto"] for m in marcas)
-        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"])
+        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"], demora_ms=demora(cliente, r, por_regra))
         certo = certo and bem
     escrever(cliente, "cancelar")
     return certo
@@ -88,7 +104,8 @@ def medir_as_frases():
         vista = qual_resposta(r["texto"])
         if vista != esperada:
             erradas.append(frase)
-        emitir("frase", vista == esperada, frase=frase, vista=vista, esperada=esperada, por_regra=por_regra, reply_id=r["id"])
+        emitir("frase", vista == esperada, frase=frase, vista=vista, esperada=esperada, por_regra=por_regra, reply_id=r["id"],
+               demora_ms=demora(cliente, r, por_regra))
     estado_certo = medir_o_estado(cliente)
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(tokens_in), 0), "
@@ -98,6 +115,7 @@ def medir_as_frases():
     emitir("o modelo", bool(linhas), linhas=[
         {"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "tokens_in": int(l[3]), "tokens_out": int(l[4]),
          "custo_usd": l[5], "latencia_maxima_ms": int(l[6])} for l in linhas])
+    emitir("a demora", True, **resumo_das_demoras())
     exigir("as frases todas", not erradas, "%d de %d com outra resposta" % (len(erradas), len(FRASES)))
     exigir("o estado da conversa", estado_certo, "uma frase vaga mudou o carrinho, ou passou a conversa")
 '''
