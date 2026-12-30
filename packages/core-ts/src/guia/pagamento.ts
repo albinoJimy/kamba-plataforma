@@ -9,7 +9,7 @@
  * primary_funding_id    existe no nó da conta (CONFIRMADO), mas só está documentado para a linha de crédito de um
  *                       parceiro de facturação; a uma aplicação como a nossa responde com o erro 10 (INDÍCIO)
  * health_status         diz se a conta pode enviar, e os erros dela (CONFIRMADO)
- * o erro 141006         nessa resposta quer dizer método de pagamento com problema (INDÍCIO: relatos, não a documentação)
+ * o erro 141006         nessa resposta quer dizer método de pagamento com problema (CONFIRMADO: a Meta di-lo no texto do erro, lido a 2026-12-30)
  * ```
  *
  * Um erro prova que há um problema; a ausência dele **não** prova que há cartão. Por isso o verde pede dois factos: o
