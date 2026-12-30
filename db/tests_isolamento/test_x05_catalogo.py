@@ -1946,6 +1946,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.fichas_do_mesmo_cliente(p_tenant_id uuid, p_contactos uuid[])",
     )
 
+    #: KAM-601: uma pessoa abre a leitura do registo de uma loja, e so depois le. So do `kamba_audit`.
+    LEITURA_DO_REGISTO_NA_ALLOWLIST = (
+        "platform.audit_leitura_abrir(p_tenant uuid, p_quem text, p_motivo text)",
+        "platform.audit_leitura_linhas(p_tenant uuid, p_chave uuid)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1998,6 +2004,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
                 self.DONO_NA_ALLOWLIST,
             }
             | set(self.MANUAIS_NA_ALLOWLIST)
+            | set(self.LEITURA_DO_REGISTO_NA_ALLOWLIST)
             | set(self.REGISTO_NA_ALLOWLIST)
             | set(self.CORRELACAO_NA_ALLOWLIST)
             | {self.GUIA_NA_ALLOWLIST}

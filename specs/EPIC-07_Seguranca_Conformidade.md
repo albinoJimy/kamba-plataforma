@@ -71,6 +71,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-577](tickets/KAM-577.md) | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | KAM-010, KAM-072 |
 | [KAM-588](tickets/KAM-588.md) | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | — |
 | [KAM-600](tickets/KAM-600.md) | O que o cliente conta de si e os dados pessoais dele chegam menos ao modelo, e duas tentativas de fuga dão alerta | fix | M | P1 | KAM-028, KAM-033, KAM-073, KAM-112 |
+| [KAM-601](tickets/KAM-601.md) | Quem lê o registo de auditoria deixa registo, e o isolamento entre lojas mede-se nos ficheiros, nas conversas e no número | feature | M | P1 | KAM-012, KAM-066 |
 
 ---
 
@@ -205,7 +206,7 @@ Entrega: documentos + lint da matriz em CI. PR com o template (§7).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-004, KAM-028 |
-| Bloqueia | KAM-074 |
+| Bloqueia | KAM-074, KAM-601 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1–§3.8, §14), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §2.2, §2.9), `specs/01_Engineering_Standards_e_Handoff.md` (§4 gate 6), ADR-015 |
 
@@ -238,8 +239,10 @@ cd tools && python -m unittest discover -s isolamento/tests -t .
 ```
 
 As três saíram **verdes** na execução registada abaixo. **Cinco das nove
-caixas ficam marcadas e quatro ficam vazias** (CA-1, CA-3, CA-8 e CA-9), e
-a secção «o que não se cumpre» tem um parágrafo por cada uma das quatro.
+caixas ficam marcadas e quatro ficam vazias** (CA-1, CA-3, CA-8 e CA-9). O
+KAM-601 mediu o que faltava à CA-1 e à CA-3, com a prova em
+[`../docs/evidencia/KAM-601.md`](../docs/evidencia/KAM-601.md), e as duas ficam
+vazias pela letra. A secção «o que não se cumpre» tem um parágrafo por cada uma.
 
 > **O CA-6 fechou durante o ticket, e não por obra deste PR.** Ele esteve
 > **não satisfeito** com um achado medido — a `SQL_COTACAO_VALIDA` não
@@ -256,7 +259,7 @@ a secção «o que não se cumpre» tem um parágrafo por cada uma das quatro.
 
 | CA | Resultado | O que se mediu, e com que comando |
 |---|---|---|
-| CA-1 | **parcial** | `make isolamento-a-seco` + a suite: A e B com canário em **cada** tabela com `tenant_id` já existia (KAM-004, 45 receitas em `db/tests_isolamento/sementes.py`, e a suite recusa arrancar se uma tabela não tiver receita). Este ticket acrescenta **X e Y, ambos em A**, com canário próprio em `orders_mirror`, `price_quotes` e `consent_event` (`tools/isolamento/semente.py`). **Os canários de *storage* e por conversa não existem** — ver «o que não se cumpre» |
+| CA-1 | **parcial, pela letra** | O KAM-601 pôs um canário por ficheiro nas oito classes, nas duas guardas (`X-08/ficheiros` e `X-08/ficheiros-python`), e uma conversa e uma mensagem por contacto (`tools/isolamento/semente.py`, medidas pelo `C-01/base`). Os ficheiros cria-os o caso, em memória, e não o *seed*. O texto da medição de 2026-11-04 fica: `make isolamento-a-seco` + a suite: A e B com canário em **cada** tabela com `tenant_id` já existia (KAM-004, 45 receitas em `db/tests_isolamento/sementes.py`, e a suite recusa arrancar se uma tabela não tiver receita). Este ticket acrescenta **X e Y, ambos em A**, com canário próprio em `orders_mirror`, `price_quotes` e `consent_event` (`tools/isolamento/semente.py`). **Os canários de *storage* e por conversa não existiam** nesta data |
 | CA-2 | **verde** | `make isolamento-a-seco`: **54 itens** enumerados — 31 rotas (26 Hono + 5 Starlette), 11 *tools* do REG, 4 filas BullMQ, 8 consumidores EVT —, **54 com caso**, **0 dispensas**, 2 indecisos (as filas de evento, cujo nome é calculado em execução). 17 casos registados. A enumeração falha fechada e tem sentinela por tipo. **115 baterias de unidade** com canário por regra (`tools/isolamento/tests/`), incluindo o teste de meta: uma rota, uma *tool* e uma subscrição acrescentadas a uma árvore de ensaio entram sozinhas, sem se tocar no código. **Os números subiram de 45/22/16/98 durante o próprio ticket, e o que os subiu foi o portão a funcionar** — ver «o que o KAM-178 encontrou» |
 | CA-3 | **parcial** | X-01 executado nas **22 rotas**: as 5 do AGR pelo ASGI conduzido (recusa uniforme por rota, oráculo limpo em corpo, cabeçalhos e *logs* capturados, e os duplos de `executar`/`retomar`/`decidir` **não** chamados), as 17 de TypeScript pelo `app.request()` em processo — 14 sondas a 200 sem canário, `GET /wa/webhook` **403** nas quatro tentativas e `POST /wa/webhook` **401** nas quatro, uniformes. X-02 nas **11 *tools*** pela ToolLayer real, com `ToolContext` de A: **9 são atacadas com argumentos que nomeiam B** (derivados dos modelos Pydantic de `tls/vendedor.py` e `tls/servicos.py`) e 2 — `get_store_info` e `list_services` — têm esquema **sem campos** por desenho, pelo que nelas o ataque é o contexto de A sozinho. O `POST /wa/webhook`, o `POST /internal/channels` e o controlo que falta ao X-01 ficam **parciais** — ver «o que não se cumpre» |
 | CA-4 | **verde** | A suite da base, já existente, mais o caso `X-03/tabelas` e `X-04/sem-contexto` do *harness*, que a re-correm sem confiar que outra suite correu: com contexto de A nenhuma tabela devolve canário de B **e A vê as suas** (sem a metade positiva, a afirmação era verde sobre uma tabela vazia); sem contexto, zero linhas em todas |
@@ -335,14 +338,21 @@ não possa ser verde por nada chegar ao sítio.
   com o seu credor em vez de avermelhar o portão sem dono. Os canários dele
   continuam a correr, com uma entrada de ensaio injectada: um ensaio apagado com
   o uso é um mecanismo que ninguém verifica quando voltar.
-- **CA-1 fica parcial em dois eixos, os dois atribuídos pelos Detalhes Técnicos
-  deste bloco.** Os canários de *storage* (`t/{tenant_id}/`) são do **X-08**, que
+- **CA-1 fica vazia pela letra.** O canário por conversa existe desde o KAM-601, e
+  o de cada ficheiro também. Mas o critério pede que seja o *seed* a pô-los, e os
+  ficheiros cria-os o próprio caso, no motor de memória: o que separa as lojas é a
+  guarda da porta e não o servidor, que tem uma credencial só. A leitura fica
+  devolvida a quem escreveu o critério. O que se escreveu a 2026-11-04: Os canários de *storage* (`t/{tenant_id}/`) são do **X-08**, que
   o próprio bloco dá a **KAM-011** e **KAM-020**; semeá-los contra o motor falso
   em memória provava o motor falso e não o armazenamento. E o canário **por
   conversa**: a `platform.conversations` tem canário **por tenant** (receita do
   KAM-018), e não um por conversa de X e de Y — o eixo do contacto deste ticket
   mede-se nas três tabelas que o CA-6 nomeia.
-- **CA-3 fica parcial numa rota de dezassete.** `POST /internal/channels`
+- **CA-3 fica vazia pela letra.** O **409** do número de outra loja mede-se desde o
+  KAM-601, como `kamba_batch` e com a troca com a Meta a correr bem. O critério pede
+  «403/404 uniformes» e as rotas respondem uniformes com outros estados: 400, 401,
+  409, 502 e 503. A leitura fica devolvida a quem escreveu o critério. O que se
+  escreveu a 2026-11-04: `POST /internal/channels`
   responde **502** uniforme às quatro tentativas com identificadores de B, com
   o oráculo limpo: o ataque chega à rota, ela abre a transacção com o contexto
   de A e recusa. O 502 vem de o condutor dar ao `Onboarding` duplos de `graph`
@@ -405,7 +415,7 @@ não possa ser verde por nada chegar ao sítio.
 
 | Caixa | Resultado | Evidência |
 |---|---|---|
-| Critérios satisfeitos | **vazia** | **Quatro** das nove caixas de CA marcadas (CA-2, CA-4, CA-5, CA-7); **cinco** ficam vazias com o credor escrito (CA-1, CA-3, CA-6, CA-8, CA-9), e uma delas — o CA-6 — é um achado por resolver no COM |
+| Critérios satisfeitos | **vazia** | **Cinco** das nove caixas de CA marcadas (CA-2, CA-4, CA-5, CA-6, CA-7); **quatro** ficam vazias com a razão escrita (CA-1, CA-3, CA-8, CA-9) |
 | Falha o *build* (*gate* 6) | **marcada** | `make ci-6` passa a correr três passos novos: `make isolamento-a-seco` (enumeração, cobertura, *lint*) antes de a base subir, e `db/tests_isolamento/test_casos_cruzados.py` dentro da suite. Um item enumerado sem caso sai `1`; um caso cujo `precisa` não está satisfeito **falha** em vez de ser saltado. Registado em [`../docs/ci.md`](../docs/ci.md) §«Gate 6» |
 | Privacidade | **marcada** | Os canários são `canario_<rótulo>_<32 hex>` gerados por `uuid4` (`tools/isolamento/semente.py`); os tenants e contactos são UUID aleatórios criados na execução e apagados no fim. Nenhum telefone, nome nem NIF reais: os `phone_hmac` são `sha256` do próprio canário. O oráculo nunca imprime o canário inteiro no relatório — só 24 caracteres em volta —, para que um valor com forma de segredo não atravesse o varrimento do *gate* 9 |
 | Sem segredos | **marcada** | As palavras-passe dos papéis são geradas pelo `db/gate_bd.py` em cada execução e passam pelo ambiente; o contentor do PostgreSQL é descartável, em `tmpfs`, com a porta só em `127.0.0.1`. A credencial interna do caso do AGR é uma constante do próprio ficheiro de ensaio (`CREDENCIAL`), comparada com o duplo que a devolve — não é um segredo, e está dito onde ela vive. `make ci-9` sobre a árvore: limpo |
@@ -2148,7 +2158,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 600 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 601 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

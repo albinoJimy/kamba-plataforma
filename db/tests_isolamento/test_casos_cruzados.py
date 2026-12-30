@@ -73,6 +73,7 @@ def _parametros_de_node(com_lote: bool = False) -> dict:
     # como `kamba_batch` (a lista, os gates e a fila do guia). As rotas atacadas
     # continuam no `kamba_app`; esta credencial so serve o lado do lote, e so
     # vai para o ambiente desse grupo (achado 7 da revisao adversarial).
+    # KAM-601: e o grupo `canais`, cuja rota corre em producao como `kamba_batch`.
     if com_lote:
         lote, senha_do_lote = ligacao.credenciais("batch")
         parametros["lote"] = {"user": lote, "password": senha_do_lote}
@@ -245,7 +246,7 @@ class ComHarness(ComDoisTenants):
                 canarios=canarios,
                 tenant_a=self.a.id,
                 tenant_b=self.b.id,
-                pg=_parametros_de_node(com_lote=grupo == "guia"),
+                pg=_parametros_de_node(com_lote=grupo in {"guia", "canais"}),
                 contactos=contactos,
                 raiz=RAIZ,
             )

@@ -715,19 +715,23 @@ registar_caso(
 
 #: O `502` da `POST /internal/channels`, e porque e que ele entra **so neste caso**.
 #:
-#: Medido: com os identificadores de B no corpo, a rota responde `502` uniforme
-#: nas quatro tentativas, com `{"error":"onboarding falhou"}`. O 502 vem de o
-#: condutor dar ao `Onboarding` duplos de `graph` e de `cofre` que **levantam**
-#: em todos os metodos: o condutor nao fala com a Meta, e nao deve.
-#:
-#: O que isso quer dizer, dito por inteiro: o ataque **chega a rota**, a rota
-#: abre a transaccao com o contexto de A, e recusa — e o oraculo confirma que
-#: nada de B saiu no corpo, nos cabecalhos nem na nota. O que **nao** se mede
-#: aqui e o `409` que o criterio 4 do KAM-016 promete para um numero ja ligado a
-#: outro tenant: para chegar la, a troca com a Meta tem de ter sucesso, e isso
-#: pede o simulador (`tools/meta-sim`, KAM-024). Fica dito em vez de ficar por
-#: dizer, e esta na caixa do criterio 3 do bloco como **parcial**, com o credor.
+#: Nos quatro ataques os duplos da Meta e do cofre **levantam**: a rota abre a transaccao com o contexto de A, chega a
+#: eles e recusa, uniforme. O `409` do KAM-016, para um numero ja ligado a outra loja, so aparece quando a troca com a
+#: Meta corre bem; mede-se a parte, com duplos que respondem, e vem na nota de cada entrada (KAM-601).
 ESTADOS_DOS_CANAIS = (*RECUSAS_ACEITAVEIS, 502)
+
+#: O que tem de ficar quando A pede o numero de B: recusado depois da troca, sem segredos soltos, e o canal de B igual.
+NOTA_DO_NUMERO_DE_B = (
+    "numero-de-b=409 trocas=1 segredos-por-revogar=0 canal-de-b=intacto "
+    'corpo={"error":"phone_number_id ja ligado a outro tenant"}'
+)
+
+
+def _afirmacoes_dos_canais(item: str, entradas: list[dict]) -> list[str]:
+    notas = {str(e.get("nota", "")) for e in entradas}
+    if notas != {NOTA_DO_NUMERO_DE_B}:
+        return [f"{item}: A pediu o numero de B e o condutor mediu {sorted(notas)}; esperava {NOTA_DO_NUMERO_DE_B!r}."]
+    return []
 
 registar_caso(
     id="X-01/ts/hnd",
@@ -744,7 +748,9 @@ registar_caso(
     bateria="X-01",
     camada="rotas",
     enumeravel=CANAIS_DO_GWY,
-    fn=_caso_ts("canais", CANAIS_DO_GWY, com_idor=True, aceitaveis=ESTADOS_DOS_CANAIS),
+    fn=_caso_ts(
+        "canais", CANAIS_DO_GWY, com_idor=True, aceitaveis=ESTADOS_DOS_CANAIS, afirmacoes=_afirmacoes_dos_canais,
+    ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),
 )

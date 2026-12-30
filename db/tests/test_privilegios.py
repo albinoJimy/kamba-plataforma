@@ -193,7 +193,7 @@ ESPERADO_POR_TABELA.update(
         # do registo seja recusada ao papel da aplicacao, e e por isso que o
         # `kamba_app` tem `INSERT` e nao tem `SELECT`. O `kamba_batch` escreve
         # as accoes de plataforma e le a cadeia inteira para a verificar de
-        # noite. O `kamba_audit` so le. **Ninguem tem `DELETE` nem `UPDATE`**:
+        # noite. **Ninguem tem `DELETE` nem `UPDATE`**:
         # a retencao depende de um prazo fiscal NAO VERIFICADO (dicionario §4,
         # KAM-071), e uma funcao de limpeza contra um prazo por confirmar apaga
         # prova que a lei pode exigir.
@@ -203,9 +203,10 @@ ESPERADO_POR_TABELA.update(
         # `COLUNAS_POR_PAPEL`, e e la que se le o que falta. Com `INSERT` de
         # tabela inteira, quem escreve forjava uma linha encadeada com a data a
         # escolha (achado C1 da revisao adversarial).
+        # KAM-601: o `kamba_audit` perdeu o `SELECT`. Le pelas duas portas
+        # `audit_leitura_*` da `0207`, que deixam registo antes de mostrar.
         "audit_log": _auditoria(
             kamba_batch={"SELECT"},
-            kamba_audit={"SELECT"},
         ),
         # A cabeca da cadeia nao e o registo: guarda um hash opaco por tenant,
         # e quem escreve precisa de a ler e de a avancar. O `UPDATE` e **por
@@ -215,12 +216,11 @@ ESPERADO_POR_TABELA.update(
         # auditor leia e um valor em que ele poderia passar a confiar.
         # **Nenhum papel de aplicacao lhe escreve.** So o trigger
         # `audit_encadear`, que e `SECURITY DEFINER` e corre como o dono. O
-        # `kamba_batch` e o `kamba_audit` leem-na porque verificar a cadeia
+        # `kamba_batch` le-a porque verificar a cadeia
         # exige-a: sem a cabeca, apagar as ultimas N linhas deixa-a consistente
         # consigo propria.
         "audit_heads": _auditoria(
             kamba_batch={"SELECT"},
-            kamba_audit={"SELECT"},
         ),
         # KAM-009. O `UPDATE` de `tenant_usage` e **por coluna** (`valor`,
         # `actualizado_at`), pelo que nao aparece nesta matriz de tabela —
@@ -4641,6 +4641,9 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.assert_beneficiary": set(),
     "platform.audit_append": {"kamba_app", "kamba_batch", "kamba_identity"},
     "platform.audit_encadear": set(),
+    # KAM-601: so quem audita, e a leitura fica no registo.
+    "platform.audit_leitura_abrir": {"kamba_audit"},
+    "platform.audit_leitura_linhas": {"kamba_audit"},
     "platform.audit_log_imutavel": set(),
     "platform.audit_row_hash": {"kamba_audit", "kamba_batch"},
     "platform.bank_entries_auditar": set(),

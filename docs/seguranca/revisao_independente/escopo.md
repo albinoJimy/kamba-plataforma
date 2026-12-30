@@ -131,7 +131,7 @@ As linhas do revisor mostram-se com a impressão digital da chave dele. Em cada 
 abertura, uma por cada entrada num contentor, uma por cada reinício no fim da sessão, e o fecho:
 
 ```
-python db/auditoria.py breakglass --actor 'SHA256:<impressão da chave do revisor>'
+python db/auditoria.py breakglass --actor 'SHA256:<impressão da chave do revisor>' --por '<quem lê>' --motivo '<caso>'
 ```
 
 A abertura e o fecho de uma sessão levam o mesmo resumo. O de cada entrada e o de cada reinício
@@ -228,3 +228,4 @@ serve para chegar limpo ao revisor, e não o substitui.
 | 0.7 | 2026-12-25 | KAM-484: a área 15 ganha o perfil de pagamentos, a consola dele e a regra das duas pessoas pela chave. | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | 2026-12-27 | KAM-417: a área 9, o Medusa, passa a não aplicável, porque saiu do Piloto. | Equipa KAMBÁ (redigido por agente) |
 | 0.9 | 2026-12-29 | KAM-074: as áreas 16 a 21, a ordem por dano, o que mudou desde o modelo de ameaças (§8) e o §6 posto a par de haver `staging`. | Equipa KAMBÁ (redigido por agente) |
+| 0.10 | 2026-12-30 | KAM-601: o comando do §4 pede quem lê e o motivo. | Equipa KAMBÁ (redigido por agente) |

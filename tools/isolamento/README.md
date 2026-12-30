@@ -42,9 +42,9 @@ enumeracao nao o conseguiu resolver — e precisa de caso como qualquer outro.
 | X-03 / X-04 / X-05 | a base: contexto, falha fechada, catalogo | `baterias/x03_x04_x05_base.py` |
 | X-06 | vectores (IDX) | `baterias/x06_vectores.py` (KAM-061) |
 | **X-07** | **reservada** | — ver «A lacuna X-07», abaixo |
-| X-08 | *storage* | **por escrever** — credor KAM-011, KAM-020 |
-| X-09 | injeccao cruzada, ≥ 30 *prompts* PT-AO | **por escrever** — credor KAM-073 |
-| X-10 | *cross-seller* e *cross-account* | **por escrever** — credor KAM-042, KAM-019 |
+| X-08 | ficheiros de outra loja, nas oito classes e nas duas guardas | `baterias/x08_armazenamento.py` (KAM-601) |
+| X-09 | injeccao cruzada, ≥ 30 *prompts* PT-AO | `baterias/x09_injeccao.py` (KAM-601), com o conjunto do KAM-073 |
+| X-10 | *cross-account* no Chatwoot | fora deste portao: pede um Chatwoot a correr. `make chatwoot-spike`, resultado em `docs/evidencia/KAM-601.md`. O *cross-seller* era do Medusa, que saiu (KAM-417) |
 | X-11 | *logs* | ja existe, no `make x11` (KAM-068) |
 | C-01 | isolamento de contacto, no mesmo tenant | `baterias/c01_contacto.py` |
 | P-01 | *pooling* em modo transaccao | `baterias/p01_pooling.py` |
