@@ -10630,6 +10630,16 @@ MUTACOES = [
     # KAM-587. O que uma frase vaga, ou uma leitura do modelo, pode mudar.
     ("estado da conversa: um carrinho vencido continua a espera de confirmacao", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):", "elif False:", AGR_UNIT),
+    ("estado da conversa: uma palavra solta a meio da frase volta a decidir sozinha", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "incerta = regra_incerta(texto, intencao)", "incerta = False", AGR_UNIT),
+    ("estado da conversa: qualquer procura custa uma chamada ao modelo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "incerta = regra_incerta(texto, intencao)", "incerta = True", AGR_UNIT),
+    ("guarda: «não quero esta cor» com um carrinho aberto e fora de ambito", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "or _quer_largar_o_carrinho(deps, estado, texto)", "", AGR_UNIT),
+    ("estado da conversa: um «não» sozinho com um carrinho aberto vai ao modelo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if vivo is None or not so_sim_ou_nao(texto):", "if True:", AGR_UNIT),
+    ("estado da conversa: um «não» sem as opcoes lidas nao mostra o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     """return Opcao(f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}", "")""", "return None", AGR_UNIT),
     # KAM-586.
     ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
      'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),

@@ -88,7 +88,8 @@ def medir_o_estado(cliente):
     ):
         r = escrever(cliente, frase)
         bem = any(m in r["texto"] for m in marcas)
-        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"], demora_ms=demora(cliente, r, por_regra))
+        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"],
+               demora_ms=demora(cliente, r, por_regra), **({} if bem else {"botoes": sorted(r["opcoes"])}))
         certo = certo and bem
     escrever(cliente, "cancelar")
     return certo

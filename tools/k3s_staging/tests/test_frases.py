@@ -51,7 +51,7 @@ class TestVeredicto(unittest.TestCase):
         def escrever(_cliente: Any, frase: str) -> dict[str, Any]:
             esperada = next((e for f, e, _ in espaco["FRASES"] if f == frase), None)
             if esperada is None:
-                return {"id": "r", "texto": do_estado.get(frase, "Carregador")}
+                return {"id": "r", "texto": do_estado.get(frase, "Carregador"), "opcoes": {"Ver o menu": "menu:ver"}}
             nome = "fora_de_ambito" if frase == trocada else esperada
             return {"id": "r", "texto": espaco["RESPOSTAS"][nome][0]}
 
