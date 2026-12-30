@@ -10,7 +10,7 @@ import type { Tipo } from "@kamba/core-ts/contratos";
 import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import { pagina } from "../documentos/pagina.ts";
 import type { EstadoDoContrato, MotivoDoContrato, RespostaDoCodigo } from "./servico.ts";
-import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 const NOMES: Readonly<Record<Tipo, string>> = {
   tos: "Termos do serviço",
@@ -165,7 +165,7 @@ pedir.addEventListener("click", async () => {
     if (!r.ok) throw new Error();
     const j = await r.json();
     aviso.textContent = j.enviado
-      ? "Enviámos um código por SMS ao telefone do seu registo. Vale cinco minutos."
+      ? "Enviámos um código por SMS ao telefone do seu registo. ${VALIDADE_DO_CODIGO}"
       : CODIGOS[j.motivo] || CODIGOS.indisponivel;
   } catch { aviso.textContent = SEM_RESPOSTA; }
   conferir();

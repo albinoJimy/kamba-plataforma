@@ -158,11 +158,37 @@ test("com a base ocupada a página do registo não diz que o código está errad
   };
   for (const [estado, corpo, dito] of [
     [503, { erro: "indisponivel" }, /ocupado/],
-    [200, { veredicto: "errado" }, /nao confere/],
+    [200, { veredicto: "errado" }, /O código não está certo, ou já passou o prazo/],
   ] as const) {
     const fetch = () => Promise.resolve(Response.json(corpo, { status: estado }));
     new Function("document", "fetch", "FormData", "navigator", "screen", guiao)(document, fetch, class { get() { return "1"; } }, {}, {});
     await ouvintes["otp"]?.({ preventDefault: () => undefined });
+    assert.match(elementos["estado"]?.textContent ?? "", dito);
+  }
+});
+
+test("a página do registo pede outro código pelo bilhete que tem, e diz o que aconteceu (KAM-511)", async () => {
+  const html = paginaDeRegisto({ desafio: "x.1.1.y", dificuldade: 1, nonce: "0".repeat(24), chave: "0".repeat(24), token: "" });
+  const guiao = /<script[^>]*>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+  assert.match(html, /id="outro-codigo"/);
+  for (const [estado, corpo, dito] of [
+    [200, { validade_segundos: 300 }, /outro código por SMS/],
+    [429, { erro: "limite" }, /Ainda não podemos enviar outro código/],
+    [503, { erro: "sem_codigos" }, /não conseguimos enviar códigos/],
+    [503, { erro: "indisponivel" }, /ocupado/],
+    [403, { erro: "token" }, /Recarregue a página/],
+  ] as const) {
+    const ouvintes: Record<string, (ev: object) => Promise<void>> = {};
+    const elementos: Record<string, { textContent: string }> = {};
+    const document = {
+      getElementById: (id: string) =>
+        (elementos[id] ??= { textContent: "", addEventListener: (_: string, f: never) => void (ouvintes[id] = f), dataset: {} } as never),
+    };
+    const pedidos: string[] = [];
+    const fetch = (rota: string) => (pedidos.push(rota), Promise.resolve(Response.json(corpo, { status: estado })));
+    new Function("document", "fetch", "FormData", "navigator", "screen", guiao)(document, fetch, class {}, {}, {});
+    await ouvintes["outro-codigo"]?.({});
+    assert.deepEqual(pedidos, ["/api/otp/reenviar"]);
     assert.match(elementos["estado"]?.textContent ?? "", dito);
   }
 });

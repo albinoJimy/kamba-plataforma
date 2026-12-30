@@ -43,7 +43,7 @@
 import { DOMINIO_DA_PROVA, NOME_DO_HONEYPOT } from "@kamba/core-ts/inscricao";
 
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
-import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "./procurar_o_sms.ts";
 
 /** O que a página precisa de saber para se desenhar. */
 export interface DadosDaPagina {
@@ -197,19 +197,19 @@ function dispositivo() {
 }
 
 let referencia = null;
-const SEM_CODIGOS = "Agora nao conseguimos enviar codigos por SMS, e o pedido nao ficou registado. Tente mais tarde, ou fale com o seu contacto da KAMBA.";
-const OCUPADO = "O servico esta ocupado neste momento. Tente outra vez daqui a um minuto.";
+const SEM_CODIGOS = "Agora não conseguimos enviar códigos por SMS, e o pedido não ficou registado. Tente mais tarde, ou fale com o seu contacto da KAMBÁ.";
+const OCUPADO = "O serviço está ocupado neste momento. Tente outra vez daqui a um minuto.";
 
 f.addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  estado.textContent = "A confirmar que nao e um robot...";
+  estado.textContent = "A confirmar que não é um robô...";
   const desafio = f.dataset.desafio;
   const dificuldade = Number(f.dataset.dificuldade);
   let solucao;
   try {
     solucao = await resolver(desafio, dificuldade);
   } catch {
-    estado.textContent = "Nao foi possivel concluir a verificacao. Tente novamente.";
+    estado.textContent = "Não foi possível concluir a verificação. Tente novamente.";
     return;
   }
   const dados = new FormData(f);
@@ -236,11 +236,11 @@ f.addEventListener("submit", async (ev) => {
     return;
   }
   if (!resposta.ok) {
-    estado.textContent = "Nao foi possivel concluir o registo. Verifique os dados e tente novamente.";
+    estado.textContent = "Não foi possível concluir o registo. Verifique os dados e tente novamente.";
     return;
   }
   referencia = json.referencia;
-  estado.textContent = "Enviamos um codigo por SMS para o telefone indicado.";
+  estado.textContent = "Enviámos um código por SMS para o telefone indicado.";
   document.getElementById("passo-otp").hidden = false;
 });
 
@@ -258,7 +258,7 @@ g.addEventListener("submit", async (ev) => {
       location.assign("/entrar/documentos");
       return;
     }
-    estado.textContent = "Telefone confirmado. O seu pedido ficou registado. Fale com o seu contacto da KAMBA para entregar os documentos.";
+    estado.textContent = "Telefone confirmado. O seu pedido ficou registado. Fale com o seu contacto da KAMBÁ para entregar os documentos.";
     // A batida comeca DEPOIS do OTP, e nao antes: a rota de actividade so
     // aceita a sessao, pela razao escrita no rotas.ts.
     baterCoracao();
@@ -268,7 +268,20 @@ g.addEventListener("submit", async (ev) => {
     estado.textContent = OCUPADO;
     return;
   }
-  estado.textContent = "O codigo nao confere. Tente outra vez.";
+  estado.textContent = "O código não está certo, ou já passou o prazo. Tente outra vez, ou peça outro código.";
+});
+
+document.getElementById("outro-codigo").addEventListener("click", async () => {
+  const resposta = await fetch("/api/otp/reenviar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ referencia: referencia }),
+  });
+  const json = await resposta.json().catch(() => ({}));
+  if (resposta.ok) estado.textContent = "Enviámos outro código por SMS. O anterior deixa de servir.";
+  else if (resposta.status === 429) estado.textContent = "Ainda não podemos enviar outro código. Espere um minuto e tente outra vez. Se continuar, tente daqui a uma hora.";
+  else if (resposta.status === 503) estado.textContent = json.erro === "sem_codigos" ? "Agora não conseguimos enviar códigos por SMS. Tente mais tarde, ou fale com o seu contacto da KAMBÁ." : OCUPADO;
+  else estado.textContent = "Não foi possível pedir outro código. Recarregue a página e tente outra vez.";
 });
 
 function baterCoracao() {
@@ -298,7 +311,7 @@ export function paginaDeRegisto(dados: DadosDaPagina): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KAMBA — registar o seu negocio</title>
+<title>KAMBÁ — registar o seu negócio</title>
 <style nonce="${escapar(dados.nonce)}">
 body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 34rem; padding: 1.5rem; line-height: 1.5; }
 label { display: block; margin-top: 1rem; font-weight: 600; }
@@ -309,17 +322,17 @@ button { margin-top: 1.5rem; padding: 0.75rem 1.25rem; font-size: 1rem; }
 </style>
 </head>
 <body>
-<h1>Registar o seu negocio na KAMBA</h1>
+<h1>Registar o seu negócio na KAMBÁ</h1>
 
 <p class="aviso">
-A KAMBA e para negocios formais ou em formalizacao. O servico <strong>implica NIF e
+A KAMBÁ é para negócios formais ou em formalização. O serviço <strong>implica NIF e
 registo de vendas</strong>: a plataforma guarda os pedidos e os pagamentos num registo
-auditavel, e a factura emite-se com software certificado pela AGT. A partilha de dados
-com autoridades esta a confirmar por parecer juridico.
+auditável, e a factura emite-se com software certificado pela AGT. A partilha de dados
+com autoridades está a confirmar por parecer jurídico.
 </p>
 
 <form id="registo" data-desafio="${escapar(dados.desafio)}" data-dificuldade="${dados.dificuldade}" data-chave="${escapar(dados.chave)}" data-token="${escapar(dados.token)}" data-documentos="${dados.documentos === true ? "1" : "0"}">
-<label for="nome_negocio">Nome do negocio</label>
+<label for="nome_negocio">Nome do negócio</label>
 <input id="nome_negocio" name="nome_negocio" required maxlength="120" autocomplete="organization">
 
 <label for="categoria">O que vende</label>
@@ -340,15 +353,17 @@ com autoridades esta a confirmar por parecer juridico.
 </div>
 
 <button type="submit">Continuar</button>
-</form>${dados.documentos === true ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
+</form>${dados.documentos === true ? '\n<p>Já se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 
 <section id="passo-otp" hidden>
 <h2>Confirmar o telefone</h2>
 <form id="otp">
+<p>${VALIDADE_DO_CODIGO} Se passar, peça outro.</p>
 ${PROCURAR_O_SMS}
-<label for="codigo">Codigo recebido por SMS</label>
+<label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button type="submit">Confirmar</button>
+<button type="button" id="outro-codigo">Pedir outro código</button>
 </form>
 </section>
 
@@ -375,10 +390,10 @@ ${guiao()}
 export function paginaDeRecusa(comVolta = false): string {
   return `<!doctype html>
 <html lang="pt">
-<head><meta charset="utf-8"><title>KAMBA</title></head>
+<head><meta charset="utf-8"><title>KAMBÁ</title></head>
 <body>
-<h1>Esta ligacao nao esta valida</h1>
-<p>Pergunte ao seu contacto da KAMBA por uma ligacao nova.</p>${comVolta ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
+<h1>Esta ligação não está válida</h1>
+<p>Pergunte ao seu contacto da KAMBÁ por uma ligação nova.</p>${comVolta ? '\n<p>Já se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 </body>
 </html>
 `;

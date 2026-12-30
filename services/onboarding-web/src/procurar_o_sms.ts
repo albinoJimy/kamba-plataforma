@@ -1,3 +1,8 @@
+import { TTL_MINUTOS } from "@kamba/core-ts/inscricao";
+
+/** Quanto dura um código de entrada, lido da constante que o faz expirar (KAM-511). */
+export const VALIDADE_DO_CODIGO = `O código vale ${String(TTL_MINUTOS)} minutos.`;
+
 /**
  * Onde procurar um SMS nosso que não se vê, ou que chega sem sinal (KAM-559, KAM-573).
  *

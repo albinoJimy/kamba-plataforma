@@ -8,11 +8,9 @@
 
 import type { VistaDaTroca } from "@kamba/core-ts/dono";
 
-import { TTL_MINUTOS } from "@kamba/core-ts/inscricao";
-
 import { dataEmLuanda, escapar, horaEmLuanda, moldura } from "./pagina.ts";
 import type { OpcoesDaTroca } from "./rotas_conta.ts";
-import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 const quando = (d: Date): string => `${dataEmLuanda(d.toISOString())} às ${horaEmLuanda(d.toISOString())}, hora de Luanda`;
 
@@ -22,7 +20,7 @@ const campoDoNumero = (rotulo: string, nome = "telefone"): string =>
 /** Com `post`, um formulário enviado antes de o guião chegar não põe o número nem o código no endereço. */
 const formulario = (id: string, caminho: string, atributos = ' class="cartao"'): string =>
   `<form id="${id}" method="post" action="/painel/telefone${caminho}"${atributos}>`;
-const VALIDADE = `O código vale ${String(TTL_MINUTOS)} minutos. Se passar, peça outro.`;
+const VALIDADE = `${VALIDADE_DO_CODIGO} Se passar, peça outro.`;
 const SAIDA = '<p class="saida" role="status"></p>';
 
 /** O que muda, dito antes de pedir (critério 3). */
