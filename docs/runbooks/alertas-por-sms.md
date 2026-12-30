@@ -109,6 +109,6 @@ SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não 
 | 0.1 | Dezembro 2026 | Criado pelo KAM-527 | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | **KAM-578**: o «resolvido» espera 15 min, e um alerta que volta nesse prazo não dá SMS | Equipa KAMBÁ (redigido por agente) |
-| 0.4 | Dezembro 2026 | **KAM-527**: dois alertas também vieram marcados como spam | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Dezembro 2026 | **KAM-574**: em `prod` a escolha dos SMS passa a ser explícita | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | Dezembro 2026 | **KAM-592**: o processo passa a existir em `prod`, desligado, e o que é preciso para o ligar (§5) | Equipa KAMBÁ (redigido por agente) |
+| 0.6 | Dezembro 2026 | **KAM-527**: dois alertas também vieram marcados como spam | Equipa KAMBÁ (redigido por agente) |
