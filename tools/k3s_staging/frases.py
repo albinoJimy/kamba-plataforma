@@ -90,7 +90,8 @@ def medir_o_estado(cliente):
     ):
         r = escrever(cliente, frase)
         bem = any(m in r["texto"] for m in marcas)
-        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"], demora_ms=demora(cliente, r, por_regra))
+        emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"],
+               demora_ms=demora(cliente, r, por_regra), **({} if bem else {"botoes": sorted(r["opcoes"])}))
         certo = certo and bem
     # KAM-599: uma pergunta sobre a loja, a meio da compra, deixa por onde voltar ao carrinho.
     r = escrever(cliente, "onde fica a loja?")
