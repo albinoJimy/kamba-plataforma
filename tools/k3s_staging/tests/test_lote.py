@@ -94,6 +94,24 @@ class TestLote(unittest.TestCase):
         self.assertIn("| 10 s | sim |", self.texto)
         self.assertNotIn(SEGREDO, self.texto)
 
+    def test_o_relatorio_publico_nunca_leva_o_que_uma_medicao_imprime(self) -> None:
+        """O relatorio sai numa issue publica (KAM-608): nada do que vem do guiao, de um erro ou da rede pode passar."""
+        proibidos = (SEGREDO, "Maria Teste", "KMB-7Q4X", "203.0.113.9", "staging.exemplo.ao", "3f0c2f0e-1111", "Traceback", "rebentou")
+        lixo = " ".join(proibidos)
+        sujo = "\n".join([lixo, json.dumps({"passo": lixo, "ok": False, "contact_id": lixo}),
+                          json.dumps({"passo": f"conversa com {SEGREDO}", "ok": False}), "Traceback (most recent call last):", lixo])
+        erros = (aplicar.Recusado(lixo), OSError(lixo))
+        casos = [({"a": (codigo, sujo + fecho)}, {}) for codigo in (0, 1, 2, 124, 143, 255, -9)
+                 for fecho in ("", "\n" + fim(), "\n" + json.dumps({"passo": "fim", "ok": False, "limpeza": {"erro": lixo}, "reposto": False}))]
+        casos += [({}, {"reposicoes": (erro,)}) for erro in erros]
+        casos += [({}, {"pedidos": {accao: [erro]}}) for erro in erros for accao in ("renovar", "libertar")]
+        for corridas, resto in casos:
+            with self.subTest(corridas=corridas, resto=resto):
+                self.correr(corridas, medicoes="a,b", **resto)
+                self.assertIn("| `a` |", self.texto)
+                for proibido in proibidos:
+                    self.assertNotIn(proibido, self.texto)
+
     def test_uma_que_nao_cabe_no_prazo_nao_comeca(self) -> None:
         """O relogio do ensaio anda dez segundos por leitura."""
         self.assertEqual(self.correr({}, prazo=lote.TECTO_DE_UMA_S + 40), 1)

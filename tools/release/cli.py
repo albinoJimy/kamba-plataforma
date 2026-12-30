@@ -35,7 +35,7 @@ import signal
 import sys
 from pathlib import Path
 
-from . import aprovacao, imagem, lock, medir, migracoes, pipeline, prod, puxar, rolling, smoke, staging, tag
+from . import aprovacao, imagem, lock, medir, migracoes, pipeline, prod, puxar, rolling, smoke, staging, tag, vigia
 
 COMPOSE_DE_PRODUCAO = Path("infra") / "compose" / "docker-compose.prod.yml"
 
@@ -274,6 +274,10 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--assunto", type=int, required=True, help="o numero da issue que recebe os relatorios")
     s.add_argument("--chave-do-github", required=True, help="o ficheiro com a chave; nunca o valor")
 
+    s = sub.add_parser("vigia-das-medicoes", help="avisa na issue quando um pedido fica sem relatorio ou a chave caduca (KAM-608)")
+    s.add_argument("--repositorio", required=True, help="<dono>/<nome>")
+    s.add_argument("--assunto", type=int, required=True, help="o numero da issue dos relatorios")
+
     s = sub.add_parser("migracoes", help="cada migracao nova declara a fase: expand, contract ou expand-only (KAM-328, KAM-336)")
     s.add_argument("--base", required=True, help="o commit contra o qual se mede o que a arvore acrescenta")
     return p
@@ -282,7 +286,8 @@ def _parser() -> argparse.ArgumentParser:
 _COMANDOS = {
     "lock": _lock, "imagem": _imagem, "aprovacao": _aprovacao, "pipeline": _pipeline,
     "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag, "staging": _staging,
-    "puxar": _puxar, "medir": _medir, "migracoes": _migracoes, "prod": _prod,
+    "puxar": _puxar, "medir": _medir, "vigia-das-medicoes": lambda args, raiz: vigia.vigiar(raiz, args.repositorio, args.assunto),
+    "migracoes": _migracoes, "prod": _prod,
 }
 
 

@@ -283,6 +283,12 @@ class TestDeVerdade(unittest.TestCase):
         self.assertEqual(medir.ler_o_pedido(RAIZ), (json.loads((RAIZ / "infra/k3s/staging/medicoes.json").read_text()), ""))
         self.assertTrue(medir.ler_o_pedido(self.pasta / "nada")[1] if (self.pasta / "nada/tools").mkdir(parents=True) is None else "")
 
+    def test_so_a_recusa_do_proprio_ficheiro_sai_para_o_comentario(self) -> None:
+        for erro, dito in (("Traceback\nOSError: 10.0.0.1 999900000001", "o porquê está no registo do Pod"),
+                           (f"recusado: {medir.PEDIDO}: nao conheco `x`", f"{medir.PEDIDO}: nao conheco `x`")):
+            with mock.patch.object(medir.subprocess, "run", return_value=subprocess.CompletedProcess([], 2, "", erro)):
+                self.assertEqual(medir.ler_o_pedido(self.pasta), ([], dito))
+
     def test_o_lote_corre_a_arvore_com_o_k3s_do_atalho(self) -> None:
         """Uma árvore de imitação: o `k3s kubectl X` dela chega ao `kubectl` com o kubeconfig, e o relatório volta."""
         modulo = self.pasta / "arvore/tools/k3s_staging"
@@ -321,9 +327,16 @@ class TestDeVerdade(unittest.TestCase):
 
     def test_o_comentario(self) -> None:
         vistos: list[tuple] = []
-        respostas = [201, 401, 200]
+        respostas = [201, 201, 401, 200]
+
+        validades = ["2027-03-30 12:00:00 UTC", ""]
 
         class Servidor(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                self.send_response(200)
+                self.send_header("github-authentication-token-expiration", validades[0] if len(respostas) == 4 else validades[1])
+                self.end_headers()
+
             def do_POST(self) -> None:  # noqa: N802
                 corpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 vistos.append((self.path, self.headers["Authorization"], corpo))
@@ -342,6 +355,7 @@ class TestDeVerdade(unittest.TestCase):
         with mock.patch.object(medir, "API_DO_GITHUB", f"http://127.0.0.1:{servidor.server_port}"), \
                 mock.patch.dict("os.environ", {"no_proxy": "127.0.0.1"}):
             medir.comentar("d/r", 819, chave, "olá")
+            medir.comentar("d/r", 819, chave, "olá")
             for _ in range(2):
                 with self.assertRaises(OSError):
                     medir.comentar("d/r", 819, chave, "olá")
@@ -350,8 +364,9 @@ class TestDeVerdade(unittest.TestCase):
                 with self.subTest(ma=ma), self.assertRaises(OSError) as visto:
                     medir.comentar("d/r", 819, chave, "olá")
                 self.assertNotIn("nota", str(visto.exception))
-        self.assertEqual(vistos[0], ("/repos/d/r/issues/819/comments", "Bearer valor", {"body": "olá"}))
-        self.assertEqual(len(vistos), 3)
+        self.assertEqual(vistos[0], ("/repos/d/r/issues/819/comments", "Bearer valor", {"body": "olá\n" + medir.LINHA_DA_CHAVE.format(dia="2027-03-30")}))
+        self.assertIn("não disse quando caduca", vistos[1][2]["body"])
+        self.assertEqual(len(vistos), 4)
 
 
 class TestManifesto(unittest.TestCase):

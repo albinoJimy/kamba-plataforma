@@ -1,0 +1,39 @@
+# Avisa na issue dos relatorios quando um pedido de medicao fica sem resultado, ou quando a chave que os escreve esta a caducar
+# (KAM-608). Corre aqui, e nao no servidor de `staging`, porque o que se quer apanhar e o servidor calado. Nao le nada de la.
+name: vigia-das-medicoes
+
+on:
+  schedule:
+    # *Proposta*: de tres em tres horas. Cada motivo avisa uma vez so.
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigia-das-medicoes
+  cancel-in-progress: false
+
+jobs:
+  vigia:
+    name: "vigia das medicoes"
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # A data em que o ficheiro dos pedidos mudou na `main`.
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: pedidos sem relatorio, e a data da chave
+        working-directory: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m release --root .. vigia-das-medicoes --repositorio "$GITHUB_REPOSITORY" --assunto 819

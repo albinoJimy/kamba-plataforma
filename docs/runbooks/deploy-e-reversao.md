@@ -506,6 +506,10 @@ As medições que pedem uma pessoa recusam-se, com a razão (`FORA`, em `tools/k
 3. Põe a chave do GitHub, de um ficheiro: `kubectl -n kamba-medir create secret generic medir-github --from-file=chave=<ficheiro>`, e
    apaga o ficheiro. É uma chave *fine-grained*, com prazo, só deste repositório e só com `Issues: Read and write`.
 
+**Se as medições pararem.** Um *workflow* do GitHub, o `vigia-das-medicoes`, lê a *issue* 819 de três em três horas e avisa lá, uma vez por
+motivo: um pedido sem relatório 12 horas depois de fundido, ou a chave a caducar dentro de 14 dias. Está fora do servidor de propósito, para também
+dar por um servidor calado. O dia em que a chave caduca vem no fim de cada relatório.
+
 **Trocar a chave**, antes de caducar: apaga-se o `Secret` e repete-se o passo 3. Uma chave caducada não perde relatórios, mas nada mais se
 mede até haver outra.
 

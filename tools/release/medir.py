@@ -51,6 +51,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from k3s_staging import reserva
+from k3s_staging.no_servidor import PEDIDO
 
 from . import puxar
 from .puxar import AMBIENTE, CONTEXTO, ESPACO, Recusado
@@ -73,18 +74,25 @@ API_DO_GITHUB = "https://api.github.com"
 Medir = Callable[[Path, str, list[str], Path], tuple[int, str]]
 
 
+#: O princípio de cada relatório e a data da chave. O `vigia` procura-os nos comentários.
+TITULO = "**Medições do pedido `{pedido}`**"
+LINHA_DA_CHAVE = "A chave que escreve estes relatórios caduca a {dia}."
+
+
 def comentar(repositorio: str, assunto: int, chave: Path, texto: str) -> None:
-    """Um comentário na *issue*. `OSError` se não ficou. A chave lê-se aqui, e não passa ao que mede."""
+    """Um comentário na *issue*, com o dia em que a chave caduca, que o GitHub diz em cada resposta. `OSError` se não ficou. A chave lê-se aqui, e não passa ao que mede."""
     valor = chave.read_text(encoding="utf-8").strip()
     # Uma quebra de linha a meio fazia o `http.client` levantar um erro com a chave inteira na mensagem.
     if not re.fullmatch(r"[\x21-\x7e]+", valor):
         raise OSError("a chave do GitHub está vazia, ou tem mais do que uma palavra")
-    pedido = urllib.request.Request(
-        f"{API_DO_GITHUB}/repos/{repositorio}/issues/{assunto}/comments", method="POST",
-        data=json.dumps({"body": texto}).encode("utf-8"),
-        headers={"Authorization": f"Bearer {valor}", "Accept": "application/vnd.github+json",
-                 "Content-Type": "application/json", "User-Agent": "kamba-medir", "X-GitHub-Api-Version": "2022-11-28"},
-    )
+    issue = f"{API_DO_GITHUB}/repos/{repositorio}/issues/{assunto}"
+    cabecalhos = {"Authorization": f"Bearer {valor}", "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json", "User-Agent": "kamba-medir", "X-GitHub-Api-Version": "2022-11-28"}
+    with urllib.request.urlopen(urllib.request.Request(issue, headers=cabecalhos), timeout=30) as resposta:  # noqa: S310
+        dia = re.match(r"\d{4}-\d{2}-\d{2}", resposta.headers.get("github-authentication-token-expiration", ""))
+    texto += "\n" + (LINHA_DA_CHAVE.format(dia=dia[0]) if dia else "O GitHub não disse quando caduca a chave que escreve estes relatórios.")
+    pedido = urllib.request.Request(f"{issue}/comments", method="POST", headers=cabecalhos,
+                                    data=json.dumps({"body": texto}).encode("utf-8"))
     with urllib.request.urlopen(pedido, timeout=30) as resposta:  # noqa: S310 — o URL começa pela constante acima
         if resposta.status != 201:
             raise OSError(f"o GitHub respondeu {resposta.status}")
@@ -127,7 +135,9 @@ def ler_o_pedido(arvore: Path) -> tuple[list[dict], str]:
             return [{"pedido": x["pedido"], "medicoes": x["medicoes"]} for x in json.loads(feito.stdout)], ""
         except (ValueError, KeyError, TypeError):
             pass
-    return [], (feito.stderr.strip().splitlines() or ["sem resposta"])[-1][:300]
+    # Vai para um comentário público: só sai a recusa do próprio ficheiro.
+    ultima = (feito.stderr.strip().splitlines() or [""])[-1]
+    return [], ultima[ultima.index(str(PEDIDO)):][:300] if str(PEDIDO) in ultima else "o porquê está no registo do Pod"
 
 
 def medir(
@@ -177,7 +187,7 @@ class _Volta:
         """Guarda antes de publicar: o que não chegar ao GitHub sai na volta seguinte. Se o cluster não guardar, publica-se
         na mesma, porque o relatório não está em mais lado nenhum."""
         guardado = self.guardar({**registo, "publicado": "nao"})
-        titulo = f"**Medições do pedido `{registo.get('pedido', '')}`**, no commit `{registo.get('commit', '')[:12]}`"
+        titulo = f"{TITULO.format(pedido=registo.get('pedido', ''))}, no commit `{registo.get('commit', '')[:12]}`"
         try:
             self.comentar(self.opcoes.repositorio, self.opcoes.assunto, Path(self.opcoes.chave_do_github),
                           f"{titulo}\n\n{registo['relatorio']}")
