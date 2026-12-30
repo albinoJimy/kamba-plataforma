@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.54 |
+| Versão | 1.55 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -68,8 +68,9 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`dono-sem-telemovel.md`](dono-sem-telemovel.md) e o KAM-558 o
 [`autorizacao-da-apd.md`](autorizacao-da-apd.md), o KAM-574 o
 [`instalar-producao.md`](instalar-producao.md), também sem alerta, e o KAM-576 o
-[`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), e o KAM-534 o
-[`mensalidade.md`](mensalidade.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), o KAM-534 o
+[`mensalidade.md`](mensalidade.md), e, sem alerta, o KAM-609 o
+[`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -435,3 +436,4 @@ procedimento.
 | 1.52 | Dezembro 2026 | **KAM-534**: as cinco regras da mensalidade das lojas, com o [`mensalidade.md`](mensalidade.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.53 | Dezembro 2026 | **KAM-605**: as duas regras do dono que diz que já transferiu, no [`mensalidade.md`](mensalidade.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.54 | Dezembro 2026 | **KAM-606**: a regra da fotografia que um dono tirou e continua guardada, com o [`fotografia-por-apagar.md`](fotografia-por-apagar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.55 | Dezembro 2026 | **KAM-609**: o [`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

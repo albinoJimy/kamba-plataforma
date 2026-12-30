@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { MotivoDaKassala } from "@kamba/core-ts/sms";
+import type { MotivoDoFornecedor } from "@kamba/core-ts/sms";
 import { Hono } from "hono";
 
 import { VAZIO, comEnvio, comFim, comIncerto, comVistos, decidir, lerAviso, noTecto, podar, porResolver, type Estado, type Grupo } from "./regras.ts";
@@ -33,7 +33,7 @@ interface Registo {
 export interface Opcoes {
   readonly ambiente: string;
   /** Manda, ou `null` se falta a chave ou o número. */
-  readonly mandar: ((texto: string) => Promise<MotivoDaKassala | null>) | null;
+  readonly mandar: ((texto: string) => Promise<MotivoDoFornecedor | null>) | null;
   readonly ficheiro: string;
   readonly log: Registo;
   readonly agora?: () => number;

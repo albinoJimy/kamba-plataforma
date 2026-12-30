@@ -1407,7 +1407,6 @@ diferencas:
   - eixo: variavel
     nomes:
       - "alertas-sms:KAMBA_SMS_ENVIO"
-      - "alertas-sms:KAMBA_SMS_PROVIDER"
       - "alertas-sms:KAMBA_SMS_COUNTRY"
       - "alertas-sms:KAMBA_SMS_APD_REF"
       - "alertas-sms:KAMBA_SMS_SUBPROCESSADOR_ESTADO"
@@ -1418,6 +1417,18 @@ diferencas:
       KAM-592: a escolha do envio, que em produção está a `desligado`, e a declaração do fornecedor, vazia. Ligar pede
       a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`. Antes, o fundador decide o
       `ingress_parado`: com poucas lojas acende sem avaria e gasta SMS, e em `staging` não os manda.
+    credor: KAM-558
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SMS_PROVIDER"
+    difere: valor diferente
+    staging: "kassala"
+    producao: "${*:-}"
+    funcao: alertas
+    estado: em_falta
+    razao: >-
+      KAM-609: em `staging` o nome do fornecedor está no ficheiro. Em produção vem do cofre, vazio até à ordem do fundador
+      para ligar o envio.
     credor: KAM-558
   - eixo: variavel
     nomes:

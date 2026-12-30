@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { MODELOS } from "@kamba/core-ts/sms";
+import { MODELOS, perfilDeSms } from "@kamba/core-ts/sms";
 
 import { paginaDosContratos } from "../src/contratos/pagina.ts";
 import { paginaDeVolta } from "../src/documentos/pagina.ts";
@@ -15,7 +15,7 @@ import { paginaDaSaida } from "../src/painel/encerramento.ts";
 import { paginaDoEmail } from "../src/painel/email_de_entrada.ts";
 import { paginaDoCodigoDaLigacao, paginaSemSessao } from "../src/painel/pagina.ts";
 import { paginaDoTelefone } from "../src/painel/telefone.ts";
-import { PROCURAR_O_SMS } from "../src/procurar_o_sms.ts";
+import { PROCURAR_O_SMS, procurarOSms } from "../src/procurar_o_sms.ts";
 import { paginaDaRecuperacao } from "../src/recuperar/pagina.ts";
 
 const N = "0123456789abcdef0123456789abcdef";
@@ -62,5 +62,11 @@ test("uma página nova que peça um código entra neste ensaio", () => {
 
 test("o SMS do código diz «KAMBA», como a página promete", () => {
   assert.match(MODELOS.otp_posse_telefone.corpo, /^KAMBA: /);
-  assert.match(PROCURAR_O_SMS, /«KAMBA».*«SUDOMAKE».*sem o telefone tocar.*marcado como spam.*pasta de spam/);
+  // Sem fornecedor escolhido não se promete um remetente.
+  assert.match(PROCURAR_O_SMS, /^<p>O texto do SMS diz «KAMBA»\. .*sem o telefone tocar.*marcado como spam.*pasta de spam/);
+  assert.match(
+    procurarOSms(perfilDeSms("kassala")),
+    /O nosso SMS vem de «KAMBA»\. Na rede Africell pode vir de «SUDOMAKE»\. O texto do SMS diz «KAMBA»\. .*pasta de spam/,
+  );
+  assert.match(procurarOSms({ remetente: "OUTRO", remetente_por_rede: {} }), /^<p>O nosso SMS vem de «OUTRO»\. O texto/);
 });

@@ -3,7 +3,7 @@
  *
  *     node services/onboarding-web/src/alertas_sms.ts
  *
- * Corre na imagem do `onboarding-web`, que já traz a Kassala, e num processo só dele. Não abre a base nem a fila:
+ * Corre na imagem do `onboarding-web`, que já traz o envio de SMS, e num processo só dele. Não abre a base nem a fila:
  * é por eles que os P1 tocam. O que o caminho não cobre está em `docs/runbooks/alertas-por-sms.md`.
  *
  * **Só em `staging` e em `prod`.** Em `staging`, sem a chave ou sem o número arranca na mesma, com a
@@ -15,7 +15,7 @@
 import { serve } from "@hono/node-server";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, SecretAusenteError, type SecretProvider } from "@kamba/core-ts/secrets";
-import { EnvioDeSmsPorEscolherError, KASSALA, REF_CREDENCIAL, REF_DESTINOS, REF_DESTINO_DOS_ALERTAS, agregadorDeSms, anelDaCredencial, envioEmProducao, numerosAutorizados, pedirNaKassala, transporteDaKassala } from "@kamba/core-ts/sms";
+import { PerfilInvalidoError, REF_CREDENCIAL, REF_DESTINOS, REF_DESTINO_DOS_ALERTAS, SemFornecedorDeSmsError, agregadorDeSms, chavesNoCofre, envioEmProducao, fornecedorEscolhido, numerosAutorizados, pedirSms, transporteDeSms } from "@kamba/core-ts/sms";
 
 import { criarAlertas, criarApp, type Opcoes } from "./alertas/processo.ts";
 import { SERVICE } from "./meta.ts";
@@ -36,12 +36,14 @@ export async function montarEnvio(
   destino: typeof REF_DESTINOS | typeof REF_DESTINO_DOS_ALERTAS = REF_DESTINOS,
 ): Promise<Opcoes["mandar"]> {
   try {
-    const chaves = (await anelDaCredencial(cofre)).filter((c): c is string => c !== null);
+    const perfil = fornecedorEscolhido(env);
+    const chaves = await chavesNoCofre(cofre, perfil);
+    if (chaves.length === 0) return null;
     const lista = await cofre.get(destino); // kamba:secrets-inventory dinamico as constantes REF_DESTINOS e REF_DESTINO_DOS_ALERTAS do refs.ts sao as donas do nome; alcanca sms_destinos_autorizados e sms_alertas_destino
     const numero = /^\+244(9\d{8})$/.exec(numerosAutorizados(lista)[0] ?? "")?.[1];
     if (numero === undefined) return null;
-    const transporte = transporteDaKassala({ env });
-    return (texto) => pedirNaKassala({ chaves, transporte }, numero, texto);
+    const transporte = transporteDeSms({ env, url: perfil.url });
+    return (texto) => pedirSms({ perfil, chaves, transporte }, numero, texto);
   } catch (erro) {
     if (erro instanceof SecretAusenteError) return null;
     throw erro;
@@ -62,13 +64,12 @@ export class FaltaNoCofreError extends Error {
 export async function envioDeProducao(env: Readonly<Record<string, string | undefined>>): Promise<Opcoes["mandar"]> {
   if (envioEmProducao(env) === "desligado") return null;
   agregadorDeSms({ ...env, KAMBA_AMBIENTE: "prod" });
-  if (env["KAMBA_SMS_PROVIDER"]?.trim() !== KASSALA) throw new EnvioDeSmsPorEscolherError("envio ligado sem um fornecedor que se conheca");
+  const perfil = fornecedorEscolhido(env);
   if (!env["KAMBA_SMS_APD_REF"]?.trim()) throw new FaltaNoCofreError("KAMBA_SMS_APD_REF");
   const cofre = new EnvSecretProvider({ ambiente: "prod", env: env as NodeJS.ProcessEnv });
   const mandar = await montarEnvio(cofre, env, REF_DESTINO_DOS_ALERTAS);
   if (mandar !== null) return mandar;
-  const semChave = await anelDaCredencial(cofre).then(() => false, () => true);
-  throw new FaltaNoCofreError(semChave ? REF_CREDENCIAL : REF_DESTINO_DOS_ALERTAS);
+  throw new FaltaNoCofreError((await chavesNoCofre(cofre, perfil)).length === 0 ? REF_CREDENCIAL : REF_DESTINO_DOS_ALERTAS);
 }
 
 if (import.meta.main) {
@@ -79,7 +80,13 @@ if (import.meta.main) {
   }
   let mandar: Opcoes["mandar"] = null;
   if (ambiente === "staging") {
-    mandar = await montarEnvio(new EnvSecretProvider({ ambiente }), process.env);
+    try {
+      mandar = await montarEnvio(new EnvSecretProvider({ ambiente }), process.env);
+    } catch (erro) {
+      // Um fornecedor por escolher ou mal escrito não pára uma instalação de `staging`: fica por configurar.
+      if (!(erro instanceof SemFornecedorDeSmsError || erro instanceof PerfilInvalidoError)) throw erro;
+      log.error({ outcome: "sms_fornecedor_invalido" });
+    }
     if (mandar === null) log.error({ outcome: "alertas_por_sms_por_configurar" });
   } else {
     try {
@@ -96,6 +103,6 @@ if (import.meta.main) {
   const servidor = serve({ fetch: app.fetch, hostname: process.env["HOST"]?.trim() || "127.0.0.1", port: PORTA });
   log.info({ outcome: "service_started" });
   setInterval(() => void alertas.rever().catch(() => log.error({ outcome: "alertas_por_rever" })), 60_000).unref();
-  // Um SMS a meio acaba antes de sair: o prazo da Kassala é de 15 s, e o de saída 30 s.
+  // Um SMS a meio acaba antes de sair: o prazo do pedido é de 15 s, e o de saída 30 s.
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close());
 }

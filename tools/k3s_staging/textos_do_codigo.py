@@ -4,13 +4,13 @@ A 2026-12-29 o Truecaller marcava os codigos da KAMBA e nao os alertas, do mesmo
 tres outros ao **primeiro numero da lista autorizada**, com um minuto entre eles, e quem tem o telefone diz o que viu.
 
 **Sem `--a-serio` nao sai nada**: confere no Pod do lote a chave e o numero, e mostra os textos. **Com `--a-serio`** cada texto
-e um SMS da Kassala, que **custa dinheiro**: so das 8 h as 20 h de Luanda, e so com a autorizacao de quem o recebe.
-Para ao primeiro que a Kassala nao aceite, e nunca repete sozinho. `--so 3,1` manda so esses, por essa ordem: a segunda volta
+e um SMS verdadeiro, que **custa dinheiro**: so das 8 h as 20 h de Luanda, e so com a autorizacao de quem o recebe.
+Para ao primeiro que o fornecedor nao aceite, e nunca repete sozinho. `--so 3,1` manda so esses, por essa ordem: a segunda volta
 leva os que passaram e, no fim, o de hoje, para se saber que o filtro nao mudou a meio.
 
 **Limites.** Os codigos sao inventados a cada envio e nao abrem nada. E um telefone so, e o texto de hoje vai primeiro: a aplicacao pode
 aprender com ele, ou com quatro SMS em tres minutos, e marcar os seguintes. Se todos vierem marcados, repete-se um novo
-sozinho, noutra altura, antes de dizer que nenhum passa. `aceite` e da Kassala: a chegada, a marca e o som ve-os quem tem o telefone.
+sozinho, noutra altura, antes de dizer que nenhum passa. `aceite` e do fornecedor: a chegada, a marca e o som ve-os quem tem o telefone.
 Nao toca na base nem na loja de ensaio. Nenhum numero sai do no.
 
 `python -m k3s_staging --root .. textos-do-codigo --ambiente staging --ssh <destino> --chave <chave> [--so 1,2] [--a-serio]`.
@@ -40,14 +40,16 @@ TEMPO_S = 600
 
 NO_LOTE = """
 const { EnvSecretProvider } = await import("@kamba/core-ts/secrets");
-const { REF_DESTINOS, anelDaCredencial, numerosAutorizados, pedirNaKassala, transporteDaKassala } = await import("@kamba/core-ts/sms");
+const { REF_DESTINOS, chavesNoCofre, fornecedorEscolhido, numerosAutorizados, pedirSms, transporteDeSms } = await import("@kamba/core-ts/sms");
 const { texto } = JSON.parse(process.env.KAMBA_ENSAIO);
 const cofre = new EnvSecretProvider({ ambiente: "staging" });
 const ler = (l) => l.catch(() => null);
-const chaves = ((await ler(anelDaCredencial(cofre))) ?? []).filter((c) => c !== null);
+let perfil = null;
+try { perfil = fornecedorEscolhido(process.env); } catch {}
+const chaves = perfil === null ? [] : await chavesNoCofre(cofre, perfil);
 const numero = /^\\+244(9\\d{8})$/.exec(numerosAutorizados((await ler(cofre.get(REF_DESTINOS))) ?? "")[0] ?? "")?.[1];
-const pronto = process.env.KAMBA_SMS_PROVIDER === "kassala" && chaves.length > 0 && numero !== undefined;
-const motivo = pronto && texto ? await pedirNaKassala({ chaves, transporte: transporteDaKassala({ env: process.env }) }, numero, texto) : null;
+const pronto = chaves.length > 0 && numero !== undefined;
+const motivo = pronto && texto ? await pedirSms({ perfil, chaves, transporte: transporteDeSms({ env: process.env, url: perfil.url }) }, numero, texto) : null;
 console.log(JSON.stringify({ pronto, motivo }));
 """
 
@@ -81,7 +83,7 @@ def mandar_os_textos():
 
     horas()
     if not (no_lote("") or {}).get("pronto"):
-        sair(2, "o lote nao tem a Kassala, a chave ou um numero autorizado: nao saiu nada")
+        sair(2, "o lote nao tem fornecedor, a chave dele ou um numero autorizado: nao saiu nada")
     for i, (numero, modelo) in enumerate(textos):
         codigo = str(random.randint(100000, 999999))
         texto = modelo.replace("{codigo}", codigo)

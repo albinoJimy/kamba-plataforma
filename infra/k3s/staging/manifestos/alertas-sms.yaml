@@ -80,6 +80,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_SMS_PROVIDER"
+                  value: "kassala"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"

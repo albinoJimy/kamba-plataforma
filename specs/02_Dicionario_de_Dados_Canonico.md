@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.354 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.355 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6295,10 +6295,10 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 | Tectos | **1** por hora e **3** em 24 h, por loja | — | *proposta*, por calibrar com o preço do fornecedor. Espera-se **10** minutos por mais avisos antes de contar |
 | Modelo do SMS | `avisos_por_dar`, com o parâmetro `por_ver` | — | *proposta*. Duas contagens e mais nada: nem nome, nem valor, nem número de pedido |
 | Métrica | `owner_sms_total`, com `desfecho` ∈ {`enviado`, `recusado`, `indisponivel`, `incerto`, `falhou`} | — | *proposta*. No `onboarding-lote`, sem a loja |
-| Fornecedor do SMS | `KAMBA_SMS_PROVIDER` = `kassala` | — | *proposta*. A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25. Vazio é o falso. No `onboarding-web` (o código) e no `onboarding-lote` (o aviso), só em `staging`; em `prod` só conta com a `KAMBA_SMS_ENVIO` a `ligado` |
-| Chave da Kassala | `sms_agregador_credencial` (`KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL`) | — | O segredo do KAM-116. É a chave «sem restrição», e vai no corpo do pedido |
+| Fornecedor do SMS | `KAMBA_SMS_PROVIDER` = `kassala` | — | *proposta*. O nome de uma entrada do `fornecedores.json` (KAM-609), que diz como se fala com ele. A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25. Vazio é o falso. No `onboarding-web` (o código), no `onboarding-lote` (o aviso) e no `alertas-sms`, sempre o mesmo nos três, só em `staging`; em `prod` só conta com a `KAMBA_SMS_ENVIO` a `ligado` |
+| Chave do fornecedor de SMS | `sms_agregador_credencial` (`KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL`) | — | O segredo do KAM-116. Guarda-se `<fornecedor>::<chave>` (KAM-609), e só o fornecedor escolhido usa a dele; sem o nome à frente é da Kassala. A dela é a chave «sem restrição», e vai no corpo do pedido |
 | Números a que se manda a sério | `sms_destinos_autorizados` (`KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS`) | — | *proposta*. Separados por vírgulas, com ou sem o indicativo. Quem não está na lista recebe do falso, porque o fornecedor não tem ambiente de teste e os números de `staging` são inventados |
-| Alertas do fornecedor | `sms_chave_recusada`, `sms_sem_saldo`, `sms_recusado`, `sms_sem_ligacao`, `sms_incerto`, `sms_so_o_falso`, `sms_lista_invalida` | — | *proposta*. O `outcome` da linha de registo. Só `sms_incerto` pode ter saído, e não se repete |
+| Alertas do fornecedor | `sms_chave_recusada`, `sms_sem_saldo`, `sms_recusado`, `sms_sem_ligacao`, `sms_incerto`, `sms_so_o_falso`, `sms_lista_invalida`, `sms_fornecedor_invalido` | — | *proposta*. O `outcome` da linha de registo. O último é do `alertas-sms` de `staging`, com um fornecedor por escolher ou mal escrito. Só `sms_incerto` pode ter saído, e não se repete, a não ser nos alertas da operação, até ao tecto deles |
 | Rotas do número no painel | `GET /painel/avisos`, `POST /painel/avisos`, `POST /painel/avisos/confirmar`, `POST /painel/avisos/retirar` | — | *proposta*. O tenant é o da sessão. O número só volta mascarado |
 
 **O que esta emenda não decide.** A ligação em `prod` é do fundador, e o texto do SMS espera pela aprovação dele. O fornecedor não dá relatório de
@@ -8118,3 +8118,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.352 | Dezembro 2026 | **Emenda (*proposta*), KAM-081: uma pessoa vê o que cada loja custa e deixa.** §3.223 nova: a função `platform.custo_das_lojas_ler` e o comando `custos` (revisão `0213`). | Equipa KAMBÁ (redigido por agente) |
 | 1.353 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: quem pode estar em perigo.** §3.224 nova: o motivo `perigo`, a pausa e a marca dele, e o que os dois classificadores respondem. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.354 | Dezembro 2026 | **Emenda (*proposta*), KAM-606: o dono tira a fotografia de um produto.** §3.221 nova: as colunas `offer_terms.fotos_retiradas` e `foto_por_apagar_at`, na revisão `0212`, a rota `/internal/remove-product-photo`, o campo `comFotografia` e a `foto_retirada_por_apagar_age_seconds`. | Equipa KAMBÁ (redigido por agente) |
+| 1.355 | Dezembro 2026 | **Emenda (*proposta*), KAM-609: trocar de fornecedor de SMS por configuração.** §3.120: a `KAMBA_SMS_PROVIDER` nomeia uma entrada do `fornecedores.json`, a chave guarda-se com o nome do fornecedor, e o alerta `sms_fornecedor_invalido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

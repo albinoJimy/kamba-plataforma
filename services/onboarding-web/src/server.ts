@@ -481,7 +481,7 @@ const revogacoes: Revogacoes =
 log.info({ outcome: NA_BASE ? "registo_na_base" : "registo_em_memoria" });
 const antiabuso = new AntiAbuso({ contadores, chave: pepper });
 const alertaDoOtp = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
-// O falso, a não ser para os números autorizados de `staging` com a chave da Kassala (KAM-483).
+// O falso, a não ser para os números autorizados de `staging` com a chave do fornecedor escolhido (KAM-483, KAM-609).
 // Uma configuração errada do SMS não derruba o painel: fica o falso. Em `prod` derruba, porque lá não há falso.
 const sms = await fornecedorDeSms({
   ambiente: env,

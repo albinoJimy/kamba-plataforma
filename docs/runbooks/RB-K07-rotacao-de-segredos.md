@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.2 |
+| Versão | 2.3 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -317,7 +317,7 @@ segunda troca. Com um ano entre trocas, falta tempo; num roubo, a primeira troca
 |---|---|
 | `segredo_intents`, `chave_da_ligacao_de_descarga`, `pepper_sms_destino` | 24 horas |
 | `segredo_onboarding_assinatura` | 30 dias (proposta), ou os convites mais velhos deixam de abrir |
-| `sms_agregador_credencial` | até sair um SMS com a nova; só então se revoga a antiga no fornecedor. `--doppler` |
+| `sms_agregador_credencial` | até sair um SMS com a nova; só então se revoga a antiga no fornecedor. `--doppler`. Guarda-se `<fornecedor>::<chave>`; mudar de fornecedor é o [`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md) |
 
 O `sms_recibo_segredo` e o `pepper_contact_xtenant` também têm anel, mas `staging` não os tem e o comando recusa-os. Quando se
 ligarem: no primeiro a antiga espera por um recibo assinado com o novo; no segundo pode sair logo, e hoje não existe em produção.
@@ -464,6 +464,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.3 | 2026-12-30 | **KAM-609**: a chave do fornecedor de SMS guarda-se com o nome dele à frente (§3.11) | Equipa KAMBÁ (redigido por agente) |
 | 2.2 | 2026-12-29 | **KAM-592**: o `sms_alertas_destino`, o telefone que recebe os alertas em `prod` (§3.17) | Equipa KAMBÁ (redigido por agente) |
 | 2.1 | 2026-12-29 | **KAM-577**: a chave de cifra que sai guarda-se 70 dias e uma folga, e não 35: o fornecedor da cópia da base guarda as versões apagadas (KAM-575). | Equipa KAMBÁ (redigido por agente) |
 | 2.0 | Dezembro 2026 | **KAM-577**: os procedimentos passam do *compose* para o k3s, um por tipo, com o corte de cada um e a prova de que a antiga é recusada. O §3.0 dá o comando `trocar` e a ordem em que ninguém deixa de ler; o §3.5 passa a ter comando; nascem os §3.9 a §3.18, a emergência (§4), o cofre em baixo (§5) e a lista do que não se ensaiou (§6). Deixa de valer o §0 antigo, do *compose* e do ficheiro de segredos | Equipa KAMBÁ (redigido por agente) |
