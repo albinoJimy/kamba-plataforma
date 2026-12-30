@@ -2064,7 +2064,7 @@ services:
       DATABASE_NAME: kamba_litellm
       DATABASE_USERNAME: kamba_litellm
       DATABASE_PASSWORD: ${KAMBA_SECRET_DB_LITELLM_PASSWORD:?do cofre (KAM-010), projecto staging}
-    # KAM-567: no k3s o antigo atende enquanto o novo arranca. Ao parar acaba os pedidos a meio (ate 20 s, com uma repeticao) e
+    # KAM-567: no cluster o antigo atende enquanto o novo arranca. Ao parar acaba os pedidos a meio (ate 20 s, com uma repeticao) e
     # escreve o gasto que ainda so esta em memoria. Com os 30 s do Kubernetes, um pedido lento perdia as duas coisas.
     stop_grace_period: 60s
     networks:
