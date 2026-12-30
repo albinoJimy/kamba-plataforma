@@ -16391,6 +16391,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_pesquisa_por_descricao",
     # KAM-432: idem, para as mutacoes `aprovacao:` do AGR.
     "test_aprovacao_da_loja",
+    # KAM-598 e KAM-599: idem, para as mutacoes delas.
+    "test_tres_falhas_do_pedido",
+    "test_saidas_do_ecra",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
