@@ -7623,7 +7623,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Assunto sensível, pelo modelo linear | `parece_sensivel` | — | *proposta*. `guardas/aprendido.py`, na política de guarda **1.7.0**. Corre depois das listas, só sobre a mensagem do cliente com quatro palavras ou mais, e nunca as desdiz |
 | Nome de pessoa, pelo modelo linear | `nomes_de_pessoa` | — | *proposta*. Dá mais `PESSOA_n` do §3.38, só dentro do bloco `mensagem_do_cliente` |
 
-### 3.223 Quem pode estar em perigo (KAM-607)
+### 3.224 Quem pode estar em perigo (KAM-607)
 
 *Emenda 1.348, **proposta**.* Sem DDL. As medições estão em `../docs/evidencia/KAM-607.md`.
 
@@ -8003,4 +8003,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.345 | Dezembro 2026 | **Emenda (*proposta*), KAM-600: o que o cliente conta de si, e as formas novas de dado pessoal.** §3.215 nova: quatro tokens da minimização, as duas listas da política 1.6.0 e dois alertas. O §3.38 muda com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.346 | Dezembro 2026 | **Emenda (*proposta*), KAM-601: ler o registo de auditoria deixa registo.** §3.216 nova: as duas funções por onde o papel de auditoria lê, na revisão `0207`. | Equipa KAMBÁ (redigido por agente) |
 | 1.347 | Dezembro 2026 | **Emenda (*proposta*), KAM-604: o que se aprendeu a reconhecer, por cima das listas.** §3.222 nova, e o `state.guard.origem` ganha `aprendido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.348 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: quem pode estar em perigo.** §3.223 nova: o motivo `perigo`, a pausa e a marca dele, e o que os dois classificadores respondem. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.348 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: quem pode estar em perigo.** §3.224 nova: o motivo `perigo`, a pausa e a marca dele, e o que os dois classificadores respondem. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

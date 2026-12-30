@@ -39221,7 +39221,7 @@ entradas:
       - "PESSOA_n"
       - "mensagem_do_cliente"
     variantes_literais: []
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Motivo da passagem de quem pode estar em perigo"
     canonico: "perigo"
     literais:
@@ -39233,7 +39233,7 @@ entradas:
       - "platform.handoffs.motivo"
     variantes_literais:
       - "saude"
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Resposta do classificador da guarda"
     canonico: "danger"
     literais:
@@ -39245,7 +39245,7 @@ entradas:
       - "sensitive"
       - "perigo"
     variantes_literais: []
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Resposta do classificador da intenção"
     canonico: "perigo"
     literais:
@@ -39257,7 +39257,7 @@ entradas:
       - "humano"
       - "perigo"
     variantes_literais: []
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Motivo da pausa, quando essa passagem falha"
     canonico: "handoff_degradado_perigo"
     literais:
@@ -39267,7 +39267,7 @@ entradas:
     nomes_nota: []
     variantes_literais:
       - "handoff_degradado"
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Marca da mensagem na janela"
     canonico: "MARCA_PERIGO"
     literais:
@@ -39278,7 +39278,7 @@ entradas:
       - "MARCA_SENSIVEL"
     variantes_literais:
       - "MARCA_SENSIVEL"
-  - seccao: "3.223"
+  - seccao: "3.224"
     conceito: "Os três cortes do modelo linear"
     canonico: "suspeita_de_perigo, parece_perigo, e_perigo_a_vista"
     literais:
@@ -45071,12 +45071,12 @@ variantes:
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
   - nome: "saude"
     tipo: "nome"
-    seccao: "3.223"
+    seccao: "3.224"
     conceito: "Motivo da passagem de quem pode estar em perigo"
     canonico: "perigo"
   - nome: "handoff_degradado"
     tipo: "nome"
-    seccao: "3.223"
+    seccao: "3.224"
     conceito: "Motivo da pausa, quando essa passagem falha"
     canonico: "handoff_degradado_perigo"
 
