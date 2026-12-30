@@ -206,7 +206,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `KAMBA_COPIA_DOS_DADOS` (KAM-576); *patch*, sem campo do estado, no nem aresta.
 #: **1.30.0:** um campo que atravessa turnos, `pedido_visto`, atras da flag `KAMBA_ESTADO_DA_CONVERSA`
 #: (KAM-587). Pela leitura do 1.4.0: nao e *patch*, e um *checkpoint* de antes le-se sem ele. Sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.30.0"
+#: **1.30.1:** a chave `duvida` na `entrega` do `cart`, de quem escreveu uma morada que pode nao o ser, os toques
+#: `morada:certa` e `morada:outra`, e o aviso `FALTAM_ARTIGOS` (KAM-598); *patch*, sem campo do estado, no nem
+#: aresta: um *checkpoint* de antes le-se sem ela.
+VERSAO_DO_GRAFO: Final = "1.30.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -414,6 +417,8 @@ REMOVER_QUAL: Final = "REMOVER_QUAL"
 CARRINHO_VAZIO: Final = "CARRINHO_VAZIO"
 CARRINHO_VENCIDO: Final = "CARRINHO_VENCIDO"
 LISTA_ANTIGA: Final = "LISTA_ANTIGA"
+#: A frase pedia mais do que um artigo, e nem todos se acharam pelo nome (KAM-598).
+FALTAM_ARTIGOS: Final = "FALTAM_ARTIGOS"
 PEDIDO_POR_VERIFICAR: Final = "PEDIDO_POR_VERIFICAR"
 CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
 CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
@@ -430,6 +435,7 @@ AVISOS_DO_CARRINHO: Final = (
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     LISTA_ANTIGA,
+    FALTAM_ARTIGOS,
     PEDIDO_POR_VERIFICAR,
     CARRINHO_CHEIO,
     CARRINHO_POR_ACTUALIZAR,

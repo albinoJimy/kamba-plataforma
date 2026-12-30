@@ -56,6 +56,7 @@ _DA_ENTREGA: Final = {
     entrega.POR_GUARDAR: ZONA,
     entrega.BAIRRO: BAIRRO,
     entrega.REFERENCIA: MORADA,
+    entrega.A_CONFIRMAR: MORADA,
 }
 _DOS_DADOS: Final = {"nome": NOME, "numero": CONTACTO, identificacao.OUTRO_NUMERO: CONTACTO}
 

@@ -39,6 +39,7 @@ class TestVeredicto(unittest.TestCase):
         do_estado = {
             "nao quero esta cor": "Quer esvaziar o carrinho?",
             "mano, chama ai um kota de carne e osso": "Prefere falar com um colega da loja?",
+            "quero comprar um carregador e um submarino": "Ainda não juntei tudo o que pediu. Carregador",
             **{k.replace("_", " "): v for k, v in respostas.items()},
         }
         emitidos: list[tuple[str, bool]] = []
@@ -78,6 +79,8 @@ class TestVeredicto(unittest.TestCase):
         """KAM-587."""
         self.assertEqual(self._medir(flag="ligada")[-1], ("o estado da conversa", True))
         self.assertEqual(self._medir(flag="ligada", ver_carrinho="O carrinho est\u00e1 vazio.")[-1], ("o estado da conversa", False))
+        calado = self._medir(flag="ligada", quero_comprar_um_carregador_e_um_submarino="Carregador")
+        self.assertEqual(calado[-1], ("o estado da conversa", False), "KAM-598")
 
     def test_uma_errada_falha_e_as_outras_medem_se_na_mesma(self) -> None:
         emitidos = self._medir("quero devolver")

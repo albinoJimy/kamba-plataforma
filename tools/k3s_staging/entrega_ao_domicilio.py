@@ -67,6 +67,12 @@ def da_escolha_a_morada(cliente, norte):
     exigir("a rua junta-se ao pin", [m[:3] for m in moradas(cliente)] == [[norte["id"], "t", "t"]] and
            len(ids_de(r, "confirm:")) == 1 and RUA not in r["texto"], "ha outra morada, falta uma parte, ou repetiu-a",
            reply_id=r["id"], moradas=len(moradas(cliente)))
+    r = escrever(cliente, "estou no hospital")
+    exigir("na duvida pergunta (KAM-598)", sorted(ids_de(r, "morada:")) == ["morada:certa", "morada:outra"] and
+           not ids_de(r, "confirm:"), "aceitou calado, ou deixou confirmar", reply_id=r["id"])
+    r = tocar_no_id(cliente, "morada:certa")
+    exigir("e o sim deixa confirmar", len(ids_de(r, "confirm:")) == 1 and len(moradas(cliente)) == 1,
+           "o carrinho nao voltou, ou ha outra morada", reply_id=r["id"], moradas=len(moradas(cliente)))
     exigir("o controlo: a conversa le-se", na_conversa(cliente, "[MORADA]") > 0, "a marca nao esta na conversa")
     vezes = na_conversa(cliente, RUA)
     exigir("a rua nao fica na conversa", vezes == 0, "a rua esta no checkpoint", linhas=vezes)

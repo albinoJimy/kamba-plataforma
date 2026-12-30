@@ -613,6 +613,9 @@ mesmo número estaria a implementá-lo por acidente.
 - **Um artigo cancelado só volta se o cliente falar dele (KAM-597).** A `ultima_oferta` fica com a marca `largada`: «sim», «ok» e «2» já não o compram, e «quero essa» ainda o acha. A marca deixa de contar quando o artigo volta ao carrinho.
 - **«2» na lista dos pontos de levantamento é o segundo ponto (KAM-597)**, como nas zonas. Entre botões, que não têm ordem à vista, continua a ser a quantidade.
 - **«Cancelar» não tira a conversa de um pedido por pagar (KAM-597).** Só o cancelamento feito no COM, ou o COM dizer que já não há pedido, muda o `stage`.
+- **Na dúvida, a morada pergunta-se (KAM-598).** O que tanto pode ser a morada como outra conversa («estou no hospital») guarda-se no COM, a `entrega` leva a marca `duvida` e o pedido não se regista sem resposta a «É esta a morada da entrega?». O modelo não entra (KAM-395).
+- **Uma lista já respondida não muda nada por uma posição (KAM-598).** `opcoes_abertas` deixa de a dar; quem precisa da leitura crua usa `ultimas_opcoes`. O nome de outro bairro continua a trocá-lo.
+- **Vários artigos numa frase juntam-se todos (KAM-598)**, no `varios_artigos.py`: um pedido, uma pesquisa, até cinco. Só entra o artigo cujo nome tem todas as palavras pedidas, e o que falta diz-se. Só com a `KAMBA_ESTADO_DA_CONVERSA`.
 - **A tabela é o `test_tabela_da_compra.py`**: treze pontos por dezassete frases, sobre o grafo inteiro. Quem muda o que uma frase faz corrige a casa dela no mesmo PR, e uma casa por decidir faz falhar o ensaio.
 
 ### O que este ticket não liga
@@ -3254,3 +3257,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |
 | 1.101 | 2026-12-29 | KAM-589 | §7-F: o ponto da compra calcula-se pelo que falta ao carrinho, e uma tabela em forma de ensaio diz o que cada ponto aceita |
 | 1.102 | 2026-12-30 | KAM-597 | §7-F: um artigo cancelado não volta com um «sim», «2» escolhe o ponto de levantamento, e «cancelar» não esquece um pedido por pagar |
+| 1.103 | 2026-12-30 | KAM-598 | §7-F: na dúvida a morada pergunta-se, uma lista já respondida não troca o bairro, e os vários artigos de uma frase juntam-se todos |

@@ -69,6 +69,8 @@ def medir_o_estado(cliente):
         ("nao", ("Carregador",), True),
         ("mano, chama ai um kota de carne e osso", ("Prefere falar com um colega", "N\u00e3o percebi"), False),
         ("ver carrinho", ("Carregador",), True),
+        # KAM-598: o que a loja nao tem diz-se, em vez de se calar o segundo artigo.
+        ("quero comprar um carregador e um submarino", ("Ainda n\u00e3o juntei tudo",), True),
     ):
         r = escrever(cliente, frase)
         bem = any(m in r["texto"] for m in marcas)

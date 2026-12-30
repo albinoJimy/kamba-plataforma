@@ -97,6 +97,8 @@ _DECLARADAS: Final = (
         "são até nove bairros, e a mesma pergunta não muda de forma com a zona",
         textos=("qual_bairro",),
     ),
+    # KAM-598. So o cliente diz se o que escreveu e a morada.
+    Pergunta("morada_certa", textos=("e_esta_a_morada",)),
     Pergunta("meio", efeito=True, textos=("qual_meio",)),
     Pergunta(
         "mudar_de_meio",
@@ -236,6 +238,7 @@ _DECLARADAS: Final = (
             "TERMO_AMBIGUO",
             "TERMO_DESCONHECIDO",
             "compra_por_repetir",
+            "faltam_artigos",
             "por_refazer",
             "comprar",
             "procurar",
@@ -432,7 +435,21 @@ def perguntar(nome: str, *, saidas: Sequence[str] = (), **opcoes: Any) -> dict[s
 
 
 async def opcoes_abertas(deps: Dependencias, estado: Mapping[str, Any]) -> Aberta | None:
-    """As opcoes da ultima pergunta que chegou ao cliente, ou `None`.
+    """As opcoes da ultima pergunta que chegou ao cliente e **ainda esta por responder**, ou `None`.
+
+    KAM-598. Depois de «onde fica a loja?» a ultima mensagem com opcoes podia ser a lista dos bairros, com o
+    bairro ja escolhido: «o segundo» trocava-o calado, e a lista voltava como se faltasse.
+    """
+    aberta = await ultimas_opcoes(deps, estado)
+    if aberta is None or not deps.entrega:
+        return aberta
+    from .entrega import ja_respondida  # o `entrega.py` importa este modulo
+
+    return None if ja_respondida(estado, aberta) else aberta
+
+
+async def ultimas_opcoes(deps: Dependencias, estado: Mapping[str, Any]) -> Aberta | None:
+    """As da ultima mensagem que as trazia, respondida ou nao.
 
     Um turno com uma foto nao responde a pergunta nenhuma. **Uma leitura que falha nao tira o turno**: segue sem elas, como antes do tradutor.
     """
