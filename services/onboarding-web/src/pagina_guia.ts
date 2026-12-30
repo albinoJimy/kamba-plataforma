@@ -30,7 +30,7 @@
  * independente da Meta. Fica dito.
  */
 
-import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "./procurar_o_sms.ts";
 
 /** O que a página precisa. */
 export interface DadosDaLigacao {
@@ -179,7 +179,7 @@ const GUIAO = `
     history.replaceState(null,'',location.pathname);
     api('/api/lista/convite',{c:convite}).then(function(r){
       if(r.estado===200){document.getElementById('recusar').hidden=false;mostrar('Tem um convite: pode ligar o WhatsApp agora.');}
-      else{convite=null;mostrar('Este convite ja nao e valido.');}
+      else{convite=null;mostrar('Este convite já não é válido.');}
     });
   }
   function posicao(){
@@ -188,19 +188,19 @@ const GUIAO = `
       if(!p){mostrar('Lista de espera: avisamos por SMS quando houver vaga.');return;}
       document.getElementById('desistir').hidden=p.estado!=='aguardando'&&p.estado!=='convidado';
       if(p.estado==='aguardando'){
-        var e=p.estimativa,quando=e.minimo_dias===null?'sem estimativa por agora':'estimativa, nao e promessa: entre '+e.minimo_dias+' e '+e.maximo_dias+' dias';
-        mostrar('Lista de espera: posicao '+p.posicao+' ('+quando+'). Avisamos por SMS quando houver vaga.');return;
+        var e=p.estimativa,quando=e.minimo_dias===null?'sem estimativa por agora':'estimativa, não é promessa: entre '+e.minimo_dias+' e '+e.maximo_dias+' dias';
+        mostrar('Lista de espera: posição '+p.posicao+' ('+quando+'). Avisamos por SMS quando houver vaga.');return;
       }
       if(p.estado==='convidado'){mostrar('Tem um convite: pode ligar o WhatsApp agora.');return;}
       mostrar('Lista de espera: '+p.estado+'.');
     });
   }
   document.getElementById('desistir').addEventListener('click',function(){
-    api('/api/lista/desistir',{}).then(function(r){mostrar(r.estado===200?'Saiu da lista de espera. Pode voltar a pedir quando quiser.':'Nao foi possivel sair da lista.');});
+    api('/api/lista/desistir',{}).then(function(r){mostrar(r.estado===200?'Saiu da lista de espera. Pode voltar a pedir quando quiser.':'Não foi possível sair da lista.');});
   });
   document.getElementById('recusar').addEventListener('click',function(){
     api('/api/lista/recusar',{c:convite}).then(function(r){convite=null;document.getElementById('recusar').hidden=true;
-      mostrar(r.estado===200?'Convite recusado: a vaga passou ao seguinte, e voltou para o fim da lista.':'Este convite ja nao e valido.');});
+      mostrar(r.estado===200?'Convite recusado: a vaga passou ao seguinte, e voltou para o fim da lista.':'Este convite já não é válido.');});
   });
   document.getElementById('ligar').addEventListener('click',function(){
     api('/api/es/iniciar',{}).then(function(r){
@@ -312,6 +312,6 @@ export function paginaDeRecusaDaLigacao(nonce: string): string {
 <html lang="pt-AO"><head><meta charset="utf-8"><title>Ligação inválida</title></head>
 <body><h1>Esta ligação não abre</h1><p>Entre outra vez pela ligação que recebeu e confirme o código SMS.</p>
 <div id="retoma" hidden><button id="enviar" type="button">Enviar código SMS</button>
-<form id="codigo" hidden>${PROCURAR_O_SMS}<label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
+<form id="codigo" hidden><p>${VALIDADE_DO_CODIGO}</p>${PROCURAR_O_SMS}<label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
 <script nonce="${n}">${GUIAO_DA_RETOMA}</script></body></html>`;
 }
