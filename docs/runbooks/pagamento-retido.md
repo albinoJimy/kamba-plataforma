@@ -166,10 +166,10 @@ Cada pessoa gera a sua, com frase-passe, e entrega **só a pública**. A lista �
 
 - em `staging`, um ficheiro com uma linha `<pessoa> <tipo> <base64>` por chave, e o
   [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/acesso-de-excepcao.sh). O ficheiro substitui a lista toda;
-- em produção, a `chaves_ssh_de_breakglass` do [`host-base`](../../infra/modules/host-base/), com o perfil `pagamentos` e a `pessoa`.
-  **Nada disto está ligado em produção.**
+- em produção, o mesmo ficheiro e o [`consola-de-producao.sh`](../../infra/k3s/instalacao/consola-de-producao.sh), que exige duas pessoas e a
+  ordem do fundador ([`instalar-producao.md`](instalar-producao.md) §8). **Ainda não há nenhuma chave em produção.**
 
-**Uma chave perdida ou roubada** tira-se da lista logo. As sessões já abertas seguem até ao prazo que pediram: fecha-as quem administra o servidor.
+**Uma chave perdida ou roubada** tira-se da lista logo: corre-se o guião com a lista sem ela, e em produção isso não pede ordem nem outra pessoa. As sessões já abertas seguem até ao prazo que pediram: fecha-as quem administra o servidor.
 
 Com menos de duas pessoas na lista pode parar-se e recusar-se, mas nada se liberta nem se retoma.
 
@@ -182,3 +182,4 @@ Com menos de duas pessoas na lista pode parar-se e recusar-se, mas nada se liber
 | 1.2 | Dezembro 2026 | §6: o dono que trocou de número recebe os pagamentos à espera (KAM-497) | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | Decide-se pelo acesso de excepção, com a chave de cada pessoa, e não por um nome escrito; §7 nova, quem tem chave (KAM-484) | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | Ensaiado em `staging` com duas chaves; §6: o `retomar` pede o id da suspensão (KAM-484) | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-30 | §7: em produção a lista põe-se com o `consola-de-producao.sh` (KAM-613) | Equipa KAMBÁ (redigido por agente) |

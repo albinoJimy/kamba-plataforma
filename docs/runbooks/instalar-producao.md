@@ -167,10 +167,6 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
 
 - **Nada disto correu num servidor de produção.** Falta medir lá o tempo da instalação, a rede cifrada (WireGuard) e o
   acesso de emergência do KAM-342.
-- **A consola do servidor, por onde se decidem os pagamentos retidos, não tem forma de funcionar em produção com o k3s.** O `prod instalar` não
-  a põe nem a actualiza. O [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/README.md) recusa `prod`, e a que o `host-base` põe ao criar o servidor procura
-  a base num contentor de Docker, que no k3s não existe (lido no código a 2026-12-30; não ensaiado). Tem de se resolver antes da primeira venda. Mesmo
-  depois, **uma versão nova não a actualiza**: é um passo à parte, como em `staging` ([`deploy-e-reversao.md`](deploy-e-reversao.md) §3.1).
 - As listas de peças das imagens (SBOM) ficam no arquivo da corrida do `release`, e não ao lado da marca: isso é o gate 18.
 - A jornada do cliente não corre no fim, como em `staging`: escrevia dados de ensaio em produção.
 - Um serviço que uma versão nova deixe de ter continua a correr até alguém o apagar. O `repor` retira-os; o `instalar` não.
@@ -181,7 +177,45 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
   resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
   novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
 
-## 8. Controlo de versões
+## 8. A consola do servidor (KAM-613)
+
+É por ela que uma pessoa decide um pagamento retido, confirma uma mensalidade e vê o custo por loja. É um ficheiro do servidor: o
+`prod instalar` não a põe nem a troca. No fim de cada instalação diz `consola do servidor: a desta release`, ou um `AVISO` com o que se corre.
+
+**Pô-la é ordem do fundador**, e uma chave de pagamentos pede duas pessoas verdadeiras. Enquanto não houver a segunda, nada se decide em produção.
+
+1. Na máquina de quem opera, no commit da versão instalada (`prod estado` diz qual), leva-se ao servidor só o que é preciso:
+
+   ```bash
+   git archive <commit> infra/k3s/instalacao infra/modules/host-base | ssh <servidor> 'mkdir -p consola && tar x -C consola'
+   ```
+
+2. No servidor, como root, com o ficheiro das chaves (a forma está no [README](../../infra/k3s/instalacao/README.md)):
+
+   ```bash
+   bash consola/infra/k3s/instalacao/consola-de-producao.sh --chaves <ficheiro> --ordem '<quando e onde o fundador a deu>'
+   ```
+
+3. Cada pessoa entra uma vez, pela rede privada, escreve `mensalidades` e `sair`. Se a sessão não abrir, a consola não está pronta.
+
+Repete-se, **com a lista completa das chaves**, quando a instalação der o `AVISO` e quando a senha do `kamba_breakglass` mudar. Para fechar:
+`--retirar`. Nem isso nem **uma lista que só tira chaves** pedem ordem: uma chave roubada tira-se logo. O que o guião recusa no resto, com o código 3 e antes de escrever:
+
+| Recusa | O que fazer |
+|---|---|
+| o servidor ou o cluster não dizem `prod` | é outro servidor |
+| falta a `--ordem` | pedi-la. O guião guarda-a no `ConfigMap` `kamba-consola`, e não a confere |
+| as chaves de pagamentos são de uma só pessoa | esperar pela segunda. Dois códigos para a mesma pessoa passam: quem escreve a lista confere |
+| o SSH está aberto à Internet | tirar a porta de `KAMBA_PORTAS_PUBLICAS`, correr o `instalar.sh` e entrar pela rede privada |
+| as regras de entrada não são as do `instalar.sh` | correr o `instalar.sh`, que as repõe |
+
+**As acções de operação** (estado, registos e reinício de um serviço) são do Docker e não funcionam no k3s, e por isso o guião não aceita chaves
+desse perfil. Quem administra usa o `k3s kubectl`.
+
+**Há uma consola por cluster.** Com mais do que um servidor, põe-se num só: o aviso não distingue dois. O guião confia nas interfaces públicas que o
+`instalar.sh` conhece: depois de juntar uma ao servidor, corre-se primeiro o `instalar.sh`.
+
+## 9. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
@@ -194,3 +228,4 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
 | 0.7 | 2026-12-29 | Como se liga uma função, e a ordem para a primeira loja (KAM-594) | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | 2026-12-29 | O passo que prepara o painel do atendimento (KAM-590) | Equipa KAMBÁ (redigido por agente) |
 | 0.9 | 2026-12-30 | O §7 diz que a consola do servidor não funciona nem se actualiza em produção com o k3s (KAM-464) | Equipa KAMBÁ (redigido por agente) |
+| 0.10 | 2026-12-30 | O §8 diz como se põe a consola do servidor em produção; o controlo de versões passa a §9 (KAM-613) | Equipa KAMBÁ (redigido por agente) |

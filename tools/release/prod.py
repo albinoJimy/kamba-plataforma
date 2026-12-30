@@ -57,7 +57,7 @@ import pagina_publica
 from k3s_staging import aplicar, gerar, valores
 from k3s_staging.ambiente import PROD
 
-from . import atendimento, imagem, migracoes, puxar, staging, tag, tranca
+from . import atendimento, consola, imagem, migracoes, puxar, staging, tag, tranca
 
 #: Quem assina: o *workflow* de release de `main`, como o `infra/k3s/release/puxar.yaml` o diz.
 IDENTIDADE = "https://github.com/albinoJimy/kamba-plataforma/.github/workflows/release.yaml@refs/heads/main"
@@ -317,6 +317,8 @@ def por_dentro(raiz: Path, opcoes: argparse.Namespace) -> int:
         registo: list[str] = []
         ok = correr(raiz, opcoes, ClusterDeReposicao) == 0
         ok = ok and _podar(raiz, abertos[0], registo) and staging.verificar(abertos[0], opcoes.sonda, registo)
+        if ok:
+            registo.append(consola.dizer(lambda: raiz, abertos[0]))
         desfecho = staging.Desfecho(REPOSTO if ok else REPOSICAO_FALHOU, registo)
     else:
         desfecho = staging.implantar(raiz, opcoes, correr)
@@ -497,6 +499,7 @@ def instalar(op: Operacao) -> int:
             and _marca_da_base(cluster) and staging.verificar(cluster, opcoes.sonda, [])):
         marcar(cluster, release, opcoes.versao)
         print(f"{opcoes.versao} ja esta instalada, com os mesmos valores e tudo de pe: nada a mudar")
+        print(consola.dizer(lambda: op.arvore(opcoes.referencia), cluster))
         return 0
     if aberto and not mesma and antes.get("anterior"):
         raise Recusado(f"a instalacao da {antes['versao']} ficou a meio: repita-a, ou corra o `prod repor`")

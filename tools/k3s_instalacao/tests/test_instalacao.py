@@ -139,7 +139,7 @@ class TestOAcessoDeExcepcao(unittest.TestCase):
                 self.assertEqual(feito.returncode, 3, feito.stderr)
 
     def test_o_sshd_e_o_sudoers_sao_os_do_host_base(self) -> None:
-        guiao = self.GUIAO.read_text(encoding="utf-8")
+        guiao = (INSTALACAO / "portao.sh").read_text(encoding="utf-8")
         modelo = (RAIZ / "infra" / "modules" / "host-base" / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
         [bloco] = re.findall(r"^Match User breakglass\n.*?^Match all$", guiao, flags=re.M | re.S)
         self.assertIn(re.sub("^", "      ", bloco, flags=re.M), modelo)
@@ -147,6 +147,64 @@ class TestOAcessoDeExcepcao(unittest.TestCase):
                       'Defaults!KAMBA_BREAKGLASS env_keep += "SSH_USER_AUTH SSH_ORIGINAL_COMMAND"'):
             self.assertIn(f"\n{linha}\n", guiao)
             self.assertIn(f"\n      {linha}\n", modelo)
+
+
+@unittest.skipIf(os.name == "nt", "o guiao corre em Linux")
+class TestAConsolaDeProducao(unittest.TestCase):
+    """O que o `consola-de-producao.sh` exige antes de escrever (KAM-613). O guiao inteiro ensaiou-se num servidor
+    descartavel com k3s: `docs/evidencia/KAM-613.md`."""
+
+    GUIAO = INSTALACAO / "consola-de-producao.sh"
+    ORDEM = "2027-01-04, no chat do projecto"
+
+    def exigencias(self, decidem: str = "ana rui", ordem: str = ORDEM, abertas: str = "{ 80, 443 }", ssh: str = "port 22",
+                   escuta: str = "", mexidas: bool = False, sai: int = 0, antes: str = "",
+                   perfis: str = "pagamentos:ana ssh-ed25519 AA\n") -> subprocess.CompletedProcess[str]:
+        [funcao] = re.findall(r"^exigencias\(\) \{\n.*?^\}$", self.GUIAO.read_text(encoding="utf-8"), flags=re.M | re.S)
+        with tempfile.TemporaryDirectory() as pasta:
+            regras = 'iifname != "eth0" accept\n' + (f"tcp dport {abertas} accept\n" if abertas else "") + "counter drop\n"
+            for nome, texto in (("vigor", regras), ("regras", regras + "x\n" * mexidas), ("sshd", ssh + "\n"), ("ss", escuta),
+                                ("antes", antes), ("perfis", perfis)):
+                (Path(pasta) / nome).write_text(texto, encoding="utf-8")
+            texto = f"""set -euo pipefail
+cd {pasta}
+falhar() {{ echo "$1" >&2; exit "${{2:-1}}"; }}
+nft() {{ cat regras; }}
+ss() {{ cat ss; }}
+sshd() {{ cat sshd; return {sai}; }}
+decidem=" {decidem} " ORDEM='{ordem}' PERFIS=antes perfis=$(cat perfis)$'\\n'
+{funcao.replace("/etc/kamba/.regras-em-vigor", "vigor")}
+exigencias"""
+            return subprocess.run(["bash", "-c", texto], capture_output=True, text=True)
+
+    def test_aceita(self) -> None:
+        duas = "pagamentos:ana ssh-ed25519 AA\npagamentos:rui ssh-ed25519 BB\n"
+        for caso in ({}, {"decidem": ""}, {"abertas": ""}, {"abertas": "443"}, {"abertas": "{ 2222, 443 }"},
+                     # Tirar a chave roubada da segunda pessoa nao espera pela ordem nem por outra pessoa.
+                     {"antes": duas, "decidem": "ana", "ordem": "", "abertas": "22"}):
+            with self.subTest(caso):
+                feito = self.exigencias(**caso)
+                self.assertEqual((feito.returncode, feito.stderr), (0, ""))
+
+    def test_recusa(self) -> None:
+        for caso, porque in (
+            ({"decidem": "ana"}, "mesma pessoa"), ({"ordem": "  "}, "--ordem"), ({"ordem": "x" * 201}, "--ordem"),
+            ({"decidem": "ana", "antes": "pagamentos:ana ssh-ed25519 BB\npagamentos:rui ssh-ed25519 CC\n"}, "mesma pessoa"),
+            ({"decidem": "ana", "antes": "nomes:ana ssh-ed25519 AA\n"}, "mesma pessoa"),
+            ({"ordem": "", "antes": "pagamentos:rui ssh-ed25519 CC\n"}, "--ordem"),
+            ({"abertas": "{ 22, 443 }"}, "Internet"), ({"abertas": "22"}, "Internet"), ({"ssh": "port 2222\nport 443"}, "Internet"),
+            ({"ssh": "port 22\nlistenaddress 0.0.0.0:443"}, "Internet"), ({"ssh": "port 22\nlistenaddress [::]:443"}, "Internet"),
+            ({"escuta": 'LISTEN 0 128 *:443 *:* users:(("systemd",pid=1,fd=3))\n'}, "Internet"),
+            ({"mexidas": True}, "nao se sabe"), ({"ssh": ""}, "em que porta"), ({"ssh": "", "sai": 255}, "em que porta")):
+            with self.subTest(caso):
+                feito = self.exigencias(**caso)
+                self.assertEqual(feito.returncode, 3, feito.stderr)
+                self.assertIn(porque, feito.stderr)
+
+    def test_so_num_servidor_de_producao(self) -> None:
+        for argumentos in (("--chaves", "/dev/null", "--ordem", self.ORDEM), ("--retirar",)):
+            feito = subprocess.run(["bash", str(self.GUIAO), *argumentos], capture_output=True, text=True)
+            self.assertEqual(feito.returncode, 3, feito.stderr)
 
 
 class _Corpo(io.BytesIO):
