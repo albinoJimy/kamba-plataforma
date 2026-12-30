@@ -1,4 +1,4 @@
-"""O registo de uma loja nova em `staging` (KAM-531 e KAM-538): os documentos, a decisao e o que o dono fica a saber.
+"""O registo de uma loja nova em `staging` (KAM-531, KAM-538 e KAM-595): os documentos, a decisao e o que o dono fica a saber.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. Quatro registos ficticios, pela pagina
 verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
@@ -7,6 +7,10 @@ verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
 2. o **duvidoso** traz o cartao do NIF com outro numero, e vai a uma pessoa;
 3. o **ilegivel** pede outra fotografia; antes, um ficheiro com o `EICAR` pára no antivirus verdadeiro;
 4. o **recusado** tem uma categoria que a KAMBA nao aceita: recusa-se sozinho e o dono recorre.
+
+Se a loja do **certo** nascer sozinha, o que pede o atendimento configurado (KAM-448), le-se tambem por onde ela recebe: a conta
+vazia que o lote lhe da, a faixa do painel que diz que a loja nao recebe, e a faixa a sair quando o dono liga o dinheiro.
+A conta bancaria escreve-se so com a loja aberta, e por isso nao se mede aqui.
 
 **Nao sai SMS pago nenhum.** Os telefones sao inventados e estao fora da lista autorizada, e a medicao pára se nao estiverem:
 o que se mede e o aviso escrito e aceite pelo fornecedor falso, nunca a chegada. O codigo tira-se do resumo guardado, dentro
@@ -85,7 +89,14 @@ if (p.op === 'autorizado') {
 } else {
   const corpo = p.ficheiro === undefined ? (p.corpo === undefined ? undefined : JSON.stringify(p.corpo)) : Buffer.from(p.ficheiro, 'base64');
   saida = await pedir(p.metodo, p.caminho, corpo,
-    { cookie: p.cookie, ...(corpo === undefined ? {} : p.ficheiro === undefined ? JSON_ : { 'content-type': 'application/octet-stream' }) });
+    { cookie: p.cookie, ...(p.chave === undefined ? {} : { 'idempotency-key': p.chave }),
+      ...(corpo === undefined ? {} : p.ficheiro === undefined ? JSON_ : { 'content-type': 'application/octet-stream' }) });
+}
+// Da faixa so sai se la esta e se fala do dinheiro: a pagina leva o nome da loja.
+if (p.faixa === true) {
+  const faixa = /<p class="aviso" data-receber="sem_meio">(.*?)<\/p>/s.exec(saida.texto ?? '');
+  saida.faixa = faixa !== null;
+  saida.dinheiro = faixa !== null && faixa[1].includes('href="/painel/definicoes"');
 }
 delete saida.texto;
 process.stdout.write('\n' + JSON.stringify(saida) + '\n');
@@ -96,12 +107,15 @@ import base64, re
 
 LOJA_DA_MEDICAO = "Medicao KAM-531"
 TIPOS = ("nif", "alvara", "bi", "banco")
+PAGINAS_COM_A_FAIXA = ("/painel/canal", "/painel/encomendas")
 #: O lote passa de minuto a minuto; cinco voltas (*proposta*).
 ESPERA_DO_LOTE = 300
 #: Por cada comando pedido a uma pessoa (*proposta*).
 ESPERA_DA_PESSOA = 1500
 #: Tres voltas do lote para a loja nascer sozinha (*proposta*).
 ESPERA_DA_SAGA = 180
+#: O mesmo telefone so recebe outro codigo um minuto depois do anterior.
+ESPERA_DO_CODIGO = 120
 EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-" + b"ANTIVIRUS-TEST-FILE!$H+H*"
 
 
@@ -224,6 +238,53 @@ class Registo:
     def por_a_fase(self, fase):
         sql("/*q:por_a_fase*/ UPDATE platform.onboarding_case SET fase = '%s' WHERE id = '%s';" % (fase, self.id))
         emitir("%s: fase %s" % (self.rotulo, fase), True, fase_escrita_a_mao=True)
+
+    def entrar_no_painel(self):
+        """Pela porta do painel, com o telefone do registo. A pagina responde o mesmo quer mande o codigo quer nao: pede-se outra vez."""
+        def vivo():
+            return um("/*q:codigo_vivo*/ SELECT codigo_hmac FROM platform.onboarding_otp WHERE onboarding_id = '%s' AND usado_at IS NULL "
+                      "AND expira_at > now();" % self.id)
+        fim = time.monotonic() + ESPERA_DO_CODIGO
+        while True:
+            referencia = self.pedir("POST", "/painel/codigo", corpo={"telefone": self.telefone})["json"]["referencia"]
+            if esperar(vivo, 25) or time.monotonic() >= fim:
+                break
+        r = self.pedir("POST", "/painel/verificar", corpo={"referencia": referencia, "codigo": self.codigo()})
+        exigir("%s: o painel abre" % self.rotulo, bool(r["cookie"]), "nao deu sessao")
+        return r["cookie"]
+
+    def faixa(self, painel, caminho):
+        """`(ve a faixa, ela fala do dinheiro)`."""
+        r = self.no_web(op="pedir", metodo="GET", caminho=caminho, cookie=painel, faixa=True)
+        if r["estado"] != 200:
+            raise Falhou("o painel respondeu %s a %s" % (r["estado"], caminho))
+        return r["faixa"], r["dinheiro"]
+
+    def passos(self):
+        """Onde o nascimento da loja esta: o passo, o estado e o codigo do erro, que e um nome nosso."""
+        return um("/*q:passos_da_loja_nova*/ SELECT coalesce(string_agg(concat_ws(':', step, status, error_code), ' ' ORDER BY step), '') "
+                  "FROM platform.provisioning_step WHERE onboarding_id = '%s';" % self.id)
+
+    def conta(self):
+        """A conta manual da loja: o estado, e se ja traz algum dado. Nunca o dado."""
+        return sql("/*q:conta_da_loja_nova*/ SELECT a.estado, (a.banco IS NOT NULL OR a.titular IS NOT NULL OR a.iban IS NOT NULL OR "
+                   "coalesce(btrim(a.manual_instrucoes), '') <> '')::text FROM platform.payment_accounts a JOIN platform.onboarding_case c "
+                   "ON c.tenant_id = a.tenant_id WHERE c.id = '%s' AND a.provider = 'manual';" % self.id)
+
+
+def por_onde_recebe(dono):
+    """KAM-595: a loja que nasceu sozinha traz a conta vazia, o painel avisa que nao recebe, e o dinheiro ligado cala o aviso."""
+    conta = esperar(dono.conta, ESPERA_DO_LOTE)
+    exigir("a loja nasceu com a conta para receber, vazia", conta == [["ativo", "false"]], "nao nasceu assim", conta=conta)
+    painel = dono.entrar_no_painel()
+    for pagina in PAGINAS_COM_A_FAIXA:
+        visto = dono.faixa(painel, pagina)
+        exigir("a faixa em " + pagina, visto == (True, True), "nao aparece, ou nao diz que pode ligar o dinheiro", faixa_e_dinheiro=visto)
+    r = dono.no_web(op="pedir", metodo="PATCH", caminho="/painel/definicoes/pagamento.numerario_loja", cookie=painel,
+                    corpo={"valor": True, "versao": 0}, chave="medicao-%s" % secrets.token_hex(8))
+    exigir("o dono liga o dinheiro na loja", r["estado"] == 200, "o painel recusou", estado=r["estado"])
+    for pagina in PAGINAS_COM_A_FAIXA:
+        exigir("com o dinheiro ligado, sem faixa em " + pagina, dono.faixa(painel, pagina) == (False, False), "a faixa ficou")
 
 
 def fechar_os_ficticios():
@@ -348,10 +409,17 @@ def medir_o_registo():
             com_as_pessoas(duvidoso, recusado)
 
         # Com o cofre das lojas configurado, a loja nasce sozinha; sem ele fica aprovada, e a fase poe-se aqui.
-        if not esperar(lambda: certo.fase() == "aguarda_es", ESPERA_DA_SAGA):
+        nasceu = bool(esperar(lambda: certo.fase() == "aguarda_es", ESPERA_DA_SAGA))
+        if not nasceu and certo.fase() != "aprovado":
+            # Ja esta a nascer: por-lhe a fase a mao estragava o que o lote tem a meio.
+            nasceu = bool(esperar(lambda: certo.fase() == "aguarda_es", ESPERA_DO_LOTE))
+            exigir("a loja acaba de nascer", nasceu, "ficou a meio", fase=certo.fase(), passos=certo.passos())
+        if not nasceu:
             certo.por_a_fase("aguarda_es")
         certo.ate("ligar", 60)
         certo.avisado("ligar_numero")
+        if nasceu:
+            por_onde_recebe(certo)
         certo.por_a_fase("cancelado")
         certo.ate("cancelado", 60)
         certo.avisado("cancelado")
@@ -359,6 +427,7 @@ def medir_o_registo():
         ilegivel.ate("parado", 60)
         ilegivel.avisado("abandonado")
         emitir("por medir aqui", True, falta=(["a chegada de um SMS a um telefone", "a espera de vez", "a loja aberta e a suspensa"]
+               + ([] if nasceu else ["a loja que nasce sozinha, a conta para receber e a faixa do painel (KAM-595)"])
                + ([] if COM_PESSOA else ["a decisao de uma pessoa", "o aviso pedir_info", "o aviso recurso_decidido"])))
     finally:
         with a_repor():
@@ -368,6 +437,10 @@ def medir_o_registo():
             emitir("a limpeza", avisos == passos == 0, avisos_por_dar=avisos, passos_por_desfazer=passos)
             if avisos or passos:
                 raise Falhou("a limpeza nao acabou: veja o registo do onboarding-lote antes de repetir")
+            # A loja desfeita deixa de ter por onde receber.
+            vivas = um("/*q:contas_dos_ficticios*/ SELECT count(*) FROM platform.payment_accounts a JOIN platform.onboarding_case c "
+                       "ON c.tenant_id = a.tenant_id WHERE c.nome_negocio LIKE '%s %%' AND a.estado <> 'revogado';" % LOJA_DA_MEDICAO)
+            exigir("a conta da loja desfeita revogou-se", vivas == "0", "ficou uma conta viva", vivas=vivas)
 '''
 
 
