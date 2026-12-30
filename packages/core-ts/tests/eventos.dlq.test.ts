@@ -50,6 +50,9 @@ import {
   once,
   paraDlq,
   publicarAbertas,
+  JANELA_DE_QUEM_LIGA,
+  porLer,
+  reporDeQuemLiga,
   reporUmaVez,
   severidade,
   PREFIXOS_SEV1,
@@ -90,6 +93,8 @@ class BdFalsa {
   abriuAccao = 1;
   accao: { estado: string; resultado: unknown } | null = null;
   aRepor: Record<string, unknown>[] = [];
+  /** Há quantos segundos foi o último rasto do consumidor; `null` se não há. */
+  rasto: number | null = null;
   particao = 3;
   /** Quando definido, a instrução cujo prefixo bate lança. */
   falhaEm: string | null = null;
@@ -120,6 +125,7 @@ class BdFalsa {
       return { rows: [{ aberta: this.emTransaccao }], rowCount: 1 };
     }
     if (sql === SQL_A_REPOR) return { rows: this.aRepor, rowCount: this.aRepor.length };
+    if (sql.includes("max(processado_at)")) return { rows: [{ ha: this.rasto }], rowCount: 1 };
     if (sql === SQL_PARTICAO) {
       return { rows: [{ particao: this.particao }], rowCount: 1 };
     }
@@ -585,7 +591,7 @@ describe("o reconciliador", () => {
   it("passa a janela, a carência e o lote como parâmetros, para o relógio se acelerar", async () => {
     const bd = new BdFalsa();
     await reporUmaVez({ bd, filas: new FilasEmMemoria(), janela: 60, carencia: 0, lote: 7 });
-    assert.deepEqual(parametros(bd, "SELECT l.event_id"), [60, 0, 7]);
+    assert.deepEqual(parametros(bd, "SELECT l.event_id"), [60, 0, 7, null]);
   });
 
   it("usa os valores do documento quando não lhe dizem outros", async () => {
@@ -595,7 +601,23 @@ describe("o reconciliador", () => {
       JANELA_POR_OMISSAO,
       CARENCIA_POR_OMISSAO,
       LOTE_POR_OMISSAO,
+      null,
     ]);
+  });
+
+  it("quem liga ao fim de semanas pede só os dele, e muito para lá das 24 h (KAM-592)", async () => {
+    const bd = new BdFalsa();
+    await reporDeQuemLiga({ bd, filas: new FilasEmMemoria(), consumer: "com_reembolsos" });
+    assert.deepEqual(parametros(bd, "SELECT l.event_id"), [JANELA_DE_QUEM_LIGA, CARENCIA_POR_OMISSAO, 10_000, "com_reembolsos"]);
+    assert.ok(JANELA_DE_QUEM_LIGA > 365 * JANELA_POR_OMISSAO);
+  });
+
+  it("quem já leu alguma coisa só procura a partir daí: o rasto mais velho já se apagou (KAM-592)", async () => {
+    const bd = new BdFalsa();
+    bd.rasto = 3 * JANELA_POR_OMISSAO;
+    bd.aRepor = [{ event_id: EVENTO }];
+    assert.equal(await porLer(bd, "com_reembolsos"), 1);
+    assert.equal(parametros(bd, "SELECT l.event_id")[0], 4 * JANELA_POR_OMISSAO);
   });
 
   it("re-enfileira com o event_id por jobId, agrupado por fila", async () => {

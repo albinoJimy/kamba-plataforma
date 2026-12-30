@@ -41,6 +41,15 @@
 
 import { REGRAS } from "@kamba/core-ts/pagamentos";
 
+/** Os pedidos de devolução que esperam que se ligue o `com-reembolsos` (KAM-592). Só ele, desligado, a serve. */
+export const METRICA_POR_LER = "com_reembolsos_por_ler";
+
+/** `null` enquanto não se conseguiu contar: a série falta, e não diz zero. */
+export function exposicaoPorLer(quantos: number | null): string {
+  if (quantos === null) return "";
+  return `# HELP ${METRICA_POR_LER} pedidos e decisoes de devolucao por ler, com o com-reembolsos desligado\n# TYPE ${METRICA_POR_LER} gauge\n${METRICA_POR_LER} ${quantos}\n`;
+}
+
 /** O nome da métrica. `_seconds` porque a unidade é o segundo. */
 export const METRICA_LAG = "com_payment_to_paid_seconds";
 

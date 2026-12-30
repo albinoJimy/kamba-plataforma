@@ -15,6 +15,7 @@ import sys
 import textwrap
 import unittest
 import zlib
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 from starlette.testclient import TestClient
@@ -122,6 +123,11 @@ class TestConversor(unittest.TestCase):
             with self.subTest(consulta=consulta):
                 self.assertEqual(self.cliente.post(f"/paginas?{consulta}", content=b"x").status_code, 400)
         self.assertEqual(self.pedir(b"\0" * (conversor.ENTRADA_MAXIMA + 1), "pdf").status_code, 413)
+
+    def test_o_limite_de_pixeis_e_o_do_contrato_que_a_pagina_do_dono_le(self) -> None:
+        """KAM-596: se divergirem, a pagina manda fotografias que aqui se recusam."""
+        contrato = (Path(__file__).resolve().parents[3] / "packages/core-ts/src/kyc/contrato.ts").read_text("utf-8")
+        self.assertIn(f"pixeisMaximos: {filho.PIXEIS_MAXIMOS:_},", contrato)
 
     def test_uma_imagem_com_pixeis_a_mais_recusa_antes_de_a_abrir(self) -> None:
         lado = int(filho.PIXEIS_MAXIMOS ** 0.5) + 1

@@ -353,6 +353,7 @@ const EXCEPCOES: readonly { ficheiro: string; variavel: string; razao: "ligar" |
   { ficheiro: "services/com/src/orders/varrer_prazo_do_dono.ts", variavel: "app", razao: "uma_volta" },
   { ficheiro: "services/com/src/orders/varrer_sem_referencia.ts", variavel: "lote", razao: "uma_volta" },
   { ficheiro: "services/com/src/orders/varrer_sem_referencia.ts", variavel: "app", razao: "uma_volta" },
+  { ficheiro: "services/com/src/payments/consumidor.ts", variavel: "bd", razao: "finally" },
   { ficheiro: "services/com/src/payments/consumidor.ts", variavel: "operacao", razao: "finally" },
   { ficheiro: "services/com/src/payments/consumidor.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/pay/src/sandbox_real.ts", variavel: "pool", razao: "uma_volta" },

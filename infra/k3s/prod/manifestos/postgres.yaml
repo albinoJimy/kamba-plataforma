@@ -111,7 +111,7 @@ items:
                 - "-c"
                 - "reserved_connections=2"
                 - "-c"
-                - "max_connections=460"
+                - "max_connections=480"
                 - "-c"
                 - "archive_mode=on"
                 - "-c"

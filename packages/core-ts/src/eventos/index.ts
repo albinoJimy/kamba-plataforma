@@ -223,6 +223,7 @@ export {
 export {
   CARENCIA_POR_OMISSAO,
   INTERVALO_POR_OMISSAO,
+  JANELA_DE_QUEM_LIGA,
   JANELA_POR_OMISSAO,
   LOCK_DO_RECONCILIADOR,
   LOTE_POR_OMISSAO,
@@ -230,6 +231,8 @@ export {
   type OpcoesDoReconciliador,
   type ResultadoDaReposicao,
   SQL_PARTICAO,
+  reporDeQuemLiga,
+  porLer,
   reporUmaVez,
 } from "./reconciliador.ts";
 

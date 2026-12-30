@@ -137,14 +137,17 @@ class TestArvoreReal(unittest.TestCase):
         do_kam_575 = dados.manifesto["copia-base"].memoria_mib - 256
         self.assertEqual(do_kam_575, 512)
         self.assertNotIn("pgbackrest", dados.manifesto)
+        # KAM-592: os tres que so `staging` tinha, desligados (192 + 128 + 192).
+        do_kam_592 = sum(dados.manifesto[nome].memoria_mib for nome in ("com-reembolsos", "gwy-canais", "alertas-sms"))
+        self.assertEqual(do_kam_592, 512)
         do_medusa = 2048
         self.assertNotIn("medusa", dados.manifesto)
         self.assertEqual(
             soma,
             do_bloco - do_worker_antes + do_worker_agora + do_kam_194 + do_kam_198 + do_kam_218
-            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa + do_kam_575,
+            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa + do_kam_575 + do_kam_592,
         )
-        self.assertEqual(soma, 25574)
+        self.assertEqual(soma, 26086)
 
     def test_a_soma_cabe_nos_80_por_cento_da_ram_do_host(self) -> None:
         """Criterio 4: «a soma dos `mem_limit` <= 80% da RAM (<= 25,6 GB)»."""
@@ -236,9 +239,12 @@ class TestArvoreReal(unittest.TestCase):
         # 192, para la caber o comando do atendimento. O total do manifesto fica em 25 062.
         #
         # **KAM-575: de 28 para 29 presentes, e de 24 038 para 24 806 MiB.** O `copia-base` (768).
-        self.assertEqual(do_compose, 24806, "a reserva real dos 29 presentes, em MiB")
-        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 24806)
-        self.assertEqual(len(presentes), 29)
+        #
+        # **KAM-592: de 29 para 32 presentes, e de 24 806 para 25 318 MiB.** O `com-reembolsos` (192), o `gwy-canais`
+        # (128) e o `alertas-sms` (192). O total do manifesto fica em 26 086, a 128 MiB do tecto.
+        self.assertEqual(do_compose, 25318, "a reserva real dos 32 presentes, em MiB")
+        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 25318)
+        self.assertEqual(len(presentes), 32)
         self.assertLessEqual(do_compose, 26214.4)
 
     def test_cada_variavel_obrigatoria_tem_marcador(self) -> None:

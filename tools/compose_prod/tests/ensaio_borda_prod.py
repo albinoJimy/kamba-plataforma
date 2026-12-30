@@ -130,8 +130,7 @@ def casos() -> dict[str, tuple[str, str, str | None]]:
     }
     for servico in ("gwy", "onboarding-web"):
         for verbo, rota in sorted(borda.chamadas_de(borda.PASTAS[servico])):
-            # A pagina que liga o numero nao esta na borda de `prod` (KAM-557).
-            fora = rota in borda.FORA_DA_BORDA[servico] or (servico == "onboarding-web" and rota in borda.DO_GUIA)
+            fora = rota in borda.FORA_DA_BORDA[servico]
             for prefixo in borda.PREFIXOS[servico]:
                 if fora and prefixo + rota == "/healthz":
                     continue  # na raiz, o `/healthz` e o do gwy, que esta na lista dele

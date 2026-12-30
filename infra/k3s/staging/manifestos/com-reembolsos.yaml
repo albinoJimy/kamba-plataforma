@@ -68,6 +68,8 @@ items:
                   value: "0.0.0.0"
                 - name: "KAMBA_COM_PAGAMENTOS_CONSUMER"
                   value: "com_reembolsos"
+                - name: "KAMBA_REEMBOLSOS"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
               readinessProbe:

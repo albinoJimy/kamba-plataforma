@@ -331,7 +331,7 @@ class TestRepositorio(unittest.TestCase):
         # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/provisionamento.ts",
         "services/onboarding-web/src/painel/metricas.ts",
-        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
+        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017.
         "services/onboarding-web/src/alertas/processo.ts",
     )
 

@@ -74,6 +74,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_LIGAR_NUMERO"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NODE_USE_ENV_PROXY"

@@ -7,33 +7,15 @@
 #
 # ## O QUE ESTE FICHEIRO FAZ, E O QUE ELE NAO FAZ
 #
-# **So `prod` o usa.** `staging` tem o seu desde o KAM-527 (`../staging/alertmanager.yml`), igual menos num
-# notificador: os P1 saem por SMS, o canal que o fundador escolheu a 2026-12-27. Ligar aqui e ordem dele.
+# **So `prod` o usa.** `staging` tem o seu (`../staging/alertmanager.yml`), igual menos no `ingress_parado`, que la
+# nao da SMS: uma loja de teste parada nao e avaria.
 #
-# Faz: agrupar, desduplicar, silenciar e **encaminhar por severidade**.
+# Faz: agrupar, desduplicar, silenciar e **encaminhar por severidade**. Os P1 vao ao `alertas-sms`, na rede `ops`, que
+# os manda por SMS a quem opera: o canal que o fundador escolheu a 2026-12-27 (KAM-527).
 #
-# Nao faz: **notificar ninguem.** Os tres `receivers` nao tem notificador
-# configurado, e isso e deliberado e nao esta por acabar:
-#
-#   * o **canal de alertas nao esta escolhido**. O `docs/tecnica/09` §16 fixa a
-#     rotacao e o escalamento, e **nao** nomeia transporte: nao diz e-mail, nem
-#     SMS, nem Slack, nem um fornecedor de paging;
-#   * escolher um e acrescentar um **subprocessador**, que entra no inventario
-#     do **KAM-069**, e e uma decisao que nao e de quem escreve este ticket;
-#   * e o `infra/egress/alertmanager.yaml` e `destinos: []` por omissao negada:
-#     um FQDN inventado aqui passava o gate e mandava alertas para um sitio que
-#     ninguem decidiu.
-#
-# **O efeito, dito sem rodeios:** as regras avaliam, os alertas agrupam-se e
-# ficam visiveis no Alertmanager, e **nenhum ser humano e notificado**. A metade
-# do criterio 4 que pede «chega ao canal certo» fica **vazia** por esta razao, e
-# nao se marca com a existencia deste ficheiro.
-#
-# Um `receiver` com nome e sem notificador e a forma de o dizer **em
-# configuracao valida** em vez de em prosa: o `amtool check-config` aceita-o, a
-# arvore de encaminhamento esta escrita e testada, e no dia em que o canal for
-# escolhido o que falta e um bloco de notificador por `receiver` — nao e
-# redesenhar o encaminhamento.
+# **Enquanto a `KAMBA_SMS_ENVIO` dele for `desligado`, nenhum ser humano e notificado** (KAM-592): os alertas avaliam,
+# agrupam-se e ficam visiveis no Alertmanager. Liga-lo e ordem do fundador (na lista dos manifestos de producao). Os P2 e os P3
+# nao tem notificador de proposito: veem-se so aqui.
 #
 # ## O escalamento do §16 nao se escreve aqui, e vale dizer porque
 #
@@ -89,10 +71,12 @@ route:
 
 # ------------------------------------------------------------------ receivers
 #
-# Tres, um por severidade, **sem notificador**. Ver a nota do cabecalho: a
-# ausencia e a declaracao de que o canal nao esta escolhido.
+# Tres, um por severidade. So o dos P1 tem notificador: ver o cabecalho.
 receivers:
   - name: primario-p1
+    webhook_configs:
+      - url: http://alertas-sms:3017/alerta
+        send_resolved: true
   - name: primario-p2
   - name: registo-p3
 

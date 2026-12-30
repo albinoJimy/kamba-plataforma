@@ -8,7 +8,7 @@ Medido em `staging` a 2026-12-28 com SMS verdadeiros ([KAM-527](../evidencia/KAM
 | Severidade | A do alerta que o SMS diz. As três regras deste runbook são P2 (*proposta*) |
 | Quem age | O fundador: é o único número que recebe |
 | Alertas que apontam para aqui | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` |
-| Estado | Só `staging`. Em `prod` o processo não está na pilha, e só enviava com `KAMBA_SMS_ENVIO: ligado`, que é ordem do fundador (KAM-574) |
+| Estado | `staging`. Em `prod` o processo corre com a `KAMBA_SMS_ENVIO` a `desligado` e não manda nada (KAM-592): §5 |
 
 ## 1. O que chega, e quando
 
@@ -30,7 +30,7 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 | Voltou depois do «resolvido» | Um, mas só 30 min depois do último SMS dele aceso |
 | Mais de 4 do mesmo alerta, ou 12 ao todo, em 24 h | Nenhum. O último diz «ULTIMO SMS: tecto atingido» |
 | Um alvo resolvido, com outro do mesmo alerta ainda aceso | Nenhum: o «resolvido» sai quando estiverem todos |
-| O `ingress_parado` (dez minutos de dia sem webhooks) | Nenhum em `staging`: uma loja de teste parada não é avaria. Continua à vista no Alertmanager |
+| O `ingress_parado` (dez minutos de dia sem webhooks) | Nenhum em `staging`: uma loja de teste parada não é avaria. Continua à vista no Alertmanager. Em `prod` conta como os outros P1 (§5) |
 | P2 e P3 | Nunca |
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
@@ -90,7 +90,19 @@ k3s kubectl -n kamba-staging exec deployment/alertmanager -- amtool --alertmanag
 **Só conta com `alertas_sms_total{resultado="repetido"}` a subir pelo menos um**: sem repetição, o silêncio do passo 2 não
 prova nada. Os `enviado` sobem dois.
 
-## 5. Controlo de versões
+## 5. Ligar em produção
+
+É ordem do fundador. Até lá o `alertas_sms_a_falhar` acende, e é verdade: ninguém está a ser avisado. O Alertmanager esconde-o, como a
+todos os P2 e P3, enquanto o `ingress_parado` estiver aceso: sem clientes, das 7 às 23 h de Luanda. Um P1 fica à vista e o registo diz
+`alerta_por_sms_falhou` com a causa `sms_por_configurar`, que aqui quer dizer «desligado» e não avaria.
+
+O que tem de estar feito antes está em [`lista.yaml`](../../infra/k3s/prod/lista.yaml). O telefone de quem opera vem do cofre, do
+`KAMBA_SECRET_SMS_ALERTAS_DESTINO`. Ligado e incompleto, o processo não arranca e o registo `alertas_por_sms_recusado` diz o que falta.
+
+**Com poucas lojas, o `ingress_parado` gasta SMS sem haver avaria**: acende com dez minutos de dia sem mensagens de cliente nenhum, até quatro
+SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não manda, ou se espera por mais movimento.
+
+## 6. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
@@ -98,3 +110,4 @@ prova nada. Os `enviado` sobem dois.
 | 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | **KAM-578**: o «resolvido» espera 15 min, e um alerta que volta nesse prazo não dá SMS | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Dezembro 2026 | **KAM-574**: em `prod` a escolha dos SMS passa a ser explícita | Equipa KAMBÁ (redigido por agente) |
+| 0.5 | Dezembro 2026 | **KAM-592**: o processo passa a existir em `prod`, desligado, e o que é preciso para o ligar (§5) | Equipa KAMBÁ (redigido por agente) |

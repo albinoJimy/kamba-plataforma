@@ -15,7 +15,7 @@ import { EnvioDeSmsPorEscolherError, type MotivoDaKassala } from "@kamba/core-ts
 
 import { criarAlertas, criarApp, type Opcoes } from "../src/alertas/processo.ts";
 import { NOME, A_PISCAR_MS, ESPERAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
-import { envioDeProducao, montarEnvio } from "../src/alertas_sms.ts";
+import { FaltaNoCofreError, envioDeProducao, montarEnvio } from "../src/alertas_sms.ts";
 
 const INICIO = Date.parse("2026-12-27T11:05:30Z");
 const MINUTO = 60_000;
@@ -478,10 +478,10 @@ describe("o arranque", () => {
   });
 
   it("em `prod` desligado arranca sem mandar; ligado e completo manda; sem escolha ou incompleto recusa", async () => {
-    const completo = { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
+    const completo = { ...CHAVE, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado", KAMBA_SMS_APD_REF: "ENSAIO-0001" };
     assert.equal(await envioDeProducao({ KAMBA_SMS_ENVIO: "desligado" }), null);
     assert.equal(typeof (await envioDeProducao(completo)), "function");
-    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO"]) {
+    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_ALERTAS_DESTINO", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO", "KAMBA_SMS_APD_REF"]) {
       await assert.rejects(envioDeProducao({ ...completo, [falta]: "" }), Error, falta);
     }
     await assert.rejects(envioDeProducao({ ...completo, KAMBA_SMS_PROVIDER: "outro" }), EnvioDeSmsPorEscolherError);
@@ -489,6 +489,12 @@ describe("o arranque", () => {
     const r = spawnSync(process.execPath, [entrada], { env: { PATH: process.env["PATH"] ?? "", KAMBA_AMBIENTE: "prod" }, encoding: "utf8", timeout: 20_000 });
     assert.equal(r.status, 1);
     assert.match(r.stdout + r.stderr, /alertas_por_sms_recusado/);
+    // KAM-592: a lista de ensaio não serve em `prod`, e o registo diz o nome do que falta.
+    const comALista = { ...completo, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "", KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" };
+    await assert.rejects(envioDeProducao(comALista), FaltaNoCofreError);
+    const semNumero = spawnSync(process.execPath, [entrada], { env: { PATH: process.env["PATH"] ?? "", KAMBA_AMBIENTE: "prod", ...comALista }, encoding: "utf8", timeout: 20_000 });
+    assert.equal(semNumero.status, 1);
+    assert.match(semNumero.stdout + semNumero.stderr, /"error_code":"sms_alertas_destino"/);
   });
 
   it("fora de `staging` e de `prod` sai com 1", () => {

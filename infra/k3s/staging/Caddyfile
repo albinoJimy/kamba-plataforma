@@ -5,9 +5,10 @@
 # Só o `docker-compose.staging.yml` a monta. A de `prod` é o
 # `../caddy/Caddyfile`: as razões do `auto_https off`, da porta 8443 e do
 # `respond 404` por omissão estão escritas lá e valem para as duas, e a forma das
-# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). As diferenças são o
-# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428), e a página que liga
-# o número (`/ligar`, `/api/es/*` e `/api/lista/*`), que só aqui se monta (KAM-557). O TLS deste
+# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). A diferença é o
+# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428). A página que
+# liga o número (`/ligar`, `/api/es/*` e `/api/lista/*`) passa nas duas, e em `prod` o serviço
+# responde 404 enquanto estiver desligada (KAM-592). O TLS deste
 # ambiente é do KAM-271.
 #
 # AS ROTAS DO `onboarding-web`

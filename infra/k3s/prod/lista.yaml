@@ -31,4 +31,24 @@ por_ligar:
       Um Chatwoot novo não serve ninguém: falta correr uma vez o `release prod atendimento`, depois ligar cada loja e
       dar acesso a cada pessoa (KAM-590, docs/runbooks/atendimento-de-uma-loja.md). Nada disso é automático.
   - nome: alertmanager
-    razao: As regras avaliam e ninguém é avisado, porque o canal de alertas não está escolhido (KAM-080).
+    razao: >-
+      As regras avaliam, e os P1 chegam ao `alertas-sms`, que não os manda enquanto estiver desligado.
+  - nome: alertas-sms
+    razao: >-
+      Arranca com a `KAMBA_SMS_ENVIO` a `desligado` e não manda nenhum SMS; o alerta `alertas_sms_a_falhar` acende.
+      Antes de a mudar para `ligado`: o KAM-578 medido, a autorização da APD para o fornecedor (KAM-558), a Kassala
+      aberta em `infra/egress/alertas-sms.yaml` e em `infra/egress/proxy-saida.yaml`, e no cofre a chave dela, o
+      `KAMBA_SECRET_SMS_ALERTAS_DESTINO` (o telefone de quem opera), o `KAMBA_SMS_PROVIDER`, o `KAMBA_SMS_COUNTRY`, o
+      `KAMBA_SMS_APD_REF` e o `KAMBA_SMS_SUBPROCESSADOR_ESTADO`. Pede a ordem do fundador.
+  - nome: com-reembolsos
+    razao: >-
+      Arranca com a `KAMBA_REEMBOLSOS` a `desligada` e não abre nem fecha casos de devolução. Os pedidos que chegarem
+      entretanto ficam guardados e tratam-se no arranque com ela a `ligada`, por muito velhos que sejam. Antes de a
+      mudar: a página das devoluções do dono (`COM_REEMBOLSOS_DO_DONO`, KAM-404) ligada, senão os casos abrem-se e
+      ninguém os vê. Pede a ordem do fundador.
+  - nome: gwy-canais
+    razao: >-
+      Arranca com a `KAMBA_LIGAR_NUMERO` a `desligada`, e a página de ligar o número dá 404. Antes de a mudar para
+      `ligada`, no `gwy-canais` e no `onboarding-web` ao mesmo tempo: a app da Meta aprovada (KAM-102), e no cofre o
+      `KAMBA_META_APP_ID`, o `KAMBA_META_ES_CONFIG_ID`, a `ONBOARDING_ORIGEM`, o `KAMBA_META_TOKENS_PROJECTO`, o
+      `KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA` e o `KAMBA_SECRET_GWY_CANAIS_TOKEN`. Pede a ordem do fundador.

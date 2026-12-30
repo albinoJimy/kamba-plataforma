@@ -313,6 +313,7 @@ class PilhaDaLoja(Pilha):
         }, "COM_PAGAMENTOS_PORT")
         self._servir("services/com", consumidor, "com-reembolsos", {
             "COM_PAGAMENTOS_MODO": "reembolsos", "KAMBA_COM_PAGAMENTOS_CONSUMER": "com_reembolsos",
+            "KAMBA_REEMBOLSOS": "ligada",
             "KAMBA_PAY_DB_URL": node.url_da_base("pay"), "KAMBA_COM_OPS_DB_URL": url_da_base("batch"),
         }, "COM_PAGAMENTOS_PORT")
         # O painel nao corre: as medicoes so usam o ambiente dele, para chamar o COM e o AGR como ele os chama.

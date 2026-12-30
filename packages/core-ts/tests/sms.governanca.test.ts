@@ -40,6 +40,7 @@ import {
   REFERENCIAS,
   REF_CREDENCIAL,
   REF_DESTINOS,
+  REF_DESTINO_DOS_ALERTAS,
   REF_PEPPER,
   REF_RECIBO,
   RedeInvalidaError,
@@ -358,8 +359,8 @@ describe("sms: os segredos (criterio 7)", () => {
   const PEPPER = Buffer.alloc(32, 0x11).toString("base64");
   const PEPPER_ANTIGO = Buffer.alloc(32, 0x22).toString("base64");
 
-  it("as quatro referencias estao declaradas e tem forma de referencia", () => {
-    assert.deepEqual([...REFERENCIAS], [REF_CREDENCIAL, REF_RECIBO, REF_PEPPER, REF_DESTINOS]);
+  it("as cinco referencias estao declaradas e tem forma de referencia", () => {
+    assert.deepEqual([...REFERENCIAS], [REF_CREDENCIAL, REF_RECIBO, REF_PEPPER, REF_DESTINOS, REF_DESTINO_DOS_ALERTAS]);
     for (const ref of REFERENCIAS) {
       assert.match(ref, /^[a-z][a-z0-9_]{2,63}$/, ref);
     }

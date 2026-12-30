@@ -271,8 +271,9 @@ const VARIAVEIS_DO_GUIA = {
   gwy: "ONBOARDING_GWY_INTERNO_URL",
 } as const;
 
-/** O guia monta-se? Só com as quatro. */
-const GUIA_MONTA = Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
+/** O guia monta-se? Só com as quatro, e com o interruptor que também liga o `gwy-canais` (KAM-592). */
+const LIGAR_NUMERO = process.env["KAMBA_LIGAR_NUMERO"]?.trim() === "ligada";
+const GUIA_MONTA = LIGAR_NUMERO && Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
 
 /**
  * A rota interna do processo de lote (KAM-239): a lista, os *gates* e a fila do
@@ -564,6 +565,12 @@ const clienteDoLote = GUIA_PELO_LOTE
   : null;
 
 function montarGuia(): OpcoesDoGuia | undefined {
+  // Em `prod`, ligada e incompleta não se cala: recusa, e diz o nome (KAM-592).
+  const falta = Object.values(VARIAVEIS_DO_GUIA).find((nome) => (process.env[nome] ?? "").trim() === "");
+  if (env === "prod" && LIGAR_NUMERO && falta !== undefined) {
+    log.error({ outcome: "variavel_em_falta", error_code: falta });
+    throw new ArranqueAbortadoError(SERVICE, `KAMBA_LIGAR_NUMERO ligada, e falta ${falta}`);
+  }
   const valores = Object.fromEntries(
     Object.entries(VARIAVEIS_DO_GUIA).map(([chave, nome]) => [chave, (process.env[nome] ?? "").trim()]),
   ) as Record<keyof typeof VARIAVEIS_DO_GUIA, string>;

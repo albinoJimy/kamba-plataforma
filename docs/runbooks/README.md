@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.49 |
+| Versão | 1.50 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -356,7 +356,7 @@ procedimento.
 | Facto | Consequência para quem opera | Fonte |
 |---|---|---|
 | **Não há produção.** O compose de produção corre em `KAMBA_DATA_CLASS=synthetic` e não há *host* (D1/KAM-105) | Nenhum comando contra produção foi corrido | `docs/observabilidade.md`, `infra/backup/cobertura.yaml` |
-| **O Alertmanager só avisa dos P1, por SMS e só em `staging`** (KAM-527). Em `prod` não notifica ninguém | Um P2 ou um P3 vê-se no Alertmanager e não chega a um telemóvel: quem está de serviço tem de **ir ver**. O que o SMS não cobre está em [`alertas-por-sms.md`](alertas-por-sms.md) §3 | [`../../ops/on-call.md`](../../ops/on-call.md) §3, KAM-069 |
+| **O Alertmanager só avisa dos P1, por SMS e só em `staging`** (KAM-527). Em `prod` o envio está desligado e ninguém é avisado (KAM-592) | Um P2 ou um P3 vê-se no Alertmanager e não chega a um telemóvel: quem está de serviço tem de **ir ver**. O que o SMS não cobre está em [`alertas-por-sms.md`](alertas-por-sms.md) §3 | [`../../ops/on-call.md`](../../ops/on-call.md) §3, KAM-069 |
 | **Nenhum consumidor lê a `wa-inbound` em produção** | O compose corre os quatro processos do `worker-canal` desde o KAM-187, mas o `entrada.ts` não arranca com `KAMBA_ENV=prod`: o KAM-008 recusa as chaves de identidade vindas do ambiente e não há cofre. O GWY aceita e enfileira; nada processa. Uma fila de entrada a crescer é isto antes de ser outra coisa | [`../identidade.md`](../identidade.md) §8, linha 2 (o fundador); `specs/EPIC-08` bloco KAM-187 |
 | **O AGR responde 503 `saida_por_ligar` aos turnos que respondem** (a porta `grafos` está ligada desde o KAM-186; a de saída não tem Outbound) | O turno corre o grafo, não chama o LLM, e repete até `failed`. Não é o LLM | `specs/EPIC-03` bloco KAM-186; `docs/agr.md` §7-K |
 | **Não há escala de *on-call*** com pessoas | «Escalar ao secundário» não tem destinatário | `ops/on-call.md`, credor o fundador |
@@ -419,3 +419,4 @@ procedimento.
 | 1.47 | Dezembro 2026 | **KAM-576**: as quatro regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.48 | Dezembro 2026 | **KAM-574**: o [`instalar-producao.md`](instalar-producao.md), na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.49 | Dezembro 2026 | **KAM-582**: as duas regras dos meses seguintes da base, com o [`meses-da-base-por-criar.md`](meses-da-base-por-criar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.50 | Dezembro 2026 | **KAM-592**: o §6 diz que em `prod` o envio dos alertas por SMS está desligado. | Equipa KAMBÁ (redigido por agente) |

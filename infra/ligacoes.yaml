@@ -11,7 +11,7 @@
 # ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
 
 version: 1
-max_connections: 460
+max_connections: 480
 reserved_connections: 2
 superuser_reserved_connections: 3
 folga_por_cento: 20
@@ -240,8 +240,9 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/orders/varrer_sem_referencia.ts
     quantas: 2
+  # A terceira e a do com-reembolsos desligado (KAM-592): nesse caso nao abre as outras.
   - ficheiro: services/com/src/payments/consumidor.ts
-    quantas: 2
+    quantas: 3
   - ficheiro: services/com/src/payments/verificar.ts
     quantas: 1
   - ficheiro: services/com/src/releitura/varrer.ts

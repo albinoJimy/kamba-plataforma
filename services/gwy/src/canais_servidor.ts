@@ -10,7 +10,9 @@
  * `canais_internos.ts`: o `tests/fronteira.test.ts` percorre os `import`, e o
  * `tools/compose_prod/tests/test_webhook_sem_chaves.py` lê as variáveis de cada um.
  *
- * **Sem configuração, sai com 1.** Quando a rota vivia no processo do *webhook*, uma
+ * **Sem a `KAMBA_LIGAR_NUMERO` ligada fica de pé e não serve a rota** (KAM-592).
+ *
+ * **Ligado e sem configuração, sai com 1.** Quando a rota vivia no processo do *webhook*, uma
  * variável em falta só podia desligá-la. Aqui não há mais nada para servir.
  */
 
@@ -19,7 +21,7 @@ import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 
 import { criarAppDosCanais } from "./canais.ts";
-import { montarCanaisInternos } from "./canais_internos.ts";
+import { ligarNumeroLigado, montarCanaisInternos } from "./canais_internos.ts";
 import { SERVICE } from "./meta.ts";
 import { repetirRegisto } from "./registo_dos_numeros.ts";
 import { REF_DO_APP_SECRET } from "./segredos.ts";
@@ -47,6 +49,15 @@ async function principal(): Promise<void> {
   const ambiente = (process.env.KAMBA_AMBIENTE ?? "").trim();
   if (!isAmbiente(ambiente)) throw new Error("KAMBA_AMBIENTE inválida: tem de ser dev, staging ou prod");
 
+  if (!ligarNumeroLigado(process.env)) {
+    // Não lê segredo nenhum, não abre a base e não fala com a Meta: de pé, com a rota a dar 404.
+    log.info({ outcome: "ligar_numero_desligado" });
+    const parado = serve({ fetch: criarAppDosCanais(null, log).fetch, hostname: process.env.HOST?.trim() || "127.0.0.1", port: porta() });
+    log.info({ outcome: "service_started" });
+    for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => parado.close());
+    return;
+  }
+
   const provider = new EnvSecretProvider({ ambiente });
   const secrets = await Secrets.arrancar({
     servico: SERVICE,
@@ -58,7 +69,10 @@ async function principal(): Promise<void> {
   const appSecret = await secrets.get(REF_DO_APP_SECRET); // kamba:secrets-inventory dinamico a constante REF_DO_APP_SECRET do segredos.ts e a dona do nome; alcanca meta_app_secret
 
   const internos = await montarCanaisInternos({ env: process.env, provider, appSecret, log });
-  if (internos.canais === undefined) {
+  // Em `prod`, ligado sem app da Meta ou sem quem escreva os tokens é ligado por engano: cada dono dava um 503.
+  const semMeta = ambiente === "prod" && internos.desfecho === "canais_internos_sem_meta";
+  if (semMeta) await internos.fechar();
+  if (internos.canais === undefined || semMeta) {
     // O porquê já saiu no registo, pela etiqueta do `montarCanaisInternos`.
     process.exitCode = 1;
     return;
