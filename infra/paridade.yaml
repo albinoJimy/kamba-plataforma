@@ -70,7 +70,7 @@ funcoes:
       - sms
     falta:
       - "parecer KAM-104"
-      - "medicao KAM-531"
+      - "medicao KAM-538"
       - "servidor KAM-077"
   - id: criar_loja
     nome: "Uma loja aprovada nasce sozinha"
@@ -459,7 +459,6 @@ antes_de_abrir:
   - KAM-538
   - KAM-540
   - KAM-550
-  - KAM-554
   - KAM-558
   - KAM-568
   - KAM-569
