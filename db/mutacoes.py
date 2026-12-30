@@ -13099,7 +13099,7 @@ MUTACOES = [
      'desligado: 0',
      "tests_lote"),
     ("loja por nascer: a conta da loja desfeita fica no Chatwoot", "packages/core-ts/src/hnd/ligacao.ts",
-     'await o.arquivo.apagarConta(conta.id);',
+     'await o.arquivo.apagarConta(conta);',
      ';',
      "tests_lote"),
     ("loja por nascer: os segredos da loja desfeita ficam", "packages/core-ts/src/hnd/ligacao.ts",

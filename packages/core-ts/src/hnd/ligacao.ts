@@ -178,30 +178,41 @@ export const SQL_APAGAR_CONTA = `DELETE FROM platform.handoff_accounts WHERE ten
 
 /**
  * Desfaz o `ligarAtendimento` de uma loja que ficou pelo caminho (KAM-530), tenha
- * ele acabado ou parado a meio. **A conta acha-se pelo nome**, que deriva do
- * *tenant*, e é por isso que nunca apaga a de outra loja. Com a linha a apontar
+ * ele acabado ou parado a meio. **A conta acha-se pelo nome e pelo utilizador**, que derivam
+ * do *tenant*, e é por isso que nunca apaga a de outra loja. Com a linha a apontar
  * para uma conta com outro nome, recusa. Repete-se sem efeito.
  *
  * `bd` é do `kamba_batch`: o `kamba_app` não apaga a linha. O utilizador da conta
  * fica no Chatwoot, sem conta nenhuma, como na purga.
+ *
+ * `contaPorProcurar`: não se achou conta nenhuma, e a lista do Chatwoot está partida. Pode ter ficado uma, vazia.
  */
 export function desfazerAtendimento(o: {
   readonly bd: Ligacao;
   readonly cofre: Pick<CofreDaLigacao, "apagar">;
   readonly arquivo: {
-    listarContas(): Promise<readonly { readonly id: number; readonly name: string }[]>;
+    contasDaLoja(tenantId: string): Promise<{ readonly contas: readonly number[]; readonly listaPartida: boolean }>;
+    nomeDe(accountId: number): Promise<string | null>;
     apagarConta(accountId: number): Promise<unknown>;
+    esperarQueDesapareca(accountId: number): Promise<void>;
   };
   readonly tenantId: string;
-}): Promise<void> {
+}): Promise<{ readonly contaPorProcurar: boolean }> {
   return comTranca(o.bd, o.tenantId, async () => {
     if ((await estadoDaLoja(o.bd, o.tenantId)) !== "onboarding") throw new LigacaoRecusadaError("loja_em_uso");
     const registada = await contaDaLoja(o.bd, o.tenantId);
-    const contas = await o.arquivo.listarContas();
-    const nome = nomeDaConta(o.tenantId);
-    if (contas.some((c) => c.id === registada?.accountId && c.name !== nome)) throw new LigacaoRecusadaError("conta_de_outra");
-    for (const conta of contas.filter((c) => c.name === nome)) await o.arquivo.apagarConta(conta.id);
+    const achadas = await o.arquivo.contasDaLoja(o.tenantId);
+    const contas = new Set(achadas.contas);
+    if (registada !== null) {
+      const nome = await o.arquivo.nomeDe(registada.accountId);
+      if (nome !== null && nome !== nomeDaConta(o.tenantId)) throw new LigacaoRecusadaError("conta_de_outra");
+      if (nome !== null) contas.add(registada.accountId);
+    }
+    for (const conta of contas) await o.arquivo.apagarConta(conta);
+    // Antes de apagar a linha e os segredos: se não desaparecer, a volta seguinte ainda sabe que há o que apagar.
+    for (const conta of contas) await o.arquivo.esperarQueDesapareca(conta);
     await apagarSegredosDoAtendimento(o.cofre, o.tenantId);
     await noTenant(o.bd, o.tenantId, SQL_APAGAR_CONTA, [o.tenantId, PROVEDORES[0]]);
+    return { contaPorProcurar: achadas.listaPartida && contas.size === 0 && registada === null };
   });
 }
