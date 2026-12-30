@@ -1550,7 +1550,8 @@ escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de c
 `safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
 
 - **A retoma** lê ao mesmo tempo os pedidos por pagar e o carrinho guardado, com 1,5 s para cada leitura. O pedido vem primeiro, depois
-  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
+  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo. Com um carrinho aberto, o menu
+  traz no fim «Ver o carrinho» (KAM-599).
 - **Uma leitura que falha ou se atrasa** tira só a parte dela, fica no registo e tenta-se no «olá» seguinte. Se tudo faltar, sai o menu.
 - **Só se pede que pague** quando a situação da cobrança (KAM-403) diz que falta pagar, e o prazo não passou. A leitura do KAM-416 não
   chega: uma pesquisa depois do «já paguei» apaga-a. Por isso **conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`**; sem ela só se oferece o carrinho.

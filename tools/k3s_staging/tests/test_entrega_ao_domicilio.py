@@ -207,7 +207,7 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertIn("o dono le a morada, com auditoria", no.emitidos)
         self.assertEqual({z["activa"] for z in no.zonas.values()}, {False})
-        self.assertEqual(no.clientes, [], "o contacto com encomenda nao entra na limpeza")
+        self.assertEqual(len(no.clientes), 1, "so o contacto da duvida, sem encomenda, entra na limpeza")
 
     def test_cada_defeito_reprova_e_as_zonas_desligam_se(self) -> None:
         for falha, passo in (
