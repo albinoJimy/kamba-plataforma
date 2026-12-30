@@ -2,13 +2,14 @@
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e limpa o contacto sintetico no fim. Nao cria encomendas.
 
-1. um contacto novo escreve depressa ate o AGR descartar, e le **um** aviso, sem botoes;
-2. continua a escrever, e nao le outro;
+1. em cada Pod do AGR, ao mesmo tempo, um contacto novo passa das 20 mensagens num minuto, e tres textos descartam-se;
+2. o contacto le **um** aviso, sem botoes: os Pods combinam-se, e nenhum repete;
 3. passado o minuto que o aviso pede, o «ola» volta a ter resposta.
 
-As replicas do AGR contam cada uma as suas mensagens: com duas, o aviso so tem de sair as 41. Por isso escreve-se de
-cinco em cinco, ate ele sair. Com o no lento (turnos de 2 s ou mais), o tecto de turnos da loja segura as mensagens e o
-limite pode nao se atingir. Que as replicas dao um so aviso prova-se em `db/tests_agr/test_aviso_do_ritmo.py`, e nao aqui. **Leva cerca de tres minutos.**
+**Nao depende da velocidade do no.** Pelo webhook, 90 mensagens nao chegaram ao limite a 2026-12-30: com o no carregado, o
+tecto de turnos da loja segurava-as. As que enchem o minuto sao reaccoes, que contam e nao pedem resposta, entregues a rota
+interna de dentro de cada Pod, com a credencial dele. O processo, o limite, a base e o envio sao os verdadeiros. **O que aqui
+nao se prova:** o caminho do webhook ate ao AGR, que o «ola» do fim volta a fazer. Leva cerca de dois minutos.
 
 `python -m k3s_staging --root .. aviso-do-ritmo --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -26,26 +27,78 @@ def avisos_do_ritmo(cliente):
                "WHERE tenant_id = '%s' AND contact_id = '%s' AND right(chave, 6) = ':ritmo';" % (TENANT, cliente.contacto))
 
 
-def escrever_depressa(cliente, quantas):
-    """Todas ao mesmo tempo, e sem esperar pela resposta: uma de cada vez, o minuto passava antes das 41."""
-    with concurrent.futures.ThreadPoolExecutor(5) as ao_mesmo_tempo:
-        for feita in [ao_mesmo_tempo.submit(cliente.escrever, "ola") for _ in range(quantas)]:
-            feita.result()
+# No Pod do AGR, pelo lancador: passa do limite e deixa tres textos por ler. So saem contagens.
+RAJADA = r"""
+import json, os, secrets, sys, threading, time, urllib.error, urllib.request
+corpo, fim = json.loads(sys.stdin.read()), time.monotonic() + 45
+contagem = {"ignorado": 0, "descartado": 0, "outros": []}
+
+
+def entregar(tipo):
+    pedido = json.dumps(dict(corpo, type=tipo, wamid="wamid.medicao-603-" + secrets.token_hex(8))).encode()
+    while time.monotonic() < fim:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                "http://127.0.0.1:%s/internal/turn" % os.environ.get("PORT", "8000"), data=pedido, method="POST",
+                headers={"content-type": "application/json", "x-kamba-interno": os.environ["KAMBA_SECRET_AGR_INTERNAL_TOKEN"]},
+            ), timeout=30) as resposta:
+                return json.loads(resposta.read()).get("outcome")
+        except urllib.error.HTTPError as erro:
+            if erro.code != 503:
+                return "http_%d" % erro.code
+            time.sleep(0.3)  # o tecto de turnos da loja: a mesma mensagem volta, e so conta uma vez
+    return "sem_tempo"
+
+
+def encher():
+    while contagem["descartado"] == 0 and time.monotonic() < fim:
+        dito = entregar("reaction")
+        if dito in ("ignorado", "descartado"):
+            contagem[dito] += 1
+        else:
+            contagem["outros"].append(dito)
+            return
+
+
+fios = [threading.Thread(target=encher) for _ in range(3)]
+for fio in fios:
+    fio.start()
+for fio in fios:
+    fio.join()
+textos = [entregar("text") for _ in range(3)] if contagem["descartado"] else []
+print(json.dumps(dict(contagem, textos=textos, segundos=round(45 - fim + time.monotonic()))))
+"""
+
+
+def rajada(pod, corpo):
+    feito = kubectl("-n", ESPACO, "exec", "-i", pod, "-c", "agr", "--",
+                    *(ESPEC["lancador"] + ["python", "-c", RAJADA]), entrada=json.dumps(corpo), tempo=120)
+    try:
+        return json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return {"codigo": feito.returncode}
 
 
 def medir_o_aviso_do_ritmo():
     cliente = Cliente()
     cliente.consentir("ola")
-    escritas = 0
-    while escritas < 90 and not avisos_do_ritmo(cliente):
-        escrever_depressa(cliente, 5)
-        escritas += 5
-    vistos = esperar(lambda: avisos_do_ritmo(cliente), 30) or []
-    exigir("o aviso", len(vistos) == 1 and "Espere um minuto" in vistos[0][0] and str(vistos[0][1]) == "0",
-           "nao saiu um aviso, e so um, sem botoes. Se o registo do AGR nao tem ritmo_excedido, o limite nao se atingiu: repetir", escritas=escritas, avisos=len(vistos))
-    escrever_depressa(cliente, 10)
-    time.sleep(10)
-    exigir("nao se repete", len(avisos_do_ritmo(cliente)) == 1, "saiu outro no mesmo excesso", avisos=len(avisos_do_ritmo(cliente)))
+    conversa, canal_id = sql("/*q:a-conversa*/ SELECT id, channel_id FROM platform.conversations WHERE tenant_id = '%s' "
+                             "AND contact_id = '%s' ORDER BY last_inbound_at DESC NULLS LAST LIMIT 1;"
+                             % (TENANT, cliente.contacto))[0]
+    corpo = {"tenant_id": TENANT, "contact_id": cliente.contacto, "conversation_id": conversa, "channel_id": canal_id,
+             "modo": "bot", "thread_id": TENANT + ":" + cliente.contacto, "vertical": "vendedor"}
+    pods = pods_de("agr")
+    with concurrent.futures.ThreadPoolExecutor(max(len(pods), 1)) as ao_mesmo_tempo:
+        ditas = list(ao_mesmo_tempo.map(lambda pod: rajada(pod, corpo), pods))
+    exigir("o limite atingiu-se em cada Pod", bool(ditas) and all(d.get("textos") == ["descartado"] * 3 for d in ditas),
+           "inconclusivo: um dos Pods nao passou do limite, e o aviso nao se mediu", ditas=ditas)
+    # `ignorado` a menos ou a mais de 20 era o limite a mudar. O consentimento ja gastou algumas.
+    exigir("o limite e de 20", all(15 <= d["ignorado"] <= 20 for d in ditas), "passaram mais ou menos do que devia", ditas=ditas)
+    esperar(lambda: avisos_do_ritmo(cliente), 30)
+    time.sleep(5)
+    vistos = avisos_do_ritmo(cliente)
+    exigir("um aviso", len(vistos) == 1 and "Espere um minuto" in vistos[0][0] and str(vistos[0][1]) == "0",
+           "nao saiu um aviso, e so um, sem botoes", pods=len(pods), avisos=len(vistos))
     time.sleep(65)
     r = escrever(cliente, "ola")
     exigir("passado o minuto", bool(r["opcoes"]) and "Espere um minuto" not in r["texto"], "continuou sem resposta", reply_id=r["id"])
