@@ -71,6 +71,12 @@ def resumo_das_demoras():
             for nome, v in (("por_regra", DEMORAS[True]), ("pelo_modelo", DEMORAS[False])) if v}
 
 
+def a_vista(r):
+    """A Meta recusa a entrega ao numero ficticio, e o Assistente so le um "nao" contra uma pergunta entregue."""
+    sql("/*q:a-vista*/ UPDATE platform.agent_replies SET entregue_at = clock_timestamp() "
+        "WHERE tenant_id = '%s' AND reply_id = '%s' AND entregue_at IS NULL;" % (TENANT, r["id"]))
+
+
 def medir_o_estado():
     """KAM-587. Sem a flag nao ha o que medir, e diz-se."""
     flag = flag_do_pod("agr", "KAMBA_ESTADO_DA_CONVERSA")
@@ -92,6 +98,7 @@ def medir_o_estado():
         ("quero comprar um carregador e um submarino", ("Ainda n\u00e3o juntei tudo",), True),
     ):
         r = escrever(cliente, frase)
+        a_vista(r)
         bem = any(m in r["texto"] for m in marcas)
         emitir("frase vaga", bem, frase=frase, por_regra=por_regra, reply_id=r["id"],
                demora_ms=demora(cliente, r, por_regra), **({} if bem else {"botoes": sorted(r["opcoes"])}))
