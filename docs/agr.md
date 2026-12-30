@@ -2053,7 +2053,8 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **O modelo só mostra, ou abre um carrinho que ainda não existe.** Não larga, não junta a um carrinho aberto, não passa a conversa, não declara um pagamento e não regista um pedido.
 - **Vê o ponto da conversa em frases fixas** (`situacao`): se há carrinho, se falta pagar, o que a loja acabou de perguntar, se se fala de um pedido. Nunca vê nomes, valores nem números. Pode responder `nao_sei`, e então pergunta-se ao cliente.
 - **«Não quero esta cor» e «deixa estar» perguntam «Quer esvaziar o carrinho?»**. Num lote com uma compra a seguir, trocam o artigo se for o único.
-- **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra.
+- **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra. O mesmo vale, sem carrinho nem pedido, quando a palavra aparece solta a meio da frase (`regra_incerta`): «a camisa que me deram tem um buraco».
+- **Um «não» ou um «sim» sozinho com um carrinho aberto não vai ao modelo**: repetem-se as opções à vista ou, sem elas, mostra-se o carrinho.
 - **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
 - **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
 - **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
@@ -3260,3 +3261,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.102 | 2026-12-30 | KAM-597 | §7-F: um artigo cancelado não volta com um «sim», «2» escolhe o ponto de levantamento, e «cancelar» não esquece um pedido por pagar |
 | 1.103 | 2026-12-30 | KAM-598 | §7-F: na dúvida a morada pergunta-se, uma lista já respondida não troca o bairro, e os vários artigos de uma frase juntam-se todos |
 | 1.104 | 2026-12-30 | KAM-599 | §7-F: nenhuma resposta fica sem saída, por uma regra só, no envio |
+| 1.105 | 2026-12-30 | KAM-587 | §7-F: uma palavra solta a meio da frase deixa de decidir sozinha, e um «não» sozinho com um carrinho aberto não vai ao modelo, atrás da mesma flag |

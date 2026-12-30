@@ -305,6 +305,50 @@ def intencao_por_regras(texto: str) -> str | None:
     return None
 
 
+#: O que se diz antes de ir ao assunto.
+_ANTES: Final = (
+    r"^\W*(?:(?:ola|oi|bom dia|boa tarde|boa noite|por favor|pfv|sim|ok|mas|e|entao|olha|desculpa|desculpe|mano|mana|"
+    r"chefe|kota|amig[oa]|eu|voces?|ai|la|a loja|aqui|nao|so|tambem|ainda|ja|se|saber|gostava de|gostaria de)\W+)*"
+)
+#: Uma procura que comeca por o dizer, ou que acaba na pergunta: «tem camisas?», «camisas azuis tem?».
+_PROCURA_CLARA: Final = re.compile(
+    _ANTES + r"(?:tem|teem|vendem|procuro|ha|quero|queria)\b|\b(?:vendem|procuro|quero)\b|\b(?:tem|teem|ha)\b\W*$"
+)
+_ONDE_CLARO: Final = re.compile(
+    _ANTES + r"(?:onde|qual|quais|a que|em que)\b|\b(?:horario|aberto|fecha\w*|loja|vossa|voces)\b|^\W*(?:\w+\W+){0,3}(?:morada|endereco)\W*$"
+)
+_SO_LEVAR: Final = re.compile(r"\b(?:quero|queria|vou|posso|podia|quer|querem|queremos) (?:\w+ )?levar\b|\blevo\b")
+#: «quanto cobram para deixar em Viana?» pergunta por um servico, e «quanto cobram pela camisa?» por um artigo.
+_COBRAM: Final = re.compile(r"\bcobr\w+\b")
+_COMPRA_DITA: Final = re.compile(
+    rf"\b(?:comprar|compro|encomendar|adiciona\w*|quero (?:um|uma))\b|{_PEDE_UNIDADES}|{_QUER_PEDIR}", re.IGNORECASE
+)
+
+
+def regra_incerta(texto: str, intencao: str | None) -> bool:
+    """Se a regra casou com uma palavra solta a meio da frase, e nao com o que a frase pede (KAM-587).
+
+    «a camisa que me deram **tem** um buraco», «dei mal o sitio **onde e** para deixar» e «quanto cobram para
+    **levar** ate ao Kilamba» nao sao uma procura, a morada da loja nem uma compra. **So decide se se pergunta
+    ao modelo**: sem resposta dele, fica a regra.
+    """
+    dito = sem_acento_minusculo(texto)
+    if intencao == "produto":
+        return _PROCURA_CLARA.search(dito) is None
+    if intencao == "info_loja":
+        return _ONDE_CLARO.search(dito) is None
+    if intencao == "comprar":
+        return _COMPRA_DITA.search(dito) is None and _SO_LEVAR.search(dito) is None
+    return intencao == "preco_stock" and _COBRAM.search(dito) is not None
+
+
+_SIM_OU_NAO: Final = re.compile(r"^\W*(?:sim|nao)\W*$")
+
+
+def so_sim_ou_nao(texto: str) -> bool:
+    return _SIM_OU_NAO.match(sem_acento_minusculo(texto)) is not None
+
+
 #: KAM-407. Quem pede o comprovativo **da loja**. «Enviei o comprovativo» e «posso mandar o
 #: comprovativo?» falam do papel do banco, que o cliente tem: so vale o pedido a nos, e a ordem so no
 #: principio de uma frase («o meu marido ja envia o comprovativo»). O recibo fiscal e a factura sao com a loja.

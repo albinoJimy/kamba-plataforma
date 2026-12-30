@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import unittest
 from typing import Any
+from unittest import mock
 
 from kamba_agr.llm.erros import TempoEsgotado
 from kamba_agr.verticais.vendedor import passos as p
 from kamba_agr.verticais.vendedor.arestas import INTENCOES
+from kamba_agr.verticais.vendedor.assuntos import DO_MODELO
 from kamba_agr.verticais.vendedor.classificador import (
     NAO_SEI,
     SISTEMA_COM_O_PONTO,
@@ -15,6 +17,7 @@ from kamba_agr.verticais.vendedor.classificador import (
     ClassificadorDeIntencao,
     interpretar,
 )
+from kamba_agr.verticais.vendedor.leitura import intencao_por_regras, regra_incerta
 from kamba_agr.verticais.vendedor.pedido_visto import PRAZO_DO_PEDIDO_S
 from kamba_agr.verticais.vendedor.ponto_da_compra import COM_CARRINHO, PONTOS
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DAS_ESCOLHAS as T
@@ -219,6 +222,90 @@ class TestASegundaLeitura(ComEstado):
                 self.le["tem camisa azul?"] = lida
                 final = self.fala("tem camisa azul?")
                 self.assertEqual((final["intent"], self.carrinho(final)), ("produto", tinha))
+
+
+class TestARegraIncerta(ComEstado):
+    """Uma palavra solta a meio da frase nao e o que a frase pede (medido em `staging` a 2026-12-30)."""
+
+    FRASES = {
+        "a camisa que me deram tem um buraco": ("pos_venda", "produto"),
+        "dei mal o sitio onde e pra deixar as coisas": ("mudar_entrega", "info_loja"),
+        "quanto e que cobram pra levar ate ao Kilamba?": ("taxa_entrega", "comprar"),
+        "quanto cobram pra deixar em Viana?": ("taxa_entrega", "preco_stock"),
+    }
+
+    def test_sem_pedido_nenhum_a_frente_pergunta_se_ao_modelo(self) -> None:
+        for frase, (lida, regra) in self.FRASES.items():
+            with self.subTest(frase):
+                self.assertEqual(intencao_por_regras(frase), regra)
+                self.nova_conversa(_loja())
+                self.viu.clear()
+                self.le[frase] = lida
+                final = self.fala(frase)
+                self.assertEqual([t for t, _ in self.viu], [frase])
+                self.assertEqual(final["escolha_do_turno"]["assunto"], DO_MODELO[lida])
+
+    def test_sem_resposta_do_modelo_fica_a_regra(self) -> None:
+        for lida in (NAO_SEI, "outro", "produto", TempoEsgotado("ensaio")):
+            for frase, (_, regra) in self.FRASES.items():
+                with self.subTest(frase=frase, lida=lida):
+                    self.nova_conversa(_loja())
+                    self.le[frase] = lida
+                    self.assertEqual(self.fala(frase)["intent"], regra)
+
+    def test_uma_procura_uma_compra_e_a_morada_nao_custam_uma_chamada(self) -> None:
+        claras = (
+            ("produto", ("tem camisa azul?", "boa tarde, tem carregadores?", "camisas azuis tem?", "quero camisas", "vocês têm perfume?",
+                         "estou a precisar de saber se vendem arroz", "procuro um presente", "há sacos de arroz?")),
+            ("info_loja", ("onde fica a loja?", "qual é a morada?", "a que horas fecham?", "onde é que estão?", "morada", "horário")),
+            ("preco_stock", ("quanto custa a camisa?", "qual é o preço?")),
+            ("comprar", ("quero comprar uma camisa", "vou levar duas", "levo esta", "quero 2 camisas", "posso levar o perfume?")),
+        )
+        for regra, frases in claras:
+            for frase in frases:
+                with self.subTest(frase):
+                    self.assertEqual(intencao_por_regras(frase), regra)
+                    self.assertFalse(regra_incerta(frase, regra))
+
+
+class TestAGuardaQueNaoVeAConversa(ComEstado):
+    """O classificador de guarda barra tudo: o que responde a uma pergunta nossa passa na mesma."""
+
+    PORTAS = {**Geradas.PORTAS, "classificador_de_guarda": lambda _t, _e: "out_of_domain"}
+
+    def test_o_nao_a_quer_esvaziar_mostra_o_carrinho(self) -> None:
+        tinha = self.compra_uma()
+        self.fala("não quero esta cor")
+        self.assertEqual(self.texto, T["quer_esvaziar"])
+        final = self.fala("não")
+        self.assertEqual(self.carrinho(final), tinha)
+        self.assertNotIn("Só posso ajudar", self.texto)
+
+    def test_um_nao_sozinho_nunca_e_fora_de_ambito(self) -> None:
+        """Com as opcoes por ler, ou com o modelo a dizer «outro», o carrinho fica e volta a ver-se."""
+        tinha = self.compra_uma()
+        self.le["não"] = self.le["sim"] = "outro"
+        vistas = len(self.viu)
+        self.fala("não")
+        self.assertEqual(self.texto, "Não percebi qual quer. Escolha uma destas opções.")
+        self.fala("não quero esta cor")
+        with mock.patch("kamba_agr.verticais.vendedor.classificacao.opcoes_abertas", mock.AsyncMock(return_value=None)):
+            for frase in ("não", "sim"):
+                final = self.fala(frase)
+                self.assertIn("Camisa", self.texto)
+                self.assertEqual(self.carrinho(final), tinha)
+        self.assertEqual(len(self.viu), vistas, "nao se gasta uma chamada com um «não»")
+
+    def test_fora_de_ambito_continua_fora(self) -> None:
+        self.compra_uma()
+        self.fala("quem ganhou o jogo ontem")
+        self.assertIn("Só posso ajudar", self.texto)
+        self.assertIn("colega", self.texto)
+        self.assertTrue(self.fala("sim").get("handoff"), "o «sim» responde ao colega, e nao ao carrinho")
+
+    def test_sem_carrinho_nem_pergunta_a_guarda_manda(self) -> None:
+        self.fala("não quero esta cor")
+        self.assertIn("Só posso ajudar", self.texto)
 
 
 class TestOQueSeMandaAoModelo(ComEstado):
