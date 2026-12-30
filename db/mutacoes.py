@@ -1108,6 +1108,11 @@ _TEN_TRIGGER = '''    op.execute(
 '''
 
 MUTACOES = [
+    # KAM-572: um GRANT ou REVOKE toma a tabela antes de lhe escrever a linha no catalogo.
+    ("migracoes: o REVOKE volta a escrever a tabela sem a tomar", "db/migrations/env.py",
+     "    trancas.ligar(motor)\n", "", "tests"),
+    ("migracoes: a tranca passa a uma que a limpeza nao respeita", "db/trancas.py",
+     "IN SHARE UPDATE EXCLUSIVE MODE\"", "IN ROW EXCLUSIVE MODE\"", "tests"),
     ("estado a mais no CHECK de tenants", REV,
      "('onboarding','ativo','restrito','suspenso','encerrado')",
      "('onboarding','ativo','restrito','suspenso','encerrado','pausado')"),
