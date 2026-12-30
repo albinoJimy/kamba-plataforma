@@ -153,6 +153,12 @@ variable "chaves_ssh_de_breakglass" {
   }
 
   validation {
+    condition = var.ambiente != "prod" || length(distinct([
+    for c in var.chaves_ssh_de_breakglass : c.pessoa if c.perfil == "pagamentos"])) != 1
+    error_message = "em prod, as chaves de pagamentos sao de pelo menos duas pessoas (KAM-484, KAM-613)."
+  }
+
+  validation {
     condition     = length(distinct([for c in var.chaves_ssh_de_breakglass : try(split(" ", c.chave)[1], c.chave)])) == length(var.chaves_ssh_de_breakglass)
     error_message = "cada chave de break-glass aparece uma so vez: com dois perfis, ou duas pessoas, o portao recusa-a (KAM-484)."
   }
@@ -232,16 +238,6 @@ variable "referencia_do_segredo_breakglass" {
     verifica o projecto, como no WireGuard.
   EOT
   type        = string
-}
-
-variable "contentor_da_base" {
-  description = <<-EOT
-    O contentor do PostgreSQL onde o auxiliar do portao corre o `psql`. Por
-    omissao, o nome que o Compose da ao servico `postgres` do projecto
-    `kamba-<ambiente>` (`infra/compose/docker-compose.<ambiente>.yml`).
-  EOT
-  type        = string
-  default     = null
 }
 
 variable "base_da_plataforma" {

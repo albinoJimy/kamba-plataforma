@@ -137,7 +137,8 @@ reexecutar nós sem efeito duplicado.
 ficheiro do servidor e não uma imagem. CONFIRMADO em `staging` a 2026-12-30: com a release `793c599bb` instalada, a consola era a de 2026-12-29, sem
 os comandos de quatro tickets. Quando uma release mexe no `infra/modules/host-base/kamba_breakglass.py`, quem administra o servidor corre
 outra vez o [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/README.md), da árvore instalada e **com a lista completa das chaves**: ela substitui a anterior.
-Para saber se está atrasada, compara-se `sha256sum /usr/local/sbin/kamba-breakglass`, no servidor, com o do ficheiro no commit instalado.
+Cada instalação diz se está atrasada: `consola do servidor: a desta release`, ou um `AVISO` com o que se corre (KAM-613). Só o sabe de uma consola
+posta desde esse ticket; de uma anterior avisa sempre. Em produção o guião é outro: [`instalar-producao.md`](instalar-producao.md) §8.
 
 **Que serviços uma chave nova reinicia** (KAM-610). Só os que a lêem. Cada chave tem um número, no `ConfigMap` `kamba-staging-valores-nomes`,
 que sobe quando o valor muda; um serviço troca-se quando sobe o de uma das que lê. Se o registo faltar ou vier de uma versão
@@ -579,3 +580,4 @@ revoga-se no GitHub.
 | 1.14 | Dezembro 2026 | O KAM-610 no §3.1: uma chave nova só reinicia os serviços que a lêem | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | O KAM-567 no §3.1: o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
 | 1.16 | 2026-12-30 | O §3.1 diz que a consola do servidor não se actualiza com a instalação, e como se actualiza (KAM-464) | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | 2026-12-30 | O §3.1 diz que cada instalação avisa quando a consola do servidor está atrasada (KAM-613) | Equipa KAMBÁ (redigido por agente) |

@@ -63,7 +63,7 @@ from pathlib import Path
 
 from k3s_staging import aplicar, gerar
 
-from . import puxar
+from . import consola, puxar
 from .rolling import PRAZO_DE_REVERSAO_S
 
 #: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
@@ -359,6 +359,7 @@ def implantar(
         if codigo == 0 and criados and criados[0].antes is not None:
             registo.append("aplicado: todos os servicos prontos")
             if verificar(criados[0], getattr(opcoes, "sonda", None), registo):
+                registo.append(consola.dizer(lambda: raiz, criados[0]))
                 return Desfecho("implantado", registo)
             registo.append("a verificacao pos-deploy falhou: reverte-se")
         else:
