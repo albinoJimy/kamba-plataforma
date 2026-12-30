@@ -71,6 +71,7 @@ import type { ResolvedorDeCanal } from "./canal.ts";
 import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
   SQL_MARCAR_TESTE_RECEBIDO,
+  SQL_ASSISTENTE_PARADO,
   SQL_PAPEL,
   SQL_TESTE_ABERTO,
   SQL_TRANSFERENCIA_POR_PAGAR,
@@ -318,6 +319,12 @@ export function quandoChegou(hora: string | undefined, agora: Date): Date {
 }
 
 /**
+ * Os botões que o AGR manda a quem já tem uma encomenda (`PREFIXO_DA_FALTA` e `PREFIXO_DO_NOVO_DIA`, em
+ * `services/agr/src/kamba_agr/saida.py`), e que valem com o assistente parado (KAM-534).
+ */
+const BOTOES_DE_UMA_ENCOMENDA_JA_FEITA = ["falta:", "dia:"] as const;
+
+/**
  * O CHR. Uma instância por processo.
  *
  * Não abre ligações nem filas: recebe as portas de quem a constrói, como todo
@@ -338,6 +345,7 @@ export class Chr {
   readonly #pin: PinDoCliente | undefined;
   readonly #imagemDoCliente: boolean;
   readonly #comprovativos: boolean;
+  readonly #paragem: boolean;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -359,6 +367,8 @@ export class Chr {
     readonly imagemDoCliente?: boolean;
     /** `true`, com a de cima, guarda também o PDF de quem tem uma transferência por pagar (KAM-402). */
     readonly comprovativos?: boolean;
+    /** `true` cala o assistente de uma loja que não pagou a mensalidade (KAM-534). */
+    readonly paragem?: boolean;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -374,6 +384,7 @@ export class Chr {
     this.#pin = opcoes.pin;
     this.#imagemDoCliente = opcoes.imagemDoCliente ?? false;
     this.#comprovativos = this.#imagemDoCliente && (opcoes.comprovativos ?? false);
+    this.#paragem = opcoes.paragem ?? false;
   }
 
 
@@ -503,9 +514,9 @@ export class Chr {
     // mais abaixo, depois de a persona estar lida), pelo que «sou o dono» não
     // tem por onde mudar coisa nenhuma (critério 2). Ver `SQL_PAPEL`.
     const processar = tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR);
-    const { conversa, persona, emTeste } = await this.#comTenant(
+    const { conversa, persona, emTeste, parado: lojaParada } = await this.#comTenant(
       contexto.tenant_id,
-      async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean }> => {
+      async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean; parado: boolean }> => {
         const agora = this.#agora();
         const aberta = await abrirConversa(cliente, alvo, quandoChegou(evento.hora, agora));
         const linhas = await cliente.query(SQL_PAPEL, [contexto.tenant_id, contactId]);
@@ -526,7 +537,11 @@ export class Chr {
         const aberto = podeSerTeste
           ? (await cliente.query(SQL_TESTE_ABERTO, [contexto.tenant_id, aberta.id, agora])).rows[0]?.["aberto"] === true
           : false;
-        return { conversa: aberta, persona: quem, emTeste: aberto };
+        const calado =
+          this.#paragem &&
+          quem === "cliente" &&
+          (await cliente.query(SQL_ASSISTENTE_PARADO, [contexto.tenant_id])).rows[0]?.["parado"] === true;
+        return { conversa: aberta, persona: quem, emTeste: aberto, parado: calado };
       },
     );
     const processa = processar.permitido || emTeste;
@@ -552,6 +567,9 @@ export class Chr {
       conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined
         ? await this.#modos({ tenantId: contexto.tenant_id, conversationId: conversa.id })
         : conversa.mode;
+    // KAM-534: o que é de uma encomenda já feita passa com o assistente parado, pelo caminho de sempre: o consentimento
+    // incluído. As encomendas pagas seguem até ao fim, e o dinheiro do cliente não se perde por a loja nos dever.
+    const parado = lojaParada && !(modo === MODO_POR_OMISSAO && (await this.#eDeUmaEncomendaJaFeita(evento, contexto, contactId)));
     // O modo com que a mensagem se entrega ao dono, quando não é o que fica (ver o «PARAR»).
     let modoDaEntrega: Modo | null = null;
     // O texto já gravado na `agent_messages` (6a), e a pergunta que o «Continuar» retoma (5A).
@@ -569,10 +587,13 @@ export class Chr {
     // Só com a matriz de estados a deixar processar: num tenant `pendente`,
     // `suspenso` ou `encerrado` (fora do teste do dono) o gate não grava prova nem muda modos, e a
     // mensagem segue para a recusa do estado como antes (achado 4 da revisão).
+    // KAM-534: com o assistente parado só o «PARAR» passa por aqui. O aviso e o «Continuar» prometiam uma resposta
+    // que não vinha.
     if (
       this.#consentimento !== undefined &&
       persona === "cliente" &&
       evento.kind === "message" &&
+      (!parado || (evento.texto != null && eParar(evento.texto))) &&
       (modo === MODO_POR_OMISSAO ||
         modo === "pausada" ||
         // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
@@ -654,6 +675,14 @@ export class Chr {
         contactId,
       });
     }
+
+    // ------------------------------------- 6. o assistente parado (KAM-534)
+    //
+    // A loja não pagou a mensalidade: o assistente não responde aos clientes e nada se lhes diz (decisão do fundador,
+    // 2026-12-27). É a única excepção à I1, e só a loja a desfaz. A conversa ficou aberta e a janela de 24 h conta desta
+    // mensagem; o texto não se guarda, porque ninguém o ia ler. O dono escreve ao assistente como antes, e o que já
+    // está com ele ou com um colega saiu acima.
+    if (parado) return this.#paradoPorFaltaDePagamento(evento, contexto, { conversationId: conversa.id, contactId });
 
     // ------------------------------------- 6a. o texto na fonte persistida
     //
@@ -852,6 +881,29 @@ export class Chr {
       motivo: null,
       ...resto,
     };
+  }
+
+  async #eDeUmaEncomendaJaFeita(evento: EventoDeEntrada, contexto: ChannelContext, contactId: string): Promise<boolean> {
+    if (contexto.vertical !== "vendedor") return false;
+    if (BOTOES_DE_UMA_ENCOMENDA_JA_FEITA.some((p) => evento.botao?.startsWith(p) === true)) return true;
+    return (
+      this.#comprovativos && this.#midia !== undefined && evento.kind === "message" && typeof evento.mediaId === "string" &&
+      (evento.waType === "image" || evento.waType === "document") &&
+      (await this.#temTransferenciaPorPagar(contexto.tenant_id, contactId))
+    );
+  }
+
+  #paradoPorFaltaDePagamento(
+    evento: EventoDeEntrada,
+    contexto: ChannelContext,
+    resto: { readonly conversationId: string; readonly contactId: string },
+  ): ResultadoDoChr {
+    this.#metricas.contar(METRICA_RESOLUCOES, "assistente_parado");
+    this.#registar?.({
+      outcome: "chr_assistente_parado",
+      ...(evento.waType === null ? {} : { wa_type: evento.waType }),
+    });
+    return { desfecho: "assistente_parado", contexto, decisao: null, saida: null, invocacao: null, motivo: null, ...resto };
   }
 
   #barradoPeloConsentimento(

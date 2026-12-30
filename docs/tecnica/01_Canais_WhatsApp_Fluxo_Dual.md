@@ -431,7 +431,7 @@ evento `channel.updated`). O CHR corre **antes** de qualquer acesso ao runtime e
 | `ativo` | Normal | Normal | |
 | `restrito` | Normal | Só respostas dentro da janela; sem templates *marketing* | Resposta a qualidade vermelha ou limite (§9) |
 | `desligado` | Nenhuma entrada chega (coexistência removida) | Nenhuma | Fluxo de reconexão (§10.5) |
-| `suspenso` | Registar | Mensagem estática («Loja temporariamente indisponível») uma vez por contacto/24 h | Decisão T&S ou falta de pagamento |
+| `suspenso` | Registar | Mensagem estática («Loja temporariamente indisponível») uma vez por contacto/24 h | Decisão T&S ou falta de pagamento à Meta. A falta da mensalidade cala o assistente e não manda mensagem nenhuma (KAM-534) |
 | `encerrado` | Registar e descartar | Nenhuma | Retenção segundo política (a confirmar por parecer) |
 
 Guardas do Fluxo B (ADR-011): o CHR **recusa** em produção do Piloto qualquer canal com `origem='plataforma'` ou `vertical='assistente'` (flag de ambiente `KAMBA_FASE=piloto`), e o AgentRegistry não regista o grafo

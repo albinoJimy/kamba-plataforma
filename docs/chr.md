@@ -156,6 +156,10 @@ O que é deste ticket é o que se **faz** com cada resposta:
 | `restrito` | sim | sim | normal — a restrição é de quem envia |
 | `ativo` | sim | sim | normal |
 
+**O assistente parado por falta da mensalidade** (KAM-534, com a `KAMBA_PARAGEM_DO_ASSISTENTE` ligada) não é um regime: a loja continua `ativo`.
+O CHR abre a conversa e pára antes do assistente, com o desfecho `assistente_parado`. **O cliente não recebe nada**, por decisão do fundador de 2026-12-27. Passa o que é de uma encomenda já feita: os botões `falta:` e `dia:`, e o ficheiro de quem tem uma transferência por pagar.
+O PARAR conta na mesma, e uma conversa que já estava com um colega ou com o dono segue. O texto dessa mensagem não se guarda.
+
 > **«Registar» aqui é a conversa, e não o registo de entrada.** A linha de
 > `inbound_events` deste evento **já existe** quando o CHR corre: foi escrita
 > pelo *worker* do KAM-013, antes de se saber de quem era o
@@ -313,7 +317,7 @@ política, e pela mesma razão.
 
 | Nome | Tipo | O que diz |
 |---|---|---|
-| `chr_resolve_total{desfecho}` | counter | O desfecho de cada evento. Cinco valores, lista fechada |
+| `chr_resolve_total{desfecho}` | counter | O desfecho de cada evento. Lista fechada |
 | `chr_unrouted_total{motivo}` | counter | As linhas de quarentena que o CHR escreve. Dois valores |
 | `chr_resolve_ms` | gauge | A duração da **última** resolução. Não é percentil |
 | `chr_cache_hit_ratio` | gauge | Acertos sobre resoluções, entre 0 e 1. `-1` quando ainda não houve nenhuma |
@@ -366,3 +370,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.4 | Dezembro 2026 | KAM-402: o PDF de quem tem uma transferência por pagar, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | KAM-441: um aviso da Meta que muda o canal esquece-o logo na *cache* da entrada (§9). | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | KAM-547: numa loja por activar, a conversa do teste do dono vai ao aviso e ao assistente (§4). | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | KAM-534: o assistente calado de uma loja que não pagou a mensalidade, atrás de flag desligada (§4). | Equipa KAMBÁ (redigido por agente) |

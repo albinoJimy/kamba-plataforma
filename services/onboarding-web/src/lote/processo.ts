@@ -240,6 +240,7 @@ import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./int
 import { SEM_DONO } from "./cofre.ts";
 import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
+import { MENSALIDADE } from "./mensalidade.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
 import { PARTICOES } from "./particoes.ts";
@@ -1515,6 +1516,8 @@ export function criarApp(
         APAGAMENTOS.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
+        // KAM-534
+        MENSALIDADE.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,

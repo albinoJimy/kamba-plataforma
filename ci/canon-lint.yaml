@@ -960,6 +960,54 @@ dominios_historicos:
       O upgrade da 0132 acrescenta avisos_por_dar; o downgrade repoe a lista da 0019, e e
       essa declaracao que esta entrada cobre. A descida recusa-se com numeros
       gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0062_regua_de_cobranca.py"
+    tabela: "billing_dunning_steps"
+    coluna: "passo"
+    ticket: "KAM-534"
+    data: "2026-12-30"
+    razao: >-
+      A 0062 (KAM-058) criou o dominio com tres passos. A 0208 (KAM-534)
+      acrescenta pedido e paragem, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome,
+      e o dicionario §3.72 declara-o (emenda 1.347). A declaracao da 0062 fica a
+      dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0062_regua_de_cobranca.py"
+    tabela: "billing_dunning_steps"
+    coluna: "resultado"
+    ticket: "KAM-534"
+    data: "2026-12-30"
+    razao: >-
+      A 0062 (KAM-058) criou o dominio com cinco resultados. A 0208 (KAM-534)
+      acrescenta parado, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome,
+      e o dicionario §3.72 declara-o (emenda 1.347). A declaracao da 0062 fica a
+      dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0208_mensalidade_da_loja.py"
+    tabela: "billing_dunning_steps"
+    coluna: "passo"
+    ticket: "KAM-534"
+    data: "2026-12-30"
+    razao: >-
+      O upgrade da 0208 acrescenta pedido e paragem; o downgrade repoe a lista da 0062, e e
+      essa declaracao que esta entrada cobre. A descida recusa-se com avisos de
+      lojas gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0208_mensalidade_da_loja.py"
+    tabela: "billing_dunning_steps"
+    coluna: "resultado"
+    ticket: "KAM-534"
+    data: "2026-12-30"
+    razao: >-
+      O upgrade da 0208 acrescenta parado; o downgrade repoe a lista da 0062, e e
+      essa declaracao que esta entrada cobre. A descida recusa-se com avisos de
+      lojas gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0208_mensalidade_da_loja.py"
+    tabela: "owner_notices"
+    coluna: "gatilho"
+    ticket: "KAM-534"
+    data: "2026-12-30"
+    razao: >-
+      O upgrade da 0208 acrescenta mensalidade; o downgrade repoe a lista da 0132, e e
+      essa declaracao que esta entrada cobre. A descida apaga da owner_notices os
+      avisos deste gatilho, que sao registo de envio; os passos e as parcelas e que
+      a fazem recusar. Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0014_qualidade_de_canal.py"
     tabela: "channel_quality_log"
     coluna: "evento"

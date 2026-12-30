@@ -154,6 +154,7 @@ import {
   cofreDosTokensDoWaba,
   isAmbiente,
 } from "@kamba/core-ts/secrets";
+import { paragemLigada } from "@kamba/core-ts/pagamentos";
 import { type StorageConfig, type StorageProvider, criarStorageS3, lerConfig } from "@kamba/core-ts/storage";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import { Hono } from "hono";
@@ -1439,6 +1440,8 @@ async function principal(): Promise<void> {
     imagemDoCliente,
     // KAM-402: o PDF e a nova tentativa, de quem tem uma transferencia por pagar.
     comprovativos,
+    // KAM-534: o assistente de uma loja que não pagou a mensalidade cala-se. Desligada por omissão.
+    paragem: paragemLigada(process.env),
     // KAM-395: o pin do cliente entra, cifrado, na morada que se esta a recolher.
     ...(process.env[BANDEIRA_DA_MORADA]?.trim() === "1"
       ? {

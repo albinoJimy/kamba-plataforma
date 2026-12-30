@@ -35,6 +35,7 @@ from tests.base import (
     VIOLACAO_DE_UNICIDADE,
     ConsultaDoTypeScript,
     alembic,
+    alembic_ok,
 )
 from tests_pagamentos.base import VALOR, ComLedger
 from tests_pagamentos.manual_base import ComConfirmacaoManual
@@ -48,7 +49,7 @@ EMITIR = ConsultaDoTypeScript("SQL_BILLING_EMITIR", MODULO)
 EMITIDO = ConsultaDoTypeScript("SQL_BILLING_CICLO_EMITIDO", MODULO)
 CONTEXTO = ConsultaDoTypeScript("SQL_BILLING_CONTEXTO", MODULO)
 SUBSCRICOES = ConsultaDoTypeScript("SQL_BILLING_SUBSCRICOES", MODULO)
-PRECARIO = ConsultaDoTypeScript("SQL_BILLING_PRECARIO", MODULO)
+CONTA = ConsultaDoTypeScript("SQL_BILLING_CONTA", MODULO)
 CONFIRMAR_OPS = ConsultaDoTypeScript("SQL_BILLING_CONFIRMAR_OPS", MODULO)
 MUDAR_PLANO = ConsultaDoTypeScript("SQL_MUDAR_PLANO", MODULO)
 SOMBRA_POR_MEDIR = ConsultaDoTypeScript("SQL_SOMBRA_POR_MEDIR", MODULO)
@@ -60,6 +61,12 @@ PRECO = 1_000_000
 INICIO = "2026-11-01"
 FIM = "2026-12-01"
 ACTOR_DE_PRECO = "ops-de-ensaio"
+
+
+def iban_de_ensaio() -> str:
+    """Um IBAN de Angola com os algarismos de controlo certos, inventado de cada vez."""
+    conta = f"{uuid.uuid4().int % 10**21:021d}"
+    return f"AO{98 - int(conta + '102400') % 97:02d}{conta}"
 
 
 class ComBilling(ComLedger):
@@ -100,16 +107,16 @@ class ComBilling(ComLedger):
         conta = str(uuid.uuid4())
         self.semente.execute(
             "INSERT INTO platform.payment_accounts "
-            "(id, beneficiary_kind, tenant_id, provider, estado, webhook_token) "
-            "VALUES (%s, 'plataforma_receita_propria', NULL, %s, 'ativo', %s)",
-            (conta, provider, uuid.uuid4().hex),
+            "(id, beneficiary_kind, tenant_id, provider, estado, webhook_token, banco, titular, iban) "
+            "VALUES (%s, 'plataforma_receita_propria', NULL, %s, 'ativo', %s, 'Banco de ensaio', 'KAMBA de ensaio', %s)",
+            (conta, provider, uuid.uuid4().hex, iban_de_ensaio()),
         )
         self._contas_da_kamba.append(conta)
         return conta
 
     def criar_subscricao(self, tenant: str, plano: str) -> str:
         self.semente.execute(
-            "INSERT INTO platform.subscriptions (tenant_id, plano) VALUES (%s, %s) "
+            "INSERT INTO platform.subscriptions (tenant_id, plano, cobrar_desde) VALUES (%s, %s, '2026-01-01') "
             "RETURNING id",
             (tenant, plano),
         )
@@ -122,6 +129,9 @@ class ComBilling(ComLedger):
         tenant — que e o que a limpeza do `ComLedger` ja faz por ele.
         """
         for tenant in self._tenants:
+            # Tambem as dos ciclos presos ao ledger: o `downgrade` da `0208` recusa-se com elas, e esta suite desce por ela.
+            for tabela in ("billing_dunning_steps", "billing_cycle_items", "subscription_items"):
+                self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
             for tabela in ("commission_accruals", "billing_ops_approvals"):
                 self.semente.execute(
                     f"DELETE FROM platform.{tabela} WHERE tenant_id = %s "
@@ -155,11 +165,18 @@ class ComBilling(ComLedger):
                 "  AND id NOT IN (SELECT account_id FROM platform.payment_charges)",
                 (conta,),
             )
+            # A que fica presa ao ledger larga o IBAN: a descida da `0143` recusa-se com ele.
+            self.largar_iban(conta)
+
+    def largar_iban(self, conta: str) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (conta,)
+        )
 
     # ------------------------------------------------------------- o job
 
     def abrir(self, cursor=None, tenant: str | None = None, subscricao: str | None = None,
-              valor: int = PRECO, inicio: str = INICIO, fim: str = FIM,
+              inicio: str = INICIO, fim: str = FIM,
               agora: datetime.datetime | None = None) -> str | None:
         """Uma volta do `abrirCiclos` para uma subscricao, pela ordem do TS."""
         cursor = self.pay if cursor is None else cursor
@@ -167,12 +184,13 @@ class ComBilling(ComLedger):
         subscricao = self.subscricao if subscricao is None else subscricao
         agora = agora or datetime.datetime.now(datetime.timezone.utc)
         cursor.execute(CONTEXTO.sql, CONTEXTO.args(tenant))
-        cursor.execute(ABRIR.sql, ABRIR.args(subscricao, tenant, inicio, fim, valor))
-        linha = cursor.fetchone()
-        if linha is None:
+        cursor.execute(ABRIR.sql, ABRIR.args(subscricao, tenant, inicio, fim, "Banco de ensaio"))
+        valor, ciclo = cursor.fetchone()
+        self.assertIsNotNone(valor, "o plano nao tem preco")
+        if ciclo is None:
             self.confirmar(cursor, tenant)
             return None
-        ciclo = str(linha[0])
+        ciclo = str(ciclo)
         cobranca = str(uuid.uuid4())
         cursor.execute(
             COBRANCA.sql,
@@ -317,17 +335,17 @@ class TestCriterio2Job(ComBilling):
         self.assertEqual(metodo, "manual")
         self.assertEqual(self.estado_do_ciclo(ciclo), "cobranca_emitida")
 
-    def test_o_billing_le_as_subscricoes_de_todos_e_o_precario(self) -> None:
+    def test_o_billing_le_as_subscricoes_de_todos_e_a_conta_com_iban(self) -> None:
         outro = self.criar_tenant()
         self.criar_subscricao(outro, self.plano)
         leitor = self.cursor_papel("pay", None)
         leitor.execute(SUBSCRICOES.sql)
         tenants = {str(linha[1]) for linha in leitor.fetchall()}
         self.assertTrue({self.tenant, outro} <= tenants)
-        leitor.execute(PRECARIO.sql, PRECARIO.args(self.plano))
-        linhas = leitor.fetchall()
-        self.assertEqual(len(linhas), 1)
-        self.assertEqual((int(linhas[0][2]), linhas[0][3]), (PRECO, "2026-01-01"))
+        leitor.execute(CONTA.sql)
+        conta, provider, pagar_para = leitor.fetchone()
+        self.assertEqual((str(conta), provider), (self.conta, "manual"))
+        self.assertRegex(pagar_para, r"^Banco de ensaio · KAMBA de ensaio · AO\d{23}$")
 
 
 class TestCriterio3BeneficiarioERls(ComBilling):
@@ -335,8 +353,8 @@ class TestCriterio3BeneficiarioERls(ComBilling):
         """O G-1 da `0027`, pela instrucao directa (a cadeia do *job* nem a escolhe)."""
         conta_pme = self.criar_conta(self.tenant)
         self.pay.execute(CONTEXTO.sql, CONTEXTO.args(self.tenant))
-        self.pay.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, PRECO))
-        ciclo = str(self.pay.fetchone()[0])
+        self.pay.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, "Banco de ensaio"))
+        ciclo = str(self.pay.fetchone()[1])
         self.assertErroSql(
             VIOLACAO_DE_CHECK, self.pay,
             "INSERT INTO platform.payment_charges (tenant_id, billing_cycle_id, account_id, "
@@ -355,8 +373,8 @@ class TestCriterio3BeneficiarioERls(ComBilling):
             (self.conta,),
         )
         self.pay.execute(CONTEXTO.sql, CONTEXTO.args(self.tenant))
-        self.pay.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, PRECO))
-        ciclo = str(self.pay.fetchone()[0])
+        self.pay.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, "Banco de ensaio"))
+        ciclo = str(self.pay.fetchone()[1])
         self.pay.execute(COBRANCA.sql, COBRANCA.args(
             str(uuid.uuid4()), self.tenant, ciclo, self.conta, "manual", None, PRECO,
             datetime.datetime.now(datetime.timezone.utc)))
@@ -458,9 +476,14 @@ class TestCriterio3BeneficiarioERls(ComBilling):
             self.tenant, str(encomenda), int(evento), int(valor), 0, 0))
         self.confirmar(self.pay, self.tenant)
         outro = self.criar_tenant()
-        for papel in ("app", "pay"):
+        # O `kamba_pay` le as aprovacoes de todas as lojas (KAM-534): e ele que
+        # conclui as que ja tem duas pessoas, e nao sabe de antemao de quem sao.
+        for papel, tabelas in (
+            ("app", ("commission_accruals", "billing_ops_approvals")),
+            ("pay", ("commission_accruals",)),
+        ):
             vizinho = self.cursor_papel(papel, outro)
-            for tabela in ("commission_accruals", "billing_ops_approvals"):
+            for tabela in tabelas:
                 vizinho.execute(
                     f"SELECT count(*) FROM platform.{tabela} WHERE tenant_id = %s",
                     (self.tenant,),
@@ -792,7 +815,7 @@ class TestCriterio6Preco(ComBilling):
             [tuple(linha) for linha in self.semente.fetchall()],
             [("staff", ACTOR_DE_PRECO, "price.update")],
         )
-        seguinte = self.abrir(valor=1_200_000, inicio="2026-12-01", fim="2027-01-01")
+        seguinte = self.abrir(inicio="2026-12-01", fim="2027-01-01")
         self.semente.execute(
             "SELECT valor_minor FROM platform.billing_cycles WHERE id = %s", (seguinte,)
         )
@@ -964,10 +987,32 @@ class TestCriterio8Plano(ComBilling):
             )
 
 
+class TestAsParcelasDoMes(ComBilling):
+    def test_as_parcelas_somam_o_valor_do_mes(self) -> None:
+        """KAM-534: uma parcela a mais num mes aberto recusa-se no fim da transaccao, tambem ao papel que abre os meses."""
+        ciclo = self.abrir()
+        self.semente.execute("SELECT sum(valor_minor) FROM platform.billing_cycle_items WHERE billing_cycle_id = %s", (ciclo,))
+        self.assertEqual(int(self.semente.fetchone()[0]), PRECO)
+        self.semente.execute(
+            "INSERT INTO platform.subscription_items (tenant_id, tipo, valor_minor, valido_de, motivo, criado_por) "
+            "VALUES (%s, 'acordo', 100, '2026-12-01', 'ensaio', 'ensaio-1') RETURNING id", (self.tenant,))
+        item = str(self.semente.fetchone()[0])
+        self.pay.execute(CONTEXTO.sql, CONTEXTO.args(self.tenant))
+        self.pay.execute(
+            "INSERT INTO platform.billing_cycle_items (tenant_id, billing_cycle_id, tipo, valor_minor, item_id) "
+            "VALUES (%s, %s, 'acordo', 100, %s)", (self.tenant, ciclo, item))
+        self.assertErroSql(VIOLACAO_DE_CHECK, self.pay, "SET CONSTRAINTS ALL IMMEDIATE")
+
+
 class TestReversivel(ComBilling):
     def test_o_downgrade_recusa_com_cobrancas_de_ciclo(self) -> None:
         """Nao exige estar na cabeca (licao do KAM-197): so mede a recusa."""
-        self.abrir()
+        ciclo = self.abrir()
+        # Sem as parcelas, que a `0208` tambem se recusa a apagar: mede-se a recusa da `0055`.
+        self.semente.execute("DELETE FROM platform.billing_cycle_items WHERE billing_cycle_id = %s", (ciclo,))
+        self.largar_iban(self.conta)  # nem a da `0143`
+        # Antes da limpeza, que ja conta com as tabelas da cabeca: os `addCleanup` sao LIFO.
+        self.addCleanup(alembic_ok, "upgrade", "head")
         revisao = next(
             (RAIZ / "db" / "migrations" / "versions").glob("*_billing_da_plataforma.py")
         )

@@ -140,6 +140,8 @@ export const JANELA_MS = 24 * 60 * 60 * 1_000;
  * `barrado_pelo_consentimento` a conversa está em `bot` e o `ConsentGate` do
  *                     KAM-022 não autorizou o AGR (aviso enviado, «Saber
  *                     mais», ou nenhum texto vigente). KAM-329
+ * `assistente_parado` a loja não pagou a mensalidade, e o cliente não recebe
+ *                     resposta do assistente (KAM-534)
  *
  * **Dois destes juntam mais de um caso, e as duas junções são deliberadas.**
  * `entregue_ao_dono` cobre um `echo` e uma mensagem numa conversa em modo
@@ -155,6 +157,7 @@ export const DESFECHOS = [
   "fluxo_b_recusado",
   "estado_recusou",
   "barrado_pelo_consentimento",
+  "assistente_parado",
 ] as const;
 export type Desfecho = (typeof DESFECHOS)[number];
 

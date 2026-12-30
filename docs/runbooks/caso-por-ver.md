@@ -59,7 +59,7 @@ dinheiro sem fechar a loja.
 
 `levantar-suspensao <id>`, **por quem não a decidiu**: a consola recusa-o à mesma pessoa. Com uma só chave de pagamentos activa ninguém a levanta.
 
-Em minutos o `onboarding-lote` aplica-a. A loja só volta a vender se nada mais a parar: uma mensalidade por pagar, uma restrição da Meta, outra suspensão nesta lista. **Uma loja que já
+Em minutos o `onboarding-lote` aplica-a. A loja só volta a vender se nada mais a parar: uma restrição da Meta, outra suspensão nesta lista. **Uma loja que já
 estava `restrito` quando a suspendeste não volta sozinha**: continua na lista, com a frase «a loja continua parada», e dá alerta ao fim de uma hora. Abre um ticket.
 
 O dono sabe por SMS que foi suspensa e que voltou, sem a razão. Sem fornecedor de SMS, ou com a entrega de documentos desligada (`KAMBA_DOCUMENTOS_DA_LOJA`), não sai nada: **diz-lho tu**.

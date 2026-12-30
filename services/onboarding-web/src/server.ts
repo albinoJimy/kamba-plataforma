@@ -122,6 +122,7 @@ import {
 } from "@kamba/core-ts/inscricao";
 import { instalar } from "@kamba/core-ts/logger";
 import { versaoDaGraph } from "@kamba/core-ts/onboarding";
+import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
 import { ArranqueAbortadoError, EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 import {
   criarStorageS3,
@@ -166,6 +167,7 @@ import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { LimitacaoNaBase } from "./painel/limitacao.ts";
+import { MensalidadeNaBase } from "./painel/mensalidade.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import type { OpcoesDoEmailDeEntrada } from "./painel/email_de_entrada.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
@@ -948,6 +950,8 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     avisosPorSms,
     emailDeEntrada: await montarEmailDeEntrada(),
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
+    // KAM-534: a mesma do `pay` e do lote. Só «ligada» a liga.
+    mensalidade: mensalidadeLigada(process.env) && poolDaInscricao !== null ? new MensalidadeNaBase(poolDaInscricao) : undefined,
     contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
     revogacoes,

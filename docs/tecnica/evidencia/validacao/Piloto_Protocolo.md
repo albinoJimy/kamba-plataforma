@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Validação — protocolo pré-registado da medição do Piloto concierge: coorte, definições, regras de estado, auditoria de catálogo, relatório semanal e congelamento dos dados |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Data | 2026-11-25 |
 | Classificação | Documento de Referência — Interno |
 | Ticket | KAM-109 (EPIC-10) |
@@ -120,6 +120,10 @@ O bloco dá **30–60 mil Kz** como hipótese de referência (`../../09_Topologi
 **mesmo valor a dividir por 100**, porque o `h6-export` multiplica por 100. O
 `medir` recusa um `h6_export.json` corrido com outra mensalidade.
 
+O fundador fixou **45 000 Kz por mês** como preço de teste do Piloto (2026-12-23, KAM-439), com o IVA dentro
+quando o houver (2026-12-27, KAM-534). O campo continua em branco até ele o preencher aqui: assinar o
+protocolo é dele. A H6 mede-se sobre este valor de base, e não sobre o que cada loja combinou a mais.
+
 ---
 
 ## 5. Definições operacionais
@@ -129,7 +133,7 @@ O bloco dá **30–60 mil Kz** como hipótese de referência (`../../09_Topologi
 | **Conversa** | Mensagens do mesmo contacto, no mesmo tenant, sem pausa maior do que 24 h, na linha do tempo das mensagens de saída. Conta no dia em que **começa** | `outbound_messages`, pela regra do `h6-export` (KAM-081); as conversas de teste em produção (`conversations.is_test`, KAM-202) ficam de fora | fixado pelo KAM-081 |
 | **Acção do dono** | Uma linha do `audit_log` com `actor_type = 'owner'` — painel e canal do dono | `audit_log` | *proposta* — conta por baixo (§11) |
 | **Activa** | **≥ 1 acção do dono em cada uma das duas semanas** da janela de 14 dias que acaba no dia avaliado, **e ≥ 5 conversas** nessa janela | as duas acima | *proposta* do bloco; a leitura «em cada semana» é deste protocolo |
-| **Pagante** (H1) | Um ciclo de mensalidade em `paga` com valor **igual** à mensalidade do §4, que **cubra tempo depois do dia 30** (o fim do período, exclusivo, depois do dia 30) e **pago até ao fecho da janela da conversão**, provado por `pagamento_confirmado` aceite **autenticado pelo facilitador** (`hmac` ou `consulta`) ou **confirmado por ops com dupla aprovação** (a conciliação do comprovativo bancário, `0055`). Um ciclo a outro preço não conta. O critério é o período coberto, e não o início do ciclo, porque os ciclos **não** abrem na activação: abrem no `periodo_dia` da subscrição (1 a 28, `0055`) | `billing_cycles` (período), `payment_events` (via e `recebido_at`) | *proposta* |
+| **Pagante** (H1) | Um ciclo de mensalidade em `paga` com valor **igual ou maior** do que a mensalidade do §4 (*proposta* do KAM-534: um acordo soma-se à base, e nenhuma loja paga menos), que **cubra tempo depois do dia 30** (o fim do período, exclusivo, depois do dia 30) e **pago até ao fecho da janela da conversão**, provado por `pagamento_confirmado` aceite **autenticado pelo facilitador** (`hmac` ou `consulta`) ou **confirmado por ops com dupla aprovação** (a conciliação do comprovativo bancário, `0055`). Um ciclo abaixo dela não conta, e o relatório diz à parte quem pagou acima. O critério é o período coberto, e não o início do ciclo, porque os ciclos **não** abrem na activação: abrem no `periodo_dia` da subscrição (1 a 28, `0055`) | `billing_cycles` (período), `payment_events` (via e `recebido_at`) | *proposta* |
 | **Janela da conversão** | Do dia 30 ao dia 30 + **41** — um período mensal (31 dias), porque o primeiro ciclo depois do dia 30 pode abrir até um mês depois, mais os **10 dias** da régua de cobrança (KAM-058). Com a janela aberta, uma PME sem pagamento é **pendente**; fechada, **não pagante**, e um pagamento que chegue depois **não conta** — é isso que torna final uma `refutada` | — | *proposta* |
 | **Catálogo correcto** (H8) | **≥ 90%** dos itens da amostra certos; item certo se o **preço e** a disponibilidade coincidem com a verdade apurada com o dono ou em visita | folha de auditoria (§8) | *proposta* do bloco |
 | **Disponível no sistema** | Oferta `publicado` e com stock (`stock_quantidade − stock_reservada > 0`) ou sem quantidade declarada | `offer_terms` | *proposta* |
@@ -319,3 +323,4 @@ incidente é uma linha da categoria `incidente`.
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | 2026-11-25 | Emissão inicial, preparação do KAM-109 (lote 24), **por assinar**. Coorte, dia 0, substituição e paragem; cinco pré-condições; definições operacionais com fonte no sistema e estado; a regra de estado de H1, H6, H8 e H9; a tabela das dezoito constantes cruzada por ensaio com `tools/piloto/regras.py`; a auditoria de H8 com sorteio por `sha256` reprodutível sem o nosso código; o relatório semanal de modelo fixo com guarda de dados pessoais; a exportação congelada e os nomes de ficheiro que o KAM-110 consome; o registo de horas sem notas. **Em branco, por serem do fundador:** o preço real, o dia 1 do Piloto, a semente de H8 e as assinaturas. Cinco limites devolvidos com credor. | Coordenação do lote 24 |
+| 1.1 | 2026-12-30 | **KAM-534**, *proposta*, antes de haver resultados: um pagante é quem pagou o preço do §4 **ou mais** (§5), porque a loja pode ter um acordo por cima da base. O alvo de 5 em 10 não muda, e o relatório diz à parte quem pagou acima. O §4 cita o preço que o fundador fixou, e o campo continua por preencher. | Equipa KAMBÁ (redigido por agente) |

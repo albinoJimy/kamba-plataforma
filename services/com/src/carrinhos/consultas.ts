@@ -105,6 +105,8 @@ export const SQL_POR_LEMBRAR = `
          EXISTS (SELECT 1 FROM platform.consent_actual a
                   WHERE a.tenant_id = c.tenant_id AND a.contact_id = c.contact_id
                     AND a.purpose = 'marketing' AND NOT a.accepted) AS parou,
+         EXISTS (SELECT 1 FROM platform.subscriptions b
+                  WHERE b.tenant_id = c.tenant_id AND b.assistente_parado_em IS NOT NULL) AS parado,
          EXISTS (SELECT 1
                    FROM jsonb_array_elements(c.linhas) AS l(linha)
                    JOIN platform.offer_terms o

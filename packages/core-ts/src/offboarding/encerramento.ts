@@ -166,7 +166,7 @@ export const SQL_TRANSITAR = `
   SELECT platform.transition_tenant($1::uuid, 'encerrado', $2, $3) AS mudou
 `;
 
-/** O evento, na transacção da transição. A forma do `SQL_REGUA_EMITIR`. */
+/** O evento, na transacção da transição. */
 export const SQL_EMITIR = `
   SELECT platform.evt_emitir($1, $2::smallint, $3::uuid, $4, $5, $6::jsonb) AS event_id
 `;

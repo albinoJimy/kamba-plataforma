@@ -31,7 +31,7 @@ import {
 /** A base em que estes testes aceitam correr. O mesmo trinco de `db/tests/base.py`. */
 export const BASE_DESCARTAVEL = "kamba_gate8";
 
-export type Papel = "admin" | "identity" | "app" | "batch" | "resolver";
+export type Papel = "admin" | "identity" | "app" | "batch" | "resolver" | "pay" | "breakglass";
 
 const VARIAVEL_DA_SENHA: Record<Papel, string> = {
   admin: "POSTGRES_PASSWORD",
@@ -41,6 +41,9 @@ const VARIAVEL_DA_SENHA: Record<Papel, string> = {
   // KAM-014: o papel do CHR. E o unico que responde
   // `phone_number_id -> tenant` antes de haver contexto.
   resolver: "KAMBA_SECRET_DB_RESOLVER_PASSWORD",
+  // KAM-534: quem abre os meses, e a consola de quem os aprova.
+  pay: "KAMBA_SECRET_DB_PAY_PASSWORD",
+  breakglass: "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD",
 };
 
 const UTILIZADOR: Record<Exclude<Papel, "admin">, string> = {
@@ -48,6 +51,8 @@ const UTILIZADOR: Record<Exclude<Papel, "admin">, string> = {
   app: "kamba_app",
   batch: "kamba_batch",
   resolver: "kamba_resolver",
+  pay: "kamba_pay",
+  breakglass: "kamba_breakglass",
 };
 
 function exigir(nome: string): string {
@@ -269,6 +274,8 @@ export async function apagarTenant(admin: pg.Client, tenant: string): Promise<vo
   await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1", [tenant]);
   // KAM-475: os avisos guardados apontam para o contacto e a conversa.
   await admin.query("DELETE FROM platform.held_notices WHERE tenant_id = $1", [tenant]);
+  // KAM-534: a régua dá uma assinatura a cada loja activa da base, e às dos outros ensaios também.
+  await admin.query("DELETE FROM platform.subscriptions WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.media_assets WHERE tenant_id = $1", [
     tenant,
   ]);

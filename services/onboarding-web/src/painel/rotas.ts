@@ -35,6 +35,7 @@
  *                                   404 com a flag desligada — ver `./dia.ts`
  *     GET   /painel/indicadores     os indicadores de vendas de 7 e 30 dias (KAM-412); 404 com a
  *                                   flag desligada — ver `./indicadores.ts`
+ *     GET   /painel/mensalidade     o que a loja paga à KAMBÁ (KAM-534); 404 com a flag desligada — ver `./mensalidade.ts`
  *           /painel/gestao          as reservas activas, as vendas perdidas e os carrinhos parados
  *                                   (KAM-411); 404 com a flag desligada — ver `./gestao.ts`
  *     GET   /painel/encomendas/:id/correccao  corrigir uma encomenda (KAM-411)
@@ -69,6 +70,7 @@ import { rotasDoDia } from "./dia.ts";
 import { rotasDaGestao } from "./gestao.ts";
 import { rotasDaImportacao } from "./importacao.ts";
 import { rotasDosIndicadores } from "./indicadores.ts";
+import { rotasDaMensalidade } from "./mensalidade.ts";
 import type { RotaDoPainel } from "./metricas.ts";
 import { rotasDoPagamento } from "./pagamento.ts";
 import { rotasDosPontos } from "./pontos.ts";
@@ -120,6 +122,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoEmailDeEntrada(app, contexto);
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
+  rotasDaMensalidade(app, contexto);
   rotasDaGestao(app, contexto);
   rotasDaCorreccao(app, contexto);
   rotasDoPagamento(app, contexto);

@@ -100,6 +100,12 @@ export const NOMES_DE_MODELO = [
   "avisos_no_painel",
   "numero_parado",
   "numero_do_dono_a_mudar",
+  "mensalidade_pedido",
+  "mensalidade_lembrete",
+  "mensalidade_aviso",
+  "mensalidade_aviso_sem_telemovel",
+  "mensalidade_paragem",
+  "mensalidade_valor",
 ] as const;
 
 export type NomeDeModelo = (typeof NOMES_DE_MODELO)[number];
@@ -119,7 +125,7 @@ export const CARACTERES_POR_SEGMENTO = 160;
  * `motivo` e `causa` recebem o **código** de um motivo público da fila de
  * revisão e rendem o texto fixo dele — o inteiro, ou só a primeira frase.
  */
-export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa", "por_ver"] as const;
+export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa", "por_ver", "valor_minor", "data"] as const;
 
 export type Parametro = (typeof PARAMETROS)[number];
 
@@ -145,6 +151,19 @@ export interface Parametros {
   readonly motivo?: MotivoPublico;
   readonly causa?: MotivoPublico;
   readonly por_ver?: PorVer;
+  /** O valor da mensalidade, em cêntimos (KAM-534): é o que a KAMBÁ cobra à loja, e não de nenhum cliente. */
+  readonly valor_minor?: bigint;
+  /** Uma data `AAAA-MM-DD`. O texto leva só o dia e o mês. */
+  readonly data?: string;
+}
+
+/** Acima disto recusa-se: é um zero a mais, e o texto deixava de caber. */
+export const VALOR_MAXIMO_MINOR = 999_999_999n;
+
+function kwanzas(minor: bigint): string {
+  const inteiros = (minor / 100n).toString().replace(/\B(?=(\d{3})+$)/g, " ");
+  const centimos = minor % 100n;
+  return `${inteiros}${centimos === 0n ? "" : `,${centimos.toString().padStart(2, "0")}`} Kz`;
 }
 
 /** Quantos pedidos e pagamentos esperam pelo dono (KAM-483). Só números: nunca de quem, nem o quê. */
@@ -365,6 +384,45 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Pode mudar daqui a 3 dias. Se nao foi voce, cancele no painel ou fale com a KAMBA.",
     parametros: [],
   },
+  // A mensalidade da loja (KAM-534). *Proposta*, por aprovar antes de ligar em produção. Sem conta nem ligação: quem paga
+  // vê para onde transfere na página dele, e um SMS com um IBAN era o que um burlão mandava.
+  mensalidade_pedido: {
+    nome: "mensalidade_pedido",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a mensalidade da sua loja, {valor_minor}, ja se pode pagar. Tem ate {data}. Veja como no painel da loja, em Mensalidade.",
+    parametros: ["valor_minor", "data"],
+  },
+  mensalidade_lembrete: {
+    nome: "mensalidade_lembrete",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: ainda nao recebemos a mensalidade da sua loja, {valor_minor}. Pague ate {data}. Veja como no painel da loja, em Mensalidade.",
+    parametros: ["valor_minor", "data"],
+  },
+  mensalidade_aviso: {
+    nome: "mensalidade_aviso",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: sem a mensalidade de {valor_minor}, o assistente da loja deixa de responder a {data}. Veja como pagar no painel, em Mensalidade.",
+    parametros: ["valor_minor", "data"],
+  },
+  // O número só vive na plataforma: parado o assistente, ninguém atende por telemóvel.
+  mensalidade_aviso_sem_telemovel: {
+    nome: "mensalidade_aviso_sem_telemovel",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: sem a mensalidade de {valor_minor}, a partir de {data} ninguem responde no WhatsApp da loja. Veja no painel, em Mensalidade.",
+    parametros: ["valor_minor", "data"],
+  },
+  mensalidade_paragem: {
+    nome: "mensalidade_paragem",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: o assistente da loja parou por falta da mensalidade de {valor_minor}. Volta quando confirmarmos o pagamento. Veja no painel.",
+    parametros: ["valor_minor"],
+  },
+  mensalidade_valor: {
+    nome: "mensalidade_valor",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a partir de {data}, a mensalidade da sua loja e de {valor_minor}. Veja o que inclui no painel da loja, em Mensalidade.",
+    parametros: ["data", "valor_minor"],
+  },
 };
 
 /** Levantado quando o nome do modelo não está no registo. */
@@ -458,6 +516,16 @@ function valorDe(parametro: Parametro, valor: unknown): string {
       }
       return porVer({ pedidos, pagamentos });
     }
+    case "valor_minor":
+      if (typeof valor !== "bigint" || valor <= 0n || valor > VALOR_MAXIMO_MINOR) {
+        throw new ParametroInvalidoError("valor_minor", "nao e um valor de mensalidade");
+      }
+      return kwanzas(valor);
+    case "data":
+      if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+        throw new ParametroInvalidoError("data", "nao e uma data AAAA-MM-DD");
+      }
+      return `${valor.slice(8, 10)}/${valor.slice(5, 7)}`;
     case "motivo":
     case "causa":
       if (typeof valor !== "string" || !(MOTIVOS_PUBLICOS as readonly string[]).includes(valor)) {
@@ -530,6 +598,8 @@ export function comprimentoNoPiorCaso(nome: string): number {
     motivo: maisLongo(TEXTO_DO_MOTIVO_PUBLICO),
     causa: maisLongo(CAUSA_DO_MOTIVO_PUBLICO),
     por_ver: porVer({ pedidos: POR_VER_MAXIMO + 1, pagamentos: POR_VER_MAXIMO + 1 }),
+    valor_minor: kwanzas(VALOR_MAXIMO_MINOR),
+    data: "31/12",
   };
   return modelo.corpo.replace(MARCADOR, (inteiro, marcador: string) => {
     const valor = (piores as Readonly<Record<string, string | undefined>>)[marcador];
