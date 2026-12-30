@@ -120,7 +120,7 @@ class No:
                   "no_pod": self.no_pod, "SO_CONTAR": "conta", "NODE_DA_PURGA": "", "RUBY_DA_PURGA": "",
                   "emitir": self.emitir, "re": re}
         exec(jornada.A_REPOR + purga_das_conversas.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
-        espaco.update(envelhecer=lambda *_: None, linhas_de=self.linhas_de, no_purge_log=self.no_purge_log)
+        espaco.update(envelhecer=lambda *_: None, linhas_de=self.linhas_de, no_purge_log=self.no_purge_log, com_as_de_outra_vez=dict)
         try:
             espaco["medir_a_purga"]()
         except Falhou:
