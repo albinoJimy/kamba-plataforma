@@ -58,7 +58,7 @@ type Estado = {
     string,
     { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null; cobravel_desde: string; prazo_reserva_min?: number | null }
   >;
-  contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
+  contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string; com_instrucoes?: boolean }[];
   tectos: Map<string, bigint | null>;
   /** O `manual_max_minor` que a `ten_tecto` devolve, por tenant (KAM-318). */
   tectosManuais: Map<string, bigint | null>;
@@ -122,7 +122,8 @@ export class BaseFalsa {
         return o === undefined || o.tenant_id !== tenant ? [] : [{ id: v[0], ...o, estado: o.estado ?? "criada", currency: "AOA" }];
       }
       case "SQL_CONTA_DA_LOJA":
-        return e.contas.filter((c) => c.tenant_id === v[0] && c.provider === v[1] && (v[2] as string[]).includes(c.estado));
+        return e.contas
+          .filter((c) => c.tenant_id === v[0] && c.provider === v[1] && (v[2] as string[]).includes(c.estado));
       case "SQL_CONTAS_DO_FACILITADOR":
         return e.contas.filter((c) => c.tenant_id === v[0] && c.provider === v[1]);
       case "SQL_TECTO_DA_LOJA":

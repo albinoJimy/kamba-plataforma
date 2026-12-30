@@ -14,6 +14,7 @@ import random
 import unittest
 from collections import Counter
 from collections.abc import Mapping
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -26,10 +27,11 @@ from kamba_agr.moradas_de_entrega import MoradasPeloCom
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.tls.erros import ToolResult
 from kamba_agr.verticais.vendedor import pagamento
-from kamba_agr.verticais.vendedor.apoio import TOOLS_DO_VENDEDOR
+from kamba_agr.verticais.vendedor.apoio import TOOLS_DO_VENDEDOR, TTL_DO_CARRINHO_S
 from kamba_agr.verticais.vendedor.classificador import INTENCOES_DO_MODELO, interpretar
 from kamba_agr.verticais.vendedor.entrega import separar_a_morada
 from kamba_agr.verticais.vendedor.identificacao import separar
+from kamba_agr.verticais.vendedor.ponto_da_compra import COM_CARRINHO, ponto_da_compra
 from test_dados_do_cliente import ComDosDados, _ClienteDaConversa, pelo_turno
 from test_entrega_ao_domicilio import ComDasEntregas
 from test_menu_de_entrada import ComMenu, aberta
@@ -160,6 +162,12 @@ class Geradas(ComMenu, ComRevisao):
             morada=separar_a_morada,
         )  # fmt: skip
 
+    def deps(self) -> Any:
+        """So o que o `ponto_da_compra` le das portas da conversa."""
+        return SimpleNamespace(
+            relogio=self.conversa.relogio, ttl_do_carrinho_s=TTL_DO_CARRINHO_S, entrega=True, variantes=True
+        )
+
     def carrinho(self, final: Mapping[str, Any]) -> dict[str, int]:
         """As linhas do carrinho a que ainda se pode juntar."""
         c = final.get("cart") or {}
@@ -216,6 +224,7 @@ class Geradas(ComMenu, ComRevisao):
 
             self.assertTrue(novas or passou, f"calado. {onde}")
             self.assertEqual(final.get("stage") == "awaiting_confirm", bool(depois), f"o ponto e o carrinho. {onde}")
+            self.assertEqual(ponto_da_compra(self.deps(), final) in COM_CARRINHO, bool(depois), f"o ponto da compra. {onde}")
             if self.com.registados != pedidos:
                 self.assertTrue(botao.startswith(REGISTAM), f"registou sem o toque. {onde}")
                 self.assertEqual(len(self.com.registados), len(pedidos) + 1, onde)

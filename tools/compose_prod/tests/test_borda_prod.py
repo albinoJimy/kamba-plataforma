@@ -53,11 +53,11 @@ def _servicos() -> dict:
 
 
 def _de_staging() -> list:
-    """A borda de *staging* sem o que so la existe: o `pay`, a privacidade (KAM-310) e as
-    rotas da UI do agente do Chatwoot (KAM-333), e a pagina que liga o numero (KAM-557)."""
+    """A borda de *staging* sem o que so la existe: o `pay`, a privacidade (KAM-310)
+    e a pagina que liga o numero (KAM-557)."""
     return [
         r for r in borda.regras(STAGING)
-        if r[2] not in ("pay", "privacidade") and r not in borda.SO_EM_STAGING_DO_CHATWOOT
+        if r[2] not in ("pay", "privacidade")
         and not (r[2] == "onboarding-web" and r[1] in borda.DO_GUIA)
     ]
 
@@ -128,15 +128,41 @@ class TestRegisto(unittest.TestCase):
                     borda.regras(mutada)
 
 
+def _sem_a_da_borda(texto: str) -> list[borda.Regra]:
+    """As regras pela ordem delas, sem a pagina que a propria borda serve (KAM-593)."""
+    return [r for r in borda.regras(texto) if r != borda.DA_BORDA]
+
+
 class TestRotas(unittest.TestCase):
     """A borda de `prod` chega ao que os servicos servem, e so a isso."""
 
     def test_e_a_de_staging_sem_o_pay_e_sem_a_privacidade(self):
-        # KAM-310: a pagina da politica de privacidade de *staging* tambem so existe la.
-        self.assertEqual(borda.regras(PROD), _de_staging())
+        # KAM-310: a pagina de *staging* so existe la. KAM-593: a de `prod` serve-a a propria borda.
+        self.assertIn(borda.DA_BORDA, borda.regras(PROD))
+        self.assertEqual(_sem_a_da_borda(PROD), _de_staging())
 
     def test_a_borda_encaminha_o_que_os_servicos_servem(self):
         self.assertEqual(_desacordos(PROD), [])
+
+    def test_o_painel_do_atendimento_abre_e_a_administracao_nao(self):
+        # KAM-590: o que a pagina pede chega ao Chatwoot; a consola, a API de plataforma e o resto nao.
+        for nome, texto in (("prod", PROD), ("staging", STAGING)):
+            with self.subTest(nome):
+                self.assertEqual([r for r in borda.regras(texto) if r[2] == "chatwoot"], borda.DO_CHATWOOT)
+                self.assertEqual([c for c in borda.DO_CHATWOOT_FORA if borda.destinos(borda.regras(texto), c)], [])
+
+    def test_canario_o_forwarded_de_quem_pede(self):
+        # Sem isto, quem inventasse o cabecalho nunca chegava ao limite de entradas falhadas.
+        aberta = PROD.replace("\t\t\t\theader_up -Forwarded\n", "")
+        self.assertNotEqual(aberta, PROD)
+        with self.assertRaises(borda.BordaInesperada):
+            borda.regras(aberta)
+
+    def test_canario_a_consola_do_chatwoot_na_borda(self):
+        aberta = PROD.replace("path /app/* /auth/*", "path /app/* /super_admin/* /auth/*")
+        self.assertNotEqual(aberta, PROD)
+        self.assertEqual(borda.destinos(borda.regras(aberta), "/super_admin/sign_in"), ["chatwoot"])
+        self.assertEqual(_desacordos(aberta), ["/super_admin/*: a borda encaminha o que ninguem serve"])
 
     def test_as_portas_sao_as_do_compose(self):
         for servico in DE_PROD:
@@ -145,7 +171,7 @@ class TestRotas(unittest.TestCase):
     def test_cada_servico_de_prod_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(PROD)}
         # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "seaweedfs"})
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "seaweedfs", "borda"})
         self.assertLessEqual(
             set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA) | set(borda.SO_SEM_ROTA_EM_PROD)
         )
@@ -185,8 +211,8 @@ class TestRotas(unittest.TestCase):
         )
         self.assertNotEqual(com_pay, PROD)
         de_staging = _de_staging()
-        self.assertEqual(borda.regras(PROD), de_staging)
-        self.assertNotEqual(borda.regras(com_pay), de_staging)
+        self.assertEqual(_sem_a_da_borda(PROD), de_staging)
+        self.assertNotEqual(_sem_a_da_borda(com_pay), de_staging)
 
     def test_canario_a_privacidade_em_prod(self):
         # KAM-310: a pagina da politica de *staging* na borda de `prod` avermelha.
@@ -195,9 +221,25 @@ class TestRotas(unittest.TestCase):
             "\t\thandle /privacidade {\n\t\t\treverse_proxy privacidade:8080\n\t\t}\n\n\t\t# O painel de atendimento",
         )
         self.assertNotEqual(com_privacidade, PROD)
-        de_staging = _de_staging()
-        self.assertNotEqual(borda.regras(com_privacidade), de_staging)
+        self.assertNotEqual(_sem_a_da_borda(com_privacidade), _de_staging())
         self.assertIn("privacidade", {s for _, _, s in borda.regras(com_privacidade)})
+
+    def test_a_politica_de_prod_so_pelo_caminho_exacto_e_de_um_ficheiro_so(self):
+        """KAM-593: outra forma da rota, ou um ficheiro a mais ao alcance dela, levanta."""
+        self.assertEqual(borda.destinos(borda.regras(PROD), "/privacidade"), ["borda"])
+        for caminho in ("/privacidade/", "/privacidade.html", "/privacidade/LEIA-ME.md", "/onboarding/privacidade"):
+            with self.subTest(caminho):
+                self.assertEqual(borda.destinos(borda.regras(PROD), caminho), [])
+        for nome, velho, novo in (
+            ("um prefixo", "handle /privacidade {", "handle /privacidade* {"),
+            ("a pasta toda", "\t\t\trewrite * /privacidade.html\n", ""),
+            ("outra pasta", "root * /srv/publico", "root * /"),
+            ("a listar", "\t\t\tfile_server\n", "\t\t\tfile_server browse\n"),
+        ):
+            with self.subTest(nome):
+                self.assertEqual(PROD.count(velho), 1)
+                with self.assertRaises(borda.BordaInesperada):
+                    borda.regras(PROD.replace(velho, novo))
 
 
 if __name__ == "__main__":

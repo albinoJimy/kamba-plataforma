@@ -602,6 +602,16 @@ mesmo número estaria a implementá-lo por acidente.
   pedido do Vendedor pago à mão emite o segundo, e é a vertical **Serviços** que
   o consome (KAM-108).
 
+### O ponto da compra calcula-se, e uma tabela diz o que cada ponto aceita (KAM-589)
+
+`ponto_da_compra.py` devolve um de treze pontos. Com um carrinho vivo, é a primeira coisa que falta: `modalidade`, `zona`, `bairro`, `morada`, `ponto_de_levantamento`, `nome`, `contacto`, `outros_dados`, ou `por_confirmar` se já não falta nada. Sem carrinho, é o artigo que se está a escolher (`variante`, `quantidade`), `por_pagar` ou `sem_carrinho`.
+
+- **Nunca se guarda.** Calcula-se em cada leitura, e por isso não pode ficar atrás do carrinho.
+- **O carrinho vale mais do que o `stage`.** Depois de um colega fechar a conversa, o `stage` fica `done` com o carrinho ainda aberto, e o ponto é o do carrinho: «deixa estar» pergunta antes de o esvaziar.
+- **`por_pagar` quer dizer que a conversa registou um pedido**, e não que falta pagá-lo: isso pergunta-se à cobrança (KAM-383).
+- **O passo do KAM-416 fica para os relatórios.** Nenhum nó o lê.
+- **A tabela é o `test_tabela_da_compra.py`**: treze pontos por dezassete frases, sobre o grafo inteiro. Quem muda o que uma frase faz corrige a casa dela no mesmo PR, e uma casa por decidir faz falhar o ensaio.
+
 ### O que este ticket não liga
 
 O `grafos=` do `ExecutorDeTurnos`, que ficou para quem tivesse um grafo. **Ligou-o
@@ -2038,7 +2048,7 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **«Não quero esta cor» e «deixa estar» perguntam «Quer esvaziar o carrinho?»**. Num lote com uma compra a seguir, trocam o artigo se for o único.
 - **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra.
 - **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
-- **As três situações** (`sem_carrinho`, `por_confirmar`, `por_pagar`) lêem-se do carrinho e do `stage`, e não do passo do KAM-416, que uma pesquisa muda com o carrinho aberto. São provisórias, até haver o ponto da compra calculado pelo que falta no carrinho.
+- **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
 - **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
@@ -3239,3 +3249,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |
 | 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |
 | 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |
+| 1.101 | 2026-12-29 | KAM-589 | §7-F: o ponto da compra calcula-se pelo que falta ao carrinho, e uma tabela em forma de ensaio diz o que cada ponto aceita |

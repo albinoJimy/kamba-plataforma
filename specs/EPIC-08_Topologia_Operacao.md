@@ -133,6 +133,11 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-578](tickets/KAM-578.md) | Um alerta grave que falha e volta durante uma instalação não gasta SMS | fix | S | P2 | KAM-527 |
 | [KAM-581](tickets/KAM-581.md) | A porta da Internet só lê o certificado dela, e não os segredos da pilha | fix | M | P1 | KAM-574 |
 | [KAM-582](tickets/KAM-582.md) | Alguém é avisado quando os meses seguintes da base ficam por criar | feature | S | P2 | KAM-574 |
+| [KAM-590](tickets/KAM-590.md) | Quem atende clientes entra no painel do atendimento em produção | fix | M | P0 | KAM-574 |
+| [KAM-591](tickets/KAM-591.md) | O antivírus e o conversor dos documentos existem em produção, desligados | feature | M | P1 | KAM-574, ext:KAM-105 |
+| [KAM-592](tickets/KAM-592.md) | Os três processos que só o ambiente de teste tem existem em produção, desligados | feature | M | P0 | KAM-574 |
+| [KAM-593](tickets/KAM-593.md) | Produção tem uma página pública da política de privacidade | feature | S | P0 | KAM-077, ext:KAM-104 |
+| [KAM-594](tickets/KAM-594.md) | A primeira loja abre por uma lista única do que se liga, por que ordem e com que condição | feature | M | P0 | KAM-574 |
 
 ---
 
@@ -368,7 +373,7 @@ estão em [`../docs/evidencia/KAM-076.md`](../docs/evidencia/KAM-076.md).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-075, ext:KAM-105 |
-| Bloqueia | KAM-188, KAM-261, KAM-574 |
+| Bloqueia | KAM-188, KAM-261, KAM-574, KAM-593 |
 | Responsável sugerido | Plataforma/SRE (com Responsável de Segurança) |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.2, §5), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.3, §13 N1/N2, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, §7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), ADR-008, D1, D12 |
 

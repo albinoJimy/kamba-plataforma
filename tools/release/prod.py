@@ -5,6 +5,8 @@
     python -m release --root .. prod repor --kubeconfig F --contexto C
     python -m release --root .. prod estado --kubeconfig F --contexto C
 
+O `atendimento`, o `dar-acesso`, o `tirar-acesso` e o `acessos` estao no `atendimento.py` (KAM-590).
+
 Corre na maquina de quem opera. Antes dele, uma vez por instalacao e sempre que um valor muda, corre o
 `k3s_staging valores-de-prod`. **Nada disto liga nada**: o que esta desligado no compose de `prod` fica desligado.
 
@@ -51,10 +53,11 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+import pagina_publica
 from k3s_staging import aplicar, gerar, valores
 from k3s_staging.ambiente import PROD
 
-from . import imagem, migracoes, puxar, staging, tag, tranca
+from . import atendimento, imagem, migracoes, puxar, staging, tag, tranca
 
 #: Quem assina: o *workflow* de release de `main`, como o `infra/k3s/release/puxar.yaml` o diz.
 IDENTIDADE = "https://github.com/albinoJimy/kamba-plataforma/.github/workflows/release.yaml@refs/heads/main"
@@ -302,6 +305,14 @@ def por_dentro(raiz: Path, opcoes: argparse.Namespace) -> int:
             com_base=not opcoes.repor,
         )
 
+    # KAM-593: diz o que a politica responde. Repor nunca pára por causa dela.
+    try:
+        politica, defeitos = pagina_publica.conferir(raiz)
+    except pagina_publica.NaoSeLeu as erro:
+        politica, defeitos = f"/privacidade: nao se conseguiu ler ({erro})", ["o texto da politica nao se le"]
+    print("; ".join([politica, *defeitos]))
+    if defeitos and not opcoes.repor:
+        raise Recusado(f"a pagina da politica nao e a do texto aprovado: {defeitos[0]}")
     if opcoes.repor:
         registo: list[str] = []
         ok = correr(raiz, opcoes, ClusterDeReposicao) == 0
@@ -579,13 +590,18 @@ def estado(cluster: aplicar.Cluster) -> int:
 
 
 def argumentos(analisador: argparse.ArgumentParser) -> None:
-    accoes = analisador.add_subparsers(dest="accao", required=True, metavar="{instalar,repor,estado}")
+    accoes = analisador.add_subparsers(dest="accao", required=True, metavar="{instalar,repor,estado,atendimento,dar-acesso,tirar-acesso,acessos}")
     for nome, ajuda in (("instalar", "instala uma release assinada"), ("repor", "volta a versao anterior"),
-                        ("estado", "o que la esta"), ("por-dentro", None)):
+                        ("estado", "o que la esta"), ("por-dentro", None),
+                        ("atendimento", "prepara o Chatwoot de uma producao nova, uma vez"),
+                        ("dar-acesso", "da a uma pessoa o atendimento de uma loja"),
+                        ("tirar-acesso", "tira-lho"), ("acessos", "quem atende uma loja")):
         a = accoes.add_parser(nome, **({"help": ajuda} if ajuda else {}))
         a.add_argument("--kubeconfig", type=Path, required=True)
         a.add_argument("--contexto", required=True)
-        if nome != "estado":
+        if nome in atendimento.ACCOES:
+            atendimento.argumentos(a, nome)
+        if nome in ("instalar", "repor", "por-dentro"):
             a.add_argument("--sonda", help="um URL de fora, que tem de responder 200 no fim")
         if nome == "instalar":
             a.add_argument("--referencia", required=True, help="<repositorio>@sha256:<digest>")
@@ -604,6 +620,8 @@ def comando(raiz: Path, opcoes: argparse.Namespace, **pecas) -> int:
             return por_dentro(raiz, opcoes)
         if opcoes.accao == "estado":
             return estado(abrir(opcoes, pecas.get("cluster_de", aplicar.Cluster)))
+        if opcoes.accao in atendimento.ACCOES:
+            return atendimento.ACCOES[opcoes.accao](abrir(opcoes, pecas.get("cluster_de", aplicar.Cluster)), opcoes)
         with tempfile.TemporaryDirectory(prefix="release-prod-") as pasta:
             op = Operacao(opcoes, Path(pasta), **pecas)
             return (instalar if opcoes.accao == "instalar" else repor)(op)

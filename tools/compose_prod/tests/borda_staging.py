@@ -83,6 +83,8 @@ FORMAS_ESTRANHAS = (
 #: E as que passam: a consulta nao conta para a forma.
 FORMAS_SIMPLES = ("/entrar?c=a%2fb/../c", "/wa/webhook?hub.mode=subscribe&x=%2E%5c", "/painel/produtos/x.y")
 DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
+#: O Chatwoot conta as entradas falhadas pelo `Forwarded`, se vier: a borda tira-o sempre (KAM-590).
+DENTRO_DO_CHATWOOT = {"header_up -Forwarded"}
 
 # ------------------------------------------------- o STO pela borda (KAM-255)
 
@@ -150,6 +152,9 @@ def regras(texto: str) -> list[Regra]:
             elif cabeca == "handle @sto_publico":
                 _exigir(prefixo == "" and filhos == STO_COMO, "o encaminhamento do STO")
                 saida.append(STO)
+            elif cabeca == "handle /privacidade" and filhos == PRIVACIDADE_DA_BORDA:
+                _exigir(prefixo == "", "a pagina da politica")
+                saida.append(DA_BORDA)
             elif directiva.startswith("@"):
                 _exigir(resto[:1] == ["path"] and len(resto) > 1 and not filhos, cabeca)
                 nomes[directiva] = resto[1:]
@@ -161,8 +166,9 @@ def regras(texto: str) -> list[Regra]:
                 ((accao, opcoes),) = filhos
                 palavras = accao.split()
                 _exigir(len(palavras) == 2 and palavras[0] == "reverse_proxy", accao)
-                _exigir({c for c, _ in opcoes} <= DENTRO_DO_PROXY, accao)
                 servico, _, porta = palavras[1].partition(":")
+                ditas = {c for c, _ in opcoes}
+                _exigir(ditas == DENTRO_DO_CHATWOOT if servico == "chatwoot" else ditas <= DENTRO_DO_PROXY, accao)
                 _exigir(PORTAS.get(servico) == porta, accao)
                 for padrao in nomes[resto[0]] if resto[0].startswith("@") else resto:
                     _exigir("*" not in padrao.removesuffix("/*"), padrao)
@@ -330,10 +336,8 @@ SO_SEM_ROTA_EM_PROD = {
 }
 
 #: O Chatwoot e de terceiros e nao se le do codigo: a lista e fechada e escrita a mao.
-#: Em *staging* e o minimo da UI do agente (KAM-333, medido nos pedidos da pagina de
-#: entrada): o painel, os activos, a sessao, a API da conta, o *websocket* e os anexos.
-#: Em `prod` so o painel, ate haver um nome proprio para ele na entrada (achado 11 do
-#: `docs/evidencia/KAM-076.md`).
+#: E o minimo da UI do agente (KAM-333, medido nos pedidos da pagina de entrada): o painel, os
+#: activos, a sessao, a API da conta, o *websocket* e os anexos. Nas duas bordas (KAM-590).
 ICONES_DO_CHATWOOT = (
     "/favicon-16x16.png", "/favicon-32x32.png", "/favicon-96x96.png", "/android-icon-192x192.png",
     "/ms-icon-144x144.png", *(f"/apple-icon-{n}x{n}.png" for n in (57, 60, 72, 76, 114, 120, 144, 152, 180)),
@@ -345,14 +349,30 @@ DO_CHATWOOT = [
         "/manifest.json", *ICONES_DO_CHATWOOT,
     )
 ]
-#: As do Chatwoot que so *staging* encaminha: em `prod` fica so o painel.
-SO_EM_STAGING_DO_CHATWOOT = [r for r in DO_CHATWOOT if r[1] != "/app/*"]
+#: O que o Chatwoot tambem serve e nenhuma borda encaminha (KAM-590): a consola de administracao, a API de
+#: plataforma e a publica, o registo de contas, a pagina que cria a
+#: primeira conta, as caixas de terceiros, a fila e o que o Rails traz de seu.
+DO_CHATWOOT_FORA = (
+    "/super_admin", "/super_admin/sign_in", "/platform/api/v1/accounts", "/public/api/v1/inboxes/x/contacts",
+    "/api/v2/accounts/1/reports", "/auth", "/widget", "/webhooks/whatsapp/x", "/monitoring/sidekiq",
+    "/rails/action_mailbox/relay/inbound_emails", "/rails/conductor/action_mailbox/inbound_emails",
+    "/installation/onboarding", "/swagger", "/api", "/health",
+)
 
 #: KAM-310: a pagina da politica de privacidade de *staging*. O `privacidade` e um nginx que
 #: serve um ficheiro, e nao tem codigo de onde ler rotas: a borda leva-lhe **so** o caminho
 #: exacto que a app de teste da Meta pede. Outra forma (`/privacidade/*`, um prefixo)
 #: avermelha como rota que ninguem serve. So existe em *staging*.
 DO_PRIVACIDADE = [("", "/privacidade", "privacidade")]
+#: KAM-593: em `prod` serve-a a propria borda, de um ficheiro, e de mais nenhum.
+DA_BORDA = ("", "/privacidade", "borda")
+PRIVACIDADE_DA_BORDA = [
+    ("root * /srv/publico", []),
+    ("rewrite * /privacidade.html", []),
+    ("header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\"", []),
+    ("header X-Content-Type-Options nosniff", []),
+    ("file_server", []),
+]
 
 PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING, "pay": PAY}
 #: O `onboarding-web` tem duas portas para as mesmas rotas (ver o Caddyfile).
@@ -376,6 +396,6 @@ def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dic
         achados += [f"{servico} {r}: na lista fechada, e nao existe" for r in sorted(set(fora[servico]) - rotas)]
     achados += [
         f"{r[0]}{r[1]}: a borda encaminha o que ninguem serve"
-        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE and r != STO
+        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE + [DA_BORDA, STO]
     ]
     return achados

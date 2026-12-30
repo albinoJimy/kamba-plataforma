@@ -4501,6 +4501,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         tenantsDaTransferencia.push(t);
         return true;
       },
+      porOndeRecebe: async () => ({ manual: true, transferencia: true, facilitador: false, suspensa: false }),
     };
     // KAM-529: o mesmo, para o recurso da limitacao.
     const tenantsDaLimitacao: string[] = [];
@@ -4969,7 +4970,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ["POST", "/painel/conta-bancaria/cancelar", "/painel/conta-bancaria/cancelar"],
     ] as const) {
       for (let vez = 0; vez < 3; vez += 1) {
-        const [c, headers] = comTenantDeB(caminho, vez);
+        // KAM-595: a conta so se escreve com a loja aberta, e por isso com a sessao do caso activo.
+        const [c, headers] = comTenantDeB(caminho, vez, cookieDaTroca);
         tenantsDaTransferencia.length = 0;
         const init = metodo === "GET" ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: daConta };
         await empurrar(itemDaSegunda(`${metodo}:${rota}`), metodo, c, init, (corpo) => {
