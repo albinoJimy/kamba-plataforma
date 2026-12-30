@@ -351,3 +351,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.54 | Dezembro 2026 | **KAM-582**: o `onboarding-lote` serve a `base_particao_existe{tabela,mes}` e a `base_particao_omissao_bytes{tabela}`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-592**: o §4.1 diz que o `alertas-sms` corre em `prod`, com o envio desligado, e que o `primario-p1` o chama nos dois ambientes. | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | **KAM-600**: dois alertas de segurança do AGR no §3, com o RB-K10. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.57 | Dezembro 2026 | **KAM-606**: o `onboarding-lote` serve a `foto_retirada_por_apagar_age_seconds`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

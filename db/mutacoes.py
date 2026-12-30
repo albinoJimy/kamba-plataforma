@@ -481,6 +481,9 @@ REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 #: KAM-362. A fotografia do produto.
 REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
+REV_TIRAR_A_FOTO = _revisao_por_glob("*_tirar_a_fotografia.py")
+TIRAR_A_FOTO = "services/com/src/produtos/foto.ts"
+FOTOGRAFIAS_DO_LOTE = "services/onboarding-web/src/lote/fotografias.ts"
 FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
 CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
@@ -12526,8 +12529,8 @@ MUTACOES = [
      "tests"),
     # `tests_produtos/test_foto_do_produto.py`.
     ("foto do produto: grava-se num produto apagado", "services/com/src/produtos/consultas.ts",
-     "SET foto_ref = $3,\n         atualizado_at = clock_timestamp()\n   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL",
-     "SET foto_ref = $3,\n         atualizado_at = clock_timestamp()\n   WHERE tenant_id = $1 AND sku = $2",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2",
      PRODUTOS),
     ("foto do produto: grava-se num produto que o dono parou", "services/com/src/produtos/consultas.ts",
      "AND deleted_at IS NULL AND estado = 'publicado'\n  RETURNING sku\n", "AND deleted_at IS NULL\n  RETURNING sku\n", PRODUTOS),
@@ -12575,6 +12578,24 @@ MUTACOES = [
      PYCORE_UNIT),
     ("foto do produto: a copia que falha desfaz a publicacao", CATALOGO_PIPELINE_DO_DONO,
      "            self.foto_falhou(linha.tenant_id, type(erro).__name__)\n", "            raise\n", PYCORE_UNIT),
+    # ------------------------------ KAM-606 (o dono tira a fotografia)
+    #
+    # `test_foto_do_produto_schema`, `test_tirar_a_fotografia` e `test_fotografias_tiradas`.
+    ("tirar a fotografia: a foto do dono entra nas que se apagam", REV_TIRAR_A_FOTO, "{_UUID}/produto/", "{_UUID}/[a-z]+/", "tests"),
+    ("tirar a fotografia: o botao antigo poe-a de volta", "services/com/src/produtos/consultas.ts",
+     "SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,", "SET foto_ref = chave,", "tests_entrada"),
+    ("tirar a fotografia: a copia que o botao antigo regravou fica guardada", "services/com/src/produtos/consultas.ts",
+     "THEN clock_timestamp() ELSE foto_por_apagar_at END", "THEN foto_por_apagar_at ELSE foto_por_apagar_at END", "tests_entrada"),
+    ("tirar a fotografia: qualquer um a tira", TIRAR_A_FOTO,
+     '      if (actor.kind !== "dono") return erro("VALIDATION_ERROR");\n', "", "tests_entrada"),
+    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO, "        await cliente.query(SQL_AUDITAR, [", "        void ([", "tests_entrada"),
+    ("tirar a fotografia: repetir audita outra vez", TIRAR_A_FOTO, " AND foto_ref IS NOT NULL\n", "\n", "tests_entrada"),
+    ("tirar a fotografia: a que falha da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     "await sto.delete({ tenantId }, { key } as never);", "await sto.delete({ tenantId }, { key } as never).catch(() => {});", "tests_lote"),
+    ("tirar a fotografia: a que voltou sem marca fica guardada", FOTOGRAFIAS_DO_LOTE,
+     "($1::boolean AND cardinality(fotos_retiradas) > 0)", "($1::boolean AND false)", "tests_lote"),
+    ("tirar a fotografia: a regravada a meio da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     " AND foto_por_apagar_at = $3::timestamptz\n", " AND $3::timestamptz IS NOT NULL\n", "tests_lote"),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.

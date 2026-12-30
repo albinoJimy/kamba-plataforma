@@ -60,6 +60,16 @@ class TestAChave(ComBase):
             with self.subTest(ma=ma):
                 self.assertErroSql(VIOLACAO_DE_CHECK, self.admin, gravar, (ma, self.a))
 
+    def test_as_que_o_dono_tirou_sao_so_copias(self) -> None:
+        """KAM-606. O lote apaga o que aqui estiver: a foto que o dono enviou nunca entra."""
+        gravar = "UPDATE platform.offer_terms SET fotos_retiradas = %s::text[] WHERE tenant_id = %s RETURNING cardinality(fotos_retiradas)"
+        for boas in ([], [chave(self.a)], [chave(self.a), chave(self.a)]):
+            self.admin.execute(gravar, (boas, self.a))
+            self.assertEqual(self.admin.fetchone()[0], len(boas))
+        for mas in ([chave(self.a, "catalogo")], [chave(self.a), chave(self.a, "comprovativo")], [""], [None]):
+            with self.subTest(mas=mas):
+                self.assertErroSql(VIOLACAO_DE_CHECK, self.admin, gravar, (mas, self.a))
+
     def test_a_aplicacao_escreve_so_na_loja_dela(self) -> None:
         self.admin.execute("SET LOCAL ROLE kamba_app")
         factories.contexto(self.admin, self.a)

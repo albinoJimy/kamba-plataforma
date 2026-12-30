@@ -217,3 +217,5 @@ export {
   type OperacoesDaFicha,
   type TextosDaFicha,
 } from "./ficha.ts";
+
+export { operacoesDaFotografia, type OperacoesDaFotografia } from "./foto.ts";

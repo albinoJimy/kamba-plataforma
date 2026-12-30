@@ -776,6 +776,19 @@ groups:
           resumo: Ninguem esta a medir as activacoes paradas; uma parada nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
 
+      # ---------------------------------- a fotografia que um dono tirou (KAM-606)
+      #
+      # A volta e de cinco em cinco minutos. Uma hora e *proposta*.
+      - alert: fotografia_por_apagar
+        expr: 'max(foto_retirada_por_apagar_age_seconds) > 3600 or absent(foto_retirada_por_apagar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
+
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
       # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**

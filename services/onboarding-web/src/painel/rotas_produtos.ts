@@ -7,6 +7,7 @@
  *                                   e com a `COM_CODIGO_DE_BARRAS` o código de barras,
  *                                   com `Idempotency-Key` e versão
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
+ *     POST  /painel/produtos/:id/fotografia   tira a fotografia que os clientes vêem (KAM-606)
  *     POST  /painel/produtos/:id/stock   o stock por ponto, com a `COM_PONTOS_DE_STOCK` (KAM-391)
  *     POST  /painel/produtos/:id/variantes   as cores e os tamanhos, com a `COM_VARIANTES` (KAM-389)
  *
@@ -24,6 +25,7 @@ import type { Context, Hono } from "hono";
 
 import type { Actor } from "./comercio.ts";
 import { GUIAO_DA_FICHA, lerGravacaoDaFicha, recusaDaFicha, respostaDaFicha, seccaoDaFicha, type GravacaoDaFicha } from "./ficha.ts";
+import { GUIAO_DA_FOTOGRAFIA, recusaDaFotografia, respostaDaFotografia, seccaoDaFotografia } from "./fotografia.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
@@ -109,6 +111,10 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       if (lida !== undefined && !combinacao) {
         seccoes.push(seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null));
         guioes.push(GUIAO_DA_FICHA);
+      }
+      if (opcoes.fotografia !== undefined && r.valor.comFotografia === true) {
+        seccoes.push(seccaoDaFotografia(sku));
+        guioes.push(GUIAO_DA_FOTOGRAFIA);
       }
       const campos = { stockDoDono: stockDoDono && r.valor.comVariantes !== true && !repartido(stock), codigoDeBarras };
       const pagina = paginaDoProduto(n, r.valor, campos, seccoes.join("\n"), guioes.join("\n"));
@@ -247,11 +253,16 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     return responder(desfecho.resposta, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   };
 
-  const { ficha, stockPorPonto, variantes } = opcoes;
+  const { ficha, fotografia, stockPorPonto, variantes } = opcoes;
   app.post("/painel/produtos/:id/ficha", daSeccao<GravacaoDaFicha>("ficha_gravar", "painel_ficha_gravada", {
     recusa: recusaDaFicha,
     ler: lerGravacaoDaFicha,
     gravar: ficha && (async (t, a, sku, g) => respostaDaFicha(await ficha.gravarFicha(t, a, sku, g))),
+  }));
+  app.post("/painel/produtos/:id/fotografia", daSeccao<Corpo>("fotografia_tirar", "painel_fotografia_tirada", {
+    recusa: recusaDaFotografia,
+    ler: (corpo) => corpo ?? "corpo",
+    gravar: fotografia && (async (t, a, sku) => respostaDaFotografia(await fotografia.tirarFotografia(t, a, sku))),
   }));
   app.post("/painel/produtos/:id/stock", daSeccao<Reparticao>("stock_gravar", "painel_stock_repartido", {
     recusa: recusaDaReparticao,

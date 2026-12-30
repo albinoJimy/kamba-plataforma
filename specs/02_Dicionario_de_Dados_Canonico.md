@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.349 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.351 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7634,8 +7634,21 @@ por omissão: `KAMBA_FOTO_DO_PRODUTO=ligada` no AGR faz a cópia ao publicar e p
 Com botões, a imagem vai no cabeçalho dessa mensagem, e o texto e a imagem são uma só. A mensagem sai sem ela numa lista, com mais de
 1 024 caracteres, ou se a Meta a recusar. A fotografia é um extra: nada do que lhe aconteça cala a resposta.
 
-**O que esta emenda não decide.** O tamanho da cópia e as duas esperas não estão calibrados. O dono ainda não pode tirar uma
-fotografia depois de publicar: é o KAM-606, obrigatório antes de produção.
+**O que esta emenda não decide.** O tamanho da cópia e as duas esperas não estão calibrados. O dono tira uma
+fotografia pelo §3.221, desde a emenda 1.351.
+
+### 3.221 O dono tira a fotografia de um produto (KAM-606)
+
+*Emenda 1.351, **proposta**.* Revisão `0212`. Sem interruptor: só há o que tirar onde o §3.219 pôs uma fotografia.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| As fotografias que o dono tirou | `offer_terms.fotos_retiradas` | — | *proposta*. As chaves, da classe `produto` por `CHECK`. Nenhuma volta à `foto_ref`: o botão antigo do WhatsApp grava a mesma cópia na mesma chave, e não a mostra. Uma foto nova tem outra chave, e mostra-se |
+| Há um ficheiro por apagar | `offer_terms.foto_por_apagar_at` | — | *proposta*. Desde quando. Põe-na quem tira a fotografia, e também o botão antigo; tira-a o `onboarding-lote`, depois de apagar os ficheiros, e só se for a que leu |
+| Tirar a fotografia | `POST /internal/remove-product-photo` com `{sku}` | — | *proposta*. Só o actor `dono`. Repetir, ou pedir sem haver fotografia, é `ok`; sem produto é `NOT_FOUND`. Deixa uma linha `settings.update` na auditoria, só quando há o que tirar |
+| Se os clientes vêem uma | `comFotografia` na resposta do `POST /internal/get-offer` | — | *proposta*. Só quando há. Não vem na lista |
+| A rota do painel | `POST /painel/produtos/{sku}/fotografia`, rota `fotografia_tirar` | — | *proposta*. A página não mostra a imagem: o painel não chega ao STO |
+| A espera pelo ficheiro | `foto_retirada_por_apagar_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`, que apaga de cinco em cinco minutos, e uma vez por dia repete todas as `fotos_retiradas`, com marca ou sem ela. O alerta `fotografia_por_apagar` (P2) dispara ao fim de uma hora, ou sem medida |
 
 ## 4. Itens que continuam por decidir
 
@@ -8004,3 +8017,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.345 | Dezembro 2026 | **Emenda (*proposta*), KAM-600: o que o cliente conta de si, e as formas novas de dado pessoal.** §3.215 nova: quatro tokens da minimização, as duas listas da política 1.6.0 e dois alertas. O §3.38 muda com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.346 | Dezembro 2026 | **Emenda (*proposta*), KAM-601: ler o registo de auditoria deixa registo.** §3.216 nova: as duas funções por onde o papel de auditoria lê, na revisão `0207`. | Equipa KAMBÁ (redigido por agente) |
 | 1.349 | Dezembro 2026 | **Emenda (*proposta*), KAM-362: a fotografia do produto ao cliente.** §3.219 nova: a `offer_terms.foto_ref`, a classe `produto`, a `media_ref` da `v_oferta_viva` (contrato 1.3.0) e a `KAMBA_FOTO_DO_PRODUTO`, na revisão `0210`; o campo `state.fotos_vistas` (grafo do Vendedor 1.31.0). Os §3.30, §3.40 e §3.80 mudam com ela. | Equipa KAMBÁ (redigido por agente) |
+| 1.351 | Dezembro 2026 | **Emenda (*proposta*), KAM-606: o dono tira a fotografia de um produto.** §3.221 nova: as colunas `offer_terms.fotos_retiradas` e `foto_por_apagar_at`, na revisão `0212`, a rota `/internal/remove-product-photo`, o campo `comFotografia` e a `foto_retirada_por_apagar_age_seconds`. | Equipa KAMBÁ (redigido por agente) |

@@ -1399,7 +1399,7 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
 - **A imagem nunca custa a resposta.** Se não cabe, se o armazenamento ou a Meta falham ou se a leitura demora, sai a mesma
   mensagem sem ela. Uma resposta aprovada no concierge também sai sem ela, porque quem aprovou não a viu.
 - **Limites.** Só tem fotografia o que se publicar com a opção ligada: os produtos antigos, os do painel e os de um ficheiro não têm. O
-  dono ainda não a pode tirar (KAM-606). Uma variante mostra-se sem fotografia.
+  dono tira-a no painel (KAM-606): uma tirada não volta, nem pelo botão antigo do WhatsApp, e o que já foi enviado fica no do cliente. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
   Um `worker-canal` antigo não conhece a classe `produto`, e a resposta que a leva não sai.
 
@@ -3289,3 +3289,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.105 | 2026-12-30 | KAM-587 | §7-F: uma palavra solta a meio da frase deixa de decidir sozinha, e um «não» sozinho com um carrinho aberto não vai ao modelo, atrás da mesma flag |
 | 1.106 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |
 | 1.107 | 2026-12-30 | KAM-362 | §7-F: o artigo que se mostra sozinho leva a fotografia dele, atrás de uma flag |
+| 1.108 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |
