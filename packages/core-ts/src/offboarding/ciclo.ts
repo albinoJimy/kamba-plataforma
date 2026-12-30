@@ -194,7 +194,7 @@ export const TELEFONES_SEM_ADAPTADOR: PortaDosTelefones = {
  * lado dos dados espera por ele sem apagar a `handoff_accounts` (KAM-332).
  */
 export const PURGA_SEM_ADAPTADOR: PortasDaPurgaExterna = {
-  chatwoot: { apagarConta: semAdaptador("chatwoot") },
+  chatwoot: { apagarConta: semAdaptador("chatwoot"), esperarQueDesapareca: semAdaptador("chatwoot") },
   fila: { removerDoTenant: semAdaptador("fila") },
   segredos: { apagarDoTenant: semAdaptador("segredos") },
 };

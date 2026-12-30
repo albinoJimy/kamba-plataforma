@@ -665,11 +665,10 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
   /**
    * A conta apagada, com as conversas dela (KAM-332, critério 6): a purga do D30.
    *
-   * **A forma do pedido é NÃO VERIFICADO**: `DELETE /platform/api/v1/accounts/<id>`
-   * com o *token* da Platform API, um 2xx quando apaga e um 404 numa conta que já
-   * não existe, por analogia com o `PATCH` medido acima — ninguém o mediu na
-   * imagem fixada, nem se o Chatwoot apaga logo ou num *job* dele. O ensaio de
-   * contrato fixa esta forma contra um duplo; o simulacro em *staging* mede-a.
+   * `DELETE /platform/api/v1/accounts/<id>` com o *token* da Platform API. Medido na
+   * v4.18.0 (`docs/evidencia/KAM-530.md`): **o 200 só diz que o pedido ficou na
+   * fila**, e quem apaga é um *job* do Chatwoot. Quem precisa da conta fora chama
+   * a seguir o `esperarQueDesapareca`.
    *
    * O 404 conta como «já não existe» **só com duas confirmações**: a sonda diz
    * que a base é um Chatwoot (achado 5 do KAM-233), e a leitura da própria conta,
