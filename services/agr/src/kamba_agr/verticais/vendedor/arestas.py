@@ -209,7 +209,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.30.1:** a chave `duvida` na `entrega` do `cart`, de quem escreveu uma morada que pode nao o ser, os toques
 #: `morada:certa` e `morada:outra`, e o aviso `FALTAM_ARTIGOS` (KAM-598); *patch*, sem campo do estado, no nem
 #: aresta: um *checkpoint* de antes le-se sem ela.
-VERSAO_DO_GRAFO: Final = "1.30.1"
+#: **1.31.0:** um campo que atravessa turnos, `fotos_vistas`, atras da flag `KAMBA_FOTO_DO_PRODUTO` (KAM-362). Um
+#: *checkpoint* de antes le-se sem ele. Sem no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.31.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

@@ -440,6 +440,8 @@ Cálculo ESTIMATIVA: 2.400 turnos × (1 chamada de roteamento nano + 1,8 chamada
 | STT (300 min/mês de voz) | $0,2 (Groq) | $0,9 (OpenAI) | $0,9 |
 | **Total LLM + STT** | **$1,9** | **$6,4** | **$28** |
 
+**Uma primeira medida, por baixo da estimativa (INDÍCIO):** em `staging`, a 2026-12-30, 16 chamadas ao Haiku 5.5 custaram 0,000749 USD, ou 0,00005 USD cada ([`../evidencia/KAM-567.md`](../evidencia/KAM-567.md) §3.1). Às 2,8 chamadas por turno desta conta, dava cerca de $0,3 por PME e mês, contra os $1,7 do cenário baixo. São poucas chamadas, de conversas de ensaio, e a estimativa fica até haver lojas verdadeiras.
+
 **Meta (paga pela PME se Tech Provider, `E1`):** 2.880 mensagens − 1.000 grátis = 1.880 × $0,004 = **$7,5/PME/mês (≈ 6.870 Kz)**; com 100 conversas/mês ≈ 960 mensagens ⇒ **$0**; com 600 conversas ⇒ $19. Uma campanha de marketing a 200 contactos = $4,5 (≈ 4.100 Kz) e o limite inicial é 250 contactos únicos/24 h por portfólio. Se a KAMBÁ for Solution Partner/MPS com *credit line* (D5), este custo passa a ser da KAMBÁ e tem de ir para o preço. Mensagens enviadas pela app (coexistência) não são cobradas pela API.
 
 ### 14.4 Custos totais por estágio (ESTIMATIVA)

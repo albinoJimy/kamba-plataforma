@@ -109,6 +109,8 @@ export const ROTAS_DO_PAINEL = [
   "cliente",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
+  // KAM-606: tirar a fotografia de um produto.
+  "fotografia_tirar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
   "segunda_pessoa",
   "segunda_pessoa_pedir",
@@ -124,14 +126,22 @@ export const ROTAS_DO_PAINEL = [
   "email_pedir",
   "email_confirmar",
   "email_retirar",
+  // KAM-098: a página do encerramento, e o que o dono lá pede depois.
+  "saida",
+  "saida_cancelar",
+  "saida_gerar",
+  "saida_codigo",
+  "saida_dados",
+  "saida_certificado",
   // KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
   "comprovativo",
   "conta_bancaria",
   "conta_bancaria_pedir",
   "conta_bancaria_cancelar",
   "limitacao_recorrer",
-  // KAM-534: a página da mensalidade.
+  // KAM-534: a página da mensalidade. KAM-605: o dono diz que já transferiu.
   "mensalidade",
+  "mensalidade_transferi",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

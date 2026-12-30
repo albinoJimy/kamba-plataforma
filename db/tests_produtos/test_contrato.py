@@ -330,6 +330,11 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_origem",
                 # KAM-479 (0145): a politica nova cala-a.
                 "ficha_recusada_at",
+                # KAM-362 (0210): a chave da fotografia, ao publicar.
+                "foto_ref",
+                # KAM-606 (0212): as que o dono tirou, e o ficheiro por apagar.
+                "fotos_retiradas",
+                "foto_por_apagar_at",
                 # KAM-385: o codigo de barras, pelo `/internal/set-offer` e pela importacao.
                 "codigo_barras",
                 # KAM-389: muda-se o nome de um valor sem fazer outra combinacao.
@@ -379,6 +384,11 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_origem",
                 # KAM-479 (0145): a politica nova cala-a.
                 "ficha_recusada_at",
+                # KAM-362 (0210): a chave da fotografia, ao publicar.
+                "foto_ref",
+                # KAM-606 (0212): as que o dono tirou, e o ficheiro por apagar.
+                "fotos_retiradas",
+                "foto_por_apagar_at",
                 # KAM-385 (0149).
                 "codigo_barras",
                 # KAM-389 (0153): os `eixos` escreve-os a `variantes_definir`.
@@ -502,6 +512,8 @@ class TestOContratoComOModulo(ComOfertas):
             "SQL_LISTAR_OFERTAS": (tenant, 5),
             "SQL_OFERTA_DO_PAINEL": (tenant, SKU_PARTILHADO),
             "SQL_ALTERAR_OFERTA": (tenant, SKU_PARTILHADO, "fixo", PRECO, "2026-01-01T00:00:00.000001Z", True),
+            # KAM-362. O efeito mede-se no `test_foto_do_produto`.
+            "SQL_GRAVAR_FOTO": (tenant, SKU_PARTILHADO, f"t/{tenant}/produto/2026/12/{uuid.uuid4()}"),
             # KAM-390. O efeito de cada uma mede-se no `test_stock_do_dono`.
             "SQL_DECLARAR_STOCK": (tenant, SKU_PARTILHADO, 5),
             "SQL_ULTIMA_IMPORTACAO": (tenant,),

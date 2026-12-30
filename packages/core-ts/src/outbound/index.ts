@@ -103,6 +103,7 @@ export {
   CODIGO_SEM_CODIGO,
   ClienteDaGraph,
   ESPERA_MAXIMA_MS,
+  ESPERA_PELO_CARREGAMENTO_MS,
   VERSAO_DA_GRAPH,
   corpoDaImagem,
   corpoDaMeta,

@@ -371,11 +371,13 @@ def contexto_de(
     *,
     catalogo: PortaDeCatalogo | None = None,
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
+    mostrados: tuple[str, ...] = (),
 ) -> ContextoDeMinimizacao:
     """O contexto a partir de um `ConversaState`. A via que o grafo usa.
 
     Le o mapa do *checkpoint* e os nomes do catalogo **uma vez por turno** — o
-    `minimise` nao vai a base de dados (ver a nota do `catalogo.py`).
+    `minimise` nao vai a base de dados (ver a nota do `catalogo.py`). `mostrados`
+    sao os artigos que o cliente tem no ecra, e valem como os do catalogo (KAM-604).
     """
     porta = catalogo or CatalogoVazio()
     tenant_id = str(estado.get("tenant_id") or "")
@@ -383,7 +385,7 @@ def contexto_de(
         tenant_id=tenant_id,
         thread_id=str(estado.get("thread_id") or ""),
         mapa=do_estado(estado),
-        do_catalogo=porta.nomes(tenant_id),
+        do_catalogo=porta.nomes(tenant_id) | nomes_dobrados(mostrados),
         padrao_de_nif=padrao_de_nif,
     )
 

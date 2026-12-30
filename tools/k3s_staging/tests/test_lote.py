@@ -32,7 +32,7 @@ def fim(limpeza: dict | None = None, **mais) -> str:
 
 class TestLote(unittest.TestCase):
     def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = (),
-               limitada: bool = False):
+               limitada: bool = False, prazo: int | None = None):
         """`corridas`: nome -> (codigo, saida) ou excepcao. `pedidos`: accao -> lista de respostas, a ultima repete-se."""
         respostas = {"tomar": [OK], "renovar": [OK], "libertar": [OK]} | (pedidos or {})
         self.accoes, self.corridas, self.ids, self.ordem = [], [], set(), []
@@ -72,7 +72,7 @@ class TestLote(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as pasta:
             ficheiro = Path(pasta) / "r.md"
-            opcoes = argparse.Namespace(medicoes=medicoes, ambiente="staging", ssh="no", chave=Path("k"), relatorio=ficheiro)
+            opcoes = argparse.Namespace(medicoes=medicoes, ambiente="staging", ssh="no", chave=Path("k"), relatorio=ficheiro, prazo=prazo)
             saida = io.StringIO()
             try:
                 with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
@@ -93,6 +93,39 @@ class TestLote(unittest.TestCase):
         self.assertIn("c" * 40, self.texto)
         self.assertIn("| 10 s | sim |", self.texto)
         self.assertNotIn(SEGREDO, self.texto)
+
+    def test_o_relatorio_publico_nunca_leva_o_que_uma_medicao_imprime(self) -> None:
+        """O relatorio sai numa issue publica (KAM-608): nada do que vem do guiao, de um erro ou da rede pode passar."""
+        proibidos = (SEGREDO, "Maria Teste", "KMB-7Q4X", "203.0.113.9", "staging.exemplo.ao", "3f0c2f0e-1111", "Traceback", "rebentou")
+        lixo = " ".join(proibidos)
+        sujo = "\n".join([lixo, json.dumps({"passo": lixo, "ok": False, "contact_id": lixo}),
+                          json.dumps({"passo": f"conversa com {SEGREDO}", "ok": False}), "Traceback (most recent call last):", lixo])
+        erros = (aplicar.Recusado(lixo), OSError(lixo))
+        casos = [({"a": (codigo, sujo + fecho)}, {}) for codigo in (0, 1, 2, 124, 143, 255, -9)
+                 for fecho in ("", "\n" + fim(), "\n" + json.dumps({"passo": "fim", "ok": False, "limpeza": {"erro": lixo}, "reposto": False}))]
+        casos += [({}, {"reposicoes": (erro,)}) for erro in erros]
+        casos += [({}, {"pedidos": {accao: [erro]}}) for erro in erros for accao in ("renovar", "libertar")]
+        for corridas, resto in casos:
+            with self.subTest(corridas=corridas, resto=resto):
+                self.correr(corridas, medicoes="a,b", **resto)
+                self.assertIn("| `a` |", self.texto)
+                for proibido in proibidos:
+                    self.assertNotIn(proibido, self.texto)
+
+    def test_uma_que_nao_cabe_no_prazo_nao_comeca(self) -> None:
+        """O relogio do ensaio anda dez segundos por leitura."""
+        self.assertEqual(self.correr({}, prazo=lote.TECTO_DE_UMA_S + 40), 1)
+        self.assertEqual(self.resultados(), {"a": "passou", "b": "passou", "c": "não correu"})
+        self.assertIn("`c` e as seguintes já não cabiam", self.texto)
+        self.assertEqual(self.accoes[-1], "libertar")
+        self.assertEqual(self.correr({}, prazo=lote.TECTO_DE_UMA_S + 900), 0)
+
+    def test_mandado_parar_diz_se_e_nao_comeca_a_seguinte(self) -> None:
+        for quando, corridas in ((iter([False, True]), ["a"]), (iter([True]), [])):
+            with self.subTest(corridas=corridas), mock.patch.object(lote.valores, "parado", lambda q=quando: next(q, True)):
+                self.assertEqual(self.correr({"a": (143, fim())}), 1)
+                self.assertEqual((self.corridas, self.accoes[-1]), (corridas, "libertar"))
+                self.assertIn(lote.PARADO, self.texto)
 
     def test_o_stock_repoe_se_antes_de_cada_medicao(self) -> None:
         self.assertEqual(self.correr({}, reposicoes=(["stg-cabo"],)), 0)

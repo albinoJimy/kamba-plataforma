@@ -869,6 +869,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/order-address",
     "rota:com:api/interna:apiInterna:POST:/internal/product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
+    "rota:com:api/interna:apiInterna:POST:/internal/remove-product-photo",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
@@ -1309,10 +1310,20 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
+    # KAM-098: a pagina de encerrar a loja, e o que o dono la pede depois.
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado",
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha",
+    # KAM-606: tirar a fotografia de um produto.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1349,8 +1360,9 @@ ROTAS_DO_PAINEL = (
     # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
-    # KAM-534: o que a loja paga a KAMBA.
+    # KAM-534: o que a loja paga a KAMBA, e o dono que diz que ja transferiu (KAM-605).
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
+    "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1427,6 +1439,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock": (404,),
     # KAM-388: gravar a ficha do `sku` de B com a sessao de A responde **so** 404.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha": (404,),
+    # KAM-606: como a ficha.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia": (404,),
     # KAM-389: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
@@ -1467,6 +1481,14 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email": (200,),
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar": (200,),
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar": (200,),
+    # KAM-098: o mesmo ataque, na pagina de encerrar a loja.
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado": (200,),
     # KAM-410: o dia e o do tenant da sessao, e a encomenda de B nao tem pagina nem pagamento.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
@@ -1483,6 +1505,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade": (200,),
+    "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1580,6 +1603,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A ficha do produto (KAM-388) gravou-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/fotografia"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A fotografia do produto (KAM-606) tirou-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )
@@ -1725,15 +1759,26 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "que nao a da sessao: o tenant do pedido foi lido.",
             )
         )
-    if item.endswith("GET:/painel/mensalidade"):
+    if item.endswith(("GET:/painel/mensalidade", "POST:/painel/mensalidade/transferi")):
         achados.extend(
             _exigir_marca(
                 item,
                 entradas,
                 "tenant",
                 "sessao",
-                "A mensalidade (KAM-534) leu-se de outra loja que nao a da sessao: o dono "
-                "via o que a loja do lado paga, e o acordo dela.",
+                "A mensalidade (KAM-534) leu-se ou declarou-se noutra loja que nao a da sessao: o "
+                "dono via o que a loja do lado paga, ou dizia por ela que transferiu.",
+            )
+        )
+    if ":painel/encerramento:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A saida da loja (KAM-098) leu-se, cancelou-se ou descarregou-se noutra loja "
+                "que nao a da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/avisos_sms:" in item:
@@ -2132,6 +2177,14 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
+    # KAM-098: o que o painel pede ao lote depois do encerramento, e o certificado que o lote pede ao painel que mande.
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/estado",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/cancelar",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/gerar",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/pacote",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/certificado",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/entregue",
+    "rota:onboarding-web:saida/rotas:rotasDoCertificado:POST:/interno/certificado-da-saida",
 )
 
 

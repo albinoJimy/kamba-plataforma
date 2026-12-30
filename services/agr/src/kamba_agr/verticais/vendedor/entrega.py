@@ -35,7 +35,7 @@ from typing import Any, Final
 
 from ...dados_do_cliente import MARCA_DOS_DADOS
 from ...escolhas import Aberta, diz_uma_posicao, frase_limpa, resolver
-from ...guardas import regras
+from ...guardas import aprendido, regras
 from ...guardas.entrada import mascara_na_janela, textos_na_janela
 from ...moradas_de_entrega import MARCA_DA_MORADA, MAXIMO_DO_BAIRRO, MORADAS_POR_GUARDAR, MoradaPorGuardar
 from ...saida import (
@@ -430,7 +430,10 @@ def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence
     else:
         logo_a_seguir = int(guardado.get("turn_seq") or 0) == int(escolha.get("turno") or 0)
         sao = _pode_ter_um_sitio(escolha, ditos, logo_a_seguir)
-    return tuple(e and regras.veredicto_por_regras(t) in (None, "ok") for e, t in zip(sao, textos, strict=True))
+    return tuple(
+        e and regras.veredicto_por_regras(t) in (None, "ok") and not aprendido.perigo_a_vista(t)
+        for e, t in zip(sao, textos, strict=True)
+    )
 
 
 def com_o_que_se_tirou(

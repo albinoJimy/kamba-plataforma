@@ -16,6 +16,8 @@ from kamba_core.idx import usos
 
 from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
+from ...guardas.entrada import sem_o_turno
+from ...guardas.regras import MARCA_PERIGO
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import (
@@ -37,6 +39,7 @@ from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
+    MOTIVO_PERIGO,
     ORIGEM_SEM_DESTINO,
     _avisos_com,
     _botao_do_turno,
@@ -49,6 +52,7 @@ from .arestas import INTENCOES
 from .assuntos import CONTACTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
+from .classificador import PERIGO
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -283,6 +287,8 @@ def classify(deps: Dependencias):
         ponto = ponto_da_compra(deps, estado)
         if lida is None:
             return _perguntar_o_que_quer(estado, aberta)
+        if lida == PERIGO:
+            return _do_perigo(estado)
         if lida == "humano" and not permitido(PASSAR, MODELO, ponto):
             return _repetir(estado, um_colega(deps, estado), "ambigua", "um_colega")
         if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):
@@ -413,7 +419,7 @@ def classify(deps: Dependencias):
         )
         if lida in DO_MODELO and DO_MODELO[lida] != DESPEDIDA:
             return _servir(estado, DO_MODELO[lida], aberta)
-        return _do_modelo(estado, lida, aberta, texto) if lida in ("encomenda", "pagamento_estado", "info_loja", "humano") else None
+        return _do_modelo(estado, lida, aberta, texto) if lida in ("encomenda", "pagamento_estado", "info_loja", "humano", PERIGO) else None
 
     async def _intencao(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
@@ -741,6 +747,8 @@ def classify(deps: Dependencias):
             # Um valor fora das nove **nao** entra no estado: o `r_intent`
             # mandava-o a `other` de qualquer maneira, e escrever no estado uma
             # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
+            if escolhida == PERIGO:
+                return _do_perigo(estado)
             if escolhida in DO_MODELO:
                 # KAM-583: a mesma lista das regras, para o que elas nao conhecem dito de outra maneira.
                 return _servir(estado, DO_MODELO[escolhida], aberta)
@@ -828,6 +836,14 @@ def _intencao_degradada(botao: str, texto: str) -> str:
     from .degradado.intencoes import intencao_sem_llm
 
     return intencao_sem_llm(botao, texto)
+
+
+def _do_perigo(estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-607. A excepcao ao «um modelo nao passa a conversa» do KAM-587: aqui nao se pergunta, passa-se.
+
+    A frase sai da janela, como na guarda: a passagem nao poe resposta la, e o turno seguinte voltava a le-la.
+    """
+    return {"intent": "humano", "handoff_motivo": MOTIVO_PERIGO, "messages": sem_o_turno(estado, MARCA_PERIGO)}
 
 
 def _com_motivo_de_humano(delta: dict[str, Any]) -> dict[str, Any]:

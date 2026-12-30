@@ -149,7 +149,7 @@ do ZIP. Sem a `KAMBA_LOTE_IDENTITY_DB_URL`, ou com a identidade ou o STO a falha
 mesma (`telefones_sem_adaptador` no registo) e a fase `pendentes` pára, com alerta.
 
 **A purga das operacionais (KAM-233).** Pela decisão do fundador de 2026-11-21 (Q3 = B), a purga apaga também os
-gates, o teste e a lista de espera do caso, as acções e as mudanças de telefone do dono, os pedidos de orçamento, a
+gates, o teste e a lista de espera do caso, as acções do dono, os pedidos de orçamento, a
 marca e o conteúdo, as ingestões do catálogo e os trabalhos de foto (revisão `0086`). O `kyc_check` e o
 `fraud_signals` ficam `retida`, com o motivo `branqueamento_sem_parecer`: a lei de prevenção do branqueamento pode
 pedir a retenção, e falta o parecer. O caso de onboarding fica `sem_caminho`, com o fundamento das três FK que lhe
@@ -179,10 +179,37 @@ porque só ele tem o *pepper*; o lote não as repete, mas confirma na base que f
 consumido. O `kamba_app` não a escreve (`42501`), e um `usado_at` escrito à mão, ou gravado pelo esgotamento do OTP,
 já não abre sozinho o pedido; a função não distingue o OTP acertado do esgotado, e quem só a chama depois do acerto
 é o painel. **O limite:** o `kamba_app` emite as provas, e quem o tenha pode reemitir a ligação com um
-*token* seu e consumi-la pela função; contra esse, a barreira é a credencial. **Sem fornecedor de
-e-mail**, a entrega da ligação falha (`PortaSemAdaptadorError`), o código não sai e o passo responde 503: nada finge
-que foi enviado. **O limite escrito:** dentro da janela de 5 min, um pedido que o dono cancelou pode voltar a
-abrir-se com as mesmas provas.
+*token* seu e consumi-la pela função; contra esse, a barreira é a credencial. A ligação vai para
+o email confirmado do dono (KAM-580, KAM-098), e **sem email confirmado, ou com a `KAMBA_SAIDA_DA_LOJA` desligada, o código
+não sai** e o passo recusa: nada finge que foi enviado. **O limite escrito:** dentro da janela de 5 min, um pedido que o
+dono cancelou pode voltar a abrir-se com as mesmas provas, com um toque dele na mesma sessão.
+
+**A página de encerrar a loja (KAM-098).** Em `/painel/encerramento`, com a sessão do dono. Está **desligada**: só existe com a
+`KAMBA_SAIDA_DA_LOJA` = `ligada` no `onboarding-web` e no `onboarding-lote`, e desligada dá 404. Tem o que o dono precisa do
+pedido até ao fim, e nada disto pede uma pessoa da KAMBÁ:
+
+| O dono | Regra | Por onde |
+|---|---|---|
+| pede o encerramento | a ligação no email dele e o código por SMS, as duas | as duas rotas da tabela de cima |
+| vê em que passo está e até quando | as fases e os prazos, e quantas encomendas, reservas e devoluções faltam fechar | `GET /interno/encerramento/estado`, no lote |
+| cancela | até ao D7, só com a sessão: cancelar não perde nada | `POST /painel/encerramento/cancelar` |
+| descarrega os dados | com um código novo por SMS, de cada vez, até um dia antes da purga; cada descarga fica no `audit_log` | `POST /painel/encerramento/dados` |
+| pede um pacote novo | uma vez por hora no máximo; a geração seguinte é a do processo dos dados | `POST /painel/encerramento/gerar` |
+| recebe o certificado | por email, a pedido do lote, ou descarregado na página: o primeiro que acontecer conta como entrega, e na página só conta depois de o ficheiro chegar ao aparelho | `GET` e `POST /painel/encerramento/certificado` |
+
+**Duas leituras que divergem da letra do KAM-098, por decidir pelo fundador.** (1) O critério 4 pede uma «ligação assinada
+de 24 h» para os dados; a página pede a sessão **e** um código por SMS, porque uma ligação dá os telefones de todos os
+clientes a quem a tiver. (2) O certificado é assinado com HMAC, que só a KAMBÁ verifica (ver abaixo).
+
+**Uma loja que mudou de dono.** Quem a tem hoje lê-se da `owner_phone_changes`. A purga apagava-a no D30, e a partir daí o
+certificado e a entrada no painel voltavam ao dono anterior. Desde o KAM-098 ela sai com o contacto do dono, só depois da entrega; e
+nessas lojas o painel fecha-se com a entrega, porque o número de antes voltava a entrar. Quem não trocou continua a entrar.
+
+**O que fica escrito, e quem age.** Um dono sem email confirmado que nunca volte à página não recebe o certificado: a fase
+fica `em_curso`, o contacto dele não se apaga, e o alerta `offboarding_fase_parada` chama uma pessoa
+([`runbooks/offboarding.md`](runbooks/offboarding.md) §2). Se a marca da entrega falhar depois de o email sair, o dono recebe
+o mesmo documento duas vezes. As mensagens do pacote podem trazer uma morada que um cliente escreveu na conversa *(a
+confirmar por parecer)*.
 
 **O 404 da Graph (KAM-332).** O `cancelarSubscricao` deixou de tratar um 404 como sucesso. A repetição medida do
 `DELETE` é um `200 {"success":true}` ([`evidencia/KAM-248.md`](evidencia/KAM-248.md)), e um 404 de um *proxy* mal
@@ -202,8 +229,8 @@ Com um *hold* ou uma encomenda em disputa, as duas não correm. Uma unidade em `
 Python **espera** pelas duas: sem a última linha de cada uma em `ok`, não apaga nada, a fase fica `em_curso` e o alerta
 da fase parada di-lo. A forma do `DELETE` do Chatwoot, e se ele apaga a conta de imediato, é NÃO VERIFICADO.
 
-**O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): o envio da ligação por e-mail e a
-entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115); o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
+**O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): medir em *staging* a página, a ligação por
+email e a entrega do certificado, escritas no KAM-098 e desligadas; o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
 `prod` que o lê (fundador); e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
 pedido de eliminação aos fornecedores de LLM e STT é um acto do fundador. A fase `revogacao` medida em *staging* com
 o LiteLLM com base continua por medir (o KAM-247 mediu-a na pilha local). A assinatura do certificado é HMAC, e não
@@ -226,22 +253,19 @@ assimétrica.
 **Arrancar.** O processo arranca em `prod` e **não arranca** (código 2, `arranque_invalido` no
 registo, sem o valor de nada) sem qualquer uma das três senhas, sem a chave do certificado ou com ela
 sem `kid`, sem o par do armazenamento, sem o ciclo das cópias, ou com o armazenamento fora de Angola
-sem `apd_ref` (ADR-008). Arrancado, regista `offboarding_entrega` com `entrega_sem_adaptador`: a
-entrega do certificado não está ligada, e o silêncio lia-se como se estivesse.
+sem `apd_ref` (ADR-008). Arrancado, regista `offboarding_entrega` com `entrega_pelo_titular`: este
+processo assina e guarda o certificado, e quem o entrega é o painel ou o email (KAM-098).
 
 **Cada volta** regista `offboarding_dados_volta_concluida`, ou `offboarding_dados_volta_com_falhas`
 com as fases que falharam no `error_code` (`listagem`, `exportacao`, `purga`, `certificado`) — nunca
 o tenant nem a mensagem. Uma `listagem` que falha é a base: o processo continua, e a volta seguinte
 tenta outra vez.
 
-**O certificado fica `pendente` em todas as voltas** enquanto a entrega não tiver adaptador: a
-`entrega_sem_adaptador` levanta antes de qualquer gravação, e cada volta monta-o de novo (com a data
-dessa volta) sem o guardar. Entrega-se à mão, em três passos: (1) correr a fase com `correr_fase` e
-uma `entregar` que guarda os bytes num ficheiro e devolve **falso** — a fase fica `em_curso`, com o
-`sha256` e a data de emissão fixados; (2) entregar esse ficheiro ao titular pelo contacto que o
-`platform.owner_contacts` guarda; (3) correr a fase outra vez com uma `entregar` que devolve
-**verdadeiro** — o documento é o mesmo (a mesma data e o mesmo `sha256`), a fase conclui, e o canal do
-titular sai.
+**O certificado espera pelo dono (KAM-098).** A primeira volta depois da purga assina-o e guarda-o no `resultado` da fase
+(`documento`), que não leva dados de pessoas, com a fase `em_curso`. O documento não volta a mudar: tem a mesma data e o mesmo
+`sha256` em cada entrega. Quando o dono o recebe, o lote escreve `entrega` (o canal e a hora), e a volta seguinte apaga o
+contacto do dono e conclui a fase. Com a `KAMBA_SAIDA_DA_LOJA` desligada ninguém o entrega: faz-se à mão, pelo
+[`runbooks/offboarding.md`](runbooks/offboarding.md) §2.1.
 
 **Rodar a chave do certificado.** Uma versão nova `<kid>:<base64>` no cofre, e reiniciar o serviço:
 a chave lê-se no arranque, e o processo só assina com a actual — não lê a anterior. Um certificado
@@ -267,3 +291,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.8 | Dezembro 2026 | KAM-417: a revogação passa a sete passos, sem o canal do Medusa. | Equipa KAMBÁ (redigido por agente) |
 | 1.9 | Dezembro 2026 | KAM-548: numa loja encerrada, o PIN da confirmação em dois passos apaga-se do cofre pela volta do `gwy-canais`, antes da purga; o aviso ao dono diz-lhe que a desligue antes de usar o número noutro serviço. | Equipa KAMBÁ (redigido por agente) |
 | 1.10 | Dezembro 2026 | KAM-564: a purga apaga as mensagens e as respostas do assistente antes das conversas; sem isso parava numa loja com mensagens. | Equipa KAMBÁ (redigido por agente) |
+| 1.11 | Dezembro 2026 | KAM-098: a página de encerrar a loja, a ligação e o certificado por email, o texto das conversas no pacote, e o certificado guardado até o dono o receber. Desligado. | Equipa KAMBÁ (redigido por agente) |

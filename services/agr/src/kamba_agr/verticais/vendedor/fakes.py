@@ -77,8 +77,7 @@ class Produto:
     stock: int
     #: O `stock_modo`. So um `garantido` leva *fact* `stock`, como no executor real.
     stock_modo: str = "garantido"
-    #: KAM-357. A imagem do produto (`media://{asset_id}`). O indice real ainda nao
-    #: a da (KAM-362, spike D3), pelo que vai a `None` e o candidato sai sem ela.
+    #: KAM-357. A chave da fotografia do produto (KAM-362), ou `None` quando nao tem.
     media_ref: str | None = None
 
 

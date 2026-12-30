@@ -53,6 +53,28 @@ groups:
           resumo: Um aviso da mensalidade nao chegou ao dono ha mais de um dia, e uma pessoa tem de o dar.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
 
+      # KAM-605: o dono diz que ja transferiu, e o assistente dele nao para enquanto ninguem lhe responder. Dois dias sao o
+      # prazo que nos damos para ler o extracto; aos cinco a loja anda sem pagar e sem resposta por nossa causa.
+      - alert: mensalidade_declaracao_por_ver
+        expr: 'max(mensalidade_declaracao_por_ver_age_seconds) > 172800'
+        for: 10m
+        labels:
+          severity: P3
+          componente: gov
+        annotations:
+          resumo: Um dono disse ha mais de dois dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
+      - alert: mensalidade_declaracao_esquecida
+        expr: 'max(mensalidade_declaracao_por_ver_age_seconds) > 432000'
+        for: 10m
+        labels:
+          severity: P2
+          componente: gov
+        annotations:
+          resumo: Um dono disse ha mais de cinco dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+
       - alert: mensalidade_sem_preco
         expr: 'max(mensalidade_lojas_sem_preco) > 0'
         for: 1h

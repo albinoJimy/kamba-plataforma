@@ -148,6 +148,11 @@ export interface CorpoDeBotoes {
   readonly texto: string;
   /** Cada botão é um par `(id, titulo)`. O AGR confia no `id`, nunca no título. */
   readonly botoes: readonly { readonly id: string; readonly titulo: string }[];
+  /**
+   * O JPEG do cabeçalho (KAM-362; CONFIRMADO na documentação da Meta dos botões de resposta). **É um extra**: se a Meta
+   * não o aceitar, a mensagem sai sem ele, e a resposta diz `semImagem`.
+   */
+  readonly imagem?: Uint8Array;
 }
 
 /** Uma linha de uma lista: o `id` volta do cliente, a `descricao` é opcional (KAM-375). */
@@ -313,6 +318,8 @@ export type Resultado =
       readonly kind: Categoria;
       /** `true` quando a chave já tinha passado: não houve chamada HTTP. */
       readonly repetido: boolean;
+      /** A mensagem saiu sem a imagem do cabeçalho (KAM-362). */
+      readonly semImagem?: true;
     }
   | {
       readonly ok: false;
@@ -406,7 +413,7 @@ export type EstadoDoFreeTier = (
 
 /** O que o cliente da Meta devolve a um envio. */
 export type RespostaDaMeta =
-  | { readonly ok: true; readonly wamid: string }
+  | { readonly ok: true; readonly wamid: string; readonly semImagem?: true }
   | {
       readonly ok: false;
       /** O `error.code` do corpo. **É por aqui que se ramifica**, nunca pelo estado HTTP. */

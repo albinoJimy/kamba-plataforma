@@ -183,6 +183,17 @@ TEXTOS_DOS_ASSUNTOS: Final = {
 MSG_HUMANO_A_CAMINHO: Final = (
     "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
 )
+#: KAM-607. *Proposta* ao fundador. O 111 e o numero unico da policia, dos bombeiros e da emergencia medica
+#: (INDICIO: Radio Nacional de Angola, 2024-11-28; fontes em `docs/evidencia/KAM-607.md`).
+MSG_PERIGO: Final = (
+    "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. "
+    "Vou também passar a conversa a um colega da loja, que lhe responde aqui."
+)
+#: Sem prometer resposta: serve tambem a loja sem o atendimento configurado (KAM-447).
+MSG_PERIGO_SEM_COLEGA: Final = (
+    "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. "
+    "Não consigo passar a conversa a um colega agora, e não sei quando será possível."
+)
 MSG_DEGRADADO: Final = (
     "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui "
     "assim que puder."

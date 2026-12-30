@@ -33,7 +33,7 @@ MAXIMO_DE_ARTIGOS: Final = 500
 #: preco e a marca pedidos, depois os que tem mais palavras da mensagem.
 SQL_DO_TIPO: Final = f"""
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em, 0::real AS o_score,
-         v.stock_nivel,
+         v.stock_nivel, v.media_ref,
          COALESCE(v.preco_minor <= p.maximo, p.maximo IS NULL)
            AND COALESCE(v.preco_minor >= p.minimo, p.minimo IS NULL) AS no_preco,
          COALESCE(d.fts @@ to_tsquery('idx.kamba_pt', p.pedido), true) AS com_o_pedido
@@ -197,10 +197,10 @@ def completar(
         return procura
     lidas = _do_tipo(conexao, tenant, leitura, procura, tecto_ms) if pedidos else []
     if lidas:
-        cumprem = [l for l in lidas if _campo(l, "no_preco", 8) and _campo(l, "com_o_pedido", 9)]
+        cumprem = [l for l in lidas if _campo(l, "no_preco", 9) and _campo(l, "com_o_pedido", 10)]
         largados: tuple[str, ...] = ()
         if not cumprem:
-            largados = ("preco",) if any(_campo(l, "com_o_pedido", 9) for l in lidas) else ("marca",)
+            largados = ("preco",) if any(_campo(l, "com_o_pedido", 10) for l in lidas) else ("marca",)
         if not largados and _falta_o_qual(leitura, procura, [_linha(l)["nome"] for l in lidas]):
             largados = ("produto",)
         # shortcut: so uma pagina, sem «ver mais». Reve-se se as lojas tiverem muitos artigos do mesmo tipo.

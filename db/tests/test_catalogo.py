@@ -305,6 +305,8 @@ class TestConvencoes(ComBase):
                 "billing_account_changes",
                 "billing_cycle_items",
                 "subscription_items",
+                # KAM-605.
+                "billing_payment_claims",
                 # KAM-058: os passos da regua de cobranca. `uuid` aleatorio pela
                 # regra geral: a auditoria le-os sob a `tenant_iso`, e um
                 # sequencial dizia-lhe quantos passos a plataforma inteira deu.
@@ -602,6 +604,7 @@ class TestConvencoes(ComBase):
                 # pela regra geral («billing_c» < «billing_d» < «billing_o»).
                 ("billing_dunning_steps", "id", "uuid", "gen_random_uuid()"),
                 ("billing_ops_approvals", "id", "uuid", "gen_random_uuid()"),
+                ("billing_payment_claims", "id", "uuid", "gen_random_uuid()"),
                 # KAM-121 (revisao do social do dono): o perfil de marca tem o
                 # `tenant_id` por chave, uma linha por tenant, pela razao da
                 # `trust_level` («billing_o» < «br» < «ca»).
@@ -1634,6 +1637,8 @@ class TestConvencoes(ComBase):
              # KAM-534 (revisao da mensalidade). Pelos `subscription_items_tenant_idx (tenant_id, valido_de)` e
              # `billing_cycle_items_tenant_idx (tenant_id, billing_cycle_id)`. Com FK.
              "subscription_items", "billing_cycle_items",
+             # KAM-605. Pelo `billing_payment_claims_tenant_idx (tenant_id, billing_cycle_id)`. Com FK.
+             "billing_payment_claims",
              # KAM-120 (revisao da Foto de produtos). Os dois comecam pelo
              # `tenant_id`: a unicidade `image_jobs_idempotency_uq` (o pedido
              # repetido) e o `image_jobs_bloqueados_idx` (a fila humana). **Com**
@@ -2625,7 +2630,9 @@ class TestConvencoes(ComBase):
         #
         # **194** desde a revisao da mensalidade (KAM-534): a `subscription_items_tenant_fk`, a composta
         # `billing_cycle_items_ciclo_fk`, a `billing_cycle_items_item_fk` e a `billing_account_changes_conta_fk`.
-        self.assertEqual(len(linhas), 194)
+        #
+        # **195** desde a revisao do «ja transferi» (KAM-605): a composta `billing_payment_claims_ciclo_fk`.
+        self.assertEqual(len(linhas), 195)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

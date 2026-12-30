@@ -823,6 +823,13 @@ funcoes:
       mesma politica. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
 
+  - funcao: platform.custo_das_lojas_ler(p_mes date)
+    adr: ADR-013
+    razao: >-
+      O que cada loja custou num mes, em dolares, quantos SMS recebeu o dono e o que se lhe cobrou (KAM-081). So le, percorre as
+      lojas com o contexto de cada uma, como a `mensalidades_ler`, e nao devolve nada de clientes. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_ve_o_custo_das_lojas.py`.
+
   - funcao: platform.mensalidades_ler()
     adr: ADR-013
     razao: >-
@@ -855,6 +862,27 @@ funcoes:
     razao: >-
       Uma pessoa diz que avisou o dono, porque o SMS nao lhe chegou (KAM-534). So escreve quando e quem, uma vez, no passo
       de uma loja. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_declarar(p_cobranca uuid, p_referencia text)
+    adr: ADR-013
+    razao: >-
+      O dono diz que ja transferiu um mes por pagar da loja dele, uma vez por mes (KAM-605). O `kamba_app` nao escreve no
+      billing, e continua a nao escrever: quem decide se a declaracao segura a paragem e a base, e nada fica pago. So o tenant do
+      contexto. `EXECUTE` so do `kamba_app`. `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_declaracoes_ler()
+    adr: ADR-013
+    razao: >-
+      As transferencias que os donos declararam, dos meses por pagar (KAM-605). Precisa de ser SECURITY DEFINER porque o
+      `kamba_breakglass` nao le tabelas. So devolve a cobranca, a referencia e a idade. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_nao_encontrada(p_loja uuid, p_cobranca uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa procurou no extracto a transferencia declarada e nao a encontrou (KAM-605). Escreve so a resposta, uma vez, e
+      recusa se ja houver quem visse o dinheiro. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
 
   - funcao: platform.mensalidade_conta_propor(p_banco text, p_titular text, p_iban text, p_operador text)

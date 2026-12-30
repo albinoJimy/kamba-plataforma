@@ -11,6 +11,7 @@ import { paginaDeVolta } from "../src/documentos/pagina.ts";
 import { paginaDeRegisto } from "../src/pagina.ts";
 import { paginaDeRecusaDaLigacao } from "../src/pagina_guia.ts";
 import { paginaDosAvisos } from "../src/painel/avisos_sms.ts";
+import { paginaDaSaida } from "../src/painel/encerramento.ts";
 import { paginaDoEmail } from "../src/painel/email_de_entrada.ts";
 import { paginaDoCodigoDaLigacao, paginaSemSessao } from "../src/painel/pagina.ts";
 import { paginaDoTelefone } from "../src/painel/telefone.ts";
@@ -21,6 +22,12 @@ const N = "0123456789abcdef0123456789abcdef";
 const AGORA = new Date("2026-12-28T09:00:00.000Z");
 const troca = { estado: "pendente", prazo: new Date("2026-12-31T09:00:00.000Z"), daqui: true, daKamba: false } as const;
 
+const EMAIL = { estado: "provado", emailMascarado: "a••@loja.example" } as const;
+const SAIDA = {
+  origem: "titular", d0: AGORA, canceladoAt: null, cancelavelAte: null, fases: [], certificado: false,
+  porFechar: { encomendas: 0, reservas: 0, reembolsos: 0 }, dados: { estado: "prontos", geradoAt: AGORA, podeRefazer: true },
+} as const;
+
 /** Por ficheiro, as páginas dele com um campo para o código. */
 const PAGINAS: Readonly<Record<string, readonly string[]>> = {
   "pagina.ts": [paginaDeRegisto({ desafio: "d", dificuldade: 1, nonce: N, chave: "c", token: "" })],
@@ -28,6 +35,7 @@ const PAGINAS: Readonly<Record<string, readonly string[]>> = {
   "painel/pagina.ts": [paginaSemSessao(N), paginaDoCodigoDaLigacao(N, "bilhete")],
   "painel/avisos_sms.ts": [paginaDosAvisos(N, { estado: "por_provar", numeroMascarado: "••• 789" })],
   "painel/email_de_entrada.ts": [paginaDoEmail(N, { estado: "nenhum" })],
+  "painel/encerramento.ts": [paginaDaSaida(N, null, EMAIL), paginaDaSaida(N, SAIDA, EMAIL)],
   "painel/telefone.ts": [paginaDoTelefone(N, null, AGORA), paginaDoTelefone(N, troca, AGORA)],
   "documentos/pagina.ts": [paginaDeVolta(N, "desafio", 1)],
   "recuperar/pagina.ts": [paginaDaRecuperacao(N)],

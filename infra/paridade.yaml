@@ -70,7 +70,7 @@ funcoes:
       - sms
     falta:
       - "parecer KAM-104"
-      - "medicao KAM-531"
+      - "medicao KAM-538"
       - "servidor KAM-077"
   - id: criar_loja
     nome: "Uma loja aprovada nasce sozinha"
@@ -318,6 +318,14 @@ funcoes:
     pede:
       - escolhas
       - reler_conteudos
+  - id: foto_do_produto
+    nome: "A fotografia do produto na conversa"
+    abre: depois
+    pede:
+      - ficha
+    falta:
+      - "medicao KAM-362"
+      - textos
   - id: variantes
     nome: "A cor e o tamanho"
     abre: primeira_loja
@@ -450,7 +458,6 @@ antes_de_abrir:
   - KAM-538
   - KAM-540
   - KAM-550
-  - KAM-554
   - KAM-558
   - KAM-568
   - KAM-569
@@ -462,6 +469,7 @@ antes_de_abrir:
   - KAM-593
   - KAM-595
   - KAM-596
+  - KAM-607
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -470,6 +478,8 @@ nao_trava:
     razao: "Só falta aprovar textos, na função `segunda_pessoa`."
   - ticket: KAM-534
     razao: "A mensalidade: decisão do fundador de não a exigir para a primeira loja, escrita no ticket."
+  - ticket: KAM-605
+    razao: "É o que falta antes de ligar a paragem do KAM-534, e vai desligado com ela."
   - ticket: KAM-506
     razao: "Só conta com a vertical Serviços ligada."
   - ticket: KAM-594
@@ -1050,6 +1060,16 @@ diferencas:
       KAM-388: a ficha do produto e os botões do artigo escolhido. Medido em `staging`; falta a ordem do fundador
       para produção.
     credor: KAM-388
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_FOTO_DO_PRODUTO"
+    difere: só em staging
+    funcao: foto_do_produto
+    estado: em_falta
+    razao: >-
+      KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
+      (KAM-606). Falta medir, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-362
   - eixo: variavel
     nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"

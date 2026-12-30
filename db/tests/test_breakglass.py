@@ -33,6 +33,7 @@ ficheiro e nao exigem `em_head()` depois de recusar, pela licao do KAM-089.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import re
@@ -1724,6 +1725,16 @@ class TestOModuloDoHost(unittest.TestCase):
         self.assertNotIn("*", sudoers)
         self.assertEqual(sudoers.count("env_keep"), 1)
         self.assertIn("Defaults!KAMBA_BREAKGLASS env_keep", sudoers)
+
+    def test_corre_no_python_3_8_do_primeiro_servidor(self) -> None:
+        """KAM-605: um `zip(strict=True)` e um `removeprefix` passaram a revisao, e rebentavam a meio de uma accao. Correu-se
+        tambem num 3.8 verdadeiro (`docs/evidencia/KAM-605.md` §3)."""
+        arvore = ast.parse((self.MODULO / "kamba_breakglass.py").read_text(encoding="utf-8"), feature_version=(3, 8))
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Attribute):
+                self.assertNotIn(no.attr, ("removeprefix", "removesuffix", "UTC"), f"linha {no.lineno}")
+            if isinstance(no, ast.Call) and getattr(no.func, "id", "") == "zip":
+                self.assertEqual(no.keywords, [], f"linha {no.lineno}")
 
     def test_a_base_fica_fora_da_entrada_nos_dois_lados(self) -> None:
         variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")

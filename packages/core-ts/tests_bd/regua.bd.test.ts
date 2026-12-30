@@ -22,6 +22,7 @@ import {
   MetricasDaRegua,
   VoltaDaCobranca,
   correrRegua,
+  declararTransferencia,
   mensalidadeDaLoja,
   mudarPlano,
   somarDias,
@@ -134,6 +135,26 @@ describe("a régua de cobrança contra a base", () => {
     }
   };
 
+  /** O dono diz que transferiu, como `kamba_app` e no contexto da loja. */
+  const transferi = async (t: string, cobranca: string) => {
+    const c = await app.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT set_config('app.tenant_id', $1, true)", [t]);
+      const r = await declararTransferencia(c, cobranca, "FT-2027/001");
+      await c.query("COMMIT");
+      return r;
+    } finally {
+      c.release();
+    }
+  };
+  /** Uma pessoa procurou e não encontrou. A hora é a do ensaio, e não a da base. */
+  const naoEncontrada = async (t: string, cobranca: string, agora: Date) => {
+    const r = await consola.query("SELECT platform.mensalidade_nao_encontrada($1, $2, 'nada no extracto', 'armando') AS r", [t, cobranca]);
+    assert.equal(r.rows[0]?.r, "mensalidade_nao_encontrada");
+    await admin.query("UPDATE platform.billing_payment_claims SET recusado_at = $2 WHERE tenant_id = $1", [t, agora]);
+  };
+
   /** Só as lojas de cada ensaio: a régua olha para todas as da base. */
   async function limpar(): Promise<void> {
     await admin.query("UPDATE platform.tenants SET estado = 'onboarding' WHERE estado IN ('ativo', 'restrito', 'suspenso')").catch(() => undefined);
@@ -207,7 +228,7 @@ describe("a régua de cobrança contra a base", () => {
     assert.deepEqual(
       { ...devido },
       {
-        referencia: String(mes?.cobranca).slice(0, 8), inicio: DIA_10, fim: somarDias(String(lida?.proximo.inicio), -1), valorMinor: BigInt(BASE), paga: false,
+        id: String(mes?.cobranca), declarada: null, referencia: String(mes?.cobranca).slice(0, 8), inicio: DIA_10, fim: somarDias(String(lida?.proximo.inicio), -1), valorMinor: BigInt(BASE), paga: false,
         pagarPara: mes?.pagar_para, parcelas: base, vista: false, ate: somarDias(DIA_10, 9), avisadoDaParagem: true,
       },
     );
@@ -322,6 +343,78 @@ describe("a régua de cobrança contra a base", () => {
     assert.equal(await adiada(no(10)), 1, "ha uma aprovacao a meio");
     assert.match(metricas.exposicao(), /mensalidade_paragens_adiadas 1/);
     assert.equal((await assinatura(t)).parado, false);
+  });
+
+  it("quem diz que já transferiu não pára nem recebe avisos enquanto ninguém lhe responde (KAM-605)", async () => {
+    const t = await loja();
+    for (const d of [0, 3, 7, 8]) await dia(d);
+    const c = String((await ciclos(t))[0]?.cobranca);
+    assert.equal(await transferi(t, c), "declarada");
+    const antes = sms.enviados.length;
+    for (const d of [10, 14, 25]) await dia(d);
+    assert.deepEqual([(await assinatura(t)).parado, sms.enviados.length], [false, antes]);
+    const lida = (await pagina(t, no(25)))?.meses[0]?.declarada;
+    assert.deepEqual([lida?.referencia, lida?.recusada, lida?.segura], ["FT-2027/001", false, true]);
+
+    // Não se encontrou: o dono lê o último aviso outra vez, com dias para pagar, e só depois pára.
+    await naoEncontrada(t, c, no(26));
+    assert.deepEqual([(await pagina(t, no(26)))?.meses[0]?.declarada?.recusada, (await pagina(t, no(26)))?.meses[0]?.ate], [true, null]);
+    await dia(27);
+    assert.deepEqual([(await assinatura(t)).parado, sms.enviados.length - antes], [false, 1]);
+    assert.equal((await pagina(t, no(27)))?.meses[0]?.ate, somarDias(DIA_10, 29));
+    await dia(29);
+    assert.equal((await assinatura(t)).parado, false);
+    await dia(30);
+    assert.equal((await assinatura(t)).parado, true);
+    assert.equal(sms.enviados.length - antes, 2, "o aviso repetido, e o que diz que parou");
+  });
+
+  it("não encontrada um dia depois do último aviso: também se avisa outra vez antes de parar (KAM-605)", async () => {
+    const t = await loja();
+    for (const d of [0, 3, 7]) await dia(d);
+    const c = String((await ciclos(t))[0]?.cobranca);
+    await transferi(t, c);
+    await naoEncontrada(t, c, no(8));
+    for (const d of [8, 9, 10, 12]) await dia(d);
+    assert.equal((await assinatura(t)).parado, false, "o aviso repetido saiu no dia 10");
+    await dia(13);
+    assert.equal((await assinatura(t)).parado, true);
+  });
+
+  it("uma declaração feita a meio da volta segura a paragem das lojas que faltam (KAM-605)", async () => {
+    const [primeira, segunda] = [await loja(), await loja()].sort() as [string, string];
+    for (const d of [0, 3, 7]) await dia(d);
+    await cobrar(no(10));
+    const c = String((await ciclos(segunda))[0]?.cobranca);
+    const mandar = sms.send.bind(sms);
+    let disse = false;
+    sms.send = async (...a: Parameters<typeof mandar>) => {
+      if (!disse) {
+        disse = true;
+        await transferi(segunda, c);
+      }
+      return mandar(...a);
+    };
+    await volta(no(10));
+    assert.deepEqual([(await assinatura(primeira)).parado, (await assinatura(segunda)).parado], [true, false]);
+  });
+
+  it("uma declaração a meio da volta também cala o último aviso (KAM-605)", async () => {
+    const [primeira, segunda] = [await loja(), await loja()].sort() as [string, string];
+    for (const d of [0, 3]) await dia(d);
+    await cobrar(no(7));
+    const c = String((await ciclos(segunda))[0]?.cobranca);
+    const mandar = sms.send.bind(sms);
+    let disse = false;
+    sms.send = async (...a: Parameters<typeof mandar>) => {
+      if (!disse) {
+        disse = true;
+        await transferi(segunda, c);
+      }
+      return mandar(...a);
+    };
+    await volta(no(7));
+    assert.deepEqual([(await passos(primeira)).length, (await passos(segunda)).length], [3, 2]);
   });
 
   it("sem a flag da paragem nenhum aviso a promete; ligada semanas depois, avisa-se primeiro", async () => {

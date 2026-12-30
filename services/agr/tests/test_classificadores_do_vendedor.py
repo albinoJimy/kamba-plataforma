@@ -21,6 +21,7 @@ from kamba_agr.verticais.vendedor import arestas
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.classificador import (
     INTENCOES_DO_MODELO,
+    PERIGO,
     ClassificadorDeIntencao,
     interpretar,
 )
@@ -56,7 +57,7 @@ class TestOClassificadorDeIntencao(unittest.TestCase):
         self.assertNotIn("confirmar", INTENCOES_DO_MODELO)
         self.assertIsNone(interpretar("confirmar"))
         self.assertEqual(
-            set(INTENCOES_DO_MODELO) - set(DO_MODELO) | {"confirmar"}, set(arestas.INTENCOES)
+            set(INTENCOES_DO_MODELO) - set(DO_MODELO) - {PERIGO} | {"confirmar"}, set(arestas.INTENCOES)
         )
 
     def test_sem_estado_nao_se_chama(self) -> None:
@@ -82,6 +83,13 @@ class TestNoGrafo(unittest.TestCase):
         final, transporte, _, _ = self._turno(_resposta("ok"), _resposta("info_loja"))
         self.assertEqual(final["intent"], "info_loja")
         self.assertEqual(len(transporte.chamadas), 2)
+
+    def test_o_perigo_lido_na_intencao_passa_e_nao_pergunta(self) -> None:
+        """KAM-607, a segunda rede. O «humano» do modelo so oferece um colega (KAM-587); isto passa a conversa."""
+        final, _, _, saida = self._turno(_resposta("ok"), _resposta("perigo"))
+        self.assertEqual((final["intent"], final["handoff_motivo"]), ("humano", "perigo"))
+        self.assertNotIn(INDECIDIDA, str(final["messages"]))
+        self.assertIn("111", saida.textos[0])  # sem HND neste ensaio
 
     def test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente(self) -> None:
         final, _, lig, _ = self._turno(_resposta("ok"), _resposta("info_loja"))

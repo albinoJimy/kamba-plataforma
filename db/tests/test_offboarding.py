@@ -601,9 +601,18 @@ class TestExportacao(ComOffboarding):
         assinante_a = self.cur.fetchone()[0]
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (b,))
         assinante_b = self.cur.fetchone()[0]
+        # KAM-098: o texto das conversas, o de quem escreve e o da loja.
+        for tenant, letra in ((a, "a"), (b, "b")):
+            self.cur.execute("UPDATE platform.agent_messages SET texto = %s WHERE tenant_id = %s", (f"escrito-em-{letra}", tenant))
+            self.cur.execute("UPDATE platform.agent_replies SET texto = %s WHERE tenant_id = %s", (f"dito-em-{letra}", tenant))
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
+        for valor in ("escrito-em-a", "dito-em-a"):
+            self.assertIn(valor.encode(), conteudo)
+        for valor in ("escrito-em-b", "dito-em-b"):
+            self.assertNotIn(valor.encode(), conteudo)
+        self.assertEqual(r["manifesto"]["coleccoes"]["mensagens"], 2)
         for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", "falta-sku-de-a", "corrigida-sku-de-a", assinante_a):
             self.assertIn(valor.encode(), conteudo)
         for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
@@ -633,7 +642,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.16.0")
+        self.assertEqual(manifesto["versao"], "1.17.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
@@ -1025,6 +1034,43 @@ class TestCertificado(ComOffboarding):
                                      copias_expiram_em_dias=35, entregar=lambda *_: True)
         self.assertEqual(primeira["sha256"], segunda["sha256"])
         self.assertEqual(self.fase(a, "certificado")[0], "concluida")
+
+    def test_o_certificado_espera_guardado_pela_entrega_do_painel_ou_do_email(self) -> None:
+        """KAM-098: este processo guarda-o e nao o entrega; o contacto do dono so sai depois de ele o ter."""
+        from kamba_core.offboarding.certificado import entrega_pelo_titular
+        from kamba_core.offboarding.processo import fases_por_correr
+
+        a = self.purgado()
+        self.cur.execute(
+            "INSERT INTO platform.owner_contacts (tenant_id, canal, endereco_enc, verificado_at) "
+            "VALUES (%s, 'email', %s, now())", (a, b"x" * 60))
+        emitir = lambda dia: emitir_certificado(  # noqa: E731
+            self.batch, a, D31 + timedelta(days=dia), chave=CHAVE, kid="k", copias_expiram_em_dias=35,
+            entregar=entrega_pelo_titular)
+        contacto = factories.contacto(self.cur, a)
+        self.cur.execute(
+            "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, "
+            "contact_id, decidido_at) VALUES (%s, 'troca:x', %s, true, now(), 'feita', %s, now())", (a, "ab" * 32, contacto))
+        por_correr = lambda: [f for t, f in fases_por_correr(self.batch, D31 + timedelta(days=5)) if t == a]  # noqa: E731
+        self.assertEqual(por_correr(), ["certificado"])
+        emitir(0)
+        estado, resultado = self.fase(a, "certificado")
+        self.assertEqual(estado, "em_curso")
+        self.assertTrue(verificar_certificado(resultado["documento"], CHAVE))
+        self.assertEqual(self.contar("platform.owner_contacts", a), 1)
+        self.assertEqual(self.contar("platform.owner_phone_changes", a), 1, "e quem diz a quem se entrega")
+        self.assertEqual(por_correr(), [], "guardado e por entregar, ja nao ha o que este processo faca")
+        # O `onboarding-web` manda-o, ou o dono descarrega-o, e o lote escreve a entrega.
+        self.cur.execute(
+            "UPDATE platform.offboarding_run SET resultado = resultado || "
+            "'{\"entrega\": {\"canal\": \"email\"}}'::jsonb WHERE tenant_id = %s AND fase = 'certificado'", (a,))
+        self.assertEqual(por_correr(), ["certificado"])
+        emitir(1)
+        estado, depois = self.fase(a, "certificado")
+        self.assertEqual(estado, "concluida")
+        self.assertEqual(depois["documento"], resultado["documento"], "o dono ainda o descarrega")
+        self.assertEqual(self.contar("platform.owner_contacts", a), 0)
+        self.assertEqual(self.contar("platform.owner_phone_changes", a), 0)
 
     def test_sem_purga_concluida_nao_ha_certificado(self) -> None:
         a = self.tenant()

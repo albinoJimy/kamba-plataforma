@@ -157,7 +157,8 @@ O que é deste ticket é o que se **faz** com cada resposta:
 | `ativo` | sim | sim | normal |
 
 **O assistente parado por falta da mensalidade** (KAM-534, com a `KAMBA_PARAGEM_DO_ASSISTENTE` ligada) não é um regime: a loja continua `ativo`.
-O CHR abre a conversa e pára antes do assistente, com o desfecho `assistente_parado`. **O cliente não recebe nada**, por decisão do fundador de 2026-12-27. Passa o que é de uma encomenda já feita: os botões `falta:` e `dia:`, e o ficheiro de quem tem uma transferência por pagar.
+O CHR abre a conversa e pára antes do assistente, com o desfecho `assistente_parado`. **O cliente não recebe nada**, por decisão do fundador de 2026-12-27. Passa o que é de uma encomenda já feita: os botões dela (`BOTOES_COM_O_ASSISTENTE_PARADO`), o «Falar com um colega», que vai a uma pessoa, e o ficheiro de quem tem uma transferência por pagar.
+Passam também os três botões do aviso de consentimento, que um desses toques pode abrir, e a segunda pessoa que confirma pagamentos (KAM-605). A confirmação do «PARAR» sai sem o convite a escrever outra vez.
 O PARAR conta na mesma, e uma conversa que já estava com um colega ou com o dono segue. O texto dessa mensagem não se guarda.
 
 > **«Registar» aqui é a conversa, e não o registo de entrada.** A linha de
@@ -371,3 +372,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.5 | Dezembro 2026 | KAM-441: um aviso da Meta que muda o canal esquece-o logo na *cache* da entrada (§9). | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | KAM-547: numa loja por activar, a conversa do teste do dono vai ao aviso e ao assistente (§4). | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | KAM-534: o assistente calado de uma loja que não pagou a mensalidade, atrás de flag desligada (§4). | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | KAM-605: os botões que passam numa loja com o assistente parado (§4). | Equipa KAMBÁ (redigido por agente) |

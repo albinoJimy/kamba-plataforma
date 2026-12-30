@@ -341,6 +341,23 @@ class TestModosDoHnd(unittest.TestCase):
             )
         self.assertEqual([c["motivo"] for c in cargas], ["handoff_degradado"])
 
+    def test_a_pausa_de_quem_esta_em_perigo_leva_o_motivo_dela(self) -> None:
+        """KAM-607: e por ele que o aviso do HND diz para onde ligar. Um HND anterior recusa-o, e o aviso sai daqui."""
+        for estado, erro in ((200, ConversaPausadaPelaPlataforma), (400, HandoffIndisponivel)):
+            with self.subTest(estado=estado):
+                cargas: list = []
+                modos = ModosDoHnd(
+                    base="http://hnd", credencial=lambda: "c",
+                    transporte=lambda _u, _c, carga, _t: (cargas.append(carga), (estado, {}))[1],
+                )
+                with self.assertRaises(erro) as visto:
+                    ServicoDeHandoff(None, modos, metricas=MetricasDoAgr()).abrir(
+                        handoff_id="h1", tenant_id=TENANT, contact_id=CONTACTO, conversation_id=CONVERSA,
+                        motivo=nos_mod.MOTIVO_PERIGO, resumo="r",
+                    )
+                self.assertEqual(isinstance(visto.exception, ConversaPausadaPelaPlataforma), estado == 200)
+                self.assertEqual([c["motivo"] for c in cargas], ["handoff_degradado_perigo"])
+
 
 class TestServico(unittest.TestCase):
     def setUp(self) -> None:

@@ -113,6 +113,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "telefones inventados nas frases escritas as cegas, para medir se o detector os esconde do modelo (KAM-600)",
   },
   {
+    ficheiro: "eval/guardas/treino/d_nomes.jsonl",
+    ocorrencias: 3,
+    razao:
+      "telefones inventados nas frases com que se treina o reconhecimento de nomes (KAM-604)",
+  },
+  {
     ficheiro: "services/agr/tests/test_minimizacao.py",
     ocorrencias: 1,
     razao:

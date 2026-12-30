@@ -183,6 +183,8 @@ class TestCatalogoReal(ComBase):
                 # `sementes.SEM_RECEITA_COM_RAZAO`.
                 ("platform", "billing_dunning_steps", "tenant_id"),
                 ("platform", "billing_ops_approvals", "tenant_id"),
+                # KAM-605.
+                ("platform", "billing_payment_claims", "tenant_id"),
                 # KAM-121: o perfil de marca do social («bi» < «br» < «ca»).
                 ("platform", "brand_profile", "tenant_id"),
                 # KAM-390: as importacoes por CSV («catalog_im» < «catalog_in»).
@@ -637,6 +639,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-534: o `kamba_pay` procura, em todas as lojas, o que ja tem duas aprovacoes. So le.
                 ("billing_ops_approvals", "pay_billing_aprovacoes", "SELECT", "{kamba_pay}"),
                 ("billing_ops_approvals", "tenant_iso", "ALL", "{public}"),
+                # KAM-605.
+                ("billing_payment_claims", "tenant_iso", "ALL", "{public}"),
                 ("bookings", "tenant_iso", "ALL", "{public}"),
                 # KAM-121: o perfil de marca do social, uma politica so («bo» < «br»).
                 ("brand_profile", "tenant_iso", "ALL", "{public}"),
@@ -1061,6 +1065,8 @@ class TestCatalogoReal(ComBase):
              # KAM-058: os passos da regua («billing_c» < «billing_d»).
              "billing_dunning_steps",
              "billing_ops_approvals",
+             # KAM-605.
+             "billing_payment_claims",
              # KAM-121: o perfil de marca do social («bi» < «br» < «ca»).
              "brand_profile",
              # KAM-390: as importacoes por CSV («catalog_im» < «catalog_in»).
@@ -1926,6 +1932,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)",
     )
 
+    #: KAM-081: o que cada loja custou num mes, na consola.
+    CUSTOS_NA_ALLOWLIST = ("platform.custo_das_lojas_ler(p_mes date)",)
+
     #: KAM-534: a mensalidade das lojas, na consola.
     MENSALIDADE_NA_ALLOWLIST = (
         "platform.mensalidades_ler()",
@@ -1934,6 +1943,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_motivo text, p_operador text)",
         "platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_avisado(p_loja uuid, p_passo uuid, p_motivo text, p_operador text)",
+        "platform.mensalidade_declarar(p_cobranca uuid, p_referencia text)",
+        "platform.mensalidade_declaracoes_ler()",
+        "platform.mensalidade_nao_encontrada(p_loja uuid, p_cobranca uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_conta_propor(p_banco text, p_titular text, p_iban text, p_operador text)",
         "platform.mensalidade_conta_confirmar(p_mudanca uuid, p_iban text, p_operador text)",
     )
@@ -2053,6 +2065,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.CONTRATOS_NA_ALLOWLIST)
             | set(self.AUTORIZACOES_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
+            | set(self.CUSTOS_NA_ALLOWLIST)
             | set(self.MENSALIDADE_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)

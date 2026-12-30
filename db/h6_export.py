@@ -180,10 +180,14 @@ SQL_LLM_POR_DIA: Final = """
    WHERE rubrica = 'llm' AND dia >= %s
 """
 
+#: O nosso lado da reconciliacao, contado como o LiteLLM conta: em dias UTC, e sem o `screening`, que se grava com a loja e se
+#: paga pela chave da plataforma (KAM-195). A vista tem outro dia e nao separa o papel.
 SQL_LLM_POR_TENANT: Final = """
   SELECT tenant_id::text, coalesce(sum(custo_usd), 0)
-    FROM platform.v_tenant_cost_daily
-   WHERE rubrica = 'llm' AND dia BETWEEN %s AND %s
+    FROM dat.llm_call_log
+   WHERE papel <> 'screening' AND resultado <> 'destino_negado'
+     AND ts >= (%s::date)::timestamp AT TIME ZONE 'UTC'
+     AND ts < (%s::date + 1)::timestamp AT TIME ZONE 'UTC'
    GROUP BY tenant_id
 """
 

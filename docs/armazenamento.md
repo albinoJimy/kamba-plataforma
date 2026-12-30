@@ -326,3 +326,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.6 | Dezembro 2026 | **KAM-255**: a linha do `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5 e o ponto 6 do §8 dizem o endereço: a origem da borda, que encaminha ao `seaweedfs`, pela rede `sto`, só a leitura de um objecto da classe `arte` por URL assinado. Escrita como 1.5 e renumerada na integração, depois do KAM-252. | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | **KAM-566**: a cifra em repouso dos ficheiros, no §4 e no §7. Não cobre a base, a fila nem o disco do nó. | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-568**: a cópia cifrada dos ficheiros e o restauro, no §7. Por ligar, até haver fornecedor. | Equipa KAMBÁ (redigido por agente) |
+| 1.9 | Dezembro 2026 | **KAM-362**: há mais uma classe, a `produto`, com a cópia da fotografia que o cliente vê (dicionário §3.219). Entra na cifra, na cópia e na saída da loja como as outras. | Equipa KAMBÁ (redigido por agente) |

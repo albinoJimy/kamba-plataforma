@@ -130,7 +130,7 @@ class ComBilling(ComLedger):
         """
         for tenant in self._tenants:
             # Tambem as dos ciclos presos ao ledger: o `downgrade` da `0208` recusa-se com elas, e esta suite desce por ela.
-            for tabela in ("billing_dunning_steps", "billing_cycle_items", "subscription_items"):
+            for tabela in ("billing_payment_claims", "billing_dunning_steps", "billing_cycle_items", "subscription_items"):
                 self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
             for tabela in ("commission_accruals", "billing_ops_approvals"):
                 self.semente.execute(

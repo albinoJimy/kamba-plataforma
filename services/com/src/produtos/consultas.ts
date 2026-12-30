@@ -238,6 +238,22 @@ export const SQL_PUBLICAR = `
 `;
 
 /**
+ * A fotografia que o cliente vê (KAM-362), só num produto à venda. Não há evento: o índice não a guarda, e quem pesquisa lê-a na `v_oferta_viva`.
+ *
+ * Uma que o dono já tirou não volta (KAM-606): fica a que lá está, e a cópia acabada de gravar marca-se para apagar.
+ */
+export const SQL_GRAVAR_FOTO = `
+  WITH nova AS (SELECT $3::text AS chave)
+  UPDATE platform.offer_terms
+     SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,
+         foto_por_apagar_at = CASE WHEN chave = ANY (fotos_retiradas) THEN clock_timestamp() ELSE foto_por_apagar_at END,
+         atualizado_at = clock_timestamp()
+    FROM nova
+   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado = 'publicado'
+  RETURNING sku
+`;
+
+/**
  * Renova o `stock_verificado_at` de um SKU. É o ajuste de stock do critério 5.
  *
  * **Não escreve a `stock_quantidade`**: o `kamba_app` não tem `UPDATE` nessa
@@ -343,6 +359,7 @@ export const SQL_OFERTA_DO_PAINEL = `
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
+         foto_ref IS NOT NULL AS com_fotografia,
          categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms

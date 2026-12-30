@@ -50,7 +50,7 @@ SQL_ALTERNATIVAS: Final = f"""
      LIMIT 1
   )
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         0::real AS o_score, v.stock_nivel
+         0::real AS o_score, v.stock_nivel, v.media_ref
     FROM a
     JOIN idx.search_doc d ON d.tenant_id = {_DO_TENANT} AND d.visivel
      AND d.categoria_canon = a.categoria_canon AND d.product_ref <> a.product_ref
@@ -65,7 +65,7 @@ SQL_ALTERNATIVAS: Final = f"""
 #: A referencia que o cliente escreveu, igual a que a loja deu ao artigo.
 SQL_POR_REFERENCIA: Final = f"""
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         1::real AS o_score, v.stock_nivel
+         1::real AS o_score, v.stock_nivel, v.media_ref
     FROM platform.v_oferta_viva v
    WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND lower(v.sku) = ANY(%s::text[])
      AND {_ACTIVA}
@@ -79,7 +79,7 @@ SQL_POR_REFERENCIA: Final = f"""
 #: com a RLS de quem le, porque a vista e o que se pode citar ao cliente, e o codigo nao se cita.
 SQL_POR_CODIGO: Final = f"""
   WITH m AS (
-    SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em, v.stock_nivel, d.ordem,
+    SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em, v.stock_nivel, v.media_ref, d.ordem,
            CASE WHEN lower(v.sku) = d.dita THEN 0
                 WHEN lpad(o.codigo_barras, 14, '0') = d.codigo THEN 1 ELSE 2 END AS grau
       FROM platform.v_oferta_viva v
@@ -90,10 +90,11 @@ SQL_POR_CODIGO: Final = f"""
            OR ltrim(replace(v.sku, '-', ''), '0') = ltrim(d.codigo, '0')
      WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND {_ACTIVA}
   ), n AS (SELECT m.*, min(grau) OVER (PARTITION BY ordem) AS melhor FROM m)
-  SELECT n.sku, n.product_ref, n.nome, n.preco_minor, n.preco_tipo, n.lido_em, 1::real AS o_score, n.stock_nivel
+  SELECT n.sku, n.product_ref, n.nome, n.preco_minor, n.preco_tipo, n.lido_em, 1::real AS o_score, n.stock_nivel,
+         n.media_ref
     FROM n
    WHERE grau = melhor
-   GROUP BY 1, 2, 3, 4, 5, 6, 8
+   GROUP BY 1, 2, 3, 4, 5, 6, 8, 9
    ORDER BY min(ordem), n.sku
    LIMIT {MAXIMO_DE_AJUDAS}
 """

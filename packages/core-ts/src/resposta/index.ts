@@ -40,6 +40,7 @@ export {
   MOTIVOS_DA_ARTE_RECUSADA,
   arteDoSto,
   chaveDaArte,
+  eFotoDeProduto,
   exigirJpeg,
   type LerArte,
   type MotivoDaArteRecusada,

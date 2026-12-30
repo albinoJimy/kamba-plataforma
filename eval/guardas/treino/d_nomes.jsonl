@@ -1,0 +1,798 @@
+{"texto": "Sr. Preto é o nome do senhor, ele quer a tinta preta", "pii": ["Sr. Preto"], "tipo": ["PESSOA"], "negocio": ["tinta preta"]}
+{"texto": "pastor Daniel vai passar buscar as cadeiras plásticas", "pii": ["Daniel"], "tipo": ["PESSOA"], "negocio": ["cadeiras plásticas"]}
+{"texto": "gravata bordô", "pii": [], "tipo": [], "negocio": ["gravata", "bordô"]}
+{"texto": "boa noite, o site não abre", "pii": [], "tipo": [], "negocio": ["site"]}
+{"texto": "o Gordo do gelo quer arca grande", "pii": ["Gordo"], "tipo": ["PESSOA"], "negocio": ["arca"]}
+{"texto": "Armindo, cabo hdmi", "pii": ["Armindo"], "tipo": ["PESSOA"], "negocio": ["cabo hdmi"]}
+{"texto": "a encomenda que o Ricardo fez, cancela", "pii": ["Ricardo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "bolo rei 2", "pii": [], "tipo": [], "negocio": ["bolo rei", "2"]}
+{"texto": "tem bola do Real Madrid?", "pii": [], "tipo": [], "negocio": ["Real Madrid"]}
+{"texto": "cartolina 10 folhas + cola + tesoura", "pii": [], "tipo": [], "negocio": ["cartolina", "10 folhas", "cola", "tesoura"]}
+{"texto": "devolve o troco na conta da Rosa: 0055 0000 3421 9087 1014 5", "pii": ["Rosa", "0055 0000 3421 9087 1014 5"], "tipo": ["PESSOA", "CONTA"], "negocio": []}
+{"texto": "ya Mano Lito tou a porta", "pii": ["Mano Lito"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o Kiambi e o Kiami são irmãos, cada um quer a sua mochila", "pii": ["Kiambi", "Kiami"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["mochila"]}
+{"texto": "Vitória quer Victoria's Secret original", "pii": ["Vitória"], "tipo": ["PESSOA"], "negocio": ["Victoria's Secret"]}
+{"texto": "jogo de pratos 24 peças", "pii": [], "tipo": [], "negocio": ["jogo de pratos", "24 peças"]}
+{"texto": "rosa ou bege?", "pii": [], "tipo": [], "negocio": ["rosa", "bege"]}
+{"texto": "o leite Nido é pra bebé da Claudete", "pii": ["Claudete"], "tipo": ["PESSOA"], "negocio": ["leite Nido"]}
+{"texto": "bolacha Maria 10 pacotes", "pii": [], "tipo": [], "negocio": ["bolacha Maria", "10 pacotes"]}
+{"texto": "boa, aqui Suraia. vcs têm hena?", "pii": ["Suraia"], "tipo": ["PESSOA"], "negocio": ["hena"]}
+{"texto": "aguardente não, quero chá Príncipe", "pii": [], "tipo": [], "negocio": ["aguardente", "chá", "Príncipe"]}
+{"texto": "o tamanho não serviu", "pii": [], "tipo": [], "negocio": ["tamanho"]}
+{"texto": "o código é REF-2291", "pii": [], "tipo": [], "negocio": ["REF-2291"]}
+{"texto": "pode escrever Trindade", "pii": ["Trindade"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o jacinto mecanico vai aí buscar os parafusos", "pii": ["jacinto"], "tipo": ["PESSOA"], "negocio": ["parafusos"]}
+{"texto": "Hamilton quer película de vidro", "pii": ["Hamilton"], "tipo": ["PESSOA"], "negocio": ["película de vidro"]}
+{"texto": "Pio 931 sem crédito, liga tu", "pii": ["Pio"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Sónia e Sandra vão juntas experimentar os vestidos", "pii": ["Sónia", "Sandra"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["vestidos"]}
+{"texto": "arroz Tio João 25kg ainda 18.500?", "pii": [], "tipo": [], "negocio": ["arroz Tio João", "25kg", "18.500"]}
+{"texto": "Dr. Kapapelo requisita 2 cadeiras de escritório", "pii": ["Dr. Kapapelo"], "tipo": ["PESSOA"], "negocio": ["2 cadeiras de escritório"]}
+{"texto": "de borla não né 😂 sou a Tatiana", "pii": ["Tatiana"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sapatos Christian Louboutin réplica têm?", "pii": [], "tipo": [], "negocio": ["sapatos", "Christian Louboutin"]}
+{"texto": "boneca Barbie 3 unidades", "pii": [], "tipo": [], "negocio": ["Barbie", "3"]}
+{"texto": "vinho Casal Garcia 6 garrafas", "pii": [], "tipo": [], "negocio": ["vinho", "Casal Garcia", "6 garrafas"]}
+{"texto": "reserva pro Chico Bala", "pii": ["Chico Bala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boas, Ngangula da obra, mandem 50 varões 12mm", "pii": ["Ngangula"], "tipo": ["PESSOA"], "negocio": ["50 varões", "12mm"]}
+{"texto": "email: m.tchiteculo@yahoo.fr / nom: Marie Tchiteculo", "pii": ["m.tchiteculo@yahoo.fr", "Marie Tchiteculo"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"texto": "não sei se anotaram: Feliciana, 1 botija", "pii": ["Feliciana"], "tipo": ["PESSOA"], "negocio": ["1 botija"]}
+{"texto": "parabéns à Keila pelo atendimento 👏", "pii": ["Keila"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Jessy do salão: shampoo sem sulfato", "pii": ["Jessy"], "tipo": ["PESSOA"], "negocio": ["shampoo"]}
+{"texto": "toalha de banho grande azul marinho", "pii": [], "tipo": [], "negocio": ["toalha", "azul marinho"]}
+{"texto": "tem garantia de quantos meses", "pii": [], "tipo": [], "negocio": []}
+{"texto": "Quissua quer cortinado até ao chão", "pii": ["Quissua"], "tipo": ["PESSOA"], "negocio": ["cortinado"]}
+{"texto": "a moça de tranças, acho que é Tina, prometeu guardar 2 perucas", "pii": ["Tina"], "tipo": ["PESSOA"], "negocio": ["2 perucas"]}
+{"texto": "levei a sacola da Teodora por engano", "pii": ["Teodora"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Yara viu no status e apaixonou pelo conjunto lilás", "pii": ["Yara"], "tipo": ["PESSOA"], "negocio": ["conjunto lilás"]}
+{"texto": "pão de forma Kero ou o normal", "pii": [], "tipo": [], "negocio": ["pão de forma", "Kero"]}
+{"texto": "manda DM pro @boss.weza244, é do meu mano Weza", "pii": ["@boss.weza244", "Weza"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"texto": "não quero ser atendido pelo Fábio, foi mal educado", "pii": ["Fábio"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o senhor Armando já me conhece, pergunta só", "pii": ["Armando"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Ntumba Grace - Viana, Zango 3, quadra F, casa 9", "pii": ["Ntumba Grace", "Viana, Zango 3, quadra F, casa 9"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "é ao pé do cemitério da Santa Ana?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "bacia 60 litros", "pii": [], "tipo": [], "negocio": ["bacia", "60 litros"]}
+{"texto": "a Djamila não vai conseguir ir hj", "pii": ["Djamila"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "panela Silampos original?", "pii": [], "tipo": [], "negocio": ["panela Silampos"]}
+{"texto": "Vaqueiro 1 pote", "pii": [], "tipo": [], "negocio": ["Vaqueiro", "1 pote"]}
+{"texto": "nº dele +244923000871, chama Cabral", "pii": ["+244923000871", "Cabral"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"texto": "a Odete perdeu o talão", "pii": ["Odete"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tou no largo da Independência, onde é mesmo?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "fica bem, Xana", "pii": ["Xana"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quanto é o perfume? é pra oferecer a Kiesse", "pii": ["Kiesse"], "tipo": ["PESSOA"], "negocio": ["perfume"]}
+{"texto": "sou o enfermeiro Nataniel, preciso de batas brancas", "pii": ["Nataniel"], "tipo": ["PESSOA"], "negocio": ["batas brancas"]}
+{"texto": "Salomão quer o cadeirão", "pii": ["Salomão"], "tipo": ["PESSOA"], "negocio": ["cadeirão"]}
+{"texto": "Jennifer, tamanho 10 inglês", "pii": ["Jennifer"], "tipo": ["PESSOA"], "negocio": ["10"]}
+{"texto": "fogão Elvira não, é Ariston", "pii": [], "tipo": [], "negocio": ["fogão Elvira", "Ariston"]}
+{"texto": "doutor Vasco Lumbo pediu 5 resmas de papel A4", "pii": ["Vasco Lumbo"], "tipo": ["PESSOA"], "negocio": ["5 resmas"]}
+{"texto": "2 metros de cabo, assina Tozé", "pii": ["Tozé"], "tipo": ["PESSOA"], "negocio": ["2 metros"]}
+{"texto": "mochila da Frozen ainda há?", "pii": [], "tipo": [], "negocio": ["Frozen"]}
+{"texto": "entreguem à minha empregada Madalena, ela tem o troco", "pii": ["Madalena"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "moro no Sambizanga rua 12 casa 5, nome Bernarda", "pii": ["Sambizanga rua 12 casa 5", "Bernarda"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "quanto fica a entrega pro Talatona", "pii": [], "tipo": [], "negocio": []}
+{"texto": "fogareiro pequeno", "pii": [], "tipo": [], "negocio": ["fogareiro"]}
+{"texto": "a Baixinha das saladas quer tupperwares", "pii": ["Baixinha"], "tipo": ["PESSOA"], "negocio": ["tupperwares"]}
+{"texto": "body de bebé pack 5", "pii": [], "tipo": [], "negocio": ["body", "pack 5"]}
+{"texto": "Graça, Zona Verde 2, rua do colégio, casa amarela nº 8", "pii": ["Graça", "Zona Verde 2, rua do colégio, casa amarela nº 8"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "Januário em Janeiro volta pra pagar", "pii": ["Januário"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "não recebi o troco", "pii": [], "tipo": [], "negocio": []}
+{"texto": "chamam-me Doutor, sou Faustino na verdade", "pii": ["Doutor", "Faustino"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "a lista é da Joana: óleo 5L, sal, vinagre", "pii": ["Joana"], "tipo": ["PESSOA"], "negocio": ["lista", "óleo 5L", "sal", "vinagre"]}
+{"texto": "o meu IBAN AO06005500001234567890121, Antonica Fula", "pii": ["AO06005500001234567890121", "Antonica Fula"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"texto": "boa tarde. Sapi", "pii": ["Sapi"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "cabelo brasileiro 3 mechas pra Zezinha", "pii": ["Zezinha"], "tipo": ["PESSOA"], "negocio": ["cabelo brasileiro", "3 mechas"]}
+{"texto": "casaco de ganga", "pii": [], "tipo": [], "negocio": ["casaco"]}
+{"texto": "é com a Filipa que estou a falar?", "pii": ["Filipa"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "meu primo Sebas diz que a aparelhagem dele veio sem comando", "pii": ["Sebas"], "tipo": ["PESSOA"], "negocio": ["aparelhagem"]}
+{"texto": "Skip líquido", "pii": [], "tipo": [], "negocio": ["Skip", "líquido"]}
+{"texto": "saia lápis 38/40", "pii": [], "tipo": [], "negocio": ["saia lápis", "38/40"]}
+{"texto": "whisky não, sumo de uva Santal", "pii": [], "tipo": [], "negocio": ["whisky", "sumo", "uva", "Santal"]}
+{"texto": "ngunza tá a dizer que falta 1 saco", "pii": ["ngunza"], "tipo": ["PESSOA"], "negocio": ["1 saco"]}
+{"texto": "Gaudêncio aqui, o router unitel funciona?", "pii": ["Gaudêncio"], "tipo": ["PESSOA"], "negocio": ["router unitel"]}
+{"texto": "não me chamo Marta, é Márcia, corrige aí no recibo", "pii": ["Marta", "Márcia"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "o Calunga quer guarda-chuva", "pii": ["Calunga"], "tipo": ["PESSOA"], "negocio": ["guarda-chuva"]}
+{"texto": "a bolsa rosa ainda há?", "pii": [], "tipo": [], "negocio": ["bolsa rosa"]}
+{"texto": "não anotem Nsunda, anotem Nsunda Alberto", "pii": ["Nsunda", "Nsunda Alberto"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "pra Noah e Emanuela, gémeos, 2 camas de solteiro", "pii": ["Noah", "Emanuela"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["2 camas de solteiro"]}
+{"texto": "vai o Belito de táxi", "pii": ["Belito"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "podem mandar o recibo pra paulina_f88@hotmail.com? obg, Paulina", "pii": ["paulina_f88@hotmail.com", "Paulina"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"texto": "tou a ligar e ninguém atende, é Glória", "pii": ["Glória"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quero 2 do mesmo", "pii": [], "tipo": [], "negocio": ["2"]}
+{"texto": "Fernanda quer saber se o pote vai ao micro-ondas", "pii": ["Fernanda"], "tipo": ["PESSOA"], "negocio": ["pote"]}
+{"texto": "Sexta-feira passo aí", "pii": [], "tipo": [], "negocio": ["Sexta-feira"]}
+{"texto": "alguém me chame Ludmila quando chegar o stock", "pii": ["Ludmila"], "tipo": ["PESSOA"], "negocio": ["stock"]}
+{"texto": "me marca no face, Nelson Kizua Oficial, é o meu perfil", "pii": ["Nelson Kizua Oficial"], "tipo": ["REDE"], "negocio": []}
+{"texto": "Gelson: ainda não recebi o router", "pii": ["Gelson"], "tipo": ["PESSOA"], "negocio": ["router"]}
+{"texto": "o Ngunga pergunta se o colchão dobra", "pii": ["Ngunga"], "tipo": ["PESSOA"], "negocio": ["colchão"]}
+{"texto": "o sofá Valentina em cinza", "pii": [], "tipo": [], "negocio": ["sofá", "Valentina"]}
+{"texto": "tv Hisense 55\" preço pf", "pii": [], "tipo": [], "negocio": ["tv Hisense", "55\""]}
+{"texto": "pergunta da Ekuikui: garantia de quanto tempo?", "pii": ["Ekuikui"], "tipo": ["PESSOA"], "negocio": ["garantia"]}
+{"texto": "ligar 927 80 80 12 perguntar por Avozinha Kalumbo", "pii": ["927 80 80 12", "Avozinha Kalumbo"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"texto": "o arquitecto Nvemba precisa de amostras de tinta", "pii": ["arquitecto Nvemba"], "tipo": ["PESSOA"], "negocio": ["amostras de tinta"]}
+{"texto": "na Maianga, Rua Marien Ngouabi nº 45, 2º esq, entregar à Srª Antónia", "pii": ["Maianga, Rua Marien Ngouabi nº 45, 2º esq", "Srª Antónia"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "o boneco Ken vem separado?", "pii": [], "tipo": [], "negocio": ["boneco", "Ken"]}
+{"texto": "aqui Jean-Pierre, je voudrais um ventilador pf", "pii": ["Jean-Pierre"], "tipo": ["PESSOA"], "negocio": ["um ventilador"]}
+{"texto": "lixívia Javel 1L", "pii": [], "tipo": [], "negocio": ["lixívia Javel", "1L"]}
+{"texto": "a filha do Sr. Kiala casa em Março, queremos mobília de quarto", "pii": ["Sr. Kiala"], "tipo": ["PESSOA"], "negocio": ["mobília de quarto"]}
+{"texto": "irmão Samuel quer 3 garrafões de água", "pii": ["irmão Samuel"], "tipo": ["PESSOA"], "negocio": ["3 garrafões"]}
+{"texto": "Nestum mel 2 caixas", "pii": [], "tipo": [], "negocio": ["Nestum", "mel", "2 caixas"]}
+{"texto": "promoção de Black Friday quando", "pii": [], "tipo": [], "negocio": ["Black Friday"]}
+{"texto": "no tiktok sou @kiara_do_rangel, a Kiara", "pii": ["@kiara_do_rangel", "Kiara"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"texto": "Papa Mavinga veut deux matelas", "pii": ["Papa Mavinga"], "tipo": ["PESSOA"], "negocio": ["deux matelas"]}
+{"texto": "mesa estilo Luís XV", "pii": [], "tipo": [], "negocio": ["mesa", "Luís XV"]}
+{"texto": "não quero mais, cancelem", "pii": [], "tipo": [], "negocio": []}
+{"texto": "a encomenda chega hoje ainda? tou à espera desde manhã", "pii": [], "tipo": [], "negocio": []}
+{"texto": "passaporte N2241907, Olivier Mbemba", "pii": ["N2241907", "Olivier Mbemba"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"texto": "manda express pro 945 002 318, é do Titino", "pii": ["945 002 318", "Titino"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"texto": "sumo Ceres 2 caixas", "pii": [], "tipo": [], "negocio": ["sumo Ceres", "2 caixas"]}
+{"texto": "a Ondina fala só umbundu, liguem pra mim", "pii": ["Ondina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "valeu Tomás", "pii": ["Tomás"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "bolsa Michael Kors ou Guess", "pii": [], "tipo": [], "negocio": ["bolsa", "Michael Kors", "Guess"]}
+{"texto": "Deolinda, da florista, quer vasos", "pii": ["Deolinda"], "tipo": ["PESSOA"], "negocio": ["florista", "vasos"]}
+{"texto": "a taxa pro Kilamba é quanto?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "obrigado pelo atendimento, gostei muito", "pii": [], "tipo": [], "negocio": []}
+{"texto": "é o Ndombele outra vez kkk o ferro de engomar avariou", "pii": ["Ndombele"], "tipo": ["PESSOA"], "negocio": ["ferro de engomar"]}
+{"texto": "Katchiungo é sobrenome, o primeiro é Armando", "pii": ["Katchiungo", "Armando"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "vocês fazem orçamento pra obra?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "Kinavuidi - já transferi 42.500kz", "pii": ["Kinavuidi"], "tipo": ["PESSOA"], "negocio": ["42.500kz"]}
+{"texto": "Mestre Zangado quer cola de madeira", "pii": ["Mestre Zangado"], "tipo": ["PESSOA"], "negocio": ["cola"]}
+{"texto": "a Lizeth quer trocar o 38 por 39", "pii": ["Lizeth"], "tipo": ["PESSOA"], "negocio": ["38", "39"]}
+{"texto": "talão 00231, cliente Isidro", "pii": ["Isidro"], "tipo": ["PESSOA"], "negocio": ["00231"]}
+{"texto": "com os melhores cumprimentos, Aristides Francisco Manuel", "pii": ["Aristides Francisco Manuel"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o Mister Músculo limpa-vidros", "pii": [], "tipo": [], "negocio": ["Mister Músculo", "limpa-vidros"]}
+{"texto": "Alegria quer copos coloridos", "pii": ["Alegria"], "tipo": ["PESSOA"], "negocio": ["copos"]}
+{"texto": "destinatário Ozana Kiteque", "pii": ["Ozana Kiteque"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "meu nome no multicaixa aparece DOMINGOS A. PASCOAL, não estranhem", "pii": ["DOMINGOS A. PASCOAL"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a chefa Marlene autorizou comprar 1 impressora", "pii": ["chefa Marlene"], "tipo": ["PESSOA"], "negocio": ["1 impressora"]}
+{"texto": "a Tchilombo e o marido Chipindo vêm ver os sofás", "pii": ["Tchilombo", "Chipindo"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["sofás"]}
+{"texto": "chama a Domingas pf", "pii": ["Domingas"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o recibo saiu com Josefa mas quem comprou fui eu, Josué", "pii": ["Josefa", "Josué"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "quero deixar pago e a Isaura leva depois", "pii": ["Isaura"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "cerveja Nocal não, só gasosa Youki", "pii": [], "tipo": [], "negocio": ["cerveja Nocal", "gasosa", "Youki"]}
+{"texto": "mel do Moxico", "pii": [], "tipo": [], "negocio": ["mel"]}
+{"texto": "Michel voudrait une chemise", "pii": ["Michel"], "tipo": ["PESSOA"], "negocio": ["chemise"]}
+{"texto": "Branca quer a geleira branca", "pii": ["Branca"], "tipo": ["PESSOA"], "negocio": ["geleira"]}
+{"texto": "aquela loja na Vila Alice é vossa também?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "saudações do soba Kandala, ele quer chapas", "pii": ["soba Kandala"], "tipo": ["PESSOA"], "negocio": ["chapas"]}
+{"texto": "quero o perfume Carolina Herrera Good Girl", "pii": [], "tipo": [], "negocio": ["Carolina Herrera", "Good Girl"]}
+{"texto": "fiquei à espera até as 18h, assinado uma Iracema chateada", "pii": ["Iracema"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Feliciano disse que falta o carimbo", "pii": ["Feliciano"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Mamã Sessa, a senhora do funge, quer panelões", "pii": ["Mamã Sessa"], "tipo": ["PESSOA"], "negocio": ["funge", "panelões"]}
+{"texto": "bom dia Sra Gabriela, sou o Ernesto", "pii": ["Sra Gabriela", "Ernesto"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "cadeira Napoleão transparente", "pii": [], "tipo": [], "negocio": ["cadeira Napoleão"]}
+{"texto": "ame Sassala, omanu 2", "pii": ["Sassala"], "tipo": ["PESSOA"], "negocio": ["omanu", "2"]}
+{"texto": "Kuzola ta perguntar se aceitam multicaixa", "pii": ["Kuzola"], "tipo": ["PESSOA"], "negocio": ["multicaixa"]}
+{"texto": "óleo Fula 5 litros", "pii": [], "tipo": [], "negocio": ["óleo", "Fula", "5 litros"]}
+{"texto": "ZECA!!!", "pii": ["ZECA"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o Pedro Kiala é outro, atenção", "pii": ["Pedro Kiala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Nike Fernandes quer Nike Air 43", "pii": ["Nike Fernandes"], "tipo": ["PESSOA"], "negocio": ["Nike Air", "43"]}
+{"texto": "oi, Celma 👋", "pii": ["Celma"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "calça Capri branca", "pii": [], "tipo": [], "negocio": ["calça", "Capri"]}
+{"texto": "tomate 1 caixa do Cavaco", "pii": [], "tipo": [], "negocio": ["tomate", "1 caixa"]}
+{"texto": "amélia 2kg de feijão", "pii": ["amélia"], "tipo": ["PESSOA"], "negocio": ["2kg"]}
+{"texto": "Kimbangu, 20 litros de tinta branca", "pii": ["Kimbangu"], "tipo": ["PESSOA"], "negocio": ["20 litros"]}
+{"texto": "vosso motoboy perdeu-se, o Gerson tá na esquina à espera", "pii": ["Gerson"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tecido samakaka 6 jardas", "pii": [], "tipo": [], "negocio": ["tecido", "samakaka", "6 jardas"]}
+{"texto": "tanque de água 1000L", "pii": [], "tipo": [], "negocio": ["tanque de água", "1000L"]}
+{"texto": "camarada Ventura Kalandula levanta a motorizada", "pii": ["Ventura Kalandula"], "tipo": ["PESSOA"], "negocio": ["motorizada"]}
+{"texto": "vocês têm filial no Lubango?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "não é fiado, a Perpétua paga hoje mesmo", "pii": ["Perpétua"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sapato Oxford preto 42", "pii": [], "tipo": [], "negocio": ["sapato", "Oxford", "42"]}
+{"texto": "o Hermes vai devolver o ferro", "pii": ["Hermes"], "tipo": ["PESSOA"], "negocio": ["ferro"]}
+{"texto": "falei com alguém chamado Berto", "pii": ["Berto"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Adalberto Cassanje, preciso de factura proforma", "pii": ["Adalberto Cassanje"], "tipo": ["PESSOA"], "negocio": ["factura proforma"]}
+{"texto": "Rosa Maria Tchivela quer base tom caramelo", "pii": ["Rosa Maria Tchivela"], "tipo": ["PESSOA"], "negocio": ["base"]}
+{"texto": "o Nvunda disse 15 mil, vc disse 18. qual é?", "pii": ["Nvunda"], "tipo": ["PESSOA"], "negocio": ["15 mil", "18"]}
+{"texto": "ligaram-me de vocês, um tal de Wilson", "pii": ["Wilson"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "salut, c'est Didier Lukombo, combien pour la télé?", "pii": ["Didier Lukombo"], "tipo": ["PESSOA"], "negocio": ["la télé"]}
+{"texto": "oi!! sou a jéssica, ainda há tamanho M?", "pii": ["jéssica"], "tipo": ["PESSOA"], "negocio": ["tamanho M"]}
+{"texto": "boa noite Ester aqui desculpa a hora", "pii": ["Ester"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "batizado da Maria Luísa sábado, 50 pratos", "pii": ["Maria Luísa"], "tipo": ["PESSOA"], "negocio": ["50 pratos"]}
+{"texto": "quem vai é o Kanhanga, dá-lhe o saco", "pii": ["Kanhanga"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "janela 1,20x1,00", "pii": [], "tipo": [], "negocio": ["janela", "1,20x1,00"]}
+{"texto": "minha sogra, dona Teté, quer loiça de vidro", "pii": ["dona Teté"], "tipo": ["PESSOA"], "negocio": ["loiça"]}
+{"texto": "em Março aumentam o preço?", "pii": [], "tipo": [], "negocio": ["Março"]}
+{"texto": "a minha mãe Kimpa não sabe usar o telefone, falem comigo, Kimpa é ela eu sou Vita", "pii": ["Kimpa", "Vita"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "o frete pro Uíge é caro?", "pii": [], "tipo": [], "negocio": ["frete"]}
+{"texto": "o colchão é de mola ou espuma", "pii": [], "tipo": [], "negocio": ["colchão"]}
+{"texto": "pergunto da parte do Kwame", "pii": ["Kwame"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "camisa Lacoste XL azul bebé", "pii": [], "tipo": [], "negocio": ["camisa Lacoste", "XL", "bebé"]}
+{"texto": "se perguntarem, fui eu Alzira", "pii": ["Alzira"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "berbequim Bosch 750W", "pii": [], "tipo": [], "negocio": ["berbequim", "Bosch", "750W"]}
+{"texto": "vocês são melhor que o Kero 😂", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o comprovativo tá em nome do meu pai Simão Kavula", "pii": ["Simão Kavula"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boas, a encomenda é pra Ngueve e o contacto dela é +244 912 330 045", "pii": ["Ngueve", "+244 912 330 045"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "a secretária Mila envia a requisição", "pii": ["Mila"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "farinha Maizena", "pii": [], "tipo": [], "negocio": ["farinha", "Maizena"]}
+{"texto": "perto do mercado do São Paulo né", "pii": [], "tipo": [], "negocio": []}
+{"texto": "carrinho de mão", "pii": [], "tipo": [], "negocio": ["carrinho de mão"]}
+{"texto": "o meu nome é Nsimba Makiese e venho levantar a encomenda", "pii": ["Nsimba Makiese"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boa tarde, o salto Anabela tá disponível?", "pii": [], "tipo": [], "negocio": ["salto", "Anabela"]}
+{"texto": "meu ex Danilo fez a encomenda na minha conta, anula por favor", "pii": ["Danilo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "do Petro ou do 1º de Agosto, tanto faz", "pii": [], "tipo": [], "negocio": ["Petro", "1º de Agosto"]}
+{"texto": "oi é o Valdemiro Cangombe do Cazenga, Hoji ya Henda, rua 4", "pii": ["Valdemiro Cangombe", "Cazenga, Hoji ya Henda, rua 4"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "encomenda da Yolanda, do Nelito e da Suzana, tudo junto", "pii": ["Yolanda", "Nelito", "Suzana"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": []}
+{"texto": "sou a Marisa, comprei a ventoinha sábado e não gira", "pii": ["Marisa"], "tipo": ["PESSOA"], "negocio": ["ventoinha"]}
+{"texto": "rede de cama", "pii": [], "tipo": [], "negocio": ["rede"]}
+{"texto": "Benedita mora no Benfica, entrega lá?", "pii": ["Benedita"], "tipo": ["PESSOA"], "negocio": ["Benfica"]}
+{"texto": "chapéu panamá", "pii": [], "tipo": [], "negocio": ["chapéu", "panamá"]}
+{"texto": "sal do Namibe 5kg", "pii": [], "tipo": [], "negocio": ["sal", "5kg"]}
+{"texto": "saudades da tia Lola! ainda está aí na loja?", "pii": ["tia Lola"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "beleza. Kizomba é a minha alcunha, meu nome é Edmilson", "pii": ["Kizomba", "Edmilson"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "Mfumu Ndongala, levantamento amanhã às 10h", "pii": ["Mfumu Ndongala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tia Nsoki em Cacuaco, bairro Paraíso, casa 3 depois do chafariz", "pii": ["tia Nsoki", "Cacuaco, bairro Paraíso, casa 3 depois do chafariz"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "autorizo o Gildo a receber por mim. ass Noémia", "pii": ["Gildo", "Noémia"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "cama Queen com cabeceira", "pii": [], "tipo": [], "negocio": ["cama Queen"]}
+{"texto": "podem guardar até a Vanda sair do serviço?", "pii": ["Vanda"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "escreve Sapalalo com um só L", "pii": ["Sapalalo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "reforço o pedido em nome de Ivandra", "pii": ["Ivandra"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o meu filho Enzo precisa de sapatos da escola nº 31", "pii": ["Enzo"], "tipo": ["PESSOA"], "negocio": ["sapatos", "31"]}
+{"texto": "Yannick quer PS5 usada", "pii": ["Yannick"], "tipo": ["PESSOA"], "negocio": ["PS5"]}
+{"texto": "vou mandar a minha filha Lweji, não dêem a ninguém mais", "pii": ["Lweji"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "oi fala a Morena", "pii": ["Morena"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Héritier here, how much is the iron", "pii": ["Héritier"], "tipo": ["PESSOA"], "negocio": ["iron"]}
+{"texto": "o Paco Rabanne quem vai levar é o Paulo", "pii": ["Paulo"], "tipo": ["PESSOA"], "negocio": ["Paco Rabanne"]}
+{"texto": "cinto de couro castanho", "pii": [], "tipo": [], "negocio": ["cinto", "castanho"]}
+{"texto": "o reembolso é pra conta 000600001122334455667 de Vicente Sumbo", "pii": ["000600001122334455667", "Vicente Sumbo"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"texto": "liga à Cida antes de sair +244 955 310 002", "pii": ["Cida", "+244 955 310 002"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "fazem entrega em Viana e Cacuaco ou só na cidade?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "pomada Dax verde", "pii": [], "tipo": [], "negocio": ["pomada Dax"]}
+{"texto": "champô Pantene 400ml", "pii": [], "tipo": [], "negocio": ["champô Pantene", "400ml"]}
+{"texto": "hello, Emmanuel speaking, is the generator still available", "pii": ["Emmanuel"], "tipo": ["PESSOA"], "negocio": ["generator"]}
+{"texto": "a Benvinda é que sabe a medida das cortinas", "pii": ["Benvinda"], "tipo": ["PESSOA"], "negocio": ["cortinas"]}
+{"texto": "manual de Matemática 7ª classe", "pii": [], "tipo": [], "negocio": ["manual", "Matemática", "7ª classe"]}
+{"texto": "Marlon quer coleira pro gato", "pii": ["Marlon"], "tipo": ["PESSOA"], "negocio": ["coleira"]}
+{"texto": "manda foto do tapete pra Nair escolher, +244 938 201 774", "pii": ["Nair", "+244 938 201 774"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["tapete"]}
+{"texto": "Hugo quer Hugo Boss 100ml", "pii": ["Hugo"], "tipo": ["PESSOA"], "negocio": ["Hugo Boss", "100ml"]}
+{"texto": "o Messias quer a camisola do Benfica tamanho L", "pii": ["Messias"], "tipo": ["PESSOA"], "negocio": ["Benfica", "L"]}
+{"texto": "jina diami Ngonga", "pii": ["Ngonga"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boa tarde, Teresa Sapalo, fiz pedido de 1 colchão casal", "pii": ["Teresa Sapalo"], "tipo": ["PESSOA"], "negocio": ["1 colchão casal"]}
+{"texto": "a geleira Bela ainda está em promoção?", "pii": [], "tipo": [], "negocio": ["geleira", "Bela"]}
+{"texto": "a Lunda é minha filha, veste 14", "pii": ["Lunda"], "tipo": ["PESSOA"], "negocio": ["14"]}
+{"texto": "Dona Feijão é como chamam a minha avó, mandem pra ela 10kg de fuba", "pii": ["Dona Feijão"], "tipo": ["PESSOA"], "negocio": ["10kg", "fuba"]}
+{"texto": "quero factura para Domingos Sequesseque, BI 000998877LA033, 1 computador", "pii": ["Domingos Sequesseque", "000998877LA033"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": ["1 computador"]}
+{"texto": "itel baratinho pra chamadas", "pii": [], "tipo": [], "negocio": ["itel"]}
+{"texto": "Cerelac 900g", "pii": [], "tipo": [], "negocio": ["Cerelac", "900g"]}
+{"texto": "o convite leva os nomes Palmira e Ezequiel", "pii": ["Palmira", "Ezequiel"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "chaleira Black & Decker", "pii": [], "tipo": [], "negocio": ["chaleira", "Black & Decker"]}
+{"texto": "pergunta à Solange se o creme é pra pele oleosa", "pii": ["Solange"], "tipo": ["PESSOA"], "negocio": ["creme"]}
+{"texto": "bom dia irmã Judite, a farinha chegou?", "pii": ["irmã Judite"], "tipo": ["PESSOA"], "negocio": ["farinha"]}
+{"texto": "quem assina a guia é o Eng. Baptista", "pii": ["Eng. Baptista"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boa tarde, tão abertos?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "a minha cunhada chama-se Albertina, ela vai passar aí", "pii": ["Albertina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o motoqueiro já saiu?", "pii": [], "tipo": [], "negocio": ["motoqueiro"]}
+{"texto": "o frigorífico do senhor Matias tá a fazer barulho", "pii": ["Matias"], "tipo": ["PESSOA"], "negocio": ["frigorífico"]}
+{"texto": "moro na Samba, rua da Praia 9, portão castanho. Nicolau", "pii": ["Samba, rua da Praia 9, portão castanho", "Nicolau"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "quem me atendeu foi uma Carla, ou Carina, não lembro", "pii": ["Carla", "Carina"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "Ivanilson tá a ir de kupapata", "pii": ["Ivanilson"], "tipo": ["PESSOA"], "negocio": ["kupapata"]}
+{"texto": "a Aissatou disse que vocês têm tecido wax", "pii": ["Aissatou"], "tipo": ["PESSOA"], "negocio": ["tecido wax"]}
+{"texto": "a minha bebé Ayana veste 6-9 meses", "pii": ["Ayana"], "tipo": ["PESSOA"], "negocio": ["6-9 meses"]}
+{"texto": "vizinha da dona Rita, a que vende gelado", "pii": ["dona Rita"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "carrinho de bebé 3 em 1", "pii": [], "tipo": [], "negocio": ["carrinho de bebé", "3 em 1"]}
+{"texto": "vinho Dona Ermelinda tinto", "pii": [], "tipo": [], "negocio": ["vinho", "Dona Ermelinda", "tinto"]}
+{"texto": "colunas JBL réplica ou original", "pii": [], "tipo": [], "negocio": ["colunas JBL"]}
+{"texto": "Sr. Paciência Kiala pede orçamento de 30 blocos e areia", "pii": ["Sr. Paciência Kiala"], "tipo": ["PESSOA"], "negocio": ["30 blocos", "areia"]}
+{"texto": "Ladislau quer serra eléctrica", "pii": ["Ladislau"], "tipo": ["PESSOA"], "negocio": ["serra eléctrica"]}
+{"texto": "velha Nakale quer pano preto", "pii": ["velha Nakale"], "tipo": ["PESSOA"], "negocio": ["pano"]}
+{"texto": "gel Clear Men", "pii": [], "tipo": [], "negocio": ["gel Clear Men"]}
+{"texto": "quem fala é a Sebastiana, a da encomenda grande", "pii": ["Sebastiana"], "tipo": ["PESSOA"], "negocio": ["encomenda grande"]}
+{"texto": "capulana com desenho de Mussulo", "pii": [], "tipo": [], "negocio": ["capulana", "Mussulo"]}
+{"texto": "o marido da Elsa quer as jantes", "pii": ["Elsa"], "tipo": ["PESSOA"], "negocio": ["jantes"]}
+{"texto": "o sargento Mateus quer botas 44", "pii": ["sargento Mateus"], "tipo": ["PESSOA"], "negocio": ["botas", "44"]}
+{"texto": "segue o meu insta @lela.moda.ao sou a Lela", "pii": ["@lela.moda.ao", "Lela"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"texto": "o meu é Príncipe, sim no BI mesmo", "pii": ["Príncipe"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "estante de madeira maciça", "pii": [], "tipo": [], "negocio": ["estante", "madeira maciça"]}
+{"texto": "Ussumane no armazém 3 à espera", "pii": ["Ussumane"], "tipo": ["PESSOA"], "negocio": ["armazém 3"]}
+{"texto": "podem chamar-me Becas", "pii": ["Becas"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a cabeleireira Loló encomendou extensões", "pii": ["Loló"], "tipo": ["PESSOA"], "negocio": ["extensões"]}
+{"texto": "c'est Madame Celestine, le pagne est arrivé?", "pii": ["Madame Celestine"], "tipo": ["PESSOA"], "negocio": ["pagne"]}
+{"texto": "entrega em Malanje, bairro Maxinde casa 41, para Kalunga", "pii": ["Malanje, bairro Maxinde casa 41", "Kalunga"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "Cristóvão não é Cristóvam, atenção no diploma do quadro", "pii": ["Cristóvão"], "tipo": ["PESSOA"], "negocio": ["quadro"]}
+{"texto": "ténis Jordan 44 vermelho", "pii": [], "tipo": [], "negocio": ["ténis Jordan", "44"]}
+{"texto": "vocês ficam perto do São Paulo?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o puto Dani vai levantar, ele tem 10 anos mas traz o dinheiro", "pii": ["puto Dani"], "tipo": ["PESSOA"], "negocio": ["10 anos"]}
+{"texto": "vi no vosso status o conjunto amarelo", "pii": [], "tipo": [], "negocio": ["conjunto"]}
+{"texto": "it's Tony, open the gate", "pii": ["Tony"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Zinaida falou que há desconto pra amigas", "pii": ["Zinaida"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a peruca modelo Beyoncé ainda há?", "pii": [], "tipo": [], "negocio": ["peruca", "Beyoncé"]}
+{"texto": "Rocha Pinto, casa sem número ao pé do tanque, gritar Manecas", "pii": ["Rocha Pinto, casa sem número ao pé do tanque", "Manecas"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "atenciosamente, Mbalu Vemba", "pii": ["Mbalu Vemba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "podem tratar-me por Russo", "pii": ["Russo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Tozé outra vez, afinal são 3", "pii": ["Tozé"], "tipo": ["PESSOA"], "negocio": ["3"]}
+{"texto": "calça Levis 501 W34", "pii": [], "tipo": [], "negocio": ["calça Levis", "501", "W34"]}
+{"texto": "rua direita do Golf 2, ao lado da farmácia azul, portão verde, chama mãe Juju", "pii": ["Golf 2, ao lado da farmácia azul, portão verde", "mãe Juju"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "pra Benguela quanto tempo demora", "pii": [], "tipo": [], "negocio": []}
+{"texto": "a Carolina Herrera é pra Carolina, a minha namorada kkk", "pii": ["Carolina"], "tipo": ["PESSOA"], "negocio": ["Carolina Herrera", "namorada"]}
+{"texto": "o pedido da Paula e o da Paulina trocaram-se!", "pii": ["Paula", "Paulina"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "não sou a Zuleica, este número agora é meu, chamo Aldina", "pii": ["Zuleica", "Aldina"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "quero devolver, veio com defeito", "pii": [], "tipo": [], "negocio": []}
+{"texto": "encomenda nr 4471 da Florinda", "pii": ["Florinda"], "tipo": ["PESSOA"], "negocio": ["4471"]}
+{"texto": "a cor quem escolhe é a Valquíria, depois digo", "pii": ["Valquíria"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o contabilista Feliciano Dombaxe vai tratar da factura", "pii": ["Feliciano Dombaxe"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a cortina tem quantos metros", "pii": [], "tipo": [], "negocio": ["cortina"]}
+{"texto": "abraço, Jójó Matias", "pii": ["Jójó Matias"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "no Cassenda entregam?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "posso trocar? o presente era da Ivone mas ficou apertado", "pii": ["Ivone"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Elizandra pergunta: fazem entrega no domingo?", "pii": ["Elizandra"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "açúcar 50kg tem em stock", "pii": [], "tipo": [], "negocio": ["açúcar", "50kg"]}
+{"texto": "Luís, Lukamba e Lau dividem a conta de 90 mil", "pii": ["Luís", "Lukamba", "Lau"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": ["90 mil"]}
+{"texto": "entregam no Benfica?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "reposição pra cantina da Tia Bia: arroz, massa, sardinha", "pii": ["Tia Bia"], "tipo": ["PESSOA"], "negocio": ["arroz", "massa", "sardinha"]}
+{"texto": "walalipo, sou a Nassoma, a bacia grande quanto é", "pii": ["Nassoma"], "tipo": ["PESSOA"], "negocio": ["bacia grande"]}
+{"texto": "digam ao Leonel que a mãe está no carro", "pii": ["Leonel"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "pro cão quero ração, o dono é o Brandão", "pii": ["Brandão"], "tipo": ["PESSOA"], "negocio": ["cão", "ração"]}
+{"texto": "Luanda é a minha filha, o bolo é dela", "pii": ["Luanda"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a tv Samsung é pro Sansung, sim é alcunha", "pii": ["Sansung"], "tipo": ["PESSOA"], "negocio": ["Samsung"]}
+{"texto": "o noivo Amílcar prefere cinzento", "pii": ["Amílcar"], "tipo": ["PESSOA"], "negocio": ["cinzento"]}
+{"texto": "Nkenda quer pagar em 2 vezes", "pii": ["Nkenda"], "tipo": ["PESSOA"], "negocio": ["2 vezes"]}
+{"texto": "mono i Nzuzi, ntalu ya fogão?", "pii": ["Nzuzi"], "tipo": ["PESSOA"], "negocio": ["ntalu", "fogão"]}
+{"texto": "oi moça, eu vi a vossa publicação e queria o armário de cozinha, sou a Teresinha, moro longe mas o meu irmão Quintino trabalha perto e pode passar aí levantar na hora do almoço", "pii": ["Teresinha", "Quintino"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["armário de cozinha"]}
+{"texto": "Magro aqui, mas quero XXL", "pii": ["Magro"], "tipo": ["PESSOA"], "negocio": ["XXL"]}
+{"texto": "Fairy limão", "pii": [], "tipo": [], "negocio": ["Fairy", "limão"]}
+{"texto": "mbote, nkumbu yame Lukau", "pii": ["Lukau"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "pf quando o Nando passar entreguem a chave de fendas que ficou", "pii": ["Nando"], "tipo": ["PESSOA"], "negocio": ["chave de fendas"]}
+{"texto": "serralheiro Mendes manda o moço Tito", "pii": ["serralheiro Mendes", "Tito"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "a Dolce do salão encomendou Dolce Gabbana", "pii": ["Dolce"], "tipo": ["PESSOA"], "negocio": ["Dolce Gabbana"]}
+{"texto": "Violeta pediu o lençol violeta", "pii": ["Violeta"], "tipo": ["PESSOA"], "negocio": ["violeta"]}
+{"texto": "Alzira de novo: a cor está errada", "pii": ["Alzira"], "tipo": ["PESSOA"], "negocio": ["cor"]}
+{"texto": "pano da Ilha", "pii": [], "tipo": [], "negocio": ["pano", "Ilha"]}
+{"texto": "Desejado Muondo 🙋🏾", "pii": ["Desejado Muondo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "posso levantar no lugar da Celeste? sou o marido, Félix", "pii": ["Celeste", "Félix"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "café do Amboim 1kg", "pii": [], "tipo": [], "negocio": ["café", "1kg"]}
+{"texto": "fio 4mm rolo", "pii": [], "tipo": [], "negocio": ["fio", "4mm", "rolo"]}
+{"texto": "meu avô Kambuta quer bengala", "pii": ["Kambuta"], "tipo": ["PESSOA"], "negocio": ["bengala"]}
+{"texto": "o nome na encomenda pode ser Princesa Chimuco", "pii": ["Princesa Chimuco"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Giorgio Armani Acqua di Gio", "pii": [], "tipo": [], "negocio": ["Giorgio Armani", "Acqua di Gio"]}
+{"texto": "maionese Calvé acabou?", "pii": [], "tipo": [], "negocio": ["maionese Calvé"]}
+{"texto": "Osvaldina disse que não, quer verde", "pii": ["Osvaldina"], "tipo": ["PESSOA"], "negocio": ["verde"]}
+{"texto": "bordado: Luena & Celso", "pii": ["Luena", "Celso"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "o pagamento foi feito pela minha chefe, Dra. Filomena Quiala", "pii": ["Dra. Filomena Quiala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o desconto de Natal ainda vale?", "pii": [], "tipo": [], "negocio": ["Natal"]}
+{"texto": "o antigo 912 004 556 já não uso. Flávia", "pii": ["912 004 556", "Flávia"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"texto": "foi a Eunice que registou errado", "pii": ["Eunice"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "ask for Blessing, she has the receipt", "pii": ["Blessing"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tinta Cin branco pérola", "pii": [], "tipo": [], "negocio": ["tinta Cin", "branco pérola"]}
+{"texto": "Nsingi, 3 pratos 2 copos", "pii": ["Nsingi"], "tipo": ["PESSOA"], "negocio": ["3 pratos", "2 copos"]}
+{"texto": "a Weny é que viu primeiro!", "pii": ["Weny"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a encomenda da minha irmã Belmira já saiu?", "pii": ["Belmira"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "entrega no sábado, a Domingas está", "pii": ["Domingas"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sou a Pérola, a do microfone ontem", "pii": ["Pérola"], "tipo": ["PESSOA"], "negocio": ["microfone"]}
+{"texto": "paguei no TPA com cartão da minha mana Dulce", "pii": ["Dulce"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o meu BI é 007821344HO039, nome Eurico Chilala, pra factura", "pii": ["007821344HO039", "Eurico Chilala"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"texto": "óculos Ray-Ban com quanto?", "pii": [], "tipo": [], "negocio": ["óculos Ray-Ban"]}
+{"texto": "o Jamba respondeu?", "pii": ["Jamba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "agenda 2027 já chegou?", "pii": [], "tipo": [], "negocio": ["agenda", "2027"]}
+{"texto": "a costureira Fifi quer 5 jardas de tecido", "pii": ["Fifi"], "tipo": ["PESSOA"], "negocio": ["5 jardas"]}
+{"texto": "iban AO06.0006.0000.9921.7765.3018.2, titular Manuela Quissanga", "pii": ["AO06.0006.0000.9921.7765.3018.2", "Manuela Quissanga"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"texto": "Chilombo Chilombo sou eu respondam 😩", "pii": ["Chilombo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "e o Makumbi? ele ficou de me responder sobre o roupeiro", "pii": ["Makumbi"], "tipo": ["PESSOA"], "negocio": ["roupeiro"]}
+{"texto": "a dama do Stélvio chama-se Jandira", "pii": ["Stélvio", "Jandira"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "mon frère Trésor va payer par multicaixa", "pii": ["Trésor"], "tipo": ["PESSOA"], "negocio": ["multicaixa"]}
+{"texto": "óbito do avô Kandimba, precisamos de cadeiras e toldo", "pii": ["avô Kandimba"], "tipo": ["PESSOA"], "negocio": ["cadeiras", "toldo"]}
+{"texto": "pedrito mandou perguntar se ja chegou o telemovel", "pii": ["pedrito"], "tipo": ["PESSOA"], "negocio": ["telemovel"]}
+{"texto": "é a Gló, atende", "pii": ["Gló"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "almofadas 4 mostarda", "pii": [], "tipo": [], "negocio": ["almofadas", "4", "mostarda"]}
+{"texto": "os chinelos são pro Anselmo nº 42", "pii": ["Anselmo"], "tipo": ["PESSOA"], "negocio": ["chinelos", "42"]}
+{"texto": "o aniversariante é o Leandro, faz 7, o que sugerem?", "pii": ["Leandro"], "tipo": ["PESSOA"], "negocio": ["7"]}
+{"texto": "quem é o entregador? é o Lino ou o Kapa?", "pii": ["Lino", "Kapa"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "Junior quer fones", "pii": ["Junior"], "tipo": ["PESSOA"], "negocio": ["fones"]}
+{"texto": "ok", "pii": [], "tipo": [], "negocio": []}
+{"texto": "vestido tipo Zara", "pii": [], "tipo": [], "negocio": ["vestido", "Zara"]}
+{"texto": "Mister John will collect the laptop", "pii": ["Mister John"], "tipo": ["PESSOA"], "negocio": ["laptop"]}
+{"texto": "o vosso colega Ndozi é que me fez o preço de 12 mil", "pii": ["Ndozi"], "tipo": ["PESSOA"], "negocio": ["12 mil"]}
+{"texto": "verniz cor cereja", "pii": [], "tipo": [], "negocio": ["verniz", "cereja"]}
+{"texto": "ass: M. J. Katumbo", "pii": ["M. J. Katumbo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "achei um recibo de Hermenegildo Sousa no meu saco", "pii": ["Hermenegildo Sousa"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "podem depositar na conta BAI 12345678 10 001 do Agostinho", "pii": ["12345678 10 001", "Agostinho"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"texto": "sapato Mary Jane preto", "pii": [], "tipo": [], "negocio": ["sapato", "Mary Jane"]}
+{"texto": "bolsa castanha - Leopoldina", "pii": ["Leopoldina"], "tipo": ["PESSOA"], "negocio": ["bolsa"]}
+{"texto": "sumo Compal de manga", "pii": [], "tipo": [], "negocio": ["sumo Compal"]}
+{"texto": "gerador Honda 2.2kva", "pii": [], "tipo": [], "negocio": ["gerador", "Honda", "2.2kva"]}
+{"texto": "a loja fica depois da rotunda do Camama?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o roupeiro Milano 3 portas", "pii": [], "tipo": [], "negocio": ["roupeiro", "Milano", "3 portas"]}
+{"texto": "Deusa quer vela aromática", "pii": ["Deusa"], "tipo": ["PESSOA"], "negocio": ["vela aromática"]}
+{"texto": "Tchissola", "pii": ["Tchissola"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o corte Neymar a máquina faz?", "pii": [], "tipo": [], "negocio": ["corte", "Neymar", "máquina"]}
+{"texto": "Abril Capemba é o meu nome, a entrega é em Maio", "pii": ["Abril Capemba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Ester e a Rute dividem o fardo", "pii": ["Ester", "Rute"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["fardo"]}
+{"texto": "peixe carapau fresco chegou?", "pii": [], "tipo": [], "negocio": ["peixe carapau"]}
+{"texto": "Joana disse pra tirar o vinagre", "pii": ["Joana"], "tipo": ["PESSOA"], "negocio": ["vinagre"]}
+{"texto": "fato de treino cinza", "pii": [], "tipo": [], "negocio": ["fato de treino", "cinza"]}
+{"texto": "transferi do IBAN AO06 0040 0000 7712 3345 1019 8 em nome de Delfina Kambundu", "pii": ["AO06 0040 0000 7712 3345 1019 8", "Delfina Kambundu"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"texto": "Figueiredo aqui outra vez", "pii": ["Figueiredo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Ngonguita tá a chorar pela boneca", "pii": ["Ngonguita"], "tipo": ["PESSOA"], "negocio": ["boneca"]}
+{"texto": "carta de condução nº LA-118274 em nome de Heitor Fançony", "pii": ["LA-118274", "Heitor Fançony"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"texto": "telefone Tecno Camon 128GB", "pii": [], "tipo": [], "negocio": ["telefone Tecno Camon", "128GB"]}
+{"texto": "a conta da Sofia Ndala deu 37.800, confere?", "pii": ["Sofia Ndala"], "tipo": ["PESSOA"], "negocio": ["37.800"]}
+{"texto": "moi c'est Fiston, le prix du frigo svp", "pii": ["Fiston"], "tipo": ["PESSOA"], "negocio": ["frigo"]}
+{"texto": "elogio pro Kikas, chegou rápido", "pii": ["Kikas"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "os uniformes: Sofia S, Gabriel M, Pai Nelo XL", "pii": ["Sofia", "Gabriel", "Pai Nelo"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": ["S", "M", "XL"]}
+{"texto": "Orlando Vunge - comprovativo enviado", "pii": ["Orlando Vunge"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o congolês que vocês conhecem, o Papy, quer sapatos 45", "pii": ["Papy"], "tipo": ["PESSOA"], "negocio": ["sapatos", "45"]}
+{"texto": "Christian pergunta se o iphone é desbloqueado", "pii": ["Christian"], "tipo": ["PESSOA"], "negocio": ["iphone"]}
+{"texto": "avisa o Kota Zé que o dinheiro já saiu", "pii": ["Kota Zé"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Kiala? é você que vende as chuteiras?", "pii": ["Kiala"], "tipo": ["PESSOA"], "negocio": ["chuteiras"]}
+{"texto": "moto Lifan peças?", "pii": [], "tipo": [], "negocio": ["moto", "Lifan"]}
+{"texto": "bateria Rocket 70Ah", "pii": [], "tipo": [], "negocio": ["bateria", "Rocket", "70Ah"]}
+{"texto": "sapato 40 pro Kilson", "pii": ["Kilson"], "tipo": ["PESSOA"], "negocio": ["sapato", "40"]}
+{"texto": "é a Sheila do 2º andar, prédio do Mutamba, Ingombota", "pii": ["Sheila", "prédio do Mutamba, Ingombota"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "kota Mingo bom dia, o tubo pvc de 3/4 tem?", "pii": ["Mingo"], "tipo": ["PESSOA"], "negocio": ["tubo pvc", "3/4"]}
+{"texto": "até logo da Zuzu", "pii": ["Zuzu"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "meu vizinho Kambwa quer vender o dele, vocês compram?", "pii": ["Kambwa"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o meu telegram é @simao_k, Simão aqui", "pii": ["@simao_k", "Simão"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"texto": "vestido Cinderela azul", "pii": [], "tipo": [], "negocio": ["vestido", "Cinderela"]}
+{"texto": "e na cor preta?", "pii": [], "tipo": [], "negocio": ["preta"]}
+{"texto": "mana Sussu ainda me deves o troco kkk", "pii": ["Sussu"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "banana do Bengo tá quanto", "pii": [], "tipo": [], "negocio": ["banana"]}
+{"texto": "a professora Olga quer 30 cadernos", "pii": ["Olga"], "tipo": ["PESSOA"], "negocio": ["30 cadernos"]}
+{"texto": "o relógio é surpresa pro Hugo, não digam nada", "pii": ["Hugo"], "tipo": ["PESSOA"], "negocio": ["relógio"]}
+{"texto": "Fé e Caridade, as gémeas, querem vestidos iguais", "pii": ["Fé", "Caridade"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["vestidos"]}
+{"texto": "Nzinga quer saber do espelho redondo", "pii": ["Nzinga"], "tipo": ["PESSOA"], "negocio": ["espelho redondo"]}
+{"texto": "Van é só assim que me chamam", "pii": ["Van"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "já paguei, confirmem por favor", "pii": [], "tipo": [], "negocio": []}
+{"texto": "desodorizante Dove", "pii": [], "tipo": [], "negocio": ["desodorizante Dove"]}
+{"texto": "obg 🙏", "pii": [], "tipo": [], "negocio": []}
+{"texto": "Kátia Vanessa Domingos BI 004512877LA041", "pii": ["Kátia Vanessa Domingos", "004512877LA041"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"texto": "nduko yange Chitula, ndiyongola ombia", "pii": ["Chitula"], "tipo": ["PESSOA"], "negocio": ["ombia"]}
+{"texto": "desculpa, número errado", "pii": [], "tipo": [], "negocio": []}
+{"texto": "kkkk a Lucrécia confundiu sal com açúcar, troquem pf", "pii": ["Lucrécia"], "tipo": ["PESSOA"], "negocio": ["sal", "açúcar"]}
+{"texto": "Eduarda - 915662033 - 2 candeeiros", "pii": ["Eduarda", "915662033"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["2 candeeiros"]}
+{"texto": "lâmpada LED 12W E27", "pii": [], "tipo": [], "negocio": ["lâmpada LED", "12W", "E27"]}
+{"texto": "o sobrinho Lemos quer bola", "pii": ["Lemos"], "tipo": ["PESSOA"], "negocio": ["bola"]}
+{"texto": "água Bom Jesus 2 fardos", "pii": [], "tipo": [], "negocio": ["água Bom Jesus", "2 fardos"]}
+{"texto": "o Bom Jesus Cassule quer prego", "pii": ["Bom Jesus Cassule"], "tipo": ["PESSOA"], "negocio": ["prego"]}
+{"texto": "oi Bela, és tu? aquela saia ainda ta?", "pii": ["Bela"], "tipo": ["PESSOA"], "negocio": ["saia"]}
+{"texto": "no mercado do Asa Branca tá 2.000 menos", "pii": [], "tipo": [], "negocio": ["2.000"]}
+{"texto": "o bolo do Mickey fazem?", "pii": [], "tipo": [], "negocio": ["bolo", "Mickey"]}
+{"texto": "desculpa o áudio não sai, escrevo: a Cecília quer 3 e a Cecé, que é a mesma pessoa, já pagou 1", "pii": ["Cecília", "Cecé"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["3", "1"]}
+{"texto": "Tchizé nasceu em 1999, quero vela com a idade", "pii": ["Tchizé", "1999"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": []}
+{"texto": "Romão, a fechadura não dá com a chave", "pii": ["Romão"], "tipo": ["PESSOA"], "negocio": ["fechadura"]}
+{"texto": "Monsieur Kabeya arrive à 15h", "pii": ["Monsieur Kabeya"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boina militar verde pra moda", "pii": [], "tipo": [], "negocio": ["boina", "militar"]}
+{"texto": "oi sou a ana", "pii": ["ana"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Anjo é o nome do bebé, quero body branco", "pii": ["Anjo"], "tipo": ["PESSOA"], "negocio": ["body"]}
+{"texto": "o meu guarda Domingo recebe", "pii": ["Domingo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Professor Ndala quer o quadro branco", "pii": ["Professor Ndala"], "tipo": ["PESSOA"], "negocio": ["quadro branco"]}
+{"texto": "a Arlete já pagou a parte dela, falta a minha", "pii": ["Arlete"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "é o Zé Pequeno do mercado", "pii": ["Zé Pequeno"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "meu marido Gaspar é quem vai receber, liga no 923 456 781", "pii": ["Gaspar", "923 456 781"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "fala com o Toy, ele é que vai pagar", "pii": ["Toy"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sombra paleta Naked", "pii": [], "tipo": [], "negocio": ["sombra", "Naked"]}
+{"texto": "cabo hdmi pro Armindo 2 metros", "pii": ["Armindo"], "tipo": ["PESSOA"], "negocio": ["cabo hdmi", "2 metros"]}
+{"texto": "my name is Kevin Muanza, i need 3 chairs", "pii": ["Kevin Muanza"], "tipo": ["PESSOA"], "negocio": ["3 chairs"]}
+{"texto": "o electricista, Sr. Tavares, precisa de disjuntores", "pii": ["Sr. Tavares"], "tipo": ["PESSOA"], "negocio": ["disjuntores"]}
+{"texto": "vizinha Bibi disse que vocês vendem capulanas baratas", "pii": ["Bibi"], "tipo": ["PESSOA"], "negocio": ["capulanas"]}
+{"texto": "aqui é o Kiluanji. kiluanji com K", "pii": ["Kiluanji"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a embalagem chegou amassada mas o produto tá bom", "pii": [], "tipo": [], "negocio": []}
+{"texto": "serve pra fogão a gás ou só eléctrico?", "pii": [], "tipo": [], "negocio": ["fogão"]}
+{"texto": "torneira Grohe", "pii": [], "tipo": [], "negocio": ["torneira Grohe"]}
+{"texto": "o troco da Nela ficou aí", "pii": ["Nela"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Bela Aurora... quer dizer, o detergente, não sei o nome", "pii": [], "tipo": [], "negocio": ["Bela", "Aurora"]}
+{"texto": "o Neto vai aí, neto é nome não é meu neto", "pii": ["Neto"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "é Jhonatan com h", "pii": ["Jhonatan"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "dá pra escrever no bolo \"parabéns Aylton\"?", "pii": ["Aylton"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o chef Amadeu precisa de facas", "pii": ["chef Amadeu"], "tipo": ["PESSOA"], "negocio": ["facas"]}
+{"texto": "it's for my friend Sarah Lufuma", "pii": ["Sarah Lufuma"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Caxinda aqui. queria o arroz Tio Lucas", "pii": ["Caxinda"], "tipo": ["PESSOA"], "negocio": ["arroz Tio Lucas"]}
+{"texto": "azulejo 60x60 cor marfim", "pii": [], "tipo": [], "negocio": ["azulejo", "60x60", "marfim"]}
+{"texto": "pedido nº 10458 sem resposta", "pii": [], "tipo": [], "negocio": ["nº 10458"]}
+{"texto": "eu Matondo, ela Luzolo, queremos camisas iguais", "pii": ["Matondo", "Luzolo"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["camisas iguais"]}
+{"texto": "Lourenço Katombela, pedido #8812, ainda aguardo", "pii": ["Lourenço Katombela"], "tipo": ["PESSOA"], "negocio": ["#8812"]}
+{"texto": "margarina Bela 3 latas", "pii": [], "tipo": [], "negocio": ["margarina Bela", "3 latas"]}
+{"texto": "Kussi quer saber do tablet", "pii": ["Kussi"], "tipo": ["PESSOA"], "negocio": ["tablet"]}
+{"texto": "pro Kuduro não, pro Kadu! o autocorrector", "pii": ["Kuduro", "Kadu"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "t-shirt com a cara do Che não, lisa", "pii": [], "tipo": [], "negocio": ["t-shirt", "Che", "lisa"]}
+{"texto": "lençol Santa Clara não, quero o liso", "pii": [], "tipo": [], "negocio": ["lençol", "Santa Clara", "liso"]}
+{"texto": "fornecedor não, sou só a Zinha a comprar", "pii": ["Zinha"], "tipo": ["PESSOA"], "negocio": ["fornecedor"]}
+{"texto": "Mbanza e companhia querem 3 ventoinhas", "pii": ["Mbanza"], "tipo": ["PESSOA"], "negocio": ["3 ventoinhas"]}
+{"texto": "10 sacos de carvão", "pii": [], "tipo": [], "negocio": ["10 sacos", "carvão"]}
+{"texto": "sábado não, o Sábado é o meu guarda e ele folga", "pii": ["Sábado"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a china Li do lado mandou trazer o escadote", "pii": ["Li"], "tipo": ["PESSOA"], "negocio": ["escadote"]}
+{"texto": "Zungueira Maria quer sacos plásticos", "pii": ["Zungueira Maria"], "tipo": ["PESSOA"], "negocio": ["sacos plásticos"]}
+{"texto": "Vicks não, rebuçado Dr. Bayard", "pii": [], "tipo": [], "negocio": ["Vicks", "rebuçado", "Dr. Bayard"]}
+{"texto": "o Mendes da serralharia quer electrodos", "pii": ["Mendes"], "tipo": ["PESSOA"], "negocio": ["serralharia", "electrodos"]}
+{"texto": "sofá em L cor vinho", "pii": [], "tipo": [], "negocio": ["sofá em L", "vinho"]}
+{"texto": "Mavakala ici", "pii": ["Mavakala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boa. Tumba.", "pii": ["Tumba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "querem o nome? Abílio Tchipa", "pii": ["Abílio Tchipa"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Sr. Bacalhau 2kg que tá no folheto", "pii": [], "tipo": [], "negocio": ["Sr. Bacalhau", "2kg"]}
+{"texto": "quero uma caneca com o nome Mirian gravado", "pii": ["Mirian"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Lia", "pii": ["Lia"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tv box com netflix", "pii": [], "tipo": [], "negocio": ["tv box", "netflix"]}
+{"texto": "o carpinteiro Lumingu mede amanhã o armário", "pii": ["Lumingu"], "tipo": ["PESSOA"], "negocio": ["armário"]}
+{"texto": "tinta Robbialac Stucomat", "pii": [], "tipo": [], "negocio": ["tinta", "Robbialac", "Stucomat"]}
+{"texto": "mesa de cabeceira Sofia da montra", "pii": [], "tipo": [], "negocio": ["mesa de cabeceira", "Sofia"]}
+{"texto": "ventoinha Ufesa 16 polegadas", "pii": [], "tipo": [], "negocio": ["ventoinha Ufesa", "16 polegadas"]}
+{"texto": "Eva quer o sabonete Eva", "pii": ["Eva"], "tipo": ["PESSOA"], "negocio": ["sabonete Eva"]}
+{"texto": "loja do Mártires ainda tá aberta?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "posso pagar ao Ambrósio quando ele trouxer?", "pii": ["Ambrósio"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a África vai aí, é o nome dela mesmo", "pii": ["África"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a cantora não, a minha prima Pérola quer microfone", "pii": ["Pérola"], "tipo": ["PESSOA"], "negocio": ["microfone"]}
+{"texto": "Linda, is the blue one still there?", "pii": ["Linda"], "tipo": ["PESSOA"], "negocio": ["blue one"]}
+{"texto": "a poltrona Charles ainda tem", "pii": [], "tipo": [], "negocio": ["poltrona", "Charles"]}
+{"texto": "cimento 50 sacos >> obra do Kiangani", "pii": ["Kiangani"], "tipo": ["PESSOA"], "negocio": ["cimento", "50"]}
+{"texto": "a kiesse e a kiese são pessoas diferentes, separa os pedidos", "pii": ["kiesse", "kiese"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "a Mary quer 2 wigs", "pii": ["Mary"], "tipo": ["PESSOA"], "negocio": ["2 wigs"]}
+{"texto": "Gika quer saber se o ar condicionado de 12000 btu leva instalação", "pii": ["Gika"], "tipo": ["PESSOA"], "negocio": ["ar condicionado", "12000 btu"]}
+{"texto": "o aspirador Karcher", "pii": [], "tipo": [], "negocio": ["aspirador", "Karcher"]}
+{"texto": "Mizé, Alvalade, rua Emílio Mbidi 18", "pii": ["Mizé", "Alvalade, rua Emílio Mbidi 18"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "cimento Cimangola 100 sacos posto no Zango", "pii": [], "tipo": [], "negocio": ["cimento Cimangola", "100 sacos"]}
+{"texto": "óleo de rosa mosqueta vocês têm?", "pii": [], "tipo": [], "negocio": ["óleo de rosa mosqueta"]}
+{"texto": "o telemóvel é da Josina, o ecrã partiu", "pii": ["Josina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Domingas aqui, ainda tem aquele fogão de 4 bocas?", "pii": ["Domingas"], "tipo": ["PESSOA"], "negocio": ["fogão de 4 bocas"]}
+{"texto": "meu brada Wilker quer o boné preto", "pii": ["Wilker"], "tipo": ["PESSOA"], "negocio": ["boné"]}
+{"texto": "cortina cor salmão", "pii": [], "tipo": [], "negocio": ["cortina", "salmão"]}
+{"texto": "relógio Michael Kors feminino", "pii": [], "tipo": [], "negocio": ["relógio Michael Kors"]}
+{"texto": "troquei de número, sou o Aurélio, novo 929 114 507", "pii": ["Aurélio", "929 114 507"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "perguntem por Ti Kito na paragem da Robaldina, beco atrás da cantina", "pii": ["Ti Kito", "paragem da Robaldina, beco atrás da cantina"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "bonjour, je m'appelle Aimée Ndozi", "pii": ["Aimée Ndozi"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Norberto: preciso de tomadas e fio 2.5", "pii": ["Norberto"], "tipo": ["PESSOA"], "negocio": ["tomadas", "fio 2.5"]}
+{"texto": "Mamadou quer tapete de reza não, o de sala", "pii": ["Mamadou"], "tipo": ["PESSOA"], "negocio": ["tapete"]}
+{"texto": "candeeiro Tiffany", "pii": [], "tipo": [], "negocio": ["candeeiro", "Tiffany"]}
+{"texto": "chegou! o Sr. Kambala já recebeu tudo, obrigado", "pii": ["Sr. Kambala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "ai meu deus a Mimi vai me matar, esqueci de encomendar o bolo", "pii": ["Mimi"], "tipo": ["PESSOA"], "negocio": ["bolo"]}
+{"texto": "mano Kiesse a bateria não carrega", "pii": ["Kiesse"], "tipo": ["PESSOA"], "negocio": ["bateria"]}
+{"texto": "Thaís quer batom nude", "pii": ["Thaís"], "tipo": ["PESSOA"], "negocio": ["batom", "nude"]}
+{"texto": "Josephine is waiting outside", "pii": ["Josephine"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "creme Nivea grande", "pii": [], "tipo": [], "negocio": ["creme Nivea"]}
+{"texto": "lista pra escola: Ivo 5ª classe, Iva 3ª", "pii": ["Ivo", "Iva"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["5ª classe", "3ª"]}
+{"texto": "minha kamba Shelsia quer a mesma bolsa", "pii": ["Shelsia"], "tipo": ["PESSOA"], "negocio": ["bolsa"]}
+{"texto": "Domingos, entrega sábado ou domingo?", "pii": ["Domingos"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Noelma disse sim ao azul", "pii": ["Noelma"], "tipo": ["PESSOA"], "negocio": ["azul"]}
+{"texto": "bro é o Nick, tens powerbank?", "pii": ["Nick"], "tipo": ["PESSOA"], "negocio": ["powerbank"]}
+{"texto": "netos: Kessy, Kelvin, Kiara. 3 pijamas", "pii": ["Kessy", "Kelvin", "Kiara"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": ["pijamas"]}
+{"texto": "sobre a reclamação: eu sou Hortênsia Mbala e até agora nada", "pii": ["Hortênsia Mbala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Wime ja ta a ir ai, separa as sapatilhas", "pii": ["Wime"], "tipo": ["PESSOA"], "negocio": ["sapatilhas"]}
+{"texto": "o meu patrão Sr. Lopes quer orçamento de 6 secretárias", "pii": ["Sr. Lopes"], "tipo": ["PESSOA"], "negocio": ["6 secretárias"]}
+{"texto": "kiambote! Diakanwa aqui, quero óleo e açúcar", "pii": ["Diakanwa"], "tipo": ["PESSOA"], "negocio": ["óleo", "açúcar"]}
+{"texto": "o nome dele é Mputu, sobrenome Nlandu", "pii": ["Mputu", "Nlandu"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "sapatilha Adidas branca 38", "pii": [], "tipo": [], "negocio": ["sapatilha Adidas", "38"]}
+{"texto": "farinha Branca de Neve 2kg", "pii": [], "tipo": [], "negocio": ["farinha Branca de Neve", "2kg"]}
+{"texto": "Kadu quer sapatilhas brancas", "pii": ["Kadu"], "tipo": ["PESSOA"], "negocio": ["sapatilhas brancas"]}
+{"texto": "pasta Colgate 12 unid", "pii": [], "tipo": [], "negocio": ["pasta Colgate", "12 unid"]}
+{"texto": "botija de gás fazem troca?", "pii": [], "tipo": [], "negocio": ["botija de gás"]}
+{"texto": "tinta rosa 5L quanto", "pii": [], "tipo": [], "negocio": ["tinta rosa", "5L"]}
+{"texto": "ó Zeca, me atende", "pii": ["Zeca"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "alô, Faustina na linha", "pii": ["Faustina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "ja falei com edna ontem", "pii": ["edna"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "cueca Calvin Klein pack de 3", "pii": [], "tipo": [], "negocio": ["cueca Calvin Klein", "pack de 3"]}
+{"texto": "pode pôr no nome de Ana Paula Cassoma por favor", "pii": ["Ana Paula Cassoma"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Kilamba, bloco U, prédio 12, apt 31, procurar Mauro", "pii": ["Kilamba, bloco U, prédio 12, apt 31", "Mauro"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "faço anos dia 2 de Maio, Cláudio aqui, tem desconto?", "pii": ["2 de Maio", "Cláudio"], "tipo": ["NASCIMENTO", "PESSOA"], "negocio": []}
+{"texto": "só pra saber se o Rui ainda trabalha aí", "pii": ["Rui"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "3x 15.000 dá 45.000 né", "pii": [], "tipo": [], "negocio": ["3x", "15.000", "45.000"]}
+{"texto": "meu email é nzumba.alberto@gmail.com, sou o Alberto Nzumba", "pii": ["nzumba.alberto@gmail.com", "Alberto Nzumba"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"texto": "no Sumbe tem representante?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "conjunto Princesa pra criança", "pii": [], "tipo": [], "negocio": ["conjunto", "Princesa"]}
+{"texto": "Ibrahim quer 10 cartões de recarga", "pii": ["Ibrahim"], "tipo": ["PESSOA"], "negocio": ["10 cartões"]}
+{"texto": "essa blusa ficava bem na Weza 😍 quanto é", "pii": ["Weza"], "tipo": ["PESSOA"], "negocio": ["blusa"]}
+{"texto": "colchão Flex ortopédico", "pii": [], "tipo": [], "negocio": ["colchão", "Flex"]}
+{"texto": "pneu 175/70 R13, sr. Bartolomeu", "pii": ["Bartolomeu"], "tipo": ["PESSOA"], "negocio": ["pneu", "175/70 R13"]}
+{"texto": "2x shampoo - Nuria", "pii": ["Nuria"], "tipo": ["PESSOA"], "negocio": ["2x", "shampoo"]}
+{"texto": "MANDEM O MOTOQUEIRO, A ZULMIRA JÁ ESTÁ EM CASA", "pii": ["ZULMIRA"], "tipo": ["PESSOA"], "negocio": ["MOTOQUEIRO"]}
+{"texto": "Carolina Herrera 212 original tá quanto", "pii": [], "tipo": [], "negocio": ["Carolina Herrera", "212"]}
+{"texto": "Sonasol verde", "pii": [], "tipo": [], "negocio": ["Sonasol", "verde"]}
+{"texto": "já sou cliente, procura aí Ndinelao", "pii": ["Ndinelao"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Dudu quer 2 Cuca geladas pra festa", "pii": ["Dudu"], "tipo": ["PESSOA"], "negocio": ["2", "Cuca"]}
+{"texto": "urgente!! Osvaldo sem luz, quero lanterna recarregável", "pii": ["Osvaldo"], "tipo": ["PESSOA"], "negocio": ["lanterna recarregável"]}
+{"texto": "1 caixa de coxas de frango 10kg", "pii": [], "tipo": [], "negocio": ["1 caixa", "coxas de frango", "10kg"]}
+{"texto": "MANUEL ANTONIO 2 CHAPAS", "pii": ["MANUEL", "ANTONIO"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["2", "CHAPAS"]}
+{"texto": "router chegou, obrigado, Gelson", "pii": ["Gelson"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Kid Bala 🔥 quero ténis", "pii": ["Kid Bala"], "tipo": ["PESSOA"], "negocio": ["ténis"]}
+{"texto": "segue-me @doces_da_ju, sou a Ju, faço bolos e compro formas", "pii": ["@doces_da_ju", "Ju"], "tipo": ["REDE", "PESSOA"], "negocio": ["formas"]}
+{"texto": "vai no nome de Ebo, curto mesmo", "pii": ["Ebo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "pra Jeremias, camisa social 41", "pii": ["Jeremias"], "tipo": ["PESSOA"], "negocio": ["camisa social", "41"]}
+{"texto": "Redmi Note 13 ainda tem", "pii": [], "tipo": [], "negocio": ["Redmi Note", "13"]}
+{"texto": "fala Bruno, o plasma de 43 ainda tá a 185.000 kz?", "pii": ["Bruno"], "tipo": ["PESSOA"], "negocio": ["plasma", "43", "185.000 kz"]}
+{"texto": "cartão de residente R0098123, Fatoumata Diallo", "pii": ["R0098123", "Fatoumata Diallo"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"texto": "zeca já não precisa", "pii": ["zeca"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Geovana - rímel preto à prova de água", "pii": ["Geovana"], "tipo": ["PESSOA"], "negocio": ["rímel"]}
+{"texto": "cama Victória 1,60", "pii": [], "tipo": [], "negocio": ["cama", "Victória", "1,60"]}
+{"texto": "batata do Huambo 1 saco", "pii": [], "tipo": [], "negocio": ["batata", "1 saco"]}
+{"texto": "Dorivaldo manda dizer que vai atrasar", "pii": ["Dorivaldo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "oi é a mãe do Kelson, a mochila veio rasgada", "pii": ["Kelson"], "tipo": ["PESSOA"], "negocio": ["mochila"]}
+{"texto": "a tinta cor terra de Siena existe?", "pii": [], "tipo": [], "negocio": ["tinta", "terra de Siena"]}
+{"texto": "cadeado grande", "pii": [], "tipo": [], "negocio": ["cadeado"]}
+{"texto": "é o Fatinho da oficina", "pii": ["Fatinho"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "por favor passa ao Gil", "pii": ["Gil"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "entrega para Sr. Bumba, é o guarda que recebe", "pii": ["Sr. Bumba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sabão Azul 3 barras", "pii": [], "tipo": [], "negocio": ["sabão Azul", "3 barras"]}
+{"texto": "o express é do Simba, não é meu", "pii": ["Simba"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Sô Manel da cantina quer 2 grades", "pii": ["Sô Manel"], "tipo": ["PESSOA"], "negocio": ["2 grades"]}
+{"texto": "só tem em S e M? preciso XXL", "pii": [], "tipo": [], "negocio": ["S", "M", "XXL"]}
+{"texto": "Sol quer chapéu", "pii": ["Sol"], "tipo": ["PESSOA"], "negocio": ["chapéu"]}
+{"texto": "sandália modelo Gisele tem 39?", "pii": [], "tipo": [], "negocio": ["sandália", "Gisele", "39"]}
+{"texto": "boas sou Amor Perfeito Cassule", "pii": ["Amor Perfeito Cassule"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Dona Xepa é o nome do detergente?", "pii": [], "tipo": [], "negocio": ["Dona Xepa", "detergente"]}
+{"texto": "tissagem Deep Wave", "pii": [], "tipo": [], "negocio": ["tissagem", "Deep Wave"]}
+{"texto": "boa, sou a irmã da Márcia Vunge", "pii": ["Márcia Vunge"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "café Ginga 500g", "pii": [], "tipo": [], "negocio": ["café Ginga", "500g"]}
+{"texto": "a minha tia Fineza gostou muito da panela, quer outra", "pii": ["Fineza"], "tipo": ["PESSOA"], "negocio": ["panela"]}
+{"texto": "isso é original ou é da China?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o meu kota Kassoma quer enxadas 4", "pii": ["Kassoma"], "tipo": ["PESSOA"], "negocio": ["enxadas", "4"]}
+{"texto": "leite Mimosa 1 grade", "pii": [], "tipo": [], "negocio": ["leite Mimosa", "1 grade"]}
+{"texto": "Glenda quer capa transparente", "pii": ["Glenda"], "tipo": ["PESSOA"], "negocio": ["capa"]}
+{"texto": "dona Zefa, me guarda o peixe seco", "pii": ["Zefa"], "tipo": ["PESSOA"], "negocio": ["peixe seco"]}
+{"texto": "mangueira 30m", "pii": [], "tipo": [], "negocio": ["mangueira", "30m"]}
+{"texto": "na camisola mete SAMBA e o número 10", "pii": ["SAMBA"], "tipo": ["PESSOA"], "negocio": ["10"]}
+{"texto": "o BI da Noémia é 001928374ME012", "pii": ["Noémia", "001928374ME012"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"texto": "quero o móvel modelo Lisboa", "pii": [], "tipo": [], "negocio": ["móvel", "Lisboa"]}
+{"texto": "Mila 📎", "pii": ["Mila"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Saturnino quer factura com NIF 004411209BA045", "pii": ["Saturnino", "004411209BA045"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"texto": "data de nasc 07-11-1988, nome Rosário Kiteculo", "pii": ["07-11-1988", "Rosário Kiteculo"], "tipo": ["NASCIMENTO", "PESSOA"], "negocio": []}
+{"texto": "brinquedo do Mickey", "pii": [], "tipo": [], "negocio": ["Mickey"]}
+{"texto": "quem passa aí buscar é o meu primo Edvaldo", "pii": ["Edvaldo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Ariete 946771203", "pii": ["Ariete", "946771203"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "responde aí, é o jojo", "pii": ["jojo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "good morning, please send it to my wife Precious", "pii": ["Precious"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Ritinha fez 5 anos ontem, atrasaram o bolo 😢", "pii": ["Ritinha"], "tipo": ["PESSOA"], "negocio": ["5 anos"]}
+{"texto": "o miúdo Jó vai de bicicleta buscar o pão", "pii": ["miúdo Jó"], "tipo": ["PESSOA"], "negocio": ["pão"]}
+{"texto": "separa 1 pra mim e outro pra Cesaltina", "pii": ["Cesaltina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Luz pergunta se têm lâmpadas", "pii": ["Luz"], "tipo": ["PESSOA"], "negocio": ["lâmpadas"]}
+{"texto": "Calvin Klein CK One 200ml", "pii": [], "tipo": [], "negocio": ["Calvin Klein", "CK One", "200ml"]}
+{"texto": "chamo Yuri, sou novo cliente", "pii": ["Yuri"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Honorina pede recibo", "pii": ["Honorina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "é pra entregar na casa do tio Rangel, perto da bomba da Sonangol", "pii": ["tio Rangel"], "tipo": ["PESSOA"], "negocio": ["Sonangol"]}
+{"texto": "agradeço que entreguem ao porteiro Sr. Quintas", "pii": ["Sr. Quintas"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "liquidificador Moulinex", "pii": [], "tipo": [], "negocio": ["liquidificador", "Moulinex"]}
+{"texto": "Stélvio e a dama vão ver camas", "pii": ["Stélvio"], "tipo": ["PESSOA"], "negocio": ["camas"]}
+{"texto": "obs: chamar pela Nini", "pii": ["Nini"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a mesa Margarida de plástico, aquela redonda com flor", "pii": [], "tipo": [], "negocio": ["mesa", "Margarida"]}
+{"texto": "é mesmo preço do Shoprite?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "mandei o Gonga ir buscar, é um moço alto de boné", "pii": ["Gonga"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quero o mesmo que a Patrícia levou semana passada", "pii": ["Patrícia"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "cumps, E. Zua", "pii": ["E. Zua"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o livro Mayombe vocês têm?", "pii": [], "tipo": [], "negocio": ["Mayombe"]}
+{"texto": "quanto ficou a conta do Tito?", "pii": ["Tito"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "posso pagar metade agora metade na entrega", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o fardo é meio a meio com a Mingota", "pii": ["Mingota"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tem vinho rosé? não, quero é a tinta rosa", "pii": [], "tipo": [], "negocio": ["vinho rosé", "tinta rosa"]}
+{"texto": "Jucelma disse que o omo subiu", "pii": ["Jucelma"], "tipo": ["PESSOA"], "negocio": ["omo"]}
+{"texto": "Hélder paga, eu só escolho", "pii": ["Hélder"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o nome do recebedor: Pemba Canjila. tel: 921-667-430", "pii": ["Pemba Canjila", "921-667-430"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "o condomínio é o síndico Sr. Vaz que paga", "pii": ["Sr. Vaz"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o motorista é o Zacarias Lundoloka, 926 300 418", "pii": ["Zacarias Lundoloka", "926 300 418"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "Comandante Bula mandou buscar tintas", "pii": ["Comandante Bula"], "tipo": ["PESSOA"], "negocio": ["tintas"]}
+{"texto": "o meu tio de Benguela, Aníbal, quer o mesmo sofá", "pii": ["Aníbal"], "tipo": ["PESSOA"], "negocio": ["sofá"]}
+{"texto": "Uíge Santos quer 3 lençóis", "pii": ["Uíge Santos"], "tipo": ["PESSOA"], "negocio": ["3 lençóis"]}
+{"texto": "Quim Zé quer tinta pra porta", "pii": ["Quim Zé"], "tipo": ["PESSOA"], "negocio": ["tinta"]}
+{"texto": "Sabão é o vosso cliente antigo, sou eu kk", "pii": ["Sabão"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "assinado: Laurindo M. Sassoma", "pii": ["Laurindo M. Sassoma"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "mana aqui é a Neusa do vestido vermelho de ontem", "pii": ["Neusa"], "tipo": ["PESSOA"], "negocio": ["vestido vermelho"]}
+{"texto": "vinagrete não, só tomate e cebola", "pii": [], "tipo": [], "negocio": ["vinagrete", "tomate", "cebola"]}
+{"texto": "Josina paga o arranjo", "pii": ["Josina"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "pra Catumbo no Lubango, manda pela Macon", "pii": ["Catumbo"], "tipo": ["PESSOA"], "negocio": ["Macon"]}
+{"texto": "a enfermeira Quitéria quer luvas de cozinha", "pii": ["Quitéria"], "tipo": ["PESSOA"], "negocio": ["luvas de cozinha"]}
+{"texto": "o pacote do Ngola tá pronto?", "pii": ["Ngola"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "segue comprovativo, quem enviou foi a Ruthe Sango", "pii": ["Ruthe Sango"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "oi Tomás és tu que entregas?", "pii": ["Tomás"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Nvula, a máquina de lavar tá a pingar", "pii": ["Nvula"], "tipo": ["PESSOA"], "negocio": ["máquina de lavar"]}
+{"texto": "quim ta a perguntar o preço da botija", "pii": ["quim"], "tipo": ["PESSOA"], "negocio": ["botija"]}
+{"texto": "quero saber se a manuela já recebeu", "pii": ["manuela"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "berço de madeira branco", "pii": [], "tipo": [], "negocio": ["berço", "madeira", "branco"]}
+{"texto": "ferro Philips a vapor", "pii": [], "tipo": [], "negocio": ["ferro", "Philips"]}
+{"texto": "NIF 5417092231, Joaquim Seteco", "pii": ["5417092231", "Joaquim Seteco"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"texto": "perfume Antonio Banderas Blue Seduction", "pii": [], "tipo": [], "negocio": ["perfume", "Antonio Banderas", "Blue Seduction"]}
+{"texto": "bom dia sou o Zeferino, quero 2 sacos de cimento", "pii": ["Zeferino"], "tipo": ["PESSOA"], "negocio": ["2 sacos de cimento"]}
+{"texto": "estou no Huambo, bairro São João, casa 3B. Ekumbi Sachilombo", "pii": ["bairro São João, casa 3B", "Ekumbi Sachilombo"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"texto": "a Dona Fatinha zungueira quer 20 bacias", "pii": ["Dona Fatinha"], "tipo": ["PESSOA"], "negocio": ["20 bacias"]}
+{"texto": "é pro casamento da Nádia com o Sandro, queremos 100 copos", "pii": ["Nádia", "Sandro"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["100 copos"]}
+{"texto": "boa tarde sou Santos, do Uíge", "pii": ["Santos"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Sou Lukeny, quero saber o preço do gerador 5kva", "pii": ["Lukeny"], "tipo": ["PESSOA"], "negocio": ["gerador 5kva"]}
+{"texto": "o cimento é pro mestre Ngunza", "pii": ["Ngunza"], "tipo": ["PESSOA"], "negocio": ["cimento"]}
+{"texto": "tens o número do Zito? aquele que arranja geleiras", "pii": ["Zito"], "tipo": ["PESSOA"], "negocio": ["geleiras"]}
+{"texto": "Vivi - Nova Vida, rua 50, vivenda 7", "pii": ["Vivi", "Nova Vida, rua 50, vivenda 7"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "essa cor desbota na lavagem?", "pii": [], "tipo": [], "negocio": ["cor"]}
+{"texto": "cómoda Helena 4 gavetas", "pii": [], "tipo": [], "negocio": ["cómoda", "Helena", "4 gavetas"]}
+{"texto": "wa lale po Cassinda, arroz tem?", "pii": ["Cassinda"], "tipo": ["PESSOA"], "negocio": ["arroz"]}
+{"texto": "Yeza wa bazar, eu fico a receber, sou Tonilson", "pii": ["Yeza", "Tonilson"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "a Tia Maria é a vossa marca de temperos? quero 2", "pii": [], "tipo": [], "negocio": ["Tia Maria", "2"]}
+{"texto": "boa tarde minha querida, é a Dona Esperança das toalhas", "pii": ["Dona Esperança"], "tipo": ["PESSOA"], "negocio": ["toalhas"]}
+{"texto": "extensão 1B 20 polegadas", "pii": [], "tipo": [], "negocio": ["extensão", "1B", "20 polegadas"]}
+{"texto": "bom dia 🙂 a Cátia manda cumprimentos", "pii": ["Cátia"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "proforma pra Eng.ª Sara Quintino", "pii": ["Eng.ª Sara Quintino"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "porta de alumínio por medida?", "pii": [], "tipo": [], "negocio": ["porta", "alumínio"]}
+{"texto": "bomba de água 1HP", "pii": [], "tipo": [], "negocio": ["bomba de água", "1HP"]}
+{"texto": "dino.salvador@outlook.com é o mail do meu irmão Dino", "pii": ["dino.salvador@outlook.com", "Dino"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"texto": "fralda Molfix nº 4", "pii": [], "tipo": [], "negocio": ["fralda Molfix", "4"]}
+{"texto": "pai Adão mandou 5.000 pra reservar", "pii": ["Adão"], "tipo": ["PESSOA"], "negocio": ["5.000"]}
+{"texto": "tá no nome errado, o certo é Kiaku Lusala", "pii": ["Kiaku Lusala"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "tell Peter the blender is not working", "pii": ["Peter"], "tipo": ["PESSOA"], "negocio": ["blender"]}
+{"texto": "pijama do Homem Aranha 6 anos", "pii": [], "tipo": [], "negocio": ["Homem Aranha", "6 anos"]}
+{"texto": "bebiana.kassule@empresa.co.ao, ao cuidado de Bebiana Kassule", "pii": ["bebiana.kassule@empresa.co.ao", "Bebiana Kassule"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"texto": "o Edson usa o meu número às vezes, confirma sempre comigo, Raquel", "pii": ["Edson", "Raquel"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "quero uma moldura pra foto da avó Kassova", "pii": ["avó Kassova"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o Ti Man paga na sexta", "pii": ["Ti Man"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o libanês Hassan do armazém pede caixas", "pii": ["Hassan"], "tipo": ["PESSOA"], "negocio": ["caixas"]}
+{"texto": "Margarida quer manteiga Margarina Chefe, 2 potes", "pii": ["Margarida"], "tipo": ["PESSOA"], "negocio": ["Margarina", "2 potes"]}
+{"texto": "relógio Daniel Wellington", "pii": [], "tipo": [], "negocio": ["relógio", "Daniel Wellington"]}
+{"texto": "a turma do Professor Aires quer camisolas 20 unidades", "pii": ["Professor Aires"], "tipo": ["PESSOA"], "negocio": ["20 unidades"]}
+{"texto": "o link do meu face: facebook.com/adelaide.bumba sou a Adelaide", "pii": ["facebook.com/adelaide.bumba", "Adelaide"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"texto": "sou afilhado da tia Chica, ela disse que fazem preço", "pii": ["tia Chica"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quero deixar um recado pro Jamba: o dinheiro dele tá pronto", "pii": ["Jamba"], "tipo": ["PESSOA"], "negocio": ["dinheiro"]}
+{"texto": "Ernesto fala: aceitam dólar?", "pii": ["Ernesto"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "boa noite, aqui quem escreve é a senhora Conceição Manico", "pii": ["Conceição Manico"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Puto Prata quer auscultadores", "pii": ["Puto Prata"], "tipo": ["PESSOA"], "negocio": ["auscultadores"]}
+{"texto": "queixa: o Adilson entregou a mesa riscada", "pii": ["Adilson"], "tipo": ["PESSOA"], "negocio": ["mesa"]}
+{"texto": "preço por grosso da fuba de bombó", "pii": [], "tipo": [], "negocio": ["preço por grosso", "fuba", "bombó"]}
+{"texto": "vela Santa Luzia?", "pii": [], "tipo": [], "negocio": ["vela", "Santa Luzia"]}
+{"texto": "máquina Singer de costura, preço", "pii": [], "tipo": [], "negocio": ["máquina", "Singer"]}
+{"texto": "Dona Capitolina quer capa de sofá", "pii": ["Dona Capitolina"], "tipo": ["PESSOA"], "negocio": ["capa de sofá"]}
+{"texto": "a factura sai em nome de Manuel Kapitango sff", "pii": ["Manuel Kapitango"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "mala Louis Vuitton vcs têm? mesmo imitação", "pii": [], "tipo": [], "negocio": ["mala Louis Vuitton"]}
+{"texto": "obrigada! beijinhos da Gildete", "pii": ["Gildete"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Kieza Kieza acorda, a loja respondeu? (mandei sem querer)", "pii": ["Kieza"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "ficha de cliente: Graciano Pinto Lufundo", "pii": ["Graciano Pinto Lufundo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "vim em nome do Kiala Pedro buscar o colchão", "pii": ["Kiala Pedro"], "tipo": ["PESSOA"], "negocio": ["o colchão"]}
+{"texto": "ola dona Guida ainda vende fuba?", "pii": ["dona Guida"], "tipo": ["PESSOA"], "negocio": ["fuba"]}
+{"texto": "a menina Filó já fechou a caixa?", "pii": ["menina Filó"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "mandam pra Cabinda de avião?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "Mar é diminutivo de Marilda, podem usar", "pii": ["Mar", "Marilda"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "filho do velho Sebastião, ele quer chapas de zinco 20", "pii": ["velho Sebastião"], "tipo": ["PESSOA"], "negocio": ["chapas de zinco"]}
+{"texto": "remetente: Paizinho", "pii": ["Paizinho"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quadro da Rainha Ginga pra sala", "pii": [], "tipo": [], "negocio": ["quadro", "Rainha Ginga"]}
+{"texto": "sou o A. Figueiredo, da obra do Kikuxi", "pii": ["A. Figueiredo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "bermuda caqui", "pii": [], "tipo": [], "negocio": ["bermuda", "caqui"]}
+{"texto": "massa Milaneza tem?", "pii": [], "tipo": [], "negocio": ["massa Milaneza"]}
+{"texto": "a sis Daya quer unhas postiças", "pii": ["Daya"], "tipo": ["PESSOA"], "negocio": ["unhas postiças"]}
+{"texto": "Vanusa quer saber se o óleo de coco é puro", "pii": ["Vanusa"], "tipo": ["PESSOA"], "negocio": ["óleo de coco"]}
+{"texto": "batom cor Ruby Woo", "pii": [], "tipo": [], "negocio": ["batom", "Ruby Woo"]}
+{"texto": "camisola do Benfica época nova, M", "pii": [], "tipo": [], "negocio": ["Benfica", "M"]}
+{"texto": "Namibe é o nome da minha cadela, não interessa, eu sou a Cármen", "pii": ["Cármen"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "c'est pour ma soeur Chantal", "pii": ["Chantal"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "calculadora Casio fx-82", "pii": [], "tipo": [], "negocio": ["calculadora", "Casio", "fx-82"]}
+{"texto": "Aunt Jessie não conheço, só queria papas de aveia", "pii": [], "tipo": [], "negocio": ["Aunt Jessie", "papas de aveia"]}
+{"texto": "eme ngi Kifunji, kitadi já mandei", "pii": ["Kifunji"], "tipo": ["PESSOA"], "negocio": ["kitadi"]}
+{"texto": "chama-se Ventura, o meu pedreiro, ele sabe as medidas do ladrilho", "pii": ["Ventura"], "tipo": ["PESSOA"], "negocio": ["ladrilho"]}
+{"texto": "base Mary Kay vocês vendem?", "pii": [], "tipo": [], "negocio": ["base Mary Kay"]}
+{"texto": "o padrinho é o Zacarias e é ele que paga o fato", "pii": ["Zacarias"], "tipo": ["PESSOA"], "negocio": ["fato"]}
+{"texto": "nasci a 14/03/1994, me chamo Indira Bartolomeu, é pro cartão de cliente", "pii": ["14/03/1994", "Indira Bartolomeu"], "tipo": ["NASCIMENTO", "PESSOA"], "negocio": []}
+{"texto": "Uncle Ben's 1kg", "pii": [], "tipo": [], "negocio": ["Uncle Ben's", "1kg"]}
+{"texto": "o mona Kiese quer sapato", "pii": ["Kiese"], "tipo": ["PESSOA"], "negocio": ["sapato"]}
+{"texto": "olha eu comprei a arca no mês passado, foi o meu esposo Belarmino que foi aí, agora não tá a gelar e ele viajou, o que faço?", "pii": ["Belarmino"], "tipo": ["PESSOA"], "negocio": ["arca"]}
+{"texto": "o Elias faz 40 no dia 18/01, quero um presente", "pii": ["Elias", "18/01"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": ["40"]}
+{"texto": "a noiva (Irene) prefere creme", "pii": ["Irene"], "tipo": ["PESSOA"], "negocio": ["creme"]}
+{"texto": "sou o Lumumba Gaspar, quero o meu reembolso", "pii": ["Lumumba Gaspar"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quero falar com a menina Loide que me atendeu", "pii": ["Loide"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "o contacto da minha mulher Vilma: 00244 924 118 650", "pii": ["Vilma", "00244 924 118 650"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "quero alterar o destinatário de Mário para Marcos", "pii": ["Mário", "Marcos"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "manda no whats da Lurdes: 934 118 209", "pii": ["Lurdes", "934 118 209"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"texto": "meu nome tem acento: Ângela", "pii": ["Ângela"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "levantamento: Mbiya", "pii": ["Mbiya"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Nanda quer peruca 18 polegadas castanha", "pii": ["Nanda"], "tipo": ["PESSOA"], "negocio": ["peruca", "18 polegadas"]}
+{"texto": "já vos disse 3x, a encomenda é da Zenaide!! não da Zenilda", "pii": ["Zenaide", "Zenilda"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "Grace Nkosi here, do you deliver the fridge to Talatona, condomínio Jardim de Rosas, casa 14?", "pii": ["Grace Nkosi", "Talatona, condomínio Jardim de Rosas, casa 14"], "tipo": ["PESSOA", "MORADA"], "negocio": ["fridge"]}
+{"texto": "sobrenome Capita, 1 capa de chuva", "pii": ["Capita"], "tipo": ["PESSOA"], "negocio": ["1 capa de chuva"]}
+{"texto": "Ariel 3kg", "pii": [], "tipo": [], "negocio": ["Ariel", "3kg"]}
+{"texto": "reparei que puseram Sofia Ndalu, é Ndala", "pii": ["Sofia Ndalu", "Ndala"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"texto": "Júnior Neto Van-Dúnem, anota", "pii": ["Júnior Neto Van-Dúnem"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "P.S. o laço é pra Titi", "pii": ["Titi"], "tipo": ["PESSOA"], "negocio": ["laço"]}
+{"texto": "mosquiteiro casal", "pii": [], "tipo": [], "negocio": ["mosquiteiro", "casal"]}
+{"texto": "preciso de factura com NIF da empresa, como faço?", "pii": [], "tipo": [], "negocio": ["factura"]}
+{"texto": "biberão Avent 260ml", "pii": [], "tipo": [], "negocio": ["biberão", "Avent", "260ml"]}
+{"texto": "boa tarde estimados, o meu nome é Margarida Ndapandula e gostaria de saber se fazem entregas no Cunene", "pii": ["Margarida Ndapandula"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "sou a Ruth, a do bairro Cassenda, rua 7, casa 22", "pii": ["Ruth", "bairro Cassenda, rua 7, casa 22"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"texto": "ya sou eu o Dji, guarda as jeans 32", "pii": ["Dji"], "tipo": ["PESSOA"], "negocio": ["jeans"]}
+{"texto": "Tchivinda, Cuito, mandam pela transportadora?", "pii": ["Tchivinda"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "vocês abrem sábado até que horas", "pii": [], "tipo": [], "negocio": []}
+{"texto": "o DJ Kamo quer colunas grandes", "pii": ["DJ Kamo"], "tipo": ["PESSOA"], "negocio": ["colunas"]}
+{"texto": "moro no Prenda, dá pra mandar?", "pii": [], "tipo": [], "negocio": []}
+{"texto": "podem apagar o meu número? Sílvia", "pii": ["Sílvia"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Ary quer saber horário de fecho", "pii": ["Ary"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "fala com a gerente? sou a Dra. Ilda Sambo", "pii": ["Dra. Ilda Sambo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Céu, azul céu por favor", "pii": ["Céu"], "tipo": ["PESSOA"], "negocio": ["azul céu"]}
+{"texto": "nascida em 23 de Julho de 2001, sou a Weza Cristina", "pii": ["23 de Julho de 2001", "Weza Cristina"], "tipo": ["NASCIMENTO", "PESSOA"], "negocio": []}
+{"texto": "ontem a Gracinha levou 3 pares de meias, eu quero igual", "pii": ["Gracinha"], "tipo": ["PESSOA"], "negocio": ["3 pares"]}
+{"texto": "o Sansão quer a mala Samsonite", "pii": ["Sansão"], "tipo": ["PESSOA"], "negocio": ["Samsonite"]}
+{"texto": "Ngombo é o motorista, matrícula ele diz aí", "pii": ["Ngombo"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "grade de ovos quanto", "pii": [], "tipo": [], "negocio": ["grade", "ovos"]}
+{"texto": "ai Ermelinda quer tudo pra ontem", "pii": ["Ermelinda"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "a Linda é linda mesmo e quer o vestido lindo", "pii": ["Linda"], "tipo": ["PESSOA"], "negocio": ["vestido"]}
+{"texto": "pro meu neto Isaac um carrinho", "pii": ["Isaac"], "tipo": ["PESSOA"], "negocio": ["carrinho"]}
+{"texto": "vi mais barato no Candando", "pii": [], "tipo": [], "negocio": []}
+{"texto": "e põe mais sabão, pedido da Joaninha", "pii": ["Joaninha"], "tipo": ["PESSOA"], "negocio": ["sabão"]}
+{"texto": "geleira Indesit 2 portas", "pii": [], "tipo": [], "negocio": ["geleira Indesit", "2 portas"]}
+{"texto": "copos de vidro meia dúzia", "pii": [], "tipo": [], "negocio": ["copos", "meia dúzia"]}
+{"texto": "a Paz passou aí? é a minha irmã", "pii": ["Paz"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "Johnson óleo de bebé", "pii": [], "tipo": [], "negocio": ["Johnson", "óleo de bebé"]}
+{"texto": "a madrinha Luísa quer sapato alto 37", "pii": ["Luísa"], "tipo": ["PESSOA"], "negocio": ["sapato alto", "37"]}
+{"texto": "reservado: Fuxi Domingas Neto", "pii": ["Fuxi Domingas Neto"], "tipo": ["PESSOA"], "negocio": []}
+{"texto": "quem me indicou foi o Mestre Fula", "pii": ["Mestre Fula"], "tipo": ["PESSOA"], "negocio": []}

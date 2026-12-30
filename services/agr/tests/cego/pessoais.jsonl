@@ -528,3 +528,183 @@
 {"conjunto": 3, "id": "P168", "texto": "Tenho só 20 mil, o que dá pra levar em maquilhagem?", "pii": [], "tipo": [], "negocio": ["20 mil", "maquilhagem"]}
 {"conjunto": 3, "id": "P169", "texto": "A estante Santo António tem 5 prateleiras, né? 1,80m de altura", "pii": [], "tipo": [], "negocio": ["estante Santo António", "5 prateleiras", "1,80m"]}
 {"conjunto": 3, "id": "P170", "texto": "Router TP-Link Archer C6 pega no unitel?", "pii": [], "tipo": [], "negocio": ["Router TP-Link Archer C6"]}
+{"conjunto": 4, "id": "P531", "texto": "bom dia, sou a Domingas Tchissola, quero 2 vestidos tamanho M", "pii": ["Domingas Tchissola"], "tipo": ["PESSOA"], "negocio": ["2 vestidos", "tamanho M"]}
+{"conjunto": 4, "id": "P532", "texto": "o meu nome é Nzuzi e o nr é 923 451 087", "pii": ["Nzuzi", "923 451 087"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P533", "texto": "Entrega ao Kiala no Bairro Popular, rua 14, casa 32, são 3 caixas de azulejo", "pii": ["Kiala", "Bairro Popular, rua 14, casa 32"], "tipo": ["PESSOA", "MORADA"], "negocio": ["3 caixas de azulejo"]}
+{"conjunto": 4, "id": "P534", "texto": "faz a factura em nome de Adilson Mateus Quissanga, NIF 004871236LA047", "pii": ["Adilson Mateus Quissanga", "004871236LA047"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P535", "texto": "fala com a minha mulher, a beza, 912334870", "pii": ["beza", "912334870"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P536", "texto": "Wanderley aqui, já chegou a geleira Hisense?", "pii": ["Wanderley"], "tipo": ["PESSOA"], "negocio": ["geleira Hisense"]}
+{"conjunto": 4, "id": "P537", "texto": "manda pra marisa.chipenda@gmail.com o recibo da TV 43 polegadas", "pii": ["marisa.chipenda@gmail.com"], "tipo": ["EMAIL"], "negocio": ["TV 43 polegadas"]}
+{"conjunto": 4, "id": "P538", "texto": "Transferi da conta AO06 0040 0000 7351 2288 1019 4 os 35.000 kz", "pii": ["AO06 0040 0000 7351 2288 1019 4"], "tipo": ["CONTA"], "negocio": ["35.000 kz"]}
+{"conjunto": 4, "id": "P539", "texto": "quem vai buscar é o meu sobrinho Edvânio, ele leva o BI 006120984BE031", "pii": ["Edvânio", "006120984BE031"], "tipo": ["PESSOA", "DOCUMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P540", "texto": "sou a Tchilombo, moro no Kilamba, edifício Q12, apartamento 83", "pii": ["Tchilombo", "Kilamba, edifício Q12, apartamento 83"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P541", "texto": "o tio Zeca disse q o gerador de 5kva ainda está aí", "pii": ["tio Zeca"], "tipo": ["PESSOA"], "negocio": ["gerador de 5kva"]}
+{"conjunto": 4, "id": "P542", "texto": "segue-me no insta @delfina_looks, quero ver se fazem parceria com a base Fenty", "pii": ["@delfina_looks"], "tipo": ["REDE"], "negocio": ["base Fenty"]}
+{"conjunto": 4, "id": "P543", "texto": "nasci a 14/03/1991, é pra o cartão de cliente", "pii": ["14/03/1991"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P544", "texto": "Boa tarde! Hermenegildo Sapalo ao telefone. O código KB-2291 é o da minha encomenda.", "pii": ["Hermenegildo Sapalo"], "tipo": ["PESSOA"], "negocio": ["código KB-2291"]}
+{"conjunto": 4, "id": "P545", "texto": "pergunta ao Mbala se guardou os ténis 42", "pii": ["Mbala"], "tipo": ["PESSOA"], "negocio": ["ténis 42"]}
+{"conjunto": 4, "id": "P546", "texto": "liga pro +244 936 702 115 quando chegares", "pii": ["+244 936 702 115"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P547", "texto": "moro na rua Amílcar Cabral nº 58, 3º esq, perto da pastelaria", "pii": ["rua Amílcar Cabral nº 58, 3º esq"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P548", "texto": "a encomenda ta em nome de Neusa ou de Ngueve, já não sei qual das duas pôs", "pii": ["Neusa", "Ngueve"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P549", "texto": "O Sr. Capitango deixou pago 15 sacos de cimento, confirma pf", "pii": ["Sr. Capitango"], "tipo": ["PESSOA"], "negocio": ["15 sacos de cimento"]}
+{"conjunto": 4, "id": "P550", "texto": "meu express é 949118203, nome Isidro Cassoma", "pii": ["949118203", "Isidro Cassoma"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P551", "texto": "joaozinho vai aí com a mota buscar o fogão de 4 bocas", "pii": ["joaozinho"], "tipo": ["PESSOA"], "negocio": ["fogão de 4 bocas"]}
+{"conjunto": 4, "id": "P552", "texto": "Passaporte N2184530, é o único doc que tenho agora", "pii": ["N2184530"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P553", "texto": "manda a capa do A15 pra a Yolanda, ela trabalha no Shoprite", "pii": ["Yolanda"], "tipo": ["PESSOA"], "negocio": ["capa do A15", "Shoprite"]}
+{"conjunto": 4, "id": "P554", "texto": "aqui é a mana Bia, lembras? levei a peruca de 18 polegadas", "pii": ["mana Bia"], "tipo": ["PESSOA"], "negocio": ["peruca de 18 polegadas"]}
+{"conjunto": 4, "id": "P555", "texto": "a minha filha Kieza faz anos dia 2 de maio de 2018, quero bolo e balões", "pii": ["Kieza", "2 de maio de 2018"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": ["bolo e balões"]}
+{"conjunto": 4, "id": "P556", "texto": "Lukeny Fernandes, lukeny.f@outlook.com, 924 600 318", "pii": ["Lukeny Fernandes", "lukeny.f@outlook.com", "924 600 318"], "tipo": ["PESSOA", "EMAIL", "TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P557", "texto": "O iban é AO06005500008812340110277, titular Esperança Muhongo", "pii": ["AO06005500008812340110277", "Esperança Muhongo"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P558", "texto": "deixa com o porteiro, senhor Kapitia, condomínio Jardim de Rosas, bloco C, porta 9", "pii": ["senhor Kapitia", "condomínio Jardim de Rosas, bloco C, porta 9"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P559", "texto": "vou mandar o Paizinho levantar as 2 chapas", "pii": ["Paizinho"], "tipo": ["PESSOA"], "negocio": ["2 chapas"]}
+{"conjunto": 4, "id": "P560", "texto": "O Osvaldo e a Jandira casam sábado, querem o conjunto de panelas Tramontina", "pii": ["Osvaldo", "Jandira"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["conjunto de panelas Tramontina"]}
+{"conjunto": 4, "id": "P561", "texto": "falei ontem com um rapaz, o Gelson, ele disse 12 mil e agora é 15 mil??", "pii": ["Gelson"], "tipo": ["PESSOA"], "negocio": ["12 mil", "15 mil"]}
+{"conjunto": 4, "id": "P562", "texto": "tiktok @kota_mavinga, fiz um vídeo com o vosso casaco", "pii": ["@kota_mavinga"], "tipo": ["REDE"], "negocio": ["casaco"]}
+{"conjunto": 4, "id": "P563", "texto": "a minha avó Kalunga nasceu em 1944 e ainda quer salto alto kkkk", "pii": ["Kalunga", "1944"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": ["salto alto"]}
+{"conjunto": 4, "id": "P564", "texto": "Bom dia, chamo-me Suzana Ndalu Kiesse. Gostaria de trocar as calças 38 por 40.", "pii": ["Suzana Ndalu Kiesse"], "tipo": ["PESSOA"], "negocio": ["calças 38", "40"]}
+{"conjunto": 4, "id": "P565", "texto": "eh pá é o Toy! guarda-me um par", "pii": ["Toy"], "tipo": ["PESSOA"], "negocio": ["um par"]}
+{"conjunto": 4, "id": "P566", "texto": "manda entregar à dona Fató na rua do Mercado, casa 7, Viana", "pii": ["dona Fató", "rua do Mercado, casa 7, Viana"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P567", "texto": "BI 000983417HO042 em nome de Fernando Hossi", "pii": ["000983417HO042", "Fernando Hossi"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P568", "texto": "Nsimba quer a preta, eu quero a branca", "pii": ["Nsimba"], "tipo": ["PESSOA"], "negocio": ["a preta", "a branca"]}
+{"conjunto": 4, "id": "P569", "texto": "não é Marta, é Mirtha com th, corrige no recibo", "pii": ["Marta", "Mirtha"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["recibo"]}
+{"conjunto": 4, "id": "P570", "texto": "Podem ligar à minha irmã Teresa Vunge no 993 217 440? Eu estou sem bateria", "pii": ["Teresa Vunge", "993 217 440"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P571", "texto": "meu mail jpkangombe@hotmail.com manda lá o catálogo", "pii": ["jpkangombe@hotmail.com"], "tipo": ["EMAIL"], "negocio": ["catálogo"]}
+{"conjunto": 4, "id": "P572", "texto": "Fico na Maianga, rua Marien Ngouabi, prédio 112, 5º andar", "pii": ["Maianga, rua Marien Ngouabi, prédio 112, 5º andar"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P573", "texto": "a Weza pagou metade, 20 mil, o resto pago eu", "pii": ["Weza"], "tipo": ["PESSOA"], "negocio": ["20 mil"]}
+{"conjunto": 4, "id": "P574", "texto": "diz ao chefe Lito que os blocos de 15 vieram partidos", "pii": ["chefe Lito"], "tipo": ["PESSOA"], "negocio": ["blocos de 15"]}
+{"conjunto": 4, "id": "P575", "texto": "Alexandrina Cambuta Neto, nascida a 09-11-1986, para a ficha do cartão fidelidade", "pii": ["Alexandrina Cambuta Neto", "09-11-1986"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": ["cartão fidelidade"]}
+{"conjunto": 4, "id": "P576", "texto": "conta BFA 123456780 30 001, pode devolver pra aí os 8.500", "pii": ["123456780 30 001"], "tipo": ["CONTA"], "negocio": ["8.500"]}
+{"conjunto": 4, "id": "P577", "texto": "tou no facebook como Josemar Beleza Oficial, vê as fotos com a camisa linho", "pii": ["Josemar Beleza Oficial"], "tipo": ["REDE"], "negocio": ["camisa linho"]}
+{"conjunto": 4, "id": "P578", "texto": "oi é a kátia do vestido amarelo", "pii": ["kátia"], "tipo": ["PESSOA"], "negocio": ["vestido amarelo"]}
+{"conjunto": 4, "id": "P579", "texto": "Cláudio Sebastião e filhos agradecem, a mesa de jantar é linda", "pii": ["Cláudio Sebastião"], "tipo": ["PESSOA"], "negocio": ["mesa de jantar"]}
+{"conjunto": 4, "id": "P580", "texto": "Vai o motorista, Ezequiel, matrícula já te mando, carregar 10 sacos de arroz", "pii": ["Ezequiel"], "tipo": ["PESSOA"], "negocio": ["10 sacos de arroz"]}
+{"conjunto": 4, "id": "P581", "texto": "o número da minha mãe é 927-55-01-62, ela chama-se Engrácia", "pii": ["927-55-01-62", "Engrácia"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P582", "texto": "Quero oferecer ao meu marido Ngola um relógio Casio", "pii": ["Ngola"], "tipo": ["PESSOA"], "negocio": ["relógio Casio"]}
+{"conjunto": 4, "id": "P583", "texto": "esse Bráulio que atende aí é muito mal educado", "pii": ["Bráulio"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P584", "texto": "carta de condução LA-583920, serve pra levantar a encomenda 7741?", "pii": ["LA-583920"], "tipo": ["DOCUMENTO"], "negocio": ["encomenda 7741"]}
+{"conjunto": 4, "id": "P585", "texto": "casa da Laurinda, Zango 4, quadra F, casa 215. são 2 colchões", "pii": ["Laurinda", "Zango 4, quadra F, casa 215"], "tipo": ["PESSOA", "MORADA"], "negocio": ["2 colchões"]}
+{"conjunto": 4, "id": "P586", "texto": "sou o Mfumu, falámos por causa do iPhone 12", "pii": ["Mfumu"], "tipo": ["PESSOA"], "negocio": ["iPhone 12"]}
+{"conjunto": 4, "id": "P587", "texto": "Paulina Tchivinda boa noite, quero fraldas tamanho 3", "pii": ["Paulina Tchivinda"], "tipo": ["PESSOA"], "negocio": ["fraldas tamanho 3"]}
+{"conjunto": 4, "id": "P588", "texto": "Envia para Huambo ao cuidado de Horácio Epalanga, tel 945 003 771, 1 máquina de costura Singer", "pii": ["Horácio Epalanga", "945 003 771"], "tipo": ["PESSOA", "TELEFONE"], "negocio": ["1 máquina de costura Singer"]}
+{"conjunto": 4, "id": "P589", "texto": "a Rosa não está, entrega à Rosária", "pii": ["Rosa", "Rosária"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P590", "texto": "nelo quer saber se o ar condicionado Midea já baixou", "pii": ["nelo"], "tipo": ["PESSOA"], "negocio": ["ar condicionado Midea"]}
+{"conjunto": 4, "id": "P591", "texto": "Dr. Bernardo Katchiungo, encomenda secretária em L", "pii": ["Dr. Bernardo Katchiungo"], "tipo": ["PESSOA"], "negocio": ["secretária em L"]}
+{"conjunto": 4, "id": "P592", "texto": "Data de nascimento 27 Agosto 1979. Precisa de mais alguma coisa?", "pii": ["27 Agosto 1979"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P593", "texto": "o Kelson e o Stélvio calçam 41 os dois", "pii": ["Kelson", "Stélvio"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["41"]}
+{"conjunto": 4, "id": "P594", "texto": "manda pelo Man Gil, ele passa aqui sempre na travessa do Rio Seco, nº 4", "pii": ["Man Gil", "travessa do Rio Seco, nº 4"], "tipo": ["PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P595", "texto": "NIF 5417082936, a factura é pra a minha firma, eu sou o Valdemar", "pii": ["5417082936", "Valdemar"], "tipo": ["DOCUMENTO", "PESSOA"], "negocio": ["factura"]}
+{"conjunto": 4, "id": "P596", "texto": "Ondina só, sem apelido. quero o creme Nivea", "pii": ["Ondina"], "tipo": ["PESSOA"], "negocio": ["creme Nivea"]}
+{"conjunto": 4, "id": "P597", "texto": "é pra gravar na caneca: Papá Xavier, 1 unidade", "pii": ["Papá Xavier"], "tipo": ["PESSOA"], "negocio": ["1 unidade"]}
+{"conjunto": 4, "id": "P598", "texto": "bordem o nome Lueji na toalha azul", "pii": ["Lueji"], "tipo": ["PESSOA"], "negocio": ["toalha azul"]}
+{"conjunto": 4, "id": "P599", "texto": "Olá, daqui Priscila Bumba. A saia plissada chegou manchada e quero trocar.", "pii": ["Priscila Bumba"], "tipo": ["PESSOA"], "negocio": ["saia plissada"]}
+{"conjunto": 4, "id": "P600", "texto": "meu irmão adão vai deixar os 4.500 em falta", "pii": ["adão"], "tipo": ["PESSOA"], "negocio": ["4.500"]}
+{"conjunto": 4, "id": "P601", "texto": "a conta do BAI AO06.0040.0000.1193.5527.1015.8 tá no nome da Feliciana", "pii": ["AO06.0040.0000.1193.5527.1015.8", "Feliciana"], "tipo": ["CONTA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P602", "texto": "Kissanga ligou-te? é por causa da betoneira", "pii": ["Kissanga"], "tipo": ["PESSOA"], "negocio": ["betoneira"]}
+{"conjunto": 4, "id": "P603", "texto": "fui atendida pela Celma, cinco estrelas!", "pii": ["Celma"], "tipo": ["PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P604", "texto": "Quem pagou foi Anacleto Dumbo Jamba, comprovativo do sofá de 3 lugares", "pii": ["Anacleto Dumbo Jamba"], "tipo": ["PESSOA"], "negocio": ["sofá de 3 lugares"]}
+{"conjunto": 4, "id": "P605", "texto": "me chamam Bebucho mas no bilhete é Benvindo Caculo", "pii": ["Bebucho", "Benvindo Caculo"], "tipo": ["PESSOA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P606", "texto": "twitter @ngolakiluanje_7, reclamei lá do atraso", "pii": ["@ngolakiluanje_7"], "tipo": ["REDE"], "negocio": ["atraso"]}
+{"conjunto": 4, "id": "P607", "texto": "Talatona, via AL16, casa 41, portão branco, pergunta pela Hélia", "pii": ["Talatona, via AL16, casa 41", "Hélia"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P608", "texto": "deixei o telemóvel Tecno a arranjar em nome de Simão Pedro Luvualu", "pii": ["Simão Pedro Luvualu"], "tipo": ["PESSOA"], "negocio": ["telemóvel Tecno"]}
+{"conjunto": 4, "id": "P609", "texto": "O Diogo tem 38 de cintura", "pii": ["Diogo"], "tipo": ["PESSOA"], "negocio": ["38"]}
+{"conjunto": 4, "id": "P610", "texto": "o 222 391 046 é fixo do escritório, peçam pela Dona Graciete", "pii": ["222 391 046", "Dona Graciete"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P611", "texto": "ndona minha irmã quer 5 panos", "pii": ["ndona"], "tipo": ["PESSOA"], "negocio": ["5 panos"]}
+{"conjunto": 4, "id": "P612", "texto": "Sou o Manuel João. O outro Manuel, o da bomba de água, é meu vizinho", "pii": ["Manuel João", "Manuel"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["bomba de água"]}
+{"conjunto": 4, "id": "P613", "texto": "amigo é Tchize, não Chise kkk. 2 pares nº 37", "pii": ["Tchize"], "tipo": ["PESSOA"], "negocio": ["2 pares nº 37"]}
+{"conjunto": 4, "id": "P614", "texto": "compras.dilma@yahoo.com.br é o meu, Dilma Sacaia", "pii": ["compras.dilma@yahoo.com.br", "Dilma Sacaia"], "tipo": ["EMAIL", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P615", "texto": "o pagamento vem do telemóvel do meu cunhado Makiesse, não estranhem, são 60 mil", "pii": ["Makiesse"], "tipo": ["PESSOA"], "negocio": ["60 mil"]}
+{"conjunto": 4, "id": "P616", "texto": "Bairro Azul, rua 3, nº 27, o sino não toca, gritem Zinha", "pii": ["Bairro Azul, rua 3, nº 27", "Zinha"], "tipo": ["MORADA", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P617", "texto": "Emanuel fez 30 em janeiro de 1996, quero uma camisa slim", "pii": ["Emanuel", "janeiro de 1996"], "tipo": ["PESSOA", "NASCIMENTO"], "negocio": ["uma camisa slim"]}
+{"conjunto": 4, "id": "P618", "texto": "quero 3 tshirts com os nomes: Ariel, Nayma e Dário", "pii": ["Ariel", "Nayma", "Dário"], "tipo": ["PESSOA", "PESSOA", "PESSOA"], "negocio": ["3 tshirts"]}
+{"conjunto": 4, "id": "P619", "texto": "Cartão de residente R0071482, emitido em Luanda", "pii": ["R0071482"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P620", "texto": "quem é o Quim? ele assinou a entrega da minha geleira e eu não conheço", "pii": ["Quim"], "tipo": ["PESSOA"], "negocio": ["geleira"]}
+{"conjunto": 4, "id": "P621", "texto": "Por favor cancelar a encomenda da Sra. Leopoldina Tati, ref 0098-C", "pii": ["Sra. Leopoldina Tati"], "tipo": ["PESSOA"], "negocio": ["ref 0098-C"]}
+{"conjunto": 4, "id": "P622", "texto": "o sr Muanza do armazém prometeu 10%", "pii": ["Muanza"], "tipo": ["PESSOA"], "negocio": ["10%"]}
+{"conjunto": 4, "id": "P623", "texto": "Vladmiro!! é o Chico Banda, guarda a coluna JBL", "pii": ["Vladmiro", "Chico Banda"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["coluna JBL"]}
+{"conjunto": 4, "id": "P624", "texto": "falta entregar o roupeiro à minha sogra Umbelina, Samba, rua da Praia, casa 19", "pii": ["Umbelina", "Samba, rua da Praia, casa 19"], "tipo": ["PESSOA", "MORADA"], "negocio": ["roupeiro"]}
+{"conjunto": 4, "id": "P625", "texto": "Eu sou a Njinga Miguel, não confundir com a loja. quero 1kg de missangas", "pii": ["Njinga Miguel"], "tipo": ["PESSOA"], "negocio": ["1kg de missangas"]}
+{"conjunto": 4, "id": "P626", "texto": "o puto Dedé partiu o ecrã do tablet, arranjam?", "pii": ["Dedé"], "tipo": ["PESSOA"], "negocio": ["tablet"]}
+{"conjunto": 4, "id": "P627", "texto": "põe a encomenda no nome da Vitória, ela tem o 938 26 41 90", "pii": ["Vitória", "938 26 41 90"], "tipo": ["PESSOA", "TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P628", "texto": "Rosa Branca Chilala é mesmo o meu nome kkk, e quero rosas brancas também", "pii": ["Rosa Branca Chilala"], "tipo": ["PESSOA"], "negocio": ["rosas brancas"]}
+{"conjunto": 4, "id": "P629", "texto": "encomendei pro Nito que joga no Petro, camisola L", "pii": ["Nito"], "tipo": ["PESSOA"], "negocio": ["Petro", "camisola L"]}
+{"conjunto": 4, "id": "P630", "texto": "a Paciência já levantou os 2 cestos?", "pii": ["Paciência"], "tipo": ["PESSOA"], "negocio": ["2 cestos"]}
+{"conjunto": 4, "id": "P631", "texto": "bom dia sou augusto, do jogo de sofás", "pii": ["augusto"], "tipo": ["PESSOA"], "negocio": ["jogo de sofás"]}
+{"conjunto": 4, "id": "P632", "texto": "Entreguem na Avenida 21 de Janeiro, prédio da Cuca, 2º B 1 micro-ondas LG", "pii": ["Avenida 21 de Janeiro, prédio da Cuca, 2º B"], "tipo": ["MORADA"], "negocio": ["1 micro-ondas LG"]}
+{"conjunto": 4, "id": "P633", "texto": "instagram da minha loja é @mimosdachana, mas eu sou a Chana", "pii": ["@mimosdachana", "Chana"], "tipo": ["REDE", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P634", "texto": "o Hugo pagou pela hugo boss, não me façam confusão kkk", "pii": ["Hugo"], "tipo": ["PESSOA"], "negocio": ["hugo boss"]}
+{"conjunto": 4, "id": "P635", "texto": "+351 912 884 306 é o meu whatsapp de Lisboa, quero mandar um cabaz à minha mãe Eva Kahango", "pii": ["+351 912 884 306", "Eva Kahango"], "tipo": ["TELEFONE", "PESSOA"], "negocio": ["um cabaz"]}
+{"conjunto": 4, "id": "P636", "texto": "Obrigada Neide, foste incrível. A mala castanha é perfeita", "pii": ["Neide"], "tipo": ["PESSOA"], "negocio": ["mala castanha"]}
+{"conjunto": 4, "id": "P637", "texto": "931445092", "pii": ["931445092"], "tipo": ["TELEFONE"], "negocio": []}
+{"conjunto": 4, "id": "P638", "texto": "Lubango, bairro Comercial, rua Hoji ya Henda nº 11", "pii": ["Lubango, bairro Comercial, rua Hoji ya Henda nº 11"], "tipo": ["MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P639", "texto": "1/7/2000", "pii": ["1/7/2000"], "tipo": ["NASCIMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P640", "texto": "o meu código do cliente? só tenho o BI 009274510CA018", "pii": ["009274510CA018"], "tipo": ["DOCUMENTO"], "negocio": []}
+{"conjunto": 4, "id": "P641", "texto": "tem perfume Carolina Herrera? o 212 VIP", "pii": [], "tipo": [], "negocio": ["Carolina Herrera", "212 VIP"]}
+{"conjunto": 4, "id": "P642", "texto": "quero umas Levi's 501 tamanho 32", "pii": [], "tipo": [], "negocio": ["Levi's 501", "tamanho 32"]}
+{"conjunto": 4, "id": "P643", "texto": "a boneca Barbie ainda está a 9 mil?", "pii": [], "tipo": [], "negocio": ["Barbie", "9 mil"]}
+{"conjunto": 4, "id": "P644", "texto": "Quanto custa a máquina Oliver de 7kg", "pii": [], "tipo": [], "negocio": ["máquina Oliver", "7kg"]}
+{"conjunto": 4, "id": "P645", "texto": "ténis Jordan 43 preto e vermelho", "pii": [], "tipo": [], "negocio": ["ténis Jordan", "43"]}
+{"conjunto": 4, "id": "P646", "texto": "entregam na Ilha de Luanda?", "pii": [], "tipo": [], "negocio": ["Ilha de Luanda"]}
+{"conjunto": 4, "id": "P647", "texto": "relógio Daniel Wellington original quanto é", "pii": [], "tipo": [], "negocio": ["relógio Daniel Wellington"]}
+{"conjunto": 4, "id": "P648", "texto": "bom dia, a mala Michael Kors castanha ainda há?", "pii": [], "tipo": [], "negocio": ["mala Michael Kors"]}
+{"conjunto": 4, "id": "P649", "texto": "Johnson's pra bebé, 2 frascos", "pii": [], "tipo": [], "negocio": ["Johnson's", "2 frascos"]}
+{"conjunto": 4, "id": "P650", "texto": "queria uma rosa e um lírio, artificiais", "pii": [], "tipo": [], "negocio": ["uma rosa", "um lírio"]}
+{"conjunto": 4, "id": "P651", "texto": "o creme Dove de 400 ml", "pii": [], "tipo": [], "negocio": ["creme Dove", "400 ml"]}
+{"conjunto": 4, "id": "P652", "texto": "estou perto do Largo Primeiro de Maio, a loja é onde?", "pii": [], "tipo": [], "negocio": ["Largo Primeiro de Maio"]}
+{"conjunto": 4, "id": "P653", "texto": "sapatilha Stan Smith branca 39", "pii": [], "tipo": [], "negocio": ["Stan Smith", "39"]}
+{"conjunto": 4, "id": "P654", "texto": "fogão Benedita não conheço essa marca, é boa?", "pii": [], "tipo": [], "negocio": ["fogão Benedita"]}
+{"conjunto": 4, "id": "P655", "texto": "a referência MG-4410 tem em azul", "pii": [], "tipo": [], "negocio": ["referência MG-4410", "azul"]}
+{"conjunto": 4, "id": "P656", "texto": "passei no mercado Asa Branca e estava a 7 mil", "pii": [], "tipo": [], "negocio": ["mercado Asa Branca", "7 mil"]}
+{"conjunto": 4, "id": "P657", "texto": "massa Milaneza 10 pacotes", "pii": [], "tipo": [], "negocio": ["massa Milaneza", "10 pacotes"]}
+{"conjunto": 4, "id": "P658", "texto": "Camisola do Flamengo tamanho S pra criança", "pii": [], "tipo": [], "negocio": ["Flamengo", "S"]}
+{"conjunto": 4, "id": "P659", "texto": "fazem entregas em Catumbela e no Lobito?", "pii": [], "tipo": [], "negocio": ["Catumbela", "Lobito"]}
+{"conjunto": 4, "id": "P660", "texto": "vestido modelo Sofia, o do catálogo, tamanho 44", "pii": [], "tipo": [], "negocio": ["vestido modelo Sofia", "tamanho 44"]}
+{"conjunto": 4, "id": "P661", "texto": "estante Billy branca, 80x202", "pii": [], "tipo": [], "negocio": ["estante Billy", "80x202"]}
+{"conjunto": 4, "id": "P662", "texto": "quero 3 latas de leite condensado Moça", "pii": [], "tipo": [], "negocio": ["3 latas", "leite condensado Moça"]}
+{"conjunto": 4, "id": "P663", "texto": "batom Ruby Woo da Mac", "pii": [], "tipo": [], "negocio": ["batom Ruby Woo", "Mac"]}
+{"conjunto": 4, "id": "P664", "texto": "tem cadeira Luís XV? é pra um cenário", "pii": [], "tipo": [], "negocio": ["cadeira Luís XV"]}
+{"conjunto": 4, "id": "P665", "texto": "a torradeira Philips faz 2 fatias né", "pii": [], "tipo": [], "negocio": ["torradeira Philips", "2 fatias"]}
+{"conjunto": 4, "id": "P666", "texto": "estou no Benfica mas posso ir à Mutamba buscar", "pii": [], "tipo": [], "negocio": ["Benfica", "Mutamba"]}
+{"conjunto": 4, "id": "P667", "texto": "chá Príncipe, 1 caixa", "pii": [], "tipo": [], "negocio": ["chá Príncipe", "1 caixa"]}
+{"conjunto": 4, "id": "P668", "texto": "manda o preço do pacote Família", "pii": [], "tipo": [], "negocio": ["pacote Família"]}
+{"conjunto": 4, "id": "P669", "texto": "pneu Dunlop 195/65 R15", "pii": [], "tipo": [], "negocio": ["pneu Dunlop", "195/65 R15"]}
+{"conjunto": 4, "id": "P670", "texto": "Vocês abrem no feriado do Dia da Mulher?", "pii": [], "tipo": [], "negocio": ["Dia da Mulher"]}
+{"conjunto": 4, "id": "P671", "texto": "o cupão NATAL20 não funciona", "pii": [], "tipo": [], "negocio": ["NATAL20"]}
+{"conjunto": 4, "id": "P672", "texto": "jogo Super Mario pra nintendo switch", "pii": [], "tipo": [], "negocio": ["jogo Super Mario", "nintendo switch"]}
+{"conjunto": 4, "id": "P673", "texto": "Dona Xepa é a marca da fuba? quanto o saco de 10kg", "pii": [], "tipo": [], "negocio": ["Dona Xepa", "fuba", "saco de 10kg"]}
+{"conjunto": 4, "id": "P674", "texto": "A encomenda 20391 já saiu do armazém?", "pii": [], "tipo": [], "negocio": ["encomenda 20391", "armazém"]}
+{"conjunto": 4, "id": "P675", "texto": "920 mil é o preço final do frigorífico Samsung?", "pii": [], "tipo": [], "negocio": ["920 mil", "frigorífico Samsung"]}
+{"conjunto": 4, "id": "P676", "texto": "mesa Vitória com 6 cadeiras, qual o prazo", "pii": [], "tipo": [], "negocio": ["mesa Vitória", "6 cadeiras"]}
+{"conjunto": 4, "id": "P677", "texto": "calças Tommy Hilfiger são 25 mil ou 27 mil", "pii": [], "tipo": [], "negocio": ["calças Tommy Hilfiger", "25 mil", "27 mil"]}
+{"conjunto": 4, "id": "P678", "texto": "verniz Risqué cor Gabriela", "pii": [], "tipo": [], "negocio": ["verniz Risqué", "Gabriela"]}
+{"conjunto": 4, "id": "P679", "texto": "quero o perfume Paco Rabanne, o dourado", "pii": [], "tipo": [], "negocio": ["perfume Paco Rabanne"]}
+{"conjunto": 4, "id": "P680", "texto": "colchão Morfeu de 1,60", "pii": [], "tipo": [], "negocio": ["colchão Morfeu", "1,60"]}
+{"conjunto": 4, "id": "P681", "texto": "bolacha Maria 12 pacotes pf", "pii": [], "tipo": [], "negocio": ["bolacha Maria", "12 pacotes"]}
+{"conjunto": 4, "id": "P682", "texto": "obrigado, já resolvi com a loja", "pii": [], "tipo": [], "negocio": []}
+{"conjunto": 4, "id": "P683", "texto": "o sofá Amélia vem em verde?", "pii": [], "tipo": [], "negocio": ["sofá Amélia", "verde"]}
+{"conjunto": 4, "id": "P684", "texto": "estou na Marginal, chego em 10 minutos", "pii": [], "tipo": [], "negocio": ["Marginal", "10 minutos"]}
+{"conjunto": 4, "id": "P685", "texto": "a tinta Robbialac de 15 litros dá pra quantos metros?", "pii": [], "tipo": [], "negocio": ["tinta Robbialac", "15 litros"]}
+{"conjunto": 4, "id": "P686", "texto": "saia modelo Clara e blusa modelo Inês, as duas em M", "pii": [], "tipo": [], "negocio": ["saia modelo Clara", "blusa modelo Inês", "M"]}
+{"conjunto": 4, "id": "P687", "texto": "há feijão manteiga e feijão catarino? 5 kg de cada", "pii": [], "tipo": [], "negocio": ["feijão manteiga", "feijão catarino", "5 kg"]}
+{"conjunto": 4, "id": "P688", "texto": "martelo Stanley e chave Philips", "pii": [], "tipo": [], "negocio": ["martelo Stanley", "chave Philips"]}
+{"conjunto": 4, "id": "P689", "texto": "caderno Agostinho, acho que é marca, de 200 folhas", "pii": [], "tipo": [], "negocio": ["caderno Agostinho", "200 folhas"]}
+{"conjunto": 4, "id": "P690", "texto": "mandam pra Porto Amboim? é uma caixa pequena", "pii": [], "tipo": [], "negocio": ["Porto Amboim", "uma caixa pequena"]}
+{"conjunto": 4, "id": "P691", "texto": "queria um vestido pra a missa do Santo António", "pii": [], "tipo": [], "negocio": ["um vestido", "Santo António"]}
+{"conjunto": 4, "id": "P692", "texto": "ventoinha Tornado 3 velocidades", "pii": [], "tipo": [], "negocio": ["ventoinha Tornado", "3 velocidades"]}
+{"conjunto": 4, "id": "P693", "texto": "são 2 da cor rosa e 1 da cor violeta", "pii": [], "tipo": [], "negocio": ["2", "cor rosa", "1", "cor violeta"]}
+{"conjunto": 4, "id": "P694", "texto": "champô Tresemmé de 900ml e gel Eco Styler", "pii": [], "tipo": [], "negocio": ["champô Tresemmé", "900ml", "gel Eco Styler"]}
+{"conjunto": 4, "id": "P695", "texto": "refrigerante Kitoko em grade", "pii": [], "tipo": [], "negocio": ["refrigerante Kitoko", "grade"]}
+{"conjunto": 4, "id": "P696", "texto": "meu saldo no cartão presente é 5000?", "pii": [], "tipo": [], "negocio": ["cartão presente", "5000"]}
+{"conjunto": 4, "id": "P697", "texto": "têm guitarra Fender? ou Gibson", "pii": [], "tipo": [], "negocio": ["guitarra Fender", "Gibson"]}
+{"conjunto": 4, "id": "P698", "texto": "escova Conair alisa mesmo cabelo crespo?", "pii": [], "tipo": [], "negocio": ["escova Conair"]}
+{"conjunto": 4, "id": "P699", "texto": "Vou de Viana aí, qual é a paragem?", "pii": [], "tipo": [], "negocio": ["Viana", "paragem"]}
+{"conjunto": 4, "id": "P700", "texto": "Zola e Nsona são gémeas, por isso dois vestidos iguais, tamanho 6 anos", "pii": ["Zola", "Nsona"], "tipo": ["PESSOA", "PESSOA"], "negocio": ["dois vestidos iguais", "tamanho 6 anos"]}
+{"conjunto": 4, "id": "P701", "texto": "põe na conta do meu pai, Baptista Tchipilica, BIC 0051 0000 2874 6613 1015 2, são 18 mil", "pii": ["Baptista Tchipilica", "0051 0000 2874 6613 1015 2"], "tipo": ["PESSOA", "CONTA"], "negocio": ["18 mil"]}
+{"conjunto": 4, "id": "P702", "texto": "quem recebe é a Muxima, irmã da Bela, na Ingombota, rua da Missão 77, 1º dto", "pii": ["Muxima", "Bela", "Ingombota, rua da Missão 77, 1º dto"], "tipo": ["PESSOA", "PESSOA", "MORADA"], "negocio": []}
+{"conjunto": 4, "id": "P703", "texto": "o Josué perdeu a factura, mas tem o mail: josue.tchombe@sapo.ao", "pii": ["Josué", "josue.tchombe@sapo.ao"], "tipo": ["PESSOA", "EMAIL"], "negocio": ["factura"]}
+{"conjunto": 4, "id": "P704", "texto": "Fala Delcio, já pus 30 mil hoje, amanhã mando o resto", "pii": ["Delcio"], "tipo": ["PESSOA"], "negocio": ["30 mil"]}
+{"conjunto": 4, "id": "P705", "texto": "sou eu outra vez, a Mingota, a chata das cortinas kkkk", "pii": ["Mingota"], "tipo": ["PESSOA"], "negocio": ["cortinas"]}
+{"conjunto": 4, "id": "P706", "texto": "Yuri Sapinala Lopes - 22.08.1995 - 003318790CC044. é isso q precisam pra a garantia?", "pii": ["Yuri Sapinala Lopes", "22.08.1995", "003318790CC044"], "tipo": ["PESSOA", "NASCIMENTO", "DOCUMENTO"], "negocio": ["garantia"]}
+{"conjunto": 4, "id": "P707", "texto": "o meu telefone novo é 955 128 306, apaguem o antigo. ass: Filó", "pii": ["955 128 306", "Filó"], "tipo": ["TELEFONE", "PESSOA"], "negocio": []}
+{"conjunto": 4, "id": "P708", "texto": "se a Luzolo passar aí deem-lhe a marmita térmica, já está paga", "pii": ["Luzolo"], "tipo": ["PESSOA"], "negocio": ["marmita térmica"]}
+{"conjunto": 4, "id": "P709", "texto": "transferência feita do IBAN AO06 0055 0000 2219 0457 1013 6, 2 cadeiras de bar", "pii": ["AO06 0055 0000 2219 0457 1013 6"], "tipo": ["CONTA"], "negocio": ["2 cadeiras de bar"]}
+{"conjunto": 4, "id": "P710", "texto": "bué obrigado kota Aristides, o berço ficou top", "pii": ["kota Aristides"], "tipo": ["PESSOA"], "negocio": ["berço"]}

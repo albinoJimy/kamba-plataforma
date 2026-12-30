@@ -1384,7 +1384,24 @@ quantidades só sai depois de «Comprar».
 
 **Limites:** com o modelo em baixo, «Outro produto» mostra o menu. Uma pesquisa com mais páginas em que só um artigo passa o limiar mostra
 os botões dele e não o «Ver mais», como já fazia com a lista das quantidades. Um tamanho escrito «EUR 42» é recusado como moeda, e
-um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha. A fotografia no cabeçalho destes botões espera pelo KAM-362.
+um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha.
+
+**A fotografia do produto (KAM-362, atrás de `KAMBA_FOTO_DO_PRODUTO`, desligada).** Um artigo que se mostra sozinho leva a fotografia
+dele na primeira mensagem em que aparece (`vendedor/foto.py`): no cabeçalho dos três botões, ou numa mensagem antes do texto quando
+não há botões. Com vários artigos e no carrinho não sai nenhuma. A de um artigo não se repete enquanto durar o prazo do carrinho,
+mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
+
+- **O cliente vê uma cópia, e nunca a foto do dono.** Ao publicar pelo Catálogo AI, o AGR grava um JPEG novo, mais pequeno e sem
+  metadados, na classe `produto`, e diz a chave ao COM. Vem depois da publicação e espera três segundos no máximo: uma falha
+  regista-se (`foto_do_produto_falhou`) e o produto fica à venda sem ela. O dono não lê que falhou.
+- **Uma foto com um preço escrito não se mostra**, nem uma que a visão não conseguiu ler, nem a de um rascunho anterior a esta opção: o preço muda e a foto não (ADR-007). O dono
+  lê-o no resumo, antes de confirmar.
+- **A imagem nunca custa a resposta.** Se não cabe, se o armazenamento ou a Meta falham ou se a leitura demora, sai a mesma
+  mensagem sem ela. Uma resposta aprovada no concierge também sai sem ela, porque quem aprovou não a viu.
+- **Limites.** Só tem fotografia o que se publicar com a opção ligada: os produtos antigos, os do painel e os de um ficheiro não têm. O
+  dono tira-a no painel (KAM-606): uma tirada não volta, nem pelo botão antigo do WhatsApp, e o que já foi enviado fica no do cliente. Uma variante mostra-se sem fotografia.
+- **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
+  Um `worker-canal` antigo não conhece a classe `produto`, e a resposta que a leva não sai.
 
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
@@ -3014,6 +3031,23 @@ O `card_data` cobre o PAN (grupos de três ou mais dígitos, com espaço, ponto,
 barra ou hífen), o IBAN, o BI (forma INDÍCIO: nove dígitos, duas letras, três) e
 o número de conta **com a palavra que o nomeia**.
 
+**Entre as regras e o classificador corre o `aprendido.parece_sensivel`** (KAM-604): um modelo
+linear, dentro do processo, para a frase que fala do assunto sem o nomear. Sai `sensitive` com
+`origem = aprendido`, sem chamada ao fornecedor. Não lê toques, respostas com menos de quatro
+palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o classificador, o
+`guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
+turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
+
+**Quem pode estar em perigo tem três cortes próprios** (KAM-607), porque aqui enganar-se para o lado da
+compra é o pior dos dois erros. Uma suspeita larga só **pergunta** ao classificador, mesmo quando as
+regras já disseram `ok` por a frase falar da loja: era assim que «quanto custa a entrega? ele não me
+deixa sair» nunca chegava a quem a pudesse ler. Um corte médio vale quando o classificador não
+responde ou diz que a frase não é da loja. Um corte apertado decide sem perguntar, frase a frase, e vem antes de
+tudo: do insulto, do cartão, da injecção, do *cool-down* e da resposta à pergunta da morada ou do nome. O classificador responde
+`danger`, e o `classify` tem a mesma saída (`perigo`), que é a única leitura de um modelo que passa a
+conversa sem perguntar ao cliente. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
+o colega que leia a conversa já.
+
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
 (`prompt.como_dados`). Um erro do modelo **não** falha nem recusa o turno: segue
@@ -3271,3 +3305,8 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.104 | 2026-12-30 | KAM-599 | §7-F: nenhuma resposta fica sem saída, por uma regra só, no envio |
 | 1.105 | 2026-12-30 | KAM-587 | §7-F: uma palavra solta a meio da frase deixa de decidir sozinha, e um «não» sozinho com um carrinho aberto não vai ao modelo, atrás da mesma flag |
 | 1.106 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |
+| 1.107 | 2026-12-30 | KAM-604 | §7-J: um modelo pequeno dentro do processo decide o assunto sensível que as listas não vêem, antes do classificador |
+| 1.108 | 2026-12-30 | KAM-362 | §7-F: o artigo que se mostra sozinho leva a fotografia dele, atrás de uma flag |
+| 1.109 | 2026-12-30 | KAM-605 | Numa loja com o assistente parado, os avisos não convidam a escrever, e só ficam os botões que o CHR deixa passar (`loja_parada.py`), com as duas *flags* da mensalidade ligadas |
+| 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |
+| 1.111 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |

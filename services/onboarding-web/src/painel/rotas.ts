@@ -18,6 +18,7 @@
  *                                   (KAM-396); 404 com a flag desligada
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
  *     POST  /painel/produtos/:id/ficha  grava a ficha dele (KAM-388) — ver `./ficha.ts`
+ *     POST  /painel/produtos/:id/fotografia  tira a fotografia dele (KAM-606) — ver `./fotografia.ts`
  *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
@@ -36,6 +37,7 @@
  *     GET   /painel/indicadores     os indicadores de vendas de 7 e 30 dias (KAM-412); 404 com a
  *                                   flag desligada — ver `./indicadores.ts`
  *     GET   /painel/mensalidade     o que a loja paga à KAMBÁ (KAM-534); 404 com a flag desligada — ver `./mensalidade.ts`
+ *     POST  /painel/mensalidade/transferi   o dono diz que já transferiu um mês (KAM-605)
  *           /painel/gestao          as reservas activas, as vendas perdidas e os carrinhos parados
  *                                   (KAM-411); 404 com a flag desligada — ver `./gestao.ts`
  *     GET   /painel/encomendas/:id/correccao  corrigir uma encomenda (KAM-411)
@@ -54,6 +56,8 @@
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  *     GET   /painel/email           o email por onde o dono recebe o código de entrada
  *                                   (KAM-580); 404 com a flag desligada. Ver `./email_de_entrada.ts`
+ *     GET   /painel/encerramento    encerrar a loja, e o que vem depois (KAM-098); 404 com
+ *                                   a flag desligada. Ver `./encerramento.ts`
  */
 
 import { Hono } from "hono";
@@ -84,6 +88,7 @@ import { rotasDaEntrada } from "./rotas_entrada.ts";
 import { rotasDaLoja } from "./rotas_loja.ts";
 import { rotasDosProdutos } from "./rotas_produtos.ts";
 import { rotasDoSocial } from "./rotas_social.ts";
+import { rotasDaSaidaDaLoja } from "./encerramento.ts";
 import { rotasDaSegundaPessoa } from "./segunda_pessoa.ts";
 import { rotasDasZonas } from "./zonas.ts";
 
@@ -120,6 +125,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDaSegundaPessoa(app, contexto);
   rotasDosAvisosPorSms(app, contexto);
   rotasDoEmailDeEntrada(app, contexto);
+  rotasDaSaidaDaLoja(app, contexto);
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
   rotasDaMensalidade(app, contexto);

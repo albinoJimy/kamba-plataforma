@@ -203,13 +203,22 @@ export const HA_APROVACAO = `EXISTS (SELECT 1 FROM platform.billing_ops_approval
                   WHERE p.billing_cycle_id = c.id)`;
 
 /**
+ * O dono disse que já transferiu este mês, e ninguém da KAMBÁ respondeu (KAM-605)? Enquanto assim for não se avisa nem se pára. O
+ * tecto está na `mensalidade_declarar`: uma por mês, e nenhuma segura a loja que já teve duas por encontrar em 180 dias.
+ */
+export const HA_DECLARACAO = `EXISTS (SELECT 1 FROM platform.billing_payment_claims k
+                  WHERE k.billing_cycle_id = c.id AND k.tenant_id = c.tenant_id AND k.segura AND k.recusado_at IS NULL)`;
+
+/**
  * O mês em dívida **mais antigo** de cada loja, com o último passo dele. Um de cada vez: com dois meses por pagar, o dono
  * não recebe dois avisos no mesmo dia. Um mês por que já se parou uma vez, e que alguém soltou, não volta a parar.
  */
 export const SQL_REGUA_EM_DIVIDA = `
   SELECT DISTINCT ON (c.tenant_id) c.id, c.tenant_id, c.subscription_id, c.valor_minor::text AS valor_minor,
          d.id AS passo_id, d.passo, (d.executado_at AT TIME ZONE 'Africa/Luanda')::date::text AS dado, (d.entregue_at AT TIME ZONE 'Africa/Luanda')::date::text AS entregue,
-         ${HA_APROVACAO} AS a_aprovar,
+         ${HA_APROVACAO} AS a_aprovar, ${HA_DECLARACAO} AS declarada,
+         EXISTS (SELECT 1 FROM platform.billing_payment_claims k
+                  WHERE k.billing_cycle_id = c.id AND k.tenant_id = c.tenant_id AND k.recusado_at > d.entregue_at) AS por_repetir,
          EXISTS (SELECT 1 FROM platform.tenant_channels k
                   WHERE k.tenant_id = c.tenant_id AND k.channel_mode = 'cloud_only'
                     AND k.estado IN ('ativo', 'restrito')) AS sem_telemovel
@@ -224,23 +233,28 @@ export const SQL_REGUA_EM_DIVIDA = `
    ORDER BY c.tenant_id, lower(c.periodo)
 `;
 
-/** O passo, com o canal `ops` até o SMS chegar. A paragem volta a ver se alguém aprovou entretanto. O `UNIQUE (billing_cycle_id, passo)` deixa um processo escrevê-lo, e não dois. */
+/** O passo, com o canal `ops` até o SMS chegar. Volta a ver se o dono disse que transferiu entretanto, e a paragem também se alguém aprovou. O `UNIQUE (billing_cycle_id, passo)` deixa um processo escrevê-lo, e não dois. */
 export const SQL_REGUA_GRAVAR_PASSO = `
   INSERT INTO platform.billing_dunning_steps (tenant_id, billing_cycle_id, passo, executado_at, resultado, canal, config_versao)
   SELECT $1, $2, $3, $4, $5, 'ops', $6
     FROM platform.billing_cycles c
    WHERE c.id = $2 AND c.tenant_id = $1 AND c.estado IN ('cobranca_emitida', 'em_atraso')
-     AND ($3 <> 'paragem' OR NOT ${HA_APROVACAO})
+     AND NOT ${HA_DECLARACAO} AND ($3 <> 'paragem' OR NOT ${HA_APROVACAO})
   ON CONFLICT ON CONSTRAINT billing_dunning_steps_passo_uq DO NOTHING
   RETURNING id
 `;
 
+/** A tranca que a `mensalidade_declarar` também toma: sem ela, uma declaração a meio deste passo não se via. */
+export const SQL_REGUA_TRANCAR = "SELECT pg_advisory_xact_lock(hashtextextended('mensalidade:' || $1::text, 0))";
+
 /** O aviso prometeu um dia que passou: volta a estar por entregar, e sai com a data nova. `$3` é agora. */
 export const SQL_REGUA_AVISAR_DE_NOVO = `
-  UPDATE platform.billing_dunning_steps
+  UPDATE platform.billing_dunning_steps x
      SET executado_at = $3, canal = 'ops', entregue_at = NULL, entregue_por = NULL
-   WHERE id = $1 AND tenant_id = $2 AND passo = 'aviso' AND entregue_at IS NOT NULL
-  RETURNING id
+    FROM platform.billing_cycles c
+   WHERE x.id = $1 AND x.tenant_id = $2 AND x.passo = 'aviso' AND x.entregue_at IS NOT NULL
+     AND c.id = x.billing_cycle_id AND c.tenant_id = x.tenant_id AND NOT ${HA_DECLARACAO}
+  RETURNING x.id
 `;
 
 /** O SMS chegou. Um passo que uma pessoa já deu como dito fica como ela o deixou. */
@@ -369,6 +383,7 @@ async function darPasso(bd: ClienteSql, m: EmDivida, passo: PassoDaRegua, agora:
   await bd.query("BEGIN");
   try {
     await bd.query(SQL_BILLING_CONTEXTO, [m.tenantId]);
+    await bd.query(SQL_REGUA_TRANCAR, [m.id]);
     const resultado = passo === "paragem" ? "parado" : "notificado";
     const { rows } = await bd.query(SQL_REGUA_GRAVAR_PASSO, [m.tenantId, m.id, passo, agora.toISOString(), resultado, REGUA.versao]);
     const id = rows[0]?.id;
@@ -436,6 +451,8 @@ export async function correrRegua(bd: ClienteSql, o: OpcoesDaRegua): Promise<Rel
         valorMinor: BigInt(texto(linha.valor_minor)),
         semTelemovel: linha.sem_telemovel === true,
       };
+      // KAM-605: o dono diz que já transferiu, e quem deve a resposta somos nós.
+      if (linha.declarada === true) continue;
       try {
         let passo = linha.passo === null ? null : (texto(linha.passo) as PassoDaRegua);
         let passoId = passo === null ? null : texto(linha.passo_id);
@@ -445,7 +462,9 @@ export async function correrRegua(bd: ClienteSql, o: OpcoesDaRegua): Promise<Rel
           if (seguinte === null || seguinte.desde > hoje) continue;
           // Sem a flag da paragem, nenhum aviso a promete.
           if (!o.paragem && seguinte.passo !== "pedido" && seguinte.passo !== "lembrete") continue;
-          const fora = seguinte.passo === "paragem" && hoje > somarDias(seguinte.desde, FOLGA_DO_AVISO_DIAS);
+          // Também depois de não se encontrar a transferência: o dono lê o aviso outra vez, com dias para pagar.
+          const fora =
+            seguinte.passo === "paragem" && (linha.por_repetir === true || hoje > somarDias(seguinte.desde, FOLGA_DO_AVISO_DIAS));
           if (seguinte.passo === "paragem") {
             if (!payVivo || linha.a_aprovar === true) {
               adiadas.push(m.id);

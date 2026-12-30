@@ -10,7 +10,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import tls from "node:tls";
 
-import { codigoPorEmailLigado, correioDoCodigo, EmailNaoSaiuError, mascararEmail, SemFornecedorDeEmailError } from "../src/avisos/index.ts";
+import {
+  codigoPorEmailLigado, correioDoCodigo, EmailNaoSaiuError, mascararEmail, mensagemDaLigacao, mensagemDoCertificado,
+  OrigemDaSaidaEmFaltaError, SemFornecedorDeEmailError,
+} from "../src/avisos/index.ts";
 import { ASSUNTO, emailPelaCaixa, ligarAoCorreio, SERVIDOR, textoDoCodigo, type Ligar } from "../src/avisos/email.ts";
 import { Email } from "../src/inscricao/index.ts";
 import { EnvSecretProvider } from "../src/secrets/index.ts";
@@ -198,4 +201,28 @@ test("a flag só liga com «ligada», e o email mostra-se mascarado", () => {
   assert.equal(codigoPorEmailLigado({ KAMBA_CODIGO_POR_EMAIL: " ligada " }), true);
   for (const v of [undefined, "", "1", "Ligada"]) assert.equal(codigoPorEmailLigado({ KAMBA_CODIGO_POR_EMAIL: v }), false);
   assert.equal(mascararEmail("dona@loja.ao"), "d•••@loja.ao");
+});
+
+test("as mensagens de quem encerra a loja (KAM-098): a chave depois do cardinal, e o certificado inteiro em anexo", async () => {
+  const chave = "k".repeat(43);
+  const ligacao = mensagemDaLigacao("https://painel.example", chave, 30);
+  assert.ok(ligacao.texto.includes(`https://painel.example/painel/encerramento#${chave}\n`));
+  assert.ok(!ligacao.assunto.includes(chave) && ligacao.anexo === undefined);
+  for (const ma of ["http://painel.example", "https://painel.example/x", ""]) {
+    assert.throws(() => mensagemDaLigacao(ma, chave, 30), OrigemDaSaidaEmFaltaError);
+  }
+  const documento = { versao: "1.3.0", nota: "ção\r\n.\r\n", linhas: Array.from({ length: 400 }, (_, i) => `tabela ${i}`) };
+  await comServidor({}, async (ligar, ouvido) => {
+    const { correio } = await montar(ligar);
+    await correio.mandar(PARA, mensagemDoCertificado(documento));
+    const mensagem = ouvido[5] ?? "";
+    const separador = /boundary="([^"]+)"/.exec(mensagem)?.[1] ?? assert.fail("sem separador");
+    const partes = mensagem.split(`--${separador}`);
+    assert.equal(partes.length, 4);
+    assert.match(partes[2] ?? "", /filename="certificado-kamba\.json"/);
+    const corpo = (i: number): string => Buffer.from((partes[i] ?? "").split("\r\n\r\n")[1] ?? "", "base64").toString("utf8");
+    assert.match(corpo(1), /foram apagados/);
+    assert.deepEqual(JSON.parse(corpo(2)), documento);
+    assert.ok(mensagem.split("\r\n").every((l) => l.length < 200 && !l.startsWith(".")));
+  });
 });

@@ -18,7 +18,7 @@ import type { OperacoesDasDevolucoes } from "../devolucoes/index.ts";
 import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
 import type { FaltaDoMeio } from "../meios/index.ts";
-import type { OperacoesDaFicha, OperacoesDasVariantes } from "../produtos/index.ts";
+import type { OperacoesDaFicha, OperacoesDaFotografia, OperacoesDasVariantes } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { OperacoesDaAprovacao } from "../aprovacao/index.ts";
 import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
@@ -73,6 +73,8 @@ export interface DependenciasDaApi {
   readonly moradas?: OperacoesDasMoradas | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */
   readonly fichas?: OperacoesDaFicha | undefined;
+  /** KAM-606: tirar a fotografia de um produto. Sem flag: só há o que tirar onde o KAM-362 a pôs. */
+  readonly fotografias?: OperacoesDaFotografia | undefined;
   /** KAM-389: as variantes de um produto. Ler responde sempre; gravar dá 501 com a flag desligada. */
   readonly variantes?: OperacoesDasVariantes | undefined;
   /** KAM-391: o stock por ponto da loja. Ausente com a flag desligada, e as três rotas dão 501. */

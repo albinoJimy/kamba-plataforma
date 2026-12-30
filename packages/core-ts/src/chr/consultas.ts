@@ -212,6 +212,12 @@ export const SQL_ASSISTENTE_PARADO = `
   SELECT assistente_parado_em IS NOT NULL AS parado FROM platform.subscriptions WHERE tenant_id = $1
 `;
 
+/** Este contacto é a segunda pessoa que confirma pagamentos nesta loja (KAM-433)? Só se pergunta com o assistente parado. */
+export const SQL_CONFIRMA_PAGAMENTOS = `
+  SELECT EXISTS (SELECT 1 FROM platform.payment_confirmers
+                  WHERE tenant_id = $1 AND contact_id = $2 AND ativo AND pode_segunda_aprovacao) AS confirma
+`;
+
 /**
  * Se o contacto tem uma cobrança por transferência à espera de pagamento (KAM-402): o que decide se
  * um PDF dele se guarda, e se o ficheiro que falhou se volta a tentar. Como `kamba_app`, com contexto.

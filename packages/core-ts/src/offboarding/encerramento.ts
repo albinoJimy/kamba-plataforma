@@ -203,7 +203,7 @@ function linhaDe(r: Record<string, unknown>): LinhaDaFase {
 }
 
 /** Uma transacção com o contexto do tenant (o `transition_tenant` exige-o). */
-async function emTransaccao<T>(bd: ClienteSql, tenantId: string, trabalho: () => Promise<T>): Promise<T> {
+export async function emTransaccao<T>(bd: ClienteSql, tenantId: string, trabalho: () => Promise<T>): Promise<T> {
   await bd.query("BEGIN");
   try {
     await bd.query(SQL_DEFINIR_CONTEXTO, [tenantId]);
@@ -216,7 +216,7 @@ async function emTransaccao<T>(bd: ClienteSql, tenantId: string, trabalho: () =>
   }
 }
 
-async function fases(bd: ClienteSql, tenantId: string): Promise<Map<Fase, LinhaDaFase>> {
+export async function fases(bd: ClienteSql, tenantId: string): Promise<Map<Fase, LinhaDaFase>> {
   const { rows } = await bd.query(SQL_FASES, [tenantId]);
   return new Map(rows.map((r) => [texto(r.fase) as Fase, linhaDe(r)]));
 }
@@ -234,11 +234,11 @@ function exigirPedidoVivo(linhas: Map<Fase, LinhaDaFase>, fase: Fase): void {
   if (v.resultado.cancelado_at !== undefined) throw new FaseForaDeOrdemError(fase, "o pedido foi cancelado");
 }
 
-async function marcar(bd: ClienteSql, tenantId: string, fase: Fase, estado: EstadoDaFase, resultado: Resultado) {
+export async function marcar(bd: ClienteSql, tenantId: string, fase: Fase, estado: EstadoDaFase, resultado: Resultado) {
   await bd.query(SQL_MARCAR_FASE, [tenantId, fase, estado, JSON.stringify(resultado)]);
 }
 
-async function auditar(bd: ClienteSql, tenantId: string, fase: Fase, resumo: string) {
+export async function auditar(bd: ClienteSql, tenantId: string, fase: Fase, resumo: string) {
   await bd.query(SQL_AUDITAR, [tenantId, ACTOR_DO_ENCERRAMENTO, `offboarding_${fase}`, resumo]);
 }
 
@@ -389,6 +389,10 @@ export async function abrirPedido(
       return { aberto: false, d0: d0De(existentes), aviso: AVISO_DA_APP_BUSINESS };
     }
     if (!aceites.includes(estado)) throw new EstadoDoTenantError(estado, origem);
+    // KAM-098: cancelado depois de as provas se conferirem. Reabrir pede provas novas, e não as que já serviram.
+    if (origem === "titular" && v !== undefined && new Date(texto(v.resultado.cancelado_at)) >= pedido.agora) {
+      throw new ConfirmacaoIncompletaError(["otp", "email"]);
+    }
     const p = prazos(pedido.agora);
     for (const fase of FASES) {
       const resultado =

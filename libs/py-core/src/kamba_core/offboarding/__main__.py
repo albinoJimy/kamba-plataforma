@@ -54,9 +54,8 @@ def main(ambiente: Any = None) -> int:
 
     abrir_batch, abrir_app = ligadores(ambiente)
     ciclo = Ciclo(abrir_batch, abrir_app, portas)
-    # A entrega do certificado nao tem adaptador (KAM-116 e KAM-115 por escolher):
-    # sem esta linha o silencio lia-se como entrega ligada.
-    log.info(outcome="offboarding_entrega", error_code="entrega_sem_adaptador")
+    # KAM-098: o certificado nao sai daqui, fica guardado a espera do dono.
+    log.info(outcome="offboarding_entrega", error_code="entrega_pelo_titular")
 
     def ao_terminar(r: Any) -> None:
         outcome, falhas = desfecho(r)

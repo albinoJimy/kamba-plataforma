@@ -5,7 +5,7 @@
 | Ticket | KAM-081 |
 | Âmbito | O custo por tenant e por conversa (LLM e Meta), a exportação da amostra da H6, a reconciliação contra as fontes e a leitura de unit economics |
 | Fontes | [`../docs/tecnica/09_Topologia_Operacao_Escala.md`](../docs/tecnica/09_Topologia_Operacao_Escala.md) §14; [`../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`](../docs/tecnica/evidencia/E1_Meta_WhatsApp.md) §1; [`../docs/tecnica/evidencia/E4_Stack_Licencas.md`](../docs/tecnica/evidencia/E4_Stack_Licencas.md) §3; ADR-005, ADR-018 |
-| Estado | **O instrumento existe; nada foi medido em operação.** Não há tráfego, *staging* nem Grafana a correr |
+| Estado | **O instrumento existe, e uma pessoa lê-o na consola (§8).** Em `staging` só se mediu a conta do modelo, em 16 chamadas ([`../docs/evidencia/KAM-567.md`](../docs/evidencia/KAM-567.md) §3.1). O Grafana não corre, e não há lojas verdadeiras |
 | Alimenta | KAM-109 (a decisão da H6: custo ≤ 15% da mensalidade) |
 | Não cobre | A decisão da H6 (KAM-109), o custo de STT (KAM-036), quem paga a Meta (D9), a fonte de dados do Grafana e o acesso por VPN (deploy, KAM-080) |
 
@@ -86,8 +86,13 @@ VERIFICADO** nesta versão: o KAM-030 mediu o `/key/list` (gasto e tecto por
 chave) e mais nada. O comando sai com **1** e lista os tenants cujo desvio passa
 de **2%** (*proposta*, do critério 3) ou que só aparecem de um lado.
 
+**O gasto da chave conta desde o dia 1, às 00:00 UTC**, e o LiteLLM recomeça-o
+nesse dia: o `--desde` é sempre o dia 1. O nosso lado conta-se também em dias UTC,
+e sem o `screening`, que se paga pela chave da plataforma.
+
 **Quando correr:** sete dias de tráfego sintético em *staging*, como o critério
-3 pede, e depois uma vez por mês. Nada disto correu: não há *staging*.
+3 pede, e depois uma vez por mês. O comando ainda não correu em *staging*; os
+passos estão em [`../docs/evidencia/KAM-081.md`](../docs/evidencia/KAM-081.md) §5.
 
 ## 4. Reconciliação da Meta
 
@@ -167,13 +172,32 @@ hoje é uma linha na saída do comando e uma coluna no painel.
 | Fonte PostgreSQL do Grafana, papel de leitura próprio e VPN | deploy do KAM-080 (o Grafana está pendente pela licença) |
 | Alertas de *free tier* a 80% e 100% | KAM-023 (`meta_free_tier_used_ratio` sem serviço que a sirva) |
 | Alerta de orçamento LLM diário a 80% por tenant | KAM-030, feito pelo KAM-571 sobre o tecto mensal, que é o que a chave tem, e não sobre um dia |
-| Reconciliação em *staging* com 7 dias de tráfego | quando houver *staging* (KAM-075) |
+| Reconciliação em *staging* com 7 dias de tráfego | KAM-081, a partir de 8 de Janeiro (evidência §5) |
 | A decisão da H6 | KAM-109 |
 
 ---
 
-## 8. Controlo de versões
+## 8. Na consola: `custos`
+
+No perfil `pagamentos` da consola de emergência ([`../docs/runbooks/mensalidade.md`](../docs/runbooks/mensalidade.md) §1):
+
+```text
+pagamentos> custos 2027-01 600 981
+```
+
+O mês, o custo fixo em dólares e o câmbio são opcionais. Mostra, de cada loja, o
+que se cobrou e o que pagou, o que nos custou (modelo, SMS e imagens), o que
+deixou para o custo fixo, e a Meta à parte, porque é a loja quem a paga na conta
+dela (D9 por decidir). No fim diz quantas lojas a pagar cobrem o custo fixo.
+
+**O que não é medido:** sem o segundo valor, o custo fixo é a ESTIMATIVA do
+[`../docs/tecnica/09`](../docs/tecnica/09_Topologia_Operacao_Escala.md) §14.4, sem o modelo. O preço do SMS é o da Unitel
+(28 Kz, INDÍCIO). Pessoas e impostos não entram, e dos SMS só entram os avisos do
+dia a dia. Num mês por acabar não se diz quantas lojas pagam o custo fixo.
+
+## 9. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Novembro 2026 | Documento criado pelo **KAM-081**: a vista, o `h6-export`, os dois painéis, os procedimentos de reconciliação do LLM e da Meta, as tabelas de preços com data e estado, e o que fica com credor. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-081:** o comando `custos` na consola (§8), a reconciliação contada como o LiteLLM conta (§3), e o que se diz de *staging*, que já existe. | Equipa KAMBÁ (redigido por agente) |

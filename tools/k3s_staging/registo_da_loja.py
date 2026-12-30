@@ -238,11 +238,14 @@ def fechar_os_ficticios():
 
 
 def por_acabar():
-    """O que a limpeza ainda espera do lote: avisos por dar e passos da loja aprovada por desfazer."""
+    """O que a limpeza ainda espera do lote: avisos por dar e passos da loja aprovada por desfazer.
+    Conta tambem o aviso que o lote ainda nao escreveu: sem isso, a limpeza acabava antes de ele nascer. As condicoes sao as do lote."""
     return [int(n) for n in sql(
-        "/*q:por_acabar*/ WITH c AS (SELECT id, tenant_id FROM platform.onboarding_case WHERE nome_negocio LIKE '%s %%') "
+        "/*q:por_acabar*/ WITH c AS (SELECT id, tenant_id, fase, fase_at FROM platform.onboarding_case WHERE nome_negocio LIKE '%s %%') "
         "SELECT (SELECT count(*) FROM platform.onboarding_aviso a JOIN c ON c.id = a.onboarding_id WHERE a.enviado_at IS NULL "
-        "AND a.aviso = 'cancelado'), (SELECT count(*) FROM platform.provisioning_step p JOIN c ON c.id = p.onboarding_id "
+        "AND a.aviso = 'cancelado') + (SELECT count(*) FROM c WHERE c.fase = 'cancelado' AND c.fase_at > now() - interval '7 days' "
+        "AND EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id) "
+        "AND NOT EXISTS (SELECT 1 FROM platform.onboarding_aviso a WHERE a.onboarding_id = c.id AND a.aviso = 'cancelado')), (SELECT count(*) FROM platform.provisioning_step p JOIN c ON c.id = p.onboarding_id "
         "AND c.tenant_id = p.tenant_id WHERE p.status <> 'compensado');" % LOJA_DA_MEDICAO)[0]]
 
 

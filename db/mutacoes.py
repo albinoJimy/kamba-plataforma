@@ -391,6 +391,7 @@ REV_LISTA_DE_ESPERA = _revisao_por_glob("*_lista_de_espera.py")
 REV_REGUA = _revisao_por_glob("*_regua_de_cobranca.py")
 #: KAM-534: a mensalidade da loja, que reescreve parte do que a de cima criou.
 REV_MENSALIDADE = _revisao_por_glob("*_mensalidade_da_loja.py")
+REV_JA_TRANSFERI = _revisao_por_glob("*_ja_transferi.py")
 #: KAM-058: o motor da regua. So o `tests_bd/regua.bd.test.ts` (suite
 #: `tests_lote`) o corre contra a base.
 REGUA_TS = "packages/core-ts/src/pagamentos/regua.ts"
@@ -481,6 +482,13 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+#: KAM-362. A fotografia do produto.
+REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
+REV_TIRAR_A_FOTO = _revisao_por_glob("*_tirar_a_fotografia.py")
+TIRAR_A_FOTO = "services/com/src/produtos/foto.ts"
+FOTOGRAFIAS_DO_LOTE = "services/onboarding-web/src/lote/fotografias.ts"
+FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
+CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_CONTRATOS = "db/migrations/versions/0187_publicar_contratos.py"
@@ -6123,7 +6131,7 @@ MUTACOES = [
     # uma vez, pela chave derivada (KAM-227)». O KAM-246 passou o reenvio a
     # `reenviar`, partilhada com o da imagem: a linha mutada e a chamada.
     ('resposta: o reenvio usa a chave do turno', RESPOSTA_EFEITO,
-     '      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
+     '      return reenviar(bd, enviar, { ...semCabecalho(pedido), idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
      '      return reenviar(bd, enviar, pedido);',
      SAIDA),
     # KAM-505: «a pergunta da morada sai como texto, e o botão da localização a seguir».
@@ -6485,13 +6493,53 @@ MUTACOES = [
     # KAM-600: o que o cliente diz de si deixa de ser lido, e «o meu marido
     # bate-me» segue para o modelo.
     ('guardas: a lista da conversa deixa de correr', AG_GUA_REGRAS,
-     '    return any(p.search(sem_lugares) for p in _SENSIVEL_NA_CONVERSA)',
+     '    return any(p.search(limpo) for p in _SENSIVEL_NA_CONVERSA)',
      '    return False',
      AGR_UNIT),
     # KAM-600: «junto a mesquita» volta a parar a encomenda.
     ('guardas: o ponto de referencia volta a contar como assunto', AG_GUA_REGRAS,
-     '    sem_lugares = _PONTO_DE_REFERENCIA.sub(" ", normal)',
-     '    sem_lugares = normal',
+     '    return _PONTO_DE_REFERENCIA.sub(" ", normal)',
+     '    return normal',
+     AGR_UNIT),
+    # KAM-604: a frase que as listas nao dizem volta a sair para o fornecedor.
+    ('guardas: o modelo aprendido deixa de correr', AG_VEN_ENTRADA,
+     'any(aprendido.parece_sensivel(t) for t in por_ver)',
+     'any(False for t in por_ver)',
+     AGR_UNIT),
+    # KAM-604: depois de um assunto sensivel, cada mensagem volta a abrir uma passagem.
+    ('guardas: a marca de um turno passado volta a contar', AG_VEN_ENTRADA,
+     'if isinstance(conteudo, str) and not ja_passou:',
+     'if isinstance(conteudo, str):',
+     AGR_UNIT),
+    # KAM-604: a frase fica na janela quando quem decide nao foi uma lista.
+    ('guardas: o sensivel fora das listas fica na janela', AG_VEN_ENTRADA,
+     '            delta["messages"] = sem_o_turno(\n',
+     '            sem_o_turno(\n',
+     AGR_UNIT),
+    # KAM-607: «quanto custa a entrega? ele nao me deixa sair» volta a nunca chegar a quem a possa ler.
+    ('guardas: uma compra com um perigo ao lado nao se pergunta', AG_VEN_ENTRADA,
+     'elif suspeito and veredicto in ("ok", "abuse", "out_of_domain"):',
+     'elif False:',
+     AGR_UNIT),
+    # KAM-607: um insulto, um cartao ou a pergunta da morada voltam a calar quem esta em perigo.
+    ('guardas: o perigo deixa de vir antes do resto', AG_VEN_ENTRADA,
+     '        elif perigo:\n',
+     '        elif False:\n',
+     AGR_UNIT),
+    # KAM-607: com o modelo em baixo, quem esta em perigo le o que a loja vende.
+    ('guardas: a certeza do perigo nao vale sem o modelo', AG_VEN_ENTRADA,
+     'certo = any(aprendido.parece_perigo(t) for t in sozinhas)',
+     'certo = False',
+     AGR_UNIT),
+    # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
+    ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,
+     'MOTIVO_PERIGO if perigo else MOTIVO_SENSIVEL',
+     'MOTIVO_SENSIVEL',
+     AGR_UNIT),
+    # KAM-607: o aviso da pausa volta a nao dizer para onde ligar.
+    ('handoff: a pausa de quem esta em perigo perde o motivo', AG_HND_SERVICO,
+     'MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA',
+     'MOTIVO_DA_PAUSA',
      AGR_UNIT),
     # KAM-600: as condicoes que a loja escreve voltam a ser lidas como se fossem do cliente.
     ('guardas: o texto da loja corre a lista do cliente', AG_GUA_REGRAS,
@@ -7230,7 +7278,7 @@ MUTACOES = [
      '''        self._modos.pausar(
             tenant_id=tenant_id,
             conversation_id=conversation_id,
-            motivo=MOTIVO_DA_PAUSA,
+            motivo=MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA,
         )''',
      '        return',
      AGR_UNIT),
@@ -11055,7 +11103,7 @@ MUTACOES = [
      "if False:",
      AGR_UNIT),
     ("revisao: o tecto dos botoes conta a marca em vez do nome", AG_SAIDA,
-     "or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
+     "or depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      "or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      AGR_UNIT),
     # A morada (KAM-398): os do `TestComARevisao` da entrega, e o ensaio da base que olha para a Graph.
@@ -12511,6 +12559,86 @@ MUTACOES = [
      "        if not _autenticado_ou_fechado(pedido, credencial):\n            return _nao_autorizado()\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-362 (a fotografia do produto)
+    #
+    # `test_foto_do_produto_schema`: a foto que o dono enviou nunca e a que o cliente ve.
+    ("foto do produto: a base aceita a foto do dono na oferta", REV_FOTO_DO_PRODUTO,
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('produto')}'",
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('(produto|catalogo)')}'",
+     "tests"),
+    ("foto do produto: o downgrade nao ve as respostas com fotografia", REV_FOTO_DO_PRODUTO,
+     '    op.execute(f"ALTER TABLE {RESPOSTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `tests_produtos/test_foto_do_produto.py`.
+    ("foto do produto: grava-se num produto apagado", "services/com/src/produtos/consultas.ts",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2",
+     PRODUTOS),
+    ("foto do produto: grava-se num produto que o dono parou", "services/com/src/produtos/consultas.ts",
+     "AND deleted_at IS NULL AND estado = 'publicado'\n  RETURNING sku\n", "AND deleted_at IS NULL\n  RETURNING sku\n", PRODUTOS),
+    ("foto do produto: le-se a de um artigo fora da venda", "services/agr/src/kamba_agr/foto_do_produto.py",
+     "AND sku = %s AND publicado", "AND sku = %s", PRODUTOS),
+    ("foto do produto: uma pesquisa le a coluna do lado", IDX_AJUDA,
+     "         0::real AS o_score, v.stock_nivel, v.media_ref\n    FROM a",
+     "         0::real AS o_score, v.stock_nivel, v.sku\n    FROM a",
+     PRODUTOS),
+    # `test_foto_do_produto.TestQuandoSai` e `TestSeCabe`.
+    ("foto do produto: sai em cada mensagem sobre o artigo", FOTO_NO_VENDEDOR,
+     "    return sku not in _vistas(deps, estado)\n", "    return True\n", AGR_UNIT),
+    ("foto do produto: uma leitura que falha parte o turno", FOTO_NO_VENDEDOR,
+     "        except Exception:  # noqa: BLE001 — sem a imagem, o artigo mostra-se na mesma\n            return sem\n",
+     "        except ZeroDivisionError:\n            return sem\n",
+     AGR_UNIT),
+    ("foto do produto: com botoes, um texto comprido leva-a", FOTO_NO_VENDEDOR,
+     "if botoes and depois_do_envio(texto) > MAXIMO_DO_TEXTO_COM_BOTOES:", "if False:", AGR_UNIT),
+    ("foto do produto: sai no que uma pessoa aprovou sem a ver", FOTO_NO_VENDEDOR,
+     ' or (estado.get("concierge") or {}).get("decisao") is not None:', ":", AGR_UNIT),
+    ("foto do produto: a loja em baixo mostra-a sem o preco", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if com_foto and not tem_o_total and not em_baixo:", "if com_foto and not tem_o_total:", AGR_UNIT),
+    # `tests/resposta.test.ts` e `tests/outbound.limites.test.ts`: a fotografia nunca custa a resposta.
+    ("foto do produto: um ficheiro que falta cala a resposta", RESPOSTA_EFEITO,
+     '  } catch (erro) {\n    opcoes.aoTratar?.("imagem_nao_enviada", motivoDaFoto(erro));\n    return pedido;\n',
+     '  } catch (erro) {\n    throw erro;\n',
+     SAIDA),
+    ("foto do produto: o armazenamento parado prende a resposta", RESPOSTA_EFEITO,
+     "    return await Promise.race([lerArte(opcoes, tenantId, mediaRef), tarde]);",
+     "    void tarde.catch(() => undefined);\n    return await lerArte(opcoes, tenantId, mediaRef);",
+     SAIDA),
+    ("foto do produto: a Meta recusa a imagem e a resposta nao sai", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "return resposta;", SAIDA),
+    ("foto do produto: repete-se um envio que pode ter saido", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "if (resposta.ok) return resposta;",
+     SAIDA),
+    # `libs/py-core/tests/test_catalogo.py`.
+    ("foto do produto: a que tem um preco escrito vai ao cliente", CATALOGO_PIPELINE_DO_DONO,
+     "self.copia_da_foto is not None and foto_vai_ao_cliente(linha):", "self.copia_da_foto is not None:", PYCORE_UNIT),
+    ("foto do produto: o dono espera pelo armazenamento parado", CATALOGO_PIPELINE_DO_DONO,
+     "copia.result(timeout=TECTO_DA_FOTO_S if resta is None else max(0.0, min(resta, TECTO_DA_FOTO_S)))", "copia.result()",
+     PYCORE_UNIT),
+    ("foto do produto: sem se saber se tem preco, vai na mesma", CATALOGO_PIPELINE_DO_DONO,
+     "{}, preco_sugerido=FOTO_POR_LER, custo=custo)", "{}, preco_sugerido=FOTO_SEM_PRECO, custo=custo)",
+     PYCORE_UNIT),
+    ("foto do produto: a copia que falha desfaz a publicacao", CATALOGO_PIPELINE_DO_DONO,
+     "            self.foto_falhou(linha.tenant_id, type(erro).__name__)\n", "            raise\n", PYCORE_UNIT),
+    # ------------------------------ KAM-606 (o dono tira a fotografia)
+    #
+    # `test_foto_do_produto_schema`, `test_tirar_a_fotografia` e `test_fotografias_tiradas`.
+    ("tirar a fotografia: a foto do dono entra nas que se apagam", REV_TIRAR_A_FOTO, "{_UUID}/produto/", "{_UUID}/[a-z]+/", "tests"),
+    ("tirar a fotografia: o botao antigo poe-a de volta", "services/com/src/produtos/consultas.ts",
+     "SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,", "SET foto_ref = chave,", "tests_entrada"),
+    ("tirar a fotografia: a copia que o botao antigo regravou fica guardada", "services/com/src/produtos/consultas.ts",
+     "THEN clock_timestamp() ELSE foto_por_apagar_at END", "THEN foto_por_apagar_at ELSE foto_por_apagar_at END", "tests_entrada"),
+    ("tirar a fotografia: qualquer um a tira", TIRAR_A_FOTO,
+     '      if (actor.kind !== "dono") return erro("VALIDATION_ERROR");\n', "", "tests_entrada"),
+    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO, "        await cliente.query(SQL_AUDITAR, [", "        void ([", "tests_entrada"),
+    ("tirar a fotografia: repetir audita outra vez", TIRAR_A_FOTO, " AND foto_ref IS NOT NULL\n", "\n", "tests_entrada"),
+    ("tirar a fotografia: a que falha da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     "await sto.delete({ tenantId }, { key } as never);", "await sto.delete({ tenantId }, { key } as never).catch(() => {});", "tests_lote"),
+    ("tirar a fotografia: a que voltou sem marca fica guardada", FOTOGRAFIAS_DO_LOTE,
+     "($1::boolean AND cardinality(fotos_retiradas) > 0)", "($1::boolean AND false)", "tests_lote"),
+    ("tirar a fotografia: a regravada a meio da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     " AND foto_por_apagar_at = $3::timestamptz\n", " AND $3::timestamptz IS NOT NULL\n", "tests_lote"),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -13969,6 +14097,10 @@ MUTACOES = [
      'if (l === null || !l.provado || l.doAnterior || l.email === null) return "sem_email";',
      'if (l === null || !l.provado || l.email === null) return "sem_email";',
      "tests_avisos"),
+    ("saida: o certificado vai para o email do dono anterior", "packages/core-ts/src/avisos/contacto_email.ts",
+     "if (l?.email == null || !l.provado || l.doAnterior) return",
+     "if (l?.email == null || !l.provado) return",
+     "tests_avisos"),
     ("email de entrada: um email retirado a meio abre o painel", "packages/core-ts/src/avisos/contacto_email.ts",
      "return agora !== null && agora.provado && !agora.doAnterior && Buffer.compare(agora.cifrado, antes.cifrado) === 0;",
      "return true;",
@@ -14758,7 +14890,7 @@ MUTACOES = [
     # O que o cliente respondeu ficava no *checkpoint* e ia ao modelo:
     # `test_o_nome_nao_fica_na_conversa_nem_nas_respostas`.
     ("dados do cliente: a resposta fica na conversa", DADOS_NO_AGR,
-     "return tuple(_ler(aberta, t) is not None for t in textos)",
+     "return tuple(_ler(aberta, t) is not None and not aprendido.perigo_a_vista(t) for t in textos)",
      "return tuple(False for t in textos)",
      "agr_unit"),
     # `test_transitoria_nao_avanca_e_pede_para_tentar_depois`.
@@ -15132,6 +15264,24 @@ MUTACOES = [
     ("mensalidade: aprova-se outro valor", REV_MENSALIDADE,
      "          ELSIF p_valor_minor IS DISTINCT FROM v_valor THEN\n",
      "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # ------------------------------ KAM-605 (o dono diz que ja transferiu)
+    #
+    # Uma declaracao feita a meio da volta nao se ve, e o aviso ou a paragem saem na mesma. O `continue` da volta nao se muta: com
+    # esta guarda, tira-lo nao muda nada.
+    ("ja transferi: a declaracao nao segura a paragem", REGUA_TS,
+     "AND NOT ${HA_DECLARACAO} AND ($3 <> 'paragem'",
+     "AND ($3 <> 'paragem'",
+     "tests_lote"),
+    # Sem o tecto, uma loja adia sem fim: `test_o_tecto`.
+    ("ja transferi: a terceira por encontrar ainda segura", REV_JA_TRANSFERI,
+     "d.recusado_at > now() - interval '180 days') < 2\n",
+     "d.recusado_at > now() - interval '180 days') < 99\n",
+     "tests_pagamentos"),
+    # Uma recusa por cima de quem ja viu o dinheiro: `test_quem_ja_viu_o_dinheiro_ganha`.
+    ("ja transferi: recusa-se o que outra pessoa ja viu", REV_JA_TRANSFERI,
+     "            RETURN 'mensalidade_ja_vista';\n",
+     "            NULL;\n",
      "tests_pagamentos"),
     # ------------------------------ KAM-117 (revisao dos KPIs de churn)
     #
@@ -15711,6 +15861,8 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
                    "eval_search"):
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
     shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
+    # KAM-604: o `test_corpus_cego` confere que a prova nao entrou no treino.
+    shutil.copytree(RAIZ / "eval" / "guardas", destino / "eval" / "guardas", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-143: a sonda, que o `tests_integracao/base.py` importa. Sem ela a linha
     # de base dessa suite nao carregava, e as fatias com as duas mutacoes do
@@ -16430,6 +16582,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_estado_da_venda",
     # KAM-388: idem, para as mutacoes `ficha:` do AGR.
     "test_ficha_do_produto",
+    # KAM-362: idem, para as mutacoes `foto do produto:`.
+    "test_foto_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
     # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
@@ -16499,6 +16653,8 @@ FORA_DO_AGR_UNIT = (
     "test_tabela_da_compra",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
+    # KAM-605: nenhuma mutacao da lista toca nos avisos de uma loja parada.
+    "test_loja_parada",
     "test_admissao",
     "test_arranque",
     "test_arranque_validacao",
@@ -16609,6 +16765,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_idx_entrega",
     # KAM-415: a lista de usos.
     "test_usos",
+    # KAM-362: a fotografia do produto, ao publicar.
+    "test_catalogo",
 )
 
 

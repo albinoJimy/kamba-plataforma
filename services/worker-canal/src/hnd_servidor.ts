@@ -103,6 +103,7 @@ import { Hono } from "hono";
 
 import { criarAppDoHnd, type MontagemDoHnd, porqueFalhou } from "./hnd.ts";
 import { SERVICE, VERSION } from "./meta.ts";
+import { TEXTOS_DA_LOJA_PARADA, lojaParada } from "./loja_parada.ts";
 import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
 export const PORTA_POR_OMISSAO = 3026;
@@ -154,6 +155,10 @@ export const SQL_CANAL_DA_CONVERSA = `
 /** O aviso de uma passagem degradada: o texto do AGR (`MSG_DEGRADADO`, `vendedor/textos.py`). */
 export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
+
+/** KAM-607. O mesmo aviso, a quem pode estar em perigo: diz para onde ligar já (`MSG_PERIGO_SEM_COLEGA` do AGR). */
+export const MSG_PERIGO_SEM_COLEGA =
+  "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Não consigo passar a conversa a um colega agora, e não sei quando será possível.";
 
 /**
  * Os botões do aviso da degradação (KAM-333, decisão 2A): o cliente tem por onde sair da
@@ -242,6 +247,18 @@ async function enviarAviso(
   return pedido === null ? null : enviar(pedido);
 }
 
+/** Cada texto que convida o cliente a escrever, e o que sai com o assistente parado (KAM-605). */
+export const NA_LOJA_PARADA: Readonly<Record<string, string>> = {
+  [MSG_FIM_DO_ATENDIMENTO]: TEXTOS_DA_LOJA_PARADA.fim,
+  [MSG_ALTERNATIVAS]: TEXTOS_DA_LOJA_PARADA.alternativas,
+  [TEXTOS_APROVADOS.alternativas]: TEXTOS_DA_LOJA_PARADA.alternativas,
+  [MSG_SEM_PASSAGEM]: TEXTOS_DA_LOJA_PARADA.semPassagem,
+  [MSG_ASSISTENTE_FALHOU]: TEXTOS_DA_LOJA_PARADA.falhou,
+  [MSG_PAUSADA_POR_ABUSO]: TEXTOS_DA_LOJA_PARADA.abuso,
+  [TEXTOS_APROVADOS.pausaPorAbuso]: TEXTOS_DA_LOJA_PARADA.abuso,
+  [TEXTOS_POR_CONFIGURAR.aoCliente]: TEXTOS_DA_LOJA_PARADA.porConfigurar,
+};
+
 /** O pedido ao `Saida` de um aviso do HND, ou `null` sem conversa. */
 async function pedidoDoAviso(
   alvo: { readonly tenantId: string; readonly conversationId: string },
@@ -256,6 +273,7 @@ async function pedidoDoAviso(
   );
   const canal = rows[0];
   if (canal === undefined) return null;
+  if (await lojaParada(bd, alvo.tenantId)) [texto, botoes] = [NA_LOJA_PARADA[texto] ?? texto, []];
   return {
     tenantId: alvo.tenantId,
     channelId: canal.channel_id,
@@ -274,7 +292,8 @@ async function pedidoDoAviso(
 const chaveDaDegradacao = (conversationId: string, instante: number): string => `hnd:degradado:${conversationId}:${instante}`;
 
 /** O aviso de uma passagem degradada, e o de uma loja sem o atendimento configurado (KAM-447). */
-function textoDaDegradacao(porConfigurar: boolean): { readonly texto: string; readonly botoes: readonly BotaoDoAviso[] } {
+function textoDaDegradacao(porConfigurar: boolean, perigo = false): { readonly texto: string; readonly botoes: readonly BotaoDoAviso[] } {
+  if (perigo) return { texto: MSG_PERIGO_SEM_COLEGA, botoes: BOTOES_DA_DEGRADACAO };
   return porConfigurar
     ? { texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: BOTOES_POR_CONFIGURAR }
     : { texto: MSG_DEGRADADO, botoes: BOTOES_DA_DEGRADACAO };
@@ -294,8 +313,9 @@ export async function avisoDaDegradacao(
   enviar: EnviarResposta,
   agora: () => number = Date.now,
   porConfigurar = false,
+  perigo = false,
 ): Promise<boolean> {
-  const { texto, botoes } = textoDaDegradacao(porConfigurar);
+  const { texto, botoes } = textoDaDegradacao(porConfigurar, perigo);
   return avisoAoCliente(alvo, texto, chaveDaDegradacao(alvo.conversationId, agora()), bd, enviar, botoes);
 }
 
@@ -859,12 +879,13 @@ export function montagem(
         return;
       }
       const chave = chaveDaDegradacao(conversationId, agora);
+      const perigo = alvo.motivo === "handoff_degradado_perigo";
       // KAM-447: sem o atendimento configurado ninguém vai responder, e o aviso não o promete. Na
       // dúvida (a base ou o cofre em baixo) sai o de sempre.
       const porConfigurar = await com(tenantId, (m) => m.handoff.porConfigurar(tenantId)).catch(() => false);
-      const devida = { tenantId, conversationId, chave, ...textoDaDegradacao(porConfigurar) };
+      const devida = { tenantId, conversationId, chave, ...textoDaDegradacao(porConfigurar, perigo) };
       await entregar(devida, "aviso_da_degradacao", { ...p, enviar }, (mandar) =>
-        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora, porConfigurar)),
+        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora, porConfigurar, perigo)),
       );
     })()),
     ...(p.log === undefined ? {} : { log: p.log }),

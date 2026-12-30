@@ -7,7 +7,7 @@
 | Cenário | Uma loja transferiu, um aviso não chegou ao dono, o preço de uma loja muda, ou a cobrança parou |
 | Severidade | P2, e P3 para um aviso por entregar (*proposta*) |
 | Quem age | Quem tem uma chave de pagamentos. **Dar um mês por pago e trocar a nossa conta são duas pessoas** |
-| Alertas que apontam para aqui | `mensalidade_parada`, `mensalidade_paragem_a_espera`, `mensalidade_sem_preco` e `mensalidade_muitas_paragens` (P2); `mensalidade_aviso_por_entregar` (P3) |
+| Alertas que apontam para aqui | `mensalidade_parada`, `mensalidade_paragem_a_espera`, `mensalidade_sem_preco`, `mensalidade_muitas_paragens` e `mensalidade_declaracao_esquecida` (P2); `mensalidade_aviso_por_entregar` e `mensalidade_declaracao_por_ver` (P3) |
 | Estado | **Esboço** |
 
 **O que está em jogo:** ao décimo dia sem pagar, e com os avisos entregues, o assistente da loja deixa de responder. O cliente não lê nada, e o dono responde à mão. As encomendas pagas seguem até ao fim.
@@ -22,7 +22,9 @@ ssh -t breakglass@<servidor> '2027-02-01T12:00:00+01:00 ver o extracto e as mens
 pagamentos> mensalidades
 ```
 
-Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o que está por pagar, quem já aprovou, e os avisos que não chegaram ao dono.
+Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o que está por pagar, quem já aprovou, o que o dono diz ter transferido, e os avisos que não lhe chegaram.
+
+`custos <mês> <custo fixo em dólares>` mostra o que cada loja nos custou e quantas é preciso ter a pagar ([`../../ops/custo.md`](../../ops/custo.md) §8).
 
 ## 2. Uma loja transferiu
 
@@ -37,7 +39,18 @@ A página da loja pede que a descrição da transferência leve **os primeiros o
 | o valor não bate | não aproves. Se a loja pagou a menos, fala com ela; nada aqui aceita um pagamento parcial |
 | já aprovaste | falta outra pessoa, e não outra vez tu |
 
-**Vê o extracto todos os dias úteis.** O dono não tem onde dizer que transferiu, e um pagamento que ninguém viu deixa o assistente parar. Uma só aprovação já segura a paragem.
+**Vê o extracto todos os dias úteis.** Nem todos os donos dizem que transferiram, e um pagamento que ninguém viu deixa o assistente parar. Uma só aprovação já segura a paragem.
+
+**O dono diz que já transferiu** (KAM-605). Escreve a referência na página «Mensalidade», e o `mensalidades` mostra «O DONO DIZ QUE TRANSFERIU». O assistente dele não pára até alguém responder, e por isso a resposta é nossa dívida: o alerta toca ao segundo dia, e mais alto ao quinto.
+
+| O extracto | O que fazer |
+|---|---|
+| O dinheiro está lá | `aprovar-mes <id>`, como acima |
+| Ainda não está | espera um dia útil: uma transferência de outro banco pode demorar (NÃO VERIFICADO quanto) |
+| Não está, e já devia estar | telefona ao dono e pede-lhe o comprovativo. Só depois `nao-encontrada <id>`, com o dia até onde leste o extracto |
+
+Depois de `nao-encontrada`, o dono recebe o último aviso outra vez, e o assistente pára três dias depois dele. Não volta a poder declarar esse mês; se o dinheiro aparecer, `aprovar-mes` funciona na mesma.
+**Com dois meses não encontrados num semestre, e ainda por pagar, a declaração seguinte já não segura nada**, e a consola di-lo. Um mês que afinal se pagou não conta.
 **Uma aprovação errada não se retira.** A segunda pessoa não aprova, a paragem dessa loja fica à espera, e o alerta diz-te. Abre um ticket.
 
 ## 3. Um aviso não chegou ao dono
@@ -69,10 +82,11 @@ Tudo conta **a partir do mês seguinte**. A consola pede-te que escrevas quanto 
 | `mensalidade_parada` | Um dos dois processos não acaba uma volta: o `pay` (abre os meses e dá por pago) ou o `onboarding-lote` (avisa, pára e retoma). O registo de cada um diz `mensalidade_…` com o código. **Uma só aprovação que o registo de pagamentos recuse sempre faz o mesmo**, e segura a paragem de todas as lojas: o registo do `pay` diz qual. Com o `pay` parado há mais de dez minutos ninguém pára |
 | `mensalidade_paragem_a_espera` | Há doze horas que uma loja devia ter parado. Falta uma segunda aprovação (§2), ou o `pay` está parado |
 | `mensalidade_aviso_por_entregar` | §3 |
+| `mensalidade_declaracao_por_ver`, `mensalidade_declaracao_esquecida` | §2. Um dono espera por nós há dois dias, ou há cinco. **Com uma só aprovação continua a tocar**: falta a segunda pessoa |
 | `mensalidade_sem_preco` | O plano da loja não tem linha em vigor no `price_book` para o mês que vem |
 | `mensalidade_muitas_paragens` | Mais de cinco no mesmo dia. **Confirma primeiro no extracto**: é mais provável um dia por ler do que seis lojas a falhar |
 
-**Para pôr todos os assistentes a responder já:** `KAMBA_PARAGEM_DO_ASSISTENTE: desligada` no `worker-canal-entrada`, e a seguir no `onboarding-lote` e no *job* `lembretes`. Nada se perde, mas a base continua a dizer que as lojas estão paradas: a página do dono também, e não se lhes abre mês novo. Voltam ao normal quando pagarem, ou param outra vez quando se ligar.
+**Para pôr todos os assistentes a responder já:** `KAMBA_PARAGEM_DO_ASSISTENTE: desligada` no `worker-canal-entrada`, e a seguir no `onboarding-lote`, no *job* `lembretes`, no `agr` e no `worker-canal-hnd`. Nada se perde, mas a base continua a dizer que as lojas estão paradas: a página do dono também, e não se lhes abre mês novo. Voltam ao normal quando pagarem, ou param outra vez quando se ligar.
 Desligar a `KAMBA_MENSALIDADE` no `worker-canal-entrada` faz o mesmo: a paragem só vale com as duas ligadas no mesmo processo.
 
 ## 7. Ligar
@@ -82,7 +96,7 @@ Nenhum ambiente tem isto ligado. Duas *flags*, e a segunda não vai com a primei
 **Antes:** o fundador aprova os seis SMS e a página; os SMS ao dono estão ligados (`KAMBA_SMS_ENVIO`), senão cada aviso é um telefonema; há duas pessoas com chave de pagamentos; e a conta está confirmada (§5).
 
 1. **Cobrar.** `KAMBA_MENSALIDADE: ligada` no `pay`, no `onboarding-lote` e no `onboarding-web`, e só no `pay` a `KAMBA_PAY_BILLING_DB_URL`, com a cadeia do `kamba_pay`. Sem ela o `pay` recusa arrancar. O `pay` não a tem hoje de propósito: não leva a chave do nosso registo de pagamentos sem precisar dela.
-2. **Só depois de um mês cobrado sem surpresas, parar.** `KAMBA_PARAGEM_DO_ASSISTENTE: ligada` no `onboarding-lote`, e as duas *flags* no `worker-canal-entrada` e no *job* `lembretes`. Até lá, os donos só recebem o pedido e o lembrete, e nenhum texto fala em parar. Quem já deve recebe primeiro o último aviso, e pára três dias depois dele. **Antes deste passo**, calam-se os convites do assistente que ainda saem numa loja parada (`../evidencia/KAM-534.md` §4). O prazo de aviso prévio é *(a confirmar por parecer)*.
+2. **Só depois de um mês cobrado sem surpresas, parar.** `KAMBA_PARAGEM_DO_ASSISTENTE: ligada` no `onboarding-lote`, e as duas *flags* no `worker-canal-entrada`, no *job* `lembretes`, no `agr` e no `worker-canal-hnd`. **Os cinco no mesmo dia**: sem elas nos dois últimos, os avisos continuam a convidar o cliente a escrever a quem não lhe responde. Até lá, os donos só recebem o pedido e o lembrete, e nenhum texto fala em parar. Quem já deve recebe primeiro o último aviso, e pára três dias depois dele. O prazo de aviso prévio é *(a confirmar por parecer)*.
 
 **Ao ligar, toda a loja activa ganha uma assinatura.** O teste conta-se do dia em que ficou activa: uma loja com mais de 30 dias começa a pagar **no mês seguinte** ao dia em que se liga, e nunca o que ficou para trás.
 
@@ -103,3 +117,5 @@ Assim nenhum mês se cobra duas vezes. Esses meses não têm cobrança no sistem
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Emissão inicial, em esboço (KAM-534). | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | Dezembro 2026 | KAM-605: o dono diz que já transferiu (§2 e §6), e a paragem liga-se também no `agr` e no `worker-canal-hnd` (§7). | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | Dezembro 2026 | O comando `custos` (§1, KAM-081). | Equipa KAMBÁ (redigido por agente) |

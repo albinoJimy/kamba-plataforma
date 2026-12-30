@@ -638,13 +638,14 @@ def montar(caso: Caso, fixtures: Mapping[str, Any]) -> tuple[Any, Mundo]:
     publicar_real = mundo.registo.publicar
 
     def publicar(
-        tenant_id: str, sku: str, confirmacao: Any, *, stock: int | None = None, tecto_s: float | None = None
+        tenant_id: str, sku: str, confirmacao: Any, *, stock: int | None = None, tecto_s: float | None = None,
+        foto_ref: str | None = None,
     ) -> None:
         # O `stock` e o do KAM-231: a quantidade do dono vai com a publicacao.
         # O `tecto_s` e o do KAM-244: o que sobra do prazo, ou `None`.
         indice, tipo, botao = mundo.turno_actual
         mundo.publicacoes.append((indice, tipo, botao, sku))
-        publicar_real(tenant_id, sku, confirmacao, stock=stock, tecto_s=tecto_s)
+        publicar_real(tenant_id, sku, confirmacao, stock=stock, tecto_s=tecto_s, foto_ref=foto_ref)
 
     mundo.registo.publicar = publicar  # type: ignore[method-assign]
     mundo.remendos = [

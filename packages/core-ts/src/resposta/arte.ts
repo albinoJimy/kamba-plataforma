@@ -1,11 +1,11 @@
 /**
- * A arte do módulo social, lida do STO para sair como imagem (KAM-246).
+ * A imagem de uma resposta, lida do STO: a arte do módulo social (KAM-246) ou a fotografia de um produto (KAM-362).
  *
  * A `agent_replies.media_ref` guarda a **chave** do objecto (nunca um URL), e o
  * consumidor `outbound` lê-a para carregar o JPEG na Meta. Duas recusas, pela
  * ordem, e as duas **antes** de qualquer byte sair do armazenamento:
  *
- * 1. a chave tem de ser do tenant do envelope e da classe `arte`
+ * 1. a chave tem de ser do tenant do envelope e da classe `arte` ou `produto`
  *    (`chaveDaArte`): uma chave forjada, de outro tenant ou de outra classe —
  *    a foto do dono, um documento de KYC — não se lê;
  * 2. o objecto tem de ser um JPEG dentro do tecto (`MAXIMO_DA_IMAGEM`), pelos
@@ -24,11 +24,14 @@ import { ChaveForaDoTenantError, ChaveInvalidaError, type StorageProvider } from
 /** A classe de retenção da arte no STO (KAM-122, dicionário §3.82). */
 export const CLASSE_DA_ARTE = "arte";
 
+/** A da fotografia que o cliente vê (KAM-362, dicionário §3.219). A que o dono enviou é a `catalogo`, e nunca sai. */
+export const CLASSE_DA_FOTO_DO_PRODUTO = "produto";
+
 /** Porque é que uma arte não sai. Literais, para o desfecho: nenhum leva a chave. */
 export const MOTIVOS_DA_ARTE_RECUSADA = [
   /** A chave não tem a forma, ou não é do tenant do envelope. */
   "de_outro_tenant",
-  /** A chave é do tenant, mas de outra classe que não `arte`. */
+  /** A chave é do tenant, mas de outra classe que não estas duas. */
   "de_outra_classe",
   /** O objecto não é um JPEG. */
   "nao_e_jpeg",
@@ -63,8 +66,13 @@ export function chaveDaArte(tenantId: string, mediaRef: string): string {
     }
     throw erro;
   }
-  if (classe !== CLASSE_DA_ARTE) throw new ArteRecusadaError("de_outra_classe");
+  if (classe !== CLASSE_DA_ARTE && classe !== CLASSE_DA_FOTO_DO_PRODUTO) throw new ArteRecusadaError("de_outra_classe");
   return mediaRef;
+}
+
+/** Se a chave é a de uma fotografia de produto, que é um extra da resposta, e não a arte que o dono espera. */
+export function eFotoDeProduto(mediaRef: string): boolean {
+  return mediaRef.split("/")[2] === CLASSE_DA_FOTO_DO_PRODUTO;
 }
 
 /** O início de todo o JPEG (SOI e o primeiro marcador). */
@@ -86,7 +94,7 @@ export function arteDoSto(armazenamento: StorageProvider): LerArte {
     const key = chaveDaArte(tenantId, mediaRef);
     const ctx = { tenantId };
     const info = await armazenamento.head(ctx, { key, tamanho: 0, sha256: null });
-    if (info.classe !== CLASSE_DA_ARTE) throw new ArteRecusadaError("de_outra_classe");
+    if (info.classe !== key.split("/")[2]) throw new ArteRecusadaError("de_outra_classe");
     if (info.contentType !== TIPO_DA_IMAGEM) throw new ArteRecusadaError("nao_e_jpeg");
     if (info.tamanho <= 0 || info.tamanho > MAXIMO_DA_IMAGEM) throw new ArteRecusadaError("fora_do_tamanho");
     const partes: Uint8Array[] = [];

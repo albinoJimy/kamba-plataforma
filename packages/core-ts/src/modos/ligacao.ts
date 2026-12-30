@@ -498,7 +498,7 @@ export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): Consen
         hora: p.hora ?? agora().toISOString(),
         entrada: entradaDoConsentimento(p.botao, p.texto),
       },
-      { emPausa },
+      { emPausa, assistenteParado: p.assistenteParado === true },
     );
     if (r.passaAHumano) return { invocaAgr: false, modo: "humano" };
     if (r.pausaAConversa) return { invocaAgr: false, modo: "pausada" };

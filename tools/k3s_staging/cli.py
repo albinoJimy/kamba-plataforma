@@ -6,6 +6,7 @@ Codigo de saida: 0 conforme, 1 achados ou um passo que falhou, 2 recusado.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -16,9 +17,9 @@ from . import (
     avisos_guardados, avisos_por_sms,
     aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, trocar, valores, variantes, yaml_estrito,
 )
@@ -69,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
+    x = comandos.add_parser("frases-de-perigo", help="o fim que tem, com o modelo verdadeiro, quem pode estar em perigo em staging, no no: medicao, nao gate (KAM-607)")
+    frases_de_perigo.argumentos(x)
     x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
@@ -94,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
+    jornada.argumentos(f)
+    f = comandos.add_parser("foto-do-produto", help="a fotografia do produto na conversa em staging, no no: medicao, nao gate (KAM-362)")
     jornada.argumentos(f)
     f = comandos.add_parser("frases", help="as frases que o cliente escreve por palavras dele, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-583)")
     jornada.argumentos(f)
@@ -200,8 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     w = comandos.add_parser("lote", help="varias medicoes de seguida, com staging reservado e um so relatorio (KAM-470)")
     lote.argumentos(w)
     w.set_defaults(conhecidas=medicoes)
+    w = comandos.add_parser("pedido", help="o que o servidor tem para medir, em JSON, ou porque o ficheiro nao serve (KAM-608)")
+    w.set_defaults(conhecidas=medicoes)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
+    if getattr(opcoes, "ssh", None) == valores.AQUI:
+        valores.esperar_pelo_guiao()
     if reserva_cli.pede_reserva(opcoes):
         return reserva_cli.durante(raiz, opcoes, lambda: _correr(raiz, opcoes))
     return _correr(raiz, opcoes)
@@ -211,6 +220,9 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
     try:
         if opcoes.comando == "lote":
             return lote.comando(raiz, opcoes, opcoes.conhecidas)
+        if opcoes.comando == "pedido":
+            print(json.dumps(no_servidor.ler(raiz, opcoes.conhecidas)))
+            return 0
         if opcoes.comando == "reserva":
             return reserva_cli.comando(raiz, opcoes)
         if opcoes.comando == "aplicar":
@@ -243,6 +255,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return escolhas.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "frases-de-perigo":
+            return frases_de_perigo.comando(raiz, opcoes)
         if opcoes.comando == "aviso-do-ritmo":
             return aviso_do_ritmo.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
@@ -277,6 +291,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
+        if opcoes.comando == "foto-do-produto":
+            return foto_do_produto.comando(raiz, opcoes)
         if opcoes.comando == "frases":
             return frases.comando(raiz, opcoes)
         if opcoes.comando == "menu":

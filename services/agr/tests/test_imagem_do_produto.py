@@ -3,8 +3,8 @@
 O validador já aceita o bloco `media` (#451). Aqui mede-se o resto do bloco do
 ticket, de ponta a ponta pelo grafo do Vendedor: a oferta leva o `media_ref`, o
 `compose` cita-o num bloco `media`, o *renderer* põe-no no rascunho, e sem imagem a
-resposta sai só com texto. A entrega até à Meta é do KAM-362: o `send` ainda não
-leva a imagem, e o ensaio prende isso também.
+resposta sai só com texto. Quando a imagem se mostra e o que o `send` leva é do
+KAM-362 (`test_foto_do_produto.py`).
 """
 
 from __future__ import annotations
@@ -15,9 +15,8 @@ from kamba_agr.validador.render import BlocoInvalidoError, Oferta, renderizar
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio, Produto
 
+from test_foto_do_produto import FOTO as IMAGEM, OUTRA, Fotos
 from test_vendedor import correr, estado_de, montar
-
-IMAGEM = "media://a1b2c3"
 
 
 def _catalogo(**imagens: str) -> tuple[Produto, ...]:
@@ -30,7 +29,7 @@ def _catalogo(**imagens: str) -> tuple[Produto, ...]:
 
 
 def _turno(texto: str, catalogo: tuple[Produto, ...], **extra):
-    grafo, _, _, saida, _ = montar(backend=BackendDeEnsaio(catalogo=catalogo), **extra)
+    grafo, _, _, saida, _ = montar(backend=BackendDeEnsaio(catalogo=catalogo), **{"fotos": Fotos(None), **extra})
     final = correr(grafo, estado_de(texto))
     return final, saida
 
@@ -54,15 +53,13 @@ class TestComESemImagem(unittest.TestCase):
         # O bloco `media` não escreve linha: o texto ao cliente é o mesmo.
         self.assertEqual(saida_com.textos, saida_sem.textos)
 
-    def test_o_send_ainda_nao_leva_a_imagem_do_catalogo(self) -> None:
-        # KAM-362: a `agent_replies.media_ref` só aceita a classe `arte`. Se a
-        # `media://` fosse no `media` do envio, o INSERT recusava a resposta inteira.
-        _, saida = _turno("quanto custa a camisa azul?", _catalogo(SKU_100=IMAGEM))
-        self.assertEqual(saida.medias, [None])
+    def test_com_a_capacidade_desligada_nada_leva_a_imagem(self) -> None:
+        final, saida = _turno("quanto custa a camisa azul?", _catalogo(SKU_100=IMAGEM), fotos=None)
+        self.assertEqual((final["draft"]["media_ref"], saida.medias), (None, [None]))
 
     def test_com_dois_artigos_nao_sai_imagem(self) -> None:
         catalogo = _catalogo(SKU_100=IMAGEM) + (
-            Produto("SKU-101", "Camisa", "fixo", 1_300_000, 3, media_ref="media://outra"),
+            Produto("SKU-101", "Camisa", "fixo", 1_300_000, 3, media_ref=OUTRA),
         )
         final, _ = _turno("quanto custa a camisa azul?", catalogo)
         self.assertGreaterEqual(len(final["ofertas"]), 2)
@@ -78,7 +75,7 @@ class TestComESemImagem(unittest.TestCase):
         self.assertNotIn("media", tipos)
 
     def test_um_media_ref_fora_da_forma_cai_e_o_turno_segue_so_com_texto(self) -> None:
-        for ref in ("https://evil.example/x.jpg", "t/abc/arte/x.png", "media:/x"):
+        for ref in ("https://evil.example/x.jpg", IMAGEM.replace("/produto/", "/arte/"), "media://x"):
             with self.subTest(ref=ref):
                 final, saida = _turno("quanto custa a camisa azul?", _catalogo(SKU_100=ref))
                 self.assertTrue(final["draft"]["ok"])
@@ -103,7 +100,9 @@ class TestALinhaDoPrecoNaoTrocaAImagem(unittest.TestCase):
                 linhas = tuple({**l, "media_ref": "https://x"} for l in resposta.data["linhas"])
                 return type(resposta)(data={**resposta.data, "linhas": linhas}, facts=resposta.facts)
 
-        grafo, _, _, _, _ = montar(backend=ComImagemNaLinha(catalogo=_catalogo(SKU_100=IMAGEM)))
+        grafo, _, _, _, _ = montar(
+            backend=ComImagemNaLinha(catalogo=_catalogo(SKU_100=IMAGEM)), fotos=Fotos(None)
+        )
         final = correr(grafo, estado_de("quanto custa a camisa azul?"))
         self.assertEqual(final["draft"]["media_ref"], IMAGEM)
 

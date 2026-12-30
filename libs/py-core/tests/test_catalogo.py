@@ -16,10 +16,12 @@ from __future__ import annotations
 import ast
 import json
 import re
+import threading
 import unittest
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from catalogo_apoio import (
     A,
@@ -52,10 +54,12 @@ from kamba_core.catalogo.extraccao import (
 )
 from kamba_core.catalogo.normalizacao import ler_preco, normalizar_marca, normalizar_unidade
 from kamba_core.catalogo.pipeline import (
+    FOTO_SEM_PRECO,
     SUGESTAO,
     ConfirmacaoRecusada,
     PublicacaoRecusada,
     IngestaoInexistente,
+    chave_da_foto_do_produto,
     interpretar,
     resumo,
 )
@@ -66,7 +70,7 @@ from kamba_core.catalogo.repositorio import (
     RepositorioEmMemoria,
     validar,
 )
-from kamba_core.storage.port import ChaveForaDoTenantError
+from kamba_core.storage.port import ChaveForaDoTenantError, Ctx, ObjectRef
 
 RAIZ = Path(__file__).resolve().parents[3]
 
@@ -606,6 +610,10 @@ def _ate_ao_rascunho(m, ingestao_id: str):  # type: ignore[no-untyped-def]
     r = responder(m.servico, A, ingestao_id, {"stock": "5"})
     r = responder(m.servico, A, ingestao_id, {"entrega": "entrega em Luanda"})
     return r
+
+
+CAMISA_POLO = {"nome": "Camisa polo", "categoria": "vestuario", "cor": "azul", "variantes": ["M"]}
+SEM_ETIQUETA = resposta(CAMISA_POLO)
 
 
 class TestPipeline(unittest.TestCase):
@@ -1157,6 +1165,81 @@ class TestPipeline(unittest.TestCase):
                     self.assertEqual(m.registo.fichas[0][:2], (A, r.ingestao.sku))
                     # A tool e cortada aos 8,5 s: sem prazo da mensagem, a ficha tem o dela.
                     self.assertEqual(m.registo.tectos[-1], 2.0)
+
+    def test_kam_362_publicar_leva_a_copia_da_foto_e_uma_falha_nao_desfaz_nada(self) -> None:
+        def rebenta(*_a: object, **_k: object) -> bytes:
+            raise RuntimeError("em baixo")
+
+        for caso in ("ligada", "desligada", "sem_copia", "sem_sto", "sem_registo"):
+            with self.subTest(caso=caso):
+                m = montar(visao=VisaoFake(SEM_ETIQUETA))
+                falhas: list[tuple[str, str]] = []
+                m.servico.foto_falhou = lambda tenant, erro, f=falhas: f.append((tenant, erro))
+                r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+                do_dono = m.repo.ler(A, r.ingestao.id).media_ref  # type: ignore[union-attr]
+                lidas: list[bytes] = []
+                copia = lambda corpo, x=lidas: (x.append(corpo), b"copia")[1]  # noqa: E731
+                m.servico.copia_da_foto = {"desligada": None, "sem_copia": rebenta}.get(caso, copia)
+                m.registo.falhar_foto = caso == "sem_registo"
+                publicada = None
+                with mock.patch.object(m.storage.storage, "put", rebenta if caso == "sem_sto" else m.storage.storage.put):
+                    publicada = m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+                self.assertEqual(publicada.ingestao.estado, estados.PUBLICADA)
+                self.assertEqual(len(m.registo.publicados), 1)
+                chave = do_dono.replace("/catalogo/", "/produto/")
+                self.assertEqual(m.registo.fotos, {r.ingestao.sku: chave} if caso == "ligada" else {})
+                self.assertEqual(falhas, [(A, "RuntimeError")] if caso.startswith("sem_") else [])
+                if caso == "ligada":
+                    info = m.storage.storage.head(Ctx(A), ObjectRef(chave, 0))
+                    self.assertEqual((info.classe, info.content_type), ("produto", "image/jpeg"))
+                    self.assertEqual(b"".join(m.storage.storage.get(Ctx(A), ObjectRef(chave, 0))), b"copia")
+                    self.assertFalse(exif.tem_metadados(lidas[0]))
+                    # O mesmo botao outra vez: a mesma chave, sem outro ficheiro.
+                    m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+                    self.assertEqual(m.registo.fotos, {r.ingestao.sku: chave})
+
+    def test_kam_362_uma_foto_com_preco_escrito_ou_por_ler_nao_vai_ao_cliente(self) -> None:
+        etiqueta = {"valor": "preço à vista", "confianca": 0.9}
+        for caso, visao in (
+            ("lida", VisaoFake()),
+            ("por ler", VisaoFake(resposta(CAMISA_POLO, preco_etiqueta=etiqueta))),
+            ("a visao falhou", VisaoFake(falhar=True)),
+            ("de antes da marca", VisaoFake(SEM_ETIQUETA)),
+        ):
+            with self.subTest(caso=caso):
+                m = montar(visao=visao)
+                m.servico.copia_da_foto = lambda corpo: b"copia"
+                r = m.servico.receber(A, "m1")
+                if caso == "a visao falhou":
+                    for campos in ({"nome": "Camisa"}, {"categoria": "vestuario"}, {"cor": "azul"}, {"variantes": "M"}):
+                        r = responder(m.servico, A, r.ingestao.id, campos)
+                r = _ate_ao_rascunho(m, r.ingestao.id)
+                self.assertEqual(r.estado, estados.RASCUNHO)
+                if caso == "de antes da marca":
+                    lida = m.repo._linhas[r.ingestao.id]  # type: ignore[attr-defined]
+                    self.assertEqual(lida.campos[SUGESTAO].valor, FOTO_SEM_PRECO)
+                    sem = {n: c for n, c in lida.campos.items() if n != SUGESTAO}
+                    m.repo._linhas[lida.id] = replace(lida, campos=sem)  # type: ignore[attr-defined]
+                m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+                self.assertEqual((len(m.registo.publicados), m.registo.fotos), (1, {}))
+
+    def test_kam_362_o_armazenamento_parado_nao_prende_o_dono(self) -> None:
+        m = montar(visao=VisaoFake(SEM_ETIQUETA))
+        falhas: list[str] = []
+        m.servico.foto_falhou = lambda _tenant, erro: falhas.append(erro)
+        r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+        largar = threading.Event()
+        self.addCleanup(largar.set)
+        m.servico.copia_da_foto = lambda _corpo: (largar.wait(10), b"copia")[1]
+        with mock.patch("kamba_core.catalogo.pipeline.TECTO_DA_FOTO_S", 0.05):
+            publicada = m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertFalse(largar.is_set())
+        self.assertEqual((publicada.ingestao.estado, m.registo.fotos, falhas), (estados.PUBLICADA, {}, ["TimeoutError"]))
+
+    def test_kam_362_so_a_chave_da_foto_do_dono_da_a_da_copia(self) -> None:
+        for errada in ("", "https://x", f"t/{A}/arte/2026/12/x", f"t/{A}/catalogo/2026/12"):
+            with self.subTest(errada=errada), self.assertRaises(ValueError):
+                chave_da_foto_do_produto(errada)
 
     def test_m07_a_imagem_relida_do_sto_passa_outra_vez_pela_guarda(self) -> None:
         m = montar()
