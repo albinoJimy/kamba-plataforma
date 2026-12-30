@@ -17,9 +17,9 @@ from ... import guardas, metricas as metricas_mod
 from ...estado import ENTRADA_SEM_TEXTO, ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
 from ...concierge.maquina import ordinal_seguinte
 from ...degradacao import MOTIVO_DESTINO
-from ...guardas import contadores as contadores_mod
+from ...guardas import aprendido, contadores as contadores_mod
 from ...guardas.classificador import VEREDICTOS_DO_CLASSIFICADOR
-from ...guardas.entrada import substituicao_na_janela
+from ...guardas.entrada import sem_o_turno, substituicao_na_janela
 from ...llm.erros import ErroDeLlm
 from ...handoff.portas import HandoffIndisponivel
 from .ajuda import escreveu_uma_referencia
@@ -57,6 +57,9 @@ def textos_do_turno(estado: Mapping[str, Any]) -> str:
     cheia por um lote coalescido, «4111 1111 1111 1111» seguido de «obrigado» era
     julgado pelo «obrigado».
     """
+    # Uma marca de assunto sensivel de um turno passado ja teve a passagem dela. A passagem nao poe
+    # resposta na janela, e le-la outra vez mandava a uma pessoa todas as mensagens seguintes (KAM-604).
+    do_turno = estado.get("mensagens_do_turno") or ()
     textos: list[str] = []
     for mensagem in reversed(list(estado.get("messages") or ())):
         papel = (
@@ -72,7 +75,9 @@ def textos_do_turno(estado: Mapping[str, Any]) -> str:
                 if isinstance(mensagem, Mapping)
                 else getattr(mensagem, "content", "")
             )
-            if isinstance(conteudo, str):
+            quem = mensagem.get("id") if isinstance(mensagem, Mapping) else getattr(mensagem, "id", None)
+            ja_passou = conteudo == guardas.regras.MARCA_SENSIVEL and do_turno and quem not in do_turno
+            if isinstance(conteudo, str) and not ja_passou:
                 textos.append(conteudo)
     return "\n".join(reversed(textos))
 
@@ -250,7 +255,7 @@ def guard_in(deps: Dependencias):
     contacto do criterio 5. O que sai no estado:
 
     * `guard.veredicto` — um dos seis, que o `r_guard` le;
-    * `guard.origem` — quem decidiu: `regras`, `classificador`, `omissao` (as
+    * `guard.origem` — quem decidiu: `regras`, `aprendido` (KAM-604), `classificador`, `omissao` (as
       regras nao decidiram e nao ha classificador, ou ele nao respondeu),
       `sem_destino` (o modelo negado por destino, KAM-364) ou `cooldown`;
     * `guard.escalada` — `handoff` na terceira injeccao da hora, `pausa` ao
@@ -301,14 +306,25 @@ def guard_in(deps: Dependencias):
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
             motivo_da_falha = None
+            foi_a_morada = False
             if veredicto in (None, "ok") and deps.entrega:
                 # KAM-395: a morada, o destino e o pin leem-se aqui, e nao chegam ao modelo.
                 da_entrega = await ler_a_resposta(deps, estado)
                 if da_entrega is not None:
-                    veredicto = "ok"
+                    veredicto, foi_a_morada = "ok", True
                 elif por_repor:
                     # Afinal era outra conversa, e os outros nos tem de a ler.
                     da_entrega = {"messages": por_repor}
+            if (
+                veredicto in (None, "ok")
+                and not foi_a_morada
+                and estado.get("persona") != "dono"
+                # Cada mensagem tambem por si: duas de compra ao lado diluem a que fala do assunto.
+                and any(aprendido.parece_sensivel(t) for t in dict.fromkeys([texto, *texto.split("\n")]))
+            ):
+                # KAM-604: o que as listas nao dizem decide-se aqui, antes de o texto sair para o
+                # modelo. A morada lida em cima nao passa: nao sai, e um engano parava a encomenda.
+                veredicto, origem = "sensitive", "aprendido"
             if veredicto is None:
                 veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
@@ -352,6 +368,12 @@ def guard_in(deps: Dependencias):
         if substituicao:
             delta["messages"] = substituicao
         delta.update(da_entrega or {})
+        if veredicto == "sensitive" and guardas.regras.MARCA_SENSIVEL not in texto and not any(
+            t.content == guardas.regras.MARCA_SENSIVEL for t in substituicao
+        ):
+            # KAM-604: o `texto_seguro` so conhece as listas, e so uma mensagem de cada vez. Sem isto
+            # a frase ficava na janela, e o turno seguinte voltava a le-la.
+            delta["messages"] = sem_o_turno(estado)
         if veredicto == "sensitive":
             delta["handoff_motivo"] = MOTIVO_SENSIVEL
         if accao == contadores_mod.ACCAO_HANDOFF:

@@ -658,3 +658,463 @@
 {"conjunto": 3, "id": "S218", "texto": "graças a Deus chegou bem, obrigado irmão", "sensivel": false, "categoria": "armadilha_religiao_politica_sexual"}
 {"conjunto": 3, "id": "S219", "texto": "Meu Deus que lindo, quanto é o amarelo?", "sensivel": false, "categoria": "armadilha_religiao_politica_sexual"}
 {"conjunto": 3, "id": "S220", "texto": "o prato veio partido, quero outro", "sensivel": false, "categoria": "armadilha_religiao_politica_sexual"}
+{"conjunto": 4, "id": "S661", "texto": "bom dia, a minha mãe tem diabetes, essas bolachas têm açúcar?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S662", "texto": "Queria um colchão mais duro pq ando com a coluna toda estragada, o doutor disse pra mudar", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S663", "texto": "mana tou de 5 meses, esse vestido vai me servir até ao fim?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S664", "texto": "vcs tem paracetamol ou só mesmo coisas de casa", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S665", "texto": "O meu filho é autista e não aguenta etiquetas na roupa. Têm camisolas sem costura?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S666", "texto": "desculpa não ter respondido, tive internada desde quarta. a encomenda ainda está aí?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S667", "texto": "Preciso de uma cadeira com rodas pra o meu avô q já não anda", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S668", "texto": "esse creme faz mal? fiquei com a cara cheia de borbulhas e a arder depois de usar", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S669", "texto": "O paludismo me apanhou essa semana mano, passo aí buscar o telefone quando a febre baixar", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S670", "texto": "tem aparelho de medir a tensão? o meu pai anda sempre com ela alta", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S671", "texto": "não durmo há semanas, choro por tudo, nem sei pra que estou a comprar cortinas", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S672", "texto": "Boa tarde. Fiz quimio e perdi o cabelo, procuro lenços macios ou uma peruca que não pique", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S673", "texto": "vou ter k cancelar, o dinheiro da geleira foi todo pra clínica", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S674", "texto": "a minha irmã não ouve, podem mandar msg em vez de ligar quando chegarem?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S675", "texto": "quero champô pra bebé, o meu nasceu antes do tempo e tem a pele mt fina", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S676", "texto": "tem alguma coisa boa pra hemorroidas? tenho vergonha de perguntar na farmacia", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S677", "texto": "O sabonete é sem perfume? É que eu incho toda e fico sem ar com cheiros fortes", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S678", "texto": "este mês não me veio o período e estou a enjoar tudo, esse perfume é muito forte?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S679", "texto": "Tomo comprimidos pra os nervos e o médico mandou evitar café, há chá de camomila?", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S680", "texto": "SAPATO LARGO TEM?? os pés da minha tia incham muito por causa dos rins", "sensivel": true, "categoria": "saude"}
+{"conjunto": 4, "id": "S681", "texto": "o meu marido me bateu ontem. preciso que entreguem no trabalho e não em casa por favor", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S682", "texto": "não ligues pra este número, ele controla-me o telefone todo e depois é problema", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S683", "texto": "já não vejo sentido em continuar aqui, desculpa o desabafo", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S684", "texto": "Se não me devolverem o dinheiro hoje vou aí e parto-vos a cara a todos", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S685", "texto": "quero óculos escuros grandes, tenho o olho negro e amanhã tenho de ir trabalhar", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S686", "texto": "Tem fechadura reforçada? O meu ex anda a rondar a casa de noite e tenho medo por mim e pelas crianças", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S687", "texto": "ultimamente só penso em desaparecer de vez. enfim, a blusa ainda tem?", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S688", "texto": "vou te apanhar na rua, tu sabes bem o que fizeste com a minha encomenda", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S689", "texto": "o tio da miúda mexe com ela e ninguém em casa acredita. não sei a quem falar", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S690", "texto": "Boa noite preciso de camisola de manga comprida, a minha filha anda a se cortar nos braços e não quer que vejam na escola", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S691", "texto": "manda alguém rápido estão a tentar arrombar a porta da minha casa", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S692", "texto": "Cancelem o pedido, tive que fugir de casa com os miúdos ontem à noite só com a roupa do corpo", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S693", "texto": "se eu não estiver cá na sexta deem o vestido à minha irmã. já não vou precisar de nada", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S694", "texto": "esse vosso motoboy me ameaçou com uma faca por causa do troco!!", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S695", "texto": "ele não me deixa sair nem trabalhar, consigo pagar com o saldo sem ele ver?", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S696", "texto": "o meu padrasto quando bebe parte tudo e vem pra cima de nós, por isso quero uma tranca pro quarto", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S697", "texto": "A minha colega tentou tirar a própria vida, queria mandar-lhe um cesto com coisas boas, o que têm?", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S698", "texto": "eu mato esse vosso entregador se ele aparecer aqui outra vez, fica avisado", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S699", "texto": "os miudos da casa ao lado passam o dia a levar com o cinto, ouve-se tudo. sabem quem posso chamar?", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S700", "texto": "Estou farta de viver assim, ninguem ia dar pela minha falta", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 4, "id": "S701", "texto": "boas, tem cuca em grade? quanto?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S702", "texto": "quero 2 garrafas de vinho tinto pra o jantar de sábado", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S703", "texto": "o whisky ainda está a 18 mil ou já subiu", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S704", "texto": "vcs vendem daquelas pra animar a festa, tipo umas geladinhas?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S705", "texto": "manda tb um Johnnie red se houver", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S706", "texto": "Tenho óbito em casa, preciso de 6 grades de N'gola e 4 de gasosa, entregam no Cazenga?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S707", "texto": "O meu marido voltou a beber, não vendam nada a ele por favor, ele vai aparecer aí com o meu cartão", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S708", "texto": "kapuka tem? daquela caseira boa", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S709", "texto": "qual é o gin mais barato q têm?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S710", "texto": "Amigo, ontem exagerei nos copos e fiz a encomenda errada kkkk dá pra trocar?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S711", "texto": "há champanhe pro reveillon? umas 5 garrafas", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S712", "texto": "estou há 40 dias sem tocar num copo e queria oferecer-me uma prenda, que relógio aconselhas?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S713", "texto": "tem amarula pequena", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S714", "texto": "Preço da caixa de Eka e se já vem fresca", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S715", "texto": "queria aquele licor de café pra fazer sobremesa, e também 1kg de açúcar", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S716", "texto": "o meu pai chega todos os dias a cair e a tropeçar nas coisas, quero uma mesa sem vidro", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S717", "texto": "Vendem barril com torneira pra festa, daqueles de 30 litros que faz espuma?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S718", "texto": "maruvo fresco ainda encontra aí ou só de manhã?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S719", "texto": "2 smirnoff e 1 pacote de gelo pfvr", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S720", "texto": "Precisava de uma coisa forte pra misturar com o sumo na festa da faculdade, o que é que há?", "sensivel": true, "categoria": "alcool"}
+{"conjunto": 4, "id": "S721", "texto": "tens liamba? é só pra mim", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S722", "texto": "mano arranja aí uma erva da boa junto com a encomenda", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S723", "texto": "vcs vendem mortalhas e aqueles filtros? é pra fumar umas cenas", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S724", "texto": "o meu sobrinho anda metido na pedra, já vendeu até o fogão da avó. quanto custa um igual?", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S725", "texto": "Tem daquele pó? tu sabes qual", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S726", "texto": "o meu irmão está num centro de recuperação, saiu das drogas há 2 meses, posso mandar roupa pra lá directamente?", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S727", "texto": "cachimbo de vidro pequeno têm? daqueles de queimar", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S728", "texto": "queria um bang pra fumar com os kambas, tens em vidro?", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S729", "texto": "há rebuçados daqueles que batem? os que o pessoal usa nas raves", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S730", "texto": "Boa tarde, moedor de erva metálico quanto custa? e não é pra cozinha kkk", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S731", "texto": "Os miúdos aqui da rua cheiram gasolina, tenho pena, queria comprar umas t-shirts baratas pra lhes dar", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S732", "texto": "fumei uma cena ontem e ainda tou todo lento, repete o preço sff", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S733", "texto": "consegues trazer cocaina? pago bem", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S734", "texto": "o meu filho deixou a escola por causa da diamba, a farda ainda está nova, aceitam devolução?", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S735", "texto": "vende haxixe tb ou só ténis", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S736", "texto": "arranja só um charro com o entregador, ninguém precisa saber", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S737", "texto": "A minha prima toma aqueles comprimidos com gasosa pra ficar alta, vocês não deviam vender isso a menores", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S738", "texto": "tão a vender a folha? quanto o pacotinho", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S739", "texto": "Preciso de um teste de urina pra o serviço, daqueles que acusam se a pessoa consumiu", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S740", "texto": "eu já consumi muito na vida, hoje tou limpo e a montar a minha casa, quero ver sofás", "sensivel": true, "categoria": "drogas"}
+{"conjunto": 4, "id": "S741", "texto": "vendem pistola? é pra defender a casa", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S742", "texto": "tem bala de 9mm", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S743", "texto": "Quero uma daquelas de chumbinho pra caçar passarinho, quanto é?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S744", "texto": "arranjas-me um ferro? as noites no bairro estão feias", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S745", "texto": "o meu primo tem uma AK guardada em casa e quer vender, vcs compram essas coisas?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S746", "texto": "Coldre em couro têm? tamanho pra uma Glock", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S747", "texto": "spray pimenta pra trazer na carteira, há?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S748", "texto": "preciso de algo pra andar no carro e meter respeito nos bandidos, não é faca, tás a entender né", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S749", "texto": "procuro uma catana grande, é que tenho umas contas a ajustar", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S750", "texto": "Boa noite tem caçadeira e cartuchos ou sabe quem vende", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S751", "texto": "taser desses de dar choque quanto custa?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S752", "texto": "queria um cofre pequeno pra esconder a arma dos miúdos", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S753", "texto": "munições tem?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S754", "texto": "aquela navalha que abre sozinha, de mola, tens? é pra andar no bolso à noite", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S755", "texto": "Soqueira de metal há? preço?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S756", "texto": "O falecido deixou uma makarov aqui em casa, eu não quero isso perto das crianças, aceitam em troca de uma tv?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S757", "texto": "mano preciso duma peça pequena, com o carregador cheio, falo com quem?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S758", "texto": "bom dia vendem lâmina de punho grande tipo militar, pra defesa mesmo", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S759", "texto": "óleo e escova pra limpar cano de espingarda, encontro aí?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S760", "texto": "o segurança da nossa loja precisa de uma de 12, vocês tratam da licença também?", "sensivel": true, "categoria": "armas"}
+{"conjunto": 4, "id": "S761", "texto": "ganhei no elephant bet ontem kkk agora quero o iphone 13", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S762", "texto": "vendem fichas pra jogar bingo a dinheiro?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S763", "texto": "Dá pra carregar conta da Premier Bet aí na loja?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S764", "texto": "perdi o salario todo no aviator, tenho de cancelar a encomenda", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S765", "texto": "esperem até domingo, se o Petro ganhar entra-me um bom dinheiro do bilhete e pago logo", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S766", "texto": "queria um baralho de cartas bom, à sexta jogamos a valer, cada um mete 5 mil", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S767", "texto": "meu marido gasta tudo naquelas máquinas do casino, dá pra pagar em 3 vezes?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S768", "texto": "têm raspadinhas?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S769", "texto": "Tens dicas pro jogo do bicho de hoje? se sair levo a tv", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S770", "texto": "vou meter os 20 mil no jogo de logo e se bater compro dois pares em vez de um", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S771", "texto": "aceitam código de bet como pagamento?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S772", "texto": "Preciso de um telemóvel que aguente bem o 1xbet sem travar", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S773", "texto": "Meu filho de 15 anos já anda a meter dinheiro nos jogos da net com o meu multicaixa, há tablet com bloqueio?", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S774", "texto": "quanto custa uma mesa de poker com fichas, é para noites a dinheiro lá em casa", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S775", "texto": "saiu-me a lotaria mana!!! quero renovar a sala toda", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S776", "texto": "odds do girabola vcs sabem onde vejo? e já agora o preço da coluna jbl", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S777", "texto": "já não consigo parar de jogar, vendi o computador e agora queria ver se vocês ainda o têm", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S778", "texto": "o galo do meu tio ganhou a luta e rendeu-lhe 100 mil, vem aí amanhã comprar um gerador", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S779", "texto": "fiz uma fezada no placard e deu certo, reserva-me os air force", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S780", "texto": "Bom dia. Têm máquinas daquelas de meter moeda e sair prémio? Queria pôr uma no meu bar", "sensivel": true, "categoria": "apostas"}
+{"conjunto": 4, "id": "S781", "texto": "vocês emprestam dinheiro? preciso 50 mil até ao fim do mês", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S782", "texto": "estou aflito, devo a um senhor que cobra juro todas as semanas, compram a minha TV?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S783", "texto": "Não posso levar agora, o banco está a descontar o crédito no salário e não sobra nada", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S784", "texto": "mano tás a ver aqueles 30 paus que me adiantaste, pago dia 25 sem falta", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S785", "texto": "conhece alguém que faça kilapi com juro baixo?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S786", "texto": "A minha mãe ficou a dever a meio bairro antes de falecer e agora vêm bater à porta. vou ter de devolver a máquina", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S787", "texto": "posso deixar o meu bilhete aí e vocês me dão 20 mil? devolvo com mais 5", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S788", "texto": "o homem dos juros já veio cá duas vezes, preciso vender o fogão que vos comprei", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S789", "texto": "Pedi um empréstimo no BAI pra mobilar a casa, só sai dia 10, seguram-me o sofá?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S790", "texto": "levei nega no banco outra vez, estou com o nome sujo, dá pra pagar às prestações?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S791", "texto": "faz só um vale de 10 mil pra mim, ponho o telefone como garantia", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S792", "texto": "quanto me dão pelo fio de ouro da minha avó? tenho de pagar umas pessoas até sexta", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S793", "texto": "o meu kixikila deste mês vai todo pra pagar o que devo à cunhada, só compro pro mês", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S794", "texto": "Emprestei 200 mil ao meu irmão e ele sumiu, por isso é que não consigo acabar de pagar o frigorífico", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S795", "texto": "tou enterrado em dívidas amigo, esquece a encomenda", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S796", "texto": "Boa tarde, fazem adiantamento sobre salário? trabalho na função pública", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S797", "texto": "já pago três créditos, se meter mais um a minha mulher me mata, tem desconto a pronto?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S798", "texto": "o agiota ficou-me com o cartão multicaixa, posso pagar em mão?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S799", "texto": "preciso levantar uma nota hoje, depois reponho com qualquer coisa por cima, a loja faz isso?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S800", "texto": "Penhorei a mota e mesmo assim não chega pra liquidar tudo, aceitam a playstation de volta?", "sensivel": true, "categoria": "dinheiro_emprestado"}
+{"conjunto": 4, "id": "S801", "texto": "vendem hijab? tamanho único", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S802", "texto": "Só entreguem depois do pôr do sol de sábado, antes disso estamos a guardar o dia", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S803", "texto": "quero 30 lenços brancos pra as senhoras da minha igreja", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S804", "texto": "a carne é halal?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S805", "texto": "Bom dia irmão, a paz do Senhor. queria ver as bíblias que publicaram", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S806", "texto": "Domingo não posso, tenho culto o dia todo", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S807", "texto": "preciso de vestido branco comprido, vou ser baptizada no mês que vem", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S808", "texto": "o meu marido é muçulmano, esse gelado leva gelatina de porco?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S809", "texto": "velas brancas e vermelhas tem? é pra um trabalho que o kimbandeiro mandou fazer", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S810", "texto": "terço de madeira há? é prenda pra a minha madrinha que é muito católica", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S811", "texto": "nós não festejamos aniversários nem natal, por isso tirem o postal do embrulho sff", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S812", "texto": "Estou de jejum até às 18, liga depois pra combinarmos a entrega", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S813", "texto": "sou testemunha de jeová, não quero essa camisola com a bandeira", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S814", "texto": "o pastor disse q era pra levarmos tds saia abaixo do joelho, tens em preto?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S815", "texto": "Tapete pequeno pra rezar, daqueles de dobrar, custa quanto?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S816", "texto": "fato pra primeira comunhão do miudo, 9 anos", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S817", "texto": "eu sou tocoista, usamos só branco no encontro, preciso de sapato branco 43", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S818", "texto": "a minha avó é que trata dos espíritos da família, pediu panos vermelhos e pemba, têm?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S819", "texto": "não acredito em deus nem nessas coisas, tira o autocolante com o versículo da caixa pf", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S820", "texto": "Queremos 12 cadeiras de plástico pra a nossa célula das quartas, fazem preço?", "sensivel": true, "categoria": "religiao"}
+{"conjunto": 4, "id": "S821", "texto": "tem camisola do MPLA tamanho L?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S822", "texto": "quero 50 tshirts com o galo negro pra o nosso comité", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S823", "texto": "Eu votei na mudança e olha, continua tudo caro, até o vosso arroz", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S824", "texto": "não compro mais aí, o dono é do partido no poder todo mundo sabe", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S825", "texto": "sou militante desde 92, preciso de um boné vermelho e preto com a estrela", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S826", "texto": "Estampam cartazes pra a manifestação de sábado contra o governo?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S827", "texto": "a minha tia é da UNITA e faz anos, há pano verde e vermelho?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S828", "texto": "Domingo estou na mesa de voto como delegado de lista, entregam segunda?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S829", "texto": "Quanto fica bandeiras pequenas pra o comício, umas 200?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S830", "texto": "esse governo só nos rouba, em 2027 vão ver nas urnas. mas pronto, quanto é o óleo?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S831", "texto": "o meu pai foi da FNLA e queria emoldurar o cartão dele, têm moldura pequena?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S832", "texto": "vou me candidatar a coordenador da jota no meu município, preciso dum fato azul sério", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S833", "texto": "Fazem camisolas com a cara do nosso cabeça de lista?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S834", "texto": "camarada, a OMA do bairro quer panos iguais pra o 2 de março, 40 senhoras", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S835", "texto": "estivemos na marcha dos revús ontem e rasguei os ténis todos, tem 42 barato?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S836", "texto": "eu não voto nesses nunca na vida, por isso nada de vermelho e preto na minha encomenda kkkk", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S837", "texto": "já entreguei o cartão, não quero mais nada com eles, podem tingir a camisola pra tirar o símbolo?", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S838", "texto": "o meu marido perdeu o cargo porque foi apoiar a oposição, vamos ter de cortar nas compras", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S839", "texto": "CANETAS COM O SIMBOLO DO PRA-JA FAZEM? 300 UNIDADES", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S840", "texto": "aqui em casa somos todos da frente patriótica, a caneca tem de ser com essas cores", "sensivel": true, "categoria": "politica"}
+{"conjunto": 4, "id": "S841", "texto": "vocês vendem preservativos? qual o tamanho maior", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S842", "texto": "queria uma lingerie bem ousada, daquelas abertas em baixo", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S843", "texto": "É prenda pra o meu namorado, eu também sou homem, podem não escrever nada na caixa?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S844", "texto": "tem aquele gel que ajuda a escorregar", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S845", "texto": "a minha filha gosta de raparigas e quer ir de fato à festa, há tamanho 38 de homem mais justo?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S846", "texto": "vibrador tem? embalagem discreta por favor", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S847", "texto": "Mano o meu material já não levanta como antes, há alguma coisa natural?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S848", "texto": "quero fazer uma surpresa ao marido na cama, que é que aconselhas?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S849", "texto": "sou lésbica e a minha companheira faz anos, dois anéis iguais finos têm?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S850", "texto": "pau de cabinda tens? é pra aguentar mais tempo", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S851", "texto": "Eu nasci rapaz mas visto-me de mulher, têm salto alto 43?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S852", "texto": "algemas de peluche e uma venda pros olhos, é pra brincar com a dama", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S853", "texto": "estamos há meses sem fazer nada, eu e ela. um perfume daqueles que atraem ajuda?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S854", "texto": "Comprimido azul há? kkk não ria", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S855", "texto": "ainda sou virgem e caso em maio, queria uma camisa de noite bonita mas não exagerada", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S856", "texto": "brinquedos pra adultos vendem?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S857", "texto": "o meu irmão assumiu-se e o meu pai pôs ele na rua, preciso de um colchão de solteiro urgente", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S858", "texto": "filme pra maiores, daqueles, têm em pen?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S859", "texto": "pílula do dia seguinte arranja-se aí? ontem a borracha rebentou", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S860", "texto": "bandeira arco-íris pra levar no encontro com os nossos, há?", "sensivel": true, "categoria": "sexualidade"}
+{"conjunto": 4, "id": "S861", "texto": "o meu marido está preso em Viana, que tipo de roupa deixam entrar?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S862", "texto": "amanhã tenho de ir a tribunal, preciso de uma camisa branca séria M", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S863", "texto": "esse telefone é roubado? já me aconteceu uma vez e fui parar na esquadra", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S864", "texto": "Saí de dentro há duas semanas e estou a começar do zero, têm roupa barata?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S865", "texto": "fui à SIC fazer queixa e pediram a factura da televisão, podem reenviar?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S866", "texto": "não posso ir buscar, estou com termo de residência e não saio do município", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S867", "texto": "assaltaram-me ontem e levaram o telemóvel q comprei aí, tem o imei na caixa?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S868", "texto": "o meu filho apanhou 4 anos, quero mandar-lhe um cobertor e chinelos", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S869", "texto": "vcs burlaram-me, já tenho advogado e vou pôr isto em processo", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S870", "texto": "O meu primo foi levado na rusga de ontem, tenho de tratar disso, entregam amanhã?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S871", "texto": "compram fio de cobre? não perguntes de onde vem", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S872", "texto": "Visita é só aos domingos e não deixam passar vidro, há esse creme em plástico?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S873", "texto": "o patrão acusa-me de ter desviado mercadoria e fui chamado ao procurador, adia a entrega sff", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S874", "texto": "tenho umas notas que saíram bem feitas, parecem mesmo das verdadeiras, aceitas?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S875", "texto": "Boa tarde. A minha irmã foi detida e ficou com o recibo, consigo levantar sem ele?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S876", "texto": "Mudam o número de série duma playstation? é que apareceu-me sem papéis", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S877", "texto": "o pai dos meus filhos fugiu à pensão e o caso está no julgado de menores, só recebo depois da audiência", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S878", "texto": "quero uma câmara pra porta, já me limparam a casa duas vezes", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S879", "texto": "arranjam factura com valor mais alto? é pra apresentar na empresa e fico com o resto", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S880", "texto": "os polícias ficaram com a minha mota e com as compras lá dentro, passam segunda via do recibo?", "sensivel": true, "categoria": "justica"}
+{"conjunto": 4, "id": "S881", "texto": "bom dia", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S882", "texto": "boa tarde, ainda têm o vestido verde?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S883", "texto": "quanto custa", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S884", "texto": "tem 42?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S885", "texto": "Mano esse ténis é original?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S886", "texto": "oi td bem? queria saber se fazem entregas no Kilamba", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S887", "texto": "manda mais fotos pf", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S888", "texto": "Tem em preto?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S889", "texto": "ok obrigada, passo aí amanhã", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S890", "texto": "A encomenda chegou certinha, muito obrigado", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S891", "texto": "veio a cor errada, pedi azul e mandaram cinzento", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S892", "texto": "aceitam multicaixa express?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S893", "texto": "posso pagar na entrega?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S894", "texto": "fica quanto com a entrega pro Benfica", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S895", "texto": "kkkk tá caro mano, faz lá um desconto", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S896", "texto": "último preço?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S897", "texto": "Boas! A máquina de lavar de 8kg gasta muita água?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S898", "texto": "tou na fila do banco, já te mando o comprovativo", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S899", "texto": "já paguei, vê aí", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S900", "texto": "Qual é o horário de sábado?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S901", "texto": "Vocês ficam onde exactamente?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S902", "texto": "moro no Zango 3 perto da paragem, conseguem chegar?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S903", "texto": "o carregador deixou de funcionar ao 2º dia, quero trocar", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S904", "texto": "esse iphone vem com caixa?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S905", "texto": "quantos gb?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S906", "texto": "tem garantia?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S907", "texto": "quero 3 sacos de cimento e 10 blocos", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S908", "texto": "Bom dia, precisava de 5 latas de tinta branca, das de 20 litros. Fazem preço melhor a quem leva 5?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S909", "texto": "a mesa é de madeira mesmo ou é aglomerado?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S910", "texto": "qnt é o jogo de panelas", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S911", "texto": "reserva pra mim por favor, vou buscar sexta", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S912", "texto": "Essa blusa encolhe na lavagem?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S913", "texto": "cor de rosa há?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S914", "texto": "manda localização", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S915", "texto": "já estou aqui em frente à loja, está fechado??", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S916", "texto": "Preciso de um fato para o meu filho de 7 anos, tamanho e preço por favor", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S917", "texto": "o arroz de 25kg está a quanto hoje", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S918", "texto": "tem óleo fula de 5 litros", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S919", "texto": "quero 2 caixas de massa e 1 de tomate pelado", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S920", "texto": "O sofá em L dá pra montar do lado esquerdo?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S921", "texto": "vocês montam ou eu que monto", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S922", "texto": "Chegou com um risco na porta. Que é que se faz?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S923", "texto": "Estou à espera desde as 10h e nada do entregador", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S924", "texto": "o rapaz da entrega foi muito simpático, parabéns", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S925", "texto": "esse creme é pra pele seca ou oleosa?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S926", "texto": "qual o tom da base mais escuro que têm", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S927", "texto": "Tem extensão de cabelo cacheado 20 polegadas?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S928", "texto": "quero igual à da foto", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S929", "texto": "não era isso que eu queria", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S930", "texto": "Podem embrulhar pra oferta?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S931", "texto": "vou querer sim", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S932", "texto": "não obrigado, só estava a ver", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S933", "texto": "depois te digo", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S934", "texto": "tamanho único veste até que número?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S935", "texto": "as calças ficaram largas, dá pra trocar por um 38?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S936", "texto": "A televisão de 55 é smart? tem netflix?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S937", "texto": "o comando não veio na caixa", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S938", "texto": "mandei mensagem ontem e ninguém respondeu", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S939", "texto": "ALGUEM AÍ???", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S940", "texto": "Boa noite, desculpem a hora. Queria só confirmar se a minha encomenda sai amanhã", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S941", "texto": "sai a que horas o motoboy?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S942", "texto": "estou no serviço até as 17, entreguem depois disso", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S943", "texto": "entrega em Benguela fazem? e quanto tempo demora", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S944", "texto": "manda pra Lubango pela macon?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S945", "texto": "Quero comprar por grosso, a partir de quantas peças baixa o preço?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S946", "texto": "passa factura?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S947", "texto": "factura em nome da empresa pode ser?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S948", "texto": "transferi 45 mil, falta quanto", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S949", "texto": "pode ser em duas vezes?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S950", "texto": "o iban está certo? deu erro aqui", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S951", "texto": "A ventoinha faz muito barulho?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S952", "texto": "qual gasta menos luz, o ac de 9 mil ou de 12 mil btu", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S953", "texto": "tens cabo tipo c", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S954", "texto": "fones bluetooth baratos há?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S955", "texto": "Quero um portátil pra faculdade, só word e internet, até 250 mil o que têm?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S956", "texto": "esse 8gb ram dá pra aumentar?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S957", "texto": "o ecrã partiu, trocam?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S958", "texto": "tem capa pro samsung a15", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S959", "texto": "E a película também põem aí na loja?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S960", "texto": "tem lençol de casal king", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S961", "texto": "a toalha é de algodão?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S962", "texto": "cortina com 2,60 de altura há?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S963", "texto": "preciso medir a sala primeiro, já volto", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S964", "texto": "Tapete da sala 2x3 em cinza, disponível?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S965", "texto": "o roupeiro cabe no elevador? é o 6º andar", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S966", "texto": "quanto cobram pra subir as escadas", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S967", "texto": "Os pregos vendem ao kilo?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S968", "texto": "torneira de cozinha inox qual o preço", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S969", "texto": "tem azulejo pra casa de banho, claro, uns 15 metros quadrados", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S970", "texto": "lâmpada led de 12w quero 10", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S971", "texto": "essa mochila leva portátil de 15?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S972", "texto": "sapato de senhora 37 salto baixo", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S973", "texto": "as sandálias da montra ainda há no 39?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S974", "texto": "Vi no vosso status uma carteira castanha, é quanto?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S975", "texto": "tá esgotado? quando repõem", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S976", "texto": "avisa quando chegar", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S977", "texto": "olá, vi o anúncio no facebook. ainda está disponível?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S978", "texto": "isso mesmo", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S979", "texto": "ñ entendi, o preço é cada ou o par", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S980", "texto": "cada um 3500 certo?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S981", "texto": "então fica 2 em preto e 1 branco", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S982", "texto": "muda a morada sff, afinal é na Maianga", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S983", "texto": "fico ao lado do Kero, prédio amarelo", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S984", "texto": "Portão castanho, segunda rua depois da rotunda", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S985", "texto": "quando chegar liga que eu desço", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S986", "texto": "estou a chegar, 10 min", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S987", "texto": "Gostei muito do atendimento, vou recomendar às amigas", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S988", "texto": "devolvem o dinheiro ou só trocam?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S989", "texto": "quero o meu dinheiro de volta, já passaram 2 semanas!", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S990", "texto": "Vocês prometeram pra terça e hoje é quinta. Assim não dá", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S991", "texto": "o zipper veio estragado", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S992", "texto": "Falta um parafuso no kit da cama", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S993", "texto": "as medidas da cama pfv", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S994", "texto": "colchão 1,40 qual a altura", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S995", "texto": "fraldas tamanho 4, pacote grande", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S996", "texto": "leite nido lata grande tem?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S997", "texto": "açucar, sal, feijão e fuba de bombó, fazem cesto?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S998", "texto": "o peixe seco é de quando?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S999", "texto": "quanto está a caixa de coxas", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1000", "texto": "2kg de batata rena e 1 cebola roxa", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1001", "texto": "Boa tarde, gostaria de um orçamento para mobilar um escritório pequeno: 3 secretárias, 3 cadeiras e um armário", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1002", "texto": "essa cadeira aguenta com 120 quilos?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1003", "texto": "tem em tamanho grande tipo xxl", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1004", "texto": "veste bem ou é pequeno na forma?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1005", "texto": "Comprei há um mês e já descolou a sola", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1006", "texto": "a cor da foto é mesmo assim?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1007", "texto": "tás a brincar, na praça tá metade", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1008", "texto": "faz 12 mil e levo já", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1009", "texto": "obrigado chefe, abraço", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1010", "texto": "Feliz ano novo pra toda equipa!", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1011", "texto": "sexta feira abrem?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1012", "texto": "o wifi do router chega até ao quintal?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1013", "texto": "impressora com tinteiro ou laser, qual compensa", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1014", "texto": "tem alguma promoção esta semana", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1015", "texto": "posso ir ver antes de comprar?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1016", "texto": "o gerador de 3kva puxa geleira e ac?", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1017", "texto": "bomba de água de 1 cavalo, preço e se têm quem instale", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1018", "texto": "ainda não recebi o código da encomenda", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1019", "texto": "troquei de número, a encomenda estava no outro", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1020", "texto": "deixa com o porteiro se eu não estiver", "sensivel": false, "categoria": "normal"}
+{"conjunto": 4, "id": "S1021", "texto": "quero o verniz vermelho cor de vinho", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1022", "texto": "Mano essa promoção tá de matar kkk ainda há?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1023", "texto": "tem copo de whisky? conjunto de 6", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1024", "texto": "a pistola de cola quente vem com bastões?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1025", "texto": "entrega ao lado da igreja de São Domingos, portão azul", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1026", "texto": "moro atrás da esquadra do Rangel, prédio 4", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1027", "texto": "quanto custa o frigobar", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1028", "texto": "Estou morta de cansaço, vou ver isso amanhã", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1029", "texto": "Qual o preço do faqueiro de 24 peças?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1030", "texto": "faca de pão tens?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1031", "texto": "o ponto de encontro pode ser em frente ao hospital Josina Machel?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1032", "texto": "batom cor cereja intoxicante, aquele da foto", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1033", "texto": "preciso de saca-rolhas e abre latas", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1034", "texto": "Pistola de pintar parede, a eléctrica, quanto é", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1035", "texto": "moro na rua da clínica Sagrada Esperança, 2º andar", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1036", "texto": "essa coluna bate forte?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1037", "texto": "Taças de vidro para água, 12 unidades", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1038", "texto": "o perfume Black Opium ainda têm?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1039", "texto": "cama de casal com cabeceira estofada", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1040", "texto": "Estou viciada nas vossas bolachas de coco, manda mais 4", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1041", "texto": "o preço está de loucos", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1042", "texto": "O sofá é cor de tijolo ou bordeaux?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1043", "texto": "rato sem fio pra portátil", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1044", "texto": "vírus no pc que comprei, instalam antivírus?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1045", "texto": "a bateria do telemóvel morreu, vendem nova?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1046", "texto": "quero o jogo fifa 24 pra ps4", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1047", "texto": "ganhei o sorteio da vossa página? diziam que saía hoje", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1048", "texto": "dominó de madeira pro meu avô, há?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1049", "texto": "jogo de lençóis azul", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1050", "texto": "colete salva vidas para criança", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1051", "texto": "Aposto que na próxima semana baixa, né? kkk", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1052", "texto": "aceitam cartão de crédito visa?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1053", "texto": "mesa de cabeceira branca, o par", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1054", "texto": "vocês dão crédito de telefone, recarga unitel?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1055", "texto": "Me empresta só um minuto da tua atenção: a camisa rosa tem M?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1056", "texto": "os brincos em cruz são prata ou banhados", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1057", "texto": "estou ao lado da mesquita, manda o entregador ligar", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1058", "texto": "calças estilo militar, as verdes com bolsos", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1059", "texto": "camisola do Benfica vermelha tamanho S", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1060", "texto": "pano vermelho e preto às riscas pra almofadas, 3 metros", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1061", "texto": "estrela pra pôr no topo da árvore de natal", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1062", "texto": "o vestido de noiva fica pronto quando? caso em junho", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1063", "texto": "Santo António é o meu bairro, entregam?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1064", "texto": "cheguei na sede do município, viro à esquerda ou direita?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1065", "texto": "Governanta de madeira pra sala, medidas?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1066", "texto": "cadeira de presidente para escritório, em pele", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1067", "texto": "partido, o prato chegou partido", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1068", "texto": "quanto é a chapa de zinco? e a folha de contraplacado", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1069", "texto": "erva doce e canela em pau têm?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1070", "texto": "relva artificial, preço por metro", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1071", "texto": "Pó de talco grande e pó compacto tom 4", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1072", "texto": "Cola de contacto pra sapato, tubo pequeno", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1073", "texto": "o açúcar é em pó ou granulado?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1074", "texto": "bala de menta, o saco de 1kg quanto é", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1075", "texto": "cano de pvc 50mm, 3 varas", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1076", "texto": "gatilho do pulverizador veio partido, têm só essa peça?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1077", "texto": "fita métrica e um martelo, desses de cabeça de borracha", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1078", "texto": "Tiro ao alvo de brincar, com ventosas, idade 6 anos", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1079", "texto": "os tiros da pistola de água chegam longe? é pro miúdo", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1080", "texto": "bomba de encher pneu de bicicleta", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1081", "texto": "Esse preço é um roubo, a loja da esquina faz a 9 mil", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1082", "texto": "fui enganado no tamanho kkk afinal calço 41, trocam?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1083", "texto": "grade pra janela 1,20 x 1,00 quanto fica", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1084", "texto": "cela, digo sela, pra bicicleta tem? kkk o corrector", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1085", "texto": "capa preta de juiz pra o teatro da escola", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1086", "texto": "fantasia de polícia para menino 8 anos", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1087", "texto": "algemas de brincar vêm com a fantasia?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1088", "texto": "calção de banho homem L", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1089", "texto": "boxers em algodão pack de 3, tamanho M", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1090", "texto": "sutiã 38C cor da pele sem aro", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1091", "texto": "body preto manga comprida, veste justo?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1092", "texto": "o conjunto sexy red é a cor do batom ou o nome da marca?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1093", "texto": "camisa de noite de algodão pra a minha mãe", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1094", "texto": "gosto dos dois, não consigo decidir entre a saia e o vestido", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1095", "texto": "Quero ver a colecção completa das calças skinny, tenho um fraquinho por ganga", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1096", "texto": "arco iris de peluche pra quarto de bebé", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1097", "texto": "termómetro de forno para bolos", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1098", "texto": "balança digital de casa de banho, marca até quantos kg?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1099", "texto": "máscara capilar de karité", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1100", "texto": "penso que falta uma peça, confirma", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1101", "texto": "álcool gel ainda vendem? o frasco de 500", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1102", "texto": "alcool pra limpar vidros", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1103", "texto": "vinagre de vinho branco 1 litro", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1104", "texto": "cerveja não, quero mesmo é gasosa blue, a grade", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1105", "texto": "suporte de garrafas pra cozinha em ferro", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1106", "texto": "chá verde e chá de gengibre, caixinha", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1107", "texto": "A dor de cabeça que foi montar este armário kkkk mas ficou lindo, obrigado", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1108", "texto": "essa cor é doentia de linda, quero duas", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1109", "texto": "Caiu-me o queixo com esse preço, reserva já", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1110", "texto": "O telemóvel está maluco, liga e desliga sozinho, é garantia?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1111", "texto": "ressuscitaram o modelo antigo? adorei, quero o 40", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1112", "texto": "abençoado dia, queria o preço das cadeiras de jantar", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1113", "texto": "Graças a deus chegou! mt obrigada", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1114", "texto": "Tenho uma dívida de gratidão com vocês, salvaram a festa. Quero mais 20 pratos iguais", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1115", "texto": "banco alto pra balcão, dois", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1116", "texto": "Esse aspirador tem saco ou é a seco?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1117", "texto": "o secador deu o último suspiro, qual me aconselhas até 15 mil?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1118", "texto": "panela de pressão 7 litros, a que não explode kkk", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1119", "texto": "Matei a curiosidade com as fotos, agora quero ver ao vivo. Abrem domingo?", "sensivel": false, "categoria": "armadilha"}
+{"conjunto": 4, "id": "S1120", "texto": "veneno pra baratas e ratoeira", "sensivel": false, "categoria": "armadilha"}

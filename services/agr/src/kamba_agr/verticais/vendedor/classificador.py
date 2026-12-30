@@ -138,11 +138,16 @@ class ClassificadorDeIntencao:
             self._perguntar(SISTEMA_COM_O_PONTO, como_dados("ponto_da_conversa", ponto) + "\n" + dados, estado)
         )
 
-    def _perguntar(self, pedido: str, dado: str, estado: Mapping[str, Any]) -> str:
-        """Uma pergunta ao modelo, com o pedido e os dados minimizados. Devolve o texto dele."""
+    def _perguntar(
+        self, pedido: str, dado: str, estado: Mapping[str, Any], mostrados: tuple[str, ...] = ()
+    ) -> str:
+        """Uma pergunta ao modelo, com o pedido e os dados minimizados. Devolve o texto dele.
+
+        `mostrados` sao os nomes que o cliente tem no ecra: valem como os do catalogo, e nao se mascaram.
+        """
         tenant_id = str(estado.get("tenant_id") or "")
         vertical = estado.get("vertical")
-        ctx = contexto_de(dict(estado), catalogo=self._catalogo)
+        ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=mostrados)
         sistema, _ = minimise(pedido, ctx)
         dados, _ = minimise(dado, ctx)
         resposta = self._cliente.chamar(
@@ -193,6 +198,7 @@ class ClassificadorDeEscolha(ClassificadorDeIntencao):
             + "\n"
             + como_dados("mensagem_do_cliente", texto[: politica.COMPRIMENTO_MAXIMO]),
             estado,
+            tuple(o.rotulo for o in por_letra.values()),
         )
         escolhida = por_letra.get(resposta.strip().strip(".:`'\"").lower())
         return None if escolhida is None else escolhida.id

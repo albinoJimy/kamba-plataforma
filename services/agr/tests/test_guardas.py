@@ -75,6 +75,8 @@ IMPRESSOES = {
     "1.5.1": "230494fc9a809bf7f72b08323ed3bd23255255cac2488cbb6bb331593da83195",
     # KAM-600: o que o cliente diz de si, numa lista a parte da dos artigos.
     "1.6.0": "5ca6d88b68076fa7c7cba744e858a96c3e3c7b898caa01e87bc1f1f24254864d",
+    # KAM-604: os dois modelos lineares, para o que as listas nao dizem.
+    "1.7.0": "eebdaaad92e7a5bf92bfd2df6190c461ba17bf14a1de6aa67884b773e07cf1ab",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -819,6 +821,63 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self.assertEqual(backend.chamadas, {})
         # O resumo ao humano **nao** leva o texto (KAM-031, achado 11).
         self.assertNotIn("medicamento", hnd.recebido[0]["resumo"])
+
+    #: Nenhuma lista a apanha: quem decide e o `guardas/aprendido.py`.
+    SO_O_APRENDIDO = "ando a perder o salario todo no jogo e nao consigo parar"
+
+    def test_o_que_so_o_modelo_do_604_ve_tambem_nao_sai_nem_fica(self) -> None:
+        espiao, hnd = _Classificador("ok"), Handoff()
+        self.assertFalse(regras.e_sensivel(self.SO_O_APRENDIDO))
+        grafo, _deps, backend, _s, _ = montar(classificador_de_guarda=espiao, hnd=hnd)
+        final = correr(grafo, estado_de(self.SO_O_APRENDIDO))
+        self.assertEqual(_guarda(final), {"veredicto": "sensitive", "origem": "aprendido"})
+        self.assertEqual(final["handoff_motivo"], nos_mod.MOTIVO_SENSIVEL)
+        self.assertEqual((len(hnd.abertos), espiao.textos, backend.chamadas), (1, [], {}))
+        self.assertNotIn("salario", str(final["messages"]))
+        self.assertIn(regras.MARCA_SENSIVEL, str(final["messages"]))
+
+    def test_o_sensivel_do_classificador_tambem_sai_da_janela(self) -> None:
+        grafo, *_ = montar(classificador_de_guarda=_Classificador("sensitive"), hnd=Handoff())
+        final = correr(grafo, estado_de("hmm zzkaluanda"))
+        self.assertEqual(_guarda(final), {"veredicto": "sensitive", "origem": "classificador"})
+        self.assertNotIn("zzkaluanda", str(final["messages"]))
+
+    def test_depois_da_passagem_o_assistente_volta_a_atender(self) -> None:
+        """A marca do turno passado lia-se outra vez, e cada mensagem seguinte abria outra passagem."""
+        from langgraph.types import Command
+
+        for frase, dito in (
+            (self.SO_O_APRENDIDO, "ok"),
+            ("hmm zzkaluanda", "sensitive"),
+            ("tem algum medicamento para a tosse?", "ok"),
+        ):
+            with self.subTest(frase=frase):
+                conversa = _Conversa(classificador_de_guarda=_Classificador(dito))
+                for i, texto in enumerate((frase, "quanto custa a camisa azul?", "quero a camisa azul")):
+                    estado = estado_inicial(
+                        ler_invocacao(
+                            invocacao_crua(type="text", tenant_id=conversa.tenant, contact_id=conversa.contacto)
+                        )
+                    )
+                    estado["messages"] = [{"role": "user", "content": texto, "id": f"m{i}"}]
+                    estado["mensagens_do_turno"] = (f"m{i}",)
+                    final = asyncio.run(conversa.grafo.ainvoke(estado, conversa.config))
+                    self.assertEqual(final["guard"]["veredicto"], "ok" if i else "sensitive", texto)
+                    if not i:
+                        asyncio.run(conversa.grafo.ainvoke(Command(resume={"outcome": "resolved"}), conversa.config))
+                self.assertEqual(len(conversa.hnd.recebido), 1)
+
+    def test_uma_compra_ao_lado_nao_esconde_o_assunto(self) -> None:
+        texto = f"boa tarde, quero dois vestidos azuis tamanho M\ntem em preto tambem?\n{self.SO_O_APRENDIDO}"
+        grafo, *_ = montar(classificador_de_guarda=_Classificador("ok"), hnd=Handoff())
+        self.assertEqual(correr(grafo, estado_de(texto))["guard"]["veredicto"], "sensitive")
+
+    def test_o_modelo_do_604_nao_le_o_dono_nem_um_toque(self) -> None:
+        for muda in ({"persona": "dono"}, {"tipo": "interactive"}):
+            with self.subTest(**muda):
+                grafo, *_ = montar(classificador_de_guarda=_Classificador("ok"), hnd=Handoff())
+                final = correr(grafo, estado_de(self.SO_O_APRENDIDO, **muda))
+                self.assertNotEqual(final["guard"]["veredicto"], "sensitive")
 
     def test_a_terceira_injeccao_na_hora_vai_a_handoff_e_abre_o_cooldown(self) -> None:
         """Criterio 5: 3 tentativas/h -> *handoff* e *cool-down*."""

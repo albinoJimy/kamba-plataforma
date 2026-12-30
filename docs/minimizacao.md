@@ -253,6 +253,17 @@ As regras novas vivem no `privacidade/formas.py`, e cada uma pede um marcador qu
 por perto. A guarda de saída não as corre, porque o texto dela é o da loja. Os números dos três conjuntos e o que
 se estragou de caminho estão em [`evidencia/KAM-600.md`](evidencia/KAM-600.md).
 
+### 4.2 O que se aprende por cima das listas (KAM-604)
+
+Um conjunto novo desmentiu o de cima para pior nos assuntos sensíveis e igual nos dados pessoais: 108 em 171. Por
+isso o `guardas/aprendido.py` procura também nomes, com um modelo linear dentro do processo. **Passa a 148 em 171**,
+93 deles nomes em 111, e esconde por engano 12 trechos de negócio em 201, contra 7.
+
+Só lê o bloco `mensagem_do_cliente` do pedido. O catálogo e as instruções passam pelo mesmo detector, e neles uma
+palavra com maiúscula não é uma pessoa. O nome de um artigo do ecrã não se esconde; o do
+resto do catálogo ainda pode, porque o assistente não o entrega a quem classifica. Os números e o custo estão
+em [`evidencia/KAM-604.md`](evidencia/KAM-604.md).
+
 ---
 
 ## 5. O NIF, detectado por omissão desde o KAM-394
@@ -360,3 +371,4 @@ perguntadas:
 | 1.3 | Dezembro 2026 | **KAM-394.** §5: o NIF passa a ser detectado por omissão, nas duas formas conhecidas (INDÍCIO), e com ele o número do bilhete. **Proposta.** | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-395.** §3.5 nova: a morada e o destino da entrega saem da janela antes de o grafo a gravar. **Proposta.** | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | **KAM-600.** §4 remedido com o NIF de produção e dez tipos; §4.1 nova, com a taxa em frases que as regras nunca viram; §5 sem o padrão de ensaio; §1 com os limites que deixaram de o ser. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **KAM-604.** §4.2 nova: os nomes que um modelo pequeno apanha por cima das listas, e o que se paga por isso. **Proposta.** | Equipa KAMBÁ (redigido por agente) |

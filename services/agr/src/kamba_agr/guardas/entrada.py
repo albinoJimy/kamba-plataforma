@@ -105,3 +105,16 @@ def substituicao_na_janela(estado: Mapping[str, Any]) -> list[Any]:
         if seguro != conteudo:
             trocas.append(HumanMessage(content=seguro, id=identificador))
     return list(reversed(trocas))
+
+
+def sem_o_turno(estado: Mapping[str, Any]) -> list[Any]:
+    """As mensagens deste turno trocadas pela marca, quando quem decidiu nao foi uma lista (KAM-604)."""
+    ids: list[str] = []
+    for item in reversed(list(estado.get("messages") or ())):
+        papel = item.get("role") if isinstance(item, Mapping) else getattr(item, "type", None)
+        if papel in ("assistant", "ai"):
+            break
+        identificador = item.get("id") if isinstance(item, Mapping) else getattr(item, "id", None)
+        if papel in ("user", "human") and identificador:
+            ids.append(identificador)
+    return mascara_na_janela(reversed(ids), MARCA_SENSIVEL)

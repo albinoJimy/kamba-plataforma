@@ -331,8 +331,13 @@ def e_sensivel(texto: str, *, da_loja: bool = False) -> bool:
         return True
     if da_loja:
         return False
-    sem_lugares = _PONTO_DE_REFERENCIA.sub(" ", normal)
-    return any(p.search(sem_lugares) for p in _SENSIVEL_NA_CONVERSA)
+    limpo = sem_lugares(normal)
+    return any(p.search(limpo) for p in _SENSIVEL_NA_CONVERSA)
+
+
+def sem_lugares(normal: str) -> str:
+    """O texto normal sem os pontos de referencia: «junto a cadeia» nao fala de justica."""
+    return _PONTO_DE_REFERENCIA.sub(" ", normal)
 
 
 def desofuscar(normal: str) -> str:

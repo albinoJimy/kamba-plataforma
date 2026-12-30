@@ -503,6 +503,14 @@ class TestDesempatePeloModelo(unittest.TestCase):
         self.assertIn("resultados_modelo", conversa.contadas)
         self.assertIn("Camisa Azul", conversa.texto)
 
+    def test_o_nome_que_esta_no_ecra_nao_se_esconde_na_resposta(self) -> None:
+        """KAM-604: «o Vestido Luena» chegava como «o Vestido PESSOA_1», ao lado da opcao com o nome inteiro."""
+        modelo = Modelo("a")
+        estado = {"tenant_id": "t", "thread_id": "t:c", "turn_id": "1"}
+        opcoes = [Opcao("p:1", "Vestido Luena"), Opcao("p:2", "Vestido Kianda")]
+        ClassificadorDeEscolha(modelo).escolher("quero o Vestido Luena", opcoes, estado)
+        self.assertNotIn("PESSOA_1", str(modelo.pedidos))
+
     def test_o_que_nao_foi_oferecido_recusa_se(self) -> None:
         for inventado in ("z", "opt:camisa-preta", "d", "confirm:c1", "nenhum", ""):
             with self.subTest(inventado):

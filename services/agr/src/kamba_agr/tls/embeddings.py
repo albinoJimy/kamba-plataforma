@@ -43,6 +43,7 @@ from kamba_core.idx.embeddings import (
     Vectores,
 )
 
+from ..guardas.aprendido import parece_sensivel
 from ..guardas.regras import e_sensivel, tem_dados_de_cartao
 from ..llm.cliente import ClienteDeLlm, ContextoDeChamada
 from ..privacidade.detector import detectar
@@ -66,11 +67,11 @@ class IdentificadorNoTexto(ValueError):
 def sensivel(texto: str) -> bool:
     """`True` se o texto **nao** pode ir ao fornecedor (criterio 4).
 
-    Assunto sensivel pelas regras do `guard_in` (KAM-033), dados de cartao, ou
+    Assunto sensivel pelas regras do `guard_in` (KAM-033) ou pelo modelo do KAM-604, dados de cartao, ou
     qualquer achado do detector de PII (KAM-112). Um detector que levanta e
     tratado como sensivel pelo nucleo, que chama isto dentro de um `try`.
     """
-    return e_sensivel(texto) or tem_dados_de_cartao(texto) or bool(detectar(texto))
+    return e_sensivel(texto) or parece_sensivel(texto) or tem_dados_de_cartao(texto) or bool(detectar(texto))
 
 
 class FornecedorDoGateway:

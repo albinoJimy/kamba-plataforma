@@ -459,6 +459,10 @@ def palavras_de(do_catalogo: frozenset[str]) -> frozenset[str]:
     )
 
 
+#: O bloco que o `guardas/prompt.py` abre para o que o cliente escreveu. O texto dele nao o consegue fechar.
+_DO_CLIENTE: Final = re.compile(r'<dados origem="mensagem_do_cliente">\n(.*?)\n</dados>', re.DOTALL)
+
+
 def detectar(
     texto: str,
     *,
@@ -539,5 +543,18 @@ def detectar(
                 achados.append(Achado(inicio, fim, PESSOA, texto[inicio:fim]))
     _locais(dobrado, texto, achados, reclamados)
     _pessoas(dobrado, texto, achados, reclamados, do_catalogo)
+    if formas:
+        # KAM-604: so na mensagem do cliente. O pedido ao modelo e o catalogo passam por aqui tambem,
+        # e neles uma palavra com maiuscula nao e uma pessoa.
+        from ..guardas.aprendido import nomes_de_pessoa
+
+        protegidas = do_catalogo | palavras_de(do_catalogo)
+        for bloco in _DO_CLIENTE.finditer(texto):
+            for inicio, fim in nomes_de_pessoa(bloco[1]):
+                inicio, fim = inicio + bloco.start(1), fim + bloco.start(1)
+                if not protegidas.isdisjoint(dobrado[inicio:fim].split()):
+                    continue
+                if _aceitar(achados, reclamados, inicio, fim):
+                    achados.append(Achado(inicio, fim, PESSOA, texto[inicio:fim]))
 
     return tuple(sorted(achados, key=lambda a: (a.inicio, a.fim)))
