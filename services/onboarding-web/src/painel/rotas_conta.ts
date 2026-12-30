@@ -191,6 +191,9 @@ function telefoneOuNada(escrito: unknown, t: OpcoesDaTroca): Telefone | null {
   }
 }
 
+/** Quantas vezes por hora uma loja pede as provas do encerramento. *Proposta*. */
+export const LIMITE_DAS_PROVAS_POR_LOJA = 5;
+
 export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
   // ------------------------------------------------- a troca de telefone (KAM-211)
 
@@ -446,6 +449,12 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
       return json({ erro: "invalido" }, 403);
     }
     const tenantId = sessao.s.tenantId;
+    // Cada pedido manda um email e um SMS (KAM-098). O SMS tem o tecto dele; o email só tem este.
+    if ((await r.contadores.anotar(`painel:encerramento_provas:${tenantId}`, relogio(), JANELA_DO_LIMITE_MS)) > LIMITE_DAS_PROVAS_POR_LOJA) {
+      falhou("encerramento_provas", "limite");
+      return json({ erro: "limite" }, 429, sessao.renovar);
+    }
+    let enviado: boolean;
     try {
       const telefone = await r.telefoneDoCaso(sessao.s.dono);
       if (telefone === null) throw new Error("caso sem telefone");
@@ -453,6 +462,7 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
         await e.entregarLigacao(tenantId, await provas.emitirLigacao(tenantId));
         return provas.emitirOtp(tenantId, telefone);
       });
+      enviado = envio.enviado;
       if (!envio.enviado) log?.info({ outcome: "painel_encerramento_codigo_nao_enviado", error_code: envio.recusa });
     } catch (erro) {
       // Só o nome: uma porta sem adaptador é o caso de hoje, e não é do dono.
@@ -461,7 +471,7 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
       return json({ erro: "indisponivel" }, 503, sessao.renovar);
     }
     log?.info({ outcome: "painel_encerramento_provas" });
-    return json({ pedidas: true }, 200, sessao.renovar);
+    return json({ pedidas: true, sms: enviado }, 200, sessao.renovar);
   });
 
   /**

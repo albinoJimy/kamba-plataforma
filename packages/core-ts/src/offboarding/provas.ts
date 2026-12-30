@@ -31,10 +31,9 @@
  * - **Não lê o telefone nem o e-mail do dono.** Recebe o `Telefone` já aberto, e
  *   devolve o *token* da ligação a quem o manda: só o processo do dono tem as
  *   KEK do caso e do contacto (`ops/secrets-inventory.yaml`).
- * - **Não manda o e-mail.** Não há fornecedor de e-mail escolhido (KAM-115,
- *   `KAMBA_AVISO_EMAIL_PROVIDER=pendente`), e o SMS também não sai em `prod`
- *   enquanto o agregador do KAM-116 estiver `pendente`. As duas escolhas são do
- *   fundador.
+ * - **Não manda o e-mail.** Manda-o o `onboarding-web`, pela caixa do código de entrada (KAM-580), só com a
+ *   `KAMBA_SAIDA_DA_LOJA` ligada (KAM-098). Essa caixa recusa em `prod`, e o SMS também não sai lá enquanto o
+ *   agregador do KAM-116 estiver `pendente`. As duas escolhas são do fundador.
  * - **Nada do dono no resultado:** o `abrirPedido` grava só `confirmacoes`.
  *
  * ## Quem confere, e quem abre (KAM-332, critério 1)
@@ -304,14 +303,18 @@ export const SQL_PROVA_CONSUMIDA = `
  * continua a ser a credencial do lote; fechá-lo na base pede que as provas não as
  * emita o `kamba_app`, e é decisão do fundador.
  *
- * shortcut: dentro da janela, um pedido cancelado reabre-se com as mesmas
- * provas; revê-se quando o cancelamento pelo titular tiver rota.
+ * **Um pedido cancelado não se reabre com as provas que já serviram** (KAM-098): quem abre dá em
+ * `depoisDe` o instante do cancelamento, e só contam as provas acertadas a partir dele.
  */
-export function provasConferidasNaBase(bd: ClienteSql, relogio: () => Date = () => new Date()): ProvasDoTitular {
+export function provasConferidasNaBase(
+  bd: ClienteSql,
+  relogio: () => Date = () => new Date(),
+  depoisDe: Date | null = null,
+): ProvasDoTitular {
   const consumida = async (tenantId: string, prova: Prova, valor: string): Promise<boolean> => {
     if (valor !== CONFERIDA_NO_PAINEL || !UUID.test(tenantId)) return false;
     const agora = relogio();
-    const desde = new Date(agora.getTime() - JANELA_DA_CONFIRMACAO_MIN * 60_000);
+    const desde = new Date(Math.max(agora.getTime() - JANELA_DA_CONFIRMACAO_MIN * 60_000, depoisDe?.getTime() ?? 0));
     // Um minuto de folga para cima: o `usado_at` do OTP é o relógio da base.
     const ate = new Date(agora.getTime() + 60_000);
     return (await noTenant(bd, tenantId, SQL_PROVA_CONSUMIDA, [tenantId, prova, desde, ate])).length === 1;

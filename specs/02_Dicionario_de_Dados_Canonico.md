@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.350 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.351 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7647,6 +7647,22 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Página do dono | `GET /painel/mensalidade` | — | *proposta*. Como `kamba_app`. O que o dono lá escreve está no §3.220 |
 | Métricas | `dunning_step_total{passo}`, `mensalidade_paragens_adiadas`, `mensalidade_parada_age_seconds`, `mensalidade_lojas_sem_preco`, `mensalidade_aviso_por_entregar_age_seconds`, `mensalidade_paragens_do_dia` | `tenants_suspended_by_dunning_total` | *proposta*. Servidas pelo `onboarding-lote`, só com a mensalidade ligada; as regras estão no `kamba-mensalidade.yml` |
 
+### 3.218 O dono encerra a loja pelo painel (KAM-098)
+
+*Emenda 1.351, **proposta**.* Sem DDL. As fases são as do §3.77. Prova em `../docs/evidencia/KAM-098.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da página | `KAMBA_SAIDA_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`; **desligado por omissão**. Pede a `KAMBA_CODIGO_POR_EMAIL` |
+| Rotas da saída no painel | `GET /painel/encerramento`, `POST /painel/encerramento/cancelar`, `POST /painel/encerramento/gerar`, `POST /painel/encerramento/codigo`, `POST /painel/encerramento/dados`, `GET /painel/encerramento/certificado`, `POST /painel/encerramento/certificado` | — | *proposta*. O tenant é o da sessão. Os dados pedem também um código por SMS |
+| Operações da saída no lote | `OPERACOES_DA_SAIDA` = `estado`, `cancelar`, `gerar`, `pacote`, `certificado`, `entregue`, debaixo de `/interno/encerramento/` | — | *proposta*. Com a credencial `onboarding_lote_token`, como as outras |
+| O certificado por email | `POST /interno/certificado-da-saida`, no `onboarding-web` | — | *proposta*. O lote pede, porque é ele que corre de tempos a tempos; o `onboarding-web` manda, porque é ele que tem a caixa de correio |
+| O certificado guardado | `resultado.documento`, na fase `certificado` | a entrega à mão com `entrega_sem_adaptador` | *proposta*. O documento assinado, sem dados de pessoas. Não muda depois de escrito |
+| A entrega do certificado | `resultado.entrega` = {`canal` ∈ {`email`, `painel`}, `at`} | — | *proposta*. Com ela, a volta seguinte apaga o contacto do dono e conclui a fase |
+| O que sai só com a entrega | `TABELAS_DO_TITULAR` = `owner_contacts`, `owner_phone_changes`; `fecharOPainelSeTrocou` | a `owner_phone_changes` na purga (KAM-233) | *proposta*. Dizem por onde se fala ao dono e quem ele é hoje. Numa loja que mudou de dono, o painel fecha-se com a entrega |
+| O texto das conversas no pacote | a colecção `mensagens`; `VERSAO_DO_MANIFESTO` = `1.17.0` | «o texto é do KAM-210» (§3.77) | *proposta*. O que o assistente leu e respondeu, até 90 dias. O que se falou com um colega fica no Chatwoot |
+| As classes que ficam no certificado | `FUNDAMENTO_DAS_CLASSES`; `VERSAO_DO_CERTIFICADO` = `1.3.0` | — | *proposta*. Cada classe da política de retenção está na lista do que ficou, ou diz-se por que outro caminho sai |
+
 ### 3.219 A fotografia do produto ao cliente (KAM-362)
 
 *Emenda 1.349, **proposta**.* Revisão `0210`. Um artigo que se mostra sozinho leva a fotografia que o dono publicou. Tudo desligado
@@ -8063,3 +8079,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.348 | Dezembro 2026 | **Emenda (*proposta*), KAM-604: o que se aprendeu a reconhecer, por cima das listas.** §3.222 nova, e o `state.guard.origem` ganha `aprendido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.349 | Dezembro 2026 | **Emenda (*proposta*), KAM-362: a fotografia do produto ao cliente.** §3.219 nova: a `offer_terms.foto_ref`, a classe `produto`, a `media_ref` da `v_oferta_viva` (contrato 1.3.0) e a `KAMBA_FOTO_DO_PRODUTO`, na revisão `0210`; o campo `state.fotos_vistas` (grafo do Vendedor 1.31.0). Os §3.30, §3.40 e §3.80 mudam com ela. | Equipa KAMBÁ (redigido por agente) |
 | 1.350 | Dezembro 2026 | **Emenda (*proposta*), KAM-605: a loja parada e o «já transferi».** §3.220 nova, com a revisão `0211`: o dono declara a transferência com a referência, com tecto, e a KAMBÁ responde. O §3.217 perde a lista dos dois botões. | Equipa KAMBÁ (redigido por agente) |
+| 1.351 | Dezembro 2026 | **Emenda (*proposta*), KAM-098: o dono encerra a loja pelo painel.** §3.218 nova: o interruptor, as rotas, o certificado guardado e a entrega dele. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

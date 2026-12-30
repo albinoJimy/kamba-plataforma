@@ -124,6 +124,13 @@ export const ROTAS_DO_PAINEL = [
   "email_pedir",
   "email_confirmar",
   "email_retirar",
+  // KAM-098: a página do encerramento, e o que o dono lá pede depois.
+  "saida",
+  "saida_cancelar",
+  "saida_gerar",
+  "saida_codigo",
+  "saida_dados",
+  "saida_certificado",
   // KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
   "comprovativo",
   "conta_bancaria",

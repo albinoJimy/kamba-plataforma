@@ -43,22 +43,30 @@ import type {
   MotivoDeFalha,
 } from "@kamba/core-ts/guia";
 
-import type { RespostaDoPedido } from "@kamba/core-ts/offboarding";
+import type { Certificado, RespostaDoPedido, VistaDaSaida } from "@kamba/core-ts/offboarding";
 
 import { CABECALHO_DO_LOTE, CAMINHO_DA_COPIA_INTERNA, CAMINHO_DO_COMPROVATIVO, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
 import { type LerComprovativo, TIPOS_DO_COMPROVATIVO } from "./lote/comprovativo.ts";
 import type { CopiaDosDados, LerCopia } from "./copia/contrato.ts";
 import { EstadoDoEncerramentoError } from "./painel/rotas.ts";
+import { PREFIXO_DA_SAIDA, SaidaRecusadaError, TECTO_DO_PACOTE_MS, type OperacaoDaSaida, type Saida } from "./saida/contrato.ts";
 
 /** O tecto de cada pedido ao lote, em ms. ***Proposta***: uma operação é uma transacção curta. */
 export const TECTO_DO_LOTE_MS = 5_000;
 
+export { TECTO_DO_PACOTE_MS };
+
+/** O tecto de um cancelamento, que chama a Meta uma vez por número. ***Proposta***. */
+export const TECTO_DO_CANCELAR_MS = 30_000;
+
+type OperacaoDoLote = OperacaoDoGuia | "encerramento" | "comprovativo" | "copia" | "saida";
+
 /** O lote não respondeu, ou respondeu fora do contrato. Ver a nota do módulo. */
 export class LoteIndisponivelError extends Error {
   override readonly name = "LoteIndisponivelError";
-  readonly operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia";
+  readonly operacao: OperacaoDoLote;
 
-  constructor(operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia", motivo: string) {
+  constructor(operacao: OperacaoDoLote, motivo: string) {
     super(`o lote nao respondeu a ${operacao}: ${motivo}`);
     this.operacao = operacao;
   }
@@ -136,13 +144,44 @@ export class ClienteDoLote {
     }
   };
 
-  async #pedir(operacao: OperacaoDoGuia | "encerramento" | "comprovativo" | "copia", caminho: string, corpo: Record<string, unknown>): Promise<Response> {
+  /** O que o dono vê e pede depois de encerrar (KAM-098). */
+  readonly saida: Saida = {
+    estado: async (tenantId) => vistaDoJson((await this.#daSaida("estado", { tenant_id: tenantId }))["saida"]),
+    cancelar: async (tenantId) => {
+      await this.#daSaida("cancelar", { tenant_id: tenantId }, TECTO_DO_CANCELAR_MS);
+    },
+    gerar: async (tenantId) => {
+      await this.#daSaida("gerar", { tenant_id: tenantId });
+    },
+    pacote: async (tenantId) => {
+      const r = await this.#pedir("saida", `${PREFIXO_DA_SAIDA}/pacote`, { tenant_id: tenantId }, TECTO_DO_PACOTE_MS);
+      if (r.status === 404) return null;
+      if (r.status !== 200 || r.body === null) throw new LoteIndisponivelError("saida", `http_${r.status}`);
+      return r.body as ReadableStream<Uint8Array>;
+    },
+    certificado: async (tenantId) => {
+      const c = (await this.#daSaida("certificado", { tenant_id: tenantId }))["certificado"];
+      return typeof c === "object" && c !== null ? (c as Certificado) : null;
+    },
+    entregue: async (tenantId, canal) => {
+      await this.#daSaida("entregue", { tenant_id: tenantId, canal });
+    },
+  };
+
+  async #daSaida(operacao: OperacaoDaSaida, corpo: Record<string, unknown>, tectoMs?: number): Promise<Record<string, unknown>> {
+    const { estado, json } = await this.#post("saida", `${PREFIXO_DA_SAIDA}/${operacao}`, corpo, tectoMs);
+    if (estado === 409) throw new SaidaRecusadaError(`o lote recusou ${operacao}`);
+    if (estado !== 200) throw new LoteIndisponivelError("saida", `http_${estado}`);
+    return json;
+  }
+
+  async #pedir(operacao: OperacaoDoLote, caminho: string, corpo: Record<string, unknown>, tectoMs = TECTO_DO_LOTE_MS): Promise<Response> {
     try {
       return await this.#buscar(`${this.#o.base}${caminho}`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: await this.#o.credencial() },
         body: JSON.stringify(corpo),
-        signal: AbortSignal.timeout(TECTO_DO_LOTE_MS),
+        signal: AbortSignal.timeout(tectoMs),
       });
     } catch (erro) {
       throw new LoteIndisponivelError(operacao, erro instanceof Error ? erro.name : "desconhecido");
@@ -150,11 +189,12 @@ export class ClienteDoLote {
   }
 
   async #post(
-    operacao: OperacaoDoGuia | "encerramento",
+    operacao: OperacaoDoGuia | "encerramento" | "saida",
     caminho: string,
     corpo: Record<string, unknown>,
+    tectoMs?: number,
   ): Promise<{ readonly estado: number; readonly json: Record<string, unknown> }> {
-    const resposta = await this.#pedir(operacao, caminho, corpo);
+    const resposta = await this.#pedir(operacao, caminho, corpo, tectoMs);
     let lido: unknown = null;
     try {
       lido = await resposta.json();
@@ -166,7 +206,23 @@ export class ClienteDoLote {
   }
 }
 
-function data(valor: unknown, operacao: OperacaoDoGuia): Date {
+/** O estado que o lote devolveu em JSON, com as datas de volta. Uma data ilegível é o lote fora do contrato. */
+export function vistaDoJson(bruto: unknown): VistaDaSaida | null {
+  if (bruto === null) return null;
+  if (typeof bruto !== "object" || !Array.isArray((bruto as { fases?: unknown }).fases)) throw new LoteIndisponivelError("saida", "estado");
+  const v = bruto as VistaDaSaida;
+  const ou = (d: unknown): Date | null => (d === null ? null : data(d, "saida"));
+  return {
+    ...v,
+    d0: data(v.d0, "saida"),
+    canceladoAt: ou(v.canceladoAt),
+    cancelavelAte: ou(v.cancelavelAte),
+    fases: v.fases.map((f) => ({ ...f, prazoAt: data(f.prazoAt, "saida") })),
+    dados: { ...v.dados, geradoAt: ou(v.dados.geradoAt) },
+  };
+}
+
+function data(valor: unknown, operacao: OperacaoDoLote): Date {
   const d = typeof valor === "string" ? new Date(valor) : null;
   if (d === null || Number.isNaN(d.getTime())) throw new LoteIndisponivelError(operacao, "data");
   return d;

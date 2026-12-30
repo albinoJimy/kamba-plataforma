@@ -176,7 +176,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     # operacionais. O pedido de orcamento aponta para a conversa, e sai antes
     # dela; o conteudo aponta para o calendario, e sai com ele.
     Caminho("platform.owner_actions"),
-    Caminho("platform.owner_phone_changes"),
+    # KAM-098: a `owner_phone_changes` nao esta aqui. Diz quem e o dono de hoje, e sem ela o certificado e a entrada
+    # no painel voltavam ao dono anterior: sai com a entrega (`certificado.TABELAS_DO_TITULAR`).
     # KAM-556: os pedidos do dono sem o telemovel. Quem confirmou o que fica no `audit_log`.
     Caminho("platform.owner_recovery"),
     Caminho("platform.quote_requests"),
@@ -596,20 +597,24 @@ def purgar(
 
 def _purgar(abrir_batch, tenant_id, agora, apagar_contactos, holds_externos,
             armazenamento=None) -> dict[str, Any]:
-    def antes(cursor: Any) -> tuple[dict[str, Any] | None, list[str]]:
+    def antes(cursor: Any) -> tuple[dict[str, Any] | None, list[str], bool]:
         fases = ler_fases(cursor, tenant_id)
         exigir_pedido_vivo(fases, "purga")
         exigir_concluida(fases, "revogacao", "purga")
         purga = fases["purga"]
         if purga.estado == "concluida":
-            return {"ja": dict(purga.resultado)}, []
+            return {"ja": dict(purga.resultado)}, [], True
         if agora < purga.prazo_at:
             raise FaseForaDeOrdem("a fase purga nao pode correr: antes do D30")
         anteriores = list(purga.resultado.get("execucoes", []))
         marcar(cursor, tenant_id, "purga", "em_curso", dict(purga.resultado))
-        return None, anteriores
+        # KAM-098: uma geracao pedida que nao chegou a sair ja nao sai. A anterior serviu ate aqui.
+        exportacao = fases.get("exportacao")
+        if exportacao is not None and exportacao.estado == "pendente":
+            marcar(cursor, tenant_id, "exportacao", "concluida", dict(exportacao.resultado))
+        return None, anteriores, bool(purga.resultado.get("apagou") or purga.resultado.get("apagadas"))
 
-    feito, anteriores = _em_batch(abrir_batch, "offboarding_purga", antes)
+    feito, anteriores, apagou = _em_batch(abrir_batch, "offboarding_purga", antes)
     if feito is not None:
         return feito["ja"]
 
@@ -621,7 +626,9 @@ def _purgar(abrir_batch, tenant_id, agora, apagar_contactos, holds_externos,
             f"a fase purga espera pelas unidades de fora: {', '.join(corrida.espera)}")
     if corrida.suspensa:
         resultado = {"disputa": sorted(corrida.suspensa), "verificado_at": agora.isoformat(),
-                     "execucoes": [*anteriores, corrida.execucao_id]}
+                     "execucoes": [*anteriores, corrida.execucao_id],
+                     # KAM-098: se ja saiu alguma coisa, o painel nao promete o pacote.
+                     "apagou": apagou or any(r.resultado == purge_log.RESULTADO_OK for r in corrida.registos)}
         estado, resumo = "suspensa_disputa", f"suspensa:{','.join(sorted(corrida.suspensa))}"
     else:
         resultado = {**corrida.resumo(anteriores), "purgado_at": agora.isoformat()}

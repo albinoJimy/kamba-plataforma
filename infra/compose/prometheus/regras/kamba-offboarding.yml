@@ -31,8 +31,8 @@ groups:
     rules:
       # Um encerramento parado numa fase. P2: o titular espera a exportacao, a
       # revogacao ou o certificado, e os prazos D7 e D30 sao os que o aviso lhe
-      # prometeu. O mais comum hoje e uma porta sem adaptador (a Meta, a entrega
-      # do certificado), e o runbook diz como o distinguir.
+      # prometeu. O mais comum hoje e uma porta sem adaptador (a Meta), ou um dono que
+      # nao recebeu o certificado (KAM-098); o runbook diz como o distinguir.
       - alert: offboarding_fase_parada
         expr: 'sum by (fase) (offboarding_fases_paradas) > 0'
         for: 30m

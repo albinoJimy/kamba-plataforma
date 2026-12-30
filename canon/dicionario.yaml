@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.350"
+versao_dicionario: "1.351"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39534,6 +39534,130 @@ entradas:
       - "mensalidade.yml"
     variantes_literais:
       - "tenants_suspended_by_dunning_total"
+  - seccao: "3.218"
+    conceito: "Interruptor da página"
+    canonico: "KAMBA_SAIDA_DA_LOJA"
+    literais:
+      - "KAMBA_SAIDA_DA_LOJA"
+    nomes:
+      - "KAMBA_SAIDA_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "KAMBA_CODIGO_POR_EMAIL"
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "Rotas da saída no painel"
+    canonico: "GET /painel/encerramento, POST /painel/encerramento/cancelar, POST /painel/encerramento/gerar, POST /painel/encerramento/codigo, POST /painel/encerramento/dados, GET /painel/encerramento/certificado, POST /painel/encerramento/certificado"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "Operações da saída no lote"
+    canonico: "OPERACOES_DA_SAIDA = estado, cancelar, gerar, pacote, certificado, entregue, debaixo de /interno/encerramento/"
+    literais:
+      - "OPERACOES_DA_SAIDA"
+      - "estado"
+      - "cancelar"
+      - "gerar"
+      - "pacote"
+      - "certificado"
+      - "entregue"
+    nomes:
+      - "OPERACOES_DA_SAIDA"
+      - "estado"
+      - "cancelar"
+      - "gerar"
+      - "pacote"
+      - "certificado"
+      - "entregue"
+    nomes_nota:
+      - "onboarding_lote_token"
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "O certificado por email"
+    canonico: "POST /interno/certificado-da-saida, no onboarding-web"
+    literais:
+      - "onboarding-web"
+    nomes:
+      - "onboarding"
+      - "web"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "O certificado guardado"
+    canonico: "resultado.documento, na fase certificado"
+    literais:
+      - "resultado.documento"
+      - "certificado"
+    nomes:
+      - "resultado.documento"
+      - "certificado"
+    nomes_nota: []
+    variantes_literais:
+      - "entrega_sem_adaptador"
+  - seccao: "3.218"
+    conceito: "A entrega do certificado"
+    canonico: "resultado.entrega = {canal ∈ {email, painel}, at}"
+    literais:
+      - "resultado.entrega"
+      - "canal"
+      - "email"
+      - "painel"
+      - "at"
+    nomes:
+      - "resultado.entrega"
+      - "canal"
+      - "email"
+      - "painel"
+      - "at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "O que sai só com a entrega"
+    canonico: "TABELAS_DO_TITULAR = owner_contacts, owner_phone_changes; fecharOPainelSeTrocou"
+    literais:
+      - "TABELAS_DO_TITULAR"
+      - "owner_contacts"
+      - "owner_phone_changes"
+      - "fecharOPainelSeTrocou"
+    nomes:
+      - "TABELAS_DO_TITULAR"
+      - "owner_contacts"
+      - "owner_phone_changes"
+      - "fecharOPainelSeTrocou"
+    nomes_nota: []
+    variantes_literais:
+      - "owner_phone_changes"
+  - seccao: "3.218"
+    conceito: "O texto das conversas no pacote"
+    canonico: "a colecção mensagens; VERSAO_DO_MANIFESTO = 1.17.0"
+    literais:
+      - "mensagens"
+      - "VERSAO_DO_MANIFESTO"
+      - "1.17.0"
+    nomes:
+      - "mensagens"
+      - "VERSAO_DO_MANIFESTO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.218"
+    conceito: "As classes que ficam no certificado"
+    canonico: "FUNDAMENTO_DAS_CLASSES; VERSAO_DO_CERTIFICADO = 1.3.0"
+    literais:
+      - "FUNDAMENTO_DAS_CLASSES"
+      - "VERSAO_DO_CERTIFICADO"
+      - "1.3.0"
+    nomes:
+      - "FUNDAMENTO_DAS_CLASSES"
+      - "VERSAO_DO_CERTIFICADO"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.219"
     conceito: "A fotografia que o cliente vê"
     canonico: "offer_terms.foto_ref"
@@ -45422,6 +45546,13 @@ dominios:
     seccao: "3.206"
     conceito: "Porque espera um pedido"
     so_no_registo: false
+  - coluna: "canal"
+    valores:
+      - "email"
+      - "painel"
+    seccao: "3.218"
+    conceito: "A entrega do certificado"
+    so_no_registo: false
 
 variantes:
   - nome: "lookup_hmac"
@@ -45544,5 +45675,10 @@ variantes:
     seccao: "3.217"
     conceito: "Métricas"
     canonico: "dunning_step_total{passo}, mensalidade_paragens_adiadas, mensalidade_parada_age_seconds, mensalidade_lojas_sem_preco, mensalidade_aviso_por_entregar_age_seconds, mensalidade_paragens_do_dia"
+  - nome: "entrega_sem_adaptador"
+    tipo: "nome"
+    seccao: "3.218"
+    conceito: "O certificado guardado"
+    canonico: "resultado.documento, na fase certificado"
 
 contradicoes: []
