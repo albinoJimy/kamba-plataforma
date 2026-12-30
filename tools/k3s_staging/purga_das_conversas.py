@@ -128,6 +128,25 @@ def no_purge_log(modo, desde):
     return {l[0]: int(l[3]) for l in lidas if l[1] == "ok" and int(l[3])}, [l[:3] for l in lidas if l[1] != "ok"]
 
 
+def do_registo(texto):
+    """O que se pode dizer do registo de um Pod que falhou: codigos, o sitio e o nome do erro. Nunca a mensagem, que pode levar valores."""
+    visto = []
+    for linha in texto.splitlines():
+        sitio = re.match(r'  File "([^"]+)", line ([0-9]+)', linha)
+        erro = re.match(r"([A-Za-z_][A-Za-z0-9_.]*)(:|$)", linha)
+        if sitio:
+            visto.append("%s:%s" % sitio.groups())
+        elif linha.startswith("{"):
+            try:
+                lida = json.loads(linha)
+                visto.append(" ".join(str(lida[c]) for c in ("outcome", "error_code") if lida.get(c)))
+            except ValueError:
+                continue
+        elif erro and not linha.startswith("Traceback"):
+            visto.append(erro.group(1))
+    return [v for v in visto if v][-8:]
+
+
 def correr_a_tarefa(sufixo, codigo=None):
     """A tarefa do `CronJob`, agora, com o molde dela. Com `codigo`, o mesmo Pod corre-o em vez da tarefa. Apaga o `Job` no fim."""
     lido = kubectl("-n", ESPACO, "get", "cronjob", TAREFA, "-o", "json", tempo=60)
@@ -150,7 +169,12 @@ def correr_a_tarefa(sufixo, codigo=None):
         estado = json.loads(kubectl("-n", ESPACO, "get", "job", nome, "-o", "json", tempo=60).stdout or "{}").get("status", {})
         return "ok" if estado.get("succeeded") else "falhou" if estado.get("failed") else None
     try:
-        return esperar(fim, 600)
+        acabou = esperar(fim, 600)
+        if acabou != "ok":
+            # Antes de o `Job` se apagar: o registo vai com ele, e a 2026-12-30 a causa perdeu-se assim.
+            registo = kubectl("-n", ESPACO, "logs", "job/" + nome, "-c", TAREFA, "--tail=60", tempo=60)
+            emitir("o registo do Pod que falhou", False, visto=do_registo(registo.stdout), lido=registo.returncode == 0)
+        return acabou
     finally:
         with a_repor():
             kubectl("-n", ESPACO, "delete", "job", nome, "--wait=false", tempo=60)

@@ -7,6 +7,9 @@ de ligar, as particoes pela pasta da base, o delegado do `lg` e o codigo de said
 
 from __future__ import annotations
 
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -95,6 +98,22 @@ class TestParticoes(unittest.TestCase):
     def test_sem_o_ficheiro_recusa(self):
         with tempfile.TemporaryDirectory() as pasta, self.assertRaises(retencao_diaria.ConfiguracaoEmFalta):
             retencao_diaria.gestor_de_particoes(lambda: None, Path(pasta))
+
+    def test_a_imagem_leva_tudo_o_que_o_gestor_importa(self):
+        """KAM-564: um `import` novo no `db/particoes.py` parou a tarefa so na imagem, que da `db/` leva dois ficheiros."""
+        raiz = retencao_diaria.PASTA_DA_BASE.parent
+        copiados = re.search(r"^COPY ((?:db/\S+ )+)db/$", (raiz / "services/agr/Dockerfile").read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(copiados, "o Dockerfile do AGR deixou de copiar a `db/` numa linha: reve este ensaio")
+        with tempfile.TemporaryDirectory() as pasta:
+            (Path(pasta) / "db").mkdir()
+            for ficheiro in copiados[1].split():
+                shutil.copy(raiz / ficheiro, Path(pasta) / ficheiro)
+            feito = subprocess.run(
+                [sys.executable, "-c", "import sys; from pathlib import Path; from kamba_agr import retencao_diaria as r; "
+                 "r.gestor_de_particoes(lambda: None, Path(sys.argv[1]))", str(Path(pasta) / "db")],
+                cwd=pasta, capture_output=True, text=True, timeout=60,
+                env={"PATH": "", "PYTHONPATH": f"{raiz / 'libs/py-core/src'}:{raiz / 'services/agr/src'}"})
+        self.assertEqual(feito.returncode, 0, feito.stderr[-600:])
 
     def test_a_pasta_da_base_e_a_da_arvore(self):
         self.assertTrue((retencao_diaria.PASTA_DA_BASE / "particoes.py").is_file())
