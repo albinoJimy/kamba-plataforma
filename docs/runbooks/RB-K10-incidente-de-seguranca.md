@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K10** |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Cenário | Fuga, acesso indevido, credencial em posse de terceiro, ou comprometimento confirmado ou suspeito |
 | Severidade | **P1** à entrada; a classe final (P1–P4) dá-a a triagem do procedimento |
 | Alertas que o activam | `tool_com_dados_de_outro` e `resposta_com_fuga_travada` (P2, KAM-600): são **tentativas travadas**, e a triagem diz se são um incidente. Ver §1 |
