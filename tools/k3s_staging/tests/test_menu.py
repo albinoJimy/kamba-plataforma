@@ -71,7 +71,8 @@ class No:
         elif dito == "menu:ver":
             if self.defeito == "apaga":
                 self.carrinho.discard(quem)
-            self.responder("Escreva o nome", *CINCO)
+            do_carrinho = ["cart:abrir:c"] if quem in self.carrinho and self.defeito != "menu sem carrinho" else []
+            self.responder("Escreva o nome", *CINCO, *do_carrinho)
         elif dito in ("quero comprar carregador", "cart:abrir:c"):
             if dito.startswith("quero"):
                 self.carrinho.add(quem)
@@ -161,7 +162,8 @@ class TestMedicao(unittest.TestCase):
             ("menu:loja", "a opcao menu:loja"),
             ("comprar produtos", "a opcao por escrito"),
             ("sem retoma", "a retoma do carrinho"),
-            ("apaga", "ver o carrinho"),
+            ("apaga", "ver o menu"),
+            ("menu sem carrinho", "ver o menu"),
             ("outra cobranca", "ver como pagar"),
             ("carrinho primeiro", "o pedido antes do carrinho"),
             ("pede outra vez", "quem disse que pagou nao le que pague"),

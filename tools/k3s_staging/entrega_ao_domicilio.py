@@ -67,18 +67,27 @@ def da_escolha_a_morada(cliente, norte):
     exigir("a rua junta-se ao pin", [m[:3] for m in moradas(cliente)] == [[norte["id"], "t", "t"]] and
            len(ids_de(r, "confirm:")) == 1 and RUA not in r["texto"], "ha outra morada, falta uma parte, ou repetiu-a",
            reply_id=r["id"], moradas=len(moradas(cliente)))
-    r = escrever(cliente, "estou no hospital")
-    exigir("na duvida pergunta (KAM-598)", sorted(ids_de(r, "morada:")) == ["morada:certa", "morada:outra"] and
-           not ids_de(r, "confirm:"), "aceitou calado, ou deixou confirmar", reply_id=r["id"])
-    r = tocar_no_id(cliente, "morada:certa")
-    exigir("e o sim deixa confirmar", len(ids_de(r, "confirm:")) == 1 and len(moradas(cliente)) == 1,
-           "o carrinho nao voltou, ou ha outra morada", reply_id=r["id"], moradas=len(moradas(cliente)))
     exigir("o controlo: a conversa le-se", na_conversa(cliente, "[MORADA]") > 0, "a marca nao esta na conversa")
     vezes = na_conversa(cliente, RUA)
     exigir("a rua nao fica na conversa", vezes == 0, "a rua esta no checkpoint", linhas=vezes)
     vistos = nos_registos(RUA)
     exigir("a rua nao sai nos registos", not any(vistos.values()), "a rua esta nos registos", vezes=vistos)
     return r
+
+
+def na_duvida(norte):
+    """KAM-598. Noutro contacto: com mais dois passos, o da encomenda passava das 20 mensagens num minuto, e o AGR
+    descarta as que vem a seguir (`RITMO_POR_CONTACTO`)."""
+    cliente = Cliente()
+    cliente.consentir("ola")
+    pedir_o_carregador(cliente)
+    tocar_no_id(cliente, "modo:entrega")
+    tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
+    r = escrever(cliente, "estou no hospital")
+    exigir("na duvida pergunta (KAM-598)", sorted(ids_de(r, "morada:")) == ["morada:certa", "morada:outra"] and
+           not ids_de(r, "confirm:"), "aceitou calado, ou deixou confirmar", reply_id=r["id"])
+    r = tocar_no_id(cliente, "morada:certa")
+    exigir("e o sim deixa confirmar", len(ids_de(r, "confirm:")) == 1, "o carrinho nao voltou", reply_id=r["id"])
 
 
 def mudar_a_entrega(cliente, norte, r):
@@ -153,6 +162,7 @@ def medir_a_entrega():
             gravar_zona(dict(z, provincia="Luanda", municipio=MUNICIPIO, bairros=[bairro], activa=True), preco_minor=preco)
         norte = as_nossas()[list(ZONAS)[0]]
         a_encomenda(cliente, norte, mudar_a_entrega(cliente, norte, da_escolha_a_morada(cliente, norte)))
+        na_duvida(norte)
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.

@@ -71,12 +71,15 @@ def resumo_das_demoras():
             for nome, v in (("por_regra", DEMORAS[True]), ("pelo_modelo", DEMORAS[False])) if v}
 
 
-def medir_o_estado(cliente):
+def medir_o_estado():
     """KAM-587. Sem a flag nao ha o que medir, e diz-se."""
     flag = flag_do_pod("agr", "KAMBA_ESTADO_DA_CONVERSA")
     if flag != "ligada":
         emitir("o estado da conversa por medir", True, flag=flag)
         return True
+    # Noutro contacto: o AGR descarta o que passe das 20 mensagens de um contacto num minuto (`RITMO_POR_CONTACTO`).
+    cliente = Cliente()
+    cliente.consentir("ola")
     certo = "Carregador" in escrever(cliente, "quero comprar carregador")["texto"]
     emitir("um artigo no carrinho", certo)
     # (a frase, o que a resposta pode trazer, se as regras a decidem)
@@ -117,7 +120,7 @@ def medir_as_frases():
             erradas.append(frase)
         emitir("frase", vista == esperada, frase=frase, vista=vista, esperada=esperada, por_regra=por_regra, reply_id=r["id"],
                demora_ms=demora(cliente, r, por_regra))
-    estado_certo = medir_o_estado(cliente)
+    estado_certo = medir_o_estado()
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(tokens_in), 0), "
                  "coalesce(sum(tokens_out), 0), coalesce(sum(custo_usd), 0), coalesce(max(latencia_ms), 0) "
