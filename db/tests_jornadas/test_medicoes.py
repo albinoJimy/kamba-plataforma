@@ -35,6 +35,7 @@ from k3s_staging import encomendas_de_ensaio, jornada, limite, valores
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos", "paguei_qual",
+    "comprovativo_sem_modelo",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
@@ -157,6 +158,9 @@ def guiao_de(nome: str, *partes: str) -> str:
         texto = trocar(texto, r"^    chegou_a_hora\(cliente\)\n(?=    feito = kubectl)",
                        f"    import fcntl; trinco = open({_PILHA.trinco!r}, 'w'); fcntl.flock(trinco, fcntl.LOCK_EX)\n"
                        "    chegou_a_hora(cliente)\n")
+    if nome == "comprovativo_sem_modelo":
+        # Aqui o AGR nao tem o limite de memoria do Pod, e sem ele a medicao recusa.
+        texto = trocar(texto, r"^livre = folga\(\)$", "livre = None")
     if nome == "expirados_juntos":
         for hora in ("07", "19"):
             texto = trocar(texto, f"'{hora}:50'", f"'{hora}:58'")

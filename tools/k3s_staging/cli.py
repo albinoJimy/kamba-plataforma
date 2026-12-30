@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
+    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -162,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
     e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
     expirados_juntos.argumentos(e)
     q = comandos.add_parser("paguei-qual", help="um ja paguei com dois pedidos possiveis pergunta qual em staging, no no: medicao, nao gate (KAM-584)")
+    jornada.argumentos(q)
+    q = comandos.add_parser("comprovativo-sem-modelo", help="o comprovativo pedido num turno em modo reduzido em staging, no no: medicao, nao gate (KAM-563)")
     jornada.argumentos(q)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
@@ -345,6 +347,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_fora_das_24h.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "comprovativo-sem-modelo":
+            return comprovativo_sem_modelo.comando(raiz, opcoes)
         if opcoes.comando == "paguei-qual":
             return paguei_qual.comando(raiz, opcoes)
         if opcoes.comando == "releitura":

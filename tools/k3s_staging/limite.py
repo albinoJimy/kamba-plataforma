@@ -24,6 +24,7 @@ O_DIA_MUDA = "23:00 UTC"
 GASTO_MINOR = {
     "avisos-guardados": 600_000,
     "cancelar-encomenda": 600_000,
+    "comprovativo-sem-modelo": 600_000,
     "entrega-ao-domicilio": 750_000,
     "fichas-juntas": 600_000,
     "gestao": 600_000,
