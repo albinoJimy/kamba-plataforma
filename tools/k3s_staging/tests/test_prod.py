@@ -239,9 +239,10 @@ class TestJobs(unittest.TestCase):
         (KAM-412), e as duas dos pagamentos (KAM-533) esperam pela medicao: ligar e decisao do fundador."""
         parados = lambda objectos: {n for n, o in cron(objectos).items() if o["spec"].get("suspend")}
         releitura = lambda onde: {"reanalise-do-screening"} if onde in RELEITURA_PARADA_EM else set()
-        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores",
+        self.assertEqual(parados(OBJECTOS), {"leitura-da-auditoria", "retencao-e-purga", "lembretes", "indicadores",
                                             "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"} | releitura("prod"))
-        self.assertEqual(parados(lint.ler(RAIZ)), releitura("staging"))
+        # KAM-601: a leitura da auditoria e um molde, e nao corre em lado nenhum.
+        self.assertEqual(parados(lint.ler(RAIZ)), {"leitura-da-auditoria"} | releitura("staging"))
 
     def test_o_alerta_da_releitura_so_conta_onde_a_tarefa_corre(self):
         """KAM-499: ligar a tarefa e uma linha, e quem mede tem de o saber pela mesma."""

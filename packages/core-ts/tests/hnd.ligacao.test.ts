@@ -286,6 +286,67 @@ describe("KAM-530 — desfazer o atendimento de uma loja que não abriu", () => 
     assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${B}`]);
   });
 
+  it("uma loja desfeita não impede a seguinte de nascer, nem de se desfazer", async () => {
+    const m = await duas();
+    await m.desfazer(A);
+    assert.equal(m.chatwoot.permissoesOrfas, 1, "o ensaio parte a lista como o Chatwoot");
+    assert.equal((await m.ligar(A)).conta, "criada");
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name).sort(), [`kamba-${A}`, `kamba-${B}`].sort());
+    // Parada a meio, com o utilizador já ligado: acha-se por ele, e retoma-se ou desfaz-se.
+    m.base.linhas.delete(A);
+    assert.equal((await m.ligar(A)).conta, "retomada");
+    m.base.linhas.delete(A);
+    await m.desfazer(A);
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${B}`]);
+  });
+
+  it("uma loja que nunca teve conta desfaz-se sem criar nada no Chatwoot, e outra falha da lista não se esconde", async () => {
+    const m = await montar();
+    const arquivo = new ArquivoDoChatwoot({ base: "http://chatwoot:3000", tokenDaPlataforma: "plataforma", buscar: m.chatwoot.buscar });
+    assert.deepEqual(await arquivo.contasDaLoja(A), { contas: [], listaPartida: false });
+    assert.deepEqual(m.chatwoot.utilizadores, []);
+    const buscar = (async (url: string, o: RequestInit) =>
+      o.method === "GET" ? new Response("", { status: 503 }) : m.chatwoot.buscar(url, o)) as unknown as typeof fetch;
+    const semResposta = new ArquivoDoChatwoot({ base: "http://chatwoot:3000", tokenDaPlataforma: "plataforma", buscar });
+    await assert.rejects(semResposta.contasDaLoja(A), { name: "ProvedorIndisponivelError" });
+  });
+
+  it("com a lista partida, um utilizador que não se liga não deixa contas a mais; com ela boa, a conta retoma-se", async () => {
+    const m = await montar();
+    m.chatwoot.falhaEm = "POST /accounts/account_users";
+    await assert.rejects(m.ligar(A));
+    await assert.rejects(m.ligar(A));
+    assert.equal(m.chatwoot.contas.length, 1, "com a lista boa, a segunda tentativa usou a primeira conta");
+    m.chatwoot.permissoesOrfas = 1;
+    await assert.rejects(m.ligar(B));
+    await assert.rejects(m.ligar(B));
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${A}`], "a de B apagou-se em cada tentativa");
+  });
+
+  it("um 500 de passagem não passa por lista partida", async () => {
+    const m = await montar();
+    m.chatwoot.falhaEm = "POST /accounts/account_users";
+    await assert.rejects(m.ligar(A));
+    m.chatwoot.falhaEm = null;
+    m.chatwoot.quinhentosNaLista = 1;
+    assert.equal((await m.ligar(A)).conta, "retomada");
+    assert.equal(m.chatwoot.contas.length, 1);
+  });
+
+  it("só dá por desfeita uma conta que desapareceu, e diz quando não a pôde procurar", async () => {
+    const m = await duas();
+    m.chatwoot.leiturasAteDesaparecer = 2;
+    assert.deepEqual(await m.desfazer(A), { contaPorProcurar: false });
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${B}`]);
+    // O Chatwoot com os *jobs* parados: a linha e os segredos ficam, para a volta seguinte.
+    m.chatwoot.leiturasAteDesaparecer = 1_000;
+    await assert.rejects(m.desfazer(B), /nao desapareceu/);
+    assert.deepEqual([...m.base.linhas.keys()], [B]);
+    assert.deepEqual(m.projecto.nomes(), nomesDaLoja(B));
+    // Repetida: nada se acha, e a lista já não se pode ler.
+    assert.deepEqual(await m.desfazer(A), { contaPorProcurar: true });
+  });
+
   it("com a linha a apontar para a conta de outra loja, recusa e não apaga nada", async () => {
     const m = await duas();
     m.base.linhas.set(A, m.base.linhas.get(B)!);

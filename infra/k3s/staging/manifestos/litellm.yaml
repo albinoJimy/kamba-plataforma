@@ -38,7 +38,10 @@ items:
         matchLabels:
           app.kubernetes.io/name: "litellm"
       strategy:
-        type: "Recreate"
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+        type: "RollingUpdate"
       template:
         metadata:
           labels:
@@ -125,6 +128,10 @@ items:
                   port: 4000
                 periodSeconds: 3
                 timeoutSeconds: 10
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 20
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:
@@ -164,6 +171,7 @@ items:
                 name: "base-preparada"
                 optional: false
               name: "base"
+          terminationGracePeriodSeconds: 60
           initContainers:
             - name: "espera-pela-base"
               imagePullPolicy: "IfNotPresent"

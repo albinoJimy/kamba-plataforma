@@ -379,9 +379,13 @@ export class SemPrivilegioError extends Error {
 
 /** O provedor não respondeu. A abertura fica em fila e a passagem `degraded`. */
 export class ProvedorIndisponivelError extends Error {
-  constructor(causa: string) {
+  /** O estado HTTP do 5xx, ou `null` se nem respondeu. */
+  readonly estado: number | null;
+
+  constructor(causa: string, estado: number | null = null) {
     super(`provedor de atendimento indisponivel: ${causa}`);
     this.name = "ProvedorIndisponivelError";
+    this.estado = estado;
   }
 }
 

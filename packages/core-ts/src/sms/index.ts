@@ -45,13 +45,10 @@
  * tem caminho de WhatsApp, e isso não é omissão: é o que o critério 4 permite e
  * a D10 impede.
  *
- * ## O adaptador do agregador não existe
+ * ## Um fornecedor é uma entrada de configuração (KAM-609)
  *
- * Não há agregador escolhido. Escrever um adaptador para um agregador
- * hipotético era inventar a API dele — nomes de parâmetros, formato do recibo,
- * códigos de erro —, e o ticket diz por escrito «não inventes o facto». O que
- * está entregue é a fronteira que o adaptador vai preencher: a função
- * `Entregar` de `envio.ts` e a `exigirEnvioReal` de `fornecedor.ts`.
+ * O `fornecedores.json` diz como se fala com cada um, e a `KAMBA_SMS_PROVIDER` diz qual manda. Trocar de um para outro não
+ * mexe em código: `../../../../docs/runbooks/trocar-fornecedor-de-sms.md`.
  */
 
 export {
@@ -179,15 +176,19 @@ export {
   type Subprocessador,
 } from "./fornecedor.ts";
 
-export { KASSALA, pedirNaKassala, transporteDaKassala, type MotivoDaKassala, type Resposta, type Transporte } from "./kassala.ts";
+export { pedirSms, transporteDeSms, type MotivoDoFornecedor, type OpcoesDoEnvio, type Resposta, type Transporte } from "./por_http.ts";
+
+export { NOMES_DE_FORNECEDOR, PerfilInvalidoError, chavesDoFornecedor, perfilDeSms, type PerfilDeSms } from "./perfil.ts";
 
 export {
   EnvioDeSmsPorEscolherError,
   SemFornecedorDeSmsError,
   SmsDesligado,
   VARIAVEL_DO_ENVIO,
+  chavesNoCofre,
   envioEmProducao,
   fornecedorDeSms,
+  fornecedorEscolhido,
   numerosAutorizados,
   type EnvioDeSms,
 } from "./escolha.ts";

@@ -681,10 +681,10 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   // --- KAM-483: o numero do dono para SMS ---
   {
-    ficheiro: "packages/core-ts/tests/sms.kassala.test.ts",
-    ocorrencias: 8,
+    ficheiro: "packages/core-ts/tests/sms.por_http.test.ts",
+    ocorrencias: 12,
     razao:
-      "os numeros autorizados e os de fora da lista nos ensaios da Kassala (KAM-483), contra um servidor falso: a escolha normaliza e compara numeros angolanos, e so um de forma real passa por ela. Inventados, todos do bloco 900000001 a 900000003",
+      "os numeros autorizados e os de fora da lista nos ensaios do envio por HTTP (KAM-483 e KAM-609), contra um servidor falso: a escolha normaliza e compara numeros angolanos, e so um de forma real passa por ela. Inventados, todos do bloco 900000001 a 900000003",
   },
   {
     ficheiro: "db/tests_entrada/test_corrigir_telefone.py",

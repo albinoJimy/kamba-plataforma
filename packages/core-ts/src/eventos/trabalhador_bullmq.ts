@@ -372,6 +372,33 @@ export async function envelopeDoEvento(
   return lerEnvelope(linha.envelope);
 }
 
+/**
+ * Quanto se espera, na mesma entrega, por um evento que o arquivo ainda não tem: 770 ms ao todo, *proposta*.
+ *
+ * O publicador põe o *job* na fila **antes** do `COMMIT` que arquiva, e tem de ser assim (`publicador.ts`). Um
+ * consumidor parado chega primeiro, e um `Adiar` custava-lhe 5 s certos: medido em `staging` a 2026-12-30, 6 em
+ * 25 respostas ao cliente.
+ */
+export const ESPERAS_PELO_ARQUIVO_MS: readonly number[] = [20, 50, 100, 200, 400];
+
+/** O envelope do arquivo, a dar tempo ao `COMMIT` do publicador. Qualquer outra falha sobe logo. */
+export async function envelopeDepoisDoCommit(
+  bd: ClienteSql,
+  eventId: string,
+  tenantId: string,
+  esperar: (ms: number) => Promise<unknown> = (ms) => new Promise((feito) => setTimeout(feito, ms)),
+): Promise<Envelope> {
+  for (const ms of ESPERAS_PELO_ARQUIVO_MS) {
+    try {
+      return await envelopeDoEvento(bd, eventId, tenantId);
+    } catch (erro) {
+      if (!(erro instanceof EventoDesconhecidoError)) throw erro;
+      await esperar(ms);
+    }
+  }
+  return envelopeDoEvento(bd, eventId, tenantId);
+}
+
 /** O `tenant_id` que o *job* traz, do publicador ou do reconciliador. */
 export function tenantDoJob(dados: unknown): string {
   if (typeof dados !== 'object' || dados === null) return '';
@@ -438,7 +465,7 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
       // de perder um evento. Cada classe de erro tem aqui a sua resposta.
       let envelope: Envelope;
       try {
-        envelope = await envelopeDoEvento(bd, eventId, tenantId);
+        envelope = await envelopeDepoisDoCommit(bd, eventId, tenantId);
       } catch (erro) {
         if (erro instanceof TenantEmFaltaError) {
           // Nenhuma retentativa acrescenta um `tenant_id` ao *job*, e sem
@@ -451,8 +478,9 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
         if (erro instanceof EventoDesconhecidoError) {
           // Pode ser cedo: o publicador põe o *job* na fila **antes** do
           // `COMMIT` que arquiva, pelo que uma entrega muito rápida chega a
-          // um arquivo que ainda não tem a linha. Adia-se; esgotadas as
-          // tentativas, abre-se a entrada com o que se sabe.
+          // um arquivo que ainda não tem a linha. Já se esperou por ela
+          // (`envelopeDepoisDoCommit`): adia-se, e esgotadas as tentativas
+          // abre-se a entrada com o que se sabe.
           // Fecha-se: se a escrita a seguir falhar, não se sabe se a transacção ficou aberta.
           largarLigacao();
           if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);

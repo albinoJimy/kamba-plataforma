@@ -16,24 +16,30 @@ class Falhou(Exception):
     pass
 
 
-def correr(*, sai_as: int = 41, repete: bool = False, volta: str = "Ola", texto: str = AVISO[0]) -> str | None:
-    """O passo que falhou, ou `None`. O AGR falso avisa a mensagem `sai_as`."""
-    cliente = mock.Mock(contacto="c", escritas=[])
-    cliente.escrever.side_effect = lambda _texto: cliente.escritas.append("t")
+CERTA = {"ignorado": 19, "descartado": 1, "outros": [], "textos": ["descartado"] * 3}
+
+
+def correr(*rajadas: dict, avisos: int = 1, volta: str = "Ola", texto: str = AVISO[0]) -> str | None:
+    """O passo que falhou, ou `None`. Cada rajada e a de um Pod."""
+    fila = list(rajadas or (CERTA, CERTA))
 
     def sql(instrucao):
-        if "q:ritmo" not in instrucao:
-            return [["r", volta.encode().hex(), json.dumps([{"id": "menu:ver", "titulo": "Ver"}]).encode().hex()]]
-        escritas = len(cliente.escritas)
-        quantos = 0 if escritas < sai_as else 1 + (repete and escritas >= sai_as + 10)
-        return [[texto, "0"]] * quantos
+        if "q:a-conversa" in instrucao:
+            return [["conversa", "canal"]]
+        if "q:ritmo" in instrucao:
+            return [[texto, "0"]] * avisos
+        return [["r", volta.encode().hex(), json.dumps([{"id": "menu:ver", "titulo": "Ver"}]).encode().hex()]]
 
     def exigir(passo, ok, _razao, **_):
         if not ok:
             raise Falhou(passo)
 
-    espaco = {"json": json, "Falhou": Falhou, "Cliente": lambda: cliente, "sql": sql, "TENANT": "t",
-              "esperar": lambda f, _s=0: f(), "time": mock.Mock()}
+    def kubectl(*_, **__):
+        return mock.Mock(returncode=0, stdout=json.dumps(fila.pop(0)))
+
+    espaco = {"json": json, "Falhou": Falhou, "Cliente": lambda: mock.Mock(contacto="c", escritas=["t"]), "sql": sql,
+              "TENANT": "t", "ESPACO": "e", "ESPEC": {"lancador": []}, "kubectl": kubectl,
+              "pods_de": lambda _: ["pod/%d" % n for n in range(len(fila))], "esperar": lambda f, _s=0: f(), "time": mock.Mock()}
     exec("import concurrent.futures\n" + carrinho.MEDICAO + aviso_do_ritmo.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
     espaco["exigir"] = exigir
     try:
@@ -63,13 +69,18 @@ class TestGuiao(unittest.TestCase):
 
 class TestMedicao(unittest.TestCase):
     def test_certo_passa_com_uma_e_com_duas_replicas(self) -> None:
-        self.assertIsNone(correr(sai_as=21))
-        self.assertIsNone(correr(sai_as=41))
+        self.assertIsNone(correr(CERTA))
+        self.assertIsNone(correr(CERTA, CERTA))
+
+    def test_sem_chegar_ao_limite_nao_se_diz_que_o_aviso_falhou(self) -> None:
+        for errada in ({**CERTA, "descartado": 0, "textos": []}, {"codigo": 1}):
+            self.assertEqual(correr(CERTA, errada, avisos=0), "o limite atingiu-se em cada Pod")
 
     def test_o_que_esta_errado_falha(self) -> None:
-        self.assertEqual(correr(sai_as=10_000), "o aviso")
-        self.assertEqual(correr(texto="Outra coisa"), "o aviso")
-        self.assertEqual(correr(repete=True), "nao se repete")
+        self.assertEqual(correr({**CERTA, "ignorado": 40}), "o limite e de 20")
+        self.assertEqual(correr(avisos=0), "um aviso")
+        self.assertEqual(correr(avisos=2), "um aviso")
+        self.assertEqual(correr(texto="Outra coisa"), "um aviso")
         self.assertEqual(correr(volta=AVISO[0]), "passado o minuto")
 
 

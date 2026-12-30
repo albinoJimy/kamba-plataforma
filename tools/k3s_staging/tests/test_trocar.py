@@ -13,12 +13,13 @@ import time
 import unittest
 from pathlib import Path
 
-from k3s_staging import aplicar, fonte, trocar, valores
+from k3s_staging import aplicar, fonte, lint, trocar, valores, versoes
 from k3s_staging.ambiente import STAGING
 
 RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
 CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
+IMPLANTACOES = {n: [o for o in lint.ler(RAIZ, STAGING)[f"{n}.yaml"] if o["kind"] == "Deployment"] for n in SERVICOS}
 
 KEK = "KAMBA_SECRET_KEK_CONTACT_DEK"
 KEK_DO_REGISTO = "KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
@@ -43,6 +44,8 @@ KUBECTL_FALSO = textwrap.dedent('''
         e["n"] = e.get("n", 0) + 1
         falha = os.environ.get("KAMBA_FALHA", "")
         if falha == str(e["n"]):
+            if args[0] == "apply" and chave.startswith("ConfigMap"):
+                e["n"] -= 1  # O guiao insiste nesta escrita: a falha dura, senao nao se via.
             json.dump(e, open(onde, "w"))
             sys.exit(1)
         r = fazer()
@@ -71,11 +74,21 @@ KUBECTL_FALSO = textwrap.dedent('''
             sys.exit(1)
         mudar(lambda: e["objectos"].__setitem__("Secret/" + args[-1], {"metadata": {"resourceVersion": "1"}}))
     elif "pods" in args:
-        pass
+        if os.environ.pop("KAMBA_OUTRO", "") and not e.get("outro"):
+            # Outro comando (o `segredos --so`) muda a mesma chave com os servicos ja reiniciados.
+            e["outro"] = 1
+            segredo, nomes = (e["objectos"][k] for k in ("Secret/kamba-staging-valores", "ConfigMap/kamba-staging-valores-nomes"))
+            segredo["data"][NOME] = base64.b64encode(b"posta-por-outro").decode()
+            segredo["metadata"]["resourceVersion"] = "outra"
+            registo = json.loads(nomes["data"]["versoes"])
+            registo["de"] += 1
+            registo["chaves"][NOME] = registo["de"]
+            nomes["data"].update(versao=str(registo["de"]), versoes=json.dumps(registo))
+            json.dump(e, open(onde, "w"))
     elif "kamba-ambiente" in args:
         print(e["ambiente"], end="")
     elif "configmap" in args:
-        print(e["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]["versao"], end="")
+        print(json.dumps(e["objectos"]["ConfigMap/kamba-staging-valores-nomes"]), end="")
     elif "secret" in args:
         o = e["objectos"].get("Secret/" + args[args.index("secret") + 1])
         print(json.dumps(o) if o else "", end="")
@@ -197,6 +210,11 @@ class ComCluster(unittest.TestCase):
     def trocas(self) -> dict[str, str]:
         return self.valores(STAGING.segredo_das_trocas)
 
+    def resumos(self) -> dict[str, str]:
+        """O que a instalacao seguinte poria no resumo de cada servico (KAM-610)."""
+        dados = self.estado()["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
+        return {n: versoes.do_servico(dados, o, (STAGING.segredo, STAGING.segredo_das_trocas)) for n, o in IMPLANTACOES.items()}
+
     def retiradas(self, nome: str) -> list[str]:
         return [v for n, v in self.trocas().items() if n.startswith(f"RETIRADA.{nome}.")]
 
@@ -266,6 +284,31 @@ class TestAnel(ComCluster):
         # Outra troca pode comecar.
         self.correr(KEK, "preparar")
 
+    def test_a_instalacao_seguinte_nao_reinicia_quem_a_troca_ja_reiniciou(self):
+        """KAM-610: a 2026-12-30 o Chatwoot arrancou duas vezes em 50 minutos, e o `litellm` sem ler chave nenhuma trocada."""
+        antes = self.resumos()
+        leem = set(trocar.classificar(KEK, CLASSIFICACAO, SERVICOS)["servicos"])
+        for passo in ("preparar", "promover", "voltar", "promover", "passar", "retirar"):
+            self.correr(KEK, passo)
+            self.assertEqual(self.resumos(), antes, passo)
+            self.assertNotIn(KEK + "_VERSAO", self.trocas())
+        self.assertNotIn("litellm", leem)
+
+    def test_se_outro_comando_mudar_a_chave_a_meio_o_numero_nao_volta_atras(self):
+        """Achado da revisao do KAM-610: reposto o numero, ninguem reiniciava quem arrancou com o valor de antes."""
+        antes = self.resumos()
+        self.correr(KEK, "preparar", KAMBA_OUTRO="1")
+        self.assertEqual(self.valores()[KEK], "posta-por-outro")
+        depois = self.resumos()
+        self.assertEqual({n for n in antes if antes[n] != depois[n]}, set(trocar.classificar(KEK, CLASSIFICACAO, SERVICOS)["servicos"]))
+
+    def quem_ficou_para_tras(self, antes: dict[str, str]) -> set[str]:
+        """Os servicos que correm com um valor que ja nao e o do Secret, e que a instalacao seguinte nao reiniciava."""
+        no_ar = dict.fromkeys(trocar.classificar(KEK, CLASSIFICACAO, SERVICOS)["servicos"], self.velhos[KEK])
+        no_ar.update({s: actual for s, actual, _ in self.estado().get("arranques", [])})
+        depois = self.resumos()
+        return {s for s, valor in no_ar.items() if valor != self.valores()[KEK] and depois[s] == antes[s]}
+
     def test_voltar_poe_a_antiga_em_uso_e_a_nova_continua_a_abrir(self):
         for passo in ("preparar", "promover", "voltar"):
             self.correr(KEK, passo)
@@ -290,9 +333,10 @@ class TestAnel(ComCluster):
                     self.novo()
                     for p in antes:
                         self.correr(KEK, p)
-                    feitos = self.estado().get("n", 0)
+                    feitos, resumos = self.estado().get("n", 0), self.resumos()
                     self.correr(KEK, passo, codigo=None, KAMBA_FALHA=str(feitos + n))
                     acabou = self.ultimo == 0
+                    self.assertEqual(self.quem_ficou_para_tras(resumos), set())
                     guardado = {*self.valores().values(), *self.trocas().values()}
                     self.assertIn(self.velhos[KEK], guardado, "a chave antiga perdeu-se")
                     if passo != "retirar" or KEK + "_PASSO" in self.trocas():
@@ -410,6 +454,7 @@ class TestTrocar(ComCluster):
                 self.assertNotEqual(self.valores()[nome], self.velhos[nome])
                 self.assertEqual(self.retiradas(nome), [self.velhos[nome]], "gerou-se outro valor ao repetir")
                 self.assertNotIn(nome + "_PASSO", self.trocas())
+                self.assertEqual(set(self.resumos().values()), {"7", ""}, "a instalacao seguinte voltava a reiniciar alguem")
                 self.provar(nome)
             if acabou:
                 return str(n)

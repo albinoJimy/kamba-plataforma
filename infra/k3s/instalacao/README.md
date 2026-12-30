@@ -19,7 +19,9 @@ cada um no seu servidor. O de produção ainda não existe; o que se instala por
 | [`versoes.env`](versoes.env) | A versão do k3s e do cert-manager, e as somas do binário, do arquivo de imagens e do manifesto do cert-manager |
 | [`obter.py`](obter.py) | Descarrega os três e recusa o que não tiver a soma. Corre em Python 3.8 ou mais |
 | [`instalar.sh`](instalar.sh) | Instala ou confirma **um** servidor. Corre como root, em cada um |
-| [`acesso-de-excepcao.sh`](acesso-de-excepcao.sh) | Põe no servidor o portão das decisões de pagamento, com a chave de cada pessoa (KAM-484) |
+| [`acesso-de-excepcao.sh`](acesso-de-excepcao.sh) | Em `staging`, põe no servidor o portão das decisões de pagamento, com a chave de cada pessoa (KAM-484) |
+| [`consola-de-producao.sh`](consola-de-producao.sh) | O mesmo em `prod`, com a ordem do fundador, duas pessoas e o SSH fechado à Internet (KAM-613) |
+| [`portao.sh`](portao.sh) | O que os dois fazem de igual. Não se corre sozinho |
 | [`no.env.exemplo`](no.env.exemplo) | A configuração de um servidor, sem valores |
 | [`manifestos/`](manifestos/) | Os discos, o registo de imagens, a entrada, o emissor do cert-manager, a rota e o ConfigMap que diz o ambiente |
 | [`imagens-do-k3s.yaml`](imagens-do-k3s.yaml) | As imagens que o próprio k3s corre |
@@ -96,9 +98,13 @@ O ficheiro fica **fora do repositório**: uma linha `<pessoa> <tipo> <base64>` p
 produtos (KAM-503); com `documentos:<pessoa>`, só vê os documentos dos registos e decide os casos deles (KAM-531), e uma chave de pagamentos não os
 abre; sem prefixo, decide pagamentos, nomes e se uma loja fica limitada (KAM-529). Substitui a lista anterior toda, e
 duas chaves da mesma pessoa levam o mesmo código. Corre-se outra vez **quando a senha do `kamba_breakglass` rodar**, porque o servidor guarda uma
-cópia. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
+cópia, e **quando uma instalação avisar que a consola não é a dela** (KAM-613), porque a instalação não a actualiza. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
 
-Ensaiado num servidor descartável, Ubuntu 20.04, com k3s 1.31.5 (`../../../docs/evidencia/KAM-484.md`). Como se usa:
+Em `prod` este guião recusa, de propósito: corre-se o `consola-de-producao.sh`, com a mesma lista
+([`instalar-producao.md`](../../../docs/runbooks/instalar-producao.md) §8).
+
+Ensaiado num servidor descartável, Ubuntu 20.04, com k3s 1.31.5 (`../../../docs/evidencia/KAM-484.md`), e em modo `prod`, Ubuntu 24.04, com o
+k3s que se instala (`../../../docs/evidencia/KAM-613.md`). Como se usa:
 [`../../../docs/runbooks/pagamento-retido.md`](../../../docs/runbooks/pagamento-retido.md).
 
 ### Chegar ao cluster
@@ -181,3 +187,5 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.2 | Dezembro 2026 | O portão das decisões de pagamento, `acesso-de-excepcao.sh` | KAM-484 (redigido por agente) |
 | 1.3 | Dezembro 2026 | O `instalar.sh` aceita `prod`: a opção, a configuração e a marca do servidor têm de dizer o mesmo | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | A rota e o certificado no `kamba-entrada`, o único espaço cujos Secrets o Traefik lê (KAM-581) | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | 2026-12-30 | O portão corre-se outra vez quando uma release mexe no programa da consola | KAM-464 (redigido por agente) |
+| 1.6 | 2026-12-30 | A consola em `prod`, `consola-de-producao.sh`, e o que os dois guiões partilham, `portao.sh` | KAM-613 (redigido por agente) |

@@ -72,16 +72,17 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há quatro excepções. Uma é o
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há cinco excepções. Uma é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 A segunda é o `gwy-canais` (KAM-515), que faz como o `com` e tem 180 s para acabar os pedidos a meio.
 A terceira é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
 dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
 ficheiro das rotas antes dos Deployments. A quarta é o `onboarding-web`, o painel e o registo (KAM-521): faz como o `com`, e só abre a
-porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar.
-Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
-quando a versão, a configuração ou os segredos deles mudam.
+porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar. A quinta é o `litellm` (KAM-567): o antigo atende enquanto o novo arranca, que em `staging` já passou de dois minutos. A
+instalação continua a esperar 120 s: se reverter por isso, o assistente não chegou a parar.
+Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot só pára, e o
+LiteLLM só se troca, quando a versão, a configuração ou os segredos deles mudam.
 Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
 resposta; depois vale a de prontidão, de 30 em 30 s. Se um contentor não responder em 15 minutos, o k3s
 **reinicia-o**: um `restartCount` a subir de 15 em 15 minutos é um serviço que não chega a arrancar.
@@ -131,6 +132,19 @@ de 120 a 200. Depois, 29 Deployments prontos e zero reinícios.
 **Durante o *rolling*, não se implanta à mão.** Uma segunda pessoa a mexer numa
 réplica tira a garantia de «uma de cada vez», que é o que permite ao AGR
 reexecutar nós sem efeito duplicado.
+
+**A consola do servidor não se actualiza com a instalação.** O `kamba-breakglass`, por onde se decidem os pagamentos retidos, é um
+ficheiro do servidor e não uma imagem. CONFIRMADO em `staging` a 2026-12-30: com a release `793c599bb` instalada, a consola era a de 2026-12-29, sem
+os comandos de quatro tickets. Quando uma release mexe no `infra/modules/host-base/kamba_breakglass.py`, quem administra o servidor corre
+outra vez o [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/README.md), da árvore instalada e **com a lista completa das chaves**: ela substitui a anterior.
+Cada instalação diz se está atrasada: `consola do servidor: a desta release`, ou um `AVISO` com o que se corre (KAM-613). Só o sabe de uma consola
+posta desde esse ticket; de uma anterior avisa sempre. Em produção o guião é outro: [`instalar-producao.md`](instalar-producao.md) §8.
+
+**Que serviços uma chave nova reinicia** (KAM-610). Só os que a lêem. Cada chave tem um número, no `ConfigMap` `kamba-staging-valores-nomes`,
+que sobe quando o valor muda; um serviço troca-se quando sobe o de uma das que lê. Se o registo faltar ou vier de uma versão
+anterior, trocam-se todos. O `trocar` (KAM-577) reinicia ele próprio quem lê a chave, e a instalação seguinte não o repete. Ficam de fora o `postgres` e a
+fila, que não precisam. Quem mexer no
+Secret à mão reinicia também à mão: o número não sobe sozinho.
 
 ## 4. A reversão
 
@@ -563,3 +577,7 @@ revoga-se no GitHub.
 | 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |
 | 1.13 | Dezembro 2026 | O KAM-608 no §6.5: o *job* que mede em `staging` sem o PC de ninguém, como se lhe pede uma medição e como se instala | Equipa KAMBÁ |
+| 1.14 | Dezembro 2026 | O KAM-610 no §3.1: uma chave nova só reinicia os serviços que a lêem | Equipa KAMBÁ (redigido por agente) |
+| 1.15 | Dezembro 2026 | O KAM-567 no §3.1: o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
+| 1.16 | 2026-12-30 | O §3.1 diz que a consola do servidor não se actualiza com a instalação, e como se actualiza (KAM-464) | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | 2026-12-30 | O §3.1 diz que cada instalação avisa quando a consola do servidor está atrasada (KAM-613) | Equipa KAMBÁ (redigido por agente) |

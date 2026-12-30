@@ -139,6 +139,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-593](tickets/KAM-593.md) | Produção tem uma página pública da política de privacidade | feature | S | P0 | KAM-077, ext:KAM-104 |
 | [KAM-594](tickets/KAM-594.md) | A primeira loja abre por uma lista única do que se liga, por que ordem e com que condição | feature | M | P0 | KAM-574 |
 | [KAM-608](tickets/KAM-608.md) | As medições de `staging` correm dentro do servidor de teste, sem o PC de ninguém | feature | M | P2 | KAM-328, KAM-470 |
+| [KAM-610](tickets/KAM-610.md) | Uma instalação só reinicia o serviço cuja chave mudou | fix | S | P2 | KAM-577 |
+| [KAM-613](tickets/KAM-613.md) | A consola do servidor funciona em produção | fix | M | P1 | KAM-484, KAM-574 |
 
 ---
 

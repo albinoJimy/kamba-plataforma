@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.354"
+versao_dicionario: "1.355"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -22508,11 +22508,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O resto da purga, no processo de lote"
-    canonico: "purgarExternas, PortasDaPurgaExterna (chatwoot.apagarConta, fila.removerDoTenant), PURGA_SEM_ADAPTADOR, PurgaEmCursoError, SQL_PURGAS_EXTERNAS_POR_CORRER; as unidades chatwoot.conta (UNIDADE_DO_CHATWOOT) e valkey.trabalhos (UNIDADE_DA_FILA) do purge_log; o apagarConta do ArquivoDoChatwoot; filaPelaValkey, eDoTenant, TrabalhoQueFicouError, LOTE_DA_FILA = 1 000"
+    canonico: "purgarExternas, PortasDaPurgaExterna (chatwoot.apagarConta, chatwoot.esperarQueDesapareca, fila.removerDoTenant), PURGA_SEM_ADAPTADOR, PurgaEmCursoError, SQL_PURGAS_EXTERNAS_POR_CORRER; as unidades chatwoot.conta (UNIDADE_DO_CHATWOOT) e valkey.trabalhos (UNIDADE_DA_FILA) do purge_log; o apagarConta do ArquivoDoChatwoot; filaPelaValkey, eDoTenant, TrabalhoQueFicouError, LOTE_DA_FILA = 1 000"
     literais:
       - "purgarExternas"
       - "PortasDaPurgaExterna"
       - "chatwoot.apagarConta"
+      - "chatwoot.esperarQueDesapareca"
       - "fila.removerDoTenant"
       - "PURGA_SEM_ADAPTADOR"
       - "PurgaEmCursoError"
@@ -22532,6 +22533,7 @@ entradas:
       - "purgarExternas"
       - "PortasDaPurgaExterna"
       - "chatwoot.apagarConta"
+      - "chatwoot.esperarQueDesapareca"
       - "fila.removerDoTenant"
       - "PURGA_SEM_ADAPTADOR"
       - "PurgaEmCursoError"
@@ -31284,16 +31286,19 @@ entradas:
       - "KAMBA_SMS_PROVIDER"
       - "kassala"
     nomes_nota:
+      - "fornecedores.json"
       - "onboarding"
       - "web"
       - "lote"
+      - "alertas"
+      - "sms"
       - "staging"
       - "prod"
       - "KAMBA_SMS_ENVIO"
       - "ligado"
     variantes_literais: []
   - seccao: "3.120"
-    conceito: "Chave da Kassala"
+    conceito: "Chave do fornecedor de SMS"
     canonico: "sms_agregador_credencial (KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL)"
     literais:
       - "sms_agregador_credencial"
@@ -31301,7 +31306,9 @@ entradas:
     nomes:
       - "sms_agregador_credencial"
       - "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
-    nomes_nota: []
+    nomes_nota:
+      - "fornecedor"
+      - "chave"
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Números a que se manda a sério"
@@ -31317,7 +31324,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.120"
     conceito: "Alertas do fornecedor"
-    canonico: "sms_chave_recusada, sms_sem_saldo, sms_recusado, sms_sem_ligacao, sms_incerto, sms_so_o_falso, sms_lista_invalida"
+    canonico: "sms_chave_recusada, sms_sem_saldo, sms_recusado, sms_sem_ligacao, sms_incerto, sms_so_o_falso, sms_lista_invalida, sms_fornecedor_invalido"
     literais:
       - "sms_chave_recusada"
       - "sms_sem_saldo"
@@ -31326,6 +31333,7 @@ entradas:
       - "sms_incerto"
       - "sms_so_o_falso"
       - "sms_lista_invalida"
+      - "sms_fornecedor_invalido"
     nomes:
       - "sms_chave_recusada"
       - "sms_sem_saldo"
@@ -31334,8 +31342,12 @@ entradas:
       - "sms_incerto"
       - "sms_so_o_falso"
       - "sms_lista_invalida"
+      - "sms_fornecedor_invalido"
     nomes_nota:
       - "outcome"
+      - "alertas"
+      - "sms"
+      - "staging"
       - "sms_incerto"
     variantes_literais: []
   - seccao: "3.120"

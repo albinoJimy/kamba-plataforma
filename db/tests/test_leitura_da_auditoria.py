@@ -201,6 +201,18 @@ class TestLinhaDeComandos(ComDuasLojas):
                 self.assertEqual(self._correr(*argumentos)[0], 2)
                 ligar.assert_not_called()
 
+    def test_o_pod_de_quem_le_espera_sem_ligar_e_sai_logo(self) -> None:
+        """O Pod da `leitura-da-auditoria` nao le nada: le quem la entra, e assim as linhas nao ficam no registo do no."""
+        with mock.patch.object(auditoria, "_ligar") as ligar, mock.patch.object(auditoria.time, "sleep") as dormir, \
+                mock.patch.object(auditoria.signal, "signal") as sinal:
+            self.assertEqual(self._correr("esperar")[0], 0)
+        ligar.assert_not_called()
+        dormir.assert_called_once()
+        self.assertEqual(sinal.call_args.args[0], auditoria.signal.SIGTERM)
+        with self.assertRaises(SystemExit) as saida:
+            sinal.call_args.args[1]()
+        self.assertEqual(saida.exception.code, 0)
+
     def test_ver_as_sessoes_de_uma_chave_fica_na_cadeia_de_plataforma(self) -> None:
         self.assertEqual(self._correr("breakglass", "--actor", "SHA256:x", "--por", QUEM, "--motivo", MOTIVO)[0], 0)
         cursor = self.admin.cursor()

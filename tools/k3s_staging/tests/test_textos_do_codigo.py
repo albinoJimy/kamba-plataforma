@@ -96,7 +96,7 @@ class TestGuiao(unittest.TestCase):
                 self.assertEqual((codigo, len(pedidos)), (1, 3))
                 self.assertEqual((linhas[-1]["aceite"], linhas[-1]["motivo"]), (False, motivo))
 
-    def test_nao_manda_fora_de_horas_nem_sem_a_kassala(self) -> None:
+    def test_nao_manda_fora_de_horas_nem_sem_fornecedor(self) -> None:
         for hora in (7.99, 20):
             self.assertEqual(correr([], hora=hora, a_serio=True)[::2], (2, []))
         # As 19:59: o primeiro ainda sai, e o segundo ja seria as 20 h.
@@ -116,18 +116,19 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual((codigo, len(pedidos)), (1, 2))
 
     def test_no_pod_so_se_manda_com_texto_e_tudo_pronto(self) -> None:
-        """O JavaScript a serio, com a Kassala e o cofre trocados por falsos."""
+        """O JavaScript a serio, com o fornecedor e o cofre trocados por falsos."""
         node = shutil.which("node")
         if node is None:
             self.skipTest("sem node")
         imports = re.compile(r'^const (\{.*\}) = await import\("[^"]+"\);$', re.M)
         self.assertEqual(len(imports.findall(textos_do_codigo.NO_LOTE)), 2)
         falsos = """
-const { EnvSecretProvider, REF_DESTINOS, anelDaCredencial, numerosAutorizados, pedirNaKassala, transporteDaKassala } = {
+const { EnvSecretProvider, REF_DESTINOS, chavesNoCofre, fornecedorEscolhido, numerosAutorizados, pedirSms, transporteDeSms } = {
   EnvSecretProvider: class { async get() { return process.env.LISTA; } }, REF_DESTINOS: "d",
-  anelDaCredencial: async () => { if (!process.env.CHAVE) throw new Error("ausente"); return [process.env.CHAVE, null]; },
-  numerosAutorizados: (l) => l.split(","), transporteDaKassala: () => null,
-  pedirNaKassala: async (o, n, t) => { console.log(JSON.stringify([o.chaves, n, t])); return null; },
+  chavesNoCofre: async () => (process.env.CHAVE ? [process.env.CHAVE] : []),
+  fornecedorEscolhido: (env) => { if (!env.KAMBA_SMS_PROVIDER) throw new Error("por escolher"); return { url: "u" }; },
+  numerosAutorizados: (l) => l.split(","), transporteDeSms: () => null,
+  pedirSms: async (o, n, t) => { console.log(JSON.stringify([o.chaves, n, t])); return null; },
 };
 """
         programa = falsos + imports.sub("", textos_do_codigo.NO_LOTE)

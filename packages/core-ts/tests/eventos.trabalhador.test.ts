@@ -18,9 +18,11 @@ import { beforeEach, describe, it } from "node:test";
 
 import { lerEnvelope } from "../src/eventos/envelope.ts";
 import {
+  ESPERAS_PELO_ARQUIVO_MS,
   EventoDesconhecidoError,
   SQL_ENVELOPE_DO_EVENTO,
   TenantEmFaltaError,
+  envelopeDepoisDoCommit,
   envelopeDoEvento,
   tenantDoJob,
 } from "../src/eventos/trabalhador_bullmq.ts";
@@ -129,6 +131,30 @@ describe("a leitura do envelope no arquivo", () => {
   it("zero linhas é «o arquivo não tem este evento»", async () => {
     bd.arquivo = [];
     await assert.rejects(envelopeDoEvento(bd, EVENTO, TENANT), EventoDesconhecidoError);
+  });
+
+  it("um evento que o publicador ainda está a arquivar lê-se na mesma entrega, sem os 5 s do adiar (KAM-611)", async () => {
+    const linhas = bd.arquivo;
+    bd.arquivo = [];
+    const esperas: number[] = [];
+    const lido = await envelopeDepoisDoCommit(bd, EVENTO, TENANT, async (ms) => {
+      esperas.push(ms);
+      if (esperas.length === 2) bd.arquivo = linhas;
+    });
+    assert.deepEqual(lido, lerEnvelope(envelope()));
+    assert.deepEqual(esperas, ESPERAS_PELO_ARQUIVO_MS.slice(0, 2));
+  });
+
+  it("um evento que nunca chega desiste em menos de um segundo, e outra falha não espera", async () => {
+    bd.arquivo = [];
+    const esperas: number[] = [];
+    const esperar = async (ms: number): Promise<void> => void esperas.push(ms);
+    await assert.rejects(envelopeDepoisDoCommit(bd, EVENTO, TENANT, esperar), EventoDesconhecidoError);
+    assert.deepEqual(esperas, ESPERAS_PELO_ARQUIVO_MS);
+    assert.ok(esperas.reduce((a, b) => a + b, 0) < 1_000);
+    esperas.length = 0;
+    await assert.rejects(envelopeDepoisDoCommit(bd, EVENTO, "", esperar), TenantEmFaltaError);
+    assert.deepEqual(esperas, []);
   });
 
   it("devolve o envelope já validado", async () => {

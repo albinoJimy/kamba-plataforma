@@ -65,7 +65,8 @@ Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo:
 | O `proxy-saida` | O SMS não sai. A `entrada_publica_em_baixo` dispara, mas só se vê no Alertmanager | **Ninguém**: a vigia de fora vê a entrada, que continua boa |
 | A Meta deixa de entregar os webhooks, com a entrada de pé | O `ingress_parado` acende e não dá SMS em `staging`: não se distingue de uma loja sem clientes | **Ninguém**, em `staging` |
 | A Kassala a responder mal (5xx, ou sem resposta) | Não se sabe se o SMS saiu, por isso conta para o tecto e tenta-se na chamada seguinte. Com três P1 acesos, pouco mais de uma hora disto gasta as 24 h | **Ninguém**: o `alertas_sms_a_falhar` e o `alertas_sms_tecto_atingido` só se vêem no Alertmanager |
-| A aplicação de mensagens do telefone | Pode pôr o SMS no spam, sem tocar. Aconteceu a dois códigos do KAM-483, do mesmo remetente; o primeiro alerta não ficou marcado | **Ninguém**. Guardar o remetente «KAMBA» nos contactos pode ajudar: NÃO VERIFICADO |
+| A aplicação de mensagens do telefone | Pode pôr o SMS no spam, e talvez sem tocar. Aconteceu aos códigos do KAM-483 e, a 2026-12-30, aos dois SMS da `entrada_publica_em_baixo` ([evidência](../evidencia/KAM-527.md) §7) | **Ninguém**, salvo a entrada em baixo, que a vigia de fora também vê. **Limite aceite pelo fundador a 2026-12-30.** Quem recebe marca o remetente «KAMBA» como seguro; que isso chegue é NÃO VERIFICADO |
+| O telefone desligado ou sem rede | O SMS só chega quando ele voltar, se chegar | **Ninguém**: só uma segunda pessoa a receber |
 | A Kassala, o saldo ou a rede do telemóvel | O SMS não sai, ou sai e não chega. A Kassala não diz se chegou | **Ninguém** |
 
 A base, a fila, o WhatsApp e os nossos serviços podem estar todos em baixo: este caminho não os usa.
@@ -102,6 +103,9 @@ O que tem de estar feito antes está em [`lista.yaml`](../../infra/k3s/prod/list
 **Com poucas lojas, o `ingress_parado` gasta SMS sem haver avaria**: acende com dez minutos de dia sem mensagens de cliente nenhum, até quatro
 SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não manda, ou se espera por mais movimento.
 
+**Risco aceite pelo fundador a 2026-12-30, que não trava a abertura:** o SMS é o único caminho. Um alerta grave pode cair no spam do telefone, ou não chegar com
+ele desligado ou sem rede, e ninguém o sabe. No telefone de quem opera, marca-se antes o remetente «KAMBA» como seguro. Só uma segunda pessoa a receber cobre o resto.
+
 ## 6. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -111,3 +115,4 @@ SMS por dia. Antes de ligar escolhe-se se ele manda SMS, como em `staging` não 
 | 0.3 | Dezembro 2026 | **KAM-578**: o «resolvido» espera 15 min, e um alerta que volta nesse prazo não dá SMS | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Dezembro 2026 | **KAM-574**: em `prod` a escolha dos SMS passa a ser explícita | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | Dezembro 2026 | **KAM-592**: o processo passa a existir em `prod`, desligado, e o que é preciso para o ligar (§5) | Equipa KAMBÁ (redigido por agente) |
+| 0.6 | Dezembro 2026 | **KAM-527**: dois alertas também vieram marcados como spam, e a decisão de ficar só com o SMS | Equipa KAMBÁ (redigido por agente) |

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.2 |
+| Versão | 2.5 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -59,8 +59,8 @@ cd tools && python -m secrets_inventory --root .. procedimentos
 |---|---|---|
 | Com anel, sem dados cifrados por baixo | nenhum | §3.1, §3.11 |
 | Chave que cifra ou procura dados guardados | nenhum, mas a antiga só sai com zero por passar | §3.5, §3.7, §3.9, §3.12 |
-| Senha da base | **sim**, medido: 6 segundos no ensaio, com serviços de brincar | §3.13 |
-| Senha da fila | nenhum | §3.14 |
+| Senha da base | **sim**: em `staging`, ligações recusadas em dois minutos seguidos e o `idx` parado 23 s | §3.13 |
+| Senha da fila | nenhum nos serviços com arranque sobreposto; **o Chatwoot pára**: 195 s em `staging` | §3.14 |
 | *Token* interno, par do armazenamento | **sim**, o tempo de reiniciar os dois lados | §3.15 |
 | De um fornecedor | depende do fornecedor | §3.2, §3.3, §3.16 a §3.18 |
 
@@ -96,6 +96,9 @@ Num segredo com anel os passos são:
 que os outros ainda não abriam.
 
 Nos outros há um só passo, `trocar`.
+
+**Os alertas `orcamento_de_erro_burn_*` podem acender.** Contam o tempo em que falta alguma réplica, e não pedidos falhados: em `staging`, 12,5
+minutos em seis trocas seguidas chegaram para os dois. Olha-se para os pedidos, e o alerta apaga-se sozinho.
 
 **A chave que sai não se apaga.** Fica guardada no servidor com o nome `RETIRADA.<nome>.<hora>`, fora do alcance dos serviços,
 porque **uma cópia da base feita antes da troca só se abre com ela**. Destrói-se quando já não houver nenhuma dessas
@@ -143,8 +146,8 @@ instalar outra vez a versão que lá está ([`instalar-producao.md`](instalar-pr
 
 O procedimento é o de [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md), com a
 ordem do §4 dele em incidente (parar o proxy, fornecedores, *master key*, chaves
-virtuais). Em `staging` a `litellm_master_key` troca-se com `trocar` (§3.0): o proxy reinicia, e durante esse
-tempo as respostas saem do modo de recurso. A do fornecedor entra pelo `segredos --doppler --so`.
+virtuais). Em `staging` a `litellm_master_key` troca-se com `trocar` (§3.0): o proxy antigo atende até o
+novo estar pronto (KAM-567, por medir em `staging`). A do fornecedor entra pelo `segredos --doppler --so`.
 
 A `stt_provider_key` troca-se como a do fornecedor: emitir, guardar, reiniciar, experimentar um áudio, revogar a antiga. A
 `litellm_screening_key` é uma chave virtual da própria plataforma: apaga-se a antiga no proxy e provisiona-se outra (§3 dessa página).
@@ -317,7 +320,7 @@ segunda troca. Com um ano entre trocas, falta tempo; num roubo, a primeira troca
 |---|---|
 | `segredo_intents`, `chave_da_ligacao_de_descarga`, `pepper_sms_destino` | 24 horas |
 | `segredo_onboarding_assinatura` | 30 dias (proposta), ou os convites mais velhos deixam de abrir |
-| `sms_agregador_credencial` | até sair um SMS com a nova; só então se revoga a antiga no fornecedor. `--doppler` |
+| `sms_agregador_credencial` | até sair um SMS com a nova; só então se revoga a antiga no fornecedor. `--doppler`. Guarda-se `<fornecedor>::<chave>`; mudar de fornecedor é o [`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md) |
 
 O `sms_recibo_segredo` e o `pepper_contact_xtenant` também têm anel, mas `staging` não os tem e o comando recusa-os. Quando se
 ligarem: no primeiro a antiga espera por um recibo assinado com o novo; no segundo pode sair logo, e hoje não existe em produção.
@@ -335,15 +338,21 @@ ligarem: no primeiro a antiga espera por um recibo assinado com o novo; no segun
 
 **Há corte.** O PostgreSQL aceita uma senha por papel: entre a mudança e o arranque de cada serviço, as ligações novas dele
 falham. As abertas continuam. Faz-se fora das horas de venda. No ensaio, com serviços de brincar que arrancam num segundo, a base recusou ligações durante 6 segundos; com
-os verdadeiros conta-se com o tempo que o mais lento leva a ficar pronto.
+os verdadeiros conta-se com o tempo que o mais lento leva a ficar pronto. Em `staging`, a 2026-12-30, a troca levou 141 s: 15 ligações recusadas,
+todas nos dois primeiros minutos, e o `idx` parado 23 s.
+
+**O cliente espera, e a margem é curta.** Na mesma troca, três respostas a clientes saíram 42, 42 e 162 s depois, quando o normal eram 1 a 7 s.
+A fila repete o pedido, e a mais lenta entrou na quinta de seis tentativas: a sexta só vinha 10 minutos depois. Com um servidor mais lento,
+o cliente recebia o aviso de falha. Antes de começar, confirma-se que nenhum serviço está em falta e que não corre uma instalação.
 
 O inventário diz `anel: true` em algumas, e **isso não evita o corte**: a cadeia de ligação leva uma só. Em produção, a senha
 nova entra na base pelo passo que prepara a base em cada instalação. A do `db_copia_password` pede também reiniciar o serviço das cópias.
 
 ### 3.14 `queue_password`
 
-`trocar`. A fila aceita as duas senhas enquanto os serviços reiniciam um a um: **sem corte** (medido: zero recusas). No fim tira
-a antiga e prova que é recusada. Em produção, enquanto não houver comando, é uma troca com corte: o §2 e o §5 do
+`trocar`. A fila aceita as duas senhas enquanto os serviços reiniciam um a um, e não recusa nenhuma (medido no ensaio e em `staging`). No fim tira
+a antiga e prova que é recusada. **Mas um serviço que não arranca ao lado do antigo pára enquanto reinicia:** o Chatwoot (`Recreate`) parou
+195 s em `staging`, a 2026-12-30. Nesse tempo os colegas da loja não vêem as conversas: faz-se fora das horas de atendimento. A troca toda levou 11 minutos. Em produção, enquanto não houver comando, é uma troca com corte: o §2 e o §5 do
 [`instalar-producao.md`](instalar-producao.md) mudam a fila e os serviços no mesmo passo.
 
 ### 3.15 Os *tokens* entre serviços e as chaves do armazenamento
@@ -464,6 +473,9 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.5 | 2026-12-30 | **KAM-567**: o §3.3, o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
+| 2.4 | 2026-12-30 | **KAM-577**: o que a troca em `staging` mediu. A da fila pára o Chatwoot (§3.14), e a da base tem o corte verdadeiro (§3.13). | Equipa KAMBÁ (redigido por agente) |
+| 2.3 | 2026-12-30 | **KAM-609**: a chave do fornecedor de SMS guarda-se com o nome dele à frente (§3.11) | Equipa KAMBÁ (redigido por agente) |
 | 2.2 | 2026-12-29 | **KAM-592**: o `sms_alertas_destino`, o telefone que recebe os alertas em `prod` (§3.17) | Equipa KAMBÁ (redigido por agente) |
 | 2.1 | 2026-12-29 | **KAM-577**: a chave de cifra que sai guarda-se 70 dias e uma folga, e não 35: o fornecedor da cópia da base guarda as versões apagadas (KAM-575). | Equipa KAMBÁ (redigido por agente) |
 | 2.0 | Dezembro 2026 | **KAM-577**: os procedimentos passam do *compose* para o k3s, um por tipo, com o corte de cada um e a prova de que a antiga é recusada. O §3.0 dá o comando `trocar` e a ordem em que ninguém deixa de ler; o §3.5 passa a ter comando; nascem os §3.9 a §3.18, a emergência (§4), o cofre em baixo (§5) e a lista do que não se ensaiou (§6). Deixa de valer o §0 antigo, do *compose* e do ficheiro de segredos | Equipa KAMBÁ (redigido por agente) |

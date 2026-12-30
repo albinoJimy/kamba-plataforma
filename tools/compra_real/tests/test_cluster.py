@@ -280,7 +280,7 @@ class ClusterFalso:
         if args[:2] == ("get", "configmap") and aplicar.IDENTIDADE in args:
             return self.ambiente
         if args[:2] == ("get", "configmap"):  # o dos nomes do Secret (KAM-294)
-            return " ".join(self.nomes) + "|1"
+            return json.dumps({"data": {"nomes": " ".join(self.nomes), "versao": "1"}})
         if args[:2] == ("get", "service"):
             return "10.0.0.10"
         if args[:2] == ("get", "ingress"):

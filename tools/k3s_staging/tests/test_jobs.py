@@ -11,7 +11,7 @@ import json
 import unittest
 from pathlib import Path
 
-from k3s_staging import fonte, jobs, lint
+from k3s_staging import ambiente, fonte, jobs, lint
 from k3s_staging.tests.test_aplicar import IMAGENS, Ensaio, Falso, _com
 from k3s_staging import aplicar
 from unittest import mock
@@ -59,11 +59,13 @@ class TestOInventario(unittest.TestCase):
         # KAM-438: a volta dos lembretes.
         # KAM-412: as contas dos indicadores de vendas.
         # KAM-499: a releitura dos conteudos quando a politica muda.
+        # KAM-601: o molde de quem le a auditoria; esta parado, e so uma pessoa o corre.
         # KAM-533: a verificacao do registo dos pagamentos, e a procura de anomalias.
         self.assertEqual(
             por_estado["agendado"],
             [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
-             "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
+             "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "leitura-da-auditoria",
+             "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
         )
         # KAM-574: as particoes deixaram de viver dentro da purga, que em `prod` esta parada.
         self.assertEqual(por_estado["dentro_de"], [])
@@ -82,6 +84,15 @@ class TestOInventario(unittest.TestCase):
             },
         )
         self.assertGreaterEqual(len(por_estado["por_agendar"]), 10)
+
+    def test_a_leitura_da_auditoria_nunca_corre_sozinha(self):
+        """KAM-601: parada nos dois ambientes, com a chave do `kamba_audit` e mais nenhuma, e sem ler ao arrancar."""
+        for amb in (ambiente.STAGING, ambiente.PROD):
+            with self.subTest(amb.nome):
+                self.assertIn("leitura-da-auditoria", amb.suspensos)
+                job = next(j for j in jobs.ler(RAIZ, amb) if j.nome == "leitura-da-auditoria")
+                self.assertEqual(job.papeis, ("kamba_audit",))
+                self.assertEqual(job.comando[-1], "esperar")
 
     def test_cada_linha_tem_o_ponto_de_entrada_com_linha(self):
         for job in INVENTARIO:

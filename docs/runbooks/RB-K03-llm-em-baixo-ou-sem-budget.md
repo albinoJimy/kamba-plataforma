@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K03** |
-| Versão | 1.6 |
+| Versão | 1.7 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
 | Severidade | **P1** (tecto de uma loja esgotado), **P2** (filas e latência), **P3** (aviso aos 80% e chamada recusada) |
 | Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
@@ -186,8 +186,8 @@ docker logs --since 30m kamba-prod-agr-1
    ```
 
    O `orcamento_do_modelo_por_medir` diz que o `onboarding-lote` não lê o proxy, ou está em baixo. No mesmo registo,
-   `orcamentos_por_ler` traz o motivo: `litellm_401` é a chave mestra (depois de a rodar, reiniciar o
-   `onboarding-lote`); `litellm_200` é uma chave de loja com o gasto ou o tecto ilegível, que pára a leitura de
+   `orcamentos_por_ler` traz o motivo: `litellm_401` é a chave mestra (depois de a rodar é
+   esperado até o proxy novo estar pronto; se continuar, reiniciar o `onboarding-lote`); `litellm_200` é uma chave de loja com o gasto ou o tecto ilegível, que pára a leitura de
    todas; outro valor é o `litellm` sem responder.
 5. A chave do *screening* é uma só para todas as lojas: esgotada, os produtos novos que precisem
    dele ficam por publicar em todas. Sobe-se com `python infra/llm/chaves.py provisionar-screening`.
@@ -243,3 +243,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.4 | Dezembro 2026 | **KAM-567**: o §0, ponto 3, diz desde quando o tecto trava com o Haiku 5.5, e o §3.3 como saber que loja esgotou. | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-571**: o aviso aos 80% do tecto de cada loja, e onde se lê que loja é. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-571**: o tecto esgotado passa a P1 e sai por SMS (escolha do fundador de 2026-12-28). | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-567**: no §3.3, o `litellm_401` é esperado durante a troca da chave mestra | Equipa KAMBÁ (redigido por agente) |

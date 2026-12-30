@@ -546,7 +546,10 @@ export function portasDoOffboarding(o: {
       chatwoot:
         baseDoChatwoot === ""
           ? PURGA_SEM_ADAPTADOR.chatwoot
-          : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
+          : {
+              apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId),
+              esperarQueDesapareca: async (accountId) => (await chatwoot()).esperarQueDesapareca(accountId),
+            },
       fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
       segredos: segredosNaPurga(o.atendimento ?? null, o.ambiente),
     },
