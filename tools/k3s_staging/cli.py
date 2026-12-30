@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
+    aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -68,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     m = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
+    jornada.argumentos(x)
+    x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
@@ -241,6 +243,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return escolhas.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "aviso-do-ritmo":
+            return aviso_do_ritmo.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "pagar-a-antiga":

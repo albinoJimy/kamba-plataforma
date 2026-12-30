@@ -75,6 +75,7 @@ from .social import painel as painel_social
 from .catalogo.visao import VisaoPeloGateway
 from .api_interna import SEGREDO_DA_API, SEGREDO_DO_PAINEL, rotas
 from .app import create_app
+from .aviso_do_ritmo import avisador
 from .checkpointer import CheckpointerDoAgr
 from .contexto import assistente_no_painel_ligado
 from .conversa import leitor, leitor_da_loja, leitor_de_contacto, leitor_de_papel
@@ -1721,6 +1722,11 @@ def main() -> int:
                     lambda tenant_id: ler_do_atendimento(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
+                # KAM-603: quem passa do ritmo sabe-o, uma vez por excesso.
+                avisar_o_cliente=avisador(
+                    ligar_para_saida,
+                    aviso=lambda motivo: log.info(outcome="admissao", error_code=motivo),
+                ),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503
                 # e o evento fica na fila — e o que a omissao de `rotas` faz.
                 eventos=consumidor_de_eventos,

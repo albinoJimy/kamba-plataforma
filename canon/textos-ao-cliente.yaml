@@ -76,6 +76,13 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SO_TEXTO_POR_PAGAR"
 
+  # KAM-603: *proposta*, por aprovar. Sem botões: um toque dentro do mesmo minuto perdia-se outra vez.
+  - id: agr_muitas_mensagens
+    texto: "Recebi muitas mensagens seguidas e não consegui ler todas. Espere um minuto e envie outra vez o que falta."
+    accao_seguinte: "esperar um minuto e enviar outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/aviso_do_ritmo.py#MSG_MUITAS_MENSAGENS"
+
   # KAM-384: *proposta*, por aprovar. Vão com os botões «Procurar produto» e «Falar com um colega».
   - id: vendedor_imagem_recebida
     texto: "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."

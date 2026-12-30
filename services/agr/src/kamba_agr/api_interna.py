@@ -88,6 +88,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from .admissao import Admissao, TectoDoTenantCheioError
+from .aviso_do_ritmo import pede_aviso
 from .contexto import (
     PERSONA_DONO,
     PREFIXO_DO_WAMID_DO_PAINEL,
@@ -331,6 +332,7 @@ def rotas(
     eventos: Any = None,
     decidir: Callable[..., Awaitable[str]] | None = None,
     credencial_do_painel: Callable[[], str] | None = None,
+    avisar_o_cliente: Callable[[InvocacaoDoAgente], Awaitable[bool]] | None = None,
 ) -> list[Route]:
     """As rotas internas, com as portas que elas precisam.
 
@@ -356,6 +358,10 @@ def rotas(
 
     `credencial_do_painel` e o `agr_painel_token` (KAM-223), so para o
     `/internal/turn`. Por omissao `None`, e entao so a do *shim* entra.
+
+    `avisar_o_cliente` (KAM-603) diz ao cliente que passou do ritmo, uma vez por
+    excesso. Nunca levanta: `False` diz que falhou, e a mensagem seguinte
+    volta a tentar. Por omissao, o descarte continua calado.
     """
 
     async def turno(pedido: Request) -> JSONResponse:
@@ -392,6 +398,13 @@ def rotas(
                 if not admissao.aceita_o_ritmo(invocacao):
                     if admissao.deve_avisar(invocacao) and aviso is not None:
                         aviso("ritmo_excedido")
+                    if (
+                        avisar_o_cliente is not None
+                        and pede_aviso(invocacao)
+                        and admissao.novo_excesso(invocacao)
+                        and not await avisar_o_cliente(invocacao)
+                    ):
+                        admissao.esquecer_o_excesso(invocacao)
                     return JSONResponse({"outcome": "descartado"}, status_code=200)
                 desfecho = await executar(invocacao)
         except InvocacaoInvalidaError as erro:
