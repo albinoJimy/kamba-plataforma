@@ -92,7 +92,8 @@ kubectl -n $N exec job/$J -- /bin/sh /run/kamba/lancador.sh python db/auditoria.
 
 kubectl -n $N delete job $J
 ```
-`não verificado` em `staging` nem em produção. As linhas vão só para o teu terminal ou ficheiro, e não ficam nos registos do
+`verificado` em `staging` a 2026-12-30, na loja de teste; `não verificado` em produção. O aviso `UserWarning: DB-API extension
+cursor.connection used` aparece sempre e não quer dizer nada: conta o código de saída. As linhas vão só para o teu terminal ou ficheiro, e não ficam nos registos do
 nó: por isso é um `exec`, e não um Job que leia sozinho. O extracto é prova: o destino é o do §3, passo 5. O
 `breakglass`, que mostra as sessões de uma chave, não corre aqui: lê com o `kamba_batch`.
 
@@ -169,3 +170,4 @@ canais da [lista de contactos](../seguranca/contactos_incidentes.md), por papel.
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**). Remete para `docs/seguranca/resposta_incidentes.md` (KAM-113) em vez de o duplicar, como esse documento pede; acrescenta a entrada, o encaminhamento face aos vizinhos, os comandos dos primeiros minutos com a marca de verificação e as lacunas do §0 | KAM-083 |
 | 1.1 | Dezembro 2026 | **KAM-600**: os dois alertas que activam este runbook, e o que cada um diz. | Equipa KAMBÁ (redigido por agente) |
 | 1.2 | Dezembro 2026 | **KAM-601**: o §2 diz onde se lê a auditoria. Até aqui não havia sítio nenhum. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | **KAM-601**: os comandos do §2 correram em `staging`, e o aviso que mostram não é uma falha. | Equipa KAMBÁ (redigido por agente) |
