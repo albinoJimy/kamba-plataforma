@@ -15663,6 +15663,11 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         RAIZ / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
         destino / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
     )
+    # KAM-143: os guioes de operacao (600 KB). O `test_corrigir_telefone.py` da
+    # `tests_entrada` e dois da `tests_lote` correm a consulta que o guiao manda
+    # correr; sem a pasta a linha de base cai com `FileNotFoundError` (corrida
+    # `52719274695`, fatias 1 a 4).
+    shutil.copytree(RAIZ / "docs" / "runbooks", destino / "docs" / "runbooks", ignore=ignorar)
     for pasta in (("infra", "compose"), ("infra", "k3s"), ("infra", "backup"),
                   ("infra", "modules"), ("policy", "categorias")):
         shutil.copytree(RAIZ.joinpath(*pasta), destino.joinpath(*pasta), ignore=ignorar)
