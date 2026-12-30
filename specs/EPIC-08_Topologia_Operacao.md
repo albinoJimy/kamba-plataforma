@@ -138,6 +138,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-592](tickets/KAM-592.md) | Os três processos que só o ambiente de teste tem existem em produção, desligados | feature | M | P0 | KAM-574 |
 | [KAM-593](tickets/KAM-593.md) | Produção tem uma página pública da política de privacidade | feature | S | P0 | KAM-077, ext:KAM-104 |
 | [KAM-594](tickets/KAM-594.md) | A primeira loja abre por uma lista única do que se liga, por que ordem e com que condição | feature | M | P0 | KAM-574 |
+| [KAM-608](tickets/KAM-608.md) | As medições de `staging` correm dentro do servidor de teste, sem o PC de ninguém | feature | M | P2 | KAM-328, KAM-470 |
 
 ---
 
@@ -6211,7 +6212,7 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-078 |
-| Bloqueia | KAM-336 |
+| Bloqueia | KAM-336, KAM-608 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/runbooks/deploy-e-reversao.md` (§3.1, §5, §6, §7), `../docs/adr/ADR-L014-gates-reservados-sem-bloquear.md`, `../tools/release/`, `../tools/k3s_staging/`, `../tools/supply_chain/ci_chaves.py`, `../ci/licenses.yaml`, `../ci/thresholds.yaml`, `../.github/workflows/ci.yaml` |
 

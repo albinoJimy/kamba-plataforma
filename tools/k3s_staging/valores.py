@@ -30,6 +30,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import signal
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -633,8 +634,12 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
 
     `em_directo`: a saida aparece linha a linha, para uma medicao que espera muito tempo (KAM-459).
     """
-    from .aplicar import redigir
+    from .aplicar import Recusado, redigir
 
+    if transporte == DAQUI:
+        if parado():
+            raise Recusado("o servidor mandou parar")
+        return _correr_aqui(texto, tempo, em_directo)
     try:
         r = subprocess.run(
             transporte, input=texto, stdout=None if em_directo else subprocess.PIPE, stderr=subprocess.PIPE,
@@ -643,14 +648,72 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
     except subprocess.TimeoutExpired:
         print("segredos: o no nao respondeu a tempo", file=sys.stderr)
         return TEMPO_ESGOTADO
-    sys.stdout.write(r.stdout or "")
-    erros = [x for x in r.stderr.splitlines() if x.strip() and "post-quantum" not in x]
-    sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in erros[-15:]))
+    _dizer(r.stdout, r.stderr, redigir)
     return r.returncode
+
+
+def _dizer(saida: str | None, erros: str, redigir) -> None:
+    sys.stdout.write(saida or "")
+    linhas = [x for x in erros.splitlines() if x.strip() and "post-quantum" not in x]
+    sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in linhas[-15:]))
+
+
+#: O destino de quem ja esta no servidor: o guiao corre aqui, sem `ssh` (o *job* `medir`, KAM-608).
+AQUI = "aqui"
+#: Um `SIGTERM` tem de chegar ao guiao como uma saida, para ele repor o que mudou: sem isto o Python morre sem `finally`.
+#: So o primeiro conta: outro a meio da reposicao cortava-a.
+_LANCADOR = """import signal, sys
+def _parar(*_):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    sys.exit(143)
+signal.signal(signal.SIGTERM, _parar)
+exec(compile(sys.stdin.read(), "<guiao>", "exec"), {"__name__": "__main__"})
+"""
+DAQUI = [sys.executable, "-c", _LANCADOR]
+#: *Proposta*: quanto se espera que um guiao mandado parar acabe de repor. O Pod da mais do que isto (`medir.yaml`).
+ESPERA_DA_REPOSICAO_S = 480
+_parado = False
+
+
+def parado() -> bool:
+    return _parado
+
+
+def esperar_pelo_guiao() -> None:
+    """Quem esta acima de um guiao que corre aqui nao morre com o `SIGTERM`: toma nota, e espera que ele reponha."""
+    def nota(*_: object) -> None:
+        global _parado
+        _parado = True
+
+    signal.signal(signal.SIGTERM, nota)
+
+
+def _correr_aqui(texto: str, tempo: float, em_directo: bool) -> int:
+    """Por `ssh`, um guiao que passa do tempo continua no no e acaba de repor. Aqui era morto: manda-se parar, e espera-se."""
+    from .aplicar import redigir
+
+    codigo = None
+    with subprocess.Popen(DAQUI, stdin=subprocess.PIPE, stdout=None if em_directo else subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as processo:
+        try:
+            saida, erros = processo.communicate(texto, timeout=tempo)
+        except subprocess.TimeoutExpired:
+            print("segredos: o guiao passou do tempo", file=sys.stderr)
+            codigo = TEMPO_ESGOTADO
+            processo.terminate()
+            try:
+                saida, erros = processo.communicate(timeout=ESPERA_DA_REPOSICAO_S)
+            except subprocess.TimeoutExpired:
+                processo.kill()
+                saida, erros = processo.communicate()
+    _dizer(saida, erros, redigir)
+    return processo.returncode if codigo is None else codigo
 
 
 def transporte_ssh(destino: str, chave: Path, doppler: bool = False, conhecido: bool = False) -> list[str]:
     """`conhecido`: so um servidor cuja chave ja esta no `known_hosts`, diga o que disser o `~/.ssh/config` (KAM-574)."""
+    if destino == AQUI and not doppler and not conhecido:
+        return DAQUI
     if destino.startswith("-"):
         from .aplicar import Recusado
 

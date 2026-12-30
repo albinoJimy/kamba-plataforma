@@ -55,7 +55,11 @@ def _no(opcoes) -> tuple[list[str], list[str]]:
 
 def _quem(raiz: Path) -> str:
     """O ramo de quem mede: diz de que trabalho e a reserva, sem nome de ninguem."""
-    lido = subprocess.run(["git", "-C", str(raiz), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True)
+    try:
+        lido = subprocess.run(["git", "-C", str(raiz), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True)
+    except FileNotFoundError:
+        # A imagem do *job* nao tem o `git` (KAM-608).
+        return "o servidor"
     return lido.stdout.strip() or "sem ramo"
 
 

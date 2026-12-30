@@ -479,6 +479,46 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 `kube-system/kamba-ambiente` e a `EndpointSlice` `default/kubernetes`. Na prática,
 `pods/exec` mais criar Pods equivale a ler os Secrets do espaço (INDÍCIO).
 
+### 6.5 O *job* que mede (KAM-608)
+
+Só em `staging`. Um `CronJob` no espaço `kamba-medir` corre o `python -m release medir` de cinco em cinco minutos: se há uma
+*release* nova `implantado` e ninguém tem a reserva, confere-lhe a atestação, corre o lote que ela pede e publica o relatório num
+comentário da *issue* 819.
+
+**Pedir uma medição.** No PR do lote, **acrescenta-se** um pedido ao fim do `infra/k3s/staging/medicoes.json`:
+
+```json
+[
+  {"pedido": "lote-65", "medicoes": ["menu"]},
+  {"pedido": "lote-66", "medicoes": ["carrinho", "frases"]}
+]
+```
+
+Os que lá estão ficam até terem relatório: se duas *releases* se seguirem, a segunda ainda traz o pedido da primeira. Medem-se um a um, por
+ordem, e o relatório diz em que commit. Um nome já medido não se repete: para medir outra vez, põe-se outro. `python -m k3s_staging --root .. pedido` diz se o ficheiro serve.
+As medições que pedem uma pessoa recusam-se, com a razão (`FORA`, em `tools/k3s_staging/no_servidor.py`), e correm como no §3.1.
+
+**Passos do operador, uma vez por instalação** (este *job* também não se actualiza a si próprio):
+
+1. No nó, confirma que não ficou nenhum desvio antigo: `ls ~/.kamba-dono-desviado-*.json` não mostra nada. Se mostrar, corre
+   primeiro do PC uma medição que compre, que repõe o dono e apaga o ficheiro.
+2. Aplica o `infra/k3s/release/medir.yaml` com o comando do cabeçalho do `puxar.yaml`, com a mesma imagem por *digest*.
+3. Põe a chave do GitHub, de um ficheiro: `kubectl -n kamba-medir create secret generic medir-github --from-file=chave=<ficheiro>`, e
+   apaga o ficheiro. É uma chave *fine-grained*, com prazo, só deste repositório e só com `Issues: Read and write`.
+
+**Trocar a chave**, antes de caducar: apaga-se o `Secret` e repete-se o passo 3. Uma chave caducada não perde relatórios, mas nada mais se
+mede até haver outra.
+
+**Parar.** `kubectl -n kamba-medir patch cronjob medir -p '{"spec":{"suspend":true}}'`. Uma medição em curso acaba. Para a
+parar também, apaga-se o `Job`: ela tem até 10 minutos para repor a loja e publicar o que fez. Um `--force`, ou o nó a desligar-se de repente, salta a
+limpeza.
+
+**Se o relatório diz «Não se sabe como acabou»**, o Pod morreu ou o cluster não guardou o resultado. A reserva caduca sozinha, a medição seguinte repõe o dono da loja, e o
+resto que tenha ficado lê-se na loja de teste.
+
+**Retirar tudo:** `kubectl delete namespace kamba-medir`, e em `kamba-staging` e `kube-system` o `Role` e o `RoleBinding` `medidor`. A chave
+revoga-se no GitHub.
+
 ## 7. O que não está feito, e porquê
 
 | O quê | Porque | Credor |
@@ -518,3 +558,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.10 | Dezembro 2026 | O KAM-560 nos §3.1 e §4.2: a reversão repõe todos os `ConfigMap` que a release mudou, e como se repõem à mão | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | O KAM-574: o deploy de `prod` tem comando e procedimento próprios, em [`instalar-producao.md`](instalar-producao.md) | Equipa KAMBÁ |
+| 1.13 | Dezembro 2026 | O KAM-608 no §6.5: o *job* que mede em `staging` sem o PC de ninguém, como se lhe pede uma medição e como se instala | Equipa KAMBÁ |

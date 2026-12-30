@@ -714,9 +714,9 @@ def _simples(documento: arvore_yaml.Documento, no: arvore_yaml.No) -> object:
 
 
 def instalados(raiz: Path) -> Objectos:
-    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, a conta do `puxar` e as pilhas."""
+    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, as contas do `puxar` e do `medir`, e as pilhas."""
     objectos: Objectos = {}
-    for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), raiz / "infra/k3s/release/puxar.yaml"]:
+    for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), *sorted((raiz / "infra/k3s/release").glob("*.yaml"))]:
         documento = arvore_yaml.ler(ficheiro.read_text(encoding="utf-8"))
         lido = _simples(documento, documento.raiz)
         lista = lido.get("items") if isinstance(lido, dict) and lido.get("kind") == "List" else [lido]

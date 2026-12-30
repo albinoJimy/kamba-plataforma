@@ -12,6 +12,7 @@
     python -m release staging --ambiente staging --kubeconfig F --contexto C [--imagens F] [--espera S] [--sonda URL]
         [--sem-objectos-do-cluster]
     python -m release puxar --referencia ghcr.io/<dono>/kamba/release --identidade I [--emissor E]
+    python -m release medir --referencia R --identidade I --repositorio D/N --assunto N --chave-do-github F   (`medir.py`, KAM-608)
     python -m release migracoes --base SHA
     python -m release prod {instalar,repor,estado} --kubeconfig F --contexto C ...   (`prod.py`, KAM-574)
 
@@ -30,10 +31,11 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import signal
 import sys
 from pathlib import Path
 
-from . import aprovacao, imagem, lock, migracoes, pipeline, prod, puxar, rolling, smoke, staging, tag
+from . import aprovacao, imagem, lock, medir, migracoes, pipeline, prod, puxar, rolling, smoke, staging, tag
 
 COMPOSE_DE_PRODUCAO = Path("infra") / "compose" / "docker-compose.prod.yml"
 
@@ -184,6 +186,15 @@ def _puxar(args: argparse.Namespace, _raiz: Path) -> int:
     return puxar.puxar(args)
 
 
+def _medir(args: argparse.Namespace, _raiz: Path) -> int:
+    if "@" in args.referencia or ":" in args.referencia.rsplit("/", 1)[-1]:
+        print("medir: --referencia e o repositorio, sem etiqueta nem digest", file=sys.stderr)
+        return 2
+    # Antes e depois do lote, uma ordem para parar acaba o processo ja: como PID 1 do Pod, sem tratador ninguem a ouvia.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    return medir.medir(args)
+
+
 def _prod(args: argparse.Namespace, raiz: Path) -> int:
     return prod.comando(raiz, args)
 
@@ -255,6 +266,14 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--identidade", required=True, help="o workflow que assina, como o cosign o le no certificado")
     s.add_argument("--emissor", default=imagem.EMISSOR_DAS_ACTIONS)
 
+    s = sub.add_parser("medir", help="o job do cluster: mede em staging o que a release assinada pede (KAM-608)")
+    s.add_argument("--referencia", required=True, help="ghcr.io/<dono>/kamba/release, sem etiqueta nem digest")
+    s.add_argument("--identidade", required=True, help="o workflow que assina, como o cosign o le no certificado")
+    s.add_argument("--emissor", default=imagem.EMISSOR_DAS_ACTIONS)
+    s.add_argument("--repositorio", required=True, help="<dono>/<nome>, onde se comenta")
+    s.add_argument("--assunto", type=int, required=True, help="o numero da issue que recebe os relatorios")
+    s.add_argument("--chave-do-github", required=True, help="o ficheiro com a chave; nunca o valor")
+
     s = sub.add_parser("migracoes", help="cada migracao nova declara a fase: expand, contract ou expand-only (KAM-328, KAM-336)")
     s.add_argument("--base", required=True, help="o commit contra o qual se mede o que a arvore acrescenta")
     return p
@@ -263,7 +282,7 @@ def _parser() -> argparse.ArgumentParser:
 _COMANDOS = {
     "lock": _lock, "imagem": _imagem, "aprovacao": _aprovacao, "pipeline": _pipeline,
     "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag, "staging": _staging,
-    "puxar": _puxar, "migracoes": _migracoes, "prod": _prod,
+    "puxar": _puxar, "medir": _medir, "migracoes": _migracoes, "prod": _prod,
 }
 
 
