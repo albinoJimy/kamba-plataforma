@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from kamba_core.offboarding import processo
-from kamba_core.offboarding.processo import PortaSemAdaptador, ResultadoDaVolta, entrega_sem_adaptador
+from kamba_core.offboarding.processo import ResultadoDaVolta
 from kamba_core.offboarding.servico import (
     PORTA_POR_OMISSAO,
     SEGREDO_DO_CERTIFICADO,
@@ -117,7 +117,7 @@ class TestChaveDoCertificado(unittest.TestCase):
                 chave_do_certificado(valor)
             self.assertNotIn(CHAVE, str(erro.exception))
 
-    def test_as_portas_levam_a_chave_o_ciclo_e_a_entrega_sem_adaptador(self) -> None:
+    def test_as_portas_levam_a_chave_o_ciclo_e_a_entrega_fica_para_o_dono(self) -> None:
         sto = ArmazenamentoPorTenant(MotorEmMemoria())
         segredos = Segredos(f"cert-2026-11:{CHAVE}")
         portas = montar_portas(ler_configuracao(ambiente()), segredos, sto)
@@ -126,9 +126,7 @@ class TestChaveDoCertificado(unittest.TestCase):
         self.assertEqual(portas.copias_expiram_em_dias, 35)
         self.assertIs(portas.armazenamento, sto)
         self.assertIsNone(portas.anos_fiscais, "o prazo do CGT continua NAO VERIFICADO")
-        self.assertIs(portas.entregar, entrega_sem_adaptador)
-        with self.assertRaises(PortaSemAdaptador):
-            portas.entregar("t", b"{}")
+        self.assertFalse(portas.entregar("t", b"{}"), "este processo guarda o certificado, e nao o entrega")
 
 
 class TestOProcessoPeloMain(unittest.TestCase):

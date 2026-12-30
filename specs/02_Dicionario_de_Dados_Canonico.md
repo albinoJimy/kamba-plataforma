@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.347 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.348 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7647,6 +7647,22 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Página do dono | `GET /painel/mensalidade` | — | *proposta*. Só lê, como `kamba_app` |
 | Métricas | `dunning_step_total{passo}`, `mensalidade_paragens_adiadas`, `mensalidade_parada_age_seconds`, `mensalidade_lojas_sem_preco`, `mensalidade_aviso_por_entregar_age_seconds`, `mensalidade_paragens_do_dia` | `tenants_suspended_by_dunning_total` | *proposta*. Servidas pelo `onboarding-lote`, só com a mensalidade ligada; as regras estão no `kamba-mensalidade.yml` |
 
+### 3.218 O dono encerra a loja pelo painel (KAM-098)
+
+*Emenda 1.348, **proposta**.* Sem DDL. As fases são as do §3.77. Prova em `../docs/evidencia/KAM-098.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da página | `KAMBA_SAIDA_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`; **desligado por omissão**. Pede a `KAMBA_CODIGO_POR_EMAIL` |
+| Rotas da saída no painel | `GET /painel/encerramento`, `POST /painel/encerramento/cancelar`, `POST /painel/encerramento/gerar`, `POST /painel/encerramento/codigo`, `POST /painel/encerramento/dados`, `GET /painel/encerramento/certificado`, `POST /painel/encerramento/certificado` | — | *proposta*. O tenant é o da sessão. Os dados pedem também um código por SMS |
+| Operações da saída no lote | `OPERACOES_DA_SAIDA` = `estado`, `cancelar`, `gerar`, `pacote`, `certificado`, `entregue`, debaixo de `/interno/encerramento/` | — | *proposta*. Com a credencial `onboarding_lote_token`, como as outras |
+| O certificado por email | `POST /interno/certificado-da-saida`, no `onboarding-web` | — | *proposta*. O lote pede, porque é ele que corre de tempos a tempos; o `onboarding-web` manda, porque é ele que tem a caixa de correio |
+| O certificado guardado | `resultado.documento`, na fase `certificado` | a entrega à mão com `entrega_sem_adaptador` | *proposta*. O documento assinado, sem dados de pessoas. Não muda depois de escrito |
+| A entrega do certificado | `resultado.entrega` = {`canal` ∈ {`email`, `painel`}, `at`} | — | *proposta*. Com ela, a volta seguinte apaga o contacto do dono e conclui a fase |
+| O que sai só com a entrega | `TABELAS_DO_TITULAR` = `owner_contacts`, `owner_phone_changes`; `fecharOPainelSeTrocou` | a `owner_phone_changes` na purga (KAM-233) | *proposta*. Dizem por onde se fala ao dono e quem ele é hoje. Numa loja que mudou de dono, o painel fecha-se com a entrega |
+| O texto das conversas no pacote | a colecção `mensagens`; `VERSAO_DO_MANIFESTO` = `1.17.0` | «o texto é do KAM-210» (§3.77) | *proposta*. O que o assistente leu e respondeu, até 90 dias. O que se falou com um colega fica no Chatwoot |
+| As classes que ficam no certificado | `FUNDAMENTO_DAS_CLASSES`; `VERSAO_DO_CERTIFICADO` = `1.3.0` | — | *proposta*. Cada classe da política de retenção está na lista do que ficou, ou diz-se por que outro caminho sai |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8014,3 +8030,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.345 | Dezembro 2026 | **Emenda (*proposta*), KAM-600: o que o cliente conta de si, e as formas novas de dado pessoal.** §3.215 nova: quatro tokens da minimização, as duas listas da política 1.6.0 e dois alertas. O §3.38 muda com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.346 | Dezembro 2026 | **Emenda (*proposta*), KAM-601: ler o registo de auditoria deixa registo.** §3.216 nova: as duas funções por onde o papel de auditoria lê, na revisão `0207`. | Equipa KAMBÁ (redigido por agente) |
 | 1.347 | Dezembro 2026 | **Emenda (*proposta*), KAM-534: a mensalidade da loja.** §3.217 nova, com a revisão `0208`: as parcelas, o acordo, o teste, a conta com duas pessoas e a consola. A falta da mensalidade deixa de suspender a loja e passa a parar o assistente (§3.67 e §3.72). O preço da base entra no precário. | Equipa KAMBÁ (redigido por agente) |
+| 1.348 | Dezembro 2026 | **Emenda (*proposta*), KAM-098: o dono encerra a loja pelo painel.** §3.218 nova: o interruptor, as rotas, o certificado guardado e a entrega dele. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

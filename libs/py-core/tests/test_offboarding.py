@@ -37,8 +37,10 @@ from kamba_core.offboarding import (
     verificar_certificado,
 )
 from kamba_core.offboarding.certificado import (
+    CLASSES_DITAS_DE_OUTRA_FORMA,
     FUNDAMENTO_BRANQUEAMENTO,
     FUNDAMENTO_CASO_DE_ONBOARDING,
+    FUNDAMENTO_DAS_CLASSES,
     FUNDAMENTO_FISCAL,
     FUNDAMENTO_PONTO_LIMPO,
     assinar,
@@ -167,7 +169,7 @@ class Cursor:
             assert "tenant_id = %s" in sql
             self.description = [("contact_id",), ("criado_at",)]
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
-        elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
+        elif any(f"FROM platform.{t}" in sql for t in ("agent_messages","orders_mirror", "conversations", "consent_actual",
                                                          "offer_terms", "stock_points", "stock_levels", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
                                                          "order_preparation_log", "order_missing_items", "order_cancel_requests", "order_corrections",
                                                          "order_delivery_log",
@@ -269,7 +271,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.16.0")
+        self.assertEqual(manifesto["versao"], "1.17.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -345,11 +347,13 @@ class TestClassesARetirEReter(unittest.TestCase):
         for operacional in (
             "platform.onboarding_gate", "platform.onboarding_smoke", "platform.waitlist_entry",
             "platform.catalog_ingestions", "platform.image_jobs", "platform.owner_actions",
-            "platform.owner_phone_changes", "platform.owner_recovery", "platform.quote_requests", "platform.brand_profile",
+            "platform.owner_recovery", "platform.quote_requests", "platform.brand_profile",
             "platform.content_calendar", "platform.content_items",
         ):
             with self.subTest(tabela=operacional):
                 self.assertIn(operacional, tabelas)
+        # KAM-098: diz quem e o dono de hoje, e sai so com a entrega do certificado.
+        self.assertNotIn("platform.owner_phone_changes", tabelas)
         self.assertEqual(RETIDAS_POR_PARECER, ("platform.kyc_check", "platform.fraud_signals"))
         # O caso fica: tres provas lhe apontam por FK (ver a nota da `purga`).
         self.assertIn("platform.onboarding_case", sem_caminho())
@@ -376,6 +380,16 @@ class TestClassesARetirEReter(unittest.TestCase):
         self.assertEqual(subestado(f, "encerrado"), "em_retencao")
         f["purga"] = LinhaDaFase("purga", "concluida", D0, {"retidas": []})
         self.assertEqual(subestado(f, "encerrado"), "purgado")
+
+
+class TestCsv(unittest.TestCase):
+    def test_o_texto_de_um_cliente_nao_e_uma_formula_e_um_telefone_fica_como_esta(self) -> None:
+        from kamba_core.offboarding.exportacao import _csv
+
+        for texto, sai in (("=1+1", "'=1+1"), ("@x", "'@x"), ("+a", "'+a"), ("-ola", "'-ola"), ("\tx", "'\tx"),
+                           ("+12", "+12"), ("-12.5", "-12.5"), ("ola =1", "ola =1")):
+            with self.subTest(texto=texto):
+                self.assertEqual(_csv([{"t": texto}]).decode("utf-8"), f"t\n{sai}\n")
 
 
 # --------------------------------------------------------------- a purga
@@ -637,6 +651,20 @@ class TestCertificado(unittest.TestCase):
         self.assertIn(FUNDAMENTO_FISCAL, {x["fundamento"] for x in d["retidas"]})
         self.assertEqual(d["prazo_fiscal"]["estado"], "NAO VERIFICADO")
 
+    def test_cada_classe_da_politica_esta_no_certificado_ou_diz_se_porque_nao(self) -> None:
+        """KAM-098: uma classe nova na politica obriga a dizer aqui o que acontece ao que fica dela."""
+        fiscais = {c.nome for c in politica.POLITICA if c.fiscal}
+        ficam, de_outra = set(FUNDAMENTO_DAS_CLASSES), set(CLASSES_DITAS_DE_OUTRA_FORMA)
+        self.assertEqual(fiscais | ficam | de_outra, {c.nome for c in politica.POLITICA})
+        self.assertFalse((fiscais & ficam) | (ficam & de_outra) | (fiscais & de_outra))
+        ditas = {x["classe"]: x["fundamento"] for x in self.doc()["retidas"] if "classe" in x}
+        self.assertEqual(set(ditas), fiscais | ficam)
+        # O prazo e o da politica, e nao um numero copiado.
+        self.assertIn("90 dias", ditas["conversas"])
+        self.assertIn("24 meses", ditas["events_log"])
+        self.assertFalse([f for f in ditas.values() if "{" in f])
+        self.assertIn("registos_sem_pessoas", {x.get("escopo") for x in self.doc()["retidas"]})
+
     def test_um_ponto_de_levantamento_limpo_nao_se_diz_apagado(self) -> None:
         """KAM-397: a linha fica por causa das encomendas; so o endereco e o contacto sairam."""
         def certificado(linhas: int, *mais: tuple) -> dict:
@@ -707,7 +735,7 @@ class TestCertificado(unittest.TestCase):
         self.assertTrue({"sto", "chatwoot", "traces", "caches", "fornecedores_llm_stt"} <= escopos)
         # O canal do titular sai depois da entrega, e fica no purge_log (achado 4).
         self.assertTrue(any("DELETE FROM platform.owner_contacts" in s for s, _ in base.instrucoes))
-        self.assertIn("platform.owner_contacts", [p[2] for p in base.purge_log if p[5] == "ok"])
+        self.assertLessEqual({"platform.owner_contacts", "platform.owner_phone_changes"}, {p[2] for p in base.purge_log if p[5] == "ok"})
         # Concluido, repetir devolve o que foi emitido sem entregar outra vez.
         self.assertTrue(emitir_certificado(abrir, A, D0 + timedelta(days=33), chave=CHAVE, kid="k1",
                                            copias_expiram_em_dias=35, entregar=None)["entregue"])  # type: ignore[arg-type]
@@ -830,7 +858,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.16.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.17.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))
@@ -945,7 +973,7 @@ class TestPurgaDoSto(unittest.TestCase):
                            copias_expiram_em_dias=35,
                            entregar=lambda t, corpo: (entregues.append(corpo), True)[1])
         cert = json.loads(entregues[0])
-        self.assertEqual(cert["versao"], "1.2.0")
+        self.assertEqual(cert["versao"], "1.3.0")
         self.assertIn({"escopo": "sto", "objectos": 2}, cert["apagadas"])
         escopos = {x.get("escopo") for x in cert["retidas"]}
         self.assertNotIn("sto", escopos)
@@ -976,18 +1004,32 @@ class TestCicloDosDados(unittest.TestCase):
         self.assertNotIn(A, repr(r))
         self.assertNotIn(B, repr(r))
 
-    def test_sem_adaptador_da_entrega_o_certificado_falha_e_fica_onde_estava(self) -> None:
+    def test_o_certificado_fica_guardado_ate_o_dono_o_receber(self) -> None:
+        """KAM-098: este processo assina e guarda; a `entrega` escreve-a o lote, e so depois sai o contacto."""
         from kamba_core.offboarding import correr_volta
 
         base = BaseFalsa({A: ate_a_purga()})
         abrir = lambda: Ligacao(base)  # noqa: E731
         purgar(abrir, A, D0 + timedelta(days=31))
         base.por_correr = [(A, "certificado")]
-        r = correr_volta(abrir, abrir, self.portas(), D0 + timedelta(days=31))
-        self.assertEqual(r.falhas, ["certificado"])
-        self.assertEqual(base.fases[A]["certificado"].estado, "pendente")
-        self.assertFalse(any("owner_contacts" in sql for sql, _ in base.instrucoes),
-                         "o canal do titular nao sai sem a entrega")
+        volta = lambda dia: correr_volta(abrir, abrir, self.portas(), D0 + timedelta(days=dia))  # noqa: E731
+        self.assertEqual(volta(31).falhas, [])
+        c = base.fases[A]["certificado"]
+        self.assertEqual((c.estado, c.resultado["entregue"]), ("em_curso", False))
+        self.assertTrue(verificar_certificado(c.resultado["documento"], CHAVE))
+        # Sem entrega, a volta seguinte nao escreve nada: nem na fase, nem no `audit_log`, que so cresce.
+        base.instrucoes.clear()
+        volta(32)
+        self.assertFalse([s for s, _ in base.instrucoes if "audit_append" in s or s.lstrip().startswith("UPDATE")])
+        self.assertFalse(any("owner_contacts" in s for s, _ in base.instrucoes), "o contacto fica ate a entrega")
+        base.fases[A]["certificado"] = LinhaDaFase(
+            "certificado", c.estado, c.prazo_at, {**c.resultado, "entrega": {"canal": "email", "at": "x"}})
+        volta(33)
+        d = base.fases[A]["certificado"]
+        self.assertEqual((d.estado, d.resultado["entregue"]), ("concluida", True))
+        self.assertEqual(d.resultado["documento"], c.resultado["documento"], "o entregue e o que fica")
+        self.assertEqual(d.resultado["entrega"]["canal"], "email")
+        self.assertTrue(any("DELETE FROM platform.owner_contacts" in s for s, _ in base.instrucoes))
 
     def test_a_purga_do_ciclo_leva_o_armazenamento(self) -> None:
         from kamba_core.offboarding import correr_volta

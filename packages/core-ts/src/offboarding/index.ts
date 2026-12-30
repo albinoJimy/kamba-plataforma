@@ -14,3 +14,4 @@ export * from "./telefones.ts";
 export * from "./provas.ts";
 export * from "./purga_externa.ts";
 export * from "./fila.ts";
+export * from "./saida.ts";

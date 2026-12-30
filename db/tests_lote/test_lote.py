@@ -114,6 +114,8 @@ GRUPOS = (
     "as provas do titular na base (KAM-248)",
     # KAM-332: o pedido aberto pelo lote e o resto da purga.
     "o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)",
+    # KAM-098: o estado do pedido, outra geração dos dados e a entrega do certificado.
+    "a saída vista pelo dono, contra a base (KAM-098)",
     "o resto da purga contra a base",
     "Trust & Safety em produção contra a base",
     "a confiança gradual a correr contra a base",
@@ -155,6 +157,8 @@ TESTES_OBRIGATORIOS = (
     "a carência esconde do lote a marca de quem ainda está a correr os efeitos",
     "reaplicar um pedir_info não desfaz a fase que mudou depois da decisão; sem mudança, aplica-a",
     "o processo arranca em prod com as duas credenciais, serve /healthz e /metrics, e pára no SIGTERM",
+    # KAM-098: um cancelamento nao se desfaz com as provas de antes.
+    "um pedido cancelado não se reabre com as provas que já serviram, e reabre-se com outras",
     # KAM-339: o ensaio do criterio 4, contra a base do gate 8.
     "o kamba_app não escreve a marca, e o usado_at escrito à mão sem ela não abre (KAM-339)",
     "acertadas e depois reemitidas, as provas não abrem: a marca fica, mas a prova voltou a estar por usar (KAM-339)",

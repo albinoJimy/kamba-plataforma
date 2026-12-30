@@ -28,11 +28,10 @@ continua em `exportacao.py`, `purga.py` e `certificado.py`; aqui so se liga.
 
 ## O que entra sem adaptador, e falha pelo nome
 
-A entrega do certificado (`entrega_sem_adaptador`): nao ha agregador de SMS nem
-fornecedor de e-mail escolhidos (fundador, KAM-116 e KAM-115). O certificado
-fica `pendente` (a entrega levanta antes de qualquer gravacao), o alerta
-`offboarding_fase_parada` dispara passado o prazo, e o *runbook*
-(`docs/offboarding.md` §7) diz como o entregar a mao. A fonte de um catalogo externo
+A entrega do certificado nao e deste processo (`entrega_pelo_titular`, KAM-098):
+ele guarda o documento na fase, que fica `em_curso`, e o dono recebe-o por email ou
+no painel. Se nao o receber, o alerta `offboarding_fase_parada` dispara passado o
+prazo, e o *runbook* (`docs/offboarding.md` §7) diz como o entregar a mao. A fonte de um catalogo externo
 entra por argumento, e hoje nao ha nenhuma (D3, opcao C); sem ela a exportacao
 di-lo no manifesto.
 """
@@ -52,10 +51,10 @@ from ..health import healthz
 from ..secrets.kid import separar_kid
 from ..storage.config import StorageConfig, ler_config
 from ..storage.port import StorageProvider
-from .certificado import EntregarAoTitular
+from .certificado import EntregarAoTitular, entrega_pelo_titular
 from .cofre import PAPEL_DO_COFRE, apagar_contactos_pelo_cofre
 from .exportacao import FonteDoCatalogo
-from .processo import PortasDosDados, ResultadoDaVolta, correr_volta, entrega_sem_adaptador
+from .processo import PortasDosDados, ResultadoDaVolta, correr_volta
 from .purga import ApagarContactos
 
 #: O nome do servico, no `/healthz`, no registo e no `application_name`.
@@ -171,7 +170,7 @@ def montar_portas(
     segredos: Any,
     armazenamento: StorageProvider,
     *,
-    entregar: EntregarAoTitular = entrega_sem_adaptador,
+    entregar: EntregarAoTitular = entrega_pelo_titular,
     apagar_contactos: ApagarContactos | None = None,
     fonte_do_catalogo: FonteDoCatalogo | None = None,
 ) -> PortasDosDados:

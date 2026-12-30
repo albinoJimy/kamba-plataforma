@@ -515,6 +515,21 @@ PEDE: dict[str, dict] = {
     },
     # KAM-580: sem a saida, o codigo por email falhava sempre, e so se via no registo.
     "KAMBA_CODIGO_POR_EMAIL": {"saidas": ("smtp.gmail.com",)},
+    # KAM-098: a pagina de encerrar a loja. A ligacao e o certificado vao por email, e o certificado pede-o o lote.
+    "KAMBA_SAIDA_DA_LOJA": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"), ("onboarding-web", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"),
+            ("onboarding-web", "ONBOARDING_APP_DB_URL"), ("onboarding-web", "ONBOARDING_ORIGEM"),
+            *(("onboarding-lote", v) for v in (
+                "KAMBA_ONBOARDING_WEB_URL", "LOTE_INTERNO_PORT", "LOTE_INTERNO_HOST",
+                "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN", "KAMBA_STORAGE_ENDPOINT", "KAMBA_STORAGE_BUCKET",
+            )),
+        ),
+        "flags": (
+            ("onboarding-web", "KAMBA_SAIDA_DA_LOJA"), ("onboarding-lote", "KAMBA_SAIDA_DA_LOJA"),
+            ("onboarding-web", "KAMBA_CODIGO_POR_EMAIL"),
+        ),
+    },
     # KAM-526: a resposta do Assistente so aparece depois de o lote a dar por entregue.
     "KAMBA_ASSISTENTE_NO_PAINEL": {
         "variaveis": (

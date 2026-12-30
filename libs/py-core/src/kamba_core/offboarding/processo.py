@@ -10,8 +10,8 @@ pode correr:
                  as seguintes sao a pedido do titular)
     purga        `pendente` ou `em_curso`, com a revogacao concluida e o D30
                  passado
-    certificado  `pendente` ou `em_curso` (a entrega que falhou), com a purga
-                 concluida
+    certificado  `pendente`, com a purga concluida; e `em_curso` quando o dono ja
+                 o recebeu, para apagar o contacto dele e concluir (KAM-098)
 
 ## O que nao corre sozinho, e porque
 
@@ -25,14 +25,14 @@ que persiste enchia-o de quinze em quinze minutos. Fica parada, o alerta
 
 Como no ciclo do lado TypeScript: cada chamada tem o seu `try`, e o resultado
 diz quais falharam **pelo nome da fase**, nunca pelo tenant nem pela mensagem.
-Uma porta sem adaptador (a entrega do certificado, hoje) levanta
-`PortaSemAdaptador`, e a fase fica onde estava.
+Uma porta sem adaptador levanta `PortaSemAdaptador`, e a fase fica onde estava.
+A entrega do certificado nao levanta: o documento fica guardado, a espera do dono.
 
 ## As portas
 
 Entram por argumento (`PortasDosDados`) e nenhuma tem valor por omissao que
-finja: o armazenamento e o do KAM-011, a entrega do certificado e o cofre dos
-contactos nao tem adaptador neste processo (credor KAM-218), e a chave do
+finja: o armazenamento e o do KAM-011, o certificado entrega-o o painel do dono
+(`entrega_pelo_titular`, KAM-098), e a chave do
 certificado e o ciclo das copias vem da configuracao de quem arranca.
 """
 
@@ -45,7 +45,7 @@ from typing import Any, Final
 
 from .. import tenant_guard
 from ..storage.port import StorageProvider
-from .certificado import EntregarAoTitular, emitir_certificado
+from .certificado import EntregarAoTitular, emitir_certificado, entrega_pelo_titular
 from .exportacao import FonteDoCatalogo, exportar
 from .purga import ApagarContactos, purgar
 
@@ -57,7 +57,7 @@ FASES_DOS_DADOS: Final = ("exportacao", "purga", "certificado")
 #: As fases deste lado que ja podem correr, pela ordem do D0 e do calendario. So
 #: de um pedido vivo (`verificacao` concluida e sem `cancelado_at`): a fase volta a
 #: pergunta-lo sob trinco. **Sem `LIMIT`**: uma fase que falha em todas as voltas
-#: (a entrega sem adaptador) continua listada, e com um limite os pedidos mais
+#: continua listada, e com um limite os pedidos mais
 #: antigos tapavam os novos para sempre (achado 2 da revisao adversarial).
 SQL_FASES_POR_CORRER: Final = """
   SELECT o.tenant_id::text, o.fase
@@ -69,11 +69,15 @@ SQL_FASES_POR_CORRER: Final = """
      AND (
        (o.fase = 'exportacao' AND o.estado = 'pendente'
         AND EXISTS (SELECT 1 FROM platform.offboarding_run p
-                     WHERE p.tenant_id = o.tenant_id AND p.fase = 'pendentes' AND p.estado = 'concluida'))
+                     WHERE p.tenant_id = o.tenant_id AND p.fase = 'pendentes' AND p.estado = 'concluida')
+        AND NOT EXISTS (SELECT 1 FROM platform.offboarding_run g
+                     WHERE g.tenant_id = o.tenant_id AND g.fase = 'purga' AND g.estado NOT IN ('pendente', 'cancelada')))
        OR (o.fase = 'purga' AND o.estado IN ('pendente', 'em_curso') AND o.prazo_at <= %s
         AND EXISTS (SELECT 1 FROM platform.offboarding_run r
                      WHERE r.tenant_id = o.tenant_id AND r.fase = 'revogacao' AND r.estado = 'concluida'))
-       OR (o.fase = 'certificado' AND o.estado IN ('pendente', 'em_curso')
+       OR (o.fase = 'certificado'
+        AND (o.estado = 'pendente' OR (o.estado = 'em_curso'
+             AND (o.resultado ? 'entrega' OR NOT (o.resultado ? 'documento'))))
         AND EXISTS (SELECT 1 FROM platform.offboarding_run g
                      WHERE g.tenant_id = o.tenant_id AND g.fase = 'purga' AND g.estado = 'concluida'))
      )
@@ -88,11 +92,6 @@ class PortaSemAdaptador(RuntimeError):
         super().__init__(f"a porta {porta} do off-boarding nao tem adaptador neste processo")
 
 
-def entrega_sem_adaptador(_tenant_id: str, _corpo: bytes) -> bool:
-    """A entrega do certificado sem adaptador: levanta, e o certificado fica por entregar."""
-    raise PortaSemAdaptador("entrega_do_certificado")
-
-
 @dataclass(frozen=True)
 class PortasDosDados:
     """O que as tres fases precisam de fora da base."""
@@ -101,7 +100,7 @@ class PortasDosDados:
     chave_do_certificado: bytes
     kid_do_certificado: str
     copias_expiram_em_dias: int
-    entregar: EntregarAoTitular = entrega_sem_adaptador
+    entregar: EntregarAoTitular = entrega_pelo_titular
     apagar_contactos: ApagarContactos | None = None
     fonte_do_catalogo: FonteDoCatalogo | None = None
     anos_fiscais: int | None = None
@@ -184,6 +183,5 @@ __all__ = [
     "SQL_FASES_POR_CORRER",
     "correr_fase",
     "correr_volta",
-    "entrega_sem_adaptador",
     "fases_por_correr",
 ]

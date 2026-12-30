@@ -1309,6 +1309,14 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
+    # KAM-098: a pagina de encerrar a loja, e o que o dono la pede depois.
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado",
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado",
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
@@ -1467,6 +1475,14 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email": (200,),
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar": (200,),
     "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar": (200,),
+    # KAM-098: o mesmo ataque, na pagina de encerrar a loja.
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado": (200,),
+    "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado": (200,),
     # KAM-410: o dia e o do tenant da sessao, e a encomenda de B nao tem pagina nem pagamento.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
@@ -1734,6 +1750,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A mensalidade (KAM-534) leu-se de outra loja que nao a da sessao: o dono "
                 "via o que a loja do lado paga, e o acordo dela.",
+            )
+        )
+    if ":painel/encerramento:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A saida da loja (KAM-098) leu-se, cancelou-se ou descarregou-se noutra loja "
+                "que nao a da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/avisos_sms:" in item:
@@ -2132,6 +2159,14 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
+    # KAM-098: o que o painel pede ao lote depois do encerramento, e o certificado que o lote pede ao painel que mande.
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/estado",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/cancelar",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/gerar",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/pacote",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/certificado",
+    "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/entregue",
+    "rota:onboarding-web:saida/rotas:rotasDoCertificado:POST:/interno/certificado-da-saida",
 )
 
 

@@ -33,6 +33,7 @@
 
 import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, codigoPorEmailLigado } from "@kamba/core-ts/avisos";
+import { saidaDaLojaLigada } from "@kamba/core-ts/offboarding";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
@@ -174,6 +175,9 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const email = codigoPorEmailLigado(process.env) ? '<a href="/painel/email">Email para entrar</a>' : "";
   // KAM-534: o mesmo, com a da mensalidade.
   const mensalidade = mensalidadeLigada(process.env) ? '<a href="/painel/mensalidade">Mensalidade</a>' : "";
+  // KAM-098: a de encerrar a loja, que precisa do email.
+  const saida =
+    saidaDaLojaLigada(process.env) && codigoPorEmailLigado(process.env) ? '<a href="/painel/encerramento">Encerrar a loja</a>' : "";
   // KAM-551: a do número do dono, onde a troca está montada (o `montarTroca` do `../server.ts`).
   const telefone = (process.env["ONBOARDING_IDENTITY_DB_URL"] ?? "").trim() === "" ? "" : '<a href="/painel/telefone">Número do dono</a>';
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
@@ -188,7 +192,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${email}${mensalidade}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${email}${mensalidade}${definicoes}${saida}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
