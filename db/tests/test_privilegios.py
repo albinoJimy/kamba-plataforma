@@ -4768,6 +4768,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},
     "platform.projeccoes_divergentes": {"kamba_batch"},
+    # KAM-081: o custo de cada loja, na consola.
+    "platform.custo_das_lojas_ler": {"kamba_breakglass"},
     # KAM-534: a mensalidade. As tres primeiras sao da base; as outras, da consola.
     "platform.mensalidade_parcelas": {"kamba_app", "kamba_pay", "kamba_batch"},
     "platform.mensalidade_proximo_inicio": {"kamba_app", "kamba_pay", "kamba_batch"},

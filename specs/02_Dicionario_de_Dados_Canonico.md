@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.351 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.352 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7709,6 +7709,15 @@ fotografia depois de publicar: é o KAM-606, obrigatório antes de produção.
 | Assunto sensível, pelo modelo linear | `parece_sensivel` | — | *proposta*. `guardas/aprendido.py`, na política de guarda **1.7.0**. Corre depois das listas, só sobre a mensagem do cliente com quatro palavras ou mais, e nunca as desdiz |
 | Nome de pessoa, pelo modelo linear | `nomes_de_pessoa` | — | *proposta*. Dá mais `PESSOA_n` do §3.38, só dentro do bloco `mensagem_do_cliente` |
 
+### 3.223 O que cada loja custa e o que deixa (KAM-081)
+
+*Emenda 1.352, **proposta**.* Revisão `0213`. O §3.53 tem a vista, por loja e por dia; aqui está a leitura que uma pessoa da KAMBÁ faz por mês.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Custo e cobrança de cada loja num mês | `platform.custo_das_lojas_ler(p_mes)` | — | *proposta*. `SECURITY DEFINER`, `EXECUTE` só do `kamba_breakglass`. O `p_mes` é o primeiro dia do mês. Devolve uma linha por loja com custo, cobrança ou assinatura, e a `base_minor`, a mensalidade em vigor nesse mês. Os dólares saem em texto, para não perderem casas |
+| Comando da consola | `custos` | — | *proposta*. No perfil `pagamentos`: `custos [<mês>] [<custo fixo em dólares>] [<câmbio>]`. Só lê. O custo fixo e o câmbio não se guardam |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8080,3 +8089,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.349 | Dezembro 2026 | **Emenda (*proposta*), KAM-362: a fotografia do produto ao cliente.** §3.219 nova: a `offer_terms.foto_ref`, a classe `produto`, a `media_ref` da `v_oferta_viva` (contrato 1.3.0) e a `KAMBA_FOTO_DO_PRODUTO`, na revisão `0210`; o campo `state.fotos_vistas` (grafo do Vendedor 1.31.0). Os §3.30, §3.40 e §3.80 mudam com ela. | Equipa KAMBÁ (redigido por agente) |
 | 1.350 | Dezembro 2026 | **Emenda (*proposta*), KAM-605: a loja parada e o «já transferi».** §3.220 nova, com a revisão `0211`: o dono declara a transferência com a referência, com tecto, e a KAMBÁ responde. O §3.217 perde a lista dos dois botões. | Equipa KAMBÁ (redigido por agente) |
 | 1.351 | Dezembro 2026 | **Emenda (*proposta*), KAM-098: o dono encerra a loja pelo painel.** §3.218 nova: o interruptor, as rotas, o certificado guardado e a entrega dele. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.352 | Dezembro 2026 | **Emenda (*proposta*), KAM-081: uma pessoa vê o que cada loja custa e deixa.** §3.223 nova: a função `platform.custo_das_lojas_ler` e o comando `custos` (revisão `0213`). | Equipa KAMBÁ (redigido por agente) |

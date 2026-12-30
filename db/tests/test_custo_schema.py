@@ -63,19 +63,20 @@ class TestVistaDeCusto(ComBase):
 
     # ------------------------------------------------------------ sementes
 
-    def _chamada(self, custo_usd: str | None, quando=DIA, resultado="ok", tokens=10) -> None:
+    def _chamada(self, custo_usd: str | None, quando=DIA, resultado="ok", tokens=10, papel="chat") -> None:
         negado = resultado == "destino_negado"
         self.cursor.execute(
             "INSERT INTO dat.llm_call_log "
             "(ts, tenant_id, trace_id, vertical, no_grafo, papel, graph_version, "
             " modelo, fornecedor, tokens_in, tokens_out, tokens_cache, "
             " custo_usd, latencia_ms, resultado) "
-            "VALUES (%s, %s, %s, 'vendedor', 'no_de_teste', 'chat', '1.0.0', "
+            "VALUES (%s, %s, %s, 'vendedor', 'no_de_teste', %s, '1.0.0', "
             " 'modelo-de-teste', 'fornecedor_de_teste', %s, %s, %s, %s, 1, %s)",
             (
                 quando,
                 self.tenant,
                 str(uuid.uuid4()),
+                papel,
                 None if negado else tokens,
                 None if negado else tokens,
                 None if negado else 0,
@@ -343,6 +344,19 @@ class TestVistaDeCusto(ComBase):
                          pme["ponto_de_equilibrio_pmes"])
         self.assertEqual(painel["equilibrio_pmes_meta_paga_pela_kamba"],
                          kamba["ponto_de_equilibrio_pmes"])
+
+    def test_o_nosso_lado_conta_como_o_litellm(self) -> None:
+        """Dias UTC, e sem o `screening`, que a chave da loja nao paga."""
+        for quando, papel, custo in (
+            (dt.datetime(2031, 3, 1, 0, 0, tzinfo=UTC), "chat", "1"),
+            (dt.datetime(2031, 3, 7, 23, 59, tzinfo=UTC), "router", "2"),
+            (dt.datetime(2031, 3, 3, tzinfo=UTC), "screening", "40"),
+            (dt.datetime(2031, 2, 28, 23, 59, tzinfo=UTC), "chat", "80"),
+            (dt.datetime(2031, 3, 8, 0, 0, tzinfo=UTC), "chat", "160"),
+        ):
+            self._chamada(custo, quando=quando, papel=papel)
+        self.cursor.execute(h6.SQL_LLM_POR_TENANT, (dt.date(2031, 3, 1), dt.date(2031, 3, 7)))
+        self.assertEqual(dict(self.cursor.fetchall())[self.tenant], 3)
 
     def test_a_reconciliacao_meta_por_numero_contra_a_base(self) -> None:
         """Achado A4: o medido sai do `pricing` gravado, o estimado da contagem.

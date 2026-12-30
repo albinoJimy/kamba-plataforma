@@ -24,6 +24,8 @@ pagamentos> mensalidades
 
 Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o que está por pagar, quem já aprovou, o que o dono diz ter transferido, e os avisos que não lhe chegaram.
 
+`custos <mês> <custo fixo em dólares>` mostra o que cada loja nos custou e quantas é preciso ter a pagar ([`../../ops/custo.md`](../../ops/custo.md) §8).
+
 ## 2. Uma loja transferiu
 
 A página da loja pede que a descrição da transferência leve **os primeiros oito caracteres do id da cobrança**, em maiúsculas. São os do id que o `mensalidades` mostra.
@@ -116,3 +118,4 @@ Assim nenhum mês se cobra duas vezes. Esses meses não têm cobrança no sistem
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Emissão inicial, em esboço (KAM-534). | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | KAM-605: o dono diz que já transferiu (§2 e §6), e a paragem liga-se também no `agr` e no `worker-canal-hnd` (§7). | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | Dezembro 2026 | O comando `custos` (§1, KAM-081). | Equipa KAMBÁ (redigido por agente) |
