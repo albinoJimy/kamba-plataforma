@@ -32,8 +32,8 @@ _PRIVILEGIOS = re.compile(
     re.IGNORECASE,
 )
 
-#: So as tabelas: numa vista, o `LOCK` ia as de baixo, e a limpeza nao lhe toca.
-_E_TABELA = "SELECT 1 FROM pg_catalog.pg_class WHERE oid = to_regclass(%s) AND relkind IN ('r', 'p', 'm')"
+#: So as tabelas: numa vista o `LOCK` ia as de baixo, e a uma materializada o PostgreSQL recusa-o.
+_E_TABELA = "SELECT 1 FROM pg_catalog.pg_class WHERE oid = to_regclass(%s) AND relkind IN ('r', 'p')"
 
 
 def tabelas_dos_privilegios(sql: str) -> list[str]:
