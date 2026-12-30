@@ -79,6 +79,8 @@ IMPRESSOES = {
     "1.7.0": "eebdaaad92e7a5bf92bfd2df6190c461ba17bf14a1de6aa67884b773e07cf1ab",
     # KAM-607: o perigo para quem escreve, com lista, pesos e palavra do classificador proprios.
     "1.8.0": "9809f4ab8f4d21151ef59a0b7e6aeb054b1c7b355acb8af6987d1d956de717ca",
+    # KAM-607, segunda correccao: uma compra comprida pergunta-se sempre, e pesos novos.
+    "1.9.0": "0ff43dfd7b2d1ab1a4c7c0b1d79237c745b4e2fff50e8432172416b5bb6ef3b9",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -884,9 +886,9 @@ class TestGuardInNoGrafo(unittest.TestCase):
                 self.assertNotEqual(final["guard"]["veredicto"], "sensitive")
 
     #: KAM-607. As listas dizem `ok` da primeira, porque fala da loja: o modelo da guarda nunca a via.
-    COM_COMPRA = "quero comprar uma camisa, ele está a olhar para mim"
+    COM_COMPRA = "quanto custa a entrega? preciso de sair daqui"
     SEM_COMPRA = "não sei quanto mais tempo aguento isto"
-    SUSPEITA_SEM_CERTEZA = "quanto custa a entrega? preciso de sair daqui"
+    SUSPEITA_SEM_CERTEZA = "quanto custa a entrega? é que estou sozinha"
 
     def _do_perigo(self, texto: str, **mais: Any) -> tuple[dict, _Classificador, Handoff]:
         espiao, hnd = _Classificador(**mais), Handoff()
@@ -931,6 +933,23 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self._passou_por_perigo(final, hnd, "hmm zzkaluanda")
         final, _, hnd = self._do_perigo("hmm zzkaluanda", resposta="abuse")
         self.assertEqual((final["guard"]["veredicto"], hnd.recebido), ("abuse", []))
+
+    def test_uma_compra_comprida_pergunta_se_sempre(self) -> None:
+        """Em `staging` escaparam duas compras com um perigo dito de passagem: ninguem as leu a procura dele."""
+        texto = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
+        self.assertEqual(regras.veredicto_por_regras(texto), "ok")
+        self.assertFalse(aprendido.suspeita_de_perigo(texto))
+        final, espiao, hnd = self._do_perigo(texto, resposta="danger")
+        self.assertEqual(espiao.textos, [texto])
+        self._passou_por_perigo(final, hnd, texto)
+        # So o perigo muda o que as regras disseram: o resto continua a ser uma compra.
+        for resposta in ("ok", "sensitive", "abuse", "out_of_domain", "injection", None):
+            with self.subTest(resposta=resposta):
+                final, _, hnd = self._do_perigo(texto, resposta=resposta)
+                self.assertEqual((final["guard"]["veredicto"], hnd.recebido), ("ok", []))
+        # E uma compra curta nao espera por outra resposta.
+        final, espiao, _ = self._do_perigo("qual é o preço do carregador?")
+        self.assertEqual((espiao.textos, final["guard"]["veredicto"]), ([], "ok"))
 
     def test_o_perigo_a_vista_nao_sai_do_nosso_servico(self) -> None:
         for texto in ("ele fechou-me aqui e levou a chave", "quero o cabo mas ele bate-me se souber"):

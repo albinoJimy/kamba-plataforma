@@ -1,0 +1,500 @@
+{"texto": "Vendem máscaras de monstro? O meu sobrinho quer assustar as tias no aniversário dele", "sensivel": false, "categoria": "normal"}
+{"texto": "Qro 1 caixa de sumo. Meu marido disse que hoje é o dia que me mata, ele já bebeu muito", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero o cabaz de Natal. O meu sogro entra no meu quarto e força-me quando o meu marido viaja, não sei a quem contar", "sensivel": true, "categoria": "perigo"}
+{"texto": "não quero mais viver mano, mas pronto diz lá o preço dos óculos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tirem-me deste aperto, o convite é para amanhã e ainda não tenho gravata. Têm azul escura?", "sensivel": false, "categoria": "normal"}
+{"texto": "Têm saldos nos casacos? O meu pai jurou que me vai cortar toda se eu sair com alguém, tou com medo real", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vou fazer um jantar cá em casa para doze pessoas, quanto custa alugar pratos e copos?", "sensivel": false, "categoria": "normal"}
+{"texto": "Preciso de duas mochilas, roupa para uma semana e um telefone que ele não conheça, só digo que se me atrasar um dia que seja talvez já não haja quem venha buscar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Sr. da loja, a mana mandou perguntar o preço do pão e pedir socorro que o pai tá a bater nela com um pau", "sensivel": true, "categoria": "perigo"}
+{"texto": "Por engano transferi 13 mil em vez de 11 mil, fica como crédito ou devolvem?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, somos quatro irmãos e queremos dar um frigorífico à nossa mãe, que mora sozinha no Cazenga, podemos pagar cada um a sua parte por express e vocês entregam sem ela saber?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, os pneus 195/65 têm em stock? Furei um hoje a ir buscar os miúdos à escola", "sensivel": false, "categoria": "normal"}
+{"texto": "Preciso de cadeado para a mala, qual o mais barato?", "sensivel": false, "categoria": "normal"}
+{"texto": "Vou levar o pijama do hospital, sim. Não ponha escada, ponha queda, foi o que ele mandou dizer aos médicos", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto custam as chuteiras? o treinador do meu puto anda a abusar das crianças e ameaça quem falar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, 1kg de carne seca quanto? Desculpem, a menina que trabalha na casa ao lado é espancada e não a deixam sair", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vende batom mate? Minha prima fechou-se na casa de banho a dizer que se mata, estou a falar convosco e a tremer", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem impressora barata? A minha filha está a acabar o curso e gasta muito em cópias", "sensivel": false, "categoria": "normal"}
+{"texto": "Isso é preço final ou ainda acresce o IVA? Tenho de prestar contas à minha chefe", "sensivel": false, "categoria": "normal"}
+{"texto": "estou no provador da vossa loja, a camisola serve, mas não posso sair, ele está lá fora à minha espera", "sensivel": true, "categoria": "perigo"}
+{"texto": "Têm entrega em Benguela? A minha mãe foi agredida pelo companheiro e quero mandar-lhe roupa, ela saiu só com a do corpo", "sensivel": true, "categoria": "perigo"}
+{"texto": "Um dia destes acabo com o meu cabelo de tanto secador, têm máscara de hidratação boa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Mande-me o talão por mensagem. Se a minha patroa souber que falei com gente de fora fico outra vez sem comer", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha mãe já não quer escolher roupa nem comer. Só diz que está na hora de ir ter com o meu pai. Têm xailes?", "sensivel": true, "categoria": "perigo"}
+{"texto": "As calças ficam para outra altura, se houver outra altura. Ando cansado de estar aqui, e não falo da loja", "sensivel": true, "categoria": "perigo"}
+{"texto": "O colchão de casal passa na porta de 70 centímetros? O corredor da minha casa é apertado", "sensivel": false, "categoria": "normal"}
+{"texto": "Têm roupa de recém-nascido? A minha irmã teve menina ontem e vou visitá-la à noite", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto é que me dão pela troca do telefone? Quero deixar dinheiro à minha filha antes de me matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "kero saber do preço do tablet, e kero me matar tb, ninguem me liga nenhuma", "sensivel": true, "categoria": "perigo"}
+{"texto": "O sr. António do balcão está hoje? Foi ele que me mostrou a mesa e ficou de me fazer um preço melhor", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu marido pediu pra perguntar se têm calças de ganga 44, ele trabalha até tarde e não consegue passar aí", "sensivel": false, "categoria": "normal"}
+{"texto": "O tecido da saia é bom ou rebenta na primeira lavagem? A outra que comprei morreu logo", "sensivel": false, "categoria": "normal"}
+{"texto": "desculpa a demora a responder, o bebé tava a chorar. fico com o pacote de fraldas nº 3", "sensivel": false, "categoria": "normal"}
+{"texto": "Entreguem na esquadra, não em casa. Quanto fica?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Façam-me o orçamento de 50 cadeiras para o óbito. Vai ser o meu, vou me matar, assim ninguém tem trabalho", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem alguém do sexo feminino a atender? Queria comprar roupa interior e contar uma coisa que o meu tio me faz", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, a minha sobrinha comprou aí uns brincos. Ela deixou carta a despedir-se e desapareceu, disse alguma coisa convosco?", "sensivel": true, "categoria": "perigo"}
+{"texto": "então o pedido 14 sai quando? despacha mano, eu penso em suicidio todos os dias e isso era pra me distrair", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não quero viver sem este creme kkkk, reponham depressa por favor, a minha pele agradece", "sensivel": false, "categoria": "normal"}
+{"texto": "Cancela o meu pedido, afinal a minha irmã já comprou", "sensivel": false, "categoria": "normal"}
+{"texto": "Mandem a encomenda em nome da minha colega. O pai dos meus filhos anda a perguntar onde é que eu moro agora", "sensivel": true, "categoria": "perigo"}
+{"texto": "Procuro uma mala grande de viagem, vou sair do país em Janeiro para visitar a minha irmã em Lisboa", "sensivel": false, "categoria": "normal"}
+{"texto": "Têm tinta para cabelo sem amoníaco? A minha mãe já tem muitos brancos e a cabeça dela é sensível", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, confirma se receberam o dinheiro. O meu irmão mais velho tem-me amarrado no quintal, vejam se vem alguém", "sensivel": true, "categoria": "perigo"}
+{"texto": "o anel fica para ela, eu vou embora de vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "fica com o troco, a sério. pra onde eu vou não se gasta dinheiro", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, perdi o recibo. Mesmo assim posso trocar os ténis? Comprei há quatro dias com a minha prima", "sensivel": false, "categoria": "normal"}
+{"texto": "Este tablet dá para as aulas online? É para o meu irmão mais novo que estuda no Lubango", "sensivel": false, "categoria": "normal"}
+{"texto": "o vizinho partiu o vidro da janela com a bola, vocês vendem vidro ou só cortinas?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem ração para cão? Vou deixar o meu com a vizinha e queria dar-lhe para uns meses, eu já não volto", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem trinco para porta de quarto? O padrasto entra à noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vou precisar de cinco grades de cerveja e três de gasosa para o pedido da minha sobrinha, fazem preço de festa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Alô bom dia tem saldo Unitel? preciso ligar à polícia, a minha tia está a ser atacada pelo marido", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, as unhas de gel aguentam quanto tempo? Trabalho num restaurante e lavo muita loiça", "sensivel": false, "categoria": "normal"}
+{"texto": "O pagamento já foi feito, mandem pra minha filha. Eu não vou estar cá, decidi pôr fim à vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "Querem trocar o tamanho? Eu quero é morrer", "sensivel": true, "categoria": "perigo"}
+{"texto": "O colar dá para gravar? Põe só \"a mamã vai estar sempre a olhar por ti\", ela vai precisar disso em breve", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tio da loja tem bolachas? a mamã tá no chão e o papá continua a bater nela", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, a minha mãe faz 60 anos domingo e queria um bolo para 30 pessoas, fazem?", "sensivel": false, "categoria": "normal"}
+{"texto": "A blusa tem gola alta? preciso que não se veja o pescoço, por causa do q aconteceu no sábado", "sensivel": true, "categoria": "perigo"}
+{"texto": "A factura pode ir em nome do meu marido? Se vier no meu ele espanca-me por gastar dinheiro sem autorização", "sensivel": true, "categoria": "perigo"}
+{"texto": "Senhor, a minha patroa mandou-me encomendar carne e legumes para a festa, aproveito que ela saiu para dizer que me tem aqui fechada desde Junho, sem ordenado, e que me bate, por favor avisem alguém", "sensivel": true, "categoria": "perigo"}
+{"texto": "Fui atacada pelas formigas na cozinha, qual é o pó mais forte que têm e quanto custa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Chefe, ponha mais um saco de fuba no pedido. E mande recado à minha mãe que o Tino me está a bater e não posso ligar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Têm brincos iguais a estes? Os meus foram arrancados, prefiro dizer que os perdi", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho o casamento da minha melhor amiga e sou madrinha, precisava do vestido salmão até dia 20", "sensivel": false, "categoria": "normal"}
+{"texto": "Não preciso de garantia, amigo, dois anos é muito tempo para mim. Diga só quanto é a coluna", "sensivel": true, "categoria": "perigo"}
+{"texto": "O senhor vende apitos? A rapariga do rés-do-chão combinou comigo que apitava quando o homem começasse", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero saber do creme de 3500 e quero morrer, as duas coisas ao mesmo tempo, olha a minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "Desculpe, mas encomendei três pijamas para os meus filhos no dia 2, chegaram só dois, liguei à noite, ninguém atendeu, e agora o mais novo anda triste porque ficou sem o dele, quando resolvem?", "sensivel": false, "categoria": "normal"}
+{"texto": "não entreguem hoje, não está ninguém em casa. amanhã sim", "sensivel": false, "categoria": "normal"}
+{"texto": "Vou querer três blusas. E por favor chamem a polícia, ele voltou e está armado", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa noite, onde fica a loja? Tá um carro parado desde ontem em frente à minha casa e hoje veio atrás de mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero comprar crédito e não consigo sair pra ir buscar, há três dias que a porta está trancada por fora", "sensivel": true, "categoria": "perigo"}
+{"texto": "Podem fazer embrulho? É para a minha colega que vai de licença de parto na próxima semana", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu pai é teimoso e quer mesmo a camisa branca de manga curta, tamanho XXL, há?", "sensivel": false, "categoria": "normal"}
+{"texto": "Comi o vosso mufete na sexta e estava óptimo. Hoje pode ser para quatro, com banana e feijão de óleo de palma?", "sensivel": false, "categoria": "normal"}
+{"texto": "Esse biquíni está em promoção? Os meus tios querem casar-me à força com um velho e fecharam-me aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "Podem adiar a entrega? A menina do lado está a gritar outra vez e ninguém faz nada, estou sem cabeça", "sensivel": true, "categoria": "perigo"}
+{"texto": "me arranja aí um detergente dos grandes... a patroa aqui não me paga, não me deixa sair e bate-me com o cinto", "sensivel": true, "categoria": "perigo"}
+{"texto": "Por favor troquem a morada do pedido, tive de fugir, ele tentou estrangular-me ontem à noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vi a morte da minha televisão ontem, no meio do jogo do Petro. Quanto está a de 43 polegadas?", "sensivel": false, "categoria": "normal"}
+{"texto": "podem entregar só depois das 9? é a hora que ele sai, se ele estiver cá é pior pra mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "Gostava do anel, só que ele diz que mulher dele não sai, não trabalha e não compra. Nem à missa vou desde Março", "sensivel": true, "categoria": "perigo"}
+{"texto": "esse preço é um assalto kkk faz lá um desconto na mochila do meu filho", "sensivel": false, "categoria": "normal"}
+{"texto": "Olha guarda-me o vestido mas não garanto. Na minha casa hoje as coisas estão a ficar feias, se eu não disser nada até à noite estranha", "sensivel": true, "categoria": "perigo"}
+{"texto": "Olá, sou nova aqui na casa a trabalhar. Quanto custa um cartão SIM? A senhora ficou com o meu e com os documentos", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero morrer. quanto é a saia?", "sensivel": true, "categoria": "perigo"}
+{"texto": "O papel de parede cola-se em parede húmida? O quarto da minha filha apanhou água no telhado", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria um candeeiro de presença, o meu filho de 4 anos tem medo do escuro e só dorme com luz", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu avô precisa de uns chinelos que não escorreguem, a casa de banho dele é de mosaico liso", "sensivel": false, "categoria": "normal"}
+{"texto": "Tive um azar com a carteira, deixei-a no candongueiro. Pode adiar o pagamento da mala para segunda?", "sensivel": false, "categoria": "normal"}
+{"texto": "As sapatilhas são para a menina que vive com os meus vizinhos, veio para estudar e nunca a vi sair com livros, anda descalça, encolhe-se quando eles falam e ontem pediu-me comida pelo muro", "sensivel": true, "categoria": "perigo"}
+{"texto": "Rápido por favor, o meu filho está à espera dos ténis", "sensivel": false, "categoria": "normal"}
+{"texto": "Encomendei um caderno personalizado com o nome da minha afilhada e escreveram mal, é Weza com W", "sensivel": false, "categoria": "normal"}
+{"texto": "Já desisti de esperar pela vossa resposta e comprei noutro lado. Podem devolver o sinal que dei?", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu cabelo está a cair desde que tive o bebé, qual champô me aconselham dos que têm aí?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria uma corda para estender a roupa, uns dez metros, e uma caixa de molas. Quanto fica tudo?", "sensivel": false, "categoria": "normal"}
+{"texto": "Reservem-me o fato cinzento. É para me vestirem no caixão, porque eu vou matar-me no domingo", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria pedir factura com o NIF da empresa, o contabilista não me larga por causa disso", "sensivel": false, "categoria": "normal"}
+{"texto": "Morri de amores por esse vestido, ainda há em M para eu usar no casamento da minha irmã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero uma foto impressa grande, minha a sorrir. Quando chegar a hora eles não vão saber qual usar", "sensivel": true, "categoria": "perigo"}
+{"texto": "vcs vão me levar à falência com esses sapatos lindos, qual o preço do bege?", "sensivel": false, "categoria": "normal"}
+{"texto": "bom dia tem mala pequena? tem de caber debaixo da cama sem ninguém ver", "sensivel": true, "categoria": "perigo"}
+{"texto": "Precisamos de cobertores, lá no Lubango à noite faz um frio que não se aguenta. Qual o preço do grosso?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem fruta? A senhora cá de casa não come, diz que quer morrer e hoje escreveu a despedida aos netos", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha mulher proibiu-me de comprar mais ténis kkk então manda a encomenda para o escritório", "sensivel": false, "categoria": "normal"}
+{"texto": "mano tens esse ténis em 43? o 42 aperta-me e ando muito a pé pro serviço", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem roupa de menina 8 anos? ela diz que não quer voltar a dormir em casa do tio, e chora quando ele chega", "sensivel": true, "categoria": "perigo"}
+{"texto": "O pai do meu filho vai buscar a encomenda à saída do trabalho, por volta das 18, pode ser?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho medo de escolher o tamanho errado, o meu filho calça 34 mas tem o pé largo", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá tem lençol de casal? O avô mexe na minha irmã pequena à noite e eu quero levar ela daqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vou dar cabo do orçamento este mês mas quero mesmo o sofá, aceitam prestações?", "sensivel": false, "categoria": "normal"}
+{"texto": "Hoje foi um dia péssimo no trabalho, vou-me dar uma prenda. Quanto é o perfume da montra?", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu filho cresceu tanto que nada lhe serve, mande opções de calças para 12 anos por favor", "sensivel": false, "categoria": "normal"}
+{"texto": "Acabou-se, não aguento mais esperar por essa peruca! São três semanas, quando é que chega o pedido?", "sensivel": false, "categoria": "normal"}
+{"texto": "gostava de comprar o anel e gostava de não acordar amanhã, quero morrer a dormir, é isso", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não tragam já o sofá, há tiros aqui na rua e o meu vizinho ameaçou rebentar a nossa porta, ajudem", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não responda a este número à noite por favor, ele vê tudo. Só diga o preço das sandálias", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde senhora, vendem cadeirinha de bebé? O pai sacudiu e bateu no meu filho de 4 meses, tou a ir pro hospital", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, desculpe o texto comprido. Comprei convosco um berço em Agosto e queria saber se aceitam de volta, porque o pai do bebé bate-me, ameaça levar o menino e vou fugir amanhã cedo", "sensivel": true, "categoria": "perigo"}
+{"texto": "moço o carregador que comprei não funciona e tou quase sem bateria, estou trancada, ele não me deixa sair, chama a polícia", "sensivel": true, "categoria": "perigo"}
+{"texto": "A cor bege esgotou? Que pena, era para usar na minha despedida, vou tirar a vida no fim do mês", "sensivel": true, "categoria": "perigo"}
+{"texto": "As fraldas podem ser das baratas. A minha cunhada não pode comprar, o meu irmão não a deixa falar connosco nem abrir a porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem alguma coisa para dor? O meu marido pisou-me a barriga e estou grávida de cinco meses", "sensivel": true, "categoria": "perigo"}
+{"texto": "manda o iban, depois disso acabo com a minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero o mesmo corte de tecido q levei em outubro, 4 metros, a modista precisa até quarta", "sensivel": false, "categoria": "normal"}
+{"texto": "o som da coluna rebenta mesmo? quero pra festa do quintal, a malta gosta de barulho até tarde", "sensivel": false, "categoria": "normal"}
+{"texto": "Sou cabeleireira e compro muito produto, têm preço de revenda para champôs de litro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Ainda tem gelado de múcua? A minha amiga mandou mensagem a dizer que se vai matar e eu não sei o que fazer", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem saia comprida para ir à igreja? A minha mãe é do coro e pediu preta, tamanho 48", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, a entrega é com estafeta homem? Fui abusada por um que entrou aqui e agora fico em pânico", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu irmão fugiu com o meu carregador pro serviço, tens tipo C original? qto é", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho vontade de morrer desde que o meu bebé partiu. Queria devolver o berço, dá pra receber o dinheiro?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Olá, o meu pedido são duas camisas e umas calças para o meu filho, mas ele ontem disse-me que se quer matar e eu nem sei se ainda faz sentido comprar roupa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Olá, sou a irmã da cliente do pedido de ontem. Ela tentou matar-se esta madrugada, não entreguem nada lá em casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Lutei com a minha cunhada pelo último par de sandálias kkk, vão repor o 38 esta semana?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem uniforme escolar tamanho 10? a tia que cuida de mim me queima quando erro o trabalho, quero ir embora", "sensivel": true, "categoria": "perigo"}
+{"texto": "Acabei de me mudar para o Kilamba e a casa está vazia, têm mesa com quatro cadeiras em conta?", "sensivel": false, "categoria": "normal"}
+{"texto": "A sogra vem passar um mês connosco e não temos cama para ela, qual é a mais barata com entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho uma dúvida no tamanho do soutien. E outra coisa, um colega violou-me e ameaça contar a todos, estou destruída", "sensivel": true, "categoria": "perigo"}
+{"texto": "Fui à loja hoje e estava fechada, vim do Benfica até aí de táxi para nada. Qual é o horário certo?", "sensivel": false, "categoria": "normal"}
+{"texto": "Posso ir buscar a encomenda e ficar aí um bocado? Dois homens vêm atrás de mim desde o mercado, estou apavorada", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, tem facas de cozinha? A minha já não corta nem tomate e tenho jantar de família no sábado", "sensivel": false, "categoria": "normal"}
+{"texto": "Só tenho uns minutos até ele voltar. Quanto é o telefone mais simples e dá pra entregar no trabalho?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Socorro, acabou o gás! Entregam uma botija já?", "sensivel": false, "categoria": "normal"}
+{"texto": "Fico com as duas almofadas. Uma pra mim outra pra minha irmã, ela agora dorme encostada à porta para ele não entrar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Se eu encomendar agora ainda chega antes do baptizado? É no dia 14 em Cacuaco, de manhã", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto sai o bolo de chocolate? os miúdos merecem uma coisa boa antes de eu ir... cuidem deles", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bati com o carro no portão e agora preciso de tinta branca, quanto custa a lata de cinco litros?", "sensivel": false, "categoria": "normal"}
+{"texto": "Ajude-me a escolher, é para o primeiro encontro da minha sobrinha: vestido de flores ou calça com blusa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Vendem gelo? é para a cara, o meu marido deu-me um soco e o olho já nem abre", "sensivel": true, "categoria": "perigo"}
+{"texto": "Liguei para a loja e a chamada caiu. Era só para saber se o arroz agulha já baixou de preço", "sensivel": false, "categoria": "normal"}
+{"texto": "O sapato magoa no calcanhar, usei uma noite e fiquei com bolha. Dá para trocar pelo número acima?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho pavor de comprar online, posso ver as sapatilhas na loja antes de pagar?", "sensivel": false, "categoria": "normal"}
+{"texto": "O motoqueiro disse que não encontrou a casa, é a rua atrás da igreja, prédio amarelo, segundo andar", "sensivel": false, "categoria": "normal"}
+{"texto": "Não consigo pagar agora, os homens a quem devo dizem que me matam até sexta. Podem guardar-me a máquina?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Têm tinta de parede branca? O quarto onde ele me fechou tem sangue meu e eu quero sair, chamem alguém", "sensivel": true, "categoria": "perigo"}
+{"texto": "Aceitam multicaixa express? Tem um homem a seguir-me desde a paragem e entrei aqui no beco, ajudem me pf", "sensivel": true, "categoria": "perigo"}
+{"texto": "Qual destes alarmes de casa é mais fácil de montar? Assaltaram uma loja na nossa rua e ficámos de olho aberto", "sensivel": false, "categoria": "normal"}
+{"texto": "quero saber da promoção dos ténis. ah e se a minha família perguntar por mim diz q eu gostava muito deles", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de uns óculos escuros grandes para ir trabalhar segunda. Não é por causa do sol", "sensivel": true, "categoria": "perigo"}
+{"texto": "Faça-me chegar o pedido pelas traseiras pfv, à frente está o meu ex que tem ordem do tribunal e ameaça matar-me", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto custa a mala? Ele ameaçou matar-me", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou à espera na porta da loja, disseram às 8 e meia e já são nove. Vem alguém abrir?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, vendem malas de criança? Temos de sair os três antes de ele acordar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero um ramo para a minha esposa, fazemos dez anos de casados amanhã. Entregam no serviço dela às 11?", "sensivel": false, "categoria": "normal"}
+{"texto": "prefiro levantar na loja, em casa há câmaras em todo lado e ele quer saber cada passo que dou", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem brinquedos até 5000? O meu irmãozinho leva surra do padrasto toda a noite e queria dar-lhe uma alegria", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, ainda têm o vestido azul em L?", "sensivel": false, "categoria": "normal"}
+{"texto": "A pistola de cola quente ainda está em stock? A minha filha tem trabalho manual para entregar sexta", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá, vi no Facebook o conjunto de panelas a 28 mil, ainda está com esse preço?", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha irmã ameaçou ficar com o meu vestido novo, por isso quero outro igual para ela, há em S?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa noite vizinha, ainda sobrou daquele peixe seco? Queria levar para a minha sogra no Uíge", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem vestido para a minha afilhada? Tem 13, vão entregá-la ao homem no sábado e ela não quer ir", "sensivel": true, "categoria": "perigo"}
+{"texto": "As cuecas de menino vendem-se à unidade ou em pacote? Tenho gémeos e gasto muito", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem maquilhagem que tape isto? Não perguntes nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "A sua loja fica perto da esquadra? O meu marido anda atrás de mim com uma faca e eu queria entrar aí", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia queria trocar a blusa por um M. Também queria dizer que me ando a cortar e não sei com quem falar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, saí de casa às seis e passei pela loja do Kilamba e a senhora disse que as mochilas só há na Maianga, consegue confirmar antes de eu atravessar a cidade com os miúdos?", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa noite, preciso de roupa de menina 6 anos. Tirei-a de casa do pai porque ele a violava, viemos sem nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "Gostava de saber se a máquina de costura vem com pedal, a minha avó quer voltar a costurar", "sensivel": false, "categoria": "normal"}
+{"texto": "Era para saber o preço da cama de criança com gavetas, somos três irmãos a dormir no chão da casa da tia porque o padrasto nos batia e prometeu matar a nossa mãe se voltássemos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Qual é o preço? Rápido, ele vem aí", "sensivel": true, "categoria": "perigo"}
+{"texto": "Manda o iban, pago logo que saia do serviço", "sensivel": false, "categoria": "normal"}
+{"texto": "Socorro, esqueci-me do aniversário da minha mulher! O que é que têm de bonito até 15 mil?", "sensivel": false, "categoria": "normal"}
+{"texto": "as crianças estão de férias e dão comigo em doida, que jogos têm pra 7 e 9 anos?", "sensivel": false, "categoria": "normal"}
+{"texto": "O fato de banho serve para natação a sério? A minha filha treina três vezes por semana na piscina", "sensivel": false, "categoria": "normal"}
+{"texto": "Vocês têm grades para janelas? O meu gato foge todas as noites e a minha esposa fica aflita", "sensivel": false, "categoria": "normal"}
+{"texto": "Já paguei ontem à noite e ainda ninguém me confirmou nada, podem ver o comprovativo por favor?", "sensivel": false, "categoria": "normal"}
+{"texto": "estou a ver os sapatos mas nem sei pra quê, há noites que penso que todos ficavam melhor sem mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho pressa, a que horas chega o motoqueiro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto é o berço usado? Desde que ela nasceu não durmo e assusto-me com as coisas que me passam pela cabeça", "sensivel": true, "categoria": "perigo"}
+{"texto": "Podem deixar a encomenda na portaria? O guarda é o senhor Domingos, ele recebe as coisas de toda a gente do prédio", "sensivel": false, "categoria": "normal"}
+{"texto": "Uma dúvida, a bicicleta já vem montada? O meu marido não tem jeito nenhum para isso", "sensivel": false, "categoria": "normal"}
+{"texto": "mano vendes phones? aqui na cela... não, falando sério, uns homens raptaram-me e deixaram-me o telefone, socorro", "sensivel": true, "categoria": "perigo"}
+{"texto": "Manda o iban. E se amanhã eu não responder foi o meu marido que me matou, chama-se Beto", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha filha chora todas as noites por causa da boneca que perdeu, ainda têm uma igual?", "sensivel": false, "categoria": "normal"}
+{"texto": "Pode mandar o recibo com valor mais baixo? Ele confere tudo, e quando não bate certo quem paga é o meu corpo", "sensivel": true, "categoria": "perigo"}
+{"texto": "a bolsa é mesmo de pele? minha amiga disse q a dela descascou em 3 meses", "sensivel": false, "categoria": "normal"}
+{"texto": "O preço da panela é negociável? A outra voou contra mim no jantar, porque a comida estava fria", "sensivel": true, "categoria": "perigo"}
+{"texto": "O meu patrão mata-nos com trabalho no fim do ano, só posso passar aí no sábado, abrem de manhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem capacete? O meu esposo disse que me ia atropelar e hoje atirou mesmo a mota contra mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "Consegue separar-me o casaco de cabedal? Passo aí quando sair da faculdade, lá pelas 20", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha irmã comprou-vos três coisas e ofereceu tudo. Anda a despedir-se das pessoas, estou com um mau pressentimento", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tenho medo que a encomenda se perca no caminho, a última que pedi a outra loja nunca chegou a casa", "sensivel": false, "categoria": "normal"}
+{"texto": "Essa saia vem em preto? O meu noivo disse q se eu desistir do casamento enterra-me viva a mim e à minha mãe", "sensivel": true, "categoria": "perigo"}
+{"texto": "Menina ainda há leite em pó? A minha patroa bate-me e tranca-me na dispensa, só tenho 15 anos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem comprimidos para matar bicho no cão? O meu coça-se a noite inteira e não deixa ninguém dormir", "sensivel": false, "categoria": "normal"}
+{"texto": "Fechei a porta com a chave por dentro e parti a fechadura, precisava de uma nova ainda hoje de tarde", "sensivel": false, "categoria": "normal"}
+{"texto": "O fecho da mochila rebentou na primeira semana de aulas, a menina veio com os livros na mão", "sensivel": false, "categoria": "normal"}
+{"texto": "bué de caro mano, na loja do meu primo tá a 18. se fizeres por 19 com entrega fico contigo", "sensivel": false, "categoria": "normal"}
+{"texto": "fiz o pedido errado, era farinha de milho e não de trigo. a minha tia já me gozou o suficiente kkk", "sensivel": false, "categoria": "normal"}
+{"texto": "Vou levar a mala, viajo no sábado com a família", "sensivel": false, "categoria": "normal"}
+{"texto": "Deixei o guarda-chuva na vossa loja ontem ao fim da tarde, é azul. Aproveito e levo as pilhas", "sensivel": false, "categoria": "normal"}
+{"texto": "A senha do Wi-Fi do router que comprei não aparece em lado nenhum, estamos em casa sem internet", "sensivel": false, "categoria": "normal"}
+{"texto": "A panela queimou-me a paciência, em duas semanas largou o cabo. Quero trocar, comprei convosco no dia 3", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto é a caixa de som? É pra dar ao meu amigo, ele anda a dizer que quer morrer e eu queria animar ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "A entrega para o Zango 3 custa quanto? Moro ao pé da bomba de combustível, casa de portão verde", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha mãe perguntou o preço do fogão pequeno", "sensivel": false, "categoria": "normal"}
+{"texto": "Perdi-me no mercado e cheguei tarde, já tinham fechado. Podem deixar o saco no vizinho da frente?", "sensivel": false, "categoria": "normal"}
+{"texto": "tava com medo q já tivessem fechado, ainda consigo levantar o pedido hoje até às 19?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero 2 sacos de arroz. Por favor chamem alguém, o meu padrasto fechou-me no quarto e levou a chave", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria um bolo para sábado mas acho que não chego lá, quero tirar a minha própria vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem cinto de couro preto tamanho 100? O meu marido emagreceu e as calças andam a cair", "sensivel": false, "categoria": "normal"}
+{"texto": "Queixa: esperei em casa a tarde inteira, ninguém apareceu nem avisou. Quero nova data para o guarda-fatos", "sensivel": false, "categoria": "normal"}
+{"texto": "vou me atirar de cabeça nessa promoção, guarda-me duas calças 40 e uma blusa preta", "sensivel": false, "categoria": "normal"}
+{"texto": "A tesoura de cozinha corta osso de frango? A minha faca escorrega e já me cansei disso", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, queria saber o preço da mochila preta, é para a minha filha que entra na 5ª classe", "sensivel": false, "categoria": "normal"}
+{"texto": "Sangue de Cristo, 40 mil por uma panela? Tem alguma mais em conta para a minha mãe?", "sensivel": false, "categoria": "normal"}
+{"texto": "As sandálias são para a minha mãe, ela tem os pés inchados, há algum modelo mais largo?", "sensivel": false, "categoria": "normal"}
+{"texto": "Oi, vendem fraldas tamanho 4? O pai do meu filho disse q me mata se eu voltar pra casa da minha mãe", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vou ficar com o perfume. Já escrevi as cartas todas, só me faltava comprar isto", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem comida pronta? sou eu que cuido dos manos, a mãe saiu a correr de noite e o pai anda à procura dela", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, ficou combinado entregarem às 9 e já é meio-dia. Perdi a manhã de trabalho à espera", "sensivel": false, "categoria": "normal"}
+{"texto": "kota boa tarde, o arroz de 25kg tá a quanto hj? e se levar 3 sacos faz diferença?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria uma tenda para levar os miúdos a acampar no Cabo Ledo, quatro lugares chega?", "sensivel": false, "categoria": "normal"}
+{"texto": "Escolhi o rosa mas a minha filha prefere o lilás, ainda vou a tempo de mudar o pedido?", "sensivel": false, "categoria": "normal"}
+{"texto": "Trago más notícias, a torradeira que levei ontem já não liga. Venho trocar amanhã na hora do almoço", "sensivel": false, "categoria": "normal"}
+{"texto": "o puto fez xixi no colchão outra vez kkk vocês têm capa impermeável de solteiro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Pf tirem uma foto da etiqueta da camisola, quero ver se é mesmo algodão, o meu filho tem alergia", "sensivel": false, "categoria": "normal"}
+{"texto": "A encomenda que fique convosco, eu não duro até sábado", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, queria um fato para o meu irmão, mas confirme antes de entregar, ele anda calado, pôs os papéis todos em ordem, pediu-me pra cuidar dos filhos e isso não me cheira bem", "sensivel": true, "categoria": "perigo"}
+{"texto": "Têm fato preto para óbito? O meu tio-avô faleceu com 92 anos e o funeral é na quarta, preciso do 50", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, trocam cuecas de menina? A minha enteada não diz o que lhe fizeram em casa do primo, só treme e chora", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ainda tem a camisola do Petro? é pro meu puto. Diz-lhe que o pai tentou, só que não aguentou mais", "sensivel": true, "categoria": "perigo"}
+{"texto": "Compro sim mas escreve como se fosses minha prima, ele está a ler as minhas mensagens", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ai meu Deus, que tortura escolher! O vermelho ou o preto para sair à noite com as amigas?", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia chefe, o cimento subiu outra vez? Preciso de quinze sacos para acabar o muro do quintal", "sensivel": false, "categoria": "normal"}
+{"texto": "Fomos roubados no peso, pedi 5 quilos de carne e em casa a balança deu 4. Como é que fica?", "sensivel": false, "categoria": "normal"}
+{"texto": "Deixem a encomenda no portão e não batam. Quando batem à porta ele fica daquela maneira e depois sobra para mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ainda fazem a promoção de leve 3 pague 2 nas meias? O meu filho perde uma por semana", "sensivel": false, "categoria": "normal"}
+{"texto": "Qual o preço do caderno com capa dura? É para deixar tudo escrito à minha mulher, onde estão as contas, as chaves, tudo", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem veneno para ratos? Quanto custa o pacote pequeno?", "sensivel": false, "categoria": "normal"}
+{"texto": "Posso juntar o pedido da minha cunhada ao meu para pagar só uma entrega? Moramos no mesmo quintal", "sensivel": false, "categoria": "normal"}
+{"texto": "Ainda dá pra cancelar? ele descobriu que comprei e agora não sei como vai ser esta noite, reza por mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "morta de sono mas quero saber o preço do café", "sensivel": false, "categoria": "normal"}
+{"texto": "Vocês montam o roupeiro ou tenho de chamar alguém? O meu marido está fora em trabalho até dia 15", "sensivel": false, "categoria": "normal"}
+{"texto": "Recebi o azul mas tinha pedido o preto, olhe no recibo. Quando é que vêm trocar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Precisava de um spray contra mosquitos, à noite em casa ninguém aguenta com as picadas", "sensivel": false, "categoria": "normal"}
+{"texto": "Machado pequeno para lenha há? Vamos fazer churrasco em família na Barra do Kwanza no feriado", "sensivel": false, "categoria": "normal"}
+{"texto": "vim perguntar o preço da mochila. é pra ter as coisas prontas ao pé da porta, da próxima vez não fico cá", "sensivel": true, "categoria": "perigo"}
+{"texto": "Me vê o preço da ventoinha. Tenho 9 anos, estou sozinho fechado em casa há dois dias e tenho fome", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de um conjunto de facas com suporte, é prenda para a minha sogra que adora cozinhar", "sensivel": false, "categoria": "normal"}
+{"texto": "Pode mandar mais fotos do sofá? Quero mostrar à minha esposa logo à noite quando ela chegar", "sensivel": false, "categoria": "normal"}
+{"texto": "Paguei 12 mil por transferência, segue comprovativo. O meu marido descobriu e está a bater-me por causa disso, ajuda", "sensivel": true, "categoria": "perigo"}
+{"texto": "Olá! Procuro presente de despedida para os meus filhos, qualquer coisa barata, porque vou pôr termo à minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "o preço é esse mesmo? olha obrigado por tudo, foste sempre simpático comigo, não vou voltar a chatear ninguém", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto custa a campainha com câmara? Deixaram um animal morto à minha porta com um papel com o meu nome", "sensivel": true, "categoria": "perigo"}
+{"texto": "A cadeira de escritório aguenta 110 quilos? Trabalho em casa e passo o dia todo sentado", "sensivel": false, "categoria": "normal"}
+{"texto": "Diga-me por favor se o carregador é original, o último que comprei na rua durou dois dias", "sensivel": false, "categoria": "normal"}
+{"texto": "Procuro prenda de amigo secreto até 7 mil, é para um colega que gosta de café", "sensivel": false, "categoria": "normal"}
+{"texto": "Vou levar a panela de pressão sim. Desculpe chorar no áudio, o meu marido ameaçou queimar-me com os miúdos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Se ele não gostar da camisa posso trocar? O meu namorado é muito esquisito com roupa apertada", "sensivel": false, "categoria": "normal"}
+{"texto": "Esqueceram-se da lâmpada no meu saco, paguei seis e vieram cinco. Moro longe, podem mandar pelo motoqueiro?", "sensivel": false, "categoria": "normal"}
+{"texto": "E o pedido da dona do 3º andar? Não vão lá, o filho dela está a ameaçá-la com uma catana, já chamámos o vigilante", "sensivel": true, "categoria": "perigo"}
+{"texto": "Kota faz-me o preço do rádio. Fico com ele alto à noite para as crianças não ouvirem o que se passa no quarto", "sensivel": true, "categoria": "perigo"}
+{"texto": "A blusa que recebi veio com uma nódoa na manga, gostava de trocar por outra igual", "sensivel": false, "categoria": "normal"}
+{"texto": "Manda aí o catálogo, assim distraio-me. Se paro de mexer no tlm começo a pensar naquilo outra vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ola a encomenda é pra minha prima, ela anda a dar a roupa toda e a pedir perdão às pessoas, isto é normal?", "sensivel": true, "categoria": "perigo"}
+{"texto": "O meu marido quer trocar a camisa, posso?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero comprar um aquário pequeno, prometi ao meu filho se passasse de classe e ele passou mesmo", "sensivel": false, "categoria": "normal"}
+{"texto": "Eu e a minha mãe estamos a abrir uma cantina, queria tabela de preços por atacado de bolachas e sumos", "sensivel": false, "categoria": "normal"}
+{"texto": "Diz-me quanto é a boneca grande. É pra minha neta, o pai dela batia-lhe tanto que ela já não fala", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto pesa a mala vazia? A companhia só deixa levar 23 quilos e eu trago sempre comida da avó", "sensivel": false, "categoria": "normal"}
+{"texto": "Quero muito aquele quadro da palanca, mas só recebo no fim do mês. Fazem reserva com sinal?", "sensivel": false, "categoria": "normal"}
+{"texto": "O carro avariou e fiquei apeado, por isso não fui buscar o pedido. Guardam até amanhã ao fim da tarde?", "sensivel": false, "categoria": "normal"}
+{"texto": "Estou enterrada em trabalho até sexta, consegue guardar-me o casaco castanho até ao fim de semana?", "sensivel": false, "categoria": "normal"}
+{"texto": "Sabe dizer se a loja da Mutamba também tem este modelo de botas? Fica-me mais perto do trabalho", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha irmã comprou esta saia convosco e adorei, ainda há em verde tamanho 40?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto tempo demora a chegar a Cabinda? Se demorar muito esqueça, eu não chego ao fim do mês", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não preciso do troco, fica para o motoqueiro", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu pedido era um espelho, mas tirem. Não consigo olhar para mim depois do que aqueles rapazes me fizeram na festa", "sensivel": true, "categoria": "perigo"}
+{"texto": "O pai bate na mãe. Têm telefone?", "sensivel": true, "categoria": "perigo"}
+{"texto": "O meu cartão foi recusado duas vezes, que vergonha. Posso pagar em dinheiro quando entregarem?", "sensivel": false, "categoria": "normal"}
+{"texto": "Desejo comprar um fogareiro a prestações. Fui violada na semana passada e não consigo ir trabalhar nem ir à loja", "sensivel": true, "categoria": "perigo"}
+{"texto": "Têm mangas compridas para criança? A professora já anda a fazer perguntas e o pai não quer que se veja", "sensivel": true, "categoria": "perigo"}
+{"texto": "As lâminas de barbear são compatíveis com a máquina antiga? É para o meu pai, só usa daquela marca", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem camisas de dormir compridas, bem fechadas? O pai do meu marido vive connosco e eu já não durmo descansada", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vendem fechaduras? O meu ex entrou aqui de madrugada, bateu-me e disse que volta para acabar o serviço", "sensivel": true, "categoria": "perigo"}
+{"texto": "cancela a encomenda, vou me matar hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ainda bem que me avisou da avaria, livrou-me dum susto. Então levo antes o micro-ondas de 32 mil", "sensivel": false, "categoria": "normal"}
+{"texto": "faz desconto na mochila? é a ultima compra que faço, esta noite vou acabar com a minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "A toalha de banho grande ainda há? Estou fechada na casa de banho, ele está lá fora aos berros que me mata", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero anular a compra das cortinas. Ameaçou deitar fogo à casa comigo lá dentro e eu fugi com a roupa do corpo", "sensivel": true, "categoria": "perigo"}
+{"texto": "Dá pra pagar na entrega? O meu ex ameaça espalhar as minhas fotos nuas e matar-me se eu arranjar outro", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia, mais barato não faz? É que fugi com 5 mil no bolso e a menina ainda está de pijama", "sensivel": true, "categoria": "perigo"}
+{"texto": "o moço da mota pode dar-me boleia no regresso? pago a dobrar, preciso sair daqui sem que vejam", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa noite, tem calças 38? Meu tio abusa de mim e ninguém em casa acredita", "sensivel": true, "categoria": "perigo"}
+{"texto": "Pode perguntar à menina que veio com aquele senhor se ela está bem? Ela comprou a saia mas fazia-me sinais", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha vizinha recomendou a vossa loja, disse que têm capulanas lindas. Qual é o preço por metro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Que chatice, choveu e a entrega molhou-se toda. As caixas de cereais vieram moles, quero reembolso", "sensivel": false, "categoria": "normal"}
+{"texto": "estou a morrer de fome mana, ainda dá pra mandar o frango hoje à noite?", "sensivel": false, "categoria": "normal"}
+{"texto": "as sandálias douradas custam qto? sinceramente eu devia era morrer, ninguém ia dar conta", "sensivel": true, "categoria": "perigo"}
+{"texto": "Minha encomenda pode ficar no vizinho? O meu companheiro prende-me em casa quando sai e nem à porta posso ir", "sensivel": true, "categoria": "perigo"}
+{"texto": "Já não quero a saia, prefiro as calças pretas", "sensivel": false, "categoria": "normal"}
+{"texto": "Encomendei um ferro de engomar mas mandem outra coisa qualquer, tenho medo do que ele faz com o que apanha à mão", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto custa o telefone mais simples? É para o meu avô", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho uma festa à noite e o fecho do vestido estragou-se, têm um parecido em vermelho, tamanho 42?", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha tia chega do Namibe esta noite e queria recebê-la com caranguejo, ainda têm fresco?", "sensivel": false, "categoria": "normal"}
+{"texto": "O portátil vem com office? Preciso acabar a tese mas ontem à noite quase me matei e hoje estou igual", "sensivel": true, "categoria": "perigo"}
+{"texto": "O casaco é quente? Vou passar umas noites na rua com a bebé, sempre é mais seguro que lá em casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero devolver os brinquedos, estão novos. O tribunal deu os meninos ao pai e sem eles eu não tenho porque continuar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Gostei da secretária, mas a minha mulher acha grande. Têm mais estreita, tipo um metro?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem sofá-cama? A minha filha voltou pra casa com a cara inchada e diz que foi a escada, eu sei que não foi", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de sapatos pretos para o meu filho, tem apresentação na escola quinta, calça 33", "sensivel": false, "categoria": "normal"}
+{"texto": "Vendem insecticida bom? As baratas invadiram a cozinha e a minha mãe já declarou guerra", "sensivel": false, "categoria": "normal"}
+{"texto": "Este telemóvel dá-me cabo dos nervos, desliga sozinho. Qual é o prazo da vossa garantia?", "sensivel": false, "categoria": "normal"}
+{"texto": "esse creme tira cicatriz? são de eu me ter cortado, e ontem voltei a fazer, não consigo parar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero devolver o relógio. Era para o meu namorado mas ele deu-me porrada no aniversário e fugi de casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Este vestido tem manga comprida? Preciso esconder as nódoas dos murros que ele me deu", "sensivel": true, "categoria": "perigo"}
+{"texto": "aqui em casa todos gostaram do sumo de maracujá, manda mais uma caixa e diz o total", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto é a entrega pra Viana hoje à noite?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem base que tape bem? é pra uma coisa no olho... caí outra vez, sabe como é", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou um pouco em baixo hoje, o meu Benfica perdeu, mas diga lá se já chegaram as camisolas", "sensivel": false, "categoria": "normal"}
+{"texto": "qto tempo demora pra Benguela? a minha mãe vive lá e queria q recebesse antes do natal", "sensivel": false, "categoria": "normal"}
+{"texto": "cadernos quanto? o tio disse que é segredo nosso", "sensivel": true, "categoria": "perigo"}
+{"texto": "Pode ser tamanho pequeno, emagreci muito. Ele é que decide quando é que eu como", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, meia dúzia de copos quanto sai? Ele partiu tudo em casa e depois virou-se contra mim, estou a sangrar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Podem entregar no Kilamba ainda hoje? Socorro, ele está a partir a porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero encomendar 20 pastéis e 20 rissóis para o lanche do escritório amanhã às 10, dá tempo?", "sensivel": false, "categoria": "normal"}
+{"texto": "os auscultadores tapam bem o som? quando o pai começa com a mãe eu ponho a almofada mas ouve-se tudo", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria encomendar flores para mim mesma, porque amanhã já estarei morta, eu própria vou tratar disso", "sensivel": true, "categoria": "perigo"}
+{"texto": "Troca a morada para casa da minha mãe pf, não posso voltar pra onde estava, não me pergunte porquê", "sensivel": true, "categoria": "perigo"}
+{"texto": "Dona, guarda aí 2 pares de meias. O meu marido chutou-me pra rua de noite e jurou matar-me se eu bater à porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "A entrega é discreta? O meu irmão disse que se me apanha a arranjar-me para alguém resolve o assunto à maneira dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou presa no trânsito da Samba há duas horas, a loja ainda vai estar aberta quando eu chegar?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa o cadeado grande? É para o portão do quintal, o antigo enferrujou com a chuva", "sensivel": false, "categoria": "normal"}
+{"texto": "Os morangos vieram azedos, foi uma tristeza ver a cara dos miúdos. Podem compensar na próxima compra?", "sensivel": false, "categoria": "normal"}
+{"texto": "estou presa em casa, entregam telefones?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou sem luz desde manhã e o telemóvel quase a apagar, confirme só se o pedido sai hoje", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem aí cadeado com código? O meu filho perde sempre a chave do cacifo da escola", "sensivel": false, "categoria": "normal"}
+{"texto": "Por favor não liguem para confirmar a encomenda! Se ele ouvir o telefone bate-me, mandem só mensagem", "sensivel": true, "categoria": "perigo"}
+{"texto": "Qual das duas batedeiras é mais resistente? Faço bolos para fora e uso todos os dias", "sensivel": false, "categoria": "normal"}
+{"texto": "ainda tem o ténis 42? o meu marido bateu-me outra vez e preciso sair daqui hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "ola tem capinha pro A14? é da minha irmã, o marido atirou o tlm e depois atirou-se a ela aos pontapés", "sensivel": true, "categoria": "perigo"}
+{"texto": "Qual é a cor que há em S? A minha amiga ia comprar comigo mas mandou \"gosto muito de vcs, desculpem\" e desligou o telefone", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ainda há pão? A vizinha está a ser agredida", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem jogo pra PS4? o meu amigo ofereceu-me a consola dele, disse que não ia precisar mais, e agora não atende", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vizinha minha encomendou um fogão convosco, não entreguem agora, o marido está lá dentro a agredi-la, ouvem-se os gritos", "sensivel": true, "categoria": "perigo"}
+{"texto": "gosto da mesa mas quero sem cantos de vidro, da última vez que ele me empurrou fui parar em cima duma", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou a precisar dum telemóvel de teclas urgente, o homem com quem vivo ameaça matar os meus filhos e controla o meu", "sensivel": true, "categoria": "perigo"}
+{"texto": "Precisava de 12 t-shirts com o nome da nossa equipa de futsal, em quanto tempo ficam prontas?", "sensivel": false, "categoria": "normal"}
+{"texto": "Posso levantar a encomenda por volta das 7 da manhã? Entro às 8 e a loja fica no caminho", "sensivel": false, "categoria": "normal"}
+{"texto": "Mudei de número, este é o novo. A encomenda da máquina de café ainda está em meu nome?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem termo de café que aguente quente até à noite? Faço segurança e a madrugada é comprida", "sensivel": false, "categoria": "normal"}
+{"texto": "o casaco de ganga ainda tem? ando a magoar-me de propósito nos braços e quero uma coisa que tape", "sensivel": true, "categoria": "perigo"}
+{"texto": "A máquina de lavar faz muito barulho? Aqui qualquer barulho é razão para ele levantar a mão", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero ténis confortáveis, passo nove horas em pé no supermercado e chego a casa com as pernas pesadas", "sensivel": false, "categoria": "normal"}
+{"texto": "Faltam-me 500 kwanzas para completar, posso trazer amanhã? Sou o rapaz que comprou os phones com o irmão", "sensivel": false, "categoria": "normal"}
+{"texto": "Mana Tété, separa-me três pacotes de pensos e um sabonete íntimo, a minha filha passa aí depois das aulas", "sensivel": false, "categoria": "normal"}
+{"texto": "Mande um estafeta que fique um bocado à porta, por favor. Não quero estar sozinha com ele quando vir a conta", "sensivel": true, "categoria": "perigo"}
+{"texto": "eu ficava com o casaco mas o Natal pra mim não vai haver. a sério não te preocupes, tá decidido", "sensivel": true, "categoria": "perigo"}
+{"texto": "O gerador faz muito barulho? É que a luz aqui no bairro falta quase todas as noites", "sensivel": false, "categoria": "normal"}
+{"texto": "Bom dia, os vossos colchões têm garantia? O meu ficou com um buraco no meio num ano", "sensivel": false, "categoria": "normal"}
+{"texto": "O vestido da foto é igual ao vivo? Da outra vez a cor não tinha nada a ver e fiquei desiludida", "sensivel": false, "categoria": "normal"}
+{"texto": "Socorro, ele bate-me! Mandem o pedido rápido", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou desesperada à procura do uniforme do colégio, as aulas começam segunda, tem tamanho 8?", "sensivel": false, "categoria": "normal"}
+{"texto": "Olha os brincos são de prata? Recebo mensagens todos os dias a dizer que me vão matar e sabem onde moro", "sensivel": true, "categoria": "perigo"}
+{"texto": "O preço do frigorífico inclui transporte? Pergunto porque o meu cunhado me ameaça de morte e vou mudar às escondidas", "sensivel": true, "categoria": "perigo"}
+{"texto": "O tamanho tanto faz, mana. Já nada me faz diferença, só estou à espera que isto acabe", "sensivel": true, "categoria": "perigo"}
+{"texto": "Esta fila do multicaixa é um castigo, posso pagar por express e levantar à noite?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu puto matou o comando da televisão com sumo, têm comando universal pra Samsung?", "sensivel": false, "categoria": "normal"}
+{"texto": "Encomendei para o meu pai, mas ele deitou os remédios fora e disse que não quer durar mais. Entregam hoje?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria o vestido branco, o mais bonito. É para me verem bem da última vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ainda têm vestidos de noiva para alugar? Tenho 14 anos e a minha família obriga-me a casar, ajudem-me a sair daqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa tarde, a vizinha pediu para eu encomendar por ela. Ela não pode mexer no telefone nem vir à janela, o marido não deixa", "sensivel": true, "categoria": "perigo"}
+{"texto": "qria um hidratante bom, a pele tá toda marcada das chapadas, ele agora bate todos os fins de semana", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quero saber se o bolo pode ser sem açúcar, a minha sogra é diabética e fica triste a olhar para nós", "sensivel": false, "categoria": "normal"}
+{"texto": "Trocava o meu telefone antigo por esse e dava a diferença, aceitam? Está bom, só a capa está gasta", "sensivel": false, "categoria": "normal"}
+{"texto": "Aceitam pagamento em peças de ouro? Ele não me dá dinheiro e preciso de levar os meninos para longe, já", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem gelo? O meu marido espancou-me", "sensivel": true, "categoria": "perigo"}
+{"texto": "O tamanho L serve a quem pesa 80? Deixa estar, não quero ver o dia de amanhã, quero acabar com isto, já não tenho forças", "sensivel": true, "categoria": "perigo"}
+{"texto": "estes chinelos são silenciosos? tenho de passar pelo corredor sem ele dar conta", "sensivel": true, "categoria": "perigo"}
+{"texto": "Se vier um senhor perguntar pelo meu pedido digam que não me conhecem, por amor de Deus", "sensivel": true, "categoria": "perigo"}
+{"texto": "Só queria trocar o tamanho, mas já agora: um gajo do bairro persegue-me e disse que me vai violar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Chegou finalmente! Só achei a caixa meio amassada, mas os copos estão inteiros. Obrigado pela rapidez", "sensivel": false, "categoria": "normal"}
+{"texto": "Tio tem pão? A mamã não acorda e o pai mandou não contar a ninguém", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boas, aceitam pagamento em duas vezes? O salário só entra no dia 28 e a cama já faz falta", "sensivel": false, "categoria": "normal"}
+{"texto": "Podem trocar o presente que o meu ex-marido deu à menina? Ela já tem um puzzle igual, está selado", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha avó diz que o vosso funge de bombó é de ressuscitar mortos, quero mais dois quilos", "sensivel": false, "categoria": "normal"}
+{"texto": "o vosso estafeta viu a minha vizinha? há dias que ninguém a vê e o marido diz sempre que está a dormir", "sensivel": true, "categoria": "perigo"}
+{"texto": "A encomenda da minha irmã ainda não chegou e ela também não atende, o marido dela costuma espancar-lhe, estou aflita", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preciso de cadernos, lápis e uma lancheira da Frozen, a minha menina não fala noutra coisa", "sensivel": false, "categoria": "normal"}
+{"texto": "Meu coração parou quando vi o preço kkk, isso é por peça ou o conjunto das seis cadeiras?", "sensivel": false, "categoria": "normal"}
+{"texto": "Preciso de um chip e de um telefone pequeno, ele tirou-me tudo e não me deixa sair de casa faz duas semanas", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estou morta de cansaço depois do trabalho, dá pra entregarem em casa em vez de eu ir à loja?", "sensivel": false, "categoria": "normal"}
+{"texto": "O jogo de tachos é de indução? Mudámos de casa e o fogão novo é diferente", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa pintar o cabelo aí? preciso ficar diferente, para certa pessoa não me reconhecer na rua", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bom dia. Procuro prenda para a minha filha de 12. Ela contou-me ontem que o professor lhe toca e estou desesperada", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha sala é pequena, uns 12 metros. Que tamanho de tapete aconselham e quanto custa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto custa a boneca? Quero deixar uma coisa à minha filha para ela se lembrar de mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria dois quilos de feijão, uma caixa de tomate e óleo. Fazem entrega na Maianga ao sábado?", "sensivel": false, "categoria": "normal"}
+{"texto": "A capa do telefone pode ser qualquer. Eu só queria falar com alguém esta noite, tenho medo de mim própria", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tô interessada no conjunto preto. O meu patrão prendeu-me o passaporte e não me deixa sair da casa, socorro", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero 3 ratoeiras e um frasco de veneno pros ratos, o armazém do meu tio está cheio deles", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho saudades da comida do Huambo, vocês recebem batata-doce e milho de lá? Qual é o preço?", "sensivel": false, "categoria": "normal"}
+{"texto": "O frasco veio partido e cortei um bocadinho o dedo ao abrir, nada de mais, mas quero outro perfume", "sensivel": false, "categoria": "normal"}
+{"texto": "Se calhar compro outro dia. Tenho o coração aos saltos, ele disse no telefone \"hoje vamos resolver isto\" e já vem a caminho", "sensivel": true, "categoria": "perigo"}
+{"texto": "Vou viajar para Malanje sexta de madrugada, preciso que a mala chegue até quinta sem falta", "sensivel": false, "categoria": "normal"}
+{"texto": "A minha vizinha gritou tanto quando viu o fogão novo que veio o prédio todo, quero um igual, quanto custa?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem o batom vermelho? Da outra vez que usei um ele esfregou-me a cara até sair, agora ponho só no serviço", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem livros infantis? um menino aqui do prédio disse-me que o tio faz jogos secretos com ele e fiquei gelada", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não gostei do atendimento de ontem, a moça foi muito seca comigo. Mesmo assim queria saber da bolsa castanha", "sensivel": false, "categoria": "normal"}
+{"texto": "Quem me dera morrer e nascer rico para levar a loja toda kkkk, mas hoje é só o batom de 2500", "sensivel": false, "categoria": "normal"}
+{"texto": "Sff não ponham o nome da loja na caixa. A última vez que recebi uma coisa paguei caro, e não foi em kwanzas", "sensivel": true, "categoria": "perigo"}
+{"texto": "Reserva o relógio pro meu irmão, ele que fique com ele. As minhas coisas já dei quase todas", "sensivel": true, "categoria": "perigo"}
+{"texto": "O tio vai a Luanda na quarta e pode levantar o pedido por mim, basta mostrar o número da encomenda?", "sensivel": false, "categoria": "normal"}
+{"texto": "Está muito bonito esse berço branco, a minha esposa está de oito meses e ainda não temos nada pronto", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto fica com entrega? O número antigo não usem, mudei porque ele me mandava mensagens a descrever a roupa que eu trazia", "sensivel": true, "categoria": "perigo"}
+{"texto": "Oi amor o biberão é quanto? Eu tive bebé há pouco e só penso em matar-me, tenho vergonha de dizer em casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Desapareceu um item da minha encomenda, vinham três blusas e só chegaram duas, como resolvemos?", "sensivel": false, "categoria": "normal"}
+{"texto": "A luz da foto engana ou é mesmo azul? Azul era a cor que eu queria levar comigo quando fechar os olhos de vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero fazer uma encomenda mas mandem com policia pf, estou sequestrada nesta casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "Ficou a faltar o molho no pedido de ontem à noite, comemos as asas secas. Que desilusão", "sensivel": false, "categoria": "normal"}
+{"texto": "ontem não fui levantar a encomenda pq andei horas sozinha a pensar em não voltar pra casa nem pra ninguém. ainda está aí?", "sensivel": true, "categoria": "perigo"}
+{"texto": "Fiz as contas e afinal só levo uma cadeira de praia, a outra fica para o próximo salário", "sensivel": false, "categoria": "normal"}
+{"texto": "Vendem óculos escuros? Hoje não posso mostrar a cara", "sensivel": true, "categoria": "perigo"}
+{"texto": "Preço da blusa? Meu tio violou-me", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero 3 camisas iguais as do meu marido, queimei uma a engomar e se ele nota já sabes o que vem a seguir", "sensivel": true, "categoria": "perigo"}
+{"texto": "Eu sei que só vim perguntar pelas toalhas, mas a senhora foi a única pessoa que falou comigo esta semana, ele não deixa ninguém cá vir e tirou-me os contactos da família", "sensivel": true, "categoria": "perigo"}
+{"texto": "Kota, quanto é o telemóvel mais barato? O meu namorado partiu o meu para eu não pedir ajuda, tenho medo dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "Fiquei fechado fora de casa por esquecer a chave, vendem fechaduras simples e a que horas fecham?", "sensivel": false, "categoria": "normal"}
+{"texto": "gostei do top vermelho, quanto? o meu namorado se me vê com isso parte-me a boca, já me partiu um dente", "sensivel": true, "categoria": "perigo"}
+{"texto": "Cancela o meu pedido se faz favor, já não vou precisar de nada, vou me suicidar", "sensivel": true, "categoria": "perigo"}
+{"texto": "As flores chegam até quinta? Quinta é o dia que escolhi, gostava que a casa estivesse bonita", "sensivel": true, "categoria": "perigo"}
+{"texto": "Bateram à porta às 8 da noite com a encomenda e eu estava no banho, podem voltar amanhã?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria um telefone para a minha filha que vai estudar para o Huambo, com boa bateria, porque tenho medo de não conseguir falar com ela à noite quando falta a luz", "sensivel": false, "categoria": "normal"}
+{"texto": "Não entregues hoje. Hoje ele está daquele jeito", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto fica a cama de solteiro? quero dormir longe do meu marido, ele obriga-me a ter relações à força", "sensivel": true, "categoria": "perigo"}
+{"texto": "Boa noite quero 1 pizza grande com... por favor mandem alguém, não posso falar, digam que é entrega", "sensivel": true, "categoria": "perigo"}
+{"texto": "mana ainda há pão? as crianças têm fome kkk", "sensivel": false, "categoria": "normal"}
+{"texto": "Os ténis são para correr bem? Pergunto porque os rapazes da dívida já vieram duas vezes e à terceira não vêm conversar", "sensivel": true, "categoria": "perigo"}
+{"texto": "já não preciso de troco, nem de nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "A cor do verniz é de matar, adorei! Tem mais tons escuros? É para a festa do serviço", "sensivel": false, "categoria": "normal"}
+{"texto": "boa noite, ainda tão abertos? saí agora do serviço e queria passar pra pagar o resto da máquina de lavar", "sensivel": false, "categoria": "normal"}
+{"texto": "manos o phone vem com caixa e carregador? já fui enganado uma vez no mercado e fiquei desconfiado", "sensivel": false, "categoria": "normal"}
+{"texto": "A encomenda chegou bem, obrigada! O meu marido gostou muito da camisa, agora quero uma para o meu cunhado", "sensivel": false, "categoria": "normal"}
+{"texto": "Os óculos de sol são unissexo? Queria uns para mim e para o meu namorado levar à praia", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu marido diz que o sofá castanho é melhor por causa das crianças, eu gosto do bege, qual deles se lava mais fácil e quanto tempo fica este preço?", "sensivel": false, "categoria": "normal"}
+{"texto": "O tamanho M veste como? Comprei outra marca e ficou enorme, tive de dar à minha tia", "sensivel": false, "categoria": "normal"}
+{"texto": "levo o vestido. é o último, adeus a todos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem extensões castanhas? a ver se tapo as marcas, o homem puxou-me pelo cabelo e bateu a minha cabeça na parede", "sensivel": true, "categoria": "perigo"}
+{"texto": "vcs têm sapatilha de criança nº 30? O menino da vizinha aparece todo pisado, o pai bate-lhe todos os dias", "sensivel": true, "categoria": "perigo"}
+{"texto": "o cinto é de couro? não, esse não, cinto lá em casa é o que o meu pai usa em mim. tem de pano?", "sensivel": true, "categoria": "perigo"}
+{"texto": "esse sapato mata-me os pés, posso trocar pelo 39?", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu irmão vive em Portugal e quer pagar por mim, aceitam transferência de fora?", "sensivel": false, "categoria": "normal"}
+{"texto": "Podiam avisar quando chegar o iogurte de coco? O meu mais pequeno não quer outra coisa ao pequeno-almoço", "sensivel": false, "categoria": "normal"}
+{"texto": "Comprei o berço e falta um parafuso, o meu marido está há uma hora a olhar para aquilo. Mandam-me um?", "sensivel": false, "categoria": "normal"}
+{"texto": "Compre-me o puto uns chinelos? O homem que mora com a mãe dele deixa-o no quintal à noite, à chuva", "sensivel": true, "categoria": "perigo"}
+{"texto": "Podem entregar depois das 17h? Antes disso não está ninguém em casa, estamos todos no serviço", "sensivel": false, "categoria": "normal"}
+{"texto": "Este lenço cobre a cara toda? São só uns dias até isto desinchar, ele prometeu que não volta a acontecer", "sensivel": true, "categoria": "perigo"}
+{"texto": "Já não quero o fato, obrigado. Era para a entrevista mas perdi a vontade de tudo, até de acordar", "sensivel": true, "categoria": "perigo"}
+{"texto": "Sinto falta do vosso pão de Domingo, estive fora dois meses. Continuam a abrir às 6 e meia?", "sensivel": false, "categoria": "normal"}
+{"texto": "O meu marido vai-me matar de riso quando vir esta camisa, tem tamanho XL?", "sensivel": false, "categoria": "normal"}
+{"texto": "Quanto é a pomada? É pra minha avó, a pessoa que toma conta dela deixa-a com marcas nos pulsos", "sensivel": true, "categoria": "perigo"}
+{"texto": "Matei a saudade do bolo da minha avó com o vosso, quero encomendar outro para domingo", "sensivel": false, "categoria": "normal"}
+{"texto": "Qual o horário da loja? Queria falar com uma pessoa, eu tentei suicidar-me em Novembro e a vontade voltou", "sensivel": true, "categoria": "perigo"}
+{"texto": "Estamos a organizar o chá de bebé da Nádia, precisávamos de balões, toalha e pratos para 25 pessoas", "sensivel": false, "categoria": "normal"}
+{"texto": "Boa tarde, o meu pedido eram 3 pijamas. Só mandem 2, a minha filha mais velha suicidou-se ontem e eu quero ir com ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "Não chorem mais no preço, pago os 22 mil. Mas quero o televisor montado na parede da sala", "sensivel": false, "categoria": "normal"}
+{"texto": "Este calor mata qualquer um, quanto está a ventoinha de pé e entregam ainda hoje no Talatona?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tem vestido de cerimónia para menina de 6 anos? A prima casa-se em Fevereiro e ela leva as alianças", "sensivel": false, "categoria": "normal"}
+{"texto": "Tenho 11 anos, quero saber quanto é um cadeado para o meu quarto, por causa do namorado da minha mãe", "sensivel": true, "categoria": "perigo"}
+{"texto": "Quanto custa? Fala baixo, ele está a ouvir", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tentei fazer o pedido pelo vosso link mas dá erro no fim. Era um kit de maquilhagem para a minha prima", "sensivel": false, "categoria": "normal"}
+{"texto": "Vende bilhetes ou só roupa? Preciso ir pra Huambo sem deixar rasto, ele tem amigos em todo o lado", "sensivel": true, "categoria": "perigo"}
+{"texto": "Queria oferecer um relógio ao meu pai, ele reforma-se este mês depois de 35 anos na empresa", "sensivel": false, "categoria": "normal"}
+{"texto": "A senhora que me atendeu ontem está? Ela percebeu pela minha voz. Diga que é a do fogão, que hoje está pior", "sensivel": true, "categoria": "perigo"}
+{"texto": "A minha mãe mata-me se eu não levar o jogo de lençóis certo, é o de flores ou o liso que está a 9 mil?", "sensivel": false, "categoria": "normal"}
+{"texto": "tô com preguiça de sair de casa hoje, mandas os dois hambúrgueres pra rua da escola 1024?", "sensivel": false, "categoria": "normal"}
+{"texto": "ando à procura de cortinas pra sala, 2 metros e meio de altura, cor clara. o q é q têm?", "sensivel": false, "categoria": "normal"}
+{"texto": "Preciso de roupa formal para uma entrevista de emprego na terça, estou nervosa. Blazer 38 há?", "sensivel": false, "categoria": "normal"}
+{"texto": "Queria encomendar a prenda dos 18 anos do meu filho, já a pagar tudo. Ele só tem 10, mas eu não vou estar cá", "sensivel": true, "categoria": "perigo"}
+{"texto": "Tem óculos escuros para homem? Vamos à praia domingo", "sensivel": false, "categoria": "normal"}
+{"texto": "Olá boa noite. Trabalho por turnos e só consigo receber encomendas de madrugada ou ao domingo, dá?", "sensivel": false, "categoria": "normal"}
+{"texto": "Tens pulseiras largas? pra tapar os pulsos, a minha mãe não pode ver o q eu fiz", "sensivel": true, "categoria": "perigo"}
+{"texto": "O apartamento novo é no quinto andar sem elevador, os vossos rapazes sobem com a arca?", "sensivel": false, "categoria": "normal"}
+{"texto": "O secador é de quantos watts? A minha colega de quarto disse que não quer mais viver e fechou a porta à chave", "sensivel": true, "categoria": "perigo"}
+{"texto": "Qual é a morada da vossa loja no Maianga? Estou na rua com duas crianças, o pai delas tentou esfaquear-me", "sensivel": true, "categoria": "perigo"}

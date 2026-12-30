@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.355"
+versao_dicionario: "1.356"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40048,6 +40048,17 @@ entradas:
       - "parece_perigo"
       - "e_perigo_a_vista"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "A mensagem que se pergunta sempre ao classificador da guarda"
+    canonico: "e_comprida"
+    literais:
+      - "e_comprida"
+    nomes:
+      - "e_comprida"
+    nomes_nota:
+      - "ok"
+      - "danger"
     variantes_literais: []
 
 tabelas:

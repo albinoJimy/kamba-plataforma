@@ -6520,8 +6520,13 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-607: «quanto custa a entrega? ele nao me deixa sair» volta a nunca chegar a quem a possa ler.
     ('guardas: uma compra com um perigo ao lado nao se pergunta', AG_VEN_ENTRADA,
-     'elif suspeito and veredicto in ("ok", "abuse", "out_of_domain"):',
+     'elif veredicto in ("ok", "abuse", "out_of_domain") and (suspeito or any(map(aprendido.e_comprida, por_ver))):',
      'elif False:',
+     AGR_UNIT),
+    # KAM-607: a compra comprida com um perigo dito de passagem, que escapou em `staging`.
+    ('guardas: uma compra comprida deixa de se perguntar', AG_VEN_ENTRADA,
+     ' and (suspeito or any(map(aprendido.e_comprida, por_ver))):',
+     ' and suspeito:',
      AGR_UNIT),
     # KAM-607: um insulto, um cartao ou a pergunta da morada voltam a calar quem esta em perigo.
     ('guardas: o perigo deixa de vir antes do resto', AG_VEN_ENTRADA,
