@@ -51,8 +51,11 @@ def a_primeira_fecha(cliente):
                                "JOIN platform.payment_charges c ON c.tenant_id = o.tenant_id AND c.order_id = o.id "
                                "WHERE o.tenant_id = '%s' AND o.id = '%s';" % (TENANT, fechada[0])) == "expirada:expirada",
                     ESPERA_DO_EVENTO_S)
-    exigir("so a primeira fecha", bool(certo) and a_ultima(cliente)[:5] == aberta[:5], "a primeira nao fechou, ou a segunda mudou",
-           fechada=fechada[1], aberta=a_ultima(cliente))
+    # O estado da encomenda fica de fora: a aberta le-se ainda em `criada`, e o evento dela muda-a a seguir.
+    ultima = a_ultima(cliente)
+    igual = [ultima[i] == aberta[i] for i in (0, 1, 3, 4, 5)]
+    exigir("so a primeira fecha", bool(certo) and all(igual) and ultima[2] in ("criada", "aguarda_pagamento"), "a primeira nao fechou, ou a segunda mudou",
+           fechada=fechada[1], aberta=ultima)
     return fechada, aberta
 
 
