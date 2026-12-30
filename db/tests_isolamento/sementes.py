@@ -1845,6 +1845,24 @@ def _ciclo_de_billing(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _parcela_da_loja(cursor, tenant_id: str, canario: str) -> None:
+    """Um acordo com a loja (KAM-534). O canario vai no `id`: o `motivo` recusa o que pareca um telefone."""
+    cursor.execute(
+        "INSERT INTO platform.subscription_items (id, tenant_id, tipo, valor_minor, valido_de, motivo, criado_por) "
+        "VALUES (%s, %s, 'acordo', 1, '2026-11-01', 'acordo de ensaio', 'ana')",
+        (_uuid(canario), tenant_id),
+    )
+
+
+def _parcela_do_ciclo(cursor, tenant_id: str, canario: str) -> None:
+    """A base de um mes, igual ao valor dele (KAM-534). O canario vai no `id`."""
+    cursor.execute(
+        "INSERT INTO platform.billing_cycle_items (id, tenant_id, billing_cycle_id, tipo, valor_minor) "
+        "SELECT %s, tenant_id, id, 'base', valor_minor FROM platform.billing_cycles WHERE tenant_id = %s",
+        (_uuid(canario), tenant_id),
+    )
+
+
 def _trabalho_de_imagem(cursor, tenant_id: str, canario: str) -> None:
     """Um trabalho da Foto de produtos (KAM-120). O canario vai na `idempotency_key`.
 
@@ -1992,6 +2010,13 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "billing_cycles"): Receita(
         _ciclo_de_billing, "id", None, None,
         semeador="admin", guardado=_uuid, escrita_do_papel=False,
+    ),
+    # KAM-534: o que a loja paga. O `kamba_app` le, e nunca escreve.
+    ("platform", "subscription_items"): Receita(
+        _parcela_da_loja, "id", None, None, semeador="admin", guardado=_uuid, escrita_do_papel=False,
+    ),
+    ("platform", "billing_cycle_items"): Receita(
+        _parcela_do_ciclo, "id", None, None, semeador="admin", guardado=_uuid, escrita_do_papel=False,
     ),
     # KAM-120: o trabalho de imagem, pela razao da ingestao — o trabalhador
     # corre como `kamba_app`, que insere e actualiza por coluna. A coluna
@@ -2689,13 +2714,13 @@ SEM_RECEITA_COM_RAZAO = {
     # `tenant_id` e nao entra na descoberta.
     ("platform", "waitlist_entry"),
     # KAM-058: os passos da regua de cobranca, pela razao da lista de espera.
-    # **A aplicacao nao a alcanca**: o `kamba_app` nao tem privilegio nenhum na
-    # tabela, e quem escreve e o `kamba_batch`, com `BYPASSRLS`. E uma receita
-    # precisava de um ciclo com cobranca, que so o ledger escreve, e o ledger
+    # **A aplicacao so le quatro colunas** (KAM-534, o que a pagina da loja diz), nenhuma
+    # com lugar para o canario, e quem escreve e o `kamba_batch`, com `BYPASSRLS`. E uma
+    # receita precisava de um ciclo com cobranca, que so o ledger escreve, e o ledger
     # nao se apaga na limpeza. **A politica mede-se noutro sitio**: o
-    # `db/tests_pagamentos/test_regua_de_cobranca.py` le pela auditoria um passo
+    # `db/tests_pagamentos/test_regua_de_cobranca.py` le pela auditoria e pela aplicacao um passo
     # com o contexto do tenant dono (uma linha), com o de outro (zero) e sem
-    # contexto (zero), mede a RLS ligada e forcada e o `42501` da aplicacao.
+    # contexto (zero), mede a RLS ligada e forcada e o `42501` da aplicacao a escrever.
     ("platform", "billing_dunning_steps"),
     # KAM-117: os episodios de churn, pela razao da lista de espera. **A
     # aplicacao nao os alcanca**: o `kamba_app` nao tem privilegio nenhum na
@@ -3136,6 +3161,9 @@ ORDEM = (
     # ordem inversa, o ciclo apaga-se primeiro.
     ("platform", "subscriptions"),
     ("platform", "billing_cycles"),
+    # KAM-534: as parcelas de um mes depois dele e do acordo que apontam.
+    ("platform", "subscription_items"),
+    ("platform", "billing_cycle_items"),
 )
 
 #: As identidades com que as receitas semeiam.

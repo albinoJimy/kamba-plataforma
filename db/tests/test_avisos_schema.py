@@ -57,6 +57,8 @@ GATILHOS = (
     "painel_indisponivel",
     # KAM-483 (0132): so o SMS o usa, e nao esta no `avisos/contrato.ts`, que e a lista do KAM-115.
     "avisos_por_dar",
+    # KAM-534 (0208): a mensalidade, tambem so por SMS.
+    "mensalidade",
 )
 
 #: Os canais por onde um aviso sai: os dois do KAM-115 e o SMS do KAM-483. **O WhatsApp nao e um deles**, e e o

@@ -3,7 +3,7 @@
  * *flags* ligadas (ADR-L013, linha (m)); noutro ambiente serve só a sonda e
  * guarda os *callbacks* sem os verificar.
  *
- * ## Quatro peças num processo
+ * ## Cinco peças num processo
  *
  * ```text
  * HTTP           /healthz e o callback (§5.1), pela borda de staging
@@ -12,6 +12,7 @@
  *                ainda pagável (KAM-297)
  * reconciliação  a fila do facilitador, de 5 em 5 min (§8)
  * expiração      as cobranças vencidas, de minuto a minuto (KAM-289)
+ * mensalidade    o que as lojas pagam à KAMBÁ, com a ligação dela (KAM-534)
  * ```
  *
  * Num processo, e não em três, porque a primeira onda tem uma loja.
@@ -49,6 +50,7 @@ import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } f
 import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao, agendarVoltas, expirarManuais, voltarSemResposta } from "./expiracao.ts";
+import { ligarMensalidade } from "./mensalidade.ts";
 import { SERVICE } from "./meta.ts";
 import { METRICAS_DO_PAY } from "./metricas.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase, reconciliarLimpa } from "./reconciliacao.ts";
@@ -277,6 +279,10 @@ const pararManuais = configuracao.numerario
     )
   : () => undefined;
 
+// KAM-534: os meses das lojas, com a ligação do `kamba_pay`.
+const pararMensalidade =
+  configuracao.baseDaMensalidade === null ? async () => undefined : ligarMensalidade(configuracao.baseDaMensalidade, log);
+
 const servidor = serve({ fetch: criarApp(hooks, log).fetch, port: configuracao.porta, hostname: process.env.HOST ?? "127.0.0.1" });
 log.info({ outcome: rps === null ? "service_started_sem_adaptador" : "service_started" });
 
@@ -285,7 +291,7 @@ for (const sinal of ["SIGTERM", "SIGINT"] as const) {
     pararReconciliacao();
     pararExpiracao();
     pararManuais();
-    void (consumo?.fechar() ?? Promise.resolve()).finally(() => {
+    void Promise.allSettled([consumo?.fechar(), pararMensalidade()]).finally(() => {
       servidor.close();
       void Promise.allSettled([poolDaApp.end(), poolDosHooks.end()]);
     });

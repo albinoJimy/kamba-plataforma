@@ -389,6 +389,8 @@ REV_LISTA_DE_ESPERA = _revisao_por_glob("*_lista_de_espera.py")
 #: numero e provisorio. O ensaio que a prova e o
 #: `db/tests_pagamentos/test_regua_de_cobranca.py`.
 REV_REGUA = _revisao_por_glob("*_regua_de_cobranca.py")
+#: KAM-534: a mensalidade da loja, que reescreve parte do que a de cima criou.
+REV_MENSALIDADE = _revisao_por_glob("*_mensalidade_da_loja.py")
 #: KAM-058: o motor da regua. So o `tests_bd/regua.bd.test.ts` (suite
 #: `tests_lote`) o corre contra a base.
 REGUA_TS = "packages/core-ts/src/pagamentos/regua.ts"
@@ -15071,10 +15073,8 @@ MUTACOES = [
      "tests_lote"),
     # ------------------------------ KAM-058 (revisao da regua de cobranca)
     #
-    # Sete. As quatro da revisao tiram uma barreira que so a base tem, e matam-
-    # nas os ensaios nomeados do `db/tests_pagamentos/test_regua_de_cobranca.py`.
-    # As tres do motor (`REGUA_TS`) tiram uma guarda do `correrRegua`, e matam-
-    # nas os ensaios que correm o motor ou o SQL dele contra a base.
+    # Quatro: cada uma tira uma barreira que so a base tem, e matam-nas os ensaios nomeados do
+    # `db/tests_pagamentos/test_regua_de_cobranca.py`. As do motor estao a seguir, no KAM-534.
     #
     # Dois passos iguais no mesmo ciclo — o criterio 1:
     # `test_um_passo_por_ciclo`.
@@ -15090,38 +15090,48 @@ MUTACOES = [
      '    op.execute("ALTER TABLE platform.billing_dunning_steps NO FORCE ROW LEVEL SECURITY")\n',
      "tests_pagamentos"),
     # O lote reescreve um passo `cancelado` como `notificado`:
-    # `test_o_lote_so_insere_e_a_aplicacao_nada`.
+    # `test_o_lote_so_insere_e_diz_que_chegou_e_a_aplicacao_nao_escreve`.
     ("regua: o lote actualiza passos", REV_REGUA,
      '"GRANT SELECT, INSERT ON platform.billing_dunning_steps TO kamba_batch"',
      '"GRANT SELECT, INSERT, UPDATE ON platform.billing_dunning_steps TO kamba_batch"',
      "tests_pagamentos"),
-    # Um passo que diz ter avisado sem dizer por onde:
-    # `test_so_a_suspensao_suspende_e_so_um_aviso_que_saiu_tem_canal`.
-    ("regua: o canal solta-se do resultado", REV_REGUA,
-     "              CHECK ((canal IS NOT NULL) = (resultado IN ('notificado', 'suspenso'))),\n",
-     "              CHECK (true),\n",
+    # Um passo que diz ter avisado sem dizer por onde (a `0208` reescreve o `CHECK` da `0062`):
+    # `test_so_a_paragem_para_e_so_um_aviso_que_saiu_tem_canal`.
+    ("regua: o canal solta-se do resultado", REV_MENSALIDADE,
+     "              CHECK ((canal IS NOT NULL) = (resultado IN ('notificado', 'suspenso', 'parado')))\n",
+     "              CHECK (true)\n",
      "tests_pagamentos"),
-    # A regua deixa de adiar a suspensao de um tenant `restrito` e grava-a como
-    # `sem_transicao`: quando a Meta levantar a restricao com a divida por
-    # pagar, ninguem suspende (criterio 7, achado 7 da revisao adversarial):
-    # `um tenant restrito não é suspenso nem sai do restrito`, que exige que
-    # nada se grave enquanto adia.
-    ("regua: deixa de adiar a suspensao de um restrito", REGUA_TS,
-     '        if (estado === "restrito" || estado === "suspenso") {\n',
-     '        if (estado === "suspenso") {\n',
+    # ------------------------------ KAM-534 (a mensalidade da loja)
+    #
+    # O assistente para com um pagamento a meio, por falha nossa: `ninguém pára por falha nossa`.
+    ("mensalidade: para com uma aprovacao a meio", REGUA_TS,
+     "            if (!payVivo || linha.a_aprovar === true) {\n",
+     "            if (!payVivo) {\n",
      "tests_lote"),
-    # Pagar a assinatura levanta uma sancao de T&S que chegou depois da
-    # suspensao da regua (achado 1 da revisao adversarial):
-    # `test_a_reposicao_so_levanta_o_que_a_regua_suspendeu`.
-    ("regua: a reposicao ignora as sancoes de T&S", REGUA_TS,
-     "              AND s.passo IN ('suspensao', 'encerramento')\n",
-     "              AND false\n",
+    # Pagar levanta uma sancao do Trust & Safety: `a suspensão do Trust & Safety manda`.
+    ("mensalidade: uma loja suspensa continua a pagar", REGUA_TS,
+     "CASE t.estado WHEN 'suspenso' THEN 'suspensa' WHEN",
+     "CASE t.estado WHEN 'suspenso' THEN 'ativa' WHEN",
+     "tests_lote"),
+    # Quem volta paga os dias em que esteve parado: `quem não paga: o assistente pára no D+10`.
+    ("mensalidade: os dias parados cobram-se", REGUA_TS,
+     "       SET assistente_parado_em = NULL, cobrar_desde = greatest(s.cobrar_desde, $1::date)\n",
+     "       SET assistente_parado_em = NULL, cobrar_desde = CASE WHEN $1::date IS NULL THEN NULL ELSE s.cobrar_desde END\n",
+     "tests_lote"),
+    # O valor do mes nao e a soma das parcelas: `test_as_parcelas_somam_o_valor_do_mes`.
+    ("mensalidade: as parcelas nao somam o mes", REV_MENSALIDADE,
+     "          IF (SELECT sum(i.valor_minor) FROM",
+     "          IF false AND (SELECT sum(i.valor_minor) FROM",
      "tests_pagamentos"),
-    # A reposicao levanta uma suspensao que nao e dela (uma sancao):
-    # `test_a_reposicao_so_levanta_o_que_a_regua_suspendeu`.
-    ("regua: a reposicao ignora o motivo da suspensao", REGUA_TS,
-     "           ORDER BY l.em DESC LIMIT 1) = $1\n",
-     "           ORDER BY l.em DESC LIMIT 1) IS NOT NULL AND $1::text IS NOT NULL\n",
+    # A mesma pessoa confirma a conta que propos: `test_uma_pessoa_propoe_e_outra_escreve_o_iban_inteiro`.
+    ("mensalidade: quem propoe a conta confirma-a", REV_MENSALIDADE,
+     "          ELSIF v_mudanca.proposta_por = v_operador THEN\n",
+     "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # Um valor que nao e o da cobranca aprova-se: `test_duas_pessoas_veem_o_dinheiro`.
+    ("mensalidade: aprova-se outro valor", REV_MENSALIDADE,
+     "          ELSIF p_valor_minor IS DISTINCT FROM v_valor THEN\n",
+     "          ELSIF false THEN\n",
      "tests_pagamentos"),
     # ------------------------------ KAM-117 (revisao dos KPIs de churn)
     #

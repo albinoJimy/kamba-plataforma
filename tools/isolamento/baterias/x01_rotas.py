@@ -1349,6 +1349,8 @@ ROTAS_DO_PAINEL = (
     # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
+    # KAM-534: o que a loja paga a KAMBA.
+    "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1480,6 +1482,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-526: a pagina e a da loja da sessao, e o botao que a loja de B recebeu da **so** 404.
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
+    "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1720,6 +1723,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O email de entrada do dono (KAM-580) leu-se ou gravou-se noutra loja "
                 "que nao a da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("GET:/painel/mensalidade"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A mensalidade (KAM-534) leu-se de outra loja que nao a da sessao: o dono "
+                "via o que a loja do lado paga, e o acordo dela.",
             )
         )
     if ":painel/avisos_sms:" in item:

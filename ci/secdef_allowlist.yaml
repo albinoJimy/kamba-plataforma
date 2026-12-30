@@ -823,6 +823,53 @@ funcoes:
       mesma politica. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
 
+  - funcao: platform.mensalidades_ler()
+    adr: ADR-013
+    razao: >-
+      O que cada loja paga, os meses por pagar, quem ja aprovou, os avisos que nao chegaram ao dono e a conta onde a KAMBA
+      recebe (KAM-534). Percorre as lojas com o contexto de cada uma, como a `breakglass_ler`, e do IBAN da so o fim. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_aprovar(p_loja uuid, p_cobranca uuid, p_valor_minor bigint, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa diz que viu no extracto o dinheiro de um mes (KAM-534), com o valor que viu. Acrescenta uma linha a
+      `billing_ops_approvals` e outra ao `audit_log`; o ledger so o `kamba_pay` o escreve, com duas pessoas. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_acrescentar(p_loja uuid, p_modulo text, p_valor_minor bigint, p_ate date, p_total_visto bigint, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Um acordo por cima da base, ou um modulo com preco decidido, a contar do mes seguinte (KAM-534). Recusa o que nao suba
+      o preco, o modulo sem preco e o total que nao bate com o que a pessoa viu. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Acaba um acordo ou um modulo no mes seguinte (KAM-534). O mes aberto nao muda. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_avisado(p_loja uuid, p_passo uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa diz que avisou o dono, porque o SMS nao lhe chegou (KAM-534). So escreve quando e quem, uma vez, no passo
+      de uma loja. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_conta_propor(p_banco text, p_titular text, p_iban text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A primeira de duas pessoas propoe a conta onde a KAMBA recebe (KAM-534). Nada muda na `payment_accounts`. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.mensalidade_conta_confirmar(p_mudanca uuid, p_iban text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Outra pessoa, que escreve o IBAN inteiro, poe a conta em uso (KAM-534). O dono das funcoes so escreve a conta da KAMBA,
+      pela politica `conta_da_kamba`, e so com a variavel que esta funcao liga e desliga. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
   - funcao: platform.confirmadores_das_anomalias(p_desde timestamp with time zone)
     adr: ADR-013
     razao: >-

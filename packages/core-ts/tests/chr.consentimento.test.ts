@@ -24,7 +24,7 @@ import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
 import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
-import { SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
+import { SQL_ASSISTENTE_PARADO, SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
 import { explodir } from "../src/entrada/explosao.ts";
 import { BOTAO_DO_TEMPLATE_DE_RETOMA } from "../src/resposta/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
@@ -47,12 +47,14 @@ class Base implements ClienteDoChr {
   readonly consultas: string[] = [];
   /** O `message_id` que a `SQL_PERGUNTA_PENDENTE` devolve, ou nenhum. */
   pendente: string | null = null;
+  parado = false;
   constructor(modo: Modo, papel: "cliente" | "dono") {
     this.modo = modo;
     this.papel = papel;
   }
   async query(sql: string) {
     this.consultas.push(sql);
+    if (sql === SQL_ASSISTENTE_PARADO) return { rows: [{ parado: this.parado }] };
     if (sql === SQL_PERGUNTA_PENDENTE) {
       return { rows: this.pendente === null ? [] : [{ message_id: this.pendente }] };
     }
@@ -84,10 +86,12 @@ function montar(
   modo: Modo,
   papel: "cliente" | "dono",
   resposta: { invocaAgr: boolean; modo: Modo; retoma?: boolean },
+  loja: { paragem: boolean; parado: boolean } = { paragem: false, parado: false },
 ) {
   const pedidos: Parameters<ConsentimentoDoChr>[0][] = [];
   const entrega = new Entrega();
   const bd = new Base(modo, papel);
+  bd.parado = loja.parado;
   const chr = new Chr({
     resolvedor: new ResolvedorDeCanal(new Canais()),
     contacto: async () => ({ contactId: "c-1" }),
@@ -101,6 +105,7 @@ function montar(
       pedidos.push(p);
       return resposta;
     },
+    paragem: loja.paragem,
   });
   return { chr, entrega, pedidos, bd };
 }
@@ -152,6 +157,60 @@ describe("a pergunta do primeiro contacto nao se perde (KAM-343, decisao 5A)", (
     await c.chr.tratar(CONTINUAR);
     assert.ok(!c.bd.consultas.includes(SQL_PERGUNTA_PENDENTE));
     assert.equal(c.entrega.aoAgr[0]?.botao, "continuar");
+  });
+});
+
+describe("o assistente parado por falta de pagamento (KAM-534)", () => {
+  const PARADA = { paragem: true, parado: true };
+  const AUTORIZA = { invocaAgr: true, modo: "bot" } as const;
+
+  it("**o cliente não recebe nada: nem o AGR corre, nem sai o aviso, nem se guarda o texto**", async () => {
+    const { chr, entrega, pedidos, bd } = montar("bot", "cliente", AUTORIZA, PARADA);
+    const r = await chr.tratar(TEXTO);
+    assert.deepEqual([r.desfecho, r.saida, r.conversationId], ["assistente_parado", null, CONVERSA]);
+    assert.deepEqual([entrega.aoAgr.length, entrega.aoDono, pedidos.length], [0, 0, 0]);
+    assert.ok(!bd.consultas.includes(SQL_GRAVAR_MENSAGEM_DO_WHATSAPP));
+  });
+
+  it("o «PARAR» vale na mesma", async () => {
+    const { chr, pedidos } = montar("bot", "cliente", { invocaAgr: false, modo: "pausada" }, PARADA);
+    assert.equal((await chr.tratar(mensagemDe({ texto: "Parar" }))).desfecho, "entregue_ao_dono");
+    assert.equal(pedidos.length, 1);
+  });
+
+  it("em pausa não sai o aviso, que prometia uma resposta; com o dono ou um colega a conversa segue", async () => {
+    for (const modo of ["pausada", "dono", "humano"] as const) {
+      const { chr, entrega, pedidos } = montar(modo, "cliente", { invocaAgr: false, modo }, PARADA);
+      assert.equal((await chr.tratar(TEXTO)).desfecho, "entregue_ao_dono", modo);
+      assert.deepEqual([entrega.aoDono, pedidos.length], [1, 0], modo);
+    }
+  });
+
+  it("o dono continua a escrever ao assistente: confirma pagamentos do que já se vendeu", async () => {
+    const { chr, entrega } = montar("bot", "dono", AUTORIZA, PARADA);
+    assert.equal((await chr.tratar(TEXTO)).desfecho, "encaminhado");
+    assert.equal(entrega.aoAgr.length, 1);
+  });
+
+  it("os botões de uma encomenda já feita passam, e os outros não; em pausa também não", async () => {
+    for (const [botao, modo, desfecho] of [
+      ["falta:pedir_reembolso:9b2d", "bot", "encaminhado"],
+      ["dia:K-1042:2027-01-20:manha", "bot", "encaminhado"],
+      ["refazer:K-1042", "bot", "assistente_parado"],
+      ["falta:pedir_reembolso:9b2d", "pausada", "entregue_ao_dono"],
+    ] as const) {
+      const passagem = modo === "bot" ? AUTORIZA : ({ invocaAgr: false, modo } as const);
+      const { chr } = montar(modo, "cliente", passagem, PARADA);
+      assert.equal((await chr.tratar(mensagemDe({ waType: "interactive", texto: null, botao }))).desfecho, desfecho, `${botao} ${modo}`);
+    }
+  });
+
+  it("uma loja que paga responde; e com a flag desligada nem se pergunta", async () => {
+    const paga = montar("bot", "cliente", AUTORIZA, { paragem: true, parado: false });
+    assert.equal((await paga.chr.tratar(TEXTO)).desfecho, "encaminhado");
+    const desligada = montar("bot", "cliente", AUTORIZA, { paragem: false, parado: true });
+    assert.equal((await desligada.chr.tratar(TEXTO)).desfecho, "encaminhado");
+    assert.ok(!desligada.bd.consultas.includes(SQL_ASSISTENTE_PARADO));
   });
 });
 

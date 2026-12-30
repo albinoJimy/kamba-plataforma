@@ -175,6 +175,9 @@ servicos:
       vezes: 2
       ficheiro: services/pay/src/server.ts
       texto: "const LIGACOES = #;"
+    - nome: a mensalidade, como kamba_pay (KAM-534; so com a flag, e conta na mesma)
+      ficheiro: services/pay/src/mensalidade.ts
+      texto: "max: #,"
     - nome: o consumo
       ficheiro: packages/core-ts/src/ligacoes_pg.ts
       texto: "LIGACOES_POR_CONSUMIDOR = #;"
@@ -270,6 +273,8 @@ aberturas:
   - ficheiro: services/onboarding-web/src/server.ts
     quantas: 1
   - ficheiro: services/pay/src/sandbox_real.ts
+    quantas: 1
+  - ficheiro: services/pay/src/mensalidade.ts
     quantas: 1
   - ficheiro: services/pay/src/server.ts
     quantas: 3

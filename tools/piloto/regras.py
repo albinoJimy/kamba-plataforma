@@ -174,16 +174,17 @@ def usou_na_semana_2(pme: Pme) -> bool | None:
 def h1(exportacao: Exportacao, mensalidade_minor: int) -> Resultado:
     """Pagantes depois de 30 dias, ao preco real, pela coorte final.
 
-    Pagante: um ciclo pago com `valor_minor` igual a mensalidade do protocolo,
-    que cubra tempo **depois** do dia 30 (o `fim`, exclusivo, depois do dia 30)
+    Pagante: um ciclo pago com `valor_minor` igual ou maior do que a mensalidade
+    do protocolo (KAM-534: um acordo soma-se a base, e nunca desce dela), que cubra tempo **depois** do dia 30 (o `fim`, exclusivo, depois do dia 30)
     e pago **ate ao fecho da janela** (dia 30 + 41). Pendente: sem esse ciclo e
     com a janela ainda aberta. Um pagamento depois do fecho nao conta, e e isso
-    que faz de uma `refutada` uma conclusao que ja nao muda. Um ciclo pago a
-    outro preco **nao conta** e sai no detalhe — um desconto nao e o preco real.
+    que faz de uma `refutada` uma conclusao que ja nao muda. Um ciclo pago
+    abaixo **nao conta** e sai no detalhe — um desconto nao e o preco real. Quem
+    pagou acima conta, e sai tambem a parte.
     """
     if mensalidade_minor <= 0:
         raise ValueError("a mensalidade do protocolo tem de ser positiva")
-    pagantes, pendentes, nao_pagantes, outro_preco, sem_activacao = [], [], [], [], []
+    pagantes, pendentes, nao_pagantes, outro_preco, sem_activacao, acima = [], [], [], [], [], []
     coorte = _coorte(exportacao)
     for pme in coorte:
         if pme.activada_em is None:
@@ -193,8 +194,10 @@ def h1(exportacao: Exportacao, mensalidade_minor: int) -> Resultado:
         conversao = _dia(pme, H1_DIA_DA_CONVERSAO)
         fecho = conversao + dt.timedelta(days=H1_JANELA_DE_PAGAMENTO_DIAS)
         validos = [c for c in pme.ciclos_pagos if c.fim > conversao and c.pago_em <= fecho]
-        if any(c.valor_minor == mensalidade_minor for c in validos):
+        if any(c.valor_minor >= mensalidade_minor for c in validos):
             pagantes.append(pme.pme)
+            if all(c.valor_minor != mensalidade_minor for c in validos):
+                acima.append(pme.pme)
             continue
         if validos:
             outro_preco.append(pme.pme)
@@ -214,6 +217,7 @@ def h1(exportacao: Exportacao, mensalidade_minor: int) -> Resultado:
             "pendentes": pendentes,
             "nao_pagantes": nao_pagantes,
             "pagos_a_outro_preco": outro_preco,
+            "pagaram_acima": acima,
             "nao_activadas": sem_activacao,
             "vagas_na_coorte": vagas,
             "substituidas": [

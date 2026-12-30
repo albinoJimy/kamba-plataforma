@@ -301,6 +301,10 @@ class TestConvencoes(ComBase):
                 "commission_accruals",
                 "price_book",
                 "subscriptions",
+                # KAM-534: as da mensalidade. A `billing_checks` tem a tarefa por chave.
+                "billing_account_changes",
+                "billing_cycle_items",
+                "subscription_items",
                 # KAM-058: os passos da regua de cobranca. `uuid` aleatorio pela
                 # regra geral: a auditoria le-os sob a `tenant_iso`, e um
                 # sequencial dizia-lhe quantos passos a plataforma inteira deu.
@@ -589,6 +593,10 @@ class TestConvencoes(ComBase):
                 # Catalogo AI («au» < «bi» < «ca»).
                 # KAM-404: a entrada do extracto do banco («au» < «ba» < «bi»).
                 ("bank_entries", "id", "uuid", "gen_random_uuid()"),
+                # KAM-534: as da mensalidade, `uuid` gerada, menos a hora de cada tarefa, que tem o nome dela.
+                ("billing_account_changes", "id", "uuid", "gen_random_uuid()"),
+                ("billing_checks", "tarefa", "text", None),
+                ("billing_cycle_items", "id", "uuid", "gen_random_uuid()"),
                 ("billing_cycles", "id", "uuid", "gen_random_uuid()"),
                 # KAM-058 (revisao da regua de cobranca): o passo, `uuid` gerada
                 # pela regra geral («billing_c» < «billing_d» < «billing_o»).
@@ -1082,6 +1090,7 @@ class TestConvencoes(ComBase):
                 # `refund_cases` ("re" < "st") e antes de `tenant_channels`.
                 ("stock_reservations", "id", "uuid", "gen_random_uuid()"),
                 # KAM-059: a subscricao, `uuid` gerado («st» < «su» < «te»).
+                ("subscription_items", "id", "uuid", "gen_random_uuid()"),
                 ("subscriptions", "id", "uuid", "gen_random_uuid()"),
                 ("tenant_channels", "id", "uuid", "gen_random_uuid()"),
                 # KAM-069: os destinos de transferencia seguem a regra geral,
@@ -1622,6 +1631,9 @@ class TestConvencoes(ComBase):
              # quatro com FK para `tenants`.
              "subscriptions", "billing_cycles", "commission_accruals",
              "billing_ops_approvals",
+             # KAM-534 (revisao da mensalidade). Pelos `subscription_items_tenant_idx (tenant_id, valido_de)` e
+             # `billing_cycle_items_tenant_idx (tenant_id, billing_cycle_id)`. Com FK.
+             "subscription_items", "billing_cycle_items",
              # KAM-120 (revisao da Foto de produtos). Os dois comecam pelo
              # `tenant_id`: a unicidade `image_jobs_idempotency_uq` (o pedido
              # repetido) e o `image_jobs_bloqueados_idx` (a fila humana). **Com**
@@ -1967,7 +1979,13 @@ class TestConvencoes(ComBase):
         #   sobre ele. Nunca se factura nem se retem (ADR-004, ADR-017), e o
         #   `commission_accruals_so_sombra` impede a base de dizer o contrario.
         #   A soma delas e uma medida de *unit economics*, nao fundos detidos.
+        #
+        # E **tres** desde a revisao da mensalidade (KAM-534): o que a loja paga por cima da base, cada parcela de um mes
+        # (que somam o do ciclo) e o valor que ja se disse ao dono. Sao precos, e nao fundos.
         ("price_book", "valor_minor"),
+        ("subscription_items", "valor_minor"),
+        ("billing_cycle_items", "valor_minor"),
+        ("subscriptions", "avisado_valor_minor"),
         ("billing_cycles", "valor_minor"),
         ("billing_ops_approvals", "valor_minor"),
         ("commission_accruals", "base_minor"),
@@ -2604,7 +2622,10 @@ class TestConvencoes(ComBase):
         # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
         #
         # **190** desde a revisao do dono sem o telemovel (KAM-556): a `owner_recovery_tenant_fk`.
-        self.assertEqual(len(linhas), 190)
+        #
+        # **194** desde a revisao da mensalidade (KAM-534): a `subscription_items_tenant_fk`, a composta
+        # `billing_cycle_items_ciclo_fk`, a `billing_cycle_items_item_fk` e a `billing_account_changes_conta_fk`.
+        self.assertEqual(len(linhas), 194)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

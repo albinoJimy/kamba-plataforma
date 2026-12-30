@@ -83,6 +83,7 @@ import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
+import { ligarRegua } from "./lote/mensalidade.ts";
 import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
@@ -430,6 +431,8 @@ async function principal(): Promise<void> {
     const pararSms = setInterval(avisarPorSms, config.intervaloMs);
     pararSms.unref();
     avisarPorSms();
+    // KAM-534: a mensalidade. Desligada por omissão, e então nem as séries dela se servem.
+    const pararMensalidade = ligarRegua({ lote, sms, env: process.env, log });
     // E o consumidor dos sete tipos de evento de T&S, como `kamba_app`. O
     // `bullmq` carrega-se aqui, com a porta já aberta (ver o `consumidorDoTrust`).
     const { criarTrabalhadores } = await import("@kamba/core-ts/eventos/trabalhador_bullmq");
@@ -481,6 +484,7 @@ async function principal(): Promise<void> {
         painel.fechar().catch(() => {}),
         filaDoEspelho.fechar().catch(() => {}),
         processo.cicloDoProvisionamento.parar(),
+        pararMensalidade?.(),
       ]),
       new Promise<void>((pronto) => setTimeout(pronto, 10_000).unref()),
     ]);

@@ -82,11 +82,19 @@ class TestH1(unittest.TestCase):
         self.assertEqual(regras.h1(f.coorte(pmes, f.INICIO + 90 * D), f.MENSALIDADE).estado,
                          regras.CONFIRMADA)
 
-    def test_um_ciclo_a_outro_preco_nao_conta_e_sai_no_detalhe(self) -> None:
+    def test_um_ciclo_abaixo_do_preco_nao_conta_e_sai_no_detalhe(self) -> None:
         pmes = [f.pme(1, ciclos=[f.ciclo_pago(f.INICIO, valor=f.MENSALIDADE - 1)])]
         resultado = regras.h1(f.coorte(pmes, FIM), f.MENSALIDADE)
         self.assertEqual(resultado.detalhe["pagantes"], [])
         self.assertEqual(resultado.detalhe["pagos_a_outro_preco"], ["P01"])
+
+    def test_quem_paga_acima_conta_e_diz_se_a_parte(self) -> None:
+        """KAM-534: a base, a base com um acordo por cima, e abaixo da base."""
+        pmes = [f.pme(n, ciclos=[f.ciclo_pago(f.INICIO, valor=f.MENSALIDADE + mais)]) for n, mais in ((1, 0), (2, 1), (3, -1))]
+        detalhe = regras.h1(f.coorte(pmes, FIM), f.MENSALIDADE).detalhe
+        self.assertEqual(detalhe["pagantes"], ["P01", "P02"])
+        self.assertEqual(detalhe["pagaram_acima"], ["P02"])
+        self.assertEqual(detalhe["pagos_a_outro_preco"], ["P03"])
 
     def test_a_via_de_ops_conta(self) -> None:
         pmes = [f.pme(n, ciclos=[f.ciclo_pago(f.INICIO, via="ops")]) for n in range(1, 6)]

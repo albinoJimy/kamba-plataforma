@@ -64,6 +64,9 @@ VARIAVEIS = (
     "KAMBA_SECRET_DB_APP_PASSWORD",
     "KAMBA_SECRET_DB_BATCH_PASSWORD",
     "KAMBA_SECRET_DB_IDENTITY_PASSWORD",
+    # KAM-534: quem abre os meses, e quem os aprova na consola.
+    "KAMBA_SECRET_DB_PAY_PASSWORD",
+    "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD",
     # KAM-498: o que o painel tem no ambiente e o `db/loja_staging.py` usa nele, com chaves de ensaio.
     "ONBOARDING_APP_DB_URL",
     # KAM-541: o que o lote tem no ambiente e a medicao `numero-da-loja` usa nele.

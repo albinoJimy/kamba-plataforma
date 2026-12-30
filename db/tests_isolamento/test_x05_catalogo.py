@@ -175,6 +175,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-059: o ciclo e as aprovacoes de ops («au» < «bi» < «ca»).
                 # KAM-404: as entradas do extracto do banco («ba» < «bi»).
                 ("platform", "bank_entries", "tenant_id"),
+                # KAM-534: as parcelas de um mes («cycle_i» < «cycles»).
+                ("platform", "billing_cycle_items", "tenant_id"),
                 ("platform", "billing_cycles", "tenant_id"),
                 # KAM-058: os passos da regua («billing_c» < «billing_d» <
                 # «billing_o»). Sem receita de sementes: ver
@@ -465,6 +467,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "stock_reservations", "tenant_id"),
                 # KAM-059: a subscricao («st» < «su» < «te»). O `price_book` nao
                 # tem `tenant_id` e nao entra.
+                # KAM-534: o que se paga por cima da base («subscription_» < «subscriptions»).
+                ("platform", "subscription_items", "tenant_id"),
                 ("platform", "subscriptions", "tenant_id"),
                 ("platform", "tenant_channels", "tenant_id"),
                 # KAM-069: os destinos de transferencia, entre o canal e o
@@ -625,9 +629,13 @@ class TestCatalogoReal(ComBase):
                 # KAM-059: o ciclo e as aprovacoes de ops («bi» < «bo»).
                 # KAM-404.
                 ("bank_entries", "tenant_iso", "ALL", "{public}"),
+                # KAM-534.
+                ("billing_cycle_items", "tenant_iso", "ALL", "{public}"),
                 ("billing_cycles", "tenant_iso", "ALL", "{public}"),
                 # KAM-058: os passos da regua, a do `db/rls.py`.
                 ("billing_dunning_steps", "tenant_iso", "ALL", "{public}"),
+                # KAM-534: o `kamba_pay` procura, em todas as lojas, o que ja tem duas aprovacoes. So le.
+                ("billing_ops_approvals", "pay_billing_aprovacoes", "SELECT", "{kamba_pay}"),
                 ("billing_ops_approvals", "tenant_iso", "ALL", "{public}"),
                 ("bookings", "tenant_iso", "ALL", "{public}"),
                 # KAM-121: o perfil de marca do social, uma politica so («bo» < «br»).
@@ -839,6 +847,8 @@ class TestCatalogoReal(ComBase):
                 # `FOR SELECT` e nao `ALL`, e ordena **antes** da `tenant_iso`
                 # pelo nome («pay» < «ten»).
                 ("payment_account_changes", "tenant_iso", "ALL", "{public}"),
+                # KAM-534: a unica que escreve a conta da KAMBA, e so dentro da `mensalidade_conta_confirmar`.
+                ("payment_accounts", "conta_da_kamba", "ALL", "{kamba_migrator}"),
                 ("payment_accounts", "pay_hooks_token", "SELECT", "{kamba_pay_hooks}"),
                 # KAM-288 (decisao 2A do fundador): a das lojas a reconciliar,
                 # na forma da `registo_busca` da `0084` — so `SELECT`, so para o
@@ -877,6 +887,8 @@ class TestCatalogoReal(ComBase):
                 # as cobrancas de assinatura da propria loja e o ledger delas
                 # («pay» < «ten»). Restritiva, e por isso nao abre nada: so
                 # corta o que a `tenant_iso` lhe mostrava.
+                # KAM-534: as cobrancas de um mes, em todas as lojas. So le.
+                ("payment_charges", "pay_billing_cobrancas", "SELECT", "{kamba_pay}"),
                 ("payment_charges", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_charges", "tenant_iso", "ALL", "{public}"),
                 # KAM-495: as confirmacoes paradas.
@@ -946,6 +958,8 @@ class TestCatalogoReal(ComBase):
                 # — e a lista de quem a KAMBA cobra — e escreve sob a
                 # `tenant_iso` de cada um. Com `TO`, a politica so vale para o
                 # papel do PAY, e a `tenant_iso` dos outros fica intacta.
+                # KAM-534.
+                ("subscription_items", "tenant_iso", "ALL", "{public}"),
                 ("subscriptions", "pay_billing_subscricoes", "SELECT", "{kamba_pay}"),
                 ("subscriptions", "tenant_iso", "ALL", "{public}"),
                 # KAM-441: so vale dentro das duas funcoes dos avisos da Meta, que ligam a
@@ -1041,6 +1055,8 @@ class TestCatalogoReal(ComBase):
              # KAM-059: o ciclo e as aprovacoes de ops («au» < «bi» < «ca»).
              # KAM-404: as entradas do extracto.
              "bank_entries",
+             # KAM-534.
+             "billing_cycle_items",
              "billing_cycles",
              # KAM-058: os passos da regua («billing_c» < «billing_d»).
              "billing_dunning_steps",
@@ -1245,6 +1261,8 @@ class TestCatalogoReal(ComBase):
              # KAM-045: a reserva de stock, entre o caso de reembolso e o canal.
              "stock_reservations",
              # KAM-059: a subscricao, depois da reserva («st» < «su»).
+             # KAM-534.
+             "subscription_items",
              "subscriptions",
              "tenant_channels",
              # KAM-069: os destinos de transferencia. **Terceira lista deste
@@ -1908,6 +1926,18 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)",
     )
 
+    #: KAM-534: a mensalidade das lojas, na consola.
+    MENSALIDADE_NA_ALLOWLIST = (
+        "platform.mensalidades_ler()",
+        "platform.mensalidade_aprovar(p_loja uuid, p_cobranca uuid, p_valor_minor bigint, p_motivo text, p_operador text)",
+        "platform.mensalidade_acrescentar(p_loja uuid, p_modulo text, p_valor_minor bigint, p_ate date, p_total_visto bigint, "
+        "p_motivo text, p_operador text)",
+        "platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)",
+        "platform.mensalidade_avisado(p_loja uuid, p_passo uuid, p_motivo text, p_operador text)",
+        "platform.mensalidade_conta_propor(p_banco text, p_titular text, p_iban text, p_operador text)",
+        "platform.mensalidade_conta_confirmar(p_mudanca uuid, p_iban text, p_operador text)",
+    )
+
     #: KAM-531: uma pessoa ve os documentos de um registo e decide o caso, pelo acesso de excepcao.
     DOCUMENTOS_NA_ALLOWLIST = (
         "platform.revisao_documentos_ler()",
@@ -2023,6 +2053,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.CONTRATOS_NA_ALLOWLIST)
             | set(self.AUTORIZACOES_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
+            | set(self.MENSALIDADE_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)
             | {self.LOJA_POR_NASCER_NA_ALLOWLIST}

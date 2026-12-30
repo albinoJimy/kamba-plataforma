@@ -3824,6 +3824,8 @@ const ITENS_DO_PAINEL = [
   // KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
   "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
   "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
+  // KAM-534: o que a loja paga a KAMBA.
+  "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
   // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
   "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
 ] as const;
@@ -4465,6 +4467,27 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-534: um mes por pagar, com a conta e a referencia de quem se leu.
+    const tenantsDaMensalidade: string[] = [];
+    const mensalidade = {
+      ler: async (tenant: string) => {
+        tenantsDaMensalidade.push(tenant);
+        const parcelas = [{ tipo: "base", modulo: null, valorMinor: 4_500_000n }];
+        return {
+          estado: "ativa",
+          paradoEm: null,
+          testeAte: "2026-11-01",
+          emTeste: false,
+          semTelemovel: false,
+          proximo: { inicio: "2026-12-01", parcelas },
+          meses: [
+            { referencia: "0000000a", inicio: "2026-11-01", fim: "2026-11-30", valorMinor: 4_500_000n, paga: false,
+              pagarPara: marcadorDo(tenant), parcelas, vista: false, ate: null, avisadoDaParagem: false },
+          ],
+        };
+      },
+    };
+
     // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
     const tenantsDosAvisosPorSms: string[] = [];
     const contactoPorSms = {
@@ -4618,6 +4641,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       troca,
       conversa,
       assistente: true,
+      mensalidade,
       foto,
       teste,
       social,
@@ -5114,6 +5138,17 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }
+    }
+
+    // ---- KAM-534: a mensalidade. A pagina traz a conta e a referencia do mes de quem se leu.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/mensalidade", vez);
+      tenantsDaMensalidade.length = 0;
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith("GET:/painel/mensalidade")) as string;
+      await empurrar(item, "GET", c, { headers }, (corpo) => {
+        const so = tenantsDaMensalidade.length > 0 && tenantsDaMensalidade.every((t) => t === TENANT_DE_A_NO_PAINEL);
+        return `${sonda(corpo)} tenant=${so ? "sessao" : "alheio"}`;
+      });
     }
 
     // ---- KAM-580: o email de entrada, com o mesmo ataque. Conta tambem o caso a que se pediu o telefone.

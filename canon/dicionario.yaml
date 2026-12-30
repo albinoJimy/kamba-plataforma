@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.346"
+versao_dicionario: "1.347"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -5498,7 +5498,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Gatilho de um aviso"
-    canonico: "owner_notices.gatilho ∈ {canal_desligado, inactividade, qualidade_restrita, sem_pagamento, painel_indisponivel, avisos_por_dar}"
+    canonico: "owner_notices.gatilho ∈ {canal_desligado, inactividade, qualidade_restrita, sem_pagamento, painel_indisponivel, avisos_por_dar, mensalidade}"
     literais:
       - "owner_notices.gatilho"
       - "canal_desligado"
@@ -5507,6 +5507,7 @@ entradas:
       - "sem_pagamento"
       - "painel_indisponivel"
       - "avisos_por_dar"
+      - "mensalidade"
     nomes:
       - "owner_notices.gatilho"
       - "canal_desligado"
@@ -5515,6 +5516,7 @@ entradas:
       - "sem_pagamento"
       - "painel_indisponivel"
       - "avisos_por_dar"
+      - "mensalidade"
     nomes_nota:
       - "CHECK"
       - "pg_get_constraintdef"
@@ -19193,7 +19195,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.67"
     conceito: "Subscrição"
-    canonico: "platform.subscriptions, seis colunas: id, tenant_id, plano, estado, periodo_dia, criado_at"
+    canonico: "platform.subscriptions, onze colunas: id, tenant_id, plano, estado, periodo_dia, criado_at, e as cinco do §3.217"
     literais:
       - "platform.subscriptions"
       - "id"
@@ -19251,7 +19253,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.67"
     conceito: "Ciclo de facturação"
-    canonico: "platform.billing_cycles, seis colunas: id, subscription_id, tenant_id, periodo, valor_minor, estado"
+    canonico: "platform.billing_cycles, sete colunas: id, subscription_id, tenant_id, periodo, valor_minor, estado, pagar_para (§3.217)"
     literais:
       - "platform.billing_cycles"
       - "id"
@@ -19260,6 +19262,7 @@ entradas:
       - "periodo"
       - "valor_minor"
       - "estado"
+      - "pagar_para"
     nomes:
       - "platform.billing_cycles"
       - "id"
@@ -19268,6 +19271,7 @@ entradas:
       - "periodo"
       - "valor_minor"
       - "estado"
+      - "pagar_para"
     nomes_nota:
       - "billing_cycles_periodo_uq"
       - "subscription_id"
@@ -19357,7 +19361,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.67"
     conceito: "Aprovação de ops"
-    canonico: "platform.billing_ops_approvals, sete colunas: id, tenant_id, charge_id, actor_id, motivo, valor_minor, criado_at"
+    canonico: "platform.billing_ops_approvals, oito colunas: id, tenant_id, charge_id, actor_id, motivo, valor_minor, criado_at, pessoa (§3.217)"
     literais:
       - "platform.billing_ops_approvals"
       - "id"
@@ -19367,6 +19371,7 @@ entradas:
       - "motivo"
       - "valor_minor"
       - "criado_at"
+      - "pessoa"
     nomes:
       - "platform.billing_ops_approvals"
       - "id"
@@ -19376,6 +19381,7 @@ entradas:
       - "motivo"
       - "valor_minor"
       - "criado_at"
+      - "pessoa"
     nomes_nota:
       - "billing_ops_approvals_pessoa_uq"
       - "actor_id"
@@ -21062,7 +21068,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.72"
     conceito: "Passo da régua"
-    canonico: "platform.billing_dunning_steps, oito colunas"
+    canonico: "platform.billing_dunning_steps, dez colunas (as duas últimas no §3.217)"
     literais:
       - "platform.billing_dunning_steps"
     nomes:
@@ -21081,27 +21087,35 @@ entradas:
     variantes_literais: []
   - seccao: "3.72"
     conceito: "Os passos"
-    canonico: "billing_dunning_steps.passo ∈ {lembrete, aviso, suspensao}"
+    canonico: "billing_dunning_steps.passo ∈ {pedido, lembrete, aviso, paragem, suspensao}"
     literais:
       - "billing_dunning_steps.passo"
+      - "pedido"
       - "lembrete"
       - "aviso"
+      - "paragem"
       - "suspensao"
     nomes:
       - "billing_dunning_steps.passo"
+      - "pedido"
       - "lembrete"
       - "aviso"
+      - "paragem"
       - "suspensao"
-    nomes_nota: []
+    nomes_nota:
+      - "pedido"
+      - "paragem"
+      - "suspensao"
     variantes_literais: []
   - seccao: "3.72"
     conceito: "Resultado de um passo"
-    canonico: "billing_dunning_steps.resultado ∈ {notificado, saltado, cancelado, suspenso, sem_transicao}"
+    canonico: "billing_dunning_steps.resultado ∈ {notificado, saltado, cancelado, parado, suspenso, sem_transicao}"
     literais:
       - "billing_dunning_steps.resultado"
       - "notificado"
       - "saltado"
       - "cancelado"
+      - "parado"
       - "suspenso"
       - "sem_transicao"
     nomes:
@@ -21109,9 +21123,12 @@ entradas:
       - "notificado"
       - "saltado"
       - "cancelado"
+      - "parado"
       - "suspenso"
       - "sem_transicao"
     nomes_nota:
+      - "parado"
+      - "paragem"
       - "saltado"
       - "cancelado"
       - "suspenso"
@@ -39196,6 +39213,325 @@ entradas:
       - "audit_log"
       - "audit_heads"
     variantes_literais: []
+  - seccao: "3.217"
+    conceito: "O que se cobra e quando, por loja"
+    canonico: "platform.subscriptions: teste_ate, cobrar_desde, avisado_valor_minor, avisado_desde"
+    literais:
+      - "platform.subscriptions"
+      - "teste_ate"
+      - "cobrar_desde"
+      - "avisado_valor_minor"
+      - "avisado_desde"
+    nomes:
+      - "platform.subscriptions"
+      - "teste_ate"
+      - "cobrar_desde"
+      - "avisado_valor_minor"
+      - "avisado_desde"
+    nomes_nota:
+      - "teste_ate"
+      - "cobrar_desde"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Assistente parado"
+    canonico: "subscriptions.assistente_parado_em"
+    literais:
+      - "subscriptions.assistente_parado_em"
+    nomes:
+      - "subscriptions.assistente_parado_em"
+    nomes_nota:
+      - "tenants.estado"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "O que a loja paga por cima da base"
+    canonico: "platform.subscription_items"
+    literais:
+      - "platform.subscription_items"
+    nomes:
+      - "platform.subscription_items"
+    nomes_nota:
+      - "tipo"
+      - "acordo"
+      - "modulo"
+      - "valor_minor"
+      - "modulo_"
+      - "nome"
+      - "price_book"
+      - "valido_de"
+      - "valido_ate"
+      - "motivo"
+      - "criado_por"
+      - "acabado_por"
+      - "acabado_motivo"
+      - "acabado_at"
+      - "servicos"
+      - "vendedor"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "As parcelas de um mês"
+    canonico: "platform.billing_cycle_items"
+    literais:
+      - "platform.billing_cycle_items"
+    nomes:
+      - "platform.billing_cycle_items"
+    nomes_nota:
+      - "tipo"
+      - "base"
+      - "acordo"
+      - "modulo"
+      - "billing_cycles.valor_minor"
+      - "billing_cycle_items_somam"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Para onde se transfere"
+    canonico: "billing_cycles.pagar_para"
+    literais:
+      - "billing_cycles.pagar_para"
+    nomes:
+      - "billing_cycles.pagar_para"
+    nomes_nota:
+      - "payment_accounts"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "De que é feito um mês"
+    canonico: "platform.mensalidade_parcelas(p_tenant, p_inicio)"
+    literais:
+      - "platform.mensalidade_parcelas(p_tenant, p_inicio)"
+    nomes:
+      - "platform.mensalidade_parcelas"
+      - "p_tenant"
+      - "p_inicio"
+    nomes_nota:
+      - "base"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "O mês seguinte"
+    canonico: "platform.mensalidade_proximo_inicio(p_tenant, p_hoje)"
+    literais:
+      - "platform.mensalidade_proximo_inicio(p_tenant, p_hoje)"
+    nomes:
+      - "platform.mensalidade_proximo_inicio"
+      - "p_tenant"
+      - "p_hoje"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Quando um aviso chegou"
+    canonico: "billing_dunning_steps.entregue_at, entregue_por"
+    literais:
+      - "billing_dunning_steps.entregue_at"
+      - "entregue_por"
+    nomes:
+      - "billing_dunning_steps.entregue_at"
+      - "entregue_por"
+    nomes_nota:
+      - "entregue_por"
+      - "aviso"
+      - "executado_at"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Dias da régua"
+    canonico: "REGUA: pedido 0, lembrete 3, aviso 7, paragem 10"
+    literais:
+      - "REGUA"
+      - "pedido"
+      - "lembrete"
+      - "aviso"
+      - "paragem"
+    nomes:
+      - "REGUA"
+      - "pedido"
+      - "lembrete"
+      - "aviso"
+      - "paragem"
+    nomes_nota:
+      - "config_versao"
+    variantes_literais:
+      - "VERSOES_DA_REGUA"
+  - seccao: "3.217"
+    conceito: "Quem aprovou um pagamento"
+    canonico: "billing_ops_approvals.pessoa"
+    literais:
+      - "billing_ops_approvals.pessoa"
+    nomes:
+      - "billing_ops_approvals.pessoa"
+    nomes_nota:
+      - "actor_id"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Mudar a conta da KAMBÁ"
+    canonico: "platform.billing_account_changes"
+    literais:
+      - "platform.billing_account_changes"
+    nomes:
+      - "platform.billing_account_changes"
+    nomes_nota:
+      - "proposta_por"
+      - "proposta_at"
+      - "confirmada_por"
+      - "confirmada_at"
+      - "estado"
+      - "proposta"
+      - "confirmada"
+      - "desistida"
+      - "payment_accounts"
+      - "plataforma_receita_propria"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Quando correu cada tarefa"
+    canonico: "platform.billing_checks"
+    literais:
+      - "platform.billing_checks"
+    nomes:
+      - "platform.billing_checks"
+    nomes_nota:
+      - "tarefa"
+      - "abertura"
+      - "aprovacoes"
+      - "regua"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "A consola"
+    canonico: "platform.mensalidades_ler, mensalidade_aprovar, mensalidade_acrescentar, mensalidade_acabar, mensalidade_avisado, mensalidade_conta_propor, mensalidade_conta_confirmar"
+    literais:
+      - "platform.mensalidades_ler"
+      - "mensalidade_aprovar"
+      - "mensalidade_acrescentar"
+      - "mensalidade_acabar"
+      - "mensalidade_avisado"
+      - "mensalidade_conta_propor"
+      - "mensalidade_conta_confirmar"
+    nomes:
+      - "platform.mensalidades_ler"
+      - "mensalidade_aprovar"
+      - "mensalidade_acrescentar"
+      - "mensalidade_acabar"
+      - "mensalidade_avisado"
+      - "mensalidade_conta_propor"
+      - "mensalidade_conta_confirmar"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+      - "pay"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "O preço da base"
+    canonico: "price_book, plano vendedor, 4500000 (45 000 Kz) desde 2026-12-23"
+    literais:
+      - "price_book"
+      - "vendedor"
+    nomes:
+      - "price_book"
+      - "vendedor"
+    nomes_nota:
+      - "iva_pct"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Interruptores"
+    canonico: "KAMBA_MENSALIDADE, KAMBA_PARAGEM_DO_ASSISTENTE"
+    literais:
+      - "KAMBA_MENSALIDADE"
+      - "KAMBA_PARAGEM_DO_ASSISTENTE"
+    nomes:
+      - "KAMBA_MENSALIDADE"
+      - "KAMBA_PARAGEM_DO_ASSISTENTE"
+    nomes_nota:
+      - "ligada"
+      - "pay"
+      - "onboarding"
+      - "lote"
+      - "web"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "lembretes"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "A ligação que abre os meses"
+    canonico: "KAMBA_PAY_BILLING_DB_URL"
+    literais:
+      - "KAMBA_PAY_BILLING_DB_URL"
+    nomes:
+      - "KAMBA_PAY_BILLING_DB_URL"
+    nomes_nota:
+      - "kamba_pay"
+      - "pay"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "O assistente calado"
+    canonico: "assistente_parado, desfecho do CHR"
+    literais:
+      - "assistente_parado"
+    nomes:
+      - "assistente_parado"
+    nomes_nota:
+      - "falta"
+      - "dia"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Avisos ao dono"
+    canonico: "gatilho mensalidade em owner_notices; modelos mensalidade_pedido, mensalidade_lembrete, mensalidade_aviso, mensalidade_aviso_sem_telemovel, mensalidade_paragem, mensalidade_valor"
+    literais:
+      - "mensalidade"
+      - "owner_notices"
+      - "mensalidade_pedido"
+      - "mensalidade_lembrete"
+      - "mensalidade_aviso"
+      - "mensalidade_aviso_sem_telemovel"
+      - "mensalidade_paragem"
+      - "mensalidade_valor"
+    nomes:
+      - "mensalidade"
+      - "owner_notices"
+      - "mensalidade_pedido"
+      - "mensalidade_lembrete"
+      - "mensalidade_aviso"
+      - "mensalidade_aviso_sem_telemovel"
+      - "mensalidade_paragem"
+      - "mensalidade_valor"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Referência da transferência"
+    canonico: "os primeiros 8 caracteres do id da cobrança, em maiúsculas"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Página do dono"
+    canonico: "GET /painel/mensalidade"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.217"
+    conceito: "Métricas"
+    canonico: "dunning_step_total{passo}, mensalidade_paragens_adiadas, mensalidade_parada_age_seconds, mensalidade_lojas_sem_preco, mensalidade_aviso_por_entregar_age_seconds, mensalidade_paragens_do_dia"
+    literais:
+      - "dunning_step_total{passo}"
+      - "mensalidade_paragens_adiadas"
+      - "mensalidade_parada_age_seconds"
+      - "mensalidade_lojas_sem_preco"
+      - "mensalidade_aviso_por_entregar_age_seconds"
+      - "mensalidade_paragens_do_dia"
+    nomes:
+      - "dunning_step_total"
+      - "passo"
+      - "mensalidade_paragens_adiadas"
+      - "mensalidade_parada_age_seconds"
+      - "mensalidade_lojas_sem_preco"
+      - "mensalidade_aviso_por_entregar_age_seconds"
+      - "mensalidade_paragens_do_dia"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "kamba"
+      - "mensalidade.yml"
+    variantes_literais:
+      - "tenants_suspended_by_dunning_total"
 
 tabelas:
   - nome: "contacts"
@@ -42140,6 +42476,24 @@ tabelas:
     assinatura: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
     seccao: "3.202"
     conceito: "As fichas de um cliente, juntas"
+  - nome: "mensalidade_parcelas"
+    esquema: "platform"
+    colunas:
+      - "p_tenant"
+      - "p_inicio"
+    aberta: false
+    assinatura: "platform.mensalidade_parcelas(p_tenant, p_inicio)"
+    seccao: "3.217"
+    conceito: "De que é feito um mês"
+  - nome: "mensalidade_proximo_inicio"
+    esquema: "platform"
+    colunas:
+      - "p_tenant"
+      - "p_hoje"
+    aberta: false
+    assinatura: "platform.mensalidade_proximo_inicio(p_tenant, p_hoje)"
+    seccao: "3.217"
+    conceito: "O mês seguinte"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -42611,6 +42965,7 @@ dominios:
       - "sem_pagamento"
       - "painel_indisponivel"
       - "avisos_por_dar"
+      - "mensalidade"
     seccao: "3.23"
     conceito: "Gatilho de um aviso"
     so_no_registo: false
@@ -43884,8 +44239,10 @@ dominios:
     so_no_registo: false
   - coluna: "billing_dunning_steps.passo"
     valores:
+      - "pedido"
       - "lembrete"
       - "aviso"
+      - "paragem"
       - "suspensao"
     seccao: "3.72"
     conceito: "Os passos"
@@ -43895,6 +44252,7 @@ dominios:
       - "notificado"
       - "saltado"
       - "cancelado"
+      - "parado"
       - "suspenso"
       - "sem_transicao"
     seccao: "3.72"
@@ -44974,4 +45332,8 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes: []
+contradicoes:
+  - nome: "tenants_suspended_by_dunning_total"
+    seccao: "3.217"
+    conceito: "Métricas"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
