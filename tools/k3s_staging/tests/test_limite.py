@@ -22,8 +22,8 @@ RAIZ = Path(__file__).resolve().parents[3]
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 #: As funcoes da base com que o dono confirma, pelo nome, e a rota do painel. Uma que escape a isto apanha-a o G1, que mede o gasto de cada corrida.
 CONFIRMAM = re.compile(r"platform\.\w*(confirmar|receber)\(|/painel/confirmar-pagamento")
-#: Nao sao medicoes: nao correm num lote.
-NAO_SAO = {"atendimento", "valores"}
+#: Nao correm num lote: nao usam o guiao do G2, nem confirmam pagamento nenhum.
+NAO_SAO = {"acesso_ao_atendimento", "atendimento", "valores"}
 
 
 def confirma(texto: str) -> bool:
