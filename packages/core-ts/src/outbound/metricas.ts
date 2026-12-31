@@ -229,9 +229,11 @@ export class MetricasDaSaida {
         linhas.push(`${nome} ${this.#gauges.get(nome) ?? -1}`);
         continue;
       }
-      const series = [...this.#contadores.keys()]
-        .filter((chave) => chave === nome || chave.startsWith(`${nome}:`))
-        .sort();
+      // A do alerta nasce a zero, nos dois destinos: nascida a 1, um processo que reinicie e conte outra vez
+      // um só cliente deixava a série em 1, sem subida que o alerta visse (KAM-622).
+      const aZero = nome === METRICA_RECUSADAS ? DESTINOS_DA_RECUSA.map((d) => `${nome}:${d}`) : [];
+      const contadas = [...this.#contadores.keys()].filter((chave) => chave === nome || chave.startsWith(`${nome}:`));
+      const series = [...new Set([...aZero, ...contadas])].sort();
       if (series.length === 0) {
         linhas.push(`${nome} 0`);
         continue;

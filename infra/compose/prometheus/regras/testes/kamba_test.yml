@@ -732,6 +732,29 @@ tests:
               qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
+  - interval: 30s
+    name: "envio_desistido_pela_graph: outro cliente logo a seguir a um reinicio (KAM-622) — TEM de disparar"
+    input_series:
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0x10 1x200 0x4 1x100'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: envio_desistido_pela_graph
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              destino: cliente
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`."
+              qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
   - interval: 1m
     name: "mensagem_ao_cliente_perdida: a primeira, serie nascida a 1 — TEM de disparar, e cala-se passada a janela"
     input_series:

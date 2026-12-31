@@ -960,6 +960,8 @@ test("KAM-353: o /metrics do HND expoe a saida dos textos do HND (desistencias e
   const { criarApp } = await import("../src/hnd_servidor.ts");
   const texto = await (await criarApp().request("/metrics")).text();
   assert.match(texto, /^# TYPE outbound_window_closed_total counter$/m);
+  // KAM-622: a que o `envio_desistido_pela_graph` le.
+  assert.match(texto, /^outbound_refused_total\{destino="cliente"\} \d+$/m);
   assert.match(texto, /^# TYPE reply_suppressed_total counter$/m);
 });
 

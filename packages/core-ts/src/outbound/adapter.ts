@@ -397,9 +397,9 @@ export class Saida {
       if (esperaDemais || !vaiRepetir(resposta.codigo, tentativa)) {
         await this.#falhar(pedido, enfileirada, resposta.codigo);
         // KAM-353 (P6): o envio que o `Saida` larga deixa rasto (a linha `failed` com o código,
-        // e este registo) e conta para o alerta (`outbound_window_closed_total{motivo=
-        // "SEND_FAILED"}`, e, por destino, na `outbound_refused_total`, que a
-        // regra `envio_desistido_pela_graph` lê: ver `ensaio.ts`, KAM-622). Conta-se **cada tentativa
+        // e este registo) e conta (`outbound_window_closed_total{motivo="SEND_FAILED"}`).
+        // Por destino, conta também na `outbound_refused_total`, que é a que o alerta
+        // `envio_desistido_pela_graph` lê (`ensaio.ts`, KAM-622). Conta-se **cada tentativa
         // largada**: um código que não é `corrigir` pode ter o reenvio único do efeito
         // (KAM-227), e então a mesma resposta conta duas vezes; o -1 (`CODIGO_SEM_CODIGO`) é a
         // Graph sem resposta legível, ambíguo, e conta também. `envio_a_corrigir` diz que só

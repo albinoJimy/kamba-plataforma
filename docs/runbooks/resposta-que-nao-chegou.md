@@ -54,8 +54,10 @@ verdadeira, a um destino que a Meta nunca atribui, e a recusa `100` que recebe c
 `outbound_refused_total{destino="ensaio"}`. O alerta lê `destino="cliente"`. Por isso, um
 alerta durante uma instalação ou uma medição é para ver: ou foi um cliente, ou foi outro
 código (*token*, permissão, rede) a caminho do destino fictício, que é avaria nossa.
-O registo `envio_recusado` com `100` aparece nos dois casos e não os distingue; distingue-os
-a métrica, e a linha `failed` na `outbound_messages`, que a verificação apaga no fim.
+O registo `envio_recusado` com `100` aparece nos dois casos e não os distingue, e uma medição
+pode deixar linhas `failed` na `outbound_messages`: quem os distingue é a métrica.
+Se o papel de dono da loja de teste ficou desviado por uma medição que morreu a meio, os
+avisos ao dono vão para o destino fictício e não acendem nada até a medição seguinte o repor.
 
 ## 3. `resposta_suprimida_sem_turno`
 
