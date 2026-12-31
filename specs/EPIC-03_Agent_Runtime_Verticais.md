@@ -8115,7 +8115,7 @@ O cliente que pergunta por um artigo vê a fotografia dele na mesma mensagem dos
 - [x] Oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
 - [x] Com os botões do artigo ligados (`KAMBA_FICHA_DO_PRODUTO`), a imagem vai no cabeçalho dessa mensagem de botões («Comprar», «Ver detalhes», «Outro produto»). Uma lista não aceita imagem. Transferido do KAM-388, critério 7.
 - [x] Uma foto com um preço escrito, ou que a visão não leu, não vai ao cliente, e o dono sabe-o antes de confirmar.
-- [ ] Em `staging`, com uma imagem sintética, `foto-do-produto` passa. Por medir.
+- [x] Em `staging`, com uma imagem sintética, `foto-do-produto` passa. Medido a 2026-12-30, e visto pelo fundador numa conta do WhatsApp a 2026-12-31 (`../docs/evidencia/KAM-362.md` §4).
 
 ### O que fica de fora
 
@@ -8130,7 +8130,7 @@ Os nomes estão no dicionário §3.219, como *proposta*, e a migração é a `02
 ### Definition of Done
 
 - [x] A via de entrega está escolhida e escrita, com a razão, e os nomes novos no dicionário §3 como proposta.
-- [ ] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
 
 ### Handoff para Claude Code
@@ -8139,7 +8139,7 @@ Os nomes estão no dicionário §3.219, como *proposta*, e a migração é a `02
 És o executor do ticket KAM-362 da KAMBÁ (a fotografia do produto ao cliente).
 A via está escolhida: uma cópia para mostrar, feita ao publicar, na classe produto do STO. Lê o dicionário §3.219 e docs/evidencia/KAM-362.md.
 O test_foto_do_produto.py do AGR diz quando sai, o resposta.test.ts do core-ts diz que uma imagem que falha nunca cala a resposta, e o db/tests/test_foto_do_produto_schema.py diz que chaves a base aceita.
-Falta a medição foto-do-produto em staging, só com a imagem sintética do guião (KAM-049). Nada se liga em produção sem o KAM-606 e a ordem do fundador.
+Medido em staging, só com a imagem sintética do guião (KAM-049). Nada se liga em produção sem o KAM-606 e a ordem do fundador.
 ```
 
 ---

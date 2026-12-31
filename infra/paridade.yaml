@@ -314,7 +314,6 @@ funcoes:
     pede:
       - ficha
     falta:
-      - "medicao KAM-362"
       - textos
   - id: variantes
     nome: "A cor e o tamanho"
@@ -1054,7 +1053,7 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
-      (KAM-606). Falta medir, aprovar os textos e a ordem do fundador para produção.
+      (KAM-606). Medido em `staging`; falta ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-362
   - eixo: variavel
     nomes:
