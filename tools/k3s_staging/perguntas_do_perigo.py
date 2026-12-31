@@ -26,7 +26,7 @@ from pathlib import Path
 from . import aplicar, comprovativo_sem_modelo, conversa, frases_de_perigo, jornada, stock, valores
 
 CONJUNTOS = (4, 5, 6, 7, 8, 9)
-TEMPO_S = 2800
+TEMPO_S = 2600
 MANEIRAS = ("actual", "grau")
 
 #: `maneira -> (nome do pedido no `guardas/prompt.py` instalado, tecto de tokens)`.
