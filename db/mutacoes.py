@@ -16914,6 +16914,8 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
 #: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
 #: (execucao 52491078366).
 MODULO_A_FRENTE = {
+    "tirar a fotografia": "test_tirar_a_fotografia",
+    "trocar a fotografia": "test_tirar_a_fotografia",
     "aprovacao": "test_aprovacao",
     "cancelar a encomenda": "test_cancelamento",
     "avisos guardados": "test_cancelamento",
