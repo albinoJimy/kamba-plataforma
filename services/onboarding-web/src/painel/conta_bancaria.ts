@@ -40,6 +40,8 @@ export interface EstadoDaConta {
   /** `sem_conta`: a loja não tem a conta de transferências activa. `null`: tem, e faltam os dados. */
   readonly actual: DadosDaConta | "sem_conta" | null;
   readonly pedido: { readonly iban: string; readonly prazo: Date } | null;
+  /** O dono tem um número que não é o da loja. Sem isso, o dela não lhe serve para escrever o código. */
+  readonly foraDoNumeroDaLoja: boolean;
 }
 export interface ContaBancariaDoPainel {
   ler(tenantId: string): Promise<EstadoDaConta>;
@@ -72,6 +74,11 @@ export const SQL_CONTA_PEDIDA = `
   SELECT r.iban, r.prazo FROM platform.payment_account_changes r
    WHERE r.tenant_id = $1 AND r.aplicado_at IS NULL AND r.prazo > now()
 `;
+/** Numa loja nova o número do dono **é** o da loja: o registo não aceita outro. Só a troca dele grava aqui `true`. */
+export const SQL_FORA_DO_NUMERO_DA_LOJA = `
+  SELECT t.owner_channel_wa AS fora FROM platform.owner_phone_changes t
+   WHERE t.tenant_id = $1 AND t.estado = 'feita' ORDER BY t.decidido_at DESC LIMIT 1
+`;
 export const SQL_CONTA_PEDIR = "SELECT platform.conta_bancaria_pedir($1, $2, $3, $4) AS desfecho";
 export const SQL_CONTA_CANCELAR = "SELECT platform.conta_bancaria_cancelar() AS feito";
 
@@ -99,6 +106,7 @@ export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }): Co
       noTenant(tenantId, async (c) => {
         const [conta] = (await c.query(SQL_CONTA_ACTUAL, [tenantId])).rows;
         const [pedido] = (await c.query(SQL_CONTA_PEDIDA, [tenantId])).rows;
+        const [dono] = (await c.query(SQL_FORA_DO_NUMERO_DA_LOJA, [tenantId])).rows;
         return {
           actual:
             conta === undefined
@@ -107,6 +115,7 @@ export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }): Co
                 ? null
                 : { banco: String(conta["banco"]), titular: String(conta["titular"]), iban: String(conta["iban"]) },
           pedido: pedido === undefined ? null : { iban: String(pedido["iban"]), prazo: pedido["prazo"] as Date },
+          foraDoNumeroDaLoja: dono?.["fora"] === true,
         };
       }),
     pedir: (tenantId, { banco, titular, iban }) =>
@@ -237,7 +246,10 @@ export async function faixaDeReceber(
   }
 }
 
-export function paginaDaConta(n: string, { actual, pedido }: EstadoDaConta, aberta = true): string {
+/** *Proposta*. Diz «se», porque a base não distingue o número da loja de um que ela nunca comparou. */
+const DE_OUTRO_NUMERO = `<div class="cartao" data-numero="da_loja"><p><strong>Entra no painel com o número da loja?</strong> Então mude primeiro o <a href="/painel/telefone">Número do dono</a> para outro telemóvel seu com WhatsApp, e volte aqui um dia depois.</p><p>Esta conta confirma-se com uma mensagem do dono para a loja, e o WhatsApp da loja não escreve a si próprio.</p></div>`;
+
+export function paginaDaConta(n: string, { actual, pedido, foraDoNumeroDaLoja }: EstadoDaConta, aberta = true): string {
   if (!aberta) return moldura(n, "Conta bancária", `<p class="aviso">${TEXTOS.por_abrir}</p>`);
   if (actual === "sem_conta") return moldura(n, "Conta bancária", `<p class="aviso">${TEXTOS.sem_conta}</p>`);
   const vale =
@@ -253,6 +265,7 @@ export function paginaDaConta(n: string, { actual, pedido }: EstadoDaConta, aber
     "Conta bancária",
     `${vale}
 ${espera}
+${foraDoNumeroDaLoja ? "" : DE_OUTRO_NUMERO}
 <h2>${actual === null ? "Escrever a conta" : "Mudar a conta"}</h2>
 <div id="novo" class="cartao" hidden><p>Falta um passo. Escreva à loja, do seu WhatsApp, dentro de uma hora:</p><p><strong id="codigo"></strong></p><p>Só depois disso é que a conta muda. O código não volta a aparecer.</p></div>
 <form class="conta cartao" data-caminho="/painel/conta-bancaria">
