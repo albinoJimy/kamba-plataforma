@@ -16,11 +16,10 @@ import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 
 import {
-  type DependenciasDaRecifra,
+  type CofreDaRecifra,
   RecifraSemPapelDeLoteError,
-  SQL_CANAIS_A_RECIFRAR,
   SQL_PAPEL_ATRAVESSA_TENANTS,
-  SQL_TROCAR_TOKEN_REF,
+  SQL_TOKENS_GUARDADOS,
   anelDaKekNoCofre,
   gerarValor,
   recifrarToken,
@@ -274,10 +273,10 @@ describe("a KEK com kid estável: um rótulo posicional nunca chega ao criptogra
 // --- O job de re-cifra, com duplos ---------------------------------------------
 
 /** O cofre do ensaio: a KEK de um `EnvSecretProvider` e os criptogramas num mapa. */
-class CofreDeEnsaio implements Cofre {
+class CofreDeEnsaio implements CofreDaRecifra {
   kek: EnvSecretProvider;
   readonly segredos = new Map<string, string>();
-  readonly revogados: string[] = [];
+  readonly escritas: string[] = [];
 
   constructor(kek: EnvSecretProvider) {
     this.kek = kek;
@@ -298,152 +297,165 @@ class CofreDeEnsaio implements Cofre {
     return this.kek.versions(ref);
   }
 
-  async cunhar(familia: string, valor: string): Promise<string> {
-    assert.equal(familia, FAMILIA_DO_TOKEN);
-    const ref = cunharRef(familia);
+  async regravar(ref: string, valor: string): Promise<void> {
+    this.escritas.push(ref);
     this.segredos.set(ref, valor);
-    return ref;
   }
 
   async revogar(ref: string): Promise<void> {
-    this.revogados.push(ref);
     this.segredos.delete(ref);
   }
 }
 
-interface Canal {
-  id: string;
+interface Guardado {
   tenant_id: string;
-  token_ref: string;
+  ref: string;
+  vivo: boolean;
 }
 
-/** A base do ensaio: só as três consultas do job, e conta as trocas. */
+/** A base do ensaio: só as duas consultas da passagem. */
 class BaseDeEnsaio implements ClienteSql {
   atravessa = true;
-  canais: Canal[] = [];
-  /** Quando `true`, o `UPDATE` não encontra a linha: outro escritor mudou-a. */
-  perderATroca = false;
-  paginas = 0;
+  guardados: Guardado[] = [];
+  leituras = 0;
 
-  async query<T>(texto: string, valores: readonly unknown[] = []): Promise<{ readonly rows: readonly T[] }> {
+  async query<T>(texto: string): Promise<{ readonly rows: readonly T[] }> {
     if (texto === SQL_PAPEL_ATRAVESSA_TENANTS) return { rows: [{ atravessa: this.atravessa }] as T[] };
-    if (texto === SQL_CANAIS_A_RECIFRAR) {
-      this.paginas += 1;
-      const [depois, lote] = valores as [string, number];
-      const linhas = [...this.canais]
-        .sort((a, b) => (a.id < b.id ? -1 : 1))
-        .filter((c) => c.id > depois)
-        .slice(0, lote);
-      return { rows: linhas.map((c) => ({ ...c })) as T[] };
-    }
-    if (texto === SQL_TROCAR_TOKEN_REF) {
-      const [id, antigo, novo] = valores as [string, string, string];
-      const canal = this.canais.find((c) => c.id === id && c.token_ref === antigo);
-      if (canal === undefined || this.perderATroca) return { rows: [] };
-      canal.token_ref = novo;
-      return { rows: [{ id }] as T[] };
+    if (texto === SQL_TOKENS_GUARDADOS) {
+      this.leituras += 1;
+      return { rows: this.guardados.map((g) => ({ ...g })) as T[] };
     }
     throw new Error(`SQL que o duplo não conhece: ${texto.slice(0, 60)}`);
   }
 }
 
-function montarJob(): { cofre: CofreDeEnsaio; sql: BaseDeEnsaio; legada: string; d: DependenciasDaRecifra } {
+function montarJob() {
   const legada = gerarValor();
   const cofre = new CofreDeEnsaio(ambiente(legada));
   const sql = new BaseDeEnsaio();
-  return { cofre, sql, legada, d: { cofre, sql, lote: 2 } };
+  return { cofre, sql, legada, d: { cofre, sql } };
 }
 
-/** Grava um canal com o criptograma de `kek`/`kid`, e devolve o token em claro. */
-function semear(cofre: CofreDeEnsaio, sql: BaseDeEnsaio, kek: string, kid: string, tenant = TENANT): string {
+/** Guarda um token com o criptograma de `kek`/`kid`, e devolve-o em claro. */
+function semear(cofre: CofreDeEnsaio, sql: BaseDeEnsaio, kek: string, kid: string, tenant = TENANT, vivo = true): string {
   const t = token();
   const ref = cunharRef(FAMILIA_DO_TOKEN);
   cofre.segredos.set(ref, cifrarToken(kek, kid, tenant, t));
-  sql.canais.push({ id: randomUUID(), tenant_id: tenant, token_ref: ref });
+  sql.guardados.push({ tenant_id: tenant, ref, vivo });
   return t;
 }
 
-describe("a re-cifra dos tokens guardados: idempotente, retomável, sem perder nenhum (KAM-205)", () => {
-  it("rodar, re-cifrar e revogar: todos os tokens continuam a abrir, e a repetição não muda nada", async () => {
+describe("a passagem dos tokens guardados: idempotente, retomável, sem perder nenhum (KAM-205, KAM-619)", () => {
+  it("rodar, passar e retirar: todos os tokens continuam a abrir, na mesma referência, e repetir não muda nada", async () => {
     const { cofre, sql, legada, d } = montarJob();
-    const tokens = [semear(cofre, sql, legada, "actual"), semear(cofre, sql, legada, "actual", OUTRO), semear(cofre, sql, legada, "actual")];
+    const tokens = [semear(cofre, sql, legada, "actual"), semear(cofre, sql, legada, "actual", OUTRO, false), semear(cofre, sql, legada, "actual")];
+    const refs = [...cofre.segredos.keys()];
     const nova = `k2:${gerarValor()}`;
     cofre.kek = ambiente(nova, legada);
 
-    const primeira = await recifrarTokensGuardados(d);
-    assert.deepEqual(primeira, { vistos: 3, recifrados: 3, jaNaActual: 0, concorrentes: 0, falhados: [] });
-    assert.ok(sql.paginas >= 2, "o lote de 2 obriga a mais de uma página");
-    assert.equal(cofre.revogados.length, 3, "a referência antiga de cada canal foi revogada");
-
-    const refsDepois = sql.canais.map((c) => c.token_ref);
-    const segunda = await recifrarTokensGuardados(d);
-    assert.deepEqual(segunda, { vistos: 3, recifrados: 0, jaNaActual: 3, concorrentes: 0, falhados: [] });
-    assert.deepEqual(sql.canais.map((c) => c.token_ref), refsDepois, "a repetição não troca referências");
+    assert.deepEqual(await recifrarTokensGuardados({ ...d, soContar: true }), { vistas: 3, passadas: 0, ilegiveis: 0, porPassar: 3, lojasIlegiveis: [] });
+    assert.deepEqual(cofre.escritas, [], "contar não escreve");
+    assert.deepEqual(await recifrarTokensGuardados(d), { vistas: 3, passadas: 3, ilegiveis: 0, porPassar: 0, lojasIlegiveis: [] });
+    assert.deepEqual(await recifrarTokensGuardados(d), { vistas: 3, passadas: 0, ilegiveis: 0, porPassar: 0, lojasIlegiveis: [] });
+    assert.equal(cofre.escritas.length, 3);
+    assert.deepEqual([...cofre.segredos.keys()], refs);
 
     cofre.kek = ambiente(nova);
     const anel = anelDaKek(await cofre.getRing(REF_DA_KEK), await cofre.versions(REF_DA_KEK));
-    sql.canais.forEach((c, i) => {
-      const guardado = cofre.segredos.get(c.token_ref) as string;
+    sql.guardados.forEach((g, i) => {
+      const guardado = cofre.segredos.get(g.ref) as string;
       assert.equal(kidDoCriptograma(guardado), "k2");
-      assert.equal(decifrarToken(anel, c.tenant_id, guardado), tokens[i]);
+      assert.equal(decifrarToken(anel, g.tenant_id, guardado), tokens[i]);
     });
   });
 
-  it("retoma: um canal que já foi re-cifrado não se toca, e os outros sim", async () => {
+  it("um que não abre conta-se com a loja, e não pára os outros", async () => {
     const { cofre, sql, legada, d } = montarJob();
+    semear(cofre, sql, gerarValor(), "actual", OUTRO);
+    sql.guardados.push({ tenant_id: OUTRO, ref: cunharRef(FAMILIA_DO_TOKEN), vivo: true });
+    semear(cofre, sql, legada, "actual");
+    cofre.kek = ambiente(`k2:${gerarValor()}`, legada);
+    assert.deepEqual(await recifrarTokensGuardados(d), { vistas: 3, passadas: 1, ilegiveis: 2, porPassar: 2, lojasIlegiveis: [OUTRO, OUTRO] });
+  });
+
+  it("um token já apagado só falta se a loja está ligada e ele não vive no servidor", async () => {
+    const { cofre, sql, legada, d } = montarJob();
+    cofre.kek = ambiente(`k2:${gerarValor()}`, legada);
+    sql.guardados.push({ tenant_id: OUTRO, ref: cunharRef(FAMILIA_DO_TOKEN), vivo: false });
+    assert.equal((await recifrarTokensGuardados(d)).ilegiveis, 0);
+    sql.guardados.push({ tenant_id: TENANT, ref: `${FAMILIA_DO_TOKEN}/staging`, vivo: true });
+    assert.equal((await recifrarTokensGuardados(d)).ilegiveis, 1);
+    const noServidor = new Set(["KAMBA_SECRET_" + "META_CLIENT_TOKEN__STAGING"]);
+    assert.equal((await recifrarTokensGuardados({ ...d, noServidor })).ilegiveis, 0);
+    // Nem prende a chave antiga o que nenhuma das duas abre, numa loja que já fechou.
+    semear(cofre, sql, gerarValor(), "actual", OUTRO, false);
+    assert.equal((await recifrarTokensGuardados({ ...d, noServidor })).ilegiveis, 0);
+    // O nome não chega: o que está no cofre com a chave antiga passa-se na mesma.
+    cofre.segredos.set(`${FAMILIA_DO_TOKEN}/staging`, cifrarToken(legada, "actual", TENANT, token()));
+    assert.equal((await recifrarTokensGuardados({ ...d, noServidor })).passadas, 1);
+  });
+
+  it("uma loja que se liga a meio fica com o token novo, e o antigo não volta ao cofre", async () => {
+    const { cofre, sql, legada, d } = montarJob();
+    semear(cofre, sql, legada, "actual");
+    const antiga = sql.guardados[0]!.ref;
     const nova = `k2:${gerarValor()}`;
-    semear(cofre, sql, legada, "actual");
-    semear(cofre, sql, chaveDoValor(nova), "k2");
     cofre.kek = ambiente(nova, legada);
-    assert.deepEqual(await recifrarTokensGuardados(d), {
-      vistos: 2,
-      recifrados: 1,
-      jaNaActual: 1,
-      concorrentes: 0,
-      falhados: [],
-    });
+    const regravar = cofre.regravar.bind(cofre);
+    let ligado = "";
+    cofre.regravar = async (ref, valor) => {
+      sql.guardados = [];
+      cofre.segredos.delete(antiga);
+      ligado = semear(cofre, sql, chaveDoValor(nova), "k2");
+      await regravar(ref, valor);
+    };
+    await recifrarTokensGuardados(d);
+    const [guardado] = sql.guardados;
+    assert.deepEqual([...cofre.segredos.keys()], [guardado!.ref]);
+    assert.equal(decifrarToken({ k2: chaveDoValor(nova) }, TENANT, cofre.segredos.get(guardado!.ref)!), ligado);
   });
 
-  it("um canal que não abre fica em falhados e não pára os outros; o id, nunca o valor", async () => {
+  it("uma loja que se religa antes da vez dela não conta como perdida", async () => {
     const { cofre, sql, legada, d } = montarJob();
     semear(cofre, sql, legada, "actual");
-    semear(cofre, sql, gerarValor(), "actual");
-    sql.canais.push({ id: randomUUID(), tenant_id: TENANT, token_ref: cunharRef(FAMILIA_DO_TOKEN) });
-    cofre.kek = ambiente(`k2:${gerarValor()}`, legada);
-    const r = await recifrarTokensGuardados(d);
-    assert.equal(r.recifrados, 1);
-    assert.equal(r.falhados.length, 2);
-    for (const id of r.falhados) assert.ok(sql.canais.some((c) => c.id === id));
+    const antiga = sql.guardados[0]!.ref;
+    const nova = `k2:${gerarValor()}`;
+    cofre.kek = ambiente(nova, legada);
+    const get = cofre.get.bind(cofre);
+    cofre.get = async (ref) => {
+      if (ref === antiga) {
+        cofre.segredos.delete(antiga);
+        sql.guardados = [];
+        semear(cofre, sql, chaveDoValor(nova), "k2");
+      }
+      return get(ref);
+    };
+    assert.equal((await recifrarTokensGuardados(d)).ilegiveis, 0);
   });
 
-  it("quem perde a troca não escreve e revoga a referência que cunhou", async () => {
+  it("duas passagens ao mesmo tempo: cada token abre com a nova, no mesmo valor", async () => {
     const { cofre, sql, legada, d } = montarJob();
-    semear(cofre, sql, legada, "actual");
-    const antes = sql.canais[0]?.token_ref as string;
-    cofre.kek = ambiente(`k2:${gerarValor()}`, legada);
-    sql.perderATroca = true;
-    const r = await recifrarTokensGuardados(d);
-    assert.equal(r.concorrentes, 1);
-    assert.equal(sql.canais[0]?.token_ref, antes);
-    assert.ok(cofre.segredos.has(antes), "a antiga não se revoga quando a troca não aconteceu");
-    assert.equal(cofre.segredos.size, 1, "a nova foi revogada");
+    const tokens = [semear(cofre, sql, legada, "actual"), semear(cofre, sql, legada, "actual")];
+    const nova = `k2:${gerarValor()}`;
+    cofre.kek = ambiente(nova, legada);
+    await Promise.all([recifrarTokensGuardados(d), recifrarTokensGuardados(d)]);
+    sql.guardados.forEach((g, i) => assert.equal(decifrarToken({ k2: chaveDoValor(nova) }, TENANT, cofre.segredos.get(g.ref)!), tokens[i]));
   });
 
-  it("sem BYPASSRLS recusa antes de ler o cofre: zero canais não é «acabou»", async () => {
+  it("sem BYPASSRLS recusa antes de ler o cofre: zero tokens não é «acabou»", async () => {
     const { cofre, sql, legada, d } = montarJob();
     semear(cofre, sql, legada, "actual");
     cofre.kek = ambiente(`k2:${gerarValor()}`, legada);
     sql.atravessa = false;
     await assert.rejects(recifrarTokensGuardados(d), RecifraSemPapelDeLoteError);
-    assert.equal(sql.paginas, 0);
-    assert.equal(cofre.revogados.length, 0);
+    assert.equal(sql.leituras, 0);
   });
 
-  it("uma actual sem kid é recusada antes de tocar num canal", async () => {
+  it("uma actual sem kid é recusada antes de tocar num token", async () => {
     const { cofre, sql, legada, d } = montarJob();
     semear(cofre, sql, legada, "actual");
     await assert.rejects(recifrarTokensGuardados(d), KekSemKidEstavelError);
-    assert.equal(sql.paginas, 0);
+    assert.equal(sql.leituras, 0);
   });
 
   it("um cofre em baixo propaga: é uma passagem por repetir, não um token perdido", async () => {

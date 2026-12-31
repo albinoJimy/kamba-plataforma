@@ -271,6 +271,9 @@ aberturas:
   # Corre-se a mao depois de trocar uma chave de cifra (KAM-577): duas ligacoes no maximo, por minutos, e nao conta em cima.
   - ficheiro: services/onboarding-web/src/passar_chaves.ts
     quantas: 1
+  # O mesmo para os tokens de WhatsApp (KAM-619): uma ligacao, por minutos, no `gwy-canais`.
+  - ficheiro: services/gwy/src/passar_tokens.ts
+    quantas: 1
   # Depois de repor uma copia, com os servicos parados (KAM-576): cabe no que eles largaram, e nao conta em cima.
   - ficheiro: services/onboarding-web/src/reaplicar_apagamentos.ts
     quantas: 3

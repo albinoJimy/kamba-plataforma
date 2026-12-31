@@ -24,6 +24,8 @@ IMPLANTACOES = {n: [o for o in lint.ler(RAIZ, STAGING)[f"{n}.yaml"] if o["kind"]
 KEK = "KAMBA_SECRET_KEK_CONTACT_DEK"
 KEK_DO_REGISTO = "KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
 PEPPER_DO_REGISTO = "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
+DO_WABA = "KAMBA_SECRET_KEK_TOKEN_CLIENTE"
+DO_WABA_NO_SERVIDOR = "KAMBA_SECRET_" + "META_CLIENT_TOKEN__STAGING"
 DA_LIGACAO = "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA"
 FILA = "KAMBA_SECRET_QUEUE_PASSWORD"
 DO_APP = "KAMBA_SECRET_DB_APP_PASSWORD"
@@ -110,6 +112,18 @@ KUBECTL_FALSO = textwrap.dedent('''
             sys.exit(0 if entrada == (v + "\\n" if v else "") else 1)
         if "--lojas" in args:
             print("uma-loja\\nfim 1")
+        elif "services/gwy/src/passar_tokens.ts" in args:
+            e.setdefault("passagens", []).append([args[args.index("exec") + 2], args[args.index("--no-servidor"):]])
+            falta = e.get("por_passar", 0)
+            if "--contar" not in args:
+                e["por_passar"] = falta = 0
+            json.dump(e, open(onde, "w"))
+            if e.get("sem_cofre"):
+                print(json.dumps({"level": "error", "outcome": "passar_tokens_falhou", "error_code": "sem_token_de_escrita"}))
+                sys.exit(1)
+            for o in ("vistas_4", "passadas_1", "ilegiveis_%d" % e.get("ilegiveis", 0), "por_passar_%d" % falta):
+                print(json.dumps({"level": "info", "outcome": o, "tool": "kek_token_cliente"}))
+            sys.exit(3 if falta or e.get("ilegiveis") else 0)
         elif "--chave" in args:
             e.setdefault("passagens", []).append([args[args.index("exec") + 2], args[args.index("--chave"):], entrada])
             falta = e.get("por_passar", 0)
@@ -375,6 +389,35 @@ class TestAnel(ComCluster):
         for passo in ("preparar", "promover", "passar", "retirar"):
             self.correr(PEPPER_DO_REGISTO, passo)
 
+    def por_o_token(self, kid: str) -> None:
+        """O que o `segredos` deixa: o token da loja de teste cifrado com a chave desse `kid`."""
+        estado = self.estado()
+        cifrado = base64.b64encode(bytes([1, len(kid)]) + kid.encode() + b"iv-e-o-resto-do-criptograma").decode()
+        segredo = estado["objectos"]["Secret/kamba-staging-valores"]
+        segredo["data"][DO_WABA_NO_SERVIDOR] = base64.b64encode(cifrado.encode()).decode()
+        self.escrever(estado)
+
+    def test_a_dos_tokens_so_sai_com_o_cofre_e_o_servidor_na_nova(self):
+        """KAM-619: ate aqui bastava a palavra de uma pessoa, e uma loja por passar deixava de responder."""
+        for passo in ("preparar", "promover"):
+            self.correr(DO_WABA, passo)
+        self.por_o_token("stg-antiga")
+        dito = self.correr(DO_WABA, "passar", codigo=3)
+        self.assertIn(DO_WABA_NO_SERVIDOR, dito)
+        self.assertEqual(self.estado()["passagens"], [["deployment/gwy-canais", ["--no-servidor", DO_WABA_NO_SERVIDOR]]])
+        self.correr(DO_WABA, "retirar", confirmado=True, codigo=3)
+        self.por_o_token(self.valores()[DO_WABA].partition(":")[0])
+        for falta in ({"por_passar": 1}, {"por_passar": 0, "ilegiveis": 1}):
+            self.mudar(**falta)
+            self.correr(DO_WABA, "retirar", confirmado=True, codigo=3)
+        self.mudar(por_passar=0, ilegiveis=0, sem_cofre=True)
+        self.correr(DO_WABA, "retirar", confirmado=True, codigo=1)
+        self.assertIn(DO_WABA + "_ANTERIOR", self.trocas())
+        self.mudar(sem_cofre=False)
+        self.assertNotIn(DO_WABA_NO_SERVIDOR, self.correr(DO_WABA, "passar"))
+        self.correr(DO_WABA, "retirar")
+        self.assertEqual(self.retiradas(DO_WABA), [self.velhos[DO_WABA]])
+
     def test_uma_troca_so_preparada_abandona_se_mesmo_com_o_que_nao_abre(self):
         """A nova nunca foi usada: o que nao abre ja nao abria, e a troca presa trancava as dos outros segredos."""
         self.mudar(por_passar=1)
@@ -384,6 +427,10 @@ class TestAnel(ComCluster):
         for passo in ("preparar", "promover", "voltar"):
             self.correr(PEPPER_DO_REGISTO, passo)
         self.correr(PEPPER_DO_REGISTO, "abandonar", codigo=3)
+        # Um `preparar` repetido que cai a meio nao faz esquecer que a nova ja foi usada (KAM-619).
+        self.correr(PEPPER_DO_REGISTO, "preparar", codigo=1, KAMBA_NAO_FICA_PRONTO="onboarding-web")
+        self.correr(PEPPER_DO_REGISTO, "abandonar", codigo=3)
+        self.assertIn(PEPPER_DO_REGISTO + "_ANTERIOR", self.trocas())
 
     def test_um_segredo_de_cada_vez_e_a_ordem_dos_passos(self):
         for passo in ("promover", "voltar", "passar", "retirar", "abandonar"):
