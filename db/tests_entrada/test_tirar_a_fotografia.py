@@ -168,12 +168,12 @@ class TestTirarAFotografia(EncomendasDoCom):
         self.assertFalse(aprovada(self.tenant, SKU, regra), "aprovou-se outro nome")
         self.cursor.execute(
             "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, "
-            " origem, conteudo_sha256) VALUES (%s, 'produto', %s, 'permitida', %s, '1', 'regra', "
-            " platform.conteudo_sha256_do_produto('', 'Outro nome'))",
-            (self.tenant, SKU, [regra]))
+            " origem, conteudo_sha256) SELECT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', %s, versao_politica, 'regra', "
+            " platform.conteudo_sha256_do_produto('', 'Outro nome') FROM platform.screening_decision "
+            " WHERE tenant_id = %s AND origem = 'humano'", (["alcool"], self.tenant))
         self.cursor.execute("SELECT platform.oferta_publicavel(%s, %s, 'Outro nome')", (self.tenant, SKU))
         self.assertIsNone(self.cursor.fetchone()[0], "este nome vende-se")
-        self.assertFalse(aprovada(self.tenant, SKU, regra), "nenhuma pessoa o viu")
+        self.assertFalse(aprovada(self.tenant, SKU, "alcool"), "nenhuma pessoa o viu")
 
     def test_a_copia_de_um_produto_apagado_a_meio_fica_para_apagar(self) -> None:
         foto = self.chave()
