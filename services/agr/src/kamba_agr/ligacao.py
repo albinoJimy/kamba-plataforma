@@ -78,6 +78,8 @@ import weakref
 from collections.abc import Callable
 from typing import Any, Final
 
+from .passos_do_turno import Passo, medido
+
 #: O papel com que o AGR corre. Dicionario §3.2.
 PAPEL: Final = "kamba_app"
 
@@ -161,6 +163,7 @@ def _exigir(nome: str, ambiente: Any) -> str:
     return valor
 
 
+@medido(Passo.LIGAR_A_BASE)
 def _ligar(
     ambiente: Any,
     autocommit: bool,

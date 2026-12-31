@@ -63,7 +63,7 @@ from kamba_core.destinos import (
     exigir_ambiente,
     ler_excepcao,
 )
-from kamba_core.logger import Logger, codigo_com_classe, instalar
+from kamba_core.logger import Logger, codigo_com_classe, id_opaco, instalar
 from kamba_core.secrets import AMBIENTES, EnvSecretProvider, Secrets
 from kamba_core.storage import criar_storage_s3
 from kamba_core.storage import ler_config as ler_config_do_sto
@@ -128,6 +128,7 @@ from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
 from .loja_parada import paragem_ligada
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
+from .passos_do_turno import TurnoMedido, linhas_do_registo
 from .ligacao import (
     ligar_para_accoes,
     ligar_para_saida,
@@ -579,6 +580,24 @@ def pesquisa_por_descricao_ligada() -> bool:
 #: KAM-587. O modelo le a frase com o ponto da conversa a frente, e uma frase vaga pergunta em vez de mudar o
 #: carrinho ou de passar a conversa a um colega: so `ligada` a liga.
 VARIAVEL_DO_ESTADO_DA_CONVERSA = "KAMBA_ESTADO_DA_CONVERSA"
+
+
+#: KAM-612. Quanto demora cada passo de um turno, no registo: so `ligada` a liga. Sao umas vinte linhas por mensagem,
+#: e por isso liga-se para medir e nao fica ligada em producao.
+VARIAVEL_DOS_PASSOS = "KAMBA_PASSOS_DO_TURNO"
+
+
+def escritor_dos_passos(log: Logger) -> Callable[[TurnoMedido], None] | None:
+    if os.environ.get(VARIAVEL_DOS_PASSOS, "") != "ligada":
+        return None
+
+    def escrever(turno: TurnoMedido) -> None:
+        # O `turn_id` e o `wamid`, que leva o numero do cliente dentro: vai o resumo, como nas outras linhas dele.
+        turn_id = id_opaco(turno.turn_id)
+        for campos in linhas_do_registo(turno):
+            log.info(turn_id=turn_id, **campos)
+
+    return escrever
 
 
 #: KAM-413. Quem junta um artigo ao carrinho ve ate tres produtos da mesma loja, uma vez por carrinho: so
@@ -1671,6 +1690,7 @@ def main() -> int:
         ).escreveu
     executor = ExecutorDeTurnos(
         trancas=trancas,
+        escrever_os_passos=escritor_dos_passos(log),
         ler_palavra=leitor(ligar_para_leitura),
         # A porta do turno (KAM-186): resolve a vertical pelo registo e pelo
         # entitlement, le a admissao, e devolve o grafo dela. Uma vertical

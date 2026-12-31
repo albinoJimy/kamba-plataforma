@@ -1276,6 +1276,15 @@ diferencas:
     credor: KAM-587
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PASSOS_DO_TURNO"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-612: escreve no registo quanto demora cada passo de uma resposta. São umas vinte linhas por mensagem: liga-se
+      para medir, e não serve ao cliente nem à loja.
+    credor: KAM-612
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
     difere: só em staging
     funcao: pesquisa_por_descricao

@@ -333,6 +333,17 @@ Quatro notas que valem mais do que a lista:
   uma *tool*: uma etiqueta nova ali **levantava**. Duas métricas e não uma
   etiqueta — a mesma razão que separou as duas degradações acima.
 
+### Quanto demora cada passo de uma resposta (KAM-612, atrás de `KAMBA_PASSOS_DO_TURNO`, desligada)
+
+As métricas dão o último valor, e não dizem onde uma mensagem gastou o tempo. Com a flag, cada turno escreve no
+registo uma linha `turno_medido` e uma `passo_do_turno` por passo (`passos_do_turno.py`), ligadas pelo resumo do
+`turn_id`: o passo vai em `tool`, o tempo em `latency_ms` e as vezes em `error_code`. São umas vinte linhas por
+mensagem, e por isso liga-se só para medir.
+
+- **Os passos sobrepõem-se**, e a soma deles passa do total. O `por_atribuir` é o tempo em que nenhum corria, e o
+  `so_a_gravar` aquele em que só se gravava o estado.
+- **Só entram nomes de uma lista fechada e os dos nós do grafo.** Nenhum texto, telefone ou identificador do cliente.
+
 ---
 
 ## 7. Como se corre a verificação
@@ -3312,3 +3323,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |
 | 1.111 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |
 | 1.112 | 2026-12-30 | KAM-607 | §7-J: uma mensagem com quatro palavras ou mais pergunta-se sempre ao classificador, à procura de perigo |
+| 1.113 | 2026-12-31 | KAM-612 | §6: quanto demora cada passo de uma resposta, atrás de flag desligada |

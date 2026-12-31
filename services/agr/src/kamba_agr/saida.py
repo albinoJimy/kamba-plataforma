@@ -76,6 +76,7 @@ from kamba_core.storage import ChaveForaDoTenantError, ChaveInvalidaError, Ctx
 from kamba_core.storage.chave import chave_do_ctx
 
 from . import loja_parada
+from .passos_do_turno import Passo, medido
 
 #: O tipo do evento. Dicionario §3.5 e §3.80 (emenda 1.118).
 TIPO: Final = "agent.replied"
@@ -1004,6 +1005,7 @@ class SaidaPorEvento:
         self._relogio = relogio
         self._aviso = aviso
 
+    @medido(Passo.ESCREVER_A_RESPOSTA)
     async def enfileirar(
         self,
         estado: Mapping[str, Any],

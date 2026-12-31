@@ -888,6 +888,8 @@ services:
       # carrinho. Ligada so em staging, para medir; os textos sao proposta. So vale com a jornada, o tradutor e as
       # varias linhas.
       KAMBA_ESTADO_DA_CONVERSA: ligada
+      # KAM-612: quanto demora cada passo de uma resposta, no registo. Ligada so em staging, para medir.
+      KAMBA_PASSOS_DO_TURNO: ligada
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada
