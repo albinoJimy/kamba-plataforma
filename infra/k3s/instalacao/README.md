@@ -118,7 +118,7 @@ contexto de outro cluster desta máquina, e nunca pelo `~/.kube/config`.
 
 Num servidor instalado antes do KAM-581, a rota e o certificado estão no espaço da pilha. Corre-se o `instalar.sh` desta versão, com o mesmo `no.env`,
 e ele passa-os: copia o certificado em uso, espera que a rota nova esteja pronta, muda o Traefik, confere que o domínio dá esse certificado e responde
-como antes, e que a API recusa os Secrets da pilha ao Traefik. Só então apaga a rota antiga. A entrada pára enquanto o Traefik se troca, cerca de 1 s no ensaio. Falhada a meio, corre-se outra vez.
+como antes, e que a API recusa os Secrets da pilha ao Traefik. Só então apaga a rota antiga. A entrada pára enquanto o Traefik se troca: 0,9 s no ensaio, mas cerca de 11 s em `staging`. Conta-se com os 11 s, e escolhe-se uma hora calma. Falhada a meio, corre-se outra vez.
 
 **Voltar atrás** é correr o `instalar.sh` da versão anterior com o mesmo `no.env`, e o Traefik volta a ler os Secrets da pilha. O Secret `entrada-tls` do
 espaço da pilha fica lá para isso, e já não se renova: serve até à data em que acaba. Apaga-se à mão uma semana depois da passagem (*proposta*): `k3s kubectl -n kamba-staging delete secret entrada-tls`.
@@ -189,3 +189,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.4 | Dezembro 2026 | A rota e o certificado no `kamba-entrada`, o único espaço cujos Secrets o Traefik lê (KAM-581) | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | 2026-12-30 | O portão corre-se outra vez quando uma release mexe no programa da consola | KAM-464 (redigido por agente) |
 | 1.6 | 2026-12-30 | A consola em `prod`, `consola-de-producao.sh`, e o que os dois guiões partilham, `portao.sh` | KAM-613 (redigido por agente) |
+| 1.7 | 2026-12-31 | O tempo que a entrada pára ao passar ao `kamba-entrada`, medido em `staging`: cerca de 11 s | KAM-581 (redigido por agente) |
