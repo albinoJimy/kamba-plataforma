@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 from unittest import mock
 
@@ -224,9 +225,21 @@ class TestTelefoneDaLoja(ComBase):
         self.assertEqual((r.returncode, cifras()[0][1]), (1, depois[0][1]))
 
     def arrumar(self) -> subprocess.CompletedProcess:
-        """O guiao, com um `kubectl` que corre aqui o que se pede ao Pod, sem o lancador."""
-        falso = ("import subprocess, sys; a = sys.argv[1:]; c = a[a.index('--') + 1 + %d:]; "
-                 "sys.exit(subprocess.run(c, cwd=%r).returncode)" % (len(fonte.LANCADOR), str(node.RAIZ)))
+        """O guiao, com um `kubectl` que corre aqui o que se pede ao Pod, sem o lancador.
+
+        Da lista das lojas so passam as deste ensaio: as que os outros modulos deixam na base mudavam as contagens."""
+        falso = textwrap.dedent("""
+            import re, subprocess, sys
+            a = sys.argv[1:]
+            comando = a[a.index("--") + 1 + %d:]
+            lojas = "--lojas" in comando
+            feito = subprocess.run(comando, cwd=%r, stdout=subprocess.PIPE if lojas else None, text=True)
+            if lojas:
+                nossas = [x for x in feito.stdout.splitlines() if any(loja in x for loja in %r)]
+                total = [x for x in feito.stdout.splitlines() if "lojas_a_passar_" in x]
+                print("\\n".join(nossas + [re.sub(r"(lojas_a_passar_)[0-9]+", r"\\g<1>%%d" %% len(nossas), x) for x in total]))
+            sys.exit(feito.returncode)
+        """) % (len(fonte.LANCADOR), str(node.RAIZ), list(self.LOJAS))
         node._ligar_modulos()
         return subprocess.run([sys.executable, "-c", dados_ficticios.guiao_da_arrumacao(node.RAIZ, [sys.executable, "-c", falso])], capture_output=True, text=True, timeout=600)
 
