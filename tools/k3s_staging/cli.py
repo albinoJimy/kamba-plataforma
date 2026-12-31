@@ -20,7 +20,7 @@ from . import (
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
-    resposta_no_painel, retidos, revisao,
+    resposta_da_pessoa, resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(pc)
     pm = comandos.add_parser("passagem-com-motivo", help="um artigo em falta com o Chatwoot em baixo, no no: medicao, nao gate (KAM-476)")
     jornada.argumentos(pm)
+    rp = comandos.add_parser("resposta-da-pessoa", help="o que uma pessoa escreve no Chatwoot chega ao cliente, no no: medicao, nao gate (KAM-448)")
+    jornada.argumentos(rp)
     z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
@@ -290,6 +292,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return passagem_por_configurar.comando(raiz, opcoes)
         if opcoes.comando == "passagem-com-motivo":
             return passagem_com_motivo.comando(raiz, opcoes)
+        if opcoes.comando == "resposta-da-pessoa":
+            return resposta_da_pessoa.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":

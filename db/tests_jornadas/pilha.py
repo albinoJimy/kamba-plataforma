@@ -184,8 +184,16 @@ class ChatwootFalso:
         return Tratador
 
     def do_ensaio(self, pedido: dict) -> dict:
-        """O que a medicao `avisos-guardados` pede ao Chatwoot de `staging` por `rails runner` (KAM-475)."""
+        """O que as medicoes `avisos-guardados` (KAM-475) e `resposta-da-pessoa` (KAM-448) pedem por `rails runner`."""
         numero = self.conversa_da_passagem(pedido["passagem"])
+        if "resposta" in pedido:
+            ids = {"nota": 900_001, "resposta": 900_002}
+            for qual, mensagem in ids.items():
+                self._avisar(*self.hnd, {
+                    "event": "message_created", "id": mensagem, "content": pedido[qual], "message_type": "outgoing",
+                    "private": qual == "nota", "sender": {"id": 7, "type": "user"},
+                    "conversation": {"id": numero, "custom_attributes": {"handoffId": pedido["passagem"]}}})
+            return {"conversa": numero is not None, "pessoa": True, **ids}
         with self._bloqueio:
             notas = [m["content"] for m in self.mensagens
                      if m["conversa"] == numero and m.get("private") and pedido["numero"] in m["content"]]
@@ -209,15 +217,18 @@ class ChatwootFalso:
     def resolver(self, hnd_porta: int, tenant: str, segredo: str, handoff_id: str) -> int:
         """O agente fecha a conversa: o `conversation_status_changed` assinado, ao HND."""
         numero = self.conversa_da_passagem(handoff_id)
-        corpo = json.dumps(
-            {
-                "event": "conversation_status_changed",
-                "id": numero,
-                "status": "resolved",
-                "custom_attributes": {"handoffId": handoff_id},
-                "meta": {"assignee": {"id": 7, "type": "user"}},
-            }
-        )
+        return self._avisar(hnd_porta, tenant, segredo, {
+            "event": "conversation_status_changed",
+            "id": numero,
+            "status": "resolved",
+            "custom_attributes": {"handoffId": handoff_id},
+            "meta": {"assignee": {"id": 7, "type": "user"}},
+        })
+
+    @staticmethod
+    def _avisar(hnd_porta: int, tenant: str, segredo: str, aviso: dict) -> int:
+        """Um *callback* assinado, ao HND."""
+        corpo = json.dumps(aviso)
         momento = str(int(time.time()))
         assinatura = hmac.new(segredo.encode(), f"{momento}.{corpo}".encode(), hashlib.sha256).hexdigest()
         codigo, _ = pedir(
