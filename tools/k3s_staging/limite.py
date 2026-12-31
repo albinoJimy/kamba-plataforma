@@ -31,7 +31,7 @@ GASTO_MINOR = {
     "incompletos": 600_000,
     "numerario": 600_000,
     "pagamento": 1_200_000,
-    "preparacao": 600_000,
+    "preparacao": 1_200_000,
     "resposta-no-painel": 1_200_000,
     "retidos": 1_800_000,
     "saida-e-entrega": 1_350_000,
