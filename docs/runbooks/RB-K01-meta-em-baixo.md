@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.8 |
+| Versão | 1.9 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |
@@ -74,7 +74,7 @@ existem e não respondem.
 ```bash
 # 2. Chegam webhooks? (0 = nada em 10 min; sem resultado = a série não existe)
 docker exec kamba-prod-prometheus-1 \
-  promtool query instant http://127.0.0.1:9090 'sum(increase(gwy_requests_total[10m]))'
+  promtool query instant http://127.0.0.1:9090 'sum(increase(gwy_requests_total[10m])) + (sum(gwy_requests_total unless last_over_time(gwy_requests_total[1h] offset 10m)) or vector(0))'
 # e quantos foram recusados por assinatura (uma rotação mal feita dá 401 a tudo: RB-K07)
 docker exec kamba-prod-prometheus-1 \
   promtool query instant http://127.0.0.1:9090 'increase(gwy_sig_fail[10m])'
@@ -206,7 +206,7 @@ Todos os comandos deste ramo: `não verificado` contra produção.
 ## 4. Critério de recuperação
 
 - `count by (job) (up)` com os alvos esperados, e `up == 0` sem resultado (§2, ponto 1);
-- `sum(increase(gwy_requests_total[10m])) > 0` em horário comercial (§2, ponto 2);
+- a consulta do §2, ponto 2, acima de 0 em horário comercial. É a conta do alerta: soma também o que uma réplica nova já trazia na primeira leitura;
 - `inbound_queue_depth` ≥ 0 e a descer;
 - `amtool --alertmanager.url=http://127.0.0.1:9093 alert query alertname=ingress_parado`
   sem linhas.
@@ -274,3 +274,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.6 | Dezembro 2026 | **KAM-522**: a sonda da entrada pública, com o §2.1 para ler a causa e o que ela não vê | KAM-522 |
 | 1.8 | Dezembro 2026 | **KAM-581**: o certificado e a rota mudam para o `kamba-entrada`, e uma borda em baixo passa a dar 502 | KAM-581 |
 | 1.7 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS; em `prod` ninguém é avisado | KAM-527 |
+| 1.9 | Dezembro 2026 | **KAM-518**: as consultas do §2 e do §4 passam a ser a conta do alerta; sem a parcela da réplica nova diziam «nada em 10 min» com mensagens a entrar | KAM-518 |
