@@ -1333,6 +1333,7 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/confirmar",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
     # KAM-529: o recurso de uma loja limitada.
     "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
@@ -1467,6 +1468,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset": (404,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria": (200,),
+    # KAM-616: o pedido de B nao existe no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/confirmar": (409,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar": (200,),
     # KAM-529: so a loja da sessao recorre.
     "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso": (200,),

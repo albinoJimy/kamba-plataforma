@@ -3799,6 +3799,7 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
+  "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/confirmar",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
   // KAM-529: o recurso de uma loja limitada.
   "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
@@ -4658,6 +4659,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return deA ? { bytes: new TextEncoder().encode(MARCADOR_DE_A), contentType: "image/png" } : null;
       },
     };
+    const PEDIDO_DA_CONTA_DE_A = "0000000a-0000-4000-8000-000000000616";
+    const PEDIDO_DA_CONTA_DE_B = "0000000b-0000-4000-8000-000000000616";
     const contaBancaria = {
       async ler(t: string) {
         tenantsDaTransferencia.push(t);
@@ -4666,6 +4669,11 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       async pedir(t: string) {
         tenantsDaTransferencia.push(t);
         return { codigo: "7KQ4-M2XD" };
+      },
+      // KAM-616: so o pedido de A, na loja de A, se confirma.
+      async confirmar(t: string, _caso: string, pedido: string) {
+        tenantsDaTransferencia.push(t);
+        return t === TENANT_DE_A_NO_PAINEL && pedido === PEDIDO_DA_CONTA_DE_A ? "aplicado" : "invalido";
       },
       async cancelar(t: string) {
         tenantsDaTransferencia.push(t);
@@ -5153,6 +5161,23 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           return `sonda=${viva ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }
+    }
+
+    // ---- KAM-616: confirmar por SMS o pedido de B, com a sessao de A e o tenant de B no corpo (409).
+    // A sonda (o pedido de A) vai fora das entradas, porque da 200.
+    const daConfirmacao = (headers: Record<string, string>, pedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ pedido, codigo: "424242", tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const aSuaConta = await app.request("/painel/conta-bancaria/confirmar", daConfirmacao({ cookie: cookieDaTroca }, PEDIDO_DA_CONTA_DE_A));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/conta-bancaria/confirmar", vez, cookieDaTroca);
+      tenantsDaTransferencia.length = 0;
+      await empurrar(itemDaSegunda("POST:/painel/conta-bancaria/confirmar"), "POST", c, daConfirmacao(headers, PEDIDO_DA_CONTA_DE_B), () => {
+        const so = tenantsDaTransferencia.length === 1 && tenantsDaTransferencia[0] === TENANT_DE_A_NO_PAINEL;
+        return `sonda=${aSuaConta.status === 200 ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
+      });
     }
 
     // ---- KAM-529: o recurso da limitacao, com a sessao de A e o tenant de B no pedido.
