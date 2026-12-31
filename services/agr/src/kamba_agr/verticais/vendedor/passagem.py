@@ -7,7 +7,7 @@ O `handoff_prepare`/`handoff_wait`/`handoff_close` delegam numa porta
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
 from kamba_core.id_estavel import id_estavel
 from langgraph.types import interrupt
@@ -17,7 +17,7 @@ from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...nota_do_colega import frase_do_motivo
 from ...saida import CANAL_PAINEL, canal_do_turno
-from .apoio import Dependencias, MOTIVO_PEDIDO, MOTIVO_PERIGO, _resposta_estatica
+from .apoio import Dependencias, MOTIVO_PEDIDO, MOTIVO_PERIGO, MOTIVO_SENSIVEL, _resposta_estatica
 from .arestas import VERSAO_DO_GRAFO
 from .cancelamento import para_o_colega
 from .encomendas import pedidos_para_o_colega
@@ -28,6 +28,7 @@ from .textos import (
     MSG_ALTERNATIVAS,
     MSG_DEGRADADO,
     MSG_HUMANO_A_CAMINHO,
+    MSG_LIGUE_PARA_O_111,
     MSG_PERIGO,
     MSG_PERIGO_SEM_COLEGA,
     MSG_SEM_PESSOA_NO_PAINEL,
@@ -46,6 +47,11 @@ def _handoff_id(estado: Mapping[str, Any]) -> str:
     continua a contar passagens, mas ja nao entra no id.
     """
     return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")
+
+
+#: O que o cliente le quando a conversa passa a um colega. No assunto sensivel o 111 vem no fim
+#: (KAM-607): esse texto nao sai para o modelo, por privacidade, e ninguem pergunta se la ha perigo.
+_A_CAMINHO: Final = {MOTIVO_PERIGO: MSG_PERIGO, MOTIVO_SENSIVEL: f"{MSG_HUMANO_A_CAMINHO} {MSG_LIGUE_PARA_O_111}"}
 
 
 def handoff_prepare(deps: Dependencias):
@@ -72,7 +78,7 @@ def handoff_prepare(deps: Dependencias):
                 resumo=nota,
                 # O texto que o HND envia, com a apresentacao do criterio 8 se for
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
-                mensagem=com_apresentacao(deps, estado, MSG_PERIGO if motivo == MOTIVO_PERIGO else MSG_HUMANO_A_CAMINHO),
+                mensagem=com_apresentacao(deps, estado, _A_CAMINHO.get(motivo, MSG_HUMANO_A_CAMINHO)),
             )
         except ConversaPausadaPelaPlataforma:
             # KAM-333, decisao 3A: a pausa resultou e o anfitriao do HND avisa o
@@ -125,7 +131,7 @@ def _degradado(
     outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
     mesmo *job* o `turn_id` e o mesmo, e o id tambem.
     """
-    texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") == MOTIVO_PERIGO else MSG_DEGRADADO
+    texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") in _A_CAMINHO else MSG_DEGRADADO
     resposta = _resposta_estatica(texto) if compor else {"draft": None}
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1

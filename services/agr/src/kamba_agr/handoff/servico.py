@@ -71,7 +71,8 @@ from .portas import (
 #: lado diga **porque** e que a conversa parou — uma pausa sem motivo e
 #: indistinguivel de um `opt-out` do cliente (§10.2, «qualquer -> pausada»).
 MOTIVO_DA_PAUSA: Final = "handoff_degradado"
-#: KAM-607. A mesma pausa, quando a passagem que falhou era a de alguem em perigo: o aviso do HND diz para onde ligar.
+#: KAM-607. A mesma pausa, quando a passagem que falhou era a de alguem em perigo, ou de um assunto sensivel, em que o
+#: pode haver: o aviso do HND diz para onde ligar.
 MOTIVO_DA_PAUSA_COM_PERIGO: Final = "handoff_degradado_perigo"
 
 
@@ -296,7 +297,7 @@ class ServicoDeHandoff:
                     error_code=str(erro.args[0]) if erro.args else None,
                     tenant_id=tenant_id,
                 )
-            if self._degradar(tenant_id=tenant_id, conversation_id=conversation_id, perigo=motivo == "perigo"):
+            if self._degradar(tenant_id=tenant_id, conversation_id=conversation_id, perigo=motivo in ("perigo", "saude")):
                 raise ConversaPausadaPelaPlataforma(*erro.args) from erro
             raise
         self._contar(METRICA_HANDOFF, ESTADO_INICIAL)
