@@ -1,3 +1,4 @@
 [
-  {"pedido": "kam-608-primeira", "medicoes": ["menu", "carrinho"]}
+  {"pedido": "kam-608-primeira", "medicoes": ["menu", "carrinho"]},
+  {"pedido": "kam-537-primeiro-passo", "medicoes": ["loja-no-primeiro-passo"]}
 ]
