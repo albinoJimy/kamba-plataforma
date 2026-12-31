@@ -224,6 +224,8 @@ class TestGerar(unittest.TestCase):
             ("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada"),
             # KAM-533: o mesmo, da verificacao dos pagamentos.
             ("onboarding-lote", "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"): ("desligada", "ligada"),
+            # KAM-044: o mesmo, da reconciliacao das encomendas.
+            ("onboarding-lote", "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"): ("desligada", "ligada"),
             # KAM-507: a rota interna do lote, como em `prod`.
             ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
             ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (

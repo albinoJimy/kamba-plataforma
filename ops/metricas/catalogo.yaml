@@ -910,6 +910,14 @@ metricas:
     ajuda: Idade da divergencia mais antiga por resolver entre as encomendas e o stock, em segundos.
     etiquetas: []
 
+  - nome: com_reconciliacao_por_correr_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima reconciliacao das encomendas com o stock que correu bem.
+    etiquetas: []
+
   # ------------------------------------- os documentos das lojas novas (KAM-531)
   - nome: registo_por_decidir_age_seconds
     tipo: gauge

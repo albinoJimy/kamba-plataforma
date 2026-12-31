@@ -156,6 +156,12 @@ class ComLojaEEncomenda(ComConsumidorDePagamentos):
             (tipo, tenant, encomenda, json.dumps({"order_id": encomenda, **payload})),
         )
 
+    def _repeticoes(self) -> float:
+        """Os eventos que o consumidor devolveu a fila, no `/metrics` dele."""
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.consumidor.porta}/metrics", timeout=10) as resposta:
+            linhas = resposta.read().decode().splitlines()
+        return sum(float(l.rsplit(" ", 1)[1]) for l in linhas if l.startswith("evt_retry_total"))
+
     def _provar(self, tenant: str, encomenda: str) -> None:
         """O `pagamento_confirmado` que o PAY escreve antes do evento (KAM-044), uma vez so."""
         self.cursor.execute("SELECT 1 FROM platform.payment_events WHERE order_id = %s AND tipo_evento = 'pagamento_confirmado'", (encomenda,))
@@ -417,6 +423,26 @@ class TestOCircuitoDaPaga(ComLojaEEncomenda):
             "SELECT tenant_id, id, 'aguarda_pagamento', 'expirada', 'ensaio', 'sistema', 'ensaio', version FROM o",
             (encomenda,))
         self._pagar_tarde(tenant, encomenda, "000000392")
+
+    def test_um_pagamento_que_chega_antes_da_prova_volta_a_fila_e_passa_depois(self) -> None:
+        """KAM-044: a `0221` recusa-o no COMMIT. O cliente ja pagou, e isso nao se pode perder."""
+        tenant, contacto = self._loja()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._referencia(tenant, encomenda, "000000044")
+        antes = self._repeticoes()
+        self.cursor.execute(
+            "SELECT platform.evt_emitir('payment.confirmed', 1::smallint, %s::uuid, 'order', %s, %s::jsonb, p_produtor => 'ensaio')",
+            (tenant, encomenda, json.dumps({
+                "order_id": encomenda, "provider": "proxypay", "referencia": "000000044", "valor_minor": TOTAL, "currency": "AOA",
+                "autenticacao": {"authn_method": "hmac", "authn_ok": True}})))
+        self.assertTrue(esperar_por(lambda: self._repeticoes() > antes, PUBLICACAO), f"nao voltou a fila{self._registos()}")
+        recusado = self._fotografia(tenant, encomenda)
+        self.assertEqual((self._estado(encomenda), recusado["stock"], recusado["dlq"]), ("aguarda_pagamento", (STOCK, QTY), 0), recusado)
+
+        self._provar(tenant, encomenda)
+        self.exigir_publicado(tenant, "order.paid", "com:pagamentos")
+        fim = self._fotografia(tenant, encomenda)
+        self.assertEqual((self._estado(encomenda), fim["stock"], fim["dlq"]), ("paga", (STOCK - QTY, 0), 0), fim)
 
     def test_o_tardio_espera_pela_encomenda_antes_de_prender_os_artigos(self) -> None:
         """KAM-501: o cancelamento e a expiracao prendem a encomenda e depois os artigos. Ao contrario, matavam-se."""

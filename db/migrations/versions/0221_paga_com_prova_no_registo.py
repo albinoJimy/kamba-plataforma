@@ -38,6 +38,7 @@ depends_on = None
 fase = "expand"
 
 ENCOMENDAS = "platform.orders_mirror"
+VOLTAS = "platform.payment_checks"
 EVENTOS = "platform.payment_events"
 
 
@@ -103,7 +104,32 @@ def upgrade() -> None:
     op.execute(f"ALTER TABLE {ENCOMENDAS} ENABLE ALWAYS TRIGGER order_paga_exige_prova")
 
 
+    # A hora da ultima reconciliacao que correu bem (criterio 7), ao lado das outras duas tarefas da `0173`.
+    op.execute(f"ALTER TABLE {VOLTAS} DROP CONSTRAINT payment_checks_verificacao_ck")
+    op.execute(
+        f"ALTER TABLE {VOLTAS} ADD CONSTRAINT payment_checks_verificacao_ck "
+        "CHECK (verificacao IN ('registo', 'anomalias', 'encomendas'))"
+    )
+    op.execute(f"INSERT INTO {VOLTAS} (verificacao) VALUES ('encomendas')")
+    op.execute(
+        f"COMMENT ON TABLE {VOLTAS} IS "
+        "'Quando correu pela ultima vez a verificacao do registo dos pagamentos, a procura de anomalias (KAM-533) e a "
+        "reconciliacao das encomendas (KAM-044), e quando correu sem falhas. Uma linha por tarefa, posta pela revisao. "
+        "Encontrar uma anomalia nao e falhar.'"
+    )
+
+
 def downgrade() -> None:
+    op.execute(f"DELETE FROM {VOLTAS} WHERE verificacao = 'encomendas'")
+    op.execute(f"ALTER TABLE {VOLTAS} DROP CONSTRAINT payment_checks_verificacao_ck")
+    op.execute(
+        f"ALTER TABLE {VOLTAS} ADD CONSTRAINT payment_checks_verificacao_ck CHECK (verificacao IN ('registo', 'anomalias'))"
+    )
+    op.execute(
+        f"COMMENT ON TABLE {VOLTAS} IS "
+        "'Quando correu pela ultima vez a verificacao do registo dos pagamentos e a procura de anomalias, e quando correu "
+        "sem falhas (KAM-533). Uma linha por tarefa, posta pela revisao. Encontrar uma anomalia nao e falhar.'"
+    )
     op.execute(f"DROP TRIGGER order_paga_exige_prova ON {ENCOMENDAS}")
     op.execute("DROP FUNCTION platform.order_paga_exige_prova()")
     op.execute("DROP INDEX platform.payment_events_confirmado_idx")

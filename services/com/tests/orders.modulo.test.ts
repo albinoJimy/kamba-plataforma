@@ -586,10 +586,21 @@ test("regra 4: liberta-se a que morreu, consome-se a que se pagou, e refaz-se a 
 });
 
 test("regra 4: o contador do artigo vem antes das encomendas", () => {
-  assert.deepEqual(vistas({ activas: [] }, [{ sku: "arroz-5kg", contador: 4, reservas: 1 }]), [
+  assert.deepEqual(vistas({ activas: [] }, [{ sku: "arroz-5kg", contador: 1, reservas: 4 }]), [
     ["reserva_sem_encomenda", "contador", "acertar_contador"],
     ["reserva_sem_encomenda", "estado_sem_reserva", "refazer"],
   ]);
+  // Descê-lo punha à venda: antes da `0094`, o que está a mais são unidades já pagas.
+  assert.deepEqual(vistas({}, [{ sku: "arroz-5kg", contador: 4, reservas: 1 }]), [["reserva_sem_encomenda", "contador", null]]);
+});
+
+test("uma encomenda com linhas que não se lêem só alerta, e ainda larga o stock se morreu", () => {
+  assert.deepEqual(vistas({ linhas: null }), [["divergencia_de_linhas", "linhas_ilegiveis", null]]);
+  assert.deepEqual(vistas({ linhas: null, activas: [] }), [
+    ["divergencia_de_linhas", "linhas_ilegiveis", null],
+    ["reserva_sem_encomenda", "estado_sem_reserva", null],
+  ]);
+  assert.deepEqual(vistas({ linhas: null, estado: "cancelada", ultimoEstado: "cancelada" }), [["reserva_sem_encomenda", "reserva_sem_estado", "libertar"]]);
 });
 
 test("regra 5: o estado que não é o do último registo só alerta: vence o `orders_mirror`", () => {

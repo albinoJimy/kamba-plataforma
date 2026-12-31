@@ -142,6 +142,8 @@ STAGING = Ambiente(
     literais=_DOIS_SALTOS | _ROTA_DO_LOTE | _medida("staging") | {
         # KAM-533: o mesmo, da verificacao dos pagamentos.
         ("onboarding-lote", "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"): ("desligada", "ligada"),
+        # KAM-044: o mesmo, da reconciliacao das encomendas.
+        ("onboarding-lote", "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"): ("desligada", "ligada"),
     },
     suspensos=_parada("staging"),
 )
