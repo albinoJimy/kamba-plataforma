@@ -57,7 +57,8 @@ export const SQL_POR_FOTO = `
 export const SQL_LARGAR_FOTO = `
   UPDATE platform.offer_terms
      SET fotos_retiradas = CASE WHEN $3::text = ANY (fotos_retiradas) THEN fotos_retiradas ELSE fotos_retiradas || $3::text END,
-         foto_por_apagar_at = clock_timestamp()
+         foto_por_apagar_at = clock_timestamp(),
+         atualizado_at = clock_timestamp()
    WHERE tenant_id = $1 AND sku = $2
   RETURNING sku
 `;
