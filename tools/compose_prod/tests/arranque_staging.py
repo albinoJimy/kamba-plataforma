@@ -141,6 +141,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DA_DESCRICAO",
     # KAM-587: a `KAMBA_ESTADO_DA_CONVERSA`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DO_ESTADO_DA_CONVERSA",
+    # KAM-612: a `KAMBA_PASSOS_DO_TURNO`, opcional (sem ela nada se mede).
+    "VARIAVEL_DOS_PASSOS",
     # KAM-389: a `KAMBA_VARIANTES`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DAS_VARIANTES",
     # KAM-413: a `KAMBA_SUGESTOES`, opcional (sem ela a flag fica desligada).

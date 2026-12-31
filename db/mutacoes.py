@@ -838,6 +838,7 @@ AV_CONTRATO = "packages/core-ts/src/avisos/contrato.ts"
 AGR = "tests_agr"
 AG_SQL = "services/agr/src/kamba_agr/consultas.py"
 AG_TURNO = "services/agr/src/kamba_agr/turno.py"
+AG_PASSOS = "services/agr/src/kamba_agr/passos_do_turno.py"
 AG_TRANCAS = "services/agr/src/kamba_agr/trancas.py"
 AG_MENSAGENS = "services/agr/src/kamba_agr/mensagens.py"
 AG_CONTEXTO = "services/agr/src/kamba_agr/contexto.py"
@@ -10760,6 +10761,21 @@ MUTACOES = [
      "if vivo is None or not so_sim_ou_nao(texto):", "if True:", AGR_UNIT),
     ("estado da conversa: um «não» sem as opcoes lidas nao mostra o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      """return Opcao(f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}", "")""", "return None", AGR_UNIT),
+    # KAM-612.
+    ("passos: o wamid, com o numero do cliente dentro, vai ao registo", "services/agr/src/kamba_agr/__main__.py",
+     "        turn_id = id_opaco(turno.turn_id)", "        turn_id = turno.turn_id", AGR_UNIT),
+    ("passos: um nome de fora da lista chega ao registo", AG_PASSOS,
+     "if registo is None or nome not in _CONHECIDOS:", "if registo is None:", AGR_UNIT),
+    ("passos: uma falha a escrever a medida parte o turno", AG_PASSOS,
+     "with contextlib.suppress(Exception):", "with contextlib.nullcontext():", AGR_UNIT),
+    ("passos: o que ficou por atribuir conta a dobrar os passos sobrepostos", AG_PASSOS,
+     "total += b - max(a, ate)", "total += b - a", AGR_UNIT),
+    ("passos: os nos do grafo deixam de se medir", "services/agr/src/kamba_agr/esqueleto.py",
+     "medir_no(nome, fabrica(deps))", "fabrica(deps)", AGR_UNIT),
+    ("passos: um turno que falha nao diz onde parou", AG_TURNO,
+     "acabou(base.turn_id, erro)", "acabou(base.turn_id)", AGR_UNIT),
+    ("passos: medem-se mesmo com a flag desligada", "services/agr/src/kamba_agr/__main__.py",
+     'if os.environ.get(VARIAVEL_DOS_PASSOS, "") != "ligada":', "if False:", AGR_UNIT),
     # KAM-586.
     ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
      'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
@@ -16580,6 +16596,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_regras_sem_modelo",  # KAM-563
     "test_assuntos_do_pedido",  # KAM-583
     "test_estado_da_conversa",  # KAM-587
+    "test_passos_do_turno",  # KAM-612
     "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
