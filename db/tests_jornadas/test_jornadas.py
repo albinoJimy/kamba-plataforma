@@ -543,6 +543,65 @@ class Jornadas(unittest.TestCase):
         cliente.quieto()
         self.assertEqual(len(self._passagens(cliente)), 1, "uma so passagem")
 
+    @contextlib.contextmanager
+    def _pausa_que_falha(self, cliente: Cliente):
+        """Enquanto dura, a base recusa por a conversa deste cliente em `pausada` (KAM-620).
+
+        E o que se ve quando a pausa pedida pelo assistente esgota a espera pela tranca: a conversa fica em `bot`.
+        """
+        contacto = str(uuid.UUID(cliente.contacto_id()))
+        cursor = self.pilha.admin.cursor()
+        largar = ("DROP TRIGGER IF EXISTS kamba_jornada_sem_pausa ON platform.conversations",
+                  "DROP FUNCTION IF EXISTS platform.kamba_jornada_sem_pausa()")
+        for instrucao in largar:
+            cursor.execute(instrucao)
+        cursor.execute(
+            "CREATE FUNCTION platform.kamba_jornada_sem_pausa() RETURNS trigger LANGUAGE plpgsql AS $$ "
+            "BEGIN RAISE EXCEPTION 'ensaio: a pausa nao entra'; END $$"
+        )
+        cursor.execute(
+            "CREATE TRIGGER kamba_jornada_sem_pausa BEFORE UPDATE OF mode ON platform.conversations "
+            f"FOR EACH ROW WHEN (NEW.contact_id = '{contacto}' AND NEW.mode = 'pausada') "
+            "EXECUTE FUNCTION platform.kamba_jornada_sem_pausa()"
+        )
+        try:
+            yield
+        finally:
+            for instrucao in largar:
+                cursor.execute(instrucao)
+
+    def test_19_quem_continua_com_o_assistente_nao_e_passado_a_um_colega(self) -> None:
+        """KAM-620: com o Chatwoot em baixo e a pausa por entrar, o «Continuar» cancela a passagem."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        cliente.quieto()
+        self.pilha.chatwoot.fora = True
+        with self._pausa_que_falha(cliente):
+            antes = len(cliente.aceites())
+            cliente.dizer(PEDIDO_DE_HUMANO, rotulo="pedido de uma pessoa com o Chatwoot fora")
+            com_botoes = lambda: any(  # noqa: E731
+                (e.get("corpo") or {}).get("type") == "interactive" for e in cliente.aceites()[antes:])
+            if not esperar(com_botoes):
+                raise InvarianteViolada("I2: a mensagem de degradacao nao saiu")
+            self.assertEqual(cliente.modo(), "bot", "o ensaio nao vale: a pausa entrou")
+            [(passagem, estado)] = self._passagens(cliente)
+            self.assertEqual(estado, "degraded", "o ensaio nao vale: a passagem nao degradou")
+            cliente.dizer(botao="continuar")
+        # Passados tres minutos a passagem abre-se a partir do `bot` (KAM-466). Aqui faz-se de conta que passaram.
+        self.pilha.ler(
+            "UPDATE platform.handoffs SET opened_at = opened_at - interval '4 minutes' WHERE handoff_id = %s RETURNING 1",
+            passagem,
+        )
+        self.pilha.chatwoot.fora = False
+        # A passagem reaberta continua `degraded` na base: o que mostra que abriu e a conversa no Chatwoot.
+        no_chatwoot = lambda: self.pilha.chatwoot.conversa_da_passagem(str(passagem))  # noqa: E731
+        if not esperar(lambda: self._passagens(cliente)[0][1] != "degraded" or no_chatwoot() is not None, 300):
+            raise AssertionError(f"a passagem nunca se resolveu{self._diagnostico()}")
+        cliente.quieto()
+        self.assertIsNone(no_chatwoot(), "quem continuou com o assistente foi passado a um colega")
+        self.assertEqual(self._passagens(cliente)[0][1], "cancelled")
+        self.assertEqual(cliente.modo(), "bot", "a conversa saiu das maos de quem escolheu o assistente")
+
     def test_00_conversa_sa(self) -> None:
         """A linha de base: consentir e perguntar dao resposta. Se esta falha, o arnes falha."""
         cliente = Cliente(self.pilha)

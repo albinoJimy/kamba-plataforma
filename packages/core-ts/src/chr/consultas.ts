@@ -171,6 +171,19 @@ export const SQL_MARCAR_TESTE_RECEBIDO = `
 `;
 
 /**
+ * O cliente tocou em «Continuar» com a conversa em `bot` (KAM-620). Como `kamba_app`, com o tenant no `app.tenant_id`.
+ *
+ * Em `pausada` a transição para `bot` cancela a passagem por abrir (KAM-459). Em `bot` não há transição nenhuma, e a
+ * passagem pode ainda nem estar na base (KAM-579): fica o instante, e quem a reabre lê-o (`PASSAGEM_DISPENSADA`).
+ * É o do toque, e não o de uma repetição da fila: essa podia vir depois de o cliente voltar a pedir um colega.
+ */
+export const SQL_ESCOLHER_O_ASSISTENTE = `
+  UPDATE platform.conversations
+     SET assistente_escolhido_at = GREATEST(assistente_escolhido_at, $3)
+   WHERE tenant_id = $1 AND id = $2
+`;
+
+/**
  * Esta conversa é a do teste que o dono tem aberto (KAM-547)? Parâmetros: o tenant, a conversa e agora.
  *
  * A palavra do teste chegou a **esta** conversa depois de a tentativa abrir, e a janela ainda não fechou. A resposta

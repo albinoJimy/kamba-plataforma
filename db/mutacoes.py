@@ -13058,6 +13058,37 @@ MUTACOES = [
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-620
+    #
+    # `so o «Continuar» depois do aviso desta passagem a dispensa` (modos.bd.test.ts). A jornada 19 prende o conjunto.
+    ("passagem dispensada: quem escolheu o assistente volta a ser passado", MO_SQL,
+     "     AND NOT ${PASSAGEM_DISPENSADA}\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um toque anterior ao aviso conta", MO_SQL,
+     "              AND a.created_at < c.assistente_escolhido_at\n",
+     "              AND c.assistente_escolhido_at IS NOT NULL\n",
+     "tests_modos"),
+    ("passagem dispensada: o aviso de um pedido antigo conta", MO_SQL,
+     "              AND a.created_at >= h.opened_at\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um aviso que nao saiu conta", MO_SQL,
+     "              AND a.state NOT IN ('failed', 'suppressed_by_human')\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: vale tambem em pausada", MO_SQL,
+     "`(c.mode = 'bot' AND EXISTS (",
+     "`(c.mode IS NOT NULL AND EXISTS (",
+     "tests_modos"),
+    ("passagem dispensada: qualquer mensagem faz de aviso", MO_SQL,
+     "              AND starts_with(a.idempotency_key, 'hnd:degradado:' || h.conversation_id::text || ':')\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um toque atrasado apaga o mais novo", CHR_SQL,
+     "GREATEST(assistente_escolhido_at, $3)",
+     "$3",
+     "tests_modos"),
     # ------------------------------------------------------------- KAM-579
     #
     # `o pedido que a base nao deixou guardar` (handoff.bd.test.ts). A perda inteira prende-a a jornada 18.
