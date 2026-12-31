@@ -37,6 +37,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import subprocess
 import tempfile
@@ -199,7 +200,9 @@ class ChatwootFalso:
                      if m["conversa"] == numero and m.get("private") and pedido["numero"] in m["content"]]
         if pedido["resolver"]:
             self.resolver(*self.hnd, pedido["passagem"])
-        return {"conversa": numero is not None, "notas": len(notas),
+        lida = any("O cliente pediu para falar com uma pessoa." in n and not re.search("[=;_]", n)
+                   and re.search(rf"(?m)^Pedido {pedido['numero']}: .+\.$", n) for n in notas)
+        return {"conversa": numero is not None, "notas": len(notas), "lida": lida,
                 "prontas": sum("pronto para levantar" in n for n in notas)}
 
     def espelhou(self, wamid: str) -> bool:

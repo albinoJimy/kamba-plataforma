@@ -70,7 +70,8 @@ class No(base.No):
             return SimpleNamespace(returncode=0, stdout='{"conversas": 1}\n')
         if pedido["resolver"]:
             self.resolver(pedido["numero"])
-        return SimpleNamespace(returncode=0, stdout=json.dumps({"conversa": True, "notas": self.notas, "prontas": 1}))
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"conversa": True, "notas": self.notas, "prontas": 1,
+                                                                     "lida": self.defeito != "a nota da passagem em codigo"}))
 
     def resolver(self, numero: str) -> None:
         self.modo = "bot"
@@ -145,6 +146,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_no_passo_dele(self) -> None:
         for passo, defeito in (
+            ("a nota da passagem diz o motivo e o pedido", "a nota da passagem em codigo"),
             ("guardados e anotados", "nao guarda"),
             ("guardados e anotados", "sem nota"),
             ("por avisar no painel", "painel calado"),
