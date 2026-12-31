@@ -16877,6 +16877,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_usos",
     # KAM-362: a fotografia do produto, ao publicar.
     "test_catalogo",
+    # KAM-614: a que o dono poe no painel.
+    "test_fotografia_do_produto",
 )
 
 
