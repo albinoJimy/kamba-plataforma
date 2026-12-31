@@ -148,11 +148,19 @@ class ComLojaEEncomenda(ComConsumidorDePagamentos):
         return tenant, factories.contacto(self.cursor, tenant)
 
     def _emitir(self, tenant: str, encomenda: str, tipo: str, payload: dict) -> None:
+        if tipo == "payment.confirmed":
+            self._provar(tenant, encomenda)
         self.cursor.execute(
             "SELECT platform.evt_emitir(%s, 1::smallint, %s::uuid, 'order', %s, %s::jsonb, "
             "p_produtor => 'ensaio')",
             (tipo, tenant, encomenda, json.dumps({"order_id": encomenda, **payload})),
         )
+
+    def _provar(self, tenant: str, encomenda: str) -> None:
+        """O `pagamento_confirmado` que o PAY escreve antes do evento (KAM-044), uma vez so."""
+        self.cursor.execute("SELECT 1 FROM platform.payment_events WHERE order_id = %s AND tipo_evento = 'pagamento_confirmado'", (encomenda,))
+        if not self.cursor.fetchall():
+            factories.pagamento_confirmado(self.cursor, tenant, encomenda)
 
     # -------------------------------------------------------------- leituras
 
@@ -420,6 +428,7 @@ class TestOCircuitoDaPaga(ComLojaEEncomenda):
             "  libertada_at = now(), version = version + 1 WHERE order_id = %s RETURNING tenant_id, sku, qty) "
             "UPDATE platform.offer_terms o SET stock_reservada = o.stock_reservada - r.qty "
             "  FROM r WHERE o.tenant_id = r.tenant_id AND o.sku = r.sku", (encomenda,))
+        self._provar(tenant, encomenda)  # antes da tranca, porque a cobranca aponta para a encomenda
         outra = ligacao.ligar("admin")
         self.addCleanup(outra.close)
         outra.cursor().execute("SELECT 1 FROM platform.orders_mirror WHERE id = %s FOR UPDATE", (encomenda,))

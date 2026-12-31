@@ -145,7 +145,7 @@ class No:
             return [["confirma", ""]]
         if "q:pagar" in texto:
             self.pagar(e)
-            return []
+            return [["confirma", ""]]
         opcoes = [{"id": i, "titulo": i} for i in self.opcoes]
         return [["r", self.texto.encode().hex(), json.dumps(opcoes).encode().hex()]]
 

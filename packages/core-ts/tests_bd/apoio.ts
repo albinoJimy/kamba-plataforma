@@ -11,6 +11,7 @@
  */
 
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 import pg from "pg";
 
@@ -145,6 +146,13 @@ export async function criarTenant(admin: pg.Client, rotulo: string): Promise<str
     `Loja de ensaio ${rotulo} ${id.slice(0, 8)}`,
   ]);
   return id;
+}
+
+/** A prova do PAY de que a encomenda foi paga, sem a qual ela não passa a `paga` (KAM-044). A mesma semente do Python. */
+export async function pagamentoConfirmado(admin: pg.Client, tenant: string, encomenda: string): Promise<void> {
+  const ficheiro = await readFile(new URL("../../../db/tests/pagamento_confirmado.py", import.meta.url), "utf8");
+  const texto = ficheiro.split('"""')[1]!;
+  await admin.query(texto.replace("__TENANT__", tenant).replace("__ENCOMENDA__", encomenda).replace("__METODO__", "hmac"));
 }
 
 /**

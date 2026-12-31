@@ -231,6 +231,7 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         self._exigir_estado(tenant, encomenda, "aguarda_pagamento", PUBLICACAO)
         self._exigir_uma_cobranca(tenant, encomenda)
 
+        self._provar(tenant, encomenda)
         presa = self._prender_encomenda(encomenda)
         self._confirmar(tenant, encomenda)
         self._exigir_a_meio("com:pagamentos")
@@ -263,6 +264,7 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         self._exigir_estado(outra, a_cobrar, "aguarda_pagamento", REENTREGA)
         self._exigir_uma_cobranca(outra, a_cobrar)
 
+        self._provar(tenant, encomenda)
         presa = self._prender_encomenda(encomenda)
         self._confirmar(tenant, encomenda)
         self._exigir_a_meio("com:pagamentos")
@@ -275,6 +277,7 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         paga, contacto = self._loja_manual()
         a_pagar = self._criar_encomenda(paga, contacto)
         self._exigir_estado(paga, a_pagar, "aguarda_pagamento", PUBLICACAO)
+        self._provar(paga, a_pagar)
         nova, contacto = self._loja_manual()
 
         ledger = self._prender_ledger()
@@ -303,6 +306,7 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         paga, contacto = self._loja_manual()
         a_pagar = self._criar_encomenda(paga, contacto)
         self._exigir_estado(paga, a_pagar, "aguarda_pagamento", PUBLICACAO)
+        self._provar(paga, a_pagar)
         nova, contacto = self._loja_manual()
 
         ledger = self._prender_ledger()
