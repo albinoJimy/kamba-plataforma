@@ -492,6 +492,8 @@ class TestOConjuntoDeStaging(_ComCopia):
     def _tarifa_no_config(self) -> set[str]:
         self.assertEqual(llm_cli.escrever(self.raiz), 0)
         texto = (self.raiz / self.STAGING.config).read_text("utf-8")
+        # So o screening: o `kamba-chat` de staging e outro modelo, com outra tarifa (KAM-607).
+        texto = texto[texto.index("  - model_name: screening-nano\n"):]
         return set(re.findall(r"^      (\w*cost\w*: .*)$", texto, re.MULTILINE))
 
     def test_o_proxy_recebe_a_tarifa_do_modelo(self) -> None:
@@ -507,7 +509,7 @@ class TestOConjuntoDeStaging(_ComCopia):
 
     def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
         self._com_regiao("us")
-        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.2.0"', 'versao: "1.3.0"')
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.3.0"', 'versao: "1.4.0"')
         self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
 
     def test_um_modelo_sem_tarifa_e_recusado(self) -> None:
