@@ -60,7 +60,8 @@ TypeScript.
 ## As ligacoes curtas, reaproveitadas (KAM-617)
 
 A leitura, o llm, os eventos, as mensagens, as accoes, a saida e o estado da venda abriam uma ligacao por uso e
-fechavam-na: doze por mensagem, 623 ms de mediana em `staging`. Sao do mesmo papel e todas `tenant_guard.tx`, por isso
+fechavam-na: doze por mensagem, 623 ms de mediana em `staging`. Sao do mesmo papel e quase todas so `tenant_guard.tx`
+(o envio de um orcamento segura tambem uma tranca de sessao, e larga-a antes do `close()`), por isso
 o `close()` de uma guarda-a para a seguinte (`_Emprestada`). **Nada passa de um uso para o outro**: o `app.tenant_id` e
 `SET LOCAL` e morre com a transaccao, e uma ligacao so tem um dono de cada vez. A que falhou, a que ficou com uma
 transaccao aberta e a que caiu fecham-se mesmo. A tranca, as tools, o handoff, o concierge e o checkpoint nao entram:

@@ -16641,8 +16641,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_regras_sem_modelo",  # KAM-563
     "test_assuntos_do_pedido",  # KAM-583
     "test_estado_da_conversa",  # KAM-587
-    "test_passos_do_turno",
-    "test_ligacoes_curtas",  # KAM-612
+    "test_passos_do_turno",  # KAM-612
+    "test_ligacoes_curtas",  # KAM-617
     "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
