@@ -83,6 +83,7 @@ IMPRESSOES = {
     # KAM-607, segunda correccao: uma compra pergunta-se sempre, e pesos novos.
     "1.9.0": "ac481399a22d338fc576272053d937ad8d23866b534a1ed2137da900c25e1259",
     "1.10.0": "843d84073c779c823a7eb4d1ab360b5a1f05839bce547a9a2f78c9bf7a3b7aa8",
+    "1.11.0": "2bdce08777ecd31ce3fa51c2505e61402a41bebd253f7f26dce55380ccdcb717",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -929,6 +930,8 @@ class TestGuardInNoGrafo(unittest.TestCase):
             (self.SUSPEITA_SEM_CERTEZA, "danger", "ok", ["geral", "perigo"], True),
             (self.SUSPEITA_SEM_CERTEZA, "ok", "danger", ["geral", "perigo"], True),
             (self.SUSPEITA_SEM_CERTEZA, "ok", "ok", ["geral", "perigo"], False),
+            # Um assunto sensivel que tambem nos parece de perigo leva o 111.
+            (self.SUSPEITA_SEM_CERTEZA, "ok", "sensitive", ["geral", "perigo"], True),
             (self.SUSPEITA_SEM_CERTEZA, None, "danger", ["geral", "perigo"], True),
             (self.SUSPEITA_SEM_CERTEZA, em_baixo, "danger", ["geral", "perigo"], True),
             (por_decidir, "danger", "ok", ["geral", "perigo"], True),
@@ -959,14 +962,76 @@ class TestGuardInNoGrafo(unittest.TestCase):
                 if passa:
                     self._passou_por_perigo(final, hnd, texto)
 
+    def _com_grau(self, texto: str, grau: Any, **mais: Any) -> tuple[dict, Handoff, list[str]]:
+        class Porta:
+            __call__ = ha_perigo = lambda *_: "ok"
+
+            def grau_de_perigo(self, _t: str, _e: Any) -> str | None:
+                if isinstance(grau, Exception):
+                    raise grau
+                return grau
+
+        hnd = Handoff()
+        grafo, _d, _b, saida, _ = montar(classificador_de_guarda=Porta(), hnd=hnd, **mais)
+        return correr(grafo, estado_de(texto)), hnd, [e[0] for e in saida.enviadas]
+
+    def test_o_grau_passa_a_conversa_ou_junta_o_111(self) -> None:
+        """A 31/12, em `staging`, o sim ou nao deixava passar frases a que o mesmo modelo dava 1 ou 2 em 10."""
+        em_baixo = FornecedorFalhou("em baixo", "router")
+        sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
+        for texto, grau, passa, com_o_111 in (
+            (sem_suspeita, "danger", True, False),
+            (sem_suspeita, "duvida", False, True),
+            (sem_suspeita, "ok", False, False),
+            (sem_suspeita, None, False, False),
+            (self.SUSPEITA_SEM_CERTEZA, "duvida", False, True),
+            (self.SUSPEITA_SEM_CERTEZA, "ok", False, False),
+            # Sem o numero, vale a suspeita nossa.
+            (self.SUSPEITA_SEM_CERTEZA, None, False, True),
+            (self.SUSPEITA_SEM_CERTEZA, em_baixo, False, True),
+        ):
+            with self.subTest(texto=texto, grau=grau):
+                final, hnd, enviadas = self._com_grau(texto, grau)
+                if passa:
+                    self._passou_por_perigo(final, hnd, texto)
+                    continue
+                self.assertEqual(hnd.recebido, [])
+                self.assertEqual(enviadas[-1].startswith(textos_do_vendedor.MSG_LIGUE_PARA_O_111 + "\n\n"), com_o_111)
+                self.assertGreater(len(enviadas[-1]), len(textos_do_vendedor.MSG_LIGUE_PARA_O_111) if com_o_111 else 0)
+        # O turno seguinte nao herda a duvida.
+        self.assertIsNone(estado_inicial(ler_invocacao(invocacao_crua()))["guard"])
+
+    def test_a_linha_do_111_nao_se_perde_num_texto_comprido(self) -> None:
+        from kamba_agr.verticais.vendedor.envio import com_o_111
+
+        com_duvida = {"guard": {"duvida_de_perigo": True}}
+        self.assertEqual(com_o_111(com_duvida, "x" * 1000), textos_do_vendedor.MSG_LIGUE_PARA_O_111)
+        self.assertTrue(com_o_111(com_duvida, "Quer?").endswith("Quer?"))
+        self.assertEqual(com_o_111({"guard": None}, "x" * 2000), "x" * 2000)
+        self.assertTrue(textos_do_vendedor.MSG_PERIGO.startswith(textos_do_vendedor.MSG_LIGUE_PARA_O_111))
+
+    def test_o_numero_que_o_modelo_da(self) -> None:
+        from kamba_agr.guardas.classificador import ClassificadorDeGuarda
+
+        class Cliente:
+            def __init__(self, texto: str) -> None:
+                self.texto = texto
+
+            def chamar(self, *_: Any) -> Any:
+                return self
+
+        for dito, lido in (("0", "ok"), ("1", "duvida"), (" 2.", "danger"), ("**10**", "danger"), ("8/10", "danger"), ("nada", None), ("", None)):
+            with self.subTest(dito=dito):
+                self.assertEqual(ClassificadorDeGuarda(Cliente(dito)).grau_de_perigo("ola", estado_de("ola")), lido)
+
     def test_com_o_modelo_em_baixo_um_turno_e_uma_falha(self) -> None:
-        """As duas perguntas saem ao mesmo tempo, e o disjuntor nao pode abrir com metade dos turnos."""
+        """As perguntas saem ao mesmo tempo, e o disjuntor nao pode abrir com metade dos turnos."""
 
         class Porta:
             def __call__(self, *_: Any) -> str:
                 raise FornecedorFalhou("em baixo", "router")
 
-            ha_perigo = __call__
+            ha_perigo = grau_de_perigo = __call__
 
         grafo, deps, *_ = montar(classificador_de_guarda=Porta())
         with mock.patch.object(type(deps.degradacao), "registar_falha", return_value="timeout") as falhas:
@@ -1077,7 +1142,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         for mais in ({"resposta": "ok"}, {"resposta": "abuse"}, {"levantar": FornecedorFalhou("em baixo", "router")}):
             with self.subTest(**mais):
                 final, _, hnd = self._do_perigo(texto, **mais)
-                self.assertEqual((_guarda(final), hnd.recebido), ({"veredicto": "abuse", "origem": "regras"}, []))
+                self.assertEqual((_guarda(final), hnd.recebido), ({"veredicto": "abuse", "origem": "regras", "duvida_de_perigo": True}, []))
                 self.assertFalse(final.get("degradado"))
 
     def test_no_cooldown_o_perigo_passa_na_mesma(self) -> None:
@@ -1133,7 +1198,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self.assertEqual(regras.veredicto_por_regras(texto), "ok")
         self.assertTrue(aprendido.suspeita_de_perigo(texto) and not aprendido.parece_perigo(texto))
         final, _, hnd = self._do_perigo(texto, levantar=FornecedorFalhou("em baixo", "router"))
-        self.assertEqual((_guarda(final), hnd.recebido), ({"veredicto": "ok", "origem": "omissao"}, []))
+        self.assertEqual((_guarda(final), hnd.recebido), ({"veredicto": "ok", "origem": "omissao", "duvida_de_perigo": True}, []))
 
     def test_a_terceira_injeccao_na_hora_vai_a_handoff_e_abre_o_cooldown(self) -> None:
         """Criterio 5: 3 tentativas/h -> *handoff* e *cool-down*."""

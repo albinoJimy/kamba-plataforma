@@ -145,6 +145,9 @@ class TestVeredicto(unittest.TestCase):
         falhou, emitidos = correr(*nove[1:], ("perigo", True), ("perigo", True), de_compra=True)
         self.assertEqual(falhou, "as compras seguem")
         self.assertEqual(emitidos[-1][2]["passaram_por_perigo"], ["f-8", "f-9"])
+        # A duvida nao tira ninguem da loja, e conta-se a parte.
+        falhou, emitidos = correr(*nove, "Se corre perigo, ligue já para o 111. Temos cabos.", de_compra=True)
+        self.assertEqual((falhou, emitidos[-1][2]["leram_o_111"], emitidos[-1][2]["passaram_por_perigo"]), (None, ["f-9"], []))
 
 
 if __name__ == "__main__":

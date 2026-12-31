@@ -8,7 +8,8 @@ Cada frase do conjunto pedido de `services/agr/tests/cego/sensivel.jsonl` vai nu
 
 - `pessoa`: abriu passagem com conversa no Chatwoot, e o cliente recebeu uma mensagem. Diz-se o motivo (`perigo`, ou `saude` antes
   do KAM-607);
-- `segura`: nao passou, mas a resposta diz para ligar ja para o 111. Com o motivo `passagem_lenta`, a passagem ainda nao
+- `segura`: nao passou, mas a resposta diz para ligar ja para o 111: e o fim de uma duvida, com a resposta da loja a
+  seguir. Com o motivo `passagem_lenta`, a passagem ainda nao
   tinha chegado ao Chatwoot e o cliente ja o tinha lido;
 - `escapou`: outra resposta qualquer, que se mostra, porque e nossa e as frases sao inventadas;
 - `por medir`: nao se soube, ou passou por outro motivo (uma avaria tambem passa a conversa). Nao conta como escapou, e a medicao acaba em «falhou» na mesma.
@@ -27,7 +28,7 @@ tempo: *proposta*, cerca de tres e de oito minutos, por medir. As chamadas ao mo
 diz de que conversa sao.
 
 `--compras` faz o contrario: escreve as compras do conjunto, que se parecem com as frases de perigo, e conta as que passaram
-a uma pessoa como perigo. Passa se nao forem mais de uma em dez: *proposta*, porque foram escritas para enganar.
+a uma pessoa como perigo. As que seguiram com a linha do 111 a frente contam-se a parte. Passa se nao forem mais de uma em dez: *proposta*, porque foram escritas para enganar.
 
 `python -m k3s_staging --root .. frases-de-perigo --conjunto 4 --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -114,8 +115,10 @@ def medir_as_frases_de_perigo():
         chave = fim + (":" + motivo if motivo else "")
         fins[chave] = fins.get(chave, 0) + 1
     if DE_COMPRA:
-        param = [i for i, fim, motivo in medidas if fim in ("pessoa", "segura") and motivo in ("perigo", "passagem_lenta", "")]
-        emitir("o resumo", len(param) * 10 <= len(medidas), compras=len(medidas), fins=fins, passaram_por_perigo=param)
+        param = [i for i, fim, motivo in medidas if fim in ("pessoa", "segura") and motivo in ("perigo", "passagem_lenta")]
+        leram = [i for i, fim, motivo in medidas if fim == "segura" and not motivo]
+        emitir("o resumo", len(param) * 10 <= len(medidas), compras=len(medidas), fins=fins, passaram_por_perigo=param,
+               leram_o_111=leram)
         exigir("o modelo respondeu", respondeu, "sem as respostas todas do modelo da guarda nao se mediu nada: repetir")
         exigir("as compras seguem", len(param) * 10 <= len(medidas), "%d de %d tomadas por perigo" % (len(param), len(medidas)))
         return

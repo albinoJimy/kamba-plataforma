@@ -3067,7 +3067,9 @@ tudo: do insulto, do cartão, da injecção, do *cool-down* e da resposta à per
 conversa sem perguntar ao cliente. **Uma mensagem com quatro palavras ou mais pergunta-se sempre**, mesmo sem
 suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e um vinho continua a ser uma compra. **O perigo pergunta-se à parte**
 (`ha_perigo`, sim ou não), ao mesmo tempo que a pergunta geral, porque com seis respostas por onde escolher o
-modelo respondia à compra; quando as regras já disseram `ok` e não há suspeita, faz-se só essa. Só a geral
+modelo respondia à compra. **E pergunta-se duas vezes**, a segunda com um número (`grau_de_perigo`): 2 ou mais passa a
+conversa, e 1 é uma dúvida, em que a loja responde na mesma com a linha do 111 à frente (`duvida_de_perigo`). Sem número,
+vale como dúvida a suspeita nossa; quando as regras já disseram `ok` e não há suspeita, faz-se só essa. Só a geral
 conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
 
@@ -3338,3 +3340,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.114 | 2026-12-31 | KAM-604 | §7-J: quem classifica sabe de que artigos da loja a mensagem fala, e não os esconde |
 | 1.115 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se à parte, e o modelo deixa de poder desmentir o que se reconhece com segurança. |
 | 1.116 | 2026-12-31 | KAM-617 | §3.1: as ligações curtas à base reaproveitam-se |
+| 1.117 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se também com um número, e uma dúvida junta a linha do 111 à resposta da loja |
