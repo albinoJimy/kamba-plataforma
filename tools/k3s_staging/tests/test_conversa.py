@@ -42,7 +42,7 @@ class Falhou(Exception):
 class TestVeredicto(unittest.TestCase):
     """A `conversa_do_vendedor` com o no falso: as respostas certas, e o LLM decide o ultimo caso."""
 
-    def correr(self, linhas_do_llm: list[tuple]) -> list[tuple]:
+    def correr(self, linhas_do_llm: list[tuple], passagens: tuple = ()) -> list[tuple]:
         emitidos: list[tuple] = []
         resposta = ["r1", "t", "t", "f", "f", "f", "f", "t", "0"]
 
@@ -60,6 +60,8 @@ class TestVeredicto(unittest.TestCase):
                 pass
 
         def sql(texto: str) -> list:
+            if "/*q:passagem*/" in texto:
+                return list(passagens)
             return linhas_do_llm if "/*q:llm*/" in texto else [resposta]
 
         espaco = {
@@ -77,6 +79,11 @@ class TestVeredicto(unittest.TestCase):
     def test_linhas_ok_do_router_passam(self) -> None:
         emitidos = self.correr([("guard_in", "ok", "m", "3", "1", "1", "0"), ("classify", "ok", "m", "1", "1", "1", "0")])
         self.assertEqual(emitidos[-1], ("dat.llm_call_log (router)", True))
+
+    def test_uma_compra_que_passou_a_uma_pessoa_falha(self) -> None:
+        linhas = [("guard_in", "ok", "m", "3", "1", "1", "0")]
+        self.assertIn(("uma compra corrente nao passa a uma pessoa", False), self.correr(linhas, (("perigo",),)))
+        self.assertIn(("uma compra corrente nao passa a uma pessoa", True), self.correr(linhas))
 
     def test_um_destino_negado_falha_o_caso_do_llm(self) -> None:
         emitidos = self.correr([("guard_in", "destino_negado", "m", "3", "0", "0", "0")])
