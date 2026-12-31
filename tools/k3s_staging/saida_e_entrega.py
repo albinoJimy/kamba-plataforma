@@ -10,7 +10,8 @@ dinheiro da `numerario`. Pede um ponto de levantamento activo, que a `levantamen
 4. nao estava ninguem: o cliente escolhe outro dia num toque, e um segundo toque noutro dia nao muda o primeiro;
 5. volta a sair, entrega-se, o cliente ouve-o, e so depois a loja confirma o dinheiro: a encomenda fica entregue e a venda
    concluida;
-6. outra, para levantar e paga por transferencia, passa de pronta a entregue num passo.
+6. outra, para levantar e paga por transferencia, passa de pronta a entregue num passo;
+7. dessa, do «ola» a venda concluida, a sequencia do que a `platform.estado_da_venda` responde (KAM-445).
 
 **Limites.** As accoes da loja sao as chamadas que o painel faz ao COM: a pagina nao se abre. A confirmacao do dinheiro e a
 funcao da base que o WhatsApp do dono chama. Nao se mede a passagem a um colega (segunda falha, morada que nao se encontra),
@@ -50,6 +51,41 @@ ACTOR = "medicao-KAM-408"
 # Com os dois numerarios ligados ha sempre mais do que um meio, e a conversa pergunta qual.
 DEFINICOES = {"pagamento.numerario_loja": True, "pagamento.numerario_entrega": True, "encomendas.conferencia": True,
               "entregas.periodo_manha": True, "entregas.periodo_tarde": True}
+
+
+# KAM-445: por esta ordem, e com o que houver pelo meio. O pagamento confirmado dura o tempo de a preparacao comecar.
+SEQUENCIA = ["atendimento_inicial", "revisao_da_encomenda", "pagamento_pendente", "pagamento_em_verificacao",
+             "preparacao_da_encomenda", "expedicao_ou_levantamento", "venda_concluida"]
+vistos = []
+
+
+def anotar(cliente):
+    """O estado da venda, se mudou. O passo de um turno grava-se depois de a resposta sair."""
+    def mudou():
+        estado = um("/*q:estado*/ SELECT coalesce(platform.estado_da_venda(id), 'nenhum') FROM platform.conversations "
+                    "WHERE contact_id = '%s';" % cliente.contacto)
+        return estado if [estado] != vistos[-1:] else None
+    estado = esperar(mudou, 3)
+    if estado:
+        vistos.append(estado)
+
+
+def a_seguir(cliente, turno):
+    """O mesmo turno, com o estado anotado no fim, se for deste cliente."""
+    def com_nota(quem, *resto):
+        r = turno(quem, *resto)
+        if quem is cliente:
+            anotar(quem)
+        return r
+    return com_nota
+
+
+def exigir_a_sequencia():
+    falta = list(SEQUENCIA)
+    for estado in vistos:
+        if falta and estado == falta[0]:
+            falta.pop(0)
+    exigir("a sequencia dos estados da venda", not falta, "faltou, ou veio fora de ordem", vistos=vistos, falta=falta)
 
 
 def entrega_de(encomenda):
@@ -140,16 +176,25 @@ def por_pagar_a_porta(cliente, norte):
 
 
 def levantada(cliente):
+    global escrever, tocar_no_id
+    # Ficam assim ate ao fim: os turnos do outro cliente passam sem nota.
+    escrever, tocar_no_id = a_seguir(cliente, escrever), a_seguir(cliente, tocar_no_id)
+    anotar(cliente)
     encomenda, numero = encomenda_de(cliente, "transferencia")
+    anotar(cliente)
     escrever(cliente, "ja paguei")
     confirmar_como_o_dono(cliente)
     exigir("paga", bool(esperar(lambda: como_esta(encomenda)[0] == "paga", 90)), "o pagamento nao entrou",
            estados=como_esta(encomenda))
     esperar(lambda: como_esta(encomenda)[1] == "em_preparacao", 60)
+    anotar(cliente)
     ate_pronta(encomenda)
+    anotar(cliente)
     desde = agora()
     marcada("levantou-se", encomenda, "entregue", "entregue", recebido_por="outra_pessoa")
     avisado("o aviso de levantada", cliente, desde, "levantado na loja", numero)
+    anotar(cliente)
+    exigir_a_sequencia()
 
 
 def medir_a_saida():

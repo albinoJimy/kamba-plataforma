@@ -94,6 +94,7 @@ from .verticais.vendedor.classificador import ClassificadorDeEscolha, Classifica
 from .verticais.vendedor.entrega import separar_a_morada
 from .verticais.vendedor.estado_da_venda import passo_do_turno
 from .verticais.vendedor.identificacao import separar
+from .verticais.vendedor.menu import so_saudou
 from .grafos import (
     PoliticaDoTurno,
     PortaDeGrafos,
@@ -1743,6 +1744,11 @@ def main() -> int:
             ligar_para_o_estado_da_venda,
             passo_do_turno,
             aviso=lambda motivo: log.warn(outcome="estado_da_venda", error_code=motivo),
+            # KAM-445: onde estava quem voltou a saudar. So com a retoma ligada.
+            voltou=so_saudou if portas_do_grafo.get("menu_de_entrada") else (lambda _fim: False),
+            retomou=lambda tenant_id, estado: log.info(
+                tenant_id=tenant_id, outcome="retoma", error_code=estado
+            ),
         ).ao_acabar
         if os.environ.get(VARIAVEL_DO_ESTADO_DA_VENDA, "") == "ligada"
         else None,
