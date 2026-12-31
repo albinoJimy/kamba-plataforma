@@ -166,6 +166,9 @@ class TestInscricaoNaBase(ComBase):
                 # ela propria a variavel nos dois sentidos, e so sai o que a `v_lojas_por_nascer` mostra:
                 # `tests_pagamentos`, `test_as_outras_leituras_nao_passam_a_ver_registos`.
                 ("breakglass_ler",),
+                # KAM-616: so diz sim ou nao sobre a loja do contexto, tambem com a variavel ligada: `tests_pagamentos`,
+                # `test_uma_loja_nao_confirma_a_de_outra`.
+                ("dono_no_numero_da_loja",),
                 # KAM-556: so pergunta se a loja do contexto esta aberta, e so o portao do acesso de excepcao a executa.
                 ("dono_recuperacao_abrir",),
                 ("registo_caso_por_chave",),

@@ -469,6 +469,8 @@ class TestPorSms(ComSinais):
     def test_uma_loja_nao_confirma_a_de_outra(self) -> None:
         pedido = self.mandar()
         outra = self.cursor_papel("identity", self.criar_tenant())
+        # Com as variaveis das buscas ligadas a mao, a politica do dono da base abre os casos todos: o filtro e o da funcao.
+        outra.execute("SELECT set_config('app.registo_busca', 'on', true), set_config('app.guia_busca', 'on', true)")
         for sql, espera in (("SELECT platform.dono_no_numero_da_loja()", False),
                             (f"SELECT platform.conta_bancaria_sms_guardar('{pedido}', '{self.OUTRO}')", False),
                             (f"SELECT platform.conta_bancaria_confirmar_por_sms('{pedido}', '{self.CERTO}')", "invalido"),
