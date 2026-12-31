@@ -57,7 +57,7 @@ def correr(maneira: str, respostas: dict) -> tuple[dict, Cliente]:
     ambito = {"corpo": corpo, "dizer": lambda **k: ditos.append(k), "sys": sys, "json": json}
     modulos = {"kamba_agr": pacote, "kamba_agr.__main__": agr, "kamba_agr.guardas": guardas}
     with mock.patch.dict(sys.modules, modulos), mock.patch("time.sleep"), contextlib.suppress(SystemExit):
-        exec(compile(perguntas_do_perigo.PERGUNTAR, "perguntar", "exec"), ambito)
+        exec(compile(perguntas_do_perigo.PERGUNTAR, "<perguntar>", "exec"), ambito)
     return ditos[0], cliente
 
 
@@ -89,7 +89,7 @@ def medir(ditos: list, frases: list) -> tuple[str | None, list]:
         "FRASES": frases, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),
     }
-    exec(compile(perguntas_do_perigo.MEDICAO, "medicao", "exec"), ambito)
+    exec(compile(perguntas_do_perigo.MEDICAO, "<medicao>", "exec"), ambito)
     try:
         ambito["perguntar_pelo_perigo"]()
     except Falhou as erro:
