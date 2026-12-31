@@ -50,6 +50,7 @@ class No:
         #: O litellm: `sobreposto` (novo dos 100 aos 250 s, antigo ate aos 270), `parado` (sem nenhum nesse tempo) ou `quieto`.
         self.proxy = proxy
         self.chamadas: list[tuple[float, str]] = []
+        self.sem_gasto = False
         self.passagens = 0
         self.emitidos: dict[str, dict] = {}
 
@@ -71,7 +72,7 @@ class No:
 
     def kubectl(self, *args, **_):
         if "psql" in args:
-            return mock.Mock(returncode=0, stdout=str(len(self.chamadas) * 0.00005))
+            return mock.Mock(returncode=0, stdout="" if self.sem_gasto else str(len(self.chamadas) * 0.00005))
         if args[3] == "pods":
             return mock.Mock(returncode=0, stdout=json.dumps({"items": self.pods()}))
         nome, caminho = args[4], args[-1]
@@ -202,6 +203,12 @@ class TestMedicao(unittest.TestCase):
         self.assertEqual(final["gasto"]["proxy_usd"], final["gasto"]["registo_usd"])
         self.assertGreater(final["gasto"]["proxy_usd"], 0)
 
+    def test_um_gasto_que_nao_se_le_nao_rebenta_a_medicao(self) -> None:
+        no = No(parado=0)
+        no.sem_gasto = True
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertIsNone(no.emitidos["o proxy do modelo"]["gasto"])
+
     def test_o_proxy_que_para_reprova_a_medicao(self) -> None:
         no = No(parado=0, proxy="parado")
         self.assertFalse(no.correr())
@@ -217,8 +224,10 @@ class TestMedicao(unittest.TestCase):
         espaco: dict = {}
         exec(instalacao.FUNCOES, espaco)  # noqa: S102
         for argumentos, esperado in (
-            ((True, True, {"ok": 3}, 0), True), ((True, True, {"ok": 2}, 0), None), ((True, False, {"ok": 9}, 0), None),
-            ((True, True, {"ok": 9, "timeout": 1}, 0), False), ((True, True, {"ok": 9}, 1), False), ((False, True, {}, 0), None),
+            ((True, True, {"ok": 3}, 0, True), True), ((True, True, {"ok": 2}, 0, True), None),
+            ((True, False, {"ok": 9}, 0, True), None), ((True, True, {"ok": 9, "timeout": 1}, 0, True), False),
+            ((True, True, {"ok": 9}, 2, True), None), ((True, True, {"ok": 9}, 1, False), False),
+            ((True, True, {"ok": 9, "budget_exhausted": 1}, 0, True), None), ((False, True, {}, 0, True), None),
         ):
             with self.subTest(argumentos=argumentos):
                 self.assertIs(espaco["veredicto_do_proxy"](*argumentos)[0], esperado)

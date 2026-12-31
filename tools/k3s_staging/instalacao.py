@@ -11,9 +11,11 @@ entregue e sem resposta, ou se o `com` parou. E **inconclusiva** se o `com` e o 
 tempo, ou se a loja nao vendia antes e depois da troca.
 
 **O proxy do modelo (KAM-567).** Um quinto cliente escreve de 15 em 15 s uma frase que so o modelo percebe. Se o `litellm` se
-trocar, contam-se as chamadas entre o Pod novo nascer e ficar ele so, pronto: uma que falhe, ou uma frase sem resposta,
-reprova. O gasto do proxy compara-se com o nosso registo, e so se diz. Sem troca, ou com menos de tres chamadas nesse
-tempo, nao prova nada e di-lo.
+trocar, contam-se as chamadas entre o Pod novo nascer e ficar ele so, pronto: uma que falhe, ou a ultima
+frase sem resposta, reprova. Sem troca, com menos de tres chamadas nesse tempo, ou com menos respostas do que frases (o AGR
+junta num turno as que lhe chegam juntas), nao prova nada: `provado` fica nulo, e o codigo de saida nao o diz. O gasto do
+proxy compara-se com o nosso registo, em todas as lojas, e so se diz: o proxy escreve de 10 a 15 s, e uma diferenca
+pequena pode vir dai.
 
 **Limites.** Um pedido que o GWY nao aceitou, por ele proprio estar a ser trocado, conta-se a parte: na vida real a Meta
 volta a manda-lo, e aqui nao. Os servicos olham-se de 15 em 15 s: o tempo de paragem tem esse erro, e uma paragem mais
@@ -62,13 +64,18 @@ def veredicto(desfechos, passagens, completa, com_parou):
     return True, "o com nao parou e ninguem foi entregue a uma pessoa"
 
 
-def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta):
+def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta, ultima_respondida):
     """`(passou, porque)` da troca do litellm; `None` se nao prova nada. `chamadas`: `{resultado: quantas}`."""
     if not trocou:
         return None, "o litellm nao se trocou"
-    maus = sum(n for nome, n in chamadas.items() if nome not in ("ok", "ok_fallback"))
-    if maus or sem_resposta:
-        return False, "chamadas falhadas: %d; frases sem resposta: %d" % (maus, sem_resposta)
+    maus = sorted(nome for nome in chamadas if nome not in ("ok", "ok_fallback"))
+    # O tecto gasto e o destino recusado nao sao paragens do proxy.
+    if set(maus) - {"budget_exhausted", "destino_negado"}:
+        return False, "chamadas falhadas durante a troca: " + ", ".join(maus)
+    if not ultima_respondida:
+        return False, "a ultima frase ficou sem resposta"
+    if maus or sem_resposta > 0:
+        return None, "inconclusivo: frases juntas ou por responder (%d), %s" % (sem_resposta, ", ".join(maus) or "sem chamadas falhadas")
     if not acabou or sum(chamadas.values()) < 3:
         return None, "inconclusivo: a troca nao acabou, ou houve menos de tres chamadas"
     return True, "nenhuma chamada falhou enquanto o litellm se trocava"
@@ -106,7 +113,7 @@ def tentar(accao):
     """A base e o GWY tambem podem estar a ser trocados: `None`, e a volta seguinte tenta outra vez."""
     try:
         return accao()
-    except (Falhou, subprocess.TimeoutExpired):
+    except (Falhou, subprocess.TimeoutExpired, ValueError):
         return None
 
 
@@ -150,7 +157,7 @@ def pods_do_proxy():
 def gastos():
     """`(o que o proxy contou, o que o AGR registou)` desde sempre, em USD; as diferencas e que contam."""
     feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/postgres", "--", "psql", "-U", ESPEC["admin"], "-d",
-                    "ESPEC_BASE_DO_PROXY", "-qAt", entrada='SELECT coalesce(sum(spend), 0) FROM "LiteLLM_VerificationToken";', tempo=60)
+                    "ESPEC_BASE_DO_PROXY", "-v", "ON_ERROR_STOP=1", "-qAt", entrada='SELECT coalesce(sum(spend), 0) FROM "LiteLLM_VerificationToken";', tempo=60)
     nosso = um("/*q:custo*/ SELECT coalesce(sum(custo_usd), 0) FROM dat.llm_call_log;")
     return (float(feito.stdout), float(nosso)) if feito.returncode == 0 else None
 
@@ -164,17 +171,20 @@ def medir_o_proxy(cliente, frases, proxy, antes):
         fim = so_o_novo or um("/*q:relogio*/ SELECT clock_timestamp();")
         chamadas = {l[0]: int(l[1]) for l in sql(
             "/*q:proxy*/ SELECT resultado, count(*) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts >= '%s' "
-            "AND ts <= '%s' GROUP BY 1;" % (TENANT, novos[0][0], fim))}
+            "AND ts <= '%s'::timestamptz + interval '30 seconds' GROUP BY 1;" % (TENANT, novos[0][0], fim))}
         # Contam-se, e nao se casam uma a uma: com o no carregado, a resposta pode vir depois da frase seguinte.
         lista = ", ".join("('%s'::timestamptz)" % f for f in frases) or "(NULL::timestamptz)"
-        sem_resposta = max(0, int(um(
+        sem_resposta = int(um(
             "/*q:frases*/ SELECT (SELECT count(*) FROM (VALUES %s) f(hora) WHERE hora >= '%s') - (SELECT count(*) "
             "FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at >= '%s');"
-            % (lista, novos[0][0], cliente.contacto, novos[0][0]))))
-    passou, porque = veredicto_do_proxy(bool(novos), so_o_novo is not None, chamadas, sem_resposta)
+            % (lista, novos[0][0], cliente.contacto, novos[0][0])))
+    ultima = not frases or resposta(cliente, frases[-1]) is not None
+    passou, porque = veredicto_do_proxy(bool(novos), so_o_novo is not None, chamadas, sem_resposta, ultima)
     depois = tentar(gastos)
     gasto = {"proxy_usd": round(depois[0] - antes[0], 7), "registo_usd": round(depois[1] - antes[1], 7)} if antes and depois else None
-    emitir("o proxy do modelo", passou is not False, provado=passou, porque=porque, chamadas_na_troca=chamadas, gasto=gasto,
+    if gasto and min(gasto.values()) < 0:  # o ciclo do tecto recomecou a meio
+        gasto = None
+    emitir("o proxy do modelo", passou is not False, provado=passou, porque=porque, chamadas_na_troca=chamadas, frases_a_mais=sem_resposta, gasto=gasto,
            pods={nome: {"criado": v[0], "pronto": v[1], "a_parar": v[2]} for nome, v in historia.items()}, so_o_novo=so_o_novo)
     return passou
 
@@ -186,9 +196,9 @@ def medir_a_instalacao():
     pessoas = [Cliente() for _ in range(4)]
     for cliente in pessoas:
         cliente.consentir("ola")
-    do_modelo, frases = Cliente(), []
+    do_modelo, frases, frases_recusadas = Cliente(), [], 0
     do_modelo.consentir("ola")
-    historia = pods_do_proxy() or {}
+    historia = tentar(pods_do_proxy) or {}
     if not historia:
         raise Falhou("os Pods do litellm nao se leram")
     velhos, so_o_novo, antes_do_gasto = set(historia), None, tentar(gastos)
@@ -226,7 +236,7 @@ def medir_a_instalacao():
             do_modelo.escrever(DO_MODELO[volta % len(DO_MODELO)])
             frases.append(do_modelo.escritas[-1])
         except (Falhou, subprocess.TimeoutExpired):
-            recusados += 1
+            frases_recusadas += 1
         time.sleep(max(0, CADENCIA_S - (time.monotonic() - comeco)))
     for nome, desde_quando in parado.items():
         paragens[nome].append(round(time.monotonic() - desde_quando))
@@ -243,7 +253,7 @@ def medir_a_instalacao():
     passagens = int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
                        "ON c.id = h.conversation_id WHERE c.contact_id IN (%s);" % contactos) or 0)
     passou, porque = veredicto(desfechos, passagens, acabou is not None, bool(paragens["com"]))
-    emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados,
+    emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados, frases_nao_aceites=frases_recusadas,
            parados_s=paragens, instalacao_completa=acabou is not None,
            desfechos={d: desfechos.count(d) for d in sorted(set(desfechos))})
     do_proxy = medir_o_proxy(do_modelo, frases, (velhos, historia, so_o_novo), antes_do_gasto)
