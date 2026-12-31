@@ -234,12 +234,13 @@ class TestJobs(unittest.TestCase):
         self.assertGreater(len(cron()), 3)
         self.assertEqual(horas(OBJECTOS), horas(lint.ler(RAIZ)))
 
-    def test_so_a_purga_os_lembretes_os_indicadores_os_pagamentos_e_a_releitura_ficam_parados(self):
+    def test_so_os_que_esperam_pela_ordem_do_fundador_ficam_parados(self):
         """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438), outra serve uma pagina desligada
-        (KAM-412), e as duas dos pagamentos (KAM-533) esperam pela medicao: ligar e decisao do fundador."""
+        (KAM-412), e as duas dos pagamentos (KAM-533) e a das encomendas (KAM-044) esperam pela medicao: ligar e decisao do
+        fundador."""
         parados = lambda objectos: {n for n, o in cron(objectos).items() if o["spec"].get("suspend")}
         releitura = lambda onde: {"reanalise-do-screening"} if onde in RELEITURA_PARADA_EM else set()
-        self.assertEqual(parados(OBJECTOS), {"leitura-da-auditoria", "retencao-e-purga", "lembretes", "indicadores",
+        self.assertEqual(parados(OBJECTOS), {"leitura-da-auditoria", "retencao-e-purga", "lembretes", "indicadores", "reconciliacao-de-encomendas",
                                             "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"} | releitura("prod"))
         # KAM-601: a leitura da auditoria e um molde, e nao corre em lado nenhum.
         self.assertEqual(parados(lint.ler(RAIZ)), {"leitura-da-auditoria"} | releitura("staging"))
