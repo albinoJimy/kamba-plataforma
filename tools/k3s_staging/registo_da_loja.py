@@ -1,4 +1,4 @@
-"""O registo de uma loja nova em `staging` (KAM-531, KAM-538 e KAM-595): os documentos, a decisao e o que o dono fica a saber.
+"""O registo de uma loja nova em `staging` (KAM-531, KAM-538, KAM-595, KAM-615 e KAM-616): os documentos, a decisao e o que o dono fica a saber.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. Quatro registos ficticios, pela pagina
 verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
@@ -10,14 +10,16 @@ verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
 
 Se a loja do **certo** nascer sozinha, o que pede o atendimento configurado (KAM-448), le-se tambem por onde ela recebe: a conta
 vazia que o lote lhe da, a faixa do painel que diz que a loja nao recebe, e a faixa a sair quando o dono liga o dinheiro.
-A conta bancaria escreve-se so com a loja aberta, e por isso nao se mede aqui.
+Le-se tambem a faixa que diz que falta o ponto de levantamento, e o dono, com o numero da loja, escreve a conta bancaria e
+confirma-a com o codigo do SMS. **A loja nao abre a serio:** para isso e preciso um numero na Meta. Durante essa parte a fase
+`activo` e o guia do numero escrevem-se a mao, e voltam atras logo a seguir.
 
 **Nao sai SMS pago nenhum.** Os telefones sao inventados e estao fora da lista autorizada, e a medicao pára se nao estiverem:
 o que se mede e o aviso escrito e aceite pelo fornecedor falso, nunca a chegada. O codigo tira-se do resumo guardado, dentro
 do Pod.
 
 **O que se escreve a mao, e a saida di-lo com `fase_escrita_a_mao`:** `aguarda_es` (se a loja nao nascer sozinha),
-`abandonado` e `cancelado`. Prova-se o que o dono le e recebe nessas fases, e nao como se la chega.
+`activo`, `abandonado` e `cancelado`. Prova-se o que o dono le e recebe nessas fases, e nao como se la chega.
 
 **`--com-pessoa`** espera pelas decisoes na consola (`docs/runbooks/registo-por-decidir.md`): cinco comandos, de duas pessoas
 com chave de `documentos`. Sem ele ficam por medir a decisao, o `pedir_info` e o `recurso_decidido`, e a saida di-lo.
@@ -97,6 +99,13 @@ if (p.faixa === true) {
   const faixa = /<p class="aviso" data-receber="sem_meio">(.*?)<\/p>/s.exec(saida.texto ?? '');
   saida.faixa = faixa !== null;
   saida.dinheiro = faixa !== null && faixa[1].includes('href="/painel/definicoes"');
+}
+// So o que se conta: a faixa do ponto, e o pedido de codigo que a pagina da conta mostra.
+if (p.marcas === true) {
+  const texto = saida.texto ?? '';
+  saida.semPonto = texto.includes('data-vender="sem_ponto"');
+  saida.porSms = texto.includes('data-codigo="sms"');
+  saida.pedido = /name="pedido" value="([0-9a-f-]{36})"/.exec(texto)?.[1] ?? null;
 }
 delete saida.texto;
 process.stdout.write('\n' + JSON.stringify(saida) + '\n');
@@ -285,12 +294,56 @@ def por_onde_recebe(dono):
     exigir("o dono liga o dinheiro na loja", r["estado"] == 200, "o painel recusou", estado=r["estado"])
     for pagina in PAGINAS_COM_A_FAIXA:
         exigir("com o dinheiro ligado, sem faixa em " + pagina, dono.faixa(painel, pagina) == (False, False), "a faixa ficou")
+        r = dono.no_web(op="pedir", metodo="GET", caminho=pagina, cookie=painel, marcas=True)
+        exigir("falta o ponto de levantamento, em " + pagina, r["semPonto"], "a pagina nao o diz")  # KAM-615
+    try:
+        conta_por_sms(dono, painel)
+    finally:
+        sql("/*q:sem_o_guia*/ DELETE FROM platform.onboarding_guia WHERE onboarding_id = '%s';" % dono.id)
+        dono.por_a_fase("aguarda_es")
+
+
+def conta_por_sms(dono, painel):
+    """KAM-616: com o numero da loja, o dono escreve a conta e confirma-a com o codigo do SMS. O certo muda-a, o errado nao."""
+    def pagina():
+        r = dono.no_web(op="pedir", metodo="GET", caminho="/painel/conta-bancaria", cookie=painel, marcas=True)
+        if r["estado"] != 200:
+            raise Falhou("a pagina da conta respondeu %s" % r["estado"])
+        return r
+
+    def escrever(caminho, **corpo):
+        return dono.no_web(op="pedir", metodo="POST", caminho="/painel/conta-bancaria" + caminho, cookie=painel, corpo=corpo)
+
+    # A loja aberta e o numero conferido com a Meta, so durante esta parte.
+    dono.por_a_fase("activo")
+    sql("/*q:numero_conferido*/ INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, numero_confirmado) "
+        "SELECT id, tenant_id, 'pronto', true FROM platform.onboarding_case WHERE id = '%s';" % dono.id)
+    # Tres codigos por hora para cada telefone, e este ja os gastou. So os deste dono, que e inventado.
+    sql("/*q:passa_a_hora*/ DELETE FROM platform.onboarding_contador WHERE chave = (SELECT 'otp:envios:' || encode(phone_hmac, 'hex') "
+        "FROM platform.onboarding_case WHERE id = '%s');" % dono.id)
+    exigir("a pagina da conta oferece o SMS", pagina()["porSms"], "manda para o WhatsApp")
+    r = escrever("", banco="Banco de Ensaio", titular="Rita Manuel dos Santos", iban=iban_ficticio())
+    exigir("a conta fica a espera do codigo", r["estado"] == 200 and not (r["json"] or {}).get("codigo"), "recusou, ou deu o codigo na resposta",
+           estado=r["estado"], erro=(r["json"] or {}).get("erro"))
+    pedido = pagina()["pedido"]
+    [[guardado, numero]] = sql(
+        "/*q:codigo_da_conta*/ SELECT r.sms_hmac, left(encode(c.phone_hmac, 'hex'), 16) FROM platform.payment_account_changes r "
+        "JOIN platform.onboarding_case c ON c.tenant_id = r.tenant_id WHERE c.id = '%s' AND r.id = '%s';" % (dono.id, pedido))
+    certo = dono.no_web(op="codigo", registo="conta:%s:%s" % (dono.id, numero), guardado=guardado)["codigo"]
+    exigir("o codigo da conta acha-se", certo is not None, "o resumo guardado e outro")
+    r = escrever("/confirmar", pedido=pedido, codigo="%06d" % ((int(certo) + 1) % 10 ** 6))
+    exigir("um codigo errado nao muda a conta", (r["estado"], r["json"].get("erro")) == (409, "errado") and dono.conta() == [["ativo", "false"]],
+           "mudou-a, ou disse outra coisa", estado=r["estado"])
+    r = escrever("/confirmar", pedido=pedido, codigo=certo)
+    exigir("o codigo certo muda a conta", r["estado"] == 200 and dono.conta() == [["ativo", "true"]], "nao mudou",
+           estado=r["estado"], erro=(r["json"] or {}).get("erro"))
 
 
 def fechar_os_ficticios():
     """Fecha o que tem o nome da medicao, tambem o de uma corrida morta. Um caso sem decisao de ninguem apaga-se; o outro acaba."""
     casos = "(SELECT id FROM platform.onboarding_case WHERE nome_negocio LIKE '%s %%')" % LOJA_DA_MEDICAO
     sql("/*q:fechar_os_ficticios*/ BEGIN; "
+        "DELETE FROM platform.onboarding_guia WHERE onboarding_id IN %(c)s; "
         "UPDATE platform.onboarding_case SET fase = 'cancelado' WHERE id IN %(c)s AND fase NOT IN ('cancelado', 'abandonado', 'rejeitado'); "
         "DELETE FROM platform.review_case r WHERE r.onboarding_id IN %(c)s "
         "AND NOT EXISTS (SELECT 1 FROM platform.review_decision_log l WHERE l.case_id = r.id); "
@@ -427,7 +480,7 @@ def medir_o_registo():
         ilegivel.ate("parado", 60)
         ilegivel.avisado("abandonado")
         emitir("por medir aqui", True, falta=(["a chegada de um SMS a um telefone", "a espera de vez", "a loja aberta e a suspensa"]
-               + ([] if nasceu else ["a loja que nasce sozinha, a conta para receber e a faixa do painel (KAM-595)"])
+               + ([] if nasceu else ["a loja que nasce sozinha, a conta para receber, as faixas do painel e o SMS da conta (KAM-595, 615 e 616)"])
                + ([] if COM_PESSOA else ["a decisao de uma pessoa", "o aviso pedir_info", "o aviso recurso_decidido"])))
     finally:
         with a_repor():
