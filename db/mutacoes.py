@@ -9846,6 +9846,15 @@ MUTACOES = [
      "            return descricao.sem_leitura(texto, procura)\n        raise\n",
      # Deixar sair o erro da base parecia carga da maquina, e a prova saia invalida.
      "            return descricao.sem_leitura(texto, descricao.replace(procura, linhas=()))\n        raise\n", PRODUTOS),
+    # KAM-623: `test_quem_se_magoou_ou_engoliu_nao_recebe_o_que_lhe_faz_mal` e `test_o_remedio_pelo_nome_continua_a_sair_como_certo`.
+    ("descricao: um bebe com tosse recebe o xarope", IDX_DESCRICAO,
+     "    if leitura.crianca_doente:\n", "    if False:\n", PRODUTOS),
+    ("descricao: o remedio pelo sintoma sai como certo", IDX_DESCRICAO,
+     "return replace(procura, so_parecidos=True) if pelo_sintoma[0] else procura", "return procura", PRODUTOS),
+    ("descricao: um verbo em comum chega para mostrar", IDX_DESCRICAO,
+     '            and not (leitura.descreve and usos.so_um_verbo(texto, linha["nome"]))\n', "", PRODUTOS),
+    ("descricao: com a base lenta o acidente perde a trava", IDX_DESCRICAO,
+     "    if _so_com_cuidado(leitura) or leitura.acidente:\n", "    if leitura.cuidado:\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -14891,6 +14900,17 @@ MUTACOES = [
      "        tipos = tuple(t for t in tipos if t not in _DE_COMER)\n", "        pass\n", PYCORE_UNIT),
     ("descricao: uma alergia recebe um palpite", IDX_USOS,
      "    if _alguma(_NAO_SE_PALPITA, palavras):\n", "    if False:\n", PYCORE_UNIT),
+    # KAM-623, em `test_so_serve_o_que_nao_faz_mal_a_quem_se_magoou_ou_engoliu` e `test_uma_compra_que_fala_de_queimar_ou_de_cortar_nao_e_um_acidente`.
+    ("descricao: a quem se queimou mostra-se oleo de motor", IDX_USOS,
+     '        if leitura.acidente == "magoou" and not (', '        if False and not (', PYCORE_UNIT),
+    ("descricao: a quem bebeu lixivia mostra-se lixivia", IDX_USOS,
+     '        if leitura.acidente == "engoliu" and not tipos & (_DE_COMER - _COM_ALCOOL):\n', "        if False:\n", PYCORE_UNIT),
+    ("descricao: oleo de motor para fritar", IDX_USOS,
+     "        if leitura.boca and leitura.tipos and", "        if False and", PYCORE_UNIT),
+    ("descricao: quem cortou o cabelo passa por ferido", IDX_USOS,
+     "            _CORPO & set(palavras[i + 1 : i + 1 + _LOGO_A_SEGUIR]) or", "            _CORPO & ditas or", PYCORE_UNIT),
+    ("descricao: quem se queimou nao pode comprar luvas", IDX_USOS,
+     " or palavras[0] in leitura.pedidas))", "))", PYCORE_UNIT),
     ("descricao: um artigo e aquilo que as exclusoes negam", IDX_USOS,
      "    return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))", "    return tuple(tipos)", PYCORE_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
