@@ -42,9 +42,10 @@ interface Troca {
   tem?: PorOndeRecebe;
   definicoes?: Record<string, boolean>;
   fase?: string;
+  semPontos?: boolean;
 }
 
-function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, transferencia: true }, definicoes, fase = "activo" }: Troca = {}) {
+function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, transferencia: true }, definicoes, fase = "activo", semPontos = false }: Troca = {}) {
   const feito: unknown[][] = [];
   const revogacoes = new RevogacoesEmMemoria();
   const metricas = new MetricasDoPainel();
@@ -74,6 +75,7 @@ function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, t
     ...(definicoes === undefined
       ? {}
       : { definicoes: { listarDefinicoes: async () => ({ tipo: "ok", valor: Object.entries(definicoes).map(([chave, valor]) => ({ chave, valor })) }) } }),
+    ...(semPontos ? { pontos: { listarPontos: async () => ({ tipo: "ok", valor: [] }) } } : {}),
     canal: { ler: async () => ({ estado: "ligado", restrito: false, avisos: [], aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, ownerChannelWa: null }) },
     casos: { porId: async () => ({ tenantId: TENANT, fase }) },
     anelDaAssinatura: [CHAVE, null], revogacoes, metricas, relogio: () => AGORA,
@@ -344,6 +346,11 @@ test("KAM-595: a faixa está nas três páginas por onde o dono entra", async ()
     assert.equal(r.status, 200, caminho);
     assert.match(await r.text(), FAIXA, caminho);
   }
+});
+
+test("KAM-615: a página «Hoje» diz que falta o ponto de levantamento", async () => {
+  assert.match(await (await montar({ semPontos: true }).get("/painel/dia")).text(), /data-vender="sem_ponto"/);
+  assert.doesNotMatch(await (await montar().get("/painel/dia")).text(), /data-vender/);
 });
 
 test("KAM-595: antes de a loja abrir não se pede a conta, porque o código morria sem resposta", async () => {

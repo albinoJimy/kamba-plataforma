@@ -17,6 +17,7 @@ import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, 
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { blocoDaEntrega, blocoDaSaida, NOMES_DA_ENTREGA, saidaLigada, type EntregaDaEncomenda } from "./saida.ts";
 import { faixaDeReceber } from "./conta_bancaria.ts";
+import { faixaDoLevantamento } from "./pontos.ts";
 import { faixaDaTroca } from "./telefone.ts";
 
 /** Uma encomenda da fila, como o COM a devolve ao dono. */
@@ -137,11 +138,12 @@ export function rotasDoDia(app: Hono, contexto: ContextoDoPainel): void {
       falhou("dia", "indisponivel");
       return html(paginaIndisponivel(n), 503, n, sessao.renovar);
     }
-    const [troca, receber, porAceitar] = await Promise.all([
+    const [troca, receber, levantar, porAceitar] = await Promise.all([
       faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono")),
       faixaDeReceber(opcoes, sessao.s, sessao.fase, (erro) => log?.excepcao(erro, "por_onde_recebe")),
+      faixaDoLevantamento(opcoes, sessao.s, (erro) => log?.excepcao(erro, "onde_se_levanta")),
       lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s)),
     ]);
-    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined, `${troca}${receber}${porAceitar}`), 200, n, sessao.renovar);
+    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined, `${troca}${receber}${levantar}${porAceitar}`), 200, n, sessao.renovar);
   });
 }

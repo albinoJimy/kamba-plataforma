@@ -28,6 +28,7 @@ import {
   type PontosDoPainel,
 } from "../src/painel/pontos.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
+import type { Zona, ZonasDoPainel } from "../src/painel/zonas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
 
 const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -63,10 +64,11 @@ class Duplo implements PontosDoPainel {
   }
 }
 
-function montar(pontos: PontosDoPainel | undefined) {
+function montar(pontos: PontosDoPainel | undefined, zonas?: ZonasDoPainel) {
   return rotasDoPainel({
     comercio: new ComercioEmMemoria(),
     pontos,
+    zonas,
     canal: new CanalEmMemoria(),
     revogacoes: new RevogacoesEmMemoria(),
     metricas: new MetricasDoPainel(),
@@ -308,4 +310,32 @@ test("os limites são os do COM, e um ponto com tudo no máximo cabe no corpo", 
 
 test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DOS_PONTOS));
+});
+
+test("KAM-615: sem um ponto activo nem uma zona activa, o dono lê que a loja não regista pedidos, e onde se resolve", async () => {
+  const comZonas = (activa: boolean) =>
+    ({ listarZonas: async () => ({ tipo: "ok", valor: [{ activa } as Zona] }) }) as unknown as ZonasDoPainel;
+  const semLer = (tipo: "indisponivel" | "cai") =>
+    ({ listarZonas: async () => { if (tipo === "cai") throw new Error("em baixo"); return { tipo }; } }) as unknown as ZonasDoPainel;
+  const pagina = async (pontos: Ponto[] | null, zonas?: ZonasDoPainel, caminho = "/painel/canal") => {
+    const com = new Duplo();
+    com.pontos = pontos ?? [];
+    const r = await montar(pontos === null ? undefined : com, zonas).request(new Request(`http://127.0.0.1${caminho}`, { headers: { cookie: COOKIE } }));
+    assert.equal(r.status, 200);
+    return r.text();
+  };
+  const faixa = /data-vender="sem_ponto"/;
+  const desligado = { ...PONTO, activo: false };
+  for (const caminho of ["/painel/canal", "/painel/encomendas"]) {
+    assert.match(await pagina([], undefined, caminho), faixa, caminho);
+  }
+  const semZonas = await pagina([desligado]);
+  assert.match(semZonas, /Escreva um <a href="\/painel\/pontos">ponto de levantamento<\/a>\./);
+  assert.match(await pagina([], comZonas(false)), /ou uma <a href="\/painel\/zonas">zona de entrega<\/a>\./);
+  assert.doesNotMatch(await pagina([desligado, PONTO], comZonas(false)), faixa, "há onde levantar");
+  assert.doesNotMatch(await pagina([], comZonas(true)), faixa, "a loja que só entrega vende");
+  assert.doesNotMatch(await pagina(null, comZonas(false)), faixa, "sem os pontos ligados a encomenda não os pede");
+  for (const tipo of ["indisponivel", "cai"] as const) {
+    assert.doesNotMatch(await pagina([], semLer(tipo)), faixa, "sem ler as zonas não se sabe");
+  }
 });
