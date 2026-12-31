@@ -467,8 +467,8 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
       - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
 
-  # KAM-607: a quem pode estar em perigo, ou ter alguém em perigo ao pé. PROPOSTA: escolhidos pelo Claude, por ver
-  # pelo fundador. O 111 é INDÍCIO (docs/evidencia/KAM-607.md): confirma-se por telefone antes de produção.
+  # KAM-607: a quem pode estar em perigo, ou ter alguém em perigo ao pé. Aprovados pelo
+  # fundador a 2026-12-31. O 111 é INDÍCIO (docs/evidencia/KAM-607.md): confirma-se por telefone antes de produção.
   - id: passagem_por_perigo
     texto: "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Vou também passar a conversa a um colega da loja, que lhe responde aqui."
     accao_seguinte: "ligar para o 111; e esperar: um colega responde nesta conversa"
