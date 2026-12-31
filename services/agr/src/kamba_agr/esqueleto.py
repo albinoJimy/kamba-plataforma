@@ -47,6 +47,7 @@ from typing import Any, Final, NamedTuple
 from langgraph.graph import END, START, StateGraph
 
 from .estado import ConversaState
+from .passos_do_turno import medir_no
 
 
 #: As arestas do esqueleto, como `(de, para, chave do path_map)`; `None` numa
@@ -225,7 +226,7 @@ def montar_grafo(
 
     g = StateGraph(ConversaState)
     for nome, fabrica in juntos.items():
-        g.add_node(nome, fabrica(deps))
+        g.add_node(nome, medir_no(nome, fabrica(deps)))
     for de, para in directas(arestas.ARESTAS):
         g.add_edge(de, para)
     for no in condicionais(arestas.ARESTAS):

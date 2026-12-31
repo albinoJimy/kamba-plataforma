@@ -695,6 +695,15 @@ class TestCluster(Ensaio):
         self.assertEqual(prazos, {"deployment/gwy": "--timeout=240s", "deployment/idx": "--timeout=120s",
                                   "deployment/dns": "--timeout=120s"})
 
+    def test_so_espera_mais_por_quem_arranca_com_o_antigo_a_servir(self):
+        """KAM-567: o `litellm` passou dos 120 s em `staging`. Quem para para trocar nao ganha tempo: era tempo parado."""
+        cluster = Falso()
+        cluster.espera = 120
+        cluster.prontos(["litellm", "chatwoot"])
+        self.assertEqual({p[2]: p[3] for p in cluster.pedidos if p[:2] == ("rollout", "status")},
+                         {"deployment/litellm": "--timeout=360s", "deployment/chatwoot": "--timeout=120s"})
+        self.assertLessEqual(set(gerar.ESPERAS), gerar.SOBREPOEM)
+
     def test_a_falha_diz_a_espera_dada(self):
         cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 120)
         cluster.replicas_pedidas = {"gwy": 2}

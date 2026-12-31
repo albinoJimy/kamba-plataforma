@@ -570,6 +570,29 @@ class TestOQueOPainelLe(ComTransferencia):
         self.confirmar(self.identidade, self.tenant)
         self.assertEqual([linha[0] for linha in ler("SQL_CONTA_PEDIDA")], [IBAN])
 
+    def test_a_ultima_troca_feita_diz_se_o_dono_escreve_de_fora_da_loja(self) -> None:
+        """KAM-595: conta a ultima troca feita da propria loja, e a espera de um dia."""
+        def trocar(fora: bool, ha: str, estado: str = "feita", tenant: str | None = None) -> None:
+            tenant = tenant or self.tenant
+            self.semente.execute(
+                "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at) "
+                "VALUES (%s, %s, repeat('a', 64), %s, now(), %s, %s, now() - %s::interval)",
+                (tenant, uuid.uuid4().hex, fora, estado, self.criar_contacto(tenant), ha))
+
+        def ler() -> list[tuple]:
+            return [(fora, espera is not None)
+                    for fora, espera in self.ler(self.identidade, "painel/conta_bancaria.ts", "SQL_FORA_DO_NUMERO_DA_LOJA", self.tenant)]
+
+        trocar(True, "1 hour", tenant=self.criar_tenant())
+        self.assertEqual(ler(), [], "a troca de outra loja")
+        trocar(True, "3 days")
+        self.assertEqual(ler(), [(True, False)])
+        trocar(False, "2 days")
+        trocar(True, "2 hours", estado="cancelada")
+        self.assertEqual(ler(), [(False, False)], "voltou ao numero da loja, e a cancelada nao conta")
+        trocar(True, "1 hour")
+        self.assertEqual(ler(), [(True, True)])
+
     def test_por_onde_a_loja_recebe_ve_o_iban_e_o_texto_sem_ler_a_conta_de_outra(self) -> None:
         """KAM-595: o que a faixa do painel le, com o papel do painel."""
         def ler() -> tuple:

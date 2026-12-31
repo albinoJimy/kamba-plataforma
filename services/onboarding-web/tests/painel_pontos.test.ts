@@ -28,6 +28,7 @@ import {
   type PontosDoPainel,
 } from "../src/painel/pontos.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
+import type { Zona, ZonasDoPainel } from "../src/painel/zonas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
 
 const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -63,10 +64,12 @@ class Duplo implements PontosDoPainel {
   }
 }
 
-function montar(pontos: PontosDoPainel | undefined) {
+function montar(pontos: PontosDoPainel | undefined, zonas?: ZonasDoPainel, entregaEmCasa = zonas !== undefined) {
   return rotasDoPainel({
     comercio: new ComercioEmMemoria(),
     pontos,
+    zonas,
+    entregaEmCasa,
     canal: new CanalEmMemoria(),
     revogacoes: new RevogacoesEmMemoria(),
     metricas: new MetricasDoPainel(),
@@ -308,4 +311,36 @@ test("os limites são os do COM, e um ponto com tudo no máximo cabe no corpo", 
 
 test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DOS_PONTOS));
+});
+
+test("KAM-615: sem um ponto activo nem por onde entregar, o dono lê que a loja não regista pedidos, e onde se resolve", async () => {
+  const EM_BAIXO: Resposta<never> = { tipo: "erro", erro: "UPSTREAM_DOWN" };
+  const cai = () => Promise.reject(new Error("em baixo"));
+  const comZonas = (listarZonas: ZonasDoPainel["listarZonas"]): ZonasDoPainel => ({ listarZonas, gravarZona: async () => EM_BAIXO });
+  const zona = (activa: boolean) => comZonas(async () => ({ tipo: "ok", valor: [{ activa } as Zona] }));
+  const pagina = async (pontos: Ponto[] | Duplo["listarPontos"] | null, zonas?: ZonasDoPainel, entregaEmCasa?: boolean, caminho = "/painel/canal") => {
+    const com = new Duplo();
+    if (Array.isArray(pontos)) com.pontos = pontos;
+    else if (pontos !== null) com.listarPontos = pontos;
+    const pedido = new Request(`http://127.0.0.1${caminho}`, { headers: { cookie: COOKIE } });
+    const r = await montar(pontos === null ? undefined : com, zonas, entregaEmCasa).request(pedido);
+    assert.equal(r.status, 200);
+    return r.text();
+  };
+  const faixa = /data-vender="sem_ponto"/;
+  const desligado = { ...PONTO, activo: false };
+  for (const caminho of ["/painel/canal", "/painel/encomendas"]) {
+    assert.match(await pagina([], undefined, undefined, caminho), faixa, caminho);
+  }
+  const soPontos = /data-vender="sem_ponto">[^\n]*Escreva um <a href="\/painel\/pontos">ponto de levantamento<\/a>\.<\/p>/;
+  assert.match(await pagina([desligado]), soPontos);
+  assert.match(await pagina([], zona(true), false), soPontos, "sem a entrega em casa, uma zona não vende");
+  assert.match(await pagina([], zona(false)), /ou uma <a href="\/painel\/zonas">zona de entrega<\/a>\./);
+  assert.doesNotMatch(await pagina([desligado, PONTO], zona(false)), faixa, "há onde levantar");
+  assert.doesNotMatch(await pagina([], zona(true)), faixa, "a loja que só entrega vende");
+  assert.doesNotMatch(await pagina(null, zona(false)), faixa, "sem os pontos ligados a encomenda não os pede");
+  for (const falha of [async () => EM_BAIXO, cai]) {
+    assert.doesNotMatch(await pagina(falha), faixa, "sem ler os pontos não se sabe");
+    assert.doesNotMatch(await pagina([], comZonas(falha)), faixa, "sem ler as zonas também não");
+  }
 });

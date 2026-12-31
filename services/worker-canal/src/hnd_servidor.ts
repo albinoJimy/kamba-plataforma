@@ -161,6 +161,14 @@ export const MSG_PERIGO_SEM_COLEGA =
   "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Não consigo passar a conversa a um colega agora, e não sei quando será possível.";
 
 /**
+ * KAM-607. Sai antes de se falar com o Chatwoot: a 31/12, em *staging*, com ele lento, quem estava em perigo só leu para
+ * onde ligar 99 s depois de a conversa parar.
+ */
+export const LIGUE_PARA_O_111 = "Se você ou alguém ao pé de si corre perigo, ligue já para o 111.";
+/** O que o AGR junta a seguir (`MSG_PERIGO`), e o que fica quando o 111 já saiu. */
+const JA_COM_O_111 = [`${LIGUE_PARA_O_111} Vou também passar`, "Vou passar"] as const;
+
+/**
  * Os botões do aviso da degradação (KAM-333, decisão 2A): o cliente tem por onde sair da
  * pausa. São os do aviso de consentimento, e o gate trata-os como lá: «Continuar» volta ao
  * assistente, «Falar com a loja» pede outra vez um colega.
@@ -780,10 +788,23 @@ export function montagem(
    * com a conversa em `bot`, até a volta das passagens órfãs a fechar aos 15 min; revê-se
    * pondo o *job* `modo/<handoff_id>` na fila antes de responder.
    */
-  function depoisDeAberta(pedido: PedidoDaPassagem, aberto: HandoffAberto): Promise<void> {
-    return seguir(mudarEDizer(pedido, aberto));
+  function depoisDeAberta(pedido: PedidoDaPassagem, aberto: HandoffAberto, jaDito?: Promise<boolean>): Promise<void> {
+    return seguir(mudarEDizer(pedido, aberto, jaDito));
   }
-  async function mudarEDizer(pedido: PedidoDaPassagem, aberto: HandoffAberto) {
+  /**
+   * O 111 a quem pode estar em perigo, sem esperar pela passagem nem pela tranca do turno (KAM-607). `true` quando saiu;
+   * se não, fica na fila, e a mensagem da passagem di-lo na mesma. A chave é a da passagem: uma repetição não o repete.
+   */
+  async function dizerParaOndeLigar({ tenantId, conversationId, handoffId }: PedidoDaPassagem, enviar: EnviarResposta): Promise<boolean> {
+    let saiu = false;
+    const devida = { tenantId, conversationId, texto: LIGUE_PARA_O_111, chave: `hnd:${handoffId}:111` };
+    await entregar(devida, "aviso_do_111", { ...p, enviar }, async (mandar) => {
+      saiu = await com(tenantId, (m) => avisoAoCliente(devida, devida.texto, devida.chave, m.bd, mandar));
+      return saiu;
+    });
+    return saiu;
+  }
+  async function mudarEDizer(pedido: PedidoDaPassagem, aberto: HandoffAberto, jaDito?: Promise<boolean>) {
     // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
     // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito. Esgotado o prazo da tranca nao se
     // repete aqui: o cliente ja esperou por ele, e a mensagem vem a seguir.
@@ -810,8 +831,12 @@ export function montagem(
     }
     const enviar = p.enviar;
     if (enviar === undefined) return;
-    const devida = { tenantId, conversationId, handoffId, texto: pedido.mensagem ?? MSG_HUMANO_A_CAMINHO, chave: chaveDaPassagem(handoffId) };
-    await entregar(devida, "mensagem_da_passagem", { ...p, enviar }, (mandar) => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, mandar)));
+    let mensagem = pedido.mensagem ?? MSG_HUMANO_A_CAMINHO;
+    if (await jaDito) mensagem = mensagem.replace(...JA_COM_O_111);
+    const devida = { tenantId, conversationId, handoffId, texto: mensagem, chave: chaveDaPassagem(handoffId) };
+    await entregar(devida, "mensagem_da_passagem", { ...p, enviar }, (mandar) =>
+      com(tenantId, (m) => mensagemDaPassagem({ ...pedido, mensagem }, m.bd, mandar)),
+    );
   }
   return {
     acabar: async (tectoMs) => {
@@ -823,10 +848,12 @@ export function montagem(
     passagem: {
       abrir: async (pedido) => {
         const pedidoEm = new Date().toISOString();
+        const jaDito = pedido.motivo === "perigo" && p.enviar !== undefined ? dizerParaOndeLigar(pedido, p.enviar) : undefined;
+        if (jaDito !== undefined) void seguir(jaDito.then(() => undefined));
         const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido)).catch((erro: unknown) =>
           guardarNaFila(pedido, pedidoEm, erro),
         );
-        if (aberto.estado === "waiting") void depoisDeAberta(pedido, aberto);
+        if (aberto.estado === "waiting") void depoisDeAberta(pedido, aberto, jaDito);
         // O modo muda depois da resposta: ver `depoisDeAberta`. O AGR só lê o `aberto`.
         return { aberto, modo: null };
       },

@@ -28,7 +28,7 @@ const O_QUE_MUDA = `<h2>O que muda</h2><ul>
 <li>Passa a entrar no painel só com o número novo. O número de agora deixa de receber os códigos.</li>
 <li>Se fala com o Assistente pelo WhatsApp, passa a falar com o número novo.</li>
 <li>Os avisos da loja por SMS, se os tiver ligados, passam para o número novo.</li>
-<li>Durante um dia, não pode confirmar pagamentos. É uma protecção, para o caso de não ter sido o dono a mudar.</li>
+<li>Durante um dia, não pode confirmar pagamentos nem mudar a conta bancária da loja. É uma protecção, para o caso de não ter sido o dono a mudar.</li>
 <li>Todas as sessões abertas acabam, também esta. Entra outra vez, com o número novo.</li>
 </ul><p><strong>O número da loja no WhatsApp não muda</strong>, e os clientes não dão por nada.</p>`;
 

@@ -888,6 +888,8 @@ services:
       # carrinho. Ligada so em staging, para medir; os textos sao proposta. So vale com a jornada, o tradutor e as
       # varias linhas.
       KAMBA_ESTADO_DA_CONVERSA: ligada
+      # KAM-612: quanto demora cada passo de uma resposta, no registo. Ligada so em staging, para medir.
+      KAMBA_PASSOS_DO_TURNO: ligada
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada
@@ -1465,6 +1467,8 @@ services:
       COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-615: uma loja so com zonas vende, se o cliente pode receber em casa; a mesma flag do `com`.
+      COM_MORADA_DE_ENTREGA: "1"
       # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-391: a pagina dos pontos de stock; a mesma flag do `com`.

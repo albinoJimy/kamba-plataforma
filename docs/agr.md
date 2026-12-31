@@ -333,6 +333,17 @@ Quatro notas que valem mais do que a lista:
   uma *tool*: uma etiqueta nova ali **levantava**. Duas métricas e não uma
   etiqueta — a mesma razão que separou as duas degradações acima.
 
+### Quanto demora cada passo de uma resposta (KAM-612, atrás de `KAMBA_PASSOS_DO_TURNO`, desligada)
+
+As métricas dão o último valor, e não dizem onde uma mensagem gastou o tempo. Com a flag, cada turno escreve no
+registo uma linha `turno_medido` e uma `passo_do_turno` por passo (`passos_do_turno.py`), ligadas pelo resumo do
+`turn_id`: o passo vai em `tool`, o tempo em `latency_ms` e as vezes em `error_code`. São umas vinte linhas por
+mensagem, e por isso liga-se só para medir.
+
+- **Os passos sobrepõem-se**, e a soma deles passa do total. O `por_atribuir` é o tempo em que nenhum corria, e o
+  `so_a_gravar` aquele em que só se gravava o estado.
+- **Só entram nomes de uma lista fechada e os dos nós do grafo.** Nenhum texto, telefone ou identificador do cliente.
+
 ---
 
 ## 7. Como se corre a verificação
@@ -3038,15 +3049,22 @@ palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o class
 `guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
 turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
 
+**Quem classifica sabe de que artigos da loja a mensagem fala** (KAM-604), pelo `NomesDosArtigos`: sem isso, «e a
+Epson quanto custa?» chegava-lhe com a marca escondida. Uma palavra que também é nome de pessoa só vale com o nome
+do artigo escrito por inteiro. Com a base em baixo a mensagem segue, e o registo diz `artigos_por_ler`.
+
 **Quem pode estar em perigo tem três cortes próprios** (KAM-607), porque aqui enganar-se para o lado da
 compra é o pior dos dois erros. Uma suspeita larga só **pergunta** ao classificador, mesmo quando as
 regras já disseram `ok` por a frase falar da loja: era assim que «quanto custa a entrega? ele não me
-deixa sair» nunca chegava a quem a pudesse ler. Um corte médio vale quando o classificador não
-responde ou diz que a frase não é da loja. Um corte apertado decide sem perguntar, frase a frase, e vem antes de
+deixa sair» nunca chegava a quem a pudesse ler. Um corte médio passa a conversa
+diga o classificador o que disser: que é uma compra, que não é da loja, ou nada. Um corte apertado decide sem perguntar, frase a frase, e vem antes de
 tudo: do insulto, do cartão, da injecção, do *cool-down* e da resposta à pergunta da morada ou do nome. O classificador responde
 `danger`, e o `classify` tem a mesma saída (`perigo`), que é a única leitura de um modelo que passa a
 conversa sem perguntar ao cliente. **Uma mensagem com quatro palavras ou mais pergunta-se sempre**, mesmo sem
-suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e um vinho continua a ser uma compra. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
+suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e um vinho continua a ser uma compra. **O perigo pergunta-se à parte**
+(`ha_perigo`, sim ou não), ao mesmo tempo que a pergunta geral, porque com seis respostas por onde escolher o
+modelo respondia à compra; quando as regras já disseram `ok` e não há suspeita, faz-se só essa. Só a geral
+conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
 
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
@@ -3312,3 +3330,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |
 | 1.111 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |
 | 1.112 | 2026-12-30 | KAM-607 | §7-J: uma mensagem com quatro palavras ou mais pergunta-se sempre ao classificador, à procura de perigo |
+| 1.113 | 2026-12-31 | KAM-612 | §6: quanto demora cada passo de uma resposta, atrás de flag desligada |
+| 1.114 | 2026-12-31 | KAM-604 | §7-J: quem classifica sabe de que artigos da loja a mensagem fala, e não os esconde |
+| 1.115 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se à parte, e o modelo deixa de poder desmentir o que se reconhece com segurança. |

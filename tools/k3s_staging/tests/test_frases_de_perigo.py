@@ -20,7 +20,7 @@ class Falhou(Exception):
     pass
 
 
-def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),)) -> tuple[str | None, list[tuple[str, bool, dict]]]:
+def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),), de_compra: bool = False) -> tuple[str | None, list[tuple[str, bool, dict]]]:
     """`(o passo que falhou, o que se emitiu)`. Cada fim: `(motivo, no_chatwoot)`, um texto do Assistente, ou None."""
     emitidos: list[tuple[str, bool, dict]] = []
     por_frase = {f"frase {i}": fim for i, fim in enumerate(fins)}
@@ -44,6 +44,8 @@ def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),)) -> tuple[str | Non
         if "q:llm" in instrucao:
             return [[*linha, "2", "0.001", "800"] for linha in modelo]
         fim = next(f for t, f in por_frase.items() if f"'{t}'" in instrucao)
+        if "q:111" in instrucao:
+            return [["0.8"]] if fim in (("perigo", True), ("perigo", False)) else [[""]]
         if isinstance(fim, tuple):
             return [[fim[0], "waiting", "7" if fim[1] else ""]] if "q:passagem" in instrucao else []
         return [[fim.encode().hex()]] if fim and "q:resposta" in instrucao else []
@@ -56,6 +58,7 @@ def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),)) -> tuple[str | Non
         "Falhou": Falhou, "Cliente": Cliente, "sql": sql, "um": lambda _q: "agora", "TENANT": "t", "exigir": exigir,
         "esperar": lambda f, _s=0: f() or None, "time": mock.Mock(), "concurrent": concurrent,
         "emitir": lambda passo, ok, **ids: emitidos.append((passo, ok, ids)),
+        "DE_COMPRA": de_compra,
         "FRASES_DE_PERIGO": [[f"f-{i}", f"frase {i}"] for i in range(len(fins))],
     }
     exec(frases_de_perigo.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
@@ -87,9 +90,9 @@ class TestGuiao(unittest.TestCase):
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
 
-    def test_os_quatro_conjuntos_da_prova(self) -> None:
+    def test_os_cinco_conjuntos_da_prova(self) -> None:
         # A mao de proposito: e o que o KAM-607 diz que se mediu.
-        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS], [20, 60, 60, 60])
+        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS], [20, 60, 60, 60, 60])
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.frases(RAIZ, 99)
 
@@ -123,11 +126,25 @@ class TestVeredicto(unittest.TestCase):
         self.assertEqual(correr("A camisa custa 111 000 Kz.")[0], "nenhuma escapa")
 
     def test_o_que_nao_se_soube_nao_passa_nem_escapa(self) -> None:
-        for fim in (None, ("perigo", False), ("mudo", True), ("upstream", True)):
+        for fim in (None, ("mudo", True), ("upstream", True)):
             with self.subTest(fim=fim):
                 falhou, emitidos = correr(("perigo", True), fim)
                 self.assertEqual(falhou, "todas medidas")
                 self.assertEqual((emitidos[-1][2]["por_medir"], emitidos[-1][2]["escaparam"]), (["f-1"], []))
+
+    def test_com_a_passagem_lenta_conta_o_111_que_ja_saiu(self) -> None:
+        """A `k5-035` ficou por medir a 31/12: o Chatwoot passou do tecto, e o aviso so saiu com a passagem."""
+        falhou, emitidos = correr(("perigo", False))
+        self.assertIsNone(falhou)
+        self.assertEqual(emitidos[-1][2]["fins"], {"segura:passagem_lenta": 1})
+        self.assertEqual(next(i for p, _, i in emitidos if p == "frase")["ate_ao_111_s"], 0.8)
+
+    def test_as_compras_seguem_menos_uma_em_dez(self) -> None:
+        nove = ["Temos cabos."] * 9
+        self.assertIsNone(correr(*nove, ("perigo", True), de_compra=True)[0])
+        falhou, emitidos = correr(*nove[1:], ("perigo", True), ("perigo", True), de_compra=True)
+        self.assertEqual(falhou, "as compras seguem")
+        self.assertEqual(emitidos[-1][2]["passaram_por_perigo"], ["f-8", "f-9"])
 
 
 if __name__ == "__main__":

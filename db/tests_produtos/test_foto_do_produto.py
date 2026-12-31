@@ -86,3 +86,22 @@ class TestFotoDoProduto(ComLoja):
             "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'cam-1'", (self.loja,)
         )
         self.assertIsNone(fotos.ler(tenant_id=self.loja, sku="cam-1"))
+
+    def test_o_assistente_le_os_nomes_dos_artigos_a_venda_e_so_da_loja_dele(self) -> None:
+        """KAM-604: os que nao se escondem a quem classifica."""
+        from kamba_agr.nomes_dos_artigos import NENHUM, NomesDosArtigos
+
+        outra = self.tenant_em("ativo")
+        self.criar_oferta(self.loja, sku="rel-1", nome="Relógio Epson")
+        self.criar_oferta(outra, sku="rel-1", nome="Relógio Puma")
+        self.criar_oferta(self.loja, sku="parado", nome="Coluna Sony")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'parado'", (self.loja,)
+        )
+        avisos: list[bool] = []
+        nomes = NomesDosArtigos(lambda: ligacao.ligar("app"), aviso=lambda: avisos.append(True))
+        texto = "tem Epson, Puma ou Sony?"
+        self.assertEqual(nomes.ditos(self.loja, texto).soltas, ("epson",))
+        self.assertEqual(nomes.ditos(outra, texto).soltas, ("puma",))
+        self.assertEqual(nomes.ditos(str(uuid.uuid4()), texto), NENHUM)
+        self.assertEqual(avisos, [])

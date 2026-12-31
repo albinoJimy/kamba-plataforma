@@ -40,6 +40,7 @@ from ...escolhas import Opcao
 from ...guardas import politica
 from ...guardas.prompt import como_dados
 from ...llm.cliente import ContextoDeChamada
+from ...nomes_dos_artigos import NENHUM
 from ...privacidade.minimizacao import contexto_de, mensagem, minimise
 
 #: O papel do gateway (`llm/aliases.yaml`): `kamba-router`.
@@ -117,16 +118,18 @@ class ClassificadorDeIntencao:
     """O `kamba-router` como classificador de intencao do Vendedor.
 
     `cliente` e o `ClienteDeLlm` do KAM-030, ou qualquer objecto com o mesmo
-    `chamar(papel, mensagens, ctx)`. `catalogo` e a `PortaDeCatalogo` do KAM-112.
+    `chamar(papel, mensagens, ctx)`. `catalogo` e a `PortaDeCatalogo` do KAM-112, e
+    `artigos` o `NomesDosArtigos` do KAM-604.
     """
 
-    __slots__ = ("_cliente", "_catalogo", "_versao_do_grafo")
+    __slots__ = ("_artigos", "_cliente", "_catalogo", "_versao_do_grafo")
 
     def __init__(
-        self, cliente: Any, *, catalogo: Any = None, versao_do_grafo: str | None = None
+        self, cliente: Any, *, catalogo: Any = None, artigos: Any = None, versao_do_grafo: str | None = None
     ) -> None:
         self._cliente = cliente
         self._catalogo = catalogo
+        self._artigos = artigos
         self._versao_do_grafo = versao_do_grafo
 
     def __call__(self, texto: str) -> str | None:
@@ -155,7 +158,13 @@ class ClassificadorDeIntencao:
         """
         tenant_id = str(estado.get("tenant_id") or "")
         vertical = estado.get("vertical")
-        ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=mostrados)
+        ditos = self._artigos.ditos(tenant_id, dado) if self._artigos else NENHUM
+        ctx = contexto_de(
+            dict(estado),
+            catalogo=self._catalogo,
+            mostrados=(*mostrados, *ditos.soltas),
+            artigos=ditos.inteiros,
+        )
         sistema, _ = minimise(pedido, ctx)
         dados, _ = minimise(dado, ctx)
         resposta = self._cliente.chamar(

@@ -81,9 +81,9 @@ class TestArranque(unittest.TestCase):
 
     def test_as_flags_da_entrega_ao_domicilio_ligam_se_juntas(self):
         """KAM-395: o AGR sem o COM perguntava uma morada que ninguem guarda, e a entrada sem ela perdia o pin."""
-        ambientes = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "worker-canal-entrada")}
+        ambientes = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "worker-canal-entrada", "onboarding-web")}
         self.assertEqual(ambientes["agr"].get("KAMBA_ENTREGA_AO_DOMICILIO"), "ligada")
-        for servico in ("com", "worker-canal-entrada"):
+        for servico in ("com", "worker-canal-entrada", "onboarding-web"):
             self.assertEqual(ambientes[servico].get("COM_MORADA_DE_ENTREGA"), "1", servico)
         self.assertEqual(ambientes["com"].get("COM_DELIVERY_ENABLED"), "1")
         self.assertEqual(ambientes["com"].get("COM_ZONAS_DE_ENTREGA"), "1")

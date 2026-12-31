@@ -23,6 +23,7 @@ import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEnco
 import { parteDaGestao } from "./correccao.ts";
 import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { faixaDeReceber } from "./conta_bancaria.ts";
+import { faixaDoLevantamento } from "./pontos.ts";
 import { faixaDaLimitacao, faixaDasVendasPorMarcar } from "./limitacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { faixaDaTroca } from "./telefone.ts";
@@ -166,6 +167,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
     const faixas = await Promise.all([
       faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono")),
       faixaDeReceber(opcoes, sessao.s, sessao.fase, (erro) => log?.excepcao(erro, "por_onde_recebe")),
+      faixaDoLevantamento(opcoes, sessao.s, (erro) => log?.excepcao(erro, "onde_se_levanta")),
       faixaDaLimitacao(opcoes.limitacao, sessao.s.tenantId, semLer),
       faixaDasVendasPorMarcar(opcoes.limitacao, sessao.s.tenantId, semLer),
     ]);

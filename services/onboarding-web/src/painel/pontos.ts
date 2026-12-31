@@ -25,6 +25,8 @@ import type { Hono } from "hono";
 import type { Actor, Resposta } from "./comercio.ts";
 import { guiaoDaLista, tratadoresDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
 import { escapar, moldura } from "./pagina.ts";
+import { actor, type OpcoesDoPainel } from "./rotas_comum.ts";
+import type { SessaoDoPainel } from "./sessao.ts";
 
 /** Um ponto, como o COM o devolve ao dono. */
 export interface Ponto {
@@ -59,6 +61,33 @@ export interface PontosDoPainel {
   listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>>;
   gravarPonto(tenantId: string, a: Actor, ponto: GravacaoDePonto): Promise<Resposta<Ponto>>;
   marcarDias(tenantId: string, a: Actor, marcacao: MarcacaoDeDias): Promise<Resposta<readonly Ponto[]>>;
+}
+
+/**
+ * A faixa das páginas por onde se entra (KAM-615): sem um ponto activo, o Assistente mostra os produtos e não regista
+ * a encomenda (`loja_sem_pontos`). Uma zona activa também serve, mas só com a entrega em casa ligada: é o que decide
+ * as modalidades no COM. Sem a leitura não se diz nada: era assustar sem saber. *Proposta.*
+ */
+export async function faixaDoLevantamento(
+  { pontos, zonas, entregaEmCasa }: Pick<OpcoesDoPainel, "pontos" | "zonas" | "entregaEmCasa">,
+  s: SessaoDoPainel,
+  falhou: (erro: unknown) => void,
+): Promise<string> {
+  if (pontos === undefined) return "";
+  const entregas = entregaEmCasa === true ? zonas : undefined;
+  try {
+    const [onde, para] = await Promise.all([pontos.listarPontos(s.tenantId, actor(s)), entregas?.listarZonas(s.tenantId, actor(s))]);
+    if (onde.tipo !== "ok" || (para !== undefined && para.tipo !== "ok")) {
+      falhou(new Error("o COM não deu os pontos ou as zonas"));
+      return "";
+    }
+    if (onde.valor.some((p) => p.activo) || para?.valor.some((z) => z.activa) === true) return "";
+    const ouEntrega = para === undefined ? "" : ', ou uma <a href="/painel/zonas">zona de entrega</a>';
+    return `<p class="aviso" data-vender="sem_ponto">A sua loja não consegue registar pedidos: falta dizer onde se levantam. Escreva um <a href="/painel/pontos">ponto de levantamento</a>${ouEntrega}.</p>`;
+  } catch (erro) {
+    falhou(erro);
+    return "";
+  }
 }
 
 /** Os limites do COM (`LIMITES_DO_PONTO`), que o ensaio confronta. */

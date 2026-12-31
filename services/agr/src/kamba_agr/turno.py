@@ -106,6 +106,7 @@ from .mensagens import (
     MensagemNaoEncontradaError,
 )
 from .metricas import METRICA_DURACAO, METRICA_TURNOS, METRICAS
+from .passos_do_turno import Passo, TurnoMedido, acabou, medir_turno, passo
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,7 +330,10 @@ class ExecutorDeTurnos:
         ao_acabar: Callable[[InvocacaoDoAgente, Any], Awaitable[None]] | None = None,
         comprovativos: Callable[[list[InvocacaoDoAgente], dict[str, str]], Awaitable[Any]] | None = None,
         hora: Callable[[], float] = time.time,
+        escrever_os_passos: Callable[[TurnoMedido], None] | None = None,
     ) -> None:
+        # KAM-612. Quanto demorou cada passo. `None` com a flag desligada, e nada se mede.
+        self._escrever_os_passos = escrever_os_passos
         # KAM-402. O «Já paguei», e o ficheiro que o cliente manda para um pagamento: um `Tratado`
         # do `verticais/vendedor/comprovativo_do_cliente.py`. **Levanta** se a base falhar, e o turno repete-se.
         self._comprovativos = comprovativos
@@ -699,7 +703,12 @@ class ExecutorDeTurnos:
                     if isinstance(erro, asyncio.CancelledError):
                         raise
                     return
-                await self._correr_lote(thread_id, lote)
+                with medir_turno(
+                    self._escrever_os_passos,
+                    lote[0].invocacao.turn_id,
+                    fila_s=self._agora() - lote[0].chegou_em,
+                ):
+                    await self._correr_lote(thread_id, lote)
         finally:
             self._drenos.pop(chave, None)
             # Entre o `while` ver a fila vazia e o dreno sair, uma invocacao
@@ -753,7 +762,8 @@ class ExecutorDeTurnos:
                 # ramos. Lida so no ramo do grafo, numa conversa em `dono` ou
                 # `humano` ia ao HND com 200 — o 400 dependia do modo da conversa.
                 # O HND recebe so as invocacoes que ficam.
-                aceites, janela, canal, textos = await self._mensagens_do_lote(lote)
+                with passo(Passo.LER_MENSAGENS):
+                    aceites, janela, canal, textos = await self._mensagens_do_lote(lote)
                 if not aceites:
                     # Todas as mensagens do lote foram recusadas: os pedidos ja
                     # tem a sua 400, e o turno nao corre em ramo nenhum.
@@ -765,7 +775,8 @@ class ExecutorDeTurnos:
                     # O canal da resposta: os nos herdam-no, e o
                     # `saida.canal_do_turno` le-o (`painel` ou `whatsapp`).
                     marca_do_canal = CANAL_DO_TURNO.set(canal)
-                palavra = await self._ler_palavra(base)
+                with passo(Passo.LER_PALAVRA):
+                    palavra = await self._ler_palavra(base)
                 if palavra is None:
                     # Zero linhas **nao** e «esta em `bot`». A conversa nao
                     # existe, foi apagada, ou o contexto de RLS e de outro
@@ -793,7 +804,8 @@ class ExecutorDeTurnos:
                 else:
                     # KAM-221: antes do grafo, para o valor chegar antes da
                     # resposta do bot.
-                    entregues = await self._cliente_escreveu(base)
+                    with passo(Passo.AVISOS_RETIDOS):
+                        entregues = await self._cliente_escreveu(base)
                     # KAM-380. Os avisos saem no WhatsApp: a pagina do Assistente nao os mostra,
                     # e quem la escreveu ficava a espera de uma resposta. E um «ola» com uma nota
                     # de voz ao lado nao foi so uma saudacao: o que nao se leu pede resposta.
@@ -802,12 +814,14 @@ class ExecutorDeTurnos:
                     )
                     if canal != CANAL_PAINEL and tudo_lido:
                         marca_dos_avisos = AVISOS_ENTREGUES.set(entregues)
-                    resto, janela, textos = await self._sem_as_da_segunda_pessoa(
-                        invocacoes, janela, textos
-                    )
-                    resto, janela, textos, anexo = await self._sem_os_comprovativos(
-                        resto, janela, textos
-                    )
+                    with passo(Passo.SEGUNDA_PESSOA):
+                        resto, janela, textos = await self._sem_as_da_segunda_pessoa(
+                            invocacoes, janela, textos
+                        )
+                    with passo(Passo.COMPROVATIVOS):
+                        resto, janela, textos, anexo = await self._sem_os_comprovativos(
+                            resto, janela, textos
+                        )
                     com_que_ler = [i for i in resto if not sem_nada_que_ler(i)]
                     por_responder = com_que_ler or [
                         i for i in resto if i.type not in TIPOS_IGNORADOS
@@ -846,9 +860,10 @@ class ExecutorDeTurnos:
                             # A porta do processo e `async` (KAM-186): le o
                             # entitlement, o contacto e o *checkpoint* antes de
                             # devolver o grafo. A sincrona continua a servir.
-                            grafo = self._grafos(base)
-                            if inspect.isawaitable(grafo):
-                                grafo = await grafo
+                            with passo(Passo.ESCOLHER_O_GRAFO):
+                                grafo = self._grafos(base)
+                                if inspect.isawaitable(grafo):
+                                    grafo = await grafo
                         except VerticalRecusadaError:
                             grafo = None
                             desfecho = DESFECHO_SERVICO_INDISPONIVEL
@@ -879,11 +894,13 @@ class ExecutorDeTurnos:
                                 TEXTOS_POR_GUARDAR.reset(marca_dos_dados)
                                 MORADAS_POR_GUARDAR.reset(marca_da_morada)
                             if self._ao_acabar is not None:
-                                await self._ao_acabar(base, fim)
+                                with passo(Passo.ESTADO_DA_VENDA):
+                                    await self._ao_acabar(base, fim)
                             desfecho = "executado"
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")
             METRICAS.medir(METRICA_DURACAO, (self._agora() - comecou) * 1_000)
+            acabou(base.turn_id, erro)
             self._falhar(lote, erro)
             if isinstance(erro, asyncio.CancelledError):
                 raise
@@ -896,6 +913,7 @@ class ExecutorDeTurnos:
             if marca_do_inicio is not None:
                 INICIO_DO_TURNO.reset(marca_do_inicio)
 
+        acabou(base.turn_id)
         METRICAS.contar(METRICA_TURNOS, desfecho)
         METRICAS.medir(METRICA_DURACAO, (self._agora() - comecou) * 1_000)
         resultado = DesfechoDoTurno(

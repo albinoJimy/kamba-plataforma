@@ -80,6 +80,7 @@ from langgraph.checkpoint.base import (
 from . import consultas
 from .ligacao import morreu_parada
 from .metricas import METRICA_LATENCIA_CHECKPOINT, METRICA_TAMANHO_DO_ESTADO
+from .passos_do_turno import Passo, medido
 from .trancas import TRANCADO_DESDE
 
 #: Quantas mensagens a janela recortada do estado pode levar, alem do `summary`
@@ -176,6 +177,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
 
     # -- leitura ------------------------------------------------------------
 
+    @medido(Passo.LER_O_ESTADO)
     async def aget_tuple(self, config: Any) -> CheckpointTuple | None:
         thread_id, ns, checkpoint_id = _coordenadas(config)
         if checkpoint_id is None:
@@ -230,6 +232,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
 
     # -- escrita ------------------------------------------------------------
 
+    @medido(Passo.GRAVAR_O_ESTADO)
     async def aput(
         self,
         config: Any,
@@ -281,6 +284,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
             }
         }
 
+    @medido(Passo.GRAVAR_O_ESTADO)
     async def aput_writes(
         self,
         config: Any,
