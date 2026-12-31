@@ -149,14 +149,14 @@ class TestAPortaComAExcepcao(unittest.TestCase):
                     ).autorizado
                 )
 
-    def test_so_as_finalidades_de_catalogo_e_de_conversa(self) -> None:
+    def test_so_as_finalidades_de_catalogo_de_conversa_e_de_visao(self) -> None:
         # Literais, e nao a constante do alvo: o KAM-363 acrescentou a `conversa`
-        # por decisao do fundador, e mais nenhuma entra sem outra.
+        # e o KAM-614 a `visao`, por decisao do fundador, e mais nenhuma entra sem outra.
         for finalidade in FINALIDADES:
             with self.subTest(finalidade):
                 self.assertIs(
                     avaliar_destino([linha()], FORNECEDOR, finalidade, EXCEPCAO).autorizado,
-                    finalidade in ("classificacao_de_catalogo", "conversa"),
+                    finalidade in ("classificacao_de_catalogo", "conversa", "visao"),
                 )
 
     def test_so_o_fornecedor_da_opcao(self) -> None:
@@ -418,7 +418,7 @@ class TestOComando(unittest.TestCase):
             (*self.ARGUMENTOS[:5], "usa", *self.ARGUMENTOS[6:]),
             (*self.ARGUMENTOS[:3], "Mau Nome", *self.ARGUMENTOS[4:]),
             (*self.ARGUMENTOS[:9], "talvez"),
-            (*self.ARGUMENTOS[:-1], "visao"),
+            (*self.ARGUMENTOS[:-1], "imagem"),
             (*self.ARGUMENTOS[:-1], "conteudo"),
             self.ARGUMENTOS[:-2],
             tuple(a for a in self.RETIRAR if a not in ("--finalidade", "classificacao_de_catalogo")),

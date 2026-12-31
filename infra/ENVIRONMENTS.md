@@ -261,9 +261,9 @@ a loja existir e antes do primeiro *screening*:
 ```text
 python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
     --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \
-    --finalidade classificacao_de_catalogo|conversa
+    --finalidade classificacao_de_catalogo|conversa|visao
 python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
-    --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa --retirar
+    --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa|visao --retirar
 ```
 
 Os dois booleanos são o que o fornecedor confirmou, mesmo que seja «não». O

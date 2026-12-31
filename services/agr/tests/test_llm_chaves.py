@@ -177,11 +177,11 @@ class TestAIdempotencia(unittest.TestCase):
         self.assertEqual(corpo["budget_duration"], "30d")
 
     def test_a_chave_so_pode_chamar_os_papeis_do_agr(self) -> None:
-        """`vision` e `embed` correm no COM e no IDX, não num turno de conversa."""
+        """O `embed` corre no IDX. O `vision` lê a fotografia do dono no AGR, com a chave da loja (KAM-614)."""
         duplo = _Proxy()
         chaves.provisionar(duplo.proxy(), TENANT, "basico", AMBIENTE, cofre=duplo.cofre)
         corpo = [c for u, _, c in duplo.pedidos if u.endswith("/key/generate")][0]
-        self.assertNotIn("kamba-vision", corpo["models"])
+        self.assertIn("kamba-vision", corpo["models"])
         self.assertNotIn("kamba-embed", corpo["models"])
         self.assertIn("kamba-router", corpo["models"])
         self.assertIn("kamba-chat", corpo["models"])
@@ -223,7 +223,7 @@ class TestAIdempotencia(unittest.TestCase):
         dados = gerador.ler(raiz)
 
         # Os grupos dos papéis que uma chave de *tenant* pode chamar.
-        papeis_do_agr = {"router", "chat"}
+        papeis_do_agr = {"router", "chat", "vision"}
         de_papel = {
             str(a["nome"]): str(a["papel"]) for a in dados["aliases"]
         }

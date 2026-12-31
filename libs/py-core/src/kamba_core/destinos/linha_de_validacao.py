@@ -2,12 +2,12 @@
 
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
         --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \\
-        --finalidade classificacao_de_catalogo|conversa
+        --finalidade classificacao_de_catalogo|conversa|visao
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
-        --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa --retirar
+        --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa|visao --retirar
 
 Escreve **uma** linha `pendente`, da loja e nunca global, com a finalidade
-`classificacao_de_catalogo` ou `conversa` (KAM-363), dita sempre no argumento, e sem
+`classificacao_de_catalogo`, `conversa` (KAM-363) ou `visao` (KAM-614), dita sempre no argumento, e sem
 `apd_ref` nem contrato. Os dois booleanos sao o
 que o fornecedor confirmou, mesmo que seja «nao» (resposta 3 do fundador), e nao
 tem omissao. A linha nao autoriza nada sem a opcao do `validacao.py`.
