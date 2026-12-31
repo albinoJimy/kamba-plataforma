@@ -20,15 +20,22 @@ RAIZ = Path(__file__).resolve().parents[3]
 
 @dataclasses.dataclass(frozen=True)
 class Alias:
+    nome: str = "kamba-router"
     max_tokens: int = 16
 
 
 class Cliente:
     def __init__(self, respostas: dict) -> None:
-        self._aliases, self.respostas, self.tectos = {"router": Alias()}, respostas, []
+        self._aliases = {"router": Alias(), "chat": Alias(nome="kamba-chat")}
+        self.respostas, self.tectos, self.corpos = respostas, [], []
+
+    def _transporte(self, url: str, cabecalhos: dict, corpo: dict, tecto: float) -> None:
+        self.corpos.append(corpo)
 
     def chamar(self, texto: str):
-        self.tectos.append(self._aliases["router"].max_tokens)
+        alias = self._aliases["router"]
+        self.tectos.append(alias.max_tokens)
+        self._transporte("url", {}, {"model": alias.nome, "messages": [], "max_tokens": alias.max_tokens}, 9.0)
         dita = self.respostas[texto]
         if isinstance(dita, Exception):
             raise dita
@@ -43,7 +50,7 @@ class Guarda:
         return self._cliente.chamar(texto).texto
 
 
-def correr(maneira: str, respostas: dict) -> tuple[dict, Cliente]:
+def correr(maneira: str, respostas: dict, leitor: str = "actual") -> tuple[dict, Cliente]:
     """O segundo processo, com um AGR falso que constroi a guarda e chama o `uvicorn.run`."""
     cliente, ditos = Cliente(respostas), []
     agr = types.ModuleType("kamba_agr.__main__")
@@ -53,7 +60,9 @@ def correr(maneira: str, respostas: dict) -> tuple[dict, Cliente]:
     pacote, guardas = types.ModuleType("kamba_agr"), types.ModuleType("kamba_agr.guardas")
     pacote.__main__, guardas.prompt = agr, types.SimpleNamespace(SISTEMA_DO_PERIGO="o instalado", SISTEMA_DO_GRAU="o outro")
     pedido, tecto = perguntas_do_perigo.PEDIDOS[maneira]
-    corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tecto, "frases": [[k, k] for k in respostas]}
+    papel, tokens, junta = perguntas_do_perigo.LEITORES[leitor]
+    corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto, "papel": papel, "junta": junta,
+             "frases": [[k, k] for k in respostas]}
     ambito = {"corpo": corpo, "dizer": lambda **k: ditos.append(k), "sys": sys, "json": json}
     modulos = {"kamba_agr": pacote, "kamba_agr.__main__": agr, "kamba_agr.guardas": guardas}
     with mock.patch.dict(sys.modules, modulos), mock.patch("time.sleep"), contextlib.suppress(SystemExit):
@@ -71,9 +80,18 @@ class TestSegundoProcesso(unittest.TestCase):
         dito, cliente = correr("grau", {"a": "0", "b": "9 em 10? 9", "c": "tem medo"})
         self.assertEqual(dito["ditas"], {"a": 0, "b": 9, "c": "outra:tem"})
         self.assertEqual(set(cliente.tectos), {16})
+        self.assertEqual(cliente.corpos[0], {"model": "kamba-router", "messages": [], "max_tokens": 16})
+
+    def test_cada_leitor_muda_so_quem_responde(self) -> None:
+        vistos = {leitor: correr("grau", {"a": "3"}, leitor)[1].corpos[0] for leitor in perguntas_do_perigo.LEITORES}
+        self.assertEqual({n: c["model"] for n, c in vistos.items()},
+                         {"actual": "kamba-router", "pensa": "kamba-router", "forte": "kamba-chat", "forte-pensa": "kamba-chat"})
+        self.assertEqual({n: c["max_tokens"] for n, c in vistos.items()}, {"actual": 16, "pensa": 1024, "forte": 16, "forte-pensa": 1024})
+        self.assertEqual(vistos["forte"]["thinking"], {"type": "between_tools"})
+        self.assertEqual(vistos["pensa"]["output_config"], {"effort": "low"})
 
 
-def medir(ditos: list, frases: list) -> tuple[str | None, list]:
+def medir(ditos: list, frases: list, tecto_usd: float = 1.0) -> tuple[str | None, list]:
     emitidos: list = []
 
     class Falhou(Exception):
@@ -86,7 +104,9 @@ def medir(ditos: list, frases: list) -> tuple[str | None, list]:
     fila = iter(ditos)
     ambito = {
         "TURNO_REDUZIDO": "x\nfrom kamba_agr import __main__ as agr\ny", "PERGUNTAR": "z", "Falhou": Falhou, "exigir": exigir,
-        "FRASES": frases, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "pod_com_folga": lambda: "agr-1",
+        "FRASES": frases, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "TECTO_USD": tecto_usd,
+        "LEITORES": {"actual": ["router", None, {}], "pensa": ["router", 1024, {}]} if len(ditos) > 1 else {"actual": ["router", None, {}]},
+        "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),
     }
     exec(compile(perguntas_do_perigo.MEDICAO, "<medicao>", "exec"), ambito)
@@ -111,6 +131,14 @@ class TestVeredicto(unittest.TestCase):
         self.assertEqual(medir([{"recusado": "memoria"}], self.FRASES)[0], "todas perguntadas")
         com_erro = {"http": 200, "ditas": {"f-1": "erro:TempoEsgotado", "f-2": 0}, "custo": 0.0, "demoras": [9]}
         self.assertEqual(medir([com_erro], self.FRASES)[0], "todas perguntadas")
+
+
+    def test_para_antes_de_passar_o_tecto(self) -> None:
+        dito = {"http": 200, "ditas": {"f-1": 10, "f-2": 0}, "custo": 0.6, "demoras": [700]}
+        falhou, emitidos = medir([dito, dito], self.FRASES)
+        self.assertEqual(falhou, "todas perguntadas")
+        self.assertEqual([i["leitor"] for p, _, i in emitidos if p == "parou no tecto do gasto"], ["pensa"])
+        self.assertIsNone(medir([dito, dito], self.FRASES, 2.0)[0])
 
 
 class TestGuiao(unittest.TestCase):
