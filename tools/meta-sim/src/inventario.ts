@@ -738,6 +738,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "o numero que o dono escreve no painel (KAM-483): a pagina normaliza-o e so o devolve mascarado, e o ensaio exige que o inteiro nao apareca. Sequencial",
   },
   {
+    ficheiro: "services/onboarding-web/tests/painel_comprovativo.test.ts",
+    ocorrencias: 4,
+    razao:
+      "o numero do dono, que e o da loja, a quem vai o codigo da conta bancaria (KAM-616). Inventado, e o envio e um duplo",
+  },
+  {
     ficheiro: "tools/k3s_staging/tests/test_textos_do_codigo.py",
     ocorrencias: 2,
     razao: "a lista inventada do ensaio de `textos-do-codigo` (KAM-573): o envio e um duplo, e nenhum SMS sai",
