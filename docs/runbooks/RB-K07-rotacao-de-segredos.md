@@ -315,8 +315,8 @@ python -m k3s_staging --root .. dados-ficticios --ambiente staging --ssh <destin
 ```
 
 Põe fictícios no lugar deles e conta as três chaves do registo. Vale o mesmo antes de trocar a `kek_telefone_do_caso` e a `kek_dados_do_caso` (§3.9).
-Só mexe no que tem menos de 28 octetos, que nunca pode ter sido uma cifra. **O que continuar ilegível é um dado que deixou de abrir:** não se
-troca nada até se saber porquê.
+Só mexe com duas provas: o dado tem menos de 28 octetos, que nunca pode ter sido uma cifra, e a loja é a de teste ou tem o nome de uma medição que
+escreve o registo à mão. Uma loja só com a primeira fica como está e sai na lista. **O que continuar ilegível não se troca** até se saber porquê.
 
 **Sai com 3 em três casos**, e em todos a antiga fica até se resolver:
 

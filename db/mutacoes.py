@@ -9029,6 +9029,8 @@ MUTACOES = [
     # KAM-618. A pesquisa do dono e do NIF refaz-se sem perder ninguem.
     ('dados ficticios: um dado que ja foi cifra e deixou de abrir e trocado por um inventado', "tools/k3s_staging/dados_ficticios.py",
      "const CIFRA_MINIMA = 28;", "const CIFRA_MINIMA = 29;", "tests_lote"),
+    ('dados ficticios: um dado curto de uma loja que nao e de medicao tambem se troca', "tools/k3s_staging/dados_ficticios.py",
+     "if (!ficticias.includes(loja)) {", "if (ficticias.length === 0) {", "tests_lote"),
     ('dados ficticios: a loja de teste fica com um telefone que nao e o do semear', "tools/k3s_staging/dados_ficticios.py",
      "if (l.telefone && loja !== daLojaDeTeste) {", "if (l.telefone) {", "tests_lote"),
     ('passar chaves: a pesquisa que nao e de nenhuma das duas chaves corrige-se sem o dizer', PASSAR_GUARDADOS,
