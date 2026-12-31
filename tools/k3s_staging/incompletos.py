@@ -42,8 +42,8 @@ const { tenant, actor, numero, contem } = JSON.parse(t);
 const { ComercioPorHttp } = await import(process.cwd() + '/services/onboarding-web/src/painel/comercio.ts');
 const { paginaDoDia } = await import(process.cwd() + '/services/onboarding-web/src/painel/dia.ts');
 const com = new ComercioPorHttp(process.env.ONBOARDING_COM_INTERNO_URL, process.env.KAMBA_SECRET_COM_INTERNAL_TOKEN);
-const r = await com.lerODia(tenant, { kind: 'dono', id: actor });
-if (r.tipo !== 'ok') process.stdout.write(JSON.stringify({ tipo: r.tipo }));
+const r = await com.lerODia(tenant, { id: actor, traceId: actor });
+if (r.tipo !== 'ok') process.stdout.write(JSON.stringify({ tipo: r.tipo, erro: r.erro }));
 else {
   const cartao = paginaDoDia('n', r.valor, true).split('<div class="cartao">').find((c) => c.includes('>' + numero + '</a>'));
   process.stdout.write(JSON.stringify({ tipo: 'ok', cartao: cartao !== undefined, contem: contem.map((x) => (cartao ?? '').replace(/[^\\S ]/g, ' ').includes(x)) }));
