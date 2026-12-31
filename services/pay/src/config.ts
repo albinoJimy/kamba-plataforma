@@ -20,9 +20,15 @@
  * adaptadores verdes vem do ambiente (`KAMBA_PAY_CONFORMIDADE`), e a omissão é
  * a lista vazia — o `CONFORMIDADE_VAZIA`. Em `staging` entra depois da corrida
  * contra a *sandbox*, que é a primeira coisa feita com as chaves.
+ *
+ * ## A comissão
+ *
+ * `commission_enabled`, global ou de uma loja, sem a referência do parecer (D8) recusa o arranque: é a guarda do KAM-059
+ * (critério 7), chamada aqui por ser este o serviço que lê as *flags* de dinheiro. Com o parecer arranca, e mais nada
+ * muda: a base só aceita sombra, e a sombra não corre enquanto não houver taxa.
  */
 
-import { VARIAVEL_DA_MENSALIDADE, mensalidadeLigada } from "@kamba/core-ts/pagamentos";
+import { FLAGS_OMISSAO, VARIAVEL_DA_MENSALIDADE, mensalidadeLigada, verificarComissao } from "@kamba/core-ts/pagamentos";
 import type { Ambiente } from "@kamba/core-ts/secrets";
 import { isAmbiente } from "@kamba/core-ts/secrets";
 
@@ -39,6 +45,9 @@ export const VARIAVEIS = {
   conformidade: "KAMBA_PAY_CONFORMIDADE",
   numerario: "KAMBA_NUMERARIO",
   incompletos: "KAMBA_PAGAMENTOS_INCOMPLETOS",
+  comissao: "KAMBA_COMMISSION_ENABLED",
+  comissaoPorLoja: "KAMBA_COMMISSION_TENANTS",
+  parecerDaComissao: "KAMBA_COMMISSION_PARECER_REF",
 } as const;
 
 export const PORTA_POR_OMISSAO = 3030;
@@ -72,11 +81,7 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
   const bruto = env[VARIAVEIS.ambiente]?.trim() ?? "";
   const ambiente: Ambiente = bruto === "" ? "dev" : (isAmbiente(bruto) ? bruto : _recusa(`${VARIAVEIS.ambiente} desconhecido`));
 
-  const flag = env[VARIAVEIS.proxypay]?.trim() ?? "";
-  if (flag !== "" && flag !== "true" && flag !== "false") {
-    _recusa(`${VARIAVEIS.proxypay} so aceita "true" ou "false"`);
-  }
-  const proxypayEnabled = flag === "true";
+  const proxypayEnabled = _verdadeiro(env, VARIAVEIS.proxypay);
   if (proxypayEnabled && ambiente !== AMBIENTE_DAS_FLAGS) {
     _recusa(
       `${VARIAVEIS.proxypay}=true so em ${AMBIENTE_DAS_FLAGS} (ADR-L013, linha (m)); ` +
@@ -101,6 +106,16 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
   const mensalidade = env[VARIAVEIS.baseDaMensalidade]?.trim() ?? "";
   if (mensalidadeLigada(env) && mensalidade === "") _recusa(`${VARIAVEL_DA_MENSALIDADE}=ligada pede ${VARIAVEIS.baseDaMensalidade}`);
 
+  verificarComissao(
+    { ...FLAGS_OMISSAO, commissionEnabled: _verdadeiro(env, VARIAVEIS.comissao) },
+    {
+      porTenant: Object.fromEntries(
+        _lista(env[VARIAVEIS.comissaoPorLoja]).map((loja) => [UUID.test(loja) ? loja : _recusa(`${VARIAVEIS.comissaoPorLoja} leva ids de lojas`), true]),
+      ),
+      parecerRef: env[VARIAVEIS.parecerDaComissao] ?? null,
+    },
+  );
+
   return {
     ambiente,
     porta,
@@ -111,6 +126,14 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
     incompletos,
     baseDaMensalidade: mensalidadeLigada(env) ? mensalidade : null,
   };
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function _verdadeiro(env: Readonly<Record<string, string | undefined>>, nome: string): boolean {
+  const valor = env[nome]?.trim() ?? "";
+  if (valor !== "" && valor !== "true" && valor !== "false") _recusa(`${nome} so aceita "true" ou "false"`);
+  return valor === "true";
 }
 
 function _lista(bruto: string | undefined): readonly string[] {

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.365 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.368 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -2626,7 +2626,8 @@ política `pay_receita_propria` (§3.67) dá-lhe a leitura da conta própria, e 
   a recusa;
 * **nenhuma comissão.** O `commission_enabled` do §11.1 fica declarado e sem
   verificação de arranque: quem a calcula é o **KAM-058**, e uma guarda sobre uma
-  *flag* que nenhum código lê era cerimónia.
+  *flag* que nenhum código lê era cerimónia. **Desde a emenda 1.368 o `pay` lê-a e recusa
+  arrancar sem parecer** (KAM-059, §3.67).
 
 ### 3.38 Minimização de PII antes do LLM: o tipo, os tokens e o mapa (KAM-112)
 
@@ -4485,7 +4486,7 @@ por uma política só de leitura, e **só a ele** entre os papéis sujeitos a RL
 | O G8 das cobranças de ciclo | gatilho `payment_events_g8_ops` (função `platform.exigir_dupla_de_ops()`); o `payment_events_g8_humano` passa a ter `WHEN (NEW.billing_cycle_id IS NULL)` | — | *proposta* (emenda 1.96, KAM-059). A confirmação manual de um ciclo é de ops, com motivo e duas aprovações de pessoas distintas, uma delas a do evento. O G8 da `0032` **não muda de corpo**: continua a ser o que corre para toda a cobrança de encomenda. E o caminho do dono fecha-se aos ciclos pelo gatilho `manual_confirmations_so_encomenda` (função `platform.manual_so_encomenda()`): a PME é quem paga |
 | Comissão em sombra | `platform.commission_accruals`, **nove** colunas: `id`, `tenant_id`, `order_id`, `payment_event_id`, `base_minor`, `taxa_bps`, `comissao_minor`, `modo`, `criado_at` | — | *proposta* (emenda 1.96, KAM-059). *Append-only* por privilégio. `commission_accruals_evento_uq` `(payment_event_id)`, **sem FK** para o *ledger* (o gatilho confere o evento, e o *ledger* é imutável; uma FK fazia um `TRUNCATE` ao *ledger* falhar antes da barreira dele); `comissao_minor = base_minor * taxa_bps / 10000`; o gatilho `commission_accruals_so_autenticado` (função `platform.commission_accrual_verificar()`) exige um `pagamento_confirmado` aceite e autenticado pelo facilitador (`hmac` ou `consulta`), do mesmo tenant e encomenda, com a base igual ao valor dele. A taxa **não tem omissão**: é «por contrato» (§11.1) e não está decidida |
 | Modo da comissão | `commission_accruals.modo` ∈ {`sombra`, `facturavel`}, e `commission_accruals_so_sombra` | — | *proposta* (emenda 1.96, KAM-059). O domínio é o do §11.2; a segunda restrição estreita-o a `sombra` enquanto D8 não fechar. Passar a `facturavel` é **largar a restrição numa revisão que cite o parecer**, e não ligar uma *flag* |
-| Comissão ligada | `commission_enabled`, global e por tenant, desligada por omissão; `parecer_ref` | — | *proposta* (emenda 1.96, KAM-059). Ligada em qualquer nível sem `parecer_ref` (D8), o serviço **não arranca** (`verificarComissao`, código `COMISSAO_SEM_PARECER`) |
+| Comissão ligada | `commission_enabled`, global e por tenant, desligada por omissão; `parecer_ref` | — | *proposta* (emendas 1.96 e 1.368, KAM-059). Ligada em qualquer nível sem `parecer_ref` (D8), o `pay` **não arranca** (`verificarComissao`, código `COMISSAO_SEM_PARECER`). Lê-se da `KAMBA_COMMISSION_ENABLED` (só `true` a liga), da `KAMBA_COMMISSION_TENANTS` (ids de lojas, com vírgulas) e da `KAMBA_COMMISSION_PARECER_REF`. Com o parecer arranca, e mais nada muda: a sombra espera pela taxa |
 | Leituras do billing | políticas `pay_receita_propria` (na `payment_accounts`, `FOR SELECT TO kamba_pay`, só as linhas de `plataforma_receita_propria`) e `pay_billing_subscricoes` (na `subscriptions`, `FOR SELECT TO kamba_pay`, todas) | — | *proposta* (emenda 1.96, KAM-059). Na `payment_accounts` o `kamba_pay` lê **cinco** colunas — `id`, `beneficiary_kind`, `tenant_id`, `provider`, `estado` —, sem o `webhook_token` nem o `credenciais_ref`. As escritas (ciclo, cobrança, aprovação, sombra) ficam sob a `tenant_iso` |
 | Gancho fiscal | `InvoiceProvider`, os seis métodos do `04` §13 | — | *proposta* (emenda 1.96, KAM-059). Declarada em `billing.ts` e **sem implementação**: Clusters, parceiro certificado pela AGT por decidir (D7). Nenhuma função nem rota emite documento fiscal (C-04) |
 
@@ -8215,3 +8216,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-614: o dono põe ou troca a fotografia de um produto.** §3.230 nova: a rota do painel, a do AGR que a confere, a `/internal/set-product-photo`, os tectos e os motivos. §3.219 e §3.221: a `KAMBA_FOTO_DO_PRODUTO` também no `onboarding-web`, a chave que acaba no identificador do envio, e as `fotos_retiradas` com as que se trocaram. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.364 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: os recursos sem loja e os registos parados.** §3.231 nova, com a revisão `0218`: três métricas da comparação nocturna, e o `vai_fechar` com o interruptor `KAMBA_ABANDONO_DOS_REGISTOS`, desligado. | Equipa KAMBÁ (redigido por agente) |
 | 1.365 | Dezembro 2026 | **Emenda (*proposta*), KAM-618: a pesquisa do registo refaz-se com a chave nova.** §3.232 nova. DDL na revisão `0219`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
+| 1.368 | Dezembro 2026 | **Emenda (*proposta*), KAM-059: a comissão no arranque do `pay`.** §3.67: a `KAMBA_COMMISSION_ENABLED`, a `KAMBA_COMMISSION_TENANTS` e a `KAMBA_COMMISSION_PARECER_REF`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
