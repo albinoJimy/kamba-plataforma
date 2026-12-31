@@ -45,6 +45,8 @@ PROMESSA_DAS_ALTERNATIVAS = "escrever-me outra vez por aqui"
 
 #: O contador da saida que leva a desistencia e a janela fechada (`outbound/metricas.ts`).
 CONTADOR_DA_SAIDA = "outbound_window_closed_total"
+#: O que o alerta le desde o KAM-622, por destino.
+CONTADOR_DO_ALERTA = "outbound_refused_total"
 
 
 def load_tests(_carregador, ensaios, _padrao):
@@ -309,6 +311,7 @@ class Jornadas(unittest.TestCase):
         """
         # KAM-353 (P6): cada desistencia deixa rasto e conta para o alerta `envio_desistido_pela_graph`.
         desistidas = self.pilha.contador(CONTADOR_DA_SAIDA, "SEND_FAILED")
+        no_alerta = self.pilha.contador(CONTADOR_DO_ALERTA, "cliente", "destino")
         # Sem `subTest`: dentro dele o `expectedFailure` engolia um erro do arnes.
         for numero, codigo in ((RECUSADO_131030, 131030), (RECUSADO_10, 10)):
             # Com o BSUID que o Graph falso recusa: sem BSUID a saida recusa antes da rede.
@@ -327,7 +330,12 @@ class Jornadas(unittest.TestCase):
         # Exactamente duas: o 131030 e o 10 sao `corrigir`, sem reenvio; uma a mais era dupla contagem.
         contadas = self.pilha.contador(CONTADOR_DA_SAIDA, "SEND_FAILED") - desistidas
         if contadas != 2:
-            raise InvarianteViolada(f"P6: duas recusas definitivas da Graph e {contadas:.0f} contada(s) para o alerta")
+            raise InvarianteViolada(f"P6: duas recusas definitivas da Graph e {contadas:.0f} contada(s)")
+        # KAM-622: o G2 deixou de provar o contador que o alerta le, porque so envia ao destino ficticio.
+        # Prova-se aqui, com a forma de um BSUID de cliente e a pilha inteira.
+        contadas = self.pilha.contador(CONTADOR_DO_ALERTA, "cliente", "destino") - no_alerta
+        if contadas != 2:
+            raise InvarianteViolada(f"P6: duas recusas a clientes e {contadas:.0f} contada(s) para o alerta")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o
     # cliente nao recebe nada. Correccao aprovada, entregue no #432/#433: uma mensagem final na falha

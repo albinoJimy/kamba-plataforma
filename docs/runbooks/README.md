@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.56 |
+| Versão | 1.57 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -215,7 +215,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `confianca_tecto_recusado_no_registo` | P2 | `trust-e-safety.md` | sim | KAM-225. Não é do §9.2; a severidade e a janela são *proposta*, e lê o registo do PostgreSQL pelo `registo-pg` |
 | `registo_pg_registo_parado` | P2 | `trust-e-safety.md` | sim | KAM-225. Não é do §9.2; as duas horas são *proposta*. O recolector deixou de ver o registo |
 | `resposta_com_janela_fechada` | P3 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
-| `envio_desistido_pela_graph` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
+| `envio_desistido_pela_graph` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353, e só os clientes desde o KAM-622. Não é do §9.2; a severidade e a janela são *proposta* |
 | `resposta_suprimida_sem_turno` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; o contador deve ficar a zero |
 | `mensagem_ao_cliente_perdida` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-488. Não é do §9.2; a severidade e a janela são *proposta* |
 | `pagamento_na_fila_de_mortos` | P1 | `evento-na-fila-de-mortos.md` | sim | KAM-465. É a linha «DLQ de `payment.*`» do §9.2, que lhe dá o RB-K02; esse é o do facilitador em baixo e não trata a entrada |
@@ -441,3 +441,4 @@ procedimento.
 | 1.54 | Dezembro 2026 | **KAM-606**: a regra da fotografia que um dono tirou e continua guardada, com o [`fotografia-por-apagar.md`](fotografia-por-apagar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-609**: o [`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | **KAM-537**: as duas regras do que ficou sem loja, com o [`recurso-orfao.md`](recurso-orfao.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.57 | Dezembro 2026 | **KAM-622**: o `envio_desistido_pela_graph` deixa de contar as recusas do destino fictício da verificação de `staging`. | Equipa KAMBÁ (redigido por agente) |

@@ -336,7 +336,7 @@ groups:
       #
       # Uma resposta do bot que nao chega ao cliente nao fica muda do nosso lado
       # (ADR-L015 §P6, e as invariantes I1 e I3 da skill `conversa-do-cliente`).
-      # As tres series vem do `/metrics` do consumidor `outbound`, que as expoe
+      # As series vem do `/metrics` do consumidor `outbound`, que as expoe
       # desde o KAM-353 (antes so a base as via), e do anfitriao do HND, raspado
       # desde o KAM-449: os avisos da passagem e as respostas de um colega escritas
       # no Chatwoot saem de la (`job` `hnd`). Nascem a 1 (o `exposicao()` da
@@ -362,9 +362,11 @@ groups:
       # A Graph recusou de vez (`corrigir` ou `desistir` da tabela
       # `ACCAO_DO_CODIGO`, ou um `repetir` que esgotou as tentativas). O registo
       # diz qual: `envio_a_corrigir` pede uma correccao nossa, `envio_desistido`
-      # nao.
+      # nao. Le so o `destino="cliente"` (KAM-622): a recusa 100 do destino ficticio da
+      # verificacao de `staging` conta a parte, em `destino="ensaio"`, e nao acende. O
+      # reconhecimento e exacto e, em duvida, conta como cliente (`outbound/ensaio.ts`).
       - alert: envio_desistido_pela_graph
-        expr: 'increase(outbound_window_closed_total{motivo="SEND_FAILED"}[15m]) > 0 or (outbound_window_closed_total{motivo="SEND_FAILED"} > 0 unless outbound_window_closed_total{motivo="SEND_FAILED"} offset 15m)'
+        expr: 'increase(outbound_refused_total{destino="cliente"}[15m]) > 0 or (outbound_refused_total{destino="cliente"} > 0 unless outbound_refused_total{destino="cliente"} offset 15m)'
         for: 0m
         labels:
           severity: P2

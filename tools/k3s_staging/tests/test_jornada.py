@@ -101,6 +101,7 @@ KUBECTL = textwrap.dedent('''
             lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
             valor = 0 if lidas else valor + 5
         print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
+        print('outbound_refused_total{destino="ensaio"} %d' % valor)
         print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
         d.setdefault("metricas_de", []).append([a for a in args if a.startswith("pod/")][0])
         guardar()
@@ -442,7 +443,7 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(jornada.LIMPEZA[0], "agent_replies")
         self.assertIn("outbound_messages", jornada.LIMPEZA)
 
-    def test_cada_desistencia_da_graph_conta_para_o_alerta(self) -> None:
+    def test_cada_desistencia_da_graph_conta(self) -> None:
         # KAM-353 (P6): o destino sintetico e recusado; cada linha `failed` sobe o contador do Pod que a
         # enviou, e o falso espalha-as pelos seis: so a soma de todos da as `falhadas`.
         feito = self.correr()
@@ -451,10 +452,24 @@ class TestGuiao(unittest.TestCase):
         self.assertTrue(passo["ok"])
         self.assertGreater(passo["falhadas"], 0)
         self.assertEqual(passo["contadas"], passo["falhadas"])
+        # KAM-622: ve-se de que lado contaram, e o do cliente, que acende o alerta, fica a zero.
+        self.assertEqual((passo["como_ensaio"], passo["como_cliente"]), (passo["falhadas"], 0))
         # Todos os Pods dos tres processos que enviam, antes e depois.
         self.assertEqual(sorted(set(self.lido()["metricas_de"])),
                          sorted("pod/%s-%s" % (n, p) for n in ("worker-canal-consumidor", "worker-canal-entrada",
                                                                "worker-canal-hnd") for p in "ab"))
+
+    def test_o_servico_reconhece_o_destino_que_o_guiao_inventa_e_so_esse(self) -> None:
+        # KAM-622: a forma esta escrita dos dois lados. Se o guiao mudar a dele, o alerta volta a acender em
+        # cada verificacao; se a do servico alargar, pode calar um cliente.
+        ts = (RAIZ / "packages/core-ts/src/outbound/ensaio.ts").read_text(encoding="utf-8")
+        forma = re.search(r"BSUID_DE_ENSAIO = /(.+)/;", ts).group(1)
+        self.assertEqual(forma, r"^ZZ\.KAMBA-JORNADA-[0-9a-f]{16}$")
+        espaco = {"json": json, "re": re}
+        exec(jornada.FUNCOES, espaco)  # noqa: S102 - o proprio guiao, como nos outros ensaios
+        for semente in range(20):
+            self.assertRegex(espaco["bsuid_sintetico"](random.Random(semente)), forma)
+        self.assertEqual(espaco["contador"]('m{destino="cliente"} 2\nm{motivo="cliente"} 5\n', "m", "cliente", "destino"), 2.0)
 
     def test_uma_recusa_entre_as_duas_leituras_nao_e_falso_alarme(self) -> None:
         # KAM-457: 5 das 9 instalacoes de 2026-12-23 ficaram vermelhas por uma recusa a menos.

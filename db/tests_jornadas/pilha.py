@@ -576,10 +576,10 @@ class Pilha:
             )
         ]
 
-    def contador(self, nome: str, motivo: str) -> float:
-        """A soma de `nome{motivo="..."}` nos tres processos que enviam ao cliente (o consumidor
+    def contador(self, nome: str, motivo: str, etiqueta: str = "motivo") -> float:
+        """A soma de `nome{motivo="..."}` (ou de outra etiqueta) nos tres processos que enviam ao cliente (o consumidor
         das respostas, a entrada dos avisos e o HND dos textos dele); 0 antes de nascer."""
-        serie = f'{nome}{{motivo="{motivo}"}} '
+        serie = f'{nome}{{{etiqueta}="{motivo}"}} '
         total = 0.0
         for porta in (self.porta_do_consumidor, self.porta_da_entrada, self.porta_do_hnd):
             codigo, corpo = pedir("GET", porta, "/metrics")

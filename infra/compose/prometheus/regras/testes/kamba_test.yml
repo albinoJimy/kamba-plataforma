@@ -663,7 +663,7 @@ tests:
   - interval: 1m
     name: "envio_desistido_pela_graph: a primeira, serie nascida a 1 — TEM de disparar"
     input_series:
-      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
         values: '_x20 1x60'
     alert_rule_test:
       - eval_time: 25m
@@ -672,7 +672,7 @@ tests:
           - exp_labels:
               severity: P2
               componente: worker-canal
-              motivo: SEND_FAILED
+              destino: cliente
               job: consumidor
               instance: consumidor-1:3012
             exp_annotations:
@@ -683,12 +683,54 @@ tests:
   - interval: 1m
     name: "envio_desistido_pela_graph: uma vez e mais nada — resolve passada a janela"
     input_series:
-      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
         values: '_x20 1x120'
     alert_rule_test:
       - eval_time: 60m
         alertname: envio_desistido_pela_graph
         exp_alerts: []
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: so o destino ficticio da verificacao (KAM-622) — NAO dispara"
+    input_series:
+      - series: 'outbound_refused_total{destino="ensaio",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+    alert_rule_test:
+      - eval_time: 21m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: um cliente recusado a meio da verificacao (KAM-622) — TEM de disparar"
+    input_series:
+      - series: 'outbound_refused_total{destino="ensaio",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
+        values: '3x22 4x60'
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '3x20 7 13 22x60'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: envio_desistido_pela_graph
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              destino: cliente
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`."
+              qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
   - interval: 1m
     name: "mensagem_ao_cliente_perdida: a primeira, serie nascida a 1 — TEM de disparar, e cala-se passada a janela"
