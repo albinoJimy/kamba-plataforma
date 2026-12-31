@@ -1,9 +1,10 @@
-"""O dono tira a fotografia de um produto, pelo COM contra a base real (KAM-606)."""
+"""O dono tira, poe e troca a fotografia de um produto, pelo COM contra a base real (KAM-606 e KAM-614)."""
 
 from __future__ import annotations
 
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from tests import factories
 from tests_entrada.encomendas import SKU, EncomendasDoCom
@@ -88,6 +89,68 @@ class TestTirarAFotografia(EncomendasDoCom):
         self.assertEqual(self.estado()[:2], (foto, []))
         self.cursor.execute("UPDATE platform.offer_terms SET deleted_at = now() WHERE tenant_id = %s", (self.tenant,))
         self.assertEqual(self.tirar(), (404, "NOT_FOUND"))
+
+    # ---------------------------------------------------------------- KAM-614
+
+    def por(self, foto: str, actor: str = "dono") -> tuple[int, object]:
+        codigo, resposta = self.chamar("set-product-photo", {"sku": SKU, "foto_ref": foto}, actor=actor)
+        return codigo, resposta["valor"]["posta"] if codigo == 200 else resposta.get("erro")
+
+    def test_poe_num_que_nunca_teve_troca_e_volta_a_por(self) -> None:
+        primeira, segunda, terceira = self.chave(), self.chave(), self.chave()
+        self.assertEqual(self.por(primeira), (200, True))
+        self.assertEqual((self.no_painel(), self.estado()), (True, (primeira, [], None)))
+        self.assertEqual(self.por(primeira), (200, True), "repetir nao da erro")
+        self.assertEqual((self.auditadas(), self.estado()), (1, (primeira, [], None)))
+        self.assertEqual(self.por(segunda), (200, True))
+        na_vista, retiradas, por_apagar = self.estado()
+        self.assertEqual((na_vista, retiradas, por_apagar is None), (segunda, [primeira], False))
+        self.tirar()
+        self.assertEqual(self.por(terceira), (200, True))
+        self.assertEqual(self.estado()[:2], (terceira, [primeira, segunda]))
+        self.assertEqual(self.auditadas(), 4)
+
+    def test_uma_que_ja_saiu_nao_volta_e_o_ficheiro_dela_apaga_se(self) -> None:
+        primeira, segunda = self.chave(), self.chave()
+        self.por(primeira)
+        self.por(segunda)
+        self.cursor.execute("UPDATE platform.offer_terms SET foto_por_apagar_at = NULL WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.por(primeira), (200, False))
+        na_vista, retiradas, por_apagar = self.estado()
+        self.assertEqual((na_vista, retiradas, por_apagar is None), (segunda, [primeira], False))
+
+    def test_o_botao_antigo_do_whatsapp_nao_toma_o_lugar_da_que_o_dono_pos(self) -> None:
+        do_painel, do_whatsapp = self.chave(), self.chave()
+        self.por(do_painel)
+        for _ in range(2):
+            self.assertEqual(self.publicar(do_whatsapp), 200)
+        na_vista, retiradas, por_apagar = self.estado()
+        self.assertEqual((na_vista, retiradas, por_apagar is None), (do_painel, [do_whatsapp], False))
+
+    def test_dois_envios_ao_mesmo_tempo_deixam_uma_e_apagam_a_outra(self) -> None:
+        fotos = [self.chave() for _ in range(6)]
+        with ThreadPoolExecutor(6) as em_paralelo:
+            self.assertEqual(list(em_paralelo.map(self.por, fotos)), [(200, True)] * 6)
+        na_vista, retiradas, _ = self.estado()
+        self.assertEqual(sorted([na_vista, *retiradas]), sorted(fotos))
+
+    def test_por_e_so_do_dono_na_loja_dele_e_com_uma_copia_dela(self) -> None:
+        foto = self.chave()
+        self.assertEqual(self.por(foto, "agente"), (400, "VALIDATION_ERROR"))
+        self.assertEqual(self.por(foto.replace("/produto/", "/catalogo/")), (400, "VALIDATION_ERROR"))
+        minha, self.tenant = self.tenant, factories.tenant(self.cursor)
+        self.assertEqual(self.por(foto), (400, "VALIDATION_ERROR"), "a chave e de outra loja")
+        self.assertEqual(self.por(self.chave()), (404, "NOT_FOUND"))
+        self.tenant = minha
+        self.assertEqual(self.estado(), (None, [], None))
+
+    def test_a_copia_de_um_produto_apagado_a_meio_fica_para_apagar(self) -> None:
+        foto = self.chave()
+        self.cursor.execute("UPDATE platform.offer_terms SET deleted_at = now() WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.por(foto), (404, "NOT_FOUND"))
+        self.cursor.execute("SELECT foto_ref, fotos_retiradas, foto_por_apagar_at IS NOT NULL FROM platform.offer_terms "
+                            "WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(tuple(self.cursor.fetchone()), (None, [foto], True))
 
 
 if __name__ == "__main__":

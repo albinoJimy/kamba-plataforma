@@ -8,6 +8,7 @@
  *                                   com `Idempotency-Key` e versão
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
  *     POST  /painel/produtos/:id/fotografia   tira a fotografia que os clientes vêem (KAM-606)
+ *     POST  /painel/produtos/:id/fotografia/nova   põe ou troca-a, com a `KAMBA_FOTO_DO_PRODUTO` (KAM-614)
  *     POST  /painel/produtos/:id/stock   o stock por ponto, com a `COM_PONTOS_DE_STOCK` (KAM-391)
  *     POST  /painel/produtos/:id/variantes   as cores e os tamanhos, com a `COM_VARIANTES` (KAM-389)
  *
@@ -25,11 +26,14 @@ import type { Context, Hono } from "hono";
 
 import type { Actor } from "./comercio.ts";
 import { GUIAO_DA_FICHA, lerGravacaoDaFicha, recusaDaFicha, respostaDaFicha, seccaoDaFicha, type GravacaoDaFicha } from "./ficha.ts";
-import { GUIAO_DA_FOTOGRAFIA, recusaDaFotografia, respostaDaFotografia, seccaoDaFotografia } from "./fotografia.ts";
+import {
+  FORMA_DO_ENVIO, GUIAO_DA_FOTOGRAFIA, GUIAO_DA_FOTOGRAFIA_NOVA, recusaDaFotografia, recusaDaNova, respostaDaFotografia, seccaoDaFotografia,
+} from "./fotografia.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
+import { corpoDaFoto } from "./rotas_conversa.ts";
 import { GUIAO_DO_STOCK, lerReparticao, recusaDaReparticao, repartido, respostaDaReparticao, seccaoDoStock, type Reparticao } from "./stock_por_ponto.ts";
 import { faixaDaTroca } from "./telefone.ts";
 import { lerPedido, pedeConfirmacao, variacaoPct } from "./validacao.ts";
@@ -44,7 +48,7 @@ function semBigInt(valor: unknown): unknown {
 }
 
 const MOTIVO_DA_SECCAO: Readonly<Record<number, MotivoDeErro>> = {
-  401: "sem_sessao", 404: "nao_encontrado", 409: "conflito", 503: "indisponivel",
+  401: "sem_sessao", 404: "nao_encontrado", 409: "conflito", 429: "conflito", 503: "indisponivel",
 };
 
 /** Uma secção da página do produto que se grava à parte. Sem `gravar`, a flag dela está desligada. */
@@ -112,9 +116,13 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         seccoes.push(seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null));
         guioes.push(GUIAO_DA_FICHA);
       }
-      if (opcoes.fotografia !== undefined && r.valor.comFotografia === true) {
-        seccoes.push(seccaoDaFotografia(sku));
-        guioes.push(GUIAO_DA_FOTOGRAFIA);
+      if (opcoes.fotografia !== undefined) {
+        // Uma variante mostra-se ao cliente sem fotografia: não se pede uma que ninguém ia ver.
+        const nova = opcoes.fotografiaNova !== undefined && !combinacao && r.valor.comVariantes !== true;
+        const tem = r.valor.comFotografia === true;
+        if (tem || nova) seccoes.push(seccaoDaFotografia(sku, tem, nova));
+        if (tem) guioes.push(GUIAO_DA_FOTOGRAFIA);
+        if (nova) guioes.push(GUIAO_DA_FOTOGRAFIA_NOVA);
       }
       const campos = { stockDoDono: stockDoDono && r.valor.comVariantes !== true && !repartido(stock), codigoDeBarras };
       const pagina = paginaDoProduto(n, r.valor, campos, seccoes.join("\n"), guioes.join("\n"));
@@ -264,6 +272,42 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     ler: (corpo) => corpo ?? "corpo",
     gravar: fotografia && (async (t, a, sku) => respostaDaFotografia(await fotografia.tirarFotografia(t, a, sku))),
   }));
+  // A imagem demora a conferir, e a sessão lê-se outra vez antes de a pôr no produto, como no `PATCH`.
+  app.post("/painel/produtos/:id/fotografia/nova", async (c) => {
+    metricas.pedido("fotografia_por");
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    const responder = (g: Guardada): Response => {
+      if (g.estado !== 200) falhou("fotografia_por", MOTIVO_DA_SECCAO[g.estado] ?? "invalido");
+      return json(g.corpo, g.estado, sessao?.renovar);
+    };
+    if (sessao === null) return responder(recusaDaNova(401, "sessao"));
+    const conferencia = opcoes.fotografiaNova;
+    if (conferencia === undefined || fotografia === undefined) return responder(recusaDaNova(404, "nao_encontrado"));
+    const { s } = sessao;
+    const sku = c.req.param("id");
+    const envio = c.req.header("idempotency-key") ?? "";
+    if (!FORMA_DO_ENVIO.test(envio)) return responder(recusaDaNova(400, "corpo"));
+    const imagem = await corpoDaFoto(c);
+    if (typeof imagem === "string") return responder(recusaDaNova(imagem === "tipo" ? 415 : 413, imagem));
+    const oferta = await comercio.obterOferta(s.tenantId, actor(s), sku);
+    if (oferta.tipo !== "ok") {
+      const naoHa = oferta.tipo === "erro" && oferta.erro === "NOT_FOUND";
+      return responder(naoHa ? recusaDaNova(404, "nao_encontrado") : recusaDaNova(503, "indisponivel"));
+    }
+    const conferida = await conferencia.guardar(s.tenantId, imagem, envio);
+    if (conferida.tipo === "recusada") return responder(recusaDaNova(422, conferida.motivo));
+    if (conferida.tipo !== "guardada") return responder(recusaDaNova(conferida.tipo === "ocupado" ? 429 : 503, conferida.tipo));
+    if (await opcoes.revogacoes.revogada(s)) return responder(recusaDaNova(401, "sessao"));
+    const posta = await fotografia.porFotografia(s.tenantId, actor(s), sku, conferida.fotoRef);
+    if (posta.tipo !== "ok") {
+      if (posta.tipo === "erro" && posta.erro === "NOT_FOUND") return responder(recusaDaNova(404, "nao_encontrado"));
+      log?.warn({ outcome: "painel_fotografia_por_por", tenant_id: s.tenantId });
+      return responder(recusaDaNova(503, "indisponivel"));
+    }
+    if (!posta.valor.posta) return responder(recusaDaNova(409, "ultrapassada"));
+    log?.info({ outcome: "painel_fotografia_posta" });
+    return responder({ estado: 200, corpo: {} });
+  });
   app.post("/painel/produtos/:id/stock", daSeccao<Reparticao>("stock_gravar", "painel_stock_repartido", {
     recusa: recusaDaReparticao,
     ler: lerReparticao,

@@ -192,28 +192,21 @@ class TestALigacao(unittest.TestCase):
 
     def test_o_processo_monta_o_descodificador_do_pillow(self) -> None:
         from kamba_agr import __main__ as principal
-        from kamba_agr.tls import catalogo_tools
 
-        vistas: list[object] = []
+        for base in ("", "http://com.invalido:1"):
+            with self.subTest(com=bool(base)), mock.patch.dict("os.environ", {principal.VARIAVEL_DO_COM: base}):
+                portas = principal._portas_do_catalogo(mock.Mock(), mock.Mock(), "dev")
+                self.assertIsInstance(portas.descodificador, modulo.DescodificadorPillow)  # type: ignore[attr-defined]
 
-        def capturar(portas: object) -> dict[str, object]:
-            vistas.append(portas)
-            return {}
+    def test_a_fotografia_nova_so_se_liga_com_a_flag(self) -> None:
+        """KAM-614."""
+        from kamba_agr import __main__ as principal
 
-        for ambiente in ({}, {principal.VARIAVEL_DO_COM: "http://com.invalido:1"}):
-            with self.subTest(com=bool(ambiente)):
-                vistas.clear()
-                with (
-                    mock.patch.dict("os.environ", ambiente, clear=False),
-                    mock.patch.object(catalogo_tools, "executores", capturar),
-                ):
-                    if not ambiente:
-                        import os
-
-                        os.environ.pop(principal.VARIAVEL_DO_COM, None)
-                    principal._executores_do_catalogo(mock.Mock(), mock.Mock(), "dev")
-                self.assertEqual(len(vistas), 1)
-                self.assertIsInstance(vistas[0].descodificador, modulo.DescodificadorPillow)  # type: ignore[attr-defined]
+        for flag, ligada in (("", False), ("1", False), ("ligada", True)):
+            ambiente = {principal.VARIAVEL_DO_COM: "http://com.invalido:1", principal.VARIAVEL_DA_FOTO: flag}
+            with self.subTest(flag=flag), mock.patch.dict("os.environ", ambiente):
+                portas = principal._portas_do_catalogo(mock.Mock(), mock.Mock(), "staging")
+                self.assertEqual(principal._fotografia_no_painel(portas) is not None, ligada)
 
 
 if __name__ == "__main__":

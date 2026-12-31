@@ -1047,12 +1047,13 @@ diferencas:
   - eixo: variavel
     nomes:
       - "agr:KAMBA_FOTO_DO_PRODUTO"
+      - "onboarding-web:KAMBA_FOTO_DO_PRODUTO"
     difere: só em staging
     funcao: foto_do_produto
     estado: em_falta
     razao: >-
       KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
-      (KAM-606). Medido em `staging`; falta ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
+      (KAM-606), e põe ou troca uma (KAM-614). Medido em `staging`; falta ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-362
   - eixo: variavel
     nomes:

@@ -690,7 +690,7 @@ class ServicoDeIngestao:
             campos[nome] = do_dono(valor, fonte, anterior=campos.get(nome))
         # A resposta pode ter mudado a categoria, e com ela o perfil.
         preco_sugerido = self._preco_sugerido(linha)
-        mudou = self._textos(campos) != self._textos(linha.campos)
+        mudou = textos_do_screening(campos) != textos_do_screening(linha.campos)
         if mudou:
             return self._screening_e_completude(linha, campos, preco_sugerido=preco_sugerido, custo=Decimal(0))
         return self._completude(linha, campos, preco_sugerido=preco_sugerido)
@@ -896,19 +896,10 @@ class ServicoDeIngestao:
         return self._gate_e_extraccao(linha, sintetica=sintetica)
 
     def _gate_e_extraccao(self, linha: Ingestao, *, sintetica: bool) -> Resultado:
-        # Etapa 3: o *gate*. Fora de `prod`, so imagens sinteticas.
-        if self.ambiente != AMBIENTE_PROD and not sintetica:
-            return self._bloquear_gate(linha, MOTIVO_SO_SINTETICAS)
-        fornecedores = tuple(self.visao.fornecedores)
-        if not fornecedores:
-            return self._bloquear_gate(linha, MOTIVO_SEM_DESTINO)
-        try:
-            for fornecedor in fornecedores:
-                self.destinos.autorizar(linha.tenant_id, fornecedor, FINALIDADE_VISAO)
-        except Exception:  # noqa: BLE001 — falha fechada: qualquer erro e «nao autorizado»
-            return self._bloquear_gate(linha, MOTIVO_SEM_DESTINO)
-
-        # A imagem que sai e a que esta no STO, relida, e verifica-se outra vez.
+        # Etapa 3: o *gate*. A imagem que sai e a que esta no STO, relida, e verifica-se outra vez.
+        motivo = motivo_do_destino(self.ambiente, self.visao, self.destinos, linha.tenant_id, sintetica=sintetica)
+        if motivo is not None:
+            return self._bloquear_gate(linha, motivo)
         imagem = self._imagem(linha)
         if tem_metadados(imagem):
             return self._bloquear_gate(linha, MOTIVO_METADADOS)
@@ -941,12 +932,10 @@ class ServicoDeIngestao:
 
         # Etapa 5: normalizacao PT-AO.
         normalizada = normalizar(extraccao, self.lexico(linha.tenant_id))
-        etiqueta = normalizada.preco_etiqueta
-        sugestao = ler_preco(etiqueta) if etiqueta else None
         return self._screening_e_completude(
             linha,
             dict(normalizada.campos),
-            preco_sugerido=str(sugestao.minor) if sugestao else ETIQUETA_POR_LER if etiqueta else FOTO_SEM_PRECO,
+            preco_sugerido=marca_da_etiqueta(normalizada.preco_etiqueta),
             custo=custo,
         )
 
@@ -961,7 +950,7 @@ class ServicoDeIngestao:
     ) -> Resultado:
         # Etapa 6: screening. Qualquer falha e restritiva. Fora da ligacao, com o
         # que sobra do prazo menos o Registo e as escritas (KAM-244).
-        categoria, textos = self._texto(campos, "categoria") or "", self._textos(campos)
+        categoria, textos = self._texto(campos, "categoria") or "", textos_do_screening(campos)
         try:
             resultado: ResultadoDoScreen | None = None if not textos else self._fora(
                 lambda: self.screening.screen(
@@ -1217,19 +1206,42 @@ class ServicoDeIngestao:
         return c.valor if c is not None and isinstance(c.valor, str) else None
 
     @staticmethod
-    def _textos(campos: Mapping[str, Campo]) -> tuple[str, ...]:
-        textos: list[str] = []
-        for nome in CAMPOS_DO_SCREENING:
-            c = campos.get(nome)
-            if c is None:
-                continue
-            textos.extend(c.valor if isinstance(c.valor, tuple) else (c.valor,))
-        return tuple(textos)
-
-    @staticmethod
     def _preco_sugerido(linha: Ingestao) -> str | None:
         c = linha.campos.get(SUGESTAO)
         return c.valor if c is not None and isinstance(c.valor, str) else None
+
+
+def motivo_do_destino(
+    ambiente: str, visao: ExtractorDeVisao, destinos: PortaDeDestinos, tenant_id: str, *, sintetica: bool
+) -> str | None:
+    """Porque e que uma imagem desta loja nao pode ir a visao, ou `None`. Fora de `prod`, so imagens sinteticas."""
+    if ambiente != AMBIENTE_PROD and not sintetica:
+        return MOTIVO_SO_SINTETICAS
+    fornecedores = tuple(visao.fornecedores)
+    if not fornecedores:
+        return MOTIVO_SEM_DESTINO
+    try:
+        for fornecedor in fornecedores:
+            destinos.autorizar(tenant_id, fornecedor, FINALIDADE_VISAO)
+    except Exception:  # noqa: BLE001 — falha fechada: qualquer erro e «nao autorizado»
+        return MOTIVO_SEM_DESTINO
+    return None
+
+
+def marca_da_etiqueta(etiqueta: str | None) -> str:
+    """O que a etiqueta da foto diz do preco: os centimos, que nao se leu, ou que nao ha nenhum (KAM-362)."""
+    sugestao = ler_preco(etiqueta) if etiqueta else None
+    return str(sugestao.minor) if sugestao else ETIQUETA_POR_LER if etiqueta else FOTO_SEM_PRECO
+
+
+def textos_do_screening(campos: Mapping[str, Campo]) -> tuple[str, ...]:
+    """Os textos que dizem o que o produto e, dos `CAMPOS_DO_SCREENING`."""
+    textos: list[str] = []
+    for nome in CAMPOS_DO_SCREENING:
+        c = campos.get(nome)
+        if c is not None:
+            textos.extend(c.valor if isinstance(c.valor, tuple) else (c.valor,))
+    return tuple(textos)
 
 
 def foto_vai_ao_cliente(linha: Ingestao) -> bool:
