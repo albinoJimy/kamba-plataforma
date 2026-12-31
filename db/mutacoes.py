@@ -634,6 +634,9 @@ REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
 #: KAM-385: o codigo de barras. Pelo nome, como as de cima.
 REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
 REV_VARIANTES = _revisao_por_glob("*_variantes.py")
+#: KAM-044: a prova que uma encomenda paga exige, e quem confere as encomendas com o stock.
+REV_PROVA_DA_PAGA = _revisao_por_glob("*_paga_com_prova_no_registo.py")
+COM_RECONCILIACAO = "services/com/src/orders/reconcile.ts"
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -10790,6 +10793,33 @@ MUTACOES = [
      'return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"',
      'return "pedido"',
      AGR_UNIT),
+    # ------------------------------ KAM-044 (a prova da paga, e a reconciliacao)
+    #
+    # O evento de outra encomenda da loja paga esta.
+    ("prova da paga: o recibo pode ser de outra encomenda", REV_PROVA_DA_PAGA,
+     "                  AND c.agregado_tipo = 'order' AND c.agregado_id = NEW.id::text) THEN", ") THEN", "tests_encomendas"),
+    ("prova da paga: serve o pagamento de outra encomenda", REV_PROVA_DA_PAGA,
+     "WHERE p.tenant_id = NEW.tenant_id AND p.order_id = NEW.id\n", "WHERE p.tenant_id = NEW.tenant_id\n", "tests_encomendas"),
+    ("prova da paga: a causa nao tem de ser a via", REV_PROVA_DA_PAGA,
+     "                  AND (p.authn_method = 'manual') = (v_log.causa = 'payment.manual_confirmed')) THEN", ") THEN", "tests_encomendas"),
+    ("prova da paga: a replicacao salta-a", REV_PROVA_DA_PAGA,
+     "ENABLE ALWAYS TRIGGER order_paga_exige_prova", "ENABLE TRIGGER order_paga_exige_prova", "tests_encomendas"),
+    # O pagamento entrou entre a fotografia e a correccao, e o que se vendeu volta a venda.
+    ("reconciliacao: corrige pelo que viu antes da tranca", COM_RECONCILIACAO,
+     "reconciliar({ encomendas: [encomenda], contadores: [] }).find((x) => chave(x) === chave(d))", "d", "tests_entrada"),
+    ("reconciliacao: o contador le-se antes da tranca", COM_RECONCILIACAO,
+     "    await e.repo.noTenant(SQL_TRANCAR_OFERTA, [sku]);\n", "", "tests_entrada"),
+    ("reconciliacao: a reserva refeita fica provisoria", COM_RECONCILIACAO,
+     '  if (o.estado !== "criada") {\n', "  if (false) {\n", "tests_entrada"),
+    # O alerta le a idade: uma linha nova a cada volta nunca chegava aos cinco minutos.
+    ("reconciliacao: a mesma divergencia abre outra vez", COM_RECONCILIACAO,
+     "    if (antiga !== undefined) {\n", "    if (antiga !== undefined && d.orderId === null) {\n", "tests_entrada"),
+    ("reconciliacao: a que passou fica aberta", COM_RECONCILIACAO,
+     "  for (const desaparecida of antigas.values()) await fechar(e, desaparecida.issueId);\n", "", "tests_entrada"),
+    ("reconciliacao: uma paga volta a venda", COM_RECONCILIACAO,
+     'SEM_DINHEIRO.includes(estado) ? "libertar" : "consumir"', '"libertar"', "tests_entrada"),
+    ("reconciliacao: uma loja fechada prende o alerta", "services/onboarding-web/src/lote/retidos.ts",
+     "WHERE d.estado = 'aberta' AND t.estado <> 'encerrado' AND t.deleted_at IS NULL", "WHERE d.estado = 'aberta'", "tests_entrada"),
     # ------------------------------ KAM-407 (comprovativo da venda)
     #
     # Uma encomenda por pagar deixa de se ler, e a referencia nunca chega ao cliente.
@@ -17071,6 +17101,7 @@ MODULO_A_FRENTE = {
     "prazo da reserva": "test_prazo_da_reserva",
     "preparacao": "test_preparacao",
     "pagamento depois do cancelamento": "test_preparacao",
+    "reconciliacao": "test_reconciliacao_das_encomendas",
     "segunda pessoa": "test_segunda_pessoa",
     "pagamentos": "test_verificacao_dos_pagamentos",
 }

@@ -7,7 +7,8 @@
  *     eventos.ts      os cinco eventos de encomenda, pelo outbox
  *     mirror.ts       a criação do espelho e o `order.created`
  *     transition.ts   a primitiva `transition` com CAS por `version`
- *     reconcile.ts    quatro das cinco regras de §10.3 (decisão pura + escrita local)
+ *     reconcile.ts    as regras do §10.3, o registo das divergências e as correcções
+ *     varrer_reconciliacao.ts  a casca do `CronJob` que as corre de 5 em 5 minutos
  *
  * e, do KAM-046, a saga da criação de pedido:
  *
@@ -113,18 +114,24 @@ export {
 } from "./transition.ts";
 
 export {
+  CorreccaoRecusada,
   TABELA_DAS_DIVERGENCIAS,
   TIPOS_DE_DIVERGENCIA,
   abertas,
-  aplicar,
+  corrigir,
+  darVolta,
   fechar,
+  fotografar,
   reconciliar,
-  type Aplicacao,
+  registarDivergencias,
+  type Aberta,
+  type ContadorDivergente,
+  type Correccao,
   type Divergencia,
-  type EncomendaNoEspelho,
-  type EncomendaNoRegisto,
+  type EncomendaFotografada,
   type Fotografia,
-  type ReservaNoRegisto,
+  type PortaDaReconciliacao,
+  type ResultadoDaReconciliacao,
   type TipoDeDivergencia,
 } from "./reconcile.ts";
 

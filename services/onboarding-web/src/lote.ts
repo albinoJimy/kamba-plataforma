@@ -96,7 +96,7 @@ import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/mod
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
 import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
 import { vigiaDosPagamentos } from "./lote/cartao.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
+import { ACTIVACAO_PARADA, DIVERGENCIAS_ABERTAS, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -356,6 +356,8 @@ async function principal(): Promise<void> {
       void FOTOGRAFIAS_POR_APAGAR.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
+      // KAM-044: as encomendas que não batem com o stock, e que a reconciliação não conseguiu corrigir.
+      void DIVERGENCIAS_ABERTAS.ler(lote, log);
     };
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();

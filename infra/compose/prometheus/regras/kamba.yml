@@ -1067,6 +1067,31 @@ groups:
           resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
 
+      # ---------------------------------- as encomendas contra o stock (KAM-044)
+      #
+      # A tarefa corre de 5 em 5 minutos e fecha na mesma volta o que corrige: passados os cinco minutos do criterio 7,
+      # o que esta aberto e o que pede uma pessoa. Uma tarefa parada nao se ve daqui.
+      - alert: encomendas_por_reconciliar
+        expr: 'max(com_divergencias_abertas_age_seconds) > 300'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "Uma encomenda nao bate certo com o stock ou com o registo dela ha mais de cinco minutos, e o sistema nao a corrigiu sozinho."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+
+      - alert: encomendas_por_reconciliar_por_medir
+        expr: 'absent(com_divergencias_abertas_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "Ninguem esta a ler as encomendas que nao batem certo com o stock; uma por corrigir nao dava alerta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+
       # ---------------------------------- os documentos das lojas novas (KAM-531)
       #
       # So contam os registos que esperam pela KAMBA: o que espera pelo dono nao. Um dia, uma hora e uma semana sao
