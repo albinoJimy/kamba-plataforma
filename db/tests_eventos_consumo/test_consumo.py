@@ -368,6 +368,41 @@ class TestEnvelopeIlegivel(ComConsumidor):
         self.assertEqual(self.efeitos(), 0)
 
 
+class TestOConsumidorQueChegaAntesDoCommit(ComConsumidor):
+    """KAM-611: o publicador poe o *job* na fila antes do `COMMIT` que arquiva, e um consumidor parado chega primeiro."""
+
+    ATRASO_DO_COMMIT_S = 0.3
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cursor.execute(
+            "CREATE FUNCTION platform.commit_lento() RETURNS trigger LANGUAGE plpgsql AS "
+            f"$$ BEGIN PERFORM pg_sleep({self.ATRASO_DO_COMMIT_S}); RETURN NULL; END $$"
+        )
+        self.addCleanup(self.cursor.execute, "DROP FUNCTION IF EXISTS platform.commit_lento() CASCADE")
+        self.cursor.execute(
+            "CREATE CONSTRAINT TRIGGER commit_lento AFTER UPDATE OF publicado_at ON platform.events_outbox "
+            "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.commit_lento()"
+        )
+
+    def test_nao_espera_os_cinco_segundos_do_adiar(self) -> None:
+        self.subscrever()
+        consumidor = self.lancar_consumidor("a", KAMBA_CON_EFEITO="conta")
+        self.assertTrue(self.esperar_arranque(consumidor), self.diagnostico())
+        (identificador,) = self.publicar()
+        self.assertTrue(esperar_por(lambda: self.consumidos() == 1, ESPERA), self.diagnostico())
+        self.cursor.execute(
+            "SELECT extract(epoch FROM c.processado_at - o.publicado_at) FROM platform.events_consumed c "
+            "JOIN platform.events_outbox o USING (event_id) WHERE event_id = %s",
+            (identificador,),
+        )
+        demora = float(self.cursor.fetchone()[0])
+        # `publicado_at` e de antes do `COMMIT`: abaixo do atraso dele, o caso nao se provou.
+        self.assertGreater(demora, self.ATRASO_DO_COMMIT_S * 0.9)
+        self.assertLess(demora, 2.0, "o cliente esperou pelo adiar")
+        self.assertEqual(self.efeitos(), 1)
+
+
 class TestReposicao(ComConsumidor):
     """Criterio 8: o que o Redis perdeu volta a fila."""
 

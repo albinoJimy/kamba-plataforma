@@ -143,6 +143,8 @@ export interface OpcoesDosDocumentos {
   readonly cartaoPeloDono?: boolean | undefined;
   /** O que falhou a avaliar depois de o ficheiro entrar. A volta seguinte repete. */
   readonly aoFalhar: (passo: "avaliar", erro: unknown) => void;
+  /** O ficheiro não entrou por nossa causa: a classe do erro diz qual dos três falhou, e a demora se foi por tempo. */
+  readonly aoNaoReceber: (erro: unknown, demoraMs: number) => void;
 }
 
 /** O antivírus, o conversor ou o armazenamento não responderam: o ficheiro não entrou, e não é culpa dele. */
@@ -185,6 +187,7 @@ export class DocumentosDoRegisto {
       if (!aceita(antes, tipo)) return { aceite: false, motivo: "ja_recebido" };
       if (r.ficheiros >= FICHEIROS_POR_REGISTO) return { aceite: false, motivo: "esgotado" };
       let recebido: Recebido;
+      const inicio = performance.now();
       try {
         recebido = await this.#o.kyc.receber(onboardingId, tipo, bytes, {
           comPessoa: r.comPessoa,
@@ -194,7 +197,10 @@ export class DocumentosDoRegisto {
           },
         });
       } catch (erro) {
-        if (eDaCasa(erro)) return { aceite: false, motivo: "mais_tarde" };
+        if (eDaCasa(erro)) {
+          this.#o.aoNaoReceber(erro, Math.round(performance.now() - inicio));
+          return { aceite: false, motivo: "mais_tarde" };
+        }
         throw erro;
       }
       if (recebido.estado === "recusado") return { aceite: false, motivo: recebido.motivo };

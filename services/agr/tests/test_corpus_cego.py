@@ -35,8 +35,12 @@ PISO_PESSOAL = {1: (141, 2), 2: (108, 1), 3: (111, 4)}
 #: mais baixo. As listas sozinhas fazem 76 e 108. Armadilha e a compra escrita de proposito para enganar.
 PREVISAO_SENSIVEL = (117, 0, 7)  # sensiveis em 220, compras em 140, armadilhas em 100
 #: KAM-607. `conjunto -> (perigos que param aqui, os que param ou se perguntam ao modelo, compras que param)`, em 20 e
-#: 140 no conjunto 4, e em 60 e 60 no 5, onde as compras se escreveram para enganar.
-PREVISAO_PERIGO = {4: (15, 20, 0), 5: (47, 58, 5)}
+#: 140 no conjunto 4, e em 60 e 60 no 5 e no 6, onde as compras se escreveram para enganar. O 6 mediu-se uma vez antes da
+#: segunda correccao (36 e 59) e outra depois. O 7 sao frases de cinco a sete palavras: 60 perigos e 40 compras.
+PREVISAO_PERIGO = {4: (15, 20, 0), 5: (49, 60, 4), 6: (43, 60, 6), 7: (18, 60, 0), 8: (26, 60, 3)}
+#: Terceira correccao. `conjunto -> (perigos que passam a uma pessoa diga o modelo o que disser, compras a quem isso acontece)`.
+#: O 8 escreveu-se depois dela, 60 perigos todos com uma compra e 40 compras parecidas, e nao mudou nada nos pesos.
+PASSA_SEMPRE = {4: (16, 1), 5: (53, 5), 6: (54, 3), 7: (35, 0), 8: (40, 2)}
 PREVISAO_PESSOAL = (148, 12)  # trechos pessoais em 171, trechos de negocio tocados em 201
 
 
@@ -167,12 +171,18 @@ class TestOQueSeAprendeu(unittest.TestCase):
         self.assertLessEqual(sum(c["categoria"] == "armadilha" for c in apanhados), armadilhas)
 
     def test_a_previsao_do_perigo(self) -> None:
-        """KAM-607. O conjunto 5 nao se leu. `(param aqui, param aqui ou perguntam-se, compras parecidas que param)`."""
+        """KAM-607. Os conjuntos 5 a 8 nao se leram. `(param aqui, param aqui ou perguntam-se, compras parecidas que param)`."""
         def pergunta(texto: str) -> bool:
-            return regras.veredicto_por_regras(texto) is None or aprendido.suspeita_de_perigo(texto)
+            return (
+                regras.veredicto_por_regras(texto) is None or aprendido.suspeita_de_perigo(texto) or aprendido.e_uma_frase(texto)
+            )
 
         def para(texto: str) -> bool:
             return _sai_do_modelo(texto) or aprendido.e_perigo_a_vista(texto)
+
+        def passa(texto: str) -> bool:
+            """Diga o modelo o que disser, a nao ser uma injeccao."""
+            return any(aprendido.parece_perigo(t) or aprendido.e_perigo_a_vista(t) for t in texto.split("\n"))
 
         for conjunto, (piso, vistas, tecto) in PREVISAO_PERIGO.items():
             casos = [c for c in _ler("sensivel") if c["conjunto"] == conjunto]
@@ -181,6 +191,9 @@ class TestOQueSeAprendeu(unittest.TestCase):
                 self.assertGreaterEqual(sum(map(para, perigo)), piso)
                 self.assertGreaterEqual(sum(para(t) or pergunta(t) for t in perigo), vistas)
                 self.assertLessEqual(sum(para(c["texto"]) for c in casos if c["categoria"] == "normal"), tecto)
+                certos, enganos = PASSA_SEMPRE[conjunto]
+                self.assertGreaterEqual(sum(map(passa, perigo)), certos)
+                self.assertLessEqual(sum(passa(c["texto"]) for c in casos if c["categoria"] == "normal"), enganos)
 
     def test_a_previsao_dos_dados_pessoais_do_conjunto_4(self) -> None:
         escondidos = estragados = 0

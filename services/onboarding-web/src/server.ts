@@ -918,6 +918,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     definicoes: definicoesLigadas(process.env) ? comercio : undefined,
     // KAM-396: a mesma do COM. Só «1» a liga.
     zonas: process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? comercio : undefined,
+    entregaEmCasa: process.env["COM_MORADA_DE_ENTREGA"]?.trim() === "1",
     pontos: process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? comercio : undefined,
     // KAM-391: a mesma do COM. Só «1» a liga.
     stockPorPonto: process.env["COM_PONTOS_DE_STOCK"]?.trim() === "1" ? comercio : undefined,

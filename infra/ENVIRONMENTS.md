@@ -122,7 +122,11 @@ nenhum correu num *host*, porque nenhum existe (§6). O ambiente de validação
 em k3s só serve o perfil de pagamentos, posto pelo
 [`k3s/instalacao/acesso-de-excepcao.sh`](k3s/instalacao/acesso-de-excepcao.sh)
 (linha (o) do [`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md)):
-os outros dois são do `host-base`.
+os outros dois são do `host-base`. Em `prod` põe-no o
+[`k3s/instalacao/consola-de-producao.sh`](k3s/instalacao/consola-de-producao.sh), com
+a ordem do fundador, duas pessoas e o SSH fechado à Internet (KAM-613). O `host-base`
+aponta o portão para a base no k3s; as acções dos perfis de operação e de revisão
+continuam a ser do Docker, e no k3s não funcionam.
 
 ### 2.1 Uma divergência de contagem, registada em vez de corrigida em silêncio
 
@@ -317,3 +321,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços (decisão do fundador de 2026-12-05), a linha `breakglass.action` por acção e o reinício, no fecho de uma sessão de revisão, dos serviços em que ela entrou. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |
 | 1.6 | Dezembro de 2026 | KAM-344: a linha «Segredos» do §2 passa a `kamba` em `staging` e em `prod`, e o §7 ganha a linha `segredos.configuracao` (`dev`, `stg`, `prd`). Decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio»): um só projecto Doppler, e os ambientes separam-se pelo par (projecto, configuração), que o `env_lint` verifica. | Equipa KAMBÁ |
 | 1.7 | Dezembro de 2026 | KAM-484: o §2.0 ganha o perfil de pagamentos (decisão do fundador de 2026-12-25), que em `staging` se instala no servidor do k3s. As sete linhas e os *tokens* não mudam. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro de 2026 | KAM-613: o §2.0 diz como o perfil de pagamentos se instala em `prod`, no k3s, e que as acções de Docker lá não funcionam. As sete linhas e os *tokens* não mudam. | Equipa KAMBÁ (redigido por agente) |

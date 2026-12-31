@@ -35,7 +35,7 @@ export function respostaDaFotografia(r: Resposta<unknown>): Guardada {
 export function seccaoDaFotografia(sku: string): string {
   return `<form class="fotografia cartao" data-sku="${escapar(sku)}"><h2>Fotografia</h2>
 <p>Este produto tem uma fotografia, a do dia em que o publicou, e o assistente pode mostrá-la aos clientes. Se a tirar, deixa de a mostrar. As que já foram enviadas ficam no WhatsApp de quem as recebeu, e uma resposta que já vá a caminho ainda a pode levar.</p>
-<label><input type="checkbox" name="confirmar" required> Quero tirar a fotografia. Não a posso voltar a pôr aqui no painel.</label>
+<label><input type="checkbox" name="confirmar" required> Quero tirar a fotografia. Não a posso voltar a pôr neste produto.</label>
 <button type="submit">Tirar fotografia</button> <span class="saida" role="status"></span></form>`;
 }
 

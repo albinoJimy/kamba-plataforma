@@ -67,6 +67,14 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_DOCUMENTOS_DA_LOJA": "ligada",
             "KAMBA_CONTRATOS_DA_LOJA": "ligada",
         }
+        p_com = porta_livre()
+        do_com = {
+            "KAMBA_ENV": "dev", "KAMBA_COM_DB_URL": url_da_base("app"), "KAMBA_SECRET_SEGREDO_INTENTS": f"v1:{chave_de_32()}",
+            "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), "KAMBA_DEFINICOES_DA_LOJA": "ligada",
+            "COM_MEIOS_DE_PAGAMENTO": "transferencia,numerario_loja", "PORT": str(p_com), "HOST": "127.0.0.1",
+        }
+        cls.com = node.lancar("services/com", "src/server.ts", do_com, "documentos-com", porta=p_com)
+        cls.processos.append(cls.com)
         cls.ambiente_do_web = comuns | {
             "ONBOARDING_APP_DB_URL": url_da_base("app"), "ONBOARDING_IDENTITY_DB_URL": url_da_base("identity"),
             "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA": base64.b64encode(ASSINATURA).decode(),
@@ -74,9 +82,10 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _kek("doc-tel"),
             "KAMBA_SECRET_KEK_DADOS_DO_CASO": _kek("doc-dados"),
             "ONBOARDING_LOTE_INTERNO_URL": f"http://127.0.0.1:{p_interna}",
-            # O painel do dono, para a troca de numero (KAM-545). Nenhum caso daqui fala com o `com`: a porta esta fechada.
-            "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{porta_livre()}",
-            "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), **node.chaves_de_identidade(),
+            # O painel do dono, para a troca de numero (KAM-545) e para ligar o dinheiro (KAM-595).
+            "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{p_com}",
+            "KAMBA_SECRET_COM_INTERNAL_TOKEN": do_com["KAMBA_SECRET_COM_INTERNAL_TOKEN"], **node.chaves_de_identidade(),
+            "KAMBA_DEFINICOES_DA_LOJA": "ligada", "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA": "ligada",
             # O numero dos SMS da loja, que a troca leva consigo (KAM-552).
             "KAMBA_AVISOS_POR_SMS": "ligada", "KAMBA_SECRET_KEK_CONTACTO_DONO": _kek("doc-sms"),
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
@@ -98,7 +107,7 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID": "ensaio", "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": secrets.token_hex(16),
         }, "documentos-lote", porta=p_lote)
         cls.processos += [cls.web, cls.lote]
-        for processo, porta in ((cls.conversor, p_conversor), (cls.web, cls.p_web), (cls.lote, p_lote)):
+        for processo, porta in ((cls.com, p_com), (cls.conversor, p_conversor), (cls.web, cls.p_web), (cls.lote, p_lote)):
             cls.esperar_que_responda(processo, porta)
 
     def setUp(self) -> None:
@@ -715,8 +724,24 @@ class TestDocumentosDaLoja(ComServico):
         self.assertNotIn("imagem_reutilizada", marcas(r1) + marcas(r2))
         self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
 
+    def nascer(self, cursor) -> None:
+        """O que a saga faz em `staging` com o cofre das lojas configurado: a loja, o passo dela e a fase. A conta da-a o lote."""
+        cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja da medicao', 'onboarding' "
+                       "FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
+        cursor.execute("INSERT INTO platform.provisioning_step (onboarding_id, tenant_id, step, status, attempt) SELECT id, tenant_id, "
+                       "'tenant_e_caso', 'concluido', 1 FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
+        cursor.execute("UPDATE platform.onboarding_case SET fase = 'aguarda_es' WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
+
+    def desfazer(self, cursor) -> None:
+        """O que a compensacao faz a loja cancelada."""
+        caso = "IN (SELECT tenant_id FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%')"
+        cursor.execute(f"UPDATE platform.payment_accounts SET estado = 'revogado' WHERE tenant_id {caso}")
+        cursor.execute(f"UPDATE platform.provisioning_step SET status = 'compensado' WHERE tenant_id {caso}")
+
     def test_a_medicao_de_staging_passa_com_as_duas_pessoas(self) -> None:
-        """O texto que corre em `staging` (`registo-da-loja --com-pessoa`), contra estes processos. A consola e a verdadeira."""
+        """O texto que corre em `staging` (`registo-da-loja --com-pessoa`), contra estes processos. A consola e a verdadeira.
+
+        A saga nao corre aqui: a loja nasce e desfaz-se pelas maos do ensaio, e a conta para receber da-a o lote (KAM-595)."""
         cursor = self.cursor()
         factories.publicar_versoes_de_ensaio(cursor)
         loja = factories.tenant(cursor)
@@ -724,7 +749,7 @@ class TestDocumentosDaLoja(ComServico):
         with mock.patch.object(jornada, "TENANT", loja):
             texto = registo_da_loja.guiao("staging", [sys.executable, str(KUBECTL_FALSO)], {
                 **valores.Configuracao(REPO).valores, **{n: os.environ[n] for n in ("POSTGRES_USER", "KAMBA_DB_NAME")}}, com_pessoa=True)
-        for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 2)):
+        for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 20)):
             texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
             self.assertEqual(trocas, 1, constante)
         estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {},
@@ -740,9 +765,13 @@ class TestDocumentosDaLoja(ComServico):
             guiao.stdin.close()
             for linha in guiao.stdout:
                 saida.append(linha)
-                if '"passo": "certo: aviso falta_aceitar' in linha:
+                if '"passo": "certo: aviso falta_aceitar' in linha or '"passo": "a loja nasceu com a conta para receber, vazia"' in linha:
                     # Em `staging` espera-se que o telefone volte a poder receber um codigo.
                     cursor.execute("DELETE FROM platform.onboarding_contador")
+                if '"passo": "certo: aviso aprovado' in linha:
+                    self.nascer(cursor)
+                if '"passo": "certo: fase cancelado"' in linha:
+                    self.desfazer(cursor)
                 if linha.startswith(">>> "):
                     ordem = linha.split(":  ")[1].strip()
                     pessoas = ordens.get(ordem.split()[0]) or (next(recusas),)
@@ -751,13 +780,15 @@ class TestDocumentosDaLoja(ComServico):
             relogio.cancel()
             codigo = guiao.wait()
             erros.seek(0)
-            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.lote.diagnostico())
+            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.lote.diagnostico() + self.web.diagnostico())
         passos = {p["passo"]: p for p in map(json.loads, (x for x in saida if x.startswith("{")))}
         for passo in ("o antivirus recusa o EICAR", "aprovou-se sozinho, uma vez", "duvidoso: aviso pedir_info, pelo fornecedor falso",
-                      "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso", "a limpeza"):
+                      "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso",
+                      "a loja nasceu com a conta para receber, vazia", "a faixa em /painel/canal", "o dono liga o dinheiro na loja",
+                      "com o dinheiro ligado, sem faixa em /painel/encomendas", "a limpeza", "a conta da loja desfeita revogou-se"):
             self.assertTrue(passos[passo]["ok"], passo)
         self.assertEqual({p for p in passos if passos[p].get("fase_escrita_a_mao")},
-                         {"certo: fase aguarda_es", "certo: fase cancelado", "ilegivel: fase abandonado"})
+                         {"certo: fase cancelado", "ilegivel: fase abandonado"})
         # Nada fica vivo, nem a espera de ninguem.
         self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case c WHERE c.nome_negocio LIKE 'Medicao KAM-531 %%' AND ("
                                   "c.fase NOT IN ('cancelado', 'abandonado', 'rejeitado') OR EXISTS (SELECT 1 FROM platform.review_case r "
@@ -794,6 +825,9 @@ class TestDocumentosDaLoja(ComServico):
         self.antivirus.ligado = False
         self.assertEqual(self.enviar(dono, "bi", papel("bi")), {"aceite": False, "motivo": "mais_tarde"})
         self.assertEqual(self.uma("SELECT count(*) FROM platform.kyc_check WHERE onboarding_id = %s", registo), 0)
+        # Ao dono diz-se «mais tarde»; a nos, qual dos tres falhou.
+        linhas = [json.loads(x) for x in self.lote.registo.read_text(encoding="utf-8").splitlines() if '"documento_por_receber"' in x]
+        self.assertEqual([(x["error_code"], x["latency_ms"] >= 0) for x in linhas], [("AntivirusIndisponivelError", True)])
         # O incidente de 2026-12-28: a porta fechada, enquanto o antivirus nao arranca. Nao entra, nao passa por limpo, e o
         # mesmo `onboarding-lote` volta a receber quando ele abrir.
         porta = self.antivirus.parar()

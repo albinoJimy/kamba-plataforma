@@ -240,6 +240,7 @@ class TestDeploy(Ensaio):
     def test_release_valida_fica_implantada_sem_reverter(self):
         desfecho = self.implantar([deployment("gwy", NOVA)])
         self.assertEqual(desfecho.estado, "implantado", desfecho.registo)
+        self.assertIn("consola do servidor", desfecho.registo[-1])
         self.assertIsNone(desfecho.segundos_de_reversao)
         self.assertFalse([p for p in self.escritas() if p[0] != "apply"])
         self.assertEqual(self.imagem("gwy"), NOVA)
@@ -270,7 +271,7 @@ class TestDeploy(Ensaio):
         staging.argumentos(analisador)
         espera = analisador.parse_args(["--ambiente", "staging", "--kubeconfig", "k", "--contexto", "c"]).espera
         self.assertEqual(espera, staging.ESPERA_S)
-        # So para Deployments de uma replica: com duas, a espera dobra e o tecto pode passar (KAM-424).
+        # So para Deployments de uma replica: com duas, a espera dobra e o tecto pode passar (KAM-424), e o `litellm` tem tres (KAM-567).
         self.assertLessEqual(2 * espera, PRAZO_DE_REVERSAO_S)
 
     def test_aceita_a_opcao_do_job_que_puxa(self):

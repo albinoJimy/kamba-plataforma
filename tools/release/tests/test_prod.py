@@ -169,6 +169,7 @@ class TestInstalar(Ensaio):
         codigo, texto = self.instalar("a", "v0.1.0")
         self.assertEqual((codigo, len(self.cluster.escritas), len(self.corridas)), (0, antes, 1), texto)
         self.assertIn("nada a mudar", texto)
+        self.assertIn("consola do servidor", texto)
 
     def test_um_valor_novo_ou_um_servico_por_pronto_reaplica(self):
         self.instalar("a", "v0.1.0")

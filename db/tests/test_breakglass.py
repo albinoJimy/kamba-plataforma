@@ -1794,6 +1794,14 @@ class TestOModuloDoHost(unittest.TestCase):
         modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
         self.assertIn('"${chave.perfil}:${chave.pessoa}"} ${chave.chave}', modelo)
 
+    def test_o_portao_do_host_procura_a_base_no_k3s(self) -> None:
+        """KAM-613: sem o espaco, o portao pedia ao Docker um contentor que o servidor nao tem."""
+        principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
+        self.assertRegex(principal, r'espaco_da_base +=.*"kamba-\$\{var\.ambiente\}"')
+        self.assertRegex(principal, r'contentor_da_base += "postgres"')
+        modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        self.assertIn("\n      KAMBA_BREAKGLASS_ESPACO=${espaco_da_base}\n", modelo)
+
 
 class TestLigacoesReservadas(ComBase):
     """KAM-308: o `kamba_breakglass` liga pelas ligacoes que a base reserva."""

@@ -28,7 +28,6 @@ funcoes:
     pede:
       - https
     falta:
-      - "medicao KAM-578"
       - "parecer KAM-558"
   - id: limpeza
     nome: "Os dados apagam-se no prazo de cada classe"
@@ -77,8 +76,6 @@ funcoes:
     abre: primeira_loja
     pede:
       - documentos
-    falta:
-      - "medicao KAM-530"
   - id: ligar_numero
     nome: "O dono liga o número do WhatsApp da loja"
     abre: primeira_loja
@@ -185,8 +182,6 @@ funcoes:
       - escolhas
       - definicoes
       - comprovativos
-    falta:
-      - "codigo KAM-595"
   - id: revisao
     nome: "O resumo final, o prazo para pagar e «Refazer pedido»"
     abre: primeira_loja
@@ -349,7 +344,6 @@ funcoes:
     nome: "Uma frase vaga pergunta, em vez de mudar o carrinho. Gasta com o modelo"
     abre: primeira_loja
     falta:
-      - "medicao KAM-583"
       - "textos"
   - id: gestao
     nome: "Reservas, correcção de encomendas e ficha do cliente no painel"
@@ -459,17 +453,18 @@ antes_de_abrir:
   - KAM-540
   - KAM-550
   - KAM-558
+  - KAM-567
   - KAM-568
   - KAM-569
   - KAM-574
   - KAM-575
   - KAM-577
   - KAM-581
-  - KAM-592
   - KAM-593
-  - KAM-595
   - KAM-596
   - KAM-607
+  - KAM-613
+  - KAM-615
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -735,8 +730,8 @@ diferencas:
     funcao: criar_loja
     estado: em_falta
     razao: >-
-      KAM-530: a criação da loja a partir do registo aprovado, ligada só em `staging`, para medir. Falta a medição
-      e a ordem do fundador para produção.
+      KAM-530: a criação da loja a partir do registo aprovado, medida em `staging` a 2026-12-30
+      com uma loja que nasceu sozinha. Falta a ordem do fundador para produção.
     credor: KAM-530
   - eixo: variavel
     nomes:
@@ -856,6 +851,7 @@ diferencas:
       - "agr:KAMBA_ENTREGA_AO_DOMICILIO"
       - "com:COM_DELIVERY_ENABLED"
       - "com:COM_MORADA_DE_ENTREGA"
+      - "onboarding-web:COM_MORADA_DE_ENTREGA"
       - "worker-canal-entrada:COM_MORADA_DE_ENTREGA"
     difere: só em staging
     funcao: entrega
@@ -895,7 +891,7 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: medido em `staging`; falta
-      a ordem do fundador para produção, e que uma loja nova tenha conta para receber (KAM-595). A transferência só se
+      a ordem do fundador para produção. Uma loja nova já nasce com conta para receber (KAM-595). A transferência só se
       oferece com o IBAN escrito, na página que a função `comprovativos` liga, e por isso a pede; o numerário liga-se
       nas definições.
     credor: KAM-400
@@ -1272,9 +1268,18 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
-      carrinho. Falta medir em `staging` com o modelo verdadeiro, aprovar os três textos e a ordem do fundador para
-      produção.
+      carrinho. Medido em `staging` com o modelo verdadeiro; falta aprovar os três textos e a ordem do fundador
+      para produção.
     credor: KAM-587
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PASSOS_DO_TURNO"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-612: escreve no registo quanto demora cada passo de uma resposta. São umas vinte linhas por mensagem: liga-se
+      para medir, e não serve ao cliente nem à loja.
+    credor: KAM-612
   - eixo: variavel
     nomes:
       - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
@@ -1543,6 +1548,15 @@ diferencas:
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
       ordem do fundador para produção.
     credor: KAM-412
+  - eixo: job
+    nomes:
+      - "leitura-da-auditoria"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-601: não há diferença. Está parado (`suspend: true`) nos dois manifestos e serve só de molde ao Job que uma
+      pessoa cria à mão num incidente. Aparece aqui porque de staging se lê o inventário, que o diz agendado, e de
+      produção o manifesto.
   - eixo: job
     nomes:
       - "reanalise-do-screening"

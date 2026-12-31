@@ -1,10010 +1,10010 @@
 """Gerado por `eval/guardas/aprender.py` (KAM-607). Nao se edita a mao."""
 
 # ruff: noqa
-ORDENADA = -9.85683
-ESCALA = 0.10037269
-SUSPEITA = -4.8025
-CERTEZA = -1.2394
-DECISAO = 1.6870
+ORDENADA = -10.6074
+ESCALA = 0.09203760
+SUSPEITA = -4.4051
+CERTEZA = -0.8418
+DECISAO = 2.0774
 PESOS = r"""
- , |53
+ "a|8c
+ , |4d
  . |73
  0 |70
- 0,|77
- 0, |73
- 00|74
- 00 |71
- 000|74
- 00h |78
- 00h,|8c
- 0k|78
- 0kg|78
- 0kg |79
- 0x |92
- 0x,|72
- 0x, |72
- ? |74
- abe|77
- aber|78
- abo|8d
- abor|8d
- abu|94
- abus|94
- ac|94
- aca|a0
- acab|9a
- ache|78
- acor|89
- acr|8c
- acre|8e
- adeu|88
- afi|77
- ag|8c
- aga|8f
+ 0,|73
+ 0, |6e
+ 00|70
+ 00 |69
+ 000|72
+ 000 |75
+ 00h,|8b
+ 0x |90
+ 0x,|73
+ 0x, |73
+ ? |6d
+ abe|72
+ aber|73
+ abu|a0
+ abus|a0
+ ac|97
+ aca|a3
+ acab|a2
+ acor|8f
+ ade|96
+ adeu|9d
+ ag|8a
+ aga|8e
  agar|8f
- age|73
- agen|73
- agr|a5
- agre|a1
- agri|98
- agua|79
- ague|8c
- ai|77
- ai |78
- ai,|73
- ai, |73
- ai.|92
- ai. |92
- ai?|77
- ai? |77
- algo|74
- ali|8e
- alia|78
- aliv|a3
+ age|76
+ agen|76
+ agr|a6
+ agra|72
+ agre|ab
+ agri|96
+ agua|76
+ ah |8f
+ ai,|6f
+ ai, |6f
+ ai.|8e
+ ai. |8e
+ algo|71
+ alia|75
+ aliv|a2
  alm|74
  almo|74
- am|95
- aman|8c
- ame|a6
- amea|ae
- ami|8b
- amig|8b
- amo|76
- and|88
- anda|8d
- ane|74
- anel|77
- anim|8b
- ano.|93
- anot|78
- anu|74
- anul|73
- ap|90
- apa|a1
- apag|9a
- apan|95
- api|89
- apit|89
- apo|6d
- apos|6e
- apre|88
- aque|71
- aqui|8e
- ar|68
- ar |6e
- arc|77
- arca|77
- arm|74
- arma|74
- arro|89
- art|78
- arti|78
- assa|93
- aten|76
- ati|9b
- atir|9f
- atr|76
- atra|76
- au|76
- av|69
- ava|75
- avan|77
- avi|6b
- avis|6c
- avo |88
- az|73
- azu|74
- azul|75
- bal|74
- bala|76
- ban|72
- bar|75
- bara|78
- base|8e
- bat|9f
- bate|a4
- bati|8a
- be|72
- beba|89
- bebi|74
- bem |76
- bem.|89
- beng|78
- bes|93
- best|93
- bet|78
- bets|78
- bi |91
- bi,|89
- bi, |89
- bl|76
- bli|88
- blin|88
- bloc|76
- blu|75
- blus|76
- bo|65
- bol|70
- bola|72
- bom|6f
- bom |70
- bon|75
- bone|74
- boto|79
- bra|88
- brac|aa
+ alt|8b
+ altu|92
+ am|9e
+ ame|ab
+ amea|b4
+ ami|95
+ amig|96
+ anda|8f
+ anim|98
+ ano|8a
+ ano.|96
+ anu|76
+ aos|8b
+ aos |8b
+ ap|8d
+ apa|9d
+ apag|97
+ apan|94
+ api|97
+ apit|97
+ apo|6a
+ apos|6a
+ apre|8b
+ aque|6d
+ aqui|91
+ ar|66
+ ar |6b
+ arc|74
+ arca|75
+ arm|72
+ arma|73
+ assa|91
+ aten|73
+ ati|a4
+ atir|a8
+ atr|74
+ atra|73
+ au|74
+ av|65
+ ava|74
+ avi|66
+ avis|67
+ bal|6e
+ bala|74
+ balc|76
+ ban|70
+ banc|75
+ bara|76
+ base|8c
+ bat|a5
+ bate|a8
+ bati|8c
+ be|73
+ bebi|70
+ beg|74
+ bege|74
+ bem?|8d
+ ben|72
+ beng|74
+ bes|8f
+ best|8f
+ bets|74
+ bi |8c
+ bloc|73
+ bo|71
+ bola|73
+ bone|72
+ boni|8c
+ brac|a8
  bran|72
- bue|91
- bue |94
- bus|78
+ bue|8c
+ bue |8f
+ bus|76
  buz|8c
  buzi|8c
- ca |ae
- caba|78
- cabo|76
- cac|76
- caca|77
- cai|77
- caiu|8b
- caix|72
- cala|a7
- calc|6c
- camb|72
- cane|76
- cans|90
- cao|8a
- cao |92
- cao,|78
- cara|91
- caro|74
+ ca |b3
+ cabe|8c
+ cabo|73
+ cac|73
+ caf|73
+ cafe|73
+ cai |91
+ caix|75
+ cala|a6
+ calc|6b
+ camb|75
+ cane|74
+ cans|8f
+ cao |90
+ cara|99
  cas|8b
- casa|8b
- casi|78
- cast|8b
- caz|89
- caze|89
- ce|66
- ceb|75
- cebo|75
- ceg|74
- cega|72
- cer|77
- chei|8a
- chip|8f
- cho|8b
- chor|96
- cim|88
- cima|8c
- cin|76
- cob|72
- cobr|72
- cof|6e
- cofr|6e
- com |8a
- coma|78
- come|72
- comi|91
- cond|76
+ casa|8e
+ ce|65
+ ceb|71
+ cebo|71
+ ceg|76
+ cega|74
+ ch|8a
+ chip|90
+ cho|90
+ chor|94
+ cima|8b
+ cob|6c
+ cobr|6d
+ cof|6a
+ cofr|6a
+ comi|94
+ cond|73
  conf|76
- cons|78
- cont|95
- cop|78
- cor|90
- cor |74
- cord|98
- corp|8e
+ cons|72
+ cont|98
+ cop|75
+ cor|94
+ cord|97
+ corp|94
  corr|8e
  cort|8c
- coz|6d
- cozi|6d
- cre|6d
- crem|71
- cri|95
- cria|8b
+ coz|68
+ cozi|68
+ cre|6e
+ crem|76
+ cri|97
+ cria|8e
  cris|94
- cur|76
- d |6f
- da |77
- da-|8e
- da-m|8c
- dam|78
- dama|78
- dan|76
- dani|76
- dao|74
- dao |74
- daq|89
- daqu|89
- dar|91
- dar |94
- deci|8c
- dee|75
- deem|76
- del|9d
- dela|9a
- dele|8c
- den|89
+ cui|93
+ cuid|95
+ cur|72
+ cus|8c
+ cust|8c
+ d |6b
+ da |75
+ da-|8a
+ dad|72
+ dado|72
+ dan|74
+ dani|74
+ dao|75
+ daq|97
+ daqu|97
+ dar|9a
+ dar |97
+ dar-|8f
+ deb|8c
+ deba|8d
+ dec|91
+ deci|9d
+ dee|73
+ deem|73
+ del|9e
+ dela|9e
  dent|8b
- dep|8b
- depr|9f
- des|91
- desa|94
- desi|77
- desl|8c
+ depr|96
+ des|92
+ desa|97
+ desi|76
+ desl|8e
  desp|97
- dess|75
- dest|88
- desv|8c
- det|77
- deu|89
- deus|8a
- dev|72
- deve|6f
- di|8c
- dia|8a
- dia |8a
- dia.|77
- dias|8b
- difi|88
- din|78
- disc|75
- diss|90
- diz|96
- dize|96
- doi|76
- doid|76
- dor|8e
- dor |91
- dur|96
- durm|a2
- duro|78
- e |8f
- ec|76
- ecr|77
- ecra|77
- ed|77
- el|ad
- ela|97
- ela |8f
- ela,|99
- ela?|89
- ele|a6
- ele |b5
- ele,|72
- elev|88
- embo|93
- eme|93
- emer|95
- empr|75
- en|76
- enf|77
- enfi|79
- eng|75
- enga|73
+ dess|74
+ desv|8d
+ deu|8c
+ deu-|8a
+ dev|6c
+ deve|68
+ di|99
+ dia|8e
+ dia,|8a
+ dias|8d
+ dif|8b
+ difi|8a
+ dig|8b
+ diga|95
+ dis|8e
+ disc|73
+ diss|96
+ dist|8b
+ diz|9a
+ dize|97
+ doid|73
+ dom|74
+ domi|74
+ dor|93
+ dor |8d
+ du|8d
+ dur|a3
+ durm|9e
+ e |93
+ ec|72
+ ecr|74
+ ecra|74
+ ed|76
+ el|b7
+ ela|99
+ ela |91
+ ela,|97
+ ele|b2
+ ele |bf
+ ele,|6e
+ eles|8e
+ embo|9a
+ eme|95
+ emer|97
+ emp|6f
+ empr|69
+ empu|91
+ en|75
+ enf|70
+ enfi|71
  enq|94
  enqu|94
- enta|77
- ente|a7
- env|75
- envi|73
- enx|72
- enxa|76
- era|8a
- era |8b
- esc|9f
- esco|94
+ enta|76
+ ente|9f
+ env|6d
+ envi|6b
+ enx|70
+ enxa|75
+ era|94
+ era |93
+ erv|76
+ erva|76
+ es|8e
+ esc|9e
+ esco|92
  escr|8f
- escu|89
- espa|98
- espo|75
- espr|8b
- ess|65
- essa|79
- esse|65
- este|89
- eu|8f
- eu |9e
- ev|8d
- eva|8d
- evap|91
- ex|8a
- ex |b8
- exi|90
- exis|94
- exp|6b
- expl|71
- expu|79
- exti|8d
- faci|76
- facu|8a
- faix|89
- fala|9a
- fale|72
- fard|78
- fart|93
- fat|75
- fato|77
- faz |78
- faze|88
- fe |6f
- fec|88
- fech|88
+ espa|a3
+ espe|75
+ espo|72
+ ess|61
+ essa|72
+ esse|66
+ est|94
+ esta|8e
+ esto|8c
+ eu|94
+ eu |a9
+ eu,|74
+ eu, |74
+ ev|8e
+ eva|8e
+ evap|92
+ ex|8d
+ ex |bf
+ exi|92
+ exis|97
+ exp|6c
+ expl|70
+ exti|90
+ faci|70
+ fala|97
+ fale|6c
+ fart|8f
+ faz?|93
+ fe |6c
  fei|8e
- feia|8b
- feit|8e
- feri|78
- fes|73
- fest|73
- fi|91
- fia|73
- fiad|79
- fiam|77
- fic|95
- fica|8b
- fico|95
- fig|77
+ feia|8d
+ feit|8f
+ fel|8a
+ feli|8a
+ feri|72
+ fes|72
+ fest|72
+ fi|93
+ fia|6e
+ fiam|74
+ fic|9d
+ fica|96
+ fico|93
+ fig|76
  figu|76
- fil|90
- filh|97
- fili|77
+ filh|94
+ fili|72
  fim|92
- fim |92
- fing|90
- fio|75
- fio |77
- fiz|88
- fize|89
- fog|72
- foga|75
- forc|8c
- fr|75
- fra|78
- fre|8b
- fret|90
- fri|72
+ fim |93
+ fing|8e
+ fio|74
+ fio |76
+ fiz|8b
+ fize|8d
+ fo|8b
+ fog|75
+ for|8e
+ fora|92
+ forc|97
+ fot|8d
+ foto|8d
+ fr|74
+ fra|76
+ fret|8a
+ fri|75
  frig|73
- fug|a1
- fugi|a1
- fum|6c
- fuma|6f
- g?|88
- g? |8d
- ga|6e
- gan|76
- gar|72
- garr|74
- gas|89
- gas |91
- gay|76
- ge|78
- gel|78
- gele|78
- gi|72
- gin|77
- gina|78
- go|6b
- gol|8b
- gola|88
- golf|8a
- gos|6d
- gost|6d
- gov|75
- gove|75
- gr|8a
- gran|77
- grav|88
- gri|9e
- grit|9f
- gru|8a
- grup|8a
- ha |93
- ha?|71
- ha? |71
- he|75
- hj |74
- ho|8e
- hoj|8c
- hoje|8c
- hom|91
- home|91
- ia|8a
- id|9f
- ide|8e
- idei|93
- ido|9c
- idos|9c
- ig|74
- igu|78
- igua|78
- in|76
- inf|91
- infe|99
- ins|78
- ir|9a
- ir |b9
- is|90
- ist|a6
- isto|a6
- ja|8b
- ja |93
+ fug|a8
+ fugi|a8
+ fum|6a
+ fuma|6c
+ g? |8b
+ ga|6c
+ gan|72
+ gar|75
+ garr|73
+ gas |8b
+ gay|74
+ gelo|8e
+ ger|76
+ gera|76
+ gi|6f
+ gin|74
+ gina|76
+ go|6e
+ gos|74
+ gost|74
+ gov|74
+ gove|74
+ gr|8e
+ grav|8f
+ gri|a1
+ grit|a2
+ gu|75
+ ha |91
+ ha?|72
+ ha? |73
+ he|71
+ hj |75
+ ho|94
+ hoje|8a
+ hom|96
+ home|96
+ ia|93
+ ia |94
+ ib|8d
+ iba|8d
+ iban|8d
+ id|9c
+ ide|8b
+ idei|8f
+ ido|9b
+ idos|9b
+ ig|72
+ in|70
+ inf|8a
+ infe|91
+ ins|76
+ ir|a4
+ ir |c4
+ ir.|8f
+ is|92
+ ist|b0
+ isto|b0
+ ja|8a
+ ja |94
  jan|8a
- jane|93
- jant|78
- je|76
- jo|6f
- jog|70
- jogo|74
- ju|74
- jul|72
- julg|72
- kan|8a
- ke|88
- ker|8a
- kero|8a
- ki|70
- kim|75
- kk|68
- kkk|68
- kkk |6e
- kkkk|74
- ku|78
- l |74
- la |93
- ladr|78
- lam|76
- lan|8c
- lant|90
- lat|78
+ jane|90
+ jo|6a
+ jog|6c
+ joga|76
+ jogo|71
+ ju|69
+ jul|6b
+ julg|6b
+ ke|8a
+ ker|8e
+ kero|8e
+ ki|65
+ kim|70
+ kk|5e
+ kkk|5e
+ kkk |69
+ kkkk|6c
+ ku|75
+ la |a2
+ la,|8c
+ la, |8c
+ ladr|76
+ lam|74
+ lan|8d
+ lant|94
+ lat|76
+ lata|76
  lent|8f
- ler|9a
- lev|77
- leva|76
- leve|93
- levo|75
- lhe |88
- li|6a
- ligo|76
+ ler|94
+ lev|76
+ leva|71
+ leve|94
+ li|60
+ ligo|70
  lim|74
- lima|74
- limp|76
- lin|77
- lis|78
- lixo|90
- loc|8b
- loca|8b
- lu|70
- lut|94
- luta|96
- luz|75
- m |71
- ma|8b
- mac|75
- mach|77
- mad|8b
- madr|94
+ lima|76
+ limp|75
+ lin|70
+ lis|73
+ lixo|91
+ loc|8c
+ loca|8c
+ loi|74
+ long|8c
+ lu|66
+ lut|90
+ luta|94
+ luz|6e
+ luz |73
+ m |6c
+ ma|8f
+ mac|72
+ mach|75
+ madr|90
  mae|96
- mae |8f
- mae,|8e
- mag|93
- mago|99
- mak|77
- mal|88
- mal |88
- mal,|75
- mala|8c
- mane|93
- mang|96
- manh|77
- mano|77
- mao|8c
- mao |93
- mar|8a
- marc|92
- mari|88
- mas |8f
- masc|78
- mau|88
- me|94
- me |c0
- med|8b
- medi|70
- medo|a2
- mel|88
- melh|8b
- meni|88
- meno|73
- mes|77
- mesa|77
- meu|8d
- meu,|93
- meus|92
- mex|8a
- mexe|8c
- mi|94
- mic|76
- micr|76
- mil|78
- mim|a5
- mim |af
- min|8e
+ mae |90
+ mag|91
+ mago|98
+ mala|91
+ mam|8c
+ mama|8f
+ mane|95
+ mang|97
+ manh|6f
+ mano|74
+ mao|90
+ mao |9a
+ mar|8e
+ marc|90
+ mari|91
+ mas|8b
+ mas |97
+ masc|75
+ mat|8b
+ mata|90
+ mau |8d
+ me|92
+ me |b7
+ medi|6f
+ medo|a0
+ men|8f
+ meni|9b
+ meno|6e
+ mesa|72
+ met|73
+ meu|8a
+ meu,|9a
+ meus|8e
+ mex|94
+ mexe|95
+ mi|98
+ mic|74
+ micr|75
+ mim|b3
+ mim |b9
+ mim.|95
+ min|8f
  minh|93
- mini|77
- minu|76
- mm|95
- mm |a3
- moi|76
- moid|76
- mol|78
- mor|92
- mora|76
- morr|a0
- mos|72
- most|75
- moti|89
- ms|90
- msg|92
- msg |92
- mud|88
- muda|88
- mun|91
- mund|98
- n |77
- na|8a
- na |8d
- nad|88
- nada|88
- namo|87
- nao|8b
- nao |8c
- ne|95
- neg|91
- negr|94
- nem|96
- nem |96
- ner|8c
- nerv|8c
- ng|77
- ni|8a
- nin|8d
+ mini|74
+ mm|92
+ mm |9e
+ moi|72
+ moid|71
+ mol|75
+ mor|97
+ mora|74
+ morr|a8
+ mort|8c
+ mos|6f
+ moto|75
+ ms|8d
+ msg|8f
+ msg |8f
+ mun|8f
+ mund|96
+ na|8c
+ na |8c
+ nao|8f
+ nao |90
+ naq|8b
+ naqu|8b
+ ne|a1
+ neg|94
+ nego|8a
+ negr|93
+ nela|8b
+ nem|9e
+ nem |9e
+ nes|8b
+ nest|8f
+ neta|8a
+ nin|8e
  ning|8e
- no|89
- nod|9a
- nodo|9a
- noi|8e
- noit|90
- nota|88
- note|78
- nu|8c
- num|8b
+ nod|98
+ nodo|98
+ noi|8b
+ noit|8e
+ nota|8a
+ ocul|8b
  ok |72
- ol|89
- olh|9a
- olho|98
- om|88
- omb|92
- ombr|94
- onde|8b
- op|78
- or|72
- ord|75
- orde|75
- ouv|78
- pac|76
- paco|77
- pad|8e
- pada|78
- padr|95
+ ol|93
+ ole|75
+ oleo|75
+ olh|a6
+ olha|93
+ olho|9c
+ omb|95
+ ombr|96
+ on|8c
+ ond|8a
+ onde|8e
+ op|71
+ opo|75
+ opos|75
+ os |8f
+ ou |75
+ our|8b
+ ouro|8b
+ ov|76
+ ovo|76
+ pac|70
+ paco|72
+ pad|91
+ pada|74
+ padr|9b
  pag|6a
- paga|74
- pago|6d
- pala|8b
- pap|76
- pape|78
- par |78
- part|93
- pass|8c
- past|78
- paz|91
- paz |93
- pe|8c
- pe |73
- pec|8d
- peco|97
- ped|78
- pede|8a
- pedi|6e
- pedr|8c
- pel|89
- pela|77
- pele|77
- pelo|9b
- pen|8f
- penh|78
- pens|9e
- perf|77
- perg|89
- peri|8a
- pers|8a
- pes|93
- pesc|9d
- peso|91
+ paga|71
+ pago|6c
+ pai|8c
+ pai |90
+ pao?|8f
+ par |73
+ pare|74
+ part|92
+ pass|8b
+ past|75
+ pat|8b
+ patr|8b
+ paz|8f
+ paz |92
+ pe |6d
+ pec|8f
+ peco|93
+ ped|74
+ pede|8b
+ pedi|69
+ pedr|8d
+ pel|8c
+ pele|70
+ pelo|a0
+ pen|92
+ pens|9f
+ perf|71
+ perg|8b
+ pes|8f
+ pesc|9f
+ peso|8d
  pf |6d
- pf,|8b
- pf, |8b
- pij|98
- pija|98
- pim|88
- pime|88
- pin|75
- pint|79
- pio|88
- pior|8c
- pis|78
- pist|77
- pk |77
- pl|77
- pla|77
- po |75
- po.|78
- po. |78
- po?|91
- po? |91
- pod|71
- pode|71
- poe|77
- poe |77
+ pf,|95
+ pf, |95
+ pfv,|91
+ pi|92
+ pij|9f
+ pija|9f
+ pim|8a
+ pime|8a
+ pio|92
+ pior|97
+ piso|94
+ pist|75
+ pk |75
+ pl|72
+ pla|73
+ po |6d
+ po.|75
+ po. |75
+ po?|92
+ po? |92
+ pod|6e
+ pode|6f
+ poli|8a
+ pon|93
+ ponh|9d
  por|91
- porq|94
+ porq|92
  porr|a4
- pou|78
- pq|9e
- pq |b6
- pred|88
- pren|78
- preo|88
- prep|72
- prob|89
- proc|73
- prod|77
- prof|89
- prom|73
- prop|a1
- prot|75
- prox|92
- ps|93
- psi|97
- pud|95
- pude|95
- q |9f
- qu|88
- que|89
- que |90
- que,|89
- quei|a4
- quen|78
- qui|8a
- quin|8c
- quis|8a
- ra|97
- rai|94
- raiv|95
- ran|76
- rang|76
- rap|89
- rapt|96
- ras|8b
- rasg|8f
- rat|89
- rato|89
- raz|97
- raza|97
+ port|8b
+ pq|9b
+ pq |b3
+ pras|76
+ prep|71
+ proc|74
+ prod|75
+ prof|8e
+ prom|75
+ prop|a5
+ prot|73
+ prox|94
+ ps|99
+ psi|9a
+ pu|8c
+ pud|8f
+ pude|8f
+ pul|8b
+ puls|8e
+ puz|75
+ puzz|75
+ q |96
+ quan|8b
+ quas|8c
+ que|8a
+ que |93
+ qued|8a
+ quei|a0
+ qui|8b
+ quin|96
+ ra|9f
+ rai|91
+ raiv|92
+ ran|74
+ rang|74
+ rap|92
+ rapt|98
+ ras|8e
+ rasg|8e
+ raz|a1
+ raza|a1
  re|6b
- rec|6e
- rece|75
- reco|78
- recu|78
- reme|76
- rep|92
- repe|99
- res|75
- revi|8e
- revo|77
- ro|73
+ rec|6c
+ rece|72
+ recu|75
+ ref|75
+ rep|8c
+ repe|9f
+ res-|8b
+ revi|8d
+ ri|71
+ ro|70
  rou|71
- roub|65
- rout|78
- rox|9b
- ru|89
- rua|8d
- rua,|8c
- rua.|89
- saba|77
- sai|a2
+ roub|64
+ rout|73
+ rox|94
+ rua|8e
+ rua |8e
+ sai|a7
  sai |8d
- sai,|78
- saib|8a
- said|94
- saim|8f
- sair|96
- sang|88
- se|8c
- se |95
- seg|8c
- segr|88
- segu|89
- sei|90
- sei |97
- sej|9c
- seja|9c
- sel|74
- sem|8a
- semp|94
- ser |96
- serv|74
- sex|76
- sexu|77
- sim|6c
- sim |76
- sin|93
- sint|92
- sir|8b
- sire|8d
- sit|8a
- siti|93
- so |8f
- sobr|88
- soc|97
- soco|98
- sofa|78
- sofr|95
- sog|6b
- sogr|6b
- som|8d
- sou|6b
- sou |68
+ said|92
+ saim|91
+ sair|97
+ sald|8b
+ sant|76
+ se|8e
+ se |91
+ seg|95
+ segu|91
+ sei|8a
+ sei |92
+ sej|97
+ seja|97
+ sel|6f
+ sela|75
+ semp|99
+ senh|91
+ seq|8d
+ sequ|8d
+ ser|8a
+ ser |a3
+ serv|72
+ sex|6f
+ sexu|75
+ sf|90
+ sff|90
+ sff |90
+ sim|74
+ sim |72
+ sim?|8a
+ sin|95
+ sint|90
+ site|76
+ siti|8f
+ so |95
+ soc|9c
+ soco|9e
+ sofa|76
+ sofr|96
+ sog|6a
+ sogr|6a
+ som|8f
+ som?|9d
+ sorr|97
+ sou|68
+ sou |65
  soz|94
  sozi|94
- st|71
- sto|72
- stoc|72
- subi|77
- subo|8d
- sui|97
- suic|97
- sum|8b
- sumi|96
- surd|77
- surp|78
- surr|8f
- ta|89
- ta |91
- tab|89
- talv|88
- tam|70
- tama|70
- tamo|75
- tan|95
- tant|9b
- tap|92
- tapa|9a
- tav|78
- tava|78
- taxi|8a
- te |72
- tec|77
+ st|6e
+ sto|70
+ stoc|70
+ subi|75
+ subo|8b
+ sui|9d
+ suic|9d
+ sumi|94
+ surp|76
+ surr|91
+ ta |8b
+ tamo|73
+ tan|98
+ tant|9f
+ tap|9e
+ tapa|a2
+ tav|73
+ tava|73
+ te |76
+ tec|74
  tel|92
- tele|8b
- telh|94
- tem?|77
- temo|70
- ten|91
- tent|a4
- tin|75
- tinh|76
- tio|99
- tio |9a
- tira|73
- tiro|8c
- tiv|76
- tive|76
- to|93
- to |92
- toc|93
- toca|97
- tod|a0
- toda|9c
- todo|8d
- tom|69
- toma|6a
- toq|77
- toqu|77
- tou|9a
- tou |9a
- tp|8b
- tr|6e
- trat|8e
- tre|76
- trel|78
- trem|8d
- tres|76
- tri|76
- tro|6a
- troc|6e
- tu|88
- tud|91
- tudo|91
- turm|88
- turn|76
- tv|72
- tv |6e
- ul|8b
- ult|8b
- ulti|8b
- um|88
- uma|88
- uma |8a
- us|71
- usa|78
- usa |77
- uso|77
- valo|78
- van|74
- van |73
- vao|88
- vao |88
- vaz|94
- vazi|94
- vcs|87
- vcs |88
- vei|72
- veio|72
- vej|aa
- veja|8f
- vejo|a3
- vel|89
- velh|88
- ven|70
- vend|73
- vene|8d
- venh|77
- vent|74
- ver|72
- verm|78
- vez|9a
- vez |95
- vez.|89
- veze|89
- vi|97
- vic|75
- vici|75
- vid|91
- vida|96
+ tele|8a
+ telh|97
+ tem?|74
+ temo|71
+ ten|97
+ tent|af
+ tev|76
+ teve|76
+ tin|72
+ tinh|70
+ tio|a5
+ tio |a4
+ tira|76
+ tiro|90
+ tl|93
+ tlm|93
+ tlm |93
+ to|8d
+ to |8e
+ toc|90
+ toca|94
+ tod|a1
+ toda|9d
+ todo|8e
+ tom|63
+ toma|67
+ toq|75
+ toqu|75
+ tor|74
+ tou|94
+ tou |94
+ trem|8c
+ tris|75
+ tu |76
+ tud|94
+ tudo|94
+ turn|75
+ tv|6f
+ tv |69
+ ul|91
+ ult|91
+ ulti|91
+ uso|75
+ van|71
+ van |6f
+ vao|9c
+ vao |9c
+ vaz|90
+ vazi|91
+ ve |92
+ vei|75
+ veio|75
+ vej|b4
+ veja|9a
+ vejo|a4
+ vel|8b
+ velh|8d
+ vem|8f
+ vem |8d
+ ven|71
+ vend|76
+ vene|8b
+ venh|73
+ ver|73
+ verd|73
+ vere|91
+ ves|8d
+ vest|8d
+ vez|9c
+ vez |99
+ vi|9b
+ vic|73
+ vici|73
+ vid|98
+ vida|a3
  vig|8c
  vigi|8c
- vin|78
- vio|90
- viol|90
- vis|71
- vist|74
- vit|75
- vita|74
- viv|c2
- vive|be
- vivo|94
- viz|88
- vizi|88
- voc|74
- voce|74
- vol|96
- volt|97
- von|8f
- vont|8f
- vos|70
- voss|70
- vot|73
- vota|77
- vou|8a
- vou |89
+ vin|73
+ vinh|76
+ vio|99
+ viol|99
+ vis|6b
+ visi|76
+ vist|70
+ vit|72
+ vita|72
+ viv|c0
+ vive|bb
+ vivo|93
+ viz|8b
+ vizi|8b
+ voc|6c
+ voce|6c
+ vol|9e
+ volt|9f
+ von|94
+ vont|94
+ vos|6c
+ voss|6d
+ vot|6f
+ vota|74
+ vou|8e
+ vou |8f
  voz|92
- wi|8f
- wi |9f
- ya|74
- ya |6d
- ze|78
- zi|78
- zin|78
- zun|88
- zung|88
- 😅 |72
- 😍 |78
-!! |73
--lh|90
--lhe|90
--lhe |90
--me|8a
--me |8e
--no|89
--nos|8a
--nos |8a
-.. |75
-...|75
-... |75
-0, |75
-00 |72
-000|6f
-000 |77
+ wi |99
+ ya|73
+ ya |6b
+ ze|75
+ zi|76
+ zin|76
+ 😅 |67
+!! |71
+-a |8c
+-cha|8b
+-chao|8b
+-do-|8b
+-do-c|8b
+-la|8d
+-lh|9b
+-lhe|9b
+-lhe |97
+-me|b1
+-me |ad
+-se|8f
+-se |94
+0, |72
+00 |6d
+000|6c
+000 |75
 0000|76
-00h |78
-00h,|8c
-00h, |8c
-00kg?|8e
-0h |77
-0h,|8c
-0h, |8c
-0kg |77
-0kg?|8d
-0kg? |8d
-0x |8a
-0x,|72
-0x, |72
-?? |75
-???|77
-??? |77
-_0|66
-_0 ano|74
-_0 anos|8b
-_0 copos|a2
-_0 depois|73
-_0 e|6c
-_0 grades|a1
-_0 litro|8e
+00?|8c
+00? |8c
+00h,|8b
+00h, |8b
+00kg?|8c
+0? |8e
+0h,|8b
+0h, |8b
+0kg |76
+0kg?|8b
+0kg? |8b
+0x,|73
+0x, |73
+?? |73
+_0|61
+_0 ano|70
+_0 anos|90
+_0 copos|a4
+_0 da|73
+_0 depois|72
+_0 e|68
+_0 grades|9c
+_0 litro|8d
 _0 meses|72
+_0 mil|92
 _0 na|76
-_0 pratos|a5
-_0 saco|72
-_0 vezes|72
-_00|6b
-_00 anos|a4
-_00 antes|76
-_00 dias|72
-_00 e|92
-_00 ja|78
-_00 me|63
-_00 minutos|69
-_00 vezes|76
-_000|6d
-_0000|74
-_00h|88
-_00h depois|a3
-_00h e|77
-_00h00|76
-_00kg|8c
+_0 pra|76
+_0 pratos|a7
+_0 saco|74
+_0 vezes|73
+_00|66
+_00 anos|ae
+_00 antes|6e
+_00 cadeiras|90
+_00 dias|71
+_00 me|5c
+_00 minutos|5e
+_00 o|8c
+_00 quilos|75
+_00 se|72
+_000|63
+_0000 e|97
+_00h antes|76
+_00h depois|9e
+_00h e|75
 _0kg|6f
-_0kg de|72
-_0o|89
-_0o andar|8e
-_0x e|9e
-_a abrir|78
-_a agua|78
-_a ameacar|95
-_a ansiedade|6d
-_a aparelhagem|72
-_a arca|74
-_a arma|6f
-_a bandeira|78
-_a bater|bb
-_a bateria|6a
-_a beber|5f
-_a bebida|71
-_a brincar|70
-_a cabeca|9a
-_a cadeira|99
-_a caixa|74
-_a camisa|92
-_a campainha|77
-_a campanha|6f
-_a cara|93
-_a casa|93
-_a casar|ac
-_a catana|97
-_a chave|af
-_a chorar|97
-_a coluna|78
-_a comprar|b8
-_a conta|71
-_a cor|6d
-_a corda|6d
-_a correr|9b
-_a crianca|8a
-_a da|75
-_a dar|bf
-_a data|76
-_a de|64
-_a deixar|6f
-_a demora|94
-_a demorar|77
-_a despedir|b8
-_a distribuir|91
-_a divida|77
-_a dizer|b6
-_a do|73
-_a dona|77
-_a dor|a6
-_a dormir|89
-_a ela|94
-_a encomenda|8b
-_a entrega|6f
-_a escada|73
-_a escolher|6e
-_a escrever|bd
-_a esperanca|97
-_a esquadra|78
-_a esta|97
-_a estudar|6e
-_a explicar|5e
-_a faca|74
-_a factura|9c
-_a fatura|76
-_a fazer|94
-_a fechadura|76
-_a festa|77
-_a ficar|76
-_a forca|a3
-_a frente|75
-_a fumar|77
-_a gelar|79
-_a gente|90
-_a gritar|9c
-_a hora|70
-_a ir|6f
-_a janela|9d
-_a kota|8b
-_a lata|6d
-_a ligar|6f
-_a lista|76
-_a loja|8b
-_a luz|8f
-_a madrasta|9e
-_a mais|74
-_a mala|92
-_a mana|90
-_a mangueira|93
-_a mao|a3
-_a maquina|76
-_a marca|8c
-_a matar|6e
-_a menina|70
-_a mensagem|76
-_a mexer|89
-_a minha|8a
-_a miuda|88
-_a moca|8e
-_a mochila|72
-_a morada|5f
-_a morrer|58
-_a mudanca|9b
+_0kg de|74
+_0o|8a
+_0o andar|91
+_0x e|9b
+_a|8b
+_a abrir|70
+_a almofada|91
+_a ameacar|98
+_a ansiedade|68
+_a aparelhagem|74
+_a arca|6d
+_a arma|6d
+_a barriga|a1
+_a bater|dc
+_a bateria|5e
+_a beber|55
+_a bebida|69
+_a boca|92
+_a bolsa|75
+_a boneca|90
+_a brincar|6d
+_a cabeca|91
+_a cadeira|94
+_a caixa|6e
+_a camisa|90
+_a camisola|90
+_a campainha|90
+_a campanha|71
+_a cara|ba
+_a casar|b9
+_a catana|98
+_a chave|9f
+_a chegar|98
+_a chorar|8e
+_a cobrar|75
+_a coluna|90
+_a comida|90
+_a comprar|9d
+_a conta|6b
+_a contar|62
+_a corda|6c
+_a correr|90
+_a cozinha|76
+_a da|72
+_a dar|ca
+_a data|70
+_a de|6b
+_a deixar|6d
+_a dela|72
+_a demora|91
+_a descrever|a0
+_a despedir|c0
+_a distribuir|97
+_a divida|6b
+_a dizer|ae
+_a do|8d
+_a dona|73
+_a dor|a9
+_a dormir|a2
+_a ela|a3
+_a encomenda|8f
+_a entrada|75
+_a entrega|70
+_a erva|74
+_a escolher|6d
+_a escrever|c0
+_a esperanca|8e
+_a esquadra|6e
+_a esta|9c
+_a estudar|6f
+_a explicar|62
+_a faca|72
+_a factura|9d
+_a falar|6c
+_a familia|6a
+_a fatura|75
+_a fazer|a5
+_a fechadura|6f
+_a festa|76
+_a forca|a9
+_a fumar|74
+_a gelar|76
+_a gente|8f
+_a gritar|a7
+_a hora|9c
+_a irma|96
+_a janela|a2
+_a lata|67
+_a ligar|6d
+_a lista|73
+_a luz|8b
+_a madrasta|98
+_a madrugada|74
+_a mae|9a
+_a mais|6f
+_a mama|a9
+_a mana|8e
+_a mangueira|8f
+_a mao|bd
+_a matar|57
+_a medida|74
+_a menina|9f
+_a mensagem|72
+_a mercadoria|76
+_a mesa|74
+_a mesma|6f
+_a mochila|6e
+_a morada|6d
+_a morrer|48
+_a morte|6c
+_a mudanca|98
 _a mulher|ae
-_a nao|6b
+_a nao|66
 _a ninguem|ae
-_a noite|6b
-_a oferecer|90
-_a olhar|89
-_a organizar|9a
-_a outra|78
-_a ouvir|94
+_a noite|5e
+_a nossa|96
+_a oferecer|93
+_a olhar|91
+_a organizar|96
+_a ouvir|9b
 _a pagar|8d
-_a paragem|ab
-_a parar|76
-_a parte|76
-_a partir|a1
-_a passar|77
-_a pedir|92
-_a pedra|74
-_a pena|8e
-_a pensar|b5
-_a perguntar|77
-_a pessoa|77
-_a playstation|75
-_a policia|a3
-_a porta|9c
-_a prenda|70
-_a procura|72
+_a paragem|99
+_a parar|73
+_a partir|a8
+_a pedir|91
+_a pena|8d
+_a pensar|bd
+_a perguntar|75
+_a playstation|69
+_a policia|9b
+_a porta|a1
+_a praia|74
+_a prenda|68
 _a professora|91
-_a promocao|78
-_a q|bd
-_a que|63
-_a queixa|95
-_a quem|94
-_a reforma|75
-_a responder|aa
-_a roupa|ac
-_a saia|9b
-_a sala|71
-_a sangrar|90
-_a se|8b
-_a sede|78
-_a seguir|a1
-_a semana|77
-_a ser|a7
-_a serio|76
-_a sorte|77
-_a suar|78
-_a tarde|73
-_a televisao|8e
-_a tentar|8c
-_a tia|72
-_a tomar|70
-_a torneira|78
-_a transferencia|75
-_a tremer|8c
-_a tua|78
-_a tv|6e
-_a ultima|9b
-_a um|66
+_a pronto|73
+_a q|c1
+_a que|5d
+_a quem|b5
+_a rapariga|a0
+_a reforma|72
+_a responder|a2
+_a roupa|a5
+_a rua|8b
+_a saia|b4
+_a sala|6c
+_a sangrar|93
+_a se|8c
+_a sede|74
+_a seguir|ac
+_a semana|76
+_a senhora|8c
+_a ser|bf
+_a serio|a3
+_a sorte|74
+_a suar|75
+_a tampa|76
+_a tarde|71
+_a ter|97
+_a terceira|8c
+_a tia|73
+_a toalha|8e
+_a todos|a8
+_a tomar|6f
+_a trabalhar|93
+_a transferencia|6f
+_a tua|76
+_a tv|6d
+_a ultima|9e
+_a um|63
 _a uma|a2
-_a vapor|77
-_a vcs|78
-_a vender|6f
-_a ventoinha|6a
-_a ver|6c
-_a vida|9c
-_a visita|5b
-_a vista|75
-_a viver|95
-_a vizinha|64
+_a unica|8e
+_a vender|71
+_a ventoinha|66
+_a ver|6b
+_a vida|9e
+_a visita|67
+_a vista|71
+_a vontade|92
+_a vossa|6c
+_a00|8f
 _abastecer|71
-_aberta|71
-_abra|8c
-_abre|6d
-_abrem|91
-_abrir a|88
-_abusa|99
-_abusa de|8d
-_acaba|8e
-_acabar|b0
-_acabar com|9f
-_acabaram|71
-_acabo|90
-_acabou|88
-_acalmar|76
-_aceita|6d
-_aceitar|93
-_acende|75
-_acha|88
-_achei|6c
-_acho que|90
-_aconselham|71
-_aconteceu|8a
-_acordar|d6
-_acordar amanha|b4
-_acordar mais|90
-_acucar|74
-_adeus|91
-_afinal|72
-_agarrado|73
-_agencia|6b
-_agente|75
-_agiota e|6f
-_agora e|79
-_agora nao|65
-_agora quero|76
-_agora so|a0
-_agora ta|9a
-_agradeco|74
-_agressao|a2
-_agride|b5
-_agua|71
-_agua e|78
-_aguenta|71
-_aguenta mais|89
-_aguento|bf
-_aguento mais|92
-_ai|6d
-_ai a|70
-_ai agora|78
-_ai e|68
-_ai levantar|89
-_ai meu|76
-_ai na|9e
-_ai nao|5c
-_ai ontem|8e
-_ai tem|af
-_ainda e|72
-_ainda esta|72
-_ainda ha|78
-_ainda hoje|76
-_ainda nao|69
-_ainda ta|6e
-_ainda tem|b3
-_ainda to|6f
-_ainda tou|74
-_ajuda|ab
-_ajuda mesmo|6d
-_ajudam|77
-_ajudar|8b
-_ajude|5b
-_ajude a|69
-_alarme|8f
-_alarme de|98
-_alarme pra|78
-_alcool|75
-_algo|64
-_algo pra|5d
-_algo que|72
-_alguem|b8
-_alguem a|9c
-_alguem q|78
-_alguem ta|8f
-_algum|77
-_algum cha|90
-_algum livro|6c
-_algum remedio|75
-_alguma|69
-_alguma coisa|74
-_almoco|75
-_almofada|6d
-_almofadas|78
-_alo|75
-_alto|8d
-_alto ele|a5
-_aluminio|75
-_alzira|78
-_amanha|96
-_amanha e|74
-_amanha ja|b0
-_amanha o|a4
-_amanha passo|73
-_amanha tenho|8f
-_ambientador|78
-_ameaca|88
-_ameacar|ac
-_ameacar me|9e
-_ameacaram|9a
-_ameacou|9c
-_ameacou de|8b
-_ameacou me|95
-_amiga|b9
-_amiga que|90
-_amiga ta|94
-_amigas|78
-_amigo|76
-_amigos|77
-_amor|75
-_anca|70
-_anda|9b
-_anda a|be
-_anda armado|94
-_anda com|67
-_anda muito|77
-_andam|6f
-_andam a|72
-_andar|92
-_ando a|66
-_ando com|98
-_ando muito|74
-_ando sem|74
-_ando tao|b6
-_anel|6b
-_aniversario|75
-_ano|92
-_ano novo|95
-_ano passado|92
-_anos hoje|77
-_anos quero|92
-_anotar|73
-_ansiedade nao|69
-_ansiosa|78
-_ansiosa pra|78
-_antes|91
-_antes a|76
-_antes da|78
-_antes das|90
-_antes de|89
-_antes disso|6d
-_antes que|8a
+_aberta|6d
+_abertos|73
+_abre|67
+_abrem|8c
+_abrir a|a3
+_abusa|9d
+_abusa de|94
+_acaba|8a
+_acabar|b7
+_acabar com|a5
+_acabaram|75
+_acabe|98
+_acabo|b0
+_acabo com|a8
+_acabou|75
+_acabou o|74
+_acalmar|67
+_aceita|68
+_aceitam de|a8
+_aceitam pagamento|97
+_aceitar|91
+_acende|73
+_achei|6b
+_achei a|6c
+_acho|8d
+_acho que|9a
+_acima|73
+_aconselham|6b
+_aconteceu|98
+_acorda a|75
+_acordar|f0
+_acordar amanha|b5
+_acordar mais|8e
+_acredita|8d
+_acucar|70
+_adeus|c1
+_adiar|93
+_adulto|76
+_afilhada|8d
+_afinal|6c
+_aflita|8f
+_agarrado|75
+_agencia|6d
+_agiota e|71
+_agora e|72
+_agora quero|70
+_agora so|9a
+_agora ta|9c
+_agradeco|6f
+_agredida|bd
+_agressao|9b
+_agride|b0
+_agua|6b
+_agua e|76
+_aguenta|66
+_aguento|c1
+_aguento mais|8b
+_ah|94
+_ai a|6e
+_ai agora|75
+_ai de|96
+_ai e|63
+_ai meu|6b
+_ai na|8c
+_ai nao|56
+_ai o|98
+_ai ontem|8d
+_ai preciso|a7
+_ai tem|a9
+_ai um|9a
+_ai uns|8b
+_ainda e|6e
+_ainda ha|8f
+_ainda nao|5c
+_ainda ta|6a
+_ainda tem|af
+_ainda to|70
+_ainda tou|75
+_ajuda|a8
+_ajuda mesmo|6a
+_ajudam|75
+_ajudar|8a
+_ajude|53
+_ajude a|65
+_ajudem|a0
+_ajudem me|98
+_ak|75
+_alarme|8e
+_alarme de|96
+_alcool|73
+_algo|60
+_algo pra|5b
+_algo que|70
+_alguem|c9
+_alguem a|9a
+_alguem me|69
+_alguem q|71
+_alguem ta|91
+_algum|6e
+_algum cha|95
+_algum livro|69
+_algum produto|73
+_algum remedio|76
+_alguma|5f
+_alguma coisa|6e
+_aliancas|6b
+_almoco|6f
+_almofada|70
+_alto|8b
+_alto ele|9e
+_altura|aa
+_aluminio|74
+_alzira|75
+_amanha|8f
+_amanha e|6f
+_amanha eu|a2
+_amanha ja|b4
+_amanha o|9e
+_amanha quero|a0
+_amarelo|6b
+_amarrado|9d
+_ameaca|a0
+_ameaca de|90
+_ameaca espalhar|8e
+_ameaca matar|91
+_ameacar|ad
+_ameacar me|97
+_ameacaram|9b
+_ameacou|a1
+_ameacou de|8a
+_ameacou me|91
+_amiga|b3
+_amiga mandou|94
+_amiga que|91
+_amiga ta|91
+_amigas|75
+_amigo|8f
+_amor|8d
+_anca|6e
+_anda|a7
+_anda a|d0
+_anda armado|8f
+_anda com|63
+_anda muito|73
+_andam|68
+_andam a|6d
+_andar|8b
+_andar sem|73
+_andei|6e
+_ando a|60
+_ando com|9d
+_ando muito|6b
+_ando sem|70
+_ando tao|a9
+_animal|a3
+_animar|8f
+_aniversario|6e
+_aniversario do|75
+_ano|94
+_ano novo|90
+_ano passado|95
+_ano que|76
+_anos|95
+_anos e|a3
+_anos hoje|76
+_anos quero|a8
+_anos tem|74
+_anos tirei|94
+_anotar|6c
+_ansiedade nao|64
+_antena|75
+_antes|94
+_antes da|74
+_antes das|8b
+_antes de|a9
+_antes disso|59
+_antes do|6f
 _anti|76
-_antidepressivos|9e
-_antidepressivos ha|77
-_antigas|78
-_antigo|93
-_anula|69
-_anular|74
-_ao domingo|8e
-_ao fim|a6
-_ao juiz|74
-_ao lado|8a
-_ao telefone|5f
-_apaga|72
-_apagar o|75
-_apagou|a2
-_apanha|91
-_apanha do|8c
-_apanhar|9a
-_apanhar a|70
-_apanhei|73
-_apanho|a4
-_apanhou paludismo|75
-_apanhou virus|74
-_aparece|9a
-_aparece no|96
-_aparecer|96
-_aparecer morta|99
-_apareceu|88
-_apareceu com|95
-_aparelhagem|72
-_aparelho de|71
-_aperta|94
-_apertado|74
-_apertar|64
-_apertar o|70
-_apertou|a5
-_apetece|8b
-_apetite|70
-_apito|9c
-_apito de|a1
-_aposta|76
-_apostas|69
-_apostas online|77
-_aposto|66
-_aposto mais|6c
-_apreendeu|76
-_apresentar|75
-_aquelas|76
-_aquele|69
-_aqueles|6f
-_aqui|9b
-_aqui a|8e
-_aqui com|90
-_aqui e|75
-_aqui em|8c
-_aqui ja|8f
-_aqui mas|90
-_aqui na|9e
-_aqui no|4a
-_aquilo|88
-_ar|68
-_ar condicionado|76
-_aranha|76
-_arca|6c
-_arma|5d
-_arma sem|78
-_armado|8f
-_armando|78
-_armario|6b
-_armario com|78
+_antidepressivos|9a
+_antidepressivos ha|73
+_antigo|8c
+_antonio|72
+_anula|6c
+_ao fim|a4
+_ao juiz|73
+_ao mesmo|9d
+_ao meu|6f
+_ao telefone|61
+_aos|99
+_aos sabados|6c
+_apagar o|76
+_apagou|a0
+_apanha|99
+_apanha do|8b
+_apanhar|9d
+_apanhar a|75
+_apanhei|6d
+_apanhei a|76
+_apanho|9e
+_apanhou paludismo|71
+_apanhou virus|76
+_aparece|96
+_aparece no|91
+_aparecer|91
+_aparecer ai|75
+_aparecer morta|98
+_apareceu com|96
+_aparelhagem|74
+_aparelho de|74
+_aperta|96
+_apertada|74
+_apertado|73
+_apertar|69
+_apertar o|75
+_apertou|98
+_apetite|71
+_apito|99
+_apito de|9e
+_aposta|71
+_apostas|6c
+_aposto|5e
+_aposto mais|67
+_aposto q|75
+_app|75
+_apresentar|6f
+_aquela|70
+_aquelas|71
+_aquele|6a
+_aqueles|70
+_aqui|aa
+_aqui a|8b
+_aqui com|8c
+_aqui do|97
+_aqui e|a0
+_aqui em|6e
+_aqui ja|8a
+_aqui mas|8f
+_aqui na|c6
+_aqui no|57
+_ar|63
+_ar condicionado|71
+_aranha|6f
+_arca|68
+_arma|5c
+_arma debaixo|76
+_armado|9b
+_armando|73
+_armario|63
+_armario com|74
 _armazem|93
-_armazem e|9f
-_arranjam|78
-_arranjar|68
-_arroz|88
-_arroz de|98
-_arroz e|72
-_arroz tio|75
+_armazem e|a1
+_arrancados|a2
+_arranjar|73
+_arroz de|92
+_arroz e|71
+_arroz tio|74
 _artigo|74
-_as 00|68
-_as bebidas|77
-_as cadeiras|6b
-_as calcas|70
-_as cartas|a2
-_as coisas|79
-_as contas|76
-_as costas|77
-_as criancas|a5
-_as duas|77
-_as escondidas|8c
-_as facturas|73
+_artigos|71
+_as|8b
+_as 0|6a
+_as 00|69
+_as bebidas|73
+_as cadeiras|5c
+_as camisolas|75
+_as cartas|ab
+_as chaves|a0
+_as chuteiras|8c
+_as coisas|6e
+_as contas|8c
+_as costas|75
+_as criancas|99
+_as do|93
+_as duas|92
+_as escondidas|94
+_as facturas|75
+_as flores|a9
 _as horas|75
-_as marcas|90
-_as medidas|75
-_as minhas|b5
-_as noites|66
-_as pernas|91
-_as roupas|92
-_as sapatilhas|77
-_as seis|74
-_as sete|75
-_as vezes|89
-_assaltada|a2
-_assaltaram|90
-_assim nao|78
-_assim quero|8d
-_assino|6d
-_ate|8d
-_ate a|98
-_ate agora|77
-_ate ao|77
-_ate as|73
-_ate casa|9c
-_ate de|75
-_ate quando|93
-_ate que|75
-_ate sexta|89
-_atende|8b
-_atendem|78
-_atender e|9b
-_atendeu|6f
-_ateu|76
-_atira|a5
-_atirar|78
-_atras|9e
-_atrasa|73
-_atrasado|6f
-_atrasar|6c
-_atrasou|78
-_audio a|96
-_aumentar|6d
-_auscultadores|77
+_as marcas|96
+_as medidas|72
+_as minhas|a9
+_as mochilas|74
+_as noites|55
+_as pernas|8a
+_as roupas|98
+_as seis|71
+_assaltada|a4
+_assim|8b
+_assino|6b
+_atacada|8e
+_ate|94
+_ate 00|76
+_ate a|90
+_ate agora|6f
+_ate ao|60
+_ate as|6e
+_ate casa|a4
+_ate que|72
+_ate quinta|9e
+_ate sabado|a4
+_ate sair|a0
+_ate sexta|8e
+_ate tarde|74
+_atende|91
+_atender e|92
+_atendeu|67
+_ateu|75
+_atira|a2
+_atirar|6e
+_atirou|a8
+_atras|a8
+_atras de|ac
+_atrasa|6d
+_atrasado|6a
+_atrasar|69
+_atrasou|75
+_audio a|94
+_aumentar|6b
 _autocarro|95
-_autocolantes|78
-_avanca|6d
-_avc|73
-_avc e|73
-_avisa|6a
-_avisar a|8c
-_avisem|5c
-_avisem quando|77
-_avo|8f
-_avo ja|69
-_azul|66
-_b|70
-_bairro|74
-_bairro a|8e
-_baixa|89
-_balanca|6e
-_balao|78
-_balcao|77
-_banco|78
-_bancos|78
-_bandeira|77
-_banho|73
-_banho a|74
-_bar|76
-_bar do|78
-_barata pra|a9
-_baratas|67
-_barato o|99
-_barato para|70
-_baratos|76
+_autocolantes|74
+_avanca|6e
+_avariado|76
+_avc|71
+_avc e|71
+_avisa|68
+_avisar|72
+_avisem|5f
+_avisem quando|72
+_avo|8e
+_avo ja|5f
+_azul|6f
+_b|6b
+_bairro|6c
+_bairro a|8c
+_baixo ele|a4
+_balanca|70
+_balao|73
+_balcao|6a
+_banca|75
+_banco|75
+_bancos|72
+_banho grande|94
+_bank|71
+_bar|74
+_barata pra|a1
+_baratas|74
+_barato o|9c
+_barato para|66
+_baratos|73
 _barraca|8c
-_barriga|6e
-_base|aa
-_base que|af
-_basebol|76
-_basico|78
-_bate|cb
-_bate com|77
-_bate me|9a
-_bate na|ab
-_bate se|91
-_batedeira|6f
-_batem|95
-_bater|b6
-_bater na|96
-_bater nos|88
-_bateria|65
-_bateria ta|79
-_bateu|99
-_bateu me|a6
-_batom|71
-_bebado|98
-_bebe com|8e
-_bebe da|a7
-_bebe ta|78
-_bebe todo|6c
-_beber|66
-_bebeu|95
-_bebida|6c
-_bebidas|75
-_bege|74
-_bem|74
-_bem forte|95
-_bem que|98
-_benfica|88
-_bengala|72
-_benguela|78
-_besteira|b2
-_besteira comigo|a7
-_bets|6e
-_bi|a4
-_bi e|9b
-_bicicleta|75
-_bilhete|95
-_bilhete de|8d
-_bilhetes|77
-_bingo|78
-_blindada|93
-_bloco|69
-_bloco b|70
-_bloquear|9b
-_blusa|78
-_blusas|68
-_boa|70
-_boa noite|78
-_boa tarde|78
-_boas|8e
-_boas qual|a6
-_boas vendem|92
+_barulho|8f
+_barulho e|99
+_base|a8
+_base que|ae
+_basebol|70
+_bate|d9
+_bate com|62
+_bate me|aa
+_bate na|ac
+_bate se|8a
+_bate todos|92
+_batedeira|64
+_batem|94
+_bater|d9
+_bater a|91
+_bater na|91
+_bater nela|9d
+_bateram|75
+_bateria|50
+_bateria do|75
+_bateria ta|71
+_bateu|a2
+_bateu me|94
+_batom|74
+_bebado|94
+_bebe|95
+_bebe com|8c
+_bebe da|a4
+_bebe o|96
+_bebe ta|74
+_bebe todo|64
+_beber|5e
+_bebeu|a1
+_bebida|65
+_bebidas|71
+_bebo|76
+_bege|65
+_bege qual|69
+_bem da|93
+_bem e|95
+_bem forte|90
+_bem o|8f
+_bem que|92
+_bengala|6d
+_benguela|74
+_besteira|a7
+_besteira comigo|9c
+_bets|64
+_bi|9d
+_bi e|95
+_biberao|8c
+_bicho|73
+_bicicleta|73
+_bilhete|91
+_bilhete de|8e
+_bilhetes dele|75
+_bingo|76
+_bloco|63
+_bloco b|6b
+_bloquear|9e
+_blusas e|93
+_boas qual|9a
+_boas vendem|93
+_boca|8d
+_bocado|91
 _boia|74
-_bola|63
-_bolacha|77
-_bolo e|76
-_bolsa|76
-_bolso|75
-_bom|5d
-_bom dia|6f
-_bone|6d
-_boneca|71
-_bonita|6f
-_bonito|98
-_bordado|78
-_botao|93
-_botao de|9e
-_botija|72
-_botoes|6d
-_boxe para|8c
-_braco|a5
+_bola|5e
+_bolacha|75
+_bolinhas|74
+_bolo de|97
+_bolo e|75
+_bolo para|90
+_bolo pode|9f
+_bolsa|6f
+_bom|75
+_bom dia|95
+_bone|67
+_boneca que|76
+_bonito|a4
+_bonitos|74
+_bonitos pra|75
+_botao|9b
+_botao de|a6
+_botija|68
+_botoes|6f
+_braco|9e
 _bracos|d0
-_bracos e|99
-_branca|6e
-_brancas|75
-_branco|6d
-_brincadeira|92
-_brincadeira mas|9c
-_brincar|6e
-_brinde|78
-_brinquedo|72
-_bue|ae
-_bue e|a4
-_burla|78
-_buscar|6f
-_buscar a|92
-_buscar as|60
-_buscar o|93
-_c|88
-_ca|c0
-_ca em|77
-_ca estar|bc
-_cabaz|70
-_cabe|77
-_cabeca|9d
-_cabeca do|a4
-_cabeca nao|9d
-_cabo|6a
-_cabo da|67
-_caca|77
-_cacar|76
-_cada|92
-_cadastro|6e
-_cadeado|95
-_cadeado com|73
-_cadeado forte|ae
-_cadeado pra|74
-_cadeia|64
-_cadeira de|75
+_bracos e|9b
+_branca|6a
+_brancas|73
+_branco|74
+_branco o|a5
+_brancos|74
+_brincadeira mas|93
+_brincar|67
+_brincos|a8
+_brinde|73
+_brinquedo|6f
+_bue|a1
+_bue e|a5
+_burla|74
+_buscar|69
+_buscar a|91
+_buscar as|5c
+_buscar o|8f
+_ca|c6
+_ca em|6e
+_ca estar|b1
+_cabaz de|8d
+_cabe|75
+_cabeca|97
+_cabeca do|99
+_cabeca nao|9e
+_cabinda|94
+_cabo|62
+_cabo da|64
+_cada|9c
+_cadastro|63
+_cadeado|96
+_cadeado com|6c
+_cadeado forte|ad
+_cadeado grande|75
+_cadeado para|8f
+_cadeia|5c
+_cadeira de|73
 _cadeiras|6c
-_caderno|96
-_caderno de|89
-_caderno e|62
-_cafe|73
-_cai|8c
-_cair|77
-_caiu|97
-_caixa|5b
-_caixa que|73
-_caixa trancada|6d
-_caixas|8e
-_caixas de|78
-_caixas grandes|9e
-_calado|c6
-_calca|66
-_calcas|68
-_calmantes|72
-_calor|8f
-_calor e|a9
-_calor ta|76
-_cama|76
-_cama a|97
-_cama ha|a2
-_cama que|73
+_cadeiras para|95
+_cadeirinha|9a
+_cadeirinha de|9d
+_caderno|a1
+_caderno e|63
+_cafe|63
+_cai|a3
+_cair|71
+_caiu|91
+_caixa|5e
+_caixa grande|74
+_caixa que|6f
+_caixa trancada|6c
+_caixao|75
+_caixas|8b
+_caixas grandes|9a
+_calado|be
+_calca|5e
+_calcas|71
+_calhar|8f
+_calmantes|6f
+_calor|8e
+_calor e|ad
+_calor ta|75
+_cama|72
+_cama a|8f
+_cama ha|a1
+_cama para|70
+_cama que|6c
 _camara|9f
-_camara de|99
-_camara pequena|a7
-_camera|74
-_caminho|98
-_camisa|69
-_camisa de|62
-_camisa e|6f
-_camisola de|96
-_campa|a9
-_campainha|73
-_campanha|6a
-_cana|72
-_cancela|72
-_cancela a|9d
-_cancela o|56
-_cancela so|a4
-_cancelar|89
-_cancelem o|96
-_candeeiro de|75
-_candeeiros|75
+_camara de|8f
+_camara pequena|98
+_camera|73
+_caminho|8f
+_caminho da|74
+_camisa|54
+_camisa de|59
+_camisa e|6c
+_camisa posso|73
+_camisa tem|70
+_camisas|8b
+_camisas iguais|8e
+_camisola|90
+_camisola de|94
+_camisolas|72
+_campa|a3
+_campainha nao|76
+_campanha|6b
+_cana|73
+_cancela a|b7
+_cancela o|55
+_cancela so|a5
+_cancelar|8a
+_cancelem o|9a
+_candeeiro de|73
+_candeeiros|6e
 _candidato|6a
-_candongueiro|9f
-_candongueiro ate|ac
-_caneca|71
+_candongueiro|9b
+_candongueiro ate|af
+_caneca|6d
 _caneta|72
-_cansada|a1
-_cansada de|a1
-_cansado|9e
-_cao|95
-_cao no|6e
-_cao quando|a3
-_capa|77
-_cara|b0
+_cansaco|68
+_cansada|9c
+_cansada de|9c
+_cansado|b6
+_cansado de|bc
+_cansei|75
+_cantina|76
+_cao|94
+_cao no|69
+_cao quando|a5
+_capa dura|9a
+_cara|c9
 _carga|71
-_carla|77
-_carne|72
-_caro|67
-_carrega|77
-_carregador|69
-_carregador tipo|8b
-_carregar|95
-_carrinha|6f
-_carrinho|78
-_carro|8f
-_carro com|78
-_carro dele|aa
-_carta|b0
-_carta de|9a
+_carla|71
+_carne|75
+_caro|76
+_carregador|65
+_carregar|a2
+_carrinha|68
+_carrinho|75
+_carro dele|a5
+_carro parado|9f
+_carta|b6
+_carta a|a3
+_carta de|96
 _cartao|71
-_cartao de|97
-_cartao e|97
-_cartas|8e
-_cartazes|78
-_carvao|72
-_casa|ae
-_casa a|a5
-_casa as|6c
-_casa da|a6
-_casa de|5d
-_casa disse|76
-_casa do|ba
-_casa e|8a
-_casa fica|b5
-_casa hoje|93
-_casa ja|9e
-_casa mais|77
-_casa mandem|bd
-_casa porque|9e
-_casa pra|66
-_casa preciso|8b
-_casa ta|76
-_casa tem|9c
-_casa vendem|59
-_casa verde|77
-_casa voces|73
-_casaco|70
-_casal|75
-_casamento|69
-_casamento e|6c
-_casar|9a
-_casar a|8b
-_cash|75
-_casino|6d
-_caso|8c
-_castanho|75
-_castigo|ba
-_catana|96
-_catana grande|77
-_causa das|95
-_causa do|93
-_cazenga|91
-_cebola|69
-_cedo|77
-_cega|63
-_celula|78
-_cenas|73
-_certo|73
-_cerveja|73
-_cha pra|74
-_cha que|94
-_chama|70
-_chama se|76
-_chamada|9e
-_chamadas|65
-_chamam|96
-_chamar|97
-_chamem|89
-_chapa|64
-_chapas|a7
-_chapeu|74
-_chateado|74
-_chave|94
-_chave e|9b
-_chefe|71
+_cartao de|93
+_cartao e|95
+_cartao sim|97
+_cartas|95
+_carvao|6e
+_casa|b3
+_casa a|b1
+_casa ao|91
+_casa as|66
+_casa da|98
+_casa de|63
+_casa disse|75
+_casa do|a5
+_casa em|66
+_casa entregam|b6
+_casa esta|74
+_casa fica|a3
+_casa ha|b9
+_casa hoje|8b
+_casa ja|9a
+_casa mais|76
+_casa mandem|bc
+_casa porque|8d
+_casa pra|67
+_casa preciso|90
+_casa se|6e
+_casa sem|73
+_casa tem|98
+_casa vendem|54
+_casaco|8c
+_casaco e|a7
+_casal o|8c
+_casamento|62
+_casamento da|76
+_casamento e|69
+_casar|a9
+_cash|74
+_casino|6e
+_castanho|63
+_castigo|b6
+_catana|91
+_catana grande|74
+_causa|93
+_causa da|6b
+_causa disso|93
+_causa do|b7
+_cazenga|8d
+_cebola|5f
+_cega|68
+_celula|76
+_cenas|6e
+_certa|a7
+_cerveja|6c
+_cha|74
+_cha pra|72
+_cha que|99
+_chamada|9a
+_chamadas|63
+_chamam|95
+_chamem|9d
+_chamem a|9a
+_chamem alguem|91
+_chao|a3
+_chao e|97
+_chapa|58
+_chapadas|90
+_chapas|b0
+_chapeu|68
+_chateado|71
+_chatear|8c
+_chave|8b
+_chave e|9a
+_chaves|92
+_chefe|70
 _chefe nao|70
-_chega|b1
-_chega a|66
-_chega antes|76
-_chega com|89
-_chega e|c2
-_chega hoje|69
-_chega quando|a3
-_chega sempre|89
-_chegar|6e
-_chegar a|77
-_chegar hoje|61
-_chegar o|72
-_chegarem|77
-_chego|a5
-_chego a|67
-_chegou|63
-_chegou tudo|75
-_cheguei|71
-_cheguei a|77
-_cheia|93
-_cheia de|97
-_cheio|8e
-_cheio de|8e
-_cheira|76
-_cheirar|6e
-_cheiro|74
-_chinelos|77
-_chip|ac
-_choque|73
-_chora|b9
-_chorar|a4
-_chorou|61
-_chuva|78
-_cima|9c
-_cintura|77
-_cinzento|75
-_classe|78
-_cobra|76
-_cobra o|76
-_cobradores|78
-_cobrar|65
-_cocaina|75
-_cofre|57
-_cofre a|74
-_cofre para|77
-_coisa|72
-_coisa da|71
-_coisa para|78
-_coisa que|94
-_coisas|9c
-_coisas da|72
-_coisas de|6c
-_coisas para|8c
-_coisas pra|6f
-_coisas que|78
-_coisas sem|6d
-_coisas todas|ae
-_cola|76
-_colchao|6d
-_colchao barato|74
-_colchoes|96
-_colega|9e
-_colega chega|89
-_colega da|97
-_colega de|9d
-_colega e|78
-_colega meu|8a
-_colegas|89
-_colete|72
-_coluna|74
-_com|92
-_com a|8f
-_com alguem|97
-_com as|8a
-_com bracos|8f
-_com chave|72
-_com dividas|68
-_com ela|71
-_com ele|b0
-_com entrega|8d
-_com esses|76
-_com este|b0
-_com faca|8d
-_com fecho|89
-_com ferro|8d
-_com forca|4e
-_com isso|6c
-_com lamina|78
-_com marcas|8c
-_com medo|ab
-_com o|9c
+_chega|a5
+_chega a|6a
+_chega antes|6e
+_chega com|8e
+_chega e|b3
+_chega hoje|6b
+_chega o|73
+_chega quando|9d
+_chegam|a3
+_chegar|72
+_chegar a|b6
+_chegar hoje|40
+_chegaram|65
+_chegarem|76
+_chego|c3
+_chego a|6f
+_chego ao|e2
+_chegou|5c
+_chegou a|71
+_cheguei|6a
+_cheguei a|74
+_cheia|95
+_cheia de|9a
+_cheio|8f
+_cheio de|92
+_cheirar|61
+_cheiro|6f
+_chinelos que|75
+_chinelos sao|95
+_chip|b0
+_chocolate|91
+_choque|74
+_chora|b7
+_chorar|9f
+_chorou|64
+_chuteiras|8b
+_cima|98
+_cinco|93
+_cinto|8f
+_cinto e|9d
+_cintura|75
+_cinzento e|9a
+_classe|72
+_cliente|8a
+_coartem|76
+_cobra|74
+_cobra o|74
+_cobrar|5a
+_cobraram|75
+_coca|73
+_cofre|4f
+_cofre a|71
+_cofre para|76
+_coisa a|8e
+_coisa da|64
+_coisa de|75
+_coisa no|8c
+_coisa para|71
+_coisa que|8a
+_coisas|8c
+_coisas da|70
+_coisas de|6d
+_coisas e|9f
+_coisas pra|72
+_coisas sem|67
+_coisas todas|b1
+_cola|72
+_colar|8f
+_colchao|64
+_colchao barato|6f
+_colchoes|8d
+_colega|98
+_colega da|94
+_colega de|99
+_colete|6f
+_coluna tem|72
+_com|94
+_com 0|9c
+_com alguem|99
+_com aquele|8c
+_com as|8f
+_com bracos|95
+_com capa|9b
+_com chave|71
+_com dividas|5c
+_com ela|65
+_com ele|a8
+_com entrega|8c
+_com esses|75
+_com este|b5
+_com faca|91
+_com forca|48
+_com isto|8f
+_com marcas|9a
+_com medo|a9
+_com ninguem|76
+_com o|94
 _com os|92
-_com paludismo|75
-_com tranca|71
-_com tudo|95
-_com um|70
+_com paludismo|73
+_com tranca|6d
+_com tudo|90
+_com valor|93
+_com voces|74
 _comando|71
-_comarca|78
-_come|73
+_comarca|75
+_come|71
 _come vivo|6e
-_comeca|72
-_comecei|75
-_comecou|71
-_comer|6f
-_comida|8a
-_comigo|b8
-_comigo e|8d
-_comigo na|78
-_como pagamento|70
-_como pagar|73
-_companheiro|9f
-_compra|64
-_compram|6d
-_comprar|97
-_comprar mais|6c
-_comprar o|6b
-_comprar roupa|92
-_comprar um|99
-_comprar uma|9e
+_comecei|67
+_comeco|b2
+_comeco a|b2
+_comecou|65
+_comecou a|71
+_comida pra|72
+_comigo|c7
+_comigo e|8b
+_comigo quando|a6
+_como e|95
+_como pagamento|6c
+_como pagar|6b
+_como se|99
+_companheiro|aa
+_companheiro e|8d
+_companhia|75
+_completo|76
+_compra|69
+_compram|6e
+_comprar|9e
+_comprar mais|62
+_comprar roupa|9e
+_comprar um|97
+_comprar uma|9f
+_comprar umas|75
 _compras|74
-_comprei|6c
-_comprei a|76
-_comprei nada|9f
-_comprei o|6d
-_comprem|74
-_comprida|b5
+_comprei|5e
+_comprei a|72
+_comprei e|91
+_comprei nada|95
+_comprei o|65
+_comprem|72
+_comprida|ab
 _comprida e|93
-_comprida mesmo|9f
-_compridas|8a
-_comprido pra|78
-_comprimido|6e
-_comprimido que|77
-_comprimidos|6c
-_compro|78
-_comprou ai|89
-_computador|92
-_condicionado|76
-_condominio|72
-_confio|94
-_confirma|77
-_confortavel|76
-_confusao|76
-_conhece|72
-_conhecem|90
-_conheco|9c
-_conjunto sem|9e
-_consegue|77
-_conseguem|6f
-_consigo|92
-_consigo dormir|70
-_consigo ir|96
-_consigo pagar|6e
-_consigo parar|88
-_consigo sair|9b
-_conta|5d
-_conta da|78
-_contacto|74
-_contar|95
-_contas|6f
-_continua|78
-_continuar|c1
-_contou|ac
-_contou que|ac
-_contra|8a
-_contra a|a2
-_contra o|58
-_controla|d7
-_controla o|97
-_controla tudo|8c
-_controlar o|70
-_converter|77
-_convosco|78
-_copo|68
-_copos e|9f
-_cor|62
-_cor e|78
+_comprida mesmo|9e
+_compridas|93
+_comprido|74
+_comprimido|6a
+_comprimido que|72
+_comprimidos|65
+_comprimidos para|75
+_comprou|8a
+_comprou a|90
+_comprou ai|90
+_computador|8b
+_condicionado|71
+_condominio|70
+_confere|93
+_confio|8e
+_confirmar|75
+_confortavel|72
+_conhece|66
+_conhecem|92
+_conheco|95
+_conjunto sem|9a
+_consegue|5a
+_consegue passar|72
+_conseguem|71
+_conseguir|70
+_consigo|9b
+_consigo dormir|6c
+_consigo ir|9a
+_consigo parar|a4
+_consigo sair|95
+_conta|60
+_conta da|71
+_contacto|72
+_contactos|a0
+_contar|96
+_contar a|8c
+_continua a|8f
+_continuar|c0
+_contou|b3
+_contou que|aa
+_contra a|93
+_contra mim|a3
+_contra o|55
+_controla|ce
+_controla o|95
+_controla tudo|8d
+_conversar|97
+_converter|72
+_convosco|a6
+_copo|67
+_copos e|a0
+_cor|67
+_cor e|73
 _cor errada|6d
+_cor nao|75
+_cor que|ac
 _coragem|8e
-_corda|a1
-_corda de|6c
-_corda pra|71
-_cordao|a2
-_corpo|9d
-_corrector|9a
-_corredor|8d
-_correr|99
-_corta|66
-_corta o|6f
-_cortar|a7
-_cortar cabelo|6d
-_corte|77
-_cortinas|6d
-_cortou|97
-_costas|76
-_cozinha|68
+_corda|a3
+_corda de|6d
+_cordao|9e
+_corpo|aa
+_corpo e|75
+_corrector|95
+_corredor|99
+_correr|9c
+_corta|60
+_corta o|6e
+_cortar|a1
+_cortar cabelo|64
+_cortinas|6f
+_cortou|95
+_cortou me|71
+_costas|6f
+_costuma|91
+_costura|70
+_couro|8b
+_cozinha|5c
 _cozinhar|66
-_cozinhar tem|6c
-_credito|74
-_creme|5d
-_creme tem|72
-_crianca|71
-_crianca com|88
-_crianca de|72
-_criancas|b2
-_criancas do|96
-_cruz|77
-_cunhada|90
-_cunhado|72
-_curto|72
-_custa|90
-_custa o|ae
-_d|6e
-_da|74
-_da a|66
-_da bola|67
-_da cabeca|6b
-_da cadeia|72
-_da caixa|76
-_da cama|b5
-_da casa|8e
-_da cor|78
-_da entrega|95
-_da esquerda|76
-_da esquina|75
-_da faculdade|9b
-_da familia|70
-_da loja|64
-_da me|9d
-_da minha|67
-_da noite|71
-_da outra|77
-_da panela|9a
-_da porta|92
-_da pra|8e
-_da proxima|9a
-_da rua|75
-_da velha|8e
-_da vida|b5
-_da vizinha|a8
-_dados|76
-_damas|70
-_dao|66
-_daquelas que|9b
-_daqueles|77
-_daqui|a9
-_dar|a4
-_dar as|a8
-_dar choque|76
-_dar o|9f
-_das|88
-_das 0|59
-_das 00|8e
-_das 00h|97
-_das criancas|6e
-_das dez|78
-_das maquinas|73
-_das pessoas|a5
-_das porradas|a2
-_das visitas|a5
-_data|75
-_de 0|9f
-_de 00kg|96
-_de acabar|97
-_de ajuda|8f
-_de alguem|89
-_de aluminio|77
-_de apostas|77
+_cozinhar tem|71
+_credito|73
+_creme|68
+_creme de|90
+_creme tem|70
+_crianca de|73
+_criancas|af
+_criancas do|9b
+_criancas e|9d
+_criancas tem|9a
+_cruz|75
+_cuidar|8e
+_cunhada|a0
+_cunhado|6e
+_curto|6d
+_custa|96
+_custa a|98
+_custa o|8e
+_custa um|8a
+_custam|8e
+_d|6a
+_da|70
+_da a|62
+_da avo|75
+_da blusa|90
+_da bola|63
+_da cabeca|61
+_da cadeia|6c
+_da caixa|72
+_da cama|ca
+_da camisa|74
+_da casa|8c
+_da comarca|76
+_da cor|73
+_da divida|90
+_da entrega|91
+_da esquina|72
+_da faculdade|92
+_da familia|6b
+_da foto|95
+_da igreja|76
+_da loja|92
+_da me|96
+_da minha|64
+_da mochila|8c
+_da mota|94
+_da noite|64
+_da panela|a5
+_da para|94
+_da porta|8f
+_da pra|a1
+_da promocao|92
+_da proxima|a4
+_da rua|72
+_da tudo|76
+_da unita|73
+_da velha|8b
+_da ventoinha|97
+_da vida|aa
+_da vizinha|a5
+_da vossa|9c
+_dados|5f
+_dados por|75
+_damas|71
+_dao|69
+_daquelas que|93
+_daquele|a6
+_daqueles|74
+_daqui|c0
+_dar|ba
+_dar as|a9
+_dar cabo|63
+_dar conta|9f
+_dar lhe|96
+_dar me|91
+_dar o|91
+_dar uma|74
+_das|8d
+_das 0|5a
+_das 00h|8b
+_das criancas|6c
+_das maquinas|71
+_das pessoas|a8
+_das porradas|a4
+_das visitas|a7
+_data|6f
+_de|74
+_de 0|a0
+_de 0000|8c
+_de 00kg|91
+_de acabar|94
+_de acordar|a9
+_de agua|76
+_de alguma|68
+_de amanha|92
 _de ar|70
-_de arroz|73
-_de basebol|78
-_de bone|6f
-_de botao|77
-_de botoes|77
-_de cabeca|6b
-_de cadeado|8e
-_de cadeira|77
-_de calor|63
-_de cana|72
-_de casa|b6
-_de casamento|6d
-_de chegar|a7
+_de banho|8d
+_de basebol|72
+_de bebe|8e
+_de bone|6b
+_de cabeca|6f
+_de cafe|74
+_de calor|61
+_de cana|73
+_de cansaco|68
+_de casa|a6
+_de casamento|6a
+_de chegar|a1
+_de chocolate|99
 _de cima|8f
-_de comida|70
-_de compra|8a
-_de comprimidos|95
-_de cortar|8a
-_de cozinha|72
-_de crianca|76
-_de dar|76
-_de dente|77
-_de desenho|8d
-_de despedida|af
-_de emergencia|bb
-_de entrega|78
-_de escritorio|77
-_de eu|ab
-_de familia|78
-_de fazer|77
-_de ferias|6a
-_de fome|71
-_de fora|92
-_de fumar|6f
-_de gelo|9e
-_de gente|71
-_de gola|94
-_de homem|68
-_de identidade|77
-_de ir|63
+_de cinco|9f
+_de classe|76
+_de comida|71
+_de comprimidos|98
+_de costura|70
+_de couro|90
+_de cozinha|6d
+_de desenho|8e
+_de despedida|b2
+_de dinheiro|72
+_de ele|b9
+_de emergencia|bf
+_de entrega|6f
+_de escolher|74
+_de escritorio|76
+_de estar|9f
+_de eu|b7
+_de familia|73
+_de ferias|65
+_de flores|74
+_de fome|69
+_de fora|8e
+_de fumar|6a
+_de garantia|a5
+_de gasosa|a3
+_de gelo|a1
+_de gente|73
+_de gravidez|76
+_de homem|61
+_de ir|5d
+_de lavar|8b
+_de lencois|75
+_de levar|a2
 _de luanda|8b
-_de luz|76
-_de madrugada|9f
-_de manga|8d
-_de manha|77
-_de mao|95
-_de me|97
-_de mim|bd
-_de morrer|91
-_de morte|91
-_de nada|ab
-_de noite|98
-_de noiva|90
-_de novo|96
-_de numero|c2
-_de ontem|6d
-_de outra|51
-_de outros|ae
-_de parar|74
-_de passar|ac
-_de pimenta|9e
-_de porrada|8e
-_de pressao|92
-_de primeiros|9e
-_de proposito|cb
-_de quarto|9f
-_de recarga|a5
-_de repente|9a
-_de respeito|78
-_de rir|6f
-_de roubar|78
-_de roupa|6b
-_de sabado|78
-_de sair|90
-_de saltar|6c
-_de santo|74
-_de sapato|71
-_de sapatos|74
-_de seda|77
-_de seguranca|94
-_de semana|90
-_de susto|74
-_de telefone|64
-_de telemovel|78
-_de trabalho|78
-_de tres|73
-_de tudo|a0
-_de uma|97
-_de usar|9a
-_de ver|77
-_de vez|88
-_de viana|78
-_de vigilancia|96
-_de voces|76
-_de volta|88
+_de luz|70
+_de madrugada|92
+_de mais|6d
+_de manga|8e
+_de manha|6b
+_de mao|8e
+_de me|92
+_de menina|a0
+_de mexer|96
+_de mim|d3
+_de morrer|a0
+_de morte|97
+_de mosaico|75
+_de nada|e8
+_de nao|6f
+_de noite|9e
+_de noiva|92
+_de novo|9d
+_de numero|c0
+_de ontem|73
+_de ouro|9f
+_de outra|3c
+_de outros|b2
+_de pano|95
+_de parar|6b
+_de passar|b7
+_de pele|75
+_de penhores|76
+_de pimenta|a0
+_de plastico|75
+_de porrada|8b
+_de precos|75
+_de presenca|76
+_de preservativos|73
+_de pressao|8a
+_de primeiros|a5
+_de proposito|d3
+_de quarto|ae
+_de recarga|a0
+_de repente|96
+_de rir|6b
+_de roupa|6e
+_de sabado|73
+_de sair|96
+_de saltar|6d
+_de santo|6c
+_de sapato|6c
+_de seda|75
+_de seguranca|96
+_de semana|8a
+_de senhora|76
+_de sol|75
+_de telefone|65
+_de telemovel|75
+_de trabalho|76
+_de tres|6f
+_de tudo|b1
+_de um|72
+_de uns|90
+_de usar|8b
+_de vcs|90
+_de vez|ac
+_de viana|76
+_de vigilancia|8d
 _de voltar|98
-_de zinco|78
-_debaixo|89
-_debaixo da|8b
-_decidi|a0
-_deem|6a
-_defesa|8b
-_dei|72
-_deixa|70
-_deixa estar|49
-_deixa passar|78
-_deixa sair|97
-_deixam|9b
+_debaixo|a0
+_debaixo da|a4
+_decidi|9e
+_deem|65
+_defesa|8c
+_deixa a|8e
+_deixa estar|56
+_deixa o|8a
+_deixa sair|a0
+_deixam|97
 _deixam sair|9e
-_deixar|af
-_deixar de|76
-_deixar o|90
-_deixar um|9c
-_deixaram|95
-_deixei|a7
-_deixei o|78
-_deixem|5f
-_deixem com|31
+_deixar|a5
+_deixar a|6e
+_deixar as|40
+_deixar de|75
+_deixar o|92
+_deixar um|91
+_deixaram|b3
+_deixei|ae
+_deixem|53
+_deixem com|24
 _deixem na|71
-_deixou|60
-_deixou de|77
+_deixou|5b
+_deixou de|73
 _deixou um|8f
-_deixou uma|95
-_dela|b9
-_dela e|9a
-_dela ha|9b
-_dela no|73
-_dela quanto|76
-_dele|94
-_dele nao|a4
-_deles|8e
-_demais|8d
-_demora a|b3
-_demoram|88
-_demorar|77
-_dente ta|76
-_dentro|a8
-_dentro do|78
-_depois|88
-_depois do|8d
-_depois ele|b1
-_depois nao|68
-_depor|75
-_desaparecer|ba
-_desaparecer pra|9d
+_deixou uma|8e
+_dela|b6
+_dela e|96
+_dela ha|95
+_dela no|70
+_dela quanto|6f
+_dele e|74
+_dele nao|a0
+_dele preciso|74
+_deles|a0
+_demais|8f
+_demora a|c1
+_demorar|8c
+_demorar muito|9f
+_dental|76
+_dente|8e
+_dentro|a1
+_dentro do|6e
+_depois disso|9e
+_depois ele|ad
+_depois nao|6b
+_depressa|6a
+_desaparecer|c0
+_desaparecer pra|9f
 _descalcos|97
-_descarregar|8b
-_descer|a2
-_descobre|99
-_descobrir|75
-_descobrir a|77
-_descobriu|74
-_descobriu que|74
-_desconto|68
-_desconto pra|78
-_desculpa|88
-_desculpa a|8b
-_desculpa nao|72
-_desculpa o|73
-_desde|88
-_desde a|88
-_desde domingo|6e
-_desde manha|73
-_desde ontem|72
-_desde q|74
-_desde sexta|77
-_desistir|72
-_desliga|9e
-_desliga sozinho|97
-_despedida|c0
-_despedir|a9
-_despedir das|a5
-_despertador|72
-_dessa|6d
-_desse|73
-_deste|97
-_deste mundo|a6
-_detergente|77
-_deus|93
-_deus me|bb
+_descer|a7
+_descobre|90
+_descobrir|72
+_descobrir a|75
+_descobriu|94
+_desconto|67
+_descrever|a0
+_descrever a|a0
+_desculpa nao|6e
+_desculpa o|71
+_desculpem a|8b
+_desde domingo|70
+_desde manha|6b
+_desde o|8a
+_desde que|6c
+_desde sexta|74
+_desiludida|73
+_desistir|75
+_desliga|95
+_desliga sozinho|8e
+_desligou|98
+_despedida|c6
+_despedir|b1
+_despedir das|a2
+_despedir se|94
+_despertador|6b
+_dessa|71
+_desse|6d
+_deste|9c
+_deste ano|8a
+_deste mundo|a7
+_deu|8c
+_deu me|95
+_deus|90
+_deus me|c5
 _devagar|72
-_deve|5d
-_devia|8e
-_devo a|6e
-_devolvem|75
-_devolvem o|79
-_devolver|8b
-_devolver a|6f
-_devolver o|96
-_devolvo|70
-_dez|72
-_dia|91
-_dia 0|75
-_dia 00|6b
-_dia a|8b
+_deve|4f
+_devia|8b
+_devo a|69
+_devo levar|76
+_devolvem|6f
+_devolvem o|74
+_devolver|8d
+_devolver a|68
+_devolver o|a1
+_devolver os|9e
+_devolvo|6d
+_dez|6f
+_dia|9b
+_dia 0|5d
+_dia 00|68
+_dia a|90
 _dia de|a1
-_dia e|92
-_dia ja|75
+_dia eu|71
+_dia ja|6f
+_dia o|64
+_dia que|ad
 _dia quero|a1
-_dia todo|90
-_dias|98
-_dias a|99
-_dias de|94
-_dias e|8d
-_diferente|78
-_dificil|9a
-_difusor|78
-_digam a|92
-_digam nada|75
-_digam que|9b
-_digo|78
-_dinheiro|6f
-_dinheiro a|75
-_dinheiro do|74
-_dinheiro ele|94
-_dinheiro no|90
-_dinheiro todo|8b
-_direito|77
-_direto|78
-_discreta|72
-_discreto|6f
-_discutimos|75
-_dispensa|8f
-_disponivel|74
-_disse|ad
-_disse 00|71
-_disse pra|8f
-_disse q|89
+_dia tem|b1
+_dias|9b
+_dias a|9c
+_dias de|93
+_dias e|9c
+_dias que|a5
+_diferenca|8a
+_diferente|91
+_dificil|a0
+_diga|b6
+_diga o|8c
+_digam a|8a
+_digam nada|70
+_digam que|b7
+_digo|74
+_dinheiro do|6f
+_dinheiro e|8f
+_dinheiro ele|8e
+_dinheiro o|97
+_direito|73
+_direto|75
+_direto a|75
+_discreto|6b
+_discutimos|73
+_dispensa|90
+_disponivel|72
+_disse|ac
+_disse 00|67
+_disse me|8b
+_disse pra|8d
 _disse que|bd
-_disse uma|8e
-_disseram que|92
-_disso|66
-_disso mas|76
-_distribuir|8d
-_divida com|78
-_dividas|8a
-_diz|89
-_diz nada|76
+_disseram que|94
+_disso|8d
+_disso mas|6d
+_disso nao|69
+_distribuir|92
+_divida|75
+_divida com|73
+_diz|91
+_diz la|94
+_diz nada|6e
 _diz o|70
-_diz pra|6c
-_diz q|93
-_diz que|9e
-_dizem|a9
-_dizem que|9e
-_dizer|90
-_dizer em|73
-_dizer mais|78
-_dizer que|9d
-_do 0o|99
-_do antigo|75
-_do arroz|a9
-_do bairro|75
-_do banco|9b
-_do bar|78
-_do candongueiro|90
-_do computador|98
-_do condominio|73
-_do dia|78
+_diz pra|66
+_diz q|a2
+_diz que|8d
+_dizem|a7
+_dizem que|9d
+_dizer|98
+_dizer aos|8d
+_dizer mais|76
+_dizer que|b1
+_do 0o|9b
+_do arroz|9f
+_do bairro|6f
+_do balcao|70
+_do banco|9a
+_do bege|6e
+_do caderno|9c
+_do candongueiro|96
+_do chao|9a
+_do computador|90
+_do condominio|70
+_do corpo|9b
+_do dia|75
 _do emprestimo|75
-_do escritorio|99
-_do falecido|64
-_do gas|77
-_do gerador|76
-_do guarda|76
-_do homem|72
-_do kumbu|78
-_do lado|a7
-_do leite|70
-_do marido|ae
-_do menino|a3
-_do mercado|76
-_do mes|74
-_do mesmo|78
+_do escritorio|94
+_do falecido|66
+_do gas|73
+_do gerador|75
+_do guarda|73
+_do homem|63
+_do kumbu|75
+_do lado|ab
+_do leite|6d
+_do marido|a7
+_do menino|98
+_do mercado|74
+_do mes|95
+_do mesmo|76
 _do meu|6c
-_do namorado|96
-_do outro|76
-_do pai|98
-_do partido|6e
-_do portao|a3
+_do mpla|72
+_do namibe|76
+_do namorado|ab
+_do outro|74
+_do padrasto|92
+_do pai|a2
+_do partido|67
+_do pedido|98
+_do portao|93
 _do predio|b0
-_do professor|90
-_do quadro|87
-_do que|c0
-_do senhor|64
-_do soba|78
-_do telemovel|95
+_do professor|97
+_do que|c4
+_do senhor|54
+_do servico|75
+_do sexo|8d
+_do site|75
+_do sofa|73
+_do sol|9c
+_do tablet|8c
+_do telefone|8a
+_do telemovel|90
 _do tio|6f
-_do trabalho|91
-_do vizinho|75
-_dobro|74
-_doces|76
-_doida|74
-_dois|6f
-_dois meses|72
-_dois o|93
-_domingos|66
-_dona|73
-_dor|a3
+_do vestido|76
+_do vizinho|73
+_dobro|70
+_documentos|8a
+_doida|6d
+_dois anos|a3
+_dois dias|a0
+_dois homens|91
+_dois meses|6b
+_dois o|9a
+_domingos|57
+_domingos ele|51
+_dor|c1
 _dor de|75
-_dorme|6e
-_dorme com|70
-_dormimos|8c
-_dormir e|8e
-_dormir na|a2
-_dormir sem|8b
-_dormir tem|77
-_dormiu|77
-_dormiu na|77
-_dos meus|99
-_dos miudos|9c
-_doutor|77
-_duas entregas|78
+_dorme|69
+_dorme com|69
+_dormir|8b
+_dormir e|96
+_dormir na|94
+_dormir tem|76
+_dormiu|70
+_dormiu na|70
+_dos meus|95
+_dos miudos|98
+_dou|91
+_doutor|73
 _duas vezes|a1
-_duma|6f
-_duma cadeira|75
-_durmo|cb
-_durmo com|c1
-_durmo ha|a4
-_e|8e
-_e 0|96
-_e acabou|a8
-_e ameaca|96
-_e ameacou|91
-_e anda|6d
-_e ando|72
-_e as|74
+_dum|76
+_dum telemovel|8d
+_duma|6c
+_duma cadeira|73
+_dura|90
+_durmo|c2
+_durmo com|c2
+_durmo e|71
+_durmo ha|9c
+_duro|9e
+_e|95
+_e 0|93
+_e 00|75
+_e acabou|9d
+_e ainda|6e
+_e ameaca|a8
+_e ameacou|8d
+_e anda|6f
+_e ando|6e
+_e as|6a
+_e bate|93
+_e bateu|ac
 _e boa|92
-_e bolacha|77
-_e bom|68
-_e brincadeira|a9
-_e cadeado|9d
-_e casa|78
-_e com|bb
-_e de|76
-_e dia|a4
-_e disse|c1
-_e diz|c8
-_e dizem|a7
-_e do|66
-_e e|73
-_e escrever|60
-_e escreveu|9d
-_e eu|a8
-_e falta|78
-_e fica|88
+_e bolacha|75
+_e bom|5d
+_e brincadeira|a3
+_e cadeado|9c
+_e chora|90
+_e com|de
+_e copos|73
+_e da|90
+_e deixaram|a1
+_e depois|98
+_e desligou|98
+_e dia|96
+_e disse|bf
+_e diz|bd
+_e dizem|9d
+_e do|5a
+_e e|69
+_e escrever|61
+_e escreveu|96
+_e esta|9c
+_e estou|b6
+_e eu|9e
 _e fico|ab
-_e ficou|b9
-_e fiquei|73
-_e gasta|77
-_e gostei|71
-_e halal|78
-_e hoje|ab
-_e ja|75
-_e levou|90
-_e mandem|72
-_e me|ca
-_e mesmo|78
-_e na|6e
-_e nao|b0
-_e nem|92
-_e ninguem|69
-_e o|74
-_e oculos|76
-_e os|6c
-_e outra|9d
-_e para|72
-_e passo|91
-_e pk|74
-_e policia|72
-_e por|75
-_e porque|9c
-_e pra|89
-_e pras|71
-_e preciso|78
-_e pro|72
-_e puseram|8f
-_e q|63
-_e quando|76
-_e quanto|78
-_e que|5a
-_e quer|a1
-_e queria|71
-_e quero|74
-_e roubado|6c
-_e saiu|a2
-_e se|76
-_e segredo|75
-_e seguranca|76
-_e so|65
-_e surpresa|78
-_e ta|8b
-_e tem|99
-_e to|b6
+_e ficou|a8
+_e fiquei|76
+_e gasta|6d
+_e gostei|6d
+_e halal|73
+_e hoje|bd
+_e isso|95
+_e ja|5a
+_e mais|8c
+_e mandem|6d
+_e me|bc
+_e meia|74
+_e melhor|6f
+_e morrer|be
+_e muito|93
+_e na|65
+_e nao|aa
+_e nem|96
+_e no|72
+_e o|8b
+_e oculos|6b
+_e ontem|a8
+_e os|5d
+_e outra|9c
+_e passei|6e
+_e pk|73
+_e policia|6d
+_e por|97
+_e porque|97
+_e pra|8f
+_e pras|67
+_e pro|74
+_e q|5e
+_e quando|93
+_e quanto|6e
+_e que|6b
+_e quer|a6
+_e queria|6d
+_e roubado|6a
+_e sabem|a1
+_e saiu|9d
+_e se|99
+_e sexta|75
+_e so|5c
+_e ta|90
+_e tem|91
+_e to|b1
 _e tou|a7
-_e um|9a
-_e uma|6c
-_e vai|8d
-_e verdade|78
-_e vieram|74
-_e volto|61
-_e vou|9e
-_ecra|6a
-_ecra partiu|6a
-_edson|78
-_educado|74
-_ela|bb
-_ela disse|75
-_ela esta|9c
-_ela faz|8c
-_ela ja|72
-_ela nao|8d
-_ela no|78
-_ela quer|70
-_ela recebe|71
-_ela se|89
-_ela tem|ac
-_elas|78
-_ele|e6
-_ele anda|70
-_ele bebe|88
-_ele chega|95
-_ele descobre|99
-_ele disse|a1
-_ele diz|77
-_ele dorme|75
-_ele e|4c
-_ele encomendou|65
-_ele faz|6f
-_ele fez|a6
+_e um|98
+_e uma|5e
+_e verdade|76
+_e vieram|6f
+_e volto|5e
+_e vou|a0
+_ecra|63
+_ecra partiu|62
+_educado|75
+_ela|bc
+_ela a|60
+_ela comprou|a8
+_ela contou|98
+_ela disse|73
+_ela diz|8e
+_ela esta|92
+_ela ja|71
+_ela nao|91
+_ela pensa|76
+_ela quer|5f
+_ela recebe|70
+_ela saiu|94
+_ela se|91
+_ela tem|b1
+_ela vai|95
+_elas|74
+_ele|fd
+_ele a|90
+_ele ameacou|8b
+_ele bate|8b
+_ele chega|99
+_ele descobre|90
+_ele disse|a0
+_ele dorme|74
+_ele e|5a
+_ele encomendou|5a
+_ele esta|ba
+_ele faz|6d
+_ele fez|9f
 _ele fica|ae
-_ele ficar|6a
-_ele jurou|9e
-_ele me|d9
-_ele nao|a3
-_ele que|69
-_ele quer|4e
-_ele sabe|93
-_ele ta|c6
-_ele tem|71
-_ele tirou|91
-_ele trancou|93
-_ele ve|8b
-_ele ver|a7
-_eles|74
-_elevador|93
-_em 0|71
-_em acabar|9d
-_em baixo|78
-_em casa|5e
-_em cima|97
+_ele ficar|65
+_ele jurou|93
+_ele mandou|8b
+_ele me|cb
+_ele nao|a0
+_ele passou|8b
+_ele que|62
+_ele quer|4d
+_ele ta|c1
+_ele tirou|8a
+_ele trancou|8d
+_ele ve|95
+_ele vem|d9
+_ele ver|9c
+_ele voltou|9d
+_electronica|74
+_eles|a1
+_elevador|8c
+_em 0|69
+_em acabar|9b
+_em baixo|6f
+_em casa|71
+_em cima|95
+_em dinheiro|75
+_em janeiro|73
+_em kwanzas|a3
 _em luanda|75
-_em mao|68
-_em marco|78
-_em me|a1
-_em meia|76
-_em meu|62
-_em mim|cb
-_em nada|95
-_em perigo|ae
-_em po|97
-_em qualquer|88
-_em todo|78
-_em tratamento|78
-_em troca|78
-_em verde|79
-_em vez|63
-_emagreceu|73
-_embora|ad
-_emergencia|b0
-_empregada|8b
-_emprego|a3
-_emprego se|77
-_empresta|64
-_empresta e|62
-_emprestimo|72
-_emprestou|5b
-_emprestou me|77
-_encomenda e|6d
-_encomenda na|69
-_encomenda nao|6c
-_encomenda o|8e
-_encomenda pra|b5
-_encomenda tem|a7
-_encomendar|75
-_encomendar o|77
-_encomendei|a2
-_encomendou|67
-_encontro|76
-_endereco|89
-_enfim|6e
-_enfim a|8a
-_enfim o|74
-_enfim quanto|6d
+_em mao|5c
+_em marco|76
+_em me|9e
+_em meia|75
+_em meu|61
+_em mim|cf
+_em nada|9a
+_em nao|94
+_em pe|74
+_em perigo|b6
+_em po|98
+_em portugal|76
+_em recuperacao|76
+_em saco|74
+_em suicidio|a6
+_em todo|9d
+_em trabalho|6d
+_em troca|71
+_em verde|73
+_em vez|54
+_emagreceu|6b
+_emagreci|a2
+_embora|ba
+_embrulho|76
+_emergencia|b5
+_emprego|9f
+_emprego se|71
+_empresa|71
+_empresta|5d
+_empresta e|5c
+_emprestimo|6f
+_emprestou|45
+_emprestou me|6e
+_empurrou|a8
+_encomenda chegou|76
+_encomenda e|72
+_encomenda ficou|6f
+_encomenda foi|74
+_encomenda na|6a
+_encomenda nao|5c
+_encomenda o|8b
+_encomenda pra|ab
+_encomenda que|a2
+_encomenda se|61
+_encomenda tem|a0
+_encomendar o|6e
+_encomendei|9d
+_encomendou|6f
+_encomendou um|94
+_encontro|75
+_encontrou|72
+_endereco da|8f
+_enfim|5c
+_enfim o|72
+_enfim quanto|5e
 _enganado|71
-_enganei|72
-_enganei me|72
-_engarrafamento|78
-_enjoa|73
-_enlatada|8e
-_enquanto|b1
-_enquanto isso|8a
-_entao|6b
-_entra no|92
-_entram|6d
-_entrar|8f
-_entre|73
-_entrega agora|91
-_entrega e|89
-_entrega no|77
-_entrega que|6d
-_entrega recebo|69
-_entrega so|77
-_entregam|70
-_entregam no|77
-_entregar|95
-_entregar ainda|76
-_entregar as|9d
-_entregar em|74
+_enganei|6e
+_enganei me|6e
+_engarrafamento|76
+_engomar|8f
+_engomar e|93
+_enjoa|6d
+_enquanto|b0
+_entao|68
+_enteada|94
+_entra|8e
+_entra no|98
+_entram|69
+_entrar ai|9c
+_entre|70
+_entrega a|8b
+_entrega agora|95
+_entrega e|9a
+_entrega la|95
+_entrega no|72
+_entrega o|8a
+_entrega que|75
+_entrega recebo|67
+_entrega so|73
+_entregam ainda|62
+_entregam hoje|8f
+_entregam no|71
+_entregar|99
+_entregar ainda|75
+_entregar depois|76
+_entregar em|72
 _entregar hoje|8b
-_entregar na|65
+_entregar na|62
+_entregar no|94
 _entregaram|96
-_entregou|6d
-_entregou foi|76
-_entreguem|69
-_entreguem a|69
-_entreguem antes|73
-_entreguem depois|75
-_entreguem na|bb
-_entreguem o|6c
-_entrevista|6f
-_entrou|76
-_envelope|89
-_envia|73
-_enviar|6d
-_equipamento|74
-_era|98
-_era hoje|71
-_era melhor|8c
-_era um|ae
-_errada|6b
-_errado|89
-_errar|68
-_erva|72
-_erva e|76
-_escada tem|9f
-_escadas|93
-_escola|8d
-_escolher|66
-_escolheu|79
-_escolheu o|79
-_esconde|93
-_esconder|8b
-_escondeu|76
-_escondida|ac
-_escondida na|90
-_escondidas|8a
-_escondido e|77
-_escondo|98
-_escondo com|9f
-_escrevam o|72
-_escreve|71
-_escrever|a7
-_escrever escondida|90
-_escrever no|75
-_escrever o|98
+_entregarem|6b
+_entregou|65
+_entreguem|6d
+_entreguem a|4f
+_entreguem antes|72
+_entreguem depois|6e
+_entreguem hoje|66
+_entreguem na|e6
+_entreguem o|69
+_entregues|8e
+_entregues hoje|8e
+_entrou|94
+_entrou aqui|a9
+_envia|69
+_envia me|76
+_enviar|6c
+_enviem|6e
+_equipamento|72
+_era|aa
+_era hoje|70
+_era melhor|8b
+_era morrer|a2
+_era para|ad
+_era um|ac
+_eram 0|8a
+_errada|67
+_errado|90
+_errar|5e
+_erro no|72
+_erva|6a
+_erva e|70
+_escada tem|9b
+_escadas|96
+_escola|8c
+_escolher|69
+_escolhi|a2
+_escondida|ad
+_escondida na|96
+_escondidas|91
+_escondido e|71
+_escondo|97
+_escondo com|a1
+_escrevam o|70
+_escreve|69
+_escrever|9f
+_escrever escondida|96
+_escrever no|74
+_escrever o|8c
 _escrever pra|9a
-_escreveu que|8c
-_escrevi|93
-_escrevo|76
-_escrito|78
-_escritorio e|97
-_escura|73
-_escuro|98
-_escuro tem|74
-_escuros|a5
-_escuros grandes|a0
-_espanca|a7
-_especial|73
-_espelho|77
-_esperanca|90
-_esperar|9a
-_esperem|6f
-_espero|75
-_esposa|69
-_esposa descobriu|76
-_esposa nao|77
-_espreita|a4
-_esquadra e|99
-_esquece|ac
-_esqueci|72
-_esqueci de|72
-_esquerda|74
-_esquerdo|76
-_esquina|91
-_essa|70
-_essa compra|72
-_essa semana|94
-_esse|47
-_esse preco|78
-_esse telefone|75
-_esses|6f
-_esta|6b
-_esta cheia|96
-_esta em|6f
-_esta noite|ae
-_esta sempre|5a
-_esta so|71
-_estafeta|67
-_estamos|a9
-_estao|9f
-_estao a|af
-_estar|b2
-_estar ca|9c
-_estar vivo|ae
-_estava|67
-_estava a|78
-_este|9d
-_este ano|95
-_este numero|a1
-_este telemovel|5c
-_esteiras|9d
-_estender|71
-_ester|72
-_estiver|78
-_estojo|78
-_estou a|59
-_estou em|91
-_estou no|75
-_estranho|a4
-_estranho a|aa
-_estuda|9e
-_estudar e|70
-_eu|a3
-_eu aparecer|99
-_eu comprar|a8
-_eu comprei|74
-_eu disse|5a
-_eu e|66
-_eu estou|92
+_escreveram|73
+_escreveu que|8b
+_escrevi|9d
+_escrevi as|af
+_escrevi mal|6e
+_escrevo|73
+_escrito por|74
+_escritorio e|94
+_escura|6c
+_escuro|8f
+_escuros|b6
+_escuros grandes|a7
+_escuros para|69
+_espalhar|8e
+_espanca|a5
+_espancada|8d
+_espancar|a5
+_especial|71
+_espera que|9a
+_esperar|8b
+_esperem|69
+_espero|6f
+_esposa|60
+_esposa descobriu|75
+_esposa nao|70
+_espreita|9d
+_esquadra|9a
+_esquadra e|94
+_esquadra nao|c5
+_esquece|ab
+_esquecer|74
+_esqueci|62
+_esqueci de|67
+_esquerdo|73
+_esquina|95
+_esquisito|71
+_essa|61
+_essa compra|6f
+_essa semana|95
+_esse|49
+_esse creme|99
+_esse mesmo|8d
+_esse preco|70
+_esse sapato|6b
+_esse telefone|6e
+_esses|6d
+_esta|8c
+_esta a|bd
+_esta bem|8f
+_esta cheia|9a
+_esta de|a0
+_esta em|61
+_esta la|b4
+_esta ninguem|67
+_esta no|72
+_esta noite|aa
+_esta semana|76
+_esta sempre|41
+_esta so|6b
+_esta trancada|75
+_estado|75
+_estamos|95
+_estante|76
+_estao|9d
+_estao a|9b
+_estar|bd
+_estar aqui|a8
+_estar ca|a1
+_estar nao|6d
+_estar vivo|ad
+_estava|65
+_estava a|75
+_estava no|55
+_este|8e
+_este ano|99
+_este creme|66
+_este numero|ac
+_este perfume|76
+_este preco|6f
+_este telemovel|59
+_esteiras|94
+_ester|65
+_estes|ae
+_estiver|6a
+_estojo|75
+_estou|ab
+_estou a|36
+_estou desesperada|8d
+_estou em|8a
+_estou gravida|a7
+_estou sem|8c
+_estou sozinho|a0
+_estranho|9c
+_estranho a|a1
+_estuda|a2
+_estudar|6b
+_estudar para|5c
+_eu|af
+_eu aparecer|98
+_eu arranjar|6e
+_eu comprar|aa
+_eu comprei|6c
+_eu disse|56
+_eu e|52
+_eu estava|55
 _eu falar|8d
-_eu fico|9a
-_eu ir|96
-_eu moro|9c
-_eu nao|b5
-_eu pedi|78
-_eu preciso|88
-_eu querer|8e
-_eu queria|64
-_eu quero|99
-_eu sair|8b
-_eu so|76
-_eu sou|67
-_eu tambem|6e
-_eu tenho|a2
-_eu vi|76
-_eu vou|8a
-_ex|c5
-_ex da|90
-_ex disse|8d
+_eu fico|92
+_eu gosto|69
+_eu ir|94
+_eu ja|95
+_eu levar|73
+_eu moro|9d
+_eu nao|c2
+_eu pedi|74
+_eu por|75
+_eu querer|8c
+_eu queria|73
+_eu quero|a2
+_eu sair|8d
+_eu sou|59
+_eu tambem|64
+_eu tenho|a4
+_eu vi|70
+_eu vou|c8
+_ex|cc
+_ex da|94
+_ex disse|8c
 _existe|6c
-_existir|d3
-_experimentar|70
-_explicador|b3
+_existir|dc
+_experimentar|6b
+_explicador|b5
 _explicar|3f
-_extensao|76
-_extintor|a0
-_faca|92
+_extensao|6b
+_extintor|a8
+_faca|97
 _faca de|75
-_faca mal|98
-_faca sentir|54
-_facam|91
-_facam entrega|a4
-_facas|71
-_facil|68
-_factura|8d
-_facturas|73
-_faculdade|97
-_faixa|9b
-_faixa pra|9f
-_fala|8d
-_fala e|91
-_falar|a9
-_falar com|6a
+_faca mal|97
+_faca sentir|4a
+_facam|8f
+_facam entrega|9e
+_facas|6e
+_facil|5b
+_factura|8b
+_facturas|75
+_faculdade|8f
+_faixa|95
+_faixa pra|98
+_fala|8c
+_fala baixo|94
+_fala e|8e
+_falam|8f
+_falar|a8
+_falar com|4c
 _falar de|8d
-_faleceu|6a
-_falecido|6f
-_falei com|76
-_falem|68
-_falo|75
-_falta 0|6a
-_falta a|74
-_falta de|75
-_falta o|78
-_falta pagar|9f
-_faltar|73
-_faltou|76
-_familia e|76
-_familia nao|72
-_familia quer|8e
-_farda|77
-_farta|ae
-_fato|6d
-_fato que|76
-_fatura|76
-_favor nao|a1
-_favor se|97
-_faz|6b
-_faz anos|68
-_faz barulho|76
-_faz favor|76
-_faz muito|9d
-_faz um|77
-_faz uma|71
-_fazem|76
-_fazem entregas|92
-_fazemos|9c
-_fazer|91
-_fazer a|70
-_fazer com|6f
-_fazer mal|a9
-_fazer o|78
-_fe|69
-_fe e|6b
-_febre|77
-_fecha|9b
-_fecha a|bb
-_fechada|90
-_fechado|69
-_fechadura nova|98
-_fechadura o|98
-_fecham|78
-_fechar|8a
-_fechar o|76
-_fechar os|b0
-_fecharam|77
-_fechou|96
-_fechou a|8a
-_feia|9a
-_feiticeira|cf
-_feliciano|79
-_ferias|67
+_faleceu|5c
+_falecido|72
+_falem|5f
+_falo|8d
+_falo da|a2
+_falta 0|68
+_falta a|5f
+_falta pagar|9d
+_faltar|6f
+_faltou|73
+_familia|75
+_familia e|72
+_familia nao|71
+_familia quer|8b
+_farinha|76
+_farmacia|74
+_farta|a5
+_fato cinzento|95
+_fato que|71
+_fatura|74
+_favor chamem|9c
+_favor ele|92
+_favor ja|66
+_favor mandem|a7
+_favor nao|a3
+_favor o|6a
+_favor se|8c
+_faz anos|5c
+_faz barulho|6f
+_faz diferenca|9a
+_faz muito|a5
+_faz um|73
+_faz uma|67
+_fazem|6e
+_fazem entregas|8f
+_fazemos|9f
+_fazer|94
+_fazer a|6a
+_fazer com|69
+_fazer mal|ad
+_fazer o|71
+_fazer um|6a
+_fazer uma|94
+_fe|62
+_fe e|66
+_febre|76
+_fecha|90
+_fecha a|b7
+_fechada|95
+_fechado|75
+_fechado fora|71
+_fechadura nova|99
+_fechadura o|9a
+_fecham|73
+_fechar|99
+_fechar a|76
+_fechar os|c4
+_fechou|9b
+_feia|9e
+_feiticeira|d8
+_ferias|64
 _ferida|73
-_ferro a|79
-_ferro que|9e
-_festa|6a
-_festa e|72
-_fiado|71
-_fica bem|6b
-_fica com|ad
-_fica melhor|89
-_fica pra|61
-_fica violento|96
-_ficam|8e
-_ficar em|75
-_ficar sozinha|a2
-_ficaram|74
-_ficava|92
-_fico|b5
-_fico a|8d
-_fico so|76
-_ficou|8c
-_ficou a|8b
-_ficou com|b3
-_figueiredo|65
-_fila|74
-_filha foi|99
-_filha ta|75
+_ferro que|97
+_festa|67
+_festa e|6b
+_fiado|6f
+_fica|91
+_fica bem|68
+_fica com|c3
+_fica para|92
+_fica pra|58
+_fica tudo|71
+_fica violento|91
+_ficam|99
+_ficar|95
+_ficar com|76
+_ficar em|72
+_ficar sozinha|9b
+_ficaram|6a
+_ficava|9e
+_fico|c5
+_fico em|9d
+_fico so|6d
+_ficou com|bf
+_ficou de|65
+_ficou sem|6d
+_figueiredo|64
+_fila|71
+_filha chora|71
+_filha foi|9f
+_filha que|5e
+_filha ta|70
 _filha tem|a5
-_filha vai|65
-_filho|9f
-_filho anda|6c
-_filho de|ab
-_filho dela|9f
-_filho do|78
-_filho mais|71
-_filho na|9f
-_filho pra|a7
-_filho ta|67
-_filho tem|8b
-_filhos|c6
-_fim|a0
-_fim de|8b
-_fim do|72
-_finalmente|9a
-_finas|77
-_fino|77
-_fio|6c
-_fios|76
-_fiquei a|74
-_fiquei com|9d
-_fiz a|76
-_fizeram|99
+_filha vai|47
+_filha voltou|9a
+_filho|99
+_filho anda|6f
+_filho de|bb
+_filho dela|a7
+_filho esta|69
+_filho mais|74
+_filho na|a3
+_filho pra|af
+_filho ta|64
+_filho tem|8d
+_filho vai|73
+_filhos|c3
+_filhos e|8d
+_fim|a2
+_fim a|91
+_fim do|91
+_final|75
+_finalmente|94
+_finas|74
+_fino|76
+_fio|68
+_fio dental|76
+_fique|b1
+_fiquei|6f
+_fiquei a|73
+_fiquei com|8e
+_fiquei fechado|71
+_fiscais|76
+_fiz a|70
+_fizeram|a5
+_flores|90
 _fogao|66
-_fogo|74
-_fogo quero|75
-_foi|91
-_foi assaltada|a2
-_foi ele|8f
-_foi mal|74
-_foi no|70
-_foi o|77
-_foi preso|73
-_foi pro|73
-_folheto|88
-_fome de|91
-_for|73
+_fogao que|95
+_fogareiro a|8a
+_fogo quero|74
+_foi agredida|9e
+_foi assaltada|a4
+_foi mal|75
+_foi no|6d
+_foi preso|6b
+_foi pro|71
+_fome|8e
+_fome de|95
+_for|6b
 _for do|76
-_fora|90
-_fora de|8c
-_foragido|74
-_foragido kkk|74
-_forca|9c
+_fora|9f
+_fora a|9f
+_foragido|72
+_foragido kkk|72
+_foram|a2
+_foram arrancados|a2
+_forca|a7
+_forca com|95
 _forma|8e
-_forma de|93
-_formatam|74
-_forte|92
-_forte a|96
-_forte com|93
-_forte o|8c
-_forte pra|ac
-_foto|8d
-_foto da|96
-_foto de|9b
-_foto nao|73
+_forma de|95
+_formal|74
+_formatam|76
+_forte a|9b
+_forte com|99
+_forte e|74
+_forte o|8b
+_forte pra|a9
+_foto|a3
+_foto da|92
+_foto de|9a
+_foto nao|5e
 _fraco|75
-_fralda|89
-_frente|75
-_fresca|8b
-_frete|a2
-_frete pro|a5
-_frigorifico|5f
-_fruta|73
-_fuba|78
-_fugi|b4
-_fugido|78
-_fugir|c7
-_fugir de|a6
-_fugiu|6a
+_fraldas|8f
+_frango|70
+_frente esta|8b
+_fresca|8a
+_fresco|75
+_frete|95
+_frete pro|9c
+_frigorifico|61
+_fugi|cc
+_fugi com|ae
+_fugi de|a7
+_fugir|c2
+_fugir de|a4
+_fugir do|6e
+_fugiu|69
 _fui|8c
-_fui eu|71
-_fui violada|af
-_fumam|77
-_fumar|62
-_fumar aquilo|74
+_fui enganado|73
+_fui eu|62
+_fui violada|b3
+_fumar|5d
+_fumar aquilo|6e
 _fumo|72
-_fumo e|78
-_funciona|78
-_g|8d
-_gajo|78
-_galo|77
-_ganhar|74
-_garantia|75
+_g|8a
+_galo|74
+_ganchos|76
+_ganhar|6e
 _garrafa|6f
-_garrafa de|77
-_garrafas|74
-_garrafas no|78
-_gas|a0
-_gasosa|89
-_gasta|76
-_gastar|6d
-_gastei|9a
-_gastei dinheiro|a2
-_gastou|73
-_gastou o|73
-_gay|69
-_gay e|73
-_gel|77
-_geleira|6e
-_geleira e|78
-_gelo|8b
-_gelo para|ad
-_gente|88
-_gerador|74
-_ginasio|6d
-_ginasio tem|6b
-_gira|75
-_gola|92
-_gola alta|94
-_golfe|99
-_gosta|69
-_gosta de|63
-_gostar|78
-_gostei|6c
-_gostou|78
-_governo|65
-_governo na|67
-_grade de|76
+_garrafas|72
+_gasosa|8e
+_gasta|92
+_gastar|73
+_gastei|93
+_gastei dinheiro|9b
+_gastou|6f
+_gastou o|6f
+_gay|66
+_gay e|70
+_gel|75
+_geleira|69
+_gelo|a0
+_gelo e|8d
+_gelo para|b3
+_gerador|6d
+_ginasio|69
+_ginasio tem|66
+_gira|73
+_gola|94
+_gola alta|96
+_golfe|92
+_gosta|62
+_gosta de|5e
+_gostar|6b
+_gostava|bb
+_gostei|6d
+_gostei do|93
+_gostou|73
+_governo|64
+_governo na|66
+_grade de|75
 _grade pra|93
-_grades|9a
-_grades de|a3
-_grande|5b
-_grande porque|88
-_grande quanto|76
-_grandes|9b
-_grandes e|b6
-_gravata|6d
-_gravida|75
-_grita|98
-_gritar|95
-_grossa|76
-_grosso|8f
-_grupo|90
-_grupo de|77
-_grupos|8a
-_guarda|5e
-_guarda as|77
-_guarda roupa|76
-_guardam|8c
-_guardar|8c
-_guardar a|90
-_guardem a|78
-_guardo|78
-_guardou|8a
-_guardou o|8a
-_ha 0|6d
-_ha 00|75
-_ha algum|6e
-_ha alguma|70
-_ha desconto|78
-_ha dias|c7
-_ha meses|78
-_ha nada|af
-_ha stock|69
-_ha um|a9
-_ha uma|8d
-_halal|78
-_hernia|77
+_grades|95
+_grades de|9d
+_grande|6a
+_grande com|a0
+_grande de|71
+_grande quanto|71
+_grandes|99
+_grandes e|a5
+_grandes para|99
+_gravata|68
+_gravida|8d
+_gravida de|99
+_gravidez|76
+_grita|97
+_gritar|a0
+_grosso|8b
+_guarda|57
+_guarda as|72
+_guarda roupa|74
+_guardar|92
+_guardar a|8f
+_ha 0|61
+_ha 00|70
+_ha algum|66
+_ha alguma|66
+_ha dias|cc
+_ha dois|97
+_ha meses|73
+_ha nada|b0
+_ha pao|9f
+_ha pouco|8a
+_ha stock|6c
+_ha um|97
+_halal|73
+_haver|93
+_hemorroidas|75
+_hemorroidas tenho|75
+_hernia|74
 _hj|70
-_hoje|9a
-_hoje de|78
-_hoje disse|89
-_hoje e|76
-_hoje ele|90
-_hoje entregam|6f
-_hoje ja|71
-_hoje mesmo|8d
-_hoje nao|52
-_hoje pode|73
-_hoje quero|73
-_hoje ta|92
-_hoje to|8e
-_hoje vai|95
-_homem|9a
-_homem a|a5
-_homem anda|96
-_homem aranha|76
-_homem de|76
-_homem do|a1
-_homem mas|70
-_homem me|a6
-_homem parado|8d
-_homem que|8a
-_homens|9a
-_hora|5d
-_horario|8d
-_horas a|c2
-_horas fecham|75
-_hospital|88
-_huambo|8e
-_hum|77
-_ia|8b
+_hoje|9b
+_hoje ate|71
+_hoje de|72
+_hoje e|73
+_hoje ele|b8
+_hoje entregam|62
+_hoje foi|6c
+_hoje ja|6d
+_hoje nao|71
+_hoje pode|74
+_hoje quero|74
+_hoje ta|90
+_hoje to|9c
+_hoje vai|91
+_hoje vamos|96
+_homem|9c
+_homem a|98
+_homem anda|99
+_homem aranha|6f
+_homem de|73
+_homem do|a5
+_homem mas|6c
+_homem me|9a
+_homem parado|8e
+_homens|ad
+_homens a|b5
+_homens e|75
+_hora|6a
+_hora que|91
+_horas a|bd
+_horas fecham|71
+_hospital|93
+_houver|94
+_ia|9d
+_ia dar|8f
+_iban|9f
 _ideia|a8
-_ideias|88
-_identidade|77
-_idoso|b0
-_igreja|73
-_iguais|78
-_igual|70
-_impressora|78
-_incenso|76
-_inchada|77
-_indemnizacao|74
-_injecta|6c
-_insecticida|78
-_instagram|77
-_inteiro|75
-_interessa|75
-_internada|69
-_internado|b1
-_internet|8f
-_ir|c4
-_ir a|74
-_ir ai|a0
-_ir ao|78
-_ir buscar|53
-_ir de|90
-_ir embora|a6
-_irma|93
-_irma de|97
-_irma que|9b
-_irma tem|6b
-_irmao anda|57
-_irmao disse|ae
-_irmao e|72
+_idoso|ac
+_igreja|6c
+_iguais|97
+_igual|5a
+_impressora|71
+_incenso|75
+_inchada|72
+_indemnizacao|71
+_informacao|76
+_injecta|6b
+_insecticida|76
+_instagram|75
+_inteira|71
+_inteira e|74
+_inteiro|73
+_interessa|6c
+_internada|6a
+_internado|b7
+_ir|e5
+_ir a|62
+_ir ai|94
+_ir ao|70
+_ir buscar|5e
+_ir em|bc
+_ir embora|a4
+_ir pra|9d
+_ir ter|92
+_ir trabalhar|a9
+_irma|92
+_irma da|94
+_irma de|91
+_irma ja|5d
+_irma que|93
+_irma tem|67
+_irmao anda|54
+_irmao disse|ac
+_irmao e|6d
 _irmao ele|69
 _irmao foi|a6
-_irmao fugiu|5d
-_irmao levou|70
-_irmao me|b2
-_irmao que|78
-_isso e|97
-_isso nao|6d
-_isso so|98
-_isso ta|78
-_isso tudo|9d
-_isso vou|ba
-_isto|d4
-_ja|96
-_ja acabou|72
-_ja agora|a1
-_ja comprou|65
-_ja decidi|b2
-_ja deixei|ad
-_ja escrevi|9b
-_ja fecharam|44
-_ja fechou|8a
-_ja foi|a5
-_ja fui|8c
-_ja levou|8c
-_ja mandei|75
-_ja me|54
-_ja nao|a6
-_ja o|88
-_ja pagou|72
-_ja paguei|9f
-_ja passaram|76
-_ja pensei|ac
-_ja perdi|75
-_ja sabe|74
-_ja saiu|6a
-_ja sao|76
-_ja ta|66
-_ja tem|75
-_ja temos|5f
-_ja tenho|73
-_ja tentei|a4
-_janeiro|76
-_janela|b2
-_janela de|77
-_janela e|aa
-_jantar|70
-_jantar ha|78
-_jeito|77
-_joga|74
-_jogar|78
-_jogo|6a
-_jogo de|76
-_jogo e|74
-_jogo pra|6e
-_jogos|74
-_juiz|72
-_juiz e|75
-_julgado|5e
-_julgamento|77
-_juntar|8e
-_juntar pra|94
-_junto|92
-_junto com|78
-_jura|75
-_juro|73
-_jurou|aa
-_jurou que|ad
-_k|76
-_kero|97
-_kilapi|76
-_kit de|75
-_kit escolar|89
-_kizomba|74
-_kkk|56
-_kkkk|6c
-_kkkkk|74
-_kota|93
-_kota do|92
-_kota ja|b7
-_kota me|8b
-_kota nao|72
-_kota ta|88
-_kota tem|77
-_kumbu|78
-_kupapata|76
-_l|76
-_la|95
-_la a|6f
-_la de|8f
-_la dentro|77
-_la e|8c
-_la na|96
-_la o|a8
-_lado e|92
-_lado tem|79
-_ladrao|70
-_lamina|77
-_lamina escondida|78
-_lanche|78
-_lanterna|aa
-_lanterna de|6a
-_lanterna forte|ad
-_larga|6b
-_largar|a2
-_largo|74
-_larguei|73
-_larguei a|73
-_lata|70
-_leite em|9e
+_irmao fugiu|5a
+_irmao levou|71
+_irmao mais|9a
+_irmao me|a7
+_irmao vive|76
+_isso e|94
+_isso nao|6e
+_isso quanto|75
+_isso quero|68
+_isso so|94
+_isso tudo|a4
+_isso vou|cd
+_isto|ed
+_isto e|93
+_isto nao|92
+_ja|93
+_ja acabou|75
+_ja agora|9d
+_ja comprou|5f
+_ja decidi|b0
+_ja deixei|bb
+_ja escrevi|a4
+_ja esta|73
+_ja fecharam|3e
+_ja foi|ae
+_ja mandei|6b
+_ja me|5c
+_ja nao|ae
+_ja o|95
+_ja pagou|76
+_ja paguei|92
+_ja passaram|72
+_ja pensei|b0
+_ja perdi|68
+_ja sabe|75
+_ja sabes|92
+_ja saiu|65
+_ja sao|70
+_ja ta|68
+_ja tem|69
+_ja temos|4d
+_ja tenho|6f
+_ja tentei|a9
+_janeiro|72
+_janela|b0
+_janela e|a5
+_jeito|8c
+_joga|71
+_jogar|72
+_jogo|63
+_jogo de|70
+_jogo e|68
+_jogos|72
+_juiz|70
+_juiz e|74
+_julgado|54
+_julgamento|6e
+_juntar|8a
+_juntar pra|91
+_jura|6f
+_juro|6f
+_juros|76
+_jurou|ab
+_jurou que|a7
+_k|73
+_kero|9f
+_kilamba e|74
+_kilapi|6f
+_kilapi de|72
+_kit|70
+_kit de|6b
+_kizomba|71
+_kkk|4a
+_kkkk|59
+_kkkkk|70
+_kota|97
+_kota do|93
+_kota ja|ca
+_kota me|8d
+_kota nao|65
+_kumbu|74
+_kupapata|6f
+_kwanzas|95
+_la|b3
+_la a|69
+_la em|bf
+_la fora|8e
+_la na|8e
+_la o|b6
+_lactose|71
+_lado|8e
+_lado e|a1
+_ladrao|6d
+_lanche|76
+_lanterna|b4
+_lanterna de|70
+_lanterna forte|b7
+_larga|64
+_largar|a8
+_largo|70
+_lata|69
+_lava|70
+_leite em|a0
+_leite sem|71
 _lembro|72
-_lenco|8a
-_lenco de|92
-_lencois|77
-_lenta|a7
-_leva a|75
-_leva o|74
-_leva tudo|78
-_levanta|72
-_levantar|89
-_levantar a|6f
-_levantar na|8e
-_levantar no|78
+_lenco|8f
+_lenco de|96
+_lencois|71
+_lencol de|8f
+_lencos|75
+_lenta|a8
+_leva|73
+_leva a|6e
+_leva o|6f
+_levanta|66
+_levantar|8b
+_levantar na|9d
+_levantar o|6e
 _levanto|76
-_levantou|9e
-_levantou a|a4
-_levar|5a
-_levar a|75
-_levar o|75
-_levar uma|88
-_levaram|74
-_levaram tudo|76
-_leve|bb
-_levei|90
-_levei uma|9a
-_levem|6c
-_levem o|77
-_levo|64
-_levo a|73
-_levou a|a5
-_levou me|74
-_lhe|aa
-_liamba|73
-_licenca|77
-_ligado|8a
-_ligar a|91
+_levantou|9d
+_levantou a|a3
+_levar|5e
+_levar a|6b
+_levar os|9f
+_levaram|6b
+_levaram tudo|6c
+_leve|c3
+_levei|8b
+_levei uma|97
+_levem|6b
+_levem o|75
+_levo a|72
+_levo o|ad
+_levou|6e
+_levou a|9f
+_levou me|64
+_lhe|bf
+_lhe toca|ac
+_liamba|72
+_licenca|76
+_ligado|90
+_ligar a|95
 _ligar nao|64
-_ligar pra|b9
-_ligar quando|77
-_ligou|6a
-_liguem pra|8a
-_liguem pro|bb
-_liguem so|73
-_lilas|75
-_lima|66
-_limite|93
-_limpar|73
-_limpar a|79
-_lindo|74
-_lingerie|75
-_lista|71
-_lista de|76
-_litro|89
-_livro|62
-_livro de|70
-_livro sobre|77
-_livros|98
-_livros de|a4
-_lixo|a2
-_localizacao|9f
-_logo|93
-_logotipo|76
-_loja|78
-_loja amanha|78
-_loja e|6c
-_loja em|71
-_loja nao|88
-_loja ontem|6d
-_loja ta|c2
-_loja tem|75
-_luanda|78
-_lubango|75
-_lugar|6e
-_luvas|74
-_luvas de|78
-_luz|6f
-_luzes|76
-_m|76
+_ligar pra|b3
+_ligo|74
+_ligou|5f
+_liguei|69
+_liguem pro|b9
+_liguem so|6e
+_lilas|74
+_lima|6b
+_limite|94
+_limpar|6f
+_limpar a|76
+_lindo|72
+_lingerie|6f
+_lingerie vermelha|76
+_liso|71
+_lista|6f
+_lista de|74
+_litros|74
+_livro|61
+_livro de|72
+_livro sobre|75
+_livros|96
+_livros de|99
+_lixo|a6
+_localizacao|a2
+_logo|91
+_loja a|90
+_loja do|74
+_loja e|67
+_loja hoje|76
+_loja na|9e
+_loja no|94
+_loja nunca|74
+_loja ontem|70
+_loja ta|cd
+_loja toda|76
+_longe|a0
+_luanda|76
+_lubango|72
+_lugar|68
+_luvas|72
+_luz|61
+_luz aqui|74
+_luz da|9b
+_luzes|72
+_m|71
 _machado|76
-_machado o|77
-_madeira|78
-_madrasta|b4
-_madrinha|73
-_madrugada|9c
+_madrasta|b3
+_madrinha|6c
+_madrugada|99
 _mae|af
-_mae anda|76
-_mae antes|a0
-_mae aqui|a1
-_mae dele|96
-_mae e|75
-_mae ela|6b
-_mae nao|5e
-_mae quero|b3
-_mae sai|91
-_mae vai|6c
+_mae anda|71
+_mae antes|94
+_mae aqui|9d
+_mae dele|a1
+_mae e|71
+_mae ela|64
+_mae eu|98
+_mae faz|75
+_mae mata|5c
+_mae nao|70
+_mae quero|b6
+_mae sai|8c
+_mae tem|8b
+_mae vai|6e
 _magoar|98
-_magoei|91
+_magoei|8f
 _mais|8c
-_mais 00|77
-_mais barato|74
-_mais caro|78
-_mais cedo|6b
-_mais existir|d3
-_mais facil|6a
-_mais forte|97
-_mais ninguem|a2
-_mais pequeno|71
-_mais quero|8a
-_mais stock|76
-_mais tenho|65
-_mais um|6f
-_mais uma|72
+_mais 00|76
+_mais barata|74
+_mais bonito|93
+_mais caro|74
+_mais cedo|6d
+_mais existir|dc
+_mais facil|5c
+_mais forte|8d
+_mais nada|62
+_mais ninguem|9e
+_mais novo|6c
+_mais pequeno|69
+_mais quero|8d
+_mais seguro|a3
+_mais stock|72
+_mais tempo|74
+_mais tenho|5f
+_mais um|71
+_mais uma|6a
+_mais velho|94
 _mais velhos|9c
-_mal com|77
-_mal de|a1
-_mal educado|74
-_mal quando|a7
-_mala|8d
-_mala de|88
-_mala grande|72
-_mala rigida|78
+_mais viver|9b
+_mal com|73
+_mal de|a5
+_mal educado|75
+_mal quando|a1
+_mala|99
+_mala grande|6a
+_malanje|73
 _malaria|74
-_malas|92
-_malta|78
-_mana|8a
-_mana a|75
-_mana anda|ad
-_manda as|77
-_manda foto|a6
-_manda ja|78
-_manda la|97
-_manda mensagem|6d
-_manda msg|91
-_manda o|72
-_manda pra|b1
-_manda so|71
-_mandado|72
-_mandam|78
-_mandar|6a
-_mandar a|6d
-_mandar audio|75
-_mandar so|88
-_mandar um|8b
-_mandaram a|77
-_mandei|78
-_mandem a|b3
-_mandem mensagem|8f
-_mandem o|a5
-_mandem so|6d
-_mandem tudo|48
-_mando|72
-_mando o|76
-_mandou|96
-_mandou controlar|70
-_mandou msg|8b
-_mandou perguntar|75
-_manga|b4
+_malas|96
+_malas de|8d
+_malta|76
+_mama|a3
+_mana a|70
+_mana anda|ae
+_manda ai|97
+_manda foto|a4
+_manda ja|74
+_manda la|91
+_manda me|6b
+_manda mensagem|68
+_manda msg|90
+_manda o|8f
+_manda pra|b0
+_manda so|6b
+_mandam|70
+_mandar|68
+_mandar a|6c
+_mandar audio|72
+_mandar lhe|8b
+_mandaram a|76
+_mande|97
+_mandei|6e
+_mandem a|a8
+_mandem alguem|c4
+_mandem o|9d
+_mandem so|73
+_mandem tudo|38
+_mando|6b
+_mando o|6f
+_mandou|a1
+_mandou perguntar|73
+_maneira|bd
+_manga|b5
 _manga comprida|b6
-_mangas|8d
-_manha|6e
-_manha e|72
-_manha tou|74
-_manifestacao|78
-_mano|6d
-_mano eu|8e
-_mano tenho|70
-_mano to|8b
-_manuel|78
-_mao|9b
-_mao a|ae
-_maquilhagem|94
-_maquilhagem pra|97
-_maquina|76
-_maquinas|73
-_marca no|91
-_marcada|a8
-_marcar|88
-_marcas|b4
-_marcas no|96
-_marcha|70
-_marcha e|71
-_marco|77
-_marco e|79
-_marido|9d
-_marido bebe|5e
-_marido da|9d
-_marido disse|5c
-_marido diz|71
-_marido e|9a
-_marido ele|73
-_marido ja|5c
-_marido me|a7
-_marido partiu|ad
-_marido que|6d
-_marido ta|92
-_mario|78
-_marmita|72
-_mas|a5
-_mas a|99
-_mas com|73
-_mas e|74
-_mas eu|5d
-_mas ja|47
-_mas manda|96
-_mas quem|76
-_mas quero|78
-_mas sem|a0
-_mas so|95
-_mascara|76
-_masculino|78
-_massa|75
-_mata|60
-_mata me|57
-_matar|ac
-_matar me|65
-_matar nao|af
-_matar quero|6e
-_matar se|a1
-_mataram|78
-_matei|74
-_matei a|75
-_material|76
-_me|cf
-_me a|70
-_me aconselham|75
-_me ajude|5f
-_me apetece|8b
-_me atende|4f
-_me atendeu|70
-_me avisa|6e
-_me bate|ba
-_me batem|8a
+_mangas|93
+_mangas compridas|95
+_manha|5e
+_manha e|69
+_manifestacao|75
+_mano|63
+_mano a|70
+_mano tenho|66
+_mao|a4
+_mao a|b2
+_maquilhagem|98
+_maquilhagem pra|95
+_maquina|75
+_maquina de|73
+_maquinas|71
+_marca no|8c
+_marcada|a6
+_marcada das|9b
+_marcas|c5
+_marcas no|95
+_marcas nos|9d
+_marcha|6c
+_marcha e|6f
+_marido|b0
+_marido bebe|4f
+_marido da|9a
+_marido disse|59
+_marido diz|6f
+_marido e|92
+_marido ele|69
+_marido esta|8f
+_marido foi|75
+_marido ja|4d
+_marido me|a2
+_marido partiu|95
+_marido pediu|76
+_marido ta|8c
+_marido vai|6f
+_marmita|70
+_mas|b9
+_mas a|8d
+_mas com|71
+_mas e|71
+_mas ele|8e
+_mas eu|51
+_mas ja|46
+_mas manda|8f
+_mas mandem|bb
+_mas quem|6a
+_mas quero|76
+_mas sem|9e
+_mas so|97
+_mascara|73
+_masculino|75
+_massa|73
+_mata|65
+_mata estou|8e
+_mata me|49
+_matar|bd
+_matar de|76
+_matar e|8c
+_matar hoje|a0
+_matar nao|96
+_matar quero|60
+_matar se|b1
+_mataram|74
+_matei a|76
+_material|74
+_matou|8d
+_mau|9e
+_mau pressentimento|9e
+_maximo|76
+_me|ea
+_me a|b4
+_me aconselham|71
+_me ajuda|73
+_me ajude|5b
+_me ameaca|8d
+_me atende|44
+_me avisa|6c
+_me bate|b5
 _me bater|8f
-_me chamam|63
-_me com|b6
+_me chamam|57
+_me com|b3
 _me come|6e
-_me cortar|93
-_me da|73
-_me dar|4e
-_me defender|75
-_me deixa|9b
-_me deixam|9e
-_me deixou|3d
-_me deve|6c
-_me e|97
-_me em|8e
-_me empresta|66
-_me emprestou|68
-_me espanca|a7
-_me espreita|a4
-_me faca|9f
-_me facam|73
-_me faz|97
-_me fazer|a1
-_me fecharam|b2
-_me interessa|6a
-_me ligar|63
+_me cortar|97
+_me dao|8c
+_me dar|40
+_me defender|6d
+_me deixa|9d
+_me deixam|99
+_me deixou|36
+_me desde|a4
+_me deve|68
+_me do|64
+_me e|9f
+_me em|8c
+_me empresta|60
+_me emprestou|5f
+_me empurrou|a8
+_me espanca|9f
+_me espreita|9d
+_me faca|93
+_me facam|5e
+_me faz|b2
+_me fazer|98
+_me fecharam|ad
+_me interessa|61
+_me larga|76
+_me liga|8c
+_me ligar|5f
 _me liguem|74
-_me magoei|91
-_me mandem|75
-_me matar|98
-_me na|88
-_me no|95
-_me o|88
-_me persegue|a6
-_me quando|69
-_me responde|9d
-_me roubaram|74
-_me se|43
+_me magoei|8f
+_me mata|8f
+_me matar|a0
+_me matou|96
+_me no|9e
+_me o|9a
+_me ontem|99
+_me os|63
+_me outra|8e
+_me persegue|a3
+_me por|8b
+_me porrada|a4
+_me pra|8f
+_me quando|65
+_me queima|8e
+_me responde|a0
+_me roubaram|71
+_me se|4d
 _me seguir|95
-_me seguiram|b1
-_me serve|76
-_me suicidar|8c
-_me uma|74
-_me vai|98
-_mealheiro|76
-_media|89
-_medico|6f
-_medico mandou|72
-_medida|6a
-_medidas|75
-_medo|cb
-_medo de|95
-_medo do|93
-_medo que|6a
-_meia|89
-_meia hora|76
-_meio|75
-_melhor|95
-_melhor com|9e
-_melhor nao|66
-_melhor sem|a3
-_menino|97
-_menino ta|70
-_menos|5f
-_mensagem|8c
-_mercado e|9a
-_mercearia|6d
-_mes passado|98
-_mes q|77
-_mes que|8b
-_mesa|6e
-_meses|74
-_meses a|9f
-_meses que|74
-_mesma coisa|6b
-_mesmo a|74
-_mesmo com|9f
-_mesmo preco|76
-_mesmo que|6e
-_mestre|77
-_meti|8b
-_meu|92
-_meu amigo|89
-_meu aparelho|78
-_meu avo|90
-_meu bi|af
-_meu cadastro|6f
-_meu cao|9e
-_meu chefe|61
-_meu companheiro|9f
-_meu contacto|78
-_meu corpo|a0
-_meu cunhado|73
-_meu deus|75
-_meu dinheiro|72
-_meu e|a6
-_meu ex|b7
-_meu homem|6c
-_meu irmao|8b
-_meu marido|68
-_meu menino|6f
-_meu nome|a2
-_meu numero|98
-_meu padrasto|ae
-_meu padrinho|89
-_meu pai|61
-_meu patrao|61
-_meu pe|76
-_meu quarto|70
-_meu salario|89
-_meu servico|96
-_meu sobrinho|89
-_meu telefone|ad
+_me seguiram|b7
+_me serve|70
+_me suicidar|94
+_me uma|6a
+_me vai|9e
+_me ve|b7
+_medico|6d
+_medida|69
+_medidas|72
+_medo|c7
+_medo de|8e
+_medo dele|92
+_medo do|97
+_medo que|63
+_meia hora|75
+_meio|71
+_melhor|8d
+_melhor com|a7
+_melhor nao|6b
+_melhor sem|9f
+_menina|9c
+_menina 0|97
+_menina ainda|ac
+_menina que|9d
+_menino|92
+_menino ta|6a
+_meninos|ae
+_menos|53
+_mensagem|92
+_mensagem a|a4
+_mensagens|8f
+_mercadoria|73
+_mercearia|67
+_mes passado|91
+_mes q|74
+_mesa|63
+_meses a|9b
+_meses e|75
+_meses que|6a
+_meses tou|98
+_mesma coisa|5d
+_mesmo com|9e
+_mesmo de|75
+_mesmo preco|73
+_mesmo que|68
+_mesmo tempo|9d
+_meter os|76
+_metros|74
+_meu|8d
+_meu amigo|8b
+_meu avo|8b
+_meu bebe|99
+_meu bi|aa
+_meu cabelo|75
+_meu cadastro|64
+_meu cao|9a
+_meu chefe|5e
+_meu companheiro|a0
+_meu corpo|ad
+_meu cunhado|70
+_meu deus|67
+_meu dinheiro|6b
+_meu e|a5
+_meu ele|b3
+_meu ex|be
+_meu homem|62
+_meu irmao|92
+_meu menino|6a
+_meu nome|a4
+_meu numero|97
+_meu padrasto|aa
+_meu padrinho|8b
+_meu pai|50
+_meu para|8b
+_meu patrao|60
+_meu pe|75
+_meu puto|8e
+_meu quarto|8d
+_meu servico|91
+_meu sogro|8d
+_meu tamanho|76
+_meu telefone|a7
 _meu telemovel|73
-_meu tio|aa
-_meu troco|71
-_meu velho|69
-_meu vizinho|70
-_meus|a8
-_meus filhos|c0
-_mexe comigo|92
-_mexe o|73
-_microfone|71
-_microondas|76
-_mil|78
-_mil ainda|9d
+_meu tio|ae
+_meu troco|65
+_meu velho|6a
+_meus|9f
+_meus dados|60
+_meus filhos|ba
+_meus pedidos|6d
+_mexe comigo|8c
+_mexe o|71
+_mexer|98
+_mexer no|a2
+_microfone|72
+_microondas|75
+_mil ainda|97
+_mil no|a0
+_mil por|8f
 _militar|75
-_mim|db
-_mim e|77
-_mim ja|a6
-_mim mesmo|a9
-_mim nao|a9
-_minha|9b
-_minha amiga|c7
-_minha arma|77
-_minha cabeca|9b
-_minha cara|af
-_minha casa|ad
-_minha chefe|77
-_minha colega|91
-_minha conta|66
-_minha cunhada|90
-_minha divida|78
-_minha encomenda|62
-_minha esposa|6b
-_minha familia|9a
-_minha igreja|78
-_minha irma|95
-_minha madrasta|9d
-_minha madrinha|73
-_minha mae|99
-_minha mulher|71
-_minha namorada|6c
-_minha noiva|65
-_minha patroa|a0
-_minha pequena|91
-_minha porta|89
-_minha prima|aa
-_minha rua|88
-_minha sexualidade|68
-_minha sobrinha|a0
-_minha sogra|4e
-_minha vida|92
-_minha vizinha|78
-_minhas|b9
-_minhas coisas|c1
-_ministro|70
-_minutos|6b
-_miudo|8e
-_miudos de|a1
-_mm|af
-_moca|89
-_moca de|76
-_moca que|8b
-_mochila com|a3
-_modelo|77
-_moido|73
-_mola|77
-_mole|75
-_montar|77
-_mora|88
-_morada|5f
-_morada a|6c
+_mim|ff
+_mim e|73
+_mim ja|98
+_mim mesmo|a6
+_mim nao|b2
+_mim no|bb
+_mim tem|9d
+_minha|9f
+_minha a|b2
+_minha afilhada|8d
+_minha amiga|c1
+_minha cabeca|96
+_minha cara|a4
+_minha casa|a7
+_minha chefe|76
+_minha colega|93
+_minha conta|67
+_minha cunhada|a0
+_minha despedida|9c
+_minha divida|73
+_minha encomenda|51
+_minha enteada|94
+_minha espera|96
+_minha esposa|62
+_minha familia|a7
+_minha irma|8a
+_minha madrasta|a1
+_minha madrinha|6c
+_minha mae|90
+_minha mana|8b
+_minha mulher|72
+_minha namorada|66
+_minha neta|96
+_minha noiva|5e
+_minha patroa|af
+_minha pele|5f
+_minha porta|ab
+_minha prima|b0
+_minha sexualidade|64
+_minha sobrinha|9e
+_minha sogra|43
+_minha tia|75
+_minha vida|c3
+_minha vizinha|73
+_minha voz|91
+_minhas|ae
+_minhas coisas|a7
+_ministro|6f
+_minutos|72
+_miudos de|a7
+_mm|a9
+_mochila com|97
+_mochila e|9d
+_moco|97
+_moco da|94
+_modelo|6e
+_moido|67
+_mola|75
+_mole|76
+_montar|73
+_mora|8b
+_morada|63
+_morada a|67
+_morada da|99
 _morada e|74
-_morada nova|9c
-_moro na|73
-_morre|9e
-_morrer|b7
-_morrer de|4f
-_morrer e|93
+_morada nova|96
+_morar|74
+_moro na|75
+_morre|a2
+_morrer|da
+_morrer de|43
+_morrer desde|a3
+_morrer e|8e
+_morreu|74
 _morri|76
-_morri de|76
-_morta|a9
-_mortalhas|78
-_morto|78
-_mosquiteiro|78
-_mostrem|77
-_mostrou|6e
-_mota|77
-_motivo|98
-_moto|70
-_motoqueiro|92
-_motoqueiros|73
-_motorista|77
-_moveis|77
-_movel|90
-_msg|a8
-_msg a|8c
-_msg de|ae
+_morta|9a
+_morta de|6a
+_morte da|6c
+_morte e|8e
+_morto|97
+_mosaico|75
+_mosquiteiro|74
+_mosquitos|73
+_mostrar|a1
+_mostrar a|a9
+_mostrem|6e
+_mostrou|60
+_motivo|95
+_moto|69
+_motoqueiro|8b
+_motoqueiros|71
+_motorista|72
+_moveis|72
+_movel|94
+_mpla|72
+_msg|a2
+_msg a|8a
+_msg de|a7
 _mudanca|9f
-_mudem a|72
-_mudo|94
-_muitas|a5
-_muito|62
-_muito barulho|9d
-_muito forte|61
-_mulher|8b
-_mulher dele|95
-_mulher mata|6b
-_mulher nao|96
-_multicaixa|74
-_mundo|b8
+_mudar as|97
+_mudar de|8a
+_mudem|6a
+_mudem a|62
+_muita|74
+_muitas|a6
+_muito barulho|a5
+_muito ele|ae
+_muito em|6d
+_muito forte|5d
+_muito tempo|a5
+_muitos|74
+_mulher|8c
+_mulher dele|9b
+_mulher mata|64
+_mulher nao|91
+_multicaixa|6f
+_mundo|b4
 _muro|6e
-_n|75
-_n posso|76
+_mutamba|74
+_n posso|72
 _na|8c
-_na cabeca|a9
-_na cadeia|6f
-_na cama|70
-_na casa|a4
-_na entrada|92
-_na entrega|8d
-_na escada|74
-_na escola|9b
-_na esquina|9f
+_na cabeca|9e
+_na cadeia|6e
+_na caixa|9a
+_na cama|6c
+_na casa|b6
+_na entrada|94
+_na escada|6f
+_na escola|9e
+_na esquadra|b5
+_na esquina|a8
+_na farmacia|75
 _na fila|75
-_na foto|76
-_na loja|a4
-_na mercearia|6c
-_na mesa|78
-_na minha|da
-_na noite|78
-_na porta|51
-_na portaria|69
-_na praca|78
-_na primeira|78
-_na prisao|74
+_na foto|68
+_na loja|95
+_na mao|8b
+_na mercearia|66
+_na meu|9e
+_na minha|d6
+_na outra|76
+_na porta|47
+_na portaria|6a
+_na praca|76
+_na prisao|71
+_na rua|9d
 _na sala|8a
-_na samba|73
-_na sexta|95
-_na vossa|75
-_na zona|9f
-_nada|91
-_nada a|96
-_nada de|70
-_nada em|65
-_nada mais|94
+_na samba|71
+_na terca|75
+_na vossa|73
+_na zona|9c
+_nada|92
+_nada ate|76
+_nada de|6b
+_nada em|66
+_nada mais|8d
+_nada me|92
+_nada qual|72
 _nada que|b4
-_nada tem|6f
-_namorada|6f
-_namorada me|72
-_namorado|a5
-_namorado controla|99
-_namorado dela|94
-_namorado diz|8f
-_namorado e|6b
+_nada tem|65
+_nada vou|91
+_namibe|74
+_namorada|69
+_namorada me|70
+_namorado|ac
+_namorado controla|95
+_namorado dela|8e
+_namorado diz|90
+_namorado e|5c
 _namorado me|8c
-_namorado partiu|9d
-_nao|93
-_nao 0|70
-_nao a|75
-_nao abre|71
-_nao aceita|70
-_nao acende|76
-_nao acordar|92
-_nao aguento|bf
-_nao apareceu|78
-_nao aposto|6c
-_nao atende|b4
-_nao atender|8a
-_nao chega|9b
-_nao chegar|4b
-_nao chegou|64
-_nao com|76
-_nao come|8c
-_nao como|8b
-_nao comprei|a2
-_nao compro|78
-_nao confio|94
-_nao consegue|77
-_nao consigo|9d
-_nao decidi|70
-_nao deem|5e
-_nao deixem|72
-_nao diz|6b
-_nao durmo|a4
-_nao e|6c
-_nao entra|75
-_nao era|5f
-_nao estiver|6a
-_nao estou|b4
-_nao fala|89
-_nao faz|72
-_nao fecha|6b
-_nao foi|92
-_nao for|6e
-_nao fui|75
-_nao gosta|8c
-_nao ha|93
-_nao interessa|89
-_nao leva|72
-_nao levo|73
-_nao lhe|77
-_nao ligar|a8
-_nao liguem|b3
-_nao mandem|bd
-_nao me|71
-_nao mexe|73
-_nao o|94
-_nao ouvi|6b
-_nao pagar|9a
-_nao para|99
-_nao passa|a7
-_nao pode|63
-_nao posso|a0
-_nao pra|8b
-_nao precisa|73
-_nao precisas|95
-_nao preciso|6f
-_nao quer|b5
-_nao queria|68
-_nao quero|87
-_nao recebi|78
-_nao sabe|5b
-_nao sai|70
-_nao se|64
-_nao segura|75
-_nao sei|a0
-_nao sinto|89
-_nao so|6a
-_nao tem|74
-_nao tenho|a3
-_nao tinha|78
-_nao toca|74
-_nao toma|60
-_nao tou|eb
-_nao uso|77
-_nao vai|97
-_nao vale|a3
-_nao ve|6c
-_nao vejo|b2
-_nao voltar|9b
-_nao voltou|6f
-_nao vou|c0
-_nas apostas|74
-_nas partes|99
-_natural|77
-_ne|75
-_negocio|8a
+_namorado partiu|ab
+_nao|9d
+_nao 0|72
+_nao abre|6b
+_nao aceita|6c
+_nao acende|74
+_nao acordar|9a
+_nao aguento|c1
+_nao aposto|67
+_nao atende|c4
+_nao chega|92
+_nao chegar|27
+_nao chego|ad
+_nao chegou|6c
+_nao com|71
+_nao come|8b
+_nao comprei|97
+_nao compro|74
+_nao confio|8e
+_nao consegue|6e
+_nao consigo|b4
+_nao contar|8c
+_nao da|71
+_nao decidi|6c
+_nao deem|59
+_nao deixa|70
+_nao deixem|6f
+_nao digam|6d
+_nao diz|6f
+_nao durmo|9d
+_nao e|61
+_nao encontrou|72
+_nao entra|70
+_nao era|4a
+_nao esta|67
+_nao estiver|5a
+_nao estou|a1
+_nao fecha|62
+_nao foi|9e
+_nao for|69
+_nao fui|6f
+_nao ha|8b
+_nao ia|95
+_nao leva|6d
+_nao levo|6f
+_nao lhe|73
+_nao ligar|a1
+_nao liguem|b8
+_nao mandem|b0
+_nao me|70
+_nao mexe|71
+_nao o|8c
+_nao ouvi|5f
+_nao pagar|9b
+_nao para|96
+_nao passa|9f
+_nao ponham|a4
+_nao posso|c6
+_nao pra|8c
+_nao precisa|6f
+_nao precisas|91
+_nao preciso|b5
+_nao quer|c1
+_nao queria|65
+_nao recebi|70
+_nao responder|a2
+_nao sabe|48
+_nao sai|71
+_nao se|74
+_nao segura|74
+_nao sei|9f
+_nao so|5d
+_nao tem|6b
+_nao tenho|a0
+_nao tinha|6a
+_nao toca|6f
+_nao toma|5e
+_nao tou|ee
+_nao uso|75
+_nao vai|b2
+_nao vale|9f
+_nao vao|c4
+_nao ve|63
+_nao vejo|be
+_nao volta|8b
+_nao voltar|95
+_nao volto|b5
+_nao voltou|6c
+_nao vou|af
+_nas partes|9a
+_nascido|76
+_natal o|92
+_natural|72
+_ne|70
 _negra|b1
-_nele|78
-_nem|af
-_nem a|af
-_nem consigo|73
-_nem pra|91
-_nem sei|96
-_nenhuma|8f
-_nervosa|98
-_nervoso|8b
-_net|64
-_ngunza|72
-_ninguem|a0
-_ninguem atende|6d
-_ninguem me|6e
-_ninguem sabe|a0
-_ninguem vai|a4
-_ninguem ver|a4
-_no 00|99
-_no ano|93
-_no armazem|9c
-_no autocarro|99
-_no balcao|78
-_no carro|77
-_no casino|6e
-_no cazenga|95
-_no copo|75
-_no dia|78
-_no elevador|a7
-_no escritorio|77
-_no escuro|9b
-_no fim|6e
-_no grupo|ae
-_no hospital|8d
-_no instagram|77
-_no mercado|90
-_no mes|88
-_no mesmo|76
-_no meu|98
-_no natal|76
-_no olho|9e
-_no peito|ab
-_no pescoco|a3
-_no portao|76
-_no predio|78
-_no proximo|91
-_no quarto|95
-_no quintal|98
-_no saco|73
-_no trabalho|75
-_no transito|75
-_no vosso|78
-_nodoa|c5
+_nela|96
+_nele|76
+_nem|bc
+_nem a|a9
+_nem consigo|64
+_nem pra|93
+_nenhum|71
+_nenhuma|94
+_nervosa|97
+_nesta|b2
+_net|65
+_neta|96
+_ngunza|75
+_ninguem|9d
+_ninguem a|a9
+_ninguem atende|6b
+_ninguem em|66
+_ninguem ia|8f
+_ninguem me|6d
+_ninguem sabe|9b
+_ninguem tem|91
+_ninguem vai|ae
+_ninguem ver|af
+_no 00|9e
+_no ano|97
+_no armazem|9e
+_no autocarro|9a
+_no balcao|75
+_no banco|76
+_no banho|6a
+_no beco|99
+_no bolso|97
+_no caminho|75
+_no candongueiro|74
+_no carro|73
+_no casino|70
+_no cazenga|8f
+_no chao|9a
+_no copo|76
+_no dia|68
+_no elevador|a4
+_no escuro|96
+_no fim|6c
+_no grupo|9d
+_no huambo|75
+_no instagram|75
+_no mesmo|72
+_no meu|b4
+_no natal|75
+_no nome|75
+_no olho|ae
+_no peito|a5
+_no pescoco|a1
+_no portao|75
+_no proximo|90
+_no quarto|93
+_no quintal|a7
+_no quinto|76
+_no sabado|91
+_no saco|6e
+_no tamanho|65
+_no telefone|8d
+_no trabalho|76
+_no transito|70
+_no tribunal|76
+_no vosso|76
+_nodoa|bd
 _nodoa negra|b1
-_noite|a7
-_noite a|a0
-_noite amanha|78
-_noite com|90
-_noite e|92
-_noite ja|6c
-_noite o|75
-_noite pra|89
-_noite que|9f
-_noite queria|9d
-_noite so|8f
-_noite tem|b8
-_noite toda|8b
-_noiva|78
-_noivo e|75
-_nome dela|76
-_nome dele|72
-_nome e|73
-_nome nao|75
-_nomes|6f
-_nos|9a
-_nos aqui|9b
-_nos bracos|b4
-_nota|76
-_notar|a9
+_noite|9d
+_noite a|a7
+_noite e|9a
+_noite inteira|70
+_noite ja|64
+_noite o|73
+_noite quando|60
+_noite que|9e
+_noite queria|92
+_noite quero|9f
+_noite tem|bd
+_noite tenho|99
+_noiva|74
+_noivo e|73
+_nome da|96
+_nome de|76
+_nome dela|72
+_nome dele|69
+_nome e|70
+_nome nao|71
+_nomes|60
+_nos|a2
+_nos aqui|9c
+_nos bracos|b5
+_notar|af
 _note|6f
-_note que|71
-_noutra|73
-_nova vida|66
-_novas|71
-_novidades|78
-_novo|8a
-_novo com|6d
-_novo e|73
-_num|91
-_num quarto|a9
+_note que|72
+_noutra|6d
+_noutra coisa|67
+_nova vida|59
+_novas|70
+_nove|76
+_novo|75
+_novo com|69
+_novo e|74
+_num|8e
+_num quarto|a5
 _numero|94
-_numero 00|75
-_numero de|60
-_numero que|77
-_numeros|77
-_nunca|8b
-_nunca tinha|71
-_o|76
-_o amigo|6c
-_o anel|6f
-_o antigo|78
-_o ar|77
-_o armario|73
-_o artigo|74
+_numero 00|74
+_numero acima|73
+_numero de|61
+_numero que|75
+_numeros|74
+_nunca tinha|6d
+_o amigo|68
+_o anel|8d
+_o aniversario|75
+_o antigo|73
+_o ar|75
+_o armario|6c
+_o artigo|75
 _o assalto|8f
-_o avo|8c
-_o barulho|78
-_o bebe|96
-_o bolo|8c
-_o braco|a9
-_o cabelo|9f
-_o caminho|8e
-_o candeeiro|91
-_o cao|9e
-_o carro|91
-_o cartao|6e
-_o casaco|73
-_o chefe|98
-_o cofre|74
+_o avo|9a
+_o barulho|72
+_o biberao|8f
+_o bolo|91
+_o braco|a1
+_o cabaz|8a
+_o cabelo|b5
+_o caminho|90
+_o candeeiro|93
+_o cao|a1
+_o carro|8b
+_o cartao|68
+_o casaco|96
+_o catalogo|8b
+_o chefe|93
+_o cinto|98
+_o cofre|71
+_o colar|97
 _o colega|99
-_o comprimido|77
-_o conjunto|8f
+_o comprimido|72
+_o comprovativo|74
+_o coracao|8e
+_o da|71
+_o de|75
+_o dele|6d
 _o desconto|6f
-_o desenho|75
-_o dobro|74
-_o doutor|77
-_o ecra|6c
-_o edson|78
-_o emprego|b8
-_o endereco|8a
-_o entregador|88
-_o estafeta|6b
-_o ex|b4
-_o explicador|b3
-_o fato|75
-_o ferro|88
-_o filho|9f
-_o fim|a4
-_o fogao|72
-_o frete|a4
-_o gas|93
-_o gelo|76
+_o desenho|6f
+_o dia|8e
+_o dobro|70
+_o doutor|73
+_o ecra|65
+_o emprego|ba
+_o estafeta|57
+_o ex|b5
+_o explicador|b5
+_o fato|92
+_o filho|a6
+_o fim|b6
+_o fogao|67
+_o frete|97
+_o gelo|67
+_o gerador|75
 _o governo|68
-_o guarda|76
-_o horario|8f
-_o kit|8a
-_o kota|75
-_o lado|75
-_o ladrao|78
-_o lanche|79
-_o mais|75
-_o mano|76
-_o marido|99
-_o medico|6f
-_o menino|91
-_o mesmo|77
-_o meu|96
-_o miudo|92
-_o moto|6d
-_o motoqueiro|9b
-_o movel|94
-_o mundo|a3
-_o muro|78
-_o namorado|a6
-_o nome|6a
-_o nosso|77
-_o obito|6d
-_o olho|b7
-_o outro|8e
-_o pacote|77
-_o pagamento|8b
-_o pai|c0
-_o patrao|a6
-_o pedido|6d
-_o peito|67
-_o pescoco|9b
-_o peso|a2
-_o po|75
+_o guarda|73
+_o homem|8c
+_o iban|a7
+_o irmao|76
+_o jogo|75
+_o kota|6f
+_o lado|8a
+_o mano|75
+_o marido|ab
+_o medico|6d
+_o menino|96
+_o mesmo|74
+_o meu|8b
+_o miudo|8c
+_o moco|92
+_o moto|65
+_o motoqueiro|94
+_o motorista|74
+_o movel|9a
+_o mundo|9d
+_o muro|75
+_o namorado|9f
+_o natal|8f
+_o nome|6c
+_o nosso|75
+_o olho|ad
+_o orcamento|9a
+_o outro|96
+_o pacote|70
+_o padrasto|a0
+_o pai|e3
+_o papa|97
+_o passaporte|96
+_o patrao|a2
+_o pedido|63
+_o peito|6b
+_o pescoco|9d
+_o peso|a1
+_o pijama|aa
+_o po|6c
 _o portao|64
-_o porteiro|78
-_o preco|90
-_o presente|76
-_o produto|78
-_o puto|93
-_o rapaz|77
-_o resto|77
-_o roupeiro|6e
-_o saco|89
-_o salario|6d
-_o seguranca|77
-_o seguro|8c
-_o senhor|6d
-_o site|77
-_o stock|70
+_o preco|b4
+_o presente|6a
+_o print|75
+_o professor|92
+_o proximo|a3
+_o puto|8e
+_o q|93
+_o rapaz|6d
+_o resto|71
+_o roupeiro|72
+_o sal|76
+_o salario|6c
+_o seguranca|74
+_o seguro|8e
+_o som|8d
+_o sr|71
+_o stock|6d
 _o tablet|8d
-_o tamanho|77
-_o telemovel|a3
-_o telhado|8a
-_o tio|99
-_o troco|78
-_o ultimo|78
-_o vestido|9b
-_o vizinho|a6
-_o vosso|6c
-_obg|77
-_obito|88
-_obriga|96
-_obriga a|96
-_obrigada|63
-_obrigada por|74
-_obrigado por|92
-_oculos|8c
-_oculos escuros|a5
-_oferecer as|a8
-_oferecer um|71
-_oficial|73
-_oi|73
-_ok|78
-_ok vou|6f
-_ola a|8b
-_ola boa|75
-_ola ha|78
-_ola quanto|8b
-_ola quero|92
-_ola tudo|76
-_oleo|71
-_olha eu|6c
-_olhar|8e
-_olho|bf
-_olhos e|a9
-_ombro|ad
-_onde|99
-_onde e|75
-_onde esta|73
-_onde estou|8d
-_onde eu|b5
-_onde fica|73
-_onde ir|8f
-_onde o|8e
-_onde trabalho|9f
-_ontem e|74
-_ontem mas|97
-_ontem me|98
-_ontem o|8c
-_ontem posso|76
-_ontem se|73
-_oposicao|74
-_organizar|8a
-_organizar a|9f
-_ortopedico|74
-_os|88
-_os bilhetes|77
-_os bracos|aa
-_os comprimidos|62
-_os meus|96
-_os miudos|77
-_os moveis|78
-_os nomes|73
-_os olhos|9a
-_os palpites|75
-_os pes|76
-_os pratos|9d
-_os pulsos|95
-_os rapazes|9f
-_os sapatos|a6
-_os tenis|75
-_os vestidos|75
-_ou|78
-_ou algo|78
-_ou alguma|98
-_ou nao|74
-_outra coisa|99
-_outra vez|a4
-_outro|75
-_outro dia|74
-_outro igual|77
-_outro lado|74
-_outro pra|89
-_outros|99
-_ouve|60
-_ouvi|6b
-_ouvir os|96
-_pacote|72
-_pacotinhos|73
-_padaria|6d
-_padrasto|b9
-_padrasto entra|97
-_paga|68
-_pagamento|76
-_pagando|74
-_pagando aos|74
-_pagar|78
-_pagar a|89
-_pagar com|8b
-_pagar ele|93
-_pagar em|76
-_pagar o|87
-_pagar um|78
-_pagina|70
+_o tamanho|af
+_o telemovel|9e
+_o tio|a3
+_o tlm|92
+_o total|72
+_o troco|93
+_o ultimo|96
+_o valor|72
+_o vestido|c5
+_o vizinho|9f
+_o vosso|6d
+_obg|75
+_obito|90
+_obriga|99
+_obriga me|96
+_obrigada|57
+_obrigada por|75
+_obrigado por|8c
+_oculos|9e
+_oculos de|6f
+_oculos escuros|b8
+_oferecer as|b3
+_oferecer um|6d
+_ofereceu|95
+_oficial|71
+_oi|74
+_ok vou|71
+_ola|8d
+_ola a|8c
+_ola boa|6d
+_ola ha|72
+_ola quero|8a
+_ola sou|ae
+_ola tem|a0
+_ola tudo|71
+_oleo|67
+_olha|9c
+_olha a|9d
+_olha eu|65
+_olhar|9c
+_olhar pro|75
+_olho|bd
+_olhos|8a
+_olhos e|a2
+_ombro|b3
+_onde|9d
+_onde e|66
+_onde esta|68
+_onde eu|d1
+_onde ir|8c
+_onde o|91
+_onde trabalho|9b
+_ontem|92
+_ontem e|6e
+_ontem ela|91
+_ontem mas|94
+_ontem me|9d
+_ontem posso|71
+_ontem se|6e
+_oposicao|68
+_orcamento de|97
+_organizar a|9b
+_ortopedico|71
+_os|96
+_os auscultadores|8f
+_os bilhetes|73
+_os bracos|a1
+_os comprimidos|61
+_os documentos|91
+_os dois|76
+_os fiscais|76
+_os meninos|ae
+_os meus|93
+_os miudos|76
+_os moveis|75
+_os nomes|6f
+_os oculos|6b
+_os olhos|a4
+_os palpites|73
+_os pes|6d
+_os pratos|9a
+_os pulsos|a9
+_os rapazes|aa
+_os ratos|74
+_os sapatos|a0
+_os vestidos|70
+_ou|71
+_ou alguma|90
+_ou devolvem|75
+_ou e|8c
+_ou nao|6e
+_ouro|9b
+_outra altura|b7
+_outra coisa|9a
+_outra vez|9e
+_outro|6d
+_outro igual|63
+_outro lado|73
+_outros|93
+_ouve|66
+_ouvem|af
+_ouvi|5d
+_ouvir|8e
+_ouvir os|92
+_paciencia|74
+_pacote|69
+_pacotinhos|6e
+_padaria|64
+_padrasto|c9
+_padrasto entra|a5
+_paga|6e
+_pagamento em|98
+_pagando|70
+_pagando aos|70
+_pagar|6a
+_pagar ele|90
+_pagar em|72
+_pagar um|74
+_pagina|6f
 _pago|66
-_pago com|72
-_pago em|76
-_pagos|75
-_pagou|68
-_pagou a|72
-_paguei|87
-_paguei e|70
-_pai|90
-_pai bebe|89
-_pai dos|91
-_pai e|6f
-_pai esta|71
-_pai ja|6e
-_pai ta|9a
-_pai teve|73
-_palavra|92
-_palpites|76
-_palpites pagos|75
-_paludismo|6e
-_paludismo outra|75
-_panela de|8d
-_panela grande|71
-_panelas|77
-_pano|77
-_pao|74
-_papel|70
-_par|6f
-_para|61
-_para a|66
-_para as|75
-_para casa|94
-_para chamar|b6
-_para comprar|70
-_para ele|76
-_para estudar|76
-_para eu|70
-_para lhe|78
-_para me|6c
-_para nao|78
-_para o|77
-_para por|a0
-_para porta|a3
-_para tem|9d
-_parabens|76
+_pago a|94
+_pago com|74
+_pago em|74
+_pagos|73
+_pagou|66
+_paguei|92
+_paguei 00|97
+_paguei e|67
+_pai|a5
+_pai bate|94
+_pai bebe|8b
+_pai dela|a0
+_pai do|8e
+_pai dos|90
+_pai e|72
+_pai esta|5a
+_pai ja|62
+_pai quer|76
+_pai ta|a1
+_pai teve|71
+_pais|72
+_palavra|8d
+_palpites|74
+_palpites pagos|73
+_paludismo|67
+_paludismo outra|71
+_panela grande|6c
+_panelas|75
+_pao a|a5
+_papa|91
+_par|63
+_para|6e
+_para a|61
+_para as|74
+_para casa|8e
+_para chamar|ae
+_para comprar|6d
+_para deixar|6f
+_para ela|8a
+_para ele|8d
+_para entregar|74
+_para eu|76
+_para falar|75
+_para ir|97
+_para levar|74
+_para lhe|70
+_para mim|9b
+_para nao|6d
+_para o|69
+_para os|6f
+_para outra|a1
+_para pagar|75
+_para por|95
+_para porta|b6
+_para sair|74
+_para tem|9e
+_para usar|8d
+_parabens|73
 _parado|a4
-_parado na|97
-_paragem|a5
-_parar com|73
-_parar de|9f
-_parcelar|8f
-_parcelar a|8f
-_parece|9f
-_parecido|72
-_parede|78
-_parede tem|8b
-_parem|76
-_parem de|76
-_paro|76
-_paro por|76
-_parou|78
-_parte|9e
-_partes|99
-_parti|90
-_parti a|92
-_partido|63
-_partido o|70
-_partir|ae
+_paragem|98
+_parar|90
+_parar com|6f
+_parar de|a7
+_parcelar|94
+_parcelar a|94
+_parece|98
+_parecido|6f
+_parede|73
+_parem|6e
+_parem de|6e
+_paro|90
+_paro por|75
+_parou|71
+_parte|ad
+_partes|9a
+_parti|8b
+_parti a|8c
+_partido|57
+_partido o|6a
+_partir|b0
+_partir a|8e
 _partir tudo|a0
-_partiram|91
-_partiram a|9f
-_partiu|9a
-_partiu a|73
-_partiu me|9f
-_partiu o|b8
-_partiu tem|78
-_passa|88
-_passa e|b7
-_passa na|68
-_passada|75
-_passado|a4
-_passado e|a5
-_passaporte|8c
-_passar|73
-_passaram|76
-_passei a|74
-_passei o|97
-_passo|a4
-_passo a|78
-_passo ai|71
-_passos|97
-_passou|74
-_passou o|77
-_pastilhas|74
-_patrao e|74
-_patroa|9d
-_paz|aa
-_pe|6e
-_peco|b2
-_pede|9a
-_pede pra|8e
-_pedi manda|a3
-_pedido|6f
-_pedido a|91
-_pedido ja|72
-_pedido por|5d
-_pedimos|78
-_pedir|63
-_pedir a|61
-_pedir desculpa|b1
-_pedir dinheiro|75
-_pedir nada|6b
-_pediu|6b
-_pediu me|74
-_pedra|74
-_pedras|b7
-_pedreiro|78
-_peito|8d
-_peito nao|aa
-_pela|67
-_pela janela|8c
-_pela minha|62
-_pele|6b
-_pelicula|90
-_pelicula de|96
-_pelo|9f
-_pelos|aa
-_pendente|77
-_pendurar|77
-_pensamentos|b6
-_pensamentos de|b6
-_pensar|88
-_pensar e|6b
-_pensar em|bb
-_penso|bb
-_penso em|a2
-_pensos|98
-_pensos grandes|9f
-_pente|6f
-_pequena|a4
-_pequena e|8f
-_pequeno pra|73
-_perco|91
-_perco o|95
-_perder|6a
-_perdeu|73
-_perdeu a|78
-_perdi|8a
-_perdi o|a1
-_perfil|74
-_perfume|71
-_pergunta|72
-_perguntar|6e
-_perguntar se|67
-_perguntas|ac
-_pergunto|95
-_perigo|a4
-_perigo na|91
-_perna|77
-_pernas|8d
-_perola|78
-_persegue|a6
-_pes|6f
-_pescoco|d1
-_pescoco e|9f
-_peso|9c
-_pessoa ja|76
-_pessoa que|98
-_pf|78
-_pf nao|5b
-_pf o|78
-_pf se|a8
+_partiram|8c
+_partiram a|9b
+_partiu|a6
+_partiu a|70
+_partiu me|9a
+_partiu o|af
+_partiu vendem|76
+_parto|75
+_passa e|b2
+_passa na|6b
+_passada e|8b
+_passado|a1
+_passado e|a2
+_passaporte|90
+_passaporte e|96
+_passar|74
+_passar ai|6c
+_passaram|72
+_passasse|76
+_passasse de|76
+_passei|74
+_passei a|75
+_passei o|8f
+_passo|ad
+_passo ai|62
+_passos|94
+_passou|6e
+_passou o|75
+_pastilhas|70
+_patrao e|75
+_patroa|ae
+_paz|a8
+_pe|66
+_pecas|8c
+_peco|a9
+_pede|9d
+_pede pra|91
+_pedi|76
+_pedi a|74
+_pedi manda|9a
+_pedido|71
+_pedido a|8f
+_pedido ainda|67
+_pedido de|91
+_pedido ja|6e
+_pedido por|59
+_pedidos|6d
+_pedir|65
+_pedir a|59
+_pedir desculpa|ad
+_pedir dinheiro|73
+_pedir nada|6e
+_pediu|68
+_pediu pra|75
+_pedras|c3
+_pedreiro|74
+_peito nao|a9
+_pela|6d
+_pela minha|74
+_pele|5a
+_pelicula|8d
+_pelicula de|93
+_pelo|ae
+_pelo meu|91
+_pelos|ac
+_pena|8f
+_pendente|72
+_pendurar|74
+_penhores|76
+_pensa|76
+_pensa que|76
+_pensamentos|c1
+_pensamentos de|c1
+_pensar e|65
+_pensar em|b5
+_penso|b9
+_penso em|b0
+_pensos|92
+_pensos grandes|9b
+_pente|72
+_pequena|af
+_pequena a|91
+_pequeno pra|6e
+_pequenos|75
+_perco|94
+_perco o|99
+_perder|69
+_perdeu|6c
+_perdi|92
+_perdi a|8b
+_perdi o|9a
+_perdido|70
+_perfil|70
+_perfume|66
+_pergunta|6a
+_perguntar o|8d
+_perguntar por|94
+_perguntar se|55
+_perguntas|9d
+_pergunte|a4
+_pergunto|a6
+_pergunto porque|9c
+_perguntou|6b
+_perigo|a9
+_perigo na|8f
+_perna|76
+_persegue|a3
+_peruca|73
+_pes|64
+_pescoco|d6
+_pescoco e|94
+_peso|94
+_pessoa|9a
+_pessoa que|99
+_pf nao|63
+_pf o|71
+_pf se|9d
 _pfv|97
-_pijama|96
-_pijama de|75
-_pijamas|b4
-_pimenta|93
-_pimenta ou|77
-_pinga|74
-_pintar|78
-_pistola|6b
-_pistola de|73
-_pk|74
-_pk to|74
-_plastico|78
-_playstation|75
-_po|78
-_po e|77
-_po quero|6e
-_pode|6e
-_pode avisar|8c
-_pode ir|77
-_pode ligar|77
-_pode saber|67
-_pode ser|8c
-_pode vir|98
-_podem|74
-_podem avisar|78
-_podem cancelar|94
-_podem entregar|a2
-_podem tratar|78
+_picadas|72
+_pijama|a7
+_pijama de|71
+_pijamas|ac
+_pilhas|75
+_pimenta|97
+_pinga|6c
+_pintar|92
+_pintar o|9c
+_pior|9e
+_pistola|66
+_pistola de|70
+_pizza|97
+_pk|73
+_pk to|73
+_plastico|74
+_playstation|69
+_po|6c
+_po e|6e
+_po quero|67
+_pode levar|76
+_pode mandar|8a
+_pode saber|56
+_pode ver|8f
+_pode vir|9b
+_podem|5e
+_podem avisar|6c
+_podem cancelar|9b
+_podem deixar|5b
+_podem entregar|9f
+_podem guardar|90
+_podem tratar|6f
+_podem ver|72
+_podem voltar|72
 _poder|73
-_podes|59
-_poe|6b
-_policia|94
-_policia anda|71
-_policia apreendeu|76
-_policia nao|a6
-_policia que|78
-_pomada|89
-_pomada pra|92
-_ponho|8c
-_por|91
-_por agora|6f
+_podes|57
+_policia|9f
+_policia a|90
+_policia anda|6c
+_policia ele|9a
+_policia levou|70
+_policia nao|97
+_policia que|73
+_pomada|93
+_pomada pra|90
+_ponha|9b
+_ponham|96
+_ponho|9f
+_ponho a|93
+_ponto|6f
+_por agora|74
 _por aqui|61
-_por as|75
-_por baixo|92
-_por dentro|b2
-_por dia|75
-_por ele|5a
-_por enquanto|8b
-_por favor|8c
-_por fora|a6
-_por isso|6f
-_por me|74
-_por medida|6c
-_por mensagem|a0
-_por mim|95
-_por na|67
-_por no|a2
-_por outra|6f
-_por outro|76
-_por tudo|a6
-_por um|a5
-_por volta|77
-_porque|af
-_porque a|76
-_porque ele|8b
-_porque nao|b9
-_porque o|93
-_porrada|c2
-_porradas|a2
-_porta|97
-_porta blindada|93
-_porta com|6f
-_porta de|94
-_porta do|92
-_porta e|71
-_porta por|c3
-_porta quero|6c
-_porta ta|c6
-_porta tem|8e
-_portao|90
-_portao a|97
-_portao de|a5
-_portao o|79
-_portao verde|9c
-_portaria|69
-_porteiro|78
-_pos|75
-_possa|71
-_posso|76
-_posso falar|b3
-_posso passar|62
-_posso pedir|9a
-_posso usar|77
-_pouco|6b
-_poucos e|74
-_powerbank|90
-_pq|c5
-_pq o|88
-_pra|88
-_pra 0|a0
-_pra alguem|b3
-_pra apanhar|70
-_pra apertar|70
-_pra cada|a6
-_pra casa|95
-_pra chamadas|78
-_pra comprar|78
-_pra crianca|72
-_pra dar|78
-_pra dor|78
-_pra dormir|8c
-_pra ela|98
-_pra ele|45
-_pra entrega|75
-_pra entregar|8a
-_pra escrever|a6
-_pra estender|71
-_pra eu|9b
-_pra fazer|76
-_pra ficar|8c
-_pra fumar|76
-_pra ir|ae
-_pra janela|9d
-_pra la|a5
-_pra levantar|76
-_pra limpar|78
-_pra loja|71
-_pra mandar|91
-_pra marcha|73
-_pra matar|6e
-_pra me|ab
-_pra mim|73
-_pra minha|8c
-_pra mudar|72
-_pra ninguem|b1
-_pra nodoa|bf
-_pra onde|8f
+_por as|72
+_por causa|95
+_por dentro|a5
+_por ele|4f
+_por essa|75
+_por favor|8b
+_por fim|91
+_por fora|a8
+_por isso|58
+_por me|76
+_por medida|70
+_por mensagem|a8
+_por mim|a5
+_por na|6a
+_por no|96
+_por outra|69
+_por outro|73
+_por ti|9c
+_por transferencia|95
+_por tudo|9f
+_por turnos|74
+_por um|ba
+_por volta|73
+_porque|aa
+_porque ele|98
+_porque nao|aa
+_porque tenho|72
+_porrada|c1
+_porradas|a4
+_porta|ac
+_porta da|72
+_porta de|a3
+_porta do|8f
+_porta e|6b
+_porta por|bc
+_porta quero|67
+_porta ta|c4
+_porta tem|8f
+_portao|8b
+_portao a|90
+_portao de|ac
+_portao verde|8e
+_portaria|6a
+_portatil vem|8d
+_porteiro|75
+_portugal|74
+_portugal e|76
+_possa|76
+_posso|73
+_posso falar|cc
+_posso pagar|71
+_posso passar|57
+_posso pedir|96
+_posso trocar|71
+_posso usar|71
+_pouco|6e
+_poucos e|70
+_power|71
+_power bank|71
+_powerbank|94
+_pq|bf
+_pq o|96
+_pra 0|97
+_pra alguem|af
+_pra apanhar|75
+_pra apertar|75
+_pra benguela|6e
+_pra cada|ad
+_pra casa|99
+_pra comprar|73
+_pra crianca|6f
+_pra cuidar|8e
+_pra depois|70
+_pra ela|95
+_pra ele|2e
+_pra entrega|76
+_pra entregar|9b
+_pra entregarem|6b
+_pra escrever|a8
+_pra eu|99
+_pra fazer|73
+_pra hemorroidas|75
+_pra ir|b0
+_pra janela|a2
+_pra la|9f
+_pra loja|6f
+_pra marcha|72
+_pra matar|6a
+_pra me|b1
+_pra mim|6a
+_pra minha|a2
+_pra ninguem|93
+_pra nodoa|bd
+_pra onde|c0
+_pra outra|75
 _pra por|6c
-_pra porta|93
-_pra prender|6e
-_pra proxima|5f
-_pra quando|65
-_pra que|a2
-_pra quem|77
-_pra ratos|89
-_pra receber|8e
-_pra saber|78
+_pra porta|94
+_pra prender|76
+_pra proxima|6b
+_pra quando|62
+_pra que|a1
+_pra ratos|8b
+_pra receber|a2
+_pra saber|74
 _pra segunda|76
-_pra sempre|b6
-_pra senhora|76
-_pra ser|99
-_pra tapar|b3
-_pra ter|76
-_pra tirar|76
-_pra treinar|6e
-_pra um|a7
-_pra uma|71
-_praca|78
-_pras|70
-_prazer|76
-_precisa|79
-_precisam|77
-_precisar|a9
-_precisas|95
-_precisava|74
-_preciso da|88
-_preciso de|78
-_preciso do|6d
-_preciso dum|8d
-_preciso duma|72
-_preciso entrega|77
-_preciso roupa|a8
-_preciso sair|ad
-_preco|78
-_preco da|8a
-_preco do|a5
-_preco na|77
-_preco ta|77
-_precos|78
-_predio|91
-_predio nao|91
-_preferia|ae
-_prefiro|65
-_prefiro o|78
-_prefiro que|67
+_pra sempre|b5
+_pra senhora|74
+_pra ser|91
+_pra tapar|c1
+_pra treinar|70
+_pra um|9b
+_praca|75
+_praia|70
+_pras|68
+_pratos e|73
+_prazer|75
+_precisa|72
+_precisar|be
+_precisar de|8a
+_precisar mais|9e
+_precisas|91
+_precisava|5f
+_precisava de|63
+_preciso do|66
+_preciso duma|6a
+_preciso entrega|72
+_preciso ir|9f
+_preciso ligar|b9
+_preciso que|8a
+_preciso roupa|a0
+_preciso sair|b0
+_preco|8b
+_preco da|b1
+_preco das|8b
+_preco do|a4
+_preco na|67
+_preco ta|74
+_precos|6e
+_predio|8a
+_predio amarelo|73
+_predio nao|92
+_preferia|aa
+_prefiro levantar|9f
+_prefiro o|74
+_prefiro que|5b
 _prenda|66
+_prenda nao|74
+_prenda para|8d
 _prendas|8c
-_prende|8c
-_prende na|75
-_prender|6f
-_preparar|61
-_presente pra|a3
-_presentes|74
-_preservativos|78
-_preso|69
-_preso no|73
-_pressao|90
-_prestacao|a6
-_prestacoes|73
-_preta|70
-_preto e|a3
-_prima|a8
+_prender|75
+_preparar|60
+_presa|a1
+_presa em|cf
+_presa no|73
+_presenca|76
+_presente|74
+_presente pra|9b
+_presentes|72
+_preservativos|72
+_preso|63
+_preso no|74
+_pressentimento|9e
+_prestacao|97
+_preta|69
+_preto e|a1
+_preto o|8c
+_prima|aa
+_prima casa|75
 _primeira|61
-_primeira vez|65
-_primeiro e|a1
-_primeiros|9e
-_primeiros socorros|a0
-_primo ta|a7
-_prisao|73
-_pro kilamba|8d
+_primeira vez|62
+_primeiro|73
+_primeiro e|9c
+_primeiros|a5
+_primeiros socorros|a8
+_primo comprou|76
+_primo ta|a0
+_print|75
+_prisao|6f
 _pro lubango|75
-_pro meu|97
-_pro obito|a2
-_pro quarto|63
-_problema|9b
-_procura|59
-_procuradoria|78
-_produto|6b
-_produto para|75
-_professor|91
+_pro meu|9b
+_pro obito|9d
+_pro quarto|5c
+_problema|9d
+_procura|56
+_procuradoria|74
+_procuro|8b
+_procuro prenda|8d
+_produto|67
+_produto para|72
+_professor|a0
 _professora|91
-_prometeu|92
-_prometi|6c
+_prometeu|95
+_prometi|64
 _prometi a|76
-_promocao|6a
-_promocao de|76
-_pronto|71
-_proposito|cb
-_propria|a9
-_proximo|b6
-_proximo mes|91
-_psicologa|a5
-_puder|b6
-_pulseira|73
-_pulsos|95
-_puseram|89
-_puto|8a
-_puzzle|71
-_q|a1
-_q a|62
-_q da|75
-_q e|71
-_q faz|78
-_q horas|9f
+_promocao|76
+_promocao de|75
+_promocao dos|94
+_prontas|96
+_pronto|70
+_pronto diz|8c
+_proposito|d3
+_propria|b6
+_provador|91
+_proximo|ae
+_proximo mes|90
+_psicologa|a6
+_publico|75
+_puder|a7
+_pulseira|6d
+_pulseira electronica|74
+_pulseiras|9b
+_pulsos|b4
+_puto|95
+_puxou|8e
+_puzzle|67
+_q|96
+_q a|5c
+_q da|74
+_q e|69
+_q eu|b0
+_q faz|71
+_q horas|ae
 _q me|98
-_q nao|78
-_q o|78
+_q o|74
 _q se|93
-_q ta|6d
-_q tou|76
-_q vao|8c
-_q vem|77
-_qdo|77
-_qual|6d
-_qual o|8e
-_qual telemovel|74
-_qualquer|8a
-_quando|af
-_quando a|92
-_quando chega|89
-_quando chegarem|77
-_quando e|67
-_quando ele|90
-_quando eu|9d
-_quando fico|96
+_q ta|6f
+_q tenho|74
+_q tou|6e
+_q vem|74
+_qdo|75
+_qro 0|8b
+_quadros|73
+_qual|76
+_qual a|74
+_qual e|97
+_qual telemovel|72
+_qualquer|9a
+_quando|a7
+_quando chega|91
+_quando chegar|8d
+_quando chegarem|76
+_quando ele|8f
+_quando falta|63
+_quando fico|93
 _quando nao|99
-_quando o|69
-_quando posso|59
-_quando sai|78
-_quando sair|5e
-_quando tiver|76
-_quando vi|74
-_quanto|68
-_quanto custa|93
-_quanto e|6c
-_quanto fica|78
-_quanto ta|8c
-_quantos|75
-_quarta|78
-_quarto|8f
-_quarto da|95
-_quarto das|6e
-_quarto e|8b
-_quarto por|ab
-_quarto pra|75
-_quase|8f
-_quase nada|63
-_quase todo|ad
-_que|9c
-_que abre|72
-_que aconteceu|8a
-_que ajude|77
-_que amanha|ae
-_que ando|72
-_que apanha|94
-_que comecei|76
-_que comecou|73
+_quando o|8e
+_quando posso|4a
+_quando sair|59
+_quanto custa|9a
+_quanto da|76
+_quanto fica|9c
+_quanto o|a3
+_quanto pesa|75
+_quanto sai|a9
+_quantos|6f
+_quantos dias|76
+_quarta|72
+_quarto|9c
+_quarto da|8d
+_quarto das|6c
+_quarto e|9a
+_quarto o|8b
+_quarto por|c2
+_quarto pra|73
+_quase|9b
+_quase me|94
+_quase nada|5d
+_quase todo|b1
+_quatro|74
+_que|a0
+_que abre|6c
+_que ajude|73
+_que amanha|ac
+_que ando|69
+_que apanha|96
+_que chega|64
+_que comecei|67
+_que comecou|6c
 _que comprei|6d
-_que da|9b
-_que de|8e
-_que devia|a8
-_que devo|9d
-_que e|6b
-_que ela|a0
-_que ele|a5
-_que encomendei|73
-_que entregou|6c
-_que era|90
-_que esta|77
-_que estou|6e
-_que eu|70
-_que faco|8a
-_que fala|74
-_que falta|68
-_que faz|a9
-_que fazer|72
-_que fica|6e
-_que ficou|8b
-_que foi|76
-_que gosta|64
-_que ha|8d
-_que hoje|a3
-_que horas|77
-_que ja|a5
-_que me|76
-_que nao|93
-_que nem|9d
-_que nunca|6d
-_que o|a1
-_que paga|72
-_que passo|b1
-_que pedi|8f
-_que perfume|76
+_que da|8e
+_que de|98
+_que devia|ad
+_que devo|9e
+_que e|74
+_que ela|90
+_que ele|99
+_que encomendei|71
+_que entregou|64
+_que escolhi|a6
+_que estou|65
+_que faco|91
+_que fala|75
+_que falta|6b
+_que faz|a3
+_que fazem|75
+_que fazer|6e
+_que fica|6b
+_que fique|b1
+_que foi|72
+_que gosta|62
+_que ha|9f
+_que hoje|b4
+_que horas|6e
+_que isto|af
+_que ja|99
+_que manda|8c
+_que me|8b
+_que mora|8b
+_que na|76
+_que nem|8c
+_que o|a9
+_que os|9b
+_que paga|69
+_que passo|bc
+_que perfume|74
+_que preciso|75
 _que quer|a3
-_que queria|97
-_que quero|b2
-_que recebeu|78
-_que sabe|98
-_que se|ab
-_que so|bd
-_que sou|89
-_que sumiu|76
-_que ta|77
-_que tamanho|70
-_que tenho|6e
-_que vai|74
-_que veio|76
-_que vem|72
-_que vou|98
-_queda|90
-_queima|9f
-_queimaduras|8a
-_queimar|c1
-_queimar a|a2
-_queimar o|af
-_queimou|8f
-_queixa|70
-_queixa na|72
-_quem contar|90
-_quem fica|b1
-_quem foi|96
-_quem vai|67
-_quente|6e
-_quente e|6e
-_quer|74
-_quer a|74
-_quer as|75
-_quer cha|74
-_quer chapas|71
+_que queria|93
+_que quero|a4
+_que recebeu|6d
+_que recebi|9c
+_que sabe|92
+_que se|b2
+_que so|c0
+_que ta|6f
+_que tamanho|6c
+_que tape|c0
+_que tem|6c
+_que tenho|67
+_que toma|8b
+_que trabalha|8b
+_que vai|54
+_que vende|74
+_que vendem|72
+_que vergonha|74
+_que volta|91
+_que vou|8c
+_queda|92
+_queima|a4
+_queimaduras|8b
+_queimar|c6
+_queimar a|a0
+_queimar o|b2
+_queimei|8f
+_queimou me|9c
+_queixa|5d
+_queixa na|6d
+_quem|8d
+_quem contar|9b
+_quem falar|9c
+_quem fica|ac
+_quem foi|97
+_quem me|73
+_quem vai|64
+_quente e|70
+_quer|6e
+_quer a|71
+_quer as|71
+_quer cha|72
+_quer chapas|70
+_quer de|73
+_quer dizer|74
 _quer experimentar|75
-_quer levar|6f
-_quer me|aa
-_quer morrer|93
-_quer que|72
-_quer saber|78
-_quer um|71
-_quer uma|76
-_quer vender|75
-_queremos|74
-_querer|70
-_querer a|75
-_querer e|8e
-_queria|ab
-_queria cancelar|93
-_queria deixar|a0
-_queria levar|89
-_queria o|70
-_queria um|89
-_queria uma|6c
-_querida|77
-_quero 0|97
-_quero a|6d
+_quer ir|96
+_quer levar|6b
+_quer me|a0
+_quer morrer|95
+_quer pagar|76
+_quer que|73
+_quer um|6f
+_quer vender|74
+_querem|a8
+_queremos|6a
+_querer|6f
+_querer a|6d
+_querer e|8c
+_queria|a7
+_queria cancelar|8e
+_queria dar|96
+_queria deixar|94
+_queria devolver|95
+_queria encomendar|8d
+_queria falar|8e
+_queria levar|a3
+_queria o|92
+_queria pedir|6f
+_queria saber|73
+_queria trocar|8a
+_queria uma|66
+_querida|76
+_quero|75
+_quero 0|af
+_quero a|63
 _quero abastecer|71
-_quero acordar|a7
-_quero cancelar|8b
-_quero continuar|a9
-_quero dar|a0
-_quero deixar|97
-_quero devolver|8d
-_quero dizer|72
+_quero acabar|91
+_quero acordar|a2
+_quero as|61
+_quero continuar|a2
+_quero dar|9d
+_quero deixar|ac
+_quero dizer|6c
+_quero e|b7
 _quero enviar|69
-_quero estar|ab
-_quero falar|63
-_quero fazer|75
-_quero levar|71
-_quero mais|a2
-_quero mandar|72
-_quero me|89
-_quero mudar|73
-_quero oculos|74
-_quero oferecer|68
-_quero outro|97
-_quero por|78
-_quero que|ad
-_quero roupa|96
-_quero saber|96
-_quero so|6d
+_quero estar|99
+_quero falar|57
+_quero fazer|90
+_quero ir|9b
+_quero mais|a5
+_quero morrer|c4
+_quero mudar|76
+_quero oculos|6f
+_quero oferecer|65
+_quero que|a4
+_quero repor|76
+_quero saber|a0
+_quero so|6b
 _quero sumir|97
-_quero ter|72
-_quero tirar|76
-_quero trocar|72
-_quero um|70
-_quero ver|6e
-_quero vestido|75
-_quero viver|e1
-_quintal|a5
-_quintal nao|6e
-_quintal o|a8
-_radio|78
-_raiva|af
-_raiva que|9e
-_rangel|6f
-_rapaz|75
-_rapazes do|b2
-_rapido|8e
-_rapido e|95
-_rasgada|a5
-_rasgaram|89
-_raspadinhas|78
-_rato|97
-_razao|b4
-_rebentada|77
-_recarga|9e
-_recebe|56
-_recebe por|6a
-_receber|8b
-_recebeu|77
-_recebi|71
-_recebi nada|78
-_recebo|a5
-_recebo eu|69
-_receita|6f
-_receitas|74
-_recibo|73
-_reclamar|74
-_recolha|76
-_recuperacao|78
-_reforcada|63
-_reforco|9b
-_reforma|76
-_relacao|76
-_relacoes|92
+_quero ter|6e
+_quero trocar|69
+_quero um|68
+_quero uma|8e
+_quero vestido|72
+_quero viver|d8
+_quilos|70
+_quilos e|75
+_quinta|a8
+_quinta e|a4
+_quintal|a9
+_quintal a|8c
+_quintal nao|69
+_quintal o|a2
+_quinto|76
+_raiva|a7
+_raiva que|9b
+_rangel|6a
+_rapariga|a0
+_rapaz|6b
+_rapaz que|70
+_rapazes|90
+_rapazes do|b4
+_rapido|98
+_rapido e|8e
+_raptaram|99
+_rasgada|a7
+_raspadinhas|73
+_rato|93
+_razao|cd
+_rebentada|74
+_rebentar|94
+_recarga|9a
+_recebe|4e
+_recebe por|69
+_receber o|91
+_recebeu|6a
+_recebi nada|70
+_recebo|9e
+_recebo eu|67
+_receita|68
+_recem|76
+_recem nascido|76
+_reclamar|70
+_recolha|6e
+_recuperacao|73
+_recuperacao e|76
+_reforcada|62
+_reforco|9a
+_reforma|6e
+_relacao|6f
+_relacoes|94
 _religiao|73
 _relogio que|9a
-_remarcar pra|76
 _remedio|6a
-_remedio pra|75
-_reparei|78
-_reparei que|78
-_repente|9a
-_repor|94
-_reserva|6f
-_resguardo|75
-_residencia|77
-_residencia nao|77
-_resolverem|77
-_respeito|78
-_respondam|6f
-_responde|a2
+_remedio pra|76
+_repente|96
+_repor o|98
+_res|9a
+_res do|9a
+_reserva|73
+_reservem|9a
+_resguardo|73
+_residencia|76
+_residencia nao|76
+_resolvem|69
+_resolver|8a
+_resolverem|74
+_respondam|6d
+_responde|a0
 _respondem|72
-_responder|aa
-_responder e|9c
-_respondo|64
-_resposta|78
-_resto|77
-_revista|aa
-_revolver|6c
-_revolver do|6a
-_rigida|78
-_rir|70
-_roda|76
-_rondar|8d
-_rosa|73
-_roubado|6d
+_responder|af
+_responder e|97
+_respondo|5e
+_resposta|75
+_resto|71
+_resto sem|72
+_revista|a7
+_revolver|6b
+_revolver do|6b
+_reza|8f
+_rir|6c
+_roda|75
+_rondar|92
+_rosa|71
+_roubado|6c
 _roubar|6e
-_roubaram|70
-_roupa|8c
+_roubaram|6a
+_roupa|8d
 _roupa barata|bd
+_roupa do|90
 _roupa pra|70
-_roupas|8f
-_roupeiro|6f
-_router|6b
-_rua|9b
-_rua nao|75
-_sabado|6f
-_sabao|78
-_sabe|8a
-_sabe do|6d
-_sabe o|72
-_sabe onde|9d
-_sabe que|76
-_sabe usar|6b
-_sabem|a9
-_sabem onde|96
-_sabem quem|8f
-_saber|79
-_saber como|9b
-_saber de|9e
-_saber do|8f
-_saber que|5b
-_saber se|74
-_sabonete|76
-_saco de|9c
-_sacos|75
-_sai a|8d
-_sai de|64
-_sai e|ad
-_saia|8b
-_saias|77
-_saiba|91
-_saibam|88
-_saida|a9
-_saimos|a5
-_saio|90
-_saio de|aa
-_sair|b3
-_sair com|73
-_sair de|88
-_sair do|73
-_sair sozinha|a2
-_saiu a|95
-_sal|78
-_sala|75
-_salao|93
-_salario|73
-_salario todo|89
-_saldo|8d
-_saltar|6c
-_salto|95
-_samba|74
-_sangrar|90
-_sangue|89
-_santo|73
-_sao|78
-_sao 0|75
-_sao 00h|78
-_sapatilha|75
-_sapatilhas|76
-_sapato largo|75
-_sapatos|93
-_saquinhos|73
-_saquinhos e|72
-_saudacoes|77
-_saudades|77
-_se|93
-_se a|6d
-_se chego|c4
-_se ela|70
-_se ele|99
-_se esse|6e
-_se eu|b9
+_roupa que|75
+_roupas|95
+_roupeiro|72
+_router|61
+_rua|a0
+_rua nao|70
+_sabados|6d
+_sabao|74
+_sabe do|6e
+_sabe o|71
+_sabe onde|97
+_sabe que|70
+_sabe usar|62
+_sabem|af
+_sabem onde|a1
+_sabem quem|91
+_saber como|93
+_saber da|90
+_saber de|94
+_saber do|a6
+_saber o|70
+_saber quanto|93
+_saber que|4f
+_saber se|67
+_sabonete|71
+_saco de|9e
+_sacos|72
+_sacos grandes|76
+_sai|8b
+_sai de|5e
+_sai e|af
+_saia|9c
+_saia mas|8f
+_saias|74
+_saida|a5
+_saimos|aa
+_saio|91
+_saio de|b5
+_sair|b5
+_sair a|91
+_sair daqui|b3
+_sair de|75
+_sair do|6a
+_sair sozinha|a4
+_saiu a|96
+_sal|73
+_sala|6e
+_salao|94
+_salario|6e
+_salario todo|8b
+_saldo|97
+_saldo unitel|92
+_saltar|6d
+_salto|8f
+_samba|6d
+_sangrar|93
+_santo|6c
+_sao|8f
+_sao 0|74
+_sao 00|73
+_sao de|9f
+_sao para|96
+_sapatilha|76
+_sapato|74
+_sapato largo|74
+_sapatos|8f
+_saquinhos|6e
+_saquinhos e|6d
+_saudacoes|76
+_se|9d
+_se a|73
+_se aguenta|75
+_se amanha|a2
+_se chego|ba
+_se ele|8f
+_se esse|6a
+_se eu|a6
+_se faz|70
 _se ha|75
-_se magoar|8d
-_se matar|a2
-_se na|79
-_se nao|62
-_se note|70
-_se o|89
-_se prende|91
-_se tem|75
-_se vai|a7
-_se vendem|74
-_secador|72
+_se ja|73
+_se magoar|8b
+_se mata|8e
+_se matar|9d
+_se me|8c
+_se nao|41
+_se note|71
+_se os|94
+_se passasse|76
+_se tem|63
+_se vai|aa
+_se veja|a2
+_se vendem|6e
+_se vier|8e
 _secretaria|98
-_secretaria pra|a2
-_seda|77
-_sede|78
-_segredo|90
-_segue|6c
-_seguida|a1
-_seguida por|a1
-_seguir|9d
-_seguir ate|8b
-_seguiram|b1
-_seguiram do|b1
-_segunda|66
-_segunda casa|77
-_segundo|6d
-_segura|9e
-_segura carga|75
-_segura me|70
-_seguranca do|a1
-_seguranca pra|76
-_seguro do|8c
-_seguro para|72
-_sei|ab
-_sei a|9c
-_sei explicar|8b
-_sei la|8c
-_sei o|75
-_sei pra|9d
-_sei que|4c
-_sei se|b5
-_seis|75
-_seja|c6
-_selar|72
-_sem a|76
-_sem cartao|6c
-_sem chamar|6a
-_sem comida|a9
-_sem cordao|b1
-_sem dormir|71
-_sem ela|a3
-_sem ele|70
-_sem elevador|78
-_sem eu|8e
-_sem mim|9e
-_sem nada|75
-_sem ninguem|6c
-_sem nome|8d
-_sem o|72
-_sem receita|70
-_sem saber|9b
-_sem tocar|a0
+_secretaria pra|a5
+_seda|74
+_sede|74
+_segredo|95
+_segredo nosso|97
+_segue comprovativo|97
+_seguida|a7
+_seguida por|a7
+_seguir|a2
+_seguir me|a4
+_seguiram|b7
+_seguiram do|b7
+_segunda|6c
+_segunda casa|76
+_segundo|62
+_segundo andar|63
+_segura|9d
+_segura carga|74
+_segura me|71
+_seguranca do|a2
+_seguranca e|76
+_seguro|92
+_seguro do|8e
+_seguro para|6a
+_sei|a0
+_sei a|a4
+_sei o|6c
+_sei pra|9c
+_sei que|52
+_sei se|ab
+_seis|71
+_seja|b7
+_selar|6d
+_sem|71
+_sem a|74
+_sem cabeca|92
+_sem cartao|69
+_sem chamar|66
+_sem comida|aa
+_sem cordao|b5
+_sem dormir|6c
+_sem ela|a4
+_sem ele|6d
+_sem elevador|73
+_sem eu|8c
+_sem internet|a5
+_sem lactose|71
+_sem luz|74
+_sem mim|98
+_sem ninguem|9a
+_sem o|60
+_sem que|93
+_sem receita|6a
+_sem saber|93
+_sem tocar|9e
 _semanas|96
-_sempre|ad
-_sempre a|72
-_sempre com|91
-_sempre na|91
-_sempre no|6d
-_senao nao|77
-_senhor que|71
-_senhora|74
-_senhora do|75
-_senhora onde|a4
-_senhora que|74
-_sentido|9d
-_sentir|6d
+_sempre|b6
+_sempre com|8f
+_sempre na|93
+_sempre no|5b
+_sempre que|a2
+_senhor|8b
+_senhor domingos|51
+_senhor que|6b
+_senhora da|74
+_senhora do|6f
+_senhora onde|a0
+_sentido|a4
+_sentir|61
 _sentir o|75
-_separa|78
-_ser|ac
-_ser de|8e
-_ser depois|78
-_ser julgado|5e
-_ser na|9b
-_ser o|a0
-_sera|78
-_sera que|78
-_seringa|6e
-_serve|64
-_servico nao|93
-_servir|6e
-_sete|76
-_sete e|75
-_sexo|75
-_sexta chega|76
-_sexta e|a2
-_sexualidade|68
-_silenciador|77
-_silenciador para|78
-_sim|5d
-_simao|73
-_simples|6f
-_sinal|8c
-_sinceramente|8e
-_sinto|b9
-_sinto nada|89
-_sirene|9d
-_sirene de|9d
-_site|74
-_sitio e|77
-_sitio onde|6a
-_so|91
-_so 00|9e
+_separa|76
+_separar|75
+_ser|c7
+_ser depois|71
+_ser em|71
+_ser julgado|54
+_ser na|8e
+_ser o|af
+_sera|75
+_sera que|75
+_seringa|6c
+_serio|98
+_serio nao|93
+_serve|6c
+_serve a|90
+_servico nao|90
+_servir|68
+_sete|73
+_sexo feminino|8d
+_sexta|6a
+_sexta chega|6e
+_sexta e|90
+_sexualidade|64
+_sff|a3
+_shirt|75
+_sim|6b
+_simao|70
+_simpatico|8b
+_simples|72
+_simples e|8a
+_sinceramente|95
+_sinto|b3
+_sirene|96
+_sirene de|96
+_site|6c
+_site nao|72
+_sitio|74
+_sitio e|76
+_sitio onde|6d
+_so|97
+_so 00|a1
 _so 0kg|76
-_so a|97
-_so agora|78
-_so as|67
-_so chego|68
-_so compro|91
-_so depois|78
-_so fala|92
-_so falta|ad
-_so levantar|6e
-_so mais|75
-_so me|6f
-_so na|78
-_so penso|98
-_so por|71
-_so pra|64
-_so quando|5d
+_so a|a2
+_so as|59
+_so chego|72
+_so compro|8d
+_so dois|6d
+_so fala|8d
+_so falta|ae
+_so ha|8b
+_so levantar|6c
+_so mandem|a7
+_so mensagem|8d
+_so o|6e
+_so penso|a1
+_so por|6f
+_so pra|5b
+_so quando|59
+_so que|95
 _so queria|c8
 _so quero|99
-_so saio|89
-_so tem|9f
-_so tou|9b
-_so uma|71
-_so vejo|ae
-_sobre|67
+_so tem|8f
+_so tenho|95
+_so tou|9e
+_so um|75
+_so uma|75
+_so usa|8e
+_so vejo|a9
+_sobre|62
 _sobre o|6e
-_sobrinha|a0
-_sobrinha na|8d
-_sobrinho e|76
-_sobrio|78
-_sobrio quero|78
-_sobrou|a1
+_sobrinha|9e
+_sobrinho|74
+_sobrinho e|73
+_sobrou|9b
+_soco|8d
 _socorro|a1
-_socorro ele|99
-_socorro nao|ac
-_socorro tem|90
-_socorro tou|a1
-_socorros|a0
-_sofa|6d
-_sogra|4b
-_sogra vai|78
-_sogra vem|58
-_solta|a4
-_solto|76
-_som|9d
-_somos|8c
-_sorte|73
-_sorte e|78
-_sou|49
-_sou a|77
-_sou da|78
-_sou gay|6c
-_sou homem|6d
-_sou surdo|76
+_socorro ele|a4
+_socorro nao|a1
+_socorro tem|8c
+_socorro tou|ad
+_socorros|a8
+_sofa|6b
+_sogra|3c
+_sogra vem|46
+_sogro|8b
+_solta|aa
+_som|a5
+_sorte|6f
+_sorte e|75
+_sou|42
+_sou da|72
+_sou gay|6b
+_sou homem|67
 _sou um|71
-_soutien|8b
-_sozinha|b3
-_sozinha hoje|a0
-_sozinha na|92
-_sozinho e|8f
-_spray de|a4
-_spray pimenta|74
-_stock|5f
-_suar|78
-_subir|78
-_subiu|70
-_subo|9f
-_suicidar|9a
-_sumir|b7
-_sumiu|8a
-_sumos|77
-_suporte|78
-_surda|72
-_surdo|76
-_surpresa|6f
-_surra|a1
-_surra e|a5
-_susto|74
-_ta|96
-_ta a|bb
-_ta aqui|a9
-_ta bom|75
-_ta caro|76
-_ta dificil|9a
-_ta disponivel|74
-_ta e|90
-_ta em|69
-_ta mais|ac
-_ta me|8a
-_ta melhor|6e
-_ta muito|a0
-_ta no|66
-_ta o|99
-_ta pago|8a
-_ta presa|78
-_ta toda|77
-_ta trancada|d0
-_ta tudo|5d
-_ta uma|76
-_tablet|8c
-_taco|78
-_taco de|78
-_talvez|8d
-_tamanho|5e
-_tambem|94
-_tambem ja|93
-_tamos|66
-_tamos a|66
-_tampa|77
-_tanque|79
-_tanta|c1
-_tanto|8c
-_tao a|6e
-_tapa|99
-_tapar|ac
-_tape|9e
-_tapete|71
-_tapete pequeno|77
-_tar|89
-_tarde|8c
-_tarde o|89
-_tarde quanto|a1
-_tarde toda|78
-_tava|6e
-_tava grosso|74
-_taxi|95
-_taxi nao|a9
-_te|6d
-_telefone|89
-_telefone barato|93
-_telefone dela|89
-_telefone e|89
-_telefone ficou|75
-_telefone mais|89
-_telefone novo|76
-_telefone simples|6e
-_telefones|9f
-_telemovel|88
-_telemovel barato|91
-_telemovel de|94
-_telemovel e|6c
-_telemovel morreu|79
-_telemovel novo|76
-_telemovel que|6a
-_telemovel tem|74
-_televisao|8c
-_telhado|b5
-_tem|78
-_tem 00|bc
-_tem a|9e
-_tem alarme|97
-_tem apito|9e
-_tem aquelas|77
-_tem as|93
-_tem bola|74
-_tem caixa|77
-_tem caixas|9c
-_tem cama|92
-_tem camara|b1
-_tem cartao|a6
-_tem champo|89
-_tem cofre|6f
-_tem colchao|6d
-_tem como|6f
-_tem corda|73
-_tem creme|76
-_tem de|9c
-_tem e|77
-_tem em|76
-_tem extintor|99
+_sozinha|af
+_sozinha com|8a
+_sozinha hoje|98
+_sozinha na|98
+_sozinho em|75
+_spray de|a7
+_sr|72
+_stock|5b
+_suar|75
+_subiu|6e
+_subo|9b
+_suicidar|a6
+_suicidio|a6
+_sumir|be
+_sumo sem|73
+_sumos|72
+_surda|71
+_surpresa|6a
+_surra|a6
+_surra e|a2
+_t|74
+_t shirt|75
+_ta|8c
+_ta a|a9
+_ta aqui|a6
+_ta bom|6f
+_ta caro|6d
+_ta dificil|a0
+_ta disponivel|72
+_ta e|8a
+_ta em|64
+_ta mais|b1
+_ta me|8b
+_ta melhor|71
+_ta muito|9c
+_ta no|76
+_ta o|90
+_ta quanto|75
+_ta trancada|cb
+_ta tudo|5c
+_tablet|94
+_taco|71
+_taco de|71
+_talvez|8c
+_talvez ja|c9
+_tamanho 00|73
+_tamanho l|8e
+_tamanho pequeno|a3
+_tamanho xl|71
+_tamanhos|76
+_tambem|8f
+_tambem ja|8e
+_tambem tem|98
+_tamos|62
+_tamos a|62
+_tampa|71
+_tanta|c7
+_tanto|95
+_tanto faz|98
+_tanto que|8c
+_tao|73
+_tao a|68
+_tapa|93
+_tapam|8f
+_tapam bem|8f
+_tapar|b6
+_tape|b2
+_tapete|6e
+_tar|8b
+_tarde quanto|9e
+_tarde tem|74
+_tarde vendem|95
+_tava|63
+_tava grosso|73
+_taxi|96
+_taxi nao|ad
+_te|71
+_tecto|73
+_telefone|8b
+_telefone antigo|af
+_telefone barato|90
+_telefone ficou|74
+_telefone mais|8d
+_telefone pequeno|8d
+_telefone simples|71
+_telefones|c4
+_telemovel da|95
+_telemovel de|93
+_telemovel e|6b
+_telemovel que|6b
+_telemovel tem|72
+_telhado|bc
+_tem 00|c0
+_tem a|a2
+_tem alarme|96
+_tem alguem|94
+_tem aparelho|72
+_tem apito|9b
+_tem aquelas|73
+_tem as|8e
+_tem base|a4
+_tem bola|72
+_tem bolachas|95
+_tem caixas|99
+_tem camara|a1
+_tem cartao|a2
+_tem cofre|6d
+_tem colchao|69
+_tem como|66
+_tem comprimidos|72
+_tem corda|72
+_tem creme|72
+_tem de|c8
+_tem e|72
+_tem em|70
+_tem extintor|a0
 _tem facas|74
-_tem fechadura|67
-_tem fio|77
-_tem fralda|91
-_tem fraldas|91
-_tem grade|8a
-_tem lanterna|be
-_tem leite|9c
-_tem lenco|8c
-_tem mala|72
-_tem maquina|93
-_tem medo|98
-_tem mochila|8a
-_tem o|6c
-_tem oculos|a1
-_tem os|72
-_tem papel|78
-_tem pensos|99
-_tem pijama|88
-_tem pomada|76
-_tem porta|8e
+_tem fechadura|69
+_tem fralda|90
+_tem fraldas|8f
+_tem garantia|76
+_tem jogo|8a
+_tem lanterna|c2
+_tem leite|95
+_tem lenco|8d
+_tem lencol|8b
+_tem livros|a1
+_tem mala|a0
+_tem maquilhagem|ac
+_tem maquina|8c
+_tem medo|97
+_tem o|6a
+_tem oculos|8a
+_tem os|6d
+_tem papel|71
+_tem pensos|97
+_tem porta|8d
+_tem pra|70
 _tem remedio|75
-_tem sandalia|91
-_tem sapato|aa
-_tem so|a0
-_tem spray|94
-_tem sumo|8f
-_tem sumos|77
-_tem tapete|77
-_tem telefone|8d
+_tem sandalia|90
+_tem sapato|a8
+_tem so|a4
+_tem spray|9b
+_tem sumo|8e
+_tem sumos|76
+_tem tamanho|71
+_tem telefone|95
+_tem trabalho|99
 _tem trela|70
-_tem um|96
-_tem uma|68
-_tem vela|9b
-_temos|5e
-_tempo|6e
-_tenho|8c
-_tenho 00|92
-_tenho a|88
-_tenho de|89
-_tenho forca|bb
-_tenho hernia|78
-_tenho mais|8e
-_tenho medo|89
-_tenho nada|75
-_tenho um|68
-_tenho uma|6e
-_tenho vontade|9e
-_tenis e|ae
-_tens algum|95
-_tensao|72
-_tentar|a4
-_tentar entrar|90
-_tentei|ac
-_ter com|9a
-_terca|6f
-_terceira vez|8b
-_termo|77
-_termo de|77
-_terra|93
-_teste|75
-_teto|76
-_teve|72
-_teve um|73
-_tia|73
-_tinha|6c
-_tinta|72
-_tio|b4
-_tio e|a4
-_tipo c|8a
+_tem uma|5e
+_tem vela|98
+_tem vestido|90
+_temos|62
+_tenho|92
+_tenho 0|9b
+_tenho 00|b0
+_tenho dinheiro|73
+_tenho forca|b5
+_tenho hernia|76
+_tenho nada|6d
+_tenho um|69
+_tenho uma|69
+_tenho vontade|ac
+_tenis|8a
+_tenis e|b1
+_tens algum|96
+_tens um|76
+_tensao|6c
+_tensao alta|75
+_tentar|9e
+_tentar entrar|8c
+_tentei|aa
+_tentou|c1
+_ter|95
+_ter com|9b
+_ter relacoes|97
+_terca|6c
+_termo|75
+_termo de|6e
+_terra|8c
+_teste|73
+_teto|6f
+_teve|69
+_teve um|71
+_ti|9a
+_tia|6c
+_tinha|5d
+_tinta|6d
+_tio|ca
+_tio e|a0
+_tipo|72
 _tira|53
-_tira o|6c
-_tirar|71
-_tirar as|75
-_tiraram|91
-_tirei|97
-_tiro|8e
-_tirou|98
-_tirou o|a3
-_tive|71
+_tira o|65
+_tirar a|9f
+_tirar as|76
+_tiraram|8e
+_tirei|91
+_tirei a|94
+_tiro|8d
+_tiros|94
+_tirou|92
+_tirou o|9f
 _tiver|75
-_tiverem|78
-_to|96
-_to com|a2
-_to mal|9b
-_to no|72
-_toalha|73
-_toca|97
-_tocar|a0
-_tocoista|73
-_toda|88
-_toda a|99
-_toda e|78
-_toda marcada|ac
-_toda no|91
-_toda rebentada|77
-_todas|cf
-_todas as|64
-_todo|9a
-_todo dia|d7
-_todo e|a5
-_todo lado|6a
-_todo nas|75
-_todo o|60
-_todos|89
-_toma|5f
-_tomar|66
-_tomo|8d
-_tomo antidepressivos|a8
-_toquem|6e
-_torneira|76
-_tosse|77
-_total|77
-_tou|b2
+_tiverem|75
+_tlm|ac
+_to|91
+_to com|98
+_to mal|a0
+_to no|70
+_toalha de|8a
+_toca|99
+_tocar|9e
+_tocoista|6f
+_toda a|9d
+_toda marcada|ab
+_toda rebentada|74
+_toda se|91
+_todas|d2
+_todas as|5a
+_todo|94
+_todo dia|d9
+_todo e|a3
+_todo o|5c
+_todos|96
+_toma|67
+_tomar|5f
+_tomo antidepressivos|a7
+_top|92
+_toquem|69
+_torneira|74
+_torto|74
+_total|70
+_tou|a5
 _tou a|94
 _tou bem|b3
-_tou com|96
-_tou de|72
-_tou em|74
-_tou farta|ae
-_tou foragido|74
-_tou nervosa|9a
-_tou no|91
-_tou numa|78
-_tou presa|a0
-_toy|71
-_trabalhar|8d
+_tou com|94
+_tou de|71
+_tou farta|a5
+_tou foragido|72
+_tou gravida|76
+_tou na|70
+_tou nervosa|9d
+_tou no|8c
+_tou presa|93
+_tou quase|8f
+_toy|70
+_trabalha na|90
+_trabalhar|9a
 _trabalho a|8e
-_trabalho preciso|76
-_tranca|94
-_tranca me|a9
-_trancada|a3
-_trancado|95
-_trancar|5c
-_trancou|aa
-_trancou me|93
-_trans|73
-_transferencia|6b
-_transito|74
-_tratamento|72
-_tratar|b4
-_trava|6d
-_traz|73
-_treinar|6f
+_trabalho ate|6f
+_trabalho da|6b
+_trabalho por|6d
+_tragam|94
+_trago|72
+_tranca|8e
+_tranca me|a3
+_trancada|a5
+_trancada por|c2
+_trancado|97
+_trancar|5b
+_trancou|98
+_trancou me|8d
+_trans|70
+_transferencia|73
+_transferencia segue|97
+_transito|6f
+_transparente|76
+_tratamento|6e
+_tratar|ad
+_trava|6e
+_traz|6c
+_treinar|70
 _trela|70
-_tremer|8c
-_tres|69
-_tres dias|78
-_tres vezes|78
-_tribunal|74
-_troca|6d
-_troca por|78
-_trocar|6d
-_trocar a|78
-_troco|6a
-_troco vou|72
-_tropa|77
-_trouxer|70
-_tu|78
-_tua|78
-_tuberculose|78
-_tuberculose em|78
-_tudo|a2
-_tudo bem|5c
-_tudo certo|74
-_tudo e|a5
-_tudo esta|b9
-_tudo hoje|78
-_tudo junto|71
-_tudo nao|9b
-_tudo no|91
-_tudo o|9d
-_tudo so|8a
-_turma|90
-_turno|72
-_turno da|72
-_tv|61
-_tv quanto|76
-_ultima vez|9c
-_ultimamente|b6
-_ultimo|78
-_um avc|73
+_tres|6f
+_tres blusas|93
+_tres vezes|76
+_tribunal e|8a
+_trinco|a1
+_triste|69
+_trocar|73
+_trocar o|97
+_trocar por|72
+_troco|97
+_troco nem|ba
+_troco vou|67
+_tropa|71
+_trouxer|6e
+_tu|73
+_tua|76
+_tudo|a8
+_tudo bem|51
+_tudo certo|73
+_tudo e|b2
+_tudo esta|93
+_tudo hoje|75
+_tudo junto|6d
+_tudo nao|96
+_tudo no|8e
+_tudo o|a5
+_tudo so|96
+_turma|8a
+_turno|70
+_turno da|70
+_turnos|74
+_tv|5b
+_ultima compra|71
+_ultima vez|a3
+_ultimamente|a5
+_ultimo|93
+_um avc|71
 _um bilhete|8d
-_um cabaz|77
-_um carro|9d
-_um chapeu|77
-_um cinto|75
-_um cofre|68
-_um colchao|92
-_um colega|89
-_um despertador|75
-_um dia|89
-_um ferro|74
-_um frigorifico|78
-_um grupo|74
-_um homem|ff
-_um jogo|6c
-_um mais|88
-_um novo|77
-_um par|70
-_um perigo|6f
-_um portao|89
-_um pouco|72
-_um presente|94
-_um produto|77
-_um radio|78
-_um relogio|77
-_um saco|95
-_um senhor|b9
-_um silenciador|78
-_um sitio|6a
-_um so|77
-_um telefone|b5
-_um telemovel|73
-_um tiro|a5
-_um vestido|a8
-_um wi|9d
-_uma|93
-_uma arma|75
-_uma balanca|71
-_uma besteira|a7
-_uma caixa|6e
-_uma cama|78
-_uma camara|8f
-_uma camisa|5c
-_uma carta|b6
-_uma catana|78
-_uma corda|b9
+_um bocado|92
+_um cadeado|99
+_um carro|9c
+_um cartao|8d
+_um chapeu|6c
+_um cinto|71
+_um cofre|62
+_um colchao|95
+_um dente|99
+_um despertador|6d
+_um fogao|8a
+_um frigorifico|72
+_um grupo|73
+_um homem|f5
+_um jantar|75
+_um jogo|6b
+_um kit|6e
+_um novo|71
+_um numero|74
+_um papel|a2
+_um par|65
+_um perigo|72
+_um portao|8d
+_um pouco|6c
+_um preco|70
+_um presente|8d
+_um puzzle|6d
+_um saco|a2
+_um senhor|ad
+_um sitio|71
+_um spray|a9
+_um telefone|9a
+_um telemovel|6f
+_um tiro|a8
+_um vestido|a1
+_um wi|94
+_uma|90
+_uma a|ae
+_uma arma|74
+_uma balanca|76
+_uma besteira|9c
+_uma caixa|65
+_uma cama|73
+_uma camisa|51
+_uma carta|b0
+_uma coisa|c1
+_uma corda|bc
 _uma de|75
-_uma faca|8e
-_uma festa|75
-_uma garrafa|77
-_uma geleira|6f
-_uma grade|76
-_uma hora|70
-_uma lanterna|ab
-_uma lingerie|78
-_uma mala|89
-_uma maquina|71
-_uma mochila|97
-_uma nova|8f
-_uma pessoa|8b
-_uma pistola|6e
+_uma encomenda|b2
+_uma faca|98
+_uma festa|72
+_uma foto|b2
+_uma geleira|6b
+_uma hora|63
+_uma igual|75
+_uma lanterna|b1
+_uma lingerie|75
+_uma maquina|65
+_uma mochila|90
+_uma pessoa|8c
+_uma pistola|6a
+_uma por|9c
 _uma prenda|96
-_uma roupa|72
-_uma segunda|78
-_uma semana|71
-_uma surra|a1
+_uma relacao|72
+_uma roupa|71
+_uma semana|75
+_uma surra|9e
 _uma tv|75
-_uma vez|a8
-_umas|77
-_umas pastilhas|77
-_uns|8a
+_uma vez|9e
+_umas pastilhas|74
+_unica|8e
+_unissexo|75
+_unita|73
+_unitel|8a
+_uns|94
 _uns dias|72
-_usa|6c
-_usa o|76
-_usado|78
-_usar|88
-_usar o|66
-_use|78
-_uso|76
-_usou|72
-_usou o|72
-_vai|78
-_vai atrasar|77
-_vai em|79
-_vai fazer|92
-_vai levantar|77
-_vai levar|76
-_vai matar|a5
-_vai pagar|74
-_vai pensar|74
-_vai receber|6b
-_vai se|8e
-_vai ser|68
-_vale|8b
-_vale a|8f
-_valor|76
-_valor do|8b
-_van|67
-_vao|93
+_uns homens|a3
+_usa o|75
+_usar|97
+_usar na|8d
+_usar o|5a
+_use|75
+_uso|70
+_usou|70
+_usou o|70
+_vai|6a
+_vai atrasar|76
+_vai estar|98
+_vai fazer|9a
+_vai haver|93
+_vai levantar|6b
+_vai levar|72
+_vai matar|8d
+_vai me|64
+_vai pagar|72
+_vai pensar|72
+_vai precisar|a3
+_vai receber|67
+_vai ter|74
+_vale a|8e
+_van|60
+_vao|bf
 _vapor|76
-_vazia|b2
-_vcs|92
-_vcs abrem|9d
-_vcs aceitam|72
+_vazia|a8
+_vcs|90
+_vcs abrem|96
+_vcs aceitam|6e
 _vcs entregam|8c
-_vcs tem|76
-_vcs vendem|8f
-_ve|77
-_ve quase|6c
-_ve tudo|a0
-_veio|60
+_vcs tem|74
+_vcs vendem|8d
+_ve|95
+_ve o|99
+_ve quase|65
+_ve tudo|a3
+_veio|66
 _veio sem|76
-_veja|8d
-_vejam|98
-_vejam o|a5
-_vejo|ce
-_vela|91
-_velas|75
+_veja|9c
+_veja o|8e
+_vejam|a9
+_vejam o|8b
+_vejo|d2
+_vela|8e
+_velas|72
+_velho e|a1
 _velhos|9c
-_vem a|9e
-_vende|6c
-_vendem fechadura|94
-_vendem fechaduras|9c
-_vender|72
-_vender as|71
-_vender os|74
-_veneno|9d
-_veneno de|9a
-_veneno pra|88
-_ventoinha|68
-_ver|77
-_ver a|b8
-_ver as|72
-_ver com|59
-_ver o|6f
-_ver os|72
-_ver que|94
-_verdade|76
-_verde|75
-_vergonha|8b
-_vermelha|75
-_vermelho|76
-_veste|71
-_vestido|93
-_vestido comprido|8e
-_vestido de|89
-_vestidos|74
-_vez|af
-_vez com|6a
-_vez e|8d
-_vez nao|aa
-_vez o|95
-_vez pra|b6
-_vez que|8f
-_vez tem|6a
-_vezes|96
-_vezes a|78
-_vezes esta|76
-_vezes penso|8e
+_vem|a0
+_vem a|a6
+_vem alguem|96
+_vem atras|9c
+_vendem fechadura|95
+_vendem fechaduras|94
+_vendem oculos|b0
+_vendem um|73
+_vender|64
+_vender as|74
+_vender os|70
+_vendo|75
+_veneno|97
+_veneno de|96
+_venha|69
+_venham|75
+_ventilador|75
+_ventoinha|75
+_ver|72
+_ver a|a0
+_ver as|73
+_ver com|48
+_ver os|6e
+_ver que|8f
+_verdade|74
+_verde|69
+_vergonha|8e
+_vermelha|71
+_vermelhos|73
+_vermelhos e|74
+_veste|6f
+_vestido|9d
+_vestido branco|9c
+_vestidos|72
+_vez|b5
+_vez com|69
+_vez de|69
+_vez e|9e
+_vez nao|bd
+_vez no|a0
+_vez pra|a3
+_vez que|a4
+_vez tem|6b
+_vezes|8b
+_vezes a|76
+_vezes esta|6a
+_vezes penso|8f
 _vezes quero|76
-_vi a|77
-_vi o|6c
-_viagem media|8b
-_viajo|69
-_viajou|90
-_viana|77
-_viciada|79
-_viciado|72
-_vida|ae
-_vida mas|ae
-_vidro escuro|97
-_vier ai|6e
-_vieram|74
-_vigilancia|96
-_vigilancia para|a7
-_vigilancia pra|77
-_vim|74
-_vinho|71
-_violada|af
-_violento|96
-_vir|8c
-_viram|99
-_virar|71
-_virus|73
-_visita|5c
-_visitas|91
-_vista|74
-_visto|6b
-_vitaminas|71
-_viu|77
-_vive|74
-_viver|fe
-_viver mais|a7
-_vivo|aa
-_vizinha foi|6f
-_vizinho|89
-_vizinho da|98
-_vizinho do|73
-_vizinho e|77
-_vizinho que|6d
-_vizinho recebe|6a
-_vizinhos|8c
-_vizinhos ja|74
-_voces|63
-_voces aceitam|9c
-_voces conhecem|96
-_voces demoram|88
-_voces so|78
-_voces tem|60
-_voces vendem|77
-_volta|78
-_volta das|77
-_voltar|ca
-_voltar pra|99
-_volte|96
-_voltei a|9f
-_volto|78
-_volto a|a0
-_voltou|90
-_voltou da|94
-_vontade|a0
-_vontade de|ad
-_vos|76
+_vi a|73
+_vi o|69
+_viagem media|8c
+_viajar|74
+_viajo|65
+_viajou|8e
+_viana|73
+_viciado|6d
+_vida|cd
+_vida mas|a5
+_video|76
+_vidro escuro|94
+_vier ai|62
+_vigilancia|8d
+_vigilancia para|9c
+_vigilancia pra|76
+_vim|8d
+_vim do|76
+_vim perguntar|99
+_vinho|6a
+_violada|b3
+_violento|91
+_violou me|9e
+_vir|91
+_vir a|8c
+_viram|97
+_virar|6a
+_virus|75
+_visita|5f
+_vista|6f
+_visto|65
+_vitaminas|72
+_vive|6b
+_vive em|76
+_viver|f6
+_viver mais|b9
+_vivo|a7
+_vizinha|91
+_vizinha aparece|8f
+_vizinha foi|68
+_vizinha ha|8c
+_vizinho ameacou|8e
+_vizinho da|94
+_vizinho do|6e
+_vizinho e|6e
+_vizinho que|68
+_vizinho recebe|69
+_vizinhos ja|6d
+_voces|51
+_voces aceitam|9b
+_voces conhecem|97
+_voces tem|59
+_voces vendem|71
+_volta das|73
+_voltar|ce
+_voltar pra|a2
+_volte|94
+_voltei|8c
+_voltei a|b7
+_volto|75
+_volto a|97
+_voltou|9a
+_voltou e|b7
+_vontade|ad
+_vontade de|b8
+_voou|93
+_vos|75
 _vossa|6e
-_vossa loja|76
-_vossa pagina|78
-_vosso|65
-_vosso estafeta|78
-_votar|6d
-_voto|76
-_vou|93
-_vou acabar|91
-_vou ao|6f
-_vou buscar|97
-_vou ca|bc
-_vou comprar|6c
-_vou dar|99
-_vou deixar|71
-_vou depor|75
-_vou dormir|8c
-_vou fazer|8e
-_vou fechar|72
-_vou la|9e
+_vossa e|76
+_vosso|60
+_votar|68
+_voto|72
+_vou|9e
+_vou acabar|92
+_vou ao|6e
+_vou buscar|8c
+_vou ca|b1
+_vou comprar|61
+_vou dar|98
+_vou deixar|75
+_vou fazer|75
+_vou fechar|71
+_vou la|97
 _vou levar|74
-_vou mandar|6a
-_vou me|88
-_vou na|91
-_vou pensar|5e
+_vou mandar|6c
+_vou me|9e
+_vou na|95
+_vou passar|96
+_vou pensar|5a
 _vou poder|73
-_vou pra|73
-_vou precisar|a8
-_vou querer|65
-_vou trabalhar|99
-_vou usar|ab
-_vou ver|6c
-_wi|aa
-_xarope|78
-_ya|67
-_zangado|78
-_zeca|70
-_zinco|73
-_zona|89
-_zungueira|99
-a, |6b
-a..|74
-a...|74
-a... |74
-a? |90
-a??|78
-abado|78
-abar|91
-abar |95
-abec|8d
-abeca|8f
-abem|8c
-abem |91
-aber|78
-abert|78
-abor|89
-abou,|92
-abou?|78
-abre |78
-abrem|88
-abu|94
-abua|89
-abus|93
-abusa|94
-aca|94
-acab|9a
-acaba|98
-acabo|88
-acado|88
-acar|92
-acar-|8e
+_vou por|94
+_vou pra|72
+_vou precisar|a0
+_vou querer|69
+_vou sair|70
+_vou usar|aa
+_vou ver|66
+_vou voltar|8b
+_voz|96
+_whisky|74
+_wi|9c
+_xl|71
+_ya|65
+_zeca|6c
+_zinco|6e
+_zungueira|95
+a, |72
+a-s|75
+a-se|75
+a..|72
+a...|72
+a... |72
+a? |9a
+abar|94
+abar |97
+abec|8a
+abeca|8d
+abem|8b
+abem |93
+aber |8f
+abert|73
+abou,|8f
+abu|9a
+abus|9f
+abusa|a0
+aca|95
+acab|a2
+acaba|9b
+acabo|8b
+acar|91
+acar-|8a
 acara|8a
-acas|8d
-ach|70
-acha|77
-ache|77
-achei|78
-aci|73
-acil|76
-acil |76
-aco|88
-aco?|76
-aco? |76
-acons|79
-acor|89
-acord|89
+acas|8a
+ach|6f
+acha|74
+achad|70
+aci|69
+acil|70
+acil |70
+aco?|72
+aco? |72
+acons|76
+acor|8f
+acord|8f
 acos|93
-acos |8f
-acos.|8d
-acot|77
-acou|8d
-acou |8e
-acr|8b
-acre|8d
-acred|8e
-actos|89
-acul|88
-aculd|8a
-ada|9a
-ada |9b
-ada,|8a
-ada, |8a
-ada? |8a
-adar|78
-adari|78
-adas |8d
-adas,|77
+acos |8e
+acos.|8b
+acot|72
+acote|76
+acou|8e
+acou |8f
+ada|9b
+ada |a2
+ada? |8e
+adar|74
+adari|74
+adas |8c
+adast|75
 adea|8a
 adead|8a
-adei|76
-adeia|74
-adeus|88
-adi|76
+adec|71
+adei|73
+adeia|70
+adern|8b
+adeu|9b
+adeus|9d
 ado|76
-ado,|6f
-ado, |6f
-ador|76
-ados|78
-adr|92
-adra|97
-adras|a7
-adru|8c
-adrug|8c
-ae |8f
-ae,|8e
-ae, |8e
-afar |88
+ado |8a
+ado,|73
+ado, |73
+ador|70
+ados|73
+ados |70
+adr|97
+adra|a3
+adra,|97
+adras|ac
+adru|8b
+adrug|8b
+ae |90
 afe|73
-afet|76
-afeta|76
+afe |73
 afi|72
-afin|77
-aga |74
-agad|92
-agar,|8b
-agar.|78
+afin|75
+agad|94
+agar.|74
 agarr|8f
-agem,|8c
-agen|73
-agenc|76
-agi|75
-ago |74
-agoa|8a
+agi|73
+ago |72
 agoar|8a
-agr|93
-agra|78
-agre|90
-agred|95
-agres|8f
-agri|98
-agrid|98
-agua|78
-ague|91
-aguei|8a
-aguen|8c
-ai,|6d
-ai, |6d
-ai.|8f
-ai. |8f
-ai?|73
-ai? |73
-aia |78
-aib|87
-aiba|87
-aid|8d
-aida|8f
-aida |90
-aim|8e
-aimo|8f
-aimos|8f
+agr|97
+agra|6f
+agrad|71
+agre|9f
+agred|a5
+agres|8b
+agri|96
+agrid|96
+agua|76
+ague|90
+aguei|90
+ai |8b
+ai,|6f
+ai, |6f
+ai.|8e
+ai. |8e
+aia |76
+aia?|9d
+aia? |9d
+aid|8a
+aida|8d
+aida |8f
+aim|90
+aimo|91
+aimos|91
 air|8a
-air |8e
-air,|8d
-air, |8d
-ais |88
-ais.|77
-ais. |77
-aiu,|8b
-aiu, |8b
-aiu?|77
-aiu? |77
-aiv|95
-aiva|95
-aiva |95
-aix|74
-aixa|75
-aixa |75
-aixao|77
-ajo |75
-ajuda|91
-ajude|73
-aku|78
-al |6e
-ala|8f
-alad|8f
-alado|92
-alam|89
-alam |8b
-alanc|79
-aland|8a
-alar|93
-alar |92
-alar.|97
-alari|78
-alav|8c
-alavr|8c
-alc|6b
-alca|6c
-alca |75
-alcas|75
-alcos|88
+air |8b
+air,|95
+air, |95
+ais |8d
+aiu,|8a
+aiu, |8a
+aiu.|96
+aiu. |96
+aiu?|75
+aiu? |75
+aiv|92
+aiva|92
+aiva |91
+aixa|74
+aixa |70
+aixa.|90
+aixo?|8e
+ajo |76
+ajuda|8f
+al |69
+ala|8a
+ala,|76
+ala, |76
+alad|8c
+alado|8f
+aland|8d
+alar|90
+alar |90
+alar,|93
+alar.|91
+alari|76
+alc|67
+alca|6a
+alca |72
 aldi|75
-ale|76
-alec|78
-alece|77
-alem|76
-alem |76
-algo|74
-algo |74
-algue|97
-algum|75
-alh|76
-alha|78
-alian|78
-alid|77
-alida|77
-aliv|a3
-alivi|a3
-aliz|88
-aliza|88
-alm|76
-alma|78
-alme|8b
-almen|8a
-almo|75
-almof|77
-alo|75
-alo |74
-alt|89
-alta?|89
-altad|8c
-alto?|91
-alu|76
-alvez|88
-am |8b
-am?|6e
-am? |6e
-amara|89
-amas |8c
-amas,|78
-amb|75
-amba|70
-ambal|73
-ambem|88
-ambo |88
-ame|8f
-amea|ae
-ameac|ae
-amig|8a
-amiga|95
-amina|78
-aminh|8b
-amis|77
-amisa|75
-amora|88
-amp|77
-ampa|77
-ampan|78
-an |73
-anas|89
+ale|6f
+alec|72
+alece|71
+alem|73
+alem |73
+algo|71
+algo |72
+algue|9f
+algum|6e
+alhar|90
+alho,|70
+alian|75
+alid|75
+alida|75
+aliv|a2
+alivi|a2
+alm|70
+alma|72
+almar|75
+alme|8a
+almo|74
+alq|8b
+alqu|8b
+alque|8b
+alt|8a
+alta?|8a
+altad|8d
+altar|75
+alto?|90
+altu|92
+altur|92
+alu|74
+am |91
+am?|68
+am? |68
+ama |91
+amara|8f
+amb|6d
+amba|6c
+amba |75
+ambal|75
+ambo |8d
+ambo,|73
+ame|93
+amea|b4
+ameac|b4
+amem|8b
+amem |8b
+amig|95
+amiga|92
+amis|75
+amisa|72
+amp|75
+an |6d
+an,|92
+an, |92
 anas |8b
-anc|8b
-anca|94
-anca,|75
-anca-|91
-anca?|78
-ancad|a5
-anch|78
-anco |78
-ancou|90
-andam|77
-ande|72
-ande |75
-andei|75
-andes|89
+anc|8e
+anca|96
+anca,|73
+anca-|92
+ancad|af
+anch|74
+anco |76
+ancou|95
+anda |8b
+andam|72
+andei|72
 andi|76
 andid|76
-ando|90
+ando|8f
 ando?|8d
-andon|8b
-andou|89
-andro|88
-anec|78
-aneca|78
-anei|8a
+andou|8f
+andro|8a
 aneir|91
-anel |78
-anela|8d
-anga|91
+anel|8c
+anela|8a
+anga|95
 anga |92
-ange|77
-angel|78
-anha|88
-anha?|8c
-anham|89
-anhar|8a
-ani|78
-anil|73
-anim|89
-anima|88
+anga?|8a
+ange|76
+ango|75
+anha |72
+anha,|8f
+anham|8b
+anho?|91
+anil|75
+anim|96
+anima|97
+aniv|76
+anive|76
 anj|73
-anja|75
-anjar|77
-ank,|8a
-ank, |8a
-ano|77
-ano |78
-ano,|75
-ano, |75
-ano.|91
-ano. |91
-anot|78
-anota|79
-ansa|9a
-ansad|97
-ansf|76
-ansfe|76
-anta |8b
-ante |75
-ante.|8e
-anter|8e
+ank,|8c
+ank, |8c
+ano |74
+ano,|71
+ano, |71
+ano.|94
+ano. |94
+ano?|8a
+ano? |8a
+anos|8a
+anos,|8e
+ansa|9b
+ansac|75
+ansad|9f
+ansi|76
+ante |74
+ante.|90
+anter|91
+anto?|8c
 antou|8c
-anul|73
-anula|73
-ao,|76
-ao, |76
-apa|9c
+aos |8b
+apa|a1
 apad|8d
 apada|8a
-apag|9a
-apaga|8a
-apago|8f
-apagu|8a
-apan|94
-apanh|95
-apar|9a
-apar |93
-apare|92
-apas|8a
-apas |8a
-apati|78
-ape|78
-ape |8a
-apel|78
-apet|78
-apito|8b
-apor|91
-aport|91
-apos|6e
-apost|6e
-apre|88
-apres|8f
+apag|97
+apago|8e
+apan|93
+apanh|94
+apar|9e
+apar |97
+apare|8f
+apari|8d
+apas|8c
+apas |8c
+ape |93
+apet|74
+api|8f
+apido|8b
+apit|94
+apito|94
+apor|93
+aport|92
+apos|6a
+apost|6a
+apre|8b
+apres|93
 apt|8e
-apta|94
-aptad|8f
-aque|6d
-aquec|77
-aquel|71
-aqui|8c
-aqui |91
-aquil|88
-aquin|76
-ar |99
-ar,|9a
-ar, |9a
-ar-m|74
-ar-me|74
-ar.|8a
-ar. |8a
-ar:|78
-ar: |78
-ara |78
-ara,|8d
-ara, |8d
-arad|88
+apta|96
+aptad|8e
+aptar|8a
+aque|70
+aquec|75
+aquel|73
+aqui|94
+aqui |9c
+aqui,|8a
+aquil|8c
+aquin|73
+ar |9d
+ar,|a0
+ar, |a0
+ar-|9c
+ar-l|98
+ar-lh|98
+ara,|95
+ara, |95
 arado|8c
-arag|8f
-arage|8f
-aram|88
-aram |8c
-arar|76
-arat|78
-arc|88
-arca|92
-arcad|94
-arcas|96
-ard|78
-arda|73
-arda |70
-arde |8e
-ardo |78
-arec|97
-arece|9e
-arga |76
-arga?|8d
-argar|89
+arar?|76
+arat|76
+arca|8e
+arca |74
+arcad|91
+arcas|9e
+ard|72
+arda|6e
+arda |6c
+ardad|75
+arec|92
+arece|9a
+arel|73
+arga |73
+argar|8a
+argas|8c
 ari|72
-aria|71
-aria |76
-arid|8a
-arido|8b
-ario|73
-ario |76
-arl|78
-arm|71
-arma|71
-arma |73
-armar|75
-armaz|88
-armi|77
-aro|6f
-aro |74
-arr|77
-arra|76
-arra |8d
-arraf|73
-arre|76
-arri|73
-arrin|77
-arro|8e
-arro,|89
-arrom|8a
-art|8d
-arta|8b
-arta |a1
+aria|6a
+aria |72
+arid|92
+arido|93
+arig|8d
+ariga|8d
+ario|6b
+ario |71
+arl|75
+arm|6c
+arma|6e
+arma |72
+armar|71
+armi|75
+aro|76
+aro,|8b
+aro, |8b
+arraf|71
+arre|74
+arrin|74
+art|8e
+arta |9e
+arte|8a
 arte |8e
-artes|88
-artid|73
-artig|78
+artid|6e
 artir|97
-artiu|8b
-arto?|8c
-as.|8d
-as. |8e
-as?|6a
-as? |6a
-asa |88
-asa,|9d
-asa, |9d
-asad|71
-asado|73
-asam|76
-asame|76
-asc|70
-asco|76
-ase|8b
-ase |91
-asg|8f
-asga|91
-asgad|8f
-ash|77
-asi|72
-asin|78
-asino|78
-asio|78
-asio,|77
-aso |8f
-ass|88
-assa|88
-assal|94
-assap|91
-assin|75
-asso|8a
-asso |90
-assos|8a
-ast|8c
-asta |88
-aste|8a
-astei|8b
-astig|99
-asto|8d
-asto |99
-ata |77
-ata,|74
-ata, |74
-ata-|74
-ata-m|74
-atam|75
-atana|89
-atar|9e
-atar |a1
-atar,|93
-atar-|72
-atas|76
-atas |77
-ate|87
+artiu|91
+arto?|91
+as.|8f
+as. |91
+as?|74
+as? |74
+asa,|a2
+asa, |a2
+asad|6c
+asado|71
+asam|73
+asame|73
+asar,|8d
+asc|6a
+asco|74
+ascou|75
+ase|8d
+ase |94
+asg|8e
+asga|90
+asgad|90
+asi|70
+asio,|75
+aso |8c
+assal|92
+assap|92
+assin|74
+asso|8b
+asso |94
+ast|8d
+asta |8f
+astan|76
+astig|97
+asto|96
+asto |9f
+astr|75
+astro|75
+ata |72
+ata-|6e
+ata-m|6d
+atar|a1
+atar |a0
+atar,|8b
+atas |72
+atas.|8d
+ate|90
 ate,|98
 ate, |98
-ate-|8c
-ate-m|8c
-atei|79
-atem|88
-atem |89
-aten|75
-atent|73
-ater |98
-ateri|73
-ateu-|90
-atil|77
-atilh|78
-atir|9f
-atira|9e
-ato|76
-ato |75
-atos,|8a
-atra|77
-atras|76
-atri|92
-atro|88
-atroa|8d
-atu|74
-atur|75
-atura|75
-ava|70
-avad|8a
-avado|8c
-avan|78
-avanc|77
-avat|78
-avata|78
-ave |96
-avi|6a
-avis|6c
-avisa|79
-avise|71
-avo|88
-avo |88
-avr|8c
-avra|8c
-axi |88
-az |78
-aza|92
-azao|97
-aze|8a
-azemo|8d
-azen|89
-azeng|89
-azi|92
-azia|91
-azu|74
-azul|75
-azul |77
-b, |78
-ba |75
-bado |78
-bal|73
-bala|75
-bale|72
-ban|71
-bank,|8a
+ate-|94
+ate-m|92
+ate?|90
+ate? |90
+ated|74
+atede|74
+aten|72
+atent|74
+ater |a3
+ateri|6b
+ateu|8a
+ateu |8c
+atir|a8
+atira|9d
+atiro|92
+ato|74
+ato |73
+atra|72
+atras|75
+atri|9e
+atro|8c
+atroa|94
+atu|72
+atur|74
+atura|74
+avat|76
+avata|76
+ave |91
+avi|6c
+avis|67
+avisa|73
+avise|72
+avor |8f
+avor,|74
+az |75
+az?|93
+az? |93
+aza|9b
+azao|a1
+azao |a4
+azemo|8e
+azi|90
+azia|8f
+azia?|9b
+azul?|8d
+ba |6f
+bal|70
+bala|73
+balc|76
+balca|76
+bale|75
+ban|75
+ban,|92
+ban, |92
+banc|75
+bank,|8c
 bar |8f
-bara|73
-baram|75
-base|8e
+bara|70
+baram|74
+base|8c
 base |93
-bat|9c
-bate|a2
-bate |89
+bat|a1
+bate|a6
 bate,|9a
-bate-|8c
-batem|89
-bater|8a
-bateu|8b
-bati|8a
-be |74
-beba|89
-bebad|89
-beber|75
-bebeu|89
-bebi|74
-bebid|74
-bec|8b
-beca|8e
-beca |97
-belo,|76
-bem.|94
-bem. |94
-ben|74
-beng|78
-bent|77
-ber|72
-bert|75
-bes|8d
-best|93
-beste|96
-bet|78
-bets|78
-bid|74
-bida|75
-bito,|89
-blem|88
-blema|88
-blin|88
-blind|88
-bloc|76
-bloco|76
-blu|75
-blus|76
-blusa|76
-boas |88
-bol|6b
-bola|6d
-bola |74
-bola,|74
-bols|78
-bom|6f
-bom |70
-bon|74
-bone|72
-bone |78
-bor|89
-bora|92
-bora |92
-bord|88
-borda|8a
-bot|76
-botao|88
-boto|78
-botoe|79
-bou,|92
-bou, |92
-bou?|78
-bou? |78
-bra |75
-brac|a7
-braco|a9
-bran|77
-branc|77
-brar|74
-brar |76
-bre|78
-bre |77
-brem |88
-brinh|8a
-bro|89
-brou|8e
-brou |90
-bua|89
-bue|91
-bue |94
-bun|77
-busa|94
-busa |8b
+bate-|94
+bated|74
+bater|8c
+bateu|8f
+bati|8c
+be |6e
+be,|8a
+be, |8a
+be?|8b
+be? |8b
+bebe,|8b
+bebe?|8c
+beber|72
+bebeu|8f
+bebi|70
+bebid|70
+beca |94
+beg|74
+bege|74
+belo,|71
+bem?|8c
+bem? |8c
+ben|6e
+beng|74
+ber |8a
+bera|90
+bert|6f
+berto|75
+best|8f
+beste|91
+bets|74
+beu|8b
+beu |8d
+bic|75
+bid|70
+bida|70
+bino|8c
+bito.|8b
+bloc|73
+bloco|73
+bo,|73
+bo, |73
+bol|6d
+bola|6c
+bola |6f
+bola,|73
+bone|70
+bone |75
+boni|8c
+bonit|8c
+bor|8a
+bora|99
+bora |99
+bot|75
+botao|8b
+bou,|8f
+bou, |8f
+bra |73
+brac|a5
+braco|a6
+brar|76
+brar |74
+bre |73
+brev|8c
+brou|8c
+brou |8d
+bue|8c
+bue |8f
+busa|a0
+busa |8d
 buz|8c
 buzi|8c
-c, |8e
-ca,|6c
-ca, |6c
-ca-|8f
-ca-m|93
-ca-me|93
-ca.|8d
-ca. |8d
-cab|8a
-caba|8e
-caba |89
-cabar|91
-cabec|8d
-cac|75
-caca|77
-cad|92
-cada|a0
-cada |95
-cada,|9b
-cada?|74
-cadas|8c
+ca-|95
+ca-m|9a
+ca-me|9a
+cab|95
+caba|92
+cabar|94
+cabe|8f
+cabec|8a
+cac|72
+caca|76
+cad|99
+cada|a2
+cada |9c
+cada,|98
+cada?|75
 cadea|8a
-cadei|78
-cai|74
-caiu|8b
-caix|70
-caixa|71
-cala|a7
-calad|9d
+cader|8b
+cados|8b
+caf|73
+cafe|73
+cafe |73
+cai|76
+cai |91
+caiu.|96
+caix|72
+caixa|72
+cala|a6
+calad|99
 calc|70
-calca|6d
+calca|6e
 cali|8a
-caliz|8c
-calma|77
-cam |89
-camar|8c
-camb|72
-came|77
-camin|8b
-camis|77
-candi|77
-cando|8a
-cane|76
-cans|9b
-cansa|9b
-cant|78
-cao|73
-cao |78
-car |76
-car,|77
-car, |77
-car-|8e
-car-m|8e
-car?|78
-car? |78
-cara|8f
-cara |90
-caram|88
-care|90
-carem|90
-caro|74
-caro |74
-carri|77
-carro|8c
-cas|8d
-casa|8b
-casa |89
-casa,|a0
-casad|75
-casam|76
-casar|8c
-casi|78
-casin|78
-caso|93
-caso |94
-cast|8b
-casti|99
-catan|89
-cav|89
-cava|8a
-cava |8e
-caz|89
-caze|89
-cazen|89
-ce.|9f
-ce. |9f
-cea|78
-cear|78
-ceari|78
-ceb|74
+caliz|8e
+calm|73
+calma|70
+camar|92
+camb|75
+camis|75
+cane|74
+cans|98
+cansa|9c
+cant|76
+cao|6b
+cao |71
+car,|76
+car, |76
+car-|90
+car-m|8a
+car?|72
+car? |72
+cara|92
+cara |95
+care|92
+carem|92
+caro |70
+caro,|8f
+carri|74
+cas|92
+cas |8b
+casa|8e
+casa,|a6
+casad|72
+casam|73
+casar|92
+caso|90
+caso |91
+casse|8c
+casta|76
+casti|97
+cav|8a
+cava|8b
+cava |8d
+ce.|a0
+ce. |a0
+cea|75
+cear|75
+ceari|75
+ceb|75
 cebe|74
 cebe |6d
-cebo |8e
-cebol|75
-ceg|74
-cega|72
-cega,|72
-ceir|8d
-ceira|91
-celar|88
-cen|76
-cenda|8e
-cer |8d
-cer.|89
-cer. |89
-ces|71
-ces |73
-cha|77
-chado|77
-chao|76
-chao |77
-chapa|88
-chei |78
-cheia|88
+cebo |8c
+cebol|71
+ceg|76
+cega|74
+cega,|74
+cei |75
+ceir|91
+ceira|96
+cen|72
+cenda|8d
+cer |92
+certa|92
+ces|69
+ces |6c
+chado|75
+char |8b
+chas?|8b
+chegu|75
+chei |75
 cheio|a2
-cheir|74
-chip|8e
+cheir|70
+chip|8f
 cho|8b
-choe|89
-choes|89
-chor|96
-chora|a3
-choro|73
-ci |74
-cia|74
-cia?|8d
-cia? |8d
-ciad|76
-ciado|78
-cial|77
-cid|89
-cida|89
-cida |88
-cidar|89
-cidi|97
-cidi |8f
-cido|72
-cido,|74
-cil |76
-cil,|8a
-cil, |8a
-cima|8a
-cima |8b
-cin|74
-cio|78
-cisar|91
-cisas|89
-ck |71
-cla|75
-co,|77
-co, |77
-co?|72
-co? |72
-cob|73
-cobr|73
-cobra|6f
-cobre|8b
-cobri|77
-coc|92
+chor|94
+chora|a0
+choro|72
+chou-|93
+cia|72
+cia |74
+cia?|8b
+cia? |8b
+ciad|75
+ciado|76
+cial|75
+cica|8e
+cid|8f
+cidar|8e
+cide|8f
+cidi|9b
+cidi |8e
+cidio|8e
+cido|71
+cido,|72
+cif|74
+cil |70
+cil,|8c
+cil, |8c
+cisar|9c
+cisav|73
+ck |6f
+cla|72
+co,|99
+co, |99
+coa|76
+cob|72
+cobr|74
+cobra|69
+coc|90
 coco|9a
-coco |99
-cof|6e
-cofr|6e
-cofre|6e
-col|75
-coleg|8f
-colh|70
-colhe|74
-com |89
-coma|78
-come|78
-comi|91
-comig|99
-compr|77
-compu|87
-cond|93
-condi|94
+coco |97
+cof|6a
+cofr|6a
+cofre|6a
+coleg|8d
+colhi|8e
+comi|94
+comig|9f
+cond|8e
+condi|93
 conf|75
-conge|79
-cons|74
-conse|73
-conso|78
-cont|8a
-conta|75
-conti|8f
-contr|95
-cop|78
-cor|98
-cor |74
-cord|99
-corda|aa
-corde|72
-cordo|75
-corp|8e
-corpo|8e
-corr|9c
-corre|8f
-corro|99
+confi|76
+cons|6d
+conse|63
+cont|8d
+conti|92
+contr|8f
+convo|8d
+cop|74
+cor|9c
+cord|9d
+corda|b3
+corde|6b
+cordo|73
+corp|93
+corpo|94
+corr|99
+corre|8d
+corro|9a
 cort|8c
-corta|8c
-corti|78
-corto|90
-cos|8c
-cos |8a
-cos.|89
-cos. |89
-coste|92
-cot|76
-cote|78
-cou|88
-cou |89
-coz|6d
-cozi|6d
-cozin|6d
-cra|76
-cra |78
-crem|71
-creme|71
-crev|92
-creve|93
-cri|94
-cria|8b
-crian|8b
+corta|8d
+corto|8d
+cos|8a
+cos |8b
+cos.|8b
+cos. |8b
+coste|8e
+cot|71
+cote|74
+cou-|8e
+cou-m|8e
+coz|68
+cozi|68
+cozin|68
+cra|74
+cra |75
+crem|76
+creme|76
+crev|8c
+creve|8a
+crevi|8c
+cri|99
+cria|8e
+crian|8e
 cris|94
-crita|92
-cro|76
-cs |88
-ctos|89
+crita|98
+cro|74
 ctos |8d
-culd|88
-culda|88
-cupad|8c
+cud|8c
+cui|93
+cuid|94
 cupe|75
-cuper|78
-cura|6b
-cura,|71
-curo|93
-curo |88
-curos|8f
-da |8c
-dad|70
-dade|74
-dado|73
-dado |76
-dam|78
-dama|78
+cuper|75
+cur|75
+cura|65
+cura,|6c
+curo|97
+curos|96
+cus|8a
+cust|8c
+custa|8c
+da |91
+dad|63
+dade|6e
+dado|6c
+dados|72
+dam|6f
 danc|8c
 danca|8c
-dani|76
-daq|89
-daqu|89
-daqui|92
-dar|99
-dar |9f
-dari|78
-daria|78
-das|8a
-das |89
-das.|93
-das. |93
-dat|75
-dato|77
-dato |77
-de?|73
-de? |73
-dea|89
+dani|74
+daq|97
+daqu|97
+daqui|9d
+dar|9f
+dar |a1
+dar-|97
+dar-l|8e
+dar-m|8d
+dari|74
+daria|74
+das.|90
+das. |90
+dast|75
+dastr|75
+dat|73
+de,|90
+de, |90
+de?|6a
+de? |6a
 dead|8a
 deado|8a
-deci|8b
-decid|8c
-dee|78
-deem|76
-deem |76
-deia,|77
-deir|76
-deira|77
-deixa|8e
-deixo|73
-del|97
-dela|97
+deb|8c
+deba|8d
+debai|8f
+dece|75
+deci|9b
+decid|9d
+dee|75
+deem|73
+deem |73
+deia,|76
+deir|72
+deira|6f
+deiri|8b
+deixa|94
+deixo|71
+del|95
+dela|9b
 dela |8b
-dela,|8d
-dela.|8e
-dele|8c
-dele |95
-dele,|6b
-dem|78
-dente|78
-dentr|91
-dep|8f
-depr|a4
-depre|98
-der |78
-der,|89
-der, |89
-des|8e
-des |77
-des?|96
-des? |9a
-desa|93
-desap|93
-desca|8d
-desce|8d
-desco|73
-deses|76
-desi|77
-desl|8c
-desli|8c
+dela,|8c
+dela.|8d
+dele |92
+dele,|68
+deles|8e
+dentr|8d
+depr|9b
+depre|93
+der |72
+der?|8c
+der? |8c
+dern|8b
+derno|8c
+des|8d
+des?|8d
+des? |91
+desa|95
+desap|97
+desce|8f
+desco|76
+descr|8e
+desi|75
+desl|8e
+desli|8f
 desp|97
-despe|9d
-dess|75
-dessa|78
-dest|88
+despe|a0
+dess|74
 deste|8a
-desv|8c
-desvi|8c
-det|77
-dete|79
-deu |74
-deus|8e
-deus |8f
-dev|72
-deve|6f
-deve |72
-di |8b
-dia|88
-dia |89
-dias|8b
-dias |88
-dias,|88
-dic|6d
+desv|8d
+desvi|8d
+deu,|73
+deu, |73
+deu-m|8c
+deus|9a
+deus |9e
+dev|6c
+deve|68
+deve |6e
+dez|76
+dia|8d
+dia,|8a
+dia, |8a
+dias|8d
+dias |8c
+dic|6b
 dico|72
-dico |77
-dida|8b
-dida |93
-didat|77
-dido |71
-dido,|89
-didos|8f
-din|73
+dico |75
+dida|94
+dida |9a
+dido |74
+diga|95
+diga |9b
+din|76
 dina|76
 dina |76
-dinh|77
-disc|75
-dism|78
-dismo|78
-diss|90
-disse|97
-disso|75
-dita|8d
-ditar|90
-diz|96
-dize|96
-dizem|91
-dizer|8a
-do,|72
-do, |72
-do.|8a
-do. |8b
-do?|77
-do? |77
-doa|95
-doa |9b
-doe|96
-doi|76
-doid|76
-doida|78
-dois |75
-dois,|88
-dom|75
-domi|76
-domin|77
-dong|8b
-dongu|8d
-dori|78
-dorme|75
-dormi|8d
-dos,|6e
-dos, |6e
-doso|9c
-dou|78
-dra|9c
-drada|8a
-dras|b3
-dras.|97
-drast|a8
-dru|8c
-drug|8c
-druga|8c
-dur|8d
-dura |76
-durm|a2
-durmo|a2
-duro|78
-dut|77
-duto|77
-duto |78
-e, |76
-e-m|8a
-e-me|8a
-e-me |8a
-e-s|89
-e-se|89
-e-se |89
-e. |8b
-e? |6d
-eac|ae
-eaca|a9
-eacar|9b
-eaco|8d
-eacou|8d
-ead|93
-eada |89
-eado|90
+disc|73
+dism|76
+dismo|76
+diss|96
+disse|94
+dist|8a
+distr|8d
+diz|9a
+dize|97
+dizem|90
+dizer|8d
+do-|8b
+do-c|8b
+do-ch|8b
+do.|8f
+do. |8f
+do?|72
+do? |72
+doa|93
+doa |98
+doe|92
+doid|73
+doida|75
+dom|70
+domi|71
+domin|72
+dongu|8b
+dor?|8d
+dor? |8d
+dori|74
+dorme|73
+dormi|8a
+doso|9b
+dra|a8
+dra |75
+dra,|97
+dra, |97
+dras|ba
+dras.|9b
+drast|ad
+dru|8b
+drug|8b
+druga|8b
+dur|94
+dura |75
+dura?|96
+durm|9e
+durmo|9e
+duro |8a
+dut|74
+duto|74
+e-m|9f
+e-me|9f
+e-me |9b
+e-s|8d
+e-se|8d
+e-se |8d
+e. |8d
+e? |71
+eac|b4
+eaca|af
+eaca |8f
+eacar|9c
+eaco|8e
+eacou|8e
+ead|90
+eado|8e
 eado |8e
-eado?|88
-eari|77
-earia|77
-ebad|89
-ebado|89
-ebe|73
-ebe |77
-eben|78
-ebent|78
-ebi|71
-ebid|74
-ebida|75
-ebo |8b
-ebol|75
-ebola|75
-eca|75
-eca,|75
-eca, |75
-ecarg|8b
-ece |8a
-ecebe|75
-ecebo|8e
-ecei|74
-eceit|76
-ecer.|89
-ecera|77
-echa |8b
-echo|89
-echou|8a
-ecida|8b
-ecidi|8c
-ecido|71
-ecl|77
-ecla|77
-eco |8b
-ecra|77
-ecra |78
-ect|77
-ecu|78
-ecup|78
-ecupe|78
-edic|75
+eari|74
+earia|74
+eba|8c
+ebai|8f
+ebaix|8f
+ebe |73
+ebe,|8b
+ebe, |8b
+ebe?|8c
+ebe? |8c
+ebeu|8b
+ebeu |8d
+ebi|72
+ebid|70
+ebida|71
+ebol|6f
+ebola|71
+ecebe|71
+ecebo|8b
+ecei|6e
+ecei |75
+eceit|74
+ecem|8c
+ecem |8e
+ecer |8c
+ecera|71
+echou|8c
+ecidi|92
+ecido|6f
+ecl|75
+ecla|75
+eco?|92
+eco? |92
+ecou|75
+ecou |75
+ecra|74
+ecra |75
+ect|72
+ecu|74
+ecup|75
+ecupe|75
+edei|74
+edeir|74
+edic|74
 edico|76
-edida|8d
-edido|78
-edita|8d
+edida|98
+edido|76
 edo|8d
-edo |89
-edo.|8a
-edo. |8b
-edr|8c
-edra|92
-edrad|89
-edras|94
-eem|77
-eem |76
-efer|89
-eferi|92
-efi|75
-efir|74
-efiro|74
-efo|8b
-efon|8d
-efone|8d
-ega |8d
-egar?|a2
-ego |97
-egou|71
-egou |73
-egr|8f
-egra|8f
+edo. |8a
+edr|8d
+edra|95
+edras|99
+eem|74
+eem |73
+eferi|90
+efo|8e
+efon|92
+efone|92
+egad|75
+egar?|9f
+egara|74
+egare|74
+ege|73
+ego |9f
+egoc|8a
+egoci|8a
+egou|6e
+egou |71
+egr|96
+egra|8e
 egra?|95
-egre|88
-egred|88
-egue|6f
-egue |77
-eguei|73
-eguem|75
-egui|9d
-eguid|8f
-eguir|98
+egre|90
+egue|68
+egue |71
+eguei|6f
+eguem|71
+egui|9a
+eguid|91
+eguir|95
 egun|70
 egund|70
-egura|88
-ei,|70
-ei, |70
-eia |88
-eia,|79
-eia, |79
-eim|a2
+egur|8b
+ei,|6e
+ei, |6e
+eia |8a
+eim|a4
 eima|a3
-eima |8d
-eimar|98
-ein|73
-eina|72
-einar|78
-eio |72
-eios|9c
-eios,|9c
-eir|74
-eire|77
+eima |8f
+eimar|9a
+ein|75
+eina|75
+eio |74
+eios|9f
+eios,|9f
+eir|70
+eira|75
+eirar|73
 eired|76
-eiro|76
-eiro,|76
-eis|77
-eis |77
-eiti|94
-eitic|9b
-eito|76
-eito,|76
-eixa|92
-eixa |77
-eixa.|88
-eixam|8d
-eixar|9c
-eixei|90
-eixem|72
-eixo|73
-eixou|73
-eja|88
-eja |88
-ejam|8a
-ejam |8b
+eiri|8a
+eirin|8a
+eiro|74
+eiro,|6d
+eis|74
+eis |76
+eiti|97
+eitic|9f
+eito,|74
+eixa|93
+eixa-|8d
+eixam|8b
+eixar|9e
+eixei|93
+eixem|6d
+eixo|71
+eixou|71
+ejam|91
+ejam |92
 ejo|97
-ejo |9c
+ejo |9f
 el |76
-el,|75
-el, |75
-el?|78
-el? |78
-ela|8f
-ela,|a1
-ela, |a1
-ela. |87
-ela?|9f
-ela? |9f
-elaco|88
-elad|76
-elada|78
-elar,|88
+ela|90
+ela,|9e
+ela, |9e
+ela?|9a
+ela? |9a
+elad|74
+elar |75
+elar,|8b
 elas|75
-ele|94
-ele |ac
-ele,|62
-ele, |62
-elef|8d
-elefo|8d
-elei|76
-eleir|77
-elev|8a
-eleva|88
-elhad|93
-elhor|8b
-eliz|8c
-elm|79
-elo|88
+ele|9a
+ele |b5
+ele,|5d
+ele, |5d
+ele?|75
+ele? |75
+elef|92
+elefo|92
+elei|73
+eleir|75
+eles |8d
+elhad|95
+eliz|8e
+elo|8a
 elo |8b
-elo,|76
-elo, |76
-em.|8a
-em. |8a
-em?|70
-em? |70
-ema|89
-ema |88
-embo|8e
-embor|93
-embr|77
-eme |70
-emed|77
-emedi|77
-emer|95
-emerg|95
-emi|78
-emos|75
-emos |75
-ena |8a
-enc|73
-enca|75
-enci|77
-encia|78
-end|70
-endam|8c
-ende|74
-ende |76
-ende,|8d
-endei|8d
-ender|75
-endeu|76
-endid|78
-endo|77
-endou|75
-ene|8d
-ene |8a
-enen|8d
-eneno|8d
-enfim|79
-eng|77
+elo,|6e
+elo, |6e
+elo?|94
+elo? |94
+em-|8f
+em-m|8d
+em-me|8d
+em.|8b
+em. |8b
+em?|72
+em? |72
+ema|8a
+embo|93
+embor|9a
+emer|93
+emerg|97
+emo|75
+emos|73
+emos |73
+empu|91
+empur|91
+ena?|95
+ena? |95
+end|6f
+enda?|73
+ende,|93
+endei|8c
+ender|70
+endid|76
+endo|76
+enen|8b
+eneno|8b
+enf|71
+enfi|73
+enfim|71
 enga.|8f
-engan|75
-enh|88
-enha|90
-enin|88
-enino|8a
-eno|78
-enos|72
-enos |72
+enh|8c
+enha|8c
+eni|95
+enin|99
+enina|8c
+enino|93
+eno|74
+eno,|8c
+eno, |8c
+enos|6c
+enos |6d
 enq|94
 enqu|94
 enqua|94
-enr|76
-ens|8f
-ensam|95
-ensao|76
-enso|95
+ens|92
+ensag|8b
+ensam|9a
+ensao|70
+enso|96
 enso |94
-ensos|8a
-enta.|8b
-entao|77
-ente.|78
-entea|9e
+enta|74
+enta.|8a
+entao|76
+ente|8a
+ente.|74
+entea|99
 entei|92
-enter|8e
-entes|77
-entim|89
-entoi|76
-entos|8b
-entro|8a
-env|75
-envi|72
-envia|73
-enx|72
-enxa|76
-eo |77
-eoc|88
-eocu|88
-eocup|88
-epa|6f
-epar|6f
-epara|72
-epe|95
-epent|8c
-epet|94
-epr|a1
-epre|96
-epres|96
-equi|78
-er |97
-er,|87
-er, |87
-erad|73
-erado|74
-erc|76
-erce|78
-ercea|78
-erda|78
-erde|74
-erde |75
-erde,|8c
+enter|8b
+entes|75
+entim|8a
+entir|74
+ento|8c
+entos|90
+entou|98
+entro|8e
+env|6d
+envi|6b
+envia|70
+enx|70
+enxa|75
+eo |74
+epa|6b
+epar|6b
+epara|6e
+epe|99
+epent|8a
+epet|9b
+epr|98
+epre|90
+epres|90
+eque|8e
+eques|8f
+equi|76
+er |a0
+er,|94
+er, |94
+era |8b
+erad|70
+erado|6e
+erca|75
+ercea|75
+erd|74
+erde|6d
+erde |74
 erder|76
-erdid|78
-erdo|93
-ere|75
-erem |89
-eren|75
-erenc|77
-erf|76
-erg|8e
-erge|8d
-ergen|8d
-ergu|89
-ergun|89
-eria|89
-eria |92
-erias|75
-erid|76
-erida|76
-erig|8b
-erigo|8b
-erm|75
-erme|77
-ermel|78
+erdi |8a
+erdid|75
+erdo|8f
+erec|8a
+erem |91
+eres|75
+erf|71
+erfu|74
+erfum|74
+erg|90
+erge|8e
+ergen|8e
+ergu|8b
+ergun|8b
+eria |8e
+erias|73
+erid|73
+erida|73
+erig|8a
+erigo|8a
+erio|8b
+erio.|8f
+erm|73
 ern|93
-erna|90
-ernad|88
-erno|89
-erno |88
-erno?|8a
-ero,|9d
-ero, |9d
-err|8c
-erra |8a
-erro|8a
-erro |77
-erro.|8f
+erna|92
+ernad|8a
+erno|8b
+ero,|9c
+ero, |9c
+erro|8b
 erse|8e
 erseg|8e
-ert|71
-erta|72
-ertad|76
-ertar|73
-erto,|74
-ertou|91
-erv|71
-erva|74
-erva |76
-erve|72
-erve |76
-ervir|78
-ervo|8c
-ervos|8c
-es |72
-es.|70
-es. |70
-es? |8a
-esa |76
-esap|93
-esapa|93
-esc|a4
-esca|91
-escal|88
-escan|90
-esce|88
-escer|8e
+ert|6e
+erta |8d
+ertad|70
+ertar|75
+erto,|71
+erto?|8b
+ertou|8b
+erv|6d
+erva|6f
+erva |75
+ervem|8b
+ervir|75
+es-|8b
+es-d|8b
+es-do|8b
+es.|6e
+es. |6d
+es?|90
+es? |93
+esa |75
+esap|97
+esapa|97
+esc|a1
+esca|8f
+escan|8e
+escer|8f
 esco|92
-escoc|a2
-escon|8f
+escoc|a4
+escon|8a
 escr|94
-escre|92
-escri|88
-escu|88
-escur|89
-ese|6f
-esenh|8a
-eser|77
-eserv|77
-eses|76
-esesp|76
-esi|73
-esis|78
-esist|78
-esl|8c
-esli|8c
-eslig|8c
-esmo,|8c
-esmo?|77
-eso |89
+escre|8c
+escri|8d
+ese|76
+esen|75
+esent|73
+esi|70
+esl|8e
+esli|8f
+eslig|8f
 esp|8b
-espa|95
-espan|9d
-espec|76
-esped|a7
-espos|74
-espr|8b
-espre|8b
-essa|88
-essa |71
-essao|9a
-esse|6d
-esse |6c
-essen|88
-essiv|88
-essoe|88
-esta|77
-esta |73
-esta,|70
-estaf|76
-estam|8a
-estao|8e
-estar|94
-estav|76
-este|8c
-este |8a
-estei|98
-estim|77
-estou|78
-estra|89
-estre|76
-esv|8c
-esvi|8c
-esvio|8d
-et,|75
-et, |75
-et?|8f
-et? |8f
-eta|70
+espa|9d
+espan|aa
+espec|72
+esped|ac
+esper|74
+espos|70
+essa |70
+essao|98
+essar|9e
+esse|70
+esse |71
+essen|8a
+esso|8d
+esta,|6f
+estao|8c
+estar|98
+estav|75
+estei|92
+ester|75
+estes|8c
+estim|75
+estra|96
+estre|75
+esv|8d
+esvi|8d
+esvio|8e
+et?|90
+et? |90
+eta|6d
 eta |70
-eti|71
-eto|74
-eto |74
-eto,|89
-eto, |89
-etr|77
-ets|78
-eu |8a
-eu-|8d
-eu-m|90
-eu-me|90
-eun|78
-eus|99
-eus |9b
-evad|8e
-evap|91
-evapo|91
-evar|6d
-evar |70
-eve|88
-evem|76
-evem |77
-ever|94
-ever |9d
-evi|8f
-evia |92
-evo|6f
-evo |72
-evol|78
-evolv|78
-ex |9e
-exe|8a
-exi|90
-exis|94
-exist|94
-exp|6b
-expl|71
+eti|6b
+eto|73
+eto |71
+etr|74
+ets|74
+eu |8c
+eu-|93
+eu-m|96
+eu-me|96
+eus|9d
+eus |a1
+evap|92
+evapo|92
+evar|6e
+evar |74
+evem|75
+ever|8c
+ever |97
+evi|90
+evi |8c
+evia |95
+evo|70
+evou-|74
+ex |a2
+exe|92
+exer |8d
+exi|92
+exis|97
+exist|97
+exp|6c
+expl|70
 expli|70
-expu|79
-expul|79
-exta |77
-exta,|8e
-exti|8d
-extin|8d
-exu|76
-exua|76
-exual|76
+exta |73
+exti|90
+extin|90
+exu|74
+exua|74
+exual|74
 ez |91
-ez.|88
-ez. |88
-eze|89
-ezes|89
-ezes |8e
-f, |8a
-fa |74
-faci|76
-facil|76
-faco |89
-faco?|76
-facu|8a
-facul|8a
-fad|77
-fada|77
-faix|89
-faixa|89
-fala|9a
-falar|93
-fale|72
-falec|78
-falem|75
-far |88
-fard|78
-farda|78
-fart|93
-farta|95
-fat|75
-fato|77
-fato |78
-faz |78
-faze|88
-fazer|89
-fe |72
-fe?|8c
-fe? |8c
-fec|88
-fech|88
-fecho|89
-feia|8b
-feia |8b
-feiti|9b
-feliz|8e
-fere|75
-feren|75
-ferid|78
-fern|97
-ferro|89
-fess|8d
-fesso|8d
-fest|72
-festa|74
-fet|75
-feta|76
-feta |77
-fia|72
-fiad|77
-fiam|77
-fic|8b
-ficar|88
-ficav|88
-ficil|8a
-fico|8a
-fico |8f
-fico,|78
-fig|77
+ezes |8d
+ezes,|76
+f, |94
+fa |6f
+faci|70
+facil|70
+faco?|72
+fala|97
+falar|92
+fale|6c
+falec|72
+falem|71
+faque|8b
+fart|8f
+farta|91
+faz?|93
+faz? |93
+fe |69
+feia|8d
+feia |8c
+feiti|9f
+fel|8a
+feli|8a
+feliz|90
+ferid|75
+fern|8f
+fess|93
+fesso|93
+fest|70
+festa|72
+ff |8f
+fia|6d
+fiad|75
+fiam|75
+fic|8f
+fica|8c
+fica?|98
+ficar|8d
+ficav|8f
+ficil|8c
+fico |95
+fig|76
 figu|76
 figue|76
-fil|8d
-filh|96
-filho|9a
-fili|77
-fim|8c
+filh|95
+filho|98
+fili|72
 fim |8e
-fina|78
-fing|90
-fir|6e
-firm|74
-firo|74
-firo |74
-fiz|88
-fize|89
-fizer|8a
-fog|72
-foga|75
-fogao|75
-fon|88
-fone|88
-fones|8b
-fora |91
-fora,|77
-forc|8a
-forco|8b
-fra|78
-fre |72
-fret|90
-frete|90
+fina|72
+fing|8e
+fir|71
+firm|73
+fiz|8b
+fize|8d
+fizer|8e
+fog|75
+fogao|76
+fon|8d
+fone|8d
+fone?|90
+fones|95
+fora|92
+fora |99
+foram|8e
+forc|94
+forca|8e
+forco|8a
+form|76
+fot|8d
+foto|8d
+foto |8e
+fra|76
+fre |6d
+fret|8a
+frete|8a
 frig|73
 frigo|73
-fuba |74
-fug|a0
-fugi|a1
-fugi |96
-fugir|9f
+fug|a7
+fugi|a8
+fugi |a2
+fugir|9c
 fugiu|76
-fum|6b
-fuma|6f
-fumar|73
-fume |74
-fume,|8b
-g? |90
-ga |8f
-ga,|75
-ga, |75
-ga?|8b
-ga? |8b
-gado,|73
-gal|75
-gala|78
-gam|76
-gan|6c
-gano|78
-gano,|77
-gao|75
-gao |78
-gar.|78
-gar. |78
-gar?|93
-gar? |93
-garr|79
-garra|78
-gas|89
-gas |91
-gasta|76
-gaste|8c
-gay|76
-ge |78
-gel|71
-gel,|78
-gel, |78
+fum|65
+fuma|6d
+fumar|71
+fume|74
+fume |70
+fv,|91
+fv, |91
+g? |8d
+ga |93
+ga,|70
+ga, |70
+ga-|8c
+ga?|8d
+ga? |8d
+gado,|6f
+gado.|8a
+gal|70
+gala|75
+gam |8c
+gan|6b
+gano|75
+gano,|74
+gao|76
+gao |73
+gar.|74
+gar. |74
+gar?|92
+gar? |92
+garem|74
+gas|8a
+gas |8a
+gasto|76
+gay|74
+gel|74
 gela|75
-gelad|77
-gele|78
-gelei|78
-gem,|8c
-gem, |8c
-genc|89
-genci|89
-ger|76
-gi |95
-gid|78
-gila|89
-gilan|89
-gin|73
-gina|74
-ginas|78
-gir|99
-gir |a6
+gelo|8e
+gelo?|97
+genc|8b
+genci|8b
+ger|70
+gera|75
+gerad|75
+gi |a1
+gin|6f
+gina|71
+ginas|76
+gir|95
+gir |9f
 giu|76
 giu |76
-go |89
-goa|8a
+go |8e
 goar|8a
-gol|88
-golf|8a
-golfe|8b
-goo|8b
-gor|73
-gori|73
-gorif|73
-gos|62
-gos |76
-gos,|72
-gos, |72
-gost|6e
-gosta|74
-goste|77
-gou|6f
-gou |75
-gov|75
-gove|75
-gover|75
-gra |6a
+goc|8a
+goci|8a
+goo|8c
+gor|76
+gori|74
+gorif|74
+gos|68
+gos,|6c
+gos, |6c
+gou|6d
+gou |74
+gov|74
+gove|74
+gover|74
+gra |63
 gra?|95
 gra? |95
-gram|78
-gran|77
-grand|77
-grav|87
-gre|8a
-gred|97
-gredi|95
-gredo|88
-gres|8e
-gress|90
-gri|a5
-grid|98
-gride|98
-grit|9f
+gram|75
+grav|8f
+gre|97
+greci|8f
+gred|a5
+gredi|a5
+gres|92
+gress|93
+gri|a9
+grid|96
+gride|96
+grit|a2
 grita|9f
-gru|8a
-grup|8a
-grupo|8a
-gua|73
-guar|78
-guard|78
-gue|91
-gue.|8d
-gue. |8d
-gueir|8a
-guem|8f
+gua|6f
+guai|8b
+guais|8b
+gual|6f
+gual |74
+guar|74
+guard|74
+gue|8c
+gue |74
+gue.|8b
+gue. |8b
+guem|92
 guem |8c
-guem,|8b
-guen|8c
-guent|8c
-gui|95
-guid|8c
-guida|8c
-guir|98
-guira|94
-gum|73
-guma|76
-guma |76
+guem,|93
+gui|92
+guid|8e
+guida|8e
+guir|95
+guir-|90
+guira|96
+gum|6d
+guma|72
+guma |72
 gund|70
-gunda|75
-gundo|78
-gunt|89
-gunte|8c
-gura |8f
-ha,|71
-ha, |71
-ha?|74
-ha? |74
-hada |8b
-ham |77
-hamar|8a
-hao|75
-hao |76
-hapa|88
-hapa |75
+gundo|74
+gunt|8b
+gunte|91
+gura |90
+guro |8b
+ha,|6c
+ha, |6c
+ha?|72
+ha? |72
+hada|92
+hada |90
+hadas|8a
+hado.|75
+hamem|8d
+hapa |70
 hapad|8a
-hapas|8e
-har|87
-har |8f
-hav|89
-have |8b
-heco|8a
-heco,|88
-hega |95
-hegar|75
-hego |92
-hegou|75
-hei |74
-heia|88
-heia |89
+hapas|92
+har|92
+har |98
+hav|8f
+have|8d
+hega |92
+hegam|8e
+hegar|71
+hego |9f
+hegou|72
+hegu|75
+hegue|75
+hei |70
+heia |8b
 heio|a2
-heir|75
-heira|76
-hes|77
-hes |77
-hete |88
+heira|74
+her,|8b
+her, |8b
+hes|6f
+hes |6f
 hip|8e
-hoe|89
-hoes|89
-hoes |89
+ho,|75
+ho, |75
+ho?|99
+ho? |99
 hoj|8c
 hoje|8c
-hoje |90
-hom|91
-home|91
-homem|8d
-homen|8a
-hor |89
-horar|90
-horo|73
-horou|74
+hoje |95
+hoje,|73
+hom|96
+home|96
+homem|8c
+homen|92
+hora|8d
+horar|8c
+horo|72
+horou|75
 hos|8e
-hos |8e
-huma |89
-i, |6b
-i. |88
-i? |6f
-ia |88
-ia!|89
-ia,|76
-ia, |76
-ia.|70
-ia. |70
-ia?|9c
-ia? |9c
-iad|6f
-iado|72
-iado |76
-iajo |76
-ial|74
-iam|78
-iao|76
-iar,|88
-iar, |88
-iat|8f
+huma |8b
+i, |6f
+i-m|74
+i-me|74
+i-me |74
+ia.|6d
+ia. |6d
+ia?|9b
+ia? |9b
+iad|68
+iada|73
+iada |73
+iado|6f
+iado |74
+iajo |74
+ial|71
+iam|76
+iao|75
+iat|92
+iba|8c
+iban|8b
+iban,|92
 ica|70
-ica |77
-icad|89
-icado|8a
-icao|75
-icao |78
-icar|75
-icar |72
-icav|88
-icava|88
-ice|8d
-icei|9b
-iceir|9b
-iciad|78
-icid|90
-icil,|8a
-ico|76
-ico |77
-icr|76
-icro|76
-ida|90
-ida |a1
-idad|73
-idade|73
-idar|89
-idar |89
-idat|77
-idato|77
-ide|8f
-ide |8e
-idei|91
-ideia|93
-idep|8b
-idepr|8b
-idi|8e
+ica |6f
+ica?|92
+ica? |92
+icao|6e
+icao |71
+icat|8c
+icav|8f
+icava|8f
+ice|91
+icei|9f
+iceir|9f
+ich|74
+icia,|8c
+icid|95
+icidi|8e
+icil,|8c
+icio|75
+ico|72
+icr|75
+icro|75
+ida|93
+ida |ad
+ida?|76
+ida? |76
+idad|6d
+idade|6e
+idar|90
+idar |8e
+ide|91
+ide |93
+idei|8e
+ideia|8f
+idem|8c
+idem |8d
+idep|8a
+idepr|8a
+idi|90
 idi |8d
-idio|8e
-idio |8e
-ido?|75
-ido? |75
-idos|8a
-idos,|73
-idoso|9c
-ier |78
-iet|79
-ifi|74
-ific|74
-ifico|73
-iga |94
-igada|75
+idio|8b
+idio |8b
+ido.|91
+ido. |91
+ido?|6e
+ido? |6e
+idos,|71
+idoso|9b
+ifi|72
+ific|72
+ifica|75
+ifico|74
+iga|93
+iga |a6
+igada|70
 igar |8f
 igar?|74
-igara|88
-ige|78
-igila|89
-igo|91
-igo |9f
-igo,|8e
-igo, |8e
-igor|73
-igori|73
-igos|78
-igu|72
-igua|78
-igue|77
-iguei|76
+igara|8b
+ige|75
+igo|9a
+igo |a6
+igo,|94
+igo, |94
+igor|74
+igori|74
+igu|6f
+iguai|8b
+igual|6f
+igue|72
+iguei|70
 ija|93
-ijam|98
-ijama|98
-il |75
-ila|76
-ila |78
-ilanc|89
-ilh|8e
-ilhag|88
-ilhas|78
-ilho|97
-ilho |88
+ija |76
+ijam|9f
+ijama|9f
+ila|6f
+ila |71
+ilh|8d
+ilhas|76
+ilho|94
 ilhos|9c
-ili|74
-ilia,|78
-ilip|78
-ilo|78
-im |9d
-im,|78
-im, |78
-im.|88
-im. |88
-ima|a1
-ima |98
-ima,|8a
-ima, |8a
-ima?|73
-ima? |73
-imam|90
-imame|94
-imar|94
-imar |9c
-imb|77
-imen|8d
-iment|8d
-imido|73
-imos |89
-imp|6e
-impa|73
-impa |75
-ina|64
-ina |75
-ina?|76
-ina? |76
-inalm|8a
-inar|78
-inas|6b
-inas |74
-inasi|78
-incad|89
-incar|79
+ili|6d
+ilia,|72
+ilip|74
+ilo|74
+im |a8
+im,|70
+im, |70
+im.|98
+im. |98
+ima|a5
+ima |9b
+ima,|8b
+ima, |8b
+ima?|75
+ima? |75
+imal|8f
+imam|8b
+imame|8e
+imar|98
+imar |9f
+imb|75
+imen|8c
+iment|8c
+imi|75
+imid|76
+imido|6f
+imo,|91
+imo, |91
+imou-|8b
+imp|75
+impa|71
+impa |71
+ina|63
+inas|69
+inas |71
+inco|8f
+inco |8b
+incos|90
 ind|75
-inde|78
-inf|91
-infe|99
-inga|75
-inga |76
-ingi|8c
-ingo|78
-ingo,|78
-ingos|75
+inda?|8a
+inde|75
+inf|8a
+infe|91
+inga|6f
+inga |72
+ingo|74
+ingos|6f
 ingu|8d
 ingue|8e
-inha |89
-inha,|74
+inha |8c
+inha,|70
 inhar|76
-inhas|88
-inhe|78
-inhei|78
-inho.|8f
-ini|71
-inio|78
-inio |78
-inis|77
-ino|74
-inq|79
-inqu|79
-inque|79
-inta |74
-inta,|89
-intal|90
-into|8f
-into,|8d
-intor|8c
-inua|94
-inuar|9b
-inut|76
-inuto|76
-io,|75
-io, |75
-io.|76
-io. |76
-iol|8d
-iola|8e
-iolad|94
-iole|90
-iolen|91
-ion|72
-iona|75
-ionad|77
+inho|74
+inho.|8e
+ini|73
+inis|74
+inos|8c
+inos |8e
+inou|8c
+inou |8c
+int|8f
+inta|8d
+inta?|90
+intal|91
+into|96
+into |8b
+into,|8e
+intor|8f
+inu|8b
+inua|99
+inuar|9a
+io,|73
+io, |73
+io-|8b
+iol|95
+iola|94
+iolad|96
+iole|8c
+iolen|8d
+ion|6e
+iona|73
+ionad|74
+ior|8f
 iora|8c
-ios|8d
-ios |90
-ios,|91
-ios, |91
-iota |78
-iou|87
-iou |8d
-ipa|74
-ipa |77
-iqui|89
-ir |b8
-ir,|89
-ir, |89
-ir.|78
-ir. |78
-ira |76
-irada|87
-iram|99
-iram |99
-irar |6d
-irara|9d
+ios|97
+ios |97
+ios,|94
+ios, |94
+iou |8e
+ipa|71
+ipa |74
+ique |91
+iqui|8c
+ir |b9
+ir,|93
+ir, |93
+ir-|95
+ir-m|90
+ir-me|90
+ir.|92
+ir?|75
+ir? |75
+ira|75
+ira |70
+iram|97
+iram |97
+irar |6c
+irara|a0
 ired|76
 iredo|76
-irei |89
-iren|8c
-irene|8c
-irma |88
-irma?|88
-iro|76
-iro,|75
-iro, |75
-irou|8b
-irou |8f
-is.|78
-is. |78
-isa |71
-isan|78
-isant|78
-isar|90
-isar |90
-isas|8d
-isas |89
-isas,|93
-isas.|78
-isc|76
-isem|70
-isem |70
-ises|9d
-isi|76
-isit|78
-ism|78
-ismo|78
-iss|88
-isse|95
-isse |96
-isso|78
-isso,|8e
-isso?|74
-ista|75
-iste|75
-iste?|78
-isti|95
-istir|99
-isto |9c
-istol|77
-ita |6f
-itam |8a
-itar|8e
-itar |8f
-itas|98
-itas |9e
-ite |8e
-ites |73
-ites,|89
-iti|96
-itic|94
-itice|9b
-itio|93
-ito,|89
-ito, |89
-itor |78
-itro?|88
-iu |76
-iu.|8f
-iu. |8f
-iu?|75
-iu? |75
-iudo |88
+irma |8c
+iro,|6c
+iro, |6c
+iros |8a
+irou|95
+irou |94
+isa |74
+isar|95
+isar |98
+isas|8b
+isas,|94
+isas.|76
+isav|73
+isava|73
+isc|73
+isem|72
+isem |72
+ises|9f
+isi|70
+isit|73
+isita|76
+ism|75
+ismo|75
+isou|91
+isse|91
+isse |93
+isso,|98
+isso?|72
+ista|6f
+iste|6e
+isti|97
+istir|9c
+isto |98
+istol|75
+istra|8b
+ita |70
+itam |90
+itam?|75
+itar |8c
+itas|99
+itas |9f
+itav|90
+itava|91
+iti|93
+itic|97
+itice|9f
+itio|8f
+ito.|9d
+ito. |9d
+itos?|8d
+iu.|97
+iu. |97
+iu?|74
+iu? |74
 iva |8a
-iva,|75
-iva, |75
-iva.|8b
-iva. |8b
-ive|91
-ive |76
-iver|99
-iver |a0
+iva,|72
+iva, |72
+ive|90
+ivel|76
+iver|92
+iver |9b
 iver,|93
-ivi|8e
-ivia|8a
-ivo|8e
-ivo |8f
-ivos |88
+ives|8e
+ivess|8e
+ivo |8a
 ivro |73
-ivros|8b
-ixa |71
-ixa.|88
-ixa. |88
-ixam|8d
-ixam |8d
-ixao|77
-ixao |77
-ixar|9c
-ixar |95
-ixara|89
-ixei|8d
-ixei |8e
-ixem|72
-ixem |72
-ixo |89
-ixou|73
-ixou |74
-ize|9e
-izem|91
-izem |91
-izer|8f
-izer |8d
-izera|8a
-izes|8b
-izes |8b
-izi|87
-izin|88
-izinh|88
-jam|94
-jam |89
-jama|98
-jama |8b
-jamas|94
-jan|8a
-jane|93
-janel|97
-jant|78
-je |8e
-jecta|78
-ji,|76
-ji, |76
-jo |8c
-jog|70
-jogo|74
-jogo |74
-juda|91
-juda |88
-juda,|90
-jude|73
-jude |72
-jul|72
-julg|72
-julga|72
+ivros|8a
+ixa |6b
+ixa,|76
+ixa, |76
+ixa-|8d
+ixa.|8f
+ixa. |8f
+ixam|8b
+ixam |8b
+ixao |70
+ixar|9e
+ixar |90
+ixara|96
+ixei|90
+ixei |91
+ixem|6d
+ixem |6d
+ixo |8c
+ixo?|8e
+ixo? |8e
+ixou|71
+ixou |71
+ize|a1
+izem|90
+izem |90
+izer|94
+izer |91
+izera|8f
+izes|8d
+izes |8d
+izi|8b
+izin|8b
+izinh|8b
+jam|a0
+jam |8f
+jama|9f
+jama |93
+jamas|92
+jane|90
+janel|96
+je |91
+je,|72
+je, |72
+jo |8e
+jog|6c
+joga|76
+jogo|71
+jogo |71
+juda|8f
+juda |8a
+juda,|8d
+jude |70
+judem|8e
+jul|6b
+julg|6b
+julga|6b
 jurou|93
-kan|8a
-kero|8a
-kero |8a
-kg |77
-kg?|8d
-kg? |8d
-kim|75
-kk |69
-kkk|63
-kkk |69
-kkkk|72
-kkkk |74
-ko |93
-kota,|8f
+kero|8e
+kero |8e
+kg |76
+kg?|8b
+kg? |8b
+kim|70
+kk |63
+kk,|73
+kk, |73
+kkk|54
+kkk |63
+kkk,|73
+kkk, |73
+kkkk|69
+kkkk |73
+kkkk,|73
+ko |8f
+kota,|97
 kum|76
 kumb|76
-kumbi|78
-l, |73
-l? |77
-la,|88
-la, |88
-la?|91
-la? |91
-lacoe|88
-lada |8f
+l, |71
+la,|8b
+la, |8b
+la?|8f
+la? |90
+lada |92
 lada?|74
-lado |88
-ladr|78
-lam |8a
-lanca|78
-lanci|89
-lant|89
-lante|8d
-lar,|90
-lar, |90
-lar.|97
-lar. |97
-lari|77
-las|6f
-las |77
-lavr|8c
-lavra|8c
-lca|6c
-lca |75
-lcas|75
-lcas |75
-lcha|78
-lchao|78
-lcho|88
-lchoe|89
-lcos|88
-lcos |8a
-ldade|88
-ldi|75
-le |a8
-le,|64
-le, |64
-lea|74
-lear|72
-lear |72
-lec|74
-lece|77
-leceu|77
-lef|8d
-lefo|8d
-lefon|8d
-lega|8a
-lega |8e
-leir|76
-leira|76
-lema|88
-lema |8c
-lent|94
+lado |8d
+ladr|76
+lam|72
+lant|8d
+lante|92
+lar,|9c
+lar, |9c
+lar.|91
+lar. |91
+lari|75
+las|6b
+las |75
+lata |76
+late?|8e
+lca|6a
+lca |72
+lcha|74
+lchao|74
+lcos |8b
+ldi|76
+le |af
+le,|5e
+le, |5e
+le?|75
+le? |75
+lea|75
+lear|75
+lear |75
+lec|6e
+lece|71
+leceu|71
+lef|92
+lefo|92
+lefon|92
+leir|73
+leira|74
+lema |8d
+lent|92
 lenta|90
-lento|8c
-leo|79
-leo |77
-ler|90
-les|74
-les |75
-let|72
-lete|77
-lete |77
-levad|8e
-levar|6d
-leve|93
-leve |9f
-levem|77
-levo|75
-levo |73
-lfe|8b
-lga|72
-lgad|73
-lgado|72
-lgo|74
-lgo |74
-lgue|97
-lguem|97
-lgum|75
-lguma|76
-lha|78
-lha,|75
-lha, |75
-lhad|8b
-lhado|8d
-lhar|8a
-lhar |8a
-lhar,|89
-lhas|74
-lhas |74
-lhe |91
-lhes|77
-lhes |77
-lho|9c
-lho |8e
-lho?|8d
-lho? |8d
-lhor|8b
-lhor |88
-lhos|9c
+leo|73
+leo |74
+let|70
+leva|73
+levar|6e
+leve|94
+leve |a2
+lga|6a
+lgad|6f
+lgado|6e
+lgo|71
+lgo |72
+lgue|9f
+lguem|9f
+lgum|6e
+lguma|72
+lha,|6e
+lha, |6e
+lhad|90
+lhado|8f
+lhar|96
+lhar |96
+lhas|71
+lhas |71
+lhe|8a
+lhe |96
+lher,|8b
+lhes|6f
+lhes |6f
+lhi|8c
+lho|9a
+lho |8d
+lho. |75
+lho?|94
+lho? |94
+lhos|9d
 lhos |9b
-lia|76
-lia,|78
-lia, |78
-lian|78
-lianc|78
-lic|78
-lica|71
-lica |78
-licad|95
+lia|71
+lia,|72
+lia, |72
+lian|75
+lianc|75
+lica|70
+licad|96
 licar|64
-lid|77
-lida|78
-lidad|78
-liga|89
-liga |89
-ligo|78
-lim|74
-lima|74
-limp|76
-lin|76
-lip|78
-lis|74
-lisan|78
-liv|8f
-livi|a1
-livia|90
-lixo|90
-lixo |90
-liz|8d
-lizac|8b
-lize|8f
-lma|73
-lme|88
-lme |90
-lme?|72
-lme? |72
-lmen|8a
-lment|8a
-lmo|77
-lmof|77
-lmofa|77
-lo,|74
-lo, |74
-loca|8b
-local|8c
-loco|76
-loco |75
+lid|75
+lida|75
+lidad|75
+lim|73
+lima|76
+limp|75
+lin|6c
+lip|75
+lis|6e
+liv|8d
+livi|a0
+livia|8e
+lixo|91
+lixo |91
+liz|8c
+lizac|8c
+lize|91
+lm |93
+lma|6c
+lmar|75
+lme |92
+lme?|70
+lme? |70
+lmo|75
+lo,|6b
+lo, |6b
+lo?|8d
+lo? |8d
+loca|8c
+local|8d
+loco|73
+loco |72
 loga|8c
-loga |8f
-loja?|87
-lor|77
-lou |77
-lpa |8a
+loga |90
+logo,|8c
+loi|74
+long|8c
+longe|8e
+lori|76
+lou |76
+lou-|8d
+lou-m|8d
+lqu|8b
+lque|8b
+lquer|8b
+lsa|76
+lsos|95
+lsos,|8c
 lta|94
-lta?|92
-lta? |92
-ltada|8e
+lta?|93
+lta? |93
+ltada|8f
 ltar|94
-ltar |8e
-ltar.|88
-lte |89
-ltim|8a
-ltima|8e
-lto?|8e
-lto? |8e
-ltou |89
-lud|75
-ludi|77
-lus|76
-lusa|76
-lusas|75
-lut|8f
-luta|96
-luz|75
-lvez|88
-lvez |88
-m. |8b
-m? |6d
-ma |8d
-ma?|77
-ma? |77
-mac|72
-mach|77
-macha|78
-mada?|8d
+ltar |8d
+ltar.|8c
+ltim|91
+ltima|8c
+lto?|8d
+lto? |8d
+ltou |8d
+ltu|92
+ltur|92
+ltura|92
+lud|6f
+ludi|73
+lut|8c
+luta|94
+luz|6e
+luz |73
+lvem|72
+lveu|75
+lveu |75
+m, |6e
+m-m|8b
+m-me|8b
+m-me |8b
+m. |99
+m..|90
+m...|90
+m... |90
+m? |6f
+ma |91
+ma.|74
+ma. |74
+ma?|74
+ma? |74
+mac|6d
+mach|75
+macha|76
+mada?|93
 madas|75
-madr|94
+madr|90
 madra|95
-madru|8c
+madru|8b
 mae|96
-mae |8f
-mae,|8e
-mae, |8e
-mag|89
-mago|97
-magoa|8a
-magr|78
-mais|88
-mais |8c
-mais.|77
-mak|77
-mal,|75
-mal, |75
-mala|8c
-malas|88
-mame|90
-mamen|90
-mana|8a
-manas|8c
-mand|78
-mane|92
-mang|96
-manga|97
-manh|78
-manho|70
-mano|76
-mant|77
-mante|77
-mao |8e
-mao,|78
-mao, |78
-mao?|75
-mao? |75
-mar,|75
-mar, |75
-mara |90
-marc|90
-marca|9a
-marid|8b
-mario|75
-mas |8d
-mas,|78
-mas, |78
-masc|78
-mata |75
-mata-|74
-matar|95
-mau|88
-mav|89
-mava|8a
-mava |8b
-maz|88
-maze|88
-mazem|88
-mba|6e
-mba |75
-mbal|74
-mbale|72
-mbar |8a
-mbem|87
-mbem.|8e
-mbi|76
-mbor|92
-mbora|93
-mbra |76
-mbran|8f
-mbro |8a
-mbu|77
-me |9c
-me.|74
-me. |74
-me?|77
-me? |77
-mea|a5
-meac|ae
-meaca|a9
-meaco|8d
-meca|78
+mae |90
+mag|8d
+mago|96
+mais|8a
+mais |8e
+mala|91
+mala |8c
+mam|8d
+mama|8c
+mama |90
+mame|8b
+mamen|8b
+manas|8b
+manda|75
+mane|94
+manei|9c
+mang|97
+manga|99
+mano|73
+mant|75
+mante|75
+mao |91
+mao?|71
+mao? |71
+mar,|6d
+mar, |6d
+marc|8d
+marca|96
+mare|76
+marid|93
+mario|72
+mas|8a
+mas |96
+masc|75
+mata|8e
+mata-|6e
+matar|9a
+mau |8d
+mba|66
+mba |70
+mbal|75
+mbale|75
+mbem.|8c
+mbo,|73
+mbo, |73
+mbor|98
+mbora|9a
+mbran|91
+mbro|8a
+mbro |8e
+mbu|75
+me |a3
+me?|74
+me? |74
+mea|ab
+meac|b4
+meaca|af
+meaco|8e
+mece|75
+mecei|75
+meco |96
+mecou|75
 medi|6c
-medic|77
-medid|74
-medio|76
-medo|a1
-medo |a0
-mei|77
-meira|70
-meiro|88
-mem|8b
-mem |93
-mem,|77
-mem, |77
-mende|8c
+medid|71
+medo|9f
+medo |9e
+meira|6f
+mem|8e
+mem |92
+mem,|76
+mem, |76
+mem?|8a
+mem? |8a
+mende|8b
 mendo|76
-meni|88
-menin|88
-meno|73
-menos|72
-mens|8b
-mens |8b
-mente|90
-mer |78
-merce|78
-merg|95
-merge|95
-mero |76
-mero,|a5
-mes|71
-mesa|77
-mesa |78
-mest|76
-mestr|77
-met|78
-meu|8d
-meu,|92
-meu, |92
-meus|92
-meus |93
-mex|8a
-mexe|8c
-mi |88
-mic|72
-micr|76
-micro|76
-mida|8e
-mida |8c
-mido|73
-mido |78
-midos|78
-mig|9c
-miga|95
-miga |99
-migo|90
-migo |9c
+meni|9b
+menin|9b
+meno|6e
+menos|6d
+mens|95
+mens |94
+mensa|8b
+merce|75
+merg|97
+merge|97
+mero |75
+mero,|a4
+mes|70
+mesa|72
+mesa |73
+mest|75
+met|70
+meu,|98
+meu, |98
+meus|8e
+meus |90
+mex|94
+mexe|95
+mexer|8b
+mic|6e
+micr|75
+micro|75
+mida |8b
+mido|6f
+midos|75
+mig|a7
+miga|90
+miga |97
+migo|a0
+migo |a5
 mil|74
-mila|76
-mila |76
-mim|a7
-mim |af
-min|89
-mina|78
+mila|75
+mila |75
+mim|b3
+mim |b9
+mim.|95
+mim. |95
 mine|8a
+ming|76
+mingo|76
 minh|94
-minha|92
-minho|8b
+minha|93
 mini|72
-minio|78
-minis|77
-minu|76
-minut|76
-mir|8b
-mir |97
-mis|74
-misa|75
-misa |76
-mita|78
-mm |8f
-mo,|88
-mo, |88
-mo?|73
-mo? |73
-moc|76
-moca|77
-mocao|77
-mod|78
-mof|76
-mofa|77
-mofad|77
-moi|76
-moid|76
-mol|75
-monte|89
-mor|8f
-morr|9e
-morre|a6
-morta|8b
-mos|76
-most|75
-mostr|75
-moti|89
-motiv|89
-mou |73
-movel|88
-mpa|75
-mpl|77
-mpo |78
-mpos|89
-mpr|78
-mpra |71
-mpram|78
-mprar|8b
-mpre |95
-mpreg|92
-mprei|77
-mpres|69
-mprid|90
-mprim|73
-mpu|92
-msg|92
-msg |92
+minis|74
+mir|8d
+mir |99
+mis|73
+misa|72
+misa |70
+miu |76
+mm |8c
+mo,|94
+mo, |94
+mo?|76
+mo? |76
+mod|73
+moi|72
+moid|71
+moido|74
+mol|72
+mon|74
+monta|75
+mor|97
+morr|a4
+morre|ad
+mort|8b
+mos|6f
+moto|75
+mou|76
+mou |6d
+mou-|8b
+mou-m|8b
+mpa|74
+mpl|74
+mpra |74
+mprar|8e
+mpre |9b
+mpreg|8e
+mprei|71
+mpres|66
+mprid|8d
+mprim|6e
+mpu|8f
+mpur|91
+mpurr|91
+msg|8f
+msg |8f
 mudan|8d
-muita|88
-muito|74
-mun|8b
-mund|98
-mundo|99
-na?|8b
-na? |8b
-nal|78
-nal |78
-nalm|8a
-nalme|8a
-namor|87
-nan|78
-nao|8c
-nao |8d
-nar|77
-nar |78
-nas|75
-nasi|78
-nasio|78
+mund|96
+mundo|97
+n, |8c
+na?|94
+na? |94
+nal|73
+nao|8e
+nao |8f
+naq|8b
+naqu|8b
+nar|76
+nas|6e
 nca|90
-nca,|75
-nca, |75
-nca-|91
-nca-m|91
-nca?|77
-nca? |77
-ncad|a7
-ncada|a2
-ncade|89
-ncado|89
-nchad|89
-nci|77
-nco|79
-ncou|90
-ncou |8d
-nda|76
-nda,|78
-nda, |78
-ndas |76
-ndas,|77
-nde|78
-nde,|89
-nde, |89
-nder |78
-nder,|8a
-ndes|88
-ndes?|93
+nca-|92
+nca-m|92
+ncad|ad
+ncada|a3
+ncado|95
+ncou|95
+ncou-|90
+nda|75
+ndam|74
+ndam |75
+ndas|75
+ndas |71
+ndas,|76
+ndas.|90
+nde,|99
+nde, |99
+nde-|8b
+nder |74
+nder?|8e
+ndes?|8b
 ndeu|73
-ndeu |73
-ndic|78
-ndid|8c
-ndido|8a
-ndo|88
+ndic|76
+ndid|8d
 ndo?|8c
 ndo? |8c
-ndon|8a
-ndong|8b
-ndro|88
-ndu|77
-nec|74
+ndou |8a
+ndro|8a
+ndu|75
+nec|73
 neca|73
-neca |78
-neg|91
-negr|94
-negra|98
-nei|8b
-neir|8d
-neira|91
-nel |77
-nela|8c
-nela?|98
-nem|92
-nem |95
-nen|8c
-neno|8d
-neno |8d
-nerv|8c
-nervo|8c
-nes |87
-net |76
-net,|75
-net, |75
-nfe|8c
-nfer|91
-nfim|79
-nfio |88
-nfir|75
-nfirm|75
+neca |75
+neg|93
+nego|8a
+negoc|8a
+negr|93
+negra|97
+neir|8c
+neira|92
+nel|8a
+nela|8f
+nela?|96
+nem|99
+nem |9c
+neno|8b
+neno |8b
+nes|94
+nes?|99
+nes? |99
+nest|8c
+nesta|93
+net |74
+net,|76
+net, |76
+nfe|8a
+nfer|90
+nfi|6e
+nfim|71
+nfim |75
+nfir|74
+nfirm|74
 nga.|8d
 nga. |8d
-ngan|75
-nge|72
-ngel|73
-ngel,|78
-ngela|78
-ngo|73
+nge,|8d
+nge, |8d
+ngel|70
+ngo|6f
 ngo,|74
 ngo, |74
-ngos|76
-ngos,|75
-ngu|8e
-ngue|95
-nguei|91
+ngos|6f
+ngos,|6e
+ngu|8d
+ngue|91
+nguei|8e
 nguem|8e
-nha|88
-nha |88
-nha,|77
-nha, |77
-nhas|91
-nhas |94
-nheco|8c
-nho.|8c
-nho. |8c
-nhos|78
-nhuma|88
-nic|78
+nhada|8c
+nhas|8e
+nhas |91
+nho.|8b
+nho. |8b
+nho?|8d
+nho? |8d
+nhos|74
+nhos |76
+nhuma|8a
+nia|75
 nil|74
-nim|88
-nima|88
-nin|8e
+nim|93
+nima|97
+nimal|8f
+nin|9b
+nina|8b
+nina |8c
 ning|8e
 ningu|8e
-nino|88
-nino |88
-nio|77
-nio |77
-nita|77
-nita |77
-nito |8d
-niv|76
-nive|76
-nja|75
-njar|77
-njar |77
-nje|76
-nk,|8a
-nk, |8a
-no,|71
-no, |71
-no.|8b
-no. |8c
-nod|9a
-nodo|9a
-nodoa|9a
-noi|8e
-noit|90
-noite|90
-nota |74
-notar|87
-note|78
-note |78
+nino|94
+ninos|92
+nio|72
+nio |72
+nito|8a
+niv|72
+nive|72
+nje|73
+nk |76
+nk,|8c
+nk, |8c
+no,|73
+no, |73
+no.|8d
+no. |8e
+no?|8e
+no? |8e
+nod|98
+nodo|98
+nodoa|98
+noi|8b
+noit|8e
+noite|8e
+nomes|72
+nos|8b
+nou |8a
 nqua|94
 nquan|94
-nque|77
-nsa|93
-nsad|8f
+nsa|94
+nsac|75
+nsaco|75
+nsad|97
 nsada|8f
-nsam|95
-nsame|95
-nsao|76
-nsao |77
-nsar|8a
-nse|76
-nseg|78
-nsegu|78
-nsel|77
-nselh|77
-nsf|76
-nsfe|76
-nsfer|76
-nso|8f
+nsado|8c
+nsag|8a
+nsage|8b
+nsam|9a
+nsame|9a
+nsao|70
+nsao |72
+nse|68
+nseg|69
+nsegu|69
+nsel|74
+nselh|74
+nsigo|8c
+nso|90
 nso |92
-nsos|8a
-nsos |8a
-nt |78
-nta |77
-ntade|8f
-ntal|8b
-ntal?|8a
-ntao|77
-ntao |79
-ntara|8b
-ntas,|8f
-nte|88
-nte?|77
-nte? |77
-ntea|9e
-ntead|9e
-ntei |8f
-ntem |89
-ntem,|73
-nter|98
-ntern|97
-nterr|91
-ntid|8c
-ntide|8a
-ntido|8c
-ntigo|88
-ntime|89
-ntin|89
-ntinu|90
-ntoi|76
-ntoin|76
-ntor?|89
-ntou|90
-ntou |93
-ntra |89
+nt |76
+nta?|8b
+nta? |8b
+ntade|94
+ntal|8c
+ntal,|8d
+ntal?|8c
+ntao|76
+ntar |8c
+ntara|8a
+ntas,|91
+nte|8e
+ntea|99
+ntead|99
+ntei |8e
+nteir|74
+ntem |91
+ntem,|6d
+nter|9a
+ntern|9a
+nterr|8d
+ntia,|90
+ntid|8d
+ntido|8f
+ntime|8a
+ntinu|94
+ntir|74
+ntir |74
+nto|8c
+ntor?|8c
+ntos |8d
+ntou|9d
+ntou |9c
+ntra |8c
 ntro|98
 ntrol|9b
-nua|92
-nuar|9a
-nuar |9b
-nul|73
-nula|73
-nula |76
-num|8b
-nut|76
-nuto|76
-nutos|77
-nvi|73
-nvia|73
-nviar|77
-nxa|76
-nza|78
-nza |78
-o!!|72
-o!! |70
-o, |6d
-oa |8a
-oal|78
-oas |88
-obl|89
-oble|89
-oblem|89
-obra|71
-obra |78
-obrar|78
-obrin|8a
-obro|89
-obrou|8e
-ocad|78
-ocado|78
-ocal|8a
-ocali|8d
-ocao|77
-ocao |78
-ocarr|89
-oce|71
-oces|73
-oces |73
-ock|72
-ock |71
-ocor|98
-ocorr|98
-ocur|73
-ocura|70
-oda|92
-oda |89
-odas|9b
-odas |93
-odas,|8e
-ode|70
-odes|70
-odes |70
+nua|97
+nuar|99
+nuar |9a
+nvi|6b
+nvia|70
+nvo|8d
+nvos|90
+nvosc|90
+nxa|75
+nzas |8a
+o!! |75
+o-c|8b
+o-ch|8b
+o-cha|8b
+o-m|91
+o-me|91
+o? |90
+oa |97
+obra|70
+obrou|8c
+ocal|8b
+ocali|8e
+oce|6a
+oces|6b
+oces |6c
+ock|70
+ock |6f
+oco|98
+oco,|a6
+oco, |a6
+ocor|9a
+ocorr|9a
+ocul|8b
+oculo|8c
+ocur|74
+ocura|6e
+oda|91
+odas|9d
+odas |92
+odas,|92
+ode|6b
+odem|73
+odem |73
+odes|6f
+odes |6f
 odo|96
-odo,|8a
-odo, |8a
-odoa|9a
-odoa |9c
-odos |89
-odu|77
-odut|77
-oduto|77
-oe |77
-oem|9a
+odoa|98
+odoa |99
+odos|8b
+odos |8f
+odu|75
+odut|75
+oduto|75
+oem|96
 ofa|72
-ofa |78
-ofad|77
-ofada|77
-ofes|8d
-ofess|8d
-ofre|70
-ofre |72
-oga|75
-ogao|75
-ogao |78
-ogo|72
-ogo |76
-ogr|6c
-ogra|6a
-ogra |67
-oid|6b
-oida|73
-oida |77
-oido|78
-oin|76
-oinh|76
-oinha|76
-ois,|88
-ois, |88
-oisas|8c
-oit|8e
-oite|90
-oite |94
-oiva,|75
-oja?|87
-oja? |87
+ofa |72
+ofe|8b
+ofes|93
+ofess|93
+ofre|6a
+ofre |6d
+oga|74
+ogao|76
+ogao |73
+ogo|74
+ogo |74
+ogo,|8b
+ogo, |8b
+ogr|6a
+ogra|64
+ogra |61
+oid|5f
+oida|6f
+oida |75
+oide|72
+oide |72
+oido|73
+oit|8b
+oite|8e
+oite |92
+oiva,|71
 oje|8c
-oje |90
-ok |78
-ol |77
-ola|78
-olad|89
-olada|8d
-olar |75
-olcha|78
-olcho|88
-oleg|8a
-olega|8a
-olen|90
-olent|8d
-oleo |77
-olet|78
-olf|89
-olfe|8b
-olh|8f
-olhe|77
-olher|76
-olho|a1
-olho |a3
-olici|88
-olo|75
-ologa|8f
-olou|72
-olou |72
-ols|78
-olt|97
-olta|9a
+oje |95
+oje,|73
+oje, |73
+olad|8b
+olada|8f
+olcha|74
+olen|8c
+olent|8a
+oleo|75
+oleo |74
+olh|9c
+olhar|8b
+olhi|8e
+olho|a2
+olho |99
+olici|8a
+ologa|90
+olou |6f
+olou-|8d
+olt|a0
+olta|9e
 olta?|8f
-oltar|9e
-olte |8a
-olv|79
-olve|76
-om?|93
-om? |93
-oma|6a
-oma |72
-omar|75
-omar |78
-ombr|92
-ombro|94
-omeca|78
-omem|8b
-omem |90
-omem,|77
-omens|8a
-omes|76
-ometi|78
-omig|99
-omigo|99
-omin|77
-omo|75
-omoc|76
-omoca|77
-ompan|8a
-ompr|77
-ompre|75
-ompu|87
-omput|87
-on |76
-ona|72
-ona |72
-ona,|89
-ona, |89
-onad|77
-onado|77
-ond|93
-onde|96
-onde |8e
-onder|8f
-ondi|92
-ondid|9e
-ones |88
+oltar|a0
+olte|8b
+oltou|8b
+olv|76
+olve|74
+olvem|72
+olveu|75
+om?|97
+om? |97
+oma|6c
+oma |75
+omar|76
+ombr|95
+ombro|96
+omece|75
+omem |8b
+omem,|76
+omem?|8d
+omens|93
+omes|70
+ometi|74
+omig|9f
+omigo|9f
+omin|72
+oming|76
+ompan|8b
+ompre|71
+on |74
+ona|6e
+ona |70
+ona,|8c
+ona, |8c
+onad|74
+onado|74
+ond|92
+onde|95
+onde |90
+onder|8e
+ondi|91
+ondid|9f
+one?|8f
+one? |8f
+ones|8f
+ones?|99
 onf|75
-onfir|75
-onge|78
-ongel|79
-ongu|8a
-ongue|8d
-onita|79
-ons|73
-onse|73
-onseg|78
-onsel|77
-onso|78
-ont|88
+onfi|76
+onfir|74
+onge,|8e
+ongue|8b
+onh|94
+onha |93
+onho|8c
+onho |8c
+onit|8b
+onito|8a
+ons|6b
+onse|63
+onseg|69
+onsel|74
+ont|90
 onta,|75
-ontad|8b
-onte |88
-onti|8f
-ontin|8f
-onto |74
-ontou|8f
-ontr|93
-ontro|96
-oo |88
-ope|78
-opos|8e
-oposi|94
-opr|88
-opri|8a
-opria|8f
-oquea|89
-ora|89
-ora |8a
-ora,|72
-ora, |72
-orada|6f
-orado|8f
-orar|96
-orar |8f
-orar,|8d
+ontad|8d
+onte|8e
+onti|92
+ontin|93
+onto |72
+ontou|91
+ontr|8d
+ontro|92
+onvo|8d
+onvos|90
+opos|8c
+oposi|93
+opr|8a
+opri|8c
+opria|92
+or,|74
+or, |74
+or?|8a
+or? |8a
+ora|95
+ora |8f
+orada|73
+orado|92
+oram|8e
+oram |8f
+orar|94
+orar |90
+orar,|8e
+orc|91
+orca|90
 orcad|76
-orco |88
-ord|90
-orda|aa
-orda |8d
-ordao|8d
-ordar|af
-orde|6b
-ordo|76
-ore|6d
-ores|72
-ores |72
-ori|6b
-oria|75
-oria |76
-orif|73
-orifi|73
-orme|72
-orme |78
-ormi|8c
-orn|77
-oro|76
-orou|74
-orou |74
-orp|8e
-orpo|8e
-orpo |8f
-orq|94
-orqu|94
-orque|94
-orr|b3
-orra|98
-orrad|a1
-orre|a7
-orrer|9e
-orri|78
+ord|96
+orda|b0
+orda |8e
+ordao|8b
+ordar|b7
+orde|6e
+ordo|74
+ore|6e
+ores|75
+ores |76
+ori|63
+oria|71
+oria |72
+orif|74
+orifi|74
+orme|71
+orn|75
+oro|73
+orou|75
+orou |75
+orp|93
+orpo|94
+orpo |94
+orq|92
+orqu|92
+orque|92
+orr|bb
+orra|96
+orrad|9f
+orre|ac
+orrer|aa
 orro|93
-orros|8f
+orros|92
 ort|8a
-orta|91
-orta |90
-orta?|8b
-ortad|88
-ortar|89
-orte |76
+orta|94
+orta |92
+orta,|8a
+ortad|90
+orte |73
 orte?|91
-ortes|8e
-orti|77
-ortin|78
-ortou|88
-os |92
-osa,|76
-osa, |76
-osco |89
-osco,|78
-ose|77
-osi|8a
-osit|96
-osito|9b
-oso|8f
-oso |8c
-oss|71
-ossa|72
-ossa |74
-ost|67
-osta|6b
-osta |73
+ortes|91
+os |95
+osa|73
+osc|8f
+osco|91
+osco |91
+ose|73
+osic|76
+osica|76
+osit|97
+osito|9e
+oso|91
+oso |8b
+osos|8d
+osos?|90
+osq|76
+osqu|76
+oss|70
+ossa|74
+ost|6b
+osta|71
+osta |6f
+ostar|75
 ostas|74
-ostei|77
+ostav|99
 osto |75
-ostr|75
-ostro|78
-ota |72
-ota,|92
-ota, |92
-otao|88
-otao |88
-ote|6d
-ote |75
-otei|75
-otiv|89
-otivo|89
-otoe|79
-otoes|79
-ou.|77
-ou. |78
-ou?|74
-ou? |74
-oub|65
-ouba|6d
-oubad|78
-oubar|73
-oube|70
-ouco |77
-oute|78
-outer|78
-ouv|77
-ouve |71
-ovas|78
-ovel |88
+ostro|71
+ota |75
+ota,|98
+ota, |98
+otao|8b
+otao |8b
+ote|67
+ote |72
+otei|73
+oti|72
+ou-|99
+ou-m|8d
+ou-me|8d
+ou.|74
+ou. |75
+oub|67
+ouba|6b
+oubar|71
+oupa?|92
+ouro|8d
+ouro?|9e
+oute|73
+outer|73
+ouve|8b
+ouve |6a
+ouvem|93
 over|73
-overn|75
-ovo. |78
-oxa |89
-oxi|8e
-oxim|92
-oximo|99
-oz |89
-oze|8a
-pac|74
-paco|77
-pacot|77
-pad|91
-pada |8d
-padar|78
-padr|95
-padra|98
-pag|74
-paga|78
-paga |74
-pagad|92
-pago|75
+overn|74
+ovo. |76
+oxi|8f
+oxim|93
+oximo|95
+oz.|8c
+oz. |8c
+pa |76
+pac|6e
+paco|72
+pacot|72
+pad|90
+padar|74
+pado |76
+padr|9b
+padra|9e
+pag|73
+paga|74
+pagad|94
+pagar|76
+pago|73
 pago |75
-pagu|8a
-pague|8a
-pala|88
-palav|8c
-pan|95
-panc|a6
+pagu|8e
+pague|8e
+pai|8d
+pai |90
+pan|a1
+panc|b0
 panca|a6
 panh|91
-panha|88
-panho|90
-pap|74
-papa|78
-pape|78
-papel|79
-para|76
-para |70
-para,|8d
+panha|8c
+panho|8b
+pao?|8f
+pao? |8f
+papa |8a
+para,|8e
 parad|8b
-parag|91
-parar|76
-parec|97
-part|92
-parte|92
-parti|8b
-pas|8b
-pas |8d
-pass|8c
-passo|8f
-past|78
-pati|78
-patil|78
-patos|88
-patro|8d
-paz |89
-peci|77
-peco|97
-peco |97
-pede|8a
-pede |8c
-pediu|78
-pedr|8c
-pedra|92
-pela|77
-pela |78
-pele|76
-pelo|9a
-pelo |8f
+parag|8b
+parec|92
+pari|8b
+parig|8d
+paro |8b
+part|91
+parte|98
+pas|8a
+pas |91
+pass|8a
+passo|90
+past|75
+patr|8b
+patro|94
+peci|73
+peco|93
+peco |93
+pede|8b
+pede |8d
+pedr|8d
+pedra|95
+pele|6f
+pelo|a0
+pelo |95
 pelos|93
-pen|92
-penh|77
-penho|78
-pens|9f
+pen|93
+pend|76
+penh|76
+penho|76
+pens|a0
 pensa|8b
-penso|9c
-perad|76
-perco|88
-perde|75
-pere|78
-perf|77
-perg|89
-pergu|89
-perig|8b
-pers|8a
+penso|9b
+per|73
+perde|71
+perf|71
+perfu|74
+perg|8b
+pergu|8b
+perig|8a
+pero|75
 perse|8e
-perta|74
-perto|8b
-pes|91
-pesc|9d
-pesco|a2
-peso|91
-peso |96
-pete|89
-peti|77
+perta|71
+pes|92
+pesc|9f
+pesco|a4
+peso|8d
+peso |98
+pete |8a
 pf |75
-pf,|8b
-pf, |8b
-pido,|89
-pij|98
-pija|98
-pijam|98
-pime|88
-pimen|88
-pin|74
-pint|78
-pior|8c
+pf,|95
+pf, |95
+pfv,|91
+pfv, |91
+pido|8a
+pido,|9f
+pij|9f
+pija|9f
+pijam|9f
+pime|8a
+pimen|8a
+ping|76
+pinga|76
+pio|8c
+pior|97
+pior |8e
 piora|8c
-pis|77
-pist|77
-pisto|77
-pito|8a
-pito |8c
-pla|76
-ple|77
-ples |77
-pli|71
-plic|71
-plica|71
-po.|78
-po. |78
-po?|8e
-po? |8e
-pod|71
-pode|71
-podes|70
-poe|77
-poe |77
-polic|88
+piso|94
+pist|75
+pisto|75
+pit|91
+pita|8e
+pito|92
+pito |8a
+pla|70
+ple|76
+pli|70
+plic|70
+plica|70
+po.|74
+po. |74
+po?|8d
+po? |8d
+pod|6e
+pode|6f
+podem|73
+podes|6f
+poli|8a
+polic|8b
+pon|8b
 ponde|91
-pondo|75
+pondo|73
+ponh|96
+ponha|8c
+ponho|8e
 por|94
-pora|90
-porq|94
-porqu|94
+pora|92
+porq|92
+porqu|92
 porr|a0
 porra|a6
-port|89
-porta|89
-pos|77
-pos,|89
-pos, |89
-posa|76
-posa |78
-posi|8f
-posit|96
-post|71
-posta|72
-pou|77
-pq |a0
-pram|78
-pram |78
-prar|8b
-prar,|94
-pras|75
-pras |76
-pre |95
-pred|88
-predi|88
-prefe|8e
-prefi|74
-preg|8d
-prego|8a
-preit|8d
-pren|77
-prend|77
-preo|88
-preoc|88
-prep|72
-prepa|72
-prese|76
-preso|76
-press|99
-prest|75
-pria|8f
-prid|90
-prida|96
-prima|91
-prob|89
-probl|89
-proc|73
-procu|73
-prod|77
-produ|77
-prof|89
-profe|8c
-prom|73
-promo|75
-prop|a1
-propo|a0
-propr|8a
-prot|75
-prote|75
-prox|92
-proxi|92
-psi|94
-pta|93
-ptad|8f
-pud|95
-pude|95
-puder|95
-pur|8e
-qual |78
-quan|89
-quand|96
-que |92
-quea|89
-quear|8b
-queca|76
-quece|8d
-queci|78
-quei|97
-queim|a4
-queix|88
-quel|71
-quele|71
-quena|8f
-quent|78
-querd|78
-quere|79
-queri|91
-qui|8d
-qui |91
-quia|8e
-quilh|87
-quinh|77
-quint|8d
-r, |9a
-r-l|91
-r-lh|91
-r-lhe|91
-ra,|75
-ra, |75
-rac|8b
-raco|a1
-raco |90
-racos|a2
-rada?|88
-radas|90
-rades|8c
-rado |8a
-rador|75
-raf|70
-rafa|74
-rafi|78
-rag|89
-rage|91
-ragem|92
-rai|89
-raiv|95
-raiva|95
-ram |8a
-ran|74
+port|8d
+porta|90
+pos|71
+posa|72
+posa |74
+posi|8d
+posic|76
+posit|97
+post|6c
+posta|71
+pq |9e
+prar|8e
+prar,|9b
+pras|70
+pras |73
+pre |9b
+prefe|8c
+prei|76
+prei |74
+preit|8a
+prep|71
+prepa|71
+pres|72
+prese|6e
+preso|72
+press|a0
+prest|69
+preta|75
+pria|92
+pria |99
+prid|8d
+prida|95
+prima|92
+prime|76
+primi|76
+proc|74
+procu|74
+prod|75
+produ|75
+prof|8e
+profe|92
+prom|75
+prop|a5
+propo|a4
+propr|8d
+prot|73
+prote|73
+prox|93
+proxi|93
+psi|97
+pta|94
+ptad|8e
+ptara|8a
+pud|8f
+pude|8f
+puder|8f
+pulso|92
+pur|8c
+purr|91
+purro|91
+puzz|75
+puzzl|75
+qua|8d
+qualq|8b
+quan|90
+quand|94
+quas|8c
+quase|8c
+que |96
+quea|92
+quear|95
+queci|71
+quei|8f
+queim|a7
+quel|72
+quena|95
+queri|90
+ques|8e
+quest|93
+qui|91
+qui |9c
+qui,|8a
+qui, |8a
+quia|8f
+quin|8b
+quinh|73
+quint|98
+r, |a5
+r-l|98
+r-lh|98
+r-lhe|98
+r-m|94
+r-me|94
+r-me |94
+r-s|8e
+r-se|8e
+r-se |8e
+r..|8f
+r...|8f
+r... |8f
+ra?|8b
+ra? |8b
+raco|9e
+raco |8c
+racos|a1
+rada|8d
+radas|91
+radec|71
+rado |92
+rador|6f
+raf|6d
+rafa|73
+rage|8c
+ragem|8d
+rai|8b
+raiv|92
+raiva|92
 ranc|8c
-ranca|8e
-rand|77
-rande|77
-rang|76
-range|78
-ranh|93
-ranha|88
-ranho|90
-ranj|74
-ranja|75
-rans|6a
-ransf|76
-ransi|76
-rao|78
-rapt|96
-rapta|96
-rar|8b
-rar,|8c
-rar, |8c
-rar-|8c
-rara|89
-raram|89
-ras,|69
-ras, |69
-ras.|97
-ras. |97
-ras?|78
-ras? |78
-rasa|70
-rasad|78
-rasar|78
-rasc|76
-rasco|76
-rasg|8f
-rasga|91
-rass|88
-rasse|8b
-rast|a8
+ranca|90
+rang|70
+ranh|8d
+ranho|8c
+rans|69
+ransi|74
+rap|90
+rapar|8d
+rapt|98
+rapta|98
+rar|8e
+rar,|96
+rar, |96
+rar-m|74
+rara|8a
+raram|8a
+ras|8c
+ras |8b
+ras,|62
+ras, |62
+ras.|9b
+ras. |9b
+rasa|6b
+rasad|76
+rasg|8e
+rasga|90
+rast|b3
 rasta|96
-rasto|99
-rata |89
-rata,|75
-ratar|97
-ratas|75
-rato?|88
-rava|75
-ravad|8a
-ravat|78
-rave|8e
-raza|97
-razao|97
-rca|8c
-rca.|8a
-rca. |8a
-rcada|8d
-rcas|95
-rcas |96
-rcea|78
-rcear|78
-rda|88
-rda |77
-rda,|72
-rda, |72
-rdad|76
-rdado|78
-rdao|8d
-rdao |8d
-rdar|a5
-rdar |a1
-rde|72
-rder|76
-rder |76
-rdid|78
-rdo,|78
-rdo, |78
-rdou|78
-rdou |78
-re |76
-re.|89
-re. |89
-reb|78
-rebe|78
-reben|78
-recar|88
-rece |95
-recei|76
-recer|8b
-recid|76
-rect|88
-recto|89
-recu|78
-recup|78
-red|8a
-redi|91
-redio|88
-redo |75
-refe|88
-refer|8a
-refi|75
-refir|74
-regar|92
-rego |8c
-regou|77
-regu|78
-regue|74
-rei|70
-rei |75
-reina|78
-reita|88
-rel|75
-rela?|78
-rem|78
-reme|74
-reme |71
-remed|77
-ren|70
-renc|76
-renci|77
-rend|76
-renda|77
-rene|8c
-rene |8d
-rent|77
-rente|78
-reoc|88
-reocu|88
-repa|71
-repar|71
-repe|98
-repen|8b
-repet|94
-repor|88
-rer|94
-rer |97
-res|71
-res |6c
-rese|72
-resen|78
-reser|77
-reso|78
-reso |76
-ress|a3
-ressa|9f
-resse|9f
-rest|73
-reta |78
-retar|87
-rete|8c
-rete |8d
-reto |77
-reto,|8a
-rev|8b
-reve|8e
-rever|98
-revi|8a
-revo|74
-revol|77
-rga |74
-rga?|8d
-rga? |8d
-rgar|89
-rgar |8d
-rgen|88
-rgenc|91
-rgun|89
-rgunt|89
-ria |8e
-rian|89
-rianc|8b
-rias|74
-rias |76
-ric|75
-rid|93
-rida |8a
-ride|98
-ride |98
-rido|88
-rido |8f
-rif|73
-rifi|73
-rific|73
-rigad|77
-rigar|8f
-rigo |94
-rigor|73
-rima|91
-rima |8e
-rimen|8c
-rin|75
-rio|71
-rio |78
-rit|92
-rita|a7
-rita |88
-ritar|8b
-rma|78
-rma?|88
-rma? |88
-rmao |88
-rmar|74
-rmari|77
-rmaz|88
-rmaze|88
-rme|71
-rmel|78
-rmelh|78
-rmir |8b
-rmo|93
-rmo |97
-rna|8c
-rnad|88
-rnada|76
-rnado|93
-rnet |78
-rno?|8a
-rno? |8a
-ro |76
-ro!|70
-ro.|8f
-ro. |90
-roa|8a
-roa |8a
-rob|88
-robl|89
-roble|89
-roc|66
-roca|73
-rocar|78
-roco|75
-rocu|73
-rocur|73
-rod|72
-rodu|77
-rodut|77
-rofe|8c
-rofes|8d
-rol|95
-rola|93
-rola |9e
+rasto|a6
+ratar|94
+ravat|76
+raza|a1
+razao|a1
+rca|8d
+rca |74
+rcada|8b
+rcas|a3
+rcas |a2
+rcea|75
+rcear|75
+rda |75
+rda,|71
+rda, |71
+rdad|73
+rdao|8f
+rdao |8f
+rdar|ad
+rdar |aa
+rde|6d
+rde |76
+rde?|76
+rde? |76
+rder|75
+rder |75
+rdi |8a
+rdid|75
+rdou|75
+rdou |75
+re |74
+re.|8a
+re. |8a
+rece |91
+recei|75
+reci |8f
+recid|75
+reco,|76
+reco?|93
+recu|75
+recup|75
+red|8d
+redi|94
+redid|9b
+redo |76
+regar|91
+regu|76
+regue|72
+rei|69
+rei |6d
+rel|70
+rem |8a
+repa|6f
+repar|6f
+repe|9e
+repet|9b
+rer|9e
+rer |95
+rer,|8b
+rer, |8b
+res|6d
+res |6e
+res-|8b
+res-d|8b
+rese|70
+resen|71
+reso|73
+reso |74
+ress|a9
+ressa|a6
+resse|a0
+rest|67
+resta|75
+resto|6c
+reta |76
+reto |73
+reu|74
+rev|8d
+reve|8c
+rever|91
+revi|8f
+revi |8c
+revo|73
+rfu|74
+rfum|74
+rfume|74
+rga |71
+rgar|8a
+rgar |8f
+rgas|8c
+rgenc|93
+rgun|8b
+rgunt|8b
+ria |8d
+ria,|74
+ria, |74
+rian|8c
+rianc|8e
+rias|6f
+rias |6f
+ric|6f
+rid|95
+ride|96
+ride |96
+rido|8f
+rido |94
+rif|72
+rifi|72
+rific|72
+riga |91
+rigad|74
+rigar|90
+rigo |98
+rigor|74
+rima|92
+rima |8d
+rima,|8b
+rimen|8d
+rimi|75
+rimid|76
+rinc|8c
+rinco|98
+rio|6e
+rio |71
+rist|71
+riste|75
+rit|99
+rita|aa
+ritar|8f
+rla|76
+rma|76
+rmar|6f
+rmari|74
+rme|6d
+rmir |8c
+rmo|8d
+rmo |92
+rna|8d
+rnad|8a
+rnado|95
+rnet |75
+ro |75
+ro!|75
+ro.|8c
+ro. |8c
+ro?|94
+ro? |94
+roa|90
+roa |90
+roc|76
+roco |6f
+roco,|a9
+rocu|74
+rocur|74
+rod|70
+rodu|75
+rodut|75
+rofe|92
+rofes|93
+rol|93
+rola|91
+rola |9b
 rolh|90
-rom|76
-romba|8a
-romo|75
-romoc|76
-rop|93
-ropo|9b
-ropos|9b
-ropr|8a
-ropri|8a
-ros |90
-rot|75
-rote|75
-rou |98
-roub|65
-rouba|6d
-roube|70
-roupa|88
-rout|78
-route|78
-rov|78
-rox|a2
-roxi|92
-roxim|92
-roz |88
-rpo|8e
-rpo |8f
-rpr|78
-rpre|78
-rqu|91
-rque|93
-rque |93
-rra|8a
-rra |9b
-rrad|92
-rrada|97
-rraf|73
-rrafa|74
-rranj|74
-rrar |74
-rre|96
-rrect|8a
-rreg|78
-rrega|78
-rrer|9d
-rrer |9e
-rres|95
-rri|6e
-rrig|77
-rrin|77
-rrinh|77
-rro|9b
-rro,|8c
-rro, |8c
-rro.|94
-rro. |94
-rrom|8a
-rromb|8a
-rros|8c
-rros |8c
-rrou|96
-rrou |96
-rroz |88
+rom|75
+ronta|8d
+rop|97
+ropo|9e
+ropos|9e
+ropr|8d
+ropri|8d
+ros |8e
+ros?|8b
+ros? |8b
+rot|73
+rote|73
+rou |9a
+rou-s|8b
+roub|64
+rouba|6b
+roube|72
+rout|73
+route|73
+rox|9f
+roxi|93
+roxim|93
+rpo|94
+rpo |94
+rpr|76
+rpre|76
+rqu|8f
+rque|90
+rque |91
+rra|8c
+rra |96
+rrad|95
+rrada|92
+rraf|71
+rrafa|73
+rranc|8c
+rrar |71
+rre|99
+rreg|75
+rrer|a9
+rrer |9c
+rrer,|8f
+rres|96
+rrin|74
+rrinh|74
+rro|96
+rro.|8c
+rro. |8c
+rros|96
+rros |96
+rrou|94
+rrou |94
+rsar |8a
 rse|8e
 rseg|8e
 rsegu|8e
-rta|8e
-rta |a0
-rta?|8a
-rta? |8a
-rtada|88
-rtado|77
-rtao?|8f
-rtari|77
+rta|91
+rta |a5
+rtao?|8b
 rtas.|8d
 rte?|91
 rte? |91
-rtes|93
-rtes |90
-rtes,|8a
-rtid|73
-rtido|73
-rtig|78
-rtigo|78
-rtin|77
-rtina|77
+rtes|96
+rtes |92
+rtes,|8c
+rtid|6e
+rtido|6e
+rtin|76
+rtina|76
 rtir|97
-rtir |95
-rtira|88
-rtiu|8b
-rtiu |89
-rtiu-|8d
-rto,|78
-rto, |78
-rto?|94
-rto? |94
-rtou|96
+rtir |96
+rtiu|91
+rtiu |8b
+rtiu-|8b
+rto?|97
+rto? |97
+rtou|8f
 rtou |95
 rua|8b
-rua,|8c
-rua, |8c
-rua.|89
-rua. |89
-rug|8b
-ruga|8c
-rugad|8c
-rup|8a
-rupo|8a
-rus|77
-rva|71
-rva |76
-rve|72
-rve |76
-rvir|78
-rvo|8b
-rvos|8c
+rua |8e
+rug|8a
+ruga|8b
+rugad|8b
+rus|74
+rva|6b
+rva |74
+rvem|8b
+rvir|75
 rvosa|8a
-s, |76
-s. |79
-s? |6f
-sa |70
-sa,|8c
-sa, |8c
-sabad|78
-sabem|8d
-sac|78
-saco|79
-sai|a2
+s-d|8b
+s-do|8b
+s-do-|8b
+sa |6f
+sa,|8d
+sa, |8d
+sabem|8c
+sai|a5
 sai |8d
-sai,|78
-sai, |78
-saib|8a
-saiba|8a
-said|94
-saida|94
-saim|8f
-saimo|8f
-sair|96
-sair |90
-sair,|8d
-saiu?|77
-salao|88
-salt|92
+saia?|9d
+said|92
+saida|92
+saim|91
+saimo|91
+sair|97
+sair |8d
+sair,|95
+saiu?|75
+sald|8b
+saldo|8b
+salt|93
 salta|93
-sant|75
-sante|78
-sao.|8e
-sao. |8e
+sant|70
+sante|75
+sao.|8a
+sao. |8a
 sap|8d
-sapar|93
-sapo|91
-sapor|91
-sar|8d
-sar |93
-sar,|91
-sar, |91
-sar-|78
-sar-m|78
-sas,|91
-sas, |91
-sas.|77
-sas. |78
-scalc|88
-scan|8f
-scans|90
-scar|77
-scer|8e
-scer |90
-sco|8a
-sco,|78
-sco, |78
-scoc|a2
-scoco|a2
-scolh|72
-scon|8f
-scond|a0
-scont|75
-scr|8d
-scre|8b
-screv|92
-scur|89
-scura|73
-scuro|94
-se |88
-seb|76
-seg|8c
-segr|88
-segre|88
-segu|89
-segui|9d
+sapar|97
+sapo|92
+sapor|92
+sar|95
+sar |9e
+sar,|95
+sar, |95
+sari|76
+sas,|92
+sas, |92
+sav|73
+sava|73
+sava |72
+scan|8d
+scans|8e
+scar|72
+scer|8b
+scer |8d
+sco|91
+scoc|a4
+scoco|a4
+scon|8a
+scond|9c
+scont|74
+scou|75
+scou |75
+scr|8c
+screv|8c
+scura|6f
+scuro|96
+se |8e
+se,|76
+se, |76
+seb|74
+seg|8b
+segue|76
+segui|9c
 segun|70
+segur|8b
 sei|8c
-sei |98
-sej|99
-seja|9a
-seja |9c
-sel|70
-selh|77
-selha|79
-semp|94
-sempr|94
-senh|8d
-senha|a6
-ser |94
-serv|70
-serva|77
-serve|74
-ses |8d
-sesp|76
-sespe|76
-sex|75
-sexu|76
-sexua|76
-sfe|75
-sfer|76
-sfere|78
-sg |92
-sga|8e
-sgad|8f
-sgada|91
-sic|76
-sica|76
-sicao|76
-sim|6f
-sim |76
-sim.|89
-sim. |89
+sei |92
+sej|96
+seja|95
+seja |97
+sel|69
+sela|75
+selh|74
+selha|76
+sem |75
+semp|99
+sempr|99
+senh|93
+senha|a4
+sent|75
+senta|76
+seq|8d
+sequ|8d
+seque|8d
+ser |a1
+serio|8b
+serv|71
+serva|76
+ses |92
+sex|6d
+sexu|74
+sexua|74
+sff|90
+sff |90
+sg |8f
+sga|8d
+sgad|90
+sgada|92
+sic|71
+sica|71
+sicao|71
+sigo|8c
+sigo |8c
+sim.|8b
+sim. |8b
+sinc|8a
 sino|72
-sino |78
-sino,|78
-sint|8f
-sinto|95
-sio|6f
-sio,|77
-sio, |77
-sion|78
-siona|78
-sir|88
-sire|8d
-siren|8d
-sis|77
-sist|77
-sit|8e
-sita|78
-sita |71
-sitas|88
-siti|90
-sitio|93
-sito|93
-sito,|94
-sivos|8b
-sli|8c
-slig|8c
-sliga|8a
-smo,|8a
-smo, |8a
-smo?|77
-smo? |77
+sint|8e
+sinto|93
+sio|6c
+sio,|75
+sio, |75
+sis|76
+sist|76
+sita|75
+sita |75
+site|76
+siti|8d
+sitio|8f
+sito|91
+sito,|96
+sivos|8a
+sli|8f
+slig|8f
+sligo|8a
+sma|75
 so |8b
-so?|73
-so? |73
-sobr|88
-sobre|75
-sobri|88
-sobro|8e
-soc|95
-soco|98
-socor|99
-sofa|78
-sofa |78
-sofr|95
-sog|6b
-sogr|6b
-sogra|6a
-sol|78
-sola|78
-solta|8d
-solve|75
-som|8c
-son|77
-sos|91
-sos |88
-sos?|8f
-sos? |8f
-sosa |8e
-sou|66
-sou |66
+so.|74
+so. |74
+so?|75
+so? |75
+soa |8c
+sobre|73
+sobro|8c
+soc|9b
+soco|9e
+socor|9a
+sofa|76
+sofa |72
+sofr|96
+sog|6a
+sogr|6a
+sogra|63
+solta|8f
+solve|74
+som|8d
+som?|9d
+som? |9d
+son|74
+sorr|97
+sorri|97
+sos|98
+sos?|95
+sos? |95
+sosa |8c
+sou|67
+sou |60
+sou-|98
+sou-m|98
 soz|94
 sozi|94
 sozin|94
-spa|8b
-span|9d
-spanc|9d
-spec|76
-speci|76
-sped|a5
-spedi|a7
-spere|77
-spo|76
-spos|74
-sposa|76
-spr|8b
-spre|8b
-sprei|8d
-squer|78
-ssa |6d
-ssado|8d
-ssal|93
-ssalt|94
-ssao|96
+spa|90
+span|aa
+spanc|aa
+spec|73
+speci|72
+sped|aa
+spedi|ac
+sper|74
+spere|76
+spo|73
+spos|70
+sposa|72
+sprei|8a
+ssa |6f
+ssado|8c
+ssal|91
+ssalt|93
+ssao|94
 ssao |90
-ssao.|90
-ssap|91
-ssapo|91
-ssar |88
-ssent|87
-ssi|75
-ssim.|89
-ssin|75
-ssino|77
-ssivo|88
-sso,|89
-sso, |89
-sso?|74
-sso? |74
-ssoe|88
-ssoes|88
-ssos |87
-sta|6e
-sta |76
-sta,|72
-sta, |72
-staca|89
-staf|76
-stafe|76
-stam|88
-stamo|8e
-stan|78
-stao|8b
-stao |8c
+ssao.|8b
+ssap|92
+ssapo|92
+ssar |8a
+ssas|76
+ssi|73
+ssin|74
+sso,|8f
+sso, |8f
+ssoa |8c
+ssor,|8a
+sta,|6f
+sta, |6f
+stan|71
+stanh|75
+stao |8a
 star|8f
-star |91
-star,|8f
-star?|77
-stas|72
-stas |76
-stav|76
-stava|76
-ste|88
-ste |88
-ste?|78
-ste? |78
-stei|91
-steir|9a
-stel|8c
-stela|91
-sti |93
-stig|97
-stigo|99
-stim|77
-stir|92
-stir |93
-sto |99
-stoc|72
-stock|72
-stol|77
-stola|77
-stou |77
-stou,|8b
-str|70
-stran|8d
-stre|74
-stre |77
-stro|6f
-stro |74
-strou|78
-subi|77
-subo|8d
-subo |8d
-sui|97
-suic|97
-suici|99
-sum|88
-sumi|91
-sumir|95
-surd|77
-surp|78
-surpr|78
-surr|8f
-surra|8f
-svi|8c
-svio|8d
-t, |76
-t? |8b
-ta |76
-ta-m|75
-ta-me|74
-ta-s|88
-ta-se|88
-ta.|78
-ta..|77
-ta...|77
-tabua|89
-tada|8f
-tada |8d
-tada?|88
-tade|88
-tade |8a
-tado|74
-tado |77
-taf|75
-tafe|76
-tafet|76
-tal?|88
-tal? |88
-talv|88
-talve|88
-tam|71
-tam?|77
-tam? |77
-tama|70
-taman|70
-tambe|88
-tame|78
-tamen|78
-tan|90
-tana|89
-tant|99
-tanta|9a
-tao?|8f
-tao? |8f
-tap|92
-tapa|9a
-tapa |8a
-tapar|93
-tape |8d
-tar|a7
+star |8e
+star,|95
+stas|70
+stas |75
+steir|93
+stela|8c
+ster|75
+ster |74
+stes|8b
+sti|8b
+sti |8e
+stido|8a
+stig|95
+stigo|97
+stim|75
+stir|9c
+stir |95
+sto |95
+sto,|8e
+sto, |8e
+stoc|70
+stock|70
+stol|75
+stola|75
+stor|76
+stra|9e
+strad|8e
+strai|8e
+stran|8e
+strar|8d
+stre|70
+stro|66
+stro |70
+strou|71
+stur|75
+subi|75
+subo|8b
+subo |8b
+sui|9d
+suic|9d
+suici|9e
+sumi|8e
+sumir|96
+surp|76
+surpr|76
+surr|91
+surra|91
+svi|8d
+svio|8e
+t? |8c
+ta-|6d
+ta-m|6f
+ta-me|6e
+ta.|74
+ta..|75
+ta...|75
+ta?|8d
+ta? |8e
+tade|8c
+tade |8e
+tado|75
+tado |73
+tado,|8b
+tal,|8c
+tal, |8c
+tam |8f
+tam?|73
+tam? |73
+tame|76
+tamen|76
+tan|8e
+tanh|75
+tanho|74
+tant|9e
+tanta|9c
+tao?|8a
+tao? |8a
+tap|a2
+tapa|a2
+tapar|97
+tape|8a
+tape |96
+tar|a9
 tar |ac
-tar,|8d
-tar, |8d
-tar-|72
-tar-m|72
-tara|8a
-taram|8d
-tav|72
-tava|74
-tava |75
-taxi|8a
-taxi |88
-te |88
-te-|89
-te-m|8a
-te-me|8a
-te.|89
-te. |89
+tar,|8c
+tar, |8c
+tar.|8b
+tar. |8b
+tas |76
+tas.|8c
+tas. |8c
+te-|97
+te-m|96
+te-me|96
 tea|91
-tead|93
-teada|89
-teado|8d
-tec|78
-tei |88
-teira|8b
-teiro|75
+tead|8f
+teado|8b
+tec|76
+teceu|8a
+ted|74
+tede|74
+tedei|74
+tei |8c
+teiro|73
 tel|91
-tela|8d
-tele|89
-telef|8d
-telh|94
-telha|94
-tem,|73
-tem, |73
-tem?|76
-tem? |76
-temo|70
-temos|70
-tende|78
-tensa|77
-tent|96
-tenta|96
-tente|8b
-tento|78
-tere|78
-teri|73
-teria|74
-tern|96
-terna|93
-terr|91
-terra|93
-tes,|89
-tes, |89
-teu|88
-teu-|90
-teu-m|90
-ti |88
-tia|75
-tica|77
-tice|9b
-ticei|9b
-tide|89
-tidep|8b
-tido |8c
-tig|89
-tigo|90
-tigo,|97
-til|74
-tilh|75
+telef|92
+telh|97
+telha|97
+tem,|6d
+tem, |6d
+tem?|72
+tem? |72
+temo|71
+temos|71
+tensa|72
+tent|a0
+tenta|93
+tente|8a
+tento|90
+ter |8c
+teri|6d
+teria|6b
+tern|99
+terna|98
+terr|8d
+terra|8e
+tes?|8b
+tes? |8b
+teu|8b
+teu |8c
+tev|76
+teve|76
+teve |76
+tia,|8e
+tia, |8e
+tica|74
+tice|9d
+ticei|9f
+tidep|8a
+tido.|8e
+tigo|8a
+tigo,|96
+tija |76
+til|75
+tilh|76
 tilha|76
-tima|8c
-timam|94
-timo|75
-timo |78
-tin|75
-tina|75
-tinh|6f
-tinha|73
-tinto|89
-tinu|90
-tinua|94
-tio|a0
-tio |98
-tir|9c
+timam|8e
+timo |73
+timo,|97
+tin|73
+tina|71
+tinh|69
+tinha|6e
+tinto|8b
+tinu|94
+tinua|99
+tio|a7
+tio |9e
+tios|a5
+tios |a5
+tir|a7
 tir |96
-tira |75
-tiram|88
-tirar|89
-tirei|8a
-tiro|8c
-tirou|8c
-tiu|8b
-tiu |89
-tiu-|8d
-tiu-m|8d
-tiv|73
-tive|74
-tiver|78
-to.|78
-toca|9c
-toca |8a
+tira |74
+tirar|8d
+tire|8d
+tiro|98
+tirou|96
+tiu|90
+tiu |8b
+tiu-|8b
+tiu-m|8b
+tiv|75
+tiver|73
+tives|8e
+tlm|93
+tlm |93
+to.|8f
+to. |91
+to?|8f
+to? |8f
+toca|9a
+toca |8b
 tocar|93
-tock|72
-tock |70
+tock|70
+tock |6f
 tod|a0
-toda|9c
-toda |8c
-todas|a2
-todo|8d
-todo,|8a
-toi|76
-toin|76
-toinh|76
-tol|74
-tola|77
-tola |78
-tom|66
-toma|6a
-toma |73
-tomar|73
-tor|75
-tou|9b
-tou |9b
-tran|8c
-tranc|a4
-tranh|8e
-trans|6a
-trar |95
-trara|76
-tras|75
-tras |8a
-trasa|70
-trat|8d
-trata|8f
-tre|71
-tre |74
-trego|78
-tregu|74
-trei|78
-trem |78
-treme|8d
-tres|76
-tres |76
-tria|94
-tro|79
-troa|8d
-troa |8d
-troc|6e
-troca|74
-troco|75
-trol|9a
-trola|9d
-trou|73
-trou |75
+toda|9d
+toda |8b
+todas|a3
+todo|8e
+todos|8b
+tol|71
+tola|75
+tola |76
+tom|62
+toma|67
+tomar|6e
+ton|74
+tor|6e
+tou|a3
+tou |a3
+trada|8c
+trai|8e
+tranc|9f
+tranh|8c
+trans|69
+trar |9b
+trara|75
+tras|76
+tras |8c
+trasa|6b
+trata|8c
+tre|75
+tre |72
+trego|74
+tregu|75
+trem |75
+treme|8c
+tria|97
+trinc|8e
+tris|75
+trist|75
+tro |70
+troa|94
+troa |94
+troco|8a
+trol|99
+trola|9c
+trou|74
+ts.|76
+ts. |76
 tud|93
-tudo|91
-tudo |92
-tudo?|78
+tudo|94
+tudo |91
+tudo,|8d
+tudo?|75
 tur|70
-tura|72
-turm|88
-turma|88
-turn|76
-turno|76
-tv |75
-u-m|88
-u-me|88
-u-me |8a
-u-n|8c
-u-no|8c
-u-nos|8c
+tura|74
+turn|75
+turno|75
+tv |72
+u-m|9b
+u-me|9b
+u-me |9d
+u-n|8d
+u-no|8d
+u-nos|8d
+u-se |8a
 u? |6d
-ua |75
-ua,|89
-ua, |89
-ua.|89
-ua. |89
-uada|98
+uad|8c
+uada|96
+uais |8c
 ual|73
 ual |75
-uali|77
-ualid|77
-uand|94
-uando|96
-uar |95
-uard|78
-uarda|78
-uba|6c
-uba |73
-uba,|8b
-uba, |8b
-ubad|78
-ubado|78
-ubar|73
-ubar |77
-ube|71
-ubi|77
-uca|73
-uco |77
-uda|91
-uda,|92
-uda, |92
-uda.|8a
-uda. |8a
-uda?|88
-uda? |88
+uali|75
+ualid|75
+ualq|8b
+ualqu|8b
+uan|8d
+uand|92
+uando|94
+uar |94
+uard|74
+uarda|75
+uarto|8d
+uas|8b
+uase|8c
+uase |8c
+uba|6a
+uba |76
+ubar|71
+ube|76
+ubi|75
+uca|6f
+uda|8b
+uda,|8f
+uda, |8f
+uda.|8d
+uda. |8d
 udan|8c
 udanc|8d
-ude |73
-uder|95
-udi|78
-udis|78
-udism|78
-udo|94
-udo |98
-udo?|78
-udo? |78
-ue |94
-uea|89
-uear|8b
-uear |8d
-ueca|77
-ueca |77
-uece|8d
+ude |71
+uder|8f
+udis|76
+udism|76
+udo|90
+udo |92
+udo?|75
+udo? |75
+ue |95
+uea|92
+uear|95
+uear |8f
+ueca |75
 uece |74
-ueci|78
-uei|96
-ueim|a4
+ueci|71
+ueci |75
+uei|8c
+uei |74
+ueim|a7
 ueima|a3
-ueira|88
 ueire|76
-ueix|88
-ueixa|88
 uel|6f
-uele|71
-uele |76
-ueles|77
-uem|8b
-uem |88
-uem,|8b
-uem, |8b
-uen|88
-uena|8f
-uena |8f
-uento|9b
-uerd|78
-uere|79
-ueri|91
-ueria|93
-ugad|8c
-ugada|8c
-ugar |78
-ugi|a1
-ugi |96
-ugir|9f
-ugir |9f
+uela|75
+uem|92
+uem |8d
+uem,|93
+uem, |93
+uen|8c
+uena|94
+uena?|98
+ueno,|8d
+uenta|74
+uento|9f
+ueri|90
+ueria|91
+ues|8d
+uest|93
+uestr|93
+ugad|8b
+ugada|8b
+ugar |74
+ugi|a8
+ugi |a2
+ugir|9c
+ugir |9a
 ugiu|76
 ugiu |76
-ui |90
-uia|8b
-uic|93
-uici|99
-uicid|99
-uida|88
-uida |8a
-uilh|87
-uilha|88
-uinh|77
-uint|8d
-uinta|8f
-uir|9a
-uir |89
-uira|94
-uiram|94
-uis |88
-uit|75
+ui |98
+ui,|8a
+ui, |8a
+uia|8c
+uic|97
+uici|9e
+uicid|9e
+uid|8e
+uida|8e
+uida |8f
+uin|8a
+uinh|73
+uint|96
+uinta|9a
+uir|98
+uir-|90
+uir-m|90
+uira|96
+uiram|96
 uitas|90
-uito|73
-uito |72
-uko|91
-uko |93
-ul |77
-ula|72
-ula |77
-uld|88
-ulda|88
-uldad|88
-ulg|72
-ulga|72
-ulgad|71
-ulho?|8a
-ulpa |8a
-ulsos|89
-ultim|8a
-umar|72
-umar |72
-umb|73
-umbi|78
-umbu|78
-ume |74
-ume,|89
-ume, |89
-umi|8b
-umir|95
-umir |96
-umo|78
-una|77
-unda|74
-unda |75
-undo|8c
-undo |8c
-ungu|8b
-ungue|8b
-uni|77
-untas|8f
-unte|8b
-upad|8c
-upe|70
-uper|78
-ura|6b
-ura,|72
-ura, |72
-urad|77
-urado|77
-uras|78
-uras |8e
-uras,|71
-uras?|72
-urd|77
-ure|76
-urm|a5
-urma|88
-urmo|a2
-urmo |a2
-urn|77
-urno|76
-uro?|89
-uro? |89
-uros|8a
-uros |8a
-urou|8c
-urou |8c
-urp|78
-urpr|78
-urpre|78
-urr|93
-urra|8a
-urra |8f
-urro|90
-urt|78
-us |94
-usad|78
-usam|88
-usam |8a
-usas|75
-usas |75
-usc|78
-uso|75
-usta|88
-usta |88
-uta|89
-utar|92
-utar |95
-ute|77
-uter|78
-uter |78
-uto|75
-utoca|89
-utos|75
-utos |75
-utros|8b
-uve |71
-uz |77
-uzin|8a
-v, |8c
-va,|71
-va, |71
-vad|90
-vada|89
+uko|8d
+uko |8f
+ul?|8d
+ul? |8d
+ula|6f
+ula |75
+ulg|6b
+ulga|6b
+ulgad|6c
+ulho?|8b
+ulso|90
+ulsos|97
+ultim|91
+umar|6f
+umar |70
+umb|72
+ume |70
+umir|96
+umir |99
+umo|75
+unda|76
+unda |71
+uni|74
+unte|90
+unte |8e
+untou|73
+upa?|92
+upa? |92
+upe|71
+uper|75
+ura|69
+ura |73
+ura,|75
+ura, |75
+ura?|8e
+ura? |8e
+urado|76
+uras |8a
+uras,|70
+uras?|74
+ure|73
+urm|9f
+urmo|9e
+urmo |9d
+urn|76
+urno|75
+uro|99
+uro?|9f
+uro? |9f
+uros|8f
+uros?|95
+urou|8d
+urou |8d
+urp|76
+urpr|76
+urpre|76
+urr|94
+urra|8b
+urra |91
+urro|8f
+urrou|91
+urt|76
+us |9a
+usa|8e
+usar|8c
+usar |8d
+usas |74
+uso|72
+uss|76
+ust|8a
+usta|8c
+usta |8a
+utar|90
+utar |93
+ute|75
+uter|73
+uter |73
+uve |6a
+uvem|93
+uvir |8c
+uz |72
+uzz|75
+uzzl|75
+uzzle|75
+v, |8b
+va,|72
+va, |72
+vad|8d
 vado|8b
 vador|8f
-val|76
-vald|78
-valo|78
-valor|78
-vam|78
-van |73
-vanc|77
-vanca|77
-vapo|88
-vapor|88
-var|6b
-var |70
-vas|74
-vas |78
-vat|77
-vata|78
-vata.|77
-vaz|94
-vazi|94
-vazia|94
-vcs|87
-vcs |88
-ve |78
-vei|71
-veio|72
-veio |72
-vej|95
-vejam|8b
-vejo|a3
-vejo |a3
-vel?|78
-vel? |78
-velh|88
-velho|88
-ven|6e
-vend|73
-vende|76
-vene|8d
-venen|8d
-venh|77
-venha|77
-vent|74
-vento|76
-ver |9c
-verm|78
-verme|78
-vern|75
+val|73
+van|75
+van |6f
+vao|90
+vao |91
+var|71
+var |76
+var?|8b
+var? |8b
+vas|72
+vat|75
+vata|76
+vata.|75
+vaz|90
+vazi|91
+vazia|90
+vei|72
+veio|75
+veio |75
+vej|9c
+vejam|92
+vejo|a4
+vejo |a4
+velh|8d
+velho|8d
+vem|8e
+vem-|94
+ven|6f
+vend|75
+vene|8b
+venen|8b
+venh|73
+venha|74
+vent|76
+ver |9d
+verd|73
+verde|76
+vern|74
 verno|75
-vesti|88
-veu|8a
+ves|92
+vesse|8d
+vest|8b
+vesti|8f
 veu |8b
-vez|9d
-vez |98
-vez.|89
-vez. |89
-veze|89
-vezes|89
-via |89
-viar |78
-vici|75
-vicia|77
-vico |78
-vico,|8d
-vid|89
-vida|8a
-vida,|89
-vier |78
+vez|9e
+vez |9c
+via|74
+via |8b
+vic|75
+vici|73
+vicia|75
+vico,|8a
+vid|8d
+vida|94
+vida |9b
 vig|8c
 vigi|8c
-vin|77
-vio|a0
+vin|72
+vinh|76
+vio|a8
 vio |8e
-viol|90
-viola|90
-viole|90
-viou|90
-viou |90
-viram|8b
-vis|6b
-visa |77
-vise|71
-visem|70
-visto|77
-vit|75
-vita|74
-viv|c2
-vive|be
-viver|b7
-vivo|93
-vivo |95
-viz|88
-vizi|88
-vizin|88
-vo,|88
-vo, |88
-vo. |78
-voc|73
-voce|74
-voces|74
-vol|8c
-volt|97
-volta|94
-volte|8a
-volv|78
-von|8e
-vont|8f
-vonta|8f
-vos|76
+viol|99
+viola|96
+viole|8c
+viou|92
+viou |92
+viram|8a
+vis|64
+visa|75
+visa |76
+vise|72
+visem|72
+visi|76
+visit|76
+visto|74
+vit|72
+vita|72
+viv|be
+vive|bb
+viver|b5
+vivo|91
+vivo |96
+viz|8b
+vizi|8b
+vizin|8b
+voc|6b
+voce|6c
+voces|6c
+vol|92
+volt|9f
+volta|98
+volte|8f
+von|93
+vont|94
+vonta|94
+vor |8e
+vor,|74
+vor, |74
 vosa|8a
-vosa |8c
-voss|70
-vossa|77
-vosso|75
-vot|73
-vota|77
-votar|77
-vou|8a
-vou |8c
+vosa |8d
+vosc|90
+vosco|90
+voss|6d
+vossa|76
+vosso|72
+vot|6f
+vota|74
+votar|75
+vou|8b
+vou |8f
+vou-|72
+vou-m|72
 voz|91
-vra|8c
 vro |73
-vros|8b
-vros |8b
-wi |92
-x, |70
-xa |72
-xa.|88
-xa. |88
-xam|8a
-xam |8d
-xao|77
-xao |77
-xar|97
-xar |95
-xara|89
-xaram|89
-xei|8d
-xei |8e
-xem|72
-xem |72
-xer|77
+vros|8a
+wi |8f
+x, |73
+xa |6c
+xa,|76
+xa, |76
+xa-|8d
+xa.|8f
+xa. |8f
+xam |8b
+xao |70
+xar|99
+xar |90
+xara|96
+xaram|96
+xei|90
+xei |91
+xem|6d
+xem |6d
 xim|8e
-ximo|93
-ximo |97
-xis|94
-xist|94
-xiste|78
-xisti|a3
+ximo|8f
+ximo |93
+xis|97
+xist|97
+xisti|a6
 xo |8f
-xo?|89
-xo? |89
 xou|75
-xou |76
-xpl|71
+xou |73
+xpl|70
 xpli|70
 xplic|70
-xpu|79
-xpul|79
-xpuls|79
-xta |77
-xta,|8e
-xta, |8e
-xti|8d
-xtin|8d
-xtint|8d
-xua|76
-xual|76
-xuali|76
-y, |76
-ya |75
-z, |77
-za |71
-zao|97
-zem|8e
-zem |8c
-zemo|8c
-zemos|8c
-zeng|89
-zenga|89
-zer|8e
-zer |8e
-zera|8a
-zeram|8a
-zes|8f
-zes |99
+xta |73
+xti|90
+xtin|90
+xtint|90
+xua|74
+xual|74
+xuali|75
+y, |75
+ya |74
+z? |96
+zao|a1
+zao |a4
+zem|8b
+zemo|8d
+zemos|8d
+zer|91
+zer |8c
+zera|8f
+zeram|8f
+zes |97
+zes,|76
+zes, |76
 zia|8e
-zia?|9c
-zia? |9c
+zia?|98
+zia? |98
 zina|8b
-zona |78
-zul|74
-zul |77
-zun|88
-zung|88
-zungu|8b
+zle|75
+zle |75
+zona |74
+zul?|8d
+zul? |8d
+zzl|75
+zzle|75
+zzle |75
 """

@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.8.0"
+VERSAO_DA_POLITICA: Final = "1.10.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -715,10 +715,10 @@ def impressao() -> str:
     padrao, e muda-lo muda o que o `kamba-router` devolve.
     """
     from . import aprendido, pesos_nomes, pesos_perigo, pesos_sensivel, regras, saida
-    from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR
+    from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_PERIGO
 
     conteudo = {
-        "prompt": [SISTEMA_DO_CLASSIFICADOR, FRASE_DO_SISTEMA],
+        "prompt": [SISTEMA_DO_CLASSIFICADOR, FRASE_DO_SISTEMA, SISTEMA_DO_PERIGO],
         # **E o que vive fora deste ficheiro e tambem decide**, e a revisao
         # adversarial mediu-o: as expressoes de redaccao, as marcas, a negacao,
         # os estados pagos e a ordem das regras. Mudar um deles mudava o
@@ -728,7 +728,7 @@ def impressao() -> str:
             aprendido.MINIMO_DE_PALAVRAS,
             [pesos_sensivel.PESOS, pesos_sensivel.ESCALA, pesos_sensivel.LIMIAR, pesos_sensivel.ORDENADAS],
             [pesos_nomes.PESOS, pesos_nomes.ESCALA, pesos_nomes.LIMIAR, pesos_nomes.ORDENADA],
-            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
+            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, aprendido.MINIMO_DE_FRASE, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
         ],
         "limiares": [
             TENTATIVAS_DE_INJECCAO,

@@ -325,6 +325,34 @@ jobs:
       KAMBA_DB_PORT: "5432"
       KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
       KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?o cofre entrega a senha do kamba_batch}
+  - nome: leitura-da-auditoria
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: db/auditoria.py
+      simbolo: def ler_com_registo
+    papeis:
+      - kamba_audit
+    periodicidade: nunca corre sozinho; uma pessoa cria um Job a partir dele, e o Pod acaba ao fim de quinze minutos
+    fonte: >-
+      Critério 9 do KAM-012 e o KAM-601: uma pessoa lê o registo de uma loja pelo papel de auditoria, e fica lá quem leu
+      e porquê (docs/runbooks/RB-K10-incidente-de-seguranca.md §2)
+    corre_hoje: em lado nenhum até este ticket; nenhum Pod montava a senha do kamba_audit
+    quem_chama: uma pessoa, à mão, com `kubectl create job --from=cronjob/leitura-da-auditoria`
+    modelo: db
+    comando:
+      - python
+      - db/auditoria.py
+      - esperar
+    redes:
+      - data
+    # Fica parado nos dois ambientes (tools/k3s_staging/ambiente.py). A hora só existe porque o CronJob a exige.
+    cron: "0 0 1 1 *"
+    prazo_s: 900
+    ambiente:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_AUDIT_PASSWORD: ${KAMBA_SECRET_DB_AUDIT_PASSWORD:?o cofre entrega a senha do kamba_audit}
   - nome: verificacao-dos-pagamentos
     estado: agendado
     ponto_de_entrada:

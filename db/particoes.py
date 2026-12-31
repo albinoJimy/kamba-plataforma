@@ -65,7 +65,6 @@ if _NUCLEO not in sys.path:
 
 from kamba_core.retencao import politica  # noqa: E402
 
-import ligacao  # noqa: E402
 import rls  # noqa: E402
 
 #: tabela -> (esquema, pai, classe da politica).
@@ -309,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     accoes.add_parser("criar", help="cria as dos dois meses seguintes, e a do corrente se ainda nao tiver linhas")
     accoes.add_parser("mover", help="cria um mes que ja tem linhas na DEFAULT, e leva-as").add_argument("mes", type=_mes)
     pedido = analisador.parse_args(argv)
+    # So aqui: a imagem do AGR leva este ficheiro para a purga diaria, e nao leva o `ligacao.py` (KAM-564).
+    import ligacao
+
     if pedido.accao == "mover":
         return 0 if mover_o_mes(GestorDeParticoes(lambda: ligacao.ligar("migrator")), pedido.mes) else 1
     hoje = datetime.now(timezone.utc).date()

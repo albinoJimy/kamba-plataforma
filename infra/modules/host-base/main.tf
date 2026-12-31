@@ -35,7 +35,8 @@ locals {
     chaves_ssh_de_breakglass         = var.chaves_ssh_de_breakglass
     referencia_do_segredo_breakglass = var.referencia_do_segredo_breakglass
     programa_breakglass_b64          = filebase64("${path.module}/kamba_breakglass.py")
-    contentor_da_base                = coalesce(var.contentor_da_base, "kamba-${var.ambiente}-postgres-1")
+    espaco_da_base                   = "kamba-${var.ambiente}" # KAM-613: a base corre no k3s, e nao no Docker.
+    contentor_da_base                = "postgres"
     base_da_plataforma               = var.base_da_plataforma
     # KAM-263: as accoes por perfil de chave.
     projecto_do_compose   = "kamba-${var.ambiente}"

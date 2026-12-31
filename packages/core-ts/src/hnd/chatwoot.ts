@@ -210,7 +210,7 @@ class Chamador {
         signal: controlador.signal,
       });
       if (resposta.status >= 500) {
-        throw new ProvedorIndisponivelError(`${caminho} respondeu ${resposta.status}`);
+        throw new ProvedorIndisponivelError(`${caminho} respondeu ${resposta.status}`, resposta.status);
       }
       if (!resposta.ok) {
         throw new RespostaInesperadaError(
@@ -462,17 +462,28 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
     let criada = false;
     if (accountId === undefined) {
       // Uma criação que parou antes de ligar o utilizador deixou a conta sem ninguém: usa-se essa.
-      const soltas = (await this.#plataforma<{ id: number; name: string }[]>("GET", "/accounts")).filter((c) => c.name === nome);
-      if (soltas.length > 1) throw new ContaIncoerenteError("duas_contas");
-      accountId = soltas[0]?.id;
+      const soltas = await contasComONome(this.#chamador, this.#tokenDaPlataforma, nome);
+      if (soltas !== null && soltas.length > 1) throw new ContaIncoerenteError("duas_contas");
+      accountId = soltas?.[0]?.id;
       if (accountId === undefined) {
         accountId = (await this.#plataforma<{ id: number }>("POST", "/accounts", { name: nome })).id;
         criada = true;
       }
-      await this.#plataforma("POST", `/accounts/${accountId}/account_users`, {
-        user_id: utilizador.id,
-        role: PAPEL_DO_UTILIZADOR,
-      });
+      try {
+        await this.#plataforma("POST", `/accounts/${accountId}/account_users`, {
+          user_id: utilizador.id,
+          role: PAPEL_DO_UTILIZADOR,
+        });
+      } catch (erro) {
+        // Sem a lista, a tentativa seguinte não achava esta conta e criava outra: apaga-se já, que só agora se sabe qual é.
+        // Com a lista boa fica: a tentativa seguinte retoma-a, e apagá-la era o que partia a lista.
+        if (criada && soltas === null) {
+          await this.#chamador
+            .vazio("DELETE", `/platform/api/v1/accounts/${accountId}`, this.#tokenDaPlataforma, {})
+            .catch(() => undefined);
+        }
+        throw erro;
+      }
     }
 
     const daConta = `/api/v1/accounts/${accountId}`;
@@ -521,6 +532,37 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
 /** O nome da conta de um *tenant*. É por ele que se retoma e que se desfaz uma criação a meio. */
 export function nomeDaConta(tenantId: string): string {
   return `kamba-${tenantId}`;
+}
+
+type ContaComNome = { readonly id: number; readonly name: string };
+
+/** Quanto se espera antes de ler a lista outra vez, para um 500 de passagem não passar por lista partida. ***Proposta***. */
+const ESPERA_ENTRE_LEITURAS_MS = 500;
+/** Quantas leituras se dão ao Chatwoot para acabar de apagar uma conta: 10 s. Medido vazio: menos de 1 s. ***Proposta***. */
+const LEITURAS_ATE_DESAPARECER = 20;
+
+const esperar = (ms: number): Promise<void> => new Promise((pronto) => setTimeout(pronto, ms));
+
+/**
+ * As contas com este nome, na lista de todas, ou `null` se a lista estiver **partida**: apagar uma conta deixa no
+ * Chatwoot a permissão dela, e daí em diante a lista responde 500 para sempre, seja qual for a loja. CONFIRMADO no
+ * v4.18.0 a 2026-12-30: a primeira loja desfeita impedia todas as seguintes de nascer. Só dois 500 seguidos contam, e
+ * outra falha qualquer sobe.
+ *
+ * shortcut: com a lista partida não se vê uma conta que ficou sem utilizador (o processo morreu entre os dois pedidos, ou
+ * a resposta do primeiro perdeu-se). Fica vazia no Chatwoot, sem *inbox* nem conversas, e a loja nasce com outra; revê-se
+ * se o Chatwoot passar a limpar a permissão.
+ */
+async function contasComONome(chamador: Chamador, token: string, nome: string): Promise<readonly ContaComNome[] | null> {
+  for (let leitura = 1; ; leitura += 1) {
+    try {
+      return (await chamador.json<ContaComNome[]>("GET", "/platform/api/v1/accounts", token, {})).filter((c) => c.name === nome);
+    } catch (erro) {
+      if (!(erro instanceof ProvedorIndisponivelError) || erro.estado !== 500) throw erro;
+      if (leitura === 2) return null;
+      await esperar(ESPERA_ENTRE_LEITURAS_MS);
+    }
+  }
 }
 
 /** O único estado para que se arquiva. Um valor fora do `enum` do Chatwoot dá 500 (medido). */
@@ -575,19 +617,58 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
     return "arquivada";
   }
 
-  /** As contas que a nossa chave da Platform API vê, para as achar pelo nome (KAM-530). */
-  async listarContas(): Promise<readonly { readonly id: number; readonly name: string }[]> {
-    return this.#chamador.json("GET", "/platform/api/v1/accounts", this.#tokenDaPlataforma, {});
+  /**
+   * As contas de um *tenant*, achadas pelo utilizador dele e, se a lista responder, também pelo nome (KAM-530).
+   *
+   * O `POST /users` devolve o utilizador que já tem este *email*. Vai **sem palavra-passe**: se ele não existir, o
+   * Chatwoot recusa com 422 em vez de o criar. `listaPartida` diz que uma conta sem utilizador podia estar lá e não se via.
+   */
+  async contasDaLoja(tenantId: string): Promise<{ readonly contas: readonly number[]; readonly listaPartida: boolean }> {
+    const nome = nomeDaConta(tenantId);
+    let suas: readonly ContaComNome[] = [];
+    try {
+      const utilizador = await this.#chamador.json<UtilizadorDoChatwoot>("POST", "/platform/api/v1/users", this.#tokenDaPlataforma, {
+        name: `kamba-provisioner-${tenantId}`,
+        email: `${nome}@handoff.invalid`,
+      });
+      suas = (utilizador.accounts ?? []).filter((c) => c.name === nome);
+    } catch (erro) {
+      if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 422) throw erro;
+    }
+    const soltas = await contasComONome(this.#chamador, this.#tokenDaPlataforma, nome);
+    return { contas: [...new Set([...suas, ...(soltas ?? [])].map((c) => c.id))], listaPartida: soltas === null };
+  }
+
+  /** O nome de uma conta, ou `null` se já não existe. */
+  async nomeDe(accountId: number): Promise<string | null> {
+    try {
+      return (await this.#chamador.json<ContaComNome>("GET", `/platform/api/v1/accounts/${accountId}`, this.#tokenDaPlataforma, {})).name;
+    } catch (erro) {
+      if (erro instanceof RespostaInesperadaError && erro.estado === 404) return null;
+      throw erro;
+    }
+  }
+
+  /**
+   * Só volta quando a conta já não existe. O `DELETE` responde 200 e quem apaga é um *job* do Chatwoot: com os
+   * *jobs* dele parados, a conta ficava viva e dava-se por apagada.
+   */
+  async esperarQueDesapareca(accountId: number): Promise<void> {
+    for (let leitura = 1; (await this.nomeDe(accountId)) !== null; leitura += 1) {
+      if (leitura === LEITURAS_ATE_DESAPARECER) {
+        throw new RespostaInesperadaError(`/platform/api/v1/accounts/${accountId}`, 200, "a conta ainda nao desapareceu");
+      }
+      await esperar(ESPERA_ENTRE_LEITURAS_MS);
+    }
   }
 
   /**
    * A conta apagada, com as conversas dela (KAM-332, critério 6): a purga do D30.
    *
-   * **A forma do pedido é NÃO VERIFICADO**: `DELETE /platform/api/v1/accounts/<id>`
-   * com o *token* da Platform API, um 2xx quando apaga e um 404 numa conta que já
-   * não existe, por analogia com o `PATCH` medido acima — ninguém o mediu na
-   * imagem fixada, nem se o Chatwoot apaga logo ou num *job* dele. O ensaio de
-   * contrato fixa esta forma contra um duplo; o simulacro em *staging* mede-a.
+   * `DELETE /platform/api/v1/accounts/<id>` com o *token* da Platform API. Medido na
+   * v4.18.0 (`docs/evidencia/KAM-530.md`): **o 200 só diz que o pedido ficou na
+   * fila**, e quem apaga é um *job* do Chatwoot. Quem precisa da conta fora chama
+   * a seguir o `esperarQueDesapareca`.
    *
    * O 404 conta como «já não existe» **só com duas confirmações**: a sonda diz
    * que a base é um Chatwoot (achado 5 do KAM-233), e a leitura da própria conta,

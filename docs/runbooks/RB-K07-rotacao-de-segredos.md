@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.4 |
+| Versão | 2.5 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -146,8 +146,8 @@ instalar outra vez a versão que lá está ([`instalar-producao.md`](instalar-pr
 
 O procedimento é o de [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md), com a
 ordem do §4 dele em incidente (parar o proxy, fornecedores, *master key*, chaves
-virtuais). Em `staging` a `litellm_master_key` troca-se com `trocar` (§3.0): o proxy reinicia, e durante esse
-tempo as respostas saem do modo de recurso. A do fornecedor entra pelo `segredos --doppler --so`.
+virtuais). Em `staging` a `litellm_master_key` troca-se com `trocar` (§3.0): o proxy antigo atende até o
+novo estar pronto (KAM-567, por medir em `staging`). A do fornecedor entra pelo `segredos --doppler --so`.
 
 A `stt_provider_key` troca-se como a do fornecedor: emitir, guardar, reiniciar, experimentar um áudio, revogar a antiga. A
 `litellm_screening_key` é uma chave virtual da própria plataforma: apaga-se a antiga no proxy e provisiona-se outra (§3 dessa página).
@@ -473,6 +473,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.5 | 2026-12-30 | **KAM-567**: o §3.3, o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
 | 2.4 | 2026-12-30 | **KAM-577**: o que a troca em `staging` mediu. A da fila pára o Chatwoot (§3.14), e a da base tem o corte verdadeiro (§3.13). | Equipa KAMBÁ (redigido por agente) |
 | 2.3 | 2026-12-30 | **KAM-609**: a chave do fornecedor de SMS guarda-se com o nome dele à frente (§3.11) | Equipa KAMBÁ (redigido por agente) |
 | 2.2 | 2026-12-29 | **KAM-592**: o `sms_alertas_destino`, o telefone que recebe os alertas em `prod` (§3.17) | Equipa KAMBÁ (redigido por agente) |

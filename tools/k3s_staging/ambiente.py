@@ -116,10 +116,11 @@ _ROTA_DO_LOTE = {
 
 
 def _parada(nome: str) -> dict[str, str]:
-    return {"reanalise-do-screening": (
+    a_mao = {"leitura-da-auditoria": "KAM-601: so uma pessoa o corre, com um motivo; o CronJob e o molde do Job que ela cria."}
+    return a_mao | ({"reanalise-do-screening": (
         "KAM-499: gasta com o classificador e tira conteudos de venda, e o custo e ordem do fundador. Em producao "
         "liga-se com a ficha do produto, e nunca depois dela."
-    )} if nome in RELEITURA_PARADA_EM else {}
+    )} if nome in RELEITURA_PARADA_EM else {})
 
 
 def _medida(nome: str) -> dict[tuple[str, str], tuple[str, str]]:

@@ -40,7 +40,7 @@ from compose_prod import segredos as segredos_de_prod
 from env_dev import gerar as env_dev
 from kamba_yaml import load_file
 
-from . import fonte
+from . import fonte, versoes
 from .ambiente import STAGING, Ambiente
 
 CONFIGURACAO = STAGING.configuracao
@@ -404,6 +404,7 @@ if lido.stdout.strip():
     for chave, valor in (json.loads(lido.stdout).get("data") or {}).items():
         actuais[chave] = base64.b64decode(valor).decode()
 
+@SUBIR@
 
 def b64(octetos):
     return base64.b64encode(secrets.token_bytes(octetos)).decode()
@@ -556,33 +557,24 @@ objecto = {
 if versao_lida:
     # KAM-577: uma troca que la escreva entretanto ganha. Sem isto, este comando repunha a chave de antes dela.
     objecto["metadata"]["resourceVersion"] = versao_lida
+
+# O que se le de fora: os nomes, e a versao de cada chave, que sobe quando o valor muda (KAM-610). Os Pods trocam-se
+# por ela, e nenhum valor sai do no para se saber que mudou.
+espaco_nome = ESPEC["espaco"]["metadata"]["name"]
+mudaram = sorted(n for n in set(valores) | set(actuais) if valores.get(n) != actuais.get(n))
+if mudaram and mudar_os_nomes(espaco_nome, ESPEC["nomes_cm"], lambda d: dict(d, **subir_as_versoes(d, mudaram, valores))) is None:
+    # Antes dos valores: se o comando cair entre os dois, a repeticao ja nao via mudanca, e quem le a chave ficava com a antiga.
+    sair(1, "a versao dos valores nao subiu, e nenhum valor mudou; repita")
 escrito = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
                   entrada=json.dumps(objecto))
 if escrito.returncode != 0:
     sair(1, "o Secret nao se escreveu, ou mudou entretanto por outro comando; repita")
-
-# O que se le de fora: os nomes, e uma versao que sobe quando um valor muda. Os Pods trocam-se
-# por ela, e nenhum valor sai do no para se saber que mudou.
-espaco_nome = ESPEC["espaco"]["metadata"]["name"]
-lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "--ignore-not-found",
-               "-o", "jsonpath={.data.versao}")
-if lida.returncode != 0:
-    sair(1, "a versao dos valores nao se leu")
-versao = int(lida.stdout.strip() or "0")
-if valores != actuais:
-    versao += 1
-nomes_cm = {
-    "apiVersion": "v1", "kind": "ConfigMap",
-    "metadata": {"name": ESPEC["nomes_cm"], "namespace": espaco_nome},
-    "data": {"nomes": " ".join(sorted(valores)), "versao": str(versao)},
-}
-# KAM-333: o `atendimento` sobe a versao por `kubectl patch`, e fica dono do campo; sem forcar,
-# o servidor recusava esta escrita por conflito (medido em staging a 2026-12-11).
-if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-staging", "-f", "-",
-           entrada=json.dumps(nomes_cm)).returncode != 0:
-    sair(1, "os nomes nao se escreveram")
+escritos = mudar_os_nomes(espaco_nome, ESPEC["nomes_cm"],
+                          lambda d: dict(subir_as_versoes(d, [], valores), nomes=" ".join(sorted(valores))))
+if escritos is None:
+    sair(1, "os nomes nao se escreveram; repita")
 print("segredos: %d chaves, %d geradas e %d mantidas; versao %d" % (
-    len(valores), contas["geradas"], contas["mantidas"], versao))
+    len(valores), contas["geradas"], contas["mantidas"], int(escritos["versao"])))
 print("segredos: por preencher: " + (", ".join(por_preencher) or "nenhuma"))
 if cifrados:
     print("segredos: cifrados: " + ", ".join(cifrados))
@@ -590,7 +582,7 @@ if por_cifrar:
     # O resto ficou escrito; o que se deu em claro e nao se cifrou nao fica, nem em claro.
     sair(1, "por cifrar: " + "; ".join(por_cifrar) + ". Com o servico a correr (o `aplicar`), corra o "
          "`segredos` outra vez")
-'''
+'''.replace("@SUBIR@", versoes.SUBIR)
 
 
 def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str], kubectl: list[str],

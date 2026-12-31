@@ -57,6 +57,7 @@ from kamba_core.catalogo.exif import ImagemLimpa, formato, tem_metadados
 from kamba_core.catalogo.extraccao import CAMPOS_DA_VISAO, CHAVE_DA_ETIQUETA
 
 from .. import metricas as metricas_mod
+from ..passos_do_turno import Passo, medido
 from ..privacidade.minimizacao import (
     MensagemMinimizada,
     MinimisedText,
@@ -241,6 +242,7 @@ class ClienteDeLlm:
         # Fora do `except`: o `__context__` nao leva a excepcao do cofre.
         raise _ChaveIndisponivel(falhou)
 
+    @medido(Passo.MODELO)
     def chamar(
         self,
         papel: str,
@@ -364,6 +366,7 @@ class ClienteDeLlm:
 
         return self._conseguiu(alias, ctx, corpo, cabecalhos, inicio)
 
+    @medido(Passo.MODELO)
     def embeber(
         self,
         papel: str,
@@ -456,6 +459,7 @@ class ClienteDeLlm:
             latencia_ms=resposta.latencia_ms,
         )
 
+    @medido(Passo.MODELO)
     def ver(
         self,
         imagem: ImagemLimpa,

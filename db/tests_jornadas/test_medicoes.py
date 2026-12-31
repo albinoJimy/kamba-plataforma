@@ -65,6 +65,7 @@ SO_EM_STAGING = {
     "apagar_a_pedido": "espera pela volta do lote, que esta pilha nao tem; o apagamento corre em `tests_lote.test_apagamentos`",
     "copia_dos_dados": "abre a pagina pelo `onboarding-lote`, que esta pilha nao tem; a copia corre em `tests_lote.test_copia_dos_dados`",
     "textos_do_codigo": "corre no Pod do lote, que esta pilha nao tem, e so diz alguma coisa com SMS verdadeiros",
+    "textos_do_parar": "le os textos que a imagem instalada tem em cada Pod da entrada; as chaves e os textos correm em `consentimento.test.ts`",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
     "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "conta_confirmada": "corre depois da volta do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_conta_confirmada`",

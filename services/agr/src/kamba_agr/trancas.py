@@ -97,6 +97,7 @@ from typing import Any
 
 from .consultas import SQL_DESTRANCAR_THREAD, SQL_TRANCAR_THREAD
 from .ligacao import aproveitar
+from .passos_do_turno import Passo, passo
 
 #: Quando este turno tomou a tranca (`time.monotonic`), ou `None` fora dela.
 #: As tarefas que o LangGraph cria dentro do turno herdam-no. Quem o le e o
@@ -249,9 +250,10 @@ class TrancaDeConversas:
         """
         trinco = self._trinco_do_thread(thread_id)
         async with trinco:
-            if self._antes is not None:
-                await self._antes()
-            await self._esperar_pela_tranca(thread_id)
+            with passo(Passo.TRANCA):
+                if self._antes is not None:
+                    await self._antes()
+                await self._esperar_pela_tranca(thread_id)
             anterior = TRANCADO_DESDE.get()
             TRANCADO_DESDE.set(time.monotonic())
             try:
@@ -259,7 +261,8 @@ class TrancaDeConversas:
             finally:
                 TRANCADO_DESDE.set(anterior)
                 try:
-                    largou = await self._executar(SQL_DESTRANCAR_THREAD, thread_id)
+                    with passo(Passo.LARGAR_A_TRANCA):
+                        largou = await self._executar(SQL_DESTRANCAR_THREAD, thread_id)
                 finally:
                     self._largar_o_trinco(thread_id)
                 if largou is False:

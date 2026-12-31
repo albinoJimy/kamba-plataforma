@@ -22,6 +22,13 @@ export class ChatwootFalso {
   readonly pedidos: string[] = [];
   /** O pedido que falha, como `POST /inboxes`: parte uma ligação a meio. */
   falhaEm: string | null = null;
+  /** As permissões que as contas apagadas deixaram: com uma, a lista das contas responde 500. */
+  permissoesOrfas = 0;
+  /** Quantas vezes a lista responde 500 de passagem, com ela boa. */
+  quinhentosNaLista = 0;
+  /** Quantas leituras uma conta apagada ainda responde: quem apaga é um *job*, e o `DELETE` responde antes. */
+  leiturasAteDesaparecer = 0;
+  readonly #condenadas = new Map<number, number>();
   #seguinte: number;
 
   constructor(primeiroId = 1) {
@@ -41,6 +48,7 @@ export class ChatwootFalso {
     const corpo = (o.body === undefined ? {} : JSON.parse(String(o.body))) as Record<string, unknown>;
     if (dito === this.falhaEm) return new Response("avaria", { status: 422 });
     const resposta = this.#responder(metodo, caminho, corpo);
+    if (typeof resposta === "number") return new Response("{}", { status: resposta });
     return resposta === undefined ? new Response("{}", { status: 404 }) : new Response(JSON.stringify(resposta), { status: 200 });
   }) as unknown as typeof fetch;
 
@@ -53,6 +61,14 @@ export class ChatwootFalso {
     return { id: b.id, name: b.name, account_id: b.account_id, access_token: b.token };
   }
 
+  /** Como o v4.18.0: a permissão da conta fica, e a lista parte-se com ela. */
+  #apagar(id: number): void {
+    const onde = this.contas.findIndex((c) => c.id === id);
+    if (onde < 0) return;
+    this.permissoesOrfas += 1;
+    this.contas.splice(onde, 1);
+  }
+
   #responder(metodo: string, caminho: string, corpo: Record<string, unknown>): unknown {
     const id = () => this.#seguinte++;
     const daPlataforma = /^\/platform\/api\/v1\/(.*)$/.exec(caminho)?.[1];
@@ -61,6 +77,7 @@ export class ChatwootFalso {
       if (tipo === "users" && metodo === "POST") {
         let u = this.utilizadores.find((x) => x.email === corpo["email"]);
         if (u === undefined) {
+          if (corpo["password"] === undefined) return 422;
           const novo = id();
           u = { id: novo, email: String(corpo["email"]), token: `valor-do-utilizador-${novo}` };
           this.utilizadores.push(u);
@@ -76,9 +93,18 @@ export class ChatwootFalso {
         return {};
       }
       if (tipo === "accounts" && metodo === "DELETE") {
-        const onde = this.contas.findIndex((c) => c.id === Number(qual));
-        return onde < 0 ? undefined : this.contas.splice(onde, 1)[0];
+        if (!this.contas.some((c) => c.id === Number(qual))) return undefined;
+        this.#condenadas.set(Number(qual), this.leiturasAteDesaparecer);
+        if (this.leiturasAteDesaparecer === 0) this.#apagar(Number(qual));
+        return {};
       }
+      if (tipo === "accounts" && metodo === "GET" && qual !== undefined) {
+        const faltam = this.#condenadas.get(Number(qual));
+        if (faltam === 0) this.#apagar(Number(qual));
+        else if (faltam !== undefined) this.#condenadas.set(Number(qual), faltam - 1);
+        return this.contas.find((c) => c.id === Number(qual));
+      }
+      if (tipo === "accounts" && metodo === "GET" && (this.permissoesOrfas > 0 || this.quinhentosNaLista-- > 0)) return 500;
       if (tipo === "accounts" && metodo === "GET") return this.contas.map(({ id: i, name }) => ({ id: i, name }));
       if (tipo === "accounts") {
         const conta = { id: id(), name: String(corpo["name"]), utilizadores: [] };

@@ -113,6 +113,8 @@ export function montarDocumentos(o: {
     cartaoPeloDono: o.portas.cartaoPeloDono,
     aoFalhar: (_passo, erro) =>
       o.log.error({ outcome: "documentos_avaliar_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" }),
+    aoNaoReceber: (erro, demoraMs) =>
+      o.log.error({ outcome: "documento_por_receber", error_code: erro instanceof Error ? erro.name : "desconhecido", latency_ms: demoraMs }),
   });
   const ciclo = new CicloDosDocumentos({
     lote: o.lote,

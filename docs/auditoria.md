@@ -197,6 +197,9 @@ sai são números de linha e resumos.
 
 O nome é **declarado**: o papel é um só, e a base não sabe quem o usa.
 
+**Numa pilha instalada corre-se no Pod da `leitura-da-auditoria`**, o único que tem a chave do `kamba_audit`: os comandos
+estão no [RB-K10](runbooks/RB-K10-incidente-de-seguranca.md) §2. O `esperar` é o que mantém esse Pod de pé, e não lê nada.
+
 O `breakglass` (KAM-259) lista as aberturas e os fechos de acesso de excepção de uma
 chave, por ordem, com a hora, o ambiente e o *host*, e o resumo que emparelha as duas
 linhas de uma sessão. Desde o KAM-263 lista também as acções de cada sessão
@@ -303,3 +306,4 @@ contra um prazo que ninguém confirmou apaga prova que a lei pode exigir.
 | 1.5 | Dezembro 2026 | KAM-503: a linha do `kamba_breakglass` no §7 ganha a decisão dos nomes de produtos (revisão `0151`). | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | KAM-529: a linha do `kamba_breakglass` no §7 ganha a decisão sobre as lojas limitadas (revisão `0163`). | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-601**: ler o registo deixa registo (§6 e §7, revisão `0207`), e o §8 perde as duas linhas que diziam por medir e por fazer. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-601**: o §6 diz onde se lê o registo numa pilha instalada. | Equipa KAMBÁ (redigido por agente) |

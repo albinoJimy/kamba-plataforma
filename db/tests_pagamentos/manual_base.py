@@ -133,6 +133,7 @@ class ComConfirmacaoManual(ComLedger):
                 "payment_confirmation_suspensions",
                 "retained_payment_reviews",
                 "manual_confirmations",
+                "owner_phone_changes",
             ):
                 # Um ensaio de descida recusada deixa a base abaixo da revisao que criou a tabela.
                 self.semente.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))

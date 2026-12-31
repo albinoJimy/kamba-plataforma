@@ -63,7 +63,7 @@ from kamba_core.destinos import (
     exigir_ambiente,
     ler_excepcao,
 )
-from kamba_core.logger import Logger, codigo_com_classe, instalar
+from kamba_core.logger import Logger, codigo_com_classe, id_opaco, instalar
 from kamba_core.secrets import AMBIENTES, EnvSecretProvider, Secrets
 from kamba_core.storage import criar_storage_s3
 from kamba_core.storage import ler_config as ler_config_do_sto
@@ -124,10 +124,12 @@ from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
+from .nomes_dos_artigos import NomesDosArtigos
 from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
 from .loja_parada import paragem_ligada
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
+from .passos_do_turno import TurnoMedido, linhas_do_registo
 from .ligacao import (
     ligar_para_accoes,
     ligar_para_saida,
@@ -581,6 +583,24 @@ def pesquisa_por_descricao_ligada() -> bool:
 VARIAVEL_DO_ESTADO_DA_CONVERSA = "KAMBA_ESTADO_DA_CONVERSA"
 
 
+#: KAM-612. Quanto demora cada passo de um turno, no registo: so `ligada` a liga. Sao umas vinte linhas por mensagem,
+#: e por isso liga-se para medir e nao fica ligada em producao.
+VARIAVEL_DOS_PASSOS = "KAMBA_PASSOS_DO_TURNO"
+
+
+def escritor_dos_passos(log: Logger) -> Callable[[TurnoMedido], None] | None:
+    if os.environ.get(VARIAVEL_DOS_PASSOS, "") != "ligada":
+        return None
+
+    def escrever(turno: TurnoMedido) -> None:
+        # O `turn_id` e o `wamid`, que leva o numero do cliente dentro: vai o resumo, como nas outras linhas dele.
+        turn_id = id_opaco(turno.turn_id)
+        for campos in linhas_do_registo(turno):
+            log.info(turn_id=turn_id, **campos)
+
+    return escrever
+
+
 #: KAM-413. Quem junta um artigo ao carrinho ve ate tres produtos da mesma loja, uma vez por carrinho: so
 #: `ligada` a liga, com a jornada, a `VARIAVEL_DO_TRADUTOR`, a do carrinho de varias linhas e a
 #: `VARIAVEL_DOS_FILTROS`, que escreve a categoria no indice. A loja desliga-as na definicao
@@ -650,29 +670,27 @@ def portas_por_ligar(verticais: Any, por_vertical: Mapping[str, Mapping[str, Any
     return (*linhas, "stt")
 
 
-def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool) -> dict[str, Any]:
+def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool, artigos: Any = None) -> dict[str, Any]:
     """As portas `classificador` e `classificador_de_guarda` do Vendedor (KAM-359).
 
     Vazio com a flag desligada: as duas ficam por ligar e decidem as regras.
 
-    shortcut: sem a `PortaDeCatalogo` do KAM-112, um nome de produto que se pareca
-    com dado pessoal chega mascarado ao modelo; revê-se quando o processo tiver a
-    porta do catalogo do *tenant* ligada (achado A8 da revisao).
+    `artigos` diz de que artigos da loja o cliente fala, para nao se esconderem (KAM-604).
     """
     if not ligados:
         return {}
     return {
         "classificador": ClassificadorDeIntencao(
-            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+            cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
         ),
         "classificador_de_guarda": ClassificadorDeGuarda(
-            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+            cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
         ),
     }
 
 
 def portas_do_tradutor(
-    cliente_de_llm: Any, log: Any, *, ligado: bool, classificadores: bool
+    cliente_de_llm: Any, log: Any, *, ligado: bool, classificadores: bool, artigos: Any = None
 ) -> dict[str, Any]:
     """As portas do tradutor de escolhas (KAM-458). Vazio com a flag desligada.
 
@@ -695,7 +713,7 @@ def portas_do_tradutor(
         **(
             {
                 "classificador_de_escolha": ClassificadorDeEscolha(
-                    cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+                    cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
                 )
             }
             if classificadores
@@ -1243,8 +1261,11 @@ def main() -> int:
         and os.environ.get(VARIAVEL_DA_IDENTIFICACAO, "") == "ligada"
         else None
     )
+    artigos = NomesDosArtigos(
+        ligar_para_leitura, aviso=lambda: log.warn(outcome="artigos", error_code="artigos_por_ler")
+    )
     portas_do_vendedor = classificadores_do_vendedor(
-        cliente_de_llm, classificadores_ligados(valor_da_flag)
+        cliente_de_llm, classificadores_ligados(valor_da_flag), artigos
     )
     log.info(
         outcome="llm_gateway_pronto",
@@ -1499,6 +1520,7 @@ def main() -> int:
             ligado=os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
             and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
             classificadores=classificadores_ligados(valor_da_flag),
+            artigos=artigos,
         ),
         **portas_da_entrada(
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
@@ -1671,6 +1693,7 @@ def main() -> int:
         ).escreveu
     executor = ExecutorDeTurnos(
         trancas=trancas,
+        escrever_os_passos=escritor_dos_passos(log),
         ler_palavra=leitor(ligar_para_leitura),
         # A porta do turno (KAM-186): resolve a vertical pelo registo e pelo
         # entitlement, le a admissao, e devolve o grafo dela. Uma vertical

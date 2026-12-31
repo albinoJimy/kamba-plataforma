@@ -45,6 +45,7 @@ from compose_prod import envoy, segredos
 
 from . import fonte, gerar, jobs, lint
 from . import valores as valores_mod
+from . import versoes as versoes_mod
 from .ambiente import STAGING, Ambiente
 
 IMAGENS = "infra/k3s/imagens.local.json"
@@ -223,25 +224,25 @@ def exigidas_em_prod(raiz: Path) -> set[tuple[str, str]]:
     }
 
 
-def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> str:
-    """As chaves que os moldes leem, todas no Secret, e a versao dos valores.
+def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> dict[str, str]:
+    """As chaves que os moldes leem, todas no Secret; devolve a versao de cada uma (`versoes.do_servico`).
 
     **Nunca le o Secret**: mesmo com um modelo que so imprime os nomes, a API devolve o objecto
     inteiro ao `kubectl` desta maquina (achado da revisao do KAM-294). Le o ConfigMap que o guiao
     escreve ao lado, com os nomes e a versao.
     """
     lido = cluster.exigir(
-        "get", "configmap", classificacao.configuracao.ambiente.nomes_do_segredo, "--ignore-not-found", "-o", "jsonpath={.data.nomes}|{.data.versao}",
+        "get", "configmap", classificacao.configuracao.ambiente.nomes_do_segredo, "--ignore-not-found", "-o", "json",
     ).strip()
-    nomes_texto, _, versao = lido.partition("|")
-    nomes_ = nomes_texto.split()
+    dados = (json.loads(lido).get("data") or {}) if lido else {}
+    nomes_ = dados.get("nomes", "").split()
     em_falta = sorted(set(classificacao.base) - set(nomes_))
     if em_falta:
         raise Recusado(
             f"o Secret `{classificacao.configuracao.ambiente.segredo}` nao tem {len(em_falta)} chave(s): corra antes "
             f"o comando `{'valores-de-prod' if classificacao.configuracao.ambiente.tudo_do_cofre else 'segredos'}` (" + ", ".join(em_falta[:5]) + ("..." if len(em_falta) > 5 else "") + ")"
         )
-    return versao
+    return {n: dados[n] for n in ("versao", "versoes") if n in dados}
 
 
 _TOKEN = re.compile(r"[A-Za-z0-9+/=_-]{20,}")
@@ -488,7 +489,7 @@ class Cluster:
         for nome in implantacoes:
             # KAM-424: a espera e por replica. O *rolling update* troca um Pod de cada vez, e com o no
             # carregado o `gwy` de duas replicas levou 166 s contra os 120 s de uma espera so.
-            espera = self.espera * getattr(self, "replicas_pedidas", {}).get(nome, 1)
+            espera = self.espera * max(getattr(self, "replicas_pedidas", {}).get(nome, 1), gerar.ESPERAS.get(nome, 1))
             try:
                 self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={espera}s", tempo=espera + 60)
             except Falhou as erro:
@@ -819,7 +820,7 @@ def _preparar_a_base(raiz: Path, cluster: Cluster, servicos: dict[str, fonte.Ser
 
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],
              imagens: dict[str, str], mapas: dict[str, dict], classificacao: valores_mod.Classificacao,
-             versao: str = "", com_base: bool = True) -> int:
+             versao: dict[str, str] | None = None, com_base: bool = True) -> int:
     amb = cluster.amb
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
@@ -828,16 +829,22 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     cluster.prontos([gerar.DNS])
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
     moldes = {o["metadata"]["name"]: o["data"] for f in objectos.values() for o in f if o["kind"] == "ConfigMap"}
+    de_agendados = {o["metadata"]["name"]: o for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])
+                    if o["kind"] == "CronJob"}
+
+    def dos_valores(objectos_: Iterable[dict]) -> str:
+        return versoes_mod.do_servico(versao or {}, objectos_, (amb.segredo, amb.segredo_das_trocas))
+
     marcas = {
-        # A versao dos valores entra no resumo de quem le o Secret: um valor que muda troca os Pods.
+        # KAM-610: a versao das chaves que o servico le entra no resumo: um valor que muda troca os Pods que o leem.
         n: resumo(
             moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"),
-            versao if servicos[n].com_lancador else "",
+            dos_valores(o for o in objectos[f"{n}.yaml"] if o["kind"] == "Deployment"),
         )
         for n in servicos
     } | {
-        # Os *jobs* (KAM-280): o molde deles e a versao dos valores, como os servicos.
-        j.nome: resumo(moldes.get(f"{j.nome}-segredos"), mapas["lancador"]["data"], versao)
+        # Os *jobs* (KAM-280): o molde deles e a versao das chaves que leem, como os servicos.
+        j.nome: resumo(moldes.get(f"{j.nome}-segredos"), mapas["lancador"]["data"], dos_valores([de_agendados[j.nome]]))
         for j in jobs.agendados(jobs.ler(raiz, amb))
     }
 

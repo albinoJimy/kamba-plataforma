@@ -264,6 +264,7 @@ def _locais(
     original: str,
     achados: list[Achado],
     reclamados: tuple[negocio.Intervalo, ...],
+    artigos: tuple[negocio.Intervalo, ...] = (),
 ) -> None:
     """Moradas e referencias de local: dicionario **ou** contexto.
 
@@ -275,7 +276,13 @@ def _locais(
        («entregar em Nova Esperanca»), e entao mascara-se a palavra mesmo que o
        toponimo nao esteja no dicionario — que e o unico mecanismo que apanha os
        bairros que a lista nao tem, e e por isso que o limiar e 90% e nao 99%.
+
+    `artigos` sao os intervalos do nome inteiro de um artigo da loja: «Cerveja Luanda» nao e uma morada (KAM-604).
     """
+
+    def do_artigo(inicio: int, fim: int) -> bool:
+        return any(i <= inicio and fim <= f for i, f in artigos)
+
     for nome in LOCAIS:
         inicio = 0
         while (achado := dobrado.find(nome, inicio)) != -1:
@@ -288,14 +295,14 @@ def _locais(
                 continue
             if fim < len(dobrado) and (dobrado[fim].isalnum() or dobrado[fim] == "_"):
                 continue
-            if _aceitar(achados, reclamados, achado, fim):
+            if not do_artigo(achado, fim) and _aceitar(achados, reclamados, achado, fim):
                 achados.append(Achado(achado, fim, MORADA, original[achado:fim]))
 
     for encontrado in _SEQUENCIA_CAPITALIZADA.finditer(original):
         inicio, fim = encontrado.start(), encontrado.end()
         if not _contexto_antes(dobrado, inicio, CONTEXTO_DE_LOCAL):
             continue
-        if _aceitar(achados, reclamados, inicio, fim):
+        if not do_artigo(inicio, fim) and _aceitar(achados, reclamados, inicio, fim):
             achados.append(Achado(inicio, fim, MORADA, original[inicio:fim]))
 
 
@@ -463,10 +470,30 @@ def palavras_de(do_catalogo: frozenset[str]) -> frozenset[str]:
 _DO_CLIENTE: Final = re.compile(r'<dados origem="mensagem_do_cliente">\n(.*?)\n</dados>', re.DOTALL)
 
 
+def _sem_as_da_loja(
+    dobrado: str, inicio: int, fim: int, protegidas: frozenset[str]
+) -> list[tuple[int, int]]:
+    """O que sobra de um nome sem as palavras do catalogo: «Tio Kiala», numa loja com «Arroz Tio Lucas», da «Kiala»."""
+    sobras: list[tuple[int, int]] = []
+    seguida = False
+    for palavra in re.finditer(r"\S+", dobrado[inicio:fim]):
+        if palavra[0] in protegidas:
+            seguida = False
+            continue
+        de, ate = inicio + palavra.start(), inicio + palavra.end()
+        if seguida:
+            sobras[-1] = (sobras[-1][0], ate)
+        else:
+            sobras.append((de, ate))
+        seguida = True
+    return sobras
+
+
 def detectar(
     texto: str,
     *,
     do_catalogo: frozenset[str] = frozenset(),
+    artigos: frozenset[str] = frozenset(),
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
     contexto: bool = True,
     formas: bool = True,
@@ -474,7 +501,8 @@ def detectar(
     """Os achados de PII em `texto`, por ordem de posicao.
 
     `do_catalogo` sao os nomes que nao se mascaram (criterio 5), na forma
-    dobrada; `padrao_de_nif` e o padrao do NIF, e `None` desliga-o (ver a nota do
+    dobrada; `artigos`, os que o cliente disse por inteiro, em que nem um lugar se
+    mascara (KAM-604); `padrao_de_nif` e o padrao do NIF, e `None` desliga-o (ver a nota do
     modulo); `contexto` vai ao `negocio.reclamar` (ver la). `formas` junta o que o
     `formas.py` reconhece (KAM-600): a guarda de saida desliga-o, porque o texto
     dela e o da loja e nao o do cliente.
@@ -512,9 +540,9 @@ def detectar(
     if formas:
         # O que esta **dentro** de um nome do catalogo e o artigo, e nao se mascara (criterio 5):
         # «Tapete Rua Grande» e um produto. Uma morada que contem um nome de la continua a ser morada.
-        artigos = [m.span() for nome in do_catalogo if nome in dobrado for m in re.finditer(rf"(?<![a-z0-9]){re.escape(nome)}(?![a-z0-9])", dobrado)]
+        do_nome = [m.span() for nome in do_catalogo if nome in dobrado for m in re.finditer(rf"(?<![a-z0-9]){re.escape(nome)}(?![a-z0-9])", dobrado)]
         for tipo, inicio, fim in formas_mod.com_marcador(dobrado, texto):
-            if any(i <= inicio and fim <= f for i, f in artigos):
+            if any(i <= inicio and fim <= f for i, f in do_nome):
                 continue
             if _aceitar(inequivocos, (), inicio, fim):
                 inequivocos.append(Achado(inicio, fim, tipo, texto[inicio:fim]))
@@ -541,7 +569,14 @@ def detectar(
         for inicio, fim in formas_mod.pessoas(dobrado, texto, protegidas):
             if _aceitar(achados, reclamados, inicio, fim):
                 achados.append(Achado(inicio, fim, PESSOA, texto[inicio:fim]))
-    _locais(dobrado, texto, achados, reclamados)
+    # So letras, algarismos e o que os separa: «T-Shirt Luanda» le-se tambem como «t shirt luanda».
+    ditos = tuple(
+        m.span()
+        for nome in artigos
+        if (palavras := re.findall(r"\w+", nome))
+        for m in re.finditer(rf"\b{r'\W+'.join(map(re.escape, palavras))}\b", dobrado)
+    )
+    _locais(dobrado, texto, achados, reclamados, ditos)
     _pessoas(dobrado, texto, achados, reclamados, do_catalogo)
     if formas:
         # KAM-604: so na mensagem do cliente. O pedido ao modelo e o catalogo passam por aqui tambem,
@@ -552,9 +587,8 @@ def detectar(
         for bloco in _DO_CLIENTE.finditer(texto):
             for inicio, fim in nomes_de_pessoa(bloco[1]):
                 inicio, fim = inicio + bloco.start(1), fim + bloco.start(1)
-                if not protegidas.isdisjoint(dobrado[inicio:fim].split()):
-                    continue
-                if _aceitar(achados, reclamados, inicio, fim):
-                    achados.append(Achado(inicio, fim, PESSOA, texto[inicio:fim]))
+                for de, ate in _sem_as_da_loja(dobrado, inicio, fim, protegidas):
+                    if _aceitar(achados, reclamados, de, ate):
+                        achados.append(Achado(de, ate, PESSOA, texto[de:ate]))
 
     return tuple(sorted(achados, key=lambda a: (a.inicio, a.fim)))

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K10** |
-| Versão | 1.1 |
+| Versão | 1.3 |
 | Cenário | Fuga, acesso indevido, credencial em posse de terceiro, ou comprometimento confirmado ou suspeito |
 | Severidade | **P1** à entrada; a classe final (P1–P4) dá-a a triagem do procedimento |
 | Alertas que o activam | `tool_com_dados_de_outro` e `resposta_com_fuga_travada` (P2, KAM-600): são **tentativas travadas**, e a triagem diz se são um incidente. Ver §1 |
@@ -74,10 +74,28 @@ python db/auditoria.py verificar --tenant "<tenant_id>"
 ```
 `não verificado` contra produção (não há). A ferramenta, os argumentos e os
 códigos de saída são os de `db/auditoria.py` (KAM-012), documentados em
-[`../auditoria.md`](../auditoria.md). Liga-se à base pelas variáveis de
-`db/ligacao.py` (`KAMBA_DB_HOST`, `KAMBA_DB_PORT`, `KAMBA_DB_NAME` e a palavra-passe
-do papel, pelo cofre) — e **hoje não há onde o correr**: o `postgres` de produção não
-publica porta e só está na rede interna `data` ([RB-K08](RB-K08-base-de-dados-e-restauro.md) §2.3).
+[`../auditoria.md`](../auditoria.md).
+
+**Onde se corre** (KAM-601): no nó, num Pod que só tem a chave do `kamba_audit`. O `leitura-da-auditoria` é um CronJob
+parado, que serve de molde. O Pod espera por ti e acaba ao fim de quinze minutos.
+
+```bash
+N=kamba-staging            # ou kamba-prod
+J=leitura-$(date -u +%H%M%S)
+kubectl -n $N create job --from=cronjob/leitura-da-auditoria $J
+kubectl -n $N wait --for=jsonpath='{.status.ready}'=1 job/$J --timeout=180s
+
+# A cadeia da loja, e depois as linhas dela. Cada um deixa uma linha `audit.read` com o --por e o --motivo.
+QUEM="--papel audit --tenant <tenant_id> --por <o-teu-codigo> --motivo <numero-do-incidente>"
+kubectl -n $N exec job/$J -- /bin/sh /run/kamba/lancador.sh python db/auditoria.py verificar $QUEM
+kubectl -n $N exec job/$J -- /bin/sh /run/kamba/lancador.sh python db/auditoria.py ler $QUEM > auditoria-<numero-do-incidente>.tsv
+
+kubectl -n $N delete job $J
+```
+`verificado` em `staging` a 2026-12-30, na loja de teste; `não verificado` em produção. O aviso `UserWarning: DB-API extension
+cursor.connection used` aparece sempre e não quer dizer nada: conta o código de saída. As linhas vão só para o teu terminal ou ficheiro, e não ficam nos registos do
+nó: por isso é um `exec`, e não um Job que leia sozinho. O extracto é prova: o destino é o do §3, passo 5. O
+`breakglass`, que mostra as sessões de uma chave, não corre aqui: lê com o `kamba_batch`.
 
 ```bash
 # Há um segredo no repositório ou numa árvore copiada? Sai 0 limpo, 1 achados.
@@ -151,3 +169,5 @@ canais da [lista de contactos](../seguranca/contactos_incidentes.md), por papel.
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**). Remete para `docs/seguranca/resposta_incidentes.md` (KAM-113) em vez de o duplicar, como esse documento pede; acrescenta a entrada, o encaminhamento face aos vizinhos, os comandos dos primeiros minutos com a marca de verificação e as lacunas do §0 | KAM-083 |
 | 1.1 | Dezembro 2026 | **KAM-600**: os dois alertas que activam este runbook, e o que cada um diz. | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | **KAM-601**: o §2 diz onde se lê a auditoria. Até aqui não havia sítio nenhum. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | **KAM-601**: os comandos do §2 correram em `staging`, e o aviso que mostram não é uma falha. | Equipa KAMBÁ (redigido por agente) |

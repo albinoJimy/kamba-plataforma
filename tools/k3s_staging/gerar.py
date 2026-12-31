@@ -145,7 +145,7 @@ def pedido_de_memoria(memoria_mib: int) -> int:
 #: KAM-531: o pedido e tambem o peso, quando o no esta cheio. Com um decimo, o antivirus levou 79 s de `staging` a carregar as
 #: assinaturas; ensaiado com 12 vizinhos ocupados, 52 s com 100m e 14 s com 500m (*proposta*). O tecto nao muda.
 #: KAM-567: o `litellm` gasta cerca de 32 s de CPU a arrancar. Com o no cheio: 302 s com 150m, 61 s com 500m e 32 s com
-#: 1000m (*proposta*), e a instalacao espera 120 s.
+#: 1000m (*proposta*), e a instalacao espera 360 s (`ESPERAS`): em `staging` ja levou 270.
 PEDIDO_DE_CPU = {"antivirus": 500, "litellm": 1000}
 
 
@@ -272,11 +272,17 @@ TENTATIVAS_DO_ARRANQUE = 300
 #: `docs/evidencia/KAM-490.md`). Os 30 s do Pod contam a partir daqui: ficam 20 para acabar os pedidos a meio.
 #: *Proposta*, igual aos 10 s do `com`.
 ESPERA_A_SAIDA_S = 10
+LITELLM = "litellm"
+#: KAM-567: o proxy escreve o gasto na base de 10 a 15 s, e ao parar pode perder o das ultimas chamadas. Com 20 s sem pedidos
+#: novos antes de parar, bateu sempre certo; sem eles faltou em duas trocas de cinco (`docs/evidencia/KAM-567.md` §5.1).
+#: *Proposta*.
+ESPERA_DO_PROXY_S = 20
 
 
 def saida_de(nome: str) -> dict | None:
-    """O que o Pod faz entre a ordem de parar e o `SIGTERM`. So a entrada: o `com` espera no proprio codigo."""
-    return {"preStop": {"sleep": {"seconds": ESPERA_A_SAIDA_S}}} if nome == BORDA_SERVICO else None
+    """O que o Pod faz entre a ordem de parar e o `SIGTERM`. So os que nao sao nossos: o `com` espera no proprio codigo."""
+    segundos = {BORDA_SERVICO: ESPERA_A_SAIDA_S, LITELLM: ESPERA_DO_PROXY_S}.get(nome)
+    return {"preStop": {"sleep": {"seconds": segundos}}} if segundos else None
 
 
 def arranque_da_entrada(amb: Ambiente = STAGING) -> list[str]:
@@ -477,9 +483,16 @@ def pod(
 #: guarda nada em disco nem ocupa uma porta do no; a prova esta no `docs/evidencia/KAM-490.md`. O `gwy-canais` (KAM-515)
 #: so serve pedidos, e a rota dele correu ate aqui nas duas replicas do `gwy`: a prova esta no ticket. O `onboarding-web`
 #: (KAM-521) so serve pedidos, porque as tarefas sao do `onboarding-lote` e do `onboarding-provisionamento`: o
-#: `services/onboarding-web/tests/so_pedidos.test.ts` recusa uma nova, e a prova esta no `docs/evidencia/KAM-521.md`. Um
+#: `services/onboarding-web/tests/so_pedidos.test.ts` recusa uma nova, e a prova esta no `docs/evidencia/KAM-521.md`. O
+#: `litellm` (KAM-567) soma o gasto a base por incremento, e ao parar escreve o que lhe falta; dois ao mesmo tempo, tambem de
+#: versoes diferentes, mediram-se no `docs/evidencia/KAM-567.md` §5.1. **Uma imagem nova dele repete essa medicao.** Um
 #: nome novo aqui pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
-SOBREPOEM = frozenset({"com", "gwy-canais", "onboarding-web", BORDA_SERVICO})
+SOBREPOEM = frozenset({"com", "gwy-canais", "onboarding-web", BORDA_SERVICO, LITELLM})
+
+#: KAM-567: quantas esperas da instalacao tem um servico de uma replica que arranca devagar. So serve a quem esta no
+#: `SOBREPOEM`: o antigo continua a servir, e esperar mais nao corta nada. Com 3, 360 s:
+#: decisao do fundador de 2026-12-31, «Sim, ate 6 minutos»; o `litellm` ja levou 270.
+ESPERAS = {LITELLM: 3}
 
 
 def troca(servico: fonte.Servico) -> dict:

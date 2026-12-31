@@ -261,8 +261,8 @@ isso o `guardas/aprendido.py` procura também nomes, com um modelo linear dentro
 
 Só lê o bloco `mensagem_do_cliente` do pedido. O catálogo e as instruções passam pelo mesmo detector, e neles uma
 palavra com maiúscula não é uma pessoa. O nome de um artigo do ecrã não se esconde; o do
-resto do catálogo ainda pode, porque o assistente não o entrega a quem classifica. Os números e o custo estão
-em [`evidencia/KAM-604.md`](evidencia/KAM-604.md).
+resto do catálogo também não, desde que o cliente o escreva por inteiro ou por uma palavra que não seja nome de
+pessoa nem de lugar (§6). Os números e o custo estão em [`evidencia/KAM-604.md`](evidencia/KAM-604.md).
 
 ---
 
@@ -324,10 +324,14 @@ assinatura.
 | marcas | `platform.tenants.nome` | **existe** — o grafo já a lê por `get_store_info` |
 | recursos e profissionais | `servicos.resources.nome` | **existe** desde o KAM-035 |
 | serviços oferecidos | `servicos.services.nome` | **existe** desde o KAM-035 |
-| **produtos** | — | **não existe**: sem tabela e sem porta. KAM-042, KAM-043 |
+| **produtos** | `platform.v_oferta_viva` | **existe** desde o KAM-604, pelo `nomes_dos_artigos.py` e não por esta porta |
 
-Por isso a caixa do critério 5 fica **parcial**: três das quatro classes têm
-fonte, os produtos não.
+As três primeiras continuam sem chamador: o assistente ainda não liga a `PortaDeCatalogo`.
+
+**Os produtos entram por outro caminho, de propósito.** A porta protege cada palavra dos nomes, e uma loja com um
+«Vestido Rosa» deixava de esconder a Rosa que recebe a encomenda. O `NomesDosArtigos` só entrega os artigos de que
+a mensagem fala, e uma palavra que também é nome de pessoa só vale com o nome do artigo escrito por inteiro. A
+mensagem não vai à base: a lista de cada loja fica cinco minutos em memória (*proposta*).
 
 **Os nomes entram no `minimise` pelo contexto, já carregados.** Uma consulta por
 mensagem não cabe nos 30 ms do critério 7 e punha o detector a falhar quando a
@@ -372,3 +376,4 @@ perguntadas:
 | 1.4 | Dezembro 2026 | **KAM-395.** §3.5 nova: a morada e o destino da entrega saem da janela antes de o grafo a gravar. **Proposta.** | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | **KAM-600.** §4 remedido com o NIF de produção e dez tipos; §4.1 nova, com a taxa em frases que as regras nunca viram; §5 sem o padrão de ensaio; §1 com os limites que deixaram de o ser. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-604.** §4.2 nova: os nomes que um modelo pequeno apanha por cima das listas, e o que se paga por isso. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-604.** §4.2 e §6: os artigos da loja de que a mensagem fala não se escondem a quem classifica, e as pessoas com o mesmo nome continuam escondidas. **Proposta.** | Equipa KAMBÁ (redigido por agente) |

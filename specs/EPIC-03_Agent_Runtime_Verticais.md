@@ -124,6 +124,8 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-599](tickets/KAM-599.md) | Nenhuma resposta fica sem saída, e a meio da compra há sempre por onde voltar a ela | feature | M | P1 | KAM-598 |
 | [KAM-603](tickets/KAM-603.md) | Quem passa das 20 mensagens num minuto lê um aviso, uma só vez | fix | S | P2 | KAM-599 |
 | [KAM-606](tickets/KAM-606.md) | O dono tira a fotografia que os clientes vêem de um produto | feature | S | P2 | KAM-362 |
+| [KAM-612](tickets/KAM-612.md) | O assistente regista quanto demora cada passo de uma resposta | feature | S | P2 | — |
+| [KAM-614](tickets/KAM-614.md) | O dono volta a pôr ou troca a fotografia de um produto | feature | M | P3 | KAM-606 |
 
 ---
 

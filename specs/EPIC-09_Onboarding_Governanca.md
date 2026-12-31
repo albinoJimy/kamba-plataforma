@@ -129,6 +129,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-595](tickets/KAM-595.md) | Uma loja nova nasce com uma conta para receber, e o dono sabe o que lhe falta para receber | feature | M | P0 | — |
 | [KAM-596](tickets/KAM-596.md) | Uma fotografia de 48 megapixels de um documento entra no registo da loja | fix | S | P1 | — |
 | [KAM-609](tickets/KAM-609.md) | Trocar de fornecedor de SMS é mudar a configuração, sem mexer no código | feature | S | P2 | KAM-483, KAM-527, KAM-559 |
+| [KAM-615](tickets/KAM-615.md) | O painel avisa o dono de que a loja não regista pedidos sem dizer onde se levantam | fix | S | P1 | KAM-595 |
 
 ---
 

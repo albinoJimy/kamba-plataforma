@@ -68,6 +68,7 @@ from ..metricas import (
     METRICA_TOOL_TENANT_MISMATCH,
     MetricasDoAgr,
 )
+from ..passos_do_turno import Passo, medido
 from . import auditoria, idempotency
 from .contexto import Confirmation, ToolContext
 from .disjuntor import Disjuntor
@@ -576,6 +577,7 @@ class ToolLayer:
             )
         return ligadas
 
+    @medido(Passo.FERRAMENTA)
     async def invoke(
         self,
         ctx: ToolContext,
