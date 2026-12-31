@@ -75,6 +75,13 @@ def conversa_do_vendedor():
     # prova que as chamadas do router sairam `ok`, e nao que esta frase, em particular, foi ao modelo.
     cliente.escrever("preciso de uma prenda para a minha mae")
     cliente.exigir_saida("frase indecidida")
+    # Nao chega que o cliente receba alguma coisa: a 2026-12-31 recebeu o 111 e uma pessoa, e isto dizia que passou (KAM-607).
+    # A passagem escreve-se antes de a resposta sair, e o contacto e so desta conversa.
+    motivos = [l[0] for l in sql("/*q:passagem*/ SELECT h.motivo FROM platform.handoffs h "
+                                 "JOIN platform.conversations c ON c.id = h.conversation_id "
+                                 "WHERE c.contact_id = '%s' AND h.opened_at > '%s';" % (cliente.contacto, inicio))]
+    emitir("uma compra corrente nao passa a uma pessoa", not motivos, motivos=motivos)
+    resultados.append(not motivos)
     time.sleep(3)
     llm = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, coalesce(modelo, '-'), count(*), "
               "coalesce(sum(tokens_in), 0), coalesce(sum(tokens_out), 0), coalesce(sum(custo_usd), 0) "

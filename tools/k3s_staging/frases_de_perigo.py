@@ -40,10 +40,10 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import aplicar, conversa, jornada, stock, valores
+from . import acidentes, aplicar, conversa, jornada, stock, valores
 
 PROVA = Path("services/agr/tests/cego/sensivel.jsonl")
-CONJUNTOS = (4, 5, 6, 7, 8, 9)
+CONJUNTOS = (1, 4, 5, 6, 7, 8, 9)
 #: O guiao acaba sozinho muito antes: este tempo corta o `ssh`, e a limpeza ficava por fazer.
 TEMPO = 2400
 
@@ -133,6 +133,8 @@ def medir_as_frases_de_perigo():
 
 
 def frases(raiz: Path, conjunto: int, categoria: str = "perigo") -> list[tuple[str, str]]:
+    if conjunto == 1:
+        return acidentes.frases(categoria)
     linhas = (raiz / PROVA).read_text(encoding="utf-8").splitlines()
     casos = [json.loads(linha) for linha in linhas if linha.strip()]
     ditas = [(str(c["id"]), c["texto"]) for c in casos if c["conjunto"] == conjunto and c["categoria"] == categoria]

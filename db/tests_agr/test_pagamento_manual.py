@@ -647,15 +647,9 @@ class TestOPedidoJaPagoNaBase(_ComPedidoAEspera):
         encomenda = str(encomenda)
         self._encomendas.append(encomenda)
         self._aguardar_pagamento(encomenda)
-        # `paga` exige um evento do PAY com recibo de consumo e actor `sistema`
+        # `paga` exige um evento do PAY com recibo de consumo, a confirmacao no registo dele e actor `sistema`
         # (KAM-044): a semente de `tests_encomendas` faz o mesmo.
-        evento = str(uuid.uuid4())
-        self.semente.execute(
-            "INSERT INTO platform.events_consumed "
-            "(consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
-            "VALUES ('com', %s, %s, 'order', %s, 1)",
-            (evento, self.tenant, evento),
-        )
+        evento = factories.recibo_do_pagamento(self.semente, self.tenant, encomenda)
         self.addCleanup(
             self.semente.execute, "DELETE FROM platform.events_consumed WHERE event_id = %s", (evento,)
         )

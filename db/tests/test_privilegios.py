@@ -4846,6 +4846,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.order_entrega_exige_papel": set(),
     "platform.order_entrega_presa": set(),
     "platform.order_estado_exige_log": set(),
+    "platform.order_paga_exige_prova": set(),
     "platform.order_nasce_criada": set(),
     "platform.order_numero_publico": {"kamba_app", "kamba_batch"},
     "platform.order_preparations_guardar": set(),

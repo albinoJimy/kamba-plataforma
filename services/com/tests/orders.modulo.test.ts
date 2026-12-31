@@ -27,11 +27,12 @@ import { test } from "node:test";
 
 import { validarPayload } from "@kamba/core-ts/eventos";
 
+import { CAUSA_DA_RECONCILIACAO } from "../src/orders/contrato.ts";
 import {
+  CorreccaoRecusada,
   EMISSOES,
   SQL_TRANSITAR,
-  TABELA_DAS_DIVERGENCIAS,
-  aplicar,
+  darVolta,
   pagamentoAutenticado,
   payloadDeCancelada,
   payloadDeCriada,
@@ -43,6 +44,9 @@ import {
   reconciliar,
   transicaoPermitida,
   transition,
+  type Aberta,
+  type Correccao,
+  type EncomendaFotografada,
   type Encomendas,
   type Fotografia,
   type LinhaDaEncomenda,
@@ -511,224 +515,142 @@ test("um `orderId` que não é UUID não chega à base", async () => {
 });
 
 // ---------------------------------------------------------- a reconciliação
+//
+// O que a base decide (a fotografia, as trancas, as correcções a sério) está em
+// `db/tests_encomendas/test_reconciliacao.py`, com o `Job` de produção a correr.
 
-/** Uma fotografia em que as duas pontas concordam. */
-function fotografiaConsistente(): Fotografia {
+function fotografada(mudancas: Partial<EncomendaFotografada> = {}): EncomendaFotografada {
   return {
-    registo: [
-      {
-        intentKey: "ik-1",
-        registoId: "ord_1",
-        estado: "aguarda_pagamento",
-        totalMinor: 1_250_000n,
-        // **Com preço**: sem ele, a regra 3 não via a divergência que é só de
-        // dinheiro. Ver a nota do `EncomendaNoRegisto`.
-        linhas: [{ sku: "arroz-5kg", qty: 1, precoMinor: 1_250_000n }],
-      },
-    ],
-    espelho: [
-      {
-        orderId: ENCOMENDA,
-        intentKey: "ik-1",
-        estado: "aguarda_pagamento",
-        version: 2,
-        totalMinor: 1_250_000n,
-        linhas: LINHAS,
-      },
-    ],
-    reservas: [{ orderId: ENCOMENDA, sku: "arroz-5kg" }],
+    orderId: ENCOMENDA,
+    estado: "aguarda_pagamento",
+    totalMinor: 1_250_000n,
+    entregaMinor: 0n,
+    linhas: [{ sku: "arroz-5kg", qty: 1, precoMinor: 1_250_000n, origemPreco: "offer_terms" }],
+    activas: [{ lineNo: 0, sku: "arroz-5kg", qty: 1 }],
+    ultimoEstado: "aguarda_pagamento",
+    ...mudancas,
   };
 }
 
-test("duas pontas que concordam não dão divergência nenhuma", () => {
-  assert.deepEqual(reconciliar(fotografiaConsistente()), []);
-});
+const vistas = (mudancas: Partial<EncomendaFotografada>, contadores: Fotografia["contadores"] = []) =>
+  reconciliar({ encomendas: [fotografada(mudancas)], contadores }).map((d) => [d.tipo, d.detalhe.sentido, d.detalhe.correccao]);
 
-test("regra 1: encomenda no Registo sem linha no espelho", () => {
-  const foto = { ...fotografiaConsistente(), espelho: [], reservas: [] };
-  const divergencias = reconciliar(foto);
-  assert.equal(divergencias.length, 1);
-  assert.equal(divergencias[0]?.tipo, "orfao_no_registo");
-  assert.equal(divergencias[0]?.orderId, null, "o espelho ainda não tem linha");
-});
-
-test("a regra 2 saiu: um espelho que o Registo não tem não abre divergência (KAM-417)", () => {
-  assert.deepEqual(reconciliar({ ...fotografiaConsistente(), registo: [] }), []);
-});
-
-test("regra 3: total ou linhas divergentes — vence o `lines_snapshot`", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [{ ...base.registo[0]!, totalMinor: 999n }],
-  };
-  const divergencia = reconciliar(foto).find((d) => d.tipo === "divergencia_de_linhas");
-  assert.equal(divergencia?.detalhe["vence"], "lines_snapshot");
-  assert.equal(divergencia?.detalhe["total_no_espelho"], "1250000");
-});
-
-test("regra 3 também morde quando só as linhas divergem", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [
-      {
-        ...base.registo[0]!,
-        linhas: [{ sku: "arroz-5kg", qty: 7, precoMinor: 1_250_000n }],
-      },
-    ],
-  };
-  const tipos = reconciliar(foto).map((d) => d.tipo);
-  assert.ok(
-    tipos.includes("divergencia_de_linhas"),
-    "o total igual com as linhas diferentes é o caso que uma comparação só de totais deixa passar",
-  );
-});
-
-test("regra 3 morde quando só o preço difere e o total coincide", () => {
-  // **O achado 9 da revisão adversarial.** Duas linhas com o mesmo `sku` e a
-  // mesma `qty`, preços unitários diferentes e um total que coincide passavam
-  // sem divergência — e a regra 3 é a que decide **em dinheiro** a favor do
-  // `lines_snapshot`.
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [
-      {
-        ...base.registo[0]!,
-        linhas: [{ sku: "arroz-5kg", qty: 1, precoMinor: 999_999n }],
-      },
-    ],
-  };
-  assert.equal(
-    reconciliar(foto).some((d) => d.tipo === "divergencia_de_linhas"),
-    true,
-    "o total é o mesmo e o preço da linha não: é divergência de linhas",
-  );
-});
-
-test("regra 4 não dá falso positivo em `pendente_confirmacao`", () => {
-  // **O achado 8 da revisão adversarial**, e era uma inconsistência com a
-  // própria revisão `0030`: o índice parcial da expiração diz que **dois**
-  // estados têm reserva viva, e o grafo tem `pendente_confirmacao →
-  // aguarda_pagamento`. Com um estado só, toda encomenda em
-  // `pendente_confirmacao` com reserva produzia uma divergência — contra uma
-  // métrica que é «abertas > 5 min = 0».
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [{ ...base.registo[0]!, estado: "pendente_confirmacao" }],
-    espelho: [{ ...base.espelho[0]!, estado: "pendente_confirmacao" }],
-  };
-  assert.deepEqual(
-    reconciliar(foto).filter((d) => d.tipo === "reserva_sem_encomenda"),
-    [],
-  );
-});
-
-test("regra 4: reserva sem encomenda em `aguarda_pagamento`, e o inverso", () => {
-  const base = fotografiaConsistente();
-  const semReserva: Fotografia = { ...base, reservas: [] };
-  assert.equal(
-    reconciliar(semReserva).find((d) => d.tipo === "reserva_sem_encomenda")?.detalhe[
-      "sentido"
-    ],
-    "estado_sem_reserva",
-    "«ou vice-versa» é metade da regra, e é a metade que se deixa cair",
-  );
-
-  const paga: Fotografia = {
-    ...base,
-    registo: [{ ...base.registo[0]!, estado: "paga" }],
-    espelho: [{ ...base.espelho[0]!, estado: "paga" }],
-  };
-  assert.equal(
-    reconciliar(paga).find((d) => d.tipo === "reserva_sem_encomenda")?.detalhe[
-      "sentido"
-    ],
-    "reserva_sem_estado",
-  );
-});
-
-test("regra 5: estado divergente — vence `orders_mirror`", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [{ ...base.registo[0]!, estado: "cancelada" }],
-  };
-  const divergencia = reconciliar(foto).find((d) => d.tipo === "estado_divergente");
-  assert.equal(divergencia?.detalhe["vence"], "orders_mirror");
-  assert.equal(divergencia?.detalhe["estado_no_espelho"], "aguarda_pagamento");
-});
-
-test("o Registo sem estado projectado não dá divergência de estado", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = { ...base, registo: [{ ...base.registo[0]!, estado: null }] };
-  assert.equal(
-    reconciliar(foto).some((d) => d.tipo === "estado_divergente"),
-    false,
-    "«o Registo não projecta nada» não é «o Registo discorda»",
-  );
-});
-
-test("`aplicar` abre uma linha por divergência, e não corrige nada", async () => {
-  // **O achado 2 da revisão adversarial**: `grep aplicar` nos ensaios devolvia
-  // zero, pelo que o ramo morto do `corrigir` não era visível de lado nenhum.
-  // O que `aplicar` faz hoje é abrir a divergência — e nenhuma das quatro regras
-  // tem correcção local, com o credor de cada uma escrito no módulo.
-  const base = fotografiaConsistente();
-  const foto: Fotografia = { ...base, espelho: [], reservas: [] };
-  const divergencias = reconciliar(foto);
-  assert.equal(divergencias.length, 1);
-
-  const inseridos: Record<string, unknown>[] = [];
-  const e: Encomendas = {
-    ctx: { tenantId: TENANT, actor: { kind: "sistema", id: "s" }, traceId: "t" },
-    repo: {
-      tenantId: TENANT,
-      async noTenant() {
-        throw new Error("o `aplicar` nao le nem actualiza nada");
-      },
-      async inserirNoTenant(insercao) {
-        inseridos.push({ tabela: insercao.tabela, ...insercao.valores });
-        return [{ id: "issue-1" }];
-      },
+test("reconciliação: o que está certo não dá divergência, em todos os estados", () => {
+  const semReservas = { activas: [] };
+  const certas: Partial<EncomendaFotografada>[] = [
+    {},
+    { estado: "pendente_confirmacao", ultimoEstado: "pendente_confirmacao" },
+    // Uma `criada` tem o stock guardado (KAM-279), menos a que espera pela loja.
+    { estado: "criada", ultimoEstado: null },
+    { estado: "criada", ultimoEstado: null, ...semReservas },
+    ...(["paga", "expirada", "cancelada", "entregue", "reembolsada"] as const).map((estado) => ({
+      estado,
+      ultimoEstado: estado,
+      ...semReservas,
+    })),
+    // Uma linha que saiu de dois pontos de stock (KAM-391), e o preço de uma cotação, que é o da linha toda.
+    {
+      linhas: [{ sku: "arroz-5kg", qty: 3, precoMinor: 1_000_000n, origemPreco: "cotacao_dono" }],
+      activas: [
+        { lineNo: 0, sku: "arroz-5kg", qty: 2 },
+        { lineNo: 0, sku: "arroz-5kg", qty: 1 },
+      ],
+      entregaMinor: 250_000n,
     },
-    emitir: {
-      async query() {
-        throw new Error("o `aplicar` nao chama funcao nenhuma");
-      },
-    },
-  };
-
-  const feitas = await aplicar(e, divergencias);
-  assert.deepEqual(
-    feitas.map((f) => f.issueId),
-    ["issue-1"],
-  );
-  assert.equal(inseridos.length, 1);
-  assert.equal(inseridos[0]?.["tabela"], TABELA_DAS_DIVERGENCIAS);
-  assert.equal(inseridos[0]?.["tipo"], "orfao_no_registo");
-  assert.equal(inseridos[0]?.["order_id"], null);
+  ];
+  for (const certa of certas) assert.deepEqual(vistas(certa), [], JSON.stringify(certa.estado));
 });
 
-test("nenhum `detalhe` de divergência leva dado pessoal", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = {
-    ...base,
-    registo: [{ ...base.registo[0]!, estado: "cancelada", totalMinor: 1n }],
-    reservas: [],
-  };
-  const proibidos = ["telefone", "nome", "morada", "texto", "email", "msisdn", "bsuid"];
-  for (const divergencia of reconciliar(foto)) {
-    for (const chave of Object.keys(divergencia.detalhe)) {
-      for (const proibido of proibidos) {
-        assert.equal(
-          chave.includes(proibido),
-          false,
-          `${divergencia.tipo}.${chave}`,
-        );
-      }
-    }
+test("regra 3: o total que não é a soma só alerta; as reservas que não são as linhas refazem-se", () => {
+  assert.deepEqual(vistas({ totalMinor: 1n }), [["divergencia_de_linhas", "total", null]]);
+  assert.deepEqual(vistas({ entregaMinor: 1n }), [["divergencia_de_linhas", "total", null]]);
+  // Só se resolve cancelando-a, e aí deixa de contar: o total é imutável.
+  assert.deepEqual(vistas({ totalMinor: 1n, estado: "cancelada", ultimoEstado: "cancelada", activas: [] }), []);
+  const refazer = [["divergencia_de_linhas", "reservas", "refazer"]];
+  assert.deepEqual(vistas({ activas: [{ lineNo: 0, sku: "arroz-5kg", qty: 2 }] }), refazer);
+  assert.deepEqual(vistas({ activas: [{ lineNo: 0, sku: "outro", qty: 1 }] }), refazer);
+  assert.deepEqual(vistas({ activas: [{ lineNo: 1, sku: "arroz-5kg", qty: 1 }] }), refazer);
+});
+
+test("regra 4: liberta-se a que morreu, consome-se a que se pagou, e refaz-se a que falta", () => {
+  for (const estado of ["cancelada", "expirada"] as const) {
+    assert.deepEqual(vistas({ estado, ultimoEstado: estado }), [["reserva_sem_encomenda", "reserva_sem_estado", "libertar"]]);
   }
+  // Tudo o que vem depois do pagamento: libertar punha à venda o que o cliente já pagou.
+  for (const estado of ["paga", "em_entrega", "entregue", "em_disputa", "reembolso_pendente", "reembolsada"] as const) {
+    assert.deepEqual(vistas({ estado, ultimoEstado: estado }), [["reserva_sem_encomenda", "reserva_sem_estado", "consumir"]]);
+  }
+  for (const estado of ["aguarda_pagamento", "pendente_confirmacao"] as const) {
+    assert.deepEqual(vistas({ estado, ultimoEstado: estado, activas: [] }), [["reserva_sem_encomenda", "estado_sem_reserva", "refazer"]]);
+  }
+});
+
+test("regra 4: o contador do artigo vem antes das encomendas", () => {
+  assert.deepEqual(vistas({ activas: [] }, [{ sku: "arroz-5kg", contador: 1, reservas: 4 }]), [
+    ["reserva_sem_encomenda", "contador", "acertar_contador"],
+    ["reserva_sem_encomenda", "estado_sem_reserva", "refazer"],
+  ]);
+  // Descê-lo punha à venda: antes da `0094`, o que está a mais são unidades já pagas.
+  assert.deepEqual(vistas({}, [{ sku: "arroz-5kg", contador: 4, reservas: 1 }]), [["reserva_sem_encomenda", "contador", null]]);
+});
+
+test("uma encomenda com linhas que não se lêem só alerta, e ainda larga o stock se morreu", () => {
+  assert.deepEqual(vistas({ linhas: null }), [["divergencia_de_linhas", "linhas_ilegiveis", null]]);
+  assert.deepEqual(vistas({ linhas: null, activas: [] }), [
+    ["divergencia_de_linhas", "linhas_ilegiveis", null],
+    ["reserva_sem_encomenda", "estado_sem_reserva", null],
+  ]);
+  assert.deepEqual(vistas({ linhas: null, estado: "cancelada", ultimoEstado: "cancelada" }), [["reserva_sem_encomenda", "reserva_sem_estado", "libertar"]]);
+});
+
+test("regra 5: o estado que não é o do último registo só alerta: vence o `orders_mirror`", () => {
+  assert.deepEqual(vistas({ ultimoEstado: "criada" }), [["estado_divergente", "registo", null]]);
+  assert.deepEqual(vistas({ ultimoEstado: null }), [["estado_divergente", "registo", null]]);
+});
+
+test("todo o `detalhe` leva a causa `reconciliacao`, serializa-se e não leva dado pessoal", () => {
+  const foto = {
+    encomendas: [fotografada({ totalMinor: 1n, activas: [], ultimoEstado: null })],
+    contadores: [{ sku: "arroz-5kg", contador: 2, reservas: 0 }],
+  };
+  const chaves = new Set<string>();
+  for (const d of reconciliar(foto)) {
+    assert.equal(d.detalhe["causa"], CAUSA_DA_RECONCILIACAO);
+    for (const chave of Object.keys(JSON.parse(JSON.stringify(d.detalhe)))) chaves.add(chave);
+  }
+  assert.deepEqual(
+    [...chaves].sort(),
+    ["causa", "contador", "correccao", "estado", "registo", "reservas", "sentido", "sku", "soma", "total"],
+  );
+});
+
+test("a volta: uma loja que falha não pára as outras, e uma recusa esperada não é uma falha", async () => {
+  const falhas: string[] = [];
+  const vistasNaVolta: string[] = [];
+  let transaccoes = 0;
+  const divergente = (id: string, correccao: Correccao): Aberta => ({
+    issueId: id,
+    tipo: "reserva_sem_encomenda",
+    orderId: ENCOMENDA,
+    detalhe: { sentido: id, correccao },
+  });
+  const r = await darVolta(["sem-base", "boa"], {
+    // Um duplo da transacção, e não da base: a primeira de cada loja é a que regista.
+    noTenant: async <T>(loja: string): Promise<T> => {
+      if (loja === "sem-base") throw new Error("base");
+      transaccoes += 1;
+      if (transaccoes === 1) {
+        return [divergente("a", null), divergente("b", "libertar"), divergente("c", "refazer"), divergente("d", "consumir")] as T;
+      }
+      if (transaccoes === 2) return "so_alerta" as T;
+      if (transaccoes === 3) return "corrigida" as T;
+      if (transaccoes === 4) throw new CorreccaoRecusada("reservar: OUT_OF_STOCK");
+      throw new Error("rebentou");
+    },
+    observar: (_loja, d, desfecho) => vistasNaVolta.push(`${d.issueId} ${desfecho}`),
+    falhou: (loja, erro) => falhas.push(`${loja} ${(erro as Error).message}`),
+  });
+  assert.deepEqual(r, { corrigidas: 1, porCorrigir: 2, falhadas: 2 });
+  assert.deepEqual(vistasNaVolta, ["a por_corrigir", "b corrigida", "c por_corrigir"]);
+  assert.deepEqual(falhas, ["sem-base base", "boa rebentou"]);
 });

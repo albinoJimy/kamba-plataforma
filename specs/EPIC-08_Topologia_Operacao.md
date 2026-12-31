@@ -141,6 +141,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-608](tickets/KAM-608.md) | As medições de `staging` correm dentro do servidor de teste, sem o PC de ninguém | feature | M | P2 | KAM-328, KAM-470 |
 | [KAM-610](tickets/KAM-610.md) | Uma instalação só reinicia o serviço cuja chave mudou | fix | S | P2 | KAM-577 |
 | [KAM-613](tickets/KAM-613.md) | A consola do servidor funciona em produção | fix | M | P1 | KAM-484, KAM-574 |
+| [KAM-621](tickets/KAM-621.md) | A instalação não pára por um envio recusado pelo registo de imagens | fix | S | P2 | KAM-328 |
 
 ---
 
@@ -6220,7 +6221,7 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-078 |
-| Bloqueia | KAM-336, KAM-608 |
+| Bloqueia | KAM-336, KAM-608, KAM-621 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/runbooks/deploy-e-reversao.md` (§3.1, §5, §6, §7), `../docs/adr/ADR-L014-gates-reservados-sem-bloquear.md`, `../tools/release/`, `../tools/k3s_staging/`, `../tools/supply_chain/ci_chaves.py`, `../ci/licenses.yaml`, `../ci/thresholds.yaml`, `../.github/workflows/ci.yaml` |
 

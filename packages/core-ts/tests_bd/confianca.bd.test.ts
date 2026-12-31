@@ -46,7 +46,7 @@ import { after, before, describe, it } from "node:test";
 
 import pg from "pg";
 
-import { BASE_DESCARTAVEL, aceitarVigentes, activarTenant, criarCanal, criarTenant, ligar } from "./apoio.ts";
+import { BASE_DESCARTAVEL, aceitarVigentes, activarTenant, criarCanal, criarTenant, ligar, pagamentoConfirmado } from "./apoio.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
 import { SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
 import { RepositorioDeTrustSql } from "../src/trust/index.ts";
@@ -139,6 +139,7 @@ async function contacto(tenant: string): Promise<string> {
 
 /** O `order.paid` no arquivo e consumido pelo `trust`: a marca da independência, e o evento da `paga`. */
 async function paidConsumidoPeloTrust(tenant: string, pedido: string): Promise<string> {
+  await pagamentoConfirmado(admin, tenant, pedido);
   const evento = randomUUID();
   await admin.query(
     `INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, agregado_id, agregado_seq,

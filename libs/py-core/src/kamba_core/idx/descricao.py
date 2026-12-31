@@ -131,6 +131,34 @@ def _falta_o_qual(leitura: usos.Leitura, procura: Procura, nomes: Sequence[str])
 def _com_cuidado(leitura: usos.Leitura, procura: Procura) -> Procura:
     """A pesquisa pelas palavras de quem falou de uma alergia ou de um acidente: nada vai como certo, e o que ele nao pode sai."""
     ficam = [i for i, (linha, _) in enumerate(procura.linhas) if usos.serve(leitura, linha["nome"])]
+    return _so_estas(procura, ficam)
+
+
+def _so_com_cuidado(leitura: usos.Leitura) -> bool:
+    """Se nada se junta ao que a pesquisa por palavras achou, e dali so fica o que nao faz mal."""
+    return leitura.cuidado or (bool(leitura.acidente) and not leitura.tipos)
+
+
+def _sem_remedio_pelo_sintoma(texto: str, leitura: usos.Leitura, procura: Procura) -> Procura:
+    """KAM-623. «O bebé está com tosse» achava o xarope pela palavra, e como certo. Pelo nome continua a achar-se."""
+    pelo_sintoma = [usos.so_o_sintoma(texto, linha["nome"]) for linha, _ in procura.linhas]
+    if not any(pelo_sintoma):
+        return procura
+    if leitura.crianca_doente:
+        ficam = [i for i, sim in enumerate(pelo_sintoma) if not sim]
+        return _so_estas(procura, ficam)
+    return replace(procura, so_parecidos=True) if pelo_sintoma[0] else procura
+
+
+def _so_as_que_servem(leitura: usos.Leitura, procura: Procura) -> Procura:
+    ficam = [i for i, (linha, _) in enumerate(procura.linhas) if usos.serve(leitura, linha["nome"])]
+    if len(ficam) == len(procura.linhas):
+        return procura
+    # Saiu a primeira: a que fica a frente era a segunda escolha, e nao vai como certa.
+    return replace(_so_estas(procura, ficam), so_parecidos=bool(ficam) and (procura.so_parecidos or ficam[0] != 0))
+
+
+def _so_estas(procura: Procura, ficam: Sequence[int]) -> Procura:
     return replace(
         procura,
         linhas=tuple(procura.linhas[i] for i in ficam),
@@ -145,8 +173,11 @@ def sem_leitura(texto: str, procura: Procura) -> Procura:
     «Para segurar as calças» continua a nao dar calças como certas.
     """
     leitura = usos.ler(texto)
-    if leitura.cuidado:
+    procura = _sem_remedio_pelo_sintoma(texto, leitura, procura)
+    if _so_com_cuidado(leitura) or leitura.acidente:
         return _com_cuidado(leitura, procura)
+    if leitura.boca:
+        procura = _so_as_que_servem(leitura, procura)
     return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura
 
 
@@ -177,8 +208,11 @@ def completar(
 ) -> Procura:
     """A `procura` do mesmo `texto`, com o que a descricao acha e sem o que ela desmente."""
     leitura = usos.ler(texto)
-    if leitura.cuidado:
+    procura = _sem_remedio_pelo_sintoma(texto, leitura, procura)
+    if _so_com_cuidado(leitura):
         return _com_cuidado(leitura, procura)
+    if leitura.acidente or leitura.boca:
+        procura = _so_as_que_servem(leitura, procura)
     if not leitura.tipos and not leitura.descreve:
         return procura
     tipos_achados = [set(usos.tipos_do_artigo(linha["nome"])) for linha, _ in procura.linhas]
@@ -226,6 +260,7 @@ def completar(
         ficam = [
             i for i, (linha, _) in enumerate(procura.linhas)
             if usos.serve(leitura, linha["nome"])
+            and not (leitura.descreve and usos.so_um_verbo(texto, linha["nome"]))
             and (not tipos_achados[i] or (not leitura.descreve and usos.diz_o_nome(leitura.tipos, linha["nome"])))
         ]
         if len(ficam) < len(tipos_achados):

@@ -1,30 +1,23 @@
 """Criterio 7: as cinco regras de §10.3 do lado da base.
 
-**A decisao das cinco regras e funcao pura e mede-se em TypeScript**
-(`services/com/tests/orders.reconcile.test.ts`): recebe as duas fotografias e
-devolve as divergencias, sem base de dados e sem Registo — que e o que a torna
-mediavel, porque nao ha outro Registo alem do `platform` (D3, opcao C). A regra 2 saiu
-com o Medusa no KAM-417; o tipo dela continua no `CHECK` da `0030`.
+**A decisao e funcao pura e mede-se em TypeScript** (`services/com/tests/orders.modulo.test.ts`),
+sem base de dados. A tarefa inteira, com o processo de producao contra a base, esta em
+`tests_entrada/test_reconciliacao_das_encomendas.py`. As regras 1 e 2 sairam com o Medusa
+(KAM-417); os tipos delas continuam no `CHECK` da `0030`.
 
 O que se mede aqui e o que e da base e so da base:
 
 ```text
 a linha da divergencia              os cinco tipos, o `detalhe`, o fecho
-a causa `reconciliacao`             toda a correccao a grava (§10.3, fim)
 a reconciliacao nao escreve `paga`  o espelho nao se auto-autoriza
 a metrica «abertas > 5 min»         a consulta que a le
 ```
 
 ## A reconciliacao nao pode levar uma encomenda a `paga`, e isso e a regra
 
-O espelho e **a autoridade do ciclo de vida** (§10.1) e `paga` so e alcancavel
-por evento autenticado do PAY (ADR-013, criterio 3). Um Registo a dizer «esta
-encomenda esta paga» nao e um pagamento autenticado — e uma projeccao, e a
-matriz de §10.1 diz que o estado de pagamento e do PAY e que «o COM so aplica».
-
-Por isso a correccao da regra 1 completa o espelho ate onde o grafo a deixa com
-causa `reconciliacao` e, se o Registo reclamar `paga`, deixa a divergencia
-aberta. As duas metades medem-se abaixo.
+`paga` so e alcancavel por evento autenticado do PAY (ADR-013, criterio 3), e a
+reconciliacao nao muda o estado de nenhuma encomenda. A base recusa-o na mesma, e
+mede-se abaixo.
 """
 
 from __future__ import annotations
@@ -62,7 +55,7 @@ class TestAsCincoRegras(ComEncomendas):
     def _abrir(self, tipo: str, encomenda: str | None, detalhe: dict) -> str:
         """Abre a divergencia. **O `INSERT` e desta suite e nao do modulo.**
 
-        O `aplicar` do `reconcile.ts` abre por `repo.inserirNoTenant`, que
+        O `registarDivergencias` do `reconcile.ts` abre por `repo.inserirNoTenant`, que
         constroi o `INSERT` com a coluna do filtro — nao ha constante para ler.
         Ver a nota do `consultas.py`.
         """
@@ -149,7 +142,7 @@ class TestAsCincoRegras(ComEncomendas):
 
 
 class TestACausaDaReconciliacao(ComEncomendas):
-    """§10.3, ultima frase: «todas as correccoes gravadas com `reconciliacao`»."""
+    """A causa `reconciliacao` no registo: nenhuma correccao de hoje a usa, porque nenhuma muda o estado, e o grafo aceita-a."""
 
     def setUp(self) -> None:
         super().setUp()

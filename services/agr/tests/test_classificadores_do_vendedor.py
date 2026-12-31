@@ -123,6 +123,8 @@ class TestNoGrafo(unittest.TestCase):
         sistema, utilizador = corpo["messages"]
         self.assertIn("intencao", sistema["content"])
         self.assertIn('<dados origem="mensagem_do_cliente">', utilizador["content"])
+        # KAM-607: escondida como morada, a prenda para a mae lia-se como um pedido de abrigo.
+        self.assertIn(INDECIDIDA, utilizador["content"])
         # O tecto de resposta do alias (KAM-189) vai no corpo.
         self.assertIn("max_tokens", corpo)
 

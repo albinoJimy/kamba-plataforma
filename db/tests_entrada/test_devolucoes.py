@@ -23,6 +23,7 @@ import socket
 import uuid
 
 import ligacao
+from tests import factories
 from tests_entrada import node
 from tests_entrada.encomendas import PRECO, SEGREDO, SKU, EncomendasDoCom
 from tests_entrada.test_entrada import esperar_por
@@ -87,6 +88,7 @@ class TestDevolucoes(ComConsumidorDePagamentos):
 
     def emitir(self, encomenda: str, tipo: str, metodo: str, valor: int = PRECO) -> None:
         provider = {} if tipo == "payment.manual_confirmed" else {"provider": "proxypay", "referencia": "000000404"}
+        factories.pagamento_confirmado(self.cursor, self.tenant, encomenda, metodo)
         self.cursor.execute(
             "SELECT platform.evt_emitir(%s, 1::smallint, %s::uuid, 'order', %s, %s::jsonb, p_produtor => 'ensaio')",
             (tipo, self.tenant, encomenda, json.dumps({

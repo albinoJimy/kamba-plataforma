@@ -259,6 +259,27 @@ def _contexto_antes(dobrado: str, inicio: int, gatilhos: tuple[str, ...]) -> boo
 _JANELA_DE_CONTEXTO: Final = 24
 
 
+#: KAM-607. «Prenda» e um bairro de Luanda e e um presente. Mascarada, «preciso de uma prenda para a minha mae» chegava ao
+#: modelo como «preciso de uma MORADA_1 para a minha mae», que parece alguem a pedir abrigo. So deixa de ser morada com o
+#: feminino, um verbo de dar ou o destinatario a seguir; com «no», «do», «ao», «em», sozinha ou em duvida, continua a ser.
+_PRENDA: Final = "prenda"
+_OFERECE_SE_ANTES: Final = re.compile(
+    r"\b(?:uma|essa|esta|aquela|alguma|outra|nenhuma|qualquer|boa|bonita|linda|comprar|oferecer|procuro)\s+\Z"
+)
+_SITIO_ANTES: Final = re.compile(r"(?:\b(?:no|na|do|da|ao|o|em|de|pelo|ate|bairro|zona)\s+|[,.:;(]\s*|\A\s*)\Z")
+_OFERECE_SE_DEPOIS: Final = re.compile(
+    r"\s+(?:(?:para|pra)\s+(?:o\s+|a\s+)?(?:meus?|minhas?|homem|mulher|crianca|bebe)|de\s+(?:anos|aniversario|natal|casamento))\b"
+)
+
+
+def _e_um_presente(dobrado: str, inicio: int, fim: int) -> bool:
+    if dobrado[inicio:fim] != _PRENDA:
+        return False
+    if _OFERECE_SE_ANTES.search(dobrado, max(0, inicio - _JANELA_DE_CONTEXTO), inicio):
+        return True
+    return _OFERECE_SE_DEPOIS.match(dobrado, fim) is not None and not _SITIO_ANTES.search(dobrado, 0, inicio)
+
+
 def _locais(
     dobrado: str,
     original: str,
@@ -295,7 +316,9 @@ def _locais(
                 continue
             if fim < len(dobrado) and (dobrado[fim].isalnum() or dobrado[fim] == "_"):
                 continue
-            if not do_artigo(achado, fim) and _aceitar(achados, reclamados, achado, fim):
+            if do_artigo(achado, fim) or _e_um_presente(dobrado, achado, fim):
+                continue
+            if _aceitar(achados, reclamados, achado, fim):
                 achados.append(Achado(achado, fim, MORADA, original[achado:fim]))
 
     for encontrado in _SEQUENCIA_CAPITALIZADA.finditer(original):
