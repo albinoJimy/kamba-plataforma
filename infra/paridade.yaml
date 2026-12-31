@@ -455,7 +455,6 @@ antes_de_abrir:
   - KAM-596
   - KAM-607
   - KAM-613
-  - KAM-616
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -1332,8 +1331,8 @@ diferencas:
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
       `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
-      pede um código. Falta em `staging` a volta do KAM-545, do KAM-551, do KAM-552 e do KAM-556 (o §4 ou o §5 da
-      evidência de cada um), e a ordem do fundador.
+      pede um código. O KAM-545 e o KAM-551 viram-se em `staging`. Faltam um passo do KAM-552 e o KAM-556
+      (o §4 da evidência de cada um), e a ordem do fundador.
     credor: KAM-217
   - eixo: variavel
     nomes:
