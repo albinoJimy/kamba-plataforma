@@ -1350,6 +1350,23 @@ class TestMetricasSemValores(unittest.TestCase):
             met.contar(metricas_mod.METRICA_PII_MASCARADA, TENANT)
 
 
+class TestNenhumaFraseRebenta(unittest.TestCase):
+    """KAM-607: «Dá para entregar em casa?» levantava `FalhaDeMinimizacao`, e o turno corria sem modelo."""
+
+    def test_uma_ligacao_com_maiuscula_nao_e_um_nome(self) -> None:
+        for frase in ("Dá para entregar em casa?", "De que cor tem?", "Dos pretos tem?", "Do mesmo", "Da", "Tem? Dá para hoje"):
+            with self.subTest(frase=frase):
+                self.assertEqual(minimise(frase, _ctx())[0].texto, frase)
+
+    def test_as_frases_de_ensaio_com_e_sem_maiusculas(self) -> None:
+        pasta = Path(__file__).resolve().parents[3] / "eval/guardas/treino"
+        ditas = [json.loads(linha)["texto"] for f in sorted(pasta.glob("*.jsonl")) for linha in f.read_text("utf-8").splitlines()]
+        # Uma em cada quatro chega, e o ensaio fica em segundos.
+        for frase in ditas[::4]:
+            for escrita in (frase.capitalize(), frase.title()):
+                minimise(escrita, _ctx())
+
+
 # -------------------------------------------------- o contexto do gateway
 
 #: O `ContextoDeChamada` que os ensaios do gateway usam. Importa-se da bateria
