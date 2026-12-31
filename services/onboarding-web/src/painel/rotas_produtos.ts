@@ -300,7 +300,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     if (conferida.tipo === "ocupado") return responder(recusaDaNova(429, "ocupado"));
     if (conferida.tipo !== "guardada") {
       if (conferida.tipo === "sem_resposta") log?.warn(porPor);
-      return responder(recusaDaNova(503, "indisponivel"));
+      return responder(recusaDaNova(503, conferida.tipo === "sem_quem_confira" ? "sem_quem_confira" : "indisponivel"));
     }
     if (await opcoes.revogacoes.revogada(s)) {
       log?.warn(porPor);
