@@ -36,6 +36,8 @@ from k3s_staging import dados_ficticios, fonte  # noqa: E402
 PRIMEIRO, SEGUNDO = "+244999000498", "999000489"
 #: Uma loja com um dado que ja foi cifra e deixou de abrir.
 ESTRAGADA = "00000000-0000-4000-8000-0000006180ff"
+#: E uma com um dado curto de mais, mas que nenhuma medicao escreveu.
+POR_CONFIRMAR = "00000000-0000-4000-8000-0000006180fe"
 
 #: As duas portas da entrada: o caso pelo HMAC do numero que se escreve, e o telefone que o caso tem.
 ENTRAR = """
@@ -82,7 +84,7 @@ def _anel(kid: str) -> str:
 
 
 class TestTelefoneDaLoja(ComBase):
-    LOJAS = [loja.TENANT, loja.OUTRO_TENANT, ESTRAGADA]
+    LOJAS = [loja.TENANT, loja.OUTRO_TENANT, ESTRAGADA, POR_CONFIRMAR]
 
     def setUp(self) -> None:
         super().setUp()
@@ -190,27 +192,31 @@ class TestTelefoneDaLoja(ComBase):
         """KAM-618: o guiao verdadeiro do `dados-ficticios`, com os papeis da base e o codigo do painel."""
         curto = ("00000000-0000-4000-8000-000000618001", loja.OUTRO_TENANT)
         estragado = ("00000000-0000-4000-8000-000000618002", ESTRAGADA)
-        for (caso, tenant), cifra in ((curto, b"m" * 16), (estragado, b"m" * 28)):
+        alheio = ("00000000-0000-4000-8000-000000618003", POR_CONFIRMAR)
+        for (caso, tenant), cifra, nome in ((curto, b"m" * 16, "Medicao KAM-537 a meio"), (estragado, b"m" * 28, "Medicao KAM-537 b"),
+                                            (alheio, b"m" * 16, "Medicao KAM-5370")):
             self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
-                     " phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', 'Medicao', %s, %s, %s, %s, %s, 'cancelado')",
-                     caso, tenant, loja.CATEGORIA, cifra, loja._octetos("n" + caso), cifra, loja._octetos("t" + caso))
+                     " phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', %s, %s, %s, %s, %s, %s, 'cancelado')",
+                     caso, tenant, nome, loja.CATEGORIA, cifra, loja._octetos("n" + caso), cifra, loja._octetos("t" + caso))
         cifras = lambda: self.sql("SELECT id::text, nif_enc, nif_hmac, phone_enc, phone_hmac FROM platform.onboarding_case "
                                   " WHERE tenant_id = ANY(%s) ORDER BY id", self.LOJAS)
         antes = {x[0]: x[1:] for x in cifras()}
         r = self.arrumar()
         # A loja de teste fica com o telefone inventado, que e do `semear`; o de 28 octetos podia ser um dado estragado.
         self.assertEqual(r.stdout.splitlines(), [
-            "ficticios postos: 2 NIF e 1 telefones", "kek_telefone_do_caso: vistas 3, ilegiveis 2, por passar 2",
-            "kek_dados_do_caso: vistas 3, ilegiveis 1, por passar 1", "pepper_onboarding_ident: vistas 6, ilegiveis 3, por passar 3"], r.stderr)
+            "ficticios postos: 2 NIF e 1 telefones", "por confirmar, e ficou como estava: loja " + POR_CONFIRMAR,
+            "kek_telefone_do_caso: vistas 4, ilegiveis 3, por passar 3", "kek_dados_do_caso: vistas 4, ilegiveis 2, por passar 2",
+            "pepper_onboarding_ident: vistas 8, ilegiveis 5, por passar 5"], r.stderr)
         self.assertEqual(r.returncode, 3)
         depois = cifras()
         por_caso = {x[0]: x[1:] for x in depois}
-        self.assertEqual(por_caso[estragado[0]], antes[estragado[0]])
+        for intacto in (estragado[0], alheio[0]):
+            self.assertEqual(por_caso[intacto], antes[intacto])
         self.assertEqual(por_caso[loja.CASO][2:], antes[loja.CASO][2:])
         self.assertEqual(self.no_node(LER_O_NIF), {"nif": "0000" + "%06d" % (int(loja.CASO[-8:], 16) % 1000000), "caso": loja.CASO})
         self.assertIn("ficticios postos: 0 NIF e 0 telefones", self.arrumar().stdout)
         self.assertEqual(cifras(), depois)
-        self.sql("DELETE FROM platform.onboarding_case WHERE id = %s", estragado[0])
+        self.sql("DELETE FROM platform.onboarding_case WHERE id = ANY(%s)", [estragado[0], alheio[0]])
         self.sql("UPDATE platform.onboarding_case SET phone_enc = nif_enc WHERE id = %s", loja.CASO)
         self.assertIn("pepper_onboarding_ident: vistas 4, ilegiveis 1, por passar 1", self.arrumar().stdout)
         os.environ["KAMBA_ENV"] = "prod"
