@@ -16582,6 +16582,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_guardas",
     # KAM-600.
     "test_corpus_cego",
+    # KAM-604.
+    "test_nomes_dos_artigos",
     # KAM-186, pela mesma razao de sempre: **sem esta linha as dezanove mutacoes
     # `grafos:` sobreviviam todas**, e as oito do `__main__` sao o defeito do
     # ticket — uma porta ligada ao sitio errado com todas as funcoes certas.
