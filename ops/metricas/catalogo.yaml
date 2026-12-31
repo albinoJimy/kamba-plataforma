@@ -901,6 +901,15 @@ metricas:
     ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
     etiquetas: []
 
+  # ------------------------------------- as encomendas contra o stock (KAM-044)
+  - nome: com_divergencias_abertas_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da divergencia mais antiga por resolver entre as encomendas e o stock, em segundos.
+    etiquetas: []
+
   # ------------------------------------- os documentos das lojas novas (KAM-531)
   - nome: registo_por_decidir_age_seconds
     tipo: gauge

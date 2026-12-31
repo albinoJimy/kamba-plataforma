@@ -3166,3 +3166,47 @@ tests:
       - eval_time: 22m
         alertname: mes_seguinte_da_base_por_criar
         exp_alerts: []
+
+  - interval: 1m
+    name: "encomendas_por_reconciliar: mais de cinco minutos, TEM de disparar"
+    input_series:
+      - series: 'com_divergencias_abertas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 300 301 0x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: encomendas_por_reconciliar
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: encomendas_por_reconciliar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma encomenda nao bate certo com o stock ou com o registo dela ha mais de cinco minutos, e o sistema nao a corrigiu sozinho."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+      - eval_time: 30m
+        alertname: encomendas_por_reconciliar
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "encomendas_por_reconciliar_por_medir: sem a serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem esta a ler as encomendas que nao batem certo com o stock; uma por corrigir nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md

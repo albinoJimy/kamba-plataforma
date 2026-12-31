@@ -7,6 +7,7 @@
  * manual_confirmacoes_suspensas_age_seconds    gauge   o mesmo, das suspensões por levantar
  * guia_numero_por_confirmar_age_seconds        gauge   o mesmo, dos números ligados e por conferir (KAM-541)
  * onboarding_activacao_parada_age_seconds      gauge   o mesmo, das lojas com o teste passado e por activar (KAM-547)
+ * com_divergencias_abertas_age_seconds         gauge   o mesmo, das encomendas que não batem com o stock (KAM-044)
  * ```
  *
  * Um limite da loja reteve-o, o dono leu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém
@@ -94,4 +95,12 @@ export const ACTIVACAO_PARADA = new MetricaDaEspera(
 );
 export const SUSPENSAS = new MetricaDaEspera(
   METRICA_DAS_SUSPENSAS, "Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.", SQL_IDADE_DAS_SUSPENSAS, "suspensas_por_ler",
+);
+/** As lojas são as que a reconciliação visita: numa encerrada, ninguém a fechava (`SQL_LOJAS_A_RECONCILIAR` do COM). */
+export const DIVERGENCIAS_ABERTAS = new MetricaDaEspera(
+  "com_divergencias_abertas_age_seconds", "Idade da divergencia mais antiga por resolver entre as encomendas e o stock, em segundos.",
+  `SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - d.aberta_at))), 0)::float8 AS valor
+     FROM platform.order_reconciliation_issues d JOIN platform.tenants t ON t.id = d.tenant_id
+    WHERE d.estado = 'aberta' AND t.estado <> 'encerrado' AND t.deleted_at IS NULL`,
+  "divergencias_por_ler",
 );

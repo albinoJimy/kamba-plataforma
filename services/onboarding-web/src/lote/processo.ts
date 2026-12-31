@@ -253,7 +253,7 @@ import { PARTICOES } from "./particoes.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
+import { ACTIVACAO_PARADA, DIVERGENCIAS_ABERTAS, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -1537,6 +1537,7 @@ export function criarApp(
         APAGAMENTOS.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
+        DIVERGENCIAS_ABERTAS.exposicao() +
         // KAM-534
         MENSALIDADE.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.

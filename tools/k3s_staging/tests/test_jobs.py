@@ -56,6 +56,7 @@ class TestOInventario(unittest.TestCase):
         """Um verde sobre nada nao prova nada: os tres estados estao la."""
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}
         # KAM-289: o cancelamento das encomendas sem referencia, a seguir ao prazo do dono.
+        # KAM-044: as encomendas contra as reservas e o stock.
         # KAM-438: a volta dos lembretes.
         # KAM-412: as contas dos indicadores de vendas.
         # KAM-499: a releitura dos conteudos quando a politica muda.
@@ -63,7 +64,7 @@ class TestOInventario(unittest.TestCase):
         # KAM-533: a verificacao do registo dos pagamentos, e a procura de anomalias.
         self.assertEqual(
             por_estado["agendado"],
-            [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
+            [NOME, "encomendas-sem-referencia", "reconciliacao-de-encomendas", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
              "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "leitura-da-auditoria",
              "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
         )
@@ -83,7 +84,7 @@ class TestOInventario(unittest.TestCase):
                 "meses-da-mensalidade", "regua-da-mensalidade",
             },
         )
-        self.assertGreaterEqual(len(por_estado["por_agendar"]), 10)
+        self.assertGreaterEqual(len(por_estado["por_agendar"]), 9)
 
     def test_a_leitura_da_auditoria_nunca_corre_sozinha(self):
         """KAM-601: parada nos dois ambientes, com a chave do `kamba_audit` e mais nenhuma, e sem ler ao arrancar."""
