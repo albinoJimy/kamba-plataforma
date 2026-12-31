@@ -57,10 +57,19 @@ pelo caminho e compara os nomes das variaveis e o nome do papel. E a mesma
 resposta que o `ten/consultas.py` deu ao mesmo problema entre Python e
 TypeScript.
 
+## As ligacoes curtas, reaproveitadas (KAM-617)
+
+A leitura, o llm, os eventos, as mensagens, as accoes, a saida e o estado da venda abriam uma ligacao por uso e
+fechavam-na: doze por mensagem, 623 ms de mediana em `staging`. Sao do mesmo papel e todas `tenant_guard.tx`, por isso
+o `close()` de uma guarda-a para a seguinte (`_Emprestada`). **Nada passa de um uso para o outro**: o `app.tenant_id` e
+`SET LOCAL` e morre com a transaccao, e uma ligacao so tem um dono de cada vez. A que falhou, a que ficou com uma
+transaccao aberta e a que caiu fecham-se mesmo. A tranca, as tools, o handoff, o concierge e o checkpoint nao entram:
+guardam a sua, correm fora do turno ou sao de outro papel.
+
 ## O `application_name`, que parece enfeite e nao e
 
-As duas ligacoes identificam-se em `pg_stat_activity` (`kamba-agr:leitura` e
-`kamba-agr:tranca`). E o que torna diagnosticavel o unico modo de falha serio
+As ligacoes identificam-se em `pg_stat_activity` (`kamba-agr:curta` e
+`kamba-agr:tranca`, por exemplo). E o que torna diagnosticavel o unico modo de falha serio
 desta escolha: uma tranca presa aparece como uma sessao `kamba-agr:tranca` com
 um `pg_locks` de tipo `advisory`, e sem o nome nao se distinguia das outras.
 
@@ -70,6 +79,7 @@ uma variavel em falta nomeia a variavel e nunca o valor, como em `db/ligacao.py`
 
 from __future__ import annotations
 
+import contextlib
 import os
 import select
 import socket
@@ -111,33 +121,20 @@ PAPEL_DO_CHECKPOINTER: Final = "kamba_agr"
 VAR_SENHA_AGR: Final = "KAMBA_SECRET_DB_AGR_PASSWORD"
 
 #: `application_name` de cada uso, para o `pg_stat_activity`.
-NOME_DA_LEITURA: Final = "kamba-agr:leitura"
+#: A de todas as ligacoes curtas do `kamba_app` (KAM-617): a mesma serve a leitura, o llm e a saida.
+NOME_DAS_CURTAS: Final = "kamba-agr:curta"
 NOME_DA_TRANCA: Final = "kamba-agr:tranca"
 NOME_DO_CHECKPOINTER: Final = "kamba-agr:checkpoint"
 #: A quarta ligacao, da ToolLayer (KAM-028).
 NOME_DAS_TOOLS: Final = "kamba-agr:tools"
-#: A quinta, do gateway de LLM (KAM-030): so `dat.llm_call_log`.
-NOME_DO_LLM: Final = "kamba-agr:llm"
 #: A sexta, da retoma do *handoff* (KAM-034): so `platform.handoffs`.
 NOME_DO_HANDOFF: Final = "kamba-agr:handoff"
-#: A setima, da subscricao de eventos (KAM-038): `platform.events_consumed`,
-#: `platform.events_dlq` e a leitura de `platform.conversations`.
-NOME_DOS_EVENTOS: Final = "kamba-agr:eventos"
 #: A oitava, do modo concierge (KAM-114): so `platform.draft_decisions`.
 NOME_DO_CONCIERGE: Final = "kamba-agr:concierge"
-#: A nona, do portao das accoes sensiveis do dono (KAM-211): so
-#: `platform.owner_actions` e a leitura do `papel` em `platform.contacts`.
-NOME_DAS_ACCOES: Final = "kamba-agr:accoes"
-#: KAM-224: a saida do turno, que grava a resposta e emite o `agent.replied`.
-NOME_DA_SAIDA: Final = "kamba-agr:saida"
-#: A leitura da mensagem de texto de um turno (KAM-223).
-NOME_DAS_MENSAGENS: Final = "kamba-agr:mensagens"
-#: KAM-416: a escrita do passo da venda, no fim do turno.
-NOME_DO_ESTADO_DA_VENDA: Final = "kamba-agr:estado-da-venda"
 
 
-#: Quantas ligacoes a base este processo abre ao mesmo tempo, *proposta* (KAM-494). Onze podem ficar guardadas
-#: entre turnos (sete de um uso so, e as `KAMBA_TLS_LIGACOES` das tools); as outras vivem uma leitura. Sem este
+#: Quantas ligacoes a base este processo abre ao mesmo tempo, *proposta* (KAM-494). Catorze podem ficar guardadas
+#: entre turnos (sete de um uso so, as `KAMBA_TLS_LIGACOES` das tools e as `CURTAS_GUARDADAS`); as outras vivem um uso. Sem este
 #: numero o tecto era o das *threads*, que muda com a maquina. Entra na conta do `infra/ligacoes.yaml`.
 LIGACOES_DO_PROCESSO: Final = 20
 #: Quanto se espera por uma vaga antes de falhar como falha uma base cheia, *proposta*. Com fim, porque quem espera
@@ -178,7 +175,12 @@ def _ligar(
     if not porta.isdigit():
         raise ConfiguracaoEmFalta(f"{VAR_PORTA} tem de ser um numero de porta")
     senha, base = _exigir(var_senha, ambiente), _exigir(VAR_BASE, ambiente)
-    if not _VAGAS.acquire(timeout=ESPERA_POR_VAGA_S):
+    livre = _VAGAS.acquire(blocking=False)
+    if not livre:
+        # Uma guardada para depois nao tira o lugar a quem precisa de um agora.
+        _fechar(_tirar_guardada())
+        livre = _VAGAS.acquire(timeout=ESPERA_POR_VAGA_S)
+    if not livre:
         raise SemVagaDeLigacao(
             f"o processo tem {LIGACOES_DO_PROCESSO} ligacoes a base abertas, e nenhuma "
             f"se fechou em {ESPERA_POR_VAGA_S:g} s"
@@ -262,9 +264,85 @@ def aproveitar(ligacao: Any | None, abrir: Callable[[], Any]) -> Any:
     return abrir() if ligacao is None else ligacao
 
 
+#: Quantas curtas ficam abertas a espera do uso seguinte, *proposta* (KAM-617). Um turno usa quase sempre uma de cada
+#: vez; as outras servem os turnos ao mesmo tempo. Contam nas `LIGACOES_DO_PROCESSO`, que nao mudam.
+CURTAS_GUARDADAS: Final = 3
+_GUARDADAS: list[Any] = []
+_TRINCO_DAS_GUARDADAS = threading.Lock()
+
+
+def _tirar_guardada() -> Any | None:
+    with _TRINCO_DAS_GUARDADAS:
+        return _GUARDADAS.pop() if _GUARDADAS else None
+
+
+def _guardar(ligacao: Any) -> bool:
+    with _TRINCO_DAS_GUARDADAS:
+        if len(_GUARDADAS) >= CURTAS_GUARDADAS:
+            return False
+        _GUARDADAS.append(ligacao)
+        return True
+
+
+def _fechar(ligacao: Any | None) -> None:
+    if ligacao is not None:
+        with contextlib.suppress(Exception):  # o uso dela ja acabou, e a vaga volta na mesma
+            ligacao.close()
+
+
+class _Emprestada:
+    """Uma ligacao curta na mao de um so dono. O `close()` guarda-a, e este objecto deixa de servir.
+
+    Um objecto por emprestimo, e nao a propria ligacao: um segundo `close()`, ou um uso depois dele, caia numa
+    ligacao que ja podia ser de outro turno.
+    """
+
+    def __init__(self, ligacao: Any) -> None:
+        self._ligacao: Any | None = ligacao
+        self._falhou = False
+
+    def __getattr__(self, nome: str) -> Any:
+        ligacao = self.__dict__.get("_ligacao")
+        if ligacao is None:
+            if nome == "_usock":
+                return None  # como o `close()` do `pg8000`: o `morreu_parada` le isto
+            raise LigacaoDevolvida("esta ligacao ja foi devolvida")
+        return getattr(ligacao, nome)
+
+    def rollback(self) -> None:
+        """O `tenant_guard.tx` so desfaz quando algo falhou, e o fio pode ter ficado a meio: nao se guarda."""
+        self._falhou = True
+        self.__getattr__("rollback")()
+
+    def close(self) -> None:
+        with _TRINCO_DAS_GUARDADAS:
+            ligacao, self._ligacao = self._ligacao, None
+        if ligacao is None:
+            return
+        # Sem saber se ha uma transaccao aberta, ha.
+        limpa = not self._falhou and not getattr(ligacao, "_in_transaction", True)
+        if not (limpa and not morreu_parada(ligacao) and _guardar(ligacao)):
+            _fechar(ligacao)
+
+
+class LigacaoDevolvida(RuntimeError):
+    """Usou-se uma ligacao curta depois do `close()` dela."""
+
+
+def _curta(ambiente: Any) -> Any:
+    """Uma guardada, ou uma nova. Com um `ambiente` dado, sempre uma nova: as guardadas sao as do processo."""
+    if ambiente is not None:
+        return _ligar(ambiente, autocommit=False, nome=NOME_DAS_CURTAS)
+    while (guardada := _tirar_guardada()) is not None:
+        if not morreu_parada(guardada):
+            return _Emprestada(guardada)
+        _fechar(guardada)
+    return _Emprestada(_ligar(None, autocommit=False, nome=NOME_DAS_CURTAS))
+
+
 def ligar_para_leitura(ambiente: Any = None) -> Any:
     """Ligacao transaccional, para usar **sempre** dentro de `tenant_guard.tx`."""
-    return _ligar(ambiente, autocommit=False, nome=NOME_DA_LEITURA)
+    return _curta(ambiente)
 
 
 def ligar_para_tranca(ambiente: Any = None) -> Any:
@@ -311,7 +389,7 @@ def ligar_para_llm(ambiente: Any = None) -> Any:
     no `platform` (KAM-026): o papel que guarda o estado das conversas nao tem
     por onde chegar ao custo de ninguem.
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DO_LLM)
+    return _curta(ambiente)
 
 
 def ligar_para_handoff(ambiente: Any = None) -> Any:
@@ -358,7 +436,7 @@ def ligar_para_eventos(ambiente: Any = None) -> Any:
     *docstring* dele — em `autocommit` o `tenant_guard.tx` recusava a ligacao, e
     a leitura da conversa e a entrada na DLQ precisam dele.
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DOS_EVENTOS)
+    return _curta(ambiente)
 
 
 def ligar_para_checkpoint(ambiente: Any = None) -> Any:
@@ -416,7 +494,7 @@ def ligar_para_accoes(ambiente: Any = None) -> Any:
     `UPDATE (estado, confirmada_at)` na `owner_actions`, e o `SELECT (papel,
     papel_mudou_at)` na `contacts`.
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DAS_ACCOES)
+    return _curta(ambiente)
 
 
 def ligar_para_saida(ambiente: Any = None) -> Any:
@@ -431,7 +509,7 @@ def ligar_para_saida(ambiente: Any = None) -> Any:
     Papel `kamba_app`: e a quem a revisao `*_resposta_do_agr.py` concede o
     `INSERT` na `agent_replies`, e a `0004` o `EXECUTE` na `evt_emitir`.
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DA_SAIDA)
+    return _curta(ambiente)
 
 
 def ligar_para_mensagens(ambiente: Any = None) -> Any:
@@ -444,7 +522,7 @@ def ligar_para_mensagens(ambiente: Any = None) -> Any:
     Papel `kamba_app`: e a quem a revisao da `agent_messages` concede o
     `SELECT`; o `kamba_agr` nao tem `USAGE` no `platform` (KAM-026).
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DAS_MENSAGENS)
+    return _curta(ambiente)
 
 
 def ligar_para_o_estado_da_venda(ambiente: Any = None) -> Any:
@@ -452,4 +530,4 @@ def ligar_para_o_estado_da_venda(ambiente: Any = None) -> Any:
 
     Uma por escrita, aberta e fechada pela `GuardaDoEstadoDaVenda`, pela razao da `ligar_para_saida`.
     """
-    return _ligar(ambiente, autocommit=False, nome=NOME_DO_ESTADO_DA_VENDA)
+    return _curta(ambiente)
