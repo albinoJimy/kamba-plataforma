@@ -76,6 +76,7 @@ SO_EM_STAGING = {
     "templates_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_templates_da_loja`",
     "sincronizacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "loja_no_primeiro_passo": "precisa do lote com o LiteLLM, o Chatwoot e o cofre; o guiao inteiro corre em `tests_integracao.test_loja_nova`",
+    "registos_parados": "precisa do lote com o LiteLLM, o Chatwoot e o cofre; o guiao inteiro corre em `tests_integracao.test_loja_nova`",
     "registo_da_loja": "corre com o lote, o conversor e o antivirus, que esta pilha nao tem; o guiao inteiro corre em `tests_integracao.test_documentos_da_loja`",
     "registo_do_numero": "corre no Pod do `gwy-canais`, que esta pilha nao tem; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "catalogo_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",

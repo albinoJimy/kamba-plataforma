@@ -3089,7 +3089,8 @@ COLUNAS_POR_PAPEL = {
         "linhas", "proxima", "criadas", "actualizadas", "iguais", "por_publicar",
         "relatorio", "estado", "atualizado_at", "concluida_at",
     },
-    ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id"},
+    # KAM-537 (`0218`): e quando o dono entrou com o codigo, para nao fechar o registo de quem voltou. Nunca o HMAC.
+    ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id", "onboarding_id", "usado_at", "expira_at"},
     ("kamba_batch", "painel_revogacao", "SELECT"): {"tenant_id"},
     # KAM-396 (revisao das zonas de entrega). A moeda e os instantes sao da base, e
     # a zona nao muda de loja nem de `id`.

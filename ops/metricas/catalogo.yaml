@@ -757,6 +757,43 @@ metricas:
     ajuda: 1 se ha credenciais sem dono a procurar neste ambiente.
     etiquetas: []
 
+  # ------------------------------------- o que ficou sem loja (KAM-537)
+  - nome: recursos_orfaos
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/orfaos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Chaves, contas e segredos que nao sao de loja nenhuma, por recurso.
+    etiquetas:
+      - nome: recurso
+        dominio:
+          - chave_llm
+          - conta_atendimento
+          - segredo_llm
+          - segredo_atendimento
+
+  - nome: recursos_orfaos_lido_timestamp_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/orfaos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Hora da ultima leitura inteira de cada recurso, ou 0.
+    etiquetas:
+      - nome: recurso
+        dominio:
+          - chave_llm
+          - conta_atendimento
+          - segredo_llm
+          - segredo_atendimento
+
+  - nome: recursos_orfaos_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/orfaos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este ambiente procura os recursos sem loja.
+    etiquetas: []
+
   # ------------------------------------- as conversas paradas do Chatwoot (KAM-564)
   - nome: atendimento_purga_lojas_em_falta
     tipo: gauge

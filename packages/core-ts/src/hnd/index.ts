@@ -172,6 +172,8 @@ export {
   PAPEL_DO_UTILIZADOR,
   ESPERA_MAXIMA_MS,
   RespostaInesperadaError,
+  CONTAS_EM_FALTA_ATE_PARAR,
+  nomeDaConta,
   TIPO_DE_BOT,
   TIPO_DE_INBOX,
   ContaIncoerenteError,

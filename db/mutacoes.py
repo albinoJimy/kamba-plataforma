@@ -515,6 +515,9 @@ ANOMALIAS_COM_TS = "services/com/src/payments/anomalias.ts"
 REV_LOJA_POR_NASCER = _revisao_por_glob("*_loja_por_nascer.py")
 REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
+#: KAM-537: os registos parados e o que ficou la fora sem loja.
+ABANDONO_TS = "services/onboarding-web/src/lote/documentos/abandono.ts"
+ORFAOS_TS = "packages/core-ts/src/provisioning/orfaos.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 CONVERSAS_DO_CHATWOOT_TS = "services/onboarding-web/src/lote/conversas.ts"
@@ -13594,6 +13597,28 @@ MUTACOES = [
     ("limitacao: os sinais ja julgados limitam outra vez", "packages/core-ts/src/trust/regras.ts",
      "return sinais.filter((s) => s.ocorridoEm.getTime() > ate);",
      "return ate === 0 ? [] : sinais;",
+     "tests_lote"),
+    # ------------------------------------------------------------- KAM-537
+    ("registo parado: fecha um dia antes", ABANDONO_TS,
+     "export const DIAS_PARADO = 14;", "export const DIAS_PARADO = 13;",
+     "tests_lote"),
+    ("registo parado: fecha sem o SMS ter saido", ABANDONO_TS,
+     "AND a.enviado_at <= now()", "AND a.criado_at <= now()",
+     "tests_lote"),
+    ("registo parado: fecha uma loja com o canal ligado", ABANDONO_TS,
+     "ch.estado NOT IN ('desligado', 'encerrado'))", "false)",
+     "tests_lote"),
+    ("registo parado: fecha quem espera por uma pessoa da KAMBA", ABANDONO_TS,
+     "AND NOT (${PEDIDO_AO_DONO}))))", "AND false)))",
+     "tests_lote"),
+    ("recurso sem loja: o de uma loja desfeita nao conta", ORFAOS_TS,
+     "return daChave ? loja.tem_chave : loja.tem_atendimento;", "return true;",
+     "tests_lote"),
+    ("recurso sem loja: conta-se com um papel que nao ve as lojas", ORFAOS_TS,
+     "if (rows[0]?.atravessa !== true)", "if (false)",
+     "tests_lote"),
+    ("recurso sem loja: a lista de outro sitio serve", ORFAOS_TS,
+     "return esperados && orfaos.length === lidos.length ?", "return false ?",
      "tests_lote"),
     # ------------------------------------------------------------- KAM-531
     ("documentos: aprova-se sem os quatro documentos", REV_DOCUMENTOS_DA_LOJA,

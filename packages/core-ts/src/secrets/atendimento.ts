@@ -114,6 +114,11 @@ export interface CofreDaLigacao {
   apagar(ref: SecretRef): Promise<void>;
 }
 
+/** O de escrita também diz que nomes o projecto tem (KAM-537), sem os valores: é por eles que se procura o que ficou sem loja. */
+export interface CofreDeUmProjecto extends CofreDaLigacao {
+  nomes(): Promise<readonly string[]>;
+}
+
 /** Os que existem, por referência, sempre de uma descarga nova: outro processo pode ter gravado ou apagado. */
 function sempreDeNovo(leitor: DopplerSecretProvider): CofreDaLigacao["ler"] {
   return async (refs) => {
@@ -147,7 +152,7 @@ export async function cofreDeConferenciaDoAtendimento(o: {
  * O cofre da ligação, ou `null` sem o *token* de escrita. Um só *token*: o de
  * escrita também lê, e é a leitura de volta que confirma o que se gravou.
  */
-export async function cofreDeEscritaDoAtendimento(o: OpcoesDoCofreDeEscrita): Promise<CofreDaLigacao | null> {
+export async function cofreDeEscritaDoAtendimento(o: OpcoesDoCofreDeEscrita): Promise<CofreDeUmProjecto | null> {
   const token = await lerOuNada(() => o.base.get(REF_DA_ESCRITA_DO_ATENDIMENTO)); // kamba:secrets-inventory dinamico a constante REF_DA_ESCRITA_DO_ATENDIMENTO deste ficheiro e a dona do nome; alcanca doppler_atendimento_escrita
   return token === null ? null : cofreDeEscrita(doProjecto(o.base, o.env, token), FAMILIAS_DO_ATENDIMENTO, o);
 }
@@ -156,7 +161,7 @@ export async function cofreDeEscritaDoAtendimento(o: OpcoesDoCofreDeEscrita): Pr
  * O cofre das chaves virtuais do LiteLLM (KAM-250), para a criação de lojas (KAM-530):
  * ler, gravar e apagar no projecto delas. `null` sem o *token* de escrita.
  */
-export async function cofreDeEscritaDasChavesDoLlm(o: OpcoesDoCofreDeEscrita): Promise<CofreDaLigacao | null> {
+export async function cofreDeEscritaDasChavesDoLlm(o: OpcoesDoCofreDeEscrita): Promise<CofreDeUmProjecto | null> {
   const token = await lerOuNada(() => o.base.get(REF_DA_ESCRITA_DAS_CHAVES)); // kamba:secrets-inventory dinamico a constante REF_DA_ESCRITA_DAS_CHAVES deste ficheiro e a dona do nome; alcanca doppler_llm_chaves_escrita
   if (token === null) return null;
   const projecto = o.env[VARIAVEL_DO_PROJECTO]?.trim() || PROJECTO_DAS_CHAVES_POR_OMISSAO;
@@ -174,11 +179,12 @@ function cofreDeEscrita(
   comum: ReturnType<typeof doProjecto>,
   familias: readonly string[],
   o: Pick<OpcoesDoCofreDeEscrita, "transporte" | "transporteDeEscrita">,
-): CofreDaLigacao {
+): CofreDeUmProjecto {
   const leitor = new DopplerSecretProvider({ ...comum, transporte: o.transporte ?? transportePorFetch });
   const gravador = new DopplerGravador({ ...comum, transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch, familias });
   return {
     ler: sempreDeNovo(leitor),
+    nomes: () => leitor.nomes(),
     gravar: (ref, valor) => gravador.gravar(ref, valor),
     apagar: (ref) => gravador.apagar(ref),
   };

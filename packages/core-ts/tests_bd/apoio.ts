@@ -583,3 +583,30 @@ export async function comALinhaTrancada<T>(
   }
   return await resultados;
 }
+
+/**
+ * Tira da base tudo o que é destas lojas, em qualquer tabela com `tenant_id` (KAM-537).
+ *
+ * Os ficheiros correm pela ordem do nome sobre a mesma base, e o `limpar` do `lote.bd` apaga todos os registos: um que
+ * fique com um aviso preso parte-o. Sem *triggers* nem chaves estrangeiras, por isso a ordem não conta.
+ */
+export async function apagarLojas(admin: pg.Client, tenants: readonly string[]): Promise<void> {
+  if (tenants.length === 0) return;
+  const { rows } = await admin.query<{ tabela: string }>(
+    `SELECT format('%I.%I', c.table_schema, c.table_name) AS tabela
+       FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+      WHERE c.column_name = 'tenant_id' AND c.data_type = 'uuid' AND t.table_type = 'BASE TABLE'
+        AND c.table_schema NOT IN ('pg_catalog', 'information_schema')`,
+  );
+  await admin.query("SET session_replication_role = replica");
+  try {
+    for (const { tabela } of rows) {
+      // Uma tabela só de juntar recusa o DELETE mesmo sem linhas: só se apaga onde as há.
+      const ha = await admin.query(`SELECT 1 FROM ${tabela} WHERE tenant_id = ANY ($1::uuid[]) LIMIT 1`, [tenants]);
+      if (ha.rowCount !== 0) await admin.query(`DELETE FROM ${tabela} WHERE tenant_id = ANY ($1::uuid[])`, [tenants]);
+    }
+    await admin.query("DELETE FROM platform.tenants WHERE id = ANY ($1::uuid[])", [tenants]);
+  } finally {
+    await admin.query("SET session_replication_role = origin");
+  }
+}

@@ -923,6 +923,32 @@ groups:
           resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
 
+      # ---------------------------------- o que ficou sem loja (KAM-537)
+      #
+      # Compara-se uma vez por noite, e nada se apaga. As series ja trazem as 24 h de margem do registo fechado.
+      - alert: recurso_sem_loja
+        expr: 'max by (recurso) (recursos_orfaos) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ha uma chave, uma conta ou um segredo que nao e de loja nenhuma.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/recurso-orfao.md
+
+      # Uma noite e duas horas. O maximo traz a hora que o Pod anterior leu, para um reinicio nao a apagar; quem
+      # nunca leu serve 0, e a hora e meia deixa repetir uma vez.
+      - alert: recursos_sem_loja_por_medir
+        expr: 'max by (recurso) (max_over_time(recursos_orfaos_lido_timestamp_seconds[26h])) < time() - 26 * 3600 and on() max(recursos_orfaos_ligado) == 1'
+        for: 90m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ninguem leu inteira, ha mais de um dia, a lista das chaves, das contas ou dos segredos; um sem loja nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/recurso-orfao.md
+
       # ---------------------------------- as conversas paradas do Chatwoot (KAM-564)
       #
       # A volta corre de 6 em 6 horas. As 13 h sao duas voltas: a primeira de sempre acha tudo fora do prazo, e a

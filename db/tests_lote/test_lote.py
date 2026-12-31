@@ -96,6 +96,10 @@ FICHEIROS = (
     "tests_bd/contratos_propostos.bd.test.ts",
     # KAM-514: as credenciais do cofre que nada na base aponta.
     "tests_bd/sem_dono.bd.test.ts",
+    # KAM-537: as chaves, as contas e os segredos que nao sao de loja nenhuma.
+    "tests_bd/orfaos.bd.test.ts",
+    # KAM-537: os registos que o dono deixou parados fecham-se, e os que esperam por nos nao.
+    "tests_bd/abandono.bd.test.ts",
     # KAM-448: a conta e os segredos do atendimento de cada loja, como `kamba_app`.
     "tests_bd/ligacao.bd.test.ts",
     # KAM-550: as mensagens-modelo de cada loja na Meta, e os avisos do guia ao dono.
@@ -135,6 +139,8 @@ GRUPOS = (
     "os nomes por rever contra a base (KAM-503)",
     "o recurso de uma loja limitada contra a base (KAM-529)",
     "as credenciais sem dono contra a base (KAM-514)",
+    "os recursos sem loja contra a base (KAM-537)",
+    "os registos parados contra a base (KAM-537)",
     "as mensagens-modelo de uma loja nova",
     "o atendimento de uma loja contra a base (KAM-448)",
     "os textos dos contratos que esta versão traz (KAM-546)",
@@ -251,6 +257,25 @@ TESTES_OBRIGATORIOS = (
     "uma ligacao que confirma na base entre as duas leituras, ou a seguir a elas, nao perde o segredo",
     "uma leitura que falha ou vem incompleta nao revoga nada",
     "acima do tecto nao se revoga nenhum, e diz-se",
+    # KAM-537: o que nao e de loja nenhuma conta-se, e uma lista incompleta nunca da zero.
+    "uma chave, uma conta e um segredo sem loja contam-se; os de tres lojas nao",
+    "um nome que nao e de loja nenhuma conta-se, e a conta registada vale com qualquer nome",
+    "um registo fechado sem loja so conta passado um dia, e nunca com o numero ligado",
+    "numa loja encerrada a chave conta depois da revogacao, e o atendimento so depois da purga",
+    "uma lista que falha nao da zero, e nao tira a contagem as outras",
+    "uma lista vazia, com lojas que criaram os seus, e a de outro sitio",
+    "com um papel que nao ve todas as lojas, para",
+    "com os quatro contratos publicados, cada fase de espera fica com 13 dias e fecha com 15",
+    "uma fase em que o dono nao pode fazer nada nunca fecha",
+    "avisa ao dia 11, uma vez, e sem o aviso entregue ha tres dias nao fecha",
+    "sem o telefone provado nao ha aviso",
+    "um passo do dono recomeca a conta, desmente o aviso, e pede outro",
+    "quem espera pela KAMBA nunca fecha",
+    "um documento pedido que nao veio fecha com o caso de revisao, sem decisao escrita",
+    "os contratos por aceitar so contam com os quatro publicados, e desde esse dia",
+    "o tempo em que esperou por nos nao conta, e entrar com o codigo recomeca a conta",
+    "um aviso velho ja nao serve: avisa-se outra vez",
+    "o que se criou fica por desfazer pelo ciclo das lojas, e quem volta a tempo nao fecha",
     # KAM-513: a aprovacao do mapa, da versao viva e de outra.
     "KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra",
     # KAM-448: a ligacao do atendimento, a tranca entre ligacoes, duas lojas e o gate.

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.363"
+versao_dicionario: "1.364"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36038,7 +36038,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado, loja_suspensa, loja_reposta, reconectar, sincronizacao_falhou, sincronizacao_lembrete}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado, loja_suspensa, loja_reposta, reconectar, sincronizacao_falhou, sincronizacao_lembrete, vai_fechar}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -36055,6 +36055,7 @@ entradas:
       - "reconectar"
       - "sincronizacao_falhou"
       - "sincronizacao_lembrete"
+      - "vai_fechar"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -36071,10 +36072,12 @@ entradas:
       - "reconectar"
       - "sincronizacao_falhou"
       - "sincronizacao_lembrete"
+      - "vai_fechar"
     nomes_nota:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "vai_fechar"
       - "enviado_at"
       - "falta_aceitar"
       - "revisao_falta_aceitar"
@@ -40402,6 +40405,122 @@ entradas:
       - "DESENHOS_DE_ENSAIO"
     nomes_nota:
       - "prod"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "O que se compara com as lojas"
+    canonico: "RecursoDeUmaLoja ∈ {chave_llm, conta_atendimento, segredo_llm, segredo_atendimento}"
+    literais:
+      - "RecursoDeUmaLoja"
+      - "chave_llm"
+      - "conta_atendimento"
+      - "segredo_llm"
+      - "segredo_atendimento"
+    nomes:
+      - "RecursoDeUmaLoja"
+      - "chave_llm"
+      - "conta_atendimento"
+      - "segredo_llm"
+      - "segredo_atendimento"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Os que não são de loja nenhuma"
+    canonico: "recursos_orfaos"
+    literais:
+      - "recursos_orfaos"
+    nomes:
+      - "recursos_orfaos"
+    nomes_nota:
+      - "recurso"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Quando se leu cada lista"
+    canonico: "recursos_orfaos_lido_timestamp_seconds"
+    literais:
+      - "recursos_orfaos_lido_timestamp_seconds"
+    nomes:
+      - "recursos_orfaos_lido_timestamp_seconds"
+    nomes_nota:
+      - "recurso"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "O ambiente procura-os"
+    canonico: "recursos_orfaos_ligado"
+    literais:
+      - "recursos_orfaos_ligado"
+    nomes:
+      - "recursos_orfaos_ligado"
+    nomes_nota:
+      - "KAMBA_PROVISIONAMENTO"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Uma leitura que não serve"
+    canonico: "ListaIncompletaError"
+    literais:
+      - "ListaIncompletaError"
+    nomes:
+      - "ListaIncompletaError"
+    nomes_nota:
+      - "sem_papel_de_lote"
+      - "nenhum_dos_esperados"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Quando o que sobra passa a contar"
+    canonico: "MARGEM_DO_FECHO_H, 24 horas"
+    literais:
+      - "MARGEM_DO_FECHO_H"
+    nomes:
+      - "MARGEM_DO_FECHO_H"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Fechar os registos parados"
+    canonico: "KAMBA_ABANDONO_DOS_REGISTOS"
+    literais:
+      - "KAMBA_ABANDONO_DOS_REGISTOS"
+    nomes:
+      - "KAMBA_ABANDONO_DOS_REGISTOS"
+    nomes_nota:
+      - "ligado"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Ao fim de quantos dias"
+    canonico: "DIAS_PARADO, 14, DIAS_DEPOIS_DO_AVISO, 3, e DIAS_QUE_O_AVISO_SERVE, 7"
+    literais:
+      - "DIAS_PARADO"
+      - "DIAS_DEPOIS_DO_AVISO"
+      - "DIAS_QUE_O_AVISO_SERVE"
+    nomes:
+      - "DIAS_PARADO"
+      - "DIAS_DEPOIS_DO_AVISO"
+      - "DIAS_QUE_O_AVISO_SERVE"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "O aviso antes do fecho"
+    canonico: "vai_fechar, no onboarding_aviso.aviso do §3.169"
+    literais:
+      - "vai_fechar"
+      - "onboarding_aviso.aviso"
+    nomes:
+      - "vai_fechar"
+      - "onboarding_aviso.aviso"
+    nomes_nota:
+      - "revisao_vai_fechar"
+    variantes_literais: []
+  - seccao: "3.231"
+    conceito: "Quem o fechou"
+    canonico: "lote:abandono"
+    literais:
+      - "lote:abandono"
+    nomes:
+      - "lote"
+      - "abandono"
+    nomes_nota:
+      - "abandonar"
+      - "em_revisao"
     variantes_literais: []
 
 tabelas:
@@ -45994,6 +46113,7 @@ dominios:
       - "reconectar"
       - "sincronizacao_falhou"
       - "sincronizacao_lembrete"
+      - "vai_fechar"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false
@@ -46125,6 +46245,15 @@ dominios:
       - "painel"
     seccao: "3.218"
     conceito: "A entrega do certificado"
+    so_no_registo: false
+  - coluna: "RecursoDeUmaLoja"
+    valores:
+      - "chave_llm"
+      - "conta_atendimento"
+      - "segredo_llm"
+      - "segredo_atendimento"
+    seccao: "3.231"
+    conceito: "O que se compara com as lojas"
     so_no_registo: false
 
 variantes:

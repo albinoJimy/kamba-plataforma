@@ -472,6 +472,8 @@ export const AVISOS = [
   "loja_suspensa", "loja_reposta",
   // KAM-550: os três do guia, com os nomes das `MENSAGENS_AO_DONO` dele.
   "reconectar", "sincronizacao_falhou", "sincronizacao_lembrete",
+  // KAM-537: o dono não dá passo há onze dias, e o registo fecha daí a três.
+  "vai_fechar",
 ] as const;
 export type Aviso = (typeof AVISOS)[number];
 

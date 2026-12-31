@@ -9,7 +9,7 @@
 import {
   EnvSecretProvider,
   cofreDeEscritaDoAtendimento,
-  type CofreDaLigacao,
+  type CofreDeUmProjecto,
   type PedidoHttp,
   type PedidoHttpDeEscrita,
 } from "../src/secrets/index.ts";
@@ -28,6 +28,8 @@ export class ChatwootFalso {
   quinhentosNaLista = 0;
   /** Quantas leituras uma conta apagada ainda responde: quem apaga é um *job*, e o `DELETE` responde antes. */
   leiturasAteDesaparecer = 0;
+  /** As contas que outra aplicação criou: existem, e respondem 401 à nossa. */
+  readonly alheias = new Set<number>();
   readonly #condenadas = new Map<number, number>();
   #seguinte: number;
 
@@ -71,6 +73,7 @@ export class ChatwootFalso {
 
   #responder(metodo: string, caminho: string, corpo: Record<string, unknown>): unknown {
     const id = () => this.#seguinte++;
+    if (caminho === "/api") return { version: "4.18.0" };
     const daPlataforma = /^\/platform\/api\/v1\/(.*)$/.exec(caminho)?.[1];
     if (daPlataforma !== undefined) {
       const [tipo, qual, sub] = daPlataforma.split("/");
@@ -99,6 +102,7 @@ export class ChatwootFalso {
         return {};
       }
       if (tipo === "accounts" && metodo === "GET" && qual !== undefined) {
+        if (this.alheias.has(Number(qual))) return 401;
         const faltam = this.#condenadas.get(Number(qual));
         if (faltam === 0) this.#apagar(Number(qual));
         else if (faltam !== undefined) this.#condenadas.set(Number(qual), faltam - 1);
@@ -149,8 +153,11 @@ export class ProjectoFalso {
   readonly escritas: string[] = [];
   emBaixo = false;
 
-  readonly ler = async (_: PedidoHttp) =>
-    this.emBaixo ? { status: 503, corpo: "" } : { status: 200, corpo: JSON.stringify(this.segredos) };
+  readonly ler = async (p: PedidoHttp) => {
+    if (this.emBaixo) return { status: 503, corpo: "" };
+    const corpo = p.url.includes("/secrets/names") ? { names: Object.keys(this.segredos) } : this.segredos;
+    return { status: 200, corpo: JSON.stringify(corpo) };
+  };
 
   readonly escrever = async (p: PedidoHttpDeEscrita) => {
     if (this.emBaixo) return { status: 503, corpo: "" };
@@ -168,7 +175,7 @@ export class ProjectoFalso {
   };
 
   /** O cofre da ligação sobre este projecto, pela montagem de produção. */
-  async cofre(): Promise<CofreDaLigacao> {
+  async cofre(): Promise<CofreDeUmProjecto> {
     const cofre = await cofreDeEscritaDoAtendimento({
       base: new EnvSecretProvider({ ambiente: "prod", env: { KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: "chave-de-ensaio" } }),
       env: {},

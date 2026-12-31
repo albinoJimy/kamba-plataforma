@@ -9,23 +9,26 @@
 
 import { randomBytes } from "node:crypto";
 
-import { ArquivoDoChatwoot, ProvisionadorDoChatwoot } from "@kamba/core-ts/hnd";
+import { ArquivoDoChatwoot, ProvisionadorDoChatwoot, nomeDaConta } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import { ChaveDoLlmPeloProxy } from "@kamba/core-ts/offboarding";
 import {
   MOTIVOS_DE_PARAGEM,
   PLANO_INICIAL,
   orcamentoDoPlano,
+  segredosDasLojas,
   variavelDaMensalidade,
+  type FontesDosOrfaos,
   type PortasDoProvisionamento,
   type ResultadoDoProvisionamento,
 } from "@kamba/core-ts/provisioning";
 import {
+  FAMILIAS_DO_ATENDIMENTO,
   REF_DA_ESCRITA_DAS_CHAVES,
   REF_DA_ESCRITA_DO_ATENDIMENTO,
   SecretAusenteError,
   cofreDeEscritaDasChavesDoLlm,
-  type CofreDaLigacao,
+  type CofreDeUmProjecto,
   type SecretProvider,
 } from "@kamba/core-ts/secrets";
 
@@ -59,14 +62,17 @@ function exigida(env: Env, nome: string, faltas: string[]): string {
   return valor;
 }
 
+/** O que a criação de lojas usa lá fora, e o que a comparação nocturna lá lê (KAM-537). */
+export type PortasDaCriacao = PortasDoProvisionamento & { readonly fontesDosOrfaos: FontesDosOrfaos };
+
 /** As portas, ou o motivo de não as haver. As faltas vão ao registo pelo nome da variável ou do segredo. */
 export async function portasDoProvisionamento(o: {
   readonly base: SecretProvider;
   readonly env: Env;
   /** O cofre de escrita dos segredos do atendimento (KAM-448), que o processo já montou. */
-  readonly atendimento: CofreDaLigacao | null;
+  readonly atendimento: CofreDeUmProjecto | null;
   readonly log: Pick<Logger, "info" | "warn">;
-}): Promise<PortasDoProvisionamento | "sem_configuracao" | "desligado"> {
+}): Promise<PortasDaCriacao | "sem_configuracao" | "desligado"> {
   if (o.env[VARIAVEL_DO_PROVISIONAMENTO]?.trim() !== "ligado") {
     o.log.info({ outcome: "provisionamento_desligado" });
     return "desligado";
@@ -96,17 +102,31 @@ export async function portasDoProvisionamento(o: {
     return "sem_configuracao";
   }
   o.log.info({ outcome: "provisionamento_ligado" });
+  const atendimento = o.atendimento;
+  const chaveDeLlm = new ChaveDoLlmPeloProxy({
+    base: llm,
+    chaveMestra,
+    buscar: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ESPERA_DO_LLM_MS) }),
+  });
+  const arquivo = new ArquivoDoChatwoot({ base: chatwoot, tokenDaPlataforma });
+  const prefixoDaConta = nomeDaConta("");
   return {
-    chaveDeLlm: new ChaveDoLlmPeloProxy({
-      base: llm,
-      chaveMestra,
-      buscar: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ESPERA_DO_LLM_MS) }),
-    }),
+    chaveDeLlm,
     cofreDeChaves,
-    cofreDoAtendimento: o.atendimento,
+    cofreDoAtendimento: atendimento,
     provisionador: (tenantId) => provisionadorDoTenant({ base: chatwoot, tokenDaPlataforma, callback, tenantId }),
-    arquivo: new ArquivoDoChatwoot({ base: chatwoot, tokenDaPlataforma }),
+    arquivo,
     orcamento,
+    fontesDosOrfaos: {
+      chave_llm: async () => (await chaveDeLlm.lojasDasChaves()).map((tenantId) => ({ tenantId })),
+      conta_atendimento: async (conhecidas) =>
+        (await arquivo.todasAsContas(conhecidas)).map(({ id, name }) => ({
+          conta: id,
+          tenantId: name.startsWith(prefixoDaConta) ? name.slice(prefixoDaConta.length) : null,
+        })),
+      segredo_llm: async () => segredosDasLojas(await cofreDeChaves.nomes(), ["litellm_virtual_key"]),
+      segredo_atendimento: async () => segredosDasLojas(await atendimento.nomes(), FAMILIAS_DO_ATENDIMENTO),
+    },
   };
 }
 

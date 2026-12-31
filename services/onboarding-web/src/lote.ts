@@ -89,6 +89,7 @@ import { ligarRegua } from "./lote/mensalidade.ts";
 import { apagarFotografias, FOTOGRAFIAS_POR_APAGAR, INTERVALO_DA_VOLTA_COMPLETA_MS, INTERVALO_DAS_FOTOGRAFIAS_MS } from "./lote/fotografias.ts";
 import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
+import { INTERVALO_DOS_ORFAOS_MS, ORFAOS } from "./lote/orfaos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
@@ -205,6 +206,7 @@ async function principal(): Promise<void> {
         ambiente: config.ambiente,
         env: process.env,
         atendimento,
+        ...(typeof provisionamento === "string" ? {} : { chavesDoLlm: provisionamento.cofreDeChaves }),
         cofre: cofreDosTokens,
         ...(telefones === null ? {} : { telefones }),
       }),
@@ -388,6 +390,15 @@ async function principal(): Promise<void> {
     const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
     pararSemDono.unref();
     procurarSemDono();
+    // KAM-537: as chaves, as contas e os segredos que não são de loja nenhuma. Uma vez por noite, e só conta.
+    const fontesDosOrfaos = typeof provisionamento === "string" ? null : provisionamento.fontesDosOrfaos;
+    let orfaosEmCurso: Promise<void> | null = null;
+    const procurarOrfaosDaNoite = (): void => {
+      if (provisionamento !== "desligado") orfaosEmCurso ??= ORFAOS.volta(lote, fontesDosOrfaos, log).finally(() => (orfaosEmCurso = null));
+    };
+    const pararOrfaos = setInterval(procurarOrfaosDaNoite, INTERVALO_DOS_ORFAOS_MS);
+    pararOrfaos.unref();
+    procurarOrfaosDaNoite();
     // KAM-564: as conversas do Chatwoot paradas há mais de 90 dias. Uma volta de cada vez; desligada por omissão.
     const conversas = await conversasDoAtendimento({
       lote,
@@ -503,6 +514,7 @@ async function principal(): Promise<void> {
     clearInterval(pararModos);
     clearInterval(pararSms);
     clearInterval(pararSemDono);
+    clearInterval(pararOrfaos);
     clearInterval(pararConversas);
     clearInterval(pararApagamentos);
     clearInterval(pararFotografias);

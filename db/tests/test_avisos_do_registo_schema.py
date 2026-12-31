@@ -36,7 +36,8 @@ def ultrapassado() -> str:
     fases = re.search(r'const FASES_DO_GUIA = "(.*?)";', texto)
     assert achado is not None and do_guia is not None and horas is not None and fases is not None
     consulta = achado.group(1).replace("${AVISO_DO_GUIA}", do_guia.group(1)).replace("${HORAS_DO_LEMBRETE}", horas.group(1))
-    return consulta.replace("${FASES_DO_GUIA}", fases.group(1))
+    # O `vai_fechar` pergunta pelo `abandono.ts`, e ensaia-se com ele em `tests_bd/abandono.bd.test.ts`.
+    return consulta.replace("${FASES_DO_GUIA}", fases.group(1)).replace("${SQL_AVISO_DE_FECHO_VALE}", "false")
 
 
 class TestAvisosDoRegisto(ComBase):

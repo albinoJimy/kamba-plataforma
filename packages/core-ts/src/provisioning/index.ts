@@ -108,6 +108,20 @@ export {
 } from "./reconciliacao.ts";
 
 export {
+  ListaIncompletaError,
+  MARGEM_DO_FECHO_H,
+  RECURSOS_DE_UMA_LOJA,
+  SQL_CONTAS_CONHECIDAS,
+  SQL_LOJAS_DOS_RECURSOS,
+  procurarOrfaos,
+  segredosDasLojas,
+  type FontesDosOrfaos,
+  type LeituraDosOrfaos,
+  type RecursoDeUmaLoja,
+  type RecursoVisto,
+} from "./orfaos.ts";
+
+export {
   CONTADORES,
   GAUGES,
   METRICAS,
