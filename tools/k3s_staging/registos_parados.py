@@ -153,7 +153,8 @@ def medir_o_abandono():
     visto = no_lote(fazer="onde", loja=loja)
     exigir("e la fora ve-se a chave, a conta e os segredos dela", set(visto) == set(RECURSOS) and min(visto.values()) > 0, "falta algum", visto=visto)
     recuar(nascida, 15, 3)
-    fecham = [nascida, parado("sem telefone", "otp_pendente", 15), parado("a meio", "kyc_pendente", 15, 3)]
+    # Nunca em `kyc_pendente`: ai a conta recomeca no dia em que se publicam os contratos, e esse dia nao e desta medicao.
+    fecham = [nascida, parado("sem telefone", "otp_pendente", 15), parado("a meio", "aguarda_catalogo", 15, 3)]
     ficam = {parado("treze", "aguarda_es", 13, 2): "aguarda_es", parado("treze sem telefone", "otp_pendente", 13): "otp_pendente",
              parado("na fila", "lista_espera", 60, 30): "lista_espera", parado("sem aviso entregue", "aguarda_es", 60): "aguarda_es"}
     visto = no_lote(fazer="fechar", so=fecham + list(ficam))
