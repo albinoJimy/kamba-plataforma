@@ -47,9 +47,11 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     const goLive = sessao.fase === FASE_DO_TESTE ? await opcoes.goLive?.avaliar(sessao.s.tenantId) : undefined;
     const porAbrir = goLive?.recusa === true ? goLive.faltas : [];
     // KAM-529. Uma falha aqui não tira a página ao dono: di-lo no lugar.
-    const limitacao = await parteDaLimitacao(opcoes.limitacao, sessao.s.tenantId, (erro) => log?.excepcao(erro, "limitacao"));
-    const receber = await faixaDeReceber(opcoes, sessao.s, sessao.fase, (erro) => log?.excepcao(erro, "por_onde_recebe"));
-    const levantar = await faixaDoLevantamento(opcoes, sessao.s, (erro) => log?.excepcao(erro, "onde_se_levanta"));
+    const [limitacao, receber, levantar] = await Promise.all([
+      parteDaLimitacao(opcoes.limitacao, sessao.s.tenantId, (erro) => log?.excepcao(erro, "limitacao")),
+      faixaDeReceber(opcoes, sessao.s, sessao.fase, (erro) => log?.excepcao(erro, "por_onde_recebe")),
+      faixaDoLevantamento(opcoes, sessao.s, (erro) => log?.excepcao(erro, "onde_se_levanta")),
+    ]);
     // KAM-444: a página dos contratos pede o telefone do registo, porque é um acto e não uma consulta.
     const contratos = await opcoes.contratos?.versaoNova(sessao.s.dono).catch((erro: unknown) => (log?.excepcao(erro, "contratos"), false));
     return html(

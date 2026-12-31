@@ -464,6 +464,7 @@ antes_de_abrir:
   - KAM-596
   - KAM-607
   - KAM-613
+  - KAM-615
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -729,8 +730,8 @@ diferencas:
     funcao: criar_loja
     estado: em_falta
     razao: >-
-      KAM-530: a criação da loja a partir do registo aprovado, ligada só em `staging`. Medida em `staging` a
-      2026-12-30; falta a ordem do fundador para produção.
+      KAM-530: a criação da loja a partir do registo aprovado, medida em `staging` a 2026-12-30
+      com uma loja que nasceu sozinha. Falta a ordem do fundador para produção.
     credor: KAM-530
   - eixo: variavel
     nomes:
@@ -850,6 +851,7 @@ diferencas:
       - "agr:KAMBA_ENTREGA_AO_DOMICILIO"
       - "com:COM_DELIVERY_ENABLED"
       - "com:COM_MORADA_DE_ENTREGA"
+      - "onboarding-web:COM_MORADA_DE_ENTREGA"
       - "worker-canal-entrada:COM_MORADA_DE_ENTREGA"
     difere: só em staging
     funcao: entrega

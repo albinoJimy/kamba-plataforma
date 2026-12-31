@@ -1467,6 +1467,8 @@ services:
       COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-615: uma loja so com zonas vende, se o cliente pode receber em casa; a mesma flag do `com`.
+      COM_MORADA_DE_ENTREGA: "1"
       # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-391: a pagina dos pontos de stock; a mesma flag do `com`.

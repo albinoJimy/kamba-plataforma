@@ -5117,6 +5117,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_CODIGO_DE_BARRAS` | Bandeira do KAM-385, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_MORADA_DE_ENTREGA` | Bandeira do KAM-395, a mesma do `com`: diz ao painel se uma loja só com zonas vende (KAM-615) | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_STOCK` | Bandeira do KAM-391, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_VARIANTES` | Bandeira do KAM-389, a mesma do `com`: liga-se nos dois | — |
