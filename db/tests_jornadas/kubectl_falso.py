@@ -20,8 +20,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 VARIAVEL = "KAMBA_PILHA_DA_LOJA"
 #: O que o lancador dos segredos ocupa num `exec` do cluster; aqui o ambiente ja vem completo.
 LANCADOR = ("/bin/sh", "/run/kamba/lancador.sh")
-#: A marca do guiao em Ruby da medicao `avisos-guardados`.
-AVISOS_GUARDADOS = "# medicao avisos-guardados"
+#: As marcas dos guioes em Ruby das medicoes `avisos-guardados` e `resposta-da-pessoa`.
+MARCAS_DO_ENSAIO = ("# medicao avisos-guardados", "# medicao resposta-da-pessoa")
 SEM_RESPOSTA = 64
 
 
@@ -34,8 +34,8 @@ def executar(estado: dict, alvo: str, comando: list[str]) -> int:
     if alvo == "deployment/postgres":
         return subprocess.run(["docker", "exec", "-i", estado["contentor"], *comando]).returncode
     if alvo == "deployment/chatwoot":
-        if AVISOS_GUARDADOS in comando[-1]:
-            # As notas e o «resolvido» de uma passagem: responde o Chatwoot falso da pilha (`PilhaDaLoja`).
+        if any(marca in comando[-1] for marca in MARCAS_DO_ENSAIO):
+            # As notas, o «resolvido» e a resposta de uma passagem: responde o Chatwoot falso da pilha (`PilhaDaLoja`).
             pedido = urllib.request.Request(estado["chatwoot"] + "/ensaio", data=sys.stdin.buffer.read(), method="POST")
             with urllib.request.urlopen(pedido, timeout=30) as resposta:  # noqa: S310 - e o 127.0.0.1 da pilha
                 print(resposta.read().decode())

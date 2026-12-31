@@ -36,7 +36,7 @@ GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos", "paguei_qual",
     "comprovativo_sem_modelo",
-    "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
+    "fichas_juntas", "preparacao", "avisos_guardados", "resposta_da_pessoa", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",

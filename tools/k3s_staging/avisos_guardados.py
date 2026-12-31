@@ -30,7 +30,19 @@ from . import aplicar, carrinho, consulta, conversa, jornada, pagamento, prepara
 
 TEMPO_S = 1200
 
-MEDICAO = r'''
+#: Tambem a usa a `resposta-da-pessoa`.
+NO_CHATWOOT = r'''
+def no_chatwoot(ruby, entrada):
+    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/chatwoot", "-c", "chatwoot", "--",
+                    *(ESPEC["lancador"] + ["bundle", "exec", "rails", "runner", ruby]),
+                    entrada=json.dumps(entrada), tempo=300)
+    try:
+        return json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        raise Falhou("o Chatwoot nao respondeu: codigo %d" % feito.returncode)
+'''
+
+MEDICAO = NO_CHATWOOT + r'''
 ACTOR = "medicao-KAM-475"
 # No Chatwoot, com o ambiente dele. Saida: contagens, e nunca o texto das notas.
 AVISOS_NO_CHATWOOT = """
@@ -43,16 +55,6 @@ conversa.resolved! if conversa && pedido["resolver"]
 puts JSON.generate({ conversa: !conversa.nil?, notas: notas.size,
                      prontas: notas.count { |n| n.include?("pronto para levantar") } })
 """
-
-
-def no_chatwoot(ruby, entrada):
-    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/chatwoot", "-c", "chatwoot", "--",
-                    *(ESPEC["lancador"] + ["bundle", "exec", "rails", "runner", ruby]),
-                    entrada=json.dumps(entrada), tempo=300)
-    try:
-        return json.loads(feito.stdout.strip().splitlines()[-1])
-    except (IndexError, ValueError):
-        raise Falhou("o Chatwoot nao respondeu: codigo %d" % feito.returncode)
 
 
 def guardados(encomenda):
