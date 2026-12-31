@@ -292,9 +292,12 @@ class a_repor:
 DESVIO = r'''
 import os
 
-#: Quem e o dono verdadeiro, enquanto o papel esta noutro (KAM-493). Fica no no, e nao na base: de 60 em 60 s o
+#: Quem e o dono verdadeiro, enquanto o papel esta noutro (KAM-493). Nao fica na base: de 60 em 60 s o
 #: `onboarding-lote` faz do contacto que tem o papel o confirmador `dono`, e a base deixava de saber quem era o outro.
-REGISTO_DO_DESVIO = os.path.expanduser("~/.kamba-dono-desviado-%s.json" % ESPEC["tenant"])
+#: Um ConfigMap, e nao um ficheiro do no (KAM-608): mede-se do no e de um Pod, e cada um tem de ver o desvio do outro.
+REGISTO_DO_DESVIO = "kamba-dono-desviado"
+#: Onde as medicoes de antes do KAM-608 o deixavam. So se le e se apaga.
+REGISTO_ANTIGO = os.path.expanduser("~/.kamba-dono-desviado-%s.json" % ESPEC["tenant"])
 #: *Proposta*: um evento adiado volta ao AGR ate 300 s depois.
 ESPERA_DOS_AVISOS_AO_DONO = 330
 #: *Proposta*: a base que recusa uma ligacao aceita outra segundos depois.
@@ -307,24 +310,38 @@ CONFIRMADOR_DO_DONO = "SELECT set_config('app.tenant_id', '%s', true); SELECT pl
 
 
 def desvio_por_repor():
-    if not os.path.exists(REGISTO_DO_DESVIO):
-        return None
-    with open(REGISTO_DO_DESVIO) as ficheiro:
-        return json.load(ficheiro)
+    lido = kubectl("-n", ESPACO, "get", "configmap", REGISTO_DO_DESVIO, "--ignore-not-found", "-o", "json", tempo=40)
+    if lido.returncode != 0:
+        raise Falhou("inconclusivo: nao se sabe se o papel de dono ficou desviado (codigo %d)" % lido.returncode)
+    dados = (json.loads(lido.stdout).get("data") or {}) if lido.stdout.strip() else {}
+    if dados.get("verdadeiro"):
+        return {"verdadeiro": dados["verdadeiro"], "desde": dados["desde"]}
+    if os.path.exists(REGISTO_ANTIGO):
+        with open(REGISTO_ANTIGO) as ficheiro:
+            return json.load(ficheiro)
+    return None
+
+
+def escrever_o_registo(dados):
+    """Insiste: esquece-se a meio da reposicao, e uma recusa do cluster nesse instante saltava o que falta dela."""
+    for vez in range(3):
+        feito = kubectl("-n", ESPACO, "apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-medicao", "-f", "-",
+                        entrada=json.dumps({"apiVersion": "v1", "kind": "ConfigMap",
+                                            "metadata": {"name": REGISTO_DO_DESVIO, "namespace": ESPACO}, "data": dados}), tempo=40)
+        if feito.returncode == 0:
+            return
+        time.sleep(5)
+    raise Falhou("o registo do dono desviado nao se escreveu (codigo %d)" % feito.returncode)
 
 
 def registar_o_desvio(verdadeiro, desde):
-    provisorio = REGISTO_DO_DESVIO + ".novo"
-    with open(provisorio, "w") as ficheiro:
-        json.dump({"verdadeiro": verdadeiro, "desde": desde}, ficheiro)
-        ficheiro.flush()
-        os.fsync(ficheiro.fileno())
-    os.replace(provisorio, REGISTO_DO_DESVIO)
+    escrever_o_registo({"verdadeiro": verdadeiro, "desde": str(desde)})
 
 
 def esquecer_o_desvio():
-    if os.path.exists(REGISTO_DO_DESVIO):
-        os.remove(REGISTO_DO_DESVIO)
+    escrever_o_registo({})
+    if os.path.exists(REGISTO_ANTIGO):
+        os.remove(REGISTO_ANTIGO)
 
 
 def dono_da_loja():

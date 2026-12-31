@@ -9,7 +9,8 @@ so se a loja nao estiver limitada (KAM-528); as outras seguem.
 **Pára** o que torna as seguintes sem sentido: a reserva perdida, outro codigo instalado, o stock por repor, uma limpeza que
 falhou, ou uma medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o comando sai com erro.
 
-O relatorio leva so o que esta em `Linha`: nada do que as medicoes imprimem passa para la, porque pode trazer ids de clientes.
+O relatorio leva so o que esta em `Linha`. Do que as medicoes imprimem passa uma coisa, o nome de um passo vermelho, e so quando
+esse texto esta escrito no nosso codigo (KAM-608): o resto pode trazer ids de clientes.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ from . import aplicar, limite, reposicao, reserva, reserva_cli, valores
 PASSOU, FALHOU, NAO_CORREU = "passou", "falhou", "não correu"
 NAO_SE_SABE = "não se sabe"
 TODAS = "Todas correram."
+PARADO = "Parou: o servidor de teste mandou parar."
+#: *Proposta*: o tecto da medicao mais longa (2 600 s), a reposicao de uma que o passe, e o stock antes dela.
+TECTO_DE_UMA_S = 3300
 NEM_TODAS = "Não correram todas: a nota diz porquê."
 
 
@@ -60,6 +64,26 @@ def limpou(saida: str) -> bool | None:
         return None
     chatwoot = limpeza.get("chatwoot") or {}
     return bool(fins[0]["reposto"]) and "erro" not in limpeza and "erro" not in chatwoot and not limpeza.get("contactos_restantes")
+
+
+def passos_vermelhos(saida: str, codigo: str) -> list[str]:
+    """Os nomes dos passos que falharam, ate tres. Um que nao esteja a letra no `codigo` foi composto, e nao sai."""
+    nomes: list[str] = []
+    for linha in saida.splitlines():
+        try:
+            lido = json.loads(linha)
+        except ValueError:
+            continue
+        if not isinstance(lido, dict) or lido.get("ok") is not False or lido.get("passo") == "fim":
+            continue
+        nome = lido.get("passo")
+        if isinstance(nome, str) and any(f"{a}{nome}{a}" in codigo for a in "\"'") and nome not in nomes:
+            nomes.append(nome)
+    return [n.replace("|", "/") for n in nomes[:3]]
+
+
+def _codigo() -> str:
+    return "\n".join(f.read_text(encoding="utf-8") for f in sorted(Path(__file__).parent.glob("*.py")))
 
 
 def correr_uma(raiz: Path, opcoes, nome: str, dono: str) -> tuple[int, str]:
@@ -107,9 +131,16 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
         raise aplicar.Recusado(f"o lote nao comecou, {tida['porque']}")
     antes = tida["instalado"]
     print(f"lote: staging reservado no commit {antes['commit'][:12]}", flush=True)
-    libertar, fecho = True, ""
+    libertar, fecho, comeco = True, "", relogio() if opcoes.prazo else 0
     try:
         for linha in linhas:
+            if valores.parado():
+                fecho = PARADO
+                break
+            # Uma que nao caiba no tempo do `Job` do servidor era morta a meio, sem repor (KAM-608).
+            if opcoes.prazo and relogio() - comeco + TECTO_DE_UMA_S > opcoes.prazo:
+                fecho = f"Parou: `{linha.medicao}` e as seguintes já não cabiam no tempo do servidor. Pedem-se outra vez, com outro nome."
+                break
             # O prazo conta de novo para cada uma, e o que esta instalado tem de ser o do principio.
             try:
                 agora = pedir(transporte, kubectl, "renovar", id=dono)
@@ -149,6 +180,10 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
             libertar, fecho = True, ""
             if codigo == 0 and limpa:
                 linha.resultado = PASSOU
+            elif vermelhos := passos_vermelhos(saida, _codigo()):
+                linha.nota = "falhou em: " + "; ".join(vermelhos)
+            if valores.parado():
+                fecho = PARADO
             if not limpa:
                 fecho = f"Parou: a limpeza de `{linha.medicao}` não se confirmou."
                 break
@@ -184,4 +219,5 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
     analisador.add_argument("--chave", type=Path, required=True)
+    analisador.add_argument("--prazo", type=int, metavar="SEGUNDOS", help="nao comeca uma medicao que possa passar disto")
     analisador.add_argument("--relatorio", type=Path, help="onde se escreve o relatorio, em Markdown, para a evidencia")

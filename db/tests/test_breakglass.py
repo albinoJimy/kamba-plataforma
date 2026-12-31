@@ -33,6 +33,7 @@ ficheiro e nao exigem `em_head()` depois de recusar, pela licao do KAM-089.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import re
@@ -536,7 +537,7 @@ class TestEncadeamento(_ComCadeiaDePlataforma):
         )
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.assertEqual(auditoria.main(["breakglass", "--actor", actor]), 0)
+            self.assertEqual(auditoria.main(["breakglass", "--actor", actor, "--por", actor, "--motivo", "KAM-259"]), 0)
         impressas = saida.getvalue().splitlines()
         self.assertEqual(len(impressas), 2)
         self.assertIn("breakglass.open", impressas[0])
@@ -989,7 +990,7 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
         self.assertNotIn(bg.resumo(outro).hex(), {linha[4] for linha in linhas})
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.assertEqual(auditoria.main(["breakglass", "--actor", pedido.actor]), 0)
+            self.assertEqual(auditoria.main(["breakglass", "--actor", pedido.actor, "--por", pedido.actor, "--motivo", "KAM-263"]), 0)
         self.assertEqual(
             [linha.split("\t")[2] for linha in saida.getvalue().splitlines()],
             ["breakglass.open", "breakglass.action", "breakglass.close"],
@@ -1725,6 +1726,16 @@ class TestOModuloDoHost(unittest.TestCase):
         self.assertEqual(sudoers.count("env_keep"), 1)
         self.assertIn("Defaults!KAMBA_BREAKGLASS env_keep", sudoers)
 
+    def test_corre_no_python_3_8_do_primeiro_servidor(self) -> None:
+        """KAM-605: um `zip(strict=True)` e um `removeprefix` passaram a revisao, e rebentavam a meio de uma accao. Correu-se
+        tambem num 3.8 verdadeiro (`docs/evidencia/KAM-605.md` §3)."""
+        arvore = ast.parse((self.MODULO / "kamba_breakglass.py").read_text(encoding="utf-8"), feature_version=(3, 8))
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Attribute):
+                self.assertNotIn(no.attr, ("removeprefix", "removesuffix", "UTC"), f"linha {no.lineno}")
+            if isinstance(no, ast.Call) and getattr(no.func, "id", "") == "zip":
+                self.assertEqual(no.keywords, [], f"linha {no.lineno}")
+
     def test_a_base_fica_fora_da_entrada_nos_dois_lados(self) -> None:
         variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")
         [omissao] = re.findall(
@@ -1782,6 +1793,14 @@ class TestOModuloDoHost(unittest.TestCase):
         self.assertIn(f'contains(["pagamentos", "nomes", "documentos"], c.perfil) ? can(regex("^{bg._PESSOA.pattern}$", c.pessoa)) : c.pessoa == ""', variaveis)
         modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
         self.assertIn('"${chave.perfil}:${chave.pessoa}"} ${chave.chave}', modelo)
+
+    def test_o_portao_do_host_procura_a_base_no_k3s(self) -> None:
+        """KAM-613: sem o espaco, o portao pedia ao Docker um contentor que o servidor nao tem."""
+        principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
+        self.assertRegex(principal, r'espaco_da_base +=.*"kamba-\$\{var\.ambiente\}"')
+        self.assertRegex(principal, r'contentor_da_base += "postgres"')
+        modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        self.assertIn("\n      KAMBA_BREAKGLASS_ESPACO=${espaco_da_base}\n", modelo)
 
 
 class TestLigacoesReservadas(ComBase):

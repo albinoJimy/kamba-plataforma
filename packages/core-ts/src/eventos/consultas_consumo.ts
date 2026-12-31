@@ -264,6 +264,10 @@ export const SQL_FECHAR_ACCAO = `
  * * a janela conta-se da **resolução** e não do evento. Uma entrada pode esperar dias
  *   por quem a repare, e com a janela do evento era aí que não voltava.
  *
+ * ## Só de um consumidor (KAM-592)
+ *
+ * O `$4` diz qual, e `null` são todos. Serve a quem esteve desligado mais tempo do que a janela.
+ *
  * A carência não se aplica: existe para não repor o que acabou de sair para a fila, e
  * aqui foi uma pessoa que pediu. As mandadas reprocessar vêm primeiro, para um lote
  * cheio de perdidos não as deixar à espera.
@@ -282,6 +286,7 @@ export const SQL_A_REPOR = `
      AND l.registado_em < now() - make_interval(secs => $2)
      AND l.envelope->'finalidades' ? s.finalidade
      AND c.event_id IS NULL AND d.event_id IS NULL
+     AND ($4::text IS NULL OR s.consumer = $4)
   UNION ALL
   SELECT l.event_id, l.tipo, l.tenant_id, l.agregado_id, s.consumer,
          r.reprocessada_at, l.ocorrido_em
@@ -296,6 +301,7 @@ export const SQL_A_REPOR = `
      AND l.envelope->'finalidades' ? s.finalidade
      AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c
                       WHERE c.consumer = r.consumer AND c.event_id = r.event_id)
+     AND ($4::text IS NULL OR s.consumer = $4)
    ORDER BY reprocessada_at NULLS LAST, ocorrido_em
    LIMIT $3
 `;

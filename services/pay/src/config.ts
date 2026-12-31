@@ -22,6 +22,7 @@
  * contra a *sandbox*, que é a primeira coisa feita com as chaves.
  */
 
+import { VARIAVEL_DA_MENSALIDADE, mensalidadeLigada } from "@kamba/core-ts/pagamentos";
 import type { Ambiente } from "@kamba/core-ts/secrets";
 import { isAmbiente } from "@kamba/core-ts/secrets";
 
@@ -30,6 +31,8 @@ export const VARIAVEIS = {
   porta: "PORT",
   base: "KAMBA_PAY_DB_URL",
   baseDosHooks: "KAMBA_PAY_HOOKS_DB_URL",
+  /** KAM-534: o `kamba_pay`, que abre os meses e os dá por pagos. Só com a mensalidade ligada. */
+  baseDaMensalidade: "KAMBA_PAY_BILLING_DB_URL",
   fila: "KAMBA_QUEUE_URL",
   proxypay: "KAMBA_PAY_PROXYPAY_ENABLED",
   baseDoFacilitador: "KAMBA_PAY_PROXYPAY_BASE",
@@ -54,6 +57,8 @@ export type Configuracao = {
   readonly numerario: boolean;
   /** KAM-403: a declaração do cliente sem resposta da loja volta a por pagar. Só com o numerário ligado. */
   readonly incompletos: boolean;
+  /** KAM-534: a ligação do `kamba_pay`, ou `null` com a mensalidade desligada. */
+  readonly baseDaMensalidade: string | null;
 };
 
 export class ConfiguracaoRecusada extends Error {
@@ -93,6 +98,9 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
   // A cobrança que volta a `emitida` só acaba se alguém a expirar, e isso é do numerário.
   if (incompletos && !numerario) _recusa(`${VARIAVEIS.incompletos}=ligada pede ${VARIAVEIS.numerario}=ligada`);
 
+  const mensalidade = env[VARIAVEIS.baseDaMensalidade]?.trim() ?? "";
+  if (mensalidadeLigada(env) && mensalidade === "") _recusa(`${VARIAVEL_DA_MENSALIDADE}=ligada pede ${VARIAVEIS.baseDaMensalidade}`);
+
   return {
     ambiente,
     porta,
@@ -101,6 +109,7 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
     conformidade: _lista(env[VARIAVEIS.conformidade]),
     numerario,
     incompletos,
+    baseDaMensalidade: mensalidadeLigada(env) ? mensalidade : null,
   };
 }
 

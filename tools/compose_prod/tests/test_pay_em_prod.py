@@ -10,9 +10,11 @@ O `services/pay/src/config.ts` tambem recusa arrancar com o ProxyPay ligado fora
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from compose_prod import lint
 
@@ -80,7 +82,8 @@ class TestPayEmProd(unittest.TestCase):
         """O `so_em` tira um destino da conta de `prod`: um novo passa por aqui."""
         self.assertNotIn("pay", self.dados.declarados)
         # KAM-483: o fornecedor de SMS, que em `prod` espera pela ordem do fundador.
-        self.assertNotIn("smsapi.sudomakes.com", self.dados.allowlist)
+        perfis = json.loads((RAIZ / "packages/core-ts/src/sms/fornecedores.json").read_text(encoding="utf-8"))
+        self.assertEqual({urlsplit(p["url"]).hostname for p in perfis.values()} & set(self.dados.allowlist), set())
         self.assertNotIn("database.clamav.net", self.dados.allowlist)
         ficheiros = [*(RAIZ / "infra/egress").glob("*.yaml"), *(RAIZ / "services").glob("*/egress.yaml")]
         com = {f.relative_to(RAIZ).as_posix() for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}

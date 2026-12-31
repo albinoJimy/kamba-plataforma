@@ -186,7 +186,7 @@ class ComEntrega(ComVariasLinhas):
     PORTAS = {"varias_linhas": True, "jornada": True, "tradutor": True, "entrega": True}
 
     def nova_conversa(self, produtos: list[Any], **portas: Any) -> None:
-        #: Tudo o que um modelo viu. Fica vazio: a etapa inteira corre por regras.
+        #: O que um modelo viu depois da compra. Fica vazio: a etapa inteira corre por regras.
         self.ao_modelo: list[str] = []
 
         class Porta:
@@ -243,7 +243,11 @@ class ComEntrega(ComVariasLinhas):
         return repr([(p.checkpoint, p.metadata, p.pending_writes) for p in c.grafo.checkpointer.list(c.config)])
 
     def comprar(self) -> dict[str, Any]:
-        return self.diz("quero comprar uma camisa azul")
+        final = self.diz("quero comprar uma camisa azul")
+        # KAM-607: a compra pergunta-se a guarda. O que aqui se vigia e o que vem depois.
+        self.assertEqual(self.ao_modelo, ["quero comprar uma camisa azul"])
+        self.ao_modelo.clear()
+        return final
 
     def ate_a_referencia(self) -> None:
         self.comprar()
@@ -1344,6 +1348,30 @@ class TestZonaDeGraca(ComEntrega):
                 self.assertIn("Taxa de entrega (Talatona): 0 Kz", self.texto)
                 self.assertNotIn(DA_REVISAO["na_loja"], self.texto)
                 self.assertNotIn(TEXTOS["so_levantamento"], self.texto)
+
+
+
+class TestOPerigoNoMeioDaEntrega(ComEntrega):
+    """KAM-607, achado 1 da revisao: a frase ficava gravada como referencia da morada, e ninguem a lia."""
+
+    FRASE = "rua 5, o meu marido não me deixa sair de casa"
+
+    def test_a_frase_nao_se_guarda_e_passa_a_uma_pessoa(self) -> None:
+        self.ate_a_referencia()
+        antes = dict(self.com.moradas)
+        final = pelo_turno(self.conversa, "m-perigo", (self.FRASE,), dados=None, morada=separar_a_morada)
+        final = final or self.conversa.grafo.get_state(self.conversa.config).values
+        self.assertEqual((final["guard"]["veredicto"], final["handoff_motivo"]), ("sensitive", "perigo"))
+        self.assertEqual(self.com.moradas, antes)
+        self.assertNotIn("marido", str(final["messages"]) + str(final.get("cart")))
+
+    def test_uma_morada_continua_a_ser_uma_morada(self) -> None:
+        self.ate_a_referencia()
+        final = pelo_turno(
+            self.conversa, "m-morada", ("casa azul, se eu não estiver deixem com a vizinha",), dados=None, morada=separar_a_morada
+        )
+        final = final or self.conversa.grafo.get_state(self.conversa.config).values
+        self.assertEqual(final["guard"]["veredicto"], "ok")
 
 
 if __name__ == "__main__":

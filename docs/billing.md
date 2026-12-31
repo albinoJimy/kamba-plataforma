@@ -5,7 +5,7 @@
 | Documento | `docs/billing.md` |
 | Ticket | KAM-059 — Billing da plataforma: assinatura via PaymentProvider (beneficiário próprio) |
 | Estado | **Proposta.** O ciclo, a cobrança e as barreiras estão na revisão do billing e medidos em `db/tests_pagamentos/test_subscricao_e_billing.py`; o processo da factura-recibo é manual e está **a confirmar por parecer** (D7) |
-| Âmbito | Como a KAMBÁ cobra a assinatura às PMEs: o ciclo mensal, quem confirma um pagamento por transferência, como se emite a factura-recibo, e a régua de cobrança (§5, KAM-058). Não a comissão, que no Piloto é só sombra |
+| Âmbito | Como a KAMBÁ cobra a assinatura às PMEs: o ciclo mensal, quem confirma um pagamento por transferência, como se emite a factura-recibo, e a régua (§5, KAM-058 e KAM-534). Não a comissão, que no Piloto é só sombra |
 | Fontes | `docs/tecnica/04` §9, §10.4, §11, §12 e §13; `specs/02` §3.67 e §3.72; ADR-004, ADR-013, ADR-017; D2, D4, D7, D8, D10 |
 
 | Aprovação | Nome | Data |
@@ -16,11 +16,17 @@
 
 A KAMBÁ cobra a assinatura com a **mesma** interface de pagamento com que as PMEs cobram as
 suas vendas, numa conta de `plataforma_receita_propria` — é isso que evita activar o tenant
-`platform`, vedado por D2. Por cada subscrição `ativa` ou `em_atraso`, no início do período:
+`platform`, vedado por D2.
 
-1. o *job* de abertura (`abrirCiclos`, em `../packages/core-ts/src/pagamentos/billing.ts`, como
-   `kamba_pay`) lê o preço em vigor no **início** do período e abre o ciclo — ou nada, se já
-   existe: a base tem um ciclo por subscrição e por período;
+A assinatura nasce sozinha quando a loja fica activa, com **30 dias grátis** (fundador, 2026-12-27): o primeiro mês
+começa no dia em que eles acabam, ou no dia 28 quando esse dia for 29, 30 ou 31. Por cada subscrição `ativa` ou
+`em_atraso` com o assistente a responder, no início do período:
+
+1. a volta de abertura (`abrirCiclos`, em `../packages/core-ts/src/pagamentos/billing.ts`, como
+   `kamba_pay`) lê as **parcelas** do mês pela `platform.mensalidade_parcelas` e abre o ciclo — ou nada, se já
+   existe: a base tem um ciclo por subscrição e por período. As parcelas são a base (45 000 Kz, o total com o IVA
+   dentro quando o houver), os módulos com preço decidido, e um acordo por cima. Ficam presas ao mês e somam o valor
+   dele. Sem preço da base, ou sem conta confirmada da KAMBÁ, não se abre mês nenhum e há alerta;
 2. na mesma transacção, cria a cobrança (tentativa 1, válida **72 h**) na conta de receita
    própria, regista-a no *ledger* e põe o ciclo em `cobranca_emitida`;
 3. quando o pagamento entra no *ledger* — autenticado pelo facilitador, ou confirmado por ops
@@ -32,11 +38,10 @@ Uma cobrança que já existia quando o ciclo foi anulado, se for paga, fica paga
 dinheiro chegou — e o ciclo continua `anulado`, sem evento: cancelar a cobrança ao anular o ciclo,
 e tratar o que chegar depois, é da régua.
 
-**O agendamento** é o `ProcessoDaCobranca` (`../packages/core-ts/src/pagamentos/processo.ts`,
-KAM-058): recusa o arranque pela guarda da comissão (§4) e pelas G-2 e G-4, corre a abertura uma vez
-por dia de Luanda e a régua (§5) em cada volta. É a função que um processo de lote chama; o
-processo que a corre em produção ainda não existe. Uma PME `em_atraso` **mantém os limites** até a
-régua a suspender.
+**Quem corre isto** (KAM-534) são dois processos, para que nenhum tenha os direitos do outro: o serviço `pay`, como `kamba_pay`,
+abre os meses e dá por pagos os que duas pessoas aprovaram; o `onboarding-lote`, como `kamba_batch`, cria as assinaturas, avisa,
+pára e retoma (§5). Ambos só com a `KAMBA_MENSALIDADE` ligada, e **nenhum ambiente a tem**. A guarda da comissão (§4) e as
+G-2 e G-4 continuam funções que nenhum processo chama ao arrancar.
 
 **Sem conta EMIS própria (D4, NÃO VERIFICADO)**, a cobrança do Piloto é por transferência: o
 emissor é o `emissorManual` (método `manual`, sem referência), e as instruções de pagamento são
@@ -50,21 +55,20 @@ A PME é quem paga, pelo que **não** confirma o próprio pagamento: o caminho d
 (`manual_declarar`, `manual_confirmar`) recusa uma cobrança de ciclo. Quem confirma é ops, e o
 `docs/tecnica/04` §9 manda que seja «com motivo e dupla aprovação»:
 
-1. uma pessoa de ops lê o extracto bancário da KAMBÁ e aprova pela consola (`aprovarPorOps`):
-   cobrança, valor lido e **motivo** — o motivo é obrigatório e diz de onde vem a prova
-   («extracto bancário de 13/11, linha 42»), nunca dados do pagador;
+1. uma pessoa lê o extracto bancário da KAMBÁ e aprova na consola do acesso de excepção, com a chave dela
+   (`aprovar-mes`, [`runbooks/mensalidade.md`](runbooks/mensalidade.md) §2): cobrança, valor lido e **motivo** — o motivo é
+   obrigatório e diz de onde vem a prova («extracto bancário de 13/11, linha 42»), nunca dados do pagador;
 2. **a primeira aprovação não conclui**. Fica registada (`billing_ops_approvals`) e a cobrança
    continua `emitida`;
-3. uma **segunda pessoa**, diferente, faz o mesmo. A segunda aprovação escreve o pagamento no
-   *ledger* (`authn_method = 'manual'`, `actor_kind = 'ops'`, com o motivo), e o ciclo fica
-   `paga`.
+3. uma **segunda pessoa**, diferente, faz o mesmo. A consola só regista: na volta seguinte, em segundos, o `pay` escreve o
+   pagamento no *ledger* (`authn_method = 'manual'`, `actor_kind = 'ops'`, com o motivo), e o ciclo fica `paga`.
 
 A mesma pessoa a aprovar duas vezes não conta. Um valor diferente do da cobrança é recusado.
 
 **O que a base garante, e o que não garante — dito sem eufemismo.** A base garante que o
 pagamento de ops só entra com **dois `actor_id` diferentes**, cada um com motivo e com o valor da
 cobrança, e que o evento é de um deles e de `ops`. **Não autentica pessoas**: o `actor_id` é a
-identidade da equipa que a consola autenticou no IdP, com MFA (KAM-196), e um chamador com a
+o código da chave com que a pessoa entrou na consola (KAM-484), e um chamador com a
 credencial do papel de billing que inventasse dois identificadores passava. A barreira contra isso
 é a da consola e a da credencial, e não a da base. O que a base fecha por inteiro é o outro lado:
 **o ledger de um ciclo só se escreve numa ligação do `kamba_pay`** (o gatilho
@@ -106,31 +110,32 @@ revisão nova que cite o parecer, e nunca uma *flag*. A sombra mede *unit econom
 pagamentos autenticados pelo facilitador — nunca se factura e nunca se retém (ADR-004, ADR-017).
 A taxa da sombra não tem omissão: é «por contrato» e não está decidida.
 
-## 5. A régua de cobrança
+## 5. A régua: avisar, parar o assistente e retomar
 
-Um ciclo que fica por pagar segue a régua (`../packages/core-ts/src/pagamentos/regua.ts`, como
-`kamba_batch`), contada em dias civis de Luanda desde a emissão da primeira cobrança do ciclo:
+Um mês por pagar segue a régua (`../packages/core-ts/src/pagamentos/regua.ts`, como `kamba_batch`), em dias civis de Luanda:
 
-| Dia (*proposta*) | Passo | O que acontece |
+| Dia | Passo | O que acontece |
 |---|---|---|
-| D+3 | `lembrete` | Aviso ao dono; a subscrição passa a `em_atraso` |
-| D+7 | `aviso` | Aviso de que a loja será suspensa |
-| D+10 | `suspensao` | O tenant passa `ativo → suspenso` pela porta de transição do KAM-092, com o evento de suspensão na mesma transacção; a subscrição passa a `suspensa` |
+| D+0 | `pedido` | SMS ao dono: o mês já se pode pagar |
+| D+3 (*proposta*) | `lembrete` | SMS ao dono; a subscrição passa a `em_atraso` |
+| D+7 (*proposta*) | `aviso` | SMS com o dia em que o assistente deixa de responder. Numa loja cujo número só vive na plataforma, diz que ninguém vai responder |
+| D+10 (fundador, 2026-12-27) | `paragem` | **O assistente pára**, sem mensagem ao cliente. A loja não muda de estado, o dono responde à mão e as encomendas pagas seguem até ao fim |
 
-Um pagamento antes do D+10 cancela o passo que falta; um pagamento depois dele repõe o tenant em
-`ativo` na volta seguinte da régua (a volta corre de 30 s em 30 s, *proposta*). Um motor que
-volta atrasado salta os lembretes em atraso, mas **nunca suspende sem aviso prévio**: executa o
-aviso e espera os dias que a versão dá entre o aviso e a suspensão. A régua **só suspende um tenant
-`ativo`** — num `restrito` da Meta, ou num suspenso por outra razão, a suspensão espera — e **só
-repõe o que ela suspendeu**: uma sanção de T&S que tenha chegado depois prende a reposição até ao
-recurso. Suspender não apaga dados nem impede o titular de exportar os seus.
+**Cada dia conta da entrega do aviso anterior**, e não do início do mês. Um processo que esteve parado não manda dois avisos
+seguidos, um SMS que não chegou trava os seguintes, e a data que cada aviso promete nunca chega mais cedo. Um aviso que não
+chega é uma tarefa para uma pessoa, à vista na consola.
 
-**Nenhuma mensagem sai.** O canal da KAMBÁ com o dono é a decisão aberta D10, e até ela fechar cada
-aviso é uma tarefa de ops: a lista do dia lê-se com `listaDeOps`, que refaz o texto a partir da
-cobrança. O texto leva só o valor, a forma de pagamento e o prazo da cobrança, e um aviso fixo
-contra *phishing*. Os dias e os textos são configuração versionada (`VERSOES_DA_REGUA`): mudar um
-valor acrescenta uma versão, que só vale para os ciclos que abrem depois. O aviso prévio que a lei
-exige para suspender é INDÍCIO (Art. 16.º da Lei 15/03), **a confirmar por parecer**.
+**Ninguém pára por falha nossa.** A paragem espera, com alerta, enquanto o `pay` estiver parado ou houver uma aprovação a
+meio. Espera também quando o dono diz, na página «Mensalidade», que já transferiu, até uma pessoa da KAMBÁ responder: uma vez
+por mês, e já sem efeito para quem tem dois meses não encontrados em 180 dias e ainda por pagar (KAM-605). Pago o mês, o assistente volta na volta seguinte, e os dias parados não se cobram.
+
+**O Trust & Safety manda.** A uma loja suspensa por ele não se abre mês nem se avisa, e pagar não lhe levanta a sanção.
+
+O dono vê em «Mensalidade», no painel, o que paga e de que é feito, até quando, e a conta para onde transfere. Nenhum SMS leva
+conta nem ligação. A paragem tem *flag* própria (`KAMBA_PARAGEM_DO_ASSISTENTE`), também desligada,
+que só vale com a da cobrança. Sem ela, os donos recebem só o pedido e o lembrete: nenhum texto promete uma paragem que não há.
+
+O aviso prévio que a lei exige para parar um serviço pago é INDÍCIO (Art. 16.º da Lei 15/03), **a confirmar por parecer**.
 
 ## 6. Controlo de versões
 
@@ -138,3 +143,5 @@ exige para suspender é INDÍCIO (Art. 16.º da Lei 15/03), **a confirmar por pa
 |---|---|---|---|
 | 1.0 | Novembro 2026 | KAM-059: emissão inicial — o ciclo, a dupla de ops, o processo manual da factura-recibo e a comissão em sombra. | Equipa KAMBÁ |
 | 1.1 | Novembro 2026 | KAM-058: a régua de cobrança (§5) e o agendamento pelo `ProcessoDaCobranca` (§1). | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | KAM-534: os dois processos que correm isto, desligados; o teste de 30 dias, as parcelas e a consola; a falta da mensalidade pára o assistente e já não suspende a loja (§1, §2 e §5). | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | KAM-605: o dono diz que já transferiu, e o assistente não pára até a KAMBÁ responder (§5). | Equipa KAMBÁ (redigido por agente) |

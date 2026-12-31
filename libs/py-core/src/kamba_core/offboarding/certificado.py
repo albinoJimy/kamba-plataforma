@@ -25,6 +25,19 @@ trabalhos da fila (KAM-332) tem caminho, e as suas unidades no `purge_log`: saem
 da lista quando ha uma linha `ok` delas, e vao para as apagadas por escopo. E o
 canal do titular sai depois da entrega: o certificado di-lo.
 
+## Cada classe da politica de retencao esta no certificado, ou diz-se porque nao esta
+
+KAM-098: a purga so escreve no `purge_log` as tabelas da classe `relacao`. As outras classes tem o prazo delas, e o
+que la houver desta loja fica ate esse prazo: vao na lista do que ficou, com o prazo lido da politica
+(`FUNDAMENTO_DAS_CLASSES`). `CLASSES_DITAS_DE_OUTRA_FORMA` diz as que o certificado ja declara por outro caminho. Um
+ensaio obriga cada classe da politica a estar num dos dois.
+
+## Quem entrega nao e este processo
+
+KAM-098: o documento assinado fica no `resultado` da fase (`documento`), que nao leva dados pessoais, com a fase
+`em_curso`. O dono recebe-o por email ou descarrega-o no painel, e o processo de lote escreve por onde em `entrega`
+(`packages/core-ts/src/offboarding/saida.ts`). A volta seguinte apaga o contacto do dono e conclui a fase.
+
 ## A assinatura e HMAC, e diz-se
 
 O bloco diz «assinado digitalmente». Nao ha assinatura assimetrica nesta
@@ -41,7 +54,7 @@ import hashlib
 import hmac
 import json
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -65,8 +78,9 @@ ESCOPO_DA_UNIDADE: Final = {
 
 #: A versao do formato do certificado, em SemVer. 1.1.0 (KAM-210): os objectos
 #: do STO apagados, no escopo `sto` das `apagadas`. 1.2.0 (KAM-332): tambem os
-#: escopos `chatwoot` e `fila`.
-VERSAO_DO_CERTIFICADO: Final = "1.2.0"
+#: escopos `chatwoot` e `fila`. 1.3.0 (KAM-098): as classes que ficam pelo prazo
+#: delas, e o que fica sem dados de pessoas.
+VERSAO_DO_CERTIFICADO: Final = "1.3.0"
 
 ALGORITMO: Final = "HMAC-SHA256"
 
@@ -100,6 +114,15 @@ FUNDAMENTO_PONTO_LIMPO: Final = (
     "referenciada pelas encomendas, que ficam pelo prazo fiscal: o endereco e o contacto ja foram "
     "apagados, e resta o nome do ponto e o horario"
 )
+#: Ficam as linhas, e saiu delas o que era da pessoa (`cofre.py`).
+FUNDAMENTO_DAS_LIMPAS: Final[Mapping[str, str]] = {
+    PONTOS_DE_LEVANTAMENTO: FUNDAMENTO_PONTO_LIMPO,
+    "platform.contacts": (
+        "referenciada pelas encomendas, que ficam pelo prazo fiscal: o telefone, o nome e a morada ja foram apagados, "
+        "e resta um numero interno por cliente"
+    ),
+    "platform.contact_deks": "a chave que abria os dados de cada cliente foi destruida: resta a data em que isso se fez",
+}
 FUNDAMENTO_CANAL_DO_TITULAR: Final = (
     "o contacto por onde este certificado chega ao titular; apaga-se logo a seguir a entrega"
 )
@@ -114,6 +137,41 @@ ESCOPOS_SEM_CAMINHO: Final[tuple[tuple[str, str], ...]] = (
     ("traces", "registos tecnicos: expiram pelo prazo de retencao deles, sem eliminacao antecipada"),
     ("caches", "memoria de processos: expira pelo prazo de cada uma"),
     ("fornecedores_llm_stt", "pedido de eliminacao aos fornecedores ainda nao enviado nesta versao"),
+)
+
+#: O que fica nas classes com prazo proprio. `{prazo}` e o da politica.
+FUNDAMENTO_DAS_CLASSES: Final[Mapping[str, str]] = {
+    "conversas": "registos tecnicos do assistente e das mensagens recebidas: apagam-se {prazo} depois da mensagem",
+    "events_outbox": "avisos entre os nossos servicos: apagam-se {prazo} depois de enviados",
+    "events_log": "registo dos acontecimentos da loja, por identificadores: apaga-se ao fim de {prazo}, mes a mes; o que ficar fora de um mes criado fica ate se tirar a mao",
+    "events_consumed": "registo de avisos ja tratados, por identificadores: apaga-se ao fim de {prazo}, menos o dos pedidos a servicos de fora, que ainda nao tem prazo",
+    "events_dlq": "avisos que falharam: apagam-se {prazo} depois de resolvidos",
+    "entrada_em_quarentena": "mensagens que chegaram sem loja a que as entregar: apagam-se ao fim de {prazo}",
+    "llm_call_log": "registo de consumo do assistente, sem o texto: apaga-se ao fim de {prazo}, mes a mes; o que ficar fora de um mes criado fica ate se tirar a mao",
+    "idempotencia_do_painel": "repeticao de pedidos do painel: apaga-se ao fim de {prazo}",
+    "lg_checkpoints": "memoria de trabalho do assistente: apaga-se {prazo} depois da ultima mensagem",
+    "registo_de_conformidade": (
+        "provas do que se fez e de quem o autorizou (auditoria, consentimentos, contratos aceites, decisoes de "
+        "revisao e este apagamento): nao se apagam automaticamente; o prazo esta por confirmar por parecer"
+    ),
+}
+
+#: As classes que nao vao na lista por ali, com a razao.
+CLASSES_DITAS_DE_OUTRA_FORMA: Final[Mapping[str, str]] = {
+    "relacao": "tabela a tabela, pelo purge_log desta purga",
+    "moradas_de_entrega": "sai com os contactos, pelo cofre, com a sua linha no purge_log",
+    "audio": "a midia sai com as conversas e com o armazenamento (escopo sto)",
+    "logs_tecnicos": "escopo traces",
+    "chatwoot": "escopo chatwoot",
+    "backup_wal": "copias_de_seguranca",
+    "backup_diario": "copias_de_seguranca",
+    "assistant_queries": "ainda nao ha tabela",
+    "assistant_query_texto": "ainda nao ha tabela",
+    "contadores_do_registo": "sem ligacao a loja",
+}
+
+FUNDAMENTO_SEM_PESSOAS: Final = (
+    "produtos, zonas, planos, consumo e custos da loja: nao guardam dados de pessoas, e os registos fiscais apontam-lhes"
 )
 
 #: As tabelas que ficam por serem referenciadas pelo que e fiscal.
@@ -134,7 +192,11 @@ SQL_REGISTOS_DA_EXECUCAO: Final = """
 """
 
 #: O canal do titular sai depois da entrega, com a sua linha no `purge_log`.
-SQL_APAGAR_CANAL_DO_TITULAR: Final = "DELETE FROM platform.owner_contacts WHERE tenant_id = %s"
+#: O que sai so depois da entrega: por onde se fala ao dono, e quem ele e.
+TABELAS_DO_TITULAR: Final[Mapping[str, str]] = {
+    "platform.owner_contacts": "DELETE FROM platform.owner_contacts WHERE tenant_id = %s",
+    "platform.owner_phone_changes": "DELETE FROM platform.owner_phone_changes WHERE tenant_id = %s",
+}
 
 
 def _em_batch(abrir: AbrirLigacao, job: str, trabalho: Callable[[Any], Any]) -> Any:
@@ -144,6 +206,26 @@ def _em_batch(abrir: AbrirLigacao, job: str, trabalho: Callable[[Any], Any]) -> 
             return trabalho(cursor)
     finally:
         ligacao.close()
+
+
+def _por_extenso(prazo: politica.Prazo) -> str:
+    for n, um, muitos in ((prazo.horas, "hora", "horas"), (prazo.dias, "dia", "dias"), (prazo.meses, "mes", "meses")):
+        if n:
+            return f"{n} {um if n == 1 else muitos}"
+    raise AssertionError("um prazo tem uma unidade")
+
+
+def _classes_que_ficam() -> list[dict[str, str]]:
+    return [
+        {"classe": c.nome,
+         "fundamento": FUNDAMENTO_DAS_CLASSES[c.nome].format(prazo=_por_extenso(c.prazo) if c.prazo else "")}
+        for c in politica.POLITICA if c.nome in FUNDAMENTO_DAS_CLASSES
+    ]
+
+
+def entrega_pelo_titular(_tenant_id: str, _corpo: bytes) -> bool:
+    """Este processo nao entrega: o documento fica guardado, a espera de o dono o receber. Ver a nota do modulo."""
+    return False
 
 
 def montar(
@@ -164,14 +246,14 @@ def montar(
         escopo = ESCOPO_DA_UNIDADE.get(tabela)
         if resultado == "ok" and escopo is not None:
             objectos[escopo] = objectos.get(escopo, 0) + int(linhas)
-        elif resultado == "ok" and tabela == PONTOS_DE_LEVANTAMENTO:
+        elif resultado == "ok" and tabela in FUNDAMENTO_DAS_LIMPAS:
             if linhas:
-                retidas[tabela] = FUNDAMENTO_PONTO_LIMPO
+                retidas[tabela] = FUNDAMENTO_DAS_LIMPAS[tabela]
         elif resultado == "ok":
             apagadas[tabela] = apagadas.get(tabela, 0) + int(linhas)
     for tabela, resultado, motivo, _linhas in registos:
         # Uma tabela que saiu numa execucao nao fica retida por outra.
-        if resultado == "ok" or tabela in apagadas or retidas.get(tabela) == FUNDAMENTO_PONTO_LIMPO:
+        if resultado == "ok" or tabela in apagadas or retidas.get(tabela) == FUNDAMENTO_DAS_LIMPAS.get(tabela, ""):
             continue
         if tabela in ESCOPO_DA_UNIDADE:
             # O que vive fora da base declara-se pelo escopo, abaixo, e nao como tabela.
@@ -180,7 +262,7 @@ def montar(
             retidas[tabela] = FUNDAMENTO_BRANQUEAMENTO
         elif tabela == CASO_DE_ONBOARDING:
             retidas[tabela] = FUNDAMENTO_CASO_DE_ONBOARDING
-        elif tabela == "platform.owner_contacts":
+        elif tabela in TABELAS_DO_TITULAR:
             retidas[tabela] = FUNDAMENTO_CANAL_DO_TITULAR
         elif tabela in REFERENCIADAS_PELO_FISCAL:
             retidas[tabela] = FUNDAMENTO_REFERENCIADA
@@ -197,8 +279,10 @@ def montar(
         ],
         "retidas": [
             *({"classe": c.nome, "fundamento": FUNDAMENTO_FISCAL} for c in fiscais),
+            *_classes_que_ficam(),
             *({"tabela": t, "fundamento": f} for t, f in sorted(retidas.items())),
             *({"escopo": e, "fundamento": f} for e, f in ESCOPOS_SEM_CAMINHO if e not in objectos),
+            {"escopo": "registos_sem_pessoas", "fundamento": FUNDAMENTO_SEM_PESSOAS},
         ],
         "prazo_fiscal": {"fiscal_retention_years": anos_fiscais, "estado": "NAO VERIFICADO"},
         "copias_de_seguranca": {
@@ -206,7 +290,9 @@ def montar(
             "podem_conter_dados_ate": (emitido_at + timedelta(days=copias_expiram_em_dias)).isoformat(),
             "nota": (
                 "as copias de seguranca nao se reescrevem: expiram pelo ciclo, e a purga "
-                "volta a correr depois de qualquer restauro"
+                "volta a correr depois de qualquer restauro. A data conta para o que esta em `apagadas`: o que esta em "
+                "`retidas` fica tambem nas copias, e o contacto do dono fica nelas mais {n} dias depois da entrega"
+            ).format(n=copias_expiram_em_dias
             ),
         },
     }
@@ -251,9 +337,10 @@ def emitir_certificado(
     """Emite, entrega e conclui a fase `certificado`. Repetir devolve o que ja foi emitido.
 
     So depois da purga concluida: uma purga suspensa por disputa nao tem
-    certificado, porque nao acabou. Se a entrega falhar, a fase fica `em_curso`
-    com o `sha256` e a proxima chamada volta a entregar o mesmo documento (a
-    data de emissao e a da primeira).
+    certificado, porque nao acabou. Sem entrega, a fase fica `em_curso` com o
+    documento, e as chamadas seguintes entregam **esse** (a data de emissao e a
+    da primeira) e nao escrevem nada. A `entrega` que o processo de lote escreveu
+    conta como entregue.
     """
     tenant_id = tenant_guard.normalizar_tenant(tenant_id)
 
@@ -270,42 +357,59 @@ def emitir_certificado(
     anterior, registos = _em_batch(abrir_batch, "offboarding_certificado", ler)
     if anterior.get("entregue"):
         return anterior
-    emitido_at = datetime.fromisoformat(anterior["emitido_at"]) if "emitido_at" in anterior else agora
-    certificado = assinar(
-        montar(tenant_id, emitido_at, registos,
-               copias_expiram_em_dias=copias_expiram_em_dias, anos_fiscais=anos_fiscais),
-        chave, kid,
-    )
+    guardado = anterior.get("documento")
+    if guardado is None:
+        emitido_at = datetime.fromisoformat(anterior["emitido_at"]) if "emitido_at" in anterior else agora
+        certificado = assinar(
+            montar(tenant_id, emitido_at, registos,
+                   copias_expiram_em_dias=copias_expiram_em_dias, anos_fiscais=anos_fiscais),
+            chave, kid,
+        )
+    else:
+        certificado = guardado
     corpo = json.dumps(certificado, sort_keys=True, ensure_ascii=False, indent=2).encode("utf-8")
-    entregue = bool(entregar(tenant_id, corpo))
-    resultado = {
-        "sha256": certificado["sha256"],
-        "kid": kid,
-        "versao": VERSAO_DO_CERTIFICADO,
-        "emitido_at": emitido_at.isoformat(),
-        "entregue": entregue,
-    }
+    entregue = "entrega" in anterior or bool(entregar(tenant_id, corpo))
+    if guardado is not None and not entregue:
+        return {**anterior, "certificado": certificado}
 
-    def gravar(cursor: Any) -> None:
+    def gravar(cursor: Any) -> dict[str, Any]:
+        # Lido outra vez, com trinco: a entrega ou outra corrida podem ter escrito entretanto.
+        actual = dict(ler_fases(cursor, tenant_id)["certificado"].resultado)
+        if actual.get("entregue") or (not entregue and "documento" in actual):
+            return actual
+        doc = actual.get("documento", certificado)
+        resultado = {
+            **actual,
+            "documento": doc,
+            "sha256": doc["sha256"],
+            "kid": doc["assinatura"]["kid"],
+            "versao": doc["versao"],
+            "emitido_at": doc["emitido_at"],
+            "entregue": entregue,
+        }
         if entregue:
             # O canal do titular ja serviu: sai agora, com a sua linha no `purge_log`.
-            cursor.execute(SQL_APAGAR_CANAL_DO_TITULAR, (tenant_id,))
-            purge_log.escrever(cursor, purge_log.Registo(
-                str(uuid.uuid4()), "relacao", "platform.owner_contacts", tenant_id,
-                purge_log.MODO_EFECTIVA, purge_log.RESULTADO_OK, None, max(cursor.rowcount, 0), 0,
-                None, politica.VERSAO_DA_POLITICA, agora,
-            ))
+            execucao = str(uuid.uuid4())
+            for tabela, sql in TABELAS_DO_TITULAR.items():
+                cursor.execute(sql, (tenant_id,))
+                purge_log.escrever(cursor, purge_log.Registo(
+                    execucao, "relacao", tabela, tenant_id,
+                    purge_log.MODO_EFECTIVA, purge_log.RESULTADO_OK, None, max(cursor.rowcount, 0), 0,
+                    None, politica.VERSAO_DA_POLITICA, agora,
+                ))
         marcar(cursor, tenant_id, "certificado", "concluida" if entregue else "em_curso", resultado)
-        auditar(cursor, tenant_id, "certificado", f"{certificado['sha256']}:{entregue}")
+        auditar(cursor, tenant_id, "certificado", f"{resultado['sha256']}:{entregue}")
+        return resultado
 
-    _em_batch(abrir_batch, "offboarding_certificado", gravar)
-    return {**resultado, "certificado": certificado}
+    resultado = _em_batch(abrir_batch, "offboarding_certificado", gravar)
+    return {**resultado, "certificado": resultado["documento"]}
 
 
 __all__ = [
     "ALGORITMO",
     "VERSAO_DO_CERTIFICADO",
     "assinar",
+    "entrega_pelo_titular",
     "emitir_certificado",
     "montar",
     "verificar_certificado",

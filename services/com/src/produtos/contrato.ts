@@ -387,6 +387,8 @@ export interface OfertaDoPainel {
   readonly faltaParaVender?: FaltaParaVender;
   /** Vende-se em combinações (KAM-389): o stock é o delas, e ele não o tem. */
   readonly comVariantes?: true;
+  /** Só num produto lido sozinho: tem uma fotografia que o cliente vê (KAM-606). */
+  readonly comFotografia?: true;
 }
 
 /** Os motivos da `platform.oferta_publicavel`, sem o `sem_decisao`: ninguém tentou, e não há nada a dizer. */

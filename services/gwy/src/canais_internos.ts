@@ -79,6 +79,13 @@ export const TECTO_DA_GRAPH_MS = 10_000;
  */
 const VERTICAL = "vendedor";
 
+/** O interruptor da ligação de números, o mesmo do `onboarding-web` (KAM-592). Só `ligada` o liga. */
+export const VARIAVEL_DE_LIGAR_NUMERO = "KAMBA_LIGAR_NUMERO";
+
+export function ligarNumeroLigado(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env[VARIAVEL_DE_LIGAR_NUMERO]?.trim() === "ligada";
+}
+
 export type DesfechoDosCanais =
   | "canais_internos_montados"
   | "canais_internos_sem_meta"

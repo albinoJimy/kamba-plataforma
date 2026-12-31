@@ -14,6 +14,7 @@ import random
 import unittest
 from collections import Counter
 from collections.abc import Mapping
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -26,10 +27,11 @@ from kamba_agr.moradas_de_entrega import MoradasPeloCom
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.tls.erros import ToolResult
 from kamba_agr.verticais.vendedor import pagamento
-from kamba_agr.verticais.vendedor.apoio import TOOLS_DO_VENDEDOR
-from kamba_agr.verticais.vendedor.classificador import INTENCOES_DO_MODELO, interpretar
+from kamba_agr.verticais.vendedor.apoio import TOOLS_DO_VENDEDOR, TTL_DO_CARRINHO_S
+from kamba_agr.verticais.vendedor.classificador import INTENCOES_DO_MODELO, PERIGO, interpretar
 from kamba_agr.verticais.vendedor.entrega import separar_a_morada
 from kamba_agr.verticais.vendedor.identificacao import separar
+from kamba_agr.verticais.vendedor.ponto_da_compra import COM_CARRINHO, ponto_da_compra
 from test_dados_do_cliente import ComDosDados, _ClienteDaConversa, pelo_turno
 from test_entrega_ao_domicilio import ComDasEntregas
 from test_menu_de_entrada import ComMenu, aberta
@@ -95,11 +97,12 @@ class ModeloAoAcaso:
     """Le mal de proposito: uma palavra qualquer da lista, `nao_sei`, lixo, ou uma avaria."""
 
     def __init__(self, sorte: random.Random) -> None:
-        self.sorte, self.vistos = sorte, []
+        self.sorte, self.vistos, self.perigo = sorte, [], False
 
     def com_estado(self, texto: str, _estado: Mapping[str, Any], ponto: str | None = None) -> str | None:
         self.vistos.append((texto, ponto))
         dito = self.sorte.choice((*INTENCOES_DO_MODELO, "nao_sei", "confirmar", "cancelar", None))
+        self.perigo = dito == PERIGO
         if dito is None:
             raise TempoEsgotado("ensaio")
         return interpretar(dito)
@@ -152,13 +155,19 @@ class Geradas(ComMenu, ComRevisao):
         self.com.declarados.append(qual)
         return ToolResult(ok=True, data={"desfecho": "declarado", "numero_publico": qual})
 
-    def fala(self, frase: str) -> dict[str, Any]:
+    def fala(self, *frases: str) -> dict[str, Any]:
         self.vezes += 1
         return pelo_turno(
-            self.conversa, f"m{self.vezes}", (frase,),
+            self.conversa, f"m{self.vezes}", frases,
             dados=lambda g, thread, textos: separar(g, thread, textos, self.conversa.relogio()),
             morada=separar_a_morada,
         )  # fmt: skip
+
+    def deps(self) -> Any:
+        """So o que o `ponto_da_compra` le das portas da conversa."""
+        return SimpleNamespace(
+            relogio=self.conversa.relogio, ttl_do_carrinho_s=TTL_DO_CARRINHO_S, entrega=True, variantes=True
+        )
 
     def carrinho(self, final: Mapping[str, Any]) -> dict[str, int]:
         """As linhas do carrinho a que ainda se pode juntar."""
@@ -195,7 +204,11 @@ class Geradas(ComMenu, ComRevisao):
             ids = de_agora if de_agora and sorte.random() < 0.8 else list(vistos)
             if sorte.random() < 0.95:
                 ids = [b for b in ids if b not in DE_UM_COLEGA]  # um colega acaba a conversa
-            if ids and sorte.random() < 0.6:
+            if len(declarados) < len(pedidos) and sorte.random() < 0.3:
+                frase = sorte.choice(PAGARAM)  # senao declara-se em tres conversas de 350 (KAM-599)
+                historia.append(frase)
+                final = self.fala(frase)
+            elif ids and sorte.random() < 0.6:
                 botao = sorte.choices(ids, [4 if b.startswith(A_COMPRA) else 1 for b in ids])[0]
                 historia.append(f"[{botao}]")
                 final = self.conversa.turno(botao=botao)
@@ -216,6 +229,7 @@ class Geradas(ComMenu, ComRevisao):
 
             self.assertTrue(novas or passou, f"calado. {onde}")
             self.assertEqual(final.get("stage") == "awaiting_confirm", bool(depois), f"o ponto e o carrinho. {onde}")
+            self.assertEqual(ponto_da_compra(self.deps(), final) in COM_CARRINHO, bool(depois), f"o ponto da compra. {onde}")
             if self.com.registados != pedidos:
                 self.assertTrue(botao.startswith(REGISTAM), f"registou sem o toque. {onde}")
                 self.assertEqual(len(self.com.registados), len(pedidos) + 1, onde)
@@ -230,8 +244,11 @@ class Geradas(ComMenu, ComRevisao):
             escrito += [valor for _, valor in self.com.ficha.values()]
             self.assertFalse(set(COMANDOS) & set(escrito), f"guardou um comando. {onde}")
             if passou:
+                # KAM-607: a leitura do perigo e a unica do modelo que passa a conversa sem perguntar.
+                do_perigo = modelo.perigo and len(modelo.vistos) > chamadas and final["handoff_motivo"] == PERIGO
                 self.assertTrue(
-                    frase in PEDEM_UM_COLEGA or frase in RESPONDEM or botao in DE_UM_COLEGA, f"passou a um colega. {onde}"
+                    do_perigo or frase in PEDEM_UM_COLEGA or frase in RESPONDEM or botao in DE_UM_COLEGA,
+                    f"passou a um colega. {onde}",
                 )
             contas["turnos"] += 1
             contas["textos"] += bool(frase)

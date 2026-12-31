@@ -1088,6 +1088,8 @@ INVENTARIO = {
         "banco": ("text", SIM, None, "nao — nome do banco"),
         "titular": ("text", SIM, None, "da loja — o nome que ela da aos clientes para receber; pode ser de pessoa singular"),
         "iban": ("text", SIM, None, "da loja — a conta que ela da aos clientes para receber"),
+        # KAM-595: so diz se ha para onde transferir, e nao para onde.
+        "com_instrucoes": ("boolean", NAO, None, "nao — gerada, so diz se ha para onde transferir"),
         "estado": ("text", NAO, "'nao_iniciado'::text", "nao"),
         # O caminho critico da secao 10.2, por conta. As chaves sao do
         # KAM-091 (onboarding de retaguarda) e por isso nasce vazio — divida
@@ -1376,6 +1378,11 @@ INVENTARIO = {
         "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
         # KAM-479: desde quando a politica nova cala a ficha.
         "ficha_recusada_at": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-362 (0210): a fotografia que o cliente ve.
+        "foto_ref": ("text", SIM, None, "nao — a chave do STO da fotografia do produto, nunca um URL"),
+        # KAM-606 (0212): as que o dono tirou.
+        "fotos_retiradas": ("ARRAY", NAO, "'{}'::text[]", "nao — as chaves do STO das fotografias que o dono tirou"),
+        "foto_por_apagar_at": ("timestamp with time zone", SIM, None, "nao"),
         "codigo_barras": ("text", SIM, None, "nao — o codigo impresso no produto, por `CHECK`"),
         # KAM-389 (0153): as variantes.
         "eixos": ("jsonb", SIM, None, "nao — os eixos e os valores de um produto com variantes («cor», «azul»)"),
@@ -2827,6 +2834,68 @@ INVENTARIO["subscriptions"] = {
     "estado": ("text", NAO, "'ativa'::text", "nao"),
     "periodo_dia": ("smallint", NAO, "1", "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-534 (revisao da mensalidade).
+    "teste_ate": ("date", SIM, None, "nao"),
+    "cobrar_desde": ("date", SIM, None, "nao"),
+    "assistente_parado_em": ("timestamp with time zone", SIM, None, "nao"),
+    "avisado_valor_minor": ("bigint", SIM, None, "nao — o preco que ja se disse ao dono. Ver `EM_UNIDADE_MENOR`"),
+    "avisado_desde": ("date", SIM, None, "nao"),
+}
+
+#: A mensalidade da loja (KAM-534). Os nomes que aqui ha sao codigos de chave de pessoas da KAMBA, e o motivo recusa
+#: telefones e IBAN por `CHECK`.
+INVENTARIO["subscription_items"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "modulo": ("text", SIM, None, "nao"),
+    "valor_minor": ("bigint", SIM, None, "nao — o acordo com a loja, por cima da base. Ver `EM_UNIDADE_MENOR`"),
+    "valido_de": ("date", NAO, None, "nao"),
+    "valido_ate": ("date", SIM, None, "nao"),
+    "motivo": ("text", NAO, None, "nao — porque se fez o acordo; nem telefone nem IBAN, por CHECK"),
+    "criado_por": ("text", NAO, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "acabado_por": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "acabado_motivo": ("text", SIM, None, "nao — como o `motivo`"),
+    "acabado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+INVENTARIO["billing_payment_claims"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "billing_cycle_id": ("uuid", NAO, None, "nao"),
+    "referencia": ("text", NAO, None, "nao — o numero da operacao no banco, da propria loja; um IBAN recusa-se por CHECK"),
+    "segura": ("boolean", NAO, None, "nao — se o assistente espera pela resposta; decide-o a base"),
+    "declarado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recusado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "recusado_por": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "motivo": ("text", SIM, None, "nao — porque nao se encontrou; nem telefone nem IBAN, por CHECK"),
+}
+INVENTARIO["billing_cycle_items"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "billing_cycle_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "modulo": ("text", SIM, None, "nao"),
+    "valor_minor": ("bigint", NAO, None, "nao — uma parcela de um mes. Ver `EM_UNIDADE_MENOR`"),
+    "item_id": ("uuid", SIM, None, "nao"),
+}
+#: A conta e da KAMBA, e nao de uma loja nem de uma pessoa.
+INVENTARIO["billing_account_changes"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "banco": ("text", NAO, None, "nao — o banco da KAMBA"),
+    "titular": ("text", NAO, None, "nao — a empresa KAMBA"),
+    "iban": ("text", NAO, None, "nao — a conta da KAMBA, que ela da a cada loja"),
+    "estado": ("text", NAO, "'proposta'::text", "nao"),
+    "proposta_por": ("text", NAO, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "proposta_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "confirmada_por": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA"),
+    "confirmada_at": ("timestamp with time zone", SIM, None, "nao"),
+    "account_id": ("uuid", SIM, None, "nao"),
+}
+INVENTARIO["billing_checks"] = {
+    "tarefa": ("text", NAO, None, "nao"),
+    "ultima_at": ("timestamp with time zone", SIM, None, "nao"),
+    "ultima_ok_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
 INVENTARIO["billing_cycles"] = {
@@ -2839,6 +2908,7 @@ INVENTARIO["billing_cycles"] = {
         "nao — o preco do ciclo, fixo desde que abriu. Ver `EM_UNIDADE_MENOR`",
     ),
     "estado": ("text", NAO, "'aberto'::text", "nao"),
+    "pagar_para": ("text", SIM, None, "nao — a conta da KAMBA, como estava quando o mes abriu (KAM-534)"),
 }
 
 #: Os passos da regua de cobranca (KAM-058, revisao da regua). **Nenhum dado
@@ -2854,6 +2924,8 @@ INVENTARIO["billing_dunning_steps"] = {
     "resultado": ("text", NAO, None, "nao"),
     "canal": ("text", SIM, None, "nao — o canal e um nome (`ops`, `dono`), nunca um endereco"),
     "config_versao": ("text", NAO, None, "nao"),
+    "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
+    "entregue_por": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA (KAM-534)"),
 }
 
 INVENTARIO["commission_accruals"] = {
@@ -2883,6 +2955,7 @@ INVENTARIO["billing_ops_approvals"] = {
         "bigint", NAO, None, "nao — o valor aprovado, igual ao da cobranca. Ver `EM_UNIDADE_MENOR`",
     ),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "pessoa": ("text", SIM, None, "nao — codigo da chave de uma pessoa da KAMBA (KAM-534)"),
 }
 
 #: O trabalho de melhoramento de uma foto (KAM-120, revisao da Foto de
@@ -3104,7 +3177,7 @@ INVENTARIO["agent_replies"] = {
     # KAM-246 (0092): a chave do STO da arte do modulo social, do tenant da
     # linha e da classe `arte`. Nunca um URL nem os bytes: a imagem le-se do
     # STO pelo consumidor, que confere a chave outra vez.
-    "media_ref": ("text", SIM, None, "nao — a chave do STO da arte (KAM-246), nunca um URL"),
+    "media_ref": ("text", SIM, None, "nao — a chave do STO da arte (KAM-246) ou da fotografia de um produto (KAM-362), nunca um URL"),
     # KAM-375 (0106): a lista seleccionavel do P13 e o texto do botao que a
     # abre. Ids de opcao e nomes do catalogo do tenant, escritos pelo AGR.
     "lista": ("jsonb", SIM, None, "nao — ids de opcao e titulos do catalogo, escritos pelo AGR"),
@@ -4119,6 +4192,8 @@ INVENTARIO["v_oferta_viva"] = {
     "lido_em": ("timestamp with time zone", SIM, None, "nao"),
     "stock_nivel": ("text", SIM, None, "nao — o nivel, em tres valores, e nunca a quantidade (KAM-390)"),
     "variante_de": ("text", SIM, None, "nao — o `sku` do produto, numa combinacao (KAM-389)"),
+    # KAM-362 (0210).
+    "media_ref": ("text", SIM, None, "nao — a `foto_ref` do `offer_terms`: a chave do STO da fotografia do produto"),
 }
 
 INVENTARIO["v_payment_events_audit"] = {
@@ -4794,6 +4869,13 @@ class TestInventario(ComBase):
                         "commission_accruals_encomenda_do_mesmo_tenant_fk",
                         "billing_ops_approvals_tenant_fk",
                         "billing_ops_approvals_charge_fk",
+                        # KAM-534 (revisao da mensalidade): sem cascata. Uma parcela cobrada nao se apaga com o acordo.
+                        "subscription_items_tenant_fk",
+                        # KAM-605: sem cascata, pela mesma razao.
+                        "billing_payment_claims_ciclo_fk",
+                        "billing_cycle_items_ciclo_fk",
+                        "billing_cycle_items_item_fk",
+                        "billing_account_changes_conta_fk",
                         # KAM-117 (revisao dos KPIs de churn): o episodio aponta
                         # o tenant, sem cascata.
                         "churn_signal_episode_tenant_fk",
@@ -5359,6 +5441,8 @@ class TestInventario(ComBase):
             # KAM-533: **unico** e parcial, uma anomalia por ver de cada coisa; o outro so acelera.
             "payment_anomalies_por_ver_uq": True,
             "payment_anomalies_vistas_idx": False,
+            # KAM-534: **unico** e parcial, uma mudanca da conta da KAMBA a espera de cada vez.
+            "billing_account_changes_uma_uq": True,
             # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
             "payment_account_changes_vivo_uq": True,
             # KAM-391 (revisao dos pontos de stock): **unicos**, um nome e um ponto de levantamento
@@ -6017,6 +6101,41 @@ class TestInventario(ComBase):
                     "billing_ops_approvals_pessoa_uq",
                     "billing_ops_approvals_pkey",
                     "billing_ops_approvals_valor_ck",
+                    # KAM-534 (revisao da mensalidade).
+                    "billing_account_changes_banco_ck",
+                    "billing_account_changes_confirmada_ck",
+                    "billing_account_changes_confirmada_por_ck",
+                    "billing_account_changes_estado_ck",
+                    "billing_account_changes_iban_ck",
+                    "billing_account_changes_pkey",
+                    "billing_account_changes_proposta_por_ck",
+                    "billing_account_changes_titular_ck",
+                    "billing_checks_pkey",
+                    "billing_checks_tarefa_ck",
+                    "billing_cycle_items_forma_ck",
+                    "billing_cycle_items_pkey",
+                    "billing_cycle_items_tipo_ck",
+                    "billing_cycle_items_uma_uq",
+                    "billing_cycle_items_valor_ck",
+                    "billing_dunning_steps_entregue_ck",
+                    "billing_ops_approvals_pessoa_ck",
+                    "billing_payment_claims_motivo_ck",
+                    "billing_payment_claims_pkey",
+                    "billing_payment_claims_recusa_ck",
+                    "billing_payment_claims_recusado_por_ck",
+                    "billing_payment_claims_referencia_ck",
+                    "billing_payment_claims_uma_uq",
+                    "subscription_items_acabado_ck",
+                    "subscription_items_acabado_por_ck",
+                    "subscription_items_criado_por_ck",
+                    "subscription_items_forma_ck",
+                    "subscription_items_motivo_ck",
+                    "subscription_items_pkey",
+                    "subscription_items_tipo_ck",
+                    "subscription_items_validade_ck",
+                    "subscription_items_valor_ck",
+                    "subscriptions_avisado_ck",
+                    "subscriptions_cobrar_desde_ck",
                     "churn_signal_episode_aviso_ck",
                     "churn_signal_episode_fecho_ck",
                     "churn_signal_episode_orcamento_ck",
@@ -6575,6 +6694,10 @@ class TestInventario(ComBase):
                     "offer_terms_ficha_origem_ck",
                     "offer_terms_ficha_tamanho_ck",
                     "offer_terms_garantia_ck",
+                    # KAM-362 (0210).
+                    "offer_terms_foto_ref_ck",
+                    # KAM-606 (0212).
+                    "offer_terms_fotos_retiradas_ck",
                     # KAM-045 (0033): as **tres** que a reserva de stock
                     # acrescenta a tabela do KAM-043. Eram quatro: o
                     # `offer_terms_stock_garantido_exige_quantidade_ck` saiu

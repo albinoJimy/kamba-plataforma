@@ -13,7 +13,7 @@ o COM somou inteiro: depois de uma recusa propoe-se outra vez sem ela, para a
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...tls.erros import (
@@ -41,6 +41,7 @@ from .arestas import (
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
+    FALTAM_ARTIGOS,
     CONTINUAR_A_COMPRAR,
     LISTA_ANTIGA,
     LOJA_SEM_PONTOS,
@@ -259,6 +260,41 @@ async def juntar(
     # As linhas de um carrinho vencido nao somem caladas (I3).
     avisos = (CARRINHO_VENCIDO,) if vivo is None and _perdeu_se(deps, estado, sku) else ()
     return await propor_linhas(deps, estado, vivo, linhas, ofertas, sku, avisos=avisos)
+
+
+async def juntar_varios(
+    deps: Dependencias, estado: Mapping[str, Any], achados: Sequence[tuple[Mapping[str, Any], int]], *, faltam: bool
+) -> dict[str, Any] | None:
+    """Junta os artigos de uma so frase numa so proposta (KAM-598). `None` se nenhum cabe.
+
+    O que nao cabe (o nome que o *renderer* recusa, o carrinho cheio, unidades a mais) fica por juntar, e di-lo o aviso.
+    """
+    if _ja_encomendado(estado):
+        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION)}
+    vivo = carrinho_de_partida(deps, estado)
+    linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]} if vivo else {}
+    ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]} if vivo else {}
+    juntos: list[str] = []
+    for escolhido, quantidade in achados:
+        oferta = _sem_imagem(escolhido)
+        sku = oferta["sku"]
+        total = linhas.get(sku, 0) + quantidade
+        try:
+            Oferta(sku=sku, nome=oferta["nome"], preco_tipo=oferta["preco_tipo"])
+        except ValueError:
+            faltam = True
+            continue
+        if total > QUANTIDADE_MAXIMA or (sku not in linhas and len(linhas) >= MAXIMO_DE_LINHAS_DO_CARRINHO):
+            faltam = True
+            continue
+        linhas[sku], ofertas[sku] = total, oferta
+        juntos.append(sku)
+    if not juntos:
+        return None
+    vencido = vivo is None and _perdeu_se(deps, estado, juntos[0])
+    avisos = (*((CARRINHO_VENCIDO,) if vencido else ()), *((FALTAM_ARTIGOS,) if faltam else ()))
+    alvo = juntos[0] if len(juntos) == 1 else None
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, alvo, avisos=avisos)
 
 
 async def propor_linhas(

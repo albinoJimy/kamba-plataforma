@@ -94,7 +94,7 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     if len(especificacao["containers"]) != 1:
         achados.append(f"{nome}: mais do que um contentor")
     contentor = especificacao["containers"][0]
-    # KAM-490: um gancho pode correr comandos. So passa a espera a saida da entrada, tal e qual.
+    # KAM-490: um gancho pode correr comandos. So passa a espera a saida que o `saida_de` da a este servico, tal e qual.
     esperado = DO_CONTENTOR | ({"lifecycle"} if contentor.get("lifecycle") == gerar.saida_de(nome) else set())
     achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - esperado)]
     contexto = contentor.get("securityContext", {})
@@ -515,6 +515,21 @@ PEDE: dict[str, dict] = {
     },
     # KAM-580: sem a saida, o codigo por email falhava sempre, e so se via no registo.
     "KAMBA_CODIGO_POR_EMAIL": {"saidas": ("smtp.gmail.com",)},
+    # KAM-098: a pagina de encerrar a loja. A ligacao e o certificado vao por email, e o certificado pede-o o lote.
+    "KAMBA_SAIDA_DA_LOJA": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"), ("onboarding-web", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"),
+            ("onboarding-web", "ONBOARDING_APP_DB_URL"), ("onboarding-web", "ONBOARDING_ORIGEM"),
+            *(("onboarding-lote", v) for v in (
+                "KAMBA_ONBOARDING_WEB_URL", "LOTE_INTERNO_PORT", "LOTE_INTERNO_HOST",
+                "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN", "KAMBA_STORAGE_ENDPOINT", "KAMBA_STORAGE_BUCKET",
+            )),
+        ),
+        "flags": (
+            ("onboarding-web", "KAMBA_SAIDA_DA_LOJA"), ("onboarding-lote", "KAMBA_SAIDA_DA_LOJA"),
+            ("onboarding-web", "KAMBA_CODIGO_POR_EMAIL"),
+        ),
+    },
     # KAM-526: a resposta do Assistente so aparece depois de o lote a dar por entregue.
     "KAMBA_ASSISTENTE_NO_PAINEL": {
         "variaveis": (
@@ -699,9 +714,9 @@ def _simples(documento: arvore_yaml.Documento, no: arvore_yaml.No) -> object:
 
 
 def instalados(raiz: Path) -> Objectos:
-    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, a conta do `puxar` e as pilhas."""
+    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, as contas do `puxar` e do `medir`, e as pilhas."""
     objectos: Objectos = {}
-    for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), raiz / "infra/k3s/release/puxar.yaml"]:
+    for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), *sorted((raiz / "infra/k3s/release").glob("*.yaml"))]:
         documento = arvore_yaml.ler(ficheiro.read_text(encoding="utf-8"))
         lido = _simples(documento, documento.raiz)
         lista = lido.get("items") if isinstance(lido, dict) and lido.get("kind") == "List" else [lido]

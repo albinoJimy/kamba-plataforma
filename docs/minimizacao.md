@@ -33,10 +33,10 @@ As recusas contam-se em `agr_llm_destino_negado_total`, e a diferença
 importa porque as duas situações resolvem-se de maneiras diferentes.
 
 As limitações concretas estão **medidas e nomeadas**, não descritas: são os
-**nove** casos de `corpus_pii.LIMITES`, e há um teste que falha no dia em que
-algum deles deixar de escapar. Três entraram com a revisão adversarial deste
-ticket — o IBAN e a conta bancária, o telefone com barras e o número de BI —, e
-nenhum dos três está nos seis tipos que o critério 2 enumera.
+**seis** casos de `corpus_pii.LIMITES`, e há um teste que falha no dia em que
+algum deles deixar de escapar. Os três da revisão adversarial do KAM-112 — o IBAN
+e a conta bancária, o telefone com barras e o número de BI — deixaram de escapar
+com os KAM-394 e KAM-600.
 
 ---
 
@@ -205,14 +205,15 @@ estão no `.gitignore` como o `ci/x11/`.
 
 | Tipo | Apanhados | Limiar do critério 3 |
 |---|---|---|
-| `TELEFONE` | 165/165 — 100% | ≥ 99% *(proposta)* |
+| `TELEFONE` | 169/169 — 100% | ≥ 99% *(proposta)* |
 | `BSUID` | 21/21 — 100% | ≥ 99% *(proposta)* |
-| `EMAIL` | 54/54 — 100% | ≥ 99% *(proposta)* |
-| `NIF` | 30/30 — 100% | ≥ 99% *(proposta)*, **com padrão de ensaio** — ver §5 |
-| `MORADA` | 70/70 — 100% | ≥ 90% *(proposta)* |
-| `PESSOA` | 40/40 — 100% | ≥ 90% *(proposta)* |
+| `EMAIL` | 55/55 — 100% | ≥ 99% *(proposta)* |
+| `NIF` | 30/30 — 100% | ≥ 99% *(proposta)*, com o padrão de produção desde o KAM-600 |
+| `DOCUMENTO`, `CONTA`, `NASCIMENTO`, `REDE` | 2/2 cada um | ≥ 99% *(proposta)*; são poucos casos, ver o §4.1 |
+| `MORADA` | 74/74 — 100% | ≥ 90% *(proposta)* |
+| `PESSOA` | 43/43 — 100% | ≥ 90% *(proposta)* |
 
-Corpus: **376** casos etiquetados, 0 dados reais (a letra pede ≥ 300).
+Corpus: **396** casos etiquetados, 0 dados reais (a letra pede ≥ 300).
 
 | Critério 4 | Resultado |
 |---|---|
@@ -240,6 +241,28 @@ produção». A medição de latência é nesta máquina e **não no *runner***.
 
 Os limiares não são requisitos cumpridos: são **propostas**, e o próprio critério
 3 e o critério 7 o dizem. Calibram-se no **KAM-109**.
+
+### 4.1 Em frases que as regras nunca viram (KAM-600)
+
+A tabela de cima mede o detector com frases de quem o escreveu. Em 133 trechos escritos por quem não abriu o
+repositório, e medidos antes de serem lidos, deixavam de ir inteiros ao modelo 49 antes do KAM-600 e **96 depois**.
+Dos 58 nomes de pessoas, 29. Dos outros 75 dados, 67. **É este o número que vale como previsão.** O pior é o nome sem
+apresentação («Rosa é o meu nome», «o cartão diz Gerson»), que uma regra não separa de um artigo.
+
+As regras novas vivem no `privacidade/formas.py`, e cada uma pede um marcador que a nomeie ou uma prova de morada
+por perto. A guarda de saída não as corre, porque o texto dela é o da loja. Os números dos três conjuntos e o que
+se estragou de caminho estão em [`evidencia/KAM-600.md`](evidencia/KAM-600.md).
+
+### 4.2 O que se aprende por cima das listas (KAM-604)
+
+Um conjunto novo desmentiu o de cima para pior nos assuntos sensíveis e igual nos dados pessoais: 108 em 171. Por
+isso o `guardas/aprendido.py` procura também nomes, com um modelo linear dentro do processo. **Passa a 148 em 171**,
+93 deles nomes em 111, e esconde por engano 12 trechos de negócio em 201, contra 7.
+
+Só lê o bloco `mensagem_do_cliente` do pedido. O catálogo e as instruções passam pelo mesmo detector, e neles uma
+palavra com maiúscula não é uma pessoa. O nome de um artigo do ecrã não se esconde; o do
+resto do catálogo ainda pode, porque o assistente não o entrega a quem classifica. Os números e o custo estão
+em [`evidencia/KAM-604.md`](evidencia/KAM-604.md).
 
 ---
 
@@ -270,9 +293,7 @@ KAM-394.**
 chega à janela do modelo: o `turno.py` põe `[dados do cliente]` no lugar dele antes de o grafo
 correr (`docs/agr.md` §7-F). O detector apanha o NIF escrito fora da pergunta.
 
-A tabela do §4 continua medida com o padrão de ensaio do corpus
-(`corpus_pii.PADRAO_DE_NIF_DE_ENSAIO`), que é mais largo; o de omissão tem os ensaios
-`test_o_nif_detecta_se_por_omissao_nas_duas_formas` e `test_o_que_nao_e_nif_fica`. O `make x11`
+A tabela do §4 mede-se com este padrão desde o KAM-600. O `make x11`
 continua a pedir o padrão por `X11_NIF`: mudar o que um *gate* mede é decisão do fundador.
 
 ---
@@ -349,3 +370,5 @@ perguntadas:
 | 1.2 | Novembro 2026 | **KAM-069**: o *gate* de destino existe, e a frase que dizia o contrário passa a separar as duas razões por que `prod` continua a negar tudo — já não por falta de tabela, mas por falta de `apd_ref` (**0 de 14** destinos, `ext:KAM-105`). As duas resolvem-se de maneiras diferentes, e confundi-las fazia parecer que o remédio era código. Sem alteração ao pipeline de minimização. |
 | 1.3 | Dezembro 2026 | **KAM-394.** §5: o NIF passa a ser detectado por omissão, nas duas formas conhecidas (INDÍCIO), e com ele o número do bilhete. **Proposta.** | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-395.** §3.5 nova: a morada e o destino da entrega saem da janela antes de o grafo a gravar. **Proposta.** | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | **KAM-600.** §4 remedido com o NIF de produção e dez tipos; §4.1 nova, com a taxa em frases que as regras nunca viram; §5 sem o padrão de ensaio; §1 com os limites que deixaram de o ser. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **KAM-604.** §4.2 nova: os nomes que um modelo pequeno apanha por cima das listas, e o que se paga por isso. **Proposta.** | Equipa KAMBÁ (redigido por agente) |

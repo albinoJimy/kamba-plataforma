@@ -66,7 +66,10 @@ import {
   ContactoPorSms,
   correioDoCodigo,
   EmailDoDono,
+  mensagemDaLigacao,
 } from "@kamba/core-ts/avisos";
+import { origemDasPaginas } from "@kamba/core-ts/resposta";
+import type { OpcoesDaSaida } from "./painel/encerramento.ts";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   assistenteNoPainelLigado,
@@ -122,6 +125,7 @@ import {
 } from "@kamba/core-ts/inscricao";
 import { instalar } from "@kamba/core-ts/logger";
 import { versaoDaGraph } from "@kamba/core-ts/onboarding";
+import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
 import { ArranqueAbortadoError, EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 import {
   criarStorageS3,
@@ -162,10 +166,11 @@ import type {
   OpcoesDoPainel,
   TesteDoPainel,
 } from "./painel/rotas.ts";
-import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
+import { PortaSemAdaptadorError, ProvasNaBase, VALIDADE_DA_LIGACAO_MIN, VARIAVEL_DA_SAIDA, saidaDaLojaLigada } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { LimitacaoNaBase } from "./painel/limitacao.ts";
+import { MensalidadeNaBase } from "./painel/mensalidade.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import type { OpcoesDoEmailDeEntrada } from "./painel/email_de_entrada.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
@@ -271,8 +276,9 @@ const VARIAVEIS_DO_GUIA = {
   gwy: "ONBOARDING_GWY_INTERNO_URL",
 } as const;
 
-/** O guia monta-se? Só com as quatro. */
-const GUIA_MONTA = Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
+/** O guia monta-se? Só com as quatro, e com o interruptor que também liga o `gwy-canais` (KAM-592). */
+const LIGAR_NUMERO = process.env["KAMBA_LIGAR_NUMERO"]?.trim() === "ligada";
+const GUIA_MONTA = LIGAR_NUMERO && Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
 
 /**
  * A rota interna do processo de lote (KAM-239): a lista, os *gates* e a fila do
@@ -475,7 +481,7 @@ const revogacoes: Revogacoes =
 log.info({ outcome: NA_BASE ? "registo_na_base" : "registo_em_memoria" });
 const antiabuso = new AntiAbuso({ contadores, chave: pepper });
 const alertaDoOtp = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
-// O falso, a não ser para os números autorizados de `staging` com a chave da Kassala (KAM-483).
+// O falso, a não ser para os números autorizados de `staging` com a chave do fornecedor escolhido (KAM-483, KAM-609).
 // Uma configuração errada do SMS não derruba o painel: fica o falso. Em `prod` derruba, porque lá não há falso.
 const sms = await fornecedorDeSms({
   ambiente: env,
@@ -564,6 +570,12 @@ const clienteDoLote = GUIA_PELO_LOTE
   : null;
 
 function montarGuia(): OpcoesDoGuia | undefined {
+  // Em `prod`, ligada e incompleta não se cala: recusa, e diz o nome (KAM-592).
+  const falta = Object.values(VARIAVEIS_DO_GUIA).find((nome) => (process.env[nome] ?? "").trim() === "");
+  if (env === "prod" && LIGAR_NUMERO && falta !== undefined) {
+    log.error({ outcome: "variavel_em_falta", error_code: falta });
+    throw new ArranqueAbortadoError(SERVICE, `KAMBA_LIGAR_NUMERO ligada, e falta ${falta}`);
+  }
   const valores = Object.fromEntries(
     Object.entries(VARIAVEIS_DO_GUIA).map(([chave, nome]) => [chave, (process.env[nome] ?? "").trim()]),
   ) as Record<keyof typeof VARIAVEIS_DO_GUIA, string>;
@@ -898,6 +910,8 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
   }
   const comercio = new ComercioPorHttp(com, await secrets.get("com_internal_token"));
   const { conversa, foto } = await montarConversa();
+  const emailDeEntrada = await montarEmailDeEntrada();
+  const saidaDaLoja = montarSaida(emailDeEntrada?.contacto);
   return {
     comercio,
     // KAM-425: só com `KAMBA_DEFINICOES_DA_LOJA=ligada`, como no COM e no `worker-canal`.
@@ -933,6 +947,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
         : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
+    fotografia: comercio,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.
     avisosAoDono:
       process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null
@@ -946,8 +961,11 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
         : undefined,
     contaBancaria: montarContaBancaria(),
     avisosPorSms,
-    emailDeEntrada: await montarEmailDeEntrada(),
+    emailDeEntrada,
+    saida: saidaDaLoja,
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
+    // KAM-534: a mesma do `pay` e do lote. Só «ligada» a liga.
+    mensalidade: mensalidadeLigada(process.env) && poolDaInscricao !== null ? new MensalidadeNaBase(poolDaInscricao) : undefined,
     contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
     revogacoes,
@@ -986,7 +1004,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
         })
       : undefined,
     ...montarTeste(),
-    encerramento: montarEncerramento(),
+    encerramento: montarEncerramento(saidaDaLoja),
   };
 }
 
@@ -1022,7 +1040,7 @@ async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly
  * O email para o código de entrada (KAM-580), só com a `KAMBA_CODIGO_POR_EMAIL` e a base. Sem a chave que cifra o endereço, a
  * entrada fica só por SMS e o resto do painel serve. Em `prod` não arranca: ligá-lo lá é ordem do fundador.
  */
-async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefined> {
+async function montarEmailDeEntrada(): Promise<(OpcoesDoEmailDeEntrada & { readonly contacto: EmailDoDono }) | undefined> {
   if (!codigoPorEmailLigado(process.env) || poolDaInscricao === null) return undefined;
   const cifra = cifraDoContacto(provider);
   try {
@@ -1044,6 +1062,29 @@ async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefine
   }
 }
 
+type SaidaMontada = OpcoesDaSaida & { readonly origem: string };
+
+/**
+ * Encerrar a loja no painel (KAM-098), só com a `KAMBA_SAIDA_DA_LOJA`, o email do KAM-580, o lote e o endereço público em
+ * `https`. Faltando um, a página fica desligada e o menu não a mostra.
+ */
+function montarSaida(contacto: EmailDoDono | undefined): SaidaMontada | undefined {
+  if (!saidaDaLojaLigada(process.env)) return undefined;
+  const origem = origemDasPaginas(process.env);
+  if (contacto === undefined || clienteDoLote === null || origem === null) {
+    log.error({ outcome: "saida_da_loja_desligada", error_code: "saida_da_loja_desligada" });
+    delete process.env[VARIAVEL_DA_SAIDA];
+    return undefined;
+  }
+  return {
+    saida: clienteDoLote.saida,
+    contacto,
+    contadores,
+    origem,
+    credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+  };
+}
+
 /** As ligações das provas do encerramento: uma por pedido, e os donos que encerram são poucos. *Proposta*. */
 const LIGACOES_DAS_PROVAS = 2;
 
@@ -1053,11 +1094,11 @@ const LIGACOES_DAS_PROVAS = 2;
  * abre-o o lote, que tem o `kamba_batch`. Sem uma das duas, as duas rotas
  * respondem 503.
  *
- * **A ligação ao e-mail não tem fornecedor** (KAM-115, decisão do fundador por
- * tomar): a entrega levanta `PortaSemAdaptadorError`, e a rota das provas pára
- * antes de mandar o código. O código vai pelo mesmo `OtpProvider` do registo.
+ * **A ligação vai por email só com a `KAMBA_SAIDA_DA_LOJA`** (KAM-098). Sem ela, a
+ * entrega levanta `PortaSemAdaptadorError`, e a rota das provas pára antes de
+ * mandar o código. O código vai pelo mesmo `OtpProvider` do registo.
  */
-function montarEncerramento(): EncerramentoDoPainel | undefined {
+function montarEncerramento(saida: SaidaMontada | undefined): EncerramentoDoPainel | undefined {
   if (URL_DA_APP === "" || clienteDoLote === null) {
     log.info({ outcome: "painel_encerramento_desligado" });
     return undefined;
@@ -1083,8 +1124,10 @@ function montarEncerramento(): EncerramentoDoPainel | undefined {
         cliente.release(estragada);
       }
     },
-    entregarLigacao: async () => {
-      throw new PortaSemAdaptadorError("email");
+    entregarLigacao: async (tenantId, { token }) => {
+      // Sem um email confirmado também não há por onde: nada sai, e a página já o pediu.
+      const como = await saida?.contacto.mandar(tenantId, mensagemDaLigacao(saida.origem, token, VALIDADE_DA_LIGACAO_MIN));
+      if (como !== "enviado") throw new PortaSemAdaptadorError("email");
     },
     abrir: (tenantId) => lote.abrirEncerramento(tenantId),
   };

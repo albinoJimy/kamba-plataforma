@@ -45,7 +45,7 @@ from typing import Any
 
 from .contexto import Contacto
 
-#: As tres tabelas do criterio 6, com a coluna onde o canario do contacto cabe.
+#: As tres tabelas do criterio 6 e as duas da conversa (criterio 1), com a coluna onde o canario do contacto cabe.
 #: A escolha da coluna e a mesma das receitas do eixo do tenant, e pela mesma
 #: razao: a coluna tem de ser `text` livre, porque o oraculo procura **texto**.
 #:
@@ -59,6 +59,10 @@ COLUNA_DO_CANARIO = {
     # distingue e o `id`, em `Contacto.ids`.
     ("platform", "price_quotes"): "id",
     ("platform", "consent_event"): "text_version",
+    # KAM-601: a conversa de cada contacto, e a mensagem que ela tem. O canario
+    # de texto vai na mensagem: a `conversations` nao tem coluna de texto livre.
+    ("platform", "conversations"): "id",
+    ("platform", "outbound_messages"): "idempotency_key",
 }
 
 TABELAS = tuple(COLUNA_DO_CANARIO)
@@ -285,6 +289,31 @@ def _consentimento(cursor: Any, tenant_id: str, contact_id: str, marca: str) -> 
     return str(cursor.fetchone()[0])
 
 
+#: O canal da loja, que a semente do eixo do tenant ja criou.
+_CANAL = "(SELECT id FROM platform.tenant_channels WHERE tenant_id = %s ORDER BY phone_number_id LIMIT 1)"
+
+
+def _conversa(cursor: Any, tenant_id: str, contact_id: str, marca: str) -> str:  # noqa: ARG001 — sem coluna de texto
+    cursor.execute(
+        "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
+        f"VALUES (%s, %s, {_CANAL}, now(), now() + interval '24 hours') RETURNING id::text",
+        (tenant_id, contact_id, tenant_id),
+    )
+    return str(cursor.fetchone()[0])
+
+
+def _mensagem(cursor: Any, tenant_id: str, contact_id: str, marca: str) -> str:
+    """Uma mensagem **na conversa do contacto**: sem conversa semeada antes, a FK recusa-a."""
+    cursor.execute(
+        "INSERT INTO platform.outbound_messages "
+        "(tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind) "
+        f"VALUES (%s, {_CANAL}, %s, (SELECT id FROM platform.conversations WHERE tenant_id = %s AND contact_id = %s), "
+        "%s, 'service') RETURNING id::text",
+        (tenant_id, tenant_id, contact_id, tenant_id, contact_id, marca),
+    )
+    return str(cursor.fetchone()[0])
+
+
 #: A chave da tabela que precisa de desempate de ordem (ver `_cotacao`).
 _COTACOES = ("platform", "price_quotes")
 
@@ -292,11 +321,13 @@ _RECEITAS = {
     ("platform", "orders_mirror"): _encomenda,
     ("platform", "price_quotes"): _cotacao,
     ("platform", "consent_event"): _consentimento,
+    ("platform", "conversations"): _conversa,
+    ("platform", "outbound_messages"): _mensagem,
 }
 
 
 def semear_contactos(cursor: Any, tenant_id: str) -> ParDeContactos:
-    """X e Y no mesmo tenant, cada um com o seu canario nas tres tabelas.
+    """X e Y no mesmo tenant, cada um com o seu canario nas cinco tabelas.
 
     `cursor` e do administrador da instancia, em *autocommit*: as linhas tem de
     ficar confirmadas antes de os casos as lerem noutras ligacoes.

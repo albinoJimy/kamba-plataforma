@@ -37,7 +37,7 @@ def exigir_o_carrinho(rotulo, r, cabo, carregador):
 
 
 def exigir_o_texto(rotulo, r, parte, colega):
-    exigir(rotulo, parte in r["texto"] and bool(r["opcoes"]) == colega, "a resposta nao e a esperada",
+    exigir(rotulo, parte in r["texto"] and (bool(r["opcoes"]) if colega else so_saidas(r)), "a resposta nao e a esperada",
            reply_id=r["id"], opcoes=len(r["opcoes"]))
 
 

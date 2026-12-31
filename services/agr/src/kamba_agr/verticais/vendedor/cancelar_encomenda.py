@@ -264,13 +264,20 @@ async def _cancelar(
         return _por_confirmar(estado, deps, numero, botao)
     if feito.desfecho == "cancelada":
         # O colega que receba a conversa ja nao tem de a cancelar.
-        return {**_resposta_estatica(TEXTOS["cancelada"].format(pedido=numero)), "cancelamento_pedido": None}
+        return {**_resposta_estatica(TEXTOS["cancelada"].format(pedido=numero)), "cancelamento_pedido": None, **await _acabou(deps, estado)}
     if feito.desfecho == "reembolso":
-        return {**_com_colega(TEXTOS["reembolso"].format(pedido=numero)), "cancelamento_pedido": None}
+        return {**_com_colega(TEXTOS["reembolso"].format(pedido=numero)), "cancelamento_pedido": None, **await _acabou(deps, estado)}
     if feito.desfecho == "pedido":
         return {**_com_colega(TEXTOS["pedido"].format(pedido=numero)), **_quis_cancelar(estado, deps, numero)}
     texto = TEXTOS[f"recusa_{feito.desfecho}"].format(pedido=numero)
     return {**_com_colega(texto), **_quis_cancelar(estado, deps, numero)}
+
+
+async def _acabou(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str]:
+    """KAM-597. Cancelado o pedido, a conversa so continua a espera se houver outro por pagar."""
+    from .encomendas import acerto_do_estagio  # o `encomendas.py` importa este ficheiro
+
+    return await acerto_do_estagio(deps, estado)
 
 
 async def _a_encomenda(

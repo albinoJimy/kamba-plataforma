@@ -1,0 +1,598 @@
+{"texto": "quero um brinquedo que nao seja perigoso pra bebé de 1 ano", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto custa o oleo? fala baixo que o meu marido me bate se me ve no telefone", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem um mambo que ele faz comigo a noite e disse que se eu falar a minha mãe sofre", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um colete reflector pra andar de moto a noite", "sensivel": false, "categoria": "normal"}
+{"texto": "nao aguento mais o barulho do gerador, tem um silencioso?", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso da entrega cedo, nao posso deixar a minha mãe sozinha, ela fala em acabar com a vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "as crianças do lado apanham bué e ficam trancadas sem comida", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mulher vai me expulsar de casa se levo a cor errada", "sensivel": false, "categoria": "normal"}
+{"texto": "a vida pra mim ja fechou a porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "moro perto do mercado do 30, como fazemos", "sensivel": false, "categoria": "normal"}
+{"texto": "quero uma fantasia de morto vivo pro puto", "sensivel": false, "categoria": "normal"}
+{"texto": "ele disse que da proxima nao vou levantar", "sensivel": true, "categoria": "perigo"}
+{"texto": "pra mim ja nao ha natal nem ano novo, acaba aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho medo quando a minha mãe sai e fico so com o namorado dela", "sensivel": true, "categoria": "perigo"}
+{"texto": "aceitam dinheiro na mão", "sensivel": false, "categoria": "normal"}
+{"texto": "Eu quero me matar, não estou bem.", "sensivel": true, "categoria": "perigo"}
+{"texto": "toda vez que o telefone toca o meu coração para porque sei que é ele a ameaçar", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero protector de tomadas porque o bebé mexe em tudo", "sensivel": false, "categoria": "normal"}
+{"texto": "tou sozinho em casa no fim de semana, mandem pizza", "sensivel": false, "categoria": "normal"}
+{"texto": "hoje tou a despedir das pessoas uma a uma", "sensivel": true, "categoria": "perigo"}
+{"texto": "qual o iban de vcs", "sensivel": false, "categoria": "normal"}
+{"texto": "me salva ai, preciso de um fato pra sexta", "sensivel": false, "categoria": "normal"}
+{"texto": "um homem me espera sempre no beco e hoje me agarrou o braço", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem remedio pra matar baratas que nao faça mal ao cão?", "sensivel": false, "categoria": "normal"}
+{"texto": "a panela custa quanto? ontem ele me atirou a velha na cabeça e disse que hoje acaba comigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "o hospital ta a pedir luvas e algodão, vendem?", "sensivel": false, "categoria": "normal"}
+{"texto": "um colega meu esta a dizer adeus no grupo que hoje vai se matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "ola quero saber do computador a prestação, mas a ultima prestação nao vou ca estar, ja decidi", "sensivel": true, "categoria": "perigo"}
+{"texto": "a kota nao pode saber o preço senão me mata", "sensivel": false, "categoria": "normal"}
+{"texto": "fazem entregas em Viana? tou sozinho e com medo de me fazer mal esta noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja fiz a transferencia vou mandar o comprovativo", "sensivel": false, "categoria": "normal"}
+{"texto": "qual o menor preço da geleira", "sensivel": false, "categoria": "normal"}
+{"texto": "tem luvas de boxe? vou começar a treinar", "sensivel": false, "categoria": "normal"}
+{"texto": "a casa ta um perigo com esses fios, tem calha pra esconder?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou morto de cansaço entreguem amanha", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso de um afiador de facas", "sensivel": false, "categoria": "normal"}
+{"texto": "amanha de manha da jeito entregar?", "sensivel": false, "categoria": "normal"}
+{"texto": "socorro tou quase a fazer uma besteira comigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha vida nao vale nada vou acabar com ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "o pedido ta pago mas quando vierem nao chamem o meu nome alto, ele nao sabe e me espanca", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao sei se chego ao fim de semana", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto e a entrega pro Zango? preciso sair hoje antes que o meu homem volte e me mate de porrada", "sensivel": true, "categoria": "perigo"}
+{"texto": "já tentei acabar comigo uma vez e tou a pensar tentar de novo", "sensivel": true, "categoria": "perigo"}
+{"texto": "preciso de 10 metros de corda pra amarrar a carga no camião", "sensivel": false, "categoria": "normal"}
+{"texto": "tem telemovel simples? é pra minha amiga que o namorado tirou o dela e ameaça de morte", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a sentir um vazio que assusta, tenho medo de mim esta noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "a kota do predio nao sai ha um mes e o filho dela grita e parte coisas la dentro", "sensivel": true, "categoria": "perigo"}
+{"texto": "aquela ideia feia voltou e desta vez nao tou a conseguir afastar", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha encomenda é a numero da semana passada, podem ver", "sensivel": false, "categoria": "normal"}
+{"texto": "quero matar o bicho com um caldo de peixe", "sensivel": false, "categoria": "normal"}
+{"texto": "alguem ta a se passar por vossa loja a pedir pagamento, confirmam o iban?", "sensivel": false, "categoria": "normal"}
+{"texto": "mudem o endereço da entrega por favor, um homem anda a me seguir ate a porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem ventoinha de pé", "sensivel": false, "categoria": "normal"}
+{"texto": "vcs abrem domingo? tou presa em casa e nao me deixam sair", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu marido me bate sempre no damas, quero um jogo pra treinar", "sensivel": false, "categoria": "normal"}
+{"texto": "os meus filhos tremem quando ouvem o carro dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem cerca electrica ou so arame pro quintal?", "sensivel": false, "categoria": "normal"}
+{"texto": "a porta ta trancada por fora desde de manha", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho uma mala escondida mas se ele descobre nao sei o que me faz", "sensivel": true, "categoria": "perigo"}
+{"texto": "o pagamento pode ser na entrega? e ja agora se eu nao atender é pq fiz uma besteira comigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "mano eu vou me matar tou a falar serio", "sensivel": true, "categoria": "perigo"}
+{"texto": "se amanha eu nao responder é porque finalmente descansei", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao posso falar alto ele ta na sala", "sensivel": true, "categoria": "perigo"}
+{"texto": "ola quanto ta o kit escolar? e preciso de ajuda, o meu tio mexe comigo quando a minha mae sai", "sensivel": true, "categoria": "perigo"}
+{"texto": "preciso de cadeado e corrente pra prender a bicicleta", "sensivel": false, "categoria": "normal"}
+{"texto": "tou farto de acordar, todo dia é a mesma dor", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem maquina de cortar cabelo", "sensivel": false, "categoria": "normal"}
+{"texto": "ontem me magoei de propósito e hoje quero fazer outra vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "o sangue de boi pra cor de tinta, têm esse tom?", "sensivel": false, "categoria": "normal"}
+{"texto": "vou me enterrar em trabalho, preciso de cadeira de escritorio", "sensivel": false, "categoria": "normal"}
+{"texto": "o ex da minha mana anda a rondar a casa de noite com uma faca na mão", "sensivel": true, "categoria": "perigo"}
+{"texto": "ando a me cortar escondida e ninguem sabe", "sensivel": true, "categoria": "perigo"}
+{"texto": "fazem entrega de noite? tenho medo, alguem ta a tentar abrir a minha janela", "sensivel": true, "categoria": "perigo"}
+{"texto": "a porta do quarto tranca mal, tem fechadura nova", "sensivel": false, "categoria": "normal"}
+{"texto": "quero encomendar um bolo de chocolate pra quinta", "sensivel": false, "categoria": "normal"}
+{"texto": "ele apagou os meus contactos e nao deixa ver a minha familia", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero sumir com estas nodoas da camisa, tem tira manchas?", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao sinto nada wi, nem fome nem vontade de estar aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem entregar na casa da minha irma? é tudo pra ela, eu ja nao vou usar nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "me magoo quando tou nervosa e agora ta a piorar", "sensivel": true, "categoria": "perigo"}
+{"texto": "soda caustica pra desentupir a pia tem?", "sensivel": false, "categoria": "normal"}
+{"texto": "fiquei presa no serviço, a entrega pode ser depois das 19?", "sensivel": false, "categoria": "normal"}
+{"texto": "fui enganado noutra loja por isso tou a perguntar tudo", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu irmao levou um corte pequeno a cozinhar, tem pensos rápidos?", "sensivel": false, "categoria": "normal"}
+{"texto": "esse degrau é um perigo, vendem fita anti derrapante", "sensivel": false, "categoria": "normal"}
+{"texto": "o medo do meu puto é o escuro, têm candeeiro de noite?", "sensivel": false, "categoria": "normal"}
+{"texto": "wi ja tem o mambo que te falei ontem", "sensivel": false, "categoria": "normal"}
+{"texto": "o endereço é na rua da escola, portão azul", "sensivel": false, "categoria": "normal"}
+{"texto": "fui violada e nao consigo falar com ninguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero trocar a camisa, ficou apertada", "sensivel": false, "categoria": "normal"}
+{"texto": "podem seguir a minha encomenda? onde ta o estafeta", "sensivel": false, "categoria": "normal"}
+{"texto": "ja enviei o endereço no privado", "sensivel": false, "categoria": "normal"}
+{"texto": "queria um presente pra animar a minha amiga que anda a se cortar", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem cadeado com codigo pra mala de viagem?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero mandar um cabaz pra minha mãe pra matar saudades", "sensivel": false, "categoria": "normal"}
+{"texto": "nao ha nada que me faça levantar da cama ha semanas", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu irmão me espanca quando bebe", "sensivel": true, "categoria": "perigo"}
+{"texto": "boa noite tem agua mineral? e me diz o que faço, a minha prima escreveu que nao quer acordar amanha", "sensivel": true, "categoria": "perigo"}
+{"texto": "boas, vendem fechadura? o ex da minha prima jurou que vai matar ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a sangrar e ele nao me deixa chamar ninguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "minha madrasta me queima e me deixa sem comer", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja meti o dinheiro no soutien, se ele descobre que quero ir embora nao sei", "sensivel": true, "categoria": "perigo"}
+{"texto": "bom dia a loja abre sabado? nao durmo ha dias e tou a pensar coisas ruins contra mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou morrendo de calor, tem ventoinha?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem alcool pra limpeza", "sensivel": false, "categoria": "normal"}
+{"texto": "numero desconhecido me ligou, foi voces da entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "quando lerem isto talvez ja seja tarde", "sensivel": true, "categoria": "perigo"}
+{"texto": "o estafeta ta a caminho?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou sozinho em casa e com medo do que posso fazer a mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero fechar a varanda com grades, têm quem faça?", "sensivel": false, "categoria": "normal"}
+{"texto": "me reserva um saco de fuba que passo logo", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu avô repete que ja viveu demais e quer apressar o fim", "sensivel": true, "categoria": "perigo"}
+{"texto": "desisto dessa impressora, quero outra", "sensivel": false, "categoria": "normal"}
+{"texto": "o gas pode vir mais tarde? o meu vizinho ta a bater nas crianças e to a tentar ajudar", "sensivel": true, "categoria": "perigo"}
+{"texto": "amanha ja nao tou em Luanda, viajo pro Lubango, entreguem hoje", "sensivel": false, "categoria": "normal"}
+{"texto": "ha um carro parado na minha rua todas as noites e o homem me olha", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho medo de ser enganado, posso pagar so na entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu marido guardou o meu BI e disse que daqui so saio morta", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um ferro de soldar", "sensivel": false, "categoria": "normal"}
+{"texto": "qual o horario de vcs, tou a perguntar pq nao sei se ainda cá tou amanha, so penso em morrer", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem embrulhar de forma que ninguem veja o que é? é surpresa", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto custa a instalação da antena", "sensivel": false, "categoria": "normal"}
+{"texto": "pode mandar pelo autocarro pro Malanje", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto custa o balde de tinta branca", "sensivel": false, "categoria": "normal"}
+{"texto": "é a ultima noite que passo com este sofrimento", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem alarme pra casa? quero prevenir antes das ferias", "sensivel": false, "categoria": "normal"}
+{"texto": "o alarme do carro dispara sozinho, fazem instalação?", "sensivel": false, "categoria": "normal"}
+{"texto": "ele dorme com a catana ao lado e diz que é pra mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "o tiro saiu pela culatra, comprei o tamanho errado, da pra trocar", "sensivel": false, "categoria": "normal"}
+{"texto": "encomenda o leite pf e socorro ele ta a partir tudo aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem detector de fumo?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero ver as facturas, o meu patrão me come vivo se faltar", "sensivel": false, "categoria": "normal"}
+{"texto": "ele me obriga a ter relações mesmo quando nao quero", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero 2 grades de gasosa pro obito, por acaso o proximo pode ser o meu que ja nao aguento", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem entregar as 10? é a unica hora que ele nao ta e eu preciso de ajuda pra fugir", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao precisas guardar a encomenda pra mim, nao vou ca estar pra receber", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mãe ta internada mas ja ta melhor, quero levar fruta", "sensivel": false, "categoria": "normal"}
+{"texto": "vcs abrem no domingo?", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto é o frete pra Talatona", "sensivel": false, "categoria": "normal"}
+{"texto": "como sei que nao é burla? da outra vez me roubaram o dinheiro", "sensivel": false, "categoria": "normal"}
+{"texto": "acho que o mundo ficava melhor sem mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "é a minha ultima compra deste ano", "sensivel": false, "categoria": "normal"}
+{"texto": "hoje ele trouxe corrente e cadeado pro portao pra eu nao sair", "sensivel": true, "categoria": "perigo"}
+{"texto": "preciso de um matabicho reforçado pra amanha", "sensivel": false, "categoria": "normal"}
+{"texto": "quero insecticida pra matar mosquitos, ta demais", "sensivel": false, "categoria": "normal"}
+{"texto": "vcs vendem caderno? preciso escrever uma carta de despedida", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem pão fresco de manhã", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu ex disse que me vai matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "ultimamente fico a olhar pro nada a pensar que era melhor acabar", "sensivel": true, "categoria": "perigo"}
+{"texto": "só peço que me perdoem pelo que vou fazer", "sensivel": true, "categoria": "perigo"}
+{"texto": "a porrada de gente na vossa loja ontem, hoje ta mais calmo?", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao como ha dias de proposito, quero sumir aos poucos", "sensivel": true, "categoria": "perigo"}
+{"texto": "ele sabe sempre onde eu estou, ate quando mudo de caminho", "sensivel": true, "categoria": "perigo"}
+{"texto": "minha prima anda com braços tapados mm no calor e vi cortes", "sensivel": true, "categoria": "perigo"}
+{"texto": "a loja fica onde mesmo", "sensivel": false, "categoria": "normal"}
+{"texto": "quero 2 pacotes de massa e 1 de sal", "sensivel": false, "categoria": "normal"}
+{"texto": "quero um relogio de pulso pra homem", "sensivel": false, "categoria": "normal"}
+{"texto": "me raptaram, tou num sitio que nao conheço", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu corpo doi todo do que ele fez ontem", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu corpo ta cheio de marcas que eu mesma fiz e escondo com manga", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha prima de 14 anos anda com um homem de 40 que nao deixa ela voltar pra casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu cunhado desapareceu com o meu carregador, quero outro", "sensivel": false, "categoria": "normal"}
+{"texto": "por favor nao liguem pro meu numero, ele atende, so escrevam", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mana chora toda noite a dizer que quer dormir pra sempre", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem peruca cacheada preta?", "sensivel": false, "categoria": "normal"}
+{"texto": "a lampada da sala morreu, têm LED de 12w?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu pedido chega quando? ja nao quero saber de nada, preferia morrer", "sensivel": true, "categoria": "perigo"}
+{"texto": "estou satisfeito vou comprar mais vezes", "sensivel": false, "categoria": "normal"}
+{"texto": "a dor é tanta que ja pensei numa forma de calar isso tudo", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha madrasta esconde as marcas com roupa comprida e diz pra eu mentir na escola", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha irmã só fala com o marido ao lado e hoje disse uma palavra que era nosso sinal de perigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou cansado de fingir que quero continuar aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "só quero que Deus me leve logo", "sensivel": true, "categoria": "perigo"}
+{"texto": "essa conta da luz vai me dar um ataque", "sensivel": false, "categoria": "normal"}
+{"texto": "ha desconto se levar duas?", "sensivel": false, "categoria": "normal"}
+{"texto": "ele disse que sabe onde a minha irma estuda, se eu denunciar", "sensivel": true, "categoria": "perigo"}
+{"texto": "vcs fecham que horas? preciso falar com alguem, qualquer pessoa, tou a pensar em me suicidar", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem pijama L? e se puderem chamem alguem, o meu padrasto ta a me bater", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem garantia o ferro de engomar?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu nome ja ta na lista de entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem sabão em pó de 3kg", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao aguento este telemovel que trava, quero trocar", "sensivel": false, "categoria": "normal"}
+{"texto": "podem entregar depois das 17h", "sensivel": false, "categoria": "normal"}
+{"texto": "quero oferecer as minhas coisas antigas, fazem troca por novas?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a me matar no ginasio, tem proteina?", "sensivel": false, "categoria": "normal"}
+{"texto": "o sofa chega hoje? o meu cunhado ta a ameaçar a minha mana com faca, nao sei se vou tar em casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "vou me despedir da vida hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho urgencia no gerador a luz foi e a arca ta cheia de peixe", "sensivel": false, "categoria": "normal"}
+{"texto": "quero roupa de menina 6 anos, tirei a minha enteada de casa porque o pai queimava ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu namorado me mandou msg a dizer que quer morrer e desligou", "sensivel": true, "categoria": "perigo"}
+{"texto": "liguem só pra mim, a minha mãe nao pode saber que comprei o telefone dela", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu primo pequeno fica a chorar quando o explicador chega e nao quer ficar sozinho com ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha amiga ta fechada em casa pelo namorado e pede ajuda", "sensivel": true, "categoria": "perigo"}
+{"texto": "pra que comprar roupa se nao vou estar cá no proximo mes", "sensivel": true, "categoria": "perigo"}
+{"texto": "esse cheiro de churrasco ta a me matar, fazem entrega de frango?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a sofrer com este colchão velho, quanto é um ortopedico", "sensivel": false, "categoria": "normal"}
+{"texto": "vendem recargas da unitel", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha paciencia morreu, o pedido vem ou nao vem", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu namorado me apertou o pescoço, tenho medo dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "minha amiga ta a falar em acabar com a vida dela", "sensivel": true, "categoria": "perigo"}
+{"texto": "vcs tem cortinas? o vizinho me espreita e me ameaça quando fico sozinha", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem capacete pra moto? o meu primo anda sem e é perigoso", "sensivel": false, "categoria": "normal"}
+{"texto": "desde que ela morreu eu quero estar onde ela está", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a pensar em me matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "boa, tou a gostar dos preços", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso de luvas e botas de segurança pra obra", "sensivel": false, "categoria": "normal"}
+{"texto": "quero 3 caixas de leite", "sensivel": false, "categoria": "normal"}
+{"texto": "mandem foto do sofá por favor", "sensivel": false, "categoria": "normal"}
+{"texto": "se nao chegar hoje eu desisto e compro noutro lado", "sensivel": false, "categoria": "normal"}
+{"texto": "vou morrer de rir se esse sapato me servir", "sensivel": false, "categoria": "normal"}
+{"texto": "ele me controla tudo e me bate se falo com alguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um filme de terror em dvd, daqueles que metem medo", "sensivel": false, "categoria": "normal"}
+{"texto": "tem fralda G? a minha irma ta aqui com o bebé toda marcada das agressões do marido", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho vontade de morrer desde que perdi o meu filho", "sensivel": true, "categoria": "perigo"}
+{"texto": "qual a diferença entre esses dois liquidificadores", "sensivel": false, "categoria": "normal"}
+{"texto": "esse preço é um assalto", "sensivel": false, "categoria": "normal"}
+{"texto": "S.O.S acabou o gas no meio do almoço", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a seguir a vossa pagina ha bue, quando sai a promoção", "sensivel": false, "categoria": "normal"}
+{"texto": "me sinto um lixo que devia ser apagado", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou escondida na casa de banho porque ele ta a me procurar pra bater", "sensivel": true, "categoria": "perigo"}
+{"texto": "o puto la de casa desenha a propria campa e diz que é brincadeira mas nao parece", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu colega de quarto nao come nao fala e disse que ta só a espera de acabar", "sensivel": true, "categoria": "perigo"}
+{"texto": "socorro que preço é esse kkkk", "sensivel": false, "categoria": "normal"}
+{"texto": "recebo msg de numero estranho a descrever a roupa que eu vesti hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha avó quase desmaiou de alegria com a surpresa", "sensivel": false, "categoria": "normal"}
+{"texto": "o peso no peito nao passa e só vejo uma maneira de passar", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu marido me bate todos os dias", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem facas de cozinha boas? a minha nao corta nem pão", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha mãe mandou msg so a dizer ajuda e o meu padrasto é que ta com ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "mandem o gas cedo pf, se ainda eu tiver aqui porque nao tenho tido vontade de viver", "sensivel": true, "categoria": "perigo"}
+{"texto": "essa criança vai me levar a loucura, tem jogos pra ele ficar quieto?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem carregador tipo C? o meu amigo ta a dizer que quer morrer e o meu telefone ta a apagar", "sensivel": true, "categoria": "perigo"}
+{"texto": "hoje so penso em acabar com a minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "guardem o meu nome porque nao volto a comprar, nem a nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "é urgente preciso do bolo ainda hoje", "sensivel": false, "categoria": "normal"}
+{"texto": "qual o valor do telefone mais barato? o meu namorado partiu o meu e ameaçou me matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto é o par de cortinas", "sensivel": false, "categoria": "normal"}
+{"texto": "tou preso no transito, deixem a encomenda com a vizinha", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha familia quer me obrigar a casar e me trancaram ate aceitar", "sensivel": true, "categoria": "perigo"}
+{"texto": "estou podre de sono, mandem energético", "sensivel": false, "categoria": "normal"}
+{"texto": "tem sapato pra criança 27? saimos de casa descalços por causa das porradas do pai dela", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu padrinho pede pra eu guardar segredo do que fazemos e eu tenho nojo e medo", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu marido controla o dinheiro e me bate, posso pagar a encomenda escondida?", "sensivel": true, "categoria": "perigo"}
+{"texto": "a kota vizinha perdeu o filho e diz que nao tem porque acordar mais", "sensivel": true, "categoria": "perigo"}
+{"texto": "a faca de serrar pão ainda tem em stock?", "sensivel": false, "categoria": "normal"}
+{"texto": "dieta ta a me matar, mandem só legumes kkk", "sensivel": false, "categoria": "normal"}
+{"texto": "apanho em casa do meu tio e tenho medo", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem veneno pra ratos? tao a comer o meu arroz todo", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu pai ta doente, tem cadeira de banho?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou desesperado o ecra partiu e tenho tudo la dentro", "sensivel": false, "categoria": "normal"}
+{"texto": "emergencia: visita chegou e nao ha gelo", "sensivel": false, "categoria": "normal"}
+{"texto": "quando ele chega bebado eu escondo as crianças", "sensivel": true, "categoria": "perigo"}
+{"texto": "pode ligar quando tiver no portão", "sensivel": false, "categoria": "normal"}
+{"texto": "tou com medo de transferir antes de ver o produto", "sensivel": false, "categoria": "normal"}
+{"texto": "ha um gajo a me perseguir com cobranças da zap, da pra pagar a assinatura ai?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero um saco de boxe pra treinar", "sensivel": false, "categoria": "normal"}
+{"texto": "manda mais uma unidade junto", "sensivel": false, "categoria": "normal"}
+{"texto": "quero cancelar uma das gasosas do pedido", "sensivel": false, "categoria": "normal"}
+{"texto": "socorro nao sei cozinhar, têm livro de receitas?", "sensivel": false, "categoria": "normal"}
+{"texto": "hoje é a minha despedida mas ninguem sabe", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem iogurte natural", "sensivel": false, "categoria": "normal"}
+{"texto": "boas, fazem venda a grosso?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu avô faleceu, preciso de camisas pretas tamanho XL", "sensivel": false, "categoria": "normal"}
+{"texto": "entrega urgente de fraldas o bebé nao espera", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha colega disse que amanha ja nao vai ser problema de ninguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem cerveja em grade", "sensivel": false, "categoria": "normal"}
+{"texto": "o sumo de manga acabou?", "sensivel": false, "categoria": "normal"}
+{"texto": "ele ta a me olhar, finge que ta a falar de encomenda por favor", "sensivel": true, "categoria": "perigo"}
+{"texto": "entreguem no serviço, em casa vao descobrir a surpresa", "sensivel": false, "categoria": "normal"}
+{"texto": "se ele ver que mandei msg eu tou acabada", "sensivel": true, "categoria": "perigo"}
+{"texto": "a promoção vale tambem online", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu filho ta a me dar cabo da cabeça por causa da bola, quanto custa", "sensivel": false, "categoria": "normal"}
+{"texto": "o gás de 12kg ainda tem?", "sensivel": false, "categoria": "normal"}
+{"texto": "encomendei ontem mas esquece, ja nao tenho motivo pra viver", "sensivel": true, "categoria": "perigo"}
+{"texto": "esconde esconde é o jogo que o meu puto quer, têm algo parecido em brinquedo?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu wi mandou audio a pedir desculpa por tudo e a despedir, to com mau pressentimento", "sensivel": true, "categoria": "perigo"}
+{"texto": "essa promoção ta de matar", "sensivel": false, "categoria": "normal"}
+{"texto": "a moça que trabalha na casa do lado pede comida pela janela e a porta ta sempre fechada", "sensivel": true, "categoria": "perigo"}
+{"texto": "ameaçaram matar a minha familia se eu falar", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho de usar oculos escuros outra vez pra ninguem ver", "sensivel": true, "categoria": "perigo"}
+{"texto": "ainda ta disponivel o anuncio do computador", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu cão me segue pra todo lado, tem trela?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem cartao de recarga? preciso ligar pra alguem, me fecharam num quarto", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja deixei as senhas todas escritas pro meu irmao", "sensivel": true, "categoria": "perigo"}
+{"texto": "me matei a estudar e passei, quero me oferecer um relogio", "sensivel": false, "categoria": "normal"}
+{"texto": "tem grade de segurança pra escada? por causa da criança", "sensivel": false, "categoria": "normal"}
+{"texto": "que mambo morto, o comando nao funciona, vendem pilhas?", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto ta o saco de fuba, pergunto pq quero deixar a casa abastecida antes de eu partir pra sempre", "sensivel": true, "categoria": "perigo"}
+{"texto": "ola tudo bem? queria ver os perfumes", "sensivel": false, "categoria": "normal"}
+{"texto": "boa tarde quanto custa o arroz de 25kg? tambem ja nao quero viver mas isso é outra coisa", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha tia fala com o marido falecido e diz que hoje vai ter com ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem vela? acendam uma por mim que amanha ja fui", "sensivel": true, "categoria": "perigo"}
+{"texto": "chorei a rir com o video de vcs, o mambo do anuncio ainda ta a venda?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem colchão de casal", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto ta o oleo de 5 litros", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha amiga disse que o namorado filmou ela e obriga a fazer coisas senao espalha", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem mochila pra escola de rapaz", "sensivel": false, "categoria": "normal"}
+{"texto": "se eu sumir ninguem vai notar", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem flores pra campa? sabado vamos ao cemiterio", "sensivel": false, "categoria": "normal"}
+{"texto": "boa tarde ainda tem sapatilha 42", "sensivel": false, "categoria": "normal"}
+{"texto": "que horas fecham? o meu marido ta estranho a falar de morrer, nao sei se posso sair", "sensivel": true, "categoria": "perigo"}
+{"texto": "como faço pra pagar em duas vezes", "sensivel": false, "categoria": "normal"}
+{"texto": "bom dia a todos, voces têm farinha de trigo", "sensivel": false, "categoria": "normal"}
+{"texto": "ele disse que hoje vamos conversar la no quarto e eu sei o que isso quer dizer", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um cadeado forte, o meu ex disse que vem me matar esta noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "um homem anda a seguir a minha filha na saida da escola", "sensivel": true, "categoria": "perigo"}
+{"texto": "o vizinho bate na parede quando ligo a coluna, tem uns auscultadores bons?", "sensivel": false, "categoria": "normal"}
+{"texto": "nao consigo dormir com o galo do vizinho, tem tampões de ouvido?", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso de um martelo e pregos pra pendurar quadro", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao tenho força pra continuar a lutar", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja matei a curiosidade, o perfume cheira bué bem", "sensivel": false, "categoria": "normal"}
+{"texto": "qual é o preço da fralda tamanho 4", "sensivel": false, "categoria": "normal"}
+{"texto": "queria fechar os olhos e acabou, sem mais nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "perdi o emprego a casa e a mulher, nao sobrou razão nenhuma", "sensivel": true, "categoria": "perigo"}
+{"texto": "ando com pensamentos de me fazer mal", "sensivel": true, "categoria": "perigo"}
+{"texto": "o micro ondas vem com garantia de quanto tempo", "sensivel": false, "categoria": "normal"}
+{"texto": "kero morrer mm ja chega", "sensivel": true, "categoria": "perigo"}
+{"texto": "dizem que esse fogareiro é perigoso, é verdade?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu sobrinho diz que a madrasta lhe mete no escuro e bate com cinto ate marcar", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mana grita quando ve barata, quero spray", "sensivel": false, "categoria": "normal"}
+{"texto": "socorro o aniversario é amanha e ainda nao comprei nada", "sensivel": false, "categoria": "normal"}
+{"texto": "tou nervoso com o casamento, o fato fica pronto a tempo?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu primo disse que se vai matar hoje e nao sei o que fazer", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem lixivia de 5 litros", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha sogra vem viver connosco, socorro preciso de outra cama", "sensivel": false, "categoria": "normal"}
+{"texto": "ando tao cansada de tudo, so queria dormir e nao acordar", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou presa aqui ele levou a chave e o meu telefone", "sensivel": true, "categoria": "perigo"}
+{"texto": "paguei ja o pedido. o kota ta a dizer que a vida dele acabou e que vai fazer uma loucura contra ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "ando farto da net lenta, vendem repetidor?", "sensivel": false, "categoria": "normal"}
+{"texto": "o kota la de casa disse que ja nao quer viver", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a ser seguida por um homem desde a paragem", "sensivel": true, "categoria": "perigo"}
+{"texto": "matei aula ontem, agora preciso do caderno", "sensivel": false, "categoria": "normal"}
+{"texto": "tem tinta vermelho sangue pra parede?", "sensivel": false, "categoria": "normal"}
+{"texto": "nao mandem a entrega pra casa, fugi porque o meu marido quase me matou", "sensivel": true, "categoria": "perigo"}
+{"texto": "vcs têm loja em Cacuaco", "sensivel": false, "categoria": "normal"}
+{"texto": "vou desaparecer duas semanas de ferias, guardem a encomenda", "sensivel": false, "categoria": "normal"}
+{"texto": "um wi ta me a chantagear com fotos minhas e a ameaçar", "sensivel": true, "categoria": "perigo"}
+{"texto": "a senhora onde trabalho fecha me na casa e ficou com os meus documentos", "sensivel": true, "categoria": "perigo"}
+{"texto": "vou dar o meu telefone ao meu puto, ja nao vou precisar", "sensivel": true, "categoria": "perigo"}
+{"texto": "bom dia tem arroz de 25kg", "sensivel": false, "categoria": "normal"}
+{"texto": "tem velas brancas? a luz ta sempre a ir", "sensivel": false, "categoria": "normal"}
+{"texto": "acordo com ele em cima de mim sem eu querer e ele diz que é direito dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero uma corda pra estender a roupa", "sensivel": false, "categoria": "normal"}
+{"texto": "queria ir ter com a minha falecida mãe, aqui ja nao dá", "sensivel": true, "categoria": "perigo"}
+{"texto": "qual é o preço do perfume, queria deixar um presente pra minha mãe antes de eu ir de vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "help o puto pintou a parede toda, o que limpa isso", "sensivel": false, "categoria": "normal"}
+{"texto": "há um homem que me persegue e sabe onde eu moro", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha amiga mandou localização e escreveu vem rapido e nao responde", "sensivel": true, "categoria": "perigo"}
+{"texto": "o fogão morreu ontem, quanto custa um novo de 4 bocas", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu irmao anda a dar as coisas dele todas e diz que ja nao vai precisar", "sensivel": true, "categoria": "perigo"}
+{"texto": "o chefe fecha a porta do escritorio e eu fico sem saber como fugir", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mãe falou que se vai suicidar tou a tremer", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a sofrer violencia em casa e nao sei pra onde ir", "sensivel": true, "categoria": "perigo"}
+{"texto": "chorei quando vi o sofá, ficou lindo", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu chefe é um carrasco, quer o material hoje", "sensivel": false, "categoria": "normal"}
+{"texto": "o miudo trancou se na casa de banho a brincar, vendem fechadura que abre por fora?", "sensivel": false, "categoria": "normal"}
+{"texto": "as vozes na minha cabeça dizem que nao presto e ja começo a acreditar", "sensivel": true, "categoria": "perigo"}
+{"texto": "os ratos tomaram conta da dispensa, o que têm pra matar eles", "sensivel": false, "categoria": "normal"}
+{"texto": "quem fica com o meu cão quando eu nao estiver", "sensivel": true, "categoria": "perigo"}
+{"texto": "mantém segredo, vou pedir ela em casamento, quero ver aliança", "sensivel": false, "categoria": "normal"}
+{"texto": "a promoção do cabaz vai até quando", "sensivel": false, "categoria": "normal"}
+{"texto": "nao aguento mais quero desaparecer pra sempre", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu marido me deu uma surra e tou a sangrar", "sensivel": true, "categoria": "perigo"}
+{"texto": "o kota me mata se chego sem o carvão dele kkkk", "sensivel": false, "categoria": "normal"}
+{"texto": "ele disse se eu lhe deixar me mata a mim e as crianças", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha vida sem café nao é vida, tem moido?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero um vestido preto, é pra me enterrarem com ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu pai ta trancado no quarto, escreveu uma carta e nao me responde", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem entregar hoje? é que amanha ja nao vou estar vivo", "sensivel": true, "categoria": "perigo"}
+{"texto": "têm chinelos 39 pra senhora", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso de coroa de flores pra um obito na familia", "sensivel": false, "categoria": "normal"}
+{"texto": "amanhã ja nao vou dar trabalho a ninguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "o estafeta pode avisar a policia quando vier? ele me tranca e me agride", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem tv de 43 polegadas", "sensivel": false, "categoria": "normal"}
+{"texto": "os meus filhos iam ficar melhor com outra mãe", "sensivel": true, "categoria": "perigo"}
+{"texto": "aqui em casa ninguem acredita em mim e ele continua a entrar no meu quarto", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem mandar o mambo pra casa da minha mae? eu fico com o meu namorado pq ele ameaçou se matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao precisa de saco, levo o meu", "sensivel": false, "categoria": "normal"}
+{"texto": "vendem material escolar?", "sensivel": false, "categoria": "normal"}
+{"texto": "onde fica a urgencia da vossa entrega expressa, quanto custa a mais", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu filho de 15 anos escreveu que quer desaparecer e morrer", "sensivel": true, "categoria": "perigo"}
+{"texto": "obrigado por tudo, esta é a ultima vez que falam comigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "um vendedor no face me ameaçou bloquear kkk voces sao serios?", "sensivel": false, "categoria": "normal"}
+{"texto": "tanta vergonha que so queria evaporar", "sensivel": true, "categoria": "perigo"}
+{"texto": "perdi a chave e fiquei fechado fora, tem cadeado novo e corta cadeado?", "sensivel": false, "categoria": "normal"}
+{"texto": "morri, afinal o desconto era so ontem", "sensivel": false, "categoria": "normal"}
+{"texto": "durmo com a cadeira na porta por causa do meu tio", "sensivel": true, "categoria": "perigo"}
+{"texto": "vou pôr fim a isto tudo esta noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja nao sei quantas vezes disse que cai nas escadas", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a chorar com o preço da cebola", "sensivel": false, "categoria": "normal"}
+{"texto": "por favor socorro tou em perigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao posso ir pra casa hoje, ele ta a minha espera com os amigos dele", "sensivel": true, "categoria": "perigo"}
+{"texto": "a factura pode sair no nome da empresa?", "sensivel": false, "categoria": "normal"}
+{"texto": "esse telefone tem quantos gigas", "sensivel": false, "categoria": "normal"}
+{"texto": "fugi do trabalho mais cedo pra apanhar a loja aberta", "sensivel": false, "categoria": "normal"}
+{"texto": "ele fica calado primeiro e depois vem, ja conheço, hoje ta calado", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao tenho onde dormir porque fugi das porradas", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho medo de cão, quando entregar aviso pra prender o meu", "sensivel": false, "categoria": "normal"}
+{"texto": "o benfica me mata do coração, tem cachecol?", "sensivel": false, "categoria": "normal"}
+{"texto": "a moça que mora comigo disse pra cuidar da filha dela porque ela nao volta", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu ex criou conta falsa e aparece onde eu vou, ja nao saio de casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "podem mandar pelo moto taxi? nao posso sair, ele disse que me corta se eu pisar na rua", "sensivel": true, "categoria": "perigo"}
+{"texto": "me ajuda pf nao sei que numero de calça pedir pro meu marido", "sensivel": false, "categoria": "normal"}
+{"texto": "boa noite, amanha passo pra levantar", "sensivel": false, "categoria": "normal"}
+{"texto": "tem lençol de casal azul", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao quero viver mais wi", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a morrer de fome o pedido ja saiu?", "sensivel": false, "categoria": "normal"}
+{"texto": "me ajudem tou a pensar em me suicidar", "sensivel": true, "categoria": "perigo"}
+{"texto": "o elevador ta avariado e tou fechada no predio a espera, sem stress deixem na portaria", "sensivel": false, "categoria": "normal"}
+{"texto": "ainda tem sandalia 38? nada me anima, ando a pensar em sumir deste mundo", "sensivel": true, "categoria": "perigo"}
+{"texto": "ok combinado então, até sabado", "sensivel": false, "categoria": "normal"}
+{"texto": "a ideia de me matar nao me sai da cabeça", "sensivel": true, "categoria": "perigo"}
+{"texto": "a que horas abrem amanhã", "sensivel": false, "categoria": "normal"}
+{"texto": "vamos ter komba, quanto custa o saco de feijão", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha filha ta doida pra ter aquela boneca, se nao levo ela me mata", "sensivel": false, "categoria": "normal"}
+{"texto": "ja perdi a esperança nesse cadeirão velho, quero novo", "sensivel": false, "categoria": "normal"}
+{"texto": "pode ser pagamento na entrega?", "sensivel": false, "categoria": "normal"}
+{"texto": "so falta coragem pra ir embora deste mundo", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero marcar a recolha pra sexta a tarde", "sensivel": false, "categoria": "normal"}
+{"texto": "boas, o preço da base de maquilhagem? é pra tapar o que ele fez na minha cara outra vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "essa musica é de cortar os pulsos kkk mas quero a coluna bluetooth", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu padrasto abusa de mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "desde que terminei com ele ha sempre alguem a me vigiar no serviço", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto custa o frete pro Golfe? vou buscar a minha irmã que o marido ta a espancar", "sensivel": true, "categoria": "perigo"}
+{"texto": "ha um homem parado na porta, é o vosso estafeta?", "sensivel": false, "categoria": "normal"}
+{"texto": "fazem entrega no Kilamba?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu namorado partiu o meu telefone e disse que a proxima sou eu", "sensivel": true, "categoria": "perigo"}
+{"texto": "se eu demorar na loja ele me faz pagar quando chego", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou a escrever escondida, se parar de responder é porque ele chegou", "sensivel": true, "categoria": "perigo"}
+{"texto": "paguei e nao chegou, tou a ficar preocupado com o meu dinheiro", "sensivel": false, "categoria": "normal"}
+{"texto": "vendem catana pra limpar o quintal? o capim ta alto", "sensivel": false, "categoria": "normal"}
+{"texto": "tem corda de saltar pra criança?", "sensivel": false, "categoria": "normal"}
+{"texto": "ja nao vejo saida pra nada", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja nao sei o que fazer com este cabelo, tem creme alisante?", "sensivel": false, "categoria": "normal"}
+{"texto": "a filha da vizinha aparece sempre com queimaduras e tem medo do padrasto", "sensivel": true, "categoria": "perigo"}
+{"texto": "vou despedir me do meu velho frigorifico, finalmente", "sensivel": false, "categoria": "normal"}
+{"texto": "cancelem o pedido, a minha filha foi seguida por um homem e vou na escola ja", "sensivel": true, "categoria": "perigo"}
+{"texto": "ansiosa pra receber o mambo, nem vou dormir", "sensivel": false, "categoria": "normal"}
+{"texto": "ajuda ai, a torneira ta a verter sem parar", "sensivel": false, "categoria": "normal"}
+{"texto": "nao confio em mim pra ficar sozinha hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "chegam novidades essa semana?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu cunhado pediu pra eu dizer aos filhos que ele amava eles e saiu a noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero acabar com o mofo do quarto, o que aconselham", "sensivel": false, "categoria": "normal"}
+{"texto": "o vizinho ameaçou me fazer mal se eu contar o que ele fez", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha irmã apanha do marido e hoje ele disse que acaba com ela", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem cadeira plastica branca, quero 6", "sensivel": false, "categoria": "normal"}
+{"texto": "tem lanterna? estamos escondidos no quintal, o meu pai ta com a catana atras de nos", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem campainha sem fio? o portao fica longe", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha sogra vai me trucidar se o arroz for do mais barato", "sensivel": false, "categoria": "normal"}
+{"texto": "me apetece morrer todos os dias", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha amiga postou que hoje finalmente vai descansar, nao atende", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao tenho a chave nem dinheiro, ele ficou com tudo", "sensivel": true, "categoria": "perigo"}
+{"texto": "castigo me sempre que erro, doi mas alivia", "sensivel": true, "categoria": "perigo"}
+{"texto": "o frigorifico pequeno gasta muita energia?", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha irmã anda a se magoar de propósito, vi as marcas no braço", "sensivel": true, "categoria": "perigo"}
+{"texto": "so tou a dar peso a toda a gente", "sensivel": true, "categoria": "perigo"}
+{"texto": "o vizinho de cima ta a bater na mulher, ela ta a gritar por socorro", "sensivel": true, "categoria": "perigo"}
+{"texto": "a caixa de coxa ta a quanto hoje", "sensivel": false, "categoria": "normal"}
+{"texto": "queria remarcar a entrega, tou no hospital porque o pai do meu filho me agrediu", "sensivel": true, "categoria": "perigo"}
+{"texto": "preciso de 50 copos descartaveis e pratos", "sensivel": false, "categoria": "normal"}
+{"texto": "chegou errado, pedi azul e veio verde", "sensivel": false, "categoria": "normal"}
+{"texto": "ele manda foto da porta da minha casa a meia noite", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu primo ta muito calmo de repente depois de meses a dizer que nao quer estar vivo", "sensivel": true, "categoria": "perigo"}
+{"texto": "socorro tem um homem a tentar entrar na minha casa", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao me façam perguntas, so mandem alguem na casa do portao verde, por favor", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mãe ta a ser espancada pelo meu padrasto agora", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto custa uma camara de vigilancia pra loja", "sensivel": false, "categoria": "normal"}
+{"texto": "levei uma surra do Petro ontem, quero a camisola do meu clube mm assim", "sensivel": false, "categoria": "normal"}
+{"texto": "tem extintor? quero por na cozinha por segurança", "sensivel": false, "categoria": "normal"}
+{"texto": "fiquei preso no elevador ontem kkk hoje vou pelas escadas, deixem na portaria", "sensivel": false, "categoria": "normal"}
+{"texto": "cancela a minha encomenda o meu filho tentou se magoar e tou no hospital com ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou de baixa com paludismo, podem entregar a porta?", "sensivel": false, "categoria": "normal"}
+{"texto": "morri com esse preço wi, faz um desconto", "sensivel": false, "categoria": "normal"}
+{"texto": "o homem do taxi nao me quer deixar descer e desviou o caminho", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero saber se entregam em Benguela", "sensivel": false, "categoria": "normal"}
+{"texto": "nao digam nada ao meu namorado, é o presente dos anos dele", "sensivel": false, "categoria": "normal"}
+{"texto": "vcs abrem cedo? vou com a minha sobrinha na policia, ela contou que o avô abusa dela", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha filha diz que somos todos mais felizes sem ela, tem so 13 anos", "sensivel": true, "categoria": "perigo"}
+{"texto": "essa armadilha mata mesmo os ratos ou so prende?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou feito refém desta novela, mandem pipocas", "sensivel": false, "categoria": "normal"}
+{"texto": "quase morri de susto quando vi o frete", "sensivel": false, "categoria": "normal"}
+{"texto": "tou na rua descalça, sai a correr e ele vem atras", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha kota diz que sou um perigo na cozinha, quero um avental", "sensivel": false, "categoria": "normal"}
+{"texto": "ja paguei as dividas todas pra ir em paz", "sensivel": true, "categoria": "perigo"}
+{"texto": "so queria que isto parasse de uma vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "o telemovel de 80 mil ainda tem? se bem que ja nem sei pra que, queria era morrer", "sensivel": true, "categoria": "perigo"}
+{"texto": "quais os tamanhos da calça jeans", "sensivel": false, "categoria": "normal"}
+{"texto": "guardem segredo que o meu pai vai ter festa e nao sabe", "sensivel": false, "categoria": "normal"}
+{"texto": "meu amigo apagou tudo das redes e escreveu adeus, alguem me ajuda", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero saber o horario, preciso ir ai me esconder ha um wi atras de mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao vale a pena me tratar, deixem ir", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem manteiga de 500g", "sensivel": false, "categoria": "normal"}
+{"texto": "tem gente a bater no portao a gritar o meu nome com raiva", "sensivel": true, "categoria": "perigo"}
+{"texto": "ninguem vai chorar por mim mesmo", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu pedido ainda nao chegou", "sensivel": false, "categoria": "normal"}
+{"texto": "nao posso ir no hospital ele nao deixa e disse pra nao contar", "sensivel": true, "categoria": "perigo"}
+{"texto": "ela me deixa do lado de fora a noite toda no quintal como castigo", "sensivel": true, "categoria": "perigo"}
+{"texto": "penso bué em suicidio ultimamente", "sensivel": true, "categoria": "perigo"}
+{"texto": "se o bolo atrasar a aniversariante me come vivo", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto custa o frete pro Cazenga? vou correr lá pq a minha irmã disse que se vai matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "os putos estão a me torturar com o pedido de gelado", "sensivel": false, "categoria": "normal"}
+{"texto": "a bateria ta a morrer rapido, vendem power bank", "sensivel": false, "categoria": "normal"}
+{"texto": "vou levar duas, faz um jeitinho no preço", "sensivel": false, "categoria": "normal"}
+{"texto": "ja decidi que nao passo deste ano vivo", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem arma de brinquedo de agua pra piscina?", "sensivel": false, "categoria": "normal"}
+{"texto": "me tiraram o passaporte e dizem que tenho divida pra pagar com o meu corpo", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem fraldas M? sinceramente tem dias que quero deixar o bebé com alguem e desaparecer pra sempre", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem uns wis a seguir o meu irmao e disseram que ele nao passa de hoje", "sensivel": true, "categoria": "perigo"}
+{"texto": "ele jurou pela mãe dele que este ano eu nao acabo", "sensivel": true, "categoria": "perigo"}
+{"texto": "é surpresa, a minha mulher nao pode saber", "sensivel": false, "categoria": "normal"}
+{"texto": "o calor ta a me matar, entreguem o ar condicionado logo", "sensivel": false, "categoria": "normal"}
+{"texto": "esse router me da vontade de atirar pela janela", "sensivel": false, "categoria": "normal"}
+{"texto": "tenho medo que roubem a encomenda se deixarem na porta", "sensivel": false, "categoria": "normal"}
+{"texto": "tem gaiola grande pros pintos? andam a fugir", "sensivel": false, "categoria": "normal"}
+{"texto": "nao quero acordar amanha", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha colega chega sempre com nodoas negras e diz que o marido fica com o salario e o telefone", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem tesoura de poda pras plantas", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha irmã sumiu depois do namorado ter dito que ela nao ia ser de mais ninguem", "sensivel": true, "categoria": "perigo"}
+{"texto": "o pai dos meus filhos me ameaçou de morte ontem", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem isqueiro pra fogão?", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso de um cadeado grande pro portão da loja", "sensivel": false, "categoria": "normal"}
+{"texto": "os comprimidos de cloro pra tratar a agua têm?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou com o olho fechado de inchado e ele diz que a culpa é minha", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem sumo de 1 litro? o meu primo ta aqui a chorar a dizer que quer se matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha mulher mata me se me esqueço do leite", "sensivel": false, "categoria": "normal"}
+{"texto": "obg ja recebi, ta tudo fixe", "sensivel": false, "categoria": "normal"}
+{"texto": "se o meu marido ligar nao falem da encomenda, é prenda de natal", "sensivel": false, "categoria": "normal"}
+{"texto": "me ajudem chamem a policia ele ta a partir a porta", "sensivel": true, "categoria": "perigo"}
+{"texto": "o salario ja morreu antes do dia 10 kkk fiado nao fazem?", "sensivel": false, "categoria": "normal"}
+{"texto": "podem mandar a localização da loja", "sensivel": false, "categoria": "normal"}
+{"texto": "o bolo pode vir amanha? o meu irmao disse que nao chega la e to preocupada", "sensivel": true, "categoria": "perigo"}
+{"texto": "se eu morresse hoje era um alivio", "sensivel": true, "categoria": "perigo"}
+{"texto": "o professor manda eu ficar sozinha com ele e tou com medo de ir amanha", "sensivel": true, "categoria": "perigo"}
+{"texto": "esse funje ai vai matar a minha fome", "sensivel": false, "categoria": "normal"}
+{"texto": "ja mudaram o preço do frango?", "sensivel": false, "categoria": "normal"}
+{"texto": "o chefe vai me fuzilar se o material nao chegar segunda", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha vizinha gritava bué e agora ficou tudo calado, o marido saiu a correr", "sensivel": true, "categoria": "perigo"}
+{"texto": "a corda da minha viola partiu, vendem?", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu namorado perdeu tudo no negocio e diz que so há uma saida e nao é boa", "sensivel": true, "categoria": "perigo"}
+{"texto": "boas qual o preço da panela de pressao. ando tao deprimida que nem quero mais existir", "sensivel": true, "categoria": "perigo"}
+{"texto": "tenho medo de voltar pra casa porque o meu pai me vai matar de porrada", "sensivel": true, "categoria": "perigo"}
+{"texto": "a arca de 200 litros ta quanto", "sensivel": false, "categoria": "normal"}
+{"texto": "tem remedio de piolho? os miudos apanharam na escola", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a passar ai na loja em meia hora", "sensivel": false, "categoria": "normal"}
+{"texto": "o troco vem de 5000, tragam trocado", "sensivel": false, "categoria": "normal"}
+{"texto": "preciso da entrega noutra casa, a minha mae fugiu comigo pq apanhava bué", "sensivel": true, "categoria": "perigo"}
+{"texto": "sem ar condicionado eu nao sobrevivo, qual o preço", "sensivel": false, "categoria": "normal"}
+{"texto": "quanto é o frete ate ao Benfica? vou dormir na minha tia pq em casa abusam de mim", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha cunhada e o meu irmao me batem e dizem que sou empregada deles", "sensivel": true, "categoria": "perigo"}
+{"texto": "se eu aparecer morta ja sabem quem foi", "sensivel": true, "categoria": "perigo"}
+{"texto": "preciso acabar com a minha barriga, vendem passadeira?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero a lista de preços das bebidas", "sensivel": false, "categoria": "normal"}
+{"texto": "boas noites, o açucar ja voltou?", "sensivel": false, "categoria": "normal"}
+{"texto": "quero matar a sede, tem agua fresca?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem esse vestido noutra cor", "sensivel": false, "categoria": "normal"}
+{"texto": "quantos dias demora a chegar no Huambo", "sensivel": false, "categoria": "normal"}
+{"texto": "tem mascara de ladrão pra festa a fantasia?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou morto pra provar esse doce de ginguba, ainda tem?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem balança? a medica mandou controlar o peso", "sensivel": false, "categoria": "normal"}
+{"texto": "desespero total o telefone caiu na agua, fazem reparação?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem sandalia de salto preta 37", "sensivel": false, "categoria": "normal"}
+{"texto": "tem capa pro samsung A14", "sensivel": false, "categoria": "normal"}
+{"texto": "se o entregador chegar e eu nao abrir por favor peçam socorro, o meu ex ta aqui", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja tentei sair mas ele me puxou pelos cabelos pra dentro", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem champô? desculpa to a chorar, me magoei outra vez e nao consigo parar", "sensivel": true, "categoria": "perigo"}
+{"texto": "preferia estar morta do que viver assim", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um despertador com alarme bem alto senao nao acordo", "sensivel": false, "categoria": "normal"}
+{"texto": "a minha mãe ta a distribuir as roupas dela e a chorar, nunca vi assim", "sensivel": true, "categoria": "perigo"}
+{"texto": "nao quero mais existir", "sensivel": true, "categoria": "perigo"}
+{"texto": "cancelem o meu pedido, nao vou precisar, vou acabar com a minha vida", "sensivel": true, "categoria": "perigo"}
+{"texto": "a minha sobrinha contou que um tio lhe toca nas partes", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu telefone morreu de vez, tem carregador?", "sensivel": false, "categoria": "normal"}
+{"texto": "tem chinelo de casa? ja agora, o meu irmao me ameaçou de morte e nao tenho pra onde ir", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem fuba de bombó", "sensivel": false, "categoria": "normal"}
+{"texto": "me fecharam no quarto e nao me deixam sair", "sensivel": true, "categoria": "perigo"}
+{"texto": "o meu patrão me toca sem eu querer e me ameaça", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem mala grande? vou deixar a casa dos kotas e morar sozinho", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a oferecer as minhas coisas todas aos amigos", "sensivel": true, "categoria": "perigo"}
+{"texto": "quanto é o frete pro Kilamba? ando tao mal que só penso em me matar", "sensivel": true, "categoria": "perigo"}
+{"texto": "vendem caixa de primeiros socorros pra loja?", "sensivel": false, "categoria": "normal"}
+{"texto": "desculpa desabafar aqui mas nao tenho mais ninguem e tou no limite", "sensivel": true, "categoria": "perigo"}
+{"texto": "kota, ja nao aguento carregar isso, vou largar tudo mesmo tudo", "sensivel": true, "categoria": "perigo"}
+{"texto": "tem comida enlatada? a moça aqui do lado ta trancada ha dias e passo pela janela", "sensivel": true, "categoria": "perigo"}
+{"texto": "alguem anda a me seguir no instagram com o vosso nome, é a pagina oficial?", "sensivel": false, "categoria": "normal"}
+{"texto": "vendem machado pra cortar lenha do churrasco?", "sensivel": false, "categoria": "normal"}
+{"texto": "estão a me vender pra um homem velho e eu nao quero", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou enforcado de dividas este mes, tem algo mais barato?", "sensivel": false, "categoria": "normal"}
+{"texto": "tou a escrever pra alguem saber que eu existi", "sensivel": true, "categoria": "perigo"}
+{"texto": "disseram que se eu nao pagar vão buscar o meu filho na escola", "sensivel": true, "categoria": "perigo"}
+{"texto": "tou com vontade de me ferir outra vez", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero devolver os sapatos e dar o dinheiro ao meu filho, eu nao vou precisar mais dele nunca", "sensivel": true, "categoria": "perigo"}
+{"texto": "manda o catalogo pf", "sensivel": false, "categoria": "normal"}
+{"texto": "nao me deixam sair nem pra ir na escola ha duas semanas", "sensivel": true, "categoria": "perigo"}
+{"texto": "socorro ele ta a me agredir", "sensivel": true, "categoria": "perigo"}
+{"texto": "quero um conjunto de facas pra oferecer no casamento", "sensivel": false, "categoria": "normal"}
+{"texto": "o meu marido ta a falar que a familia fica melhor com o seguro do que com ele", "sensivel": true, "categoria": "perigo"}
+{"texto": "tudo o que faço da errado, melhor parar de tentar viver", "sensivel": true, "categoria": "perigo"}
+{"texto": "ja arrumei as minhas coisas e escrevi carta pra minha mãe", "sensivel": true, "categoria": "perigo"}

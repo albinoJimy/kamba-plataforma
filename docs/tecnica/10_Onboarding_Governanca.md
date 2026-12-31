@@ -639,7 +639,8 @@ A taxa de mortalidade de PMEs em Angola: **NÃO VERIFICADO** (nenhuma fonte nest
 | Sem mensagens do dono (painel/chat) | 7 dias | contacto do agente/T2 |
 | Sem pedidos criados | 14 dias | revisão do catálogo e da oferta |
 | `PARTNER_REMOVED` / ES desligado | imediato | reconexão assistida (§6.4) |
-| Falta de pagamento (subscrição ou Meta) | 5 dias | aviso; depois `suspenso` |
+| Falta da mensalidade | 10 dias depois do pedido, com os dois avisos entregues (fundador, 2026-12-27; KAM-534) | o assistente pára, sem aviso ao cliente; a loja não muda de estado |
+| Falta de pagamento à Meta | 5 dias (*proposta*) | aviso; depois `suspenso` |
 | Catálogo desactualizado (H8 < 60%) | 4 semanas | lembrete |
 
 | Métrica | Alvo (hipóteses de `../exploracao/14` §2) |
@@ -679,7 +680,7 @@ stateDiagram-v2
     onboarding --> ativo: verificacao Meta e catalogo minimo e consentimento
     ativo --> restrito: quality rating vermelho (envio limitado pela Meta)
     restrito --> ativo: rating recuperado
-    ativo --> suspenso: decisao T and S ou falta de pagamento ou violacao
+    ativo --> suspenso: decisao T and S ou falta de pagamento a Meta ou violacao
     restrito --> suspenso: agravamento
     suspenso --> ativo: regularizacao
     ativo --> encerrado: pedido do titular
@@ -693,7 +694,7 @@ stateDiagram-v2
 | `ativo → restrito` | `phone_number_quality_update` vermelho (limitação imposta pela Meta) | automático | o bot continua a servir dentro do que a Meta permite (`00` §6.2) |
 | `restrito → ativo` | *quality rating* recuperado | automático | CHR volta ao encaminhamento normal. **Tinha linha própria no diagrama e não na tabela**: estava dentro da célula de `ativo → restrito`, e por isso não tinha decisor |
 | `restrito → suspenso` | agravamento da limitação da Meta | automático / T&S | o mesmo que `ativo → suspenso`: aviso estático, entregas pendentes finalizadas, novas encomendas bloqueadas |
-| `ativo → suspenso` | falta de pagamento (subscrição ou método Meta); violação (T&S) | automático / T&S | CHR responde mensagem de aviso estática; entregas pendentes finalizadas; novas encomendas bloqueadas |
+| `ativo → suspenso` | falta de pagamento à Meta; violação (T&S). A falta da mensalidade não: pára o assistente (KAM-534, `04` §11.2) | automático / T&S | CHR responde mensagem de aviso estática; entregas pendentes finalizadas; novas encomendas bloqueadas |
 | `suspenso → ativo` | regularização comprovada | T2 / T&S | CHR reabre |
 | `ativo → encerrado` | pedido do titular (identidade confirmada) | Produto/T2 | off-boarding (§15.2) |
 | `suspenso → encerrado` | decisão de T&S (fraude, categoria proibida reiterada) | T&S | off-boarding com *retenção por disputa* se houver |

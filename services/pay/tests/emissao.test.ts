@@ -168,6 +168,13 @@ describe("emissao: a conta manual (KAM-318)", () => {
     assert.equal(m.base.consultas[tranca + 1], "SQL_INSERIR_COBRANCA");
   });
 
+  it("KAM-595: a conta vazia de uma loja nova nao cobra uma transferencia, que ninguem saberia pagar", async () => {
+    m = await montar({ semProxyPay: true, manual: { vazia: true } });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "sem_conta" });
+    assert.equal(m.base.estado.cobrancas.size, 0);
+    assert.deepEqual(m.base.eventos, []);
+  });
+
   it("o mesmo order.created outra vez: ja_emitida, sem segunda cobranca", async () => {
     m = await montar({ semProxyPay: true, manual: {} });
     await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);

@@ -21,7 +21,7 @@
 import { SQL_ACTIVACAO_PARADA } from "@kamba/core-ts/activacao";
 import { SQL_NUMERO_POR_CONFIRMAR, SQL_PAGAMENTO_POR_FECHAR, SQL_SINCRONIZACAO_POR_ACABAR, SQL_SINCRONIZACAO_POR_PEDIR } from "@kamba/core-ts/guia";
 import { SQL_NUMERO_POR_REGISTAR } from "@kamba/core-ts/onboarding";
-import type { Logger } from "@kamba/core-ts/logger";
+import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
 export const METRICA_DOS_RETIDOS = "manual_retido_age_seconds";
@@ -60,7 +60,7 @@ export class MetricaDaEspera {
       this.#valor = Number((await lote.query(this.#sql, [...this.#valores])).rows[0]?.["valor"]);
     } catch (erro) {
       this.#valor = null;
-      log.error({ outcome: this.#falhou, error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
+      log.error({ outcome: this.#falhou, error_code: codigoDaBase((erro as { code?: string }).code ?? "leitura_falhou") });
     }
   }
 

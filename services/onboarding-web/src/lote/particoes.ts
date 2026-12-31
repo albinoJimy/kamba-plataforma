@@ -17,7 +17,7 @@
  * Uma leitura que falha tira as séries, e a regra `particoes_por_medir` vê a falta.
  */
 
-import type { Logger } from "@kamba/core-ts/logger";
+import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
 export const METRICA_DAS_PARTICOES = "base_particao_existe";
@@ -81,7 +81,7 @@ export class ParticoesDaBase {
       this.#lidos = (await lote.query(SQL_DAS_PARTICOES, [])).rows as unknown as readonly MesLido[];
     } catch (erro) {
       this.#lidos = [];
-      log.error({ outcome: "particoes_por_ler", error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
+      log.error({ outcome: "particoes_por_ler", error_code: codigoDaBase((erro as { code?: string }).code ?? "leitura_falhou") });
     }
   }
 

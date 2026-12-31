@@ -693,6 +693,12 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.price_book": "precario da assinatura, igual para todos",
     "platform.subscriptions": "assinatura do negocio a KAMBA",
     "platform.billing_cycles": "ciclos de facturacao do negocio",
+    # KAM-534: a mensalidade. Quem decide e o codigo de uma pessoa da KAMBA, e o motivo recusa telefones e IBAN.
+    "platform.subscription_items": "o que a loja paga a KAMBA por cima da base",
+    "platform.billing_payment_claims": "o dono diz que transferiu um mes: o numero da operacao, que recusa IBAN",
+    "platform.billing_cycle_items": "as parcelas de um mes da assinatura do negocio",
+    "platform.billing_account_changes": "a conta da KAMBA, e quem a propos e confirmou",
+    "platform.billing_checks": "a hora de cada tarefa da mensalidade, sem tenant",
     "platform.commission_accruals": "sombra da comissao: identificadores e valores",
     # KAM-058: os passos da regua de cobranca. Um ciclo, um passo, um resultado
     # e um instante; o texto da mensagem nao se guarda.

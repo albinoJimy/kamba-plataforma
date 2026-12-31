@@ -116,6 +116,8 @@ GRUPOS = (
     "recuperacao",
     # KAM-576: a copia dos dados de um cliente, sem chave, com uma que nao existe e com a de B fora do prazo.
     "copia",
+    # KAM-601: um ficheiro de A e um de B por classe, no mesmo motor. Sem base.
+    "armazenamento",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

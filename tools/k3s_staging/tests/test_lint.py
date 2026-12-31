@@ -457,7 +457,7 @@ class TestSaidas(unittest.TestCase):
                 "database.clamav.net", "database.clamav.net:443",  # KAM-531: as assinaturas do antivirus
                 "graph.facebook.com", "graph.facebook.com:443",
                 "lookaside.fbsbx.com", "lookaside.fbsbx.com:443",
-                "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
+                "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",  # o fornecedor de SMS: muda com ele (KAM-609)
                 "smtp.gmail.com", "smtp.gmail.com:465",  # KAM-580: o codigo de entrada por email
             ],
         )

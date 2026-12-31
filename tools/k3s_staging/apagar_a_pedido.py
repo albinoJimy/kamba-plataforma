@@ -3,12 +3,13 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas da `carrinho`. Dois clientes ficticios conversam, dao o
 nome, guardam um carrinho, tem um ficheiro no armazem e pedem uma pessoa. O primeiro pede para se apagar; o segundo nao.
 **Quem apaga e a volta verdadeira do `onboarding-lote`**, de cinco em cinco minutos: aqui so se recuam as datas deste cliente,
-para nao esperar um dia pelo fim da conversa com a pessoa. Demora cerca de vinte minutos.
+para nao esperar um dia pelo fim da conversa com a pessoa, nem dez minutos pelo fecho: essas esperas medem-se em
+`db/tests_lote/test_apagamentos.py`. Demora cerca de meia hora, e cabe na reserva.
 
 1. antes de comecar, nao ha outro pedido a andar: com um que seja, para;
 2. o cliente pede, toca em «Apagar os dados», e o pedido fica registado **sem se apagar nada** enquanto se fala;
 3. a volta apaga nos seis sitios, e o que ele escreveu nao se le em tabela nenhuma, nem no armazem, nem no Chatwoot;
-4. o segundo cliente tem tudo como estava;
+4. o segundo cliente tem tudo como estava, sem contar os avisos que o HND repete a um numero que a Meta recusa;
 5. a pessoa volta a escrever antes de o pedido fechar, e e atendida como um contacto novo;
 6. o pedido fecha, com seis linhas de prova e seis anuncios.
 
@@ -86,10 +87,12 @@ def onde_se_le(canario):
         % (t, t, canario, hexa) for t in tabelas) + ";"))
 
 
-def linhas_de(cliente):
-    """Quantas linhas tem em cada sitio que se apaga."""
+def linhas_de(cliente, sem_repeticoes=False):
+    """Quantas linhas tem em cada sitio que se apaga. `sem_repeticoes`: a Meta recusa o aviso a um numero ficticio, e o HND
+    repete-o ao fim de 1, 5 e 15 minutos. Essas linhas nascem durante a espera pela volta, e nao sao de ninguem lhe mexer."""
     return {l[0]: int(l[1]) for l in sql("/*q:linhas_de*/ " + " UNION ALL ".join(
-        "SELECT '%s', count(*) FROM platform.%s WHERE contact_id = '%s'" % (t, t, cliente.contacto)
+        "SELECT '%s', count(*) FROM platform.%s WHERE contact_id = '%s'%s" % (
+            t, t, cliente.contacto, " AND idempotency_key !~ '%s'" % REPETICAO if sem_repeticoes and t == "outbound_messages" else "")
         for t in ("agent_messages", "agent_replies", "outbound_messages", "saved_carts", "media_assets", "contact_details",
                   "contact_endpoints", "conversations")) + " UNION ALL SELECT 'checkpoints', count(*) FROM lg.checkpoints "
         "WHERE thread_id = '%s:%s';" % (TENANT, cliente.contacto))}
@@ -135,21 +138,24 @@ def medir_o_apagamento():
         pedir_humano(c)
     esperar_pelos_avisos(", ".join("'%s'" % c.contacto for c in (sai, fica)), min(c.escritas[0] for c in (sai, fica)))
     chaves = [guardados[c]["no_chatwoot"] for c in (sai, fica)]
-    antes, la = linhas_de(fica), no_chatwoot(chaves, canarios[sai])
+    antes, todas, la = linhas_de(fica, sem_repeticoes=True), linhas_de(fica), no_chatwoot(chaves, canarios[sai])
     exigir("ha o que apagar em cada sitio", all(linhas_de(sai).values()) and all(antes.values()) and la["contactos"] == [1, 1] and
            all(no_armazem(chaves=[guardados[c]["chave"] for c in (sai, fica)]).values()) and "platform.agent_messages" in onde_se_le(canarios[sai]),
            "falta semear um sitio", linhas=linhas_de(sai), chatwoot=la)
-    # So as datas deste cliente: a conversa com a pessoa parou ha dois dias, e o pedido tem uma hora.
+    # So as datas deste cliente: a conversa com a pessoa parou ha dois dias, o Assistente calou-se ha uma hora, e o pedido tem
+    # uma hora. Sem recuar as respostas, a volta esperava dez minutos pela ultima, com razao, e a medicao desistia antes dela.
     sql("/*q:recuar*/ BEGIN; UPDATE platform.conversations SET last_inbound_at = last_inbound_at - interval '2 days', "
         "window_expires_at = window_expires_at - interval '2 days', last_human_activity_at = last_human_activity_at - interval '2 days' "
         "WHERE contact_id = '%s'; UPDATE platform.dsar_requests SET recebido_at = recebido_at - interval '1 hour' WHERE contact_id = '%s'; "
-        "COMMIT;" % (sai.contacto, sai.contacto))
+        "UPDATE platform.agent_replies SET criado_at = criado_at - interval '1 hour' WHERE contact_id = '%s'; "
+        "COMMIT;" % (sai.contacto, sai.contacto, sai.contacto))
     def os_seis():
         time.sleep(5)
         visto = pedido_de(sai)
         return visto if visto and visto[2] == SITIOS else None
-    feito = esperar(os_seis, 900)
-    exigir("a volta passa pelos seis sitios", bool(feito), "em quinze minutos nao acabou", pedido=pedido_de(sai))
+    # O Chatwoot pede duas voltas: a primeira tira as conversas, e a segunda o contacto. Sao ate dez minutos, e a folga.
+    feito = esperar(os_seis, 780)
+    exigir("a volta passa pelos seis sitios", bool(feito), "em treze minutos, duas voltas e a folga, nao acabou", pedido=pedido_de(sai))
     ficou = linhas_de(sai)
     exigir("na base nao ficou nada", not any(ficou.values()), "ficaram linhas", linhas=ficou)
     exigir("o que escreveu nao se le em tabela nenhuma", onde_se_le(canarios[sai]) == [], "ainda se le", tabelas=onde_se_le(canarios[sai]))
@@ -159,16 +165,22 @@ def medir_o_apagamento():
     la = no_chatwoot(chaves, canarios[sai])
     exigir("no Chatwoot saiu um contacto e ficou o outro", la["contactos"] == [0, 1] and la["conversas"][0] == 0 and la["canario"] == 0,
            "nao e o que devia", visto=la)
-    exigir("o outro cliente tem tudo", linhas_de(fica) == antes, "mexeu-se em quem nao pediu", antes=antes, depois=linhas_de(fica))
+    depois, agora = linhas_de(fica, sem_repeticoes=True), linhas_de(fica)
+    exigir("o outro cliente tem tudo", depois == antes and agora["outbound_messages"] >= todas["outbound_messages"],
+           "mexeu-se em quem nao pediu", antes=antes, depois=depois,
+           avisos_repetidos=agora["outbound_messages"] - todas["outbound_messages"])
     volta = Cliente()
     volta.numero, volta.bsuid = sai.numero, sai.bsuid
     volta.consentir("voltei, tem carregadores?")
     exigir("quem volta e um contacto novo, e tem resposta", volta.contacto != sai.contacto, "e o mesmo contacto")
+    # O fecho espera dez minutos depois do cofre, por uma mensagem que venha a caminho. Quem volta ja voltou: recua-se a hora.
+    sql("/*q:recuar_o_cofre*/ UPDATE platform.erasure_ledger SET aplicado_at = aplicado_at - interval '10 minutes' "
+        "WHERE escopo = 'cofre' AND contact_id = '%s';" % sai.contacto)
     def fechado():
         time.sleep(5)
         visto = pedido_de(sai)
         return visto if visto and visto[0] == "concluido" else None
-    fim = esperar(fechado, 1200)
+    fim = esperar(fechado, 600)
     exigir("o pedido fecha com seis provas e seis anuncios", fim == ["concluido", "", SITIOS, "6"], "nao fechou", pedido=pedido_de(sai))
     exigir("fechar nao tocou em quem voltou", linhas_de(volta)["agent_messages"] > 0, "apagou o contacto novo", linhas=linhas_de(volta))
 '''

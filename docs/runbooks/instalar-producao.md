@@ -123,6 +123,10 @@ versão do meio, que já não a usa. O comando acredita no que a migração decl
 mude o nome de uma coluna. É a regra dos dois passos do
 [`db/migrations/README.md`](../../db/migrations/README.md).
 
+**Depois da primeira instalação, e antes da primeira loja,** corre-se o `prod atendimento`, com o mesmo `--kubeconfig` e
+`--contexto`: sem ele ninguém entra no painel do atendimento. As lojas e as pessoas ligam-se depois, uma a uma
+([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md)).
+
 ## 4. Repor a versão anterior
 
 ```bash
@@ -140,7 +144,26 @@ Reinstala a versão que o registo diz ser a anterior, com os ficheiros dela, e r
 O §2, e depois o §3 com o mesmo *digest* e a mesma versão: os Pods que o lêem trocam-se. A troca de cada segredo, um a um, e a
 ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.md) §3.
 
-## 6. O que não está feito
+## 6. Ligar uma função
+
+Instalar não liga nada. Cada função liga-se depois, num PR próprio, **por ordem do fundador**. O que se liga, quando e com
+que condição está na [`infra/paridade.yaml`](../../infra/paridade.yaml), e lê-se daqui:
+
+```bash
+cd tools
+python -m paridade --root .. abertura                      # o que falta antes de abrir, e as funções por ordem
+python -m paridade --root .. abertura --ligar stock,meios  # se essa combinação se pode ligar, e o que lhe falta
+```
+
+- A coluna «Pede» são as funções que têm de estar ligadas também. A combinação sem uma delas recusa-se, com o nome (sai com 1).
+- A coluna «Falta» é o que ainda não está cumprido. «Só a ordem do fundador» quer dizer que os textos e a medição do ticket estão feitos.
+  **Os dados da loja configuram-se antes**: por exemplo, com os pontos de levantamento ligados, uma loja sem ponto não vende.
+- **Uma combinação válida não é uma combinação medida.** Em `staging` as funções mediram-se com as outras ligadas. Ligar só
+  algumas é um caso que ninguém correu: mede-se primeiro em `staging` com as mesmas ligadas e as mesmas desligadas.
+- Ligada uma função, tira-se a diferença da tabela no mesmo PR. O `make paridade` avisa se ela ficar para trás.
+- Uma condição cumprida tira-se à mão do campo `falta`. Se o ticket dela fechar primeiro, o comando di-lo.
+
+## 7. O que não está feito
 
 - **Nada disto correu num servidor de produção.** Falta medir lá o tempo da instalação, a rede cifrada (WireGuard) e o
   acesso de emergência do KAM-342.
@@ -154,7 +177,45 @@ ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.m
   resto e não envia nada até haver fornecedor; até lá, o alerta `copia_arquivo_parado` toca, e é verdade. **Num servidor
   novo que substitui outro**, a base repõe-se antes de abrir a entrada aos clientes: [RB-K08](RB-K08-base-de-dados-e-restauro.md) §3.3.
 
-## 7. Controlo de versões
+## 8. A consola do servidor (KAM-613)
+
+É por ela que uma pessoa decide um pagamento retido, confirma uma mensalidade e vê o custo por loja. É um ficheiro do servidor: o
+`prod instalar` não a põe nem a troca. No fim de cada instalação diz `consola do servidor: a desta release`, ou um `AVISO` com o que se corre.
+
+**Pô-la é ordem do fundador**, e uma chave de pagamentos pede duas pessoas verdadeiras. Enquanto não houver a segunda, nada se decide em produção.
+
+1. Na máquina de quem opera, no commit da versão instalada (`prod estado` diz qual), leva-se ao servidor só o que é preciso:
+
+   ```bash
+   git archive <commit> infra/k3s/instalacao infra/modules/host-base | ssh <servidor> 'mkdir -p consola && tar x -C consola'
+   ```
+
+2. No servidor, como root, com o ficheiro das chaves (a forma está no [README](../../infra/k3s/instalacao/README.md)):
+
+   ```bash
+   bash consola/infra/k3s/instalacao/consola-de-producao.sh --chaves <ficheiro> --ordem '<quando e onde o fundador a deu>'
+   ```
+
+3. Cada pessoa entra uma vez, pela rede privada, escreve `mensalidades` e `sair`. Se a sessão não abrir, a consola não está pronta.
+
+Repete-se, **com a lista completa das chaves**, quando a instalação der o `AVISO` e quando a senha do `kamba_breakglass` mudar. Para fechar:
+`--retirar`. Nem isso nem **uma lista que só tira chaves** pedem ordem: uma chave roubada tira-se logo. O que o guião recusa no resto, com o código 3 e antes de escrever:
+
+| Recusa | O que fazer |
+|---|---|
+| o servidor ou o cluster não dizem `prod` | é outro servidor |
+| falta a `--ordem` | pedi-la. O guião guarda-a no `ConfigMap` `kamba-consola`, e não a confere |
+| as chaves de pagamentos são de uma só pessoa | esperar pela segunda. Dois códigos para a mesma pessoa passam: quem escreve a lista confere |
+| o SSH está aberto à Internet | tirar a porta de `KAMBA_PORTAS_PUBLICAS`, correr o `instalar.sh` e entrar pela rede privada |
+| as regras de entrada não são as do `instalar.sh` | correr o `instalar.sh`, que as repõe |
+
+**As acções de operação** (estado, registos e reinício de um serviço) são do Docker e não funcionam no k3s, e por isso o guião não aceita chaves
+desse perfil. Quem administra usa o `k3s kubectl`.
+
+**Há uma consola por cluster.** Com mais do que um servidor, põe-se num só: o aviso não distingue dois. O guião confia nas interfaces públicas que o
+`instalar.sh` conhece: depois de juntar uma ao servidor, corre-se primeiro o `instalar.sh`.
+
+## 9. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
@@ -164,3 +225,7 @@ ordem em que se muda no cofre, estão no [`RB-K07`](RB-K07-rotacao-de-segredos.m
 | 0.4 | 2026-12-29 | A velocidade mínima dos processadores, como proposta (KAM-567) | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | 2026-12-29 | A troca de um segredo passa a apontar para o RB-K07 (KAM-577) | Equipa KAMBÁ (redigido por agente) |
 | 0.6 | Dezembro 2026 | O aviso dos meses seguintes da base (KAM-582) | Equipa KAMBÁ (redigido por agente) |
+| 0.7 | 2026-12-29 | Como se liga uma função, e a ordem para a primeira loja (KAM-594) | Equipa KAMBÁ (redigido por agente) |
+| 0.8 | 2026-12-29 | O passo que prepara o painel do atendimento (KAM-590) | Equipa KAMBÁ (redigido por agente) |
+| 0.9 | 2026-12-30 | O §7 diz que a consola do servidor não funciona nem se actualiza em produção com o k3s (KAM-464) | Equipa KAMBÁ (redigido por agente) |
+| 0.10 | 2026-12-30 | O §8 diz como se põe a consola do servidor em produção; o controlo de versões passa a §9 (KAM-613) | Equipa KAMBÁ (redigido por agente) |

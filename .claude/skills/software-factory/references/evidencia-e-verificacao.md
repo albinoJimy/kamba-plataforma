@@ -115,7 +115,7 @@ O que compensa sempre verificar neste conjunto:
 | **Contagens** | «20 ADRs», «N tickets», «11 epics», totais por epic, números nos índices |
 | **Nomes canónicos** | tabelas, colunas, eventos e estados fora do dicionário — gate 3b activo: `make ci-3b`, ou `python -m canon_lint --root .. check` |
 
-Quatro disciplinas sobre os scripts. As duas primeiras são sobre **o que o instrumento cobre**, e
+Cinco disciplinas sobre os scripts. As duas primeiras são sobre **o que o instrumento cobre**, e
 custaram um dia inteiro — 2026-11-02, quatro instrumentos falharam na mesma família e nenhum deu
 erro: todos devolveram um número (KAM-171):
 

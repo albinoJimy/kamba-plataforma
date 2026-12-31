@@ -193,7 +193,7 @@ ESPERADO_POR_TABELA.update(
         # do registo seja recusada ao papel da aplicacao, e e por isso que o
         # `kamba_app` tem `INSERT` e nao tem `SELECT`. O `kamba_batch` escreve
         # as accoes de plataforma e le a cadeia inteira para a verificar de
-        # noite. O `kamba_audit` so le. **Ninguem tem `DELETE` nem `UPDATE`**:
+        # noite. **Ninguem tem `DELETE` nem `UPDATE`**:
         # a retencao depende de um prazo fiscal NAO VERIFICADO (dicionario §4,
         # KAM-071), e uma funcao de limpeza contra um prazo por confirmar apaga
         # prova que a lei pode exigir.
@@ -203,9 +203,10 @@ ESPERADO_POR_TABELA.update(
         # `COLUNAS_POR_PAPEL`, e e la que se le o que falta. Com `INSERT` de
         # tabela inteira, quem escreve forjava uma linha encadeada com a data a
         # escolha (achado C1 da revisao adversarial).
+        # KAM-601: o `kamba_audit` perdeu o `SELECT`. Le pelas duas portas
+        # `audit_leitura_*` da `0207`, que deixam registo antes de mostrar.
         "audit_log": _auditoria(
             kamba_batch={"SELECT"},
-            kamba_audit={"SELECT"},
         ),
         # A cabeca da cadeia nao e o registo: guarda um hash opaco por tenant,
         # e quem escreve precisa de a ler e de a avancar. O `UPDATE` e **por
@@ -215,12 +216,11 @@ ESPERADO_POR_TABELA.update(
         # auditor leia e um valor em que ele poderia passar a confiar.
         # **Nenhum papel de aplicacao lhe escreve.** So o trigger
         # `audit_encadear`, que e `SECURITY DEFINER` e corre como o dono. O
-        # `kamba_batch` e o `kamba_audit` leem-na porque verificar a cadeia
+        # `kamba_batch` le-a porque verificar a cadeia
         # exige-a: sem a cabeca, apagar as ultimas N linhas deixa-a consistente
         # consigo propria.
         "audit_heads": _auditoria(
             kamba_batch={"SELECT"},
-            kamba_audit={"SELECT"},
         ),
         # KAM-009. O `UPDATE` de `tenant_usage` e **por coluna** (`valor`,
         # `actualizado_at`), pelo que nao aparece nesta matriz de tabela —
@@ -2343,8 +2343,9 @@ def _billing(**por_papel: set[str]) -> dict[str, set[str]]:
 
 ESPERADO_POR_TABELA.update(
     {
+        # KAM-534: o painel mostra a base antes de haver mes aberto.
         "price_book": _billing(
-            kamba_batch={"SELECT", "INSERT"}, kamba_audit={"SELECT"}
+            kamba_app={"SELECT"}, kamba_batch={"SELECT", "INSERT"}, kamba_audit={"SELECT"}
         ),
         "subscriptions": _billing(
             kamba_app={"SELECT"},
@@ -2354,6 +2355,14 @@ ESPERADO_POR_TABELA.update(
         "billing_cycles": _billing(
             kamba_app={"SELECT"}, kamba_batch={"SELECT", "DELETE"}, kamba_audit={"SELECT"}
         ),
+        # KAM-534: a loja, o billing, o lote e a auditoria leem o que a loja paga. So as funcoes da consola escrevem os
+        # acordos, e so o `kamba_pay` (no `ESPERADO_DO_PAY`) as parcelas de um mes. A conta da KAMBA so a auditoria a le.
+        "subscription_items": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
+        "billing_cycle_items": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
+        # KAM-605: escrevem-na so a funcao do dono e a da consola.
+        "billing_payment_claims": _billing(kamba_app={"SELECT"}, kamba_batch={"SELECT"}, kamba_audit={"SELECT"}),
+        "billing_account_changes": _billing(kamba_audit={"SELECT"}),
+        "billing_checks": _billing(kamba_batch={"SELECT"}),
         "commission_accruals": _billing(
             kamba_app={"SELECT"}, kamba_batch={"SELECT", "DELETE"}, kamba_audit={"SELECT"}
         ),
@@ -2400,7 +2409,7 @@ ESPERADO_POR_TABELA.update(
 )
 
 #: Os passos da regua de cobranca (KAM-058, revisao da regua). **So o lote
-#: escreve, e so `INSERT`**: um passo e um facto, nao se edita nem se apaga, e a
+#: escreve, e so `INSERT`** (desde o KAM-534, tambem se o aviso chegou ao dono): um passo e um facto, nao se edita nem se apaga, e a
 #: unicidade `(billing_cycle_id, passo)` so vale se ninguem o reescrever. A
 #: auditoria le. O `kamba_app` **nao tem nada**: o painel do dono nao mostra a
 #: regua no Piloto, e um privilegio que ninguem usa e uma superficie. Entra na
@@ -2562,6 +2571,10 @@ PRIVILEGIOS_DO_PAY = {
     "price_book": {"SELECT"},
     "subscriptions": {"SELECT"},
     "billing_cycles": {"SELECT", "INSERT"},
+    # KAM-534: as parcelas de um mes, o que as decide, e a hora de cada tarefa.
+    "billing_cycle_items": {"SELECT", "INSERT"},
+    "subscription_items": {"SELECT"},
+    "billing_checks": {"SELECT"},
     "commission_accruals": {"SELECT", "INSERT"},
     "billing_ops_approvals": {"SELECT", "INSERT"},
     "payment_charges": {"SELECT"},
@@ -3146,6 +3159,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_identity", "payment_account_changes", "SELECT"): {"tenant_id", "iban", "prazo", "aplicado_at"},
     ("kamba_identity", "payment_accounts", "SELECT"): {
         "tenant_id", "provider", "estado", "banco", "titular", "iban",
+        # KAM-595 (0206): se a conta diz para onde transferir.
+        "com_instrucoes",
     },
     # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
     ("kamba_app", "saved_carts", "INSERT"): {
@@ -3169,6 +3184,11 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "payment_anomalies", "INSERT"): {"tenant_id", "tipo", "gravidade", "chave", "charge_id", "signal_id"},
     ("kamba_batch", "payment_anomalies", "UPDATE"): {"ultima_at", "passou_at"},
     ("kamba_batch", "payment_checks", "UPDATE"): {"ultima_at", "ultima_ok_at"},
+    # KAM-534: a hora de cada tarefa, e so se o aviso chegou ao dono. O passo, o resultado e o ciclo nao mudam.
+    ("kamba_batch", "billing_checks", "UPDATE"): {"ultima_at", "ultima_ok_at"},
+    ("kamba_pay", "billing_checks", "UPDATE"): {"ultima_at", "ultima_ok_at"},
+    ("kamba_batch", "billing_dunning_steps", "UPDATE"): {"executado_at", "canal", "entregue_at", "entregue_por"},
+    ("kamba_app", "billing_dunning_steps", "SELECT"): {"tenant_id", "billing_cycle_id", "passo", "entregue_at"},
     ("kamba_batch", "payment_ledger_proofs", "UPDATE"): {"event_id", "row_hash", "provada_at"},
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
     ("kamba_app", "held_notices", "INSERT"): {
@@ -3371,6 +3391,8 @@ COLUNAS_POR_PAPEL = {
     # segredo de callback de todas as PMEs.
     ("kamba_pay", "payment_accounts", "SELECT"): {
         "id", "beneficiary_kind", "tenant_id", "provider", "estado",
+        # KAM-534: para onde se transfere, que fica escrito no mes que se abre.
+        "banco", "titular", "iban", "criado_at",
     },
     # KAM-059: o ciclo muda de estado e de mais nada. O grafo e o `paga` atado
     # ao ledger sao do gatilho `billing_cycles_transicao`; esta linha prende que
@@ -3409,6 +3431,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay_encomendas", "payment_accounts", "SELECT"): {
         "id", "tenant_id", "provider", "estado", "beneficiary_kind", "entidade",
         "pos_id", "credenciais_ref",
+        # KAM-595 (0206): se a conta diz para onde transferir, sem dizer para onde.
+        "com_instrucoes",
     },
     # A encomenda: so leitura, e so o que a emissao e o gatilho do tecto leem.
     ("kamba_pay_encomendas", "orders_mirror", "SELECT"): {
@@ -3726,6 +3750,13 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "onboarding_capacity",
     # KAM-058: os passos da regua, so `INSERT`. Ver o `ESPERADO_POR_TABELA`.
     "billing_dunning_steps",
+    # KAM-534: um `GRANT UPDATE (valor_minor)` a mais mudava um mes ja cobrado, ou o que a loja paga sem registo.
+    "billing_cycle_items",
+    "subscription_items",
+    "billing_checks",
+    "billing_account_changes",
+    # KAM-605: um `GRANT UPDATE (segura)` a mais deixava a loja decidir se o assistente dela para.
+    "billing_payment_claims",
     # KAM-117: o episodio de churn tem `UPDATE` por coluna para o lote. Um
     # `GRANT UPDATE (sinal)` a mais era invisivel na matriz de tabela.
     "churn_signal_episode",
@@ -4637,6 +4668,9 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.assert_beneficiary": set(),
     "platform.audit_append": {"kamba_app", "kamba_batch", "kamba_identity"},
     "platform.audit_encadear": set(),
+    # KAM-601: so quem audita, e a leitura fica no registo.
+    "platform.audit_leitura_abrir": {"kamba_audit"},
+    "platform.audit_leitura_linhas": {"kamba_audit"},
     "platform.audit_log_imutavel": set(),
     "platform.audit_row_hash": {"kamba_audit", "kamba_batch"},
     "platform.bank_entries_auditar": set(),
@@ -4734,6 +4768,23 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},
     "platform.projeccoes_divergentes": {"kamba_batch"},
+    # KAM-081: o custo de cada loja, na consola.
+    "platform.custo_das_lojas_ler": {"kamba_breakglass"},
+    # KAM-534: a mensalidade. As tres primeiras sao da base; as outras, da consola.
+    "platform.mensalidade_parcelas": {"kamba_app", "kamba_pay", "kamba_batch"},
+    "platform.mensalidade_proximo_inicio": {"kamba_app", "kamba_pay", "kamba_batch"},
+    "platform.billing_parcelas_somam": set(),
+    "platform.mensalidades_ler": {"kamba_breakglass"},
+    "platform.mensalidade_aprovar": {"kamba_breakglass"},
+    "platform.mensalidade_acrescentar": {"kamba_breakglass"},
+    "platform.mensalidade_acabar": {"kamba_breakglass"},
+    "platform.mensalidade_avisado": {"kamba_breakglass"},
+    # KAM-605: o dono diz que transferiu, e uma pessoa responde.
+    "platform.mensalidade_declarar": {"kamba_app"},
+    "platform.mensalidade_declaracoes_ler": {"kamba_breakglass"},
+    "platform.mensalidade_nao_encontrada": {"kamba_breakglass"},
+    "platform.mensalidade_conta_propor": {"kamba_breakglass"},
+    "platform.mensalidade_conta_confirmar": {"kamba_breakglass"},
     # KAM-556: duas pessoas devolvem a loja ao dono, e so quem lhe troca o numero procura o codigo.
     "platform.dono_recuperacoes_ler": {"kamba_breakglass"},
     "platform.dono_recuperacao_abrir": {"kamba_breakglass"},

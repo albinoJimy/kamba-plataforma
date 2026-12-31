@@ -11,7 +11,7 @@
 # ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
 
 version: 1
-max_connections: 460
+max_connections: 480
 reserved_connections: 2
 superuser_reserved_connections: 3
 folga_por_cento: 20
@@ -110,6 +110,10 @@ servicos:
     - nome: o lote
       maximo: 1
       porque: uma volta em serie
+  leitura-da-auditoria:
+    - nome: quem le o registo
+      maximo: 1
+      porque: uma pessoa, a mao, um comando de cada vez
   gwy-canais:
     - nome: a rota interna dos canais (KAM-443)
       ficheiro: services/gwy/src/canais_internos.ts
@@ -175,6 +179,9 @@ servicos:
       vezes: 2
       ficheiro: services/pay/src/server.ts
       texto: "const LIGACOES = #;"
+    - nome: a mensalidade, como kamba_pay (KAM-534; so com a flag, e conta na mesma)
+      ficheiro: services/pay/src/mensalidade.ts
+      texto: "max: #,"
     - nome: o consumo
       ficheiro: packages/core-ts/src/ligacoes_pg.ts
       texto: "LIGACOES_POR_CONSUMIDOR = #;"
@@ -240,8 +247,9 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/orders/varrer_sem_referencia.ts
     quantas: 2
+  # A terceira e a do com-reembolsos desligado (KAM-592): nesse caso nao abre as outras.
   - ficheiro: services/com/src/payments/consumidor.ts
-    quantas: 2
+    quantas: 3
   - ficheiro: services/com/src/payments/verificar.ts
     quantas: 1
   - ficheiro: services/com/src/releitura/varrer.ts
@@ -269,6 +277,8 @@ aberturas:
   - ficheiro: services/onboarding-web/src/server.ts
     quantas: 1
   - ficheiro: services/pay/src/sandbox_real.ts
+    quantas: 1
+  - ficheiro: services/pay/src/mensalidade.ts
     quantas: 1
   - ficheiro: services/pay/src/server.ts
     quantas: 3

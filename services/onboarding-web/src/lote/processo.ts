@@ -172,9 +172,11 @@ import {
   INTERVALO_DO_OFFBOARDING_POR_OMISSAO_MS,
   MetricasDoOffboarding,
   PURGA_SEM_ADAPTADOR,
+  PortaSemAdaptadorError,
   REVOGACAO_SEM_ADAPTADOR,
   TELEFONES_SEM_ADAPTADOR,
   abrirPedido,
+  canceladoEm,
   filaPelaValkey,
   provasConferidasNaBase,
   telefonesPeloCofre,
@@ -237,11 +239,14 @@ import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { saidaDoLote } from "./saida.ts";
 import { SEM_DONO } from "./cofre.ts";
 import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
+import { MENSALIDADE } from "./mensalidade.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
+import { FOTOGRAFIAS_POR_APAGAR } from "./fotografias.ts";
 import { PARTICOES } from "./particoes.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
@@ -541,7 +546,10 @@ export function portasDoOffboarding(o: {
       chatwoot:
         baseDoChatwoot === ""
           ? PURGA_SEM_ADAPTADOR.chatwoot
-          : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
+          : {
+              apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId),
+              esperarQueDesapareca: async (accountId) => (await chatwoot()).esperarQueDesapareca(accountId),
+            },
       fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
       segredos: segredosNaPurga(o.atendimento ?? null, o.ambiente),
     },
@@ -609,11 +617,12 @@ export async function telefonesDoLote(o: {
 }
 
 /** O armazenamento do lote, com a credencial que lê. Levanta sem a configuração dele. */
-export function armazenamentoDoLote(o: { readonly ambiente: "dev" | "staging" | "prod"; readonly env: Ambiente }): StorageProvider {
+export function armazenamentoDoLote(o: { readonly ambiente: "dev" | "staging" | "prod"; readonly env: Ambiente; readonly tempoLimiteMs?: number }): StorageProvider {
   const env = o.env as NodeJS.ProcessEnv;
   return criarStorageS3({
     config: lerConfigDoStorage({ ambiente: o.ambiente, env }),
     secrets: new EnvSecretProvider({ ambiente: o.ambiente, env }),
+    ...(o.tempoLimiteMs === undefined ? {} : { tempoLimiteMs: o.tempoLimiteMs }),
   });
 }
 
@@ -1506,6 +1515,8 @@ export function criarApp(
         ORCAMENTOS.exposicao() +
         // KAM-582: os meses seguintes das tabelas partidas.
         PARTICOES.exposicao() +
+        // KAM-606: a fotografia tirada mais antiga por apagar.
+        FOTOGRAFIAS_POR_APAGAR.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
@@ -1515,6 +1526,8 @@ export function criarApp(
         APAGAMENTOS.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
+        // KAM-534
+        MENSALIDADE.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,
@@ -1593,10 +1606,11 @@ export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir
           // ligação tem-no. O mesmo cast do `CicloDoOffboarding`.
           type ClienteDoOffboarding = Parameters<typeof abrirPedido>[0];
           const marca = CONFERIDA_NO_PAINEL;
+          const depoisDe = await canceladoEm(l as unknown as ClienteDoOffboarding, tenantId);
           return await abrirPedido(
             l as unknown as ClienteDoOffboarding,
             { origem: "titular", tenantId, otp: marca, tokenDoEmail: marca, agora: new Date() },
-            provasConferidasNaBase(a as unknown as ClienteDoOffboarding),
+            provasConferidasNaBase(a as unknown as ClienteDoOffboarding, undefined, depoisDe),
           );
         } catch (erro) {
           // Uma ligação com a transacção a meio não volta ao conjunto.
@@ -1650,6 +1664,8 @@ export async function arrancar(o: {
   readonly ambiente?: string | undefined;
   /** A cópia dos dados de um cliente (KAM-576). Só com a flag. */
   readonly copia?: LerCopia;
+  /** Onde está o pacote dos dados de quem sai (KAM-098). Só com a flag: sem ele, as rotas da saída respondem 503. */
+  readonly armazenamento?: () => Pick<StorageProvider, "get">;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
   /** As portas dos documentos das lojas novas (KAM-531). Só com a flag, e com a rota interna. */
@@ -1697,6 +1713,16 @@ export async function arrancar(o: {
           revisao: processo.guia.revisao,
           credencial: o.guia.credencial,
           encerramento: encerramentoDoLote(o.lote, o.app),
+          ...(o.armazenamento === undefined || o.app === undefined
+            ? {}
+            : {
+                saida: saidaDoLote({
+                  lote: o.lote,
+                  app: o.app as never,
+                  canal: o.portasDoOffboarding?.canal ?? CANAL_SEM_ADAPTADOR,
+                  armazenamento: o.armazenamento,
+                }),
+              }),
           ...(o.comprovativos === undefined
             ? {}
             : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),

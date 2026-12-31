@@ -34,8 +34,9 @@ superfície de ataque do stack».
 **As chaves virtuais sobrevivem à rotação da *master key*** — vivem na base de
 dados do proxy e não são derivadas dela. Não há que reprovisionar nada.
 
-**Há corte.** O proxy tem uma réplica, e enquanto reinicia o assistente responde pelo modo de recurso (KAM-563). Quanto dura
-depende do arranque dele, que se mede em cada instalação de `staging`.
+**O assistente não deve parar** (KAM-567, por medir em `staging`): o proxy antigo atende até o novo estar pronto, e as lojas usam as chaves virtuais,
+que os dois aceitam. Quem usa a *master key* é recusado enquanto só um dos lados tem a nova. Num incidente não serve: o antigo continua a
+aceitar a chave comprometida até sair, e por isso o §4 manda parar o proxy.
 
 ---
 

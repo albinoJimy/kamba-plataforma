@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from ...dados_do_cliente import TEXTOS_POR_GUARDAR
-from ...guardas import regras
+from ...guardas import aprendido, regras
 from ...privacidade.detector import PADRAO_DE_NIF
 from ...privacidade.dicionarios import NOMES_PROPRIOS
 from ...saida import (
@@ -416,6 +416,13 @@ def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[st
     )
 
 
+def passo_aberto(estado: Mapping[str, Any], agora: float) -> str | None:
+    """O dado que se perguntou e ainda se espera, ou `None`. Uma pergunta largada ou vencida ja nao espera."""
+    pergunta = estado.get("identificacao") or {}
+    # Uma pergunta largada ja perdeu o `passo` (`_fechada`).
+    return pergunta.get("passo") if agora - float(pergunta.get("em") or 0) <= PRAZO_DA_PERGUNTA_S else None
+
+
 def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
     if (
         aberta.get("mudar")
@@ -443,7 +450,8 @@ def separar(
     aberta = _aberta(guardado, turn_id, agora)
     if aberta is None:
         return (False,) * len(textos)
-    return tuple(_ler(aberta, t) is not None for t in textos)
+    # KAM-607: «ele esta aqui e tenho medo» nao e um nome. Fica na janela, e a guarda le-a.
+    return tuple(_ler(aberta, t) is not None and not aprendido.perigo_a_vista(t) for t in textos)
 
 
 def _respostas(deps: Dependencias, estado: Mapping[str, Any]) -> list[Lida]:

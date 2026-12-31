@@ -184,8 +184,21 @@ E quatro coisas que a execução da própria revisão apanhou:
 python db/auditoria.py verificar                 # a cadeia inteira
 python db/auditoria.py verificar --tenant <uuid> # só uma
 python db/auditoria.py ancorar                   # a âncora do dia
-python db/auditoria.py breakglass --actor 'SHA256:<impressão>'  # as sessões e as acções de uma chave
+python db/auditoria.py breakglass --actor 'SHA256:<impressão>' --por <quem> --motivo <caso>    # as sessões de uma chave
+python db/auditoria.py ler --papel audit --tenant <uuid> --por <quem> --motivo <caso>          # as linhas de uma loja
+python db/auditoria.py verificar --papel audit --tenant <uuid> --por <quem> --motivo <caso>    # a cadeia, com o papel estreito
 ```
+
+**Uma pessoa que lê fica registada antes de ler** (KAM-601). O `--por` leva o código da pessoa ou
+a impressão da chave, e o `--motivo` o número do caso, sem espaços. Sem os dois, o comando sai antes
+de abrir ligação. O registo é uma linha `audit.read` na cadeia da loja, ou na da plataforma no
+`breakglass`. O `verificar` e o `ancorar` da tarefa nocturna não registam: não há pessoa, e o que
+sai são números de linha e resumos.
+
+O nome é **declarado**: o papel é um só, e a base não sabe quem o usa.
+
+**Numa pilha instalada corre-se no Pod da `leitura-da-auditoria`**, o único que tem a chave do `kamba_audit`: os comandos
+estão no [RB-K10](runbooks/RB-K10-incidente-de-seguranca.md) §2. O `esperar` é o que mantém esse Pod de pé, e não lê nada.
 
 O `breakglass` (KAM-259) lista as aberturas e os fechos de acesso de excepção de uma
 chave, por ordem, com a hora, o ambiente e o *host*, e o resumo que emparelha as duas
@@ -231,7 +244,7 @@ mesma base no mesmo dia dava outra âncora. É em UTC, e há um teste que corre 
 |---|---|---|
 | `kamba_app` | `INSERT` **por coluna** — sem `criado_at`, sem os hashes — e **não `SELECT`** | **nada** |
 | `kamba_batch` | `SELECT`, `INSERT` por coluna | `SELECT` |
-| `kamba_audit` | `SELECT` | `SELECT` |
+| `kamba_audit` | **nada** por tabela, desde a revisão `0207`: só `EXECUTE` na `audit_leitura_abrir`, que escreve `audit.read`, e na `audit_leitura_linhas`, que dá as linhas a quem abriu a leitura há menos de quinze minutos (*proposta*) noutra transacção já confirmada (KAM-601) | **nada** por tabela: a cabeça vem com as linhas |
 | `kamba_migrator` (dono) | tudo, e mesmo assim não altera nem apaga — o *trigger* recusa | idem |
 | `kamba_breakglass` | **nada** por tabela: só `EXECUTE` na `breakglass_registar`, que escreve `breakglass.open`, `breakglass.close` e `breakglass.action` sem tenant (revisões `0093` e `0099`, KAM-259 e KAM-263), e nas portas das decisões de pagamento, que escrevem a linha da loja com o código da pessoa (revisão `0142`, KAM-484), e na dos nomes de produtos (revisão `0151`, KAM-503) e na dos recursos de lojas limitadas (revisão `0163`, KAM-529) e na das anomalias de pagamento vistas (revisão `0173`, KAM-533) | **nada**: a `breakglass_ler` não mostra o `audit_log` |
 
@@ -240,7 +253,18 @@ data nem os hashes, que é o que fecha o achado crítico. O `INSERT` por coluna
 não é redundante com o *trigger*: uma coluna que nenhum chamador pode escrever
 é uma coluna que nenhum chamador tenta escrever.
 
-O papel de auditoria **lê** a tabela de cabeças, ao contrário do que a primeira
+**São duas funções e não uma** porque a leitura e o registo na mesma transacção deixavam ler
+e desfazer: o `ROLLBACK` apagava a linha e quem leu ficava com os dados. A primeira devolve uma
+chave aleatória e a linha guarda só o resumo dela, para que a leitura de uma pessoa não sirva a outra.
+
+**Uma abertura por confirmar segura a cadeia daquela loja**, e as escritas auditadas dela esperam.
+O comando confirma logo. Quem usar as funções à mão tem dez segundos (*proposta*) antes de a base
+lhe cortar a ligação.
+
+**O `kamba_batch` continua a ler sem registo.** Precisam disso o verificador nocturno, a exportação,
+o apagamento e o histórico de uma loja, e em nenhum deles há uma pessoa a pedir.
+
+O papel de auditoria **lê** a cabeça da cadeia, ao contrário do que a primeira
 versão decidiu: verificar a cadeia exige-a, porque sem ela apagar as últimas N
 linhas deixa-a consistente consigo própria. Negá-la tornava o verificador
 impossível de correr com o papel estreito — as duas decisões eram
@@ -267,8 +291,8 @@ contra um prazo que ninguém confirmou apaga prova que a lei pode exigir.
 | 6 | Instrumentar o `ManualProvider` | KAM-054 |
 | 7 | A retenção, quando o prazo fiscal estiver confirmado | KAM-071 |
 | 8 | **Nada chama `audit_append` em produção** | É a consequência de 5 e 6: a função existe, está testada contra a base real, e nenhum código de produção a usa |
-| 9 | **O p95 ≤ 5 ms do critério 8 não foi medido** | Não há teste, não há número, e esta linha existe porque a revisão adversarial notou que a tabela acima se apresentava como o inventário do que falta e não o incluía — um leitor concluía que estava feito. O KAM-005 fechou o seu p95 com execução; este fica por fechar |
-| 10 | **A leitura do registo não se regista** | O critério 9 pede «leitura só por papel de auditoria **com registo da própria leitura**». A acção `audit.read` entrou no domínio para isso e **nada a escreve**: o `kamba_audit` não tem `INSERT`. Fica por fazer, e o valor de domínio é uma promessa registada no dicionário até lá |
+| 9 | O percentil 95 do `audit_append` num disco verdadeiro | Medido pelo KAM-601 na base do gate, em memória: 2,59 ms a 100 por segundo. Em `staging` está NÃO VERIFICADO |
+| 10 | Provar quem é a pessoa que lê, e dar registo à leitura feita com o `kamba_batch` | Por decidir na revisão independente (KAM-074): pede uma conta de base por pessoa. O registo da leitura pelo papel de auditoria existe desde o KAM-601 |
 
 ## 9. Controlo de versões
 
@@ -281,3 +305,5 @@ contra um prazo que ninguém confirmou apaga prova que a lei pode exigir.
 | 1.4 | Dezembro 2026 | KAM-484: a linha do `kamba_breakglass` no §7 ganha as portas das decisões de pagamento (revisão `0142`). | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | KAM-503: a linha do `kamba_breakglass` no §7 ganha a decisão dos nomes de produtos (revisão `0151`). | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | KAM-529: a linha do `kamba_breakglass` no §7 ganha a decisão sobre as lojas limitadas (revisão `0163`). | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-601**: ler o registo deixa registo (§6 e §7, revisão `0207`), e o §8 perde as duas linhas que diziam por medir e por fazer. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-601**: o §6 diz onde se lê o registo numa pilha instalada. | Equipa KAMBÁ (redigido por agente) |

@@ -151,22 +151,19 @@ conta = no_servico(servico, correr, {"passo": "criar", "tenant": ESPEC["tenant"]
                                      "utilizador": utilizador})
 
 
-def subir_versao():
-    lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "-o", "jsonpath={.data.versao}")
-    nova = int(lida.stdout.strip() or "0") + 1
-    if kubectl("-n", espaco_nome, "patch", "configmap", ESPEC["nomes_cm"], "--type", "merge",
-               "-p", json.dumps({"data": {"versao": str(nova)}})).returncode != 0:
-        sair(1, "a versao dos valores nao subiu: o `aplicar` nao troca os Pods")
-    return nova
-
-
 def escrever(chaves, falha):
+    # Primeiro o numero (KAM-610): com o valor escrito e o numero por subir, a repeticao nao via mudanca e ninguem se reiniciava.
+    dados = mudar_os_nomes(espaco_nome, ESPEC["nomes_cm"],
+                           lambda d: dict(d, **subir_as_versoes(d, sorted(chaves), set(actuais) | set(chaves))))
+    if dados is None:
+        sair(1, "a versao dos valores nao subiu: " + falha)
     parcial = {"apiVersion": "v1", "kind": "Secret",
                "metadata": {"name": ESPEC["segredo"], "namespace": espaco_nome},
                "data": {n: base64.b64encode(v.encode()).decode() for n, v in chaves.items()}}
     if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-atendimento", "-f", "-",
                entrada=json.dumps(parcial)).returncode != 0:
         sair(1, falha)
+    return int(dados["versao"])
 
 
 if conta.get("origem") == "existia":
@@ -175,9 +172,9 @@ if conta.get("origem") == "existia":
     if conta["segredo"] == actuais.get(ESPEC["secret"], ""):
         print("atendimento: a conta %s ja existia, com os tokens e o secret do bot no Secret" % conta.get("conta"))
         sys.exit(0)
-    escrever({ESPEC["secret"]: conta["segredo"]}, "o secret do bot nao se escreveu no Secret")
+    versao = escrever({ESPEC["secret"]: conta["segredo"]}, "o secret do bot nao se escreveu no Secret")
     print("atendimento: a conta %s ja existia; o secret do bot mudou no Secret, versao %d"
-          % (conta.get("conta"), subir_versao()))
+          % (conta.get("conta"), versao))
     print("atendimento: seguinte: o `aplicar`, que troca o worker-canal-hnd e o agr")
     sys.exit(0)
 if conta.get("origem") != "criada" or not all(conta.get(k) for k in ("bot", "utilizador", "segredo")):
@@ -187,9 +184,8 @@ if conta.get("origem") != "criada" or not all(conta.get(k) for k in ("bot", "uti
 # porque o `segredos` ja e dono das duas chaves (escreve-as vazias, por preencher), e sem ele o
 # `apply` recusava (medido em staging a 2026-12-11). A corrida seguinte do `segredos` le o valor e
 # escreve o mesmo, e um valor igual nao e conflito.
-escrever({ESPEC["bot"]: conta["bot"], ESPEC["utilizador"]: conta["utilizador"], ESPEC["secret"]: conta["segredo"]},
-         "os tokens nao se escreveram no Secret; a conta %s ficou orfa no Chatwoot" % conta["conta"].get("accountId"))
-versao = subir_versao()
+versao = escrever({ESPEC["bot"]: conta["bot"], ESPEC["utilizador"]: conta["utilizador"], ESPEC["secret"]: conta["segredo"]},
+                  "os tokens nao se escreveram no Secret; a conta %s ficou orfa no Chatwoot" % conta["conta"].get("accountId"))
 
 guardada = no_servico(servico, correr, {"passo": "guardar", "tenant": ESPEC["tenant"], "conta": conta["conta"]})
 print("atendimento: conta %s criada; tokens no Secret, versao %d; linha %s"

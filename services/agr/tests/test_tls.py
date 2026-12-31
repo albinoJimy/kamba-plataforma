@@ -1119,6 +1119,35 @@ class TestOitoPassos(_Base):
         self.assertEqual(corridos, [])
         self.assertEqual(metricas.ler().get(METRICA_TOOL_TENANT_MISMATCH), 1)
 
+    def test_um_tenant_mismatch_do_backend_corre_uma_vez_e_conta_uma(self) -> None:
+        """O «nunca e repetido» do criterio 8, tambem numa leitura, que se poderia repetir sem efeito.
+
+        O alerta `tool_com_dados_de_outro` (KAM-600) le este contador: repetir punha-o a mentir.
+        """
+        for classe in ("read", "write"):
+            with self.subTest(classe=classe):
+                chamadas: list[int] = []
+
+                def recusa(_pedido: Pedido) -> Resposta:
+                    chamadas.append(1)
+                    raise ErroDeBackend(erros.TENANT_MISMATCH, "accao_de_outro_contacto")
+
+                metricas = MetricasDoAgr()
+                camada, _, _ = self.camada(
+                    metricas=metricas,
+                    especificacoes=(
+                        EspecificacaoDeTool(
+                            nome="criar_pedido", klass=classe, backend="com",
+                            modelo=ArgumentosDeEnsaio, executor=recusa,
+                            campo_de_confirmacao=None if classe == "read" else "cart_id",
+                        ),
+                    ),
+                )
+                resultado = self.invocar(camada)
+                self.assertEqual(resultado.error.codigo, erros.TENANT_MISMATCH)
+                self.assertEqual(len(chamadas), 1)
+                self.assertEqual(metricas.ler().get(METRICA_TOOL_TENANT_MISMATCH), 1)
+
     def test_passo_4_nao_se_aplica_a_read(self) -> None:
         camada, _, _ = self.camada(
             especificacoes=(

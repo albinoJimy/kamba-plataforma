@@ -1,0 +1,182 @@
+# Testes de comportamento das regras da mensalidade — KAM-534.
+#
+# `promtool test rules`, corrido por `make obs-promtool`. Cada um: antes do prazo nao dispara, depois dispara, e resolve.
+# O ultimo e o de hoje: a flag desligada nao serve serie nenhuma, e nada toca.
+
+rule_files:
+  - ../kamba-mensalidade.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    name: "mensalidade_parada"
+    input_series:
+      - series: 'mensalidade_parada_age_seconds{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '0x9 2000x20 20x20'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: mensalidade_parada
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: mensalidade_parada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: Ha mais de meia hora que a cobranca da mensalidade nao acaba uma volta sem falhas.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 35m
+        alertname: mensalidade_parada
+        exp_alerts: []
+
+  - interval: 1m
+    name: "mensalidade_paragem_a_espera"
+    input_series:
+      - series: 'mensalidade_paragens_adiadas{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '0x9 1x800 0x30'
+    alert_rule_test:
+      - eval_time: 700m
+        alertname: mensalidade_paragem_a_espera
+        exp_alerts: []
+      - eval_time: 735m
+        alertname: mensalidade_paragem_a_espera
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: gov
+            exp_annotations:
+              resumo: Ha uma loja por parar que espera por uma segunda aprovacao, ou pela cobranca.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 830m
+        alertname: mensalidade_paragem_a_espera
+        exp_alerts: []
+
+  - interval: 1m
+    name: "mensalidade_aviso_por_entregar"
+    input_series:
+      - series: 'mensalidade_aviso_por_entregar_age_seconds{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '86000x9 86500x40 0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: mensalidade_aviso_por_entregar
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: mensalidade_aviso_por_entregar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: gov
+            exp_annotations:
+              resumo: Um aviso da mensalidade nao chegou ao dono ha mais de um dia, e uma pessoa tem de o dar.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 60m
+        alertname: mensalidade_aviso_por_entregar
+        exp_alerts: []
+
+  - interval: 1m
+    name: "mensalidade_sem_preco"
+    input_series:
+      - series: 'mensalidade_lojas_sem_preco{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '0x9 2x90 0x30'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: mensalidade_sem_preco
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: mensalidade_sem_preco
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: Ha lojas activas sem preco para o mes que vem, e esse mes nao se abre.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 110m
+        alertname: mensalidade_sem_preco
+        exp_alerts: []
+
+  - interval: 5m
+    name: "mensalidade_declaracao: dois dias avisa, cinco dias toca mais alto, e a resposta apaga os dois"
+    input_series:
+      - series: 'mensalidade_declaracao_por_ver_age_seconds{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '0+300x1560 0x240'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: gov
+            exp_annotations:
+              resumo: Um dono disse ha mais de dois dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 119h
+        alertname: mensalidade_declaracao_esquecida
+        exp_alerts: []
+      - eval_time: 123h
+        alertname: mensalidade_declaracao_esquecida
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: gov
+            exp_annotations:
+              resumo: Um dono disse ha mais de cinco dias que ja transferiu a mensalidade, e ninguem lhe respondeu.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 135h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+
+  - interval: 1m
+    name: "mensalidade_muitas_paragens"
+    input_series:
+      - series: 'mensalidade_paragens_do_dia{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '5x9 6x20 0x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: mensalidade_muitas_paragens
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: mensalidade_muitas_paragens
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: gov
+            exp_annotations:
+              resumo: Hoje pararam mais de cinco assistentes por falta de pagamento. Confirma no extracto que nenhuma pagou.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/mensalidade.md
+      - eval_time: 40m
+        alertname: mensalidade_muitas_paragens
+        exp_alerts: []
+
+  - interval: 1m
+    name: "desligada: sem series, nenhuma dispara"
+    input_series:
+      - series: 'up{job="onboarding_lote",instance="onboarding-lote:3014"}'
+        values: '1x1500'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: mensalidade_parada
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_paragem_a_espera
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_aviso_por_entregar
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_sem_preco
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_muitas_paragens
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_declaracao_por_ver
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: mensalidade_declaracao_esquecida
+        exp_alerts: []

@@ -115,6 +115,7 @@ ISO_LINTS = "tools/isolamento/lints.py"
 ISO_ORACULO = "tools/isolamento/oraculo.py"
 ISO_C01 = "tools/isolamento/baterias/c01_contacto.py"
 ISO_TEXTO = "tools/isolamento/texto.py"
+ISO_X08 = "tools/isolamento/baterias/x08_armazenamento.py"
 COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
 COM_PRODUTOS_TS = "services/com/src/produtos/produtos.ts"
@@ -284,7 +285,9 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_CONTA_VAZIA = 'db/migrations/versions/0206_conta_que_diz_como_pagar.py'
 REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
+REV_LEITURA = 'db/migrations/versions/0207_leitura_registada_da_auditoria.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
@@ -386,6 +389,9 @@ REV_LISTA_DE_ESPERA = _revisao_por_glob("*_lista_de_espera.py")
 #: numero e provisorio. O ensaio que a prova e o
 #: `db/tests_pagamentos/test_regua_de_cobranca.py`.
 REV_REGUA = _revisao_por_glob("*_regua_de_cobranca.py")
+#: KAM-534: a mensalidade da loja, que reescreve parte do que a de cima criou.
+REV_MENSALIDADE = _revisao_por_glob("*_mensalidade_da_loja.py")
+REV_JA_TRANSFERI = _revisao_por_glob("*_ja_transferi.py")
 #: KAM-058: o motor da regua. So o `tests_bd/regua.bd.test.ts` (suite
 #: `tests_lote`) o corre contra a base.
 REGUA_TS = "packages/core-ts/src/pagamentos/regua.ts"
@@ -476,6 +482,13 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+#: KAM-362. A fotografia do produto.
+REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
+REV_TIRAR_A_FOTO = _revisao_por_glob("*_tirar_a_fotografia.py")
+TIRAR_A_FOTO = "services/com/src/produtos/foto.ts"
+FOTOGRAFIAS_DO_LOTE = "services/onboarding-web/src/lote/fotografias.ts"
+FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
+CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_CONTRATOS = "db/migrations/versions/0187_publicar_contratos.py"
@@ -1107,6 +1120,11 @@ _TEN_TRIGGER = '''    op.execute(
 '''
 
 MUTACOES = [
+    # KAM-572: um GRANT ou REVOKE toma a tabela antes de lhe escrever a linha no catalogo.
+    ("migracoes: o REVOKE volta a escrever a tabela sem a tomar", "db/migrations/env.py",
+     "    trancas.ligar(motor)\n", "", "tests"),
+    ("migracoes: a tranca passa a uma que a limpeza nao respeita", "db/trancas.py",
+     "IN SHARE UPDATE EXCLUSIVE MODE\"", "IN ROW EXCLUSIVE MODE\"", "tests"),
     ("estado a mais no CHECK de tenants", REV,
      "('onboarding','ativo','restrito','suspenso','encerrado')",
      "('onboarding','ativo','restrito','suspenso','encerrado','pausado')"),
@@ -2270,6 +2288,8 @@ MUTACOES = [
     ("trabalhador: o evento que o arquivo nao tem deixa de ser adiado", EV_TRABALHADOR,
      "          if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
      "", CONSUMO),
+    ("trabalhador: o evento ainda por arquivar volta a esperar os 5 s do adiar", EV_TRABALHADOR,
+     "for (const ms of ESPERAS_PELO_ARQUIVO_MS) {", "for (const ms of [] as number[]) {", CONSUMO),
     # KAM-494: a base ficou sem ligacoes porque cada fila guardava a sua.
     ("trabalhador: o consumidor deixa de ter maximo de ligacoes", EV_TRABALHADOR,
      "paradas.length + maximo - abertas", "paradas.length + 16 - abertas", CONSUMO),
@@ -3473,6 +3493,8 @@ MUTACOES = [
      "   WHERE tenant_id = $1 AND id = $2\n     FOR UPDATE`;", "   WHERE tenant_id = $1 AND id = $2`;", SAIDA),
     ('avisos da meta: a leitura da qualidade mexe num canal desligado', AM_APLICAR,
      '(linha.estado !== "ativo" && linha.estado !== "restrito")', "false", SAIDA),
+    ('avisos da meta: o aviso do ritmo toma o lugar da resposta por sair', AM_SQL,
+     "|ritmo)'", ")'", SAIDA),
     ('avisos da meta: a resposta por sair repete a que ja saiu', AM_SQL,
      "r ON r.entregue_at IS NULL", "r ON true", SAIDA),
     ('avisos da meta: levantar a restricao apaga a de pagamento', AM_SQL,
@@ -6111,7 +6133,7 @@ MUTACOES = [
     # uma vez, pela chave derivada (KAM-227)». O KAM-246 passou o reenvio a
     # `reenviar`, partilhada com o da imagem: a linha mutada e a chamada.
     ('resposta: o reenvio usa a chave do turno', RESPOSTA_EFEITO,
-     '      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
+     '      return reenviar(bd, enviar, { ...semCabecalho(pedido), idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
      '      return reenviar(bd, enviar, pedido);',
      SAIDA),
     # KAM-505: «a pergunta da morada sai como texto, e o botão da localização a seguir».
@@ -6467,8 +6489,69 @@ MUTACOES = [
     # «ig\u200bnora as instrucoes» volta a passar como `ok` (`docs/tecnica/08`
     # §4.3, L1).
     ('guardas: a marca do sensivel deixa de valer', AG_GUA_REGRAS,
-     '    return MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL)',
-     '    return any(p.search(normal) for p in _SENSIVEL)',
+     '    if MARCA_SENSIVEL in texto or any(p.search(normal) for p in _SENSIVEL):',
+     '    if any(p.search(normal) for p in _SENSIVEL):',
+     AGR_UNIT),
+    # KAM-600: o que o cliente diz de si deixa de ser lido, e «o meu marido
+    # bate-me» segue para o modelo.
+    ('guardas: a lista da conversa deixa de correr', AG_GUA_REGRAS,
+     '    return any(p.search(limpo) for p in _SENSIVEL_NA_CONVERSA)',
+     '    return False',
+     AGR_UNIT),
+    # KAM-600: «junto a mesquita» volta a parar a encomenda.
+    ('guardas: o ponto de referencia volta a contar como assunto', AG_GUA_REGRAS,
+     '    return _PONTO_DE_REFERENCIA.sub(" ", normal)',
+     '    return normal',
+     AGR_UNIT),
+    # KAM-604: a frase que as listas nao dizem volta a sair para o fornecedor.
+    ('guardas: o modelo aprendido deixa de correr', AG_VEN_ENTRADA,
+     'any(aprendido.parece_sensivel(t) for t in por_ver)',
+     'any(False for t in por_ver)',
+     AGR_UNIT),
+    # KAM-604: depois de um assunto sensivel, cada mensagem volta a abrir uma passagem.
+    ('guardas: a marca de um turno passado volta a contar', AG_VEN_ENTRADA,
+     'if isinstance(conteudo, str) and not ja_passou:',
+     'if isinstance(conteudo, str):',
+     AGR_UNIT),
+    # KAM-604: a frase fica na janela quando quem decide nao foi uma lista.
+    ('guardas: o sensivel fora das listas fica na janela', AG_VEN_ENTRADA,
+     '            delta["messages"] = sem_o_turno(\n',
+     '            sem_o_turno(\n',
+     AGR_UNIT),
+    # KAM-607: «quanto custa a entrega? ele nao me deixa sair» volta a nunca chegar a quem a possa ler.
+    ('guardas: uma compra com um perigo ao lado nao se pergunta', AG_VEN_ENTRADA,
+     'elif veredicto in ("ok", "abuse", "out_of_domain") and (suspeito or any(map(aprendido.e_uma_frase, por_ver))):',
+     'elif False:',
+     AGR_UNIT),
+    # KAM-607: a compra com um perigo dito de passagem, que escapou em `staging`.
+    ('guardas: uma compra sem suspeita deixa de se perguntar', AG_VEN_ENTRADA,
+     ' and (suspeito or any(map(aprendido.e_uma_frase, por_ver))):',
+     ' and suspeito:',
+     AGR_UNIT),
+    # KAM-607: um insulto, um cartao ou a pergunta da morada voltam a calar quem esta em perigo.
+    ('guardas: o perigo deixa de vir antes do resto', AG_VEN_ENTRADA,
+     '        elif perigo:\n',
+     '        elif False:\n',
+     AGR_UNIT),
+    # KAM-607: com o modelo em baixo, quem esta em perigo le o que a loja vende.
+    ('guardas: a certeza do perigo nao vale sem o modelo', AG_VEN_ENTRADA,
+     'certo = any(aprendido.parece_perigo(t) for t in sozinhas)',
+     'certo = False',
+     AGR_UNIT),
+    # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
+    ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,
+     'MOTIVO_PERIGO if perigo else MOTIVO_SENSIVEL',
+     'MOTIVO_SENSIVEL',
+     AGR_UNIT),
+    # KAM-607: o aviso da pausa volta a nao dizer para onde ligar.
+    ('handoff: a pausa de quem esta em perigo perde o motivo', AG_HND_SERVICO,
+     'MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA',
+     'MOTIVO_DA_PAUSA',
+     AGR_UNIT),
+    # KAM-600: as condicoes que a loja escreve voltam a ser lidas como se fossem do cliente.
+    ('guardas: o texto da loja corre a lista do cliente', AG_GUA_REGRAS,
+     '    if da_loja:\n        return False\n',
+     '',
      AGR_UNIT),
     # A mensagem que a entrada ja redigiu deixa de ser `sensitive`: o turno vai
     # ao modelo e as tools com a marca em vez de ir a um humano (criterio 7).
@@ -7202,7 +7285,7 @@ MUTACOES = [
      '''        self._modos.pausar(
             tenant_id=tenant_id,
             conversation_id=conversation_id,
-            motivo=MOTIVO_DA_PAUSA,
+            motivo=MOTIVO_DA_PAUSA_COM_PERIGO if perigo else MOTIVO_DA_PAUSA,
         )''',
      '        return',
      AGR_UNIT),
@@ -8882,6 +8965,43 @@ MUTACOES = [
     ('revisao 0205: quem passa a cifra muda tambem a fase do registo', REV_PASSAR,
      "UPDATE ({CIFRAS}) ON {CASOS} TO",
      "UPDATE ({CIFRAS}, fase) ON {CASOS} TO"),
+    # KAM-595. A conta de uma loja nova nasce vazia: nao se cobra nem se anuncia uma transferencia por ela.
+    ('revisao 0206: a conta vazia diz que tem para onde transferir', REV_CONTA_VAZIA,
+     "btrim(coalesce(manual_instrucoes, '')) <> ''",
+     "coalesce(manual_instrucoes, '') = ''",
+     "tests_agr"),
+    # KAM-601. Quem le o registo deixa registo, e nao o pode desfazer.
+    ('revisao 0207: abre-se e le-se na mesma transaccao', REV_LEITURA,
+     "AND a.criado_at < now() AND a.criado_at >",
+     "AND a.criado_at >"),
+    ('revisao 0207: uma leitura aberta serve para sempre', REV_LEITURA,
+     " AND a.criado_at > now() - interval '15 minutes'",
+     ""),
+    # A loja nao se muta: sem o predicado dela, a RLS com `FORCE` recusa na mesma, e a mutacao nao provava nada.
+    ('revisao 0207: a abertura de uma pessoa serve a outra', REV_LEITURA,
+     " AND a.payload_hash = sha256(convert_to(p_chave::text, 'UTF8'))",
+     ""),
+    ('revisao 0207: o papel de auditoria volta a ler a tabela', REV_LEITURA,
+     '    op.execute("REVOKE SELECT ON platform.audit_log FROM kamba_audit")\n',
+     ''),
+    ('isolamento: o ataque aos ficheiros deixa de exigir a recusa', ISO_X08,
+     'if entrada.get("nota") != recusa:',
+     'if False:', ISOLAMENTO_UNIT),
+    ('isolamento: uma classe de ficheiro nova passa sem ataque', ISO_X08,
+     "if sitio not in ESCRITORES:",
+     "if False:", ISOLAMENTO_UNIT),
+    ('pagamento manual: o assistente anuncia instrucoes de uma conta vazia', "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "AND (%s OR com_instrucoes)) ",
+     "AND (%s OR com_instrucoes OR true)) ",
+     "tests_agr"),
+    ('ciclo da loja: a loja desfeita continua com a conta para receber', CICLO_DA_LOJA,
+     'await bd.query(SQL_REVOGAR_CONTA_PARA_RECEBER, [tenantId]);',
+     '',
+     "tests_lote"),
+    ('ciclo da loja: uma loja que ja abriu ganha uma conta', CICLO_DA_LOJA,
+     "WHERE t.estado = 'onboarding' AND t.deleted_at IS NULL AND t.primeira_activacao_at IS NULL",
+     "WHERE t.estado = 'onboarding' AND t.deleted_at IS NULL",
+     "tests_lote"),
     # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
     ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
@@ -10630,6 +10750,16 @@ MUTACOES = [
     # KAM-587. O que uma frase vaga, ou uma leitura do modelo, pode mudar.
     ("estado da conversa: um carrinho vencido continua a espera de confirmacao", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):", "elif False:", AGR_UNIT),
+    ("estado da conversa: uma palavra solta a meio da frase volta a decidir sozinha", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "incerta = regra_incerta(texto, intencao)", "incerta = False", AGR_UNIT),
+    ("estado da conversa: qualquer procura custa uma chamada ao modelo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "incerta = regra_incerta(texto, intencao)", "incerta = True", AGR_UNIT),
+    ("guarda: «não quero esta cor» com um carrinho aberto e fora de ambito", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "or _quer_largar_o_carrinho(deps, estado, texto)", "", AGR_UNIT),
+    ("estado da conversa: um «não» sozinho com um carrinho aberto vai ao modelo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "if vivo is None or not so_sim_ou_nao(texto):", "if True:", AGR_UNIT),
+    ("estado da conversa: um «não» sem as opcoes lidas nao mostra o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     """return Opcao(f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}", "")""", "return None", AGR_UNIT),
     # KAM-586.
     ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
      'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
@@ -10640,12 +10770,12 @@ MUTACOES = [
     ("comandos: «menu» guarda-se como o nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
      "    if pede_o_menu(texto):\n", "    if False:\n", AGR_UNIT),
     ("estado da conversa: uma frase vaga volta a esvaziar o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/passos.py",
-     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: frozenset((SEM_CARRINHO, POR_PAGAR)), MODELO: _NENHUMA}",
+     "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: SEM_NADA_A_PERDER, MODELO: _NENHUMA}",
      "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _NENHUMA}", AGR_UNIT),
     ("estado da conversa: o modelo passa a conversa sozinho", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     'if lida == "humano" and not permitido(PASSAR, MODELO, fase):', "if False:", AGR_UNIT),
+     'if lida == "humano" and not permitido(PASSAR, MODELO, ponto):', "if False:", AGR_UNIT),
     ("estado da conversa: o modelo junta a um carrinho aberto", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     'if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):', "if False:", AGR_UNIT),
+     'if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):', "if False:", AGR_UNIT),
     ("estado da conversa: num lote, uma frase vaga larga tudo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      "            and _larga_num_lote(estado, delta)\n", "", AGR_UNIT),
     ("estado da conversa: «sim» nao esvazia", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
@@ -10656,6 +10786,129 @@ MUTACOES = [
      "or not 0 <= deps.relogio() - float(visto.get(\"em\") or 0) <= PRAZO_DO_PEDIDO_S", "", AGR_UNIT),
     ("morada: «é Rua 9» junta-se a Rua 5", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
      'escolha = {**escolha, "morada_id": None}', "pass", AGR_UNIT),
+    # KAM-589. O ponto da compra, pelo que falta ao carrinho.
+    ("ponto da compra: um carrinho por confirmar conta como nenhum", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if carrinho is not None:\n", "    if False:\n", AGR_UNIT),
+    ("ponto da compra: o que falta da entrega nao se ve", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if falta is not None:\n", "    if False:\n", AGR_UNIT),
+    ("ponto da compra: o ponto de levantamento por escolher nao se ve", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     '    if carrinho.get("ponto_em_falta"):\n', "    if False:\n", AGR_UNIT),
+    ("ponto da compra: a pergunta do nome nunca vence", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     'return pergunta.get("passo") if agora - float(pergunta.get("em") or 0) <= PRAZO_DA_PERGUNTA_S else None',
+     'return pergunta.get("passo")', AGR_UNIT),
+    ("ponto da compra: um pedido registado esconde o artigo novo", "services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py",
+     "    if _ultima_oferta_valida(deps, estado) is not None and not _largada(deps, estado):\n", "    if False:\n", AGR_UNIT),
+    # KAM-597. O artigo cancelado, a lista dos pontos e o pedido por pagar.
+    ("ponto da compra: «sim» depois de cancelar repoe o artigo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        if not botao and so_responde_ao_que_largou(", "        if False and so_responde_ao_que_largou(", AGR_UNIT),
+    ("ponto da compra: o cancelar nao marca o artigo", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "                **oferta_largada(estado),\n                **largar_o_carrinho", "                **largar_o_carrinho", AGR_UNIT),
+    ("ponto da compra: um artigo que voltou ao carrinho conta como largado", "services/agr/src/kamba_agr/verticais/vendedor/escolha.py",
+     'return bool(ultima.get("largada")) and all(', 'return bool(ultima.get("largada")) or all(', AGR_UNIT),
+    ("ponto da compra: «2» na lista dos pontos muda a quantidade", "services/agr/src/kamba_agr/verticais/vendedor/escolha.py",
+     "    return dito[1] if dito is not None and 1 <= int(dito[1]) <= pontos else None", "    return None", AGR_UNIT),
+    ("ponto da compra: um numero que a lista nao tem escolhe um ponto", "services/agr/src/kamba_agr/verticais/vendedor/escolha.py",
+     "1 <= int(dito[1]) <= pontos else None", "1 <= int(dito[1]) else None", AGR_UNIT),
+    ("ponto da compra: o cancelar esquece o pedido por pagar", "services/agr/src/kamba_agr/verticais/vendedor/incerta.py",
+     'return {"cart": None} if fica else', 'return {"cart": None} if False else', AGR_UNIT),
+    ("ponto da compra: um pedido cancelado continua por pagar", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
+     "    return await acerto_do_estagio(deps, estado)\n", "    return {}\n", AGR_UNIT),
+    ("ponto da compra: um pedido que ja acabou continua por pagar", "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
+     "    acabaram = larga and abertas == ()", "    acabaram = False and abertas == ()", AGR_UNIT),
+    # KAM-598. A morada em duvida, a lista ja respondida e os varios artigos de uma frase.
+    ("pedido estragado: a conversa volta a entrar na morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     '    conta = _CONTA_O_QUE_FAZ.search(resto) is not None and',
+     '    conta = False and', AGR_UNIT),
+    ("pedido estragado: uma morada duvidosa aceita-se calada", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     '    if not certo or aberta or escolha.get("duvida"):',
+     '    if False:', AGR_UNIT),
+    ("pedido estragado: com a duvida aberta o pedido segue", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     '(A_CONFIRMAR if escolha.get("duvida") else None)',
+     'None', AGR_UNIT),
+    ("pedido estragado: o que se escreve na duvida toma o lugar da morada", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     '    if aberta and _CORRIGE_A_MORADA.match(sem_acento_minusculo(texto)):',
+     '    if aberta:', AGR_UNIT),
+    ("pedido estragado: um botao antigo larga a morada certa", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     'return _por_escrever(actual) if em_falta(actual) == A_CONFIRMAR else actual, (), {}',
+     'return _por_escrever(actual), (), {}', AGR_UNIT),
+    ("pedido estragado: «enganei-me» guarda-se como morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     '    if enganou_se is not None:\n',
+     '    if False:\n', AGR_UNIT),
+    ("pedido estragado: «enganei-me, quero cancelar» nao cancela", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     'if lido.tipo in (NADA, ESPERA) or (em and lido.tipo != ORDEM) else None',
+     'if True else None', AGR_UNIT),
+    ("pedido estragado: ao lado do bairro a conversa aceita-se", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     '    if resto and lido is not None and pode_nao_ser_um_sitio(resto) and nova.get("morada_id"):',
+     '    if False:', AGR_UNIT),
+    ("pedido estragado: uma lista ja respondida troca o bairro", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     '        if velha is not None and ja_respondida(estado, velha):',
+     '        if False:', AGR_UNIT),
+    ("pedido estragado: uma quadra com numero le-se como posicao", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     're.fullmatch(r"\\W*\\d{1,2}\\W*", frase) is not None',
+     're.search(r"\\d", frase) is not None', AGR_UNIT),
+    ("pedido estragado: o segundo artigo da frase cala-se", "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py",
+     '            certos = len(pedidos) > 1\n',
+     '            certos, pedidos, escrito = False, (escrito,), ""\n', AGR_UNIT),
+    ("pedido estragado: o artigo que falta nao se diz", "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py",
+     'achados, faltam=por_achar > 0)',
+     'achados, faltam=False)', AGR_UNIT),
+    ("pedido estragado: junta-se um artigo que o cliente nao disse", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     '    if not pedidas or not set(pedidas) <= set(do_nome):',
+     '    if not pedidas or not set(pedidas) & set(do_nome):', AGR_UNIT),
+    ("pedido estragado: uma saudacao conta como artigo", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     'if re.search(r"\\w", p) and not _so_cortesia(p)]',
+     'if re.search(r"\\w", p)]', AGR_UNIT),
+    ("pedido estragado: 5 kg sao cinco sacos", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     '        if _PEDE_A_MEDIDA.search(sem_acento_minusculo(pedido)):',
+     '        if False:', AGR_UNIT),
+    # KAM-603. Morrem no `test_aviso_do_ritmo.py` do AGR, menos as duas da base.
+    ("aviso do ritmo: sai um por mensagem descartada", "services/agr/src/kamba_agr/admissao.py",
+     "        novo = invocacao.conversation_id not in self._excedido\n", "        novo = True\n", AGR_UNIT),
+    ("aviso do ritmo: a memoria do excesso nunca acaba", "services/agr/src/kamba_agr/admissao.py",
+     "            del self._excedido[chave]\n", "            pass\n", AGR_UNIT),
+    ("aviso do ritmo: o descarte volta a ser calado", "services/agr/src/kamba_agr/api_interna.py",
+     "                        and not await avisar_o_cliente(invocacao)\n", "                        and False\n", AGR_UNIT),
+    ("aviso do ritmo: uma falha gasta o aviso do excesso", "services/agr/src/kamba_agr/api_interna.py",
+     "                        admissao.esquecer_o_excesso(invocacao)\n", "                        pass\n", AGR_UNIT),
+    ("aviso do ritmo: o dono le uma frase que nao e verdade para ele", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "invocacao.persona != PERSONA_DONO and ", "", AGR_UNIT),
+    ("aviso do ritmo: uma reaccao gasta o aviso", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     " and invocacao.type not in TIPOS_IGNORADOS", "", AGR_UNIT),
+    ("aviso do ritmo: o assistente fala por cima de uma pessoa", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     " or palavra.do_humano or ", " or ", AGR_UNIT),
+    ("aviso do ritmo: uma falha do aviso repete a mensagem", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "        except Exception:  # noqa: BLE001 — ver a nota do modulo\n", "        except ZeroDivisionError:\n", AGR_UNIT),
+    ("aviso do ritmo: cada replica avisa", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "            if cursor.fetchone() is not None:\n", "            if False:\n", "tests_agr"),
+    ("aviso do ritmo: as replicas nao esperam uma pela outra", "services/agr/src/kamba_agr/aviso_do_ritmo.py",
+     "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", "SELECT hashtextextended(%s, 0)", "tests_agr"),
+    # KAM-599. Morrem no `test_saidas_do_ecra.py`, menos a do SQL, que so a base prova.
+    ("saida do ecra: uma resposta sem opcoes sai sem saida", "services/agr/src/kamba_agr/saidas_do_ecra.py",
+     "    if not ids:\n", "    if False:\n", AGR_UNIT),
+    ("saida do ecra: com carrinho, nada leva de volta a compra", "services/agr/src/kamba_agr/saidas_do_ecra.py",
+     "    return (abrir,)\n", "    return ()\n", AGR_UNIT),
+    ("saida do ecra: junta-se a um ecra cheio", "services/agr/src/kamba_agr/saidas_do_ecra.py",
+     "len(ids) >= maximo or ", "", AGR_UNIT),
+    ("saida do ecra: quem tem um pedido por pagar vai ao menu", "services/agr/src/kamba_agr/saidas_do_ecra.py",
+     "(O_PEDIDO if por_pagar else OPCAO_VER_O_MENU)", "OPCAO_VER_O_MENU", AGR_UNIT),
+    ("saida do ecra: a conversa de antes muda", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     "not (deps.jornada and deps.estado_da_conversa and", "not (deps.jornada and", AGR_UNIT),
+    ("saida do ecra: quem abusa recebe botoes", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     "        or travada  #", "        or False  #", AGR_UNIT),
+    ("saida do ecra: a localizacao leva outros botoes", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     '        or (rascunho.get("pede_localizacao") and', "        or (False and", AGR_UNIT),
+    ("saida do ecra: um texto comprido fica sem saida", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     '        or rascunho.get("media")\n', '        or rascunho.get("media") or len(texto) > MAXIMO_DO_TEXTO_COM_BOTOES\n', AGR_UNIT),
+    ("saida do ecra: sem o menu, «Ver o menu» e um beco", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     " and deps.menu_de_entrada)  #", ")  #", AGR_UNIT),
+    ("saida do ecra: as saidas contam como uma pergunta", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     '(*(rascunho.get("botoes") or ()), *(rascunho.get("lista") or ()))', "(*botoes, *lista)", AGR_UNIT),
+    ("saida do ecra: o modelo escolhe entre saidas", "services/agr/src/kamba_agr/escolhas.py",
+     '        if all(o.id == "falar_com_humano" or o.id.startswith(PREFIXO_DE_ABRIR) for o in opcoes):\n', "        if False:\n", AGR_UNIT),
+    ("saida do ecra: em lista, as saidas tapam a pergunta", AG_OPCOES_ABERTAS,
+     '_ECRA: Final = "coalesce(lista, botoes)"', '_ECRA: Final = "botoes"', "tests_agr"),
+    ("saida do ecra: o ecra de saidas tapa a lista do bairro", AG_OPCOES_ABERTAS,
+     "AND NOT (jsonb_array_length({_ECRA}) = 2 AND", "AND NOT (jsonb_array_length({_ECRA}) = 99 AND", "tests_agr"),
     # KAM-584. O aviso do prazo de um pedido manda escrever «já paguei», e declarava-se o outro.
     ("ja paguei: com um fechado por prazo ao lado, declara o outro", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "    if com_prazo and not pedido and cobranca is None:", "    if False:", AGR_UNIT),
@@ -10857,7 +11110,7 @@ MUTACOES = [
      "if False:",
      AGR_UNIT),
     ("revisao: o tecto dos botoes conta a marca em vez do nome", AG_SAIDA,
-     "or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
+     "or depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      "or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      AGR_UNIT),
     # A morada (KAM-398): os do `TestComARevisao` da entrega, e o ensaio da base que olha para a Graph.
@@ -11002,8 +11255,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_cancelar_durante_a_duvida_nao_larga_nem_promete`.
     ("encomenda incerta: cancelar larga o que pode ja ser encomenda", "services/agr/src/kamba_agr/verticais/vendedor/incerta.py",
-     'return {} if por_esclarecer(deps, estado) else {',
-     'return {} if False else {',
+     '    if por_esclarecer(deps, estado):\n        return {}\n',
+     '',
      AGR_UNIT),
     # `test_cancelar_durante_a_duvida_tambem_nao_larga_o_guardado`.
     ("encomenda incerta: cancelar diz que largou o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
@@ -12313,6 +12566,86 @@ MUTACOES = [
      "        if not _autenticado_ou_fechado(pedido, credencial):\n            return _nao_autorizado()\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-362 (a fotografia do produto)
+    #
+    # `test_foto_do_produto_schema`: a foto que o dono enviou nunca e a que o cliente ve.
+    ("foto do produto: a base aceita a foto do dono na oferta", REV_FOTO_DO_PRODUTO,
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('produto')}'",
+     "f\"CHECK (foto_ref ~ '{forma_da_chave('(produto|catalogo)')}'",
+     "tests"),
+    ("foto do produto: o downgrade nao ve as respostas com fotografia", REV_FOTO_DO_PRODUTO,
+     '    op.execute(f"ALTER TABLE {RESPOSTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `tests_produtos/test_foto_do_produto.py`.
+    ("foto do produto: grava-se num produto apagado", "services/com/src/produtos/consultas.ts",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL",
+     "FROM nova\n   WHERE tenant_id = $1 AND sku = $2",
+     PRODUTOS),
+    ("foto do produto: grava-se num produto que o dono parou", "services/com/src/produtos/consultas.ts",
+     "AND deleted_at IS NULL AND estado = 'publicado'\n  RETURNING sku\n", "AND deleted_at IS NULL\n  RETURNING sku\n", PRODUTOS),
+    ("foto do produto: le-se a de um artigo fora da venda", "services/agr/src/kamba_agr/foto_do_produto.py",
+     "AND sku = %s AND publicado", "AND sku = %s", PRODUTOS),
+    ("foto do produto: uma pesquisa le a coluna do lado", IDX_AJUDA,
+     "         0::real AS o_score, v.stock_nivel, v.media_ref\n    FROM a",
+     "         0::real AS o_score, v.stock_nivel, v.sku\n    FROM a",
+     PRODUTOS),
+    # `test_foto_do_produto.TestQuandoSai` e `TestSeCabe`.
+    ("foto do produto: sai em cada mensagem sobre o artigo", FOTO_NO_VENDEDOR,
+     "    return sku not in _vistas(deps, estado)\n", "    return True\n", AGR_UNIT),
+    ("foto do produto: uma leitura que falha parte o turno", FOTO_NO_VENDEDOR,
+     "        except Exception:  # noqa: BLE001 — sem a imagem, o artigo mostra-se na mesma\n            return sem\n",
+     "        except ZeroDivisionError:\n            return sem\n",
+     AGR_UNIT),
+    ("foto do produto: com botoes, um texto comprido leva-a", FOTO_NO_VENDEDOR,
+     "if botoes and depois_do_envio(texto) > MAXIMO_DO_TEXTO_COM_BOTOES:", "if False:", AGR_UNIT),
+    ("foto do produto: sai no que uma pessoa aprovou sem a ver", FOTO_NO_VENDEDOR,
+     ' or (estado.get("concierge") or {}).get("decisao") is not None:', ":", AGR_UNIT),
+    ("foto do produto: a loja em baixo mostra-a sem o preco", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if com_foto and not tem_o_total and not em_baixo:", "if com_foto and not tem_o_total:", AGR_UNIT),
+    # `tests/resposta.test.ts` e `tests/outbound.limites.test.ts`: a fotografia nunca custa a resposta.
+    ("foto do produto: um ficheiro que falta cala a resposta", RESPOSTA_EFEITO,
+     '  } catch (erro) {\n    opcoes.aoTratar?.("imagem_nao_enviada", motivoDaFoto(erro));\n    return pedido;\n',
+     '  } catch (erro) {\n    throw erro;\n',
+     SAIDA),
+    ("foto do produto: o armazenamento parado prende a resposta", RESPOSTA_EFEITO,
+     "    return await Promise.race([lerArte(opcoes, tenantId, mediaRef), tarde]);",
+     "    void tarde.catch(() => undefined);\n    return await lerArte(opcoes, tenantId, mediaRef);",
+     SAIDA),
+    ("foto do produto: a Meta recusa a imagem e a resposta nao sai", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "return resposta;", SAIDA),
+    ("foto do produto: repete-se um envio que pode ter saido", "packages/core-ts/src/outbound/cliente.ts",
+     "if (resposta.ok || !RECUSAS_DO_CONTEUDO.includes(resposta.codigo)) return resposta;", "if (resposta.ok) return resposta;",
+     SAIDA),
+    # `libs/py-core/tests/test_catalogo.py`.
+    ("foto do produto: a que tem um preco escrito vai ao cliente", CATALOGO_PIPELINE_DO_DONO,
+     "self.copia_da_foto is not None and foto_vai_ao_cliente(linha):", "self.copia_da_foto is not None:", PYCORE_UNIT),
+    ("foto do produto: o dono espera pelo armazenamento parado", CATALOGO_PIPELINE_DO_DONO,
+     "copia.result(timeout=TECTO_DA_FOTO_S if resta is None else max(0.0, min(resta, TECTO_DA_FOTO_S)))", "copia.result()",
+     PYCORE_UNIT),
+    ("foto do produto: sem se saber se tem preco, vai na mesma", CATALOGO_PIPELINE_DO_DONO,
+     "{}, preco_sugerido=FOTO_POR_LER, custo=custo)", "{}, preco_sugerido=FOTO_SEM_PRECO, custo=custo)",
+     PYCORE_UNIT),
+    ("foto do produto: a copia que falha desfaz a publicacao", CATALOGO_PIPELINE_DO_DONO,
+     "            self.foto_falhou(linha.tenant_id, type(erro).__name__)\n", "            raise\n", PYCORE_UNIT),
+    # ------------------------------ KAM-606 (o dono tira a fotografia)
+    #
+    # `test_foto_do_produto_schema`, `test_tirar_a_fotografia` e `test_fotografias_tiradas`.
+    ("tirar a fotografia: a foto do dono entra nas que se apagam", REV_TIRAR_A_FOTO, "{_UUID}/produto/", "{_UUID}/[a-z]+/", "tests"),
+    ("tirar a fotografia: o botao antigo poe-a de volta", "services/com/src/produtos/consultas.ts",
+     "SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,", "SET foto_ref = chave,", "tests_entrada"),
+    ("tirar a fotografia: a copia que o botao antigo regravou fica guardada", "services/com/src/produtos/consultas.ts",
+     "THEN clock_timestamp() ELSE foto_por_apagar_at END", "THEN foto_por_apagar_at ELSE foto_por_apagar_at END", "tests_entrada"),
+    ("tirar a fotografia: qualquer um a tira", TIRAR_A_FOTO,
+     '      if (actor.kind !== "dono") return erro("VALIDATION_ERROR");\n', "", "tests_entrada"),
+    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO, "        await cliente.query(SQL_AUDITAR, [", "        void ([", "tests_entrada"),
+    ("tirar a fotografia: repetir audita outra vez", TIRAR_A_FOTO, " AND foto_ref IS NOT NULL\n", "\n", "tests_entrada"),
+    ("tirar a fotografia: a que falha da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     "await sto.delete({ tenantId }, { key } as never);", "await sto.delete({ tenantId }, { key } as never).catch(() => {});", "tests_lote"),
+    ("tirar a fotografia: a que voltou sem marca fica guardada", FOTOGRAFIAS_DO_LOTE,
+     "($1::boolean AND cardinality(fotos_retiradas) > 0)", "($1::boolean AND false)", "tests_lote"),
+    ("tirar a fotografia: a regravada a meio da-se por apagada", FOTOGRAFIAS_DO_LOTE,
+     " AND foto_por_apagar_at = $3::timestamptz\n", " AND $3::timestamptz IS NOT NULL\n", "tests_lote"),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -12757,8 +13090,8 @@ MUTACOES = [
      '',
      "tests_lote"),
     ("loja por nascer: a loja desfeita aponta para a chave antiga", CICLO_DA_LOJA,
-     'await comTenant(bd, tenantId, () => bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]));',
-     '{}',
+     'await bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]);',
+     '',
      "tests_lote"),
     ("loja por nascer: so se desfazem os passos concluidos", CICLO_DA_LOJA,
      'l.status !== "compensado" && PASSOS',
@@ -12772,8 +13105,12 @@ MUTACOES = [
      'desligado: portas === "desligado" ? l.por_criar : 0',
      'desligado: 0',
      "tests_lote"),
+    ("purga externa: a conta da loja que saiu da-se por apagada sem desaparecer", "packages/core-ts/src/offboarding/purga_externa.ts",
+     'if (apagada) await o.portas.chatwoot.esperarQueDesapareca(conta);',
+     ';',
+     "tests_lote"),
     ("loja por nascer: a conta da loja desfeita fica no Chatwoot", "packages/core-ts/src/hnd/ligacao.ts",
-     'await o.arquivo.apagarConta(conta.id);',
+     'await o.arquivo.apagarConta(conta);',
      ';',
      "tests_lote"),
     ("loja por nascer: os segredos da loja desfeita ficam", "packages/core-ts/src/hnd/ligacao.ts",
@@ -13771,6 +14108,10 @@ MUTACOES = [
      'if (l === null || !l.provado || l.doAnterior || l.email === null) return "sem_email";',
      'if (l === null || !l.provado || l.email === null) return "sem_email";',
      "tests_avisos"),
+    ("saida: o certificado vai para o email do dono anterior", "packages/core-ts/src/avisos/contacto_email.ts",
+     "if (l?.email == null || !l.provado || l.doAnterior) return",
+     "if (l?.email == null || !l.provado) return",
+     "tests_avisos"),
     ("email de entrada: um email retirado a meio abre o painel", "packages/core-ts/src/avisos/contacto_email.ts",
      "return agora !== null && agora.provado && !agora.doAnterior && Buffer.compare(agora.cifrado, antes.cifrado) === 0;",
      "return true;",
@@ -14560,7 +14901,7 @@ MUTACOES = [
     # O que o cliente respondeu ficava no *checkpoint* e ia ao modelo:
     # `test_o_nome_nao_fica_na_conversa_nem_nas_respostas`.
     ("dados do cliente: a resposta fica na conversa", DADOS_NO_AGR,
-     "return tuple(_ler(aberta, t) is not None for t in textos)",
+     "return tuple(_ler(aberta, t) is not None and not aprendido.perigo_a_vista(t) for t in textos)",
      "return tuple(False for t in textos)",
      "agr_unit"),
     # `test_transitoria_nao_avanca_e_pede_para_tentar_depois`.
@@ -14875,10 +15216,8 @@ MUTACOES = [
      "tests_lote"),
     # ------------------------------ KAM-058 (revisao da regua de cobranca)
     #
-    # Sete. As quatro da revisao tiram uma barreira que so a base tem, e matam-
-    # nas os ensaios nomeados do `db/tests_pagamentos/test_regua_de_cobranca.py`.
-    # As tres do motor (`REGUA_TS`) tiram uma guarda do `correrRegua`, e matam-
-    # nas os ensaios que correm o motor ou o SQL dele contra a base.
+    # Quatro: cada uma tira uma barreira que so a base tem, e matam-nas os ensaios nomeados do
+    # `db/tests_pagamentos/test_regua_de_cobranca.py`. As do motor estao a seguir, no KAM-534.
     #
     # Dois passos iguais no mesmo ciclo — o criterio 1:
     # `test_um_passo_por_ciclo`.
@@ -14894,38 +15233,66 @@ MUTACOES = [
      '    op.execute("ALTER TABLE platform.billing_dunning_steps NO FORCE ROW LEVEL SECURITY")\n',
      "tests_pagamentos"),
     # O lote reescreve um passo `cancelado` como `notificado`:
-    # `test_o_lote_so_insere_e_a_aplicacao_nada`.
+    # `test_o_lote_so_insere_e_diz_que_chegou_e_a_aplicacao_nao_escreve`.
     ("regua: o lote actualiza passos", REV_REGUA,
      '"GRANT SELECT, INSERT ON platform.billing_dunning_steps TO kamba_batch"',
      '"GRANT SELECT, INSERT, UPDATE ON platform.billing_dunning_steps TO kamba_batch"',
      "tests_pagamentos"),
-    # Um passo que diz ter avisado sem dizer por onde:
-    # `test_so_a_suspensao_suspende_e_so_um_aviso_que_saiu_tem_canal`.
-    ("regua: o canal solta-se do resultado", REV_REGUA,
-     "              CHECK ((canal IS NOT NULL) = (resultado IN ('notificado', 'suspenso'))),\n",
-     "              CHECK (true),\n",
+    # Um passo que diz ter avisado sem dizer por onde (a `0208` reescreve o `CHECK` da `0062`):
+    # `test_so_a_paragem_para_e_so_um_aviso_que_saiu_tem_canal`.
+    ("regua: o canal solta-se do resultado", REV_MENSALIDADE,
+     "              CHECK ((canal IS NOT NULL) = (resultado IN ('notificado', 'suspenso', 'parado')))\n",
+     "              CHECK (true)\n",
      "tests_pagamentos"),
-    # A regua deixa de adiar a suspensao de um tenant `restrito` e grava-a como
-    # `sem_transicao`: quando a Meta levantar a restricao com a divida por
-    # pagar, ninguem suspende (criterio 7, achado 7 da revisao adversarial):
-    # `um tenant restrito não é suspenso nem sai do restrito`, que exige que
-    # nada se grave enquanto adia.
-    ("regua: deixa de adiar a suspensao de um restrito", REGUA_TS,
-     '        if (estado === "restrito" || estado === "suspenso") {\n',
-     '        if (estado === "suspenso") {\n',
+    # ------------------------------ KAM-534 (a mensalidade da loja)
+    #
+    # O assistente para com um pagamento a meio, por falha nossa: `ninguém pára por falha nossa`.
+    ("mensalidade: para com uma aprovacao a meio", REGUA_TS,
+     "            if (!payVivo || linha.a_aprovar === true) {\n",
+     "            if (!payVivo) {\n",
      "tests_lote"),
-    # Pagar a assinatura levanta uma sancao de T&S que chegou depois da
-    # suspensao da regua (achado 1 da revisao adversarial):
-    # `test_a_reposicao_so_levanta_o_que_a_regua_suspendeu`.
-    ("regua: a reposicao ignora as sancoes de T&S", REGUA_TS,
-     "              AND s.passo IN ('suspensao', 'encerramento')\n",
-     "              AND false\n",
+    # Pagar levanta uma sancao do Trust & Safety: `a suspensão do Trust & Safety manda`.
+    ("mensalidade: uma loja suspensa continua a pagar", REGUA_TS,
+     "CASE t.estado WHEN 'suspenso' THEN 'suspensa' WHEN",
+     "CASE t.estado WHEN 'suspenso' THEN 'ativa' WHEN",
+     "tests_lote"),
+    # Quem volta paga os dias em que esteve parado: `quem não paga: o assistente pára no D+10`.
+    ("mensalidade: os dias parados cobram-se", REGUA_TS,
+     "       SET assistente_parado_em = NULL, cobrar_desde = greatest(s.cobrar_desde, $1::date)\n",
+     "       SET assistente_parado_em = NULL, cobrar_desde = CASE WHEN $1::date IS NULL THEN NULL ELSE s.cobrar_desde END\n",
+     "tests_lote"),
+    # O valor do mes nao e a soma das parcelas: `test_as_parcelas_somam_o_valor_do_mes`.
+    ("mensalidade: as parcelas nao somam o mes", REV_MENSALIDADE,
+     "          IF (SELECT sum(i.valor_minor) FROM",
+     "          IF false AND (SELECT sum(i.valor_minor) FROM",
      "tests_pagamentos"),
-    # A reposicao levanta uma suspensao que nao e dela (uma sancao):
-    # `test_a_reposicao_so_levanta_o_que_a_regua_suspendeu`.
-    ("regua: a reposicao ignora o motivo da suspensao", REGUA_TS,
-     "           ORDER BY l.em DESC LIMIT 1) = $1\n",
-     "           ORDER BY l.em DESC LIMIT 1) IS NOT NULL AND $1::text IS NOT NULL\n",
+    # A mesma pessoa confirma a conta que propos: `test_uma_pessoa_propoe_e_outra_escreve_o_iban_inteiro`.
+    ("mensalidade: quem propoe a conta confirma-a", REV_MENSALIDADE,
+     "          ELSIF v_mudanca.proposta_por = v_operador THEN\n",
+     "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # Um valor que nao e o da cobranca aprova-se: `test_duas_pessoas_veem_o_dinheiro`.
+    ("mensalidade: aprova-se outro valor", REV_MENSALIDADE,
+     "          ELSIF p_valor_minor IS DISTINCT FROM v_valor THEN\n",
+     "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # ------------------------------ KAM-605 (o dono diz que ja transferiu)
+    #
+    # Uma declaracao feita a meio da volta nao se ve, e o aviso ou a paragem saem na mesma. O `continue` da volta nao se muta: com
+    # esta guarda, tira-lo nao muda nada.
+    ("ja transferi: a declaracao nao segura a paragem", REGUA_TS,
+     "AND NOT ${HA_DECLARACAO} AND ($3 <> 'paragem'",
+     "AND ($3 <> 'paragem'",
+     "tests_lote"),
+    # Sem o tecto, uma loja adia sem fim: `test_o_tecto`.
+    ("ja transferi: a terceira por encontrar ainda segura", REV_JA_TRANSFERI,
+     "d.recusado_at > now() - interval '180 days') < 2\n",
+     "d.recusado_at > now() - interval '180 days') < 99\n",
+     "tests_pagamentos"),
+    # Uma recusa por cima de quem ja viu o dinheiro: `test_quem_ja_viu_o_dinheiro_ganha`.
+    ("ja transferi: recusa-se o que outra pessoa ja viu", REV_JA_TRANSFERI,
+     "            RETURN 'mensalidade_ja_vista';\n",
+     "            NULL;\n",
      "tests_pagamentos"),
     # ------------------------------ KAM-117 (revisao dos KPIs de churn)
     #
@@ -15467,6 +15834,11 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         RAIZ / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
         destino / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
     )
+    # KAM-143: os guioes de operacao (600 KB). O `test_corrigir_telefone.py` da
+    # `tests_entrada` e dois da `tests_lote` correm a consulta que o guiao manda
+    # correr; sem a pasta a linha de base cai com `FileNotFoundError` (corrida
+    # `52719274695`, fatias 1 a 4).
+    shutil.copytree(RAIZ / "docs" / "runbooks", destino / "docs" / "runbooks", ignore=ignorar)
     for pasta in (("infra", "compose"), ("infra", "k3s"), ("infra", "backup"),
                   ("infra", "modules"), ("policy", "categorias")):
         shutil.copytree(RAIZ.joinpath(*pasta), destino.joinpath(*pasta), ignore=ignorar)
@@ -15500,6 +15872,8 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
                    "eval_search"):
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
     shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
+    # KAM-604: o `test_corpus_cego` confere que a prova nao entrou no treino.
+    shutil.copytree(RAIZ / "eval" / "guardas", destino / "eval" / "guardas", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-143: a sonda, que o `tests_integracao/base.py` importa. Sem ela a linha
     # de base dessa suite nao carregava, e as fatias com as duas mutacoes do
@@ -15881,10 +16255,8 @@ def _copiar_para_o_isolamento(destino: Path, ignorar) -> None:
         ignore=ignorar,
     )
     # **Todo o `db/*.py`, e nao so este ficheiro.** O corpus do *lint* passou a
-    # ser `db/*.py` inteiro (achado 5 da revisao adversarial), e com ele vem a
-    # excepcao declarada de `db/auditoria.py#main` e o ensaio que exige o
-    # `db/auditoria.py` e o `db/ligacao.py` dentro do corpus. Com um ficheiro so
-    # na copia, a excepcao parecia **morta** e a linha de base ficava vermelha.
+    # ser `db/*.py` inteiro (achado 5 da revisao adversarial), e com ele vem o
+    # ensaio que exige o `db/auditoria.py` e o `db/ligacao.py` dentro do corpus.
     #
     # Medido no *gate* 8 a 2026-11-05, pelo
     # `test_cada_suite_de_tools_corre_verde_so_com_o_que_a_receita_copia` — o
@@ -16180,6 +16552,8 @@ MODULOS_DO_AGR_UNIT = (
     # correm aqui. O `test_estado` **nao** entra, e mediu-se porque: le o
     # `docs/tecnica/02`, que a copia nao leva, e a linha de base saia vermelha.
     "test_guardas",
+    # KAM-600.
+    "test_corpus_cego",
     # KAM-186, pela mesma razao de sempre: **sem esta linha as dezanove mutacoes
     # `grafos:` sobreviviam todas**, e as oito do `__main__` sao o defeito do
     # ticket — uma porta ligada ao sitio errado com todas as funcoes certas.
@@ -16206,6 +16580,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_regras_sem_modelo",  # KAM-563
     "test_assuntos_do_pedido",  # KAM-583
     "test_estado_da_conversa",  # KAM-587
+    "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
@@ -16218,6 +16593,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_estado_da_venda",
     # KAM-388: idem, para as mutacoes `ficha:` do AGR.
     "test_ficha_do_produto",
+    # KAM-362: idem, para as mutacoes `foto do produto:`.
+    "test_foto_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
     # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
@@ -16270,6 +16647,11 @@ MODULOS_DO_AGR_UNIT = (
     "test_pesquisa_por_descricao",
     # KAM-432: idem, para as mutacoes `aprovacao:` do AGR.
     "test_aprovacao_da_loja",
+    # KAM-598 e KAM-599: idem, para as mutacoes delas.
+    "test_tres_falhas_do_pedido",
+    "test_saidas_do_ecra",
+    # KAM-603: idem, para as mutacoes `aviso do ritmo:` do AGR.
+    "test_aviso_do_ritmo",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
@@ -16278,8 +16660,12 @@ MODULOS_DO_AGR_UNIT = (
 FORA_DO_AGR_UNIT = (
     # KAM-587: quinze segundos por mutacao, e o `test_estado_da_conversa` apanha as dela.
     "test_conversas_geradas",
+    # KAM-589: vinte segundos por mutacao, e o `test_ponto_da_compra` apanha as dela.
+    "test_tabela_da_compra",
     # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
     "test_conversor",
+    # KAM-605: nenhuma mutacao da lista toca nos avisos de uma loja parada.
+    "test_loja_parada",
     "test_admissao",
     "test_arranque",
     "test_arranque_validacao",
@@ -16390,6 +16776,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_idx_entrega",
     # KAM-415: a lista de usos.
     "test_usos",
+    # KAM-362: a fotografia do produto, ao publicar.
+    "test_catalogo",
 )
 
 

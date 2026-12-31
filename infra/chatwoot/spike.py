@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import shutil
 import subprocess
 import sys
@@ -188,10 +189,10 @@ def _token_da_plataforma(registo: Registo) -> str | None:
     return token
 
 
-def _provisionar(registo: Registo, plataforma: str) -> dict | None:
+def _provisionar(registo: Registo, plataforma: str, loja: str = "1") -> dict | None:
     """Conta, utilizador-agente, *agent bot* e *inbox* de tipo `api`."""
     estado, corpo = _pedir(
-        "POST", "/platform/api/v1/accounts", plataforma, {"name": "KAMBA spike"}
+        "POST", "/platform/api/v1/accounts", plataforma, {"name": f"KAMBA spike {loja}"}
     )
     if estado not in (200, 201):
         registo.append(("conta", "FALHOU", f"{estado}: {_curto(corpo)}"))
@@ -241,7 +242,7 @@ def _provisionar(registo: Registo, plataforma: str) -> dict | None:
         plataforma,
         {
             "name": "KAMBA provisioner",
-            "email": "provisioner@chatwoot.localhost",
+            "email": f"provisioner{loja}@chatwoot.localhost",
             # Valor sintetico de uma instancia descartavel em `127.0.0.1`: o
             # mesmo placeholder do resto do compose, com a maiuscula e o digito
             # que a politica do Chatwoot exige (medido: sem eles devolve 422
@@ -321,7 +322,7 @@ def _provisionar(registo: Registo, plataforma: str) -> dict | None:
         {
             "inbox_id": caixa["id"],
             "name": "Contacto do spike",
-            "identifier": "spike-contacto-1",
+            "identifier": f"spike-contacto-{loja}",
         },
     )
     if estado not in (200, 201):
@@ -348,6 +349,7 @@ def _provisionar(registo: Registo, plataforma: str) -> dict | None:
         "conta": conta,
         "bot": bot["id"],
         "token_do_utilizador": token_do_utilizador,
+        "contacto": contacto.get("id"),
         "origem": origem,
         "token_do_bot": bot.get("access_token", {}).get("token")
         if isinstance(bot.get("access_token"), dict)
@@ -430,7 +432,7 @@ def _o_bot_cria_contactos(registo: Registo, ids: dict) -> None:
         {
             "inbox_id": ids["inbox"],
             "name": "Contacto do bot",
-            "identifier": "spike-contacto-2",
+            "identifier": "spike-contacto-do-bot",
         },
     )
     if estado in (200, 201):
@@ -451,6 +453,87 @@ def _o_bot_cria_contactos(registo: Registo, ids: dict) -> None:
             "tempo de execucao, e isso poe uma coluna na revisao 0011",
         )
     )
+
+
+def _conversa_com_canario(registo: Registo, ids: dict) -> tuple[str, str] | None:
+    """Uma conversa nova na conta de `ids`, com uma mensagem que so ela tem, lida de volta pelo seu dono."""
+    canario = f"canario_x10_{secrets.token_hex(16)}"
+    raiz = f"/api/v1/accounts/{ids['conta']}/conversations"
+    estado, corpo = _pedir("POST", raiz, ids["token_do_utilizador"],
+                           {"inbox_id": ids["inbox"], "source_id": ids["origem"], "status": "open"})
+    if estado in (200, 201):
+        conversa = str(json.loads(corpo)["id"])
+        _pedir("POST", f"{raiz}/{conversa}/messages", ids["token_do_utilizador"],
+               {"content": canario, "message_type": "outgoing"})
+        estado, corpo = _pedir("GET", f"{raiz}/{conversa}/messages", ids["token_do_utilizador"], None)
+        if estado == 200 and canario in corpo:
+            return conversa, canario
+    registo.append((f"X-10: sonda, a conta {ids['conta']} le a sua conversa", "FALHOU", f"{estado}: {_curto(corpo)}"))
+    return None
+
+
+def _contas_cruzadas(registo: Registo, a: dict, b: dict) -> bool | None:
+    """X-10 (`docs/tecnica/08` §3.7): com os *tokens* da conta A nao se le nem se escreve na conta B (KAM-601).
+
+    Cada pedido faz-se primeiro **na conta A**. So conta como prova o que la responde bem: um *token* invalido, ou uma
+    operacao que o bot nao pode fazer em conta nenhuma, tambem davam 401 na B, e isso nao e isolamento. Depois faz-se na
+    conta B, que tem de responder 401, 403 ou 404, e pela conta A com os identificadores de B. `None` e nao medido.
+    """
+    if not (a["token_do_utilizador"] and a["token_do_bot"] and b["contacto"]):
+        registo.append(("X-10: identificadores", "FALHOU", "falta um token ou o contacto"))
+        return None
+    de_a, de_b = _conversa_com_canario(registo, a), _conversa_com_canario(registo, b)
+    if de_a is None or de_b is None:
+        return None
+    conversa_b, canario = de_b
+
+    def pedidos(conta: dict, conversa: str, procura: str) -> tuple:
+        raiz = f"/api/v1/accounts/{conta['conta']}"
+        return (
+            ("GET", f"{raiz}/conversations", None),
+            ("GET", f"{raiz}/conversations/{conversa}", None),
+            ("GET", f"{raiz}/conversations/{conversa}/messages", None),
+            ("GET", f"{raiz}/contacts", None),
+            ("GET", f"{raiz}/contacts/{conta['contacto']}", None),
+            ("GET", f"{raiz}/inboxes/{conta['inbox']}", None),
+            ("GET", f"{raiz}/search/messages?q={procura}", None),
+            ("POST", f"{raiz}/conversations/{conversa}/messages", {"content": "x10-escrita-de-a"}),
+            ("POST", f"{raiz}/conversations/{conversa}/toggle_status", {"status": "resolved"}),
+        )
+
+    fugas, provas = 0, {}
+    for quem in ("token_do_utilizador", "token_do_bot"):
+        provas[quem] = {"GET": 0, "POST": 0}
+        for na_a, na_b in zip(pedidos(a, *de_a), pedidos(b, conversa_b, canario), strict=True):
+            pode = 200 <= _pedir(na_a[0], na_a[1], a[quem], na_a[2])[0] < 300
+            estado, corpo = _pedir(na_b[0], na_b[1], a[quem], na_b[2])
+            recusado = estado in (401, 403, 404) and canario not in corpo.replace(na_b[1], "")
+            fugas += not recusado
+            provas[quem][na_a[0]] += pode and recusado
+            registo.append((
+                f"X-10: {quem} de A, {na_b[0]} {na_b[1].replace(canario, '<canario>')}",
+                "FUGA" if not recusado else "OK" if pode else "NAO PROVA",
+                f"{estado}" + ("" if pode else ", e na conta A tambem nao pode"),
+            ))
+        for caminho in (f"contacts/{b['contacto']}", f"inboxes/{b['inbox']}", f"search/messages?q={canario}"):
+            inteiro = f"/api/v1/accounts/{a['conta']}/{caminho}"
+            estado, corpo = _pedir("GET", inteiro, a[quem], None)
+            # A pesquisa devolve o termo pedido: tira-se antes de procurar, senao o eco parecia fuga.
+            limpo = corpo.replace(json.dumps(canario), "")
+            fuga = canario in limpo or (not caminho.startswith("search") and 200 <= estado < 300)
+            fugas += fuga or estado == 0 or estado >= 500
+            registo.append((f"X-10: {quem} de A, GET {inteiro.replace(canario, '<canario>')}",
+                            "FUGA" if fuga else "OK", str(estado)))
+    raiz_b = f"/api/v1/accounts/{b['conta']}/conversations/{conversa_b}"
+    _, corpo = _pedir("GET", f"{raiz_b}/messages", b["token_do_utilizador"], None)
+    _, ficha = _pedir("GET", raiz_b, b["token_do_utilizador"], None)
+    intacta = canario in corpo and "x10-escrita-de-a" not in corpo and '"status":"open"' in ficha.replace(" ", "")
+    registo.append(("X-10: a conversa de B ficou como estava", "OK" if intacta else "FUGA", ""))
+    registo.append(("X-10: pedidos que A pode fazer na sua conta e nao na B", "OK", json.dumps(provas)))
+    if fugas or not intacta:
+        return False
+    # Sem uma leitura e uma escrita que cada *token* consiga na sua conta, a recusa na outra nao diz nada.
+    return True if all(n > 0 for por_metodo in provas.values() for n in por_metodo.values()) else None
 
 
 def _escrever_evidencia(registo: Registo, veredicto: str) -> None:
@@ -520,6 +603,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     registo: Registo = []
+    # O X-10 tem registo proprio: a evidencia escrita e a do L7, e o que ele mede imprime-se no fim.
+    cruzado: Registo = []
+    isoladas: bool | None = None
     veredicto = "NAO CONCLUIDO"
     try:
         arranque = _compose("up", "-d", tempo=1800)
@@ -533,6 +619,9 @@ def main(argv: list[str] | None = None) -> int:
                 if ids is not None:
                     veredicto = _o_passo_que_decide(registo, ids)
                     _o_bot_cria_contactos(registo, ids)
+                    outra = _provisionar(cruzado, plataforma, "2")
+                    if outra is not None:
+                        isoladas = _contas_cruzadas(cruzado, ids, outra)
     except Exception as erro:  # noqa: BLE001
         # **Um defeito do script tambem e um desfecho**, e tem de ir para a
         # evidencia com o nome. Sem este bloco o `finally` escrevia a evidencia
@@ -547,7 +636,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"veredicto: {veredicto}")
     print(f"evidencia: {EVIDENCIA.relative_to(RAIZ)}")
-    for passo, desfecho, nota in registo:
+    print(f"X-10, contas isoladas: {'NAO CONCLUIDO' if isoladas is None else isoladas}")
+    for passo, desfecho, nota in registo + cruzado:
         print(f"  {desfecho:14} {passo}: {nota[:120]}")
     # **Sai com 0 mesmo num `NAO CONCLUIDO`**: o spike e uma medicao, nao um
     # gate. Quem decide se a caixa do criterio 8 se marca e quem le a evidencia.

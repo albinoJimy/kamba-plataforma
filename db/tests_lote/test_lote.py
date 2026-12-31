@@ -114,6 +114,8 @@ GRUPOS = (
     "as provas do titular na base (KAM-248)",
     # KAM-332: o pedido aberto pelo lote e o resto da purga.
     "o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)",
+    # KAM-098: o estado do pedido, outra geração dos dados e a entrega do certificado.
+    "a saída vista pelo dono, contra a base (KAM-098)",
     "o resto da purga contra a base",
     "Trust & Safety em produção contra a base",
     "a confiança gradual a correr contra a base",
@@ -155,6 +157,8 @@ TESTES_OBRIGATORIOS = (
     "a carência esconde do lote a marca de quem ainda está a correr os efeitos",
     "reaplicar um pedir_info não desfaz a fase que mudou depois da decisão; sem mudança, aplica-a",
     "o processo arranca em prod com as duas credenciais, serve /healthz e /metrics, e pára no SIGTERM",
+    # KAM-098: um cancelamento nao se desfaz com as provas de antes.
+    "um pedido cancelado não se reabre com as provas que já serviram, e reabre-se com outras",
     # KAM-339: o ensaio do criterio 4, contra a base do gate 8.
     "o kamba_app não escreve a marca, e o usado_at escrito à mão sem ela não abre (KAM-339)",
     "acertadas e depois reemitidas, as provas não abrem: a marca fica, mas a prova voltou a estar por usar (KAM-339)",
@@ -174,13 +178,22 @@ TESTES_OBRIGATORIOS = (
     # controlo sem tranca) e a ordem dos parametros do `transitar`.
     "vinte reservas de casos novos com uma vaga dão uma; sem a tranca do adaptador, mais",
     "convite, expiração e desistência pelo serviço escrevem cada coluna no sítio dela",
-    # KAM-058: a regua de cobranca, pelo `correrRegua` verdadeiro como
-    # `kamba_batch` sobre o `transition_tenant` da `0058` (criterios 1, 2, 3 e 7).
-    "onze dias pelo motor verdadeiro: três passos, uma suspensão com registo e evento, o CHR recusa, e o pagamento repõe",
-    "o UNIQUE (billing_cycle_id, passo) recusa um passo repetido escrito à mão pelo lote",
-    "o pagamento no D+9 cancela o passo pendente e o tenant não é suspenso",
-    "um tenant restrito não é suspenso nem sai do restrito",
-    "vinte tenants pagos repõem-se numa volta, e a volta dura menos do que o intervalo",
+    # KAM-058 e KAM-534: a mensalidade, pelas duas voltas verdadeiras (a do `pay` como `kamba_pay` e a da regua como
+    # `kamba_batch`), com as pessoas pela consola.
+    "da loja activa ao mês pago: 30 dias grátis, um mês com as parcelas, dois avisos, e quem paga a tempo não pára",
+    "quem não paga: o assistente pára no D+10, a loja fica como estava, e o pagamento liga-o na volta seguinte sem cobrar os dias parados",
+    "um processo parado três dias, ou um SMS que não chega, atrasa a paragem: nunca saem dois avisos seguidos",
+    "um envio de que não se sabe o fim não se repete, e sem número fica para uma pessoa, que o dá por dito",
+    "ninguém pára por falha nossa: com o pay parado, com uma aprovação a meio, ou com a flag da paragem desligada",
+    "nas horas de silêncio nada sai e ninguém pára",
+    "o teste que acaba a 28, 29, 30 ou 31, e em Fevereiro: ninguém paga dias dele, nem um dia a mais",
+    "um acordo soma-se à base, conta do mês seguinte e avisa-se antes; o de outra loja não se mistura",
+    "um módulo só se liga com preço decidido, paga-se do mês seguinte, aguenta uma mudança de plano e desliga-se quando acaba",
+    "a base sobe para todas no mês seguinte, e sem preço não se abre mês nenhum",
+    "a suspensão do Trust & Safety manda: não se cobra nem se avisa, e pagar não a levanta",
+    "dois processos ao mesmo tempo dão um mês, uma cobrança e um aviso",
+    "a loja cujo número só vive na plataforma lê que ninguém vai responder",
+    "vinte lojas pagas voltam numa volta, e as duas voltas cabem no minuto",
     # KAM-098: o off-boarding pelo codigo TypeScript, como `kamba_batch` — o
     # pedido com a dupla confirmacao (1, adversarial a), o canal pelo guarda da
     # saga (3), o cancelamento em D3 (adversarial b) e a revogacao com o

@@ -2,14 +2,14 @@
  * Que fornecedor manda o SMS neste processo (KAM-483).
  *
  *     KAMBA_SMS_PROVIDER por escolher       o falso
- *     `kassala`, sem a chave ou sem a lista  o falso, e o registo di-lo
- *     `kassala`, com as duas                 a Kassala **só para os números da lista**; o falso para o resto
+ *     um nome do `fornecedores.json`         esse fornecedor **só para os números da lista**; o falso para o resto
+ *     esse nome, sem chave dele ou sem lista o falso, e o registo di-lo
  *
  * Em `prod` não há omissão nem falso (KAM-574): escolhe-se na `KAMBA_SMS_ENVIO`.
  *
  *     por escolher                           recusa
  *     `desligado`                            ninguém recebe, e quem pede um código lê que agora não é possível
- *     `ligado`                               a Kassala, para todos; sem a chave ou sem a autorização da APD, recusa
+ *     `ligado`                               o fornecedor escolhido, para todos; sem chave dele ou sem a autorização da APD, recusa
  *
  * A lista existe porque o fornecedor não tem ambiente de teste, e as lojas e os clientes de `staging` são
  * inventados: um número inventado pode ser de alguém, e o registo está numa página pública. É o critério 8
@@ -22,8 +22,9 @@ import { SmsError, type Desligar, type Estado, type OuvinteDeRecibo, type Result
 import { INDICATIVO, cunharDestino, type Destino } from "./destino.ts";
 import { FakeSmsProvider } from "./fake.ts";
 import { AMBIENTE_BLOQUEANTE, FORNECEDOR_PENDENTE, VARIAVEIS, agregadorDeSms, type ProcessEnv } from "./fornecedor.ts";
-import { KASSALA, KassalaSms, transporteDaKassala, type Transporte } from "./kassala.ts";
 import type { NomeDeModelo, Parametros } from "./modelos.ts";
+import { chavesDoFornecedor, perfilDeSms, type PerfilDeSms } from "./perfil.ts";
+import { SmsPorHttp, transporteDeSms, type Transporte } from "./por_http.ts";
 import { REF_DESTINOS } from "./refs.ts";
 import { anelDaCredencial } from "./segredos.ts";
 
@@ -115,6 +116,19 @@ class SoParaAutorizados implements SmsProvider {
   }
 }
 
+/** O fornecedor que a `KAMBA_SMS_PROVIDER` nomeia. Vazia, ou com um nome que não está no `fornecedores.json`, levanta. */
+export function fornecedorEscolhido(env: ProcessEnv): PerfilDeSms {
+  const perfil = perfilDeSms((env[VARIAVEIS.provider] ?? "").trim().toLowerCase());
+  if (perfil === null) throw new SemFornecedorDeSmsError(`a ${VARIAVEIS.provider} nao e de nenhum fornecedor do fornecedores.json`);
+  return perfil;
+}
+
+/** As chaves deste fornecedor que estão no cofre. Vazio se não há nenhuma dele. */
+export async function chavesNoCofre(cofre: SecretProvider, perfil: PerfilDeSms): Promise<readonly string[]> {
+  const anel = await seHouver(anelDaCredencial(cofre));
+  return anel === null ? [] : chavesDoFornecedor(anel, perfil);
+}
+
 /** O valor de um segredo opcional, ou `null` se não está no cofre. */
 async function seHouver<T>(leitura: Promise<T>): Promise<T | null> {
   try {
@@ -140,18 +154,19 @@ export async function fornecedorDeSms(o: {
   if (emProducao && envioEmProducao(o.env) === "desligado") return new SmsDesligado();
   // Em `prod`, levanta sem o estado `autorizado` e a referência da APD.
   const { provider } = agregadorDeSms({ ...o.env, [VARIAVEIS.ambiente]: o.ambiente }).subprocessador;
-  if (provider !== KASSALA && (emProducao || provider !== FORNECEDOR_PENDENTE)) throw new SemFornecedorDeSmsError(`a ${VARIAVEIS.provider} nao e de nenhum fornecedor ligado`);
+  if (provider === FORNECEDOR_PENDENTE) return new FakeSmsProvider();
+  const perfil = fornecedorEscolhido({ [VARIAVEIS.provider]: provider });
+  const chaves = await chavesNoCofre(o.cofre, perfil);
+  const verdadeiro = (): SmsProvider =>
+    new SmsPorHttp({ perfil, chaves, transporte: o.transporte ?? transporteDeSms({ env: o.env, url: perfil.url }), alerta: o.alerta });
   if (emProducao) {
     // Sem lista: em `prod` os números são de quem os deu. E sem falso: uma parte dos SMS por mandar não se via.
-    const doCofre = await seHouver(anelDaCredencial(o.cofre));
-    if (doCofre === null) throw new EnvioDeSmsPorEscolherError(`${VARIAVEL_DO_ENVIO} ligado, e falta a chave do fornecedor`);
-    return new KassalaSms({ chaves: doCofre, transporte: o.transporte ?? transporteDaKassala({ env: o.env }), alerta: o.alerta });
+    if (chaves.length === 0) throw new EnvioDeSmsPorEscolherError(`${VARIAVEL_DO_ENVIO} ligado, e falta a chave do fornecedor`);
+    return verdadeiro();
   }
   const falso = new FakeSmsProvider();
-  if (provider === FORNECEDOR_PENDENTE) return falso;
-  const chaves = await seHouver(anelDaCredencial(o.cofre));
   const lista = await seHouver(o.cofre.get(REF_DESTINOS)); // kamba:secrets-inventory dinamico a constante REF_DESTINOS do refs.ts e a dona do nome; alcanca sms_destinos_autorizados
-  if (chaves === null || lista === null) {
+  if (chaves.length === 0 || lista === null) {
     o.alerta("sms_so_o_falso");
     return falso;
   }
@@ -164,6 +179,5 @@ export async function fornecedorDeSms(o: {
     o.alerta("sms_lista_invalida");
     return falso;
   }
-  const transporte = o.transporte ?? transporteDaKassala({ env: o.env });
-  return new SoParaAutorizados(new KassalaSms({ chaves, transporte, alerta: o.alerta }), falso, autorizados);
+  return new SoParaAutorizados(verdadeiro(), falso, autorizados);
 }

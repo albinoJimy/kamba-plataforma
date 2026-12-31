@@ -325,6 +325,34 @@ jobs:
       KAMBA_DB_PORT: "5432"
       KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
       KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?o cofre entrega a senha do kamba_batch}
+  - nome: leitura-da-auditoria
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: db/auditoria.py
+      simbolo: def ler_com_registo
+    papeis:
+      - kamba_audit
+    periodicidade: nunca corre sozinho; uma pessoa cria um Job a partir dele, e o Pod acaba ao fim de quinze minutos
+    fonte: >-
+      Critério 9 do KAM-012 e o KAM-601: uma pessoa lê o registo de uma loja pelo papel de auditoria, e fica lá quem leu
+      e porquê (docs/runbooks/RB-K10-incidente-de-seguranca.md §2)
+    corre_hoje: em lado nenhum até este ticket; nenhum Pod montava a senha do kamba_audit
+    quem_chama: uma pessoa, à mão, com `kubectl create job --from=cronjob/leitura-da-auditoria`
+    modelo: db
+    comando:
+      - python
+      - db/auditoria.py
+      - esperar
+    redes:
+      - data
+    # Fica parado nos dois ambientes (tools/k3s_staging/ambiente.py). A hora só existe porque o CronJob a exige.
+    cron: "0 0 1 1 *"
+    prazo_s: 900
+    ambiente:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_AUDIT_PASSWORD: ${KAMBA_SECRET_DB_AUDIT_PASSWORD:?o cofre entrega a senha do kamba_audit}
   - nome: verificacao-dos-pagamentos
     estado: agendado
     ponto_de_entrada:
@@ -456,21 +484,35 @@ jobs:
       no Deployment pay, um ciclo com setInterval (reconciliador.agendar), só com o adaptador ProxyPay activo; com a
       KAMBA_PAY_CONFORMIDADE vazia (configuracao.yaml) não corre
     quem_chama: o próprio processo
-  - nome: cobranca-e-regua
-    estado: por_agendar
+  - nome: meses-da-mensalidade
+    estado: ciclo_proprio
+    servico: pay
     ponto_de_entrada:
       ficheiro: packages/core-ts/src/pagamentos/processo.ts
-      simbolo: class ProcessoDaCobranca
+      simbolo: export class VoltaDaCobranca
     papeis:
       - kamba_pay
+    periodicidade: o que duas pessoas aprovaram de 20 em 20 segundos (INTERVALO_DA_REGUA_MS), e os meses por abrir de dez em dez minutos (INTERVALO_DA_ABERTURA_MS)
+    fonte: packages/core-ts/src/pagamentos/processo.ts (KAM-059 e KAM-534)
+    corre_hoje: >-
+      no Deployment pay (services/pay/src/mensalidade.ts), só com a KAMBA_MENSALIDADE=ligada e a KAMBA_PAY_BILLING_DB_URL;
+      nenhum ambiente as tem, e não corre. Ligar em produção é decisão do fundador
+    quem_chama: o próprio processo
+  - nome: regua-da-mensalidade
+    estado: ciclo_proprio
+    servico: onboarding-lote
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/pagamentos/regua.ts
+      simbolo: export async function correrRegua
+    papeis:
       - kamba_batch
-    periodicidade: a régua de 30 s em 30 s e o ciclo de cobrança uma vez por dia de Luanda
-    fonte: packages/core-ts/src/pagamentos/processo.ts (INTERVALO_DA_REGUA_MS) e blocos KAM-058/KAM-059
-    corre_hoje: em lado nenhum; nenhum processo corre o agendar
-    quem_chama: ninguém
-    razao: >-
-      O serviço de pagamentos (KAM-278) já fundiu e não a corre: o ProcessoDaCobranca só é construído nos ensaios.
-      Falta o processo que o chama; credores KAM-058 (régua) e KAM-059 (cobrança da plataforma).
+      - kamba_app
+    periodicidade: de 20 em 20 segundos (INTERVALO_DA_REGUA_MS)
+    fonte: packages/core-ts/src/pagamentos/regua.ts (KAM-058 e KAM-534)
+    corre_hoje: >-
+      no Deployment onboarding-lote (services/onboarding-web/src/lote/mensalidade.ts), só com a KAMBA_MENSALIDADE=ligada;
+      nenhum ambiente a tem, e não corre. O assistente só pára com a KAMBA_PARAGEM_DO_ASSISTENTE=ligada
+    quem_chama: o próprio processo
   - nome: varredura-dos-orcamentos-llm
     estado: ciclo_proprio
     servico: onboarding-lote

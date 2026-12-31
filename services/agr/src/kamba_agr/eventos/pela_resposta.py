@@ -49,7 +49,8 @@ from typing import Any, Final
 
 from kamba_core import tenant_guard
 
-from ..saida import RespostaInvalidaError, emitir_resposta
+from .. import loja_parada
+from ..saida import RespostaInvalidaError, emitir_resposta, titulo_do_botao
 from .notificacao import Notificacao, NotificacaoIndisponivel
 
 #: Quanto antes do fim da janela a porta ja a da por fechada. *Proposta* da
@@ -103,7 +104,7 @@ class NotificacaoPelaResposta:
     tem a tranca de sessao do pedido).
     """
 
-    __slots__ = ("_abrir", "_relogio", "_margem")
+    __slots__ = ("_abrir", "_relogio", "_margem", "_paragem")
 
     def __init__(
         self,
@@ -111,10 +112,13 @@ class NotificacaoPelaResposta:
         *,
         relogio: Callable[[], datetime.datetime] = _agora,
         margem: datetime.timedelta = MARGEM_DA_JANELA,
+        paragem: bool = False,
     ) -> None:
         self._abrir = abrir_ligacao
         self._relogio = relogio
         self._margem = margem
+        #: KAM-605: o aviso de uma loja com o assistente parado nao convida o cliente a escrever.
+        self._paragem = paragem
 
     def notificar(self, *, tenant_id: str, notificacao: Notificacao, chave: str) -> str:
         agora = self._relogio()
@@ -137,11 +141,15 @@ class NotificacaoPelaResposta:
             if janela_aberta(linha, agora, self._margem):
                 if notificacao.so_fora_da_janela:
                     raise NotificacaoIndisponivel("a janela abriu entretanto")
-                botoes, lista = notificacao.accao()
+                texto, (botoes, lista) = notificacao.texto, notificacao.accao()
+                if self._paragem:
+                    texto, botoes, lista = loja_parada.adaptar(
+                        ligacao, estado, texto, botoes, lista, titulo_do_botao=titulo_do_botao
+                    )
                 emitir_resposta(
                     ligacao,
                     estado,
-                    notificacao.texto,
+                    texto,
                     chave=chave,
                     botoes=botoes,
                     lista=lista,

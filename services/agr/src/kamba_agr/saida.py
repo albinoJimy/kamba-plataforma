@@ -75,6 +75,8 @@ from kamba_core import tenant_guard
 from kamba_core.storage import ChaveForaDoTenantError, ChaveInvalidaError, Ctx
 from kamba_core.storage.chave import chave_do_ctx
 
+from . import loja_parada
+
 #: O tipo do evento. Dicionario §3.5 e §3.80 (emenda 1.118).
 TIPO: Final = "agent.replied"
 
@@ -326,6 +328,9 @@ ZONA_MAIS: Final = "zona:mais"
 ZONA_OUTRA: Final = "zona:outra"
 PREFIXO_DO_BAIRRO: Final = "bairro:"
 BAIRRO_OUTRO: Final = "bairro:outro"
+#: KAM-598. A resposta a «É esta a morada?».
+MORADA_CERTA: Final = "morada:certa"
+MORADA_OUTRA: Final = "morada:outra"
 TITULOS_DA_ENTREGA: Final = {
     MODO_DE_LEVANTAMENTO: "Levantar na loja",
     MODO_DE_ENTREGA: "Entrega ao domicílio",
@@ -333,6 +338,8 @@ TITULOS_DA_ENTREGA: Final = {
     ZONA_MAIS: TITULO_DE_MAIS,
     ZONA_OUTRA: "Outra zona",
     BAIRRO_OUTRO: "Outro bairro",
+    MORADA_CERTA: "Sim, é esta",
+    MORADA_OUTRA: "Escrever outra",
 }
 
 #: KAM-406. O que o cliente escolhe num artigo em falta: `falta:{saida}:{falta_id}`. As saidas sao
@@ -574,14 +581,14 @@ SQL_INSERIR_COM_MEDIA: Final = (
     "RETURNING reply_id"
 )
 
-#: A classe do STO de uma imagem de resposta: so a arte do modulo social
-#: (KAM-122, dicionario §3.82). A foto do dono, um documento de KYC ou o pacote
-#: de um off-boarding nao saem por aqui.
-CLASSE_DA_MEDIA: Final = "arte"
+#: As classes do STO de uma imagem de resposta: a arte do modulo social (KAM-122,
+#: dicionario §3.82) e a fotografia de um produto (KAM-362, §3.219). A foto do dono, um
+#: documento de KYC ou o pacote de um off-boarding nao saem por aqui.
+CLASSES_DA_MEDIA: Final = ("arte", "produto")
 
 
 def media_da_resposta(media: str | None, tenant_id: Any) -> str | None:
-    """A chave da imagem, conferida: do tenant da resposta e da classe `arte`.
+    """A chave da imagem, conferida: do tenant da resposta e de uma das `CLASSES_DA_MEDIA`.
 
     Levanta `RespostaInvalidaError` antes da base, que repete a regra no `CHECK`
     da coluna. **E uma chave, nunca um URL**: um URL nao tem a forma.
@@ -593,8 +600,8 @@ def media_da_resposta(media: str | None, tenant_id: Any) -> str | None:
         partes = chave_do_ctx(Ctx(tenant_guard.normalizar_tenant(tenant_id)), media, "media")
     except (ChaveInvalidaError, ChaveForaDoTenantError, ValueError):
         raise RespostaInvalidaError("a imagem nao e uma chave do STO deste tenant") from None
-    if partes.classe != CLASSE_DA_MEDIA:
-        raise RespostaInvalidaError("a imagem de uma resposta e so da classe arte")
+    if partes.classe not in CLASSES_DA_MEDIA:
+        raise RespostaInvalidaError("a imagem de uma resposta e uma arte ou a fotografia de um produto")
     return media
 
 
@@ -765,7 +772,7 @@ def _par(botao: str | Mapping[str, Any]) -> dict[str, str]:
     raise RespostaInvalidaError("um botao e um identificador, ou um par com a forma da Meta")
 
 
-def _depois_do_envio(texto: str) -> int:
+def depois_do_envio(texto: str) -> int:
     """O tamanho do texto com o maior valor que o envio poe no lugar de cada marca (KAM-398)."""
     for marca, maximo in _MARCAS_DO_ENVIO:
         texto = texto.replace(marca, "x" * maximo)
@@ -787,14 +794,15 @@ def accao_que_cabe(
     texto podia separar um total do artigo dele.
 
     shortcut: com imagem a base recusa a lista, e os botoes ficam como estavam; so a arte do
-    social do dono o faz. Revê-se com a imagem do produto (KAM-362).
+    social do dono o faz, porque a do produto larga-se antes (`vendedor/foto.py`). Revê-se se a
+    arte passar a levar um texto comprido.
     """
     if (
         not botoes
         or lista
         or template is not None
         or media is not None
-        or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        or depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
     ):
         return tuple(botoes), tuple(lista)
     return (), tuple(_par(b) for b in botoes)
@@ -850,8 +858,8 @@ def emitir_resposta(
     diria com a janela aberta, e o consumidor do WhatsApp nao o envia com o
     *template*. Um *template* nao leva botoes.
 
-    Com `media` (KAM-246), a chave do STO da arte: o consumidor do WhatsApp
-    envia-a como imagem antes do texto. Nunca com *template*.
+    Com `media` (KAM-246), a chave do STO da imagem: o consumidor do WhatsApp
+    envia-a antes do texto, ou no cabecalho dos botoes se for a de um produto (KAM-362). Nunca com *template*.
 
     Com `lista` (KAM-375), as linhas da lista seleccionavel que o *renderer*
     montou: o consumidor envia-a como *interactive list*, com o
@@ -979,7 +987,7 @@ class SaidaPorEvento:
     ligacoes do `kamba_app` (`ligacao.ligar_para_saida`).
     """
 
-    __slots__ = ("_abrir", "_canal_de", "_relogio", "_aviso")
+    __slots__ = ("_abrir", "_canal_de", "_relogio", "_aviso", "_paragem")
 
     def __init__(
         self,
@@ -988,7 +996,9 @@ class SaidaPorEvento:
         canal_de: Callable[[Mapping[str, Any]], str] = canal_por_omissao,
         relogio: Callable[[], datetime.datetime] = _agora,
         aviso: Callable[[str], None] | None = None,
+        paragem: bool = False,
     ) -> None:
+        self._paragem = paragem
         self._abrir = abrir_ligacao
         self._canal_de = canal_de
         self._relogio = relogio
@@ -1035,6 +1045,11 @@ class SaidaPorEvento:
         """O corpo sincrono do envio, na *thread*: abre, grava e emite, fecha."""
         ligacao = self._abrir()
         try:
+            if self._paragem and canal == CANAL_WHATSAPP:
+                # KAM-605: numa loja parada so passam os toques de um pedido ja feito, e a resposta nao abre outra conversa.
+                texto, botoes, lista = loja_parada.adaptar(
+                    ligacao, estado, texto, botoes, lista, titulo_do_botao=titulo_do_botao
+                )
             return emitir_resposta(
                 ligacao,
                 estado,
@@ -1061,7 +1076,7 @@ __all__ = [
     "AVISOS_ENTREGUES",
     "CANAL_DO_TURNO",
     "CANAL_WHATSAPP",
-    "CLASSE_DA_MEDIA",
+    "CLASSES_DA_MEDIA",
     "FINALIDADE",
     "FORMA_DO_TEMPLATE",
     "INICIO_DO_TURNO",

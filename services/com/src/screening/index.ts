@@ -122,6 +122,7 @@ import {
   type Resultado,
   type ResultadoFinal,
 } from "../port/index.ts";
+import { partesDaChave } from "@kamba/core-ts/storage";
 import { confirmacaoValida } from "../produtos/index.ts";
 
 /** O sujeito das condições de um orçamento. Está no `CHECK` desde a revisão `0074`. */
@@ -401,6 +402,21 @@ export interface PedidoDePublicacao {
    * outro pedido, era o defeito que o bloco do KAM-119 deixou escrito.
    */
   readonly stock?: number;
+  /** A chave do STO da fotografia que o cliente vê (KAM-362), ou ausente para não lhe mexer. */
+  readonly fotoRef?: string;
+}
+
+/** A classe do STO das fotografias que se mostram ao cliente. A do dono é a `catalogo`, e nunca sai (KAM-362). */
+export const CLASSE_DA_FOTO_DO_PRODUTO = "produto";
+
+/** Se a chave é a de uma fotografia de produto deste tenant. A base confere outra vez, no `offer_terms_foto_ref_ck`. */
+function fotoDesteTenant(tenantId: string, fotoRef: string): boolean {
+  try {
+    const partes = partesDaChave(fotoRef);
+    return partes.classe === CLASSE_DA_FOTO_DO_PRODUTO && partes.tenantId === tenantId.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -415,6 +431,7 @@ export type PublicarConferido = (
   confirmacao: OwnerConfirmation,
   nomeEsperado: string,
   stock?: number,
+  fotoRef?: string,
 ) => Promise<Resultado<void>>;
 
 export interface DependenciasDaPublicacao {
@@ -456,6 +473,7 @@ export function operacaoDePublicar(deps: DependenciasDaPublicacao): OperacaoDePu
     // Antes de qualquer ligação, como em todo o COM (ISO-09).
     const { tenantId } = exigirCtx(ctx);
     if (!confirmacaoValida(pedido.confirmacao)) return erro("VALIDATION_ERROR");
+    if (pedido.fotoRef !== undefined && !fotoDesteTenant(tenantId, pedido.fotoRef)) return erro("VALIDATION_ERROR");
     let entrada: EntradaDoScreen | null;
     try {
       entrada = await deps.comTenant(tenantId, async (cliente) => {
@@ -492,6 +510,7 @@ export function operacaoDePublicar(deps: DependenciasDaPublicacao): OperacaoDePu
         pedido.confirmacao,
         entrada.textos[0]!,
         pedido.stock,
+        pedido.fotoRef,
       );
     } catch {
       return erro("UPSTREAM_DOWN");

@@ -608,7 +608,7 @@ class TestAImagemDaResposta(unittest.TestCase):
         self.assertEqual(self.base.respostas[0]["media"], self.ARTE)
 
     def test_a_classe_e_a_da_arte(self) -> None:
-        self.assertEqual(saida.CLASSE_DA_MEDIA, "arte")
+        self.assertEqual(saida.CLASSES_DA_MEDIA, ("arte", "produto"))
         self.assertEqual(saida.media_da_resposta(self.ARTE, TENANT.upper()), self.ARTE)
         self.assertIsNone(saida.media_da_resposta(None, TENANT))
 

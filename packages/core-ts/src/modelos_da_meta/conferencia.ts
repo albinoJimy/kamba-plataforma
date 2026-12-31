@@ -27,6 +27,7 @@
 
 import { ESTADO_DO_TEMPLATE, motivoDaMeta } from "../avisos_meta/aplicar.ts";
 import { linhas } from "../inscricao/sql.ts";
+import { codigoDaBase } from "../logger/politica.ts";
 import { ANFITRIAO_DA_GRAPH, ESPERA_MAXIMA_MS, VERSAO_DA_GRAPH } from "../outbound/cliente.ts";
 import type { ClienteSql } from "../tenant_guard/index.ts";
 import { MODELOS_DA_META, componentesDe, resumoDe, resumoDosComponentes, type ModeloDaMeta } from "./catalogo.ts";
@@ -166,7 +167,7 @@ export class ModeloDaMetaError extends Error {
 
 function codigoDe(erro: unknown): string {
   const e = erro as { motivo?: unknown; code?: unknown; name?: unknown } | null;
-  for (const v of [e?.motivo, e?.code, e?.name]) if (typeof v === "string" && /^[\w-]{1,64}$/.test(v)) return v;
+  for (const v of [e?.motivo, e?.code, e?.name]) if (typeof v === "string" && /^[\w-]{1,64}$/.test(v)) return codigoDaBase(v);
   return "desconhecido";
 }
 

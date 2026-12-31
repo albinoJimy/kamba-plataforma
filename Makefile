@@ -123,7 +123,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         ci-3b ci-3c canon-lint chatwoot-spike dict-export supply-chain ruleset \
         log-lint money-lint env-lint x11 storage-contrato mermaid reuso \
         compose-prod-lint compose-prod-egress compose-prod-inspeccao \
-        paridade paridade-tabela \
+        paridade paridade-tabela abertura pagina-publica \
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
@@ -625,6 +625,14 @@ paridade:
 	@echo "==> paridade: staging e producao"
 	@$(PYTHON) -m paridade --root $(ROOT) check $(PARIDADE_AVISO)
 
+## abertura: o que se liga em producao para a primeira loja, por ordem (LIGAR=a,b confere uma combinacao; KAM-594)
+abertura:
+	@$(PYTHON) -m paridade --root $(ROOT) abertura $(if $(LIGAR),--ligar $(LIGAR))
+
+## pagina-publica: escreve a pagina /privacidade de producao do texto aprovado em gov/contratos (KAM-593)
+pagina-publica:
+	@cd $(ROOT)/tools && $(PYTHON) -m pagina_publica --root .. gerar && $(PYTHON) -m k3s_staging --root .. gerar
+
 ## paridade-tabela: tudo o que staging tem, e se producao tem (KAM-428)
 paridade-tabela:
 	@$(PYTHON) -m paridade --root $(ROOT) tabela
@@ -742,7 +750,7 @@ obs-promtool:
 	@# nenhuma** e o `check rules` continua a dizer SUCCESS sobre os outros. Um
 	@# glob nao serve: ele expandia-se no *host* e os caminhos tem de ser os de
 	@# dentro do contentor (`/w/...`).
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 check rules /w/infra/compose/prometheus/regras/kamba.yml /w/infra/compose/prometheus/regras/kamba-slo.yml /w/infra/compose/prometheus/regras/kamba-manutencao.yml /w/infra/compose/prometheus/regras/kamba-trust.yml /w/infra/compose/prometheus/regras/kamba-offboarding.yml /w/infra/compose/prometheus/regras/kamba-copia.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 check rules /w/infra/compose/prometheus/regras/kamba.yml /w/infra/compose/prometheus/regras/kamba-slo.yml /w/infra/compose/prometheus/regras/kamba-manutencao.yml /w/infra/compose/prometheus/regras/kamba-trust.yml /w/infra/compose/prometheus/regras/kamba-offboarding.yml /w/infra/compose/prometheus/regras/kamba-copia.yml /w/infra/compose/prometheus/regras/kamba-mensalidade.yml
 	@echo "==> promtool: comportamento das regras (o que o check rules nao ve)"
 	@# **Sete ficheiros de ensaio, e cada um com o seu `evaluation_interval`.**
 	@# (O sexto e o `kamba_trust_test.yml`, do KAM-200; o setimo o
@@ -758,7 +766,7 @@ obs-promtool:
 	@# `kamba-manutencao.yml` nao estava sob ensaio nenhum: po-lo a `vector(1)`
 	@# isentava toda a indisponibilidade nocturna e os outros ensaios ficavam
 	@# verdes. Medido pela revisao adversarial do KAM-082.
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml /w/infra/compose/prometheus/regras/testes/kamba_particoes_test.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml /w/infra/compose/prometheus/regras/testes/kamba_particoes_test.yml /w/infra/compose/prometheus/regras/testes/kamba_mensalidade_test.yml
 
 ## compose-prod-egress: egress default-deny com dez destinos reais (KAM-076)
 compose-prod-egress:

@@ -75,6 +75,21 @@ def da_escolha_a_morada(cliente, norte):
     return r
 
 
+def na_duvida(norte):
+    """KAM-598. Noutro contacto: com mais dois passos, o da encomenda passava das 20 mensagens num minuto, e o AGR
+    descarta as que vem a seguir (`RITMO_POR_CONTACTO`)."""
+    cliente = Cliente()
+    cliente.consentir("ola")
+    pedir_o_carregador(cliente)
+    tocar_no_id(cliente, "modo:entrega")
+    tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
+    r = escrever(cliente, "estou no hospital")
+    exigir("na duvida pergunta (KAM-598)", sorted(ids_de(r, "morada:")) == ["morada:certa", "morada:outra"] and
+           not ids_de(r, "confirm:"), "aceitou calado, ou deixou confirmar", reply_id=r["id"])
+    r = tocar_no_id(cliente, "morada:certa")
+    exigir("e o sim deixa confirmar", len(ids_de(r, "confirm:")) == 1, "o carrinho nao voltou", reply_id=r["id"])
+
+
 def mudar_a_entrega(cliente, norte, r):
     """KAM-398: a morada esta no resumo como marca, e "Alterar" muda a modalidade e a morada."""
     def pelo_alterar(resumo):
@@ -147,6 +162,7 @@ def medir_a_entrega():
             gravar_zona(dict(z, provincia="Luanda", municipio=MUNICIPIO, bairros=[bairro], activa=True), preco_minor=preco)
         norte = as_nossas()[list(ZONAS)[0]]
         a_encomenda(cliente, norte, mudar_a_entrega(cliente, norte, da_escolha_a_morada(cliente, norte)))
+        na_duvida(norte)
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.

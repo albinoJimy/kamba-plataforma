@@ -401,6 +401,8 @@ def _resposta_da_ingestao(dados: Mapping[str, Any]) -> dict[str, Any]:
             # KAM-301: so avisa; o botao de publicar continua a servir. KAM-303:
             # e diz como mudar o nome, com a referencia.
             linhas.extend(_aviso_do_nome(dados, publicado=False))
+        if dados.get("foto_ao_cliente"):
+            linhas.append(FRASE_DA_FOTO[dados["foto_ao_cliente"]])
         if dados.get("melhorar_foto"):
             linhas.append(MSG_MELHORAR_FOTO)
         resposta = _resposta_estatica("\n".join(linhas))
@@ -503,6 +505,11 @@ MSG_PERGUNTAS_ESGOTADAS: Final = (
 )
 MSG_RESUMO: Final = "O produto fica assim:"
 MSG_CONFIRMAR_PUBLICAR: Final = "Se estiver certo, confirme no botão para o publicar."
+#: KAM-362: o que acontece a foto dele. Uma com o preco escrito nao sai, porque o preco muda e a foto nao.
+MSG_FOTO_AO_CLIENTE: Final = "Os clientes vão ver esta foto quando perguntarem pelo produto."
+MSG_FOTO_COM_PRECO: Final = "Esta foto tem um preço escrito, e por isso os clientes não a vão ver."
+MSG_FOTO_POR_LER: Final = "Não consegui analisar esta foto, e por isso os clientes não a vão ver."
+FRASE_DA_FOTO: Final = {"sim": MSG_FOTO_AO_CLIENTE, "com_preco": MSG_FOTO_COM_PRECO, "por_ler": MSG_FOTO_POR_LER}
 MSG_MELHORAR_FOTO: Final = "Também posso melhorar a foto do produto, quando quiser."
 #: KAM-301: com este nome, a linha de artigo nao sairia. Diz o que
 #: fazer e nao repete o nome nem o numero.

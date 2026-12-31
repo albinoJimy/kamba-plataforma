@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { Telefone } from "@kamba/core-ts/inscricao";
+import { ContadoresEmMemoria, Telefone } from "@kamba/core-ts/inscricao";
 import { AVISO_DA_APP_BUSINESS, PortaSemAdaptadorError } from "@kamba/core-ts/offboarding";
 
 import { ClienteDoLote, LoteIndisponivelError } from "../src/guia_pelo_lote.ts";
@@ -96,6 +96,7 @@ function montar(o: { entrega?: EncerramentoDoPainel["entregarLigacao"]; abrir?: 
   };
   const reentrada = {
     telefoneDoCaso: async (id: string) => (id === CASO_A ? new Telefone("+244 999 000 331", [PEPPER, null]) : null),
+    contadores: new ContadoresEmMemoria(),
   } as unknown as OpcoesDaReentrada;
   const metricas = new MetricasDoPainel();
   const app = rotasDoPainel({
@@ -128,6 +129,13 @@ describe("as provas do encerramento (POST /painel/encerramento/provas)", () => {
     assert.deepEqual(m.pedidos, [`ligacao:${TENANT_A}`, `otp:${TENANT_A}`]);
     assert.deepEqual(m.entregues, [`${TENANT_A}:tok-certo`]);
     assert.ok(!JSON.stringify(await r.json()).includes("tok-certo"), "o token não volta ao navegador");
+  });
+
+  it("cinco pedidos por hora e por loja: cada um manda um email e um SMS (KAM-098)", async () => {
+    const m = montar();
+    for (let i = 0; i < 5; i++) assert.equal((await m.app.fetch(post("/painel/encerramento/provas", {}))).status, 200);
+    assert.equal((await m.app.fetch(post("/painel/encerramento/provas", {}))).status, 429);
+    assert.equal(m.entregues.length, 5);
   });
 
   it("sem fornecedor de e-mail responde 503 e o código não sai", async () => {

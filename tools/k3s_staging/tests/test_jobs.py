@@ -11,7 +11,7 @@ import json
 import unittest
 from pathlib import Path
 
-from k3s_staging import fonte, jobs, lint
+from k3s_staging import ambiente, fonte, jobs, lint
 from k3s_staging.tests.test_aplicar import IMAGENS, Ensaio, Falso, _com
 from k3s_staging import aplicar
 from unittest import mock
@@ -59,11 +59,13 @@ class TestOInventario(unittest.TestCase):
         # KAM-438: a volta dos lembretes.
         # KAM-412: as contas dos indicadores de vendas.
         # KAM-499: a releitura dos conteudos quando a politica muda.
+        # KAM-601: o molde de quem le a auditoria; esta parado, e so uma pessoa o corre.
         # KAM-533: a verificacao do registo dos pagamentos, e a procura de anomalias.
         self.assertEqual(
             por_estado["agendado"],
             [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
-             "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
+             "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "leitura-da-auditoria",
+             "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
         )
         # KAM-574: as particoes deixaram de viver dentro da purga, que em `prod` esta parada.
         self.assertEqual(por_estado["dentro_de"], [])
@@ -77,9 +79,20 @@ class TestOInventario(unittest.TestCase):
                 "reconciliacao-do-proxypay",
                 # KAM-571: o gasto das lojas no modelo, no `onboarding-lote`.
                 "varredura-dos-orcamentos-llm",
+                # KAM-534: a mensalidade, no `pay` e no `onboarding-lote`. Só com a flag, que ninguém tem ligada.
+                "meses-da-mensalidade", "regua-da-mensalidade",
             },
         )
-        self.assertGreaterEqual(len(por_estado["por_agendar"]), 11)
+        self.assertGreaterEqual(len(por_estado["por_agendar"]), 10)
+
+    def test_a_leitura_da_auditoria_nunca_corre_sozinha(self):
+        """KAM-601: parada nos dois ambientes, com a chave do `kamba_audit` e mais nenhuma, e sem ler ao arrancar."""
+        for amb in (ambiente.STAGING, ambiente.PROD):
+            with self.subTest(amb.nome):
+                self.assertIn("leitura-da-auditoria", amb.suspensos)
+                job = next(j for j in jobs.ler(RAIZ, amb) if j.nome == "leitura-da-auditoria")
+                self.assertEqual(job.papeis, ("kamba_audit",))
+                self.assertEqual(job.comando[-1], "esperar")
 
     def test_cada_linha_tem_o_ponto_de_entrada_com_linha(self):
         for job in INVENTARIO:
@@ -143,7 +156,7 @@ class TestOInventario(unittest.TestCase):
 
     def test_canario_um_ciclo_proprio_sem_servico(self):
         mexido = [dataclasses.replace(j, servico="nao-existe") if j.estado == "ciclo_proprio" else j for j in INVENTARIO]
-        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 7)
+        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 9)
 
     def test_canario_dentro_de_um_job_que_nao_e_agendado(self):
         nome = next(j.nome for j in INVENTARIO if j.estado == "por_agendar")

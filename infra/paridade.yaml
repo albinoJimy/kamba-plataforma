@@ -10,6 +10,480 @@
 # (`${*:?}`: obrigatória; `${*:-}`: opcional). Se a diferença passar a ser outra, avisa.
 # Os jobs que não correm em lado nenhum têm a razão no `infra/k3s/staging/jobs.yaml`.
 version: 1
+
+# O que se liga em produção, quando e com que condição (KAM-594). Lê-se com `python -m paridade abertura`.
+# `abre`: `primeira_loja`, `depois` ou `decisao`. É *proposta* até o fundador responder. `pede`: as funções que têm
+# de estar ligadas também; onde a prosa e o código discordarem, vale o código. `falta`: `textos` (por aprovar pelo
+# fundador), `medicao` (falta em `staging`, sem ticket aberto) ou uma razão com o ticket aberto que a fecha. A ordem de
+# ligar é sempre dele, e por isso não se escreve.
+funcoes:
+  - id: https
+    nome: "A entrada pública com o domínio e o certificado"
+    abre: primeira_loja
+    falta:
+      - "servidor KAM-077"
+  - id: alertas
+    nome: "Quem opera recebe um SMS quando algo grave pára. É o único aviso e pode cair no spam: risco aceite a 2026-12-30"
+    abre: primeira_loja
+    pede:
+      - https
+    falta:
+      - "parecer KAM-558"
+  - id: limpeza
+    nome: "Os dados apagam-se no prazo de cada classe"
+    abre: primeira_loja
+    falta:
+      - "parecer KAM-104"
+  - id: purga_do_atendimento
+    nome: "As conversas do atendimento apagam-se aos 90 dias"
+    abre: primeira_loja
+    pede:
+      - limpeza
+    falta:
+      - "medicao KAM-564"
+  - id: identidade_no_painel
+    nome: "O dono troca o telefone, e o painel lê os contactos da loja"
+    abre: primeira_loja
+    falta:
+      - "medicao"
+  - id: assistente_ao_painel
+    nome: "O painel fala com o Assistente"
+    abre: primeira_loja
+  - id: sms
+    nome: "O código de entrada e os avisos do registo chegam por SMS. Sem isto ninguém se regista"
+    abre: primeira_loja
+    falta:
+      - "parecer KAM-558"
+      - "terceiro KAM-573"
+  - id: codigo_por_email
+    nome: "O código de entrada também pelo email do dono"
+    abre: primeira_loja
+    pede:
+      - sms
+    falta:
+      - "chave KAM-580"
+  - id: documentos
+    nome: "O dono entrega os documentos e aceita os contratos"
+    abre: primeira_loja
+    pede:
+      - sms
+    falta:
+      - "parecer KAM-104"
+      - "medicao KAM-538"
+      - "servidor KAM-077"
+  - id: criar_loja
+    nome: "Uma loja aprovada nasce sozinha"
+    abre: primeira_loja
+    pede:
+      - documentos
+    falta:
+      - "medicao KAM-530"
+  - id: ligar_numero
+    nome: "O dono liga o número do WhatsApp da loja"
+    abre: primeira_loja
+    pede:
+      - criar_loja
+      - https
+    falta:
+      - "terceiro KAM-102"
+  - id: cartao_na_meta
+    nome: "A loja diz que juntou o cartão na Meta"
+    abre: primeira_loja
+    pede:
+      - ligar_numero
+    falta:
+      - "textos"
+  - id: atendimento
+    nome: "A equipa da loja abre o painel do atendimento e responde ao cliente"
+    abre: primeira_loja
+    pede:
+      - https
+    falta:
+      - "servidor KAM-077"
+      - "medicao KAM-448"
+  - id: definicoes
+    nome: "As definições de cada loja"
+    abre: primeira_loja
+  - id: stock
+    nome: "O dono escreve o stock, e cada encomenda reserva o que vende"
+    abre: primeira_loja
+  - id: jornada
+    nome: "A conversa de venda por listas e botões"
+    abre: primeira_loja
+  - id: paginas
+    nome: "«Ver mais» nas listas"
+    abre: primeira_loja
+    pede:
+      - jornada
+  - id: escolhas
+    nome: "A resposta escrita vale o mesmo que o toque"
+    abre: primeira_loja
+    pede:
+      - jornada
+  - id: carrinho
+    nome: "Vários artigos no carrinho"
+    abre: primeira_loja
+  - id: identidade_nas_vendas
+    nome: "As vendas leem e guardam o nome e a morada do cliente, cifrados"
+    abre: primeira_loja
+    falta:
+      - "chave KAM-574"
+  - id: identificacao
+    nome: "O nome e o número do cliente antes da encomenda"
+    abre: primeira_loja
+    pede:
+      - identidade_nas_vendas
+    falta:
+      - "parecer KAM-104"
+  - id: pagar_depois_do_registo
+    nome: "As instruções de pagamento só saem com o pedido registado"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-361"
+  - id: paguei
+    nome: "O «paguei» encontra o pedido certo"
+    abre: primeira_loja
+  - id: encomenda_incerta
+    nome: "Uma encomenda sem resposta confirma-se antes de ir a uma pessoa"
+    abre: primeira_loja
+    falta:
+      - "textos"
+  - id: pausa
+    nome: "Uma conversa em pausa tem prazo e diz ao cliente como voltar"
+    abre: primeira_loja
+  - id: avisos_ao_dono
+    nome: "O dono sabe de cada encomenda, pagamento e stock baixo"
+    abre: primeira_loja
+  - id: avisos_guardados
+    nome: "Os avisos de pagamento retidos saem quando o dono volta a escrever"
+    abre: primeira_loja
+  - id: pontos
+    nome: "Os pontos onde se levanta o pedido"
+    abre: primeira_loja
+    pede:
+      - carrinho
+      - escolhas
+  - id: zonas
+    nome: "As zonas de entrega e a taxa"
+    abre: primeira_loja
+  - id: entrega
+    nome: "Receber em casa, com a morada"
+    abre: primeira_loja
+    pede:
+      - zonas
+      - carrinho
+      - escolhas
+      - identidade_nas_vendas
+    falta:
+      - "parecer KAM-104"
+  - id: meios
+    nome: "O cliente escolhe como paga"
+    abre: primeira_loja
+    pede:
+      - carrinho
+      - escolhas
+      - definicoes
+      - comprovativos
+    falta:
+      - "codigo KAM-595"
+  - id: revisao
+    nome: "O resumo final, o prazo para pagar e «Refazer pedido»"
+    abre: primeira_loja
+    pede:
+      - meios
+      - numerario
+  - id: numerario
+    nome: "O dono confirma o dinheiro recebido, e o que não se paga expira"
+    abre: primeira_loja
+  - id: incompletos
+    nome: "Um pagamento recusado ou em parte, e a nova tentativa"
+    abre: primeira_loja
+    pede:
+      - numerario
+  - id: consulta
+    nome: "O cliente pergunta pelos pedidos dele"
+    abre: primeira_loja
+  - id: confirmar_no_painel
+    nome: "O painel do dia, e confirmar um pagamento nele"
+    abre: primeira_loja
+    pede:
+      - assistente_ao_painel
+    falta:
+      - "textos"
+  - id: assistente_no_painel
+    nome: "O dono fala com o Assistente no painel"
+    abre: primeira_loja
+    pede:
+      - assistente_ao_painel
+    falta:
+      - "medicao KAM-526"
+      - "textos"
+  - id: segunda_pessoa
+    nome: "Uma segunda pessoa confirma os pagamentos altos"
+    abre: primeira_loja
+    pede:
+      - identidade_no_painel
+    falta:
+      - "textos"
+  - id: devolucoes
+    nome: "A loja devolve o dinheiro e carrega o extracto do banco"
+    abre: primeira_loja
+  - id: verificar_pagamentos
+    nome: "Os pagamentos conferem-se todos os dias, e uma pessoa vê as anomalias"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-533"
+  - id: imagens
+    nome: "O cliente envia uma imagem"
+    abre: primeira_loja
+    pede:
+      - limpeza
+    falta:
+      - "parecer KAM-104"
+      - "textos"
+  - id: comprovativos
+    nome: "O cliente envia o comprovativo da transferência, e a loja diz a conta bancária"
+    abre: primeira_loja
+    pede:
+      - imagens
+      - confirmar_no_painel
+      - identidade_no_painel
+    falta:
+      - "textos"
+  - id: preparacao
+    nome: "A loja prepara o pedido e avisa quando está pronto"
+    abre: primeira_loja
+    pede:
+      - devolucoes
+  - id: saida
+    nome: "A loja diz o que saiu e o que chegou"
+    abre: primeira_loja
+    pede:
+      - preparacao
+      - entrega
+    falta:
+      - "textos"
+  - id: cancelar
+    nome: "O cliente cancela, ou pede à loja que cancele"
+    abre: primeira_loja
+    pede:
+      - avisos_ao_dono
+      - devolucoes
+    falta:
+      - "textos"
+  - id: aprovacao
+    nome: "A loja aceita a encomenda antes de se cobrar"
+    abre: primeira_loja
+    pede:
+      - avisos_ao_dono
+    falta:
+      - "textos"
+  - id: avisos_da_meta
+    nome: "Um aviso da Meta sobre o número pára o que ela proíbe"
+    abre: primeira_loja
+    falta:
+      - "textos"
+  - id: avisos_fora_das_24h
+    nome: "O aviso do pedido chega a quem não escreve há mais de 24 horas. Cada um paga-se"
+    abre: primeira_loja
+    pede:
+      - incompletos
+    falta:
+      - "terceiro KAM-102"
+  - id: filtros
+    nome: "A marca, a categoria e o preço na pesquisa"
+    abre: primeira_loja
+    falta:
+      - "textos"
+  - id: ajuda
+    nome: "Categorias e alternativas quando a pesquisa falha"
+    abre: primeira_loja
+    pede:
+      - escolhas
+      - filtros
+    falta:
+      - "textos"
+  - id: codigo_do_artigo
+    nome: "Pesquisar pelo código de barras ou pela referência"
+    abre: primeira_loja
+    pede:
+      - ajuda
+  - id: reler_conteudos
+    nome: "As fichas voltam a conferir-se quando as regras de conteúdos mudam. Gasta com o modelo"
+    abre: primeira_loja
+  - id: ficha
+    nome: "A ficha do produto e «Ver detalhes»"
+    abre: primeira_loja
+    pede:
+      - escolhas
+      - reler_conteudos
+  - id: foto_do_produto
+    nome: "A fotografia do produto na conversa"
+    abre: depois
+    pede:
+      - ficha
+    falta:
+      - "medicao KAM-362"
+      - textos
+  - id: variantes
+    nome: "A cor e o tamanho"
+    abre: primeira_loja
+    pede:
+      - ficha
+      - stock
+    falta:
+      - "textos"
+  - id: menu
+    nome: "O menu de entrada, e a retoma do que ficou a meio"
+    abre: primeira_loja
+    pede:
+      - escolhas
+      - incompletos
+    falta:
+      - "textos"
+  - id: estado_da_venda
+    nome: "Guarda-se em que ponto está cada venda. O cliente não vê"
+    abre: primeira_loja
+  - id: frases_vagas
+    nome: "Uma frase vaga pergunta, em vez de mudar o carrinho. Gasta com o modelo"
+    abre: primeira_loja
+    falta:
+      - "textos"
+  - id: gestao
+    nome: "Reservas, correcção de encomendas e ficha do cliente no painel"
+    abre: primeira_loja
+    pede:
+      - devolucoes
+    falta:
+      - "textos"
+  - id: copia_dos_dados
+    nome: "O cliente pede uma cópia dos dados dele"
+    abre: primeira_loja
+    pede:
+      - identificacao
+    falta:
+      - "parecer KAM-104"
+      - "medicao KAM-576"
+      - "textos"
+  - id: apagar_a_pedido
+    nome: "O cliente pede para lhe apagarem os dados"
+    abre: primeira_loja
+    pede:
+      - identificacao
+    falta:
+      - "parecer KAM-104"
+      - "medicao KAM-576"
+      - "textos"
+  - id: carrinho_guardado
+    nome: "O carrinho fica para quando o cliente voltar, com um lembrete"
+    abre: depois
+    pede:
+      - carrinho
+  - id: pontos_de_stock
+    nome: "O stock por loja ou armazém"
+    abre: depois
+    pede:
+      - stock
+    falta:
+      - "textos"
+  - id: comprovativo_da_venda
+    nome: "O comprovativo da venda, que não é factura"
+    abre: depois
+    falta:
+      - "parecer KAM-104"
+      - "textos"
+  - id: indicadores
+    nome: "Os indicadores de vendas no painel"
+    abre: depois
+    falta:
+      - "textos"
+  - id: sugestoes
+    nome: "Até três produtos para juntar ao carrinho"
+    abre: depois
+    pede:
+      - escolhas
+      - carrinho
+      - filtros
+    falta:
+      - "textos"
+  - id: pesquisa_por_descricao
+    nome: "Pesquisar pelo que o artigo faz"
+    abre: depois
+    pede:
+      - filtros
+    falta:
+      - "medicao KAM-415"
+      - "textos"
+  - id: avisos_por_sms
+    nome: "Um SMS ao dono quando o WhatsApp não deixa entregar. Cada um paga-se"
+    abre: depois
+    pede:
+      - sms
+      - identidade_no_painel
+    falta:
+      - "parecer KAM-558"
+      - "textos"
+  - id: facilitador
+    nome: "Pagar por referência"
+    abre: decisao
+    pede:
+      - meios
+    falta:
+      - "medicao KAM-555"
+  - id: lembretes
+    nome: "Lembretes de marcações"
+    abre: decisao
+    falta:
+      - "codigo KAM-435"
+# Tickets que não ligam nenhuma função, e sem os quais não se abre.
+antes_de_abrir:
+  - KAM-071
+  - KAM-074
+  - KAM-077
+  - KAM-102
+  - KAM-104
+  - KAM-105
+  - KAM-113
+  - KAM-417
+  - KAM-481
+  - KAM-488
+  - KAM-503
+  - KAM-512
+  - KAM-518
+  - KAM-522
+  - KAM-535
+  - KAM-537
+  - KAM-538
+  - KAM-540
+  - KAM-550
+  - KAM-558
+  - KAM-567
+  - KAM-568
+  - KAM-569
+  - KAM-574
+  - KAM-575
+  - KAM-577
+  - KAM-581
+  - KAM-593
+  - KAM-595
+  - KAM-596
+  - KAM-607
+  - KAM-613
+# Dizem «obrigatório antes», e não travam a primeira loja.
+nao_trava:
+  - ticket: KAM-399
+    razao: "Só falta aprovar os textos, na função `cancelar`."
+  - ticket: KAM-433
+    razao: "Só falta aprovar textos, na função `segunda_pessoa`."
+  - ticket: KAM-534
+    razao: "A mensalidade: decisão do fundador de não a exigir para a primeira loja, escrita no ticket."
+  - ticket: KAM-605
+    razao: "É o que falta antes de ligar a paragem do KAM-534, e vai desligado com ela."
+  - ticket: KAM-506
+    razao: "Só conta com a vertical Serviços ligada."
+  - ticket: KAM-594
+    razao: "É esta lista."
+
 diferencas:
   - eixo: servico
     nomes:
@@ -35,9 +509,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      KAM-310: a página da política que a app de teste da Meta exige, e só deste ambiente, como o próprio
-      compose diz.
-    credor: KAM-310
+      Em produção a página `/privacidade` serve-a a borda, de um ficheiro, sem serviço nem memória nova (KAM-593), e
+      só quando houver o texto do parecer. Este serviço tem o texto de ensaio que a app de teste da Meta pede (KAM-310).
+    credor: KAM-593
   - eixo: variavel
     nomes:
       - "agr:KAMBA_DADOS_DA_LOJA"
@@ -65,6 +539,7 @@ diferencas:
       - "worker-canal-hnd:KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001"
       - "onboarding-lote:KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001"
     difere: só em staging
+    funcao: atendimento
     estado: aceite
     razao: >-
       Os segredos do Chatwoot da loja de ensaio, que não existe em produção. Em produção os de cada
@@ -101,6 +576,8 @@ diferencas:
       - "gwy:NO_PROXY"
       - "litellm:NO_PROXY"
       - "onboarding-web:NO_PROXY"
+      - "gwy-canais:NO_PROXY"
+      - "alertas-sms:NO_PROXY"
       - "prometheus:NO_PROXY"
       - "worker-canal-consumidor:NO_PROXY"
       - "worker-canal-entrada:NO_PROXY"
@@ -116,6 +593,7 @@ diferencas:
     nomes:
       - "agr:KAMBA_JORNADA_DO_VENDEDOR"
     difere: só em staging
+    funcao: jornada
     estado: em_falta
     razao: >-
       KAM-358: ligada só em `staging`, com os textos aprovados pelo fundador a 2026-12-16. Falta a ordem
@@ -125,6 +603,7 @@ diferencas:
     nomes:
       - "agr:KAMBA_PAGINACAO_DO_VENDEDOR"
     difere: só em staging
+    funcao: paginas
     estado: em_falta
     razao: >-
       KAM-356: ligada só em `staging` pelo fundador a 2026-12-22, depois da medição; produção espera a
@@ -134,42 +613,47 @@ diferencas:
     nomes:
       - "agr:KAMBA_CARRINHO_DE_VARIAS_LINHAS"
     difere: só em staging
+    funcao: carrinho
     estado: em_falta
     razao: >-
-      KAM-392: ligada só em `staging`, para medir, com os textos aprovados pelo fundador a 2026-12-23.
-      Falta a medição e a ordem dele para produção.
+      KAM-392: ligada só em `staging`, com os textos aprovados pelo fundador a 2026-12-23. Medido em
+      `staging`; falta a ordem dele para produção.
     credor: KAM-392
   - eixo: variavel
     nomes:
       - "agr:KAMBA_TRADUTOR_DE_ESCOLHAS"
     difere: só em staging
+    funcao: escolhas
     estado: em_falta
     razao: >-
-      KAM-458: ligada só em `staging`, para medir, com os textos aprovados pelo fundador a 2026-12-24.
-      Falta a medição e a ordem dele para produção.
+      KAM-458: ligada só em `staging`, com os textos aprovados pelo fundador a 2026-12-24. Medido em
+      `staging`; falta a ordem dele para produção.
     credor: KAM-458
   - eixo: variavel
     nomes:
       - "agr:KAMBA_CONSULTA_DA_ENCOMENDA"
     difere: só em staging
+    funcao: consulta
     estado: em_falta
     razao: >-
-      KAM-409: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição e a
+      KAM-409: ligada só em `staging`, com os textos aprovados pelo fundador a 2026-12-24. Medido em `staging`; falta a
       ordem do fundador para produção.
     credor: KAM-409
   - eixo: variavel
     nomes:
       - "agr:KAMBA_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging
+    funcao: pontos
     estado: em_falta
     razao: >-
-      KAM-397: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição, a
-      ordem do fundador para produção, e um ponto em cada loja: sem ponto, uma loja não encomenda.
+      KAM-397: ligada só em `staging`, com os textos aprovados. Medido em `staging`; falta a ordem do
+      fundador para produção, e um ponto em cada loja: sem ponto, uma loja não encomenda.
     credor: KAM-397
   - eixo: variavel
     nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
+    funcao: pagar_depois_do_registo
     estado: em_falta
     razao: >-
       KAM-361: ligada só em `staging`; produção espera pela medição.
@@ -178,14 +662,17 @@ diferencas:
     nomes:
       - "agr:KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
     difere: só em staging
+    funcao: paguei
     estado: em_falta
     razao: >-
-      Emenda ao KAM-318: ligada só em `staging`; produção espera pela medição.
+      Emenda ao KAM-318: ligada só em `staging`. Medida no WhatsApp de `staging` com o número de um pedido já pago, e
+      confirmada pelo fundador; falta a ordem dele para produção.
     credor: KAM-318
   - eixo: variavel
     nomes:
       - "agr:KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
     difere: só em staging
+    funcao: avisos_guardados
     estado: em_falta
     razao: >-
       KAM-368: ligada só em `staging`, e medida lá (`docs/evidencia/KAM-368.md`). Falta a ordem do
@@ -195,6 +682,7 @@ diferencas:
     nomes:
       - "onboarding-lote:KAMBA_PAUSA_COM_PRAZO"
     difere: só em staging
+    funcao: pausa
     estado: em_falta
     razao: >-
       KAM-353 (D1 do fundador, 2026-12-15): ligada só em `staging`, e medida lá pelo KAM-360. Falta a
@@ -206,6 +694,7 @@ diferencas:
     difere: valor diferente
     staging: "ligada"
     producao: "desligada"
+    funcao: purga_do_atendimento
     estado: em_falta
     razao: >-
       KAM-564: apagar no Chatwoot as conversas paradas há mais de 90 dias. Ligada só em `staging`: apagar não se
@@ -218,6 +707,7 @@ diferencas:
       - "onboarding-web:KAMBA_COPIA_DOS_DADOS"
       - "worker-canal-consumidor:ONBOARDING_ORIGEM"
     difere: só em staging
+    funcao: copia_dos_dados
     estado: em_falta
     razao: >-
       KAM-576: a cópia dos dados que um cliente pede na conversa, por um endereço de cinco minutos. Falta medir em
@@ -229,6 +719,7 @@ diferencas:
     difere: valor diferente
     staging: "ligada"
     producao: "desligada"
+    funcao: apagar_a_pedido
     estado: em_falta
     razao: >-
       KAM-576: aplicar aos seis sítios o pedido de apagamento de um cliente. Ligada só em `staging`: apagar não se
@@ -240,6 +731,7 @@ diferencas:
     difere: valor diferente
     staging: "ligado"
     producao: "desligado"
+    funcao: criar_loja
     estado: em_falta
     razao: >-
       KAM-530: a criação da loja a partir do registo aprovado, ligada só em `staging`, para medir. Falta a medição
@@ -251,6 +743,7 @@ diferencas:
     difere: valor diferente
     staging: "49"
     producao: "${*:-}"
+    funcao: criar_loja
     estado: em_falta
     razao: >-
       KAM-530: a mensalidade em dólares, de que sai o tecto de IA de cada loja nova. Os 49 são *proposta*: os
@@ -262,6 +755,7 @@ diferencas:
       - "onboarding-web:KAMBA_DEFINICOES_DA_LOJA"
       - "worker-canal-entrada:KAMBA_DEFINICOES_DA_LOJA"
     difere: só em staging
+    funcao: definicoes
     estado: em_falta
     razao: >-
       KAM-425: as definições da loja nascem desligadas, e os três serviços ligam-se juntos. Medido em
@@ -273,6 +767,7 @@ diferencas:
     difere: valor diferente
     staging: "true"
     producao: "false"
+    funcao: facilitador
     estado: aceite
     razao: >-
       Produção tem o serviço preparado e sem meio de pagamento activo (decisão do fundador de 2026-12-23). O
@@ -288,6 +783,7 @@ diferencas:
       - "pay:NO_PROXY"
       - "pay:NODE_USE_ENV_PROXY"
     difere: só em staging
+    funcao: facilitador
     estado: aceite
     razao: >-
       A sandbox do ProxyPay e a saída para ela. Sem facilitador ligado, o `pay` de produção não fala com
@@ -297,6 +793,7 @@ diferencas:
     nomes:
       - "worker-canal-hnd:KAMBA_TEXTOS_DA_PAUSA"
     difere: só em staging
+    funcao: pausa
     estado: em_falta
     razao: >-
       KAM-353 (D2 e D3 do fundador, 2026-12-15): os textos aprovados da pausa, ligados só em `staging`.
@@ -308,10 +805,11 @@ diferencas:
       - "onboarding-web:COM_STOCK_DO_DONO"
       - "agr:KAMBA_ESGOTADOS_NO_FIM"
     difere: só em staging
+    funcao: stock
     estado: em_falta
     razao: >-
-      KAM-390: o stock escrito pelo dono, a importação por CSV e os esgotados no fim da pesquisa. Falta
-      medir em `staging` e a ordem do fundador para produção; o `com` exige a `COM_RESERVA_NA_CRIACAO`.
+      KAM-390: o stock escrito pelo dono, a importação por CSV e os esgotados no fim da pesquisa. Medido em
+      `staging`; falta a ordem do fundador para produção; o `com` exige a `COM_RESERVA_NA_CRIACAO`.
     credor: KAM-390
   - eixo: variavel
     nomes:
@@ -321,10 +819,11 @@ diferencas:
       - "onboarding-web:KAMBA_CARRINHO_GUARDADO"
       - "onboarding-web:KAMBA_LEMBRETE_DO_CARRINHO"
     difere: só em staging
+    funcao: carrinho_guardado
     estado: em_falta
     razao: >-
-      KAM-393: o carrinho guardado entre conversas e o lembrete dele. Falta medir em `staging`, aprovar
-      os textos e a ordem do fundador para produção; conta com o carrinho de vários artigos ligado.
+      KAM-393: o carrinho guardado entre conversas e o lembrete dele. Medido em `staging`; falta a ordem do
+      fundador para produção; conta com o carrinho de vários artigos ligado.
     credor: KAM-393
   - eixo: variavel
     nomes:
@@ -332,10 +831,11 @@ diferencas:
       - "com:KAMBA_IDENTIFICACAO_DO_CLIENTE"
       - "onboarding-web:KAMBA_IDENTIFICACAO_DO_CLIENTE"
     difere: só em staging
+    funcao: identificacao
     estado: em_falta
     razao: >-
-      KAM-394: o nome, o número e os outros dados do cliente, pedidos antes da encomenda. Falta medir em
-      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+      KAM-394: o nome, o número e os outros dados do cliente, pedidos antes da encomenda. Medido em `staging`;
+      falta o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
     credor: KAM-394
   - eixo: variavel
     nomes:
@@ -344,6 +844,7 @@ diferencas:
     difere: valor diferente
     staging: "${*:?}"
     producao: "${*:-}"
+    funcao: identidade_nas_vendas
     estado: aceite
     razao: >-
       KAM-394: em `staging` são obrigatórias, porque a identificação do cliente está ligada e sem elas nenhuma
@@ -356,83 +857,74 @@ diferencas:
       - "com:COM_MORADA_DE_ENTREGA"
       - "worker-canal-entrada:COM_MORADA_DE_ENTREGA"
     difere: só em staging
+    funcao: entrega
     estado: em_falta
     razao: >-
-      KAM-395: levantar ou receber em casa, a zona, a morada e os estados da entrega. Falta medir em
-      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+      KAM-395: levantar ou receber em casa, a zona, a morada e os estados da entrega. Medido em `staging`; falta o
+      parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
     credor: KAM-395
   - eixo: variavel
     nomes:
       - "worker-canal-entrada:KAMBA_IMAGEM_DO_CLIENTE"
     difere: só em staging
+    funcao: imagens
     estado: em_falta
     razao: >-
-      KAM-384: guarda a imagem do cliente e lê a legenda como texto. Falta medir em `staging`, aprovar os textos,
-      ligar a `retencao-e-purga`, um passo que use a imagem, e o resto da lista de `docs/media.md` §12, com o parecer do
-      KAM-104 (a confirmar por parecer) e a ordem do fundador.
+      KAM-384: guarda a imagem do cliente e lê a legenda como texto. Medido em `staging`; falta aprovar os textos,
+      ligar a `retencao-e-purga`, um passo que use a imagem, e o resto da lista de `docs/media.md` §12, com o
+      parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
     credor: KAM-384
   - eixo: variavel
     nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
+    funcao: zonas
     estado: em_falta
     razao: >-
-      KAM-396: as zonas de entrega e a taxa no total da encomenda. Falta medir em `staging` e a ordem do
-      fundador para produção.
+      KAM-396: as zonas de entrega e a taxa no total da encomenda. Medido em `staging`; falta a ordem do fundador
+      para produção.
     credor: KAM-396
-  - eixo: servico
-    nomes:
-      - "com-reembolsos"
-    difere: só em staging
-    estado: em_falta
-    razao: >-
-      KAM-404: o consumidor que abre e fecha os casos de reembolso. É dinheiro: falta medir em `staging`
-      e a ordem do fundador para produção.
-    credor: KAM-404
-  - eixo: subscricao
-    nomes:
-      - "com_reembolsos:order.refund_requested"
-      - "com_reembolsos:order.refund_resolved"
-    difere: só em staging
-    estado: em_falta
-    razao: >-
-      KAM-404: as do `com-reembolsos`, que produção não corre.
-    credor: KAM-404
   - eixo: variavel
     nomes:
       - "com:COM_MEIOS_DE_PAGAMENTO"
       - "agr:KAMBA_MEIOS_DE_PAGAMENTO"
     difere: só em staging
+    funcao: meios
     estado: em_falta
     razao: >-
-      KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: falta medir em
-      `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: medido em `staging`; falta
+      a ordem do fundador para produção, e que uma loja nova tenha conta para receber (KAM-595). A transferência só se
+      oferece com o IBAN escrito, na página que a função `comprovativos` liga, e por isso a pede; o numerário liga-se
+      nas definições.
     credor: KAM-400
   - eixo: variavel
     nomes:
       - "agr:KAMBA_NUMERARIO"
       - "pay:KAMBA_NUMERARIO"
     difere: só em staging
+    funcao: numerario
     estado: em_falta
     razao: >-
-      KAM-401: o dono confirma o dinheiro recebido, e as cobranças da conta manual por pagar expiram.
-      É dinheiro: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-401: o dono confirma o dinheiro recebido, e as cobranças da conta manual por pagar expiram. É dinheiro:
+      medido em `staging`; falta a ordem do fundador para produção.
     credor: KAM-401
   - eixo: variavel
     nomes:
       - "agr:KAMBA_PAGAMENTOS_INCOMPLETOS"
       - "pay:KAMBA_PAGAMENTOS_INCOMPLETOS"
     difere: só em staging
+    funcao: incompletos
     estado: em_falta
     razao: >-
-      KAM-403: a loja recusa um pagamento ou recebe só uma parte, e o cliente tenta outra vez. É
-      dinheiro: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-403: a loja recusa um pagamento ou recebe só uma parte, e o cliente tenta outra vez. É dinheiro: medido
+      em `staging`; falta a ordem do fundador para produção.
     credor: KAM-403
   - eixo: variavel
     nomes:
       - "agr:KAMBA_COMPROVATIVO_DA_VENDA"
     difere: só em staging
+    funcao: comprovativo_da_venda
     estado: em_falta
     razao: >-
       KAM-407: o comprovativo da venda no aviso de pago e na consulta. Medido em `staging`; falta aprovar
@@ -444,10 +936,11 @@ diferencas:
       - "com:KAMBA_REVISAO_DA_ENCOMENDA"
       - "onboarding-web:KAMBA_REVISAO_DA_ENCOMENDA"
     difere: só em staging
+    funcao: revisao
     estado: em_falta
     razao: >-
-      KAM-398: o prazo para pagar por loja, as condições no resumo e refazer a encomenda expirada. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção; conta com os meios.
+      KAM-398: o prazo para pagar por loja, as condições no resumo e refazer a encomenda expirada. Medido em
+      `staging`; falta a ordem do fundador para produção; conta com os meios.
     credor: KAM-398
   - eixo: variavel
     nomes:
@@ -456,10 +949,11 @@ diferencas:
       - "onboarding-web:COM_SEGUNDA_PESSOA"
       - "onboarding-lote:COM_SEGUNDA_PESSOA"
     difere: só em staging
+    funcao: segunda_pessoa
     estado: em_falta
     razao: >-
-      KAM-433: a segunda pessoa confirma pelo WhatsApp acima do limiar. É dinheiro: falta medir em
-      `staging`, a via que regista essa pessoa, aprovar os textos e a ordem do fundador para produção.
+      KAM-433: a segunda pessoa confirma pelo WhatsApp acima do limiar. É dinheiro: medido em `staging`; falta a
+      via que regista essa pessoa, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-433
   - eixo: variavel
     nomes:
@@ -468,59 +962,67 @@ diferencas:
       - "onboarding-web:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
       - "onboarding-lote:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
     difere: só em staging
+    funcao: comprovativos
     estado: em_falta
     razao: >-
-      KAM-402: o comprovativo que o cliente manda, «Já paguei» e a conta bancária da loja. Falta medir em
-      `staging`, aprovar os textos, o que falta à `KAMBA_IMAGEM_DO_CLIENTE` e à `KAMBA_CONFIRMAR_NO_PAINEL`,
-      de que depende, e a ordem do fundador para produção.
+      KAM-402: o comprovativo que o cliente manda, «Já paguei» e a conta bancária da loja. Medido em `staging`;
+      falta aprovar os textos, o que falta à `KAMBA_IMAGEM_DO_CLIENTE` e à `KAMBA_CONFIRMAR_NO_PAINEL`, de que
+      depende, e a ordem do fundador para produção.
     credor: KAM-402
   - eixo: variavel
     nomes:
       - "agr:KAMBA_ESTADO_DA_VENDA"
     difere: só em staging
+    funcao: estado_da_venda
     estado: em_falta
     razao: >-
-      KAM-416: cada turno guarda em que ponto está a venda. O cliente não vê diferença. Falta medir em
-      `staging` e a ordem do fundador para produção.
+      KAM-416: cada turno guarda em que ponto está a venda. O cliente não vê diferença. Medido em `staging`; falta
+      a ordem do fundador para produção.
     credor: KAM-416
   - eixo: variavel
     nomes:
       - "agr:KAMBA_AVISOS_FORA_DA_JANELA"
     difere: só em staging
+    funcao: avisos_fora_das_24h
     estado: em_falta
     razao: >-
-      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Falta medir em `staging`,
-      a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se.
+      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Medido em `staging` a 2026-12-30; falta
+      a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se. Para as pedir
+      à Meta ligam-se antes a `KAMBA_TEMPLATES_DA_LOJA` e a `KAMBA_TEMPLATES_DOS_AVISOS` no `onboarding-lote`, que nenhum
+      ambiente tem, e por isso esta tabela não as mostra.
     credor: KAM-553
   - eixo: variavel
     nomes:
       - "agr:KAMBA_MENU_DE_ENTRADA"
     difere: só em staging
+    funcao: menu
     estado: em_falta
     razao: >-
-      KAM-383: o menu de entrada e a retoma do que ficou a meio. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
+      KAM-383: o menu de entrada e a retoma do que ficou a meio. Medido em `staging`; falta aprovar os textos e a
+      ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
     credor: KAM-383
   - eixo: variavel
     nomes:
       - "idx:KAMBA_FILTROS_DA_PESQUISA"
       - "agr:KAMBA_FILTROS_DA_PESQUISA"
     difere: só em staging
+    funcao: filtros
     estado: em_falta
     razao: >-
-      KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Falta medir em
-      `staging`, aprovar os textos e a ordem do fundador para produção. A ordem entre os
-      dois não importa: só com um ligado, a pesquisa responde como com os dois desligados.
+      KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Medido em `staging`; falta
+      aprovar os textos e a ordem do fundador para produção. A ordem entre os dois não importa: só com um ligado,
+      a pesquisa responde como com os dois desligados.
     credor: KAM-386
   - eixo: variavel
     nomes:
       - "agr:KAMBA_AJUDA_NA_PESQUISA"
     difere: só em staging
+    funcao: ajuda
     estado: em_falta
     razao: >-
-      KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Só
-      vale com a `KAMBA_FILTROS_DA_PESQUISA` ligada também no `agr`.
+      KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Medido em
+      `staging`; falta aprovar os textos e a ordem do fundador para produção. Só vale com a
+      `KAMBA_FILTROS_DA_PESQUISA` ligada também no `agr`.
     credor: KAM-387
   - eixo: variavel
     nomes:
@@ -528,16 +1030,18 @@ diferencas:
       - "onboarding-web:COM_CODIGO_DE_BARRAS"
       - "agr:KAMBA_CODIGO_DO_ARTIGO"
     difere: só em staging
+    funcao: codigo_do_artigo
     estado: em_falta
     razao: >-
-      KAM-385: o código de barras do produto, no painel e por CSV, e a pesquisa por ele e pela
-      referência sem os hífenes. Falta medir em `staging` e a ordem do fundador para produção. A do
-      `agr` só vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+      KAM-385: o código de barras do produto, no painel e por CSV, e a pesquisa por ele e pela referência sem os
+      hífenes. Medido em `staging`; falta a ordem do fundador para produção. A do `agr` só vale com a
+      `KAMBA_AJUDA_NA_PESQUISA`.
     credor: KAM-385
   - eixo: variavel
     nomes:
       - "agr:KAMBA_ENCOMENDA_INCERTA"
     difere: só em staging
+    funcao: encomenda_incerta
     estado: em_falta
     razao: >-
       KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Medida
@@ -549,20 +1053,33 @@ diferencas:
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
     difere: só em staging
+    funcao: ficha
     estado: em_falta
     razao: >-
-      KAM-388: a ficha do produto e os botões do artigo escolhido. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção.
+      KAM-388: a ficha do produto e os botões do artigo escolhido. Medido em `staging`; falta a ordem do fundador
+      para produção.
     credor: KAM-388
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_FOTO_DO_PRODUTO"
+    difere: só em staging
+    funcao: foto_do_produto
+    estado: em_falta
+    razao: >-
+      KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
+      (KAM-606). Falta medir, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-362
   - eixo: variavel
     nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
       - "onboarding-web:COM_REEMBOLSOS_DO_DONO"
     difere: só em staging
+    funcao: devolucoes
     estado: em_falta
     razao: >-
-      KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr. Falta
-      medir em `staging` e a ordem do fundador para produção.
+      KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr, e liga-se antes da
+      `KAMBA_REEMBOLSOS`: sem a página, o dono não vê os casos que se abrem. Medido em
+      `staging`; falta a ordem do fundador para produção.
     credor: KAM-404
   - eixo: variavel
     nomes:
@@ -570,27 +1087,30 @@ diferencas:
       - "com-pagamentos:COM_PREPARACAO"
       - "onboarding-web:COM_PREPARACAO"
     difere: só em staging
+    funcao: preparacao
     estado: em_falta
     razao: >-
-      KAM-406: a preparação da encomenda, separada do pagamento. Falta medir em `staging`, aprovar os
-      textos ao cliente e a ordem do fundador para produção.
+      KAM-406: a preparação da encomenda, separada do pagamento. Medido em `staging`; falta a ordem do fundador
+      para produção.
     credor: KAM-406
   - eixo: variavel
     nomes:
       - "com:COM_CANCELAMENTO"
       - "onboarding-web:COM_CANCELAMENTO"
     difere: só em staging
+    funcao: cancelar
     estado: em_falta
     razao: >-
       KAM-399: o cliente cancela uma encomenda, e a loja responde ao pedido de uma já paga. Pede a
-      `KAMBA_AVISOS_AO_DONO`, que é como a loja sabe logo. Falta medir em `staging`, aprovar os textos e a
-      ordem do fundador para produção.
+      `KAMBA_AVISOS_AO_DONO`, que é como a loja sabe logo. Medido em `staging`; falta aprovar os textos e a ordem
+      do fundador para produção.
     credor: KAM-399
   - eixo: variavel
     nomes:
       - "com:COM_APROVACAO_DO_DONO"
       - "onboarding-web:COM_APROVACAO_DO_DONO"
     difere: só em staging
+    funcao: aprovacao
     estado: em_falta
     razao: >-
       KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
@@ -603,11 +1123,12 @@ diferencas:
       - "com-pagamentos:COM_SAIDA_E_ENTREGA"
       - "onboarding-web:COM_SAIDA_E_ENTREGA"
     difere: só em staging
+    funcao: saida
     estado: em_falta
     razao: >-
       KAM-408: a loja diz o que saiu, o que chegou e o que falhou, e o cliente escolhe outro dia. Pede a
-      `COM_PREPARACAO`, e a `COM_DELIVERY_ENABLED` para o que sai para entrega. Falta medir em `staging`,
-      aprovar os textos ao cliente e a ordem do fundador para produção.
+      `COM_PREPARACAO`, e a `COM_DELIVERY_ENABLED` para o que sai para entrega. Medido em `staging`; falta aprovar
+      os textos ao cliente e a ordem do fundador para produção.
     credor: KAM-408
   - eixo: variavel
     nomes:
@@ -616,6 +1137,7 @@ diferencas:
       - "agr:KAMBA_CONFIRMAR_NO_PAINEL"
       - "onboarding-web:KAMBA_CONFIRMAR_NO_PAINEL"
     difere: só em staging
+    funcao: confirmar_no_painel
     estado: em_falta
     razao: >-
       KAM-410: o painel do dia e a confirmação de um pagamento no painel. É dinheiro: falta aprovar os
@@ -626,6 +1148,7 @@ diferencas:
       - "agr:KAMBA_ASSISTENTE_NO_PAINEL"
       - "onboarding-web:KAMBA_ASSISTENTE_NO_PAINEL"
     difere: só em staging
+    funcao: assistente_no_painel
     estado: em_falta
     razao: >-
       KAM-526: o dono fala com o Assistente, envia fotografias e carrega nos botões numa página do painel. Quem só
@@ -637,10 +1160,11 @@ diferencas:
       - "com:COM_PAINEL_DE_GESTAO"
       - "onboarding-web:COM_PAINEL_DE_GESTAO"
     difere: só em staging
+    funcao: gestao
     estado: em_falta
     razao: >-
       KAM-411: a loja liberta e prolonga reservas, corrige encomendas e vê a ficha do cliente. É dinheiro e são
-      dados do cliente: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      dados do cliente: medido em `staging`; falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-411
   - eixo: variavel
     nomes:
@@ -648,9 +1172,10 @@ diferencas:
       - "com:KAMBA_INDICADORES"
       - "onboarding-web:KAMBA_INDICADORES"
     difere: só em staging
+    funcao: indicadores
     estado: em_falta
     razao: >-
-      KAM-412: os indicadores de vendas no painel, e o registo do que se procurou. Falta medir em `staging`,
+      KAM-412: os indicadores de vendas no painel, e o registo do que se procurou. Medido em `staging`; falta
       aprovar os textos da página e a ordem do fundador para produção.
     credor: KAM-412
   - eixo: variavel
@@ -659,28 +1184,32 @@ diferencas:
       - "worker-canal-entrada:KAMBA_AVISOS_DA_META"
       - "worker-canal-hnd:KAMBA_AVISOS_DA_META"
     difere: só em staging
+    funcao: avisos_da_meta
     estado: em_falta
     razao: >-
       KAM-441: um aviso da Meta de restrição, qualidade ou desligação pára o que a Meta proíbe, e o dono e a
-      operação sabem-no. Sem ela o aviso só se guarda, e o envio é o de antes. Liga-se nos três ao mesmo tempo. Falta medir em `staging`, aprovar os textos e a ordem do
-      fundador para produção.
+      operação sabem-no. Sem ela o aviso só se guarda, e o envio é o de antes. Liga-se nos três ao mesmo tempo.
+      Medido em `staging`; falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-441
   - eixo: variavel
     nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging
+    funcao: avisos_ao_dono
     estado: em_falta
     razao: >-
-      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
-      nome de produto por rever. Sem ela o assistente não promete essa resposta. Desde o KAM-529 também a limitação
-      da loja e a resposta ao recurso, que sem ela só se leem no painel. Falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um nome
+      de produto por rever. Sem ela o assistente não promete essa resposta. Desde o KAM-529 também a limitação da
+      loja e a resposta ao recurso, que sem ela só se leem no painel. Medido em `staging`; falta a ordem do
+      fundador para produção.
     credor: KAM-434
   - eixo: variavel
     nomes:
       - "onboarding-web:KAMBA_SMS_ENVIO"
       - "onboarding-lote:KAMBA_SMS_ENVIO"
     difere: só em produção
+    funcao: sms
     estado: aceite
     razao: >-
       KAM-574: em produção o envio de SMS escolhe-se, e sem escolha o processo não arranca. Fica `desligado` até
@@ -705,19 +1234,22 @@ diferencas:
       - "onboarding-lote:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
       - "onboarding-lote:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
     difere: só em staging
+    funcao: avisos_por_sms
     estado: em_falta
     razao: >-
-      KAM-483: o SMS ao dono quando o WhatsApp não deixa entregar. Em `staging` a Kassala só manda aos
-      números autorizados. Falta medir, a autorização do subprocessador, aprovar o texto e a ordem para produção.
+      KAM-483: o SMS ao dono quando o WhatsApp não deixa entregar. Em `staging` a Kassala só manda aos números
+      autorizados. Medido em `staging`; falta a autorização do subprocessador, aprovar o texto e a ordem para
+      produção.
     credor: KAM-483
   - eixo: variavel
     nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
       - "onboarding-web:COM_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging
+    funcao: pontos
     estado: em_falta
     razao: >-
-      KAM-397: os pontos de levantamento da loja, com morada e horário. Falta medir em `staging` e a ordem do
+      KAM-397: os pontos de levantamento da loja, com morada e horário. Medido em `staging`; falta a ordem do
       fundador para produção.
     credor: KAM-397
   - eixo: variavel
@@ -725,25 +1257,28 @@ diferencas:
       - "com:COM_PONTOS_DE_STOCK"
       - "onboarding-web:COM_PONTOS_DE_STOCK"
     difere: só em staging
+    funcao: pontos_de_stock
     estado: em_falta
     razao: >-
-      KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
-      `com` exige a `COM_STOCK_DO_DONO`.
+      KAM-391: o stock por loja ou armazém. Medido em `staging`; falta aprovar os textos e a ordem do fundador para
+      produção; o `com` exige a `COM_STOCK_DO_DONO`.
     credor: KAM-391
   - eixo: variavel
     nomes:
       - "agr:KAMBA_ESTADO_DA_CONVERSA"
     difere: só em staging
+    funcao: frases_vagas
     estado: em_falta
     razao: >-
       KAM-587: o modelo lê a frase com o ponto da conversa à frente, e uma frase vaga pergunta em vez de mudar o
-      carrinho. Falta medir em `staging` com o modelo verdadeiro, aprovar os três textos e a ordem do fundador para
-      produção.
+      carrinho. Medido em `staging` com o modelo verdadeiro; falta aprovar os três textos e a ordem do fundador
+      para produção.
     credor: KAM-587
   - eixo: variavel
     nomes:
       - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
     difere: só em staging
+    funcao: pesquisa_por_descricao
     estado: em_falta
     razao: >-
       KAM-415: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele. Falta medir em `staging`, dois
@@ -756,25 +1291,30 @@ diferencas:
       - "onboarding-web:COM_VARIANTES"
       - "agr:KAMBA_VARIANTES"
     difere: só em staging
+    funcao: variantes
     estado: em_falta
     razao: >-
-      KAM-389: as cores e os tamanhos de um produto. Falta medir em `staging` e a ordem do fundador para produção. O
-      `com` exige a `COM_STOCK_DO_DONO`, e o `agr` a `KAMBA_FICHA_DO_PRODUTO`; liga-se o `agr` antes dos outros dois.
+      KAM-389: as cores e os tamanhos de um produto. Medido em `staging`; falta aprovar os textos e a ordem do fundador.
+      O `com` exige a `COM_STOCK_DO_DONO`, e o `agr` a `KAMBA_FICHA_DO_PRODUTO`; liga-se o `agr` antes dos outros
+      dois.
     credor: KAM-389
   - eixo: variavel
     nomes:
       - "agr:KAMBA_SUGESTOES"
       - "onboarding-web:KAMBA_SUGESTOES"
     difere: só em staging
+    funcao: sugestoes
     estado: em_falta
     razao: >-
-      KAM-413: até três produtos para juntar ao carrinho. Falta medir em `staging`, aprovar os textos e a ordem do
-      fundador para produção. O `agr` só vale com a `KAMBA_FILTROS_DA_PESQUISA`; no painel, mostra a definição que as desliga.
+      KAM-413: até três produtos para juntar ao carrinho. Medido em `staging`; falta aprovar os textos e a ordem
+      do fundador para produção. O `agr` só vale com a `KAMBA_FILTROS_DA_PESQUISA`; no painel, mostra a definição
+      que as desliga.
     credor: KAM-413
   - eixo: variavel
     nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
+    funcao: stock
     estado: em_falta
     razao: >-
       KAM-279: a reserva na criação só serve onde a loja declara a quantidade. O `com-pagamentos` já está no
@@ -790,11 +1330,13 @@ diferencas:
       - "onboarding-web:KAMBA_SECRET_PEPPER_CONTACT_HMAC"
       - "onboarding-web:KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR"
     difere: só em staging
+    funcao: identidade_no_painel
     estado: em_falta
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
       `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
-      pede um código.
+      pede um código. Falta em `staging` a volta do KAM-545, do KAM-551, do KAM-552 e do KAM-556 (o §4 ou o §5 da
+      evidência de cada um), e a ordem do fundador.
     credor: KAM-217
   - eixo: variavel
     nomes:
@@ -802,67 +1344,115 @@ diferencas:
       - "onboarding-web:KAMBA_SECRET_AGR_PAINEL_TOKEN"
       - "agr:KAMBA_SECRET_AGR_PAINEL_TOKEN"
     difere: só em staging
+    funcao: assistente_ao_painel
     estado: em_falta
     razao: >-
       KAM-223: a conversa do dono com o Assistente, no painel. Sem o endereço e a credencial não se
       monta, e a página do pagamento também não: o `k3s_staging check` recusa a `KAMBA_CONFIRMAR_NO_PAINEL`
-      ligada sem eles (KAM-507). Hoje não muda nada: o `onboarding-web` recusa arrancar em produção (KAM-116).
+      ligada sem eles (KAM-507). Em produção o `onboarding-web` arranca
+      com o SMS desligado (KAM-574), e sem isto o painel não chega ao Assistente.
     credor: KAM-223
-  - eixo: servico
+  - eixo: variavel
     nomes:
-      - "gwy-canais"
-    difere: só em staging
+      - "gwy-canais:KAMBA_LIGAR_NUMERO"
+      - "onboarding-web:KAMBA_LIGAR_NUMERO"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    funcao: ligar_numero
     estado: em_falta
     razao: >-
-      KAM-443 e KAM-515: o processo da rota interna que liga o número de uma loja. Em produção ninguém o
-      corre: ligá-lo é decisão do fundador, e só serve com a app da Meta aprovada.
+      KAM-592: o interruptor da ligação do número. Muda nos dois ao mesmo tempo, por ordem do fundador, e só com a
+      app da Meta aprovada; o que falta no cofre está no `infra/k3s/prod/lista.yaml`.
     credor: KAM-102
   - eixo: variavel
     nomes:
-      - "onboarding-web:ONBOARDING_GWY_INTERNO_URL"
+      - "gwy-canais:KAMBA_SECRET_GWY_CANAIS_TOKEN"
       - "onboarding-web:KAMBA_SECRET_GWY_CANAIS_TOKEN"
-    difere: só em staging
-    estado: em_falta
+      - "onboarding-web:ONBOARDING_ORIGEM"
+    difere: valor diferente
+    staging: "${*:?}"
+    producao: "${*:-}"
+    funcao: ligar_numero
+    estado: aceite
     razao: >-
-      KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
-    credor: KAM-102
+      KAM-592: com a ligação do número desligada não fazem falta. Ligada, os dois processos recusam arrancar sem a
+      credencial, e sem a origem a página não se monta.
+    credor: KAM-592
   - eixo: variavel
     nomes:
       - "onboarding-lote:KAMBA_CARTAO_DA_META"
       - "onboarding-web:KAMBA_CARTAO_DA_META"
     difere: só em staging
+    funcao: cartao_na_meta
     estado: em_falta
     razao: >-
       KAM-544: o dono confirma que juntou o cartão na Meta, e o `onboarding-lote` vigia o erro de pagamento. Sem ela
-      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; falta medir
-      em `staging`, aprovar os textos e a ordem dele para produção.
+      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; medido em
+      `staging`; falta aprovar os textos e a ordem dele para produção.
     credor: KAM-544
   - eixo: variavel
     nomes:
-      - "onboarding-web:KAMBA_META_APP_ID"
-      - "onboarding-web:KAMBA_META_ES_CONFIG_ID"
-      - "onboarding-web:ONBOARDING_ORIGEM"
-    difere: só em staging
+      - "com-reembolsos:KAMBA_REEMBOLSOS"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    funcao: devolucoes
     estado: em_falta
     razao: >-
-      KAM-557: com o endereço do `gwy-canais`, as quatro montam a página onde o dono liga o número. Ligá-la em
-      produção é decisão do fundador, e só serve com a app da Meta aprovada. Pede também as rotas na borda.
-    credor: KAM-102
-  - eixo: servico
+      KAM-592: o interruptor de quem abre e fecha os casos de reembolso. É dinheiro: medido em `staging`; falta a
+      ordem do fundador para produção. Os pedidos feitos até lá tratam-se quando se ligar.
+    credor: KAM-404
+  - eixo: variavel
     nomes:
-      - "alertas-sms"
-    difere: só em staging
+      - "alertas-sms:KAMBA_SMS_ENVIO"
+      - "alertas-sms:KAMBA_SMS_COUNTRY"
+      - "alertas-sms:KAMBA_SMS_APD_REF"
+      - "alertas-sms:KAMBA_SMS_SUBPROCESSADOR_ESTADO"
+    difere: só em produção
+    funcao: alertas
     estado: em_falta
     razao: >-
-      KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Falta medir em
-      `staging`, um número que não venha da lista de ensaio, e a ordem do fundador.
-    credor: KAM-527
+      KAM-592: a escolha do envio, que em produção está a `desligado`, e a declaração do fornecedor, vazia. Ligar pede
+      a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`. Antes, o fundador decide o
+      `ingress_parado`: com poucas lojas acende sem avaria e gasta SMS, e em `staging` não os manda.
+      Risco aceite pelo fundador a 2026-12-30, que não trava: o SMS é o único caminho, e pode cair no spam ou não chegar sem se saber.
+    credor: KAM-558
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SMS_PROVIDER"
+    difere: valor diferente
+    staging: "kassala"
+    producao: "${*:-}"
+    funcao: alertas
+    estado: em_falta
+    razao: >-
+      KAM-609: em `staging` o nome do fornecedor está no ficheiro. Em produção vem do cofre, vazio até à ordem do fundador
+      para ligar o envio.
+    credor: KAM-558
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      A lista de ensaio. Em produção o telefone de quem opera tem um segredo só dele.
+    credor: KAM-592
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SECRET_SMS_ALERTAS_DESTINO"
+    difere: só em produção
+    estado: aceite
+    razao: >-
+      O telefone de quem opera. Em `staging` é o primeiro da lista de ensaio.
+    credor: KAM-592
   - eixo: variavel
     nomes:
       - "onboarding-lote:NO_PROXY"
     difere: valor diferente
     staging: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal"
     producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+    funcao: documentos
     estado: em_falta
     razao: >-
       O `langfuse`, como nos outros serviços, e o `conversor` do KAM-531, que o lote chama sem passar pelo proxy.
@@ -871,6 +1461,7 @@ diferencas:
     nomes:
       - "documentos"
     difere: só em staging
+    funcao: documentos
     estado: em_falta
     razao: >-
       KAM-531: do `onboarding-lote` ao conversor e ao antivírus. Entra em produção com eles.
@@ -880,6 +1471,7 @@ diferencas:
       - "antivirus"
       - "conversor"
     difere: só em staging
+    funcao: documentos
     estado: em_falta
     razao: >-
       KAM-531: os documentos das lojas novas. O antivírus ocupa 1,03 GiB parado, e o tecto de memória de
@@ -899,6 +1491,7 @@ diferencas:
       - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
       - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR"
     difere: só em staging
+    funcao: documentos
     estado: em_falta
     razao: >-
       KAM-531: o dono de uma loja nova entrega os documentos e o registo é avaliado. São documentos de
@@ -910,6 +1503,7 @@ diferencas:
     nomes:
       - "retencao-e-purga"
     difere: só em staging
+    funcao: limpeza
     estado: em_falta
     razao: >-
       O manifesto de produção descreve-o parado (`suspend: true`): apaga dados por prazos que ainda são
@@ -920,6 +1514,7 @@ diferencas:
     nomes:
       - "lembretes"
     difere: só em staging
+    funcao: lembretes
     estado: em_falta
     razao: >-
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
@@ -930,6 +1525,7 @@ diferencas:
       - "verificacao-dos-pagamentos"
       - "anomalias-dos-pagamentos"
     difere: só em staging
+    funcao: verificar_pagamentos
     estado: em_falta
     razao: >-
       KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
@@ -940,6 +1536,7 @@ diferencas:
     nomes:
       - "indicadores"
     difere: só em staging
+    funcao: indicadores
     estado: em_falta
     razao: >-
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
@@ -947,8 +1544,18 @@ diferencas:
     credor: KAM-412
   - eixo: job
     nomes:
+      - "leitura-da-auditoria"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-601: não há diferença. Está parado (`suspend: true`) nos dois manifestos e serve só de molde ao Job que uma
+      pessoa cria à mão num incidente. Aparece aqui porque de staging se lê o inventário, que o diz agendado, e de
+      produção o manifesto.
+  - eixo: job
+    nomes:
       - "reanalise-do-screening"
     difere: só em staging
+    funcao: reler_conteudos
     estado: em_falta
     razao: >-
       KAM-499: ligado em staging por decisão do fundador de 2026-12-26, até 3 USD por mês. Em produção está parado
@@ -958,6 +1565,7 @@ diferencas:
     nomes:
       - "https"
     difere: só em staging
+    funcao: https
     estado: em_falta
     razao: >-
       Em `staging` o TLS termina no Traefik do cluster. A borda de produção escuta no 443 e fala HTTP, de
@@ -967,66 +1575,9 @@ diferencas:
     nomes:
       - "/hooks/pay/*"
     difere: só em staging
+    funcao: facilitador
     estado: em_falta
     razao: >-
       O callback do facilitador de pagamentos. Sem nenhum ligado, ninguém de fora chama o `pay`: a rota abre
       com a ordem do fundador que ligar o primeiro.
     credor: KAM-428
-  - eixo: rota
-    nomes:
-      - "/ligar"
-      - "/api/es/estado"
-      - "/api/es/preflight"
-      - "/api/es/iniciar"
-      - "/api/es/cancelar"
-      - "/api/es/concluir"
-      - "/api/es/pagamento"
-      - "/api/es/retoma"
-      - "/api/lista/posicao"
-      - "/api/lista/convite"
-      - "/api/lista/recusar"
-      - "/api/lista/desistir"
-    difere: só em staging
-    estado: em_falta
-    razao: >-
-      KAM-557: a página onde o dono liga o número, e a lista de espera dela. Em produção não se monta sem a app
-      da Meta aprovada e o `gwy-canais`, e abri-la é decisão do fundador.
-    credor: KAM-102
-  - eixo: rota
-    nomes:
-      - "/privacidade"
-    difere: só em staging
-    estado: aceite
-    razao: >-
-      A página do serviço `privacidade`, só de `staging` (KAM-310).
-    credor: KAM-310
-  - eixo: rota
-    nomes:
-      - "@painel_do_chatwoot"
-      - "/auth/*"
-      - "/api/v1/*"
-      - "/cable"
-      - "/vite/*"
-      - "/brand-assets/*"
-      - "/rails/active_storage/*"
-      - "/manifest.json"
-      - "/favicon-16x16.png"
-      - "/favicon-32x32.png"
-      - "/favicon-96x96.png"
-      - "/android-icon-192x192.png"
-      - "/ms-icon-144x144.png"
-      - "/apple-icon-57x57.png"
-      - "/apple-icon-60x60.png"
-      - "/apple-icon-72x72.png"
-      - "/apple-icon-76x76.png"
-      - "/apple-icon-114x114.png"
-      - "/apple-icon-120x120.png"
-      - "/apple-icon-144x144.png"
-      - "/apple-icon-152x152.png"
-      - "/apple-icon-180x180.png"
-    difere: só em staging
-    estado: em_falta
-    razao: >-
-      As que o painel do atendimento pede ao Chatwoot, medidas em `staging` (KAM-333); produção só serve o
-      `/app/*`, até o painel ter um nome próprio na entrada. Sem elas, o painel não abre em produção.
-    credor: KAM-077

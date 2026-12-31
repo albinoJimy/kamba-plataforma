@@ -16,6 +16,7 @@
 2. A lista de subprocessadores não se escreve à mão: gera-se do inventário.
 3. Um texto a sério tem a versão `1.0.0` ou maior e não diz «a confirmar por parecer». Os outros são de ensaio, e em produção não se publicam.
 4. O PR entra, e a versão instala-se. Ao arrancar, o `onboarding-lote` confere cada texto com o manifesto e deixa-o na base **por publicar**. O registo dele diz `contratos_propostos`.
+5. **O `privacidade` é também a página pública** `/privacidade` de produção (KAM-593). No mesmo PR, uma entrada em `gov/contratos/pagina-publica.json` com a versão, a data em que passa a valer, quem a aprovou (o papel, e não o nome) e a referência do parecer; depois `make pagina-publica`. Sem ela a CI falha. **Instala-se no dia dessa data, e publica-se logo a seguir com `ja` (§2):** a página muda quando se instala, e a base quando se publica. Um rascunho mais novo leva um ficheiro próprio em `gov/contratos/`, para não apagar o texto em vigor.
 
 ## 2. Publicar
 
@@ -58,5 +59,7 @@ Nenhum dono é avisado por mensagem: é o critério 6 do KAM-090, por fazer.
 
 ## 5. O que fica por cobrir
 
+- Ninguém compara a página pública com a base: a CI compara-a com o repositório. Depois de publicar, abre `/privacidade` e confere a versão com a do painel.
+- `prod repor` devolve a página da versão anterior, e a publicação na base não se desfaz. Se a reposição atravessar um texto novo, corrige-se com uma instalação nova, no próprio dia.
 - A base não confere o parecer: guarda a referência que escreveste, o teu nome e a hora.
 - Quem publica em produção decide o que os donos aceitam. Basta uma pessoa, e pedir duas é decisão do fundador.

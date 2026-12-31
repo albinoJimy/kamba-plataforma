@@ -88,6 +88,7 @@ export {
   SQL_DECLARAR_STOCK,
   SQL_EMITIR,
   SQL_GRAVAR_CODIGO_DE_BARRAS,
+  SQL_GRAVAR_FOTO,
   SQL_LISTAR_OFERTAS,
   SQL_OFERTA_DO_PAINEL,
   SQL_PESQUISAR,
@@ -216,3 +217,5 @@ export {
   type OperacoesDaFicha,
   type TextosDaFicha,
 } from "./ficha.ts";
+
+export { operacoesDaFotografia, type OperacoesDaFotografia } from "./foto.ts";

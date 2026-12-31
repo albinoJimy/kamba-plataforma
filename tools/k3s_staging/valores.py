@@ -30,6 +30,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import signal
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -39,7 +40,7 @@ from compose_prod import segredos as segredos_de_prod
 from env_dev import gerar as env_dev
 from kamba_yaml import load_file
 
-from . import fonte
+from . import fonte, versoes
 from .ambiente import STAGING, Ambiente
 
 CONFIGURACAO = STAGING.configuracao
@@ -403,6 +404,7 @@ if lido.stdout.strip():
     for chave, valor in (json.loads(lido.stdout).get("data") or {}).items():
         actuais[chave] = base64.b64decode(valor).decode()
 
+@SUBIR@
 
 def b64(octetos):
     return base64.b64encode(secrets.token_bytes(octetos)).decode()
@@ -555,33 +557,24 @@ objecto = {
 if versao_lida:
     # KAM-577: uma troca que la escreva entretanto ganha. Sem isto, este comando repunha a chave de antes dela.
     objecto["metadata"]["resourceVersion"] = versao_lida
+
+# O que se le de fora: os nomes, e a versao de cada chave, que sobe quando o valor muda (KAM-610). Os Pods trocam-se
+# por ela, e nenhum valor sai do no para se saber que mudou.
+espaco_nome = ESPEC["espaco"]["metadata"]["name"]
+mudaram = sorted(n for n in set(valores) | set(actuais) if valores.get(n) != actuais.get(n))
+if mudaram and mudar_os_nomes(espaco_nome, ESPEC["nomes_cm"], lambda d: dict(d, **subir_as_versoes(d, mudaram, valores))) is None:
+    # Antes dos valores: se o comando cair entre os dois, a repeticao ja nao via mudanca, e quem le a chave ficava com a antiga.
+    sair(1, "a versao dos valores nao subiu, e nenhum valor mudou; repita")
 escrito = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
                   entrada=json.dumps(objecto))
 if escrito.returncode != 0:
     sair(1, "o Secret nao se escreveu, ou mudou entretanto por outro comando; repita")
-
-# O que se le de fora: os nomes, e uma versao que sobe quando um valor muda. Os Pods trocam-se
-# por ela, e nenhum valor sai do no para se saber que mudou.
-espaco_nome = ESPEC["espaco"]["metadata"]["name"]
-lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "--ignore-not-found",
-               "-o", "jsonpath={.data.versao}")
-if lida.returncode != 0:
-    sair(1, "a versao dos valores nao se leu")
-versao = int(lida.stdout.strip() or "0")
-if valores != actuais:
-    versao += 1
-nomes_cm = {
-    "apiVersion": "v1", "kind": "ConfigMap",
-    "metadata": {"name": ESPEC["nomes_cm"], "namespace": espaco_nome},
-    "data": {"nomes": " ".join(sorted(valores)), "versao": str(versao)},
-}
-# KAM-333: o `atendimento` sobe a versao por `kubectl patch`, e fica dono do campo; sem forcar,
-# o servidor recusava esta escrita por conflito (medido em staging a 2026-12-11).
-if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-staging", "-f", "-",
-           entrada=json.dumps(nomes_cm)).returncode != 0:
-    sair(1, "os nomes nao se escreveram")
+escritos = mudar_os_nomes(espaco_nome, ESPEC["nomes_cm"],
+                          lambda d: dict(subir_as_versoes(d, [], valores), nomes=" ".join(sorted(valores))))
+if escritos is None:
+    sair(1, "os nomes nao se escreveram; repita")
 print("segredos: %d chaves, %d geradas e %d mantidas; versao %d" % (
-    len(valores), contas["geradas"], contas["mantidas"], versao))
+    len(valores), contas["geradas"], contas["mantidas"], int(escritos["versao"])))
 print("segredos: por preencher: " + (", ".join(por_preencher) or "nenhuma"))
 if cifrados:
     print("segredos: cifrados: " + ", ".join(cifrados))
@@ -589,7 +582,7 @@ if por_cifrar:
     # O resto ficou escrito; o que se deu em claro e nao se cifrou nao fica, nem em claro.
     sair(1, "por cifrar: " + "; ".join(por_cifrar) + ". Com o servico a correr (o `aplicar`), corra o "
          "`segredos` outra vez")
-'''
+'''.replace("@SUBIR@", versoes.SUBIR)
 
 
 def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str], kubectl: list[str],
@@ -633,8 +626,12 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
 
     `em_directo`: a saida aparece linha a linha, para uma medicao que espera muito tempo (KAM-459).
     """
-    from .aplicar import redigir
+    from .aplicar import Recusado, redigir
 
+    if transporte == DAQUI:
+        if parado():
+            raise Recusado("o servidor mandou parar")
+        return _correr_aqui(texto, tempo, em_directo)
     try:
         r = subprocess.run(
             transporte, input=texto, stdout=None if em_directo else subprocess.PIPE, stderr=subprocess.PIPE,
@@ -643,14 +640,72 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
     except subprocess.TimeoutExpired:
         print("segredos: o no nao respondeu a tempo", file=sys.stderr)
         return TEMPO_ESGOTADO
-    sys.stdout.write(r.stdout or "")
-    erros = [x for x in r.stderr.splitlines() if x.strip() and "post-quantum" not in x]
-    sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in erros[-15:]))
+    _dizer(r.stdout, r.stderr, redigir)
     return r.returncode
+
+
+def _dizer(saida: str | None, erros: str, redigir) -> None:
+    sys.stdout.write(saida or "")
+    linhas = [x for x in erros.splitlines() if x.strip() and "post-quantum" not in x]
+    sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in linhas[-15:]))
+
+
+#: O destino de quem ja esta no servidor: o guiao corre aqui, sem `ssh` (o *job* `medir`, KAM-608).
+AQUI = "aqui"
+#: Um `SIGTERM` tem de chegar ao guiao como uma saida, para ele repor o que mudou: sem isto o Python morre sem `finally`.
+#: So o primeiro conta: outro a meio da reposicao cortava-a.
+_LANCADOR = """import signal, sys
+def _parar(*_):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    sys.exit(143)
+signal.signal(signal.SIGTERM, _parar)
+exec(compile(sys.stdin.read(), "<guiao>", "exec"), {"__name__": "__main__"})
+"""
+DAQUI = [sys.executable, "-c", _LANCADOR]
+#: *Proposta*: quanto se espera que um guiao mandado parar acabe de repor. O Pod da mais do que isto (`medir.yaml`).
+ESPERA_DA_REPOSICAO_S = 480
+_parado = False
+
+
+def parado() -> bool:
+    return _parado
+
+
+def esperar_pelo_guiao() -> None:
+    """Quem esta acima de um guiao que corre aqui nao morre com o `SIGTERM`: toma nota, e espera que ele reponha."""
+    def nota(*_: object) -> None:
+        global _parado
+        _parado = True
+
+    signal.signal(signal.SIGTERM, nota)
+
+
+def _correr_aqui(texto: str, tempo: float, em_directo: bool) -> int:
+    """Por `ssh`, um guiao que passa do tempo continua no no e acaba de repor. Aqui era morto: manda-se parar, e espera-se."""
+    from .aplicar import redigir
+
+    codigo = None
+    with subprocess.Popen(DAQUI, stdin=subprocess.PIPE, stdout=None if em_directo else subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as processo:
+        try:
+            saida, erros = processo.communicate(texto, timeout=tempo)
+        except subprocess.TimeoutExpired:
+            print("segredos: o guiao passou do tempo", file=sys.stderr)
+            codigo = TEMPO_ESGOTADO
+            processo.terminate()
+            try:
+                saida, erros = processo.communicate(timeout=ESPERA_DA_REPOSICAO_S)
+            except subprocess.TimeoutExpired:
+                processo.kill()
+                saida, erros = processo.communicate()
+    _dizer(saida, erros, redigir)
+    return processo.returncode if codigo is None else codigo
 
 
 def transporte_ssh(destino: str, chave: Path, doppler: bool = False, conhecido: bool = False) -> list[str]:
     """`conhecido`: so um servidor cuja chave ja esta no `known_hosts`, diga o que disser o `~/.ssh/config` (KAM-574)."""
+    if destino == AQUI and not doppler and not conhecido:
+        return DAQUI
     if destino.startswith("-"):
         from .aplicar import Recusado
 

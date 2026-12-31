@@ -43,6 +43,8 @@
 
 import { createHash } from "node:crypto";
 
+import { codigoDaBase } from "@kamba/core-ts/logger";
+
 import {
   erro,
   ok,
@@ -211,7 +213,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
         (acabou) => (acabou ? deps.aviso?.("importacao_concluida") : undefined),
         (excepcao: unknown) => {
           const codigo = (excepcao as { code?: unknown } | null)?.code;
-          deps.aviso?.("importacao_interrompida", typeof codigo === "string" ? codigo : "sem_codigo");
+          deps.aviso?.("importacao_interrompida", typeof codigo === "string" ? codigoDaBase(codigo) : "sem_codigo");
         },
       )
       .finally(() => aCorrer.delete(id));

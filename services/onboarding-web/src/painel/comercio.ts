@@ -199,6 +199,8 @@ export interface Oferta {
   readonly fichaPorCorrigir?: boolean;
   /** Vende-se em combinações, que têm o stock (KAM-389). */
   readonly comVariantes?: boolean;
+  /** Os clientes vêem uma fotografia dele (KAM-606). */
+  readonly comFotografia?: boolean;
   /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
   /** O que falta, além do nome, para estar à venda e contar para activar a loja (KAM-549). */
@@ -386,6 +388,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     versao: String(bruto["versao"]),
     ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
     ...(bruto["comVariantes"] === true ? { comVariantes: true } : {}),
+    ...(bruto["comFotografia"] === true ? { comFotografia: true } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
     ...(falta === undefined ? {} : { faltaParaVender: falta }),
   };
@@ -622,6 +625,11 @@ export class ComercioPorHttp
   async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
     const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
     return r as Resposta<DesfechoDaFicha>;
+  }
+
+  /** Ver o `./fotografia.ts` (KAM-606). */
+  async tirarFotografia(tenantId: string, a: Actor, sku: string): Promise<Resposta<unknown>> {
+    return await this.#chamar("/internal/remove-product-photo", tenantId, a, { sku });
   }
 
   /** As variantes de um produto (KAM-389). Ver o `./variantes.ts`. */

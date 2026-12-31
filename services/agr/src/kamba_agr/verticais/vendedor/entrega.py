@@ -5,6 +5,7 @@ sem modalidade   -> «Como quer receber?»       modo:levantamento | modo:entreg
 entrega sem zona -> a lista, com os precos     zona:{id} | zona:mais | zona:outra | escrito
 zona com bairros -> a lista, ou por escrito    bairro:{resumo} | bairro:outro | escrito
 sem referencia   -> rua e ponto de referencia  escrito | a localizacao do WhatsApp
+nao se sabe se e -> «É esta a morada?»         morada:certa | morada:outra | escrita outra vez
 ```
 
 O que o cliente escolheu vive em `cart["entrega"]`, e quem diz o que a loja oferece e o COM, em
@@ -33,8 +34,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
 from ...dados_do_cliente import MARCA_DOS_DADOS
-from ...escolhas import resolver
-from ...guardas import regras
+from ...escolhas import Aberta, diz_uma_posicao, frase_limpa, resolver
+from ...guardas import aprendido, regras
 from ...guardas.entrada import mascara_na_janela, textos_na_janela
 from ...moradas_de_entrega import MARCA_DA_MORADA, MAXIMO_DO_BAIRRO, MORADAS_POR_GUARDAR, MoradaPorGuardar
 from ...saida import (
@@ -42,6 +43,8 @@ from ...saida import (
     MODO_DE_ENTREGA,
     MODO_DE_LEVANTAMENTO,
     MODO_POR_MUDAR,
+    MORADA_CERTA,
+    MORADA_OUTRA,
     PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MODO,
     PREFIXO_DA_ZONA,
@@ -67,6 +70,7 @@ from .arestas import (
 )
 from .leitura import sem_acento_minusculo
 from .leitura_da_entrega import (
+    ENGANO,
     ENTREGAR,
     ESPERA,
     FORA,
@@ -85,14 +89,17 @@ from .leitura_da_entrega import (
     diz_onde,
     juntas,
     ler,
+    pode_nao_ser_um_sitio,
     sitio_de,
 )
-from .perguntas import opcoes_abertas
+from .perguntas import opcoes_abertas, ultimas_opcoes
 
 #: O que falta para o carrinho se poder confirmar, por esta ordem.
 MODALIDADE, ZONA, BAIRRO, REFERENCIA = FALTAS = ("modalidade", "zona", "bairro", "referencia")
 #: A zona esta escolhida e o COM nao guardou o principio da morada.
 POR_GUARDAR: Final = "por_guardar"
+#: KAM-598. A morada esta guardada, e as regras nao sabem se o que o cliente escreveu o era.
+A_CONFIRMAR: Final = "a_confirmar"
 
 #: As linhas da lista da Meta sao dez, e «Outra zona» ou «Outro bairro» e uma delas.
 ZONAS_POR_PAGINA: Final = 9
@@ -109,6 +116,10 @@ PRAZO_DA_MORADA_S: Final = 86_400
 
 #: O que pode levar um sitio, e por isso sai da conversa.
 _COM_UM_SITIO: Final = (MORADA, FRACO, NOUTRO_SITIO, SERVE)
+
+
+def _leva_um_sitio(dito: Dito) -> bool:
+    return dito.tipo in _COM_UM_SITIO or (dito.tipo == ENGANO and bool(dito.novo))
 
 
 def _hash(zona_id: str, bairro: str) -> str:
@@ -129,6 +140,8 @@ def toque_na_entrega(botao: str) -> str | None:
         ZONA_MAIS,
         ZONA_OUTRA,
         BAIRRO_OUTRO,
+        MORADA_CERTA,
+        MORADA_OUTRA,
     ):
         return botao
     if botao.startswith(PREFIXO_DA_ZONA) and tls.zona_valida(botao.removeprefix(PREFIXO_DA_ZONA)):
@@ -151,7 +164,9 @@ def em_falta(escolha: Mapping[str, Any] | None) -> str | None:
         return None
     if not escolha.get("zona_id"):
         return ZONA
-    return escolha.get("falta") if escolha.get("morada_id") else POR_GUARDAR
+    if not escolha.get("morada_id"):
+        return POR_GUARDAR
+    return escolha.get("falta") or (A_CONFIRMAR if escolha.get("duvida") else None)
 
 
 def entrega_em_falta(deps: Dependencias, carrinho: Any) -> str | None:
@@ -174,6 +189,11 @@ def do_rascunho(escolha: Mapping[str, Any] | None) -> dict[str, Any]:
 
 def _sem_zona(**mais: Any) -> dict[str, Any]:
     return {"modo": tls.ENTREGA, **mais}
+
+
+def _por_escrever(escolha: Mapping[str, Any]) -> dict[str, Any]:
+    """A mesma zona, com a morada por escrever outra vez. A que la estava larga-se inteira, com o bairro."""
+    return {c: v for c, v in escolha.items() if c in ("modo", "zona_id", "bairros", "zonas_da_loja", "recusou", "pode_mudar")}
 
 
 def _seguinte(
@@ -336,6 +356,11 @@ async def escolher_por_toque(
         if actual.get("zona_id") == zona_id and actual.get("morada_id"):
             return actual, (), {}
         return _sem_zona(zona_id=zona_id), (), {}
+    if toque == MORADA_CERTA:
+        return {c: v for c, v in actual.items() if c != "duvida"}, (), {}
+    if toque == MORADA_OUTRA:
+        # Num botao antigo, com a morada ja certa, nao se larga nada.
+        return _por_escrever(actual) if em_falta(actual) == A_CONFIRMAR else actual, (), {}
     if toque == BAIRRO_OUTRO and em_falta(actual) == BAIRRO:
         return actual, (), {"por_texto": True}
     escolhido = next(
@@ -385,7 +410,9 @@ def _pode_ter_um_sitio(escolha: Mapping[str, Any], ditos: Sequence[Dito], logo_a
         return (False,) * len(ditos)
     falta = em_falta(escolha)
     fraco = (logo_a_seguir and falta is not None) or falta in (ZONA, BAIRRO)
-    return tuple(d.tipo == MORADA or (d.tipo in _COM_UM_SITIO and (fraco or d.tipo == NOUTRO_SITIO)) for d in ditos)
+    return tuple(
+        d.tipo == MORADA or (_leva_um_sitio(d) and (fraco or d.tipo in (NOUTRO_SITIO, ENGANO))) for d in ditos
+    )
 
 
 def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence[str]) -> tuple[bool, ...]:
@@ -399,11 +426,14 @@ def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence
         return (False,) * len(textos)
     ditos = [ler(t) for t in textos]
     if escolha.get("feito_em") == turn_id:
-        sao = tuple(d.tipo in _COM_UM_SITIO for d in ditos)
+        sao = tuple(_leva_um_sitio(d) for d in ditos)
     else:
         logo_a_seguir = int(guardado.get("turn_seq") or 0) == int(escolha.get("turno") or 0)
         sao = _pode_ter_um_sitio(escolha, ditos, logo_a_seguir)
-    return tuple(e and regras.veredicto_por_regras(t) in (None, "ok") for e, t in zip(sao, textos, strict=True))
+    return tuple(
+        e and regras.veredicto_por_regras(t) in (None, "ok") and not aprendido.perigo_a_vista(t)
+        for e, t in zip(sao, textos, strict=True)
+    )
 
 
 def com_o_que_se_tirou(
@@ -490,7 +520,7 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
         return None
     lidas = [(quem, t, ler(t)) for quem, t in _do_cliente_neste_turno(estado)]
     if ja_respondeu(estado):  # o *job* repetido: ja esta guardado
-        return {"messages": _mascarar([quem for quem, _, d in lidas if d.tipo in _COM_UM_SITIO])}
+        return {"messages": _mascarar([quem for quem, _, d in lidas if _leva_um_sitio(d)])}
     if not _dentro_do_prazo(deps, estado, escolha):
         return None
     agora = deps.relogio()
@@ -560,10 +590,25 @@ async def _pelo_texto(
     """`(escolha, avisos, ids das mensagens tratadas)`, ou `None` se o turno e doutro no."""
     from .frases_do_carrinho import pedido_escrito
 
+    responde: tuple[str, ...] = ()
+    if em_falta(escolha) == A_CONFIRMAR and logo_a_seguir and lidas:
+        quem, texto, _ = lidas[0]
+        # So o «sim» e o «não» inteiros: «sim, mas é na Rua 9» segue como outra frase qualquer.
+        dito = sem_acento_minusculo(texto)
+        toque = MORADA_OUTRA if _NAO_E_ESTA.match(dito) else MORADA_CERTA if _E_ESTA.match(dito) else None
+        if toque is not None:
+            escolha, responde, lidas = (await escolher_por_toque(deps, estado, toque))[0], (quem,), lidas[1:]
+            if all(d.tipo == NADA for _, _, d in lidas):
+                return escolha, (), (*responde, *(q for q, _, _ in lidas))
     uteis = [(quem, t, d) for quem, t, d in lidas if d.tipo != NADA]
     tipos = {d.tipo for _, _, d in uteis}
     if not uteis or ORDEM in tipos:
         return None
+    if len(uteis) == 1 and em_falta(escolha) is not None and _so_pela_posicao(uteis[0][1]):
+        velha = await ultimas_opcoes(deps, estado)
+        if velha is not None and ja_respondida(estado, velha):
+            # KAM-598. «o segundo» ou «2» numa lista ja respondida: nem troca o bairro, nem passa a duas unidades.
+            return dict(escolha), (), (uteis[0][0],)
     if logo_a_seguir and len(uteis) == 1:
         quem, texto, _ = uteis[0]
         escolhida = await _pela_lista(deps, estado, texto)
@@ -588,7 +633,41 @@ async def _pelo_texto(
         return None
     if ficou:
         avisos = (*avisos, ENTREGA_OUTRA_MENSAGEM)
-    return nova, tuple(dict.fromkeys(avisos)), tuple(tratadas)
+    return nova, tuple(dict.fromkeys(avisos)), (*responde, *tratadas)
+
+
+#: «Sim», «é essa mesmo» e «não», depois de «É esta a morada?».
+_E_ESTA: Final = re.compile(
+    r"^(?!\W*(?:esta|essa|a|e)?\W*morada\W*$)\W*(?:(?:sim|s|y+a+h?|yes|claro|ok\w*|cert\w+|exact\w+|exat\w+|corre\w+|confirm\w+|isso|isto|mesmo|"
+    r"ess[ae]|esta|ta|e|a|bem|morada|da entrega|por favor|obrigad[oa]|pode ser)\b\W*)+$"
+)
+_NAO_E_ESTA: Final = re.compile(
+    r"^\W*(?:(?:nao|n|nop|errad[oa]|(?:es)?ta (?:errad[oa]|mal)|outra)\b\W*)(?:(?:nao|e|esta|essa|isso|certa|correcta|a|morada|obrigad[oa])\b\W*)*$"
+)
+
+
+def _so_pela_posicao(texto: str) -> bool:
+    frase = frase_limpa(texto)
+    return diz_uma_posicao(frase) or re.fullmatch(r"\W*\d{1,2}\W*", frase) is not None
+
+
+def ja_respondida(estado: Mapping[str, Any], aberta: Aberta) -> bool:
+    """Se as opcoes sao de um passo da entrega que o cliente ja deu."""
+    # O «Mudar a entrega» vem nas opcoes do carrinho, e nao e resposta a pergunta nenhuma.
+    da_entrega = [o.id for o in aberta.opcoes if o.id != MODO_POR_MUDAR and toque_na_entrega(o.id) is not None]
+    escolha = escolha_de(estado)
+    return bool(da_entrega and escolha) and not any(
+        _responde_ao_que_falta(i, em_falta(escolha)) for i in da_entrega
+    )
+
+
+def _responde_ao_que_falta(toque: str, falta: str | None) -> bool:
+    """Se a opcao e da pergunta que esta por responder."""
+    if toque.startswith(PREFIXO_DO_MODO):
+        return falta in (MODALIDADE, ZONA)  # fora das zonas, a pergunta tambem oferece «Levantar na loja»
+    if toque.startswith(PREFIXO_DA_ZONA):
+        return falta == ZONA
+    return falta == (BAIRRO if toque.startswith(PREFIXO_DO_BAIRRO) else A_CONFIRMAR)
 
 
 async def _pela_lista(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> Lido | None:
@@ -596,7 +675,7 @@ async def _pela_lista(deps: Dependencias, estado: Mapping[str, Any], texto: str)
 
     Aqui um numero solto e a posicao, mesmo com um artigo a vista: a pergunta no ecra e a zona.
     """
-    aberta = await opcoes_abertas(deps, estado)
+    aberta = await ultimas_opcoes(deps, estado)
     if aberta is None or not any(toque_na_entrega(o.id) for o in aberta.opcoes):
         return None
     ditas = [o.id for o in resolver(texto, aberta, numero_e_posicao=True)]
@@ -637,6 +716,10 @@ async def _aplicar(
     if tipo == OUTRA_MORADA:
         # Sem o `recusou`: a zona unica da loja continua a servir, e so se volta a pedir a rua.
         return (_sem_zona(), ()) if a_entregar else None
+    if tipo == ENGANO:
+        if a_entregar:
+            return await _pelo_engano(deps, estado, escolha, dito, logo_a_seguir)
+        return await _aplicar(deps, estado, escolha, ler(dito.novo), logo_a_seguir) if dito.novo else None
     if tipo == NOUTRO_SITIO:
         if not a_entregar:
             return None
@@ -645,8 +728,40 @@ async def _aplicar(
         ja_viu_todas = falta == ZONA or escolha.get("zonas_da_loja") == 1
         return _sem_zona(recusou=True), (FORA_DAS_ZONAS,) if ja_viu_todas else ()
     if tipo == MORADA:
-        return await _pela_morada(deps, estado, escolha, dito.texto, logo_a_seguir)
+        return await _pela_morada(deps, estado, escolha, dito, logo_a_seguir)
     return await _pelo_texto_fraco(deps, estado, escolha, dito.texto, logo_a_seguir)
+
+
+async def _pelo_engano(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], dito: Dito, logo_a_seguir: bool
+) -> Lido | None:
+    """«enganei-me no bairro»: volta-se a essa pergunta, e nada disto e a morada (KAM-598).
+
+    Sem dizer em que, e a ultima coisa que respondeu: quem esta na rua escolhe o bairro outra vez.
+    """
+    falta, em = em_falta(escolha), dito.texto
+    if not em and (falta is None or not logo_a_seguir):
+        if not dito.novo or ler(dito.novo).tipo != MORADA:
+            return None  # com tudo dado, «enganei-me» pode ser no artigo
+        em = "morada"
+    if not em and falta != A_CONFIRMAR:
+        em = "bairro" if falta == REFERENCIA and len(escolha.get("bairros") or ()) > 1 else "zona"
+    if em in ("zona", "sitio"):
+        nova = _sem_zona(recusou=True)
+    elif escolha.get("zona_id"):
+        nova = _por_escrever(escolha)
+    else:
+        return dict(escolha), ()
+    if not dito.novo:
+        return nova, ()
+    if nova.get("zona_id"):
+        nova, avisos = await _guardar(deps, estado, nova)  # a morada nova comeca aqui, para se lhe juntar o bairro
+        if avisos:
+            return nova, avisos
+    lido = await _aplicar(deps, estado, nova, ler(dito.novo), logo_a_seguir=True) if nova.get("zona_id") else (
+        await _pelo_destino(deps, estado, nova, *bairro_e_resto(dito.novo, ()))
+    )
+    return lido if lido is not None else (nova, ())
 
 
 #: Quem corrige di-lo: «afinal é…», «não é a Rua 5», «é na Rua 9». «É perto do banco» e «casa 3» so acrescentam.
@@ -657,10 +772,10 @@ _CORRIGE_A_MORADA: Final = re.compile(
 
 
 async def _pela_morada(
-    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], texto: str, logo_a_seguir: bool
+    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], dito: Dito, logo_a_seguir: bool
 ) -> Lido | None:
     """O que so se diz de um sitio. Escrita em bocados ou corrigida depois, a referencia acrescenta-se."""
-    falta = em_falta(escolha)
+    falta, texto = em_falta(escolha), dito.texto
     if escolha.get("modo") == tls.LEVANTAMENTO or (falta == MODALIDADE and not logo_a_seguir):
         return None
     if falta == BAIRRO:
@@ -677,7 +792,29 @@ async def _pela_morada(
     if deps.estado_da_conversa and falta is None and _CORRIGE_A_MORADA.match(sem_acento_minusculo(texto)):
         # KAM-587. A morada ja estava completa: «é Rua 9» toma o lugar da Rua 5, e nao se lhe junta.
         escolha = {**escolha, "morada_id": None}
-    return await _guardar(deps, estado, escolha, referencia=texto)
+    return await _a_referencia(deps, estado, escolha, texto, certo=dito.certo)
+
+
+async def _a_referencia(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], texto: str, *, certo: bool
+) -> Lido:
+    """Guarda o que o cliente escreveu, e na duvida pergunta-lhe se e a morada (KAM-598).
+
+    Guarda-se antes de perguntar, porque a morada nunca fica na conversa (KAM-395): e o COM que a tem, e o
+    botao so diz se serve. Com a pergunta aberta, o que se escreve junta-se e a pergunta volta com a morada
+    inteira: trocar calado perdia a que estava certa.
+    """
+    aberta = em_falta(escolha) == A_CONFIRMAR
+    if aberta and not certo and pode_nao_ser_um_sitio(texto):
+        return dict(escolha), ()
+    if aberta and _CORRIGE_A_MORADA.match(sem_acento_minusculo(texto)):
+        escolha, aberta = _por_escrever(escolha), False
+    nova, avisos = await _guardar(deps, estado, escolha, referencia=texto)
+    if avisos and ENTREGA_POR_LER in avisos:
+        return nova, avisos
+    if not certo or aberta or escolha.get("duvida"):
+        nova["duvida"] = True
+    return nova, avisos
 
 
 async def _pelo_texto_fraco(
@@ -690,7 +827,9 @@ async def _pelo_texto_fraco(
         if falta == ZONA and len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
             nova, avisos = await _pelo_destino(deps, estado, escolha, sitio_de(texto))
             return (nova, avisos) if nova.get("zona_id") else None
-        if falta == BAIRRO and bairro_e_resto(texto, bairros := tuple(escolha.get("bairros") or ()))[0] in bairros:
+        bairros = tuple(escolha.get("bairros") or ())
+        bairro, resto = bairro_e_resto(texto, bairros)
+        if bairro in bairros and (falta == BAIRRO or (falta in (REFERENCIA, A_CONFIRMAR) and not resto)):
             return await _o_bairro(deps, estado, escolha, texto)
         return None
     if falta == BAIRRO:
@@ -698,7 +837,7 @@ async def _pelo_texto_fraco(
     if falta == ZONA or (falta == MODALIDADE and onde):
         sitio, resto = bairro_e_resto(texto, ())
         return await _pelo_destino(deps, estado, escolha, sitio, resto)
-    if falta != REFERENCIA:
+    if falta not in (REFERENCIA, A_CONFIRMAR):
         return None
     if onde or len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
         outra = await _outra_zona(deps, estado, escolha, *bairro_e_resto(texto, ()))
@@ -707,7 +846,7 @@ async def _pelo_texto_fraco(
         if onde and escolha.get("zonas_da_loja") == 1:
             # A zona foi a unica da loja, e nao uma escolha dele: «é no Benfica» diz que e noutro sitio.
             return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)
-    return await _guardar(deps, estado, escolha, referencia=texto)
+    return await _a_referencia(deps, estado, escolha, texto, certo=False)
 
 
 async def _pelo_destino(
@@ -754,13 +893,25 @@ async def _o_bairro(
     deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], texto: str
 ) -> Lido:
     """O bairro, e a rua se veio com ele. So a rua guarda-se, e o bairro continua por dizer."""
-    bairro, resto = bairro_e_resto(texto, tuple(escolha.get("bairros") or ()))
-    return await _guardar(
+    conhecidos = tuple(escolha.get("bairros") or ())
+    bairro, resto = bairro_e_resto(texto, conhecidos)
+    if bairro not in conhecidos and pode_nao_ser_um_sitio(bairro):
+        return dict(escolha), ()  # «vou ao banco» nao e um bairro: a pergunta volta (KAM-598)
+    lido = ler(resto) if resto else None
+    if lido is not None and (lido.tipo in (NADA, ESPERA, FORA) or (not bairro and pode_nao_ser_um_sitio(resto))):
+        resto = ""  # «Cassenda, vou ao banco»
+    if not bairro and not resto:
+        return dict(escolha), ()
+    nova, avisos = await _guardar(
         deps, estado, escolha, bairro=bairro[:MAXIMO_DO_BAIRRO] or None, referencia=resto or None
     )
+    if resto and lido is not None and pode_nao_ser_um_sitio(resto) and nova.get("morada_id"):
+        nova["duvida"] = True
+    return nova, avisos
 
 
 __all__ = [
+    "A_CONFIRMAR",
     "BAIRRO",
     "BAIRROS_NA_LISTA",
     "MODALIDADE",

@@ -197,7 +197,7 @@ def _identificador_em_claro(texto: str) -> bool:
     a moeda. Ver o `contexto` do `negocio.reclamar`.
     """
     try:
-        achados = detector_mod.detectar(texto, contexto=False)
+        achados = detector_mod.detectar(texto, contexto=False, formas=False)
         reclamados = negocio.reclamar(texto, contexto=False)
     except negocio.ReclamouDemais:
         return True

@@ -5,9 +5,10 @@
 # Só o `docker-compose.staging.yml` a monta. A de `prod` é o
 # `../caddy/Caddyfile`: as razões do `auto_https off`, da porta 8443 e do
 # `respond 404` por omissão estão escritas lá e valem para as duas, e a forma das
-# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). As diferenças são o
-# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428), e a página que liga
-# o número (`/ligar`, `/api/es/*` e `/api/lista/*`), que só aqui se monta (KAM-557). O TLS deste
+# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). A diferença é o
+# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428). A página que
+# liga o número (`/ligar`, `/api/es/*` e `/api/lista/*`) passa nas duas, e em `prod` o serviço
+# responde 404 enquanto estiver desligada (KAM-592). O TLS deste
 # ambiente é do KAM-271.
 #
 # AS ROTAS DO `onboarding-web`
@@ -51,7 +52,7 @@
 }
 
 (onboarding) {
-	@{args[0]} path /entrar /api/registo /entrar/documentos /entrar/documento /api/documentos /api/documentos/* /api/documento-aberto /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo /os-meus-dados /entrar/recuperar /api/recuperar /entrar/contratos /api/contratos /api/contratos/* /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/conversa/botao /painel/assistente /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/pontos /painel/pontos/dias /painel/pontos-de-stock /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/conta-bancaria /painel/conta-bancaria/cancelar /painel/limitacao/recurso /painel/segunda-pessoa /painel/segunda-pessoa/cancelar /painel/segunda-pessoa/retirar /painel/preparacao /painel/avisos /painel/avisos/* /painel/email /painel/email/* /painel/teste /painel/dia /painel/indicadores /painel/gestao /ligar /api/es/estado /api/es/preflight /api/es/iniciar /api/es/cancelar /api/es/concluir /api/es/pagamento /api/es/retoma /api/lista/posicao /api/lista/convite /api/lista/recusar /api/lista/desistir
+	@{args[0]} path /entrar /api/registo /entrar/documentos /entrar/documento /api/documentos /api/documentos/* /api/documento-aberto /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo /os-meus-dados /entrar/recuperar /api/recuperar /entrar/contratos /api/contratos /api/contratos/* /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/conversa/botao /painel/assistente /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/pontos /painel/pontos/dias /painel/pontos-de-stock /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/conta-bancaria /painel/conta-bancaria/cancelar /painel/limitacao/recurso /painel/segunda-pessoa /painel/segunda-pessoa/cancelar /painel/segunda-pessoa/retirar /painel/preparacao /painel/avisos /painel/avisos/* /painel/email /painel/email/* /painel/encerramento /painel/encerramento/* /painel/teste /painel/dia /painel/indicadores /painel/gestao /painel/mensalidade /painel/mensalidade/transferi /ligar /api/es/estado /api/es/preflight /api/es/iniciar /api/es/cancelar /api/es/concluir /api/es/pagamento /api/es/retoma /api/lista/posicao /api/lista/convite /api/lista/recusar /api/lista/desistir
 	handle @{args[0]} {
 		reverse_proxy onboarding-web:3003
 	}
@@ -137,7 +138,11 @@
 		# rotas nossas (o `test_staging.py` confere). Só em `staging`.
 		@painel_do_chatwoot path /app/* /auth/* /api/v1/* /cable /vite/* /brand-assets/* /rails/active_storage/* /manifest.json /favicon-16x16.png /favicon-32x32.png /favicon-96x96.png /android-icon-192x192.png /ms-icon-144x144.png /apple-icon-57x57.png /apple-icon-60x60.png /apple-icon-72x72.png /apple-icon-76x76.png /apple-icon-114x114.png /apple-icon-120x120.png /apple-icon-144x144.png /apple-icon-152x152.png /apple-icon-180x180.png
 		handle @painel_do_chatwoot {
-			reverse_proxy chatwoot:3000
+			reverse_proxy chatwoot:3000 {
+				# O Chatwoot le este cabecalho antes do `X-Forwarded-For`, e e por ele que conta as entradas
+				# falhadas: quem o inventasse nunca chegava ao limite (KAM-590).
+				header_up -Forwarded
+			}
 		}
 
 		handle_path /onboarding/* {

@@ -58,7 +58,11 @@ export const VERSAO_DA_POLITICA_DA_PURGA = "2026-12-28.2";
 /** As portas de fora: a Platform API do Chatwoot e a fila. */
 export interface PortasDaPurgaExterna {
   /** `inexistente` só com a base confirmada como um Chatwoot (ver `ArquivoDoChatwoot.apagarConta`). */
-  readonly chatwoot: { apagarConta(accountId: number): Promise<"apagada" | "inexistente"> };
+  readonly chatwoot: {
+    apagarConta(accountId: number): Promise<"apagada" | "inexistente">;
+    /** Levanta se a conta ainda lá estiver: o `apagarConta` só diz que o pedido ficou na fila do Chatwoot. */
+    esperarQueDesapareca(accountId: number): Promise<void>;
+  };
   /** Remove os trabalhos com o tenant, e devolve quantos. Levanta se algum ficou. */
   readonly fila: { removerDoTenant(tenantId: string): Promise<number> };
   /**
@@ -196,13 +200,21 @@ async function correr(
   return falhou ? "falhou" : "concluida";
 }
 
-/** 1 com a conta apagada; 0 sem conta (um tenant que nunca passou a humano) ou com ela já ausente. */
+/**
+ * 1 com a conta apagada; 0 sem conta (um tenant que nunca passou a humano) ou com ela já ausente.
+ *
+ * **Só conta como apagada depois de desaparecer** (KAM-098). Uma conta com muitas conversas pode demorar mais do
+ * que a espera: a unidade fica em `falhou`, a volta seguinte repete o pedido, e se a conta já tiver saído a linha
+ * é `ok` com 0.
+ */
 async function apagarAConta(
   bd: ClienteSql,
   o: { readonly tenantId: string; readonly portas: PortasDaPurgaExterna },
 ): Promise<number> {
   const linha = (await bd.query(SQL_CONTA_DO_CHATWOOT, [o.tenantId])).rows[0];
-  const apagada = linha !== undefined && (await o.portas.chatwoot.apagarConta(Number(linha.account_id))) === "apagada";
+  const conta = Number(linha?.account_id);
+  const apagada = linha !== undefined && (await o.portas.chatwoot.apagarConta(conta)) === "apagada";
+  if (apagada) await o.portas.chatwoot.esperarQueDesapareca(conta);
   await o.portas.segredos.apagarDoTenant(o.tenantId, linha !== undefined);
   return apagada ? 1 : 0;
 }

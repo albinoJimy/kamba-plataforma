@@ -60,7 +60,7 @@ export const SQL_ESTADO_PARA_ENVIO = `
 /**
  * Volta a pôr na fila a última resposta do assistente em cada conversa do canal, se o envio a recusou com o número
  * parado: não foi entregue, e nem linha do Outbound tem. Só com a janela ainda aberta. Os avisos têm outro caminho, o
- * da `held_notices`. A chave é a mesma, e por isso um segundo evento não manda a mensagem duas vezes.
+ * da `held_notices`. O aviso do ritmo (KAM-603) salta-se: tapava a resposta que o cliente espera. A chave é a mesma, e por isso um segundo evento não manda a mensagem duas vezes.
  */
 export const SQL_RESPOSTAS_POR_SAIR = `
   SELECT platform.evt_emitir('agent.replied', 1::smallint, $1::uuid, 'conversation', r.conversation_id::text,
@@ -71,7 +71,7 @@ export const SQL_RESPOSTAS_POR_SAIR = `
     JOIN LATERAL (
       SELECT * FROM platform.agent_replies x
        WHERE x.tenant_id = c.tenant_id AND x.conversation_id = c.id AND x.canal = 'whatsapp'
-         AND x.chave !~ ':notificar_(cliente|dono)'
+         AND x.chave !~ ':(notificar_(cliente|dono)|ritmo)'
        ORDER BY x.criado_at DESC LIMIT 1) r ON r.entregue_at IS NULL
    WHERE c.tenant_id = $1::uuid AND c.channel_id = $2::uuid AND c.window_expires_at > now()
      AND (r.validade_ate IS NULL OR r.validade_ate > now())

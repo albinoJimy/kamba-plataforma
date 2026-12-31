@@ -37,12 +37,18 @@ KUBECTL_FALSO = textwrap.dedent('''
         if (os.environ.get("KAMBA_VERSAO_DE_OUTRO") and objecto["kind"] == "ConfigMap"
                 and "--force-conflicts" not in args):
             sys.exit(1)
+        if objecto["kind"] != "Namespace":
+            feitas = dados["n"] = dados.get("n", 0) + 1 if os.environ.get("KAMBA_FALHA_NA_ESCRITA") else 0
+            if str(feitas) == os.environ.get("KAMBA_FALHA_NA_ESCRITA"):
+                dados["n"] = feitas - 1 if objecto["kind"] == "ConfigMap" else 0  # o guiao insiste nos nomes: a falha dura
+                guardar()
+                sys.exit(1)
         dados["objectos"][objecto["kind"] + "/" + objecto["metadata"]["name"]] = objecto
         dados.setdefault("escritas", []).append(objecto["kind"])
         guardar()
     elif "kamba-staging-valores-nomes" in args:
         objecto = dados["objectos"].get("ConfigMap/kamba-staging-valores-nomes")
-        print(objecto["data"]["versao"] if objecto else "", end="")
+        print(json.dumps(objecto) if objecto else "", end="")
     elif "kamba-ambiente" in args:
         print(dados["ambiente"], end="")
     elif "secret" in args:
@@ -186,6 +192,28 @@ class TestGuiao(Guiao):
         self.correr(**{"KAMBA_SECRET_META_APP_SECRET": "dada-pelo-cofre"})
         nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
         self.assertEqual(nomes["versao"], "2", "um valor que muda sobe a versao")
+
+    def test_uma_corrida_que_cai_a_meio_nunca_esconde_que_o_valor_mudou(self):
+        """KAM-610: com o valor escrito e o numero por subir, a repeticao nao via mudanca, e ninguem se reiniciava."""
+        self.correr()
+        chave = "KAMBA_SECRET_META_APP_SECRET"
+        antes = self.versoes()
+        self.assertEqual(set(antes), set(CLASSIFICACAO.base))
+        for falha in ("1", "2", "3"):
+            with self.subTest(falha=falha):
+                novo = "dado-pelo-cofre-" + falha
+                antes = self.versoes()
+                self.assertNotEqual(self.correr(**{chave: novo, "KAMBA_FALHA_NA_ESCRITA": falha}).returncode, 0)
+                guardado = json.loads(self.estado.read_text())["objectos"]["Secret/kamba-staging-valores"]["data"][chave]
+                if base64.b64decode(guardado).decode() == novo:
+                    self.assertGreater(self.versoes()[chave], antes[chave])
+                self.assertEqual(self.correr(**{chave: novo}).returncode, 0)
+                depois = self.versoes()
+                self.assertEqual({n for n in depois if depois[n] != antes[n]}, {chave})
+
+    def versoes(self) -> dict[str, int]:
+        dados = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
+        return json.loads(dados["versoes"])["chaves"]
 
     def test_um_valor_vazio_guardado_gera_se_outra_vez(self):
         self.correr()

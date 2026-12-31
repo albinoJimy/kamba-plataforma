@@ -130,6 +130,8 @@ items:
                     path: "kamba-copia.yml"
                   - key: "1-kamba-manutencao.yml"
                     path: "kamba-manutencao.yml"
+                  - key: "1-kamba-mensalidade.yml"
+                    path: "kamba-mensalidade.yml"
                   - key: "1-kamba-offboarding.yml"
                     path: "kamba-offboarding.yml"
                   - key: "1-kamba-slo.yml"

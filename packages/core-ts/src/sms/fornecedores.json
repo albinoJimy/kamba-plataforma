@@ -1,0 +1,20 @@
+{
+  "kassala": {
+    "nota": "A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25 (KAM-483). A API é a da documentação pública (https://smsapi.sudomakes.com/doc). A chave antiga, guardada sem o nome à frente, é dela.",
+    "url": "https://smsapi.sudomakes.com/api/enviar-sms",
+    "formato": "json",
+    "cabecalhos": {},
+    "corpo": { "api_key": "{chave}", "destinatario": "{nacional}", "mensagem": "{texto}" },
+    "resposta": {
+      "aceite_http": [200],
+      "campo": "status",
+      "aceite": [1],
+      "recusado": "negativo",
+      "chave_recusada_http": [401],
+      "sem_saldo": { "campo": "otp", "palavras": ["credito", "crédito", "saldo"] }
+    },
+    "remetente": "KAMBA",
+    "remetente_por_rede": { "Africell": "SUDOMAKE" },
+    "chave_sem_nome": true
+  }
+}

@@ -22,6 +22,7 @@ import {
   ESPERA_POR_LIGACAO_MS,
   MSG_DEGRADADO,
   MSG_HUMANO_A_CAMINHO,
+  MSG_PERIGO_SEM_COLEGA,
   avisoDaDegradacao,
   type Portas,
   METRICAS_DO_HND,
@@ -310,6 +311,28 @@ test("o aviso da degradacao sai como nao-bot, ao contacto da conversa, com o tex
   const m = /^MSG_DEGRADADO: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);
   assert.ok(m, "MSG_DEGRADADO nao encontrado no textos.py do AGR");
   assert.equal([...(m[1] ?? "").matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), MSG_DEGRADADO);
+});
+
+test("a quem pode estar em perigo, o aviso diz para onde ligar, com ou sem o atendimento configurado (KAM-607)", async () => {
+  const bd = {
+    query: async <R,>() => ({
+      rows: [{ channel_id: "c-1", phone_number_id: "p-1", contact_id: PEDIDO.contactId }] as unknown as readonly R[],
+    }),
+  };
+  for (const porConfigurar of [false, true]) {
+    const textos: unknown[] = [];
+    await avisoDaDegradacao({ tenantId: T, conversationId: V }, bd, async (pedido) => {
+      textos.push((pedido.corpo as { texto?: string }).texto);
+      return { ok: true, id: "o-1", wamid: "w-1", repetido: false } as never;
+    }, () => 7, porConfigurar, true);
+    assert.deepEqual(textos, [MSG_PERIGO_SEM_COLEGA]);
+  }
+  const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/textos.py", import.meta.url), "utf8");
+  const m = /^MSG_PERIGO_SEM_COLEGA: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);
+  assert.equal([...(m?.[1] ?? "").matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), MSG_PERIGO_SEM_COLEGA);
+  // O motivo da pausa e que escolhe o texto, e a fila guarda-o se a rede falhar.
+  const r = await comAMensagemAFalhar(new Error("rede"), false, "handoff_degradado_perigo");
+  assert.equal(r.jobs[0]?.carga["texto"], MSG_PERIGO_SEM_COLEGA);
 });
 
 test("sem conversa, o aviso da degradacao nao se envia (KAM-333)", async () => {

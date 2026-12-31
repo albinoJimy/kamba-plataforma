@@ -13,7 +13,7 @@
 
 ## 1. O que se sabe, e o que não
 
-A Meta **não nos diz se a conta tem cartão**. Só mostra um erro quando há um. O passo fecha com dois factos: o dono dizer, na página de ligar o número, que juntou o cartão, e a Meta não mostrar um erro de pagamento depois disso. **Um passo verde não prova que o cartão existe.**
+A Meta **não nos diz se a conta tem cartão**. Só mostra um erro quando há um: o 141006, que trava as conversas que a loja começa e deixa passar as respostas. O passo fecha com dois factos: o dono dizer, na página de ligar o número, que juntou o cartão, e a Meta não mostrar um erro de pagamento depois disso. **Um passo verde não prova que o cartão existe.**
 
 Só funciona com `KAMBA_CARTAO_DA_META=dono` no `onboarding-web` **e** no `onboarding-lote`. Sem ela nenhuma loja fecha o passo, e o alerta toca por todas. Quem confirma é o dono, por decisão do fundador de 2026-12-28. Está ligada em `staging`; em `prod` não, até à ordem dele.
 

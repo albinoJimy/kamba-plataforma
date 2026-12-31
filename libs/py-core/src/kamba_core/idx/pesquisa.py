@@ -101,7 +101,7 @@ LIMITE_DA_RESPOSTA: Final = 3
 #: A fonte de todos os numeros da resposta. Constante do contrato (§6.3).
 FONTE: Final = "registo"
 
-#: Os oito campos do contrato de saida, pela ordem do §6.3.
+#: Os nove campos do contrato de saida, pela ordem do §6.3.
 CAMPOS_DO_CONTRATO: Final = (
     "sku",
     "product_ref",
@@ -111,6 +111,7 @@ CAMPOS_DO_CONTRATO: Final = (
     "disponivel",
     "fonte",
     "lido_em",
+    "media_ref",
 )
 
 #: O `disponivel` de cada `stock_nivel` da vista. O que nao esta aqui e «nao sei».
@@ -139,7 +140,7 @@ SQL_LIMIAR: Final = """
 #: punha no carrinho o capacete «para bicicleta». Sem ficha (a coluna nula), nada muda.
 SQL_RESPOSTA: Final = """
   SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
-         v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel
+         v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel, v.media_ref
     FROM (SELECT %s::text AS q_norm, %s::text AS q_or, %s::halfvec AS qvec) p
    CROSS JOIN LATERAL idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
                                      p.q_norm, p.q_or, p.qvec) c
@@ -167,7 +168,7 @@ ESGOTADOS_NO_FIM: Final = "(v.stock_nivel = 'esgotado' AND v.o_score < m.melhor)
 SQL_COM_ESGOTADOS_NO_FIM: Final = f"""
   WITH v AS ({SQL_RESPOSTA.split("   ORDER BY", 1)[0]}  )
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim
+         v.o_score, v.stock_nivel, v.media_ref, {ESGOTADOS_NO_FIM} AS no_fim
     FROM v CROSS JOIN (SELECT max(o_score) AS melhor FROM v) m
    WHERE true
    ORDER BY {ESGOTADOS_NO_FIM}, v.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
@@ -193,7 +194,7 @@ CANDIDATOS_COM_FILTROS: Final = 200
 SQL_COM_FILTROS: Final = f"""
   WITH c AS (
     SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
-           v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel,
+           v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel, v.media_ref,
            GREATEST(COALESCE(v.preco_minor, {MAXIMO_BIGINT}) - %s::bigint,
                     %s::bigint - COALESCE(v.preco_minor, 0), 0) AS fora_do_preco,
            CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE
@@ -210,12 +211,12 @@ SQL_COM_FILTROS: Final = f"""
      WHERE v.publicado
   ), p AS (SELECT c.*, falha + CASE WHEN fora_do_preco > 0 THEN 8 ELSE 0 END AS soma FROM c),
   v AS (
-    SELECT sku, product_ref, nome, preco_minor, preco_tipo, lido_em, stock_nivel, soma,
+    SELECT sku, product_ref, nome, preco_minor, preco_tipo, lido_em, stock_nivel, media_ref, soma,
            CASE WHEN fora_do_preco > 0 THEN (-fora_do_preco)::real ELSE o_score END AS o_score
       FROM p WHERE soma = (SELECT min(soma) FROM p)
   )
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim, v.soma
+         v.o_score, v.stock_nivel, v.media_ref, {ESGOTADOS_NO_FIM} AS no_fim, v.soma
     FROM v CROSS JOIN (SELECT max(o_score) AS melhor FROM v) m
    WHERE true
    ORDER BY {ESGOTADOS_NO_FIM}, v.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
@@ -345,11 +346,16 @@ def _nivel(linha: Sequence[Any] | Mapping[str, Any]) -> str | None:
     return linha["stock_nivel"] if isinstance(linha, Mapping) else linha[7]
 
 
+def _media_ref(linha: Sequence[Any] | Mapping[str, Any]) -> str | None:
+    """A fotografia da oferta (KAM-362): a chave do STO, ou nada."""
+    return linha.get("media_ref") if isinstance(linha, Mapping) else linha[8]
+
+
 def _no_fim(linha: Sequence[Any] | Mapping[str, Any]) -> bool:
     """So a consulta com os esgotados no fim traz a coluna."""
     if isinstance(linha, Mapping):
         return bool(linha.get("no_fim"))
-    return len(linha) > 8 and bool(linha[8])
+    return len(linha) > 9 and bool(linha[9])
 
 
 def _todas(*condicoes: str | None, recusa: str | None) -> str | None:
@@ -360,7 +366,7 @@ def _todas(*condicoes: str | None, recusa: str | None) -> str | None:
 
 def _falha(linha: Sequence[Any] | Mapping[str, Any]) -> int:
     """So a consulta com filtros traz a coluna."""
-    return int(linha["soma"] if isinstance(linha, Mapping) else linha[9])
+    return int(linha["soma"] if isinstance(linha, Mapping) else linha[10])
 
 
 def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
@@ -378,6 +384,7 @@ def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
         "disponivel": DISPONIVEL.get(_nivel(linha) or ""),
         "fonte": FONTE,
         "lido_em": lido.isoformat() if hasattr(lido, "isoformat") else lido,
+        "media_ref": _media_ref(linha),
     }
 
 

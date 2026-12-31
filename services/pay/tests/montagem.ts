@@ -45,7 +45,7 @@ export async function montar(
     /** Sem a conta do facilitador (KAM-318). */
     semProxyPay?: boolean;
     /** Com a conta `manual`, e o `manual_max_minor` que a `ten_tecto` devolve. */
-    manual?: { estado?: string; max?: bigint | null };
+    manual?: { estado?: string; max?: bigint | null; vazia?: boolean };
     /** O `prazo_reserva_min` da encomenda (KAM-398), e quando ela nasceu. */
     prazo?: number;
     criadaEm?: number;
@@ -82,6 +82,7 @@ export async function montar(
       entidade: null,
       pos_id: null,
       estado: opcoes.manual.estado ?? "ativo",
+      com_instrucoes: !opcoes.manual.vazia,
     });
     base.estado.tectosManuais.set(TENANT, opcoes.manual.max === undefined ? 5_000_000n : opcoes.manual.max);
   }

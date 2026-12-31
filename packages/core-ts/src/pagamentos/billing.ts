@@ -12,8 +12,7 @@
  *     `paga` só pelo ledger      o *trigger* `billing_cycles_transicao`
  *     só sombra                  `commission_accruals_so_sombra`
  *
- * O que fica aqui é o que se quer medir sem um PostgreSQL — o período, o preço
- * em vigor, a validade de 72 h, o cálculo da sombra — e o *job* de abertura,
+ * O que fica aqui é o que se quer medir sem um PostgreSQL — o período, a validade de 72 h, o cálculo da sombra — e o *job* de abertura,
  * que é a composição do SQL abaixo com uma ligação recebida por argumento.
  *
  * ## Mora em `pagamentos/` e não em `services/pay/`
@@ -33,7 +32,7 @@
  *   processo manual com software certificado pela AGT — ver o bloco.
  * * **Não decide preços nem o mapa plano → módulos.** São decisão de produto;
  *   vivem em dados (`price_book`, `registry/plans.yaml`) e não em constantes.
- * * **Não corre a régua** (D+3/D+7/D+10): é o KAM-058.
+ * * **Não corre a régua** (D+3/D+7/D+10): é o `regua.ts` (KAM-058 e KAM-534).
  */
 
 import type { ClienteSql } from "../eventos/publicador.ts";
@@ -152,52 +151,6 @@ export function periodoDe(hoje: DataCivil, dia: number): Periodo {
   };
 }
 
-/** Uma linha de `price_book`. `valido_ate` é exclusivo, como o `fim` do período. */
-export type LinhaDoPrecario = {
-  readonly id: Uuid;
-  readonly plano: string;
-  readonly valorMinor: Minor;
-  readonly validoDe: DataCivil;
-  readonly validoAte: DataCivil | null;
-};
-
-/**
- * O preço em vigor no **início** do período: a linha do plano com o maior
- * `valido_de` que não seja posterior a `inicio`, e cujo `valido_ate` (se
- * houver) seja posterior a `inicio`.
- *
- * **O início, e não o dia em que o *job* corre.** É isso que faz o critério 6:
- * uma linha nova com `valido_de` a meio de um período não toca no ciclo dele —
- * que já guardou o `valor_minor` ao abrir — e o *job* seguinte, ao abrir o
- * período em que ela já vale, lê-a. Se o critério fosse «o preço do dia do
- * *job*», um atraso de um dia no agendador mudava o valor de um mês inteiro.
- *
- * `null` quando não há preço: o *job* **não abre** o ciclo, e diz porquê. Um
- * ciclo de zero cobrava nada por um serviço prestado; um ciclo com o preço do
- * plano mais próximo inventava um preço.
- */
-export function precoEmVigor(
-  linhas: readonly LinhaDoPrecario[],
-  plano: string,
-  inicio: DataCivil,
-): LinhaDoPrecario | null {
-  partes(inicio);
-  let melhor: LinhaDoPrecario | null = null;
-  for (const linha of linhas) {
-    if (linha.plano !== plano) continue;
-    if (linha.validoDe > inicio) continue;
-    if (melhor === null || linha.validoDe > melhor.validoDe) melhor = linha;
-  }
-  // **A mais recente decide, e se ja acabou nao ha preco.** A primeira versao
-  // saltava as linhas acabadas e voltava a uma mais antiga sem fim: um plano
-  // descontinuado (a linha nova com `valido_ate`) ressuscitava o preco de
-  // antes dela. Achado da revisao adversarial.
-  if (melhor !== null && melhor.validoAte !== null && melhor.validoAte <= inicio) {
-    return null;
-  }
-  return melhor;
-}
-
 /** O fim da validade da cobrança do ciclo: `agora + 72 h`. */
 export function validadeDaCobranca(agora: Date): Date {
   return new Date(agora.getTime() + HORAS_DE_VALIDADE * MS_POR_HORA);
@@ -280,20 +233,23 @@ export interface InvoiceProvider {
 /**
  * As subscrições que abrem ciclo, de **todos** os tenants. Corre como
  * `kamba_pay`, a quem a política `pay_billing_subscricoes` dá a leitura.
+ *
+ * Com o assistente parado por falta de pagamento não se abre outro mês: a loja não o usa (KAM-534). E sem
+ * `cobrar_desde` não se sabe quando acaba o teste, e não se cobra.
  */
 export const SQL_BILLING_SUBSCRICOES = `
-  SELECT id, tenant_id, plano, estado, periodo_dia
+  SELECT id, tenant_id, periodo_dia, cobrar_desde::text AS cobrar_desde
     FROM platform.subscriptions
-   WHERE estado IN ('ativa', 'em_atraso')
+   WHERE estado IN ('ativa', 'em_atraso') AND cobrar_desde IS NOT NULL AND assistente_parado_em IS NULL
    ORDER BY tenant_id
 `;
 
-/** As linhas de um plano. O `precoEmVigor` escolhe; a base não escolhe. */
-export const SQL_BILLING_PRECARIO = `
-  SELECT id, plano, valor_minor, valido_de::text AS valido_de,
-         valido_ate::text AS valido_ate
-    FROM platform.price_book
-   WHERE plano = $1
+/** A conta onde a KAMBÁ recebe, e o que o dono lê para transferir. Sem IBAN não há para onde pagar, e não se cobra. */
+export const SQL_BILLING_CONTA = `
+  SELECT id, provider, banco || ' · ' || titular || ' · ' || iban AS pagar_para
+    FROM platform.payment_accounts
+   WHERE beneficiary_kind = 'plataforma_receita_propria' AND estado = 'ativo' AND iban IS NOT NULL
+   ORDER BY criado_at DESC LIMIT 1
 `;
 
 /** O contexto do tenant, **local à transacção** (o `true`). */
@@ -302,14 +258,28 @@ export const SQL_BILLING_CONTEXTO = `
 `;
 
 /**
- * Abre o ciclo, **ou nada**: o `ON CONFLICT` sobre o `UNIQUE (subscription_id,
+ * Abre o ciclo com as parcelas dele, **ou nada**: o `ON CONFLICT` sobre o `UNIQUE (subscription_id,
  * periodo)` é o que faz o *job* correr duas vezes e abrir um (critério 2).
+ *
+ * Uma instrução: o valor e as parcelas saem da mesma leitura da `mensalidade_parcelas` (KAM-534), que é o único
+ * sítio que diz o preço, e no início do período, para um atraso do *job* não mudar o valor de um mês. Sem a base,
+ * `total` vem nulo e nada se abre: um ciclo de zero cobrava nada por um serviço prestado.
  */
 export const SQL_BILLING_ABRIR_CICLO = `
-  INSERT INTO platform.billing_cycles (subscription_id, tenant_id, periodo, valor_minor)
-  VALUES ($1, $2, daterange($3::date, $4::date, '[)'), $5)
-  ON CONFLICT ON CONSTRAINT billing_cycles_periodo_uq DO NOTHING
-  RETURNING id
+  WITH p AS (
+    SELECT * FROM platform.mensalidade_parcelas($2::uuid, $3::date)
+  ), t AS (
+    SELECT sum(valor_minor)::bigint AS total FROM p HAVING bool_or(tipo = 'base')
+  ), c AS (
+    INSERT INTO platform.billing_cycles (subscription_id, tenant_id, periodo, valor_minor, pagar_para)
+    SELECT $1::uuid, $2::uuid, daterange($3::date, $4::date, '[)'), t.total, $5::text FROM t
+    ON CONFLICT ON CONSTRAINT billing_cycles_periodo_uq DO NOTHING
+    RETURNING id
+  ), i AS (
+    INSERT INTO platform.billing_cycle_items (tenant_id, billing_cycle_id, tipo, modulo, valor_minor, item_id)
+    SELECT $2::uuid, c.id, p.tipo, p.modulo, p.valor_minor, p.item_id FROM c, p
+  )
+  SELECT (SELECT total FROM t)::text AS total, (SELECT id FROM c) AS id
 `;
 
 /**
@@ -348,6 +318,37 @@ export const SQL_BILLING_CICLO_EMITIDO = `
 `;
 
 /**
+ * As cobranças de mês que duas pessoas aprovaram na consola e estão por pagar (KAM-534), de todas as lojas. A segunda
+ * é a mais recente, e é ela que o *ledger* cita.
+ */
+export const SQL_BILLING_POR_CONCLUIR = `
+  SELECT p.id, p.tenant_id, p.account_id, p.amount_minor::text AS valor_minor,
+         (array_agg(a.actor_id ORDER BY a.criado_at DESC))[1] AS actor_id,
+         (array_agg(a.motivo ORDER BY a.criado_at DESC))[1] AS motivo
+    FROM platform.billing_ops_approvals a
+    JOIN platform.payment_charges p ON p.id = a.charge_id AND p.tenant_id = a.tenant_id
+   WHERE p.estado <> 'paga' AND a.valor_minor = p.amount_minor
+   GROUP BY p.id
+  HAVING count(DISTINCT a.actor_id) >= 2
+   ORDER BY p.id
+`;
+
+/** O mês pago, no *ledger*. A tranca no ciclo é a da `billing_confirmar_ops`: dois processos escrevem um pagamento. */
+export const SQL_BILLING_TRANCAR_CICLO = `
+  SELECT c.id FROM platform.billing_cycles c JOIN platform.payment_charges p ON p.billing_cycle_id = c.id
+   WHERE p.id = $1 FOR UPDATE OF c
+`;
+export const SQL_BILLING_CONCLUIR = `
+  SELECT e.estado_novo
+    FROM platform.payment_charges p
+   CROSS JOIN LATERAL platform.append_payment_event(
+           p_charge_id => p.id, p_tipo_evento => 'pagamento_confirmado', p_account_id => p.account_id,
+           p_valor_minor => p.amount_minor, p_authn_method => 'manual', p_authn_ok => true, p_decisao => 'aceite',
+           p_motivo => $3, p_actor_kind => 'ops', p_actor_id => $2::uuid) e
+   WHERE p.id = $1 AND p.estado <> 'paga'
+`;
+
+/**
  * Uma aprovação de ops; a segunda, de outra pessoa, paga (critério 5).
  * `SECURITY INVOKER`, como `kamba_pay`, com o contexto do tenant que paga.
  */
@@ -369,7 +370,7 @@ export const SQL_BILLING_CONFIRMAR_OPS = `
  * `registry/plans.yaml` por quem chama — o mapa plano → módulos é dado de
  * produto e não vive aqui. Os módulos que o plano novo **não** traz ficam
  * `ativo = false` (não se apagam: o histórico de entitlements é o que o
- * `ten_tecto` lê, e um `DELETE` tirava-o).
+ * `ten_tecto` lê, e um `DELETE` tirava-o). Os que a loja paga à parte ficam (KAM-534).
  */
 export const SQL_MUDAR_PLANO = `
   WITH plano AS (
@@ -391,6 +392,9 @@ export const SQL_MUDAR_PLANO = `
     UPDATE platform.entitlements SET ativo = false
      WHERE tenant_id = $1::uuid AND ativo
        AND modulo NOT IN (SELECT modulo FROM plano)
+       AND modulo NOT IN (SELECT i.modulo FROM platform.subscription_items i
+                           WHERE i.tenant_id = $1::uuid AND i.tipo = 'modulo'
+                             AND (i.valido_ate IS NULL OR i.valido_ate > (now() AT TIME ZONE 'Africa/Luanda')::date))
     RETURNING modulo
   )
   SELECT (SELECT count(*) FROM s)::int AS subscricoes,
@@ -463,8 +467,12 @@ export const emissorManual: EmissorDeCobranca = async () => ({
 });
 
 export type RelatorioDeAbertura = {
+  /** Sem conta da KAMBÁ activa e com IBAN, nada se abre. */
+  readonly semConta: boolean;
   readonly abertos: readonly Uuid[];
   readonly jaAbertos: number;
+  /** Ainda no período de teste, ou à espera do primeiro mês depois de uma paragem. */
+  readonly porComecar: number;
   readonly semPreco: readonly Uuid[];
   readonly falhas: readonly { readonly subscricao: Uuid; readonly erro: string }[];
 };
@@ -486,93 +494,66 @@ function minorDe(valor: unknown): Minor {
  * a cobrança com validade de 72 h, o `referencia_emitida` no ledger, e o ciclo
  * a `cobranca_emitida` — tudo ou nada.
  *
+ * Só se abre o período que contém hoje, e só se começar no `cobrar_desde` ou depois: ninguém paga dias do teste, nem
+ * dias com o assistente parado (KAM-534).
+ *
  * `agora` e `gerarId` entram por argumento: o *job* não tem relógio nem fonte de
  * aleatoriedade própria, e é assim que o período e a validade se medem.
  */
 export async function abrirCiclos(
   bd: ClienteSql,
-  opcoes: {
-    readonly agora: Date;
-    readonly conta: ContaDeReceita;
-    readonly emissor: EmissorDeCobranca;
-    readonly gerarId: () => Uuid;
-  },
+  opcoes: { readonly agora: Date; readonly gerarId: () => Uuid; readonly emissor?: EmissorDeCobranca },
 ): Promise<RelatorioDeAbertura> {
   const hoje = dataEmLuanda(opcoes.agora);
-  const { rows: subscricoes } = await bd.query(SQL_BILLING_SUBSCRICOES);
-  const precarios = new Map<string, LinhaDoPrecario[]>();
+  const emissor = opcoes.emissor ?? emissorManual;
   const abertos: Uuid[] = [];
   const semPreco: Uuid[] = [];
   const falhas: { subscricao: Uuid; erro: string }[] = [];
   let jaAbertos = 0;
+  let porComecar = 0;
+  const daKamba = (await bd.query(SQL_BILLING_CONTA)).rows[0];
+  if (daKamba === undefined) return { semConta: true, abertos, jaAbertos, porComecar, semPreco, falhas };
+  const conta: ContaDeReceita = { id: texto(daKamba.id), provider: texto(daKamba.provider) };
 
-  for (const linha of subscricoes) {
+  for (const linha of (await bd.query(SQL_BILLING_SUBSCRICOES)).rows) {
     const subscricao = texto(linha.id);
     const tenant = texto(linha.tenant_id);
-    const plano = texto(linha.plano);
     try {
       const periodo = periodoDe(hoje, inteiroDaBase(linha.periodo_dia, "periodo_dia"));
-      let linhas = precarios.get(plano);
-      if (linhas === undefined) {
-        const { rows } = await bd.query(SQL_BILLING_PRECARIO, [plano]);
-        linhas = rows.map((r) => ({
-          id: texto(r.id),
-          plano: texto(r.plano),
-          valorMinor: minorDe(r.valor_minor),
-          validoDe: texto(r.valido_de),
-          validoAte: r.valido_ate === null ? null : texto(r.valido_ate),
-        }));
-        precarios.set(plano, linhas);
-      }
-      const preco = precoEmVigor(linhas, plano, periodo.inicio);
-      if (preco === null || preco.valorMinor === 0n) {
-        semPreco.push(subscricao);
+      if (periodo.inicio < texto(linha.cobrar_desde)) {
+        porComecar += 1;
         continue;
       }
-
       await bd.query("BEGIN");
       try {
         await bd.query(SQL_BILLING_CONTEXTO, [tenant]);
-        const ciclo = await bd.query(SQL_BILLING_ABRIR_CICLO, [
-          subscricao,
-          tenant,
-          periodo.inicio,
-          periodo.fim,
-          preco.valorMinor.toString(),
-        ]);
-        if (ciclo.rows.length === 0) {
-          jaAbertos += 1;
+        const ciclo = (
+          await bd.query(SQL_BILLING_ABRIR_CICLO, [subscricao, tenant, periodo.inicio, periodo.fim, texto(daKamba.pagar_para)])
+        ).rows[0];
+        if (ciclo?.total === null || ciclo?.total === undefined || ciclo.id === null) {
+          if (ciclo?.id === null && ciclo.total !== null) jaAbertos += 1;
+          else semPreco.push(subscricao);
           await bd.query("COMMIT");
           continue;
         }
-        const cicloId = texto(ciclo.rows[0]?.id);
+        const cicloId = texto(ciclo.id);
+        const valorMinor = minorDe(ciclo.total);
         const chargeId = opcoes.gerarId();
-        const emissao = await opcoes.emissor({
-          chargeId,
-          tenantId: tenant,
-          valorMinor: preco.valorMinor,
-          conta: opcoes.conta,
-        });
+        const emissao = await emissor({ chargeId, tenantId: tenant, valorMinor, conta });
         const cobranca = await bd.query(SQL_BILLING_COBRANCA, [
           chargeId,
           tenant,
           cicloId,
-          opcoes.conta.id,
+          conta.id,
           emissao.metodo,
           emissao.referencia,
-          preco.valorMinor.toString(),
+          valorMinor.toString(),
           validadeDaCobranca(opcoes.agora).toISOString(),
         ]);
         if (cobranca.rows.length === 0) {
-          throw new ContaDeReceitaInactiva(
-            `a conta ${opcoes.conta.id} nao e uma conta de receita propria activa`,
-          );
+          throw new ContaDeReceitaInactiva(`a conta ${conta.id} nao e uma conta de receita propria activa`);
         }
-        await bd.query(SQL_BILLING_EMITIR, [
-          chargeId,
-          opcoes.conta.id,
-          preco.valorMinor.toString(),
-        ]);
+        await bd.query(SQL_BILLING_EMITIR, [chargeId, conta.id, valorMinor.toString()]);
         await bd.query(SQL_BILLING_CICLO_EMITIDO, [cicloId]);
         await bd.query("COMMIT");
         abertos.push(cicloId);
@@ -584,7 +565,53 @@ export async function abrirCiclos(
       falhas.push({ subscricao, erro: erro instanceof Error ? erro.message : String(erro) });
     }
   }
-  return { abertos, jaAbertos, semPreco, falhas };
+  return { semConta: false, abertos, jaAbertos, porComecar, semPreco, falhas };
+}
+
+export type RelatorioDasAprovacoes = {
+  readonly pagas: readonly Uuid[];
+  readonly falhas: readonly { readonly cobranca: Uuid; readonly erro: string }[];
+};
+
+/**
+ * Dá por pagos os meses que duas pessoas aprovaram na consola (KAM-534). A consola só grava a aprovação: o *ledger* de
+ * um mês só o `kamba_pay` o escreve, e o *trigger* do G-8 volta a exigir as duas pessoas.
+ */
+export async function concluirAprovadas(bd: ClienteSql): Promise<RelatorioDasAprovacoes> {
+  const pagas: Uuid[] = [];
+  const falhas: { cobranca: Uuid; erro: string }[] = [];
+  for (const linha of (await bd.query(SQL_BILLING_POR_CONCLUIR)).rows) {
+    const cobranca = texto(linha.id);
+    try {
+      await bd.query("BEGIN");
+      try {
+        await bd.query(SQL_BILLING_CONTEXTO, [texto(linha.tenant_id)]);
+        await bd.query(SQL_BILLING_TRANCAR_CICLO, [cobranca]);
+        const { rows } = await bd.query(SQL_BILLING_CONCLUIR, [cobranca, texto(linha.actor_id), texto(linha.motivo)]);
+        await bd.query("COMMIT");
+        if (rows.length > 0) pagas.push(cobranca);
+      } catch (erro) {
+        await bd.query("ROLLBACK");
+        throw erro;
+      }
+    } catch (erro) {
+      falhas.push({ cobranca, erro: erro instanceof Error ? erro.message : String(erro) });
+    }
+  }
+  return { pagas, falhas };
+}
+
+/** As tarefas da mensalidade, e quando correram (`billing_checks`). */
+export type TarefaDaMensalidade = "abertura" | "aprovacoes" | "regua";
+
+export const SQL_BILLING_VOLTA = `
+  UPDATE platform.billing_checks
+     SET ultima_at = $2::timestamptz, ultima_ok_at = CASE WHEN $3::boolean THEN $2::timestamptz ELSE ultima_ok_at END
+   WHERE tarefa = $1
+`;
+
+export function registarTarefa(bd: ClienteSql, tarefa: TarefaDaMensalidade, agora: Date, ok: boolean): Promise<unknown> {
+  return bd.query(SQL_BILLING_VOLTA, [tarefa, agora.toISOString(), ok]);
 }
 
 /** Um módulo do plano, como o `registry/plans.yaml` o escreve. */

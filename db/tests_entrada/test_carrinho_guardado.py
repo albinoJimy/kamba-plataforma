@@ -141,8 +141,8 @@ class ComCarrinhos(EncomendasDoCom):
             time.sleep(0.05)
         self.assertIn('"falhados":0', processo.texto().replace(" ", ""), processo.diagnostico())
 
-    def volta(self) -> None:
-        self.acabar(self.correr())
+    def volta(self, **extra: str) -> None:
+        self.acabar(self.correr(**extra))
 
 
 class TestGuardar(ComCarrinhos):
@@ -388,6 +388,20 @@ class TestLembrete(ComCarrinhos):
         self.passar(3)
         self.volta()
         self.assertEqual((self.lembrete(guardado), self.respostas()), (("pendente", "LOJA_DESLIGOU"), []))
+
+    def test_com_o_assistente_parado_por_falta_da_mensalidade_espera_e_sai_quando_volta(self) -> None:
+        """KAM-534: um lembrete chamava o cliente para uma conversa em que ninguem lhe respondia."""
+        guardado = self.guardar()
+        self.passar(3)
+        self.cursor.execute(
+            "INSERT INTO platform.subscriptions (tenant_id, plano, assistente_parado_em) VALUES (%s, 'vendedor', now())", (self.tenant,))
+        self.addCleanup(self.cursor.execute, "DELETE FROM platform.subscriptions WHERE tenant_id = %s", (self.tenant,))
+        self.volta(KAMBA_MENSALIDADE="ligada", KAMBA_PARAGEM_DO_ASSISTENTE="ligada")
+        self.assertEqual((self.lembrete(guardado), self.respostas()), (("pendente", "ASSISTENTE_PARADO"), []))
+        self.cursor.execute("UPDATE platform.subscriptions SET assistente_parado_em = NULL WHERE tenant_id = %s", (self.tenant,))
+        self.passar(1)
+        self.volta(KAMBA_MENSALIDADE="ligada", KAMBA_PARAGEM_DO_ASSISTENTE="ligada")
+        self.assertEqual((self.lembrete(guardado)[0], len(self.respostas())), ("emitido", 1))
 
     def test_um_carrinho_sem_nada_a_venda_nao_se_lembra(self) -> None:
         for campos in ({"estado": "rascunho"}, {"stock_quantidade": 0}):

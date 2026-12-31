@@ -51,7 +51,7 @@ function chatwootFalso(respostas: Record<string, number>) {
   };
 }
 
-describe("o DELETE da conta no Chatwoot (forma NÃO VERIFICADA, fixada aqui)", () => {
+describe("o DELETE da conta no Chatwoot (a forma medida na v4.18.0)", () => {
   it("é um DELETE à conta pela Platform API, com o token da plataforma, e apaga", async () => {
     const f = chatwootFalso({ "DELETE /platform/api/v1/accounts/42": 204 });
     assert.equal(await f.arquivo.apagarConta(42), "apagada");
@@ -150,14 +150,18 @@ function ligacaoFalsa(o: Partial<Omit<Estado, "ultimas" | "escritas" | "instruco
   return { e, bd: { query } };
 }
 
-function portasEspias(o: { chatwootFalha?: boolean; filaFalha?: boolean } = {}) {
+function portasEspias(o: { chatwootFalha?: boolean; jaAusente?: boolean; contaFica?: () => boolean; filaFalha?: boolean } = {}) {
   const chamadas: string[] = [];
   const portas: PortasDaPurgaExterna = {
     chatwoot: {
       apagarConta: async (id) => {
         chamadas.push(`chatwoot:${id}`);
         if (o.chatwootFalha) throw new Error("chatwoot em baixo");
-        return "apagada";
+        return o.jaAusente ? "inexistente" : "apagada";
+      },
+      esperarQueDesapareca: async (id) => {
+        chamadas.push(`desapareceu:${id}`);
+        if (o.contaFica?.()) throw new Error("a conta ainda nao desapareceu");
       },
     },
     fila: {
@@ -177,7 +181,7 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     const l = ligacaoFalsa();
     const p = portasEspias();
     assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "concluida");
-    assert.deepEqual(p.chamadas, ["chatwoot:42", `segredos:${T}:true`, `fila:${T}`]);
+    assert.deepEqual(p.chamadas, ["chatwoot:42", "desapareceu:42", `segredos:${T}:true`, `fila:${T}`]);
     assert.equal(l.e.escritas.length, 2);
     const [chatwoot, fila] = l.e.escritas as unknown[][];
     assert.equal(chatwoot?.[0], fila?.[0], "uma execução");
@@ -192,6 +196,28 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "concluida");
     assert.deepEqual(p.chamadas, []);
     assert.deepEqual(l.e.escritas, []);
+  });
+
+  it("a conta que o Chatwoot aceitou apagar e ainda lá está não conta como apagada, e a volta seguinte repete", async () => {
+    let fica = true;
+    const l = ligacaoFalsa();
+    const p = portasEspias({ contaFica: () => fica });
+    assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "falhou");
+    assert.equal(l.e.ultimas.get(UNIDADE_DO_CHATWOOT), "falhou");
+    assert.ok(!p.chamadas.some((c) => c.startsWith("segredos:")), "os segredos ficam até a conta sair");
+    fica = false;
+    p.chamadas.length = 0;
+    assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "concluida");
+    assert.deepEqual(p.chamadas, ["chatwoot:42", "desapareceu:42", `segredos:${T}:true`]);
+    assert.equal(l.e.ultimas.get(UNIDADE_DO_CHATWOOT), "ok");
+  });
+
+  it("uma conta que saiu entre as duas voltas fecha a unidade sem esperar", async () => {
+    const l = ligacaoFalsa({ ultimas: { [UNIDADE_DO_CHATWOOT]: "falhou", [UNIDADE_DA_FILA]: "ok" } });
+    const p = portasEspias({ jaAusente: true });
+    assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "concluida");
+    assert.deepEqual(p.chamadas, ["chatwoot:42", `segredos:${T}:true`]);
+    assert.equal(l.e.ultimas.get(UNIDADE_DO_CHATWOOT), "ok");
   });
 
   it("com disputa aberta nada se chama nem se escreve", async () => {
@@ -224,7 +250,7 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     // Corrigida, só o Chatwoot corre.
     const boa = portasEspias();
     assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: boa.portas, agora: AGORA }), "concluida");
-    assert.deepEqual(boa.chamadas, ["chatwoot:42", `segredos:${T}:true`]);
+    assert.deepEqual(boa.chamadas, ["chatwoot:42", "desapareceu:42", `segredos:${T}:true`]);
     assert.deepEqual(l.e.escritas.at(-1)?.slice(2, 5), [UNIDADE_DO_CHATWOOT, T, "ok"]);
   });
 

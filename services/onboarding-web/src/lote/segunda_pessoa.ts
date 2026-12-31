@@ -6,7 +6,7 @@
  * três dias pode ter sido apagado, fundido noutro ou passado a dono, e então cancela o pedido.
  */
 
-import type { Logger } from "@kamba/core-ts/logger";
+import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
@@ -59,7 +59,7 @@ export async function registarSegundasPessoas(lote: ConjuntoDoLote): Promise<Res
       return (await comTenant(c, tenantId, () => c.query(sql, valores))).rows[0]?.["desfecho"];
     } catch (erro) {
       estragada = erro instanceof Error ? erro : new Error("registo da segunda pessoa falhou");
-      falhas.push((estragada as Error & { code?: string }).code ?? estragada.name);
+      falhas.push(codigoDaBase((estragada as Error & { code?: string }).code ?? estragada.name));
       return undefined;
     } finally {
       ligacao?.release(estragada);
@@ -83,8 +83,8 @@ export async function registarSegundasPessoas(lote: ConjuntoDoLote): Promise<Res
 export async function voltaDoRegisto(lote: ConjuntoDoLote, log: Pick<Logger, "info" | "error">): Promise<void> {
   try {
     const r = await registarSegundasPessoas(lote);
-    // Uma linha por código, e não por loja. O `40P01` escreve-se `40_P01`, a forma que o *logger* aceita.
-    const codigos = [...new Set(r.falhas.map((f) => f.replace(/^(\d+)([A-Z])/, "$1_$2")))];
+    // Uma linha por código, e não por loja.
+    const codigos = [...new Set(r.falhas)];
     if (codigos.length > 0) umaLinhaPorFalha(log, "segunda_pessoa_volta_com_falhas", codigos);
     else log.info({ outcome: "segunda_pessoa_volta_concluida" });
   } catch {

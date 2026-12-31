@@ -209,6 +209,10 @@ A ordem inversa (`COMMIT` e depois `add`) perdia eventos — um `kill -9` logo
 depois do `COMMIT` deixava a linha publicada e o *job* por criar, que é
 exactamente o modo de falha que o *outbox* existe para não ter.
 
+O preço é um consumidor parado chegar antes do `COMMIT` e não encontrar o evento no
+arquivo. O consumidor em TypeScript volta a lê-lo durante 770 ms (*proposta*) antes
+de adiar 5 s (`envelopeDepoisDoCommit`, KAM-611).
+
 **O lote inteiro é uma transacção.** Se uma linha não se puder publicar,
 nenhuma do lote fica marcada, o `ROLLBACK` devolve tudo ao *outbox*, e depois —
 em transacção própria — as linhas recuam. Marcar as boas e deixar as más era
@@ -628,3 +632,4 @@ fica o que o envelope não traz e mais nada.
 | 1.25 | Dezembro 2026 | **KAM-432.** §10: entra o `order.owner_confirmed`, a loja que aceitou uma encomenda. O COM emite-o e o PAY lê-o para a cobrar. | Equipa KAMBÁ (redigido por agente) |
 | 1.26 | Dezembro 2026 | **KAM-441.** §10: o AGR passa a ler o `channel.updated`, para dizer ao dono o que a Meta fez ao número. | Equipa KAMBÁ (redigido por agente) |
 | 1.27 | Dezembro 2026 | **KAM-555.** §10: o PAY passa a ler o `order.paid`, para anular a cobrança do meio novo quando o cliente pagou a antiga. | Equipa KAMBÁ (redigido por agente) |
+| 1.28 | Dezembro 2026 | **KAM-611.** §4: o consumidor em TypeScript espera pelo `COMMIT` do publicador antes de adiar a entrega. | Equipa KAMBÁ (redigido por agente) |

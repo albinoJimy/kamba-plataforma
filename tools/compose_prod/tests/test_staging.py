@@ -187,8 +187,7 @@ class TestArranque(unittest.TestCase):
             self.assertEqual(ambiente.get("KAMBA_AVISOS_POR_SMS"), "ligada", nome)
             self.assertIn("KAMBA_SECRET_KEK_CONTACTO_DONO", ambiente, nome)
             self.assertIn("KAMBA_SECRET_PEPPER_SMS_DESTINO", ambiente, nome)
-            # A Kassala: sem a lista dos autorizados, um numero inventado podia receber um SMS a serio.
-            self.assertEqual(ambiente.get("KAMBA_SMS_PROVIDER"), "kassala", nome)
+            # O fornecedor verdadeiro: sem a lista dos autorizados, um numero inventado podia receber um SMS a serio.
             self.assertIn("KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", ambiente, nome)
             self.assertIn("KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", ambiente, nome)
 
@@ -348,7 +347,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 118)  # KAM-576: as duas da copia dos dados; KAM-580: as cinco do email de entrada; KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 129)  # KAM-606: a de tirar a fotografia; KAM-098: as sete de encerrar a loja e a do certificado; KAM-605: a do «ja transferi»; KAM-534: a da mensalidade; KAM-576: as duas da copia dos dados; KAM-580: as cinco do email de entrada; KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
@@ -415,7 +414,7 @@ class TestBorda(unittest.TestCase):
         casos = (
             (" /painel/foto ", " ", ["onboarding-web /painel/foto: a borda nao a encaminha, e nao esta na lista"]),
             (" /entrar ", " /entrar /metrics ", ["onboarding-web /metrics: na lista fechada, e a borda encaminha-a"]),
-            (" /entrar ", " /entrar /painel/encerramento ", ["onboarding-web /painel/encerramento: na lista fechada, e a borda encaminha-a"]),
+            (" /entrar ", " /entrar /interno/certificado-da-saida ", ["onboarding-web /interno/certificado-da-saida: na lista fechada, e a borda encaminha-a"]),
             (" /entrar ", " /entrar /inventada ", [
                 "/onboarding/inventada: a borda encaminha o que ninguem serve",
                 "/inventada: a borda encaminha o que ninguem serve",
@@ -430,16 +429,17 @@ class TestBorda(unittest.TestCase):
                 self.assertEqual(BORDA.count(velho), 1)
                 self.assertEqual(_desacordos(BORDA.replace(velho, novo)), esperado)
 
-    def test_a_privacidade_so_pelo_caminho_exacto_e_so_em_staging(self):
-        """KAM-310: a pagina da politica vai pelo caminho exacto, e `prod` nao a tem."""
+    def test_a_privacidade_so_pelo_caminho_exacto_e_o_texto_de_ensaio_so_em_staging(self):
+        """KAM-310 e KAM-593: `prod` nao tem o servico nem o texto de `staging`."""
         self.assertIn(borda.DO_PRIVACIDADE[0], borda.regras(BORDA))
         self.assertEqual(borda.destinos(borda.regras(BORDA), "/privacidade"), ["privacidade"])
         for caminho in ("/privacidade-nao-existe", "/privacidade/x", "/onboarding/privacidade"):
             with self.subTest(caminho):
                 self.assertEqual(borda.destinos(borda.regras(BORDA), caminho), [])
         prod = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
-        self.assertNotIn("privacidade", prod)
-        self.assertNotIn("privacidade", (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8"))
+        for texto in (prod, (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8")):
+            self.assertNotIn("privacidade:8080", texto)
+            self.assertNotIn("staging/privacidade", texto)
 
     def test_canario_da_privacidade(self):
         rota = "\t\thandle /privacidade {\n\t\t\treverse_proxy privacidade:8080\n"

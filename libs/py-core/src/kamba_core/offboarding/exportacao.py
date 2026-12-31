@@ -48,10 +48,10 @@ ate a purga, igual a que o ZIP ja leva.
   as `devolucoes` e as `entradas_do_banco` (KAM-404), as `preparacoes` e os
   `artigos_em_falta` (KAM-406), os `pedidos_de_cancelamento` (KAM-399),
   as `entregas` (KAM-408), as `correccoes` (KAM-411) e os `aceites` (a prova de aceite do KAM-090).
-* **O texto das conversas**: esta base guarda de cada conversa o canal, o
-  modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
-  no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
-  metadados, e o texto e do credor (KAM-210, criterio 4).
+* **O que se falou com um colega da loja**, e o que passou dos 90 dias (KAM-564). O texto que o
+  assistente leu e o que respondeu saem em `mensagens` desde o KAM-098; o de um colega vive so no
+  Chatwoot, e a loja le-o la enquanto a conta existir. As mensagens podem trazer o que o cliente
+  la escreveu, incluindo uma morada (a confirmar por parecer, com as duas de cima).
 * **Os ficheiros em si, acima de um tecto**: o pacote leva a lista dos objectos
   do tenant no STO (chave e tamanho) e, desde o KAM-210, **os bytes** de cada um
   em `objectos/<chave>`, com o `sha256` no manifesto. Acima de
@@ -80,6 +80,7 @@ import hashlib
 import hmac
 import io
 import json
+import re
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
@@ -118,10 +119,11 @@ from .contrato import (
 #: 1.14.0 (KAM-385): o codigo de barras nas `ofertas`.
 #: 1.15.0 (KAM-389): os eixos e as combinacoes nas `ofertas`.
 #: 1.16.0 (KAM-411): a coleccao `correccoes`.
+#: 1.17.0 (KAM-098): a coleccao `mensagens`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.16.0"
+VERSAO_DO_MANIFESTO: Final = "1.17.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -181,6 +183,20 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM platform.conversations
        WHERE tenant_id = %s::uuid
        ORDER BY id
+    """,
+    # KAM-098: o texto das conversas, o que o assistente leu e o que respondeu. Os botoes sao
+    # os da resposta. Apagam-se aos 90 dias (KAM-564), e so sai o que ainda ca esta.
+    "mensagens": """
+      SELECT conversation_id, contact_id, canal, de, texto, botoes, criado_at
+        FROM (
+          SELECT conversation_id, contact_id, canal, 'cliente' AS de, texto, NULL::jsonb AS botoes, criado_at, tenant_id
+            FROM platform.agent_messages
+          UNION ALL
+          SELECT conversation_id, contact_id, canal, 'assistente', texto, botoes, criado_at, tenant_id
+            FROM platform.agent_replies
+        ) t
+       WHERE tenant_id = %s::uuid
+       ORDER BY criado_at, conversation_id, de
     """,
     "consentimentos": """
       SELECT contact_id, purpose, accepted, text_version, ocorrido_em
@@ -348,6 +364,9 @@ def _linhas(cursor: Any) -> list[dict[str, Any]]:
     return [dict(zip(colunas, linha, strict=True)) for linha in cursor.fetchall()]
 
 
+NUMERO: Final = re.compile(r"[+-][0-9]+(?:[.,][0-9]+)?")
+
+
 def _valor_csv(valor: Any) -> str:
     if valor is None:
         return ""
@@ -357,7 +376,12 @@ def _valor_csv(valor: Any) -> str:
         return valor.isoformat()
     if isinstance(valor, (bytes, bytearray, memoryview)):
         return bytes(valor).hex()
-    return str(valor)
+    texto = str(valor)
+    # KAM-098: um cliente pode escrever `=HYPERLINK(...)`, e a folha de calculo do dono corria-o. Os numeros ficam: um
+    # telefone comeca por `+`. O JSON leva o texto tal como e.
+    if texto[:1] in ("=", "+", "-", "@", "\t", "\r") and not NUMERO.fullmatch(texto):
+        return "'" + texto
+    return texto
 
 
 def _csv(linhas: Sequence[Mapping[str, Any]]) -> bytes:

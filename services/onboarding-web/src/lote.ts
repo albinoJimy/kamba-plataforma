@@ -42,10 +42,11 @@ import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca"
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
-import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
+import { saidaDaLojaLigada, type PortaDosTelefones, type ResultadoDoCicloDoOffboarding } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
 import { SERVICE } from "./meta.ts";
+import { TECTO_DO_PACOTE_MS } from "./saida/contrato.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE, servirRotaInterna } from "./lote/interno.ts";
 import {
   arrancar,
@@ -75,6 +76,7 @@ import {
 import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { copiaLigada } from "./copia/contrato.ts";
+import { certificadoPeloWeb, entregarCertificados, VARIAVEL_DO_WEB } from "./lote/saida.ts";
 import { copiaDosDados } from "./lote/copia_dos_dados.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
@@ -83,6 +85,8 @@ import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
+import { ligarRegua } from "./lote/mensalidade.ts";
+import { apagarFotografias, FOTOGRAFIAS_POR_APAGAR, INTERVALO_DA_VOLTA_COMPLETA_MS, INTERVALO_DAS_FOTOGRAFIAS_MS } from "./lote/fotografias.ts";
 import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
@@ -204,6 +208,10 @@ async function principal(): Promise<void> {
         cofre: cofreDosTokens,
         ...(telefones === null ? {} : { telefones }),
       }),
+      // KAM-098: o pacote dos dados de quem encerra a loja. Só com a flag, como a página.
+      ...(saidaDaLojaLigada(process.env)
+        ? { armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env, tempoLimiteMs: TECTO_DO_PACOTE_MS }) }
+        : {}),
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
@@ -282,10 +290,18 @@ async function principal(): Promise<void> {
       falhouAConfianca,
     );
     // KAM-210: as fases do off-boarding deste lado, e as métricas das sete.
-    const pararOffboarding = processo.cicloDoOffboarding.agendar(config.intervaloDoOffboardingMs, (r) =>
-      registarVoltaDoOffboarding(log, r),
-    );
-    void processo.cicloDoOffboarding.correr().then((r) => registarVoltaDoOffboarding(log, r));
+    // KAM-098: a seguir a cada volta, os certificados por mandar. Só com a flag e o endereço de quem tem a caixa.
+    const web = (process.env[VARIAVEL_DO_WEB] ?? "").trim();
+    const certificados =
+      saidaDaLojaLigada(process.env) && web !== "" && credencialDoGuia !== null
+        ? { lote, app: app as never, mandar: certificadoPeloWeb({ base: web, credencial: credencialDoGuia }), log }
+        : null;
+    const depoisDoOffboarding = (r: ResultadoDoCicloDoOffboarding): void => {
+      registarVoltaDoOffboarding(log, r);
+      if (certificados !== null) void entregarCertificados(certificados);
+    };
+    const pararOffboarding = processo.cicloDoOffboarding.agendar(config.intervaloDoOffboardingMs, depoisDoOffboarding);
+    void processo.cicloDoOffboarding.correr().then(depoisDoOffboarding);
     // KAM-202: a activação dos casos — o catálogo mínimo, o teste e o `activar` —,
     // ao ritmo do ciclo da fila, que é o da janela do teste.
     const pararActivacao = processo.cicloDaActivacao.agendar(config.intervaloMs, (r) =>
@@ -334,6 +350,8 @@ async function principal(): Promise<void> {
       void MODELOS_PARADOS.ler(lote, log);
       // KAM-582: os meses seguintes das tabelas partidas, e a partição por omissão.
       void PARTICOES.ler(lote, log);
+      // KAM-606: a fotografia que um dono tirou há mais tempo e cujo ficheiro ainda não se apagou.
+      void FOTOGRAFIAS_POR_APAGAR.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
@@ -402,6 +420,19 @@ async function principal(): Promise<void> {
     const pararApagamentos = setInterval(aplicarApagamentos, INTERVALO_DOS_APAGAMENTOS_MS);
     pararApagamentos.unref();
     aplicarApagamentos();
+    // KAM-606: os ficheiros das fotografias que os donos tiraram. Uma volta de cada vez.
+    let fotografiasEmCurso: Promise<void> | null = null;
+    let ultimaCompleta = Number.NEGATIVE_INFINITY;
+    const tirarFicheiros = (): void => {
+      if (fotografiasEmCurso !== null) return;
+      const todas = performance.now() - ultimaCompleta >= INTERVALO_DA_VOLTA_COMPLETA_MS;
+      if (todas) ultimaCompleta = performance.now();
+      const armazenamento = () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env });
+      fotografiasEmCurso = apagarFotografias(lote, armazenamento, log, todas).finally(() => (fotografiasEmCurso = null));
+    };
+    const pararFotografias = setInterval(tirarFicheiros, INTERVALO_DAS_FOTOGRAFIAS_MS);
+    pararFotografias.unref();
+    tirarFicheiros();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -430,6 +461,8 @@ async function principal(): Promise<void> {
     const pararSms = setInterval(avisarPorSms, config.intervaloMs);
     pararSms.unref();
     avisarPorSms();
+    // KAM-534: a mensalidade. Desligada por omissão, e então nem as séries dela se servem.
+    const pararMensalidade = ligarRegua({ lote, sms, env: process.env, log });
     // E o consumidor dos sete tipos de evento de T&S, como `kamba_app`. O
     // `bullmq` carrega-se aqui, com a porta já aberta (ver o `consumidorDoTrust`).
     const { criarTrabalhadores } = await import("@kamba/core-ts/eventos/trabalhador_bullmq");
@@ -472,6 +505,7 @@ async function principal(): Promise<void> {
     clearInterval(pararSemDono);
     clearInterval(pararConversas);
     clearInterval(pararApagamentos);
+    clearInterval(pararFotografias);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.
@@ -481,6 +515,7 @@ async function principal(): Promise<void> {
         painel.fechar().catch(() => {}),
         filaDoEspelho.fechar().catch(() => {}),
         processo.cicloDoProvisionamento.parar(),
+        pararMensalidade?.(),
       ]),
       new Promise<void>((pronto) => setTimeout(pronto, 10_000).unref()),
     ]);

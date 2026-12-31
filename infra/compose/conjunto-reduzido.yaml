@@ -192,6 +192,30 @@ servicos:
     razao: >-
       O consumidor de pagamentos do COM (KAM-279). 192 MiB como em `staging`; *proposta*.
 
+  - nome: com-reembolsos
+    estado: presente
+    rede: data
+    memoria_mib: 192
+    razao: >-
+      Quem abre e fecha os casos de devolucao (KAM-404), desligado ate a ordem do fundador (KAM-592). O mesmo
+      processo do `com-pagamentos` noutro modo, com a memoria dele.
+
+  - nome: gwy-canais
+    estado: presente
+    rede: app
+    memoria_mib: 128
+    razao: >-
+      A rota interna que liga o numero de uma loja (KAM-515), desligada ate a ordem do fundador (KAM-592). Medido:
+      41 MiB de memoria anonima com o processo parado.
+
+  - nome: alertas-sms
+    estado: presente
+    rede: ops
+    memoria_mib: 192
+    razao: >-
+      Os alertas graves por SMS a quem opera (KAM-527), com o envio desligado ate a ordem do fundador (KAM-592).
+      192 MiB como em `staging`; *proposta*.
+
   - nome: agr
     estado: presente
     rede: app

@@ -312,7 +312,7 @@ A métrica é `evt_dlq_open{tipo}`, a primeira de etiqueta aberta do repositóri
 admite nomes com a gramática `familia.verbo` e tem tecto (`MAXIMO_DE_TIPOS = 64`)
 — uma métrica que cresce sem fim deixa de ser observabilidade. O KAM-465 juntou-lhe
 a idade da mais antiga por tratar (`evt_dlq_age_seconds{tipo}`; uma `agent.replied` com
-mais de 24 h não conta) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
+mais de 24 h não conta, e alerta à parte) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
 que separa a fila vazia da fila que ninguém leu. É um *gauge* da
 realidade e não um contador de chamadas, pelo que quem o publica é o processo,
 pela ligação de operação, com `publicarAbertas()` — e não quem acabou de falhar
@@ -524,7 +524,7 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 6 | **Quem recolhe as métricas.** Existem em memória e em `/metrics`; não há Prometheus | Sem ticket, como em `docs/eventos.md` §11 |
 | 7 | **Onde corre um efeito externo no laço do consumidor.** O `once()` existe e recusa-se a correr dentro da transacção do consumo (§8, ponto 3), mas o laço não tem um gancho depois do `COMMIT` e o esqueleto não tem efeitos externos | Sem ticket; nasce com a primeira vertical que mande uma mensagem (KAM-038) ou com o *core* de comércio (KAM-041) |
 | 8 | **A versão acima de `versao_max` sem conversor.** O ticket pede «evento `bloqueado` com alerta Sev2, nunca descartado», e o consumidor **não o vê**: quem converte é o publicador, à saída (`docs/eventos.md` §4), com a `versao_max` da subscrição. O estado `bloqueado` no `events_outbox` é a ressalva 3 do KAM-005, e é lá que vive | Devolvida, no KAM-005. Aqui fica a nota de que o caminho não passa pelo consumidor |
-| 9 | **Quantas ligações à base um consumidor abre.** Eram dezasseis por réplica, sem nunca se largarem, e a base esgotou-se. Desde o KAM-494 são quatro no máximo, ou duas, contra um `max_connections` de 460 (KAM-441; eram 420 no KAM-494 e 450 no KAM-521) com a soma feita no `infra/ligacoes.yaml` | Decidida, em *proposta*. Medida em `staging` a 2026-12-25: treze medições sem recusas, no máximo 40 ligações ao todo e quatro num consumidor (`docs/evidencia/KAM-494.md`) |
+| 9 | **Quantas ligações à base um consumidor abre.** Eram dezasseis por réplica, sem nunca se largarem, e a base esgotou-se. Desde o KAM-494 são quatro no máximo, ou duas, contra um `max_connections` de 480 (KAM-592; eram 420 no KAM-494, 450 no KAM-521 e 460 no KAM-441) com a soma feita no `infra/ligacoes.yaml` | Decidida, em *proposta*. Medida em `staging` a 2026-12-25: treze medições sem recusas, no máximo 40 ligações ao todo e quatro num consumidor (`docs/evidencia/KAM-494.md`) |
 
 ## 10. Controlo de versões
 

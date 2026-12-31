@@ -17,14 +17,21 @@ from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...nota_do_colega import frase_do_motivo
 from ...saida import CANAL_PAINEL, canal_do_turno
-from .apoio import Dependencias, MOTIVO_PEDIDO, _resposta_estatica
+from .apoio import Dependencias, MOTIVO_PEDIDO, MOTIVO_PERIGO, _resposta_estatica
 from .arestas import VERSAO_DO_GRAFO
 from .cancelamento import para_o_colega
 from .encomendas import pedidos_para_o_colega
 from .envio import com_apresentacao
 from .leitura import _texto_a_tratar
 from .linhas import carrinho_vivo
-from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO, MSG_SEM_PESSOA_NO_PAINEL
+from .textos import (
+    MSG_ALTERNATIVAS,
+    MSG_DEGRADADO,
+    MSG_HUMANO_A_CAMINHO,
+    MSG_PERIGO,
+    MSG_PERIGO_SEM_COLEGA,
+    MSG_SEM_PESSOA_NO_PAINEL,
+)
 
 
 def _handoff_id(estado: Mapping[str, Any]) -> str:
@@ -49,7 +56,8 @@ def handoff_prepare(deps: Dependencias):
         if canal_do_turno(estado) == CANAL_PAINEL:
             # KAM-526. So o dono escreve pelo painel. A frase da passagem sai pelo WhatsApp e quem responde fala no
             # Chatwoot: ele nao via nenhuma das duas, e ficava sem ninguem e sem o Assistente.
-            return {**_degradado(estado, hid, compor=False), **_resposta_estatica(MSG_SEM_PESSOA_NO_PAINEL)}
+            texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") == MOTIVO_PERIGO else MSG_SEM_PESSOA_NO_PAINEL
+            return {**_degradado(estado, hid, compor=False), **_resposta_estatica(texto)}
         motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
         if deps.hnd is None:
             return _degradado(estado, hid)
@@ -64,7 +72,7 @@ def handoff_prepare(deps: Dependencias):
                 resumo=nota,
                 # O texto que o HND envia, com a apresentacao do criterio 8 se for
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
-                mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
+                mensagem=com_apresentacao(deps, estado, MSG_PERIGO if motivo == MOTIVO_PERIGO else MSG_HUMANO_A_CAMINHO),
             )
         except ConversaPausadaPelaPlataforma:
             # KAM-333, decisao 3A: a pausa resultou e o anfitriao do HND avisa o
@@ -117,7 +125,8 @@ def _degradado(
     outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
     mesmo *job* o `turn_id` e o mesmo, e o id tambem.
     """
-    resposta = _resposta_estatica(MSG_DEGRADADO) if compor else {"draft": None}
+    texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") == MOTIVO_PERIGO else MSG_DEGRADADO
+    resposta = _resposta_estatica(texto) if compor else {"draft": None}
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1
     resposta.update(_queda_entregue(estado))
@@ -137,6 +146,8 @@ async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
         # Quem fala e o dono: nenhuma das frases sobre «o cliente» lhe serve.
         if motivo == MOTIVO_PEDIDO:
             return "O dono da loja pediu, no assistente, para falar com uma pessoa."
+        if motivo == MOTIVO_PERIGO:
+            return frase_do_motivo(motivo).replace("o cliente", "o dono da loja")
         return "O assistente não conseguiu responder ao dono da loja."
     linhas = [frase_do_motivo(motivo)]
     # KAM-220: a referencia `ORC-…` do «aceito», para o dono saber que proposta se aceitou.

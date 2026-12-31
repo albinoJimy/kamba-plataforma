@@ -271,13 +271,15 @@ stateDiagram-v2
     onboarding --> ativo: tenant.approved, tenant.provisioned, tenant.activated
     ativo --> restrito: quality rating vermelho (envio limitado pela Meta)
     restrito --> ativo: rating recuperado
-    ativo --> suspenso: decisao T and S ou falta de pagamento ou violacao
+    ativo --> suspenso: decisao T and S ou violacao
     restrito --> suspenso: agravamento
     suspenso --> ativo: regularizacao
     ativo --> encerrado: pedido do titular
     suspenso --> encerrado: decisao T and S
     encerrado --> [*]
 ```
+
+**A falta da mensalidade não muda o estado da loja** (KAM-534, decisão do fundador de 2026-12-27): ao fim de 10 dias pára o assistente, o dono responde à mão, e o assistente volta quando o pagamento se confirma (`04` §11.2).
 
 O estado `restrito` distingue uma limitação **imposta pela Meta** (quality rating) de uma suspensão **decidida por nós**; no primeiro caso o bot continua a servir dentro do que a Meta permite. O evento `tenant.activated` do doc exploratório é desdobrado em `approved`, `provisioned` e `activated`, porque a activação depende de recursos que a própria saga de provisioning cria (`10`). Um encerrado mantém dados apenas pelo período de retenção fiscal e legal (a confirmar por parecer, `evidencia/E3`).
 

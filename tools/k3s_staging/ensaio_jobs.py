@@ -280,7 +280,7 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
         resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
         moldes = {o["metadata"]["name"]: o["data"] for f in objectos.values() for o in f if o["kind"] == "ConfigMap"}
         marcas = {
-            n: aplicar.resumo(moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], versao)
+            n: aplicar.resumo(moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], versao.get("versao", ""))
             for n in ("postgres", *(j.nome for j in jobs.agendados(jobs.ler(RAIZ))))
         }
         cluster.aplicar([sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas, servicos["postgres"].imagem)) for o in objectos["postgres.yaml"]])

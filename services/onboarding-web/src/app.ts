@@ -48,6 +48,7 @@ import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
 import { MetricasDoPainel, TIPO_DE_CONTEUDO } from "./painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "./painel/rotas.ts";
 import { rotasDaRecuperacao, type OpcoesDaRecuperacao } from "./recuperar/rotas.ts";
+import { rotasDoCertificado } from "./saida/rotas.ts";
 import { rotasDeInscricao, type OpcoesDasRotas } from "./rotas.ts";
 
 export function createApp(
@@ -115,6 +116,8 @@ export function createApp(
   if (inscricao !== undefined && painel !== undefined) {
     app.route("/", rotasDoPainel({ ...painel, casoDoRegisto: (cookie) => inscricao.registo.casoDaSessao(cookie), metricas: metricasDoPainel, log }));
   }
+  // KAM-098: o certificado de quem encerrou a loja, que o lote pede. Só com a flag.
+  if (painel?.saida !== undefined) app.route("/", rotasDoCertificado({ ...painel.saida, log }));
   // O dono que perdeu o telemóvel (KAM-556): sem sessão, e só com a troca montada.
   if (recuperacao !== undefined) app.route("/", rotasDaRecuperacao({ ...recuperacao, log }));
   // KAM-576: a cópia dos dados que um cliente pediu na conversa. Só com a flag, e sem sessão: a chave é do pedido.

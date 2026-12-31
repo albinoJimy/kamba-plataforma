@@ -240,6 +240,7 @@ class TestDeploy(Ensaio):
     def test_release_valida_fica_implantada_sem_reverter(self):
         desfecho = self.implantar([deployment("gwy", NOVA)])
         self.assertEqual(desfecho.estado, "implantado", desfecho.registo)
+        self.assertIn("consola do servidor", desfecho.registo[-1])
         self.assertIsNone(desfecho.segundos_de_reversao)
         self.assertFalse([p for p in self.escritas() if p[0] != "apply"])
         self.assertEqual(self.imagem("gwy"), NOVA)

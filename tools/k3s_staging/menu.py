@@ -5,7 +5,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `carrinho
 1. a flag do menu e a dos pagamentos incompletos estao ligadas em cada Pod do AGR;
 2. sem nada a meio, um «ola» da a lista das cinco opcoes, e um produto escrito vai direito a pesquisa;
 3. cada opcao responde ao que diz, por toque e por escrito. A do colega nao se toca: abre uma passagem, e mede-a o G2;
-4. com um carrinho aberto, o «ola» oferece «Ver o carrinho»; «Ver o menu» mostra o menu e nao o apaga;
+4. com um carrinho aberto, o «ola» oferece «Ver o carrinho»; «Ver o menu» mostra as cinco e o carrinho, e nao o apaga;
 5. com um pedido por pagar, oferece «Ver como pagar», que repete as instrucoes sem abrir outra cobranca;
 6. com o pedido e um carrinho, o pedido vem primeiro e o carrinho a seguir;
 7. depois do «ja paguei» e de outra pesquisa, o «ola» ja nao pede que pague.
@@ -68,7 +68,8 @@ def com_o_que_ficou_a_meio(cliente):
     r = abertura(cliente, "a retoma do carrinho", ["cart:abrir:", "menu:ver", "falar_com_humano"])
     ver = ids_de(r, "cart:abrir:")[0]
     r = tocar_no_id(cliente, "menu:ver")
-    exigir("ver o menu", do_menu(r), "nao deu as cinco", reply_id=r["id"])
+    # KAM-599: com um carrinho aberto, o menu traz tambem por onde voltar a ele.
+    exigir("ver o menu", set(r["opcoes"].values()) == {*DO_MENU, ver}, "nao deu as cinco e o carrinho", reply_id=r["id"])
     r = tocar_no_id(cliente, ver)
     exigir("ver o carrinho", len(ids_de(r, "confirm:")) == 1 and "Carregador" in r["texto"],
            "o menu apagou o carrinho, ou o botao nao o abriu", reply_id=r["id"])

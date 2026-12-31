@@ -276,8 +276,8 @@ export function montarCanais(
   });
 }
 
-/** A app do `gwy-canais` (KAM-515): a sonda e a rota, e mais nada. */
-export function criarAppDosCanais(dependencias: DependenciasDosCanais, log?: Logger): Hono {
+/** A app do `gwy-canais` (KAM-515): a sonda e a rota, e mais nada. Desligada (KAM-592), só a sonda. */
+export function criarAppDosCanais(dependencias: DependenciasDosCanais | null, log?: Logger): Hono {
   const app = new Hono();
   // Sem isto, a mensagem e a pilha de um erro iam em claro para o `stderr` (KAM-068).
   app.onError((erro, c) => {
@@ -285,6 +285,6 @@ export function criarAppDosCanais(dependencias: DependenciasDosCanais, log?: Log
     return c.json({ error: "internal" }, 500);
   });
   app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
-  montarCanais(app, dependencias, log);
+  if (dependencias !== null) montarCanais(app, dependencias, log);
   return app;
 }

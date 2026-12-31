@@ -84,6 +84,28 @@ describe("o arranque em `prod` pela escolha do SMS", { concurrency: true }, () =
     assert.doesNotMatch(r.saida, /sms_so_o_falso/);
   });
 
+  it("a página de ligar o número só se monta com o interruptor, mesmo com tudo o resto (KAM-592)", async () => {
+    const guia = {
+      ...WEB,
+      KAMBA_SMS_ENVIO: "desligado",
+      ONBOARDING_GWY_INTERNO_URL: "http://gwy-canais.invalid:3016",
+      KAMBA_META_APP_ID: "123456",
+      KAMBA_META_ES_CONFIG_ID: "654321",
+    };
+    const [desligada, ligada, incompleta] = await Promise.all([
+      arrancar("server.ts", { ...guia, KAMBA_LIGAR_NUMERO: "desligada" }),
+      arrancar("server.ts", { ...guia, KAMBA_LIGAR_NUMERO: "ligada" }),
+      arrancar("server.ts", { ...guia, KAMBA_META_ES_CONFIG_ID: "", KAMBA_LIGAR_NUMERO: "ligada" }),
+    ]);
+    assert.match(desligada.saida, /es_guia_desligado/);
+    // Ligada, passa a exigir a credencial do `gwy-canais`, que aqui falta de propósito.
+    assert.equal(ligada.arrancou, false, ligada.saida);
+    assert.doesNotMatch(ligada.saida, /es_guia_desligado/);
+    assert.match(ligada.saida, /ArranqueAbortadoError/);
+    assert.equal(incompleta.arrancou, false, incompleta.saida);
+    assert.match(incompleta.saida, /KAMBA_META_ES_CONFIG_ID/);
+  });
+
   it("o lote recusa sem escolha e com `ligado` sem chave, antes de falar com a base", async () => {
     const [sem, incompleto] = await Promise.all([arrancar("lote.ts", LOTE), arrancar("lote.ts", { ...LOTE, ...LIGADO })]);
     for (const r of [sem, incompleto]) {

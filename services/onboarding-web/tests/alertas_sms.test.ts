@@ -11,11 +11,11 @@ import { beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
-import { EnvioDeSmsPorEscolherError, type MotivoDaKassala } from "@kamba/core-ts/sms";
+import { SemFornecedorDeSmsError, type MotivoDoFornecedor } from "@kamba/core-ts/sms";
 
 import { criarAlertas, criarApp, type Opcoes } from "../src/alertas/processo.ts";
 import { NOME, A_PISCAR_MS, ESPERAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
-import { envioDeProducao, montarEnvio } from "../src/alertas_sms.ts";
+import { FaltaNoCofreError, envioDeProducao, montarEnvio } from "../src/alertas_sms.ts";
 
 const INICIO = Date.parse("2026-12-27T11:05:30Z");
 const MINUTO = 60_000;
@@ -23,7 +23,7 @@ const MINUTO = 60_000;
 let relogio: number;
 let ficheiro: string;
 let textos: string[];
-let respostas: (MotivoDaKassala | null)[];
+let respostas: (MotivoDoFornecedor | null)[];
 let registo: { outcome: string; error_code?: string }[];
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 const log = { info: (c: { outcome: string }) => void registo.push(c), error: (c: { outcome: string }) => void registo.push(c) };
-const mandar = async (texto: string): Promise<MotivoDaKassala | null> => {
+const mandar = async (texto: string): Promise<MotivoDoFornecedor | null> => {
   textos.push(texto);
   return respostas.shift() ?? null;
 };
@@ -308,7 +308,7 @@ describe("um alerta com vários alvos", () => {
     await chamar(app, grupo(["com", INICIO], ["pay", relogio]));
     relogio += 10 * MINUTO;
     await chamar(app, grupo(["com", INICIO], ["pay", INICIO, "resolved"]));
-    respostas = Array<MotivoDaKassala>(500).fill("sms_sem_saldo");
+    respostas = Array<MotivoDoFornecedor>(500).fill("sms_sem_saldo");
     for (const fim = relogio + JANELA_MS + 60 * MINUTO; relogio < fim; ) {
       await passar(app, 15 * MINUTO);
       await chamar(app, grupo(["com", INICIO]));
@@ -428,7 +428,7 @@ describe("o que a Kassala responde", () => {
 
   it("incerto: conta, e a chamada seguinte tenta outra vez até ao tecto", async () => {
     const app = novo();
-    respostas = Array<MotivoDaKassala>(10).fill("sms_incerto");
+    respostas = Array<MotivoDoFornecedor>(10).fill("sms_incerto");
     for (let n = 0; n < 10; n += 1) assert.equal(await acender(app), 200);
     assert.equal(textos.length, TECTO_POR_ALERTA);
   });
@@ -469,26 +469,37 @@ it("um corpo que não é do Alertmanager não manda nada nem parte", async () =>
 describe("o arranque", () => {
   const cofre = (env: Record<string, string>) => new EnvSecretProvider({ ambiente: "staging", env });
   const CHAVE = { KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: "chave-de-ensaio" };
+  const KASSALA = { KAMBA_SMS_PROVIDER: "kassala" };
 
   it("sem a chave, sem a lista ou com um número que não é um telemóvel, não há com que mandar", async () => {
     for (const env of [{}, CHAVE, { KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" }, { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "12345" }]) {
-      assert.equal(await montarEnvio(cofre(env), {}), null);
+      assert.equal(await montarEnvio(cofre(env), KASSALA), null);
     }
-    assert.equal(typeof (await montarEnvio(cofre({ ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001, 900000002" }), {})), "function");
+    assert.equal(typeof (await montarEnvio(cofre({ ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001, 900000002" }), KASSALA)), "function");
+    // A chave de outro fornecedor não serve, e sem fornecedor escolhido não se adivinha um.
+    const deOutro = { KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: "outro::chave-de-ensaio", KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" };
+    assert.equal(await montarEnvio(cofre(deOutro), KASSALA), null);
+    await assert.rejects(montarEnvio(cofre({ ...deOutro, ...CHAVE }), {}), SemFornecedorDeSmsError);
   });
 
   it("em `prod` desligado arranca sem mandar; ligado e completo manda; sem escolha ou incompleto recusa", async () => {
-    const completo = { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
+    const completo = { ...CHAVE, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado", KAMBA_SMS_APD_REF: "ENSAIO-0001" };
     assert.equal(await envioDeProducao({ KAMBA_SMS_ENVIO: "desligado" }), null);
     assert.equal(typeof (await envioDeProducao(completo)), "function");
-    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO"]) {
+    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_ALERTAS_DESTINO", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO", "KAMBA_SMS_APD_REF"]) {
       await assert.rejects(envioDeProducao({ ...completo, [falta]: "" }), Error, falta);
     }
-    await assert.rejects(envioDeProducao({ ...completo, KAMBA_SMS_PROVIDER: "outro" }), EnvioDeSmsPorEscolherError);
+    await assert.rejects(envioDeProducao({ ...completo, KAMBA_SMS_PROVIDER: "outro" }), SemFornecedorDeSmsError);
     const entrada = fileURLToPath(new URL("../src/alertas_sms.ts", import.meta.url));
     const r = spawnSync(process.execPath, [entrada], { env: { PATH: process.env["PATH"] ?? "", KAMBA_AMBIENTE: "prod" }, encoding: "utf8", timeout: 20_000 });
     assert.equal(r.status, 1);
     assert.match(r.stdout + r.stderr, /alertas_por_sms_recusado/);
+    // KAM-592: a lista de ensaio não serve em `prod`, e o registo diz o nome do que falta.
+    const comALista = { ...completo, KAMBA_SECRET_SMS_ALERTAS_DESTINO: "", KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" };
+    await assert.rejects(envioDeProducao(comALista), FaltaNoCofreError);
+    const semNumero = spawnSync(process.execPath, [entrada], { env: { PATH: process.env["PATH"] ?? "", KAMBA_AMBIENTE: "prod", ...comALista }, encoding: "utf8", timeout: 20_000 });
+    assert.equal(semNumero.status, 1);
+    assert.match(semNumero.stdout + semNumero.stderr, /"error_code":"sms_alertas_destino"/);
   });
 
   it("fora de `staging` e de `prod` sai com 1", () => {

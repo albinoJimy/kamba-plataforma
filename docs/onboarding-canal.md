@@ -184,7 +184,9 @@ ambientes. O que fazer está em [`runbooks/credencial-sem-dono.md`](runbooks/cre
 Para ligar a rota a sério, o `worker-canal` precisa primeiro do *token* de **leitura** do
 projecto: sem ele, a loja liga e não consegue responder.
 
-Em `prod` ninguém corre o `gwy-canais`: ligá-lo é decisão do fundador.
+Em `prod` o `gwy-canais` corre desligado (KAM-592): a rota e a página dão 404 até a `KAMBA_LIGAR_NUMERO` passar a
+`ligada` nele e no `onboarding-web`, por ordem do fundador. O que falta antes está em
+[`lista.yaml`](../infra/k3s/prod/lista.yaml).
 
 ## 3. A compensação, e os três sítios onde se leem os «0 recursos órfãos»
 

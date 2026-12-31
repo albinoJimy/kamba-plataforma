@@ -260,6 +260,8 @@ MARCADORES = {
     "KAMBA_HND_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_HND_IDENTITY_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_SECRET_HND_INTERNAL_TOKEN": "marcador",
+    "KAMBA_GWY_CANAIS_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
+    "KAMBA_PAY_REEMBOLSOS_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_PAY_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_PAY_HOOKS_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_CONSUMER": "marcador",

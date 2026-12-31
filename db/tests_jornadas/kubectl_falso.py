@@ -49,6 +49,9 @@ def executar(estado: dict, alvo: str, comando: list[str]) -> int:
         return SEM_RESPOSTA
     if tuple(comando[:2]) == LANCADOR:
         comando = comando[2:]
+    if comando[:1] == ["python"]:
+        # O `python` do Pod tem as bibliotecas do servico; o do `PATH` daqui pode nao ser o que as tem.
+        comando = [sys.executable, *comando[1:]]
     return subprocess.run(comando, cwd=RAIZ, env={**os.environ, **estado["servicos"][nome]}).returncode
 
 
@@ -77,6 +80,16 @@ def main(argumentos: list[str]) -> int:
             return SEM_RESPOSTA
         print(texto, end="")
         return 0
+    # O registo do dono desviado (KAM-608), o unico ConfigMap que uma medicao escreve: vive no `HOME` da corrida.
+    registo = Path.home() / "kamba-dono-desviado.json"
+    if pedido[:3] == ["get", "configmap", "kamba-dono-desviado"]:
+        print(registo.read_text(encoding="utf-8") if registo.exists() else "", end="")
+        return 0
+    if pedido[:2] == ["apply", "--server-side"]:
+        objecto = json.load(sys.stdin)
+        if (objecto["kind"], objecto["metadata"]["name"]) == ("ConfigMap", "kamba-dono-desviado"):
+            registo.write_text(json.dumps(objecto), encoding="utf-8")
+            return 0
     print("kubectl falso: pedido por responder: " + " ".join(pedido[:3]), file=sys.stderr)
     return SEM_RESPOSTA
 

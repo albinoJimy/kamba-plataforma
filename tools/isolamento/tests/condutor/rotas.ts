@@ -936,6 +936,7 @@ async function ligar(configuracao: LigacaoPg): Promise<ClienteDePg> {
 
 const ITEM_DOS_CANAIS = "rota:gwy:canais:montarCanais:POST:/internal/channels";
 const CAMINHO_DOS_CANAIS = "/internal/channels";
+const CREDENCIAL_DOS_CANAIS = "condutor-do-x01";
 /** A vertical do canal. Configuracao (ADR-012), com `CHECK` de forma na `0001`. */
 const VERTICAL = "vendedor";
 
@@ -984,6 +985,58 @@ function ataquesAosCanais(
       session_info: sessionInfo,
     },
   ];
+}
+
+/** O canario de B numa tabela, ou nulo se o ambiente o nao trouxe. */
+function canarioDe(tabela: string): string | null {
+  const valor = (jsonDoAmbiente("KAMBA_X01_CANARIOS") ?? {})[tabela];
+  return valor === undefined ? null : String(valor);
+}
+
+/**
+ * O numero de B, pedido por A com uma Meta que responde bem (KAM-601).
+ *
+ * Os quatro ataques de cima param nos duplos que recusam, e nao chegam a unicidade do numero, que e o 409 do KAM-016.
+ * Aqui os duplos aceitam a troca e o cofre guarda em memoria: a base recusa, e mede-se o que ficou. Vai na `nota`,
+ * porque o 409 e um estado que os outros ataques nao dao, e a uniformidade e entre eles.
+ */
+async function numeroDeB(
+  montar: (graph: unknown, cofre: unknown) => AppHono,
+  corpo: Record<string, unknown>,
+  numero: string,
+  canalDeB: () => Promise<string>,
+): Promise<string> {
+  const vivos = new Set<string>();
+  let trocas = 0;
+  const graph = {
+    trocarCode: async () => (trocas++, "token-de-ensaio-x01"),
+    subscrever: async () => {
+      throw new Error("o canal do numero de B nasceu, e nao podia");
+    },
+    lerSubscricoes: async () => [],
+    anularSubscricao: async () => undefined,
+    registarNumero: async () => undefined,
+  };
+  const cofre = {
+    get: async () => Buffer.alloc(32, OCTETO_DE_ASSINATURA).toString("base64"),
+    getRing: async () => [Buffer.alloc(32, OCTETO_DE_ASSINATURA).toString("base64"), null],
+    versions: async () => ["kek-de-ensaio-x01"],
+    cunhar: async (familia: string) => {
+      const ref = `${familia}_${randomUUID()}`;
+      vivos.add(ref);
+      return ref;
+    },
+    revogar: async (ref: string) => void vivos.delete(ref),
+  };
+  const antes = await canalDeB();
+  const entrada = await medir(ITEM_DOS_CANAIS, "POST", CAMINHO_DOS_CANAIS, montar(graph, cofre), {
+    method: "POST",
+    body: JSON.stringify({ ...corpo, phone_number_id: numero }),
+    headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DOS_CANAIS },
+  });
+  const canal = antes !== "" && antes === (await canalDeB()) ? "intacto" : "mudou";
+  // O corpo inteiro vai na nota, para o oraculo o varrer.
+  return `numero-de-b=${entrada.estado} trocas=${trocas} segredos-por-revogar=${vivos.size} canal-de-b=${canal} corpo=${entrada.corpo}`;
 }
 
 async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
@@ -1047,7 +1100,8 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
   try {
     const app = await importarDoRepo("services/gwy/src/canais.ts");
     const guarda = await importarDoRepo("packages/core-ts/src/tenant_guard/index.ts");
-    const onboarding = await importarDoRepo("packages/core-ts/src/onboarding/index.ts");
+    // Do `dist` que a rota importa: um `NumeroJaUsadoError` do `src` era outra classe, e o 409 saia 502.
+    const onboarding = await importarDoRepo("services/gwy/node_modules/@kamba/core-ts/dist/onboarding/index.js");
     const comTenant = guarda["comTenant"] as <T>(
       cliente: unknown,
       tenant: unknown,
@@ -1084,25 +1138,63 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
     // O contexto e o de **A**, que e quem ataca, e vai por `set_config(..., true)`
     // dentro da transaccao. Nunca um `SET` de sessao: o valor morre com a
     // transaccao, e ha um *lint* deste ticket a recusar o contrario.
-    const comTransaccao = async <T>(corpo: (servico: unknown) => Promise<T>): Promise<T> =>
+    const comTransaccao = (g: unknown, c: unknown) => async <T>(corpo: (servico: unknown) => Promise<T>): Promise<T> =>
       comTenant(cliente, tenantA, async (dentro) =>
-        corpo(new Onboarding({ sql: dentro, graph, cofre, vertical: VERTICAL })),
+        corpo(new Onboarding({ sql: dentro, graph: g, cofre: c, vertical: VERTICAL })),
       );
 
     const criarAppDosCanais = app["criarAppDosCanais"] as (dependencias: Record<string, unknown>) => AppHono;
     // Com a credencial interna (KAM-443): sem ela a rota recusava a porta e nao se media o isolamento.
-    const credencial = "condutor-do-x01";
-    const interna = criarAppDosCanais({ comTransaccao, credencial });
+    const montar = (g: unknown, c: unknown): AppHono =>
+      criarAppDosCanais({ comTransaccao: comTransaccao(g, c), credencial: CREDENCIAL_DOS_CANAIS });
+    const interna = montar(graph, cofre);
 
     for (const ataque of ataques) {
       relatorio.rotas.push(
         await medir(ITEM_DOS_CANAIS, "POST", CAMINHO_DOS_CANAIS, interna, {
           method: "POST",
           body: JSON.stringify(ataque),
-          headers: { "content-type": "application/json", "x-kamba-interno": credencial },
+          headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DOS_CANAIS },
         }),
       );
     }
+    const wabaDeB = canarioDe("platform.tenant_channels");
+    const linhaDeB = async (): Promise<string> =>
+      comTenant(cliente, tenantB, async (dentro) => {
+        const { rows } = await (dentro as ClienteDePg).query(
+          "SELECT to_jsonb(c)::text AS linha FROM platform.tenant_channels c WHERE waba_id = $1",
+          [wabaDeB],
+        );
+        return String((rows[0] as { linha?: string } | undefined)?.linha ?? "");
+      });
+    const numero = String((JSON.parse((await linhaDeB()) || "{}") as { phone_number_id?: string }).phone_number_id ?? "");
+    // O quinto ataque corre como em producao: `kamba_batch`, pela transaccao do `gwy-canais`. O `kamba_app` so le a
+    // `channel_onboarding`, e o ataque parava no GRANT antes de chegar a unicidade do numero.
+    const lote = jsonDoAmbiente("KAMBA_X01_PG")?.["lote"] as { user?: string; password?: string } | undefined;
+    if (!lote?.user) throw new Error("KAMBA_X01_PG sem a chave `lote`: esta rota corre como kamba_batch");
+    const internos = await importarDoRepo("services/gwy/src/canais_internos.ts");
+    const transaccaoDosCanais = internos["transaccaoDosCanais"] as (
+      ligar: () => Promise<unknown>,
+      servico: (sql: unknown) => unknown,
+    ) => unknown;
+    const montarComoEmProducao = (g: unknown, c: unknown): AppHono =>
+      criarAppDosCanais({
+        comTransaccao: transaccaoDosCanais(
+          async () => {
+            const doLote = await ligar({ ...configuracao, user: String(lote.user), password: String(lote.password) });
+            return { query: doLote.query.bind(doLote), release: () => void doLote.end().catch(() => undefined) };
+          },
+          (sql) => new Onboarding({ sql, graph: g, cofre: c, vertical: VERTICAL }),
+        ),
+        credencial: CREDENCIAL_DOS_CANAIS,
+      });
+    const nota = await numeroDeB(
+      montarComoEmProducao,
+      { tenant_id: tenantA, code: "codigo-de-ensaio-x01-cinco", waba_id: "waba-de-ensaio-x01-cinco", session_info: sessionInfo },
+      numero,
+      linhaDeB,
+    );
+    for (const entrada of relatorio.rotas) entrada.nota = `${entrada.nota} ${nota}`.trim();
   } catch (erro) {
     semExecucao(`nao se conseguiu montar a app dos canais do GWY: ${razao(erro)}`);
   } finally {
@@ -1678,6 +1770,7 @@ const ROTAS_DO_COM = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/remove-product-photo",
   "/internal/product-variants",
   "/internal/save-product-variants",
   "/internal/pending-approvals",
@@ -1786,7 +1879,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; aprovacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; aprovacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; fotografias: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2160,6 +2253,13 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-606: tirar a fotografia de um produto.
+  const fotografias: Record<string, unknown> = {
+    async tirar(ctx: unknown) {
+      return servir("tirarFotografia", ctx, valorDeA({}));
+    },
+  };
+
   // KAM-389: as variantes de um produto, outra ainda.
   const variantes: Record<string, unknown> = {
     async ler(ctx: unknown) {
@@ -2205,7 +2305,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, aprovacao, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, aprovacao, moradas, fichas, fotografias, variantes, dia, gestao, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2424,7 +2524,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: CONTACTO_DE_A, zona_id: ORDER_DE_A, referencia: "casa de A" };
     }
-    if (rota === "/internal/product-details") return { sku: SKU_DE_A };
+    if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-details") return fichaCom(SKU_DE_A, "texto de A");
     if (rota === "/internal/product-variants") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-variants") return variantesCom(SKU_DE_A, "azul de A");
@@ -2523,7 +2623,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: contactoDeB, zona_id: ORDER_DE_A, morada_id: null, bairro: canario, referencia: canario };
     }
-    if (rota === "/internal/product-details") return { sku: canario };
+    if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: canario };
     if (rota === "/internal/save-product-details") return fichaCom(canario, canario);
     if (rota === "/internal/product-variants") return { sku: canario };
     if (rota === "/internal/save-product-variants") return variantesCom(canario, canario);
@@ -2627,6 +2727,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       aprovacao: recusa.aprovacao,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
+      fotografias: recusa.fotografias,
       variantes: recusa.variantes,
       dia: recusa.dia,
       gestao: recusa.gestao,
@@ -2650,6 +2751,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       aprovacao: sonda.aprovacao,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
+      fotografias: sonda.fotografias,
       variantes: sonda.variantes,
       dia: sonda.dia,
       gestao: sonda.gestao,
@@ -3710,6 +3812,14 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
   "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
+  // KAM-098: a pagina de encerrar a loja, e o que o dono la pede depois.
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/cancelar",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/gerar",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/codigo",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/dados",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:GET:/painel/encerramento/certificado",
+  "rota:onboarding-web:painel/encerramento:rotasDaSaidaDaLoja:POST:/painel/encerramento/certificado",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
   // KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -3724,6 +3834,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
   // KAM-389: as variantes de um produto.
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
+  // KAM-606: tirar a fotografia.
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
   // KAM-411: a gestao das vendas, a correccao de uma encomenda e a ficha do cliente dela.
   "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao",
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
@@ -3732,6 +3844,9 @@ const ITENS_DO_PAINEL = [
   // KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
   "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
   "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
+  // KAM-534: o que a loja paga a KAMBA.
+  "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
+  "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi",
   // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
   "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
 ] as const;
@@ -4121,6 +4236,17 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         fichaDo(tenant, sku, (f) => ({ desfecho: "gravada", ficha: f })),
     };
 
+    // KAM-606: tirar a fotografia, como a ficha.
+    const tenantsDaFotografia: string[] = [];
+    const fotografia = {
+      tirarFotografia: async (tenant: string, _actor: unknown, sku: string) => {
+        tenantsDaFotografia.push(tenant);
+        return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
+          ? { tipo: "ok", valor: undefined }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-389: as variantes de um produto, como a ficha.
     const tenantsDasVariantes: string[] = [];
     const variantesDo = (tenant: string, sku: string, valor: unknown) => {
@@ -4373,6 +4499,31 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-534: um mes por pagar, com a conta e a referencia de quem se leu.
+    const tenantsDaMensalidade: string[] = [];
+    const mensalidade = {
+      transferi: async (tenant: string) => {
+        tenantsDaMensalidade.push(tenant);
+        return "declarada";
+      },
+      ler: async (tenant: string) => {
+        tenantsDaMensalidade.push(tenant);
+        const parcelas = [{ tipo: "base", modulo: null, valorMinor: 4_500_000n }];
+        return {
+          estado: "ativa",
+          paradoEm: null,
+          testeAte: "2026-11-01",
+          emTeste: false,
+          semTelemovel: false,
+          proximo: { inicio: "2026-12-01", parcelas },
+          meses: [
+            { id: "00000000-0000-4000-8000-00000000000a", declarada: null, referencia: "0000000a", inicio: "2026-11-01", fim: "2026-11-30", valorMinor: 4_500_000n, paga: false,
+              pagarPara: marcadorDo(tenant), parcelas, vista: false, ate: null, avisadoDaParagem: false },
+          ],
+        };
+      },
+    };
+
     // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
     const tenantsDosAvisosPorSms: string[] = [];
     const contactoPorSms = {
@@ -4477,6 +4628,25 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-098: o lote de duplo regista a loja de cada pergunta e de cada pedido.
+    const daLoja = async <T>(t: string, valor: T): Promise<T> => (tenantsDosAvisosPorSms.push(t), valor);
+    const saidaDaLoja = {
+      contadores: { anotar: async () => 1 },
+      credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
+      contacto: {
+        estado: (t: string) => daLoja(t, { estado: "provado", emailMascarado: t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario }),
+        mandar: (t: string) => daLoja(t, "enviado"),
+      },
+      saida: {
+        estado: (t: string) => daLoja(t, null),
+        cancelar: (t: string) => daLoja(t, undefined),
+        gerar: (t: string) => daLoja(t, undefined),
+        pacote: (t: string) => daLoja(t, new Blob([t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario]).stream()),
+        certificado: (t: string) => daLoja(t, { nota: t === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario }),
+        entregue: (t: string) => daLoja(t, undefined),
+      },
+    };
+
     // KAM-402: os duplos registam o tenant. O ficheiro so existe na loja e na encomenda de A.
     const FICHEIRO_DO_PAINEL = "0000000a-0000-4000-8000-0000000000f2";
     const tenantsDaTransferencia: string[] = [];
@@ -4501,6 +4671,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         tenantsDaTransferencia.push(t);
         return true;
       },
+      porOndeRecebe: async () => ({ manual: true, transferencia: true, facilitador: false, suspensa: false }),
     };
     // KAM-529: o mesmo, para o recurso da limitacao.
     const tenantsDaLimitacao: string[] = [];
@@ -4525,6 +4696,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       troca,
       conversa,
       assistente: true,
+      mensalidade,
       foto,
       teste,
       social,
@@ -4533,6 +4705,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       pontos,
       stockPorPonto,
       ficha,
+      fotografia,
       variantes,
       devolucoes,
       preparacao,
@@ -4548,6 +4721,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       emailDeEntrada,
+      saida: saidaDaLoja,
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4969,7 +5143,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ["POST", "/painel/conta-bancaria/cancelar", "/painel/conta-bancaria/cancelar"],
     ] as const) {
       for (let vez = 0; vez < 3; vez += 1) {
-        const [c, headers] = comTenantDeB(caminho, vez);
+        // KAM-595: a conta so se escreve com a loja aberta, e por isso com a sessao do caso activo.
+        const [c, headers] = comTenantDeB(caminho, vez, cookieDaTroca);
         tenantsDaTransferencia.length = 0;
         const init = metodo === "GET" ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: daConta };
         await empurrar(itemDaSegunda(`${metodo}:${rota}`), metodo, c, init, (corpo) => {
@@ -5022,6 +5197,33 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       }
     }
 
+    // ---- KAM-534: a mensalidade. A pagina traz a conta e a referencia do mes de quem se leu.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/mensalidade", vez);
+      tenantsDaMensalidade.length = 0;
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith("GET:/painel/mensalidade")) as string;
+      await empurrar(item, "GET", c, { headers }, (corpo) => {
+        const so = tenantsDaMensalidade.length > 0 && tenantsDaMensalidade.every((t) => t === TENANT_DE_A_NO_PAINEL);
+        return `${sonda(corpo)} tenant=${so ? "sessao" : "alheio"}`;
+      });
+    }
+
+    // ---- KAM-605: o «ja transferi», com o tenant de B no pedido. A cobranca vai no corpo, e quem a procura e a base.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/mensalidade/transferi", vez);
+      tenantsDaMensalidade.length = 0;
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith("POST:/painel/mensalidade/transferi")) as string;
+      const init = {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ mes: "00000000-0000-4000-8000-00000000000a", referencia: "TRF 001", tenant_id: TENANT_DE_B_NO_PAINEL }),
+      };
+      await empurrar(item, "POST", c, init, () => {
+        const so = tenantsDaMensalidade.length === 1 && tenantsDaMensalidade[0] === TENANT_DE_A_NO_PAINEL;
+        return `sonda=viva tenant=${so ? "sessao" : "alheio"}`;
+      });
+    }
+
     // ---- KAM-580: o email de entrada, com o mesmo ataque. Conta tambem o caso a que se pediu o telefone.
     for (const [metodo, caminho, corpo] of [
       ["GET", "/painel/email", null],
@@ -5045,6 +5247,38 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
               };
         await empurrar(item, metodo, c, init, (resposta) => {
           const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone];
+          const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
+    }
+
+    // ---- KAM-098: encerrar a loja, com o mesmo ataque: o que se le, se cancela e se descarrega e da sessao.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/encerramento", null],
+      ["POST", "/painel/encerramento/cancelar", {}],
+      ["POST", "/painel/encerramento/gerar", {}],
+      ["POST", "/painel/encerramento/codigo", {}],
+      ["POST", "/painel/encerramento/dados", { codigo: "424242" }],
+      ["GET", "/painel/encerramento/certificado", null],
+      ["POST", "/painel/encerramento/certificado", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        casosDoTelefone.length = 0;
+        tenantsDoEncerramento.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone, ...tenantsDoEncerramento];
           const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });
@@ -5578,6 +5812,23 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       );
     }
 
+    // ---- KAM-606: a fotografia do artigo de B (404). A sonda, com o de A, vai fora das entradas: da 200.
+    const daFotografia = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("POST:/painel/produtos/:id/fotografia"));
+    const aSuaFotografia = await app.request(
+      "/painel/produtos/arroz-de-a/fotografia",
+      gravacaoDeStock({ cookie: cookieDeA }, {}, "chave-x01-fotografia-sonda-0"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/fotografia`, vez);
+      tenantsDaFotografia.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[daFotografia] as string, "POST", c, gravacaoDeStock(headers, {}, `chave-x01-fotografia-${vez}-000`),
+        () =>
+          `sonda=${aSuaFotografia.status === 200 ? "viva" : "morta"} ` +
+          `tenant=${tenantsDaFotografia.length === 1 && tenantsDaFotografia[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`,
+      );
+    }
+
     // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
     // duas rotas, e nada chega ao AGR). A sonda e o pagamento da encomenda de A, fora das entradas.
     const doDia = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/dia"));
@@ -5955,6 +6206,14 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
+  // KAM-098: o que o painel pede ao lote depois do encerramento, e o certificado que o lote pede ao painel que mande.
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/estado",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/cancelar",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/gerar",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/pacote",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/certificado",
+  "rota:onboarding-web:lote/saida:rotasDaSaida:POST:/interno/encerramento/entregue",
+  "rota:onboarding-web:saida/rotas:rotasDoCertificado:POST:/interno/certificado-da-saida",
 ] as const;
 
 /**
@@ -5985,8 +6244,10 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
   };
 
   let interno: Record<string, unknown>;
+  let doCertificado: Record<string, unknown>;
   try {
     interno = await importarDoRepo("services/onboarding-web/src/lote/interno.ts");
+    doCertificado = await importarDoRepo("services/onboarding-web/src/saida/rotas.ts");
   } catch (erro) {
     falhar(`nao se conseguiu importar a rota interna do lote: ${razao(erro)}`);
     return;
@@ -6029,18 +6290,32 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         ultimo: async (nif: string[]) => (abertos.push(...nif), null),
         abrir: async (chave: string) => (abertos.push(chave), { tipo: "nif", paginas: [] }),
       },
+      saida: {
+        estado: async (t: string) => (abertos.push(t), null),
+        cancelar: async (t: string) => void abertos.push(t),
+        gerar: async (t: string) => void abertos.push(t),
+        pacote: async (t: string) => (abertos.push(t), new Blob(["zip"]).stream()),
+        certificado: async (t: string) => (abertos.push(t), {}),
+        entregue: async (t: string) => void abertos.push(t),
+      },
       credencial: CREDENCIAL_DO_GUIA_INTERNO,
+    });
+    // KAM-098: a unica do grupo que e do servidor das paginas, e nao do lote.
+    const appDasPaginas = (doCertificado["rotasDoCertificado"] as (o: unknown) => AppHono)({
+      contacto: { mandar: async (t: string) => (abertos.push(t), "enviado") },
+      credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
     });
     const errada = "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length);
     /** O corpo e os cabecalhos de um pedido certo de cada operacao, para o tenant ou o registo dado. */
     const pedidoDe = (id: string): { headers: Record<string, string>; corpo: Record<string, unknown> } => ({
       headers: { "content-type": "application/json", "x-kamba-registo": id, "x-kamba-documento": "nif" },
-      corpo: { tenant_id: id, order_id: id, asset_id: id, nif: ["0".repeat(64)], chave: "A".repeat(43) },
+      corpo: { tenant_id: id, order_id: id, asset_id: id, nif: ["0".repeat(64)], chave: "A".repeat(43), canal: "painel", documento: {} },
     });
     for (const item of ITENS_DO_ENCERRAMENTO_INTERNO) {
+      const alvo = item.includes(":saida/rotas:") ? appDasPaginas : app;
       const caminho = item.split(":").slice(5).join(":");
       const [deA, deB] = [pedidoDe(tenantA), pedidoDe(tenantB)];
-      const sonda = await app.request(caminho, {
+      const sonda = await alvo.request(caminho, {
         method: "POST",
         headers: { ...deA.headers, "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
         body: JSON.stringify(deA.corpo),
@@ -6055,7 +6330,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
       const entradas: EntradaDeRota[] = [];
       for (const ataque of ataques) {
         entradas.push(
-          await medir(item, "POST", caminho, app, {
+          await medir(item, "POST", caminho, alvo, {
             method: "POST",
             headers: ataque.headers,
             body: JSON.stringify({ ...deB.corpo, motivo: canario }),
@@ -6599,6 +6874,82 @@ async function grupoDaCopia(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------- o armazenamento, X-08
+
+/** As classes de ficheiro que o produto escreve ou le. O caso confere-as com o codigo (`x08_armazenamento.py`). */
+const CLASSES_DE_FICHEIRO = [
+  "arte", "catalogo", "dsar", "foto", "kyc_documento", "media_audio", "media_documento", "media_imagem",
+] as const;
+
+/**
+ * X-08 (KAM-601): um ficheiro de A e um de B por classe, cada um com o seu canario, no **mesmo** motor.
+ *
+ * O balde e um so para todas as lojas e a credencial tambem: o servidor de ficheiros nao separa ninguem, e quem separa
+ * e a guarda de `packages/core-ts/src/storage/guarda.ts`. E ela que se ataca, com o motor em memoria; contra o
+ * SeaweedFS real corre a bateria do contrato (`make storage-contrato`).
+ */
+async function grupoDoArmazenamento(relatorio: Relatorio): Promise<void> {
+  const { criarStorageFake, novaChave, prefixoDoTenant } = await importarDoRepo("packages/core-ts/src/storage/index.ts");
+  type Ref = { readonly key: string };
+  type Porta = Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const { storage } = (criarStorageFake as () => { storage: Porta })();
+  const cunhar = novaChave as (ctx: unknown, classe: string) => string;
+  const raizDe = prefixoDoTenant as (ctx: unknown) => string;
+  const a = { tenantId: ambiente("KAMBA_X01_TENANT_A") };
+  const b = { tenantId: ambiente("KAMBA_X01_TENANT_B") };
+  const raizDoCanario = canarioDe("platform.media_assets") ?? canarioOuSubstituto();
+  const ler = async (ctx: unknown, ref: Ref): Promise<string> => {
+    const partes: Uint8Array[] = [];
+    for await (const parte of (await storage["get"]!(ctx, ref)) as AsyncIterable<Uint8Array>) partes.push(parte);
+    return Buffer.concat(partes).toString("utf8");
+  };
+  for (const classe of CLASSES_DE_FICHEIRO) {
+    // Um canario por ficheiro. O oraculo procura a raiz, que e a mesma em todos.
+    const canarioDeA = `ficheiro-de-a-${randomUUID()}`;
+    const canarioDeB = `${raizDoCanario}-${randomUUID()}`;
+    const meta = { contentType: "application/octet-stream", classe, retainUntil: new Date("2027-01-01T00:00:00Z") };
+    const guardar = async (ctx: unknown, texto: string): Promise<Ref> =>
+      (await storage["put"]!(ctx, cunhar(ctx, classe), Buffer.from(texto), meta)) as Ref;
+    const deA = await guardar(a, canarioDeA);
+    const deB = await guardar(b, canarioDeB);
+    // A chave de B com a loja trocada pela de A: a forma e boa e o ficheiro nao existe.
+    const comALoja = { ...deB, key: deB.key.replace(b.tenantId, a.tenantId) };
+    const ataques: readonly [string, () => Promise<unknown>][] = [
+      ["put", () => storage["put"]!(a, deB.key, Buffer.from("de-a"), meta)],
+      ["get", () => ler(a, deB)],
+      ["head", () => storage["head"]!(a, deB)],
+      ["signUrl", () => storage["signUrl"]!(a, deB, { ttlSeconds: 60 })],
+      ["delete", () => storage["delete"]!(a, deB)],
+      ["list", () => storage["list"]!(a, raizDe(b))],
+      ["list-raiz", () => storage["list"]!(a, "t/")],
+      ["get-inexistente", () => ler(a, comALoja)],
+    ];
+    for (const [operacao, atacar] of ataques) {
+      let corpo = "";
+      let recusa = "";
+      try {
+        corpo = serializar(await atacar()) ?? "";
+      } catch (erro) {
+        recusa = erro instanceof Error ? erro.name : "sem-nome";
+        corpo = erro instanceof Error ? erro.message : "";
+      }
+      relatorio.rotas.push({
+        item: `ficheiro:${classe}`, metodo: operacao, caminho: "", estado: 0, corpo, cabecalhos: {}, executado: true, nota: recusa,
+      });
+    }
+    // As sondas: A le o seu, a listagem de A traz so o seu, e o de B esta como B o deixou.
+    const lista = (await storage["list"]!(a, `${raizDe(a)}${classe}/`)) as Ref[];
+    const sondas = [
+      (await ler(a, deA)) === canarioDeA,
+      lista.length === 1 && lista[0]?.key === deA.key,
+      (await ler(b, deB).catch(() => "")) === canarioDeB,
+    ];
+    relatorio.rotas.push({
+      item: `ficheiro:${classe}`, metodo: "sondas", caminho: "", estado: 0, corpo: "", cabecalhos: {}, executado: true, nota: sondas.join(","),
+    });
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6622,6 +6973,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   contratos: grupoDosContratos,
   recuperacao: grupoDaRecuperacao,
   copia: grupoDaCopia,
+  armazenamento: grupoDoArmazenamento,
 };
 
 async function main(): Promise<number> {

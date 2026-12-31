@@ -37,6 +37,8 @@
 #       reconciliacao que falha, que nao e do §9.2. Ficam **18**
 #   +2  do KAM-433: o pagamento retido por um limite
 #   +1  do KAM-488, que nao e do §9.2: a mensagem do HND que se perdeu de vez. Ficam **21**
+#   +2  do KAM-600, que nao sao do §9.2: as duas series que o AGR ja contava como
+#       «alerta de seguranca» e que ninguem lia
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -303,6 +305,33 @@ groups:
           resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
 
+      # ------------------------------------------- NAO SAO DO §9.2 (KAM-600)
+      #
+      # Os dois «alertas de seguranca» que o codigo ja contava e que ninguem lia: o
+      # `TENANT_MISMATCH` (KAM-028, criterio 8) e a resposta com fuga que o
+      # `guard_out` travou (`docs/tecnica/08` §8.4). Nos dois a barreira segurou, e
+      # por isso sao P2 e nao P1 (*proposta*): o que se quer saber e que alguem, ou
+      # um defeito nosso, la chegou. Nascem a 1, e levam o remedio do «nasceu».
+      - alert: tool_com_dados_de_outro
+        expr: 'increase(agr_tool_tenant_mismatch_total[15m]) > 0 or (agr_tool_tenant_mismatch_total > 0 unless agr_tool_tenant_mismatch_total offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Uma accao com dados de outro contacto ou de outra loja foi recusada.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+
+      - alert: resposta_com_fuga_travada
+        expr: 'increase(agr_guard_out_total{veredicto="fuga"}[15m]) > 0 or (agr_guard_out_total{veredicto="fuga"} > 0 unless agr_guard_out_total{veredicto="fuga"} offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Uma resposta ao cliente levava dados que nao podem sair, e foi travada.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+
       # ------------------------------------ NAO SAO DO §9.2 (KAM-353, I1 e I3)
       #
       # Uma resposta do bot que nao chega ao cliente nao fica muda do nosso lado
@@ -403,7 +432,7 @@ groups:
       # LIMITE: um alerta por tipo, e nao por entrada. Com um ligado, a entrada
       # seguinte do mesmo tipo nao da alerta novo: o runbook manda sempre listar.
       #
-      # Quatro regras, e nao uma: o prazo muda com o tipo.
+      # Varias regras, e nao uma: o prazo muda com o tipo.
 
       # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. O
       # `order.created` e do KAM-465: e o que o `pay` le para criar a cobranca, e o
@@ -424,9 +453,8 @@ groups:
 
       # Uma resposta que o cliente nao recebeu nao espera uma hora. A serie so existe
       # enquanto a resposta tem menos de 24 h (`HORAS_DE_UMA_RESPOSTA`): depois, a
-      # janela da Meta fechou e um texto livre ja nao sai. As que ainda podiam sair (um
-      # *template*, ou a resposta ao dono no painel) perdem o alerta na mesma. **Passado o dia o alerta
-      # cala-se sem ninguem ter agido**, e a entrada fica contada no `evt_dlq_open`.
+      # janela da Meta fechou e um texto livre ja nao sai. A entrada continua por tratar,
+      # e quem o diz passa a ser a `resposta_por_tratar_na_fila_de_mortos`, abaixo.
       # A severidade e as 24 h sao *proposta*.
       - alert: resposta_na_fila_de_mortos
         expr: 'max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"}) >= 0'
@@ -437,6 +465,21 @@ groups:
           componente: worker-canal
         annotations:
           resumo: Uma resposta ao cliente falhou de vez e ele nao a recebeu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # Passadas as 24 h, a resposta antiga continua a alertar ate alguem fechar a entrada
+      # (KAM-006, criterio 5). E outro nome, e nao a regra de cima sem prazo: assim uma
+      # resposta nova ainda se distingue das antigas, que e porque a de cima se cala (KAM-465).
+      # Sem idade publicada ha so antigas; com uma recente, e a de cima que esta ligada.
+      - alert: resposta_por_tratar_na_fila_de_mortos
+        expr: 'max by (tipo) (evt_dlq_open{tipo="agent.replied"}) > 0 unless on (tipo) max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"})'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Uma resposta que o cliente nao recebeu esta por tratar ha mais de um dia.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
       # Os outros tipos, ao fim de uma hora (KAM-006, `HORAS_ATE_ALERTAR`). A idade
@@ -452,7 +495,7 @@ groups:
           resumo: Um evento esta na fila de mortos ha mais de uma hora e o efeito dele nao se aplicou.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
-      # Fila vazia e fila por ler dao as tres regras acima caladas. Esta separa-as: a
+      # Fila vazia e fila por ler dao as regras acima caladas. Esta separa-as: a
       # hora da ultima leitura falta, ou tem mais de tres passagens (900 s). O `for`
       # deixa passar uma instalacao, em que o Pod novo pode esperar uma passagem
       # pela lideranca. Os 900 s e os 10 min sao *proposta*.
@@ -495,7 +538,7 @@ groups:
       # um buraco por hora chegava para o `for` nunca se cumprir.
       #
       # O que ela nao ve: um mes que virou sem particao, depois de a tarefa voltar a correr. Ela cria os seguintes e
-      # nunca o corrente, e as linhas dele ficam na particao por omissao ate alguem as mudar (runbook, §5).
+      # nao o corrente, que ja tem linhas, e as linhas dele ficam na particao por omissao ate alguem as mudar (runbook, §5).
       - alert: mes_seguinte_da_base_por_criar
         expr: '(max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and on() (days_in_month() - day_of_month() < 10)) or (max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="corrente"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m] offset 26h)) == 0)'
         for: 1h
@@ -732,6 +775,19 @@ groups:
         annotations:
           resumo: Ninguem esta a medir as activacoes paradas; uma parada nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
+      # ---------------------------------- a fotografia que um dono tirou (KAM-606)
+      #
+      # A volta e de cinco em cinco minutos. Uma hora e *proposta*.
+      - alert: fotografia_por_apagar
+        expr: 'max(foto_retirada_por_apagar_age_seconds) > 3600 or absent(foto_retirada_por_apagar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
 
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
@@ -1177,7 +1233,7 @@ groups:
       # ---------------------------------- os alertas por SMS (KAM-527)
       #
       # Avisam de que o aviso nao sai, e por isso **nao podem ser P1**: iam pelo caminho que falhou. Veem-se no
-      # Alertmanager. So `staging` tem as series; em `prod`, que le este ficheiro, nenhuma dispara.
+      # Alertmanager. Em `prod`, com o envio desligado, a primeira fica acesa de proposito: ninguem esta a ser avisado.
       - alert: alertas_sms_a_falhar
         expr: 'max(alertas_sms_pronto) == 0 or sum(increase(alertas_sms_total{resultado=~"falhado|incerto"}[1h])) > 0'
         for: 0m

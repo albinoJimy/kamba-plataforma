@@ -95,6 +95,9 @@ items:
                   name: "ficheiros-0"
                   readOnly: true
                   subPath: "Caddyfile"
+                - mountPath: "/srv/publico"
+                  name: "ficheiros-1"
+                  readOnly: true
               startupProbe:
                 exec:
                   command:
@@ -134,3 +137,9 @@ items:
                     path: "Caddyfile"
                 name: "proxy-tls-ficheiros"
               name: "ficheiros-0"
+            - configMap:
+                items:
+                  - key: "1-LEIA-ME.md"
+                    path: "LEIA-ME.md"
+                name: "proxy-tls-ficheiros"
+              name: "ficheiros-1"

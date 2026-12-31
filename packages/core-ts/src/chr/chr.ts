@@ -61,16 +61,20 @@
 
 import { eParar } from "../consentimento/parar.ts";
 import type { BotaoDoAviso } from "../consentimento/contrato.ts";
+import { BOTOES } from "../consentimento/contrato.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
 import type { Pin } from "../identity/moradas.ts";
+import { BOTAO_DO_COLEGA } from "../modos/ligacao.ts";
 import type { PedidoDeMidia, ResultadoDeMidia } from "../med/contrato.ts";
 import { type Accao, type DecisaoDoGate, tenantGate } from "../ten/estados.ts";
 import type { ResolvedorDeCanal } from "./canal.ts";
 import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
   SQL_MARCAR_TESTE_RECEBIDO,
+  SQL_ASSISTENTE_PARADO,
+  SQL_CONFIRMA_PAGAMENTOS,
   SQL_PAPEL,
   SQL_TESTE_ABERTO,
   SQL_TRANSFERENCIA_POR_PAGAR,
@@ -171,6 +175,8 @@ export interface ConsentimentoDoChr {
     readonly botao: string | null;
     readonly texto: string | null;
     readonly modo: Modo;
+    /** KAM-605: a loja não pagou a mensalidade, e a confirmação do «PARAR» não convida a escrever outra vez. */
+    readonly assistenteParado?: boolean;
   }): Promise<{
     readonly invocaAgr: boolean;
     readonly modo: Modo;
@@ -318,6 +324,14 @@ export function quandoChegou(hora: string | undefined, agora: Date): Date {
 }
 
 /**
+ * O que ainda se toca com o assistente parado (KAM-534 e KAM-605): os botões de uma encomenda já feita, que o AGR manda
+ * (`BOTOES_QUE_PASSAM`, em `services/agr/src/kamba_agr/loja_parada.py`; um ensaio confronta as duas listas). Incluem os
+ * das mensagens-modelo da Meta, que não se podem tirar de lá. Os que começam uma compra não passam.
+ */
+const BOTOES_COM_O_ASSISTENTE_PARADO = [
+  "falta:", "dia:", "corr:", "enc:", "pagar:", "tentar:", "resto:", "pago:", "paguei:", "anexo:", "comprovativo:",
+] as const;
+/**
  * O CHR. Uma instância por processo.
  *
  * Não abre ligações nem filas: recebe as portas de quem a constrói, como todo
@@ -338,6 +352,7 @@ export class Chr {
   readonly #pin: PinDoCliente | undefined;
   readonly #imagemDoCliente: boolean;
   readonly #comprovativos: boolean;
+  readonly #paragem: boolean;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -359,6 +374,8 @@ export class Chr {
     readonly imagemDoCliente?: boolean;
     /** `true`, com a de cima, guarda também o PDF de quem tem uma transferência por pagar (KAM-402). */
     readonly comprovativos?: boolean;
+    /** `true` cala o assistente de uma loja que não pagou a mensalidade (KAM-534). */
+    readonly paragem?: boolean;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -374,6 +391,7 @@ export class Chr {
     this.#pin = opcoes.pin;
     this.#imagemDoCliente = opcoes.imagemDoCliente ?? false;
     this.#comprovativos = this.#imagemDoCliente && (opcoes.comprovativos ?? false);
+    this.#paragem = opcoes.paragem ?? false;
   }
 
 
@@ -503,9 +521,9 @@ export class Chr {
     // mais abaixo, depois de a persona estar lida), pelo que «sou o dono» não
     // tem por onde mudar coisa nenhuma (critério 2). Ver `SQL_PAPEL`.
     const processar = tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR);
-    const { conversa, persona, emTeste } = await this.#comTenant(
+    const { conversa, persona, emTeste, parado: lojaParada } = await this.#comTenant(
       contexto.tenant_id,
-      async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean }> => {
+      async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean; parado: boolean }> => {
         const agora = this.#agora();
         const aberta = await abrirConversa(cliente, alvo, quandoChegou(evento.hora, agora));
         const linhas = await cliente.query(SQL_PAPEL, [contexto.tenant_id, contactId]);
@@ -526,7 +544,13 @@ export class Chr {
         const aberto = podeSerTeste
           ? (await cliente.query(SQL_TESTE_ABERTO, [contexto.tenant_id, aberta.id, agora])).rows[0]?.["aberto"] === true
           : false;
-        return { conversa: aberta, persona: quem, emTeste: aberto };
+        const calado =
+          this.#paragem &&
+          quem === "cliente" &&
+          (await cliente.query(SQL_ASSISTENTE_PARADO, [contexto.tenant_id])).rows[0]?.["parado"] === true &&
+          // KAM-605: a segunda pessoa da loja confirma pagamentos do que já se vendeu, como o dono.
+          (await cliente.query(SQL_CONFIRMA_PAGAMENTOS, [contexto.tenant_id, contactId])).rows[0]?.["confirma"] !== true;
+        return { conversa: aberta, persona: quem, emTeste: aberto, parado: calado };
       },
     );
     const processa = processar.permitido || emTeste;
@@ -552,6 +576,9 @@ export class Chr {
       conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined
         ? await this.#modos({ tenantId: contexto.tenant_id, conversationId: conversa.id })
         : conversa.mode;
+    // KAM-534: o que é de uma encomenda já feita passa com o assistente parado, pelo caminho de sempre: o consentimento
+    // incluído. As encomendas pagas seguem até ao fim, e o dinheiro do cliente não se perde por a loja nos dever.
+    const parado = lojaParada && !(modo === MODO_POR_OMISSAO && (await this.#eDeUmaEncomendaJaFeita(evento, contexto, contactId)));
     // O modo com que a mensagem se entrega ao dono, quando não é o que fica (ver o «PARAR»).
     let modoDaEntrega: Modo | null = null;
     // O texto já gravado na `agent_messages` (6a), e a pergunta que o «Continuar» retoma (5A).
@@ -569,10 +596,15 @@ export class Chr {
     // Só com a matriz de estados a deixar processar: num tenant `pendente`,
     // `suspenso` ou `encerrado` (fora do teste do dono) o gate não grava prova nem muda modos, e a
     // mensagem segue para a recusa do estado como antes (achado 4 da revisão).
+    // KAM-534: com o assistente parado o que se escreve não passa por aqui, salvo o «PARAR»: o aviso prometia uma resposta
+    // que não vinha. KAM-605: os três botões do aviso passam, porque o toque numa encomenda já feita pode abri-lo. O
+    // «Falar com a loja» vai a uma pessoa, e o «Continuar» só grava a prova: o botão da encomenda, tocado outra vez, já serve.
+    const doAviso = lojaParada && modo === MODO_POR_OMISSAO && (BOTOES as readonly string[]).includes(evento.botao ?? "");
     if (
       this.#consentimento !== undefined &&
       persona === "cliente" &&
       evento.kind === "message" &&
+      (!parado || doAviso || (evento.texto != null && eParar(evento.texto))) &&
       (modo === MODO_POR_OMISSAO ||
         modo === "pausada" ||
         // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
@@ -596,6 +628,7 @@ export class Chr {
         botao: evento.botao ?? null,
         texto: evento.texto ?? null,
         modo,
+        assistenteParado: lojaParada,
       });
       // KAM-343, achado 1 da revisão da fase 4a: o «PARAR» com um colega a responder pausa a
       // conversa, mas o colega tem de o ver no Chatwoot, e o espelho só leva o que se entrega
@@ -654,6 +687,14 @@ export class Chr {
         contactId,
       });
     }
+
+    // ------------------------------------- 6. o assistente parado (KAM-534)
+    //
+    // A loja não pagou a mensalidade: o assistente não responde aos clientes e nada se lhes diz (decisão do fundador,
+    // 2026-12-27). É a única excepção à I1, e só a loja a desfaz. A conversa ficou aberta e a janela de 24 h conta desta
+    // mensagem; o texto não se guarda, porque ninguém o ia ler. O dono escreve ao assistente como antes, e o que já
+    // está com ele ou com um colega saiu acima.
+    if (parado) return this.#paradoPorFaltaDePagamento(evento, contexto, { conversationId: conversa.id, contactId });
 
     // ------------------------------------- 6a. o texto na fonte persistida
     //
@@ -852,6 +893,31 @@ export class Chr {
       motivo: null,
       ...resto,
     };
+  }
+
+  async #eDeUmaEncomendaJaFeita(evento: EventoDeEntrada, contexto: ChannelContext, contactId: string): Promise<boolean> {
+    if (contexto.vertical !== "vendedor") return false;
+    // Leva a conversa a uma pessoa da loja, e não ao assistente.
+    if (evento.botao === BOTAO_DO_COLEGA) return true;
+    if (BOTOES_COM_O_ASSISTENTE_PARADO.some((p) => evento.botao?.startsWith(p) === true)) return true;
+    return (
+      this.#comprovativos && this.#midia !== undefined && evento.kind === "message" && typeof evento.mediaId === "string" &&
+      (evento.waType === "image" || evento.waType === "document") &&
+      (await this.#temTransferenciaPorPagar(contexto.tenant_id, contactId))
+    );
+  }
+
+  #paradoPorFaltaDePagamento(
+    evento: EventoDeEntrada,
+    contexto: ChannelContext,
+    resto: { readonly conversationId: string; readonly contactId: string },
+  ): ResultadoDoChr {
+    this.#metricas.contar(METRICA_RESOLUCOES, "assistente_parado");
+    this.#registar?.({
+      outcome: "chr_assistente_parado",
+      ...(evento.waType === null ? {} : { wa_type: evento.waType }),
+    });
+    return { desfecho: "assistente_parado", contexto, decisao: null, saida: null, invocacao: null, motivo: null, ...resto };
   }
 
   #barradoPeloConsentimento(

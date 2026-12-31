@@ -26,6 +26,8 @@ de disparar: se disparasse, havia excepcoes, e o teste conta-as.
 from __future__ import annotations
 
 import concurrent.futures
+import statistics
+import time
 import unittest
 
 import auditoria
@@ -150,6 +152,61 @@ class TestMilInsercoesConcorrentes(ComBase):
             (self.tenant, self.tenant),
         )
         self.assertTrue(self.cursor.fetchone()[0])
+
+
+class TestCemInsercoesPorSegundo(ComBase):
+    """Criterio 8 do KAM-012: `audit_append` com p95 ate 5 ms, uma loja, 100 insercoes por segundo (KAM-601).
+
+    Mede-se a chamada, do cliente, ida e volta incluida. O `commit` mede-se a parte: e do disco, e a base do gate
+    vive em memoria. As insercoes saem a horas certas e nao «quando a anterior acabar», senao uma base lenta media
+    menos carga e parecia rapida.
+    """
+
+    RITMO, SEGUNDOS, LIGACOES, TECTO_MS = 100, 10, 8, 5.0
+
+    def test_o_p95_cabe_nos_cinco_milissegundos(self) -> None:
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        cursor = admin.cursor()
+        loja = factories.tenant(cursor)
+        admin.commit()
+        total = self.RITMO * self.SEGUNDOS
+        inicio = time.perf_counter() + 0.5
+
+        def escrever(quem: int) -> list[tuple[float, float, float]]:
+            conexao, medidas = ligacao.ligar("batch"), []
+            try:
+                c = conexao.cursor()
+                c.execute("SELECT 1")
+                conexao.commit()
+                for n in range(quem, total, self.LIGACOES):
+                    hora = inicio + n / self.RITMO
+                    time.sleep(max(0.0, hora - time.perf_counter()))
+                    c.execute("BEGIN")
+                    antes = time.perf_counter()
+                    c.execute(
+                        "SELECT platform.audit_append(%s,'agent','carga','stock.adjust','sku',%s,NULL,sha256(%s))",
+                        (loja, f"ritmo-{n}", str(n)),
+                    )
+                    c.fetchall()
+                    chamada = time.perf_counter()
+                    conexao.commit()
+                    medidas.append((chamada - antes, time.perf_counter() - chamada, antes - hora))
+            finally:
+                conexao.close()
+            return medidas
+
+        with concurrent.futures.ThreadPoolExecutor(self.LIGACOES) as piscina:
+            medidas = [m for lista in piscina.map(escrever, range(self.LIGACOES)) for m in lista]
+        durou = time.perf_counter() - inicio
+        chamadas, commits, atrasos = (
+            statistics.quantiles([m[i] * 1000 for m in medidas], n=100) for i in range(3)
+        )
+        print(f"\naudit_append a {len(medidas) / durou:.0f}/s: p50 {chamadas[49]:.2f} ms, p95 {chamadas[94]:.2f} ms, "
+              f"p99 {chamadas[98]:.2f} ms; commit p95 {commits[94]:.2f} ms; atraso p95 {atrasos[94]:.2f} ms")
+        self.assertEqual(len(medidas), total)
+        self.assertGreaterEqual(len(medidas) / durou, self.RITMO * 0.95, "a carga pedida nao chegou a base")
+        self.assertLessEqual(chamadas[94], self.TECTO_MS)
 
 
 if __name__ == "__main__":

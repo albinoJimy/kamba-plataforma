@@ -50,6 +50,7 @@ import {
   METRICAS,
 } from "./metricas.ts";
 import type { Logger } from "../logger/index.ts";
+import { codigoDaBase } from "../logger/politica.ts";
 
 /** O tecto de tentativas do critério 5. **Três, e não há quarta.** */
 export const TENTATIVAS = 3;
@@ -499,7 +500,7 @@ export function codigoDoErro(erro: unknown): string {
   // O `pg` chama «error» a todos os da base: o SQLSTATE é que diz qual foi, e só tem algarismos e letras. O
   // algarismo separa-o dos do sistema, como o `EPIPE`.
   const estado = (erro as { code?: unknown }).code;
-  if (typeof estado === "string" && /^(?=.*[0-9])[0-9A-Z]{5}$/.test(estado)) return `sql_${estado}`;
+  if (typeof estado === "string" && /^(?=.*[0-9])[0-9A-Z]{5}$/.test(estado)) return `sql_${codigoDaBase(estado)}`;
   const nome = nomeDoErro(erro);
   if (nome !== "" && nome !== "Error" && FORMA_DO_CODIGO.test(nome)) return nome;
   // A mensagem só passa na mesma forma fechada — é como os nossos próprios

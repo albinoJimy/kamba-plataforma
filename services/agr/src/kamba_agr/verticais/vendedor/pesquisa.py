@@ -41,6 +41,7 @@ from .arestas import (
 )
 from .assuntos import TAXA, decidido
 from .ficha import ler_ficha
+from .foto import com_a_foto
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
 from .variantes import ao_comprar, com_a_escolha_de_agora
@@ -321,6 +322,7 @@ async def _ler_as_ofertas(deps: Dependencias, estado: dict[str, Any]) -> dict[st
         )
         for o in estado.get("ofertas") or ()
     )
+    ofertas = await com_a_foto(deps, estado, ofertas)
     ficha = await ler_ficha(deps, estado, ofertas)
     return {"facts": (*resultado.facts, *ficha), "ofertas": ofertas}
 

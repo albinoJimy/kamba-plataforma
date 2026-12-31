@@ -1226,7 +1226,7 @@ test("KAM-433: o /metrics serve a idade do retido mais antigo, e a leitura que f
   assert.match(await corpo(), /^# TYPE manual_retido_age_seconds gauge\nmanual_retido_age_seconds 14401$/m);
   await RETIDOS.ler({ query: async () => { throw Object.assign(new Error("x"), { code: "57P01" }); } } as never, log);
   assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
-  assert.deepEqual(erros, [{ outcome: "retidos_por_ler", error_code: "57P01" }]);
+  assert.deepEqual(erros, [{ outcome: "retidos_por_ler", error_code: "57_P01" }]);
 });
 
 test("KAM-495: o /metrics serve a idade da suspensão mais antiga, pela tabela dela", async () => {

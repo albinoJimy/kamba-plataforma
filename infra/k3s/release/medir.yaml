@@ -1,0 +1,263 @@
+# O *job* que mede em `staging` o que se acabou de instalar, sem o PC de ninguem (KAM-608).
+#
+# Escrito a mao, na forma do `tools/k3s_staging/yaml_estrito.py` (o ensaio do
+# `tools/release/tests/test_medir.py` le-o por ele). Aplica-o o operador, uma vez por instalacao, como o `puxar.yaml`
+# ao lado, e outra vez quando mudar a imagem que corre o *job*. **So em `staging`**: nada disto existe em producao.
+#
+# A imagem poe-se por *digest* com o comando do cabecalho do `puxar.yaml`, com este ficheiro no lugar daquele, e e a mesma
+# `kamba/release`. O contentor nao traz a chave da imagem pela mesma razao.
+#
+# ## Os dois acessos, aprovados pelo fundador a 2026-12-30
+#
+# 1. **A conta `medidor`.** Le Pods, Deployments e registos, corre comandos dentro dos Pods, e escreve em tres ConfigMaps
+#    pelo nome. Nao cria, nao apaga, nao para servicos e nao tem `secrets`. MAS `pods/exec` chega para ler, na pratica, os
+#    valores que cada Pod tem montados: quem tem esta conta tem os segredos de `staging`, como quem tem a `puxador`.
+# 2. **A chave do GitHub**, no Secret `medir-github` deste espaco, so para comentar. Poe-a o operador, por ficheiro e nunca
+#    na linha de comandos:
+#
+#      kubectl -n kamba-medir create secret generic medir-github --from-file=chave=<ficheiro>
+#
+#    Sem ela o *job* mede, guarda o relatorio em `kamba-staging/kamba-medicoes` e nao mede mais nada ate o publicar.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Namespace"
+    metadata:
+      name: "kamba-medir"
+      labels:
+        pod-security.kubernetes.io/audit: "restricted"
+        pod-security.kubernetes.io/enforce: "restricted"
+        pod-security.kubernetes.io/warn: "restricted"
+  - apiVersion: "v1"
+    kind: "ServiceAccount"
+    metadata:
+      name: "medidor"
+      namespace: "kamba-medir"
+    automountServiceAccountToken: false
+  # Vazios: criam-se aqui para a conta nao precisar de `create`, que o Kubernetes nao deixa limitar a um nome. Aplicar outra
+  # vez nao lhes apaga o que tem, porque quem o escreveu foi outro gestor. A `kamba-reserva` ja existe (KAM-468).
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "kamba-medicoes"
+      namespace: "kamba-staging"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "kamba-dono-desviado"
+      namespace: "kamba-staging"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "Role"
+    metadata:
+      name: "medidor"
+      namespace: "kamba-staging"
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - "configmaps"
+        verbs:
+          - "get"
+          - "patch"
+        resourceNames:
+          - "kamba-reserva"
+          - "kamba-medicoes"
+          - "kamba-dono-desviado"
+      - apiGroups:
+          - ""
+        resources:
+          - "configmaps"
+        verbs:
+          - "get"
+        resourceNames:
+          - "kamba-release"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods"
+        verbs:
+          - "get"
+          - "list"
+          - "watch"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods/log"
+        verbs:
+          - "get"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods/exec"
+        verbs:
+          - "create"
+          - "get"
+      - apiGroups:
+          - "apps"
+        resources:
+          - "deployments"
+        verbs:
+          - "get"
+          - "list"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "RoleBinding"
+    metadata:
+      name: "medidor"
+      namespace: "kamba-staging"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "Role"
+      name: "medidor"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "medidor"
+        namespace: "kamba-medir"
+  # A trava de cada guiao: o cluster diz que e `staging`.
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "Role"
+    metadata:
+      name: "medidor"
+      namespace: "kube-system"
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - "configmaps"
+        verbs:
+          - "get"
+        resourceNames:
+          - "kamba-ambiente"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "RoleBinding"
+    metadata:
+      name: "medidor"
+      namespace: "kube-system"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "Role"
+      name: "medidor"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "medidor"
+        namespace: "kamba-medir"
+  # Nao entra nada, e so sai o DNS, a 443 (o registo, o sigstore, o GitHub e a pagina publica de uma medicao) e a 6443
+  # (a API do cluster, depois da traducao de endereco): as mesmas razoes da `puxar-saidas`.
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "medir-saidas"
+      namespace: "kamba-medir"
+    spec:
+      podSelector: {}
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      egress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kube-system"
+          ports:
+            - port: 53
+              protocol: "UDP"
+            - port: 53
+              protocol: "TCP"
+        - to:
+            - ipBlock:
+                cidr: "0.0.0.0/0"
+          ports:
+            - port: 443
+              protocol: "TCP"
+            - port: 6443
+              protocol: "TCP"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "medir"
+      namespace: "kamba-medir"
+      labels:
+        app.kubernetes.io/name: "medir"
+    spec:
+      # *Proposta*: de cinco em cinco minutos, dois depois do `puxar`. Sem release nova sai logo com 0.
+      schedule: "2-59/5 * * * *"
+      concurrencyPolicy: "Forbid"
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          # Uma medicao que morre nao se repete sozinha: a corrida seguinte diz que se interrompeu.
+          backoffLimit: 0
+          # *Proposta*: seis horas. O `medir` nao comeca uma medicao que ja nao caiba (`PRAZO_S`).
+          activeDeadlineSeconds: 21600
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "medir"
+            spec:
+              automountServiceAccountToken: true
+              containers:
+                - name: "medir"
+                  # Sem a chave da imagem: ver o cabecalho.
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "python"
+                    - "-m"
+                    - "release"
+                    - "medir"
+                    - "--referencia"
+                    - "ghcr.io/albinojimy/kamba/release"
+                    - "--identidade"
+                    - "https://github.com/albinoJimy/kamba-plataforma/.github/workflows/release.yaml@refs/heads/main"
+                    - "--repositorio"
+                    - "albinoJimy/kamba-plataforma"
+                    - "--assunto"
+                    - "819"
+                    - "--chave-do-github"
+                    - "/run/kamba/github/chave"
+                  env:
+                    - name: "HOME"
+                      value: "/tmp"
+                  resources:
+                    limits:
+                      cpu: "1"
+                      memory: "1Gi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "tmp"
+                    - mountPath: "/run/kamba/github"
+                      name: "github"
+                      readOnly: true
+              enableServiceLinks: false
+              # *Proposta*: o que uma medicao mandada parar tem para repor a loja (`ESPERA_DA_REPOSICAO_S`) e dizer o que fez.
+              terminationGracePeriodSeconds: 600
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              serviceAccountName: "medidor"
+              volumes:
+                - emptyDir:
+                    sizeLimit: "2Gi"
+                  name: "tmp"
+                - name: "github"
+                  secret:
+                    defaultMode: 288
+                    optional: true
+                    secretName: "medir-github"

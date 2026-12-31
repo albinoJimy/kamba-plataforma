@@ -35,13 +35,14 @@ from k3s_staging import encomendas_de_ensaio, jornada, limite, valores
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos", "paguei_qual",
+    "comprovativo_sem_modelo",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "pagar_a_antiga", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "avisos_fora_das_24h", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
-    "aprovacao_do_dono", "retidos",
+    "aprovacao_do_dono", "retidos", "aviso_do_ritmo",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -51,13 +52,16 @@ SO_EM_STAGING = {
     "passagem_falhada": "para o Chatwoot",
     "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
     "passagem_com_motivo": "para o Chatwoot",
+    "corrigir_telefone": "le a conversa que o Chatwoot verdadeiro abriu, que esta pilha nao tem; a correccao corre em `tests_entrada.test_corrigir_telefone`",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "frases": "mede o que o modelo real percebe",
+    "frases_de_perigo": "mede o que o modelo real percebe, e a conversa que o Chatwoot verdadeiro abre",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
     "purga_das_conversas": "corre a tarefa diaria num Pod e a purga do Chatwoot, que esta pilha nao tem; o SQL e a tarefa correm em `tests.test_retencao_bd`",
+    "foto_do_produto": "grava a imagem pelo `onboarding-lote`, que esta pilha nao tem; quando sai prova-se em `test_foto_do_produto` do AGR e em `resposta.bd.test`",
     "apagar_a_pedido": "espera pela volta do lote, que esta pilha nao tem; o apagamento corre em `tests_lote.test_apagamentos`",
     "copia_dos_dados": "abre a pagina pelo `onboarding-lote`, que esta pilha nao tem; a copia corre em `tests_lote.test_copia_dos_dados`",
     "textos_do_codigo": "corre no Pod do lote, que esta pilha nao tem, e so diz alguma coisa com SMS verdadeiros",
@@ -157,6 +161,9 @@ def guiao_de(nome: str, *partes: str) -> str:
         texto = trocar(texto, r"^    chegou_a_hora\(cliente\)\n(?=    feito = kubectl)",
                        f"    import fcntl; trinco = open({_PILHA.trinco!r}, 'w'); fcntl.flock(trinco, fcntl.LOCK_EX)\n"
                        "    chegou_a_hora(cliente)\n")
+    if nome == "comprovativo_sem_modelo":
+        # Aqui o AGR nao tem o limite de memoria do Pod, e sem ele a medicao recusa.
+        texto = trocar(texto, r"^livre = folga\(\)$", "livre = None")
     if nome == "expirados_juntos":
         for hora in ("07", "19"):
             texto = trocar(texto, f"'{hora}:50'", f"'{hora}:58'")

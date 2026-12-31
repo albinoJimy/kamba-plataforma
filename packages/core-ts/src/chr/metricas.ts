@@ -24,7 +24,7 @@
  *
  * ## Etiquetas: uma, e de lista fechada
  *
- * O `desfecho` tem cinco valores (`DESFECHOS`) e não cresce com o tráfego.
+ * O `desfecho` tem sete valores (`DESFECHOS`) e não cresce com o tráfego.
  * Nenhuma métrica leva `tenant_id`, `phone_number_id`, `channel_id` nem
  * `event_key` (`docs/seguranca/ameacas_stride.md`, OBS-I) — e isso é também a
  * razão por que `chr_resolve_ms` não é por tenant: seria cardinalidade sem

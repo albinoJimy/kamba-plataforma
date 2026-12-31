@@ -11,13 +11,11 @@
  */
 
 import { classeDe } from "../logger/index.ts";
-import { codigoComClasse } from "../logger/politica.ts";
+import { codigoComClasse, SQLSTATE } from "../logger/politica.ts";
 
 /** O código, antes da classe: `erro_tecnico:TypeError`. */
 export const ERRO_TECNICO = "erro_tecnico";
 
-/** As classes do SQLSTATE; os `E2BIG` e `EPIPE` do Node também têm cinco sinais. */
-const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
 /** `ficheiro.ts:120` no fim de uma linha da pilha; o directório não interessa. */
 const LUGAR = /^\s+at .*?([A-Za-z_][\w.-]{0,60}\.[cm]?[jt]s):([0-9]{1,5}):[0-9]+\)?$/;
 /** O condutor da base e as outras bibliotecas: o erro nasce lá, e quem o causou é nosso. */

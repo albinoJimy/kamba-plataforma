@@ -98,6 +98,8 @@ export interface OpcoesDoReconciliador {
   readonly janela?: number;
   readonly carencia?: number;
   readonly lote?: number;
+  /** Só os deste consumidor. Sem ele, os de todos. */
+  readonly consumer?: string;
   readonly log?: (dados: Record<string, unknown>) => void;
 }
 
@@ -134,10 +136,11 @@ export async function reporUmaVez(
     janela = JANELA_POR_OMISSAO,
     carencia = CARENCIA_POR_OMISSAO,
     lote = LOTE_POR_OMISSAO,
+    consumer = null,
     log,
   } = opcoes;
 
-  const { rows } = await bd.query(SQL_A_REPOR, [janela, carencia, lote]);
+  const { rows } = await bd.query(SQL_A_REPOR, [janela, carencia, lote, consumer]);
   const linhas = rows as unknown as LinhaAReporar[];
   if (linhas.length === 0) return { encontradas: 0, repostos: 0, filas: 0 };
 
@@ -189,4 +192,57 @@ export async function reporUmaVez(
     tentativas: REPETICAO.tentativas,
   });
   return { encontradas: linhas.length, repostos, filas: porFila.size };
+}
+
+/**
+ * Até onde se procura o que um consumidor deixou por ler enquanto esteve desligado (KAM-592).
+ *
+ * O arquivo guarda os eventos por mais tempo do que as 24 h da passagem normal. *Proposta*: 400 dias, mais do que
+ * o que se conta esperar entre instalar e ligar.
+ */
+export const JANELA_DE_QUEM_LIGA = 400 * 24 * 60 * 60;
+
+/**
+ * Há quantos segundos `consumer` leu, ou deu por morto, o último evento; `null` se não há rasto dele.
+ *
+ * O `events_consumed` guarda 90 dias e a fila de mortos 30 depois de resolvida: para lá disso, «não há linha» deixa
+ * de querer dizer «nunca leu». Por isso só se procura a partir do último rasto, e não os 400 dias sempre.
+ */
+const SQL_ULTIMO_RASTO = `
+  SELECT extract(epoch FROM now() - max(em))::float8 AS ha
+    FROM (SELECT max(processado_at) AS em FROM platform.events_consumed WHERE consumer = $1
+          UNION ALL
+          SELECT max(criado_at) FROM platform.events_dlq WHERE consumer = $1) r
+`;
+
+async function janelaDeQuemLiga(bd: ClienteSql, consumer: string): Promise<number> {
+  const { rows } = await bd.query(SQL_ULTIMO_RASTO, [consumer]);
+  const ha = rows[0]?.ha;
+  return typeof ha === 'number' ? Math.min(JANELA_DE_QUEM_LIGA, Math.ceil(ha) + JANELA_POR_OMISSAO) : JANELA_DE_QUEM_LIGA;
+}
+
+/** Quantos se repõem num arranque. */
+const LOTE_DE_QUEM_LIGA = 10_000;
+
+/**
+ * Repõe na fila de `consumer` o que lhe era dirigido e ele não leu desde que parou. Corre no arranque dele.
+ *
+ * A passagem normal só olha para 24 h: quem ligasse um consumidor ao fim de uma semana, com a fila perdida
+ * entretanto, perdia os pedidos mais velhos sem um aviso. O que já se consumiu, ou está na fila de mortos, não volta.
+ *
+ * shortcut: lê o arquivo inteiro, que não tem índice por tipo, e repõe até 10 000; e um consumidor parado mais de 90
+ * dias já não tem rasto, e relê o que o efeito dele tem de reconhecer. Revê-se quando servir a outro consumidor, ou
+ * quando um arranque destes passar de um minuto.
+ */
+export async function reporDeQuemLiga(
+  opcoes: Pick<OpcoesDoReconciliador, 'bd' | 'filas'> & { readonly consumer: string },
+): Promise<ResultadoDaReposicao> {
+  return reporUmaVez({ ...opcoes, janela: await janelaDeQuemLiga(opcoes.bd, opcoes.consumer), lote: LOTE_DE_QUEM_LIGA });
+}
+
+/** Quantos eventos esperam por `consumer`, até 10 000: o que o `reporDeQuemLiga` lhe punha na fila agora. */
+export async function porLer(bd: ClienteSql, consumer: string): Promise<number> {
+  const janela = await janelaDeQuemLiga(bd, consumer);
+  const { rows } = await bd.query(SQL_A_REPOR, [janela, CARENCIA_POR_OMISSAO, LOTE_DE_QUEM_LIGA, consumer]);
+  return rows.length;
 }

@@ -32,12 +32,13 @@ KUBECTL = textwrap.dedent('''
             if "--force-conflicts" not in args:
                 sys.exit(1)
             dados["aplicados"].append(objecto)
-        guardar()
-    elif "patch" in args:
-        dados["versao"] = json.loads(args[-1])["data"]["versao"]
+        if objecto["kind"] == "ConfigMap":
+            if os.environ.get("KAMBA_FALHA_NOS_NOMES"):
+                sys.exit(1)
+            dados.update(objecto["data"])
         guardar()
     elif "kamba-staging-valores-nomes" in args:
-        print(dados["versao"], end="")
+        print(json.dumps({"data": {k: dados[k] for k in ("versao", "versoes") if k in dados}}), end="")
     elif "kamba-ambiente" in args:
         print("staging", end="")
     elif "secret" in args:
@@ -98,11 +99,21 @@ class TestAtendimento(unittest.TestCase):
         self.assertEqual(dados, {atendimento.BOT: "tok-bot-xyz", atendimento.UTILIZADOR: "tok-uti-xyz",
                                  atendimento.SECRET_DO_BOT: "sec-do-chatwoot"})
         self.assertEqual(estado["versao"], "4")
+        # KAM-610: so as tres sobem; a que ja la estava fica com o numero de antes.
+        self.assertEqual(json.loads(estado["versoes"])["chaves"], {**dict.fromkeys(dados, 4), atendimento.PLATAFORMA: 3})
         self.assertEqual(len(estado["execs"]), 3)
         for valor in ("tok-bot-xyz", "tok-uti-xyz", "sec-do-chatwoot", "p" * 32, "s" * 32):
             self.assertNotIn(valor, r.stdout + r.stderr)
         self.assertRegex(r.stdout, re.compile(r"conta 7 criada"))
 
+
+    def test_sem_subir_o_numero_nao_se_escreve_o_valor(self):
+        """KAM-610: escrito o valor e por subir o numero, a repeticao nao via mudanca, e ninguem se reiniciava."""
+        os.environ["KAMBA_FALHA_NOS_NOMES"] = "1"
+        self.addCleanup(os.environ.pop, "KAMBA_FALHA_NOS_NOMES")
+        r = self.correr({atendimento.PLATAFORMA: "p" * 32, atendimento.SECRET_DO_BOT: "s" * 32})
+        self.assertEqual((r.returncode, self.lido()["aplicados"]), (1, []))
+        self.assertIn("orfa", r.stdout + r.stderr)
 
     def test_com_a_conta_criada_o_secret_do_chatwoot_substitui_o_do_secret(self):
         """KAM-333: o Chatwoot ignora o secret que se lhe manda; o que vale e o dele."""

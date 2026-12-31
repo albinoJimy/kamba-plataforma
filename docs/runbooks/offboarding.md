@@ -48,12 +48,29 @@ passos e instantes, e nada do dono.
 | `exportacao` | `offboarding-dados` | O armazenamento falhou, ou o tenant tem mais de 10 000 objectos (o tecto da listagem do KAM-011); ou a fase `pendentes` fechou **sem** os telefones (um pedido de antes do KAM-233: «a fase pendentes nao entregou os telefones») | Resolver os pendentes; ou, com o STO de volta, chamar `correr_fase` para `exportacao`. Um pedido de antes do KAM-233: voltar a fase `pendentes` a `em_curso`, como `kamba_batch`, e a volta seguinte do lote entrega os telefones e fecha-a |
 | `revogacao` | `onboarding-lote` | **O LiteLLM sem a base dele** (o `/key/list` dá 500 «DB not connected» se o proxy arrancou sem a `kamba_litellm` ou sem a `KAMBA_SECRET_DB_LITELLM_PASSWORD`, e a fase pára em `chave_llm`; a base existe desde o KAM-247); o proxy ou o Chatwoot fora do ar, ou sem a base no ambiente (`KAMBA_LLM_PROXY_URL`, `KAMBA_CHATWOOT_URL`); a porta das sessões do painel sem adaptador; uma porta da saga sem adaptador **para um recurso que a saga criou**; ou o tenant ficou `restrito` | O `resultado.passos` diz quais já correram, e os feitos não se repetem: corrigida a causa, a volta seguinte retoma no passo que parou. **Não há passo à mão** desde o KAM-233: a chave sai pelo alias e a conta do Chatwoot suspende-se na própria fase. Um tenant `restrito` não tem aresta para `encerrado` (decisão do fundador) |
 | `purga` | `offboarding-dados` | `falhada`: uma unidade levantou, e o `purge_log` tem a linha `falhou` — a `platform.contacts` quando o cofre falhou (a senha do `kamba_identity`, desde o KAM-218) | Corrigir a causa e chamar `correr_fase` para `purga`. **Não se repete sozinha**: cada corrida escreve no `purge_log`, que é *append-only* |
-| `purga` (o resto, KAM-332) | `onboarding-lote` | `em_curso` sem concluir: a última linha de `chatwoot.conta` ou de `valkey.trabalhos` no `purge_log` não é `ok`, e a purga dos dados espera por ela | Ler o `erro` da linha `falhou`. O Chatwoot: o `chatwoot_platform_token` e o `KAMBA_CHATWOOT_URL`; e, desde o KAM-448, o `doppler_atendimento_escrita`, com que se apagam os segredos dela na mesma unidade ([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md)). A fila: a `KAMBA_QUEUE_URL`, ou um trabalho `active` do tenant que só sai quando acabar. A unidade volta a correr sozinha na volta seguinte, e uma linha `falhou` igual à anterior não se repete |
-| `certificado` | `offboarding-dados` | **A entrega não tem adaptador** (`PortaSemAdaptador`): não há agregador de SMS nem fornecedor de e-mail escolhidos (fundador, KAM-116 e KAM-115) | A entrega é manual, e o `../offboarding.md` §7 diz como. O documento é o mesmo em cada tentativa; o canal do titular só sai depois de entregue |
+| `purga` (o resto, KAM-332) | `onboarding-lote` | `em_curso` sem concluir: a última linha de `chatwoot.conta` ou de `valkey.trabalhos` no `purge_log` não é `ok`, e a purga dos dados espera por ela | Ler o `erro` da linha `falhou`. O Chatwoot: o `chatwoot_platform_token` e o `KAMBA_CHATWOOT_URL`; se os dois estão certos, a conta pode ainda não ter desaparecido, porque quem a apaga é o Sidekiq do Chatwoot (ver se está de pé e se a fila `low` anda); e, desde o KAM-448, o `doppler_atendimento_escrita`, com que se apagam os segredos dela na mesma unidade ([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md)). A fila: a `KAMBA_QUEUE_URL`, ou um trabalho `active` do tenant que só sai quando acabar. A unidade volta a correr sozinha na volta seguinte, e uma linha `falhou` igual à anterior não se repete |
+| `certificado` | `offboarding-dados` assina; o dono recebe-o do `onboarding-lote` | `em_curso` com o `documento` no `resultado` e sem `entrega`: **o dono ainda não o recebeu** (não tem email confirmado e não abriu a página, a `KAMBA_SAIDA_DA_LOJA` está desligada, ou o email falha) | Ver no registo do `onboarding-web` os alertas `email_*`. Se o email não for a causa, entregar à mão pelo §2.1. Sem `documento`: o processo dos dados não o assinou, e o registo dele diz porquê |
 
 Uma purga `suspensa_disputa` **não** dispara este alerta, e o certificado atrás dela também não:
 espera a disputa, e é o que deve fazer. Uma fase que espera outra por concluir também não: conta a
 que está à frente.
+
+### 2.1 Entregar o certificado à mão
+
+1. Tirar o documento, como `kamba_batch`: `SELECT resultado->'documento' FROM platform.offboarding_run WHERE tenant_id = :'tenant' AND fase = 'certificado'`.
+2. Mandá-lo ao dono pelo contacto registado, e guardar a prova de que chegou.
+3. Se a loja mudou de dono (`SELECT 1 FROM platform.owner_phone_changes WHERE tenant_id = :'tenant' AND estado = 'feita'`), fechar
+   primeiro o painel, com o `SQL_FECHAR_O_PAINEL` de `packages/core-ts/src/offboarding/saida.ts`: sem isso, o dono anterior volta a entrar.
+4. Só depois, marcar a entrega. A volta seguinte do `offboarding-dados` apaga o contacto do dono e conclui a fase:
+
+```sql
+UPDATE platform.offboarding_run
+   SET resultado = resultado || jsonb_build_object('entrega', jsonb_build_object('canal', 'painel', 'at', now()))
+ WHERE tenant_id = :'tenant' AND fase = 'certificado' AND estado = 'em_curso'
+   AND resultado ? 'documento' AND NOT resultado ? 'entrega';
+```
+
+**Não corrido** contra uma loja verdadeira. Marcar sem entregar apaga o único contacto que temos do dono.
 
 ## 3. Correr uma fase do lado dos dados à mão
 
@@ -78,7 +95,7 @@ O que o critério 7 do KAM-210 pede, e como cada parte se mede:
 | # | Passo | Como | O que tem de dar |
 |---|---|---|---|
 | 1 | Semear o tenant sintético, activo, com uma encomenda entregue, um contacto, um objecto no STO, uma chave no LiteLLM e uma conta no Chatwoot | a loja fictícia de *staging* ([`../../db/loja_staging.py`](../../db/loja_staging.py) `semear`) e a saga | o tenant `ativo`, com uma linha por superfície |
-| 2 | O pedido do titular, com as duas provas | o painel (`POST /painel/encerramento/provas` e `POST /painel/encerramento`, KAM-332), com o SMS falso de *staging* (`FakeSmsProvider`) e um adaptador de e-mail (sem ele, o primeiro passo dá 503, e o simulacro espera pelo fornecedor do KAM-115); o *token* da ligação é o que o `emitirLigacao` devolve, guardado só durante o passo (a `offboarding_prova` tem o resumo, de que o *token* não se recupera), e nunca vai a registo nem à evidência | as sete fases na `offboarding_run`, a `verificacao` com `confirmacoes` e nada do dono |
+| 2 | O pedido do titular, com as duas provas | o painel (`POST /painel/encerramento/provas` e `POST /painel/encerramento`, KAM-332), com o SMS falso de *staging* (`FakeSmsProvider`) e a `KAMBA_CODIGO_POR_EMAIL` e a `KAMBA_SAIDA_DA_LOJA` ligadas, com um email confirmado (sem isso, o primeiro passo recusa); o *token* da ligação é o que o `emitirLigacao` devolve, guardado só durante o passo (a `offboarding_prova` tem o resumo, de que o *token* não se recupera), e nunca vai a registo nem à evidência | as sete fases na `offboarding_run`, a `verificacao` com `confirmacoes` e nada do dono |
 | 3 | O calendário comprimido | como administrador da base, o `prazo_at` de cada fase passado para `now()`, **só** nas linhas do tenant sintético | cada volta dos dois processos leva a fase seguinte |
 | 4 | Duas voltas seguidas de cada processo | esperar o intervalo do `onboarding-lote` e do `offboarding-dados`, duas vezes | a segunda volta não escreve nada: um `tenant.closed`, uma linha por unidade no `purge_log`, um certificado |
 | 5 | Um *crash* em cada fase | apagar o *pod* do processo que corre a fase (`kubectl -n kamba-staging delete pod -l app.kubernetes.io/name=<processo>`) com a fase `em_curso`, e esperar o novo | a fase retoma no passo seguinte, sem efeito repetido (KAM-098, critério 9) |
@@ -146,3 +163,5 @@ configuração antes de aceitar trabalho, e um Doppler que não responde, ou um 
 | 0.7 | Dezembro 2026 | KAM-417: o Medusa sai da revogação, das pré-condições e do varrimento do simulacro. | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | Dezembro 2026 | KAM-448: a unidade `chatwoot.conta` apaga também os segredos do atendimento da loja | Equipa KAMBÁ |
 | 0.9 | Dezembro 2026 | KAM-548: o PIN da confirmação em dois passos apaga-se do cofre depois de a loja encerrar | Equipa KAMBÁ (redigido por agente) |
+| 0.10 | Dezembro 2026 | KAM-098: o certificado espera pelo dono, e a entrega à mão (§2.1) passa a ser só a marca na fase. | Equipa KAMBÁ (redigido por agente) |
+| 0.11 | Dezembro 2026 | KAM-098: a unidade `chatwoot.conta` falha enquanto a conta não desaparecer do Chatwoot | Equipa KAMBÁ (redigido por agente) |

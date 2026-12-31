@@ -5,6 +5,7 @@
  * uma volta   1. cada caso aprovado por acabar: a loja, a chave de LLM, o atendimento e os direitos do plano
  *             2. cada passo que falhou três vezes: um caso `saga` na fila de revisão
  *             3. cada caso fechado sem loja (cancelado, abandonado ou rejeitado) que deixou recursos: apaga-os
+ *             4. cada loja por abrir sem conta para receber: ganha-a (KAM-595)
  * ```
  *
  * ## Lê a base, e não espera pelo evento
@@ -107,6 +108,32 @@ export const SQL_DESTRANCAR_PROVISIONAMENTO = "SELECT pg_advisory_unlock(hashtex
 
 /** A loja desfeita deixa de apontar para a chave e para a conta que já não existem. */
 export const SQL_LIMPAR_REFERENCIAS = "UPDATE platform.tenants SET litellm_key_id = NULL, chatwoot_account_id = NULL WHERE id = $1";
+
+/**
+ * A conta `manual` de cada loja que a saga criou e que ainda não abriu (KAM-595). É por ela que passam a
+ * transferência e o dinheiro, e sem ela a loja não recebe. Nasce **vazia**: o IBAN só o escreve o dono (KAM-402).
+ *
+ * Não é um passo da saga, para que a ganhem também as lojas criadas antes disto. Só antes da primeira activação:
+ * depois, a base conta uma conta nova como mudança de conta (`ts_mudanca_de_conta`). Duas voltas ao mesmo tempo
+ * dão uma só, pelo `payment_accounts_um_ativo`. Uma loja que outro processo está a activar salta-se: a volta
+ * seguinte vê como ela ficou, e a conta não nasce a meio da activação. A manual não tem webhook: o `webhook_token` ninguém o conhece.
+ */
+export const SQL_CRIAR_CONTAS_PARA_RECEBER = `
+  INSERT INTO platform.payment_accounts (beneficiary_kind, tenant_id, provider, webhook_token, liquidacao_destino, estado)
+  SELECT 'pme', t.id, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', 'ativo'
+    FROM platform.tenants t
+    JOIN platform.onboarding_case c ON c.tenant_id = t.id AND c.fase NOT IN ${FECHADOS}
+    JOIN platform.provisioning_step p
+      ON p.onboarding_id = c.id AND p.tenant_id = t.id AND p.step = 'tenant_e_caso' AND p.status = 'concluido'
+   WHERE t.estado = 'onboarding' AND t.deleted_at IS NULL AND t.primeira_activacao_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM platform.payment_accounts a
+           WHERE a.tenant_id = t.id AND a.provider = 'manual' AND a.estado <> 'revogado')
+     FOR NO KEY UPDATE OF t SKIP LOCKED
+  ON CONFLICT DO NOTHING`;
+
+/** A loja desfeita deixa de ter por onde receber. A linha fica, como a da loja. */
+export const SQL_REVOGAR_CONTA_PARA_RECEBER =
+  "UPDATE platform.payment_accounts SET estado = 'revogado' WHERE tenant_id = $1 AND provider = 'manual' AND estado <> 'revogado'";
 
 /**
  * As lojas que não nasceram, por motivo. `$2` o atraso em segundos. Serve o alerta com a *flag* desligada e
@@ -247,10 +274,14 @@ export class CicloDoProvisionamento {
         if (r.estado === "concluida") criadas += 1;
       });
       await this.#porCada(SQL_CASOS_POR_DESFAZER, [], parte, async (bd, caso) => {
-        await this.#desfazer(bd, portas, caso);
+        const { contaPorProcurar } = await this.#desfazer(bd, portas, caso);
         desfeitas += 1;
+        // A loja desfez-se, e pode ter ficado uma conta vazia que ninguém vê: diz-se uma vez, a quem lê o registo.
+        if (contaPorProcurar) falhas.push({ tenantId: caso.tenantId, codigo: "conta_por_procurar" });
       });
     }
+    // Sem depender das portas: a loja já existe, e a conta não pede nada ao mundo de fora.
+    await parte(null, async () => void (await this.#o.lote.query(SQL_CRIAR_CONTAS_PARA_RECEBER)));
     // Sem depender das portas: um passo já escalado precisa de uma pessoa mesmo com o ciclo desligado.
     await parte(null, async () => {
       const { rows } = await this.#o.lote.query<LinhaDoCaso & { step: string; error_code: string }>(
@@ -377,7 +408,8 @@ export class CicloDoProvisionamento {
    * seguinte repete a partir dali. Não é o `Saga.compensar`, que só desfaz os passos concluídos e engole a
    * falha. O caso e a linha da loja ficam: são histórico.
    */
-  async #desfazer(bd: ClienteSql, portas: PortasDoProvisionamento, caso: Caso): Promise<void> {
+  async #desfazer(bd: ClienteSql, portas: PortasDoProvisionamento, caso: Caso): Promise<{ contaPorProcurar: boolean }> {
+    let contaPorProcurar = false;
     const armazem = new ArmazemSql(bd);
     const { tenantId } = caso;
     const porDesfazer = (await armazem.passosDoCaso(caso.onboardingId)).filter(
@@ -386,16 +418,24 @@ export class CicloDoProvisionamento {
     for (const { step } of ordemInversa(porDesfazer)) {
       if (step === "entitlements") await new EntitlementsSql(bd).desactivar(tenantId);
       if (step === "conta_atendimento") {
-        await desfazerAtendimento({ bd, cofre: portas.cofreDoAtendimento, arquivo: portas.arquivo, tenantId }).catch((erro: unknown) => {
+        ({ contaPorProcurar } = await desfazerAtendimento({
+          bd, cofre: portas.cofreDoAtendimento, arquivo: portas.arquivo, tenantId,
+        }).catch((erro: unknown) => {
           throw comMotivo(erro);
-        });
+        }));
       }
       if (step === "chave_llm") {
         await portas.chaveDeLlm.revogarDoTenant(tenantId);
         await portas.cofreDeChaves.apagar(refDaChaveDoTenant(tenantId));
       }
-      if (step === "tenant_e_caso") await comTenant(bd, tenantId, () => bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]));
+      if (step === "tenant_e_caso") {
+        await comTenant(bd, tenantId, async () => {
+          await bd.query(SQL_LIMPAR_REFERENCIAS, [tenantId]);
+          await bd.query(SQL_REVOGAR_CONTA_PARA_RECEBER, [tenantId]);
+        });
+      }
       await armazem.marcarCompensado(caso.onboardingId, step);
     }
+    return { contaPorProcurar };
   }
 }

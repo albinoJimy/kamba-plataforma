@@ -195,9 +195,11 @@ export {
   SQL_SITUACAO,
   TECTO_POR_DIA,
   VARIAVEL_DO_SMS,
+  carteiroDaMensalidade,
   voltaDoSmsAoDono,
   type Conjunto,
   type OpcoesDaVolta,
   type RelatorioDoSms,
   type Situacao,
 } from "./sms.ts";
+export { mensagemDaLigacao, mensagemDoCertificado, OrigemDaSaidaEmFaltaError, PAGINA_DA_SAIDA } from "./saida.ts";

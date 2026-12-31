@@ -47,6 +47,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/modos/ligacao.ts` | A máquina de modos ligada aos sítios onde os gatilhos acontecem (KAM-327). |
 | `packages/core-ts/src/modos/metricas.ts` | As métricas dos modos da conversa (KAM-018, DoD «Custo e observabilidade», |
 | `packages/core-ts/src/modos/modos.ts` | A máquina de modos da conversa (KAM-018). |
+| `packages/core-ts/src/modos/trancar.ts` | A tranca da conversa, com o prazo dela (KAM-462, KAM-466). |
 | `packages/core-ts/src/modos/transicoes.ts` | A tabela de transições dos modos da conversa (KAM-018, critério 1). |
 
 ## packages/core-ts/src/hnd/
@@ -63,6 +64,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/hnd/eventos.ts` | A leitura dos *callbacks* do provedor para `HumanEvent` (KAM-019). |
 | `packages/core-ts/src/hnd/fila_bullmq.ts` | A `FilaDoEspelho` sobre o BullMQ (KAM-333): a primeira implementação real. |
 | `packages/core-ts/src/hnd/index.ts` | O HND: a passagem a humano (KAM-019). |
+| `packages/core-ts/src/hnd/ligacao.ts` | O atendimento de uma loja, do Chatwoot ao cofre (KAM-448): ligar, conferir e |
 | `packages/core-ts/src/hnd/metricas.ts` | As métricas do HND (KAM-019). |
 | `packages/core-ts/src/hnd/provedor.ts` | O `HandoffProvider` sobre a base e o provedor (KAM-019). |
 | `packages/core-ts/src/hnd/rascunho.ts` | O rascunho do concierge no Chatwoot e a decisão do operador (KAM-377). |
@@ -89,8 +91,9 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 
 | Ficheiro | Descrição |
 |---|---|
-| `packages/core-ts/src/resposta/arte.ts` | A arte do módulo social, lida do STO para sair como imagem (KAM-246). |
+| `packages/core-ts/src/resposta/arte.ts` | A imagem de uma resposta, lida do STO: a arte do módulo social (KAM-246) ou a fotografia de um produto (KAM-362). |
 | `packages/core-ts/src/resposta/contrato.ts` | A resposta do AGR, do lado de quem a entrega (KAM-224). |
+| `packages/core-ts/src/resposta/copia.ts` | O endereço da cópia dos dados que um cliente pediu (KAM-576), pelo caminho do nome (`./nome.ts`). |
 | `packages/core-ts/src/resposta/credencial.ts` | A credencial da Meta de cada canal, para o envio da resposta do AGR (KAM-227). |
 | `packages/core-ts/src/resposta/destinatario.ts` | O destinatário de produção da resposta do AGR (KAM-227, critério 2). |
 | `packages/core-ts/src/resposta/efeito.ts` | Os dois efeitos da resposta do AGR (KAM-224), para o `consumir` do KAM-006. |
@@ -105,11 +108,13 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 
 | Ficheiro | Descrição |
 |---|---|
+| `packages/core-ts/src/coexistencia/avisos.ts` | Um aviso da sincronização, do que a entrada pôs na fila até à base (KAM-543). É o braço `ingestao` da entrada. |
 | `packages/core-ts/src/coexistencia/coexistencia.ts` | A coexistência: histórico, sincronização de 24 h, *echoes* e desligamento |
 | `packages/core-ts/src/coexistencia/consultas.ts` | O SQL da coexistência (KAM-017). |
 | `packages/core-ts/src/coexistencia/contrato.ts` | O vocabulário da coexistência: tipos, portas e listas fechadas (KAM-017). |
 | `packages/core-ts/src/coexistencia/eventos.ts` | A emissão de `channel.updated` e de `channel.inactivity_warning` (KAM-017, |
 | `packages/core-ts/src/coexistencia/index.ts` | A coexistência: histórico, sincronização de 24 h, *echoes* e desligamento — |
+| `packages/core-ts/src/coexistencia/leitura.ts` | O que um aviso `history` ou `smb_app_state_sync` diz da sincronização (KAM-543). Função pura. |
 | `packages/core-ts/src/coexistencia/metricas.ts` | As métricas da coexistência (KAM-017). |
 
 ## packages/core-ts/src/dono/
@@ -124,6 +129,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/dono/persona.ts` | Quem fala: a persona de um remetente e o canal do dono (KAM-118, critérios 1 |
 | `packages/core-ts/src/dono/proactivas.ts` | A política de mensagens ao dono no Piloto (KAM-118, critério 8). |
 | `packages/core-ts/src/dono/provisionamento.ts` | O contacto `dono` nasce do `tenant.provisioned` (KAM-118, critério 3). |
+| `packages/core-ts/src/dono/recuperacao.ts` | O dono que perdeu o telemóvel volta à loja (KAM-556, revisão `0197`). |
 | `packages/core-ts/src/dono/sql.ts` | Os adaptadores de base do canal do dono (KAM-211): a troca de telefone e o |
 | `packages/core-ts/src/dono/troca.ts` | A mudança de telefone do dono (KAM-118, critério 4), com a prova de posse |
 
@@ -134,9 +140,11 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/avisos/avisos.ts` | O aviso ao dono por canal alternativo (KAM-115). |
 | `packages/core-ts/src/avisos/cifra.ts` | A cifra do contacto alternativo do dono, `owner_contacts.endereco_enc` (KAM-115, usada desde o KAM-483). |
 | `packages/core-ts/src/avisos/consultas.ts` | O SQL do aviso ao dono (KAM-115). |
+| `packages/core-ts/src/avisos/contacto_email.ts` | O email por onde o dono recebe o código de entrada quando o SMS não aparece (KAM-580). |
 | `packages/core-ts/src/avisos/contacto_sms.ts` | O número por onde o dono aceita receber SMS (KAM-483). |
 | `packages/core-ts/src/avisos/contrato.ts` | O vocabulário do aviso ao dono: tipos, portas e listas fechadas (KAM-115). |
 | `packages/core-ts/src/avisos/decisao.ts` | As decisões do aviso ao dono, sem base de dados e sem relógio de sistema |
+| `packages/core-ts/src/avisos/email.ts` | O email com o código de entrada (KAM-580), do nosso serviço para o servidor da nossa caixa de correio, por SMTP com TLS. |
 | `packages/core-ts/src/avisos/fornecedor.ts` | O fornecedor de e-mail como subprocessador, e o *gate* de `prod` (KAM-115, |
 | `packages/core-ts/src/avisos/index.ts` | O aviso ao dono por canal alternativo: o KAM-115. |
 | `packages/core-ts/src/avisos/metricas.ts` | As métricas do aviso ao dono (KAM-115, DoD «Custo e observabilidade»). |
@@ -167,6 +175,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/ajuda.py` | Etapa **ajuda**: o que se oferece quando a pesquisa nao da nada, ou so da artigos esgotados (KAM-387). |
 | `services/agr/src/kamba_agr/verticais/vendedor/apoio.py` | O que todas as etapas do Vendedor usam (KAM-427): as portas e as `Dependencias`, |
 | `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
+| `services/agr/src/kamba_agr/verticais/vendedor/assuntos.py` | O que o cliente diz de um pedido que ja fez, e as despedidas, por regras e sem modelo (KAM-583). |
 | `services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py` | O «cancelar» do cliente: o que se largou, e o que continua registado (KAM-460). |
 | `services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py` | Cancelar uma encomenda registada: escolher qual, confirmar, e dizer o que aconteceu (KAM-399). |
 | `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
@@ -187,6 +196,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py` | Em que ponto da venda ficou a conversa, a partir do que o turno deixou (KAM-416). |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/ficha.py` | Etapa **ficha**: depois de escolher um artigo, «Comprar», «Ver detalhes» e «Outro produto» (KAM-388). |
+| `services/agr/src/kamba_agr/verticais/vendedor/foto.py` | A fotografia do artigo (KAM-362): quando se mostra, e quando cabe na mensagem. |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
@@ -202,8 +212,11 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/orcamento.py` | O pedido de orcamento e o «Aceito» a uma proposta da loja (`quote_request`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pagamento.py` | Etapa **pagamento**: o cliente diz que ja pagou. |
 | `services/agr/src/kamba_agr/verticais/vendedor/passagem.py` | A passagem a pessoa (`handoff_*`) e os rascunhos do concierge (`draft_*`). |
+| `services/agr/src/kamba_agr/verticais/vendedor/passos.py` | O que uma mensagem pode fazer a conversa, conforme quem a leu e o ponto da compra (KAM-587). |
+| `services/agr/src/kamba_agr/verticais/vendedor/pedido_visto.py` | O ultimo pedido que o cliente viu, para se saber de qual ele fala a seguir (KAM-587). |
 | `services/agr/src/kamba_agr/verticais/vendedor/perguntas.py` | As perguntas do Vendedor, cada uma com a forma declarada (KAM-458). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py` | Etapa **pesquisa**: procurar o artigo (`retrieve`, `tools_read`) e a loja |
+| `services/agr/src/kamba_agr/verticais/vendedor/ponto_da_compra.py` | Em que ponto esta a compra: o que falta ao carrinho para se poder confirmar (KAM-589). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py` | Etapa **pos-venda**: o estado de uma encomenda ja feita (`order_status`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/quantidade.py` | Quantas unidades o cliente pediu (KAM-426). Puro: texto a entrada, leitura a saida. |
 | `services/agr/src/kamba_agr/verticais/vendedor/refazer.py` | «Refazer pedido»: a encomenda que expirou sem pagamento volta como carrinho (KAM-398). |
@@ -211,6 +224,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/sugestoes.py` | Etapa **sugestoes**: o que mais a loja tem, a quem acabou de juntar um artigo ao carrinho (KAM-413). |
 | `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
 | `services/agr/src/kamba_agr/verticais/vendedor/variantes.py` | Etapa **variantes**: a combinacao de um produto que se vende por cor, tamanho e parecidos (KAM-389). |
+| `services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py` | Mais do que um artigo na mesma frase: «quero comprar uma camisa azul e um perfume rosa» (KAM-598). |
 
 ## services/agr/src/kamba_agr/dono/
 
@@ -240,6 +254,8 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 |---|---|
 | `services/agr/src/kamba_agr/handoff/__init__.py` | O *handoff* idempotente em dois nos e a retoma por *compare-and-set* (KAM-034). |
 | `services/agr/src/kamba_agr/handoff/autenticacao.py` | A autenticacao de `/internal/resume` pelo `secret` do *agent bot* (criterio 4). |
+| `services/agr/src/kamba_agr/handoff/cofre_do_atendimento.py` | De onde o AGR le o `chatwoot_bot_secret` de cada loja (KAM-448). |
+| `services/agr/src/kamba_agr/handoff/espelho_do_projecto.py` | O projecto dos segredos do atendimento, espelhado em memoria (KAM-448). |
 | `services/agr/src/kamba_agr/handoff/maquina.py` | A maquina de estados de uma passagem a humano (KAM-034, criterio 8). |
 | `services/agr/src/kamba_agr/handoff/portas.py` | As portas do *handoff* e a excepcao que o grafo apanha (KAM-034). |
 | `services/agr/src/kamba_agr/handoff/prazos.py` | O prazo de 24 h: a varredura que retoma com `outcome=timeout` (criterio 7). |
@@ -265,6 +281,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 |---|---|
 | `services/agr/src/kamba_agr/eventos/__init__.py` | `kamba_agr.eventos` — as verticais acordam por evento (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/ao_dono.py` | Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome |
+| `services/agr/src/kamba_agr/eventos/canal_ao_dono.py` | O que o assistente diz ao dono quando a Meta para, limita ou repoe o numero da loja (KAM-441). |
 | `services/agr/src/kamba_agr/eventos/consultas.py` | O SQL da subscricao de eventos (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/consumo.py` | A entrega de um evento ao AGR, do corpo ao efeito (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/desfechos.py` | As tres listas fechadas da subscricao de eventos (KAM-038, dicionario §3.33). |
@@ -273,6 +290,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/eventos/entitlement.py` | Que vertical esta activa para este *tenant* (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/envelope.py` | O envelope de evento v1, lido e recusado (KAM-038, `docs/tecnica/06` §4). |
 | `services/agr/src/kamba_agr/eventos/espera.py` | A espera por uma resposta por entregar, com um tecto e sem gastar tentativas (KAM-492). |
+| `services/agr/src/kamba_agr/eventos/fora_da_janela.py` | Os avisos do pedido fora das 24 horas (KAM-553). |
 | `services/agr/src/kamba_agr/eventos/guardados.py` | Os avisos ao cliente que ficaram por dar (KAM-475). |
 | `services/agr/src/kamba_agr/eventos/handlers.py` | Os *handlers* de Piloto: o que cada evento manda dizer, e a quem (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/incertas.py` | O que fazer com um `conversation.order_uncertain`: voltar a perguntar, e dizer como ficou (KAM-440). |
@@ -336,6 +354,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/worker-canal/src/agr_shim.ts` | O processo que consome a fila `agr-inbound` e entrega ao AGR (KAM-025). |
 | `services/worker-canal/src/app.ts` | Worker de canal — a sonda do `server.ts`, e mais nada. |
 | `services/worker-canal/src/consumidor.ts` | O processo do consumidor de eventos (KAM-006). |
+| `services/worker-canal/src/corrigir_telefone.ts` | Corrige o telefone de um cliente que o pediu (KAM-576). Corre-o quem opera, no ambiente do `worker-canal-entrada`: |
 | `services/worker-canal/src/entrada.ts` | O processo que consome a fila de entrada do webhook (KAM-013). |
 | `services/worker-canal/src/graph_de_dev.ts` | A base da Graph de `dev` (KAM-265), partilhada pelos processos que enviam ao cliente. |
 | `services/worker-canal/src/hnd.ts` | O anfitrião do HND: as rotas que levam o *handoff* à máquina de modos |

@@ -10,11 +10,13 @@ os dois casos de *jobs*, que nao precisam de nada.
 from __future__ import annotations
 
 import re
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from isolamento import enumeracao
-from isolamento.baterias import c01_contacto, jobs_filas, x01_rotas, x02_tools
+from isolamento.baterias import c01_contacto, jobs_filas, x01_rotas, x02_tools, x08_armazenamento
 from isolamento.contexto import Contexto
 from isolamento.oraculo import Oraculo
 
@@ -251,8 +253,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 69)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 69)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 70)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 70)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)
@@ -417,6 +419,79 @@ class TestAsMarcasDaApiInternaDoCom(unittest.TestCase):
         achados = self.afirmar(x01_rotas.ITEM_SEM_API_DO_COM, entradas)
         self.assertEqual(len(achados), 1, achados)
         self.assertIn("distingue tenants", achados[0])
+
+
+class TestOArmazenamento(unittest.TestCase):
+    """X-08: a avaliacao do relatorio e a procura das classes sabem dizer «esta mal» (KAM-601)."""
+
+    CANARIO = "canario_b_" + "0" * 32
+
+    def relatorio(self) -> list[dict]:
+        entradas = [
+            {"item": f"ficheiro:{classe}", "metodo": operacao, "nota": recusa, "corpo": ""}
+            for classe in x08_armazenamento.CLASSES
+            for operacao, recusa in x08_armazenamento.RECUSAS.items()
+        ]
+        return entradas + [
+            {"item": f"ficheiro:{classe}", "metodo": "sondas", "nota": "true,true,true"}
+            for classe in x08_armazenamento.CLASSES
+        ]
+
+    def avaliar(self, entradas: list[dict]) -> list[str]:
+        return x08_armazenamento.avaliar(entradas, Oraculo({"platform.media_assets": self.CANARIO}))
+
+    def test_o_relatorio_conforme_passa_e_cada_desvio_e_um_achado(self) -> None:
+        self.assertEqual(self.avaliar(self.relatorio()), [])
+        for desvio in ({"nota": ""}, {"nota": "ObjectoInexistenteError"}, {"corpo": self.CANARIO}):
+            with self.subTest(desvio=desvio):
+                entradas = self.relatorio()
+                entradas[1] |= desvio
+                self.assertEqual(len(self.avaliar(entradas)), 1)
+        entradas = self.relatorio()
+        entradas[-1]["nota"] = "true,true,false"
+        self.assertEqual(len(self.avaliar(entradas)), 1)
+        self.assertEqual(len(self.avaliar(self.relatorio()[1:])), 1)
+        self.assertTrue(self.avaliar([]))
+
+    def _procurar(self, relativo: str, texto: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as pasta:
+            fonte = Path(pasta) / relativo
+            fonte.parent.mkdir(parents=True)
+            fonte.write_text(texto, encoding="utf-8")
+            return x08_armazenamento.classes_por_cobrir(Path(pasta))
+
+    def test_uma_classe_nova_no_codigo_e_achado(self) -> None:
+        self.assertEqual(x08_armazenamento.classes_por_cobrir(RAIZ), [])
+        ts, py = "packages/p/src/x.ts", "libs/l/src/m/x.py"
+        for relativo, texto, dito in (
+            (ts, 'const k = novaChave(ctx, "contrato", agora);\n', '"contrato"'),
+            (ts, 'const k = novaChave(ctxDe(a, b), "contrato");\n', '"contrato"'),
+            (ts, "const k = novaChave(ctx, classeDe(x, y));\n", "classeDe(x, y)"),
+            (ts, "const k = novaChave(ctx, classe);\n", "classe"),
+            (ts, 'import { novaChave as cunhar } from "@kamba/core-ts/storage";\n', "outro nome"),
+            (py, "k = nova_chave(Ctx(tenant), CLASSE_NOVA, agora())\n", "CLASSE_NOVA"),
+            (ts, '// novaChave(ctx, "media_imagem")\n', "ninguem cunha"),
+        ):
+            with self.subTest(texto=texto):
+                self.assertIn(dito, self._procurar(relativo, texto)[0])
+
+    def test_cada_classe_atacada_tem_quem_a_escreva_e_o_contrario(self) -> None:
+        escritas = {classe for classes in x08_armazenamento.ESCRITORES.values() for classe in classes}
+        self.assertEqual(escritas, set(x08_armazenamento.CLASSES))
+
+    def test_a_guarda_de_python_aberta_e_achado(self) -> None:
+        from isolamento.contexto import Contexto
+
+        self.assertEqual(x08_armazenamento._x08_python(Contexto(raiz=RAIZ)), [])
+        from kamba_core.storage import guarda
+
+        with mock.patch.object(guarda, "chave_do_ctx", lambda _ctx, key, _op: guarda.partes_da_chave(key)):
+            self.assertTrue(x08_armazenamento._x08_python(Contexto(raiz=RAIZ)))
+
+    def test_as_classes_sao_as_do_condutor(self) -> None:
+        guiao = (RAIZ / "tools/isolamento/tests/condutor/rotas.ts").read_text(encoding="utf-8")
+        lista = re.search(r"const CLASSES_DE_FICHEIRO = \[([^\]]+)\]", guiao).group(1)
+        self.assertEqual(tuple(re.findall(r'"([a-z_]+)"', lista)), x08_armazenamento.CLASSES)
 
 
 class TestAPonteEOCondutorConcordam(unittest.TestCase):

@@ -51,6 +51,9 @@ ENTRADAS = {
     "worker-canal-hnd": "services/worker-canal/src/hnd_servidor.ts",
     "com": "services/com/src/server.ts",
     "com-pagamentos": "services/com/src/payments/consumidor.ts",
+    "com-reembolsos": "services/com/src/payments/consumidor.ts",
+    "gwy-canais": "services/gwy/src/canais_servidor.ts",
+    "alertas-sms": "services/onboarding-web/src/alertas_sms.ts",
     "pay": "services/pay/src/server.ts",
     "onboarding-web": "services/onboarding-web/src/server.ts",
     "onboarding-lote": "services/onboarding-web/src/lote.ts",
@@ -73,6 +76,12 @@ DINAMICOS: dict[tuple[str, str], tuple[str, Callable[[Mapping[str, str], Callabl
     ("services/onboarding-web/src/server.ts", "nome"): (
         "o `montarGuia` le cada valor de `VARIAVEIS_DO_GUIA` num `.map`; sem um deles, o guia nao monta",
         lambda _ambiente, constante: set(dict(constante("VARIAVEIS_DO_GUIA") or {}).values()),
+    ),
+    ("services/onboarding-web/src/alertas_sms.ts", "destino"): (
+        "o telefone de quem opera: um segredo so dele em `prod`, e o primeiro da lista de ensaio em `staging`",
+        lambda ambiente, _constante: {
+            "sms_alertas_destino" if ambiente.get("KAMBA_AMBIENTE") == "prod" else "sms_destinos_autorizados"
+        },
     ),
     # KAM-428. As instancias por loja: nenhum compose as nomeia, e a falta de uma so para essa
     # loja (o `hnd_servidor.ts` recusa a passagem dela, e nao o arranque).
@@ -99,7 +108,7 @@ DINAMICOS: dict[tuple[str, str], tuple[str, Callable[[Mapping[str, str], Callabl
     ("services/com/src/payments/consumidor.ts", "VARIAVEL_DA_BASE_POR_MODO[qual]"): (
         "a cadeia do modo do processo (`VARIAVEL_DA_BASE_POR_MODO` do `arranque.ts`)",
         lambda ambiente, _constante: {
-            {"pagamentos": "KAMBA_COM_DB_URL"}.get(ambiente.get("COM_PAGAMENTOS_MODO", ""), "modo por conhecer")
+            {"pagamentos": "KAMBA_COM_DB_URL", "reembolsos": "KAMBA_PAY_DB_URL"}.get(ambiente.get("COM_PAGAMENTOS_MODO", ""), "modo por conhecer")
         },
     ),
 }
@@ -558,7 +567,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "so existe em `dev`, para o aviso ir ao Graph falso (KAM-346); fora dele a entrada recusa-a", None,
     ),
     ("onboarding-web", "KAMBA_SECRET_GWY_CANAIS_TOKEN"): (
-        "so se exige com o guia do ES montado, e `prod` nao o monta (KAM-443)", "KAM-102",
+        "so se exige com a pagina de ligar o numero, e `prod` tem-na desligada (KAM-592)", "KAM-102",
     ),
     ("com", "COM_DELIVERY_ENABLED"): ("bandeira: so «1» a liga, e esta desligada no Piloto", None),
     ("com", "COM_RESERVA_NA_CRIACAO"): ("bandeira do KAM-279: so «1» a liga, e `prod` nao a liga", None),
@@ -598,6 +607,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "interruptor do KAM-580: so «ligada» o liga, e `prod` recusa arrancar com ele ligado",
         None,
     ),
+    ("onboarding-web", "KAMBA_SAIDA_DA_LOJA"): ("interruptor do KAM-098: so «ligada» o liga, e `prod` nao o liga", None),
     ("onboarding-web", "KAMBA_AVISOS_AO_DONO"): (
         "interruptor do KAM-434: so «ligada» o liga, e `prod` nao o liga",
         None,
@@ -701,12 +711,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "interruptor desligado por omissao, e trancado em `prod` (KAM-208)", None,
     ),
     ("onboarding-lote", "ONBOARDING_LOTE_AMOSTRAGEM_DESDE"): ("opcional: vazia, nao ha amostragem", None),
-    **{
-        ("onboarding-web", nome): (
-            "o guia do ES (KAM-239) nao monta em `prod` sem as quatro, e o servico arranca sem ele", "por decidir",
-        )
-        for nome in ("KAMBA_META_APP_ID", "KAMBA_META_ES_CONFIG_ID", "ONBOARDING_ORIGEM", "ONBOARDING_GWY_INTERNO_URL")
-    },
+    ("com-pagamentos", "KAMBA_REEMBOLSOS"): ("o interruptor do KAM-592 e do modo `reembolsos`, e este e o outro", None),
     **{
         ("onboarding-lote", nome): ("tem omissao no codigo", None)
         for nome in ("LOTE_INTERVALO_MS", "LOTE_TRUST_INTERVALO_MS", "LOTE_OFFBOARDING_INTERVALO_MS")
@@ -720,6 +725,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("pay", "KAMBA_NUMERARIO"): ("interruptor do KAM-401: so «ligada» o liga, e `prod` nao o liga", None),
     ("pay", "KAMBA_PAGAMENTOS_INCOMPLETOS"): (
         "interruptor do KAM-403: so «ligada» o liga, e `prod` nao o liga", None,
+    ),
+    ("pay", "KAMBA_PAY_BILLING_DB_URL"): (
+        "so se exige com a `KAMBA_MENSALIDADE` ligada, e `prod` nao a liga (KAM-534)", None,
     ),
     **{
         ("copia-base", nome): (

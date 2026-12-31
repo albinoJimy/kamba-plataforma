@@ -91,6 +91,11 @@ x-saida: &saida
   HTTPS_PROXY: http://proxy-saida:3128
   NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal
 
+# O fornecedor de SMS dos tres servicos que mandam (KAM-609): um nome do `packages/core-ts/src/sms/fornecedores.json`.
+# Trocar: `docs/runbooks/trocar-fornecedor-de-sms.md`.
+x-sms: &sms
+  KAMBA_SMS_PROVIDER: kassala
+
 x-node: &node
   <<: *endurecido
   user: "node"
@@ -275,6 +280,7 @@ services:
     environment:
       <<: [*node-env, *saida]
       GWY_CANAIS_PORT: "3016"
+      KAMBA_LIGAR_NUMERO: ligada
       KAMBA_AMBIENTE: staging
       # A troca do `code` assina-se com o App Secret. So o actual: o anterior serve para
       # validar assinaturas do *webhook*, que nao passam por aqui.
@@ -856,6 +862,8 @@ services:
       # KAM-388: «Comprar», «Ver detalhes» e «Outro produto», e a ficha que o Catalogo AI extrai.
       # Ligada so em staging, para medir; os textos sao proposta. Conta com a `COM_FICHA_DO_PRODUTO`.
       KAMBA_FICHA_DO_PRODUTO: ligada
+      # KAM-362: a fotografia do produto, ao cliente. Ligada so em staging, com imagens sinteticas (KAM-049).
+      KAMBA_FOTO_DO_PRODUTO: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1394,6 +1402,7 @@ services:
       COM_PAGAMENTOS_PORT: "3014"
       COM_PAGAMENTOS_MODO: reembolsos
       KAMBA_COM_PAGAMENTOS_CONSUMER: com_reembolsos
+      KAMBA_REEMBOLSOS: ligada
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_PAY_DB_URL: ${KAMBA_PAY_REEMBOLSOS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay}
       KAMBA_COM_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
@@ -1430,7 +1439,7 @@ services:
       args:
         KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
     environment:
-      <<: [*node-env, *saida]
+      <<: [*node-env, *saida, *sms]
       PORT: "3003"
       # KAM-273: os dois valores de `prod` que faltavam aqui. Ha um *proxy* de
       # confianca a frente, o `proxy-tls`; e o painel do dono (`/painel/*`) so se
@@ -1439,6 +1448,7 @@ services:
       ONBOARDING_COM_INTERNO_URL: http://com:3002
       # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela.
       ONBOARDING_GWY_INTERNO_URL: http://gwy-canais:3016
+      KAMBA_LIGAR_NUMERO: ligada
       # KAM-557: a pagina onde o dono liga o numero (o Embedded Signup). So abre com as quatro: sem os
       # dois identificadores da app da Meta, que nao sao segredo, fica desligada.
       KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}
@@ -1514,8 +1524,7 @@ services:
       KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR: ${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:?o cofre entrega o pepper do destino do SMS}
       KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
-      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
-      KAMBA_SMS_PROVIDER: kassala
+      # KAM-483: o fornecedor e o do `x-sms`. So manda a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
       KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
@@ -1615,7 +1624,7 @@ services:
       # `*saida` desde o KAM-218: a fase `canal` do off-boarding cancela a
       # subscricao do WABA na Graph API (`infra/egress/onboarding-lote.yaml`),
       # e so pelo `proxy-saida`.
-      <<: [*node-env, *saida]
+      <<: [*node-env, *saida, *sms]
       # O `fetch` do Node 24 ignora o `HTTPS_PROXY` sem esta variavel (medido no
       # KAM-227, `node:24.21.0`). Sem ela o `*saida` nao fazia nada.
       NODE_USE_ENV_PROXY: "1"
@@ -1647,6 +1656,10 @@ services:
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
       # KAM-533: se a verificacao dos pagamentos corre. Como a de cima, o manifesto de `staging` troca-o.
       KAMBA_VERIFICACAO_DOS_PAGAMENTOS: desligada
+      # KAM-534: a mensalidade das lojas, e a paragem do assistente de quem nao a paga. Liga-las e ordem do fundador, e
+      # mexe em mais servicos do que este: `docs/runbooks/mensalidade.md`, «Ligar».
+      KAMBA_MENSALIDADE: desligada
+      KAMBA_PARAGEM_DO_ASSISTENTE: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
@@ -1662,8 +1675,7 @@ services:
       KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
-      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
-      KAMBA_SMS_PROVIDER: kassala
+      # KAM-483: o fornecedor e o do `x-sms`. So manda a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
       KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
@@ -2052,6 +2064,9 @@ services:
       DATABASE_NAME: kamba_litellm
       DATABASE_USERNAME: kamba_litellm
       DATABASE_PASSWORD: ${KAMBA_SECRET_DB_LITELLM_PASSWORD:?do cofre (KAM-010), projecto staging}
+    # KAM-567: no cluster o antigo atende enquanto o novo arranca. Ao parar acaba os pedidos a meio (ate 20 s, com uma repeticao) e
+    # escreve o gasto que ainda so esta em memoria. Com os 30 s do Kubernetes, um pedido lento perdia as duas coisas.
+    stop_grace_period: 60s
     networks:
       - app
       - data
@@ -2116,7 +2131,7 @@ services:
       - reserved_connections=2
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
-      - max_connections=460
+      - max_connections=480
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -2364,8 +2379,8 @@ services:
       retries: 8
       start_period: 300s
 
-  # KAM-527: os P1 do Alertmanager, por SMS, ao telefone do fundador. Na imagem do `onboarding-web`, que traz a
-  # Kassala, e num processo so dele: fora da `data`, nao espera pela base nem pela fila, que sao do que os P1
+  # KAM-527: os P1 do Alertmanager, por SMS, ao telefone do fundador. Na imagem do `onboarding-web`, que traz o
+  # envio, e num processo so dele: fora da `data`, nao espera pela base nem pela fila, que sao do que os P1
   # falam. Sem a chave ou sem o numero arranca na mesma, e a `alertas_sms_pronto` fica a zero.
   alertas-sms:
     <<: *node
@@ -2376,7 +2391,7 @@ services:
         KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
     command: ["node", "services/onboarding-web/src/alertas_sms.ts"]
     environment:
-      <<: [*node-env, *saida]
+      <<: [*node-env, *saida, *sms]
       KAMBA_AMBIENTE: staging
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}

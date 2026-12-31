@@ -75,6 +75,7 @@ from .social import painel as painel_social
 from .catalogo.visao import VisaoPeloGateway
 from .api_interna import SEGREDO_DA_API, SEGREDO_DO_PAINEL, rotas
 from .app import create_app
+from .aviso_do_ritmo import avisador
 from .checkpointer import CheckpointerDoAgr
 from .contexto import assistente_no_painel_ligado
 from .conversa import leitor, leitor_da_loja, leitor_de_contacto, leitor_de_papel
@@ -117,12 +118,14 @@ from .encomenda_expirada import EncomendasExpiradas
 from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
+from .foto_do_produto import FotosDoProduto
 from .variantes_do_produto import VariantesDoProduto
 from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
+from .loja_parada import paragem_ligada
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
 from .ligacao import (
@@ -297,7 +300,11 @@ def _portas_da_foto(entrada: Any, ambiente: str, desligados: frozenset[str]) -> 
 
 
 def _executores_do_catalogo(
-    credencial: CredencialDoCom, entrada: Any, ambiente: str, desligados: frozenset[str] = frozenset()
+    credencial: CredencialDoCom,
+    entrada: Any,
+    ambiente: str,
+    desligados: frozenset[str] = frozenset(),
+    foto_falhou: Callable[[str, str], None] = lambda _tenant, _erro: None,
 ) -> dict[str, Any]:
     """As quatro tools do catalogo do dono (KAM-119). **Ligam-se sempre.**
 
@@ -314,6 +321,7 @@ def _executores_do_catalogo(
     """
     from kamba_core.catalogo.screening import ScreeningPorLigar
 
+    from .catalogo.descodificador import copia_para_o_cliente
     from .catalogo.montagem import PortasDoCatalogo
     from .tls.registo_com import RegistoPeloCom, RegistoPorLigar
     from .tls.screening import SUJEITO_DO_PRODUTO, ScreeningPeloCom
@@ -331,6 +339,8 @@ def _executores_do_catalogo(
             screening=ScreeningPeloCom(cliente=cliente, sujeito_tipo=SUJEITO_DO_PRODUTO, vertical="dono"),
             registo=RegistoPeloCom(cliente=cliente),
             ficha=os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada",
+            copia_da_foto=copia_para_o_cliente if os.environ.get(VARIAVEL_DA_FOTO, "") == "ligada" else None,
+            foto_falhou=foto_falhou,
             **_portas_da_foto(entrada, ambiente, desligados),
         )
     return catalogo_tools.executores(portas)
@@ -473,6 +483,10 @@ VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
 #: botoes. **O COM sobe antes com a `COM_FICHA_DO_PRODUTO`**: sem ela nenhum produto tem ficha.
 #: Desligada por omissao: os textos esperam pela aprovacao do fundador.
 VARIAVEL_DA_FICHA = "KAMBA_FICHA_DO_PRODUTO"
+#: KAM-362. O artigo que se mostra sozinho leva a fotografia dele, e publicar pelo catalogo do dono faz a copia que o
+#: cliente ve: so `ligada` a liga. **A `0210`, o COM e o `worker-canal` sobem antes**: sem eles a imagem nao se guarda nem sai.
+#: Desligada por omissao: a loja ainda nao tem como tirar uma fotografia depois de a publicar.
+VARIAVEL_DA_FOTO = "KAMBA_FOTO_DO_PRODUTO"
 #: KAM-389. Um produto com variantes pergunta a cor, o tamanho e o resto, um de cada vez, e compra-se a
 #: combinacao: so `ligada` a liga, com a `VARIAVEL_DA_FICHA`. **Liga-se antes da `COM_VARIANTES`**, que e a
 #: que deixa criar variantes no painel: sem ela o COM recusa a compra desses produtos.
@@ -936,7 +950,15 @@ def main() -> int:
                 aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
-            **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
+            **_executores_do_catalogo(
+                credencial_do_com,
+                entrada_da_foto,
+                ambiente,
+                desligados,
+                lambda tenant_id, erro: log.warn(
+                    tenant_id=tenant_id, outcome="foto_do_produto_falhou", error_code=erro
+                ),
+            ),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
             **_executores_do_social(credencial_do_com),
         }
@@ -1389,6 +1411,7 @@ def main() -> int:
             # (`painel` ou `whatsapp`), que o executor poe no `CANAL_DO_TURNO`.
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
+            paragem=paragem_ligada(os.environ),
         ),
         "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS, log=log),
         "modos": modos_do_hnd,
@@ -1499,6 +1522,7 @@ def main() -> int:
         "fichas": FichasDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
         else None,
+        "fotos": FotosDoProduto(ligar_para_leitura) if os.environ.get(VARIAVEL_DA_FOTO, "") == "ligada" else None,
         "variantes": VariantesDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DAS_VARIANTES, "") == "ligada"
         else None,
@@ -1610,7 +1634,7 @@ def main() -> int:
             aviso=lambda onde, motivo: log.warn(outcome=onde, error_code=motivo),
         ),
         notificador=evt.Notificador(
-            cliente=NotificacaoPelaResposta(ligar_para_saida),
+            cliente=NotificacaoPelaResposta(ligar_para_saida, paragem=paragem_ligada(os.environ)),
             dono=avisos_ao_dono,
             metricas=METRICAS,
             aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
@@ -1721,6 +1745,11 @@ def main() -> int:
                     lambda tenant_id: ler_do_atendimento(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
+                # KAM-603: quem passa do ritmo sabe-o, uma vez por excesso.
+                avisar_o_cliente=avisador(
+                    ligar_para_saida,
+                    aviso=lambda motivo: log.info(outcome="admissao", error_code=motivo),
+                ),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503
                 # e o evento fica na fila — e o que a omissao de `rotas` faz.
                 eventos=consumidor_de_eventos,

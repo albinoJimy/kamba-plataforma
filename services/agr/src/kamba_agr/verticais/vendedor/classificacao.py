@@ -16,9 +16,18 @@ from kamba_core.idx import usos
 
 from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
+from ...guardas.entrada import sem_o_turno
+from ...guardas.regras import MARCA_PERIGO
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DE_SEGUIR, PREFIXO_DO_MEIO
+from ...saida import (
+    OPCAO_VER_O_MENU,
+    PREFIXO_DE_ABRIR,
+    PREFIXO_DE_MAIS,
+    PREFIXO_DE_REFAZER,
+    PREFIXO_DE_SEGUIR,
+    PREFIXO_DO_MEIO,
+)
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.correccao import respondeu_a_correccao
 from ...tls.saida_da_encomenda import escreveu_um_dia
@@ -30,6 +39,7 @@ from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
+    MOTIVO_PERIGO,
     ORIGEM_SEM_DESTINO,
     _avisos_com,
     _botao_do_turno,
@@ -42,12 +52,15 @@ from .arestas import INTENCOES
 from .assuntos import CONTACTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
+from .classificador import PERIGO
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
+    oferta_largada,
     opcoes_que_o_texto_escolhe,
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
+    so_responde_ao_que_largou,
 )
 from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
@@ -69,7 +82,9 @@ from .leitura import (
     nao_quer_cancelar,
     pediu_cancelamento,
     quer_cancelar,
+    regra_incerta,
     sem_acento_minusculo,
+    so_sim_ou_nao,
 )
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
 from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
@@ -78,6 +93,7 @@ from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .pedido_visto import pedido_em_conversa
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
+from .ponto_da_compra import COM_CARRINHO, ponto_da_compra, registou_um_pedido
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
 from .passos import (
@@ -87,9 +103,7 @@ from .passos import (
     MODELO,
     PASSAR,
     REGISTAR,
-    SEM_CARRINHO,
     VAGA,
-    fase_de,
     larga_sem_o_dizer,
     o_que_quer,
     permitido,
@@ -160,6 +174,8 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta, recusas = None, ()
         botao = _botao_do_turno(estado)
+        if not botao and so_responde_ao_que_largou(deps, estado, _texto_do_turno(estado)):
+            estado = dict(estado, ultima_oferta=None)  # KAM-597: so neste turno. «quero essa» ainda a acha
         if deps.entrega and ja_respondeu(estado):
             # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
             return fechar_a_pergunta(estado, {"intent": "comprar"})
@@ -217,13 +233,15 @@ def classify(deps: Dependencias):
                 **largar_o_carrinho(deps, estado), **await ler_o_que_continua(deps, estado), **delta
             }
             delta["avisos"] = avisos_do_cancelar(estado, delta)
+            if delta.get("intent") != "comprar":
+                delta = {**oferta_largada(estado), **delta}
         if _pergunta_da_quantidade(deps, estado) is not None and (
             delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
         ):
             # KAM-426: o cliente largou o artigo ou mudou de assunto, e um «2» daqui a dez
             # minutos ja nao e a resposta. Com a jornada o artigo continua a ser «esse».
-            ultima = dict(estado["ultima_oferta"])
-            ultima.pop("quantidade_por_dizer")
+            ultima = dict(delta.get("ultima_oferta") or estado["ultima_oferta"])
+            ultima.pop("quantidade_por_dizer", None)
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
             delta = dict(delta, variante=None)  # KAM-389: largou a compra
@@ -233,7 +251,7 @@ def classify(deps: Dependencias):
             deps.estado_da_conversa
             and delta.get("intent") == "confirmar"
             and not botao
-            and not permitido(REGISTAR, CLARA, fase_de(deps, estado))
+            and not permitido(REGISTAR, CLARA, ponto_da_compra(deps, estado))
         ):
             # KAM-587. O fim da linha: por muito que um caminho novo se engane, so um toque regista.
             delta = _perguntar_o_que_quer(estado, aberta)
@@ -266,12 +284,14 @@ def classify(deps: Dependencias):
         estado: dict[str, Any], lida: str | None, aberta: Aberta | None, texto: str
     ) -> dict[str, Any]:
         """KAM-587. O que a leitura do modelo pode fazer. O que nao pode, pergunta-se."""
-        fase = fase_de(deps, estado)
+        ponto = ponto_da_compra(deps, estado)
         if lida is None:
             return _perguntar_o_que_quer(estado, aberta)
-        if lida == "humano" and not permitido(PASSAR, MODELO, fase):
+        if lida == PERIGO:
+            return _do_perigo(estado)
+        if lida == "humano" and not permitido(PASSAR, MODELO, ponto):
             return _repetir(estado, um_colega(deps, estado), "ambigua", "um_colega")
-        if lida == "comprar" and not permitido(JUNTAR, MODELO, fase):
+        if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):
             # O artigo mostra-se, e e o cliente que o junta.
             return {"intent": "produto"} if nomeia_artigo(texto) else _perguntar_o_que_quer(estado, aberta)
         return {"intent": lida}
@@ -333,6 +353,19 @@ def classify(deps: Dependencias):
         regista = any(i.startswith((PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_MEIO)) for i in ids)
         return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_pedir" if regista else "toque_para_escolher")
 
+    def _so_sim_ou_nao(estado: dict[str, Any], texto: str, aberta: Aberta | None) -> Opcao | dict[str, Any] | None:
+        """KAM-587. Um «não» sozinho com um carrinho aberto, que nenhuma opcao leu: nao diz nada a um modelo.
+
+        Repetem-se as opcoes que estavam a vista. Sem elas (a leitura falhou, ou a pergunta ainda nao saiu),
+        mostra-se o carrinho. Nenhum dos dois o muda.
+        """
+        vivo = carrinho_vivo(deps, estado)
+        if vivo is None or not so_sim_ou_nao(texto):
+            return None
+        if aberta is not None:
+            return _repetir(estado, aberta.opcoes, "ambigua")
+        return Opcao(f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}", "")
+
     async def _pelo_modelo(
         estado: dict[str, Any], texto: str, aberta: Aberta
     ) -> dict[str, Any] | None:
@@ -361,14 +394,23 @@ def classify(deps: Dependencias):
         return situacao(deps, estado, None if aberta is None else pergunta_dos_ids([o.id for o in aberta.opcoes]))
 
     async def _a_segunda_leitura(
-        estado: dict[str, Any], texto: str, aberta: Aberta | None
+        estado: dict[str, Any], texto: str, aberta: Aberta | None, intencao: str | None
     ) -> dict[str, Any] | None:
         """KAM-587. «quero», «tem» e «quanto» sao uma procura, a nao ser que se esteja a falar de um pedido.
 
-        So com um carrinho ou um pedido em conversa e que se pergunta ao modelo, e so uma leitura que fale do
-        pedido ou da loja muda a da regra. `None` e «fica a regra», tambem com o modelo em baixo.
+        So com um carrinho ou um pedido em conversa, ou com uma regra que casou a meio da frase
+        (`regra_incerta`), e que se pergunta ao modelo, e so uma leitura que fale do pedido ou da loja muda a
+        da regra. `None` e «fica a regra», tambem com o modelo em baixo.
         """
-        if fase_de(deps, estado) == SEM_CARRINHO and pedido_em_conversa(deps, estado) is None:
+        incerta = regra_incerta(texto, intencao)
+        if intencao not in ("produto", "preco_stock") and not incerta:
+            return None
+        em_conversa = (
+            ponto_da_compra(deps, estado) in COM_CARRINHO
+            or registou_um_pedido(estado)
+            or pedido_em_conversa(deps, estado) is not None
+        )
+        if not incerta and not em_conversa:
             return None
         if deps.classificador is None or _sem_destino(estado) or not deps.degradacao.pode_chamar_o_llm(estado["tenant_id"]):
             return None
@@ -377,7 +419,7 @@ def classify(deps: Dependencias):
         )
         if lida in DO_MODELO and DO_MODELO[lida] != DESPEDIDA:
             return _servir(estado, DO_MODELO[lida], aberta)
-        return _do_modelo(estado, lida, aberta, texto) if lida in ("encomenda", "pagamento_estado", "info_loja", "humano") else None
+        return _do_modelo(estado, lida, aberta, texto) if lida in ("encomenda", "pagamento_estado", "info_loja", "humano", PERIGO) else None
 
     async def _intencao(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
@@ -489,7 +531,7 @@ def classify(deps: Dependencias):
             if (
                 pediu_cancelamento(texto_do_turno)
                 and carrinho_vivo(deps, estado) is not None
-                and not permitido(LARGAR, _fonte_de_largar(estado), fase_de(deps, estado))
+                and not permitido(LARGAR, _fonte_de_largar(estado), ponto_da_compra(deps, estado))
             ):
                 # KAM-587. «não quero esta cor» nao diz que se larga tudo.
                 return _repetir(estado, quer_esvaziar(deps, estado), "ambigua", "quer_esvaziar")
@@ -509,6 +551,7 @@ def classify(deps: Dependencias):
             # Le-se, e o `safe_reply` diz que ela continua.
             return {
                 "intent": "outro",
+                **oferta_largada(estado),
                 **largar_o_carrinho(deps, estado),
                 **await ler_o_que_continua(deps, estado),
             }
@@ -662,8 +705,12 @@ def classify(deps: Dependencias):
                 return {"intent": "preco_stock"}
         if intencao is None and (despedida := _da_despedida(estado, aberta)) is not None:
             return despedida
-        if deps.estado_da_conversa and intencao in ("produto", "preco_stock"):
-            segunda = await _a_segunda_leitura(estado, texto, aberta)
+        if deps.estado_da_conversa and intencao is None and (
+            sem_mais := _so_sim_ou_nao(estado, texto, aberta)
+        ) is not None:
+            return await _escolhida(estado, sem_mais, "escrito") if isinstance(sem_mais, Opcao) else sem_mais
+        if deps.estado_da_conversa and intencao is not None:
+            segunda = await _a_segunda_leitura(estado, texto, aberta, intencao)
             if segunda is not None:
                 return segunda
         if (
@@ -700,6 +747,8 @@ def classify(deps: Dependencias):
             # Um valor fora das nove **nao** entra no estado: o `r_intent`
             # mandava-o a `other` de qualquer maneira, e escrever no estado uma
             # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
+            if escolhida == PERIGO:
+                return _do_perigo(estado)
             if escolhida in DO_MODELO:
                 # KAM-583: a mesma lista das regras, para o que elas nao conhecem dito de outra maneira.
                 return _servir(estado, DO_MODELO[escolhida], aberta)
@@ -787,6 +836,14 @@ def _intencao_degradada(botao: str, texto: str) -> str:
     from .degradado.intencoes import intencao_sem_llm
 
     return intencao_sem_llm(botao, texto)
+
+
+def _do_perigo(estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-607. A excepcao ao «um modelo nao passa a conversa» do KAM-587: aqui nao se pergunta, passa-se.
+
+    A frase sai da janela, como na guarda: a passagem nao poe resposta la, e o turno seguinte voltava a le-la.
+    """
+    return {"intent": "humano", "handoff_motivo": MOTIVO_PERIGO, "messages": sem_o_turno(estado, MARCA_PERIGO)}
 
 
 def _com_motivo_de_humano(delta: dict[str, Any]) -> dict[str, Any]:

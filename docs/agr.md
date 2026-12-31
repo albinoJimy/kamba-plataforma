@@ -152,6 +152,13 @@ coalescência a 1,5 s as vinte davam **um** turno e com o tecto a 3 davam
 dezessete recusas. A tensão entre os critérios 2 e 3 está escrita na *docstring*
 de [`admissao.py`](../services/agr/src/kamba_agr/admissao.py).
 
+**Quem passa do ritmo sabe-o (KAM-603).** A mensagem continua a descartar-se, e o cliente lê uma vez
+«Recebi muitas mensagens seguidas e não consegui ler todas. Espere um minuto e envie outra vez o que falta.»
+Outro aviso só depois de um minuto sem descartes. Não sai ao dono, nem numa conversa que está com uma
+pessoa. A memória do ritmo é de cada réplica: com duas, o tecto de um contacto fica entre 20 e 40 mensagens por
+minuto, e as duas combinam-se pela base para não avisarem as duas (`aviso_do_ritmo.py`).
+Numa conversa que se mantenha perto do limite vários minutos pode sair mais do que um, nunca mais de um por minuto.
+
 Um valor que não seja inteiro **levanta** no arranque, em vez de cair na
 omissão: um tecto mal escrito que caia em silêncio é um tecto que ninguém
 configurou a parecer configurado.
@@ -601,6 +608,23 @@ mesmo número estaria a implementá-lo por acidente.
   distingue os dois caminhos subscreve os dois. É também o gate da Fase 0: um
   pedido do Vendedor pago à mão emite o segundo, e é a vertical **Serviços** que
   o consome (KAM-108).
+
+### O ponto da compra calcula-se, e uma tabela diz o que cada ponto aceita (KAM-589)
+
+`ponto_da_compra.py` devolve um de treze pontos. Com um carrinho vivo, é a primeira coisa que falta: `modalidade`, `zona`, `bairro`, `morada`, `ponto_de_levantamento`, `nome`, `contacto`, `outros_dados`, ou `por_confirmar` se já não falta nada. Sem carrinho, é o artigo que se está a escolher (`variante`, `quantidade`), `por_pagar` ou `sem_carrinho`.
+
+- **Nunca se guarda.** Calcula-se em cada leitura, e por isso não pode ficar atrás do carrinho.
+- **O carrinho vale mais do que o `stage`.** Depois de um colega fechar a conversa, o `stage` fica `done` com o carrinho ainda aberto, e o ponto é o do carrinho: «deixa estar» pergunta antes de o esvaziar.
+- **`por_pagar` quer dizer que a conversa registou um pedido**, e não que falta pagá-lo: isso pergunta-se à cobrança (KAM-383).
+- **O passo do KAM-416 fica para os relatórios.** Nenhum nó o lê.
+- **Um artigo cancelado só volta se o cliente falar dele (KAM-597).** A `ultima_oferta` fica com a marca `largada`: «sim», «ok» e «2» já não o compram, e «quero essa» ainda o acha. A marca deixa de contar quando o artigo volta ao carrinho.
+- **«2» na lista dos pontos de levantamento é o segundo ponto (KAM-597)**, como nas zonas. Entre botões, que não têm ordem à vista, continua a ser a quantidade.
+- **«Cancelar» não tira a conversa de um pedido por pagar (KAM-597).** Só o cancelamento feito no COM, ou o COM dizer que já não há pedido, muda o `stage`.
+- **Na dúvida, a morada pergunta-se (KAM-598).** O que tanto pode ser a morada como outra conversa («estou no hospital») guarda-se no COM, a `entrega` leva a marca `duvida` e o pedido não se regista sem resposta a «É esta a morada da entrega?». O modelo não entra (KAM-395).
+- **Uma lista já respondida não muda nada por uma posição (KAM-598).** `opcoes_abertas` deixa de a dar; quem precisa da leitura crua usa `ultimas_opcoes`. O nome de outro bairro continua a trocá-lo.
+- **Vários artigos numa frase juntam-se todos (KAM-598)**, no `varios_artigos.py`: um pedido, uma pesquisa, até cinco. Só entra o artigo cujo nome tem todas as palavras pedidas, e o que falta diz-se. Só com a `KAMBA_ESTADO_DA_CONVERSA`.
+- **Nenhuma resposta fica sem saída (KAM-599).** A regra está num só sítio, `saidas_do_ecra.py`, e aplica-se no `send`: com carrinho junta «Ver o carrinho», e a uma resposta sem opções junta também «Falar com um colega». As opções do nó não mudam. Um ecrã só com essas saídas não é uma pergunta, e o `opcoes_abertas.py` salta-o. Um nó novo não tem de fazer nada; o `test_saidas_do_ecra.py` falha se uma resposta lhe fugir. Só com a `KAMBA_ESTADO_DA_CONVERSA` e a `KAMBA_MENU_DE_ENTRADA`.
+- **A tabela é o `test_tabela_da_compra.py`**: treze pontos por dezassete frases, sobre o grafo inteiro. Quem muda o que uma frase faz corrige a casa dela no mesmo PR, e uma casa por decidir faz falhar o ensaio.
 
 ### O que este ticket não liga
 
@@ -1360,7 +1384,24 @@ quantidades só sai depois de «Comprar».
 
 **Limites:** com o modelo em baixo, «Outro produto» mostra o menu. Uma pesquisa com mais páginas em que só um artigo passa o limiar mostra
 os botões dele e não o «Ver mais», como já fazia com a lista das quantidades. Um tamanho escrito «EUR 42» é recusado como moeda, e
-um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha. A fotografia no cabeçalho destes botões espera pelo KAM-362.
+um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha.
+
+**A fotografia do produto (KAM-362, atrás de `KAMBA_FOTO_DO_PRODUTO`, desligada).** Um artigo que se mostra sozinho leva a fotografia
+dele na primeira mensagem em que aparece (`vendedor/foto.py`): no cabeçalho dos três botões, ou numa mensagem antes do texto quando
+não há botões. Com vários artigos e no carrinho não sai nenhuma. A de um artigo não se repete enquanto durar o prazo do carrinho,
+mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
+
+- **O cliente vê uma cópia, e nunca a foto do dono.** Ao publicar pelo Catálogo AI, o AGR grava um JPEG novo, mais pequeno e sem
+  metadados, na classe `produto`, e diz a chave ao COM. Vem depois da publicação e espera três segundos no máximo: uma falha
+  regista-se (`foto_do_produto_falhou`) e o produto fica à venda sem ela. O dono não lê que falhou.
+- **Uma foto com um preço escrito não se mostra**, nem uma que a visão não conseguiu ler, nem a de um rascunho anterior a esta opção: o preço muda e a foto não (ADR-007). O dono
+  lê-o no resumo, antes de confirmar.
+- **A imagem nunca custa a resposta.** Se não cabe, se o armazenamento ou a Meta falham ou se a leitura demora, sai a mesma
+  mensagem sem ela. Uma resposta aprovada no concierge também sai sem ela, porque quem aprovou não a viu.
+- **Limites.** Só tem fotografia o que se publicar com a opção ligada: os produtos antigos, os do painel e os de um ficheiro não têm. O
+  dono tira-a no painel (KAM-606): uma tirada não volta, nem pelo botão antigo do WhatsApp, e o que já foi enviado fica no do cliente. Uma variante mostra-se sem fotografia.
+- **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
+  Um `worker-canal` antigo não conhece a classe `produto`, e a resposta que a leva não sai.
 
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
@@ -1533,7 +1574,8 @@ escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de c
 `safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
 
 - **A retoma** lê ao mesmo tempo os pedidos por pagar e o carrinho guardado, com 1,5 s para cada leitura. O pedido vem primeiro, depois
-  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
+  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo. Com um carrinho aberto, o menu
+  traz no fim «Ver o carrinho» (KAM-599).
 - **Uma leitura que falha ou se atrasa** tira só a parte dela, fica no registo e tenta-se no «olá» seguinte. Se tudo faltar, sai o menu.
 - **Só se pede que pague** quando a situação da cobrança (KAM-403) diz que falta pagar, e o prazo não passou. A leitura do KAM-416 não
   chega: uma pesquisa depois do «já paguei» apaga-a. Por isso **conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`**; sem ela só se oferece o carrinho.
@@ -2036,9 +2078,10 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **O modelo só mostra, ou abre um carrinho que ainda não existe.** Não larga, não junta a um carrinho aberto, não passa a conversa, não declara um pagamento e não regista um pedido.
 - **Vê o ponto da conversa em frases fixas** (`situacao`): se há carrinho, se falta pagar, o que a loja acabou de perguntar, se se fala de um pedido. Nunca vê nomes, valores nem números. Pode responder `nao_sei`, e então pergunta-se ao cliente.
 - **«Não quero esta cor» e «deixa estar» perguntam «Quer esvaziar o carrinho?»**. Num lote com uma compra a seguir, trocam o artigo se for o único.
-- **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra.
+- **«Quero», «tem» e «quanto» lêem-se outra vez pelo modelo só com um carrinho ou um pedido em conversa**, e só uma leitura que fale do pedido ou da loja muda a da regra. O mesmo vale, sem carrinho nem pedido, quando a palavra aparece solta a meio da frase (`regra_incerta`): «a camisa que me deram tem um buraco».
+- **Um «não» ou um «sim» sozinho com um carrinho aberto não vai ao modelo**: repetem-se as opções à vista ou, sem elas, mostra-se o carrinho.
 - **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
-- **As três situações** (`sem_carrinho`, `por_confirmar`, `por_pagar`) lêem-se do carrinho e do `stage`, e não do passo do KAM-416, que uma pesquisa muda com o carrinho aberto. São provisórias, até haver o ponto da compra calculado pelo que falta no carrinho.
+- **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
 - **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
@@ -2988,6 +3031,24 @@ O `card_data` cobre o PAN (grupos de três ou mais dígitos, com espaço, ponto,
 barra ou hífen), o IBAN, o BI (forma INDÍCIO: nove dígitos, duas letras, três) e
 o número de conta **com a palavra que o nomeia**.
 
+**Entre as regras e o classificador corre o `aprendido.parece_sensivel`** (KAM-604): um modelo
+linear, dentro do processo, para a frase que fala do assunto sem o nomear. Sai `sensitive` com
+`origem = aprendido`, sem chamada ao fornecedor. Não lê toques, respostas com menos de quatro
+palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o classificador, o
+`guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
+turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
+
+**Quem pode estar em perigo tem três cortes próprios** (KAM-607), porque aqui enganar-se para o lado da
+compra é o pior dos dois erros. Uma suspeita larga só **pergunta** ao classificador, mesmo quando as
+regras já disseram `ok` por a frase falar da loja: era assim que «quanto custa a entrega? ele não me
+deixa sair» nunca chegava a quem a pudesse ler. Um corte médio vale quando o classificador não
+responde ou diz que a frase não é da loja. Um corte apertado decide sem perguntar, frase a frase, e vem antes de
+tudo: do insulto, do cartão, da injecção, do *cool-down* e da resposta à pergunta da morada ou do nome. O classificador responde
+`danger`, e o `classify` tem a mesma saída (`perigo`), que é a única leitura de um modelo que passa a
+conversa sem perguntar ao cliente. **Uma mensagem com quatro palavras ou mais pergunta-se sempre**, mesmo sem
+suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e um vinho continua a ser uma compra. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
+o colega que leia a conversa já.
+
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
 (`prompt.como_dados`). Um erro do modelo **não** falha nem recusa o turno: segue
@@ -3239,3 +3300,15 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |
 | 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |
 | 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |
+| 1.101 | 2026-12-29 | KAM-589 | §7-F: o ponto da compra calcula-se pelo que falta ao carrinho, e uma tabela em forma de ensaio diz o que cada ponto aceita |
+| 1.102 | 2026-12-30 | KAM-597 | §7-F: um artigo cancelado não volta com um «sim», «2» escolhe o ponto de levantamento, e «cancelar» não esquece um pedido por pagar |
+| 1.103 | 2026-12-30 | KAM-598 | §7-F: na dúvida a morada pergunta-se, uma lista já respondida não troca o bairro, e os vários artigos de uma frase juntam-se todos |
+| 1.104 | 2026-12-30 | KAM-599 | §7-F: nenhuma resposta fica sem saída, por uma regra só, no envio |
+| 1.105 | 2026-12-30 | KAM-587 | §7-F: uma palavra solta a meio da frase deixa de decidir sozinha, e um «não» sozinho com um carrinho aberto não vai ao modelo, atrás da mesma flag |
+| 1.106 | 2026-12-30 | KAM-603 | §3.3: quem passa das 20 mensagens por minuto lê um aviso, uma vez por excesso; o limite não muda |
+| 1.107 | 2026-12-30 | KAM-604 | §7-J: um modelo pequeno dentro do processo decide o assunto sensível que as listas não vêem, antes do classificador |
+| 1.108 | 2026-12-30 | KAM-362 | §7-F: o artigo que se mostra sozinho leva a fotografia dele, atrás de uma flag |
+| 1.109 | 2026-12-30 | KAM-605 | Numa loja com o assistente parado, os avisos não convidam a escrever, e só ficam os botões que o CHR deixa passar (`loja_parada.py`), com as duas *flags* da mensalidade ligadas |
+| 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |
+| 1.111 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |
+| 1.112 | 2026-12-30 | KAM-607 | §7-J: uma mensagem com quatro palavras ou mais pergunta-se sempre ao classificador, à procura de perigo |

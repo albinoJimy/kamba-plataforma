@@ -16,8 +16,8 @@ de cada vez. No k3s isso e o `RollingUpdate` dos Deployments de **duas** replica
 controlador sobe uma, espera pela sonda de prontidao (o `/healthz`), e so entao manda
 `SIGTERM` a uma antiga. Nesses, uma replica nova que nunca fica pronta **nunca recebe
 trafego** e as antigas continuam a servir. Os de **uma** replica sao `Recreate`
-(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. O `com` e o
-`proxy-tls` sao a excepcao (KAM-459, KAM-490): uma replica, mas o novo fica pronto antes de o antigo parar. Servicos
+(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. Os do
+`SOBREPOEM` (`gerar.py`) sao a excepcao: uma replica, mas o novo fica pronto antes de o antigo parar. Servicos
 diferentes rolam ao mesmo tempo; as duas replicas do mesmo servico nunca. O `rolling.rolar`
 fica para um anfitriao sem controlador (o *compose*).
 
@@ -63,7 +63,7 @@ from pathlib import Path
 
 from k3s_staging import aplicar, gerar
 
-from . import puxar
+from . import consola, puxar
 from .rolling import PRAZO_DE_REVERSAO_S
 
 #: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
@@ -359,6 +359,7 @@ def implantar(
         if codigo == 0 and criados and criados[0].antes is not None:
             registo.append("aplicado: todos os servicos prontos")
             if verificar(criados[0], getattr(opcoes, "sonda", None), registo):
+                registo.append(consola.dizer(lambda: raiz, criados[0]))
                 return Desfecho("implantado", registo)
             registo.append("a verificacao pos-deploy falhou: reverte-se")
         else:

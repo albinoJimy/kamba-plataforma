@@ -6,7 +6,7 @@
  * `../contratos/pagina.ts` (KAM-444), quando está montada.
  */
 
-import type { TipoDeDocumento } from "@kamba/core-ts/kyc";
+import { LIMIARES_POR_OMISSAO, type TipoDeDocumento } from "@kamba/core-ts/kyc";
 import type { MotivoPublico } from "@kamba/core-ts/revisao";
 
 import { NOME_DO_HONEYPOT } from "@kamba/core-ts/inscricao";
@@ -15,7 +15,7 @@ import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import type { EstadoDoDocumento, EtapaDoRegisto } from "../lote/documentos/estado.ts";
 import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
 import { GUIAO_DA_PROVA } from "../pagina.ts";
-import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
+import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 const NOMES: Readonly<Record<TipoDeDocumento, string>> = {
   nif: "Cartão do NIF",
@@ -104,6 +104,8 @@ const RECUSAS = ${JSON.stringify(RECUSAS)};
 const SEM_SESSAO = "A sua sessão acabou. Confirme outra vez o telefone para ver o seu pedido. O que já enviou não se perde.";
 const SEM_RESPOSTA = "Não conseguimos falar com a KAMBÁ. Confirme a sua ligação à Internet e tente outra vez.";
 const LIMITE = 7864320;
+const PIXEIS = ${LIMIARES_POR_OMISSAO.pixeisMaximos};
+const PIXEIS_A_MAIS = "A fotografia tem resolução a mais, e este telemóvel não a conseguiu reduzir. Baixe a resolução da câmara e tire outra.";
 const lista = document.getElementById("documentos");
 const etapa = document.getElementById("etapa");
 const motivo = document.getElementById("motivo");
@@ -191,18 +193,43 @@ async function actualizar() {
   relogio = setTimeout(() => void actualizar(), 30000);
 }
 
-// Uma fotografia grande encolhe-se no telemovel: gasta menos dados, e as letras continuam a ler-se.
+// Uma fotografia grande encolhe-se no telemovel: gasta menos dados, e as letras continuam a ler-se. Conta tambem pelos
+// pixeis, porque os telefones de 48 megapixels guardam-na em poucos MB e o conversor recusa-a (KAM-596).
 async function encolher(f) {
-  if (f.size <= LIMITE || !f.type.startsWith("image/")) return f;
+  if (!f.type.startsWith("image/")) return f;
+  const pixeis = await pixeisDe(f);
+  if (f.size <= LIMITE && pixeis <= PIXEIS) return f;
   try {
     const b = await createImageBitmap(f);
     const k = Math.min(1, 3000 / Math.max(b.width, b.height));
     const t = document.createElement("canvas");
     t.width = Math.round(b.width * k);
     t.height = Math.round(b.height * k);
-    t.getContext("2d").drawImage(b, 0, 0, t.width, t.height);
-    return (await new Promise((r) => t.toBlob(r, "image/jpeg", 0.85))) || f;
-  } catch { return f; }
+    const c = t.getContext("2d");
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, t.width, t.height);
+    c.drawImage(b, 0, 0, t.width, t.height);
+    b.close();
+    const menor = await new Promise((r) => t.toBlob(r, "image/jpeg", 0.85));
+    if (menor) return menor;
+  } catch { /* o telemovel nao a abriu */ }
+  if (pixeis > PIXEIS) throw new RangeError(PIXEIS_A_MAIS);
+  return f;
+}
+
+// So o cabecalho: abrir a fotografia gastava ate 190 MB de memoria do telemovel. O que nao se le da zero, e decide o servidor.
+async function pixeisDe(f) {
+  try {
+    const v = new DataView(await f.slice(0, 1048576).arrayBuffer());
+    if (v.getUint32(0) === 0x89504e47) return v.getUint32(16) * v.getUint32(20);
+    if (v.getUint16(0) !== 0xffd8) return 0;
+    for (let i = 2; v.getUint8(i) === 0xff; i += 2 + v.getUint16(i + 2)) {
+      while (v.getUint8(i + 1) === 0xff) i += 1;
+      const m = v.getUint8(i + 1);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return v.getUint16(i + 5) * v.getUint16(i + 7);
+    }
+  } catch { /* cabecalho cortado */ }
+  return 0;
 }
 
 async function enviar(tipo, ficheiro) {
@@ -236,7 +263,7 @@ async function enviar(tipo, ficheiro) {
       aviso.textContent = "Há outros documentos à frente. A tentar de novo...";
       await espera(5000);
     }
-  } catch (erro) { if (erro instanceof RangeError) texto = RECUSAS.tamanho; }
+  } catch (erro) { if (erro instanceof RangeError) texto = erro.message || RECUSAS.tamanho; }
   aEnviar = false;
   aviso.textContent = texto;
   if (novo !== null) mostrar(novo);
@@ -449,6 +476,7 @@ export function paginaDeVolta(nonce: string, desafio: string, dificuldade: numbe
 </form>
 <p id="estado" role="status"></p>
 <form id="codigo-form" hidden>
+<p>${VALIDADE_DO_CODIGO}</p>
 ${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">

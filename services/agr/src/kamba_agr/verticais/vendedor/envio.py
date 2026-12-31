@@ -14,6 +14,7 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
+from ...saidas_do_ecra import o_que_se_junta
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -43,6 +44,7 @@ from .cancelamento import (
 from .assuntos import COM_TEXTO, DESPEDIDA, agradeceu, decidido
 from .cancelar_encomenda import larga_a_lista
 from .encomendas import acerto_do_estagio
+from .foto import foto_que_cabe, viu_a_foto
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .linhas import carrinho_vivo
@@ -226,9 +228,8 @@ def validate(deps: Dependencias):
                 botoes=saida.botoes,
                 lista=saida.lista,
                 # KAM-357: a imagem que o bloco `media` citou, posta pelo
-                # *renderer*. **O `send` ainda nao a leva** (KAM-362): a
-                # `agent_replies.media_ref` so aceita a classe `arte` do KAM-246,
-                # e por isso fica numa chave propria e nao no `media` da arte.
+                # *renderer*. Numa chave propria e nao no `media` da arte: esta e um
+                # extra, e o `send` larga-a quando nao cabe (KAM-362).
                 media_ref=saida.media,
             ),
             "citation_retries": novas,
@@ -541,6 +542,38 @@ def com_apresentacao(deps: Dependencias, estado: Mapping[str, Any], texto: str) 
     return frase + "\n" + texto if frase else texto
 
 
+def com_saida(
+    deps: Dependencias, estado: Mapping[str, Any], rascunho: Mapping[str, Any], texto: str
+) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+    """`(botoes, lista)` do rascunho, com as saidas que lhe faltam (KAM-599, `saidas_do_ecra.py`).
+
+    Um texto que nao cabe com botoes nao e caso a parte: o `saida.accao_que_cabe` passa-os a linhas de uma lista.
+    """
+    botoes, lista = tuple(rascunho.get("botoes") or ()), tuple(rascunho.get("lista") or ())
+    guarda = estado.get("guard")
+    travada = isinstance(guarda, Mapping) and (guarda.get("veredicto") == "abuse" or guarda.get("origem") == "cooldown")
+    if (
+        not (deps.jornada and deps.estado_da_conversa and deps.menu_de_entrada)  # sem o menu, «Ver o menu» e um beco
+        or travada  # a conversa parou de proposito
+        # O botao e da Meta, e nao se junta a outros. Com um texto comprido nao vai, e as saidas ja podem ir.
+        or (rascunho.get("pede_localizacao") and len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES)
+        or rascunho.get("media")
+    ):
+        return botoes, lista
+    ids = [o if isinstance(o, str) else str(o["id"]) for o in lista or botoes]
+    vivo = carrinho_vivo(deps, estado)
+    juntar = o_que_se_junta(
+        ids,
+        em_lista=bool(lista),
+        cart_id=str(vivo["cart_id"]) if vivo is not None else None,
+        por_pagar=estado.get("stage") == "awaiting_payment",
+    )
+    novas = tuple({"id": i, "titulo": titulo_do_botao(i)} for i in juntar)
+    if lista:
+        return botoes, (*lista, *novas)
+    return (*botoes, *(novas if any(isinstance(b, Mapping) for b in botoes) else juntar)), ()
+
+
 def send(deps: Dependencias):
     """Linha 35: o Outbound, com `idempotency_key = turn_id:seq`.
 
@@ -579,28 +612,33 @@ def send(deps: Dependencias):
 
         # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
         # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
-        media = rascunho.get("media")
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
-        lista = tuple(rascunho.get("lista") or ())
         final = com_apresentacao(deps, estado, texto)
+        botoes, lista = com_saida(deps, estado, rascunho, final)
         # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        # A fotografia do produto (KAM-362) larga-se quando nao cabe; a arte nao.
+        media = rascunho.get("media") or (
+            None if pede else foto_que_cabe(deps, estado, rascunho.get("media_ref"), final, botoes=botoes, lista=lista)
+        )
         await deps.saida.enfileirar(
             estado,
             final,
             chave=_chave_de_envio(estado, concierge),
-            botoes=tuple(rascunho.get("botoes") or ()),
+            botoes=botoes,
             **({"media": str(media)} if media else {}),
             **({"lista": lista} if lista else {}),
             **({"pede_localizacao": True} if pede else {}),
         )
-        ids = [b if isinstance(b, str) else b["id"] for b in rascunho.get("botoes") or ()]
-        contar(deps, estado, pergunta_dos_ids([*ids, *(l["id"] for l in lista)]), "apresentada")
+        # Conta-se o que o no perguntou, sem as saidas que se juntaram aqui.
+        ids = [b if isinstance(b, str) else b["id"] for b in (*(rascunho.get("botoes") or ()), *(rascunho.get("lista") or ()))]
+        contar(deps, estado, pergunta_dos_ids(ids), "apresentada")
         # A resposta entra na janela: e o que faz o `_primeiro_turno` do turno
         # seguinte saber que ja falamos, e o que o §12 manda guardar.
         return {
             "messages": [{"role": "assistant", "content": texto}],
             "concierge": dict(concierge, estado="enviado"),
+            **viu_a_foto(deps, estado, media),
         }
 
     return no

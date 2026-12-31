@@ -49,6 +49,9 @@ DOZE_MIL_E_QUINHENTOS = 1250000
 
 
 # ------------------------------------------------- criterio 1: nove formatos
+_FOTO_A1 = "t/11111111-1111-4111-8111-111111111111/produto/2026/12/0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b"
+
+
 class TestNoveFormatos(unittest.TestCase):
     """Um teste por formato, **a letra do criterio 1**.
 
@@ -869,13 +872,13 @@ class TestRenderer(_ComCatalogo):
     # ------------------------------------------------ KAM-357: o bloco `media`
     #: Uma oferta com imagem, para os testes do bloco `media`.
     _COM_IMAGEM = (
-        render.Oferta(sku="SKU-100", nome="Camisa Azul", preco_tipo="fixo", media_ref="media://a1"),
+        render.Oferta(sku="SKU-100", nome="Camisa Azul", preco_tipo="fixo", media_ref=_FOTO_A1),
     )
 
     def test_media_poe_o_media_ref_da_oferta_e_nao_escreve_texto(self) -> None:
         """O setimo bloco (KAM-357): a imagem sai a parte, sem linha no texto."""
         out = render.renderizar([{"type": "media", "sku": "SKU-100"}], self.facts, self._COM_IMAGEM)
-        self.assertEqual(out.media, "media://a1")
+        self.assertEqual(out.media, _FOTO_A1)
         self.assertEqual(out.texto, "")
 
     def test_media_junto_do_item_e_a_legenda_e_o_item(self) -> None:
@@ -888,7 +891,7 @@ class TestRenderer(_ComCatalogo):
             self._COM_IMAGEM,
         )
         self.assertEqual(out.texto, "Camisa Azul")
-        self.assertEqual(out.media, "media://a1")
+        self.assertEqual(out.media, _FOTO_A1)
 
     def test_sem_bloco_media_nao_ha_imagem(self) -> None:
         """A degradacao a so-texto e nao haver bloco: `media` fica `None`."""
@@ -927,8 +930,8 @@ class TestRenderer(_ComCatalogo):
                 render.renderizar([{"type": "media", "sku": sku}], self.facts, self._COM_IMAGEM)
 
     def test_um_media_ref_fora_da_forma_levanta(self) -> None:
-        """Fronteira do COM: so uma referencia `media://` segue para o envio (ADR-007)."""
-        for ref in ("http://evil/x.jpg", "a1", 7):
+        """Fronteira do COM: so a chave de uma fotografia de produto segue para o envio (ADR-007)."""
+        for ref in ("http://evil/x.jpg", "a1", "media://a1", _FOTO_A1.replace("produto", "catalogo"), 7):
             with self.subTest(ref=ref), self.assertRaises(ValueError):
                 render.Oferta(sku="SKU-1", nome="X", preco_tipo="fixo", media_ref=ref)
 
@@ -942,7 +945,7 @@ class TestRenderer(_ComCatalogo):
             self.facts,
             self._COM_IMAGEM,
         )
-        self.assertEqual(out.media, "media://a1")
+        self.assertEqual(out.media, _FOTO_A1)
         self.assertTrue(self.validar(out.texto, vinculos=out.vinculos).ok)
 
 

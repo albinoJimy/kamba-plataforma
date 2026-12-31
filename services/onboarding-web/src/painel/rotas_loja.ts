@@ -20,6 +20,7 @@ import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import { parteDaLimitacao } from "./limitacao.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { paginaDasDefinicoes, paginaDoCanal, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { faixaDeReceber } from "./conta_bancaria.ts";
 import { FASE_DO_TESTE } from "./rotas_conta.ts";
 import { actor, canonico, corpoDaReentrada, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 
@@ -46,10 +47,11 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     const porAbrir = goLive?.recusa === true ? goLive.faltas : [];
     // KAM-529. Uma falha aqui não tira a página ao dono: di-lo no lugar.
     const limitacao = await parteDaLimitacao(opcoes.limitacao, sessao.s.tenantId, (erro) => log?.excepcao(erro, "limitacao"));
+    const receber = await faixaDeReceber(opcoes, sessao.s, sessao.fase, (erro) => log?.excepcao(erro, "por_onde_recebe"));
     // KAM-444: a página dos contratos pede o telefone do registo, porque é um acto e não uma consulta.
     const contratos = await opcoes.contratos?.versaoNova(sessao.s.dono).catch((erro: unknown) => (log?.excepcao(erro, "contratos"), false));
     return html(
-      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir, limitacao, contratos === true),
+      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir, `${receber}${limitacao}`, contratos === true),
       200,
       n,
       sessao.renovar,

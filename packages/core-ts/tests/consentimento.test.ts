@@ -58,6 +58,7 @@ import {
   normalizar,
   preencher,
   TEXTO_DA_CONFIRMACAO_DO_PARAR,
+  TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA,
   TEXTO_DO_AVISO_DE_PAUSA,
   VERSAO_DOS_TEXTOS_DO_GATE,
   TEXTO_DO_SABER_MAIS,
@@ -760,6 +761,13 @@ describe("o gate: «Falar com a loja» e «Saber mais» (criterio 3)", () => {
     assert.deepEqual([...(enviadas[0]?.corpo.botoes ?? [])], []);
     // KAM-333, criterio 7: a confirmacao propria, sem reenviar o aviso.
     assert.equal(enviadas[0]?.corpo.texto, preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR, LOJA));
+  });
+
+  it("numa loja parada a confirmação do «PARAR» não convida a escrever outra vez (KAM-605)", async () => {
+    const { gate, enviadas } = montar();
+    await gate.tratar(mensagem(PARAR), { assistenteParado: true });
+    assert.equal(enviadas[0]?.corpo.texto, preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR_PARADA, LOJA));
+    assert.doesNotMatch(enviadas[0]?.corpo.texto ?? "", /escrever/);
   });
 
   it("**texto livre tres vezes acaba numa pessoa**", async () => {

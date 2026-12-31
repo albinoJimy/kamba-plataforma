@@ -66,7 +66,7 @@ def medir_os_dados():
     cliente.consentir("ola")
     r = escrever(cliente, "quero comprar carregador")
     r = tocar(cliente, r, "Confirmar")
-    exigir("pergunta o nome antes de encomendar", "Como se chama" in r["texto"] and not r["opcoes"] and
+    exigir("pergunta o nome antes de encomendar", "Como se chama" in r["texto"] and so_saidas(r) and
            encomendas(cliente) == 0, "encomendou, ou nao perguntou", reply_id=r["id"], encomendas=encomendas(cliente))
     r = escrever(cliente, "12345")
     exigir("um nome so com numeros nao serve", "por letras" in r["texto"] and ficha(cliente) == [], "guardou, ou nao disse porque",

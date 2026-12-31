@@ -29,6 +29,7 @@ import type { DevolucoesDoPainel } from "./devolucoes.ts";
 import type { LeitorDoDia } from "./dia.ts";
 import type { LeitorDosIndicadores } from "./indicadores.ts";
 import type { FichaDoPainel } from "./ficha.ts";
+import type { FotografiaDoPainel } from "./fotografia.ts";
 import type { GestaoDoPainel } from "./gestao.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
@@ -40,6 +41,7 @@ import type { LojaComVariantes } from "./variantes.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
 import type { OpcoesDoEmailDeEntrada } from "./email_de_entrada.ts";
+import type { OpcoesDaSaida } from "./encerramento.ts";
 import type { AprovacoesDoPainel } from "./aprovacao.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
@@ -61,6 +63,7 @@ import type { ContaBancariaDoPainel } from "./conta_bancaria.ts";
 import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
 import type { LimitacaoDoPainel } from "./limitacao.ts";
+import type { MensalidadeDoPainel } from "./mensalidade.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
 
@@ -116,6 +119,8 @@ export interface OpcoesDoPainel {
   readonly pagamento?: PagamentoDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
   readonly ficha?: FichaDoPainel | undefined;
+  /** KAM-606: tirar a fotografia de um produto. Ausente, não há secção e a rota dá 404. */
+  readonly fotografia?: FotografiaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
@@ -128,8 +133,12 @@ export interface OpcoesDoPainel {
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
   /** KAM-580: o email para o código de entrada. Ausente com a flag desligada: as cinco rotas dão 404 e a entrada é só por SMS. */
   readonly emailDeEntrada?: OpcoesDoEmailDeEntrada | undefined;
+  /** KAM-098: o que o dono vê e pede ao encerrar a loja. Ausente com a flag desligada: as rotas dão 404. */
+  readonly saida?: OpcoesDaSaida | undefined;
   /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
   readonly limitacao?: LimitacaoDoPainel | undefined;
+  /** KAM-534: o que a loja paga à KAMBÁ. Ausente com a flag desligada, e a rota dá 404. */
+  readonly mensalidade?: MensalidadeDoPainel | undefined;
   /** Há uma versão nova dos contratos por aceitar? (KAM-444) */
   readonly contratos?: { readonly versaoNova: (casoId: string) => Promise<boolean> } | undefined;
   readonly canal: LeitorDoCanal;

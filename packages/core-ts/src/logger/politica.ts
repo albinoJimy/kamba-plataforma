@@ -265,6 +265,21 @@ function classeValida(classe: unknown): classe is string {
   return grupos.length <= 2 && grupos.every((grupo) => grupo.length <= 4);
 }
 
+/** As classes do SQLSTATE; os `E2BIG` e `EPIPE` do Node também têm cinco sinais. */
+export const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
+
+/**
+ * Um código de erro na forma que o `error_code` aceita (KAM-602).
+ *
+ * O `CODIGO` não aceita `40P01`, `55P03` nem `P0001`: a linha saía sem código, e no modo estrito lançava.
+ * Escrevem-se `40_P01`, `55_P03` e `P_0001`; o que não é um SQLSTATE volta como veio. É aqui e não na forma do
+ * campo: alargá-la deixava passar mais do que códigos.
+ */
+export function codigoDaBase(codigo: string): string {
+  if (!SQLSTATE.test(codigo)) return codigo;
+  return codigo.replace(/([0-9])(?=[A-Z])/g, "$1_").replace(/([A-Z])(?=[0-9]{4})/g, "$1_");
+}
+
 /** `<codigo>` ou `<codigo>:<Classe>`, cada parte com a sua forma. */
 function errorCode(valor: unknown): string | null {
   if (typeof valor !== "string") {

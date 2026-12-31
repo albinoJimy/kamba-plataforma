@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +47,7 @@ NAO_DESVIAM = {
     "purga_das_conversas": "nao compra",
     "apagar_a_pedido": "nao compra",
     "copia_dos_dados": "nao compra",
+    "corrigir_telefone": "nao compra",
     "releitura": "nao compra: os produtos dela estao pausados",
     "resposta_no_painel": "desvia ela propria, porque escreve como o ficticio",
     "aprovacao_do_dono": "desvia ela propria, porque responde como o ficticio",
@@ -82,6 +84,9 @@ class Base:
         self.emitidos: dict[str, bool] = {}
         self.clientes: list = []
         self.por_confirmar, self.recusadas = 0, []
+        #: O ConfigMap do desvio (KAM-608): o `data`, ou `None` se ainda nao existe. E do cluster, e nao da pasta.
+        self.registo: dict | None = None
+        self.kubectl_recusa = 0
 
     def aviso(self, evento: str, hora: int | None = None, chegou: bool = True) -> None:
         hora = self.hora if hora is None else hora
@@ -134,6 +139,21 @@ class Base:
                 self.bd.execute("INSERT INTO platform.held_notices VALUES ('t', ?, 'dono', 'guardado', '', 0, ?)", (evento, self.hora))
         return condicao()
 
+    def kubectl(self, *args, entrada=None, tempo=None):
+        if self.kubectl_recusa:
+            self.kubectl_recusa -= 1
+            return subprocess.CompletedProcess(args, 1, "", "")
+        assert args[:2] == ("-n", "kamba-staging"), args
+        if args[2] == "get":
+            assert args[3:5] == ("configmap", "kamba-dono-desviado"), args
+            return subprocess.CompletedProcess(args, 0, "" if self.registo is None else json.dumps({"data": self.registo}), "")
+        assert args[2:4] == ("apply", "--server-side"), args
+        objecto = json.loads(entrada)
+        assert (objecto["kind"], objecto["metadata"]["name"]) == ("ConfigMap", "kamba-dono-desviado")
+        assert all(isinstance(v, str) for v in objecto["data"].values()), "um ConfigMap so leva texto"
+        self.registo = objecto["data"]
+        return subprocess.CompletedProcess(args, 0, "", "")
+
     def espaco(self) -> dict:
         """Um processo novo sobre a mesma loja."""
         base = self
@@ -149,7 +169,7 @@ class Base:
                 self.contacto = f"ficticio{base.bd.execute('SELECT count(*) FROM platform.contacts').fetchone()[0]}"
                 base.bd.execute("INSERT INTO platform.contacts VALUES ('t', ?, 'cliente')", (self.contacto,))
 
-        espaco = {"json": json, "time": mock.Mock(), "TENANT": "t", "ESPEC": {"tenant": "t"},
+        espaco = {"json": json, "time": mock.Mock(), "TENANT": "t", "ESPEC": {"tenant": "t"}, "ESPACO": "kamba-staging", "kubectl": self.kubectl,
                   "Falhou": Falhou, "Cliente": Cliente, "clientes": self.clientes,
                   "sql": self.sql, "um": lambda t: (self.sql(t) or [[""]])[0][0], "esperar": self.esperar,
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
@@ -170,6 +190,7 @@ class TestDesvio(unittest.TestCase):
 
     def reposto(self) -> None:
         self.assertEqual(self.base.quem(), VERDADEIRO)
+        self.assertFalse(self.base.registo)
         self.assertEqual(list(Path(self.base.pasta).iterdir()), [])
 
     def morrer_a_meio(self) -> None:
@@ -265,6 +286,39 @@ class TestDesvio(unittest.TestCase):
             self.assertEqual(self.base.avisos()["do morto"], "calado")
             self.assertEqual(self.base.quem(), (("ficticio3",),) * 3)
         self.reposto()
+
+    def test_um_desvio_que_ficou_no_ficheiro_antigo_repoe_se(self) -> None:
+        """Uma medicao de antes do KAM-608 que morreu a meio deixou o registo no no, e nao no cluster."""
+        self.morrer_a_meio()
+        registo, self.base.registo = self.base.registo, None
+        (Path(self.base.pasta) / ".kamba-dono-desviado-t.json").write_text(json.dumps(registo), encoding="utf-8")
+        self.base.espaco()["recuperar_o_dono"]()
+        self.reposto()
+
+    def test_sem_ler_ou_sem_escrever_o_registo_nao_se_desvia(self) -> None:
+        for recusas in (1, 2):
+            with self.subTest(recusas=recusas):
+                original = self.base.kubectl
+                pedidos: list[str] = []
+
+                def kubectl(*args, **kw):
+                    pedidos.append(args[2])
+                    # A leitura, ou so a escrita.
+                    self.base.kubectl_recusa = int(recusas == 1 or args[2] == "apply")
+                    return original(*args, **kw)
+
+                self.espaco["kubectl"] = kubectl
+                with self.assertRaises(Falhou), self.espaco["dono_desviado"]():
+                    self.fail("mediu")
+                self.assertEqual(pedidos, ["get"] if recusas == 1 else ["get"] + ["apply"] * 3)
+
+                self.reposto()
+
+    def test_uma_recusa_do_cluster_ao_esquecer_nao_salta_o_resto_da_reposicao(self) -> None:
+        self.espaco["registar_o_desvio"]("v", 1)
+        self.base.kubectl_recusa = 2
+        self.espaco["esquecer_o_desvio"]()
+        self.assertIsNone(self.espaco["desvio_por_repor"]())
 
     def test_a_recuperacao_nao_devolve_o_papel_com_avisos_a_caminho(self) -> None:
         self.morrer_a_meio()

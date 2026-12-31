@@ -9,12 +9,15 @@ nasceu a 2026-12-07 e nada la dentro tem 90 dias. Aqui dois clientes ficticios c
 2. a tarefa corre a serio: em cada tabela sai o do primeiro e fica o do segundo, e o `purge_log` diz os mesmos numeros;
 3. o mesmo no Chatwoot, pela volta do `onboarding-lote`.
 
+Com `--so-o-chatwoot` corre so o ponto 3, e na base nada se apaga.
+
 **Apaga a serio**, e por isso a contagem vem primeiro, na base e no Chatwoot. As outras classes da tarefa (eventos, ficheiros,
 memoria do assistente parada ha 30 dias) saem umas horas antes das 03:00, em que sairiam na mesma.
 
 **Limites.** O tempo anda pelas datas, e nao pelo relogio. A `draft_decisions`, a `tool_idempotency` e a `tool_audit` levam
 linhas ficticias: a ultima nao deixa mudar uma data. As passagens so se medem nos ensaios: a mais recente de cada conversa fica
-sempre. Fica uma linha ficticia na `tool_audit`, que a volta das 03:00 leva um ou dois dias depois.
+sempre. Fica uma linha ficticia na `tool_audit`, que a volta das 03:00 leva um ou dois dias depois; uma
+medicao que pare a meio deixa duas, e a seguinte conta com elas.
 
 `python -m k3s_staging --root .. purga-das-conversas --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -39,9 +42,12 @@ NODE = r"""
 const raiz = process.cwd();
 const { MetricaDasConversas, conversasDoAtendimento } = await import(raiz + '/services/onboarding-web/src/lote/conversas.ts');
 const { opcoesDoConjunto } = await import(raiz + '/services/onboarding-web/src/lote/processo.ts');
-const { EnvSecretProvider } = await import(raiz + '/packages/core-ts/src/secrets/index.ts');
 const { createRequire } = await import('node:module');
-const pg = createRequire(raiz + '/services/onboarding-web/src/lote.ts')('pg');
+const { pathToFileURL } = await import('node:url');
+const doServico = createRequire(raiz + '/services/onboarding-web/src/lote.ts');
+// A mesma copia que o `conversas.ts` usa: com a do `src`, o segredo que falta era de outra classe, e o servico nao o reconhecia.
+const { EnvSecretProvider } = await import(pathToFileURL(doServico.resolve('@kamba/core-ts/secrets')).href);
+const pg = doServico('pg');
 const lote = new pg.Pool({ ...opcoesDoConjunto(process.env.KAMBA_LOTE_DB_URL ?? '', 'lote'), application_name: 'medicao-kam-564', max: 2 });
 const vistos = [];
 const log = Object.fromEntries(['info', 'warn', 'error'].map((n) => [n, (l) => vistos.push(l.error_code ?? l.outcome)]));
@@ -121,11 +127,37 @@ def linhas_de(cliente):
         for t, (data, _) in DE_QUEM.items()) + ";")}
 
 
+def com_as_de_outra_vez(sai):
+    """Uma medicao que parou a meio deixa na `tool_audit` a linha ficticia vencida, que so a tarefa pode apagar: conta-se com as desta."""
+    sobras = um("/*q:de_outra_vez*/ SELECT count(*) FROM platform.tool_audit WHERE tenant_id = '%s' AND turn_id LIKE 'medicao-564-%%' "
+                "AND turn_id NOT LIKE '%s-%%' AND tool = 'medicao' AND ts < now() - interval '91 days';" % (TENANT, MARCA))
+    return {**sai, "tool_audit": sai["tool_audit"] + int(sobras)}
+
+
 def no_purge_log(modo, desde):
     """tabela -> linhas, da classe `conversas`, e o que nao acabou em `ok`."""
     lidas = sql("/*q:purge_log*/ SELECT split_part(tabela, '.', 2), resultado, coalesce(motivo, ''), sum(linhas) FROM platform.purge_log "
                 "WHERE classe = 'conversas' AND modo = '%s' AND registado_at >= '%s' GROUP BY 1, 2, 3;" % (modo, desde))
     return {l[0]: int(l[3]) for l in lidas if l[1] == "ok" and int(l[3])}, [l[:3] for l in lidas if l[1] != "ok"]
+
+
+def do_registo(texto):
+    """O que se pode dizer do registo de um Pod que falhou: codigos, o sitio e o nome do erro. Nunca a mensagem, que pode levar valores."""
+    visto = []
+    for linha in texto.splitlines():
+        sitio = re.match(r'  File "([^"]+)", line ([0-9]+)', linha)
+        erro = re.match(r"([A-Za-z_][A-Za-z0-9_.]*)(:|$)", linha)
+        if sitio:
+            visto.append("%s:%s" % sitio.groups())
+        elif linha.startswith("{"):
+            try:
+                lida = json.loads(linha)
+                visto.append(" ".join(str(lida[c]) for c in ("outcome", "error_code") if lida.get(c)))
+            except ValueError:
+                continue
+        elif erro and not linha.startswith("Traceback"):
+            visto.append(erro.group(1))
+    return [v for v in visto if v][-8:]
 
 
 def correr_a_tarefa(sufixo, codigo=None):
@@ -150,7 +182,12 @@ def correr_a_tarefa(sufixo, codigo=None):
         estado = json.loads(kubectl("-n", ESPACO, "get", "job", nome, "-o", "json", tempo=60).stdout or "{}").get("status", {})
         return "ok" if estado.get("succeeded") else "falhou" if estado.get("failed") else None
     try:
-        return esperar(fim, 600)
+        acabou = esperar(fim, 600)
+        if acabou != "ok":
+            # Antes de o `Job` se apagar: o registo vai com ele, e a 2026-12-30 a causa perdeu-se assim.
+            registo = kubectl("-n", ESPACO, "logs", "job/" + nome, "-c", TAREFA, "--tail=60", tempo=60)
+            emitir("o registo do Pod que falhou", False, visto=do_registo(registo.stdout), lido=registo.returncode == 0)
+        return acabou
     finally:
         with a_repor():
             kubectl("-n", ESPACO, "delete", "job", nome, "--wait=false", tempo=60)
@@ -171,16 +208,18 @@ def medir_a_base(vencido, por_vencer):
     envelhecer(por_vencer, POR_VENCER)
     sai, fica = linhas_de(vencido), linhas_de(por_vencer)
     exigir("ha o que medir em cada tabela", all(sai.values()) and all(fica.values()), "uma tabela ficou sem linhas", sai=sai, fica=fica)
+    esperado = com_as_de_outra_vez(sai)
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     fim = correr_a_tarefa("conta", SO_CONTAR)
     contado, por_fazer = no_purge_log("dry_run", desde)
-    exigir("a contagem diz so o que envelheceu", fim == "ok" and contado == sai and not por_fazer,
-           "ha mais do que o cliente ficticio para apagar, ou a contagem falhou: nada se apagou", fim=fim, contado=contado, sem_ok=por_fazer)
+    exigir("a contagem diz so o que envelheceu", fim == "ok" and contado == esperado and not por_fazer,
+           "ha mais do que o cliente ficticio para apagar, ou a contagem falhou: nada se apagou", fim=fim, contado=contado, esperado=esperado, sem_ok=por_fazer)
     exigir("contar nao apaga", (linhas_de(vencido), linhas_de(por_vencer)) == (sai, fica), "faltam linhas depois de so contar")
+    esperado = com_as_de_outra_vez(sai)
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     fim = correr_a_tarefa("apaga")
     apagado, por_fazer = no_purge_log("efectiva", desde)
-    exigir("a tarefa corre e diz o que apagou", fim == "ok" and apagado == sai and not por_fazer, "os numeros nao sao os da contagem",
+    exigir("a tarefa corre e diz o que apagou", fim == "ok" and apagado == esperado and not por_fazer, "os numeros nao sao os da contagem",
            fim=fim, apagado=apagado, sem_ok=por_fazer)
     exigir("o que venceu saiu", not any(linhas_de(vencido).values()), "ficou conteudo com mais de 91 dias", ficou=linhas_de(vencido))
     exigir("o que falta meio dia para vencer ficou", linhas_de(por_vencer) == fica, "saiu conteudo dentro do prazo", ficou=linhas_de(por_vencer))
@@ -205,7 +244,7 @@ def medir_o_chatwoot(vencida, por_vencer):
     exigir("o purge_log diz a conversa apagada", linhas == [["ok", "1"]], "o registo nao bate", linhas=linhas)
 
 
-def medir_a_purga():
+def medir_a_purga(com_a_base):
     dois = [Cliente(), Cliente()]
     passagens = []
     for cliente in dois:
@@ -214,22 +253,29 @@ def medir_a_purga():
     # Um aviso por tratar de uma resposta que a purga levasse acabava na fila de mortos.
     esperar_pelos_avisos(", ".join("'%s'" % c.contacto for c in dois), min(c.escritas[0] for c in dois))
     try:
-        medir_a_base(*dois)
+        if com_a_base:
+            medir_a_base(*dois)
         medir_o_chatwoot(*passagens)
     finally:
         with a_repor():
+            # Sem a parte da base nao ha nada destes clientes nas duas, e a ordem nao apaga nada.
             for tabela in ("draft_decisions", "tool_idempotency"):
                 sql("/*q:arrumar*/ DELETE FROM platform.%s WHERE %s;" % (tabela, " OR ".join("(%s)" % quais(tabela, c) for c in dois)))
 '''
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], so_o_chatwoot: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("purga-das-conversas: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_purga()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, f"    medir_a_purga(com_a_base={not so_o_chatwoot})\n")
     codigos = f"SO_CONTAR = {SO_CONTAR!r}\nNODE_DA_PURGA = {NODE!r}\nRUBY_DA_PURGA = {RUBY!r}\n"
     return texto.replace(conversa.ANCORA, codigos + MEDICAO + "\n\n" + conversa.ANCORA)
+
+
+def argumentos(analisador) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--so-o-chatwoot", action="store_true", help="so o ponto 3: a tarefa que apaga na base nao se lanca")
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
@@ -237,4 +283,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=2400, em_directo=True)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, opcoes.so_o_chatwoot), tempo=2400, em_directo=True)

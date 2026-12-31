@@ -19,7 +19,9 @@ from tests import factories
 from tests.base import BASE_DESCARTAVEL, ComBase
 from tests_lote import node
 
-sys.path.insert(0, str(node.RAIZ / "libs/py-core/src"))
+for _pasta in ("libs/py-core/src", "tools"):
+    sys.path.insert(0, str(node.RAIZ / _pasta))
+from k3s_staging import purga_das_conversas  # noqa: E402
 from kamba_core.retencao import hold, politica  # noqa: E402
 
 VOLTA = """
@@ -38,6 +40,26 @@ await metrica.volta({ lote, cofre: { get: async () => 'x' }, chatwoot: {
 } }, { info() {}, warn() {}, error: (c) => erros.push(c) });
 await lote.end();
 process.stdout.write('\\n' + JSON.stringify({ apagadas, erros, metrica: metrica.exposicao() }) + '\\n');
+"""
+
+#: O troco da medicao de `staging`, tal e qual, contra um Chatwoot de HTTP: a conversa 1 venceu, a 2 nao. Nao ha *token* de leitura do
+#: cofre, como la, e o da loja vem do ambiente.
+CHATWOOT_FALSO = """
+process.chdir('../..');
+const { createServer } = await import('node:http');
+const ha = new Map([[1, 91.5], [2, 90.5]]);
+const hora = (dias) => Math.floor(Date.now() / 1000 - dias * 86400);
+const servidor = createServer((q, r) => {
+  const minha = q.url.startsWith('/api/v1/accounts/9640001/') && q.headers.api_access_token === 'token-de-ensaio';
+  const id = Number(/conversations\\/(\\d+)$/.exec(q.url)?.[1] ?? 0);
+  if (minha && q.method === 'DELETE') ha.delete(id);
+  const corpo = id ? { id, last_activity_at: hora(ha.get(id) ?? 0) }
+    : { data: { payload: minha ? [...ha].map(([i, dias]) => ({ id: i, last_activity_at: hora(dias) })) : [] } };
+  r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
+});
+await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
+Object.assign(process.env, { KAMBA_CHATWOOT_URL: `http://127.0.0.1:${servidor.address().port}`, KAMBA_PURGA_DO_CHATWOOT: 'ligada',
+  KAMBA_SECRET_CHATWOOT_USER_TOKEN__@LOJA@: 'token-de-ensaio' });
 """
 
 
@@ -101,3 +123,18 @@ class TestConversasDoChatwoot(ComBase):
             (retida, *comum, "retida", "hold_tenant", 0, politica.VERSAO_DA_POLITICA, prazo),
             (com_cliente, *comum, "retida", "hold_contacto", 0, politica.VERSAO_DA_POLITICA, prazo),
         ])
+
+    def test_o_troco_da_medicao_de_staging_corre_a_volta_do_servico(self) -> None:
+        """2026-12-30: a medicao trazia outra copia do cofre, e a volta parava num segredo que o servico sabe que pode faltar."""
+        loja = self.loja(9_640_001)
+        # A volta corre por todas as lojas, e outras baterias deixam contas: com token e sem conversas, nao contam como falta.
+        self.cursor.execute("SELECT tenant_id::text FROM platform.handoff_accounts WHERE tenant_id <> %s", (loja,))
+        outras = {f"KAMBA_SECRET_CHATWOOT_USER_TOKEN__{t.replace('-', '_')}": "outra-loja" for (t,) in self.cursor.fetchall()}
+        texto = (CHATWOOT_FALSO.replace("@LOJA@", loja.replace("-", "_"))
+                 + f"Object.assign(process.env, {json.dumps(outras)});\n" + purga_das_conversas.NODE
+                 + "servidor.close();\nprocess.stdout.write(JSON.stringify([...ha.keys()]) + '\\n');\n")
+        with tempfile.TemporaryDirectory() as pasta:
+            r = node.correr(["--input-type=module", "-e", texto], Path(pasta) / "saida")
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        vistos, ficaram = (json.loads(linha) for linha in r.stdout.strip().splitlines()[-2:])
+        self.assertEqual((vistos, ficaram), (["atendimento_purga_em_dia"], [2]))

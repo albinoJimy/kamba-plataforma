@@ -283,6 +283,9 @@ class RegistoFake:
     despublicar_nome_novo: bool = False
     falhar_oferta: bool = False
     falhar_rascunho: bool = False
+    #: KAM-362: a chave da fotografia de cada publicacao que a levou, por `sku`, e a falha a pedido.
+    fotos: dict[str, str] = field(default_factory=dict)
+    falhar_foto: bool = False
     #: KAM-388: as fichas gravadas, e a falha a pedido.
     fichas: list[tuple[str, str, dict[str, Campo]]] = field(default_factory=list)
     falhar_ficha: bool = False
@@ -320,10 +323,17 @@ class RegistoFake:
         confirmacao: ConfirmacaoDoDono,
         *,
         stock: int | None = None,
+        foto_ref: str | None = None,
         tecto_s: float | None = None,
     ) -> None:
         self.tectos.append(tecto_s)
         _esperar(self.relogio, self.demora_s, tecto_s)
+        if foto_ref is not None:
+            # KAM-362: so muda a fotografia de um produto que ja la esta.
+            if self.falhar_foto:
+                raise RuntimeError("registo em baixo")
+            self.fotos[sku] = foto_ref
+            return
         self.publicados.append((tenant_id, sku, confirmacao))
         self.stocks[sku] = stock
         anterior = self.ofertas.get((tenant_id, sku))

@@ -573,6 +573,61 @@ tests:
               resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
 
+  # ========================== KAM-600: os dois alertas de seguranca do AGR
+
+  - interval: 1m
+    name: "tool_com_dados_de_outro: a primeira, serie nascida a 1 — dispara, e resolve passada a janela"
+    input_series:
+      - series: 'agr_tool_tenant_mismatch_total{job="agr",instance="agr-1:8000"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: tool_com_dados_de_outro
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+              job: agr
+              instance: agr-1:8000
+            exp_annotations:
+              resumo: Uma accao com dados de outro contacto ou de outra loja foi recusada.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+      - eval_time: 60m
+        alertname: tool_com_dados_de_outro
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_com_fuga_travada: a primeira, serie nascida a 1 — dispara, e resolve passada a janela"
+    input_series:
+      - series: 'agr_guard_out_total{job="agr",instance="agr-1:8000",veredicto="fuga"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: resposta_com_fuga_travada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+              job: agr
+              instance: agr-1:8000
+              veredicto: fuga
+            exp_annotations:
+              resumo: Uma resposta ao cliente levava dados que nao podem sair, e foi travada.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K10-incidente-de-seguranca.md
+      - eval_time: 60m
+        alertname: resposta_com_fuga_travada
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_com_fuga_travada: as respostas aceites a subir nao disparam"
+    input_series:
+      - series: 'agr_guard_out_total{job="agr",instance="agr-1:8000",veredicto="ok"}'
+        values: '0+3x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: resposta_com_fuga_travada
+        exp_alerts: []
+
   # ===================================== KAM-353: o que nao chega ao cliente
 
   - interval: 1m
@@ -813,13 +868,26 @@ tests:
         exp_alerts: []
 
   - interval: 1m
-    name: "51 respostas antigas e nenhuma nova: nenhuma das regras dispara"
+    name: "51 respostas antigas e nenhuma nova: so a das antigas dispara, e fechar as entradas cala-a"
     input_series:
       - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
         values: '0+60x240'
       - series: 'evt_dlq_open{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
-        values: '51x240'
+        values: '51x200 stale'
     alert_rule_test:
+      - eval_time: 200m
+        alertname: resposta_por_tratar_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: agent.replied
+            exp_annotations:
+              resumo: "Uma resposta que o cliente nao recebeu esta por tratar ha mais de um dia."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 215m
+        alertname: resposta_por_tratar_na_fila_de_mortos
+        exp_alerts: []
       - eval_time: 200m
         alertname: pagamento_na_fila_de_mortos
         exp_alerts: []
@@ -832,6 +900,38 @@ tests:
       - eval_time: 200m
         alertname: fila_de_mortos_por_ler
         exp_alerts: []
+
+  - interval: 1h
+    name: "uma resposta por tratar nunca fica sem alerta: o dia acaba e a das antigas pega (KAM-006)"
+    input_series:
+      - series: 'evt_dlq_open{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x48'
+      - series: 'evt_dlq_age_seconds{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+3600x24 stale'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: resposta_por_tratar_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: resposta_por_tratar_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: agent.replied
+            exp_annotations:
+              resumo: "Uma resposta que o cliente nao recebeu esta por tratar ha mais de um dia."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 48h
+        alertname: resposta_por_tratar_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: agent.replied
+            exp_annotations:
+              resumo: "Uma resposta que o cliente nao recebeu esta por tratar ha mais de um dia."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
   - interval: 1m
     name: "51 respostas antigas e uma nova: TEM de disparar"
@@ -1983,6 +2083,38 @@ tests:
             exp_annotations:
               resumo: "Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
+  # KAM-606.
+  - interval: 1m
+    name: "fotografia_por_apagar: uma hora certa nao chega; mais de uma hora, ou sem medida, TEM de disparar"
+    input_series:
+      - series: 'foto_retirada_por_apagar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x20 _x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: fotografia_por_apagar
+        exp_alerts: []
+      - eval_time: 38m
+        alertname: fotografia_por_apagar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
+      - eval_time: 58m
+        alertname: fotografia_por_apagar
+        exp_alerts: []
+      - eval_time: 95m
+        alertname: fotografia_por_apagar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma fotografia que um dono tirou continua no armazenamento ha mais de uma hora, ou ninguem o mede. Os clientes ja nao a recebem."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/fotografia-por-apagar.md
 
   # KAM-547.
   - interval: 1m

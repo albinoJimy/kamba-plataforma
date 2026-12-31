@@ -725,7 +725,7 @@ describe("onboarding-web: com o envio de SMS desligado (KAM-574)", () => {
     assert.equal(m.sms.quantosSairam, 0);
     const pagina = await (await m.app.request(`/entrar?c=${encodeURIComponent(token(m))}`)).text();
     assert.match(pagina, /"sem_codigos" \? SEM_CODIGOS/);
-    assert.match(pagina, /nao conseguimos enviar codigos/);
+    assert.match(pagina, /não conseguimos enviar códigos/);
   });
 
   it("o envio recusa sem gastar a quota do telefone", async () => {

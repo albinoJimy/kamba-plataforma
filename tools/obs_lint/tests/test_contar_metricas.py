@@ -252,6 +252,8 @@ class TestRepositorio(unittest.TestCase):
         # declarados e nao servidos: a fila nao tem processo proprio, e o
         # `onboarding-web` nao tem rota `/metrics`. Quem a servir e o *job* que
         # o seguimento do KAM-089 escrever.
+        # KAM-534: os passos da regua da mensalidade, servidos pelo lote so com a `KAMBA_MENSALIDADE` ligada.
+        "packages/core-ts/src/pagamentos/regua.ts",
         "packages/core-ts/src/revisao/metricas.ts",
         # Nasceu com o KAM-116 (agregador de SMS) **depois de este ticket
         # fundir**, e e o segundo exemplo da mesma coisa que o
@@ -331,7 +333,7 @@ class TestRepositorio(unittest.TestCase):
         # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/provisionamento.ts",
         "services/onboarding-web/src/painel/metricas.ts",
-        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
+        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017.
         "services/onboarding-web/src/alertas/processo.ts",
     )
 

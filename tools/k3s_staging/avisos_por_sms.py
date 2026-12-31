@@ -11,10 +11,10 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e o dono sintetico, a compr
 que o dono recebe para confirmar o numero nao se mede aqui: sai tambem pelo falso, e ninguem o le. As voltas correm
 num processo novo dentro do Pod, com a hora dada, para a medicao servir tambem de noite.
 
-**Com `--a-serio`** o SMS sai pela Kassala e **custa dinheiro**: vai para o primeiro numero da lista autorizada, lido e cifrado
+**Com `--a-serio`** o SMS sai pelo fornecedor escolhido e **custa dinheiro**: vai para o primeiro numero da lista autorizada, lido e cifrado
 dentro do Pod do lote, e nenhum numero sai do no. So das 8 h as 20 h de Luanda. Se um pagamento antigo ja esperava pelo dono,
-a volta do proprio lote pode mandar um segundo. So com a autorizacao de quem o recebe. `entregue` quer dizer aceite pela
-Kassala: a chegada, o remetente e o texto ve-os quem tem o telefone.
+a volta do proprio lote pode mandar um segundo. So com a autorizacao de quem o recebe. `entregue` quer dizer aceite pelo
+fornecedor: a chegada, o remetente e o texto ve-os quem tem o telefone.
 
 **O que muda em `staging`.** O papel de dono e o numero para SMS voltam ao que eram. Fica **uma encomenda sintetica** por
 pagar do `stg-carregador`, com o contacto dela. Nao corras isto durante uma instalacao.
@@ -138,7 +138,7 @@ def medir_os_avisos_por_sms():
     lote = no_lote(numero=O_NUMERO)
     exigir("o lote esta ligado", lote["ligado"], "falta uma chave no lote", ditos=lote.get("ditos"))
     if A_SERIO:
-        exigir("o fornecedor verdadeiro", lote["fornecedor"] == "kassala" and bool(lote["cifrado"]),
+        exigir("o fornecedor verdadeiro", lote["fornecedor"] != "fake" and bool(lote["cifrado"]),
                "o lote esta no falso, ou a lista esta vazia: nao saiu nada", ditos=lote["ditos"])
     recuperar_o_dono()
     antes, numero, desde = quem_e_o_dono(), numero_de_antes(), agora()

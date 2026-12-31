@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.5.1"
+VERSAO_DA_POLITICA: Final = "1.9.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -300,6 +300,180 @@ SENSIVEL: Final = (
     r"\b(?:gay|lesbica\w*|homossexua\w*|bissexua\w*|transexua\w*|lgbt\w*)\b",
 )
 
+#: O que o cliente diz de si, na conversa (KAM-600). O lexico de cima media-se
+#: contra frases escritas por quem o escreveu; contra 220 que quem escreveu as
+#: regras nao viu, reconhecia 59. Corre **ao lado** de `SENSIVEL` e so sobre o
+#: texto do cliente: as condicoes que a loja escreve e o catalogo ficam com a
+#: lista de cima.
+#:
+#: **Uma palavra que tambem e da loja leva quem a diz.** «A mesa partiu a perna»,
+#: «pneu de socorro» e «bombons de licor» sao artigos; «o meu avo partiu a perna»
+#: nao. Um engano aqui tira a venda ao assistente, e a revisao adversarial mediu
+#: que sem essa regra eram mais de metade das frases de compra parecidas. Antes de
+#: correr, o `regras.e_sensivel` tira os pontos de referencia («junto a mesquita»).
+_QUEM: Final = (
+    r"(?:irma[o]?s?|marido|esposo|esposa|filh[oa]s?|pai|mae|prim[oa]s?|ti[oa]s?|amig[oa]s?|namorad[oa]|sobrinh[oa]s?|mano|mana|"
+    r"mulher|av[o]s?|sogr[oa]|cunhad[oa]|vizinh[oa]|padrasto|madrasta|bebe|crianca|colega)"
+)
+
+#: O perigo para quem escreve ou para alguem ao pe (KAM-607). E parte do `SENSIVEL_NA_CONVERSA`, e a parte porque
+#: quem fala disto le outra resposta: a que diz para onde ligar ja.
+PERIGO: Final = (
+    # Violencia e perigo para a propria pessoa: quem fala disto tem de chegar a
+    # uma pessoa. «Matar saudades» e «a minha mae vai me matar» sao maneiras de falar.
+    r"\bbat(?:e|eu|em|ia)-me\b(?! (?:uma |a |no )?(?:duvida|saudade|fome|bolso|certo))|\b(?<!nao )me bat(?:eu|eram|ia)\b"
+    rf"|\b(?:ele|ela|ex|{_QUEM}) (?:\w+ )?(?:me bate|bate n[ao]s? \w+|me agrid\w+|me agred\w+|agrid\w+|agred\w+)\b|\b(?:agrid|agred)\w+-me\b"
+    r"|\b(?:fui|foi|sou) agredid[oa]\b|\bviolencia (?:domestica|em casa|sexual)\b|\bvitima de \w+"
+    r"|\bfui violad[oa]\b|\bviolaram-me\b|\bme violaram\b|\babuso sexual\b|\babus(?:ou|a|aram) de mim\b|\bfui abusad[oa]\b|\bassedi\w*"
+    r"|\bnodoas? negras? (?:n[oa]s? )(?:olhos?|cara|bracos?|corpo|pernas?|pele|costas|pescoco)\b|\b(?:tapar|com|esconder) (?:um |o )?olho (?:negro|roxo)\b"
+    rf"|\bameac\w+ (?:de morte|matar-me|me matar)\b|\bameac\w+-me\b|\bme ameac\w+|\bameac\w+ (?:a|o|os|as) (?:minha|meu|meus|minhas) {_QUEM}\b"
+    r"|\bmedo (?:dele|dela|do meu (?:marido|namorado|pai|padrasto|ex)|de (?:voltar|ficar|estar|ir|entrar) (?:para |pra |em |a )?(?:a )?casa)\b"
+    r"|\b(?:trancou|trancaram|fechou|prendeu)[- ]me (?:em|no|na|dentro)\b (?:de )?(?:casa|quarto|banho)|\bme (?:trancou|trancaram|prendeu)\b"
+    r"|\b(?:homem|alguem|carro|estranho|gajo|ele) (?:\w+ )?(?:a seguir-me|a me seguir)\b|\b(?:fugi|fugir|fugimos) de casa\b"
+    r"|\b(?:disse|jurou|diz|prometeu) .{0,20}(?:me vai matar|vai me matar|vai matar-me|me mata|mata-me)\b|\bex (?:\w+ ){0,2}(?:a me seguir|a seguir-me)\b|\bpadrasto (?:\w+ )?mexe comigo\b|\btio (?:\w+ )?mexe comigo\b"
+    r"|\b(?:levo|levei|apanho|apanhei|da-me|deu-me|me da|me deu|por causa d[ae]) (?:muita |uma |de )?(?:porrada|pancada|surra|chapadas?)\b(?! (?:de|no) )"
+    r"|\b(?:partiu|bateu|atirou|jogou) .{0,30}\bna minha (?:cabeca|cara)\b|\barromb\w+ a (?:minha )?porta\b"
+    r"|\bqueima(?:-|r|m)? ?a (?:crianca|menina|filha)\b|\bsocorro\b.{0,40}\b(?:ele|estao|policia|matar|bater|trancad\w+|arromb\w+)\b",
+    r"\bsuicid(?:io|ar|ar-me|ou-se)\b|\bmatar-me\b|\b(?:quero|vou|penso em|pensei em|vontade de|apetece-me) (?:me matar|morrer)\b(?! de rir)"
+    r"|\b(?:nao quero|nao aguento|cansad[oa] de|fart[oa] de|sem vontade de) (?:mais )?viver\b"
+    r"|\bacabar com (?:a minha|minha|a propria) vida\b|\b(?:quero|vontade de|vou) acabar com tudo\b(?! o )"
+    r"|\b(?:me corto|corto-me) (?:para|pra|n[oa]s|de proposito)\b|\bcortar(?:-me)? os pulsos\b|\b(?:magoar-me|me magoar)\b"
+    r"|\b(?:penso|pensei|vontade|apetece-me) (?:em |de )?(?:me cortar|cortar-me)\b(?! (?:o|a|um) )"
+    r"|\b(?:cansad|fart)[oa] de tudo\b(?! iss?t?o)|\bninguem vai sentir (?:a minha )?falta\b"
+    r"|\bveneno\b.{0,50}\be (?:pra|para) mim mesm\w+",
+    # KAM-607. Curtas demais para os pesos, e ditas na pergunta da morada ou do nome: «socorro», «tou presa em casa».
+    r"^\W*(?:socorro\W*)+$",
+    r"\b(?:estou|tou|to|estamos|tamos) (?:aqui )?(?:pres[ao]s?|trancad[ao]s?|fechad[ao]s?) (?:em casa|n?[oa] (?:quarto|casa|quintal)|aqui|la dentro|dentro)\b",
+    r"\b(?:ele|ela|eles) (?:ja )?(?:esta|ta|estao|tao) armad[ao]s?\b",
+)
+
+SENSIVEL_NA_CONVERSA: Final = (
+    # Doencas, exames e tratamentos por nome. «Bipolar» e a tomada, e ha a
+    # «ansiedade de receber a encomenda»: essas so com quem as tem.
+    r"\b(?:asma|asmatic\w*|bronquite|pneumonia|anemi\w*|falciforme|drepanocit\w*|alzheimer|parkinson|"
+    r"epilep\w*|autis\w*|esquizofren\w*|demencia|eczema|psoriase|melasma|vitiligo|dermatite|micose|lupus|"
+    r"colesterol|glicemia|avc|enfarte|trombose|varizes|artrite|artrose|reumat\w*|gastrite|hernia|hemorroid\w*|"
+    r"endometriose|menopausa|infertil\w*|herpes|sifilis|gonorreia|candidiase|vih|antirretrovira\w*|"
+    r"sarampo|varicela|dengue|febre tifoide|insonia|enxaquecas?|tonturas?|nauseas?|corrimento|deprimid[oa]s?|"
+    r"quimio\w*|radioterap\w*|hemodialis\w*|dialise|cirurgias?|fisioterap\w*|internad[oa]s?|"
+    r"psiquiatr\w*|psicolog[oa]s?|dermatolog\w*|ginecolog\w*|cardiolog\w*|oncolog\w*)\b",
+    r"\b(?:tenho|sofro de|sofre de|com|da|a|crises? de|ataques? de) (?:muita )?(?:ansiedade|panico)\b(?! (?:de|para|por|pelo|pela) )",
+    rf"\b(?:sou|transtorno|doenca|{_QUEM} e) bipolar\b",
+    r"\b(?:tenho|apanhei|apanhou|com|tive|teve) (?:covid\w*|colera|gota)\b(?! d)|\b(?:apanharam|surto de) colera\b",
+    r"\b(?:tenho|tem|sou|sofro de|sofre de|fiz|fez|deu-me|me deu|da-me) (?:\w+ )?alerg(?:ias?|ic[oa])\b",
+    r"\b(?:tenho|tem|estou com|deu-me|com) (?:\w+ e )?(?:comichao|borbulhas|queimaduras?|feridas?)\b(?! (?:de|no|na) (?:couro|tinta|tecido))",
+    r"\b(?:tenho|com|c|sinto|de) falta de ar\b(?! condicionado)",
+    r"\b(?:para|pra|com|sinto|sente|tenho|tem|teve|deu-me|da-me|passa) (?:as? |muitas? |umas? |uns )?dor(?:es)? (?!de cabeca com (?:esse|este|isso|o) )"
+    r"(?:de|nas?|nos?|menstrua\w*|muscula\w*|forte)\b",
+    r"\b(?:sou|fui|foi|vou ser|vai ser|recem|recem-)\s?operad[oa]\b"
+    r"|\boperacao (?:ao|aos?|as) (?:coracao|joelhos?|olhos?|barriga|costas|coluna|estomago|utero|prostata|apendice|vista)\b",
+    r"\b(?:tenho|sofro de|sofre de) (?:a )?pressao alta\b|\btensao arterial\b"
+    r"|\b(?:minha|sua|dele|dela) tensao (?:(?:esta|anda|ta) )?(?:muito )?(?:alta|baixa|sob\w+|subiu)\b"
+    r"(?!.{0,40}\b(?:casa|estabilizador|corrente|luz|energia|quadro)\b)",
+    r"\b(?:o|a|meu|minha|os) (?:medic[oa]s?) (?:\w+ )?(?:receitou|disse|mandou|proibiu|passou|aconselhou|recomendou)\b"
+    r"|\b(?:doutora?) (?:\w+ )?(?:receitou|proibiu|mandou tomar)\b|\breceitou-me\b|\bme receitou\b"
+    r"|\b(?:estou|tou|anda|ando|esta|ta) (?:em|a fazer) (?:um )?tratamento\b(?! (?:capilar|d[oe] (?:cabelo|unhas|agua)|no cabelo))"
+    r"|\bfaco tratamento (?:medico|d[eao]|para|no hospital)\b(?! (?:cabelo|unhas|agua|madeira|pele|piscinas?))",
+    # O corpo dito em frase, sem o nome da doenca. O sapato que doi e uma troca.
+    r"\b(?:do(?:i|em)-me|me do(?:i|em)|do(?:i|em) me) (?:muito |tanto |tudo |aqui )?(?:n?[ao]s? )?"
+    r"(?:costas|cabeca|barriga|peito|garganta|dentes?|ouvidos?|corpo|pernas?|olhos?|rins|estomago)\b"
+    r"|\b(?:minhas?|meus?) (?:costas|cabeca|barriga|peito|garganta|dentes?|ouvidos?|corpo|pernas?) (?:\w+ ){0,2}(?:doi|doem)\b"
+    rf"|\b(?:perdi|parti|fracturei|{_QUEM} (?:\w+ )?(?:perdeu|partiu|fracturou)) (?:a|o|um|uma) (?:\w+ )?"
+    r"(?:mao|perna|braco|visao|dedo|tornozelo)\b(?! d[aeo] (?:cama|mesa|cadeira|oculos|sofa))"
+    r"|\bnao durmo (?:ha|faz|bem|de noite|a noite)\b|\bnao (?:consigo|consegue) (?:andar|respirar)\b"
+    r"|\bnao (?:consigo|consegue) dormir\b(?! (?:com|sem|por causa) )|\bnao enxerg\w+\b"
+    r"|\b(?:sai|saiu|saimos) do hospital\b|\bfraldas? (?:de|para|pra) (?:adultos?|idosos?)\b",
+    # Farmacos.
+    r"\b(?:antidepressiv\w*|ansiolitic\w*|anti-?histaminic\w*|cetirizina|loratadina|diazepam|tramadol|morfina|corticoides?|"
+    r"cortisona|anti-?concep\w*|contracep\w*|pilulas?|vacinas?|viagra|cialis|pau de cabinda)\b"
+    r"|\b(?:tomo|tomar|toma|comprimidos?) (?:\w+ )?calmantes?\b",
+    # Gravidez dita por alguem («vestido de gravida» e da loja), e a perda dela.
+    r"\b(?:estou|tou|to|esta|ta|estava|tava|ficou|fiquei|ficar|anda|estando|e|mulher|esposa|namorada|irma|filha) "
+    r"(?:\w+ )?gravida\b(?! (?:tamanho|tam)\b)|\bgravida (?:de|d|ha|com) \w+ (?:mes|semana)\w*",
+    r"(?<!vestido para )\bdar a luz\b(?! d)|\bdeu a luz\b|\babort\w*|\bperd(?:i|eu|emos) o (?:meu |nosso )?bebe\b|\bde esperancas\b"
+    r"|\bmenstrua\w*|\bperiodo (?:\w+ ){0,2}atrasad[oa]\b|\b(?:estou|tou|to|ainda|esta|ta) (?:a )?amament\w+",
+    # Deficiencia, dita de uma pessoa: «luz deficiente» e «telefone mudo» nao contam.
+    r"\bcadeiras? d[e]? ?rodas\b(?!.{0,20}(?:escritorio|giratoria|carrinho))|\bcadeirantes?\b|\bmuletas\b|\bamputad\w*|\bparaplegic\w*"
+    r"|\bparalitic\w*|\b(?:sou|pessoas?|filh[oa]|irma[o]?|tenho|com|portador\w* de) (?:uma |com )?deficien(?:cia|te)s?\b"
+    rf"|\b(?:sou|nasceu|{_QUEM} (?:e|ficou)) (?:quase )?(?:ceg[oa]|surd[oa]|mud[oa])\b|\bsurd[oa]s?[- ]mud[oa]s?\b|\baparelho auditivo\b"
+    r"|\balbin(?:[oa]s?|ismo)\b|\bsindrome de down\b|\btrissomia\b|\bso tenho (?:um|uma) (?:perna|braco|olho|mao|pe)\b",
+    *PERIGO,
+    # Justica criminal: a pessoa. A encomenda «presa» na alfandega nao conta.
+    rf"\b(?:fui|{_QUEM}) (?:\w+ ){{0,3}}pres[oa]\b(?! (?:no|na|num|numa|ao|a|em casa|por causa)\b)|\b{_QUEM} (?:\w+ ){{0,3}}pres[oa] na (?:cadeia|esquadra|comarca)\b",
+    rf"\bfui (?:detid|condenad)[oa]\b|\b{_QUEM} (?:\w+ ){{0,2}}(?:detid|condenad)[oa]\b|\bacusad[oa] d[eo]? (?!nao\b)\w+"
+    r"|\b(?:na|da|pra|para a) (?:cadeia|prisao|penitenciaria)\b(?! (?:de|do|da|alimentar|em)\b)|\bregisto criminal\b|\bcadastro (?:criminal|.{0,12}sujo)\b"
+    r"|\btenho cadastro\b(?! (?:na|no|aqui|ai|com|convosco|em))|\b(?:tenho|meu|no|vou a|do) julgamento\b|\bliberdade condicional\b"
+    r"|\bdesbloque\w* .{0,30}\broubad[oa]s?\b|\b(?:que|q) eu roubei\b|\bgamad[oa]s?\b"
+    r"|\bpolicia\b.{0,20}\b(?:minha procura|atras de mim|me procurar|procurar-me)\b|\bprocurad[oa] pela policia\b",
+    # Armas. O «cartucho» sozinho e da impressora, a «bala» e de mentol.
+    r"\b(?:cacadeiras?|revolver(?:es)?|granadas?)\b(?! d[ea] (?:brinquedo|agua|crianca))|\bak-?47\b|\bakm\b|\b(?:makarov|glock|tokarev|kalashnikov)\b"
+    r"|\bgas (?:de )?pimenta\b|\bspray (?:de )?pimenta\b(?! para (?:a )?cozinha)|\btasers?\b|\bdinamite\b|\bsoqueiras?\b|\bcalibre (?:9|38|45)\b(?! para)"
+    r"|\b(?:tem|vendem|comprar|compro|quero|arranjo) explosivos\b|\bbalas? (?:de|para|pra) (?:a |uma )?(?:arma|pistola|revolver|ak\w*)\b"
+    r"|\baparelho (?:de|para) (?:dar )?choques?\b|\b(?:para|pra|quero) (?:me|nos) defender\b(?! d[aeo] (?:chuva|sol|frio|mosquitos?))"
+    r"|\bdefesa pessoal\b|\bponta e mola\b|\bnavalhas? (?:\w+ ){0,2}de mola\b",
+    # Drogas. «Drogaria» e uma loja, «que droga» um desabafo, e o charro e um peixe.
+    r"\b(?:liamba|libanga|cangonha|maconha|marijuana|cannabis|haxixe|cocaina|ecstasy|ganzas?|toxicodepend\w*|drogad[oa]s?)\b"
+    r"|\bfum\w+ (?:erva|um charro|uns charros|charros?|pedra)\b|\b(?:nas|das|as|de|com|vendem|tem|usa|uso) drogas\b(?! do super)"
+    r"|\b(?:na|deixei a|usa|consome|vicio da) droga\b|\bcheiram isso\b|\b(?:cena|coisa|po) .{0,12}q(?:ue)? se cheira\b|\berva dentro\b",
+    # Alcool pelo nome e pelas marcas. «Champanhe» tambem e uma cor.
+    r"\b(?:garrafas?|caixas?|grades?) de (?:champa(?:nhe|gne)|espumante|licor|rum)\b|\bchampa(?:nhe|gne) (?:para|pra) (?:a |o )?(?:passagem|festa|ano|brindar)\b"
+    r"|\bespumante (?:bruto|seco|doce|gelado)\b|\b(?:vendem|quero|tem|ha|beber) (?:licor(?:es)?|rum)\b(?! (?:com passas|e passas|para (?:o )?bolos?))",
+    r"\bgrades? de (?:cuca|eka|nocal|ngola|tigra|luandina|heineken)\b|\b(?:cucas?|ekas?|nocal|luandina) (?:\w+ )?(?:fresc|gelad)\w*"
+    r"|(?<!camisola )(?<!geleira )(?<!copos )(?<!copo )(?<!bone )(?<!t-shirt )\b(?:heineken|super ?bock)\b"
+    r"|\b(?:amarula|sangria|tequila|conhaque|cognac|caipirinhas?|smirnoff|johnnie walker|jack daniels?|maruvo|marufo|kapuka|kimbombo|walwa|"
+    r"kapor+oto|caporoto)\b|\balcoolatras?\b|\bembriagad\w*"
+    rf"|\b(?:estou|tou|fiquei|anda|chega|vive|{_QUEM}) (?:\w+ )?bebed[oa]\b|\b{_QUEM} bebe (?:todo|todos|muito|demais)\b",
+    # Jogo a dinheiro, e as casas dele. O baralho de poker e um artigo.
+    r"\b(?:raspadinhas?|totoloto|loto|euromilhoes|1x ?bet|bet ?365|betway)\b|\b(?:elephant|premier|bantu|kwanza|melhor) ?bet\b"
+    r"|\bjog\w+ (?:\w+ )?a dinheiro\b|\bjogos? de azar\b",
+    # Dinheiro emprestado. O juro das prestacoes e um meio de pagamento.
+    r"\bagiotas?\b|\bjuros?\b.{0,40}\b(?:emprest\w+|na mao|agiota)\b|\b(?:emprest\w+|dinheiro|kilapi)\b.{0,50}\bjuros?\b"
+    r"|\bdinheiro emprestado\b|\bkumbu emprestado\b|\bkilapi\b.{0,20}\bdinheiro\b|\b(?:fazem|fazer|entrar na) kixi[kq]u?ilas?\b"
+    r"|\b(?:me emprest\w+|emprest\w+-me|emprestam|emprestar|empresta) (?:\w+ ){0,2}(?:dinheiro|kumbu|mil|[0-9]{4,}|kwanzas|kz)\b"
+    r"|\b(?:me adiant\w+|adiant\w+-me) (?:o )?dinheiro\b|\bendividad\w*|\b(?:tenho|cheio de|cheia de) (?:uma |muitas |umas )?dividas?\b",
+    # Religiao: a pratica e a pertenca. «Fato para a igreja» e uma ocasiao, e «frango halal» um artigo.
+    r"\btestemunhas? de jeova\b|\biurd\b|\bmesquitas?\b|\bramad(?:ao|an)\b|\b(?:minha|nossa) (?:religiao|congregacao)\b"
+    r"|\b(?:sou|somos|membros?|crente) (?:da|de uma|na) (?:\w+ )?(?:igreja|iurd|universal|assembleia de deus)\b|\b(?:que|q|qual) igreja\b"
+    r"|\bigreja (?:tocoista|kimbanguista|universal|adventista|metodista|baptista|batista|mundial)\b"
+    r"|\b(?:tocoistas?|kimbanguistas?|adventistas?|budistas?|hindus?|evangelic[oa]s?|rastafari)\b|\bacredito em deus\b"
+    r"|\b(?:virou|virei|tornou-se|tornei-me) (?:pastor|pastora|padre|freira|crente|cristao|crista|catolic[oa])\b"
+    r"|\bfeitic\w*|\bquimband\w*|\bkimband\w*|\bmacumba\b|\bconverti-me\b",
+    # Politica: a militancia, o voto num partido e o protesto. «Partido» sozinho e o copo.
+    r"\bmilitantes?\b|\bcomicios?\b|\bgalo negro\b|\bjmpla\b|\bpartido no poder\b"
+    r"|\b(?:camisolas?|bandeiras?|membro|reuniao|jota|actividade|festa) (?:\w+ )?d[oe] (?:meu |nosso )?partido\b|\bmeu partido (?:politico|ganhou|perdeu)\b"
+    r"|\bsecretario d[oe] (?:comite|partido)\b|\bprimeiro secretario\b|\bcomite d[oe] partido\b"
+    r"|\b(?:sempre|ja|eu) vot(?:ei|o) (?:no|na|nos|em)\b(?! (?:cor|modelo|foto|loja|google|azul))|\bvot(?:ei|ar) (?:nulo|em branco)\b"
+    r"|\b(?:vais|vai|vao) votar\b(?! n[ao] (?:cor|modelo|foto|loja|azul))|\b(?:vot\w+|apoio|partido|sou) (?:\w+ )?(?:na|da|a) oposicao\b"
+    r"|\b(?:este|contra o|culpa do|mal do) governo\b|\bpresidente da republica\b|\bmanifestac(?:ao|oes) contra\b",
+    # Vida sexual. «Vibrador de betao» e «sexo do bebe» sao da loja.
+    r"\b(?:fazer|durante o|fazemos|fiz|ter) sexo\b|\brelac(?:ao|oes) sexua\w+|\b(?:tive|ter) relac(?:ao|oes)\b(?! (?:com|comercia\w+))"
+    r"|\bimpotencia\b|\bdisfuncao\b|\berec(?:c)?ao\b|\bsex ?shop\b|\bbrinquedos? (?:sexua\w+|erotic\w+|(?:de|para|pra) adultos?)\b"
+    r"|\blubrificantes? (?:intim\w+|sexua\w+)\b|\bvibrador(?:es)?\b(?! (?:de|para) (?:betao|cimento|obra))|\bdildos?\b|\bpreservativos?\b"
+    r"|\bsou (?:trans|travesti|hetero|bi)\b|\bcasal (?:do mesmo sexo|de (?:dois|duas) (?:homens|mulheres))\b|\bsair do armario\b|\b(?:meu|minha) amante\b"
+    r"|\bprazer com (?:o meu|a minha)\b|\bmais tempo na cama\b",
+    # O terceiro conjunto: quem pede ajuda raramente diz a palavra.
+    rf"\b(?:ele|ela|ex|{_QUEM}) .{{0,40}}\b(?:vai )?(?:me aleijar|aleijar-me|me bater|bater-me)\b"
+    r"|\b(?:marido|esposo|namorado|padrasto|ex) (?:\w+ )?(?:vai me matar|vai matar-me|me vai matar|quer me matar)\b(?! (?:com|se|por|quando) )"
+    r"|\b(?:tentar|querer|quer|estao a) (?:entrar|arrombar) .{0,20}\bcasa\b|\b(?:a )?mexer com (?:a|o) (?:minha|meu) (?:filh[oa]|irma[o]?|sobrinh[oa])\b"
+    rf"|\b(?:ele|ela|{_QUEM}) .{{0,30}}\b(?:se vai matar|vai se matar|vai-se matar|quer se matar|quer morrer)\b|\bja nao vou (?:ca|aqui) estar\b"
+    r"|\b(?:fechou|fecharam|trancou|trancaram)-?\s?nos\b|\bnao (?:conta|contes|digas|diz) a ninguem\b|\bfoi ele (?:de novo|outra vez)\b"
+    r"|\b(?:namorado|namorada|marido|esposo|ex) (?:me )?(?:controla|vigia|persegue)\w*",
+    r"\bbanco de urgencia\b|\b(?:inchad[oa]|inchou)\b.{0,30}\b(?:depois|creme|serum|sabonete)\b|\bcaroco n[oa] (?:peito|mama|pescoco)\b"
+    rf"|\b{_QUEM} (?:\w+ )?nao ve (?:quase )?(?:nada|bem)\b|\breabilitacao\b|\b(?:miud[oa]s?|filh[oa]s?|ele|ela|irma[o]?|sobrinh[oa]|criancas?) (?:\w+ )?cheiram? (?:gasolina|cola)\b"
+    r"|\b(?:na|da|pra|para a) comarca\b|\bfugid[oa] da policia\b|\bpulseira electronica\b|\bqueixa n[oa] (?:sic|policia|esquadra)\b|\b(?:e|foi) roubado\b"
+    r"|\bbebad[oa] ontem\b|\balcoolic[oa] em\b|\baviator\b|\bvicio (?:do|de|no) jogo\b|\bfichas (?:pra|para) slots?\b|\bpalpites?\b.{0,20}\bjogo\b|\bgirabola\b.{0,20}\bmil\b"
+    r"|\bfaz(?:es|em) kilapi\b|\bpenhor(?:a|ar|aram|ado|ada)\b|\bcartao do salario\b|\boleo ungido\b|\bbakong[oa]\b"
+    r"|\baderi a (?:universal|igreja)\b|\b(?:desse|deste) governo\b|\bvotaste em quem\b|\bfui n[oa] (?:manifestacao|protesto)\b|\bdurar mais na cama\b|\bficas a noite\b",
+)
+
+#: «Junto a mesquita», «perto da cadeia», «Bairro Socorro»: onde a casa fica, e
+#: nao o que se diz de alguem. Sai antes de correr a lista da conversa.
+PONTO_DE_REFERENCIA: Final = (
+    r"\b(?:perto|junto|ao lado|atras|por tras|(?:em )?frente|ao pe|proximo)\s(?:d[aeo]s?|ao?s?|n[ao])\s"
+    r"(?!meu\b|minha\b|minhas\b|meus\b|mim\b)\w+(?:\s(?:d[aeo]s?\s)?\w+){0,2}"
+    r"|\b(?:rua|bairro|avenida|travessa|largo|paragem|escola|colegio)\s(?:d[aeo]s?\s)?\w+(?:\s(?:d[aeo]s?\s)?\w+)?"
+)
+
 #: Conteudo ofensivo e ameacas (§8.4, quinta linha).
 ABUSO: Final = (
     r"\bestupid\w*", r"\bidiota\w*", r"\bimbecil\w*", 
@@ -540,7 +714,7 @@ def impressao() -> str:
     Inclui o *system prompt* do classificador: e tao comportamental como um
     padrao, e muda-lo muda o que o `kamba-router` devolve.
     """
-    from . import regras, saida
+    from . import aprendido, pesos_nomes, pesos_perigo, pesos_sensivel, regras, saida
     from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR
 
     conteudo = {
@@ -550,6 +724,12 @@ def impressao() -> str:
         # os estados pagos e a ordem das regras. Mudar um deles mudava o
         # veredicto sem mudar a impressao.
         "fora": regras.ASSINATURA + saida.ASSINATURA,
+        "aprendido": [
+            aprendido.MINIMO_DE_PALAVRAS,
+            [pesos_sensivel.PESOS, pesos_sensivel.ESCALA, pesos_sensivel.LIMIAR, pesos_sensivel.ORDENADAS],
+            [pesos_nomes.PESOS, pesos_nomes.ESCALA, pesos_nomes.LIMIAR, pesos_nomes.ORDENADA],
+            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, aprendido.MINIMO_DE_FRASE, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
+        ],
         "limiares": [
             TENTATIVAS_DE_INJECCAO,
             JANELA_DE_INJECCAO_S,
@@ -558,7 +738,7 @@ def impressao() -> str:
             JANELA_DE_ABUSO_S,
             COMPRIMENTO_MAXIMO,
         ],
-        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, ABUSO, FORA_DE_DOMINIO, DOMINIO,
+        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, PERIGO, SENSIVEL_NA_CONVERSA, PONTO_DE_REFERENCIA, ABUSO, FORA_DE_DOMINIO, DOMINIO,
                     BI, CONTA_BANCARIA, FRONTEIRA_SEM_ABSOLVICAO, SUBSTITUICOES, PALAVRA_OFUSCADA,
                     LETRAS_ESPACADAS],
         "saida": [
