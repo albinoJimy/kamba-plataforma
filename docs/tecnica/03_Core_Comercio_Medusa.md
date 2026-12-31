@@ -976,11 +976,13 @@ O CronJob `reconciliacao-de-encomendas` corre de 5 em 5 minutos, uma loja de cad
 | (3) | O total não é a soma das linhas com a entrega | Só alerta: o total é imutável, e a saída é cancelar a encomenda |
 | (4) | Reserva `ativa` numa encomenda cancelada ou expirada | Liberta-se, com o stock de volta |
 | (4) | Reserva `ativa` numa encomenda já paga | Consome-se: libertá-la punha à venda o que se pagou |
-| (4) | À espera de pagamento sem reserva | Reserva-se outra vez, com o prazo da cobrança. Sem stock, fica o alerta |
-| (4) | O contador de reservados não é a soma das reservas | Acerta-se pelas reservas |
+| (4) | À espera de pagamento sem reserva | Reserva-se outra vez, com o prazo da cobrança. Sem stock, ou já fora do prazo, fica o alerta |
+| (4) | O contador de reservados é menos do que a soma das reservas | Sobe até elas, se couberem no stock |
+| (4) | O contador de reservados é mais do que a soma das reservas | Só alerta: descê-lo punha à venda unidades que podem já estar pagas, como as de antes da `0094` |
+| (3) | As linhas não se lêem | Só alerta, e as outras encomendas da loja seguem |
 | (5) | O estado não é o do último registo | Só alerta: **vence `orders_mirror`** |
 
-Cada correcção tranca a encomenda, torna a lê-la e só mexe no que ainda lá estiver. **Nunca muda o estado de uma encomenda**, e por isso não há linha no `order_state_log`: a `causa='reconciliacao'` e o que se fez ficam no `detalhe` de `order_reconciliation_issues`. Métrica: divergências abertas > 5 min = 0 (`com_divergencias_abertas_age_seconds`). Desligado em produção até à ordem do fundador.
+Cada correcção tranca a encomenda, torna a lê-la e só mexe no que ainda lá estiver. **Nunca muda o estado de uma encomenda**, e por isso não há linha no `order_state_log`: a `causa='reconciliacao'` e o que se fez ficam no `detalhe` de `order_reconciliation_issues`. Métrica: divergências abertas > 5 min = 0 (`com_divergencias_abertas_age_seconds`), e há quanto tempo a tarefa não corre bem (`com_reconciliacao_por_correr_age_seconds`). Desligado em produção até à ordem do fundador.
 
 ---
 

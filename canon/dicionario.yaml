@@ -40601,14 +40601,17 @@ entradas:
     nomes:
       - "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"
     nomes_nota:
+      - "onboarding"
+      - "lote"
       - "ligada"
     variantes_literais: []
   - seccao: "3.234"
     conceito: "O que divergia"
-    canonico: "detalhe.sentido ∈ {total, reservas, reserva_sem_estado, estado_sem_reserva, contador, registo}"
+    canonico: "detalhe.sentido ∈ {total, linhas_ilegiveis, reservas, reserva_sem_estado, estado_sem_reserva, contador, registo}"
     literais:
       - "detalhe.sentido"
       - "total"
+      - "linhas_ilegiveis"
       - "reservas"
       - "reserva_sem_estado"
       - "estado_sem_reserva"
@@ -40617,6 +40620,7 @@ entradas:
     nomes:
       - "detalhe.sentido"
       - "total"
+      - "linhas_ilegiveis"
       - "reservas"
       - "reserva_sem_estado"
       - "estado_sem_reserva"
@@ -40641,6 +40645,27 @@ entradas:
       - "refazer"
       - "acertar_contador"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "Quando correu bem"
+    canonico: "payment_checks.verificacao = 'encomendas'"
+    literais:
+      - "payment_checks.verificacao = 'encomendas'"
+    nomes:
+      - "payment_checks.verificacao"
+      - "encomendas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "Há quanto tempo não corre bem"
+    canonico: "com_reconciliacao_por_correr_age_seconds"
+    literais:
+      - "com_reconciliacao_por_correr_age_seconds"
+    nomes:
+      - "com_reconciliacao_por_correr_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
     variantes_literais: []
   - seccao: "3.234"
     conceito: "O que falta corrigir"
@@ -46396,6 +46421,7 @@ dominios:
   - coluna: "detalhe.sentido"
     valores:
       - "total"
+      - "linhas_ilegiveis"
       - "reservas"
       - "reserva_sem_estado"
       - "estado_sem_reserva"

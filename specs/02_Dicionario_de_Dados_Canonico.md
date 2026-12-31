@@ -7842,16 +7842,18 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 
 ### 3.234 As encomendas conferem-se com o stock, e uma paga tem prova (KAM-044)
 
-*Emenda 1.368, **proposta**.* DDL na revisão `0221`: uma função, um *trigger* e um índice, sem tabelas nem privilégios novos. As regras estão no `../docs/tecnica/03_Core_Comercio_Medusa.md` §10.3, a prova em `../docs/evidencia/KAM-044.md`, e o que fazer com o alerta em `../docs/runbooks/encomendas-e-stock.md`.
+*Emenda 1.368, **proposta**.* DDL na revisão `0221`: uma função, um *trigger*, um índice e um valor novo na `payment_checks`, sem tabelas nem privilégios novos. As regras estão no `../docs/tecnica/03_Core_Comercio_Medusa.md` §10.3, a prova em `../docs/evidencia/KAM-044.md`, e o que fazer com o alerta em `../docs/runbooks/encomendas-e-stock.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | A prova de uma encomenda paga | `platform.order_paga_exige_prova()` | — | *proposta*. *Trigger* diferido e `ENABLE ALWAYS` na `orders_mirror`. No `COMMIT`, exige o recibo do evento **desta** encomenda e um `pagamento_confirmado` dela no `payment_events`, com `authn_method` `manual` se e só se a causa é `payment.manual_confirmed`. Recusa com o `KA006` do §3.43 |
 | O índice que ela lê | `payment_events_confirmado_idx` | — | *proposta*. Parcial, sobre `(tenant_id, order_id)` dos `pagamento_confirmado` |
 | A reconciliação das encomendas | *job* `reconciliacao-de-encomendas` | — | *proposta*. De cinco em cinco minutos, uma loja de cada vez |
-| Ligá-la | `KAMBA_RECONCILIACAO_DAS_ENCOMENDAS` | — | *proposta*. No CronJob: só `ligada` a liga. Desligada em produção, com a tarefa parada |
-| O que divergia | `detalhe.sentido` ∈ {`total`, `reservas`, `reserva_sem_estado`, `estado_sem_reserva`, `contador`, `registo`} | — | *proposta*. No `order_reconciliation_issues` do §3.43 |
+| Ligá-la | `KAMBA_RECONCILIACAO_DAS_ENCOMENDAS` | — | *proposta*. No CronJob e no `onboarding-lote`: só `ligada` a liga. Desligada em produção, com a tarefa parada |
+| O que divergia | `detalhe.sentido` ∈ {`total`, `linhas_ilegiveis`, `reservas`, `reserva_sem_estado`, `estado_sem_reserva`, `contador`, `registo`} | — | *proposta*. No `order_reconciliation_issues` do §3.43 |
 | O que se faz | `detalhe.correccao` ∈ {`libertar`, `consumir`, `refazer`, `acertar_contador`}, ou nulo | — | *proposta*. Nulo é só alerta |
+| Quando correu bem | `payment_checks.verificacao = 'encomendas'` | — | *proposta*. Ao lado das duas do §3.170 |
+| Há quanto tempo não corre bem | `com_reconciliacao_por_correr_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`; zero com o interruptor desligado |
 | O que falta corrigir | `com_divergencias_abertas_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`, sem loja: a idade da mais antiga aberta |
 
 ## 4. Itens que continuam por decidir
