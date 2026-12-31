@@ -142,9 +142,9 @@ describe("os tokens guardados passam para a chave nova (KAM-619)", () => {
     todasAbrem({ k2: K2 });
     assert.ok(esperas.filter((ms) => ms === 2_000).length >= 2);
     const recusa = async () => ({ status: 429, corpo: "" });
-    let vezes = 0;
-    await assert.rejects(passarTokens(portas({ transporte: recusa, esperar: async () => void (vezes += 1) })), { name: "CofreInacessivelError" });
-    assert.equal(vezes, 4);
+    esperas.length = 0;
+    await assert.rejects(passarTokens(portas({ transporte: recusa, esperar: async (ms) => void esperas.push(ms) })), { name: "CofreInacessivelError" });
+    assert.equal(esperas.filter((ms) => ms === 60_000).length, 4);
   });
 
   it("um token que não abre diz a loja, nunca o valor, e a antiga não sai", async () => {
