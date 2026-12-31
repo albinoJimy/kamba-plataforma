@@ -73,7 +73,7 @@ export interface DependenciasDaApi {
   readonly moradas?: OperacoesDasMoradas | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */
   readonly fichas?: OperacoesDaFicha | undefined;
-  /** KAM-606: tirar a fotografia de um produto. Sem flag: só há o que tirar onde o KAM-362 a pôs. */
+  /** KAM-606 e KAM-614: tirar, pôr ou trocar a fotografia de um produto. Sem flag: só há o que tirar onde o KAM-362 a pôs. */
   readonly fotografias?: OperacoesDaFotografia | undefined;
   /** KAM-389: as variantes de um produto. Ler responde sempre; gravar dá 501 com a flag desligada. */
   readonly variantes?: OperacoesDasVariantes | undefined;

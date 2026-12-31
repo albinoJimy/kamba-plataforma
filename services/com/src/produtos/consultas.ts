@@ -240,13 +240,17 @@ export const SQL_PUBLICAR = `
 /**
  * A fotografia que o cliente vê (KAM-362), só num produto à venda. Não há evento: o índice não a guarda, e quem pesquisa lê-a na `v_oferta_viva`.
  *
- * Uma que o dono já tirou não volta (KAM-606): fica a que lá está, e a cópia acabada de gravar marca-se para apagar.
+ * Uma que o dono já tirou não volta (KAM-606), e a do dia da publicação não toma o lugar da que ele pôs depois no painel
+ * (KAM-614). Nos dois casos fica o que lá está, e a cópia acabada de gravar marca-se para apagar.
  */
 export const SQL_GRAVAR_FOTO = `
   WITH nova AS (SELECT $3::text AS chave)
   UPDATE platform.offer_terms
-     SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,
-         foto_por_apagar_at = CASE WHEN chave = ANY (fotos_retiradas) THEN clock_timestamp() ELSE foto_por_apagar_at END,
+     SET foto_ref = CASE WHEN foto_ref IS NULL AND chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END,
+         fotos_retiradas = CASE WHEN foto_ref <> chave AND chave <> ALL (fotos_retiradas) THEN fotos_retiradas || chave
+                                ELSE fotos_retiradas END,
+         foto_por_apagar_at = CASE WHEN foto_ref <> chave OR chave = ANY (fotos_retiradas) THEN clock_timestamp()
+                                   ELSE foto_por_apagar_at END,
          atualizado_at = clock_timestamp()
     FROM nova
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado = 'publicado'

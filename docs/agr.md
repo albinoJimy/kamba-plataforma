@@ -1413,8 +1413,12 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
   lê-o no resumo, antes de confirmar.
 - **A imagem nunca custa a resposta.** Se não cabe, se o armazenamento ou a Meta falham ou se a leitura demora, sai a mesma
   mensagem sem ela. Uma resposta aprovada no concierge também sai sem ela, porque quem aprovou não a viu.
-- **Limites.** Só tem fotografia o que se publicar com a opção ligada: os produtos antigos, os do painel e os de um ficheiro não têm. O
-  dono tira-a no painel (KAM-606): uma tirada não volta, nem pelo botão antigo do WhatsApp, e o que já foi enviado fica no do cliente. Uma variante mostra-se sem fotografia.
+- **O dono tira-a, põe-na ou troca-a no painel (KAM-606 e KAM-614).** Uma chave tirada não volta, nem pelo botão antigo do WhatsApp, e
+  o que já foi enviado fica no do cliente. A imagem nova confere-a este processo, no `POST /internal/painel/fotografia-do-produto`
+  (`tls/fotografia_no_painel.py`), com a credencial do painel: as regras são as da publicação, e o que a visão lê é a cópia que o
+  cliente vai ver. Quem a põe no produto é o painel, pelo COM. Vinte envios por hora em cada loja, um de cada vez.
+- **Fora de `prod` só entra o desenho de ensaio** (`DESENHOS_DE_ENSAIO`): uma fotografia verdadeira recusa-se antes da visão.
+- **Limites.** Sem o dono a pôr no painel, só tem fotografia o que se publicar pelo WhatsApp com a opção ligada. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
   Um `worker-canal` antigo não conhece a classe `produto`, e a resposta que a leva não sai.
 
@@ -1611,6 +1615,10 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
 - **Depois da encomenda, só um artigo mostrado ou escolhido começa outra venda.** «Quero pagar» e «tem garantia?» não.
 - **Uma falha a gravar não chega ao cliente**: a resposta já saiu, fica o passo anterior e regista-se `estado_da_venda`. A escrita tem
   dois segundos, e a que perde o prazo não se grava por cima do turno seguinte.
+- **Os vinte estados do documento têm um valor cada um** (KAM-445). A preparação e a saída (KAM-406 e 408) só a função as diz: nenhum
+  turno as guarda. `db/tests_agr/test_vinte_estados.py` leva uma compra pelos vinte e falha se aparecer um valor sem estado.
+- **Quem volta com um «olá» deixa no registo onde estava** (`outcome` = `retoma`), com o menu de entrada ligado. Lê-se no fim do turno,
+  depois de a resposta sair, e não muda o que a retoma oferece: isso di-lo a cobrança (KAM-403).
 - **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz. A entrega
   (KAM-395) lê-se do que falta na escolha do carrinho, porque perguntar a modalidade ou a zona não traz aviso.
 
@@ -3343,3 +3351,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.116 | 2026-12-31 | KAM-617 | §3.1: as ligações curtas à base reaproveitam-se |
 | 1.117 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se também com um número, e uma dúvida junta a linha do 111 à resposta da loja |
 | 1.118 | 2026-12-31 | KAM-607 | §7-J: o número do perigo pede-se ao modelo mais forte, onde o ambiente lho deu |
+| 1.119 | 2026-12-31 | KAM-445 | §7-F: a preparação e a saída no estado da venda, e o registo de onde estava quem volta |
+| 1.120 | 2026-12-31 | KAM-614 | §7-F: o dono põe ou troca no painel a fotografia de um produto |

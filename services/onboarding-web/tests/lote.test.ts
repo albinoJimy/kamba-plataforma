@@ -1152,6 +1152,7 @@ test("as portas da revogação (KAM-233): a chave pelo alias no proxy e a conta 
   const lote = new ConjuntoFalso((texto) =>
     texto === SQL_CONTA ? { rows: [{ tenant_id: tenant, provedor: "chatwoot", account_id: "42" }] } : undefined,
   );
+  const apagados: string[] = [];
   const pedidos: { url: string; method: string | undefined; auth: string | null; token: string | null; corpo: string }[] = [];
   const buscar = (async (url: string, o: RequestInit) => {
     const h = new Headers(o.headers);
@@ -1170,8 +1171,10 @@ test("as portas da revogação (KAM-233): a chave pelo alias no proxy e a conta 
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: "p1",
     },
     buscar,
+    chavesDoLlm: { apagar: async (ref) => void apagados.push(ref) },
   });
   assert.equal(await portas.revogacao.chaveDeLlm.revogarDoTenant(tenant), "revogada");
+  assert.deepEqual(apagados, [`litellm_virtual_key/${tenant}`], "a cópia no cofre sai com a chave (KAM-537)");
   assert.equal(await portas.revogacao.contaDeAtendimento.archiveAccount(tenant), "arquivada");
   assert.deepEqual(
     pedidos.map((p) => [p.method, p.url]),
@@ -1189,6 +1192,12 @@ test("as portas da revogação (KAM-233): a chave pelo alias no proxy e a conta 
   assert.deepEqual(leitura?.valores, [tenant, "chatwoot"], "a conta lê-se pela ligação do lote, do tenant e do provedor");
   // Sem as ligações do `kamba_app`, as sessões do painel ficam sem adaptador: o passo pára.
   await assert.rejects(portas.revogacao.sessoesDoPainel.revogarDoTenant(tenant, 1), /painel/);
+  const semCofre = portasDoOffboarding({
+    lote, ambiente: "staging", env: { KAMBA_LLM_PROXY_URL: "http://litellm:4000", KAMBA_SECRET_LITELLM_MASTER_KEY: "m1" },
+    buscar,
+    chavesDoLlm: { apagar: async () => Promise.reject(new Error("cofre em baixo")) },
+  });
+  await assert.doesNotReject(semCofre.revogacao.chaveDeLlm.revogarDoTenant(tenant), "o cofre em baixo não trava a revogação");
 });
 
 test("as sessões do painel (KAM-233): o corte do tenant na painel_revogacao, pela ligação do kamba_app e sob a RLS dele", async () => {

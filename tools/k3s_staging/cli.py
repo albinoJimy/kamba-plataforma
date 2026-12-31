@@ -19,9 +19,9 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
-    resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, valores, variantes, yaml_estrito,
+    loja_no_primeiro_passo, lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
+    resposta_da_pessoa, resposta_no_painel, retidos, revisao,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(pc)
     pm = comandos.add_parser("passagem-com-motivo", help="um artigo em falta com o Chatwoot em baixo, no no: medicao, nao gate (KAM-476)")
     jornada.argumentos(pm)
+    rp = comandos.add_parser("resposta-da-pessoa", help="o que uma pessoa escreve no Chatwoot chega ao cliente, no no: medicao, nao gate (KAM-448)")
+    jornada.argumentos(rp)
     z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
@@ -103,6 +105,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     f = comandos.add_parser("foto-do-produto", help="a fotografia do produto na conversa em staging, no no: medicao, nao gate (KAM-362)")
     jornada.argumentos(f)
+    f = comandos.add_parser("trocar-a-fotografia", help="o dono troca a fotografia de um produto pelo painel em staging, no no: medicao, nao gate (KAM-614)")
+    jornada.argumentos(f)
     f = comandos.add_parser("frases", help="as frases que o cliente escreve por palavras dele, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-583)")
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
@@ -121,6 +125,10 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(cl)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
     jornada.argumentos(si)
+    pp = comandos.add_parser("loja-no-primeiro-passo", help="uma loja que parou antes de existir, vista, repetida e desfeita, em staging, no no: medicao, nao gate (KAM-537)")
+    jornada.argumentos(pp)
+    rp = comandos.add_parser("registos-parados", help="os recursos sem loja e os registos que o dono largou, em staging, no no: medicao, nao gate (KAM-537)")
+    jornada.argumentos(rp)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
     jornada.argumentos(rn)
     rl = comandos.add_parser("registo-da-loja", help="o registo de uma loja nova, dos documentos a decisao e aos avisos, em staging, no no: medicao, nao gate (KAM-531, KAM-538)")
@@ -290,6 +298,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return passagem_por_configurar.comando(raiz, opcoes)
         if opcoes.comando == "passagem-com-motivo":
             return passagem_com_motivo.comando(raiz, opcoes)
+        if opcoes.comando == "resposta-da-pessoa":
+            return resposta_da_pessoa.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":
@@ -302,6 +312,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "foto-do-produto":
             return foto_do_produto.comando(raiz, opcoes)
+        if opcoes.comando == "trocar-a-fotografia":
+            return trocar_a_fotografia.comando(raiz, opcoes)
         if opcoes.comando == "frases":
             return frases.comando(raiz, opcoes)
         if opcoes.comando == "menu":
@@ -316,6 +328,10 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return numero_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "catalogo-da-loja":
             return catalogo_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "loja-no-primeiro-passo":
+            return loja_no_primeiro_passo.comando(raiz, opcoes)
+        if opcoes.comando == "registos-parados":
+            return registos_parados.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":

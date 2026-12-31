@@ -7,6 +7,10 @@ e so por ela (a razao esta na revisao que a cria). Que passo o turno deixou deci
 **Uma falha aqui nunca chega ao cliente**: a resposta ja saiu quando isto corre, e falhar o turno
 repetia-o inteiro para gravar uma coluna. Fica o passo anterior, conta-se no registo, e o turno
 seguinte escreve o dele.
+
+**A retoma le aqui em que ponto estava quem voltou** (KAM-445), no turno em que o cliente so sauda e antes de o passo
+desse turno se escrever: a resposta ja saiu, e nenhum cliente espera por esta leitura. O que ela da vai ao registo tal
+e qual, sem uma linha de codigo por estado.
 """
 
 from __future__ import annotations
@@ -28,6 +32,9 @@ PRAZO_S: Final = 2.0
 #: isso o prazo parte-se: ate aqui tem de estar ligado, e a base recusa o que demore o resto.
 PRAZO_DA_LIGACAO_S: Final = 1.0
 PRAZO_NA_BASE: Final = "SET LOCAL statement_timeout = '900ms'"
+
+#: O que se regista de quem saudou e ainda nao tinha passo nenhum.
+SEM_PASSO: Final = "nenhum"
 
 SQL_LER: Final = "SELECT platform.estado_da_venda(%s::uuid)"
 
@@ -77,6 +84,7 @@ class PassoDaVenda:
 def ler(ligacao: Any, tenant_id: str, conversation_id: str) -> str | None:
     """O estado de agora, ou `None` se a conversa nao tem nenhum ou nao se ve."""
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(PRAZO_NA_BASE)
         cursor.execute(SQL_LER, (conversation_id,))
         linha = cursor.fetchone()
     return None if linha is None else linha[0]
@@ -100,7 +108,7 @@ def guardar(ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVe
 class GuardaDoEstadoDaVenda:
     """A porta `ao_acabar` do `ExecutorDeTurnos`: uma ligacao `kamba_app` por escrita."""
 
-    __slots__ = ("_abrir", "_aviso", "_passo", "_relogio")
+    __slots__ = ("_abrir", "_aviso", "_passo", "_relogio", "_retomou", "_voltou")
 
     def __init__(
         self,
@@ -108,18 +116,29 @@ class GuardaDoEstadoDaVenda:
         passo_do_turno: Callable[[Any, float], PassoDaVenda | None],
         aviso: Callable[[str], None],
         relogio: Callable[[], float] = time.time,
+        *,
+        voltou: Callable[[Any], bool] = lambda _fim: False,
+        retomou: Callable[[str, str], None] = lambda _tenant_id, _estado: None,
     ) -> None:
+        """`voltou` diz se o turno foi uma saudacao; `retomou` recebe a loja e o estado de antes dela."""
         self._abrir = abrir_ligacao
         self._passo = passo_do_turno
         self._aviso = aviso
         self._relogio = relogio
+        self._voltou = voltou
+        self._retomou = retomou
 
-    def _guardar(self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda) -> None:
+    def _guardar(self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, voltou: bool) -> None:
         limite = time.monotonic() + PRAZO_DA_LIGACAO_S
         ligacao = self._abrir()
         try:
             if time.monotonic() > limite:
                 raise TimeoutError
+            if voltou:
+                antes = ler(ligacao, invocacao.tenant_id, invocacao.conversation_id)
+                self._retomou(invocacao.tenant_id, antes or SEM_PASSO)
+                if time.monotonic() > limite:  # A leitura gastou o tempo da escrita.
+                    raise TimeoutError
             guardar(ligacao, invocacao.tenant_id, invocacao.conversation_id, passo)
         finally:
             ligacao.close()
@@ -129,7 +148,9 @@ class GuardaDoEstadoDaVenda:
         try:
             passo = self._passo(fim, self._relogio())
             if passo is not None:
-                await asyncio.wait_for(asyncio.to_thread(self._guardar, invocacao, passo), PRAZO_S)
+                await asyncio.wait_for(
+                    asyncio.to_thread(self._guardar, invocacao, passo, self._voltou(fim)), PRAZO_S
+                )
         except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo
             # A classe, e nunca a mensagem: a do driver pode trazer valores da linha.
             self._aviso(type(erro).__name__.lower())

@@ -19,6 +19,7 @@
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
  *     POST  /painel/produtos/:id/ficha  grava a ficha dele (KAM-388) — ver `./ficha.ts`
  *     POST  /painel/produtos/:id/fotografia  tira a fotografia dele (KAM-606) — ver `./fotografia.ts`
+ *     POST  /painel/produtos/:id/fotografia/nova  põe ou troca a fotografia (KAM-614)
  *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`

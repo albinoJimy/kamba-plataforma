@@ -255,6 +255,15 @@ export const tirarFotografia: Tratador = async (ctx, corpo, deps) => {
   return typeof sku === "string" && sku.length > 0 ? await deps.fotografias.tirar(ctx, sku) : CORPO_INVALIDO;
 };
 
+/** `POST /internal/set-product-photo` (KAM-614) */
+export const porFotografia: Tratador = async (ctx, corpo, deps) => {
+  if (deps.fotografias === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { sku, foto_ref: fotoRef } = corpo;
+  return typeof sku === "string" && sku.length > 0 && typeof fotoRef === "string"
+    ? await deps.fotografias.por(ctx, sku, fotoRef)
+    : CORPO_INVALIDO;
+};
+
 /** `POST /internal/product-variants` */
 export const lerVariantes: Tratador = async (ctx, corpo, deps) => {
   if (deps.variantes === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };

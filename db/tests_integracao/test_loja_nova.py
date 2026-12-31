@@ -20,12 +20,15 @@ import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 import time
 import types
 import unittest
 import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from unittest import mock
 
 import consentimento_staging
@@ -40,6 +43,8 @@ from tests_integracao.base import chave_de_32, esperar_por, exigir_ambiente, url
 from tests_integracao.instalacao import Instalacao
 from tests_integracao.test_onboarding_web import convite
 from tests_jornadas.invariantes import Cliente
+
+from k3s_staging import jornada, loja_no_primeiro_passo, registos_parados, valores  # noqa: I001  (o `base` poe `tools/` no caminho)
 
 #: Os que tocam no caminho. As devolucoes e o encerramento ficam de fora.
 SERVICOS = (
@@ -275,6 +280,7 @@ class TestLojaNova(unittest.TestCase):
             self._o_dono_muda_a_conta_pelo_whatsapp()
         except AssertionError as erro:  # o `Cliente` nao sabe dizer onde a loja parou
             raise AssertionError(f"{erro}{self._onde_parou()}") from erro
+        self._as_medicoes_do_kam_537()
         self._nada_saiu_por_fora()
 
     def _a_kamba_publica_os_contratos(self) -> None:
@@ -550,6 +556,39 @@ class TestLojaNova(unittest.TestCase):
         achadas = [i for i in opcoes if i.startswith(prefixo)]
         self.assertEqual(len(achadas), 1, f"a conversa nao ofereceu {prefixo}: {opcoes}")
         return achadas[0]
+
+    def _contas_e_chaves(self) -> tuple:
+        """O que cada loja tem fora da nossa base: so os nomes."""
+        segredos = {p: sorted(s) for p, s in self.doppler.projectos.items()}
+        return sorted(c["name"] for c in self.chatwoot.contas.values()), sorted(str(c.get("key_alias")) for c in self.litellm.chaves), segredos
+
+    def _as_medicoes_do_kam_537(self) -> None:
+        """Os textos que correm em `staging` (KAM-537), com o ciclo que fez nascer a loja de cima."""
+        [(loja,)] = self.ler("SELECT id::text FROM platform.tenants WHERE nome NOT LIKE 'Medicao%%'")
+        lote = self.instalacao.ambiente("onboarding-lote")
+        for medicao, passos in (
+            (loja_no_primeiro_passo, ("a repetida nasceu inteira, pelo lote instalado", "a desfeita fechou sem loja", "a limpeza")),
+            (registos_parados, ("a chave e o segredo sem loja contam", "os outros ficam onde estavam", "o lote apagou o que tinha criado", "e la fora ja nao ha nada dela", "a limpeza")),
+        ):
+            with self.subTest(medicao=medicao.__name__), mock.patch.object(jornada, "TENANT", loja):
+                self._medir(medicao.guiao, passos, {"onboarding-lote": {n: str(v) for n, v in lote.items()}})
+
+    def _medir(self, guiao: Callable[..., str], passos: tuple[str, ...], servicos: dict) -> None:
+        falso = node.RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
+        texto = guiao("staging", [sys.executable, str(falso)], {
+            **valores.Configuracao(node.RAIZ).valores, **{n: os.environ[n] for n in ("POSTGRES_USER", "KAMBA_DB_NAME")}})
+        texto, trocas = re.subn(r"^SOSSEGO = \d+$", "SOSSEGO = 1", texto, flags=re.M)
+        self.assertEqual(trocas, 1)
+        antes = self._contas_e_chaves()
+        # O proxy desta maquina, se o houver, nao e o do Pod: so vale o `proxy-saida` do ensaio.
+        limpo = {n: v for n, v in os.environ.items() if not n.lower().endswith("_proxy")}
+        feito = subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300, env={
+            **limpo, "KAMBA_PILHA_DA_LOJA": json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {}, "servicos": servicos})})
+        self.assertEqual(feito.returncode, 0, f"{feito.stdout[-4000:]}\n{feito.stderr[-1500:]}{self._onde_parou()}")
+        for passo in passos:
+            self.assertIn(f'"passo": "{passo}"', feito.stdout)
+        self.assertNotRegex(feito.stdout, r"sk-[0-9a-f]{8}")
+        self.assertEqual(self._contas_e_chaves(), antes, "a loja ficticia deixou uma conta ou uma chave")
 
     def _nada_saiu_por_fora(self) -> None:
         self.assertEqual(self.saida.recusados, [], "um servico pediu um destino que o proxy de staging nao deixa")

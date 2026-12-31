@@ -476,7 +476,8 @@ AGR_POR_CONCLUIR = "services/agr/src/kamba_agr/pagamento_por_concluir.py"
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
-REV_ESTADO_DA_VENDA = _revisao_por_glob("*_estado_da_venda.py")
+#: A funcao vigente e a do KAM-445: mudar a da `0124` ja nao muda o que se le.
+REV_ESTADO_DA_VENDA = _revisao_por_glob("*_preparacao_e_saida_na_venda.py")
 ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
 ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
@@ -486,6 +487,8 @@ FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
 REV_TIRAR_A_FOTO = _revisao_por_glob("*_tirar_a_fotografia.py")
 TIRAR_A_FOTO = "services/com/src/produtos/foto.ts"
+FOTOGRAFIA_NOVA = "libs/py-core/src/kamba_core/catalogo/fotografia.py"
+FOTOGRAFIA_NO_PAINEL = "services/agr/src/kamba_agr/tls/fotografia_no_painel.py"
 FOTOGRAFIAS_DO_LOTE = "services/onboarding-web/src/lote/fotografias.ts"
 FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
 CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
@@ -512,6 +515,9 @@ ANOMALIAS_COM_TS = "services/com/src/payments/anomalias.ts"
 REV_LOJA_POR_NASCER = _revisao_por_glob("*_loja_por_nascer.py")
 REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
+#: KAM-537: os registos parados e o que ficou la fora sem loja.
+ABANDONO_TS = "services/onboarding-web/src/lote/documentos/abandono.ts"
+ORFAOS_TS = "packages/core-ts/src/provisioning/orfaos.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 CONVERSAS_DO_CHATWOOT_TS = "services/onboarding-web/src/lote/conversas.ts"
@@ -11064,6 +11070,27 @@ MUTACOES = [
     # `test_o_cliente_disse_que_pagou`.
     ("estado da venda: a declaracao de pagamento nao se ve", REV_ESTADO_DA_VENDA,
      "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
+    # KAM-445, em `test_vinte_estados.py`: `test_em_numerario_le_se_onde_a_encomenda_esta_e_no_fim_o_que_falta_pagar`.
+    ("estado da venda: entregue por pagar le-se a preparar", REV_ESTADO_DA_VENDA,
+     "                 AND e.estado IS DISTINCT FROM 'entregue' AND r.order_id IS NOT NULL\n",
+     "                 AND r.order_id IS NOT NULL\n", "tests_agr"),
+    # `test_quem_mudou_para_transferencia_depois_de_se_preparar_volta_a_ter_de_pagar`.
+    ("estado da venda: por pagar por transferencia le-se a preparar", REV_ESTADO_DA_VENDA,
+     "AND o.meio_pagamento IN ('numerario_loja', 'numerario_entrega')))", "))", "tests_agr"),
+    # `test_ao_domicilio_paga_so_sai_da_preparacao_quando_sai_da_loja`.
+    ("estado da venda: pronta para entregar le-se como saida", REV_ESTADO_DA_VENDA,
+     "(r.estado = 'pronta' AND o.entrega_modo = 'levantamento')", "(r.estado = 'pronta')", "tests_agr"),
+    # `test_uma_compra_de_ponta_a_ponta_passa_pelos_vinte`.
+    ("estado da venda: dois estados do documento com o mesmo valor", ESTADO_DA_VENDA_NO_AGR,
+     'IDENTIFICACAO_DA_INTENCAO: Final = "identificacao_da_intencao"',
+     'IDENTIFICACAO_DA_INTENCAO: Final = "pesquisa_de_produtos"', "tests_agr"),
+    # `test_quem_volta_a_saudar_regista_onde_estava_seja_qual_for_o_estado`.
+    ("estado da venda: a retoma nao diz onde o cliente estava", ESTADO_DA_VENDA_NO_TLS,
+     "            if voltou:\n", "            if False:\n", AGR_UNIT),
+    # `test_uma_leitura_que_gastou_o_prazo_ja_nao_deixa_escrever`.
+    ("estado da venda: escreve com o prazo gasto a ler", ESTADO_DA_VENDA_NO_TLS,
+     "                if time.monotonic() > limite:  # A leitura gastou o tempo da escrita.\n"
+     "                    raise TimeoutError\n", "", AGR_UNIT),
     # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
     ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
      'f"AND {contacto_vigente(\'o\')} = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
@@ -11080,7 +11107,7 @@ MUTACOES = [
      "lista = None if partida is None else", "lista = None if partida else", "tests_agr"),
     # `test_uma_linha_presa_nao_prende_o_turno_nem_se_escreve_depois`.
     ("estado da venda: a escrita atrasada chega depois", ESTADO_DA_VENDA_NO_TLS,
-     "        cursor.execute(PRAZO_NA_BASE)\n", "", "tests_agr"),
+     "        cursor.execute(PRAZO_NA_BASE)\n        if passo.declarada:", "        if passo.declarada:", "tests_agr"),
     # `test_a_base_em_baixo_ou_um_erro_nosso_nao_falham_o_turno`.
     ("estado da venda: uma falha da base falha o turno", ESTADO_DA_VENDA_NO_TLS,
      "        except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo\n",
@@ -12697,12 +12724,16 @@ MUTACOES = [
     # `test_foto_do_produto_schema`, `test_tirar_a_fotografia` e `test_fotografias_tiradas`.
     ("tirar a fotografia: a foto do dono entra nas que se apagam", REV_TIRAR_A_FOTO, "{_UUID}/produto/", "{_UUID}/[a-z]+/", "tests"),
     ("tirar a fotografia: o botao antigo poe-a de volta", "services/com/src/produtos/consultas.ts",
-     "SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,", "SET foto_ref = chave,", "tests_entrada"),
+     "SET foto_ref = CASE WHEN foto_ref IS NULL AND chave <> ALL (fotos_retiradas) THEN", "SET foto_ref = CASE WHEN foto_ref IS NULL THEN",
+     "tests_entrada"),
     ("tirar a fotografia: a copia que o botao antigo regravou fica guardada", "services/com/src/produtos/consultas.ts",
-     "THEN clock_timestamp() ELSE foto_por_apagar_at END", "THEN foto_por_apagar_at ELSE foto_por_apagar_at END", "tests_entrada"),
+     "WHEN foto_ref <> chave OR chave = ANY (fotos_retiradas) THEN clock_timestamp()", "WHEN foto_ref <> chave THEN clock_timestamp()",
+     "tests_entrada"),
     ("tirar a fotografia: qualquer um a tira", TIRAR_A_FOTO,
      '      if (actor.kind !== "dono") return erro("VALIDATION_ERROR");\n', "", "tests_entrada"),
-    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO, "        await cliente.query(SQL_AUDITAR, [", "        void ([", "tests_entrada"),
+    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO,
+     'ENTIDADE_AUDITADA, sku, null,\n          `fotografia retirada', 'ENTIDADE_AUDITADA, "outro", null,\n          `fotografia retirada',
+     "tests_entrada"),
     ("tirar a fotografia: repetir audita outra vez", TIRAR_A_FOTO, " AND foto_ref IS NOT NULL\n", "\n", "tests_entrada"),
     ("tirar a fotografia: a que falha da-se por apagada", FOTOGRAFIAS_DO_LOTE,
      "await sto.delete({ tenantId }, { key } as never);", "await sto.delete({ tenantId }, { key } as never).catch(() => {});", "tests_lote"),
@@ -12710,6 +12741,30 @@ MUTACOES = [
      "($1::boolean AND cardinality(fotos_retiradas) > 0)", "($1::boolean AND false)", "tests_lote"),
     ("tirar a fotografia: a regravada a meio da-se por apagada", FOTOGRAFIAS_DO_LOTE,
      " AND foto_por_apagar_at = $3::timestamptz\n", " AND $3::timestamptz IS NOT NULL\n", "tests_lote"),
+    # ------------------------------ KAM-614 (o dono poe ou troca a fotografia)
+    #
+    # `test_tirar_a_fotografia` e, na libs, `test_fotografia_do_produto`.
+    ("trocar a fotografia: a do dia da publicacao toma o lugar da que o dono pos", "services/com/src/produtos/consultas.ts",
+     "WHEN foto_ref IS NULL AND chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END",
+     "WHEN chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END", "tests_entrada"),
+    ("trocar a fotografia: a anterior fica guardada", TIRAR_A_FOTO,
+     "CASE WHEN foto_ref IS NULL THEN fotos_retiradas ELSE fotos_retiradas || foto_ref END", "fotos_retiradas", "tests_entrada"),
+    ("trocar a fotografia: o mesmo envio ao mesmo tempo da por retirada a que esta a vista", TIRAR_A_FOTO, "\n     FOR UPDATE\n", "\n", "tests_entrada"),
+    ("trocar a fotografia: qualquer um a poe", TIRAR_A_FOTO, 'if (actor.kind !== "dono" || FORMA_DA_CHAVE', "if (FORMA_DA_CHAVE", "tests_entrada"),
+    ("trocar a fotografia: uma que ja saiu volta", TIRAR_A_FOTO, 'linha["apagado"] === true || jaSaiu', 'linha["apagado"] === true', "tests_entrada"),
+    ("trocar a fotografia: a copia de um produto apagado fica guardada", TIRAR_A_FOTO,
+     "          await cliente.query(SQL_LARGAR_FOTO, [tenantId, sku, fotoRef]);\n", "", "tests_entrada"),
+    ("trocar a fotografia: uma com preco chega ao cliente", FOTOGRAFIA_NOVA,
+     "            raise FotoRecusada(MOTIVO_COM_PRECO)\n", "            pass\n", PYCORE_UNIT),
+    ("trocar a fotografia: o que se ve nela nao se confere", FOTOGRAFIA_NOVA, "        if not textos:\n", "        if textos:\n", PYCORE_UNIT),
+    ("trocar a fotografia: fora de prod sai uma verdadeira", CATALOGO_PIPELINE_DO_DONO,
+     "    if ambiente != AMBIENTE_PROD and not sintetica:\n        return MOTIVO_SO_SINTETICAS\n", "", PYCORE_UNIT),
+    ("trocar a fotografia: ao alto sai deitada", FOTOGRAFIA_NOVA, "self.copia_da_foto, corpo)", "self.copia_da_foto, limpo)", PYCORE_UNIT),
+    ("trocar a fotografia: a aprovacao de uma pessoa abre qualquer duvida", FOTOGRAFIA_NO_PAINEL,
+     "AND %s = ANY(d.regras) ", "AND (true OR %s = ANY(d.regras)) ", "tests_entrada"),
+    ("trocar a fotografia: basta o motor ter visto o nome", FOTOGRAFIA_NO_PAINEL,
+     "AND h.origem = 'humano' AND h.decisao = 'permitida'", "", "tests_entrada"),
+    ("trocar a fotografia: sem tecto por loja", FOTOGRAFIA_NO_PAINEL, " or len(envios) >= ENVIOS_POR_HORA", "", AGR_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -13542,6 +13597,28 @@ MUTACOES = [
     ("limitacao: os sinais ja julgados limitam outra vez", "packages/core-ts/src/trust/regras.ts",
      "return sinais.filter((s) => s.ocorridoEm.getTime() > ate);",
      "return ate === 0 ? [] : sinais;",
+     "tests_lote"),
+    # ------------------------------------------------------------- KAM-537
+    ("registo parado: fecha um dia antes", ABANDONO_TS,
+     "export const DIAS_PARADO = 14;", "export const DIAS_PARADO = 13;",
+     "tests_lote"),
+    ("registo parado: fecha sem o SMS ter saido", ABANDONO_TS,
+     "AND a.enviado_at <= now()", "AND a.criado_at <= now()",
+     "tests_lote"),
+    ("registo parado: fecha uma loja com o canal ligado", ABANDONO_TS,
+     "ch.estado NOT IN ('desligado', 'encerrado'))", "false)",
+     "tests_lote"),
+    ("registo parado: fecha quem espera por uma pessoa da KAMBA", ABANDONO_TS,
+     "AND NOT (${PEDIDO_AO_DONO}))))", "AND false)))",
+     "tests_lote"),
+    ("recurso sem loja: o de uma loja desfeita nao conta", ORFAOS_TS,
+     "return daChave ? loja.tem_chave : loja.tem_atendimento;", "return true;",
+     "tests_lote"),
+    ("recurso sem loja: conta-se com um papel que nao ve as lojas", ORFAOS_TS,
+     "if (rows[0]?.atravessa !== true)", "if (false)",
+     "tests_lote"),
+    ("recurso sem loja: a lista de outro sitio serve", ORFAOS_TS,
+     "return esperados && orfaos.length === lidos.length ?", "return false ?",
      "tests_lote"),
     # ------------------------------------------------------------- KAM-531
     ("documentos: aprova-se sem os quatro documentos", REV_DOCUMENTOS_DA_LOJA,
@@ -16680,6 +16757,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_preparacao_da_encomenda",
     # KAM-410: idem, para as mutacoes `pagamento no painel:` do AGR.
     "test_pagamento_no_painel",
+    "test_fotografia_no_painel",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
@@ -16846,6 +16924,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_usos",
     # KAM-362: a fotografia do produto, ao publicar.
     "test_catalogo",
+    # KAM-614: a que o dono poe no painel.
+    "test_fotografia_do_produto",
 )
 
 
@@ -16883,6 +16963,8 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
 #: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
 #: (execucao 52491078366).
 MODULO_A_FRENTE = {
+    "tirar a fotografia": "test_tirar_a_fotografia",
+    "trocar a fotografia": "test_tirar_a_fotografia",
     "aprovacao": "test_aprovacao",
     "cancelar a encomenda": "test_cancelamento",
     "avisos guardados": "test_cancelamento",

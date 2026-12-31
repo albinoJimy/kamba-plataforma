@@ -32,6 +32,11 @@ import { CicloDosDocumentos } from "./ciclo.ts";
 import { DocumentosPorConfigurarError, REF_KEK_DOS_DOCUMENTOS, lerDocumentos, type ConfiguracaoDosDocumentos } from "./configuracao.ts";
 import { DocumentosDoRegisto } from "./servico.ts";
 
+/** Fechar os registos parados (KAM-537, `./abandono.ts`). Aqui, e não lá: o `onboarding-web` também importa os avisos, e não a lê. */
+export const VARIAVEL_DO_ABANDONO = "KAMBA_ABANDONO_DOS_REGISTOS";
+
+export const abandonoLigado = (env: Readonly<Record<string, string | undefined>>): boolean => env[VARIAVEL_DO_ABANDONO]?.trim() === "ligado";
+
 export interface MontagemDosDocumentos {
   readonly documentos: DocumentosDoRegisto;
   readonly ciclo: CicloDosDocumentos;
@@ -45,6 +50,8 @@ export interface PortasDosDocumentos {
   readonly armazenamento: StorageProvider;
   /** KAM-544. */
   readonly cartaoPeloDono?: boolean;
+  /** KAM-537. */
+  readonly abandono?: boolean;
 }
 
 /** `null` com a flag desligada, ou ligada e por configurar: nesse caso diz-se porquê, com o nome da variável. */
@@ -65,6 +72,7 @@ export async function portasDosDocumentos(o: {
       anelDoNif: await anelDoPepper(o.cofre),
       armazenamento: o.armazenamento(),
       cartaoPeloDono: quemConfirmaOCartao(o.env) === "dono",
+      abandono: abandonoLigado(o.env),
     };
   } catch (erro) {
     const codigo = erro instanceof DocumentosPorConfigurarError ? erro.variavel : erro instanceof Error ? erro.name : "desconhecido";
@@ -124,6 +132,7 @@ export function montarDocumentos(o: {
     mandar: avisoPeloWeb({ base: config.web, credencial: o.credencial }),
     antivirus,
     log: o.log,
+    abandono: o.portas.abandono === true,
   });
   return { documentos, ciclo };
 }

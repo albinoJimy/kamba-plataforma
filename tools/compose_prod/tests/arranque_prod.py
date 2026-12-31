@@ -622,6 +622,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "interruptor do KAM-410: so «ligada» o liga, e `prod` nao o liga",
         None,
     ),
+    ("onboarding-web", "KAMBA_FOTO_DO_PRODUTO"): ("interruptor do KAM-362: so «ligada» o liga, e `prod` nao o liga", None),
     ("com", "COM_MEIOS_DE_PAGAMENTO"): ("lista do KAM-400: vazia por omissao, e `prod` nao a da", None),
     ("com", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
@@ -707,6 +708,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-lote", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-lote", "KAMBA_COFRE_SEM_DONO"): (
         "sem ela a volta so conta; `prod` recusa a revogacao (KAM-514)", None,
+    ),
+    ("onboarding-lote", "KAMBA_ABANDONO_DOS_REGISTOS"): (
+        "interruptor do KAM-537: so «ligado» o liga, e nenhum ambiente a liga", None,
     ),
     ("onboarding-lote", "KAMBA_CORRELACAO_ENTRE_TENANTS"): (
         "interruptor desligado por omissao, e trancado em `prod` (KAM-208)", None,

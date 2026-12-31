@@ -1488,6 +1488,8 @@ services:
       # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
       COM_PAINEL_DO_DIA: "1"
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-614: por ou trocar a fotografia de um produto; a mesma flag do `agr`.
+      KAMBA_FOTO_DO_PRODUTO: ligada
       # KAM-526: a pagina da conversa com o Assistente; a mesma flag do `agr`.
       KAMBA_ASSISTENTE_NO_PAINEL: ligada
       # KAM-411: as paginas da gestao das vendas; a mesma flag do `com`.

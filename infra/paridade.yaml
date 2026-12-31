@@ -96,7 +96,6 @@ funcoes:
       - https
     falta:
       - "servidor KAM-077"
-      - "medicao KAM-448"
   - id: definicoes
     nome: "As definições de cada loja"
     abre: primeira_loja
@@ -314,8 +313,8 @@ funcoes:
     abre: depois
     pede:
       - ficha
+      - assistente_ao_painel
     falta:
-      - "medicao KAM-362"
       - textos
   - id: variantes
     nome: "A cor e o tamanho"
@@ -440,14 +439,10 @@ antes_de_abrir:
   - KAM-481
   - KAM-488
   - KAM-503
-  - KAM-512
-  - KAM-518
-  - KAM-522
   - KAM-535
   - KAM-537
   - KAM-538
   - KAM-540
-  - KAM-550
   - KAM-558
   - KAM-567
   - KAM-568
@@ -455,13 +450,9 @@ antes_de_abrir:
   - KAM-574
   - KAM-575
   - KAM-577
-  - KAM-581
   - KAM-593
   - KAM-596
   - KAM-607
-  - KAM-613
-  - KAM-615
-  - KAM-616
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -1056,12 +1047,13 @@ diferencas:
   - eixo: variavel
     nomes:
       - "agr:KAMBA_FOTO_DO_PRODUTO"
+      - "onboarding-web:KAMBA_FOTO_DO_PRODUTO"
     difere: só em staging
     funcao: foto_do_produto
     estado: em_falta
     razao: >-
       KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
-      (KAM-606). Falta medir, aprovar os textos e a ordem do fundador para produção.
+      (KAM-606), e põe ou troca uma (KAM-614). Medido em `staging`, menos o KAM-614; falta ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-362
   - eixo: variavel
     nomes:
@@ -1338,8 +1330,8 @@ diferencas:
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
       `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
-      pede um código. Falta em `staging` a volta do KAM-545, do KAM-551, do KAM-552 e do KAM-556 (o §4 ou o §5 da
-      evidência de cada um), e a ordem do fundador.
+      pede um código. O KAM-545 e o KAM-551 viram-se em `staging`. Faltam um passo do KAM-552 e o KAM-556
+      (o §4 da evidência de cada um), e a ordem do fundador.
     credor: KAM-217
   - eixo: variavel
     nomes:

@@ -166,6 +166,17 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
         sms: { modelo: "guia_sincronizacao_lembrete", parametros: {} },
         email: { assunto: "KAMBÁ: a ligação do número ainda não acabou", corpo: "A ligação do número do WhatsApp ainda não acabou.\n\nVolte à página de registo para ver o que falta." + ASSINATURA },
       };
+    case "vai_fechar":
+      return {
+        sms: { modelo: "revisao_vai_fechar", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: o registo da sua loja vai fechar",
+          corpo:
+            "O registo da sua loja está parado à espera de um passo seu, e fecha daqui a 3 dias.\n\n" +
+            "Volte à página de registo para o continuar." +
+            ASSINATURA,
+        },
+      };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);
       return {

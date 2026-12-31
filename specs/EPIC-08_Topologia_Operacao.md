@@ -5097,6 +5097,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_ASSISTENTE_NO_PAINEL` | Interruptor do KAM-526, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_CODIGO_POR_EMAIL` | Interruptor do KAM-580: o código de entrada por email. Ligado em `prod`, o serviço recusa arrancar | — |
 | `onboarding-web` | `KAMBA_SAIDA_DA_LOJA` | Interruptor do KAM-098, que `prod` não liga; o mesmo do `onboarding-lote`: liga-se nos dois. Pede a `KAMBA_CODIGO_POR_EMAIL` | — |
+| `onboarding-web` | `KAMBA_FOTO_DO_PRODUTO` | Interruptor do KAM-362, que `prod` não liga; o mesmo do `agr`: liga-se nos dois. Com ele, o dono põe ou troca a fotografia de um produto (KAM-614) | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
 | `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
@@ -5143,6 +5144,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-lote` | `KAMBA_COPIA_DOS_DADOS` | Interruptor do KAM-576, que `prod` não liga; o mesmo do `agr` e do `onboarding-web` | — |
 | `onboarding-lote` | `KAMBA_COFRE_SEM_DONO` | Sem ela, a volta das credenciais sem dono só conta; `prod` recusa a revogação (KAM-514) | — |
+| `onboarding-lote` | `KAMBA_ABANDONO_DOS_REGISTOS` | interruptor do KAM-537: só `ligado` o liga, e nenhum ambiente a liga | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |

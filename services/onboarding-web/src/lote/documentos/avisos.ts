@@ -12,6 +12,7 @@ import { SQL_CASO_QUE_BLOQUEIA, type Aviso, type AvisoAoDono, type ConjuntoSql, 
 import { AvisoDeSancaoSemDestinoError, type AvisoDeSancao, type MotivoPublicoDaSancao } from "@kamba/core-ts/trust";
 
 import { CABECALHO_DO_LOTE } from "../interno.ts";
+import { SQL_AVISO_DE_FECHO_VALE } from "./abandono.ts";
 
 /** A rota do `onboarding-web`, fora da borda pública. */
 export const CAMINHO_DO_AVISO = "/interno/aviso-do-registo";
@@ -135,6 +136,7 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
          SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = f.id AND k.criado_at > a.criado_at AND k.resultado <> 'ilegivel')
        WHEN 'cancelado' THEN f.fase = 'cancelado'
        WHEN 'abandonado' THEN f.fase = 'abandonado'
+       WHEN 'vai_fechar' THEN ${SQL_AVISO_DE_FECHO_VALE}
        WHEN 'loja_suspensa' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'suspenso')
          AND EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = f.tenant_id AND s.passo = 'suspensao' AND s.recurso_de IS NULL
            AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d

@@ -313,6 +313,11 @@ class LiteLlm:
             return 200, {"token": self._resumo(corpo["key"])}
         if caminho == "/key/list":
             return 200, {"keys": self.chaves, "total_count": len(self.chaves)}
+        if caminho == "/key/delete":
+            pedidas = set(corpo.get("keys", [])) | set(corpo.get("key_aliases", []))
+            saem = [c for c in self.chaves if {c["token"], c.get("key_alias")} & pedidas]
+            self.chaves = [c for c in self.chaves if c not in saem]
+            return (200, {"deleted_keys": sorted(pedidas)}) if saem else (404, {"error": "sem chave"})
         raise AssertionError(f"rota do LiteLLM por simular: {metodo} {caminho}")
 
     def _conversar(self, credencial: str, corpo: dict) -> Resposta:
@@ -378,6 +383,9 @@ class ChatwootComPlataforma(ChatwootFalso):
                 if not self._da_plataforma():
                     super().do_POST()
 
+            def do_DELETE(self) -> None:  # noqa: N802
+                self._da_plataforma()
+
         return Tratador
 
     def _id(self) -> int:
@@ -402,6 +410,8 @@ class ChatwootComPlataforma(ChatwootFalso):
         if (tipo, sub) == ("inboxes", "set_agent_bot"):
             self.caixas[int(qual)]["bot"] = int(corpo["agent_bot"])
             return 200, {}
+        if (metodo, tipo, sub) == ("DELETE", "accounts", None):
+            return (200, {}) if self.contas.pop(int(qual), None) else (404, {})
         if metodo != "POST" or qual is not None:
             self.erros.append(f"rota do Chatwoot por simular: {metodo} {'/'.join(partes)}")
             return 500, {}

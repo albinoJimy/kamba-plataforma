@@ -542,7 +542,7 @@ uma pessoa. Com os documentos reais angolanos é NÃO VERIFICADO.
 
 - A validação do NIF por consulta à AGT: mecanismo NÃO VERIFICADO; no Piloto é humana (T&S).
 - O selo mostra-se na loja e, em Clusters, no índice (`../exploracao/06` §1.2: «selo verificado como pré-requisito de crédito»). **Revoga-se** por sanção, mudança de titular ou documento caducado.
-- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Um registo parado à espera do dono abandona-se aos 30 dias (*proposta*). Os documentos de um recusado, abandonado ou cancelado (a loja que não chegou a nascer) apagam-se ao fim de outros 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
+- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Um registo parado à espera do dono abandona-se aos 30 dias (*proposta*), ou aos 14, com um SMS três dias antes, onde a `KAMBA_ABANDONO_DOS_REGISTOS` estiver ligada (*proposta*; hoje em nenhum ambiente). Os documentos de um recusado, abandonado ou cancelado (a loja que não chegou a nascer) apagam-se ao fim de outros 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
 - O Piloto aceita **só segmento A** (NIF obrigatório; `../exploracao/14` §1). KYC mais leve para o segmento B não é desenhado (§12).
 
 ---

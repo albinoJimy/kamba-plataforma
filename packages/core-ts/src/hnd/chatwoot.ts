@@ -538,6 +538,8 @@ type ContaComNome = { readonly id: number; readonly name: string };
 
 /** Quanto se espera antes de ler a lista outra vez, para um 500 de passagem não passar por lista partida. ***Proposta***. */
 const ESPERA_ENTRE_LEITURAS_MS = 500;
+/** Os números seguidos sem conta ao fim dos quais já não há mais. *Proposta*. */
+export const CONTAS_EM_FALTA_ATE_PARAR = 100;
 /** Quantas leituras se dão ao Chatwoot para acabar de apagar uma conta: 10 s. Medido vazio: menos de 1 s. ***Proposta***. */
 const LEITURAS_ATE_DESAPARECER = 20;
 
@@ -554,9 +556,13 @@ const esperar = (ms: number): Promise<void> => new Promise((pronto) => setTimeou
  * se o Chatwoot passar a limpar a permissão.
  */
 async function contasComONome(chamador: Chamador, token: string, nome: string): Promise<readonly ContaComNome[] | null> {
+  return (await listaDeContas(chamador, token))?.filter((c) => c.name === nome) ?? null;
+}
+
+async function listaDeContas(chamador: Chamador, token: string): Promise<readonly ContaComNome[] | null> {
   for (let leitura = 1; ; leitura += 1) {
     try {
-      return (await chamador.json<ContaComNome[]>("GET", "/platform/api/v1/accounts", token, {})).filter((c) => c.name === nome);
+      return (await chamador.json<readonly ContaComNome[]>("GET", "/platform/api/v1/accounts", token, {})).map(({ id, name }) => ({ id, name }));
     } catch (erro) {
       if (!(erro instanceof ProvedorIndisponivelError) || erro.estado !== 500) throw erro;
       if (leitura === 2) return null;
@@ -637,6 +643,35 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
     }
     const soltas = await contasComONome(this.#chamador, this.#tokenDaPlataforma, nome);
     return { contas: [...new Set([...suas, ...(soltas ?? [])].map((c) => c.id))], listaPartida: soltas === null };
+  }
+
+  /**
+   * As contas que esta aplicação criou, todas (KAM-537). A lista do Chatwoot v4.18.0 responde 500 para sempre depois de
+   * se apagar uma conta: aí perguntam-se uma a uma, pelo número, a partir do 1.
+   *
+   * Lido no código dele (`platform_controller.rb`): uma que não existe dá 404, e uma que não é desta aplicação dá 401.
+   *
+   * shortcut: pára ao fim de `CONTAS_EM_FALTA_ATE_PARAR` números seguidos sem conta, acima da maior que `conhecidas` traz, e
+   * faz um pedido por número; rever quando houver milhares de contas, ou quando o Chatwoot corrigir a lista.
+   */
+  async todasAsContas(conhecidas: readonly number[]): Promise<readonly ContaComNome[]> {
+    const lista = await listaDeContas(this.#chamador, this.#tokenDaPlataforma);
+    if (lista !== null) return lista;
+    // O 404 só quer dizer «não existe» se a base for um Chatwoot.
+    await this.#chamador.json<unknown>("GET", CAMINHO_DA_SONDA, this.#tokenDaPlataforma, {});
+    const achadas: ContaComNome[] = [];
+    let ultima = conhecidas.reduce((a, b) => Math.max(a, b), 0);
+    for (let id = 1; id <= ultima + CONTAS_EM_FALTA_ATE_PARAR; id += 1) {
+      try {
+        const { name } = await this.#chamador.json<ContaComNome>("GET", `/platform/api/v1/accounts/${id}`, this.#tokenDaPlataforma, {});
+        achadas.push({ id, name });
+      } catch (erro) {
+        if (!(erro instanceof RespostaInesperadaError) || (erro.estado !== 404 && erro.estado !== 401)) throw erro;
+        if (erro.estado === 404) continue;
+      }
+      ultima = Math.max(ultima, id);
+    }
+    return achadas;
   }
 
   /** O nome de uma conta, ou `null` se já não existe. */

@@ -83,6 +83,9 @@ export interface OrcamentoDeUmaLoja {
   readonly tecto: number;
 }
 
+/** A chave com que a plataforma classifica. O `ALIAS_DA_CHAVE_DO_SCREENING` do `infra/llm/chaves.py`. */
+const ALIAS_DA_TRIAGEM = "plataforma-screening";
+
 const ALIAS_DE_UMA_LOJA = /^tenant-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
@@ -130,6 +133,14 @@ export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
     });
     if (resposta.status !== 200) throw new LiteLlmRecusouError(resposta.status, "a chave nao foi criada");
     return { id: resumoDaChave(p.valor), nosso: true };
+  }
+
+  /**
+   * De que loja é cada chave (KAM-537), ou `null` se o alias não é de nenhuma. A da triagem é da plataforma, e não entra.
+   */
+  async lojasDasChaves(): Promise<readonly (string | null)[]> {
+    const outras = (await this.#listar()).filter((k) => k["key_alias"] !== ALIAS_DA_TRIAGEM);
+    return outras.map((k) => ALIAS_DE_UMA_LOJA.exec(String(k["key_alias"]))?.[1] ?? null);
   }
 
   /**

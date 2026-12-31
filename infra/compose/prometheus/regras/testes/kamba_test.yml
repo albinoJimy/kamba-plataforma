@@ -1651,6 +1651,73 @@ tests:
         alertname: cofre_sem_dono_por_medir
         exp_alerts: []
 
+  # KAM-537. O relogio do promtool comeca em 0.
+  - interval: 1m
+    name: "recurso_sem_loja: uma conta que ficou TEM de disparar, e so a lista dela"
+    input_series:
+      - series: 'recursos_orfaos{job="onboarding-lote",instance="onboarding-lote:3014",recurso="conta_atendimento"}'
+        values: '0x10 1x10 0x40'
+      - series: 'recursos_orfaos{job="onboarding-lote",instance="onboarding-lote:3014",recurso="chave_llm"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: recurso_sem_loja
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: recurso_sem_loja
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+              recurso: conta_atendimento
+            exp_annotations:
+              resumo: "Ha uma chave, uma conta ou um segredo que nao e de loja nenhuma."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/recurso-orfao.md
+      - eval_time: 50m
+        alertname: recurso_sem_loja
+        exp_alerts: []
+
+  - interval: 5m
+    name: "recursos_sem_loja_por_medir: a lista que deixou de se ler, e a que nunca se leu, TEM de disparar; a outra, lida todas as noites, nao"
+    input_series:
+      - series: 'recursos_orfaos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x700'
+      - series: 'recursos_orfaos_lido_timestamp_seconds{job="onboarding-lote",instance="onboarding-lote:3014",recurso="chave_llm"}'
+        values: '60x288 86400x412'
+      - series: 'recursos_orfaos_lido_timestamp_seconds{job="onboarding-lote",instance="onboarding-lote:3014",recurso="segredo_llm"}'
+        values: '60x700'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: recursos_sem_loja_por_medir
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: recursos_sem_loja_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+              recurso: segredo_llm
+            exp_annotations:
+              resumo: "Ninguem leu inteira, ha mais de um dia, a lista das chaves, das contas ou dos segredos; um sem loja nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/recurso-orfao.md
+
+  - interval: 5m
+    name: "recursos_sem_loja_por_medir: um Pod novo que ainda nao leu vale-se da hora do anterior, e desligado nao dispara"
+    input_series:
+      - series: 'recursos_orfaos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x420 0x200'
+      - series: 'recursos_orfaos_lido_timestamp_seconds{job="onboarding-lote",instance="onboarding-lote:3014",recurso="chave_llm"}'
+        values: '86400x300 _x400'
+      - series: 'recursos_orfaos_lido_timestamp_seconds{job="onboarding-lote",instance="onboarding-lote:3014",recurso="chave_llm",pod="novo"}'
+        values: '_x300 0x400'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: recursos_sem_loja_por_medir
+        exp_alerts: []
+      - eval_time: 48h
+        alertname: recursos_sem_loja_por_medir
+        exp_alerts: []
+
   # KAM-564.
   - interval: 1m
     name: "conversas_do_chatwoot_fora_do_prazo: a primeira volta nao chega, a terceira TEM de disparar"

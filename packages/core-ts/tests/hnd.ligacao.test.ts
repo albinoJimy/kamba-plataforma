@@ -323,6 +323,21 @@ describe("KAM-530 — desfazer o atendimento de uma loja que não abriu", () => 
     assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${A}`], "a de B apagou-se em cada tentativa");
   });
 
+  it("dá todas as contas, e com a lista partida vai buscá-las uma a uma, até bem depois da última conhecida (KAM-537)", async () => {
+    const m = await duas();
+    const arquivo = new ArquivoDoChatwoot({ base: "http://chatwoot:3000", tokenDaPlataforma: "plataforma", buscar: m.chatwoot.buscar });
+    const nomes = async (conhecidas: number[]) => (await arquivo.todasAsContas(conhecidas)).map((c) => c.name);
+    assert.deepEqual(await nomes([]), [`kamba-${A}`, `kamba-${B}`]);
+    // Uma nossa muito à frente, e outra que não é desta aplicação pelo meio.
+    m.chatwoot.contas.push({ id: 90, name: "alheia", utilizadores: [] }, { id: 190, name: "kamba-solta", utilizadores: [] }, { id: 400, name: "kamba-longe", utilizadores: [] });
+    m.chatwoot.alheias.add(90);
+    m.chatwoot.permissoesOrfas = 1;
+    assert.deepEqual(await nomes([]), [`kamba-${A}`, `kamba-${B}`, "kamba-solta"], "a alheia não conta, e a procura continua a partir dela");
+    assert.deepEqual((await nomes([300])).at(-1), "kamba-longe");
+    m.chatwoot.falhaEm = "GET /accounts";
+    await assert.rejects(nomes([]), RespostaInesperadaError);
+  });
+
   it("um 500 de passagem não passa por lista partida", async () => {
     const m = await montar();
     m.chatwoot.falhaEm = "POST /accounts/account_users";

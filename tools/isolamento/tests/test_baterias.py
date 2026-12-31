@@ -171,6 +171,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             - set(x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR)
             # KAM-410: a do pagamento no painel, idem.
             - set(x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL)
+            # KAM-614: a da fotografia no painel, idem.
+            - set(x01_rotas.ROTA_DA_FOTOGRAFIA_NO_PAINEL)
             # KAM-531: as tres do conversor dos documentos, idem.
             - set(x01_rotas.ROTAS_DO_CONVERSOR)
             # KAM-194: as tres do processo do IDX tambem sao Python, e tem o
@@ -253,8 +255,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 70)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 70)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 71)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 71)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)

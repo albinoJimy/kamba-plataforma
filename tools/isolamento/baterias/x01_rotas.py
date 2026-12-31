@@ -144,6 +144,11 @@ ROTA_DO_PAGAMENTO_NO_PAINEL = (
     "rota:agr:kamba_agr/tls/pagamento_no_painel:rotas:POST:/internal/painel/confirmar-pagamento",
 )
 
+#: A imagem de uma fotografia nova (KAM-614), com a credencial do painel.
+ROTA_DA_FOTOGRAFIA_NO_PAINEL = (
+    "rota:agr:kamba_agr/tls/fotografia_no_painel:rotas:POST:/internal/painel/fotografia-do-produto",
+)
+
 #: A sonda do AGR. Sem identificadores.
 SONDA_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/healthz",)
 
@@ -316,6 +321,12 @@ def _conduzir_screening_do_agr(ctx) -> list[str]:  # noqa: ANN001
     from ._agr import atacar_rota_do_screening  # noqa: PLC0415
 
     return atacar_rota_do_screening(ctx)
+
+
+def _conduzir_fotografia_no_painel(ctx) -> list[str]:  # noqa: ANN001
+    from ._agr import atacar_fotografia_no_painel  # noqa: PLC0415
+
+    return atacar_fotografia_no_painel(ctx)
 
 
 def _conduzir_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
@@ -503,6 +514,16 @@ registar_caso(
     camada="rotas",
     enumeravel=ROTA_DO_PAGAMENTO_NO_PAINEL,
     fn=_conduzir_pagamento_no_painel,
+    precisa="agr",
+    origens=("corpo", "cabecalhos", "logs"),
+)
+
+registar_caso(
+    id="X-01/agr/fotografia-no-painel",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTA_DA_FOTOGRAFIA_NO_PAINEL,
+    fn=_conduzir_fotografia_no_painel,
     precisa="agr",
     origens=("corpo", "cabecalhos", "logs"),
 )
@@ -870,6 +891,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/remove-product-photo",
+    "rota:com:api/interna:apiInterna:POST:/internal/set-product-photo",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
@@ -1324,6 +1346,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha",
     # KAM-606: tirar a fotografia de um produto.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
+    # KAM-614: por ou trocar.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1442,6 +1466,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha": (404,),
     # KAM-606: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova": (404,),
     # KAM-389: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
@@ -1617,6 +1642,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A fotografia do produto (KAM-606) tirou-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/fotografia/nova"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A fotografia nova (KAM-614) conferiu-se ou pos-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )

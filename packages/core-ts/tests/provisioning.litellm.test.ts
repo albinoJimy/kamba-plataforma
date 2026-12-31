@@ -44,6 +44,12 @@ describe("KAM-530 — a chave de LLM pelo proxy", () => {
     await assert.rejects(por(paginas(chaves.length + 5)).procurar(pedido), /incompleto/);
   });
 
+  it("diz de que loja é cada chave, sem a da triagem, e um alias desconhecido fica sem loja (KAM-537)", async () => {
+    const p = new LiteLlmFalso();
+    for (const key_alias of [`tenant-${A}`, "plataforma-screening", "feita-a-mao", null]) p.chaves.push({ key_alias, token: "x" });
+    assert.deepEqual(await por(p.buscar).lojasDasChaves(), [A, null, null]);
+  });
+
   it("uma recusa não cita a resposta, que pode ecoar a chave", async () => {
     const p = new LiteLlmFalso();
     p.falhaEm = "/key/generate";

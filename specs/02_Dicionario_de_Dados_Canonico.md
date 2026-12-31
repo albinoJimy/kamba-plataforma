@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.361 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.364 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6141,7 +6141,7 @@ aviso leva os dados dela.
 
 ### 3.113 Em que ponto está a venda de cada conversa (KAM-416)
 
-*Emenda 1.232, **proposta**.* Revisão `0124`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
+*Emendas 1.232 e 1.362, **proposta**.* Revisões `0124` e `0217`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
 turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encomenda e quem tem a palavra.
 
 | Conceito | Nome canónico | Substitui | Notas |
@@ -6149,8 +6149,9 @@ turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encome
 | Interruptor do estado da venda | `KAMBA_ESTADO_DA_VENDA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Desligado, nenhum turno escreve o passo |
 | Passo que o turno guardou | `conversations.estado_da_venda` | — | *proposta*. Quinze valores: `atendimento_inicial` (S01), `identificacao_da_intencao` (S02), `pesquisa_de_produtos` (S03), `apresentacao_de_resultados` (S04), `seleccao_de_produto` (S05), `configuracao_de_produto` (S06), `carrinho` (S07), `identificacao_do_cliente` (S08), `escolha_da_entrega` (S09), `revisao_da_encomenda` (S10), `confirmacao_da_encomenda` (S11), `seleccao_do_pagamento` (S12), `pagamento_pendente` (S13), `pagamento_em_verificacao` (S14), `cancelamento` (S20). Nulo é a conversa sem nenhum. **Não se lê directamente** |
 | Encomenda de que o passo fala | `conversations.venda_order_id` | — | *proposta*. Referência opaca à `orders_mirror`, sem chave estrangeira; nulo antes de haver encomenda. Um artigo mostrado ou escolhido depois dela começa outra venda e larga-a; uma pergunta que não encontra nada, não |
-| Leitura única do estado | `platform.estado_da_venda(conversation_id)` | — | *proposta*. A única forma de o ler, para o painel (KAM-410) e para a retoma (KAM-383). Um colega com a palavra, ou uma passagem à espera, dá `atendimento_humano` (S19); havendo encomenda, vale o estado dela; senão, o passo guardado. Acrescenta aos quinze `pagamento_confirmado` (S15), `venda_concluida` (S18) e `atendimento_humano`. Corre com a RLS de quem chama |
-| Estados ainda sem nome | — | — | A preparação (S16, KAM-406) e a entrega ou o levantamento (S17, KAM-408) entram com os tickets deles, na mesma função. Até lá lêem-se como `pagamento_confirmado` |
+| Leitura única do estado | `platform.estado_da_venda(conversation_id)` | — | *proposta*. A única forma de o ler, para o painel (KAM-410) e para a retoma (KAM-383). Um colega com a palavra, ou uma passagem à espera, dá `atendimento_humano` (S19); havendo encomenda, vale o estado dela; senão, o passo guardado. Acrescenta aos quinze `pagamento_confirmado` (S15), `preparacao_da_encomenda` (S16), `expedicao_ou_levantamento` (S17), `venda_concluida` (S18) e `atendimento_humano`: com eles, os vinte. Corre com a RLS de quem chama |
+| A preparação e a saída | `preparacao_da_encomenda` (S16), `expedicao_ou_levantamento` (S17) | — | *proposta*. **Emenda 1.362**, revisão `0217` (KAM-445). Só a leitura os diz. Em preparação desde que a loja a começa (§3.110) até sair ou, num levantamento, até ficar pronta; em expedição ou levantamento quando saiu, quando a entrega falhou, ou quando está pronta para se levantar (§3.124). Em numerário lê-se onde ela está, mesmo por pagar; entregue por pagar volta a `pagamento_pendente`. Um pagamento declarado e por confirmar vale mais do que os dois |
+| Onde estava quem voltou | `outcome` = `retoma`, com o estado no `error_code` | — | *proposta*. **Emenda 1.362.** Uma linha do registo do AGR no fim do turno em que o cliente só saúda, com o que a leitura dava antes dele, ou `nenhum`. Com as flags do estado e do menu de entrada (§3.125). Sem texto do cliente. Um valor novo da leitura regista-se sem mudar código |
 
 **Expirar um carrinho não muda o passo**: só um turno o escreve. `conversations.mode` continua a dizer só quem fala (bot, dono, humano ou
 pausada), e o `cart_status`, em que ponto está o carrinho.
@@ -6418,7 +6419,8 @@ que deixou a meio, e, sem nada disso, um menu. Uma frase com um produto nunca pa
 | Registo da entrada | `outcome` = `entrada` | — | *proposta*. O campo `error_code` da linha de registo diz qual: `saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo` ou `carrinho_upstream`. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
 
 **Um pedido só se oferece para pagar** se a situação da cobrança dele (§3.117) diz que falta pagar, e se o prazo não passou, e se a encomenda ainda não saiu (§3.124). A leitura da
-§3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a.
+§3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a. Por isso ela só
+regista onde estava quem voltou (KAM-445), e não decide o que se oferece.
 
 ### 3.126 O painel do dia e o pagamento no painel (KAM-410)
 
@@ -7066,10 +7068,10 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | O antivírus | `KAMBA_ANTIVIRUS`, serviço `antivirus` | — | *proposta*. `anfitriao:porta` do `clamd` (ADR-L018). Sem resposta dele nenhum documento entra |
 | Por onde sai o aviso ao dono | `KAMBA_ONBOARDING_WEB_URL`, rota `POST /interno/aviso-do-registo` | — | *proposta*. Com a `onboarding_lote_token`. Leva só o caso e o aviso; o telefone e o texto põe-nos o `onboarding-web` |
 | Chave que cifra os documentos | `kek_documentos_da_loja` | — | *proposta*. Anel, `<kid>:<base64>`. Só o `onboarding-lote` a tem |
-| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`, `loja_suspensa`, `loja_reposta`, `reconectar`, `sincronizacao_falhou`, `sincronizacao_lembrete`} | — | *proposta*. O `ligar_numero`, o `cancelado` e o `abandonado` são da emenda 1.297 (§3.174), e os dois da loja suspensa da 1.303 (§3.177) e os três últimos da 1.310 (§3.187). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
+| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`, `loja_suspensa`, `loja_reposta`, `reconectar`, `sincronizacao_falhou`, `sincronizacao_lembrete`, `vai_fechar`} | — | *proposta*. O `ligar_numero`, o `cancelado` e o `abandonado` são da emenda 1.297 (§3.174), e os dois da loja suspensa da 1.303 (§3.177) e os três do guia da 1.310 (§3.187), e o `vai_fechar` da 1.364 (§3.231). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
 | Um PDF que já nasceu com texto | `digital`, na resposta do `conversor` | — | **Decisão do fundador de 2026-12-27.** Só conta como repetido se for o mesmo ficheiro (`sha256`), e o `phash` fica vazio. Uma fotografia, ou um PDF feito de uma, continua a comparar-se pela imagem |
 | Quando um documento repetido não levanta suspeita | registo anterior `cancelado` ou `abandonado`, com o mesmo `nif_hmac` e o mesmo `phone_hmac` | — | **Decisão do fundador de 2026-12-27.** Um recusado conta sempre, e outro telefone também |
-| Quando se desiste de um registo parado | `DIAS_ATE_ABANDONAR`, 30 dias | — | *proposta*. Passa a `abandonado` o que espera pelo dono. O que espera pela KAMBÁ, não |
+| Quando se desiste de um registo parado | `DIAS_ATE_ABANDONAR`, 30 dias | — | *proposta*. Passa a `abandonado` o que espera pelo dono. O que espera pela KAMBÁ, não. Com o interruptor do §3.231 ligado são 14 |
 | Porque foi, no aviso | `onboarding_aviso.motivo_publico` ∈ {`nao_foi_possivel_validar`, `documento_expirado`, `categoria_nao_permitida`, `informacao_em_falta`} | — | *proposta*. Os quatro de `review_case.motivo_publico` (§3.61) |
 | Última tentativa de o dar | `onboarding_aviso.tentado_at` | — | *proposta*. Com `tentativas`; o intervalo cresce com elas |
 | A chave de abrir um documento | `platform.kyc_acesso`, com `kyc_acesso.token_sha256` e `kyc_acesso.verificacao_id` | — | *proposta*. Guarda-se o SHA-256 dela. Vale uma vez, durante cinco minutos, para um documento e uma pessoa |
@@ -7671,12 +7673,12 @@ por omissão: `KAMBA_FOTO_DO_PRODUTO=ligada` no AGR faz a cópia ao publicar e p
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | A fotografia que o cliente vê | `offer_terms.foto_ref` | — | *proposta*. A chave no STO, da classe `produto` e do tenant da linha, por `CHECK`. Nunca um URL, nem a foto que o dono enviou (`catalog_ingestions.media_ref`). Nula sem fotografia. Uma variante não herda a do produto |
-| A classe das cópias | `produto`, em `t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}` | — | *proposta*. Ao lado da `media_imagem` e da `arte`, que continuam. Um JPEG novo de 1 280 pontos no lado maior, sem metadados, com o ano, o mês e o identificador da foto do dono. O prazo é **3 650** dias, e os ficheiros saem com a loja |
+| A classe das cópias | `produto`, em `t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}` | — | *proposta*. Ao lado da `media_imagem` e da `arte`, que continuam. Um JPEG novo de 1 280 pontos no lado maior, sem metadados, com o ano, o mês e o identificador da foto do dono, ou do envio no painel (§3.230). O prazo é **3 650** dias, e os ficheiros saem com a loja |
 | A fotografia na oferta viva | `v_oferta_viva.media_ref` | `media://{asset_id}` | *proposta*. A última coluna, contrato **1.3.0**. É o nono campo do contrato de saída do `../docs/tecnica/05` §6.3 |
 | A fotografia ao publicar | `foto_ref` no corpo do `POST /internal/publish-product` | — | *proposta*. Opcional. Com ela o pedido **só grava a fotografia**, e num produto à venda: não volta a pôr à venda um que o dono parou (`NOT_FOUND`). Uma chave de outra classe ou de outra loja é `VALIDATION_ERROR` |
 | Se uma foto se pode mostrar | `foto_sem_preco`, `etiqueta_por_ler`, `foto_por_ler` no `preco_sugerido` da ingestão | — | *proposta*. Só `foto_sem_preco` dá a cópia. Com um preço escrito na foto, lido ou por ler, sem a foto se ter lido, ou numa ingestão anterior a esta emenda, não se faz. O dono sabe-o no resumo |
 | As fotografias que o cliente já viu | `state.fotos_vistas` = `{sku: em}` | — | *proposta*. Atravessa turnos, com o prazo do carrinho e **10** artigos no máximo. A fotografia de um artigo não se repete nesse prazo |
-| Interruptor | `KAMBA_FOTO_DO_PRODUTO` | — | *proposta*. Só `ligada` o liga, no AGR |
+| Interruptor | `KAMBA_FOTO_DO_PRODUTO` | — | *proposta*. Só `ligada` o liga, no AGR. No `onboarding-web`, o mesmo nome mostra o que o §3.230 acrescenta |
 | Quanto o dono espera pela cópia | `TECTO_DA_FOTO_S` = **3,0** | — | *proposta*. O produto já está à venda. Passado isso fica sem fotografia, e o mesmo botão repete a cópia. Faz-se uma de cada vez em cada processo, e um PNG com mais de **25 000 000** de pontos não se copia |
 | Quanto a resposta espera por ela | `ESPERA_PELA_FOTO_MS` = **3 000**, `ESPERA_PELO_CARREGAMENTO_MS` = **4 000** | — | *proposta*. A leitura no STO e o carregamento na Meta. Passado isso a resposta sai sem a fotografia |
 
@@ -7692,8 +7694,8 @@ fotografia pelo §3.221, desde a emenda 1.354.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| As fotografias que o dono tirou | `offer_terms.fotos_retiradas` | — | *proposta*. As chaves, da classe `produto` por `CHECK`. Nenhuma volta à `foto_ref`: o botão antigo do WhatsApp grava a mesma cópia na mesma chave, e não a mostra. Uma foto nova tem outra chave, e mostra-se |
-| Há um ficheiro por apagar | `offer_terms.foto_por_apagar_at` | — | *proposta*. Desde quando. Põe-na quem tira a fotografia, e também o botão antigo; tira-a o `onboarding-lote`, depois de apagar os ficheiros, e só se for a que leu |
+| As fotografias que o dono tirou ou trocou | `offer_terms.fotos_retiradas` | — | *proposta*. As chaves, da classe `produto` por `CHECK`. Nenhuma volta à `foto_ref`: o botão antigo do WhatsApp grava a mesma cópia na mesma chave, e não a mostra. Uma foto nova tem outra chave, e mostra-se |
+| Há um ficheiro por apagar | `offer_terms.foto_por_apagar_at` | — | *proposta*. Desde quando. Põe-na quem tira ou troca a fotografia, e também o botão antigo; tira-a o `onboarding-lote`, depois de apagar os ficheiros, e só se for a que leu |
 | Tirar a fotografia | `POST /internal/remove-product-photo` com `{sku}` | — | *proposta*. Só o actor `dono`. Repetir, ou pedir sem haver fotografia, é `ok`; sem produto é `NOT_FOUND`. Deixa uma linha `settings.update` na auditoria, só quando há o que tirar |
 | Se os clientes vêem uma | `comFotografia` na resposta do `POST /internal/get-offer` | — | *proposta*. Só quando há. Não vem na lista |
 | A rota do painel | `POST /painel/produtos/{sku}/fotografia`, rota `fotografia_tirar` | — | *proposta*. A página não mostra a imagem: o painel não chega ao STO |
@@ -7784,6 +7786,45 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 |---|---|---|---|
 | A ligação de um uso curto do `kamba_app` | `kamba-agr:curta` | — | *proposta*. O `application_name` das ligações que servem à vez a leitura, o llm, os eventos, as mensagens, as acções, a saída e o estado da venda. O das secções que deram um nome a cada uma deixa de se ver na base |
 | Quantas ficam guardadas | `CURTAS_GUARDADAS` | — | *proposta*, 3. Contam nas `LIGACOES_DO_PROCESSO`, que não mudam |
+
+### 3.230 O dono põe ou troca a fotografia de um produto (KAM-614)
+
+*Emenda 1.363, **proposta**.* Sem DDL: usa as colunas do §3.219 e do §3.221. Atrás da `KAMBA_FOTO_DO_PRODUTO`, no AGR e no `onboarding-web`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A rota do painel | `POST /painel/produtos/{sku}/fotografia/nova`, rota `fotografia_por` | — | *proposta*. Os octetos da imagem, JPEG ou PNG até 5 MB, e o `idempotency-key`, um UUID aleatório. Não se oferece num produto com variantes nem com composição, porque o cliente não a via |
+| Conferir a imagem e guardar a cópia | `POST /internal/painel/fotografia-do-produto` no AGR | — | *proposta*. Com a credencial `agr_painel_token`, o `x-kamba-tenant` e o `x-kamba-sku` em percentagem. Dá `guardada` com a `foto_ref`, `recusada` com o `motivo`, `por_conferir`, `ocupado` ou `painel_por_ligar`. A imagem do dono não se guarda |
+| Pô-la no produto | `POST /internal/set-product-photo` com `{sku, foto_ref}` | — | *proposta*. Só o actor `dono`. A anterior vai para as `fotos_retiradas` e o `onboarding-lote` apaga-a. `posta: false` se a chave já saiu; `NOT_FOUND` sem produto. Deixa uma linha `settings.update` na auditoria |
+| A chave de um envio | `t/{tenant_id}/produto/{aaaa}/{mm}/{idempotency-key}` | — | *proposta*. Não sai do conteúdo: a mesma imagem enviada outra vez tem outra chave, e o mesmo envio repetido tem a mesma |
+| Porque uma imagem não serve | `com_preco`, `categoria`, `formato`, `ilegivel`, `pequena`, `desfocada`, `sem_produto`, `so_sinteticas` | — | *proposta*. O que se confere é a cópia que o cliente vai ver. Uma `condicional` só passa se uma pessoa aprovou o nome actual do produto apesar da mesma regra (KAM-503); uma `bloqueada` nunca passa |
+| Quantos envios | `ENVIOS_POR_HORA` = **20** por loja, um de cada vez | — | *proposta*. Cada um paga uma leitura da visão. Conta-se em memória, em cada processo |
+| Quanto se espera | `TECTO_DA_VISAO_S` = **15**, `TECTO_DO_SCREENING_S` = **8**, `ESPERA_PELA_CONFERENCIA_MS` = **35 000** | — | *proposta*. Passado isso o produto fica como estava |
+| Os desenhos de ensaio | `DESENHOS_DE_ENSAIO` | — | *proposta*. O SHA-256 dos que entram fora de `prod` (KAM-049). Vêm do código, e nunca do pedido |
+
+Se alguma coisa falhar, fica a fotografia que lá estava. Desde então, o botão de publicar do WhatsApp só preenche uma `foto_ref` vazia:
+não toma o lugar da que o dono pôs no painel.
+
+**O que esta emenda não decide.** Os tectos não estão calibrados. Uma cópia que se guardou e não chegou ao produto fica no STO se o dono
+não repetir o envio; o registo diz `painel_fotografia_por_por`.
+
+### 3.231 Os recursos sem loja e os registos parados (KAM-537)
+
+*Emenda 1.364, **proposta**.* Revisão `0218`, só para o abandono. Estão em `packages/core-ts/src/provisioning/orfaos.ts`,
+`services/onboarding-web/src/lote/orfaos.ts` e `services/onboarding-web/src/lote/documentos/abandono.ts`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O que se compara com as lojas | `RecursoDeUmaLoja` ∈ {`chave_llm`, `conta_atendimento`, `segredo_llm`, `segredo_atendimento`} | — | *proposta*. As chaves do LiteLLM, as contas que a nossa aplicação criou no Chatwoot, e os segredos por loja de cada um dos dois projectos do Doppler |
+| Os que não são de loja nenhuma | `recursos_orfaos` | — | *proposta*. *Gauge*, com a etiqueta `recurso`. **Só conta, nada se apaga.** Sem uma leitura inteira não há série |
+| Quando se leu cada lista | `recursos_orfaos_lido_timestamp_seconds` | — | *proposta*. *Gauge*, com `recurso`. É 0 se nunca se leu inteira desde o arranque |
+| O ambiente procura-os | `recursos_orfaos_ligado` | — | *proposta*. 1 com a criação de lojas ligada (`KAMBA_PROVISIONAMENTO`), mesmo por configurar: aí ninguém lê, e o alerta vê-o |
+| Uma leitura que não serve | `ListaIncompletaError` | — | *proposta*. Diz `sem_papel_de_lote` (lida com um papel que não vê todas as lojas) ou `nenhum_dos_esperados`: a lista que não mostra nenhum recurso das lojas que os têm: é a de outro sítio |
+| Quando o que sobra passa a contar | `MARGEM_DO_FECHO_H`, 24 horas | — | *proposta*. Depois de o registo fechar: é o tempo de o ciclo o desfazer |
+| Fechar os registos parados | `KAMBA_ABANDONO_DOS_REGISTOS` | — | *proposta*. Só `ligado` o liga, no `onboarding-lote`. **Desligado por omissão, e nenhum ambiente o liga** |
+| Ao fim de quantos dias | `DIAS_PARADO`, 14, `DIAS_DEPOIS_DO_AVISO`, 3, e `DIAS_QUE_O_AVISO_SERVE`, 7 | — | *proposta*. Contam do último passo do dono, ou de quando a vez passou a ser dele. O aviso sai ao dia 11, e sem SMS enviado há três dias não fecha; mais de sete dias depois disso avisa-se outra vez. A regra dos 30 dias (§3.169) só corre com ele desligado |
+| O aviso antes do fecho | `vai_fechar`, no `onboarding_aviso.aviso` do §3.169 | — | *proposta*. O modelo do SMS é o `revisao_vai_fechar`. Não vai a quem ainda não provou o telefone |
+| Quem o fechou | `lote:abandono` | — | *proposta*. O actor da transição `abandonar`, que passa a existir também a partir de `em_revisao` |
 
 ## 4. Itens que continuam por decidir
 
@@ -8166,3 +8207,6 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.359 | Dezembro 2026 | **Emenda (*proposta*), KAM-616: a conta bancária confirmada por SMS.** §3.228 nova, com a revisão `0216`: quando o número do dono é o da loja, o código vai por SMS e escreve-se no painel. O §3.134 fica como estava para os outros. | Equipa KAMBÁ (redigido por agente) |
 | 1.360 | Dezembro 2026 | **Emenda (*proposta*), KAM-617: as ligações à base reaproveitam-se.** §3.229 nova: as ligações curtas do AGR partilham o `application_name` `kamba-agr:curta`, e guardam-se três entre usos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.361 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o grau do perigo e a dúvida.** §3.224: a `grau_de_perigo`, a `duvida_de_perigo` e a política de guarda 1.11.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.362 | Dezembro 2026 | **Emenda (*proposta*), KAM-445: os vinte estados da venda.** §3.113: a preparação (S16) e a expedição ou levantamento (S17) na leitura única, com a revisão `0217`, e o registo de onde estava quem volta a saudar. | Equipa KAMBÁ (redigido por agente) |
+| 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-614: o dono põe ou troca a fotografia de um produto.** §3.230 nova: a rota do painel, a do AGR que a confere, a `/internal/set-product-photo`, os tectos e os motivos. §3.219 e §3.221: a `KAMBA_FOTO_DO_PRODUTO` também no `onboarding-web`, a chave que acaba no identificador do envio, e as `fotos_retiradas` com as que se trocaram. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.364 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: os recursos sem loja e os registos parados.** §3.231 nova, com a revisão `0218`: três métricas da comparação nocturna, e o `vai_fechar` com o interruptor `KAMBA_ABANDONO_DOS_REGISTOS`, desligado. | Equipa KAMBÁ (redigido por agente) |

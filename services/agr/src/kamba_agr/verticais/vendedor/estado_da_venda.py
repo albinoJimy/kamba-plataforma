@@ -9,7 +9,7 @@ Um turno que nao move a venda (o horario da loja, o estado de um pedido, uma ava
 a um colega) devolve `None`, e fica o que estava. Um carrinho que expirou tambem nao move nada.
 
 **Um passo novo** e uma linha no `PASSO_DO_AVISO`, se um aviso o diz, ou nada aqui, se e a
-encomenda que o diz (KAM-406, KAM-408). A entrega (KAM-395) le-se na escolha do carrinho e nao nos
+encomenda que o diz: a preparacao e a saida (KAM-406, KAM-408) so existem na funcao da base. A entrega (KAM-395) le-se na escolha do carrinho e nao nos
 avisos: perguntar a modalidade ou a zona nao traz aviso, e um aviso dela pode sair com tudo escolhido.
 """
 
