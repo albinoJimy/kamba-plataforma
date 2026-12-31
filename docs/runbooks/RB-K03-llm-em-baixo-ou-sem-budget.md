@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K03** |
-| Versão | 1.7 |
+| Versão | 1.8 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
 | Severidade | **P1** (tecto de uma loja esgotado), **P2** (filas e latência), **P3** (aviso aos 80% e chamada recusada) |
 | Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
@@ -52,8 +52,8 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
 
 | Alerta | Condição | O mais provável hoje | Ramo |
 |---|---|---|---|
-| `fila_de_entrada_a_crescer` | `inbound_queue_depth > 0` durante 2 min | **falta de consumidor** em `prod` (§0, ponto 2), não o LLM | §3.1 |
-| `fila_do_agente_a_crescer` | `agr_queue_depth > 0` durante 2 min | turnos à espera de vaga na admissão do AGR | §3.2 |
+| `fila_de_entrada_a_crescer` | `inbound_queue_depth > 0` durante 2 min, com leituras de menos de 60 s | **falta de consumidor** em `prod` (§0, ponto 2), não o LLM | §3.1 |
+| `fila_do_agente_a_crescer` | `agr_queue_depth > 0` durante 2 min, com leituras de menos de 60 s | turnos à espera de vaga na admissão do AGR | §3.2 |
 | `latencia_de_resposta_alta` | `agr_turn_latency_ms > 8000` durante 10 min, com turnos a acontecer | LLM lento (N1) ou o AGR saturado | §3.2 |
 | `llm_sem_budget` | apareceu um `agr_llm_erros_total{resultado="budget_exhausted"}` | orçamento esgotado — **ou** consumo anómalo, que é o [RB-K09](RB-K09-flood-e-denial-of-wallet.md) | §3.3 |
 | `orcamento_do_modelo_perto` | uma loja gastou 80% ou mais do tecto | consumo normal de uma loja activa, **ou** anómalo | §3.3 |
@@ -244,3 +244,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.5 | Dezembro 2026 | **KAM-571**: o aviso aos 80% do tecto de cada loja, e onde se lê que loja é. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-571**: o tecto esgotado passa a P1 e sai por SMS (escolha do fundador de 2026-12-28). | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-567**: no §3.3, o `litellm_401` é esperado durante a troca da chave mestra | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-518**: o §1 diz que os alertas das duas filas só contam leituras com menos de 60 s | KAM-518 |
