@@ -224,6 +224,11 @@ funcoes:
   - id: verificar_pagamentos
     nome: "Os pagamentos conferem-se todos os dias, e uma pessoa vê as anomalias"
     abre: primeira_loja
+  - id: reconciliar_encomendas
+    nome: "As encomendas conferem-se com o stock de cinco em cinco minutos"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-044"
   - id: imagens
     nome: "O cliente envia uma imagem"
     abre: primeira_loja
@@ -1528,6 +1533,17 @@ diferencas:
       fundador.
       Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
     credor: KAM-533
+  - eixo: job
+    nomes:
+      - "reconciliacao-de-encomendas"
+    difere: só em staging
+    funcao: reconciliar_encomendas
+    estado: em_falta
+    razao: >-
+      KAM-044: a cada cinco minutos, confere as encomendas com as reservas e o stock, e corrige o que tem um lado certo.
+      **Tem de se ligar antes da primeira venda verdadeira.** Em produção está parada e com a flag desligada, à espera de
+      se ver correr em `staging` e da ordem do fundador.
+    credor: KAM-044
   - eixo: job
     nomes:
       - "indicadores"

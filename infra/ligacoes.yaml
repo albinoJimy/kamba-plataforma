@@ -73,6 +73,11 @@ servicos:
       maximo: 2
       ficheiro: services/com/src/orders/varrer_sem_referencia.ts
       texto: "const app = new Client("
+  reconciliacao-de-encomendas:
+    - nome: a do lote ou a da aplicacao
+      maximo: 1
+      ficheiro: services/com/src/orders/varrer_reconciliacao.ts
+      texto: "const cliente = new Client("
   lembretes:
     - nome: o lote e a aplicacao
       maximo: 2
@@ -245,6 +250,8 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/orders/varrer_prazo_do_dono.ts
     quantas: 2
+  - ficheiro: services/com/src/orders/varrer_reconciliacao.ts
+    quantas: 1
   - ficheiro: services/com/src/orders/varrer_sem_referencia.ts
     quantas: 2
   # A terceira e a do com-reembolsos desligado (KAM-592): nesse caso nao abre as outras.

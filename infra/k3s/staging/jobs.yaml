@@ -72,6 +72,36 @@ jobs:
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
       # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
       KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
+  - nome: reconciliacao-de-encomendas
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: services/com/src/orders/varrer_reconciliacao.ts
+      simbolo: async function principal
+    papeis:
+      - kamba_batch
+      - kamba_app
+    periodicidade: a cada 5 minutos, uma loja de cada vez
+    fonte: >-
+      docs/tecnica/03_Core_Comercio_Medusa.md §10.3 e o critério 7 do KAM-044; services/com/src/orders/reconcile.ts.
+      Uma ligação à base de cada vez: a do kamba_batch dá as lojas, e a do kamba_app confere-as e corrige
+    corre_hoje: em lado nenhum até este ticket
+    quem_chama: o CronJob reconciliacao-de-encomendas
+    modelo: com
+    comando:
+      - node
+      - services/com/src/orders/varrer_reconciliacao.ts
+    redes:
+      - data
+    cron: "*/5 * * * *"
+    prazo_s: 240
+    ambiente:
+      NODE_ENV: production
+      KAMBA_ENV: staging
+      # Em `prod` fica desligada, e o CronJob parado (tools/k3s_staging/ambiente.py).
+      KAMBA_RECONCILIACAO_DAS_ENCOMENDAS: ligada
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
+      # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
   - nome: lembretes
     estado: agendado
     ponto_de_entrada:
@@ -456,20 +486,6 @@ jobs:
       no Deployment pay, um ciclo com setInterval (agendarExpiracao), só com o adaptador ProxyPay activo; com a
       KAMBA_PAY_CONFORMIDADE vazia (configuracao.yaml) não corre
     quem_chama: o próprio processo
-  - nome: reconciliacao-de-encomendas
-    estado: por_agendar
-    ponto_de_entrada:
-      ficheiro: services/com/src/orders/reconcile.ts
-      simbolo: export function reconciliar
-    papeis:
-      - kamba_app
-    periodicidade: a cada 5 minutos por tenant activo
-    fonte: docs/tecnica/03_Core_Comercio_Medusa.md §10.3 e o critério 7 do KAM-044
-    corre_hoje: em lado nenhum
-    quem_chama: ninguém
-    razao: >-
-      Compara o Registo com o espelho, e o registo próprio (D3, opção C) é o espelho; agendá-la era comparar o espelho
-      consigo. Credor KAM-044 (critério 7).
   - nome: reconciliacao-do-proxypay
     estado: ciclo_proprio
     servico: pay
