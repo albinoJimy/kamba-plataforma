@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.360"
+versao_dicionario: "1.361"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40070,6 +40070,29 @@ entradas:
     nomes_nota:
       - "danger"
       - "ok"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "A mesma pergunta, com um número de 0 a 10"
+    canonico: "grau_de_perigo"
+    literais:
+      - "grau_de_perigo"
+    nomes:
+      - "grau_de_perigo"
+    nomes_nota:
+      - "danger"
+      - "GRAU_QUE_PASSA"
+      - "duvida"
+      - "ok"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "A dúvida que não passa a conversa"
+    canonico: "duvida_de_perigo"
+    literais:
+      - "duvida_de_perigo"
+    nomes:
+      - "duvida_de_perigo"
+    nomes_nota:
+      - "guard"
     variantes_literais: []
   - seccao: "3.224"
     conceito: "Primeira mensagem de uma passagem por perigo"

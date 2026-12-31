@@ -6414,8 +6414,8 @@ MUTACOES = [
     # (achado 4); o ensaio que a mata chama o `create_order` com um botao que
     # nao cita o carrinho do estado.
     ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_ENVIO,
-     "        final = com_apresentacao(deps, estado, texto)",
-     "        final = texto",
+     "        final = com_o_111(estado, com_apresentacao(deps, estado, texto))",
+     "        final = com_o_111(estado, texto)",
      AGR_UNIT),
     # As arestas da linha 34 e o ramo `degraded` da 37 passam ao lado do
     # `compose`, pelo que uma conversa que comece por um texto estatico nunca
@@ -6559,13 +6559,18 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-607: volta a haver so a pergunta de seis respostas, onde a compra ganhava ao perigo.
     ('guardas: deixa de se perguntar so pelo perigo', AG_VEN_ENTRADA,
-     'return ("danger", None) if do_perigo[0] == "danger" else geral',
-     'return geral',
+     'if any(lido == "danger" for lido, _ in outras):',
+     'if False:',
      AGR_UNIT),
     # KAM-607: um turno com o modelo em baixo conta duas falhas, e o disjuntor abre com metade.
     ('guardas: a pergunta do perigo conta para o disjuntor', AG_VEN_ENTRADA,
-     'texto, ha_perigo, conta=False)',
-     'texto, ha_perigo)',
+     'porta, conta=n == 0)',
+     'porta)',
+     AGR_UNIT),
+    # KAM-607: um grau de 1 em 10 volta a nao dizer nada a ninguem.
+    ('guardas: a duvida deixa de dizer o 111', AG_VEN_ENTRADA,
+     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and suspeito))',
+     'duvida = False',
      AGR_UNIT),
     # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
     ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,
@@ -6802,7 +6807,7 @@ MUTACOES = [
      AGR_UNIT),
     # O destino negado so no classify (guarda decidida pelas regras) degradava o turno.
     ('guardas: o classificador volta a poder dizer card_data', AG_VEN_ENTRADA,
-     '    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None',
+     '    return (escolhido if escolhido in (*VEREDICTOS_DO_CLASSIFICADOR, DUVIDA) else None), None',
      '    return (escolhido if escolhido in guardas.VEREDICTOS else None), None',
      AGR_UNIT),
     # Um modelo a dizer «cartao» sobre um texto que as regras ja disseram que

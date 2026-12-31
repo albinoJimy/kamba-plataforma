@@ -475,12 +475,14 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_PERIGO"
 
-  # KAM-607: sai antes de se falar com o Chatwoot. A mensagem da passagem vem a seguir, já sem o 111.
+  # KAM-607: sai antes de se falar com o Chatwoot, e a mensagem da passagem vem a seguir, já sem o 111. Numa dúvida
+  # que não passa a conversa, vai à frente da resposta da loja.
   - id: perigo_ligue_ja
     texto: "Se você ou alguém ao pé de si corre perigo, ligue já para o 111."
     accao_seguinte: "ligar para o 111; a mensagem seguinte diz se um colega responde"
     copias:
       - "services/worker-canal/src/hnd_servidor.ts#LIGUE_PARA_O_111"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_LIGUE_PARA_O_111"
 
   - id: passagem_por_perigo_degradada
     texto: "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. Não consigo passar a conversa a um colega agora, e não sei quando será possível."

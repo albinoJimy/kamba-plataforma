@@ -57,6 +57,8 @@ SO_EM_STAGING = {
     "conversa": "mede o que o modelo real responde",
     "frases": "mede o que o modelo real percebe",
     "frases_de_perigo": "mede o que o modelo real percebe, e a conversa que o Chatwoot verdadeiro abre",
+    "perguntas_do_perigo": "pergunta ao modelo real, que esta pilha nao tem",
+    "acesso_ao_atendimento": "entra no Chatwoot verdadeiro, que esta pilha nao tem",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",

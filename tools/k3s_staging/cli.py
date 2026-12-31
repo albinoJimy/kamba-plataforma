@@ -13,13 +13,13 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
+    acesso_ao_atendimento, activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
     aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, valores, variantes, yaml_estrito,
 )
@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
+    acesso_ao_atendimento.argumentos(comandos.add_parser("acesso-ao-atendimento", help="uma pessoa ficticia entra no painel do atendimento, e sai, no no: medicao, nao gate (KAM-590)"))
     j = comandos.add_parser("jornada", help="a jornada do cliente contra o staging real, no no: o gate G2 (KAM-351)")
     jornada.argumentos(j)
     c = comandos.add_parser("conversa", help="a conversa do Vendedor em staging, no no: medicao, nao gate (KAM-363, KAM-364)")
@@ -72,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     x = comandos.add_parser("frases-de-perigo", help="o fim que tem, com o modelo verdadeiro, quem pode estar em perigo em staging, no no: medicao, nao gate (KAM-607)")
     frases_de_perigo.argumentos(x)
+    x = comandos.add_parser("perguntas-do-perigo", help="so a pergunta do perigo, feita de varias maneiras ao modelo da guarda em staging, no no: medicao, nao gate (KAM-607)")
+    perguntas_do_perigo.argumentos(x)
     x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
@@ -241,6 +244,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cofre.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":
             return atendimento.comando(raiz, opcoes)
+        if opcoes.comando == "acesso-ao-atendimento":
+            return acesso_ao_atendimento.comando(raiz, opcoes)
         if opcoes.comando == "jornada":
             return jornada.comando(raiz, opcoes)
         if opcoes.comando == "conversa":
@@ -259,6 +264,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "frases-de-perigo":
             return frases_de_perigo.comando(raiz, opcoes)
+        if opcoes.comando == "perguntas-do-perigo":
+            return perguntas_do_perigo.comando(raiz, opcoes)
         if opcoes.comando == "aviso-do-ritmo":
             return aviso_do_ritmo.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":

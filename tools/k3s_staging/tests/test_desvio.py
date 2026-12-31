@@ -45,6 +45,7 @@ NAO_DESVIAM = {
     "lembretes": "marcacoes, e nao encomendas",
     "passagem_falhada": "nao compra",
     "pesquisa_por_descricao": "nao compra: ve o artigo e nao confirma",
+    "perguntas_do_perigo": "nao compra: so pergunta ao modelo, e nem abre conversa",
     "purga_das_conversas": "nao compra",
     "apagar_a_pedido": "nao compra",
     "copia_dos_dados": "nao compra",

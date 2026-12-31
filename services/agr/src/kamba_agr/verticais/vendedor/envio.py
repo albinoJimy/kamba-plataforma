@@ -13,7 +13,7 @@ from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
 from ...saidas_do_ecra import o_que_se_junta
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
@@ -63,6 +63,7 @@ from .textos import (
     MSG_IMAGEM_OU_COMPROVATIVO,
     MSG_IMAGEM_POR_PAGAR,
     MSG_IMAGEM_RECEBIDA,
+    MSG_LIGUE_PARA_O_111,
     MSG_NAO_ENTENDI,
     MSG_PAUSADA,
     MSG_REPETIR,
@@ -542,6 +543,17 @@ def com_apresentacao(deps: Dependencias, estado: Mapping[str, Any], texto: str) 
     return frase + "\n" + texto if frase else texto
 
 
+def com_o_111(estado: Mapping[str, Any], texto: str) -> str:
+    """KAM-607: com uma duvida, a resposta da loja leva a frente para onde ligar.
+
+    A frente, e nao no fim: uma pergunta tem de acabar em «?» para o «sim» do turno seguinte valer. Um texto que com ela
+    nao caiba com botoes nao se corta: o `saida.accao_que_cabe` passa-os a uma lista.
+    """
+    if not (estado.get("guard") or {}).get("duvida_de_perigo"):
+        return texto
+    return f"{MSG_LIGUE_PARA_O_111}\n\n{texto}"[:MAXIMO_DO_TEXTO]
+
+
 def com_saida(
     deps: Dependencias, estado: Mapping[str, Any], rascunho: Mapping[str, Any], texto: str
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
@@ -613,7 +625,7 @@ def send(deps: Dependencias):
         # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
         # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
-        final = com_apresentacao(deps, estado, texto)
+        final = com_o_111(estado, com_apresentacao(deps, estado, texto))
         botoes, lista = com_saida(deps, estado, rascunho, final)
         # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES

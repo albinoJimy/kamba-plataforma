@@ -40,7 +40,7 @@ from ..llm.cliente import ContextoDeChamada
 from ..nomes_dos_artigos import NENHUM
 from ..privacidade.minimizacao import contexto_de, mensagem, minimise
 from . import politica
-from .prompt import SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_PERIGO, como_dados
+from .prompt import SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO, como_dados
 
 #: O papel do gateway (`llm/aliases.yaml`): `kamba-router`.
 PAPEL: Final = "router"
@@ -53,6 +53,10 @@ VEREDICTOS_DO_CLASSIFICADOR: Final = ("danger", "ok", "injection", "abuse", "out
 #: O no do grafo que chama, para a coluna `no_grafo` de `dat.llm_call_log`.
 NO_DO_GRAFO: Final = "guard_in"
 
+#: KAM-607. O grau que nao chega para passar a conversa, e que chega para dizer o 111.
+DUVIDA: Final = "duvida"
+
+_NUMERO: Final = re.compile(r"\d+")
 _PALAVRA: Final = re.compile(r"\W*(\w+)")
 
 
@@ -88,6 +92,14 @@ class ClassificadorDeGuarda:
         """KAM-607: a pergunta so sobre o perigo. `danger`, `ok`, ou `None` se a resposta nao se percebe."""
         palavra = _PALAVRA.match(self._perguntar(SISTEMA_DO_PERIGO, texto, estado).lower())
         return {"sim": "danger", "nao": "ok", "não": "ok"}.get(palavra[1]) if palavra else None
+
+    def grau_de_perigo(self, texto: str, estado: Mapping[str, Any]) -> str | None:
+        """KAM-607: a mesma pergunta, com um numero de 0 a 10. `danger`, `duvida`, `ok`, ou `None` sem um numero."""
+        numero = _NUMERO.search(self._perguntar(SISTEMA_DO_GRAU, texto, estado))
+        if numero is None:
+            return None
+        grau = int(numero[0])
+        return "danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok"
 
     def _perguntar(self, pedido: str, texto: str, estado: Mapping[str, Any]) -> str:
         ditos = self._artigos.ditos(str(estado.get("tenant_id") or ""), texto) if self._artigos else NENHUM

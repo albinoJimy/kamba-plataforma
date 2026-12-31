@@ -15,7 +15,7 @@ from unittest import mock
 
 from kamba_agr import grafos
 from kamba_agr.guardas.classificador import ClassificadorDeGuarda
-from kamba_agr.guardas.prompt import SISTEMA_DO_PERIGO
+from kamba_agr.guardas.prompt import SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO
 from kamba_agr.privacidade.minimizacao import MensagemMinimizada
 from kamba_agr.verticais.vendedor.assuntos import DO_MODELO
 from kamba_agr.verticais.vendedor import arestas
@@ -68,11 +68,13 @@ class TestOClassificadorDeIntencao(unittest.TestCase):
 
 
 class _SemPerigo(_Transporte):
-    """As duas perguntas da guarda saem ao mesmo tempo (KAM-607): a do perigo responde «nao» e nao gasta a fila."""
+    """As perguntas da guarda saem ao mesmo tempo (KAM-607): as do perigo respondem que nao e nao gastam a fila."""
 
     def __call__(self, url: str, cabecalhos: Any, corpo: Any, timeout: float) -> Any:
         if corpo["messages"][0]["content"] == SISTEMA_DO_PERIGO:
             return _resposta("nao")
+        if corpo["messages"][0]["content"] == SISTEMA_DO_GRAU:
+            return _resposta("0")
         return super().__call__(url, cabecalhos, corpo, timeout)
 
 
@@ -104,7 +106,7 @@ class TestNoGrafo(unittest.TestCase):
     def test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente(self) -> None:
         final, _, lig, _ = self._turno(_resposta("ok"), _resposta("info_loja"))
         linhas = lig.linhas()
-        self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in", "guard_in", "classify"])
+        self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in", "guard_in", "guard_in", "classify"])
         self.assertEqual({l["papel"] for l in linhas}, {"router"})
         self.assertEqual({l["graph_version"] for l in linhas}, {"1.4.0"})
         # O `trace_id` e o `run_id` do turno: as linhas juntam-se as da `tool_audit`.
@@ -140,8 +142,8 @@ class TestNoGrafo(unittest.TestCase):
         self.assertEqual(len(saida.enviadas), 1)
         # Achado A1 da revisao: a guarda falhou e o turno degradou ali; o
         # `classify` nao volta ao modelo. As duas perguntas da guarda (KAM-607), e as suas linhas.
-        self.assertEqual(len(transporte.chamadas), 2)
-        self.assertEqual([l["no_grafo"] for l in lig.linhas()], ["guard_in", "guard_in"])
+        self.assertEqual(len(transporte.chamadas), 3)
+        self.assertEqual([l["no_grafo"] for l in lig.linhas()], ["guard_in", "guard_in", "guard_in"])
 
     def test_uma_regra_que_decide_nao_chama_o_modelo(self) -> None:
         transporte = _Transporte()
@@ -343,7 +345,7 @@ class TestSemDestino(unittest.TestCase):
         # As duas chamadas da guarda (KAM-607) ficam em `dat.llm_call_log`; o `classify` nao
         # volta ao modelo no mesmo turno.
         linhas = lig.linhas()
-        self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in", "guard_in"])
+        self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in", "guard_in", "guard_in"])
         self.assertEqual(linhas[0]["resultado"], "destino_negado")
 
     def test_so_o_classify_negado_tambem_segue_pelas_regras(self) -> None:
