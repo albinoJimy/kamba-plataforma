@@ -36,6 +36,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ..llm.cliente import ContextoDeChamada
+from ..nomes_dos_artigos import NENHUM
 from ..privacidade.minimizacao import contexto_de, mensagem, minimise
 from . import politica
 from .prompt import SISTEMA_DO_CLASSIFICADOR, como_dados
@@ -63,21 +64,23 @@ class ClassificadorDeGuarda:
 
     `cliente` e o `ClienteDeLlm` do KAM-030, ou qualquer objecto com o mesmo
     `chamar(papel, mensagens, ctx)`. `catalogo` e a `PortaDeCatalogo` do KAM-112,
-    para que os nomes de produto nao se mascarem.
+    e `artigos` o `NomesDosArtigos` (KAM-604), para que os nomes de produto nao se mascarem.
     """
 
-    __slots__ = ("_cliente", "_catalogo", "_versao_do_grafo")
+    __slots__ = ("_artigos", "_cliente", "_catalogo", "_versao_do_grafo")
 
     def __init__(
-        self, cliente: Any, *, catalogo: Any = None, versao_do_grafo: str | None = None
+        self, cliente: Any, *, catalogo: Any = None, artigos: Any = None, versao_do_grafo: str | None = None
     ) -> None:
         self._cliente = cliente
         self._catalogo = catalogo
+        self._artigos = artigos
         self._versao_do_grafo = versao_do_grafo
 
     def __call__(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """Levanta `ErroDeLlm` (incluindo a `FalhaDeMinimizacao`); o no decide."""
-        ctx = contexto_de(dict(estado), catalogo=self._catalogo)
+        ditos = self._artigos.ditos(str(estado.get("tenant_id") or ""), texto) if self._artigos else NENHUM
+        ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=ditos.soltas, artigos=ditos.inteiros)
         sistema, _ = minimise(SISTEMA_DO_CLASSIFICADOR, ctx)
         dados, _ = minimise(
             como_dados("mensagem_do_cliente", texto[: politica.COMPRIMENTO_MAXIMO]), ctx
