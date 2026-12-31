@@ -19,6 +19,8 @@ import os
 import re
 import secrets
 import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -28,7 +30,12 @@ import loja_staging as loja
 from tests.base import BASE_DESCARTAVEL, ComBase
 from tests_lote import node
 
+sys.path.insert(0, str(node.RAIZ / "tools"))
+from k3s_staging import dados_ficticios, fonte  # noqa: E402
+
 PRIMEIRO, SEGUNDO = "+244999000498", "999000489"
+#: Uma loja com um dado que ja foi cifra e deixou de abrir.
+ESTRAGADA = "00000000-0000-4000-8000-0000006180ff"
 
 #: As duas portas da entrada: o caso pelo HMAC do numero que se escreve, e o telefone que o caso tem.
 ENTRAR = """
@@ -75,7 +82,7 @@ def _anel(kid: str) -> str:
 
 
 class TestTelefoneDaLoja(ComBase):
-    LOJAS = [loja.TENANT, loja.OUTRO_TENANT]
+    LOJAS = [loja.TENANT, loja.OUTRO_TENANT, ESTRAGADA]
 
     def setUp(self) -> None:
         super().setUp()
@@ -85,6 +92,11 @@ class TestTelefoneDaLoja(ComBase):
         remendo = mock.patch.dict(os.environ, {
             "ONBOARDING_APP_DB_URL": "postgresql://kamba_app:{}@{}:{}/{}".format(
                 os.environ["KAMBA_SECRET_DB_APP_PASSWORD"], *onde, BASE_DESCARTAVEL),
+            # O que o painel e o lote tem, para o `dados-ficticios` (KAM-618).
+            "KAMBA_ENV": "staging",
+            **{variavel: "postgresql://{}:{}@{}:{}/{}".format(papel, os.environ[senha], *onde, BASE_DESCARTAVEL) for variavel, papel, senha in (
+                ("ONBOARDING_IDENTITY_DB_URL", "kamba_identity", "KAMBA_SECRET_DB_IDENTITY_PASSWORD"),
+                ("KAMBA_LOTE_DB_URL", "kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"))},
             "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": base64.b64encode(secrets.token_bytes(32)).decode(),
             "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _anel("tel-1"),
             "KAMBA_SECRET_KEK_DADOS_DO_CASO": _anel("dados-1"),
@@ -98,7 +110,7 @@ class TestTelefoneDaLoja(ComBase):
         self.sql("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'Loja de ensaio')", loja.TENANT)
         self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, "
                  " nif_enc, nif_hmac, phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', 'Loja de ensaio', %s, "
-                 " %s, %s, %s, %s, 'activo')", loja.CASO, loja.TENANT, loja.CATEGORIA, *loja.NIF_INVENTADO,
+                 " %s, %s, %s, %s, 'activo')", loja.CASO, loja.TENANT, loja.CATEGORIA, b"\x00", loja._octetos("nif"),
                  *loja.TELEFONE_INVENTADO)
 
     def tearDown(self) -> None:
@@ -174,15 +186,43 @@ class TestTelefoneDaLoja(ComBase):
         self.assertEqual(loja.trocar_telefone(self.como, "11" * 80, "22" * 32, 0), {"trocado": False})
         self.assertEqual(self.telefone(), posto)
 
-    def test_o_nif_da_loja_passa_a_abrir_e_repetir_nao_o_muda(self) -> None:
-        """KAM-618: o que o painel cifra, le-o o painel, e a pesquisa e a do mesmo NIF."""
-        r = self.no_node(loja.NIF)
-        self.assertEqual(r["estado"], "cifrado")
-        self.assertEqual(loja.trocar_nif(self.como, r["cifra"], r["hmac"]), {"trocado": True})
-        self.assertEqual(self.no_node(LER_O_NIF), {"nif": "0000276003", "caso": loja.CASO})
-        self.assertEqual(loja.trocar_nif(self.como, "11" * 80, "22" * 32), {"trocado": False})
-        with self.assertRaises(loja.Recusa):
-            loja.trocar_nif(self.como, "", r["hmac"])
+    def test_o_que_as_medicoes_inventaram_passa_a_abrir_e_o_resto_fica(self) -> None:
+        """KAM-618: o guiao verdadeiro do `dados-ficticios`, com os papeis da base e o codigo do painel."""
+        curto = ("00000000-0000-4000-8000-000000618001", loja.OUTRO_TENANT)
+        estragado = ("00000000-0000-4000-8000-000000618002", ESTRAGADA)
+        for (caso, tenant), cifra in ((curto, b"m" * 16), (estragado, b"m" * 28)):
+            self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
+                     " phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', 'Medicao', %s, %s, %s, %s, %s, 'cancelado')",
+                     caso, tenant, loja.CATEGORIA, cifra, loja._octetos("n" + caso), cifra, loja._octetos("t" + caso))
+        cifras = lambda: self.sql("SELECT id::text, nif_enc, nif_hmac, phone_enc, phone_hmac FROM platform.onboarding_case "
+                                  " WHERE tenant_id = ANY(%s) ORDER BY id", self.LOJAS)
+        antes = {x[0]: x[1:] for x in cifras()}
+        r = self.arrumar()
+        # A loja de teste fica com o telefone inventado, que e do `semear`; o de 28 octetos podia ser um dado estragado.
+        self.assertEqual(r.stdout.splitlines(), [
+            "ficticios postos: 2 NIF e 1 telefones", "kek_telefone_do_caso: vistas 3, ilegiveis 2, por passar 2",
+            "kek_dados_do_caso: vistas 3, ilegiveis 1, por passar 1", "pepper_onboarding_ident: vistas 6, ilegiveis 3, por passar 3"], r.stderr)
+        self.assertEqual(r.returncode, 3)
+        depois = cifras()
+        por_caso = {x[0]: x[1:] for x in depois}
+        self.assertEqual(por_caso[estragado[0]], antes[estragado[0]])
+        self.assertEqual(por_caso[loja.CASO][2:], antes[loja.CASO][2:])
+        self.assertEqual(self.no_node(LER_O_NIF), {"nif": "0000" + "%06d" % (int(loja.CASO[-8:], 16) % 1000000), "caso": loja.CASO})
+        self.assertIn("ficticios postos: 0 NIF e 0 telefones", self.arrumar().stdout)
+        self.assertEqual(cifras(), depois)
+        self.sql("DELETE FROM platform.onboarding_case WHERE id = %s", estragado[0])
+        self.sql("UPDATE platform.onboarding_case SET phone_enc = nif_enc WHERE id = %s", loja.CASO)
+        self.assertIn("pepper_onboarding_ident: vistas 4, ilegiveis 1, por passar 1", self.arrumar().stdout)
+        os.environ["KAMBA_ENV"] = "prod"
+        r = self.arrumar()
+        self.assertEqual((r.returncode, cifras()[0][1]), (1, depois[0][1]))
+
+    def arrumar(self) -> subprocess.CompletedProcess:
+        """O guiao, com um `kubectl` que corre aqui o que se pede ao Pod, sem o lancador."""
+        falso = ("import subprocess, sys; a = sys.argv[1:]; c = a[a.index('--') + 1 + %d:]; "
+                 "sys.exit(subprocess.run(c, cwd=%r).returncode)" % (len(fonte.LANCADOR), str(node.RAIZ)))
+        node._ligar_modulos()
+        return subprocess.run([sys.executable, "-c", dados_ficticios.guiao_da_arrumacao(node.RAIZ, [sys.executable, "-c", falso])], capture_output=True, text=True, timeout=600)
 
     def test_com_dois_numeros_escolhe_se_pela_posicao_e_de_fora_nao_ha(self) -> None:
         self.tratar_o_provisionamento()

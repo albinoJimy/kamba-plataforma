@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.7 |
+| Versão | 2.8 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -11,7 +11,7 @@
 | Nível de degradação | — (uma rotação bem feita não degrada nada; mal feita, o consumidor recusa: 401 no GWY, falha de autenticação no facilitador) |
 | Dono | Plataforma/SRE; executa com o `owner` da entrada no inventário (`eng_canais`, `eng_pagamentos`, `sre`…), e com o Responsável de Segurança em incidente |
 | Última revisão | 2026-12-29 (KAM-577) |
-| Último ensaio | **2026-12-29, num servidor descartável** (KAM-577): anel, senha da base, fila, *token* interno e chave dos ficheiros. **Em `staging`, com vendas a correr: nunca.** O que falta ensaiar, e porquê, está no §6. Evidência: [`../evidencia/KAM-577.md`](../evidencia/KAM-577.md) |
+| Último ensaio | **2026-12-29, num servidor descartável** (KAM-577): anel, senha da base, fila, *token* interno e chave dos ficheiros. **Em `staging`, com vendas a correr: 2026-12-30 e 31**, cinco segredos. O que falta ensaiar, e porquê, está no §6. Evidência: [`../evidencia/KAM-577.md`](../evidencia/KAM-577.md) |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K07; [`../tecnica/08_Seguranca_Conformidade.md`](../tecnica/08_Seguranca_Conformidade.md) §5 |
 | Estado | **Proposta**, ensaiada em parte |
 
@@ -307,8 +307,16 @@ As do registo correm noutro serviço porque o processo de lote não recebe essas
 chaves do registo do §3.9, que têm de abrir tudo.
 
 **Antes do `preparar`, conta-se:** o comando do §3.9 com `--chave pepper_onboarding_ident --contar`, que não escreve nada, tem de dar zero
-ilegíveis. Senão começa-se uma troca que não se consegue acabar. Em `staging`, a loja de teste nasceu com um NIF que não abre: antes da primeira vez corre-se o
-`db/loja_staging.py nif`, que lhe põe um fictício.
+ilegíveis. Senão começa-se uma troca que não se consegue acabar. Em `staging`, a loja de teste e as das medições
+nascem com um NIF ou um telefone que nunca foram cifrados. Com a loja livre, corre-se antes, em `tools/`:
+
+```bash
+python -m k3s_staging --root .. dados-ficticios --ambiente staging --ssh <destino> --chave <chave>
+```
+
+Põe fictícios no lugar deles e conta as três chaves do registo. Vale o mesmo antes de trocar a `kek_telefone_do_caso` e a `kek_dados_do_caso` (§3.9).
+Só mexe no que tem menos de 28 octetos, que nunca pode ter sido uma cifra. **O que continuar ilegível é um dado que deixou de abrir:** não se
+troca nada até se saber porquê.
 
 **Sai com 3 em três casos**, e em todos a antiga fica até se resolver:
 
@@ -482,6 +490,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.8 | 2026-12-31 | **KAM-618**: o comando `dados-ficticios` arruma em `staging` o que as medições inventaram, em vez do `nif` (§3.10). O cabeçalho passa a dizer as trocas de 30 e 31 de Dezembro | Equipa KAMBÁ (redigido por agente) |
 | 2.7 | 2026-12-31 | **KAM-619**: os *tokens* de WhatsApp guardados no cofre passam por um comando, e a `kek_token_cliente` só sai com zero por passar (§3.7, §4 e §6) | Equipa KAMBÁ (redigido por agente) |
 | 2.6 | 2026-12-31 | **KAM-618**: a `pepper_onboarding_ident` já se retira (§3.10, §4 e §6). O §3.9 diz o que ainda não se passa em produção. O que falta na `kek_token_cliente` é o KAM-619 | Equipa KAMBÁ (redigido por agente) |
 | 2.5 | 2026-12-30 | **KAM-567**: o §3.3, o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
