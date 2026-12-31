@@ -1,0 +1,115 @@
+"""Os dois textos do PARAR em `staging` (KAM-585): o «Saber mais» e a confirmacao, na versao 4.
+
+Ferramenta de medicao, nao gate: reusa o guiao do G2. Um contacto sintetico:
+
+1. os textos que cada Pod da entrada tem carregados sao, letra por letra, os da arvore de quem mede, e dizem a versao 4;
+2. o toque em «Saber mais» poe na saida a mensagem que leva esse texto;
+3. o PARAR poe na saida a confirmacao dele, uma so, e a conversa fica em `pausada`.
+
+**Limites.** A base nao guarda o texto de uma mensagem do consentimento, so a chave dela: que a chave leva este texto prova-o o
+`consentimento.test.ts`, com o mesmo codigo. O numero e ficticio, e a Meta recusa a entrega: ve-la num telefone e outra prova.
+
+Nao fica nada: o contacto apaga-se no fim, como no G2.
+
+`python -m k3s_staging --root .. textos-do-parar --ambiente staging --ssh <destino> --chave <chave>`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from . import aplicar, conversa, jornada, valores
+
+FONTE = "packages/core-ts/src/consentimento/textos.ts"
+NOMES = ("TEXTO_DO_SABER_MAIS", "TEXTO_DA_CONFIRMACAO_DO_PARAR")
+
+#: No Pod, o modulo que a entrada executa. So saem a versao e os resumos.
+NODE = r"""
+const { createHash } = await import('node:crypto');
+const { createRequire } = await import('node:module');
+const { pathToFileURL } = await import('node:url');
+const daqui = createRequire(process.cwd() + '/services/worker-canal/package.json');
+const m = await import(pathToFileURL(daqui.resolve('@kamba/core-ts/consentimento')).href);
+const r = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+process.stdout.write('\n' + JSON.stringify({ versao: m.VERSAO_DOS_TEXTOS_DO_GATE, textos: [@NOMES@].map(r) }) + '\n');
+""".replace("@NOMES@", ", ".join("m." + n for n in NOMES))
+
+MEDICAO = r'''
+def textos_do_pod(pod):
+    feito = kubectl("-n", ESPACO, "exec", "-i", pod, "-c", "worker-canal-entrada", "--",
+                    *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, NODE_DO_PARAR]), entrada="", tempo=60)
+    try:
+        return json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return {"codigo": feito.returncode}
+
+
+def saidas_da_accao(cliente, accao):
+    """As saidas que a ultima mensagem provocou com esta accao: a chave e `<accao>:<wamid>`, e as repeticoes acabam noutra coisa."""
+    return sql("/*q:do-gate*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
+               "WHERE contact_id = '%s' AND right(idempotency_key, %d) = '%s';"
+               % (cliente.contacto, len(accao) + 1 + len(cliente.wamids[-1]), accao + ":" + cliente.wamids[-1]))
+
+
+def sai_uma(cliente, rotulo, accao):
+    cliente.exigir_saida(rotulo)
+    vistas = saidas_da_accao(cliente, accao)
+    certo = len(vistas) == 1 and de(vistas[0]) in FINAIS
+    emitir(rotulo + ": a mensagem certa", certo, contact_id=cliente.contacto, saidas=[[l[0], de(l)] for l in vistas])
+    if not certo:
+        raise Falhou("'%s': esperava-se uma saida de %s, e ha %d" % (rotulo, accao, len(vistas)))
+
+
+def medir_os_textos_do_parar():
+    lidos = {pod: textos_do_pod(pod) for pod in pods_de("worker-canal-entrada")}
+    certo = bool(lidos) and all(l == DA_ARVORE for l in lidos.values())
+    emitir("os textos em cada Pod", certo, versao=DA_ARVORE["versao"], pods=len(lidos))
+    if not certo:
+        raise Falhou("um Pod da entrada nao tem os textos desta arvore: %s" % json.dumps(lidos))
+    cliente = Cliente()
+    cliente.escrever("ola")
+    cliente.exigir_saida("o aviso do consentimento")
+    cliente.tocar("saber_mais")
+    sai_uma(cliente, "Saber mais", "enviar_politica")
+    cliente.escrever("PARAR")
+    sai_uma(cliente, "PARAR", "registar_revogacao")
+    cliente.exigir_modo("PARAR", "pausada")
+'''
+
+
+def da_arvore(raiz: Path) -> dict[str, object]:
+    """A versao e o resumo de cada texto, lidos do `textos.ts` desta arvore."""
+    fonte = (raiz / FONTE).read_text(encoding="utf-8")
+    versao = re.search(r'VERSAO_DOS_TEXTOS_DO_GATE = "(\d+)"', fonte)
+    textos = []
+    for nome in NOMES:
+        achado = re.search(rf'export const {nome} =\s*(\[.*?\n\]\.join\("\\n"\)|"[^\n]*");', fonte, re.S)
+        if achado is None or versao is None:
+            raise aplicar.Recusado(f"textos-do-parar: nao se leu {nome} em {FONTE}")
+        # Uma cadeia de aspas do TS le-se como JSON, e a lista tambem, sem a virgula do fim.
+        corpo = achado[1].removesuffix('.join("\\n")')
+        lido = json.loads(re.sub(r",\s*\]$", "]", corpo))
+        textos.append(lido if isinstance(lido, str) else "\n".join(lido))
+    return {"versao": versao[1], "textos": [hashlib.sha256(t.encode()).hexdigest() for t in textos]}
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], textos: dict[str, object] | None = None) -> str:
+    textos = textos or da_arvore(Path(__file__).resolve().parents[2])
+    texto = jornada.guiao(ambiente, kubectl, configuracao)
+    if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
+        raise aplicar.Recusado("textos-do-parar: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
+    texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_textos_do_parar()\n")
+    partes = f"NODE_DO_PARAR = {NODE!r}\nDA_ARVORE = {textos!r}\n{MEDICAO}"
+    return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)
+
+
+def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    """No no pelo `ssh`, como o G2 (`jornada.comando`)."""
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    configuracao = valores.Configuracao(raiz).valores
+    transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, da_arvore(raiz))
+    return valores.correr_no_no(transporte, texto, tempo=jornada.TEMPO_DO_GUIAO)

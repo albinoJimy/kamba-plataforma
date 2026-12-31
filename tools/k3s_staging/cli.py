@@ -21,7 +21,7 @@ from . import (
     lint,
     lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, trocar, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -154,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(i)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
+    tp = comandos.add_parser("textos-do-parar", help="o «Saber mais» e a confirmacao do PARAR em staging, no no: medicao, nao gate (KAM-585)")
+    jornada.argumentos(tp)
     x = comandos.add_parser("textos-da-compra", help="numerario, prazo passado, ver o carrinho e esvaziar em staging, no no: medicao, nao gate (KAM-471)")
     jornada.argumentos(x)
     d = comandos.add_parser("dados-do-cliente", help="o nome e o numero antes da encomenda em staging, no no: medicao, nao gate (KAM-394)")
@@ -353,6 +355,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "textos-do-codigo":
             return textos_do_codigo.comando(raiz, opcoes)
+        if opcoes.comando == "textos-do-parar":
+            return textos_do_parar.comando(raiz, opcoes)
         if opcoes.comando == "textos-da-compra":
             return textos_da_compra.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
