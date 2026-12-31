@@ -186,7 +186,7 @@ class ComEntrega(ComVariasLinhas):
     PORTAS = {"varias_linhas": True, "jornada": True, "tradutor": True, "entrega": True}
 
     def nova_conversa(self, produtos: list[Any], **portas: Any) -> None:
-        #: Tudo o que um modelo viu. Fica vazio: a etapa inteira corre por regras.
+        #: O que um modelo viu depois da compra. Fica vazio: a etapa inteira corre por regras.
         self.ao_modelo: list[str] = []
 
         class Porta:
@@ -243,7 +243,11 @@ class ComEntrega(ComVariasLinhas):
         return repr([(p.checkpoint, p.metadata, p.pending_writes) for p in c.grafo.checkpointer.list(c.config)])
 
     def comprar(self) -> dict[str, Any]:
-        return self.diz("quero comprar uma camisa azul")
+        final = self.diz("quero comprar uma camisa azul")
+        # KAM-607: a compra pergunta-se a guarda. O que aqui se vigia e o que vem depois.
+        self.assertEqual(self.ao_modelo, ["quero comprar uma camisa azul"])
+        self.ao_modelo.clear()
+        return final
 
     def ate_a_referencia(self) -> None:
         self.comprar()

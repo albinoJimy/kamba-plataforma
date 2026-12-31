@@ -87,9 +87,9 @@ class TestGuiao(unittest.TestCase):
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
 
-    def test_os_dois_conjuntos_da_prova(self) -> None:
+    def test_os_quatro_conjuntos_da_prova(self) -> None:
         # A mao de proposito: e o que o KAM-607 diz que se mediu.
-        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS], [20, 60])
+        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS], [20, 60, 60, 60])
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.frases(RAIZ, 99)
 
