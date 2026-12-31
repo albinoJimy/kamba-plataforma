@@ -1009,8 +1009,8 @@ class TestGuardInNoGrafo(unittest.TestCase):
         comprido = com_o_111(com_duvida, "x" * 1000)
         self.assertEqual(comprido, textos_do_vendedor.MSG_LIGUE_PARA_O_111 + "\n\n" + "x" * 1000)
         # Com botoes ja nao cabia: vai em lista, com o texto todo e as mesmas opcoes.
-        botoes, lista = accao_que_cabe(comprido, ("ver_mais",), ())
-        self.assertEqual((botoes, [o["id"] for o in lista]), ((), ["ver_mais"]))
+        botoes, lista = accao_que_cabe(comprido, ("falar_com_humano",), ())
+        self.assertEqual((botoes, [o["id"] for o in lista]), ((), ["falar_com_humano"]))
         self.assertEqual(len(com_o_111(com_duvida, "x" * 4096)), 4096)
         self.assertTrue(com_o_111(com_duvida, "Quer?").endswith("Quer?"))
         self.assertEqual(com_o_111({"guard": None}, "x" * 2000), "x" * 2000)
