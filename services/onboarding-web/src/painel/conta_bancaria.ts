@@ -3,7 +3,7 @@
  *
  *     GET   /painel/conta-bancaria            a conta que vale, e a mudança à espera
  *     POST  /painel/conta-bancaria            os dados novos; devolve um código
- *     POST  /painel/conta-bancaria/confirmar  o código que chegou por SMS
+ *     POST  /painel/conta-bancaria/confirmar  o código que chegou por SMS, e o pedido que a página mostra
  *     POST  /painel/conta-bancaria/cancelar   a mudança à espera deixa de servir
  *
  * **Uma sessão do painel não chega para mudar a conta.** Quem entrasse com a sessão do dono punha o IBAN
@@ -49,7 +49,7 @@ export interface EstadoDaConta {
   /** `sem_conta`: a loja não tem a conta de transferências activa. `null`: tem, e faltam os dados. */
   readonly actual: DadosDaConta | "sem_conta" | null;
   /** `smsAte`: o código foi por SMS, e serve até aqui. `null`: escreve-se no WhatsApp. */
-  readonly pedido: { readonly iban: string; readonly prazo: Date; readonly smsAte: Date | null } | null;
+  readonly pedido: { readonly id: string; readonly iban: string; readonly prazo: Date; readonly smsAte: Date | null } | null;
   /** O número do dono é o da loja, e o código vai por SMS (KAM-616). */
   readonly porSms: boolean;
   /** O dono tem um número que não é o da loja. Sem isso, o dela não lhe serve para escrever o código. */
@@ -61,7 +61,8 @@ export interface ContaBancariaDoPainel {
   ler(tenantId: string): Promise<EstadoDaConta>;
   /** Com `codigo`, o dono escreve-o no WhatsApp. Sem ele, foi por SMS. */
   pedir(tenantId: string, casoId: string, dados: DadosDaConta): Promise<{ readonly codigo?: string } | "paradas" | "sem_conta" | "limite" | "sms_falhou">;
-  confirmar(tenantId: string, casoId: string, codigo: string): Promise<DesfechoDoSms>;
+  /** `pedidoId`: o que a página mostrou. Um código de outro pedido não o confirma, mesmo que seja o último. */
+  confirmar(tenantId: string, casoId: string, pedidoId: string, codigo: string): Promise<DesfechoDoSms>;
   cancelar(tenantId: string): Promise<boolean>;
   /** O que a loja tem por onde receber. */
   porOndeRecebe(tenantId: string): Promise<PorOndeRecebe>;
@@ -72,8 +73,8 @@ export type DesfechoDoSms = "aplicado" | "errado" | "invalido" | "paradas" | "do
 
 /** O que mandar o código por SMS pede. Sem isto, todos confirmam pelo WhatsApp. */
 export interface SmsDaConta {
-  /** O `Otp` do registo, com os contadores e o orçamento dele, sobre o repositório que lhe damos. */
-  readonly otp: (repositorio: RepositorioDeOtp) => Pick<Otp, "enviar" | "podeEnviar" | "disponivel">;
+  /** O `Otp` do registo, com os contadores e o orçamento dele, sobre o repositório que lhe damos. O SMS diz como a conta acaba. */
+  readonly otp: (repositorio: RepositorioDeOtp, contaQueAcabaEm: string) => Pick<Otp, "enviar">;
   /** O número com que o dono entra hoje (`Registo.telefoneDoCaso`). */
   readonly telefoneDoCaso: (casoId: string) => Promise<Telefone | null>;
   /** A chave com que o `otp` faz o HMAC do código. */
@@ -115,14 +116,19 @@ export const SQL_NO_NUMERO_DA_LOJA = "SELECT platform.dono_no_numero_da_loja() A
 export const SQL_CONTA_SMS_GUARDAR = "SELECT platform.conta_bancaria_sms_guardar($1, $2) AS feito";
 export const SQL_CONTA_CONFIRMAR_POR_SMS = "SELECT platform.conta_bancaria_confirmar_por_sms($1, $2) AS desfecho";
 export const SQL_CONTA_CANCELAR = "SELECT platform.conta_bancaria_cancelar() AS feito";
+/** Só se ainda for este o pedido à espera: a `conta_bancaria_cancelar` apaga o que houver. */
+export const SQL_CONTA_CANCELAR_ESTE = `
+  SELECT platform.conta_bancaria_cancelar() AS feito FROM platform.payment_account_changes r
+   WHERE r.tenant_id = $1 AND r.id = $2 AND r.aplicado_at IS NULL
+`;
 
 interface Ligacao extends ClienteSql {
   query(sql: string, parametros?: readonly unknown[]): Promise<{ readonly rows: readonly Record<string, unknown>[] }>;
   release(erro?: Error): void;
 }
 
-/** O código só serve ao pedido (e ao IBAN dele) e ao número a que foi mandado, como na troca de telefone. */
-const chaveDoCodigo = (pedidoId: string, telefone: Telefone): string => `conta:${pedidoId}:${telefone.hmac.slice(0, HEX_DO_TELEFONE_NA_CHAVE)}`;
+/** O código fica preso ao caso e ao número a que foi mandado. Ao pedido, e ao IBAN dele, prende-o a linha onde a base o guarda. */
+const chaveDoCodigo = (casoId: string, telefone: Telefone): string => `conta:${casoId}:${telefone.hmac.slice(0, HEX_DO_TELEFONE_NA_CHAVE)}`;
 
 /** Sobre um *pool* do `kamba_identity`: uma ligação por operação. */
 export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }, sms?: SmsDaConta): ContaBancariaDoPainel {
@@ -139,49 +145,52 @@ export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }, sms
     }
   }
   const noNumeroDaLoja = async (c: Ligacao): Promise<boolean> => (await c.query(SQL_NO_NUMERO_DA_LOJA)).rows[0]?.["sim"] === true;
-  const cancelar = (tenantId: string): Promise<boolean> =>
-    noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_CANCELAR)).rows[0]?.["feito"] === true);
+  const gravarPedido = async (c: Ligacao, { banco, titular, iban }: DadosDaConta, codigo: string) =>
+    (await c.query(SQL_CONTA_PEDIR, [banco, titular, iban, resumoDoCodigo(codigo)])).rows[0]?.["desfecho"] as "pedido" | "paradas" | "sem_conta";
 
-  /** O `Otp` só gera, conta e manda: quem guarda o código, conta as tentativas e compara é a base. */
-  const otpDoPedido = ({ otp }: SmsDaConta, tenantId: string, pedidoId: string) => {
+  /**
+   * O `Otp` só conta, gera e manda: quem guarda o código, conta as tentativas e compara é a base.
+   *
+   * O pedido grava-se **dentro** do `guardar`, na mesma transacção do código. Quem é recusado antes, pelo limite ou
+   * pelo orçamento, não estraga o pedido que já esperava; e o código que sai é sempre o da conta que se escreveu.
+   */
+  async function pedirPorSms(s: SmsDaConta, tenantId: string, casoId: string, dados: DadosDaConta): ReturnType<ContaBancariaDoPainel["pedir"]> {
+    const telefone = await s.telefoneDoCaso(casoId);
+    if (telefone === null) return "sms_falhou";
+    let id: unknown;
+    let recusa: "paradas" | "sem_conta" | undefined;
     const soNaBase = (): never => {
       throw new Error("o codigo da conta confere-o a base");
     };
-    return otp({
-      guardar: async ({ codigoHmac }) => {
-        const guardou = await noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_SMS_GUARDAR, [pedidoId, codigoHmac])).rows[0]?.["feito"]);
-        // Antes de o SMS sair: um pedido que outro substituiu, ou um dono que mudou de número entretanto.
-        if (guardou !== true) throw new Error("o pedido da conta ja nao espera um codigo por SMS");
+    const otp = s.otp(
+      {
+        guardar: ({ codigoHmac }) =>
+          noTenant(tenantId, async (c) => {
+            // O código do WhatsApp não se mostra a ninguém, e por isso não serve.
+            const desfecho = await gravarPedido(c, dados, novoCodigo());
+            if (desfecho !== "pedido") {
+              recusa = desfecho;
+              throw new Error("a loja nao pode mudar a conta agora");
+            }
+            id = (await c.query(SQL_CONTA_PEDIDA, [tenantId])).rows[0]?.["id"];
+            // O dono pode ter mudado de número entretanto. Ao levantar, o pedido desfaz-se com o código, e o SMS não sai.
+            if ((await c.query(SQL_CONTA_SMS_GUARDAR, [id, codigoHmac])).rows[0]?.["feito"] !== true) throw new Error("o numero do dono ja nao e o da loja");
+          }),
+        apagar: () => noTenant(tenantId, async (c) => void (await c.query(SQL_CONTA_CANCELAR_ESTE, [tenantId, id]))),
+        actual: soNaBase,
+        somarTentativa: soNaBase,
       },
-      apagar: async () => void (await cancelar(tenantId)),
-      actual: soNaBase,
-      somarTentativa: soNaBase,
-    });
-  };
-
-  async function pedirPorSms(s: SmsDaConta, tenantId: string, casoId: string, gravar: () => Promise<string>): ReturnType<ContaBancariaDoPainel["pedir"]> {
-    const telefone = await s.telefoneDoCaso(casoId);
-    if (telefone === null) return "sms_falhou";
-    // Antes de gravar: quem carrega outra vez dentro de um minuto não perde o pedido que tem à espera.
-    if ((await otpDoPedido(s, tenantId, "").podeEnviar(telefone)) !== null) return "limite";
-    const desfecho = await gravar();
-    if (desfecho !== "pedido") return desfecho as "paradas" | "sem_conta";
-    const id = await pedidoVivo(tenantId);
-    if (id === null) return "sms_falhou";
+      dados.iban.slice(-4),
+    );
     try {
-      if ((await otpDoPedido(s, tenantId, id).enviar(chaveDoCodigo(id, telefone), telefone)).enviado) return {};
+      const r = await otp.enviar(chaveDoCodigo(casoId, telefone), telefone);
+      if (r.enviado) return {};
+      // O orçamento é da plataforma toda: não foi o dono que pediu códigos a mais.
+      return r.recusa === "orcamento" ? "sms_falhou" : "limite";
     } catch {
-      return "sms_falhou";
+      return recusa ?? "sms_falhou";
     }
-    await cancelar(tenantId);
-    return "limite";
   }
-
-  const pedidoVivo = (tenantId: string): Promise<string | null> =>
-    noTenant(tenantId, async (c) => {
-      const id = (await c.query(SQL_CONTA_PEDIDA, [tenantId])).rows[0]?.["id"];
-      return typeof id === "string" ? id : null;
-    });
 
   return {
     ler: (tenantId) =>
@@ -199,29 +208,25 @@ export function contaBancariaPeloPool(pool: { connect(): Promise<Ligacao> }, sms
           pedido:
             pedido === undefined
               ? null
-              : { iban: String(pedido["iban"]), prazo: pedido["prazo"] as Date, smsAte: (pedido["sms_prazo"] as Date | null | undefined) ?? null },
+              : { id: String(pedido["id"]), iban: String(pedido["iban"]), prazo: pedido["prazo"] as Date, smsAte: (pedido["sms_prazo"] as Date | null | undefined) ?? null },
           porSms: sms !== undefined && (await noNumeroDaLoja(c)),
           foraDoNumeroDaLoja: dono?.["fora"] === true,
           esperaAte: (dono?.["espera_ate"] as Date | null | undefined) ?? null,
         };
       }),
-    async pedir(tenantId, casoId, { banco, titular, iban }) {
+    async pedir(tenantId, casoId, dados) {
+      if (sms !== undefined && (await noTenant(tenantId, noNumeroDaLoja))) return pedirPorSms(sms, tenantId, casoId, dados);
       const codigo = novoCodigo();
-      const gravar = () =>
-        noTenant(tenantId, async (c) => String((await c.query(SQL_CONTA_PEDIR, [banco, titular, iban, resumoDoCodigo(codigo)])).rows[0]?.["desfecho"]));
-      // Por SMS, o código do WhatsApp não se mostra a ninguém, e por isso não serve.
-      if (sms !== undefined && (await noTenant(tenantId, noNumeroDaLoja))) return pedirPorSms(sms, tenantId, casoId, gravar);
-      const desfecho = await gravar();
-      return desfecho === "pedido" ? { codigo } : (desfecho as "paradas" | "sem_conta");
+      const desfecho = await noTenant(tenantId, (c) => gravarPedido(c, dados, codigo));
+      return desfecho === "pedido" ? { codigo } : desfecho;
     },
-    async confirmar(tenantId, casoId, codigo) {
+    async confirmar(tenantId, casoId, pedidoId, codigo) {
       const telefone = sms === undefined ? null : await sms.telefoneDoCaso(casoId);
-      const id = telefone === null ? null : await pedidoVivo(tenantId);
-      if (sms === undefined || telefone === null || id === null) return "invalido";
-      const hmac = hmacDoCodigo(sms.chave, chaveDoCodigo(id, telefone), codigo);
-      return noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_CONFIRMAR_POR_SMS, [id, hmac])).rows[0]?.["desfecho"] as DesfechoDoSms);
+      if (sms === undefined || telefone === null) return "invalido";
+      const hmac = hmacDoCodigo(sms.chave, chaveDoCodigo(casoId, telefone), codigo);
+      return noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_CONFIRMAR_POR_SMS, [pedidoId, hmac])).rows[0]?.["desfecho"] as DesfechoDoSms);
     },
-    cancelar,
+    cancelar: (tenantId) => noTenant(tenantId, async (c) => (await c.query(SQL_CONTA_CANCELAR)).rows[0]?.["feito"] === true),
     porOndeRecebe: (tenantId) =>
       noTenant(tenantId, async (c) => {
         const l = (await c.query(SQL_POR_ONDE_RECEBE, [tenantId])).rows[0];
@@ -242,9 +247,9 @@ const TEXTOS = {
   limite: "Já pediu códigos a mais. Espere um minuto e tente outra vez. Se continuar, espere uma hora.",
   sms_falhou: "Não conseguimos mandar o SMS. Tente outra vez daqui a um minuto.",
   errado: "O código não está certo. Veja o último SMS e escreva-o outra vez.",
-  invalido: "Este código já não serve. Escreva a conta outra vez, para receber outro.",
+  invalido: "Este código não serve para esta conta. Recarregue a página, confira a conta e peça outro.",
   dono_recente: "O número do dono mudou há menos de um dia. Por segurança, a conta só muda depois disso.",
-  por_abrir: "A conta escreve-se depois de a loja abrir, porque se confirma por WhatsApp com a loja.",
+  por_abrir: "A conta escreve-se depois de a loja abrir.",
 } as const;
 
 /** Um nome que vai numa mensagem ao cliente: uma linha só, sem caracteres invisíveis. */
@@ -265,6 +270,7 @@ export function lerDados(corpo: Corpo): DadosDaConta | "banco" | "titular" | "ib
   return /^AO[0-9]{23}$/.test(iban) && ibanValido(iban) ? { banco, titular, iban } : "iban";
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DATA = new Intl.DateTimeFormat("pt-PT", { timeZone: "Africa/Luanda", dateStyle: "short", timeStyle: "short" });
 const porGrupos = (iban: string): string => iban.replace(/(.{4})(?=.)/g, "$1 ");
 
@@ -278,7 +284,7 @@ export const GUIAO_DA_CONTA = [
   "    saida.textContent = 'A gravar...';",
   "    try {",
   "      var corpo = {};",
-  "      ['banco', 'titular', 'iban', 'codigo'].forEach(function (k) { if (f.elements[k]) corpo[k] = f.elements[k].value; });",
+  "      ['banco', 'titular', 'iban', 'pedido', 'codigo'].forEach(function (k) { if (f.elements[k]) corpo[k] = f.elements[k].value; });",
   "      var r = await fetch(f.dataset.caminho, { method: 'POST', credentials: 'same-origin',",
   "        headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });",
   "      var j = await r.json().catch(function () { return {}; });",
@@ -361,7 +367,8 @@ const FORMULARIO = `<div id="novo" class="cartao" hidden><p>Falta um passo. Escr
 /** *Proposta*. No lugar do `DE_OUTRO_NUMERO`, quando a base sabe que é esse o caso. */
 const COMO_VAI_POR_SMS = `<p data-codigo="sms">O seu número é o da loja. Por isso confirma a conta com um código que mandamos por SMS para esse número.</p>`;
 
-const CODIGO_DO_SMS = `<form class="conta" data-caminho="/painel/conta-bancaria/confirmar"><p>Mandámos um código por SMS para o número da loja. ${VALIDADE_DO_CODIGO} Só depois de o escrever aqui é que a conta muda.</p>${PROCURAR_O_SMS}
+const codigoDoSms = (pedidoId: string, fim: string): string => `<form class="conta" data-caminho="/painel/conta-bancaria/confirmar"><p>Mandámos um código por SMS para o número da loja. ${VALIDADE_DO_CODIGO} O SMS diz que a conta acaba em ${escapar(fim)}: se disser outra coisa, não escreva o código. Só depois de o escrever aqui é que a conta muda.</p>${PROCURAR_O_SMS}
+<input type="hidden" name="pedido" value="${escapar(pedidoId)}">
 <label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required></label>
 <button type="submit">Confirmar a conta</button> <span class="saida" role="status"></span></form>`;
 
@@ -378,7 +385,7 @@ export function paginaDaConta(n: string, { actual, pedido, porSms, foraDoNumeroD
   const espera =
     pedido === null || !viva
       ? ""
-      : `<div class="cartao"><p class="aviso">Há uma mudança à espera, para a conta que acaba em ${escapar(pedido.iban.slice(-4))}. O código serve até ${escapar(DATA.format(pedido.smsAte ?? pedido.prazo))}. Se não a pediu, cancele-a e fale com a KAMBÁ.</p>${doSms ? CODIGO_DO_SMS : ""}<form class="conta" data-caminho="/painel/conta-bancaria/cancelar"><button type="submit">Cancelar a mudança</button> <span class="saida" role="status"></span></form></div>`;
+      : `<div class="cartao"><p class="aviso">Há uma mudança à espera, para a conta que acaba em ${escapar(pedido.iban.slice(-4))}. O código serve até ${escapar(DATA.format(pedido.smsAte ?? pedido.prazo))}. Se não a pediu, cancele-a e fale com a KAMBÁ.</p>${doSms ? codigoDoSms(pedido.id, pedido.iban.slice(-4)) : ""}<form class="conta" data-caminho="/painel/conta-bancaria/cancelar"><button type="submit">Cancelar a mudança</button> <span class="saida" role="status"></span></form></div>`;
   return moldura(
     n,
     "Conta bancária",
@@ -423,7 +430,9 @@ export function rotasDaContaBancaria(app: Hono, contexto: ContextoDoPainel): voi
     gravar(c, "conta_bancaria_confirmar", async (p, { tenantId, dono }, corpo) => {
       const codigo = typeof corpo["codigo"] === "string" ? corpo["codigo"].replace(/\s/gu, "") : "";
       if (!/^[0-9]{6}$/.test(codigo)) return "errado";
-      const desfecho = await p.confirmar(tenantId, dono, codigo);
+      const pedido = corpo["pedido"];
+      if (typeof pedido !== "string" || !UUID.test(pedido)) return "invalido";
+      const desfecho = await p.confirmar(tenantId, dono, pedido, codigo);
       return desfecho === "aplicado" ? {} : desfecho;
     }),
   );

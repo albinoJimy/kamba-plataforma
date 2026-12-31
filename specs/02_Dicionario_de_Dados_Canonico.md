@@ -7771,8 +7771,8 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 | O código mandado | `payment_account_changes.sms_hmac`, `payment_account_changes.sms_prazo` e `payment_account_changes.sms_tentativas` | — | *proposta*. Só o HMAC. Um por pedido, cinco minutos e cinco tentativas, como o código de entrada. O `sms_hmac` fica na mudança feita, e diz por onde se confirmou |
 | Guardá-lo | `platform.conta_bancaria_sms_guardar(p_id, p_hmac)` | — | *proposta*. Só a `kamba_identity`, antes de o SMS sair |
 | Confirmar com ele | `platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)` | — | *proposta*. Só a `kamba_identity`: `errado`, `invalido`, ou o que a `platform.conta_bancaria_confirmar` devolver, que é quem aplica |
-| O SMS | `otp_conta_bancaria` | — | *proposta*. Diz que o código muda a conta bancária, para quem não o pediu não o dar |
-| Escrever o código | `POST /painel/conta-bancaria/confirmar` | — | *proposta*. Corpo `codigo` |
+| O SMS | `otp_conta_bancaria` | — | *proposta*. Diz que o código muda a conta e os quatro últimos algarismos da nova (`iban_fim`), para o dono conferir qual é e para quem não o pediu não o dar |
+| Escrever o código | `POST /painel/conta-bancaria/confirmar` | — | *proposta*. Corpo `pedido` e `codigo`: o `pedido` é o que a página mostrou, e um código de outro não o confirma |
 
 ## 4. Itens que continuam por decidir
 

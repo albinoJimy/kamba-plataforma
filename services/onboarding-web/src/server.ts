@@ -847,12 +847,12 @@ function montarSegundaPessoa(): SegundaPessoaDoPainel | undefined {
 function montarContaBancaria(): ContaBancariaDoPainel | undefined {
   if (!comprovativosLigados(process.env) || URL_DA_IDENTIDADE === "") return undefined;
   // KAM-616: quem tem o número da loja confirma por SMS. Com os SMS desligados, a página diz o caminho de antes.
-  const provedor = new OtpPorSmsLocal({ sms, pepperDoDestino, modelo: "otp_conta_bancaria" });
   return contaBancariaPeloPool(
     paginasDoDono(),
-    provedor.disponivel
+    new OtpPorSmsLocal({ sms, pepperDoDestino }).disponivel
       ? {
-          otp: (repositorio) => new Otp({ repositorio, contadores, provedor, chave: pepper, alerta: alertaDoOtp }),
+          otp: (repositorio, contaQueAcabaEm) =>
+            new Otp({ repositorio, contadores, provedor: new OtpPorSmsLocal({ sms, pepperDoDestino, contaQueAcabaEm }), chave: pepper, alerta: alertaDoOtp }),
           telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
           chave: pepper,
         }

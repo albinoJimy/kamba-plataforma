@@ -445,27 +445,31 @@ class TestLojaNova(unittest.TestCase):
             time.sleep(61)
             self.assertEqual(self.fazer("POST", "/painel/conta-bancaria", dados), {})
         codigo = self.codigo_do_sms(ja)
-        self.assertIn("muda a conta bancaria", self.kassala.do_telefone(self.telefone)[-1])
-        self.assertIn('name="codigo"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        self.assertIn(f"muda a conta da sua loja para a que acaba em {IBAN[-4:]}", self.kassala.do_telefone(self.telefone)[-1])
+        [pedido] = re.findall(r'name="pedido" value="([0-9a-f-]{36})"', self.fazer("GET", "/painel/conta-bancaria").decode())
         errado = f"{(int(codigo) + 1) % 1_000_000:06d}"
-        self.assertEqual(self.fazer("POST", "/painel/conta-bancaria/confirmar", {"codigo": errado}, codigo=409)["erro"], "errado")
+        self.assertEqual(self.fazer("POST", "/painel/conta-bancaria/confirmar", {"pedido": pedido, "codigo": errado}, codigo=409)["erro"], "errado")
         self.assertEqual(self._contas(), [(None,)])
-        self.fazer("POST", "/painel/conta-bancaria/confirmar", {"codigo": codigo})
+        self.fazer("POST", "/painel/conta-bancaria/confirmar", {"pedido": pedido, "codigo": codigo})
         self.assertEqual(self._contas(), [(IBAN,)])
 
     def _o_dono_passa_a_outro_numero(self) -> None:
-        # Tres codigos por hora para cada telefone, e a hora nao se espera.
-        self.admin.cursor().execute("DELETE FROM platform.onboarding_contador WHERE chave LIKE 'otp:envios:%%'")
+        self._passa_a_hora_dos_codigos()
         novo, antigo = f"+244{self.outro}", f"+244{self.telefone}"
         self._codigo_da_troca(novo, "novo", "pendente")
         self._codigo_da_troca(antigo, "antigo", "feita", novo=novo)
         self.biscoitos.clear()  # a troca acaba as sessoes, e o dono entra com o numero novo
         time.sleep(2)  # a sessao guarda-se ao segundo, e uma do segundo da troca ainda cai com ela
+        self._passa_a_hora_dos_codigos()
         ja = len(self.kassala.do_telefone(self.outro))
         bilhete = self.fazer("POST", "/painel/codigo", {"telefone": novo})["referencia"]
         self.fazer("POST", "/painel/verificar", {"referencia": bilhete, "codigo": self.codigo_do_sms(ja, self.outro)})
         self.assertNotIn('data-codigo="sms"', self.fazer("GET", "/painel/conta-bancaria").decode())
         self.dono = Cliente(self.rua, f"244{self.outro}")
+
+    def _passa_a_hora_dos_codigos(self) -> None:
+        """Um codigo por minuto e tres por hora para cada telefone, e aqui a hora nao se espera."""
+        self.admin.cursor().execute("DELETE FROM platform.onboarding_contador WHERE chave LIKE 'otp:envios:%%'")
 
     def _codigo_da_troca(self, telefone: str, numero: str, estado: str, **mais: str) -> None:
         ja = len(self.kassala.do_telefone(telefone[4:]))

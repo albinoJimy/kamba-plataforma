@@ -15,7 +15,7 @@ import { comprovativoDoLote, type LerComprovativo } from "../src/lote/comprovati
 import { CABECALHO_DO_LOTE, CAMINHO_DO_COMPROVATIVO, criarAppInterna } from "../src/lote/interno.ts";
 import { parteDosComprovativos, type ComprovativoNaLista } from "../src/painel/comprovativos.ts";
 import { GUIAO_DA_CONTA, lerDados, type ContaBancariaDoPainel, type EstadoDaConta, type PorOndeRecebe } from "../src/painel/conta_bancaria.ts";
-import { contaBancariaPeloPool, SQL_CONTA_CANCELAR, SQL_CONTA_CONFIRMAR_POR_SMS, SQL_CONTA_PEDIDA, SQL_CONTA_PEDIR, SQL_CONTA_SMS_GUARDAR, SQL_NO_NUMERO_DA_LOJA } from "../src/painel/conta_bancaria.ts";
+import { contaBancariaPeloPool, SQL_CONTA_CANCELAR_ESTE, SQL_CONTA_CONFIRMAR_POR_SMS, SQL_CONTA_PEDIDA, SQL_CONTA_PEDIR, SQL_CONTA_SMS_GUARDAR, SQL_NO_NUMERO_DA_LOJA } from "../src/painel/conta_bancaria.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "../src/painel/rotas.ts";
 import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria } from "../src/painel/sessao.ts";
@@ -30,6 +30,8 @@ const PRAZO = new Date("2026-12-25T10:00:00.000Z");
 const SESSAO = novaSessao(TENANT, CASO, AGORA);
 const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(SESSAO, CHAVE)}`;
 const IBAN = "AO36004000006729503010102";
+const OUTRO_IBAN = "AO06000000000000000000777";
+const PEDIDO = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
 const CONTA = { banco: "BFA", titular: "Loja da Ana, Lda.", iban: IBAN };
 const NA_LISTA: ComprovativoNaLista = { assetId: ASSET, estado: "armazenado", pdf: false, recebidoAt: "2026-12-25T08:30:00.000Z" };
 const PDF = Buffer.from("%PDF-1.4 x", "latin1");
@@ -225,7 +227,7 @@ test("KAM-402: os dados válidos dão um código e não mudam a conta; os errado
 test("KAM-402: a página mostra a conta que vale e, da que espera, só o fim", async () => {
   const pagina = async (estado: EstadoDaConta) => (await montar({ estado }).get("/painel/conta-bancaria")).text();
   assert.match(await pagina({ actual: CONTA, pedido: null, porSms: false, foraDoNumeroDaLoja: true, esperaAte: null }), /AO36 0040 0000 6729 5030 1010 2/);
-  const espera = await pagina({ actual: null, pedido: { iban: IBAN, prazo: PRAZO, smsAte: null }, porSms: false, foraDoNumeroDaLoja: true, esperaAte: null });
+  const espera = await pagina({ actual: null, pedido: { id: PEDIDO, iban: IBAN, prazo: PRAZO, smsAte: null }, porSms: false, foraDoNumeroDaLoja: true, esperaAte: null });
   assert.match(espera, /Ainda não escreveu a conta/);
   assert.match(espera, /acaba em 0102.*11:00/);
   assert.doesNotMatch(espera, /AO36/);
@@ -251,7 +253,7 @@ test("KAM-595: no primeiro dia depois de mudar de número, a página não dá um
 
 test("KAM-616: com o número da loja, a página pede o código do SMS e não manda mudar de número", async () => {
   const pagina = async (smsAte: Date | null) =>
-    (await montar({ estado: { actual: null, pedido: smsAte === null ? null : { iban: IBAN, prazo: PRAZO, smsAte }, porSms: true, foraDoNumeroDaLoja: false, esperaAte: null } }).get("/painel/conta-bancaria")).text();
+    (await montar({ estado: { actual: null, pedido: smsAte === null ? null : { id: PEDIDO, iban: IBAN, prazo: PRAZO, smsAte }, porSms: true, foraDoNumeroDaLoja: false, esperaAte: null } }).get("/painel/conta-bancaria")).text();
   const antes = await pagina(null);
   assert.match(antes, /data-codigo="sms"/);
   assert.match(antes, /name="iban"/);
@@ -259,6 +261,8 @@ test("KAM-616: com o número da loja, a página pede o código do SMS e não man
   const espera = await pagina(new Date(AGORA.getTime() + 300_000));
   assert.match(espera, /acaba em 0102.*serve até .*10:05/);
   assert.match(espera, /data-caminho="\/painel\/conta-bancaria\/confirmar".*[^]*name="codigo"/);
+  assert.match(espera, new RegExp(`name="pedido" value="${PEDIDO}"`));
+  assert.match(espera, /O SMS diz que a conta acaba em 0102/);
   assert.match(espera, /conta-bancaria\/cancelar/);
   assert.doesNotMatch(espera, /name="iban"/);
   const passou = await pagina(AGORA);
@@ -268,19 +272,22 @@ test("KAM-616: com o número da loja, a página pede o código do SMS e não man
 
 test("KAM-616: o código vai com a loja e o caso da sessão, e cada recusa diz o que fazer", async () => {
   const p = montar();
-  assert.deepEqual(await (await p.gravar("/confirmar", { codigo: "123 456", tenant_id: "outro", telefone: "923" })).json(), {});
-  assert.deepEqual(p.feito, [["confirmar", TENANT, CASO, "123456"]]);
+  assert.deepEqual(await (await p.gravar("/confirmar", { pedido: PEDIDO, codigo: "123 456", tenant_id: "outro", telefone: "923" })).json(), {});
+  assert.deepEqual(p.feito, [["confirmar", TENANT, CASO, PEDIDO, "123456"]]);
   for (const codigo of ["12345", "1234567", "abcdef", 123456, undefined]) {
-    assert.equal((await p.gravar("/confirmar", { codigo })).status, 409);
+    assert.equal((await p.gravar("/confirmar", { pedido: PEDIDO, codigo })).status, 409);
+  }
+  for (const pedido of [undefined, "", "1", 7]) {
+    assert.equal(((await (await p.gravar("/confirmar", { pedido, codigo: "123456" })).json()) as { erro: string }).erro, "invalido");
   }
   assert.equal(p.feito.length, 1, "um código que não o é não gasta uma tentativa");
   assert.equal((await p.gravar("/confirmar", { codigo: "123456" }, "text/plain")).status, 400);
   assert.equal((await montar({ ligada: false }).gravar("/confirmar", { codigo: "123456" })).status, 404);
   for (const [desfecho, texto] of [
-    ["errado", /não está certo/], ["invalido", /já não serve/], ["paradas", /KAMBÁ parou/],
+    ["errado", /não está certo/], ["invalido", /não serve para esta conta/], ["paradas", /KAMBÁ parou/],
     ["dono_recente", /menos de um dia/], ["sem_conta", /não pode receber/],
   ] as const) {
-    const r = await montar({ conta: { confirmar: async () => desfecho } }).gravar("/confirmar", { codigo: "123456" });
+    const r = await montar({ conta: { confirmar: async () => desfecho } }).gravar("/confirmar", { pedido: PEDIDO, codigo: "123456" });
     assert.equal(r.status, 409);
     assert.match(((await r.json()) as { texto: string }).texto, texto);
   }
@@ -289,67 +296,114 @@ test("KAM-616: o código vai com a loja e o caso da sessão, e cada recusa diz o
   }
 });
 
-/** A base de ensaio: diz se o número é o da loja, e guarda o que lhe pedem. As funções a sério medem-se no `test_transferencia.py`. */
-function comSms({ noNumero = true, guarda = true, falha = false, telefone = "+244923000111" as string | null } = {}) {
-  const PEDIDO = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
-  const chamadas: [string, readonly unknown[]][] = [];
-  const respostas: Record<string, Record<string, unknown>[]> = {
-    [SQL_NO_NUMERO_DA_LOJA]: [{ sim: noNumero }], [SQL_CONTA_PEDIR]: [{ desfecho: "pedido" }],
-    [SQL_CONTA_PEDIDA]: [{ iban: IBAN, prazo: PRAZO, sms_prazo: null, id: PEDIDO }], [SQL_CONTA_SMS_GUARDAR]: [{ feito: guarda }],
-    [SQL_CONTA_CANCELAR]: [{ feito: true }], [SQL_CONTA_CONFIRMAR_POR_SMS]: [{ desfecho: "aplicado" }],
+/** A base de ensaio: um pedido vivo de cada vez, com as regras da `0143` e da `0216`. As funções a sério medem-se no `test_transferencia.py`. */
+function comSms({ noNumero = true, guarda = true, desfecho = "pedido", orcamentoDiario = 500, telefone = "+244923000111" as string | null } = {}) {
+  type Pedido = { id: string; iban: string; hmac?: string };
+  const base = { vivo: null as Pedido | null, conta: null as string | null, pedidos: 0, falha: false };
+  const responder = (sql: string, p: readonly unknown[]): unknown => {
+    switch (sql) {
+      case SQL_NO_NUMERO_DA_LOJA: return { sim: noNumero };
+      case SQL_CONTA_PEDIR:
+        if (desfecho === "pedido") base.vivo = { id: `${(base.pedidos += 1)}`, iban: String(p[2]) };
+        return { desfecho };
+      case SQL_CONTA_PEDIDA: return base.vivo;
+      case SQL_CONTA_SMS_GUARDAR:
+        if (guarda && base.vivo?.id === p[0]) base.vivo = { ...(base.vivo as Pedido), hmac: String(p[1]) };
+        return { feito: guarda };
+      case SQL_CONTA_CANCELAR_ESTE:
+        if (base.vivo?.id === p[1]) base.vivo = null;
+        return undefined;
+      case SQL_CONTA_CONFIRMAR_POR_SMS: {
+        const { vivo } = base;
+        if (vivo === null || vivo.id !== p[0]) return { desfecho: "invalido" };
+        if (vivo.hmac !== p[1]) return { desfecho: "errado" };
+        [base.conta, base.vivo] = [vivo.iban, null];
+        return { desfecho: "aplicado" };
+      }
+      default: return undefined;
+    }
+  };
+  const ligacao = () => {
+    let antes: Pedido | null = null;
+    return { release() {}, query: async (sql: string, p: readonly unknown[] = []) => {
+      if (/^BEGIN/.test(sql)) antes = base.vivo;
+      if (/^ROLLBACK/.test(sql)) base.vivo = antes;
+      const linha = responder(sql, p);
+      return { rows: linha === undefined || linha === null ? [] : [linha as Record<string, unknown>] };
+    } };
   };
   const sms = new FakeSmsProvider({});
   const mandar = sms.send.bind(sms);
-  sms.send = async (...a) => (falha ? Promise.reject(new Error("em baixo")) : mandar(...a));
-  const conta = contaBancariaPeloPool(
-    { connect: async () => ({ release() {}, query: async (sql, p = []) => {
-      if (respostas[sql] !== undefined) chamadas.push([sql, p]);
-      return { rows: respostas[sql] ?? [] };
-    } }) },
-    {
-      otp: (repositorio) => new Otp({ repositorio, contadores: CONTADORES, provedor: new OtpPorSmsLocal({ sms, pepperDoDestino: CHAVE, modelo: "otp_conta_bancaria" }), chave: CHAVE }),
-      telefoneDoCaso: async (id) => (id === CASO && telefone !== null ? new Telefone(telefone, CHAVE) : null),
-      chave: CHAVE,
-    },
-  );
-  const CONTADORES = new ContadoresEmMemoria();
-  const de = (sql: string) => chamadas.filter(([s]) => s === sql).map(([, p]) => p);
-  return { conta, sms, de, PEDIDO, prefixo: `conta:${PEDIDO}:${new Telefone("+244923000111", CHAVE).hmac.slice(0, 16)}` };
+  sms.send = async (...a) => (base.falha ? Promise.reject(new Error("em baixo")) : mandar(...a));
+  const contadores = new ContadoresEmMemoria();
+  let agora = AGORA.getTime();
+  const conta = contaBancariaPeloPool({ connect: async () => ligacao() }, {
+    otp: (repositorio, contaQueAcabaEm) =>
+      new Otp({ repositorio, contadores, provedor: new OtpPorSmsLocal({ sms, pepperDoDestino: CHAVE, contaQueAcabaEm }), chave: CHAVE, relogio: () => new Date(agora), orcamentoDiario }),
+    telefoneDoCaso: async (id) => (id === CASO && telefone !== null ? new Telefone(telefone, CHAVE) : null),
+    chave: CHAVE,
+  });
+  const codigos = () => sms.enviados.map(({ corpo }) => /KAMBA: (\d{6}) /.exec(corpo)?.[1] ?? "");
+  return { conta, sms, base, codigos, passaUmMinuto: () => void (agora += 61_000) };
 }
 
-test("KAM-616: o código sai num SMS que diz o que faz, preso ao pedido e ao número, e nunca na resposta", async () => {
-  const { conta, sms, de, PEDIDO, prefixo } = comSms();
+test("KAM-616: o código sai num SMS que diz o que faz e para que conta, e nunca na resposta", async () => {
+  const { conta, sms, base, codigos } = comSms();
   assert.deepEqual(await conta.pedir(TENANT, CASO, CONTA), {});
+  assert.match(sms.enviados[0]?.corpo ?? "", /muda a conta da sua loja para a que acaba em 0102/);
   assert.equal(sms.enviados.length, 1);
-  const corpo = sms.enviados[0]?.corpo ?? "";
-  assert.match(corpo, /muda a conta bancaria da sua loja/);
-  const codigo = /\b(\d{6})\b/.exec(corpo)?.[1] ?? "";
-  assert.deepEqual(de(SQL_CONTA_SMS_GUARDAR), [[PEDIDO, hmacDoCodigo(CHAVE, prefixo, codigo)]]);
-  assert.equal(await conta.confirmar(TENANT, CASO, codigo), "aplicado");
-  assert.deepEqual(de(SQL_CONTA_CONFIRMAR_POR_SMS), de(SQL_CONTA_SMS_GUARDAR), "o HMAC que se confere é o que se guardou");
+  const [codigo = ""] = codigos();
+  const prefixo = `conta:${CASO}:${new Telefone("+244923000111", CHAVE).hmac.slice(0, 16)}`;
+  assert.equal(base.vivo?.hmac, hmacDoCodigo(CHAVE, prefixo, codigo));
   // Outra vez dentro do mesmo minuto: não sai outro SMS, e o pedido que espera não se perde.
-  assert.equal(await conta.pedir(TENANT, CASO, CONTA), "limite");
-  assert.equal(de(SQL_CONTA_PEDIR).length, 1);
-  assert.equal(de(SQL_CONTA_CANCELAR).length, 0);
+  assert.equal(await conta.pedir(TENANT, CASO, { ...CONTA, iban: OUTRO_IBAN }), "limite");
+  assert.equal(await conta.confirmar(TENANT, CASO, "1", codigo), "aplicado");
+  assert.equal(base.conta, IBAN);
+});
+
+test("KAM-616: o código de uma conta não confirma outra, mesmo que seja o último a chegar", async () => {
+  const { conta, sms, base, codigos, passaUmMinuto } = comSms();
+  await conta.pedir(TENANT, CASO, CONTA); // o dono, com a página aberta no pedido «1»
+  passaUmMinuto();
+  await conta.pedir(TENANT, CASO, { ...CONTA, iban: OUTRO_IBAN }); // outra sessão, com o cookie dele
+  for (const codigo of codigos()) assert.equal(await conta.confirmar(TENANT, CASO, "1", codigo), "invalido");
+  assert.equal(base.conta, null);
+  assert.match(sms.enviados[1]?.corpo ?? "", new RegExp(`acaba em ${OUTRO_IBAN.slice(-4)}`), "e o SMS diz-lhe que a conta não é a dele");
+});
+
+test("KAM-616: com dois pedidos ao mesmo tempo sai um SMS, e o código dele serve", async () => {
+  const { conta, base, codigos } = comSms();
+  const ditos = await Promise.all([conta.pedir(TENANT, CASO, CONTA), conta.pedir(TENANT, CASO, CONTA)]);
+  assert.deepEqual([ditos.filter((d) => d === "limite").length, codigos().length], [1, 1]);
+  assert.equal(await conta.confirmar(TENANT, CASO, base.vivo?.id ?? "", codigos()[0] ?? ""), "aplicado");
 });
 
 test("KAM-616: com outro número o código é o do WhatsApp, e nenhum SMS sai", async () => {
-  const { conta, sms, de } = comSms({ noNumero: false });
+  const { conta, sms, base } = comSms({ noNumero: false });
   assert.match(((await conta.pedir(TENANT, CASO, CONTA)) as { codigo: string }).codigo, /^\w{4}-\w{4}$/);
-  assert.deepEqual([sms.enviados.length, de(SQL_CONTA_SMS_GUARDAR).length], [0, 0]);
+  assert.deepEqual([sms.enviados.length, base.vivo?.hmac], [0, undefined]);
 });
 
 test("KAM-616: sem o número, sem a base o aceitar ou sem o SMS sair, diz-se que falhou e nada fica por confirmar", async () => {
   const semNumero = comSms({ telefone: null });
   assert.equal(await semNumero.conta.pedir(TENANT, CASO, CONTA), "sms_falhou");
-  assert.equal(await semNumero.conta.confirmar(TENANT, CASO, "123456"), "invalido");
-  assert.equal(semNumero.de(SQL_CONTA_PEDIR).length, 0);
+  assert.equal(await semNumero.conta.confirmar(TENANT, CASO, PEDIDO, "123456"), "invalido");
   const mudou = comSms({ guarda: false });
   assert.equal(await mudou.conta.pedir(TENANT, CASO, CONTA), "sms_falhou");
-  assert.equal(mudou.sms.enviados.length, 0, "a base recusou, e o SMS não sai");
-  const emBaixo = comSms({ falha: true });
+  const parada = comSms({ desfecho: "paradas" });
+  assert.equal(await parada.conta.pedir(TENANT, CASO, CONTA), "paradas");
+  const emBaixo = comSms();
+  emBaixo.base.falha = true;
   assert.equal(await emBaixo.conta.pedir(TENANT, CASO, CONTA), "sms_falhou");
-  assert.equal(emBaixo.de(SQL_CONTA_CANCELAR).length, 1);
+  for (const { base, sms } of [semNumero, mudou, parada, emBaixo]) assert.deepEqual([base.vivo, sms.enviados.length], [null, 0]);
+});
+
+test("KAM-616: com o orçamento do dia gasto, a culpa não é do dono e o pedido que espera fica", async () => {
+  const { conta, base, passaUmMinuto } = comSms({ orcamentoDiario: 1 });
+  await conta.pedir(TENANT, CASO, CONTA);
+  passaUmMinuto();
+  assert.equal(await conta.pedir(TENANT, CASO, { ...CONTA, iban: OUTRO_IBAN }), "sms_falhou");
+  assert.equal(base.vivo?.iban, IBAN);
 });
 
 test("KAM-402: só JSON, e uma sessão revogada ou a flag desligada não gravam", async () => {

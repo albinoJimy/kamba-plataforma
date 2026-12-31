@@ -14,7 +14,8 @@ executar. Um dono com outro numero confirma pelo WhatsApp, como ate aqui.
 **O numero da loja so conta depois de conferido** com o que a Meta diz (`onboarding_guia.numero_confirmado`), e
 compara-se com o da ultima troca de telefone. Na duvida a resposta e nao.
 
-O codigo prende-se ao pedido, e por isso ao IBAN: outro pedido, outro codigo. O telefone entra no HMAC, que e do painel.
+O codigo prende-se ao pedido, e por isso ao IBAN: outro pedido, outro codigo. O caso e o telefone entram no HMAC, que
+e do painel. Quem confirma diz que pedido viu: sem isso, o dono confirmava o que outra sessao pedisse a seguir.
 """
 
 from __future__ import annotations
@@ -75,7 +76,7 @@ def upgrade() -> None:
     )
     op.execute(
         f"COMMENT ON FUNCTION {NO_NUMERO} IS "
-        "'Se o numero do dono de hoje e o numero da loja, ja conferido com a Meta (KAM-616). Na duvida, nao. SECURITY "
+        "'Se o numero do dono de hoje e o numero da loja, ja conferido com a Meta (KAM-616). Na duvida, nao: quem voltou ao numero da loja depois de se trocar o pepper do registo confirma pelo WhatsApp. SECURITY "
         "DEFINER: o papel do painel nao le o caso de registo nem o guia, e daqui so sai um booleano.'"
     )
     op.execute(
@@ -126,7 +127,12 @@ def upgrade() -> None:
             RETURN 'invalido';
           END IF;
           IF v_pedido.sms_hmac IS DISTINCT FROM p_hmac THEN
-            RETURN CASE WHEN v_pedido.sms_tentativas < {TENTATIVAS} THEN 'errado' ELSE 'invalido' END;
+            IF v_pedido.sms_tentativas < {TENTATIVAS} THEN
+              RETURN 'errado';
+            END IF;
+            -- Gasto: o prazo acaba aqui, e a pagina deixa de o pedir.
+            UPDATE {PEDIDOS} r SET sms_prazo = now() WHERE r.tenant_id = v_tenant AND r.id = p_id;
+            RETURN 'invalido';
           END IF;
           SELECT k.contact_id INTO v_dono FROM platform.contacts k
            WHERE k.tenant_id = v_tenant AND k.papel = 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL;

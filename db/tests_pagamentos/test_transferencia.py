@@ -423,6 +423,7 @@ class TestPorSms(ComSinais):
     def test_cinco_tentativas_e_o_codigo_certo_ja_nao_serve(self) -> None:
         pedido = self.mandar()
         self.assertEqual([self.conferir(pedido, self.OUTRO) for _ in range(5)], ["errado"] * 4 + ["invalido"])
+        self.assertIs(self.painel("SELECT sms_prazo <= now() FROM platform.payment_account_changes WHERE id = %s", pedido), True)
         self.assertEqual((self.conferir(pedido), self.na_conta()[2]), ("invalido", None))
 
     def test_o_codigo_de_um_pedido_nao_confirma_outro(self) -> None:
@@ -470,7 +471,8 @@ class TestPorSms(ComSinais):
         outra = self.cursor_papel("identity", self.criar_tenant())
         for sql, espera in (("SELECT platform.dono_no_numero_da_loja()", False),
                             (f"SELECT platform.conta_bancaria_sms_guardar('{pedido}', '{self.OUTRO}')", False),
-                            (f"SELECT platform.conta_bancaria_confirmar_por_sms('{pedido}', '{self.CERTO}')", "invalido")):
+                            (f"SELECT platform.conta_bancaria_confirmar_por_sms('{pedido}', '{self.CERTO}')", "invalido"),
+                            ("SELECT platform.conta_bancaria_cancelar()", False)):
             outra.execute(sql)
             self.assertEqual(outra.fetchone()[0], espera, sql)
         outra.connection.commit()
