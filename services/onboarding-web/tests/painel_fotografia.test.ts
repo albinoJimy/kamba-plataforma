@@ -143,7 +143,8 @@ test("o que não serve não chega ao produto, e o dono lê porquê", async () =>
     [{ tipo: "recusada", motivo: "com_preco" }, 422, /preço escrito/],
     [{ tipo: "recusada", motivo: "novo" }, 422, /não serve/],
     [{ tipo: "ocupado" }, 429, /Espere/],
-    [{ tipo: "indisponivel" }, 503, /Nada mudou/],
+    [{ tipo: "indisponivel" }, 503, /Nada mudou.*daqui a pouco/],
+    [{ tipo: "sem_quem_confira" }, 503, /fale com a KAMBÁ/],
   ] as const) {
     const m = montar(true, undefined, conferida);
     const r = await m.por();
@@ -194,7 +195,8 @@ test("o cliente do AGR lê o desfecho, e uma falha não é uma recusa", async ()
   assert.deepEqual(await com(200, { outcome: "guardada", foto_ref: CHAVE }), GUARDADA);
   assert.deepEqual(await com(200, { outcome: "recusada", motivo: "pequena" }), { tipo: "recusada", motivo: "pequena" });
   assert.deepEqual(await com(429, {}), { tipo: "ocupado" });
-  for (const [estado, corpo] of [[503, {}], [401, {}], [200, { outcome: "outra" }], [200, null]] as const) {
+  assert.deepEqual(await com(503, { outcome: "por_conferir", motivo: "sem_destino" }), { tipo: "sem_quem_confira" });
+  for (const [estado, corpo] of [[503, {}], [503, null], [503, { motivo: "foto_por_ler" }], [401, {}], [200, { outcome: "outra" }], [200, null]] as const) {
     assert.deepEqual(await com(estado, corpo), { tipo: "indisponivel" });
   }
   const [r] = pedidos;

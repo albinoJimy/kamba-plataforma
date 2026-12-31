@@ -39,7 +39,7 @@ export type Conferida =
   | { readonly tipo: "guardada"; readonly fotoRef: string }
   | { readonly tipo: "recusada"; readonly motivo: string }
   /** `sem_resposta`: o AGR pode ter guardado a cópia e não o ter dito. */
-  | { readonly tipo: "ocupado" | "indisponivel" | "sem_resposta" };
+  | { readonly tipo: "ocupado" | "indisponivel" | "sem_quem_confira" | "sem_resposta" };
 
 /** Conferir uma imagem e guardar a cópia que o cliente vê. Em produção, `fotografiaPeloAgr`. */
 export interface ConferenciaDaFotografia {
@@ -66,6 +66,11 @@ export function fotografiaPeloAgr({ agr, credencial, buscar = fetch }: {
           signal: AbortSignal.timeout(ESPERA_PELA_CONFERENCIA_MS),
         });
         if (r.status === 429) return { tipo: "ocupado" };
+        if (r.status === 503) {
+          const porque = (await r.json()) as Record<string, unknown> | null;
+          // Sem modelo ou sem autorização para ler imagens: tentar daqui a pouco não resolve, e o dono tem de o saber.
+          return { tipo: porque?.["motivo"] === "sem_destino" ? "sem_quem_confira" : "indisponivel" };
+        }
         if (r.status !== 200) return { tipo: "indisponivel" };
         const c = ((await r.json()) ?? {}) as Record<string, unknown>;
         if (c["outcome"] === "guardada" && typeof c["foto_ref"] === "string") return { tipo: "guardada", fotoRef: c["foto_ref"] };
@@ -104,6 +109,7 @@ const TEXTOS_DA_NOVA: Readonly<Record<string, string>> = {
   tamanho: "A imagem é grande demais. Envie uma até 5 MB.",
   ocupado: "Ainda estamos a conferir uma imagem, ou já enviou muitas seguidas. Espere uns minutos e tente outra vez.",
   indisponivel: "Não conseguimos conferir a imagem agora. Nada mudou no produto. Tente outra vez daqui a pouco.",
+  sem_quem_confira: "Ainda não é possível conferir fotografias nesta loja. Nada mudou no produto. Para saber quando, fale com a KAMBÁ.",
   ultrapassada: "Este envio é antigo, e o produto já mudou depois dele. Recarregue a página.",
   formato: "Esta imagem não se consegue ler. Envie uma em JPEG ou PNG.",
   ilegivel: "Esta imagem não se consegue ler. Tire outra fotografia.",
