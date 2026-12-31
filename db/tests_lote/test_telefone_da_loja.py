@@ -194,7 +194,7 @@ class TestTelefoneDaLoja(ComBase):
         estragado = ("00000000-0000-4000-8000-000000618002", ESTRAGADA)
         alheio = ("00000000-0000-4000-8000-000000618003", POR_CONFIRMAR)
         for (caso, tenant), cifra, nome in ((curto, b"m" * 16, "Medicao KAM-537 a meio"), (estragado, b"m" * 28, "Medicao KAM-537 b"),
-                                            (alheio, b"m" * 16, "Medicao KAM-5370")):
+                                            (alheio, b"m" * 16, "Medicao KAM-531 a mao")):
             self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
                      " phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', %s, %s, %s, %s, %s, %s, 'cancelado')",
                      caso, tenant, nome, loja.CATEGORIA, cifra, loja._octetos("n" + caso), cifra, loja._octetos("t" + caso))
