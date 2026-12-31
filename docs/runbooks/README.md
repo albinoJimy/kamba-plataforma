@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.56 |
+| Versão | 1.57 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -71,7 +71,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`instalar-producao.md`](instalar-producao.md), também sem alerta, e o KAM-576 o
 [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), o KAM-534 o
 [`mensalidade.md`](mensalidade.md), e, sem alerta, o KAM-609 o
-[`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md), e o KAM-044 o
+[`encomendas-e-stock.md`](encomendas-e-stock.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -267,6 +268,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `antivirus_sem_resposta` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
 | `loja_aprovada_por_nascer` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; a severidade, a meia hora e os dez minutos são *proposta* |
 | `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
+| `encomendas_por_reconciliar` | P2 | `encomendas-e-stock.md` | sim | KAM-044. Não é do §9.2; os 5 min são do critério 7 e a severidade é *proposta* |
+| `encomendas_por_reconciliar_por_medir` | P2 | `encomendas-e-stock.md` | sim | KAM-044. Não é do §9.2; os 15 min são *proposta* |
 | `numero_da_loja_por_confirmar` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; a hora é *proposta* |
 | `numeros_das_lojas_por_medir` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; os 15 min são *proposta* |
 | `activacao_parada` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; a hora é *proposta* |
@@ -441,3 +444,4 @@ procedimento.
 | 1.54 | Dezembro 2026 | **KAM-606**: a regra da fotografia que um dono tirou e continua guardada, com o [`fotografia-por-apagar.md`](fotografia-por-apagar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-609**: o [`trocar-fornecedor-de-sms.md`](trocar-fornecedor-de-sms.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | **KAM-537**: as duas regras do que ficou sem loja, com o [`recurso-orfao.md`](recurso-orfao.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.57 | Dezembro 2026 | **KAM-044**: as duas regras das encomendas que não batem certo com o stock, com o [`encomendas-e-stock.md`](encomendas-e-stock.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

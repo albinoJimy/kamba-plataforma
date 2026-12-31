@@ -967,7 +967,20 @@ sequenceDiagram
 
 ### 10.3 Reconciliação Registo ↔ espelho
 
-Job a cada 5 min por tenant activo (e imediato após falhas de saga): (1) encomendas no Registo com `intent_key` sem linha em `orders_mirror` ⇒ completar; (2) **retirada no KAM-417**: comparava o espelho com um Registo externo, e no registo próprio a `orders_mirror` é a encomenda (o tipo `espelho_sem_encomenda` continua no `CHECK` da `0030`, sem quem o escreva); (3) divergência de total ou de linhas versus `lines_snapshot` ⇒ **vence o snapshot**, alerta e registo em `order_reconciliation_issues`; (4) reservas `ativa` sem encomenda em `aguarda_pagamento` (ou vice-versa) ⇒ corrigir pelo COM; (5) divergência de estado ⇒ **vence `orders_mirror`**; o Registo é actualizado. Métrica: divergências abertas > 5 min = 0; todas as correcções gravadas em `order_state_log` com `causa='reconciliacao'`.
+O CronJob `reconciliacao-de-encomendas` corre de 5 em 5 minutos, uma loja de cada vez (KAM-044; `services/com/src/orders/reconcile.ts`). Compara três coisas que o COM escreve e que têm de dizer o mesmo: a encomenda, as reservas com o contador do artigo, e o `order_state_log`.
+
+| Regra | O que se procura | O que se faz |
+|---|---|---|
+| (1) e (2) | Uma encomenda de um lado sem o outro | **Retiradas no KAM-417**: comparavam com um Registo externo, e a `orders_mirror` é a encomenda. A saga escreve encomenda, reservas e recibo numa só transacção, e por isso uma falha dela não deixa nada para completar. Os tipos `orfao_no_registo` e `espelho_sem_encomenda` continuam no `CHECK` da `0030`, sem quem os escreva |
+| (3) | As reservas não são as linhas do `lines_snapshot` | **Vence o snapshot**: larga-se e torna-se a reservar |
+| (3) | O total não é a soma das linhas com a entrega | Só alerta: o total é imutável, e a saída é cancelar a encomenda |
+| (4) | Reserva `ativa` numa encomenda cancelada ou expirada | Liberta-se, com o stock de volta |
+| (4) | Reserva `ativa` numa encomenda já paga | Consome-se: libertá-la punha à venda o que se pagou |
+| (4) | À espera de pagamento sem reserva | Reserva-se outra vez, com o prazo da cobrança. Sem stock, fica o alerta |
+| (4) | O contador de reservados não é a soma das reservas | Acerta-se pelas reservas |
+| (5) | O estado não é o do último registo | Só alerta: **vence `orders_mirror`** |
+
+Cada correcção tranca a encomenda, torna a lê-la e só mexe no que ainda lá estiver. **Nunca muda o estado de uma encomenda**, e por isso não há linha no `order_state_log`: a `causa='reconciliacao'` e o que se fez ficam no `detalhe` de `order_reconciliation_issues`. Métrica: divergências abertas > 5 min = 0 (`com_divergencias_abertas_age_seconds`). Desligado em produção até à ordem do fundador.
 
 ---
 
