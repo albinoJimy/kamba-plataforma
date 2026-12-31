@@ -305,6 +305,8 @@ LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
 LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
 PASSAR_CHAVES = 'services/onboarding-web/src/passar_chaves.ts'
 PASSAR_GUARDADOS = 'packages/core-ts/src/keyring/guardados.ts'
+PASSAR_DO_WABA = 'services/gwy/src/passar_tokens.ts'
+GUARDADOS_DO_WABA = 'packages/core-ts/src/keyring/tokens.ts'
 PASSAR_CONTACTOS = 'packages/core-ts/src/identity/contactos.ts'
 PASSAR_CONSULTAS = 'packages/core-ts/src/identity/consultas.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
@@ -9006,6 +9008,21 @@ MUTACOES = [
     ('revisao 0205: quem passa a cifra muda tambem a fase do registo', REV_PASSAR,
      "UPDATE ({CIFRAS}) ON {CASOS} TO",
      "UPDATE ({CIFRAS}, fase) ON {CASOS} TO"),
+    # KAM-619. Os tokens de WhatsApp passam para a chave nova sem calar nenhuma loja.
+    ('passar tokens: contar ja escreve no cofre', GUARDADOS_DO_WABA,
+     "if (d.soContar === true) {", "if (false) {", "tests_outbound"),
+    ('passar tokens: o de uma ligacao por desfazer fica para tras', GUARDADOS_DO_WABA,
+     "WHERE r ->> 'recurso' = 'token') t", "WHERE false) t", "tests_outbound"),
+    ('passar tokens: o de um canal desligado ja apagado prende a chave antiga', GUARDADOS_DO_WABA,
+     "l.ref === ref && l.vivo", "l.ref === ref", "tests_outbound"),
+    ('passar tokens: com um por passar diz que acabou', PASSAR_DO_WABA,
+     "return r.porPassar === 0 && r.ilegiveis === 0 ? 0 : 3;", "return 0;", "tests_integracao"),
+    ('passar tokens: uma recusa do cofre acaba com a passagem', PASSAR_DO_WABA,
+     "|| vez === TENTATIVAS) throw erro;", "|| vez === 1) throw erro;", "tests_integracao"),
+    ('passar tokens: sem o cofre da zero em vez de recusar', PASSAR_DO_WABA,
+     'if (erro instanceof SecretAusenteError) throw new FaltaError("sem_token_de_escrita");',
+     'if (erro instanceof SecretAusenteError) return { vistas: 0, passadas: 0, ilegiveis: 0, porPassar: 0, lojasIlegiveis: [] };',
+     "tests_integracao"),
     # KAM-618. A pesquisa do dono e do NIF refaz-se sem perder ninguem.
     ('passar chaves: a pesquisa que nao e de nenhuma das duas chaves corrige-se sem o dizer', PASSAR_GUARDADOS,
      "if (actual === undefined || l.hmac !== anterior) ilegiveis += 1;",

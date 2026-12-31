@@ -28,6 +28,7 @@ import { cunharRef, type SecretWriter } from "./escrita.ts";
 import { DopplerGravador, transporteDeEscritaPorFetch, type TransporteDeEscrita } from "./gravacao.ts";
 import {
   CONFIGURACAO_DO_DOPPLER,
+  CofreInacessivelError,
   SecretAusenteError,
   type Ambiente,
   type SecretProvider,
@@ -195,6 +196,9 @@ export async function leitorDoProjectoDoWaba(o: OpcoesDoProjectoDoWaba): Promise
  *
  * Um só *service token*: o de escrita também lê, e a leitura de volta é a que a
  * compensação e a religação fazem.
+ *
+ * O `regravar` põe outro valor numa referência que já existe: é a passagem para a chave
+ * nova (KAM-619), que muda a cifra e não o *token*.
  */
 export function cofreDeEscritaDosTokensDoWaba(o: {
   readonly base: SecretProvider;
@@ -202,25 +206,21 @@ export function cofreDeEscritaDosTokensDoWaba(o: {
   readonly tokenDeEscrita: string;
   readonly transporte?: Transporte;
   readonly transporteDeEscrita?: TransporteDeEscrita;
-}): SecretProvider & SecretWriter {
+}): SecretProvider & SecretWriter & { regravar(ref: SecretRef, valor: string): Promise<void> } {
   const comum = {
     ambiente: o.base.ambiente,
     projecto: o.env[VARIAVEL_DO_PROJECTO_DO_WABA]?.trim() || PROJECTO_DO_WABA_POR_OMISSAO,
     config: CONFIGURACAO_DO_DOPPLER[o.base.ambiente],
     tokenServico: o.tokenDeEscrita,
   };
-  const leitura = new CofrePorFamilia({
-    base: o.base,
-    projecto: new DopplerSecretProvider({ ...comum, transporte: o.transporte ?? transportePorFetch }),
+  const projecto = new DopplerSecretProvider({ ...comum, transporte: o.transporte ?? transportePorFetch });
+  const leitura = new CofrePorFamilia({ base: o.base, projecto, familias: FAMILIAS_DOS_TOKENS_DO_WABA });
+  const gravador = new DopplerGravador({
+    ...comum,
+    transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch,
     familias: FAMILIAS_DOS_TOKENS_DO_WABA,
   });
-  const escrita = new EscritorPeloGravador(
-    new DopplerGravador({
-      ...comum,
-      transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch,
-      familias: FAMILIAS_DOS_TOKENS_DO_WABA,
-    }),
-  );
+  const escrita = new EscritorPeloGravador(gravador);
   return {
     nome: leitura.nome,
     ambiente: leitura.ambiente,
@@ -230,5 +230,11 @@ export function cofreDeEscritaDosTokensDoWaba(o: {
     versions: (ref) => leitura.versions(ref),
     cunhar: (familia, valor) => escrita.cunhar(familia, valor),
     revogar: (ref) => escrita.revogar(ref),
+    // Lê-se de volta do cofre, e não da descarga guardada: quem chama pára no primeiro que não ficou como se mandou.
+    regravar: async (ref, valor) => {
+      await gravador.gravar(ref, valor);
+      projecto.descartarDescarga();
+      if ((await leitura.get(ref)) !== valor) throw new CofreInacessivelError(gravador.nome, "o que se gravou não é o que se lê"); // kamba:secrets-inventory dinamico a referencia que a passagem leu da base; alcanca meta_client_token
+    },
   };
 }

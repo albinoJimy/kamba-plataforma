@@ -11,6 +11,7 @@ este ficheiro lanca.
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 import signal
@@ -184,3 +185,31 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
         self.assertEqual(processo.popen.wait(timeout=120), 0, processo.diagnostico(8000))
         # Um ficheiro sem casos tambem sai com zero.
         self.assertIn("pass 9", processo.texto(), processo.diagnostico(8000))
+
+    def test_os_tokens_guardados_passam_para_a_chave_nova(self) -> None:
+        """KAM-619: com o cofre a falhar em cada pedido, a vez."""
+        processo = node.lancar(
+            "services/gwy",
+            "tests_bd/passar_tokens.bd.test.ts",
+            {"KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch"), "ENSAIO_TENANT_B": self.tenants[1]},
+            "gwy-passar-tokens-bd",
+        )
+        self.processos.append(processo)
+        self.assertEqual(processo.popen.wait(timeout=120), 0, processo.diagnostico(8000))
+        self.assertIn("pass 5", processo.texto(), processo.diagnostico(8000))
+
+    def test_o_comando_que_os_passa_recusa_sem_o_cofre_e_nao_da_contagem(self) -> None:
+        do_servico = {
+            "KAMBA_AMBIENTE": "staging",
+            "KAMBA_SECRET_KEK_TOKEN_CLIENTE": f"ensaio:{base64.b64encode(secrets.token_bytes(32)).decode()}",
+        }
+        for rotulo, extra, codigo in (
+            ("passar-sem-base", {}, "sem_ligacao"),
+            ("passar-sem-cofre", {"KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch")}, "sem_token_de_escrita"),
+        ):
+            with self.subTest(rotulo):
+                processo = node.lancar("services/gwy", "src/passar_tokens.ts", {**do_servico, **extra}, rotulo)
+                self.processos.append(processo)
+                self.assertEqual(processo.popen.wait(timeout=30), 1, processo.diagnostico())
+                self.assertIn(codigo, processo.texto())
+                self.assertNotIn("por_passar_", processo.texto())

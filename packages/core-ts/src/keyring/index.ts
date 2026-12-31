@@ -71,14 +71,13 @@ export {
   somarPassagens,
 } from "./guardados.ts";
 export {
+  type CofreDaRecifra,
   type DependenciasDaRecifra,
-  LOTE_DA_RECIFRA,
   type Recifra,
   RecifraSemPapelDeLoteError,
-  type ResultadoDaRecifra,
-  SQL_CANAIS_A_RECIFRAR,
+  type ResultadoDosTokens,
   SQL_PAPEL_ATRAVESSA_TENANTS,
-  SQL_TROCAR_TOKEN_REF,
+  SQL_TOKENS_GUARDADOS,
   anelDaKekNoCofre,
   anelPorKid,
   recifrarToken,

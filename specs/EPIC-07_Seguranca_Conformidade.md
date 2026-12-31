@@ -2491,7 +2491,7 @@ os criptogramas antigos pela regra do `KID_LEGADO` (`anelDaKek`, em
 [`../packages/core-ts/src/onboarding/cifra.ts`](../packages/core-ts/src/onboarding/cifra.ts)).
 A re-cifra dos guardados é o `recifrarTokensGuardados`, em
 [`../packages/core-ts/src/keyring/tokens.ts`](../packages/core-ts/src/keyring/tokens.ts).
-**Sem esquema**: troca a `tenant_channels.token_ref`, que já existe. O gémeo Python (`../libs/py-core/src/kamba_core/secrets/kid.py`) lê o `kid` da mesma maneira, porque as duas portas têm de significar o mesmo.
+**Sem esquema**: troca a `tenant_channels.token_ref`, que já existe. (Desde o KAM-619 fica na mesma referência, e os ensaios da troca que o critério 3 cita saíram com ela.) O gémeo Python (`../libs/py-core/src/kamba_core/secrets/kid.py`) lê o `kid` da mesma maneira, porque as duas portas têm de significar o mesmo.
 
 **Decisão do fundador (Armando Albino), 2026-11-18, sobre a leitura do critério 1:** o `kid` estável vale só para as versões que trazem o `kid` no valor — os segredos `kid: true` do inventário. Os `kid: false` ficam com o rótulo posicional `actual`/`anterior`, sem um `kid` tirado de um resumo do valor. A caixa 1 marca-se com esta leitura.
 

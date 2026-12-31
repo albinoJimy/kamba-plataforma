@@ -36,7 +36,7 @@
  *   re-cifrar o que ficou para trás.
  *
  * O `recifrarTokensGuardados`, no fim deste ficheiro, é o *job* que faz a
- * re-cifra sobre a `tenant_channels`. A ordem está no RB-K07 §3.7: rodar,
+ * re-cifra sobre o que está guardado, e corre-o o `services/gwy/src/passar_tokens.ts` (KAM-619). A ordem está no RB-K07 §3.7: rodar,
  * re-cifrar, revogar.
  *
  * A re-cifra é **idempotente**: um criptograma que já está na versão actual
@@ -55,11 +55,13 @@ import {
 } from "../onboarding/cifra.ts";
 import type { ClienteSql, Cofre } from "../onboarding/contrato.ts";
 // Os `id` de segredo vêm do ficheiro estreito que o *gate* 9 dispensa.
-import { FAMILIA_DO_TOKEN, REF_DA_KEK } from "../onboarding/segredos.ts";
+import { REF_DA_KEK } from "../onboarding/segredos.ts";
+import { nomeDaVariavel } from "../secrets/env.ts";
 import { rotuloPosicional } from "../secrets/kid.ts";
-import { SecretAusenteError, SecretRefInvalidaError } from "../secrets/port.ts";
+import { SecretAusenteError, SecretRefInvalidaError, type SecretRef } from "../secrets/port.ts";
 
 import type { Anel, ChaveDoAnel } from "./anel.ts";
+import type { ResultadoDaPassagem } from "./guardados.ts";
 
 /** O anel na forma `{kid: valor}` que o `decifrarToken` recebe. */
 export function anelPorKid(anel: Anel): Readonly<Record<string, string>> {
@@ -135,35 +137,24 @@ export const SQL_PAPEL_ATRAVESSA_TENANTS = `
    WHERE rolname = current_user
 `;
 
-/** Os canais por re-cifrar, por páginas de chave: retoma onde a última parou. */
-export const SQL_CANAIS_A_RECIFRAR = `
-  SELECT id::text AS id, tenant_id::text AS tenant_id, token_ref
-    FROM platform.tenant_channels
-   WHERE id > $1::uuid
-   ORDER BY id
-   LIMIT $2
-`;
-
 /**
- * Troca a referência, **só se ainda for a que se leu**.
+ * Todos os *tokens* que a base aponta: os dos canais, e os que uma ligação falhada deixou por desfazer, que a
+ * compensação ainda tem de abrir para anular a subscrição.
  *
- * O `AND token_ref = $2` é o que torna seguras duas re-cifras ao mesmo tempo, ou
- * uma re-cifra e qualquer outro escritor da `token_ref`: quem perde não escreve,
- * e revoga a referência que acabou de cunhar.
+ * `vivo` diz se tem de estar no cofre e de abrir. Um canal `encerrado` ou `desligado` pode apontar um *token* já revogado.
  */
-export const SQL_TROCAR_TOKEN_REF = `
-  UPDATE platform.tenant_channels
-     SET token_ref = $3
-   WHERE id = $1::uuid
-     AND token_ref = $2
-  RETURNING id::text AS id
+export const SQL_TOKENS_GUARDADOS = `
+  SELECT tenant_id::text AS tenant_id, ref, bool_or(vivo) AS vivo
+    FROM (SELECT tenant_id, token_ref AS ref, estado NOT IN ('encerrado','desligado') AS vivo
+            FROM platform.tenant_channels
+          UNION ALL
+          SELECT o.tenant_id, r ->> 'ref', false
+            FROM platform.channel_onboarding o, jsonb_array_elements(o.recursos_criados) r
+           WHERE r ->> 'recurso' = 'token') t
+   WHERE ref IS NOT NULL
+   GROUP BY tenant_id, ref
+   ORDER BY tenant_id, ref
 `;
-
-/** Linhas por página. */
-export const LOTE_DA_RECIFRA = 100;
-
-/** O primeiro `id` de todos, para a primeira página. */
-const ANTES_DO_PRIMEIRO = "00000000-0000-0000-0000-000000000000";
 
 /** A ligação não atravessa a RLS: a re-cifra veria zero canais e diria que acabou. */
 export class RecifraSemPapelDeLoteError extends Error {
@@ -177,118 +168,78 @@ export class RecifraSemPapelDeLoteError extends Error {
   }
 }
 
-/** O que uma passagem fez. Os `falhados` são `tenant_channels.id`, nunca valores. */
-export interface ResultadoDaRecifra {
-  readonly vistos: number;
-  readonly recifrados: number;
-  readonly jaNaActual: number;
-  readonly concorrentes: number;
-  readonly falhados: readonly string[];
+/** O que uma passagem fez, e as lojas do que não abriu. Nunca um valor nem uma referência. */
+export interface ResultadoDosTokens extends ResultadoDaPassagem {
+  readonly lojasIlegiveis: readonly string[];
 }
 
-/** As portas do *job*: o cofre de leitura e escrita, e uma ligação `kamba_batch`. */
+/** O cofre dos *tokens*, com a escrita numa referência que já existe. */
+export type CofreDaRecifra = Pick<Cofre, "get" | "getRing" | "versions" | "revogar"> & {
+  /** Põe outro valor em `ref`, num pedido só, e levanta se o que lá ficou não for esse. */
+  regravar(ref: SecretRef, valor: string): Promise<void>;
+};
+
 export interface DependenciasDaRecifra {
-  readonly cofre: Cofre;
+  readonly cofre: CofreDaRecifra;
+  /** Uma ligação `kamba_batch`, sem transacção aberta. */
   readonly sql: ClienteSql;
-  readonly lote?: number;
+  /** Não escreve nada. */
+  readonly soContar?: boolean;
+  /** Os nomes que vivem no servidor e não no cofre, já conferidos por quem chama. Um deles ausente do cofre não falta. */
+  readonly noServidor?: ReadonlySet<string>;
 }
 
 /**
- * Re-cifra todos os *tokens* de cliente guardados com a versão actual da KEK.
+ * Passa todos os *tokens* de cliente guardados para a versão actual da KEK (KAM-205, KAM-619).
  *
- * Para cada canal: lê o criptograma, re-cifra-o (`recifrarToken`), cunha uma
- * referência nova com o criptograma novo, troca a `token_ref` se ainda for a
- * lida, e só então revoga a antiga. **Sem esquema**: a coluna é a que já existe.
+ * Para cada um: abre o criptograma, cifra-o com a actual e põe-no **na mesma referência**. Até ao KAM-619 cunhava-se
+ * outra e trocava-se a `token_ref`, e isso perdia *tokens*: com a ligação à base cortada entre o `COMMIT` e a
+ * resposta, revogava-se a referência que o canal já apontava. Assim há uma escrita só, que ou ficou ou não ficou, e
+ * nos dois casos o que lá está abre com o anel.
  *
- * * **Idempotente.** Um criptograma que já está no `kid` actual não se toca: a
- *   segunda passagem dá `recifrados: 0`.
- * * **Retomável.** Cair a meio deixa cada canal ou na referência antiga ou na
- *   nova, nunca sem nenhuma; a passagem seguinte faz o que faltou. O que pode
- *   ficar é uma referência **órfã** no cofre — a nova, se a queda foi entre o
- *   `cunhar` e o `UPDATE`; a antiga, se foi entre o `UPDATE` e o `revogar`. Não
- *   dá o *token* a ninguém sem a KEK, e a antiga deixa de abrir quando a anterior
- *   for revogada.
- * * **Não pára num canal que não abre.** Regista-o em `falhados` e segue: o
- *   RB-K07 §3.7 só deixa revogar a anterior com `falhados` vazio.
- *
- * Um cofre em baixo propaga: não é um *token* perdido, é uma passagem por
- * repetir.
- *
- * **A ligação tem de estar em *autocommit*.** A antiga revoga-se logo a seguir
- * ao `UPDATE`, e isso só é seguro se o `UPDATE` já estiver confirmado: dentro de
- * um `BEGIN … COMMIT`, uma queda a meio reverte as trocas e deixa os canais a
- * apontar para referências já revogadas — *tokens* perdidos. Por isso cada canal
- * é uma instrução própria, e o *job* não abre transacção.
- *
- * **Um limite que não é alcançável hoje:** a `channel_onboarding.recursos_criados`
- * guarda a referência que o onboarding cunhou, e a re-cifra não a acompanha. Uma
- * compensação posterior leria uma referência revogada. Hoje a compensação só
- * corre dentro da transacção do `ligar`, cuja linha o *job* não vê antes do
- * `COMMIT`; se um dia correr fora dela, este passo tem de passar a actualizar a
- * lista.
+ * * **Idempotente e retomável**: o que já está no `kid` actual abre-se, e não se toca.
+ * * **Não pára num *token* que não abre**: o de uma loja ligada conta-se em `ilegiveis`, e a antiga não se retira
+ *   enquanto houver um. O de uma loja encerrada ou desligada não se conta: nenhuma das duas chaves o abre, e guardar a
+ *   antiga não o trazia de volta.
+ * * **Um cofre em baixo propaga**: não é um *token* perdido, é uma passagem por repetir.
+ * * **Uma loja que se liga a meio** tem outra referência, já cifrada com a nova. A antiga dela pode ter sido apagada
+ *   entre a leitura e a escrita: por isso pergunta-se à base depois de escrever, e o que ninguém aponta apaga-se. Se a
+ *   ligação dela ainda não fechou a transacção, fica um a mais. A volta do KAM-514 conta-o, salvo se a loja se religou noutra conta do
+ *   WhatsApp: a tentativa antiga ainda o aponta.
  */
-export async function recifrarTokensGuardados(d: DependenciasDaRecifra): Promise<ResultadoDaRecifra> {
+export async function recifrarTokensGuardados(d: DependenciasDaRecifra): Promise<ResultadoDosTokens> {
   const { rows: papel } = await d.sql.query<{ atravessa: boolean }>(SQL_PAPEL_ATRAVESSA_TENANTS);
   if (papel[0]?.atravessa !== true) throw new RecifraSemPapelDeLoteError();
   const anel = await anelDaKekNoCofre(d.cofre);
-  const lote = d.lote ?? LOTE_DA_RECIFRA;
-  let vistos = 0;
-  let recifrados = 0;
-  let jaNaActual = 0;
-  let concorrentes = 0;
-  const falhados: string[] = [];
-  let ultimo = ANTES_DO_PRIMEIRO;
-  for (;;) {
-    const { rows } = await d.sql.query<{ id: string; tenant_id: string; token_ref: string }>(
-      SQL_CANAIS_A_RECIFRAR,
-      [ultimo, lote],
-    );
-    for (const canal of rows) {
-      vistos += 1;
-      let recifra: Recifra;
-      try {
-        recifra = recifrarToken(anel, canal.tenant_id, await d.cofre.get(canal.token_ref)); // kamba:secrets-inventory dinamico o token_ref do canal, lido da base; alcanca meta_client_token, instancia do tenant
-      } catch (erro) {
-        // Um canal que não abre — versão fora do anel, criptograma alterado,
-        // referência sem segredo ou mal formada — é deste canal, e não da
-        // passagem: regista-se e segue.
-        if (
-          erro instanceof TokenCifradoInvalidoError ||
-          erro instanceof SecretAusenteError ||
-          erro instanceof SecretRefInvalidaError
-        ) {
-          falhados.push(canal.id);
-          continue;
-        }
-        throw erro;
-      }
-      if (!recifra.mudou) {
-        jaNaActual += 1;
+  const ler = async () => (await d.sql.query<{ tenant_id: string; ref: string; vivo: boolean }>(SQL_TOKENS_GUARDADOS)).rows;
+  let [vistas, passadas, porPassar] = [0, 0, 0];
+  const lojasIlegiveis: string[] = [];
+  for (const { tenant_id: tenant, ref } of await ler()) {
+    let recifra: Recifra;
+    try {
+      recifra = recifrarToken(anel, tenant, await d.cofre.get(ref)); // kamba:secrets-inventory dinamico a referencia do token, lida da base; alcanca meta_client_token, instancia do tenant
+    } catch (erro) {
+      const ausente = erro instanceof SecretAusenteError;
+      if (ausente || erro instanceof TokenCifradoInvalidoError || erro instanceof SecretRefInvalidaError) {
+        if (ausente && d.noServidor?.has(nomeDaVariavel(ref).toUpperCase()) === true) continue;
+        // Só falta a uma loja ligada, e que ainda o aponte: a lista é do princípio da passagem.
+        if (!(await ler()).some((l) => l.ref === ref && l.vivo)) continue;
+        vistas += 1;
+        porPassar += 1;
+        lojasIlegiveis.push(tenant);
         continue;
       }
-      const novo = await d.cofre.cunhar(FAMILIA_DO_TOKEN, recifra.criptograma);
-      let trocadas: readonly { id: string }[];
-      try {
-        ({ rows: trocadas } = await d.sql.query<{ id: string }>(SQL_TROCAR_TOKEN_REF, [
-          canal.id,
-          canal.token_ref,
-          novo,
-        ]));
-      } catch (erro) {
-        await d.cofre.revogar(novo);
-        throw erro;
-      }
-      if (trocadas.length === 1) {
-        await d.cofre.revogar(canal.token_ref);
-        recifrados += 1;
-      } else {
-        await d.cofre.revogar(novo);
-        concorrentes += 1;
-      }
+      throw erro;
     }
-    const fim = rows.at(-1);
-    if (rows.length < lote || fim === undefined) break;
-    ultimo = fim.id;
+    vistas += 1;
+    if (!recifra.mudou) continue;
+    if (d.soContar === true) {
+      porPassar += 1;
+      continue;
+    }
+    await d.cofre.regravar(ref, recifra.criptograma);
+    if (!(await ler()).some((l) => l.ref === ref)) await d.cofre.revogar(ref);
+    passadas += 1;
   }
-  return { vistos, recifrados, jaNaActual, concorrentes, falhados };
+  return { vistas, passadas, ilegiveis: lojasIlegiveis.length, porPassar, lojasIlegiveis };
 }

@@ -71,7 +71,8 @@ import type {
 import { FEATURE_TYPE_DE_COEXISTENCIA } from "../src/onboarding/contrato.ts";
 import {
   RecifraSemPapelDeLoteError,
-  SQL_CANAIS_A_RECIFRAR,
+  type CofreDaRecifra,
+  SQL_TOKENS_GUARDADOS,
   recifrarTokensGuardados,
 } from "../src/keyring/index.ts";
 import {
@@ -1104,16 +1105,16 @@ describe("isolamento (Testes Requeridos: X-03 sobre channel_onboarding)", () => 
  * criptogramas vivem num `OpenBaoFakeProvider`, que é quem cunha e revoga.
  *
  * **A tabela não é só destes ensaios.** Os outros blocos deste ficheiro deixam
- * canais com referências que este cofre não conhece; a re-cifra passa por eles,
- * regista-os em `falhados` e segue. As asserções são sobre os canais daqui, e
- * esse convívio prova de passagem que um canal estranho não pára a passagem.
+ * canais com referências que este cofre não conhece; a passagem conta-os como
+ * ilegíveis e segue. As asserções são sobre os canais daqui, e esse convívio prova
+ * que um canal estranho não pára a passagem.
  */
 describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
   const legada = randomBytes(32).toString("base64");
   const nova = `k2:${randomBytes(32).toString("base64")}`;
   let kek: EnvSecretProvider;
   let bao: OpenBaoFakeProvider;
-  let cofreDaRecifra: Cofre;
+  let cofreDaRecifra: CofreDaRecifra;
   const tenants: string[] = [];
   /** `tenant_channels.id` → [tenant, token em claro], dos canais destes ensaios. */
   const meus = new Map<string, readonly [string, string]>();
@@ -1150,12 +1151,12 @@ describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
   }
 
   /** Cada canal abre, com a KEK de agora, no token que lhe foi semeado. */
-  async function todosAbrem(ids: readonly string[]): Promise<void> {
+  async function todosAbrem(ids: readonly string[], kid: string): Promise<void> {
     const anel = anelDaKek(await kek.getRing(REF_DA_KEK), await kek.versions(REF_DA_KEK)); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
     for (const [id, ref] of await refs(ids)) {
       const [tenant, token] = meus.get(id) as readonly [string, string];
       const guardado = await bao.get(ref);
-      assert.equal(kidDoCriptograma(guardado), "k2");
+      assert.equal(kidDoCriptograma(guardado), kid);
       assert.equal(decifrarToken(anel, tenant, guardado), token, `o canal ${id} perdeu o token`);
     }
   }
@@ -1167,7 +1168,7 @@ describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
       get: (ref) => (ref === REF_DA_KEK ? kek.get(ref) : bao.get(ref)),
       getRing: () => kek.getRing(REF_DA_KEK), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no cofre da KEK; alcanca kek_token_cliente
       versions: () => kek.versions(REF_DA_KEK), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no cofre da KEK; alcanca kek_token_cliente
-      cunhar: (familia, valor) => bao.cunhar(familia, valor),
+      regravar: async (ref, valor) => void bao.escrever(ref, valor),
       revogar: (ref) => bao.revogar(ref),
     };
   });
@@ -1179,81 +1180,51 @@ describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
   it("com o kamba_app recusa: sem BYPASSRLS a tabela le-se vazia, e vazia parecia acabada", async () => {
     await semearLegados("recifra-rls");
     kek = ambienteDaKek(nova, legada);
-    const { rows } = await app.query(SQL_CANAIS_A_RECIFRAR, ["00000000-0000-0000-0000-000000000000", 1000]);
-    assert.equal(rows.length, 0, "o perigo e real: o kamba_app sem tenant ve zero canais");
+    const { rows } = await app.query(SQL_TOKENS_GUARDADOS);
+    assert.equal(rows.length, 0, "o perigo e real: o kamba_app sem tenant ve zero tokens");
     await assert.rejects(
       recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: app }),
       RecifraSemPapelDeLoteError,
     );
   });
 
-  it("rodar, re-cifrar e revogar: nenhum token perdido, e a repeticao nao muda nada", async () => {
+  it("rodar, passar e retirar, duas vezes seguidas: nenhum token perdido, e a base nao muda", async () => {
     const ids = [...(await semearLegados("recifra-a")), ...(await semearLegados("recifra-b"))];
+    const antes = await refs(ids);
+    const estranhos = (await recifrarTokensGuardados({ cofre: { ...cofreDaRecifra, getRing: () => ambienteDaKek(nova, legada).getRing(REF_DA_KEK), versions: () => ambienteDaKek(nova, legada).versions(REF_DA_KEK) }, sql: batch, soContar: true })).ilegiveis; // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no cofre da KEK; alcanca kek_token_cliente
     kek = ambienteDaKek(nova, legada);
-    const antigas = await refs(ids);
-
-    const primeira = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch, lote: 2 });
-    for (const id of ids) assert.ok(!primeira.falhados.includes(id), `o canal ${id} falhou`);
-    assert.ok(primeira.recifrados >= ids.length);
-    const depois = await refs(ids);
-    for (const id of ids) assert.notEqual(depois.get(id), antigas.get(id), "a referencia foi trocada");
-    for (const ref of antigas.values()) {
-      await assert.rejects(bao.get(ref), SecretAusenteError, "a referencia antiga foi revogada");
-    }
-
-    const segunda = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch, lote: 2 });
-    assert.equal(segunda.recifrados, 0, "idempotente: nada por re-cifrar");
-    for (const id of ids) assert.ok(!segunda.falhados.includes(id));
-    assert.deepEqual(await refs(ids), depois, "a repeticao nao troca referencias");
-
+    const primeira = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch });
+    assert.equal(primeira.ilegiveis, estranhos, "so os canais dos outros ensaios nao abrem");
+    assert.ok(primeira.passadas >= ids.length);
+    assert.deepEqual(await refs(ids), antes, "a referencia e a mesma");
     kek = ambienteDaKek(nova);
-    await todosAbrem(ids);
+    await todosAbrem(ids, "k2");
+    assert.equal((await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch })).passadas, 0, "idempotente");
+
+    const terceira = `k3:${randomBytes(32).toString("base64")}`;
+    kek = ambienteDaKek(terceira, nova);
+    await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch });
+    kek = ambienteDaKek(terceira);
+    await todosAbrem(ids, "k3");
+    assert.equal((await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch, soContar: true })).porPassar, estranhos);
   });
 
-  it("duas re-cifras ao mesmo tempo: cada canal fica numa referencia que abre, no mesmo token", async () => {
-    const ids = await semearLegados("recifra-par");
+  it("o token de uma ligacao por desfazer tambem passa, e o de um canal desligado ja revogado nao falta", async () => {
     kek = ambienteDaKek(nova, legada);
-    const outra = await ligar("batch");
-    try {
-      await Promise.all([
-        recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch, lote: 1 }),
-        recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: outra, lote: 1 }),
-      ]);
-    } finally {
-      await outra.end();
-    }
-    // Uma terceira passagem apanha o que a corrida tenha deixado: é o «retomável».
-    const fecho = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch });
-    for (const id of ids) assert.ok(!fecho.falhados.includes(id), `o canal ${id} ficou sem token`);
-    kek = ambienteDaKek(nova);
-    await todosAbrem(ids);
-  });
-
-  it("outro escritor muda a token_ref a meio: a re-cifra nao a pisa, e revoga so o que cunhou", async () => {
-    // Mede o `AND token_ref = $2` contra a tabela real: sem ele, o `UPDATE` do
-    // job escrevia por cima da troca do outro escritor.
-    const ids = await semearLegados("recifra-outro");
-    kek = ambienteDaKek(nova, legada);
-    const alvo = ids[0] as string;
-    const antes = (await refs([alvo])).get(alvo) as string;
-    const [tenant, token] = meus.get(alvo) as readonly [string, string];
-    const doOutro = await bao.cunhar(FAMILIA_DO_TOKEN, cifrarToken(legada, KID_LEGADO, tenant, token));
-    const comOutroEscritor: Cofre = {
-      ...cofreDaRecifra,
-      get: async (ref) => {
-        const valor = await cofreDaRecifra.get(ref);
-        if (ref === antes) {
-          await admin.query("UPDATE platform.tenant_channels SET token_ref = $2 WHERE id = $1", [alvo, doOutro]);
-        }
-        return valor;
-      },
-    };
-    const r = await recifrarTokensGuardados({ cofre: comOutroEscritor, sql: batch });
-    assert.ok(r.concorrentes >= 1, "a troca perdida conta-se em concorrentes");
-    assert.equal((await refs([alvo])).get(alvo), doOutro, "a troca do outro escritor ficou");
-    // As duas continuam no cofre: o job revogou so a que cunhou, e a antiga nao
-    // se revoga quando a troca nao aconteceu. `get` rejeita uma revogada.
-    await bao.get(doOutro);
-    await bao.get(antes);
+    const antes = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch, soContar: true });
+    const [canal, desligado] = await semearLegados("recifra-por-desfazer");
+    const [tenant, token] = meus.get(canal!)!;
+    const ref = await bao.cunhar(FAMILIA_DO_TOKEN, cifrarToken(legada, KID_LEGADO, tenant, token));
+    await admin.query(
+      `INSERT INTO platform.channel_onboarding (tenant_id, waba_id, phone_number_id, code_hash, fase, motivo, recursos_criados)
+       VALUES ($1, '109000000000619', '123000000000619', $2, 'falhado', 'ensaio', $3)`,
+      [tenant, randomBytes(32), JSON.stringify([{ recurso: "token", ref }, { recurso: "subscricao", ref: "109000000000619" }])],
+    );
+    await bao.revogar((await refs([desligado!])).get(desligado!)!);
+    await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE id = $1", [desligado]);
+    const r = await recifrarTokensGuardados({ cofre: cofreDaRecifra, sql: batch });
+    assert.equal(r.ilegiveis, antes.ilegiveis);
+    assert.equal(r.vistas, antes.vistas + 3);
+    assert.equal(kidDoCriptograma(await bao.get(ref)), "k2");
   });
 });
