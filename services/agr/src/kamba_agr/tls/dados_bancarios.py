@@ -46,7 +46,7 @@ TEXTOS: Final = {
     ),
     "dono_recente": (
         "O número do dono mudou há menos de 24 horas. Por segurança, a conta só se pode mudar depois "
-        "disso: escreva o código amanhã, ou peça outro no painel."
+        "disso: amanhã, peça outro código no painel."
     ),
     "sem_conta": "A sua loja ainda não recebe por transferência. Fale com a KAMBÁ para a activar.",
     "invalido": "Este código não serve ou já passou do prazo. Peça outro no painel, em «Conta bancária».",

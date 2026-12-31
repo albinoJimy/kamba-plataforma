@@ -432,7 +432,7 @@ class TestLojaNova(unittest.TestCase):
         cliente.exigir_substitutas()
 
     def _o_dono_passa_a_outro_numero(self) -> None:
-        """O numero do dono e o da loja, porque o registo nao aceita outro, e o WhatsApp da loja nao escreve a si proprio."""
+        """O numero do dono e o da loja, porque o registo nao aceita outro, e a conta confirma-se de fora dele."""
         self.assertIn('data-numero="da_loja"', self.fazer("GET", "/painel/conta-bancaria").decode())
         novo, antigo = f"+244{self.outro}", f"+244{self.telefone}"
         self._codigo_da_troca(novo, "novo", "pendente")
@@ -456,14 +456,25 @@ class TestLojaNova(unittest.TestCase):
         self.assertEqual(feito["estado"], estado)
 
     def _o_dono_escreve_a_conta_bancaria(self) -> None:
-        dito = self.fazer("POST", "/painel/conta-bancaria", {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": IBAN})
-        self.dono.dizer(f"CONTA {dito['codigo']}", rotulo="o codigo da conta")
+        dados = {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": IBAN}
+        pagina = self.fazer("GET", "/painel/conta-bancaria").decode()
+        self.assertIn('data-espera="numero_novo"', pagina)
+        self.assertNotIn('name="iban"', pagina)
+        # Quem saltasse a pagina e pedisse o codigo na mesma ouvia a recusa.
+        cedo = self.fazer("POST", "/painel/conta-bancaria", dados)["codigo"]
+        self.dono.dizer(f"CONTA {cedo}", rotulo="o codigo da conta, no primeiro dia")
+        self.assertIn("há menos de 24 horas", self.dono.textos()[-1])
         self.assertEqual(self._contas(), [(None,)], "quem mudou de numero hoje nao muda a conta")
-        # O dia de espera nao se espera: e a unica coisa que o ensaio muda na base.
-        self.admin.cursor().execute(
+        # O dia nao se espera: recuam-se as duas horas da troca. O dono pede outro codigo, porque o primeiro so serve uma hora.
+        relogio = self.admin.cursor()
+        relogio.execute(
             "UPDATE platform.contacts SET papel_mudou_at = papel_mudou_at - interval '25 hours' WHERE tenant_id = %s AND papel = 'dono'",
             (self.loja,))
-        self.dono.dizer(f"CONTA {dito['codigo']}", rotulo="o codigo da conta, um dia depois")
+        relogio.execute(
+            "UPDATE platform.owner_phone_changes SET decidido_at = decidido_at - interval '25 hours' WHERE tenant_id = %s", (self.loja,))
+        self.assertIn('name="iban"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        codigo = self.fazer("POST", "/painel/conta-bancaria", dados)["codigo"]
+        self.dono.dizer(f"CONTA {codigo}", rotulo="o codigo da conta, um dia depois")
         self.ate("a conta confirmada pelo dono", lambda: self._contas() == [(IBAN,)], 30)
 
     def _contas(self) -> list[tuple]:
@@ -497,6 +508,7 @@ class TestLojaNova(unittest.TestCase):
         [instrucoes] = [t for t in cliente.textos() if "Valor a transferir" in t]
         self.assertIn(IBAN, instrucoes.replace(" ", ""))
         self.assertIn(TITULAR, instrucoes)
+        self.assertIn("Pode pagar até:", instrucoes)
         self.assertIn("9 000 Kz", instrucoes.replace("\u00a0", " "))
         self.assertEqual(self.ler(
             "SELECT c.metodo, c.estado, c.amount_minor, o.contact_id::text FROM platform.payment_charges c "
