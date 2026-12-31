@@ -362,6 +362,8 @@ class ContextoDeMinimizacao:
     mapa: Mapa = dataclasses.field(default_factory=Mapa)
     #: Os nomes que sao *facts* do catalogo (criterio 5), na forma dobrada.
     do_catalogo: frozenset[str] = frozenset()
+    #: Os artigos de que a mensagem fala, tambem em `do_catalogo` (KAM-604).
+    artigos: frozenset[str] = frozenset()
     #: O padrao do NIF, ligado por omissao desde o KAM-394. `None` desliga-o.
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF
 
@@ -372,20 +374,24 @@ def contexto_de(
     catalogo: PortaDeCatalogo | None = None,
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
     mostrados: tuple[str, ...] = (),
+    artigos: tuple[str, ...] = (),
 ) -> ContextoDeMinimizacao:
     """O contexto a partir de um `ConversaState`. A via que o grafo usa.
 
     Le o mapa do *checkpoint* e os nomes do catalogo **uma vez por turno** — o
     `minimise` nao vai a base de dados (ver a nota do `catalogo.py`). `mostrados`
     sao os artigos que o cliente tem no ecra, e valem como os do catalogo (KAM-604).
+    `artigos` sao os da loja de que a mensagem fala (`nomes_dos_artigos`).
     """
     porta = catalogo or CatalogoVazio()
     tenant_id = str(estado.get("tenant_id") or "")
+    ditos = nomes_dobrados(artigos)
     return ContextoDeMinimizacao(
         tenant_id=tenant_id,
         thread_id=str(estado.get("thread_id") or ""),
         mapa=do_estado(estado),
-        do_catalogo=porta.nomes(tenant_id) | nomes_dobrados(mostrados),
+        do_catalogo=porta.nomes(tenant_id) | nomes_dobrados(mostrados) | ditos,
+        artigos=ditos,
         padrao_de_nif=padrao_de_nif,
     )
 
@@ -485,6 +491,7 @@ def minimise(
         achados = detector_mod.detectar(
             texto,
             do_catalogo=ctx.do_catalogo,
+            artigos=ctx.artigos,
             padrao_de_nif=ctx.padrao_de_nif,
         )
         minimo, valores, contagem = _aplicar(texto, achados, ctx.mapa)

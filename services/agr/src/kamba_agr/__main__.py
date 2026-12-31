@@ -124,6 +124,7 @@ from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
+from .nomes_dos_artigos import NomesDosArtigos
 from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
 from .loja_parada import paragem_ligada
 from .saida import SaidaPorEvento, canal_do_turno
@@ -650,29 +651,27 @@ def portas_por_ligar(verticais: Any, por_vertical: Mapping[str, Mapping[str, Any
     return (*linhas, "stt")
 
 
-def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool) -> dict[str, Any]:
+def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool, artigos: Any = None) -> dict[str, Any]:
     """As portas `classificador` e `classificador_de_guarda` do Vendedor (KAM-359).
 
     Vazio com a flag desligada: as duas ficam por ligar e decidem as regras.
 
-    shortcut: sem a `PortaDeCatalogo` do KAM-112, um nome de produto que se pareca
-    com dado pessoal chega mascarado ao modelo; revê-se quando o processo tiver a
-    porta do catalogo do *tenant* ligada (achado A8 da revisao).
+    `artigos` diz de que artigos da loja o cliente fala, para nao se esconderem (KAM-604).
     """
     if not ligados:
         return {}
     return {
         "classificador": ClassificadorDeIntencao(
-            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+            cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
         ),
         "classificador_de_guarda": ClassificadorDeGuarda(
-            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+            cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
         ),
     }
 
 
 def portas_do_tradutor(
-    cliente_de_llm: Any, log: Any, *, ligado: bool, classificadores: bool
+    cliente_de_llm: Any, log: Any, *, ligado: bool, classificadores: bool, artigos: Any = None
 ) -> dict[str, Any]:
     """As portas do tradutor de escolhas (KAM-458). Vazio com a flag desligada.
 
@@ -695,7 +694,7 @@ def portas_do_tradutor(
         **(
             {
                 "classificador_de_escolha": ClassificadorDeEscolha(
-                    cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+                    cliente_de_llm, artigos=artigos, versao_do_grafo=VERSAO_DO_VENDEDOR
                 )
             }
             if classificadores
@@ -1243,8 +1242,11 @@ def main() -> int:
         and os.environ.get(VARIAVEL_DA_IDENTIFICACAO, "") == "ligada"
         else None
     )
+    artigos = NomesDosArtigos(
+        ligar_para_leitura, aviso=lambda: log.warn(outcome="artigos", error_code="artigos_por_ler")
+    )
     portas_do_vendedor = classificadores_do_vendedor(
-        cliente_de_llm, classificadores_ligados(valor_da_flag)
+        cliente_de_llm, classificadores_ligados(valor_da_flag), artigos
     )
     log.info(
         outcome="llm_gateway_pronto",
@@ -1499,6 +1501,7 @@ def main() -> int:
             ligado=os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
             and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
             classificadores=classificadores_ligados(valor_da_flag),
+            artigos=artigos,
         ),
         **portas_da_entrada(
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"

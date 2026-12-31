@@ -931,6 +931,8 @@ AG_VEN_ENC = "services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py"
 #: Os guardrails (KAM-033). Na `agr_unit`, pela razao do grafo: as regras sao
 #: funcoes puras e os nos correm com *fakes*.
 AG_GUA_REGRAS = "services/agr/src/kamba_agr/guardas/regras.py"
+AG_ARTIGOS = "services/agr/src/kamba_agr/nomes_dos_artigos.py"
+AG_DETECTOR_604 = "services/agr/src/kamba_agr/privacidade/detector.py"
 AG_GUA_SAIDA = "services/agr/src/kamba_agr/guardas/saida.py"
 AG_GUA_CONTADORES = "services/agr/src/kamba_agr/guardas/contadores.py"
 #: O *handoff* idempotente e a retoma (KAM-034). Os tres primeiros sao Python
@@ -6517,6 +6519,16 @@ MUTACOES = [
     ('guardas: o sensivel fora das listas fica na janela', AG_VEN_ENTRADA,
      '            delta["messages"] = sem_o_turno(\n',
      '            sem_o_turno(\n',
+     AGR_UNIT),
+    # KAM-604: a Rosa que recebe a encomenda segue para o fornecedor, porque a loja vende um «Vestido Rosa».
+    ('artigos: um nome de pessoa vale como palavra da loja', AG_ARTIGOS,
+     ' - _DE_PESSOA,',
+     ',',
+     AGR_UNIT),
+    # KAM-604: «Tio Kiala» segue por inteiro numa loja com «Arroz Tio Lucas».
+    ('artigos: o que sobra do nome deixa de se esconder', AG_DETECTOR_604,
+     '            sobras.append((de, ate))',
+     '            pass',
      AGR_UNIT),
     # KAM-607: «quanto custa a entrega? ele nao me deixa sair» volta a nunca chegar a quem a possa ler.
     ('guardas: uma compra com um perigo ao lado nao se pergunta', AG_VEN_ENTRADA,

@@ -3038,6 +3038,10 @@ palavras, a morada pedida nem o que o dono escreve. Quando decide ele ou o class
 `guard_in` troca as mensagens do turno pela marca, porque a via única de baixo só conhece as listas. A marca de um turno passado já não conta no
 turno seguinte: lida outra vez, abria uma passagem por cada mensagem.
 
+**Quem classifica sabe de que artigos da loja a mensagem fala** (KAM-604), pelo `NomesDosArtigos`: sem isso, «e a
+Epson quanto custa?» chegava-lhe com a marca escondida. Uma palavra que também é nome de pessoa só vale com o nome
+do artigo escrito por inteiro. Com a base em baixo a mensagem segue, e o registo diz `artigos_por_ler`.
+
 **Quem pode estar em perigo tem três cortes próprios** (KAM-607), porque aqui enganar-se para o lado da
 compra é o pior dos dois erros. Uma suspeita larga só **pergunta** ao classificador, mesmo quando as
 regras já disseram `ok` por a frase falar da loja: era assim que «quanto custa a entrega? ele não me
@@ -3312,3 +3316,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.110 | 2026-12-30 | KAM-607 | §7-J: três cortes para quem pode estar em perigo, e a saída `danger` do classificador |
 | 1.111 | 2026-12-30 | KAM-606 | §7-F: o dono tira no painel a fotografia de um produto |
 | 1.112 | 2026-12-30 | KAM-607 | §7-J: uma mensagem com quatro palavras ou mais pergunta-se sempre ao classificador, à procura de perigo |
+| 1.113 | 2026-12-31 | KAM-604 | §7-J: quem classifica sabe de que artigos da loja a mensagem fala, e não os esconde |
