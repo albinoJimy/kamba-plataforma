@@ -6538,6 +6538,21 @@ MUTACOES = [
      'certo = any(aprendido.parece_perigo(t) for t in sozinhas)',
      'certo = False',
      AGR_UNIT),
+    # KAM-607: o modelo volta a poder dizer que quem esta em perigo so quer comprar.
+    ('guardas: o ok do modelo volta a desmentir a certeza', AG_VEN_ENTRADA,
+     '_NAO_DESMENTE: Final = (None, "ok", "out_of_domain", "abuse")',
+     '_NAO_DESMENTE: Final = (None, "out_of_domain", "abuse")',
+     AGR_UNIT),
+    # KAM-607: volta a haver so a pergunta de seis respostas, onde a compra ganhava ao perigo.
+    ('guardas: deixa de se perguntar so pelo perigo', AG_VEN_ENTRADA,
+     'return ("danger", None) if do_perigo[0] == "danger" else geral',
+     'return geral',
+     AGR_UNIT),
+    # KAM-607: um turno com o modelo em baixo conta duas falhas, e o disjuntor abre com metade.
+    ('guardas: a pergunta do perigo conta para o disjuntor', AG_VEN_ENTRADA,
+     'texto, ha_perigo, conta=False)',
+     'texto, ha_perigo)',
+     AGR_UNIT),
     # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
     ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,
      'MOTIVO_PERIGO if perigo else MOTIVO_SENSIVEL',

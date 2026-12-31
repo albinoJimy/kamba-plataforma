@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.356"
+versao_dicionario: "1.357"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40059,6 +40059,28 @@ entradas:
     nomes_nota:
       - "ok"
       - "danger"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "A pergunta só sobre o perigo"
+    canonico: "ha_perigo"
+    literais:
+      - "ha_perigo"
+    nomes:
+      - "ha_perigo"
+    nomes_nota:
+      - "danger"
+      - "ok"
+    variantes_literais: []
+  - seccao: "3.224"
+    conceito: "Primeira mensagem de uma passagem por perigo"
+    canonico: "aviso_do_111"
+    literais:
+      - "aviso_do_111"
+    nomes:
+      - "aviso_do_111"
+    nomes_nota:
+      - "hnd"
+      - "handoff_id"
     variantes_literais: []
 
 tabelas:
