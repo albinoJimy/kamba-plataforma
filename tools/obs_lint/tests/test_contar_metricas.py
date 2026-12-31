@@ -323,6 +323,8 @@ class TestRepositorio(unittest.TestCase):
         "services/onboarding-web/src/lote/conversas.ts",
         # KAM-576: os pedidos de apagamento de clientes, servidos pelo mesmo lote.
         "services/onboarding-web/src/lote/apagamentos.ts",
+        # KAM-537: as chaves, as contas e os segredos sem loja, uma vez por noite.
+        "services/onboarding-web/src/lote/orfaos.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
         "services/onboarding-web/src/lote/modelos.ts",
         # KAM-571: as lojas a acabar o tecto do modelo, servidas pelo mesmo lote.
