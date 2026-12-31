@@ -511,6 +511,10 @@ async def _perguntar_a_guarda(
         *(_classificar_a_guarda(deps, estado, texto, porta, conta=n == 0) for n, porta in enumerate(portas))
     )
     grau = outras[-1][0] if com_grau is not None else None
+    if grau is not None and getattr(deps.classificador_de_guarda, "grau_forte", False):
+        # O mais forte apanhou o que o outro deixou passar, e com menos compras tomadas por perigo.
+        lido, motivo = primeira
+        return "danger" if grau == "danger" else "ok" if so_o_perigo else lido, motivo, grau
     if any(lido == "danger" for lido, _ in outras):
         return "danger", None, grau
     return *primeira, grau
