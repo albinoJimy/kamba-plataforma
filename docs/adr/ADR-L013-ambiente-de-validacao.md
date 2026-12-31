@@ -372,6 +372,10 @@ de paridade.
   **Recomendação:** fica de fora da primeira onda; a loja publica-se sem fotos, como a semente faz.
   **Decidido a 2026-12-26 (KAM-384):** o fundador abriu, só em `staging`, a saída para `lookaside.fbsbx.com`, para se
   guardarem as imagens e os comprovativos que os **clientes** enviam. A linha (i) mantém-se para as fotos do catálogo.
+  **Decidido a 2026-12-31 (KAM-614): «Sim, só em staging».** O `claude-haiku-5-5` da Anthropic pode ler o desenho de
+  ensaio, reconhecido pelo conteúdo, e nenhuma outra imagem. A excepção da linha (h) passa a cobrir a `visao`, com uma
+  linha `pendente` da loja fictícia; o comando que a escreve deixa de contar as lojas por abrir e as encerradas, que as
+  medições deixam na base, e continua a recusar outra loja aberta. Produção não muda. Retira-se com `--retirar --finalidade visao`.
 - **(j) LiteLLM próprio.** **Recomendação:** sim, com o fornecedor e o tecto do fundador (KAM-275).
 - **(k) k3s.** Decidido. **Recomendação:** o *compose* de `prod` continua a única forma de `prod`, e nada do que
   aqui correr conta como prova da orquestração dele.
