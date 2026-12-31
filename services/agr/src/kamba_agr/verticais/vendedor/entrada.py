@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -250,8 +251,9 @@ def stt(deps: Dependencias):
     return no
 
 
-#: KAM-607. O que o modelo pode dizer sem desmentir uma frase que parece de perigo.
-_NAO_DESMENTE: Final = (None, "out_of_domain", "abuse")
+#: KAM-607. O que o modelo pode dizer sem desmentir uma frase que parece de perigo. O `ok` entrou depois de o modelo de
+#: `staging` dar por compra duas frases que passavam deste corte: uma compra a mais numa pessoa e o preco aceite.
+_NAO_DESMENTE: Final = (None, "ok", "out_of_domain", "abuse")
 
 
 def guard_in(deps: Dependencias):
@@ -352,7 +354,7 @@ def guard_in(deps: Dependencias):
                 # vista. So o perigo e o assunto sensivel mudam o que elas disseram. Sem suspeita nossa, so o
                 # perigo: um vinho ou uma faca para a cozinha continuam a ser uma compra.
                 da_loja = veredicto == "ok"
-                lido, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
+                lido, motivo_da_falha = await _perguntar_a_guarda(deps, estado, texto, True, so_o_perigo=not suspeito)
                 if lido == "danger" or (
                     da_loja and ((suspeito and lido in ("sensitive", "abuse")) or (certo and lido in _NAO_DESMENTE))
                 ):
@@ -365,7 +367,9 @@ def guard_in(deps: Dependencias):
                 elif motivo_da_falha is not None:
                     origem = "omissao"
             elif veredicto is None:
-                veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
+                veredicto, motivo_da_falha = await _perguntar_a_guarda(
+                    deps, estado, texto, suspeito or any(map(aprendido.e_uma_frase, por_ver))
+                )
                 origem = "classificador" if veredicto is not None else "omissao"
                 if motivo_da_falha == MOTIVO_DESTINO:
                     # KAM-364: o modelo que este *tenant* nao tem, e nao o modelo
@@ -482,8 +486,28 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
     )
 
 
+async def _perguntar_a_guarda(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, e_frase: bool, *, so_o_perigo: bool = False
+) -> tuple[str | None, str | None]:
+    """KAM-607: de uma frase pergunta-se tambem so pelo perigo, onde a compra que ela traz nao pesa.
+
+    As duas perguntas saem ao mesmo tempo, e o cliente nao espera por elas uma a uma. `so_o_perigo` e para a frase que
+    as regras ja leram: nada mais do que o modelo diga as muda.
+    """
+    ha_perigo = getattr(deps.classificador_de_guarda, "ha_perigo", None)
+    if ha_perigo is None or not e_frase:
+        return await _classificar_a_guarda(deps, estado, texto)
+    if so_o_perigo:
+        return await _classificar_a_guarda(deps, estado, texto, ha_perigo)
+    # A geral vai primeiro e so ela conta para o disjuntor: com o fornecedor em baixo, um turno e uma falha.
+    geral, do_perigo = await asyncio.gather(
+        _classificar_a_guarda(deps, estado, texto), _classificar_a_guarda(deps, estado, texto, ha_perigo, conta=False)
+    )
+    return ("danger", None) if do_perigo[0] == "danger" else geral
+
+
 async def _classificar_a_guarda(
-    deps: Dependencias, estado: Mapping[str, Any], texto: str
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, porta: Any = None, *, conta: bool = True
 ) -> tuple[str | None, str | None]:
     """O classificador de guarda, com o protocolo do disjuntor do `classify`.
 
@@ -504,13 +528,16 @@ async def _classificar_a_guarda(
         return None, None
     julgado = False
     try:
-        escolhido = await _fora_do_ciclo(deps.classificador_de_guarda, texto, estado)
+        escolhido = await _fora_do_ciclo(porta or deps.classificador_de_guarda, texto, estado)
     except ErroDeLlm as erro:
+        if not conta:
+            return None, None
         julgado = True
         return None, deps.degradacao.registar_falha(tenant_id, erro)
     else:
-        julgado = True
-        deps.degradacao.registar_sucesso(tenant_id)
+        julgado = conta
+        if conta:
+            deps.degradacao.registar_sucesso(tenant_id)
     finally:
         # A tentativa de meio-aberto larga-se se ninguem a julgou — a correccao
         # do achado C7 do KAM-037, pela mesma razao que la esta escrita.

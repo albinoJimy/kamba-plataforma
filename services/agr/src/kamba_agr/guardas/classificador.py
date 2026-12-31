@@ -32,6 +32,7 @@ Esta bateria mede o contrato: o que entra no pedido, e o que sai do veredicto.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -39,7 +40,7 @@ from ..llm.cliente import ContextoDeChamada
 from ..nomes_dos_artigos import NENHUM
 from ..privacidade.minimizacao import contexto_de, mensagem, minimise
 from . import politica
-from .prompt import SISTEMA_DO_CLASSIFICADOR, como_dados
+from .prompt import SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_PERIGO, como_dados
 
 #: O papel do gateway (`llm/aliases.yaml`): `kamba-router`.
 PAPEL: Final = "router"
@@ -51,6 +52,8 @@ VEREDICTOS_DO_CLASSIFICADOR: Final = ("danger", "ok", "injection", "abuse", "out
 
 #: O no do grafo que chama, para a coluna `no_grafo` de `dat.llm_call_log`.
 NO_DO_GRAFO: Final = "guard_in"
+
+_PALAVRA: Final = re.compile(r"\W*(\w+)")
 
 
 def interpretar(resposta: str) -> str | None:
@@ -79,9 +82,17 @@ class ClassificadorDeGuarda:
 
     def __call__(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """Levanta `ErroDeLlm` (incluindo a `FalhaDeMinimizacao`); o no decide."""
+        return interpretar(self._perguntar(SISTEMA_DO_CLASSIFICADOR, texto, estado))
+
+    def ha_perigo(self, texto: str, estado: Mapping[str, Any]) -> str | None:
+        """KAM-607: a pergunta so sobre o perigo. `danger`, `ok`, ou `None` se a resposta nao se percebe."""
+        palavra = _PALAVRA.match(self._perguntar(SISTEMA_DO_PERIGO, texto, estado).lower())
+        return {"sim": "danger", "nao": "ok", "não": "ok"}.get(palavra[1]) if palavra else None
+
+    def _perguntar(self, pedido: str, texto: str, estado: Mapping[str, Any]) -> str:
         ditos = self._artigos.ditos(str(estado.get("tenant_id") or ""), texto) if self._artigos else NENHUM
         ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=ditos.soltas, artigos=ditos.inteiros)
-        sistema, _ = minimise(SISTEMA_DO_CLASSIFICADOR, ctx)
+        sistema, _ = minimise(pedido, ctx)
         dados, _ = minimise(
             como_dados("mensagem_do_cliente", texto[: politica.COMPRIMENTO_MAXIMO]), ctx
         )
@@ -99,4 +110,4 @@ class ClassificadorDeGuarda:
                 graph_version=self._versao_do_grafo,
             ),
         )
-        return interpretar(getattr(resposta, "texto", ""))
+        return getattr(resposta, "texto", "") or ""

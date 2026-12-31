@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.357 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.358 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7742,8 +7742,10 @@ fotografia pelo §3.221, desde a emenda 1.354.
 | Resposta do classificador da intenção | `perigo` | — | *proposta*. Não é uma décima intenção: o `classify` lê-o como `humano`, com o motivo `perigo` |
 | Motivo da pausa, quando essa passagem falha | `handoff_degradado_perigo` | — | *proposta*. Só nestes casos, em vez de `handoff_degradado`. Um HND que não o conheça recusa-o, e o aviso sai do AGR |
 | Marca da mensagem na janela | `MARCA_PERIGO` | — | *proposta*. Só nestes casos, em vez de `MARCA_SENSIVEL`. Contém a `MARCA_SENSIVEL`, para que quem procura essa a encontre |
-| Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; vale quando ele não responde; decide sem perguntar. Política de guarda **1.9.0** (emenda 1.356) |
+| Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; passa a uma pessoa, responda ele o que responder; decide sem perguntar. Política de guarda **1.10.0** (emenda 1.358) |
 | A mensagem que se pergunta sempre ao classificador da guarda | `e_uma_frase` | — | *proposta*. Quatro palavras ou mais, mesmo com as regras a dizerem `ok`. Aí só o `danger` muda o veredicto |
+| A pergunta só sobre o perigo | `ha_perigo` | — | *proposta*. Sim ou não, com o seu pedido, ao lado da pergunta geral. Lê-se como `danger` ou `ok` |
+| Primeira mensagem de uma passagem por perigo | `aviso_do_111` | — | *proposta*. Sai antes de se falar com o Chatwoot, com a chave `hnd:<handoff_id>:111` |
 
 ### 3.227 Quanto demora cada passo de uma resposta (KAM-612)
 
@@ -8135,3 +8137,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.355 | Dezembro 2026 | **Emenda (*proposta*), KAM-609: trocar de fornecedor de SMS por configuração.** §3.120: a `KAMBA_SMS_PROVIDER` nomeia uma entrada do `fornecedores.json`, a chave guarda-se com o nome do fornecedor, e o alerta `sms_fornecedor_invalido`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.356 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: a compra pergunta-se sempre à guarda.** §3.224: a `e_uma_frase` e a política de guarda 1.9.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.357 | Dezembro 2026 | **Emenda (*proposta*), KAM-612: quanto demora cada passo de uma resposta.** §3.227 nova: a flag `KAMBA_PASSOS_DO_TURNO`, desligada por omissão, e as linhas `turno_medido` e `passo_do_turno` do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.358 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o perigo pergunta-se à parte, e o 111 sai primeiro.** §3.224: a `ha_perigo`, o `aviso_do_111` e a política de guarda 1.10.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

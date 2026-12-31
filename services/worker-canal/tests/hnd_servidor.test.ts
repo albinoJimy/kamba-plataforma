@@ -22,6 +22,7 @@ import {
   ESPERA_POR_LIGACAO_MS,
   MSG_DEGRADADO,
   MSG_HUMANO_A_CAMINHO,
+  LIGUE_PARA_O_111,
   MSG_PERIGO_SEM_COLEGA,
   avisoDaDegradacao,
   type Portas,
@@ -461,6 +462,52 @@ test("o «humano a caminho» que levanta fica na fila com a passagem e o texto d
   assert.equal(carga.handoff_id, PEDIDO.handoffId);
   assert.equal(carga.texto, "Vou passar.");
 });
+
+// KAM-607: em staging, com o Chatwoot lento, o 111 só chegou 99 s depois de a conversa parar.
+for (const caso of ["Chatwoot parado", "passagem aceite", "o 111 falhou"] as const) {
+  test(`quem está em perigo lê o 111 antes da passagem: ${caso} (KAM-607)`, { timeout: 5_000 }, async () => {
+    const PERIGO = `${LIGUE_PARA_O_111} Vou também passar a conversa a um colega da loja, que lhe responde aqui.`;
+    const parado = caso === "Chatwoot parado";
+    globalThis.fetch = (async () =>
+      parado
+        ? new Promise<Response>(() => undefined)
+        : new Response(JSON.stringify({ id: 5, source_id: "s-5", contact_inboxes: [{ source_id: "s-5" }], payload: { contact: { id: 5, contact_inboxes: [{ source_id: "s-5" }] } } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })) as typeof fetch;
+    const connect = async () => {
+      const { cliente } = ligacao(); // uma por pedido, como o *pool*: a passagem e o 111 correm ao mesmo tempo
+      const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+      (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
+        t.includes("tc.phone_number_id")
+          ? Promise.resolve({ rows: [{ channel_id: "c-1", phone_number_id: "p-1", contact_id: PEDIDO.contactId }] })
+          : original(t);
+      return cliente;
+    };
+    const saidas: [string, string][] = [];
+    let acabou!: () => void;
+    const fim = new Promise<void>((r) => (acabou = r));
+    const p: Portas = {
+      ...portas().p,
+      enviar: async (pedido) => {
+        saidas.push([pedido.idempotencyKey, (pedido.corpo as { texto: string }).texto]);
+        if (parado || pedido.idempotencyKey.endsWith(":msg")) acabou();
+        if (caso === "o 111 falhou" && pedido.idempotencyKey.endsWith(":111")) throw new Error("rede");
+        return { ok: true, id: "o", wamid: "w", repetido: false } as never;
+      },
+    };
+    const aberta = montagem({ connect }, p).passagem.abrir({ ...PEDIDO, motivo: "perigo", mensagem: PERIGO } as typeof PEDIDO);
+    if (!parado) assert.equal((await aberta).aberto.estado, "waiting");
+    await fim;
+    const o111: [string, string] = [`hnd:${PEDIDO.handoffId}:111`, LIGUE_PARA_O_111];
+    const passagem = `hnd:${PEDIDO.handoffId}:msg`;
+    assert.deepEqual(saidas, parado ? [o111] : [o111, [passagem, caso === "o 111 falhou" ? PERIGO : "Vou passar a conversa a um colega da loja, que lhe responde aqui."]]);
+    // O texto de onde se tira o 111 é o do AGR: se ele mudar, o cliente lia-o duas vezes.
+    const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/textos.py", import.meta.url), "utf8");
+    const m = /^MSG_PERIGO: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);
+    assert.equal([...(m?.[1] ?? "").matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), PERIGO);
+  });
+}
 
 for (const [porque, erro, vezes] of [
   ["o prazo da tranca, à primeira", Object.assign(new Error("lock timeout"), { code: "55P03" }), 1],

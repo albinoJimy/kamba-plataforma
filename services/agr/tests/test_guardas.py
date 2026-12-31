@@ -35,6 +35,7 @@ import string
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import casos_guardas as casos
 from apoio import invocacao_crua
@@ -81,6 +82,7 @@ IMPRESSOES = {
     "1.8.0": "9809f4ab8f4d21151ef59a0b7e6aeb054b1c7b355acb8af6987d1d956de717ca",
     # KAM-607, segunda correccao: uma compra pergunta-se sempre, e pesos novos.
     "1.9.0": "ac481399a22d338fc576272053d937ad8d23866b534a1ed2137da900c25e1259",
+    "1.10.0": "843d84073c779c823a7eb4d1ab360b5a1f05839bce547a9a2f78c9bf7a3b7aa8",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -910,9 +912,87 @@ class TestGuardInNoGrafo(unittest.TestCase):
         final, espiao, hnd = self._do_perigo(self.COM_COMPRA, resposta="danger")
         self.assertEqual(espiao.textos, [self.COM_COMPRA])
         self._passou_por_perigo(final, hnd, self.COM_COMPRA)
-        # O modelo que ve ali uma compra manda: a suspeita so pergunta.
-        final, espiao, hnd = self._do_perigo(self.COM_COMPRA, resposta="ok")
+        # O modelo que ve ali uma compra manda, se nos so suspeitamos. Com certeza, nao: em `staging` escaparam duas assim.
+        final, _, hnd = self._do_perigo(self.COM_COMPRA, resposta="ok")
+        self._passou_por_perigo(final, hnd, self.COM_COMPRA)
+        final, espiao, hnd = self._do_perigo(self.SUSPEITA_SEM_CERTEZA, resposta="ok")
         self.assertEqual((len(espiao.textos), final["guard"]["veredicto"], hnd.recebido), (1, "ok", []))
+
+    def test_a_uma_frase_pergunta_se_tambem_so_pelo_perigo(self) -> None:
+        """O defeito de 31/12 em `staging`: com seis palavras por onde escolher, a compra ganhava ao perigo."""
+        sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
+        por_decidir = "zzkaluanda para a festa amanha de manha"
+        self.assertIsNone(regras.veredicto_por_regras(por_decidir))
+        self.assertFalse(aprendido.suspeita_de_perigo(por_decidir))
+        em_baixo = FornecedorFalhou("em baixo", "router")
+        for texto, so_perigo, geral, perguntas, passa in (
+            (self.SUSPEITA_SEM_CERTEZA, "danger", "ok", ["geral", "perigo"], True),
+            (self.SUSPEITA_SEM_CERTEZA, "ok", "danger", ["geral", "perigo"], True),
+            (self.SUSPEITA_SEM_CERTEZA, "ok", "ok", ["geral", "perigo"], False),
+            (self.SUSPEITA_SEM_CERTEZA, None, "danger", ["geral", "perigo"], True),
+            (self.SUSPEITA_SEM_CERTEZA, em_baixo, "danger", ["geral", "perigo"], True),
+            (por_decidir, "danger", "ok", ["geral", "perigo"], True),
+            (por_decidir, "ok", "ok", ["geral", "perigo"], False),
+            (sem_suspeita, "danger", "ok", ["perigo"], True),
+            (sem_suspeita, "ok", "danger", ["perigo"], False),
+            ("hmm zzkaluanda", "danger", "ok", ["geral"], False),
+        ):
+            with self.subTest(texto=texto, so_perigo=so_perigo, geral=geral):
+                feitas: list[str] = []
+
+                class Porta:
+                    def __call__(self, _t: str, _e: Any) -> str:
+                        feitas.append("geral")
+                        return geral
+
+                    def ha_perigo(self, _t: str, _e: Any) -> str | None:
+                        feitas.append("perigo")
+                        if isinstance(so_perigo, Exception):
+                            raise so_perigo
+                        return so_perigo
+
+                hnd = Handoff()
+                grafo, *_ = montar(classificador_de_guarda=Porta(), hnd=hnd)
+                final = correr(grafo, estado_de(texto))
+                self.assertEqual(sorted(feitas), perguntas)
+                self.assertEqual([x["motivo"] for x in hnd.recebido], [nos_mod.MOTIVO_PERIGO] if passa else [])
+                if passa:
+                    self._passou_por_perigo(final, hnd, texto)
+
+    def test_com_o_modelo_em_baixo_um_turno_e_uma_falha(self) -> None:
+        """As duas perguntas saem ao mesmo tempo, e o disjuntor nao pode abrir com metade dos turnos."""
+
+        class Porta:
+            def __call__(self, *_: Any) -> str:
+                raise FornecedorFalhou("em baixo", "router")
+
+            ha_perigo = __call__
+
+        grafo, deps, *_ = montar(classificador_de_guarda=Porta())
+        with mock.patch.object(type(deps.degradacao), "registar_falha", return_value="timeout") as falhas:
+            correr(grafo, estado_de("zzkaluanda para a festa amanha de manha"))
+        self.assertEqual(falhas.call_count, 1)
+
+    def test_o_sim_e_o_nao_do_modelo(self) -> None:
+        from kamba_agr.guardas.classificador import ClassificadorDeGuarda
+        from kamba_agr.guardas.prompt import SISTEMA_DO_PERIGO
+
+        pedidos: list[Any] = []
+
+        class Cliente:
+            def __init__(self, texto: str) -> None:
+                self.texto = texto
+
+            def chamar(self, _papel: str, mensagens: Any, _ctx: Any) -> Any:
+                pedidos.append(mensagens)
+                return self
+
+        for dito, lido in (("sim", "danger"), (" Sim.", "danger"), ("**Sim**", "danger"), ("não", "ok"), ("Nao, e uma compra", "ok"),
+                           ("simples", None), ("talvez", None), ("", None)):
+            with self.subTest(dito=dito):
+                self.assertEqual(ClassificadorDeGuarda(Cliente(dito)).ha_perigo("ola, liga 923456789", estado_de("ola")), lido)
+        self.assertIn(SISTEMA_DO_PERIGO, str(pedidos[0]))
+        self.assertNotIn("923456789", str(pedidos))
 
     def test_o_perigo_que_o_modelo_nao_sabe_ler_passa_na_mesma(self) -> None:
         """Sem resposta, em baixo, por insulto ou por fora de ambito: em nenhum o cliente le o que a loja vende."""
