@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import aplicar, conversa, jornada, loja_no_primeiro_passo, valores
 
-#: No `onboarding-lote`. Um pedido de cada vez: `metricas`, `comparar` (com ou sem uma loja inventada) ou `fechar`.
+#: No `onboarding-lote`. Um pedido de cada vez: `metricas`, `comparar` (com uma loja inventada), `onde` (o que uma loja tem la fora) ou `fechar`.
 NODE = r"""
 let texto = '';
 for await (const pedaco of process.stdin) texto += pedaco;
@@ -56,6 +56,12 @@ try {
     const atendimento = await cofreDeEscritaDoAtendimento({ base, env: process.env });
     const portas = await portasDoProvisionamento({ base, env: process.env, atendimento, log: { info() {}, warn() {} } });
     if (typeof portas === 'string') throw new Error(portas);
+    if (pedido.fazer === 'onde') {
+      const { rows } = await lote.query("SELECT account_id::int AS conta FROM platform.handoff_accounts WHERE provedor = 'chatwoot'");
+      const visto = {};
+      for (const [r, ler] of Object.entries(portas.fontesDosOrfaos)) visto[r] = (await ler(rows.map((l) => l.conta))).filter((x) => x.tenantId === pedido.loja).length;
+      dizer(visto);
+    } else {
     const contar = async () => Object.fromEntries(Object.entries(await procurarOrfaos({ sql: lote, fontes: portas.fontesDosOrfaos }))
       .map(([r, v]) => [r, 'falha' in v ? v.falha : v.orfaos.length]));
     const saida = { antes: await contar() };
@@ -72,6 +78,7 @@ try {
     }
     saida.depois = await contar();
     dizer(saida);
+    }
   }
 } catch (e) {
   dizer({ erro: String(e?.motivo ?? e?.code ?? e?.name ?? 'Error') });
@@ -124,7 +131,10 @@ def medir_os_recursos():
     visto = no_lote(fazer="metricas")
     lidos = [visto.get('recursos_orfaos_lido_timestamp_seconds{recurso="%s"}' % r, 0) for r in RECURSOS]
     emitir("o lote instalado ja leu as quatro listas", visto.get("recursos_orfaos_ligado") == 1 and min(lidos) > 0, visto=visto)
-    visto = no_lote(fazer="comparar", inventada=str(uuid.uuid4()))
+    inventada = str(uuid.uuid4())
+    # Dito antes de criar: se o Pod morrer a meio, e por aqui que se acham a chave e o segredo que ficaram.
+    emitir("a loja inventada", True, tenant_id=inventada)
+    visto = no_lote(fazer="comparar", inventada=inventada)
     exigir("a comparacao correu", "erro" not in visto, "parou a meio", visto=visto)
     antes, com, depois = visto["antes"], visto["com_a_inventada"], visto["depois"]
     exigir("as quatro listas leem-se inteiras", all(isinstance(antes[r], int) for r in RECURSOS), "uma lista nao se leu", visto=antes)
@@ -139,6 +149,9 @@ def medir_o_abandono():
     inteira = ["aguarda_es", "onboarding", "t", "t", feitos]
     esperar(lambda: como_esta(nascida) == inteira, ESPERA_DA_SAGA)
     exigir("o lote fez nascer a loja ficticia", como_esta(nascida) == inteira, "nao nasceu", visto=como_esta(nascida))
+    loja = um("/*q:loja_da_nascida*/ SELECT tenant_id FROM platform.onboarding_case WHERE id = '%s';" % nascida)
+    visto = no_lote(fazer="onde", loja=loja)
+    exigir("e la fora ve-se a chave, a conta e os segredos dela", set(visto) == set(RECURSOS) and min(visto.values()) > 0, "falta algum", visto=visto)
     recuar(nascida, 15, 3)
     fecham = [nascida, parado("sem telefone", "otp_pendente", 15), parado("a meio", "kyc_pendente", 15, 3)]
     ficam = {parado("treze", "aguarda_es", 13, 2): "aguarda_es", parado("treze sem telefone", "otp_pendente", 13): "otp_pendente",
@@ -151,6 +164,10 @@ def medir_o_abandono():
     esperar(lambda: set(como_esta(nascida)[4].split(" ")) == {p.split("=")[0] + "=compensado" for p in feitos.split(" ")}, ESPERA_DA_SAGA)
     visto = como_esta(nascida)
     exigir("o lote apagou o que tinha criado", visto[2:4] == ["f", "f"] and visto[4].count("=compensado") == 4, "falta desfazer", visto=visto)
+    # O Chatwoot apaga a conta por uma tarefa dele, depois de responder.
+    esperar(lambda: max(no_lote(fazer="onde", loja=loja).values()) == 0, ESPERA_DO_LOTE)
+    visto = no_lote(fazer="onde", loja=loja)
+    exigir("e la fora ja nao ha nada dela", visto == dict.fromkeys(RECURSOS, 0), "sobrou alguma coisa", visto=visto)
 
 
 def medir_os_parados():

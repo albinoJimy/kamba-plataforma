@@ -526,10 +526,11 @@ export function portasDoOffboarding(o: {
         baseDoLlm === ""
           ? REVOGACAO_SEM_ADAPTADOR.chaveDeLlm
           : {
-              // A chave primeiro: se o cofre falhar, a que sobra já não abre nada, e a fase repete-se.
+              // Se o cofre falhar a fase segue: a cópia já não abre nada, e travá-la aqui deixava as sessões e os canais por cortar.
+              // Fica como recurso sem loja, com alerta na noite seguinte ao fim da fase.
               revogarDoTenant: async (tenantId) => {
                 const desfecho = await (await proxy()).revogarDoTenant(tenantId);
-                await o.chavesDoLlm?.apagar(refDaChaveDoTenant(tenantId));
+                await o.chavesDoLlm?.apagar(refDaChaveDoTenant(tenantId)).catch(() => undefined);
                 return desfecho;
               },
             },

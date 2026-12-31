@@ -11,7 +11,7 @@ import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
 import { MetricaDaEspera } from "../retidos.ts";
-import { abandonarParados } from "./abandono.ts";
+import { SQL_CALAR_AVISOS_DE_FECHO, abandonarParados } from "./abandono.ts";
 import { SQL_AVISO_ULTRAPASSADO, darAvisos, type MandarAviso } from "./avisos.ts";
 import type { DocumentosDoRegisto } from "./servico.ts";
 
@@ -41,7 +41,7 @@ export const DIAS_ATE_ABANDONAR = 30;
  * olha para os recusados e os abandonados, e nada punha um registo em `abandonado` nesta fase. Fica de fora
  * quem espera por uma pessoa, e quem já só espera pelos contratos.
  *
- * É a regra de quem tem o `./abandono.ts` desligado. Com ele ligado chega sempre depois, e só apanha quem nunca pôde ser avisado.
+ * É a regra de quem tem o `./abandono.ts` desligado. Com ele ligado não corre: fechava sem aviso quem o SMS não alcançou.
  */
 export const SQL_ABANDONAR = `
   UPDATE platform.onboarding_case c SET fase = 'abandonado'
@@ -161,6 +161,7 @@ export class CicloDosDocumentos {
       }
     });
     await this.#passo("documentos_avisar_falhou", async () => {
+      if (this.#o.abandono !== true) await lote.query(SQL_CALAR_AVISOS_DE_FECHO);
       const falhados = await darAvisos(lote, this.#o.mandar);
       if (falhados > 0) log.error({ outcome: "documentos_avisar_falhou", error_code: "aviso_por_dar" });
     });
@@ -178,7 +179,7 @@ export class CicloDosDocumentos {
       });
     }
     await this.#passo("documentos_purgar_falhou", async () => {
-      await lote.query(SQL_ABANDONAR, [DIAS_ATE_ABANDONAR]);
+      if (this.#o.abandono !== true) await lote.query(SQL_ABANDONAR, [DIAS_ATE_ABANDONAR]);
       if ((await this.#o.kyc.purgar(this.#o.mortos)) > 0) log.info({ outcome: "documentos_apagados" });
       await lote.query(SQL_LIMPAR_CHAVES);
       if (!porFechar) LIMPEZA.em = Date.now();

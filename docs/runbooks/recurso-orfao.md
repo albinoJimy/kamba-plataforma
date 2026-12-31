@@ -76,7 +76,8 @@ ou `orfaos_por_ler` se foi a base:
 | outro | o serviço não respondeu, ou a lista veio incompleta |
 
 Sem a criação automática de lojas ligada (`KAMBA_PROVISIONAMENTO`), a `recursos_orfaos_ligado` é 0 e ninguém compara: o
-processo não tem as credenciais para ler lá fora.
+processo não tem as credenciais para ler lá fora. Com ela ligada e uma variável ou um segredo em falta, o registo diz
+`orfaos_por_ler` com `sem_configuracao`, e o que falta vem em `provisionamento_sem_configuracao`.
 
 ## Controlo de versões
 

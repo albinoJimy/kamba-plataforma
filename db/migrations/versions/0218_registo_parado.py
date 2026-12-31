@@ -3,6 +3,7 @@
 ```text
 onboarding_aviso.aviso   `vai_fechar`: o dono nao da passo ha 11 dias, e o registo fecha dai a 3
 onboarding_transicoes    um caso em `em_revisao` passa a poder ser abandonado
+onboarding_otp           o lote ve quando o dono entrou com o codigo, ou ate quando vale o que pediu; nunca o HMAC dele
 ```
 
 A segunda faz falta porque um registo aprovado por uma pessoa, a que so faltam os contratos, fica em `em_revisao` a espera
@@ -37,6 +38,8 @@ COM_MOTIVO = (
     "('nao_foi_possivel_validar', 'documento_expirado', 'categoria_nao_permitida', 'informacao_em_falta'))"
 )
 NOVO = "'vai_fechar'"
+OTP = "platform.onboarding_otp"
+HORAS_DO_OTP = "onboarding_id, usado_at, expira_at"
 
 LINHA = "('kyc_pendente', 'abandonar', 'abandonado'),"
 LINHA_NOVA = """('kyc_pendente', 'abandonar', 'abandonado'),
@@ -72,9 +75,11 @@ def _trocar(funcao: str, antes: str, depois: str) -> None:
 def upgrade() -> None:
     _regras(f"{SEM_MOTIVO}, {NOVO}")
     _trocar(TRANSICOES, LINHA, LINHA_NOVA)
+    op.execute(f"GRANT SELECT ({HORAS_DO_OTP}) ON {OTP} TO kamba_batch")
 
 
 def downgrade() -> None:
+    op.execute(f"REVOKE SELECT ({HORAS_DO_OTP}) ON {OTP} FROM kamba_batch")
     _trocar(TRANSICOES, LINHA_NOVA, LINHA)
     # Com a RLS `FORCE` o dono da tabela tambem nao ve linhas: sem isto o `DELETE` apagava zero, e a regra nao entrava.
     op.execute(f"ALTER TABLE {AVISOS} NO FORCE ROW LEVEL SECURITY")

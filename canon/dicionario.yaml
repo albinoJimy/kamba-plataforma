@@ -40353,13 +40353,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.231"
     conceito: "Ao fim de quantos dias"
-    canonico: "DIAS_PARADO, 14, e DIAS_DEPOIS_DO_AVISO, 3"
+    canonico: "DIAS_PARADO, 14, DIAS_DEPOIS_DO_AVISO, 3, e DIAS_QUE_O_AVISO_SERVE, 7"
     literais:
       - "DIAS_PARADO"
       - "DIAS_DEPOIS_DO_AVISO"
+      - "DIAS_QUE_O_AVISO_SERVE"
     nomes:
       - "DIAS_PARADO"
       - "DIAS_DEPOIS_DO_AVISO"
+      - "DIAS_QUE_O_AVISO_SERVE"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.231"

@@ -27,11 +27,15 @@ import { OnboardingsSql, filaDoKyc, type ConjuntoSql, type ServicoDeRevisao } fr
 import type { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import type { StorageProvider } from "@kamba/core-ts/storage";
 
-import { abandonoLigado } from "./abandono.ts";
 import { avisoPeloWeb } from "./avisos.ts";
 import { CicloDosDocumentos } from "./ciclo.ts";
 import { DocumentosPorConfigurarError, REF_KEK_DOS_DOCUMENTOS, lerDocumentos, type ConfiguracaoDosDocumentos } from "./configuracao.ts";
 import { DocumentosDoRegisto } from "./servico.ts";
+
+/** Fechar os registos parados (KAM-537, `./abandono.ts`). Aqui, e não lá: o `onboarding-web` também importa os avisos, e não a lê. */
+export const VARIAVEL_DO_ABANDONO = "KAMBA_ABANDONO_DOS_REGISTOS";
+
+export const abandonoLigado = (env: Readonly<Record<string, string | undefined>>): boolean => env[VARIAVEL_DO_ABANDONO]?.trim() === "ligado";
 
 export interface MontagemDosDocumentos {
   readonly documentos: DocumentosDoRegisto;

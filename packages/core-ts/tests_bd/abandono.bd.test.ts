@@ -118,7 +118,7 @@ describe("os registos parados contra a base (KAM-537)", () => {
 
   it("uma fase em que o dono nao pode fazer nada nunca fecha", async () => {
     for (const f of DE_NINGUEM) {
-      const r = await registo(f, 60, { avisoHa: 30 });
+      const r = await registo(f, 60, { avisoHa: 4 });
       assert.deepEqual(await correr(r), nada, f);
       assert.equal(await fase(r), f);
     }
@@ -159,7 +159,7 @@ describe("os registos parados contra a base (KAM-537)", () => {
   });
 
   it("quem espera pela KAMBA nunca fecha", async () => {
-    const parado = (f = "kyc_pendente") => registo(f, 60, { avisoHa: 20 });
+    const parado = (f = "kyc_pendente") => registo(f, 60, { avisoHa: 4 });
     const esperas: Record<string, Registo> = {};
     esperas["um caso de revisao aberto"] = await parado();
     await revisao(esperas["um caso de revisao aberto"]!);
@@ -179,6 +179,12 @@ describe("os registos parados contra a base (KAM-537)", () => {
       "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, motivo, actualizado_at) VALUES ($1, $2, 'falhado', 'numero_divergente', now() - interval '40 days')",
       [g.id, g.tenant],
     );
+    for (const [estado, motivo] of [["es_concluido", null], ["a_sincronizar", null], ["falhado", "tecto_da_meta"]] as const) {
+      const x = (esperas[`o guia em ${estado}`] = await parado("aguarda_es"));
+      await admin.query(
+        "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, motivo, actualizado_at) VALUES ($1, $2, $3, $4, now() - interval '40 days')",
+        [x.id, x.tenant, estado, motivo]);
+    }
     esperas["um canal ligado"] = await parado("aguarda_teste");
     await criarCanal(admin, esperas["um canal ligado"]!.tenant, { estado: "pendente" });
     esperas["a vez na fila da Meta"] = await parado("aguarda_es");
@@ -191,6 +197,29 @@ describe("os registos parados contra a base (KAM-537)", () => {
     }
   });
 
+  it("o tempo em que esperou por nos nao conta, e entrar com o codigo recomeca a conta", async () => {
+    const codigo = (r: Registo, usado: string | null, expira: string) =>
+      admin.query(
+        `INSERT INTO platform.onboarding_otp (onboarding_id, tenant_id, codigo_hmac, expira_at, usado_at)
+         VALUES ($1, $2, $3, now() + $4::interval, now() + $5::interval)`, [r.id, r.tenant, randomBytes(32).toString("hex"), expira, usado]);
+    const voltou = await registo("kyc_pendente", 40, { avisoHa: 4 });
+    await codigo(voltou, "-1 minute", "5 minutes");
+    const aPedir = await registo("otp_pendente", 15, { semLoja: true });
+    await codigo(aPedir, null, "5 minutes");
+    const acabadoDeSaber = await registo("aguarda_es", 40, { avisoHa: 4 });
+    await admin.query("INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso, enviado_at) VALUES ($1, $2, 'ligar_numero', now())", [acabadoDeSaber.id, acabadoDeSaber.tenant]);
+    assert.deepEqual(await correr(voltou, aPedir, acabadoDeSaber), nada);
+    // Um código que passou do prazo há muito não segura ninguém.
+    await admin.query("UPDATE platform.onboarding_otp SET expira_at = now() - interval '15 days' WHERE onboarding_id = $1", [aPedir.id]);
+    assert.equal((await correr(aPedir)).abandonados, 1);
+  });
+
+  it("um aviso velho ja nao serve: avisa-se outra vez", async () => {
+    const r = await registo("aguarda_es", 60, { avisoHa: 11 });
+    assert.deepEqual(await correr(r), { avisados: 1, abandonados: 0, falhados: 0 });
+    assert.equal(await avisos(r), 2);
+  });
+
   it("um documento pedido que nao veio fecha com o caso de revisao, sem decisao escrita", async () => {
     const r = await registo("kyc_pendente", 40);
     const caso = await revisao(r, { decisao: "pedir_info", dias: 15 });
@@ -201,16 +230,21 @@ describe("os registos parados contra a base (KAM-537)", () => {
     assert.deepEqual(rows, [{ estado: "decidido", decisoes: 1 }]);
   });
 
-  it("os contratos por aceitar so contam com os quatro publicados", async () => {
-    const r = await registo("kyc_pendente", 40, { avisoHa: 20 });
+  it("os contratos por aceitar so contam com os quatro publicados, e desde esse dia", async () => {
+    const r = await registo("kyc_pendente", 40, { avisoHa: 4 });
     await soFaltamContratos(r, 30);
-    await semRegras(() => admin.query("UPDATE platform.contract_document SET vigente_desde = vigente_desde + interval '100 years' WHERE tipo = 'dpa'"));
+    const { rows } = await admin.query("SELECT document_id, vigente_desde FROM platform.contract_document WHERE tipo = 'dpa'");
+    const dpa = (quando: string) => semRegras(() => admin.query(`UPDATE platform.contract_document SET vigente_desde = ${quando} WHERE tipo = 'dpa'`));
     try {
+      await dpa("now() + interval '1 year'");
       assert.deepEqual(await correr(r), nada);
+      await dpa("now() - interval '1 day'");
+      assert.deepEqual(await correr(r), nada);
+      await dpa("now() - interval '20 days'");
+      assert.equal((await correr(r)).abandonados, 1);
     } finally {
-      await semRegras(() => admin.query("UPDATE platform.contract_document SET vigente_desde = vigente_desde - interval '100 years' WHERE tipo = 'dpa'"));
+      for (const d of rows) await semRegras(() => admin.query("UPDATE platform.contract_document SET vigente_desde = $2 WHERE document_id = $1", [d.document_id, d.vigente_desde]));
     }
-    assert.equal((await correr(r)).abandonados, 1);
   });
 
   it("o que se criou fica por desfazer pelo ciclo das lojas, e quem volta a tempo nao fecha", async () => {

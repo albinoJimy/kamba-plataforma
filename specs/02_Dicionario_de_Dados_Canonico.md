@@ -7795,11 +7795,11 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 | O que se compara com as lojas | `RecursoDeUmaLoja` ∈ {`chave_llm`, `conta_atendimento`, `segredo_llm`, `segredo_atendimento`} | — | *proposta*. As chaves do LiteLLM, as contas que a nossa aplicação criou no Chatwoot, e os segredos por loja de cada um dos dois projectos do Doppler |
 | Os que não são de loja nenhuma | `recursos_orfaos` | — | *proposta*. *Gauge*, com a etiqueta `recurso`. **Só conta, nada se apaga.** Sem uma leitura inteira não há série |
 | Quando se leu cada lista | `recursos_orfaos_lido_timestamp_seconds` | — | *proposta*. *Gauge*, com `recurso`. É 0 se nunca se leu inteira desde o arranque |
-| O ambiente procura-os | `recursos_orfaos_ligado` | — | *proposta*. 1 com a criação de lojas ligada (`KAMBA_PROVISIONAMENTO`) |
+| O ambiente procura-os | `recursos_orfaos_ligado` | — | *proposta*. 1 com a criação de lojas ligada (`KAMBA_PROVISIONAMENTO`), mesmo por configurar: aí ninguém lê, e o alerta vê-o |
 | Uma leitura que não serve | `ListaIncompletaError` | — | *proposta*. Diz `sem_papel_de_lote` (lida com um papel que não vê todas as lojas) ou `nenhum_dos_esperados`: a lista que não mostra nenhum recurso das lojas que os têm: é a de outro sítio |
 | Quando o que sobra passa a contar | `MARGEM_DO_FECHO_H`, 24 horas | — | *proposta*. Depois de o registo fechar: é o tempo de o ciclo o desfazer |
 | Fechar os registos parados | `KAMBA_ABANDONO_DOS_REGISTOS` | — | *proposta*. Só `ligado` o liga, no `onboarding-lote`. **Desligado por omissão, e nenhum ambiente o liga** |
-| Ao fim de quantos dias | `DIAS_PARADO`, 14, e `DIAS_DEPOIS_DO_AVISO`, 3 | — | *proposta*. Contam do último passo do dono ou da última resposta da KAMBÁ. O aviso sai ao dia 11, e sem SMS entregue há três dias não fecha. A regra dos 30 dias (§3.169) fica para quem o tem desligado |
+| Ao fim de quantos dias | `DIAS_PARADO`, 14, `DIAS_DEPOIS_DO_AVISO`, 3, e `DIAS_QUE_O_AVISO_SERVE`, 7 | — | *proposta*. Contam do último passo do dono, ou de quando a vez passou a ser dele. O aviso sai ao dia 11, e sem SMS enviado há três dias não fecha; mais de sete dias depois disso avisa-se outra vez. A regra dos 30 dias (§3.169) só corre com ele desligado |
 | O aviso antes do fecho | `vai_fechar`, no `onboarding_aviso.aviso` do §3.169 | — | *proposta*. O modelo do SMS é o `revisao_vai_fechar`. Não vai a quem ainda não provou o telefone |
 | Quem o fechou | `lote:abandono` | — | *proposta*. O actor da transição `abandonar`, que passa a existir também a partir de `em_revisao` |
 

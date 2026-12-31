@@ -64,9 +64,9 @@ só nasce depois de o dono os aceitar. Se faltar só isso, o dono recebe um SMS 
 O dono volta quando quiser em `/entrar/voltar`, com o NIF e um código por SMS: lê em que ponto está o pedido, e um recusado lê o motivo e pode recorrer uma vez. **Um registo parado à espera do dono
 abandona-se aos 30 dias** (*proposta*), e 30 dias depois apagam-se os documentos dele. Os de um registo cancelado também.
 
-**Com a `KAMBA_ABANDONO_DOS_REGISTOS` ligada são 14 dias** (*proposta*, KAM-537), em qualquer passo que espere pelo dono, também depois de aprovado e até a loja abrir. Ao dia 11 sai
+**Com a `KAMBA_ABANDONO_DOS_REGISTOS` ligada são 14 dias** (*proposta*, KAM-537), em qualquer passo que espere pelo dono, também depois de aprovado, enquanto a loja não tiver um número ligado. Ao dia 11 sai
 um SMS, e só fecha três dias depois de ele ter saído: com os SMS parados ninguém fecha. O que já se tinha criado para a loja apaga-se sozinho. Quem espera por nós, pela Meta ou por um
-documento que ainda não se avaliou não fecha. **Antes de a ligar em produção**: cada aviso é um SMS pago, e ligar o número tem de já ser possível a qualquer loja (KAM-102), senão fecha-se quem não
+documento que ainda não se avaliou não fecha, e o dono que entra com o código recomeça a conta. A regra dos 30 dias deixa de correr. **Antes de a ligar em produção**: cada aviso é um SMS pago, e ligar o número tem de já ser possível a qualquer loja (KAM-102), senão fecha-se quem não
 podia avançar. Um registo que não consegue fechar diz `registos_abandonar_falhou` no registo do `onboarding-lote`, e ao fim de um dia toca o `registo_limpeza_parada`.
 
 **O SMS só chega aos números autorizados em `staging`.** Sem fornecedor de SMS, o dono só lê a resposta no navegador em que ainda tem a sessão, porque o código para

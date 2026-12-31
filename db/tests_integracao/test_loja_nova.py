@@ -568,7 +568,7 @@ class TestLojaNova(unittest.TestCase):
         lote = self.instalacao.ambiente("onboarding-lote")
         for medicao, passos in (
             (loja_no_primeiro_passo, ("a repetida nasceu inteira, pelo lote instalado", "a desfeita fechou sem loja", "a limpeza")),
-            (registos_parados, ("a chave e o segredo sem loja contam", "os outros ficam onde estavam", "o lote apagou o que tinha criado", "a limpeza")),
+            (registos_parados, ("a chave e o segredo sem loja contam", "os outros ficam onde estavam", "o lote apagou o que tinha criado", "e la fora ja nao ha nada dela", "a limpeza")),
         ):
             with self.subTest(medicao=medicao.__name__), mock.patch.object(jornada, "TENANT", loja):
                 self._medir(medicao.guiao, passos, {"onboarding-lote": {n: str(v) for n, v in lote.items()}})

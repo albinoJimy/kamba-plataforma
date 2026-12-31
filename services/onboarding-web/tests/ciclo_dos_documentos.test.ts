@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SQL_AVISAR_DO_FECHO, SQL_POR_ABANDONAR, VARIAVEL_DO_ABANDONO, abandonoLigado } from "../src/lote/documentos/abandono.ts";
+import { SQL_AVISAR_DO_FECHO, SQL_CALAR_AVISOS_DE_FECHO, SQL_POR_ABANDONAR } from "../src/lote/documentos/abandono.ts";
+import { VARIAVEL_DO_ABANDONO, abandonoLigado } from "../src/lote/documentos/montagem.ts";
 import { CicloDosDocumentos, LIMPEZA, SQL_ABANDONAR } from "../src/lote/documentos/ciclo.ts";
 
 const REGISTO = { id: "0f8b7a4e-0000-4000-8000-000000000001", tenant_id: "0f8b7a4e-0000-4000-8000-000000000002" };
@@ -37,13 +38,15 @@ test("sem a bandeira nenhum registo fecha aos 14 dias, e a regra dos 30 continua
     const { pedidos } = await volta(abandono);
     assert.ok(!pedidos.includes(SQL_AVISAR_DO_FECHO) && !pedidos.includes(SQL_POR_ABANDONAR));
     assert.ok(pedidos.includes(SQL_ABANDONAR));
+    assert.ok(pedidos.includes(SQL_CALAR_AVISOS_DE_FECHO), "um aviso escrito antes de desligar não sai");
   }
   for (const valor of [undefined, "", "1", "ligada", "true"]) assert.equal(abandonoLigado({ [VARIAVEL_DO_ABANDONO]: valor }), false);
   assert.equal(abandonoLigado({ [VARIAVEL_DO_ABANDONO]: "ligado" }), true);
 });
 
-test("com a bandeira avisa e fecha, e diz quantos fechou", async () => {
+test("com a bandeira avisa e fecha, diz quantos fechou, e a regra dos 30 dias não corre", async () => {
   const { pedidos, ditos } = await volta(true);
+  assert.ok(!pedidos.includes(SQL_ABANDONAR) && !pedidos.includes(SQL_CALAR_AVISOS_DE_FECHO));
   assert.ok(pedidos.indexOf(SQL_AVISAR_DO_FECHO) < pedidos.indexOf(SQL_POR_ABANDONAR));
   assert.equal(ditos.filter((l) => l["outcome"] === "registo_abandonado").length, 1);
 });

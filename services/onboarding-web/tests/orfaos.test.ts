@@ -96,6 +96,14 @@ test("só o que não tem loja se conta, nada se apaga, e o registo não leva nom
   assert.deepEqual([m.chaves.escritas, m.atendimento.escritas], [[], []]);
 });
 
+test("com a criação ligada e por configurar, o alerta vê que ninguém lê", async () => {
+  const [metrica, linhas]: [MetricaDosOrfaos, unknown[]] = [new MetricaDosOrfaos(), []];
+  await metrica.volta({} as never, null, { info() {}, warn() {}, error: (l: unknown) => void linhas.push(l) } as never);
+  assert.match(metrica.exposicao(), /^recursos_orfaos_ligado 1$/m);
+  assert.match(metrica.exposicao(), /lido_timestamp_seconds\{recurso="chave_llm"\} 0\n/);
+  assert.deepEqual(linhas, [{ outcome: "orfaos_por_ler", error_code: "sem_configuracao" }]);
+});
+
 test("corre uma vez por noite, e no arranque", async (t) => {
   const m = await montar();
   t.after(m.repor);

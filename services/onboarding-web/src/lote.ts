@@ -394,7 +394,7 @@ async function principal(): Promise<void> {
     const fontesDosOrfaos = typeof provisionamento === "string" ? null : provisionamento.fontesDosOrfaos;
     let orfaosEmCurso: Promise<void> | null = null;
     const procurarOrfaosDaNoite = (): void => {
-      if (fontesDosOrfaos !== null) orfaosEmCurso ??= ORFAOS.volta(lote, fontesDosOrfaos, log).finally(() => (orfaosEmCurso = null));
+      if (provisionamento !== "desligado") orfaosEmCurso ??= ORFAOS.volta(lote, fontesDosOrfaos, log).finally(() => (orfaosEmCurso = null));
     };
     const pararOrfaos = setInterval(procurarOrfaosDaNoite, INTERVALO_DOS_ORFAOS_MS);
     pararOrfaos.unref();

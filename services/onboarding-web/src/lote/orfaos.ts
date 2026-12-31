@@ -39,9 +39,10 @@ export class MetricaDosOrfaos {
   #ligado = false;
   #noite: number | null = null;
 
-  /** Uma volta do relógio. Nunca levanta. */
-  async volta(sql: ClienteSql, fontes: FontesDosOrfaos, log: Pick<Logger, "info" | "warn" | "error">, agora: () => number = Date.now): Promise<void> {
+  /** Uma volta do relógio. Nunca levanta. Sem `fontes`, a criação está ligada e por configurar: ninguém lê, e o alerta tem de o ver. */
+  async volta(sql: ClienteSql, fontes: FontesDosOrfaos | null, log: Pick<Logger, "info" | "warn" | "error">, agora: () => number = Date.now): Promise<void> {
     this.#ligado = true;
+    if (fontes === null) return log.error({ outcome: "orfaos_por_ler", error_code: "sem_configuracao" });
     const noite = noiteDe(agora());
     if (this.#noite === noite) return;
     try {
