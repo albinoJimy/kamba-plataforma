@@ -2,6 +2,8 @@
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e o desenho da `foto-do-produto`. Nao cria encomendas.
 
+0. a loja de ensaio pode chamar o modelo que le imagens: a chave dela no LiteLLM leva o `kamba-vision`, e a linha com a
+   finalidade `visao` existe (decisao do fundador de 2026-12-31, so em `staging`). Ficam feitas; repetir nao muda nada;
 1. a flag esta ligada em cada Pod do AGR e no do painel;
 2. o carregador da loja de ensaio tem uma fotografia, ou poe-se-lhe a da `foto-do-produto`;
 3. uma imagem que nao e o desenho de ensaio recusa-se (KAM-049), e a que la estava fica;
@@ -34,7 +36,66 @@ const conferida = await agr.guardar(o.tenant, o.sku, Buffer.from(o.jpeg, 'base64
 process.stdout.write('\n' + JSON.stringify({ flag: process.env.KAMBA_FOTO_DO_PRODUTO ?? '', ...conferida }) + '\n');
 """
 
+#: No Pod do LiteLLM: junta o `kamba-vision` a chave da loja, e mais nada. A chave mestra nunca sai do Pod. Entrada: o alias.
+NA_CHAVE = r"""
+import json, os, sys, urllib.request
+def pedir(rota, corpo=None):
+    p = urllib.request.Request("http://127.0.0.1:4000" + rota, None if corpo is None else json.dumps(corpo).encode(),
+                               {"authorization": "Bearer " + os.environ["KAMBA_SECRET_LITELLM_MASTER_KEY"], "content-type": "application/json"})
+    return json.loads(urllib.request.urlopen(p, timeout=20).read())
+def ler():
+    pagina, todas = 1, []
+    while True:
+        r = pedir("/key/list?return_full_object=true&size=100&page=%d" % pagina)
+        todas += r["keys"]
+        if not r["keys"] or len(todas) >= r["total_count"]:
+            break
+        pagina += 1
+    return [k for k in todas if k.get("key_alias") == alias]
+alias = sys.stdin.readline().strip()
+antes = ler()
+if len(antes) != 1:
+    print(json.dumps({"chaves": len(antes)})); sys.exit(0)
+if "kamba-vision" not in antes[0]["models"]:
+    pedir("/key/update", {"key": antes[0]["token"], "models": antes[0]["models"] + ["kamba-vision"]})
+depois = ler()[0]
+resto = ("token", "max_budget", "budget_duration", "metadata")
+print(json.dumps({"chaves": 1, "modelos": sorted(depois["models"]), "resto_igual": all(depois.get(c) == antes[0].get(c) for c in resto)}))
+"""
+
+#: No Pod do AGR, como no KAM-363: a senha do `kamba_batch` pela entrada, nunca nos argumentos.
+A_LINHA = ("IFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD; export KAMBA_SECRET_DB_BATCH_PASSWORD; "
+           'exec python -m kamba_core.destinos.linha_de_validacao --loja "$0" --fornecedor anthropic --pais US '
+           "--retencao-zero nao --sem-treino nao --finalidade visao")
+
 MEDICAO = r'''
+#: O que a porta de destinos guarda em memoria, com folga.
+ESPERA_PELA_PORTA_S = 65
+
+
+def deixar_ler():
+    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/litellm", "-c", "litellm", "--",
+                    *(ESPEC["lancador"] + ["python", "-c", NA_CHAVE]), entrada="tenant-" + TENANT + "\n", tempo=120)
+    try:
+        chave = json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        raise Falhou("o Pod do LiteLLM nao respondeu (codigo %d)" % feito.returncode)
+    exigir("a chave da loja chama a visao", "kamba-vision" in chave.get("modelos", []) and chave.get("resto_igual") is True,
+           "a chave nao ficou com ela, ou mudou mais alguma coisa", **chave)
+
+    lido = kubectl("-n", ESPACO, "get", "secret", SEGREDO, "-o", "json", tempo=60)
+    if lido.returncode != 0:
+        raise Falhou("o Secret dos valores nao se leu")
+    senha = base64.b64decode(json.loads(lido.stdout)["data"]["KAMBA_SECRET_DB_BATCH_PASSWORD"]).decode().strip()
+    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/agr", "-c", "agr", "--",
+                    *(ESPEC["lancador"] + ["/bin/sh", "-c", A_LINHA, TENANT]), entrada=senha + "\n", tempo=120)
+    # Um codigo do comando, e nunca o resto da saida.
+    visto = re.findall(r'"(?:error_code|outcome)"\s*:\s*"([a-z_0-9]+)"', feito.stdout + feito.stderr)
+    exigir("a linha da visao", feito.returncode == 0, "o comando recusou-a", visto=visto[-2:])
+    if "destino_de_validacao_escrito" in visto:
+        time.sleep(ESPERA_PELA_PORTA_S)
+
+
 #: O `onboarding-lote` apaga de cinco em cinco minutos.
 ESPERA_PELO_LOTE_S = 480
 
@@ -56,6 +117,7 @@ def trocar():
     import uuid
     flags = flags_dos_pods("KAMBA_FOTO_DO_PRODUTO")
     exigir("a flag em cada Pod", bool(flags) and set(flags) == {"ligada"}, "a fotografia nao esta ligada em todos", flags=flags)
+    deixar_ler()
     por_a_foto()
     antes, tiradas = foto_do_produto(), fotos_tiradas()
 
@@ -90,7 +152,8 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
         raise aplicar.Recusado("trocar-a-fotografia: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        trocar()\n")
     nossos = (f"import datetime\nSKU = {foto_do_produto.SKU!r}\nDESENHO = {foto_do_produto.DESENHO!r}\n"
-              f"NODE_DA_FOTO = {foto_do_produto.NODE!r}\nNODE_DA_TROCA = {NODE!r}\n")
+              f"NODE_DA_FOTO = {foto_do_produto.NODE!r}\nNODE_DA_TROCA = {NODE!r}\n"
+              f"NA_CHAVE = {NA_CHAVE!r}\nA_LINHA = {A_LINHA!r}\nSEGREDO = {valores.SEGREDO!r}\n")
     partes = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + nossos + foto_do_produto.MEDICAO + MEDICAO
     return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)
 

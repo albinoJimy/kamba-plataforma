@@ -2,12 +2,12 @@
 
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
         --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \\
-        --finalidade classificacao_de_catalogo|conversa
+        --finalidade classificacao_de_catalogo|conversa|visao
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
-        --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa --retirar
+        --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa|visao --retirar
 
 Escreve **uma** linha `pendente`, da loja e nunca global, com a finalidade
-`classificacao_de_catalogo` ou `conversa` (KAM-363), dita sempre no argumento, e sem
+`classificacao_de_catalogo`, `conversa` (KAM-363) ou `visao` (KAM-614), dita sempre no argumento, e sem
 `apd_ref` nem contrato. Os dois booleanos sao o
 que o fornecedor confirmou, mesmo que seja «nao» (resposta 3 do fundador), e nao
 tem omissao. A linha nao autoriza nada sem a opcao do `validacao.py`.
@@ -18,7 +18,7 @@ vai na **mesma transaccao**: sem ela nao ha destino escrito.
 
 **Duas travas independentes.** A primeira le o ambiente, antes de abrir ligacao:
 so `staging`, e so com a marca de dados ficticios (`exigir_marca`). A segunda
-pergunta a base: a loja existe, e e a unica (ADR-L013 (a)). O `--retirar` so pede
+pergunta a base: a loja existe, e nenhuma outra esta aberta (ADR-L013 (a)). O `--retirar` so pede
 a primeira, porque fechar uma linha nao depende de quantas lojas ha.
 
 **Nao corrige nem substitui.** Havendo outra linha da loja para a mesma finalidade,
@@ -57,7 +57,11 @@ ACTOR: Final = "kamba_batch:destino_de_validacao"
 #: A forma da coluna `country` da revisao `0036`.
 FORMA_DO_PAIS: Final = re.compile(r"[A-Z]{2}")
 
-SQL_LOJAS: Final = "SELECT t.id::text FROM platform.tenants t"
+#: A pedida, e qualquer outra que ja tenha aberto e nao tenha encerrado. As que as medicoes deixam por abrir ou
+#: encerradas nao conversam com clientes, e nao contam (KAM-614).
+SQL_LOJAS: Final = (
+    "SELECT t.id::text FROM platform.tenants t WHERE t.id = %s::uuid OR t.estado NOT IN ('onboarding', 'encerrado')"
+)
 
 SQL_LINHAS: Final = """
   SELECT d.id::text, d.provider, d.country, d.status, d.retencao_zero, d.sem_treino,
@@ -145,12 +149,12 @@ def _linhas(cursor: Any, pedido: Pedido) -> list[tuple]:
 
 def escrever(cursor: Any, pedido: Pedido) -> str:
     """A linha e a auditoria dela, na transaccao de quem chama."""
-    cursor.execute(SQL_LOJAS)
+    cursor.execute(SQL_LOJAS, (pedido.loja,))
     lojas = [linha[0] for linha in cursor.fetchall()]
     if pedido.loja not in lojas:
         raise Recusa("loja_inexistente", "a loja indicada nao existe nesta base")
     if len(lojas) != 1:
-        raise Recusa("outra_loja", "a base tem outra loja: nao e a de validacao")
+        raise Recusa("outra_loja", "a base tem outra loja aberta: nao e a de validacao")
     existentes = _linhas(cursor, pedido)
     if existentes:
         igual = (

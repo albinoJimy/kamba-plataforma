@@ -441,7 +441,7 @@ class TestOConjuntoDeStaging(_ComCopia):
         self.assertIn("model: anthropic/claude-haiku-5-5\n", entrada)
         self.assertIn('      additional_drop_params: ["temperature"]\n', entrada)
         self.assertIn('      thinking: {"type": "disabled"}\n', entrada)
-        self.assertEqual(texto.count("additional_drop_params"), 1, "so no screening-nano")
+        self.assertEqual(texto.count("additional_drop_params"), 2, "so no screening-nano e no kamba-vision")
 
     def test_prod_so_tem_o_sem_raciocinio_do_router(self) -> None:
         # KAM-359, D1 do fundador: o `kamba-router` de prod e o Haiku 5.5, com o
@@ -509,7 +509,7 @@ class TestOConjuntoDeStaging(_ComCopia):
 
     def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
         self._com_regiao("us")
-        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.4.0"', 'versao: "1.5.0"')
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.5.0"', 'versao: "1.6.0"')
         self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
 
     def test_um_modelo_sem_tarifa_e_recusado(self) -> None:

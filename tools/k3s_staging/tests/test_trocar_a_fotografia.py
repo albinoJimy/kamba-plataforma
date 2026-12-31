@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import contextlib
+import io
 import json
 import re
 import unittest
@@ -20,7 +22,8 @@ class Falhou(Exception):
 
 
 def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "so_sinteticas", confere: bool = True,
-           chave_do_envio: bool = True, troca: bool = True, o_cliente_ve: bool = True, apaga: bool = True) -> str | None:
+           chave_do_envio: bool = True, troca: bool = True, o_cliente_ve: bool = True, apaga: bool = True,
+           chave: dict | None = None, linha: int = 0, senhas: list | None = None) -> str | None:
     """O passo que falhou, ou `None`."""
     mundo = {"foto": "antiga", "tiradas": 0}
 
@@ -44,15 +47,25 @@ def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "
             mundo.update(foto=corpo["foto_ref"], tiradas=mundo["tiradas"] + 1)
         return {"posta": True}
 
+    def kubectl(*args, entrada=None, tempo=60):
+        if "secret" in args:
+            return mock.Mock(returncode=0, stdout=json.dumps({"data": {"KAMBA_SECRET_DB_BATCH_PASSWORD": base64.b64encode(b"s3nha").decode()}}))
+        if "deployment/litellm" in args:
+            return mock.Mock(returncode=0, stdout=json.dumps(chave or {"chaves": 1, "modelos": ["kamba-vision"], "resto_igual": True}))
+        assert "s3nha" not in " ".join(args)
+        (senhas if senhas is not None else []).append(entrada)
+        return mock.Mock(returncode=linha, stdout='{"outcome": "destino_de_validacao_ja_estava"}', stderr="")
+
     def emitir(passo, ok, **_):
         if not ok:
             raise Falhou(passo)
 
     espaco = {"json": json, "base64": base64, "Falhou": Falhou, "Cliente": mock.Mock, "TENANT": "t", "SKU": "s",
+              "re": re, "time": mock.Mock(), "ESPACO": "e", "ESPEC": {"lancador": []}, "SEGREDO": "v", "NA_CHAVE": "", "A_LINHA": "",
               "DESENHO": foto_do_produto.DESENHO, "NODE_DA_FOTO": "x", "NODE_DA_TROCA": "y", "AO_FIM": []}
     exec("import datetime\n" + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + foto_do_produto.MEDICAO  # noqa: S102 - o guiao e nosso
          + trocar_a_fotografia.MEDICAO, espaco)
-    espaco.update(um=um, no_pod=no_pod, no_com=no_com, emitir=emitir, flags_dos_pods=lambda _f: [flag],
+    espaco.update(kubectl=kubectl, um=um, no_pod=no_pod, no_com=no_com, emitir=emitir, flags_dos_pods=lambda _f: [flag],
                   escrever=lambda *_: {"id": "r", "texto": "", "opcoes": {"art:x": "art:x"}}, esperar=lambda c, _s: c())
     try:
         espaco["trocar"]()
@@ -89,6 +102,9 @@ class TestMedicao(unittest.TestCase):
         self.assertIsNone(correr())
         for defeito, passo in (
             ({"flag": ""}, "a flag em cada Pod"),
+            ({"chave": {"chaves": 0}}, "a chave da loja chama a visao"),
+            ({"chave": {"chaves": 1, "modelos": ["kamba-vision"], "resto_igual": False}}, "a chave da loja chama a visao"),
+            ({"linha": 1}, "a linha da visao"),
             ({"no_painel": ""}, "a flag no painel"),
             ({"estranha": "formato"}, "uma que nao e de ensaio recusa-se"),
             ({"confere": False}, "a nova confere-se"),
@@ -98,6 +114,29 @@ class TestMedicao(unittest.TestCase):
             ({"apaga": False}, "o ficheiro anterior apaga-se"),
         ):
             self.assertEqual(correr(**defeito), passo)
+
+    def test_a_chave_so_ganha_a_visao_e_a_senha_vai_pela_entrada(self) -> None:
+        senhas: list = []
+        self.assertIsNone(correr(senhas=senhas))
+        self.assertEqual(senhas, ["s3nha\n"])
+        chaves = [{"key_alias": "tenant-t", "token": "h", "models": ["kamba-chat"], "max_budget": 3, "metadata": {"tenant_id": "t"}},
+                  {"key_alias": "tenant-outra", "token": "o", "models": ["kamba-chat"]}]
+        pedidos = []
+
+        def abrir(pedido, timeout):
+            if pedido.data:
+                corpo = json.loads(pedido.data)
+                pedidos.append(corpo)
+                chaves[0] = {**chaves[0], "models": corpo["models"]}
+            return io.BytesIO(json.dumps({"keys": chaves, "total_count": 2}).encode())
+
+        for _ in range(2):
+            saida = io.StringIO()
+            with mock.patch("urllib.request.urlopen", abrir), mock.patch.dict("os.environ", {"KAMBA_SECRET_LITELLM_MASTER_KEY": "m"}), \
+                    mock.patch("sys.stdin", io.StringIO("tenant-t\n")), contextlib.redirect_stdout(saida):
+                exec(compile(trocar_a_fotografia.NA_CHAVE, "<na-chave>", "exec"), {})  # noqa: S102 - o guiao e nosso
+            self.assertEqual(json.loads(saida.getvalue()), {"chaves": 1, "modelos": ["kamba-chat", "kamba-vision"], "resto_igual": True})
+        self.assertEqual(pedidos, [{"key": "h", "models": ["kamba-chat", "kamba-vision"]}])
 
 
 if __name__ == "__main__":

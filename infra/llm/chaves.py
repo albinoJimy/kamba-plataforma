@@ -134,11 +134,10 @@ LIMIAR_DE_ALERTA: Final = 0.80
 #: O ciclo do orcamento. O `budget_duration` do `/key/generate`.
 DURACAO: Final = "30d"
 
-#: Os grupos que uma chave de tenant pode chamar. **Nao inclui o
-#: `kamba-vision` nem o `kamba-embed`**: aqueles correm no COM e no IDX
-#: (`docs/tecnica/02` §13.2), nao no AGR, e uma chave de tenant que os pudesse
-#: chamar dava a um turno de conversa acesso a dois papeis que nenhum no do
-#: grafo usa.
+#: Os grupos que uma chave de tenant pode chamar. **Nao inclui o `kamba-embed`**:
+#: corre no IDX (`docs/tecnica/02` §13.2), e nenhum no do grafo o usa. O
+#: `kamba-vision` entrou com o KAM-614: desde o KAM-231 e o AGR que le a
+#: fotografia do dono, com a chave da loja, e sem ele o proxy recusava-a.
 #:
 #: **O `kamba-chat-fallback2` tem de estar aqui**, e isso nao esta no exemplo do
 #: §13.1 porque ali o *fallback* era uma segunda entrada do mesmo `model_name`.
@@ -153,7 +152,7 @@ DURACAO: Final = "30d"
 #: `llm/aliases.yaml` punha este *script* — que corre a mao, fora de qualquer
 #: `.venv` — a depender do leitor de YAML de `tools/`. Em troca, ha um teste que
 #: a confronta com os grupos que o gerador produz (`test_llm_chaves.py`).
-MODELOS_DA_CHAVE: Final = ("kamba-router", "kamba-chat", "kamba-chat-fallback2")
+MODELOS_DA_CHAVE: Final = ("kamba-router", "kamba-chat", "kamba-chat-fallback2", "kamba-vision")
 
 #: **A chave do screening e da plataforma, e nao de um tenant** (KAM-195). A do
 #: tenant nasce no `tenant.approved` e o screening do GOV corre antes dele — e a
