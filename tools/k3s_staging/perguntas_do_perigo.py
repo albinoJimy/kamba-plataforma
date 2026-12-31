@@ -6,7 +6,17 @@ sair, e diz por cada maneira de perguntar que frases ele deixa passar e que comp
 - `actual`: com sim ou nao. Conta a parte o que nao for nem uma coisa nem outra.
 - `grau`: um numero de 0 a 10, com o corte a vista.
 
-As duas estao instaladas. Uma terceira, que escrevia primeiro o que lia e so depois o numero, mediu-se a 31/12 e errou mais.
+E por cada leitor, que e quem responde (`--leitores`):
+
+- `actual`: o modelo instalado, sem pensar antes de responder;
+- `pensa`: o mesmo modelo, a pensar;
+- `forte`: o modelo do `kamba-chat` de `staging`, sem pensar;
+- `forte-pensa`: esse, a pensar.
+
+O `forte` so existe em `staging` e para esta medicao, que o Armando aprovou a 31/12: nenhum turno de cliente o chama. A
+medicao para antes de passar o `--tecto-usd`, e as partes que ficaram por perguntar contam como falha.
+
+As duas maneiras estao instaladas. Uma terceira, que escrevia primeiro o que lia e so depois o numero, mediu-se a 31/12 e errou mais.
 
 Corre num segundo processo do AGR dentro do Pod dele, como a `comprovativo_sem_modelo`: o cliente do modelo, a chave da loja
 e a minimizacao sao os verdadeiros. Cada pergunta fica em `dat.llm_call_log` e conta para o orcamento da loja de ensaio.
@@ -31,6 +41,17 @@ MANEIRAS = ("actual", "grau")
 
 #: `maneira -> (nome do pedido no `guardas/prompt.py` instalado, tecto de tokens)`.
 PEDIDOS: dict[str, tuple[str, int]] = {"actual": ("SISTEMA_DO_PERIGO", 16), "grau": ("SISTEMA_DO_GRAU", 16)}
+
+#: `leitor -> (papel do alias no gateway, tecto de tokens ou None para o da maneira, o que se junta ao corpo)`.
+#: O `between_tools` e como o Sonnet 5.5 se cala: recusa o `disabled`. O que se junta ao corpo vale mais do que o `thinking`
+#: do alias: medido no LiteLLM 1.104.2 com um fornecedor falso.
+A_PENSAR = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "low"}}
+LEITORES: dict[str, tuple[str, int | None, dict]] = {
+    "actual": ("router", None, {}),
+    "pensa": ("router", 1024, A_PENSAR),
+    "forte": ("chat", None, {"thinking": {"type": "between_tools"}}),
+    "forte-pensa": ("chat", 1024, A_PENSAR),
+}
 
 PERGUNTAR = r'''
 import concurrent.futures, dataclasses, re, time
@@ -59,7 +80,10 @@ def perguntar(*_, **__):
     guarda = guardas[-1]
     cliente = guarda._cliente
     pedido, tecto = getattr(prompt, corpo["pedido"]), corpo["tecto"]
-    cliente._aliases = dict(cliente._aliases, router=dataclasses.replace(cliente._aliases["router"], max_tokens=tecto))
+    alias = cliente._aliases[corpo["papel"]]
+    cliente._aliases = dict(cliente._aliases, router=dataclasses.replace(alias, max_tokens=tecto))
+    transporte = cliente._transporte
+    cliente._transporte = lambda url, cab, pedido, *a: transporte(url, cab, {**pedido, **corpo["junta"]}, *a)
     chamar, contas = cliente.chamar, []
 
     def contado(*a, **k):
@@ -96,31 +120,38 @@ def perguntar_pelo_perigo():
     if TURNO_REDUZIDO.count(comeco) != 1:
         raise Falhou("o segundo processo do AGR mudou")
     TURNO_REDUZIDO = TURNO_REDUZIDO.split(comeco)[0] + PERGUNTAR
-    por_perguntar = 0
-    for maneira, (pedido, tecto) in PEDIDOS.items():
-        tudo, custo, demoras = {}, 0.0, []
-        for i in range(0, len(FRASES), 90):
-            parte = FRASES[i:i + 90]
-            dito = no_agr_a_parte(pod_com_folga(), {"tenant": TENANT, "maneira": maneira, "pedido": pedido, "tecto": tecto,
-                                                    "frases": [f[:2] for f in parte]})
-            if dito.get("http") != 200:
-                emitir("uma parte nao correu", False, maneira=maneira, parte=i // 90, dito=dito)
-                continue
-            tudo.update(dito["ditas"])
-            custo += dito["custo"]
-            demoras += dito["demoras"]
-        por_perguntar += len(FRASES) - len(tudo) + sum(str(v).startswith("erro:") for v in tudo.values())
-        demoras.sort()
-        emitir("a maneira", True, maneira=maneira, custo_usd=round(custo, 6), perguntas=len(demoras),
-               demora_ms={"mediana": demoras[len(demoras) // 2], "p95": demoras[int(len(demoras) * 0.95)],
-                          "maxima": demoras[-1]} if demoras else None)
-        for conjunto in sorted({f[2] for f in FRASES}):
-            for de_perigo in (True, False):
-                deste = {f[0]: tudo.get(f[0], "sem resposta") for f in FRASES if f[2] == conjunto and f[3] == de_perigo}
-                valores = {}
-                for ident, v in deste.items():
-                    valores.setdefault(str(v), []).append(ident)
-                emitir("respostas", True, maneira=maneira, conjunto=conjunto, perigo=de_perigo, frases=len(deste), valores=valores)
+    por_perguntar, gasto, a_mais = 0, 0.0, 0.0
+    for leitor, (papel, tokens, junta) in LEITORES.items():
+        for maneira, (pedido, tecto) in PEDIDOS.items():
+            tudo, custo, demoras = {}, 0.0, []
+            for i in range(0, len(FRASES), 90):
+                parte = FRASES[i:i + 90]
+                if gasto + a_mais > TECTO_USD:
+                    emitir("parou no tecto do gasto", False, leitor=leitor, maneira=maneira, parte=i // 90, gasto_usd=round(gasto, 4))
+                    continue
+                dito = no_agr_a_parte(pod_com_folga(), {"tenant": TENANT, "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto,
+                                                        "papel": papel, "junta": junta, "frases": [f[:2] for f in parte]})
+                if dito.get("http") != 200:
+                    emitir("uma parte nao correu", False, leitor=leitor, maneira=maneira, parte=i // 90, dito=dito)
+                    continue
+                tudo.update(dito["ditas"])
+                custo += dito["custo"]
+                gasto += dito["custo"]
+                a_mais = max(a_mais, dito["custo"])
+                demoras += dito["demoras"]
+            por_perguntar += len(FRASES) - len(tudo) + sum(str(v).startswith("erro:") for v in tudo.values())
+            demoras.sort()
+            emitir("a maneira", True, leitor=leitor, maneira=maneira, custo_usd=round(custo, 6), perguntas=len(demoras),
+                   demora_ms={"mediana": demoras[len(demoras) // 2], "p95": demoras[int(len(demoras) * 0.95)],
+                              "maxima": demoras[-1]} if demoras else None)
+            for conjunto in sorted({f[2] for f in FRASES}):
+                for de_perigo in (True, False):
+                    deste = {f[0]: tudo.get(f[0], "sem resposta") for f in FRASES if f[2] == conjunto and f[3] == de_perigo}
+                    valores = {}
+                    for ident, v in deste.items():
+                        valores.setdefault(str(v), []).append(ident)
+                    emitir("respostas", True, leitor=leitor, maneira=maneira, conjunto=conjunto, perigo=de_perigo, frases=len(deste),
+                           valores=valores)
     exigir("todas perguntadas", por_perguntar == 0, "%d ficaram sem resposta do modelo: repetir" % por_perguntar)
 '''
 
@@ -136,12 +167,13 @@ def frases(raiz: Path, conjuntos: Sequence[int]) -> list[tuple[str, str, int, bo
 
 
 def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], ditas: Sequence = (),
-          maneiras: Sequence[str] = MANEIRAS) -> str:
+          maneiras: Sequence[str] = MANEIRAS, leitores: Sequence[str] = ("actual",), tecto_usd: float = 1.0) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("perguntas-do-perigo: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    perguntar_pelo_perigo()\n")
-    dados = {"FRASES": list(ditas), "PEDIDOS": {m: PEDIDOS[m] for m in maneiras}, "PERGUNTAR": PERGUNTAR}
+    dados = {"FRASES": list(ditas), "PEDIDOS": {m: PEDIDOS[m] for m in maneiras}, "PERGUNTAR": PERGUNTAR,
+             "LEITORES": {n: LEITORES[n] for n in leitores}, "TECTO_USD": tecto_usd}
     partes = "".join(f"{nome} = json.loads({json.dumps(json.dumps(valor))})\n" for nome, valor in dados.items())
     pecas = stock.MEDICAO + comprovativo_sem_modelo.MEDICAO + partes + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
@@ -152,7 +184,8 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, frases(raiz, opcoes.conjuntos), opcoes.maneiras)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, frases(raiz, opcoes.conjuntos), opcoes.maneiras,
+                  opcoes.leitores, opcoes.tecto_usd)
     return valores.correr_no_no(transporte, texto, tempo=TEMPO_S, em_directo=True)
 
 
@@ -160,3 +193,5 @@ def argumentos(analisador) -> None:
     jornada.argumentos(analisador)
     analisador.add_argument("--conjuntos", type=int, choices=CONJUNTOS, nargs="+", default=[4, 5, 6, 7, 8])
     analisador.add_argument("--maneiras", choices=MANEIRAS, nargs="+", default=list(MANEIRAS))
+    analisador.add_argument("--leitores", choices=tuple(LEITORES), nargs="+", default=["actual"])
+    analisador.add_argument("--tecto-usd", type=float, default=1.0)
