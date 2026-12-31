@@ -12724,7 +12724,7 @@ MUTACOES = [
      "WHEN chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END", "tests_entrada"),
     ("trocar a fotografia: a anterior fica guardada", TIRAR_A_FOTO,
      "CASE WHEN foto_ref IS NULL THEN fotos_retiradas ELSE fotos_retiradas || foto_ref END", "fotos_retiradas", "tests_entrada"),
-    ("trocar a fotografia: dois envios ao mesmo tempo perdem um ficheiro", TIRAR_A_FOTO, "\n     FOR UPDATE\n", "\n", "tests_entrada"),
+    ("trocar a fotografia: o mesmo envio ao mesmo tempo da por retirada a que esta a vista", TIRAR_A_FOTO, "\n     FOR UPDATE\n", "\n", "tests_entrada"),
     ("trocar a fotografia: qualquer um a poe", TIRAR_A_FOTO, 'if (actor.kind !== "dono" || FORMA_DA_CHAVE', "if (FORMA_DA_CHAVE", "tests_entrada"),
     ("trocar a fotografia: uma que ja saiu volta", TIRAR_A_FOTO, 'linha["apagado"] === true || jaSaiu', 'linha["apagado"] === true', "tests_entrada"),
     ("trocar a fotografia: a copia de um produto apagado fica guardada", TIRAR_A_FOTO,

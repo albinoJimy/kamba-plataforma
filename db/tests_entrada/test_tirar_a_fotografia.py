@@ -137,6 +137,14 @@ class TestTirarAFotografia(EncomendasDoCom):
         na_vista, retiradas, _ = self.estado()
         self.assertEqual(sorted([na_vista, *retiradas]), sorted(fotos))
 
+    def test_o_mesmo_envio_varias_vezes_ao_mesmo_tempo_nao_da_por_retirada_a_que_esta_a_vista(self) -> None:
+        for _ in range(4):
+            foto = self.chave()
+            with ThreadPoolExecutor(6) as em_paralelo:
+                self.assertEqual(list(em_paralelo.map(self.por, [foto] * 6)), [(200, True)] * 6)
+            na_vista, retiradas, _ = self.estado()
+            self.assertEqual((na_vista, foto in retiradas), (foto, False), "o lote apagava o ficheiro que o cliente ve")
+
     def test_por_e_so_do_dono_na_loja_dele_e_com_uma_copia_dela(self) -> None:
         foto = self.chave()
         self.assertEqual(self.por(foto, "agente"), (400, "VALIDATION_ERROR"))
