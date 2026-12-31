@@ -15,6 +15,7 @@ depois do ultimo deles.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import threading
 import time
@@ -37,6 +38,7 @@ def iban_de_ensaio(conta: int) -> str:
     return f"AO{98 - int(bban + '102400') % 97:02d}{bban}"
 
 
+RAIZ = Path(__file__).resolve().parents[2]
 IBAN = iban_de_ensaio(123456)
 OUTRO_IBAN = iban_de_ensaio(654321)
 
@@ -307,6 +309,194 @@ class TestDadosBancarios(ComContaBancaria):
                 self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
 
 
+class ComSinais(ComContaBancaria):
+    """Uma loja aberta: so depois disso uma mudanca de conta deixa sinal."""
+
+    CONFIRMADA = "mudanca_de_conta_confirmada"
+    OUTRA = "mudanca_de_conta"
+
+    def setUp(self) -> None:
+        super().setUp()
+        factories.contexto(self.semente, self.tenant)
+        factories.aceitar_contratos_vigentes(self.semente, self.tenant)
+        # Vazia como a de uma loja nova (KAM-595), e antes de abrir: depois, mudar o texto e um sinal.
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
+        self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
+        self.addCleanup(self.repor_a_base)
+
+    def repor_a_base(self) -> None:
+        """Os ensaios de descida da suite correm depois: a `0143` recusa com um IBAN, e a `0156` com um destes sinais.
+        A `ts_signal` e append-only: os *triggers* desligam-se e voltam, como estavam, na mesma instrucao."""
+        self.cursor.connection.rollback()
+        self.identidade.connection.rollback()
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (self.conta,))
+        self.semente.execute(
+            "DO $$ BEGIN ALTER TABLE platform.ts_signal DISABLE TRIGGER USER; "
+            f"DELETE FROM platform.ts_signal WHERE tenant_id = '{self.tenant}'; "
+            "ALTER TABLE platform.ts_signal ENABLE TRIGGER USER; "
+            "ALTER TABLE platform.ts_signal ENABLE ALWAYS TRIGGER ts_signal_confirmada; END $$")
+
+    def sinais(self) -> list[tuple]:
+        self.semente.execute(
+            "SELECT tipo, severidade, detalhe FROM platform.ts_signal WHERE tenant_id = %s ORDER BY criado_at, id",
+            (self.tenant,))
+        return [tuple(linha) for linha in self.semente.fetchall()]
+
+    def mudar(self, iban: str = IBAN) -> None:
+        codigo = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+        self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
+
+
+class TestPorSms(ComSinais):
+    """KAM-616: com o numero do dono igual ao da loja, o codigo vai por SMS e escreve-se no painel."""
+
+    DE_FORA = "d" * 64
+    CERTO, OUTRO = "e" * 64, "f" * 64
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.DA_LOJA = os.urandom(32).hex()
+        self.semente.execute(
+            "UPDATE platform.onboarding_case SET fase = 'activo', phone_hmac = decode(%s, 'hex') WHERE tenant_id = %s RETURNING id::text",
+            (self.DA_LOJA, self.tenant))
+        [self.caso] = self.semente.fetchone()
+        self.semente.execute(
+            "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, numero_confirmado) VALUES (%s, %s, 'pronto', true)",
+            (self.caso, self.tenant))
+        self.semente.execute("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = %s", (self.dono,))
+        self.addCleanup(self.semente.execute, "DELETE FROM platform.onboarding_guia WHERE onboarding_id = %s", (self.caso,))
+
+    def painel(self, sql: str, *argumentos: object) -> object:
+        self.identidade.execute(sql, argumentos)
+        [valor] = self.identidade.fetchone()
+        self.confirmar(self.identidade, self.tenant)
+        return valor
+
+    def no_numero(self) -> bool:
+        return self.painel("SELECT platform.dono_no_numero_da_loja()")
+
+    def mandar(self, hmac: str = CERTO, iban: str = IBAN) -> str:
+        self.assertEqual(self.pedir(iban), "pedido")
+        pedido = self.painel("SELECT id::text FROM platform.payment_account_changes WHERE aplicado_at IS NULL")
+        self.assertIs(self.painel("SELECT platform.conta_bancaria_sms_guardar(%s, %s)", pedido, hmac), True)
+        return pedido
+
+    def conferir(self, pedido: str, hmac: str = CERTO) -> str:
+        return self.painel("SELECT platform.conta_bancaria_confirmar_por_sms(%s, %s)", pedido, hmac)
+
+    def trocar(self, hmac: str, ha: str, estado: str = "feita") -> None:
+        self.semente.execute(
+            "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at) "
+            "VALUES (%s, %s, %s, false, now(), %s, %s, now() - %s::interval)",
+            (self.tenant, uuid.uuid4().hex, hmac, estado, self.dono, ha))
+
+    def test_so_quando_o_numero_do_dono_e_o_da_loja(self) -> None:
+        self.assertTrue(self.no_numero())
+        self.trocar(self.DE_FORA, "5 days", estado="cancelada")
+        self.assertTrue(self.no_numero(), "uma troca que nao se fez nao conta")
+        self.trocar(self.DE_FORA, "4 days")
+        self.assertFalse(self.no_numero())
+        self.trocar(self.DA_LOJA, "3 days")
+        self.assertTrue(self.no_numero(), "voltou ao numero da loja")
+        for fase, sim in (("aguarda_teste", False), ("activo", True)):
+            self.semente.execute("UPDATE platform.onboarding_case SET fase = %s WHERE id = %s", (fase, self.caso))
+            self.assertIs(self.no_numero(), sim, fase)
+        self.semente.execute("UPDATE platform.onboarding_guia SET numero_confirmado = false WHERE onboarding_id = %s", (self.caso,))
+        self.assertFalse(self.no_numero(), "sem o numero conferido com a Meta, na duvida nao")
+
+    def test_o_codigo_certo_muda_a_conta_e_diz_por_onde(self) -> None:
+        pedido = self.mandar()
+        self.assertEqual(self.na_conta(), (None, None, None))
+        self.assertEqual(self.conferir(pedido), "aplicado")
+        self.assertEqual(self.na_conta()[2], IBAN)
+        self.assertEqual(self.conferir(pedido), "invalido", "uma vez so")
+        self.semente.execute(
+            "SELECT contact_id::text, sms_hmac FROM platform.payment_account_changes WHERE id = %s", (pedido,))
+        self.assertEqual(tuple(self.semente.fetchone()), (self.dono, self.CERTO))
+        self.semente.execute(
+            "SELECT actor_type, actor_id FROM platform.audit_log WHERE tenant_id = %s AND entity = 'payment_accounts' "
+            "ORDER BY id DESC LIMIT 1", (self.tenant,))
+        self.assertEqual(tuple(self.semente.fetchone()), ("owner", self.dono))
+        self.assertEqual([tipo for tipo, _, _ in self.sinais()], [self.CONFIRMADA])
+
+    def test_cinco_tentativas_e_o_codigo_certo_ja_nao_serve(self) -> None:
+        pedido = self.mandar()
+        self.assertEqual([self.conferir(pedido, self.OUTRO) for _ in range(5)], ["errado"] * 4 + ["invalido"])
+        self.assertEqual((self.conferir(pedido), self.na_conta()[2]), ("invalido", None))
+
+    def test_o_codigo_de_um_pedido_nao_confirma_outro(self) -> None:
+        primeiro = self.mandar()
+        segundo = self.mandar(self.OUTRO)
+        self.assertEqual((self.conferir(primeiro), self.conferir(segundo)), ("invalido", "errado"))
+        self.assertIs(
+            self.painel("SELECT platform.conta_bancaria_sms_guardar(%s, %s)", segundo, self.CERTO), False, "um codigo por pedido")
+        self.assertEqual(self.na_conta()[2], None)
+
+    def test_fora_do_prazo_ou_cancelado(self) -> None:
+        pedido = self.mandar()
+        self.semente.execute("SELECT sms_prazo - now() BETWEEN interval '4 minutes' AND interval '5 minutes' FROM platform.payment_account_changes WHERE id = %s", (pedido,))
+        self.assertEqual(self.semente.fetchone()[0], True)
+        self.semente.execute("UPDATE platform.payment_account_changes SET sms_prazo = now() - interval '1 minute' WHERE id = %s", (pedido,))
+        self.assertEqual(self.conferir(pedido), "invalido")
+        pedido = self.mandar()
+        self.painel("SELECT platform.conta_bancaria_cancelar()")
+        self.assertEqual(self.conferir(pedido), "invalido")
+
+    def test_as_barreiras_da_confirmacao_sao_as_mesmas(self) -> None:
+        pedido = self.mandar()
+        self.semente.execute("UPDATE platform.contacts SET papel_mudou_at = now() WHERE contact_id = %s", (self.dono,))
+        self.assertEqual(self.conferir(pedido), "dono_recente")
+        self.semente.execute("UPDATE platform.contacts SET papel_mudou_at = NULL WHERE contact_id = %s", (self.dono,))
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'suspenso' WHERE id = %s", (self.conta,))
+        self.assertEqual(self.conferir(pedido), "sem_conta")
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'ativo' WHERE id = %s", (self.conta,))
+        parar = self.cursor_papel("breakglass", self.tenant)
+        parar.execute("SELECT platform.confirmacoes_suspender(NULL, 'telefone roubado', 'ana')")
+        parar.connection.commit()
+        self.assertEqual((self.conferir(pedido), self.na_conta()[2]), ("paradas", None))
+
+    def test_quem_muda_de_numero_a_meio_volta_ao_whatsapp(self) -> None:
+        pedido = self.mandar()
+        self.trocar(self.DE_FORA, "2 days")
+        self.assertEqual((self.conferir(pedido), self.na_conta()[2]), ("invalido", None))
+        self.pedir()
+        novo = self.painel("SELECT id::text FROM platform.payment_account_changes WHERE aplicado_at IS NULL")
+        self.assertIs(self.painel("SELECT platform.conta_bancaria_sms_guardar(%s, %s)", novo, self.CERTO), False)
+        self.assertEqual((self.escrever(), self.na_conta()[2]), ("aplicado", IBAN), "e pelo WhatsApp muda, como antes")
+
+    def test_uma_loja_nao_confirma_a_de_outra(self) -> None:
+        pedido = self.mandar()
+        outra = self.cursor_papel("identity", self.criar_tenant())
+        for sql, espera in (("SELECT platform.dono_no_numero_da_loja()", False),
+                            (f"SELECT platform.conta_bancaria_sms_guardar('{pedido}', '{self.OUTRO}')", False),
+                            (f"SELECT platform.conta_bancaria_confirmar_por_sms('{pedido}', '{self.CERTO}')", "invalido")):
+            outra.execute(sql)
+            self.assertEqual(outra.fetchone()[0], espera, sql)
+        outra.connection.commit()
+        self.assertEqual(self.conferir(pedido), "aplicado")
+
+    def test_quem_nao_escreve_nem_le(self) -> None:
+        nada = "00000000-0000-4000-8000-000000000000"
+        for papel, sql in (
+            ("app", f"SELECT platform.conta_bancaria_confirmar_por_sms('{nada}', '{self.CERTO}')"),
+            ("app", f"SELECT platform.conta_bancaria_sms_guardar('{nada}', '{self.CERTO}')"),
+            ("app", "SELECT platform.dono_no_numero_da_loja()"),
+            ("batch", f"SELECT platform.conta_bancaria_confirmar_por_sms('{nada}', '{self.CERTO}')"),
+            ("identity", "SELECT sms_hmac FROM platform.payment_account_changes"),
+            ("identity", "UPDATE platform.payment_account_changes SET sms_tentativas = 0"),
+        ):
+            with self.subTest(papel=papel, sql=sql):
+                self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
+
+    def test_os_limites_sao_os_do_codigo_de_entrada(self) -> None:
+        otp = (RAIZ / "packages/core-ts/src/inscricao/otp.ts").read_text(encoding="utf-8")
+        revisao = (RAIZ / "db/migrations/versions/0216_conta_confirmada_por_sms.py").read_text(encoding="utf-8")
+        for la, ca in (("TENTATIVAS_MAXIMAS", "TENTATIVAS"), ("TTL_MINUTOS", "MINUTOS")):
+            self.assertEqual(
+                re.search(rf"export const {la} = (\d+);", otp)[1], re.search(rf"^{ca} = (\d+)$", revisao, re.MULTILINE)[1])
+
+
 class TestQuemEsperaPorQuem(ComContaBancaria):
     """KAM-519: a tranca das confirmacoes antes da linha da loja, em todas as funcoes que pedem as duas."""
 
@@ -393,47 +583,12 @@ class TestQuemEsperaPorQuem(ComContaBancaria):
         self.assertEqual([nome for nome, certa in ordens.items() if not certa], [])
         # As que ja pedem as duas: sem elas, as expressoes deixaram de as reconhecer.
         self.assertLessEqual(
-            {"definir_dono", "confirmador_pedir", "conta_bancaria_confirmar"},
+            {"definir_dono", "confirmador_pedir", "conta_bancaria_confirmar", "conta_bancaria_confirmar_por_sms"},
             {nome.removeprefix("platform.").split("(")[0] for nome in ordens})
 
 
-class TestOSinalDaMudanca(ComContaBancaria):
+class TestOSinalDaMudanca(ComSinais):
     """KAM-504: so a mudanca que o dono confirmou, com o mesmo dono ha 30 dias, e `mudanca_de_conta_confirmada`."""
-
-    CONFIRMADA = "mudanca_de_conta_confirmada"
-    OUTRA = "mudanca_de_conta"
-
-    def setUp(self) -> None:
-        super().setUp()
-        factories.contexto(self.semente, self.tenant)
-        factories.aceitar_contratos_vigentes(self.semente, self.tenant)
-        # Vazia como a de uma loja nova (KAM-595), e antes de abrir: depois, mudar o texto e um sinal.
-        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
-        self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
-        self.addCleanup(self.repor_a_base)
-
-    def repor_a_base(self) -> None:
-        """Os ensaios de descida da suite correm depois: a `0143` recusa com um IBAN, e a `0156` com um destes sinais.
-        A `ts_signal` e append-only: os *triggers* desligam-se e voltam, como estavam, na mesma instrucao."""
-        self.cursor.connection.rollback()
-        self.identidade.connection.rollback()
-        self.semente.execute(
-            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (self.conta,))
-        self.semente.execute(
-            "DO $$ BEGIN ALTER TABLE platform.ts_signal DISABLE TRIGGER USER; "
-            f"DELETE FROM platform.ts_signal WHERE tenant_id = '{self.tenant}'; "
-            "ALTER TABLE platform.ts_signal ENABLE TRIGGER USER; "
-            "ALTER TABLE platform.ts_signal ENABLE ALWAYS TRIGGER ts_signal_confirmada; END $$")
-
-    def sinais(self) -> list[tuple]:
-        self.semente.execute(
-            "SELECT tipo, severidade, detalhe FROM platform.ts_signal WHERE tenant_id = %s ORDER BY criado_at, id",
-            (self.tenant,))
-        return [tuple(linha) for linha in self.semente.fetchall()]
-
-    def mudar(self, iban: str = IBAN) -> None:
-        codigo = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
-        self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
 
     def test_o_sinal_diz_que_foi_o_dono_e_nada_da_conta(self) -> None:
         self.mudar()

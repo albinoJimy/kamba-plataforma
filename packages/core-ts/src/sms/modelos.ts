@@ -76,6 +76,7 @@ export type Finalidade = (typeof FINALIDADES)[number];
 /** Os modelos que existem. Um nome fora daqui não tem como ser enviado. */
 export const NOMES_DE_MODELO = [
   "otp_posse_telefone",
+  "otp_conta_bancaria",
   "revisao_aprovado",
   "revisao_rejeitado",
   "revisao_pedir_info",
@@ -210,6 +211,15 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo:
       "KAMBA: o seu codigo de confirmacao e {codigo}. " +
       "Valido {validade_min} min. Nao partilhe este codigo.",
+    parametros: ["codigo", "validade_min"],
+  },
+  // KAM-616: diz o que o código faz, para quem não o pediu não o dar a ninguém. *Proposta*, por aprovar.
+  otp_conta_bancaria: {
+    nome: "otp_conta_bancaria",
+    finalidade: "otp",
+    corpo:
+      "KAMBA: {codigo} muda a conta bancaria da sua loja. Valido {validade_min} min. " +
+      "Se nao foi voce, nao de este codigo a ninguem e fale com a KAMBA.",
     parametros: ["codigo", "validade_min"],
   },
   // Os cinco avisos da fila de revisão (KAM-196). Nenhum diz o nome do dono, o

@@ -3491,6 +3491,9 @@ INVENTARIO["payment_account_changes"] = {
     "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "aplicado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "sms_hmac": ("text", SIM, None, "nao — HMAC do codigo por SMS, nunca o codigo (KAM-616)"),
+    "sms_prazo": ("timestamp with time zone", SIM, None, "nao"),
+    "sms_tentativas": ("smallint", NAO, "0", "nao"),
 }
 
 #: Os sitios onde a loja tem stock, e quanto ha em cada um (KAM-391). **Nenhum dado de cliente.**
@@ -5895,6 +5898,9 @@ class TestInventario(ComBase):
                     "payment_account_changes_codigo_ck",
                     "payment_account_changes_dados_ck",
                     "payment_account_changes_pkey",
+                    # KAM-616 (0216).
+                    "payment_account_changes_sms_ck",
+                    "payment_account_changes_sms_hmac_ck",
                     "payment_accounts_dados_bancarios_ck",
                     "manual_confirmations_comprovativo_ck",
                     "payment_confirmer_requests_codigo_ck",

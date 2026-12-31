@@ -1978,6 +1978,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.conta_bancaria_pedir(p_banco text, p_titular text, p_iban text, p_codigo_resumo text)",
         "platform.conta_bancaria_cancelar()",
         "platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)",
+        "platform.dono_no_numero_da_loja()",
+        "platform.conta_bancaria_sms_guardar(p_id uuid, p_hmac text)",
+        "platform.conta_bancaria_confirmar_por_sms(p_id uuid, p_hmac text)",
     )
 
     #: KAM-441: os canais de uma conta da Meta e a contagem dos avisos em vigor, so do `kamba_resolver`; e se a loja do

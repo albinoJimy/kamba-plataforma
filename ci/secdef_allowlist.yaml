@@ -1036,6 +1036,29 @@ funcoes:
       sinal `mudanca_de_conta_confirmada` (`mudanca_de_conta`, se o dono mudou ha menos de 30 dias; KAM-504). So o tenant do contexto. `EXECUTE` so do `kamba_app`.
       `db/tests_pagamentos/test_transferencia.py` mede quem escreve, o prazo, a paragem e os papeis.
 
+  - funcao: platform.dono_no_numero_da_loja()
+    adr: ADR-013
+    razao: >-
+      Se o numero do dono de hoje e o da loja, ja conferido com a Meta (KAM-616). O `kamba_identity` nao le a
+      `onboarding_case` toda nem a `onboarding_guia`, e continua a nao ler: daqui sai sim ou nao, so do tenant do
+      contexto. `EXECUTE` so do `kamba_identity`. `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_sms_guardar(p_id uuid, p_hmac text)
+    adr: ADR-013
+    razao: >-
+      Prende o HMAC de um codigo por SMS a um pedido vivo, uma so vez e por cinco minutos (KAM-616). Com `UPDATE`, o
+      `kamba_identity` escolhia o prazo e as tentativas. Recusa se o numero do dono nao for o da loja. So o tenant do
+      contexto. `EXECUTE` so do `kamba_identity`. `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_confirmar_por_sms(p_id uuid, p_hmac text)
+    adr: ADR-013
+    razao: >-
+      O dono, com o numero da loja, escreveu no painel o codigo do SMS (KAM-616, decisao do fundador de 2026-12-31).
+      Conta a tentativa, compara, e chama a `conta_bancaria_confirmar`, que o `kamba_identity` continua a nao executar:
+      as 24 horas, a paragem, a auditoria e o sinal sao os dela. So o tenant do contexto. `EXECUTE` so do
+      `kamba_identity`. `db/tests_pagamentos/test_transferencia.py` mede as tentativas, o prazo, a troca de numero a
+      meio, os tenants e os papeis.
+
   - funcao: platform.canais_do_waba(p_waba_id text)
     adr: ADR-010
     razao: >-
