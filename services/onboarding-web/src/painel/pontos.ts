@@ -64,22 +64,25 @@ export interface PontosDoPainel {
 }
 
 /**
- * A faixa das páginas por onde se entra (KAM-615): sem um ponto activo, e sem uma zona de entrega activa, o
- * Assistente mostra os produtos e não regista a encomenda (`loja_sem_pontos`, e as modalidades do COM). Sem a
- * leitura não se diz nada: era assustar sem saber. *Proposta.*
+ * A faixa das páginas por onde se entra (KAM-615): sem um ponto activo, o Assistente mostra os produtos e não regista
+ * a encomenda (`loja_sem_pontos`). Uma zona activa também serve, mas só com a entrega em casa ligada: é o que decide
+ * as modalidades no COM. Sem a leitura não se diz nada: era assustar sem saber. *Proposta.*
  */
 export async function faixaDoLevantamento(
-  { pontos, zonas }: Pick<OpcoesDoPainel, "pontos" | "zonas">,
+  { pontos, zonas, entregaEmCasa }: Pick<OpcoesDoPainel, "pontos" | "zonas" | "entregaEmCasa">,
   s: SessaoDoPainel,
   falhou: (erro: unknown) => void,
 ): Promise<string> {
   if (pontos === undefined) return "";
+  const entregas = entregaEmCasa === true ? zonas : undefined;
   try {
-    const lidos = await pontos.listarPontos(s.tenantId, actor(s));
-    if (lidos.tipo !== "ok" || lidos.valor.some((p) => p.activo)) return "";
-    const entregas = await zonas?.listarZonas(s.tenantId, actor(s));
-    if (entregas !== undefined && (entregas.tipo !== "ok" || entregas.valor.some((z) => z.activa))) return "";
-    const ouEntrega = zonas === undefined ? "" : ', ou uma <a href="/painel/zonas">zona de entrega</a>';
+    const [onde, para] = await Promise.all([pontos.listarPontos(s.tenantId, actor(s)), entregas?.listarZonas(s.tenantId, actor(s))]);
+    if (onde.tipo !== "ok" || (para !== undefined && para.tipo !== "ok")) {
+      falhou(new Error("o COM não deu os pontos ou as zonas"));
+      return "";
+    }
+    if (onde.valor.some((p) => p.activo) || para?.valor.some((z) => z.activa) === true) return "";
+    const ouEntrega = para === undefined ? "" : ', ou uma <a href="/painel/zonas">zona de entrega</a>';
     return `<p class="aviso" data-vender="sem_ponto">A sua loja não consegue registar pedidos: falta dizer onde se levantam. Escreva um <a href="/painel/pontos">ponto de levantamento</a>${ouEntrega}.</p>`;
   } catch (erro) {
     falhou(erro);

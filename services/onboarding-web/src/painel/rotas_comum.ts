@@ -95,6 +95,8 @@ export interface OpcoesDoPainel {
   readonly definicoes?: DefinicoesDoPainel | undefined;
   /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly zonas?: ZonasDoPainel | undefined;
+  /** KAM-615: o cliente pode receber em casa. As zonas sozinhas não o deixam (KAM-395). */
+  readonly entregaEmCasa?: boolean | undefined;
   /** KAM-397: os pontos de levantamento. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly pontos?: PontosDoPainel | undefined;
   /** KAM-391: o stock por ponto. Ausente com a flag desligada: as três rotas dão 404 e nada se mostra. */
