@@ -299,8 +299,9 @@ def por_onde_recebe(dono):
     try:
         conta_por_sms(dono, painel)
     finally:
-        sql("/*q:sem_o_guia*/ DELETE FROM platform.onboarding_guia WHERE onboarding_id = '%s';" % dono.id)
-        dono.por_a_fase("aguarda_es")
+        with a_repor():
+            sql("/*q:sem_o_guia*/ DELETE FROM platform.onboarding_guia WHERE onboarding_id = '%s';" % dono.id)
+            dono.por_a_fase("aguarda_es")
 
 
 def conta_por_sms(dono, painel):
