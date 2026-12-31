@@ -18,6 +18,7 @@ import contextlib
 import hashlib
 import hmac
 import http.client
+import http.server
 import json
 import os
 import re
@@ -714,6 +715,142 @@ class TestDocumentosDaLoja(ComServico):
         with urllib.request.urlopen(pedido, timeout=20) as r:
             self.assertEqual(r.status, 200)
         self.assertEqual(sorted(self.avisos(registo)), [("aprovado", None, True), ("ligar_numero", None, False)])
+
+    # ------------------------------------------------------------------ o numero da loja (KAM-550)
+
+    @contextlib.contextmanager
+    def com_o_guia(self):
+        """O `onboarding-web` com a pagina de ligar o numero. No lugar do `gwy-canais` fica o que ele deixa na base: o canal, por activar."""
+        ensaio, credencial = self, secrets.token_urlsafe(32)
+
+        class Canais(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_args) -> None:
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                pedido = json.loads(self.rfile.read(int(self.headers["content-length"])))
+                certo = (self.path, self.headers["x-kamba-interno"]) == ("/internal/channels", credencial)
+                if certo:
+                    with contextlib.closing(ligacao.ligar("admin")) as propria:
+                        cursor = propria.cursor()
+                        canal = (pedido["tenant_id"], pedido["phone_number_id"], pedido["waba_id"])
+                        cursor.execute("UPDATE platform.tenant_channels SET estado = 'pendente' "
+                                       "WHERE tenant_id = %s AND phone_number_id = %s AND waba_id = %s RETURNING id", canal)
+                        if cursor.fetchone() is None:
+                            cursor.execute("INSERT INTO platform.tenant_channels (tenant_id, phone_number_id, waba_id, token_ref, channel_mode, estado, vertical) "
+                                           "VALUES (%s, %s, %s, 'ensaio', 'coexistencia', 'pendente', 'vendedor')", canal)
+                        propria.commit()
+                self.send_response(201 if certo else 401)
+                self.send_header("content-length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        canais = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Canais)
+        threading.Thread(target=canais.serve_forever, daemon=True).start()
+        do_guia = {
+            "KAMBA_LIGAR_NUMERO": "ligada", "KAMBA_META_APP_ID": "1", "KAMBA_META_ES_CONFIG_ID": "ensaio",
+            "ONBOARDING_ORIGEM": "https://ensaio.invalid", "ONBOARDING_GWY_INTERNO_URL": f"http://127.0.0.1:{canais.server_address[1]}",
+            "KAMBA_SECRET_GWY_CANAIS_TOKEN": credencial,
+        }
+
+        def trocar_o_web(env: dict, nome: str) -> None:
+            ensaio.web.parar()
+            type(ensaio).web = node.lancar("services/onboarding-web", "src/server.ts", env, nome, porta=ensaio.p_web)
+            ensaio.processos.append(ensaio.web)
+            ensaio.esperar_que_responda(ensaio.web, ensaio.p_web)
+
+        try:
+            trocar_o_web(self.ambiente_do_web | do_guia, "documentos-web-guia")
+            yield
+        finally:
+            canais.shutdown()
+            canais.server_close()
+            trocar_o_web(self.ambiente_do_web, "documentos-web-sem-guia")
+
+    def ligar_o_numero(self, registo: str, dono: str, numero: str) -> None:
+        """O dono carrega em «Ligar» e acaba a janela da Meta. Que o numero e o dele diz-o a Meta (KAM-541), e aqui o ensaio."""
+        self.assertEqual(self.pedir("POST", "/api/es/iniciar", {}, dono)[1].get("desfecho"), "popup", self.web.diagnostico())
+        codigo, lido, _ = self.pedir("POST", "/api/es/concluir", {"code": "ensaio", "waba_id": f"W{numero}", "phone_number_id": numero}, dono)
+        self.assertEqual((codigo, lido.get("estado")), (200, "subscrito"), f"{lido}{self.web.diagnostico()}")
+        self.cursor().execute("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = %s", (registo,))
+
+    def passar_horas(self, registo: str, horas: int) -> None:
+        """So o relogio anda: as horas da ligacao e do prazo vao para tras, e nenhum estado muda."""
+        def uma_so(cursor) -> None:
+            cursor.execute("UPDATE platform.onboarding_guia SET iniciado_at = iniciado_at - make_interval(hours => %s), "
+                           "numero_ligado_at = numero_ligado_at - make_interval(hours => %s) WHERE onboarding_id = %s", (horas, horas, registo))
+            cursor.execute("UPDATE platform.channel_coexistence x SET iniciado_em = x.iniciado_em - make_interval(hours => %s), "
+                           "prazo_em = x.prazo_em - make_interval(hours => %s) FROM platform.onboarding_case c "
+                           "WHERE c.tenant_id = x.tenant_id AND c.id = %s", (horas, horas, registo))
+
+        with contextlib.closing(ligacao.ligar("admin")) as propria:
+            uma_so(propria.cursor())
+            propria.commit()
+
+    def guia(self, registo: str) -> tuple:
+        return tuple(self.uma("SELECT estado, motivo FROM platform.onboarding_guia WHERE onboarding_id = %s", registo))
+
+    def test_o_dono_sabe_por_sms_como_vai_a_ligacao_do_numero(self) -> None:
+        """KAM-550: do convite da lista ao numero que cai, com o guia mudado so pela pagina e pela volta do lote (KAM-543)."""
+        registo, dono, papel = self.registar()
+        self.aprovar(registo, dono, papel)
+        self.ate_ao_aviso(registo, ("aprovado", None, True))
+        cursor = self.cursor()
+        cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja', 'onboarding' "
+                       "FROM platform.onboarding_case WHERE id = %s", (registo,))
+        vagas = self.uma("SELECT es_max_por_7d FROM platform.onboarding_capacity")
+        self.addCleanup(lambda: self.cursor().execute("UPDATE platform.onboarding_capacity SET es_max_por_7d = %s", (vagas,)))
+        cursor.execute("UPDATE platform.onboarding_capacity SET es_max_por_7d = 0")
+        self.por_a_fase(registo, "aguarda_es")
+        self.ate_ao_aviso(registo, ("aprovado", None, True), ("ligar_numero", None, True))
+        esperados = self.avisos(registo)
+        antes = len(esperados)
+
+        def so_mais_um(aviso: str) -> None:
+            """O SMS sai, e tres voltas depois continua a ser um."""
+            esperados.append((aviso, None, True))
+            self.ate_ao_aviso(registo, *esperados)
+            time.sleep(3)
+            self.assertEqual(self.avisos(registo), esperados)
+            enviados = self.web.registo.read_text(encoding="utf-8").count("aviso_do_registo_enviado")
+            self.assertEqual(enviados, len(esperados) - antes, "um SMS por aviso, contado em quem o manda")
+
+        with self.com_o_guia():
+            self.assertEqual(self.pedir("POST", "/api/es/preflight", {
+                "versao_da_app": "2.24.17", "app_aberta_recentemente": True, "numero_em_whatsapp_pessoal": False,
+                "cartao_internacional": True, "dono_presente": True}, dono)[1].get("pode_abrir"), True, self.web.diagnostico())
+            # Sem vaga na Meta fica na lista, e quem o convida e a volta do lote.
+            self.assertEqual(self.pedir("POST", "/api/es/iniciar", {}, dono)[1].get("desfecho"), "lista_espera", self.web.diagnostico())
+            self.assertEqual(self.estado(dono)["etapa"], "vaga")
+            cursor.execute("UPDATE platform.onboarding_capacity SET es_max_por_7d = 1000")
+            so_mais_um("ligar_numero")
+
+            numero = f"10{secrets.randbelow(10**12):012d}"
+            self.ligar_o_numero(registo, dono, numero)
+            self.por_a_fase(registo, "aguarda_catalogo")  # a saga, logo que ha canal
+            self.assertTrue(esperar_por(lambda: self.guia(registo) == ("a_sincronizar", None), 20), self.lote.diagnostico())
+            self.passar_horas(registo, 11)
+            time.sleep(3)
+            self.assertEqual(self.avisos(registo), esperados, "as 11 horas ainda nao se diz nada")
+            self.passar_horas(registo, 1)
+            so_mais_um("sincronizacao_lembrete")
+            # Ninguem aceitou os pedidos: o ensaio nao tem o token da loja, e nada vai a Meta.
+            self.passar_horas(registo, 12)
+            so_mais_um("sincronizacao_falhou")
+            self.assertEqual(self.guia(registo), ("falhado", "sincronizacao_vencida"))
+            self.assertEqual(self.estado(dono)["etapa"], "ligar", "a pagina para onde o SMS o manda deixa-o ligar outra vez")
+
+            # Liga outra vez, e agora a Meta avisa que o numero caiu: o canal e o `worker-canal` que o muda.
+            self.ligar_o_numero(registo, dono, numero)
+            self.assertTrue(esperar_por(lambda: self.guia(registo) == ("a_sincronizar", None), 20), self.lote.diagnostico())
+            cursor.execute("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE phone_number_id = %s", (numero,))
+            so_mais_um("reconectar")
+            self.assertEqual(self.guia(registo), ("desligado", None))
+
+            # Ligado de novo, nada mais ha a dizer.
+            self.ligar_o_numero(registo, dono, numero)
+            time.sleep(3)
+            self.assertEqual(self.avisos(registo), esperados)
 
     def test_dois_extractos_do_mesmo_banco_nao_sao_o_mesmo_documento(self) -> None:
         def marcas(registo: str) -> list[str]:
