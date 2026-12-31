@@ -12,7 +12,8 @@ Se a loja do **certo** nascer sozinha, o que pede o atendimento configurado (KAM
 vazia que o lote lhe da, a faixa do painel que diz que a loja nao recebe, e a faixa a sair quando o dono liga o dinheiro.
 Le-se tambem a faixa que diz que falta o ponto de levantamento, e o dono, com o numero da loja, escreve a conta bancaria e
 confirma-a com o codigo do SMS. A seguir muda de numero duas vezes, uma ao fim das 72 horas, que se recuam, e outra com o
-codigo do numero antigo: so o ultimo numero entra, e os avisos por SMS vao atras dele. **A loja nao abre a serio:** para isso
+codigo do numero antigo: so o ultimo numero entra, e os avisos por SMS vao atras dele: um
+pedido a espera, escrito a mao, da um SMS para esse numero, e a seguir cancela-se. **A loja nao abre a serio:** para isso
 e preciso um numero na Meta. Durante essa parte a fase `activo` e o guia do numero escrevem-se a mao, e voltam atras logo a
 seguir. O contacto do dono, que so nasce quando a loja abre, escreve-se tambem a mao, e fica: e de uma loja que a seguir se
 desfaz.
@@ -118,6 +119,35 @@ if (p.marcas === true) {
 if (p.contem !== undefined) saida.contem = p.contem.map((pedaco) => (saida.texto ?? '').includes(pedaco));
 delete saida.texto;
 process.stdout.write('\n' + JSON.stringify(saida) + '\n');
+"""
+
+#: No `onboarding-lote`: uma volta dos SMS ao dono, so para a loja dada e ao meio-dia de amanha. Diz a qual dos numeros dados foi
+#: cada SMS, pela posicao na lista: nenhum numero sai daqui. A loja nao se procura na lista do lote, porque nao esta aberta.
+NODE_DO_AVISO = r"""
+import pg from 'pg';
+const { lerConfiguracao, opcoesDoConjunto, smsAoDono } = await import(process.cwd() + '/src/lote/processo.ts');
+const { MetricasDoSms, voltaDoSmsAoDono } = await import('@kamba/core-ts/avisos');
+const { destinoCorresponde } = await import('@kamba/core-ts/sms');
+const { tenant, numeros } = JSON.parse(process.env.KAMBA_ENSAIO);
+const config = lerConfiguracao(process.env);
+const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, 'app'));
+const foram = [], ditos = [];
+try {
+  const o = await smsAoDono({ lote: app, app, ambiente: config.ambiente, env: process.env, metricas: new MetricasDoSms(),
+    log: { error: (c) => ditos.push(c.outcome) } });
+  let volta = null;
+  if (o !== null) {
+    const sms = { nome: o.sms.nome, send: (destino, ...resto) => {
+      foram.push(numeros.findIndex((n) => destinoCorresponde(destino.hmac, n, [o.pepper])));
+      return o.sms.send(destino, ...resto);
+    } };
+    const agora = new Date(new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T11:00:00.000Z');
+    volta = await voltaDoSmsAoDono({ ...o, sms, lote: { query: async () => ({ rows: [{ tenant_id: tenant }] }) }, agora: () => agora });
+  }
+  console.log(JSON.stringify({ ligado: o !== null, foram, volta, ditos }));
+} finally {
+  await app.end();
+}
 """
 
 MEDICAO = r'''
@@ -374,6 +404,35 @@ def conta_por_sms(dono, painel):
            estado=r["estado"], erro=(r["json"] or {}).get("erro"))
 
 
+def sms_de_um_pedido(dono, numeros):
+    """KAM-552: um pedido a espera do dono, com a janela fechada, da um SMS. Devolve o que o lote disse, e o estado do aviso.
+    O pedido escreve-se a mao, como o aviso guardado: esta loja nao tem catalogo nem clientes."""
+    loja = um("/*q:loja_do_registo*/ SELECT tenant_id FROM platform.onboarding_case WHERE id = '%s';" % dono.id)
+    pedido = um("/*q:pedido_a_espera*/ WITH c AS (INSERT INTO platform.contacts (tenant_id) VALUES ('%s') RETURNING tenant_id, contact_id), "
+                "o AS (INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot) "
+                "SELECT tenant_id, contact_id, gen_random_uuid(), 100, '[]'::jsonb FROM c RETURNING tenant_id, id) "
+                "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, order_id, estado, motivo) "
+                "SELECT tenant_id, 'agr', gen_random_uuid(), 'dono', 'order.created', id, 'guardado', 'janela_fechada' FROM o "
+                "RETURNING order_id;" % loja)
+    try:
+        feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/onboarding-lote", "-c", "onboarding-lote", "--",
+                        *(ESPEC["lancador"] + ["/bin/sh", "-c", 'cd services/onboarding-web && KAMBA_ENSAIO="$1" exec node --input-type=module -e "$0"',
+                                               NODE_DO_AVISO, json.dumps({"tenant": loja, "numeros": numeros})]), entrada="", tempo=90)
+        try:
+            lido = json.loads(feito.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError):
+            raise Falhou("o Pod do lote nao respondeu (codigo %d)" % feito.returncode)
+        estados = [l[0] for l in sql("/*q:sms_do_pedido*/ SELECT estado FROM platform.owner_notices WHERE tenant_id = '%s' AND canal = 'sms' "
+                                     "AND gatilho = 'avisos_por_dar';" % loja)]
+        return lido, estados
+    finally:
+        with a_repor():
+            sql("/*q:sem_o_pedido*/ BEGIN; DELETE FROM platform.held_notices WHERE tenant_id = '%(l)s' AND order_id = '%(p)s'; "
+                "WITH o AS (UPDATE platform.orders_mirror SET estado = 'cancelada', version = version + 1 WHERE id = '%(p)s' RETURNING *) "
+                "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind) "
+                "SELECT tenant_id, id, 'criada', 'cancelada', version, 'cliente_cancela', 'sistema' FROM o; COMMIT;" % {"l": loja, "p": pedido})
+
+
 def mudar_de_numero(dono, painel):
     """KAM-545, 551 e 552: o dono muda de numero, e so o ultimo entra e recebe os avisos por SMS."""
     def pedir(sessao, metodo, caminho, corpo=None, contem=()):
@@ -444,9 +503,15 @@ def mudar_de_numero(dono, painel):
     r = pedir(painel, "GET", "/painel/avisos", contem=["Os avisos por SMS est\u00e3o ligados.", novo[-3:]])
     exigir("os avisos por SMS foram atras do numero", r["contem"] == [True, True] and no_registo("painel_sms_passado") >= passados + 2,
            "a pagina ou o registo nao o dizem", visto=r["contem"])
+    lido, estados = sms_de_um_pedido(dono, [antigo, do_meio, novo])
+    exigir("o SMS de um pedido a espera vai para o numero novo", lido["foram"] == [2] and estados == ["entregue"],
+           "nao saiu um so, ou foi para outro (0 e o primeiro numero, 1 o do meio)", escrito_a_mao=True, lote=lido, sms=estados)
     r = pedir(painel, "GET", "/painel/conta-bancaria", contem=['data-codigo="sms"'])
     exigir("com outro numero, a conta ja nao se confirma por SMS", (r["estado"], r["contem"]) == (200, [False]), "a pagina ainda o oferece", estado=r["estado"])
-    sem_numero = um("/*q:trocas_do_codigo_anterior*/ SELECT count(*) FROM platform.owner_phone_changes WHERE estado = 'feita' AND telefone_enc IS NULL;")
+    sem_numero = um("/*q:trocas_do_codigo_anterior*/ SELECT count(*) FROM platform.owner_phone_changes t WHERE t.estado = 'feita' AND t.telefone_enc IS NULL "
+                   # Numa segunda troca, a primeira perde o numero de proposito: so conta a ultima de cada loja.
+                   "AND NOT EXISTS (SELECT 1 FROM platform.owner_phone_changes d WHERE d.tenant_id = t.tenant_id AND d.estado = 'feita' "
+                   "AND d.decidido_at > t.decidido_at);")
     emitir("trocas feitas pelo codigo anterior", True, trocas=int(sem_numero))
     dono.voltar()
 
@@ -614,7 +679,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], *, co
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("registo-da-loja: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_o_registo()\n")
-    pecas = f"NODE_DO_REGISTO = {ascii(NODE)}\nCOM_PESSOA = {com_pessoa}\n{MEDICAO}"
+    pecas = f"NODE_DO_REGISTO = {ascii(NODE)}\nNODE_DO_AVISO = {ascii(NODE_DO_AVISO)}\nCOM_PESSOA = {com_pessoa}\n{MEDICAO}"
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
 
 

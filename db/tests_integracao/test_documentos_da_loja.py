@@ -94,7 +94,7 @@ class TestDocumentosDaLoja(ComServico):
             "PORT": str(cls.p_web),
         }
         cls.web = node.lancar("services/onboarding-web", "src/server.ts", cls.ambiente_do_web, "documentos-web", porta=cls.p_web)
-        cls.lote = node.lancar("services/onboarding-web", "src/lote.ts", comuns | {
+        cls.ambiente_do_lote = comuns | {
             "KAMBA_LOTE_DB_URL": url_da_base("batch"), "KAMBA_LOTE_APP_DB_URL": url_da_base("app"),
             "KAMBA_QUEUE_URL": node.url_da_fila(), "LOTE_PORT": str(p_lote), "LOTE_INTERVALO_MS": "1000",
             "LOTE_INTERNO_PORT": str(p_interna), "ONBOARDING_ORIGEM": "https://ensaio.invalid",
@@ -106,7 +106,8 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_STORAGE_BUCKET": "ensaio", "KAMBA_STORAGE_REGION": "ao-1",
             "KAMBA_STORAGE_DESTINO_COUNTRY": "AO", "KAMBA_STORAGE_DESTINO_PROVIDER": "ensaio",
             "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID": "ensaio", "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": secrets.token_hex(16),
-        }, "documentos-lote", porta=p_lote)
+        }
+        cls.lote = node.lancar("services/onboarding-web", "src/lote.ts", cls.ambiente_do_lote, "documentos-lote", porta=p_lote)
         cls.processos += [cls.web, cls.lote]
         for processo, porta in ((cls.com, p_com), (cls.conversor, p_conversor), (cls.web, cls.p_web), (cls.lote, p_lote)):
             cls.esperar_que_responda(processo, porta)
@@ -755,7 +756,9 @@ class TestDocumentosDaLoja(ComServico):
             texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
             self.assertEqual(trocas, 1, constante)
         estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {"onboarding-web": str(self.web.registo)},
-                  "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": {"KAMBA_DOCUMENTOS_DA_LOJA": "ligada"}}}
+                  "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": self.ambiente_do_lote | {
+                      # O processo do ensaio corre sem os SMS ao dono: so a medicao os da, na volta que pede (KAM-552).
+                      n: self.ambiente_do_web[n] for n in ("KAMBA_AVISOS_POR_SMS", "KAMBA_SECRET_KEK_CONTACTO_DONO", "KAMBA_SECRET_PEPPER_SMS_DESTINO")}}}
         ordens = {"pedir-documento": ("ana",), "aprovar-caso": ("ana", "rui")}
         saida, recusas = [], iter(("ana", "rui"))
         with tempfile.TemporaryFile("w+") as erros, subprocess.Popen(
@@ -788,7 +791,8 @@ class TestDocumentosDaLoja(ComServico):
                       "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso",
                       "a loja nasceu com a conta para receber, vazia", "a faixa em /painel/canal", "o dono liga o dinheiro na loja",
                       "com o dinheiro ligado, sem faixa em /painel/encomendas", "falta o ponto de levantamento, em /painel/canal",
-                      "um codigo errado nao muda a conta", "o codigo certo muda a conta", "a limpeza", "a conta da loja desfeita revogou-se"):
+                      "um codigo errado nao muda a conta", "o codigo certo muda a conta",
+                      "o SMS de um pedido a espera vai para o numero novo", "a limpeza", "a conta da loja desfeita revogou-se"):
             self.assertTrue(passos[passo]["ok"], passo)
         self.assertEqual({p for p in passos if passos[p].get("fase_escrita_a_mao")},
                          {"certo: fase activo", "certo: fase aguarda_es", "certo: fase cancelado", "ilegivel: fase abandonado"})
