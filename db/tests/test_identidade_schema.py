@@ -942,7 +942,8 @@ class TestDowngradeDa0003(unittest.TestCase):
         # passa para a chave actual, e as duas que dizem de quem sao.
         # **(22, 94, 8) e nao (22, 93, 8) desde o KAM-595.** Se a conta diz para onde transferir, para o painel.
         # **(22, 96, 8) e nao (22, 94, 8) desde o KAM-616.** Que pedido espera o codigo por SMS, e ate quando.
-        self.assertEqual(em_head["identidade"], (True, 22, 96, 8))
+        # **(22, 98, 8) e nao (22, 96, 8) desde o KAM-618.** As duas pesquisas do registo, o NIF e o telefone, que refaz.
+        self.assertEqual(em_head["identidade"], (True, 22, 98, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.

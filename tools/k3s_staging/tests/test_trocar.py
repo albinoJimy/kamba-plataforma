@@ -245,7 +245,7 @@ class TestClassificar(unittest.TestCase):
     def test_cada_anel_diz_como_se_prova_que_a_antiga_ja_nao_faz_falta(self):
         for anterior in CLASSIFICACAO.anteriores:
             nome = anterior.removesuffix("_ANTERIOR")
-            onde = [d for d in (trocar.PASSAR, trocar.CONFIRMAR, trocar.PORQUE_NAO_SE_RETIRA) if nome in d]
+            onde = [d for d in (trocar.PASSAR, trocar.CONFIRMAR) if nome in d]
             self.assertEqual(len(onde), 1, nome)
 
     def test_um_passo_do_outro_tipo_recusa(self):
@@ -354,15 +354,36 @@ class TestAnel(ComCluster):
         [passagem] = self.estado()["passagens"]
         self.assertEqual(passagem, ["deployment/onboarding-web", ["--chave", "kek_telefone_do_caso"], "uma-loja\nfim 1\n"])
 
-    def test_a_que_nao_se_pode_passar_pede_confirmacao_ou_nao_se_retira(self):
-        for nome in (DA_LIGACAO, PEPPER_DO_REGISTO):
-            self.correr(nome, "preparar")
-            self.correr(nome, "promover")
+    def test_a_que_nao_se_pode_passar_pede_confirmacao(self):
+        for passo in ("preparar", "promover"):
+            self.correr(DA_LIGACAO, passo)
         self.assertIn("24 horas", self.correr(DA_LIGACAO, "retirar", codigo=2))
         self.correr(DA_LIGACAO, "retirar", confirmado=True)
-        self.assertIn("nao entra", self.correr(PEPPER_DO_REGISTO, "retirar", confirmado=True, codigo=2))
+
+    def test_a_da_pesquisa_do_registo_so_sai_com_zero_por_passar_e_troca_se_outra_vez(self):
+        """KAM-618: ate aqui trocava-se uma vez, e a antiga ficava para sempre."""
+        for passo in ("preparar", "promover"):
+            self.correr(PEPPER_DO_REGISTO, passo)
+        self.mudar(por_passar=2)
+        self.correr(PEPPER_DO_REGISTO, "retirar", confirmado=True, codigo=3)
         self.assertIn(PEPPER_DO_REGISTO + "_ANTERIOR", self.trocas())
-        self.correr(PEPPER_DO_REGISTO, "preparar", codigo=2)
+        self.correr(PEPPER_DO_REGISTO, "passar")
+        [_, passagem] = self.estado()["passagens"]
+        self.assertEqual(passagem, ["deployment/onboarding-web", ["--chave", "pepper_onboarding_ident"], "uma-loja\nfim 1\n"])
+        self.correr(PEPPER_DO_REGISTO, "retirar")
+        self.assertEqual(self.retiradas(PEPPER_DO_REGISTO), [self.velhos[PEPPER_DO_REGISTO]])
+        for passo in ("preparar", "promover", "passar", "retirar"):
+            self.correr(PEPPER_DO_REGISTO, passo)
+
+    def test_uma_troca_so_preparada_abandona_se_mesmo_com_o_que_nao_abre(self):
+        """A nova nunca foi usada: o que nao abre ja nao abria, e a troca presa trancava as dos outros segredos."""
+        self.mudar(por_passar=1)
+        self.correr(PEPPER_DO_REGISTO, "preparar")
+        self.correr(PEPPER_DO_REGISTO, "abandonar")
+        self.assertEqual(self.valores()[PEPPER_DO_REGISTO], self.velhos[PEPPER_DO_REGISTO])
+        for passo in ("preparar", "promover", "voltar"):
+            self.correr(PEPPER_DO_REGISTO, passo)
+        self.correr(PEPPER_DO_REGISTO, "abandonar", codigo=3)
 
     def test_um_segredo_de_cada_vez_e_a_ordem_dos_passos(self):
         for passo in ("promover", "voltar", "passar", "retirar", "abandonar"):
@@ -396,14 +417,12 @@ class TestAnel(ComCluster):
         self.correr(KEK, "promover")
 
     def test_depois_de_voltar_a_nova_nao_sai_sem_prova(self):
-        for nome in (DA_LIGACAO, PEPPER_DO_REGISTO):
-            for passo in ("preparar", "promover", "voltar"):
-                self.correr(nome, passo)
-            self.correr(nome, "abandonar", codigo=2)
-            self.assertIn(nome + "_ANTERIOR", self.trocas())
-            self.correr(nome, "abandonar", confirmado=True, codigo=2 if nome == PEPPER_DO_REGISTO else 0)
+        for passo in ("preparar", "promover", "voltar"):
+            self.correr(DA_LIGACAO, passo)
+        self.correr(DA_LIGACAO, "abandonar", codigo=2)
+        self.assertIn(DA_LIGACAO + "_ANTERIOR", self.trocas())
+        self.correr(DA_LIGACAO, "abandonar", confirmado=True)
         # Sem ter chegado a uso, sai sem perguntas.
-        self.correr(PEPPER_DO_REGISTO, "promover")
         self.correr(KEK, "preparar")
         self.correr(KEK, "abandonar")
 

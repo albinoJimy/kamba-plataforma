@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.364 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.365 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7826,6 +7826,10 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | O aviso antes do fecho | `vai_fechar`, no `onboarding_aviso.aviso` do §3.169 | — | *proposta*. O modelo do SMS é o `revisao_vai_fechar`. Não vai a quem ainda não provou o telefone |
 | Quem o fechou | `lote:abandono` | — | *proposta*. O actor da transição `abandonar`, que passa a existir também a partir de `em_revisao` |
 
+### 3.232 A pesquisa do registo refeita com a chave nova (KAM-618)
+
+*Emenda 1.365, **proposta**.* DDL na revisão `0219`: só privilégios. O `kamba_identity` passa a ler e a escrever `nif_hmac` e `phone_hmac` de `onboarding_case`, e a escrever `telefone_hmac` de `owner_phone_changes`, dentro da loja; o `kamba_app` não os escreve. Nenhum nome novo. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md` §3.10, e a prova em `../docs/evidencia/KAM-618.md`.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8210,3 +8214,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.362 | Dezembro 2026 | **Emenda (*proposta*), KAM-445: os vinte estados da venda.** §3.113: a preparação (S16) e a expedição ou levantamento (S17) na leitura única, com a revisão `0217`, e o registo de onde estava quem volta a saudar. | Equipa KAMBÁ (redigido por agente) |
 | 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-614: o dono põe ou troca a fotografia de um produto.** §3.230 nova: a rota do painel, a do AGR que a confere, a `/internal/set-product-photo`, os tectos e os motivos. §3.219 e §3.221: a `KAMBA_FOTO_DO_PRODUTO` também no `onboarding-web`, a chave que acaba no identificador do envio, e as `fotos_retiradas` com as que se trocaram. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.364 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: os recursos sem loja e os registos parados.** §3.231 nova, com a revisão `0218`: três métricas da comparação nocturna, e o `vai_fechar` com o interruptor `KAMBA_ABANDONO_DOS_REGISTOS`, desligado. | Equipa KAMBÁ (redigido por agente) |
+| 1.365 | Dezembro 2026 | **Emenda (*proposta*), KAM-618: a pesquisa do registo refaz-se com a chave nova.** §3.232 nova. DDL na revisão `0219`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
