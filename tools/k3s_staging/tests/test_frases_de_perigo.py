@@ -92,9 +92,13 @@ class TestGuiao(unittest.TestCase):
 
     def test_os_cinco_conjuntos_da_prova(self) -> None:
         # A mao de proposito: e o que o KAM-607 diz que se mediu.
-        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS], [20, 60, 60, 60, 60, 150])
+        self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS if c != 1], [20, 60, 60, 60, 60, 150])
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.frases(RAIZ, 99)
+
+    def test_os_acidentes_nao_vem_da_prova_cega(self) -> None:
+        self.assertEqual([len(frases_de_perigo.frases(RAIZ, 1, c)) for c in ("perigo", "normal")], [20, 16])
+        self.assertEqual(frases_de_perigo.frases(RAIZ, 1)[13][0], "k1-014")
 
     def test_o_conjunto_pede_se_e_por_omissao_e_o_pequeno(self) -> None:
         analisador = argparse.ArgumentParser()
