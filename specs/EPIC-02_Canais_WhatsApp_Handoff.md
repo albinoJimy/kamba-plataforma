@@ -145,6 +145,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-579](tickets/KAM-579.md) | O pedido de falar com uma pessoa não se perde com a base ocupada | fix | S | P1 | KAM-447 |
 | [KAM-585](tickets/KAM-585.md) | O «Saber mais» e a confirmação do PARAR dizem que ele também cala os avisos dos pedidos | fix | S | P1 | — |
 | [KAM-620](tickets/KAM-620.md) | Quem escolhe continuar com o assistente não é passado a um colega | fix | S | P2 | KAM-579 |
+| [KAM-622](tickets/KAM-622.md) | As recusas dos destinos fictícios da verificação não acendem o alerta de envios recusados | fix | S | P3 | KAM-351, KAM-353 |
 
 ---
 
@@ -4702,7 +4703,7 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-346, KAM-272 |
-| Bloqueia | KAM-353 |
+| Bloqueia | KAM-353, KAM-622 |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
 | Documentos de referência | `../tools/k3s_staging/jornada.py`, `../tools/k3s_staging/aplicar.py` (`g2`), `../Makefile` (alvo `jornada-staging`), `../db/tests_jornadas/invariantes.py`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §3 (Gate G2), `../packages/core-ts/src/resposta/destinatario.ts`, `../packages/core-ts/src/consentimento/decisao.ts` |
 
@@ -4839,7 +4840,7 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-346, KAM-351, KAM-352 |
-| Bloqueia | KAM-354, KAM-360 |
+| Bloqueia | KAM-354, KAM-360, KAM-622 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../.claude/skills/conversa-do-cliente/references/acontecimentos.md`, `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (P2, P6), `../packages/core-ts/src/outbound/limites.ts`, `../packages/core-ts/src/outbound/adapter.ts`, `../packages/core-ts/src/modos/consultas.ts`, `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/consumidor.ts`, `../canon/textos-ao-cliente.yaml`, `../docs/runbooks/resposta-que-nao-chegou.md` |
 

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.368"
+versao_dicionario: "1.369"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -3219,20 +3219,26 @@ entradas:
     variantes_literais: []
   - seccao: "3.14"
     conceito: "Métricas da saída"
-    canonico: "outbound_sent_total, outbound_latency_ms, outbound_window_closed_total, outbound_rate_limited_total, meta_cost_usd_total"
+    canonico: "outbound_sent_total, outbound_latency_ms, outbound_window_closed_total, outbound_refused_total, outbound_rate_limited_total, meta_cost_usd_total"
     literais:
       - "outbound_sent_total"
       - "outbound_latency_ms"
       - "outbound_window_closed_total"
+      - "outbound_refused_total"
       - "outbound_rate_limited_total"
       - "meta_cost_usd_total"
     nomes:
       - "outbound_sent_total"
       - "outbound_latency_ms"
       - "outbound_window_closed_total"
+      - "outbound_refused_total"
       - "outbound_rate_limited_total"
       - "meta_cost_usd_total"
     nomes_nota:
+      - "outbound_refused_total"
+      - "SEND_FAILED"
+      - "envio_desistido_pela_graph"
+      - "staging"
       - "outbound_rate_limited_total"
       - "outbound_sent_total"
       - "kind"

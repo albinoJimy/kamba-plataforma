@@ -1507,6 +1507,24 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  - nome: outbound_refused_total
+    tipo: counter
+    fonte: packages/core-ts/src/outbound/metricas.ts
+    exposta_por:
+      - consumidor
+      - entrada
+      - worker-canal-hnd
+    ajuda: >-
+      Envios que a Graph recusou de vez, por destino: `cliente`, que o alerta
+      `envio_desistido_pela_graph` le, ou `ensaio`, a recusa 100 do destino
+      ficticio da verificacao de `staging` (KAM-622). As duas somam o
+      SEND_FAILED da `outbound_window_closed_total`.
+    etiquetas:
+      - nome: destino
+        dominio:
+          - cliente
+          - ensaio
+
   - nome: hnd_por_configurar_total
     tipo: counter
     fonte: packages/core-ts/src/hnd/metricas.ts

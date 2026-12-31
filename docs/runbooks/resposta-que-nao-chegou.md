@@ -49,6 +49,14 @@ de cada código está na tabela `ACCAO_DO_CODIGO` de `packages/core-ts/src/outbo
   mensagem pode ter saído, e por isso não se reenvia. O nome do alerta diz «pela graph»,
   mas aqui é a ligação a ela; vê a saída de rede do nó antes da Meta.
 
+**A verificação de `staging` não acende este alerta** (KAM-622). Ela envia, pela Graph
+verdadeira, a um destino que a Meta nunca atribui, e a recusa `100` que recebe conta em
+`outbound_refused_total{destino="ensaio"}`. O alerta lê `destino="cliente"`. Por isso, um
+alerta durante uma instalação ou uma medição é para ver: ou foi um cliente, ou foi outro
+código (*token*, permissão, rede) a caminho do destino fictício, que é avaria nossa.
+O registo `envio_recusado` com `100` aparece nos dois casos e não os distingue; distingue-os
+a métrica, e a linha `failed` na `outbound_messages`, que a verificação apaga no fim.
+
 ## 3. `resposta_suprimida_sem_turno`
 
 O guarda (`packages/core-ts/src/modos/guarda.ts`) calou uma resposta do bot porque ela

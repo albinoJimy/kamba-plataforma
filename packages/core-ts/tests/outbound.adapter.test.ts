@@ -47,6 +47,7 @@ import {
   METRICA_CUSTO,
   METRICA_ENVIADAS,
   METRICA_JANELA_FECHADA,
+  METRICA_RECUSADAS,
   METRICA_TRAVADAS,
   SQL_AVANCAR_ESTADO,
   SQL_BLOQUEAR_TEMPLATE,
@@ -499,6 +500,38 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
       const linha = registo.find((l) => l["outcome"] === outcome);
       assert.equal(linha?.["error_code"], String(codigo), outcome);
       assert.equal(saida.metricas.ler()[`${METRICA_JANELA_FECHADA}:SEND_FAILED`], 1, outcome);
+    }
+  });
+
+  it("**a recusa do destino ficticio conta a parte; a de um cliente acende sempre** (KAM-622)", async () => {
+    const recusa = (codigo: number): RespostaDaMeta => ({ ok: false, codigo, estadoHttp: 400, esperar: null });
+    const ficticio = "ZZ.KAMBA-JORNADA-0123456789abcdef";
+    const casos: readonly (readonly [string | null, string | null, number, string])[] = [
+      [ficticio, null, 100, "ensaio"],
+      // O mesmo codigo, num cliente: tem de contar, verificacao a correr ou nao.
+      ["AO.ENSAIOENSAIOENSAIO0001", null, 100, "cliente"],
+      [null, "999123456789", 100, "cliente"],
+      // Quase ficticio nao e ficticio.
+      [`${ficticio}0`, null, 100, "cliente"],
+      [`X${ficticio}`, null, 100, "cliente"],
+      [`${ficticio}\n`, null, 100, "cliente"],
+      [ficticio.toLowerCase(), null, 100, "cliente"],
+      ["ZZ.KAMBA-JORNADA-0123456789ABCDEF", null, 100, "cliente"],
+      ["ZZ-KAMBA-JORNADA-0123456789abcdef", null, 100, "cliente"],
+      ["ZZ.0123456789abcdef", null, 100, "cliente"],
+      // Uma avaria nossa a caminho do ficticio: o token, a permissao, a rede.
+      ...[190, 10, 131030, 131026, -1].map((c) => [ficticio, null, c, "cliente"] as const),
+    ];
+    for (const [bsuid, telefone, codigo, destino] of casos) {
+      const { saida } = montar({ guiao: [recusa(codigo)], bsuid, telefone });
+      assert.equal((await saida.enviar(pedido())).ok, false);
+      const lido = saida.metricas.ler();
+      const nome = `${String(bsuid ?? telefone)} ${String(codigo)}`;
+      assert.equal(lido[`${METRICA_RECUSADAS}:${destino}`], 1, nome);
+      assert.equal(lido[`${METRICA_RECUSADAS}:${destino === "ensaio" ? "cliente" : "ensaio"}`], undefined, nome);
+      // O total continua a contar as duas: e o que o G2 mede (P6).
+      assert.equal(lido[`${METRICA_JANELA_FECHADA}:SEND_FAILED`], 1, nome);
+      assert.ok(saida.metricas.exposicao().includes(`${METRICA_RECUSADAS}{destino="${destino}"} 1`), nome);
     }
   });
 
@@ -1252,7 +1285,7 @@ describe("as metricas do envio", () => {
     assert.ok((saida.metricas.ler()["outbound_latency_ms"] ?? -1) >= 0);
   });
 
-  it("a exposicao tem as cinco, e o custo **sem etiqueta de tenant**", async () => {
+  it("a exposicao tem as seis, e o custo **sem etiqueta de tenant**", async () => {
     const { saida } = montar();
     await saida.enviar(pedido());
     const texto = saida.metricas.exposicao();
@@ -1260,6 +1293,7 @@ describe("as metricas do envio", () => {
     for (const nome of [
       METRICA_ENVIADAS,
       METRICA_JANELA_FECHADA,
+      METRICA_RECUSADAS,
       METRICA_TRAVADAS,
       METRICA_CUSTO,
       "outbound_latency_ms",
