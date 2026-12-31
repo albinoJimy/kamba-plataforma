@@ -1,5 +1,6 @@
 [
   {"pedido": "kam-608-primeira", "medicoes": ["menu", "carrinho"]},
   {"pedido": "kam-537-primeiro-passo", "medicoes": ["loja-no-primeiro-passo"]},
-  {"pedido": "kam-537-registos-parados", "medicoes": ["registos-parados"]}
+  {"pedido": "kam-537-registos-parados", "medicoes": ["registos-parados"]},
+  {"pedido": "kam-608-sem-o-pc", "medicoes": ["menu"]}
 ]
