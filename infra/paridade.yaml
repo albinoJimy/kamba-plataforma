@@ -1330,8 +1330,8 @@ diferencas:
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
       `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
-      pede um código. O KAM-545 e o KAM-551 viram-se em `staging`. Faltam um passo do KAM-552 e o KAM-556
-      (o §4 da evidência de cada um), e a ordem do fundador.
+      pede um código. O KAM-545, o KAM-551 e o KAM-552 viram-se em `staging`. Faltam o KAM-556
+      (o §4 da evidência), e a ordem do fundador.
     credor: KAM-217
   - eixo: variavel
     nomes:
