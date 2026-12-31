@@ -49,10 +49,9 @@ def _handoff_id(estado: Mapping[str, Any]) -> str:
     return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")
 
 
-#: O que o cliente le quando a conversa passa a um colega, e quando nao ha colega. No assunto sensivel o 111 vem no fim
+#: O que o cliente le quando a conversa passa a um colega. No assunto sensivel o 111 vem no fim
 #: (KAM-607): esse texto nao sai para o modelo, por privacidade, e ninguem pergunta se la ha perigo.
 _A_CAMINHO: Final = {MOTIVO_PERIGO: MSG_PERIGO, MOTIVO_SENSIVEL: f"{MSG_HUMANO_A_CAMINHO} {MSG_LIGUE_PARA_O_111}"}
-_SEM_COLEGA: Final = {MOTIVO_PERIGO: MSG_PERIGO_SEM_COLEGA, MOTIVO_SENSIVEL: f"{MSG_DEGRADADO} {MSG_LIGUE_PARA_O_111}"}
 
 
 def handoff_prepare(deps: Dependencias):
@@ -132,7 +131,7 @@ def _degradado(
     outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
     mesmo *job* o `turn_id` e o mesmo, e o id tambem.
     """
-    texto = _SEM_COLEGA.get(estado.get("handoff_motivo"), MSG_DEGRADADO)
+    texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") in _A_CAMINHO else MSG_DEGRADADO
     resposta = _resposta_estatica(texto) if compor else {"draft": None}
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1

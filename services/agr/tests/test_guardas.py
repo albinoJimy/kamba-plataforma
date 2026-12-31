@@ -1172,7 +1172,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self.assertTrue(hnd.recebido[0]["mensagem"].endswith(fim))
         grafo, _deps, _b, saida_, _ = montar(hnd=None)
         correr(grafo, estado_de("tem algum medicamento para a tosse?"))
-        self.assertIn(f"{textos_do_vendedor.MSG_DEGRADADO} {textos_do_vendedor.MSG_LIGUE_PARA_O_111}", saida_.textos[0])
+        self.assertIn(textos_do_vendedor.MSG_PERIGO_SEM_COLEGA, saida_.textos[0])
 
     def test_o_perigo_sem_quem_receba_a_passagem_diz_para_onde_ligar(self) -> None:
         for hnd in (None, Handoff(disponivel=False)):
