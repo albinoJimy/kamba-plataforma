@@ -75,6 +75,8 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-602](tickets/KAM-602.md) | Um erro da base diz sempre o seu código no registo | fix | S | P2 | — |
 | [KAM-604](tickets/KAM-604.md) | Mais do que o cliente conta de si sai da mensagem antes do modelo, com dois modelos pequenos dentro do nosso serviço | feature | M | P1 | KAM-600 |
 | [KAM-607](tickets/KAM-607.md) | Quem pode estar em perigo chega a uma pessoa ou lê para onde ligar, mesmo quando fala de uma compra | fix | M | P1 | KAM-604 |
+| [KAM-618](tickets/KAM-618.md) | A chave com que se procura o dono e o NIF do registo troca-se as vezes que for preciso | feature | M | P2 | KAM-577 |
+| [KAM-619](tickets/KAM-619.md) | Os *tokens* de WhatsApp guardados no cofre passam para a chave nova quando a `kek_token_cliente` se troca | feature | M | P2 | KAM-205, KAM-577 |
 
 ---
 
@@ -2161,7 +2163,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 617 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 620 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2434,7 +2436,7 @@ Medido sobre `publico/main` em `a66354d6` com o ramo `fix/KAM-189-achados-redtea
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-072, KAM-016 |
-| Bloqueia | — |
+| Bloqueia | KAM-619 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `EPIC-07_Seguranca_Conformidade.md` (bloco KAM-072, critério 4), `EPIC-02_Canais_WhatsApp_Handoff.md` (bloco KAM-016), `../docs/runbooks/RB-K07-rotacao-de-segredos.md` (§3.7) |
 
@@ -2489,7 +2491,7 @@ os criptogramas antigos pela regra do `KID_LEGADO` (`anelDaKek`, em
 [`../packages/core-ts/src/onboarding/cifra.ts`](../packages/core-ts/src/onboarding/cifra.ts)).
 A re-cifra dos guardados é o `recifrarTokensGuardados`, em
 [`../packages/core-ts/src/keyring/tokens.ts`](../packages/core-ts/src/keyring/tokens.ts).
-**Sem esquema**: troca a `tenant_channels.token_ref`, que já existe. O gémeo Python (`../libs/py-core/src/kamba_core/secrets/kid.py`) lê o `kid` da mesma maneira, porque as duas portas têm de significar o mesmo.
+**Sem esquema**: troca a `tenant_channels.token_ref`, que já existe. (Desde o KAM-619 fica na mesma referência, e os ensaios da troca que o critério 3 cita saíram com ela.) O gémeo Python (`../libs/py-core/src/kamba_core/secrets/kid.py`) lê o `kid` da mesma maneira, porque as duas portas têm de significar o mesmo.
 
 **Decisão do fundador (Armando Albino), 2026-11-18, sobre a leitura do critério 1:** o `kid` estável vale só para as versões que trazem o `kid` no valor — os segredos `kid: true` do inventário. Os `kid: false` ficam com o rótulo posicional `actual`/`anterior`, sem um `kid` tirado de um resumo do valor. A caixa 1 marca-se com esta leitura.
 

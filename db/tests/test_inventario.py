@@ -399,6 +399,8 @@ INVENTARIO = {
         # KAM-416: o passo da venda que o turno guardou, e a encomenda de que fala.
         "estado_da_venda": ("text", SIM, None, "nao"),
         "venda_order_id": ("uuid", SIM, None, "nao"),
+        # KAM-620: quando o cliente escolheu continuar com o assistente. So o instante.
+        "assistente_escolhido_at": ("timestamp with time zone", SIM, None, "nao"),
     },
     # KAM-015. As duas tabelas da saida de canal.
     #

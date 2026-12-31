@@ -6,6 +6,8 @@
  * passarTelefonesDoCaso   onboarding_case.phone_enc,                       kek_telefone_do_caso   kamba_identity, uma loja
  *                         owner_phone_changes.telefone_enc
  * passarDadosDoCaso       onboarding_case.nif_enc e email_enc              kek_dados_do_caso      kamba_identity, uma loja
+ * passarPesquisaDoCaso    onboarding_case.nif_hmac e phone_hmac,           pepper_onboarding_ident  kamba_identity, uma loja
+ *                         owner_phone_changes.telefone_hmac
  * ```
  *
  * O anel guarda duas versões. Sem isto, a segunda troca da `kek_telefone_do_caso` deixava os donos sem entrar no painel
@@ -23,6 +25,8 @@ import { Buffer } from "node:buffer";
 
 import { cifraDoContacto, REF_KEK_DO_CONTACTO } from "../avisos/cifra.ts";
 import { cifrarDadoDoCaso, DadosDoCasoError, decifrarDadoDoCaso, type AnelDosDados } from "../inscricao/dados_do_caso.ts";
+import { IdentificadorInvalidoError, Nif, Telefone } from "../inscricao/identificadores.ts";
+import type { Anel as AnelDoPepper } from "../inscricao/segredos.ts";
 import {
   cifrarTelefoneDoCaso,
   decifrarTelefoneDoCaso,
@@ -246,4 +250,111 @@ export async function passarDadosDoCaso(o: {
     total = somarPassagens(total, await passarColuna(o.sql, o.tenantId, COLUNAS_DOS_DADOS[campo], o.anel.kid, recifrar, o.soContar === true));
   }
   return total;
+}
+
+/** Uma pesquisa guardada, ao lado do criptograma de onde se refaz. `cifra` nula: não há de onde. */
+interface LinhaDaPesquisa {
+  readonly id: string;
+  readonly tenant_id: string;
+  readonly cifra: Uint8Array | null;
+  readonly hmac: string;
+}
+
+interface Pesquisa {
+  readonly ler: string;
+  readonly trocar: string;
+  /** Os HMAC do valor em claro com cada chave do anel, a actual primeiro. Levanta se o criptograma não abre. */
+  readonly refazer: (l: LinhaDaPesquisa & { readonly cifra: Uint8Array }) => readonly string[];
+}
+
+/** Os erros de um valor que não se consegue ler: contam-se. Os outros param a passagem. */
+const POR_LER = [TelefoneCifradoInvalidoError, DadosDoCasoError, IdentificadorInvalidoError] as const;
+
+/**
+ * A pesquisa do dono e do NIF, refeita com a chave actual (KAM-618).
+ *
+ * Um HMAC não diz com que chave se fez: abre-se o valor cifrado e faz-se de novo. O que está guardado só muda se for o da
+ * chave anterior. Um que não é de nenhuma das duas **não se corrige**: conta-se como ilegível, e a chave antiga fica.
+ *
+ * Das trocas de número passam as que têm o número cifrado, e conta-se a última feita que não o tem (as de antes da
+ * `0186`): é por ela que o dono entra, e completa-se quando ele escrever o número. As anteriores já não servem a ninguém.
+ * O `device_hash` e o `ip_prefix_hash` ficam como estão: servem um dia, e não se podem refazer.
+ *
+ * Tudo numa transacção por loja: o número da loja e o do dono comparam-se um com o outro na base (`0216`).
+ */
+export async function passarPesquisaDoCaso(o: {
+  readonly sql: Sql;
+  readonly tenantId: string;
+  readonly pepper: AnelDoPepper;
+  readonly telefone: AnelDoTelefone;
+  readonly dados: AnelDosDados;
+  readonly soContar?: boolean;
+}): Promise<ResultadoDaPassagem> {
+  const doTelefone: Pesquisa["refazer"] = (l) =>
+    new Telefone(decifrarTelefoneDoCaso(o.telefone, { tenantId: l.tenant_id, onboardingId: l.id }, l.cifra).revelar(), o.pepper).hmacs;
+  const doCaso = (nome: "phone" | "nif", refazer: Pesquisa["refazer"]): Pesquisa => ({
+    ler:
+      `SELECT id::text AS id, tenant_id::text AS tenant_id, ${nome}_enc AS cifra, encode(${nome}_hmac, 'hex') AS hmac ` +
+      "FROM platform.onboarding_case WHERE tenant_id = $1::uuid ORDER BY id",
+    trocar:
+      `UPDATE platform.onboarding_case SET ${nome}_hmac = decode($4, 'hex') ` +
+      `WHERE tenant_id = $1::uuid AND id = $2::uuid AND ${nome}_hmac = decode($3, 'hex') RETURNING id`,
+    refazer,
+  });
+  const pesquisas: readonly Pesquisa[] = [
+    doCaso("phone", doTelefone),
+    doCaso("nif", (l) =>
+      new Nif(decifrarDadoDoCaso(o.dados, { tenantId: l.tenant_id, onboardingId: l.id }, "nif_enc", l.cifra), o.pepper).hmacs),
+    {
+      ler: `SELECT change_id::text AS id, tenant_id::text AS tenant_id, telefone_enc AS cifra, telefone_hmac AS hmac
+              FROM platform.owner_phone_changes t
+             WHERE tenant_id = $1::uuid AND (telefone_enc IS NOT NULL OR change_id = (
+                     SELECT u.change_id FROM platform.owner_phone_changes u WHERE u.tenant_id = $1::uuid AND u.estado = 'feita'
+                      ORDER BY u.decidido_at DESC, u.change_id DESC LIMIT 1))
+             ORDER BY change_id`,
+      trocar:
+        "UPDATE platform.owner_phone_changes SET telefone_hmac = $4 " +
+        "WHERE tenant_id = $1::uuid AND change_id = $2::uuid AND telefone_hmac = $3 RETURNING change_id",
+      refazer: doTelefone,
+    },
+  ];
+  return comTenant(o.sql as never, o.tenantId, async () => {
+    let total = PASSAGEM_VAZIA;
+    for (const p of pesquisas) {
+      const linhas = (await o.sql.query(p.ler, [o.tenantId])).rows as readonly LinhaDaPesquisa[];
+      let [passadas, ilegiveis, porPassar] = [0, 0, 0];
+      for (const l of linhas) {
+        let hmacs: readonly string[] = [];
+        try {
+          if (l.cifra !== null) hmacs = p.refazer({ ...l, cifra: l.cifra });
+        } catch (erro) {
+          if (!POR_LER.some((classe) => erro instanceof classe)) throw erro;
+        }
+        const [actual, anterior] = hmacs;
+        if (l.hmac === actual) continue;
+        porPassar += 1;
+        if (actual === undefined || l.hmac !== anterior) ilegiveis += 1;
+        else if (o.soContar !== true && (await trocarPesquisa(o.sql, p.trocar, [o.tenantId, l.id, l.hmac, actual]))) {
+          passadas += 1;
+          porPassar -= 1;
+        }
+      }
+      total = somarPassagens(total, { vistas: linhas.length, passadas, ilegiveis, porPassar });
+    }
+    return total;
+  });
+}
+
+/** `false` se a linha mudou entretanto, ou se outro registo vivo já tem este NIF com a chave nova: essa fica por passar. */
+async function trocarPesquisa(sql: Sql, trocar: string, valores: readonly unknown[]): Promise<boolean> {
+  await sql.query("SAVEPOINT pesquisa");
+  try {
+    const mudou = (await sql.query(trocar, valores)).rows.length === 1;
+    await sql.query("RELEASE SAVEPOINT pesquisa");
+    return mudou;
+  } catch (erro) {
+    if ((erro as { code?: unknown }).code !== "23505") throw erro;
+    await sql.query("ROLLBACK TO SAVEPOINT pesquisa");
+    return false;
+  }
 }

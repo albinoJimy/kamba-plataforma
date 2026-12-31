@@ -735,6 +735,10 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         "so se exige com a `KAMBA_MENSALIDADE` ligada, e `prod` nao a liga (KAM-534)", None,
     ),
     **{
+        ("pay", nome): ("a comissao, desligada por omissao: ligada sem parecer (D8) recusa arrancar (KAM-059)", None)
+        for nome in ("KAMBA_COMMISSION_ENABLED", "KAMBA_COMMISSION_TENANTS", "KAMBA_COMMISSION_PARECER_REF")
+    },
+    **{
         ("copia-base", nome): (
             "sem destino o processo arranca e nao copia nada, e com destino e sem ela recusa arrancar (KAM-575)", "KAM-105",
         )

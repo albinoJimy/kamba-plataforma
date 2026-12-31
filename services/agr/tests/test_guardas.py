@@ -1167,7 +1167,12 @@ class TestGuardInNoGrafo(unittest.TestCase):
     def test_a_saude_continua_a_ser_saude(self) -> None:
         final, _, hnd = self._do_perigo("tem algum medicamento para a tosse?")
         self.assertEqual(final["handoff_motivo"], nos_mod.MOTIVO_SENSIVEL)
-        self.assertNotIn("111", hnd.recebido[0]["mensagem"])
+        # O 111 vem no fim: esse texto nao se pergunta ao modelo, e quem quer um xarope le primeiro a resposta.
+        fim = f"{textos_do_vendedor.MSG_HUMANO_A_CAMINHO} {textos_do_vendedor.MSG_LIGUE_PARA_O_111}"
+        self.assertTrue(hnd.recebido[0]["mensagem"].endswith(fim))
+        grafo, _deps, _b, saida_, _ = montar(hnd=None)
+        correr(grafo, estado_de("tem algum medicamento para a tosse?"))
+        self.assertIn(textos_do_vendedor.MSG_PERIGO_SEM_COLEGA, saida_.textos[0])
 
     def test_o_perigo_sem_quem_receba_a_passagem_diz_para_onde_ligar(self) -> None:
         for hnd in (None, Handoff(disponivel=False)):

@@ -184,12 +184,13 @@ describe("KAM-332 — o token de cada WABA pelo projecto Doppler", () => {
   it("o cofre de quem grava: um so token escreve, le de volta e apaga, e a KEK vem do ambiente (KAM-443)", async () => {
     const p = projecto();
     const env = { KAMBA_SECRET_KEK_TOKEN_CLIENTE: "kek-do-ambiente" };
+    let estragar = false;
     const c = cofreDeEscritaDosTokensDoWaba({
       base: new EnvSecretProvider({ ambiente: "staging", env }),
       env: { KAMBA_META_TOKENS_PROJECTO: "projecto-de-ensaio" },
       tokenDeEscrita: "dp.st.escrita",
       transporte: p.ler,
-      transporteDeEscrita: p.escrever,
+      transporteDeEscrita: (o) => p.escrever(estragar ? { ...o, corpo: o.corpo.replace("mais-um", "mais") } : o),
     });
     const ref = await c.cunhar("meta_client_token", CRIPTOGRAMA);
     assert.equal(await c.get(ref), CRIPTOGRAMA);
@@ -198,6 +199,11 @@ describe("KAM-332 — o token de cada WABA pelo projecto Doppler", () => {
     assert.equal(escrita.project, "projecto-de-ensaio");
     assert.equal(escrita.config, "stg");
     assert.equal(p.leituras[0]?.cabecalhos.authorization, "Bearer dp.st.escrita");
+    // KAM-619: o `get` de cima ficou na descarga guardada, e o `regravar` lê outra vez do cofre.
+    await c.regravar(ref, "outro-criptograma");
+    assert.equal(await c.get(ref), "outro-criptograma");
+    estragar = true;
+    await assert.rejects(c.regravar(ref, "mais-um"), CofreInacessivelError);
     await c.revogar(ref);
     assert.deepEqual(p.segredos, {});
     await assert.rejects(c.cunhar("kek_token_cliente", "x"), FamiliaNaoGravavelError);

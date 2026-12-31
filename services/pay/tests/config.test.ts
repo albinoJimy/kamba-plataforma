@@ -4,11 +4,13 @@
  */
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { HEALTHZ_RESPONSE_V1_PATH } from "@kamba/contracts";
 import { METRICAS } from "@kamba/core-ts/eventos";
+import { ArranqueRecusado } from "@kamba/core-ts/pagamentos";
 
 import { criarApp } from "../src/app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao } from "../src/config.ts";
@@ -62,6 +64,31 @@ describe("config: as flags", () => {
     const c = lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_CONFORMIDADE: " proxypay_rps ," });
     assert.deepEqual(c.conformidade, ["proxypay_rps"]);
     assert.deepEqual(lerConfiguracao({}).conformidade, []);
+  });
+
+  it("KAM-059: a comissao, global ou de uma loja, sem a referencia do parecer nao arranca", () => {
+    const loja = "00000000-0000-4000-8000-000000000059";
+    for (const env of [{}, { KAMBA_COMMISSION_ENABLED: "false", KAMBA_COMMISSION_TENANTS: " " }]) lerConfiguracao(env);
+    for (const ligada of [{ KAMBA_COMMISSION_ENABLED: "true" }, { KAMBA_COMMISSION_TENANTS: loja }]) {
+      for (const KAMBA_ENV of ["dev", "staging", "prod"]) {
+        for (const ref of [undefined, "", "  "]) {
+          assert.throws(() => lerConfiguracao({ KAMBA_ENV, ...ligada, KAMBA_COMMISSION_PARECER_REF: ref }), ArranqueRecusado);
+        }
+      }
+      lerConfiguracao({ ...ligada, KAMBA_COMMISSION_PARECER_REF: "parecer de ensaio" });
+    }
+    for (const errada of [{ KAMBA_COMMISSION_ENABLED: "ligada" }, { KAMBA_COMMISSION_TENANTS: "todas" }]) {
+      assert.throws(() => lerConfiguracao({ ...errada, KAMBA_COMMISSION_PARECER_REF: "parecer de ensaio" }), ConfiguracaoRecusada);
+    }
+  });
+
+  it("KAM-059: o processo verdadeiro sai com 2 e diz porque", () => {
+    const r = spawnSync(process.execPath, ["src/server.ts"], {
+      cwd: new URL("..", import.meta.url), encoding: "utf8", timeout: 30_000,
+      env: { PATH: process.env["PATH"], KAMBA_ENV: "prod", KAMBA_COMMISSION_ENABLED: "true" },
+    });
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stdout + r.stderr, /comissao_sem_parecer/);
   });
 
   it("as lojas a reconciliar ja nao vem do ambiente (KAM-288: vem da porta da base)", () => {

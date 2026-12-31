@@ -286,6 +286,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
 REV_CONTA_VAZIA = 'db/migrations/versions/0206_conta_que_diz_como_pagar.py'
+REV_PESQUISA_DO_REGISTO = 'db/migrations/versions/0219_refazer_a_pesquisa_do_registo.py'
 REV_PASSAR = 'db/migrations/versions/0205_trocar_a_cifra_do_registo.py'
 REV_LEITURA = 'db/migrations/versions/0207_leitura_registada_da_auditoria.py'
 REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
@@ -304,6 +305,8 @@ LOTE_COPIA = "services/onboarding-web/src/lote/copia_dos_dados.ts"
 LOTE_REAPLICAR = 'services/onboarding-web/src/reaplicar_apagamentos.ts'
 PASSAR_CHAVES = 'services/onboarding-web/src/passar_chaves.ts'
 PASSAR_GUARDADOS = 'packages/core-ts/src/keyring/guardados.ts'
+PASSAR_DO_WABA = 'services/gwy/src/passar_tokens.ts'
+GUARDADOS_DO_WABA = 'packages/core-ts/src/keyring/tokens.ts'
 PASSAR_CONTACTOS = 'packages/core-ts/src/identity/contactos.ts'
 PASSAR_CONSULTAS = 'packages/core-ts/src/identity/consultas.ts'
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
@@ -9005,6 +9008,52 @@ MUTACOES = [
     ('revisao 0205: quem passa a cifra muda tambem a fase do registo', REV_PASSAR,
      "UPDATE ({CIFRAS}) ON {CASOS} TO",
      "UPDATE ({CIFRAS}, fase) ON {CASOS} TO"),
+    # KAM-619. Os tokens de WhatsApp passam para a chave nova sem calar nenhuma loja.
+    ('passar tokens: contar ja escreve no cofre', GUARDADOS_DO_WABA,
+     "if (d.soContar === true) {", "if (false) {", "tests_outbound"),
+    ('passar tokens: o de uma ligacao por desfazer fica para tras', GUARDADOS_DO_WABA,
+     "WHERE r ->> 'recurso' = 'token') t", "WHERE false) t", "tests_outbound"),
+    ('passar tokens: o de um canal desligado ja apagado prende a chave antiga', GUARDADOS_DO_WABA,
+     "l.ref === ref && l.vivo", "l.ref === ref", "tests_outbound"),
+    ('passar tokens: com um por passar diz que acabou', PASSAR_DO_WABA,
+     "return r.porPassar === 0 && r.ilegiveis === 0 ? 0 : 3;", "return 0;", "tests_integracao"),
+    ('passar tokens: uma recusa do cofre acaba com a passagem', PASSAR_DO_WABA,
+     "|| vez === TENTATIVAS) throw erro;", "|| vez === 1) throw erro;", "tests_integracao"),
+    ('passar tokens: sem o cofre da zero em vez de recusar', PASSAR_DO_WABA,
+     'if (erro instanceof SecretAusenteError) throw new FaltaError("sem_token_de_escrita");',
+     'if (erro instanceof SecretAusenteError) return { vistas: 0, passadas: 0, ilegiveis: 0, porPassar: 0, lojasIlegiveis: [] };',
+     "tests_integracao"),
+    # KAM-618. A pesquisa do dono e do NIF refaz-se sem perder ninguem.
+    ('passar chaves: a pesquisa que nao e de nenhuma das duas chaves corrige-se sem o dizer', PASSAR_GUARDADOS,
+     "if (actual === undefined || l.hmac !== anterior) ilegiveis += 1;",
+     "if (actual === undefined) ilegiveis += 1;",
+     "tests_lote"),
+    ('passar chaves: contar ja refaz a pesquisa', PASSAR_GUARDADOS,
+     "else if (o.soContar !== true && (await",
+     "else if ((await",
+     "tests_lote"),
+    ('passar chaves: a troca de numero de antes da 0186 nao se conta', PASSAR_GUARDADOS,
+     "AND u.estado = 'feita'\n                      ORDER BY",
+     "AND u.estado = 'cancelada'\n                      ORDER BY",
+     "tests_lote"),
+    ('passar chaves: uma troca nas 72 horas fica para tras sem se contar', PASSAR_GUARDADOS,
+     "AND (telefone_enc IS NOT NULL OR change_id = (",
+     "AND estado = 'feita' AND (telefone_enc IS NOT NULL OR change_id = (",
+     "tests_lote"),
+    ('passar chaves: uma pesquisa mudada a meio perde-se', PASSAR_GUARDADOS,
+     "AND ${nome}_hmac = decode($3, 'hex') RETURNING id",
+     "AND $3::text IS NOT NULL RETURNING id",
+     "tests_lote"),
+    ('passar chaves: um NIF repetido para a passagem da loja', PASSAR_GUARDADOS,
+     'if ((erro as { code?: unknown }).code !== "23505") throw erro;',
+     "if (erro !== null) throw erro;",
+     "tests_lote"),
+    ('revisao 0219: os outros servicos passam a escrever a pesquisa do dono', REV_PESQUISA_DO_REGISTO,
+     "UPDATE ({PESQUISAS}) ON {CASOS} TO kamba_identity\")",
+     "UPDATE ({PESQUISAS}) ON {CASOS} TO kamba_identity, kamba_app\")"),
+    ('revisao 0219: quem refaz a pesquisa muda tambem o estado do registo', REV_PESQUISA_DO_REGISTO,
+     "UPDATE ({PESQUISAS}) ON {CASOS} TO",
+     "UPDATE ({PESQUISAS}, fase) ON {CASOS} TO"),
     # KAM-595. A conta de uma loja nova nasce vazia: nao se cobra nem se anuncia uma transferencia por ela.
     ('revisao 0206: a conta vazia diz que tem para onde transferir', REV_CONTA_VAZIA,
      "btrim(coalesce(manual_instrucoes, '')) <> ''",
@@ -13009,6 +13058,37 @@ MUTACOES = [
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-620
+    #
+    # `so o «Continuar» depois do aviso desta passagem a dispensa` (modos.bd.test.ts). A jornada 19 prende o conjunto.
+    ("passagem dispensada: quem escolheu o assistente volta a ser passado", MO_SQL,
+     "     AND NOT ${PASSAGEM_DISPENSADA}\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um toque anterior ao aviso conta", MO_SQL,
+     "              AND a.created_at < c.assistente_escolhido_at\n",
+     "              AND c.assistente_escolhido_at IS NOT NULL\n",
+     "tests_modos"),
+    ("passagem dispensada: o aviso de um pedido antigo conta", MO_SQL,
+     "              AND a.created_at >= h.opened_at\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um aviso que nao saiu conta", MO_SQL,
+     "              AND a.state NOT IN ('failed', 'suppressed_by_human')\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: vale tambem em pausada", MO_SQL,
+     "`(c.mode = 'bot' AND EXISTS (",
+     "`(c.mode IS NOT NULL AND EXISTS (",
+     "tests_modos"),
+    ("passagem dispensada: qualquer mensagem faz de aviso", MO_SQL,
+     "              AND starts_with(a.idempotency_key, 'hnd:degradado:' || h.conversation_id::text || ':')\n",
+     "",
+     "tests_modos"),
+    ("passagem dispensada: um toque atrasado apaga o mais novo", CHR_SQL,
+     "GREATEST(assistente_escolhido_at, $3)",
+     "$3",
+     "tests_modos"),
     # ------------------------------------------------------------- KAM-579
     #
     # `o pedido que a base nao deixou guardar` (handoff.bd.test.ts). A perda inteira prende-a a jornada 18.

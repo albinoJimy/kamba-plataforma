@@ -197,8 +197,8 @@ class TestApagamentos(ComBase):
         self.inserir("platform.delivery_addresses", tenant_id=tenant, contact_id=contacto, zona_id=zona,
                      bairro_enc=canario.encode(), dek_id=dek, expira_at=AGORA + DIA)
         self.cursor.execute(
-            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING id::text", (tenant, contacto, canal, ha_dias, ha_dias + DIA))
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at, assistente_escolhido_at) "
+            "VALUES (%s, %s, %s, %s, %s, now()) RETURNING id::text", (tenant, contacto, canal, ha_dias, ha_dias + DIA))
         conversa = self.cursor.fetchone()[0]
         dele = {"tenant_id": tenant, "contact_id": contacto}
         nela = {**dele, "conversation_id": conversa}
@@ -342,8 +342,8 @@ class TestApagamentos(ComBase):
         self.cursor.execute("SELECT asset_id::text FROM platform.media_assets WHERE contact_id = %s", (c["contacto"],))
         self.assertEqual({l[0] for l in self.cursor.fetchall()}, {c["ficheiros"][n][0] for n in ("comprovativo", "catalogo")})
         self.cursor.execute(
-            "SELECT mode, last_inbound_at, estado_da_venda FROM platform.conversations WHERE id = %s", (c["conversa"],))
-        self.assertEqual(tuple(self.cursor.fetchone()), ("bot", None, None))
+            "SELECT mode, last_inbound_at, estado_da_venda, assistente_escolhido_at FROM platform.conversations WHERE id = %s", (c["conversa"],))
+        self.assertEqual(tuple(self.cursor.fetchone()), ("bot", None, None, None))
 
     # --- ensaios -------------------------------------------------------------------------------------------------
 

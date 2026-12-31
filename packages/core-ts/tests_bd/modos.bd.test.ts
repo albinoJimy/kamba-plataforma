@@ -53,6 +53,7 @@ import type pg from "pg";
 
 import {
   Chr,
+  SQL_ESCOLHER_O_ASSISTENTE,
   type AgentInvocation,
   type ChannelContext,
   type ComTenant as ComTenantDoChr,
@@ -89,6 +90,7 @@ import {
   voltaDaInactividade,
 } from "../src/modos/index.ts";
 import type { Pedido } from "../src/outbound/index.ts";
+import { SQL_REGISTAR_DEGRADADA } from "../src/hnd/index.ts";
 import { ESPERA_PELA_CONVERSA_MS, LIMITES_DA_ENTRADA, LIMITES_DO_HND, eLimiteDeEspera } from "../src/ligacoes_pg.ts";
 import { comTenant as comTenantReal } from "../src/tenant_guard/index.ts";
 import {
@@ -1199,6 +1201,53 @@ describe("os modos da conversa contra a base", () => {
       assert.equal((await maquina(app).disparar({ ...alvo, passagemPorReabrir: ids[0] as string }, "handoff_pedido")).ganhou, false);
       // A terceira esta `cancelled`: ninguem ficou chamado por ela, e a segunda vale.
       assert.equal((await maquina(app).disparar({ ...alvo, passagemPorReabrir: ids[1] as string }, "handoff_pedido")).modo, "humano");
+    });
+
+    it("**em `bot`, so o «Continuar» depois do aviso desta passagem a dispensa** (KAM-620)", async () => {
+      // Minutos a contar do pedido. O toque escreve-se como a entrada o escreve.
+      const casos: Record<string, { readonly aviso?: number; readonly toque?: number; readonly estado?: string; readonly chave?: string; readonly modo?: "pausada"; readonly tarde?: true; readonly abre: boolean }> = {
+        "tocou depois do aviso": { aviso: 1, toque: 2, abre: false },
+        "tocou antes de a passagem estar na base": { aviso: 1, toque: 2, tarde: true, abre: false },
+        "nao tocou": { aviso: 1, abre: true },
+        "tocou antes do aviso": { aviso: 2, toque: 1, abre: true },
+        "o aviso e de um pedido anterior": { aviso: -2, toque: 1, abre: true },
+        "o aviso nao saiu": { aviso: 1, toque: 2, estado: "failed", abre: true },
+        "outra mensagem, sem o botao da passagem": { aviso: 1, toque: 2, chave: "aviso", abre: true },
+        "a conversa ja esta em pausa por outra razao": { aviso: 1, toque: 2, modo: "pausada", abre: true },
+      };
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        const id = `h-620-${conversa.id}`;
+        const em = (minutos: number) => new Date(Date.now() - 600_000 + minutos * 60_000);
+        const pedida = () => admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) VALUES ($1, $2, $3, 'ensaio', 'degraded', $4)",
+          [id, tenantA, conversa.id, em(0)],
+        );
+        if (caso.tarde !== true) await pedida();
+        if (caso.aviso !== undefined) {
+          await admin.query(
+            "INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind, state, created_at) " +
+              "SELECT tenant_id, channel_id, contact_id, id, $2, 'service', $3, $4 FROM platform.conversations WHERE id = $1",
+            [conversa.id, `${caso.chave ?? "hnd:degradado"}:${conversa.id}:1`, caso.estado ?? "sent", em(caso.aviso)],
+          );
+        }
+        if (caso.toque !== undefined) {
+          const tocar = (minutos: number) =>
+            comTenantReal(app, tenantA, () => app.query(SQL_ESCOLHER_O_ASSISTENTE, [tenantA, conversa.id, em(minutos)]));
+          await tocar(caso.toque);
+          // Um toque mais antigo, que a fila só trata agora, não apaga este.
+          await tocar(caso.toque - 5);
+        }
+        // KAM-579: o pedido que esperou na fila regista-se depois do toque, com a hora a que foi feito.
+        if (caso.tarde === true) {
+          const { rowCount } = await comTenantReal(app, tenantA, () =>
+            app.query(SQL_REGISTAR_DEGRADADA, [id, tenantA, conversa.id, "ensaio", em(0)]));
+          assert.equal(rowCount, 1, "o registo tardio nao entrou");
+        }
+        await forcar(conversa.id, caso.modo ?? "bot", null);
+        const r = await maquina(app).disparar({ tenantId: tenantA, conversationId: conversa.id, passagemPorReabrir: id }, "handoff_pedido");
+        assert.equal(r.ganhou, caso.abre, nome);
+      }
     });
 
     it("**o resolvido tira da pausa, menos quem disse «PARAR» desde a ultima passagem** (KAM-343, decisao 10)", async () => {

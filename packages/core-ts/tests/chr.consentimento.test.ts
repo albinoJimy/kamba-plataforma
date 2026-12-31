@@ -24,7 +24,8 @@ import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
 import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
-import { SQL_ASSISTENTE_PARADO, SQL_CONFIRMA_PAGAMENTOS, SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
+import { SQL_ASSISTENTE_PARADO, SQL_CONFIRMA_PAGAMENTOS, SQL_ESCOLHER_O_ASSISTENTE, SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
+  SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
 import { explodir } from "../src/entrada/explosao.ts";
 import { BOTAO_DO_TEMPLATE_DE_RETOMA } from "../src/resposta/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
@@ -53,8 +54,10 @@ class Base implements ClienteDoChr {
     this.modo = modo;
     this.papel = papel;
   }
-  async query(sql: string) {
+  valoresDaEscolha: readonly unknown[] = [];
+  async query(sql: string, valores: readonly unknown[] = []) {
     this.consultas.push(sql);
+    if (sql === SQL_ESCOLHER_O_ASSISTENTE) this.valoresDaEscolha = valores;
     if (sql === SQL_ASSISTENTE_PARADO) return { rows: [{ parado: this.parado }] };
     if (sql === SQL_CONFIRMA_PAGAMENTOS) return { rows: [{ confirma: this.confirma }] };
     if (sql === SQL_PERGUNTA_PENDENTE) {
@@ -159,6 +162,32 @@ describe("a pergunta do primeiro contacto nao se perde (KAM-343, decisao 5A)", (
     await c.chr.tratar(CONTINUAR);
     assert.ok(!c.bd.consultas.includes(SQL_PERGUNTA_PENDENTE));
     assert.equal(c.entrega.aoAgr[0]?.botao, "continuar");
+  });
+});
+
+describe("a escolha de continuar com o assistente (KAM-620)", () => {
+  it("**so o toque em «Continuar», em `bot` e com o assistente a responder, fica guardado**", async () => {
+    const toque = (botao: string) => mensagemDe({ eventKey: "wamid.T", waType: "interactive", botao, hora: "2026-12-10T09:01:00.000Z" });
+    const casos: [string, ReturnType<typeof montar>, ReturnType<typeof mensagemDe>, number][] = [
+      ["o toque em bot", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }), toque("continuar"), 1],
+      ["outro botao", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }), toque("saber_mais"), 0],
+      ["barrado: o assistente nao lhe responde", montar("bot", "cliente", { invocaAgr: false, modo: "bot" }), toque("continuar"), 0],
+      ["o dono", montar("bot", "dono", { invocaAgr: true, modo: "bot" }), toque("continuar"), 0],
+      ["um texto", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }), TEXTO, 0],
+      ["em pausa, a transicao ja cancela a passagem", montar("pausada", "cliente", { invocaAgr: true, modo: "bot" }), toque("continuar"), 0],
+      ["com o assistente parado ninguem lhe responde", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }, { paragem: true, parado: true }), toque("continuar"), 0],
+    ];
+    for (const [nome, { chr, bd }, evento, vezes] of casos) {
+      await chr.tratar(evento);
+      assert.equal(bd.consultas.filter((s) => s === SQL_ESCOLHER_O_ASSISTENTE).length, vezes, nome);
+    }
+  });
+
+  it("**um toque repetido pela fila guarda a hora do toque, e nao a da repeticao**", async () => {
+    const { chr, bd } = montar("bot", "cliente", { invocaAgr: true, modo: "bot" });
+    const hora = "2026-12-10T09:01:00.000Z";
+    await chr.tratar(mensagemDe({ eventKey: "wamid.R", waType: "interactive", botao: "continuar", hora }));
+    assert.deepEqual(bd.valoresDaEscolha, [TENANT, CONVERSA, new Date(hora)]);
   });
 });
 

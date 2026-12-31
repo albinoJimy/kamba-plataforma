@@ -75,6 +75,7 @@ import {
 } from "@kamba/core-ts/consentimento";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
+  PASSAGEM_DISPENSADA,
   PASSAGEM_SUBSTITUIDA,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
@@ -352,7 +353,7 @@ export const SQL_DESTINO_DA_PASSAGEM = `
 
 /** A passagem de uma reabertura e o modo da conversa dela (KAM-343, corte 3). */
 export const SQL_CONVERSA_DA_REABERTURA = `
-  SELECT h.conversation_id, c.contact_id, c.mode, ${PASSAGEM_SUBSTITUIDA} AS substituida,
+  SELECT h.conversation_id, h.external_id, c.contact_id, c.mode, ${PASSAGEM_SUBSTITUIDA} AS substituida, ${PASSAGEM_DISPENSADA} AS dispensada,
          h.opened_at < now() - make_interval(secs => ${(2 * ESPERA_PELA_CONVERSA_MS) / 1_000}) AS sem_pausa
     FROM platform.handoffs h
     JOIN platform.conversations c
@@ -1319,7 +1320,7 @@ export async function tratarDoEspelho(
   if (handoffId === null) return;
   const ler = () =>
     com(tenantId, async (m) => {
-      const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean; sem_pausa?: boolean }>(
+      const { rows } = await m.bd.query<{ conversation_id: string; external_id?: string | null; contact_id: string; mode: string; substituida?: boolean; dispensada?: boolean; sem_pausa?: boolean }>(
         SQL_CONVERSA_DA_REABERTURA,
         [tenantId, handoffId],
       );
@@ -1327,9 +1328,15 @@ export async function tratarDoEspelho(
     });
   const linha = await ler();
   if (linha === undefined) return; // ja nao esta degradada
-  if (linha.substituida === true) {
-    await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
-    p.log?.info({ outcome: "reabertura_substituida", tenant_id: tenantId });
+  // Há outra passagem mais nova (KAM-459), ou o cliente escolheu o assistente, que já lhe responde (KAM-620). Uma volta
+  // anterior deste *job* pode ter aberto a conversa no provedor e falhado a seguir: o colega que a vê fica avisado.
+  if (linha.substituida === true || linha.dispensada === true) {
+    const externo = linha.external_id ?? null;
+    await com(tenantId, async (m) => {
+      await m.handoff.close(handoffId, "cancelled");
+      if (externo !== null) await m.handoff.notaDePassagemSemEfeito(tenantId, externo);
+    });
+    p.log?.info({ outcome: linha.substituida === true ? "reabertura_substituida" : "reabertura_dispensada", tenant_id: tenantId });
     return;
   }
   // Quem disse «PARAR» depois de a passagem abrir: nao se reabre, e a volta do lote fecha-a.

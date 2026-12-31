@@ -144,6 +144,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-553](tickets/KAM-553.md) | O cliente que não escreveu nas últimas 24 horas sabe o que aconteceu ao pedido | feature | L | P1 | KAM-477, KAM-550 |
 | [KAM-579](tickets/KAM-579.md) | O pedido de falar com uma pessoa não se perde com a base ocupada | fix | S | P1 | KAM-447 |
 | [KAM-585](tickets/KAM-585.md) | O «Saber mais» e a confirmação do PARAR dizem que ele também cala os avisos dos pedidos | fix | S | P1 | — |
+| [KAM-620](tickets/KAM-620.md) | Quem escolhe continuar com o assistente não é passado a um colega | fix | S | P2 | KAM-579 |
 
 ---
 

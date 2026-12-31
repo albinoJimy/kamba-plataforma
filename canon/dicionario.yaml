@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.364"
+versao_dicionario: "1.367"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -19532,8 +19532,13 @@ entradas:
       - "parecer_ref"
     nomes_nota:
       - "parecer_ref"
+      - "pay"
       - "verificarComissao"
       - "COMISSAO_SEM_PARECER"
+      - "KAMBA_COMMISSION_ENABLED"
+      - "true"
+      - "KAMBA_COMMISSION_TENANTS"
+      - "KAMBA_COMMISSION_PARECER_REF"
     variantes_literais: []
   - seccao: "3.67"
     conceito: "Leituras do billing"
@@ -40521,6 +40526,27 @@ entradas:
     nomes_nota:
       - "abandonar"
       - "em_revisao"
+    variantes_literais: []
+  - seccao: "3.233"
+    conceito: "Quando o cliente escolheu o assistente"
+    canonico: "conversations.assistente_escolhido_at, instante anulável"
+    literais:
+      - "conversations.assistente_escolhido_at"
+    nomes:
+      - "conversations.assistente_escolhido_at"
+    nomes_nota:
+      - "bot"
+    variantes_literais: []
+  - seccao: "3.233"
+    conceito: "A passagem de que ele desistiu"
+    canonico: "PASSAGEM_DISPENSADA"
+    literais:
+      - "PASSAGEM_DISPENSADA"
+    nomes:
+      - "PASSAGEM_DISPENSADA"
+    nomes_nota:
+      - "bot"
+      - "cancelled"
     variantes_literais: []
 
 tabelas:

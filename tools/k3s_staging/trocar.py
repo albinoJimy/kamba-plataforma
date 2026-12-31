@@ -41,20 +41,19 @@ SUFIXO = "_ANTERIOR"
 PASSOS_DO_ANEL = ("preparar", "promover", "passar", "voltar", "retirar", "abandonar")
 PASSOS = ("estado", *PASSOS_DO_ANEL, "trocar")
 
-#: As chaves de cifra que o `passar_chaves.ts` passa, e o servico onde corre.
+#: As chaves que um comando passa, e o servico onde corre: o `passar_chaves.ts`, ou no `gwy-canais` o `passar_tokens.ts`.
 PASSAR = {
     "KAMBA_SECRET_KEK_CONTACT_DEK": "onboarding-lote",
     "KAMBA_SECRET_KEK_CONTACTO_DONO": "onboarding-lote",
     "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": "onboarding-web",
     "KAMBA_SECRET_KEK_DADOS_DO_CASO": "onboarding-web",
     "KAMBA_SECRET_PEPPER_CONTACT_HMAC": "onboarding-web",
+    "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": "onboarding-web",
+    "KAMBA_SECRET_KEK_TOKEN_CLIENTE": "gwy-canais",
 }
 
 #: O que so uma pessoa confirma antes de retirar a chave antiga. Sem entrada aqui nem no `PASSAR`, nao se retira.
 CONFIRMAR = {
-    "KAMBA_SECRET_KEK_TOKEN_CLIENTE":
-        "o `segredos` correu depois do `promover` e deixou os tokens cifrados com a chave nova, e os do cofre foram "
-        "recifrados (RB-K07 §3.7)",
     "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA": "ja sairam, pelo prazo de guarda, os documentos recebidos antes do `promover`",
     "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": "passaram 24 horas do `promover`: e o que dura uma ligacao de descarga",
     "KAMBA_SECRET_SEGREDO_INTENTS": "passaram 24 horas do `promover`: nenhum carrinho por confirmar e mais velho",
@@ -64,11 +63,6 @@ CONFIRMAR = {
         "o segredo novo ja esta na aplicacao da Meta e passaram 7 dias: e ate quando ela volta a entregar um aviso falhado",
     "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL": "saiu um SMS com a credencial nova, e o fornecedor ja revogou a antiga",
     "KAMBA_SECRET_PEPPER_SMS_DESTINO": "passaram 24 horas do `promover`: os limites de SMS contam por dia",
-}
-PORQUE_NAO_SE_RETIRA = {
-    "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT":
-        "o painel procura o telefone do dono por esta chave, e ainda nada refaz essa pesquisa: retirada a antiga, quem se "
-        "registou antes da troca nao entra. Troca-se uma vez, e a antiga fica (RB-K07 §3.10)",
 }
 
 #: O que nao se troca por aqui, e onde se le como se faz.
@@ -323,8 +317,30 @@ def no_servico(servico, comando, entrada=None, tempo=600):
                    *(ESPEC["lancador"] + comando), entrada=entrada, tempo=tempo)
 
 
+def versao_da_chave(valor):
+    """`<kid>:<base64>`. Sem `kid`, e a de antes do KAM-205, e os tokens dela dizem `actual`."""
+    return valor.partition(":")[0] if ":" in valor else "actual"
+
+
+def versao_do_token(valor):
+    """O `kid` que o token cifrado leva a frente: um octeto de formato, um de comprimento, e ele."""
+    try:
+        dados = base64.b64decode(valor, validate=True)
+        return dados[2:2 + dados[1]].decode() if dados[0] == 1 else None
+    except (ValueError, IndexError):
+        return None
+
+
 def passar(contar):
     """0 quando nada depende da chave antiga."""
+    if ESPEC["passar_em"] == "gwy-canais":
+        # Os tokens de WhatsApp (KAM-619): uns no cofre, que se passam de la, e os do servidor, que so o `segredos` cifra.
+        nomes = [n for n in ESPEC["cifrados"] if actuais.get(n)]
+        atras = [n for n in nomes if versao_do_token(actuais[n]) != versao_da_chave(actuais[NOME])]
+        if atras:
+            dizer("no servidor, por cifrar com a chave em uso: %s. Corra o `segredos --so` de cada um" % ", ".join(atras))
+        pedido = ["node", "services/gwy/src/passar_tokens.ts", "--no-servidor", ",".join(nomes)]
+        return contagem(no_servico("gwy-canais", pedido + (["--contar"] if contar else []), tempo=1800)) or (3 if atras else 0)
     comando = ["node", "services/onboarding-web/src/passar_chaves.ts"]
     lojas = None
     if ESPEC["passar_em"] != "onboarding-lote":
@@ -335,7 +351,10 @@ def passar(contar):
     pedido = ["--chave", NOME[len("KAMBA_SECRET_"):].lower()] + (["--contar"] if contar else [])
     if ESPEC["largar"] and not contar:
         pedido.append("--largar-telefones")
-    feito = no_servico(ESPEC["passar_em"], comando + pedido, lojas, 1800)
+    return contagem(no_servico(ESPEC["passar_em"], comando + pedido, lojas, 1800))
+
+
+def contagem(feito):
     try:
         r = {}
         for linha in feito.stdout.splitlines():
@@ -395,7 +414,7 @@ elif PASSO == "promover":
     reiniciar(False)
     conferir(NOVA, VELHA)
     marcar("promovida")
-    dizer("a chave nova esta em uso, e a antiga ainda abre. A seguir: %s" % ("`passar`" if ESPEC["passar_em"] else ESPEC["nao_se_retira"] or "`retirar`, depois de confirmar que " + ESPEC["confirmar"]))
+    dizer("a chave nova esta em uso, e a antiga ainda abre. A seguir: %s" % ("`passar`" if ESPEC["passar_em"] else "`retirar`, depois de confirmar que " + ESPEC["confirmar"]))
 elif PASSO == "voltar":
     exigir("promovida", "a_promover", "a_voltar", "preparada")
     gravar("a_voltar", VELHA, NOVA)
@@ -412,8 +431,6 @@ elif PASSO == "passar":
     dizer("nada depende da chave antiga. A seguir: `retirar`")
 elif PASSO == "retirar":
     exigir("promovida", "a_retirar")
-    if ESPEC["nao_se_retira"]:
-        sair(2, ESPEC["nao_se_retira"])
     if estado == "a_retirar":
         pass  # A prova fez-se antes de a comecar a tirar: falta reiniciar o resto.
     elif ESPEC["passar_em"]:
@@ -428,15 +445,15 @@ elif PASSO == "retirar":
     dizer("a chave antiga saiu dos servicos, e ficou guardada")
 elif PASSO == "abandonar":
     exigir("a_preparar", "preparada", "a_abandonar")
-    # Depois de um `voltar` a nova ja cifrou alguma coisa: so sai se a passagem disser que nada depende dela.
-    if estado == "preparada" and ESPEC["passar_em"] and passar(True) != 0:
+    # Depois de um `voltar` a nova ja cifrou alguma coisa: so sai se a passagem disser que nada depende dela. Antes de um
+    # `promover` ninguem a usou, e contar prendia a troca ao que ja nao abria antes dela (KAM-618).
+    # Um `preparar` repetido depois do `voltar` muda o estado, e nao o que a nova ja cifrou (KAM-619).
+    usada = estado != "a_abandonar" and trocas.get(NOME + "_PROMOVIDA")
+    if usada and ESPEC["passar_em"] and passar(True) != 0:
         sair(3, "ha dados cifrados com a chave nova: corra o `promover` e leve a troca ate ao fim")
-    if estado == "preparada" and not ESPEC["passar_em"] and trocas.get(NOME + "_PROMOVIDA"):
-        if ESPEC["nao_se_retira"]:
-            sair(2, "a chave nova ja esteve em uso, e ha quem so se encontre por ela: corra o `promover`, e ficam as duas")
-        if not ESPEC["confirmado"]:
-            sair(2, "a chave nova ja esteve em uso, e o que se fez com ela deixa de abrir. Corra antes o `promover` e leve a "
-                    "troca ate ao fim; se tem a certeza de que nada disso faz falta, repita com `--confirmado`")
+    if usada and not ESPEC["passar_em"] and not ESPEC["confirmado"]:
+        sair(2, "a chave nova ja esteve em uso, e o que se fez com ela deixa de abrir. Corra antes o `promover` e leve a "
+                "troca ate ao fim; se tem a certeza de que nada disso faz falta, repita com `--confirmado`")
     gravar("a_abandonar", VELHA, "")
     reiniciar(False)
     conferir(VELHA, "")
@@ -537,7 +554,8 @@ def guiao_da_troca(raiz: Path, classificacao: valores.Classificacao, servicos: M
         "lancador": list(fonte.LANCADOR), "nome": nome, "passo": passo, "admin": c.valores["POSTGRES_USER"],
         "base": c.valores["CHATWOOT_DB" if nome == "CHATWOOT_DB_PASSWORD" else "KAMBA_DB_NAME"],
         "passar_em": PASSAR.get(nome, ""), "confirmar": CONFIRMAR.get(nome, ""), "confirmado": confirmado, "largar": largar,
-        "nao_se_retira": PORQUE_NAO_SE_RETIRA.get(nome, ""), "depois": DEPOIS.get(nome, ""), **como,
+        "cifrados": sorted(c.cifrados) if nome == "KAMBA_SECRET_KEK_TOKEN_CLIENTE" else [],
+        "depois": DEPOIS.get(nome, ""), **como,
     }
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A cabeca do guiao do `segredos`: as recusas de ambiente, a leitura do Secret e os geradores sao os mesmos.

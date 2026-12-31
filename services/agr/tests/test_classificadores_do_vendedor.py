@@ -27,7 +27,7 @@ from kamba_agr.verticais.vendedor.classificador import (
     interpretar,
 )
 
-from test_llm_cliente import _cliente, _Transporte
+from test_llm_cliente import _cliente, _Ligacao, _Transporte
 from test_vendedor import _Conversa, correr, estado_de, montar
 
 #: Uma frase que nenhuma regra decide, nem a da guarda nem a da intencao.
@@ -316,6 +316,15 @@ class TestSemDestino(unittest.TestCase):
 
     def _turno(self, texto: str):
         cliente, lig, _ = _cliente(ambiente="prod")
+
+        def abrir() -> _Ligacao:
+            # As perguntas da guarda saem ao mesmo tempo, e cada uma abre a sua ligacao: partilhada, o duplo recusava
+            # a segunda e perdia-se a linha. So o que se escreveu e que se junta.
+            nova = _Ligacao()
+            nova.sql = lig.sql
+            return nova
+
+        cliente._abrir_ligacao = abrir
         grafo, _, _, saida, _ = montar(
             jornada=True,
             classificador=ClassificadorDeIntencao(cliente, versao_do_grafo="1.4.0"),
