@@ -51,8 +51,11 @@ pedido = JSON.parse(STDIN.read)
 conversa = Conversation.where("custom_attributes->>'handoffId' = ?", pedido["passagem"]).first
 notas = conversa ? conversa.messages.where(private: true).pluck(:content).map(&:to_s) : []
 notas = notas.select { |n| n.include?(pedido["numero"]) }
+# KAM-509: a da passagem, com o motivo numa frase e o ponto do pedido, sem codigos.
+lida = notas.any? { |n| n.include?("O cliente pediu para falar com uma pessoa.") &&
+                        n.match?(/^Pedido #{Regexp.escape(pedido["numero"])}: [^=;_]+\\.$/) && !n.match?(/[=;_]/) }
 conversa.resolved! if conversa && pedido["resolver"]
-puts JSON.generate({ conversa: !conversa.nil?, notas: notas.size,
+puts JSON.generate({ conversa: !conversa.nil?, notas: notas.size, lida: lida,
                      prontas: notas.count { |n| n.include?("pronto para levantar") } })
 """
 
@@ -99,6 +102,9 @@ def comprar_e_dizer_que_pagou(cliente):
 
 
 def com_o_colega(cliente, encomenda, numero, passagem):
+    # KAM-509: antes de a loja mexer no pedido, o colega ja le porque o chamaram e em que ponto ele esta.
+    lida = esperar(lambda: no_chatwoot(AVISOS_NO_CHATWOOT, {"passagem": passagem, "numero": numero, "resolver": False})["lida"], 60)
+    exigir("a nota da passagem diz o motivo e o pedido", bool(lida), "falta a frase ou o pedido, ou leva um codigo")
     desde = agora()
     confirmar_como_o_dono(cliente)
     comecou = esperar(lambda: como_esta(encomenda)[:2] == ("paga", "em_preparacao"), 90)
