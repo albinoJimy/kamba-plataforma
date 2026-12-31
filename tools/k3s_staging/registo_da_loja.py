@@ -1,4 +1,4 @@
-"""O registo de uma loja nova em `staging` (KAM-531, KAM-538, KAM-595, KAM-615 e KAM-616): os documentos, a decisao e o que o dono fica a saber.
+"""O registo de uma loja nova em `staging` (KAM-531, 538, 545, 551, 552, 595, 615 e 616): os documentos, a decisao e o que o dono fica a saber.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. Quatro registos ficticios, pela pagina
 verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
@@ -11,8 +11,11 @@ verdadeira do Pod do `onboarding-web`, com documentos desenhados aqui:
 Se a loja do **certo** nascer sozinha, o que pede o atendimento configurado (KAM-448), le-se tambem por onde ela recebe: a conta
 vazia que o lote lhe da, a faixa do painel que diz que a loja nao recebe, e a faixa a sair quando o dono liga o dinheiro.
 Le-se tambem a faixa que diz que falta o ponto de levantamento, e o dono, com o numero da loja, escreve a conta bancaria e
-confirma-a com o codigo do SMS. **A loja nao abre a serio:** para isso e preciso um numero na Meta. Durante essa parte a fase
-`activo` e o guia do numero escrevem-se a mao, e voltam atras logo a seguir.
+confirma-a com o codigo do SMS. A seguir muda de numero duas vezes, uma ao fim das 72 horas, que se recuam, e outra com o
+codigo do numero antigo: so o ultimo numero entra, e os avisos por SMS vao atras dele. **A loja nao abre a serio:** para isso
+e preciso um numero na Meta. Durante essa parte a fase `activo` e o guia do numero escrevem-se a mao, e voltam atras logo a
+seguir. O contacto do dono, que so nasce quando a loja abre, escreve-se tambem a mao, e fica: e de uma loja que a seguir se
+desfaz.
 
 **Nao sai SMS pago nenhum.** Os telefones sao inventados e estao fora da lista autorizada, e a medicao pára se nao estiverem:
 o que se mede e o aviso escrito e aceite pelo fornecedor falso, nunca a chegada. O codigo tira-se do resumo guardado, dentro
@@ -60,26 +63,30 @@ const pedir = async (metodo, caminho, corpo, extra = {}) => {
   return { estado: r.status, json, texto: lido, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0] };
 };
 const JSON_ = { 'content-type': 'application/json' };
+// O que o navegador faz antes de enviar: o tempo minimo de preenchimento e a prova de trabalho.
+const comProva = async (caminho, destino, corpo) => {
+  const pagina = await pedir('GET', caminho);
+  const visto = /data-desafio="([^"]+)" data-dificuldade="(\d+)"/.exec(pagina.texto);
+  if (visto === null) return { estado: pagina.estado, json: null };
+  await new Promise((r) => setTimeout(r, 3_100));
+  const prefixo = createHash('sha256').update('kamba/onboarding/pow-prova/v1\0' + visto[1] + '\0');
+  let n = 0;
+  while (Math.clz32(prefixo.copy().update(String(n)).digest().readUInt32BE()) < Number(visto[2])) n += 1;
+  return pedir('POST', destino, JSON.stringify(corpo({ desafio: visto[1], solucao: String(n), honeypot: '' })), JSON_);
+};
 let saida;
 if (p.op === 'autorizado') {
   const lista = (process.env.KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS ?? '').split(/[\s,;]+/).map((n) => n.replace(/\D/g, '').slice(-9));
   saida = { autorizado: p.telefones.some((t) => lista.includes(t.slice(-9))) };
+} else if (p.op === 'voltar') {
+  saida = await comProva('/entrar/voltar', '/api/voltar', (prova) => ({ nif: p.nif, ...prova }));
 } else if (p.op === 'registar') {
   const corpo = Buffer.from('convite.' + (Math.floor(Date.now() / 1000) + 3600) + '.' + randomBytes(8).toString('base64url'));
   const assinatura = createHmac('sha256', chave('KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA'))
     .update('kamba/onboarding/entrar/v1\0').update(corpo).digest('base64url');
   const token = corpo.toString('base64url') + '.' + assinatura;
-  const pagina = await pedir('GET', '/entrar?c=' + token);
-  const visto = /data-desafio="([^"]+)" data-dificuldade="(\d+)"/.exec(pagina.texto);
-  if (visto === null) saida = { estado: pagina.estado, json: null };
-  else {
-    await new Promise((r) => setTimeout(r, 3_100));
-    const prefixo = createHash('sha256').update('kamba/onboarding/pow-prova/v1\0' + visto[1] + '\0');
-    let n = 0;
-    while (Math.clz32(prefixo.copy().update(String(n)).digest().readUInt32BE()) < Number(visto[2])) n += 1;
-    saida = await pedir('POST', '/api/registo', JSON.stringify({ token, nome_negocio: p.nome, categoria: p.categoria, nif: p.nif,
-      telefone: p.telefone, desafio: visto[1], solucao: String(n), honeypot: '', chave: randomBytes(12).toString('hex') }), JSON_);
-  }
+  saida = await comProva('/entrar?c=' + token, '/api/registo', (prova) => ({ token, nome_negocio: p.nome, categoria: p.categoria, nif: p.nif,
+    telefone: p.telefone, chave: randomBytes(12).toString('hex'), ...prova }));
 } else if (p.op === 'codigo') {
   let codigo = null;
   for (let n = 0; n < 1e6 && codigo === null; n += 1) {
@@ -107,6 +114,8 @@ if (p.marcas === true) {
   saida.porSms = texto.includes('data-codigo="sms"');
   saida.pedido = /name="pedido" value="([0-9a-f-]{36})"/.exec(texto)?.[1] ?? null;
 }
+// Se a pagina traz cada um destes pedacos: a pergunta vai, e a pagina nao vem.
+if (p.contem !== undefined) saida.contem = p.contem.map((pedaco) => (saida.texto ?? '').includes(pedaco));
 delete saida.texto;
 process.stdout.write('\n' + JSON.stringify(saida) + '\n');
 """
@@ -197,6 +206,16 @@ class Registo:
         self.cookie = r["cookie"]
         return self
 
+    def voltar(self):
+        """A sessao do registo acaba com a troca de numero: volta-se com o NIF, e o codigo vai para o numero novo."""
+        self.passa_a_hora()
+        feito = self.no_web(op="voltar", nif=self.nif)
+        if feito["estado"] != 200:
+            raise Falhou("a pagina de voltar respondeu %s" % feito["estado"])
+        feito = self.no_web(op="pedir", metodo="POST", caminho="/api/voltar/codigo", corpo={"referencia": feito["json"]["referencia"], "codigo": self.codigo()})
+        exigir("volta com o NIF e o numero novo", feito["json"] == {"certo": True} and bool(feito["cookie"]), "nao deu sessao", estado=feito["estado"])
+        self.cookie = feito["cookie"]
+
     def papel(self, tipo, vez=0, **trocas):
         dono = "RITA MANUEL DOS SANTOS"
         campos = {
@@ -253,6 +272,7 @@ class Registo:
         def vivo():
             return um("/*q:codigo_vivo*/ SELECT codigo_hmac FROM platform.onboarding_otp WHERE onboarding_id = '%s' AND usado_at IS NULL "
                       "AND expira_at > now();" % self.id)
+        self.passa_a_hora()
         fim = time.monotonic() + ESPERA_DO_CODIGO
         while True:
             referencia = self.pedir("POST", "/painel/codigo", corpo={"telefone": self.telefone})["json"]["referencia"]
@@ -261,6 +281,19 @@ class Registo:
         r = self.pedir("POST", "/painel/verificar", corpo={"referencia": referencia, "codigo": self.codigo()})
         exigir("%s: o painel abre" % self.rotulo, bool(r["cookie"]), "nao deu sessao")
         return r["cookie"]
+
+    def passa_a_hora(self):
+        """Tres codigos por hora para cada telefone, e um por minuto. So os telefones deste dono, que sao inventados."""
+        sql("/*q:passa_a_hora*/ DELETE FROM platform.onboarding_contador WHERE chave IN (SELECT 'otp:envios:' || encode(phone_hmac, 'hex') "
+            "FROM platform.onboarding_case WHERE id = '%s' UNION SELECT 'otp:envios:' || t.telefone_hmac FROM platform.owner_phone_changes t "
+            "JOIN platform.onboarding_case c ON c.tenant_id = t.tenant_id WHERE c.id = '%s');" % (self.id, self.id))
+
+    def codigo_de(self, linha):
+        """O codigo de um SMS, tirado do `(a que se prende, o resumo)` que a base guarda."""
+        certo = self.no_web(op="codigo", registo=linha[0], guardado=linha[1])["codigo"]
+        if certo is None:
+            raise Falhou("o codigo do '%s' nao se achou" % self.rotulo)
+        return certo
 
     def faixa(self, painel, caminho):
         """`(ve a faixa, ela fala do dinheiro)`."""
@@ -298,6 +331,7 @@ def por_onde_recebe(dono):
         exigir("falta o ponto de levantamento, em " + pagina, r["semPonto"], "a pagina nao o diz")  # KAM-615
     try:
         conta_por_sms(dono, painel)
+        mudar_de_numero(dono, painel)
     finally:
         with a_repor():
             sql("/*q:sem_o_guia*/ DELETE FROM platform.onboarding_guia WHERE onboarding_id = '%s';" % dono.id)
@@ -319,9 +353,10 @@ def conta_por_sms(dono, painel):
     dono.por_a_fase("activo")
     sql("/*q:numero_conferido*/ INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, numero_confirmado) "
         "SELECT id, tenant_id, 'pronto', true FROM platform.onboarding_case WHERE id = '%s';" % dono.id)
-    # Tres codigos por hora para cada telefone, e este ja os gastou. So os deste dono, que e inventado.
-    sql("/*q:passa_a_hora*/ DELETE FROM platform.onboarding_contador WHERE chave = (SELECT 'otp:envios:' || encode(phone_hmac, 'hex') "
-        "FROM platform.onboarding_case WHERE id = '%s');" % dono.id)
+    # O contacto do dono nasce do `tenant.provisioned`, que so sai quando a loja abre: sem ele ninguem confirma a conta.
+    sql("/*q:contacto_do_dono*/ INSERT INTO platform.contacts (tenant_id, papel) SELECT c.tenant_id, 'dono' FROM platform.onboarding_case c "
+        "WHERE c.id = '%s' AND NOT EXISTS (SELECT 1 FROM platform.contacts k WHERE k.tenant_id = c.tenant_id AND k.papel = 'dono');" % dono.id)
+    dono.passa_a_hora()
     exigir("a pagina da conta oferece o SMS", pagina()["porSms"], "manda para o WhatsApp")
     r = escrever("", banco="Banco de Ensaio", titular="Rita Manuel dos Santos", iban=iban_ficticio())
     exigir("a conta fica a espera do codigo", r["estado"] == 200 and not (r["json"] or {}).get("codigo"), "recusou, ou deu o codigo na resposta",
@@ -330,14 +365,90 @@ def conta_por_sms(dono, painel):
     [[guardado, numero]] = sql(
         "/*q:codigo_da_conta*/ SELECT r.sms_hmac, left(encode(c.phone_hmac, 'hex'), 16) FROM platform.payment_account_changes r "
         "JOIN platform.onboarding_case c ON c.tenant_id = r.tenant_id WHERE c.id = '%s' AND r.id = '%s';" % (dono.id, pedido))
-    certo = dono.no_web(op="codigo", registo="conta:%s:%s" % (dono.id, numero), guardado=guardado)["codigo"]
-    exigir("o codigo da conta acha-se", certo is not None, "o resumo guardado e outro")
+    certo = dono.codigo_de(("conta:%s:%s" % (dono.id, numero), guardado))
     r = escrever("/confirmar", pedido=pedido, codigo="%06d" % ((int(certo) + 1) % 10 ** 6))
     exigir("um codigo errado nao muda a conta", (r["estado"], r["json"].get("erro")) == (409, "errado") and dono.conta() == [["ativo", "false"]],
            "mudou-a, ou disse outra coisa", estado=r["estado"])
     r = escrever("/confirmar", pedido=pedido, codigo=certo)
     exigir("o codigo certo muda a conta", r["estado"] == 200 and dono.conta() == [["ativo", "true"]], "nao mudou",
            estado=r["estado"], erro=(r["json"] or {}).get("erro"))
+
+
+def mudar_de_numero(dono, painel):
+    """KAM-545, 551 e 552: o dono muda de numero, e so o ultimo entra e recebe os avisos por SMS."""
+    def pedir(sessao, metodo, caminho, corpo=None, contem=()):
+        extra = {} if corpo is None else {"corpo": corpo}
+        return dono.no_web(op="pedir", metodo=metodo, caminho=caminho, cookie=sessao, contem=list(contem), **extra)
+
+    def da_troca(sessao, telefone, **mais):
+        """Pede o codigo da troca para um numero e escreve-o. `mais` vai com os dois pedidos."""
+        dono.passa_a_hora()
+        r = pedir(sessao, "POST", "/painel/telefone", dict(mais, telefone=telefone))
+        exigir("a troca manda o codigo", r["estado"] == 200, "recusou", estado=r["estado"], erro=(r["json"] or {}).get("erro"))
+        [linha] = sql("/*q:codigo_da_troca*/ SELECT t.desafio_chave, t.desafio_hmac FROM platform.owner_phone_changes t JOIN platform.onboarding_case c "
+                      "ON c.tenant_id = t.tenant_id WHERE c.id = '%s' AND t.estado IN ('pedida', 'pendente');" % dono.id)
+        r = pedir(sessao, "POST", "/painel/telefone/verificar", dict(mais, telefone=telefone, codigo=dono.codigo_de(linha)))
+        return (r["json"] or {}).get("estado")
+
+    def no_registo(desfecho):
+        """Quantas vezes o painel escreveu este desfecho desde que a medicao comecou, em todos os Pods. O registo nao diz a loja."""
+        return sum(kubectl("-n", ESPACO, "logs", pod, "-c", "onboarding-web", "--since=%ds" % (int(time.monotonic() - INICIO) + 60),
+                           tempo=60).stdout.count(desfecho) for pod in pods_de("onboarding-web"))
+
+    antigo, do_meio, novo = dono.telefone, "+244901%06d" % dono.semente, "+244902%06d" % dono.semente
+    exigir("os numeros novos estao fora da lista autorizada", dono.no_web(op="autorizado", telefones=[do_meio, novo])["autorizado"] is False,
+           "um SMS custava dinheiro")
+    # Os avisos por SMS, ligados no numero de agora.
+    dono.passa_a_hora()
+    r = pedir(painel, "POST", "/painel/avisos", {"telefone": antigo})
+    exigir("os avisos por SMS mandam o codigo", r["estado"] == 200, "recusou", estado=r["estado"])
+    [linha] = sql("/*q:codigo_dos_avisos*/ SELECT 'sms:' || o.tenant_id, encode(o.confirmacao_hash, 'hex') FROM platform.owner_contacts o "
+                  "JOIN platform.onboarding_case c ON c.tenant_id = o.tenant_id WHERE c.id = '%s' AND o.canal = 'sms';" % dono.id)
+    r = pedir(painel, "POST", "/painel/avisos/confirmar", {"codigo": dono.codigo_de(linha)})
+    exigir("os avisos por SMS ligam-se", r["estado"] == 200, "recusou", estado=r["estado"])
+
+    # A primeira troca espera as 72 horas, que se recuam, e so se conclui com o numero certo.
+    avisados, passados = no_registo("painel_troca_aviso_enviado"), no_registo("painel_sms_passado")
+    exigir("a troca espera", da_troca(painel, do_meio) == "pendente", "nao ficou a espera")
+    exigir("o numero antigo foi avisado", no_registo("painel_troca_aviso_enviado") > avisados, "o registo nao o diz")
+    outra = dono.entrar_no_painel()
+    r = pedir(outra, "GET", "/painel/produtos", contem=['data-troca="pendente"'])
+    exigir("noutra sessao, ve-se a troca em Produtos", r["contem"] == [True], "a pagina nao a mostra", estado=r["estado"])
+    r = pedir(painel, "POST", "/painel/telefone/concluir", {"telefone": do_meio})
+    exigir("antes das 72 horas nao se conclui", (r["estado"], r["json"].get("erro")) == (409, "cedo"), "concluiu, ou disse outra coisa", estado=r["estado"])
+    sql("/*q:passam_as_72_horas*/ UPDATE platform.owner_phone_changes SET prazo = now() - interval '1 second' WHERE estado = 'pendente' "
+        "AND tenant_id = (SELECT tenant_id FROM platform.onboarding_case WHERE id = '%s');" % dono.id)
+    r = pedir(painel, "POST", "/painel/telefone/concluir", {"telefone": antigo})
+    exigir("com outro numero nao se conclui", (r["estado"], r["json"].get("erro")) == (409, "novo"), "concluiu, ou disse outra coisa", estado=r["estado"])
+    r = pedir(painel, "POST", "/painel/telefone/concluir", {"telefone": do_meio})
+    exigir("com o numero novo, conclui-se", (r["json"] or {}).get("estado") == "feita", "nao mudou", estado=r["estado"])
+    exigir("as sessoes de antes acabaram", [pedir(s, "GET", "/painel/telefone")["estado"] for s in (painel, outra)] == [401, 401], "uma ainda vale")
+
+    # A segunda: quem ainda tem o numero antigo nao espera. So agora, porque o contacto escrito a mao nao tem numero para comparar.
+    dono.telefone = do_meio
+    painel = dono.entrar_no_painel()
+    exigir("a segunda troca espera", da_troca(painel, novo) == "pendente", "nao ficou a espera")
+    exigir("com o codigo do antigo, muda logo", da_troca(painel, do_meio, numero="antigo", novo=novo) == "feita", "nao mudou")
+
+    # So o ultimo numero entra. Os de antes ouvem a mesma resposta, e nao sai codigo nenhum.
+    for rotulo, numero in (("o primeiro numero", antigo), ("o do meio", do_meio)):
+        dono.passa_a_hora()
+        r = pedir("", "POST", "/painel/codigo", {"telefone": numero})
+        time.sleep(SOSSEGO)
+        vivos = um("/*q:codigos_vivos*/ SELECT count(*) FROM platform.onboarding_otp WHERE onboarding_id = '%s' AND usado_at IS NULL "
+                   "AND expira_at > now();" % dono.id)
+        exigir(rotulo + " ja nao entra", r["estado"] == 200 and list(r["json"]) == ["referencia"] and vivos == "0", "saiu um codigo, ou a resposta e outra",
+               estado=r["estado"], codigos=vivos)
+    dono.telefone = novo
+    painel = dono.entrar_no_painel()
+    r = pedir(painel, "GET", "/painel/avisos", contem=["Os avisos por SMS est\u00e3o ligados.", novo[-3:]])
+    exigir("os avisos por SMS foram atras do numero", r["contem"] == [True, True] and no_registo("painel_sms_passado") >= passados + 2,
+           "a pagina ou o registo nao o dizem", visto=r["contem"])
+    r = pedir(painel, "GET", "/painel/conta-bancaria", contem=['data-codigo="sms"'])
+    exigir("com outro numero, a conta ja nao se confirma por SMS", (r["estado"], r["contem"]) == (200, [False]), "a pagina ainda o oferece", estado=r["estado"])
+    sem_numero = um("/*q:trocas_do_codigo_anterior*/ SELECT count(*) FROM platform.owner_phone_changes WHERE estado = 'feita' AND telefone_enc IS NULL;")
+    emitir("trocas feitas pelo codigo anterior", True, trocas=int(sem_numero))
+    dono.voltar()
 
 
 def fechar_os_ficticios():
@@ -481,7 +592,7 @@ def medir_o_registo():
         ilegivel.ate("parado", 60)
         ilegivel.avisado("abandonado")
         emitir("por medir aqui", True, falta=(["a chegada de um SMS a um telefone", "a espera de vez", "a loja aberta e a suspensa"]
-               + ([] if nasceu else ["a loja que nasce sozinha, a conta para receber, as faixas do painel e o SMS da conta (KAM-595, 615 e 616)"])
+               + ([] if nasceu else ["a loja que nasce sozinha, a conta para receber, as faixas do painel, o SMS da conta e a troca de numero (KAM-545, 551, 552, 595, 615 e 616)"])
                + ([] if COM_PESSOA else ["a decisao de uma pessoa", "o aviso pedir_info", "o aviso recurso_decidido"])))
     finally:
         with a_repor():

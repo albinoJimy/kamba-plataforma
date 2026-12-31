@@ -726,14 +726,11 @@ class TestDocumentosDaLoja(ComServico):
         self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
 
     def nascer(self, cursor) -> None:
-        """O que a saga faz em `staging` com o cofre das lojas configurado: a loja, o passo dela, o dono e a fase. A conta da-a o lote."""
+        """O que a saga faz em `staging` com o cofre das lojas configurado: a loja, o passo dela e a fase, ainda sem o contacto do dono. A conta da-a o lote."""
         cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja da medicao', 'onboarding' "
                        "FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
         cursor.execute("INSERT INTO platform.provisioning_step (onboarding_id, tenant_id, step, status, attempt) SELECT id, tenant_id, "
                        "'tenant_e_caso', 'concluido', 1 FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
-        # O contacto do dono, que o `onboarding-provisionamento` escreve com a loja: e ele quem confirma a conta (KAM-616).
-        cursor.execute("INSERT INTO platform.contacts (tenant_id, papel) SELECT tenant_id, 'dono' "
-                       "FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
         cursor.execute("UPDATE platform.onboarding_case SET fase = 'aguarda_es' WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
 
     def desfazer(self, cursor) -> None:
@@ -748,6 +745,7 @@ class TestDocumentosDaLoja(ComServico):
         A saga nao corre aqui: a loja nasce e desfaz-se pelas maos do ensaio, e a conta para receber da-a o lote (KAM-595)."""
         cursor = self.cursor()
         factories.publicar_versoes_de_ensaio(cursor)
+        self.com_a_chave_dos_contactos()
         loja = factories.tenant(cursor)
         factories.canal(cursor, loja)
         with mock.patch.object(jornada, "TENANT", loja):
@@ -756,7 +754,7 @@ class TestDocumentosDaLoja(ComServico):
         for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 20)):
             texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
             self.assertEqual(trocas, 1, constante)
-        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {},
+        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {"onboarding-web": str(self.web.registo)},
                   "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": {"KAMBA_DOCUMENTOS_DA_LOJA": "ligada"}}}
         ordens = {"pedir-documento": ("ana",), "aprovar-caso": ("ana", "rui")}
         saida, recusas = [], iter(("ana", "rui"))
