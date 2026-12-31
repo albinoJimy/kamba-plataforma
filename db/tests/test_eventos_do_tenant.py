@@ -90,7 +90,8 @@ CASO = {
     ("aguarda_catalogo", "catalogo_minimo"): "aguarda_teste",
     ("aguarda_teste", "activar"): "activo",
 }
-for _fase in ("registo", "otp_pendente", "kyc_pendente", "aguarda_es",
+#: O `em_revisao` e do KAM-537 (`0218`): so faltam os contratos, e o dono nao volta.
+for _fase in ("registo", "otp_pendente", "kyc_pendente", "em_revisao", "aguarda_es",
               "lista_espera", "aguarda_catalogo", "aguarda_teste"):
     CASO[(_fase, "abandonar")] = "abandonado"
 for _fase in ("registo", "otp_pendente", "kyc_pendente", "em_revisao", "aprovado",

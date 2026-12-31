@@ -765,7 +765,12 @@ metricas:
       - onboarding-lote
     ajuda: Chaves, contas e segredos que nao sao de loja nenhuma, por recurso.
     etiquetas:
-      - recurso
+      - nome: recurso
+        dominio:
+          - chave_llm
+          - conta_atendimento
+          - segredo_llm
+          - segredo_atendimento
 
   - nome: recursos_orfaos_lido_timestamp_seconds
     tipo: gauge
@@ -774,7 +779,12 @@ metricas:
       - onboarding-lote
     ajuda: Hora da ultima leitura inteira de cada recurso, ou 0.
     etiquetas:
-      - recurso
+      - nome: recurso
+        dominio:
+          - chave_llm
+          - conta_atendimento
+          - segredo_llm
+          - segredo_atendimento
 
   - nome: recursos_orfaos_ligado
     tipo: gauge

@@ -272,7 +272,9 @@ TESTES_OBRIGATORIOS = (
     "um passo do dono recomeca a conta, desmente o aviso, e pede outro",
     "quem espera pela KAMBA nunca fecha",
     "um documento pedido que nao veio fecha com o caso de revisao, sem decisao escrita",
-    "os contratos por aceitar so contam com os quatro publicados",
+    "os contratos por aceitar so contam com os quatro publicados, e desde esse dia",
+    "o tempo em que esperou por nos nao conta, e entrar com o codigo recomeca a conta",
+    "um aviso velho ja nao serve: avisa-se outra vez",
     "o que se criou fica por desfazer pelo ciclo das lojas, e quem volta a tempo nao fecha",
     # KAM-513: a aprovacao do mapa, da versao viva e de outra.
     "KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra",

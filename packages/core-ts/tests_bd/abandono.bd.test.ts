@@ -13,7 +13,7 @@ import type pg from "pg";
 import { abandonarParados } from "../../../services/onboarding-web/src/lote/documentos/abandono.ts";
 import { SQL_AVISO_ULTRAPASSADO } from "../../../services/onboarding-web/src/lote/documentos/avisos.ts";
 import { SQL_CASOS_POR_DESFAZER } from "../src/provisioning/ciclo.ts";
-import { aceitarVigentes, criarCanal, ligar, poolDe } from "./apoio.ts";
+import { aceitarVigentes, apagarLojas, criarCanal, ligar, poolDe } from "./apoio.ts";
 
 const SEM_AVISO = ["registo", "otp_pendente"];
 const COM_AVISO = ["kyc_pendente", "em_revisao", "aguarda_es", "aguarda_catalogo", "aguarda_teste"];
@@ -27,13 +27,18 @@ interface Registo {
 describe("os registos parados contra a base (KAM-537)", () => {
   let admin: pg.Client;
   let lote: pg.Pool;
+  const criadas: string[] = [];
 
   before(async () => {
     admin = await ligar("admin");
     lote = poolDe("batch", 4);
   });
   after(async () => {
-    await Promise.all([admin?.end(), lote?.end()]);
+    try {
+      await apagarLojas(admin, criadas);
+    } finally {
+      await Promise.all([admin?.end(), lote?.end()]);
+    }
   });
 
   /** Escreve com as horas à mão, que os *triggers* da base não deixam. */
@@ -48,6 +53,7 @@ describe("os registos parados contra a base (KAM-537)", () => {
 
   async function registo(fase: string, dias: number, o: { avisoHa?: number; semLoja?: boolean } = {}): Promise<Registo> {
     const [id, tenant] = [randomUUID(), randomUUID()];
+    criadas.push(tenant);
     if (o.semLoja !== true) await admin.query("INSERT INTO platform.tenants (id, tipo, nome) VALUES ($1, 'pme', 'Loja de ensaio')", [tenant]);
     await admin.query(
       `INSERT INTO platform.onboarding_case (id, tenant_id, fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)

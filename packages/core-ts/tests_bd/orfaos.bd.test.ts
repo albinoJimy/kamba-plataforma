@@ -18,7 +18,7 @@ import {
   type FontesDosOrfaos,
   type RecursoVisto,
 } from "../src/provisioning/index.ts";
-import { criarCanal, criarTenant, ligar } from "./apoio.ts";
+import { apagarLojas, criarCanal, criarTenant, ligar } from "./apoio.ts";
 
 /** Todos os recursos de uma loja, com a conta dela, e só um que falha se `partida` o disser. */
 function fontes(visto: readonly RecursoVisto[], partida?: string): FontesDosOrfaos {
@@ -37,17 +37,23 @@ describe("os recursos sem loja contra a base (KAM-537)", () => {
   let admin: pg.Client;
   let app: pg.Client;
   let batch: pg.Client;
+  const criadas: string[] = [];
 
   before(async () => {
     [admin, app, batch] = await Promise.all([ligar("admin"), ligar("app"), ligar("batch")]);
   });
   after(async () => {
-    await Promise.all([admin?.end(), app?.end(), batch?.end()]);
+    try {
+      await apagarLojas(admin, criadas);
+    } finally {
+      await Promise.all([admin?.end(), app?.end(), batch?.end()]);
+    }
   });
 
   /** Uma loja com a conta registada. */
   async function loja(o: { fase?: string; fechadaHaH?: number; conta?: boolean } = {}): Promise<{ tenantId: string; conta: number }> {
     const tenantId = await criarTenant(admin, "orfaos");
+    criadas.push(tenantId);
     const conta = randomInt(1_000_000, 2_000_000_000);
     if (o.conta !== false) {
       await admin.query(
