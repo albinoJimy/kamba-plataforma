@@ -49,7 +49,7 @@ function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, t
   const revogacoes = new RevogacoesEmMemoria();
   const metricas = new MetricasDoPainel();
   const contaBancaria: ContaBancariaDoPainel = {
-    ler: async () => estado ?? { actual: CONTA, pedido: null },
+    ler: async () => estado ?? { actual: CONTA, pedido: null, foraDoNumeroDaLoja: true },
     pedir: async (...a) => (feito.push(["pedir", ...a]), { codigo: "7KQ4-M2XD" }),
     cancelar: async (...a) => (feito.push(["cancelar", ...a]), true),
     porOndeRecebe: async () => tem,
@@ -217,13 +217,22 @@ test("KAM-402: os dados válidos dão um código e não mudam a conta; os errado
 
 test("KAM-402: a página mostra a conta que vale e, da que espera, só o fim", async () => {
   const pagina = async (estado: EstadoDaConta) => (await montar({ estado }).get("/painel/conta-bancaria")).text();
-  assert.match(await pagina({ actual: CONTA, pedido: null }), /AO36 0040 0000 6729 5030 1010 2/);
-  const espera = await pagina({ actual: null, pedido: { iban: IBAN, prazo: PRAZO } });
+  assert.match(await pagina({ actual: CONTA, pedido: null, foraDoNumeroDaLoja: true }), /AO36 0040 0000 6729 5030 1010 2/);
+  const espera = await pagina({ actual: null, pedido: { iban: IBAN, prazo: PRAZO }, foraDoNumeroDaLoja: true });
   assert.match(espera, /Ainda não escreveu a conta/);
   assert.match(espera, /acaba em 0102.*11:00/);
   assert.doesNotMatch(espera, /AO36/);
-  assert.match(await pagina({ actual: "sem_conta", pedido: null }), /não pode receber por transferência/);
-  assert.doesNotMatch(await pagina({ actual: { ...CONTA, titular: "<b>x" }, pedido: null }), /<b>x/);
+  assert.match(await pagina({ actual: "sem_conta", pedido: null, foraDoNumeroDaLoja: true }), /não pode receber por transferência/);
+  assert.doesNotMatch(await pagina({ actual: { ...CONTA, titular: "<b>x" }, pedido: null, foraDoNumeroDaLoja: true }), /<b>x/);
+});
+
+test("KAM-595: a quem entra com o número da loja, a página diz primeiro que mude o número do dono", async () => {
+  const pagina = async (foraDoNumeroDaLoja: boolean) =>
+    (await montar({ estado: { actual: null, pedido: null, foraDoNumeroDaLoja } }).get("/painel/conta-bancaria")).text();
+  const daLoja = await pagina(false);
+  assert.match(daLoja, /data-numero="da_loja".*mude primeiro o <a href="\/painel\/telefone">Número do dono<\/a>/);
+  assert.ok(daLoja.indexOf("data-numero") < daLoja.indexOf('name="iban"'), "antes de escrever a conta");
+  assert.doesNotMatch(await pagina(true), /data-numero/);
 });
 
 test("KAM-402: só JSON, e uma sessão revogada ou a flag desligada não gravam", async () => {
@@ -331,7 +340,7 @@ test("KAM-595: a faixa está nas três páginas por onde o dono entra", async ()
 });
 
 test("KAM-595: antes de a loja abrir não se pede a conta, porque o código morria sem resposta", async () => {
-  const p = montar({ fase: "aguarda_teste", estado: { actual: null, pedido: null } });
+  const p = montar({ fase: "aguarda_teste", estado: { actual: null, pedido: null, foraDoNumeroDaLoja: true } });
   const pagina = await (await p.get("/painel/conta-bancaria")).text();
   assert.match(pagina, /depois de a loja abrir/);
   assert.doesNotMatch(pagina, /name="iban"/);

@@ -1,4 +1,4 @@
-"""Uma loja nova, da aprovacao a primeira resposta a um cliente (KAM-557).
+"""Uma loja nova, da aprovacao a primeira encomenda com instrucoes de pagamento (KAM-557, KAM-595).
 
 Cada passo deste caminho ja tinha o seu ensaio, e nenhuma loja verdadeira conseguia chegar ao fim: havia passos que
 ninguem chamava (KAM-541, 543, 547, 548). **Este nao chama nenhum.** Correm os servicos com o ambiente que o compose de
@@ -25,6 +25,7 @@ import types
 import unittest
 import urllib.error
 import urllib.request
+import uuid
 from unittest import mock
 
 import consentimento_staging
@@ -40,17 +41,22 @@ from tests_integracao.instalacao import Instalacao
 from tests_integracao.test_onboarding_web import convite
 from tests_jornadas.invariantes import Cliente
 
-#: Os que tocam no caminho. O pagamento e o encerramento ficam de fora: a loja acaba de abrir.
+#: Os que tocam no caminho. As devolucoes e o encerramento ficam de fora.
 SERVICOS = (
     "gwy", "gwy-canais", "worker-canal-entrada", "worker-canal-agr-shim", "worker-canal-publicador", "worker-canal-consumidor",
     "worker-canal-ponte-idx", "worker-canal-ponte-agr", "worker-canal-hnd", "agr", "idx", "com", "conversor",
-    "onboarding-web", "onboarding-lote", "onboarding-provisionamento",
+    "onboarding-web", "onboarding-lote", "onboarding-provisionamento", "pay", "com-pagamentos",
 )
 BASE = "kamba_loja_nova_gate8"
 CONTRATOS = ("tos", "dpa", "privacidade", "subprocessadores")
 CATALOGO = "sku;nome;categoria;preco_tipo;preco_kz;stock;codigo_barras\n" + "".join(
     f"LN-{i};{nome};moda;fixo;{preco};20;\n" for i, (nome, preco) in enumerate((
         ("Camisa de linho", 9000), ("Calcas de ganga", 15000), ("Vestido comprido", 18000), ("Saia curta", 7000), ("Casaco leve", 21000)), 1))
+
+
+TITULAR = "Loja da Rita, Lda"
+#: O algarismo de controlo esta certo, e a conta nao existe.
+IBAN = "AO29000000000000000123456"
 
 
 def _kek(kid: str) -> str:
@@ -75,6 +81,7 @@ class TestLojaNova(unittest.TestCase):
         cls.rotas = borda.regras((node.RAIZ / "infra" / "compose" / "staging" / "Caddyfile").read_text(encoding="utf-8"))
         cls.semente = secrets.randbelow(10**7)
         cls.telefone = f"9{cls.semente:08d}"
+        cls.outro = f"92{(cls.semente + 1) % 10**7:07d}"  # o telemovel de que o dono fala com a loja
         cls._terceiros()
         cls.instalacao = Instalacao(cls._cofre(), cls.de_fora, cls.saida.certificado)
         cls.addClassCleanup(cls.instalacao.parar)
@@ -130,8 +137,10 @@ class TestLojaNova(unittest.TestCase):
             "identity": ("ONBOARDING_IDENTITY_DB_URL", "KAMBA_LOTE_IDENTITY_DB_URL", "KAMBA_CHR_IDENTITY_DB_URL",
                          "KAMBA_CONSUMIDOR_IDENTITY_DB_URL", "KAMBA_HND_IDENTITY_DB_URL", "KAMBA_COM_IDENTITY_DB_URL",
                          "KAMBA_PROVISIONAMENTO_IDENTITY_DB_URL"),
-            "batch": ("KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL", "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL"),
+            "batch": ("KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL", "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL",
+                      "KAMBA_COM_OPS_DB_URL"),
             "resolver": ("KAMBA_CHR_RESOLVER_DB_URL",),
+            "pay_encomendas": ("KAMBA_PAY_DB_URL",), "pay_hooks": ("KAMBA_PAY_HOOKS_DB_URL",),
         }
         simples = ("AGR_INTERNAL", "AGR_PAINEL", "AGR_SCREENING", "COM_INTERNAL", "GWY_CANAIS", "HND_INTERNAL", "IDX_INTERNAL",
                    "ONBOARDING_LOTE", "META_VERIFY")
@@ -148,7 +157,7 @@ class TestLojaNova(unittest.TestCase):
             "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": chave_de_32(), "KAMBA_SECRET_PEPPER_SMS_DESTINO": chave_de_32(),
             "KAMBA_SECRET_SEGREDO_INTENTS": _kek("intents"), "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": secrets.token_urlsafe(48),
             "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA": base64.b64encode(cls.assinatura).decode(),
-            "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL": cls.kassala.chave, "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS": cls.telefone,
+            "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL": cls.kassala.chave, "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS": f"{cls.telefone},{cls.outro}",
             "KAMBA_SECRET_LITELLM_MASTER_KEY": cls.litellm.mestra,
             "KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN": cls.chatwoot.da_plataforma,
             "KAMBA_SECRET_META_APP_SECRET": cls.app_secret, "KAMBA_META_APP_ID": cls.app_id,
@@ -210,7 +219,8 @@ class TestLojaNova(unittest.TestCase):
         """Um pedido do navegador do dono, que guarda os *cookies*. So passa o que a borda de `staging` encaminha."""
         self.assertEqual(borda.destinos(self.rotas, caminho.split("?")[0]), ["onboarding-web"], f"a borda nao encaminha {caminho}")
         dados = json.dumps(corpo).encode() if isinstance(corpo, dict) else corpo
-        cabecalhos = {"content-type": tipo, "cookie": "; ".join(f"{n}={v}" for n, v in self.biscoitos.items())}
+        cabecalhos = {"content-type": tipo, "cookie": "; ".join(f"{n}={v}" for n, v in self.biscoitos.items()),
+                      "idempotency-key": str(uuid.uuid4())}
         ligacao_http = urllib.request.Request(
             f"http://127.0.0.1:{self.instalacao.portas['onboarding-web']}{caminho}", data=dados, method=metodo, headers=cabecalhos)
         navegador = urllib.request.build_opener(_SemSeguir())
@@ -231,12 +241,12 @@ class TestLojaNova(unittest.TestCase):
             self.fail(f"{metodo} {caminho}: {visto} {lido!r:.300}{self._onde_parou()}")
         return lido
 
-    def codigo_do_sms(self, ja: int) -> str:
+    def codigo_do_sms(self, ja: int, telefone: str | None = None) -> str:
         """O dono le o codigo no telefone: o SMS que chegou depois dos `ja` que la estavam."""
         achados: list[str] = []
 
         def chegou() -> bool:
-            achados[:] = re.findall(r"codigo de confirmacao e (\d+)", " ".join(self.kassala.do_telefone(self.telefone)[ja:]))
+            achados[:] = re.findall(r"codigo de confirmacao e (\d+)", " ".join(self.kassala.do_telefone(telefone or self.telefone)[ja:]))
             return bool(achados)
 
         self.ate("o SMS com o codigo", chegou, 30)
@@ -244,7 +254,7 @@ class TestLojaNova(unittest.TestCase):
 
     # ------------------------------------------------------------------ o caminho
 
-    def test_da_aprovacao_a_primeira_resposta(self) -> None:
+    def test_da_aprovacao_as_instrucoes_de_pagamento(self) -> None:
         self.biscoitos: dict[str, str] = {}
         self._a_kamba_publica_os_contratos()
         self._a_kamba_grava_a_autorizacao_da_apd()
@@ -257,6 +267,10 @@ class TestLojaNova(unittest.TestCase):
         try:
             self._o_dono_faz_o_teste(ligada)
             self._um_cliente_recebe_resposta()
+            self._o_dono_passa_a_outro_numero()
+            self._o_dono_escreve_a_conta_bancaria()
+            self._o_dono_diz_onde_se_levanta()
+            self._um_cliente_encomenda_e_recebe_as_instrucoes()
         except AssertionError as erro:  # o `Cliente` nao sabe dizer onde a loja parou
             raise AssertionError(f"{erro}{self._onde_parou()}") from erro
         self._nada_saiu_por_fora()
@@ -417,6 +431,84 @@ class TestLojaNova(unittest.TestCase):
         self.ate("a resposta ao cliente", lambda: any("Camisa de linho" in json.dumps(e["corpo"]) for e in cliente.aceites()), 60)
         cliente.exigir_substitutas()
 
+    def _o_dono_passa_a_outro_numero(self) -> None:
+        """O numero do dono e o da loja, porque o registo nao aceita outro, e o WhatsApp da loja nao escreve a si proprio."""
+        self.assertIn('data-numero="da_loja"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        novo, antigo = f"+244{self.outro}", f"+244{self.telefone}"
+        self._codigo_da_troca(novo, "novo", "pendente")
+        self._codigo_da_troca(antigo, "antigo", "feita", novo=novo)
+        self.biscoitos.clear()  # a troca acaba as sessoes, e o dono entra com o numero novo
+        time.sleep(2)  # a sessao guarda-se ao segundo, e uma do segundo da troca ainda cai com ela
+        ja = len(self.kassala.do_telefone(self.outro))
+        bilhete = self.fazer("POST", "/painel/codigo", {"telefone": novo})["referencia"]
+        self.fazer("POST", "/painel/verificar", {"referencia": bilhete, "codigo": self.codigo_do_sms(ja, self.outro)})
+        self.assertNotIn('data-numero="da_loja"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        self.dono = Cliente(self.rua, f"244{self.outro}")
+
+    def _codigo_da_troca(self, telefone: str, numero: str, estado: str, **mais: str) -> None:
+        ja = len(self.kassala.do_telefone(telefone[4:]))
+        dito, _ = self.pedir("POST", "/painel/telefone", {"telefone": telefone, "numero": numero})
+        if dito == 429:  # um codigo por minuto para cada telefone, e o dos contratos acabou de sair
+            time.sleep(61)
+            self.fazer("POST", "/painel/telefone", {"telefone": telefone, "numero": numero})
+        codigo = self.codigo_do_sms(ja, telefone[4:])
+        feito = self.fazer("POST", "/painel/telefone/verificar", {"telefone": telefone, "numero": numero, "codigo": codigo, **mais})
+        self.assertEqual(feito["estado"], estado)
+
+    def _o_dono_escreve_a_conta_bancaria(self) -> None:
+        dito = self.fazer("POST", "/painel/conta-bancaria", {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": IBAN})
+        self.dono.dizer(f"CONTA {dito['codigo']}", rotulo="o codigo da conta")
+        self.assertEqual(self._contas(), [(None,)], "quem mudou de numero hoje nao muda a conta")
+        # O dia de espera nao se espera: e a unica coisa que o ensaio muda na base.
+        self.admin.cursor().execute(
+            "UPDATE platform.contacts SET papel_mudou_at = papel_mudou_at - interval '25 hours' WHERE tenant_id = %s AND papel = 'dono'",
+            (self.loja,))
+        self.dono.dizer(f"CONTA {dito['codigo']}", rotulo="o codigo da conta, um dia depois")
+        self.ate("a conta confirmada pelo dono", lambda: self._contas() == [(IBAN,)], 30)
+
+    def _contas(self) -> list[tuple]:
+        return self.ler("SELECT iban FROM platform.payment_accounts WHERE tenant_id = %s AND estado = 'ativo'", self.loja)
+
+    def _conversa(self, cliente: Cliente, *, texto: str | None = None, opcao: str | None = None) -> list[str]:
+        """O cliente escreve ou toca, e devolve-se o que a ultima mensagem lhe deixa tocar."""
+        cliente.dizer(texto, botao=opcao, rotulo="a compra")
+        cliente.quieto()
+        [(opcoes,)] = self.ler(
+            "SELECT coalesce(botoes, '[]'::jsonb) || coalesce(lista, '[]'::jsonb) FROM platform.agent_replies "
+            "WHERE contact_id = %s ORDER BY criado_at DESC LIMIT 1", cliente.contacto_id())
+        return [o["id"] for o in opcoes]
+
+    def _o_dono_diz_onde_se_levanta(self) -> None:
+        """Sem um ponto de levantamento a loja mostra o artigo e nao regista a encomenda."""
+        self.fazer("POST", "/painel/pontos", {
+            "id": None, "versao": 0, "nome": "Loja do Maculusso", "endereco": "Rua Fictícia, Maculusso, Luanda", "contacto": "",
+            "horario": [["00:00", "00:00", "", ""]] * 7, "preparacao_min": "30", "activo": True})
+
+    def _um_cliente_encomenda_e_recebe_as_instrucoes(self) -> None:
+        cliente = Cliente(self.rua)
+        cliente.consentir()
+        o = self._conversa(cliente, texto="quero comprar camisa de linho")
+        o = self._conversa(cliente, opcao=self._opcao(o, "cart:seguir:"))
+        o = self._conversa(cliente, opcao=self._opcao(o, "confirm:"))
+        o = self._conversa(cliente, texto="Rita Cliente")
+        o = self._conversa(cliente, opcao=self._opcao(o, "dados:numero:whatsapp"))
+        self._conversa(cliente, opcao=self._opcao(o, "confirm:"))
+        self.ate("as instrucoes de pagamento", lambda: any("Valor a transferir" in t for t in cliente.textos()), 90)
+        [instrucoes] = [t for t in cliente.textos() if "Valor a transferir" in t]
+        self.assertIn(IBAN, instrucoes.replace(" ", ""))
+        self.assertIn(TITULAR, instrucoes)
+        self.assertIn("9 000 Kz", instrucoes.replace("\u00a0", " "))
+        self.assertEqual(self.ler(
+            "SELECT c.metodo, c.estado, c.amount_minor, o.contact_id::text FROM platform.payment_charges c "
+            "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id WHERE c.tenant_id = %s", self.loja),
+            [("manual", "emitida", 900_000, cliente.contacto_id())])
+        cliente.exigir_substitutas()
+
+    def _opcao(self, opcoes: list[str], prefixo: str) -> str:
+        achadas = [i for i in opcoes if i.startswith(prefixo)]
+        self.assertEqual(len(achadas), 1, f"a conversa nao ofereceu {prefixo}: {opcoes}")
+        return achadas[0]
+
     def _nada_saiu_por_fora(self) -> None:
         self.assertEqual(self.saida.recusados, [], "um servico pediu um destino que o proxy de staging nao deixa")
         self.assertEqual(self.saida.erros + self.modelos.erros + self.chatwoot.erros, [])
@@ -425,7 +517,7 @@ class TestLojaNova(unittest.TestCase):
         segredos |= {v for p in self.doppler.projectos.values() for v in p.values()}
         for nome, processo in self.instalacao.processos.items():
             escrito = processo.registo.read_text(encoding="utf-8", errors="replace")
-            self.assertFalse([1 for s in segredos | {self.telefone} if s in escrito], f"{nome}: um segredo ou o telefone no registo")
+            self.assertFalse([1 for s in segredos | {self.telefone, self.outro} if s in escrito], f"{nome}: um segredo ou o telefone no registo")
 
 
 class _SemSeguir(urllib.request.HTTPRedirectHandler):
