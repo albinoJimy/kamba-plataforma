@@ -66,6 +66,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["GET /painel/encomendas/:id/comprovativos/:asset", "comprovativo", "painel"],
   ["GET /painel/conta-bancaria", "conta_bancaria", "painel"],
   ["POST /painel/conta-bancaria", "conta_bancaria_pedir", "painel"],
+  ["POST /painel/conta-bancaria/confirmar", "conta_bancaria_confirmar", "painel"],
   ["POST /painel/conta-bancaria/cancelar", "conta_bancaria_cancelar", "painel"],
   ["POST /painel/limitacao/recurso", "limitacao_recorrer", "painel"],
   ["GET /painel/avisos", "avisos_sms", "painel"],

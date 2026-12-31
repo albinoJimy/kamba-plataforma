@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.358 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.359 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7760,6 +7760,20 @@ fotografia pelo §3.221, desde a emenda 1.354.
 | O tempo em que só se gravava o estado | `so_a_gravar` | — | *proposta*. É o que o cliente espera pela gravação |
 | O tempo em que nenhum passo corria | `por_atribuir` | — | *proposta*. Conta-se pela união dos intervalos, porque os passos se sobrepõem |
 
+### 3.228 A conta bancária confirmada por SMS (KAM-616)
+
+*Emenda 1.359, **proposta**.* Revisão `0216`. Decisão do fundador de 2026-12-31: só quando o número do dono é o da loja. Nos outros casos vale
+o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O número do dono é o da loja | `platform.dono_no_numero_da_loja()` | — | *proposta*. Só a `kamba_identity`. Sim só com a loja aberta, o número conferido com a Meta (`onboarding_guia.numero_confirmado`) e a última troca de telefone, se houve, para esse mesmo número |
+| O código mandado | `payment_account_changes.sms_hmac`, `payment_account_changes.sms_prazo` e `payment_account_changes.sms_tentativas` | — | *proposta*. Só o HMAC. Um por pedido, cinco minutos e cinco tentativas, como o código de entrada. O `sms_hmac` fica na mudança feita, e diz por onde se confirmou |
+| Guardá-lo | `platform.conta_bancaria_sms_guardar(p_id, p_hmac)` | — | *proposta*. Só a `kamba_identity`, antes de o SMS sair |
+| Confirmar com ele | `platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)` | — | *proposta*. Só a `kamba_identity`: `errado`, `invalido`, ou o que a `platform.conta_bancaria_confirmar` devolver, que é quem aplica |
+| O SMS | `otp_conta_bancaria` | — | *proposta*. Diz que o código muda a conta bancária, para quem não o pediu não o dar |
+| Escrever o código | `POST /painel/conta-bancaria/confirmar` | — | *proposta*. Corpo `codigo` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8138,3 +8152,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.356 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: a compra pergunta-se sempre à guarda.** §3.224: a `e_uma_frase` e a política de guarda 1.9.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.357 | Dezembro 2026 | **Emenda (*proposta*), KAM-612: quanto demora cada passo de uma resposta.** §3.227 nova: a flag `KAMBA_PASSOS_DO_TURNO`, desligada por omissão, e as linhas `turno_medido` e `passo_do_turno` do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.358 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o perigo pergunta-se à parte, e o 111 sai primeiro.** §3.224: a `ha_perigo`, o `aviso_do_111` e a política de guarda 1.10.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.359 | Dezembro 2026 | **Emenda (*proposta*), KAM-616: a conta bancária confirmada por SMS.** §3.228 nova, com a revisão `0216`: quando o número do dono é o da loja, o código vai por SMS e escreve-se no painel. O §3.134 fica como estava para os outros. | Equipa KAMBÁ (redigido por agente) |

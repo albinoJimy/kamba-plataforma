@@ -3156,7 +3156,7 @@ COLUNAS_POR_PAPEL = {
     },
     # KAM-402 (revisao do comprovativo de transferencia).
     ("kamba_batch", "payment_account_changes", "SELECT"): {"id", "tenant_id"},
-    ("kamba_identity", "payment_account_changes", "SELECT"): {"tenant_id", "iban", "prazo", "aplicado_at"},
+    ("kamba_identity", "payment_account_changes", "SELECT"): {"id", "tenant_id", "iban", "prazo", "sms_prazo", "aplicado_at"},
     ("kamba_identity", "payment_accounts", "SELECT"): {
         "tenant_id", "provider", "estado", "banco", "titular", "iban",
         # KAM-595 (0206): se a conta diz para onde transferir.
@@ -4695,6 +4695,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.conta_bancaria_cancelar": {"kamba_identity"},
     "platform.conta_bancaria_confirmar": {"kamba_app"},
     "platform.conta_bancaria_pedir": {"kamba_identity"},
+    # KAM-616: so quem tem o numero da loja, e a segunda chama a `conta_bancaria_confirmar` por dentro.
+    "platform.conta_bancaria_confirmar_por_sms": {"kamba_identity"},
+    "platform.conta_bancaria_sms_guardar": {"kamba_identity"},
+    "platform.dono_no_numero_da_loja": {"kamba_identity"},
     "platform.confirmador_avisado": {"kamba_app"},
     "platform.confirmador_cancelar": {"kamba_identity"},
     "platform.confirmador_do_dono": {"kamba_batch"},

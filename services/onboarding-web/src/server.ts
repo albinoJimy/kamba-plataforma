@@ -846,7 +846,18 @@ function montarSegundaPessoa(): SegundaPessoaDoPainel | undefined {
 /** A página da conta bancária (KAM-402), pela ligação do `kamba_identity`. Só com a flag. */
 function montarContaBancaria(): ContaBancariaDoPainel | undefined {
   if (!comprovativosLigados(process.env) || URL_DA_IDENTIDADE === "") return undefined;
-  return contaBancariaPeloPool(paginasDoDono());
+  // KAM-616: quem tem o número da loja confirma por SMS. Com os SMS desligados, a página diz o caminho de antes.
+  const provedor = new OtpPorSmsLocal({ sms, pepperDoDestino, modelo: "otp_conta_bancaria" });
+  return contaBancariaPeloPool(
+    paginasDoDono(),
+    provedor.disponivel
+      ? {
+          otp: (repositorio) => new Otp({ repositorio, contadores, provedor, chave: pepper, alerta: alertaDoOtp }),
+          telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
+          chave: pepper,
+        }
+      : undefined,
+  );
 }
 
 /** Quantas ligações do `kamba_app` a conversa abre. ***Proposta***, pela razão da identidade. */
