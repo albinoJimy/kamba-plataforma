@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -40,18 +42,38 @@ class Falhou(Exception):
 class No:
     """Uma instalacao falsa: o `com` para aos 100 s durante `parado` segundos, e troca de imagem com o `agr` aos 260."""
 
-    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False, acaba=True) -> None:
+    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False, acaba=True, proxy="sobreposto") -> None:
         self.agora, self.parado, self.na_queda = 0.0, parado, na_queda
         self.gwy_em_baixo, self.muda, self.acaba = gwy_em_baixo, muda, acaba
         self.respostas: list[tuple[str, float, str]] = []
         self.toques: list[str] = []
+        #: O litellm: `sobreposto` (novo dos 100 aos 250 s, antigo ate aos 270), `parado` (sem nenhum nesse tempo) ou `quieto`.
+        self.proxy = proxy
+        self.chamadas: list[tuple[float, str]] = []
         self.passagens = 0
         self.emitidos: dict[str, dict] = {}
 
     def em_baixo(self) -> bool:
         return 100 <= self.agora < 100 + self.parado
 
+    def pods(self) -> list[dict]:
+        def pod(nome, criado, pronto, sai=None):
+            meta = {"name": nome, "creationTimestamp": f"{criado:09.1f}", **({"deletionTimestamp": f"{sai:09.1f}"} if sai else {})}
+            estado = [{"type": "Ready", "status": "True" if pronto else "False", "lastTransitionTime": "h"}]
+            return {"metadata": meta, "status": {"phase": "Running", "conditions": estado}}
+
+        vivos = []
+        if self.proxy == "quieto" or self.agora < (100 if self.proxy == "parado" else 270):
+            vivos.append(pod("velho", 0, True, 250 if self.agora > 250 else None))
+        if self.proxy != "quieto" and self.agora >= 100:
+            vivos.append(pod("novo", 100, self.agora > 250))
+        return vivos
+
     def kubectl(self, *args, **_):
+        if "psql" in args:
+            return mock.Mock(returncode=0, stdout=str(len(self.chamadas) * 0.00005))
+        if args[3] == "pods":
+            return mock.Mock(returncode=0, stdout=json.dumps({"items": self.pods()}))
         nome, caminho = args[4], args[-1]
         if caminho == "jsonpath={.status.readyReplicas}":
             return mock.Mock(returncode=0, stdout="" if nome == "com" and self.em_baixo() else "1")
@@ -79,8 +101,13 @@ class No:
                 no.agora += 1
                 self.escritas.append("%09.1f" % no.agora)
 
-            def escrever(self, _texto):
+            def escrever(self, texto):
                 self.marca()
+                if texto != "quero comprar carregador":
+                    em_baixo = no.proxy == "parado" and 100 <= no.agora < 250
+                    no.chamadas.append((no.agora, "erro_fornecedor" if em_baixo else "ok"))
+                    no.respostas.append((self.contacto, no.agora + 0.5, "Nao tem nenhum pedido por concluir."))
+                    return
                 if no.gwy_em_baixo and no.em_baixo():
                     raise Falhou("gwy")
                 texto = no.na_queda if no.em_baixo() else CARRINHO
@@ -94,7 +121,23 @@ class No:
                 no.toques.append(botao)
                 no.respostas.append((self.contacto, no.agora + 0.5, "Cancelado."))
 
+        def um(texto):
+            if "q:relogio" in texto:
+                return "%09.1f" % no.agora
+            if "q:custo" in texto:
+                return str(len(no.chamadas) * 0.00005)
+            if "q:frases" in texto:
+                desde = float(re.search(r"hora >= '([0-9.]+)'", texto)[1])
+                contacto = texto.split("contact_id = '")[1].split("'")[0]
+                pedidas = sum(float(h) >= desde for h in re.findall(r"\('([0-9.]+)'::", texto))
+                return str(pedidas - sum(c == contacto and q >= desde for c, q, _t in no.respostas))
+            return str(no.passagens)
+
         def sql(texto):
+            if "q:proxy" in texto:
+                desde, ate = (float(x) for x in re.findall(r"ts [<>]= '([0-9.]+)'", texto))
+                nomes = [r for q, r in no.chamadas if desde <= q <= ate]
+                return [[n, str(nomes.count(n))] for n in sorted(set(nomes))]
             contacto = texto.split("contact_id = '")[1].split("'")[0]
             desde = float(texto.split("criado_at > '")[1].split("'")[0])
             ate = float(texto.split("criado_at <= '")[1].split("'")[0]) if "<=" in texto else 1e9
@@ -106,7 +149,7 @@ class No:
 
         relogio = mock.Mock(monotonic=lambda: no.agora, sleep=dormir, strftime=lambda *_: "h", gmtime=lambda: 0)
         espaco = {"ESPACO": "e", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl, "sql": sql,
-                  "subprocess": subprocess, "time": relogio, "um": lambda _t: str(self.passagens),
+                  "subprocess": subprocess, "time": relogio, "um": um, "json": json, "TENANT": "t", "ESPEC": {"admin": "a"},
                   "esperar": lambda f, _s=0: f(),
                   "emitir": lambda passo, ok, **ids: self.emitidos.__setitem__(passo, dict(ids, ok=ok))}
         exec(instalacao.FUNCOES + instalacao.MEDICAO.replace("ESPEC_DURACAO", "3000"), espaco)  # noqa: S102
@@ -148,6 +191,37 @@ class TestMedicao(unittest.TestCase):
         final = no.emitidos["a instalacao"]
         self.assertEqual(final["parados_s"], {"com": [], "idx": [], "chatwoot": [], "litellm": []})
         self.assertEqual(set(final["desfechos"]), {"carrinho"})
+
+    def test_o_proxy_que_se_sobrepoe_passa_com_as_chamadas_da_troca(self) -> None:
+        no = No(parado=0)
+        self.assertTrue(no.correr(), no.emitidos)
+        final = no.emitidos["o proxy do modelo"]
+        self.assertIs(final["provado"], True, final)
+        self.assertGreater(final["chamadas_na_troca"]["ok"], 3)
+        self.assertLess(final["chamadas_na_troca"]["ok"], len(no.chamadas))
+        self.assertEqual(final["gasto"]["proxy_usd"], final["gasto"]["registo_usd"])
+        self.assertGreater(final["gasto"]["proxy_usd"], 0)
+
+    def test_o_proxy_que_para_reprova_a_medicao(self) -> None:
+        no = No(parado=0, proxy="parado")
+        self.assertFalse(no.correr())
+        self.assertFalse(no.emitidos["o proxy do modelo"]["ok"])
+        self.assertTrue(no.emitidos["a instalacao"]["ok"])
+
+    def test_sem_troca_do_proxy_nao_se_diz_provado(self) -> None:
+        no = No(parado=0, proxy="quieto")
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertIsNone(no.emitidos["o proxy do modelo"]["provado"])
+
+    def test_o_veredicto_do_proxy(self) -> None:
+        espaco: dict = {}
+        exec(instalacao.FUNCOES, espaco)  # noqa: S102
+        for argumentos, esperado in (
+            ((True, True, {"ok": 3}, 0), True), ((True, True, {"ok": 2}, 0), None), ((True, False, {"ok": 9}, 0), None),
+            ((True, True, {"ok": 9, "timeout": 1}, 0), False), ((True, True, {"ok": 9}, 1), False), ((False, True, {}, 0), None),
+        ):
+            with self.subTest(argumentos=argumentos):
+                self.assertIs(espaco["veredicto_do_proxy"](*argumentos)[0], esperado)
 
     def test_uma_instalacao_que_nao_acaba_e_inconclusiva(self) -> None:
         no = No(acaba=False)
