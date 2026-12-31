@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.361 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.362 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6141,7 +6141,7 @@ aviso leva os dados dela.
 
 ### 3.113 Em que ponto está a venda de cada conversa (KAM-416)
 
-*Emenda 1.232, **proposta**.* Revisão `0124`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
+*Emendas 1.232 e 1.362, **proposta**.* Revisões `0124` e `0217`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
 turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encomenda e quem tem a palavra.
 
 | Conceito | Nome canónico | Substitui | Notas |
@@ -6149,8 +6149,9 @@ turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encome
 | Interruptor do estado da venda | `KAMBA_ESTADO_DA_VENDA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Desligado, nenhum turno escreve o passo |
 | Passo que o turno guardou | `conversations.estado_da_venda` | — | *proposta*. Quinze valores: `atendimento_inicial` (S01), `identificacao_da_intencao` (S02), `pesquisa_de_produtos` (S03), `apresentacao_de_resultados` (S04), `seleccao_de_produto` (S05), `configuracao_de_produto` (S06), `carrinho` (S07), `identificacao_do_cliente` (S08), `escolha_da_entrega` (S09), `revisao_da_encomenda` (S10), `confirmacao_da_encomenda` (S11), `seleccao_do_pagamento` (S12), `pagamento_pendente` (S13), `pagamento_em_verificacao` (S14), `cancelamento` (S20). Nulo é a conversa sem nenhum. **Não se lê directamente** |
 | Encomenda de que o passo fala | `conversations.venda_order_id` | — | *proposta*. Referência opaca à `orders_mirror`, sem chave estrangeira; nulo antes de haver encomenda. Um artigo mostrado ou escolhido depois dela começa outra venda e larga-a; uma pergunta que não encontra nada, não |
-| Leitura única do estado | `platform.estado_da_venda(conversation_id)` | — | *proposta*. A única forma de o ler, para o painel (KAM-410) e para a retoma (KAM-383). Um colega com a palavra, ou uma passagem à espera, dá `atendimento_humano` (S19); havendo encomenda, vale o estado dela; senão, o passo guardado. Acrescenta aos quinze `pagamento_confirmado` (S15), `venda_concluida` (S18) e `atendimento_humano`. Corre com a RLS de quem chama |
-| Estados ainda sem nome | — | — | A preparação (S16, KAM-406) e a entrega ou o levantamento (S17, KAM-408) entram com os tickets deles, na mesma função. Até lá lêem-se como `pagamento_confirmado` |
+| Leitura única do estado | `platform.estado_da_venda(conversation_id)` | — | *proposta*. A única forma de o ler, para o painel (KAM-410) e para a retoma (KAM-383). Um colega com a palavra, ou uma passagem à espera, dá `atendimento_humano` (S19); havendo encomenda, vale o estado dela; senão, o passo guardado. Acrescenta aos quinze `pagamento_confirmado` (S15), `preparacao_da_encomenda` (S16), `expedicao_ou_levantamento` (S17), `venda_concluida` (S18) e `atendimento_humano`: com eles, os vinte. Corre com a RLS de quem chama |
+| A preparação e a saída | `preparacao_da_encomenda` (S16), `expedicao_ou_levantamento` (S17) | — | *proposta*. **Emenda 1.362**, revisão `0217` (KAM-445). Só a leitura os diz. Em preparação desde que a loja a começa (§3.110) até sair ou, num levantamento, até ficar pronta; em expedição ou levantamento quando saiu, quando a entrega falhou, ou quando está pronta para se levantar (§3.124). Em numerário lê-se onde ela está, mesmo por pagar; entregue por pagar volta a `pagamento_pendente`. Um pagamento declarado e por confirmar vale mais do que os dois |
+| Onde estava quem voltou | `outcome` = `retoma`, com o estado no `error_code` | — | *proposta*. **Emenda 1.362.** Uma linha do registo do AGR no fim do turno em que o cliente só saúda, com o que a leitura dava antes dele, ou `nenhum`. Com as flags do estado e do menu de entrada (§3.125). Sem texto do cliente. Um valor novo da leitura regista-se sem mudar código |
 
 **Expirar um carrinho não muda o passo**: só um turno o escreve. `conversations.mode` continua a dizer só quem fala (bot, dono, humano ou
 pausada), e o `cart_status`, em que ponto está o carrinho.
@@ -6418,7 +6419,8 @@ que deixou a meio, e, sem nada disso, um menu. Uma frase com um produto nunca pa
 | Registo da entrada | `outcome` = `entrada` | — | *proposta*. O campo `error_code` da linha de registo diz qual: `saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo` ou `carrinho_upstream`. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
 
 **Um pedido só se oferece para pagar** se a situação da cobrança dele (§3.117) diz que falta pagar, e se o prazo não passou, e se a encomenda ainda não saiu (§3.124). A leitura da
-§3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a.
+§3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a. Por isso ela só
+regista onde estava quem voltou (KAM-445), e não decide o que se oferece.
 
 ### 3.126 O painel do dia e o pagamento no painel (KAM-410)
 
@@ -8166,3 +8168,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.359 | Dezembro 2026 | **Emenda (*proposta*), KAM-616: a conta bancária confirmada por SMS.** §3.228 nova, com a revisão `0216`: quando o número do dono é o da loja, o código vai por SMS e escreve-se no painel. O §3.134 fica como estava para os outros. | Equipa KAMBÁ (redigido por agente) |
 | 1.360 | Dezembro 2026 | **Emenda (*proposta*), KAM-617: as ligações à base reaproveitam-se.** §3.229 nova: as ligações curtas do AGR partilham o `application_name` `kamba-agr:curta`, e guardam-se três entre usos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.361 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o grau do perigo e a dúvida.** §3.224: a `grau_de_perigo`, a `duvida_de_perigo` e a política de guarda 1.11.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.362 | Dezembro 2026 | **Emenda (*proposta*), KAM-445: os vinte estados da venda.** §3.113: a preparação (S16) e a expedição ou levantamento (S17) na leitura única, com a revisão `0217`, e o registo de onde estava quem volta a saudar. | Equipa KAMBÁ (redigido por agente) |

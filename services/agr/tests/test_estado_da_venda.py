@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import time
 import unittest
 from types import SimpleNamespace
 from typing import Any
@@ -361,6 +362,35 @@ class TestAGuarda(unittest.TestCase):
             self.assertEqual(self._acabar(abrir_ligacao=lambda: ligacao), ["timeouterror"])
         ligacao.cursor.assert_not_called()
         ligacao.close.assert_called_once_with()
+
+    def _voltar(self, antes: str | None, *, voltou: bool = True, prazo: float = 1.0) -> tuple[list[Any], list[str], int]:
+        """Um turno de quem esta em `antes`. Devolve o que se registou, os avisos e quantas vezes se escreveu."""
+        ligacao, registado = mock.Mock(), []
+        with (
+            mock.patch.object(guarda, "ler", return_value=antes),
+            mock.patch.object(guarda, "guardar") as guardar,
+            mock.patch.object(guarda, "PRAZO_DA_LIGACAO_S", prazo),
+        ):
+            avisos = self._acabar(
+                abrir_ligacao=lambda: ligacao, voltou=lambda _fim: voltou,
+                retomou=lambda tenant, estado: (registado.append((tenant, estado)), time.sleep(2 * prazo if prazo < 1 else 0)),
+            )
+        ligacao.close.assert_called_once_with()
+        return registado, avisos, guardar.call_count
+
+    def test_quem_volta_a_saudar_regista_onde_estava_seja_qual_for_o_estado(self) -> None:
+        """KAM-445: a retoma le o estado, e um que este codigo nao conhece regista-se como os outros."""
+        for antes, dito in (
+            ("preparacao_da_encomenda", "preparacao_da_encomenda"),
+            ("um_estado_por_inventar", "um_estado_por_inventar"),
+            (None, "nenhum"),
+        ):
+            with self.subTest(antes):
+                self.assertEqual(self._voltar(antes), ([("t", dito)], [], 1))
+        self.assertEqual(self._voltar("carrinho", voltou=False), ([], [], 1))
+
+    def test_uma_leitura_que_gastou_o_prazo_ja_nao_deixa_escrever(self) -> None:
+        self.assertEqual(self._voltar("carrinho", prazo=0.05), ([("t", "carrinho")], ["timeouterror"], 0))
 
     def test_uma_base_lenta_larga_o_turno_no_prazo(self) -> None:
         import threading

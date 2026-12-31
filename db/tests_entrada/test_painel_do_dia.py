@@ -364,6 +364,25 @@ class TestPainelDoDia(EncomendasDoCom):
             (self.tenant, self.contacto, factories.canal(self.cursor, self.tenant)))
         self.assertIs(self.painel()["fila"][0]["comUmColega"], True)
 
+    def test_um_estado_da_venda_que_o_painel_nao_conhece_nao_o_parte(self) -> None:
+        """KAM-445: o painel le a funcao, e um valor novo dela nao pede codigo aqui."""
+        self.encomenda()
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, mode) VALUES (%s, %s, %s, 'bot')",
+            (self.tenant, self.contacto, factories.canal(self.cursor, self.tenant)))
+        antes = self.painel()
+        self.cursor.execute("SELECT pg_get_functiondef('platform.estado_da_venda(uuid)'::regprocedure)")
+        [original] = self.cursor.fetchone()
+        self.addCleanup(self.cursor.execute, original)
+        for estado, colega in (("'um_estado_por_inventar'", False), ("NULL", False), ("'atendimento_humano'", True)):
+            with self.subTest(estado):
+                self.cursor.execute(
+                    "CREATE OR REPLACE FUNCTION platform.estado_da_venda(p_conversation_id uuid) RETURNS text "
+                    f"LANGUAGE sql STABLE SET search_path = pg_catalog, platform AS $$ SELECT {estado}::text $$")
+                painel = self.painel()
+                self.assertIs(painel["fila"][0]["comUmColega"], colega)
+                self.assertEqual(painel["contagens"], antes["contagens"])
+
     # ------------------------------------------------------ quem ve, e a flag
 
     def test_a_loja_ao_lado_nao_conta_nem_aparece(self) -> None:

@@ -1611,6 +1611,10 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
 - **Depois da encomenda, só um artigo mostrado ou escolhido começa outra venda.** «Quero pagar» e «tem garantia?» não.
 - **Uma falha a gravar não chega ao cliente**: a resposta já saiu, fica o passo anterior e regista-se `estado_da_venda`. A escrita tem
   dois segundos, e a que perde o prazo não se grava por cima do turno seguinte.
+- **Os vinte estados do documento têm um valor cada um** (KAM-445). A preparação e a saída (KAM-406 e 408) só a função as diz: nenhum
+  turno as guarda. `db/tests_agr/test_vinte_estados.py` leva uma compra pelos vinte e falha se aparecer um valor sem estado.
+- **Quem volta com um «olá» deixa no registo onde estava** (`outcome` = `retoma`), com o menu de entrada ligado. Lê-se no fim do turno,
+  depois de a resposta sair, e não muda o que a retoma oferece: isso di-lo a cobrança (KAM-403).
 - **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz. A entrega
   (KAM-395) lê-se do que falta na escolha do carrinho, porque perguntar a modalidade ou a zona não traz aviso.
 
@@ -3343,3 +3347,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.116 | 2026-12-31 | KAM-617 | §3.1: as ligações curtas à base reaproveitam-se |
 | 1.117 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se também com um número, e uma dúvida junta a linha do 111 à resposta da loja |
 | 1.118 | 2026-12-31 | KAM-607 | §7-J: o número do perigo pede-se ao modelo mais forte, onde o ambiente lho deu |
+| 1.119 | 2026-12-31 | KAM-445 | §7-F: a preparação e a saída no estado da venda, e o registo de onde estava quem volta |

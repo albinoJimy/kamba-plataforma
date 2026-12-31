@@ -476,7 +476,8 @@ AGR_POR_CONCLUIR = "services/agr/src/kamba_agr/pagamento_por_concluir.py"
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
-REV_ESTADO_DA_VENDA = _revisao_por_glob("*_estado_da_venda.py")
+#: A funcao vigente e a do KAM-445: mudar a da `0124` ja nao muda o que se le.
+REV_ESTADO_DA_VENDA = _revisao_por_glob("*_preparacao_e_saida_na_venda.py")
 ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
 ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
@@ -11064,6 +11065,27 @@ MUTACOES = [
     # `test_o_cliente_disse_que_pagou`.
     ("estado da venda: a declaracao de pagamento nao se ve", REV_ESTADO_DA_VENDA,
      "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
+    # KAM-445, em `test_vinte_estados.py`: `test_em_numerario_le_se_onde_a_encomenda_esta_e_no_fim_o_que_falta_pagar`.
+    ("estado da venda: entregue por pagar le-se a preparar", REV_ESTADO_DA_VENDA,
+     "                 AND e.estado IS DISTINCT FROM 'entregue' AND r.order_id IS NOT NULL\n",
+     "                 AND r.order_id IS NOT NULL\n", "tests_agr"),
+    # `test_quem_mudou_para_transferencia_depois_de_se_preparar_volta_a_ter_de_pagar`.
+    ("estado da venda: por pagar por transferencia le-se a preparar", REV_ESTADO_DA_VENDA,
+     "AND o.meio_pagamento IN ('numerario_loja', 'numerario_entrega')))", "))", "tests_agr"),
+    # `test_ao_domicilio_paga_so_sai_da_preparacao_quando_sai_da_loja`.
+    ("estado da venda: pronta para entregar le-se como saida", REV_ESTADO_DA_VENDA,
+     "(r.estado = 'pronta' AND o.entrega_modo = 'levantamento')", "(r.estado = 'pronta')", "tests_agr"),
+    # `test_uma_compra_de_ponta_a_ponta_passa_pelos_vinte`.
+    ("estado da venda: dois estados do documento com o mesmo valor", ESTADO_DA_VENDA_NO_AGR,
+     'IDENTIFICACAO_DA_INTENCAO: Final = "identificacao_da_intencao"',
+     'IDENTIFICACAO_DA_INTENCAO: Final = "pesquisa_de_produtos"', "tests_agr"),
+    # `test_quem_volta_a_saudar_regista_onde_estava_seja_qual_for_o_estado`.
+    ("estado da venda: a retoma nao diz onde o cliente estava", ESTADO_DA_VENDA_NO_TLS,
+     "            if voltou:\n", "            if False:\n", AGR_UNIT),
+    # `test_uma_leitura_que_gastou_o_prazo_ja_nao_deixa_escrever`.
+    ("estado da venda: escreve com o prazo gasto a ler", ESTADO_DA_VENDA_NO_TLS,
+     "                if time.monotonic() > limite:  # A leitura gastou o tempo da escrita.\n"
+     "                    raise TimeoutError\n", "", AGR_UNIT),
     # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
     ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
      'f"AND {contacto_vigente(\'o\')} = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
@@ -11080,7 +11102,7 @@ MUTACOES = [
      "lista = None if partida is None else", "lista = None if partida else", "tests_agr"),
     # `test_uma_linha_presa_nao_prende_o_turno_nem_se_escreve_depois`.
     ("estado da venda: a escrita atrasada chega depois", ESTADO_DA_VENDA_NO_TLS,
-     "        cursor.execute(PRAZO_NA_BASE)\n", "", "tests_agr"),
+     "        cursor.execute(PRAZO_NA_BASE)\n        if passo.declarada:", "        if passo.declarada:", "tests_agr"),
     # `test_a_base_em_baixo_ou_um_erro_nosso_nao_falham_o_turno`.
     ("estado da venda: uma falha da base falha o turno", ESTADO_DA_VENDA_NO_TLS,
      "        except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo\n",

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.361"
+versao_dicionario: "1.362"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -30348,15 +30348,35 @@ entradas:
     nomes_nota:
       - "atendimento_humano"
       - "pagamento_confirmado"
+      - "preparacao_da_encomenda"
+      - "expedicao_ou_levantamento"
       - "venda_concluida"
     variantes_literais: []
   - seccao: "3.113"
-    conceito: "Estados ainda sem nome"
-    canonico: "—"
-    literais: []
-    nomes: []
+    conceito: "A preparação e a saída"
+    canonico: "preparacao_da_encomenda (S16), expedicao_ou_levantamento (S17)"
+    literais:
+      - "preparacao_da_encomenda"
+      - "expedicao_ou_levantamento"
+    nomes:
+      - "preparacao_da_encomenda"
+      - "expedicao_ou_levantamento"
     nomes_nota:
-      - "pagamento_confirmado"
+      - "pagamento_pendente"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Onde estava quem voltou"
+    canonico: "outcome = retoma, com o estado no error_code"
+    literais:
+      - "outcome"
+      - "retoma"
+      - "error_code"
+    nomes:
+      - "outcome"
+      - "retoma"
+      - "error_code"
+    nomes_nota:
+      - "nenhum"
     variantes_literais: []
   - seccao: "3.114"
     conceito: "A ficha do produto"

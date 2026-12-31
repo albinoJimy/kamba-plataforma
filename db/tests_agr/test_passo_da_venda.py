@@ -27,14 +27,15 @@ from kamba_agr.verticais.vendedor import estado_da_venda as ev
 
 [REVISAO] = sorted((base.DB / "migrations" / "versions").glob("*_estado_da_venda.py"))
 
-#: O que a leitura responde por cada estado de uma encomenda, dos doze do dominio.
+#: O que a leitura responde por cada estado de uma encomenda, dos doze do dominio, sem preparacao nem entrega. O que
+#: as duas acrescentam (KAM-445) esta em `test_vinte_estados.py`.
 DA_ENCOMENDA = {
     "criada": "confirmacao_da_encomenda",
     "aguarda_pagamento": "pagamento_pendente",
     "pendente_confirmacao": "pagamento_em_verificacao",
     "paga": "pagamento_confirmado",
-    "em_entrega": "pagamento_confirmado",
-    "entrega_falhada": "pagamento_confirmado",
+    "em_entrega": "expedicao_ou_levantamento",
+    "entrega_falhada": "expedicao_ou_levantamento",
     "em_disputa": "pagamento_confirmado",
     "entregue": "venda_concluida",
     "expirada": "cancelamento",

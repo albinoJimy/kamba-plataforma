@@ -13,7 +13,8 @@ nao ha nada, ou nao se conseguiu ler      o menu das cinco opcoes, em lista
 **Em que ponto esta o pagamento di-lo o COM, cobranca a cobranca** (KAM-403), e nao a
 `platform.estado_da_venda` (KAM-416): essa fala da ultima coisa que o cliente fez, e quem disse
 «ja paguei» e a seguir pesquisou outro artigo le-se la como quem pesquisa. Sem a situacao da
-cobranca, o pedido nao se oferece.
+cobranca, o pedido nao se oferece. O que a funcao da base diz de quem voltou so se regista (KAM-445), no
+fim do turno, em `tls/estado_da_venda.py`: aqui ninguem espera por ela.
 
 **Nada aqui cria, cancela ou paga**: os toques vao aos nos que ja os servem, que voltam a ler tudo.
 """

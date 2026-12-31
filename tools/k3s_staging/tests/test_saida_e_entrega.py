@@ -46,6 +46,7 @@ class No:
                            for n in ("PED1", "PED2")}
         self.com_encomenda: set[str] = set()
         self.avisos: list[str] = []
+        self.venda = "atendimento_inicial"
         self.repostas = self.desligadas = 0
 
     def com(self, rota, **corpo):
@@ -65,6 +66,8 @@ class No:
         return {"feito": True}
 
     def escrever(self, _cliente, texto):
+        if texto == "ja paguei":
+            self.venda = "pagamento_em_verificacao"
         dito = "Quer cancelar?" if self.defeito == "cancela-se a caminho" else "O pedido PED1 já saiu para entrega."
         return {"texto": dito if texto == "cancelar" else "", "id": "r",
                 "opcoes": {"colega": "falar_com_humano", "sim": "confirm:c1"}}
@@ -84,6 +87,17 @@ class No:
             return [[json.dumps([{"id": i} for i in (*dias, "falar_com_humano")])]]
         e = next(e for n, e in self.encomendas.items() if f"'{n}'" in texto)
         return [[e["estado"], e["entrega"], str(e["versao"]), e["dia"]]]
+
+    def estado(self, _texto):
+        """A `platform.estado_da_venda` da segunda compra: o turno diz ate se pagar, e depois a encomenda."""
+        e = self.encomendas["PED2"]
+        if self.defeito == "a preparacao nao se ve" and e["estado"] == "paga":
+            return "pagamento_confirmado"
+        if e["estado"] == "entregue":
+            return "venda_concluida"
+        if e["estado"] == "paga":
+            return "expedicao_ou_levantamento" if e["preparacao"] == "pronta" else "preparacao_da_encomenda"
+        return self.venda
 
     def dinheiro(self, *_):
         if self.defeito != "o dinheiro nao fecha":
@@ -108,6 +122,11 @@ class No:
 
         def encomenda_de(cliente, _meio):
             no.com_encomenda.add(cliente.contacto)
+            # Pelos nomes do guiao, que e onde a medicao poe a nota: o `encomenda_de` verdadeiro fala por eles.
+            no.venda = "revisao_da_encomenda"
+            espaco["escrever"](cliente, "quero comprar carregador")
+            no.venda = "pagamento_pendente"
+            espaco["tocar_no_id"](cliente, "confirm:c1")
             return "PED2", "PED2"
 
         def a_ultima(cliente):
@@ -127,7 +146,7 @@ class No:
             no.desligadas += 1
 
         espaco = {
-            "json": json, "sql": self.sql, "no_com": self.com, "exigir": exigir, "Cliente": Cliente, "clientes": self.clientes,
+            "json": json, "sql": self.sql, "um": self.estado, "no_com": self.com, "exigir": exigir, "Cliente": Cliente, "clientes": self.clientes,
             "escrever": self.escrever, "tocar_no_id": self.tocar, "pedir_o_carregador": lambda _c: {},
             "ids_de": lambda r, p: [i for i in r["opcoes"].values() if i.startswith(p)], "a_ultima": a_ultima,
             "como_esta": lambda e: (self.encomendas[e]["estado"], self.encomendas[e]["preparacao"], 0), "dar": dar,
@@ -165,6 +184,7 @@ class TestMedicao(unittest.TestCase):
             ("fica combinado", "o dia perde-se"),
             ("o segundo toque", "o segundo toque muda"),
             ("o dinheiro fecha a encomenda", "o dinheiro nao fecha"),
+            ("a sequencia dos estados da venda", "a preparacao nao se ve"),
         ):
             with self.subTest(passo):
                 no = No(defeito)
