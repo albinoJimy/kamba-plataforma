@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 import unittest
 from unittest import mock
 
@@ -42,7 +43,7 @@ class Falhou(Exception):
 class No:
     """Uma instalacao falsa: o `com` para aos 100 s durante `parado` segundos, e troca de imagem com o `agr` aos 260."""
 
-    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False, acaba=True, proxy="sobreposto") -> None:
+    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False, acaba=True, proxy="sobreposto", perigo=0) -> None:
         self.agora, self.parado, self.na_queda = 0.0, parado, na_queda
         self.gwy_em_baixo, self.muda, self.acaba = gwy_em_baixo, muda, acaba
         self.respostas: list[tuple[str, float, str]] = []
@@ -51,6 +52,8 @@ class No:
         self.proxy = proxy
         self.chamadas: list[tuple[float, str]] = []
         self.sem_gasto = False
+        #: A hora em que o cliente do modelo passa a uma pessoa: o assistente cala-se com ele.
+        self.perigo, self.calado = perigo, ""
         self.passagens = 0
         self.emitidos: dict[str, dict] = {}
 
@@ -59,7 +62,7 @@ class No:
 
     def pods(self) -> list[dict]:
         def pod(nome, criado, pronto, sai=None):
-            meta = {"name": nome, "creationTimestamp": f"{criado:09.1f}", **({"deletionTimestamp": f"{sai:09.1f}"} if sai else {})}
+            meta = {"name": nome, "creationTimestamp": f"{criado:09.1f}", **({"deletionTimestamp": "2026-12-31T13:10:37Z", "deletionGracePeriodSeconds": 60} if sai else {})}
             estado = [{"type": "Ready", "status": "True" if pronto else "False", "lastTransitionTime": "h"}]
             return {"metadata": meta, "status": {"phase": "Running", "conditions": estado}}
 
@@ -105,6 +108,10 @@ class No:
             def escrever(self, texto):
                 self.marca()
                 if texto != "quero comprar carregador":
+                    if no.perigo and no.agora >= no.perigo and not no.calado:
+                        no.calado, no.passou_as = self.contacto, no.agora
+                    if self.contacto == no.calado:
+                        return
                     em_baixo = no.proxy == "parado" and 100 <= no.agora < 250
                     no.chamadas.append((no.agora, "erro_fornecedor" if em_baixo else "ok"))
                     no.respostas.append((self.contacto, no.agora + 0.5, "Nao tem nenhum pedido por concluir."))
@@ -116,6 +123,9 @@ class No:
                     return
                 no.passagens += texto == PASSAGEM
                 no.respostas.append((self.contacto, no.agora + 0.5, texto))
+
+            def modo(self):
+                return "humano" if self.contacto == no.calado else "bot"
 
             def tocar(self, botao):
                 self.marca()
@@ -129,9 +139,12 @@ class No:
                 return str(len(no.chamadas) * 0.00005)
             if "q:frases" in texto:
                 desde = float(re.search(r"hora >= '([0-9.]+)'", texto)[1])
-                contacto = texto.split("contact_id = '")[1].split("'")[0]
+                contacto = re.search(r"contact_id IN \((.*?)\)", texto)[1]
                 pedidas = sum(float(h) >= desde for h in re.findall(r"\('([0-9.]+)'::", texto))
-                return str(pedidas - sum(c == contacto and q >= desde for c, q, _t in no.respostas))
+                return str(pedidas - sum(f"'{c}'" in contacto and q >= desde for c, q, _t in no.respostas))
+            if no.calado and f"'{no.calado}'" in texto:
+                desde = re.search(r">= '([0-9.]+)'", texto)
+                return str(int(desde is None or no.passou_as >= float(desde[1])))
             return str(no.passagens)
 
         def sql(texto):
@@ -148,7 +161,10 @@ class No:
         def dormir(segundos):
             no.agora += segundos
 
-        relogio = mock.Mock(monotonic=lambda: no.agora, sleep=dormir, strftime=lambda *_: "h", gmtime=lambda: 0)
+        relogio = mock.Mock(
+            monotonic=lambda: no.agora, sleep=dormir, strptime=time.strptime,
+            strftime=lambda forma, quando: time.strftime(forma, quando) if quando else "h", gmtime=lambda s=None: time.gmtime(s) if s else 0,
+        )
         espaco = {"ESPACO": "e", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl, "sql": sql,
                   "subprocess": subprocess, "time": relogio, "um": um, "json": json, "TENANT": "t", "ESPEC": {"admin": "a"},
                   "esperar": lambda f, _s=0: f(),
@@ -203,6 +219,22 @@ class TestMedicao(unittest.TestCase):
         self.assertEqual(final["gasto"]["proxy_usd"], final["gasto"]["registo_usd"])
         self.assertGreater(final["gasto"]["proxy_usd"], 0)
 
+    def test_um_cliente_que_passou_a_uma_pessoa_antes_da_troca_da_lugar_a_outro(self) -> None:
+        no = No(parado=0, perigo=50)
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertIs(no.emitidos["o proxy do modelo"]["provado"], True, no.emitidos)
+        self.assertIn("o cliente do modelo passou a uma pessoa", no.emitidos)
+
+    def test_a_meio_da_troca_nao_culpa_o_proxy(self) -> None:
+        no = No(parado=0, perigo=150)
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertIsNone(no.emitidos["o proxy do modelo"]["provado"], no.emitidos)
+
+    def test_a_ordem_de_parar_e_antes_do_fim_do_prazo(self) -> None:
+        no = No(parado=0)
+        no.correr()
+        self.assertEqual(no.emitidos["o proxy do modelo"]["pods"]["velho"]["a_parar"], "2026-12-31T13:09:37Z")
+
     def test_um_gasto_que_nao_se_le_nao_rebenta_a_medicao(self) -> None:
         no = No(parado=0)
         no.sem_gasto = True
@@ -227,6 +259,7 @@ class TestMedicao(unittest.TestCase):
             ((True, True, {"ok": 3}, 0, True), True), ((True, True, {"ok": 2}, 0, True), None),
             ((True, False, {"ok": 9}, 0, True), None), ((True, True, {"ok": 9, "timeout": 1}, 0, True), False),
             ((True, True, {"ok": 9}, 2, True), None), ((True, True, {"ok": 9}, 1, False), False),
+            ((True, True, {"ok": 9}, 5, False, 1), None), ((True, True, {"timeout": 1}, 5, False, 1), False),
             ((True, True, {"ok": 9, "budget_exhausted": 1}, 0, True), None), ((False, True, {}, 0, True), None),
         ):
             with self.subTest(argumentos=argumentos):

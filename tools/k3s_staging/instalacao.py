@@ -13,7 +13,7 @@ tempo, ou se a loja nao vendia antes e depois da troca.
 **O proxy do modelo (KAM-567).** Um quinto cliente escreve de 15 em 15 s uma frase que so o modelo percebe. Se o `litellm` se
 trocar, contam-se as chamadas entre o Pod novo nascer e ficar ele so, pronto: uma que falhe, ou a ultima
 frase sem resposta, reprova. Sem troca, com menos de tres chamadas nesse tempo, ou com menos respostas do que frases (o AGR
-junta num turno as que lhe chegam juntas), nao prova nada: `provado` fica nulo, e o codigo de saida nao o diz. O gasto do
+junta num turno as que lhe chegam juntas), ou se uma frase se tomou por perigo e o cliente passou a uma pessoa a meio da troca, nao prova nada: `provado` fica nulo, e o codigo de saida nao o diz. O gasto do
 proxy compara-se com o nosso registo, em todas as lojas, e so se diz: o proxy escreve de 10 a 15 s, e uma diferenca
 pequena pode vir dai.
 
@@ -64,7 +64,7 @@ def veredicto(desfechos, passagens, completa, com_parou):
     return True, "o com nao parou e ninguem foi entregue a uma pessoa"
 
 
-def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta, ultima_respondida):
+def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta, ultima_respondida, passagens=0):
     """`(passou, porque)` da troca do litellm; `None` se nao prova nada. `chamadas`: `{resultado: quantas}`."""
     if not trocou:
         return None, "o litellm nao se trocou"
@@ -72,6 +72,8 @@ def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta, ultima_respondida
     # O tecto gasto e o destino recusado nao sao paragens do proxy.
     if set(maus) - {"budget_exhausted", "destino_negado"}:
         return False, "chamadas falhadas durante a troca: " + ", ".join(maus)
+    if passagens:
+        return None, "inconclusivo: o cliente do modelo passou a uma pessoa, e o assistente calou-se"
     if not ultima_respondida:
         return False, "a ultima frase ficou sem resposta"
     if maus or sem_resposta > 0:
@@ -82,13 +84,16 @@ def veredicto_do_proxy(trocou, acabou, chamadas, sem_resposta, ultima_respondida
 '''
 
 MEDICAO = r'''
+import calendar
+
 PEDIDO = "quero comprar carregador"
 CADENCIA_S = 15
 VIGIADOS = ("com", "idx", "chatwoot", "litellm")
 TROCAM = ("com", "agr")
 DEPOIS_S = 120
 #: Frases que as regras nao decidem (`frases.py`): cada uma chama o modelo.
-DO_MODELO = ("a minha cena ja saiu dai?", "quanto e que cobram pra levar ate ao Kilamba?", "da pra acertar as contas como?")
+#: O `acertar as contas` saiu: a 2026-12-31 o modelo tomou-o por perigo.
+DO_MODELO = ("a minha cena ja saiu dai?", "quanto e que cobram pra levar ate ao Kilamba?")
 
 
 def do_deployment(nome, caminho):
@@ -150,8 +155,24 @@ def pods_do_proxy():
             continue
         pronto = [c["lastTransitionTime"] for c in pod["status"].get("conditions", []) if c["type"] == "Ready" and c["status"] == "True"]
         meta = pod["metadata"]
-        vistos[meta["name"]] = (meta["creationTimestamp"], pronto[0] if pronto else None, meta.get("deletionTimestamp"))
+        # O `deletionTimestamp` e o fim do prazo: a ordem foi dada o prazo antes.
+        fim = meta.get("deletionTimestamp")
+        parar = fim and time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(
+            calendar.timegm(time.strptime(fim, "%Y-%m-%dT%H:%M:%SZ")) - meta.get("deletionGracePeriodSeconds", 0)))
+        vistos[meta["name"]] = (meta["creationTimestamp"], pronto[0] if pronto else None, parar)
     return vistos
+
+
+def passagens_de(contactos, desde="-infinity"):
+    return int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
+                  "ON c.id = h.conversation_id WHERE c.contact_id IN (%s) AND h.opened_at >= '%s';" % (contactos, desde)) or 0)
+
+
+def novo_do_modelo():
+    """Um cliente que ja consentiu. Nasce outro se o assistente se calar com o de antes, por o passar a uma pessoa."""
+    cliente = Cliente()
+    cliente.consentir("ola")
+    return cliente
 
 
 def gastos():
@@ -162,29 +183,32 @@ def gastos():
     return (float(feito.stdout), float(nosso)) if feito.returncode == 0 else None
 
 
-def medir_o_proxy(cliente, frases, proxy, antes):
+def medir_o_proxy(clientes_do_modelo, frases, proxy, antes):
     """Diz as horas da troca, as chamadas durante ela e o gasto. Devolve se passou, ou `None`."""
     velhos, historia, so_o_novo = proxy
     novos = sorted((v[0], nome) for nome, v in historia.items() if nome not in velhos)
     chamadas, sem_resposta = {}, 0
+    contactos = ", ".join("'%s'" % c.contacto for c in clientes_do_modelo)
+    passagens = 0
     if novos:
+        passagens = passagens_de(contactos, novos[0][0])
         fim = so_o_novo or um("/*q:relogio*/ SELECT clock_timestamp();")
         chamadas = {l[0]: int(l[1]) for l in sql(
             "/*q:proxy*/ SELECT resultado, count(*) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts >= '%s' "
             "AND ts <= '%s'::timestamptz + interval '30 seconds' GROUP BY 1;" % (TENANT, novos[0][0], fim))}
         # Contam-se, e nao se casam uma a uma: com o no carregado, a resposta pode vir depois da frase seguinte.
-        lista = ", ".join("('%s'::timestamptz)" % f for f in frases) or "(NULL::timestamptz)"
+        lista = ", ".join("('%s'::timestamptz)" % f for _, f in frases) or "(NULL::timestamptz)"
         sem_resposta = int(um(
             "/*q:frases*/ SELECT (SELECT count(*) FROM (VALUES %s) f(hora) WHERE hora >= '%s') - (SELECT count(*) "
-            "FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at >= '%s');"
-            % (lista, novos[0][0], cliente.contacto, novos[0][0])))
-    ultima = not frases or resposta(cliente, frases[-1]) is not None
-    passou, porque = veredicto_do_proxy(bool(novos), so_o_novo is not None, chamadas, sem_resposta, ultima)
+            "FROM platform.agent_replies WHERE contact_id IN (%s) AND criado_at >= '%s');"
+            % (lista, novos[0][0], contactos, novos[0][0])))
+    ultima = not frases or resposta(*frases[-1]) is not None
+    passou, porque = veredicto_do_proxy(bool(novos), so_o_novo is not None, chamadas, sem_resposta, ultima, passagens)
     depois = tentar(gastos)
     gasto = {"proxy_usd": round(depois[0] - antes[0], 7), "registo_usd": round(depois[1] - antes[1], 7)} if antes and depois else None
     if gasto and min(gasto.values()) < 0:  # o ciclo do tecto recomecou a meio
         gasto = None
-    emitir("o proxy do modelo", passou is not False, provado=passou, porque=porque, chamadas_na_troca=chamadas, frases_a_mais=sem_resposta, gasto=gasto,
+    emitir("o proxy do modelo", passou is not False, provado=passou, porque=porque, chamadas_na_troca=chamadas, frases_a_mais=sem_resposta, passagens=passagens, gasto=gasto,
            pods={nome: {"criado": v[0], "pronto": v[1], "a_parar": v[2]} for nome, v in historia.items()}, so_o_novo=so_o_novo)
     return passou
 
@@ -196,8 +220,7 @@ def medir_a_instalacao():
     pessoas = [Cliente() for _ in range(4)]
     for cliente in pessoas:
         cliente.consentir("ola")
-    do_modelo, frases, frases_recusadas = Cliente(), [], 0
-    do_modelo.consentir("ola")
+    do_modelo, frases, frases_recusadas = [novo_do_modelo()], [], 0
     historia = tentar(pods_do_proxy) or {}
     if not historia:
         raise Falhou("os Pods do litellm nao se leram")
@@ -233,8 +256,11 @@ def medir_a_instalacao():
         else:
             pedidos.append((cliente, desde))
         try:
-            do_modelo.escrever(DO_MODELO[volta % len(DO_MODELO)])
-            frases.append(do_modelo.escritas[-1])
+            if do_modelo[-1].modo() != "bot":
+                emitir("o cliente do modelo passou a uma pessoa", True, contact_id=do_modelo[-1].contacto)
+                do_modelo.append(novo_do_modelo())
+            do_modelo[-1].escrever(DO_MODELO[volta % len(DO_MODELO)])
+            frases.append((do_modelo[-1], do_modelo[-1].escritas[-1]))
         except (Falhou, subprocess.TimeoutExpired):
             frases_recusadas += 1
         time.sleep(max(0, CADENCIA_S - (time.monotonic() - comeco)))
@@ -249,9 +275,8 @@ def medir_a_instalacao():
         desfechos.append(nome)
         if nome != "carrinho":
             emitir("pedido", nome in ("falha_de_momento", "carrinho_por_actualizar"), hora=desde, desfecho=nome)
-    contactos = ", ".join("'%s'" % c.contacto for c in pessoas + [do_modelo])
-    passagens = int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
-                       "ON c.id = h.conversation_id WHERE c.contact_id IN (%s);" % contactos) or 0)
+    contactos = ", ".join("'%s'" % c.contacto for c in pessoas)
+    passagens = passagens_de(contactos)
     passou, porque = veredicto(desfechos, passagens, acabou is not None, bool(paragens["com"]))
     emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados, frases_nao_aceites=frases_recusadas,
            parados_s=paragens, instalacao_completa=acabou is not None,
