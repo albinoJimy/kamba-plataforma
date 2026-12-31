@@ -738,7 +738,8 @@ class TestOFim(unittest.TestCase):
             "emitir": lambda passo, ok, **ids: visto.update({passo: {"ok": ok, **ids}}),
         }
         with redirect_stderr(io.StringIO()), self.assertRaises(BaseException) as saiu:
-            exec(fecho, espaco)  # noqa: S102 - o texto e deste modulo
+            # Compilado antes: um `exec` do texto, com um KeyboardInterrupt la dentro, faz o Python sair 130 no fim da suite.
+            exec(compile(fecho, "<fecho>", "exec"), espaco)  # noqa: S102 - o texto e deste modulo
         return visto["fim"], saiu.exception, feito
 
     def test_um_erro_do_proprio_guiao_nao_diz_que_passou_e_limpa_na_mesma(self) -> None:
