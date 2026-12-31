@@ -7846,7 +7846,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| A prova de uma encomenda paga | `platform.order_paga_exige_prova()` | — | *proposta*. *Trigger* diferido e `ENABLE ALWAYS` na `orders_mirror`. No `COMMIT`, exige o recibo do evento **desta** encomenda e um `pagamento_confirmado` dela no `payment_events`, com `authn_method` `manual` se e só se a causa é `payment.manual_confirmed`. Recusa com o `KA006` do §3.43 |
+| A prova de uma encomenda paga | `platform.order_paga_exige_prova()` | — | *proposta*. *Trigger* diferido e `ENABLE ALWAYS` na `orders_mirror`. No `COMMIT`, exige o recibo do evento **desta** encomenda e um `pagamento_confirmado` dela no `payment_events`, com `authn_method` `manual` se e só se a causa é a confirmação à mão (§3.43). Recusa com o `KA006` do §3.43 |
 | O índice que ela lê | `payment_events_confirmado_idx` | — | *proposta*. Parcial, sobre `(tenant_id, order_id)` dos `pagamento_confirmado` |
 | A reconciliação das encomendas | *job* `reconciliacao-de-encomendas` | — | *proposta*. De cinco em cinco minutos, uma loja de cada vez |
 | Ligá-la | `KAMBA_RECONCILIACAO_DAS_ENCOMENDAS` | — | *proposta*. No CronJob e no `onboarding-lote`: só `ligada` a liga. Desligada em produção, com a tarefa parada |

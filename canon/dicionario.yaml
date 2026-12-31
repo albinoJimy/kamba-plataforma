@@ -40573,7 +40573,6 @@ entradas:
       - "payment_events"
       - "authn_method"
       - "manual"
-      - "payment.manual_confirmed"
       - "KA006"
     variantes_literais: []
   - seccao: "3.234"
