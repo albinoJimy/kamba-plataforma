@@ -279,6 +279,13 @@ class TestImagem(unittest.TestCase):
 
 
 class TestExtraccao(unittest.TestCase):
+    def test_o_json_num_bloco_de_codigo_le_se_igual(self) -> None:
+        # KAM-614: um modelo pode por a resposta num bloco, mesmo quando se lhe pede so o objecto.
+        for texto in (f"```json\n{CAMISA}\n```", f"```\n{CAMISA}\n```\n"):
+            self.assertEqual(ler_resposta_da_visao(texto), ler_resposta_da_visao(CAMISA))
+        with self.assertRaises(ExtraccaoInvalida):
+            ler_resposta_da_visao(f"Aqui esta:\n```json\n{CAMISA}\n```")
+
     def test_le_os_campos_com_confianca_e_proveniencia(self) -> None:
         lida = ler_resposta_da_visao(CAMISA)
         self.assertEqual(set(lida.campos), {"nome", "marca", "categoria", "cor", "variantes"})

@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -185,8 +186,10 @@ def ler_resposta_da_visao(texto: str) -> Extraccao:
     """Interpreta a resposta do modelo. Levanta `ExtraccaoInvalida`."""
     if len(texto) > MAXIMO_DA_RESPOSTA:
         raise ExtraccaoInvalida("resposta da visao maior do que o tecto")
+    # Um modelo pode por o JSON num bloco de codigo, mesmo quando se lhe pede so o objecto.
+    bloco = re.fullmatch(r"\s*```(?:json)?\s*\n(.*?)\n?\s*```\s*", texto, re.S)
     try:
-        dados = json.loads(texto)
+        dados = json.loads(bloco[1] if bloco else texto)
     except (ValueError, RecursionError) as erro:
         raise ExtraccaoInvalida("a resposta da visao nao e JSON") from erro
     if not isinstance(dados, dict):

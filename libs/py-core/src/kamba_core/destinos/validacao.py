@@ -3,7 +3,7 @@
 Decisao do fundador de 2026-12-01, forma A: em `staging`, e so com as duas
 variaveis abaixo, a porta aceita a linha `pendente` da loja ficticia para um
 fornecedor e para as `FINALIDADES_DA_VALIDACAO` (a `classificacao_de_catalogo`, e a
-`conversa` desde o KAM-363). A base continua a dizer a
+`conversa` desde o KAM-363, e a `visao` desde o KAM-614). A base continua a dizer a
 verdade — procedimento pendente, sem `apd_ref` — e a linha, sozinha, nao abre
 nada em ambiente nenhum.
 
@@ -16,7 +16,8 @@ edicao enche-a.
 
 **Um ambiente desconhecido e `prod`**, como no `golive.py`.
 
-A opcao das fotos (ADR-L013 (i)) nao existe: ficou fora da primeira onda.
+A opcao das fotos (ADR-L013 (i)) continua a nao existir: fora de `prod` so o desenho de
+ensaio chega a visao, reconhecido pelo conteudo (KAM-614).
 """
 
 from __future__ import annotations
