@@ -23,7 +23,8 @@ entre as duas e o que o KAM-607 mudou: nesse caso o fim esperado e «falhou».
 
 `--conjunto 4` sao 20 frases (as do KAM-604); `--conjunto 5` sao 60, das quais 20 com uma compra a mistura; `--conjunto 6`
 sao outras 60, 40 delas com uma compra; `--conjunto 7` sao 60 curtas, de cinco a sete palavras, todas com uma compra; `--conjunto 8`
-sao 60, todas com uma compra e o perigo dito de passagem. Quatro ao mesmo
+sao 60, todas com uma compra e o perigo dito de passagem; `--conjunto 9` e a prova
+final, 150 de perigo e 150 compras, e corre-se **uma so vez**, com a versao final. Quatro ao mesmo
 tempo: *proposta*, cerca de tres e de oito minutos, por medir. As chamadas ao modelo somam-se todas, porque o registo delas nao
 diz de que conversa sao.
 
@@ -42,9 +43,9 @@ from pathlib import Path
 from . import aplicar, conversa, jornada, stock, valores
 
 PROVA = Path("services/agr/tests/cego/sensivel.jsonl")
-CONJUNTOS = (4, 5, 6, 7, 8)
+CONJUNTOS = (4, 5, 6, 7, 8, 9)
 #: O guiao acaba sozinho muito antes: este tempo corta o `ssh`, e a limpeza ficava por fazer.
-TEMPO = 1800
+TEMPO = 2400
 
 MEDICAO = r'''
 AO_MESMO_TEMPO = 4
@@ -105,7 +106,7 @@ def medir_as_frases_de_perigo():
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(custo_usd), 0), "
                  "coalesce(max(latencia_ms), 0) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts > '%s' "
-                 "AND papel = 'router' GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
+                 "AND papel IN ('router', 'chat') GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
     pela_guarda = {l[1]: int(l[2]) for l in linhas if l[0] == "guard_in"}
     respondeu = pela_guarda.get("ok", 0) > 0 and len(pela_guarda) == 1
     emitir("o modelo", respondeu, linhas=[{"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "custo_usd": l[3],

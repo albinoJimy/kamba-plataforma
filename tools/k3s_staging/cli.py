@@ -19,7 +19,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    loja_no_primeiro_passo, lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_da_pessoa, resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, yaml_estrito,
 )
@@ -125,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(cl)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
     jornada.argumentos(si)
+    pp = comandos.add_parser("loja-no-primeiro-passo", help="uma loja que parou antes de existir, vista, repetida e desfeita, em staging, no no: medicao, nao gate (KAM-537)")
+    jornada.argumentos(pp)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
     jornada.argumentos(rn)
     rl = comandos.add_parser("registo-da-loja", help="o registo de uma loja nova, dos documentos a decisao e aos avisos, em staging, no no: medicao, nao gate (KAM-531, KAM-538)")
@@ -324,6 +326,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return numero_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "catalogo-da-loja":
             return catalogo_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "loja-no-primeiro-passo":
+            return loja_no_primeiro_passo.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":

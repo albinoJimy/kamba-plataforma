@@ -171,6 +171,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             - set(x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR)
             # KAM-410: a do pagamento no painel, idem.
             - set(x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL)
+            # KAM-614: a da fotografia no painel, idem.
+            - set(x01_rotas.ROTA_DA_FOTOGRAFIA_NO_PAINEL)
             # KAM-531: as tres do conversor dos documentos, idem.
             - set(x01_rotas.ROTAS_DO_CONVERSOR)
             # KAM-194: as tres do processo do IDX tambem sao Python, e tem o

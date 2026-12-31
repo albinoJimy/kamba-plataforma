@@ -20,6 +20,8 @@ import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 import time
 import types
 import unittest
@@ -40,6 +42,8 @@ from tests_integracao.base import chave_de_32, esperar_por, exigir_ambiente, url
 from tests_integracao.instalacao import Instalacao
 from tests_integracao.test_onboarding_web import convite
 from tests_jornadas.invariantes import Cliente
+
+from k3s_staging import jornada, loja_no_primeiro_passo, valores  # noqa: I001  (o `base` poe `tools/` no caminho)
 
 #: Os que tocam no caminho. As devolucoes e o encerramento ficam de fora.
 SERVICOS = (
@@ -275,6 +279,7 @@ class TestLojaNova(unittest.TestCase):
             self._o_dono_muda_a_conta_pelo_whatsapp()
         except AssertionError as erro:  # o `Cliente` nao sabe dizer onde a loja parou
             raise AssertionError(f"{erro}{self._onde_parou()}") from erro
+        self._a_medicao_do_primeiro_passo()
         self._nada_saiu_por_fora()
 
     def _a_kamba_publica_os_contratos(self) -> None:
@@ -550,6 +555,28 @@ class TestLojaNova(unittest.TestCase):
         achadas = [i for i in opcoes if i.startswith(prefixo)]
         self.assertEqual(len(achadas), 1, f"a conversa nao ofereceu {prefixo}: {opcoes}")
         return achadas[0]
+
+    def _contas_e_chaves(self) -> tuple:
+        """O que cada loja tem fora da nossa base: so os nomes."""
+        segredos = {p: sorted(s) for p, s in self.doppler.projectos.items()}
+        return sorted(c["name"] for c in self.chatwoot.contas.values()), sorted(str(c.get("key_alias")) for c in self.litellm.chaves), segredos
+
+    def _a_medicao_do_primeiro_passo(self) -> None:
+        """O texto que corre em `staging` (`loja-no-primeiro-passo`, KAM-537), com o ciclo que fez nascer a loja de cima."""
+        [(loja,)] = self.ler("SELECT id::text FROM platform.tenants WHERE nome NOT LIKE 'Medicao%%'")
+        falso = node.RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
+        with mock.patch.object(jornada, "TENANT", loja):
+            texto = loja_no_primeiro_passo.guiao("staging", [sys.executable, str(falso)], {
+                **valores.Configuracao(node.RAIZ).valores, **{n: os.environ[n] for n in ("POSTGRES_USER", "KAMBA_DB_NAME")}})
+        texto, trocas = re.subn(r"^SOSSEGO = \d+$", "SOSSEGO = 1", texto, flags=re.M)
+        self.assertEqual(trocas, 1)
+        antes = self._contas_e_chaves()
+        feito = subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300, env={
+            **os.environ, "KAMBA_PILHA_DA_LOJA": json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {}, "servicos": {}})})
+        self.assertEqual(feito.returncode, 0, f"{feito.stdout[-4000:]}\n{feito.stderr[-1500:]}{self._onde_parou()}")
+        for passo in ("a repetida nasceu inteira, pelo lote instalado", "a desfeita fechou sem loja", "a limpeza"):
+            self.assertIn(f'"passo": "{passo}"', feito.stdout)
+        self.assertEqual(self._contas_e_chaves(), antes, "a loja ficticia deixou uma conta ou uma chave")
 
     def _nada_saiu_por_fora(self) -> None:
         self.assertEqual(self.saida.recusados, [], "um servico pediu um destino que o proxy de staging nao deixa")

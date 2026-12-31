@@ -32,6 +32,7 @@ NAO_DESVIAM = {
     "numero_da_loja": "nao compra: nem abre conversa",
     "templates_da_loja": "nao compra: nem abre conversa",
     "sincronizacao_da_loja": "nao compra: nem abre conversa",
+    "loja_no_primeiro_passo": "nao compra: nem abre conversa",
     "catalogo_da_loja": "nao compra: nem abre conversa",
     "cartao_da_loja": "nao compra: nem abre conversa",
     "registo_do_numero": "nao compra: nem abre conversa",
