@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.8.0"
+VERSAO_DA_POLITICA: Final = "1.9.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -728,7 +728,7 @@ def impressao() -> str:
             aprendido.MINIMO_DE_PALAVRAS,
             [pesos_sensivel.PESOS, pesos_sensivel.ESCALA, pesos_sensivel.LIMIAR, pesos_sensivel.ORDENADAS],
             [pesos_nomes.PESOS, pesos_nomes.ESCALA, pesos_nomes.LIMIAR, pesos_nomes.ORDENADA],
-            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
+            [aprendido.MINIMO_DE_PERIGO, aprendido.MINIMO_PARA_DECIDIR, aprendido.MINIMO_DE_FRASE, pesos_perigo.PESOS, pesos_perigo.ESCALA, pesos_perigo.ORDENADA, pesos_perigo.SUSPEITA, pesos_perigo.CERTEZA, pesos_perigo.DECISAO],
         ],
         "limiares": [
             TENTATIVAS_DE_INJECCAO,
