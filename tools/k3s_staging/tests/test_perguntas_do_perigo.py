@@ -51,7 +51,7 @@ def correr(maneira: str, respostas: dict) -> tuple[dict, Cliente]:
     agr.uvicorn = types.SimpleNamespace(run=None)
     agr.main = lambda: (agr.ClassificadorDeGuarda(cliente), agr.uvicorn.run("app"))[1]
     pacote, guardas = types.ModuleType("kamba_agr"), types.ModuleType("kamba_agr.guardas")
-    pacote.__main__, guardas.prompt = agr, types.SimpleNamespace(SISTEMA_DO_PERIGO="o instalado")
+    pacote.__main__, guardas.prompt = agr, types.SimpleNamespace(SISTEMA_DO_PERIGO="o instalado", SISTEMA_DO_GRAU="o outro")
     pedido, tecto = perguntas_do_perigo.PEDIDOS[maneira]
     corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tecto, "frases": [[k, k] for k in respostas]}
     ambito = {"corpo": corpo, "dizer": lambda **k: ditos.append(k), "sys": sys, "json": json}
@@ -68,9 +68,9 @@ class TestSegundoProcesso(unittest.TestCase):
         self.assertEqual(len(dito["demoras"]), 5)
 
     def test_o_grau_e_o_ultimo_numero(self) -> None:
-        dito, cliente = correr("pensada", {"a": "nada\n0", "b": "tem 3 filhos e medo de voltar\n9", "c": "tem medo"})
+        dito, cliente = correr("grau", {"a": "0", "b": "9 em 10? 9", "c": "tem medo"})
         self.assertEqual(dito["ditas"], {"a": 0, "b": 9, "c": "outra:tem"})
-        self.assertEqual(set(cliente.tectos), {120})
+        self.assertEqual(set(cliente.tectos), {16})
 
 
 def medir(ditos: list, frases: list) -> tuple[str | None, list]:
@@ -86,7 +86,7 @@ def medir(ditos: list, frases: list) -> tuple[str | None, list]:
     fila = iter(ditos)
     ambito = {
         "TURNO_REDUZIDO": "x\nfrom kamba_agr import __main__ as agr\ny", "PERGUNTAR": "z", "Falhou": Falhou, "exigir": exigir,
-        "FRASES": frases, "PEDIDOS": {"actual": [None, 16]}, "TENANT": "t", "pod_com_folga": lambda: "agr-1",
+        "FRASES": frases, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),
     }
     exec(compile(perguntas_do_perigo.MEDICAO, "medicao", "exec"), ambito)

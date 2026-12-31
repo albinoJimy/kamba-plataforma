@@ -185,6 +185,8 @@ MSG_HUMANO_A_CAMINHO: Final = (
 )
 #: KAM-607. *Proposta* ao fundador. O 111 e o numero unico da policia, dos bombeiros e da emergencia medica
 #: (INDICIO: Radio Nacional de Angola, 2024-11-28; fontes em `docs/evidencia/KAM-607.md`).
+#: A linha que vai a frente da resposta da loja quando so ha uma duvida, e a mesma que o HND manda primeiro.
+MSG_LIGUE_PARA_O_111: Final = "Se você ou alguém ao pé de si corre perigo, ligue já para o 111."
 MSG_PERIGO: Final = (
     "Se você ou alguém ao pé de si corre perigo, ligue já para o 111. "
     "Vou também passar a conversa a um colega da loja, que lhe responde aqui."

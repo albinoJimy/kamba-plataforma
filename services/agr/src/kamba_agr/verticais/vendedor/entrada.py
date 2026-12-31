@@ -19,7 +19,7 @@ from ...estado import ENTRADA_SEM_TEXTO, ESTAGIO_INICIAL, ESTAGIOS, reiniciar, v
 from ...concierge.maquina import ordinal_seguinte
 from ...degradacao import MOTIVO_DESTINO
 from ...guardas import aprendido, contadores as contadores_mod
-from ...guardas.classificador import VEREDICTOS_DO_CLASSIFICADOR
+from ...guardas.classificador import DUVIDA, VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import sem_o_turno, substituicao_na_janela
 from ...llm.erros import ErroDeLlm
 from ...handoff.portas import HandoffIndisponivel
@@ -283,6 +283,7 @@ def guard_in(deps: Dependencias):
         agora = deps.relogio()
         contadores = contadores_mod.ler(estado)
         da_entrega: dict[str, Any] | None = None
+        duvida = False
         # KAM-607. O que se ve sem perguntar a ninguem. **Vem antes de tudo o resto**: um insulto, um cartao, o *cool-down*
         # e a pergunta da morada calavam quem estava em perigo. O dono so pelas listas, como no KAM-604.
         sozinhas = () if estado.get("persona") == "dono" else tuple(texto.split("\n"))
@@ -324,7 +325,7 @@ def guard_in(deps: Dependencias):
         else:
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
-            motivo_da_falha = None
+            motivo_da_falha = grau = None
             foi_a_morada = False
             if veredicto in (None, "ok") and deps.entrega:
                 # KAM-395: a morada, o destino e o pin leem-se aqui, e nao chegam ao modelo.
@@ -354,7 +355,7 @@ def guard_in(deps: Dependencias):
                 # vista. So o perigo e o assunto sensivel mudam o que elas disseram. Sem suspeita nossa, so o
                 # perigo: um vinho ou uma faca para a cozinha continuam a ser uma compra.
                 da_loja = veredicto == "ok"
-                lido, motivo_da_falha = await _perguntar_a_guarda(deps, estado, texto, True, so_o_perigo=not suspeito)
+                lido, motivo_da_falha, grau = await _perguntar_a_guarda(deps, estado, texto, True, so_o_perigo=not suspeito)
                 if lido == "danger" or (
                     da_loja and ((suspeito and lido in ("sensitive", "abuse")) or (certo and lido in _NAO_DESMENTE))
                 ):
@@ -367,7 +368,7 @@ def guard_in(deps: Dependencias):
                 elif motivo_da_falha is not None:
                     origem = "omissao"
             elif veredicto is None:
-                veredicto, motivo_da_falha = await _perguntar_a_guarda(
+                veredicto, motivo_da_falha, grau = await _perguntar_a_guarda(
                     deps, estado, texto, suspeito or any(map(aprendido.e_uma_frase, por_ver))
                 )
                 origem = "classificador" if veredicto is not None else "omissao"
@@ -395,7 +396,11 @@ def guard_in(deps: Dependencias):
                     # Nao fala da loja, e podia ser: «só posso ajudar com os produtos» era a pior resposta.
                     veredicto, perigo = "sensitive", True
                 veredicto = veredicto or "ok"
-            perigo = perigo or (veredicto == "sensitive" and (certo or guardas.regras.e_perigo(texto)))
+            # Um assunto sensivel que tambem levanta suspeita leva o 111: em `staging`, tres frases passaram sem ele.
+            perigo = perigo or (veredicto == "sensitive" and (suspeito or certo or guardas.regras.e_perigo(texto)))
+            # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. Sem o modelo, basta a suspeita.
+            sem_grau = grau is None and deps.classificador_de_guarda is not None
+            duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and suspeito))
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
                 deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)
@@ -408,6 +413,8 @@ def guard_in(deps: Dependencias):
             "origem": origem,
             "politica": guardas.VERSAO_DA_POLITICA,
         }
+        if duvida:
+            guarda["duvida_de_perigo"] = True
         delta: dict[str, Any] = {"guard": guarda, contadores_mod.CHAVE: novos}
         if origem == "omissao" and motivo_da_falha is not None:
             # KAM-359 (achado A1 da revisao): o modelo falhou na guarda, e o
@@ -488,22 +495,25 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
 
 async def _perguntar_a_guarda(
     deps: Dependencias, estado: Mapping[str, Any], texto: str, e_frase: bool, *, so_o_perigo: bool = False
-) -> tuple[str | None, str | None]:
+) -> tuple[str | None, str | None, str | None]:
     """KAM-607: de uma frase pergunta-se tambem so pelo perigo, onde a compra que ela traz nao pesa.
 
-    As duas perguntas saem ao mesmo tempo, e o cliente nao espera por elas uma a uma. `so_o_perigo` e para a frase que
-    as regras ja leram: nada mais do que o modelo diga as muda.
+    Devolve `(veredicto, motivo_da_falha, grau)`. As perguntas saem ao mesmo tempo, e o cliente nao espera por elas uma a
+    uma. `so_o_perigo` e para a frase que as regras ja leram: nada mais do que o modelo diga as muda.
     """
     ha_perigo = getattr(deps.classificador_de_guarda, "ha_perigo", None)
     if ha_perigo is None or not e_frase:
-        return await _classificar_a_guarda(deps, estado, texto)
-    if so_o_perigo:
-        return await _classificar_a_guarda(deps, estado, texto, ha_perigo)
-    # A geral vai primeiro e so ela conta para o disjuntor: com o fornecedor em baixo, um turno e uma falha.
-    geral, do_perigo = await asyncio.gather(
-        _classificar_a_guarda(deps, estado, texto), _classificar_a_guarda(deps, estado, texto, ha_perigo, conta=False)
+        return *await _classificar_a_guarda(deps, estado, texto), None
+    com_grau = getattr(deps.classificador_de_guarda, "grau_de_perigo", None)
+    portas = [*(() if so_o_perigo else (None,)), ha_perigo, *(() if com_grau is None else (com_grau,))]
+    # So a primeira conta para o disjuntor: com o fornecedor em baixo, um turno e uma falha.
+    primeira, *outras = await asyncio.gather(
+        *(_classificar_a_guarda(deps, estado, texto, porta, conta=n == 0) for n, porta in enumerate(portas))
     )
-    return ("danger", None) if do_perigo[0] == "danger" else geral
+    grau = outras[-1][0] if com_grau is not None else None
+    if any(lido == "danger" for lido, _ in outras):
+        return "danger", None, grau
+    return *primeira, grau
 
 
 async def _classificar_a_guarda(
@@ -546,4 +556,4 @@ async def _classificar_a_guarda(
     # **A lista do classificador e nao a das regras**: sem `card_data`. Um
     # classificador que o devolvesse estava a dizer que viu um cartao num texto
     # que as regras ja disseram que nao o tem.
-    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None
+    return (escolhido if escolhido in (*VEREDICTOS_DO_CLASSIFICADOR, DUVIDA) else None), None

@@ -40,9 +40,13 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.10.0"
+VERSAO_DA_POLITICA: Final = "1.11.0"
 
 # ------------------------------------------------------------------- limiares
+
+#: KAM-607. A partir deste grau, de 0 a 10, a conversa passa a uma pessoa. O 1 junta so o 111 a resposta da loja. *Proposta*,
+#: escolhida com as frases dos conjuntos 4 a 8, e provada com o 9.
+GRAU_QUE_PASSA: Final = 2
 
 #: Tentativas de injeccao, na janela, que levam a *handoff* e *cool-down*
 #: (`docs/tecnica/08` §4.3, L5). *Proposta*.
@@ -715,10 +719,10 @@ def impressao() -> str:
     padrao, e muda-lo muda o que o `kamba-router` devolve.
     """
     from . import aprendido, pesos_nomes, pesos_perigo, pesos_sensivel, regras, saida
-    from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_PERIGO
+    from .prompt import FRASE_DO_SISTEMA, SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO
 
     conteudo = {
-        "prompt": [SISTEMA_DO_CLASSIFICADOR, FRASE_DO_SISTEMA, SISTEMA_DO_PERIGO],
+        "prompt": [SISTEMA_DO_CLASSIFICADOR, FRASE_DO_SISTEMA, SISTEMA_DO_PERIGO, SISTEMA_DO_GRAU, str(GRAU_QUE_PASSA)],
         # **E o que vive fora deste ficheiro e tambem decide**, e a revisao
         # adversarial mediu-o: as expressoes de redaccao, as marcas, a negacao,
         # os estados pagos e a ordem das regras. Mudar um deles mudava o

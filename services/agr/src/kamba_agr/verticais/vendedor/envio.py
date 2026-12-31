@@ -63,6 +63,7 @@ from .textos import (
     MSG_IMAGEM_OU_COMPROVATIVO,
     MSG_IMAGEM_POR_PAGAR,
     MSG_IMAGEM_RECEBIDA,
+    MSG_LIGUE_PARA_O_111,
     MSG_NAO_ENTENDI,
     MSG_PAUSADA,
     MSG_REPETIR,
@@ -542,6 +543,18 @@ def com_apresentacao(deps: Dependencias, estado: Mapping[str, Any], texto: str) 
     return frase + "\n" + texto if frase else texto
 
 
+def com_o_111(estado: Mapping[str, Any], texto: str) -> str:
+    """KAM-607: com uma duvida, a resposta da loja leva a frente para onde ligar.
+
+    A frente, e nao no fim: uma pergunta tem de acabar em «?» para o «sim» do turno seguinte valer. Um texto que com ela
+    passe do que cabe com botoes fica so com a linha, que e a parte que nao se pode perder.
+    """
+    if not (estado.get("guard") or {}).get("duvida_de_perigo"):
+        return texto
+    inteiro = f"{MSG_LIGUE_PARA_O_111}\n\n{texto}"
+    return inteiro if len(inteiro) <= MAXIMO_DO_TEXTO_COM_BOTOES else MSG_LIGUE_PARA_O_111
+
+
 def com_saida(
     deps: Dependencias, estado: Mapping[str, Any], rascunho: Mapping[str, Any], texto: str
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
@@ -613,7 +626,7 @@ def send(deps: Dependencias):
         # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
         # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
-        final = com_apresentacao(deps, estado, texto)
+        final = com_o_111(estado, com_apresentacao(deps, estado, texto))
         botoes, lista = com_saida(deps, estado, rascunho, final)
         # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
