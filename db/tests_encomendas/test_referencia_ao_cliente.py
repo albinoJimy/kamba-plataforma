@@ -275,9 +275,10 @@ class TestOCircuitoComOAgr(ComEncomendas):
         """O que a limpeza da base nao conhece. As encomendas que transitaram ficam."""
         # A lapide de uma fusao prende o contacto que ficou (`contacts_merged_fk`).
         factories.desfazer_fusoes(self.semente, self.tenant)
+        factories.apagar_cobrancas(self.semente, self.tenant)
         for tabela in (
             "agent_replies", "events_dlq", "events_consumed", "events_outbox", "events_log",
-            "evt_agregado_seq", "payment_charges", "payment_accounts",
+            "evt_agregado_seq",
             # A semente da confianca: a FK do `trust_level` prende o tenant.
             "trust_level", "kyc_check", "onboarding_case",
         ):

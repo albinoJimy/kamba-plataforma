@@ -78,6 +78,7 @@ class TestPreparacao(ComConsumidorDePagamentos):
         return encomenda
 
     def pagar(self, encomenda: str) -> None:
+        factories.pagamento_confirmado(self.cursor, self.tenant, encomenda, "manual")
         self.emitir(encomenda, "payment.manual_confirmed", valor_minor=self.total, currency="AOA",
                     autenticacao={"authn_method": "manual", "authn_ok": True})
 

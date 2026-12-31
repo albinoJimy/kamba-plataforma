@@ -110,11 +110,13 @@ class No:
             return [[t] for t in TIPOS]
         if "q:numero" in texto:
             return [["ABCDEFGH", "3"]]
-        if "q:pagar" in texto and not self.pagar_fica_na_fila:
+        if "q:pagar" in texto:
             if self.estado == "paga":
                 self.abrir("pagamento_duplicado")
-            else:
+                return []
+            if not self.pagar_fica_na_fila:
                 self.estado, self.stock = "paga", self.stock - 1
+            return [["em_confirmacao"], ["paga"]]
         return []
 
     def um(self, texto: str) -> str:

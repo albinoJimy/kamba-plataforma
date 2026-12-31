@@ -57,7 +57,21 @@ def exigir_estado(rotulo, encomenda, estado):
     exigir(rotulo, visto, "a encomenda nao chegou a " + estado, order_id=encomenda, estado=estado_da(encomenda))
 
 
-def pagar(encomenda, total):
+def pagar_pelo_pay(encomenda):
+    """Os dois factos que o `pay` escreve quando entra o dinheiro: sem eles a encomenda nao fica paga (KAM-044)."""
+    facto = ("SELECT f.estado_novo FROM platform.payment_charges c CROSS JOIN LATERAL platform.append_payment_event(c.id, '%s', "
+             "c.account_id, c.amount_minor, 'consulta', true, '%s', NULL, 'provider', NULL, 'medicao-404-%s', '{}', NULL) f "
+             "WHERE c.order_id = '%s';")
+    linhas = sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda)
+                 + "BEGIN; SET LOCAL application_name = 'pay'; SET LOCAL app.tenant_id = '%s'; " % TENANT
+                 + "".join(facto % (tipo, decisao, TRACO, encomenda)
+                           for tipo, decisao in (("pagamento_recebido", "informativo"), ("pagamento_confirmado", "aceite")))
+                 + " COMMIT;")
+    exigir("o registo aceita o dinheiro", linhas[-1:] == [["paga"]], "a cobranca nao ficou paga", order_id=encomenda, estados=linhas)
+
+
+def pagar_outra_vez(encomenda, total):
+    """So o evento: a encomenda ja esta paga, e o que se mede e o caso que ele abre."""
     payload = json.dumps({"order_id": encomenda, "valor_minor": int(total), "currency": "AOA",
                           "autenticacao": {"authn_method": "manual", "authn_ok": True}})
     sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
@@ -133,9 +147,9 @@ def medir_os_reembolsos():
     emitir("fica na loja", True, order_id=encomenda, contact_id=cliente.contacto)
     try:
         exigir_estado("a encomenda espera o pagamento", encomenda, "aguarda_pagamento")
-        pagar(encomenda, v["total_minor"])
+        pagar_pelo_pay(encomenda)
         exigir_estado("a encomenda paga", encomenda, "paga")
-        pagar(encomenda, v["total_minor"])
+        pagar_outra_vez(encomenda, v["total_minor"])
         devolver("o duplicado devolvido", caso_novo("o duplicado abre um caso", encomenda, "pagamento_duplicado"))
         exigir_estado("a encomenda continua paga", encomenda, "paga")
         numero, versao = sql("/*q:numero*/ SELECT numero_publico, version FROM platform.orders_mirror "
