@@ -632,6 +632,12 @@ export class ComercioPorHttp
     return await this.#chamar("/internal/remove-product-photo", tenantId, a, { sku });
   }
 
+  /** A chave da cópia que o AGR guardou (KAM-614). */
+  async porFotografia(tenantId: string, a: Actor, sku: string, fotoRef: string): Promise<Resposta<{ readonly posta: boolean }>> {
+    const r = await this.#chamar("/internal/set-product-photo", tenantId, a, { sku, foto_ref: fotoRef });
+    return r as Resposta<{ readonly posta: boolean }>;
+  }
+
   /** As variantes de um produto (KAM-389). Ver o `./variantes.ts`. */
   async lerVariantes(tenantId: string, a: Actor, sku: string): Promise<Resposta<VariantesDoPainel>> {
     const r = await this.#chamar("/internal/product-variants", tenantId, a, { sku });

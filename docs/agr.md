@@ -1413,8 +1413,12 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
   lê-o no resumo, antes de confirmar.
 - **A imagem nunca custa a resposta.** Se não cabe, se o armazenamento ou a Meta falham ou se a leitura demora, sai a mesma
   mensagem sem ela. Uma resposta aprovada no concierge também sai sem ela, porque quem aprovou não a viu.
-- **Limites.** Só tem fotografia o que se publicar com a opção ligada: os produtos antigos, os do painel e os de um ficheiro não têm. O
-  dono tira-a no painel (KAM-606): uma tirada não volta, nem pelo botão antigo do WhatsApp, e o que já foi enviado fica no do cliente. Uma variante mostra-se sem fotografia.
+- **O dono tira-a, põe-na ou troca-a no painel (KAM-606 e KAM-614).** Uma chave tirada não volta, nem pelo botão antigo do WhatsApp, e
+  o que já foi enviado fica no do cliente. A imagem nova confere-a este processo, no `POST /internal/painel/fotografia-do-produto`
+  (`tls/fotografia_no_painel.py`), com a credencial do painel: as regras são as da publicação, e o que a visão lê é a cópia que o
+  cliente vai ver. Quem a põe no produto é o painel, pelo COM. Vinte envios por hora em cada loja, um de cada vez.
+- **Fora de `prod` só entra o desenho de ensaio** (`DESENHOS_DE_ENSAIO`): uma fotografia verdadeira recusa-se antes da visão.
+- **Limites.** Sem o dono a pôr no painel, só tem fotografia o que se publicar pelo WhatsApp com a opção ligada. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
   Um `worker-canal` antigo não conhece a classe `produto`, e a resposta que a leva não sai.
 
@@ -3348,3 +3352,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.117 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se também com um número, e uma dúvida junta a linha do 111 à resposta da loja |
 | 1.118 | 2026-12-31 | KAM-607 | §7-J: o número do perigo pede-se ao modelo mais forte, onde o ambiente lho deu |
 | 1.119 | 2026-12-31 | KAM-445 | §7-F: a preparação e a saída no estado da venda, e o registo de onde estava quem volta |
+| 1.120 | 2026-12-31 | KAM-614 | §7-F: o dono põe ou troca no painel a fotografia de um produto |

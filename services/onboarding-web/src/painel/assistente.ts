@@ -19,6 +19,7 @@
  * mostram.
  */
 
+import { REDUZIR_A_IMAGEM } from "./fotografia.ts";
 import type { Hono } from "hono";
 
 import { MAXIMO_DA_MENSAGEM } from "@kamba/core-ts/dono";
@@ -178,22 +179,7 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     prender([botao], false);
   });
 
-  async function reduzir(ficheiro) {
-    if (ficheiro.size <= 1500000 && (ficheiro.type === 'image/jpeg' || ficheiro.type === 'image/png')) return ficheiro;
-    try {
-      var imagem = await createImageBitmap(ficheiro);
-      var escala = Math.min(1, 1600 / Math.max(imagem.width, imagem.height));
-      var tela = document.createElement('canvas');
-      tela.width = Math.round(imagem.width * escala);
-      tela.height = Math.round(imagem.height * escala);
-      var pincel = tela.getContext('2d');
-      pincel.fillStyle = '#fff';
-      pincel.fillRect(0, 0, tela.width, tela.height);
-      pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
-      return (await new Promise(function (ok) { tela.toBlob(ok, 'image/jpeg', 0.85); })) || ficheiro;
-    } catch (x) { return ficheiro; }
-  }
-
+${REDUZIR_A_IMAGEM}
   if (foto) foto.addEventListener('change', async function () {
     var ficheiro = foto.files[0];
     if (!ficheiro) return;

@@ -1771,6 +1771,7 @@ const ROTAS_DO_COM = [
   "/internal/product-details",
   "/internal/save-product-details",
   "/internal/remove-product-photo",
+  "/internal/set-product-photo",
   "/internal/product-variants",
   "/internal/save-product-variants",
   "/internal/pending-approvals",
@@ -2258,6 +2259,9 @@ function operacoesDeEnsaioDoCom(
     async tirar(ctx: unknown) {
       return servir("tirarFotografia", ctx, valorDeA({}));
     },
+    async por(ctx: unknown) {
+      return servir("porFotografia", ctx, valorDeA({}));
+    },
   };
 
   // KAM-389: as variantes de um produto, outra ainda.
@@ -2525,6 +2529,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       return { contact_id: CONTACTO_DE_A, zona_id: ORDER_DE_A, referencia: "casa de A" };
     }
     if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: SKU_DE_A };
+    if (rota === "/internal/set-product-photo") return { sku: SKU_DE_A, foto_ref: "foto-de-a" };
     if (rota === "/internal/save-product-details") return fichaCom(SKU_DE_A, "texto de A");
     if (rota === "/internal/product-variants") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-variants") return variantesCom(SKU_DE_A, "azul de A");
@@ -2624,6 +2629,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       return { contact_id: contactoDeB, zona_id: ORDER_DE_A, morada_id: null, bairro: canario, referencia: canario };
     }
     if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: canario };
+    if (rota === "/internal/set-product-photo") return { sku: canario, foto_ref: canario };
     if (rota === "/internal/save-product-details") return fichaCom(canario, canario);
     if (rota === "/internal/product-variants") return { sku: canario };
     if (rota === "/internal/save-product-variants") return variantesCom(canario, canario);
@@ -3837,6 +3843,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
   // KAM-606: tirar a fotografia.
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
+  // KAM-614: por ou trocar.
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova",
   // KAM-411: a gestao das vendas, a correccao de uma encomenda e a ficha do cliente dela.
   "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao",
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
@@ -4245,6 +4253,19 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
           ? { tipo: "ok", valor: undefined }
           : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+      porFotografia: async (tenant: string, _actor: unknown, sku: string) => {
+        tenantsDaFotografia.push(tenant);
+        return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
+          ? { tipo: "ok", valor: { posta: true } }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+    // KAM-614: a conferencia do AGR, que recebe so a loja e a imagem.
+    const fotografiaNova = {
+      guardar: async (tenant: string) => {
+        tenantsDaFotografia.push(tenant);
+        return { tipo: "guardada", fotoRef: `t/${tenant}/produto/2026/12/${ORDER_DE_A}` };
       },
     };
 
@@ -4714,6 +4735,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       stockPorPonto,
       ficha,
       fotografia,
+      fotografiaNova,
       variantes,
       devolucoes,
       preparacao,
@@ -5854,6 +5876,22 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       );
     }
 
+    // ---- KAM-614: por uma no artigo de B (404), e a loja que chega ao AGR e ao COM e a da sessao.
+    const daNova = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("/fotografia/nova"));
+    const envio = (headers: Record<string, string>, vez: number) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "image/jpeg", "idempotency-key": `00000000-0000-4000-8000-00000000000${vez}` },
+      body: "imagem",
+    });
+    const aSuaNova = await app.request("/painel/produtos/arroz-de-a/fotografia/nova", envio({ cookie: cookieDeA }, 9));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/fotografia/nova`, vez);
+      tenantsDaFotografia.length = 0;
+      await empurrar(ITENS_DO_PAINEL[daNova] as string, "POST", c, envio(headers, vez), () =>
+        `sonda=${aSuaNova.status === 200 ? "viva" : "morta"} ` +
+        `tenant=${tenantsDaFotografia.every((t) => t === TENANT_DE_A_NO_PAINEL) ? "sessao" : "alheio"}`);
+    }
+
     // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
     // duas rotas, e nada chega ao AGR). A sonda e o pagamento da encomenda de A, fora das entradas.
     const doDia = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/dia"));
@@ -6903,7 +6941,7 @@ async function grupoDaCopia(relatorio: Relatorio): Promise<void> {
 
 /** As classes de ficheiro que o produto escreve ou le. O caso confere-as com o codigo (`x08_armazenamento.py`). */
 const CLASSES_DE_FICHEIRO = [
-  "arte", "catalogo", "dsar", "foto", "kyc_documento", "media_audio", "media_documento", "media_imagem",
+  "arte", "catalogo", "dsar", "foto", "kyc_documento", "media_audio", "media_documento", "media_imagem", "produto",
 ] as const;
 
 /**

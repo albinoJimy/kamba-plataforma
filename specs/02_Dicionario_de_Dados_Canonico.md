@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.362 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.363 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7673,12 +7673,12 @@ por omissão: `KAMBA_FOTO_DO_PRODUTO=ligada` no AGR faz a cópia ao publicar e p
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | A fotografia que o cliente vê | `offer_terms.foto_ref` | — | *proposta*. A chave no STO, da classe `produto` e do tenant da linha, por `CHECK`. Nunca um URL, nem a foto que o dono enviou (`catalog_ingestions.media_ref`). Nula sem fotografia. Uma variante não herda a do produto |
-| A classe das cópias | `produto`, em `t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}` | — | *proposta*. Ao lado da `media_imagem` e da `arte`, que continuam. Um JPEG novo de 1 280 pontos no lado maior, sem metadados, com o ano, o mês e o identificador da foto do dono. O prazo é **3 650** dias, e os ficheiros saem com a loja |
+| A classe das cópias | `produto`, em `t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}` | — | *proposta*. Ao lado da `media_imagem` e da `arte`, que continuam. Um JPEG novo de 1 280 pontos no lado maior, sem metadados, com o ano, o mês e o identificador da foto do dono, ou do envio no painel (§3.230). O prazo é **3 650** dias, e os ficheiros saem com a loja |
 | A fotografia na oferta viva | `v_oferta_viva.media_ref` | `media://{asset_id}` | *proposta*. A última coluna, contrato **1.3.0**. É o nono campo do contrato de saída do `../docs/tecnica/05` §6.3 |
 | A fotografia ao publicar | `foto_ref` no corpo do `POST /internal/publish-product` | — | *proposta*. Opcional. Com ela o pedido **só grava a fotografia**, e num produto à venda: não volta a pôr à venda um que o dono parou (`NOT_FOUND`). Uma chave de outra classe ou de outra loja é `VALIDATION_ERROR` |
 | Se uma foto se pode mostrar | `foto_sem_preco`, `etiqueta_por_ler`, `foto_por_ler` no `preco_sugerido` da ingestão | — | *proposta*. Só `foto_sem_preco` dá a cópia. Com um preço escrito na foto, lido ou por ler, sem a foto se ter lido, ou numa ingestão anterior a esta emenda, não se faz. O dono sabe-o no resumo |
 | As fotografias que o cliente já viu | `state.fotos_vistas` = `{sku: em}` | — | *proposta*. Atravessa turnos, com o prazo do carrinho e **10** artigos no máximo. A fotografia de um artigo não se repete nesse prazo |
-| Interruptor | `KAMBA_FOTO_DO_PRODUTO` | — | *proposta*. Só `ligada` o liga, no AGR |
+| Interruptor | `KAMBA_FOTO_DO_PRODUTO` | — | *proposta*. Só `ligada` o liga, no AGR. No `onboarding-web`, o mesmo nome mostra o que o §3.230 acrescenta |
 | Quanto o dono espera pela cópia | `TECTO_DA_FOTO_S` = **3,0** | — | *proposta*. O produto já está à venda. Passado isso fica sem fotografia, e o mesmo botão repete a cópia. Faz-se uma de cada vez em cada processo, e um PNG com mais de **25 000 000** de pontos não se copia |
 | Quanto a resposta espera por ela | `ESPERA_PELA_FOTO_MS` = **3 000**, `ESPERA_PELO_CARREGAMENTO_MS` = **4 000** | — | *proposta*. A leitura no STO e o carregamento na Meta. Passado isso a resposta sai sem a fotografia |
 
@@ -7694,8 +7694,8 @@ fotografia pelo §3.221, desde a emenda 1.354.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| As fotografias que o dono tirou | `offer_terms.fotos_retiradas` | — | *proposta*. As chaves, da classe `produto` por `CHECK`. Nenhuma volta à `foto_ref`: o botão antigo do WhatsApp grava a mesma cópia na mesma chave, e não a mostra. Uma foto nova tem outra chave, e mostra-se |
-| Há um ficheiro por apagar | `offer_terms.foto_por_apagar_at` | — | *proposta*. Desde quando. Põe-na quem tira a fotografia, e também o botão antigo; tira-a o `onboarding-lote`, depois de apagar os ficheiros, e só se for a que leu |
+| As fotografias que o dono tirou ou trocou | `offer_terms.fotos_retiradas` | — | *proposta*. As chaves, da classe `produto` por `CHECK`. Nenhuma volta à `foto_ref`: o botão antigo do WhatsApp grava a mesma cópia na mesma chave, e não a mostra. Uma foto nova tem outra chave, e mostra-se |
+| Há um ficheiro por apagar | `offer_terms.foto_por_apagar_at` | — | *proposta*. Desde quando. Põe-na quem tira ou troca a fotografia, e também o botão antigo; tira-a o `onboarding-lote`, depois de apagar os ficheiros, e só se for a que leu |
 | Tirar a fotografia | `POST /internal/remove-product-photo` com `{sku}` | — | *proposta*. Só o actor `dono`. Repetir, ou pedir sem haver fotografia, é `ok`; sem produto é `NOT_FOUND`. Deixa uma linha `settings.update` na auditoria, só quando há o que tirar |
 | Se os clientes vêem uma | `comFotografia` na resposta do `POST /internal/get-offer` | — | *proposta*. Só quando há. Não vem na lista |
 | A rota do painel | `POST /painel/produtos/{sku}/fotografia`, rota `fotografia_tirar` | — | *proposta*. A página não mostra a imagem: o painel não chega ao STO |
@@ -7786,6 +7786,27 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 |---|---|---|---|
 | A ligação de um uso curto do `kamba_app` | `kamba-agr:curta` | — | *proposta*. O `application_name` das ligações que servem à vez a leitura, o llm, os eventos, as mensagens, as acções, a saída e o estado da venda. O das secções que deram um nome a cada uma deixa de se ver na base |
 | Quantas ficam guardadas | `CURTAS_GUARDADAS` | — | *proposta*, 3. Contam nas `LIGACOES_DO_PROCESSO`, que não mudam |
+
+### 3.230 O dono põe ou troca a fotografia de um produto (KAM-614)
+
+*Emenda 1.363, **proposta**.* Sem DDL: usa as colunas do §3.219 e do §3.221. Atrás da `KAMBA_FOTO_DO_PRODUTO`, no AGR e no `onboarding-web`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A rota do painel | `POST /painel/produtos/{sku}/fotografia/nova`, rota `fotografia_por` | — | *proposta*. Os octetos da imagem, JPEG ou PNG até 5 MB, e o `idempotency-key`, um UUID aleatório. Não se oferece num produto com variantes nem com composição, porque o cliente não a via |
+| Conferir a imagem e guardar a cópia | `POST /internal/painel/fotografia-do-produto` no AGR | — | *proposta*. Com a credencial `agr_painel_token`, o `x-kamba-tenant` e o `x-kamba-sku` em percentagem. Dá `guardada` com a `foto_ref`, `recusada` com o `motivo`, `por_conferir`, `ocupado` ou `painel_por_ligar`. A imagem do dono não se guarda |
+| Pô-la no produto | `POST /internal/set-product-photo` com `{sku, foto_ref}` | — | *proposta*. Só o actor `dono`. A anterior vai para as `fotos_retiradas` e o `onboarding-lote` apaga-a. `posta: false` se a chave já saiu; `NOT_FOUND` sem produto. Deixa uma linha `settings.update` na auditoria |
+| A chave de um envio | `t/{tenant_id}/produto/{aaaa}/{mm}/{idempotency-key}` | — | *proposta*. Não sai do conteúdo: a mesma imagem enviada outra vez tem outra chave, e o mesmo envio repetido tem a mesma |
+| Porque uma imagem não serve | `com_preco`, `categoria`, `formato`, `ilegivel`, `pequena`, `desfocada`, `sem_produto`, `so_sinteticas` | — | *proposta*. O que se confere é a cópia que o cliente vai ver. Uma `condicional` só passa se uma pessoa aprovou o nome actual do produto apesar da mesma regra (KAM-503); uma `bloqueada` nunca passa |
+| Quantos envios | `ENVIOS_POR_HORA` = **20** por loja, um de cada vez | — | *proposta*. Cada um paga uma leitura da visão. Conta-se em memória, em cada processo |
+| Quanto se espera | `TECTO_DA_VISAO_S` = **15**, `TECTO_DO_SCREENING_S` = **8**, `ESPERA_PELA_CONFERENCIA_MS` = **35 000** | — | *proposta*. Passado isso o produto fica como estava |
+| Os desenhos de ensaio | `DESENHOS_DE_ENSAIO` | — | *proposta*. O SHA-256 dos que entram fora de `prod` (KAM-049). Vêm do código, e nunca do pedido |
+
+Se alguma coisa falhar, fica a fotografia que lá estava. Desde então, o botão de publicar do WhatsApp só preenche uma `foto_ref` vazia:
+não toma o lugar da que o dono pôs no painel.
+
+**O que esta emenda não decide.** Os tectos não estão calibrados. Uma cópia que se guardou e não chegou ao produto fica no STO se o dono
+não repetir o envio; o registo diz `painel_fotografia_por_por`.
 
 ## 4. Itens que continuam por decidir
 
@@ -8169,3 +8190,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.360 | Dezembro 2026 | **Emenda (*proposta*), KAM-617: as ligações à base reaproveitam-se.** §3.229 nova: as ligações curtas do AGR partilham o `application_name` `kamba-agr:curta`, e guardam-se três entre usos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.361 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o grau do perigo e a dúvida.** §3.224: a `grau_de_perigo`, a `duvida_de_perigo` e a política de guarda 1.11.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.362 | Dezembro 2026 | **Emenda (*proposta*), KAM-445: os vinte estados da venda.** §3.113: a preparação (S16) e a expedição ou levantamento (S17) na leitura única, com a revisão `0217`, e o registo de onde estava quem volta a saudar. | Equipa KAMBÁ (redigido por agente) |
+| 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-614: o dono põe ou troca a fotografia de um produto.** §3.230 nova: a rota do painel, a do AGR que a confere, a `/internal/set-product-photo`, os tectos e os motivos. §3.219 e §3.221: a `KAMBA_FOTO_DO_PRODUTO` também no `onboarding-web`, a chave que acaba no identificador do envio, e as `fotos_retiradas` com as que se trocaram. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

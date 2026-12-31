@@ -487,6 +487,8 @@ FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 REV_FOTO_DO_PRODUTO = _revisao_por_glob("*_foto_do_produto.py")
 REV_TIRAR_A_FOTO = _revisao_por_glob("*_tirar_a_fotografia.py")
 TIRAR_A_FOTO = "services/com/src/produtos/foto.ts"
+FOTOGRAFIA_NOVA = "libs/py-core/src/kamba_core/catalogo/fotografia.py"
+FOTOGRAFIA_NO_PAINEL = "services/agr/src/kamba_agr/tls/fotografia_no_painel.py"
 FOTOGRAFIAS_DO_LOTE = "services/onboarding-web/src/lote/fotografias.ts"
 FOTO_NO_VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/foto.py"
 CATALOGO_PIPELINE_DO_DONO = "libs/py-core/src/kamba_core/catalogo/pipeline.py"
@@ -12719,12 +12721,16 @@ MUTACOES = [
     # `test_foto_do_produto_schema`, `test_tirar_a_fotografia` e `test_fotografias_tiradas`.
     ("tirar a fotografia: a foto do dono entra nas que se apagam", REV_TIRAR_A_FOTO, "{_UUID}/produto/", "{_UUID}/[a-z]+/", "tests"),
     ("tirar a fotografia: o botao antigo poe-a de volta", "services/com/src/produtos/consultas.ts",
-     "SET foto_ref = CASE WHEN chave = ANY (fotos_retiradas) THEN foto_ref ELSE chave END,", "SET foto_ref = chave,", "tests_entrada"),
+     "SET foto_ref = CASE WHEN foto_ref IS NULL AND chave <> ALL (fotos_retiradas) THEN", "SET foto_ref = CASE WHEN foto_ref IS NULL THEN",
+     "tests_entrada"),
     ("tirar a fotografia: a copia que o botao antigo regravou fica guardada", "services/com/src/produtos/consultas.ts",
-     "THEN clock_timestamp() ELSE foto_por_apagar_at END", "THEN foto_por_apagar_at ELSE foto_por_apagar_at END", "tests_entrada"),
+     "WHEN foto_ref <> chave OR chave = ANY (fotos_retiradas) THEN clock_timestamp()", "WHEN foto_ref <> chave THEN clock_timestamp()",
+     "tests_entrada"),
     ("tirar a fotografia: qualquer um a tira", TIRAR_A_FOTO,
      '      if (actor.kind !== "dono") return erro("VALIDATION_ERROR");\n', "", "tests_entrada"),
-    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO, "        await cliente.query(SQL_AUDITAR, [", "        void ([", "tests_entrada"),
+    ("tirar a fotografia: nao fica na auditoria", TIRAR_A_FOTO,
+     'ENTIDADE_AUDITADA, sku, null,\n          `fotografia retirada', 'ENTIDADE_AUDITADA, "outro", null,\n          `fotografia retirada',
+     "tests_entrada"),
     ("tirar a fotografia: repetir audita outra vez", TIRAR_A_FOTO, " AND foto_ref IS NOT NULL\n", "\n", "tests_entrada"),
     ("tirar a fotografia: a que falha da-se por apagada", FOTOGRAFIAS_DO_LOTE,
      "await sto.delete({ tenantId }, { key } as never);", "await sto.delete({ tenantId }, { key } as never).catch(() => {});", "tests_lote"),
@@ -12732,6 +12738,30 @@ MUTACOES = [
      "($1::boolean AND cardinality(fotos_retiradas) > 0)", "($1::boolean AND false)", "tests_lote"),
     ("tirar a fotografia: a regravada a meio da-se por apagada", FOTOGRAFIAS_DO_LOTE,
      " AND foto_por_apagar_at = $3::timestamptz\n", " AND $3::timestamptz IS NOT NULL\n", "tests_lote"),
+    # ------------------------------ KAM-614 (o dono poe ou troca a fotografia)
+    #
+    # `test_tirar_a_fotografia` e, na libs, `test_fotografia_do_produto`.
+    ("trocar a fotografia: a do dia da publicacao toma o lugar da que o dono pos", "services/com/src/produtos/consultas.ts",
+     "WHEN foto_ref IS NULL AND chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END",
+     "WHEN chave <> ALL (fotos_retiradas) THEN chave ELSE foto_ref END", "tests_entrada"),
+    ("trocar a fotografia: a anterior fica guardada", TIRAR_A_FOTO,
+     "CASE WHEN foto_ref IS NULL THEN fotos_retiradas ELSE fotos_retiradas || foto_ref END", "fotos_retiradas", "tests_entrada"),
+    ("trocar a fotografia: o mesmo envio ao mesmo tempo da por retirada a que esta a vista", TIRAR_A_FOTO, "\n     FOR UPDATE\n", "\n", "tests_entrada"),
+    ("trocar a fotografia: qualquer um a poe", TIRAR_A_FOTO, 'if (actor.kind !== "dono" || FORMA_DA_CHAVE', "if (FORMA_DA_CHAVE", "tests_entrada"),
+    ("trocar a fotografia: uma que ja saiu volta", TIRAR_A_FOTO, 'linha["apagado"] === true || jaSaiu', 'linha["apagado"] === true', "tests_entrada"),
+    ("trocar a fotografia: a copia de um produto apagado fica guardada", TIRAR_A_FOTO,
+     "          await cliente.query(SQL_LARGAR_FOTO, [tenantId, sku, fotoRef]);\n", "", "tests_entrada"),
+    ("trocar a fotografia: uma com preco chega ao cliente", FOTOGRAFIA_NOVA,
+     "            raise FotoRecusada(MOTIVO_COM_PRECO)\n", "            pass\n", PYCORE_UNIT),
+    ("trocar a fotografia: o que se ve nela nao se confere", FOTOGRAFIA_NOVA, "        if not textos:\n", "        if textos:\n", PYCORE_UNIT),
+    ("trocar a fotografia: fora de prod sai uma verdadeira", CATALOGO_PIPELINE_DO_DONO,
+     "    if ambiente != AMBIENTE_PROD and not sintetica:\n        return MOTIVO_SO_SINTETICAS\n", "", PYCORE_UNIT),
+    ("trocar a fotografia: ao alto sai deitada", FOTOGRAFIA_NOVA, "self.copia_da_foto, corpo)", "self.copia_da_foto, limpo)", PYCORE_UNIT),
+    ("trocar a fotografia: a aprovacao de uma pessoa abre qualquer duvida", FOTOGRAFIA_NO_PAINEL,
+     "AND %s = ANY(d.regras) ", "AND (true OR %s = ANY(d.regras)) ", "tests_entrada"),
+    ("trocar a fotografia: basta o motor ter visto o nome", FOTOGRAFIA_NO_PAINEL,
+     "AND h.origem = 'humano' AND h.decisao = 'permitida'", "", "tests_entrada"),
+    ("trocar a fotografia: sem tecto por loja", FOTOGRAFIA_NO_PAINEL, " or len(envios) >= ENVIOS_POR_HORA", "", AGR_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -16702,6 +16732,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_preparacao_da_encomenda",
     # KAM-410: idem, para as mutacoes `pagamento no painel:` do AGR.
     "test_pagamento_no_painel",
+    "test_fotografia_no_painel",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
@@ -16868,6 +16899,8 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_usos",
     # KAM-362: a fotografia do produto, ao publicar.
     "test_catalogo",
+    # KAM-614: a que o dono poe no painel.
+    "test_fotografia_do_produto",
 )
 
 
@@ -16905,6 +16938,8 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
 #: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
 #: (execucao 52491078366).
 MODULO_A_FRENTE = {
+    "tirar a fotografia": "test_tirar_a_fotografia",
+    "trocar a fotografia": "test_tirar_a_fotografia",
     "aprovacao": "test_aprovacao",
     "cancelar a encomenda": "test_cancelamento",
     "avisos guardados": "test_cancelamento",

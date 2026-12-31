@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.362"
+versao_dicionario: "1.363"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -39772,6 +39772,8 @@ entradas:
       - "KAMBA_FOTO_DO_PRODUTO"
     nomes_nota:
       - "ligada"
+      - "onboarding"
+      - "web"
     variantes_literais: []
   - seccao: "3.219"
     conceito: "Quanto o dono espera pela cópia"
@@ -39794,7 +39796,7 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.221"
-    conceito: "As fotografias que o dono tirou"
+    conceito: "As fotografias que o dono tirou ou trocou"
     canonico: "offer_terms.fotos_retiradas"
     literais:
       - "offer_terms.fotos_retiradas"
@@ -40288,6 +40290,118 @@ entradas:
       - "CURTAS_GUARDADAS"
     nomes_nota:
       - "LIGACOES_DO_PROCESSO"
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "A rota do painel"
+    canonico: "POST /painel/produtos/{sku}/fotografia/nova, rota fotografia_por"
+    literais:
+      - "fotografia_por"
+    nomes:
+      - "fotografia_por"
+    nomes_nota:
+      - "idempotency"
+      - "key"
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Conferir a imagem e guardar a cópia"
+    canonico: "POST /internal/painel/fotografia-do-produto no AGR"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "agr_painel_token"
+      - "x"
+      - "kamba"
+      - "tenant"
+      - "sku"
+      - "guardada"
+      - "foto_ref"
+      - "recusada"
+      - "motivo"
+      - "por_conferir"
+      - "ocupado"
+      - "painel_por_ligar"
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Pô-la no produto"
+    canonico: "POST /internal/set-product-photo com {sku, foto_ref}"
+    literais:
+      - "{sku, foto_ref}"
+    nomes:
+      - "sku"
+      - "foto_ref"
+    nomes_nota:
+      - "dono"
+      - "fotos_retiradas"
+      - "onboarding"
+      - "lote"
+      - "posta"
+      - "false"
+      - "NOT_FOUND"
+      - "settings.update"
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "A chave de um envio"
+    canonico: "t/{tenant_id}/produto/{aaaa}/{mm}/{idempotency-key}"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Porque uma imagem não serve"
+    canonico: "com_preco, categoria, formato, ilegivel, pequena, desfocada, sem_produto, so_sinteticas"
+    literais:
+      - "com_preco"
+      - "categoria"
+      - "formato"
+      - "ilegivel"
+      - "pequena"
+      - "desfocada"
+      - "sem_produto"
+      - "so_sinteticas"
+    nomes:
+      - "com_preco"
+      - "categoria"
+      - "formato"
+      - "ilegivel"
+      - "pequena"
+      - "desfocada"
+      - "sem_produto"
+      - "so_sinteticas"
+    nomes_nota:
+      - "condicional"
+      - "bloqueada"
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Quantos envios"
+    canonico: "ENVIOS_POR_HORA = 20 por loja, um de cada vez"
+    literais:
+      - "ENVIOS_POR_HORA"
+    nomes:
+      - "ENVIOS_POR_HORA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Quanto se espera"
+    canonico: "TECTO_DA_VISAO_S = 15, TECTO_DO_SCREENING_S = 8, ESPERA_PELA_CONFERENCIA_MS = 35 000"
+    literais:
+      - "TECTO_DA_VISAO_S"
+      - "TECTO_DO_SCREENING_S"
+      - "ESPERA_PELA_CONFERENCIA_MS"
+    nomes:
+      - "TECTO_DA_VISAO_S"
+      - "TECTO_DO_SCREENING_S"
+      - "ESPERA_PELA_CONFERENCIA_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.230"
+    conceito: "Os desenhos de ensaio"
+    canonico: "DESENHOS_DE_ENSAIO"
+    literais:
+      - "DESENHOS_DE_ENSAIO"
+    nomes:
+      - "DESENHOS_DE_ENSAIO"
+    nomes_nota:
+      - "prod"
     variantes_literais: []
 
 tabelas:

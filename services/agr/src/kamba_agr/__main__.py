@@ -160,7 +160,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
-from .tls import pagamento_no_painel
+from .tls import fotografia_no_painel, pagamento_no_painel
 from .verticais.vendedor.comprovativo_do_cliente import PortaDoComprovativo
 from .tls.dados_bancarios import PortaDosDadosBancarios
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
@@ -302,14 +302,14 @@ def _portas_da_foto(entrada: Any, ambiente: str, desligados: frozenset[str]) -> 
     }
 
 
-def _executores_do_catalogo(
+def _portas_do_catalogo(
     credencial: CredencialDoCom,
     entrada: Any,
     ambiente: str,
     desligados: frozenset[str] = frozenset(),
     foto_falhou: Callable[[str, str], None] = lambda _tenant, _erro: None,
-) -> dict[str, Any]:
-    """As quatro tools do catalogo do dono (KAM-119). **Ligam-se sempre.**
+) -> Any:
+    """As portas das quatro tools do catalogo do dono (KAM-119), que se ligam sempre, e da fotografia nova (KAM-614).
 
     Escrevem na nossa base (`catalog_ingestions`), como as do orcamento. O
     screening do KAM-088 e o Registo sao do COM: com `KAMBA_COM_URL`, pela
@@ -346,7 +346,28 @@ def _executores_do_catalogo(
             foto_falhou=foto_falhou,
             **_portas_da_foto(entrada, ambiente, desligados),
         )
-    return catalogo_tools.executores(portas)
+    return portas
+
+
+def _fotografia_no_painel(portas: Any) -> Any:
+    """O servico da `tls/fotografia_no_painel`, ou `None` com a fotografia do produto desligada (KAM-614)."""
+    if portas.copia_da_foto is None:
+        return None
+    from kamba_core.catalogo.fotografia import FotografiaDoProduto
+
+    return fotografia_no_painel.FotografiaNoPainel(
+        FotografiaDoProduto(
+            storage=portas.storage,
+            descodificador=portas.descodificador,
+            destinos=portas.destinos,
+            visao=portas.visao,
+            lexico=portas.lexico,
+            screening=portas.screening,
+            ambiente=portas.ambiente,
+            copia_da_foto=portas.copia_da_foto,
+            aprovada=fotografia_no_painel.aprovada_por_uma_pessoa(ligar_para_accoes),
+        )
+    )
 
 
 def _executores_do_social(credencial: CredencialDoCom) -> dict[str, Any]:
@@ -934,6 +955,13 @@ def main() -> int:
     def aviso_ao_dono(motivo: str) -> None:
         # KAM-368, criterio 1: so o motivo, sem telefone nem texto.
         log.warn(outcome="aviso_ao_dono", error_code=motivo)
+    portas_do_catalogo = _portas_do_catalogo(
+        credencial_do_com,
+        entrada_da_foto,
+        ambiente,
+        desligados,
+        lambda tenant_id, erro: log.warn(tenant_id=tenant_id, outcome="foto_do_produto_falhou", error_code=erro),
+    )
     catalogo = catalogo_do_piloto(
         {
             **_executores_do_comercio(cliente_do_com),
@@ -968,16 +996,8 @@ def main() -> int:
                 comprovativo=de_transferencia,
                 aviso=aviso_ao_dono,
             ),
-            # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
-            **_executores_do_catalogo(
-                credencial_do_com,
-                entrada_da_foto,
-                ambiente,
-                desligados,
-                lambda tenant_id, erro: log.warn(
-                    tenant_id=tenant_id, outcome="foto_do_produto_falhou", error_code=erro
-                ),
-            ),
+            # KAM-119. As quatro do catalogo do dono: ver o `_portas_do_catalogo`.
+            **catalogo_tools.executores(portas_do_catalogo),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
             **_executores_do_social(credencial_do_com),
         }
@@ -1799,6 +1819,12 @@ def main() -> int:
             *painel_social.rotas(
                 credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
                 painel=painel_do_social,
+            ),
+            # A fotografia nova de um produto (KAM-614): a imagem confere-se aqui, e quem a poe no produto e o painel.
+            *fotografia_no_painel.rotas(
+                credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
+                painel=_fotografia_no_painel(portas_do_catalogo),
+                aviso=lambda motivo: log.warn(outcome="fotografia_no_painel", error_code=motivo),
             ),
             # A confirmacao de um pagamento no painel do dono (KAM-410), pela porta do turno dele.
             *pagamento_no_painel.rotas(

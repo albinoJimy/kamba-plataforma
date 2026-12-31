@@ -176,6 +176,7 @@ import type { OpcoesDoEmailDeEntrada } from "./painel/email_de_entrada.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { indicadoresLigados } from "./painel/indicadores.ts";
+import { fotografiaPeloAgr } from "./painel/fotografia.ts";
 import { pagamentoPeloAgr } from "./painel/pagamento.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { ComprovativosNaBase } from "./painel/comprovativos.ts";
@@ -960,6 +961,11 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
     fotografia: comercio,
+    // KAM-614: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página do pagamento.
+    fotografiaNova:
+      process.env["KAMBA_FOTO_DO_PRODUTO"]?.trim() === "ligada" && CONVERSA_MONTA
+        ? fotografiaPeloAgr({ agr: URL_DO_AGR, credencial: () => secrets.get("agr_painel_token") })
+        : undefined,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.
     avisosAoDono:
       process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null

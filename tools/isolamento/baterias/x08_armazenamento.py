@@ -23,6 +23,7 @@ from ..texto import sem_comentarios_ts
 #: As classes de ficheiro do produto. As mesmas do `CLASSES_DE_FICHEIRO` do condutor.
 CLASSES = (
     "arte", "catalogo", "dsar", "foto", "kyc_documento", "media_audio", "media_documento", "media_imagem",
+    "produto",
 )
 
 _TS, _PY = "packages/core-ts/src", "libs/py-core/src/kamba_core"
@@ -36,6 +37,7 @@ ESCRITORES: dict[tuple[str, str], tuple[str, ...]] = {
     (f"{_TS}/med/pipeline.ts", "classe"): ("media_audio", "media_documento", "media_imagem"),
     (f"{_TS}/offboarding/telefones.ts", "CLASSE_DOS_TELEFONES"): ("dsar",),
     (f"{_PY}/catalogo/pipeline.py", "CLASSE_STO"): ("catalogo",),
+    (f"{_PY}/catalogo/fotografia.py", "CLASSE_DA_FOTO_DO_PRODUTO"): ("produto",),
     (f"{_PY}/foto/servico.py", "CLASSE_STO"): ("foto",),
     (f"{_PY}/offboarding/exportacao.py", "CLASSE_DA_EXPORTACAO"): ("dsar",),
     ("services/agr/src/kamba_agr/tls/social_tools.py", "CLASSE_DA_ARTE"): ("arte",),

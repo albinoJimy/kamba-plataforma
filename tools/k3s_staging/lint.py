@@ -513,6 +513,15 @@ PEDE: dict[str, dict] = {
         ),
         "flags": (("agr", "KAMBA_CONFIRMAR_NO_PAINEL"), ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL")),
     },
+    # KAM-614: a pagina so pede uma imagem com o AGR montado, e e o AGR que a confere.
+    "KAMBA_FOTO_DO_PRODUTO": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_COM_INTERNO_URL"), ("onboarding-web", "ONBOARDING_APP_DB_URL"),
+            ("onboarding-web", "KAMBA_AGR_URL"), ("onboarding-web", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+            ("agr", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+        ),
+        "flags": (("agr", "KAMBA_FOTO_DO_PRODUTO"), ("onboarding-web", "KAMBA_FOTO_DO_PRODUTO")),
+    },
     # KAM-580: sem a saida, o codigo por email falhava sempre, e so se via no registo.
     "KAMBA_CODIGO_POR_EMAIL": {"saidas": ("smtp.gmail.com",)},
     # KAM-098: a pagina de encerrar a loja. A ligacao e o certificado vao por email, e o certificado pede-o o lote.

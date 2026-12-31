@@ -63,7 +63,7 @@ export const CORPO_MAXIMO_DA_FOTO = BYTES_MAXIMOS_DA_FOTO;
  * `Content-Length` recusa cedo; sem ele (ou a mentir), a leitura aos pedaços
  * pára no tecto.
  */
-async function corpoDaFoto(
+export async function corpoDaFoto(
   c: { req: { header(n: string): string | undefined; raw: Request } },
   maximo: number = CORPO_MAXIMO_DA_FOTO,
 ): Promise<Uint8Array | "tipo" | "tamanho"> {

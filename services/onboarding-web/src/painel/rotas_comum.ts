@@ -29,7 +29,7 @@ import type { DevolucoesDoPainel } from "./devolucoes.ts";
 import type { LeitorDoDia } from "./dia.ts";
 import type { LeitorDosIndicadores } from "./indicadores.ts";
 import type { FichaDoPainel } from "./ficha.ts";
-import type { FotografiaDoPainel } from "./fotografia.ts";
+import type { ConferenciaDaFotografia, FotografiaDoPainel } from "./fotografia.ts";
 import type { GestaoDoPainel } from "./gestao.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
@@ -123,6 +123,8 @@ export interface OpcoesDoPainel {
   readonly ficha?: FichaDoPainel | undefined;
   /** KAM-606: tirar a fotografia de um produto. Ausente, não há secção e a rota dá 404. */
   readonly fotografia?: FotografiaDoPainel | undefined;
+  /** KAM-614: conferir uma fotografia nova. Ausente com a flag desligada: a rota dá 404 e a página não a pede. */
+  readonly fotografiaNova?: ConferenciaDaFotografia | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */

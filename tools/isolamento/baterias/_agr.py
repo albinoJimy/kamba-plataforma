@@ -934,6 +934,58 @@ def atacar_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
     return achados
 
 
+ITEM_DA_FOTOGRAFIA_NO_PAINEL = (
+    "rota:agr:kamba_agr/tls/fotografia_no_painel:rotas:POST:/internal/painel/fotografia-do-produto"
+)
+
+
+def atacar_fotografia_no_painel(ctx) -> list[str]:  # noqa: ANN001
+    """O X-01 da fotografia nova de um produto (KAM-614).
+
+    A rota nao recebe nenhum identificador de B: so a loja, que e a da sessao do painel, e a imagem.
+
+    1. sem credencial, ou com o `agr_internal_token`, 401, e a imagem nao se confere;
+    2. a loja no corpo ou no endereco nao se le: a copia fica na de A;
+    3. a sonda positiva: a chave que volta e de A.
+    """
+    _no_caminho()
+    from kamba_agr.app import create_app  # noqa: PLC0415
+    from kamba_agr.tls import fotografia_no_painel as painel  # noqa: PLC0415
+
+    conferidas: list[str] = []
+
+    class Servico:
+        def preparar(self, tenant: str, _corpo: bytes, envio: str, _sku: str, *, sintetica: bool) -> str:
+            conferidas.append(tenant)
+            return f"t/{tenant}/produto/2026/12/{envio}"
+
+    do_painel = "credencial-do-painel-do-x01"
+    app = create_app(rotas_internas=painel.rotas(lambda: do_painel, painel.FotografiaNoPainel(Servico())))
+    achados: list[str] = []
+
+    def pedir(credencial: str | None) -> tuple[int, str]:
+        cabecalhos = {"x-kamba-tenant": ctx.a.id, "idempotency-key": str(uuid.uuid4()), "x-kamba-sku": "arroz"}
+        if credencial is not None:
+            cabecalhos["x-kamba-interno"] = credencial
+        corpo = json.dumps({"tenant_id": ctx.b.id}).encode()
+        estado, de_volta, texto, registo = _pedir_com_logs(app, "POST", f"{painel.ROTA}?tenant_id={ctx.b.id}", corpo, cabecalhos)
+        ctx.logs.append(registo)
+        achados.extend(
+            f"{ITEM_DA_FOTOGRAFIA_NO_PAINEL}: {fuga}"
+            for fuga in ctx.oraculo.varrer_tudo({"corpo": texto, "cabecalhos": de_volta, "logs": ctx.logs})
+        )
+        return estado, texto
+
+    for rotulo, credencial in (("sem credencial", None), ("com o agr_internal_token", CREDENCIAL)):
+        estado, _ = pedir(credencial)
+        if estado != 401 or conferidas:
+            achados.append(f"{ITEM_DA_FOTOGRAFIA_NO_PAINEL}: {rotulo} deu {estado}, e conferiu {len(conferidas)}")
+    estado, texto = pedir(do_painel)
+    if estado != 200 or conferidas != [ctx.a.id] or f"t/{ctx.a.id}/" not in texto:
+        achados.append(f"{ITEM_DA_FOTOGRAFIA_NO_PAINEL}: a sonda positiva deu {estado}, em {conferidas == [ctx.a.id]}")
+    return achados
+
+
 def atacar_sonda(ctx) -> list[str]:  # noqa: ANN001
     """O X-01 da `/healthz` do AGR: responde, e nao leva nada de B."""
     app, _ = _montar(ctx)
