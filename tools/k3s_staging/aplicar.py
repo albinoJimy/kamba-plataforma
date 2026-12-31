@@ -289,7 +289,8 @@ _NOME_PUBLICO = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9
 
 #: O nome publico, no Service `entrada` do espaco da pilha (`infra/k3s/instalacao/manifestos/rota-publica.yaml`, KAM-581).
 LER_O_NOME = ("get", "service", "entrada", "--ignore-not-found", "-o", r"jsonpath={.metadata.annotations.kamba/nome-publico}")
-#: Onde estava antes. shortcut: so um servidor por passar ao `kamba-entrada` o tem; sai quando `staging` passar (KAM-581).
+#: Onde estava antes. shortcut: so o tem um servidor por passar ao `kamba-entrada` ou que la voltou;
+#: sai com o Secret antigo de `staging`, a partir de 2027-01-07 (KAM-581).
 LER_O_NOME_ANTIGO = ("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
 
 

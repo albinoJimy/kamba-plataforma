@@ -451,12 +451,10 @@ antes_de_abrir:
   - KAM-574
   - KAM-575
   - KAM-577
-  - KAM-581
   - KAM-593
   - KAM-596
   - KAM-607
   - KAM-613
-  - KAM-615
   - KAM-616
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:

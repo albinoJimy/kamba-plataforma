@@ -488,7 +488,7 @@ no separador *Actions*.
 As permissões são só `Role`. Em `kamba-staging`, as do `aplicar`, sem `secrets`.
 Desde o KAM-522 levam também `get` do `Ingress` `entrada`, para a sonda saber o nome público: quem tinha o
 `puxar.yaml` aplicado aplica-o outra vez, uma só vez. Sem isso a instalação corre e a entrada fica sem sonda.
-Desde o KAM-581 o nome lê-se do Service `entrada`, que as permissões de sempre já deixam ler; o do `Ingress` fica até `staging` passar.
+Desde o KAM-581 o nome lê-se do Service `entrada`, que as permissões de sempre já deixam ler; o do `Ingress` fica enquanto se puder voltar atrás em `staging`, até 2027-01-07 (*proposta*).
 Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 `kube-system/kamba-ambiente` e a `EndpointSlice` `default/kubernetes`. Na prática,
 `pods/exec` mais criar Pods equivale a ler os Secrets do espaço (INDÍCIO).

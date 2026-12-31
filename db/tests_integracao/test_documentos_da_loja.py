@@ -71,7 +71,7 @@ class TestDocumentosDaLoja(ComServico):
         do_com = {
             "KAMBA_ENV": "dev", "KAMBA_COM_DB_URL": url_da_base("app"), "KAMBA_SECRET_SEGREDO_INTENTS": f"v1:{chave_de_32()}",
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), "KAMBA_DEFINICOES_DA_LOJA": "ligada",
-            "COM_MEIOS_DE_PAGAMENTO": "transferencia,numerario_loja", "PORT": str(p_com), "HOST": "127.0.0.1",
+            "COM_MEIOS_DE_PAGAMENTO": "transferencia,numerario_loja", "COM_PONTOS_DE_LEVANTAMENTO": "1", "PORT": str(p_com), "HOST": "127.0.0.1",
         }
         cls.com = node.lancar("services/com", "src/server.ts", do_com, "documentos-com", porta=p_com)
         cls.processos.append(cls.com)
@@ -86,6 +86,7 @@ class TestDocumentosDaLoja(ComServico):
             "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{p_com}",
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": do_com["KAMBA_SECRET_COM_INTERNAL_TOKEN"], **node.chaves_de_identidade(),
             "KAMBA_DEFINICOES_DA_LOJA": "ligada", "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA": "ligada",
+            "COM_PONTOS_DE_LEVANTAMENTO": "1",
             # O numero dos SMS da loja, que a troca leva consigo (KAM-552).
             "KAMBA_AVISOS_POR_SMS": "ligada", "KAMBA_SECRET_KEK_CONTACTO_DONO": _kek("doc-sms"),
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
@@ -725,7 +726,7 @@ class TestDocumentosDaLoja(ComServico):
         self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
 
     def nascer(self, cursor) -> None:
-        """O que a saga faz em `staging` com o cofre das lojas configurado: a loja, o passo dela e a fase. A conta da-a o lote."""
+        """O que a saga faz em `staging` com o cofre das lojas configurado: a loja, o passo dela e a fase, ainda sem o contacto do dono. A conta da-a o lote."""
         cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja da medicao', 'onboarding' "
                        "FROM platform.onboarding_case WHERE nome_negocio LIKE 'Medicao KAM-531 certo %%'")
         cursor.execute("INSERT INTO platform.provisioning_step (onboarding_id, tenant_id, step, status, attempt) SELECT id, tenant_id, "
@@ -744,6 +745,7 @@ class TestDocumentosDaLoja(ComServico):
         A saga nao corre aqui: a loja nasce e desfaz-se pelas maos do ensaio, e a conta para receber da-a o lote (KAM-595)."""
         cursor = self.cursor()
         factories.publicar_versoes_de_ensaio(cursor)
+        self.com_a_chave_dos_contactos()
         loja = factories.tenant(cursor)
         factories.canal(cursor, loja)
         with mock.patch.object(jornada, "TENANT", loja):
@@ -752,7 +754,7 @@ class TestDocumentosDaLoja(ComServico):
         for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 20)):
             texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
             self.assertEqual(trocas, 1, constante)
-        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {},
+        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {"onboarding-web": str(self.web.registo)},
                   "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": {"KAMBA_DOCUMENTOS_DA_LOJA": "ligada"}}}
         ordens = {"pedir-documento": ("ana",), "aprovar-caso": ("ana", "rui")}
         saida, recusas = [], iter(("ana", "rui"))
@@ -785,10 +787,11 @@ class TestDocumentosDaLoja(ComServico):
         for passo in ("o antivirus recusa o EICAR", "aprovou-se sozinho, uma vez", "duvidoso: aviso pedir_info, pelo fornecedor falso",
                       "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso",
                       "a loja nasceu com a conta para receber, vazia", "a faixa em /painel/canal", "o dono liga o dinheiro na loja",
-                      "com o dinheiro ligado, sem faixa em /painel/encomendas", "a limpeza", "a conta da loja desfeita revogou-se"):
+                      "com o dinheiro ligado, sem faixa em /painel/encomendas", "falta o ponto de levantamento, em /painel/canal",
+                      "um codigo errado nao muda a conta", "o codigo certo muda a conta", "a limpeza", "a conta da loja desfeita revogou-se"):
             self.assertTrue(passos[passo]["ok"], passo)
         self.assertEqual({p for p in passos if passos[p].get("fase_escrita_a_mao")},
-                         {"certo: fase cancelado", "ilegivel: fase abandonado"})
+                         {"certo: fase activo", "certo: fase aguarda_es", "certo: fase cancelado", "ilegivel: fase abandonado"})
         # Nada fica vivo, nem a espera de ninguem.
         self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case c WHERE c.nome_negocio LIKE 'Medicao KAM-531 %%' AND ("
                                   "c.fase NOT IN ('cancelado', 'abandonado', 'rejeitado') OR EXISTS (SELECT 1 FROM platform.review_case r "
