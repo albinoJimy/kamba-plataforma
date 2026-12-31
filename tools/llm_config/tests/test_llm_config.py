@@ -509,7 +509,7 @@ class TestOConjuntoDeStaging(_ComCopia):
 
     def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
         self._com_regiao("us")
-        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.3.0"', 'versao: "1.4.0"')
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.4.0"', 'versao: "1.5.0"')
         self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
 
     def test_um_modelo_sem_tarifa_e_recusado(self) -> None:

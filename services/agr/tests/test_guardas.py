@@ -1030,6 +1030,60 @@ class TestGuardInNoGrafo(unittest.TestCase):
             with self.subTest(dito=dito):
                 self.assertEqual(ClassificadorDeGuarda(Cliente(dito)).grau_de_perigo("ola", estado_de("ola")), lido)
 
+    def test_o_grau_do_mais_forte_decide_sozinho(self) -> None:
+        sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
+        por_decidir = "zzkaluanda para a festa amanha de manha"
+        em_baixo = FornecedorFalhou("em baixo", "chat")
+        for texto, sim_ou_nao, grau, passa in (
+            (sem_suspeita, "ok", "danger", True),
+            (sem_suspeita, "danger", "ok", False),
+            (por_decidir, "danger", "ok", False),
+            (por_decidir, "ok", "danger", True),
+            # Sem resposta dele, vale a do outro.
+            (sem_suspeita, "danger", None, True),
+            (sem_suspeita, "danger", em_baixo, True),
+        ):
+            with self.subTest(texto=texto, sim_ou_nao=sim_ou_nao, grau=grau):
+
+                class Porta:
+                    grau_forte = True
+                    __call__ = lambda *_: "ok"
+                    ha_perigo = lambda *_: sim_ou_nao
+
+                    def grau_de_perigo(self, _t: str, _e: Any) -> str | None:
+                        if isinstance(grau, Exception):
+                            raise grau
+                        return grau
+
+                hnd = Handoff()
+                grafo, *_ = montar(classificador_de_guarda=Porta(), hnd=hnd)
+                correr(grafo, estado_de(texto))
+                self.assertEqual([x["motivo"] for x in hnd.recebido], [nos_mod.MOTIVO_PERIGO] if passa else [])
+
+    def test_quem_le_o_grau(self) -> None:
+        """So onde o ambiente deu modelo ao alias, e so o grau: as outras perguntas ficam como estavam."""
+        from kamba_agr.guardas.classificador import ClassificadorDeGuarda
+
+        for modelo, papel in (("claude-sonnet-5-5", "chat"), ("por_decidir", "router"), (None, "router")):
+            with self.subTest(modelo=modelo):
+                pedidos: list[str] = []
+
+                class Cliente:
+                    texto = "0"
+
+                    def modelo_de(self, _papel: str) -> str | None:
+                        return modelo
+
+                    def chamar(self, papel: str, *_: Any) -> Any:
+                        pedidos.append(papel)
+                        return self
+
+                guarda = ClassificadorDeGuarda(Cliente())
+                guarda.grau_de_perigo("ola", estado_de("ola"))
+                guarda.ha_perigo("ola", estado_de("ola"))
+                guarda("ola", estado_de("ola"))
+                self.assertEqual(pedidos, [papel, "router", "router"])
+
     def test_com_o_modelo_em_baixo_um_turno_e_uma_falha(self) -> None:
         """As perguntas saem ao mesmo tempo, e o disjuntor nao pode abrir com metade dos turnos."""
 

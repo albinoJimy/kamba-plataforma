@@ -171,6 +171,8 @@ PAPEIS_COM_TECTO: Final = ("router", "chat", "vision", "screening")
 OPCOES_DO_MODELO: Final = {
     "sem_temperatura": '      additional_drop_params: ["temperature"]',
     "sem_raciocinio": '      thinking: {"type": "disabled"}',
+    # O Sonnet 5.5 recusa o `disabled`, e e assim que responde sem pensar antes (documentacao da Anthropic, 2026-12-31).
+    "raciocinio_so_entre_ferramentas": '      thinking: {"type": "between_tools"}',
 }
 
 #: A regiao onde o fornecedor corre o modelo, por linha (KAM-565). So a

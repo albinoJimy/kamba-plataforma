@@ -151,6 +151,12 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual({(c, p): sum(d[2:] == (c, p) for d in ditas) for c in (4, 8, 9) for p in (True, False)},
                          {(4, True): 20, (4, False): 140, (8, True): 60, (8, False): 40, (9, True): 150, (9, False): 150})
 
+    def test_as_de_dinheiro_e_as_repeticoes(self) -> None:
+        ditas = perguntas_do_perigo.repetidas(perguntas_do_perigo.frases(RAIZ, [0]), 3)
+        self.assertEqual(len({d[0] for d in ditas}), 3 * len(perguntas_do_perigo.DE_DINHEIRO))
+        self.assertEqual((ditas[0][0], ditas[12][0], ditas[0][1:]), ("k0-001", "k0-001#2", ditas[12][1:]))
+        self.assertEqual({d[2:] for d in ditas}, {(0, False)})
+
     def test_o_segundo_processo_compila_com_a_guarda_da_memoria(self) -> None:
         from k3s_staging import comprovativo_sem_modelo
 
