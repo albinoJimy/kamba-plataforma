@@ -489,7 +489,8 @@ class TestLojaNova(unittest.TestCase):
         # Quem saltasse a pagina e pedisse o codigo na mesma ouvia a recusa.
         cedo = self.fazer("POST", "/painel/conta-bancaria", dados)["codigo"]
         self.dono.dizer(f"CONTA {cedo}", rotulo="o codigo da conta, no primeiro dia")
-        self.assertIn("há menos de 24 horas", self.dono.textos()[-1])
+        # O aviso da encomenda de ha pouco chega ao numero novo na mesma altura, e pode chegar antes da resposta.
+        self.ate("a recusa do primeiro dia", lambda: "há menos de 24 horas" in " ".join(self.dono.textos()), 60)
         self.assertEqual(self._contas(), [(IBAN,)], "quem mudou de numero hoje nao muda a conta")
         # O dia nao se espera: recuam-se as duas horas da troca. O dono pede outro codigo, porque o primeiro so serve uma hora.
         relogio = self.admin.cursor()
