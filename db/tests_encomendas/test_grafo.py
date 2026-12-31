@@ -158,7 +158,7 @@ class TestTodosOsParesDeEstados(ComEncomendas):
         if para == "paga":
             extra = {
                 "actor_kind": "sistema",
-                "evento_id": self.registar_consumo(self.tenant),
+                "evento_id": self.registar_consumo(self.tenant, encomenda),
             }
         return self.tentar_transicao(
             self.tenant,

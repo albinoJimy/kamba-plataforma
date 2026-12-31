@@ -22,6 +22,8 @@ from __future__ import annotations
 import hashlib
 import uuid
 
+from tests.pagamento_confirmado import SQL as SEMENTE_DO_PAGAMENTO
+
 
 def _sufixo() -> str:
     return uuid.uuid4().hex[:12]
@@ -138,6 +140,36 @@ def contacto(cursor, tenant_id: str, **campos) -> str:
     valores = {"tenant_id": tenant_id}
     valores.update(campos)
     return _inserir(cursor, "contacts", valores, devolver="contact_id")
+
+
+def pagamento_confirmado(cursor, tenant_id: str, encomenda: str, metodo: str = "hmac") -> None:
+    """A prova do PAY de que esta encomenda foi paga, sem a qual ela nao passa a `paga` (KAM-044). Ver o `pagamento_confirmado.py`."""
+    texto = SEMENTE_DO_PAGAMENTO.replace("__TENANT__", str(uuid.UUID(tenant_id))).replace("__ENCOMENDA__", str(uuid.UUID(encomenda)))
+    cursor.execute(texto.replace("__METODO__", metodo))
+
+
+def recibo_do_pagamento(cursor, tenant_id: str, encomenda: str, causa: str = "payment.confirmed", consumer: str = "com") -> str:
+    """A prova e o recibo do evento, que e o que uma passagem a `paga` exige. Devolve o `event_id`."""
+    pagamento_confirmado(cursor, tenant_id, encomenda, "manual" if causa == "payment.manual_confirmed" else "hmac")
+    evento = str(uuid.uuid4())
+    cursor.execute(
+        "INSERT INTO platform.events_consumed (consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
+        "VALUES (%s, %s, %s, 'order', %s, 1)",
+        (consumer, evento, tenant_id, encomenda),
+    )
+    return evento
+
+
+def apagar_cobrancas(cursor, tenant_id: str) -> None:
+    """Para a limpeza: as cobrancas e as contas da loja, menos as que o registo do PAY prende, que nao se apaga."""
+    cursor.execute(
+        "DELETE FROM platform.payment_charges c WHERE c.tenant_id = %s "
+        "   AND NOT EXISTS (SELECT 1 FROM platform.payment_events e WHERE e.charge_id = c.id)", (tenant_id,)
+    )
+    cursor.execute(
+        "DELETE FROM platform.payment_accounts a WHERE a.tenant_id = %s "
+        "   AND NOT EXISTS (SELECT 1 FROM platform.payment_charges c WHERE c.account_id = a.id)", (tenant_id,)
+    )
 
 
 def fundir_contacto(cursor, tenant_id: str, sai: str, fica: str) -> None:

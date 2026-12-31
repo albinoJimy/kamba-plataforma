@@ -214,6 +214,7 @@ class TestOsTriggersSaoSempreActivos(ComEncomendas):
         ("orders_mirror", "order_estado_exige_log"),
         # KAM-408: a encomenda nao se fecha com a entrega em curso.
         ("orders_mirror", "orders_mirror_entrega_em_curso"),
+        ("orders_mirror", "order_paga_exige_prova"),
         ("order_state_log", "order_state_log_sem_mutacao"),
         ("order_state_log", "order_state_log_sem_truncate"),
     )
@@ -230,7 +231,7 @@ class TestOsTriggersSaoSempreActivos(ComEncomendas):
         self.assertEqual(
             linhas,
             [(tabela, nome, "A") for tabela, nome in sorted(self.TRIGGERS)],
-            "os oito em `A`, e **so** os oito: um *trigger* novo nestas duas "
+            "todos em `A`, e **so** estes: um *trigger* novo nestas duas "
             "tabelas entra por aqui, e um que perca o `ALWAYS` aparece como `O`",
         )
 

@@ -13,7 +13,7 @@ import { after, before, describe, it } from "node:test";
 
 import type pg from "pg";
 
-import { activarTenant, criarTenant, ligar, poolDe } from "./apoio.ts";
+import { activarTenant, criarTenant, ligar, pagamentoConfirmado, poolDe } from "./apoio.ts";
 import {
   AuditoriaSql,
   CicloDaFila,
@@ -89,6 +89,7 @@ async function passar(tenant: string, pedido: string, de: string, para: string, 
   const evento = para === "paga" ? randomUUID() : null;
   await admin.query("BEGIN");
   if (evento !== null) {
+    await pagamentoConfirmado(admin, tenant, pedido);
     await admin.query(
       `INSERT INTO platform.events_consumed (consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq)
        VALUES ('trust', $1, $2, 'order', $3, 1)`,

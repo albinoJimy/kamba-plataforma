@@ -192,7 +192,7 @@ class MedicaoNaBase(EncomendasDoCom):
         self.passar("criada", "aguarda_pagamento")
         self.passar("aguarda_pagamento", "paga",
                     "INSERT INTO platform.events_consumed (consumer, event_id, tenant_id, agregado_tipo, agregado_id, "
-                    "agregado_seq) SELECT 'com', event_id, tenant_id, 'order', event_id::text, 1 FROM platform.events_outbox "
+                    "agregado_seq) SELECT 'com', event_id, tenant_id, 'order', v.id::text, 1 FROM platform.events_outbox "
                     " WHERE tenant_id = v.tenant_id AND tipo = 'payment.manual_confirmed';", causa="payment.manual_confirmed",
                     colunas=", paga_at = now(), paga_via = 'manual_auditado'")
         codigo, resposta = self.chamar("order-payment-reference", {"order_id": self.encomenda["orderId"]})
