@@ -207,6 +207,7 @@ class TestOrderPaid(ComConsumidorDePagamentos):
 
     def test_o_order_paid_sai_publicado_com_o_produtor(self) -> None:
         tenant, encomenda = self._encomenda()
+        factories.pagamento_confirmado(self.cursor, tenant, encomenda)
         self.cursor.execute(
             "SELECT platform.evt_emitir('payment.confirmed', 1::smallint, %s::uuid, 'order', %s, "
             "%s::jsonb, p_produtor => 'ensaio')",

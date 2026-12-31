@@ -153,11 +153,14 @@ def em_numerario(cliente):
     dar("a do numerario pronta", encomenda, "pronta")
     avisado("pronta e por pagar", cliente, desde, "pronto para levantar", numero, "quando o for levantar")
     antes = como_esta(encomenda)
-    total = um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE id = '%s';" % encomenda)
-    payload = json.dumps({"order_id": encomenda, "valor_minor": int(total), "currency": "AOA",
-                          "autenticacao": {"authn_method": "manual", "authn_ok": True}})
-    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
-        "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
+    # O dono diz que recebeu, pela funcao do WhatsApp dele: sem o registo do pagamento, nao fica paga (KAM-044).
+    recebido = sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) +
+                   "SET app.tenant_id = '%s'; SELECT n.decisao, coalesce(n.motivo, '') FROM platform.payment_charges c "
+                   "JOIN platform.payment_confirmers p ON p.tenant_id = c.tenant_id AND p.ativo AND p.papel = 'dono' "
+                   "CROSS JOIN LATERAL platform.numerario_receber(c.id, p.contact_id, 'medicao-406-%s', c.amount_minor) n "
+                   "WHERE c.order_id = '%s' AND c.estado = 'emitida' LIMIT 1;" % (TENANT, TRACO, encomenda))
+    exigir("o dono recebe o dinheiro", recebido == [["confirma", ""]], "o recebimento foi recusado, ou a loja nao tem confirmador",
+           order_id=encomenda, decisao=recebido)
     esperar(lambda: como_esta(encomenda)[0] == "paga", 90)
     exigir("paga depois de pronta", antes[0] == "aguarda_pagamento" and como_esta(encomenda) == ("paga",) + antes[1:],
            "o pagamento mexeu na preparacao, ou nao entrou", antes=antes, depois=como_esta(encomenda))

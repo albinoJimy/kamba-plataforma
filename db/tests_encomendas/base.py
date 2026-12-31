@@ -218,8 +218,11 @@ class ComEncomendas(ComBase):
                 self.semente.execute(
                     "DELETE FROM platform.orders_mirror WHERE tenant_id = %s "
                     "  AND id NOT IN (SELECT order_id FROM platform.order_state_log "
-                    "                  WHERE tenant_id = %s)",
-                    (tenant, tenant),
+                    "                  WHERE tenant_id = %s) "
+                    # O registo do PAY tambem nao se apaga.
+                    "  AND id NOT IN (SELECT order_id FROM platform.payment_events "
+                    "                  WHERE tenant_id = %s AND order_id IS NOT NULL)",
+                    (tenant, tenant, tenant),
                 )
                 self.semente.execute(
                     "DELETE FROM platform.contacts WHERE tenant_id = %s AND "
@@ -479,7 +482,7 @@ class ComEncomendas(ComBase):
             # `platform.events_consumed` (KAM-006). A primeira versao desta
             # semente gerava `evt-<hex>` e o ensaio passava — foi o que a
             # revisao adversarial mediu, e o que o achado 1 fechou.
-            evento_id = self.registar_consumo(tenant)
+            evento_id = self.registar_consumo(tenant, encomenda, causa)
         alvo.execute(
             "UPDATE platform.orders_mirror "
             "   SET estado = %s, version = version + 1, atualizado_at = now(), "
@@ -594,22 +597,13 @@ class ComEncomendas(ComBase):
 
     # ---------------------------------------------------------------- leituras
 
-    def registar_consumo(self, tenant: str, consumer: str = "com") -> str:
-        """Um recibo de consumo de evento, e devolve o `event_id`.
+    def registar_consumo(self, tenant: str, encomenda: str, causa: str = CAUSA_PROVIDER) -> str:
+        """O que o PAY e o consumidor idempotente deixam antes de a encomenda passar a `paga`. Devolve o `event_id`.
 
-        E o que o consumidor idempotente do KAM-006 escreve **antes** de agir
-        sobre o evento: o `transition` para `paga` exige a linha, porque sem ela
-        o `evento_id` do registo era texto que ninguem verifica.
+        O recibo do KAM-006 e o `pagamento_confirmado` dela no registo do PAY: a base exige os dois no `COMMIT`, e
+        que sejam desta encomenda (`0030` e `0221`).
         """
-        evento = str(uuid.uuid4())
-        self.semente.execute(
-            "INSERT INTO platform.events_consumed "
-            "       (consumer, event_id, tenant_id, agregado_tipo, agregado_id, "
-            "        agregado_seq) "
-            "VALUES (%s, %s, %s, 'order', %s, 1)",
-            (consumer, evento, tenant, evento),
-        )
-        return evento
+        return factories.recibo_do_pagamento(self.semente, tenant, encomenda, causa)
 
     def estado_de(self, encomenda: str) -> tuple[str, int]:
         self.semente.execute(

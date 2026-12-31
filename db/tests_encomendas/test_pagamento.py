@@ -6,7 +6,7 @@ pelo TypeScript; o DoD diz «nenhuma via leva a `paga` sem evento ou confirmacao
 manual auditada», e «nenhuma» inclui um `UPDATE` a mao de quem tem o privilegio
 e um `INSERT` que nasca ja pago.
 
-## As **sete** vias, e o que recusa cada uma
+## As vias, e o que recusa cada uma
 
 ```text
 transicao com actor `dono`/`agente`   trigger diferido, KA006
@@ -17,13 +17,12 @@ transicao com causa que nao e do PAY  trigger diferido, KA006
                                       consumo do KAM-006, as tres de cima
                                       aceitavam um texto qualquer
 `evento_id` consumido noutro tenant   trigger diferido, KA006
+evento de outra encomenda da loja     trigger da `0221`, KA006
+sem `pagamento_confirmado` dela       trigger da `0221`, KA006
 `INSERT` directo em `paga`            trigger `order_nasce_criada`, KA003
 `UPDATE` de estado sem registo        trigger diferido, KA005
 `paga` sem `paga_via` das duas        CHECK `orders_mirror_paga_exige_via_ck`
 ```
-
-Sao oito linhas para sete vias: as duas primeiras sao a mesma via vista de dois
-lados (quem nao e o `sistema`, e quem nao traz evento).
 
 A quinta via e a que o KAM-053 ensinou a procurar («ha outro caminho que escreva
 `paga`?»), e a resposta desta revisao e o `order_nasce_criada`: o §6.2 tem uma
@@ -81,7 +80,7 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
             versao,
             CAUSA_PROVIDER,
             actor_kind="sistema",
-            evento_id=self.registar_consumo(self.tenant),
+            evento_id=self.registar_consumo(self.tenant, encomenda),
         )
         self.assertEqual(self.estado_de(encomenda), ("paga", 3))
         self.assertEqual(
@@ -105,7 +104,7 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
             versao,
             CAUSA_MANUAL,
             actor_kind="sistema",
-            evento_id=self.registar_consumo(self.tenant),
+            evento_id=self.registar_consumo(self.tenant, encomenda, CAUSA_MANUAL),
         )
         self.assertEqual(
             self.consultar(
@@ -153,7 +152,7 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
                     # Um evento **com recibo**: o que recusa aqui e o actor, e
                     # nao a falta do recibo. Sem isto, o ensaio ficava verde
                     # pela razao errada.
-                    evento_id=self.registar_consumo(self.tenant),
+                    evento_id=self.registar_consumo(self.tenant, encomenda),
             ),
             PAGA_SEM_EVENTO,
         )
@@ -170,7 +169,7 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
                     versao,
                     "reconciliacao",
                     actor_kind="sistema",
-                    evento_id=self.registar_consumo(self.tenant),
+                    evento_id=self.registar_consumo(self.tenant, encomenda),
             ),
             PAGA_SEM_EVENTO,
         )
@@ -227,7 +226,7 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
         coluna.
         """
         outro = self.criar_tenant()
-        evento = self.registar_consumo(outro)
+        evento = self.registar_consumo(outro, self.criar_encomenda(outro))
         encomenda, versao = self._encomenda_a_aguardar()
         self.assertEqual(
             self.tentar_transicao(
@@ -261,6 +260,65 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
             VIOLACAO_DE_CHECK,
             "`paga` com `cod_manual` nao passa o CHECK do estado",
         )
+
+
+class TestAProvaDoPagamento(ComEncomendas):
+    """O que a `0221` acrescenta: o evento e **desta** encomenda, e o PAY confirmou-a pela via que a causa diz."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = self.criar_tenant()
+        self.encomenda = self.criar_encomenda(self.tenant)
+        self.versao = self.levar_a(self.tenant, self.encomenda, "pendente_confirmacao")
+
+    def _pagar(self, evento: str, causa: str = CAUSA_PROVIDER, **campos) -> str | None:
+        return self.tentar_transicao(self.tenant, self.encomenda, "pendente_confirmacao", "paga", self.versao, causa,
+                                     actor_kind="sistema", evento_id=evento, **campos)
+
+    def _recibo(self, encomenda: str, agregado: str = "order") -> str:
+        """O recibo sem a confirmacao no registo do PAY."""
+        evento = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.events_consumed (consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
+            "VALUES ('com', %s, %s, %s, %s, 1)", (evento, self.tenant, agregado, encomenda))
+        return evento
+
+    def test_o_pagamento_de_outra_encomenda_da_mesma_loja_e_recusado(self) -> None:
+        outra = self.criar_encomenda(self.tenant)
+        self.assertEqual(self._pagar(self.registar_consumo(self.tenant, outra)), PAGA_SEM_EVENTO)
+        # Nem com esta encomenda confirmada pelo PAY: o evento continua a ser o da outra.
+        factories.pagamento_confirmado(self.semente, self.tenant, self.encomenda)
+        self.assertEqual(self._pagar(self.registar_consumo(self.tenant, outra)), PAGA_SEM_EVENTO)
+        self.assertEqual(self._pagar(self._recibo(self.encomenda, "payment_charge")), PAGA_SEM_EVENTO)
+        self.assertIsNone(self._pagar(self._recibo(self.encomenda)))
+
+    def test_sem_o_pagamento_confirmado_no_registo_do_pay_e_recusado(self) -> None:
+        """O recibo e do `kamba_app`, que o pode escrever a mao; o registo do PAY nao."""
+        evento = self._recibo(self.encomenda)
+        self.assertEqual(self._pagar(evento), PAGA_SEM_EVENTO)
+        # O de outra encomenda nao serve.
+        factories.pagamento_confirmado(self.semente, self.tenant, self.criar_encomenda(self.tenant))
+        self.assertEqual(self._pagar(evento), PAGA_SEM_EVENTO)
+        self.assertEqual(self.estado_de(self.encomenda), ("pendente_confirmacao", self.versao))
+
+    def test_a_causa_tem_de_ser_a_via_que_confirmou(self) -> None:
+        do_fornecedor = self.registar_consumo(self.tenant, self.encomenda)
+        self.assertEqual(self._pagar(do_fornecedor, CAUSA_MANUAL), PAGA_SEM_EVENTO)
+        outra = self.criar_encomenda(self.tenant)
+        self.encomenda, self.versao = outra, self.levar_a(self.tenant, outra, "pendente_confirmacao")
+        da_loja = self.registar_consumo(self.tenant, outra, CAUSA_MANUAL)
+        self.assertEqual(self._pagar(da_loja, CAUSA_PROVIDER), PAGA_SEM_EVENTO)
+        self.assertIsNone(self._pagar(da_loja, CAUSA_MANUAL))
+
+    def test_em_modo_replica_continua_a_exigir(self) -> None:
+        evento = self._recibo(self.encomenda)
+        self.ensaio.execute("SET session_replication_role = replica")
+        self._ensaio.commit()
+        try:
+            self.assertEqual(self._pagar(evento), PAGA_SEM_EVENTO)
+        finally:
+            self.ensaio.execute("SET session_replication_role = origin")
+            self._ensaio.commit()
 
 
 class TestGuardaDoTectoManual(ComEncomendas):
