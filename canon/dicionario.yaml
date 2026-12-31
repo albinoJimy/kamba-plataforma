@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.366"
+versao_dicionario: "1.367"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -12965,6 +12965,7 @@ entradas:
       - "order_state_log"
       - "causa"
       - "reconciliacao"
+      - "detalhe"
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Causa do cancelamento sem referência"
@@ -13050,6 +13051,8 @@ entradas:
       - "KA002"
       - "check_violation"
       - "CommerceRegistry"
+      - "KA005"
+      - "KA006"
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Resultado da transition"
@@ -40543,6 +40546,108 @@ entradas:
       - "bot"
       - "cancelled"
     variantes_literais: []
+  - seccao: "3.234"
+    conceito: "A prova de uma encomenda paga"
+    canonico: "platform.order_paga_exige_prova()"
+    literais:
+      - "platform.order_paga_exige_prova()"
+    nomes:
+      - "platform.order_paga_exige_prova"
+    nomes_nota:
+      - "ENABLE"
+      - "ALWAYS"
+      - "orders_mirror"
+      - "COMMIT"
+      - "pagamento_confirmado"
+      - "payment_events"
+      - "authn_method"
+      - "manual"
+      - "payment.manual_confirmed"
+      - "KA006"
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "O índice que ela lê"
+    canonico: "payment_events_confirmado_idx"
+    literais:
+      - "payment_events_confirmado_idx"
+    nomes:
+      - "payment_events_confirmado_idx"
+    nomes_nota:
+      - "tenant_id"
+      - "order_id"
+      - "pagamento_confirmado"
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "A reconciliação das encomendas"
+    canonico: "job reconciliacao-de-encomendas"
+    literais:
+      - "reconciliacao-de-encomendas"
+    nomes:
+      - "reconciliacao"
+      - "de"
+      - "encomendas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "Ligá-la"
+    canonico: "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"
+    literais:
+      - "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"
+    nomes:
+      - "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "O que divergia"
+    canonico: "detalhe.sentido ∈ {total, reservas, reserva_sem_estado, estado_sem_reserva, contador, registo}"
+    literais:
+      - "detalhe.sentido"
+      - "total"
+      - "reservas"
+      - "reserva_sem_estado"
+      - "estado_sem_reserva"
+      - "contador"
+      - "registo"
+    nomes:
+      - "detalhe.sentido"
+      - "total"
+      - "reservas"
+      - "reserva_sem_estado"
+      - "estado_sem_reserva"
+      - "contador"
+      - "registo"
+    nomes_nota:
+      - "order_reconciliation_issues"
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "O que se faz"
+    canonico: "detalhe.correccao ∈ {libertar, consumir, refazer, acertar_contador}, ou nulo"
+    literais:
+      - "detalhe.correccao"
+      - "libertar"
+      - "consumir"
+      - "refazer"
+      - "acertar_contador"
+    nomes:
+      - "detalhe.correccao"
+      - "libertar"
+      - "consumir"
+      - "refazer"
+      - "acertar_contador"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.234"
+    conceito: "O que falta corrigir"
+    canonico: "com_divergencias_abertas_age_seconds"
+    literais:
+      - "com_divergencias_abertas_age_seconds"
+    nomes:
+      - "com_divergencias_abertas_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43538,6 +43643,13 @@ tabelas:
     assinatura: "platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)"
     seccao: "3.228"
     conceito: "Confirmar com ele"
+  - nome: "order_paga_exige_prova"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.order_paga_exige_prova()"
+    seccao: "3.234"
+    conceito: "A prova de uma encomenda paga"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -46275,6 +46387,26 @@ dominios:
       - "segredo_atendimento"
     seccao: "3.231"
     conceito: "O que se compara com as lojas"
+    so_no_registo: false
+  - coluna: "detalhe.sentido"
+    valores:
+      - "total"
+      - "reservas"
+      - "reserva_sem_estado"
+      - "estado_sem_reserva"
+      - "contador"
+      - "registo"
+    seccao: "3.234"
+    conceito: "O que divergia"
+    so_no_registo: false
+  - coluna: "detalhe.correccao"
+    valores:
+      - "libertar"
+      - "consumir"
+      - "refazer"
+      - "acertar_contador"
+    seccao: "3.234"
+    conceito: "O que se faz"
     so_no_registo: false
 
 variantes:
