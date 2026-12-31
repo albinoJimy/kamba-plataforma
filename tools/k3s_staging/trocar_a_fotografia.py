@@ -63,13 +63,13 @@ def trocar():
     r = conferir_no_agr(base64.b64encode(base64.b64decode(DESENHO) + b"\0").decode(), str(uuid.uuid4()))
     exigir("a flag no painel", r["flag"] == "ligada", "a opcao nao esta ligada no painel")
     exigir("uma que nao e de ensaio recusa-se", (r["tipo"], r.get("motivo")) == ("recusada", "so_sinteticas") and
-           foto_do_produto() == antes, "entrou, ou recusou-se por outra razao", tipo=r["tipo"], motivo=r.get("motivo"))
+           foto_do_produto() == antes, "entrou, ou recusou-se por outra razao", tipo=r["tipo"], motivo_do_agr=r.get("motivo"))
 
     envio = str(uuid.uuid4())
     for vez in ("a nova confere-se", "o mesmo envio outra vez"):
         r = conferir_no_agr(DESENHO, envio)
         exigir(vez, r["tipo"] == "guardada" and r["fotoRef"].endswith("/" + envio), "o AGR nao a guardou", tipo=r["tipo"],
-               motivo=r.get("motivo"))
+               motivo_do_agr=r.get("motivo"))
         posta = no_com("/internal/set-product-photo", sku=SKU, foto_ref=r["fotoRef"])
         exigir(vez + ", no produto", posta["posta"] and foto_do_produto() == r["fotoRef"] != antes and
                fotos_tiradas() == tiradas + 1, "nao ficou a nova, ou a anterior nao saiu", tiradas=fotos_tiradas() - tiradas)

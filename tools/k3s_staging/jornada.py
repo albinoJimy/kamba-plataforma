@@ -970,6 +970,10 @@ try:
 except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
+except BaseException:
+    # Um erro do proprio guiao, ou um sinal: a linha do fim nao pode dizer que passou. A excepcao sai depois da limpeza.
+    resultado, codigo = "falhou", 1
+    raise
 finally:
     # Nada daqui impede a limpeza: um `print` com o `ssh` caido tambem levanta, e por isso o erro so se diz depois dela.
     falhas = []

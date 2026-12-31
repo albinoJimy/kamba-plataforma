@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import base64
 import hashlib
 import hmac
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
@@ -693,6 +695,68 @@ class TestG2(unittest.TestCase):
         # Em aviso (KAM-351): o `correr` devolve o do `_aplicar` e chama o G2 so depois de um 0.
         fonte = (RAIZ / "tools" / "k3s_staging" / "aplicar.py").read_text(encoding="utf-8")
         self.assertIn("    if feito == 0:\n        g2(raiz, opcoes)\n    return feito\n", fonte)
+
+
+class TestOFim(unittest.TestCase):
+    """O fecho do guiao, que todas as medicoes herdam (KAM-614): so diz que passou o que passou."""
+
+    def fechar(self, medir) -> tuple[dict, BaseException, list[str]]:
+        fecho = jornada.guiao("staging", ["k"], {"POSTGRES_USER": "a", "KAMBA_DB_NAME": "b"})
+        fecho = fecho[fecho.index('resultado, codigo = "passou", 0'):]
+        feito: list[str] = []
+        visto: dict = {}
+
+        class Falhou(Exception):
+            pass
+
+        def jornada_do_parar() -> None:
+            if isinstance(medir, str):
+                raise Falhou(medir)
+            if medir is not None:
+                raise medir
+
+        espaco = dict.fromkeys(("jornada_do_humano", "jornada_do_prazo", "jornada_dos_textos", "metricas"), mock.Mock(__name__="j"))
+        espaco |= {
+            "Falhou": Falhou, "jornada_do_parar": jornada_do_parar, "jornada_da_desistencia": mock.Mock(), "sys": sys, "time": time,
+            "INICIO": 0.0, "POR_REPOR": [], "AO_FIM": [lambda: feito.append("ao fim") or True],
+            "limpar": lambda: feito.append("limpar") or {"contactos_restantes": 0},
+            "emitir": lambda passo, ok, **ids: visto.update({passo: {"ok": ok, **ids}}),
+        }
+        with redirect_stderr(io.StringIO()), self.assertRaises(BaseException) as saiu:
+            exec(fecho, espaco)  # noqa: S102 - o texto e deste modulo
+        return visto["fim"], saiu.exception, feito
+
+    def test_um_erro_do_proprio_guiao_nao_diz_que_passou_e_limpa_na_mesma(self) -> None:
+        for erro in (TypeError("argumento repetido"), KeyError("x"), KeyboardInterrupt()):
+            fim, saiu, feito = self.fechar(erro)
+            self.assertEqual((fim["ok"], fim["resultado"], feito), (False, "falhou", ["ao fim", "limpar"]))
+            self.assertIs(saiu, erro, "o erro tem de se ver, e o codigo de saida nao e zero")
+
+    def test_o_que_passou_e_o_que_falhou_ficam_como_estavam(self) -> None:
+        for medir, ok, resultado, codigo in ((None, True, "passou", 0), ("um passo", False, "falhou", 1)):
+            fim, saiu, feito = self.fechar(medir)
+            self.assertEqual((fim["ok"], fim["resultado"], feito), (ok, resultado, ["ao fim", "limpar"]))
+            self.assertEqual((type(saiu), saiu.code), (SystemExit, codigo))
+
+    def test_nenhuma_medicao_repete_um_argumento_do_exigir(self) -> None:
+        """`exigir(rotulo, ok, motivo, **visto)` da o `visto` ao `emitir(passo, ok, **ids)`: um campo com um destes nomes rebenta."""
+        proibidos = {"exigir": ("rotulo", "passo", "ok", "motivo", "porque"), "emitir": ("passo", "ok")}
+        vistos, repetidos = 0, []
+        for ficheiro in sorted((RAIZ / "tools" / "k3s_staging").glob("*.py")):
+            for no in ast.walk(ast.parse(ficheiro.read_text(encoding="utf-8"))):
+                if not (isinstance(no, ast.Constant) and isinstance(no.value, str) and "exigir(" in no.value):
+                    continue
+                try:
+                    guiao = ast.parse(no.value)
+                except SyntaxError:
+                    continue  # prosa
+                for chamada in ast.walk(guiao):
+                    if isinstance(chamada, ast.Call) and getattr(chamada.func, "id", "") in proibidos:
+                        vistos += 1
+                        repetidos += [f"{ficheiro.name}: {k.arg}" for k in chamada.keywords
+                                      if k.arg in proibidos[chamada.func.id]]
+        self.assertGreater(vistos, 300, "a procura deixou de ver as medicoes")
+        self.assertEqual(repetidos, [])
 
 
 class TestConstantes(unittest.TestCase):

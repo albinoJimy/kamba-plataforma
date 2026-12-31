@@ -44,7 +44,7 @@ def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "
             mundo.update(foto=corpo["foto_ref"], tiradas=mundo["tiradas"] + 1)
         return {"posta": True}
 
-    def exigir(passo, ok, _razao, **_):
+    def emitir(passo, ok, **_):
         if not ok:
             raise Falhou(passo)
 
@@ -52,7 +52,7 @@ def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "
               "DESENHO": foto_do_produto.DESENHO, "NODE_DA_FOTO": "x", "NODE_DA_TROCA": "y", "AO_FIM": []}
     exec("import datetime\n" + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + foto_do_produto.MEDICAO  # noqa: S102 - o guiao e nosso
          + trocar_a_fotografia.MEDICAO, espaco)
-    espaco.update(um=um, no_pod=no_pod, no_com=no_com, exigir=exigir, emitir=mock.Mock(), flags_dos_pods=lambda _f: [flag],
+    espaco.update(um=um, no_pod=no_pod, no_com=no_com, emitir=emitir, flags_dos_pods=lambda _f: [flag],
                   escrever=lambda *_: {"id": "r", "texto": "", "opcoes": {"art:x": "art:x"}}, esperar=lambda c, _s: c())
     try:
         espaco["trocar"]()
