@@ -39,8 +39,6 @@ funcoes:
     abre: primeira_loja
     pede:
       - limpeza
-    falta:
-      - "medicao KAM-564"
   - id: identidade_no_painel
     nome: "O dono troca o telefone, e o painel lê os contactos da loja"
     abre: primeira_loja
@@ -692,8 +690,8 @@ diferencas:
     funcao: purga_do_atendimento
     estado: em_falta
     razao: >-
-      KAM-564: apagar no Chatwoot as conversas paradas há mais de 90 dias. Ligada só em `staging`: apagar não se
-      desfaz. Falta a ordem do fundador para produção, com a do `retencao-e-purga`.
+      KAM-564: apagar no Chatwoot as conversas paradas há mais de 90 dias. Ligada só em `staging`, e medida lá a
+      2026-12-31. Apagar não se desfaz: falta a ordem do fundador para produção, com a do `retencao-e-purga`.
     credor: KAM-564
   - eixo: variavel
     nomes:
