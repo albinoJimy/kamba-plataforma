@@ -13,7 +13,7 @@ from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
 from ...saidas_do_ecra import o_que_se_junta
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
@@ -547,12 +547,11 @@ def com_o_111(estado: Mapping[str, Any], texto: str) -> str:
     """KAM-607: com uma duvida, a resposta da loja leva a frente para onde ligar.
 
     A frente, e nao no fim: uma pergunta tem de acabar em «?» para o «sim» do turno seguinte valer. Um texto que com ela
-    passe do que cabe com botoes fica so com a linha, que e a parte que nao se pode perder.
+    nao caiba com botoes nao se corta: o `saida.accao_que_cabe` passa-os a uma lista.
     """
     if not (estado.get("guard") or {}).get("duvida_de_perigo"):
         return texto
-    inteiro = f"{MSG_LIGUE_PARA_O_111}\n\n{texto}"
-    return inteiro if len(inteiro) <= MAXIMO_DO_TEXTO_COM_BOTOES else MSG_LIGUE_PARA_O_111
+    return f"{MSG_LIGUE_PARA_O_111}\n\n{texto}"[:MAXIMO_DO_TEXTO]
 
 
 def com_saida(
