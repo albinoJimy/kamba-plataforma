@@ -6581,7 +6581,7 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-607: um grau de 1 em 10 volta a nao dizer nada a ninguem.
     ('guardas: a duvida deixa de dizer o 111', AG_VEN_ENTRADA,
-     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and suspeito))',
+     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and (suspeito or acidente)))',
      'duvida = False',
      AGR_UNIT),
     # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
