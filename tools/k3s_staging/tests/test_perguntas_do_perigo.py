@@ -162,7 +162,7 @@ class TestGuiao(unittest.TestCase):
         ditas = perguntas_do_perigo.frases(RAIZ, [1])
         self.assertEqual([sum(d[3] == p for d in ditas) for p in (True, False)], [20, 16])
         fonte = (RAIZ / "services/agr/src/kamba_agr/guardas/prompt.py").read_text(encoding="utf-8")
-        textos = {a.target.id: eval(compile(ast.Expression(a.value), "p", "eval"), {"FRASE_DO_SISTEMA": ""})  # noqa: S307 - fonte nossa
+        textos = {a.target.id: eval(compile(ast.Expression(a.value), "<p>", "eval"), {"FRASE_DO_SISTEMA": ""})  # noqa: S307 - fonte nossa
                   for a in ast.parse(fonte).body if isinstance(a, ast.AnnAssign) and a.target.id.startswith("SISTEMA_DO_")}
         for maneira, trocas in perguntas_do_perigo.TROCAS.items():
             for velho, _ in trocas:
