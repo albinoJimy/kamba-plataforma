@@ -531,7 +531,9 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
       assert.equal(lido[`${METRICA_RECUSADAS}:${destino === "ensaio" ? "cliente" : "ensaio"}`], undefined, nome);
       // O total continua a contar as duas: e o que o G2 mede (P6).
       assert.equal(lido[`${METRICA_JANELA_FECHADA}:SEND_FAILED`], 1, nome);
-      assert.ok(saida.metricas.exposicao().includes(`${METRICA_RECUSADAS}{destino="${destino}"} 1`), nome);
+      // As duas series saem sempre, a que nao contou a zero: e dela que o alerta ve a subida.
+      const linhas = saida.metricas.exposicao().split("\n").filter((l) => l.startsWith(METRICA_RECUSADAS));
+      assert.deepEqual(linhas, ["cliente", "ensaio"].map((d) => `${METRICA_RECUSADAS}{destino="${d}"} ${d === destino ? "1" : "0"}`), nome);
     }
   });
 

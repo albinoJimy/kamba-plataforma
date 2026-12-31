@@ -383,6 +383,8 @@ describe("KAM-327: a maquina de modos do processo", () => {
     for (const nome of ["conv_mode_transitions_total", "conv_mode_rejected_total", "coex_echo_total", "outbound_window_closed_total"]) {
       assert.match(texto, new RegExp(`^# TYPE ${nome} counter$`, "m"), nome);
     }
+    // KAM-622: a que o `envio_desistido_pela_graph` le.
+    assert.match(texto, /^outbound_refused_total\{destino="cliente"\} \d+$/m);
   });
 
   it("a maquina do processo emite o mode_changed na transaccao da escrita, sem porta a dar", async () => {
