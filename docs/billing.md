@@ -40,8 +40,8 @@ e tratar o que chegar depois, é da régua.
 
 **Quem corre isto** (KAM-534) são dois processos, para que nenhum tenha os direitos do outro: o serviço `pay`, como `kamba_pay`,
 abre os meses e dá por pagos os que duas pessoas aprovaram; o `onboarding-lote`, como `kamba_batch`, cria as assinaturas, avisa,
-pára e retoma (§5). Ambos só com a `KAMBA_MENSALIDADE` ligada, e **nenhum ambiente a tem**. A guarda da comissão (§4) e as
-G-2 e G-4 continuam funções que nenhum processo chama ao arrancar.
+pára e retoma (§5). Ambos só com a `KAMBA_MENSALIDADE` ligada, e **nenhum ambiente a tem**. O `pay` chama a guarda da
+comissão ao arrancar (§4, KAM-059); a G-2 e a G-4 continuam funções que nenhum processo chama ao arrancar.
 
 **Sem conta EMIS própria (D4, NÃO VERIFICADO)**, a cobrança do Piloto é por transferência: o
 emissor é o `emissorManual` (método `manual`, sem referência), e as instruções de pagamento são
@@ -104,11 +104,13 @@ contabilista); e o prazo de conservação fiscal (CGT).
 ## 4. A comissão é sombra
 
 `commission_enabled` está desligada por omissão, global e por tenant, e ligá-la sem
-`parecer_ref` (D8) **recusa o arranque** (`verificarComissao`). Mesmo com parecer, a base só
+`parecer_ref` (D8) **recusa o arranque** do `pay` (`verificarComissao`, com a `KAMBA_COMMISSION_ENABLED`, a
+`KAMBA_COMMISSION_TENANTS` e a `KAMBA_COMMISSION_PARECER_REF`). A guarda vê se a referência está escrita, e não se o
+parecer existe ou serve: isso confere-o quem a escreve. Mesmo com parecer, a base só
 aceita `modo = 'sombra'` (`commission_accruals_so_sombra`): passar a facturar comissão é uma
 revisão nova que cite o parecer, e nunca uma *flag*. A sombra mede *unit economics* sobre os
 pagamentos autenticados pelo facilitador — nunca se factura e nunca se retém (ADR-004, ADR-017).
-A taxa da sombra não tem omissão: é «por contrato» e não está decidida.
+A taxa da sombra não tem omissão: é «por contrato» e não está decidida. Por isso a sombra não corre em processo nenhum.
 
 ## 5. A régua: avisar, parar o assistente e retomar
 
@@ -145,3 +147,4 @@ O aviso prévio que a lei exige para parar um serviço pago é INDÍCIO (Art. 16
 | 1.1 | Novembro 2026 | KAM-058: a régua de cobrança (§5) e o agendamento pelo `ProcessoDaCobranca` (§1). | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-534: os dois processos que correm isto, desligados; o teste de 30 dias, as parcelas e a consola; a falta da mensalidade pára o assistente e já não suspende a loja (§1, §2 e §5). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | KAM-605: o dono diz que já transferiu, e o assistente não pára até a KAMBÁ responder (§5). | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Dezembro 2026 | KAM-059, critério 7: o `pay` recusa arrancar com a comissão ligada e sem parecer (§4). | Equipa KAMBÁ (redigido por agente) |

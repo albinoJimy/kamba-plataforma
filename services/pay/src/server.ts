@@ -72,7 +72,8 @@ let configuracao: Configuracao;
 try {
   configuracao = lerConfiguracao(process.env);
 } catch (erro) {
-  log.excepcao(erro, erro instanceof ConfiguracaoRecusada ? "configuracao_recusada" : "configuracao_ilegivel");
+  const recusa = erro instanceof ConfiguracaoRecusada ? "configuracao_recusada" : "configuracao_ilegivel";
+  log.excepcao(erro, erro instanceof pagamentos.ArranqueRecusado ? erro.codigo.toLowerCase() : recusa);
   process.exit(2);
 }
 

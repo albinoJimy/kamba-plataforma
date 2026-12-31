@@ -1322,8 +1322,8 @@ corre com uma taxa, que continua sem omissão (D8). As transições de `subscrip
 `em_atraso` (em qualquer passo executado) e `suspensa` (na suspensão), e de volta a `ativa`, estão
 medidas contra a base. O `verificarArranque` corre no construtor do processo, com a guarda da
 comissão (`o arranque recusa-se com a comissão ligada sem parecer`) — o que fecha a metade «falha no
-arranque» do critério 7 do KAM-059 **como função**; o processo que a corre em produção continua por
-existir. **Fica aberto:** cancelar a cobrança em aberto quando um ciclo se anula — nenhum código anula
+arranque» do critério 7 do KAM-059 **como função**; o processo que a corre em produção continuava por
+existir, e desde 2026-12-31 é o `pay` (KAM-059, critério 7). **Fica aberto:** cancelar a cobrança em aberto quando um ciclo se anula — nenhum código anula
 ciclos hoje, e a primeira escrita desse caminho é a que a deve trazer.
 
 **O que a revisão adversarial mudou.** Uma revisão independente — sem o raciocínio de quem escreveu —
@@ -1394,7 +1394,7 @@ Implementar `price_book`, `subscriptions`, `billing_cycles` e `commission_accrua
 - [x] `payment.confirmed` autenticado leva o ciclo a `paga`; o mesmo evento 10× produz 1 transição e 1 evento `billing.cycle_paid`.
 - [x] Com `ManualProvider` no billing, a confirmação é de ops (`actor_kind='ops'`) com motivo obrigatório e duas pessoas distintas; uma só aprovação não conclui.
 - [x] Alterar uma linha de `price_book` (nova `valido_de`) não altera ciclos já em `cobranca_emitida`; só se aplica ao ciclo seguinte, e a alteração fica no `audit_log`.
-- [ ] `commission_enabled=false` por omissão (global e por tenant): `commission_accruals` só aceita `modo='sombra'`, `UNIQUE (payment_event_id)` evita duplicados, e arrancar com `commission_enabled=true` sem `parecer_ref` (D8) falha no arranque.
+- [x] `commission_enabled=false` por omissão (global e por tenant): `commission_accruals` só aceita `modo='sombra'`, `UNIQUE (payment_event_id)` evita duplicados, e arrancar com `commission_enabled=true` sem `parecer_ref` (D8) falha no arranque.
 - [x] Mudar `subscriptions.plano` actualiza os `entitlements` do tenant (KAM-009) na mesma transacção; um tenant `em_atraso` mantém os limites até à suspensão da régua.
 - [x] Nenhum documento fiscal é emitido por este ticket: um teste confirma que não existe rota nem função de emissão (C-04).
 - [x] Está definido (processo documentado; interface `InvoiceProvider` como gancho, implementação Diferida) como a KAMBÁ emite a **factura-recibo** da sua própria assinatura às PMEs em conformidade com a AGT, via software certificado (D7); no Piloto é um processo manual registado, sem emitir facturas a partir de código próprio (a confirmar por parecer; E2).
@@ -1413,7 +1413,7 @@ Implementar `price_book`, `subscriptions`, `billing_cycles` e `commission_accrua
 - Segurança: G-1 nos dois sentidos; RLS cruzada em `subscriptions` e `billing_cycles`.
 
 ### Definition of Done
-- [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
+- [x] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
 - [x] Plataforma sem fundos: a receita é da KAMBÁ como comerciante; sem retenção nem repasse de vendas; comissão desligada.
 - [x] Pagamento só por evento autenticado ou confirmação humana de ops com dupla aprovação.
 - [x] Idempotência: ciclos e cobranças com chave e teste de repetição.
@@ -1422,14 +1422,9 @@ Implementar `price_book`, `subscriptions`, `billing_cycles` e `commission_accrua
 
 ### Verificação dos Critérios de Aceitação
 
-**Nove caixas de dez nos critérios, e quatro de seis na Definition of Done** — a primeira da DoD
-segue o critério 7 —, e as que ficam abertas têm credor que sobrevive à fusão. O critério 7 fica **parcial** na metade «falha no
-arranque»: a guarda existe e está medida, mas **nenhum processo do PAY lê as *flags* de dinheiro**
-ainda (já era assim com o G-2 e o G-4 do KAM-052), pelo que não há arranque que ela possa recusar —
-credor **KAM-058**, cujo processo é o primeiro a correr *jobs* do PAY, com a linha «Recebido do
-KAM-059» nos *Detalhes Técnicos* dele (que leva também o agendamento dos dois *jobs* e o
-cancelamento da cobrança ao anular um ciclo). Os **dois revisores** são nomeação do fundador, como
-no KAM-052 a KAM-055.
+**As dez caixas dos critérios, e cinco de seis na Definition of Done.** O critério 7 fechou a 2026-12-31: o `pay` lê a
+`commission_enabled`, global e por loja, e chama a `verificarComissao` antes de abrir seja o que for. Os **dois
+revisores** são nomeação do fundador, como no KAM-052 a KAM-055.
 
 **Onde vive o billing.** Não há `services/pay/` (dívidas 148 e 213). O módulo é
 `../packages/core-ts/src/pagamentos/billing.ts`, no estrato `critico` do `../ci/thresholds.yaml`
@@ -1490,14 +1485,14 @@ inteira `../db/tests/` do *gate* 8 esgotou os 900 s do `gate_bd.py` com a máqui
 | 4 | Pagamento autenticado leva o ciclo a `paga`; ×10 → 1 transição e 1 evento de ciclo pago | **satisfeito** | `test_dez_vezes_o_mesmo_pagamento_da_uma_transicao_e_um_evento`: dez `pagamento_confirmado` com `hmac` e o mesmo `provider_event_id`, um aceite, cobrança e ciclo `paga`, **um** envelope no *outbox*, validado contra o contrato (`jsonschema`). Lido como o **facto** autenticado no *ledger* e não como o envelope `payment.confirmed`, que a cobrança de ciclo não emite (dívida 213). `test_o_ciclo_nao_fica_paga_sem_a_cobranca_paga` e `test_o_grafo_do_ciclo` medem que o `paga` só se atinge por aí; `test_a_pme_nao_paga_o_proprio_ciclo_pelo_ledger` que o «autenticado» não se escreve à mão (`hmac` e `consulta` pelo `kamba_app` → `42501`); `test_um_ciclo_pago_nao_recebe_cobranca_nova` e `test_o_pagamento_de_um_ciclo_anulado_fica_no_ledger_e_nao_o_paga` que um ciclo dá um pagamento e um evento |
 | 5 | Com `ManualProvider`, confirmação de ops (`actor_kind='ops'`), motivo obrigatório, duas pessoas distintas; uma não conclui | **satisfeito** | `test_uma_aprovacao_nao_conclui_e_a_segunda_de_outra_pessoa_conclui` (a mesma pessoa duas vezes não conta; o evento sai com `ops`, `manual` e o motivo), `test_sem_motivo_ou_com_outro_valor_nao_ha_aprovacao`, `test_o_ledger_recusa_a_confirmacao_manual_sem_a_dupla` (uma aprovação, ou `actor_kind='dono'`, pela porta do *ledger* directa), `test_duas_aprovacoes_nao_servem_outro_actor_nem_outro_tipo`, `test_duas_aprovacoes_sem_motivo_no_evento_nao_entram`, `test_uma_aprovacao_de_outro_tenant_nao_conta` e `test_uma_confirmacao_manual_do_dono_nao_entra_numa_cobranca_de_ciclo`. **O limite, dito:** a base garante dois `actor_id` diferentes e não autentica pessoas — quem autentica é a consola, no IdP, com MFA (KAM-196); um chamador com a credencial do `kamba_pay` que inventasse dois identificadores passava. É a forma do `review_decision_log.revisor_id` da `0048`, e está escrita em `../docs/billing.md` §2 |
 | 6 | Linha nova de `price_book` não altera ciclos em `cobranca_emitida`; só o seguinte; fica no `audit_log` | **satisfeito** | `test_o_preco_novo_nao_toca_no_ciclo_emitido_e_fica_auditado` (o ciclo mantém o valor; o seguinte abre com o novo; uma linha `price.update` com a entidade `price_book` e o actor `staff`), `test_o_valor_de_um_ciclo_nao_muda_depois_de_abrir`, `test_um_preco_sem_actor_nao_entra_e_so_o_lote_escreve`. O preço é o do **início** do período (`precoEmVigor`, em `pagamentos.billing.test.ts`) |
-| 7 | `commission_enabled=false` por omissão, global e por tenant; só `sombra`; `UNIQUE (payment_event_id)`; ligar sem `parecer_ref` falha no arranque | **parcial** — a guarda existe e não há arranque que a chame; credor **KAM-058** | `verificarComissao` em `pagamentos.arranque.test.ts` (sete ensaios: global, por tenant, em branco, desligado explícito, com parecer, e pelo `verificarArranque`). Na base: `test_so_sombra_e_so_o_calculo_da_taxa`, `test_a_sombra_mede_o_pagamento_autenticado_uma_vez` (o `UNIQUE` absorve a repetição), `test_a_sombra_nao_deriva_de_um_evento_que_nao_e_pagamento_autenticado` e `test_um_pagamento_confirmado_manual_nao_entra_na_sombra`. **Relido pelo KAM-534 (2026-12-30):** os processos que correm a cobrança não ligam a comissão nem a sombra, e nenhum chama o `verificarArranque` ao arrancar. A caixa continua por marcar, até haver um processo que leia a `commission_enabled` |
+| 7 | `commission_enabled=false` por omissão, global e por tenant; só `sombra`; `UNIQUE (payment_event_id)`; ligar sem `parecer_ref` falha no arranque | **satisfeito** desde 2026-12-31 | `verificarComissao` em `pagamentos.arranque.test.ts` (sete ensaios: global, por tenant, em branco, desligado explícito, com parecer, e pelo `verificarArranque`). Na base: `test_so_sombra_e_so_o_calculo_da_taxa`, `test_a_sombra_mede_o_pagamento_autenticado_uma_vez` (o `UNIQUE` absorve a repetição), `test_a_sombra_nao_deriva_de_um_evento_que_nao_e_pagamento_autenticado` e `test_um_pagamento_confirmado_manual_nao_entra_na_sombra`. **Relido pelo KAM-534 (2026-12-30):** os processos que correm a cobrança não ligam a comissão nem a sombra, e nenhum chama o `verificarArranque` ao arrancar. A caixa ficou por marcar até haver um processo que lesse a `commission_enabled`. **Desde 2026-12-31 é o `pay`:** `services/pay/tests/config.test.ts`, «a comissao, global ou de uma loja, sem a referencia do parecer nao arranca» e «o processo verdadeiro sai com 2 e diz porque». A sombra continua sem correr, porque a taxa não está decidida |
 | 8 | Mudar o plano actualiza os `entitlements` na mesma transacção; `em_atraso` mantém os limites | **satisfeito** | `test_o_plano_e_os_entitlements_mudam_numa_instrucao` (o `SQL_MUDAR_PLANO`: subscrição, `tenants.plano`, os módulos do plano garantidos e os outros desligados, numa só instrução), `test_em_atraso_mantem_os_limites` (o `ten_tecto` não muda, e a subscrição continua a abrir ciclo), `test_so_o_lote_muda_o_plano` |
 | 9 | Nenhum documento fiscal emitido; um teste confirma que não há rota nem função de emissão (C-04) | **satisfeito** | `billing: criterio 9` em `pagamentos.billing.test.ts`: varre `packages/`, `services/` e `libs/` (mais de cem ficheiros — o zero tem controlo), afirma que nenhuma classe implementa a `InvoiceProvider` e que nenhuma função nem rota emite factura, e prova que os detectores mordem num texto que emite |
 | 10 | Processo definido para a factura-recibo da assinatura; `InvoiceProvider` como gancho, implementação Diferida | **satisfeito**, como *proposta* | `../docs/billing.md` §3: o processo manual registado do Piloto, com software certificado pela AGT **por escolher** (D7) e **a confirmar por parecer**; a porta com os seis métodos do `04` §13 em `billing.ts`, sem implementação |
 
 | # | Definition of Done | Estado | O que se mediu |
 |---|---|---|---|
-| 1 | Todos os critérios satisfeitos e demonstráveis | **parcial** | Nove dos dez; o 7 fica parcial na metade do arranque, com credor KAM-058 |
+| 1 | Todos os critérios satisfeitos e demonstráveis | **satisfeito** desde 2026-12-31 | Os dez; o 7 fechou com a guarda no arranque do `pay` |
 | 2 | Plataforma sem fundos: receita da KAMBÁ como comerciante; sem retenção nem repasse; comissão desligada | **satisfeito** | A cobrança de ciclo só numa conta de `plataforma_receita_propria` (G-1, critério 3); nenhuma escrita de dinheiro sai da plataforma (o `refund` e o `payout` continuam `NOT_SUPPORTED`); a comissão é sombra por restrição da base e por guarda de arranque (critério 7). As cinco colunas `_minor` novas estão no `EM_UNIDADE_MENOR` de `../db/tests/test_catalogo.py`, cada uma com a razão de não ser um saldo (ADR-L008) |
 | 3 | Pagamento só por evento autenticado ou confirmação humana de ops com dupla aprovação | **satisfeito** | O gatilho `billing_cycles_transicao` (o `paga` exige a cobrança `paga` no *ledger*) e o `payment_events_g8_ops`; critérios 4 e 5 |
 | 4 | Idempotência: ciclos e cobranças com chave e teste de repetição | **satisfeito** | `billing_cycles_periodo_uq` e o `payment_charges_billing_tentativa_uq` da `0029`, com `ON CONFLICT` no *job*; o *job* ×2 e o pagamento ×10 (critérios 2 e 4); nenhuma cobrança nova num ciclo pago ou anulado (`payment_charges_ciclo_vivo`); a aprovação repetida da mesma pessoa (`billing_ops_approvals_pessoa_uq`) |
