@@ -247,14 +247,16 @@ class TestGuiaNaBase(ComBase):
         guia na mesma transaccao. Falha no dia em que houver uma.
 
         A `revisao_caso_responder` (KAM-540) e a excepcao: le o guia do caso que
-        solta, e a aplicacao nao a executa."""
+        solta, e a aplicacao nao a executa. A `dono_no_numero_da_loja` (KAM-616) e
+        outra: filtra pela loja do contexto e so devolve um booleano, mesmo com a
+        variavel ligada (`tests_pagamentos`, `test_uma_loja_nao_confirma_a_de_outra`)."""
         self.assertEqual(
             self.consultar(
                 "SELECT p.proname::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
                 "WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
                 "AND p.prosrc ILIKE '%%onboarding_guia%%' ORDER BY 1"
             ),
-            [("guia_caso_por_phone_number_id",), ("revisao_caso_responder",)],
+            [("dono_no_numero_da_loja",), ("guia_caso_por_phone_number_id",), ("revisao_caso_responder",)],
         )
         self.assertEqual(
             self.consultar(

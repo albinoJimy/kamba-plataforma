@@ -11,6 +11,7 @@ import { paginaDeVolta } from "../src/documentos/pagina.ts";
 import { paginaDeRegisto } from "../src/pagina.ts";
 import { paginaDeRecusaDaLigacao } from "../src/pagina_guia.ts";
 import { paginaDosAvisos } from "../src/painel/avisos_sms.ts";
+import { paginaDaConta } from "../src/painel/conta_bancaria.ts";
 import { paginaDaSaida } from "../src/painel/encerramento.ts";
 import { paginaDoEmail } from "../src/painel/email_de_entrada.ts";
 import { paginaDoCodigoDaLigacao, paginaSemSessao } from "../src/painel/pagina.ts";
@@ -22,6 +23,7 @@ const N = "0123456789abcdef0123456789abcdef";
 const AGORA = new Date("2026-12-28T09:00:00.000Z");
 const troca = { estado: "pendente", prazo: new Date("2026-12-31T09:00:00.000Z"), daqui: true, daKamba: false } as const;
 
+const DEPOIS = new Date(AGORA.getTime() + 300_000);
 const EMAIL = { estado: "provado", emailMascarado: "a••@loja.example" } as const;
 const SAIDA = {
   origem: "titular", d0: AGORA, canceladoAt: null, cancelavelAte: null, fases: [], certificado: false,
@@ -35,6 +37,9 @@ const PAGINAS: Readonly<Record<string, readonly string[]>> = {
   "painel/pagina.ts": [paginaSemSessao(N), paginaDoCodigoDaLigacao(N, "bilhete")],
   "painel/avisos_sms.ts": [paginaDosAvisos(N, { estado: "por_provar", numeroMascarado: "••• 789" })],
   "painel/email_de_entrada.ts": [paginaDoEmail(N, { estado: "nenhum" })],
+  "painel/conta_bancaria.ts": [
+    paginaDaConta(N, { actual: null, pedido: { id: "p", iban: "AO06", prazo: DEPOIS, smsAte: DEPOIS }, porSms: true, foraDoNumeroDaLoja: false, esperaAte: null }, true, AGORA),
+  ],
   "painel/encerramento.ts": [paginaDaSaida(N, null, EMAIL), paginaDaSaida(N, SAIDA, EMAIL)],
   "painel/telefone.ts": [paginaDoTelefone(N, null, AGORA), paginaDoTelefone(N, troca, AGORA)],
   "documentos/pagina.ts": [paginaDeVolta(N, "desafio", 1)],
@@ -61,6 +66,7 @@ test("uma página nova que peça um código entra neste ensaio", () => {
 });
 
 test("o SMS do código diz «KAMBA», como a página promete", () => {
+  assert.match(MODELOS.otp_conta_bancaria.corpo, /^KAMBA: /);
   assert.match(MODELOS.otp_posse_telefone.corpo, /^KAMBA: /);
   // Sem fornecedor escolhido não se promete um remetente.
   assert.match(PROCURAR_O_SMS, /^<p>O texto do SMS diz «KAMBA»\. .*sem o telefone tocar.*marcado como spam.*pasta de spam/);

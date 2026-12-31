@@ -334,7 +334,8 @@ def pessoas(dobrado: str, original: str, do_catalogo: frozenset[str]) -> Iterato
     for achado in _NOMES_SEGUIDOS.finditer(original):
         inicio, fim = achado.span()
         palavras = [p for p in dobrado[inicio:fim].split() if p not in ("da", "de", "do", "dos", "das", "e")]
-        if palavras[0] in _NAO_E_PESSOA or not livre(inicio, fim):
+        # «Dá para entregar?» e «De que cor?»: uma ligacao com maiuscula, sozinha, nao e nome nenhum.
+        if not palavras or palavras[0] in _NAO_E_PESSOA or not livre(inicio, fim):
             continue
         apresentado = _APRESENTA.search(dobrado[max(0, inicio - 45) : inicio]) is not None
         # Dois nomes conhecidos seguidos sao um nome completo, sem gatilho.

@@ -57,6 +57,7 @@ CATALOGO = "sku;nome;categoria;preco_tipo;preco_kz;stock;codigo_barras\n" + "".j
 TITULAR = "Loja da Rita, Lda"
 #: O algarismo de controlo esta certo, e a conta nao existe.
 IBAN = "AO29000000000000000123456"
+OUTRO_IBAN = "AO73000000000000000654321"
 
 
 def _kek(kid: str) -> str:
@@ -246,7 +247,7 @@ class TestLojaNova(unittest.TestCase):
         achados: list[str] = []
 
         def chegou() -> bool:
-            achados[:] = re.findall(r"codigo de confirmacao e (\d+)", " ".join(self.kassala.do_telefone(telefone or self.telefone)[ja:]))
+            achados[:] = re.findall(r"(?:codigo de confirmacao e|KAMBA:) (\d+)", " ".join(self.kassala.do_telefone(telefone or self.telefone)[ja:]))
             return bool(achados)
 
         self.ate("o SMS com o codigo", chegou, 30)
@@ -267,10 +268,11 @@ class TestLojaNova(unittest.TestCase):
         try:
             self._o_dono_faz_o_teste(ligada)
             self._um_cliente_recebe_resposta()
-            self._o_dono_passa_a_outro_numero()
-            self._o_dono_escreve_a_conta_bancaria()
+            self._o_dono_confirma_a_conta_por_sms()
             self._o_dono_diz_onde_se_levanta()
             self._um_cliente_encomenda_e_recebe_as_instrucoes()
+            self._o_dono_passa_a_outro_numero()
+            self._o_dono_muda_a_conta_pelo_whatsapp()
         except AssertionError as erro:  # o `Cliente` nao sabe dizer onde a loja parou
             raise AssertionError(f"{erro}{self._onde_parou()}") from erro
         self._nada_saiu_por_fora()
@@ -431,19 +433,43 @@ class TestLojaNova(unittest.TestCase):
         self.ate("a resposta ao cliente", lambda: any("Camisa de linho" in json.dumps(e["corpo"]) for e in cliente.aceites()), 60)
         cliente.exigir_substitutas()
 
+    def _o_dono_confirma_a_conta_por_sms(self) -> None:
+        """KAM-616: o numero do dono e o da loja, porque o registo nao aceita outro, e o WhatsApp dela nao escreve a si propria."""
+        pagina = self.fazer("GET", "/painel/conta-bancaria").decode()
+        self.assertIn('data-codigo="sms"', pagina)
+        self.assertNotIn('data-numero="da_loja"', pagina)
+        dados = {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": IBAN}
+        ja = len(self.kassala.do_telefone(self.telefone))
+        dito, _ = self.pedir("POST", "/painel/conta-bancaria", dados)
+        if dito == 429:  # um codigo por minuto para cada telefone
+            time.sleep(61)
+            self.assertEqual(self.fazer("POST", "/painel/conta-bancaria", dados), {})
+        codigo = self.codigo_do_sms(ja)
+        self.assertIn(f"muda a conta da sua loja para a que acaba em {IBAN[-4:]}", self.kassala.do_telefone(self.telefone)[-1])
+        [pedido] = re.findall(r'name="pedido" value="([0-9a-f-]{36})"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        errado = f"{(int(codigo) + 1) % 1_000_000:06d}"
+        self.assertEqual(self.fazer("POST", "/painel/conta-bancaria/confirmar", {"pedido": pedido, "codigo": errado}, codigo=409)["erro"], "errado")
+        self.assertEqual(self._contas(), [(None,)])
+        self.fazer("POST", "/painel/conta-bancaria/confirmar", {"pedido": pedido, "codigo": codigo})
+        self.assertEqual(self._contas(), [(IBAN,)])
+
     def _o_dono_passa_a_outro_numero(self) -> None:
-        """O numero do dono e o da loja, porque o registo nao aceita outro, e a conta confirma-se de fora dele."""
-        self.assertIn('data-numero="da_loja"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        self._passa_a_hora_dos_codigos()
         novo, antigo = f"+244{self.outro}", f"+244{self.telefone}"
         self._codigo_da_troca(novo, "novo", "pendente")
         self._codigo_da_troca(antigo, "antigo", "feita", novo=novo)
         self.biscoitos.clear()  # a troca acaba as sessoes, e o dono entra com o numero novo
         time.sleep(2)  # a sessao guarda-se ao segundo, e uma do segundo da troca ainda cai com ela
+        self._passa_a_hora_dos_codigos()
         ja = len(self.kassala.do_telefone(self.outro))
         bilhete = self.fazer("POST", "/painel/codigo", {"telefone": novo})["referencia"]
         self.fazer("POST", "/painel/verificar", {"referencia": bilhete, "codigo": self.codigo_do_sms(ja, self.outro)})
-        self.assertNotIn('data-numero="da_loja"', self.fazer("GET", "/painel/conta-bancaria").decode())
+        self.assertNotIn('data-codigo="sms"', self.fazer("GET", "/painel/conta-bancaria").decode())
         self.dono = Cliente(self.rua, f"244{self.outro}")
+
+    def _passa_a_hora_dos_codigos(self) -> None:
+        """Um codigo por minuto e tres por hora para cada telefone, e aqui a hora nao se espera."""
+        self.admin.cursor().execute("DELETE FROM platform.onboarding_contador WHERE chave LIKE 'otp:envios:%%'")
 
     def _codigo_da_troca(self, telefone: str, numero: str, estado: str, **mais: str) -> None:
         ja = len(self.kassala.do_telefone(telefone[4:]))
@@ -455,16 +481,17 @@ class TestLojaNova(unittest.TestCase):
         feito = self.fazer("POST", "/painel/telefone/verificar", {"telefone": telefone, "numero": numero, "codigo": codigo, **mais})
         self.assertEqual(feito["estado"], estado)
 
-    def _o_dono_escreve_a_conta_bancaria(self) -> None:
-        dados = {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": IBAN}
+    def _o_dono_muda_a_conta_pelo_whatsapp(self) -> None:
+        dados = {"banco": "Banco de Ensaio", "titular": TITULAR, "iban": OUTRO_IBAN}
         pagina = self.fazer("GET", "/painel/conta-bancaria").decode()
         self.assertIn('data-espera="numero_novo"', pagina)
         self.assertNotIn('name="iban"', pagina)
         # Quem saltasse a pagina e pedisse o codigo na mesma ouvia a recusa.
         cedo = self.fazer("POST", "/painel/conta-bancaria", dados)["codigo"]
         self.dono.dizer(f"CONTA {cedo}", rotulo="o codigo da conta, no primeiro dia")
-        self.assertIn("há menos de 24 horas", self.dono.textos()[-1])
-        self.assertEqual(self._contas(), [(None,)], "quem mudou de numero hoje nao muda a conta")
+        # O aviso da encomenda de ha pouco chega ao numero novo na mesma altura, e pode chegar antes da resposta.
+        self.ate("a recusa do primeiro dia", lambda: "há menos de 24 horas" in " ".join(self.dono.textos()), 60)
+        self.assertEqual(self._contas(), [(IBAN,)], "quem mudou de numero hoje nao muda a conta")
         # O dia nao se espera: recuam-se as duas horas da troca. O dono pede outro codigo, porque o primeiro so serve uma hora.
         relogio = self.admin.cursor()
         relogio.execute(
@@ -475,7 +502,7 @@ class TestLojaNova(unittest.TestCase):
         self.assertIn('name="iban"', self.fazer("GET", "/painel/conta-bancaria").decode())
         codigo = self.fazer("POST", "/painel/conta-bancaria", dados)["codigo"]
         self.dono.dizer(f"CONTA {codigo}", rotulo="o codigo da conta, um dia depois")
-        self.ate("a conta confirmada pelo dono", lambda: self._contas() == [(IBAN,)], 30)
+        self.ate("a conta confirmada pelo dono", lambda: self._contas() == [(OUTRO_IBAN,)], 30)
 
     def _contas(self) -> list[tuple]:
         return self.ler("SELECT iban FROM platform.payment_accounts WHERE tenant_id = %s AND estado = 'ativo'", self.loja)

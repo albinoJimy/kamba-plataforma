@@ -51,6 +51,8 @@ export interface OpcoesDeSmsLocal {
   readonly sms: SmsProvider;
   /** A chave **actual** do anel da `pepper_sms_destino`. **Não** a da inscrição. */
   readonly pepperDoDestino: Uint8Array;
+  /** Os quatro últimos algarismos da conta que o código confirma (KAM-616). Sem isto, o texto é o da posse do telefone. */
+  readonly contaQueAcabaEm?: string;
 }
 
 /** O OTP por SMS de agregador local. É o canal do Piloto. */
@@ -59,10 +61,12 @@ export class OtpPorSmsLocal implements OtpProvider {
   readonly disponivel: boolean;
   readonly #sms: SmsProvider;
   readonly #pepper: Uint8Array;
+  readonly #ibanFim: string | undefined;
 
   constructor(opcoes: OpcoesDeSmsLocal) {
     this.#sms = opcoes.sms;
     this.#pepper = opcoes.pepperDoDestino;
+    this.#ibanFim = opcoes.contaQueAcabaEm;
     this.disponivel = !(opcoes.sms instanceof SmsDesligado);
   }
 
@@ -74,10 +78,9 @@ export class OtpPorSmsLocal implements OtpProvider {
   ): Promise<void> {
     // O único `revelar()` deste módulo. Ver a nota do ficheiro.
     const destino = cunharDestino(telefone.revelar(), this.#pepper);
-    // O nome do modelo é literal e não configurável: o registo de
-    // `../sms/modelos.ts` é fechado, e um modelo em configuração era texto de
-    // SMS escolhido fora de um diff.
-    await this.#sms.send(destino, "otp_posse_telefone", { codigo, validade_min: validadeMin }, chave);
+    // Os dois modelos estão no código e nunca na configuração: um configurável era texto de SMS escolhido fora de um diff.
+    if (this.#ibanFim === undefined) await this.#sms.send(destino, "otp_posse_telefone", { codigo, validade_min: validadeMin }, chave);
+    else await this.#sms.send(destino, "otp_conta_bancaria", { codigo, iban_fim: this.#ibanFim, validade_min: validadeMin }, chave);
   }
 }
 

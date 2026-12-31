@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.358"
+versao_dicionario: "1.360"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40152,6 +40152,100 @@ entradas:
       - "por_atribuir"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.228"
+    conceito: "O número do dono é o da loja"
+    canonico: "platform.dono_no_numero_da_loja()"
+    literais:
+      - "platform.dono_no_numero_da_loja()"
+    nomes:
+      - "platform.dono_no_numero_da_loja"
+    nomes_nota:
+      - "kamba_identity"
+      - "onboarding_guia.numero_confirmado"
+    variantes_literais: []
+  - seccao: "3.228"
+    conceito: "O código mandado"
+    canonico: "payment_account_changes.sms_hmac, payment_account_changes.sms_prazo e payment_account_changes.sms_tentativas"
+    literais:
+      - "payment_account_changes.sms_hmac"
+      - "payment_account_changes.sms_prazo"
+      - "payment_account_changes.sms_tentativas"
+    nomes:
+      - "payment_account_changes.sms_hmac"
+      - "payment_account_changes.sms_prazo"
+      - "payment_account_changes.sms_tentativas"
+    nomes_nota:
+      - "sms_hmac"
+    variantes_literais: []
+  - seccao: "3.228"
+    conceito: "Guardá-lo"
+    canonico: "platform.conta_bancaria_sms_guardar(p_id, p_hmac)"
+    literais:
+      - "platform.conta_bancaria_sms_guardar(p_id, p_hmac)"
+    nomes:
+      - "platform.conta_bancaria_sms_guardar"
+      - "p_id"
+      - "p_hmac"
+    nomes_nota:
+      - "kamba_identity"
+    variantes_literais: []
+  - seccao: "3.228"
+    conceito: "Confirmar com ele"
+    canonico: "platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)"
+    literais:
+      - "platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)"
+    nomes:
+      - "platform.conta_bancaria_confirmar_por_sms"
+      - "p_id"
+      - "p_hmac"
+    nomes_nota:
+      - "kamba_identity"
+      - "errado"
+      - "invalido"
+      - "platform.conta_bancaria_confirmar"
+    variantes_literais: []
+  - seccao: "3.228"
+    conceito: "O SMS"
+    canonico: "otp_conta_bancaria"
+    literais:
+      - "otp_conta_bancaria"
+    nomes:
+      - "otp_conta_bancaria"
+    nomes_nota:
+      - "iban_fim"
+    variantes_literais: []
+  - seccao: "3.228"
+    conceito: "Escrever o código"
+    canonico: "POST /painel/conta-bancaria/confirmar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "pedido"
+      - "codigo"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "A ligação de um uso curto do kamba_app"
+    canonico: "kamba-agr:curta"
+    literais:
+      - "kamba-agr:curta"
+    nomes:
+      - "kamba_app"
+      - "kamba"
+      - "agr"
+      - "curta"
+    nomes_nota:
+      - "application_name"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "Quantas ficam guardadas"
+    canonico: "CURTAS_GUARDADAS"
+    literais:
+      - "CURTAS_GUARDADAS"
+    nomes:
+      - "CURTAS_GUARDADAS"
+    nomes_nota:
+      - "LIGACOES_DO_PROCESSO"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43122,6 +43216,31 @@ tabelas:
     assinatura: "platform.custo_das_lojas_ler(p_mes)"
     seccao: "3.223"
     conceito: "Custo e cobrança de cada loja num mês"
+  - nome: "dono_no_numero_da_loja"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.dono_no_numero_da_loja()"
+    seccao: "3.228"
+    conceito: "O número do dono é o da loja"
+  - nome: "conta_bancaria_sms_guardar"
+    esquema: "platform"
+    colunas:
+      - "p_id"
+      - "p_hmac"
+    aberta: false
+    assinatura: "platform.conta_bancaria_sms_guardar(p_id, p_hmac)"
+    seccao: "3.228"
+    conceito: "Guardá-lo"
+  - nome: "conta_bancaria_confirmar_por_sms"
+    esquema: "platform"
+    colunas:
+      - "p_id"
+      - "p_hmac"
+    aberta: false
+    assinatura: "platform.conta_bancaria_confirmar_por_sms(p_id, p_hmac)"
+    seccao: "3.228"
+    conceito: "Confirmar com ele"
 
 dominios:
   - coluna: "consent_event.purpose"

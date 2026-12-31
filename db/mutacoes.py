@@ -838,6 +838,7 @@ AV_CONTRATO = "packages/core-ts/src/avisos/contrato.ts"
 AGR = "tests_agr"
 AG_SQL = "services/agr/src/kamba_agr/consultas.py"
 AG_TURNO = "services/agr/src/kamba_agr/turno.py"
+AG_LIGACAO = "services/agr/src/kamba_agr/ligacao.py"
 AG_PASSOS = "services/agr/src/kamba_agr/passos_do_turno.py"
 AG_TRANCAS = "services/agr/src/kamba_agr/trancas.py"
 AG_MENSAGENS = "services/agr/src/kamba_agr/mensagens.py"
@@ -10803,6 +10804,21 @@ MUTACOES = [
      "acabou(base.turn_id, erro)", "acabou(base.turn_id)", AGR_UNIT),
     ("passos: medem-se mesmo com a flag desligada", "services/agr/src/kamba_agr/__main__.py",
      'if os.environ.get(VARIAVEL_DOS_PASSOS, "") != "ligada":', "if False:", AGR_UNIT),
+    # KAM-617.
+    ("ligacoes curtas: a que falhou a meio serve a loja seguinte", AG_LIGACAO,
+     "        self._falhou = True\n", "", AGR_UNIT),
+    ("ligacoes curtas: guarda-se uma com a transaccao aberta", AG_LIGACAO,
+     'and not getattr(ligacao, "_in_transaction", True)', "", AGR_UNIT),
+    ("ligacoes curtas: um segundo close() devolve a que ja e de outro", AG_LIGACAO,
+     "ligacao, self._ligacao = self._ligacao, None", "ligacao = self._ligacao", AGR_UNIT),
+    ("ligacoes curtas: empresta-se uma que caiu parada", AG_LIGACAO,
+     "        if not morreu_parada(guardada):\n            return _Emprestada(guardada)", "        if True:\n            return _Emprestada(guardada)", AGR_UNIT),
+    ("ligacoes curtas: guardam-se sem limite", AG_LIGACAO,
+     "if len(_GUARDADAS) >= CURTAS_GUARDADAS:", "if False:", AGR_UNIT),
+    ("ligacoes curtas: as guardadas tiram o lugar a quem precisa", AG_LIGACAO,
+     "        _fechar(_tirar_guardada())\n", "", AGR_UNIT),
+    ("ligacoes curtas: cada uso volta a abrir a sua", AG_LIGACAO,
+     "limpa and not morreu_parada(ligacao) and _guardar(ligacao)", "False", AGR_UNIT),
     # KAM-586.
     ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
      'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
@@ -16626,6 +16642,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_assuntos_do_pedido",  # KAM-583
     "test_estado_da_conversa",  # KAM-587
     "test_passos_do_turno",  # KAM-612
+    "test_ligacoes_curtas",  # KAM-617
     "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",

@@ -119,9 +119,13 @@ O sintoma, quando aparecer, é um `TrancaNaoLargadaError`: o
 correram em ligações diferentes. Está a levantar de propósito — sem ler o
 resultado do `unlock`, este defeito não tem onde aparecer.
 
-Diagnóstico: as duas ligações do AGR identificam-se em `pg_stat_activity` como
-`kamba-agr:leitura` e `kamba-agr:tranca`. Uma tranca presa é uma sessão
-`kamba-agr:tranca` com uma linha `advisory` em `pg_locks`.
+Diagnóstico: as ligações do AGR identificam-se em `pg_stat_activity`. Uma tranca
+presa é uma sessão `kamba-agr:tranca` com uma linha `advisory` em `pg_locks`.
+
+A leitura, o llm, os eventos, as mensagens, as acções, a saída e o estado da venda
+partilham as `kamba-agr:curta` (KAM-617): o `close()` guarda até três para o uso
+seguinte, e fecha a que falhou ou ficou com uma transacção aberta. A loja de cada
+uso é local à transacção, e por isso **só se usam com `tenant_guard.tx`**.
 
 ### 3.2 O `lockDuration` do *job* tem de cobrir o turno inteiro
 
@@ -3333,3 +3337,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.113 | 2026-12-31 | KAM-612 | §6: quanto demora cada passo de uma resposta, atrás de flag desligada |
 | 1.114 | 2026-12-31 | KAM-604 | §7-J: quem classifica sabe de que artigos da loja a mensagem fala, e não os esconde |
 | 1.115 | 2026-12-31 | KAM-607 | §7-J: o perigo pergunta-se à parte, e o modelo deixa de poder desmentir o que se reconhece com segurança. |
+| 1.116 | 2026-12-31 | KAM-617 | §3.1: as ligações curtas à base reaproveitam-se |
