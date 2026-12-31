@@ -40211,7 +40211,8 @@ entradas:
       - "otp_conta_bancaria"
     nomes:
       - "otp_conta_bancaria"
-    nomes_nota: []
+    nomes_nota:
+      - "iban_fim"
     variantes_literais: []
   - seccao: "3.228"
     conceito: "Escrever o código"
@@ -40219,6 +40220,7 @@ entradas:
     literais: []
     nomes: []
     nomes_nota:
+      - "pedido"
       - "codigo"
     variantes_literais: []
 

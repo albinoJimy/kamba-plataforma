@@ -38,7 +38,7 @@ const PAGINAS: Readonly<Record<string, readonly string[]>> = {
   "painel/avisos_sms.ts": [paginaDosAvisos(N, { estado: "por_provar", numeroMascarado: "••• 789" })],
   "painel/email_de_entrada.ts": [paginaDoEmail(N, { estado: "nenhum" })],
   "painel/conta_bancaria.ts": [
-    paginaDaConta(N, { actual: null, pedido: { iban: "AO06", prazo: DEPOIS, smsAte: DEPOIS }, porSms: true, foraDoNumeroDaLoja: false, esperaAte: null }, true, AGORA),
+    paginaDaConta(N, { actual: null, pedido: { id: "p", iban: "AO06", prazo: DEPOIS, smsAte: DEPOIS }, porSms: true, foraDoNumeroDaLoja: false, esperaAte: null }, true, AGORA),
   ],
   "painel/encerramento.ts": [paginaDaSaida(N, null, EMAIL), paginaDaSaida(N, SAIDA, EMAIL)],
   "painel/telefone.ts": [paginaDoTelefone(N, null, AGORA), paginaDoTelefone(N, troca, AGORA)],

@@ -126,7 +126,7 @@ export const CARACTERES_POR_SEGMENTO = 160;
  * `motivo` e `causa` recebem o **código** de um motivo público da fila de
  * revisão e rendem o texto fixo dele — o inteiro, ou só a primeira frase.
  */
-export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa", "por_ver", "valor_minor", "data"] as const;
+export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa", "por_ver", "valor_minor", "data", "iban_fim"] as const;
 
 export type Parametro = (typeof PARAMETROS)[number];
 
@@ -156,6 +156,8 @@ export interface Parametros {
   readonly valor_minor?: bigint;
   /** Uma data `AAAA-MM-DD`. O texto leva só o dia e o mês. */
   readonly data?: string;
+  /** Os quatro últimos algarismos do IBAN novo da loja (KAM-616): quem lê o SMS confere a conta. Nunca o IBAN inteiro. */
+  readonly iban_fim?: string;
 }
 
 /** Acima disto recusa-se: é um zero a mais, e o texto deixava de caber. */
@@ -213,14 +215,15 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
       "Valido {validade_min} min. Nao partilhe este codigo.",
     parametros: ["codigo", "validade_min"],
   },
-  // KAM-616: diz o que o código faz, para quem não o pediu não o dar a ninguém. *Proposta*, por aprovar.
+  // KAM-616: diz o que o código faz e para que conta. Sem o fim do IBAN, o dono podia confirmar a conta que outra
+  // pessoa pediu, com o painel aberto noutra mão. *Proposta*, por aprovar.
   otp_conta_bancaria: {
     nome: "otp_conta_bancaria",
     finalidade: "otp",
     corpo:
-      "KAMBA: {codigo} muda a conta bancaria da sua loja. Valido {validade_min} min. " +
-      "Se nao foi voce, nao de este codigo a ninguem e fale com a KAMBA.",
-    parametros: ["codigo", "validade_min"],
+      "KAMBA: {codigo} muda a conta da sua loja para a que acaba em {iban_fim}. Valido {validade_min} min. " +
+      "Se nao foi voce, nao de o codigo e fale com a KAMBA.",
+    parametros: ["codigo", "iban_fim", "validade_min"],
   },
   // Os cinco avisos da fila de revisão (KAM-196). Nenhum diz o nome do dono, o
   // da loja ou um número; o motivo entra pelo código, com o texto fixo da fila.
@@ -536,6 +539,11 @@ function valorDe(parametro: Parametro, valor: unknown): string {
         throw new ParametroInvalidoError("data", "nao e uma data AAAA-MM-DD");
       }
       return `${valor.slice(8, 10)}/${valor.slice(5, 7)}`;
+    case "iban_fim":
+      if (typeof valor !== "string" || !/^\d{4}$/.test(valor)) {
+        throw new ParametroInvalidoError("iban_fim", "nao sao quatro algarismos");
+      }
+      return valor;
     case "motivo":
     case "causa":
       if (typeof valor !== "string" || !(MOTIVOS_PUBLICOS as readonly string[]).includes(valor)) {
@@ -610,6 +618,7 @@ export function comprimentoNoPiorCaso(nome: string): number {
     por_ver: porVer({ pedidos: POR_VER_MAXIMO + 1, pagamentos: POR_VER_MAXIMO + 1 }),
     valor_minor: kwanzas(VALOR_MAXIMO_MINOR),
     data: "31/12",
+    iban_fim: "9999",
   };
   return modelo.corpo.replace(MARCADOR, (inteiro, marcador: string) => {
     const valor = (piores as Readonly<Record<string, string | undefined>>)[marcador];
