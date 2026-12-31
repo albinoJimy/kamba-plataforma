@@ -6,7 +6,8 @@
  *                           o total não é a soma das linhas      -> só alerta
  * 4 reserva_sem_encomenda   reserva activa sem encomenda aberta  -> liberta-se, ou consome-se se já está paga
  *                           à espera de pagamento sem reserva    -> reserva-se outra vez
- *                           o contador não é a soma das reservas -> acerta-se pelas reservas
+ *                           o contador é menos do que as reservas -> sobe até elas
+ *                           o contador é mais do que as reservas  -> só alerta
  * 5 estado_divergente       o estado não é o do último registo   -> só alerta: vence `orders_mirror`
  * ```
  *
@@ -23,6 +24,11 @@
  * estiver: entre a fotografia e a correcção pode ter entrado um pagamento. Uma correcção que falha desfaz-se inteira e
  * a divergência fica aberta, para o alerta (`com_divergencias_abertas_age_seconds`).
  *
+ * ## O contador só sobe
+ *
+ * Descê-lo põe unidades à venda, e a soma das reservas não chega para saber se existem: antes da `0094` um consumo não
+ * descia nem o contador nem a quantidade, e o que está a mais no contador são unidades já vendidas e pagas.
+ *
  * ## Nunca muda o estado de uma encomenda
  *
  * O estado é o da encomenda, e `paga` só vem do PAY (ADR-013). Por isso não há linha no `order_state_log`: a causa
@@ -35,7 +41,7 @@ import { SQL_DIVERGENCIAS_ABERTAS, SQL_FECHAR_DIVERGENCIA, SQL_TRANCAR_ENCOMENDA
 import type { Encomendas } from "./transition.ts";
 import { FOLGA_MS, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import { fixarPrazo } from "../reservations/consumers.ts";
-import { SQL_TRANCAR_OFERTAS_DA_ENCOMENDA } from "../reservations/consultas.ts";
+import { SQL_TRANCAR_A_TROCA } from "../gestao/consultas.ts";
 import { commitReservation, lerReservas, releaseReservation, reserveStock } from "../reservations/reserve.ts";
 
 /** **Qualificada pelo esquema**: ver o `TABELA_DO_REGISTO` do `transition.ts` (KAM-178). */
@@ -54,7 +60,8 @@ export interface EncomendaFotografada {
   readonly estado: OrderState;
   readonly totalMinor: bigint;
   readonly entregaMinor: bigint;
-  readonly linhas: readonly Pick<LinhaDaEncomenda, "sku" | "qty" | "precoMinor" | "origemPreco">[];
+  /** `null` se alguma não se lê: uma encomenda estragada não esconde as outras da loja. */
+  readonly linhas: readonly Pick<LinhaDaEncomenda, "sku" | "qty" | "precoMinor" | "origemPreco">[] | null;
   /** Só as `ativa`. Uma linha pode sair de dois pontos de stock, em duas partes (KAM-391). */
   readonly activas: readonly { readonly lineNo: number; readonly sku: string; readonly qty: number }[];
   /** O `para` da última linha do `order_state_log`; `null` se nunca transitou. */
@@ -106,21 +113,23 @@ export function reconciliar(foto: Fotografia): readonly Divergencia[] {
     achadas.push({ tipo, orderId, detalhe: { sentido, correccao, causa: CAUSA_DA_RECONCILIACAO, ...mais } });
   };
   for (const c of foto.contadores) {
-    anotar("reserva_sem_encomenda", null, "contador", "acertar_contador", { sku: c.sku, contador: c.contador, reservas: c.reservas });
+    anotar("reserva_sem_encomenda", null, "contador", c.contador < c.reservas ? "acertar_contador" : null, { sku: c.sku, contador: c.contador, reservas: c.reservas });
   }
   for (const o of foto.encomendas) {
     const { orderId, estado } = o;
-    const soma = o.linhas.reduce((total, l) => total + totalDaLinha(l), o.entregaMinor);
-    // O total não se muda depois de criada: a saída é cancelar a encomenda, e a de uma cancelada já não interessa.
-    if (soma !== o.totalMinor && !SEM_DINHEIRO.includes(estado)) {
+    const soma = o.linhas?.reduce((total, l) => total + totalDaLinha(l), o.entregaMinor);
+    // As linhas e o total não se mudam depois de criada: a saída é cancelar a encomenda, e a de uma cancelada já não interessa.
+    if (soma === undefined) {
+      if (!SEM_DINHEIRO.includes(estado)) anotar("divergencia_de_linhas", orderId, "linhas_ilegiveis", null, { estado });
+    } else if (soma !== o.totalMinor && !SEM_DINHEIRO.includes(estado)) {
       anotar("divergencia_de_linhas", orderId, "total", null, { estado, total: `${o.totalMinor}`, soma: `${soma}` });
     }
     const reservadas = linhasDasReservas(o);
     if (o.activas.length > 0 && !PODE_TER_RESERVA.includes(estado)) {
       anotar("reserva_sem_encomenda", orderId, "reserva_sem_estado", SEM_DINHEIRO.includes(estado) ? "libertar" : "consumir", { estado, reservadas });
     } else if (o.activas.length === 0 && COM_RESERVA.includes(estado)) {
-      anotar("reserva_sem_encomenda", orderId, "estado_sem_reserva", "refazer", { estado });
-    } else if (o.activas.length > 0) {
+      anotar("reserva_sem_encomenda", orderId, "estado_sem_reserva", o.linhas === null ? null : "refazer", { estado });
+    } else if (o.activas.length > 0 && o.linhas !== null) {
       const pedidas = assinatura(o.linhas.map((l, i) => [i, l.sku, l.qty] as const));
       if (reservadas !== pedidas) anotar("divergencia_de_linhas", orderId, "reservas", "refazer", { estado, pedidas, reservadas });
     }
@@ -143,14 +152,16 @@ const FOTOGRAFIA = `
     FROM platform.orders_mirror o`;
 
 /**
- * As encomendas que podem divergir: as que esperam por pagamento, as mexidas no último dia, e qualquer uma com stock
- * guardado. Numa só instrução: as três metades são do mesmo instante, e uma transacção a meio não se vê.
+ * As encomendas que podem divergir: as que esperam por pagamento, as mexidas no último dia, qualquer uma com stock
+ * guardado, e as que têm uma divergência aberta, senão fechava-se ao fim de um dia sem ninguém lhe tocar. Numa só
+ * instrução: o que se lê é do mesmo instante, e uma transacção a meio não se vê.
  */
 export const SQL_FOTOGRAFIA = `${FOTOGRAFIA}
    WHERE o.tenant_id = $1
      AND (o.estado IN ('criada', 'aguarda_pagamento', 'pendente_confirmacao')
           OR o.atualizado_at > now() - interval '1 day'
-          OR o.id IN (SELECT a.order_id FROM platform.stock_reservations a WHERE a.tenant_id = o.tenant_id AND a.estado = 'ativa'))`;
+          OR o.id IN (SELECT a.order_id FROM platform.stock_reservations a WHERE a.tenant_id = o.tenant_id AND a.estado = 'ativa')
+          OR o.id IN (SELECT d.order_id FROM platform.order_reconciliation_issues d WHERE d.tenant_id = o.tenant_id AND d.estado = 'aberta'))`;
 
 export const SQL_FOTOGRAFIA_DE_UMA = `${FOTOGRAFIA}
    WHERE o.tenant_id = $1 AND o.id = $2`;
@@ -170,8 +181,7 @@ export const SQL_TRANCAR_OFERTA = `
   SELECT sku FROM platform.offer_terms WHERE tenant_id = $1 AND sku = $2 FOR UPDATE`;
 
 /**
- * **Noutra instrução, depois da tranca**: na mesma, a soma era a do instante em que se começou a esperar por ela. O
- * `CHECK` da `0033` recusa um contador acima do que há, e a divergência fica para uma pessoa.
+ * **Noutra instrução, depois da tranca**: na mesma, a soma era a do instante em que se começou a esperar por ela.
  */
 export const SQL_ACERTAR_CONTADOR = `
   UPDATE platform.offer_terms t
@@ -179,10 +189,25 @@ export const SQL_ACERTAR_CONTADOR = `
                              WHERE r.tenant_id = t.tenant_id AND r.sku = t.sku AND r.estado = 'ativa'),
          atualizado_at = clock_timestamp()
    WHERE t.tenant_id = $1 AND t.sku = $2
+     AND (SELECT coalesce(sum(r.qty), 0) FROM platform.stock_reservations r
+           WHERE r.tenant_id = t.tenant_id AND r.sku = t.sku AND r.estado = 'ativa')
+         BETWEEN t.stock_reservada + 1 AND coalesce(t.stock_quantidade, 9223372036854775807)
   RETURNING t.sku`;
 
 type Linha = Readonly<Record<string, unknown>>;
 const deJson = (valor: unknown): readonly Linha[] => (typeof valor === "string" ? JSON.parse(valor) : valor) as readonly Linha[];
+
+/** A base só exige que as linhas sejam uma lista. */
+function lerLinhas(valor: unknown): EncomendaFotografada["linhas"] {
+  const linhas = deJson(valor);
+  if (!linhas.every((x) => typeof x?.["sku"] === "string" && Number.isSafeInteger(x["qty"]) && /^\d+$/.test(String(x["preco_minor"])))) return null;
+  return linhas.map((x) => ({
+    sku: String(x["sku"]),
+    qty: Number(x["qty"]),
+    precoMinor: BigInt(String(x["preco_minor"])),
+    origemPreco: x["origem_preco"] as LinhaDaEncomenda["origemPreco"],
+  }));
+}
 
 function comoEncomenda(l: Linha): EncomendaFotografada {
   return {
@@ -190,12 +215,7 @@ function comoEncomenda(l: Linha): EncomendaFotografada {
     estado: String(l["estado"]) as OrderState,
     totalMinor: BigInt(String(l["total_minor"])),
     entregaMinor: BigInt(String(l["entrega_minor"] ?? 0)),
-    linhas: deJson(l["lines_snapshot"]).map((x) => ({
-      sku: String(x["sku"]),
-      qty: Number(x["qty"]),
-      precoMinor: BigInt(String(x["preco_minor"])),
-      origemPreco: x["origem_preco"] as LinhaDaEncomenda["origemPreco"],
-    })),
+    linhas: lerLinhas(l["lines_snapshot"]),
     activas: deJson(l["activas"]).map((r) => ({ lineNo: Number(r["line_no"]), sku: String(r["sku"]), qty: Number(r["qty"]) })),
     ultimoEstado: l["ultimo_estado"] === null ? null : (String(l["ultimo_estado"]) as OrderState),
   };
@@ -281,14 +301,20 @@ function exigir<T>(r: { readonly tipo: "ok"; readonly valor: T } | { readonly ti
 
 /** Larga o que houver e reserva as linhas da encomenda, com o prazo que ela já tinha. */
 async function refazer(e: Encomendas, o: EncomendaFotografada, expiraAt: unknown): Promise<void> {
+  if (o.linhas === null) throw new CorreccaoRecusada("as linhas nao se leem");
   const reservas = { repo: e.repo, ...(e.agora === undefined ? {} : { agora: e.agora }) };
   const agora = (e.agora?.() ?? new Date()).getTime();
-  // As ofertas todas de uma vez, pela ordem das trancas (KAM-501): a seguir liberta-se e torna-se a reservar.
-  await e.repo.noTenant(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA, [o.orderId]);
+  // As ofertas todas de uma vez, pela ordem das trancas (KAM-501): as que se largam e as que se tornam a reservar.
+  await e.repo.noTenant(SQL_TRANCAR_A_TROCA, [o.orderId, o.linhas.map((l) => l.sku)]);
   const prazos = (await lerReservas(reservas, o.orderId)).filter((r) => r.estado === "ativa").map((r) => new Date(r.expiraAt).getTime());
   if (prazos.length > 0) exigir(await releaseReservation(reservas, o.orderId, "expirada"), "libertar");
-  else if (expiraAt !== null && expiraAt !== undefined) prazos.push(new Date(expiraAt as string | Date).getTime() + FOLGA_MS);
-  // Quem a larga é a expiração da cobrança, e não este prazo: já passado, só tem de caber na coluna.
+  else {
+    const validaAte = expiraAt === null || expiraAt === undefined ? 0 : new Date(expiraAt as string | Date).getTime();
+    // Já ninguém a vai largar: prendia o artigo por uma cobrança que não se paga.
+    if (validaAte <= agora) throw new CorreccaoRecusada("a cobranca ja passou do prazo");
+    prazos.push(validaAte + FOLGA_MS);
+  }
+  // Um prazo já passado só tem de caber na coluna: quem a larga é a expiração da cobrança.
   const fim = Math.max(...prazos, agora + FOLGA_MS);
   exigir(
     await reserveStock(reservas, {
@@ -316,9 +342,13 @@ export async function corrigir(e: Encomendas, d: Aberta): Promise<"corrigida" | 
   if (correccao === "acertar_contador") {
     const sku = String(d.detalhe["sku"]);
     await e.repo.noTenant(SQL_TRANCAR_OFERTA, [sku]);
-    await e.repo.noTenant(SQL_ACERTAR_CONTADOR, [sku]);
+    const acertado = await e.repo.noTenant(SQL_ACERTAR_CONTADOR, [sku]);
+    if (acertado.length === 0) {
+      const ainda = (await e.repo.noTenant(SQL_CONTADORES_DIVERGENTES, [])).some((c) => c["sku"] === sku);
+      if (ainda) throw new CorreccaoRecusada("as reservas nao cabem no stock");
+    }
     await fechar(e, d.issueId);
-    return "corrigida";
+    return acertado.length === 0 ? "desapareceu" : "corrigida";
   }
   const orderId = String(d.orderId);
   // A encomenda primeiro, como o cancelamento e a expiração (KAM-399).

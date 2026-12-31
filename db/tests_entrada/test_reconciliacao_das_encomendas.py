@@ -66,17 +66,18 @@ class TestReconciliacaoDasEncomendas(ComReservas):
             " WHERE tenant_id = %s AND estado = %s ORDER BY 1, 2, 3", (self.tenant, estado))
         return [tuple(l) for l in self.semente.fetchall()]
 
-    def idade(self) -> float:
+    def idade(self, serie: str = "com_divergencias", flag: str = "ligada") -> float:
         """O que o `onboarding-lote` expoe ao alerta, com o papel dele e o codigo dele."""
         guiao = (
-            "import pg from 'pg'; const { DIVERGENCIAS_ABERTAS: m } = await import(process.cwd() + '/src/lote/retidos.ts');"
+            "import pg from 'pg'; const { DIVERGENCIAS_ABERTAS } = await import(process.cwd() + '/src/lote/retidos.ts');"
+            "const { PAGAMENTOS } = await import(process.cwd() + '/src/lote/pagamentos.ts'); const todas = [DIVERGENCIAS_ABERTAS, ...PAGAMENTOS];"
             "const c = new pg.Client({ connectionString: process.env.BASE }); await c.connect();"
-            "await m.ler(c, { error: (e) => { throw new Error(JSON.stringify(e)); } });"
-            "console.log(m.exposicao()); await c.end();"
+            "for (const m of todas) await m.ler(c, { error: (e) => { throw new Error(JSON.stringify(e)); } });"
+            "console.log(todas.map((m) => m.exposicao()).join('')); await c.end();"
         )
-        dito = self.acabar(node.lancar("services/onboarding-web", "--input-type=module", {"BASE": node.url_da_base("batch")}, "idade",
+        dito = self.acabar(node.lancar("services/onboarding-web", "--input-type=module", {"BASE": node.url_da_base("batch"), "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS": flag}, "idade",
                                        argumentos=("-e", guiao)))
-        return next(float(l.split()[1]) for l in dito.splitlines() if l.startswith("com_divergencias"))
+        return next(float(l.split()[1]) for l in dito.splitlines() if l.startswith(serie))
 
     # ------------------------------------------------------------- os ensaios
 
@@ -86,8 +87,8 @@ class TestReconciliacaoDasEncomendas(ComReservas):
         paga = self.pedido("paga", "paga")
         sem = self.pedido("sem", reservar=None)
         trocada = self.pedido("trocada", reservar=3)
-        self.criar_oferta(self.tenant, "contador", quantidade=9)
-        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 4 WHERE tenant_id = %s AND sku = 'contador'",
+        self.pedido("contador", reservar=1)
+        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 0 WHERE tenant_id = %s AND sku = 'contador'",
                              (self.tenant,))
         antes = {o: self.estado_de(o) for o in (certa, cancelada, expirada, paga, sem, trocada)}
         # Sem o interruptor, nada se le nem escreve: nem as cadeias da base se pedem.
@@ -110,7 +111,7 @@ class TestReconciliacaoDasEncomendas(ComReservas):
         self.assertEqual(self.reservas(trocada), [("libertada", "expirada", 3), ("ativa", None, 1)])
         self.assertEqual({s: self.stock_de(self.tenant, s) for s in ("certa", "cancelada", "expirada", "paga", "sem", "trocada", "contador")}, {
             "certa": (10, 1), "cancelada": (10, 0), "expirada": (10, 0), "paga": (9, 0), "sem": (10, 1), "trocada": (10, 1),
-            "contador": (9, 0)})
+            "contador": (10, 1)})
         self.assertEqual({o: self.estado_de(o) for o in antes}, antes)  # nunca mexe no estado
         # A que se refez fica com o prazo da cobranca, confirmado; a que foi trocada, com o que ja tinha.
         self.semente.execute(
@@ -127,13 +128,16 @@ class TestReconciliacaoDasEncomendas(ComReservas):
     def test_o_que_nao_se_corrige_fica_aberto_uma_vez_e_fecha_quando_passa(self) -> None:
         esgotada = self.pedido("esgotada", stock=0, reservar=None)
         total = self.pedido("total", total=TOTAL + 1)
+        # Como as vendas de antes da `0094`: descer o contador punha a venda tres unidades ja pagas.
+        self.criar_oferta(self.tenant, "vendidas", quantidade=10)
+        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 3 WHERE tenant_id = %s AND sku = 'vendidas'", (self.tenant,))
         estado = self.pedido("estado")
         self.semente.execute(
             "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
             "SELECT tenant_id, id, estado, 'cancelada', version + 1, 'ensaio', 'ops', 'x' FROM platform.orders_mirror WHERE id = %s",
             (estado,))
         esperadas = [("divergencia_de_linhas", "total", total), ("estado_divergente", "registo", estado),
-                     ("reserva_sem_encomenda", "estado_sem_reserva", esgotada)]
+                     ("reserva_sem_encomenda", "contador", None), ("reserva_sem_encomenda", "estado_sem_reserva", esgotada)]
         registo = self.job()
         self.assertEqual(self.divergencias(), esperadas)
         self.assertIn("reconciliacao_reserva_sem_encomenda_por_corrigir", registo)
@@ -158,7 +162,8 @@ class TestReconciliacaoDasEncomendas(ComReservas):
         self.semente.execute("UPDATE platform.offer_terms SET stock_quantidade = 2 WHERE tenant_id = %s AND sku = 'esgotada'", (self.tenant,))
         self.transitar(self.tenant, total, "aguarda_pagamento", "cancelada", 2, "cliente_cancela")
         self.job()
-        self.assertEqual(self.divergencias(), [esperadas[1]])
+        self.assertEqual(self.divergencias(), [esperadas[1], esperadas[2]])
+        self.assertEqual(self.stock_de(self.tenant, "vendidas"), (10, 3))
         self.assertEqual(self.reservas(esgotada), [("ativa", None, 1)])
         self.assertEqual(self.reservas(total), [("libertada", "cancelada", 1)])
 
@@ -203,11 +208,61 @@ class TestReconciliacaoDasEncomendas(ComReservas):
 
     def test_o_contador_acerta_se_com_a_reserva_que_entrava(self) -> None:
         """Quem reserva tranca a oferta: a soma le-se depois dela, senao perdia a reserva que acabou de entrar."""
-        encomenda = self.pedido("contador", reservar=None, estado="criada")
-        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 5 WHERE tenant_id = %s AND sku = 'contador'", (self.tenant,))
+        self.pedido("contador")
+        encomenda = self.criar_encomenda(self.tenant, linhas=[{**LINHAS[0], "sku": "contador"}])
+        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 0 WHERE tenant_id = %s AND sku = 'contador'", (self.tenant,))
         self.reservar(encomenda, "contador", 1, self.ensaio)
         processo = self.lancar()
         self._a_espera(processo)
         self._ensaio.commit()
         self.acabar(processo)
-        self.assertEqual((self.stock_de(self.tenant, "contador"), self.divergencias()), ((10, 1), []))
+        self.assertEqual((self.stock_de(self.tenant, "contador"), self.divergencias()), ((10, 2), []))
+
+    def test_uma_divergencia_antiga_nao_se_fecha_sozinha(self) -> None:
+        """A fotografia so trazia as mexidas no ultimo dia: ao fim de 24 h, o alerta calava-se com o total ainda errado."""
+        encomenda = self.pedido("antiga", "paga", reservar=None, total=TOTAL + 1)
+        self.job()
+        aberta = [("divergencia_de_linhas", "total", encomenda)]
+        self.assertEqual(self.divergencias(), aberta)
+        self.semente.execute("UPDATE platform.orders_mirror SET atualizado_at = now() - interval '25 hours' WHERE id = %s", (encomenda,))
+        self.job()
+        self.assertEqual(self.divergencias(), aberta)
+
+    def test_o_que_nao_cabe_ou_ja_passou_fica_para_uma_pessoa(self) -> None:
+        # Mais reservas do que stock; uma cobranca fora do prazo, que ja ninguem largava; e linhas que nao se leem.
+        self.pedido("nao-cabe", reservar=2)
+        self.semente.execute("UPDATE platform.offer_terms SET stock_reservada = 0, stock_quantidade = 1 WHERE tenant_id = %s AND sku = 'nao-cabe'",
+                             (self.tenant,))
+        fora = self.pedido("fora-do-prazo", reservar=None)
+        self.semente.execute("UPDATE platform.orders_mirror SET expira_at = now() - interval '20 days' WHERE id = %s", (fora,))
+        ilegivel = self.criar_encomenda(self.tenant, linhas=[{"sku": "x"}])
+        cancelada = self.pedido("cancelada", "cancelada")
+        self.job()  # sai com 0: sao recusas que se entendem
+        abertas = self.divergencias()
+        self.assertIn(("reserva_sem_encomenda", "contador", None), abertas)
+        self.assertIn(("reserva_sem_encomenda", "estado_sem_reserva", fora), abertas)
+        self.assertIn(("divergencia_de_linhas", "linhas_ilegiveis", ilegivel), abertas)
+        self.assertEqual(self.reservas(fora), [])
+        self.assertEqual(self.reservas(cancelada), [("libertada", "cancelada", 1)])
+
+    def test_diz_quando_correu_bem(self) -> None:
+        """O alerta de tarefa parada le esta hora: so uma volta sem falhas a avanca."""
+        ler = "SELECT ultima_at, ultima_ok_at FROM platform.payment_checks WHERE verificacao = 'encomendas'"
+        self.semente.execute("UPDATE platform.payment_checks SET ultima_ok_at = now() - interval '1 hour' WHERE verificacao = 'encomendas'")
+        self.assertGreater(self.idade("com_reconciliacao_por_correr", "ligada"), 3500)
+        self.assertEqual(self.idade("com_reconciliacao_por_correr", "desligada"), 0)
+        self.job()
+        self.semente.execute(ler)
+        boa = self.semente.fetchone()
+        self.assertLess(self.idade("com_reconciliacao_por_correr", "ligada"), 600)
+        # Uma loja que nao se le: as outras seguem, e a hora boa fica onde estava.
+        self.semente.execute("REVOKE SELECT ON platform.order_reconciliation_issues FROM kamba_app")
+        try:
+            processo = self.lancar()
+            self.assertEqual(processo.popen.wait(timeout=90), 1, processo.diagnostico())
+        finally:
+            self.semente.execute("GRANT SELECT ON platform.order_reconciliation_issues TO kamba_app")
+        self.semente.execute(ler)
+        depois = self.semente.fetchone()
+        self.assertGreater(depois[0], boa[0])
+        self.assertEqual(depois[1], boa[1])

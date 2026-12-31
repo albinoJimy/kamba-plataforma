@@ -3171,12 +3171,14 @@ tests:
     name: "encomendas_por_reconciliar: mais de cinco minutos, TEM de disparar"
     input_series:
       - series: 'com_divergencias_abertas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
-        values: '0 300 301 0x30'
+        values: '0 300 301 600 900 0x30'
+      - series: 'com_reconciliacao_por_correr_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x40'
     alert_rule_test:
-      - eval_time: 1m
+      - eval_time: 3m
         alertname: encomendas_por_reconciliar
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 4m
         alertname: encomendas_por_reconciliar
         exp_alerts:
           - exp_labels:
@@ -3191,6 +3193,25 @@ tests:
       - eval_time: 30m
         alertname: encomendas_por_reconciliar_por_medir
         exp_alerts: []
+
+  - interval: 1m
+    name: "reconciliacao_das_encomendas_parada: vinte minutos sem uma volta boa, TEM de disparar"
+    input_series:
+      - series: 'com_reconciliacao_por_correr_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: reconciliacao_das_encomendas_parada
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: reconciliacao_das_encomendas_parada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "As encomendas deixaram de ser conferidas com o stock ha mais de vinte minutos: a tarefa parou, ou falha em todas as voltas."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
 
   - interval: 1m
     name: "encomendas_por_reconciliar_por_medir: sem a serie, TEM de disparar"

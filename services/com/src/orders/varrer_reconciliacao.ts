@@ -5,7 +5,7 @@
  *
  * ```text
  * KAMBA_RECONCILIACAO_DAS_ENCOMENDAS   `ligada`, ou a volta não lê nem escreve nada
- * KAMBA_COM_OPS_DB_URL                 kamba_batch   a lista das lojas
+ * KAMBA_COM_OPS_DB_URL                 kamba_batch   a lista das lojas, e a hora da última volta sem falhas
  * KAMBA_COM_DB_URL                     kamba_app     uma transacção por loja, e outra por correcção
  * ```
  *
@@ -24,6 +24,7 @@ import { SERVICE } from "../meta.ts";
 import type { ClienteSql } from "../port/contrato.ts";
 import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import type { ClienteSql as ClienteDasEncomendas } from "./contrato.ts";
+import { SQL_MARCAR_VOLTA } from "../payments/verificacao.ts";
 import { SQL_LOJAS_A_RECONCILIAR, darVolta } from "./reconcile.ts";
 
 export const VARIAVEL_DA_RECONCILIACAO = "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS";
@@ -36,7 +37,7 @@ const log = instalar(SERVICE);
 async function comLigacao<T>(variavel: string, trabalho: (c: Client) => Promise<T>): Promise<T> {
   const url = process.env[variavel]?.trim();
   if (!url) throw new Error(`falta a variavel ${variavel}`);
-  const cliente = new Client({ connectionString: url, application_name: `com:${JOB}` });
+  const cliente = new Client({ connectionString: url, application_name: `com:${JOB}`, lock_timeout: 10_000 });
   sairQuandoCair(cliente, "ligacao_do_job_caiu", log);
   try {
     // Dentro do `try`: uma ligação aberta que não se fecha mantém o processo vivo.
@@ -74,6 +75,10 @@ async function principal(): Promise<number> {
       falhou: (tenantId, erro) => log.excepcao(erro, "reconciliacao_da_loja_falhou", { tenant_id: tenantId }),
     });
   });
+  // É por aqui que se sabe que a tarefa parou (`com_reconciliacao_por_correr_age_seconds`).
+  await comLigacao("KAMBA_COM_OPS_DB_URL", (c) =>
+    comBatch(c as unknown as ClienteDaGuarda, JOB, () => c.query(SQL_MARCAR_VOLTA, ["encomendas", r.falhadas === 0])),
+  );
   log.info({ outcome: r.falhadas > 0 ? "reconciliacao_com_falhas" : "reconciliacao_ok", latency_ms: Date.now() - inicio });
   return r.falhadas > 0 ? 1 : 0;
 }
