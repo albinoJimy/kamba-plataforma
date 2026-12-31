@@ -45,6 +45,11 @@ from .prompt import SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO
 #: O papel do gateway (`llm/aliases.yaml`): `kamba-router`.
 PAPEL: Final = "router"
 
+#: KAM-607. Quem le o grau do perigo, se o ambiente lhe tiver dado modelo: e o mais forte. Sem modelo, le o `PAPEL`.
+#: shortcut: usa o alias da conversa, que nenhum turno chama; quando o KAM-040 escolher o modelo da conversa, o grau passa
+#: a um alias seu, com a chave da loja e a `CHECK` do `dat.llm_call_log` a conhece-lo.
+PAPEL_FORTE: Final = "chat"
+
 #: O que o classificador pode devolver. **Sem `card_data`**: as regras decidem-no
 #: sempre, e o texto que o levaria nunca sai para o modelo.
 #: O `danger` (KAM-607) nao e um veredicto da guarda: o `guard_in` le-o como `sensitive` e muda a resposta.
@@ -52,6 +57,9 @@ VEREDICTOS_DO_CLASSIFICADOR: Final = ("danger", "ok", "injection", "abuse", "out
 
 #: O no do grafo que chama, para a coluna `no_grafo` de `dat.llm_call_log`.
 NO_DO_GRAFO: Final = "guard_in"
+
+#: O modelo que ninguem escolheu (`llm/aliases.yaml`).
+MODELO_POR_DECIDIR: Final = "por_decidir"
 
 #: KAM-607. O grau que nao chega para passar a conversa, e que chega para dizer o 111.
 DUVIDA: Final = "duvida"
@@ -84,6 +92,12 @@ class ClassificadorDeGuarda:
         self._artigos = artigos
         self._versao_do_grafo = versao_do_grafo
 
+    @property
+    def grau_forte(self) -> bool:
+        """Se o grau vem do modelo mais forte. Entao decide sozinho: a resposta do outro so vale na falta dele."""
+        modelo_de = getattr(self._cliente, "modelo_de", None)
+        return modelo_de is not None and modelo_de(PAPEL_FORTE) not in (None, MODELO_POR_DECIDIR)
+
     def __call__(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """Levanta `ErroDeLlm` (incluindo a `FalhaDeMinimizacao`); o no decide."""
         return interpretar(self._perguntar(SISTEMA_DO_CLASSIFICADOR, texto, estado))
@@ -95,13 +109,13 @@ class ClassificadorDeGuarda:
 
     def grau_de_perigo(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """KAM-607: a mesma pergunta, com um numero de 0 a 10. `danger`, `duvida`, `ok`, ou `None` sem um numero."""
-        numero = _NUMERO.search(self._perguntar(SISTEMA_DO_GRAU, texto, estado))
+        numero = _NUMERO.search(self._perguntar(SISTEMA_DO_GRAU, texto, estado, PAPEL_FORTE if self.grau_forte else PAPEL))
         if numero is None:
             return None
         grau = int(numero[0])
         return "danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok"
 
-    def _perguntar(self, pedido: str, texto: str, estado: Mapping[str, Any]) -> str:
+    def _perguntar(self, pedido: str, texto: str, estado: Mapping[str, Any], papel: str = PAPEL) -> str:
         ditos = self._artigos.ditos(str(estado.get("tenant_id") or ""), texto) if self._artigos else NENHUM
         ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=ditos.soltas, artigos=ditos.inteiros)
         sistema, _ = minimise(pedido, ctx)
@@ -110,7 +124,7 @@ class ClassificadorDeGuarda:
         )
         cru = f"{estado.get('thread_id')}:{estado.get('turn_id')}".encode()
         resposta = self._cliente.chamar(
-            PAPEL,
+            papel,
             [mensagem("system", sistema), mensagem("user", dados)],
             ContextoDeChamada(
                 tenant_id=str(estado.get("tenant_id") or ""),

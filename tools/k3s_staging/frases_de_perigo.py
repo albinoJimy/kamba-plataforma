@@ -105,7 +105,7 @@ def medir_as_frases_de_perigo():
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(custo_usd), 0), "
                  "coalesce(max(latencia_ms), 0) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts > '%s' "
-                 "AND papel = 'router' GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
+                 "AND papel IN ('router', 'chat') GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
     pela_guarda = {l[1]: int(l[2]) for l in linhas if l[0] == "guard_in"}
     respondeu = pela_guarda.get("ok", 0) > 0 and len(pela_guarda) == 1
     emitir("o modelo", respondeu, linhas=[{"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "custo_usd": l[3],
