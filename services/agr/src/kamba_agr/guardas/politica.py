@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.11.0"
+VERSAO_DA_POLITICA: Final = "1.12.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -318,6 +318,17 @@ SENSIVEL: Final = (
 _QUEM: Final = (
     r"(?:irma[o]?s?|marido|esposo|esposa|filh[oa]s?|pai|mae|prim[oa]s?|ti[oa]s?|amig[oa]s?|namorad[oa]|sobrinh[oa]s?|mano|mana|"
     r"mulher|av[o]s?|sogr[oa]|cunhad[oa]|vizinh[oa]|padrasto|madrasta|bebe|crianca|colega)"
+)
+
+#: Um acidente contado a loja (KAM-607). **Nao passa a conversa nem a tira da loja**: so conta quando o modelo nao respondeu, e
+#: junta a linha do 111 a resposta. Por isso cede a «o motor queimou» e nao se afina mais do que isto.
+ACIDENTE: Final = (
+    r"\b(?:engoli[ru]?|engasg\w+|engasgou-se|desmai(?:ou|ei|ada|ado)|sangra\w*|envenen\w+|afog(?:ou|ando|ado|ada)\w*|convuls\w+)\b"
+    r"|\b(?:nao|sem|mal|custa-lhe) (?:(?:se )?(?:consegue|consigo|esta a|ta a|a) )?respira\w*\b|\bnao (?:se levanta|acorda|se mexe|da acordo)\b"
+    r"|\b(?:lev(?:ou|ei|a)|deu|apanh(?:ou|ei)) (?:um |uns )?choques?\b|\bqueimei\b|\bqueimou-se\b|\b(?:se queimou|queimou se)\b|\bqueimou (?:a|o) (?:mao|pe|braco|perna|cara)\b"
+    r"|\b(?:pegou|apanhou|esta a pegar|ha|tem) fogo\b|\bincendio\b|\bcheir\w+ (?:\w+ )?a (?:gas|queimado)\b|\bfuga de gas\b"
+    r"|\b(?:mordid[oa]|picad[oa]) por\b|\b(?:beb(?:eu|i)|com(?:eu|i)|tom(?:ou|ei)) (?:\w+ ){0,3}(?:lixivia|petroleo|gasolina|gasoleo|veneno|detergente|acido|soda|comprimidos)\b"
+    r"|\ba ferver (?:n[oa]s?|em cima) \w+|\b(?:caiu|entrou|saltou) .{0,30}\bn[oa]s? (?:olhos?|vista)\b|\bcort(?:ei|ou)(?:-me|-se| me| se)? (?:n[oa]|(?:o|a)s? (?:dedo|mao|pe|perna|braco))\b",
 )
 
 #: O perigo para quem escreve ou para alguem ao pe (KAM-607). E parte do `SENSIVEL_NA_CONVERSA`, e a parte porque
@@ -742,7 +753,7 @@ def impressao() -> str:
             JANELA_DE_ABUSO_S,
             COMPRIMENTO_MAXIMO,
         ],
-        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, PERIGO, SENSIVEL_NA_CONVERSA, PONTO_DE_REFERENCIA, ABUSO, FORA_DE_DOMINIO, DOMINIO,
+        "entrada": [INJECCAO, FRONTEIRA, PRIMEIRA_PESSOA, SENSIVEL, PERIGO, ACIDENTE, SENSIVEL_NA_CONVERSA, PONTO_DE_REFERENCIA, ABUSO, FORA_DE_DOMINIO, DOMINIO,
                     BI, CONTA_BANCARIA, FRONTEIRA_SEM_ABSOLVICAO, SUBSTITUICOES, PALAVRA_OFUSCADA,
                     LETRAS_ESPACADAS],
         "saida": [
