@@ -96,7 +96,6 @@ funcoes:
       - https
     falta:
       - "servidor KAM-077"
-      - "medicao KAM-448"
   - id: definicoes
     nome: "As definições de cada loja"
     abre: primeira_loja
