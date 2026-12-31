@@ -154,6 +154,7 @@ import type { criarTrabalhadores, Trabalhadores } from "@kamba/core-ts/eventos/t
 import {
   CicloDoProvisionamento,
   METRICAS as METRICAS_DA_SAGA,
+  refDaChaveDoTenant,
   varrerProvisionamentos,
   type OpcoesDoCicloDoProvisionamento,
 } from "@kamba/core-ts/provisioning";
@@ -241,6 +242,7 @@ import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos 
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { saidaDoLote } from "./saida.ts";
 import { SEM_DONO } from "./cofre.ts";
+import { ORFAOS } from "./orfaos.ts";
 import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { MENSALIDADE } from "./mensalidade.ts";
@@ -492,6 +494,8 @@ export function portasDoOffboarding(o: {
   readonly buscar?: typeof fetch;
   /** O cofre dos segredos do atendimento (KAM-448). */
   readonly atendimento?: Pick<CofreDaLigacao, "apagar"> | null;
+  /** O cofre das chaves do modelo (KAM-537): a cópia sai com a chave, senão toda a loja encerrada deixava um segredo sem loja. */
+  readonly chavesDoLlm?: Pick<CofreDaLigacao, "apagar"> | null;
   /** Os telefones para a exportação (KAM-233). Sem ela, o fecho dos `pendentes` pára. */
   readonly telefones?: PortaDosTelefones;
   /** As ligações do `kamba_app`, para o corte das sessões do painel. Sem elas, o passo pára. */
@@ -522,7 +526,12 @@ export function portasDoOffboarding(o: {
         baseDoLlm === ""
           ? REVOGACAO_SEM_ADAPTADOR.chaveDeLlm
           : {
-              revogarDoTenant: async (tenantId) => (await proxy()).revogarDoTenant(tenantId),
+              // A chave primeiro: se o cofre falhar, a que sobra já não abre nada, e a fase repete-se.
+              revogarDoTenant: async (tenantId) => {
+                const desfecho = await (await proxy()).revogarDoTenant(tenantId);
+                await o.chavesDoLlm?.apagar(refDaChaveDoTenant(tenantId));
+                return desfecho;
+              },
             },
       contaDeAtendimento:
         baseDoChatwoot === ""
@@ -1521,6 +1530,7 @@ export function criarApp(
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
         SEM_DONO.exposicao() +
+        ORFAOS.exposicao() +
         // KAM-564: as lojas com conversas do Chatwoot fora do prazo.
         CONVERSAS_DO_ATENDIMENTO.exposicao() +
         APAGAMENTOS.exposicao() +

@@ -11,6 +11,7 @@ import { codigoDaBase, type Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
 import { MetricaDaEspera } from "../retidos.ts";
+import { abandonarParados } from "./abandono.ts";
 import { SQL_AVISO_ULTRAPASSADO, darAvisos, type MandarAviso } from "./avisos.ts";
 import type { DocumentosDoRegisto } from "./servico.ts";
 
@@ -39,6 +40,8 @@ export const DIAS_ATE_ABANDONAR = 30;
  * Quem começou a mandar documentos e parou. Sem isto os documentos dele não se apagavam nunca: a limpeza só
  * olha para os recusados e os abandonados, e nada punha um registo em `abandonado` nesta fase. Fica de fora
  * quem espera por uma pessoa, e quem já só espera pelos contratos.
+ *
+ * É a regra de quem tem o `./abandono.ts` desligado. Com ele ligado chega sempre depois, e só apanha quem nunca pôde ser avisado.
  */
 export const SQL_ABANDONAR = `
   UPDATE platform.onboarding_case c SET fase = 'abandonado'
@@ -130,6 +133,8 @@ export interface OpcoesDoCicloDosDocumentos {
   readonly antivirus: Pick<AntivirusClamd, "assinaturas">;
   readonly log: Pick<Logger, "info" | "error">;
   readonly limite?: number;
+  /** Fechar os registos parados há 14 dias (KAM-537). Sem ele, só a regra dos 30. */
+  readonly abandono?: boolean;
 }
 
 export class CicloDosDocumentos {
@@ -160,11 +165,23 @@ export class CicloDosDocumentos {
       if (falhados > 0) log.error({ outcome: "documentos_avisar_falhou", error_code: "aviso_por_dar" });
     });
     LIMPEZA.em ??= Date.now();
+    // Antes da limpeza, e com ela: um registo que não fecha é um documento que não se apaga.
+    let porFechar = false;
+    if (this.#o.abandono === true) {
+      porFechar = true;
+      await this.#passo("registos_abandonar_falhou", async () => {
+        const { avisados, abandonados, falhados } = await abandonarParados(lote);
+        for (let i = 0; i < abandonados; i++) log.info({ outcome: "registo_abandonado" });
+        if (avisados > 0) log.info({ outcome: "registos_por_fechar_avisados" });
+        if (falhados > 0) log.error({ outcome: "registos_abandonar_falhou", error_code: "registo_por_fechar" });
+        porFechar = falhados > 0;
+      });
+    }
     await this.#passo("documentos_purgar_falhou", async () => {
       await lote.query(SQL_ABANDONAR, [DIAS_ATE_ABANDONAR]);
       if ((await this.#o.kyc.purgar(this.#o.mortos)) > 0) log.info({ outcome: "documentos_apagados" });
       await lote.query(SQL_LIMPAR_CHAVES);
-      LIMPEZA.em = Date.now();
+      if (!porFechar) LIMPEZA.em = Date.now();
     });
     ASSINATURAS.idade = null;
     await this.#passo("antivirus_sem_resposta", async () => {

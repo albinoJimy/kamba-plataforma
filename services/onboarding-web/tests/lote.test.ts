@@ -1152,6 +1152,7 @@ test("as portas da revogação (KAM-233): a chave pelo alias no proxy e a conta 
   const lote = new ConjuntoFalso((texto) =>
     texto === SQL_CONTA ? { rows: [{ tenant_id: tenant, provedor: "chatwoot", account_id: "42" }] } : undefined,
   );
+  const apagados: string[] = [];
   const pedidos: { url: string; method: string | undefined; auth: string | null; token: string | null; corpo: string }[] = [];
   const buscar = (async (url: string, o: RequestInit) => {
     const h = new Headers(o.headers);
@@ -1170,8 +1171,10 @@ test("as portas da revogação (KAM-233): a chave pelo alias no proxy e a conta 
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: "p1",
     },
     buscar,
+    chavesDoLlm: { apagar: async (ref) => void apagados.push(ref) },
   });
   assert.equal(await portas.revogacao.chaveDeLlm.revogarDoTenant(tenant), "revogada");
+  assert.deepEqual(apagados, [`litellm_virtual_key/${tenant}`], "a cópia no cofre sai com a chave (KAM-537)");
   assert.equal(await portas.revogacao.contaDeAtendimento.archiveAccount(tenant), "arquivada");
   assert.deepEqual(
     pedidos.map((p) => [p.method, p.url]),

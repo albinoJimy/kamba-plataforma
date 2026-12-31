@@ -1184,6 +1184,15 @@ dominios_historicos:
     razao: >-
       O upgrade escreve os treze; o downgrade repoe os dez da 0181, depois de apagar as
       linhas dos tres novos.
+  - revisao: "db/migrations/versions/0218_registo_parado.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-537"
+    data: "2026-12-31"
+    razao: >-
+      O upgrade escreve os catorze, com vai_fechar (emenda 1.364); o downgrade repoe os treze
+      da 0191, depois de apagar as linhas do novo. Renumerar a revisao e mudar tambem o
+      caminho desta entrada.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

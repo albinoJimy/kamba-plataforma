@@ -126,7 +126,7 @@ export {
   cofreDeEscritaDoAtendimento,
   cofreDoAtendimento,
 } from "./atendimento.ts";
-export type { CofreDaLigacao, FamiliaDoAtendimento } from "./atendimento.ts";
+export type { CofreDaLigacao, CofreDeUmProjecto, FamiliaDoAtendimento } from "./atendimento.ts";
 
 export { ArranqueAbortadoError, Secrets, TTL_ULTIMO_VALOR_MS } from "./arranque.ts";
 export type { SecretsOpcoes } from "./arranque.ts";

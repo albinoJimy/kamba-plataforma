@@ -86,6 +86,7 @@ export const NOMES_DE_MODELO = [
   "revisao_ligar_numero",
   "revisao_cancelado",
   "revisao_abandonado",
+  "revisao_vai_fechar",
   "revisao_loja_suspensa",
   "revisao_loja_reposta",
   "guia_reconectar",
@@ -294,6 +295,15 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo:
       "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. " +
       "Para recomecar, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  // KAM-537: três dias antes de um registo parado fechar. *Proposta*, por aprovar antes de ligar em produção.
+  revisao_vai_fechar: {
+    nome: "revisao_vai_fechar",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: o registo da sua loja esta parado e fecha daqui a 3 dias. " +
+      "Para o continuar, volte a pagina de registo.",
     parametros: [],
   },
   // KAM-540: a suspensão de uma pessoa, e o fim dela. Dizem com quem falar, porque o dono não tem onde recorrer sozinho.
