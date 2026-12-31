@@ -489,7 +489,7 @@ class Cluster:
         for nome in implantacoes:
             # KAM-424: a espera e por replica. O *rolling update* troca um Pod de cada vez, e com o no
             # carregado o `gwy` de duas replicas levou 166 s contra os 120 s de uma espera so.
-            espera = self.espera * getattr(self, "replicas_pedidas", {}).get(nome, 1)
+            espera = self.espera * max(getattr(self, "replicas_pedidas", {}).get(nome, 1), gerar.ESPERAS.get(nome, 1))
             try:
                 self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={espera}s", tempo=espera + 60)
             except Falhou as erro:
