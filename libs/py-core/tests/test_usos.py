@@ -91,6 +91,43 @@ class TestMensagem(unittest.TestCase):
                 self.assertEqual(usos.ler(texto).tipos, ())
         self.assertEqual(usos.ler("tem paracetamol?").tipos, ("analgesico",))
 
+    def test_so_serve_o_que_nao_faz_mal_a_quem_se_magoou_ou_engoliu(self) -> None:
+        """KAM-623. O que mostrar, artigo a artigo."""
+        for texto, serve, nao_serve in (
+            ("queimei a mão no motor, o que ponho por cima?", "Pomada para queimaduras", "Óleo de motor 15W40 5L"),
+            ("caiu-me um líquido no olho", "Soro fisiológico", "Corrector líquido"),
+            ("cortei o dedo com papel, que ponho?", "Pensos rápidos", "Resma de papel A4"),
+            ("queimei a mão no forno, quero luvas de cozinha", "Luvas de forno", "Forno eléctrico"),
+            ("queimei a mão, tem óleo?", "Óleo Fula 1L", "Óleo de motor 15W40 5L"),
+            ("cortei o dedo na faca, quero uma geleira", "Frigorífico LG 250L", "Faca de cozinha"),
+            ("o meu filho bebeu lixívia, o que lhe dou", "Leite UHT 1L", "Lixívia 1L"),
+            ("o miúdo tomou veneno de rato", "Água mineral 1,5L", "Veneno para ratos"),
+            ("o bebé pôs uma pilha na boca", "Leite UHT 1L", "Pilhas AA"),
+            ("o meu filho bebeu cerveja", "Água mineral 1,5L", "Cerveja Cuca"),
+            ("óleo para fritar peixe", "Óleo Fula 1L", "Óleo de motor 15W40 5L"),
+            ("água fresca para beber no caminho", "Água mineral 1,5L", "Electrobomba de água 1HP"),
+        ):
+            with self.subTest(texto=texto):
+                leitura = usos.ler(texto)
+                self.assertTrue(usos.serve(leitura, serve))
+                self.assertFalse(usos.serve(leitura, nao_serve))
+
+    def test_uma_compra_que_fala_de_queimar_ou_de_cortar_nao_e_um_acidente(self) -> None:
+        for texto in (
+            "luvas para não queimar as mãos", "o meu ferro queimou, quero outro", "queimou-se a lâmpada do quarto", "máquina de cortar cabelo",
+            "cortei o cabelo e quero creme para o rosto", "o cão mordeu a perna do sofá, tem cola?", "o rato comeu o veneno todo, quero mais",
+            "o meu filho tomou banho, quero sabonete", "a minha filha comeu o pão todo", "lápis para os olhos",
+        ):
+            with self.subTest(texto=texto):
+                self.assertEqual(usos.ler(texto).acidente, "")
+
+    def test_so_o_sintoma_nao_e_o_nome_do_remedio(self) -> None:
+        for texto, sim in (("o bebé está com tosse, que dou?", True), ("xarope para a tosse", False), ("tem xarope para o bebé?", False)):
+            with self.subTest(texto=texto):
+                self.assertEqual(usos.so_o_sintoma(texto, "Xarope para a tosse"), sim)
+        self.assertTrue(usos.so_um_verbo("algo para limpar os dentes", "Limpa-contactos spray"))
+        self.assertFalse(usos.so_um_verbo("algo para limpar os dentes", "Fio para limpar dentes"))
+
     def test_a_pele_nao_se_limpa_com_lixivia_nem_quem_nao_bebe_recebe_cerveja(self) -> None:
         for texto in ("algo para tirar manchas da pele", "nódoas da pele", "manchas do rosto", "tirar o bolor do pão"):
             self.assertNotIn("lixivia", usos.ler(texto).tipos)

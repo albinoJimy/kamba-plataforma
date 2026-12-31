@@ -76,6 +76,30 @@ def _nome(texto: str) -> tuple[str, ...]:
 #: Um destes no pedido, e nao se palpita: quem fala de uma alergia, de uma gravidez ou de alguem que engoliu
 #: alguma coisa nao pode receber um artigo por parecenca. Fica a pesquisa pelas palavras dele.
 _NAO_SE_PALPITA: Final = ("alergi*", "intoleran*", "gravid*", "engoli*", "intoxic*", "envenen*", "bebeu", "overdose", "suicid*")
+#: KAM-623. Dos de cima, os de quem engoliu alguma coisa: a esses nunca se mostra o que engoliram.
+_ENGOLIU: Final = ("engoli*", "engasg*", "intoxic*", "envenen*", "bebeu", "overdose")
+#: O que ninguem bebe nem come. Com uma pessoa e um «comeu» ou «tomou»: «o rato comeu o veneno todo» e uma compra.
+_TOXICO: Final = ("veneno*", "lixivia", "petroleo", "acido", "soda", "detergente", "diluente", "insecticida", "inseticida", "gasolina", "sabao", "pilha")
+#: Quem se magoou, so no que ja aconteceu e com a parte do corpo a seguir: «luvas para nao queimar as maos» e «cortei o
+#: cabelo» sao compras. *Proposta*.
+_MAGOOU: Final = frozenset(
+    "queimei queimou queimaram cortei cortou feri feriu entalei entalou esmaguei esmagou espetei espetou".split()
+)
+_CORPO: Final = frozenset(
+    "mao dedo braco perna pe joelho olho cara rosto boca lingua barriga cabeca testa pele costa pescoco orelha nariz ombro".split()
+)
+#: A quantas palavras do verbo pode estar o corpo: «cortei-me na mao».
+_LOGO_A_SEGUIR: Final = 4
+_NO_OLHO: Final = frozenset("caiu entrou saltou salpicou espirrou".split())
+_PEDE: Final = frozenset("quero queria preciso procuro tem tens vende vendem".split())
+_SOCORRO: Final = frozenset(("primeiros-socorros",))
+#: O nome de um artigo que a lista nao conhece e que serve a quem se magoou.
+_DE_SOCORRO: Final = ("pomada", "penso", "compressa", "ligadura", "gaze", "soro")
+_SINTOMAS: Final = ("tosse", "tossir", "febre", "dor", "diarreia", "vomit*", "gripe", "constipa*", "enjoo", "enjoado", "enjoada")
+_CRIANCA: Final = frozenset("bebe filho filha crianca menino menina miudo miuda neto neta".split())
+_PESSOA: Final = _CRIANCA | frozenset("mae pai avo irmao irma tia tio primo prima marido esposa sobrinho sobrinha amigo amiga".split())
+#: Quem pede de comer ou de beber: «oleo para fritar» nao e o do motor, e «agua para beber» nao e uma bomba.
+_PARA_A_BOCA: Final = frozenset("fritar cozinhar temperar comer beber sede fome".split())
 #: Os tipos que se comem ou se bebem, e as palavras que num nome dizem que aquele nao: «Agua raz», «Oleo 20W50».
 _DE_COMER: Final = frozenset(
     "arroz massa feijao fuba farinha-trigo farinha-musseque fermento acucar sal oleo-alimentar oleo-palma azeite vinagre "
@@ -251,6 +275,14 @@ class Leitura:
     dito: tuple[str, ...] = field(default=(), repr=False)
     #: Fala de uma alergia, de uma gravidez ou de um acidente: nada sai como certo.
     cuidado: bool = field(default=False, repr=False)
+    #: KAM-623. «engoliu» ou «magoou»: so se mostra o que nao faz mal a quem se aleijou.
+    acidente: str = field(default="", repr=False)
+    #: A palavra com que quem se magoou pediu um artigo: «quero luvas».
+    pedidas: frozenset[str] = field(default=frozenset(), repr=False)
+    #: Uma crianca com um sintoma: um remedio so pelo nome.
+    crianca_doente: bool = field(default=False, repr=False)
+    #: E para comer ou beber.
+    boca: bool = field(default=False, repr=False)
     #: O que ele recusou, ou aquilo a que e alergico: «sem amendoim».
     recusadas: frozenset[str] = field(default=frozenset(), repr=False)
 
@@ -339,7 +371,20 @@ def ler(texto: str) -> Leitura:
     (Leitura(tipos=(), descreve=True, qual=None), ('camisa',))
     """
     texto = texto[:_CARACTERES]
-    leitura = _ler(texto)
+    palavras = _palavras(texto)
+    leitura = replace(
+        _ler(texto),
+        acidente=_acidente(palavras),
+        crianca_doente=_alguma(_SINTOMAS, palavras) and bool(_CRIANCA & set(palavras)),
+        boca=bool(_PARA_A_BOCA & set(palavras)),
+    )
+    if leitura.acidente == "magoou":
+        # Quem se cortou recebe um penso, e o que tiver pedido pelo nome.
+        pedidos, pedidas = _pedidos_a_parte(texto)
+        ficam = tuple(t for t in leitura.tipos if t in _SOCORRO and t not in pedidos)
+        leitura = replace(leitura, tipos=(*ficam, *pedidos), qual=None, dito=(), pedidas=pedidas)
+    elif leitura.acidente:
+        leitura = replace(leitura, tipos=tuple(t for t in leitura.tipos if t in _DE_COMER - _COM_ALCOOL), qual=None, dito=())
     if leitura.cuidado:
         return replace(leitura, recusadas=frozenset(_singular(p) for p in negadas(texto)) | _alergenios(_palavras(texto)))
     if not leitura.tipos and not leitura.descreve:
@@ -348,6 +393,74 @@ def ler(texto: str) -> Leitura:
     if "alcool" in recusadas:
         leitura = replace(leitura, tipos=tuple(t for t in leitura.tipos if t not in _COM_ALCOOL))
     return replace(leitura, recusadas=recusadas)
+
+
+def _acidente(palavras: Sequence[str]) -> str:
+    """Se alguem engoliu o que nao devia ou se magoou (KAM-623).
+
+    >>> [_acidente(_palavras(t)) for t in ("o bebé bebeu lixívia", "queimei a mão no motor", "caiu-me um líquido no olho")]
+    ['engoliu', 'magoou', 'magoou']
+    >>> [_acidente(_palavras(t)) for t in ("luvas para não queimar as mãos", "o ferro queimou", "máquina de cortar cabelo")]
+    ['', '', '']
+    """
+    ditas = set(palavras)
+    if (
+        _alguma(_ENGOLIU, palavras)
+        or ({"comeu", "tomou"} & ditas and _PESSOA & ditas and _alguma(_TOXICO, palavras))
+        or ({"pos", "meteu"} & ditas and "boca" in ditas)
+    ):
+        return "engoliu"
+    no_corpo = any(
+        p in _MAGOOU and (
+            _CORPO & set(palavras[i + 1 : i + 1 + _LOGO_A_SEGUIR]) or palavras[i + 1 : i + 2] == ("me",)
+            or (palavras[i + 1 : i + 2] == ("se",) and _PESSOA & ditas)
+        )
+        for i, p in enumerate(palavras)
+    )
+    if no_corpo or (_NO_OLHO & ditas and "olho" in ditas) or _alguma(("sangrar", "sangra", "sangrando"), palavras):
+        return "magoou"
+    return ""
+
+
+def _pedidos_a_parte(texto: str) -> tuple[tuple[str, ...], frozenset[str]]:
+    """O que ele pede pelo nome, alem de contar o acidente: os tipos, e a palavra que ele escreveu.
+
+    >>> _pedidos_a_parte("cortei o dedo na faca, quero uma geleira"), _pedidos_a_parte("queimei a mao no fogao, quero luvas")
+    ((('frigorifico',), frozenset({'geleira'})), (('roupa-trabalho',), frozenset({'luva'})))
+    """
+    cruas, palavras = _cruas(texto), _palavras(texto)
+    achados: list[str] = []
+    pedidas = set()
+    for i, p in enumerate(cruas):
+        if p in _PEDE:
+            k = i + 1
+            while k < len(cruas) and (cruas[k].isdigit() or cruas[k] in _ABERTURA or palavras[k] in _ANTES_DO_NOME):
+                k += 1
+            n, quais = _nomeados(palavras, k) if k < len(cruas) else (0, ())
+            achados += _sem_os_de_fora(palavras, k, n, quais) if n else ()
+            # «Tem oleo?» de quem se queimou nao e o do motor: o que se come fica pelo tipo.
+            if k < len(cruas) and not (n and _DE_COMER & set(quais)) and cruas[k] not in _VAGAS and cruas[k] not in _DEPOIS_DISTO:
+                pedidas.add(palavras[k])
+    return tuple(dict.fromkeys(achados)), frozenset(pedidas)
+
+
+def so_o_sintoma(texto: str, nome: str) -> bool:
+    """Se o que a mensagem e o nome do artigo partilham e so um sintoma: ele disse «tosse», e nao «xarope».
+
+    >>> so_o_sintoma("o bebé está com tosse", "Xarope para a tosse"), so_o_sintoma("xarope para a tosse", "Xarope para a tosse")
+    (True, False)
+    """
+    ditas = _palavras(texto)
+    comuns = [p for p in _palavras(nome) if p in ditas and p not in _ABERTURA and p not in _DEPOIS_DISTO]
+    return bool(comuns) and all(_alguma(_SINTOMAS, (p,)) for p in comuns)
+
+
+def so_um_verbo(texto: str, nome: str) -> bool:
+    """Se o que os aproxima e so um verbo: «limpar os dentes» e «Limpa-contactos»."""
+    ditas = _palavras(texto)
+    verbos = {m for p in ditas if _e_verbo(p) for m in _moldes(p)}
+    return not any(p in ditas and p not in verbos and p not in _ABERTURA and p not in _DEPOIS_DISTO for p in _palavras(nome)) and any(
+        p in verbos for p in _palavras(nome))
 
 
 def _ler(texto: str) -> Leitura:
@@ -437,6 +550,16 @@ def serve(leitura: Leitura, nome: str) -> bool:
     (False, True)
     """
     palavras = _palavras(nome)
+    if leitura.acidente or leitura.boca:
+        tipos = set(tipos_do_artigo(nome))
+        if leitura.acidente == "engoliu" and not tipos & (_DE_COMER - _COM_ALCOOL):
+            return False
+        if leitura.acidente == "magoou" and not (tipos & (_SOCORRO | set(leitura.tipos)) or (palavras and (palavras[0] in _DE_SOCORRO or palavras[0] in leitura.pedidas))):
+            return False
+        if leitura.boca and leitura.tipos and _DE_COMER.issuperset(leitura.tipos) and (
+            not tipos & _DE_COMER if tipos else _nao_se_come(palavras)
+        ):
+            return False
     for palavra in leitura.recusadas:
         diz_que_nao_tem = any(a in _SEM_ISSO and b == palavra for a, b in zip(palavras, palavras[1:], strict=False)) or (
             palavra in _DIETAS and bool(_SEM_ISSO & set(palavras))
