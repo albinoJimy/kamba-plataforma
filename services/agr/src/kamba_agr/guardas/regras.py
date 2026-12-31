@@ -148,6 +148,7 @@ _SUBSTITUIR: Final = str.maketrans(politica.SUBSTITUICOES)
 _SENSIVEL: Final = _compilar(politica.SENSIVEL)
 _SENSIVEL_NA_CONVERSA: Final = _compilar(politica.SENSIVEL_NA_CONVERSA)
 _PERIGO: Final = _compilar(politica.PERIGO)
+_ACIDENTE: Final = _compilar(politica.ACIDENTE)
 _PONTO_DE_REFERENCIA: Final = re.compile(politica.PONTO_DE_REFERENCIA)
 _ABUSO: Final = _compilar(politica.ABUSO)
 _FORA_DE_DOMINIO: Final = _compilar(politica.FORA_DE_DOMINIO)
@@ -345,6 +346,12 @@ def e_perigo(texto: str) -> bool:
         return True
     limpo = sem_lugares(normalizar(texto))
     return any(p.search(limpo) for p in _PERIGO)
+
+
+def fala_de_acidente(texto: str) -> bool:
+    """Se conta um acidente. So serve para juntar o 111 a resposta quando o modelo nao respondeu (KAM-607)."""
+    limpo = normalizar(texto)
+    return any(p.search(limpo) for p in _ACIDENTE)
 
 
 def sem_lugares(normal: str) -> str:

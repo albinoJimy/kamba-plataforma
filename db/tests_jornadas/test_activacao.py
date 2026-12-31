@@ -205,7 +205,7 @@ class ActivacaoDaLoja(unittest.TestCase):
         antes = len(dono.respostas_do_agente())
         dono.dizer(botao="continuar")
         if not esperar(lambda: len(dono.respostas_do_agente()) > antes):
-            raise InvarianteViolada("I1: o assistente nao respondeu ao teste do dono")
+            raise InvarianteViolada(f"I1: o assistente nao respondeu ao teste do dono{self.pilha.diagnostico()}")
         # O teste ainda corre: outro contacto continua sem resposta.
         outro = Cliente(self.pilha)
         outro.escrever("Boa tarde")
@@ -236,7 +236,7 @@ class ActivacaoDaLoja(unittest.TestCase):
         antes = len(cliente.respostas_do_agente())
         cliente.dizer("Bom dia, tem arroz?")
         if not esperar(lambda: len(cliente.respostas_do_agente()) > antes):
-            raise InvarianteViolada("I1: a loja activa nao respondeu a um cliente")
+            raise InvarianteViolada(f"I1: a loja activa nao respondeu a um cliente{self.pilha.diagnostico()}")
         cliente.exigir_substitutas()
 
     def _medir(self, medicao, segundos: int, servicos: dict | None = None, **constantes: int) -> str:

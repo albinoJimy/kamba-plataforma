@@ -110,6 +110,41 @@ class TestDescricao(ComFicha):
         self.assertTrue(procura.so_parecidos)
         self.assertFalse(procura.descrito)
 
+    def test_quem_se_magoou_ou_engoliu_nao_recebe_o_que_lhe_faz_mal(self) -> None:
+        """KAM-623. A pesquisa pelas palavras dava estes como certos, ou mostrava-os."""
+        for sku, nome in (("motor", "Óleo de motor 15W40 5L"), ("carrinho", "Carrinho de mão"), ("lixivia", "Lixívia 1L"), ("corrector", "Corrector líquido"),
+                          ("bomba", "Electrobomba de água 1HP"), ("contactos", "Limpa-contactos spray"), ("xarope", "Xarope para a tosse"),
+                          ("luvas", "Luvas de forno para a mão")):
+            self.produto(sku, nome, 5_000)
+        for texto, antes, depois in (
+            ("queimei a mão no motor, o que ponho por cima?", "motor", []),
+            ("caiu-me um líquido no olho", "corrector", []),
+            ("o meu filho bebeu lixívia, o que lhe dou", "lixivia", []),
+            ("o bebé está com tosse, que dou?", "xarope", []),
+            ("óleo para fritar peixe", "motor", []),
+            ("água fresca para beber no caminho", "bomba", []),
+            ("quero algo para limpar os dentes", "contactos", []),
+            ("queimei a mão no motor, quero luvas", "motor", ["luvas"]),
+        ):
+            with self.subTest(texto=texto):
+                procura = self.procurar(texto, esgotados_no_fim=True)
+                self.assertIn(antes, [l["sku"] for l, _ in procura.linhas])
+                self.assertEqual(self.achados(texto), depois)
+                # Com a base lenta, a mesma trava. So o verbo em comum e que fica, e nunca como certo.
+                if "dentes" not in texto:
+                    self.assertEqual([l["sku"] for l, _ in descricao.sem_leitura(texto, procura).linhas], depois)
+
+    def test_o_remedio_pelo_nome_continua_a_sair_como_certo(self) -> None:
+        self.produto("xarope", "Xarope para a tosse", 3_000)
+        for texto in ("xarope para a tosse", "tem xarope para a tosse do bebé?"):
+            with self.subTest(texto=texto):
+                procura = self.completa(texto)
+                self.assertEqual([l["sku"] for l, _ in procura.linhas], ["xarope"])
+                self.assertFalse(procura.so_parecidos)
+        # Um adulto que so diz o sintoma ve-o, e nunca como certo.
+        procura = self.completa("estou com uma tosse que não passa")
+        self.assertEqual(([l["sku"] for l, _ in procura.linhas], procura.so_parecidos), (["xarope"], True))
+
     def test_o_que_a_lista_nao_conhece_e_diz_o_mesmo_vem_a_frente(self) -> None:
         self.produto("branca", "Velas brancas", 500)
         self.produto("bolo", "Conjunto para o bolo de aniversário", 700)

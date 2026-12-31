@@ -663,7 +663,7 @@ tests:
   - interval: 1m
     name: "envio_desistido_pela_graph: a primeira, serie nascida a 1 — TEM de disparar"
     input_series:
-      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
         values: '_x20 1x60'
     alert_rule_test:
       - eval_time: 25m
@@ -672,7 +672,7 @@ tests:
           - exp_labels:
               severity: P2
               componente: worker-canal
-              motivo: SEND_FAILED
+              destino: cliente
               job: consumidor
               instance: consumidor-1:3012
             exp_annotations:
@@ -683,12 +683,77 @@ tests:
   - interval: 1m
     name: "envio_desistido_pela_graph: uma vez e mais nada — resolve passada a janela"
     input_series:
-      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
         values: '_x20 1x120'
     alert_rule_test:
       - eval_time: 60m
         alertname: envio_desistido_pela_graph
         exp_alerts: []
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: so o destino ficticio da verificacao (KAM-622) — NAO dispara"
+    input_series:
+      - series: 'outbound_refused_total{destino="ensaio",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+    alert_rule_test:
+      - eval_time: 21m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: um cliente recusado a meio da verificacao (KAM-622) — TEM de disparar"
+    input_series:
+      - series: 'outbound_refused_total{destino="ensaio",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 4 10 18x60'
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
+        values: '3x22 4x60'
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '3x20 7 13 22x60'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: envio_desistido_pela_graph
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              destino: cliente
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`."
+              qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+  - interval: 30s
+    name: "envio_desistido_pela_graph: outro cliente logo a seguir a um reinicio (KAM-622) — TEM de disparar"
+    input_series:
+      - series: 'outbound_refused_total{destino="cliente",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0x10 1x200 0x4 1x100'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: envio_desistido_pela_graph
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              destino: cliente
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`."
+              qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
   - interval: 1m
     name: "mensagem_ao_cliente_perdida: a primeira, serie nascida a 1 — TEM de disparar, e cala-se passada a janela"
@@ -3166,3 +3231,68 @@ tests:
       - eval_time: 22m
         alertname: mes_seguinte_da_base_por_criar
         exp_alerts: []
+
+  - interval: 1m
+    name: "encomendas_por_reconciliar: mais de cinco minutos, TEM de disparar"
+    input_series:
+      - series: 'com_divergencias_abertas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 300 301 600 900 0x30'
+      - series: 'com_reconciliacao_por_correr_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: encomendas_por_reconciliar
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: encomendas_por_reconciliar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Uma encomenda nao bate certo com o stock ou com o registo dela ha mais de cinco minutos, e o sistema nao a corrigiu sozinho."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+      - eval_time: 30m
+        alertname: encomendas_por_reconciliar
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "reconciliacao_das_encomendas_parada: vinte minutos sem uma volta boa, TEM de disparar"
+    input_series:
+      - series: 'com_reconciliacao_por_correr_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: reconciliacao_das_encomendas_parada
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: reconciliacao_das_encomendas_parada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "As encomendas deixaram de ser conferidas com o stock ha mais de vinte minutos: a tarefa parou, ou falha em todas as voltas."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+
+  - interval: 1m
+    name: "encomendas_por_reconciliar_por_medir: sem a serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: encomendas_por_reconciliar_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem esta a ler as encomendas que nao batem certo com o stock; uma por corrigir nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md

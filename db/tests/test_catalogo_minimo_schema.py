@@ -351,6 +351,7 @@ class TestSqlDaActivacao(ComBase):
             "packages/core-ts/src/screening/retirada.ts": 1,  # tira da venda
             "services/com/src/produtos/consultas.ts": 4,  # o `SQL_PUBLICAR`, duas que so devolvem o estado, e a fotografia, que o le no `WHERE`
             "services/com/src/produtos/variantes.ts": 2,  # arquiva, e uma arquivada volta a rascunho
+            "services/com/src/orders/reconcile.ts": 1,  # acerta o contador; o `estado` que la esta e o da reserva
             "services/com/src/reservations/consultas.ts": 1,  # le o estado no `WHERE`
         })
         # O unico `INSERT` por montagem e o do rascunho, e nao leva estado.

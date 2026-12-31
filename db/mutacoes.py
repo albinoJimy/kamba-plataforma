@@ -634,6 +634,9 @@ REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
 #: KAM-385: o codigo de barras. Pelo nome, como as de cima.
 REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
 REV_VARIANTES = _revisao_por_glob("*_variantes.py")
+#: KAM-044: a prova que uma encomenda paga exige, e quem confere as encomendas com o stock.
+REV_PROVA_DA_PAGA = _revisao_por_glob("*_paga_com_prova_no_registo.py")
+COM_RECONCILIACAO = "services/com/src/orders/reconcile.ts"
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -6578,7 +6581,7 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-607: um grau de 1 em 10 volta a nao dizer nada a ninguem.
     ('guardas: a duvida deixa de dizer o 111', AG_VEN_ENTRADA,
-     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and suspeito))',
+     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and (suspeito or acidente)))',
      'duvida = False',
      AGR_UNIT),
     # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
@@ -9024,6 +9027,12 @@ MUTACOES = [
      'if (erro instanceof SecretAusenteError) return { vistas: 0, passadas: 0, ilegiveis: 0, porPassar: 0, lojasIlegiveis: [] };',
      "tests_integracao"),
     # KAM-618. A pesquisa do dono e do NIF refaz-se sem perder ninguem.
+    ('dados ficticios: um dado que ja foi cifra e deixou de abrir e trocado por um inventado', "tools/k3s_staging/dados_ficticios.py",
+     "const CIFRA_MINIMA = 28;", "const CIFRA_MINIMA = 29;", "tests_lote"),
+    ('dados ficticios: um dado curto de uma loja que nao e de medicao tambem se troca', "tools/k3s_staging/dados_ficticios.py",
+     "if (!ficticias.includes(loja)) {", "if (ficticias.length === 0) {", "tests_lote"),
+    ('dados ficticios: a loja de teste fica com um telefone que nao e o do semear', "tools/k3s_staging/dados_ficticios.py",
+     "if (l.telefone && loja !== daLojaDeTeste) {", "if (l.telefone) {", "tests_lote"),
     ('passar chaves: a pesquisa que nao e de nenhuma das duas chaves corrige-se sem o dizer', PASSAR_GUARDADOS,
      "if (actual === undefined || l.hmac !== anterior) ilegiveis += 1;",
      "if (actual === undefined) ilegiveis += 1;",
@@ -9846,6 +9855,15 @@ MUTACOES = [
      "            return descricao.sem_leitura(texto, procura)\n        raise\n",
      # Deixar sair o erro da base parecia carga da maquina, e a prova saia invalida.
      "            return descricao.sem_leitura(texto, descricao.replace(procura, linhas=()))\n        raise\n", PRODUTOS),
+    # KAM-623: `test_quem_se_magoou_ou_engoliu_nao_recebe_o_que_lhe_faz_mal` e `test_o_remedio_pelo_nome_continua_a_sair_como_certo`.
+    ("descricao: um bebe com tosse recebe o xarope", IDX_DESCRICAO,
+     "    if leitura.crianca_doente:\n", "    if False:\n", PRODUTOS),
+    ("descricao: o remedio pelo sintoma sai como certo", IDX_DESCRICAO,
+     "return replace(procura, so_parecidos=True) if pelo_sintoma[0] else procura", "return procura", PRODUTOS),
+    ("descricao: um verbo em comum chega para mostrar", IDX_DESCRICAO,
+     '            and not (leitura.descreve and usos.so_um_verbo(texto, linha["nome"]))\n', "", PRODUTOS),
+    ("descricao: com a base lenta o acidente perde a trava", IDX_DESCRICAO,
+     "    if _so_com_cuidado(leitura) or leitura.acidente:\n", "    if leitura.cuidado:\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -10790,6 +10808,41 @@ MUTACOES = [
      'return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"',
      'return "pedido"',
      AGR_UNIT),
+    # ------------------------------ KAM-044 (a prova da paga, e a reconciliacao)
+    #
+    # O evento de outra encomenda da loja paga esta.
+    ("prova da paga: o recibo pode ser de outra encomenda", REV_PROVA_DA_PAGA,
+     "                  AND c.agregado_tipo = 'order' AND c.agregado_id = NEW.id::text) THEN", ") THEN", "tests_encomendas"),
+    ("prova da paga: serve o pagamento de outra encomenda", REV_PROVA_DA_PAGA,
+     "WHERE p.tenant_id = NEW.tenant_id AND p.order_id = NEW.id\n", "WHERE p.tenant_id = NEW.tenant_id\n", "tests_encomendas"),
+    ("prova da paga: a causa nao tem de ser a via", REV_PROVA_DA_PAGA,
+     "                  AND (p.authn_method = 'manual') = (v_log.causa = 'payment.manual_confirmed')) THEN", ") THEN", "tests_encomendas"),
+    ("prova da paga: a replicacao salta-a", REV_PROVA_DA_PAGA,
+     "ENABLE ALWAYS TRIGGER order_paga_exige_prova", "ENABLE TRIGGER order_paga_exige_prova", "tests_encomendas"),
+    # O pagamento entrou entre a fotografia e a correccao, e o que se vendeu volta a venda.
+    ("reconciliacao: corrige pelo que viu antes da tranca", COM_RECONCILIACAO,
+     "reconciliar({ encomendas: [encomenda], contadores: [] }).find((x) => chave(x) === chave(d))", "d", "tests_entrada"),
+    ("reconciliacao: o contador le-se antes da tranca", COM_RECONCILIACAO,
+     "    await e.repo.noTenant(SQL_TRANCAR_OFERTA, [sku]);\n", "", "tests_entrada"),
+    ("reconciliacao: a reserva refeita fica provisoria", COM_RECONCILIACAO,
+     '  if (o.estado !== "criada") {\n', "  if (false) {\n", "tests_entrada"),
+    # O alerta le a idade: uma linha nova a cada volta nunca chegava aos cinco minutos.
+    ("reconciliacao: a mesma divergencia abre outra vez", COM_RECONCILIACAO,
+     "    if (antiga !== undefined) {\n", "    if (antiga !== undefined && d.orderId === null) {\n", "tests_entrada"),
+    ("reconciliacao: a que passou fica aberta", COM_RECONCILIACAO,
+     "  for (const desaparecida of antigas.values()) await fechar(e, desaparecida.issueId);\n", "", "tests_entrada"),
+    ("reconciliacao: uma paga volta a venda", COM_RECONCILIACAO,
+     'SEM_DINHEIRO.includes(estado) ? "libertar" : "consumir"', '"libertar"', "tests_entrada"),
+    ("reconciliacao: ao fim de um dia a divergencia fecha-se sozinha", COM_RECONCILIACAO,
+     "d.tenant_id = o.tenant_id AND d.estado = 'aberta'))`;", "false))`;", "tests_entrada"),
+    ("reconciliacao: prende stock por uma cobranca que ja passou", COM_RECONCILIACAO,
+     "if (validaAte <= agora) throw", "if (false) throw", "tests_entrada"),
+    ("reconciliacao: uma encomenda estragada esconde a loja", COM_RECONCILIACAO,
+     "  if (!linhas.every(", "  if (false && !linhas.every(", "tests_entrada"),
+    ("reconciliacao: uma volta com falhas conta como boa", "services/com/src/orders/varrer_reconciliacao.ts",
+     '["encomendas", r.falhadas === 0]', '["encomendas", true]', "tests_entrada"),
+    ("reconciliacao: uma loja fechada prende o alerta", "services/onboarding-web/src/lote/retidos.ts",
+     "WHERE d.estado = 'aberta' AND t.estado <> 'encerrado' AND t.deleted_at IS NULL", "WHERE d.estado = 'aberta'", "tests_entrada"),
     # ------------------------------ KAM-407 (comprovativo da venda)
     #
     # Uma encomenda por pagar deixa de se ler, e a referencia nunca chega ao cliente.
@@ -14891,6 +14944,17 @@ MUTACOES = [
      "        tipos = tuple(t for t in tipos if t not in _DE_COMER)\n", "        pass\n", PYCORE_UNIT),
     ("descricao: uma alergia recebe um palpite", IDX_USOS,
      "    if _alguma(_NAO_SE_PALPITA, palavras):\n", "    if False:\n", PYCORE_UNIT),
+    # KAM-623, em `test_so_serve_o_que_nao_faz_mal_a_quem_se_magoou_ou_engoliu` e `test_uma_compra_que_fala_de_queimar_ou_de_cortar_nao_e_um_acidente`.
+    ("descricao: a quem se queimou mostra-se oleo de motor", IDX_USOS,
+     '        if leitura.acidente == "magoou" and not (', '        if False and not (', PYCORE_UNIT),
+    ("descricao: a quem bebeu lixivia mostra-se lixivia", IDX_USOS,
+     '        if leitura.acidente == "engoliu" and not tipos & (_DE_COMER - _COM_ALCOOL):\n', "        if False:\n", PYCORE_UNIT),
+    ("descricao: oleo de motor para fritar", IDX_USOS,
+     "        if leitura.boca and leitura.tipos and", "        if False and", PYCORE_UNIT),
+    ("descricao: quem cortou o cabelo passa por ferido", IDX_USOS,
+     "            _CORPO & set(palavras[i + 1 : i + 1 + _LOGO_A_SEGUIR]) or", "            _CORPO & ditas or", PYCORE_UNIT),
+    ("descricao: quem se queimou nao pode comprar luvas", IDX_USOS,
+     " or palavras[0] in leitura.pedidas))", "))", PYCORE_UNIT),
     ("descricao: um artigo e aquilo que as exclusoes negam", IDX_USOS,
      "    return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))", "    return tuple(tipos)", PYCORE_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
@@ -17071,6 +17135,7 @@ MODULO_A_FRENTE = {
     "prazo da reserva": "test_prazo_da_reserva",
     "preparacao": "test_preparacao",
     "pagamento depois do cancelamento": "test_preparacao",
+    "reconciliacao": "test_reconciliacao_das_encomendas",
     "segunda pessoa": "test_segunda_pessoa",
     "pagamentos": "test_verificacao_dos_pagamentos",
 }

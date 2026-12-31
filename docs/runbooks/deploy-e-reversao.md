@@ -451,7 +451,7 @@ nem na árvore que o *runner* executa, e o `tools/release/tests/test_so_document
 prende a lista a isso. Duas consequências para quem opera: o commit gravado no `ConfigMap`
 `kamba-release` pode ficar atrás da `main` sem haver nada por instalar, e um *push* só de
 documentação já não serve para repetir uma release falhada. Se a falha foi no *workflow*, antes de
-mover a etiqueta, repete-se essa corrida no separador *Actions* («Re-run failed jobs»), que
+mover a etiqueta, o envio de cada imagem já se repetiu sozinho até três vezes (KAM-621), e repete-se essa corrida no separador *Actions* («Re-run failed jobs»), que
 continua a ser um `push`. Se foi no cluster, apagam-se as duas chaves, como acima. O
 `workflow_dispatch` **não** serve: publica e assina, mas não move a etiqueta `staging`.
 

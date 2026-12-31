@@ -5379,6 +5379,8 @@ class TestInventario(ComBase):
             "payment_charges_ref_uq": True,
             "payment_charges_activa_uq": True,
             "payment_events_entrega_uq": True,
+            # KAM-044: o que o `order_paga_exige_prova` pergunta em cada encomenda que fica paga.
+            "payment_events_confirmado_idx": False,
             "payment_callbacks_inbox_pendentes": False,
             "draft_decisions_thread_idx": False,
             # KAM-006: parcial e **unico**, e e o unico desta revisao. Impoe a

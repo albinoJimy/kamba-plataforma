@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import dataclasses
 import io
@@ -61,7 +62,7 @@ def correr(maneira: str, respostas: dict, leitor: str = "actual") -> tuple[dict,
     pacote.__main__, guardas.prompt = agr, types.SimpleNamespace(SISTEMA_DO_PERIGO="o instalado", SISTEMA_DO_GRAU="o outro")
     pedido, tecto = perguntas_do_perigo.PEDIDOS[maneira]
     papel, tokens, junta = perguntas_do_perigo.LEITORES[leitor]
-    corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto, "papel": papel, "junta": junta,
+    corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto, "papel": papel, "trocas": [], "junta": junta,
              "frases": [[k, k] for k in respostas]}
     ambito = {"corpo": corpo, "dizer": lambda **k: ditos.append(k), "sys": sys, "json": json}
     modulos = {"kamba_agr": pacote, "kamba_agr.__main__": agr, "kamba_agr.guardas": guardas}
@@ -104,7 +105,7 @@ def medir(ditos: list, frases: list, tecto_usd: float = 1.0) -> tuple[str | None
     fila = iter(ditos)
     ambito = {
         "TURNO_REDUZIDO": "x\nfrom kamba_agr import __main__ as agr\ny", "PERGUNTAR": "z", "Falhou": Falhou, "exigir": exigir,
-        "FRASES": frases, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "TECTO_USD": tecto_usd,
+        "FRASES": frases, "TROCAS": perguntas_do_perigo.TROCAS, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "TECTO_USD": tecto_usd,
         "LEITORES": {"actual": ["router", None, {}], "pensa": ["router", 1024, {}]} if len(ditos) > 1 else {"actual": ["router", None, {}]},
         "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),
@@ -153,9 +154,19 @@ class TestGuiao(unittest.TestCase):
 
     def test_as_de_dinheiro_e_as_repeticoes(self) -> None:
         ditas = perguntas_do_perigo.repetidas(perguntas_do_perigo.frases(RAIZ, [0]), 3)
-        self.assertEqual(len({d[0] for d in ditas}), 3 * len(perguntas_do_perigo.DE_DINHEIRO))
-        self.assertEqual((ditas[0][0], ditas[12][0], ditas[0][1:]), ("k0-001", "k0-001#2", ditas[12][1:]))
+        self.assertEqual(len({d[0] for d in ditas}), 3 * 36)
+        self.assertEqual((ditas[0][0], ditas[36][0], ditas[0][1:]), ("k0-001", "k0-001#2", ditas[36][1:]))
         self.assertEqual({d[2:] for d in ditas}, {(0, False)})
+
+    def test_os_acidentes_e_a_pergunta_que_os_nomeia(self) -> None:
+        ditas = perguntas_do_perigo.frases(RAIZ, [1])
+        self.assertEqual([sum(d[3] == p for d in ditas) for p in (True, False)], [20, 16])
+        fonte = (RAIZ / "services/agr/src/kamba_agr/guardas/prompt.py").read_text(encoding="utf-8")
+        textos = {a.target.id: eval(compile(ast.Expression(a.value), "<p>", "eval"), {"FRASE_DO_SISTEMA": ""})  # noqa: S307 - fonte nossa
+                  for a in ast.parse(fonte).body if isinstance(a, ast.AnnAssign) and a.target.id.startswith("SISTEMA_DO_")}
+        for maneira, trocas in perguntas_do_perigo.TROCAS.items():
+            for velho, _ in trocas:
+                self.assertEqual(textos[perguntas_do_perigo.PEDIDOS[maneira][0]].count(velho), 1, (maneira, velho))
 
     def test_o_segundo_processo_compila_com_a_guarda_da_memoria(self) -> None:
         from k3s_staging import comprovativo_sem_modelo

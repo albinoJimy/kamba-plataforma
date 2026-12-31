@@ -467,7 +467,7 @@ class ComPainel(Falso):
             if self.painel is None:
                 return subprocess.CompletedProcess(args, 1, "+244999000498", "rebentou com +244999000498")
             return subprocess.CompletedProcess(args, 0, json.dumps(self.painel), "")
-        if args[0] == "logs" and self.passos()[-1] in ("telefone", "nif"):
+        if args[0] == "logs" and self.passos()[-1] == "telefone":
             return subprocess.CompletedProcess(args, 0, json.dumps({"trocado": self.trocado}), "")
         return r
 
@@ -503,21 +503,6 @@ class TestTelefoneDeEntrada(Ensaio):
         self.cluster = ComPainel(self.CIFRADO, trocado=False)
         _, saida, _ = self.correr("semear")
         self.assertEqual(json.loads(saida)["telefone_de_entrada"], loja.TELEFONE_DE_ENTRADA["verdadeiro"])
-
-    def test_o_nif_passa_a_abrir_e_a_saida_nao_o_diz(self) -> None:
-        """KAM-618: com um NIF que nao abre, as chaves do registo nao se trocam em `staging`."""
-        for trocado, diz in ((True, "posto agora"), (False, "ficou como estava")):
-            self.cluster = ComPainel(self.CIFRADO, trocado=trocado)
-            codigo, saida, erro = self.correr("nif")
-            self.assertEqual(codigo, 0, erro)
-            self.assertEqual(self.cluster.passos(), ["nif"])
-            self.assertIn(diz, json.loads(saida)["nif"])
-            for valor in (self.CIFRADO["cifra"], self.CIFRADO["hmac"]):
-                self.assertNotIn(valor, saida + erro + json.dumps(self.cluster.pedidos))
-        for painel in (None, {"estado": "erro", "erro": "SecretAusenteError"}):
-            self.cluster = ComPainel(painel)
-            self.assertEqual(self.correr("nif")[0], 1)
-            self.assertEqual(self.cluster.passos(), [])
 
     def test_a_espera_do_provisionamento_cobre_a_escada_do_consumidor(self) -> None:
         texto = (RAIZ / "packages" / "core-ts" / "src" / "eventos" / "consumo.ts").read_text(encoding="utf-8")

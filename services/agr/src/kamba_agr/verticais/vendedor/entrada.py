@@ -398,9 +398,10 @@ def guard_in(deps: Dependencias):
                 veredicto = veredicto or "ok"
             # Um assunto sensivel que tambem levanta suspeita leva o 111: em `staging`, tres frases passaram sem ele.
             perigo = perigo or (veredicto == "sensitive" and (suspeito or certo or guardas.regras.e_perigo(texto)))
-            # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. Sem o modelo, basta a suspeita.
+            # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. Sem o modelo, basta a suspeita, ou um acidente.
             sem_grau = grau is None and deps.classificador_de_guarda is not None
-            duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and suspeito))
+            acidente = sem_grau and guardas.regras.fala_de_acidente(texto)
+            duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and (suspeito or acidente)))
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
                 deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)

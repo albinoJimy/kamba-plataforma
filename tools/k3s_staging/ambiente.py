@@ -142,6 +142,8 @@ STAGING = Ambiente(
     literais=_DOIS_SALTOS | _ROTA_DO_LOTE | _medida("staging") | {
         # KAM-533: o mesmo, da verificacao dos pagamentos.
         ("onboarding-lote", "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"): ("desligada", "ligada"),
+        # KAM-044: o mesmo, da reconciliacao das encomendas.
+        ("onboarding-lote", "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"): ("desligada", "ligada"),
     },
     suspensos=_parada("staging"),
 )
@@ -165,6 +167,7 @@ PROD = Ambiente(
         "KAMBA_LEMBRETE_DO_CARRINHO": "desligada",
         "KAMBA_DEFINICOES_DA_LOJA": "desligada",
         "KAMBA_INDICADORES": "desligada",
+        "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS": "desligada",
         "KAMBA_VERIFICACAO_DOS_PAGAMENTOS": "desligada",
         # Uma so linha para a pilha toda: a da `configuracao.yaml` de `prod`.
         "KAMBA_DATA_CLASS": "${KAMBA_DATA_CLASS:?a configuracao de prod diz a classe dos dados}",
@@ -182,6 +185,10 @@ PROD = Ambiente(
         "indicadores": (
             "KAM-412: as contas de vendas do painel. Com a pagina desligada ninguem as le, e ligar em producao e ordem "
             "do fundador."
+        ),
+        "reconciliacao-de-encomendas": (
+            "KAM-044: corrige sozinha as reservas e o stock que nao batem certo com as encomendas. Tem de correr antes da "
+            "primeira venda verdadeira, e ligar em producao e ordem do fundador."
         ),
         "verificacao-dos-pagamentos": _PAGAMENTOS_POR_LIGAR,
         "anomalias-dos-pagamentos": _PAGAMENTOS_POR_LIGAR,

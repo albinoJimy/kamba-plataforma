@@ -111,6 +111,8 @@ items:
                   value: "ligado"
                 - name: "KAMBA_PURGA_DO_CHATWOOT"
                   value: "ligada"
+                - name: "KAMBA_RECONCILIACAO_DAS_ENCOMENDAS"
+                  value: "ligada"
                 - name: "KAMBA_RELEITURA_DOS_CONTEUDOS"
                   value: "ligada"
                 - name: "KAMBA_SMS_PROVIDER"

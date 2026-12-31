@@ -224,6 +224,11 @@ funcoes:
   - id: verificar_pagamentos
     nome: "Os pagamentos conferem-se todos os dias, e uma pessoa vê as anomalias"
     abre: primeira_loja
+  - id: reconciliar_encomendas
+    nome: "As encomendas conferem-se com o stock de cinco em cinco minutos"
+    abre: primeira_loja
+    falta:
+      - "medicao KAM-044"
   - id: imagens
     nome: "O cliente envia uma imagem"
     abre: primeira_loja
@@ -316,6 +321,7 @@ funcoes:
       - assistente_ao_painel
     falta:
       - textos
+      - "parecer KAM-105"
   - id: variantes
     nome: "A cor e o tamanho"
     abre: primeira_loja
@@ -440,7 +446,6 @@ antes_de_abrir:
   - KAM-488
   - KAM-503
   - KAM-535
-  - KAM-537
   - KAM-538
   - KAM-540
   - KAM-558
@@ -1053,7 +1058,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-362: a fotografia do produto ao cliente. Só com imagens sintéticas em `staging`. O dono tira-a no painel
-      (KAM-606), e põe ou troca uma (KAM-614). Medido em `staging`, menos o KAM-614; falta ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
+      (KAM-606), e põe ou troca uma (KAM-614). Medido em `staging`, menos o KAM-614. **Nenhum modelo lê fotografias em produção**: faltam o modelo do `kamba-vision`, que é decisão do
+      fundador, a chave das lojas com ele e a finalidade `visao` na autorização da APD (KAM-105). Sem isso, criar um produto por fotografia também não funciona. Falta ainda ver a imagem num telemóvel, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-362
   - eixo: variavel
     nomes:
@@ -1330,8 +1336,8 @@ diferencas:
     razao: >-
       KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
       `kamba_identity`. Hoje não muda nada: em produção o envio de SMS está desligado (KAM-574), e a troca
-      pede um código. O KAM-545 e o KAM-551 viram-se em `staging`. Faltam um passo do KAM-552 e o KAM-556
-      (o §4 da evidência de cada um), e a ordem do fundador.
+      pede um código. O KAM-545, o KAM-551 e o KAM-552 viram-se em `staging`. Faltam o KAM-556
+      (o §4 da evidência), e a ordem do fundador.
     credor: KAM-217
   - eixo: variavel
     nomes:
@@ -1528,6 +1534,17 @@ diferencas:
       fundador.
       Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
     credor: KAM-533
+  - eixo: job
+    nomes:
+      - "reconciliacao-de-encomendas"
+    difere: só em staging
+    funcao: reconciliar_encomendas
+    estado: em_falta
+    razao: >-
+      KAM-044: a cada cinco minutos, confere as encomendas com as reservas e o stock, e corrige o que tem um lado certo.
+      **Tem de se ligar antes da primeira venda verdadeira.** Em produção está parada e com a flag desligada, à espera de
+      se ver correr em `staging` e da ordem do fundador.
+    credor: KAM-044
   - eixo: job
     nomes:
       - "indicadores"

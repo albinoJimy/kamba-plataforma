@@ -901,6 +901,23 @@ metricas:
     ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
     etiquetas: []
 
+  # ------------------------------------- as encomendas contra o stock (KAM-044)
+  - nome: com_divergencias_abertas_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da divergencia mais antiga por resolver entre as encomendas e o stock, em segundos.
+    etiquetas: []
+
+  - nome: com_reconciliacao_por_correr_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima reconciliacao das encomendas com o stock que correu bem.
+    etiquetas: []
+
   # ------------------------------------- os documentos das lojas novas (KAM-531)
   - nome: registo_por_decidir_age_seconds
     tipo: gauge
@@ -1489,6 +1506,24 @@ metricas:
       # que e o tamanho da lista fechada do codigo.
       - nome: motivo
         cardinalidade_maxima: 11
+
+  - nome: outbound_refused_total
+    tipo: counter
+    fonte: packages/core-ts/src/outbound/metricas.ts
+    exposta_por:
+      - consumidor
+      - entrada
+      - worker-canal-hnd
+    ajuda: >-
+      Envios que a Graph recusou de vez, por destino: `cliente`, que o alerta
+      `envio_desistido_pela_graph` le, ou `ensaio`, a recusa 100 do destino
+      ficticio da verificacao de `staging` (KAM-622). As duas somam o
+      SEND_FAILED da `outbound_window_closed_total`.
+    etiquetas:
+      - nome: destino
+        dominio:
+          - cliente
+          - ensaio
 
   - nome: hnd_por_configurar_total
     tipo: counter

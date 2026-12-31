@@ -336,7 +336,7 @@ groups:
       #
       # Uma resposta do bot que nao chega ao cliente nao fica muda do nosso lado
       # (ADR-L015 §P6, e as invariantes I1 e I3 da skill `conversa-do-cliente`).
-      # As tres series vem do `/metrics` do consumidor `outbound`, que as expoe
+      # As series vem do `/metrics` do consumidor `outbound`, que as expoe
       # desde o KAM-353 (antes so a base as via), e do anfitriao do HND, raspado
       # desde o KAM-449: os avisos da passagem e as respostas de um colega escritas
       # no Chatwoot saem de la (`job` `hnd`). Nascem a 1 (o `exposicao()` da
@@ -362,9 +362,11 @@ groups:
       # A Graph recusou de vez (`corrigir` ou `desistir` da tabela
       # `ACCAO_DO_CODIGO`, ou um `repetir` que esgotou as tentativas). O registo
       # diz qual: `envio_a_corrigir` pede uma correccao nossa, `envio_desistido`
-      # nao.
+      # nao. Le so o `destino="cliente"` (KAM-622): a recusa 100 do destino ficticio da
+      # verificacao de `staging` conta a parte, em `destino="ensaio"`, e nao acende. O
+      # reconhecimento e exacto e, em duvida, conta como cliente (`outbound/ensaio.ts`).
       - alert: envio_desistido_pela_graph
-        expr: 'increase(outbound_window_closed_total{motivo="SEND_FAILED"}[15m]) > 0 or (outbound_window_closed_total{motivo="SEND_FAILED"} > 0 unless outbound_window_closed_total{motivo="SEND_FAILED"} offset 15m)'
+        expr: 'increase(outbound_refused_total{destino="cliente"}[15m]) > 0 or (outbound_refused_total{destino="cliente"} > 0 unless outbound_refused_total{destino="cliente"} offset 15m)'
         for: 0m
         labels:
           severity: P2
@@ -1066,6 +1068,43 @@ groups:
         annotations:
           resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      # ---------------------------------- as encomendas contra o stock (KAM-044)
+      #
+      # A tarefa corre de 5 em 5 minutos e fecha na mesma volta o que corrige: passados os cinco minutos do criterio 7,
+      # o que esta aberto e o que pede uma pessoa. Os dois minutos a mais dao a volta seguinte tempo de acabar.
+      - alert: encomendas_por_reconciliar
+        expr: 'max(com_divergencias_abertas_age_seconds) > 300'
+        for: 2m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "Uma encomenda nao bate certo com o stock ou com o registo dela ha mais de cinco minutos, e o sistema nao a corrigiu sozinho."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+
+      # Quatro voltas sem uma que corra bem, e mais dez minutos: ligar a tarefa nao da um alerta falso.
+      - alert: reconciliacao_das_encomendas_parada
+        expr: 'max(com_reconciliacao_por_correr_age_seconds) > 1200'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "As encomendas deixaram de ser conferidas com o stock ha mais de vinte minutos: a tarefa parou, ou falha em todas as voltas."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
+
+      - alert: encomendas_por_reconciliar_por_medir
+        expr: 'absent(com_divergencias_abertas_age_seconds) or absent(com_reconciliacao_por_correr_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "Ninguem esta a ler as encomendas que nao batem certo com o stock; uma por corrigir nao dava alerta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/encomendas-e-stock.md
 
       # ---------------------------------- os documentos das lojas novas (KAM-531)
       #

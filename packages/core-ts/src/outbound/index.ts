@@ -118,6 +118,7 @@ export {
   METRICA_DURACAO,
   METRICA_ENVIADAS,
   METRICA_JANELA_FECHADA,
+  METRICA_RECUSADAS,
   METRICA_TRAVADAS,
   MetricaDesconhecidaError,
   MetricasDaSaida,

@@ -3,6 +3,7 @@
  *
  *     outbound_sent_total            counter  envios, por categoria
  *     outbound_window_closed_total   counter  recusas, por motivo
+ *     outbound_refused_total         counter  envios que a Graph recusou de vez, por destino (KAM-622)
  *     outbound_rate_limited_total    counter  envios travados, por origem
  *     meta_cost_usd_total            counter  custo acumulado, em MICRO-dolares
  *     outbound_latency_ms            gauge    duracao do ultimo envio, em ms
@@ -12,9 +13,13 @@
  * `exposicao()` no formato do Prometheus. Um módulo por domínio, pelo precedente
  * que o KAM-009 abriu.
  *
- * ## São cinco, e o DoD nomeia três
+ * ## São seis, e o DoD nomeia três
  *
- * As duas a mais são `outbound_sent_total` e `outbound_rate_limited_total`.
+ * As três a mais são `outbound_sent_total`, `outbound_rate_limited_total` e `outbound_refused_total`.
+ *
+ * A **`outbound_refused_total`** (KAM-622) reparte por destino o que o
+ * `outbound_window_closed_total{motivo="SEND_FAILED"}` conta junto: «cliente», que acende o alerta, e
+ * «ensaio», o destino fictício da verificação. A regra está no `ensaio.ts`; as duas somam o `SEND_FAILED`.
  *
  * A **`outbound_rate_limited_total`** está aqui pela razão do `gwy_shed_total`
  * da emenda 1.19 e da `chr_resolve_total` da 1.20: **recusar sem contar é
@@ -63,6 +68,7 @@
  */
 
 import { CATEGORIAS, MOTIVOS_DE_RECUSA } from "./contrato.ts";
+import { DESTINOS_DA_RECUSA } from "./ensaio.ts";
 
 /**
  * As duas origens de uma travagem, em lista fechada.
@@ -76,6 +82,7 @@ export type OrigemDaTravagem = (typeof ORIGENS_DA_TRAVAGEM)[number];
 
 export const METRICA_ENVIADAS = "outbound_sent_total";
 export const METRICA_JANELA_FECHADA = "outbound_window_closed_total";
+export const METRICA_RECUSADAS = "outbound_refused_total";
 export const METRICA_TRAVADAS = "outbound_rate_limited_total";
 export const METRICA_CUSTO = "meta_cost_usd_total";
 export const METRICA_DURACAO = "outbound_latency_ms";
@@ -83,6 +90,7 @@ export const METRICA_DURACAO = "outbound_latency_ms";
 export const CONTADORES = [
   METRICA_ENVIADAS,
   METRICA_JANELA_FECHADA,
+  METRICA_RECUSADAS,
   METRICA_TRAVADAS,
   METRICA_CUSTO,
 ] as const;
@@ -98,7 +106,7 @@ const NOMES_DE_GAUGE: readonly string[] = GAUGES;
  * As etiquetas, por métrica, com a lista fechada de valores.
  *
  * **Nenhuma cresce com o tráfego**, e é isso que as torna admissíveis: o `kind`
- * tem quatro valores, o `motivo` tem dez e a «origem» tem dois. Nenhuma leva `tenant_id`,
+ * tem quatro valores, o `motivo` tem onze, o «destino» e a «origem» têm dois. Nenhuma leva `tenant_id`,
  * `contact_id`, `channel_id`, `phone_number_id` nem `wamid`.
  */
 const ETIQUETAS: Readonly<
@@ -106,6 +114,7 @@ const ETIQUETAS: Readonly<
 > = {
   [METRICA_ENVIADAS]: { nome: "kind", valores: CATEGORIAS },
   [METRICA_JANELA_FECHADA]: { nome: "motivo", valores: MOTIVOS_DE_RECUSA },
+  [METRICA_RECUSADAS]: { nome: "destino", valores: DESTINOS_DA_RECUSA },
   [METRICA_TRAVADAS]: { nome: "origem", valores: ORIGENS_DA_TRAVAGEM },
 };
 
@@ -114,6 +123,10 @@ const AJUDA: Readonly<Record<string, readonly [string, string]>> = {
   [METRICA_JANELA_FECHADA]: [
     "counter",
     "Envios recusados antes ou depois da chamada, por motivo. Inclui o WINDOW_CLOSED, que nao gasta chamada HTTP.",
+  ],
+  [METRICA_RECUSADAS]: [
+    "counter",
+    "Envios que a Graph recusou de vez, por destino: cliente (acende o alerta) ou ensaio (o destino ficticio da verificacao, com o codigo 100).",
   ],
   [METRICA_TRAVADAS]: [
     "counter",
@@ -201,7 +214,7 @@ export class MetricasDaSaida {
   /**
    * Formato de exposição do Prometheus.
    *
-   * As cinco aparecem sempre, os contadores a zero e o *gauge* a `-1` quando
+   * As seis aparecem sempre, os contadores a zero e o *gauge* a `-1` quando
    * nunca foi medido. A razão é a do `entrada/metricas.ts`: um painel que mostre
    * «sem dados» não distingue «nenhum envio» de «o processo não arrancou».
    */
@@ -216,9 +229,11 @@ export class MetricasDaSaida {
         linhas.push(`${nome} ${this.#gauges.get(nome) ?? -1}`);
         continue;
       }
-      const series = [...this.#contadores.keys()]
-        .filter((chave) => chave === nome || chave.startsWith(`${nome}:`))
-        .sort();
+      // A do alerta nasce a zero, nos dois destinos: nascida a 1, um processo que reinicie e conte outra vez
+      // um só cliente deixava a série em 1, sem subida que o alerta visse (KAM-622).
+      const aZero = nome === METRICA_RECUSADAS ? DESTINOS_DA_RECUSA.map((d) => `${nome}:${d}`) : [];
+      const contadas = [...this.#contadores.keys()].filter((chave) => chave === nome || chave.startsWith(`${nome}:`));
+      const series = [...new Set([...aZero, ...contadas])].sort();
       if (series.length === 0) {
         linhas.push(`${nome} 0`);
         continue;

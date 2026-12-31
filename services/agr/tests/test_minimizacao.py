@@ -641,6 +641,38 @@ class TestCorpusDePii(unittest.TestCase):
 # ------------------------------------------------------------- criterio 4
 
 
+class TestAPrendaEOBairro(unittest.TestCase):
+    """KAM-607. Em `staging`, «preciso de uma prenda para a minha mae» passou a uma pessoa por perigo."""
+
+    def test_uma_prenda_para_alguem_chega_ao_modelo_como_foi_escrita(self) -> None:
+        for texto in (
+            "preciso de uma prenda para a minha mae",
+            "quero uma Prenda para a minha mãe",
+            "ajuda me a escolher uma prenda para a minha tia",
+            "tem prenda para a minha sogra?",
+            "tem prenda de anos?",
+            "queria comprar prenda",
+            "essa prenda ainda tem?",
+        ):
+            with self.subTest(texto=texto):
+                self.assertEqual(minimise(texto, _ctx())[0].texto, texto)
+
+    def test_o_bairro_continua_escondido(self) -> None:
+        for texto in (
+            "Prenda", "prenda", "moro no prenda", "perto do prenda", "entregar em prenda", "estou na prenda",
+            "entrega no prenda para a minha mae", "prenda para a minha mae", "bairro prenda", "vou ao prenda",
+            "maianga, prenda", "manda para o prenda para a minha irma", "tem entrega para prenda?", "a morada e prenda",
+            "uma entrega no prenda", "quero prenda",
+        ):
+            with self.subTest(texto=texto):
+                self.assertNotIn("prenda", minimise(texto, _ctx())[0].texto.lower())
+
+    def test_o_presente_nao_destapa_o_bairro_na_mesma_mensagem(self) -> None:
+        minimo = minimise("quero uma prenda para a minha mae, entrega no Prenda", _ctx())[0].texto
+        self.assertIn("uma prenda para", minimo)
+        self.assertNotIn("no Prenda", minimo)
+
+
 class TestNumerosDeNegocio(unittest.TestCase):
     """0 precos, totais, quantidades, horas ou `sku` alterados (criterio 4)."""
 

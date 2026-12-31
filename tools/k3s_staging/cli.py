@@ -16,7 +16,7 @@ from . import (
     acesso_ao_atendimento, activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
     aviso_do_ritmo, canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, comprovativo_sem_modelo, conta_confirmada, consulta, conversa, copia_dos_dados, corrigir_telefone,
-    dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
+    dados_do_cliente, dados_ficticios, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     loja_no_primeiro_passo, lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
     valores.argumentos(s)
+    dados_ficticios.argumentos(comandos.add_parser("dados-ficticios", help="em staging, o NIF e o telefone inventados pelas medicoes passam a abrir (KAM-618)"))
     trocar.argumentos(comandos.add_parser("trocar", help="troca no no um segredo de staging, sem o mostrar (KAM-577)"))
     cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
@@ -246,6 +247,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
+        if opcoes.comando == "dados-ficticios":
+            return dados_ficticios.comando(raiz, opcoes)
         if opcoes.comando == "trocar":
             return trocar.comando(raiz, opcoes)
         if opcoes.comando == "valores-de-prod":

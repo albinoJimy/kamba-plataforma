@@ -378,3 +378,4 @@ perguntadas:
 | 1.6 | Dezembro 2026 | **KAM-604.** §4.2 nova: os nomes que um modelo pequeno apanha por cima das listas, e o que se paga por isso. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-604.** §4.2 e §6: os artigos da loja de que a mensagem fala não se escondem a quem classifica, e as pessoas com o mesmo nome continuam escondidas. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-607.** Uma mensagem com «Dá», «De», «Do» ou «Dos» à cabeça, como «Dá para entregar?», fazia falhar a minimização, e o turno corria sem modelo. Corrigido. **Proposta.** | Equipa KAMBÁ (redigido por agente) |
+| 1.9 | Dezembro 2026 | **KAM-607.** «Uma prenda para a minha mãe» deixa de se esconder como se fosse o bairro do Prenda. O bairro continua escondido, e em dúvida também se esconde. **Proposta.** | Equipa KAMBÁ (redigido por agente) |

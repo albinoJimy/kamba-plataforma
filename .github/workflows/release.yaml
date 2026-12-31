@@ -149,14 +149,11 @@ jobs:
           REPO: ${{ steps.ref.outputs.repo }}
         run: |
           set -euo pipefail
-          publicar=()
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            publicar=(--tag "$REPO:$GITHUB_SHA" --push)
-          fi
-          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-            --build-arg KAMBA_COMMIT_SHA=${{ github.sha }} \
-            --metadata-file "$RUNNER_TEMP/metadata.json" \
-            -f "$DOCKERFILE" "${publicar[@]}" .
+          # O envio repete-se se o registo o recusar (KAM-621); num PR so se constroi.
+          etiqueta=""
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || etiqueta="$REPO:$GITHUB_SHA"
+          bash infra/release/publicar.sh "$RUNNER_TEMP/metadata.json" "$etiqueta" \
+            --build-arg KAMBA_COMMIT_SHA=${{ github.sha }} -f "$DOCKERFILE" .
       - name: cosign e crane, do andar `ferramentas` (digests fixados no Dockerfile)
         if: github.event_name != 'pull_request'
         run: |
@@ -359,13 +356,10 @@ jobs:
           REPO: ${{ steps.ref.outputs.repo }}
         run: |
           set -euo pipefail
-          publicar=()
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            publicar=(--tag "$REPO:$GITHUB_SHA" --push)
-          fi
-          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-            --metadata-file "$RUNNER_TEMP/metadata.json" \
-            -f "$ARVORE/infra/release/Dockerfile" "${publicar[@]}" "$ARVORE"
+          etiqueta=""
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || etiqueta="$REPO:$GITHUB_SHA"
+          bash infra/release/publicar.sh "$RUNNER_TEMP/metadata.json" "$etiqueta" \
+            -f "$ARVORE/infra/release/Dockerfile" "$ARVORE"
       - name: cosign e crane, do andar `ferramentas`
         if: github.event_name != 'pull_request'
         run: |

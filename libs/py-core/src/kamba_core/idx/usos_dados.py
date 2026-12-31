@@ -485,7 +485,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     ),
     # ------------------------------------------------------------ saude
     "analgesico": ("paracetamol; ibuprofeno; aspirina; analgésico; brufen; ben-u-ron; comprimidos para dor", "", ""),
-    "primeiros-socorros": ("pensos rápidos; ligadura; betadine; água oxigenada; caixa de primeiros socorros; kit primeiros socorros; gaze; adesivo; band-aid; band aid; adesivo para feridas", "tratar/tapar/desinfet*/desinfect*/limpar ferida*/corte*/golpe*; cort* dedo/mao/joelho sangr*/tapar/ferida; ferid*/machuc* tapar/tratar", "parede"),
+    "primeiros-socorros": ("pensos rápidos; ligadura; betadine; água oxigenada; caixa de primeiros socorros; kit primeiros socorros; gaze; adesivo; band-aid; band aid; adesivo para feridas", "tratar/tapar/desinfet*/desinfect*/limpar ferida*/corte*/golpe*; cort* dedo/mao/joelho sangr*/tapar/ferida; ferid*/machuc* tapar/tratar", "parede; 20 volumes; 30 volumes; 40 volumes"),
     "termometro": (
         "termómetro; termómetro digital",
         "medir/ver/saber febre/temperatura; febre confirmar/saber/medir/ver/quente",

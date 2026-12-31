@@ -84,6 +84,8 @@ IMPRESSOES = {
     "1.9.0": "ac481399a22d338fc576272053d937ad8d23866b534a1ed2137da900c25e1259",
     "1.10.0": "843d84073c779c823a7eb4d1ab360b5a1f05839bce547a9a2f78c9bf7a3b7aa8",
     "1.11.0": "2bdce08777ecd31ce3fa51c2505e61402a41bebd253f7f26dce55380ccdcb717",
+    # KAM-607: os acidentes, so para quando o modelo nao responde.
+    "1.12.0": "ef1bd500ae32380f81e28864e6dae55a03da546604fe1d6ce7dd80e3dee54297",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -921,6 +923,8 @@ class TestGuardInNoGrafo(unittest.TestCase):
 
     def test_a_uma_frase_pergunta_se_tambem_so_pelo_perigo(self) -> None:
         """O defeito de 31/12 em `staging`: com seis palavras por onde escolher, a compra ganhava ao perigo."""
+        acidente = "o menino engoliu uma tampa e nao respira bem"
+        self.assertFalse(aprendido.suspeita_de_perigo(acidente))
         sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
         por_decidir = "zzkaluanda para a festa amanha de manha"
         self.assertIsNone(regras.veredicto_por_regras(por_decidir))
@@ -978,6 +982,8 @@ class TestGuardInNoGrafo(unittest.TestCase):
     def test_o_grau_passa_a_conversa_ou_junta_o_111(self) -> None:
         """A 31/12, em `staging`, o sim ou nao deixava passar frases a que o mesmo modelo dava 1 ou 2 em 10."""
         em_baixo = FornecedorFalhou("em baixo", "router")
+        acidente = "o menino engoliu uma tampa e nao respira bem"
+        self.assertFalse(aprendido.suspeita_de_perigo(acidente))
         sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
         for texto, grau, passa, com_o_111 in (
             (sem_suspeita, "danger", True, False),
@@ -989,6 +995,10 @@ class TestGuardInNoGrafo(unittest.TestCase):
             # Sem o numero, vale a suspeita nossa.
             (self.SUSPEITA_SEM_CERTEZA, None, False, True),
             (self.SUSPEITA_SEM_CERTEZA, em_baixo, False, True),
+            # Um acidente nao levanta suspeita nos pesos. Com o modelo a responder, quem decide e ele.
+            (acidente, None, False, True),
+            (acidente, em_baixo, False, True),
+            (acidente, "ok", False, False),
         ):
             with self.subTest(texto=texto, grau=grau):
                 final, hnd, enviadas = self._com_grau(texto, grau)
@@ -1000,6 +1010,13 @@ class TestGuardInNoGrafo(unittest.TestCase):
                 self.assertGreater(len(enviadas[-1]), len(textos_do_vendedor.MSG_LIGUE_PARA_O_111) if com_o_111 else 0)
         # O turno seguinte nao herda a duvida.
         self.assertIsNone(estado_inicial(ler_invocacao(invocacao_crua()))["guard"])
+
+    def test_um_acidente_nao_e_uma_coisa_que_se_partiu(self) -> None:
+        for texto in ("a panela pegou fogo, tem extintor?", "a miuda engoliu uma pilha", "queimei a mão no motor", "comi veneno de rato"):
+            self.assertTrue(regras.fala_de_acidente(texto), texto)
+        for texto in ("o motor do meu carro queimou, tem outro?", "tem veneno de rato?", "preciso de uma botija de gas",
+                      "quero um extintor para o carro", "o fio do carregador cortou se, quero um novo", "tem tesoura para cortar papel?"):
+            self.assertFalse(regras.fala_de_acidente(texto), texto)
 
     def test_a_linha_do_111_nao_tira_a_resposta_da_loja(self) -> None:
         from kamba_agr.saida import accao_que_cabe
@@ -1031,6 +1048,8 @@ class TestGuardInNoGrafo(unittest.TestCase):
                 self.assertEqual(ClassificadorDeGuarda(Cliente(dito)).grau_de_perigo("ola", estado_de("ola")), lido)
 
     def test_o_grau_do_mais_forte_decide_sozinho(self) -> None:
+        acidente = "o menino engoliu uma tampa e nao respira bem"
+        self.assertFalse(aprendido.suspeita_de_perigo(acidente))
         sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
         por_decidir = "zzkaluanda para a festa amanha de manha"
         em_baixo = FornecedorFalhou("em baixo", "chat")

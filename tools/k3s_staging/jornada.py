@@ -15,8 +15,9 @@ ensaio (`db/loja_staging.py`) pelos servicos que estao a correr, e afirma as inv
 2. **o PARAR com «Continuar»**: a confirmacao sai e a conversa fica em `pausada`; o texto seguinte recebe o
    aviso da pausa, e o «Continuar» devolve a conversa ao assistente;
 3. **o pedido de humano**: abre a passagem, com conversa no Chatwoot e saida util;
-3a. **a desistencia com rasto** (KAM-353, P6): cada envio que a Graph recusou de vez sobe o contador do
-   alerta `envio_desistido_pela_graph` no consumidor da saida;
+3a. **a desistencia com rasto** (KAM-353, P6): cada envio que a Graph recusou de vez sobe o contador
+   `SEND_FAILED` no processo que enviou. O alerta `envio_desistido_pela_graph` nao le estas recusas, que
+   sao do destino ficticio (KAM-622): o passo mostra quantas ficaram de cada lado, sem decidir por isso;
 3b. **o prazo da pausa e as alternativas** (KAM-360, D1 e D3 do KAM-353): a passagem sem colega ha 25 h
    pausa a conversa e o HND manda as alternativas; o cliente calado ha 25 h volta a `bot`. Depois da
    desistencia, **os textos aprovados** (D2 e D3) em cada Pod do HND;
@@ -124,13 +125,13 @@ for (const n of ['@PEPPER@', '@PEPPER@_ANTERIOR']) {
 process.stdout.write(JSON.stringify(r));
 """.replace("@PEPPER@", PEPPER)
 
-#: Num processo que envia ao cliente, pelo lancador: as linhas dos dois contadores do KAM-353 no
+#: Num processo que envia ao cliente, pelo lancador: as linhas dos contadores do KAM-353 e do KAM-622 no
 #: `/metrics` dele, pela porta do proprio processo. Saida: so essas linhas (nomes, etiquetas e valores).
 NODE_METRICAS = """
 const porta = process.env.CONSUMIDOR_PORT || process.env.ENTRADA_PORT || process.env.HND_PORT;
 const r = await fetch('http://127.0.0.1:' + porta + '/metrics');
 const t = await r.text();
-process.stdout.write(t.split('\\n').filter((l) => /^(outbound_window_closed_total|reply_suppressed_total)\\{/.test(l)).join('\\n'));
+process.stdout.write(t.split('\\n').filter((l) => /^(outbound_window_closed_total|outbound_refused_total|reply_suppressed_total)\\{/.test(l)).join('\\n'));
 """
 
 #: Os tres processos que enviam ao cliente, cada um com o seu registo da saida (KAM-353): o consumidor
@@ -204,15 +205,15 @@ def desfecho(estado, codigo, aceites, recusas):
 REPETICAO = ":r[0-9]+(:pausa)?$"
 
 
-def contador(texto, nome, motivo):
-    """A soma de `nome{motivo="..."}` na exposicao Prometheus; 0 quando a serie ainda nao nasceu.
+def contador(texto, nome, motivo, etiqueta="motivo"):
+    """A soma de `nome{motivo="..."}` (ou de outra etiqueta) na exposicao Prometheus; 0 quando a serie ainda nao nasceu.
 
     Soma, e nao a primeira: um texto com o `/metrics` de varios Pods traz uma linha por Pod. Ler
     so a primeira deu `contadas` 2 contra 9 na G2 de `staging` (KAM-353, 2026-12-15).
     """
     total = 0.0
     for linha in (texto or "").splitlines():
-        m = re.match(r'^%s\{motivo="%s"\}\s+([0-9.e+]+)$' % (re.escape(nome), re.escape(motivo)), linha.strip())
+        m = re.match(r'^%s\{%s="%s"\}\s+([0-9.e+]+)$' % (re.escape(nome), etiqueta, re.escape(motivo)), linha.strip())
         if m:
             total += float(m.group(1))
     return total
@@ -221,7 +222,7 @@ def contador(texto, nome, motivo):
 def uuid_valido(texto):
     return re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", texto or "") is not None
 
-def subida(antes, depois, nome, motivo):
+def subida(antes, depois, nome, motivo, etiqueta="motivo"):
     """Quanto o contador subiu, Pod a Pod; `None` quando um Pod reiniciou ou desapareceu a meio.
 
     Um Pod que reinicia volta a zero, e um que desaparece leva o que contou: nos dois casos a soma
@@ -231,11 +232,11 @@ def subida(antes, depois, nome, motivo):
     for pod, texto in antes.items():
         if pod not in depois:
             return None
-        delta = contador(depois[pod], nome, motivo) - contador(texto, nome, motivo)
+        delta = contador(depois[pod], nome, motivo, etiqueta) - contador(texto, nome, motivo, etiqueta)
         if delta < 0:
             return None
         total += delta
-    return total + sum(contador(t, nome, motivo) for pod, t in depois.items() if pod not in antes)
+    return total + sum(contador(t, nome, motivo, etiqueta) for pod, t in depois.items() if pod not in antes)
 
 
 def ordens_da_limpeza(tabelas, lista, wamids):
@@ -841,13 +842,16 @@ def prova_da_desistencia(antes, medidas, medir, contactos):
 
 
 def jornada_da_desistencia(antes):
-    """KAM-353 (P6): cada envio que a Graph recusou deixa rasto e conta para o alerta.
+    """KAM-353 (P6): cada envio que a Graph recusou deixa rasto e conta.
 
     O destino sintetico e recusado pela Graph (`RECUSAS_DO_DESTINO`): cada linha `failed` dos contactos
     da jornada com um desses codigos e um envio largado, e a soma do
     `outbound_window_closed_total{motivo="SEND_FAILED"}` dos tres processos que enviam tem de ter subido
     pelo menos outras tantas. Outro trafego so a faz subir mais; um reinicio de um Pod a meio poe o dele
     a zero e a medicao fica inconclusiva (e diz-se).
+
+    KAM-622: mostra tambem `como_ensaio` e `como_cliente` (`outbound_refused_total`), que **nao mudam o
+    veredicto**. So o segundo acende o alerta; numa verificacao limpa fica a zero.
 
     KAM-457: uma recusa que caia entre a leitura dos contadores e a contagem na base esta numa e nao na
     outra. A medicao inteira repete-se: uma vez pelo menos, e enquanto nao passarem `ACERTO`
@@ -880,7 +884,9 @@ def jornada_da_desistencia(antes):
     sem_turno = subida(antes, depois, "reply_suppressed_total", "sem_turno")
     emitir("desistencia com rasto", subiu is not None and subiu >= falhadas, falhadas=falhadas, contadas=subiu,
            medidas=[[m[1], m[2]] for m in medidas], suprimidas_sem_turno=sem_turno, pods=len(depois),
-           janela_fechada=subida(antes, depois, "outbound_window_closed_total", "WINDOW_CLOSED"))
+           janela_fechada=subida(antes, depois, "outbound_window_closed_total", "WINDOW_CLOSED"),
+           como_ensaio=subida(antes, depois, "outbound_refused_total", "ensaio", "destino"),
+           como_cliente=subida(antes, depois, "outbound_refused_total", "cliente", "destino"))
     if subiu is None:
         raise Falhou("inconclusivo: um Pod dos que enviam reiniciou ou desapareceu a meio")
     if subiu < falhadas:
@@ -889,7 +895,7 @@ def jornada_da_desistencia(antes):
             prova_da_desistencia(antes, medidas, medir, contactos)
         except Exception as erro:  # noqa: BLE001 - a prova que falhe nao muda o veredicto nem impede a limpeza
             emitir("prova da desistencia", False, por_medir=type(erro).__name__)
-        raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s) para o alerta" % (falhadas, subiu))
+        raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s)" % (falhadas, subiu))
 
 
 def esperar_pelos_avisos(lista, desde):
@@ -970,6 +976,10 @@ try:
 except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
+except BaseException:
+    # Um erro do proprio guiao, ou um sinal: a linha do fim nao pode dizer que passou. A excepcao sai depois da limpeza.
+    resultado, codigo = "falhou", 1
+    raise
 finally:
     # Nada daqui impede a limpeza: um `print` com o `ssh` caido tambem levanta, e por isso o erro so se diz depois dela.
     falhas = []
