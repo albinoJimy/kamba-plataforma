@@ -72,6 +72,7 @@ import { type Accao, type DecisaoDoGate, tenantGate } from "../ten/estados.ts";
 import type { ResolvedorDeCanal } from "./canal.ts";
 import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
+  SQL_ESCOLHER_O_ASSISTENTE,
   SQL_MARCAR_TESTE_RECEBIDO,
   SQL_ASSISTENTE_PARADO,
   SQL_CONFIRMA_PAGAMENTOS,
@@ -635,6 +636,13 @@ export class Chr {
       // em `humano`. Entrega-se com o modo de partida; a passagem fecha na volta seguinte do
       // lote (`SQL_PASSAGENS_A_EXPIRAR`, sem as alternativas).
       modoDaEntrega = modo === "humano" && passagem.modo === "pausada" ? modo : passagem.modo;
+      // KAM-620: só quando o assistente lhe vai mesmo responder. Barrado, ou com a loja parada, resta-lhe a passagem.
+      if (modo === MODO_POR_OMISSAO && evento.botao === BOTAO_CONTINUAR && passagem.invocaAgr && !lojaParada) {
+        const quando = quandoChegou(evento.hora, this.#agora());
+        await this.#comTenant(contexto.tenant_id, (cliente) =>
+          cliente.query(SQL_ESCOLHER_O_ASSISTENTE, [contexto.tenant_id, conversa.id, quando]),
+        );
+      }
       modo = passagem.modo;
       // shortcut: retoma só a última pergunta pendente (duas antes do «Continuar» dão uma
       // resposta), e uma resposta da loja pelo telemóvel não a marca como respondida; revê-se

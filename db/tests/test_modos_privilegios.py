@@ -44,6 +44,8 @@ COLUNAS_DA_0009 = ("last_inbound_at", "window_expires_at")
 
 #: As quatro de `head`: as duas da `0009` mais as duas que a `0016` acrescenta.
 COLUNAS_DE_HEAD = (
+    # KAM-620: a escolha de continuar com o assistente.
+    "assistente_escolhido_at",
     # KAM-416: o passo da venda, e a encomenda de que ele fala.
     "estado_da_venda",
     "last_human_activity_at",

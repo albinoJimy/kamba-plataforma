@@ -175,15 +175,37 @@ export const PASSAGEM_SUBSTITUIDA = `EXISTS (
               AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id)
          )`;
 
+/**
+ * O cliente já não espera pelo colega da passagem `h` (KAM-620): leu o aviso de que ninguém o podia atender já, e tocou em
+ * «Continuar» com a conversa `c` em `bot`, porque a pausa não chegou a entrar.
+ *
+ * Só conta o toque depois do aviso **desta** passagem: o botão de um aviso antigo não desiste de um pedido novo. A chave
+ * é a `chaveDaDegradacao` do HND.
+ * shortcut: quem escreve em vez de tocar continua a ser passado ao colega que pediu (KAM-466), revê-se se houver queixas.
+ */
+export const PASSAGEM_DISPENSADA = `(c.mode = 'bot' AND EXISTS (
+           SELECT 1
+             FROM platform.outbound_messages a
+            WHERE a.tenant_id = h.tenant_id
+              AND a.conversation_id = h.conversation_id
+              AND starts_with(a.idempotency_key, 'hnd:degradado:' || h.conversation_id::text || ':')
+              AND a.state NOT IN ('failed', 'suppressed_by_human')
+              AND a.created_at >= h.opened_at
+              AND a.created_at < c.assistente_escolhido_at
+         ))`;
+
 /** A passagem ainda espera pela reabertura (KAM-459)? **Só com o *lock* tomado.** */
 export const SQL_PASSAGEM_POR_REABRIR = `
   SELECT 1
     FROM platform.handoffs h
+    JOIN platform.conversations c
+      ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
    WHERE h.tenant_id = $1
      AND h.conversation_id = $2
      AND h.handoff_id = $3
      AND h.status = 'degraded'
      AND NOT ${PASSAGEM_SUBSTITUIDA}
+     AND NOT ${PASSAGEM_DISPENSADA}
 `;
 
 /** O que o cliente escreveu desde que a passagem `$2` abriu (KAM-466), pela ordem. */

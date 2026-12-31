@@ -2795,6 +2795,8 @@ COLUNAS_POR_PAPEL = {
         # KAM-416: o passo da venda, que o AGR grava no fim do turno.
         "estado_da_venda",
         "venda_order_id",
+        # KAM-620: a escolha de continuar com o assistente, que o CHR grava.
+        "assistente_escolhido_at",
     },
     # KAM-202: a `v_draft_metrics` e `security_invoker` e passou a excluir a
     # conversa de teste; quem a le como auditoria precisa destas tres, e so

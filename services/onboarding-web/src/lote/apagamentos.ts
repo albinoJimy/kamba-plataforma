@@ -170,7 +170,7 @@ const AGR_TUDO = [
       AND NOT EXISTS (SELECT 1 FROM platform.media_assets a WHERE a.tenant_id = c.tenant_id AND a.conversation_id = c.id)
       AND NOT EXISTS (SELECT 1 FROM platform.quote_requests q WHERE q.tenant_id = c.tenant_id AND q.conversation_id = c.id)`,
   `UPDATE platform.conversations SET mode = 'bot', last_inbound_at = NULL, window_expires_at = NULL,
-          last_human_activity_at = NULL, estado_da_venda = NULL, venda_order_id = NULL WHERE ${DO_CLIENTE}`,
+          last_human_activity_at = NULL, estado_da_venda = NULL, venda_order_id = NULL, assistente_escolhido_at = NULL WHERE ${DO_CLIENTE}`,
 ];
 
 export const SQL_REGISTAR = `

@@ -95,9 +95,11 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois, semPausa = false, escrito = [] }: {
+  { ganhou = true, substituida = false, dispensada = false, externo = null, aoReabrir, guardada = null, parou = () => false, depois, semPausa = false, escrito = [] }: {
     ganhou?: boolean;
     substituida?: boolean;
+    dispensada?: boolean;
+    externo?: string | null;
     aoReabrir?: Error;
     guardada?: { mensagem: string; eventId: string | null } | null;
     parou?: () => boolean;
@@ -164,7 +166,7 @@ function montagemFalsa(
           const segunda = leituras > 1;
           const agora = !segunda ? modo : depois?.modo !== undefined ? depois.modo : "humano";
           const outra = segunda && depois?.substituida !== undefined ? depois.substituida : substituida;
-          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra, sem_pausa: semPausa }] };
+          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra, dispensada, external_id: externo, sem_pausa: semPausa }] };
         }
         if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
         if (sql === SQL_ESCRITO_NA_PASSAGEM) return { rows: escrito };
@@ -365,6 +367,22 @@ test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa
     assert.deepEqual(feito, ["close:cancelled"], modo);
     assert.equal(enviados.length, 0, modo);
   }
+});
+
+test("**quem escolheu continuar com o assistente nao e passado ao colega, com prazo ou sem ele** (KAM-620)", async () => {
+  for (const semPausa of [false, true]) {
+    const { feito, com } = montagemFalsa("bot", undefined, undefined, { dispensada: true, semPausa });
+    const { enviados, enviar } = enviador();
+    const r = registo();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, log: r.log as never });
+    assert.deepEqual(feito, ["close:cancelled"]);
+    assert.equal(enviados.length, 0);
+    assert.equal(JSON.stringify(r).includes("reabertura_dispensada"), true);
+  }
+  // Uma volta anterior ja abriu a conversa no Chatwoot e falhou a seguir: o colega fica avisado.
+  const aberta = montagemFalsa("bot", undefined, undefined, { dispensada: true, externo: "cw-9" });
+  await tratarDoEspelho("abertura/h1", ABERTURA, aberta.com, { fila: FILA });
+  assert.deepEqual(aberta.feito, ["close:cancelled", "nota:cw-9"]);
 });
 
 test("**com a conversa ainda em bot a reabertura levanta, sem cancelar nem abrir nada**", async () => {

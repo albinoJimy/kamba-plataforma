@@ -378,7 +378,7 @@ levou 2,13 s no Chatwoot e caiu nos 2,5 s.
 **Quanto espera pela base** (KAM-466, *proposta*): 10 s por uma tranca qualquer e 90 s pela da conversa, que o AGR segura o turno inteiro. Quando nem assim
 o modo muda, a passagem já está aberta: o cliente lê a mensagem na mesma, e o *job* `modo/<handoff_id>` muda-o depois, se o colega ainda esperar e a
 conversa ainda estiver em `bot`; o que o cliente escreveu entretanto segue para o colega. O «resolvido» que esgote o prazo vai pelo `modo/resolvido/<handoff_id>`.
-Uma passagem recuperada cuja pausa nunca chegou a entrar abre-se a partir do `bot`, passados três minutos. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
+Uma passagem recuperada cuja pausa nunca chegou a entrar abre-se a partir do `bot`, passados três minutos, a não ser que o cliente tenha tocado em «Continuar» depois do aviso dela (KAM-620): aí fecha. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
 
 ### Porque é que isto é no HND e não no GWY
 
@@ -515,3 +515,4 @@ pede, e o que ela responde está em
 | 1.12 | 2026-12-27 | **KAM-466: o HND deixa de poder esperar pela base sem fim** (§7): 10 s por uma tranca, 90 s pelo turno do assistente, e o modo que ficou por mudar vai para a fila. |
 | 1.13 | 2026-12-29 | **KAM-579: o pedido de uma pessoa não se perde com a base ocupada** (§6): fica na fila e regista-se com a hora dele; duas ligações ficam sempre abertas (*proposta*). |
 | 1.14 | 2026-12-30 | **KAM-605: numa loja com o assistente parado** as mensagens da passagem não convidam a escrever nem trazem botões (`services/worker-canal/src/loja_parada.ts`), com as duas *flags* da mensalidade ligadas. |
+| 1.15 | 2026-12-31 | **KAM-620: quem escolhe continuar com o assistente não é passado a um colega** (§7), mesmo que a pausa não tenha entrado. Quem só escreve continua a ser passado. |
