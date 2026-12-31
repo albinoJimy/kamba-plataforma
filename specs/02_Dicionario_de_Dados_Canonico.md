@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.367 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.366 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7830,9 +7830,9 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 
 *Emenda 1.365, **proposta**.* DDL na revisão `0219`: só privilégios. O `kamba_identity` passa a ler e a escrever `nif_hmac` e `phone_hmac` de `onboarding_case`, e a escrever `telefone_hmac` de `owner_phone_changes`, dentro da loja; o `kamba_app` não os escreve. Nenhum nome novo. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md` §3.10, e a prova em `../docs/evidencia/KAM-618.md`.
 
-### 3.234 A escolha de continuar com o assistente (KAM-620)
+### 3.233 A escolha de continuar com o assistente (KAM-620)
 
-*Emenda 1.367, **proposta**.* DDL na revisão `0221`. A regra está em `packages/core-ts/src/modos/consultas.ts`.
+*Emenda 1.366, **proposta**.* DDL na revisão `0220`. A regra está em `packages/core-ts/src/modos/consultas.ts`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
@@ -8224,4 +8224,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-614: o dono põe ou troca a fotografia de um produto.** §3.230 nova: a rota do painel, a do AGR que a confere, a `/internal/set-product-photo`, os tectos e os motivos. §3.219 e §3.221: a `KAMBA_FOTO_DO_PRODUTO` também no `onboarding-web`, a chave que acaba no identificador do envio, e as `fotos_retiradas` com as que se trocaram. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.364 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: os recursos sem loja e os registos parados.** §3.231 nova, com a revisão `0218`: três métricas da comparação nocturna, e o `vai_fechar` com o interruptor `KAMBA_ABANDONO_DOS_REGISTOS`, desligado. | Equipa KAMBÁ (redigido por agente) |
 | 1.365 | Dezembro 2026 | **Emenda (*proposta*), KAM-618: a pesquisa do registo refaz-se com a chave nova.** §3.232 nova. DDL na revisão `0219`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
-| 1.367 | Dezembro 2026 | **Emenda (*proposta*), KAM-620: quem escolhe continuar com o assistente não é passado a um colega.** §3.234 nova, com a revisão `0221`: a `conversations.assistente_escolhido_at` e a `PASSAGEM_DISPENSADA`. | Equipa KAMBÁ (redigido por agente) |
+| 1.366 | Dezembro 2026 | **Emenda (*proposta*), KAM-620: quem escolhe continuar com o assistente não é passado a um colega.** §3.233 nova, com a revisão `0220`: a `conversations.assistente_escolhido_at` e a `PASSAGEM_DISPENSADA`. | Equipa KAMBÁ (redigido por agente) |

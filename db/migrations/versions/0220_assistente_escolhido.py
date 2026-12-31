@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0221"
+revision = "0220"
 down_revision = "0219"
 branch_labels = None
 depends_on = None

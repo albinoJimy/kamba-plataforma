@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.367"
+versao_dicionario: "1.366"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40522,7 +40522,7 @@ entradas:
       - "abandonar"
       - "em_revisao"
     variantes_literais: []
-  - seccao: "3.234"
+  - seccao: "3.233"
     conceito: "Quando o cliente escolheu o assistente"
     canonico: "conversations.assistente_escolhido_at, instante anulável"
     literais:
@@ -40532,7 +40532,7 @@ entradas:
     nomes_nota:
       - "bot"
     variantes_literais: []
-  - seccao: "3.234"
+  - seccao: "3.233"
     conceito: "A passagem de que ele desistiu"
     canonico: "PASSAGEM_DISPENSADA"
     literais:
