@@ -6,7 +6,9 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 2. o cliente pergunta antes e depois do «paguei»: ouve que o pagamento esta em processamento;
 3. a loja diz que nao recebeu: o aviso traz o prazo, «Tentar outra vez» e «Outro meio», e tentar da as instrucoes da mesma
    cobranca. Com um so meio activo, quem pergunta ja nao ve «Outro meio»;
-4. a loja diz duas vezes um valor abaixo do total: o cliente ouve o recebido e o em falta, e paga so o que falta;
+4. a loja diz duas vezes um valor abaixo do total: o cliente ouve o recebido e o em falta, e paga so o que falta. Entre
+   uma e outra diz que ja pagou o resto: a consulta diz o recebido e o por confirmar, e o cartao do «Hoje» diz a loja o que ela
+   ja confirmou, sem o total nem o que falta (KAM-510);
 5. a loja nao responde: o cliente ouve o aviso, e depois o pedido expira com o «Refazer pedido», sem «Tentar outra vez».
    Das 20h as 8h de Luanda esse ultimo aviso nao sai, e mede-se que ficou guardado para as oito (KAM-477).
 
@@ -31,6 +33,30 @@ TEMPO_S = 2400
 
 MEDICAO = r'''
 ACTOR = "medicao-KAM-403"
+
+# No Pod do painel: a pagina do dia como as rotas dele a fazem. Do cartao saem so perguntas respondidas, e nunca o texto.
+NODE_HOJE = """
+let t = '';
+for await (const p of process.stdin) t += p;
+const { tenant, actor, numero, contem } = JSON.parse(t);
+const { ComercioPorHttp } = await import(process.cwd() + '/services/onboarding-web/src/painel/comercio.ts');
+const { paginaDoDia } = await import(process.cwd() + '/services/onboarding-web/src/painel/dia.ts');
+const com = new ComercioPorHttp(process.env.ONBOARDING_COM_INTERNO_URL, process.env.KAMBA_SECRET_COM_INTERNAL_TOKEN);
+const r = await com.lerODia(tenant, { kind: 'dono', id: actor });
+if (r.tipo !== 'ok') process.stdout.write(JSON.stringify({ tipo: r.tipo }));
+else {
+  const cartao = paginaDoDia('n', r.valor, true).split('<div class="cartao">').find((c) => c.includes('>' + numero + '</a>'));
+  process.stdout.write(JSON.stringify({ tipo: 'ok', cartao: cartao !== undefined, contem: contem.map((x) => (cartao ?? '').replace(/[^\\S ]/g, ' ').includes(x)) }));
+}
+"""
+
+
+def cartao_do_dia(numero, contem):
+    feito = no_pod("onboarding-web", NODE_HOJE, json.dumps({"tenant": TENANT, "actor": ACTOR, "numero": numero, "contem": contem}))
+    try:
+        return json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        raise Falhou("o Pod do painel nao respondeu (codigo %d)" % feito.returncode)
 
 
 def aviso_com(cliente, trecho, desde):
@@ -147,6 +173,13 @@ def o_que_a_loja_recebeu_em_parte(cliente, vista):
     exigir("pagar o que falta", kz(falta) in r["texto"] and kz(total) not in r["texto"], "as instrucoes nao pedem so o que falta",
            reply_id=r["id"])
     exigir_igual("a cobranca da parte", cliente, vista, "emitida")
+    escrever(cliente, "ja paguei")
+    r = escrever(cliente, PERGUNTA)
+    exigir("o recebido e o por confirmar", all(x in r["texto"] for x in ("Total: " + kz(total), "Valor recebido: " + kz(parte), "Valor por confirmar: " + kz(falta)))
+           and "Valor em falta" not in r["texto"], "a consulta nao diz as tres contas", reply_id=r["id"])
+    visto = cartao_do_dia(vista[1], ["J\u00e1 confirmou %s desta encomenda. Falta confirmar o resto." % kz(parte), kz(total), kz(falta)])
+    exigir("o cartao do Hoje diz so o que a loja confirmou", visto.get("contem") == [True, False, False],
+           "falta a frase, ou mostra o total ou o que falta", **visto)
     desde = agora()
     dado = receber(cobranca, falta, "resto")
     exigir("o resto", dado == [["paga", "confirma", ""]], "o que faltava nao pagou a cobranca", decisao=dado)
