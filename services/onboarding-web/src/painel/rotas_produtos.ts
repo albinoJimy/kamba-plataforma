@@ -294,14 +294,22 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       const naoHa = oferta.tipo === "erro" && oferta.erro === "NOT_FOUND";
       return responder(naoHa ? recusaDaNova(404, "nao_encontrado") : recusaDaNova(503, "indisponivel"));
     }
-    const conferida = await conferencia.guardar(s.tenantId, imagem, envio);
+    const porPor = { outcome: "painel_fotografia_por_por", tenant_id: s.tenantId };
+    const conferida = await conferencia.guardar(s.tenantId, sku, imagem, envio);
     if (conferida.tipo === "recusada") return responder(recusaDaNova(422, conferida.motivo));
-    if (conferida.tipo !== "guardada") return responder(recusaDaNova(conferida.tipo === "ocupado" ? 429 : 503, conferida.tipo));
-    if (await opcoes.revogacoes.revogada(s)) return responder(recusaDaNova(401, "sessao"));
+    if (conferida.tipo === "ocupado") return responder(recusaDaNova(429, "ocupado"));
+    if (conferida.tipo !== "guardada") {
+      if (conferida.tipo === "sem_resposta") log?.warn(porPor);
+      return responder(recusaDaNova(503, "indisponivel"));
+    }
+    if (await opcoes.revogacoes.revogada(s)) {
+      log?.warn(porPor);
+      return responder(recusaDaNova(401, "sessao"));
+    }
     const posta = await fotografia.porFotografia(s.tenantId, actor(s), sku, conferida.fotoRef);
     if (posta.tipo !== "ok") {
       if (posta.tipo === "erro" && posta.erro === "NOT_FOUND") return responder(recusaDaNova(404, "nao_encontrado"));
-      log?.warn({ outcome: "painel_fotografia_por_por", tenant_id: s.tenantId });
+      log?.warn(porPor);
       return responder(recusaDaNova(503, "indisponivel"));
     }
     if (!posta.valor.posta) return responder(recusaDaNova(409, "ultrapassada"));

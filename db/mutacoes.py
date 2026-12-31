@@ -12734,6 +12734,11 @@ MUTACOES = [
     ("trocar a fotografia: o que se ve nela nao se confere", FOTOGRAFIA_NOVA, "        if not textos:\n", "        if textos:\n", PYCORE_UNIT),
     ("trocar a fotografia: fora de prod sai uma verdadeira", CATALOGO_PIPELINE_DO_DONO,
      "    if ambiente != AMBIENTE_PROD and not sintetica:\n        return MOTIVO_SO_SINTETICAS\n", "", PYCORE_UNIT),
+    ("trocar a fotografia: ao alto sai deitada", FOTOGRAFIA_NOVA, "self.copia_da_foto, corpo)", "self.copia_da_foto, limpo)", PYCORE_UNIT),
+    ("trocar a fotografia: a aprovacao de uma pessoa abre qualquer duvida", FOTOGRAFIA_NO_PAINEL,
+     "AND %s = ANY(d.regras) ", "AND (true OR %s = ANY(d.regras)) ", "tests_entrada"),
+    ("trocar a fotografia: basta o motor ter visto o nome", FOTOGRAFIA_NO_PAINEL,
+     "AND h.origem = 'humano' AND h.decisao = 'permitida'", "", "tests_entrada"),
     ("trocar a fotografia: sem tecto por loja", FOTOGRAFIA_NO_PAINEL, " or len(envios) >= ENVIOS_POR_HORA", "", AGR_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #

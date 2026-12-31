@@ -8,8 +8,8 @@
  * produto é o COM, em nome do dono. **Se alguma coisa falhar, fica a que lá estava.** A chave é a do ficheiro: o mesmo pedido
  * repetido escreve por cima, e por isso esta rota não precisa da `./idempotencia.ts`.
  *
- * shortcut: uma cópia guardada que o COM não chegou a receber fica no armazenamento se o dono não repetir o pedido; rever se
- * o `painel_fotografia_por_por` do registo aparecer.
+ * shortcut: uma cópia guardada que não chegou ao produto fica no armazenamento se o dono não repetir o pedido; rever se o
+ * `painel_fotografia_por_por` do registo aparecer.
  *
  * A imagem não se mostra: este processo não chega ao armazenamento.
  */
@@ -38,11 +38,12 @@ export const FORMA_DO_ENVIO = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a
 export type Conferida =
   | { readonly tipo: "guardada"; readonly fotoRef: string }
   | { readonly tipo: "recusada"; readonly motivo: string }
-  | { readonly tipo: "ocupado" | "indisponivel" };
+  /** `sem_resposta`: o AGR pode ter guardado a cópia e não o ter dito. */
+  | { readonly tipo: "ocupado" | "indisponivel" | "sem_resposta" };
 
 /** Conferir uma imagem e guardar a cópia que o cliente vê. Em produção, `fotografiaPeloAgr`. */
 export interface ConferenciaDaFotografia {
-  guardar(tenantId: string, imagem: Uint8Array, envio: string): Promise<Conferida>;
+  guardar(tenantId: string, sku: string, imagem: Uint8Array, envio: string): Promise<Conferida>;
 }
 
 export function fotografiaPeloAgr({ agr, credencial, buscar = fetch }: {
@@ -52,12 +53,13 @@ export function fotografiaPeloAgr({ agr, credencial, buscar = fetch }: {
   readonly buscar?: typeof fetch;
 }): ConferenciaDaFotografia {
   return {
-    async guardar(tenantId, imagem, envio) {
+    async guardar(tenantId, sku, imagem, envio) {
       try {
         const r = await buscar(`${agr}${ROTA_NO_AGR}`, {
           method: "POST",
           headers: {
             "content-type": "application/octet-stream", "x-kamba-tenant": tenantId, "idempotency-key": envio,
+            "x-kamba-sku": encodeURIComponent(sku),
             [CABECALHO_DA_CREDENCIAL]: await credencial(),
           },
           body: imagem as never,
@@ -65,11 +67,11 @@ export function fotografiaPeloAgr({ agr, credencial, buscar = fetch }: {
         });
         if (r.status === 429) return { tipo: "ocupado" };
         if (r.status !== 200) return { tipo: "indisponivel" };
-        const c = (await r.json()) as Record<string, unknown>;
+        const c = ((await r.json()) ?? {}) as Record<string, unknown>;
         if (c["outcome"] === "guardada" && typeof c["foto_ref"] === "string") return { tipo: "guardada", fotoRef: c["foto_ref"] };
         return c["outcome"] === "recusada" ? { tipo: "recusada", motivo: String(c["motivo"]) } : { tipo: "indisponivel" };
       } catch {
-        return { tipo: "indisponivel" };
+        return { tipo: "sem_resposta" };
       }
     },
   };
@@ -100,7 +102,7 @@ const TEXTOS_DA_NOVA: Readonly<Record<string, string>> = {
   sessao: "A sessão terminou. Entre outra vez.",
   tipo: "Esta imagem não se consegue ler. Envie uma em JPEG ou PNG.",
   tamanho: "A imagem é grande demais. Envie uma até 5 MB.",
-  ocupado: "Já enviou muitas imagens seguidas. Espere uns minutos e tente outra vez.",
+  ocupado: "Ainda estamos a conferir uma imagem, ou já enviou muitas seguidas. Espere uns minutos e tente outra vez.",
   indisponivel: "Não conseguimos conferir a imagem agora. Nada mudou no produto. Tente outra vez daqui a pouco.",
   ultrapassada: "Este envio é antigo, e o produto já mudou depois dele. Recarregue a página.",
   formato: "Esta imagem não se consegue ler. Envie uma em JPEG ou PNG.",
@@ -110,7 +112,7 @@ const TEXTOS_DA_NOVA: Readonly<Record<string, string>> = {
   sem_produto: "Não se vê nenhum produto na imagem. Tire outra mais perto dele.",
   com_preco: "A imagem tem um preço escrito, ou uma etiqueta que não conseguimos ler. Tire outra sem a etiqueta: o preço que o cliente vê é o da loja.",
   categoria: "O que se vê na imagem não pode ser vendido sem aprovação da KAMBÁ. Envie uma só com o produto, ou fale com a KAMBÁ.",
-  so_sinteticas: "Neste ambiente de ensaio só entram imagens de ensaio.",
+  so_sinteticas: "Neste ambiente de ensaio ainda não se aceitam fotografias pelo painel.",
 };
 
 const NAO_SERVE = "Esta imagem não serve. Envie outra.";

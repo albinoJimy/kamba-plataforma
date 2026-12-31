@@ -4,12 +4,14 @@ As regras sao as do KAM-049 e do KAM-362, pelas mesmas funcoes do `pipeline`: se
 destino autorizado, sem preco escrito, e com o que se ve nela dentro do que a loja pode vender. Nao ha ingestao nem
 produto novo, e nada do que a visao le chega ao Registo.
 
-**A imagem do dono nao se guarda.** So fica a copia que o cliente ve, e so depois de tudo o resto passar.
+**A imagem do dono nao se guarda.** So fica a copia que o cliente ve, e so depois de tudo o resto passar. E a copia que a
+visao le: o que se confere e o que sai.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Final
@@ -22,7 +24,6 @@ from .imagem import Descodificador, ImagemIlegivel, analisar
 from ..idx.normalizacao import Lexico
 from .normalizacao import normalizar
 from .pipeline import (
-    _COPIAS,
     CLASSE_DA_FOTO_DO_PRODUTO,
     FOTO_POR_LER,
     FOTO_SEM_PRECO,
@@ -44,6 +45,10 @@ from .screening import SCREENING_INDISPONIVEL, SEM_LEITURA, PortaDeScreening, ca
 MOTIVO_COM_PRECO: Final = "com_preco"
 #: O armazenamento nao guardou a copia.
 MOTIVO_SEM_ARMAZENAMENTO: Final = "sem_armazenamento"
+
+#: Uma imagem de cada vez no processo: descodificar uma foto grande gasta dezenas de MB. Fila propria: a da ingestao so
+#: espera segundos, e uma imagem lenta de uma loja tirava a fotografia ao produto que outra estivesse a publicar.
+_CONFERENCIAS: Final = ThreadPoolExecutor(max_workers=1, thread_name_prefix="foto-do-painel")
 
 #: *Proposta*. O tempo de cada etapa lenta: quem espera e o dono, com a pagina aberta.
 TECTO_DA_VISAO_S: Final = 15.0
@@ -78,9 +83,11 @@ class FotografiaDoProduto:
     screening: PortaDeScreening
     ambiente: str
     copia_da_foto: Callable[[bytes], bytes]
+    #: `(loja, sku, regra)`: se uma pessoa aprovou o nome deste produto apesar da mesma regra (KAM-503).
+    aprovada: Callable[[str, str, str], bool] = lambda _tenant, _sku, _regra: False
     agora: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
-    def preparar(self, tenant_id: str, corpo: bytes, envio: str, *, sintetica: bool = False) -> str:
+    def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str, *, sintetica: bool = False) -> str:
         """A chave da copia guardada, ou `FotoRecusada`, ou `FotoPorConferir`.
 
         `envio` e o UUID deste envio, e e ele que acaba a chave: o mesmo pedido repetido escreve por cima, e outro
@@ -91,14 +98,15 @@ class FotografiaDoProduto:
         except (FormatoNaoSuportado, ImagemInvalida):
             raise FotoRecusada(MOTIVO_FORMATO) from None
         try:
-            # Uma de cada vez no processo: descodificar uma foto grande gasta dezenas de MB. Antes da visao, que se paga.
-            analise = _COPIAS.submit(lambda: analisar(self.descodificador.cinzento(limpo))).result()
+            # Antes da visao, que se paga.
+            analise = _CONFERENCIAS.submit(lambda: analisar(self.descodificador.cinzento(limpo))).result()
             if analise.motivo_de_recusa is not None:
                 raise FotoRecusada(analise.motivo_de_recusa)
-            copia = _COPIAS.submit(self.copia_da_foto, limpo).result()
-        except ImagemIlegivel:
+            # Do `corpo`, e nao do `limpo`: a rotacao vem nos metadados, e sem ela uma foto ao alto saia deitada.
+            copia = limpar_metadados(_CONFERENCIAS.submit(self.copia_da_foto, corpo).result())
+        except (ImagemIlegivel, FormatoNaoSuportado, ImagemInvalida):
             raise FotoRecusada(MOTIVO_ILEGIVEL) from None
-        self._conferir(tenant_id, limpo, envio, sintetica=sintetica)
+        self._conferir(tenant_id, copia, envio, sku, sintetica=sintetica)
 
         agora = self.agora()
         chave = nova_chave(Ctx(tenant_id), CLASSE_DA_FOTO_DO_PRODUTO, agora).rsplit("/", 1)[0] + "/" + envio
@@ -117,14 +125,14 @@ class FotografiaDoProduto:
             raise FotoPorConferir(MOTIVO_SEM_ARMAZENAMENTO) from None
         return chave
 
-    def _conferir(self, tenant_id: str, limpo: bytes, envio: str, *, sintetica: bool) -> None:
+    def _conferir(self, tenant_id: str, copia: bytes, envio: str, sku: str, *, sintetica: bool) -> None:
         motivo = motivo_do_destino(self.ambiente, self.visao, self.destinos, tenant_id, sintetica=sintetica)
         if motivo == MOTIVO_SEM_DESTINO:
             raise FotoPorConferir(motivo)
         if motivo is not None:
             raise FotoRecusada(motivo)
         try:
-            resposta = self.visao.extrair(tenant_id, limpo, tecto_s=TECTO_DA_VISAO_S)
+            resposta = self.visao.extrair(tenant_id, copia, tecto_s=TECTO_DA_VISAO_S)
             normalizada = normalizar(ler_resposta_da_visao(resposta.texto), self.lexico(tenant_id))
         except Exception:  # noqa: BLE001 — ninguem a leu, e por isso nao se sabe se tem um preco
             raise FotoPorConferir(FOTO_POR_LER) from None
@@ -140,9 +148,11 @@ class FotografiaDoProduto:
         categoria = campos.get("categoria")
         declarada = categoria.valor if categoria is not None and isinstance(categoria.valor, str) else ""
         try:
-            restrita = categoria_restrita(
-                self.screening.screen(tenant_id, envio, declarada, textos, tecto_s=TECTO_DO_SCREENING_S)
-            )
+            resultado = self.screening.screen(tenant_id, envio, declarada, textos, tecto_s=TECTO_DO_SCREENING_S)
+            restrita = categoria_restrita(resultado)
+            # Uma pessoa ja aprovou este produto com a mesma duvida: a fotografia dele nao a volta a abrir.
+            if restrita not in (None, SCREENING_INDISPONIVEL, SEM_LEITURA) and resultado.decisao == "condicional":
+                restrita = None if self.aprovada(tenant_id, sku, restrita) else restrita
         except Exception:  # noqa: BLE001 — falha fechada
             restrita = SCREENING_INDISPONIVEL
         if restrita in (SCREENING_INDISPONIVEL, SEM_LEITURA):

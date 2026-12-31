@@ -26,6 +26,7 @@ function montar(comFotografia: boolean, resposta: Resposta<unknown> = { tipo: "o
   const conferidas: string[][] = [];
   const postas: string[][] = [];
   const tiradas: string[][] = [];
+  const avisos: string[] = [];
   const revogacoes = new RevogacoesEmMemoria();
   const comercio = new ComercioEmMemoria();
   comercio.obterOferta = async () => ({
@@ -41,8 +42,9 @@ function montar(comFotografia: boolean, resposta: Resposta<unknown> = { tipo: "o
       tirarFotografia: async (tenantId, a, sku) => (tiradas.push([tenantId, a.id, sku]), resposta),
       porFotografia: async (tenantId, a, sku, fotoRef) => (postas.push([tenantId, a.id, sku, fotoRef]), posta),
     },
+    log: { info: () => {}, warn: (x: { outcome: string }) => void avisos.push(x.outcome) } as never,
     fotografiaNova: conferida && {
-      guardar: async (tenantId, imagem, envio) => (conferidas.push([tenantId, Buffer.from(imagem).toString(), envio]), conferida),
+      guardar: async (tenantId, sku, imagem, envio) => (conferidas.push([tenantId, sku, Buffer.from(imagem).toString(), envio]), conferida),
     },
     canal: new CanalEmMemoria(),
     metricas: new MetricasDoPainel(),
@@ -60,7 +62,7 @@ function montar(comFotografia: boolean, resposta: Resposta<unknown> = { tipo: "o
     app.fetch(new Request(`http://127.0.0.1/painel/produtos/${sku}/fotografia/nova`, {
       method: "POST", headers: { "content-type": "image/jpeg", cookie: COOKIE, "idempotency-key": ENVIO, ...cabecalhos }, body,
     }));
-  return { tiradas, pagina, tirar, por, conferidas, postas, comercio, revogacoes };
+  return { avisos, tiradas, pagina, tirar, por, conferidas, postas, comercio, revogacoes };
 }
 
 test("com fotografia, a página diz que os clientes a vêem e o que acontece ao tirá-la", async () => {
@@ -133,7 +135,7 @@ test("um produto com variantes não a pede: o cliente não a via", async () => {
 test("a imagem confere-se na loja da sessão, e só depois se põe", async () => {
   const m = montar(false, undefined, GUARDADA);
   assert.equal((await m.por()).status, 200);
-  assert.deepEqual([m.conferidas, m.postas], [[[TENANT, "imagem", ENVIO]], [[TENANT, CASO, "arroz", CHAVE]]]);
+  assert.deepEqual([m.conferidas, m.postas], [[[TENANT, "arroz", "imagem", ENVIO]], [[TENANT, CASO, "arroz", CHAVE]]]);
 });
 
 test("o que não serve não chega ao produto, e o dono lê porquê", async () => {
@@ -147,8 +149,11 @@ test("o que não serve não chega ao produto, e o dono lê porquê", async () =>
     const r = await m.por();
     assert.equal(r.status, estado);
     assert.match(await textoDe(r), texto);
-    assert.deepEqual(m.postas, []);
+    assert.deepEqual([m.postas, m.avisos], [[], []]);
   }
+  const m = montar(true, undefined, { tipo: "sem_resposta" });
+  assert.match(await textoDe(await m.por()), /Nada mudou/);
+  assert.deepEqual(m.avisos, ["painel_fotografia_por_por"], "a cópia pode ter ficado guardada");
 });
 
 test("um pedido sem forma, sem sessão ou sem a flag não chega ao AGR", async () => {
@@ -177,7 +182,7 @@ test("o COM em baixo, um envio antigo e uma sessão que acabou a meio dizem-se",
   let leituras = 0;
   m.revogacoes.revogada = async () => ++leituras > 1;
   assert.equal((await m.por()).status, 401);
-  assert.deepEqual([m.conferidas.length, m.postas], [1, []]);
+  assert.deepEqual([m.conferidas.length, m.postas, m.avisos], [1, [], ["painel_fotografia_por_por"]]);
 });
 
 test("o cliente do AGR lê o desfecho, e uma falha não é uma recusa", async () => {
@@ -185,7 +190,7 @@ test("o cliente do AGR lê o desfecho, e uma falha não é uma recusa", async ()
   const com = (estado: number, corpo: unknown) => fotografiaPeloAgr({
     agr: "http://agr", credencial: () => "x",
     buscar: (async (url: string, init: RequestInit) => (pedidos.push(new Request(url, init)), Response.json(corpo, { status: estado }))) as never,
-  }).guardar(TENANT, new Uint8Array([1, 2]), ENVIO);
+  }).guardar(TENANT, "é/1", new Uint8Array([1, 2]), ENVIO);
   assert.deepEqual(await com(200, { outcome: "guardada", foto_ref: CHAVE }), GUARDADA);
   assert.deepEqual(await com(200, { outcome: "recusada", motivo: "pequena" }), { tipo: "recusada", motivo: "pequena" });
   assert.deepEqual(await com(429, {}), { tipo: "ocupado" });
@@ -194,8 +199,10 @@ test("o cliente do AGR lê o desfecho, e uma falha não é uma recusa", async ()
   }
   const [r] = pedidos;
   assert.deepEqual(
-    [r?.url, r?.headers.get("x-kamba-tenant"), r?.headers.get("idempotency-key"), r?.headers.get("x-kamba-interno")],
-    ["http://agr/internal/painel/fotografia-do-produto", TENANT, ENVIO, "x"],
+    [r?.url, r?.headers.get("x-kamba-tenant"), r?.headers.get("idempotency-key"), r?.headers.get("x-kamba-interno"), r?.headers.get("x-kamba-sku")],
+    ["http://agr/internal/painel/fotografia-do-produto", TENANT, ENVIO, "x", "%C3%A9%2F1"],
   );
+  const semResposta = fotografiaPeloAgr({ agr: "http://agr", credencial: () => "x", buscar: (async () => { throw new Error("tempo"); }) as never });
+  assert.deepEqual(await semResposta.guardar(TENANT, "arroz", new Uint8Array([1]), ENVIO), { tipo: "sem_resposta" });
   assert.deepEqual([...new Uint8Array(await (r as Request).arrayBuffer())], [1, 2]);
 });

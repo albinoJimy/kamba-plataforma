@@ -1,7 +1,7 @@
 """O dono poe ou troca a fotografia de um produto no painel dele (KAM-614): conferir a imagem e guardar a copia.
 
     POST /internal/painel/fotografia-do-produto
-    x-kamba-tenant: <a loja da sessao>    idempotency-key: <o UUID do envio>
+    x-kamba-tenant: <a loja da sessao>    idempotency-key: <o UUID do envio>    x-kamba-sku: <o produto, em percentagem>
     <os octetos da imagem, JPEG ou PNG>
 
 A resposta leva a chave da copia, e **quem a poe no produto e o painel**, pelo COM, como o dono: este processo nao escreve
@@ -17,7 +17,8 @@ import re
 import time
 from collections import deque
 from collections.abc import Callable
-from typing import Final
+from typing import Any, Final
+from urllib.parse import unquote
 
 from kamba_core import tenant_guard
 from kamba_core.catalogo.fotografia import FotografiaDoProduto, FotoPorConferir, FotoRecusada
@@ -30,12 +31,41 @@ from ..catalogo.fonte import BYTES_MAXIMOS
 
 ROTA: Final = "/internal/painel/fotografia-do-produto"
 CABECALHO_DO_TENANT: Final = "x-kamba-tenant"
+CABECALHO_DO_SKU: Final = "x-kamba-sku"
 CABECALHO_DO_ENVIO: Final = "idempotency-key"
 _ENVIO: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 #: *Proposta*. Cada envio paga uma leitura da visao, do mesmo tecto de gasto que serve os clientes da loja.
 ENVIOS_POR_HORA: Final = 20
 _JANELA_S: Final = 3600.0
+
+#: O nome que o produto tem agora: uma pessoa aprovou-o, e o motor tinha-o travado por esta mesma regra (KAM-503).
+SQL_APROVADA: Final = (
+    "SELECT 1 FROM platform.offer_terms o JOIN platform.screening_decision d "
+    "ON d.tenant_id = o.tenant_id AND d.sujeito_tipo = 'produto' AND d.sujeito_ref = o.sku "
+    "WHERE o.tenant_id = %s::uuid AND o.sku = %s AND o.deleted_at IS NULL "
+    "AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) IS NULL "
+    "AND d.origem <> 'humano' AND %s = ANY(d.regras) "
+    "AND d.conteudo_sha256 = platform.conteudo_sha256_do_produto(coalesce((SELECT c.sujeito_ref "
+    "FROM platform.screening_decision c WHERE c.tenant_id = o.tenant_id AND c.sujeito_tipo = 'categoria' "
+    "ORDER BY c.criado_at DESC, c.id DESC LIMIT 1), ''), o.nome) "
+    "AND EXISTS (SELECT 1 FROM platform.screening_decision h WHERE h.tenant_id = d.tenant_id "
+    "AND h.sujeito_tipo = 'produto' AND h.sujeito_ref = d.sujeito_ref AND h.conteudo_sha256 = d.conteudo_sha256 "
+    "AND h.versao_politica = d.versao_politica AND h.origem = 'humano' AND h.decisao = 'permitida') LIMIT 1"
+)
+
+
+def aprovada_por_uma_pessoa(ligar: Callable[[], Any]) -> Callable[[str, str, str], bool]:
+    def aprovada(tenant_id: str, sku: str, regra: str) -> bool:
+        ligacao = ligar()
+        try:
+            with tenant_guard.tx(ligacao, tenant_id) as cursor:
+                cursor.execute(SQL_APROVADA, (tenant_id, sku, regra))
+                return cursor.fetchone() is not None
+        finally:
+            ligacao.close()
+
+    return aprovada
 
 
 class FotografiaNoPainel:
@@ -61,12 +91,12 @@ class FotografiaNoPainel:
         self._em_curso.add(tenant_id)
         return True
 
-    async def preparar(self, tenant_id: str, corpo: bytes, envio: str) -> str | None:
+    async def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str) -> str | None:
         """A chave da copia, ou `None` se a loja ja tem um envio a meio ou passou o tecto."""
         if not self._entra(tenant_id):
             return None
         try:
-            return await run_in_threadpool(self._servico.preparar, tenant_id, corpo, envio)
+            return await run_in_threadpool(self._servico.preparar, tenant_id, corpo, envio, sku)
         finally:
             self._em_curso.discard(tenant_id)
 
@@ -92,7 +122,7 @@ def rotas(
     | Caso | Estado |
     |---|---|
     | sem credencial, credencial errada, ou por configurar | 401 |
-    | a loja ou o envio sem forma, ou nenhuma imagem | 400 `corpo_invalido` |
+    | a loja, o envio ou o produto sem forma, ou nenhuma imagem | 400 `corpo_invalido` |
     | mais octetos do que o MED aceita | 413 `corpo_grande` |
     | a `KAMBA_FOTO_DO_PRODUTO` desligada, ou sem COM | 503 `painel_por_ligar` |
     | outro envio a meio, ou o tecto por hora | 429 `ocupado` |
@@ -111,7 +141,8 @@ def rotas(
             tenant_id = tenant_guard.normalizar_tenant(pedido.headers.get(CABECALHO_DO_TENANT, ""))
         except Exception:  # noqa: BLE001 — uma loja sem forma e um pedido invalido
             tenant_id = ""
-        if not tenant_id or not _ENVIO.fullmatch(envio):
+        sku = unquote(pedido.headers.get(CABECALHO_DO_SKU, ""))
+        if not tenant_id or not _ENVIO.fullmatch(envio) or not 0 < len(sku) <= 200:
             return JSONResponse({"outcome": "corpo_invalido"}, status_code=400)
         if painel is None:
             return JSONResponse({"outcome": "painel_por_ligar"}, status_code=503)
@@ -121,7 +152,7 @@ def rotas(
         if not corpo:
             return JSONResponse({"outcome": "corpo_invalido"}, status_code=400)
         try:
-            chave = await painel.preparar(tenant_id, corpo, envio)
+            chave = await painel.preparar(tenant_id, corpo, envio, sku)
         except FotoRecusada as erro:
             return JSONResponse({"outcome": "recusada", "motivo": erro.motivo})
         except FotoPorConferir as erro:

@@ -955,7 +955,7 @@ def atacar_fotografia_no_painel(ctx) -> list[str]:  # noqa: ANN001
     conferidas: list[str] = []
 
     class Servico:
-        def preparar(self, tenant: str, _corpo: bytes, envio: str) -> str:
+        def preparar(self, tenant: str, _corpo: bytes, envio: str, _sku: str) -> str:
             conferidas.append(tenant)
             return f"t/{tenant}/produto/2026/12/{envio}"
 
@@ -964,7 +964,7 @@ def atacar_fotografia_no_painel(ctx) -> list[str]:  # noqa: ANN001
     achados: list[str] = []
 
     def pedir(credencial: str | None) -> tuple[int, str]:
-        cabecalhos = {"x-kamba-tenant": ctx.a.id, "idempotency-key": str(uuid.uuid4())}
+        cabecalhos = {"x-kamba-tenant": ctx.a.id, "idempotency-key": str(uuid.uuid4()), "x-kamba-sku": "arroz"}
         if credencial is not None:
             cabecalhos["x-kamba-interno"] = credencial
         corpo = json.dumps({"tenant_id": ctx.b.id}).encode()

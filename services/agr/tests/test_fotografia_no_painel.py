@@ -28,8 +28,8 @@ class Servico:
     def __init__(self, erro: Exception | None = None) -> None:
         self.erro, self.pedidos = erro, []
 
-    def preparar(self, tenant_id: str, corpo: bytes, envio: str) -> str:
-        self.pedidos.append((tenant_id, corpo, envio))
+    def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str) -> str:
+        self.pedidos.append((tenant_id, corpo, envio, sku))
         if self.erro is not None:
             raise self.erro
         return f"t/{tenant_id}/produto/2026/12/{envio}"
@@ -38,7 +38,7 @@ class Servico:
 def enviar(painel: Any, corpo: bytes = b"imagem", **cabecalhos: str) -> tuple[int, dict[str, Any], list[str]]:
     avisos: list[str] = []
     app = create_app(rotas_internas=fp.rotas(lambda: CREDENCIAL, painel, avisos.append))
-    com = {"x-kamba-interno": CREDENCIAL, "x-kamba-tenant": A, "idempotency-key": ENVIO}
+    com = {"x-kamba-interno": CREDENCIAL, "x-kamba-tenant": A, "idempotency-key": ENVIO, "x-kamba-sku": "Camisa%20%C3%A9%2F1"}
     com |= {nome.replace("_", "-"): valor for nome, valor in cabecalhos.items()}
     estado, _, cru = asyncio.run(pedir(app, fp.ROTA, "POST", corpo, com))
     return estado, json.loads(cru), avisos
@@ -49,7 +49,7 @@ class TestAFotografiaNoPainel(unittest.TestCase):
         servico = Servico()
         estado, corpo, _ = enviar(fp.FotografiaNoPainel(servico))
         self.assertEqual((estado, corpo), (200, {"outcome": "guardada", "foto_ref": f"t/{A}/produto/2026/12/{ENVIO}"}))
-        self.assertEqual(servico.pedidos, [(A, b"imagem", ENVIO)])
+        self.assertEqual(servico.pedidos, [(A, b"imagem", ENVIO, "Camisa é/1")])
 
     def test_sem_a_credencial_do_painel_nada_se_confere(self) -> None:
         servico = Servico()
@@ -63,6 +63,8 @@ class TestAFotografiaNoPainel(unittest.TestCase):
         self.assertEqual(enviar(painel, x_kamba_tenant="loja")[0], 400)
         for envio in ("", "../../x", ENVIO.replace("4a6c", "1a6c")):
             self.assertEqual(enviar(painel, idempotency_key=envio)[0], 400)
+        for sku in ("", "x" * 201):
+            self.assertEqual(enviar(painel, x_kamba_sku=sku)[0], 400)
         self.assertEqual(enviar(painel, b"")[0], 400)
         self.assertEqual(enviar(painel, b"x" * (BYTES_MAXIMOS + 1))[0], 413)
         self.assertEqual(servico.pedidos, [])
@@ -94,17 +96,17 @@ class TestAFotografiaNoPainel(unittest.TestCase):
         solta = threading.Event()
 
         class Lento(Servico):
-            def preparar(self, tenant_id: str, corpo: bytes, envio: str) -> str:
+            def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str) -> str:
                 solta.wait(5)
-                return super().preparar(tenant_id, corpo, envio)
+                return super().preparar(tenant_id, corpo, envio, sku)
 
         async def dois() -> list[Any]:
             painel = fp.FotografiaNoPainel(Lento())
-            primeiro = asyncio.create_task(painel.preparar(A, b"1", ENVIO))
+            primeiro = asyncio.create_task(painel.preparar(A, b"1", ENVIO, "S"))
             await asyncio.sleep(0)
-            segundo = await painel.preparar(A, b"2", str(uuid.uuid4()))
+            segundo = await painel.preparar(A, b"2", str(uuid.uuid4()), "S")
             solta.set()
-            return [segundo, await primeiro is not None, await painel.preparar(A, b"3", ENVIO) is not None]
+            return [segundo, await primeiro is not None, await painel.preparar(A, b"3", ENVIO, "S") is not None]
 
         self.assertEqual(asyncio.run(dois()), [None, True, True])
 

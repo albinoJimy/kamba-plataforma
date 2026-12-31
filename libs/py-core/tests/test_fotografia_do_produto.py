@@ -10,14 +10,15 @@ from unittest import mock
 
 from catalogo_apoio import A, VisaoFake, jpeg, montar, resposta
 
-from kamba_core.catalogo.exif import tem_metadados
+from kamba_core.catalogo.exif import limpar_metadados, tem_metadados
 from kamba_core.catalogo.fotografia import MOTIVO_COM_PRECO, MOTIVO_SEM_ARMAZENAMENTO, FotografiaDoProduto, FotoPorConferir, FotoRecusada
 from kamba_core.catalogo.imagem import ImagemIlegivel
 from kamba_core.catalogo.screening import ResultadoDoScreen
 from kamba_core.storage.port import Ctx, ObjectRef
 
 SEM_PRECO = resposta({"nome": "Camisa polo", "categoria": "vestuario"})
-COPIA = b"\xff\xd8\xffcopia"
+SKU = "POLO-1"
+COPIA = limpar_metadados(jpeg(b"C1"))
 
 
 class TestAFotografiaNova(unittest.TestCase):
@@ -26,29 +27,33 @@ class TestAFotografiaNova(unittest.TestCase):
         s = m.servico
         return FotografiaDoProduto(
             storage=s.storage, descodificador=s.descodificador, destinos=s.destinos, visao=s.visao, lexico=s.lexico,
-            screening=s.screening, ambiente=s.ambiente, copia_da_foto=lambda _limpo: COPIA,
+            screening=s.screening, ambiente=s.ambiente, copia_da_foto=lambda _corpo: COPIA,
             agora=lambda: datetime(2026, 12, 31, 23, 0, tzinfo=UTC),
         ), m
 
     def recusa(self, servico: FotografiaDoProduto, corpo: bytes = b"", erro: type[Exception] = FotoRecusada) -> str:
         with mock.patch.object(servico.storage, "put") as guardar, self.assertRaises(erro) as caso:
-            servico.preparar(A, corpo or jpeg(b"P1"), str(uuid.uuid4()))
+            servico.preparar(A, corpo or jpeg(b"P1"), str(uuid.uuid4()), SKU)
         guardar.assert_not_called()
         return caso.exception.motivo  # type: ignore[attr-defined]
 
     def test_guarda_a_copia_na_chave_do_envio_e_a_mesma_imagem_tem_outra(self) -> None:
         servico, m = self.montar()
         envios = [str(uuid.uuid4()), str(uuid.uuid4())]
-        chaves = [servico.preparar(A, jpeg(b"P1"), envio) for envio in (*envios, envios[0])]
+        chaves = [servico.preparar(A, jpeg(b"P1"), envio, SKU) for envio in (*envios, envios[0])]
         self.assertEqual(chaves, [f"t/{A}/produto/2026/12/{e}" for e in (*envios, envios[0])])
         self.assertEqual(b"".join(servico.storage.get(Ctx(A), ObjectRef(key=chaves[0], tamanho=0))), COPIA)
         self.assertEqual((m.repo.por_media(A, "m1"), m.registo.rascunhos), (None, []), "nem ingestao nem produto")
 
-    def test_a_visao_so_ve_a_imagem_sem_metadados(self) -> None:
+    def test_a_visao_ve_a_copia_que_sai_sem_metadados_e_a_rotacao_nao_se_perde(self) -> None:
         servico, m = self.montar()
-        servico.preparar(A, jpeg(b"P1", com_metadados=True), str(uuid.uuid4()))
-        self.assertEqual([tem_metadados(i) for i in m.visao.imagens], [False])
-        self.assertTrue(tem_metadados(jpeg(b"P1", com_metadados=True)))
+        do_dono = jpeg(b"P1", com_metadados=True)
+        copiar = mock.Mock(return_value=jpeg(b"C1", com_metadados=True))
+        object.__setattr__(servico, "copia_da_foto", copiar)
+        chave = servico.preparar(A, do_dono, str(uuid.uuid4()), SKU)
+        copiar.assert_called_once_with(do_dono)
+        guardada = b"".join(servico.storage.get(Ctx(A), ObjectRef(key=chave, tamanho=0)))
+        self.assertEqual((m.visao.imagens, tem_metadados(guardada)), ([guardada], False))
 
     def test_um_preco_lido_ou_por_ler_nao_chega_ao_cliente(self) -> None:
         for etiqueta in ("12 mil kz", "promocao!!"):
@@ -77,7 +82,7 @@ class TestAFotografiaNova(unittest.TestCase):
         ensaio, n = self.montar(ambiente="staging")
         self.assertEqual(self.recusa(ensaio), "so_sinteticas")
         self.assertEqual((m.visao.imagens, n.visao.imagens), ([], []))
-        self.assertIn("/produto/", ensaio.preparar(A, jpeg(b"P1"), str(uuid.uuid4()), sintetica=True))
+        self.assertIn("/produto/", ensaio.preparar(A, jpeg(b"P1"), str(uuid.uuid4()), SKU, sintetica=True))
 
     def test_o_que_a_loja_nao_pode_vender_nao_entra_pela_imagem(self) -> None:
         servico, m = self.montar(resposta({"nome": "Cerveja Cuca", "categoria": "bebidas"}))
@@ -91,11 +96,27 @@ class TestAFotografiaNova(unittest.TestCase):
         m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("classificador_indisponivel",), "1", 0.0)
         self.assertEqual(self.recusa(servico, erro=FotoPorConferir), "screening_indisponivel")
 
+    def test_a_mesma_duvida_de_um_produto_que_uma_pessoa_aprovou_nao_volta_a_abrir_se(self) -> None:
+        servico, m = self.montar()
+        aprovada = mock.Mock(side_effect=lambda _loja, sku, regra: (sku, regra) == (SKU, "classificador"))
+        object.__setattr__(servico, "aprovada", aprovada)
+        m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("moda", "classificador"), "1", 0.5)
+        self.assertIn("/produto/", servico.preparar(A, jpeg(b"P1"), str(uuid.uuid4()), SKU))
+        aprovada.assert_called_once_with(A, SKU, "classificador")
+        m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("alcool",), "1", 1.0)
+        self.assertEqual(self.recusa(servico), "categoria", "outra duvida")
+        aprovada.side_effect = lambda *_: True
+        m.screening.decisao_forcada = ResultadoDoScreen("bloqueada", ("alcool",), "1", 1.0)
+        self.assertEqual(self.recusa(servico), "categoria", "uma proibida nunca passa")
+        m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("alcool",), "1", 1.0)
+        aprovada.side_effect = OSError("base")
+        self.assertEqual(self.recusa(servico, erro=FotoPorConferir), "screening_indisponivel")
+
     def test_o_armazenamento_em_baixo_diz_se_sem_a_chave(self) -> None:
         servico, _ = self.montar()
         with mock.patch.object(servico.storage, "put", side_effect=OSError(f"t/{A}/produto")):
             with self.assertRaises(FotoPorConferir) as caso:
-                servico.preparar(A, jpeg(b"P1"), str(uuid.uuid4()))
+                servico.preparar(A, jpeg(b"P1"), str(uuid.uuid4()), SKU)
         self.assertEqual(str(caso.exception), MOTIVO_SEM_ARMAZENAMENTO)
 
 

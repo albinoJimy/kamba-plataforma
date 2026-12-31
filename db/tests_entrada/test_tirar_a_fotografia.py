@@ -6,6 +6,9 @@ import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+import ligacao
+from kamba_agr.tls.fotografia_no_painel import aprovada_por_uma_pessoa
+
 from tests import factories
 from tests_entrada.encomendas import SKU, EncomendasDoCom
 
@@ -143,6 +146,18 @@ class TestTirarAFotografia(EncomendasDoCom):
         self.assertEqual(self.por(self.chave()), (404, "NOT_FOUND"))
         self.tenant = minha
         self.assertEqual(self.estado(), (None, [], None))
+
+    def test_so_a_mesma_duvida_de_um_nome_que_uma_pessoa_aprovou_deixa_passar_a_fotografia(self) -> None:
+        aprovada = aprovada_por_uma_pessoa(lambda: ligacao.ligar("app"))
+        self.cursor.execute("SELECT regras FROM platform.screening_decision WHERE tenant_id = %s AND origem <> 'humano' "
+                            "AND sujeito_ref = %s", (self.tenant, SKU))
+        regra = self.cursor.fetchone()[0][-1]
+        self.assertTrue(aprovada(self.tenant, SKU, regra))
+        self.assertFalse(aprovada(self.tenant, SKU, "outra_regra"))
+        self.assertFalse(aprovada(self.tenant, "OUTRO", regra))
+        self.assertFalse(aprovada(factories.tenant(self.cursor), SKU, regra))
+        self.cursor.execute("UPDATE platform.offer_terms SET nome = 'Outro nome' WHERE tenant_id = %s", (self.tenant,))
+        self.assertFalse(aprovada(self.tenant, SKU, regra), "aprovou-se outro nome")
 
     def test_a_copia_de_um_produto_apagado_a_meio_fica_para_apagar(self) -> None:
         foto = self.chave()

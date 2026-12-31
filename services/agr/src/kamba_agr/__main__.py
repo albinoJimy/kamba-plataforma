@@ -364,6 +364,7 @@ def _fotografia_no_painel(portas: Any) -> Any:
             screening=portas.screening,
             ambiente=portas.ambiente,
             copia_da_foto=portas.copia_da_foto,
+            aprovada=fotografia_no_painel.aprovada_por_uma_pessoa(ligar_para_accoes),
         )
     )
 
