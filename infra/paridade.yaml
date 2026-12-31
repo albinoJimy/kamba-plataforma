@@ -227,8 +227,6 @@ funcoes:
   - id: verificar_pagamentos
     nome: "Os pagamentos conferem-se todos os dias, e uma pessoa vê as anomalias"
     abre: primeira_loja
-    falta:
-      - "medicao KAM-533"
   - id: imagens
     nome: "O cliente envia uma imagem"
     abre: primeira_loja
@@ -1535,7 +1533,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
-      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+      primeira venda verdadeira.** Medida em `staging` a 2026-12-31; falta uma chave de pagamentos para quem as vê e a ordem do
+      fundador.
       Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
     credor: KAM-533
   - eixo: job
