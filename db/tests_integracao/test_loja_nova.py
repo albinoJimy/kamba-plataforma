@@ -491,9 +491,12 @@ class TestLojaNova(unittest.TestCase):
 
     def _o_dono_diz_onde_se_levanta(self) -> None:
         """Sem um ponto de levantamento a loja mostra o artigo e nao regista a encomenda."""
+        falta = 'data-vender="sem_ponto"'
+        self.assertIn(falta, self.fazer("GET", "/painel/canal").decode())  # KAM-615
         self.fazer("POST", "/painel/pontos", {
             "id": None, "versao": 0, "nome": "Loja do Maculusso", "endereco": "Rua Fictícia, Maculusso, Luanda", "contacto": "",
             "horario": [["00:00", "00:00", "", ""]] * 7, "preparacao_min": "30", "activo": True})
+        self.assertNotIn(falta, self.fazer("GET", "/painel/canal").decode())
 
     def _um_cliente_encomenda_e_recebe_as_instrucoes(self) -> None:
         cliente = Cliente(self.rua)
