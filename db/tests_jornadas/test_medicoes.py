@@ -64,6 +64,7 @@ SO_EM_STAGING = {
     "valores": "nao mede: gera os segredos do no",
     "purga_das_conversas": "corre a tarefa diaria num Pod e a purga do Chatwoot, que esta pilha nao tem; o SQL e a tarefa correm em `tests.test_retencao_bd`",
     "foto_do_produto": "grava a imagem pelo `onboarding-lote`, que esta pilha nao tem; quando sai prova-se em `test_foto_do_produto` do AGR e em `resposta.bd.test`",
+    "trocar_a_fotografia": "le a imagem com o modelo real e espera pela volta do lote; a troca corre em `tests_entrada.test_tirar_a_fotografia`",
     "apagar_a_pedido": "espera pela volta do lote, que esta pilha nao tem; o apagamento corre em `tests_lote.test_apagamentos`",
     "copia_dos_dados": "abre a pagina pelo `onboarding-lote`, que esta pilha nao tem; a copia corre em `tests_lote.test_copia_dos_dados`",
     "textos_do_codigo": "corre no Pod do lote, que esta pilha nao tem, e so diz alguma coisa com SMS verdadeiros",

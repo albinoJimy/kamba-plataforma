@@ -13,6 +13,7 @@ visao por loja o pedir.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from collections import deque
@@ -38,6 +39,10 @@ _ENVIO: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]
 #: *Proposta*. Cada envio paga uma leitura da visao, do mesmo tecto de gasto que serve os clientes da loja.
 ENVIOS_POR_HORA: Final = 20
 _JANELA_S: Final = 3600.0
+
+#: O SHA-256 dos desenhos de ensaio (KAM-049), as unicas imagens que entram fora de `prod`: o `DESENHO` da medicao
+#: `tools/k3s_staging/foto_do_produto.py`. Vem do codigo, e nunca do pedido: quem envia nao declara nada.
+DESENHOS_DE_ENSAIO: Final = frozenset({"9e9b7251ffa9f45467dcf804d8fe927615bd19daec8bdcd5ba80078c1ec6404b"})
 
 #: O nome que o produto tem agora: uma pessoa aprovou-o, e o motor tinha-o travado por esta mesma regra (KAM-503).
 SQL_APROVADA: Final = (
@@ -95,8 +100,9 @@ class FotografiaNoPainel:
         """A chave da copia, ou `None` se a loja ja tem um envio a meio ou passou o tecto."""
         if not self._entra(tenant_id):
             return None
+        sintetica = hashlib.sha256(corpo).hexdigest() in DESENHOS_DE_ENSAIO
         try:
-            return await run_in_threadpool(self._servico.preparar, tenant_id, corpo, envio, sku)
+            return await run_in_threadpool(self._servico.preparar, tenant_id, corpo, envio, sku, sintetica=sintetica)
         finally:
             self._em_curso.discard(tenant_id)
 

@@ -955,7 +955,7 @@ def atacar_fotografia_no_painel(ctx) -> list[str]:  # noqa: ANN001
     conferidas: list[str] = []
 
     class Servico:
-        def preparar(self, tenant: str, _corpo: bytes, envio: str, _sku: str) -> str:
+        def preparar(self, tenant: str, _corpo: bytes, envio: str, _sku: str, *, sintetica: bool) -> str:
             conferidas.append(tenant)
             return f"t/{tenant}/produto/2026/12/{envio}"
 

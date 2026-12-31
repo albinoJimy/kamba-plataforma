@@ -6,6 +6,7 @@ As regras da imagem medem-se em `libs/py-core/tests/test_fotografia_do_produto.p
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import threading
 import unittest
@@ -13,10 +14,14 @@ import uuid
 from typing import Any
 
 from apoio import pedir
+from k3s_staging.foto_do_produto import DESENHO
 from kamba_agr.app import create_app
+from kamba_agr.catalogo.descodificador import DescodificadorPillow
 from kamba_agr.catalogo.fonte import BYTES_MAXIMOS
 from kamba_agr.tls import fotografia_no_painel as fp
+from kamba_core.catalogo.exif import limpar_metadados
 from kamba_core.catalogo.fotografia import FotoPorConferir, FotoRecusada
+from kamba_core.catalogo.imagem import analisar
 
 A = "11111111-1111-4111-8111-111111111111"
 B = "22222222-2222-4222-8222-222222222222"
@@ -28,8 +33,9 @@ class Servico:
     def __init__(self, erro: Exception | None = None) -> None:
         self.erro, self.pedidos = erro, []
 
-    def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str) -> str:
+    def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str, *, sintetica: bool) -> str:
         self.pedidos.append((tenant_id, corpo, envio, sku))
+        self.sinteticas = [*getattr(self, "sinteticas", []), sintetica]
         if self.erro is not None:
             raise self.erro
         return f"t/{tenant_id}/produto/2026/12/{envio}"
@@ -70,6 +76,16 @@ class TestAFotografiaNoPainel(unittest.TestCase):
         self.assertEqual(servico.pedidos, [])
         self.assertEqual(enviar(painel, b"x" * BYTES_MAXIMOS)[0], 200)
 
+    def test_fora_de_prod_so_o_desenho_de_ensaio_e_sintetico(self) -> None:
+        desenho = base64.b64decode(DESENHO)
+        servico = Servico()
+        painel = fp.FotografiaNoPainel(servico)
+        for corpo in (desenho, desenho + b"\0", b"imagem"):
+            enviar(painel, corpo, sintetica="true")
+        self.assertEqual(servico.sinteticas, [True, False, False])
+        analise = analisar(DescodificadorPillow().cinzento(limpar_metadados(desenho)))
+        self.assertIsNone(analise.motivo_de_recusa, "o desenho passa na qualidade")
+
     def test_desligada_nao_finge(self) -> None:
         self.assertEqual(enviar(None)[:2], (503, {"outcome": "painel_por_ligar"}))
 
@@ -96,9 +112,9 @@ class TestAFotografiaNoPainel(unittest.TestCase):
         solta = threading.Event()
 
         class Lento(Servico):
-            def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str) -> str:
+            def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str, *, sintetica: bool) -> str:
                 solta.wait(5)
-                return super().preparar(tenant_id, corpo, envio, sku)
+                return super().preparar(tenant_id, corpo, envio, sku, sintetica=sintetica)
 
         async def dois() -> list[Any]:
             painel = fp.FotografiaNoPainel(Lento())

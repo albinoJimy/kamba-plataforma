@@ -112,7 +112,7 @@ const TEXTOS_DA_NOVA: Readonly<Record<string, string>> = {
   sem_produto: "Não se vê nenhum produto na imagem. Tire outra mais perto dele.",
   com_preco: "A imagem tem um preço escrito, ou uma etiqueta que não conseguimos ler. Tire outra sem a etiqueta: o preço que o cliente vê é o da loja.",
   categoria: "O que se vê na imagem não pode ser vendido sem aprovação da KAMBÁ. Envie uma só com o produto, ou fale com a KAMBÁ.",
-  so_sinteticas: "Neste ambiente de ensaio ainda não se aceitam fotografias pelo painel.",
+  so_sinteticas: "Neste ambiente de ensaio não entram fotografias verdadeiras, só os desenhos de ensaio da equipa.",
 };
 
 const NAO_SERVE = "Esta imagem não serve. Envie outra.";
