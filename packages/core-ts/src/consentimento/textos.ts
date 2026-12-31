@@ -22,7 +22,7 @@ export const VERSAO_DOS_TEXTOS_DO_GATE = "4";
  * **Versão 3 (KAM-471, aprovada pelo fundador a 2026-12-24)**: «tratar dos seus pedidos», e não
  * «das suas encomendas». Só a palavra muda; a finalidade é a mesma.
  *
- * **Versão 4 (KAM-585), por aprovar pelo fundador antes de produção**, `(a confirmar por parecer)`: o
+ * **Versão 4 (KAM-585), aprovada pelo fundador a 2026-12-31**, `(a confirmar por parecer)`: o
  * PARAR também cala os avisos dos pedidos, e só o lembrete do carrinho o dizia.
  */
 export const TEXTO_DO_SABER_MAIS = [
@@ -45,7 +45,7 @@ export const TEXTO_DO_SABER_MAIS = [
  * volta a escrever recebe o aviso de pausa com «Continuar» e «Falar com a loja».
  * O texto diz isso.
  *
- * **Versão 4 (KAM-585), por aprovar pelo fundador antes de produção**: diz também que os avisos dos
+ * **Versão 4 (KAM-585), aprovada pelo fundador a 2026-12-31**, `(a confirmar por parecer)`: diz também que os avisos dos
  * pedidos deixam de chegar.
  */
 export const TEXTO_DA_CONFIRMACAO_DO_PARAR =
