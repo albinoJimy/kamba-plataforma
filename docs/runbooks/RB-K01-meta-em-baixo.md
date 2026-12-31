@@ -134,7 +134,7 @@ kubectl -n kamba-staging exec deploy/prometheus -- wget -qO- 'http://127.0.0.1:9
 
 | O erro diz | A causa provável | Onde ver |
 |---|---|---|
-| `failed to verify certificate` | O certificado acabou, ou o Traefik está a dar o dele por não ter o nosso | `kubectl -n kamba-entrada get certificate` (`-n kamba-staging`, enquanto o servidor não passar pelo KAM-581) |
+| `failed to verify certificate` | O certificado acabou, ou o Traefik está a dar o dele por não ter o nosso | `kubectl -n kamba-entrada get certificate` |
 | `Service Unavailable` | Nada atende na porta (o Traefik parou), ou o proxy de saída nunca conseguiu resolver o nome | `kubectl -n kube-system get pods`, e o `motivo` no registo do `proxy-saida` |
 | `502 Bad Gateway` | O GWY não atende, ou nenhuma borda está pronta | `kubectl -n kamba-staging get pods`, os `gwy` e o `proxy-tls` |
 | `404` | O Traefik não tem a rota (`kubectl -n kamba-entrada get ingress`); ou a borda ou o GWY são de uma versão sem a rota `/sonda` | os Pods `proxy-tls` e `gwy`, e a imagem deles |

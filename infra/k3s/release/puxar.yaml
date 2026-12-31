@@ -150,7 +150,7 @@ items:
           - "create"
           - "patch"
       # KAM-522: so para ler o nome publico, que a sonda da entrada usa. Desde o KAM-581 le-se do Service `entrada`;
-      # isto sai quando `staging` passar.
+      # isto sai com o Secret antigo de `staging`, a partir de 2027-01-07.
       - apiGroups:
           - "networking.k8s.io"
         resources:
