@@ -4,6 +4,7 @@ O caminho inteiro mediu-se com o Chatwoot verdadeiro (`docs/evidencia/KAM-590.md
 
 from __future__ import annotations
 
+import argparse
 import ast
 import os
 import subprocess
@@ -45,6 +46,12 @@ class TestAcessoAoAtendimento(unittest.TestCase):
 
     def test_o_guiao_corre_no_python_do_no(self):
         ast.parse(acesso_ao_atendimento.guiao("staging", ["k"]), feature_version=(3, 8))
+
+    def test_aceita_a_reserva_que_o_lote_lhe_passa(self):
+        analisador = argparse.ArgumentParser()
+        acesso_ao_atendimento.argumentos(analisador)
+        opcoes = analisador.parse_args(["--ambiente", "staging", "--ssh", "x", "--chave", "y", "--reserva", "r1"])
+        self.assertEqual(opcoes.reserva, "r1")
 
     def test_prod_recusa_antes_de_falar_com_o_no(self):
         with self.assertRaises(aplicar.Recusado):

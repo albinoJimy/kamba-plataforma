@@ -17,6 +17,7 @@ Codigo de saida: 0 tudo certo, 1 alguma coisa falsa ou por acabar, 2 recusa.
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -159,4 +160,7 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"]), tempo=1200, em_directo=True)
 
 
-argumentos = atendimento.argumentos
+def argumentos(analisador: argparse.ArgumentParser) -> None:
+    atendimento.argumentos(analisador)
+    # O `lote` passa-a a todas.
+    analisador.add_argument("--reserva", help="o id de uma reserva que ja se tem (`reserva tomar`): mede dentro dela (KAM-468)")
