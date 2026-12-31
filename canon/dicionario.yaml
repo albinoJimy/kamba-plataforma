@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.359"
+versao_dicionario: "1.360"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40222,6 +40222,29 @@ entradas:
     nomes_nota:
       - "pedido"
       - "codigo"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "A ligação de um uso curto do kamba_app"
+    canonico: "kamba-agr:curta"
+    literais:
+      - "kamba-agr:curta"
+    nomes:
+      - "kamba_app"
+      - "kamba"
+      - "agr"
+      - "curta"
+    nomes_nota:
+      - "application_name"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "Quantas ficam guardadas"
+    canonico: "CURTAS_GUARDADAS"
+    literais:
+      - "CURTAS_GUARDADAS"
+    nomes:
+      - "CURTAS_GUARDADAS"
+    nomes_nota:
+      - "LIGACOES_DO_PROCESSO"
     variantes_literais: []
 
 tabelas:

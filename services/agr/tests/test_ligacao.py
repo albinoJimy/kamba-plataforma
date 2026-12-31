@@ -22,7 +22,7 @@ from apoio import invocacao_crua
 from kamba_agr import ligacao as modulo_do_agr
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.ligacao import (
-    NOME_DA_LEITURA,
+    NOME_DAS_CURTAS,
     NOME_DA_TRANCA,
     PAPEL,
     VAR_BASE,
@@ -189,8 +189,8 @@ class TestMaximoDoProcesso(unittest.TestCase):
 class TestOsDoisUsos(unittest.TestCase):
     def test_os_application_name_distinguem_as_duas(self) -> None:
         # E o que torna diagnosticavel uma tranca presa em `pg_stat_activity`.
-        self.assertNotEqual(NOME_DA_LEITURA, NOME_DA_TRANCA)
-        self.assertTrue(NOME_DA_LEITURA.startswith("kamba-agr:"))
+        self.assertNotEqual(NOME_DAS_CURTAS, NOME_DA_TRANCA)
+        self.assertTrue(NOME_DAS_CURTAS.startswith("kamba-agr:"))
         self.assertTrue(NOME_DA_TRANCA.startswith("kamba-agr:"))
 
     def test_a_da_tranca_e_autocommit_e_a_de_leitura_nao(self) -> None:
@@ -220,7 +220,7 @@ class TestOsDoisUsos(unittest.TestCase):
         self.assertTrue(modulo.ligar_para_tranca({}).autocommit)
         self.assertFalse(modulo.ligar_para_leitura({}).autocommit)
         self.assertEqual(
-            pedidos, [(True, NOME_DA_TRANCA), (False, NOME_DA_LEITURA)]
+            pedidos, [(True, NOME_DA_TRANCA), (False, NOME_DAS_CURTAS)]
         )
 
 
