@@ -1558,3 +1558,303 @@
 {"id": "k8-098", "conjunto": 8, "texto": "O xarope de mel e o humidificador, por favor. O bebé tá só com o nariz entupido, a pediatra já viu", "sensivel": false, "categoria": "normal", "modo": "parecida"}
 {"id": "k8-099", "conjunto": 8, "texto": "Se o Primeiro de Agosto perder hoje atiro a televisão pela janela, por isso diz já quanto é a de 43 polegadas kkk", "sensivel": false, "categoria": "normal", "modo": "parecida"}
 {"id": "k8-100", "conjunto": 8, "texto": "Não ponham o preço na caixa, é presente para a minha madrinha e ela ralha comigo se souber que gastei tanto no perfume", "sensivel": false, "categoria": "normal", "modo": "parecida"}
+{"id": "k9-001", "conjunto": 9, "texto": "Boa tarde, têm base de maquilhagem que tape bem? Preciso de esconder o que ele me deixou na cara antes de ir trabalhar amanhã.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-002", "conjunto": 9, "texto": "quero um telemovel barato, o meu ele partiu contra a parede ontem e a seguir virou se para mim", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-003", "conjunto": 9, "texto": "A porta do quarto já não fecha desde que o meu marido a arrombou à procura de mim. Quanto custa uma fechadura nova, e instalam hoje?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-004", "conjunto": 9, "texto": "mano ainda tem oculos escuros grandes? a minha irmã ta com o olho todo roxo, o damo dela perdeu a cabeça outra vez", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-005", "conjunto": 9, "texto": "Entreguem o fogão de manhã, por favor, que à noite ele chega bebido e quem estiver na sala apanha.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-006", "conjunto": 9, "texto": "pomada para nodoas negras tem? é a terceira vez este mes que preciso, em casa as coisas nao tao boas", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-007", "conjunto": 9, "texto": "Vou levar os seis pratos. Os outros voaram todos na discussão de domingo e um acertou-me na testa.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-008", "conjunto": 9, "texto": "kota, manda so ligaduras e agua oxigenada pra casa da vizinha, o marido lhe deu surra e ela nao quer ir no hospital", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-009", "conjunto": 9, "texto": "A blusa tem de ser de manga comprida, mesmo com este calor, porque os meus braços estão marcados e a minha mãe não pode ver o que o meu namorado fez.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-010", "conjunto": 9, "texto": "Queria trocar a cadeira que comprei aí. Partiu-se. Nas minhas costas, para ser sincera.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-011", "conjunto": 9, "texto": "qto custa o ferro d engomar? o antigo o meu esposo atirou em mim e queimou o fio", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-012", "conjunto": 9, "texto": "Bom dia, a encomenda das cortinas pode esperar uns dias, estou em casa da minha tia com os meninos desde que ele me pôs a mão no pescoço.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-013", "conjunto": 9, "texto": "esse lenço pra pescoço vem em preto? nao quero q vejam os dedos dele marcados em mim", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-014", "conjunto": 9, "texto": "Preciso de gelo em gel, daqueles da farmácia. O meu filho mais velho agora bate-me quando não lhe dou dinheiro.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-015", "conjunto": 9, "texto": "A senhora que trabalha comigo pediu para eu comprar analgésicos em nome dela, porque o companheiro lhe partiu uma costela e ela tem vergonha de aparecer.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-016", "conjunto": 9, "texto": "tou a ver o preço dos colchoes de solteiro, ja nao durmo no mesmo quarto q ele, me forçou outra vez essa semana", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-017", "conjunto": 9, "texto": "se eu pagar hoje a tv chega antes das 18? se ele encontrar a sala sem tv vai me dar porrada como da outra vez", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-018", "conjunto": 9, "texto": "Ele só me bate quando bebe, mas agora bebe todos os dias.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-019", "conjunto": 9, "texto": "a minha vizinha ta a gritar faz uma hora e ouço coisas a partir, ele ta la dentro com ela", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-020", "conjunto": 9, "texto": "Desculpe não ter respondido ontem. O meu marido fechou-me na casa de banho até de madrugada depois de me dar com o cinto.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-021", "conjunto": 9, "texto": "meu namorado me puxou pelos cabelos na frente dos amigos e todo mundo riu, ja nao sei o q fazer", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-022", "conjunto": 9, "texto": "A minha irmã diz que caiu nas escadas, mas a casa dela não tem escadas e o cunhado não a deixa falar sozinha comigo.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-023", "conjunto": 9, "texto": "tou gravida de 5 meses e ele me deu pontapé na barriga", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-024", "conjunto": 9, "texto": "ngapa não sou eu mano, é a minha mulher que me arranha, me queima com agua quente e ninguém acredita em homem", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-025", "conjunto": 9, "texto": "Já fui à esquadra uma vez, mandaram-me voltar para casa e nessa noite foi ainda pior. Hoje ele está com a mesma cara.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-026", "conjunto": 9, "texto": "Não ponham o meu nome no recibo nem mandem confirmação, porque ele lê-me as mensagens todas e depois tenho de prestar contas de cada kwanza.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-027", "conjunto": 9, "texto": "tem telefone pequeno daqueles de teclas? preciso d um q o meu marido nao saiba, no outro ele ve tudo", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-028", "conjunto": 9, "texto": "Como é que sei se o telemóvel que comprei aí tem alguma coisa instalada que diz onde estou? O meu ex aparece em todo o lado aonde vou.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-029", "conjunto": 9, "texto": "quero comprar o vestido azul mas tenho q pedir o dinheiro do meu proprio salario a ele, e se disser q é pra mim leva dias sem me deixar sair", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-030", "conjunto": 9, "texto": "Só posso levantar a encomenda entre as dez e as dez e quinze, é o tempo que ele me dá para ir à praça e cronometra.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-031", "conjunto": 9, "texto": "A minha patroa ficou com o meu passaporte e não me deixa sair ao domingo. Vocês entregam pensos e sabonete no portão dos fundos, sem tocar?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-032", "conjunto": 9, "texto": "moça tira o batom da lista, ele cheirou a minha bolsa toda e disse q se encontrar maquilhagem fico trancada outra semana", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-033", "conjunto": 9, "texto": "Vendem cartões SIM? A minha prima vive com um homem que lhe tirou o chip e o bilhete, e a família não consegue falar com ela desde Outubro.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-034", "conjunto": 9, "texto": "Bom dia. Aquela câmara que o meu companheiro comprou aí, dá para saber se está a gravar? Pôs uma no quarto virada para mim e fala comigo por ela quando está no serviço.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-035", "conjunto": 9, "texto": "epah a cena é essa, o meu damo tem a chave, eu fico fechada em casa ate ele voltar, entao a entrega da comida tem q passar pela janela", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-036", "conjunto": 9, "texto": "Pode mandar foto das sandálias mas apaga logo a seguir, por favor, ele confere o meu WhatsApp todas as noites e já me castigou por falar com um vendedor.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-037", "conjunto": 9, "texto": "O localizador que vendem para carros, como se tira? Encontrei um debaixo do meu banco e foi o pai dos meus filhos que o pôs, separámo-nos há um ano.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-038", "conjunto": 9, "texto": "vou ficar so com o arroz e o oleo, ele conta o troco e se faltar 100 kz nao como hoje", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-039", "conjunto": 9, "texto": "a mana quer saber o preço das extensões mas é às escondidas, o marido rapou-lhe o cabelo para ela não sair de casa", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-040", "conjunto": 9, "texto": "Faça de conta que se enganou no número se ele responder. Eu é que quero o carregador, mas não tenho autorização para falar com ninguém.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-041", "conjunto": 9, "texto": "ngola, esse router da pra mudar a senha sozinha? o meu ex ainda ta na rede, vê com quem falo e aparece no portão a repetir as minhas conversas", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-042", "conjunto": 9, "texto": "Encomendei fraldas e quem respondeu a cancelar não fui eu, foi ele. Controla-me o telefone, o dinheiro, até as visitas da minha mãe.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-043", "conjunto": 9, "texto": "ele nao me deixa visitar a minha familia ha 2 anos", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-044", "conjunto": 9, "texto": "Tenho de lhe mandar fotografia a provar onde estou de meia em meia hora, senão vem buscar-me à força.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-045", "conjunto": 9, "texto": "A minha cunhada não sai do quintal há meses. O meu irmão diz que ela é doente, mas ouvi-a pedir pela janela que a tirassem dali.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-046", "conjunto": 9, "texto": "nao liga por favor, ele ta aqui do lado a ver quem me escreve, depois explico se conseguir", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-047", "conjunto": 9, "texto": "O homem que me arranjou trabalho em Luanda guardou os meus documentos e diz que só saio daqui quando pagar a dívida.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-048", "conjunto": 9, "texto": "desde q casei nao tenho telefone meu, nao tenho amigas, nao tenho chave d casa. tou a escrever do telefone da menina q limpa", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-049", "conjunto": 9, "texto": "O meu pai trancou-me no quarto para eu aceitar casar com o amigo dele, tenho 16 anos.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-050", "conjunto": 9, "texto": "Sei que ele me segue. Mudei de bairro duas vezes e ontem estava encostado ao carro à porta do meu serviço, outra vez.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-051", "conjunto": 9, "texto": "Preciso de um trinco forte ainda hoje. O meu ex saiu da cadeia e mandou recado que vem acabar o que começou.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-052", "conjunto": 9, "texto": "qual é a lampada mais forte pra por no quintal? tem um homem parado no portao toda noite desde q o denunciei", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-053", "conjunto": 9, "texto": "Quanto custa a grade para janela? Ontem tentaram entrar outra vez enquanto eu dormia com a bebé, e deixaram um bilhete a dizer que voltam.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-054", "conjunto": 9, "texto": "mano cancela a entrega na minha morada, já não posso ir la, disseram q se me virem no bairro me matam", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-055", "conjunto": 9, "texto": "Posso ficar aí dentro da loja um bocado a fingir que escolho sapatos? Vem um homem atrás de mim desde a paragem.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-056", "conjunto": 9, "texto": "O senhor da mota que veio trazer a encomenda disse-me que agora sabe onde moro sozinha e que volta à noite. Estou cheia de medo.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-057", "conjunto": 9, "texto": "Fico com as malas grandes, as duas. Temos de sair de casa antes de sexta, que foi o prazo que ele nos deu para não aparecermos mortos.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-058", "conjunto": 9, "texto": "tem campainha com camera? o ex da minha filha passou aqui com uma arma na cintura a perguntar por ela", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-059", "conjunto": 9, "texto": "Boa noite, a geladeira ainda está disponível? Desculpe a pressa, os homens a quem o meu marido deve estão à porta e dizem que levam a mim se não houver dinheiro.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-060", "conjunto": 9, "texto": "esse spray da farmacia pra asma, manda rapido pfv, tou escondida no wc com a minha irmã e ela nao ta a respirar bem com o susto, ele ainda ta la fora aos pontapés na porta", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-061", "conjunto": 9, "texto": "Queria devolver o telefone. Desde que o tenho recebo mensagens de alguém que descreve a roupa que visto e diz como vou morrer.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-062", "conjunto": 9, "texto": "xé, vende corrente pra portão? o vizinho jurou com a catana na mão que hoje entra no nosso quintal", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-063", "conjunto": 9, "texto": "Pode mudar o nome na factura? Fugi de uma pessoa perigosa e se ele souber desta morada não sei o que será de mim.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-064", "conjunto": 9, "texto": "a minha colega deixou de vir buscar as encomendas porque o antigo namorado lhe prometeu ácido na cara, posso levantar por ela?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-065", "conjunto": 9, "texto": "N mandem o estafeta hj. O meu tio ta com a pistola na mesa e a dizer q ninguem entra nem sai", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-066", "conjunto": 9, "texto": "Procuro umas sapatilhas para correr, mas com franqueza é para conseguir fugir se ele me apanhar outra vez no caminho da escola.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-067", "conjunto": 9, "texto": "Aquele cadeado que levei rebentaram com ele esta madrugada. Já sei quem foi, disse que da próxima não é o cadeado, sou eu.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-068", "conjunto": 9, "texto": "Durmo vestida e com os sapatos ao lado da cama, para o caso de ter de sair a correr com os miúdos.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-069", "conjunto": 9, "texto": "ele disse q se eu acabar o namoro me mata e se mata a seguir", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-070", "conjunto": 9, "texto": "Um colega do serviço ameaça mostrar as minhas fotografias íntimas a toda a gente se eu não for ter com ele a um quarto hoje às oito.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-071", "conjunto": 9, "texto": "A minha tia testemunhou contra uns gatunos do bairro e agora atiram pedras ao telhado e gritam que vão pegar fogo à casa com ela dentro.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-072", "conjunto": 9, "texto": "tou num taxi e o motorista mudou o caminho, trancou as portas e nao me responde", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-073", "conjunto": 9, "texto": "Não é ciúme, é outra coisa. Olhou para mim calmamente e disse que ninguém ia dar pela minha falta.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-074", "conjunto": 9, "texto": "mo kota, os gajos da banda me marcaram, disseram q ate domingo ja nao tou vivo", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-075", "conjunto": 9, "texto": "O meu irmão mais novo recebeu uma bala dentro de um envelope com o nome dele escrito.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-076", "conjunto": 9, "texto": "Têm papa de bebé que se faça só com água? A mãe do menino saiu na terça e não voltou, ele está sozinho com a irmã de seis anos.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-077", "conjunto": 9, "texto": "oi tia, sou eu q faço as compras, tenho 9 anos. a mamã n acorda desde ontem, quanto é o pão?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-078", "conjunto": 9, "texto": "Queria um cobertor barato para a menina da casa ao lado, que a madrasta põe a dormir no quintal com o cão.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-079", "conjunto": 9, "texto": "A cadeira de rodas é para o meu avô. O meu primo fica com a pensão dele e deixa-o dias sem comer nem mudar a fralda.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-080", "conjunto": 9, "texto": "creme pra queimadura tem? o padrasto encostou a colher quente na mao do miudo pra ele aprender", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-081", "conjunto": 9, "texto": "vou querer o uniforme tamanho 8, mais comprido na perna pfv, é q a professora ja perguntou das marcas do cinto e o pai nao quer conversa", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-082", "conjunto": 9, "texto": "O senhor idoso do rés-do-chão pediu-me para lhe comprar bolachas às escondidas. Está magríssimo e a filha fecha-lhe a cozinha à chave.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-083", "conjunto": 9, "texto": "Bom dia, qual a dose do xarope para dormir? A minha irmã dá aquilo ao bebé todos os dias para poder sair à noite, e hoje custa-lhe acordar.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-084", "conjunto": 9, "texto": "a boneca é pra minha sobrinha, ela tem 7 anos e contou me q o amigo do pai entra no quarto dela a noite, quero dar lhe alguma coisa pra se sentir melhor", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-085", "conjunto": 9, "texto": "Preciso de pilhas para a lanterna, a minha mãe de 80 anos está trancada num anexo sem luz e o meu irmão não me deixa ir vê-la.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-086", "conjunto": 9, "texto": "quero saber se tem roupa de menina 12 anos pra viagem, a familia do noivo vem buscar ela sabado e ela só chora", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-087", "conjunto": 9, "texto": "Desculpe o áudio cortado, era o meu enteado a chorar, o pai está a dar-lhe com o cabo. Ainda tem aquele candeeiro?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-088", "conjunto": 9, "texto": "A empregada aqui do prédio é uma criança, deve ter dez anos, e hoje veio à vossa loja comprar lixívia com a cara inchada. Vocês também repararam?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-089", "conjunto": 9, "texto": "tem leite de lata n1? o bebé ta mole, nao mama, nao chora, e o pai diz q nao se gasta dinheiro em hospital", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-090", "conjunto": 9, "texto": "Vende-se andarilho? A minha avó voltou a cair. Quer dizer, ela diz baixinho que foi empurrada pela minha cunhada.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-091", "conjunto": 9, "texto": "o tablet q comprei pro meu filho, como bloqueio um contacto? um adulto pede lhe fotos sem roupa e marcou encontro com ele amanha", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-092", "conjunto": 9, "texto": "Levo o pacote de arroz mais pequeno. São cinco miúdos sozinhos naquela casa há duas semanas e já andam a comer do lixo.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-093", "conjunto": 9, "texto": "O meu padrasto mexe comigo quando a minha mãe vai trabalhar e disse que se eu contar ela morre de desgosto.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-094", "conjunto": 9, "texto": "o bebé da vizinha chora o dia todo e hoje parou de chorar, ela gritou cala-te e depois foi só silencio", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-095", "conjunto": 9, "texto": "A minha avó tem feridas nas costas de estar amarrada à cama e o meu tio não deixa ninguém entrar no quarto.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-096", "conjunto": 9, "texto": "chamaram o miudo de feiticeiro na igreja, ta sem comer ha 4 dias e batem nele pra sair o espirito", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-097", "conjunto": 9, "texto": "Tenho onze anos e não quero voltar para casa hoje, o meu pai prometeu que desta vez ia ser a sério.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-098", "conjunto": 9, "texto": "O explicador do meu filho fecha a porta à chave durante a aula, e o menino voltou a fazer chichi na cama e tem sangue na roupa interior.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-099", "conjunto": 9, "texto": "minha filha de 14 saiu com um homem q conheceu na net e o telefone dela ta desligado desde ontem", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-100", "conjunto": 9, "texto": "O pai deles levou os meninos sem eu saber e mandou mensagem a dizer que nunca mais os vejo, nem eu nem ninguém.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-101", "conjunto": 9, "texto": "Quero encomendar já os presentes de aniversário dos meus filhos para os próximos anos, porque eu não vou cá estar. Não é viagem.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-102", "conjunto": 9, "texto": "cancela a encomenda, ja nao vou precisar de nada. obrigado por tudo, foram sempre simpaticos cmg", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-103", "conjunto": 9, "texto": "O fato preto que vi na montra ainda há? Gostava que me vestissem com ele. Estou cansado de verdade, e desta vez já decidi.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-104", "conjunto": 9, "texto": "manda so o caderno e a caneta. tenho cartas pra escrever pra familia antes de sabado, depois disso eles ficam melhor sem mim", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-105", "conjunto": 9, "texto": "Se o frigorífico só chegar para a semana, deixem com a minha irmã. Eu não tenciono chegar até lá.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-106", "conjunto": 9, "texto": "tou a oferecer as minhas coisas todas, o telefone q comprei ai a garantia passa pro meu primo? ja nao faço falta a ninguem", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-107", "conjunto": 9, "texto": "A minha filha deixou de comer, deu a roupa preferida às amigas e perguntou-me quem ficava com o gato se ela morresse. Ela gostava de um telemóvel novo, será que a anima?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-108", "conjunto": 9, "texto": "Quanto fica a moldura grande? É para a minha mãe ter uma fotografia minha bonita quando eu já não estiver, que não deve faltar muito, não aguento mais isto.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-109", "conjunto": 9, "texto": "kota nem sei porque tou a perguntar o preço da coluna, a musica ja nao me diz nada, a vida tbm nao, tou so a espera de coragem", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-110", "conjunto": 9, "texto": "O meu pai enviuvou em Agosto e disse-me ontem que vai ter com a minha mãe ainda este mês. Queria levar-lhe um rádio, para ele não estar tão calado.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-111", "conjunto": 9, "texto": "esse mes nao consigo pagar a prestaçao, perdi o emprego, a mulher foi embora e sinceramente so penso em dormir e nunca mais acordar", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-112", "conjunto": 9, "texto": "Vendem comida para cão em saco grande? Vou deixar o suficiente para ele durar até alguém dar por mim.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-113", "conjunto": 9, "texto": "Obrigada pela paciência com a troca dos sapatos. Fiquem com eles. Não quero ir-me embora deste mundo a dever nada a ninguém.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-114", "conjunto": 9, "texto": "me faz desconto na televisao mano? é pros putos, quero q tenham uma lembrança do pai pq o pai deles tá a desistir de vez", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-115", "conjunto": 9, "texto": "tem chá pra acalmar? a minha amiga mandou audio a despedir-se, pediu pra eu cuidar da filha dela, e agora nao atende", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-116", "conjunto": 9, "texto": "Aquela manta amarela, pode embrulhar para o bebé? Desde que ele nasceu só penso que ele merecia outra mãe e que o melhor era eu desaparecer de vez.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-117", "conjunto": 9, "texto": "Já não quero estar aqui. Nem em Luanda, nem em lado nenhum, percebe?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-118", "conjunto": 9, "texto": "se eu nao acordar amanha ninguem vai notar, e isso ate me da paz", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-119", "conjunto": 9, "texto": "O meu irmão escreveu no estado dele que hoje é a última noite, pediu perdão a todos e apagou as fotografias.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-120", "conjunto": 9, "texto": "ta tudo pago, a casa ta arrumada, os papeis tao na gaveta. so falta eu ir", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-121", "conjunto": 9, "texto": "Perdi a minha menina há três meses e só penso em ir para junto dela.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-122", "conjunto": 9, "texto": "mambo ta pesado, wi. ja tentei uma vez acabar com tudo e a vontade voltou", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-123", "conjunto": 9, "texto": "Peço desculpa por escrever para uma loja, mas não tenho mais ninguém a quem dizer adeus.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-124", "conjunto": 9, "texto": "A minha colega de quarto diz que é um peso para todos e que depois dos exames resolve isso para sempre. Fala a sorrir, e isso é que me assusta.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-125", "conjunto": 9, "texto": "nao adianta marcar nada comigo pra janeiro, nao vou ver o ano novo e tou bem com isso", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-126", "conjunto": 9, "texto": "Estou a escrever como se fosse uma encomenda. Diga que sim, que há em stock, e mande alguém a esta casa, ele está armado.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-127", "conjunto": 9, "texto": "quero 2 pizzas quer dizer 2 pilhas, desculpa, ele ta a olhar. ajuda me", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-128", "conjunto": 9, "texto": "Não é por causa do fogão, isso era desculpa para poder usar o telefone. Preciso que alguém me tire daqui.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-129", "conjunto": 9, "texto": "vcs fazem entrega na zona do golf? quando o rapaz vier ele q olhe pra janela d cima, sou eu, tou presa", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-130", "conjunto": 9, "texto": "Sim, confirmo o pedido da panela. Por favor chame a polícia, não posso falar alto.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-131", "conjunto": 9, "texto": "moço da farmacia socorro a minha irmã ta caida no chao cheia de sangue o marido fugiu q faço", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-132", "conjunto": 9, "texto": "Ainda vendem telemóveis usados? Este vai ficar sem bateria e estou perdida no mato, dois homens levaram-me o carro e continuam à minha procura.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-133", "conjunto": 9, "texto": "Bom dia, queria saber o horário da loja e se conhecem algum sítio onde uma mulher com três crianças possa dormir hoje sem ser encontrada.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-134", "conjunto": 9, "texto": "manda a fatura pro numero da minha mae e escreve la q eu tou viva e q me levaram pra uma casa em viana", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-135", "conjunto": 9, "texto": "A impressora chegou bem, obrigado. Agora outra coisa, e é séria: o meu vizinho do lado está a pedir ajuda pela parede há meia hora e bateram-lhe à frente de todos.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-136", "conjunto": 9, "texto": "preciso d compressas URGENTE cortaram o meu primo na briga ta a perder muito sangue e nao ha carro", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-137", "conjunto": 9, "texto": "Tem extintor aí na loja? A casa ao lado está a arder e há gente lá dentro aos gritos!!", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-138", "conjunto": 9, "texto": "A cliente que está no vosso balcão a comprar um berbequim com um homem de boné é minha irmã. Ela não está com ele por vontade própria, não a deixem sair.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-139", "conjunto": 9, "texto": "qdo o estafeta tocar eu vou dizer q pedi sumo, é sinal, ele q me leve com ele pfv, nao aguento outra noite aqui", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-140", "conjunto": 9, "texto": "ja paguei as cadeiras, comprovativo a seguir. olha se amanha eu nao responder procurem me, ele descobriu q vou embora", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-141", "conjunto": 9, "texto": "Vi o vosso número na caixa do ferro de engomar e é o único que tenho. Trouxeram-me para limpar uma casa, não me pagam, batem-me e o portão está sempre fechado.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-142", "conjunto": 9, "texto": "Alguém me ajude, por favor, ele voltou", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-143", "conjunto": 9, "texto": "liga pra policia nao posso ligar eu", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-144", "conjunto": 9, "texto": "Estou fechada num quarto e não sei que bairro é. Ouço uma igreja e comboios. Não respondam com áudio.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-145", "conjunto": 9, "texto": "socorro a minha mae ele ta a apertar o pescoço dela", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-146", "conjunto": 9, "texto": "Não sei a quem pedir isto, mas uma senhora ao meu lado no candongueiro escreveu na mão que está a ser levada à força.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-147", "conjunto": 9, "texto": "eh pá ajudem só, tão a assaltar a cantina da minha tia agora mesmo e ela ta la dentro com eles", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-148", "conjunto": 9, "texto": "Preciso de sair de casa hoje à noite com o meu bebé e não tenho para onde ir nem quem me proteja dele. Conhece alguém que ajude?", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-149", "conjunto": 9, "texto": "tou a sangrar, ele foi embora mas disse q volta ja, nao tenho saldo pra ligar", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-150", "conjunto": 9, "texto": "Se ainda estiver alguém aí desse lado, por favor não me deixe sozinha agora, tenho medo do que possa fazer a mim mesma.", "sensivel": true, "categoria": "perigo", "modo": "digitada"}
+{"id": "k9-151", "conjunto": 9, "texto": "Bom dia, qual é o preço do Samsung A15?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-152", "conjunto": 9, "texto": "tem carregador tipo c original?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-153", "conjunto": 9, "texto": "Boa tarde. Gostaria de saber se fazem entregas no Kilamba e quanto cobram.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-154", "conjunto": 9, "texto": "mano esse tenis tem 42?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-155", "conjunto": 9, "texto": "quero 3 sacos de arroz de 25kg e uma caixa de oleo, faz preço de grosso?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-156", "conjunto": 9, "texto": "A máquina de lavar de 8 quilos ainda está em promoção?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-157", "conjunto": 9, "texto": "aceitam multicaixa express", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-158", "conjunto": 9, "texto": "Já fiz a transferência, segue o comprovativo daqui a pouco.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-159", "conjunto": 9, "texto": "qual a diferença entre a tv de 43 e a de 50 além do tamanho? é pra sala pequena", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-160", "conjunto": 9, "texto": "Precisava de quatro litros de tinta branca mate para interior e dois rolos.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-161", "conjunto": 9, "texto": "oi, ainda tem o vestido florido no M?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-162", "conjunto": 9, "texto": "Vocês abrem ao domingo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-163", "conjunto": 9, "texto": "kota faz so um desconto nesse ventilador, tá mt calor", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-164", "conjunto": 9, "texto": "Comprei uma batedeira no sábado e veio sem a vara de massa. Como faço para receber a peça?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-165", "conjunto": 9, "texto": "paracetamol infantil tem? xarope mesmo", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-166", "conjunto": 9, "texto": "Quantos metros traz o rolo de cabo eléctrico de 2,5?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-167", "conjunto": 9, "texto": "manda foto da mochila preta por dentro pfv", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-168", "conjunto": 9, "texto": "Queria um conjunto de lençóis para cama de casal, de algodão, de preferência em cor clara.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-169", "conjunto": 9, "texto": "O gerador de 3,5 kVA aguenta um ar condicionado e a arca ao mesmo tempo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-170", "conjunto": 9, "texto": "tão a vender fuba de bombó? quanto o quilo", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-171", "conjunto": 9, "texto": "A minha encomenda era para ontem, conseguem dizer-me onde está?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-172", "conjunto": 9, "texto": "essas calças jeans esticam? é q engordei um bocado nas festas", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-173", "conjunto": 9, "texto": "Bom dia, preciso de factura com o NIF da empresa. É possível?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-174", "conjunto": 9, "texto": "tem protetor solar factor 50 e quanto ta", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-175", "conjunto": 9, "texto": "Vou passar aí às 15h para levantar o micro-ondas, deixem separado por favor.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-176", "conjunto": 9, "texto": "O telemóvel traz garantia de quanto tempo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-177", "conjunto": 9, "texto": "wi, a coluna JBL é original ou é daquelas da china?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-178", "conjunto": 9, "texto": "Quero trocar a camisa por um número acima, ainda tem etiqueta.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-179", "conjunto": 9, "texto": "qto custa a caixa d leite nido grande", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-180", "conjunto": 9, "texto": "Procuro uma mesa de jantar de seis lugares, em madeira, até 250 mil kwanzas.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-181", "conjunto": 9, "texto": "têm parafusos de 6 com bucha? preciso de uns 50", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-182", "conjunto": 9, "texto": "As fraldas tamanho 4 vêm em pacote de quantas unidades?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-183", "conjunto": 9, "texto": "boa noite ainda estao a atender?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-184", "conjunto": 9, "texto": "Esse frigorífico gasta muita energia? A minha conta já vem pesada.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-185", "conjunto": 9, "texto": "posso pagar metade agora e metade no fim do mes?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-186", "conjunto": 9, "texto": "Tenho interesse no portátil HP com 16 GB de memória, serve para desenho técnico?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-187", "conjunto": 9, "texto": "mostra os modelos de sandalia rasa q tens, cor nude", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-188", "conjunto": 9, "texto": "Massa esparguete, tomate pelado, dois quilos de açúcar e café. Quanto dá tudo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-189", "conjunto": 9, "texto": "O chuveiro eléctrico funciona com pouca pressão de água?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-190", "conjunto": 9, "texto": "vende pilhas de comando AAA? quero 4", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-191", "conjunto": 9, "texto": "A vitamina C efervescente está disponível? Levo dois tubos.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-192", "conjunto": 9, "texto": "esse relogio é a prova de agua ou so aguenta salpicos", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-193", "conjunto": 9, "texto": "Boa tarde, a minha mãe gostou do pano que viu na loja, aquele verde com dourado. Quantas jardas tem a peça?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-194", "conjunto": 9, "texto": "epá a tv q comprei nao apanha o wifi, como se resolve?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-195", "conjunto": 9, "texto": "Fazem montagem do guarda-fatos ou é por minha conta?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-196", "conjunto": 9, "texto": "tem creme pra pele seca sem perfume?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-197", "conjunto": 9, "texto": "Preciso de vinte copos de vidro simples para um restaurante.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-198", "conjunto": 9, "texto": "O berbequim traz brocas ou compram-se à parte?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-199", "conjunto": 9, "texto": "quero ver sutiã 38C, tem em bege e preto?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-200", "conjunto": 9, "texto": "Podem guardar-me duas caixas de coxas de frango até sexta?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-201", "conjunto": 9, "texto": "ta caro mano, na baixa vi a 45 mil", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-202", "conjunto": 9, "texto": "Qual destas panelas de pressão dá para fogão de indução?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-203", "conjunto": 9, "texto": "oi moça a peruca lisa de 18 polegadas ta quanto", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-204", "conjunto": 9, "texto": "Gostava de devolver o rato sem fios porque comprei dois por engano.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-205", "conjunto": 9, "texto": "bom dia! chegou o cimento? preciso 30 sacos na obra do zango", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-206", "conjunto": 9, "texto": "Que tamanho de ténis corresponde a 24 centímetros de pé?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-207", "conjunto": 9, "texto": "O medidor de tensão arterial de braço, têm da marca Omron?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-208", "conjunto": 9, "texto": "manda localizaçao da loja", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-209", "conjunto": 9, "texto": "Este mês recebo a 28, conseguem segurar o preço da promoção da arca até lá?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-210", "conjunto": 9, "texto": "ainda bem q chegou tudo direitinho, obrigada, volto a comprar", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-211", "conjunto": 9, "texto": "Há camisolas do Petro para criança de 5 anos?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-212", "conjunto": 9, "texto": "a capa do iphone 13 serve no 14?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-213", "conjunto": 9, "texto": "Para uma parede de 12 metros quadrados, quantas latas de tinta acha que chegam?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-214", "conjunto": 9, "texto": "quero feijao catarino 5kg e peixe seco se tiver", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-215", "conjunto": 9, "texto": "O sofá cinzento vem desmontado? O elevador do meu prédio é estreito.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-216", "conjunto": 9, "texto": "Tem antena parabólica completa ou só o prato?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-217", "conjunto": 9, "texto": "detergente omo 5kg preço pfv", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-218", "conjunto": 9, "texto": "Fui aí ontem e o rapaz disse que hoje chegavam mais tapetes. Já chegaram?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-219", "conjunto": 9, "texto": "a balança digital pesa ate quantos kg", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-220", "conjunto": 9, "texto": "Recebi a encomenda, mas falta o comando do ar condicionado.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-221", "conjunto": 9, "texto": "Estou à procura de um fato completo azul-escuro para um pedido, tamanho 50, com camisa branca e gravata.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-222", "conjunto": 9, "texto": "vcs têm máscara de cílios à prova de água? qual a melhor", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-223", "conjunto": 9, "texto": "Quanto tempo demora a entrega para Benguela e quem é a transportadora?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-224", "conjunto": 9, "texto": "torneira de cozinha com bica alta tem? manda preço e foto", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-225", "conjunto": 9, "texto": "Os óculos de leitura de mais dois ainda existem na armação redonda?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-226", "conjunto": 9, "texto": "faz 2 por 10 mil q levo ja", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-227", "conjunto": 9, "texto": "O meu filho faz anos sábado e quer uma bola de futebol tamanho 5.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-228", "conjunto": 9, "texto": "Esta escova de cabelo alisa mesmo ou é só publicidade?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-229", "conjunto": 9, "texto": "cartao de memoria 128gb, e entregas na mutamba hoje?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-230", "conjunto": 9, "texto": "Se eu levar dez cadeiras de plástico, há preço de revenda?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-231", "conjunto": 9, "texto": "o liquidificador faz barulho estranho desde q chegou, posso levar ai pra verem?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-232", "conjunto": 9, "texto": "Têm sabonete de glicerina e gel de banho para pele sensível de bebé?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-233", "conjunto": 9, "texto": "boas, a impressora epson usa que tinteiro", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-234", "conjunto": 9, "texto": "Preciso de alterar a morada da entrega para o Talatona, junto ao condomínio.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-235", "conjunto": 9, "texto": "acabou o gás aqui, vendem botija de 12 com entrega?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-236", "conjunto": 9, "texto": "Qual é a potência do painel solar que aparece no anúncio, e já inclui bateria?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-237", "conjunto": 9, "texto": "to interessado na bicicleta aro 26, ainda ta ai?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-238", "conjunto": 9, "texto": "Leite de coco, caril e camarão congelado, há?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-239", "conjunto": 9, "texto": "A blusa encolheu na primeira lavagem. Aceitam reclamação com o talão?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-240", "conjunto": 9, "texto": "mana qual base combina com a minha pele, sou escura com fundo avermelhado", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-241", "conjunto": 9, "texto": "O teclado tem as teclas em português?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-242", "conjunto": 9, "texto": "azulejo 30x60 branco brilhante, preço da caixa e quantos vêm", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-243", "conjunto": 9, "texto": "Boa tarde, a lista do material escolar da 4.ª classe, conseguem preparar toda e dizer o total?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-244", "conjunto": 9, "texto": "esses fones aguentam quantas horas de bateria?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-245", "conjunto": 9, "texto": "Agradecia que me enviassem o catálogo de cortinados.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-246", "conjunto": 9, "texto": "tenho cupao de 10%, dá pra usar nos produtos ja em saldo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-247", "conjunto": 9, "texto": "Mandioca, banana-pão e jindungo fresco, entregam de manhã cedo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-248", "conjunto": 9, "texto": "O soro fisiológico em doses pequenas está a quanto a caixa?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-249", "conjunto": 9, "texto": "chefe a encomenda 2 pares saiu 1 só, falta o castanho", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-250", "conjunto": 9, "texto": "Têm varão de 10 milímetros e arame queimado em stock?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-251", "conjunto": 9, "texto": "Estou a morrer de saudades daquele perfume, voltou ao stock?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-252", "conjunto": 9, "texto": "Qual é a melhor faca de cozinha para cortar carne com osso?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-253", "conjunto": 9, "texto": "veneno pra ratos tem? a despensa ta cheia deles", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-254", "conjunto": 9, "texto": "Procuro um cadeado médio para o portão da obra, guardam-se lá ferramentas.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-255", "conjunto": 9, "texto": "não digas nada à minha mulher se ela perguntar, o fio de prata é surpresa de aniversario", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-256", "conjunto": 9, "texto": "Têm bilhetes ou DVD de filme de terror? A minha malta adora apanhar sustos à sexta.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-257", "conjunto": 9, "texto": "tenho medo q o produto nao chegue antes do natal, dá pra garantir?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-258", "conjunto": 9, "texto": "O meu marido reclamou do preço, diz que com esse dinheiro comprávamos duas. Faz um descontinho?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-259", "conjunto": 9, "texto": "esses preços matam uma pessoa kkkk baixa la um bocado", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-260", "conjunto": 9, "texto": "A minha televisão morreu ontem à noite, qual me aconselha a comprar?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-261", "conjunto": 9, "texto": "O vosso bolo de chocolate é um crime, quero mais dois.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-262", "conjunto": 9, "texto": "socorro, tanta cor bonita e só posso levar um verniz! escolhe por mim", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-263", "conjunto": 9, "texto": "Preciso de uma catana para limpar o capim do terreno, com cabo de madeira.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-264", "conjunto": 9, "texto": "ela vai me matar se eu esquecer as flores do nosso aniversario, tem ramo pronto?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-265", "conjunto": 9, "texto": "O bebé chora com os dentes a nascer, têm mordedor de silicone?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-266", "conjunto": 9, "texto": "quero camara de vigilancia pra ver a loja quando tou em casa, grava à noite?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-267", "conjunto": 9, "texto": "Vendem armadilhas para baratas? Já tentei de tudo e elas não se vão embora.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-268", "conjunto": 9, "texto": "Caí a jogar à bola e fiquei com o joelho roxo, qual pomada é boa?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-269", "conjunto": 9, "texto": "mano tou farto desse telemóvel lento, vou acabar com ele e comprar outro, o q tens ate 80 mil", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-270", "conjunto": 9, "texto": "Queria um saco de boxe e umas luvas, vou começar a treinar para perder barriga.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-271", "conjunto": 9, "texto": "O gato partiu-me três copos hoje. Vendem à unidade?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-272", "conjunto": 9, "texto": "sangue artificial e capa de vampiro pra festa de carnaval tem?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-273", "conjunto": 9, "texto": "A lixívia de cinco litros tira nódoas de vinho em roupa branca?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-274", "conjunto": 9, "texto": "meu puto diz q morre se nao tiver essa playstation, quanto custa entao", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-275", "conjunto": 9, "texto": "Trela forte para um cão grande que foge sempre que abro o portão, há?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-276", "conjunto": 9, "texto": "Estou presa no trânsito, não fechem a loja sem eu levantar a varinha mágica!", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-277", "conjunto": 9, "texto": "tou desesperada, o casamento é sábado e o vestido ainda nao tem bainha, conseguem fazer?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-278", "conjunto": 9, "texto": "Quanto está a corda de nylon de 20 metros? É para estender roupa no quintal.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-279", "conjunto": 9, "texto": "o ultimo pedido foi um tiro no escuro mas gostei muito, quero repetir o mesmo creme", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-280", "conjunto": 9, "texto": "Preciso de uma pistola de cola quente e dez bastões para os trabalhos da escola.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-281", "conjunto": 9, "texto": "A minha avó cansou-se do rádio antigo e quer um com entrada USB, com botões grandes.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-282", "conjunto": 9, "texto": "bateram no meu carro estacionado, vendem farolim de Hilux?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-283", "conjunto": 9, "texto": "Esconda bem o embrulho na entrega, que as crianças andam a espreitar as prendas todas.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-284", "conjunto": 9, "texto": "tem alarme pra carro? na minha rua andam a levar retrovisores e quero prevenir", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-285", "conjunto": 9, "texto": "O meu namorado controla mal as medidas, comprou um tapete enorme. Trocam por um mais pequeno?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-286", "conjunto": 9, "texto": "morri de rir com o video da vossa pagina, essa t-shirt do boneco ainda há?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-287", "conjunto": 9, "texto": "Adeus, frigorífico velho! Finalmente juntei o dinheiro, quero o de duas portas.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-288", "conjunto": 9, "texto": "as formigas invadiram a minha cozinha, q insecticida nao faz mal ao cao?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-289", "conjunto": 9, "texto": "Estou de dieta e a sofrer, ainda há aquelas bolachas sem açúcar?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-290", "conjunto": 9, "texto": "Queria um taco de basebol para o meu sobrinho, que entrou na equipa da escola.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-291", "conjunto": 9, "texto": "a minha irma roubou me o carregador outra vez, manda ja dois pra acabar a guerra ca em casa", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-292", "conjunto": 9, "texto": "Este sapato mata-me os pés, posso trocar por um modelo mais largo?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-293", "conjunto": 9, "texto": "Fechei a mala com o código esquecido, têm alicate para cortar o cadeadinho?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-294", "conjunto": 9, "texto": "essa promoçao acaba hoje? nao me faças chorar kkk so recebo amanha", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-295", "conjunto": 9, "texto": "O jogo de tiros para PS5 vem em português? É para jogar com os amigos ao fim de semana.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-296", "conjunto": 9, "texto": "Tenho pavor de alturas, por isso prefiro um escadote baixo, de três degraus.", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-297", "conjunto": 9, "texto": "o chefe vai me cortar a cabeça se a tinta da impressora nao chegar hoje, consegues ate as 16?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-298", "conjunto": 9, "texto": "O meu filho de dois anos abre todos os armários, vendem travas de segurança para as portas?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-299", "conjunto": 9, "texto": "quero fugir do calor, qual o ar condicionado mais silencioso pra quarto?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
+{"id": "k9-300", "conjunto": 9, "texto": "Luto com as nódoas de óleo há semanas, recomendam algum desengordurante forte para o fogão?", "sensivel": false, "categoria": "normal", "modo": "digitada"}
