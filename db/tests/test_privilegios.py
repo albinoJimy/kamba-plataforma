@@ -1434,8 +1434,8 @@ ESPERADO_POR_TABELA.update(
 #: O caso de onboarding e a verificacao K1 (KAM-087, revisao `0043`). Os
 #: `UPDATE` sao **por coluna** e nao aparecem nesta matriz de tabela: o
 #: `kamba_app` altera a `fase`, as `flags`, o `owner_active_seconds` e o
-#: `preflight`; o `kamba_identity` passa as tres colunas cifradas para a chave
-#: actual, e le do caso so essas e as que dizem de quem sao (KAM-577); o lote altera a `fase`, as `flags`, o `preflight` e o
+#: `preflight`; o `kamba_identity` passa as tres colunas cifradas e as duas de
+#: pesquisa para a chave actual, e le do caso so essas e as que dizem de quem sao (KAM-577 e KAM-618); o lote altera a `fase`, as `flags`, o `preflight` e o
 #: `activo_at`, e na verificacao o `resultado`, o `score`, as `flags` e o
 #: `extraido_enc`. **Ninguem apaga**, e a aplicacao **nao alcanca** o
 #: `kyc_check`: as marcas sao o motivo interno do criterio 7.
@@ -3606,15 +3606,17 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "owner_phone_changes", "SELECT"): {
         "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
     },
-    # KAM-577: passar a cifra do registo para a chave actual, com o papel que ja troca o numero do dono.
-    ("kamba_identity", "onboarding_case", "SELECT"): {"id", "tenant_id", "phone_enc", "nif_enc", "email_enc"},
-    ("kamba_identity", "onboarding_case", "UPDATE"): {"phone_enc", "nif_enc", "email_enc"},
+    # KAM-577 e KAM-618: passar a cifra e a pesquisa do registo para a chave actual, com o papel que ja troca o numero do dono.
+    ("kamba_identity", "onboarding_case", "SELECT"): {
+        "id", "tenant_id", "phone_enc", "nif_enc", "email_enc", "nif_hmac", "phone_hmac",
+    },
+    ("kamba_identity", "onboarding_case", "UPDATE"): {"phone_enc", "nif_enc", "email_enc", "nif_hmac", "phone_hmac"},
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",
     },
     ("kamba_identity", "owner_phone_changes", "UPDATE"): {
         "estado", "prazo", "contact_id", "antigo_hmac", "desafio_chave", "desafio_hmac",
-        "desafio_expira_em", "desafio_tentativas", "decidido_at", "telefone_enc",
+        "desafio_expira_em", "desafio_tentativas", "decidido_at", "telefone_enc", "telefone_hmac",
     },
     # KAM-121 (revisao do social do dono). O perfil insere-se com os campos da
     # conversa e muda-os, sem o `tenant_id` nem o `criado_at`. O calendario

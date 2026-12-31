@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.5 |
+| Versão | 2.6 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -245,7 +245,7 @@ troca conta o canal em `concorrentes`, ou em `falhados` se o leu depois de a out
 a referência antiga — e o passo 3 resolve os dois.
 
 **O que continua por fazer:** nenhum comando corre a recifra contra o cofre dos *tokens* (`kamba-meta-tokens`). Enquanto não
-houver, esta chave só se retira se todos os *tokens* estiverem no servidor.
+houver, esta chave só se retira se todos os *tokens* estiverem no servidor (KAM-619).
 
 ### 3.8 `storage_sse_kek`: a chave dos ficheiros guardados
 
@@ -302,15 +302,31 @@ k onboarding-lote --lojas | k onboarding-web --chave kek_telefone_do_caso
 k onboarding-lote --lojas | k onboarding-web --chave kek_dados_do_caso
 ```
 
-A chave de pesquisa do §3.5 passa-se da mesma forma: `k onboarding-lote --lojas | k onboarding-web --chave pepper_contact_hmac`.
+As chaves de pesquisa do §3.5 e do §3.10 passam-se da mesma forma, com `--chave pepper_contact_hmac` e `--chave pepper_onboarding_ident` na última linha.
+
+**Em produção, as que correm no `onboarding-web` ainda não se passam.** As três do registo e a do §3.5 pedem a ligação `ONBOARDING_IDENTITY_DB_URL`,
+que lá só chega com a troca de número do dono (KAM-217, `infra/paridade.yaml`). Sem ela o comando pára com `sem_ligacao` e não escreve
+nada. Até lá faz-se `preparar` e `promover`, e a antiga fica.
 
 As do registo correm noutro serviço porque o processo de lote não recebe essas chaves (decisão do fundador de 2026-11-20).
 
-### 3.10 `pepper_onboarding_ident` (com anel): troca-se uma vez, e a antiga fica
+### 3.10 `pepper_onboarding_ident` (com anel): a chave com que se procura o dono e o NIF
 
-É por ela que o painel encontra o dono pelo telefone. `preparar` e `promover` fazem-se sem corte, mas **nada refaz ainda essa
-pesquisa**: retirada a antiga, quem se registou antes não entra. O comando recusa o `retirar`, e por isso recusa também uma
-segunda troca. Com um ano entre trocas, falta tempo; num roubo, a primeira troca já serve.
+É por ela que o painel encontra o dono pelo telefone, e que um NIF já registado se reconhece. `preparar`, `promover`, `passar`,
+`retirar`. O `passar` abre o telefone e o NIF guardados em cada registo, e refaz a pesquisa com a chave nova (KAM-618). Usa as duas
+chaves do registo do §3.9, que têm de abrir tudo.
+
+**Antes do `preparar`, conta-se:** o comando do §3.9 com `--chave pepper_onboarding_ident --contar`, que não escreve nada, tem de dar zero
+ilegíveis. Senão começa-se uma troca que não se consegue acabar. Em `staging`, a loja de teste nasceu com um NIF que não abre: antes da primeira vez corre-se o
+`db/loja_staging.py nif`, que lhe põe um fictício.
+
+**Sai com 3 em três casos**, e em todos a antiga fica até se resolver:
+
+- **uma troca de número feita antes de Dezembro de 2026**, de que não se guardou o número: conta como ilegível, e passa quando o dono o escrever para entrar;
+- **uma pesquisa que não é de nenhuma das duas chaves:** não se corrige. Procura-se a chave que a fez nas `RETIRADA`;
+- **dois registos vivos com o mesmo NIF**, por passar e não ilegível: a equipa decide qual fica, como em qualquer duplicado.
+
+Os limites por dispositivo e por rede recomeçam no `promover`: contam no máximo um dia, e não se refazem. O mesmo endereço pode, nesse dia, pôr na fila de revisão o dobro dos registos. **Falta fazê-lo em `staging`.**
 
 ### 3.11 Com anel, sem dados por baixo
 
@@ -402,20 +418,23 @@ quando alguém o diz, e escreve-se a hora.
 | Já | Escrever a hora e o nome do segredo, nunca o valor. Abrir o RB-K10 |
 | Primeira hora | **Revogar no fornecedor antes de trocar**, se for de fora: LLM, Meta, SMS, pagamentos. Aceita-se o corte |
 | Primeira hora | Se foi o servidor que se perdeu, são **todos**, pela ordem: fornecedores, Doppler, senhas da base e da fila, *tokens* internos, chaves de cifra |
-| A seguir | A troca do §3, **sem as esperas**: `preparar`, `promover`, `passar`, `retirar --confirmado` logo de seguida. **Menos nas três de baixo** |
+| A seguir | A troca do §3, **sem as esperas**: `preparar`, `promover`, `passar`, `retirar --confirmado` logo de seguida. **Menos nas duas de baixo** |
 | No fim | Provar que a antiga é recusada, e escrever a hora |
 
 **Trocar uma chave de cifra não protege o que já saiu.** Quem levou a base e a chave lê o que levou. A troca só protege o que se
 escrever a seguir, e o RB-K10 decide quem se avisa.
 
-**Três chaves não se retiram à pressa,** porque há dados que só elas abrem. Faz-se `preparar` e `promover`, que já deixa de escrever
+**Duas chaves não se retiram à pressa,** porque há dados que só elas abrem. Faz-se `preparar` e `promover`, que já deixa de escrever
 com a roubada, e pára-se aí:
 
 | Chave | O que se perdia |
 |---|---|
 | `kek_documentos_da_loja` | todos os documentos de registo que as lojas entregaram |
 | `kek_token_cliente` | o acesso ao WhatsApp de cada loja por recifrar (§3.7): deixava de responder |
-| `pepper_onboarding_ident` | os donos deixam de entrar no painel. O comando recusa |
+
+**Em produção são mais quatro, até se ligar o KAM-217:** `pepper_onboarding_ident`, `kek_telefone_do_caso`, `kek_dados_do_caso` e
+`pepper_contact_hmac`. O `passar` delas pára com `sem_ligacao` (§3.9), e lá nada impede de tirar a antiga à mão: tirada, os donos deixam de
+entrar no painel, e os clientes de ser reconhecidos.
 
 O que se aceita perder ao saltar as esperas: convites por abrir, ligações de descarga, e avisos da Meta que ela volte a entregar.
 
@@ -437,8 +456,8 @@ dessa página. Sem isso, perder o servidor é perder as chaves que abrem a cópi
 | `proxypay_api_key`, `appypay_client_secret` | não há contas de teste | KAM-278 |
 | `meta_app_secret`, `meta_pin_2fa` de produção | a aplicação da Meta por aprovar | KAM-102 |
 | `backup_repo_*`, `copia_storage_*` | o fornecedor das cópias por contratar | KAM-575 |
-| `kek_token_cliente`, com *tokens* no Doppler | não há comando que os recifre lá | ticket por abrir |
-| `pepper_onboarding_ident`, o `retirar` | nada refaz a pesquisa do telefone do dono: num roubo a chave antiga continua a servir de pesquisa | ticket por abrir |
+| `kek_token_cliente`, com *tokens* no Doppler | não há comando que os recifre lá | KAM-619 |
+| `pepper_onboarding_ident`, em `staging` | o comando é do KAM-618, e a troca pede o sim do fundador | KAM-618 |
 | Repor a exportação em 30 minutos, com o Doppler verdadeiro | pede o fundador e a conta | KAM-577 |
 
 ## 7. Critério de recuperação
@@ -473,6 +492,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.6 | 2026-12-31 | **KAM-618**: a `pepper_onboarding_ident` já se retira (§3.10, §4 e §6). O §3.9 diz o que ainda não se passa em produção. O que falta na `kek_token_cliente` é o KAM-619 | Equipa KAMBÁ (redigido por agente) |
 | 2.5 | 2026-12-30 | **KAM-567**: o §3.3, o proxy do modelo troca-se sem parar | Equipa KAMBÁ (redigido por agente) |
 | 2.4 | 2026-12-30 | **KAM-577**: o que a troca em `staging` mediu. A da fila pára o Chatwoot (§3.14), e a da base tem o corte verdadeiro (§3.13). | Equipa KAMBÁ (redigido por agente) |
 | 2.3 | 2026-12-30 | **KAM-609**: a chave do fornecedor de SMS guarda-se com o nome dele à frente (§3.11) | Equipa KAMBÁ (redigido por agente) |

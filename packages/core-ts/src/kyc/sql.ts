@@ -74,8 +74,8 @@ export const SQL_DO_CASO = `SELECT id, onboarding_id, tenant_id, doc_tipo, doc_r
 
 /**
  * **Quem recomeça não se repete a si próprio** (decisão do fundador de 2026-12-27). Não conta um registo
- * cancelado ou abandonado com o mesmo NIF e o mesmo telefone deste. Um recusado conta sempre. Depois de rodar
- * o *pepper* os dois não batem, e o caso vai a uma pessoa, como antes.
+ * cancelado ou abandonado com o mesmo NIF e o mesmo telefone deste. Um recusado conta sempre. A meio de
+ * uma troca do *pepper* os dois não batem até ao `passar` (KAM-618), e o caso vai a uma pessoa, como antes.
  */
 const naoEOMesmoDono = (k: string): string => `NOT EXISTS (SELECT 1 FROM platform.onboarding_case este
     JOIN platform.onboarding_case outro ON outro.nif_hmac = este.nif_hmac AND outro.phone_hmac = este.phone_hmac

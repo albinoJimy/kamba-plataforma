@@ -4,6 +4,7 @@
     python db/loja_staging.py ... conta-proxypay
     python db/loja_staging.py ... conta-manual
     python db/loja_staging.py ... dono [--contacto CONTACT_ID]
+    python db/loja_staging.py ... nif
     python db/loja_staging.py ... verificar
     python db/loja_staging.py ... contar
     python db/loja_staging.py ... limpar --destruir-volumes
@@ -51,6 +52,9 @@ numeros ha, e nunca um. Com mais do que um, escolhe-se pela posicao (`--telefone
 e tambem o que impede dar um numero de fora. Um telefone verdadeiro que ja la esteja fica. A troca
 so se faz depois de o `tenant.provisioned` estar tratado: o consumidor `dono` le o mesmo telefone,
 e com um verdadeiro passava a ser ele o dono da conversa.
+
+**O NIF do caso** (KAM-618) nasce tambem inventado, e o `nif` troca-o por um ficticio que o painel cifra: com um que nao
+abre, as chaves do registo nao se podem trocar em `staging`.
 
 **As atestacoes** (ADR-L013 (a), opcao B, decisao do fundador de 2026-12-01) levam o
 actor `sistema:loja-staging` e a evidencia `loja-staging:adr-l013-a`. A unica com
@@ -309,6 +313,8 @@ def _octetos(texto: str) -> bytes:
 
 #: O telefone com que o caso nasce: um octeto que nao abre e um HMAC que nao e de numero nenhum.
 TELEFONE_INVENTADO = (b"\x00", _octetos("telefone"))
+#: O mesmo, para o NIF.
+NIF_INVENTADO = (b"\x00", _octetos("nif"))
 
 
 def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: bool = True) -> None:
@@ -359,7 +365,7 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
             "INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, "
             " categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac) "
             "VALUES (%s, %s, 'convite', %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
-            (CASO, TENANT, NOME_DA_LOJA, CATEGORIA, b"\x00", _octetos("nif"), *TELEFONE_INVENTADO),
+            (CASO, TENANT, NOME_DA_LOJA, CATEGORIA, *NIF_INVENTADO, *TELEFONE_INVENTADO),
         )
         c.execute("SELECT count(*) FROM platform.contract_acceptance WHERE onboarding_id = %s", (CASO,))
         if c.fetchone()[0] == 0:
@@ -507,6 +513,23 @@ def trocar_telefone(como: Como, cifra: str, hmac: str, espera: float) -> dict:
             "UPDATE platform.onboarding_case SET phone_enc = %s, phone_hmac = %s "
             " WHERE id = %s AND tenant_id = %s AND phone_enc = %s AND phone_hmac = %s",
             (*novo, CASO, TENANT, *TELEFONE_INVENTADO),
+        )
+        return {"trocado": c.rowcount == 1}
+
+
+def trocar_nif(como: Como, cifra: str, hmac: str) -> dict:
+    """KAM-618: o NIF inventado passa ao ficticio que o `onboarding-web` cifrou. So troca o inventado, na propria escrita."""
+    try:
+        novo = (bytes.fromhex(cifra), bytes.fromhex(hmac))
+    except ValueError:
+        novo = (b"", b"")
+    if len(novo[0]) <= 1 or len(novo[1]) != 32:
+        raise Recusa("o NIF cifrado nao chegou ao passo")
+    with como("migrator") as c:
+        c.execute(
+            "UPDATE platform.onboarding_case SET nif_enc = %s, nif_hmac = %s "
+            " WHERE id = %s AND tenant_id = %s AND nif_enc = %s AND nif_hmac = %s",
+            (*novo, CASO, TENANT, *NIF_INVENTADO),
         )
         return {"trocado": c.rowcount == 1}
 
@@ -848,7 +871,7 @@ def ligacoes() -> Iterator[Como]:
 
 
 PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis", "conta-proxypay",
-                 "conta-manual", "dono", "telefone")
+                 "conta-manual", "dono", "telefone", "nif")
 
 
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
@@ -890,6 +913,8 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
                 return trocar_telefone(
                     como, ambiente.get(VARIAVEL_DA_CIFRA, ""), ambiente.get(VARIAVEL_DO_HMAC, ""),
                     max(espera, ESPERA_DO_PROVISIONAMENTO))
+            elif passo == "nif":
+                return trocar_nif(como, ambiente.get(VARIAVEL_DA_CIFRA, ""), ambiente.get(VARIAVEL_DO_HMAC, ""))
             elif passo == "dono":
                 return promover_dono(como, ambiente.get(VARIAVEL_DO_CONTACTO) or None)
             return contar(como)
@@ -994,8 +1019,24 @@ try {
   await ligacao?.end().catch(() => {});
 }
 """
+#: KAM-618: um NIF ficticio, cifrado pelo codigo e com as chaves do painel. Comeca por zeros: nao e de ninguem.
+NIF = """
+const [tenantId, onboardingId] = process.argv.slice(1);
+const dizer = (r) => process.stdout.write(JSON.stringify(r));
+try {
+  const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
+  const i = await import('@kamba/core-ts/inscricao');
+  const cofre = new EnvSecretProvider({ ambiente: 'staging' });
+  const nif = new i.Nif('0000276003', await i.anelDoPepper(cofre));
+  const anel = i.anelDosDados('kek_dados_do_caso', await cofre.getRing('kek_dados_do_caso'));
+  const cifra = i.cifrarDadoDoCaso(anel, { tenantId, onboardingId }, 'nif_enc', nif);
+  dizer({ estado: 'cifrado', cifra: cifra.toString('hex'), hmac: nif.hmac });
+} catch (e) {
+  dizer({ estado: 'erro', erro: e?.constructor?.name ?? 'desconhecido' });
+}
+"""
 PAINEL = "onboarding-web"
-#: O criptograma e o HMAC que o passo `telefone` le do `Secret` do trabalho.
+#: O criptograma e o HMAC que os passos `telefone` e `nif` leem do `Secret` do trabalho.
 VARIAVEL_DA_CIFRA = "KAMBA_LOJA_TELEFONE_ENC"
 VARIAVEL_DO_HMAC = "KAMBA_LOJA_TELEFONE_HMAC"
 #: O que o `semear` diz do telefone de entrada. Nenhum numero, nem quantos digitos.
@@ -1141,8 +1182,8 @@ class Loja:
 
         _, _, gerar = _ferramentas()
         # Do Secret do no (KAM-294): as senhas dos papeis e, para semear, o token do COM e o pepper.
-        # A do dono da tabela so no passo que troca o telefone (KAM-498), e com ela mais nenhuma que nao use.
-        papeis = ("batch", "migrator") if args[1] == "telefone" else ("batch", "identity", "app")
+        # A do dono da tabela so nos passos que trocam o telefone (KAM-498) e o NIF (KAM-618), e com ela mais nenhuma que nao use.
+        papeis = ("batch", "migrator") if args[1] in ("telefone", "nif") else ("batch", "identity", "app")
         do_no = [ligacao.VARIAVEL_DA_SENHA[p] for p in papeis]
         # Desta maquina: nada que seja segredo.
         daqui: list[str] = []
@@ -1242,6 +1283,20 @@ class Loja:
             "categoria": CATEGORIA, "skus": [sku for sku, _, _ in OFERTAS],
             "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
         }
+
+    def nif(self) -> dict:
+        """KAM-618: o NIF do caso passa a abrir com as chaves do painel. Repetir nao muda nada."""
+        na_pasta = f'cd /app/services/{PAINEL} && exec node --input-type=module -e "$0" "$@"'
+        try:
+            r = self._json(self.pilha.exigir([
+                "exec", "-T", PAINEL, "/bin/sh", "/run/kamba/lancador.sh", "/bin/sh", "-c", na_pasta, NIF, TENANT, CASO]))
+        except Falha:
+            raise Falha(f"o `{PAINEL}` nao respondeu ao pedido do NIF") from None
+        if r.get("estado") != "cifrado":
+            raise Falha(f"o `{PAINEL}` nao cifrou o NIF ({r.get('erro', 'resposta inesperada')})")
+        feito = self.na_base("--dentro", "nif", extra={VARIAVEL_DA_CIFRA: r["cifra"], VARIAVEL_DO_HMAC: r["hmac"]})
+        return {"nif": "posto agora: ficticio, e abre com as chaves do painel" if feito.get("trocado")
+                else "ja nao era o inventado, e ficou como estava"}
 
     def conta_proxypay(self) -> dict:
         """KAM-278: a conta, com o *token* do Secret do no. Nada se escreve nesta maquina."""
@@ -1378,6 +1433,8 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
         return loja.semear(opcoes.espera, activar=not opcoes.sem_activar, escolha=opcoes.telefone_da_lista)
     if opcoes.comando == "conta-proxypay":
         return loja.conta_proxypay()
+    if opcoes.comando == "nif":
+        return loja.nif()
     if opcoes.comando == "conta-manual":
         return loja.conta_manual()
     if opcoes.comando == "dono":
@@ -1418,6 +1475,7 @@ def analisador() -> argparse.ArgumentParser:
     sub.add_parser("credencial", help="saiu: o token do canal entra pelo `segredos` no no (KAM-296)")
     sub.add_parser("conta-proxypay", help="a conta da loja no ProxyPay, antes da activacao (KAM-278)")
     sub.add_parser("conta-manual", help="a conta manual da loja, antes da activacao (KAM-318)")
+    sub.add_parser("nif", help="o NIF do caso passa a abrir, para as chaves do registo se poderem trocar (KAM-618)")
     dono = sub.add_parser("dono", help="promove a dono quem escreveu a loja nos ultimos 15 min (KAM-318)")
     dono.add_argument("--contacto", help="o contact_id escolhido da lista, quando ha mais do que um")
     sub.add_parser("verificar", help="o consumidor abre a credencial")

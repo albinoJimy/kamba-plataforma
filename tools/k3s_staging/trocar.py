@@ -48,6 +48,7 @@ PASSAR = {
     "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": "onboarding-web",
     "KAMBA_SECRET_KEK_DADOS_DO_CASO": "onboarding-web",
     "KAMBA_SECRET_PEPPER_CONTACT_HMAC": "onboarding-web",
+    "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": "onboarding-web",
 }
 
 #: O que so uma pessoa confirma antes de retirar a chave antiga. Sem entrada aqui nem no `PASSAR`, nao se retira.
@@ -64,11 +65,6 @@ CONFIRMAR = {
         "o segredo novo ja esta na aplicacao da Meta e passaram 7 dias: e ate quando ela volta a entregar um aviso falhado",
     "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL": "saiu um SMS com a credencial nova, e o fornecedor ja revogou a antiga",
     "KAMBA_SECRET_PEPPER_SMS_DESTINO": "passaram 24 horas do `promover`: os limites de SMS contam por dia",
-}
-PORQUE_NAO_SE_RETIRA = {
-    "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT":
-        "o painel procura o telefone do dono por esta chave, e ainda nada refaz essa pesquisa: retirada a antiga, quem se "
-        "registou antes da troca nao entra. Troca-se uma vez, e a antiga fica (RB-K07 §3.10)",
 }
 
 #: O que nao se troca por aqui, e onde se le como se faz.
@@ -395,7 +391,7 @@ elif PASSO == "promover":
     reiniciar(False)
     conferir(NOVA, VELHA)
     marcar("promovida")
-    dizer("a chave nova esta em uso, e a antiga ainda abre. A seguir: %s" % ("`passar`" if ESPEC["passar_em"] else ESPEC["nao_se_retira"] or "`retirar`, depois de confirmar que " + ESPEC["confirmar"]))
+    dizer("a chave nova esta em uso, e a antiga ainda abre. A seguir: %s" % ("`passar`" if ESPEC["passar_em"] else "`retirar`, depois de confirmar que " + ESPEC["confirmar"]))
 elif PASSO == "voltar":
     exigir("promovida", "a_promover", "a_voltar", "preparada")
     gravar("a_voltar", VELHA, NOVA)
@@ -412,8 +408,6 @@ elif PASSO == "passar":
     dizer("nada depende da chave antiga. A seguir: `retirar`")
 elif PASSO == "retirar":
     exigir("promovida", "a_retirar")
-    if ESPEC["nao_se_retira"]:
-        sair(2, ESPEC["nao_se_retira"])
     if estado == "a_retirar":
         pass  # A prova fez-se antes de a comecar a tirar: falta reiniciar o resto.
     elif ESPEC["passar_em"]:
@@ -428,15 +422,14 @@ elif PASSO == "retirar":
     dizer("a chave antiga saiu dos servicos, e ficou guardada")
 elif PASSO == "abandonar":
     exigir("a_preparar", "preparada", "a_abandonar")
-    # Depois de um `voltar` a nova ja cifrou alguma coisa: so sai se a passagem disser que nada depende dela.
-    if estado == "preparada" and ESPEC["passar_em"] and passar(True) != 0:
+    # Depois de um `voltar` a nova ja cifrou alguma coisa: so sai se a passagem disser que nada depende dela. Antes de um
+    # `promover` ninguem a usou, e contar prendia a troca ao que ja nao abria antes dela (KAM-618).
+    usada = estado == "preparada" and trocas.get(NOME + "_PROMOVIDA")
+    if usada and ESPEC["passar_em"] and passar(True) != 0:
         sair(3, "ha dados cifrados com a chave nova: corra o `promover` e leve a troca ate ao fim")
-    if estado == "preparada" and not ESPEC["passar_em"] and trocas.get(NOME + "_PROMOVIDA"):
-        if ESPEC["nao_se_retira"]:
-            sair(2, "a chave nova ja esteve em uso, e ha quem so se encontre por ela: corra o `promover`, e ficam as duas")
-        if not ESPEC["confirmado"]:
-            sair(2, "a chave nova ja esteve em uso, e o que se fez com ela deixa de abrir. Corra antes o `promover` e leve a "
-                    "troca ate ao fim; se tem a certeza de que nada disso faz falta, repita com `--confirmado`")
+    if usada and not ESPEC["passar_em"] and not ESPEC["confirmado"]:
+        sair(2, "a chave nova ja esteve em uso, e o que se fez com ela deixa de abrir. Corra antes o `promover` e leve a "
+                "troca ate ao fim; se tem a certeza de que nada disso faz falta, repita com `--confirmado`")
     gravar("a_abandonar", VELHA, "")
     reiniciar(False)
     conferir(VELHA, "")
@@ -537,7 +530,7 @@ def guiao_da_troca(raiz: Path, classificacao: valores.Classificacao, servicos: M
         "lancador": list(fonte.LANCADOR), "nome": nome, "passo": passo, "admin": c.valores["POSTGRES_USER"],
         "base": c.valores["CHATWOOT_DB" if nome == "CHATWOOT_DB_PASSWORD" else "KAMBA_DB_NAME"],
         "passar_em": PASSAR.get(nome, ""), "confirmar": CONFIRMAR.get(nome, ""), "confirmado": confirmado, "largar": largar,
-        "nao_se_retira": PORQUE_NAO_SE_RETIRA.get(nome, ""), "depois": DEPOIS.get(nome, ""), **como,
+        "depois": DEPOIS.get(nome, ""), **como,
     }
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A cabeca do guiao do `segredos`: as recusas de ambiente, a leitura do Secret e os geradores sao os mesmos.

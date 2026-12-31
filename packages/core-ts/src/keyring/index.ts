@@ -66,6 +66,7 @@ export {
   type ResultadoDaPassagem,
   passarContactosDoDono,
   passarDadosDoCaso,
+  passarPesquisaDoCaso,
   passarTelefonesDoCaso,
   somarPassagens,
 } from "./guardados.ts";

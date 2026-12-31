@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.362 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.363 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7787,6 +7787,10 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 | A ligação de um uso curto do `kamba_app` | `kamba-agr:curta` | — | *proposta*. O `application_name` das ligações que servem à vez a leitura, o llm, os eventos, as mensagens, as acções, a saída e o estado da venda. O das secções que deram um nome a cada uma deixa de se ver na base |
 | Quantas ficam guardadas | `CURTAS_GUARDADAS` | — | *proposta*, 3. Contam nas `LIGACOES_DO_PROCESSO`, que não mudam |
 
+### 3.232 A pesquisa do registo refeita com a chave nova (KAM-618)
+
+*Emenda 1.363, **proposta**.* DDL na revisão `0219`: só privilégios. O `kamba_identity` passa a ler e a escrever `nif_hmac` e `phone_hmac` de `onboarding_case`, e a escrever `telefone_hmac` de `owner_phone_changes`, dentro da loja; o `kamba_app` não os escreve. Nenhum nome novo. O procedimento está em `../docs/runbooks/RB-K07-rotacao-de-segredos.md` §3.10, e a prova em `../docs/evidencia/KAM-618.md`.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8169,3 +8173,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.360 | Dezembro 2026 | **Emenda (*proposta*), KAM-617: as ligações à base reaproveitam-se.** §3.229 nova: as ligações curtas do AGR partilham o `application_name` `kamba-agr:curta`, e guardam-se três entre usos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.361 | Dezembro 2026 | **Emenda (*proposta*), KAM-607: o grau do perigo e a dúvida.** §3.224: a `grau_de_perigo`, a `duvida_de_perigo` e a política de guarda 1.11.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.362 | Dezembro 2026 | **Emenda (*proposta*), KAM-445: os vinte estados da venda.** §3.113: a preparação (S16) e a expedição ou levantamento (S17) na leitura única, com a revisão `0217`, e o registo de onde estava quem volta a saudar. | Equipa KAMBÁ (redigido por agente) |
+| 1.363 | Dezembro 2026 | **Emenda (*proposta*), KAM-618: a pesquisa do registo refaz-se com a chave nova.** §3.232 nova. DDL na revisão `0219`, só privilégios. | Equipa KAMBÁ (redigido por agente) |

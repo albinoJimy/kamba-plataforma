@@ -51,6 +51,25 @@ process.stdout.write(JSON.stringify({ fase, casos: rows.map((l) => l.id), igual:
 """
 
 
+LER_O_NIF = """
+const [tenantId, onboardingId] = process.argv.slice(1);
+const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
+const i = await import('@kamba/core-ts/inscricao');
+const pg = (await import('pg')).default;
+const cofre = new EnvSecretProvider({ ambiente: 'staging' });
+const bd = new pg.Client({ connectionString: process.env.ONBOARDING_APP_DB_URL });
+await bd.connect();
+await bd.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
+const { rows } = await bd.query('SELECT nif_enc FROM platform.onboarding_case WHERE id = $1', [onboardingId]);
+const anel = i.anelDosDados('kek_dados_do_caso', await cofre.getRing('kek_dados_do_caso'));
+const nif = i.decifrarDadoDoCaso(anel, { tenantId, onboardingId }, 'nif_enc', rows[0].nif_enc);
+const [pepper] = await i.anelDoPepper(cofre);
+const vivo = await bd.query('SELECT id::text FROM platform.registo_caso_vivo_por_nif($1)', [new i.Nif(nif, pepper).hmac]);
+await bd.end();
+process.stdout.write(JSON.stringify({ nif, caso: vivo.rows[0]?.id }));
+"""
+
+
 def _anel(kid: str) -> str:
     return f"{kid}:{base64.b64encode(secrets.token_bytes(32)).decode()}"
 
@@ -68,6 +87,7 @@ class TestTelefoneDaLoja(ComBase):
                 os.environ["KAMBA_SECRET_DB_APP_PASSWORD"], *onde, BASE_DESCARTAVEL),
             "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": base64.b64encode(secrets.token_bytes(32)).decode(),
             "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _anel("tel-1"),
+            "KAMBA_SECRET_KEK_DADOS_DO_CASO": _anel("dados-1"),
             "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS": PRIMEIRO,
         })
         remendo.start()
@@ -78,7 +98,7 @@ class TestTelefoneDaLoja(ComBase):
         self.sql("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'Loja de ensaio')", loja.TENANT)
         self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, "
                  " nif_enc, nif_hmac, phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', 'Loja de ensaio', %s, "
-                 " %s, %s, %s, %s, 'activo')", loja.CASO, loja.TENANT, loja.CATEGORIA, b"\x00", loja._octetos("nif"),
+                 " %s, %s, %s, %s, 'activo')", loja.CASO, loja.TENANT, loja.CATEGORIA, *loja.NIF_INVENTADO,
                  *loja.TELEFONE_INVENTADO)
 
     def tearDown(self) -> None:
@@ -153,6 +173,16 @@ class TestTelefoneDaLoja(ComBase):
         self.assertEqual(self.perguntar("1"), {"estado": "verdadeiro"})
         self.assertEqual(loja.trocar_telefone(self.como, "11" * 80, "22" * 32, 0), {"trocado": False})
         self.assertEqual(self.telefone(), posto)
+
+    def test_o_nif_da_loja_passa_a_abrir_e_repetir_nao_o_muda(self) -> None:
+        """KAM-618: o que o painel cifra, le-o o painel, e a pesquisa e a do mesmo NIF."""
+        r = self.no_node(loja.NIF)
+        self.assertEqual(r["estado"], "cifrado")
+        self.assertEqual(loja.trocar_nif(self.como, r["cifra"], r["hmac"]), {"trocado": True})
+        self.assertEqual(self.no_node(LER_O_NIF), {"nif": "0000276003", "caso": loja.CASO})
+        self.assertEqual(loja.trocar_nif(self.como, "11" * 80, "22" * 32), {"trocado": False})
+        with self.assertRaises(loja.Recusa):
+            loja.trocar_nif(self.como, "", r["hmac"])
 
     def test_com_dois_numeros_escolhe_se_pela_posicao_e_de_fora_nao_ha(self) -> None:
         self.tratar_o_provisionamento()

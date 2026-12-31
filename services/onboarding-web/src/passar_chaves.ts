@@ -8,6 +8,7 @@
  * |---|---|---|
  * | `kek_contact_dek`, `kek_contacto_dono` | `onboarding-lote` | tem a chave, a lista das lojas e os dois papéis |
  * | `pepper_contact_hmac` | `onboarding-web` | o lote não a tem. É uma chave de pesquisa, não de cifra: refaz-se a pesquisa de cada contacto |
+ * | `pepper_onboarding_ident` | `onboarding-web` | também é de pesquisa: refaz-se a partir do telefone e do NIF cifrados, com as duas chaves de baixo (KAM-618) |
  * | `kek_telefone_do_caso`, `kek_dados_do_caso` | `onboarding-web` | o lote não as recebe (decisão do fundador de 2026-11-20): a lista das lojas chega pela entrada, da saída do `--lojas` |
  *
  * Escreve as contagens no registo, uma por linha, e nunca um valor. Sai com 0 quando nada ficou por passar nem por abrir: **só então
@@ -20,11 +21,12 @@ import { parseArgs } from "node:util";
 
 import { sairQuandoCair } from "@kamba/core-ts";
 import { Identidade, EnvKeyProvider } from "@kamba/core-ts/identity";
-import { anelDosDados, lerAnelDoTelefone } from "@kamba/core-ts/inscricao";
+import { anelDoPepper, anelDosDados, lerAnelDoTelefone } from "@kamba/core-ts/inscricao";
 import {
   PASSAGEM_VAZIA,
   passarContactosDoDono,
   passarDadosDoCaso,
+  passarPesquisaDoCaso,
   passarTelefonesDoCaso,
   type ResultadoDaPassagem,
   somarPassagens,
@@ -35,7 +37,7 @@ import pg from "pg";
 
 import { SERVICE } from "./meta.ts";
 
-export const CHAVES = ["kek_contact_dek", "kek_contacto_dono", "kek_telefone_do_caso", "kek_dados_do_caso", "pepper_contact_hmac"] as const;
+export const CHAVES = ["kek_contact_dek", "kek_contacto_dono", "kek_telefone_do_caso", "kek_dados_do_caso", "pepper_contact_hmac", "pepper_onboarding_ident"] as const;
 export type Chave = (typeof CHAVES)[number];
 
 /** Uma loja em registo já tem o telefone e o NIF cifrados, e só ganha linha na `tenants` depois de aprovada. */
@@ -175,13 +177,18 @@ export async function passar(chave: Chave, p: Portas, soContar: boolean, largar 
   // O `kamba_app` é de vários serviços e não escreve o telefone do dono: passa-o o papel que já troca o número (0205).
   const sql = await p.ligar("ONBOARDING_IDENTITY_DB_URL");
   await exigirPapel(sql, "kamba_identity");
-  const daLoja =
-    chave === "kek_telefone_do_caso"
-      ? await lerAnelDoTelefone(cofre).then((anel) => (tenantId: string) => passarTelefonesDoCaso({ sql: sql as never, tenantId, anel, soContar }))
-      : await cofre
-          .getRing("kek_dados_do_caso")
-          .then((valores) => anelDosDados("kek_dados_do_caso", valores))
-          .then((anel) => (tenantId: string) => passarDadosDoCaso({ sql: sql as never, tenantId, anel, soContar }));
+  const lerDados = async () => anelDosDados("kek_dados_do_caso", await cofre.getRing("kek_dados_do_caso"));
+  let daLoja: (tenantId: string) => Promise<ResultadoDaPassagem>;
+  if (chave === "kek_telefone_do_caso") {
+    const anel = await lerAnelDoTelefone(cofre);
+    daLoja = (tenantId) => passarTelefonesDoCaso({ sql: sql as never, tenantId, anel, soContar });
+  } else if (chave === "kek_dados_do_caso") {
+    const anel = await lerDados();
+    daLoja = (tenantId) => passarDadosDoCaso({ sql: sql as never, tenantId, anel, soContar });
+  } else {
+    const [pepper, telefone, dados] = [await anelDoPepper(cofre), await lerAnelDoTelefone(cofre), await lerDados()];
+    daLoja = (tenantId) => passarPesquisaDoCaso({ sql: sql as never, tenantId, pepper, telefone, dados, soContar });
+  }
   let total = PASSAGEM_VAZIA;
   for (const loja of lojas) total = somarPassagens(total, await daLoja(loja));
   return total;
