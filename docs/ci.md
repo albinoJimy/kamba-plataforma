@@ -2023,7 +2023,9 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 > essas falhas do servidor, cada uma conta como `PROVA INVALIDA`, e o corredor
 > sai diferente de zero. Antes disso repete essa mutação **uma vez** e escreve no
 > registo o teste e as linhas à volta do sinal: só conta o que a repetição disser,
-> pelo mesmo critério. **Subir o paralelismo não pode tornar a prova mais
+> pelo mesmo critério. Ficam de fora o encravamento que um ensaio provoca de propósito e três
+> mutações em que o sinal é o próprio defeito (`PROVADAS_PELO_SINAL`), cada uma só com o ensaio, o
+> sinal e a instrução dela. **Subir o paralelismo não pode tornar a prova mais
 > fácil**; a classificação da saída tem testes próprios
 > (`db/tests/test_mutacoes.py`), porque um instrumento que mede testes também
 > tem de ser medido.

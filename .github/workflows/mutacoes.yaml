@@ -143,6 +143,12 @@ jobs:
     # levavam ate vinte minutos cada par, a espera dos modulos que vem antes no alfabeto. Cada mutacao dela passa a
     # correr primeiro o modulo que a costuma apanhar (`MODULO_A_FRENTE`), e a suite inteira so se ele passar. As fatias
     # ficam vinte e duas: 103 minutos, por conta e nao por medicao.
+    #
+    # **Essa conta falhou**: de 2026-12-30 a 2027-01-01 foram cortadas quatro, onze e doze fatias. As outras suites
+    # tinham o mesmo defeito (um par da `agr_unit` chegou aos 200 segundos, um da `tests` aos 350) e cresciam com a lista.
+    # O modulo que apanha cada mutacao passa a correr primeiro em nove suites, lido das noites
+    # (`db/mutacoes_a_frente.json`), e a conta ja soma a linha de base de cada modulo: 86 minutos, por medir. Depois de
+    # uma noite inteira, `python db/mutacoes.py --aprender <pasta com os registos das fatias>` actualiza-o.
     timeout-minutes: 150
     permissions:
       contents: read

@@ -400,6 +400,9 @@ class TestCodigoDeBarras(ComAjuda):
                 # KAM-583: uma queixa le-se por regra, e ja nao vai ao modelo.
                 self.assertEqual(conversa.turno(frase)["intent"], "outro")
                 self.assertEqual(modelo, [])
+                # Sem a regra da queixa, a leitura do codigo tambem nao a faz uma compra.
+                self.assertIsNone(ajuda.quantas_do_codigo(frase))
+        self.assertEqual(ajuda.quantas_do_codigo(f"tem o {self.CODIGO}?"), 1)
 
     def test_com_a_flag_desligada_nem_se_repara_nele(self) -> None:
         """Nenhuma leitura muda com ela desligada: o codigo marca-se so com a flag."""
