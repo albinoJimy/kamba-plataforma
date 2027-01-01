@@ -199,7 +199,12 @@ test("KAM-190: um recurso provido tira a sancao dos avisos", async () => {
   const provido = { ...sancao(TENANT_A, "r1", "aviso", "recurso_aceite", "2026-11-07T10:00:00Z"), recurso_de: "s2", recurso_estado: "provido" };
   const { cliente } = base(tabelas({ sancoes: [...tabelas().sancoes, provido] }));
   const r = await comRegisto(deps(cliente), ctx(), (reg) => vistaDoCanal(reg));
-  assert.deepEqual(r.tipo === "ok" && r.valor.avisos, ["conduta_em_analise"]);
+  // KAM-648: levantada a limitacao, o aviso anterior a ela tambem deixa de se ler. Um mais novo continua.
+  assert.deepEqual(r.tipo === "ok" && r.valor.avisos, []);
+  const novo = sancao(TENANT_A, "s4", "aviso", "conduta_em_analise", "2026-11-08T10:00:00Z");
+  const outra = base(tabelas({ sancoes: [...tabelas().sancoes, provido, novo] }));
+  const depois = await comRegisto(deps(outra.cliente), ctx(), (reg) => vistaDoCanal(reg));
+  assert.deepEqual(depois.tipo === "ok" && depois.valor.avisos, ["conduta_em_analise"]);
 });
 
 test("KAM-190: pelas operacoes, o channel-view faz so a consulta do canal", async () => {
