@@ -5,8 +5,9 @@ se mede e o que a `platform.estado_da_venda` responde, com a conversa parada, de
 
 1. a flag esta ligada no AGR;
 2. o cliente encomenda um passo de cada vez: o resumo, a encomenda, e a declaracao de que pagou;
-3. uma pergunta sobre a loja e um «ola» a meio nao mudam o passo;
-4. outro cliente chega ao resumo e escreve «cancelar»: a venda fica cancelada.
+3. no fim, as respostas dele guardam os passos por ordem, e nao so o ultimo (KAM-663);
+4. uma pergunta sobre a loja e um «ola» a meio nao mudam o passo;
+5. outro cliente chega ao resumo e escreve «cancelar»: a venda fica cancelada.
 
 **Nao se mede aqui** o colega que toma a conversa nem os estados que so o dono muda: sao da funcao, e os ensaios
 `db/tests_agr/test_passo_da_venda.py` passam-nos todos. Fica **uma encomenda sintetica** do `stg-carregador`, com uma
@@ -22,6 +23,9 @@ from pathlib import Path
 from . import aplicar, carrinho, conversa, jornada, stock, valores
 
 MEDICAO = r'''
+# O `pagamento_pendente` nao se guarda: di-lo a encomenda.
+PASSOS_DA_COMPRA = ["revisao_da_encomenda", "confirmacao_da_encomenda", "pagamento_em_verificacao"]
+
 def estado_da_venda(cliente):
     return um("/*q:estado*/ SELECT coalesce(platform.estado_da_venda(id), 'nenhum') FROM platform.conversations "
               "WHERE contact_id = '%s';" % cliente.contacto)
@@ -74,6 +78,15 @@ def comprar(cliente):
                                   "WHERE contact_id = '%s' AND estado_da_venda = 'pagamento_em_verificacao';"
                                   % cliente.contacto), 15)
     exigir("o AGR guardou a declaracao", bool(guardado), "so a cobranca o diz", guardado=guardado)
+    passos = um("/*q:passos*/ SELECT coalesce(string_agg(passo_da_venda, ',' ORDER BY turno_iniciado_em), '') "
+                "FROM platform.agent_replies WHERE contact_id = '%s';" % cliente.contacto)
+    por_ordem = [p for p in passos.split(",") if p in PASSOS_DA_COMPRA]
+    sem_repetir = [p for i, p in enumerate(por_ordem) if i == 0 or p != por_ordem[i - 1]]
+    exigir("os passos da compra por ordem", sem_repetir == PASSOS_DA_COMPRA,
+           "falta um passo, ou estao trocados", passos=passos)
+    # Uma compra de agora so se conta amanha: aqui ve-se que a leitura existe e responde.
+    linhas = um("/*q:abandono*/ SELECT count(*) FROM platform.abandono_por_passo(now() - interval '90 days', now());")
+    exigir("a leitura do abandono responde", str(linhas).isdigit(), "nao respondeu", linhas=linhas)
 
 
 def medir_o_estado():

@@ -3185,6 +3185,8 @@ INVENTARIO["agent_replies"] = {
     "lista": ("jsonb", SIM, None, "nao — ids de opcao e titulos do catalogo, escritos pelo AGR"),
     "lista_titulo": ("text", SIM, None, "nao — o texto do botao, do AGR"),
     "pede_localizacao": ("boolean", NAO, "false", "nao"),
+    # KAM-663: um valor de uma lista fechada.
+    "passo_da_venda": ("text", SIM, None, "nao — o passo em que o turno deixou a venda"),
 }
 
 #: A mensagem que entra no AGR (KAM-223, revisao do canal do dono pelo
@@ -6318,6 +6320,7 @@ class TestInventario(ComBase):
                     # linha e da classe `arte`, e nenhuma imagem com *template*.
                     "agent_replies_media_ref_ck",
                     "agent_replies_media_sem_template_ck",
+                    "agent_replies_passo_da_venda_ck",
                     "agent_replies_pkey",
                     # KAM-221 (0076): a paridade nome/parametros, a forma do
                     # nome da Meta e nenhum parametro nulo.

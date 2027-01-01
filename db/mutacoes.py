@@ -481,6 +481,8 @@ REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
 #: A funcao vigente e a do KAM-445: mudar a da `0124` ja nao muda o que se le.
 REV_ESTADO_DA_VENDA = _revisao_por_glob("*_preparacao_e_saida_na_venda.py")
+#: KAM-663: o passo em cada resposta, e a leitura do abandono.
+REV_PASSOS_DA_COMPRA = _revisao_por_glob("*_passos_da_compra.py")
 ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
 ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
@@ -11274,6 +11276,26 @@ MUTACOES = [
     ("estado da venda: o turno nao entrega o estado", AG_TURNO,
      "                            await self._ao_acabar(base, fim)\n",
      "                            await self._ao_acabar(base, estado)\n", AGR_UNIT),
+    # KAM-663, em `test_passos_da_compra.py`: `test_o_que_a_conversa_recusa_a_resposta_nao_diz`.
+    ("passos da compra: a resposta diz um passo que a conversa recusou", ESTADO_DA_VENDA_NO_TLS,
+     "if guardar(ligacao, *quem, passo) and inicio is not None:", "if guardar(ligacao, *quem, passo) in (True, False) and inicio is not None:", "tests_agr"),
+    # `test_cada_turno_deixa_o_passo_dele_e_o_seguinte_nao_o_apaga`.
+    ("passos da compra: um turno escreve nas respostas dos outros", ESTADO_DA_VENDA_NO_TLS,
+     "conversation_id = %s AND turno_iniciado_em = %s", "conversation_id = %s AND turno_iniciado_em <= %s", "tests_agr"),
+    # `test_24_horas_sem_passo_ou_uma_encomenda_separam_as_tentativas`.
+    ("passos da compra: a conversa inteira e uma so tentativa", REV_PASSOS_DA_COMPRA,
+     "p.em - p.antes_em > interval '24 hours'", "p.em - p.antes_em > interval '9 years'", "tests_agr"),
+    # `test_quem_ainda_pode_voltar_ou_so_tratou_de_uma_encomenda_nao_conta`.
+    ("passos da compra: quem ainda esta a comprar conta como desistente", REV_PASSOS_DA_COMPRA,
+     "               AND t.acabou < now() - interval '24 hours'\n", "", "tests_agr"),
+    ("passos da compra: cancelar uma encomenda antiga conta como compra largada", REV_PASSOS_DA_COMPRA,
+     "OR NOT (t.tratou_do_pagamento OR t.cancelou)", "OR true", "tests_agr"),
+    # `test_diz_onde_pararam_e_quem_acabou_nao_parou`.
+    ("passos da compra: quem encomendou conta como parado", REV_PASSOS_DA_COMPRA,
+     "(x.passo = c.ultimo AND NOT c.encomendou)", "(x.passo = c.ultimo)", "tests_agr"),
+    # `test_s09_da_modalidade_a_morada`.
+    ("passos da compra: nao se sabe qual pergunta da entrega", ESTADO_DA_VENDA_NO_AGR,
+     "else ponto_da_compra.da_entrega(falta)", "else None", AGR_UNIT),
     # Os do prazo do carrinho, em `test_estado_da_venda.py`.
     ("estado da venda: um carrinho vencido volta ao inicio", ESTADO_DA_VENDA_NO_AGR,
      "    if CARRINHO_VAZIO in avisos and CARRINHO_VENCIDO not in avisos:\n",

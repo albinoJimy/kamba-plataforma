@@ -1656,6 +1656,9 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
   depois de a resposta sair, e não muda o que a retoma oferece: isso di-lo a cobrança (KAM-403).
 - **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz. A entrega
   (KAM-395) lê-se do que falta na escolha do carrinho, porque perguntar a modalidade ou a zona não traz aviso.
+- **Cada resposta guarda também o passo em que o turno dela ficou** (KAM-663), na `agent_replies.passo_da_venda`: a conversa só tem o
+  último, e a sequência diz onde as compras param. Na entrega e nos dados leva a pergunta que se fez (a zona, a morada, o nome).
+  Lê-se por loja pela `platform.abandono_por_passo(desde, ate)`, que conta tentativas acabadas: 24 horas sem passo nenhum.
 
 **Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
 se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
@@ -3403,3 +3406,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.128 | 2027-01-01 | KAM-631, KAM-632 | §7-B: os vários artigos no plural e com o modo de receber, e o menu do cliente que não chega ao dono |
 | 1.129 | 2027-01-01 | KAM-634 | §7-F: um aviso guardado não espera pela resposta a uma mensagem que um colega já tratou |
 | 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |
+| 1.132 | 2027-01-01 | KAM-663 | §7-B: cada resposta guarda o passo em que a compra ficou |
