@@ -21,7 +21,9 @@ import {
   apagarSegredosDoAtendimento,
   desfazerAtendimento,
   ligarAtendimento,
+  nomeDaConta,
   retirarSegredos,
+  tenantDaConta,
   verificarAtendimento,
   type ClienteSql,
 } from "../src/hnd/index.ts";
@@ -34,7 +36,7 @@ const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 /** A base em memória: as lojas e as linhas da `handoff_accounts`. */
 class BaseFalsa {
-  readonly lojas = new Map<string, { estado: string; apagada: boolean }>([
+  readonly lojas = new Map<string, { estado: string; apagada: boolean; nome?: string }>([
     [A, { estado: "onboarding", apagada: false }],
     [B, { estado: "onboarding", apagada: false }],
   ]);
@@ -116,6 +118,50 @@ describe("KAM-448 — ligar o atendimento de uma loja", () => {
       assert.ok(!JSON.stringify([...m.base.linhas]).includes(valor), "na base só vai o nome");
     }
     assert.equal(m.base.trancas, 0);
+  });
+
+  it("KAM-647: a conta nasce em português e com o nome da loja, e é pela marca que se reconhece", async () => {
+    const m = await montar();
+    for (const t of [A, B]) m.base.lojas.set(t, { estado: "onboarding", apagada: false, nome: "  Boutique\n da Ana " });
+    await m.ligar(A);
+    await m.ligar(B);
+    assert.deepEqual(m.chatwoot.contas.map((c) => [c.name, c.locale]), [A, B].map((t) => [`Boutique da Ana · kamba-${t}`, "pt"]));
+    assert.deepEqual(m.chatwoot.caixas.map((c) => c.name), ["WhatsApp", "WhatsApp"]);
+    assert.deepEqual(m.chatwoot.contas.map((c) => tenantDaConta(c.name)), [A, B], "duas lojas com o mesmo nome não se confundem");
+
+    // Sem a linha, retoma a conta dela e não cria outra.
+    m.base.linhas.delete(A);
+    assert.equal((await m.ligar(A)).conta, "retomada");
+    assert.equal(m.chatwoot.contas.length, 2);
+    assert.equal(m.chatwoot.caixas.length, 2);
+  });
+
+  it("KAM-647: uma conta que já existia acerta-se pelo mesmo comando, e a seguir não se lhe mexe", async () => {
+    const m = await montar();
+    const { accountId } = await m.ligar(A);
+    const [conta, caixa] = [m.chatwoot.contas[0]!, m.chatwoot.caixas[0]!];
+    conta.locale = "en";
+    caixa.name = `kamba-${A}`;
+    m.base.lojas.set(A, { estado: "ativo", apagada: false, nome: "Boutique da Ana" });
+
+    // Parou a meio: a volta seguinte acaba.
+    m.chatwoot.falhaEm = "PATCH /accounts";
+    await assert.rejects(m.ligar(A));
+    m.chatwoot.falhaEm = null;
+    assert.equal((await m.ligar(A)).accountId, accountId);
+    assert.deepEqual([conta.name, conta.locale, caixa.name], [`Boutique da Ana · kamba-${A}`, "pt", "WhatsApp"]);
+
+    conta.locale = "fr";
+    await m.ligar(A);
+    assert.equal(conta.locale, "fr", "a língua que alguém escolheu fica");
+  });
+
+  it("KAM-647: uma loja com a marca de outra no nome continua a ser ela", () => {
+    assert.equal(tenantDaConta(nomeDaConta(A, `Loja · kamba-${B}`)), A);
+    assert.equal(tenantDaConta(nomeDaConta(A, `kamba-${B}`)), A);
+    assert.equal(tenantDaConta(`kamba-${A}`), A);
+    assert.equal(tenantDaConta("Uma conta que não é nossa"), null);
+    assert.equal(tenantDaConta(nomeDaConta(A, "👗".repeat(200))), A);
   });
 
   it("correr duas vezes nao cria segunda conta nem troca segredos", async () => {
