@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { lerAte } from "@kamba/core-ts";
 import type { Context, Hono } from "hono";
 
-import type { Recusa } from "./chaves.ts";
+import { type Recusa, codigoDoErro } from "./chaves.ts";
 import { COOKIE, type Entrada, segredoDoCookie } from "./entrada.ts";
 import { cabecalhos, paginaDaLinha, paginaDeEntrada, paginaDeInscricao, paginaSimples } from "./pagina.ts";
 import { LISTAS_DO_PERFIL } from "./textos.ts";
@@ -17,7 +17,7 @@ const ATRIBUTOS = "Path=/; Secure; HttpOnly; SameSite=Strict";
 const PORQUE: Partial<Record<Recusa, string>> = {
   copia_se: "Esta chave pode ser copiada para outros aparelhos, por exemplo pela conta Google, Apple ou Microsoft. Não serve aqui. Use uma chave física, ou uma guardada só neste computador.",
   sem_pessoa: "A chave não pediu PIN nem impressão digital. Configure um PIN nela e tente outra vez.",
-  desafio: "Passaram mais de dois minutos. Tente outra vez.",
+  desafio: "Passou demasiado tempo desde que abriu a página. Tente outra vez.",
 };
 
 /** O formulário, se veio desta página. De outro sítio, ou grande de mais, é `null`. */
@@ -38,7 +38,7 @@ async function pagina(c: Context, falhou: Falhou, fazer: Fazer): Promise<Respons
     const [estado, texto, comGuiao] = await fazer(nonce);
     return estado === 303 ? c.redirect(texto, 303) : c.html(texto, estado, cabecalhos(nonce, comGuiao));
   } catch (erro) {
-    falhou?.(erro instanceof Error ? erro.name : "desconhecido");
+    falhou?.(codigoDoErro(erro));
     return c.html(paginaSimples(nonce, "Agora não dá para entrar", "Tente daqui a um minuto. Se for urgente, use a consola do servidor."), 503, cabecalhos(nonce));
   }
 }
@@ -49,9 +49,10 @@ export function rotasDaEntrada(app: Hono, entrada: Entrada, falhou: Falhou): voi
   app.post("/entrar", (c) =>
     pagina(c, falhou, async (nonce) => {
       const f = await formulario(c, entrada);
+      if (f === null) await entrada.recusar("origem");
       const segredo = f === null ? null : await entrada.entrar({
         credencial: campo(f, "credencial"), cliente: campo(f, "cliente"), autenticador: campo(f, "autenticador"), assinatura: campo(f, "assinatura"),
-      });
+      }, segredoDoCookie(c.req.header("cookie") ?? null));
       if (segredo === null) {
         return [403, paginaSimples(nonce, "Não deu para entrar", "Esta chave não abre a página, ou passou o tempo. Se a chave é nova, quem administra o servidor tem de a pôr na lista.", ["/entrar", "Tentar outra vez"])];
       }

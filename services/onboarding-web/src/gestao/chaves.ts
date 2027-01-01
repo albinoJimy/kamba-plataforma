@@ -27,10 +27,14 @@ export class ListaInvalidaError extends Error {
   }
 }
 
+/** O nome de um erro, para o registo. O da lista leva a razão e a linha. */
+export const codigoDoErro = (erro: unknown): string =>
+  erro instanceof ListaInvalidaError ? erro.message : erro instanceof Error ? erro.name : "desconhecido";
+
 const PESSOA = /^[a-z][a-z0-9-]{1,31}$/;
 const BASE64URL = /^[A-Za-z0-9_-]{16,2048}$/;
 const octetos = (texto: string): Buffer => Buffer.from(texto, "base64url");
-/** Duas escritas da mesma chave são a mesma chave: compara-se a forma que o Node escreve, e não a que veio. */
+/** Só a forma que o Node escreve: a mesma credencial não entra escrita de duas maneiras. */
 const igualA = (texto: string): boolean => octetos(texto).toString("base64url") === texto;
 
 /** A chave pública, se for de um dos dois algoritmos que pedimos: o das chaves físicas e o do Windows. */
@@ -55,6 +59,7 @@ export function chaveDe(alg: string, spki: string): KeyObject | null {
 export function lerPessoas(texto: string): Pessoas {
   const pessoas = new Map<string, Pessoa>();
   const impressoes = new Set<string>();
+  const perfis = new Map<string, string>();
   for (const [i, linha] of texto.split(/\r?\n/).entries()) {
     const campos = linha.replace(/#.*$/, "").trim().split(/\s+/);
     if (campos[0] === "") continue;
@@ -68,8 +73,12 @@ export function lerPessoas(texto: string): Pessoas {
     if (!BASE64URL.test(credencial) || !igualA(credencial)) falha("credencial_invalida");
     const chave = BASE64URL.test(spki) ? chaveDe(alg, spki) : null;
     if (chave === null) throw new ListaInvalidaError("chave_publica_invalida", i + 1);
-    const impressao = createHash("sha256").update(chave.export({ format: "der", type: "spki" })).digest("hex");
+    // Pelos números da chave, e não pelos octetos: a mesma chave escreve-se de mais do que uma forma.
+    const { x, y, n, e } = chave.export({ format: "jwk" });
+    const impressao = [x, y, n, e].join("|");
     if (pessoas.has(credencial) || impressoes.has(impressao)) falha("chave_repetida");
+    if ((perfis.get(pessoa) ?? perfil) !== perfil) falha("perfil_diferente");
+    perfis.set(pessoa, perfil);
     impressoes.add(impressao);
     pessoas.set(credencial, { pessoa, perfil: perfil as Perfil, credencial, chave });
   }
@@ -169,7 +178,10 @@ export function linhaDaChave(n: ChaveNova, sitio: Sitio, desafioServe: (d: strin
   if (tamanho === 0 || autenticador.subarray(55, 55 + tamanho).toString("base64url") !== n.credencial) return { recusa: "forma" };
   const linha = [n.pessoa, n.perfil, n.credencial, n.algoritmo, n.publica].join(" ");
   try {
-    return lerPessoas(linha).size === 1 ? { linha } : { recusa: "forma" };
+    // O que se lê da linha tem de ser o que se pediu: um espaço ou um `#` num campo metiam lá outra chave.
+    const [lida, ...mais] = lerPessoas(linha).values();
+    const igual = lida?.pessoa === n.pessoa && lida.perfil === n.perfil && lida.credencial === n.credencial && mais.length === 0;
+    return igual ? { linha } : { recusa: "forma" };
   } catch {
     return { recusa: "forma" };
   }

@@ -7,6 +7,7 @@
  */
 
 import { readFile } from "node:fs/promises";
+import { Server } from "node:http";
 
 import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
@@ -69,6 +70,8 @@ async function principal(): Promise<void> {
   const pagina = ligada ? await montar(env) : { app: criarGestao({ ler: async () => [] }), fechar: async () => {} };
   const servidor = serve({ fetch: pagina.app.fetch, hostname: env["HOST"]?.trim() || "127.0.0.1", port: Number(env["GESTAO_PORT"]?.trim() || PORTA) }, () =>
     log.info({ outcome: "service_started" }));
+  // Quem não tem chave também chega aqui: não prende ligações nem manda corpos devagar.
+  if (servidor instanceof Server) Object.assign(servidor, { maxConnections: 200, headersTimeout: 5_000, requestTimeout: 10_000 });
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close(() => void pagina.fechar()));
 }
 

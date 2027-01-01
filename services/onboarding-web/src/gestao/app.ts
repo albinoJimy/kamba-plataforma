@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { type Context, Hono } from "hono";
 
 import { SERVICE } from "../meta.ts";
+import { codigoDoErro } from "./chaves.ts";
 import { type Entrada, segredoDoCookie } from "./entrada.ts";
 import type { Gestor, Ler } from "./leituras.ts";
 import { cabecalhos, paginaDaLista, paginaDoCaso, paginaSimples } from "./pagina.ts";
@@ -54,7 +55,7 @@ async function servir(
           opcoes.entrada === undefined ? undefined : ["/entrar", "Entrar com a chave"])]
       : await fazer(nonce, gestor, listas);
   } catch (erro) {
-    opcoes.falhou?.(erro instanceof Error ? erro.name : "desconhecido");
+    opcoes.falhou?.(codigoDoErro(erro));
     resposta = [503, paginaSimples(nonce, "Agora não dá para ver os casos",
       "Não conseguimos ler tudo, e por isso não mostramos nada. Tente daqui a um minuto. Se for urgente, use a consola do servidor.")];
   }

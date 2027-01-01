@@ -506,6 +506,23 @@ class TestAplicar(Ensaio):
         with self.assertRaises(PASSO.Falha):
             pilha.na_base(("NINGUEM_A_LE",), "x")
 
+    def test_a_senha_da_pagina_dos_gestores_chega_ao_bootstrap_se_o_secret_a_tiver(self):
+        """KAM-652: sem ela o `bootstrap` desligava o papel em cada instalacao, sem o dizer."""
+        nome = "KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"
+        for ha in (False, True):
+            cluster = Falso()
+            cluster.chaves += [nome] if ha else []
+            with self.subTest(ha=ha):
+                self.assertEqual(self.aplicar(cluster)[0], 0)
+                jobs = [o for o in cluster.aplicados if o["kind"] == "Job"]
+                itens = [{i["key"] for v in j["spec"]["template"]["spec"]["volumes"] for s in v.get("projected", {}).get("sources", [])
+                          for i in s.get("secret", {}).get("items", [])} for j in jobs]
+                # So o primeiro passo, o do `bootstrap`, a le.
+                self.assertEqual([nome in i for i in itens], [ha] + [False] * (len(jobs) - 1))
+                moldes = json.dumps([o for o in cluster.aplicados if o["kind"] == "ConfigMap" and o["metadata"]["name"] == "passo-1-segredos"])
+                self.assertEqual(f"read -r {nome}" in moldes, ha)
+                self.assertNotIn(nome + ":?", moldes)
+
     def test_um_valor_que_muda_troca_o_pod_que_o_le(self):
         def anotacoes(versao: str) -> dict[str, str]:
             cluster = Falso()

@@ -12,7 +12,8 @@ mensagem que o `alembic history` imprime.
 A pagina nao escreve na cadeia, pela razao da `0224`: podia prende-la, e a consola precisa dela.
 
 **Uma falha escreve-se antes de haver pessoa.** Quem chega a pagina pode falhar sem fim, e por isso so se guardam vinte
-falhas por minuto (proposta). As que passam disso contam-se no registo do servico.
+falhas sem pessoa por minuto (proposta), e o lote passa-as para a cadeia numa linha por volta, com a contagem. Uma falha com
+pessoa traz a assinatura dela, e escreve-se sempre.
 
 ## O `downgrade`
 
@@ -70,12 +71,19 @@ AS_DUAS = """
                 SELECT g.chave_hash FROM platform.gestao_leituras g
                  WHERE g.encadeada_at IS NULL ORDER BY g.aberta_at LIMIT 200 FOR UPDATE SKIP LOCKED)
               RETURNING aberta_at AS quando, pessoa, lista || '/' || sessao AS que, chave_hash AS resumo
-            ), entradas AS (
+            ), todas AS (
               UPDATE platform.gestao_entradas SET encadeada_at = now() WHERE id IN (
                 SELECT e.id FROM platform.gestao_entradas e
                  WHERE e.encadeada_at IS NULL ORDER BY e.id LIMIT 200 FOR UPDATE SKIP LOCKED)
-              RETURNING feita_at AS quando, COALESCE(pessoa, 'desconhecida') AS pessoa, concat_ws('/', facto, sessao) AS que,
-                sha256(convert_to(concat_ws('|', id, facto, pessoa, sessao, extract(epoch FROM feita_at)), 'UTF8')) AS resumo
+              RETURNING id, feita_at, pessoa, facto, sessao,
+                concat_ws('|', id, facto, pessoa, sessao, extract(epoch FROM feita_at)) AS texto
+            ), entradas AS (
+              SELECT feita_at AS quando, pessoa, concat_ws('/', facto, sessao) AS que, sha256(convert_to(texto, 'UTF8')) AS resumo
+                FROM todas WHERE pessoa IS NOT NULL
+              UNION ALL
+              -- Os parenteses nao cabem no codigo de uma pessoa: ninguem se confunde com isto.
+              SELECT max(feita_at), '(desconhecida)', 'falhou/' || count(*), sha256(convert_to(string_agg(texto, E'\\n' ORDER BY id), 'UTF8'))
+                FROM todas WHERE pessoa IS NULL HAVING count(*) > 0
             )
             SELECT * FROM leituras UNION ALL SELECT * FROM entradas ORDER BY quando
           LOOP
@@ -107,15 +115,15 @@ def upgrade() -> None:
     )
     op.execute(f"REVOKE ALL ON {TABELA} FROM PUBLIC")
     op.execute(f"CREATE INDEX gestao_entradas_por_encadear_idx ON {TABELA} (id) WHERE encadeada_at IS NULL")
-    op.execute(f"CREATE INDEX gestao_entradas_falhas_idx ON {TABELA} (feita_at) WHERE facto = 'falhou'")
+    op.execute(f"CREATE INDEX gestao_entradas_falhas_idx ON {TABELA} (feita_at) WHERE pessoa IS NULL")
     op.execute(
         """
         CREATE FUNCTION platform.gestao_entrada_registar(p_facto text, p_pessoa text, p_sessao text) RETURNS boolean
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
         BEGIN
-          IF p_facto = 'falhou' AND (SELECT count(*) FROM platform.gestao_entradas e
-                                      WHERE e.facto = 'falhou' AND e.feita_at > now() - interval '1 minute') >= 20 THEN
+          IF p_facto = 'falhou' AND p_pessoa IS NULL AND (SELECT count(*) FROM platform.gestao_entradas e
+                                      WHERE e.pessoa IS NULL AND e.feita_at > now() - interval '1 minute') >= 20 THEN
             RETURN false;
           END IF;
           INSERT INTO platform.gestao_entradas (facto, pessoa, sessao) VALUES (p_facto, p_pessoa, p_sessao);
@@ -125,8 +133,8 @@ def upgrade() -> None:
     )
     op.execute(
         f"COMMENT ON FUNCTION {REGISTAR} IS "
-        "'Escreve que alguem entrou, falhou ou saiu da pagina dos gestores, e diz se escreveu: das falhas, so vinte por "
-        "minuto (KAM-652). SECURITY DEFINER porque o kamba_gestao nao escreve em tabela nenhuma; so ele a executa.'"
+        "'Escreve que alguem entrou, falhou ou saiu da pagina dos gestores, e diz se escreveu: das falhas sem pessoa, so "
+        "vinte por minuto (KAM-652). SECURITY DEFINER porque o kamba_gestao nao escreve em tabela nenhuma; so ele a executa.'"
     )
     op.execute(f"REVOKE ALL ON FUNCTION {REGISTAR} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {REGISTAR} TO kamba_gestao")
