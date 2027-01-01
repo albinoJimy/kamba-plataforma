@@ -6465,6 +6465,28 @@ async function grupoDosAlertas(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// --------------------------------------------------- a página dos gestores (KAM-651)
+
+/** Quem não prova quem é, com um caso de B à espera. A `nota` diz se a mesma rota o mostra a um gestor. */
+async function grupoDaGestao(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const { criarGestao } = (await importarDoRepo("services/onboarding-web/src/gestao/app.ts")) as {
+    criarGestao: (o: unknown) => AppHono;
+  };
+  const ler = async (): Promise<unknown[]> => [
+    { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60, especie: "teste_falhado", causa: deB, tipo: "onboarding" },
+  ];
+  const deFora = criarGestao({ ler, quemE: async () => null });
+  const gestor = criarGestao({ ler, quemE: async () => ({ pessoa: "gestor", perfil: "pagamentos", sessao: "0".repeat(32) }) });
+  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"]] as const) {
+    const item = `rota:onboarding-web:gestao/app:criarGestao:GET:${rota}`;
+    const sonda = await medir(item, "GET", caminho, gestor);
+    const medida = await medir(item, "GET", caminho, deFora);
+    const ve = sonda.estado === 200 && canarios().every((c) => sonda.corpo.includes(c));
+    relatorio.rotas.push(medida.executado ? { ...medida, nota: `gestor-ve-b=${ve ? "sim" : "nao"}` } : medida);
+  }
+}
+
 // ------------------------- os documentos de uma loja nova, no publico (KAM-531)
 //
 // A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
@@ -7030,6 +7052,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   hnd: grupoDoHnd,
   canais: grupoDosCanais,
   alertas: grupoDosAlertas,
+  gestao: grupoDaGestao,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.

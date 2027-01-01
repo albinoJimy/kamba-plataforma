@@ -152,7 +152,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
             "OR has_any_column_privilege('kamba_gestao', c.oid, 'INSERT') "
             "OR has_any_column_privilege('kamba_gestao', c.oid, 'UPDATE') "
             "OR has_table_privilege('kamba_gestao', c.oid, 'DELETE, TRUNCATE'))")
-        self.assertEqual([l[0] for l in alcanca if not l[0].startswith("public.") and "." in l[0]], [])
+        self.assertEqual([l[0] for l in alcanca], [])
 
     def test_as_portas_das_decisoes_recusam_no(self) -> None:
         for sql in ("SELECT platform.breakglass_ler('nomes', '')",

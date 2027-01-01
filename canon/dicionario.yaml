@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.376"
+versao_dicionario: "1.377"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40801,6 +40801,70 @@ entradas:
     nomes_nota:
       - "falar_com_a_loja"
     variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Papel da página na base"
+    canonico: "kamba_gestao"
+    literais:
+      - "kamba_gestao"
+    nomes:
+      - "kamba_gestao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Palavra-passe dele"
+    canonico: "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    literais:
+      - "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    nomes:
+      - "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Abrir uma leitura"
+    canonico: "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    literais:
+      - "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    nomes:
+      - "platform.gestao_leitura_abrir"
+      - "p_pessoa"
+      - "p_lista"
+      - "p_sessao"
+    nomes_nota:
+      - "breakglass.action"
+      - "actor_id"
+      - "entity_id"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por"
+      - "nascer"
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Ler a lista aberta"
+    canonico: "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    literais:
+      - "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    nomes:
+      - "platform.gestao_leitura_linhas"
+      - "p_lista"
+      - "p_chave"
+    nomes_nota:
+      - "platform.breakglass_ler"
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "O que elas vêem da auditoria"
+    canonico: "política gestao_abertura e índice audit_log_gestao_idx"
+    literais:
+      - "gestao_abertura"
+      - "audit_log_gestao_idx"
+    nomes:
+      - "gestao_abertura"
+      - "audit_log_gestao_idx"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43811,6 +43875,25 @@ tabelas:
     assinatura: "platform.order_paga_exige_prova()"
     seccao: "3.234"
     conceito: "A prova de uma encomenda paga"
+  - nome: "gestao_leitura_abrir"
+    esquema: "platform"
+    colunas:
+      - "p_pessoa"
+      - "p_lista"
+      - "p_sessao"
+    aberta: false
+    assinatura: "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    seccao: "3.236"
+    conceito: "Abrir uma leitura"
+  - nome: "gestao_leitura_linhas"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+      - "p_chave"
+    aberta: false
+    assinatura: "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    seccao: "3.236"
+    conceito: "Ler a lista aberta"
 
 dominios:
   - coluna: "consent_event.purpose"

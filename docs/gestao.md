@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | **Desenho, em *proposta*.** Nada disto está programado, instalado nem ensaiado à data da versão 1.0 |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos estão programados e ensaiados (KAM-651). Falta a entrada das pessoas, a rede privada e as decisões. Nada está instalado, e nenhum processo serve a página |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -35,7 +35,7 @@ entrada pública, não precisa de fornecedor, e chama as mesmas funções da bas
 
 | Peça | O que faz | O que **não** pode |
 |---|---|---|
-| Página (`gestao`) | Mostra as listas e os casos, e prepara o pedido de assinatura | Decidir. O papel dela na base, `kamba_gestao`, só lê, e só por uma função que escreve primeiro na auditoria |
+| Página (`gestao`) | Mostra as listas e os casos, e prepara o pedido de assinatura | Decidir. O papel dela na base, `kamba_gestao`, só lê, e só depois de a leitura ficar escrita na auditoria |
 | Porteiro (`gestao-porteiro`) | Confere a assinatura da pessoa e chama a função da base que decide | Mostrar páginas, ler listas, inscrever chaves, ou executar o que o §5 deixa na consola |
 | Base | Impõe as duas pessoas diferentes, o estado do caso e a auditoria, como hoje | Conferir a assinatura. Confia no porteiro, como confia hoje na consola |
 | Lista de pessoas | Diz que chave é de quem e que perfis tem. Vive no servidor e escreve-a quem o administra | Mudar pela página |
@@ -92,7 +92,8 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
 1. A pessoa liga a rede privada no aparelho. Sem ela, o nome da página não responde.
 2. Entra com a chave. A sessão acaba ao fim de 15 minutos sem uso, ou de 4 horas (*proposta*).
 3. Vê os casos por ordem de urgência. **Cada leitura fica na auditoria antes de aparecer.** Se não se conseguir escrever, não
-   se mostra nada.
+   se mostra nada. São dois passos na base: um regista a leitura e confirma-se, o outro só devolve a lista se vir esse registo.
+   Num passo só, quem tomasse a página podia ler e desfazer o registo.
 4. Abre um caso e lê o que aconteceu, o que acontece se ninguém decidir, o que verificar antes, e o que faz cada resposta.
 5. Escolhe, escreve o motivo, e assina com a chave. **Assina-se cada decisão**, e não a entrada: o que se assina leva o caso,
    a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez.
@@ -187,3 +188,4 @@ assina em HTTPS, e de não responder pela entrada pública, nem pelo nome nem pe
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Janeiro 2027 | Emissão (KAM-651): o desenho da página, em *proposta*, com a comparação das formas de provar a identidade e o que se perde em segurança. | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Janeiro 2027 | §4: a leitura em dois passos, e porquê. Estado: as leituras e os ecrãs estão programados (KAM-651). | Equipa KAMBÁ (redigido por agente) |
