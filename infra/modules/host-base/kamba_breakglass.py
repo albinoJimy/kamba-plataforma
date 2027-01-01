@@ -1710,25 +1710,47 @@ O_QUE_E_A_ANOMALIA = {
     "cod_sem_pagamento_repetido": "o mesmo cliente deixou tres ou mais entregas por pagar, em 30 dias",
 }
 
-#: Cada caso de `casos` (a `v_casos_por_ver` da `0181`): o que aconteceu, e o que se pode fazer.
+#: Cada caso de `casos` (a `v_casos_por_ver` da `0181`): o que aconteceu, o que acontece se se esperar, o que fazer antes de
+#: decidir, e cada comando com a consequencia dele (KAM-650).
+LIGAR_AO_DONO = ("ligue ao dono, para o numero do registo dele e nunca pelo WhatsApp da loja. A consola nao mostra o numero: "
+                 "tem-no quem trata das lojas")
+_DA_CONTA = (
+    "nada se suspende sozinho: a loja continua a vender, e quem paga por transferencia manda o dinheiro para a conta nova",
+    (LIGAR_AO_DONO,
+     "pergunte se mudou a conta ou o NIF da loja, quando, e para que banco. Nao lhe diga o que esta aqui: quem o tem de dizer e ele",
+     "peca-lhe os quatro ultimos algarismos do IBAN onde a loja recebe, e do NIF, e compare com os de agora"),
+    (("nao-suspender", "ele disse a conta certa: a loja fica como esta, e a mudanca fica aceite"),
+     ("suspender-loja", "ele nao mudou nada, engana-se na conta, ou nao atende: os clientes deixam de poder comprar dentro de minutos. "
+                        "So outra pessoa a levanta")),
+)
+_SEM_COMANDO = "nenhum comando: "
 CASOS = {
     "numero_divergente": ("o dono ligou um numero diferente do que tinha confirmado, e ficou preso",
-                          "`soltar-numero` ou `manter-numero`"),
-    "numero_preso": ("RESPONDIDO: o numero trocado continua preso", "`soltar-numero`, quando se resolver"),
-    "teste_falhado": ("o teste da loja falhou tres vezes", "`visto`, depois de falar com o dono"),
-    "conta_por_confirmar": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono nao o confirmou no WhatsApp",
-                            "`suspender-loja` ou `nao-suspender`"),
-    "conta_confirmada": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono confirmou-o no WhatsApp",
-                         "`suspender-loja` ou `nao-suspender`"),
-    "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "`levantar-suspensao`, e e outra pessoa"),
-    "por_aplicar": ("RESPONDIDO ha mais de uma hora, e a resposta ainda nao chegou a loja",
-                    "nenhum comando: quem trata do servidor ve o registo do onboarding-lote"),
-    "continua_parada": ("RESPONDIDO: a suspensao foi levantada, e a loja continua parada, porque ja estava restrita antes",
-                        "nenhum comando: abra um ticket com este id"),
-    "adormecido": ("um caso de um nome que ja mudou, ou de uma loja que ja esta limitada: nao ha nada a responder",
-                   "nenhum comando: volta a lista dele se for preciso"),
-    "outro": ("um caso que esta consola ainda nao sabe tratar", "nenhum comando: abra um ticket com este id"),
+                          "o dono nao consegue avancar, e a loja nao abre",
+                          (LIGAR_AO_DONO, "pergunte-lhe que numero quer na loja, e de quem e o que ligou"),
+                          (("soltar-numero", "foi engano: o numero errado desliga-se, e ele volta a poder ligar o certo"),
+                           ("manter-numero", "e esse que ele quer, ou nao se sabe de quem e: continua preso, e solta-se depois"))),
+    "numero_preso": ("RESPONDIDO: o numero trocado continua preso", "a loja nao abre com este numero", (),
+                     (("soltar-numero", "quando se resolver: ele volta a poder ligar o certo"),)),
+    "teste_falhado": ("o teste da loja falhou tres vezes",
+                      "a loja nao abre. O dono pode repetir o teste sem si", ("fale com o dono e veja a causa com ele",),
+                      (("visto", "fecha este caso, e nao muda a loja"),)),
+    "conta_por_confirmar": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e NAO se provou que foi o dono", *_DA_CONTA),
+    "conta_confirmada": ("a conta que recebe o dinheiro mudou, e o dono confirmou-o com um codigo", *_DA_CONTA),
+    "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "os clientes nao podem comprar", (),
+                      (("levantar-suspensao", "a loja volta a vender dentro de minutos. Da-o outra pessoa, e nao quem suspendeu"),)),
+    "por_aplicar": ("RESPONDIDO ha mais de uma hora, e a resposta ainda nao chegou a loja", "", (),
+                    _SEM_COMANDO + "quem trata do servidor ve o registo do onboarding-lote"),
+    "continua_parada": ("RESPONDIDO: a suspensao foi levantada, e a loja continua parada, porque ja estava restrita antes", "", (),
+                        _SEM_COMANDO + "abra um ticket com este id"),
+    "adormecido": ("um caso de um nome que ja mudou, ou de uma loja que ja esta limitada: nao ha nada a responder", "", (),
+                   _SEM_COMANDO + "volta a lista dele se for preciso"),
+    "outro": ("um caso que esta consola ainda nao sabe tratar", "", (), _SEM_COMANDO + "abra um ticket com este id"),
 }
+#: As mudancas da conta de uma loja leem-se juntas, e respondem-se juntas.
+DA_CONTA = ("conta_por_confirmar", "conta_confirmada")
+#: Quantas mudancas se dizem uma a uma.
+MUDANCAS_A_VISTA = 8
 #: Porque falhou o teste da loja.
 CAUSAS_DO_TESTE = {
     "sem_inbound": "a mensagem de teste nao chegou", "sem_resposta": "o assistente nao respondeu",
@@ -1992,6 +2014,95 @@ def _dia(instante: str) -> str:
     return datetime.fromisoformat(re.sub(r"\.[0-9]+", "", instante)).astimezone(LUANDA).strftime("%Y-%m-%d %H:%M")
 
 
+def _instrucoes(especie: str, alvo: str) -> list[str]:
+    """O que acontece se se esperar, o que fazer antes, e cada comando com a consequencia."""
+    _, espera, passos, comandos = CASOS.get(especie, CASOS["outro"])
+    if isinstance(comandos, str):
+        return [f"    {comandos}"]
+    return ([f"    se esperar: {espera}"]
+            + (["    antes de decidir:"] + [f"      {n}. {p}" for n, p in enumerate(passos, 1)] if passos else [])
+            + ["    depois:"] + [f"      {c} {alvo}\n          {efeito}" for c, efeito in comandos])
+
+
+def _mudanca(m: dict) -> str:
+    """Uma mudanca: quando, o que mudou, e quem a confirmou."""
+    if m["com_codigo"]:
+        que = (f"de {_limpo(m['banco_antes'])} ...{m['antes']} para" if m["antes"] else "a primeira conta escrita no painel,")
+        que += f" {_limpo(m['banco'])} ...{m['depois']}"
+        que += {True: ", e o titular tambem mudou", False: ", com o mesmo titular", None: ""}[m["titular_mudou"]]
+    else:
+        que = {"nif": "mudou o NIF da loja", "conta": "mudou a conta"}.get(m["fonte"], "mudou a conta ou o NIF")
+    onde = "por SMS" if m["por_sms"] else "no WhatsApp dele"
+    quem = (f"confirmou-a o dono, com o codigo {onde}" if m["confirmada"]
+            else f"deram o codigo do dono, {onde}"
+                 + (", MAS o telefone do dono tinha mudado ha menos de 30 dias" if m["dono_novo"] else ", MAS mudou mais alguma coisa na conta")
+            if m["com_codigo"] else "SEM codigo do dono: nao se sabe quem a fez")
+    return f"{_dia(m['em'])}  {que}. {quem[0].upper()}{quem[1:]}"
+
+
+def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
+    """Todas as mudancas por ver de uma loja, num so bloco e com um so id."""
+    # Por confirmar primeiro: e dele o id, e e ele que a suspensao responde.
+    casos = sorted(casos, key=lambda c: (c["especie"] != "conta_por_confirmar", -c["segundos"]))
+    principal = casos[0]
+    grave = principal["especie"] == "conta_por_confirmar"
+    linhas = [f"{principal['id']}  ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']} ({_limpo(principal['nome'])})"]
+    mudancas = sorted((m for c in casos for m in (c.get("conta") or {}).get("mudancas") or []), key=lambda m: m["em"], reverse=True)
+    prazos = [c["prazo"] for c in casos if c.get("prazo")]
+    linhas.append("    " + ("URGENTE: " if grave and not suspensa else "") + CASOS[principal["especie"]][0])
+    if len(casos) > 1:
+        linhas.append(f"    sao {len(casos)} casos da mesma loja, e respondem-se juntos")
+    if mudancas:
+        linhas.append(f"    o que mudou ({len(mudancas)}), do mais recente para o mais antigo:")
+        linhas += [f"      {_mudanca(m)}" for m in mudancas[:MUDANCAS_A_VISTA]]
+        if len(mudancas) > MUDANCAS_A_VISTA:
+            linhas.append(f"      e mais {len(mudancas) - MUDANCAS_A_VISTA}")
+        detalhe = next(c["conta"] for c in casos if c.get("conta"))
+        agora = detalhe["agora"]
+        linhas.append("    agora: " + (f"recebe em {_limpo(agora['banco'])} ...{agora['fim']}" if agora else "nao ha conta escrita no painel")
+                      + (f", com o NIF ...{_limpo(detalhe['nif'])}" if detalhe["nif"] else ""))
+        # Cada caso conta desde a primeira mudanca dele: a mais larga e a do mais antigo.
+        pagas = max((c["conta"]["pagas"] for c in casos if c.get("conta")), key=lambda p: p["n"])
+        por_pagar = detalhe["por_pagar"]
+        linhas.append(f"    em jogo: desde a primeira, {pagas['n']} {'encomenda paga' if pagas['n'] == 1 else 'encomendas pagas'} por transferencia ({_em_kwanzas(int(pagas['minor']))}); "
+                      f"{por_pagar['n']} por pagar agora ({_em_kwanzas(int(por_pagar['minor']))})")
+    else:
+        linhas.append(f"    {_limpo(principal['causa'] or '-')[:600]}")
+    linhas.append("    ja se verificou: " + (
+        "nada prova que foi o dono" if grave else "o codigo do dono, e que o telefone dele nao tinha mudado nos 30 dias antes")
+        + ". Nenhuma resposta da KAMBA ficou registada")
+    if prazos:
+        linhas.append(f"    responder ate {_dia(min(prazos))}" + (", mas este ve-se primeiro: pode ser alguem que roubou o WhatsApp da loja"
+                                                                     if grave and not suspensa else ""))
+    if suspensa:
+        linhas.append(f"    a loja JA ESTA suspensa. Depois de falar com o dono: nao-suspender {principal['id']}\n"
+                      "          as mudancas ficam aceites, e a suspensao levanta-se a parte, com `levantar-suspensao`")
+    else:
+        linhas += _instrucoes(principal["especie"], principal["id"])
+    return "\n".join(linhas)
+
+
+def _mostrar_casos(linhas: list[dict]) -> list[str]:
+    """Primeiro as contas que ninguem provou ser o dono a mudar, depois as outras, e no fim os casos que nao sao de contas."""
+    suspensas = {l["loja"] for l in linhas if l["especie"] == "loja_suspensa"}
+    por_loja: dict[str, list[dict]] = {}
+    for l in linhas:
+        if l["especie"] in DA_CONTA:
+            por_loja.setdefault(l["loja"], []).append(l)
+    contas = sorted(por_loja.items(), key=lambda p: (
+        p[0] in suspensas, all(c["especie"] != "conta_por_confirmar" for c in p[1]), -max(c["segundos"] for c in p[1])))
+
+    def caso(l: dict) -> str:
+        causa = _limpo(l["causa"] or "-")[:600]
+        porque = {"teste_falhado": CAUSAS_DO_TESTE.get(causa, causa), "outro": f"{l['tipo']}, {causa}", "loja_suspensa": causa,
+                  "por_aplicar": causa, "continua_parada": causa}.get(l["especie"])
+        return "\n".join([f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})",
+                          f"    {CASOS.get(l['especie'], CASOS['outro'])[0]}{': ' + porque if porque else ''}",
+                          *_instrucoes(l["especie"], l["id"])])
+
+    return [_casos_da_conta(c, loja in suspensas) for loja, c in contas] + [caso(l) for l in linhas if l["especie"] not in DA_CONTA]
+
+
 def _mostrar_mensalidades(tudo: dict) -> list[str]:
     """Primeiro quem deve, depois as outras, e no fim a conta."""
     declaradas = {d["cobranca"]: d for d in tudo["declaradas"]}
@@ -2196,15 +2307,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                 + (f"\n    pessoa {l['pessoa']}" if l["pessoa"] else "")
                 for l in sorted(linhas, key=lambda l: (-l["gravidade"], -l["segundos"]))]
     if o_que == "casos":
-        def caso(l: dict) -> str:
-            que, comando = CASOS.get(l["especie"], CASOS["outro"])
-            causa = _limpo(l["causa"] or "-")[:600]
-            porque = {"teste_falhado": CAUSAS_DO_TESTE.get(causa, causa), "outro": f"{l['tipo']}, {causa}",
-                      "conta_por_confirmar": causa, "conta_confirmada": causa, "loja_suspensa": causa,
-                      "por_aplicar": causa, "continua_parada": causa}.get(l["especie"])
-            return (f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    {que}"
-                    f"{': ' + porque if porque else ''}\n    {comando}")
-        return [caso(l) for l in linhas]
+        return _mostrar_casos(linhas)
     if o_que == "limitacoes":
         return [f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    "
                 + (f"o dono recorreu. Limitada ha {_idade(l['limitada_ha'])}" if l["origem"] == "recurso"
@@ -2296,6 +2399,17 @@ def correr_pagamentos(
               "uma vez, e nao se anula. Ficou registado quem a emitiu e ate quando vale.")
         return 0
 
+    def aceitar_as_contas(loja: str, ids: list[str], motivo: str) -> int:
+        """Uma resposta por caso, cada uma com o seu rasto. Para na primeira que a base recusar, e diz quantas ficaram."""
+        for feitas, um in enumerate(ids):
+            desfecho = perguntar(SQL_DECIDIR["nao-suspender"], {
+                "loja": loja, "alvo": um, "motivo": motivo, "prova": vistos[um], "pessoa": sessao_aberta.pessoa}).strip()
+            if desfecho not in FEITOS:
+                dizer((f"{feitas} de {len(ids)} ficaram aceites. Na seguinte, " if feitas else "") + DESFECHOS[desfecho])
+                return 1
+        dizer((f"{len(ids)} casos aceites: " if len(ids) > 1 else "") + DESFECHOS["conta_aceite"])
+        return 0
+
     def correr(pedido: PedidoDeAccao, _segundos: float) -> int:
         if pedido.accao == "convidar":
             return convidar(*pedido.dados)
@@ -2354,8 +2468,10 @@ def correr_pagamentos(
                 letras = "".join(secrets.choice(LETRAS_DO_CODIGO) for _ in range(12))
                 metade = "-".join((letras[:4], letras[4:8], letras[8:]))
             if pedido.accao in ONDE_ESTA:
+                linhas_: list[dict] = []
                 def procurar(lista: str) -> list:
-                    return [l for l in ler(lista) if alvo in (
+                    linhas_[:] = ler(lista)
+                    return [l for l in linhas_ if alvo in (
                         [str(d["id"]) for d in l["documentos"] or []] if pedido.accao == "abrir" else (str(l["id"]),))]
                 # O bilhete de quem perdeu o telemovel esta na outra lista.
                 achadas = procurar(ONDE_ESTA[pedido.accao]) or (procurar("recuperacoes") if pedido.accao == "abrir" else [])
@@ -2376,6 +2492,13 @@ def correr_pagamentos(
                         dizer(DESFECHOS["caso_por_ver"])
                         return 1
                     prova = vistos[alvo]
+                    if pedido.accao == "nao-suspender" and achadas[0]["especie"] in DA_CONTA:
+                        # As mudancas da mesma loja leram-se juntas. Uma que a sessao nao viu recusa a resposta a todas.
+                        juntas = [l for l in linhas_ if l["loja"] == loja and l["especie"] in DA_CONTA]
+                        if any(vistos.get(str(l["id"])) != l["versao"] for l in juntas):
+                            dizer(DESFECHOS["caso_mudou"])
+                            return 1
+                        return aceitar_as_contas(loja, [str(l["id"]) for l in juntas], motivo)
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
                 "loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,
                 **({"metade": hashlib.sha256(metade.replace("-", "").encode()).hexdigest()} if metade else {}),

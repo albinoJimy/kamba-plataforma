@@ -626,6 +626,11 @@ class TestMudancaDeConta(Base):
             "AND tipo = 'mudanca_de_conta'", (tenant or self.tenant,))
         return [tuple(l) for l in self.cursor.fetchall()]
 
+    def fontes(self) -> list[str]:
+        """O que a consola diz que mudou (KAM-650)."""
+        self.cursor.execute("SELECT detalhe ->> 'fonte' FROM platform.ts_signal WHERE tenant_id = %s", (self.tenant,))
+        return [l[0] for l in self.cursor.fetchall()]
+
     def nif(self, valor: str) -> None:
         self.como("kamba_app", self.tenant)
         self.cursor.execute("UPDATE platform.tenants SET nif = %s WHERE id = %s", (valor, self.tenant))
@@ -636,6 +641,7 @@ class TestMudancaDeConta(Base):
         _activar(self.cursor, self.tenant)
         self.nif("5000000002")
         self.assertEqual(self.sinais(), [("mudanca_de_conta", "alta")])
+        self.assertEqual(self.fontes(), ["nif"])
         self.nif("5000000002")
         self.assertEqual(len(self.sinais()), 1, "o mesmo NIF nao muda nada")
 
@@ -651,6 +657,7 @@ class TestMudancaDeConta(Base):
         self.como("kamba_batch")
         self.cursor.execute("UPDATE platform.payment_accounts SET iec = 'iec-2' WHERE id = %s", (conta,))
         self.assertEqual(len(self.sinais()), 1)
+        self.assertEqual(self.fontes(), ["conta"])
         self.como("kamba_batch")
         _conta_da_pme(self.cursor, self.tenant)
         self.assertEqual(len(self.sinais()), 2, "uma conta nova depois da activacao e sinal")

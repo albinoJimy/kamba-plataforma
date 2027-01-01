@@ -4769,6 +4769,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
     # KAM-540: uma pessoa responde aos casos que nenhuma outra lista mostra.
     "platform.revisao_caso_responder": {"kamba_breakglass"},
+    # KAM-650: o que mudou na conta de uma loja; so a `breakglass_ler` a chama, como dona.
+    "platform.caso_da_conta": set(),
     # KAM-546: uma pessoa publica os contratos; a do lote e de *trigger*.
     "platform.contratos_por_publicar": {"kamba_breakglass"},
     "platform.contrato_publicar": {"kamba_breakglass"},

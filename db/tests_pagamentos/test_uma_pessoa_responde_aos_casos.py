@@ -8,11 +8,13 @@ lista, a consola, a funcao da base, os papeis, o rasto e a descida.
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from pathlib import Path
 
 import ligacao
+from tests import factories
 from tests.base import alembic_ok
 from tests.portao import bg, na_base, na_consola
 from tests.test_kyc_schema import _lista_ts
@@ -26,6 +28,8 @@ CONTRATO = RAIZ / "packages" / "core-ts" / "src" / "revisao" / "contrato.ts"
 RESPONDER = "SELECT platform.revisao_caso_responder(%s, %s, %s, %s, %s)"
 MOTIVO = "falei com o dono hoje"
 CONTA = "sancao_suspensao:conta.x"
+#: Ficticios, com os algarismos de controlo certos.
+IBANS = ("AO57000000000000000011111", "AO81000000000000000022222")
 CONFIRMADA = "sancao_suspensao:conta_confirmada.x"
 
 
@@ -37,7 +41,7 @@ class TestResponderAosCasos(ComLedger):
 
     def _limpar(self) -> None:
         # Os casos e as sancoes ficam na base partilhada, e outros ensaios contam-nos.
-        for tabela in ("ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia",
+        for tabela in ("ts_signal", "payment_account_changes", "payment_charges", "orders_mirror", "ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia",
                        "channel_onboarding", "tenant_channels"):
             self.semente.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
             self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = ANY(%s::uuid[])", (self.lojas,))
@@ -135,7 +139,10 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual({c: e for c, (e, _) in self.vista(loja).items() if c in fora}, dict.fromkeys(fora[3:], "outro"))
         codigo, texto = na_consola("ana", "casos")
         self.assertEqual(codigo, 0, texto)
-        for pedaco in (*ids, *fora[3:], "o assistente nao respondeu", "a mensagem de teste nao chegou", "auditoria, amostra", "abra um ticket"):
+        # Os dois da conta leem-se num so bloco, com o id do que esta por confirmar.
+        [junto] = [c for c, e in ids.items() if e == "conta_confirmada"]
+        self.assertNotIn(junto, texto)
+        for pedaco in (*(set(ids) - {junto}), *fora[3:], "o assistente nao respondeu", "a mensagem de teste nao chegou", "auditoria, amostra", "abra um ticket"):
             self.assertIn(pedaco, texto)
         for caso in fora[:3]:
             self.assertNotIn(caso, texto)
@@ -259,7 +266,7 @@ class TestResponderAosCasos(ComLedger):
 
     def test_suspender_marca_o_efeito_e_levantar_e_de_outra_pessoa(self) -> None:
         loja = self.loja()
-        caso, aceite = self.caso(loja, "trust", CONTA, interno="mudanca de conta"), self.caso(loja, "trust", CONFIRMADA)
+        caso, aceite = self.caso(loja, "trust", CONTA, interno="mudanca de conta"), self.caso(self.loja(), "trust", CONFIRMADA)
         self.assertIn("mudanca de conta", na_consola("ana", "casos")[1])
         self.assertEqual(na_consola("ana", "casos", f"nao-suspender {aceite}", MOTIVO)[0], 0)
         self.assertEqual(self.estado(aceite), ("decidido", False, ["primeira:aprovar"]))
@@ -281,6 +288,107 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual(self.responde(loja, caso, "levantar", " Ana "), "caso_da_mesma_pessoa")
         self.assertEqual(na_consola("rui", "casos", f"levantar-suspensao {caso}", MOTIVO)[0], 0)
         self.assertEqual(self.estado(caso), ("decidido_final", True, ["primeira:rejeitar", "recurso:aprovar"]))
+
+    def mudanca(self, loja: str, dias: int, *, fonte: str | None = None, conta: tuple[str, str, str] | None = None,
+                confirmada: bool = False, sms: bool = False) -> str:
+        """Um sinal de ha `dias`, com o caso dele; com `conta`, o pedido que o dono confirmou na mesma transaccao."""
+        for tabela in ("ts_signal", "payment_account_changes"):
+            self.semente.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
+        self.semente.execute(
+            "INSERT INTO platform.ts_signal (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em) VALUES (%s, %s, %s, "
+            "gen_random_uuid(), %s::jsonb, date_trunc('day', now()) - %s * interval '1 day') RETURNING id::text",
+            (loja, "mudanca_de_conta_confirmada" if confirmada else "mudanca_de_conta", "baixa" if confirmada else "alta",
+             json.dumps({"fonte": fonte} if fonte else {}), dias))
+        sinal = self.semente.fetchone()[0]
+        if conta is not None:
+            self.semente.execute(
+                "INSERT INTO platform.payment_account_changes (tenant_id, banco, titular, iban, codigo_resumo, prazo, contact_id, "
+                "aplicado_at, sms_hmac, sms_prazo) SELECT %s, %s, %s, %s, repeat('a', 64), now(), contact_id, "
+                "date_trunc('day', now()) - %s * interval '1 day', CASE WHEN %s THEN repeat('b', 64) END, CASE WHEN %s THEN now() END "
+                "FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (loja, *conta, dias, sms, sms, loja))
+            self.assertEqual(self.semente.rowcount, 1)
+        for tabela in ("ts_signal", "payment_account_changes"):
+            self.semente.execute(f"ALTER TABLE platform.{tabela} ENABLE TRIGGER USER")
+        prefixo = "sancao_suspensao:conta_confirmada." if confirmada else "sancao_suspensao:conta."
+        caso = self.caso(loja, "trust", prefixo + sinal)
+        self.semente.execute("UPDATE platform.review_case SET evidencias = %s::jsonb WHERE id = %s",
+                             (json.dumps([{"tipo": "ts_signal", "ref": sinal}]), caso))
+        return caso
+
+    def test_seis_mudancas_da_mesma_loja_leem_se_e_aceitam_se_como_uma(self) -> None:
+        loja = self.loja()
+        contacto = factories.contacto(self.semente, loja)
+        conta = self.criar_conta(loja, provider="manual")
+        self.semente.execute("UPDATE platform.payment_accounts SET banco = 'BIC', titular = 'Outro Nome', iban = %s WHERE id = %s",
+                             (IBANS[0], conta))
+        self.semente.execute("UPDATE platform.tenants SET nif = '5000998877' WHERE id = %s", (loja,))
+        # Uma paga desde a primeira mudanca, uma de antes, uma em numerario e uma por pagar.
+        self.semente.execute("SET session_replication_role = replica")
+        for dias, metodo, estado in ((3, "manual", "paga"), (30, "manual", "paga"), (3, "cod", "paga"), (None, "manual", "aguarda_cliente")):
+            self.semente.execute(
+                "WITH o AS (INSERT INTO platform.orders_mirror (id, tenant_id, contact_id, estado, total_minor, paga_at, intent_key, lines_snapshot) "
+                "VALUES (gen_random_uuid(), %s, %s, %s, 1250000, now() - %s * interval '1 day', gen_random_uuid()::text, '[]'::jsonb) RETURNING id) "
+                "INSERT INTO platform.payment_charges (tenant_id, order_id, account_id, provider, metodo, amount_minor, estado, valid_until) "
+                "SELECT %s, id, %s, 'manual', %s, 1250000, %s, now() FROM o",
+                (loja, contacto, "paga" if dias else "aguarda_pagamento", dias, loja, conta, metodo, estado))
+        self.semente.execute("SET session_replication_role = origin")
+        casos = [self.mudanca(loja, 9, conta=("BAI", "Ana Ficticia", IBANS[0]), confirmada=True),
+                 self.mudanca(loja, 5, conta=("BFA", "Ana Ficticia", IBANS[1]), confirmada=True, sms=True),
+                 self.mudanca(loja, 2, conta=("BIC", "Outro Nome", IBANS[0])),
+                 self.mudanca(loja, 1, fonte="nif"), self.mudanca(loja, 1, fonte="conta"), self.mudanca(loja, 1)]
+        codigo, texto = na_consola("ana", "casos")
+        self.assertEqual(codigo, 0, texto)
+        bloco = texto[texto.index(loja):]
+        self.assertEqual(texto.count(loja), 1, texto)
+        for pedaco in ("URGENTE", "sao 6 casos da mesma loja", "a primeira conta escrita no painel, BAI ..." + IBANS[0][-4:],
+                       f"de BAI ...{IBANS[0][-4:]} para BFA ...{IBANS[1][-4:]}, com o mesmo titular. Confirmou-a o dono, com o codigo por SMS",
+                       f"para BIC ...{IBANS[0][-4:]}, e o titular tambem mudou. Deram o codigo do dono, no WhatsApp dele, MAS",
+                       "mudou o NIF da loja. SEM codigo do dono", "mudou a conta. SEM codigo", "mudou a conta ou o NIF. SEM codigo",
+                       "1 encomenda paga por transferencia (12 500 Kz); 1 por pagar agora (12 500 Kz)", "agora: recebe em BIC ..." + IBANS[0][-4:] + ", com o NIF ...8877", "se esperar: nada se suspende sozinho", "1. ligue ao dono",
+                       "nao-suspender ", "suspender-loja ", "So outra pessoa a levanta"):
+            self.assertIn(pedaco, bloco)
+        for escondido in ("Ana Ficticia", "Outro Nome", IBANS[0], IBANS[1]):
+            self.assertNotIn(escondido, texto)
+        # O id que se mostra e o de uma mudanca por confirmar, e nenhum dos outros cinco aparece.
+        [mostrado] = [c for c in casos if c in texto]
+        self.assertIn(mostrado, casos[2:])
+        codigo, texto = na_consola("ana", "casos", f"nao-suspender {mostrado}", MOTIVO)
+        self.assertEqual((codigo, "6 casos aceites" in texto), (0, True), texto)
+        self.assertEqual([self.estado(c) for c in casos], [("decidido", False, ["primeira:aprovar"])] * 6)
+        self.assertNotIn(loja, na_consola("ana", "casos")[1])
+
+    def test_uma_mudanca_que_entra_depois_da_lista_nao_fica_aceite_com_as_outras(self) -> None:
+        loja = self.loja()
+        caso, vezes, novo = self.mudanca(loja, 2, fonte="conta"), iter(range(9)), []
+
+        def gravar(*_: object) -> None:
+            if next(vezes) == 1:
+                novo.append(self.mudanca(loja, 0, fonte="conta"))
+        codigo, texto = na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO, gravar=gravar)
+        self.assertEqual((codigo, "mudanca mais recente" in texto), (1, True), texto)
+        self.assertEqual([self.estado(c)[0] for c in (caso, *novo)], ["aberto"] * 2)
+
+    def test_numa_loja_ja_suspensa_as_outras_mudancas_nao_pedem_outra_suspensao(self) -> None:
+        loja = self.loja()
+        self.caso(loja, "trust", CONFIRMADA)
+        suspenso = self.caso(loja, "trust", CONTA)
+        self.assertEqual(self.responde(loja, suspenso, "suspender", "ana"), "loja_a_suspender")
+        self.semente.execute(
+            "INSERT INTO platform.ts_sanction (tenant_id, chave, passo, origem, motivo_interno, motivo_publico, autor, "
+            "case_id, justificacao_salto) VALUES (%s, %s, 'suspensao', 'humana', 'x', 'loja_suspensa', md5('pessoa:ana')::uuid::text, %s, 'x')",
+            (loja, f"caso:{suspenso}", suspenso))
+        self.semente.execute("UPDATE platform.review_case SET efeito_pendente_at = NULL WHERE id = %s", (suspenso,))
+        texto = na_consola("ana", "casos")[1]
+        self.assertIn("JA ESTA suspensa", texto)
+        self.assertNotIn("suspender-loja", texto)
+        self.assertIn(f"levantar-suspensao {suspenso}", texto)
+
+    def test_so_a_leitura_da_consola_chama_a_que_diz_a_conta(self) -> None:
+        for papel in ("app", "batch", "breakglass", "identity"):
+            conexao = ligacao.ligar(papel)
+            self.addCleanup(conexao.close)
+            with self.subTest(papel=papel), self.assertRaisesRegex(Exception, "42501"):
+                conexao.cursor().execute("SELECT platform.caso_da_conta(gen_random_uuid())")
 
     def test_parado_por_entrar_na_fila_por_ver_e_por_aplicar(self) -> None:
         loja = self.loja()
