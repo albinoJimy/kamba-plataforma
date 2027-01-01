@@ -281,13 +281,25 @@ function formulario(d: Definicao, lida: DefinicaoDaLoja): string {
     : "";
   const unidade = d.tipo === "inteiro" ? ` ${escapar(d.unidade)}` : "";
   return `<form class="definicao cartao" data-chave="${escapar(d.chave)}" data-tipo="${d.tipo}" data-versao="${lida.versao}">
-<h2>${escapar(titulo)}</h2><p>${escapar(ajuda)}</p>${aviso}
+<h3>${escapar(titulo)}</h3><p>${escapar(ajuda)}</p>${aviso}
 <label>Valor ${campo(d, lida.valor)}${unidade}</label>
 <p>${escapar(limites)}Valor inicial: ${escapar(valorLegivel(d, d.omissao))}.</p>
 <button type="submit">Gravar</button> <button type="button" class="repor">Repor o valor inicial</button> <span class="saida" role="status"></span></form>`;
 }
 
-/** Os formulários, um por definição do catálogo, pela ordem dele. */
+/** Os assuntos da página, pela ordem do índice, e o começo das chaves de cada um. Uma chave nova sem assunto falha no ensaio. */
+export const ASSUNTOS: readonly { readonly id: string; readonly titulo: string; readonly chaves: readonly string[] }[] = [
+  { id: "atendimento", titulo: "Atendimento", chaves: ["atendimento."] },
+  { id: "encomendas", titulo: "Encomendas", chaves: ["encomendas."] },
+  { id: "entregas", titulo: "Entregas", chaves: ["entregas."] },
+  { id: "pagamentos", titulo: "Pagamentos e devoluções", chaves: ["pagamento.", "reserva.", "pagamentos."] },
+  { id: "cliente", titulo: "O que se pergunta ao cliente", chaves: ["cliente."] },
+  { id: "carrinho", titulo: "Carrinho e sugestões", chaves: ["carrinho."] },
+  { id: "marcacoes", titulo: "Marcações", chaves: ["lembretes."] },
+];
+export const assuntoDa = (chave: string) => ASSUNTOS.find((a) => a.chaves.some((c) => chave.startsWith(c)));
+
+/** Os formulários, um por definição do catálogo, por assunto e com o índice por cima (KAM-648). */
 export function corpoDasDefinicoes(
   itens: readonly DefinicaoDaLoja[],
   catalogo: readonly Definicao[] = CATALOGO,
@@ -309,14 +321,16 @@ export function corpoDasDefinicoes(
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
-  return catalogo
-    .filter(mostra)
-    .map((d) => {
-      const lida = lidas.get(d.chave);
-      // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.
-      return lida === undefined ? "" : formulario(d, lida);
-    })
-    .join("\n");
+  // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.
+  const visiveis = catalogo.filter((d) => mostra(d) && lidas.has(d.chave));
+  const grupos = [...ASSUNTOS, { id: "outras", titulo: "Outras", chaves: [] }]
+    .map((a) => ({ ...a, suas: visiveis.filter((d) => (assuntoDa(d.chave)?.id ?? "outras") === a.id) }))
+    .filter((a) => a.suas.length > 0);
+  const indice = `<nav aria-label="Assuntos">${grupos.map((a) => `<a href="#${a.id}">${a.titulo}</a>`).join("")}</nav>`;
+  return [
+    ...(grupos.length > 1 ? [indice] : []),
+    ...grupos.map((a) => `<section id="${a.id}"><h2>${a.titulo}</h2>\n${a.suas.map((d) => formulario(d, lidas.get(d.chave)!)).join("\n")}</section>`),
+  ].join("\n");
 }
 
 /**

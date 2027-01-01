@@ -37,6 +37,7 @@ import { saidaDaLojaLigada } from "@kamba/core-ts/offboarding";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
+import { TECTO_POR_ESCALAO } from "@kamba/core-ts/qualidade";
 
 import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
@@ -664,6 +665,22 @@ export const TEXTOS_DO_NUMERO: Readonly<Record<string, string>> = {
     "A Meta avisou que a conta de WhatsApp da sua loja não cumpre uma regra dela, e pode vir a limitá-la ou a desactivá-la. Por agora tudo funciona. Fale com a equipa KAMBÁ.",
 };
 
+const NAO_SE_SABE = "ainda não se sabe";
+
+/** O que a Meta mede (`QUALIDADES` do core). Um valor que não se conhece diz-se assim, e não se traduz à sorte (KAM-648). */
+function qualidadeLegivel(valor: string | null): string {
+  if (valor === null) return NAO_SE_SABE;
+  return new Map([["green", "boa"], ["yellow", "média"], ["red", "baixa"]]).get(valor) ?? "a Meta deu um valor que não conhecemos";
+}
+
+/** Quantos clientes a loja pode contactar por iniciativa dela em 24 horas, pelo escalão da Meta. */
+function escalaoLegivel(valor: string | null): string {
+  if (valor === null) return NAO_SE_SABE;
+  const tecto = Object.hasOwn(TECTO_POR_ESCALAO, valor) ? TECTO_POR_ESCALAO[valor]! : null;
+  if (tecto === null) return "a Meta deu um valor que não conhecemos";
+  return tecto === Number.POSITIVE_INFINITY ? "sem limite" : `com até ${String(tecto).replace(/\B(?=(\d{3})+$)/g, " ")} clientes em 24 horas`;
+}
+
 function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
   const ate = a.ate === null ? "" : ` até ${dataEmLuanda(a.ate)} às ${horaEmLuanda(a.ate)}`;
   const texto = (TEXTOS_DO_NUMERO[a.que] ?? "O número está ligado, mas com envio limitado.").replace("{ate}", ate);
@@ -707,10 +724,10 @@ export function paginaDoCanal(
     nonce,
     "Canal",
     `<div class="cartao"><p>Estado: ${escapar(NOMES_DO_CANAL[v.estado] ?? v.estado)}</p>${restrito}
-<p>Qualidade do número: ${escapar(v.qualidade ?? "—")}</p>
-<p>Escalão de conversas: ${escapar(v.escalao ?? "—")}</p>
-<p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
-<p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
+<p>Qualidade do número, dada pela Meta: ${escapar(qualidadeLegivel(v.qualidade))}</p>
+<p>Conversas que a loja pode começar: ${escapar(escalaoLegivel(v.escalao))}</p>
+<p>Nível da loja na KAMBÁ: ${v.nivel === null ? NAO_SE_SABE : `${escapar(String(v.nivel))}. Começa em 0 e sobe com as vendas concluídas.`}</p>
+<p>Valor máximo de cada encomenda: ${v.tectoPedidoMinor === null ? NAO_SE_SABE : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
 ${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
