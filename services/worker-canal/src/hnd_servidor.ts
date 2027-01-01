@@ -45,6 +45,7 @@ import {
   ProvedorIndisponivelError,
   RESPOSTAS_AO_OPERADOR,
   TENTATIVAS,
+  MOTIVO_SEM_ESCOLHA,
   TENTATIVAS_DA_PASSAGEM,
   type TratarDoEspelho,
   clienteDaConferencia,
@@ -1514,7 +1515,7 @@ async function tectoDosAvisos(
   if (!passa) return;
   const h = createHash("sha256").update(`tecto:${tenantId}:${chave}`).digest("hex");
   const handoffId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-  const aberto = await abrir({ tenantId, contactId, conversationId, handoffId, motivo: "falar_com_a_loja", resumo: RESUMO_DO_TECTO });
+  const aberto = await abrir({ tenantId, contactId, conversationId, handoffId, motivo: MOTIVO_SEM_ESCOLHA, resumo: RESUMO_DO_TECTO });
   // Só a que ficou sem conversa no provedor; uma que já existia (resolvida, cancelada) não.
   if (aberto.porConfigurar === true) {
     if (!aberto.repetido) await esperarEmPausa(tenantId, conversationId, handoffId, com, p);

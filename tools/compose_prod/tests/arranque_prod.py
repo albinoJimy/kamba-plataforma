@@ -585,6 +585,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-entrada", "KAMBA_IMAGEM_DO_CLIENTE"): (
         "bandeira do KAM-384: so «ligada» a liga, e `prod` nao a liga", None,
     ),
+    ("worker-canal-entrada", "KAMBA_CONTINUAR_ESCRITO"): (
+        "interruptor do KAM-635: so «ligada» o liga, e `prod` nao o liga antes do parecer", None,
+    ),
     ("worker-canal-entrada", "KAMBA_AVISOS_DA_META"): (
         "interruptor do KAM-441: so «ligada» o liga, e `prod` nao o liga", None,
     ),

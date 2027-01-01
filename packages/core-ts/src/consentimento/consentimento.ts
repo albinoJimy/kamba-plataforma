@@ -521,6 +521,10 @@ export class ConsentGate {
           wamid: mensagem.wamid,
           channelId: mensagem.channelId,
           phoneNumberId: mensagem.phoneNumberId,
+          // KAM-635: só o botão é um pedido. O tecto dos avisos passa a conversa sem ninguém a pedir.
+          ...(passa && !(mensagem.entrada.tipo === "botao" && mensagem.entrada.id === "falar_com_a_loja")
+            ? { pedido: "sem_escolha" as const }
+            : {}),
         },
       );
     }

@@ -66,7 +66,7 @@ SERVICOS = {
     "ponte-agr": "worker-canal-ponte-agr",
 }
 #: O que a `Pilha` liga a mao para as jornadas dela. Aqui vale o que `staging` disser.
-DAS_JORNADAS = ("KAMBA_TEXTOS_DA_PAUSA", "KAMBA_TEMPLATE_RETOMAR")
+DAS_JORNADAS = ("KAMBA_CONTINUAR_ESCRITO", "KAMBA_TEXTOS_DA_PAUSA", "KAMBA_TEMPLATE_RETOMAR")
 #: Entre duas voltas dos lembretes. Em `staging` sao cinco minutos.
 ENTRE_VOLTAS_S = 5
 #: Os consumidores do `onboarding-lote`, que nao corre aqui. Com a subscricao activa, a limpeza de cada guiao

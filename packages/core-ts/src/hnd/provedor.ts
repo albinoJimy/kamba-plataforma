@@ -133,12 +133,18 @@ export const RECUO_POR_CONFIGURAR_MS = 300_000;
 export const TENTATIVAS_POR_CONFIGURAR = 276;
 
 /**
+ * O motivo de uma passagem que ninguém pediu (KAM-635): o cliente escreveu sem escolher depois do
+ * tecto dos avisos, ou os avisos não lhe chegaram.
+ */
+export const MOTIVO_SEM_ESCOLHA = "sem_escolha_no_aviso";
+
+/**
  * Os motivos de uma passagem que o grafo do AGR não pediu, e por isso não espera
  * (KAM-343): o «Falar com a loja» do `ConsentGate` (`modoPeloHnd`, na entrada). Uma
  * retoma não tinha `interrupt()` que acordar, e sem *checkpoint* o AGR recusa-a; o
  * `resolved` fecha-a aqui.
  */
-export const MOTIVOS_SEM_GRAFO: readonly string[] = ["falar_com_a_loja"];
+export const MOTIVOS_SEM_GRAFO: readonly string[] = ["falar_com_a_loja", MOTIVO_SEM_ESCOLHA];
 
 /** O que o espelho de uma mensagem fez (KAM-343, corte 1). */
 export type DesfechoDoEspelho = "espelhada" | "sem_passagem" | "por_abrir";

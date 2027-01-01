@@ -6,10 +6,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MSG_LOJA_RESPONDE_QUANDO_PUDER, RESUMO_DO_COLEGA, RESUMO_DA_LOJA, modoPeloHnd } from "../src/entrada.ts";
+import {
+  MSG_LOJA_RESPONDE_QUANDO_PUDER,
+  RESUMO_DO_COLEGA,
+  RESUMO_DA_LOJA,
+  RESUMO_SEM_ESCOLHA,
+  TEXTO_JA_COM_A_LOJA,
+  modoPeloHnd,
+  respostaAoBotaoMudo,
+} from "../src/entrada.ts";
 import { MSG_DEGRADADO } from "../src/hnd_servidor.ts";
 import { TEXTOS_POR_CONFIGURAR } from "../src/por_configurar.ts";
-import { TENTATIVAS_DA_PASSAGEM } from "@kamba/core-ts/hnd";
+import { MOTIVOS_SEM_GRAFO, TENTATIVAS_DA_PASSAGEM } from "@kamba/core-ts/hnd";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -174,6 +182,29 @@ test("**o «Falar com um colega» em pausa leva o resumo proprio, e o da loja o 
   // O mesmo motivo: as duas nascem na entrada, sem grafo do AGR (`MOTIVOS_SEM_GRAFO`).
   assert.equal(resumos[0]?.motivo, "falar_com_a_loja");
   assert.doesNotMatch(RESUMO_DO_COLEGA, /aviso/);
+});
+
+test("**quem nao pediu uma pessoa nao fica escrito como quem pediu** (KAM-635)", async () => {
+  const { modo, pedidos } = montar(async () => new Response(ABERTA, { status: 200 }));
+  await modo(T, V, "humano", { ...ORIGEM, pedido: "sem_escolha" });
+  const corpo = JSON.parse(pedidos[0]!.init.body as string) as { resumo: string; motivo: string };
+  assert.equal(corpo.resumo, RESUMO_SEM_ESCOLHA);
+  assert.match(corpo.resumo, /não pediu uma pessoa/);
+  assert.equal(corpo.motivo, "sem_escolha_no_aviso");
+  // Sem isto, o «resolved» pedia ao AGR uma retoma que ele recusa.
+  assert.ok(MOTIVOS_SEM_GRAFO.includes(corpo.motivo));
+});
+
+test("**um botao mudo responde, uma vez por toque, e a falha nao sobe** (KAM-635)", async () => {
+  const saidas: unknown[][] = [];
+  const toque = { tenantId: T, contactId: ORIGEM.contactId, conversationId: V, channelId: "canal-1", phoneNumberId: "pn-1", wamid: "wamid.X" };
+  const { wamid, ...destino } = toque;
+  await respostaAoBotaoMudo(async (...a) => {
+    saidas.push(a);
+    return "wamid.S";
+  })(toque);
+  assert.deepEqual(saidas, [[{ ...destino, idempotencyKey: `chr:ja_com_a_loja:${wamid}` }, { texto: TEXTO_JA_COM_A_LOJA, botoes: [] }]]);
+  await respostaAoBotaoMudo(async () => Promise.reject(new Error("rede")))(toque);
 });
 
 // ------------------------------------------------------------------ KAM-447

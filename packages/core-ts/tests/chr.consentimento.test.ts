@@ -19,6 +19,7 @@ import {
   type EntregaDoChr,
   MetricasDoChr,
   ResolvedorDeCanal,
+  type BotaoComPessoa,
 } from "../src/chr/index.ts";
 import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
@@ -78,12 +79,14 @@ class Entrega implements EntregaDoChr {
   aoDono = 0;
   /** O modo com que cada mensagem chegou ao dono: o espelho no Chatwoot lê-o. */
   readonly modos: (Modo | null)[] = [];
+  readonly botoes: (string | undefined)[] = [];
   async agr(invocacao: AgentInvocation): Promise<void> {
     this.aoAgr.push(invocacao);
   }
   async dono(entrega: Parameters<EntregaDoChr["dono"]>[0]): Promise<void> {
     this.aoDono += 1;
     this.modos.push(entrega.modo);
+    this.botoes.push(entrega.mensagem?.botao);
   }
 }
 
@@ -92,7 +95,9 @@ function montar(
   papel: "cliente" | "dono",
   resposta: { invocaAgr: boolean; modo: Modo; retoma?: boolean },
   loja: { paragem: boolean; parado: boolean } = { paragem: false, parado: false },
+  continuarEscrito = false,
 ) {
+  const mudos: Parameters<BotaoComPessoa>[0][] = [];
   const pedidos: Parameters<ConsentimentoDoChr>[0][] = [];
   const entrega = new Entrega();
   const bd = new Base(modo, papel);
@@ -111,10 +116,15 @@ function montar(
       return resposta;
     },
     paragem: loja.paragem,
+    continuarEscrito,
+    botaoComPessoa: async (toque) => {
+      mudos.push(toque);
+    },
   });
-  return { chr, entrega, pedidos, bd };
+  return { chr, entrega, pedidos, bd, mudos };
 }
 
+const toque = (botao: string) => mensagemDe({ eventKey: "wamid.T", waType: "interactive", botao, hora: "2026-12-10T09:01:00.000Z" });
 const TEXTO = mensagemDe({ texto: "tem arroz?", hora: "2026-12-10T09:00:00.000Z" });
 
 describe("a pergunta do primeiro contacto nao se perde (KAM-343, decisao 5A)", () => {
@@ -167,7 +177,6 @@ describe("a pergunta do primeiro contacto nao se perde (KAM-343, decisao 5A)", (
 
 describe("a escolha de continuar com o assistente (KAM-620)", () => {
   it("**so o toque em «Continuar», em `bot` e com o assistente a responder, fica guardado**", async () => {
-    const toque = (botao: string) => mensagemDe({ eventKey: "wamid.T", waType: "interactive", botao, hora: "2026-12-10T09:01:00.000Z" });
     const casos: [string, ReturnType<typeof montar>, ReturnType<typeof mensagemDe>, number][] = [
       ["o toque em bot", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }), toque("continuar"), 1],
       ["outro botao", montar("bot", "cliente", { invocaAgr: true, modo: "bot" }), toque("saber_mais"), 0],
@@ -349,6 +358,55 @@ describe("o passo 5c do CHR (KAM-329)", () => {
     const { chr, entrega } = montar("pausada", "cliente", { invocaAgr: false, modo: "pausada" });
     assert.equal((await chr.tratar(TEXTO)).desfecho, "entregue_ao_dono");
     assert.equal(entrega.aoAgr.length, 0);
+  });
+
+  it("**em `pausada`, «continuar» escrito vale o botao, e so a palavra exacta** (KAM-635)", async () => {
+    const escrever = async (texto: string, ligada = true, modo: Modo = "pausada") => {
+      const m = montar(modo, "cliente", { invocaAgr: true, modo: "bot", retoma: true }, undefined, ligada);
+      m.bd.pendente = "m-pendente";
+      await m.chr.tratar(mensagemDe({ texto, hora: "2026-12-10T09:00:00.000Z" }));
+      return m;
+    };
+    for (const texto of ["continuar", " Continuar! ", "CONTINUAR."]) {
+      const { pedidos, entrega, bd } = await escrever(texto);
+      assert.equal(pedidos[0]?.botao, "continuar", texto);
+      assert.equal(pedidos[0]?.texto, null, texto);
+      // A palavra nao se grava: gravada, era ela a pergunta pendente, e nao a que o cliente fez.
+      assert.equal(bd.consultas.includes(SQL_GRAVAR_MENSAGEM_DO_WHATSAPP), false, texto);
+      assert.equal(entrega.aoAgr[0]?.message_id, "m-pendente", texto);
+    }
+    for (const texto of ["quero continuar", "continuar a compra", "sim", "ok", "continue"]) {
+      const { pedidos } = await escrever(texto);
+      assert.equal(pedidos[0]?.botao, null, texto);
+      assert.equal(pedidos[0]?.texto, texto);
+    }
+    // Desligada (`prod`, ate ao parecer), ou fora da pausa (o primeiro aviso), e texto como outro.
+    assert.equal((await escrever("continuar", false)).pedidos[0]?.botao, null);
+    assert.equal((await escrever("continuar", true, "bot")).pedidos[0]?.botao, null);
+  });
+
+  it("**um botao do aviso tocado com uma pessoa a responder tem resposta, e o colega ve-o** (KAM-635)", async () => {
+    for (const modo of ["humano", "dono"] as const) {
+      for (const botao of ["continuar", "falar_com_a_loja", "saber_mais", BOTAO_DO_COLEGA]) {
+        const { chr, mudos, entrega, pedidos } = montar(modo, "cliente", { invocaAgr: true, modo: "bot" });
+        await chr.tratar(toque(botao));
+        assert.equal(pedidos.length, 0);
+        assert.equal(mudos.length, 1, `${modo} ${botao}`);
+        assert.equal(mudos[0]?.conversationId, CONVERSA);
+        assert.equal(entrega.botoes[0], botao);
+      }
+      const outro = montar(modo, "cliente", { invocaAgr: true, modo: "bot" });
+      await outro.chr.tratar(toque("produto_7"));
+      await outro.chr.tratar(TEXTO);
+      assert.equal(outro.mudos.length, 0);
+    }
+    const dono = montar("humano", "dono", { invocaAgr: true, modo: "bot" });
+    await dono.chr.tratar(toque("continuar"));
+    assert.equal(dono.mudos.length, 0);
+    // O toque que acabou de passar a conversa ja tem a resposta da passagem.
+    const agora = montar("pausada", "cliente", { invocaAgr: false, modo: "humano" });
+    await agora.chr.tratar(toque("falar_com_a_loja"));
+    assert.equal(agora.mudos.length, 0);
   });
 
   it("em `humano` e `dono` o gate nao corre, salvo o «PARAR»", async () => {

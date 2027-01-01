@@ -73,7 +73,7 @@ export {
   type Linha,
 } from "./decisao.ts";
 
-export { PALAVRAS_DE_PARAR, eParar, normalizar } from "./parar.ts";
+export { PALAVRAS_DE_PARAR, eContinuar, eParar, normalizar } from "./parar.ts";
 
 export {
   MARCADOR_DA_LOJA,

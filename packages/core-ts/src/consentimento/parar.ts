@@ -80,3 +80,12 @@ export function eParar(texto: string): boolean {
   const limpo = normalizar(texto);
   return (PALAVRAS_DE_PARAR as readonly string[]).includes(limpo);
 }
+
+/**
+ * `true` quando o texto **é** só a palavra «continuar» (KAM-635, decisão do fundador de
+ * 2027-01-01): com a conversa em pausa, vale o botão «Continuar». «quero continuar», «sim» e «ok»
+ * não valem: retomar o assistente depois de um «PARAR» é um consentimento, `(a confirmar por parecer)`.
+ */
+export function eContinuar(texto: string): boolean {
+  return normalizar(texto) === "continuar";
+}

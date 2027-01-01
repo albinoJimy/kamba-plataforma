@@ -131,6 +131,7 @@ export {
 
 export {
   Handoff,
+  MOTIVO_SEM_ESCOLHA,
   MOTIVOS_SEM_GRAFO,
   NOTA_SEM_EFEITO,
   RECUO_POR_CONFIGURAR_MS,

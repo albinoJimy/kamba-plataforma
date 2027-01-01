@@ -150,6 +150,7 @@ export function paginaDaCorreccao(
 export const TEXTOS_DAS_PASSAGENS: Readonly<Record<string, string>> = {
   pedido_humano: "Pediu para falar com uma pessoa",
   falar_com_a_loja: "Pediu para falar com a loja",
+  sem_escolha_no_aviso: "Não chegou a escolher entre o Assistente e a loja",
   reclamacao_grave: "Fez uma reclamação",
   orcamento_aceite: "Aceitou um orçamento",
   artigo_em_falta: "Faltou um artigo da encomenda",

@@ -182,6 +182,7 @@ export async function correccoesDaEncomenda(
 export const MOTIVOS_DA_FICHA: readonly string[] = [
   "pedido_humano",
   "falar_com_a_loja",
+  "sem_escolha_no_aviso",
   "reclamacao_grave",
   "orcamento_aceite",
   "artigo_em_falta",
