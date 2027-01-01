@@ -1405,6 +1405,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-652: so as funcoes da pagina dos gestores e do lote.
+        "gestao_entradas": {
+            "kamba_app": set(),
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
         "contract_proposal": {
             "kamba_app": set(),
@@ -4700,9 +4712,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
     "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
-    # KAM-651: a pagina dos gestores abre uma leitura e le-a. Sao as unicas duas dela.
+    # KAM-651: a pagina dos gestores abre uma leitura e le-a. E escreve quem entra (KAM-652).
     "platform.gestao_leitura_abrir": {"kamba_gestao"},
     "platform.gestao_leitura_linhas": {"kamba_gestao"},
+    "platform.gestao_entrada_registar": {"kamba_gestao"},
     "platform.gestao_leituras_encadear": {"kamba_batch"},
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},

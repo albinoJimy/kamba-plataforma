@@ -64,6 +64,8 @@ SENHA_DO_LITELLM = "KAMBA_SECRET_" + "DB_LITELLM_PASSWORD"
 DO_BOOTSTRAP = (*COMUNS, *SENHAS, SENHA_DO_LITELLM)
 #: So em producao: `staging` nao tem copia (ADR-L013). Sem ela o papel nao nasce, e a base nunca se copia (KAM-575).
 DO_BOOTSTRAP_DE_PROD = (*DO_BOOTSTRAP, "KAMBA_SECRET_" + "DB_COPIA_PASSWORD")
+#: As que o bootstrap usa se la estiverem. Sem a da pagina dos gestores, o papel dela fica sem entrar (KAM-652).
+DO_BOOTSTRAP_SE_HOUVER = ("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD",)
 DO_ALEMBIC = ("KAMBA_DB_NAME", "KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD")
 DO_PAPEL = (*COMUNS, "CHATWOOT_DB_USER", "CHATWOOT_DB_PASSWORD")
 #: As que o papel le se la estiverem.
@@ -151,12 +153,16 @@ class Pilha:
 # ------------------------------------------------------------------ os passos
 
 
+def _com_as_que_houver(pilha: Pilha, nomes: tuple[str, ...]) -> tuple[str, ...]:
+    return nomes + tuple(n for n in DO_BOOTSTRAP_SE_HOUVER if pilha.valores.get(n))
+
+
 def bootstrap(pilha: Pilha) -> str:
-    return pilha.na_base(DO_BOOTSTRAP, "python", "db/bootstrap.py")
+    return pilha.na_base(_com_as_que_houver(pilha, DO_BOOTSTRAP), "python", "db/bootstrap.py")
 
 
 def bootstrap_de_prod(pilha: Pilha) -> str:
-    return pilha.na_base(DO_BOOTSTRAP_DE_PROD, "python", "db/bootstrap.py")
+    return pilha.na_base(_com_as_que_houver(pilha, DO_BOOTSTRAP_DE_PROD), "python", "db/bootstrap.py")
 
 
 def alembic(pilha: Pilha) -> str:

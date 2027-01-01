@@ -3841,6 +3841,16 @@ INVENTARIO["gestao_leituras"] = {
     "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Quem entrou, falhou e saiu da pagina dos gestores (KAM-652, revisao `0225`).
+INVENTARIO["gestao_entradas"] = {
+    "id": ("bigint", NAO, None, "nao"),
+    "facto": ("text", NAO, None, "nao"),
+    "pessoa": ("text", SIM, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "sessao": ("text", SIM, None, "nao"),
+    "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
 INVENTARIO["destination_authorization"] = {
     "authorization_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -5443,6 +5453,8 @@ class TestInventario(ComBase):
             # final por caso, um pagamento por encomenda e uma entrada por pedido.
             "refund_decisions_final_uq": True,
             # KAM-651: as aberturas por encadear.
+            "gestao_entradas_falhas_idx": False,
+            "gestao_entradas_por_encadear_idx": False,
             "gestao_leituras_por_encadear_idx": False,
             "bank_entries_pagamento_uq": True,
             "bank_entries_pedido_uq": True,
@@ -7115,6 +7127,11 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
+                    "gestao_entradas_facto_ck",
+                    "gestao_entradas_pessoa_ck",
+                    "gestao_entradas_pkey",
+                    "gestao_entradas_quem_ck",
+                    "gestao_entradas_sessao_ck",
                     "gestao_leituras_lista_ck",
                     "gestao_leituras_pessoa_ck",
                     "gestao_leituras_pkey",

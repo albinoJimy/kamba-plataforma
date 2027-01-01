@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.378"
+versao_dicionario: "1.379"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -41064,6 +41064,113 @@ entradas:
       - "conta_por_confirmar"
       - "conta_mudou_sem_prova"
     variantes_literais: []
+  - seccao: "3.238"
+    conceito: "Ligar a página"
+    canonico: "KAMBA_GESTAO"
+    literais:
+      - "KAMBA_GESTAO"
+    nomes:
+      - "KAMBA_GESTAO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "A porta dela"
+    canonico: "GESTAO_PORT"
+    literais:
+      - "GESTAO_PORT"
+    nomes:
+      - "GESTAO_PORT"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "O endereço dela"
+    canonico: "KAMBA_GESTAO_ENDERECO"
+    literais:
+      - "KAMBA_GESTAO_ENDERECO"
+    nomes:
+      - "KAMBA_GESTAO_ENDERECO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "A ligação à base"
+    canonico: "KAMBA_GESTAO_DB_URL"
+    literais:
+      - "KAMBA_GESTAO_DB_URL"
+    nomes:
+      - "KAMBA_GESTAO_DB_URL"
+    nomes_nota:
+      - "kamba_gestao"
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "O ficheiro das pessoas"
+    canonico: "KAMBA_GESTAO_PESSOAS"
+    literais:
+      - "KAMBA_GESTAO_PESSOAS"
+    nomes:
+      - "KAMBA_GESTAO_PESSOAS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "O cookie da sessão"
+    canonico: "__Host-kamba_gestao"
+    literais:
+      - "__Host-kamba_gestao"
+    nomes:
+      - "__Host"
+      - "kamba_gestao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "Quem entrou, falhou e saiu"
+    canonico: "platform.gestao_entradas (id, facto, pessoa, sessao, feita_at, encadeada_at)"
+    literais:
+      - "platform.gestao_entradas"
+      - "id"
+      - "facto"
+      - "pessoa"
+      - "sessao"
+      - "feita_at"
+      - "encadeada_at"
+    nomes:
+      - "platform.gestao_entradas"
+      - "id"
+      - "facto"
+      - "pessoa"
+      - "sessao"
+      - "feita_at"
+      - "encadeada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "O que aconteceu"
+    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu}"
+    literais:
+      - "gestao_entradas.facto"
+      - "entrou"
+      - "falhou"
+      - "saiu"
+    nomes:
+      - "gestao_entradas.facto"
+      - "entrou"
+      - "falhou"
+      - "saiu"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.238"
+    conceito: "Escrevê-lo"
+    canonico: "platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)"
+    literais:
+      - "platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)"
+    nomes:
+      - "platform.gestao_entrada_registar"
+      - "p_facto"
+      - "p_pessoa"
+      - "p_sessao"
+    nomes_nota:
+      - "platform.gestao_leituras_encadear"
+      - "desconhecida"
+      - "actor_id"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -44100,6 +44207,16 @@ tabelas:
     assinatura: "platform.gestao_leituras_encadear()"
     seccao: "3.236"
     conceito: "Passá-las para a auditoria"
+  - nome: "gestao_entrada_registar"
+    esquema: "platform"
+    colunas:
+      - "p_facto"
+      - "p_pessoa"
+      - "p_sessao"
+    aberta: false
+    assinatura: "platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)"
+    seccao: "3.238"
+    conceito: "Escrevê-lo"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -46879,6 +46996,14 @@ dominios:
       - "por-nascer"
     seccao: "3.236"
     conceito: "As listas da página"
+    so_no_registo: false
+  - coluna: "gestao_entradas.facto"
+    valores:
+      - "entrou"
+      - "falhou"
+      - "saiu"
+    seccao: "3.238"
+    conceito: "O que aconteceu"
     so_no_registo: false
 
 variantes:

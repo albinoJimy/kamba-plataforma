@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.378 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.379 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7877,7 +7877,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as duas funções abaixo: não lê tabelas nem decide |
+| Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as funções da página (esta secção e a §3.238): não lê tabelas nem decide |
 | Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
 | Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
 | Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
@@ -7902,6 +7902,22 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | A língua do atendimento | `pt`, no `locale` da conta e na `DEFAULT_LOCALE` do Chatwoot | — | *proposta* (KAM-647). Uma pessoa pode escolher outra no perfil dela |
 | O nome do contacto no atendimento | `Cliente XXXX`, com os quatro primeiros caracteres da chave do contacto | — | *proposta* (KAM-647). Distingue as conversas na lista, e não diz quem é o cliente |
 | As contas que mudaram sem prova | `review_contas_por_confirmar` | — | *proposta* (KAM-661). *Gauge* do `onboarding-lote`: as lojas com uma `conta_por_confirmar` por responder e que não estão suspensas. O alerta é o `conta_mudou_sem_prova`, P1, sem espera |
+
+### 3.238 A entrada na página dos gestores (KAM-652)
+
+*Emenda 1.379, **proposta**.* A escolha da chave está em `../docs/gestao.md` §3. DDL na revisão `0225`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Ligar a página | `KAMBA_GESTAO` | — | *proposta*. Só `1` liga. Sem ela o processo responde ao `/healthz` e recusa o resto. Em produção liga-a o fundador |
+| A porta dela | `GESTAO_PORT` | — | *proposta*. 3019 por omissão. Nunca se põe na entrada pública |
+| O endereço dela | `KAMBA_GESTAO_ENDERECO` | — | *proposta*. A origem completa, em HTTPS. As chaves ficam presas a este nome: mudá-lo obriga a inscrevê-las outra vez |
+| A ligação à base | `KAMBA_GESTAO_DB_URL` | — | *proposta*. Com o papel `kamba_gestao`; com outro, o processo não arranca |
+| O ficheiro das pessoas | `KAMBA_GESTAO_PESSOAS` | — | *proposta*. Uma chave por linha: código da consola, perfil, credencial, algoritmo e chave pública. Lê-se em cada pedido. Uma linha que não serve recusa a lista toda |
+| O cookie da sessão | `__Host-kamba_gestao` | — | *proposta*. Acaba aos 15 minutos sem uso e às 4 horas. A sessão vive na memória do processo |
+| Quem entrou, falhou e saiu | `platform.gestao_entradas` (`id`, `facto`, `pessoa`, `sessao`, `feita_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
+| O que aconteceu | `gestao_entradas.facto` ∈ {`entrou`, `falhou`, `saiu`} | — | *proposta*. Uma falha sem pessoa é de uma chave que não está na lista, ou de uma assinatura que não confere |
+| Escrevê-lo | `platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)` | — | *proposta*. Das falhas sem pessoa guarda vinte por minuto, e diz se guardou. Chega à cadeia de auditoria pela `platform.gestao_leituras_encadear`, como `gestao/<facto>/<sessão>`. As falhas sem pessoa vão juntas numa linha por volta, `gestao/falhou/<quantas>`, com `(desconhecida)` em `actor_id` |
 
 ## 4. Itens que continuam por decidir
 
@@ -8301,3 +8317,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.376 | Janeiro 2027 | **Emenda (*proposta*), KAM-650: o que mudou na conta de uma loja.** §3.177: a função `platform.caso_da_conta` e as chaves `conta` e `prazo` dos `casos`. §3.152: a chave `fonte` do sinal por confirmar. DDL na revisão `0223`. | Equipa KAMBÁ (redigido por agente) |
 | 1.377 | Janeiro 2027 | **Emenda (*proposta*), KAM-651: a página dos gestores lê os casos.** §3.236: o papel `kamba_gestao`, a tabela `platform.gestao_leituras`, e as funções que abrem, lêem e encadeiam uma leitura. DDL na revisão `0224`. | Equipa KAMBÁ (redigido por agente) |
 | 1.378 | Janeiro 2027 | **Emenda (*proposta*), KAM-638 a KAM-648 e KAM-661: o que os testes exploratórios mudaram.** §3.237 nova: tirar um produto da venda, os mais baratos da loja, três avisos da conversa, a entrega de quem passou por levantar, o nome e a língua do atendimento, e as contas que mudaram sem prova. §3.31: a versão 1.31.1 do grafo. §3.186: o valor `retirado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.379 | Janeiro 2027 | **Emenda (*proposta*), KAM-652: a entrada na página dos gestores.** §3.238 nova: as variáveis do processo, o cookie, a tabela `platform.gestao_entradas` e a função que a escreve. DDL na revisão `0225`. | Equipa KAMBÁ (redigido por agente) |
