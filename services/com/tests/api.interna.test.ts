@@ -345,6 +345,10 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       importacoesPedidas.push({ tenantId: ctx.tenantId, pedido });
       return ok({ resultado: "recusada" as const, motivo: "sem_linhas" as const, coluna: null });
     },
+    async mudarAVenda() {
+      contar("mudarAVenda");
+      return erro("NOT_FOUND");
+    },
     async obterImportacao(ctx: Ctx) {
       contar("obterImportacao");
       leiturasDoPainel.push({ metodo: "obterImportacao", tenantId: ctx.tenantId });
@@ -390,7 +394,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 69);
+  assert.equal(ROTAS.length, 70);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(

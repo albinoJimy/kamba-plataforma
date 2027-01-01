@@ -969,6 +969,8 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
     fotografia: comercio,
+    // KAM-643: sem flag, como tirar a fotografia.
+    venda: comercio,
     // KAM-614: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página do pagamento.
     fotografiaNova:
       process.env["KAMBA_FOTO_DO_PRODUTO"]?.trim() === "ligada" && CONVERSA_MONTA

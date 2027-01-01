@@ -299,6 +299,7 @@ const FALTA_PARA_VENDER: Record<FaltaParaVender, readonly [string, string]> = {
   categoria_restrita: ["Não se pode vender", "Não está à venda, porque a KAMBÁ não aceita produtos deste tipo. Se achar que é engano, fale com a KAMBÁ."],
   sem_categoria: ["Falta a categoria", "Sem categoria, este produto não pode ser posto à venda. Escreva-a num ficheiro CSV, com o código do produto, e carregue-o com «Pôr à venda» marcado."],
   por_publicar: ["Por pôr à venda", "Os clientes ainda não vêem este produto. Para o pôr à venda, carregue um ficheiro CSV com ele e com «Pôr à venda» marcado."],
+  retirado: ["Retirado da venda", "Retirou este produto da venda, e os clientes não o encontram."],
 };
 
 /** O que falta a um produto, cada coisa em curto (0) ou por extenso (1). */

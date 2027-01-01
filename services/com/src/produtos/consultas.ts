@@ -237,6 +237,14 @@ export const SQL_PUBLICAR = `
   RETURNING sku, estado, atualizado_at
 `;
 
+/** O dono tira da venda um produto publicado (KAM-643). Voltar a pô-lo é o `SQL_PUBLICAR`. */
+export const SQL_RETIRAR_DA_VENDA = `
+  UPDATE platform.offer_terms
+     SET estado = 'pausado',
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND sku = $2 AND estado = 'publicado' AND deleted_at IS NULL
+`;
+
 /**
  * A fotografia que o cliente vê (KAM-362), só num produto à venda. Não há evento: o índice não a guarda, e quem pesquisa lê-a na `v_oferta_viva`.
  *
@@ -347,7 +355,7 @@ export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
-         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
+         CASE WHEN estado IN ('rascunho', 'pausado') THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
          categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
@@ -361,7 +369,7 @@ export const SQL_LISTAR_OFERTAS = `
 export const SQL_OFERTA_DO_PAINEL = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
-         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
+         CASE WHEN estado IN ('rascunho', 'pausado') THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
          foto_ref IS NOT NULL AS com_fotografia,
          categoria, categoria_restrita,

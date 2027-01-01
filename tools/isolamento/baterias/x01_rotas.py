@@ -892,6 +892,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/remove-product-photo",
     "rota:com:api/interna:apiInterna:POST:/internal/set-product-photo",
+    "rota:com:api/interna:apiInterna:POST:/internal/set-product-on-sale",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
@@ -1348,6 +1349,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
     # KAM-614: por ou trocar.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova",
+    # KAM-643: retirar um produto da venda, e voltar a po-lo.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/venda",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1468,6 +1471,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-606: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia": (404,),
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/venda": (404,),
     # KAM-389: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
@@ -1661,6 +1665,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A fotografia nova (KAM-614) conferiu-se ou pos-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/venda"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A venda do produto (KAM-643) mudou-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )

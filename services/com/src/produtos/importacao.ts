@@ -395,7 +395,8 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
       if (antes["nome"] !== nome) await deps.publicavel(ctx, linha.sku, nome);
       return null;
     }
-    if (!t.publicar) return null;
+    // KAM-643: o que o dono retirou da venda não volta por um ficheiro com o catálogo todo. Põe-se de volta na página dele.
+    if (!t.publicar || antes?.["estado"] === "pausado") return null;
     // Um produto novo sem estas duas não chega a publicar-se: poupa o classificador.
     if (antes === undefined && (linha.categoria === undefined || linha.preco === undefined)) return null;
     return (await deps.publicavel(ctx, linha.sku, nome)) ? nome : null;

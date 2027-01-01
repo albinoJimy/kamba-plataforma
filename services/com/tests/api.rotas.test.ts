@@ -122,6 +122,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/save-product-details", "fichas.gravar", { sku: "s", garantia: "12 meses", versao: "v" }],
   ["/internal/remove-product-photo", "fotografias.tirar", { sku: "s" }],
   ["/internal/set-product-photo", "fotografias.por", { sku: "s", foto_ref: "f" }],
+  ["/internal/set-product-on-sale", "mudarAVenda", { sku: "s", a_venda: false }],
   ["/internal/product-variants", "variantes.ler", { sku: "s" }],
   ["/internal/save-product-variants", "variantes.gravar", { sku: "s", nome: "n", eixos: [], combinacoes: [], versao: "v" }],
   ["/internal/pending-approvals", "aprovacao.porAprovar", {}],
