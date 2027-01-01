@@ -2024,20 +2024,30 @@ def _instrucoes(especie: str, alvo: str) -> list[str]:
             + ["    depois:"] + [f"      {c} {alvo}\n          {efeito}" for c, efeito in comandos])
 
 
+def _conta(banco: str, fim: str) -> str:
+    """O nome do banco escreveu-o a loja: entre aspas e curto, para nao passar por uma frase desta consola."""
+    return f"'{_limpo(banco)[:25]}' ...{_limpo(fim)}"
+
+
 def _mudanca(m: dict) -> str:
     """Uma mudanca: quando, o que mudou, e quem a confirmou."""
     if m["com_codigo"]:
-        que = (f"de {_limpo(m['banco_antes'])} ...{m['antes']} para" if m["antes"] else "a primeira conta escrita no painel,")
-        que += f" {_limpo(m['banco'])} ...{m['depois']}"
+        que = f"de {_conta(m['banco_antes'], m['antes'])} para " if m["antes"] else "passou a receber em "
+        que += _conta(m["banco"], m["depois"])
         que += {True: ", e o titular tambem mudou", False: ", com o mesmo titular", None: ""}[m["titular_mudou"]]
     else:
         que = {"nif": "mudou o NIF da loja", "conta": "mudou a conta"}.get(m["fonte"], "mudou a conta ou o NIF")
     onde = "por SMS" if m["por_sms"] else "no WhatsApp dele"
     quem = (f"confirmou-a o dono, com o codigo {onde}" if m["confirmada"]
             else f"deram o codigo do dono, {onde}"
-                 + (", MAS o telefone do dono tinha mudado ha menos de 30 dias" if m["dono_novo"] else ", MAS mudou mais alguma coisa na conta")
+                 + (", MAS o telefone do dono tinha mudado ha menos de 30 dias" if m["dono_novo"] else ", MAS o telefone do dono tinha mudado ha pouco, ou mudou com ela outra coisa da conta")
             if m["com_codigo"] else "SEM codigo do dono: nao se sabe quem a fez")
     return f"{_dia(m['em'])}  {que}. {quem[0].upper()}{quem[1:]}"
+
+
+def _conta_vista(casos: list[dict]) -> str:
+    """A conta e o NIF que a pessoa comparou com o dono: se mudarem antes da resposta, ela volta a ver."""
+    return json.dumps(next(([c["conta"]["agora"], c["conta"]["nif"]] for c in casos if c.get("conta")), None), sort_keys=True)
 
 
 def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
@@ -2046,20 +2056,29 @@ def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
     casos = sorted(casos, key=lambda c: (c["especie"] != "conta_por_confirmar", -c["segundos"]))
     principal = casos[0]
     grave = principal["especie"] == "conta_por_confirmar"
+    # O que e da loja vem igual em todos os casos dela.
+    detalhe = next((c["conta"] for c in casos if c.get("conta")), None)
+    a_suspender = detalhe and detalhe["a_suspender"]
+    parada = suspensa or bool(a_suspender)
     linhas = [f"{principal['id']}  ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']} ({_limpo(principal['nome'])})"]
     mudancas = sorted((m for c in casos for m in (c.get("conta") or {}).get("mudancas") or []), key=lambda m: m["em"], reverse=True)
     prazos = [c["prazo"] for c in casos if c.get("prazo")]
-    linhas.append("    " + ("URGENTE: " if grave and not suspensa else "") + CASOS[principal["especie"]][0])
+    linhas.append("    " + ("URGENTE: " if grave and not parada else "") + CASOS[principal["especie"]][0])
     if len(casos) > 1:
         linhas.append(f"    sao {len(casos)} casos da mesma loja, e respondem-se juntos")
     if mudancas:
         linhas.append(f"    o que mudou ({len(mudancas)}), do mais recente para o mais antigo:")
-        linhas += [f"      {_mudanca(m)}" for m in mudancas[:MUDANCAS_A_VISTA]]
-        if len(mudancas) > MUDANCAS_A_VISTA:
-            linhas.append(f"      e mais {len(mudancas) - MUDANCAS_A_VISTA}")
-        detalhe = next(c["conta"] for c in casos if c.get("conta"))
+        # So as confirmadas se cortam: uma por confirmar atras delas ficava aceite sem ninguem a ver.
+        confirmadas = [m for m in mudancas if m["confirmada"]]
+        cortadas = confirmadas[max(MUDANCAS_A_VISTA - (len(mudancas) - len(confirmadas)), 1):]
+        linhas += [f"      {_mudanca(m)}" for m in mudancas if m not in cortadas]
+        if cortadas:
+            linhas.append(f"      e mais {len(cortadas)}, {'confirmada' if len(cortadas) == 1 else 'todas confirmadas'} pelo dono com um codigo")
         agora = detalhe["agora"]
-        linhas.append("    agora: " + (f"recebe em {_limpo(agora['banco'])} ...{agora['fim']}" if agora else "nao ha conta escrita no painel")
+        linhas.append("    agora: " + ("nao ha conta escrita no painel" if not agora else
+                                       (f"recebe em {_conta(agora['banco'], agora['fim'])}" if agora["fim"] else "nao ha IBAN escrito no painel")
+                                       + (", e ha instrucoes de pagamento escritas a mao, que aqui nao se veem: veja-as com quem trata das lojas"
+                                          if agora["instrucoes"] else ""))
                       + (f", com o NIF ...{_limpo(detalhe['nif'])}" if detalhe["nif"] else ""))
         # Cada caso conta desde a primeira mudanca dele: a mais larga e a do mais antigo.
         pagas = max((c["conta"]["pagas"] for c in casos if c.get("conta")), key=lambda p: p["n"])
@@ -2069,13 +2088,18 @@ def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
     else:
         linhas.append(f"    {_limpo(principal['causa'] or '-')[:600]}")
     linhas.append("    ja se verificou: " + (
-        "nada prova que foi o dono" if grave else "o codigo do dono, e que o telefone dele nao tinha mudado nos 30 dias antes")
-        + ". Nenhuma resposta da KAMBA ficou registada")
+        "nada prova que foi o dono" if grave else "o codigo do dono, e que o telefone dele nao tinha mudado nos 30 dias antes"))
+    if detalhe:
+        resposta = detalhe["resposta"]
+        linhas.append("    ultima resposta da KAMBA a uma mudanca da conta desta loja: " + ("nenhuma" if not resposta else (
+            "levantar a suspensao" if resposta["instancia"] == "recurso" else
+            "suspender" if resposta["decisao"] == "rejeitar" else "aceitar a mudanca") + f", em {_dia(resposta['em'])}"))
     if prazos:
         linhas.append(f"    responder ate {_dia(min(prazos))}" + (", mas este ve-se primeiro: pode ser alguem que roubou o WhatsApp da loja"
-                                                                     if grave and not suspensa else ""))
-    if suspensa:
-        linhas.append(f"    a loja JA ESTA suspensa. Depois de falar com o dono: nao-suspender {principal['id']}\n"
+                                                                     if grave and not parada else ""))
+    if parada:
+        linhas.append(("    a loja JA ESTA suspensa" if suspensa else f"    JA SE MANDOU suspender esta loja, em {_dia(a_suspender)}, e chega-lhe dentro de minutos")
+                      + f". Depois de falar com o dono: nao-suspender {principal['id']}\n"
                       "          as mudancas ficam aceites, e a suspensao levanta-se a parte, com `levantar-suspensao`")
     else:
         linhas += _instrucoes(principal["especie"], principal["id"])
@@ -2453,6 +2477,8 @@ def correr_pagamentos(
                     dizer(texto)
                 if pedido.accao == "casos":
                     vistos.update({str(l["id"]): l["versao"] for l in linhas})
+                    for loja in {l["loja"] for l in linhas if l["especie"] in DA_CONTA}:
+                        vistos[f"conta {loja}"] = _conta_vista([l for l in linhas if l["loja"] == loja])
                 if pedido.accao == "autorizacoes":
                     vistos.update({str(l["id"]): "" for l in linhas})
                 if pedido.accao == "ver-contrato":
@@ -2495,7 +2521,8 @@ def correr_pagamentos(
                     if pedido.accao == "nao-suspender" and achadas[0]["especie"] in DA_CONTA:
                         # As mudancas da mesma loja leram-se juntas. Uma que a sessao nao viu recusa a resposta a todas.
                         juntas = [l for l in linhas_ if l["loja"] == loja and l["especie"] in DA_CONTA]
-                        if any(vistos.get(str(l["id"])) != l["versao"] for l in juntas):
+                        if (any(vistos.get(str(l["id"])) != l["versao"] for l in juntas)
+                                or vistos.get(f"conta {loja}") != _conta_vista(juntas)):
                             dizer(DESFECHOS["caso_mudou"])
                             return 1
                         return aceitar_as_contas(loja, [str(l["id"]) for l in juntas], motivo)

@@ -620,13 +620,13 @@ class TestOSinalDaMudanca(ComSinais):
         self.semente.execute(
             "UPDATE platform.contacts SET papel_mudou_at = now() - interval '2 days' WHERE contact_id = %s", (self.segundo,))
         self.mudar()
-        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})])
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {"fonte": "conta"})])
 
     def test_por_outro_caminho_e_como_antes(self) -> None:
         self.semente.execute("UPDATE platform.payment_accounts SET banco = 'BAI', titular = 'Ana', iban = %s WHERE id = %s",
                              (IBAN, self.conta))
         self.semente.execute("UPDATE platform.tenants SET nif = '5000000009' WHERE id = %s", (self.tenant,))
-        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})] * 2)
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {"fonte": "conta"}), (self.OUTRA, "alta", {"fonte": "nif"})])
 
     def test_o_que_mais_mudar_na_mesma_transaccao_nao_vai_a_boleia(self) -> None:
         """Depois da confirmada, na mesma transaccao, outro destino do dinheiro e outra conta."""

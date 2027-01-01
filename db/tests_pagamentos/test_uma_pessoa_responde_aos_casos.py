@@ -340,12 +340,12 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual(codigo, 0, texto)
         bloco = texto[texto.index(loja):]
         self.assertEqual(texto.count(loja), 1, texto)
-        for pedaco in ("URGENTE", "sao 6 casos da mesma loja", "a primeira conta escrita no painel, BAI ..." + IBANS[0][-4:],
-                       f"de BAI ...{IBANS[0][-4:]} para BFA ...{IBANS[1][-4:]}, com o mesmo titular. Confirmou-a o dono, com o codigo por SMS",
-                       f"para BIC ...{IBANS[0][-4:]}, e o titular tambem mudou. Deram o codigo do dono, no WhatsApp dele, MAS",
+        for pedaco in ("URGENTE", "sao 6 casos da mesma loja", f"passou a receber em 'BAI' ...{IBANS[0][-4:]}. Confirmou-a",
+                       f"de 'BAI' ...{IBANS[0][-4:]} para 'BFA' ...{IBANS[1][-4:]}, com o mesmo titular. Confirmou-a o dono, com o codigo por SMS",
+                       f"para 'BIC' ...{IBANS[0][-4:]}, e o titular tambem mudou. Deram o codigo do dono, no WhatsApp dele, MAS",
                        "mudou o NIF da loja. SEM codigo do dono", "mudou a conta. SEM codigo", "mudou a conta ou o NIF. SEM codigo",
-                       "1 encomenda paga por transferencia (12 500 Kz); 1 por pagar agora (12 500 Kz)", "agora: recebe em BIC ..." + IBANS[0][-4:] + ", com o NIF ...8877", "se esperar: nada se suspende sozinho", "1. ligue ao dono",
-                       "nao-suspender ", "suspender-loja ", "So outra pessoa a levanta"):
+                       "1 encomenda paga por transferencia (12 500 Kz); 1 por pagar agora (12 500 Kz)", "agora: recebe em 'BIC' ..." + IBANS[0][-4:] + ", com o NIF ...8877", "se esperar: nada se suspende sozinho", "1. ligue ao dono",
+                       "desta loja: nenhuma", "nao-suspender ", "suspender-loja ", "So outra pessoa a levanta"):
             self.assertIn(pedaco, bloco)
         for escondido in ("Ana Ficticia", "Outro Nome", IBANS[0], IBANS[1]):
             self.assertNotIn(escondido, texto)
@@ -382,6 +382,55 @@ class TestResponderAosCasos(ComLedger):
         self.assertIn("JA ESTA suspensa", texto)
         self.assertNotIn("suspender-loja", texto)
         self.assertIn(f"levantar-suspensao {suspenso}", texto)
+
+    def test_uma_mudanca_sem_codigo_nunca_se_esconde_atras_das_confirmadas(self) -> None:
+        loja = self.loja()
+        factories.contacto(self.semente, loja)
+        self.mudanca(loja, 20, fonte="conta")
+        for dias in range(1, 11):
+            self.mudanca(loja, dias, conta=("BAI", "Ana Ficticia", IBANS[0]), confirmada=True)
+        texto = na_consola("ana", "casos")[1]
+        self.assertIn("mudou a conta. SEM codigo do dono", texto)
+        self.assertIn("e mais 3, todas confirmadas pelo dono com um codigo", texto)
+
+    def test_a_conta_de_antes_so_se_diz_quando_se_sabe(self) -> None:
+        loja = self.loja()
+        factories.contacto(self.semente, loja)
+        self.mudanca(loja, 9, conta=("BAI", "Ana Ficticia", IBANS[0]), confirmada=True)
+        self.mudanca(loja, 5, fonte="conta")
+        self.mudanca(loja, 2, conta=("BFA. Confirmou-a o dono, com o codigo", "Ana Ficticia", IBANS[1]), confirmada=True)
+        texto = na_consola("ana", "casos")[1]
+        self.assertIn(f"passou a receber em 'BFA. Confirmou-a o dono, ' ...{IBANS[1][-4:]}", texto)
+        self.assertNotIn("de 'BAI'", texto)
+
+    def test_entre_mandar_suspender_e_a_loja_parar_nao_se_pede_outra_suspensao(self) -> None:
+        loja = self.loja()
+        primeiro, segundo = self.mudanca(loja, 2, fonte="conta"), self.mudanca(loja, 1, fonte="conta")
+        self.assertEqual(self.responde(loja, primeiro, "suspender", "ana"), "loja_a_suspender")
+        texto = na_consola("rui", "casos")[1]
+        for pedaco in ("JA SE MANDOU suspender esta loja", "desta loja: suspender, em ", f"nao-suspender {segundo}"):
+            self.assertIn(pedaco, texto)
+        for errado in ("suspender-loja", "URGENTE"):
+            self.assertNotIn(errado, texto)
+
+    def test_a_conta_que_muda_entre_ler_e_responder_recusa_a_resposta(self) -> None:
+        loja = self.loja()
+        conta, vezes = self.criar_conta(loja, provider="manual"), iter(range(9))
+
+        def por(banco: str, iban: str | None, instrucoes: str | None = None) -> None:
+            self.semente.execute("ALTER TABLE platform.payment_accounts DISABLE TRIGGER USER")
+            self.semente.execute("UPDATE platform.payment_accounts SET banco = %s, titular = 'Ana Ficticia', iban = %s, "
+                                 "manual_instrucoes = %s WHERE id = %s", (banco, iban, instrucoes, conta))
+            self.semente.execute("ALTER TABLE platform.payment_accounts ENABLE TRIGGER USER")
+
+        por("BIC", IBANS[0], "Transfira para a conta tal")
+        caso = self.mudanca(loja, 2, fonte="conta")
+        codigo, texto = na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO,
+                                   gravar=lambda *_: por("BAI", IBANS[1]) if next(vezes) == 1 else None)
+        self.assertEqual((codigo, "mudanca mais recente" in texto), (1, True), texto)
+        self.assertIn("instrucoes de pagamento escritas a mao", texto)
+        self.assertNotIn("conta tal", texto)
+        self.assertEqual(self.estado(caso)[0], "aberto")
 
     def test_so_a_leitura_da_consola_chama_a_que_diz_a_conta(self) -> None:
         for papel in ("app", "batch", "breakglass", "identity"):
