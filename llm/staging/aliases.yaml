@@ -16,8 +16,8 @@
 # **O `screening-nano` e o `kamba-router` sao os usados** (ADR-L013 §7; o
 # `kamba-router` desde o KAM-359, com os dois classificadores do Vendedor ligados
 # pela `KAMBA_CLASSIFICADORES_DO_VENDEDOR`): o `kamba-embed` esta fora pela
-# ADR-L012 e a visao pela linha (i). Os outros tres ficam `declarada`, com o
-# credor que ja tinham no `llm/aliases.yaml`.
+# ADR-L012, `declarada` como o `kamba-chat`. O `kamba-vision` le so o desenho de
+# ensaio (KAM-614).
 #
 # **O fornecedor, o modelo e o tecto sao do fundador** (KAM-275, criterio 1), e
 # decidiu-os a 2026-12-02: Anthropic, `claude-haiku-5-5`, e 5 USD por mes na
@@ -29,7 +29,7 @@
 # resposta do fornecedor so a mede a primeira chamada com a chave verdadeira.
 
 version: 1
-versao: "1.4.0"
+versao: "1.5.0"
 
 router_settings:
   num_retries: 1
@@ -63,10 +63,11 @@ aliases:
     papel: vision
     timeout: 20
     max_tokens: 512
-    estado: declarada
-    credor: KAM-033
+    estado: ligada
     razao: >-
-      Fora da primeira onda (linha (i) do ADR-L013).
+      Le a fotografia que o dono poe no painel (KAM-614). Aqui so o desenho de
+      ensaio la chega: qualquer outra imagem recusa-se antes (KAM-049). O
+      `sem_temperatura` e o `sem_raciocinio` pela razao do screening-nano.
   - nome: kamba-embed
     papel: embed
     timeout: 20
@@ -96,17 +97,18 @@ fornecedores:
     fornecedor: anthropic
     modelo: claude-sonnet-5-5
     raciocinio_so_entre_ferramentas: true
-  - alias: kamba-vision
-    ordem: 1
-    fornecedor: anthropic
-    modelo: por_decidir
-    credor: KAM-033
   - alias: kamba-embed
     ordem: 1
     fornecedor: anthropic
     modelo: por_decidir
     credor: KAM-063
   - alias: screening-nano
+    ordem: 1
+    fornecedor: anthropic
+    modelo: claude-haiku-5-5
+    sem_temperatura: true
+    sem_raciocinio: true
+  - alias: kamba-vision
     ordem: 1
     fornecedor: anthropic
     modelo: claude-haiku-5-5

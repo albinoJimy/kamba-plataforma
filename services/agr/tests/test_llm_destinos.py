@@ -110,7 +110,7 @@ class TestAExcepcaoDeValidacao(unittest.TestCase):
 
     def test_as_outras_finalidades_do_servico_continuam_negadas(self) -> None:
         for finalidade in destinos_mod.FINALIDADES:
-            if finalidade in ("classificacao_de_catalogo", "conversa"):
+            if finalidade in ("classificacao_de_catalogo", "conversa", "visao"):
                 continue
             with self.subTest(finalidade), self.assertRaises(DestinoNegado):
                 self._autorizar(self.EXCEPCAO, finalidade)

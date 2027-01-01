@@ -122,12 +122,30 @@ class TestALinhaDeValidacao(ComBase):
             self.executar()
         self.assertEqual(self.linhas(), [])
 
-    def test_com_outra_loja_na_base_recusa(self) -> None:
-        factories.tenant(self.cursor)
-        with self.assertRaises(comando.Recusa) as apanhada:
-            self.executar()
-        self.assertEqual(apanhada.exception.codigo, "outra_loja")
-        self.assertEqual((self.linhas(), self.auditadas()), ([], 0))
+    def outra_loja(self, estado: str) -> None:
+        """Outra loja, em `estado`. O `ativo` pede os *gates* todos: aqui so interessa o que o comando le."""
+        outra = factories.tenant(self.cursor)
+        self.cursor.execute("SET LOCAL session_replication_role = 'replica'")
+        self.cursor.execute("UPDATE platform.tenants SET estado = %s WHERE id = %s", (estado, outra))
+        self.cursor.execute("SET LOCAL session_replication_role = 'origin'")
+
+    def test_com_outra_loja_aberta_na_base_recusa(self) -> None:
+        for estado in ("ativo", "restrito", "suspenso"):
+            with self.subTest(estado):
+                self.cursor.execute("SAVEPOINT s")
+                self.outra_loja(estado)
+                with self.assertRaises(comando.Recusa) as apanhada:
+                    self.executar()
+                self.assertEqual(apanhada.exception.codigo, "outra_loja")
+                self.assertEqual((self.linhas(), self.auditadas()), ([], 0))
+                self.cursor.execute("ROLLBACK TO SAVEPOINT s")
+
+    def test_as_que_as_medicoes_deixam_por_abrir_ou_encerradas_nao_contam(self) -> None:
+        # KAM-614: em `staging` ha dez por abrir.
+        for estado in ("onboarding", "encerrado"):
+            self.outra_loja(estado)
+        self.assertEqual(self.executar(), comando.ESCRITA)
+        self.assertEqual([linha[0] for linha in self.linhas()], [self.loja])
 
     def test_retirar_apaga_a_linha_e_audita_a_segunda_vez_nada_faz(self) -> None:
         self.executar()
