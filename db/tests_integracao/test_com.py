@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import json
 import secrets
+import subprocess
 import time
+import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 import ligacao
 from tests import factories
@@ -176,3 +179,32 @@ class TestOComContraABase(ComServico):
     def test_sem_a_credencial_interna_responde_401(self) -> None:
         codigo, _ = self._listar(str(uuid.uuid4()), credencial="errada")
         self.assertEqual(codigo, 401)
+
+
+class TestPortasDoEnsaio(unittest.TestCase):
+    """As portas que o ensaio sorteia, contra a lista das que o `fetch` do Node recusa.
+
+    A 10080 saiu da gama depois de um 503 do painel no PR 849, que um COM nessa porta reproduz igual. A lista e do Node, e
+    nao nossa: por isso pergunta-se-lhe, porta a porta (3 s).
+    """
+
+    GUIAO = """
+const recusadas = [];
+for (let porta = 10000; porta < 30000; porta++) {
+  const causa = await fetch(`http://127.0.0.1:${porta}/`).then(() => "", (e) => e.cause?.message ?? "");
+  if (causa === "bad port") recusadas.push(porta);
+}
+console.log(JSON.stringify(recusadas));
+"""
+
+    def test_o_sorteio_nao_da_uma_porta_que_o_fetch_recusa(self) -> None:
+        comando = ["docker", "run", "--rm", node.IMAGEM_NODE, "node"] if node.na_rede() else ["node"]
+        feito = subprocess.run(
+            [*comando, "--input-type=module", "--eval", self.GUIAO], capture_output=True, text=True, timeout=120, check=True
+        )
+        recusadas = json.loads(feito.stdout)
+        self.assertIn(10080, recusadas, "o guiao deixou de ver a recusa")
+        self.assertEqual([p for p in recusadas if p >= node.PRIMEIRA_PORTA], [])
+        # A mais baixa que o sorteio da, sem ocupar porta nenhuma.
+        with mock.patch.object(node.secrets, "randbelow", return_value=0), mock.patch.object(node.socket, "socket"):
+            self.assertEqual(porta_livre(), node.PRIMEIRA_PORTA)

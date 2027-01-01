@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import tempfile
 from pathlib import Path
@@ -114,6 +115,28 @@ def url_da_base(papel: str = "app") -> str:
     # A palavra-passe vai na URL porque e assim que o `pg` a aceita; a URL passa
     # pelo **ambiente** do processo, nunca pela linha de comandos.
     return f"postgres://{nome}:{senha}@{anfitriao}:{porta}/{base}"
+
+
+#: A primeira porta que se sorteia. O `fetch` do Node recusa a 10080 sem chegar a ligar («bad port», da norma do
+#: WHATWG), e e a ultima da lista dele: um servico la posto responde ao `/healthz` do ensaio e a nenhum dos nossos.
+PRIMEIRA_PORTA = 10_081
+
+
+def porta_livre() -> int:
+    """Uma porta livre em `127.0.0.1`, **fora** da gama efemera (32768 a 60999 no Linux) e das que o `fetch` recusa.
+
+    Pedir a porta 0 ao sistema da uma da gama de onde saem tambem as ligacoes a base e a fila: entre fecha-la aqui e o
+    servico a abrir, uma delas podia fica-la, e o servico morria no arranque (gate G1 do PR 785, parte 3).
+    """
+    for _ in range(100):
+        porta = PRIMEIRA_PORTA + secrets.randbelow(30_000 - PRIMEIRA_PORTA)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tomada:
+            try:
+                tomada.bind(("127.0.0.1", porta))
+            except OSError:
+                continue
+            return porta
+    raise AssertionError(f"nenhuma porta livre entre {PRIMEIRA_PORTA} e 29999")
 
 
 def chaves_de_identidade() -> dict[str, str]:

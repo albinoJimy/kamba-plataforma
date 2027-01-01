@@ -55,10 +55,10 @@ e bastante para contactar a rede. O `find_spec` so procura o modulo.
 
 ## O `LANGSMITH_TRACING`
 
-O nome exacto da variavel na versao fixada do LangGraph e **NAO VERIFICADO**
-(L5): o criterio 7 do ticket di-lo por escrito, e o §4.2 regra 2 repete-o
-(«nome exacto das variaveis a validar»). O que este modulo faz e **impor** o
-valor `false` nas variaveis que a evidencia nomeia, e nao adivinhar outras.
+Os nomes leem-se no `langsmith` fixado (0.14.12, `utils.tracing_is_enabled`):
+um `TRACING_V2` ganha a um `TRACING`, e em cada um o prefixo `LANGSMITH_` ganha
+ao `LANGCHAIN_`. Sao quatro, e este modulo **impoe** `false` em todos (KAM-629):
+faltava o que ganha aos outros. Um ensaio pergunta-o a biblioteca.
 Impor e nao verificar: um AGR que arrancasse a dizer «falta pôr
 `LANGSMITH_TRACING=false`» deixava a decisao a quem faz o *deploy*, e a
 telemetria liga-se por omissao.
@@ -144,11 +144,12 @@ _SEPARADORES: Final = re.compile(r"[-_.]+")
 
 #: As variaveis de telemetria que se impoem a `false`.
 #:
-#: As duas: o `LANGCHAIN_TRACING_V2` e o nome antigo e continua a ser lido por
-#: versoes do ecossistema LangChain que o LangGraph arrasta. Impor so a nova
-#: deixava a antiga a decidir. **NAO VERIFICADO** qual delas a versao fixada le
-#: (L5); impoem-se as duas, que e o que custa zero e fecha as duas leituras.
-VARIAVEIS_DE_TELEMETRIA: Final = ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2")
+#: Os quatro nomes que o `langsmith` fixado le, pela ordem em que ganham. Com a
+#: `LANGSMITH_TRACING_V2` de fora, um `true` nela ligava a telemetria apesar das
+#: outras, e com ela o `orjson.dumps` do GHSA-x24x-6cph-g679 (KAM-629).
+VARIAVEIS_DE_TELEMETRIA: Final = (
+    "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING", "LANGCHAIN_TRACING",
+)
 
 #: O valor que se impoe.
 TELEMETRIA_DESLIGADA: Final = "false"

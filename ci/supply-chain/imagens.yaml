@@ -622,6 +622,13 @@ fontes_adicionais:
   # so em `127.0.0.1`.
   - ficheiro: db/tests_entrada/node.py
     constante: IMAGEM_NODE
+  # KAM-595: o ensaio das portas pergunta ao Node quais o `fetch` recusa, e sem
+  # `node` na maquina corre no mesmo contentor.
+  - ficheiro: db/tests_integracao/test_com.py
+    sem_imagem: >-
+      Corre um contentor Node de um so comando, com a imagem do
+      db/tests_entrada/node.py (node.IMAGEM_NODE), declarada acima; nao guarda
+      referencia de imagem propria.
   # KAM-013: o criterio 5 **para** a fila e volta a arranca-la, para provar que
   # o GWY responde 503 e nunca 200 — e que o **mesmo** processo volta a aceitar
   # sem ser reiniciado. Nao referencia imagem nenhuma, pela mesma razao do

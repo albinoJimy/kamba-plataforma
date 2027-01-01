@@ -10,6 +10,8 @@ que este ticket tem e o contrato em `services/agr/egress.yaml`, e e esse que a
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import types
 import unittest
@@ -357,7 +359,7 @@ class TestSbomDoAmbiente(unittest.TestCase):
 
 
 class TestTelemetria(unittest.TestCase):
-    def test_poe_as_duas_variaveis_a_false(self) -> None:
+    def test_poe_as_variaveis_a_false(self) -> None:
         ambiente: dict[str, str] = {}
         desligar_telemetria(ambiente)
         for variavel in VARIAVEIS_DE_TELEMETRIA:
@@ -387,7 +389,7 @@ class TestTelemetria(unittest.TestCase):
         ambiente = {"LANGSMITH_TRACING": segredo}
         mudou = desligar_telemetria(ambiente)
         self.assertIsInstance(mudou, tuple)
-        # As duas mudaram: a que trazia o valor, e a que nao estava definida.
+        # Todas mudaram: a que trazia o valor, e as que nao estavam definidas.
         self.assertEqual(sorted(mudou), sorted(VARIAVEIS_DE_TELEMETRIA))
         for item in mudou:
             self.assertIn(item, VARIAVEIS_DE_TELEMETRIA)
@@ -395,9 +397,39 @@ class TestTelemetria(unittest.TestCase):
         self.assertNotIn(segredo, " ".join(mudou))
         self.assertNotIn(segredo, repr(mudou))
 
-    def test_com_as_duas_ja_a_false_nao_declara_mudanca(self) -> None:
+    def test_com_todas_ja_a_false_nao_declara_mudanca(self) -> None:
         ambiente = {v: TELEMETRIA_DESLIGADA for v in VARIAVEIS_DE_TELEMETRIA}
         self.assertEqual(desligar_telemetria(ambiente), ())
+
+    def test_o_langsmith_fixado_fica_desligado_seja_qual_for_a_variavel(self) -> None:
+        """KAM-629: a biblioteca e que diz que nomes le, e por isso pergunta-se-lhe.
+
+        Num processo por variavel, porque ela guarda o que leu. O `__main__` importa-se antes de desligar, como no
+        arranque: se algum `import` passasse a ler a variavel, o que ela guardou ganhava ao `false`.
+        """
+        guiao = (
+            "import sys, kamba_agr.__main__\n"
+            "from kamba_agr.egresso import desligar_telemetria\n"
+            "if sys.argv[1] == 'desligar': desligar_telemetria()\n"
+            "from langsmith.utils import tracing_is_enabled\n"
+            "print(tracing_is_enabled())\n"
+        )
+        base = {k: v for k, v in os.environ.items() if not k.startswith(("LANGSMITH_", "LANGCHAIN_"))}
+
+        def ligado(variavel: str, modo: str) -> str:
+            feito = subprocess.run(
+                [sys.executable, "-c", guiao, modo], env={**base, variavel: "true"}, capture_output=True, text=True,
+                timeout=60,
+            )
+            self.assertEqual(feito.returncode, 0, feito.stderr[-800:])
+            return feito.stdout.strip()
+
+        for prefixo in ("LANGSMITH", "LANGCHAIN"):
+            for nome in ("TRACING_V2", "TRACING"):
+                variavel = f"{prefixo}_{nome}"
+                with self.subTest(variavel=variavel):
+                    self.assertEqual(ligado(variavel, "deixar"), "True", "o ensaio deixou de ver a telemetria ligada")
+                    self.assertEqual(ligado(variavel, "desligar"), "False")
 
 
 class TestAllowlistDeSaida(unittest.TestCase):

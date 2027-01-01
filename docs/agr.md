@@ -184,7 +184,7 @@ configurou a parecer configurado.
 | `AGR_LIMIAR_DE_CONTRAPRESSAO` | `100` | *Proposta*. Turnos à espera a partir dos quais se conta contrapressão |
 | `KAMBA_REGISTRY_DIR` | `registry` | Onde vivem os `registry/*.yaml`, relativo ao `cwd` (no contentor, `/app`). O *dataset* golden resolve-se contra a **pasta acima** desta, para que um caminho absoluto mova as duas coisas juntas. Um registo inválido sai com `5` |
 | `KAMBA_FASE` | — | Ausente ou vazia **trata-se como `piloto`** (`kamba_core.fluxo_piloto`): uma vertical `phase: D` não arranca. É a validação (5), ADR-011 |
-| `LANGSMITH_TRACING`, `LANGCHAIN_TRACING_V2` | **impostas a `false`** | Não se leem: impõem-se (critério 7). Quem quer *traces* tem o Langfuse (KAM-069) |
+| `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING_V2`, `LANGSMITH_TRACING`, `LANGCHAIN_TRACING` | **impostas a `false`** | Não se leem: impõem-se (critério 7). Quem quer *traces* tem o Langfuse (KAM-069) |
 
 E, do lado do *shim* (`services/worker-canal/src/agr_shim.ts`):
 `KAMBA_REDIS_URL`, `KAMBA_AGR_URL` (a URL do AGR na rede interna),
@@ -218,8 +218,8 @@ cabeçalho do KAM-492 e o mesmo tecto de dois minutos para as duas esperas junta
 
 Com isto e com três ligações a gravar o estado (§7-A), 24 clientes a escrever ao mesmo
 tempo à mesma loja têm todos resposta em 8 a 12 segundos, e 40 em 12 a 16. É
-medição em ensaio, com o modelo falso (`evidencia/KAM-625.md`): em `staging`, NÃO
-VERIFICADO.
+medição em ensaio, com o modelo falso (`evidencia/KAM-625.md`). Em `staging` mediram-se
+12, numa só corrida: o último teve a resposta escrita em 6,5 s. Acima disso, NÃO VERIFICADO.
 
 **A réplica sai do contacto** (KAM-624). O *shim* resolve o nome do AGR e escolhe o
 endereço pelo `thread_id`: um contacto fica sempre na mesma réplica, porque a junção das
@@ -236,7 +236,7 @@ o que o dono escreve no painel e no WhatsApp pode cair em réplicas diferentes.
 | 1 — lista de bloqueio no lockfile | CI: `tools/lint_arch` (*gate* 2) e `make supply-chain` |
 | 1 — **e no processo, por módulo** | `egresso.exigir_biblioteca_mit()` no arranque: se `langgraph_api` estiver importável, sai com `3` |
 | 1 — **e no processo, pelo SBOM** | `egresso.exigir_sbom_mit()` (KAM-027): se uma distribuição da lista de bloqueio estiver **instalada**, o mesmo `3`. Não é a mesma pergunta — ver abaixo |
-| 2 — `LANGSMITH_TRACING=false` | `egresso.desligar_telemetria()`, que **impõe** e não verifica |
+| 2 — a telemetria do LangSmith a `false` | `egresso.desligar_telemetria()`, que **impõe** e não verifica |
 | 2 — egresso por *allowlist* | [`services/agr/egress.yaml`](../services/agr/egress.yaml): `por_omissao: negar`, e um destino só desde o KAM-250 — `api.doppler.com`, a leitura das chaves virtuais do projecto Doppler delas |
 | 3 — *traces* no Langfuse | KAM-069 |
 | 4 — serviço próprio, API interna mínima | `api_interna.py`: duas rotas |
@@ -271,11 +271,10 @@ bloqueio é o KAM-076. O que existe hoje é o contrato (`egress.yaml`, negado po
 omissão, com o `beacon` fora da lista e a razão escrita lá) e a guarda de
 arranque. A *suite* do *gate* 8 verifica o contrato; não finge medir a rede.
 
-**E o nome exacto da variável de telemetria é NÃO VERIFICADO** na versão fixada
-do LangGraph (L5, e o critério 7 di-lo). Impõem-se as **duas** que a evidência
-nomeia (`LANGSMITH_TRACING` e o nome antigo `LANGCHAIN_TRACING_V2`), porque
-custa zero e fecha as duas leituras; o egresso negado por omissão é o que vale
-se nenhuma delas for a certa.
+**Os nomes das variáveis de telemetria leem-se no `langsmith` fixado** (0.14.12,
+CONFIRMADO, KAM-629): são quatro, e impõem-se todas. Um ensaio liga cada uma e
+pergunta à biblioteca se ficou desligada, para uma versão nova não mudar os
+nomes em silêncio. O egresso negado por omissão vale por cima disso.
 
 ---
 
@@ -3399,3 +3398,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.124 | 2027-01-01 | KAM-625 | §4 e §7-A: o tecto por loja conta conversas e passa a 6, quem espera não gasta tentativas, e o estado grava-se por três ligações |
 | 1.125 | 2027-01-01 | KAM-626 | §7-J e §7-I: perto do fim do tecto da loja pára a conversa, e o perigo continua |
 | 1.126 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |
+| 1.127 | 2027-01-01 | KAM-629 | §4 e §5: as quatro variáveis que o `langsmith` lê ficam impostas a `false` |

@@ -107,7 +107,7 @@ waivers:
   # licenca do pacote.
   - gate: 11
     alvo: "GHSA-x24x-6cph-g679"
-    adr_ou_aprovacao: "aprovacao:fundador@2026-12-22"
+    adr_ou_aprovacao: "aprovacao:fundador@2027-01-01"
     autor: armando.albino
     razao: >-
       Overflow no serializador compacto do orjson.dumps ao fechar arrays
@@ -115,21 +115,19 @@ waivers:
       (langsmith e langgraph-sdk). Exposicao medida no codigo: o AGR nao chama
       orjson.dumps por codigo seu (o modulo carrega, por transitividade); o
       langgraph-sdk so o chama no RemoteGraph, que o AGR nao usa; o langsmith
-      so o chama no tracing. O arranque impoe LANGSMITH_TRACING=false e
-      LANGCHAIN_TRACING_V2=false (egresso.desligar_telemetria), mas o
-      langsmith le antes a LANGSMITH_TRACING_V2, que nao e imposta; nenhum
-      manifesto do repositorio a define. O ambiente dos pods de staging e prod
-      e NAO VERIFICADO. Dono:
+      so o chama no tracing e no Client, que o AGR nao usa; desde o KAM-629 o arranque impoe false nas quatro
+      variaveis que ele le (egresso.desligar_telemetria). Renovado a 2027-01-01:
+      a 3.13.0 continua a ser a ultima no PyPI, sem versao corrigida. Dono:
       armando.albino. Remove-se quando sair a versao corrigida do orjson e o
       lock subir para ela.
-    criado_em: 2026-12-22
-    expira_em: 2027-01-05
+    criado_em: 2027-01-01
+    expira_em: 2027-01-19
   # A mesma excepcao no gate 14 (grype na imagem final do AGR,
   # tools/release/imagem.py), que pede waiver proprio; o fundador estendeu-a
   # a 2026-12-22.
   - gate: 14
     alvo: "GHSA-x24x-6cph-g679"
-    adr_ou_aprovacao: "aprovacao:fundador@2026-12-22"
+    adr_ou_aprovacao: "aprovacao:fundador@2027-01-01"
     autor: armando.albino
     razao: >-
       Overflow no serializador compacto do orjson.dumps ao fechar arrays
@@ -137,15 +135,13 @@ waivers:
       (langsmith e langgraph-sdk). Exposicao medida no codigo: o AGR nao chama
       orjson.dumps por codigo seu (o modulo carrega, por transitividade); o
       langgraph-sdk so o chama no RemoteGraph, que o AGR nao usa; o langsmith
-      so o chama no tracing. O arranque impoe LANGSMITH_TRACING=false e
-      LANGCHAIN_TRACING_V2=false (egresso.desligar_telemetria), mas o
-      langsmith le antes a LANGSMITH_TRACING_V2, que nao e imposta; nenhum
-      manifesto do repositorio a define. O ambiente dos pods de staging e prod
-      e NAO VERIFICADO. Dono:
+      so o chama no tracing e no Client, que o AGR nao usa; desde o KAM-629 o arranque impoe false nas quatro
+      variaveis que ele le (egresso.desligar_telemetria). Renovado a 2027-01-01:
+      a 3.13.0 continua a ser a ultima no PyPI, sem versao corrigida. Dono:
       armando.albino. Remove-se quando sair a versao corrigida do orjson e o
       lock subir para ela.
-    criado_em: 2026-12-22
-    expira_em: 2027-01-05
+    criado_em: 2027-01-01
+    expira_em: 2027-01-19
   # KAM-531. O fundador aceitou a licenca do leitor de PDF a 2026-12-27; o ADR-L018 tem a leitura.
   - gate: 11
     alvo: "pkg:pypi/pypdfium2@5.16.1"
