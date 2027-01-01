@@ -5,8 +5,8 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:cryp
 import { test } from "node:test";
 
 import { criarGestao } from "../src/gestao/app.ts";
-import { ListaInvalidaError, lerPessoas } from "../src/gestao/chaves.ts";
-import { COOKIE, Entrada, type Facto, sitioDe } from "../src/gestao/entrada.ts";
+import { ListaInvalidaError, chaveDe, lerPessoas } from "../src/gestao/chaves.ts";
+import { ANONIMAS_POR_MINUTO, COOKIE, Entrada, type Facto, sitioDe } from "../src/gestao/entrada.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, cookieDoPainel } from "../src/painel/sessao.ts";
 
 const ORIGEM = "https://gestao.exemplo.test";
@@ -166,6 +166,11 @@ test("a sessão acaba aos 15 minutos sem uso e às 4 horas, e com a chave retira
   a.lista(LISTA);
   assert.equal(await a.ver(cookie), 403, "voltar a pôr a chave não devolve a sessão");
   ({ cookie } = await a.entrar(ANA));
+  a.lista(linha("rui", RUI));
+  await a.entrar(RUI);
+  a.lista(LISTA);
+  assert.equal(await a.ver(cookie), 403, "basta que alguém leia a lista enquanto a chave está fora");
+  ({ cookie } = await a.entrar(ANA));
   a.lista(linha("outra", ANA));
   assert.equal(await a.ver(cookie), 403, "a chave passou para outro código");
   a.lista(LISTA);
@@ -178,9 +183,34 @@ test("a sessão acaba aos 15 minutos sem uso e às 4 horas, e com a chave retira
 test("cada chave tem no máximo três sessões, e a mais antiga acaba", async () => {
   const a = ambiente(LISTA);
   const cookies = [];
+  // Entrar outra vez no mesmo navegador acaba a sessão que lá estava.
+  const antes = (await a.entrar(ANA)).cookie;
+  assert.equal((await a.enviar("/entrar", await a.responder(ANA), { cookie: antes })).status, 303);
+  assert.equal(await a.ver(antes), 403);
   for (let i = 0; i < 4; i += 1) cookies.push((await a.entrar(ANA)).cookie);
   const doRui = (await a.entrar(RUI)).cookie;
   assert.deepEqual(await Promise.all([...cookies, doRui].map(a.ver)), [403, 200, 200, 200, 200]);
+});
+
+test("quem não tem chave não gasta a auditoria, nem apaga a falha de quem a tem", async () => {
+  const a = ambiente(LISTA);
+  for (let i = 0; i < ANONIMAS_POR_MINUTO + 5; i += 1) assert.equal((await a.enviar("/entrar", { lixo: "x" })).status, 403);
+  assert.equal(a.factos.length, ANONIMAS_POR_MINUTO);
+  assert.deepEqual([a.recusas.length, a.recusas.at(-1)], [ANONIMAS_POR_MINUTO + 1, "anonimas_a_mais"]);
+  assert.equal((await a.entrar(ANA, { marcas: PRESENTE })).estado, 403);
+  assert.deepEqual(a.factos.at(-1), ["falhou", "ana", false]);
+  assert.equal((await a.entrar(ANA)).estado, 303);
+  a.passar(MIN);
+  await a.enviar("/entrar", {}, { origin: "https://mau.test" });
+  assert.deepEqual([a.factos.at(-1), a.recusas.at(-1)], [["falhou", null, false], "origem"]);
+});
+
+test("sair com a sessão já acabada não escreve uma saída com a hora errada", async () => {
+  const a = ambiente(LISTA);
+  const { cookie } = await a.entrar(ANA);
+  a.passar(16 * MIN);
+  assert.equal((await a.enviar("/sair", {}, { cookie })).status, 303);
+  assert.deepEqual(a.factos, [["entrou", "ana", true]]);
 });
 
 test("sem se poder escrever na auditoria ninguém entra, e sair acaba a sessão na mesma", async () => {
@@ -211,7 +241,7 @@ test("o cookie da página não serve no painel das lojas, e o de lá não serve 
   const a = ambiente(LISTA);
   const { cookie } = await a.entrar(ANA);
   const valor = cookie.slice(COOKIE.length + 1);
-  for (const nome of [NOME_DO_COOKIE_DO_PAINEL, "kamba_gestao", "__Host-kamba_gestao2"]) assert.equal(await a.ver(`${nome}=${valor}`), 403);
+  for (const nome of [NOME_DO_COOKIE_DO_PAINEL, "kamba_registo", "kamba_gestao", "__Host-kamba_gestao2"]) assert.equal(await a.ver(`${nome}=${valor}`), 403);
   assert.equal(cookieDoPainel(cookie), null);
 });
 
@@ -221,7 +251,14 @@ test("a lista recusa-se toda com uma linha que não serve, e com a mesma chave e
   const outra = { ...chave(), spki: ANA.spki };
   const curta = b64(generateKeyPairSync("rsa", { modulusLength: 1024 }).publicKey.export({ format: "der", type: "spki" }));
   const p384 = b64(generateKeyPairSync("ec", { namedCurve: "secp384r1" }).publicKey.export({ format: "der", type: "spki" }));
+  // A mesma chave, com o ponto comprimido: outros octetos, e a mesma pessoa a contar por duas.
+  const { x = "", y = "" } = chaveDe("-7", ANA.spki)?.export({ format: "jwk" }) ?? {};
+  const comprimida = b64(Buffer.concat([Buffer.from("3039301306072a8648ce3d020106082a8648ce3d030107032200", "hex"),
+    Buffer.from([2 + ((Buffer.from(y, "base64url").at(-1) as number) & 1)]), Buffer.from(x, "base64url")]));
+  assert.ok(chaveDe("-7", comprimida));
   const mas: [string, string][] = [
+    [linha("rui", { ...chave(), spki: comprimida }), "chave_repetida"],
+    [linha("ana", RUI, "nomes"), "perfil_diferente"],
     [linha("ana", ANA).replace(/ \S+$/, ""), "sem_cinco_campos"],
     [linha("Ana", ANA), "codigo_invalido"],
     [linha("ana", ANA, "tudo"), "perfil_desconhecido"],
@@ -260,7 +297,8 @@ test("preparar uma chave dá a linha da lista, e recusa a que se copia ou não p
   assert.equal(copia.estado, 403);
   assert.match(copia.texto, /pode ser copiada/);
   assert.match((await criar(PRESENTE)).texto, /não pediu PIN/);
-  for (const r of [criar(PRESENTE | PROVOU, { pessoa: "ana\nrui" }), criar(PRESENTE | PROVOU, { pessoa: "ana pagamentos" }), criar(PRESENTE | PROVOU, { perfil: "tudo" }),
+  for (const r of [criar(PRESENTE | PROVOU, { pessoa: "ana\nrui" }), criar(PRESENTE | PROVOU, { pessoa: "ana pagamentos" }),
+    criar(PRESENTE | PROVOU, { pessoa: `${linha("rui", RUI)} #` }), criar(PRESENTE | PROVOU, { perfil: "tudo" }),
     criar(PRESENTE | PROVOU, { algoritmo: "-257" }), criar(PRESENTE | PROVOU, {}, chave().credencial), criar(PRESENTE | PROVOU, {}, c.credencial, "/entrar")]) {
     assert.equal((await r).estado, 403);
   }
@@ -287,6 +325,6 @@ test("só as páginas da chave têm guião, e só o nosso", async () => {
 });
 
 test("o endereço é a origem completa, em https", () => {
-  for (const mau of ["http://gestao.exemplo.test", `${ORIGEM}/`, `${ORIGEM}/x`, "gestao"]) assert.throws(() => sitioDe(mau), mau);
+  for (const mau of ["http://gestao.exemplo.test", `${ORIGEM}/`, `${ORIGEM}/x`, "gestao", "https://10.0.0.1", "https://[::1]"]) assert.throws(() => sitioDe(mau), mau);
   assert.deepEqual(sitioDe("http://localhost:3019"), { origem: "http://localhost:3019", nome: "localhost" });
 });

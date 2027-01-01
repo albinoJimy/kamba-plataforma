@@ -241,6 +241,9 @@ fora_dos_manifestos:
     maximo: 2
   - nome: uma pessoa ou uma medicao
     maximo: 4
+  # Ainda nao ha manifesto (KAM-653). Dois por processo, a dobrar na troca: e o tecto do papel, no `db/bootstrap.py`.
+  - nome: a pagina dos gestores
+    maximo: 4
 
 # Quantos `new Pool(`, `new Client(` e, em Python, `pg8000.dbapi.connect(` ha em cada ficheiro. Um a mais e um maximo por contar em cima.
 aberturas:
@@ -266,6 +269,8 @@ aberturas:
   - ficheiro: services/gwy/src/canais_internos.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/atendimento.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/gestao.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3
