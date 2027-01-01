@@ -264,12 +264,26 @@ function jaAprovou(v: unknown): readonly (readonly [string, string])[] {
   return nomes.length > 0 ? [["Já aprovou", `${nomes.join(", ")}. Falta outra pessoa, que verifica por si`]] : [];
 }
 
+/** O nome do banco escreveu-o a loja: entre aspas e curto, para não passar por uma frase desta página. */
+const conta = (banco: unknown, fim: unknown): string => `«${texto(banco).slice(0, 25)}», acaba em ${texto(fim)}`;
+
+function agoraRecebe(agora: Linha): string {
+  const onde = agora["fim"] ? conta(agora["banco"], agora["fim"]) : Object.keys(agora).length === 0 ? "não há conta escrita no painel" : "não há IBAN escrito no painel";
+  return onde + (agora["instrucoes"] === true ? ". Há também instruções de pagamento escritas à mão, que aqui não se vêem: veja-as com quem trata das lojas" : "");
+}
+
+/** O que a KAMBÁ respondeu da última vez que a conta desta loja mudou. */
+function respostaAnterior(r: Linha): string {
+  if (Object.keys(r).length === 0) return "nenhuma";
+  const qual = r["instancia"] === "recurso" ? "levantar a suspensão" : r["decisao"] === "rejeitar" ? "suspender" : "aceitar a mudança";
+  return `${qual}, a ${dia(r["em"])}`;
+}
+
 function mudanca(m: Linha): string {
-  const fim = (v: unknown): string => `acaba em ${texto(v)}`;
   let que: string;
   if (m["com_codigo"] === true) {
-    que = m["antes"] ? `de ${texto(m["banco_antes"])}, ${fim(m["antes"])}, para` : "a primeira conta escrita no painel,";
-    que += ` ${texto(m["banco"])}, ${fim(m["depois"])}`;
+    que = m["antes"] ? `de ${conta(m["banco_antes"], m["antes"])}, para ` : "passou a receber em ";
+    que += conta(m["banco"], m["depois"]);
     if (m["titular_mudou"] === true) que += ". O titular também mudou";
   } else {
     que = m["fonte"] === "nif" ? "mudou o NIF da loja" : m["fonte"] === "conta" ? "mudou a conta" : "mudou a conta ou o NIF";
@@ -278,7 +292,7 @@ function mudanca(m: Linha): string {
     m["confirmada"] === true ? "Confirmada com o código do dono"
     : m["com_codigo"] !== true ? "Sem código do dono: não se sabe quem a fez"
     : m["dono_novo"] === true ? "Deram o código do dono, mas o telefone dele tinha mudado há menos de 30 dias"
-    : "Deram o código do dono, mas mudou mais alguma coisa na conta";
+    : "Deram o código do dono, mas o telefone dele tinha mudado há pouco, ou mudou com ela outra coisa da conta";
   return `${dia(m["em"])}: ${que}. ${quem}`;
 }
 
@@ -299,7 +313,9 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
   const contas = ordem.map((l) => objecto(l["conta"]));
   const mudancas = contas.flatMap((c) => lista(c["mudancas"])).sort((a, b) => Date.parse(texto(b["em"])) - Date.parse(texto(a["em"])));
   const detalhe = contas.find((c) => "por_pagar" in c);
-  const agora = objecto(detalhe?.["agora"]);
+  // Suspensa, ou já mandada suspender e a chegar à loja dentro de minutos.
+  const mandada = texto(detalhe?.["a_suspender"]);
+  const parada = suspensa || mandada !== "";
   // Cada caso conta desde a primeira mudança dele: a contagem mais larga é a do mais antigo.
   const pagas = contas.map((c) => objecto(c["pagas"])).sort((a, b) => numero(b["n"]) - numero(a["n"]))[0] ?? {};
   const porPagar = objecto(detalhe?.["por_pagar"]);
@@ -309,10 +325,12 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
     ...ficha,
     ...base(principal, "casos"),
     segundos: Math.max(...ordem.map((l) => numero(l["segundos"]))),
-    urgente: grave && !suspensa,
-    ...(suspensa
+    urgente: grave && !parada,
+    ...(parada
       ? {
-          espera: "A loja já está suspensa, e os clientes não podem comprar.",
+          espera: suspensa
+            ? "A loja já está suspensa, e os clientes não podem comprar."
+            : `Alguém já mandou suspender esta loja, a ${dia(mandada)}. Chega-lhe dentro de minutos.`,
           respostas: [{ comando: "nao-suspender", nome: "Aceitar a mudança", quem: UMA,
             efeito: "Depois de falar com o dono. A loja continua suspensa: levanta-se à parte, e por outra pessoa." }],
         }
@@ -320,10 +338,11 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
     factos: [
       ...mudancas.map((m, i): [string, string] => [i === 0 ? "A última mudança" : "Antes dessa", mudanca(m)]),
       ...(detalhe === undefined ? [] : [
-        ["Recebe agora em", agora["fim"] ? `${texto(agora["banco"])}, acaba em ${texto(agora["fim"])}` : "não há conta escrita no painel"] as [string, string],
+        ["Recebe agora em", agoraRecebe(objecto(detalhe["agora"]))] as [string, string],
         ...(detalhe["nif"] ? [["NIF de agora", `acaba em ${texto(detalhe["nif"])}`] as [string, string]] : []),
         ["Pago por transferência desde a primeira mudança", `${plural(numero(pagas["n"]), "encomenda", "encomendas")}, ${dinheiro(pagas["minor"])}`] as [string, string],
         ["Por pagar agora", `${plural(numero(porPagar["n"]), "encomenda", "encomendas")}, ${dinheiro(porPagar["minor"])}`] as [string, string],
+        ["Última resposta da KAMBÁ a uma mudança da conta desta loja", respostaAnterior(objecto(detalhe["resposta"]))] as [string, string],
       ]),
       ...(prazos.length > 0 ? [["Responder até", dia(prazos[0])] as [string, string]] : []),
     ],
