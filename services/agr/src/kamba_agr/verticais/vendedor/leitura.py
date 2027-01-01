@@ -342,7 +342,7 @@ def regra_incerta(texto: str, intencao: str | None) -> bool:
     return intencao == "preco_stock" and _COBRAM.search(dito) is not None
 
 
-_SIM_OU_NAO: Final = re.compile(r"^\W*(?:sim|nao)\W*$")
+_SIM_OU_NAO: Final = re.compile(r"^\W*(?:afinal\W+)?(?:sim|nao)\W*$")
 
 
 def so_sim_ou_nao(texto: str) -> bool:
@@ -487,7 +487,10 @@ _VER: Final = re.compile(
     r"^\W*(?:o )?(?:meu )?carrinho\W*$|\bquanto (?:fica|e|da|custa) (?:isso )?(?:tudo|ao todo)\b|"
     r"\bquanto (?:fica|e|da) (?:o )?total\b|"
     r"^\W*(?:quero )?(?:finaliz\w+|confirm\w+|fechar?|concluir)(?: (?:a compra|o pedido|a encomenda))?\W*$|"
-    r"^\W*(?:nao(?: quero)? |e )?(?:mais nada|so isso|tudo)\W*$"
+    # KAM-639: «pronto é só isso», «não, é tudo», «nada mais, obrigado».
+    r"^\W*(?:(?:pronto|ok|nao|quero|e|sim|entao|por (?:agora|hoje|enquanto))\W+)*"
+    r"(?:mais nada|nada mais|so isso|(?:(?:es)?ta )?tudo|pronto)"
+    r"(?:\W+(?:mesmo|por (?:agora|hoje|enquanto)|por favor|pfv|(?:muito )?obrigad[oa]))*\W*$"
 )
 #: O que pode sobrar a volta de um pedido do resumo sem pedir mais nada: «ok, e quanto fica tudo?».
 _LIGA: Final = re.compile(r"^(?:(?:e|ok|sim|entao|agora|ja|afinal|por favor|pfv|obrigad[oa])\W*)*$")
