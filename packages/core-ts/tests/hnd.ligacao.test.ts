@@ -146,7 +146,10 @@ describe("KAM-448 — ligar o atendimento de uma loja", () => {
 
     // Parou a meio: a volta seguinte acaba.
     m.chatwoot.falhaEm = "PATCH /accounts";
-    await assert.rejects(m.ligar(A));
+    // E não tranca a reparação dos segredos, que é para o que o comando se repete.
+    for (const c of Object.keys(m.projecto.segredos)) delete m.projecto.segredos[c];
+    assert.ok((await m.ligar(A)).gravados.length > 0);
+    assert.notEqual(conta.name, `Boutique da Ana · kamba-${A}`);
     m.chatwoot.falhaEm = null;
     assert.equal((await m.ligar(A)).accountId, accountId);
     assert.deepEqual([conta.name, conta.locale, caixa.name], [`Boutique da Ana · kamba-${A}`, "pt", "WhatsApp"]);

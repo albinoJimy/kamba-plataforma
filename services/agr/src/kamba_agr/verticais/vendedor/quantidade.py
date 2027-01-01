@@ -156,7 +156,9 @@ _JUNTA: Final = frozenset("e mais tambem ainda".split())
 #: «mais uma vez», «e um colega», «e uma factura»: o que se conta com um «um» e nao e do catalogo.
 _UM_QUE_NAO_E_ARTIGO: Final = frozenset(
     "vez momento bocado bocadinho pouco instante abraco beijo bom boa feliz favor colega pessoa funcionario atendente "
-    "ajuda desconto factura fatura recibo comprovativo morada endereco encomenda pedido nota".split()
+    "ajuda desconto factura fatura recibo comprovativo morada endereco encomenda pedido nota "
+    "entrega contacto numero conselho cor tamanho coisa pergunta duvida problema reembolso reclamacao informacao foto fotografia "
+    "saco embrulho cartao mensagem observacao troca devolucao data dia hora semana prazo opcao sugestao outra outro".split()
 )
 
 
@@ -370,17 +372,17 @@ def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = Fal
     return Leitura(1) if artigo else SEM_QUANTIDADE
 
 
-def comeca_por_quantidade(texto: str) -> bool:
+def comeca_por_quantidade(texto: str, *, com_carrinho: bool = False) -> bool:
     """Se uma das mensagens **abre** com a quantidade: «200 camisas», «duas da azul».
 
     O «uma» nao conta: «uma pergunta» nao e um pedido, e «uma camisa» le-se pelo verbo. Conta
-    depois de um «e» ou de um «mais» (KAM-639): «e um cabo usb» junta-se ao que ja se pediu.
+    depois de um «e» ou de um «mais», com um carrinho aberto (KAM-639): «e um cabo usb» junta-se ao que ja se pediu.
     """
     for linha in texto.split("\n"):
         palavras = [p for p in _palavras(_normalizar(linha)) if p not in ("|", "\n")]
         junta = False
-        while palavras and palavras[0] in _ABERTURA | _JUNTA:
-            junta = palavras.pop(0) in _JUNTA
+        while palavras and palavras[0] in (_ABERTURA | _JUNTA if com_carrinho else _ABERTURA):
+            junta = palavras.pop(0) in _JUNTA and com_carrinho
         abre = bool(palavras) and (
             palavras[0].isdigit()
             or re.fullmatch(r"x\d+", palavras[0]) is not None

@@ -88,6 +88,7 @@ from .arestas import (
     BAIRRO_DE_OUTRA_ZONA,
     ENTREGA_POR_LER,
     FORA_DAS_ZONAS,
+    DIA_COM_A_LOJA,
     FORA_DESTAS_ZONAS,
     MORADA_POR_REPETIR,
     SEM_LEVANTAMENTO,
@@ -739,6 +740,7 @@ TEXTOS_DA_ENTREGA: Final = {
     "varias_zonas": "Esse sítio pode ser em mais do que uma zona.",
     # KAM-642, *proposta*. A quem ainda nao viu a lista das zonas.
     "fora_destas_zonas": "Esse sítio não está nas zonas de entrega da loja, que são as desta lista.",
+    "dia_com_a_loja": "O dia e a hora da entrega são com a loja, e eu não os posso marcar.",
     "fora_das_zonas": "Esse sítio não está nas zonas de entrega da loja.",
     # Quem escreveu o nome de outra maneira ainda pode acertar: um erro de escrita nao e um «nao».
     "ou_levantar": (
@@ -996,8 +998,8 @@ FRASE_DO_AVISO: Final = {
     ),
     # KAM-646. *Proposta*.
     PEDIDO_JA_REGISTADO: (
-        "Esse pedido já ficou registado, e não precisa de o confirmar outra vez. Para "
-        "ver como está, escreva: o meu pedido."
+        "Esse pedido já ficou registado. Para ver como está, escreva: o meu pedido. "
+        "Para comprar outra vez, diga-me o que procura."
     ),
     REFERENCIA_EM_FALTA: (
         "Diga-me o número do pedido e eu consulto-o."
@@ -1090,6 +1092,7 @@ FRASE_DO_AVISO: Final = {
     ZONA_INDISPONIVEL: TEXTOS_DA_ENTREGA["zona_indisponivel"],
     ZONA_POR_ESCOLHER: TEXTOS_DA_ENTREGA["varias_zonas"],
     FORA_DESTAS_ZONAS: TEXTOS_DA_ENTREGA["fora_destas_zonas"],
+    DIA_COM_A_LOJA: TEXTOS_DA_ENTREGA["dia_com_a_loja"],
     FORA_DAS_ZONAS: TEXTOS_DA_ENTREGA["fora_das_zonas"],
     BAIRRO_DE_OUTRA_ZONA: TEXTOS_DA_ENTREGA["bairro_de_outra_zona"],
     PIN_ANTES_DA_ZONA: TEXTOS_DA_ENTREGA["pin_antes_da_zona"],

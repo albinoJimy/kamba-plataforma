@@ -56,7 +56,7 @@ import {
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
-import { FORMA_DE_KZ } from "./validacao.ts";
+import { FORMA_DE_KZ } from "./kz.ts";
 import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 export { cabecalhos };

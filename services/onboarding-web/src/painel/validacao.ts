@@ -38,6 +38,7 @@
 import { lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import { PRECO_TIPOS, type PrecoTipo } from "./comercio.ts";
+import { FORMA_DE_KZ } from "./kz.ts";
 
 /** Unidades menores por kwanza. */
 export const CENTIMOS_POR_KZ = 100n;
@@ -73,12 +74,6 @@ export interface PedidoValido {
 
 export type Leitura = { readonly tipo: "ok"; readonly pedido: PedidoValido } | { readonly tipo: "erro"; readonly campo: string };
 
-/**
- * Um valor em Kz como o painel o mostra (KAM-644): «1500», «1 500», «1.500», «1.500,00», com ou sem «Kz» no fim.
- * Os milhares são de três em três, com o mesmo separador. «1.5», «1,500» e «15.00» podiam ser duas quantias, e não passam.
- * É texto porque o guião da página do produto usa a mesma.
- */
-export const FORMA_DE_KZ = "^([0-9]{1,15}|[0-9]{1,3}([ .])[0-9]{3}(?:\\2[0-9]{3}){0,3})(?:,([0-9]{2}))?(?: ?kz)?$";
 const VALOR_EM_KZ = new RegExp(FORMA_DE_KZ, "i");
 
 /** O valor sem separadores, com os cêntimos à parte, ou `null` se não se percebe. */

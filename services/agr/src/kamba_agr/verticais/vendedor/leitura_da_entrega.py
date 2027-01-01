@@ -375,7 +375,7 @@ def ler(texto: str) -> Dito:
     if _SO_EM_CASA.match(dito):
         return Dito(ENTREGAR)
     if _PEDE_EM_CASA.match(resto) and not _DE_TEMPO.search(resto):
-        return Dito(ENTREGAR)
+        return Dito(ENTREGAR, _num_sitio(resto))
     if _MUDA.search(resto) and not pergunta:
         return Dito(MUDAR)
     if _MUDA_A_MORADA.match(dito):
@@ -403,7 +403,7 @@ def ler(texto: str) -> Dito:
         if corte is not None and corte.start() > 0 and e_de_morada(texto[: corte.start()]):
             return Dito(MORADA, texto[: corte.start()].strip(), resto=True)
         return Dito(MORADA, texto.strip(), resto=pergunta, certo=certo)
-    if intencao_por_regras(resto) == "comprar" or _MEXE_NO_CARRINHO.search(resto) or compra_pela_quantidade(texto):
+    if intencao_por_regras(resto) == "comprar" or _MEXE_NO_CARRINHO.search(resto) or compra_pela_quantidade(texto, com_carrinho=True):
         return Dito(FORA)
     intencao = intencao_por_regras(resto)
     if intencao in ("encomenda", "pagamento_estado", "preco_stock", "info_loja"):
@@ -411,7 +411,7 @@ def ler(texto: str) -> Dito:
     if _NA_LOJA.search(resto):
         return Dito(LEVANTAR)
     if _ENTREGA.search(resto) and not diz_onde(texto):
-        return Dito(ENTREGAR)
+        return Dito(ENTREGAR, _num_sitio(resto))
     if nega_levantar is not None:
         return Dito(ENTREGAR)
     if _MUDOU_DE_IDEIAS.search(resto):
@@ -428,6 +428,17 @@ def ler(texto: str) -> Dito:
     if _SO_DIZ_QUANDO.match(dito):
         return Dito(FORA if fala_de_quando(texto, True) else ESPERA)
     return Dito(FRACO, texto.strip(), certo=False)
+
+
+#: «quero que entreguem na Maianga»: a entrega, e num sitio que nao e «em casa».
+_NUM_SITIO: Final = re.compile(
+    r"\b(?:em|n[ao]s?|para|ate)\s+(?:(?:a|o|as|os|minha|nossa)\s+)*(?!(?:casa|domicilio|mim|nos|ca|aqui|hoje|amanha|isso|ja|entrega|receber|que|loja)\b)([^\W\d_]{3,})"
+)
+
+
+def _num_sitio(dito: str) -> str:
+    achado = _NUM_SITIO.search(dito)
+    return achado[1] if achado else ""
 
 
 def juntas(lidas: Sequence[tuple[str, Dito]]) -> list[tuple[tuple[str, ...], Dito]]:

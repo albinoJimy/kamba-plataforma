@@ -229,6 +229,10 @@ async def _o_mais_barato_da_lista(deps: Dependencias, estado: Mapping[str, Any])
     linhas = [l for l in lido.data.get("linhas") or () if str(l["sku"]) in precos] if precos else []
     if len(linhas) < 2:
         return None
+    esgotados = {f.sku for f in lido.facts if f.kind == "stock" and f.value == 0}
+    linhas = [l for l in linhas if str(l["sku"]) not in esgotados]
+    if not linhas:
+        return None  # tudo esgotado: mostram-se os mais baratos da loja
     return {"ofertas": (_oferta_crua(min(linhas, key=lambda l: int(precos[str(l["sku"])]))),)}
 
 

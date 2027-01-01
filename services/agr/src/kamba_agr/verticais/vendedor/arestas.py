@@ -212,7 +212,7 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.31.0:** um campo que atravessa turnos, `fotos_vistas`, atras da flag `KAMBA_FOTO_DO_PRODUTO` (KAM-362). Um
 #: *checkpoint* de antes le-se sem ele. Sem no nem aresta.
 #: **1.31.1:** as chaves `antes` e `voltou` na `entrega` do `cart`, de quem ja tinha dado a morada e passou por levantar, e o
-#: aviso `PEDIDO_JA_REGISTADO` (KAM-646).
+#: aviso `PEDIDO_JA_REGISTADO` (KAM-646), com a `reposta`.
 VERSAO_DO_GRAFO: Final = "1.31.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
@@ -547,6 +547,8 @@ ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
 ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
 FORA_DAS_ZONAS: Final = "FORA_DAS_ZONAS"
 FORA_DESTAS_ZONAS: Final = "FORA_DESTAS_ZONAS"
+#: KAM-642. «amanhã» em resposta a uma pergunta da entrega: sai com ela outra vez.
+DIA_COM_A_LOJA: Final = "DIA_COM_A_LOJA"
 BAIRRO_DE_OUTRA_ZONA: Final = "BAIRRO_DE_OUTRA_ZONA"
 PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
 PIN_POR_LER: Final = "PIN_POR_LER"
@@ -561,6 +563,7 @@ AVISOS_DA_ENTREGA: Final = (
     ZONA_POR_ESCOLHER,
     FORA_DAS_ZONAS,
     FORA_DESTAS_ZONAS,
+    DIA_COM_A_LOJA,
     BAIRRO_DE_OUTRA_ZONA,
     PIN_ANTES_DA_ZONA,
     PIN_POR_LER,

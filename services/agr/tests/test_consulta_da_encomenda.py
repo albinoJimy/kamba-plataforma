@@ -322,7 +322,8 @@ class TestConsulta(unittest.TestCase):
         self.assertEqual(len(c.lista), 3)
 
     def test_falta_de_outra_coisa_nao_fala_de_pedidos(self) -> None:
-        for frase in ("quanto falta para chegar?", "vou pagar com multicaixa", "vou pagar amanhã o carregador"):
+        for frase in ("quanto falta para chegar?", "vou pagar com multicaixa", "vou pagar amanhã o carregador", "quanto tenho de pagar pela camisa?",
+                      "quanto tenho de pagar por 2 camisas?", "quanto devo pagar pela entrega?"):
             self.assertFalse(leitura_do_texto.fala_do_que_falta_pagar(frase), frase)
         self.assertFalse(leitura_do_texto.fala_do_que_falta_pagar("já paguei, quanto falta pagar?"))
 

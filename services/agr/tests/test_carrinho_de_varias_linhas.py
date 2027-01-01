@@ -397,7 +397,7 @@ class TestAlterarERemover(ComVariasLinhas):
             self.assertIn(FRASE_DO_AVISO["PEDIDO_JA_REGISTADO"], self.texto)
             self.assertNotIn(FRASE_DO_AVISO["STALE_CONFIRMATION"], self.texto)
         self.assertEqual(len(self.com.encomendas), 1)
-        self.assertEqual(self.diz("o meu pedido")["intent"], "estado_pedido")
+        self.assertEqual(self.diz("o meu pedido")["intent"], "encomenda")
 
     def test_remover_a_ultima_esvazia_e_diz(self) -> None:
         self.diz("quero comprar uma camisa azul")
@@ -799,6 +799,9 @@ class TestOQueSeEscreve(ComVariasLinhas):
             (("bom dia, quanto fica tudo?", "ver carrinho", "obrigado"), self.TODAS),
             (("quanto fica tudo?", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
             (("ok", "tira a camisa", "quanto fica tudo?"), {PERFUME: 2, ARROZ: 1}),
+            (("vou pagar", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("quanto devo?", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("tira a camisa", "vou pagar"), {PERFUME: 2, ARROZ: 1}),
         ):
             with self.subTest(textos=textos):
                 self.nova_conversa(_loja())
@@ -814,6 +817,7 @@ class TestOQueSeEscreve(ComVariasLinhas):
         for textos, linhas in (
             (("ok", "quero comprar 1 saco arroz", "quanto fica tudo?"), {CAMISA: 1, ARROZ: 1}),
             (("quanto fica tudo?", "2 perfume rosa"), {CAMISA: 1, PERFUME: 2}),
+            (("vou pagar", "quero comprar 1 saco arroz"), {CAMISA: 1, ARROZ: 1}),
             (("quero comprar 2 perfume rosa", "confirmar"), {CAMISA: 1, PERFUME: 2}),
         ):
             with self.subTest(textos=textos):
@@ -823,6 +827,11 @@ class TestOQueSeEscreve(ComVariasLinhas):
                 self.assertEqual(self.linhas(final), linhas)
                 self.assertNotIn(REPETIR, self.texto)
                 self.assertEqual(self.com.encomendas, {})
+        # Sem artigo a vista, o «ok» e um pedido do resumo, e tambem nao passa a frente.
+        self.nova_conversa(_loja())
+        self.encher()
+        self.diz("ver carrinho")
+        self.assertEqual(self.linhas(self.lote("ok", "quero comprar 1 saco arroz")), {**self.TODAS, ARROZ: 2})
 
     def test_o_que_ficou_mesmo_por_tratar_continua_a_dizer_se(self) -> None:
         for textos in (
@@ -852,7 +861,7 @@ class TestOQueSeEscreve(ComVariasLinhas):
     def test_o_que_comeca_por_mais_e_nao_e_artigo_nao_se_compra(self) -> None:
         for frase in (
             "mais uma pergunta", "mais uma vez obrigado", "e um colega", "e uma factura", "mais 2 dias",
-            "e 1 saco arroz?", "e um bom ano",
+            "e 1 saco arroz?", "e um bom ano", "e um conselho", "e uma cor diferente",
         ):
             with self.subTest(frase):
                 self.nova_conversa(_loja())
@@ -860,6 +869,12 @@ class TestOQueSeEscreve(ComVariasLinhas):
                 final = self.diz(frase)
                 self.assertEqual(self.linhas(final), {CAMISA: 1})
                 self.assertNotEqual(final["intent"], "comprar")
+
+    def test_sem_carrinho_juntar_nao_muda_nada(self) -> None:
+        for frase in ("e um perfume rosa", "e um conselho", "mais 2 perfume rosa"):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.assertNotEqual(self.diz(frase)["intent"], "comprar")
 
     def test_quem_diz_que_acabou_le_o_resumo(self) -> None:
         for frase in ("pronto é só isso", "pronto", "não, é tudo", "nada mais, obrigado", "está tudo", "só isso por agora",

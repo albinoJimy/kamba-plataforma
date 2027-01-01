@@ -668,7 +668,7 @@ def classify(deps: Dependencias):
             return {"intent": "encomenda"}
         if intencao in (None, "produto", "preco_stock", "comprar") and (
             respondeu_a_quantidade(deps, estado, texto)
-            or compra_pela_quantidade(lido)
+            or compra_pela_quantidade(lido, com_carrinho=carrinho_vivo(deps, estado) is not None)
             or (deps.codigo_do_artigo and (quantas_do_codigo(texto) or 1) > 1)
             or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
         ):
@@ -693,7 +693,7 @@ def classify(deps: Dependencias):
         ):
             # KAM-387: «quero esse» a frente de varios. Nenhum e «esse»: mostram-se outra vez.
             return _repetir(estado, aberta.opcoes, "ambigua")
-        if deps.entrega and intencao not in ("humano", "comprar") and fala_de_quando(
+        if deps.entrega and intencao not in ("humano", "comprar", "encomenda", "pagamento_estado") and fala_de_quando(
             texto, escolha_da_entrega(estado).get("modo") == ENTREGA
         ):
             return _servir(estado, DIA_DA_ENTREGA, aberta)  # KAM-642

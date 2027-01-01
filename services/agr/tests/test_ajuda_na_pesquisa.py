@@ -126,7 +126,7 @@ class TestPeloPreco(ComAjuda):
         return self.texto + str(self.c.saida.listas[-1])
 
     def test_o_mais_barato_mostra_os_precos_mais_baixos(self) -> None:
-        for frase in ("o mais barato", "qual é o mais barato que têm?", "quanto custa o mais em conta?"):
+        for frase in ("o mais barato", "qual é o mais barato que têm?", "quanto custa o mais em conta?", "qual o preço mais baixo?"):
             with self.subTest(frase):
                 self.conversa(self.catalogo).turno(frase)
                 self.assertEqual(self.c.backend.perguntas[-1][1], {"pelo_preco": ""})
@@ -157,8 +157,16 @@ class TestPeloPreco(ComAjuda):
         self.assertEqual([o["sku"] for o in final["ofertas"]], ["luvas"])
         self.assertEqual(len(c.backend.perguntas), pedidas, "nao se pesquisa a loja inteira")
 
+    def test_o_mais_barato_da_lista_salta_o_esgotado(self) -> None:
+        c = self.conversa((*self.catalogo, Produto("cinto", "Cinto Preto", "fixo", 100_000, 0)))
+        c.backend.categorias = ("moda",)
+        c.turno("quanto custa uma bicicleta?")
+        c.turno("cat:moda", tipo="interactive")
+        self.assertIn("opt:cinto", self.lista)
+        self.assertEqual([o["sku"] for o in c.turno("o mais barato")["ofertas"]], ["luvas"])
+
     def test_quem_nomeia_um_artigo_pesquisa_como_sempre(self) -> None:
-        for frase in ("a camisa mais barata", "camisa até 2000", "até 20 dólares", "até amanhã", "até logo"):
+        for frase in ("a camisa mais barata", "camisa até 2000", "até 20 dólares", "até amanhã", "até logo", "tem até 128?"):
             self.assertIsNone(leitura_do_texto.so_pelo_preco(frase), frase)
 
     def test_o_desconto_e_da_loja_e_nunca_do_assistente(self) -> None:
@@ -167,8 +175,11 @@ class TestPeloPreco(ComAjuda):
                 self.conversa(self.catalogo).turno(frase)
                 self.assertTrue(self.texto.endswith(textos.TEXTOS_DOS_ASSUNTOS["desconto"]), self.texto)
                 self.assertEqual(self.c.saida.enviadas[-1][2], (COLEGA,))
-        self.conversa(self.catalogo).turno("quanto custa a saia com desconto?")
-        self.assertIn("Saia Comprida", self.ditas())
+        for frase in ("quanto custa a saia com desconto?", "quero a saia comprida com desconto", "têm saia comprida com desconto?", "qual o melhor preço da saia comprida?"):
+            with self.subTest(frase):
+                self.conversa(self.catalogo).turno(frase)
+                self.assertIn("Saia Comprida", self.ditas())
+                self.assertNotIn(textos.TEXTOS_DOS_ASSUNTOS["desconto"], self.texto)
 
 
 class TestSemResultados(ComAjuda):
