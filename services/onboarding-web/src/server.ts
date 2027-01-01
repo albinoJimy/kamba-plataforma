@@ -155,6 +155,7 @@ import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { documentosLigados, entregaFechada } from "./lote/documentos/configuracao.ts";
 import { ClienteDoLote, portasDoGuia } from "./guia_pelo_lote.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE } from "./lote/interno.ts";
+import { comCausa } from "./causa.ts";
 import { LigadorPorHttp, REF_DA_CREDENCIAL_DOS_CANAIS } from "./ligador.ts";
 import { CanalPeloCom } from "./painel/canal.ts";
 import { ComercioPorHttp } from "./painel/comercio.ts";
@@ -193,6 +194,12 @@ import { paginaDeRegisto } from "./pagina.ts";
 // Antes de tudo o resto: a partir daqui, um erro por tratar sai como uma linha
 // sem conteúdo, e não como a pilha com a mensagem no `stderr` (KAM-068).
 const log = instalar(SERVICE);
+
+/** As chamadas aos outros serviços, com a causa de cada falha no registo (KAM-628). */
+const aoCom = comCausa("com", log);
+const aoAgr = comCausa("agr", log);
+const aoLote = comCausa("lote", log);
+const aoGwy = comCausa("gwy", log);
 
 const VARIAVEL_DO_AMBIENTE = "KAMBA_AMBIENTE";
 
@@ -517,7 +524,8 @@ const clienteDosDocumentos = ((): ClienteDosDocumentos | undefined => {
   }
   return new ClienteDosDocumentos({
     base: URL_DO_LOTE,
-    credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+    credencial: aoLote.credencial(() => secrets.get(REF_DA_CREDENCIAL_DO_LOTE)), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+    buscar: aoLote.buscar,
   });
 })();
 const registo = new Registo({
@@ -567,7 +575,7 @@ const repositorioDoGuia: RepositorioDoGuia =
 
 /** O cliente da rota interna do lote, só com ela. A credencial lê-se a cada pedido: roda. */
 const clienteDoLote = GUIA_PELO_LOTE
-  ? new ClienteDoLote({ base: URL_DO_LOTE, credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE) }) // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+  ? new ClienteDoLote({ base: URL_DO_LOTE, buscar: aoLote.buscar, credencial: aoLote.credencial(() => secrets.get(REF_DA_CREDENCIAL_DO_LOTE)) }) // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
   : null;
 
 function montarGuia(): OpcoesDoGuia | undefined {
@@ -610,7 +618,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     casos,
     repositorio: repositorioDoGuia,
     capacidade: lista,
-    ligador: new LigadorPorHttp(valores.gwy, () => secrets.get(REF_DA_CREDENCIAL_DOS_CANAIS), fetch, (erro) => log.excepcao(erro, "canais_sem_resposta")), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DOS_CANAIS do ligador.ts e a dona do nome; alcanca gwy_canais_token
+    ligador: new LigadorPorHttp(valores.gwy, aoGwy.credencial(() => secrets.get(REF_DA_CREDENCIAL_DOS_CANAIS)), aoGwy.buscar, (erro) => log.excepcao(erro, "canais_sem_resposta")), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DOS_CANAIS do ligador.ts e a dona do nome; alcanca gwy_canais_token
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },
@@ -875,7 +883,7 @@ async function montarConversa(): Promise<{ conversa?: OpcoesDaConversa; foto?: O
   }
   const pool = poolDe(URL_DA_APP, "app", LIGACOES_DA_APP);
   const portas = conversaPeloPool(pool);
-  const invocar = invocadorPorHttp({ agr: URL_DO_AGR, credencial: () => secrets.get("agr_painel_token") });
+  const invocar = invocadorPorHttp({ agr: URL_DO_AGR, buscar: aoAgr.buscar, credencial: aoAgr.credencial(() => secrets.get("agr_painel_token")) });
   // KAM-243: a foto do dono vai pelo mesmo *pool*, o mesmo contexto do dono e a
   // mesma credencial do AGR, e precisa do STO. Sem ele (só em `dev`), a rota da
   // foto responde 503 e a conversa serve igual.
@@ -920,7 +928,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     log.info({ outcome: "painel_desligado" });
     return undefined;
   }
-  const comercio = new ComercioPorHttp(com, await secrets.get("com_internal_token"));
+  const comercio = new ComercioPorHttp(com, await secrets.get("com_internal_token"), aoCom.buscar);
   const { conversa, foto } = await montarConversa();
   const emailDeEntrada = await montarEmailDeEntrada();
   const saidaDaLoja = montarSaida(emailDeEntrada?.contacto);
@@ -956,7 +964,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     // KAM-410: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página Social.
     pagamento:
       process.env["KAMBA_CONFIRMAR_NO_PAINEL"]?.trim() === "ligada" && CONVERSA_MONTA
-        ? pagamentoPeloAgr({ agr: URL_DO_AGR, credencial: () => secrets.get("agr_painel_token") })
+        ? pagamentoPeloAgr({ agr: URL_DO_AGR, buscar: aoAgr.buscar, credencial: aoAgr.credencial(() => secrets.get("agr_painel_token")) })
         : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
@@ -964,7 +972,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     // KAM-614: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página do pagamento.
     fotografiaNova:
       process.env["KAMBA_FOTO_DO_PRODUTO"]?.trim() === "ligada" && CONVERSA_MONTA
-        ? fotografiaPeloAgr({ agr: URL_DO_AGR, credencial: () => secrets.get("agr_painel_token") })
+        ? fotografiaPeloAgr({ agr: URL_DO_AGR, buscar: aoAgr.buscar, credencial: aoAgr.credencial(() => secrets.get("agr_painel_token")) })
         : undefined,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.
     avisosAoDono:
@@ -1016,7 +1024,8 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
     social: CONVERSA_MONTA
       ? socialPeloAgr({
           agr: URL_DO_AGR,
-          credencial: () => secrets.get("agr_painel_token"),
+          buscar: aoAgr.buscar,
+          credencial: aoAgr.credencial(() => secrets.get("agr_painel_token")),
           // Só `https` fora de `dev` (decisão do fundador de 2026-11-23, A).
           aceitarHttp: env === "dev",
         })
