@@ -560,6 +560,27 @@ class TestACopia(ComDados):
         self.escreve("quero comprar duas camisas azuis e quero ver os meus dados")
         self.assertTrue(self.texto.endswith(f"{T['outra_mensagem']}\n{T['copia']}"), self.texto)
 
+    def test_so_a_copia_nao_manda_repetir_mensagem_nenhuma(self) -> None:
+        """KAM-638, staging, 2027-01-01: o «quero» do proprio pedido passava por uma compra."""
+        for texto in (
+            "quero uma cópia dos meus dados",
+            "Bom dia, gostava de receber uma cópia dos meus dados, por favor",
+            "quero ver os meus dados",
+            "quero saber que dados têm sobre mim",
+        ):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                self.escreve(texto)
+                self.assertTrue(self.texto.endswith(T["copia"]), self.texto)
+                self.assertNotIn(T["outra_mensagem"], self.texto)
+
+    def test_o_quero_que_serve_a_copia_e_a_compra_conta(self) -> None:
+        for texto in ("quero uma cópia dos meus dados e uma camisa azul", "quero ver os meus dados, e quanto custa a camisa?"):
+            with self.subTest(texto=texto):
+                self.nova_conversa(_loja())
+                self.escreve(texto)
+                self.assertIn(T["outra_mensagem"], self.texto)
+
     def test_a_meio_das_perguntas_nao_e_a_resposta(self) -> None:
         for passo in ("nome", "numero", "outro_numero", "nif", "segundo_contacto", "email", "observacoes"):
             for texto in ("Cópia dos meus dados", "quero uma cópia dos meus dados", "Que dados têm sobre mim?"):

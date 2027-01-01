@@ -479,3 +479,36 @@ def compra_pela_quantidade(texto: str) -> bool:
             )
         )
     )
+
+
+#: O resumo do carrinho, pedido por escrito: «ver carrinho», «quanto fica tudo?», «finalizar».
+_VER: Final = re.compile(
+    r"\b(?:ver|mostra\w*) (?:o )?(?:meu )?carrinho\b|\bo que (?:tenho|esta) no (?:meu )?carrinho\b|"
+    r"^\W*(?:o )?(?:meu )?carrinho\W*$|\bquanto (?:fica|e|da|custa) (?:isso )?(?:tudo|ao todo)\b|"
+    r"\bquanto (?:fica|e|da) (?:o )?total\b|"
+    r"^\W*(?:quero )?(?:finaliz\w+|confirm\w+|fechar?|concluir)(?: (?:a compra|o pedido|a encomenda))?\W*$|"
+    r"^\W*(?:nao(?: quero)? |e )?(?:mais nada|so isso|tudo)\W*$"
+)
+#: O que pode sobrar a volta de um pedido do resumo sem pedir mais nada: «ok, e quanto fica tudo?».
+_LIGA: Final = re.compile(r"^(?:(?:e|ok|sim|entao|agora|ja|afinal|por favor|pfv|obrigad[oa])\W*)*$")
+
+
+def so_pede_o_resumo(texto: str) -> bool:
+    """Se a mensagem pede o resumo do carrinho, e mais nada (KAM-638)."""
+    dito = sem_acento_minusculo(texto)
+    resto = _VER.sub(" ", dito).strip(" ,.;:!?\n")
+    return bool(_VER.search(dito)) and (bool(_LIGA.match(resto)) or e_saudacao(resto))
+
+
+def e_uma_compra(texto: str) -> bool:
+    return intencao_por_regras(texto) == "comprar" or compra_pela_quantidade(texto)
+
+
+def sem_o_resumo(textos: list[str]) -> list[str]:
+    """As mensagens de um lote com uma compra, sem as que so pedem o resumo (KAM-638).
+
+    A compra acaba nele. «quanto fica tudo?» ao lado de «quero 1 cabo» ia a pesquisa com o
+    artigo, ou passava a frente da compra, que ficava por fazer.
+    """
+    restam = [t for t in textos if not so_pede_o_resumo(t)]
+    return restam if any(e_uma_compra(t) for t in restam) else textos

@@ -492,7 +492,9 @@ def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
             textos.append(conteudo)
     if not textos and estado.get("input_kind") == "location":
         return []  # KAM-395: uma localizacao nao tem texto, e a frase de ontem nao fala por ela
-    textos = textos or [_texto_do_cliente(estado)]
+    from .leitura import sem_o_resumo  # o `leitura.py` importa este modulo
+
+    textos = sem_o_resumo(textos or [_texto_do_cliente(estado)])
     recusas = (estado.get("escolha_do_turno") or {}).get("recusas")
     return _sem_as_recusas(textos, recusas) if recusas else textos
 
