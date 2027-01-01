@@ -16,7 +16,7 @@ import type { Hono } from "hono";
 import type { Actor, Resposta } from "./comercio.ts";
 import { guiaoDaLista, tratadoresDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
 import { escapar, kz, moldura } from "./pagina.ts";
-import { CENTIMOS_POR_KZ } from "./validacao.ts";
+import { CENTIMOS_POR_KZ, lerKz } from "./validacao.ts";
 
 /** Uma zona, como o COM a devolve ao dono. */
 export interface Zona {
@@ -45,7 +45,8 @@ export const LIMITES = { nome: 24, lugar: 40, bairros: 50, activas: 10 } as cons
 export const CORPO_MAXIMO_DA_ZONA = 8 * 1024;
 
 const TEXTOS = {
-  campos: `Confirme os campos. O nome da zona e o de cada bairro têm até ${LIMITES.nome} letras, sem telefones nem ligações, e o preço escreve-se em Kz inteiros.`,
+  campos: `Confirme os campos. O nome da zona e o de cada bairro têm até ${LIMITES.nome} letras, sem telefones nem ligações, e o preço escreve-se em Kz inteiros, como 1500 ou 1 500.`,
+  ilegivel: "Não se percebe o preço da entrega. Escreva-o em Kz inteiros, como 1500, 1 500 ou 1.500,00.",
   preco: "O preço passa do máximo que o painel aceita. Confirme os zeros.",
   cheia: `A loja já tem ${LIMITES.activas} zonas activas. Desligue uma para ligar outra.`,
   nome_repetido: "Já tem uma zona activa com este nome. Mude essa, ou escolha outro nome.",
@@ -70,8 +71,8 @@ function formulario(z: Zona | null): string {
 ${texto("nome", "Nome da zona", z?.nome ?? "", LIMITES.nome)}
 ${texto("provincia", "Província", z?.provincia ?? "Luanda", LIMITES.lugar)}
 ${texto("municipio", "Município", z?.municipio ?? "", LIMITES.lugar)}
-<label>Bairros, um por linha (vazio: o município inteiro) <textarea name="bairros" rows="4">${escapar((z?.bairros ?? []).join("\n"))}</textarea></label>
-<label>Preço da entrega em Kz <input name="preco_kz" required inputmode="numeric" pattern="[0-9]*" value="${preco}"></label>
+<label>Bairros, um por linha, com até ${LIMITES.nome} letras cada (vazio: o município inteiro) <textarea name="bairros" rows="4">${escapar((z?.bairros ?? []).join("\n"))}</textarea></label>
+<label>Preço da entrega em Kz <input name="preco_kz" required inputmode="decimal" value="${preco}"></label>
 <label><input type="checkbox" name="activa"${z === null || z.activa ? " checked" : ""}> Entregar nesta zona</label>
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form></details>`;
 }
@@ -93,16 +94,18 @@ ${semZonas}${zonas.map(formulario).join("\n")}${formulario(null)}`,
 }
 
 /** O corpo do `POST`, ou a chave do erro. Os limites de cada nome são do COM. */
-export function lerZona(corpo: unknown, maximoKz: bigint): GravacaoDeZona | "campos" | "preco" {
+export function lerZona(corpo: unknown, maximoKz: bigint): GravacaoDeZona | "campos" | "preco" | "ilegivel" {
   if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) return "campos";
   const { id, versao, nome, provincia, municipio, bairros, preco_kz: preco, activa } = corpo as Record<string, unknown>;
   if (id !== null && typeof id !== "string") return "campos";
   if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) return "campos";
   if (typeof nome !== "string" || typeof provincia !== "string" || typeof municipio !== "string") return "campos";
   if (!Array.isArray(bairros) || !bairros.every((b) => typeof b === "string")) return "campos";
-  if (typeof activa !== "boolean" || typeof preco !== "string" || !/^[0-9]{1,15}$/.test(preco)) return "campos";
-  if (BigInt(preco) > maximoKz) return "preco";
-  return { id, versao, nome, provincia, municipio, bairros, precoMinor: BigInt(preco) * CENTIMOS_POR_KZ, activa };
+  if (typeof activa !== "boolean" || typeof preco !== "string") return "campos";
+  const lido = lerKz(preco);
+  if (lido === null || lido.centimos !== "00") return "ilegivel";
+  if (BigInt(lido.kz) > maximoKz) return "preco";
+  return { id, versao, nome, provincia, municipio, bairros, precoMinor: BigInt(lido.kz) * CENTIMOS_POR_KZ, activa };
 }
 
 export interface OpcoesDasZonas extends OpcoesDaLista {
@@ -114,7 +117,7 @@ export interface OpcoesDasZonas extends OpcoesDaLista {
 /** Monta as duas rotas na aplicação do painel. */
 export function rotasDasZonas(app: Hono, o: OpcoesDasZonas): void {
   const { zonas } = o;
-  const { pagina, gravar } = tratadoresDaLista<Zona, GravacaoDeZona, "preco">(o, {
+  const { pagina, gravar } = tratadoresDaLista<Zona, GravacaoDeZona, "preco" | "ilegivel">(o, {
     rotas: { ler: "zonas", gravar: "zona_gravar" },
     corpoMaximo: CORPO_MAXIMO_DA_ZONA,
     textos: TEXTOS,

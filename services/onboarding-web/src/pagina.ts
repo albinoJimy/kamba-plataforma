@@ -390,7 +390,7 @@ ${guiao()}
 export function paginaDeRecusa(comVolta = false): string {
   return `<!doctype html>
 <html lang="pt">
-<head><meta charset="utf-8"><title>KAMBÁ</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KAMBÁ</title></head>
 <body>
 <h1>Esta ligação não está válida</h1>
 <p>Pergunte ao seu contacto da KAMBÁ por uma ligação nova.</p>${comVolta ? '\n<p>Já se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}

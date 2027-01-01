@@ -259,7 +259,9 @@ class TestEnganeiMe(ComoEmProducao):
             "não é esse bairro": (ENGANO, "bairro"),
             "não me enganei, é mesmo aí": (FRACO, "não me enganei, é mesmo aí"),
             "continuar": (NADA, ""),
-            "amanhã às 10h": (ESPERA, ""),
+            # KAM-642: marcar um dia ja tem resposta (`DIA_COM_A_LOJA`); adiar continua a esperar.
+            "amanhã às 10h": (FORA, ""),
+            "mais tarde": (ESPERA, ""),
             "vou pagar agora": (FORA, ""),
             "Rua do Banco, vou lá ter": (MORADA, "Rua do Banco, vou lá ter"),
         }

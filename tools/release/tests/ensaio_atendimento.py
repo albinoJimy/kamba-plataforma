@@ -11,6 +11,7 @@ Traefik poe. Mede:
 - o `prod dar-acesso`: o endereco deixa escolher a palavra-passe uma so vez, e a pessoa entra, le a conversa da loja
   dela e nao le a de outra; nao e administradora;
 - o `prod tirar-acesso`: a sessao aberta acaba, e a pessoa sai do Chatwoot;
+- o nome da conta com o da loja e sem ele (KAM-647): a primeira loja tem-no, e a outra e das que nasceram antes;
 - o limite de tentativas de entrada: conta por quem pede, e um `X-Forwarded-For` de quem pede nao o contorna.
 
 Sai 0 com tudo verdadeiro, 1 com alguma coisa falsa, 2 sem Docker. Nao escreve enderecos de entrada nem *tokens*.
@@ -45,8 +46,8 @@ QUEM_PEDE, TRAEFIK = "198.51.100.7", "10.42.0.9"
 
 SEMENTE = """
 d = JSON.parse(STDIN.read)
-r = d["lojas"].map do |t|
-  a = Account.create!(name: "kamba-#{t}")
+r = d["lojas"].each_with_index.map do |t, n|
+  a = Account.create!(name: n.zero? ? "Boutique da Ana · kamba-#{t}" : "kamba-#{t}")
   i = Inbox.create!(account: a, name: "WhatsApp", channel: Channel::Api.create!(account: a))
   c = ContactInboxWithContactBuilder.new(inbox: i, contact_attributes: { name: "Cliente" }).perform
   v = Conversation.create!(account: a, inbox: i, contact: c.contact, contact_inbox: c, status: :open)
@@ -83,7 +84,7 @@ class Pilha:
             "ENABLE_ACCOUNT_SIGNUP": "false", "POSTGRES_HOST": "postgres", "POSTGRES_DATABASE": "kamba_chatwoot",
             "POSTGRES_USERNAME": "postgres", "POSTGRES_PASSWORD": senha, "REDIS_URL": "redis://queue:6379/1",
             "SECRET_KEY_BASE": secrets.token_hex(32), "FRONTEND_URL": "https://painel.invalid",
-            "SAFE_FETCH_ALLOW_PRIVATE_NETWORK": "true",
+            "SAFE_FETCH_ALLOW_PRIVATE_NETWORK": "true", "DEFAULT_LOCALE": "pt",
         }
         self.ambiente = [x for n, v in ambiente.items() for x in ("-e", f"{n}={v}")]
         self.nomes = [self.nome(x) for x in ("postgres", "queue", "chatwoot", "borda")]

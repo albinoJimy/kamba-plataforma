@@ -385,6 +385,17 @@ describe("escada humana pela fila de revisao (integracao)", () => {
     assert.equal(m.repositorio.sancoes.find((s) => s.recursoDe === aviso.id)?.recursoEstado, "negado");
   });
 
+  it("KAM-648: levantada a limitacao, o dono deixa de ler «em analise»", async () => {
+    const m = montar();
+    await m.sinal("auto_compra");
+    const [limitacao] = (await m.sinal("auto_compra")).sancoes;
+    const caso = await m.trust.pedirRecurso(m.tenantId, limitacao!.id);
+    assert.deepEqual(await m.trust.avisosDoPainel(m.tenantId), ["actividade_limitada", "conduta_em_analise"]);
+    await m.servico.decidir(revisor(), caso.id, "aprovar");
+    assert.deepEqual(await m.trust.avisosDoPainel(m.tenantId), []);
+    assert.equal(await m.trust.passoEmVigor(m.tenantId), "aviso", "a escada continua a contar com ele");
+  });
+
   it("um aviso automatico com recurso provido deixa de estar em vigor", async () => {
     const m = montar();
     const a = await m.sinal("auto_compra");

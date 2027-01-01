@@ -145,6 +145,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-656](tickets/KAM-656.md) | A equipa vê os documentos de um registo na página e responde-lhes | feature | M | P3 | KAM-654 |
 | [KAM-657](tickets/KAM-657.md) | A página mostra as mensalidades e os custos, e confirma o que se recebeu | feature | M | P3 | KAM-654 |
 | [KAM-658](tickets/KAM-658.md) | Alguém sem formação técnica usa a página, e ela fica pronta e desligada em produção | feature | M | P2 | KAM-653, KAM-655 |
+| [KAM-659](tickets/KAM-659.md) | O Assistente do painel diz só o que faz, e a falta de rede diz o que aconteceu à mensagem | fix | S | P2 | — |
 
 ---
 

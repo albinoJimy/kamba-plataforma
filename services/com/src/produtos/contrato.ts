@@ -396,7 +396,7 @@ export const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
 export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
 
 /** Por esta ordem: diz-se a primeira. `por_publicar` é um produto a que só falta o dono pô-lo à venda. */
-export const FALTAS_PARA_VENDER = ["categoria_restrita", "sem_categoria", "por_publicar"] as const;
+export const FALTAS_PARA_VENDER = ["categoria_restrita", "retirado", "sem_categoria", "por_publicar"] as const;
 export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 
 /** A lista do painel. `truncada` quando havia mais do que `LIMITE_DO_PAINEL`. */

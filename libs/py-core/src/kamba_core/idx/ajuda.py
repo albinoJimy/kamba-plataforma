@@ -62,6 +62,20 @@ SQL_ALTERNATIVAS: Final = f"""
    LIMIT {MAXIMO_DE_AJUDAS}
 """
 
+#: KAM-641. Os mais baratos da loja, a quem so disse quanto quer gastar, ou «o mais barato». So os que
+#: tem preco e se vendem. O tecto aplica-se depois: se o mais barato nao cabe, nenhum cabe.
+SQL_PELO_PRECO: Final = f"""
+  SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
+         0::real AS o_score, v.stock_nivel, v.media_ref
+    FROM idx.search_doc d
+    JOIN platform.v_oferta_viva v ON v.tenant_id = d.tenant_id AND v.product_ref = d.product_ref
+   WHERE d.tenant_id = {_DO_TENANT} AND d.visivel
+     AND v.publicado AND v.stock_nivel <> 'esgotado' AND v.preco_minor > 0
+     AND {_ACTIVA}
+   ORDER BY v.preco_minor, v.sku
+   LIMIT {MAXIMO_DE_AJUDAS}
+"""
+
 #: A referencia que o cliente escreveu, igual a que a loja deu ao artigo.
 SQL_POR_REFERENCIA: Final = f"""
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
@@ -217,6 +231,15 @@ def categorias_da_loja(conexao: Any, tenant: object, texto: str, *, tecto_ms: in
 def alternativas(conexao: Any, tenant: object, sku: str, *, tecto_ms: int) -> tuple[dict[str, Any], ...]:
     """Ate tres artigos por vender da categoria do `sku`, no contrato do §6.3."""
     return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_ALTERNATIVAS, (sku,)))
+
+
+def pelo_preco(
+    conexao: Any, tenant: object, tecto_minor: int | None, *, tecto_ms: int
+) -> tuple[tuple[dict[str, Any], ...], bool]:
+    """`(ate tres artigos, do mais barato para cima, se cabem no tecto)`. Sem nenhum que caiba, os mais baratos."""
+    lidos = tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_PELO_PRECO))
+    cabem = tuple(a for a in lidos if tecto_minor is None or a["preco_minor"] <= tecto_minor)
+    return (cabem, True) if cabem else (lidos, False)
 
 
 def por_referencia(

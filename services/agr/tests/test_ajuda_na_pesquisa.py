@@ -17,6 +17,7 @@ from kamba_agr.tls.erros import VALIDATION_ERROR
 from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA
 from kamba_agr.verticais.vendedor import ajuda, textos
+from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
 from kamba_core.catalogo.categorias import CATEGORIAS, NOMES, OUTRA
 from kamba_core.idx.ajuda import codigos_de_barras, referencias
@@ -59,6 +60,12 @@ class Loja(BackendDeEnsaio):
             return Resposta(data={**super().search_catalog(pedido).data, **(self.extra or {})})
         self._avaria("ajuda")
         nomes = {p.sku: p for p in self.catalogo}
+        if "pelo_preco" in filtros:
+            tecto = int(filtros["pelo_preco"] or 10**12)
+            vendem = sorted((p for p in self.catalogo if p.preco_minor and p.stock), key=lambda p: p.preco_minor)
+            cabem = [p for p in vendem if p.preco_minor <= tecto]
+            achados = tuple({"sku": p.sku, "nome": p.designacao, "preco_tipo": p.preco_tipo, "score": 1.0} for p in (cabem or vendem)[:3])
+            return Resposta(data={"candidatos": achados, **({} if cabem or not vendem else {"filtros_largados": ("preco",)})})
         if "referencia" in filtros:
             tem = [s for s in referencias(pedido.args.query) if s in nomes]
             return Resposta(data={"candidatos": tuple({"sku": s} for s in tem)})
@@ -105,6 +112,74 @@ class ComAjuda(unittest.TestCase):
             ditas.append((conversa.saida.enviadas[-1][0], conversa.saida.enviadas[-1][2], conversa.saida.listas[-1]))
             portas = {**portas, "avarias": avarias, "extra": extra}
         self.assertEqual(*ditas)
+
+
+class TestPeloPreco(ComAjuda):
+    """KAM-641, staging, 2027-01-01: as tres frases recebiam «Não encontrei esse artigo no catálogo»."""
+
+    LUVAS = Produto("luvas", "Luvas Cinza", "fixo", 150_000, 9)
+
+    def setUp(self) -> None:
+        self.catalogo = (*MODA, self.LUVAS)
+
+    def ditas(self) -> str:
+        return self.texto + str(self.c.saida.listas[-1])
+
+    def test_o_mais_barato_mostra_os_precos_mais_baixos(self) -> None:
+        for frase in ("o mais barato", "qual é o mais barato que têm?", "quanto custa o mais em conta?", "qual o preço mais baixo?"):
+            with self.subTest(frase):
+                self.conversa(self.catalogo).turno(frase)
+                self.assertEqual(self.c.backend.perguntas[-1][1], {"pelo_preco": ""})
+                self.assertIn("Luvas Cinza", self.ditas())
+                self.assertNotIn("Camisa Azul", self.ditas(), "esta esgotada")
+                self.assertNotIn("Não encontrei", self.texto)
+
+    def test_ate_um_valor_mostra_os_que_cabem(self) -> None:
+        for frase in ("alguma coisa até 2000", "o que têm até 2 mil kz?", "algo por menos de dois mil kwanzas"):
+            with self.subTest(frase):
+                self.conversa(self.catalogo).turno(frase)
+                self.assertEqual(self.c.backend.perguntas[-1][1], {"pelo_preco": "200000"})
+                self.assertIn("Luvas Cinza", self.ditas())
+                self.assertNotIn("Saia Comprida", self.ditas())
+
+    def test_sem_nada_nesse_preco_diz_se_e_mostram_se_os_mais_baratos(self) -> None:
+        final = self.conversa(self.catalogo).turno("alguma coisa até 500 kz")
+        self.assertIn("NADA_NESSE_PRECO", final["avisos"])
+        self.assertIn("Luvas Cinza", self.ditas())
+
+    def test_a_frente_de_uma_lista_e_o_mais_barato_dela(self) -> None:
+        c = self.conversa(self.catalogo)
+        c.backend.categorias = ("moda",)
+        c.turno("quanto custa uma bicicleta?")
+        c.turno("cat:moda", tipo="interactive")
+        pedidas = len(c.backend.perguntas)
+        final = c.turno("o mais barato")
+        self.assertEqual([o["sku"] for o in final["ofertas"]], ["luvas"])
+        self.assertEqual(len(c.backend.perguntas), pedidas, "nao se pesquisa a loja inteira")
+
+    def test_o_mais_barato_da_lista_salta_o_esgotado(self) -> None:
+        c = self.conversa((*self.catalogo, Produto("cinto", "Cinto Preto", "fixo", 100_000, 0)))
+        c.backend.categorias = ("moda",)
+        c.turno("quanto custa uma bicicleta?")
+        c.turno("cat:moda", tipo="interactive")
+        self.assertIn("opt:cinto", self.lista)
+        self.assertEqual([o["sku"] for o in c.turno("o mais barato")["ofertas"]], ["luvas"])
+
+    def test_quem_nomeia_um_artigo_pesquisa_como_sempre(self) -> None:
+        for frase in ("a camisa mais barata", "camisa até 2000", "até 20 dólares", "até amanhã", "até logo", "tem até 128?"):
+            self.assertIsNone(leitura_do_texto.so_pelo_preco(frase), frase)
+
+    def test_o_desconto_e_da_loja_e_nunca_do_assistente(self) -> None:
+        for frase in ("faz desconto?", "têm desconto nesta camisa?", "dá para baixar o preço?"):
+            with self.subTest(frase):
+                self.conversa(self.catalogo).turno(frase)
+                self.assertTrue(self.texto.endswith(textos.TEXTOS_DOS_ASSUNTOS["desconto"]), self.texto)
+                self.assertEqual(self.c.saida.enviadas[-1][2], (COLEGA,))
+        for frase in ("quanto custa a saia com desconto?", "quero a saia comprida com desconto", "têm saia comprida com desconto?", "qual o melhor preço da saia comprida?"):
+            with self.subTest(frase):
+                self.conversa(self.catalogo).turno(frase)
+                self.assertIn("Saia Comprida", self.ditas())
+                self.assertNotIn(textos.TEXTOS_DOS_ASSUNTOS["desconto"], self.texto)
 
 
 class TestSemResultados(ComAjuda):

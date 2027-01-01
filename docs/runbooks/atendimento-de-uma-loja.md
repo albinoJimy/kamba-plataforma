@@ -47,6 +47,9 @@ kubectl -n kamba-prod exec deploy/onboarding-lote -- /bin/sh /run/kamba/lancador
 Cria no Chatwoot o que faltar, grava os três segredos e confere. Escreve uma linha de registo por facto, e acaba com `atendimento_completo` e código 0. Repetir é seguro: não cria outra conta, e só troca um segredo que já não seja o do Chatwoot.
 Se parar a meio, corre-se outra vez.
 
+**A conta fica em português e com o nome da loja** (KAM-647). Numa conta que nasceu antes, o mesmo comando acerta o nome, a língua e o nome da *inbox*, sem apagar nada; corre-se também quando a loja
+muda de nome. O nome acaba em `kamba-<identificador>`: **não se tira à mão**, porque é por ele que o `prod dar-acesso` e o encerramento da loja acham a conta.
+
 | `outcome` e `error_code` | O que é |
 |---|---|
 | `atendimento_recusado`, `loja_desconhecida` ou `loja_encerrada` | O identificador está errado, ou a loja já saiu. Nada se criou |
@@ -104,3 +107,4 @@ Se se perder, se passar o prazo ou se ela esquecer a palavra-passe, repete-se o 
 | 0.3 | 2026-12-30 | O que se viu em `staging`, e onde não se guardam os dois *tokens* (KAM-448) | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | 2026-12-30 | Uma conta apagada parte a lista de contas do Chatwoot, e a ligação deixou de depender dela (KAM-530) | Equipa KAMBÁ (redigido por agente) |
 | 0.5 | 2026-12-31 | Uma loja nova nasceu em `staging` depois de outra se desfazer (KAM-530) | Equipa KAMBÁ (redigido por agente) |
+| 0.6 | 2027-01-01 | A conta em português e com o nome da loja, e como se acerta uma que já existe (KAM-647) | Equipa KAMBÁ (redigido por agente) |

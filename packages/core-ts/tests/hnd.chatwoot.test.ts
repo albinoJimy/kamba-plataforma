@@ -403,7 +403,8 @@ describe("a abertura da conversa (criterio 4)", () => {
     assert.equal(contacto?.corpo["identifier"], "chave-opaca");
     // E o que **nao** vai: nem telefone, nem nome.
     assert.ok(!("phone_number" in (contacto?.corpo ?? {})));
-    assert.ok(!("name" in (contacto?.corpo ?? {})));
+    // O `name` e um rotulo tirado da mesma chave (KAM-647), para se distinguirem na lista.
+    assert.equal(contacto?.corpo["name"], "Cliente CHAV");
   });
 
   it("**um contacto sem source_id levanta e nao abre conversa**", async () => {

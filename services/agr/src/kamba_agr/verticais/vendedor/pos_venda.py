@@ -24,9 +24,24 @@ from .arestas import (
     REFERENCIA_EM_FALTA,
     SEM_PEDIDOS_POR_CONCLUIR,
 )
-from .encomendas import ler_abertas, lista, toque_da_encomenda, ultima_com_comprovativo, uma
-from .leitura import _separar_o_cancelamento, _separar_o_pedido_da_compra, _texto_a_tratar, pede_o_comprovativo
+from .encomendas import (
+    POR_PAGAR,
+    ler_abertas,
+    lista,
+    prazo_terminado,
+    toque_da_encomenda,
+    ultima_com_comprovativo,
+    uma,
+)
+from .leitura import (
+    _separar_o_cancelamento,
+    _separar_o_pedido_da_compra,
+    _texto_a_tratar,
+    fala_do_que_falta_pagar,
+    pede_o_comprovativo,
+)
 from .pagamento import _declarar_pagamento, _pedido_por_escolher, declarou_pagamento
+from .pedido_visto import pedido_em_conversa
 from .textos import FRASE_DO_AVISO, TEXTOS_DA_CONSULTA
 
 #: A referencia de uma encomenda no texto do cliente.
@@ -114,6 +129,14 @@ def order_status(deps: Dependencias):
                 return {"avisos": _avisos_com(estado, SEM_PEDIDOS_POR_CONCLUIR)}
             if len(abertas) == 1:
                 return await uma(deps, estado, abertas[0], pagou=declarou)
+            if fala_do_que_falta_pagar(texto):
+                # KAM-640. So os que ainda se pagam, e o de que se estava a falar antes dos outros.
+                por_pagar = [e for e in abertas if e.estado == POR_PAGAR and not prazo_terminado(e)]
+                em_conversa = pedido_em_conversa(deps, estado)
+                deste = [e for e in por_pagar if e.numero_publico == em_conversa] or por_pagar
+                if len(deste) == 1:
+                    return await uma(deps, estado, deste[0])
+                abertas = tuple(por_pagar) or abertas
             return lista(deps, abertas)
         for encomenda in abertas or ():
             if referencia is not None and encomenda.numero_publico == referencia.upper():

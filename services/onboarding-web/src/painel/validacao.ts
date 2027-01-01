@@ -38,6 +38,7 @@
 import { lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import { PRECO_TIPOS, type PrecoTipo } from "./comercio.ts";
+import { FORMA_DE_KZ } from "./kz.ts";
 
 /** Unidades menores por kwanza. */
 export const CENTIMOS_POR_KZ = 100n;
@@ -72,6 +73,14 @@ export interface PedidoValido {
 }
 
 export type Leitura = { readonly tipo: "ok"; readonly pedido: PedidoValido } | { readonly tipo: "erro"; readonly campo: string };
+
+const VALOR_EM_KZ = new RegExp(FORMA_DE_KZ, "i");
+
+/** O valor sem separadores, com os cêntimos à parte, ou `null` se não se percebe. */
+export function lerKz(texto: string): { readonly kz: string; readonly centimos: string } | null {
+  const m = VALOR_EM_KZ.exec(texto.replace(/\s+/g, " ").trim());
+  return m === null ? null : { kz: m[1]!.replace(/[ .]/g, ""), centimos: m[3] ?? "00" };
+}
 
 /** O preço máximo em Kz, de uma variável de ambiente, ou a omissão. Lança se ilegível. */
 export function precoMaximoKz(bruto: string | undefined): bigint {

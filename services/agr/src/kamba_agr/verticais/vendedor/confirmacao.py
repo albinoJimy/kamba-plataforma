@@ -38,6 +38,7 @@ from .arestas import (
     MEIO_POR_ESCOLHER,
     MORADA_POR_REPETIR,
     PONTO_POR_LER,
+    PEDIDO_JA_REGISTADO,
     STALE_CONFIRMATION,
 )
 from .carrinho import _o_carrinho_outra_vez
@@ -45,6 +46,7 @@ from .identificacao import antes_da_encomenda, tratar
 from .entrega import entrega_em_falta, escolha_de
 from .incerta import MARCAS_DA_DUVIDA, deixar_anotada, perguntar_ao_com
 from .meios import meios_do_carrinho, toque_no_meio
+from .pedido_visto import viu
 from .textos import MEIO_POR_EXTENSO
 
 
@@ -130,7 +132,8 @@ def confirm_gate(deps: Dependencias):
         # O `stage` volta a `browsing`: sem isso, um segundo toque encontrava
         # `awaiting_confirm` outra vez e o unico obstaculo passava a ser o
         # `cart_id` — e dois toques no **mesmo** botao citam o mesmo carrinho.
-        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION), "stage": "browsing"}
+        ja_registado = (PEDIDO_JA_REGISTADO,) if cita_o_carrinho and carrinho.get("draft_gasto") else ()
+        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION, *ja_registado), "stage": "browsing"}
 
     return no
 
@@ -302,6 +305,8 @@ def create_order(deps: Dependencias):
                 }
             },
             **_factos_da_criada(resultado, com_numero=por_saber and deps.incertas is not None),
+            # KAM-640. «vou pagar logo», a seguir, e deste, e nao de outro que se viu antes.
+            **(viu(deps, str(numero)) if deps.estado_da_conversa and (numero := resultado.data.get("numero_publico")) else {}),
         }
 
     return no

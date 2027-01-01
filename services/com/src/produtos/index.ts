@@ -219,3 +219,5 @@ export {
 } from "./ficha.ts";
 
 export { operacoesDaFotografia, type OperacoesDaFotografia } from "./foto.ts";
+
+export { retirarDaVenda, voltarAPorAVenda, type DesfechoDaVenda } from "./venda.ts";

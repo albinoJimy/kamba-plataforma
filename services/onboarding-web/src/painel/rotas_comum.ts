@@ -65,6 +65,7 @@ import type { SocialDoPainel } from "./social.ts";
 import type { LimitacaoDoPainel } from "./limitacao.ts";
 import type { MensalidadeDoPainel } from "./mensalidade.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
+import type { VendaDoPainel } from "./venda.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
 
 /**
@@ -125,6 +126,8 @@ export interface OpcoesDoPainel {
   readonly fotografia?: FotografiaDoPainel | undefined;
   /** KAM-614: conferir uma fotografia nova. Ausente com a flag desligada: a rota dá 404 e a página não a pede. */
   readonly fotografiaNova?: ConferenciaDaFotografia | undefined;
+  /** KAM-643: retirar um produto da venda e voltar a pô-lo. Ausente, não há secção e a rota dá 404. */
+  readonly venda?: VendaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */

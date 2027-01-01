@@ -183,6 +183,9 @@ import {
   confirmacaoValida,
   getOfferView as getOfferViewDoModulo,
   importacoes,
+  retirarDaVenda,
+  voltarAPorAVenda,
+  type DesfechoDaVenda,
   listarOfertas as listarOfertasDoModulo,
   obterOferta as obterOfertaDoModulo,
   publishProduct as publishProductDoModulo,
@@ -1217,6 +1220,8 @@ export interface OperacoesDoCom {
    * `COM_STOCK_DO_DONO` desligada. A nota está no `../../produtos/importacao.ts`.
    */
   importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao): Promise<ResultadoFinal<RespostaDaImportacao>>;
+  /** O dono retira um produto da venda, ou volta a pô-lo (KAM-643, `../../produtos/venda.ts`). */
+  mudarAVenda(ctx: Ctx, sku: string, aVenda: boolean): Promise<Resultado<DesfechoDaVenda>>;
   /** A importação mais recente do tenant, ou `null`. */
   obterImportacao(ctx: Ctx): Promise<ResultadoFinal<EstadoDaImportacao | null>>;
 }
@@ -1275,21 +1280,25 @@ export function operacoesDoCom(
     },
   });
   const porta = adaptadorRegisto(deps, agora);
+  const nomePublicavel = async (ctx: Ctx, sku: string, nome: string): Promise<Resultado<boolean>> => {
+    const decidido = await screenDoCom(ctx, {
+      sujeitoTipo: SUJEITO_DO_PRODUTO,
+      sujeitoRef: sku,
+      categoriaDeclarada: null,
+      textos: [nome],
+      finalidade: FINALIDADE_DO_SUJEITO[SUJEITO_DO_PRODUTO]!,
+      prazoMs: PRAZO_DO_NOME_NOVO_MS,
+    });
+    return decidido.tipo === "ok" ? { tipo: "ok", valor: decidido.valor.publicavel === true } : (decidido as Resultado<never>);
+  };
   const importacao = importacoes({
     codigoDeBarras: deps.codigoDeBarras === true,
     abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
     async publicavel(ctx, sku, nome) {
-      const decidido = await screenDoCom(ctx, {
-        sujeitoTipo: SUJEITO_DO_PRODUTO,
-        sujeitoRef: sku,
-        categoriaDeclarada: null,
-        textos: [nome],
-        finalidade: FINALIDADE_DO_SUJEITO[SUJEITO_DO_PRODUTO]!,
-        prazoMs: PRAZO_DO_NOME_NOVO_MS,
-      });
+      const decidido = await nomePublicavel(ctx, sku, nome);
       // Sem decisão gravada não se escreve o nome: a linha repete-se.
       if (decidido.tipo !== "ok") throw new Error("o screening do nome importado nao respondeu");
-      return decidido.valor.publicavel === true;
+      return decidido.valor;
     },
     ...(deps.avisoDaImportacao === undefined ? {} : { aviso: deps.avisoDaImportacao }),
   });
@@ -1478,6 +1487,15 @@ export function operacoesDoCom(
       const validado = exigirCtx(ctx);
       if (validado.actor.kind !== "agente" || !eUuid(orderId)) return erro("NOT_FOUND");
       return comRegisto(deps, ctx, (r) => referenciaDaEncomendaDoModulo({ ctx: r.ctx, repo: r.repo }, orderId));
+    },
+
+    async mudarAVenda(ctx: Ctx, sku: string, aVenda: boolean) {
+      if (!aVenda) return comRegisto(deps, ctx, (r) => retirarDaVenda(r, sku));
+      return voltarAPorAVenda({
+        abrir: (trabalho) => comRegisto(deps, ctx, trabalho),
+        publicavel: (qual, nome) => nomePublicavel(ctx, qual, nome),
+        agora,
+      }, sku);
     },
 
     async importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao) {

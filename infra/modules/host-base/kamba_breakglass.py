@@ -1718,9 +1718,10 @@ _DA_CONTA = (
     "nada se suspende sozinho: a loja continua a vender, e quem paga por transferencia manda o dinheiro para a conta nova",
     (LIGAR_AO_DONO,
      "pergunte se mudou a conta ou o NIF da loja, quando, e para que banco. Nao lhe diga o que esta aqui: quem o tem de dizer e ele",
-     "peca-lhe os quatro ultimos algarismos do IBAN onde a loja recebe, e do NIF, e compare com os de agora"),
+     "peca-lhe os quatro ultimos algarismos do IBAN onde a loja recebe, e do NIF, e compare com os de agora",
+     "se ninguem provou que foi o dono: ligue JA. Se ao fim de 1 hora ele nao o confirmou, suspenda. Se o dono a confirmou com o codigo, tem 1 dia util"),
     (("nao-suspender", "ele disse a conta certa: a loja fica como esta, e a mudanca fica aceite"),
-     ("suspender-loja", "ele nao mudou nada, engana-se na conta, ou nao atende: os clientes deixam de poder comprar dentro de minutos. "
+     ("suspender-loja", "ele nao mudou nada, engana-se na conta, ou nao o confirmou a tempo: os clientes deixam de poder comprar dentro de minutos. "
                         "So outra pessoa a levanta")),
 )
 _SEM_COMANDO = "nenhum comando: "

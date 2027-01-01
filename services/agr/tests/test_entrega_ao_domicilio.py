@@ -28,6 +28,8 @@ from kamba_agr.verticais.vendedor.textos import (
     TEXTOS_DA_ENTREGA as TEXTOS,
     TEXTOS_DA_REVISAO as DA_REVISAO,
     TEXTOS_DO_LEVANTAMENTO as DO_PONTO,
+    TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DOS_ASSUNTOS,
 )
 from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
 from test_ponto_de_levantamento import TALATONA, VIANA as LOJA_2, ComDosPontos
@@ -700,6 +702,70 @@ class TestMudar(ComEntrega):
         self.toca(novo)
         self.assertNotIn("morada_id", self.com.criadas()[-1])
 
+    def _ate_levantar(self, escrito: bool = False) -> None:
+        """Da a morada, e depois escolhe levantar na loja."""
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self._muda_para(LEVANTAR, "afinal vou levantar na loja" if escrito else None)
+        self.assertIn("Total: 12 500 Kz", self.texto)
+
+    def _muda_para(self, toque: str, dito: str | None = None) -> dict[str, Any]:
+        if dito is not None:
+            return self.diz(dito)
+        self.toca(self.opcao("Mudar carrinho"))
+        self.toca(self.opcao("Mudar a entrega"))
+        return self.toca(toque)
+
+    def test_quem_volta_a_entrega_le_a_morada_que_ja_deu(self) -> None:
+        """KAM-646."""
+        for escrito in (False, True):
+            with self.subTest(escrito=escrito):
+                self.nova_conversa(_loja())
+                self._ate_levantar(escrito)
+                self._muda_para(RECEBER, "afinal quero que entreguem em casa" if escrito else None)
+                self.assertIn(TEXTOS["e_esta_a_morada"], self.texto)
+                self.toca("morada:certa")
+                self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
+                self.toca(self.confirmar())
+                (criada,) = self.com.criadas()
+                self.assertIn(criada["morada_id"], self.com.moradas)
+                self.assertEqual([m["referencia"] for m in self.com.moradas.values()], [MORADA])
+
+    def test_outra_rua_em_resposta_a_morada_de_antes_fica_so_ela(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER)
+        self.assertIn(TEXTOS["e_esta_a_morada"], self.texto)
+        self.diz("não, é na Rua Nova, casa 3")
+        self.diz("sim")
+        self.toca(self.confirmar())
+        (criada,) = self.com.criadas()
+        self.assertNotIn(MORADA, self.com.moradas[criada["morada_id"]]["referencia"])
+        self.assertIn("Rua Nova", self.com.moradas[criada["morada_id"]]["referencia"])
+
+    def test_quem_volta_a_entrega_e_diz_outro_sitio_nao_le_a_de_antes(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER, "afinal quero que entreguem na Maianga")
+        self.assertNotIn(TEXTOS["e_esta_a_morada"], self.texto)
+
+    def test_a_morada_de_antes_que_ja_nao_serve_pede_se_outra_vez(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER)
+        self.toca("morada:outra")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        # E a que o COM ja apagou tambem.
+        self.nova_conversa(_loja())
+        self._ate_levantar()
+        self.com.moradas.clear()
+        self._muda_para(RECEBER)
+        self.assertNotIn(TEXTOS["e_esta_a_morada"], self.texto)
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_quem_muda_a_entrega_sem_passar_por_levantar_ve_as_zonas(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self._muda_para(RECEBER)
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
     def test_outra_zona_noutra_lista_comeca_outra_morada(self) -> None:
         self.ate_a_referencia()
         self.diz(MORADA)
@@ -1016,7 +1082,83 @@ class TestORevisorEscreve(ComEntrega):
         self.nova_conversa(_loja())
         self.comprar()
         self.diz("entregam no Benfica?")
-        self.assertIn(TEXTOS["fora_das_zonas"], self.texto)
+        # KAM-642: ainda nao viu onde a loja entrega, e a lista diz-lho.
+        self.assertIn(TEXTOS["fora_destas_zonas"], self.texto)
+        self.assertEqual(list(self.lista.values()), ["Maianga", "Viana Sede", "Outra zona"])
+        self.toca("zona:outra")
+        self.assertIn(TEXTOS["ou_levantar"], self.texto)
+
+    def test_em_casa_e_a_modalidade_e_nao_um_bairro(self) -> None:
+        for dito in ("em casa", "na minha casa", "prefiro em casa, por favor", "receber em casa", "quero que entreguem em casa"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.diz(dito)
+                self.assertIn(TEXTOS["qual_zona"], self.texto)
+                self.assertNotIn("não está nas zonas", self.texto)
+
+    def test_o_nome_de_uma_zona_em_vez_de_receber(self) -> None:
+        self.comprar()
+        self.diz("Viana Sede")
+        self.assertIn("(Viana Sede): 3 000 Kz", self.texto)
+
+    def test_o_dia_da_entrega_e_com_a_loja(self) -> None:
+        for dito in ("pode ser amanhã de manhã?", "amanhã de manhã", "entregam ao sábado?", "quanto tempo demora a entrega?", "quando chega?"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.ate_a_referencia()
+                self.diz(dito)
+                self.assertIn(TEXTOS["dia_com_a_loja"], self.texto)
+                self.assertIn(TEXTOS["referencia"], self.texto, "a pergunta da rua repete-se")
+                self.assertEqual(self.com.moradas and next(iter(self.com.moradas.values()))["referencia"], None)
+                self.diz(MORADA)
+                confirmar = self.confirmar()
+                self.diz(dito)
+                self.assertIn(TEXTOS_DAS_ESCOLHAS["dia_com_a_loja"], self.texto)
+                # Saem outra vez com o titulo que tinham, e por isso sao dicionarios.
+                self.assertIn(confirmar, self._ids(self.botoes), "a pergunta nao mudou o carrinho")
+                self.toca(confirmar)
+                self.assertEqual(len(self.com.criadas()), 1)
+
+    def test_o_dia_a_pergunta_de_como_quer_receber(self) -> None:
+        for dito in ("amanhã", "hoje", "pode ser amanhã", "quando chega?"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.diz(dito)
+                self.assertIn(TEXTOS["dia_com_a_loja"], self.texto)
+                self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+                self.assertIn(RECEBER, self._ids(self.botoes))
+
+    def test_o_pedido_feito_pergunta_se_pelo_estado(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.toca(self.confirmar())
+        for dito in ("quando chega o meu pedido?", "quando entregam o meu pedido?"):
+            self.assertEqual(self.diz(dito)["intent"], "encomenda", dito)
+            self.assertNotIn(TEXTOS["dia_com_a_loja"], self.texto)
+
+    def test_uma_entrega_nao_e_um_artigo_a_juntar(self) -> None:
+        self.comprar()
+        self.diz("e uma entrega")
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
+    def test_casa_depois_da_morada_mostra_o_resumo(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        confirmar = self.confirmar()
+        self.diz("em casa")
+        self.assertIn(confirmar, self._ids(self.botoes))
+        self.assertEqual(self.referencia(), MORADA)
+
+    def test_falar_do_dia_nao_tapa_outra_conversa(self) -> None:
+        from kamba_agr.verticais.vendedor.leitura_da_entrega import fala_de_quando
+
+        for dito in ("pago amanhã", "pago na entrega amanhã", "amanhã levo mais 2", "depois digo", "mais tarde", "quero levantar hoje",
+                     "quando abrem?", "quero comprar uma camisa para amanhã", "boa tarde", "quanto custa a entrega hoje?"):
+            with self.subTest(dito):
+                self.assertFalse(fala_de_quando(dito, True))
+        self.assertFalse(fala_de_quando("pode ser amanhã?", False), "sem a entrega escolhida nao se sabe o que")
 
     def test_o_preco_da_entrega_antes_de_escolher(self) -> None:
         self.comprar()

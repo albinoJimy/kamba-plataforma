@@ -96,7 +96,7 @@ def _partir(texto: str, corte: re.Pattern[str]) -> tuple[str, ...]:
 
 def _so_cortesia(parte: str) -> bool:
     palavras = re.findall(r"\w+", sem_acento_minusculo(parte))
-    return all(p in _NAO_NOMEIAM or p in ("por", "favor", "pfv", "quero", "queria", "me", "eu", "que") for p in palavras)
+    return all(p in _NAO_NOMEIAM or p in ("por", "favor", "pfv", "quero", "queria", "me", "eu", "que", "e", "mais", "tambem") for p in palavras)
 
 
 def pedidos_da_frase(texto: str) -> tuple[str, ...]:

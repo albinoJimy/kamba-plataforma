@@ -10,11 +10,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import unittest
+import uuid
 from typing import Any
 
 import test_com
 from kamba_agr.saida import TITULO_DE_MUDAR, titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
+from kamba_agr.turno import mensagem_do_cliente
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA, Oferta, renderizar
 from kamba_agr.verticais.vendedor import arestas, encaminhadores
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
@@ -30,6 +32,8 @@ from kamba_agr.verticais.vendedor.textos import (
     TEXTOS_DO_CARRINHO,
 )
 from test_carrinho_entre_turnos import Conversa
+
+REPETIR = FRASE_DO_AVISO[arestas.COMPRA_POR_REPETIR]
 
 CAMISA, PERFUME, ARROZ = "SKU-1", "SKU 2/á", "SKU-3"
 #: O `turn_id` e o `wamid`: o mesmo e o turno repetido.
@@ -380,6 +384,20 @@ class TestAlterarERemover(ComVariasLinhas):
         self.assertEqual(self.linhas(final), {CAMISA: 1, ARROZ: 1})
         self.assertNotIn("Perfume", self.texto)
         self.assertIn("Total: 17 500 Kz", self.texto)
+
+    def test_o_confirmar_de_um_pedido_feito_diz_que_ja_esta_registado(self) -> None:
+        """KAM-646: a recusa e a mesma, e o cliente fica a saber que encomendou."""
+        self.diz("quero comprar uma camisa azul")
+        confirmar = self.opcao("Confirmar")
+        self.toca(confirmar)
+        self.assertEqual(len(self.com.encomendas), 1)
+        for _ in range(2):
+            final = self.toca(confirmar)
+            self.assertIn("STALE_CONFIRMATION", final["avisos"])
+            self.assertIn(FRASE_DO_AVISO["PEDIDO_JA_REGISTADO"], self.texto)
+            self.assertNotIn(FRASE_DO_AVISO["STALE_CONFIRMATION"], self.texto)
+        self.assertEqual(len(self.com.encomendas), 1)
+        self.assertEqual(self.diz("o meu pedido")["intent"], "encomenda")
 
     def test_remover_a_ultima_esvazia_e_diz(self) -> None:
         self.diz("quero comprar uma camisa azul")
@@ -764,6 +782,119 @@ class TestOQueSeEscreve(ComVariasLinhas):
         final = self.diz("já não quero a camisa azul, quero um vestido")
         self.assertEqual(self.linhas(final), {PERFUME: 2, ARROZ: 1})
         self.assertIn(arestas.COMPRA_POR_REPETIR, final["avisos"])
+
+    def lote(self, *textos: str) -> dict[str, Any]:
+        """Um turno com varias mensagens, com os ids que o `turno.py` lhe da."""
+        entrada = self.conversa.entrada()
+        ids = tuple(f"m-{uuid.uuid4()}" for _ in textos)
+        entrada["messages"] = [mensagem_do_cliente(t, i) for t, i in zip(textos, ids, strict=True)]
+        entrada["mensagens_do_turno"] = ids
+        return asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
+
+    def test_o_que_o_resumo_responde_nao_se_manda_repetir(self) -> None:
+        """KAM-638, staging, 2027-01-01: o cabo ja estava no carrinho, e mandou-se escrever a compra outra vez."""
+        for textos, linhas in (
+            (("ok", "quanto fica tudo?"), self.TODAS),
+            (("quanto fica tudo?", "ok"), self.TODAS),
+            (("bom dia, quanto fica tudo?", "ver carrinho", "obrigado"), self.TODAS),
+            (("quanto fica tudo?", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("ok", "tira a camisa", "quanto fica tudo?"), {PERFUME: 2, ARROZ: 1}),
+            (("vou pagar", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("quanto devo?", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("tira a camisa", "vou pagar"), {PERFUME: 2, ARROZ: 1}),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.encher()
+                final = self.lote(*textos)
+                self.assertEqual(self.linhas(final), linhas)
+                self.assertNotIn(arestas.COMPRA_POR_REPETIR, final["avisos"])
+                self.assertNotIn(REPETIR, self.texto)
+                self.assertIn("Total:", self.texto)
+
+    def test_a_compra_ao_lado_do_resumo_faz_se_uma_vez(self) -> None:
+        """KAM-638. «quanto fica tudo?» passava a frente da compra, que ficava por fazer."""
+        for textos, linhas in (
+            (("ok", "quero comprar 1 saco arroz", "quanto fica tudo?"), {CAMISA: 1, ARROZ: 1}),
+            (("quanto fica tudo?", "2 perfume rosa"), {CAMISA: 1, PERFUME: 2}),
+            (("vou pagar", "quero comprar 1 saco arroz"), {CAMISA: 1, ARROZ: 1}),
+            (("quero comprar 2 perfume rosa", "confirmar"), {CAMISA: 1, PERFUME: 2}),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                final = self.lote(*textos)
+                self.assertEqual(self.linhas(final), linhas)
+                self.assertNotIn(REPETIR, self.texto)
+                self.assertEqual(self.com.encomendas, {})
+        # Sem artigo a vista, o «ok» e um pedido do resumo, e tambem nao passa a frente.
+        self.nova_conversa(_loja())
+        self.encher()
+        self.diz("ver carrinho")
+        self.assertEqual(self.linhas(self.lote("ok", "quero comprar 1 saco arroz")), {**self.TODAS, ARROZ: 2})
+
+    def test_o_que_ficou_mesmo_por_tratar_continua_a_dizer_se(self) -> None:
+        for textos in (
+            ("quanto fica tudo?", "quanto custa o perfume?"),
+            ("tira a camisa", "quero 1 perfume rosa"),
+            ("quanto fica tudo com entrega no Kilamba?", "tira a camisa"),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.encher()
+                self.assertIn(arestas.COMPRA_POR_REPETIR, self.lote(*textos)["avisos"])
+
+    def test_acrescentar_sem_verbo_junta_o_artigo(self) -> None:
+        """KAM-639, staging, 2027-01-01: «e 1 cabo usb» nem juntava, nem dizia que nao juntou."""
+        for frase, linhas in (
+            ("e 1 saco arroz", {CAMISA: 1, ARROZ: 1}),
+            ("mais 1 saco arroz", {CAMISA: 1, ARROZ: 1}),
+            ("e um perfume rosa", {CAMISA: 1, PERFUME: 1}),
+            ("e também 2 perfume rosa", {CAMISA: 1, PERFUME: 2}),
+            ("e uma camisa azul", {CAMISA: 2}),
+        ):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                self.assertEqual(self.linhas(self.diz(frase)), linhas)
+
+    def test_o_que_comeca_por_mais_e_nao_e_artigo_nao_se_compra(self) -> None:
+        for frase in (
+            "mais uma pergunta", "mais uma vez obrigado", "e um colega", "e uma factura", "mais 2 dias",
+            "e 1 saco arroz?", "e um bom ano", "e um conselho", "e uma cor diferente",
+        ):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                final = self.diz(frase)
+                self.assertEqual(self.linhas(final), {CAMISA: 1})
+                self.assertNotEqual(final["intent"], "comprar")
+
+    def test_sem_carrinho_juntar_nao_muda_nada(self) -> None:
+        for frase in ("e um perfume rosa", "e um conselho", "mais 2 perfume rosa"):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.assertNotEqual(self.diz(frase)["intent"], "comprar")
+
+    def test_quem_diz_que_acabou_le_o_resumo(self) -> None:
+        for frase in ("pronto é só isso", "pronto", "não, é tudo", "nada mais, obrigado", "está tudo", "só isso por agora",
+                      "vou pagar já", "quanto tenho de pagar?"):  # KAM-640
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.encher()
+                self.assertEqual(self.linhas(self.diz(frase)), self.TODAS)
+                self.assertIn("Total:", self.texto)
+        self.nova_conversa(_loja())
+        self.encher()
+        self.diz("está pronto?")
+        self.assertNotIn("Total:", self.texto)
+
+    def test_o_pedido_acabado_de_registar_e_aquele_de_que_se_fala(self) -> None:
+        """KAM-640. «vou pagar logo», a seguir a encomendar, devolvia a lista de todos os pedidos."""
+        self.nova_conversa(_loja(), tradutor=True, estado_da_conversa=True)
+        self.diz("quero comprar uma camisa azul")
+        final = self.toca(self.opcao("Confirmar"))
+        self.assertEqual(final["pedido_visto"]["numero"], "K7H3Q1")
 
     def test_o_que_nao_e_do_carrinho_segue_as_regras_de_sempre(self) -> None:
         for frase in ("quero mudar a morada de entrega", "tira a mala", "obrigado"):

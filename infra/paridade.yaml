@@ -151,7 +151,6 @@ funcoes:
     abre: depois
     falta:
       - "parecer KAM-104"
-      - "medicao KAM-635"
   - id: avisos_ao_dono
     nome: "O dono sabe de cada encomenda, pagamento e stock baixo"
     abre: primeira_loja
@@ -866,9 +865,9 @@ diferencas:
     funcao: retomar_por_escrito
     estado: em_falta
     razao: >-
-      KAM-635: em pausa, «continuar» escrito vale o botão. Decisão do fundador de 2027-01-01; falta a medição em
-      `staging` e o parecer do KAM-104 sobre a palavra escrita como consentimento (a confirmar por parecer).
-    credor: KAM-635
+      KAM-635: em pausa, «continuar» escrito vale o botão. Decisão do fundador de 2027-01-01, medida em
+      `staging`; falta o parecer do KAM-104 sobre a palavra escrita como consentimento (a confirmar por parecer).
+    credor: KAM-104
   - eixo: variavel
     nomes:
       - "worker-canal-entrada:KAMBA_IMAGEM_DO_CLIENTE"

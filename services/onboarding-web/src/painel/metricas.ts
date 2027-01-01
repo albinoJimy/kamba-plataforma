@@ -113,6 +113,8 @@ export const ROTAS_DO_PAINEL = [
   "fotografia_tirar",
   // KAM-614: pôr ou trocar.
   "fotografia_por",
+  // KAM-643: retirar um produto da venda, ou voltar a pô-lo.
+  "venda_mudar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
   "segunda_pessoa",
   "segunda_pessoa_pedir",

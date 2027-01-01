@@ -16,6 +16,7 @@ import {
   type DefinicoesDoPainel,
   GUIAO_DAS_DEFINICOES,
   TEXTOS,
+  assuntoDa,
 } from "../src/painel/definicoes.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
@@ -106,6 +107,19 @@ test("cada definição do catálogo tem textos, e cada opção tem nome", () => 
     assert.ok((TEXTOS[d.chave]?.titulo ?? "") !== "" && (TEXTOS[d.chave]?.ajuda ?? "") !== "", d.chave);
     if (d.tipo === "escolha") for (const o of d.opcoes) assert.ok(TEXTOS[d.chave]?.opcoes?.[o], `${d.chave}: ${o}`);
   }
+});
+
+test("KAM-648: as definições vêm por assunto, e cada linha do índice leva ao seu", () => {
+  for (const d of CATALOGO) assert.ok(assuntoDa(d.chave), `${d.chave} não tem assunto`);
+  const ligadas = Object.fromEntries(CATALOGO.flatMap((d) => TEXTOS[d.chave]?.flags ?? []).map((f) => [f, f.startsWith("COM_") ? "1" : "ligada"]));
+  const itens = CATALOGO.map((d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }));
+  const corpo = corpoDasDefinicoes(itens, CATALOGO, ligadas);
+  const indice = [...corpo.matchAll(/<a href="#([a-z]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(indice, [...corpo.matchAll(/<section id="([a-z]+)">/g)].map((m) => m[1]));
+  assert.equal(indice.length, 7);
+  assert.equal(corpo.match(/<form /g)?.length, CATALOGO.length, "nenhuma se perdeu nem se repetiu");
+  // Uma loja com um só assunto não precisa de índice.
+  assert.doesNotMatch(corpoDasDefinicoes(itens.slice(0, 1), CATALOGO, {}), /<nav/);
 });
 
 test("a página desenha as três formas, avisa do valor que deixou de caber e omite o que o COM não conhece", () => {

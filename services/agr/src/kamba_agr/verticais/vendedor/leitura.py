@@ -179,6 +179,27 @@ _QUER_PEDIR: Final = (
     rf"| (?:(?:mais|so|apenas|umas|uns) )*(?:\d+x?|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}))}|os?|as?)\b"
     rf"(?!\s*%)(?!\s+por cento)(?!\s+(?:\w+ )?(?:{_NAO_SE_COMPRA})\b)(?![\s\S]*\b(?:paguei|transferi)\b)\s*\w*)"
 )
+#: KAM-640. Quem fala do que ainda tem para pagar. «quanto falta para chegar?» e «vou pagar com
+#: multicaixa» falam de outra coisa.
+#: O que pode vir depois de «quanto devo» sem falar de outra coisa: «quanto tenho de pagar pela camisa?» pergunta um preco.
+_E_MAIS_NADA: Final = (
+    r"(?:\W+(?:pagar|ja|agora|ainda|ao todo|no total|tudo|a loja|a voces|"
+    r"(?:pel|d|n)[oa] (?:meu |minha )?(?:pedido|encomenda|compra)|por favor|pfv|obrigad[oa]))*\W*(?m:$)"
+)
+_QUANTO_DEVO: Final = rf"\bquanto (?:e que )?(?:(?:eu|ainda|vos|lhes?) )*(?:devo|tenho (?:de|que|a|por|para) pagar){_E_MAIS_NADA}"
+_POR_PAGAR: Final = (
+    r"\bquanto (?:e que )?(?:(?:eu|ainda|me|nos) )*(?:falta|resta)(?: (?:por|para|de|a|eu))* ?(?:pagar|liquidar|transferir|depositar)\b"
+    r"|(?m:^)\W*(?:e )?(?:quanto|o que) (?:e que )?(?:ainda )?(?:me )?falta\W*(?m:$)"
+    r"|\b(?:falta quanto|ainda falta|falta (?:algum|alguma|mais)(?: \w+)?)(?: (?:por|para|eu))* (?:pagar|liquidar)\b"
+    rf"|{_QUANTO_DEVO}"
+    r"|\b(?:valor|dinheiro|montante) (?:em falta|que falta|por pagar)\b|\bquanto (?:e que )?(?:eu )?ja paguei\b"
+)
+_VOU_PAGAR: Final = (
+    r"(?m:^)\W*(?:(?:ok|sim|esta bem|entao|eu|ja)\W+)*"
+    r"(?:(?:vou|vamos|irei) (?:ja )?(?:pagar|transferir|depositar|fazer (?:o|a) (?:pagamento|transferencia))"
+    r"|(?:pago|transfiro|deposito)(?= (?:logo|ja|agora|hoje|amanha|depois|mais tarde|daqui a pouco)))"
+    r"(?:\W+(?:logo|ja|agora|hoje|amanha|depois|mais tarde|daqui a pouco|a noite|a tarde|de manha|obrigad[oa]|por favor))*\W*(?m:$)"
+)
 _REGRAS_DE_INTENCAO: Final = (
     # **O `humano` exige que a pessoa seja o objecto do pedido**, e nao uma
     # mencao. A revisao adversarial mediu o custo da versao larga (achado 13):
@@ -196,6 +217,8 @@ _REGRAS_DE_INTENCAO: Final = (
     # `encomenda` — «quero comprar duas camisas, a entrega e em casa?» e uma
     # compra, nao uma pergunta sobre uma encomenda.
     ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES + "|" + _QUER_PEDIR),
+    # KAM-640. Antes do preco: «quanto falta pagar?» ia a pesquisa do catalogo.
+    ("pagamento_estado", f"{_POR_PAGAR}|{_VOU_PAGAR}"),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
     # KAM-409: tambem no plural e sem determinante («os meus pedidos», «estado da encomenda»). Um
     # «encomendas» solto continua de fora: «fazem encomendas?» nao pergunta por nenhuma.
@@ -342,7 +365,7 @@ def regra_incerta(texto: str, intencao: str | None) -> bool:
     return intencao == "preco_stock" and _COBRAM.search(dito) is not None
 
 
-_SIM_OU_NAO: Final = re.compile(r"^\W*(?:sim|nao)\W*$")
+_SIM_OU_NAO: Final = re.compile(r"^\W*(?:afinal\W+)?(?:sim|nao)\W*$")
 
 
 def so_sim_ou_nao(texto: str) -> bool:
@@ -459,11 +482,11 @@ _NAO_E_PEDIDO: Final = re.compile(
 _PEDE_ARTIGO: Final = re.compile(r"\b(?:quero|queria|queremos|preciso|precisamos)\b")
 
 
-def compra_pela_quantidade(texto: str) -> bool:
+def compra_pela_quantidade(texto: str, *, com_carrinho: bool = False) -> bool:
     """Se o texto e uma compra porque diz o artigo **e** quantos (KAM-426).
 
     «200 camisas azuis» nao tem verbo, e «quero a camisa azul» seguido de «duas» so tem o
-    «quero», que as regras dao a `produto`. Uma pergunta nao e compra.
+    «quero», que as regras dao a `produto`. Uma pergunta nao e compra. So `com_carrinho` e que «e um cabo» junta (KAM-639).
     """
     normalizado = sem_acento_minusculo(texto)
     return (
@@ -471,7 +494,7 @@ def compra_pela_quantidade(texto: str) -> bool:
         and not _NAO_E_PEDIDO.search(normalizado)
         and nomeia_artigo(texto)
         and (
-            comeca_por_quantidade(texto)
+            comeca_por_quantidade(texto, com_carrinho=com_carrinho)
             or (
                 # Mais de uma: «preciso de uma prenda» e uma pergunta, e «uma» e artigo.
                 bool(_PEDE_ARTIGO.search(normalizado))
@@ -479,3 +502,129 @@ def compra_pela_quantidade(texto: str) -> bool:
             )
         )
     )
+
+
+#: O resumo do carrinho, pedido por escrito: «ver carrinho», «quanto fica tudo?», «finalizar».
+_VER: Final = re.compile(
+    r"\b(?:ver|mostra\w*) (?:o )?(?:meu )?carrinho\b|\bo que (?:tenho|esta) no (?:meu )?carrinho\b|"
+    r"^\W*(?:o )?(?:meu )?carrinho\W*$|\bquanto (?:fica|e|da|custa) (?:isso )?(?:tudo|ao todo)\b|"
+    r"\bquanto (?:fica|e|da) (?:o )?total\b|"
+    r"^\W*(?:quero )?(?:finaliz\w+|confirm\w+|fechar?|concluir)(?: (?:a compra|o pedido|a encomenda))?\W*$|"
+    # KAM-639: «pronto é só isso», «não, é tudo», «nada mais, obrigado».
+    r"^\W*(?:(?:pronto|ok|nao|quero|e|sim|entao|por (?:agora|hoje|enquanto))\W+)*"
+    r"(?:mais nada|nada mais|so isso|(?:(?:es)?ta )?tudo|pronto)"
+    r"(?:\W+(?:mesmo|por (?:agora|hoje|enquanto)|por favor|pfv|(?:muito )?obrigad[oa]))*\W*$"
+)
+#: O que pode sobrar a volta de um pedido do resumo sem pedir mais nada: «ok, e quanto fica tudo?».
+_LIGA: Final = re.compile(r"^(?:(?:e|ok|sim|entao|agora|ja|afinal|por favor|pfv|obrigad[oa])\W*)*$")
+
+
+def so_pede_o_resumo(texto: str) -> bool:
+    """Se a mensagem pede o resumo do carrinho, e mais nada (KAM-638)."""
+    if quer_pagar_o_carrinho(texto):
+        return True  # «vou pagar» ao lado de uma compra: o total e o «Confirmar» estao no mesmo resumo
+    dito = sem_acento_minusculo(texto)
+    resto = _VER.sub(" ", dito).strip(" ,.;:!?\n")
+    return bool(_VER.search(dito)) and (bool(_LIGA.match(resto)) or e_saudacao(resto))
+
+
+_COMPILADO_POR_PAGAR: Final = re.compile(f"{_POR_PAGAR}|{_VOU_PAGAR}")
+
+
+def fala_do_que_falta_pagar(texto: str) -> bool:
+    """«quanto falta pagar?» e «vou pagar logo» (KAM-640). Nao diz que pagou: isso e do `declarou_pagamento`."""
+    return bool(_COMPILADO_POR_PAGAR.search(sem_acento_minusculo(texto))) and not declarou_pagamento(texto)
+
+
+_DO_CARRINHO_A_VISTA: Final = re.compile(
+    rf"{_VOU_PAGAR}|\W*(?:(?:ok|sim|e|entao|ola|bom dia|boa tarde|boa noite|mas|afinal|agora)\W+)*{_QUANTO_DEVO}"
+)
+
+
+def quer_pagar_o_carrinho(texto: str) -> bool:
+    """As mesmas frases com um carrinho por confirmar: o total e o «Confirmar» dele estao no resumo."""
+    return _DO_CARRINHO_A_VISTA.fullmatch(sem_acento_minusculo(texto)) is not None
+
+
+#: O que se diz de um artigo sem dizer qual.
+_QUALQUER: Final = (
+    r"(?:(?:o|a|os|as|um|uma|uns|umas|de|do|da|e|que|qual|quais|quanto|custa|custam|sao|ha|tem|teem|vendem|quero|queria|procuro|mostra\w*|ver|me|"
+    r"alguma?s?|algo|qualquer|coisas?|artigos?|produtos?|cenas?|loja|ai|aqui|voces|vosso|vossos|preciso|gostava|para|comprar|levar|"
+    r"bom|boa|dia|tarde|noite|ola|por|favor|pfv|entao|e|so|mas|mesmo|possivel|todos?|barat\w+)\W+)*"
+)
+_MAIS_BARATO: Final = re.compile(
+    rf"^\W*{_QUALQUER}(?:mais (?:barat\w+|em conta|economic\w+)|precos? mais baixos?|menor(?:es)? precos?)(?:\W+(?:de todos?|que (?:tem|teem|ha|vendem)|que tenham?|da loja|ai|aqui|possivel|por favor|pfv))*\W*$"
+)
+_ATE_QUANTO: Final = re.compile(
+    rf"^\W*{_QUALQUER}(?:ate|no maximo|abaixo de|menos de|por menos de)(?: aos?| uns)? (?P<valor>.+?)\W*$"
+)
+#: «tem até 128?» fala da memoria de um telefone. Com «Kz», ou por escrito de outra forma, e dinheiro.
+_DE_MEMORIA: Final = frozenset({"128", "256", "512"})
+_SO_O_VALOR: Final = re.compile(r"^(\d{1,3}(?:[. ]\d{3})+|\d{3,9})$")
+
+
+def so_pelo_preco(texto: str) -> tuple[int | None] | None:
+    """`(tecto em unidade menor,)` de «alguma coisa até 2000», `(None,)` de «o mais barato» (KAM-641).
+
+    `None` se a mensagem nomeia um artigo, que e uma pesquisa como outra, ou fala de outra moeda. Um
+    valor sem moeda e em kwanzas: quem escreve «até 2000» numa loja daqui nao fala de outra coisa.
+    """
+    from kamba_core.idx.numeros import extrair_restricoes, por_extenso
+
+    dito = " ".join(sem_acento_minusculo(texto).split())
+    if _MAIS_BARATO.match(dito):
+        return (None,)
+    achado = _ATE_QUANTO.match(dito)
+    if achado is None:
+        return None
+    valor = achado["valor"]
+    if valor in _DE_MEMORIA:
+        return None
+    if (so := _SO_O_VALOR.match(valor)) is not None:
+        return (int(re.sub(r"\D", "", so[1])) * 100,)
+    for palavras in (valor.split(), por_extenso(valor.split())):
+        restricoes, resto = extrair_restricoes(["ate", *palavras])
+        if restricoes.max_preco_minor and not resto:
+            return (restricoes.max_preco_minor,)
+    return None
+
+
+#: KAM-641. «faz desconto?», «tem como baixar o preço?». Quem da um desconto e a loja, e nunca o assistente.
+_PEDE_DESCONTO: Final = re.compile(
+    r"\b(?:descontos?|descontinho|abatimento)\b|\b(?:baix\w+|reduz\w*|diminu\w+|melhor\w*)(?: \w+){0,2} precos?\b|\bprecos? (?:melhor|mais baixo)\b"
+)
+
+
+#: O que se diz a volta de um desconto sem nomear um artigo. Uma palavra de fora e um artigo, e o artigo mostra-se.
+_A_VOLTA_DO_DESCONTO: Final = frozenset(
+    "faz fazem fazes fazer fazia fazem-me da dao das dar dariam tem teem ha existe algum alguma alguns nenhum pode podem podes podia podiam consegue "
+    "conseguem como se nao sim me nos lhe um uma uns o a os as de do da dos das no na nos nas ao com em para por pelo pela preco precos valor qual "
+    "que quero queria gostava voces voce vosso isso isto esse essa este esta esses essas dele dela disso disto tudo todos compra quantidade levar "
+    "comprar eu levo se dois duas tres varios varias muitos muitas mais grande pequeno pequenino bom boa possivel favor ola dia tarde noite obrigado "
+    "obrigada ai aqui loja cliente clientes mim e so mesmo entao mas ainda hoje agora cento depois antes pagar pagamento dinheiro vista promocao "
+    "promocoes ou ja tambem um pouco pouquinho bocado bocadinho negociar negociavel".split()
+)
+
+
+def pede_desconto(texto: str) -> bool:
+    """«faz desconto?». Com um artigo nomeado, «quero a saia com desconto», mostra-se o artigo e o preco dele."""
+    dito = sem_acento_minusculo(texto)
+    if not _PEDE_DESCONTO.search(dito) or re.search(r"\b(?:quanto|custa\w*)\b", dito):
+        return False
+    if re.search(r"\b[nd]?(?:est|ess)[ae]s?\b", dito):
+        return True  # «têm desconto nesta camisa?»: fala da que ja viu, com o preco dela
+    return all(p in _A_VOLTA_DO_DESCONTO for p in re.findall(r"[a-z]+", _PEDE_DESCONTO.sub(" ", dito)))
+
+
+def e_uma_compra(texto: str, *, com_carrinho: bool = False) -> bool:
+    return intencao_por_regras(texto) == "comprar" or compra_pela_quantidade(texto, com_carrinho=com_carrinho)
+
+
+def sem_o_resumo(textos: list[str], *, com_carrinho: bool = False) -> list[str]:
+    """As mensagens de um lote com uma compra, sem as que so pedem o resumo (KAM-638).
+
+    A compra acaba nele. «quanto fica tudo?» ao lado de «quero 1 cabo» ia a pesquisa com o
+    artigo, ou passava a frente da compra, que ficava por fazer.
+    """
+    restam = [t for t in textos if not so_pede_o_resumo(t)]
+    return restam if any(e_uma_compra(t, com_carrinho=com_carrinho) for t in restam) else textos
