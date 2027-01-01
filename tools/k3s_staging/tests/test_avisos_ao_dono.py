@@ -35,8 +35,8 @@ class TestGuiao(unittest.TestCase):
 
     def test_o_recurso_e_o_do_agr(self) -> None:
         nos = (RAIZ / "services/agr/src/kamba_agr/verticais/dono/nos.py").read_text(encoding="utf-8")
-        self.assertIn('MSG_FORA_DE_AMBITO: Final = (\n    "Por aqui trato da sua loja', nos)
-        self.assertIn('\nRECURSO = "Por aqui trato da sua loja"\n', avisos_ao_dono.MEDICAO)
+        self.assertIn('MSG_FORA_DE_AMBITO: Final = (\n    "Por aqui trato do catálogo', nos)
+        self.assertIn('\nRECURSO = "Por aqui trato do cat"\n', avisos_ao_dono.MEDICAO)
 
     def test_o_periodo_e_o_do_agr(self) -> None:
         agr = (RAIZ / "services/agr/src/kamba_agr/eventos/ao_dono.py").read_text(encoding="utf-8")
@@ -103,7 +103,7 @@ class No:
                 if self.defeito != "nao entrega na volta":
                     self.entregar()
                 if len(self.saidas) == antes or self.defeito == "recurso depois dos avisos":
-                    self.dizer("Por aqui trato da sua loja: o catálogo e a informação da loja.")
+                    self.dizer("Por aqui trato do catálogo e da informação da loja.")
             return
         toque = mensagem["interactive"]
         if toque[toque["type"]]["id"].startswith("confirm"):
