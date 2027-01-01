@@ -976,6 +976,11 @@ try:
 except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
+    # Uma limpeza que tambem falha levanta por cima do que falhou primeiro, e e esse que se quer saber.
+    por_baixo = erro.__context__
+    while por_baixo is not None:
+        print("jornada: e antes disso: " + (str(por_baixo) if isinstance(por_baixo, Falhou) else type(por_baixo).__name__), file=sys.stderr)
+        por_baixo = por_baixo.__context__
 except BaseException:
     # Um erro do proprio guiao, ou um sinal: a linha do fim nao pode dizer que passou. A excepcao sai depois da limpeza.
     resultado, codigo = "falhou", 1

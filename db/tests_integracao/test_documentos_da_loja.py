@@ -922,7 +922,7 @@ class TestDocumentosDaLoja(ComServico):
             relogio.cancel()
             codigo = guiao.wait()
             erros.seek(0)
-            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.lote.diagnostico() + self.web.diagnostico())
+            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.com.diagnostico() + self.lote.diagnostico() + self.web.diagnostico())
         passos = {p["passo"]: p for p in map(json.loads, (x for x in saida if x.startswith("{")))}
         for passo in ("o antivirus recusa o EICAR", "aprovou-se sozinho, uma vez", "duvidoso: aviso pedir_info, pelo fornecedor falso",
                       "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso",
