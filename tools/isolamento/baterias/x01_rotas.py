@@ -803,6 +803,29 @@ registar_caso(
 )
 
 
+#: KAM-651: a pagina dos gestores. Aqui nao ha uma loja a isolar da outra: a KAMBA ve todas. O ataque e alguem sem chave.
+ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id"))
+
+
+def _afirmacoes_da_gestao(item: str, entradas: list[dict]) -> list[str]:
+    """O condutor diz na nota se a mesma rota mostra B a quem tem chave: sem isso, a recusa nao media nada."""
+    return [
+        f"{item}: nem a um gestor a rota mostrou a loja B, e o caso nao mediu a recusa."
+        for entrada in entradas if "gestor-ve-b=sim" not in str(entrada.get("nota", ""))
+    ]
+
+
+registar_caso(
+    id="X-01/ts/gestao",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_GESTAO,
+    fn=_caso_ts("gestao", ROTAS_DA_GESTAO, com_idor=True, aceitaveis=(403,), afirmacoes=_afirmacoes_da_gestao),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
 # ------------------------------------------------- a API interna do COM
 #
 # As nove superficies que o KAM-178 acrescentou ao COM. A propriedade medida

@@ -97,6 +97,7 @@ GRUPOS = (
     "canais",
     # KAM-527: os alertas graves por SMS, com o que se sabe de B no alerta. Sem base.
     "alertas",
+    "gestao",
     "contacto",
     "com-interna",
     "inscricao",

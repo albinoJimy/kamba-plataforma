@@ -286,6 +286,8 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         "/alerta": "do `alertas-sms`: so o Alertmanager o chama, na rede `ops` (KAM-527)",
         "/interno/aviso-do-registo": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-531)",
         "/interno/certificado-da-saida": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-098)",
+        "/": "a lista dos gestores da KAMBA: nenhum processo a serve, e nunca se monta no `app.ts` (KAM-651)",
+        "/caso/x/x": "um caso, na pagina dos gestores: o mesmo que a lista (KAM-651)",
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",

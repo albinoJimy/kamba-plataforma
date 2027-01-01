@@ -3,8 +3,8 @@
 Isto existe pela razao de sempre neste repositorio: **nao ha *lint* de
 *workflows*** (`docs/ci.md` §7, lacuna 15), e a accao
 `.github/actions/preparar/action.yaml` e o arranque dos *jobs* contados em
-`CONSUMIDORES`, em baixo: os *gates* do `ci.yaml` que a usam e as fatias do
-`mutacoes.yaml`, que sao um bloco so e uma matriz. Uma alteracao de uma linha ali apaga o arranque
+`CONSUMIDORES`, em baixo: os *gates* do `ci.yaml` que a usam, o job do `mutacoes-novas.yaml` e as fatias
+do `mutacoes.yaml`, que sao um bloco so e uma matriz. Uma alteracao de uma linha ali apaga o arranque
 de todos eles e nada o acusa.
 
 **O escape que o paga, medido a 2026-11-03 na corrida `41636240093`.** A chave
@@ -83,6 +83,8 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
         # KAM-473: em quatro partes ao mesmo tempo.
         "gate-g1-jornadas": 4,
     },
+    # KAM-143: as mutacoes que um PR acrescenta, so em aviso.
+    ".github/workflows/mutacoes-novas.yaml": {"novas": 1},
     ".github/workflows/mutacoes.yaml": {"fatias": 22},
 }
 

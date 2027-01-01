@@ -1997,6 +1997,13 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.audit_leitura_linhas(p_tenant uuid, p_chave uuid)",
     )
 
+    #: KAM-651: a pagina dos gestores abre uma leitura, e so depois le; o lote encadeia-a.
+    LEITURAS_DOS_GESTORES_NA_ALLOWLIST = (
+        "platform.gestao_leitura_abrir(p_pessoa text, p_lista text, p_sessao text)",
+        "platform.gestao_leitura_linhas(p_lista text, p_chave uuid)",
+        "platform.gestao_leituras_encadear()",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -2050,6 +2057,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             }
             | set(self.MANUAIS_NA_ALLOWLIST)
             | set(self.LEITURA_DO_REGISTO_NA_ALLOWLIST)
+            | set(self.LEITURAS_DOS_GESTORES_NA_ALLOWLIST)
             | set(self.REGISTO_NA_ALLOWLIST)
             | set(self.CORRELACAO_NA_ALLOWLIST)
             | {self.GUIA_NA_ALLOWLIST}

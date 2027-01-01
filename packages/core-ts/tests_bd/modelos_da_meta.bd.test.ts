@@ -549,5 +549,14 @@ describe("as mensagens-modelo de uma loja nova", () => {
     await lote.query(SQL_ESCREVER_AVISOS_DO_GUIA);
     assert.deepEqual(await porDar(l.id), ["reconectar"]);
     assert.deepEqual(await avisos(l.id), ["sincronizacao_lembrete", "sincronizacao_falhou", "sincronizacao_falhou", "reconectar"]);
+    // Um SMS que falhou volta a tentar-se, e deixa de sair quando o registo já tem outro mais novo para dizer.
+    const falhou = await loja({ estado: "a_sincronizar", ha: "11 hours" });
+    await admin.query(
+      `INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso, criado_at, tentativas, tentado_at)
+       SELECT id, tenant_id, 'recurso_decidido', now() - interval '3 hours', 1, now() - interval '2 hours' FROM platform.onboarding_case WHERE id = $1`, [falhou.id]);
+    assert.deepEqual(await porDar(falhou.id), ["recurso_decidido"]);
+    await mudar(falhou.id, "desligado");
+    await lote.query(SQL_ESCREVER_AVISOS_DO_GUIA);
+    assert.deepEqual(await porDar(falhou.id), ["reconectar"]);
   });
 });

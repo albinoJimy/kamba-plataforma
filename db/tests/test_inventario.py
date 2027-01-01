@@ -3831,6 +3831,16 @@ INVENTARIO["contract_proposal"] = {
     "proposto_em": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+#: O que a pagina dos gestores abriu para ler (KAM-651, revisao `0224`). A pessoa e da KAMBA, pelo codigo.
+INVENTARIO["gestao_leituras"] = {
+    "chave_hash": ("bytea", NAO, None, "nao"),
+    "pessoa": ("text", NAO, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "lista": ("text", NAO, None, "nao"),
+    "sessao": ("text", NAO, None, "nao"),
+    "aberta_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
 INVENTARIO["destination_authorization"] = {
     "authorization_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -5432,6 +5442,8 @@ class TestInventario(ComBase):
             # KAM-404 (revisao das devolucoes e do extracto): **unicos**, uma decisao
             # final por caso, um pagamento por encomenda e uma entrada por pedido.
             "refund_decisions_final_uq": True,
+            # KAM-651: as aberturas por encadear.
+            "gestao_leituras_por_encadear_idx": False,
             "bank_entries_pagamento_uq": True,
             "bank_entries_pedido_uq": True,
             # KAM-438 (revisao da fila de lembretes): parcial e **nao** unico, so os
@@ -7103,6 +7115,10 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
+                    "gestao_leituras_lista_ck",
+                    "gestao_leituras_pessoa_ck",
+                    "gestao_leituras_pkey",
+                    "gestao_leituras_sessao_ck",
                     "handoff_accounts_conta_uq",
                     "handoff_accounts_pkey",
                     "handoff_accounts_provedor_ck",

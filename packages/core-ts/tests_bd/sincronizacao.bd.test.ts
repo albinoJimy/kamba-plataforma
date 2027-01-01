@@ -31,7 +31,7 @@ import {
   type VoltaDaSincronizacao,
 } from "../src/guia/index.ts";
 import { casosNaBase, type CifraDoCaso, type PoolDaInscricao } from "../src/inscricao/index.ts";
-import { Onboarding, REF_DA_KEK } from "../src/onboarding/index.ts";
+import { Onboarding, REF_DA_KEK, SQL_CANAL_A_RELIGAR } from "../src/onboarding/index.ts";
 import { varrerProvisionamentos } from "../src/provisioning/index.ts";
 import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
@@ -338,6 +338,17 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     assert.equal(await emQue(l), "verificado/sincronizado");
   });
 
+  it("às 24 h um canal que caiu falha, mesmo com os dois pedidos aceites", async () => {
+    const l = await loja();
+    await volta();
+    assert.deepEqual(dela(l), OS_DOIS);
+    await admin.query("UPDATE platform.channel_coexistence SET motivo_desligamento = 'change_number', desligado_em = $2 WHERE tenant_id = $1", [l.tenant, mais(1)]);
+    agora = mais(24);
+    const v = await volta();
+    assert.deepEqual([v.fechadas, v.falhadas], [0, 1]);
+    assert.equal((await ver(l)).estado, "falhado");
+  });
+
   it("a hora da ligação com microssegundos abre-se uma vez, e duas voltas ao mesmo tempo pedem uma", async () => {
     const l = await loja();
     await admin.query("UPDATE platform.onboarding_guia SET numero_ligado_at = $2::timestamptz + interval '456 microseconds' WHERE onboarding_id = $1", [l.caso, T0]);
@@ -578,8 +589,11 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
       assert.equal(dito.rows[0]!.d, "numero_solto");
       assert.equal((await lerRegisto(lote as never, r.l.caso))?.fase, "aguarda_es", "a página de registo manda-o ligar");
 
-      // O canal errado fica desligado, e o certo nasce por activar.
+      // O errado continua na tentativa, e mesmo assim não é um canal para religar.
       const errado = r.l.numero;
+      assert.deepEqual((await lote.query(SQL_CANAL_A_RELIGAR, [r.l.tenant, errado])).rows, []);
+
+      // O canal errado fica desligado, e o certo nasce por activar.
       (r.l as { numero: string }).numero = `11${errado.slice(2)}`;
       assert.equal(await r.popup("code-2"), "subscrito");
       const canais = await admin.query("SELECT phone_number_id AS n, estado FROM platform.tenant_channels WHERE tenant_id = $1 ORDER BY estado", [r.l.tenant]);
