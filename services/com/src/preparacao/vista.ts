@@ -12,7 +12,7 @@ import type { ClienteSql } from "../orders/contrato.ts";
 import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_DA_CONVERSA } from "./consultas.ts";
 import type { EstadoDaEntrega, MotivoDaFalha, OpcaoDeEntrega, PeriodoDaEntrega } from "../saida/contrato.ts";
 import type { EstadoDaPreparacao, LinhaEmFalta, SaidaDaFalta } from "./contrato.ts";
-import { faltasDaEncomenda, linhasDe, saidasDaFalta, semAsFaltas, valorDe } from "./faltas.ts";
+import { faltasDaEncomenda, linhasDe, saidasActivas, saidasDaFalta, semAsFaltas, valorDe } from "./faltas.ts";
 
 /** Quantas encomendas a página mostra. As primeiras a não caber são as prontas mais antigas. *Proposta*. */
 export const ENCOMENDAS_A_PREPARAR_POR_PAGINA = 100;
@@ -68,6 +68,8 @@ export interface EncomendaAPreparar {
     readonly pedeReembolso: boolean;
     readonly linhas: readonly LinhaEmFalta[];
     readonly valorMinor: bigint;
+    /** O que o cliente pode escolher na conversa. Vazio, ela passa a uma pessoa da loja (KAM-633). */
+    readonly saidas: readonly SaidaDaFalta[];
   } | null;
   /** O valor dos artigos que faltaram numa encomenda paga que seguiu sem eles. */
   readonly porDevolverMinor: bigint;
@@ -81,6 +83,8 @@ export interface ListaDePreparacoes {
   readonly haMais: boolean;
   readonly conferencia: boolean;
   readonly prazoHoras: number;
+  /** As saídas que a loja activou para um artigo em falta. Só valem numa encomenda paga (KAM-633). */
+  readonly saidasActivas: readonly SaidaDaFalta[];
 }
 
 const instante = (valor: unknown): string => (valor instanceof Date ? valor.toISOString() : String(valor));
@@ -110,7 +114,7 @@ function saidasDe(bruto: unknown): EncomendaAPreparar["saiDe"] {
   return lidas.map((s) => ({ ponto: String(s["ponto"]), sku: String(s["sku"]), qty: Number(s["qty"]) }));
 }
 
-function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar {
+function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date, saidas: readonly SaidaDaFalta[]): EncomendaAPreparar {
   const estado = textoOuNulo(l["estado"]) as EstadoDaPreparacao | null;
   const prazoAt = instante(l["prazo_at"]);
   const linhasEmFalta = linhasDe(l["linhas_em_falta"]);
@@ -148,6 +152,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
             pedeReembolso: l["resolucao"] === "pedir_reembolso",
             linhas: linhasEmFalta,
             valorMinor: valorDe(linhasEmFalta),
+            saidas,
           },
     porDevolverMinor: BigInt(String(l["diferenca"])),
     devolvidoMinor: BigInt(String(l["devolvido"])),
@@ -162,11 +167,21 @@ export async function listarPreparacoes(cliente: ClienteSql, tenantId: string, a
     DIAS_DA_PARADA,
   ]);
   const [conferencia, prazo] = await lerDefinicoes(cliente, tenantId, [ENCOMENDAS_CONFERENCIA, ENCOMENDAS_PRAZO]);
+  const activas = await saidasActivas(cliente, tenantId);
+  const encomendas: EncomendaAPreparar[] = [];
+  for (const l of rows.slice(0, ENCOMENDAS_A_PREPARAR_POR_PAGINA)) {
+    // shortcut: até duas idas à base por falta à espera de resposta, revê-se se uma loja passar das 20 abertas.
+    const aberta = (l["falta_id"] ?? null) !== null && (l["resolucao"] ?? null) === null;
+    const id = String(l["id"]);
+    const saidas = aberta ? await saidasDaFalta(cliente, tenantId, id, l, await faltasDaEncomenda(cliente, tenantId, id), activas) : [];
+    encomendas.push(comoEncomenda(l, agora, saidas));
+  }
   return {
-    encomendas: rows.slice(0, ENCOMENDAS_A_PREPARAR_POR_PAGINA).map((l) => comoEncomenda(l, agora)),
+    encomendas,
     haMais: rows.length > ENCOMENDAS_A_PREPARAR_POR_PAGINA,
     conferencia: conferencia?.valor !== false,
     prazoHoras: Number(prazo?.valor ?? ENCOMENDAS_PRAZO.omissao),
+    saidasActivas: activas,
   };
 }
 

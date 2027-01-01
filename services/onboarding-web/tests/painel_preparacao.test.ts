@@ -154,6 +154,34 @@ test("a falta diz se o cliente já decidiu, e a diferença por devolver fica à 
   assert.doesNotMatch(devolver, /Pagamento:|Falta um artigo|<h2>Prontas/);
 });
 
+test("KAM-633: sem nada para o cliente escolher, a página diz que a conversa passa a uma pessoa", async () => {
+  // Antes de registar: o que vai acontecer depende do pagamento e das definições.
+  const PASSA = /passa para uma pessoa da loja, e enquanto lá estiver o assistente não responde a este cliente/;
+  const confirmar = async (e: EncomendaAPreparar, extra: Partial<ListaDePreparacoes> = {}): Promise<string> =>
+    /data-confirmar="(Registar que faltam[^"]*)"/.exec(await paginaCom([e], extra))![1]!;
+  const nenhuma = await confirmar(ENCOMENDA, { saidasActivas: [] });
+  assert.match(nenhuma, PASSA);
+  assert.match(nenhuma, /mude «Artigo em falta» nas definições/);
+  const ambas = ["seguir_sem_ele", "pedir_reembolso"];
+  assert.match(await confirmar({ ...ENCOMENDA, estado: "aguarda_pagamento" }, { saidasActivas: ambas }), /ainda não está paga/);
+  const todas = await confirmar(ENCOMENDA, { saidasActivas: ambas });
+  assert.match(todas, /O cliente escolhe na conversa o que prefere/);
+  assert.doesNotMatch(todas, PASSA);
+  const seguir = await confirmar(ENCOMENDA, { saidasActivas: ["seguir_sem_ele"] });
+  assert.match(seguir, /Se não puder seguir, a conversa passa/);
+  // Um COM anterior não diz as saídas, e a página não as inventa.
+  assert.match(await confirmar(ENCOMENDA), /^Registar que faltam estes artigos\? O cliente só é avisado/);
+
+  // Depois de registar: quem não tem o que escolher não «ainda não decidiu».
+  const com = (falta: Partial<NonNullable<EncomendaAPreparar["falta"]>>, resto: Partial<EncomendaAPreparar> = {}) =>
+    paginaCom([em("em_preparacao", { falta: { ...EM_FALTA, ...falta }, ...resto })]);
+  const parado = await com({ saidas: [] });
+  assert.match(parado, /não tem como escolher na conversa: fale com ele no atendimento\. Enquanto a conversa estiver com uma pessoa da loja/);
+  assert.doesNotMatch(parado, /ainda não decidiu/);
+  assert.match(await com({ saidas: [] }, { clientePorAvisar: true }), /ainda não sabe, e não tem como escolher/);
+  assert.match(await com({ saidas: ["seguir_sem_ele"] }), /O cliente ainda não decidiu/);
+});
+
 test("KAM-391: com o stock por pontos, a linha diz de onde se tira, uma vez por artigo", async () => {
   const saiDe = [
     { ponto: "Armazém <1>", sku: "vestido-m", qty: 2 },
