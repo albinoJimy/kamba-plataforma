@@ -179,6 +179,21 @@ _QUER_PEDIR: Final = (
     rf"| (?:(?:mais|so|apenas|umas|uns) )*(?:\d+x?|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}))}|os?|as?)\b"
     rf"(?!\s*%)(?!\s+por cento)(?!\s+(?:\w+ )?(?:{_NAO_SE_COMPRA})\b)(?![\s\S]*\b(?:paguei|transferi)\b)\s*\w*)"
 )
+#: KAM-640. Quem fala do que ainda tem para pagar. «quanto falta para chegar?» e «vou pagar com
+#: multicaixa» falam de outra coisa.
+_POR_PAGAR: Final = (
+    r"\bquanto (?:e que )?(?:(?:eu|ainda|me|nos) )*(?:falta|resta)(?: (?:por|para|de|a|eu))* ?(?:pagar|liquidar|transferir|depositar)\b"
+    r"|(?m:^)\W*(?:e )?(?:quanto|o que) (?:e que )?(?:ainda )?(?:me )?falta\W*(?m:$)"
+    r"|\b(?:falta quanto|ainda falta|falta (?:algum|alguma|mais)(?: \w+)?)(?: (?:por|para|eu))* (?:pagar|liquidar)\b"
+    r"|\bquanto (?:e que )?(?:(?:eu|ainda|vos|lhes?) )*(?:devo|tenho (?:de|que|a|por|para) pagar)\b"
+    r"|\b(?:valor|dinheiro|montante) (?:em falta|que falta|por pagar)\b|\bquanto (?:e que )?(?:eu )?ja paguei\b"
+)
+_VOU_PAGAR: Final = (
+    r"(?m:^)\W*(?:(?:ok|sim|esta bem|entao|eu|ja)\W+)*"
+    r"(?:(?:vou|vamos|irei) (?:ja )?(?:pagar|transferir|depositar|fazer (?:o|a) (?:pagamento|transferencia))"
+    r"|(?:pago|transfiro|deposito)(?= (?:logo|ja|agora|hoje|amanha|depois|mais tarde|daqui a pouco)))"
+    r"(?:\W+(?:logo|ja|agora|hoje|amanha|depois|mais tarde|daqui a pouco|a noite|a tarde|de manha|obrigad[oa]|por favor))*\W*(?m:$)"
+)
 _REGRAS_DE_INTENCAO: Final = (
     # **O `humano` exige que a pessoa seja o objecto do pedido**, e nao uma
     # mencao. A revisao adversarial mediu o custo da versao larga (achado 13):
@@ -196,6 +211,8 @@ _REGRAS_DE_INTENCAO: Final = (
     # `encomenda` — «quero comprar duas camisas, a entrega e em casa?» e uma
     # compra, nao uma pergunta sobre uma encomenda.
     ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES + "|" + _QUER_PEDIR),
+    # KAM-640. Antes do preco: «quanto falta pagar?» ia a pesquisa do catalogo.
+    ("pagamento_estado", f"{_POR_PAGAR}|{_VOU_PAGAR}"),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
     # KAM-409: tambem no plural e sem determinante («os meus pedidos», «estado da encomenda»). Um
     # «encomendas» solto continua de fora: «fazem encomendas?» nao pergunta por nenhuma.
@@ -501,6 +518,22 @@ def so_pede_o_resumo(texto: str) -> bool:
     dito = sem_acento_minusculo(texto)
     resto = _VER.sub(" ", dito).strip(" ,.;:!?\n")
     return bool(_VER.search(dito)) and (bool(_LIGA.match(resto)) or e_saudacao(resto))
+
+
+_COMPILADO_POR_PAGAR: Final = re.compile(f"{_POR_PAGAR}|{_VOU_PAGAR}")
+
+
+def fala_do_que_falta_pagar(texto: str) -> bool:
+    """«quanto falta pagar?» e «vou pagar logo» (KAM-640). Nao diz que pagou: isso e do `declarou_pagamento`."""
+    return bool(_COMPILADO_POR_PAGAR.search(sem_acento_minusculo(texto))) and not declarou_pagamento(texto)
+
+
+_DO_CARRINHO_A_VISTA: Final = re.compile(rf"{_VOU_PAGAR}|\bquanto (?:e que )?(?:eu )?(?:devo|tenho (?:de|que|a|para) pagar)\b")
+
+
+def quer_pagar_o_carrinho(texto: str) -> bool:
+    """As mesmas frases com um carrinho por confirmar: o total e o «Confirmar» dele estao no resumo."""
+    return bool(_DO_CARRINHO_A_VISTA.search(sem_acento_minusculo(texto)))
 
 
 def e_uma_compra(texto: str) -> bool:

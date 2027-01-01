@@ -296,6 +296,36 @@ class TestConsulta(unittest.TestCase):
         c.diz("K7Q2M9X6")
         self.assertIn("Pedido K7Q2M9X6\n", c.ecra)
 
+    def test_quanto_falta_pagar_mostra_o_valor_e_nao_o_catalogo(self) -> None:
+        """KAM-640, staging, 2027-01-01: «quanto falta pagar?» recebia «Não encontrei esse artigo no catálogo»."""
+        for frase in ("quanto falta pagar?", "quanto falta?", "vou pagar logo", "pago amanhã", "quanto devo?", "qual é o valor em falta?"):
+            with self.subTest(frase):
+                c = Conversa(A, C)
+                c.diz(frase)
+                self.assertIn("Pedido K7Q2M9XA", c.ecra)
+                self.assertIn("24 500 Kz", c.ecra)
+                self.assertEqual(c.tools.de("search_catalog"), [])
+                self.assertEqual(c.tools.de("declarar_pagamento"), [], "ninguem disse que pagou")
+
+    def test_com_varios_por_pagar_vale_o_que_esta_em_conversa(self) -> None:
+        c = Conversa(A, B, C, VENCIDA, jornada=True, tradutor=True, varias_linhas=True, estado_da_conversa=True)
+        c.diz("vou pagar logo")
+        self.assertEqual([o["id"] for o in c.lista], ["enc:K7Q2M9XA", "enc:12345KZS", "falar_com_humano"])
+        c.toca("enc:12345KZS")
+        c.diz("quanto falta pagar?")
+        self.assertIn("Pedido 12345KZS", c.ecra)
+        self.assertEqual(c.lista, ())
+
+    def test_so_com_o_prazo_passado_diz_se_o_que_ha(self) -> None:
+        c = Conversa(VENCIDA, C)
+        c.diz("quanto falta pagar?")
+        self.assertEqual(len(c.lista), 3)
+
+    def test_falta_de_outra_coisa_nao_fala_de_pedidos(self) -> None:
+        for frase in ("quanto falta para chegar?", "vou pagar com multicaixa", "vou pagar amanhã o carregador"):
+            self.assertFalse(leitura_do_texto.fala_do_que_falta_pagar(frase), frase)
+        self.assertFalse(leitura_do_texto.fala_do_que_falta_pagar("já paguei, quanto falta pagar?"))
+
     def test_o_toque_numa_linha_mostra_essa(self) -> None:
         c = Conversa(A, B)
         c.diz(self.PERGUNTA)
