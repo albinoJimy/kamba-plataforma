@@ -536,6 +536,57 @@ def quer_pagar_o_carrinho(texto: str) -> bool:
     return bool(_DO_CARRINHO_A_VISTA.search(sem_acento_minusculo(texto)))
 
 
+#: O que se diz de um artigo sem dizer qual.
+_QUALQUER: Final = (
+    r"(?:(?:o|a|os|as|um|uma|uns|umas|de|do|da|e|que|qual|quais|quanto|custa|custam|sao|ha|tem|teem|vendem|quero|queria|procuro|mostra\w*|ver|me|"
+    r"alguma?s?|algo|qualquer|coisas?|artigos?|produtos?|cenas?|loja|ai|aqui|voces|vosso|vossos|preciso|gostava|para|comprar|levar|"
+    r"bom|boa|dia|tarde|noite|ola|por|favor|pfv|entao|e|so|mas|mesmo|possivel|todos?|barat\w+)\W+)*"
+)
+_MAIS_BARATO: Final = re.compile(
+    rf"^\W*{_QUALQUER}mais (?:barat\w+|em conta|economic\w+)(?:\W+(?:de todos?|que (?:tem|teem|ha|vendem)|que tenham?|da loja|ai|aqui|possivel|por favor|pfv))*\W*$"
+)
+_ATE_QUANTO: Final = re.compile(
+    rf"^\W*{_QUALQUER}(?:ate|no maximo|abaixo de|menos de|por menos de)(?: aos?| uns)? (?P<valor>.+?)\W*$"
+)
+_SO_O_VALOR: Final = re.compile(r"^(\d{1,3}(?:[. ]\d{3})+|\d{3,9})$")
+
+
+def so_pelo_preco(texto: str) -> tuple[int | None] | None:
+    """`(tecto em unidade menor,)` de «alguma coisa até 2000», `(None,)` de «o mais barato» (KAM-641).
+
+    `None` se a mensagem nomeia um artigo, que e uma pesquisa como outra, ou fala de outra moeda. Um
+    valor sem moeda e em kwanzas: quem escreve «até 2000» numa loja daqui nao fala de outra coisa.
+    """
+    from kamba_core.idx.numeros import extrair_restricoes, por_extenso
+
+    dito = " ".join(sem_acento_minusculo(texto).split())
+    if _MAIS_BARATO.match(dito):
+        return (None,)
+    achado = _ATE_QUANTO.match(dito)
+    if achado is None:
+        return None
+    valor = achado["valor"]
+    if (so := _SO_O_VALOR.match(valor)) is not None:
+        return (int(re.sub(r"\D", "", so[1])) * 100,)
+    for palavras in (valor.split(), por_extenso(valor.split())):
+        restricoes, resto = extrair_restricoes(["ate", *palavras])
+        if restricoes.max_preco_minor and not resto:
+            return (restricoes.max_preco_minor,)
+    return None
+
+
+#: KAM-641. «faz desconto?», «tem como baixar o preço?». Quem da um desconto e a loja, e nunca o assistente.
+_PEDE_DESCONTO: Final = re.compile(
+    r"\b(?:descontos?|descontinho|abatimento)\b|\b(?:baix\w+|reduz\w*|diminu\w+|melhor\w*)(?: \w+){0,2} precos?\b|\bprecos? (?:melhor|mais baixo)\b"
+)
+
+
+def pede_desconto(texto: str) -> bool:
+    """«quanto custa a camisa com desconto?» pergunta o preco, e o preco responde-se."""
+    dito = sem_acento_minusculo(texto)
+    return bool(_PEDE_DESCONTO.search(dito)) and not re.search(r"\b(?:quanto|custa\w*)\b", dito)
+
+
 def e_uma_compra(texto: str) -> bool:
     return intencao_por_regras(texto) == "comprar" or compra_pela_quantidade(texto)
 

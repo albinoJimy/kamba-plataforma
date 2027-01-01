@@ -171,6 +171,10 @@ TEXTOS_DOS_ASSUNTOS: Final = {
     "corrigir_dados": (
         "Quem corrige os seus dados é uma pessoa da loja. Prefere falar com um colega da loja?"
     ),
+    "desconto": (
+        "Os preços são os que a loja marcou, e eu não os posso mudar. Um desconto, só a loja o pode dar. "
+        "Prefere falar com um colega da loja?"
+    ),
     "taxas": "A taxa de entrega depende da zona:",
     "taxas_por_ler": (
         "Não consegui ver as taxas de entrega agora. Pergunte outra vez daqui a pouco. Pode também falar "
