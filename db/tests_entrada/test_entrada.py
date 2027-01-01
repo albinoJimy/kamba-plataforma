@@ -47,6 +47,7 @@ from pathlib import Path
 import ligacao
 from tests.base import PRIVILEGIO_INSUFICIENTE, alembic_ok, em_head, exigir_base_descartavel, sqlstate
 from tests_entrada import node
+from tests_entrada.node import porta_livre
 from tests_eventos import fila as fila_mod
 
 sys.path.insert(0, str(node.RAIZ / "tools"))
@@ -101,23 +102,6 @@ def _sonda(porta: int) -> bool:
             return resposta.status == 200
     except (urllib.error.URLError, OSError, TimeoutError):
         return False
-
-
-def porta_livre() -> int:
-    """Uma porta livre em `127.0.0.1`, **fora** da gama efemera (32768 a 60999 no Linux).
-
-    Pedir a porta 0 ao sistema da uma da gama de onde saem tambem as ligacoes a base e a fila: entre fecha-la aqui e o
-    servico a abrir, uma delas podia fica-la, e o servico morria no arranque (gate G1 do PR 785, parte 3).
-    """
-    for _ in range(100):
-        porta = 10_000 + secrets.randbelow(20_000)
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tomada:
-            try:
-                tomada.bind(("127.0.0.1", porta))
-            except OSError:
-                continue
-            return porta
-    raise AssertionError("nenhuma porta livre entre 10000 e 29999")
 
 
 def assinar(corpo: bytes, segredo: str) -> str:

@@ -32,7 +32,6 @@ import base64
 import json
 import os
 import secrets
-import socket
 import subprocess
 import sys
 import tempfile
@@ -45,6 +44,7 @@ from pathlib import Path
 import ligacao
 from tests.base import BASE_DESCARTAVEL, alembic_ok, em_head
 from tests_entrada import node
+from tests_entrada.node import porta_livre
 
 RAIZ = node.RAIZ
 sys.path.insert(0, str(RAIZ / "tools"))
@@ -120,23 +120,6 @@ def url_da_base(papel: str) -> str:
 def chave_de_32() -> str:
     """Uma chave HMAC em base64, 32 octetos: a forma que os aneis do core-ts leem."""
     return base64.b64encode(secrets.token_bytes(32)).decode("ascii")
-
-
-def porta_livre() -> int:
-    """Uma porta livre em `127.0.0.1`, **fora** da gama efemera (32768 a 60999 no Linux).
-
-    Pedir a porta 0 ao sistema da uma da gama de onde saem tambem as ligacoes a base e a fila: entre fecha-la aqui e o
-    servico a abrir, uma delas podia fica-la, e o servico morria no arranque (gate G1 do PR 785, parte 3).
-    """
-    for _ in range(100):
-        porta = 10_000 + secrets.randbelow(20_000)
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tomada:
-            try:
-                tomada.bind(("127.0.0.1", porta))
-            except OSError:
-                continue
-            return porta
-    raise AssertionError("nenhuma porta livre entre 10000 e 29999")
 
 
 def responde(porta: int) -> bool:
