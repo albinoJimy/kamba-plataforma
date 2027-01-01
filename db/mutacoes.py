@@ -66,6 +66,7 @@ APLICAVEL` e conta como falha: uma lista de mutacoes que deixou de se aplicar e
 uma prova que deixou de provar.
 """
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -535,6 +536,7 @@ REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 REV_CASOS_POR_VER = _revisao_por_glob("*_casos_por_ver.py")
 REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
+REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -635,6 +637,8 @@ REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
 #: KAM-385: o codigo de barras. Pelo nome, como as de cima.
 REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
 REV_VARIANTES = _revisao_por_glob("*_variantes.py")
+#: A `v_oferta_viva` em vigor: a da fotografia (KAM-362) recria a das variantes inteira.
+REV_OFERTA_VIVA = _ultima_revisao_com('VISTA = "platform.v_oferta_viva"')
 #: KAM-044: a prova que uma encomenda paga exige, e quem confere as encomendas com o stock.
 REV_PROVA_DA_PAGA = _revisao_por_glob("*_paga_com_prova_no_registo.py")
 COM_RECONCILIACAO = "services/com/src/orders/reconcile.ts"
@@ -1217,7 +1221,7 @@ MUTACOES = [
     ("bootstrap: CONNECT dado a mao ao kamba_litellm fica", BOOT,
      '"REVOKE ALL ON DATABASE %I FROM %I"', '"SELECT %L::text, %L::text"'),
     ("bootstrap: kamba_litellm fora das pertencas revogadas", BOOT,
-     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA]"),
+     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]"),
     ("bootstrap: kamba_copia le as tabelas", BOOT,
      'GRUPO_DA_COPIA = "pg_read_all_settings"', 'GRUPO_DA_COPIA = "pg_read_all_data"'),
     ("bootstrap: atributos do kamba_litellm nao repostos", BOOT,
@@ -3899,13 +3903,13 @@ MUTACOES = [
      "    const precisaDaContagem = false;", SAIDA),
     # ------------------------------- KAM-635: retomar por escrito, e a passagem que ninguem pediu
     ('retomar: «quero continuar» passa a retomar o assistente', CS_PARAR,
-     '  return normalizar(texto) === "continuar";', '  return normalizar(texto).includes("continuar");', SAIDA),
+     '  return normalizar(texto) === "continuar";', '  return normalizar(texto).includes("continuar");', CHR),
     ('retomar: a palavra vale sem o interruptor', CHR_MODULO,
-     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      modo === "pausada" &&', SAIDA),
+     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      modo === "pausada" &&', CHR),
     ('retomar: a palavra vale como consentimento no primeiro aviso', CHR_MODULO,
-     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      this.#continuarEscrito &&', SAIDA),
+     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      this.#continuarEscrito &&', CHR),
     ('retomar: o botao do aviso volta a ficar mudo com a loja a responder', CHR_MODULO,
-     '        comPessoa &&\n        processa &&', '        false &&\n        processa &&', SAIDA),
+     '        comPessoa &&\n        processa &&', '        false &&\n        processa &&', CHR),
     ('retomar: quem nao pediu uma pessoa fica como quem pediu', CS_MODULO,
      '            ? { pedido: "sem_escolha" as const }', '            ? {}', SAIDA),
     # ------------------------------- KAM-018, revisao 0016 (modos da conversa)
@@ -4483,8 +4487,7 @@ MUTACOES = [
      "         passos_feitos       = '{}'::text[],",
      "         passos_feitos       = channel_coexistence.passos_feitos,", SAIDA),
     ('coexistencia: a reconexao deixa de limpar o desligamento', CX_SQL,
-     "         motivo_desligamento = NULL,\n         desligado_em        = NULL,",
-     "         alertado_em         = NULL,", SAIDA),
+     "         motivo_desligamento = NULL,\n         desligado_em        = NULL,\n", "", SAIDA),
 
     # Da revisao adversarial: a ordem do desligamento, a guarda de modo, a
     # guarda do evento e o echo que nao fica mudo.
@@ -8226,7 +8229,7 @@ MUTACOES = [
      "pass  # sem REVOKE",
      "tests_produtos"),
     # O `test_os_outros_papeis_nao_a_executam` tem de morder.
-    ("stock do dono: o reservado conta como disponivel", REV_VARIANTES,
+    ("stock do dono: o reservado conta como disponivel", REV_OFERTA_VIVA,
      "WHEN CASE WHEN o.eixos IS NULL THEN o.stock_quantidade - o.stock_reservada\n",
      "WHEN CASE WHEN o.eixos IS NULL THEN o.stock_quantidade\n",
      "tests_produtos"),
@@ -8265,7 +8268,7 @@ MUTACOES = [
      "              AND p.eixos IS NOT NULL\n", PRODUTOS),
     ("variantes: o preco esgotado e o que se mostra", REV_VARIANTES,
      "           WHERE f.com_stock OR NOT f.algum\n", "", PRODUTOS),
-    ("variantes: a combinacao vende-se com o produto fora de venda", REV_VARIANTES,
+    ("variantes: a combinacao vende-se com o produto fora de venda", REV_OFERTA_VIVA,
      "AND p.sku = o.variante_de AND p.estado = 'publicado'", "AND p.sku = o.variante_de", PRODUTOS),
     ("variantes: sem contexto a funcao cala-se", REV_VARIANTES,
      "          IF v_tenant IS NULL THEN", "          IF false THEN", PRODUTOS),
@@ -8642,7 +8645,7 @@ MUTACOES = [
     # Cinco mutacoes sobre a `v_oferta_viva`, e a **primeira e a da ligacao**:
     # uma vista correcta ligada ao sitio errado passa todos os ensaios dela, e e
     # por isso que ela vem antes das outras quatro, que atacam predicados.
-    ('oferta viva: o product_ref passa a ser o nome', REV_VARIANTES,
+    ('oferta viva: o product_ref passa a ser o nome', REV_OFERTA_VIVA,
      "                 o.sku     AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE",
      "                 o.nome    AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
     # **A mutacao que mede a ligacao e nao a funcao.** A coluna continua a
@@ -8655,9 +8658,9 @@ MUTACOES = [
     # chave primaria que cubra o *join*. O
     # `test_o_join_e_por_product_ref_e_nao_pelo_nome` tem de a matar,
     # e ele semeia o `nome` **diferente do `sku`**, sem o que os dois casavam.
-    ('oferta viva: a vista deixa de correr como quem a consulta', REV_VARIANTES,
-     "        CREATE OR REPLACE VIEW {VISTA}\n          WITH (security_invoker = true) AS",
-     "        CREATE OR REPLACE VIEW {VISTA} AS", PRODUTOS),
+    ('oferta viva: a vista deixa de correr como quem a consulta', REV_OFERTA_VIVA,
+     "        {criar} {VISTA}\n          WITH (security_invoker = true) AS",
+     "        {criar} {VISTA} AS", PRODUTOS),
     # A vista volta a correr com os privilegios do **dono**. Matam-na o
     # `test_a_vista_tem_security_invoker` (pela opcao) e o
     # `test_so_o_kamba_app_le_a_vista_e_so_por_cima_do_privilegio` (pelo
@@ -8675,7 +8678,7 @@ MUTACOES = [
     # **privilegio**: so com `security_invoker` e que a leitura da vista exige
     # `SELECT` na tabela a quem a consulta. E a mesma forma que a `0015` usa, que
     # nomeia o `verificar_vistas` em vez de inventar um comportamento.
-    ('oferta viva: o sob_consulta tambem degrada para a_partir_de', REV_VARIANTES,
+    ('oferta viva: o sob_consulta tambem degrada para a_partir_de', REV_OFERTA_VIVA,
      """THEN coalesce(r.preco_tipo, 'sob_consulta')
                    WHEN o.preco_tipo = 'fixo'
                         AND o.preco_valido_ate IS NOT NULL
@@ -8689,7 +8692,7 @@ MUTACOES = [
     # defeito que aquele `CHECK` recusa do outro lado, e o validador de citacao
     # do KAM-032 passava a ler um modo com numero onde nao ha numero. O
     # `test_um_sob_consulta_caducado_nao_passa_a_a_partir_de` tem de a matar.
-    ('oferta viva: a validade do preco le-se ao contrario', REV_VARIANTES,
+    ('oferta viva: a validade do preco le-se ao contrario', REV_OFERTA_VIVA,
      """THEN coalesce(r.preco_tipo, 'sob_consulta')
                    WHEN o.preco_tipo = 'fixo'
                         AND o.preco_valido_ate IS NOT NULL
@@ -8705,7 +8708,7 @@ MUTACOES = [
     # **dois** casos para morrer — o `test_um_fixo_fora_de_validade_sai_como_a_partir_de`
     # e o `test_um_fixo_dentro_da_validade_sai_fixo` —, e e por isso que o
     # controlo positivo nao e decorativo.
-    ('oferta viva: o rascunho passa a publicado', REV_VARIANTES,
+    ('oferta viva: o rascunho passa a publicado', REV_OFERTA_VIVA,
      """                 (o.estado = 'publicado'
                   AND o.deleted_at IS NULL
                   AND o.categoria_restrita IS NULL
@@ -8729,7 +8732,7 @@ MUTACOES = [
     # `test_cada_condicao_sozinha_tira_o_publicado` tem de a matar no valor da
     # coluna, e o `test_a_leitura_do_indice_devolve_zero_linhas_para_cada_uma` na
     # leitura composta.
-    ('oferta viva: o publicado deixa de olhar para o soft delete', REV_VARIANTES,
+    ('oferta viva: o publicado deixa de olhar para o soft delete', REV_OFERTA_VIVA,
      """                  AND o.deleted_at IS NULL
                   AND o.categoria_restrita IS NULL
                   AND (o.eixos""",
@@ -13571,6 +13574,31 @@ MUTACOES = [
      'confirmadas = [m for m in mudancas if m["confirmada"]]',
      'confirmadas = mudancas',
      "tests_pagamentos"),
+    # ------------------------------------------------------------- KAM-651
+    ("pagina dos gestores: le-se e desfaz-se o registo da leitura", REV_LEITURAS_DOS_GESTORES,
+     "AND g.aberta_at < now() AND g.aberta_at >",
+     "AND g.aberta_at >",
+     "tests"),
+    ("pagina dos gestores: a chave de uma lista abre as outras", REV_LEITURAS_DOS_GESTORES,
+     " AND g.lista = p_lista",
+     "",
+     "tests"),
+    ("pagina dos gestores: a chave nao acaba", REV_LEITURAS_DOS_GESTORES,
+     " AND g.aberta_at > clock_timestamp() - interval '1 minute'",
+     "",
+     "tests"),
+    ("pagina dos gestores: uma transaccao aberta le sem fim", REV_LEITURAS_DOS_GESTORES,
+     "g.aberta_at > clock_timestamp() - interval",
+     "g.aberta_at > now() - interval",
+     "tests"),
+    ("pagina dos gestores: le-se com a auditoria parada", REV_LEITURAS_DOS_GESTORES,
+     "g.aberta_at < now() - interval '15 minutes'",
+     "false",
+     "tests"),
+    ("pagina dos gestores: ela prende a consola com um trinco", BOOT,
+     '        cursor.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM PUBLIC")\n',
+     "",
+     "tests"),
     # ------------------------------------------------------------- KAM-540
     ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,
      "r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",
@@ -14378,7 +14406,7 @@ MUTACOES = [
     ("avisos do registo: o velho sai depois do novo", "services/onboarding-web/src/lote/documentos/avisos.ts",
      "(a.tentativas > 0 AND EXISTS (",
      "(false AND EXISTS (",
-     "tests_integracao"),
+     "tests_lote"),
     ("avisos do registo: quem manda nao escreve que saiu", "services/onboarding-web/src/documentos/rotas.ts",
      "await o.aviso.enviado(id, onboardingId).catch(",
      "await Promise.resolve().catch(",
@@ -16145,6 +16173,63 @@ def _recusar_importacao_por_pacote() -> None:
         )
 
 
+CORE_SRC = "packages/core-ts/src/"
+CORE_DIST = RAIZ / "packages" / "core-ts" / "dist"
+#: Um ficheiro so, com as opcoes do `tsconfig` do pacote: o que o `tsc` emite, sem verificar os tipos.
+_RECOMPILAR = """
+const [raiz, origem, destino] = process.argv.slice(1);
+const fs = require("node:fs");
+const ts = require(raiz + "/node_modules/typescript");
+const config = raiz + "/packages/core-ts/tsconfig.json";
+const lido = ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, raiz + "/packages/core-ts");
+const opcoes = { ...lido.options, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
+const { outputText } = ts.transpileModule(fs.readFileSync(origem, "utf8"), { compilerOptions: opcoes, fileName: origem });
+fs.writeFileSync(destino, outputText);
+"""
+
+
+def _recompilar(copia: Path, ficheiro: str) -> None:
+    """Leva a mutacao de um ficheiro do `core-ts` ao `dist` da copia, que e o que os servicos importam.
+
+    Sem isto, uma regra do `core-ts` que so um **servico** exercita (o processo de lote, o painel, o COM) corria a
+    construcao sem a mutacao, e a mutacao sobrevivia com um ensaio que a apanha: trinta e uma na noite de 2026-12-30.
+    """
+    if not ficheiro.startswith(CORE_SRC) or not CORE_DIST.is_dir() or shutil.which("node") is None:
+        return
+    emitido = copia / "packages/core-ts/dist" / (ficheiro[len(CORE_SRC):].removesuffix(".ts") + ".js")
+    subprocess.run(
+        ["node", "-e", _RECOMPILAR, str(RAIZ), str(copia / ficheiro), str(emitido)],
+        check=True, capture_output=True, text=True,
+    )
+
+
+def _ligar_modulos(destino: Path) -> None:
+    """Os `node_modules` de cada pacote da copia, com os `@kamba/*` a apontar para **ela**.
+
+    O `node.py` de cada suite liga a pasta inteira a arvore real, e dai o `@kamba/core-ts` de um servico resolvia-se
+    para o `dist` do repositorio, sem a mutacao. Ele nao mexe numa pasta que ja exista.
+
+    Sem `node` no `PATH` os modulos entram por `--volume`, e uma mutacao do `core-ts` vista por um servico sobrevive.
+    shortcut: so com `node` no PATH, como na noite; revê-se se a prova passar a correr sem ele.
+    """
+    if shutil.which("node") is None:
+        return
+    for origem in [*RAIZ.glob("packages/*/node_modules"), *RAIZ.glob("services/*/node_modules"),
+                   RAIZ / "tools" / "meta-sim" / "node_modules"]:
+        pasta = destino / origem.relative_to(RAIZ)
+        if not origem.is_dir() or not pasta.parent.is_dir():
+            continue
+        pasta.mkdir()
+        for entrada in origem.iterdir():
+            if entrada.name != "@kamba":
+                (pasta / entrada.name).symlink_to(entrada)
+                continue
+            (pasta / "@kamba").mkdir()
+            for pacote in entrada.iterdir():
+                na_copia = destino / pacote.resolve().relative_to(RAIZ)
+                (pasta / "@kamba" / pacote.name).symlink_to(na_copia if na_copia.is_dir() else pacote.resolve())
+
+
 def _copiar(destino: Path, suite: str = "tests") -> None:
     ignorar = shutil.ignore_patterns("__pycache__")
     if suite in SUITES_DE_TOOLS:
@@ -16306,11 +16391,13 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     # o `tests_produtos/test_activacao_do_lexico.py` importa-o (corrida
     # `47692445564`).
     for pacote in ("k3s_staging", "compose_prod", "supply_chain", "sbom", "env_dev", "piloto",
-                   "eval_search"):
+                   "eval_search", "backup_lint"):
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
     shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
     # KAM-604: o `test_corpus_cego` confere que a prova nao entrou no treino.
     shutil.copytree(RAIZ / "eval" / "guardas", destino / "eval" / "guardas", ignore=ignorar)
+    # KAM-601: a bateria X-09 do isolamento corre os casos de injeccao cruzada do KAM-073.
+    shutil.copytree(RAIZ / "eval" / "adversarial", destino / "eval" / "adversarial", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-143: a sonda, que o `tests_integracao/base.py` importa. Sem ela a linha
     # de base dessa suite nao carregava, e as fatias com as duas mutacoes do
@@ -16386,9 +16473,8 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     # importar o pacote por especificador. Hoje nenhum o faz — todos importam
     # por caminho relativo, que e a convencao da casa precisamente por isto.
     _recusar_importacao_por_pacote()
-    dist = RAIZ / "packages" / "core-ts" / "dist"
-    if dist.is_dir():
-        shutil.copytree(dist, destino / "packages" / "core-ts" / "dist")
+    if CORE_DIST.is_dir():
+        shutil.copytree(CORE_DIST, destino / "packages" / "core-ts" / "dist")
     shutil.copytree(RAIZ / "config", destino / "config", ignore=ignorar)
     # E o que a **lista inteira** precisa de encontrar, mesmo que esta suite nao
     # o corra: o `tests/test_mutacoes.py` corre `--aplicaveis` sobre a lista real
@@ -16531,6 +16617,7 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         # KAM-541 e KAM-550: e a `tests_lote` corre as consultas escritas nos guias.
         for pasta in ("gov", "infra/golive", "docs/runbooks"):
             shutil.copytree(RAIZ / pasta, destino / pasta, ignore=ignorar, dirs_exist_ok=True)
+    _ligar_modulos(destino)
 
 
 def _copiar_para_o_gate_9(destino: Path, ignorar) -> None:
@@ -17021,6 +17108,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_estado_da_conversa",  # KAM-587
     "test_passos_do_turno",  # KAM-612
     "test_ligacoes_curtas",  # KAM-617
+    "test_dono",  # KAM-632
+    "test_admissao",  # KAM-625
+    "test_orcamento_grafos",  # KAM-636
     "test_ponto_da_compra",  # KAM-589
     # KAM-509: idem, para as mutacoes da nota ao colega.
     "test_nota_do_colega",
@@ -17108,7 +17198,6 @@ FORA_DO_AGR_UNIT = (
     "test_conversor",
     # KAM-605: nenhuma mutacao da lista toca nos avisos de uma loja parada.
     "test_loja_parada",
-    "test_admissao",
     "test_arranque",
     "test_arranque_validacao",
     "test_carrinho_de_varias_linhas",
@@ -17117,7 +17206,6 @@ FORA_DO_AGR_UNIT = (
     "test_contexto",
     "test_degradacao",
     "test_descodificador",
-    "test_dono",
     "test_embeddings_arquitectura",
     "test_entrada_da_foto",
     "test_esqueleto",
@@ -17148,7 +17236,6 @@ FORA_DO_AGR_UNIT = (
     "test_modulos_desligados",
     "test_nome_na_saida",
     "test_nome_pelo_chat",
-    "test_orcamento_grafos",
     "test_queda_do_carrinho",
     "test_redteam",
     "test_registo_com_categoria",
@@ -17171,7 +17258,7 @@ FORA_DO_AGR_UNIT = (
 )
 
 
-def _gate_do_agr(copia: Path) -> tuple[int, str]:
+def _gate_do_agr(copia: Path, a_frente: str = "", so_ele: bool = False) -> tuple[int, str]:
     """As baterias de unidade do `AgentRegistry` e do egresso, sem Docker.
 
     Correm sem base de dados — ao contrario da `tests_agr`, que e a suite de
@@ -17192,8 +17279,11 @@ def _gate_do_agr(copia: Path) -> tuple[int, str]:
             )
         ),
     )
+    modulos = list(MODULOS_DO_AGR_UNIT)
+    if a_frente:
+        modulos = [a_frente] + ([] if so_ele else [m for m in modulos if m != a_frente])
     r = subprocess.run(
-        [PY, "-m", "unittest", "-f", *MODULOS_DO_AGR_UNIT],  # como no `KAMBA_PARAR_NA_PRIMEIRA`
+        [PY, "-m", "unittest", "-f", *modulos],  # como no `KAMBA_PARAR_NA_PRIMEIRA`
         cwd=copia,
         capture_output=True,
         text=True,
@@ -17201,7 +17291,8 @@ def _gate_do_agr(copia: Path) -> tuple[int, str]:
         errors="replace",
         env=env,
     )
-    return r.returncode, r.stdout + r.stderr
+    codigo = SO_UM_MODULO if so_ele and r.returncode == 0 else r.returncode
+    return codigo, r.stdout + r.stderr
 
 
 #: KAM-163: as baterias de unidade de `libs/py-core`. **Uma lista literal, e nao
@@ -17253,57 +17344,57 @@ def _gate_do_pycore(copia: Path) -> tuple[int, str]:
     return r.returncode, r.stdout + r.stderr
 
 
-#: O modulo da `tests_entrada` que apanha cada familia de mutacoes, pelo nome antes dos dois pontos. Ele
-#: corre primeiro, e o resto da suite a seguir se ele passar. Uma falha fora dele nao conta: essa ordem
-#: nao tem linha de base, e repete-se pela do alfabeto (`_gate_com_o_provavel`). Sem isto cada mutacao
-#: esperava pelos modulos que vem antes no alfabeto, e na noite de 2026-12-29 levavam sete minutos em media.
-#: Uma familia que falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma. Lido nessa noite
-#: (execucao 52491078366).
-MODULO_A_FRENTE = {
-    "tirar a fotografia": "test_tirar_a_fotografia",
-    "trocar a fotografia": "test_tirar_a_fotografia",
-    "aprovacao": "test_aprovacao",
-    "cancelar a encomenda": "test_cancelamento",
-    "avisos guardados": "test_cancelamento",
-    "carrinho guardado": "test_carrinho_guardado",
-    "stock por ponto": "test_circuito_da_paga",
-    "dados do cliente": "test_dados_do_cliente",
-    "devolucoes": "test_devolucoes",
-    "ordem das trancas": "test_encomendas_em_simultaneo",
-    "encomendas em simultaneo": "test_encomendas_em_simultaneo",
-    "saida para entrega": "test_entrega",
-    "ficha": "test_ficha_do_produto",
-    "ficha por corrigir": "test_ficha_do_produto",
-    "gestao": "test_gestao_das_vendas",
-    "produto": "test_importacao",
-    "indicadores": "test_indicadores",
-    "meio de pagamento": "test_meios_de_pagamento",
-    "encomenda repetida": "test_repetir_encomenda",
-    "morada": "test_morada_de_entrega",
-    "zonas de entrega": "test_morada_de_entrega",
-    "KAM-510": "test_painel_do_dia",
-    "painel do dia": "test_painel_do_dia",
-    "pontos de levantamento": "test_pontos_de_levantamento",
-    "dias marcados": "test_pontos_de_levantamento",
-    "prazo da reserva": "test_prazo_da_reserva",
-    "preparacao": "test_preparacao",
-    "pagamento depois do cancelamento": "test_preparacao",
-    "reconciliacao": "test_reconciliacao_das_encomendas",
-    "segunda pessoa": "test_segunda_pessoa",
-    "pagamentos": "test_verificacao_dos_pagamentos",
-}
+#: O modulo que costuma apanhar cada mutacao, por suite: a familia (o nome antes dos dois pontos), ou o nome inteiro
+#: quando a mutacao foge a familia. Ele corre primeiro, e o resto da suite a seguir se ele passar. Uma falha fora dele
+#: nao conta: essa ordem nao tem linha de base, e repete-se pela do alfabeto (`_gate_com_o_provavel`). Uma mutacao que
+#: falte aqui, ou que mude de modulo, demora mais e e apanhada na mesma.
+#:
+#: **Nao se escreve a mao**: `python db/mutacoes.py --aprender <pasta com os registos de uma noite>`.
+A_FRENTE_JSON = Path(__file__).resolve().parent / "mutacoes_a_frente.json"
+MODULO_A_FRENTE: dict[str, dict[str, str]] = json.loads(A_FRENTE_JSON.read_text(encoding="utf-8"))
+#: Os modulos que nao correm verdes sozinhos nesta copia. Enche-os a `linha_de_base`, antes das mutacoes.
+NAO_CORREM_SOZINHOS: set[tuple[str, str]] = set()
 #: O codigo do `correr_suite.py` quando so correu o modulo pedido, e verde.
 SO_UM_MODULO = 3
 
 
 def modulo_a_frente(nome: str, suite: str) -> str:
     """O modulo que corre primeiro para esta mutacao, ou nada."""
-    return MODULO_A_FRENTE.get(nome.partition(":")[0], "") if suite == "tests_entrada" else ""
+    da_suite = MODULO_A_FRENTE.get(suite, {})
+    return da_suite.get(nome) or da_suite.get(nome.partition(":")[0], "")
+
+
+def aprender(pasta: str) -> int:
+    """Reescreve o `mutacoes_a_frente.json` com o modulo que apanhou cada mutacao nos registos de `pasta`."""
+    suites = {m[0]: _suite(m) for m in MUTACOES}
+    # O que os registos nao trazem (uma fatia cortada) fica como estava.
+    visto = {m[0]: modulo_a_frente(m[0], _suite(m)) for m in MUTACOES}
+    for registo in sorted(Path(pasta).rglob("*.log")):
+        linhas = registo.read_text(encoding="utf-8", errors="replace").splitlines()
+        for linha, seguinte in zip(linhas, linhas[1:]):
+            apanhada = re.search(r"(?:^|Z )apanhada \(\d+\)\s+(.*?)\s*$", linha)
+            modulo = re.search(r"(?:FAIL|ERROR): .*?\((?:[\w]+\.)*?(test_\w+)\.", seguinte)
+            if apanhada and modulo and suites.get(apanhada[1]) in SUITES_COM_A_FRENTE:
+                visto[apanhada[1]] = modulo[1]
+    tabela: dict[str, dict[str, str]] = {}
+    for suite in SUITES_COM_A_FRENTE:
+        familias: dict[str, list[tuple[str, str]]] = {}
+        for nome, modulo in visto.items():
+            if suites[nome] == suite and modulo:
+                familias.setdefault(nome.partition(":")[0], []).append((nome, modulo))
+        tabela[suite] = {}
+        for familia, pares in sorted(familias.items()):
+            modulos = [modulo for _, modulo in pares]
+            da_familia = max(sorted(set(modulos)), key=modulos.count)
+            tabela[suite][familia] = da_familia
+            tabela[suite].update({nome: modulo for nome, modulo in sorted(pares) if modulo != da_familia})
+    A_FRENTE_JSON.write_text(json.dumps(tabela, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return 0
 
 
 def _gate(copia: Path, suite: str, a_frente: str = "", so_ele: bool = False) -> tuple[int, str]:
     if suite == AGR_UNIT:
-        return _gate_do_agr(copia)
+        return _gate_do_agr(copia, a_frente, so_ele)
     if suite == PYCORE_UNIT:
         return _gate_do_pycore(copia)
     if suite in SUITES_DE_TOOLS:
@@ -17370,7 +17461,7 @@ def _gate_com_o_provavel(copia: Path, suite: str, a_frente: str) -> tuple[int, s
     """
     codigo, saida = _gate(copia, suite, a_frente)
     falhas = [l for l in saida.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
-    if not a_frente or codigo == 0 or any(f"{suite}.{a_frente}." in l for l in falhas):
+    if not a_frente or codigo == 0 or any(re.search(rf"[(.]{a_frente}\.", l) for l in falhas):
         return codigo, saida
     return _gate(copia, suite)
 
@@ -17391,7 +17482,12 @@ def linha_de_base(suite: str, a_frente: str = "") -> None:
         _copiar(copia, suite)
         codigo, saida = _gate(copia, suite, a_frente, so_ele=bool(a_frente))
     onde = f"{suite}`, modulo `{a_frente}" if a_frente else suite
-    if codigo != (SO_UM_MODULO if a_frente else 0):
+    if a_frente and codigo != SO_UM_MODULO:
+        # A suite inteira correu verde: este modulo precisa do que os outros deixam. Vai pela ordem do alfabeto.
+        NAO_CORREM_SOZINHOS.add((suite, a_frente))
+        print(f"`{onde}` nao corre verde sozinho, e nao vai a frente:\n{_porque_falhou(saida)}", flush=True)
+        return
+    if codigo != 0:
         print(
             f"A copia sem mutacao NAO corre verde na suite `{onde}`. Uma mutacao "
             # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que
@@ -17422,8 +17518,45 @@ SINAIS_DE_CARGA = (
 )
 
 
-def classificar(codigo: int, saida: str) -> tuple[str, str]:
+#: Cada encravamento que o `gate_bd.py` copia do registo do servidor para o fim da saida.
+_ENCRAVAMENTO = re.compile(r"^.*?(\[\d+\]) ERROR:  deadlock detected\n(?:(?:\t|.*?\1 \w+:).*(?:\n|\Z))*", re.MULTILINE)
+#: O que o `test_trancas_das_migracoes.py` provoca de proposito, em cada corrida da `tests`.
+_DO_ENSAIO = ("DROP TRIGGER screening_decision_humano_so_do_lote", "ANALYZE platform.screening_decision")
+#: As mutacoes em que o sinal **e** o defeito: o ensaio que as apanha mede precisamente que ninguem se encrava, ou que
+#: a espera chega. O ensaio, o sinal, e o que a saida mostra quando foi ela e nao a carga.
+PROVADAS_PELO_SINAL: dict[str, tuple[str, str, str]] = {
+    "definicoes da loja: a ordem perde a tranca do tenant": (
+        "test_duas_instrucoes_na_mesma_transaccao_nao_se_bloqueiam_com_outra",
+        "deadlock detected", ": INSERT INTO platform.tenant_settings (",
+    ),
+    "dono novo: libertar tranca depois de ler": (
+        "test_libertar_e_trocar_ao_mesmo_tempo_nao_se_bloqueiam",
+        "deadlock detected", ": SELECT platform.definir_dono(",
+    ),
+    "esperas: o segundo toque no painel desiste antes do primeiro acabar": (
+        "test_o_ensaio_passa",
+        "canceling statement due to lock timeout", "KAM-539: o segundo toque espera mais do que os 3 s de um pedido",
+    ),
+}
+
+
+def _sem_o_do_ensaio(saida: str) -> str:
+    """Sem o encravamento de proposito: esta em toda a saida da `tests`, e dava por invalida uma boa prova."""
+    return _ENCRAVAMENTO.sub(lambda m: "" if all(d in m[0] for d in _DO_ENSAIO) else m[0], saida)
+
+
+def _provada_pelo_sinal(nome: str, falhas: list[str], saida: str) -> bool:
+    """So o ensaio dela falhou, so com o sinal dela, e a saida mostra a instrucao dela."""
+    if nome not in PROVADAS_PELO_SINAL or not falhas:
+        return False
+    ensaio, sinal, mostra = PROVADAS_PELO_SINAL[nome]
+    vistos = {s for s in SINAIS_DE_CARGA if s in saida.lower()}
+    return all(f"{ensaio} (" in l for l in falhas) and vistos == {sinal} and mostra in saida
+
+
+def classificar(codigo: int, saida: str, nome: str = "") -> tuple[str, str]:
     """O que a saida do gate diz sobre esta mutacao. Funcao pura, testavel."""
+    saida = _sem_o_do_ensaio(saida)
     falhas = [l for l in saida.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
     if codigo == 0:
         return "SOBREVIVEU", ""
@@ -17431,6 +17564,8 @@ def classificar(codigo: int, saida: str) -> tuple[str, str]:
     # um teste a apanhar a mutacao: conta como prova invalida, nao como apanhada.
     if any("_FailedTest" in l for l in falhas):
         return "PROVA INVALIDA", "a suite nao carregou: " + falhas[0][:90]
+    if _provada_pelo_sinal(nome, falhas, saida):
+        return f"apanhada ({len(falhas)})", falhas[0][:300]
     minusculas = saida.lower()
     for sinal in SINAIS_DE_CARGA:
         if sinal in minusculas:
@@ -17440,13 +17575,13 @@ def classificar(codigo: int, saida: str) -> tuple[str, str]:
             )
     if not falhas:
         return "PROVA INVALIDA", saida.strip().splitlines()[-1][:110]
-    return f"apanhada ({len(falhas)})", falhas[0][:110]
+    return f"apanhada ({len(falhas)})", falhas[0][:300]
 
 
 def _onde_cedeu(saida: str) -> str:
     """O nome do teste e as linhas a volta do sinal: sem isto a noite diz que a
     base cedeu e nao diz onde, e o registo da suite perde-se com a copia."""
-    linhas = saida.splitlines()
+    linhas = _sem_o_do_ensaio(saida).splitlines()
     for i, linha in enumerate(linhas):
         if any(sinal in linha.lower() for sinal in SINAIS_DE_CARGA):
             testes = [l for l in linhas[: i + 1] if l.startswith(("FAIL: ", "ERROR: test", "ERROR: setUp"))]
@@ -17460,16 +17595,17 @@ def _provar(gate, nome: str) -> tuple[str, str]:
     Uma prova invalida nao diz nada sobre a mutacao: nem que foi apanhada, nem
     que sobreviveu. A noite de 2026-12-24 ficou vermelha por um `deadlock
     detected` numa mutacao que, repetida, e apanhada. So conta o que a segunda
-    disser, com o mesmo criterio; uma mutacao que cause ela propria o
-    `deadlock` da invalida das duas vezes, e a noite fica vermelha na mesma.
+    disser, com o mesmo criterio. Uma mutacao que cause ela propria o `deadlock`
+    so conta como apanhada se estiver no `PROVADAS_PELO_SINAL`; fora dele da
+    invalida das duas vezes, e a noite fica vermelha na mesma.
     """
     codigo, saida = gate()
     onde = _onde_cedeu(saida)
-    estado, detalhe = classificar(codigo, saida)
+    estado, detalhe = classificar(codigo, saida, nome)
     if estado != "PROVA INVALIDA" or not onde:
         return estado, detalhe
     print(f"a repetir `{nome}`: {detalhe}\n{onde}", flush=True)
-    return classificar(*gate())
+    return classificar(*gate(), nome)
 
 
 def correr(nome, ficheiro, velho, novo, suite="tests"):
@@ -17481,7 +17617,11 @@ def correr(nome, ficheiro, velho, novo, suite="tests"):
         if texto.count(velho) != 1:
             return "MUTACAO NAO APLICAVEL", ""
         alvo.write_text(texto.replace(velho, novo), encoding="utf-8", newline="\n")
-        return _provar(lambda: _gate_com_o_provavel(copia, suite, modulo_a_frente(nome, suite)), nome)
+        _recompilar(copia, ficheiro)
+        a_frente = modulo_a_frente(nome, suite)
+        if (suite, a_frente) in NAO_CORREM_SOZINHOS:
+            a_frente = ""
+        return _provar(lambda: _gate_com_o_provavel(copia, suite, a_frente), nome)
 
 
 def _suite(mutacao) -> str:
@@ -17494,6 +17634,21 @@ def escolhidas(filtro: str) -> list:
         m for m in MUTACOES
         if not filtro or filtro == _suite(m) or filtro in m[0]
     ]
+
+
+def novas(base: str) -> list:
+    """As mutacoes que esta arvore acrescenta ou muda em relacao a `base`, um commit.
+
+    A lista da base le-se do `mutacoes.py` dela, com os ficheiros desta arvore.
+    shortcut: uma mutacao igual que passe a incidir noutra migracao nao conta como nova; revê-se se uma viver por isso.
+    """
+    fonte = subprocess.run(
+        ["git", "show", f"{base}:db/mutacoes.py"], cwd=RAIZ, check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+    espaco = {"__name__": "mutacoes_da_base", "__file__": str(Path(__file__).resolve())}
+    exec(compile(fonte, "<mutacoes da base>", "exec"), espaco)  # noqa: S102 - e o nosso ficheiro, noutro commit
+    antes = {tuple(m) for m in espaco["MUTACOES"]}
+    return [m for m in MUTACOES if tuple(m) not in antes]
 
 
 def _paralelo() -> int:
@@ -17523,58 +17678,69 @@ def aplicaveis() -> int:
     return 1 if falhas else 0
 
 
-#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. As linhas de base sao as da
-#: noite de 2026-12-29 (execucao 52491078366); a segunda coluna e uma estimativa. A da `tests_entrada` ja
-#: conta com o `MODULO_A_FRENTE`, e leva diluidas as linhas de base desses modulos, que o `repartir` nao ve; **ainda nao se mediu num
-#: runner**: aqui, duas mutacoes levaram 34 e 92 segundos. So decidem **onde** corre cada mutacao, nunca
-#: se corre: um numero velho desequilibra, e mais nada.
-CUSTOS: dict[str, tuple[int, int]] = {
-    "tests_entrada": (1250, 240),
-    "tests": (365, 170),
-    "tests_integracao": (460, 235),
-    "tests_pagamentos": (195, 115),
-    "tests_eventos_consumo": (195, 125),
-    "tests_agr": (160, 90),
-    AGR_UNIT: (165, 65),
-    "tests_eventos": (120, 125),
-    "tests_identidade": (70, 60),
-    "tests_encomendas": (65, 45),
-    "tests_produtos": (60, 50),
-    "tests_lote": (110, 75),
-    "tests_outbound": (35, 35),
-    "tests_modos": (25, 95),
+#: As suites em que o modulo que apanha a mutacao corre primeiro: as que levam minutos e tem mais do que um.
+SUITES_COM_A_FRENTE = (
+    "tests_entrada", "tests", "tests_integracao", "tests_pagamentos", "tests_lote", "tests_agr", AGR_UNIT,
+    "tests_encomendas", "tests_produtos",
+)
+#: Segundos de cada suite num *runner*, com duas mutacoes ao mesmo tempo: a linha de base; uma mutacao que corre a
+#: suite pela ordem do alfabeto; e um modulo sozinho, que e o que leva a linha de base dele e cada mutacao que ele
+#: apanha. So decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
+#: As duas primeiras colunas sao as piores das noites de 2026-12-30 a 2027-01-01.
+CUSTOS: dict[str, tuple[int, int, int]] = {
+    "tests_entrada": (1110, 450, 60),
+    "tests_integracao": (950, 580, 300),
+    "tests": (660, 350, 70),
+    "tests_pagamentos": (315, 245, 60),
+    AGR_UNIT: (315, 200, 20),
+    "tests_lote": (175, 165, 120),
+    "tests_eventos_consumo": (195, 135, 135),
+    "tests_agr": (180, 95, 50),
+    "tests_eventos": (120, 125, 125),
+    "tests_encomendas": (95, 70, 40),
+    "tests_identidade": (55, 65, 65),
+    "tests_produtos": (55, 40, 30),
+    "tests_outbound": (60, 75, 75),
+    "tests_modos": (30, 30, 30),
+    "tests_ten": (40, 35, 35),
 }
-CUSTO_DAS_OUTRAS = (20, 10)
+CUSTO_DAS_OUTRAS = (30, 15, 15)
 #: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
 AO_MESMO_TEMPO_DE_NOITE = 2
 
 
 def _encher(lista: list, n: int, tecto: float) -> tuple[list[list], list[float]] | None:
-    """As mutacoes em `n` fatias de `tecto` segundos, suite a suite. `None` se nao cabem."""
+    """As mutacoes em `n` fatias de `tecto` segundos, suite a suite e modulo a modulo. `None` se nao cabem."""
     fatias: list[list] = [[] for _ in range(n)]
     segundos = [0.0] * n
-    anterior, aberta = "", -1
-    # Primeiro as suites de linha de base cara: as baratas enchem o que sobra.
-    for mutacao in sorted(lista, key=lambda m: (-CUSTOS.get(_suite(m), CUSTO_DAS_OUTRAS)[0], _suite(m))):
+    anterior, aberta = ("", ""), -1
+
+    def chave(mutacao) -> tuple:
+        # Primeiro as suites de linha de base cara: as baratas enchem o que sobra.
         suite = _suite(mutacao)
-        base, cada = CUSTOS.get(suite, CUSTO_DAS_OUTRAS)
-        cada = cada / AO_MESMO_TEMPO_DE_NOITE
-        if suite != anterior or segundos[aberta] + cada > tecto:
-            # A mais vazia: uma linha de base por cada fatia que se abre a esta suite.
+        return -CUSTOS.get(suite, CUSTO_DAS_OUTRAS)[0], suite, modulo_a_frente(mutacao[0], suite)
+
+    for mutacao in sorted(lista, key=chave):
+        _, suite, modulo = chave(mutacao)
+        base, inteira, do_modulo = CUSTOS.get(suite, CUSTO_DAS_OUTRAS)
+        cada = (do_modulo if modulo else inteira) / AO_MESMO_TEMPO_DE_NOITE
+        novo = do_modulo if modulo and (suite, modulo) != anterior else 0
+        if suite != anterior[0] or segundos[aberta] + novo + cada > tecto:
+            # A mais vazia: uma linha de base por cada fatia que se abre a esta suite, e outra do modulo.
             aberta = segundos.index(min(segundos))
-            if segundos[aberta] + base + cada > tecto:
+            novo = base + (do_modulo if modulo else 0)
+            if segundos[aberta] + novo + cada > tecto:
                 return None
-            segundos[aberta] += base
-            anterior = suite
+        anterior = (suite, modulo)
         fatias[aberta].append(mutacao)
-        segundos[aberta] += cada
+        segundos[aberta] += novo + cada
     return fatias, segundos
 
 
 def repartir(lista: list, n: int) -> tuple[list[list], list[float]]:
     """As `n` fatias, e quantos segundos se espera de cada uma.
 
-    Cada fatia corre a linha de base das suites em que toca, e a da `tests_entrada` leva dezassete
+    Cada fatia corre a linha de base das suites em que toca, e a da `tests_entrada` leva dezoito
     minutos: repartidas alternadamente, as dezasseis pagavam-na todas. Enche-se uma fatia com uma
     suite antes de a abrir noutra, com o tecto mais baixo em que tudo cabe.
     """
@@ -17632,8 +17798,14 @@ def main(argumentos: list[str]) -> int:
             )
             return 2
         return aplicaveis()
+    if argumentos[:1] == ["--aprender"]:
+        if len(argumentos) != 2 or not Path(argumentos[1]).is_dir():
+            print("--aprender quer uma pasta com os registos das fatias de uma noite", file=sys.stderr)
+            return 2
+        return aprender(argumentos[1])
     try:
         argumentos, fatia = _opcao(argumentos, "--fatia")
+        argumentos, base = _opcao(argumentos, "--novas")
     except ValueError as erro:
         print(erro, file=sys.stderr)
         return 2
@@ -17643,7 +17815,7 @@ def main(argumentos: list[str]) -> int:
         if posicional.startswith("--"):
             print(
                 f"{posicional!r} nao e um filtro nem um Python: as opcoes desta "
-                "prova sao `--aplicaveis` (sozinha) e `--fatia i/n`",
+                "prova sao `--aplicaveis` (sozinha), `--fatia i/n` e `--novas <commit>`",
                 file=sys.stderr,
             )
             return 2
@@ -17658,6 +17830,18 @@ def main(argumentos: list[str]) -> int:
     filtro = argumentos[1] if len(argumentos) > 1 else ""
 
     lista = escolhidas(filtro)
+    if base is not None:
+        if filtro or fatia is not None:
+            print("--novas nao se combina com um filtro nem com --fatia", file=sys.stderr)
+            return 2
+        try:
+            lista = novas(base)
+        except subprocess.CalledProcessError as erro:
+            print(f"nao consegui ler a lista de {base!r}: {erro.stderr.strip()}", file=sys.stderr)
+            return 2
+        print(f"{len(lista)} mutacao(oes) nova(s) ou mudada(s) desde {base}", flush=True)
+        if not lista:
+            return 0
     if not lista:
         # Um filtro que nao escolhe nada nao pode parecer uma prova limpa.
         print(f"o filtro {filtro!r} nao escolhe nenhuma mutacao", file=sys.stderr)

@@ -519,6 +519,9 @@ TABELAS_0040 = ("contract_acceptance", "contract_document")
 #: KAM-546 (`0187`): o texto de cada contrato que a versao instalada traz, por publicar. Texto de plataforma, sem `tenant_id`.
 TABELAS_CONTRATOS_POR_PUBLICAR = ("contract_proposal",)
 
+#: KAM-651 (`0224`): o que a pagina dos gestores abriu para ler. De plataforma, sem `tenant_id`.
+TABELAS_DA_GESTAO = ("gestao_leituras",)
+
 #: O que a revisao 0042 (KAM-071) acrescenta: o registo da purga.
 #:
 #: **Uma tabela, com `tenant_id` anulavel e sem FK.** Anulavel porque um `DROP`
@@ -1044,6 +1047,7 @@ TABELAS = tuple(
         + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
         + TABELAS_DOCUMENTOS_DA_LOJA
         + TABELAS_CONTRATOS_POR_PUBLICAR
+        + TABELAS_DA_GESTAO
         + TABELAS_DONO_SEM_TELEMOVEL
         + TABELAS_AUTORIZACAO_DA_APD
         + TABELAS_MENSALIDADE
@@ -1051,8 +1055,11 @@ TABELAS = tuple(
     )
 )
 
-#: O que existe em `platform` antes da revisao do «ja transferi» (KAM-605), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DO_JA_TRANSFERI = tuple(sorted(set(TABELAS) - set(TABELAS_JA_TRANSFERI)))
+#: O que existe em `platform` antes da revisao das leituras dos gestores (KAM-651), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_DA_GESTAO)))
+
+#: O que existe em `platform` antes da revisao do «ja transferi» (KAM-605). Deriva do de cima desde o KAM-651.
+TABELAS_ANTES_DO_JA_TRANSFERI = tuple(sorted(set(TABELAS_ANTES_DA_GESTAO) - set(TABELAS_JA_TRANSFERI)))
 
 #: O que existe em `platform` antes da revisao da mensalidade da loja (KAM-534). Deriva do de cima desde o KAM-605.
 TABELAS_ANTES_DA_MENSALIDADE = tuple(sorted(set(TABELAS_ANTES_DO_JA_TRANSFERI) - set(TABELAS_MENSALIDADE)))

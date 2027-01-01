@@ -1,0 +1,76 @@
+{
+  "anomalias": [
+    "cobranca",
+    "gravidade",
+    "id",
+    "loja",
+    "metodo",
+    "moeda",
+    "nome",
+    "numero",
+    "pessoa",
+    "segundos",
+    "tipo",
+    "ultima",
+    "valor_minor"
+  ],
+  "casos": [
+    "causa",
+    "conta",
+    "especie",
+    "id",
+    "loja",
+    "nome",
+    "prazo",
+    "segundos",
+    "tipo",
+    "versao"
+  ],
+  "limitacoes": [
+    "id",
+    "limitada_ha",
+    "loja",
+    "nome",
+    "origem",
+    "segundos",
+    "sinais"
+  ],
+  "nomes": [
+    "categoria",
+    "id",
+    "loja",
+    "nome",
+    "produto",
+    "regras",
+    "segundos"
+  ],
+  "paradas": [
+    "aprovou",
+    "id",
+    "loja",
+    "nome",
+    "parou",
+    "pessoa",
+    "segundos"
+  ],
+  "por-nascer": [
+    "causa",
+    "id",
+    "loja",
+    "nome",
+    "passo",
+    "segundos"
+  ],
+  "retidos": [
+    "aprovou",
+    "id",
+    "loja",
+    "metodo",
+    "moeda",
+    "nome",
+    "numero",
+    "razao",
+    "segundos",
+    "valor_minor"
+  ]
+}

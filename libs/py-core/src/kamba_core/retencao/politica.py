@@ -674,6 +674,7 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.payment_outbox_map": "mapa de tipos de evento, sem tenant",
     "platform.consent_texts": "texto do consentimento, igual para todos",
     "platform.contract_document": "texto do contrato, igual para todos; quem o publicou e o codigo de uma pessoa da KAMBA (KAM-546)",
+    "platform.gestao_leituras": "o que a pagina dos gestores abriu para ler; a propria funcao apaga aos 90 dias, e a prova e do audit_log (KAM-651)",
     "platform.contract_proposal": "o texto do contrato que a versao instalada traz, por publicar (KAM-546)",
     "platform.message_templates": "modelos de mensagem do negocio",
     "platform.tenant_usage": "contadores de uso",

@@ -154,6 +154,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DA_RECUPERACAO
             # KAM-576: a copia dos dados que o cliente pediu.
             + x01_rotas.ROTAS_DA_COPIA
+            # KAM-651: a pagina dos gestores.
+            + x01_rotas.ROTAS_DA_GESTAO
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR

@@ -96,6 +96,12 @@ E o de quem copia a base (KAM-575), tambem so com a palavra-passe no ambiente:
     kamba_copia     comeca e acaba uma copia fisica, manda fechar um segmento
                     e le as definicoes do servidor. Nenhum privilegio de tabela.
                     Os dados saem pelos ficheiros, que ele nao alcanca por SQL.
+
+E o da pagina dos gestores (KAM-651). **Existe sempre**, porque a revisao 0224 lhe da o
+`EXECUTE`; so entra quando o ambiente traz a palavra-passe dele, e sem ela deixa de entrar:
+
+    kamba_gestao    abre e le uma lista do que a KAMBA decide a mao, e nao decide
+                    nada. Nenhum privilegio de tabela.
 """
 
 from __future__ import annotations
@@ -193,6 +199,12 @@ FUNCOES_DA_COPIA = (
     "pg_switch_wal()",
 )
 
+#: O papel da pagina dos gestores (KAM-651). Sem a palavra-passe fica `NOLOGIN`, com os privilegios na mesma.
+PAPEL_DA_GESTAO = "kamba_gestao"
+VARIAVEL_DO_PAPEL_DA_GESTAO = "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+#: O tecto de ligacoes (proposta) nao o muda o proprio papel: e o que limita quem tomar a pagina.
+ATRIBUTOS_DA_GESTAO = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 4"
+
 
 def _executar_formatado(cursor, modelo: str, *argumentos: str) -> None:
     """Executa SQL de utilidade com identificadores e literais citados pelo servidor.
@@ -243,7 +255,7 @@ def _revogar_pertencas(cursor, feito: list[str]) -> None:
     """Nenhum dos papeis pertence a outro papel, nem tem membros, alem das
     `PERTENCAS` e a do papel da copia; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
     tambem, para o `_repor_pertencas` a conceder de novo."""
-    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]
+    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]
     cursor.execute(
         "SELECT g.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option "
         "FROM pg_auth_members a "
@@ -279,6 +291,39 @@ def _papel_da_copia(cursor, base: str, senha: str, feito: list[str]) -> None:
         cursor.execute(f"GRANT EXECUTE ON FUNCTION pg_catalog.{funcao} TO {papel}")
     _executar_formatado(cursor, "GRANT %I TO %I WITH INHERIT TRUE, SET FALSE", GRUPO_DA_COPIA, papel)
     feito.append(f"papel {papel}: garantido, com as funcoes da copia na base {base}")
+
+
+def _papel_da_gestao(cursor, base: str, senha: str, feito: list[str]) -> None:
+    """O papel `kamba_gestao` (KAM-651): existe sempre, e so entra com palavra-passe no ambiente."""
+    papel = PAPEL_DA_GESTAO
+    cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (papel,))
+    verbo = "CREATE" if cursor.fetchone() is None else "ALTER"
+    cursor.execute(f"{verbo} ROLE {papel} {'LOGIN' if senha else 'NOLOGIN'} {ATRIBUTOS_DA_GESTAO}")
+    cursor.execute(f"ALTER ROLE {papel} RESET ALL")
+    if senha:
+        _executar_formatado(cursor, "ALTER ROLE %I PASSWORD %L", papel, verificador_scram(senha))
+        _executar_formatado(cursor, "GRANT CONNECT ON DATABASE %I TO %I", base, papel)
+    else:
+        cursor.execute(f"ALTER ROLE {papel} PASSWORD NULL")
+        _executar_formatado(cursor, "REVOKE CONNECT ON DATABASE %I FROM %I", base, papel)
+    feito.append(f"papel {papel}: garantido, " + (
+        "e entra com a palavra-passe do ambiente" if senha
+        else f"e nao entra ({VARIAVEL_DO_PAPEL_DA_GESTAO} nao definida: a pagina dos gestores fica desligada)"))
+
+
+def _trincos_so_dos_servicos(cursor, feito: list[str]) -> None:
+    """Os trincos de aplicacao (`pg_advisory_*`) deixam de ser de toda a gente (KAM-651).
+
+    Parar as confirmacoes de uma loja espera por um, com uma chave que se adivinha. Com o `EXECUTE` no `PUBLIC`, a pagina
+    dos gestores prendia-o e a consola ja nao parava a loja. Concede-se antes de revogar: os servicos estao a correr.
+    """
+    cursor.execute(
+        "SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE n.nspname = 'pg_catalog' AND p.proname ~ '^pg_(try_)?advisory'")
+    for (funcao,) in cursor.fetchall():
+        cursor.execute(f"GRANT EXECUTE ON FUNCTION {funcao} TO {', '.join(ATRIBUTOS)}")
+        cursor.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM PUBLIC")
+    feito.append("trincos de aplicacao: so dos papeis dos servicos")
 
 
 def _papel_e_base_do_litellm(cursor, senha: str, feito: list[str]) -> None:
@@ -394,6 +439,8 @@ def aplicar(ambiente=None) -> list[str]:
         if cursor.fetchone() is not None:
             _litellm_fora_da_plataforma(cursor, base, feito)
 
+        _papel_da_gestao(cursor, base, fonte.get(VARIAVEL_DO_PAPEL_DA_GESTAO, ""), feito)
+        _trincos_so_dos_servicos(cursor, feito)
         _revogar_pertencas(cursor, feito)
         _repor_pertencas(cursor, feito)
         if senha_da_copia:
