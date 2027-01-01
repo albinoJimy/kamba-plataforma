@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import time
 import unittest
 import uuid
+from pathlib import Path
 
 import bootstrap
 import ligacao
@@ -117,6 +121,32 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
             admin.commit()
             with self.subTest(segundos=segundos):
                 self._ler("nomes", chave) if serve else self._recusa(LINHAS, ("nomes", chave))
+
+    def test_uma_transaccao_aberta_nao_prolonga_a_chave(self) -> None:
+        chave = self._abrir()
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        _desligar(c)
+        c.execute("UPDATE platform.audit_log SET criado_at = now() - interval '57 seconds' WHERE actor_id = %s", (self.pessoa,))
+        _religar(c)
+        admin.commit()
+        self.cursor.execute(LINHAS, ("nomes", chave))
+        self.cursor.fetchone()
+        time.sleep(3.5)
+        self._recusa(LINHAS, ("nomes", chave))
+
+    def test_cada_lista_tem_as_chaves_que_a_pagina_le(self) -> None:
+        """O `chaves_da_gestao.json` e o que o `gestao.test.ts` desenha. Uma chave que mude de nome avermelha aqui."""
+        corpo = self.consultar("SELECT pg_get_functiondef('platform.breakglass_ler(text, text)'::regprocedure)")[0][0]
+        esperadas = json.loads((Path(__file__).parent / "chaves_da_gestao.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(esperadas), set(LISTAS))
+        juntas = set(re.findall(r"jsonb_build_object\('(loja)', v_loja\.id, '(nome)'", corpo)[0])
+        for lista, chaves in esperadas.items():
+            with self.subTest(lista=lista):
+                ramo = corpo.split(f"WHEN '{lista}' THEN\n", 1)[1].split("INTO v_linhas", 1)[0]
+                ramo = re.sub(r" IN \([^)]*\)", "", ramo)
+                self.assertEqual(sorted(set(re.findall(r"'([a-z_]+)', ", ramo)) | juntas), chaves)
 
     def test_sem_pessoa_sessao_ou_lista_da_pagina_nao_ha_abertura(self) -> None:
         for pessoa, lista, sessao in (

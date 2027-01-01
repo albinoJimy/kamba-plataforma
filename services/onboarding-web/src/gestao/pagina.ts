@@ -62,13 +62,13 @@ function folha(nonce: string, titulo: string, pessoa: string, corpo: Seguro): st
 const plural = (n: number): string => (n === 1 ? "1 caso à espera" : `${n} casos à espera`);
 
 export function paginaDaLista(nonce: string, pessoa: string, grupos: readonly (readonly [Lista, readonly Caso[]])[], agora: Date): string {
-  const por = grupos.flatMap(([, casos]) => casos).filter((c) => !c.respondido).length;
+  const por = grupos.flatMap(([, casos]) => casos).filter((c) => c.nota === "").length;
   const comCasos = grupos.filter(([, casos]) => casos.length > 0);
   return folha(nonce, plural(por), pessoa, html`
 <div><h1>${por === 0 ? "Nada à espera" : plural(por)}</h1><p class="leve">Visto a ${dia(agora.toISOString())}. Volte a abrir a página para ver o que mudou.</p></div>
 ${comCasos.map(([lista, casos]) => html`<section><h2>${NOME_DA_LISTA[lista]}</h2><ul class="casos">${casos.map((c) => html`
 <li><a${new Seguro(c.urgente ? ' class="urgente-b"' : "")} href="/caso/${lista}/${encodeURIComponent(c.id)}">${c.urgente ? html`<span class="urgente">Ver primeiro</span>` : ""}
-<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.respondido ? " · já respondido" : ""}</span></a></li>`)}</ul></section>`)}`);
+<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}`);
 }
 
 export function paginaDoCaso(nonce: string, pessoa: string, c: Caso): string {
@@ -80,7 +80,7 @@ ${c.espera === "" ? "" : html`<section class="espera"><h2>Se ninguém decidir</h
 ${c.antes.length === 0 ? "" : html`<section><h2>Antes de decidir</h2><ol>${c.antes.map((p) => html`<li>${p}</li>`)}</ol></section>`}
 <section><h2>${c.respostas.length === 0 ? "O que fazer" : "O que se pode decidir"}</h2>${c.respostas.length === 0 ? html`<p>${c.semResposta ?? ""}</p>` : html`
 ${c.respostas.map((r) => html`<div class="resposta"><strong>${r.nome}</strong><span>${r.efeito}</span><span class="leve">${r.quem}</span><span class="leve">Na consola: <code>${r.comando} ${c.id}</code></span></div>`)}
-<p class="leve">Esta página ainda só mostra. A resposta dá-se na consola do servidor.</p>`}</section>
+<p class="leve">Esta página ainda só mostra. A resposta dá-se na consola do servidor, e só depois de lá correr <code>${c.lista}</code>.</p>`}</section>
 <p class="leve">Referência do caso: <code>${c.id}</code><br>Referência da loja: <code>${c.lojaId}</code></p>
 <p><a href="/">Voltar à lista</a></p>`);
 }

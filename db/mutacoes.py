@@ -13535,8 +13535,12 @@ MUTACOES = [
      "",
      "tests"),
     ("pagina dos gestores: a chave nao acaba", REV_LEITURAS_DOS_GESTORES,
-     " AND a.criado_at > now() - interval '1 minute'",
+     " AND a.criado_at > clock_timestamp() - interval '1 minute'",
      "",
+     "tests"),
+    ("pagina dos gestores: uma transaccao aberta le sem fim", REV_LEITURAS_DOS_GESTORES,
+     "a.criado_at > clock_timestamp() - interval",
+     "a.criado_at > now() - interval",
      "tests"),
     # ------------------------------------------------------------- KAM-540
     ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,

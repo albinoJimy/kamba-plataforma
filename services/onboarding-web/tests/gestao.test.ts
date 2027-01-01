@@ -26,7 +26,7 @@ const DA_LISTA: Record<Lista, Linha> = {
   casos: linha({ especie: "teste_falhado", causa: "sem_entrega", tipo: "onboarding", versao: "v", prazo: null, conta: null }),
   retidos: linha({ numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA", razao: "limite_diario", aprovou: ["rui (vi no extracto)"] }),
   paradas: linha({ pessoa: null, parou: "rui (o dono perdeu o telefone)", aprovou: null }),
-  anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
+  anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", metodo: "manual", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
   limitacoes: linha({ origem: "recurso", limitada_ha: 90_000, sinais: { nao_entrega: 3 } }),
   nomes: linha({ produto: "Faca de cozinha", categoria: null, regras: ["armas"] }),
   "por-nascer": linha({ passo: "chave_llm", causa: "TimeoutError" }),
@@ -65,6 +65,47 @@ test("as respostas de cada tipo de caso são as da consola, e cada comando exist
     const esperados = parte.includes("*_DA_CONTA") ? daConta : [...parte.slice(especie.length + 4).matchAll(/\(\(?"([a-z]+(?:-[a-z]+)*)", "/g)].map((m) => m[1]);
     assert.deepEqual((ESPECIES[especie]?.respostas ?? []).map((r) => r.comando).sort(), esperados.sort(), especie);
   }
+});
+
+test("as respostas de cada lista são estas, e pedem as pessoas que a consola pede", () => {
+  const das = (lista: Lista, mais: Linha = {}) => casosDaLista(lista, [{ ...DA_LISTA[lista], ...mais }])[0]?.respostas ?? [];
+  const esperadas: Record<string, string[]> = {
+    retidos: ["libertar", "recusar"], paradas: ["retomar"], anomalias: ["anomalia-vista"], limitacoes: ["nao-limitar", "limitar"],
+    nomes: ["aprovar-nome", "recusar-nome"], "por-nascer": ["repetir-loja", "desfazer-loja"],
+  };
+  for (const [lista, comandos] of Object.entries(esperadas)) assert.deepEqual(das(lista as Lista).map((r) => r.comando), comandos);
+  const quantas = (t: string) => /duas pessoas|outra pessoa|uma pessoa/i.exec(t)?.[0].toLowerCase();
+  for (const r of [...LISTAS.flatMap((l) => das(l)), ...Object.values(ESPECIES).flatMap((e) => e.respostas)]) {
+    const naConsola = new RegExp(`^ {4}"${r.comando}": "${r.comando} (.*)"`, "m").exec(CONSOLA)?.[1] ?? "";
+    assert.ok(quantas(naConsola), r.comando);
+    assert.equal(quantas(r.quem), quantas(naConsola), r.comando);
+  }
+  // Quem limitou não decide o recurso, e no caso sem recurso ainda ninguém limitou.
+  for (const r of das("limitacoes")) assert.match(r.quem, /Não pode ser quem limitou/);
+  for (const r of das("limitacoes", { origem: "entregas" })) assert.doesNotMatch(r.quem, /quem limitou/);
+});
+
+test("as linhas destes ensaios têm as chaves que a base dá", () => {
+  const daBase = JSON.parse(readFileSync(new URL("../../../db/tests/chaves_da_gestao.json", import.meta.url), "utf8")) as Record<string, string[]>;
+  for (const lista of LISTAS) assert.deepEqual(Object.keys(DA_LISTA[lista]).sort(), daBase[lista], lista);
+});
+
+test("só conta como à espera o que pede alguém, e uma avaria pede", async () => {
+  const pagina = async (especie: string) => (await abrir("/", { casos: [linha({ especie, tipo: "trust", causa: "x" })] })).texto;
+  assert.match(await pagina("por_aplicar"), /<h1>1 caso à espera<[\s\S]*Ver primeiro/);
+  assert.match(await pagina("continua_parada"), /<h1>1 caso à espera</);
+  assert.match(await pagina("loja_suspensa"), /<h1>Nada à espera<[\s\S]*já respondido/);
+  assert.match(await pagina("adormecido"), /<h1>Nada à espera<[\s\S]*nada a responder/);
+});
+
+test("o que muda com o caso diz-se: dinheiro ou transferência, uma pessoa parada ou a loja toda", () => {
+  const de = (lista: Lista, mais: Linha) => JSON.stringify(casosDaLista(lista, [{ ...DA_LISTA[lista], ...mais }])[0]);
+  assert.match(de("retidos", { metodo: "cod" }), /não há extracto/);
+  assert.doesNotMatch(de("retidos", {}), /não há extracto/);
+  assert.match(de("retidos", {}), /falta ainda a segunda pessoa da loja/);
+  assert.match(de("paradas", {}), /não se prova por ele/);
+  assert.doesNotMatch(de("paradas", {}), /para o número com que se registou/);
+  assert.match(de("paradas", { pessoa: ID }), /O dono continua a confirmar[\s\S]*Esta pessoa volta/);
 });
 
 test("as listas são as que a base deixa abrir", () => {
@@ -121,6 +162,12 @@ test("a segunda pessoa vê que há uma primeira, e não a prova dela", async () 
 
 test("o que a loja escreve não entra na página como código", async () => {
   const ataque = `"><script>alert(1)</script><img src=x onerror='x'>`;
+  const comConta = linha({ especie: "conta_confirmada", prazo: null, conta: {
+    ...conta([mudanca("2026-12-25T10:05:00Z", { com_codigo: true, banco_antes: ataque, antes: ataque, banco: ataque, depois: ataque })]),
+    agora: { banco: ataque, fim: ataque }, nif: ataque } });
+  const { texto: daConta } = await abrir(`/caso/casos/${ID}`, { casos: [comConta] });
+  assert.doesNotMatch(daConta, /<script|<img/);
+  assert.equal(daConta.split("&lt;script&gt;").length - 1, 7);
   for (const lista of LISTAS) {
     const suja = Object.fromEntries(Object.entries(DA_LISTA[lista]).map(([k, v]) => [k, typeof v === "string" && !["id", "especie", "origem", "moeda"].includes(k) ? ataque : v]));
     for (const caminho of ["/", `/caso/${lista}/${ID}`]) {

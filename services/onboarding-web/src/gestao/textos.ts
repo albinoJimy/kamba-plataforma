@@ -52,8 +52,8 @@ export interface Caso extends Explicacao {
   readonly lojaId: string;
   readonly segundos: number;
   readonly urgente: boolean;
-  /** Já teve resposta: fica à vista porque é daqui que se desfaz. */
-  readonly respondido: boolean;
+  /** Porque não conta como à espera de alguém. Vazio quando conta: uma avaria depois da resposta também espera. */
+  readonly nota: "" | "já respondido" | "nada a responder";
   readonly factos: readonly (readonly [nome: string, valor: string])[];
 }
 
@@ -61,6 +61,8 @@ export type Linha = Readonly<Record<string, unknown>>;
 
 const UMA = "Decide uma pessoa.";
 const DUAS = "Precisa de duas pessoas.";
+const NAO_QUEM_LIMITOU = `${UMA} Não pode ser quem limitou a loja.`;
+const DIGA_LHO = "O aviso ao dono pode não sair: diga-lho também.";
 const LIGAR_AO_DONO =
   "Ligue ao dono, para o número com que se registou. Nunca pelo WhatsApp da loja, que pode estar em mãos erradas. " +
   "O número não aparece aqui: tem-no quem trata das lojas.";
@@ -74,7 +76,7 @@ const DA_CONTA = {
   ],
   respostas: [
     { comando: "suspender-loja", nome: "Suspender a loja", quem: UMA,
-      efeito: "Se ele não mudou nada, se se engana na conta, ou se não atende. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta." },
+      efeito: "Se ele não mudou nada, se se engana na conta, ou se não atende. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta. O aviso ao dono pode não sair: diga-lho também, sem a razão." },
     { comando: "nao-suspender", nome: "Aceitar a mudança", quem: UMA,
       efeito: "Se ele disse a conta certa. A loja fica como está, e aceitam-se todas as mudanças que vê aqui." },
   ],
@@ -101,7 +103,7 @@ export const ESPECIES: Readonly<Record<string, Explicacao>> = {
       { comando: "soltar-numero", nome: "Soltar o número", quem: UMA,
         efeito: "Se foi engano. O número errado desliga-se, e ele volta a poder ligar o certo." },
       { comando: "manter-numero", nome: "Manter preso", quem: UMA,
-        efeito: "Se não sabe de quem é, ou se é esse que ele quer. Neste segundo caso peça ajuda a quem trata do servidor, porque soltá-lo não chega. Pode soltar-se depois." },
+        efeito: "Se não sabe de quem é, ou se é esse que ele quer. Neste segundo caso peça ajuda a quem trata do servidor, porque soltá-lo não chega. Pode soltar-se depois. Ninguém avisa o dono: diga-lho." },
     ],
   },
   numero_preso: {
@@ -217,6 +219,8 @@ const PASSOS: Readonly<Record<string, string>> = {
   entitlements: "escrever os limites do plano",
 };
 
+const METODOS: Readonly<Record<string, string>> = { manual: "transferência", cod: "dinheiro" };
+
 const RAZOES: Readonly<Record<string, string>> = {
   limite_diario: "a loja passou o valor que pode confirmar num dia",
   limite_por_contacto: "este cliente passou o valor que pode pagar num dia nesta loja",
@@ -280,11 +284,11 @@ function mudanca(m: Linha): string {
 
 const base = (l: Linha, nome: Lista) => ({
   id: texto(l["id"]), lista: nome, loja: texto(l["nome"]), lojaId: texto(l["loja"]), segundos: numero(l["segundos"]),
-  urgente: false, respondido: false,
+  urgente: false, nota: "" as const,
 });
 
 const DA_CONTA_MUDADA = ["conta_por_confirmar", "conta_confirmada"];
-const RESPONDIDOS = ["numero_preso", "loja_suspensa", "por_aplicar", "continua_parada"];
+const NOTAS: Readonly<Record<string, Caso["nota"]>> = { numero_preso: "já respondido", loja_suspensa: "já respondido", adormecido: "nada a responder" };
 
 /** As mudanças da conta da mesma loja lêem-se num só caso, e respondem-se juntas (KAM-650). */
 function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
@@ -341,7 +345,8 @@ function dosCasos(linhas: readonly Linha[]): Caso[] {
       : ficha === undefined || especie === "outro" ? [["Tipo", `${texto(l["tipo"])} (${especie})`], ["Causa", causa]]
       : ["loja_suspensa", "por_aplicar", "continua_parada"].includes(especie) && causa !== "" ? [["O que ficou escrito", causa]]
       : [];
-    return { ...(ficha ?? (ESPECIES["outro"] as Explicacao)), ...base(l, "casos"), respondido: RESPONDIDOS.includes(especie), factos: facto };
+    return { ...(ficha ?? (ESPECIES["outro"] as Explicacao)), ...base(l, "casos"), // Uma suspensão que não chegou à loja deixa-a a vender.
+      urgente: especie === "por_aplicar", nota: de(NOTAS, especie) ?? "", factos: facto };
   });
   return [...[...porLoja].map(([loja, juntas]) => daConta(juntas, suspensas.has(loja))), ...outros];
 }
@@ -353,32 +358,47 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
     que: "A loja disse que recebeu este pagamento. O sistema reteve-o porque passou um limite, e uma pessoa da KAMBÁ tem de ver se o dinheiro entrou.",
     factos: [
       ["Pedido", texto(l["numero"])],
+      ["Como foi pago", de(METODOS, l["metodo"]) ?? texto(l["metodo"])],
       ["Porque ficou retido", de(RAZOES, l["razao"]) ?? texto(l["razao"])],
       ...jaAprovou(l["aprovou"]),
     ],
     espera: "O pedido fica por pagar, e o cliente continua à espera.",
     antes: [
-      "Peça à loja o movimento no extracto do banco, e confira o valor e a data. Uma imagem do comprovativo não chega, e a palavra da loja também não.",
+      l["metodo"] === "cod"
+        ? "Foi pago em dinheiro, e não há extracto onde o ver. Fale com a loja. Se não se conseguir provar, recuse: o dono pode voltar a confirmar no dia seguinte, com o limite livre."
+        : "Peça à loja o movimento no extracto do banco, e confira o valor e a data. Uma imagem do comprovativo não chega, e a palavra da loja também não.",
       "Se as confirmações desta loja subiram de repente, ligue ao dono para o número do registo antes de libertar. Pode ser o WhatsApp dele em mãos erradas.",
-      "Se foi pago em dinheiro não há extracto. O dono pode voltar a confirmar no dia seguinte, com o limite livre.",
     ],
     respostas: [
-      { comando: "libertar", nome: "Libertar", quem: `${DUAS} Cada uma vê o extracto por si.`, efeito: "O pedido fica pago, e o cliente e a loja são avisados. Não se desfaz." },
-      { comando: "recusar", nome: "Recusar", quem: UMA, efeito: "O pedido volta a esperar pagamento. A loja pode confirmar outra vez: se desconfia dela, pare primeiro as confirmações." },
+      { comando: "libertar", nome: "Libertar", quem: `${DUAS} Cada uma verifica por si.`,
+        efeito: "Num valor normal, o pedido fica pago, e não se desfaz. Num valor alto falta ainda a segunda pessoa da loja: diga ao dono que escreva à loja, e não diga ao cliente que está pago." },
+      { comando: "recusar", nome: "Recusar", quem: UMA, 
+        efeito: "O pedido volta a esperar pagamento, ou fica fechado se o prazo já passou. Nesse caso ninguém avisa o cliente. Se esperar, a loja pode confirmar outra vez: se desconfia dela, pare primeiro as confirmações." },
     ],
   }),
   paradas: (l) => ({
     ...base(l, "paradas"),
     titulo: l["pessoa"] ? "Uma pessoa desta loja está impedida de confirmar pagamentos" : "Ninguém nesta loja pode confirmar pagamentos",
-    que: "Alguém da KAMBÁ parou as confirmações, por desconfiar de quem as fazia.",
-    factos: [["Quem parou, e porquê", texto(l["parou"])], ...jaAprovou(l["aprovou"])],
-    espera: "Os pagamentos por transferência e em dinheiro ficam por confirmar, e não expiram. O Multicaixa Express continua.",
-    antes: [
-      LIGAR_AO_DONO,
-      "Confirme que o WhatsApp voltou às mãos certas, e diga como o provou.",
-      "Pergunte-lhe se reconhece os pagamentos que já tinham uma primeira confirmação: continuam a contar.",
+    que: l["pessoa"]
+      ? "Alguém da KAMBÁ impediu esta pessoa de confirmar, por desconfiar de quem lhe usava o WhatsApp. O dono continua a confirmar."
+      : "Alguém da KAMBÁ parou as confirmações, por desconfiar de quem as fazia.",
+    factos: [
+      ["Quem parou, e porquê", texto(l["parou"])],
+      ...(l["pessoa"] ? [["Referência da pessoa parada", texto(l["pessoa"])] as [string, string]] : []),
+      ...jaAprovou(l["aprovou"]),
     ],
-    respostas: [{ comando: "retomar", nome: "Retomar as confirmações", quem: `${DUAS} Cada uma prova o número por si.`, efeito: "A loja volta a poder confirmar pagamentos." }],
+    espera: l["pessoa"]
+      ? "O que precisa de uma segunda pessoa fica por confirmar, se a loja não tiver outra. O resto continua."
+      : "Os pagamentos por transferência e em dinheiro ficam por confirmar, e não expiram. O Multicaixa Express continua.",
+    antes: [
+      "O número tem de estar outra vez nas mãos certas, e isso não se prova por ele: quem atende pode ser o ladrão.",
+      "Serve uma de três provas: ver a pessoa (presencial), um papel da operadora que diga de quem é o número (documento), ou ligar para outro telefone que a KAMBÁ já tinha (chamada).",
+      l["pessoa"]
+        ? "O que esta pessoa tinha confirmado deixou de contar. Se o registo dela estava a meio, pede-se outro código no painel."
+        : "Pergunte ao dono se reconhece os pagamentos que já tinham uma primeira confirmação: continuam a contar.",
+    ],
+    respostas: [{ comando: "retomar", nome: "Retomar as confirmações", quem: `${DUAS} Cada uma prova o número por si.`, 
+      efeito: l["pessoa"] ? "Esta pessoa volta a poder confirmar." : "A loja volta a poder confirmar pagamentos. Diga ao dono que escreva «olá» à loja, para receber os que esperam." }],
   }),
   anomalias: (l) => ({
     ...base(l, "anomalias"),
@@ -390,6 +410,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
       ...(de(ANOMALIAS, l["tipo"]) === undefined ? [["Tipo", texto(l["tipo"])] as [string, string]] : []),
       ...(l["cobranca"] ? [["Pedido", texto(l["numero"])] as [string, string]] : []),
       ...(l["valor_minor"] === null || l["valor_minor"] === undefined ? [] : [["Valor", dinheiro(l["valor_minor"], l["moeda"])] as [string, string]]),
+      ...(l["pessoa"] ? [["Referência da pessoa", texto(l["pessoa"])] as [string, string]] : []),
       ["Visto pela última vez", idade(numero(l["ultima"]))],
     ],
     espera: "Nada muda sozinho, e o aviso continua aceso até alguém dizer que o viu.",
@@ -413,9 +434,9 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
       "Veja se há clientes sem o que pagaram.",
     ],
     respostas: [
-      { comando: "nao-limitar", nome: l["origem"] === "recurso" ? "Levantar a limitação" : "Não limitar", quem: UMA,
+      { comando: "nao-limitar", nome: l["origem"] === "recurso" ? "Levantar a limitação" : "Não limitar", quem: l["origem"] === "recurso" ? NAO_QUEM_LIMITOU : UMA,
         efeito: l["origem"] === "recurso" ? "A loja volta a pôr produtos à venda, e recomeça do zero." : "Nada muda na loja. Estas vendas não voltam a abrir caso." },
-      { comando: "limitar", nome: l["origem"] === "recurso" ? "Manter limitada" : "Limitar", quem: `${UMA} Quem limitou não decide o recurso.`,
+      { comando: "limitar", nome: l["origem"] === "recurso" ? "Manter limitada" : "Limitar", quem: l["origem"] === "recurso" ? NAO_QUEM_LIMITOU : UMA,
         efeito: "A loja não põe produtos novos à venda. Cada limitação só tem um recurso: pense duas vezes." },
     ],
   }),
@@ -430,8 +451,8 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
     espera: "O produto fica fora da venda.",
     antes: ["Na dúvida, fale primeiro com a loja. Aqui não há fotografia."],
     respostas: [
-      { comando: "aprovar-nome", nome: "Aprovar", quem: UMA, efeito: "O dono é avisado, e é ele que o põe à venda." },
-      { comando: "recusar-nome", nome: "Recusar", quem: UMA, efeito: "O dono é avisado. Só se desfaz com outro nome." },
+      { comando: "aprovar-nome", nome: "Aprovar", quem: UMA, efeito: `O produto não vai para a venda sozinho: é o dono que o põe. ${DIGA_LHO}` },
+      { comando: "recusar-nome", nome: "Recusar", quem: UMA, efeito: `O produto fica fora da venda, e só se desfaz com outro nome. ${DIGA_LHO}` },
     ],
   }),
   "por-nascer": (l) => ({
@@ -455,5 +476,5 @@ export function casosDaLista(nome: Lista, linhas: readonly Linha[]): readonly Ca
 
 export function porOrdem(casos: readonly Caso[]): readonly Caso[] {
   return [...casos].sort((a, b) =>
-    Number(b.urgente) - Number(a.urgente) || Number(a.respondido) - Number(b.respondido) || b.segundos - a.segundos);
+    Number(b.urgente) - Number(a.urgente) || Number(a.nota !== "") - Number(b.nota !== "") || b.segundos - a.segundos);
 }

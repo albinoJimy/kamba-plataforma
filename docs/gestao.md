@@ -93,7 +93,8 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
 2. Entra com a chave. A sessão acaba ao fim de 15 minutos sem uso, ou de 4 horas (*proposta*).
 3. Vê os casos por ordem de urgência. **Cada leitura fica na auditoria antes de aparecer.** Se não se conseguir escrever, não
    se mostra nada. São dois passos na base: um regista a leitura e confirma-se, o outro só devolve a lista se vir esse registo.
-   Num passo só, quem tomasse a página podia ler e desfazer o registo.
+   Num passo só, quem tomasse a página podia ler e desfazer o registo. Um registo serve a lista dele durante um minuto, e
+   nesse minuto pode ser lida mais do que uma vez.
 4. Abre um caso e lê o que aconteceu, o que acontece se ninguém decidir, o que verificar antes, e o que faz cada resposta.
 5. Escolhe, escreve o motivo, e assina com a chave. **Assina-se cada decisão**, e não a entrada: o que se assina leva o caso,
    a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez.
@@ -130,7 +131,7 @@ registos, mensalidades e custos.
 **Emitir convites** (`convidar`) fica na consola enquanto a chave que os assina for a mesma que assina as sessões do registo.
 Dar essa chave à página abria uma porta nova. O KAM-657 só os traz com uma chave só para convites.
 
-A consola continua completa. Se a página falhar, nada fica por decidir.
+A consola continua completa. Se a página falhar, decide-se lá. A excepção é uma página tomada por alguém: ver o §6.
 
 ---
 
@@ -146,6 +147,7 @@ Com a página, a KAMBÁ fica com **mais** por onde ser atacada do que hoje. O qu
 | É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, sem decisões em lote | Ninguém impede quem quiser carregar sem ler |
 | Uma sessão aberta num computador destrancado mostra os casos | A sessão acaba sozinha, e decidir pede a chave outra vez | Quem lá se sentar lê até a sessão acabar |
 | A rede privada tem de existir para pessoas, e cada aparelho dela é uma porta | Cada aparelho só chega ao nome da página, e tira-se um a um | O ficheiro da rede privada copia-se. Sozinho não entra na página |
+| Quem tomar a página pode prender a auditoria da plataforma, com uma abertura que não acaba de confirmar. A consola escreve nessa mesma cadeia, e fica parada enquanto durar | Cada abertura por confirmar cai aos 10 segundos | O papel pode tirar esse limite a si próprio. Então corta-se no servidor: fecham-se as ligações do `kamba_gestao`, e tira-se-lhe a palavra-passe |
 | Quem toma o porteiro decide por quem quiser | Não recebe pedidos de fora, só da página, e só tem as decisões da lista | É o mesmo que hoje acontece a quem toma a credencial da consola |
 
 **Ganha-se** que a chave deixe de ser um ficheiro que se copia, e uma assinatura por decisão, que hoje não existe: na
