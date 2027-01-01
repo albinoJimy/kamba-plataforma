@@ -621,7 +621,7 @@ test("criterio 7: o canal mostra estado, qualidade, escalao, nivel e tecto, com 
     ...SEM_CANAL,
     estado: "desligado",
     restrito: false,
-    qualidade: "amarelo",
+    qualidade: "yellow",
     escalao: "TIER_250",
     nivel: 1,
     tectoPedidoMinor: 5_000_000n,
@@ -629,10 +629,18 @@ test("criterio 7: o canal mostra estado, qualidade, escalao, nivel e tecto, com 
   });
   const corpo = await (await m.app.fetch(get("/painel/canal", cookieDe(sessaoA())))).text();
   assert.match(corpo, /Desligado/);
-  assert.match(corpo, /amarelo/);
-  assert.match(corpo, /TIER_250/);
-  assert.match(corpo, /Nível de confiança: 1/);
-  assert.match(corpo, /50 000 Kz/);
+  // KAM-648: em português, e sem os códigos da Meta.
+  assert.match(corpo, /Qualidade do número, dada pela Meta: média</);
+  assert.match(corpo, /pode começar: com até 250 clientes em 24 horas</);
+  assert.match(corpo, /Nível da loja na KAMBÁ: 1\./);
+  assert.match(corpo, /cada encomenda: 50 000 Kz/);
+  for (const [escalao, texto] of [["TIER_10K", "com até 10 000 clientes em 24 horas"], ["TIER_100K", "com até 100 000 clientes"], ["TIER_UNLIMITED", "sem limite"], ["TIER_2000", "a Meta deu um valor que não conhecemos"], ["toString", "a Meta deu um valor que não conhecemos"]] as const) {
+    m.canal.vistas.set(TENANT_A, { ...SEM_CANAL, estado: "ativo", qualidade: "NA", escalao });
+    const outro = await (await m.app.fetch(get("/painel/canal", cookieDe(sessaoA())))).text();
+    assert.ok(outro.includes(`pode começar: ${texto}`), escalao);
+    assert.match(outro, /dada pela Meta: a Meta deu um valor que não conhecemos</);
+    assert.match(outro, /Nível da loja na KAMBÁ: ainda não se sabe</);
+  }
   // **A reconexão é a do painel** (KAM-190): o `/ligar` exigia a sessão do registo.
   assert.match(corpo, /href="\/painel\/ligar"/);
   assert.doesNotMatch(corpo, /href="\/ligar"/);
@@ -1131,7 +1139,7 @@ test("KAM-190: o CanalPeloCom pede o channel-view com o tenant e o actor da sess
   assert.equal(pedidos[0]?.tenant, TENANT_A);
   assert.deepEqual((pedidos[0]?.corpo as { actor: unknown }).actor, { kind: "dono", id: CASO_A });
   assert.match(corpo, /Activo/);
-  assert.match(corpo, /TIER_1K/);
+  assert.match(corpo, /com até 1 000 clientes em 24 horas/);
   assert.match(corpo, /50 000 Kz/);
   // Um estado fora dos quatro, ou o COM em baixo, e «nao se sabe».
   const mau = new ComercioPorHttp("http://com:3002", "c", async () => new Response(JSON.stringify({ tipo: "ok", valor: { estado: "restrito" } })));

@@ -71,7 +71,7 @@ function formulario(z: Zona | null): string {
 ${texto("nome", "Nome da zona", z?.nome ?? "", LIMITES.nome)}
 ${texto("provincia", "Província", z?.provincia ?? "Luanda", LIMITES.lugar)}
 ${texto("municipio", "Município", z?.municipio ?? "", LIMITES.lugar)}
-<label>Bairros, um por linha (vazio: o município inteiro) <textarea name="bairros" rows="4">${escapar((z?.bairros ?? []).join("\n"))}</textarea></label>
+<label>Bairros, um por linha, com até ${LIMITES.nome} letras cada (vazio: o município inteiro) <textarea name="bairros" rows="4">${escapar((z?.bairros ?? []).join("\n"))}</textarea></label>
 <label>Preço da entrega em Kz <input name="preco_kz" required inputmode="decimal" value="${preco}"></label>
 <label><input type="checkbox" name="activa"${z === null || z.activa ? " checked" : ""}> Entregar nesta zona</label>
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form></details>`;
