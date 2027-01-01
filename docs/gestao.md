@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos estão programados e ensaiados (KAM-651). Falta a entrada das pessoas, a rede privada e as decisões. Nada está instalado, e nenhum processo serve a página |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652) estão programados e ensaiados. Falta a rede privada e as decisões. O processo `src/gestao.ts` nasce desligado, e nenhum ambiente o corre |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -41,7 +41,8 @@ entrada pública, não precisa de fornecedor, e chama as mesmas funções da bas
 | Lista de pessoas | Diz que chave é de quem e que perfis tem. Vive no servidor e escreve-a quem o administra | Mudar pela página |
 
 Os nomes são *proposta*. Os dois processos usam a imagem do `onboarding-web`, com entrada própria, como o
-`onboarding-lote`. **Sem lista de pessoas, a página não serve nada.**
+`onboarding-lote`. **Sem lista de pessoas ninguém entra:** a página só deixa preparar uma chave, que não
+abre nada até alguém a pôr na lista.
 
 ---
 
@@ -73,15 +74,20 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
 - NÃO VERIFICADO: se a chave do Windows Hello nos computadores da equipa diz `BE=0`. Versões recentes do Windows e do Edge
   também guardam passkeys sincronizadas. Mede-se no KAM-652, no computador de cada pessoa. Se disser `BE=1`, só uma chave
   física serve, e comprá-la é despesa: **decisão do fundador**.
+- A verificação está escrita por nós (`src/gestao/chaves.ts`), com o `node:crypto`. As bibliotecas trazem sobretudo a atestação,
+  que não usamos, e uma dúzia de dependências.
+- O contador de cada chave guarda-se na memória. Depois de um reinício, aceita-se o primeiro valor que vier.
 - INDÍCIO: as passkeys dos telemóveis costumam sincronizar. Decidir pelo telemóvel pedirá, por isso, uma chave física.
 
 ### 3.3 Inscrever, tirar e perder
 
 - Inscreve-se com a pessoa presente e com ordem do fundador, pelo mesmo caminho das chaves da consola. A página só gera a
-  metade pública, e quem administra o servidor escreve-a na lista.
+  metade pública (`/inscrever`), e quem administra o servidor escreve a linha na lista. Uma linha mal escrita fecha a página
+  a toda a gente, e o registo do serviço diz qual é.
 - A pessoa tem **o mesmo código** na consola e na página (`armando` é `armando` nos dois). Se fossem dois, uma pessoa contava
   por duas.
 - Tirar uma chave é imediato, e não pede ordem nem segunda pessoa. A lista lê-se em cada pedido, e a sessão aberta acaba.
+  Quem puser a mesma chave de volta antes de haver um pedido não a acaba: para isso, reinicia-se o processo.
 - Cada pessoa deve ter duas chaves inscritas, porque não há recuperação por email nem por SMS. Sem nenhuma, decide-se na
   consola.
 
@@ -91,6 +97,7 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
 
 1. A pessoa liga a rede privada no aparelho. Sem ela, o nome da página não responde.
 2. Entra com a chave. A sessão acaba ao fim de 15 minutos sem uso, ou de 4 horas (*proposta*).
+   Entrar, falhar e sair ficam na auditoria. As falhas de quem não tem chave contam-se numa linha por minuto, até vinte.
 3. Vê os casos por ordem de urgência. **Cada leitura fica na auditoria antes de aparecer.** Se não se conseguir escrever, não
    se mostra nada. São dois passos na base: um regista a leitura e confirma-se, o outro só devolve a lista se vir esse registo.
    Num passo só, quem tomasse a página podia ler e desfazer o registo. Um registo serve a lista dele durante um minuto, e
@@ -193,3 +200,4 @@ assina em HTTPS, e de não responder pela entrada pública, nem pelo nome nem pe
 |---|---|---|---|
 | 1.0 | Janeiro 2027 | Emissão (KAM-651): o desenho da página, em *proposta*, com a comparação das formas de provar a identidade e o que se perde em segurança. | Equipa KAMBÁ (redigido por agente) |
 | 1.1 | Janeiro 2027 | §4: a leitura em dois passos, e porquê. Estado: as leituras e os ecrãs estão programados (KAM-651). | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Janeiro 2027 | §2, §3 e §4: a entrada com chave está programada (KAM-652), com os limites dela. | Equipa KAMBÁ (redigido por agente) |

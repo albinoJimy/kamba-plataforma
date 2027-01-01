@@ -41016,6 +41016,8 @@ entradas:
       - "p_sessao"
     nomes_nota:
       - "platform.gestao_leituras_encadear"
+      - "desconhecida"
+      - "actor_id"
     variantes_literais: []
 
 tabelas:

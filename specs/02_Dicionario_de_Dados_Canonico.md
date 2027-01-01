@@ -7899,7 +7899,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | O cookie da sessão | `__Host-kamba_gestao` | — | *proposta*. Acaba aos 15 minutos sem uso e às 4 horas. A sessão vive na memória do processo |
 | Quem entrou, falhou e saiu | `platform.gestao_entradas` (`id`, `facto`, `pessoa`, `sessao`, `feita_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
 | O que aconteceu | `gestao_entradas.facto` ∈ {`entrou`, `falhou`, `saiu`} | — | *proposta*. Uma falha sem pessoa é de uma chave que não está na lista, ou de uma assinatura que não confere |
-| Escrevê-lo | `platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)` | — | *proposta*. Das falhas guarda vinte por minuto, e diz se guardou. Chega à cadeia de auditoria pela `platform.gestao_leituras_encadear`, como `gestao/<facto>/<sessão>` |
+| Escrevê-lo | `platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)` | — | *proposta*. Das falhas sem pessoa guarda vinte por minuto, e diz se guardou. Chega à cadeia de auditoria pela `platform.gestao_leituras_encadear`, como `gestao/<facto>/<sessão>`. As falhas sem pessoa vão juntas numa linha por volta, `gestao/falhou/<quantas>`, com `(desconhecida)` em `actor_id` |
 
 ## 4. Itens que continuam por decidir
 
