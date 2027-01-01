@@ -1,0 +1,187 @@
+"""Gate 8: a pagina dos gestores le por duas portas, deixa rasto de cada leitura e nao decide nada (KAM-651)."""
+
+from __future__ import annotations
+
+import os
+import unittest
+import uuid
+
+import bootstrap
+import ligacao
+import pg8000.dbapi
+from tests import factories
+from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
+from tests.test_breakglass import _ComCadeiaDePlataforma
+from tests.test_auditoria import _desligar, _religar
+
+ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
+LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
+#: As sete da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
+LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer")
+
+
+class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
+    def setUp(self) -> None:
+        super().setUp()
+        self.pessoa = f"ensaio-{uuid.uuid4().hex[:12]}"
+        self._actores.append(self.pessoa)
+        self.sessao = uuid.uuid4().hex
+        destino = ligacao.alvo()
+        self.conexao = pg8000.dbapi.connect(
+            user=bootstrap.PAPEL_DA_GESTAO, password=os.environ[bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO],
+            host=destino.host, port=destino.porta, database=destino.base, application_name="kamba-db:ensaio-gestao")
+        self.addCleanup(self.conexao.close)
+        self.cursor = self.conexao.cursor()
+
+    def _abrir(self, lista: str = "nomes", *, confirmar: bool = True) -> str:
+        self.cursor.execute(ABRIR, (self.pessoa, lista, self.sessao))
+        chave = str(self.cursor.fetchone()[0])
+        if confirmar:
+            self.conexao.commit()
+        return chave
+
+    def _ler(self, lista: str, chave: str | None):
+        self.cursor.execute(LINHAS, (lista, chave))
+        linhas = self.cursor.fetchone()[0]
+        self.conexao.commit()
+        return linhas
+
+    def _recusa(self, sql: str, parametros: tuple = (), estado: str = PRIVILEGIO_INSUFICIENTE) -> None:
+        with self.assertRaises(pg8000.dbapi.Error) as erro:
+            self.cursor.execute(sql, parametros)
+        self.conexao.rollback()
+        self.assertEqual(sqlstate(erro.exception), estado)
+
+    def _rasto(self) -> list[tuple]:
+        return [tuple(l) for l in self.consultar(
+            "SELECT actor_type, action, entity, entity_id FROM platform.audit_log "
+            "WHERE tenant_id IS NULL AND actor_id = %s ORDER BY id", (self.pessoa,))]
+
+    def test_cada_lista_le_se_e_fica_escrito_quem_a_leu(self) -> None:
+        for lista in LISTAS:
+            with self.subTest(lista=lista):
+                self.assertIsInstance(self._ler(lista, self._abrir(lista)), list)
+        self.assertEqual(self._rasto(), [
+            ("staff", "breakglass.action", "host", f"gestao/{lista}/{self.sessao}") for lista in LISTAS])
+
+    def test_le_o_que_a_consola_le(self) -> None:
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        loja = factories.tenant(c)
+        c.execute("SELECT set_config('app.tenant_id', %s, true)", (loja,))
+        c.execute("INSERT INTO platform.payment_confirmation_suspensions (tenant_id, operador, motivo) "
+                  "VALUES (%s, 'ensaio', 'ensaio das leituras')", (loja,))
+        admin.commit()
+
+        def limpar() -> None:
+            c.execute("SELECT set_config('app.tenant_id', %s, false)", (loja,))
+            c.execute("DELETE FROM platform.payment_confirmation_suspensions WHERE tenant_id = %s", (loja,))
+            c.execute("DELETE FROM platform.tenants WHERE id = %s", (loja,))
+            admin.commit()
+        self.addCleanup(limpar)
+        consola = self.ligar("breakglass").cursor()
+        consola.execute("SELECT platform.breakglass_ler('paradas', '')")
+        sem_idade = lambda linhas: [{k: v for k, v in l.items() if k != "segundos"} for l in linhas]  # noqa: E731
+        lidas = sem_idade(self._ler("paradas", self._abrir("paradas")))
+        self.assertIn(loja, [l["loja"] for l in lidas])
+        self.assertEqual(lidas, sem_idade(consola.fetchone()[0]))
+
+    def test_quem_desfaz_a_abertura_nao_chega_a_ler(self) -> None:
+        self._recusa(LINHAS, ("nomes", self._abrir(confirmar=False)))
+        chave = self._abrir(confirmar=False)
+        self.conexao.rollback()
+        self._recusa(LINHAS, ("nomes", chave))
+        self.cursor.execute("SAVEPOINT s")
+        chave = self._abrir(confirmar=False)
+        self.cursor.execute("RELEASE SAVEPOINT s")
+        self._recusa(LINHAS, ("nomes", chave))
+        self.assertEqual(self._rasto(), [])
+
+    def test_a_chave_serve_a_lista_dela_e_mais_nenhuma(self) -> None:
+        chave = self._abrir("nomes")
+        for lista, outra in (("casos", chave), ("nomes", str(uuid.uuid4())), ("nomes", None), (None, chave)):
+            with self.subTest(lista=lista):
+                self._recusa(LINHAS, (lista, outra))
+
+    def test_a_chave_acaba_ao_fim_de_um_minuto(self) -> None:
+        chave = self._abrir()
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        for segundos, serve in ((55, True), (65, False)):
+            _desligar(c)
+            c.execute("UPDATE platform.audit_log SET criado_at = now() - make_interval(secs => %s) WHERE actor_id = %s",
+                      (segundos, self.pessoa))
+            _religar(c)
+            admin.commit()
+            with self.subTest(segundos=segundos):
+                self._ler("nomes", chave) if serve else self._recusa(LINHAS, ("nomes", chave))
+
+    def test_sem_pessoa_sessao_ou_lista_da_pagina_nao_ha_abertura(self) -> None:
+        for pessoa, lista, sessao in (
+            (None, "nomes", self.sessao), ("", "nomes", self.sessao), ("Armando", "nomes", self.sessao),
+            (self.pessoa, "nomes", None), (self.pessoa, "nomes", "x"), (self.pessoa, None, self.sessao),
+            (self.pessoa, "mortos", self.sessao), (self.pessoa, "lojas", self.sessao), (self.pessoa, "loja", self.sessao),
+            (self.pessoa, "nomes/x", self.sessao),
+        ):
+            with self.subTest(pessoa=pessoa, lista=lista, sessao=sessao):
+                self._recusa(ABRIR, (pessoa, lista, sessao), VIOLACAO_DE_CHECK)
+
+    def test_uma_linha_da_consola_nao_abre_uma_leitura(self) -> None:
+        """So uma abertura da pagina serve: o resumo certo noutra entidade nao chega."""
+        chave = str(uuid.uuid4())
+        consola = self.ligar("breakglass")
+        consola.cursor().execute(
+            "SELECT platform.breakglass_registar('breakglass.action', %s, 'staging/no/nomes', "
+            "sha256(convert_to(%s, 'UTF8')))", (self.pessoa, chave))
+        consola.commit()
+        self._recusa(LINHAS, ("nomes", chave))
+
+    def test_nao_executa_mais_nada_e_nao_toca_em_tabela_nenhuma(self) -> None:
+        executa = [l[0] for l in self.consultar(
+            "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'public') "
+            "AND has_schema_privilege('kamba_gestao', n.oid, 'USAGE') "
+            "AND has_function_privilege('kamba_gestao', p.oid, 'EXECUTE') ORDER BY 1")]
+        self.assertEqual(executa, ["gestao_leitura_abrir", "gestao_leitura_linhas"])
+        alcanca = self.consultar(
+            "SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%%' "
+            "AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (has_any_column_privilege('kamba_gestao', c.oid, 'SELECT') "
+            "OR has_any_column_privilege('kamba_gestao', c.oid, 'INSERT') "
+            "OR has_any_column_privilege('kamba_gestao', c.oid, 'UPDATE') "
+            "OR has_table_privilege('kamba_gestao', c.oid, 'DELETE, TRUNCATE'))")
+        self.assertEqual([l[0] for l in alcanca if not l[0].startswith("public.") and "." in l[0]], [])
+
+    def test_as_portas_das_decisoes_recusam_no(self) -> None:
+        for sql in ("SELECT platform.breakglass_ler('nomes', '')",
+                    "SELECT platform.breakglass_registar('breakglass.action', 'x', 'x', '\\x00')",
+                    "SELECT platform.revisao_caso_responder(NULL, NULL, NULL, NULL, NULL)",
+                    "SELECT 1 FROM platform.audit_log", "SELECT 1 FROM platform.tenants"):
+            with self.subTest(sql=sql):
+                with self.assertRaises(pg8000.dbapi.Error) as erro:
+                    self.cursor.execute(sql)
+                self.conexao.rollback()
+                # Uma funcao com outra assinatura dava 42883, e o caso deixava de provar a recusa.
+                self.assertEqual(sqlstate(erro.exception), PRIVILEGIO_INSUFICIENTE)
+
+
+class TestPapelDaGestao(_ComCadeiaDePlataforma):
+    def _atributos(self) -> tuple:
+        return tuple(self.consultar(
+            "SELECT rolcanlogin, rolpassword IS NOT NULL FROM pg_authid WHERE rolname = 'kamba_gestao'")[0])
+
+    def test_sem_palavra_passe_o_papel_existe_e_nao_entra(self) -> None:
+        self.addCleanup(bootstrap.aplicar)
+        self.assertEqual(self._atributos(), (True, True))
+        sem = {k: v for k, v in os.environ.items() if k != bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO}
+        dito = [l for l in bootstrap.aplicar(sem) if bootstrap.PAPEL_DA_GESTAO in l]
+        self.assertEqual(self._atributos(), (False, False))
+        self.assertIn("nao entra", dito[0])
+        bootstrap.aplicar()
+        self.assertEqual(self._atributos(), (True, True))
+
+
+if __name__ == "__main__":
+    unittest.main()
