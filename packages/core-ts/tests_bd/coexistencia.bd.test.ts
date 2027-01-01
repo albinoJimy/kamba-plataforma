@@ -592,6 +592,7 @@ describe("a coexistencia contra a base", () => {
     await coex.abrir(lote, tenantA, canal);
     await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "contactos", 5, 0, T0]);
     await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "historico", 0, 900, T0]);
+    await coex.tratarAccountUpdate(app, tenantA, canal, { evento: "PARTNER_REMOVED", motivo: "CHANGE_NUMBER" });
     const maisTarde = new Date(T0.getTime() + 30 * 24 * 60 * 60 * 1_000);
     const { coex: outra } = montar(() => maisTarde);
     await outra.abrir(lote, tenantA, canal);
@@ -600,15 +601,18 @@ describe("a coexistencia contra a base", () => {
       passos_feitos: string[];
       estado: string;
       mensagens_vistas: number;
+      motivo: string | null;
     }>(
       "SELECT count(*)::text AS quantas, max(estado) AS estado, " +
         "       max(mensagens_vistas) AS mensagens_vistas, " +
-        "       min(passos_feitos) AS passos_feitos " +
+        "       min(passos_feitos) AS passos_feitos, max(motivo_desligamento) AS motivo " +
         "FROM platform.channel_coexistence " +
         "WHERE tenant_id = $1 AND channel_id = $2",
       [tenantA, canalA],
     );
     assert.equal(rows[0]?.quantas, "1");
+    // O desligamento da ligação anterior também sai: ficava a loja ligada com o motivo de ter caído.
+    assert.equal(rows[0]?.motivo, null);
     assert.equal(rows[0]?.estado, "a_sincronizar");
     assert.deepEqual(rows[0]?.passos_feitos, []);
     assert.equal(Number(rows[0]?.mensagens_vistas), 0);

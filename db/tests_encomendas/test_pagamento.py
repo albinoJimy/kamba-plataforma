@@ -217,6 +217,11 @@ class TestPagaExigeEventoAutenticado(ComEncomendas):
             ),
             PAGA_SEM_EVENTO,
         )
+        # A `0221` recusa o mesmo com o mesmo codigo. Aqui mede-se que a barreira da `0046` recusa por si, e antes dela.
+        with self.assertRaisesRegex(pg8000.dbapi.DatabaseError, "nao ha recibo de consumo"):
+            self.transitar(self.tenant, encomenda, "aguarda_pagamento", "paga", versao, CAUSA_PROVIDER,
+                           actor_kind="sistema", evento_id="inventado-pelo-app")
+        self._ensaio.rollback()
 
     def test_um_evento_consumido_por_outro_tenant_e_recusado(self) -> None:
         """O recibo é **por tenant**, e é isso que a condição do `EXISTS` diz.

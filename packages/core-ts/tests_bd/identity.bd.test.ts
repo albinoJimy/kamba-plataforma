@@ -166,6 +166,13 @@ describe("antes de haver chave", () => {
     // Uma rotação a meio não é uma base nova.
     await id.query("UPDATE platform.hmac_key_versions SET estado = 'anterior'");
     assert.equal(await identidade.registarPrimeiraChave(id), false);
+    // Nem com a chave nova já em uso no processo: o `k1` repetido acima parava sozinho, por já lá estar.
+    chaves.rodar("k2");
+    try {
+      assert.equal(await identidade.registarPrimeiraChave(id), false);
+    } finally {
+      chaves.rodar("k1");
+    }
     await id.query("ROLLBACK");
   });
 
