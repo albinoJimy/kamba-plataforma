@@ -73,6 +73,20 @@ export interface PedidoValido {
 
 export type Leitura = { readonly tipo: "ok"; readonly pedido: PedidoValido } | { readonly tipo: "erro"; readonly campo: string };
 
+/**
+ * Um valor em Kz como o painel o mostra (KAM-644): «1500», «1 500», «1.500», «1.500,00», com ou sem «Kz» no fim.
+ * Os milhares são de três em três, com o mesmo separador. «1.5», «1,500» e «15.00» podiam ser duas quantias, e não passam.
+ * É texto porque o guião da página do produto usa a mesma.
+ */
+export const FORMA_DE_KZ = "^([0-9]{1,15}|[0-9]{1,3}([ .])[0-9]{3}(?:\\2[0-9]{3}){0,3})(?:,([0-9]{2}))?(?: ?kz)?$";
+const VALOR_EM_KZ = new RegExp(FORMA_DE_KZ, "i");
+
+/** O valor sem separadores, com os cêntimos à parte, ou `null` se não se percebe. */
+export function lerKz(texto: string): { readonly kz: string; readonly centimos: string } | null {
+  const m = VALOR_EM_KZ.exec(texto.replace(/\s+/g, " ").trim());
+  return m === null ? null : { kz: m[1]!.replace(/[ .]/g, ""), centimos: m[3] ?? "00" };
+}
+
 /** O preço máximo em Kz, de uma variável de ambiente, ou a omissão. Lança se ilegível. */
 export function precoMaximoKz(bruto: string | undefined): bigint {
   const limpo = (bruto ?? "").trim();

@@ -773,7 +773,7 @@ test("um preco com centimos nao se pre-preenche, para nao se perder numa gravaca
   const m = montar();
   m.comercio.semear(TENANT_A, [oferta("arroz", { precoMinor: 1_250_050n })]);
   const corpo = await (await m.app.fetch(get("/painel/produtos/arroz", cookieDe(sessaoA())))).text();
-  assert.match(corpo, /name="preco_kz" inputmode="numeric" pattern="\[0-9\]\*" value=""/);
+  assert.match(corpo, /name="preco_kz" inputmode="decimal" value=""/);
   assert.match(corpo, /data-kz=""/);
   assert.match(corpo, /12 500,50 Kz/);
 });
