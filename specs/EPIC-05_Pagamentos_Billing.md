@@ -85,7 +85,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-555](tickets/KAM-555.md) | Quem muda de meio de pagamento e paga pela referência antiga fica com o pedido pago, e não paga outra vez | fix | S | P1 | KAM-289, KAM-400 |
 | [KAM-584](tickets/KAM-584.md) | Um «já paguei» com dois pedidos possíveis pergunta qual, e a resposta diz o número | fix | S | P1 | KAM-401 |
 | [KAM-605](tickets/KAM-605.md) | Numa loja parada nada convida o cliente a escrever, e quem já transferiu não pára sem resposta | fix | M | P2 | KAM-534 |
-| [KAM-645](tickets/KAM-645.md) | Ao registar uma parte do pagamento, o dono lê quanto registou e quanto falta | fix | S | P3 | — |
+| [KAM-645](tickets/KAM-645.md) | Ao registar uma parte do pagamento, o dono lê quanto registou e quanto já recebeu | fix | S | P3 | — |
 
 ---
 

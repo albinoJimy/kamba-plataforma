@@ -458,7 +458,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-555 | Quem muda de meio de pagamento e paga pela referência antiga fica com o pedido pago, e não paga outra vez | fix | S | P1 | 1 | KAM-289, KAM-400 |
 | KAM-584 | Um «já paguei» com dois pedidos possíveis pergunta qual, e a resposta diz o número | fix | S | P1 | 1 | KAM-401 |
 | KAM-605 | Numa loja parada nada convida o cliente a escrever, e quem já transferiu não pára sem resposta | fix | M | P2 | 1 | KAM-534 |
-| KAM-645 | Ao registar uma parte do pagamento, o dono lê quanto registou e quanto falta | fix | S | P3 | 1 | — |
+| KAM-645 | Ao registar uma parte do pagamento, o dono lê quanto registou e quanto já recebeu | fix | S | P3 | 1 | — |
 
 ### EPIC-06 — Índice e Pesquisa
 
