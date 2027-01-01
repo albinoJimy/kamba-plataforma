@@ -21,7 +21,7 @@ from . import (
     lint,
     loja_no_primeiro_passo, lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
     resposta_da_pessoa, resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, varios_clientes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -79,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("perguntas-do-perigo", help="so a pergunta do perigo, feita de varias maneiras ao modelo da guarda em staging, no no: medicao, nao gate (KAM-607)")
     perguntas_do_perigo.argumentos(x)
     x = comandos.add_parser("aviso-do-ritmo", help="o aviso a quem passa das 20 mensagens num minuto em staging, no no: medicao, nao gate (KAM-603)")
+    jornada.argumentos(x)
+    x = comandos.add_parser("varios-clientes", help="doze clientes a escrever ao mesmo tempo a mesma loja em staging, no no: medicao, nao gate (KAM-625)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
@@ -279,6 +281,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return perguntas_do_perigo.comando(raiz, opcoes)
         if opcoes.comando == "aviso-do-ritmo":
             return aviso_do_ritmo.comando(raiz, opcoes)
+        if opcoes.comando == "varios-clientes":
+            return varios_clientes.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "pagar-a-antiga":
