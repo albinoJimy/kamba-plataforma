@@ -731,6 +731,22 @@ class TestMudar(ComEntrega):
                 self.assertIn(criada["morada_id"], self.com.moradas)
                 self.assertEqual([m["referencia"] for m in self.com.moradas.values()], [MORADA])
 
+    def test_outra_rua_em_resposta_a_morada_de_antes_fica_so_ela(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER)
+        self.assertIn(TEXTOS["e_esta_a_morada"], self.texto)
+        self.diz("não, é na Rua Nova, casa 3")
+        self.diz("sim")
+        self.toca(self.confirmar())
+        (criada,) = self.com.criadas()
+        self.assertNotIn(MORADA, self.com.moradas[criada["morada_id"]]["referencia"])
+        self.assertIn("Rua Nova", self.com.moradas[criada["morada_id"]]["referencia"])
+
+    def test_quem_volta_a_entrega_e_diz_outro_sitio_nao_le_a_de_antes(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER, "afinal quero que entreguem na Maianga")
+        self.assertNotIn(TEXTOS["e_esta_a_morada"], self.texto)
+
     def test_a_morada_de_antes_que_ja_nao_serve_pede_se_outra_vez(self) -> None:
         self._ate_levantar()
         self._muda_para(RECEBER)
@@ -1092,7 +1108,8 @@ class TestORevisorEscreve(ComEntrega):
                 self.nova_conversa(_loja())
                 self.ate_a_referencia()
                 self.diz(dito)
-                self.assertIn(TEXTOS_DOS_ASSUNTOS["dia_da_entrega"], self.texto)
+                self.assertIn(TEXTOS["dia_com_a_loja"], self.texto)
+                self.assertIn(TEXTOS["referencia"], self.texto, "a pergunta da rua repete-se")
                 self.assertEqual(self.com.moradas and next(iter(self.com.moradas.values()))["referencia"], None)
                 self.diz(MORADA)
                 confirmar = self.confirmar()
@@ -1102,6 +1119,37 @@ class TestORevisorEscreve(ComEntrega):
                 self.assertIn(confirmar, self._ids(self.botoes), "a pergunta nao mudou o carrinho")
                 self.toca(confirmar)
                 self.assertEqual(len(self.com.criadas()), 1)
+
+    def test_o_dia_a_pergunta_de_como_quer_receber(self) -> None:
+        for dito in ("amanhã", "hoje", "pode ser amanhã", "quando chega?"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.diz(dito)
+                self.assertIn(TEXTOS["dia_com_a_loja"], self.texto)
+                self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+                self.assertIn(RECEBER, self._ids(self.botoes))
+
+    def test_o_pedido_feito_pergunta_se_pelo_estado(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.toca(self.confirmar())
+        for dito in ("quando chega o meu pedido?", "quando entregam o meu pedido?"):
+            self.assertEqual(self.diz(dito)["intent"], "encomenda", dito)
+            self.assertNotIn(TEXTOS["dia_com_a_loja"], self.texto)
+
+    def test_uma_entrega_nao_e_um_artigo_a_juntar(self) -> None:
+        self.comprar()
+        self.diz("e uma entrega")
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
+    def test_casa_depois_da_morada_mostra_o_resumo(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        confirmar = self.confirmar()
+        self.diz("em casa")
+        self.assertIn(confirmar, self._ids(self.botoes))
+        self.assertEqual(self.referencia(), MORADA)
 
     def test_falar_do_dia_nao_tapa_outra_conversa(self) -> None:
         from kamba_agr.verticais.vendedor.leitura_da_entrega import fala_de_quando

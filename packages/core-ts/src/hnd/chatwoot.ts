@@ -460,7 +460,11 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
     if (lida === undefined) throw new ContaIncoerenteError("utilizador");
     if (bot.account_id !== conta.accountId) throw new ContaIncoerenteError("bot");
     const recolhida = { ...(await this.#comSegredos(conta, utilizador, bot)), criada: false };
-    await this.#acertar(conta, lida.name, nome, recolhida.tokenDoUtilizador);
+    try {
+      await this.#acertar(conta, lida.name, nome, recolhida.tokenDoUtilizador);
+    } catch {
+      // Só o nome e a língua ficam por acertar, e a volta seguinte tenta outra vez: quem repete isto vem repor os segredos.
+    }
     return recolhida;
   }
 

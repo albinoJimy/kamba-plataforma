@@ -126,7 +126,7 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     resumo = {i for i, t in enumerate(textos) if _fica_respondida(estado, t)}
     qual = next((i for i in lidos if i not in resumo), next(iter(lidos)))
     por_tratar = [t for i, t in enumerate(textos) if i != qual and i not in resumo]
-    if qual in resumo and any(e_uma_compra(t) for t in por_tratar):
+    if qual in resumo and any(e_uma_compra(t, com_carrinho=True) for t in por_tratar):
         return None  # «ok» e «quero 1 cabo»: e uma compra, e acaba no resumo
     return dict(lidos[qual], repetir=lidos[qual]["repetir"] or bool(por_tratar))
 
