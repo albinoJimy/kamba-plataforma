@@ -100,16 +100,16 @@ const f=document.getElementById("chave"),b=document.getElementById("usar"),e=doc
 const de=t=>Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
 const para=o=>btoa(String.fromCharCode(...new Uint8Array(o))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
 const por=(n,v)=>{f.elements[n].value=v};
-let ocupada=false;
+let ocupada=false,velha=false;
 if(!window.PublicKeyCredential){b.disabled=true;e.textContent="Este navegador não sabe usar chaves. Use o Chrome ou o Edge, actualizados.";e.hidden=false}
 f.addEventListener("submit",async ev=>{ev.preventDefault();if(ocupada)return;ocupada=true;e.hidden=true;
 try{const c=await PEDIR();por("credencial",para(c.rawId));por("cliente",para(c.response.clientDataJSON));f.submit()}
-catch{ocupada=false;e.textContent="A chave não respondeu, ou o pedido foi cancelado. Tente outra vez.";e.hidden=false}});`;
+catch{if(velha)return location.reload();ocupada=false;e.textContent="A chave não respondeu, ou o pedido foi cancelado. Tente outra vez.";e.hidden=false}});`;
 const ENTRAR = `${GUIAO.replace("PEDIR()", "navigator.credentials.get({publicKey:{challenge:de(f.dataset.desafio),rpId:f.dataset.nome,userVerification:\"required\",timeout:60000}})")
   .replace("f.submit()", "por(\"autenticador\",para(c.response.authenticatorData));por(\"assinatura\",para(c.response.signature));f.submit()")}
-setTimeout(()=>{if(!ocupada)location.reload()},60000);`;
+setTimeout(()=>{velha=true;if(!ocupada)location.reload()},60000);`;
 const INSCREVER = GUIAO.replace("PEDIR()", `navigator.credentials.create({publicKey:{challenge:de(f.dataset.desafio),rp:{id:f.dataset.nome,name:"KAMBÁ Gestão"},
-user:{id:crypto.getRandomValues(new Uint8Array(16)),name:f.elements.pessoa.value,displayName:f.elements.pessoa.value},
+hints:["security-key","client-device"],user:{id:new TextEncoder().encode("kamba:"+f.elements.pessoa.value),name:f.elements.pessoa.value,displayName:f.elements.pessoa.value},
 pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],attestation:"none",timeout:60000,
 authenticatorSelection:{residentKey:"required",userVerification:"required"}}})`)
   .replace("f.submit()", "por(\"autenticador\",para(c.response.getAuthenticatorData()));por(\"algoritmo\",c.response.getPublicKeyAlgorithm());por(\"publica\",para(c.response.getPublicKey()));f.submit()");

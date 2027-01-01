@@ -616,6 +616,13 @@ class TestPassoDaBase(unittest.TestCase):
         self.assertNotIn("OUTRA", comando)
         self.assertEqual({comando[i + 1] for i, x in enumerate(comando) if x == "-e"} & set(nomes), set(nomes))
 
+    def test_a_senha_da_pagina_dos_gestores_vai_se_la_estiver(self):
+        nome = "KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"
+        base = "".join(f"{n}=valor\n" for n in preparar_staging.DO_BOOTSTRAP)
+        for texto, vai in ((base, False), (base + f"{nome}=x\n", True)):
+            chamadas, _ = self._correr(preparar_staging.bootstrap, self._pilha(texto), (0, "", ""))
+            self.assertEqual(nome in chamadas[0].args[0], vai)
+
     def test_o_bootstrap_leva_as_senhas_todas_e_a_do_litellm(self):
         self.assertLessEqual(set(ligacao.VARIAVEL_DA_SENHA.values()), set(preparar_staging.DO_BOOTSTRAP))
         self.assertIn(preparar_staging.SENHA_DO_LITELLM, preparar_staging.DO_BOOTSTRAP)

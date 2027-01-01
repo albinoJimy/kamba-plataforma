@@ -136,6 +136,10 @@ class Pilha:
     def construir(self) -> None:
         self.exigir(["docker", "build", "-q", "-f", "db/Dockerfile", "-t", self.imagem, "."])
 
+    def tem(self, nome: str) -> bool:
+        """Ha valor para este nome? A pilha do cluster responde sem o ler."""
+        return bool(self.valores.get(nome))
+
     def na_base(self, nomes: tuple[str, ...], *comando: str) -> str:
         em_falta = [n for n in nomes if not self.valores.get(n)]
         if em_falta:
@@ -154,7 +158,7 @@ class Pilha:
 
 
 def _com_as_que_houver(pilha: Pilha, nomes: tuple[str, ...]) -> tuple[str, ...]:
-    return nomes + tuple(n for n in DO_BOOTSTRAP_SE_HOUVER if pilha.valores.get(n))
+    return nomes + tuple(n for n in DO_BOOTSTRAP_SE_HOUVER if pilha.tem(n))
 
 
 def bootstrap(pilha: Pilha) -> str:

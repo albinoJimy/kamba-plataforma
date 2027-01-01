@@ -195,6 +195,9 @@ class Classificacao:
         passo = aplicar.preparar_staging(raiz)
         for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL, *configuracao.gerados):
             self._classificar(nome, True)
+        # KAM-652: a senha da pagina dos gestores. Sem ela instala-se na mesma, e a pagina fica desligada.
+        for nome in passo.DO_BOOTSTRAP_SE_HOUVER:
+            self._classificar(nome, False)
         # Um cifrado que o servico dele nao le era um criptograma que ninguem abre (KAM-296).
         for nome, como in configuracao.cifrados.items():
             servico = servicos.get(como["no"])

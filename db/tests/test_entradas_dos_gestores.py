@@ -17,7 +17,7 @@ class TestEntradasDosGestores(_ComCadeiaDePlataforma):
     def setUp(self) -> None:
         super().setUp()
         self.pessoa = f"ensaio-{uuid.uuid4().hex[:12]}"
-        self._actores += [self.pessoa, "desconhecida"]
+        self._actores += [self.pessoa, "(desconhecida)"]
         self.sessao = uuid.uuid4().hex
         self.conexao = _ligar_da_pagina(self)
         self._limpar()
@@ -50,17 +50,18 @@ class TestEntradasDosGestores(_ComCadeiaDePlataforma):
         c.execute("SELECT platform.gestao_leitura_abrir(%s, 'nomes', %s)", (self.pessoa, self.sessao))
         self.conexao.commit()
         self._registar("falhou", self.pessoa, None)
-        self._registar("falhou", None, None)
+        for _ in range(3):
+            self._registar("falhou", None, None)
         self._registar("saiu", self.pessoa, self.sessao)
         self.assertEqual((self._encadear(), self._encadear()), (5, 0))
         linhas = self.consultar(
             "SELECT actor_type, action, actor_id, entity_id FROM platform.audit_log WHERE tenant_id IS NULL "
-            "AND (actor_id = %s OR (actor_id = 'desconhecida' AND entity_id = 'gestao/falhou')) ORDER BY id DESC LIMIT 5", (self.pessoa,))
+            "AND (actor_id = %s OR (actor_id = '(desconhecida)' AND entity_id = 'gestao/falhou/3')) ORDER BY id DESC LIMIT 5", (self.pessoa,))
         self.assertEqual([tuple(l) for l in reversed(linhas)], [
             ("staff", "breakglass.action", self.pessoa, f"gestao/entrou/{self.sessao}"),
             ("staff", "breakglass.action", self.pessoa, f"gestao/nomes/{self.sessao}"),
             ("staff", "breakglass.action", self.pessoa, "gestao/falhou"),
-            ("staff", "breakglass.action", "desconhecida", "gestao/falhou"),
+            ("staff", "breakglass.action", "(desconhecida)", "gestao/falhou/3"),
             ("staff", "breakglass.action", self.pessoa, f"gestao/saiu/{self.sessao}")])
 
     def test_sem_saber_quem_so_se_escreve_uma_falha(self) -> None:
@@ -72,9 +73,11 @@ class TestEntradasDosGestores(_ComCadeiaDePlataforma):
                 self.conexao.rollback()
                 self.assertEqual(sqlstate(erro.exception), VIOLACAO_DE_CHECK)
 
-    def test_as_falhas_tem_tecto_e_as_entradas_nao(self) -> None:
+    def test_so_as_falhas_sem_pessoa_tem_tecto(self) -> None:
         self.assertEqual([self._registar("falhou", None, None) for _ in range(22)], [True] * 20 + [False] * 2)
         self.assertTrue(self._registar("entrou", self.pessoa, self.sessao))
+        # Quem nao tem chave nao apaga a falha de quem a tem.
+        self.assertTrue(self._registar("falhou", self.pessoa, None))
         admin = ligacao.ligar("admin")
         self.addCleanup(admin.close)
         admin.cursor().execute("UPDATE platform.gestao_entradas SET feita_at = now() - interval '61 seconds'")
@@ -84,11 +87,18 @@ class TestEntradasDosGestores(_ComCadeiaDePlataforma):
 
 class TestDescidaDasEntradas(_ComCadeiaDePlataforma):
     def test_desce_e_o_lote_continua_a_passar_as_leituras(self) -> None:
+        pessoa = f"ensaio-{uuid.uuid4().hex[:12]}"
+        self._actores.append(pessoa)
+        conexao = _ligar_da_pagina(self)
+        conexao.cursor().execute("SELECT platform.gestao_leitura_abrir(%s, 'nomes', %s)", (pessoa, uuid.uuid4().hex))
+        conexao.commit()
         alembic_ok("downgrade", "0224")
         try:
-            c = self.ligar("batch").cursor()
+            lote = self.ligar("batch")
+            c = lote.cursor()
             c.execute("SELECT platform.gestao_leituras_encadear(), to_regclass('platform.gestao_entradas')")
-            self.assertEqual(tuple(c.fetchone()), (0, None))
+            self.assertEqual(tuple(c.fetchone()), (1, None))
+            lote.commit()
         finally:
             alembic_ok("upgrade", "head")
 
