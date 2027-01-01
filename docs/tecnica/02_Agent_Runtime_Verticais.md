@@ -8,7 +8,7 @@
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
-| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `03_Core_Comercio_Medusa.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `05_Indice_Pesquisa_Motor_Atencao.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
+| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `03_Core_Comercio.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `05_Indice_Pesquisa_Motor_Atencao.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
 
 > **Estado das afirmações.** CONFIRMADO (fonte primária), INDÍCIO (fonte secundária ou inferência) e NÃO VERIFICADO, segundo `evidencia/` (8 de Outubro de 2026).
 > Tudo o que é jurídico leva «(a confirmar por parecer)». Onde este documento diverge do exploratório (`../exploracao/11` §4), a divergência está assinalada como **correcção**.

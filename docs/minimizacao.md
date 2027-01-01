@@ -306,7 +306,7 @@ produtos, recursos e profissionais de Serviços» —, com a lista «lida da por
 
 1. o **`CommerceRegistry` não está implementado**: é o KAM-042, aberto. Em código
    há uma ocorrência do nome, num comentário de `../services/com/src/app.ts`;
-2. o contrato proposto em `tecnica/03_Core_Comercio_Medusa.md` §3.2 **não tem
+2. o contrato proposto em `tecnica/03_Core_Comercio.md` §3.2 **não tem
    operação que devolva uma lista de nomes** — o `getOfferView` é por `sku`.
 
 Logo o critério **não se cumpre à letra hoje nem se cumpriria no dia em que o

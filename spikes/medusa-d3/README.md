@@ -8,7 +8,7 @@ a recomendacao sobre a decisao aberta **D3**, esta em
 **Isto nao e codigo de producao e nao e um gate.** A porta `CommerceRegistry`
 definitiva e o adaptador sao o **KAM-042**; o que esta aqui e o minimo que torna
 os dez criterios do §4.3 de
-[`docs/tecnica/03_Core_Comercio_Medusa.md`](../../docs/tecnica/03_Core_Comercio_Medusa.md)
+[`docs/tecnica/03_Core_Comercio.md`](../../docs/tecnica/03_Core_Comercio.md)
 mensuraveis.
 
 **Evidencia congelada (KAM-417).** A D3 fechou a 2026-12-22 pela opcao C, o registo

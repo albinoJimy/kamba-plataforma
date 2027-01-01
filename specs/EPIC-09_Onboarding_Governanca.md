@@ -8,7 +8,7 @@
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
-| Documentos relacionados | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-02_Canais_WhatsApp_Handoff.md`, `specs/EPIC-07_Seguranca_Conformidade.md`, `specs/EPIC-10_Spikes_Validacao_Gates.md` |
+| Documentos relacionados | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-02_Canais_WhatsApp_Handoff.md`, `specs/EPIC-07_Seguranca_Conformidade.md`, `specs/EPIC-10_Spikes_Validacao_Gates.md` |
 
 ---
 
@@ -902,7 +902,7 @@ Testes: unit, integração, BD (restrição), adversarial (versão antiga, clien
 | Dependências | KAM-009, KAM-019, KAM-030, KAM-042, KAM-016 |
 | Bloqueia | KAM-092, KAM-094, KAM-098, KAM-530 |
 | Responsável sugerido | Arquitecto de Plataforma com Engenheiro de Plataforma (TEN) |
-| Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§5, §16), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11.2–§11.3, §13), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.2), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.2, §3), ADR-009, ADR-003, ADR-005, ADR-015 |
+| Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§5, §16), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11.2–§11.3, §13), `../docs/tecnica/03_Core_Comercio.md` (§5.2), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.2, §3), ADR-009, ADR-003, ADR-005, ADR-015 |
 
 ### Contexto
 
@@ -1329,7 +1329,7 @@ simulador, contrato, isolamento e adversarial (número alheio, FINISH repetido, 
 | Dependências | KAM-049, KAM-091, KAM-088, KAM-092, KAM-093, KAM-023 |
 | Bloqueia | KAM-109, KAM-202 |
 | Responsável sugerido | Engenheiro de Plataforma (TEN) com Engenheiro de Agentes |
-| Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passos 8–10), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§8), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§13.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2), ADR-019, ADR-007 |
+| Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passos 8–10), `../docs/tecnica/03_Core_Comercio.md` (§8), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§13.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2), ADR-019, ADR-007 |
 
 ### Contexto
 
@@ -2054,7 +2054,7 @@ disputa, restauro de backup).
 | Dependências | KAM-086, KAM-043, KAM-044, KAM-012 |
 | Bloqueia | KAM-117, KAM-190, KAM-211 |
 | Responsável sugerido | Engenheiro de Plataforma (frontend) |
-| Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md` (§13.2), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.1), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7), `../docs/tecnica/10_Onboarding_Governanca.md` (§13), ADR-019, ADR-007, ADR-015 |
+| Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md` (§13.2), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.1), `../docs/tecnica/03_Core_Comercio.md` (§7), `../docs/tecnica/10_Onboarding_Governanca.md` (§13), ADR-019, ADR-007, ADR-015 |
 
 ### Contexto
 
@@ -2496,7 +2496,7 @@ Não expandas escopo: sem unit economics (KAM-081), sem encerramento (KAM-098). 
 | Dependências | KAM-099, KAM-097 |
 | Bloqueia | KAM-206, KAM-207 |
 | Responsável sugerido | Engenheiro de Plataforma (frontend), com o dono do COM |
-| Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (bloco KAM-099 e a sua verificação), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.1), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7), `../docs/observabilidade.md` |
+| Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (bloco KAM-099 e a sua verificação), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.1), `../docs/tecnica/03_Core_Comercio.md` (§7), `../docs/observabilidade.md` |
 
 ### Contexto
 

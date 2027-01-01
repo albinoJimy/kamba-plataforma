@@ -22,7 +22,7 @@ from .base import ROOT, ComCopia
 from .test_revisao import AUXILIAR
 
 MIGRACAO = "db/migrations/versions/0001_schema_platform.py"
-DOC03 = "docs/tecnica/03_Core_Comercio_Medusa.md"
+DOC03 = "docs/tecnica/03_Core_Comercio.md"
 DOC04 = "docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md"
 DOC06 = "docs/tecnica/06_Dados_Eventos_Analytics.md"
 MANIFESTO = "tools/canon_lint/tests/fixtures/manifesto.yaml"
@@ -638,7 +638,7 @@ class TestConfiguracao(ComCopia):
     #: e o dia em que se quer que tudo isto continue a ser verificado.
     DIVIDA_BOA = (
         "dividas:\n"
-        "  - ficheiro: docs/tecnica/03_Core_Comercio_Medusa.md\n"
+        "  - ficheiro: docs/tecnica/03_Core_Comercio.md\n"
         "    variante: kamba_ops\n"
         "    ocorrencias: 1\n"
         "    origem: KAM-111\n"

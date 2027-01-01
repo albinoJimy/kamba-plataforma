@@ -8,7 +8,7 @@
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
-| Documentos relacionados | `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
+| Documentos relacionados | `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
 
 ---
 
@@ -1295,7 +1295,7 @@ Testes: unit, integração, isolamento (X-02), arquitectura. PR com o template �
 | Dependências | KAM-028 |
 | Bloqueia | KAM-031, KAM-046 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
-| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3), ADR-009, ADR-010, ADR-013 |
+| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.3), `../docs/tecnica/03_Core_Comercio.md` (§6.3), ADR-009, ADR-010, ADR-013 |
 
 ### Contexto
 
@@ -1408,7 +1408,7 @@ tecto de espera — e nesta linha isso acaba numa encomenda a dobrar.
 ```text
 És o executor do ticket KAM-029 da KAMBÁ.
 Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-029), docs/tecnica/02_Agent_Runtime_Verticais.md (§6.3)
-e docs/tecnica/03_Core_Comercio_Medusa.md (§6.3).
+e docs/tecnica/03_Core_Comercio.md (§6.3).
 Objectivo: idempotência na TLS para tools write/money: key = sha256(tenant_id|contact_id|tool|cart_id),
 tabela tool_idempotency com RLS, replay com idempotent_replay=true, tratamento de concorrência e de falha a meio.
 - Nada de telefone nem janela temporal na chave.
@@ -1597,7 +1597,7 @@ Commits: feat(KAM-030): …
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
 | Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338, KAM-341, KAM-355, KAM-356, KAM-357, KAM-358, KAM-373, KAM-375 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
-| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
+| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio.md` (§6.3) |
 
 ### Contexto
 
@@ -1897,7 +1897,7 @@ pontuação a perder a última palavra de qualquer pergunta terminada em `?`.
 | Dependências | KAM-028 |
 | Bloqueia | KAM-031, KAM-123, KAM-357, KAM-375 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
-| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§9, §8.2), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7.1), `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), ADR-007, proposta 02-A |
+| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§9, §8.2), `../docs/tecnica/03_Core_Comercio.md` (§7.1), `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), ADR-007, proposta 02-A |
 
 ### Contexto
 
@@ -3218,7 +3218,7 @@ com o que falta para o decidir:
 | Dependências | KAM-006, KAM-027, KAM-007 |
 | Bloqueia | KAM-039 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
-| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§3, §5.1, §8.2, §15.2), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§12), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (envelope, `events_consumed`), ADR-009, ADR-012 |
+| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§3, §5.1, §8.2, §15.2), `../docs/tecnica/03_Core_Comercio.md` (§12), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (envelope, `events_consumed`), ADR-009, ADR-012 |
 
 ### Contexto
 
@@ -6312,7 +6312,7 @@ Testes: a entrada, as mensagens que hoje saem e as suites da guarda.
 | Dependências | KAM-283 |
 | Bloqueia | KAM-292 |
 | Responsável sugerido | Equipa do AGR |
-| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`confirm_gate`, `create_order`), `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, `../db/mutacoes.py`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.3, o bloco do KAM-283 |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`confirm_gate`, `create_order`), `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, `../db/mutacoes.py`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio.md` §6.3, o bloco do KAM-283 |
 
 ### Contexto
 
@@ -6472,7 +6472,7 @@ Testes: o velho e o novo, o duplo toque, o preço que muda e os do KAM-283.
 | Dependências | KAM-283 |
 | Bloqueia | KAM-292 |
 | Responsável sugerido | Equipa do AGR (com a equipa do COM) |
-| Documentos de referência | `../services/agr/src/kamba_agr/concierge/maquina.py` (`draft_id`), `../services/agr/src/kamba_agr/retencao.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`rascunho_do_turno`), `../services/com/src/orders/intents.ts`, `../services/com/src/orders/create_order.ts`, `../services/agr/src/kamba_agr/tls/camada.py` (`reservar_idempotencia`), `../services/agr/src/kamba_agr/tls/idempotency.py`, `../libs/py-core/src/kamba_core/retencao/politica.py`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.3, `02_Dicionario_de_Dados_Canonico.md` §3.34, o bloco do KAM-283 |
+| Documentos de referência | `../services/agr/src/kamba_agr/concierge/maquina.py` (`draft_id`), `../services/agr/src/kamba_agr/retencao.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`rascunho_do_turno`), `../services/com/src/orders/intents.ts`, `../services/com/src/orders/create_order.ts`, `../services/agr/src/kamba_agr/tls/camada.py` (`reservar_idempotencia`), `../services/agr/src/kamba_agr/tls/idempotency.py`, `../libs/py-core/src/kamba_core/retencao/politica.py`, `../docs/tecnica/03_Core_Comercio.md` §6.3, `02_Dicionario_de_Dados_Canonico.md` §3.34, o bloco do KAM-283 |
 
 ### Contexto
 
