@@ -309,7 +309,7 @@ const GUIAO_DA_RETOMA = `
 export function paginaDeRecusaDaLigacao(nonce: string): string {
   const n = escapar(nonce);
   return `<!doctype html>
-<html lang="pt-AO"><head><meta charset="utf-8"><title>Ligação inválida</title></head>
+<html lang="pt-AO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ligação inválida</title></head>
 <body><h1>Esta ligação não abre</h1><p>Entre outra vez pela ligação que recebeu e confirme o código SMS.</p>
 <div id="retoma" hidden><button id="enviar" type="button">Enviar código SMS</button>
 <form id="codigo" hidden><p>${VALIDADE_DO_CODIGO}</p>${PROCURAR_O_SMS}<label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
