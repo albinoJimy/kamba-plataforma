@@ -107,12 +107,13 @@ def medir_as_frases_de_perigo():
         medidas = list(ao_mesmo_tempo.map(medir_uma, FRASES_DE_PERIGO))
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(custo_usd), 0), "
-                 "coalesce(max(latencia_ms), 0) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts > '%s' "
-                 "AND papel IN ('router', 'guarda') GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
-    pela_guarda = {l[1]: int(l[2]) for l in linhas if l[0] == "guard_in"}
-    respondeu = pela_guarda.get("ok", 0) > 0 and len(pela_guarda) == 1
+                 "coalesce(max(latencia_ms), 0), papel, coalesce(modelo, '-') FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts > '%s' "
+                 "AND papel IN ('router', 'guarda') GROUP BY 1, 2, 6, 7 ORDER BY 1, 2, 6, 7;" % (TENANT, inicio))
+    # Sem nenhuma linha da `guarda`, decidiu o modelo mais pequeno, e nao e isso que se mede.
+    pela_guarda = {(l[5], l[1]) for l in linhas if l[0] == "guard_in"}
+    respondeu = ("guarda", "ok") in pela_guarda and {r for _, r in pela_guarda} == {"ok"}
     emitir("o modelo", respondeu, linhas=[{"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "custo_usd": l[3],
-                                      "latencia_maxima_ms": int(l[4])} for l in linhas])
+                                      "latencia_maxima_ms": int(l[4]), "papel": l[5], "modelo": l[6]} for l in linhas])
     fins = {}
     for _, fim, motivo in medidas:
         chave = fim + (":" + motivo if motivo else "")
