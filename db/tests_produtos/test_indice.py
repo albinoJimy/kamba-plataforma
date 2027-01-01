@@ -38,6 +38,7 @@ que a camada de resposta junta.
 from __future__ import annotations
 
 import asyncio
+import importlib
 import re
 import sys
 import unittest
@@ -893,8 +894,9 @@ class _CamadaDoIndice:
     `kamba_app` e o contexto que o grafo constroi do estado.
     """
 
-    def __init__(self, agr, conexao) -> None:
+    def __init__(self, agr, conexao, **opcoes) -> None:
         self.agr = agr
+        self.opcoes = opcoes
         self.conexao = conexao
         self.contextos: list[object] = []
 
@@ -907,7 +909,7 @@ class _CamadaDoIndice:
             timeout_ms=2_000,
             ligacao=self.conexao,
         )
-        resposta = self.agr.idx.executar(pedido)
+        resposta = self.agr.idx.executar(pedido, **self.opcoes)
         return self.agr.erros.ToolResult(ok=True, data=resposta.data, facts=resposta.facts)
 
 
@@ -957,6 +959,32 @@ class TestLigacaoDoAgr(ComIndice):
         self.assertEqual(
             ofertas, ({"sku": "arroz", "nome": "Arroz agulha 5 kg", "preco_tipo": "fixo"},)
         )
+
+    def test_dois_artigos_no_plural_e_com_o_modo_de_receber(self) -> None:
+        """KAM-631: a frase dos testes exploratorios, do texto aos dois `sku` com a quantidade."""
+        for sku, nome in (("carregador", "Carregador de parede"), ("cabo", "Cabo USB tipo C"), ("camisa", "Camisa Azul")):
+            self.criar_oferta(self.tenant, sku=sku, nome=nome)
+            consumidor.consumir_evento(
+                self.bd, _envelope(self.tenant, "catalog.product_changed", {"sku": sku, "estado": "publicado"}), com_ficha=True)
+        varios = importlib.import_module("kamba_agr.verticais.vendedor.varios_artigos")
+        ids = ("channel_id", "contact_id", "conversation_id", "thread_id", "turn_id")
+        for com_filtros in (False, True):
+            deps = self.agr.nos.Dependencias(
+                tools=_CamadaDoIndice(self.agr, self.ligar("app"), com_filtros=com_filtros),
+                saida=self.agr.grafos.SaidaPorLigar(), limiar_idx=self.agr.idx.LIMIAR_DO_RRF,
+            )
+            for frase, esperado in (
+                ("boa tarde quero 2 carregadores e 1 cabo usb pra levantar hoje", {"carregador": 2, "cabo": 1}),
+                ("quero 3 camisas azuis e 2 cabos usb para entrega amanhã", {"camisa": 3, "cabo": 2}),
+            ):
+                with self.subTest(frase, com_filtros=com_filtros):
+                    estado = {
+                        "tenant_id": self.tenant, "vertical": "vendedor", "messages": [{"role": "user", "content": frase}],
+                        **{i: str(uuid.uuid4()) for i in ids},
+                    }
+                    pedidos = varios.pedidos_da_frase(frase)
+                    achados, por_achar = asyncio.run(varios.procurar_os_artigos(deps, estado, pedidos))
+                    self.assertEqual(({str(a["sku"]): q for a, q in achados}, por_achar), (esperado, 0), pedidos)
 
     def test_o_nome_do_produto_vale_um_e_a_frase_vale_o_fts(self) -> None:
         """A escala, medida no executor: 1,0 nos dois ramos, 0,4 so no `fts`."""

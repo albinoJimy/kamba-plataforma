@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import unittest
 from typing import Any, Final
+from unittest import mock
 
 from kamba_agr import saida
 from kamba_agr.escolhas import Aberta, Opcao, aberta_de
 from kamba_agr.moradas_de_entrega import MARCA_DA_MORADA
 from kamba_agr.saidas_do_ecra import so_de_saida
-from kamba_agr.verticais.vendedor import varios_artigos
+from kamba_agr.verticais.vendedor import fakes, varios_artigos
 from kamba_agr.verticais.vendedor.entrega import ja_respondida
 from kamba_agr.verticais.vendedor.fakes import Produto
 from kamba_agr.verticais.vendedor.leitura_da_entrega import ENGANO, ESPERA, FORA, FRACO, MORADA, NADA, ler
@@ -326,11 +327,67 @@ class TestDoisArtigosNaFrase(ComoEmProducao):
             "quero comprar uma camisa azul e um perfume rosa, quanto fica?": (1, 1),
             "quero uma camisa azul e perfume rosa": (1, 1),
             "quero 1 camisa azul 1 perfume rosa": (1, 1),
+            # KAM-631: o modo de receber e a hora nao sao parte do nome.
+            "boa tarde quero 2 camisas azul e 1 perfume rosa pra levantar hoje": (2, 1),
+            "quero 2 camisas azul para levantar e 1 perfume rosa": (2, 1),
+            "quero 2 camisas azul e 1 perfume rosa para entrega em casa amanhã de manhã": (2, 1),
+            "quero 2 camisas azul e 1 perfume rosa pra ir buscar na loja à tarde": (2, 1),
+            "quero 2 camisas azul e 1 perfume rosa pra levantar na sexta às 15h": (2, 1),
+            "quero para levar hoje 2 camisas azul e 1 perfume rosa": (2, 1),
         }
         for frase, (camisas, perfumes) in casos.items():
             with self.subTest(frase):
                 self.assertEqual(self.carrinho(self.diz(frase)), {CAMISA: camisas, PERFUME: perfumes})
                 self.assertNotIn(TEXTOS_DO_CARRINHO["faltam_artigos"], self.texto)
+
+    def test_a_frase_dos_testes_exploratorios(self) -> None:
+        """KAM-631: «carregadores» nao casava com «Carregador», e «pra levantar hoje» entrava no nome do cabo.
+
+        O indice a serio le os plurais e o duplo nao. Com o indice: `test_indice.py` da `tests_produtos`.
+        """
+        cruas = fakes._palavras
+        duplo = mock.patch.object(fakes, "_palavras", lambda t: [p.removesuffix("es") for p in cruas(t)])
+        duplo.start()
+        self.addCleanup(duplo.stop)
+        loja = [Produto("car", "Carregador de parede", "fixo", 600_000, 24), Produto("cab", "Cabo USB tipo C", "fixo", 250_000, 20)]
+        for frase in (
+            "boa tarde quero 2 carregadores e 1 cabo usb pra levantar hoje",
+            "quero 2 carregadores e 1 cabo usb",
+            "quero 2 carregadores de parede, 1 cabo usb",
+        ):
+            with self.subTest(frase):
+                self.nova_conversa(loja)
+                self.assertEqual(self.carrinho(self.fala(frase)), {"car": 2, "cab": 1})
+                self.assertNotIn(TEXTOS_DO_CARRINHO["faltam_artigos"], self.texto)
+
+    def test_o_numero_que_descreve_o_artigo_nao_e_outro_pedido(self) -> None:
+        """Achado da revisao: «1 suporte para 2 televisores» juntava dois televisores ao carrinho."""
+        for frase in (
+            "quero 1 suporte para 2 televisores", "quero 1 mochila para levar 2 computadores",
+            "1 extensão para 4 carregadores", "1 faqueiro com 6 colheres", "1 faqueiro com seis colheres",
+        ):
+            with self.subTest(frase):
+                self.assertEqual(varios_artigos.talvez_varios(frase), (frase,))
+                self.assertEqual(varios_artigos.pedidos_da_frase(frase), (frase,))
+
+        frase = "quero 1 suporte para 2 televisores e 1 cabo usb"
+        self.assertEqual(varios_artigos.pedidos_da_frase(frase), ("quero 1 suporte para 2 televisores", "1 cabo usb"))
+
+    def test_um_nome_com_para_entrega_nao_ganha_ao_outro(self) -> None:
+        sacos = [Produto("e", "Camisa para entrega", "fixo", 100, 9), Produto("l", "Camisa escolar", "fixo", 100, 9),
+                 Produto("c", "Cabo USB", "fixo", 100, 9)]
+        self.nova_conversa(sacos)
+        self.assertEqual(self.carrinho(self.fala("quero 2 camisas e 1 cabo usb")), {"c": 1})
+        self.assertIn(TEXTOS_DO_CARRINHO["faltam_artigos"], self.texto)
+
+    def test_os_plurais(self) -> None:
+        for pedido, nome in (
+            ("2 carregadores", "Carregador de parede"), ("3 garrafões", "Garrafão de água"), ("2 pães", "Pão"), ("2 telemóveis", "Telemóvel"),
+            ("2 colares", "Colar"), ("4 luzes", "Luz de tecto"), ("2 nuvens", "Nuvem"), ("2 torres", "Torre"), ("2 chaves", "Chave"),
+        ):
+            with self.subTest(pedido):
+                self.assertTrue(varios_artigos.diz_o_artigo(pedido, nome))
+        self.assertFalse(varios_artigos.diz_o_artigo("2 carregadores", "Cabo para carregador"))
 
     def test_juntam_se_ao_que_la_estava_e_o_turno_repetido_nao_soma(self) -> None:
         final = self.diz("quero comprar uma camisa azul", "quero comprar um perfume rosa e mais uma camisa azul")
