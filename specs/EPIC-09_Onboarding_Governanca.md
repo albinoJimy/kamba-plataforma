@@ -133,6 +133,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-616](tickets/KAM-616.md) | O dono confirma a conta bancária por SMS quando o número dele é o da loja | feature | M | P1 | KAM-595 |
 | [KAM-627](tickets/KAM-627.md) | O endereço curto do painel leva o dono à entrada, em vez de um erro | fix | S | P3 | — |
 | [KAM-628](tickets/KAM-628.md) | O registo diz porque é que o painel não chegou a outro serviço | fix | S | P2 | — |
+| [KAM-644](tickets/KAM-644.md) | O painel aceita os preços como os mostra, e diz a verdade enquanto grava | fix | M | P2 | — |
+| [KAM-648](tickets/KAM-648.md) | O painel deixa de mostrar palavras de máquina, e as definições têm índice | fix | M | P3 | — |
 
 ---
 

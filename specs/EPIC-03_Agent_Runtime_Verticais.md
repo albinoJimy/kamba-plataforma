@@ -134,6 +134,12 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-632](tickets/KAM-632.md) | O dono deixa de receber um botão de menu que não abre nada | fix | S | P2 | KAM-599 |
 | [KAM-634](tickets/KAM-634.md) | Um aviso ao cliente não espera pela resposta a uma mensagem que um colega já tratou | fix | S | P3 | KAM-475 |
 | [KAM-636](tickets/KAM-636.md) | Um valor solto do dono já não pede uma referência que ele nunca viu | fix | S | P2 | — |
+| [KAM-638](tickets/KAM-638.md) | Uma mensagem já tratada não volta a pedir ao cliente que a repita | fix | S | P2 | — |
+| [KAM-639](tickets/KAM-639.md) | Com um carrinho aberto, «e 1 cabo usb» junta o artigo e «pronto é só isso» fecha a escolha | fix | S | P2 | — |
+| [KAM-640](tickets/KAM-640.md) | «quanto falta pagar?» e «vou pagar logo» mostram o pedido de que se fala | fix | S | P2 | — |
+| [KAM-641](tickets/KAM-641.md) | «o mais barato», «até 2000» e «faz desconto?» têm resposta | fix | M | P2 | — |
+| [KAM-642](tickets/KAM-642.md) | «em casa» pede a entrega, e o cliente sabe onde a loja entrega e quem marca o dia | fix | S | P2 | — |
+| [KAM-646](tickets/KAM-646.md) | Um «Confirmar» antigo diz que o pedido já está registado, e trocar de entrega não perde a morada | fix | S | P3 | — |
 
 ---
 
