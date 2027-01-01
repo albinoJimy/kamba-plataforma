@@ -11,7 +11,8 @@ A lista `casos` da consola dizia «a conta que recebe o dinheiro, ou o NIF dela,
 ## O que muda
 
 ```text
-caso_da_conta        nova: as mudancas de um caso destes, uma a uma, e as transferencias desde a primeira
+caso_da_conta        nova: as mudancas de um caso destes, uma a uma, as transferencias desde a primeira, a ultima resposta da
+                     KAMBA a uma mudanca desta loja, e desde quando ha uma suspensao por aplicar
 breakglass_ler       os `casos` passam a trazer o prazo de cada um e, num caso destes, a `caso_da_conta`
 ts_mudanca_de_conta  o sinal por confirmar passa a dizer se o que mudou foi o `nif` ou a `conta`, na chave `fonte`
 ```
@@ -74,14 +75,28 @@ def upgrade() -> None:
                AND c.evidencias @> jsonb_build_array(jsonb_build_object('tipo', 'ts_signal', 'ref', s.id::text))
               LEFT JOIN platform.payment_account_changes d ON d.tenant_id = s.tenant_id AND d.aplicado_at = s.ocorrido_em
               LEFT JOIN LATERAL (
-                SELECT p.banco, p.titular, p.iban FROM platform.payment_account_changes p
-                 WHERE p.tenant_id = s.tenant_id AND p.aplicado_at < d.aplicado_at ORDER BY p.aplicado_at DESC LIMIT 1) a ON true
+                SELECT p.banco, p.titular, p.iban, p.aplicado_at FROM platform.payment_account_changes p
+                 WHERE p.tenant_id = s.tenant_id AND p.aplicado_at < d.aplicado_at ORDER BY p.aplicado_at DESC LIMIT 1) a
+                -- Com uma mudanca sem codigo pelo meio, a conta de antes ja nao era a do pedido anterior, e nao se sabe qual era.
+                ON NOT EXISTS (SELECT 1 FROM platform.ts_signal x
+                                WHERE x.tenant_id = s.tenant_id AND x.tipo = 'mudanca_de_conta' AND x.ocorrido_em > a.aplicado_at
+                                  AND x.ocorrido_em < d.aplicado_at AND x.detalhe ->> 'fonte' IS DISTINCT FROM 'nif'
+                                  AND NOT EXISTS (SELECT 1 FROM platform.payment_account_changes y
+                                                   WHERE y.tenant_id = x.tenant_id AND y.aplicado_at = x.ocorrido_em))
           )
           SELECT jsonb_build_object(
                    'mudancas', (SELECT jsonb_agg(to_jsonb(m) - 'tenant_id' ORDER BY m.em DESC) FROM mudancas m),
-                   'agora', (SELECT jsonb_build_object('banco', a.banco, 'fim', right(a.iban, 4)) FROM platform.payment_accounts a
+                   'agora', (SELECT jsonb_build_object('banco', a.banco, 'fim', right(a.iban, 4),
+                                                       'instrucoes', a.manual_instrucoes IS NOT NULL) FROM platform.payment_accounts a
                               WHERE a.tenant_id = (SELECT c.tenant_id FROM caso c) AND a.provider = 'manual' AND a.estado = 'ativo'
-                                AND a.iban IS NOT NULL LIMIT 1),
+                                AND (a.iban IS NOT NULL OR a.manual_instrucoes IS NOT NULL) LIMIT 1),
+                   'resposta', (SELECT jsonb_build_object('em', l.em, 'decisao', l.decisao, 'instancia', l.instancia)
+                                  FROM platform.review_case k JOIN platform.review_decision_log l ON l.case_id = k.id AND l.tenant_id = k.tenant_id
+                                 WHERE k.tenant_id = (SELECT c.tenant_id FROM caso c) AND k.tipo = 'trust'
+                                   AND starts_with(k.motivo_codigo, 'sancao_suspensao:conta') ORDER BY l.em DESC LIMIT 1),
+                   'a_suspender', (SELECT min(k.efeito_pendente_at) FROM platform.review_case k
+                                    WHERE k.tenant_id = (SELECT c.tenant_id FROM caso c) AND k.tipo = 'trust' AND k.estado = 'decidido'
+                                      AND starts_with(k.motivo_codigo, 'sancao_suspensao:')),
                    'nif', (SELECT right(t.nif, 4) FROM platform.tenants t WHERE t.id = (SELECT c.tenant_id FROM caso c)),
                    'pagas', (SELECT jsonb_build_object('n', count(*), 'minor', coalesce(sum(o.total_minor), 0))
                                FROM platform.orders_mirror o

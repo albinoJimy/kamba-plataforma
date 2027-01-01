@@ -310,6 +310,8 @@ class TestLojasAReconciliar(ComLedger):
             leem,
             [
                 ("assert_beneficiary", False),
+                # KAM-650: so a `breakglass_ler` a chama, no tenant do ciclo.
+                ("caso_da_conta", False),
                 ("conta_bancaria_confirmar", True),
                 ("conta_bancaria_pedir", True),
                 ("mensalidade_conta_confirmar", True),
