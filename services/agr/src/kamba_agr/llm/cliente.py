@@ -72,9 +72,12 @@ from .erros import (
     RESULTADO_OK_FALLBACK,
     ErroDeLlm,
     FornecedorFalhou,
+    OrcamentoEsgotado,
+    TectoReservado,
     TempoEsgotado,
     classificar,
 )
+from .tecto import PARTE_DO_FORTE, TectoDasLojas
 
 #: A pasta com `aliases.yaml` e `precos.yaml` vive em `aliases.py`
 #: (`VARIAVEL_DA_PASTA`): duas declaracoes do mesmo nome de variavel de ambiente
@@ -89,6 +92,9 @@ PROXY_POR_OMISSAO: Final = "http://litellm:4000"
 #: A referencia da chave virtual do tenant, no cofre (KAM-010). O
 #: `ops/secrets-inventory.yaml` declara-a com `instancias: tenant`.
 REF_CHAVE_VIRTUAL: Final = "litellm_virtual_key"
+
+#: Os papeis que param antes de o tecto da loja acabar (KAM-626). O `screening` corre com a chave da plataforma.
+PAPEIS_DA_CONVERSA: Final = ("router", "chat", "vision")
 
 #: Margem sobre o tecto do alias, em segundos. O `timeout` de `llm/aliases.yaml`
 #: e o que o **proxy** da ao fornecedor; o cliente tem de esperar um pouco mais
@@ -228,6 +234,7 @@ class ClienteDeLlm:
         self._metricas = metricas or metricas_mod.METRICAS
         self._transporte = transporte or _transporte_httpx
         self._agora = agora
+        self._tecto = TectoDasLojas(agora)
 
     def papeis(self) -> tuple[str, ...]:
         return tuple(sorted(self._aliases))
@@ -252,6 +259,7 @@ class ClienteDeLlm:
         tecto_s: float | None = None,
         corpo_extra: dict[str, Any] | None = None,
         finalidade: str | None = None,
+        reserva: bool = False,
     ) -> Resposta:
         """Chama o modelo do papel. Levanta `ErroDeLlm`; grava sempre uma linha.
 
@@ -261,6 +269,7 @@ class ClienteDeLlm:
         papel, e so uma que o papel admita (`destinos.FINALIDADES_ESCOLHIVEIS`,
         KAM-230): as condicoes de um orcamento pelo classificador do `screening`.
         Uma que ele nao admita nega, com linha e metrica, como qualquer recusa.
+        `reserva` e so da pergunta do perigo: pode gastar o fim do tecto da loja, que a conversa ja nao gasta (KAM-626).
 
         **`mensagens` sao `MensagemMinimizada` e nao `dict`, e e o criterio 1 do
         KAM-112.** Um `MensagemMinimizada` traz um `MinimisedText`, e um
@@ -318,6 +327,8 @@ class ClienteDeLlm:
         #    alcancar. Ver a nota do modulo: autorizar so o primeiro deixava o
         #    *fallback* sair para um destino nao autorizado.
         self._autorizar(alias, papel, ctx, inicio, finalidade)
+        if not reserva:
+            self._guardar_para_o_perigo(alias, papel, ctx, inicio)
 
         # 2. A chamada.
         tecto = (
@@ -361,9 +372,12 @@ class ClienteDeLlm:
 
         if estado >= 400:
             erro = classificar(estado, corpo, papel)
+            if isinstance(erro, OrcamentoEsgotado):
+                self._tecto.esgotou(ctx.tenant_id)
             self._falhou(alias, ctx, erro, inicio)
             raise erro
 
+        self._tecto.ler(ctx.tenant_id, cabecalhos)
         return self._conseguiu(alias, ctx, corpo, cabecalhos, inicio)
 
     @medido(Passo.MODELO)
@@ -506,6 +520,7 @@ class ClienteDeLlm:
 
         inicio = self._agora()
         self._autorizar(alias, papel, ctx, inicio)
+        self._guardar_para_o_perigo(alias, papel, ctx, inicio)
 
         tecto = (
             alias.timeout * TENTATIVAS_DO_PROXY + MARGEM_SEGUNDOS
@@ -553,9 +568,12 @@ class ClienteDeLlm:
 
         if estado >= 400:
             erro = classificar(estado, corpo, papel)
+            if isinstance(erro, OrcamentoEsgotado):
+                self._tecto.esgotou(ctx.tenant_id)
             self._falhou(alias, ctx, erro, inicio)
             raise erro
 
+        self._tecto.ler(ctx.tenant_id, cabecalhos)
         return self._conseguiu(alias, ctx, corpo, cabecalhos, inicio)
 
     def fornecedores_de(self, papel: str) -> tuple[str, ...]:
@@ -597,6 +615,20 @@ class ClienteDeLlm:
             self._metricas.contar(metricas_mod.METRICA_LLM_DESTINO_NEGADO)
             self._falhou(alias, ctx, erro, inicio)
             raise
+
+    def _guardar_para_o_perigo(self, alias: Alias, papel: str, ctx: ContextoDeChamada, inicio: float) -> None:
+        """KAM-626: a conversa para antes de o tecto da loja acabar, e o perigo continua a perguntar-se."""
+        if papel in PAPEIS_DA_CONVERSA and self._tecto.conversa_parada(ctx.tenant_id):
+            erro = TectoReservado("o que resta do tecto da loja guarda-se para o perigo", papel)
+            self._falhou(alias, ctx, erro, inicio)
+            raise erro
+
+    def poupa_no_forte(self, tenant_id: str) -> bool:
+        """KAM-626: se o tecto da loja ja nao da para o modelo mais forte."""
+        return self._tecto.passou(tenant_id, PARTE_DO_FORTE)
+
+    def conversa_parada(self, tenant_id: str) -> bool:
+        return self._tecto.conversa_parada(tenant_id)
 
     def _conseguiu(
         self,

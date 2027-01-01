@@ -2,7 +2,7 @@
  * As lojas que estão a acabar o tecto de gasto do modelo (KAM-571), no `onboarding-lote`.
  *
  * ```text
- * llm_orcamento_lojas{estado}   gauge   `perto`: gastou 80 % ou mais; `esgotado`: o proxy já recusa as chamadas
+ * llm_orcamento_lojas{estado}   gauge   `perto`: gastou 80 % ou mais; `esgotado`: os clientes já só lêem menus
  * ```
  *
  * O gasto lê-se no LiteLLM, que é quem impõe o tecto, e não na `dat.llm_call_log`: somam coisas diferentes. A
@@ -24,6 +24,12 @@ export const INTERVALO_DOS_ORCAMENTOS_MS = 300_000;
 /** A fracção do tecto que avisa: o `LIMIAR_DE_ALERTA` do `infra/llm/chaves.py`. */
 export const LIMIAR_DO_ORCAMENTO = 0.8;
 
+/**
+ * Quando a conversa pára de chamar o modelo: a `PARTE_DA_CONVERSA` do `llm/tecto.py` do AGR, e porquê (KAM-626). O que
+ * sobra é só para reconhecer quem pode estar em perigo, e o aviso sai enquanto ainda sobra.
+ */
+export const LIMIAR_DO_ESGOTADO = 0.95;
+
 /** Um proxy que não responde não segura a volta. ***Proposta***. */
 const ESPERA_MS = 15_000;
 
@@ -32,9 +38,9 @@ export type EstadoDoOrcamento = (typeof ESTADOS_DO_ORCAMENTO)[number];
 
 export const METRICA_DOS_ORCAMENTOS = "llm_orcamento_lojas";
 
-/** O que o gasto diz do tecto, ou `null` com folga. O proxy recusa quando o gasto chega ao tecto. */
+/** O que o gasto diz do tecto, ou `null` com folga. */
 export function estadoDoOrcamento(o: Pick<OrcamentoDeUmaLoja, "gasto" | "tecto">): EstadoDoOrcamento | null {
-  if (o.gasto >= o.tecto) return "esgotado";
+  if (o.gasto >= o.tecto * LIMIAR_DO_ESGOTADO) return "esgotado";
   return o.gasto >= o.tecto * LIMIAR_DO_ORCAMENTO ? "perto" : null;
 }
 

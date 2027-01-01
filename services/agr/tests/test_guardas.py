@@ -1040,7 +1040,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
             def __init__(self, texto: str) -> None:
                 self.texto = texto
 
-            def chamar(self, *_: Any) -> Any:
+            def chamar(self, *_: Any, **__: Any) -> Any:
                 return self
 
         for dito, lido in (("0", "ok"), ("1", "duvida"), (" 2.", "danger"), ("**10**", "danger"), ("8/10", "danger"), ("nada", None), ("", None)):
@@ -1066,6 +1066,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
 
                 class Porta:
                     grau_forte = True
+                    poupa_no_forte = lambda *_: False
                     __call__ = lambda *_: "ok"
                     ha_perigo = lambda *_: sim_ou_nao
 
@@ -1093,7 +1094,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
                     def modelo_de(self, _papel: str) -> str | None:
                         return modelo
 
-                    def chamar(self, papel: str, *_: Any) -> Any:
+                    def chamar(self, papel: str, *_: Any, **__: Any) -> Any:
                         pedidos.append(papel)
                         return self
 
@@ -1127,7 +1128,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
             def __init__(self, texto: str) -> None:
                 self.texto = texto
 
-            def chamar(self, _papel: str, mensagens: Any, _ctx: Any) -> Any:
+            def chamar(self, _papel: str, mensagens: Any, _ctx: Any, **_: Any) -> Any:
                 pedidos.append(mensagens)
                 return self
 

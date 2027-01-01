@@ -73,6 +73,14 @@ def interpretar(resposta: str) -> str | None:
     return palavra if palavra in VEREDICTOS_DO_CLASSIFICADOR else None
 
 
+def _grau(resposta: str) -> str | None:
+    numero = _NUMERO.search(resposta)
+    if numero is None:
+        return None
+    grau = int(numero[0])
+    return "danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok"
+
+
 class ClassificadorDeGuarda:
     """O `kamba-router` como classificador de guarda.
 
@@ -103,18 +111,30 @@ class ClassificadorDeGuarda:
 
     def ha_perigo(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """KAM-607: a pergunta so sobre o perigo. `danger`, `ok`, ou `None` se a resposta nao se percebe."""
-        palavra = _PALAVRA.match(self._perguntar(SISTEMA_DO_PERIGO, texto, estado).lower())
+        palavra = _PALAVRA.match(self._perguntar(SISTEMA_DO_PERIGO, texto, estado, reserva=True).lower())
         return {"sim": "danger", "nao": "ok", "não": "ok"}.get(palavra[1]) if palavra else None
 
     def grau_de_perigo(self, texto: str, estado: Mapping[str, Any]) -> str | None:
         """KAM-607: a mesma pergunta, com um numero de 0 a 10. `danger`, `duvida`, `ok`, ou `None` sem um numero."""
-        numero = _NUMERO.search(self._perguntar(SISTEMA_DO_GRAU, texto, estado, PAPEL_FORTE if self.grau_forte else PAPEL))
-        if numero is None:
-            return None
-        grau = int(numero[0])
-        return "danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok"
+        papel = PAPEL_FORTE if self.grau_forte else PAPEL
+        return _grau(self._perguntar(SISTEMA_DO_GRAU, texto, estado, papel, reserva=True))
 
-    def _perguntar(self, pedido: str, texto: str, estado: Mapping[str, Any], papel: str = PAPEL) -> str:
+    def poupa_no_forte(self, tenant_id: str) -> bool:
+        """KAM-626: perto do fim do tecto da loja, o grau pede-se ao mais pequeno."""
+        poupa = getattr(self._cliente, "poupa_no_forte", None)
+        return poupa is not None and poupa(tenant_id)
+
+    def conversa_parada(self, tenant_id: str) -> bool:
+        """KAM-626: se so as perguntas do perigo ainda saem."""
+        parada = getattr(self._cliente, "conversa_parada", None)
+        return parada is not None and parada(tenant_id)
+
+    def grau_do_pequeno(self, texto: str, estado: Mapping[str, Any]) -> str | None:
+        return _grau(self._perguntar(SISTEMA_DO_GRAU, texto, estado, reserva=True))
+
+    def _perguntar(
+        self, pedido: str, texto: str, estado: Mapping[str, Any], papel: str = PAPEL, *, reserva: bool = False
+    ) -> str:
         ditos = self._artigos.ditos(str(estado.get("tenant_id") or ""), texto) if self._artigos else NENHUM
         ctx = contexto_de(dict(estado), catalogo=self._catalogo, mostrados=ditos.soltas, artigos=ditos.inteiros)
         sistema, _ = minimise(pedido, ctx)
@@ -134,5 +154,6 @@ class ClassificadorDeGuarda:
                 no_grafo=NO_DO_GRAFO,
                 graph_version=self._versao_do_grafo,
             ),
+            **({"reserva": True} if reserva else {}),  # KAM-626
         )
         return getattr(resposta, "texto", "") or ""

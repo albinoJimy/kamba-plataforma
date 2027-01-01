@@ -2877,7 +2877,7 @@ porque é ler a frase que precisa do modelo.
 |---|---|---|
 | `timeout` | o `kamba-chat` passou o tecto de 20 s | `classify`, a apanhar o `ErroDeLlm` |
 | `http_429` | o fornecedor recusou por ritmo | idem, pelo `estado_http` |
-| `budget` | a chave virtual esgotou-se | idem |
+| `budget` | a chave virtual esgotou-se, ou o que resta do tecto está guardado para o perigo (§7-J) | idem; no segundo caso **não conta no disjuntor** |
 | `destino_negado` | o *gate* de destino recusou (ADR-008) | idem, e **não conta no disjuntor** |
 | `breaker` | três falhas consecutivas **deste *tenant***, pausa de 30 s | `ingest`, antes de o turno correr |
 | `backpressure` | *tenant* no tecto **e** fila acima do limiar | idem |
@@ -3115,6 +3115,10 @@ vale como dúvida a suspeita nossa, ou um acidente contado à loja (`ACIDENTE`, 
 forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-guarda`), e então decide ele sozinho; a
 resposta do outro só vale se ele não responder. Só a geral conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
+
+**Perto do fim do tecto mensal da loja, o perigo é o último a parar** (KAM-626, `llm/tecto.py`). Aos 90% o número pede-se
+ao modelo mais pequeno, dez vezes mais barato; aos 95% a conversa responde pelo menu e só as duas perguntas do perigo saem
+(`reserva=True` no `chamar`). O gasto lê-se dos cabeçalhos de cada resposta do LiteLLM.
 
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
@@ -3391,3 +3395,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.122 | 2027-01-01 | KAM-624 | §4: a réplica do AGR sai do contacto |
 | 1.123 | 2027-01-01 | KAM-607 | §7-J: o número do perigo pede-se ao alias `kamba-guarda`, também em produção |
 | 1.124 | 2027-01-01 | KAM-625 | §4 e §7-A: o tecto por loja conta conversas e passa a 6, quem espera não gasta tentativas, e o estado grava-se por três ligações |
+| 1.125 | 2027-01-01 | KAM-626 | §7-J e §7-I: perto do fim do tecto da loja pára a conversa, e o perigo continua |

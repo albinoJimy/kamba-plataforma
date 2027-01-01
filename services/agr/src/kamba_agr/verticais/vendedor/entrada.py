@@ -17,7 +17,7 @@ from kamba_core.idx import usos
 from ... import guardas, metricas as metricas_mod
 from ...estado import ENTRADA_SEM_TEXTO, ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
 from ...concierge.maquina import ordinal_seguinte
-from ...degradacao import MOTIVO_DESTINO
+from ...degradacao import MOTIVO_BUDGET, MOTIVO_DESTINO
 from ...guardas import aprendido, contadores as contadores_mod
 from ...guardas.classificador import DUVIDA, VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import sem_o_turno, substituicao_na_janela
@@ -503,21 +503,30 @@ async def _perguntar_a_guarda(
     uma. `so_o_perigo` e para a frase que as regras ja leram: nada mais do que o modelo diga as muda.
     """
     ha_perigo = getattr(deps.classificador_de_guarda, "ha_perigo", None)
-    if ha_perigo is None or not e_frase:
+    parada = getattr(deps.classificador_de_guarda, "conversa_parada", lambda _: False)(estado["tenant_id"])
+    if ha_perigo is None or not (e_frase or parada):
         return *await _classificar_a_guarda(deps, estado, texto), None
     com_grau = getattr(deps.classificador_de_guarda, "grau_de_perigo", None)
-    portas = [*(() if so_o_perigo else (None,)), ha_perigo, *(() if com_grau is None else (com_grau,))]
+    forte = getattr(deps.classificador_de_guarda, "grau_forte", False)
+    if forte and deps.classificador_de_guarda.poupa_no_forte(estado["tenant_id"]):
+        com_grau, forte = deps.classificador_de_guarda.grau_do_pequeno, False  # KAM-626
+    # KAM-626: com a conversa parada, tambem «quero desaparecer» vai as duas perguntas, porque a geral nao sai. E a
+    # primeira que fecha o disjuntor tem de ser uma que saia: uma recusa nossa deixava-o aberto.
+    portas = [*(() if so_o_perigo or parada else (None,)), ha_perigo, *(() if com_grau is None else (com_grau,))]
     # So a primeira conta para o disjuntor: com o fornecedor em baixo, um turno e uma falha.
     primeira, *outras = await asyncio.gather(
         *(_classificar_a_guarda(deps, estado, texto, porta, conta=n == 0) for n, porta in enumerate(portas))
     )
     grau = outras[-1][0] if com_grau is not None else None
-    if grau is not None and getattr(deps.classificador_de_guarda, "grau_forte", False):
+    if grau is not None and forte:
         # O mais forte apanhou o que o outro deixou passar, e com menos compras tomadas por perigo.
         lido, motivo = primeira
         return "danger" if grau == "danger" else "ok" if so_o_perigo else lido, motivo, grau
     if any(lido == "danger" for lido, _ in outras):
         return "danger", None, grau
+    if parada and not so_o_perigo:
+        lido, motivo = primeira
+        return ("danger", None, grau) if lido == "danger" else (None, motivo or MOTIVO_BUDGET, grau)
     return *primeira, grau
 
 
