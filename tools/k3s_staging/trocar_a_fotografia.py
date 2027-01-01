@@ -8,11 +8,11 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e o desenho da `foto-do-pro
 2. o carregador da loja de ensaio tem uma fotografia, ou poe-se-lhe a da `foto-do-produto`;
 3. uma imagem que nao e o desenho de ensaio recusa-se (KAM-049), e a que la estava fica;
 4. o desenho entra: o AGR confere-o com a visao verdadeira, guarda a copia com uma chave nova, e o COM troca-a;
-5. o mesmo envio outra vez da a mesma chave, e nada mais muda;
+5. o mesmo envio outra vez da a mesma chave sem nova leitura da visao, e nada mais muda;
 6. um cliente pergunta pelo artigo: a resposta leva a fotografia nova;
 7. o `onboarding-lote` apaga a anterior em minutos.
 
-Fica no produto o desenho de ensaio. Gasta uma leitura da visao por cada envio aceite, duas ao todo.
+Fica no produto o desenho de ensaio. Gasta uma leitura da visao, mais outra se a `foto-do-produto` tiver de por a primeira.
 
 **Limite.** A pagina nao se abre: as chamadas sao as que ela faz, do Pod dela e com o codigo dela.
 
@@ -113,6 +113,10 @@ def por_apagar():
               % (TENANT, SKU)).strip() != "0"
 
 
+def leituras():
+    return int(um("/*q:leituras*/ SELECT count(*) FROM dat.llm_call_log WHERE tenant_id = '%s' AND papel = 'vision';" % TENANT).strip())
+
+
 def trocar():
     import uuid
     flags = flags_dos_pods("KAMBA_FOTO_DO_PRODUTO")
@@ -127,11 +131,13 @@ def trocar():
     exigir("uma que nao e de ensaio recusa-se", (r["tipo"], r.get("motivo")) == ("recusada", "so_sinteticas") and
            foto_do_produto() == antes, "entrou, ou recusou-se por outra razao", tipo=r["tipo"], motivo_do_agr=r.get("motivo"))
 
-    envio = str(uuid.uuid4())
+    envio, chaves, lidas = str(uuid.uuid4()), [], leituras()
     for vez in ("a nova confere-se", "o mesmo envio outra vez"):
         r = conferir_no_agr(DESENHO, envio)
-        exigir(vez, r["tipo"] == "guardada" and r["fotoRef"].endswith("/" + envio), "o AGR nao a guardou", tipo=r["tipo"],
-               motivo_do_agr=r.get("motivo"))
+        chaves.append(r.get("fotoRef"))
+        gastas = leituras() - lidas
+        exigir(vez, r["tipo"] == "guardada" and len(set(chaves)) == 1 and gastas <= 1, "o AGR nao a guardou, ou leu-a outra vez",
+               tipo=r["tipo"], motivo_do_agr=r.get("motivo"), leituras=gastas)
         posta = no_com("/internal/set-product-photo", sku=SKU, foto_ref=r["fotoRef"])
         exigir(vez + ", no produto", posta["posta"] and foto_do_produto() == r["fotoRef"] != antes and
                fotos_tiradas() == tiradas + 1, "nao ficou a nova, ou a anterior nao saiu", tiradas=fotos_tiradas() - tiradas)

@@ -1423,6 +1423,8 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
   o que já foi enviado fica no do cliente. A imagem nova confere-a este processo, no `POST /internal/painel/fotografia-do-produto`
   (`tls/fotografia_no_painel.py`), com a credencial do painel: as regras são as da publicação, e o que a visão lê é a cópia que o
   cliente vai ver. Quem a põe no produto é o painel, pelo COM. Vinte envios por hora em cada loja, um de cada vez.
+  A categoria é a da loja, como na publicação do nome, e a que a visão escreve vai nos textos. O mesmo envio, com a mesma imagem e
+  para o mesmo produto, dá o mesmo resultado sem nova leitura, porque o modelo não responde sempre o mesmo.
 - **Fora de `prod` só entra o desenho de ensaio** (`DESENHOS_DE_ENSAIO`): uma fotografia verdadeira recusa-se antes da visão.
 - **Limites.** Sem o dono a pôr no painel, só tem fotografia o que se publicar pelo WhatsApp com a opção ligada. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
@@ -3361,3 +3363,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.120 | 2026-12-31 | KAM-614 | §7-F: o dono põe ou troca no painel a fotografia de um produto |
 | 1.121 | 2026-12-31 | KAM-607 | §7-J: sem resposta do modelo, um acidente também leva a linha do 111 |
 | 1.122 | 2027-01-01 | KAM-624 | §4: a réplica do AGR sai do contacto |
+| 1.123 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |

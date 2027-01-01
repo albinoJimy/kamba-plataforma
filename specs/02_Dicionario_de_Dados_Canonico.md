@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.369 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.370 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7797,8 +7797,8 @@ o §3.134, sem alteração, e não há interruptor próprio: é a mesma `KAMBA_C
 | A rota do painel | `POST /painel/produtos/{sku}/fotografia/nova`, rota `fotografia_por` | — | *proposta*. Os octetos da imagem, JPEG ou PNG até 5 MB, e o `idempotency-key`, um UUID aleatório. Não se oferece num produto com variantes nem com composição, porque o cliente não a via |
 | Conferir a imagem e guardar a cópia | `POST /internal/painel/fotografia-do-produto` no AGR | — | *proposta*. Com a credencial `agr_painel_token`, o `x-kamba-tenant` e o `x-kamba-sku` em percentagem. Dá `guardada` com a `foto_ref`, `recusada` com o `motivo`, `por_conferir`, `ocupado` ou `painel_por_ligar`. A imagem do dono não se guarda |
 | Pô-la no produto | `POST /internal/set-product-photo` com `{sku, foto_ref}` | — | *proposta*. Só o actor `dono`. A anterior vai para as `fotos_retiradas` e o `onboarding-lote` apaga-a. `posta: false` se a chave já saiu; `NOT_FOUND` sem produto. Deixa uma linha `settings.update` na auditoria |
-| A chave de um envio | `t/{tenant_id}/produto/{aaaa}/{mm}/{idempotency-key}` | — | *proposta*. Não sai do conteúdo: a mesma imagem enviada outra vez tem outra chave, e o mesmo envio repetido tem a mesma |
-| Porque uma imagem não serve | `com_preco`, `categoria`, `formato`, `ilegivel`, `pequena`, `desfocada`, `sem_produto`, `so_sinteticas` | — | *proposta*. O que se confere é a cópia que o cliente vai ver. Uma `condicional` só passa se uma pessoa aprovou o nome actual do produto apesar da mesma regra (KAM-503); uma `bloqueada` nunca passa |
+| A chave de um envio | `t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}`, com o UUID tirado do `idempotency-key`, do `sku` e da imagem | — | *proposta* (emenda 1.370). O mesmo envio repetido tem a mesma, e não se lê outra vez. A mesma imagem noutro envio tem outra, e um envio repetido com outra imagem ou para outro produto também, e confere-se |
+| Porque uma imagem não serve | `com_preco`, `categoria`, `formato`, `ilegivel`, `pequena`, `desfocada`, `sem_produto`, `so_sinteticas` | — | *proposta*. O que se confere é a cópia que o cliente vai ver. Uma `condicional` só passa se uma pessoa aprovou o nome actual do produto apesar da mesma regra (KAM-503); uma `bloqueada` nunca passa. A categoria declarada é a da loja, como na publicação; a que a visão escreve vai nos textos |
 | Quantos envios | `ENVIOS_POR_HORA` = **20** por loja, um de cada vez | — | *proposta*. Cada um paga uma leitura da visão. Conta-se em memória, em cada processo |
 | Quanto se espera | `TECTO_DA_VISAO_S` = **15**, `TECTO_DO_SCREENING_S` = **8**, `ESPERA_PELA_CONFERENCIA_MS` = **35 000** | — | *proposta*. Passado isso o produto fica como estava |
 | Os desenhos de ensaio | `DESENHOS_DE_ENSAIO` | — | *proposta*. O SHA-256 dos que entram fora de `prod` (KAM-049). Vêm do código, e nunca do pedido |
@@ -8245,3 +8245,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.367 | Dezembro 2026 | **Emenda (*proposta*), KAM-059: a comissão no arranque do `pay`.** §3.67: a `KAMBA_COMMISSION_ENABLED`, a `KAMBA_COMMISSION_TENANTS` e a `KAMBA_COMMISSION_PARECER_REF`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.368 | Dezembro 2026 | **Emenda (*proposta*), KAM-044: as encomendas conferem-se com o stock, e uma paga tem prova.** §3.234 nova, com a revisão `0221`: a função que exige o pagamento confirmado de cada encomenda paga, a tarefa da reconciliação com o interruptor dela, desligado em produção, e a medida do que ficou por corrigir. | Equipa KAMBÁ (redigido por agente) |
 | 1.369 | Dezembro 2026 | **Emenda (*proposta*), KAM-622: de quem era o envio recusado.** §3.14: a `outbound_refused_total`, com a etiqueta «destino» («cliente» ou «ensaio»). Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.370 | Janeiro 2027 | **Emenda (*proposta*), KAM-614: um envio já aceite não se lê outra vez.** §3.230: a chave sai do envio, do produto e da imagem, e a categoria declarada é a da loja. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

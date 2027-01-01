@@ -8,6 +8,7 @@ import io
 import json
 import re
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -22,14 +23,16 @@ class Falhou(Exception):
 
 
 def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "so_sinteticas", confere: bool = True,
-           chave_do_envio: bool = True, troca: bool = True, o_cliente_ve: bool = True, apaga: bool = True,
+           mesma_chave: bool = True, rele: bool = False, troca: bool = True, o_cliente_ve: bool = True, apaga: bool = True,
            chave: dict | None = None, linha: int = 0, senhas: list | None = None) -> str | None:
     """O passo que falhou, ou `None`."""
-    mundo = {"foto": "antiga", "tiradas": 0}
+    mundo = {"foto": "antiga", "tiradas": 0, "lidas": 4}
 
     def um(instrucao):
         if "q:tiradas" in instrucao:
             return "%d\n" % mundo["tiradas"]
+        if "q:leituras" in instrucao:
+            return "%d\n" % mundo["lidas"]
         if "q:por_apagar" in instrucao:
             return "0" if apaga else "1"
         return mundo["foto"] if "q:foto" in instrucao or o_cliente_ve else "antiga"
@@ -39,7 +42,8 @@ def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "
         if pedido["jpeg"] != foto_do_produto.DESENHO:
             r = {"tipo": "recusada", "motivo": estranha}
         else:
-            r = {"tipo": "guardada", "fotoRef": "t/" + (pedido["envio"] if chave_do_envio else "x")} if confere else {"tipo": "ocupado"}
+            mundo["lidas"] += 1 if rele or mundo["lidas"] == 4 else 0
+            r = {"tipo": "guardada", "fotoRef": "t/" + (pedido["envio"] if mesma_chave else str(uuid.uuid4()))} if confere else {"tipo": "ocupado"}
         return mock.Mock(stdout="\n" + json.dumps({"flag": no_painel, **r}) + "\n", returncode=0)
 
     def no_com(_rota, **corpo):
@@ -108,7 +112,8 @@ class TestMedicao(unittest.TestCase):
             ({"no_painel": ""}, "a flag no painel"),
             ({"estranha": "formato"}, "uma que nao e de ensaio recusa-se"),
             ({"confere": False}, "a nova confere-se"),
-            ({"chave_do_envio": False}, "a nova confere-se"),
+            ({"mesma_chave": False}, "o mesmo envio outra vez"),
+            ({"rele": True}, "o mesmo envio outra vez"),
             ({"troca": False}, "a nova confere-se, no produto"),
             ({"o_cliente_ve": False}, "o cliente ve a nova"),
             ({"apaga": False}, "o ficheiro anterior apaga-se"),
