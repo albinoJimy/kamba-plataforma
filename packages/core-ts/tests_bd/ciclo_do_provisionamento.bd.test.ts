@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 import pg from "pg";
 
-import { ArquivoDoChatwoot, ProvisionadorDoChatwoot, ligarAtendimento } from "../src/hnd/index.ts";
+import { ArquivoDoChatwoot, ProvisionadorDoChatwoot, ligarAtendimento, tenantDaConta } from "../src/hnd/index.ts";
 import { ChaveDoLlmPeloProxy } from "../src/offboarding/index.ts";
 import {
   CicloDoProvisionamento,
@@ -165,7 +165,7 @@ class Mundo {
   }
 
   contas(l: Loja): number {
-    return this.chatwoot.contas.filter((c) => c.name === `kamba-${l.tenant}`).length;
+    return this.chatwoot.contas.filter((c) => tenantDaConta(c.name) === l.tenant).length;
   }
 
   segredos(): string[] {
@@ -222,7 +222,7 @@ async function nasceu(m: Mundo, l: Loja): Promise<void> {
   );
   const valor = m.chaves.segredos[`KAMBA_SECRET_${nomeDaChave(l)}`];
   assert.ok(valor !== undefined, "a chave está no cofre");
-  const conta = m.chatwoot.contas.find((c) => c.name === `kamba-${l.tenant}`)?.id;
+  const conta = m.chatwoot.contas.find((c) => tenantDaConta(c.name) === l.tenant)?.id;
   assert.deepEqual(rows, [{
     nome: "Loja da Ana", tipo: "pme", estado: "onboarding", plano: PLANO_INICIAL, litellm_key_id: resumoDaChave(valor),
     conta, ligada: conta, linhas: 1,
