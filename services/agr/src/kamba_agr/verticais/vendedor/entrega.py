@@ -192,6 +192,41 @@ def _sem_zona(**mais: Any) -> dict[str, Any]:
     return {"modo": tls.ENTREGA, **mais}
 
 
+def _a_levantar(actual: Mapping[str, Any]) -> dict[str, Any]:
+    """Levantar na loja. A entrega que ja estava completa fica ao lado, sem ir ao COM (KAM-646): quem volta atras nao
+    escreve a morada outra vez. So os ids; a morada esta no COM, e a retencao de la apaga-a se ninguem a usar."""
+    return {"modo": tls.LEVANTAMENTO, **_de_antes(actual)}
+
+
+def _a_mudar(actual: Mapping[str, Any]) -> dict[str, Any]:
+    """Volta-se a perguntar como quer receber. `voltou`: a pergunta vem de quem estava a levantar."""
+    antes = _de_antes(actual)
+    voltou = {"voltou": True} if antes and actual.get("modo") == tls.LEVANTAMENTO else {}
+    return {"modo": None, "recusou": True, **antes, **voltou}
+
+
+def _de_antes(actual: Mapping[str, Any]) -> dict[str, Any]:
+    if actual.get("modo") == tls.ENTREGA and actual.get("morada_id") and em_falta(actual) in (None, A_CONFIRMAR):
+        return {"antes": {c: v for c, v in actual.items() if c not in ("antes", "voltou", "feito_em", "pergunta")}}
+    return {"antes": actual["antes"]} if actual.get("antes") else {}
+
+
+async def _a_receber(
+    deps: Dependencias, estado: Mapping[str, Any], actual: Mapping[str, Any]
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Entrega. Quem ja tinha dado a morada nesta compra, e passou por levantar, le-a e diz se serve (KAM-646).
+
+    Quem muda a entrega sem ter passado por levantar quer outra zona ou outra morada, e comeca do principio.
+    """
+    antes = actual.get("antes")
+    if not antes or not (actual.get("voltou") or actual.get("modo") == tls.LEVANTAMENTO):
+        return _sem_zona(**({"recusou": True} if actual.get("recusou") else {})), ()
+    nova, avisos = await _guardar(deps, estado, {**antes, "duvida": True})
+    if nova.get("morada_id") != antes["morada_id"]:
+        nova.pop("duvida", None)  # a de antes ja nao existe, e comeca-se outra
+    return nova, avisos
+
+
 def _por_escrever(escolha: Mapping[str, Any]) -> dict[str, Any]:
     """A mesma zona, com a morada por escrever outra vez. A que la estava larga-se inteira, com o bairro."""
     return {c: v for c, v in escolha.items() if c in ("modo", "zona_id", "bairros", "zonas_da_loja", "recusou", "pode_mudar")}
@@ -341,13 +376,14 @@ async def escolher_por_toque(
     actual = escolha_de(estado)
     if toque == MODO_DE_LEVANTAMENTO:
         # A morada que ja estivesse a meio fica sem encomenda, e a retencao apaga-a.
-        return {"modo": tls.LEVANTAMENTO}, (), {}
+        return _a_levantar(actual), (), {}
     if toque == MODO_POR_MUDAR:
-        return {"modo": None, "recusou": True}, (), {}
+        return _a_mudar(actual), (), {}
     if toque == MODO_DE_ENTREGA:
         # O «Mudar entrega» vem de quem ja viu a zona unica, e quer ver a lista.
-        recusou = {"recusou": True} if actual.get("recusou") else {}
-        return (actual if actual.get("modo") == tls.ENTREGA else _sem_zona(**recusou)), (), {}
+        if actual.get("modo") == tls.ENTREGA:
+            return actual, (), {}
+        return *await _a_receber(deps, estado, actual), {}
     if toque == ZONA_MAIS:
         return _sem_zona(recusou=True), (), {"pagina": 1}
     if toque == ZONA_OUTRA:
@@ -695,17 +731,17 @@ async def _aplicar(
     falta, tipo = em_falta(escolha), dito.tipo
     a_entregar = escolha.get("modo") == tls.ENTREGA
     if tipo == LEVANTAR:
-        return {"modo": tls.LEVANTAMENTO}, ()
+        return _a_levantar(escolha), ()
     if tipo == MUDAR:
         if dito.texto and falta is None:
             return None  # «mudei de ideias» com o carrinho completo pode ser sobre os artigos
-        return {"modo": None, "recusou": True}, ()
+        return _a_mudar(escolha), ()
     if tipo == ENTREGAR:
         if a_entregar:
             return (escolha, ()) if falta is not None and logo_a_seguir else None
         if falta is None and not logo_a_seguir:
             return None
-        return _sem_zona(**({"recusou": True} if escolha.get("recusou") else {})), ()
+        return await _a_receber(deps, estado, escolha)
     if tipo == ESPERA:
         return (escolha, ()) if falta is not None and logo_a_seguir else None
     if tipo == PRECO:

@@ -211,7 +211,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: aresta: um *checkpoint* de antes le-se sem ela.
 #: **1.31.0:** um campo que atravessa turnos, `fotos_vistas`, atras da flag `KAMBA_FOTO_DO_PRODUTO` (KAM-362). Um
 #: *checkpoint* de antes le-se sem ele. Sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.31.0"
+#: **1.31.1:** as chaves `antes` e `voltou` na `entrega` do `cart`, de quem ja tinha dado a morada e passou por levantar, e o
+#: aviso `PEDIDO_JA_REGISTADO` (KAM-646).
+VERSAO_DO_GRAFO: Final = "1.31.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -287,6 +289,9 @@ INTENCOES: Final = (
 #: no `CHECK` fechado da `tool_audit.error_code`, que e uma revisao de base de
 #: dados para um valor que nenhuma linha de auditoria pode levar.
 STALE_CONFIRMATION: Final = "STALE_CONFIRMATION"
+#: KAM-646. Sai sempre **com** o `STALE_CONFIRMATION`, que e por quem o grafo encaminha: o «Confirmar» e do carrinho que ja
+#: deu uma encomenda. A frase e a dele, porque «ja nao esta valida» deixava o cliente sem saber se encomendou.
+PEDIDO_JA_REGISTADO: Final = "PEDIDO_JA_REGISTADO"
 
 #: A consulta de um pedido sem o cliente ter dito qual (KAM-037). **Nao e um dos
 #: onze erros tipados do §6.5** e nao e `NOT_FOUND`, e a distincao e a correccao
@@ -603,6 +608,7 @@ AVISOS: Final = (
     "UPSTREAM_TIMEOUT",
     "UPSTREAM_DOWN",
     STALE_CONFIRMATION,
+    PEDIDO_JA_REGISTADO,
     REFERENCIA_EM_FALTA,
     *PERGUNTAS_DO_IDX,
     ARTIGO_EM_FALTA,

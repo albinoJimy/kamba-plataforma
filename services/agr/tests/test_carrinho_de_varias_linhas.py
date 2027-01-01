@@ -385,6 +385,20 @@ class TestAlterarERemover(ComVariasLinhas):
         self.assertNotIn("Perfume", self.texto)
         self.assertIn("Total: 17 500 Kz", self.texto)
 
+    def test_o_confirmar_de_um_pedido_feito_diz_que_ja_esta_registado(self) -> None:
+        """KAM-646: a recusa e a mesma, e o cliente fica a saber que encomendou."""
+        self.diz("quero comprar uma camisa azul")
+        confirmar = self.opcao("Confirmar")
+        self.toca(confirmar)
+        self.assertEqual(len(self.com.encomendas), 1)
+        for _ in range(2):
+            final = self.toca(confirmar)
+            self.assertIn("STALE_CONFIRMATION", final["avisos"])
+            self.assertIn(FRASE_DO_AVISO["PEDIDO_JA_REGISTADO"], self.texto)
+            self.assertNotIn(FRASE_DO_AVISO["STALE_CONFIRMATION"], self.texto)
+        self.assertEqual(len(self.com.encomendas), 1)
+        self.assertEqual(self.diz("o meu pedido")["intent"], "estado_pedido")
+
     def test_remover_a_ultima_esvazia_e_diz(self) -> None:
         self.diz("quero comprar uma camisa azul")
         confirmar, remover = self.opcao("Confirmar"), self.opcao("Tirar um artigo")

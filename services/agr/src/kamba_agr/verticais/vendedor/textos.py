@@ -81,6 +81,7 @@ from .arestas import (
     REFERENCIA_EM_FALTA,
     REMOVER_QUAL,
     SEM_PEDIDOS_POR_CONCLUIR,
+    PEDIDO_JA_REGISTADO,
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
@@ -992,6 +993,11 @@ FRASE_DO_AVISO: Final = {
     STALE_CONFIRMATION: (
         "Essa confirmação já não está válida. Se ainda quiser comprar, diga-me o "
         "que procura."
+    ),
+    # KAM-646. *Proposta*.
+    PEDIDO_JA_REGISTADO: (
+        "Esse pedido já ficou registado, e não precisa de o confirmar outra vez. Para "
+        "ver como está, escreva: o meu pedido."
     ),
     REFERENCIA_EM_FALTA: (
         "Diga-me o número do pedido e eu consulto-o."
