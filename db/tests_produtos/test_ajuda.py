@@ -67,6 +67,23 @@ class ComLoja(ComFicha):
 
 
 class TestAjuda(ComLoja):
+    # --- pelo preco (KAM-641)
+
+    def test_os_mais_baratos_e_os_que_cabem_no_que_se_quer_gastar(self) -> None:
+        self.moda()
+        self.stock("saia-1", 0)
+        self.produto("alheio", "Fita", 100, tenant=self.tenant_em("ativo"))
+        skus = lambda tecto: [c["sku"] for c in self.pedir("o mais barato", {"pelo_preco": tecto})["candidatos"]]  # noqa: E731
+        self.assertEqual(skus(""), ["cinto-1", "cam-002", "cam-003"], "a esgotada e a da outra loja ficam de fora")
+        self.assertEqual(skus("1300000"), ["cinto-1", "cam-002"])
+        nada = self.pedir("ate 100", {"pelo_preco": "10000"})
+        self.assertEqual(nada["filtros_largados"], ("preco",))
+        self.assertEqual(nada["candidatos"][0]["sku"], "cinto-1")
+
+    def test_o_tecto_que_nao_e_um_valor_recusa_se(self) -> None:
+        with self.assertRaises(self.agr.esp.ErroDeBackend):
+            self.pedir("x", {"pelo_preco": "dois mil"})
+
     # --- alternativas
 
     def test_da_mesma_categoria_as_de_nome_e_preco_mais_perto(self) -> None:
