@@ -135,6 +135,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-628](tickets/KAM-628.md) | O registo diz porque é que o painel não chegou a outro serviço | fix | S | P2 | — |
 | [KAM-644](tickets/KAM-644.md) | O painel aceita os preços como os mostra, e diz a verdade enquanto grava | fix | M | P2 | — |
 | [KAM-648](tickets/KAM-648.md) | O painel deixa de mostrar palavras de máquina, e as definições têm índice | fix | M | P3 | — |
+| [KAM-649](tickets/KAM-649.md) | A KAMBÁ emite o convite com que um comerciante regista a loja | feature | S | P1 | — |
 
 ---
 

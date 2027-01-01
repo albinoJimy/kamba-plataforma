@@ -23,8 +23,10 @@ import hashlib
 import hmac
 import secrets
 import time
+from datetime import datetime, timedelta, timezone
 
 import ligacao
+from tests.portao import bg
 from tests_entrada import node
 from tests_integracao.base import (
     ComServico,
@@ -89,6 +91,18 @@ class TestOOnboardingWebContraABase(ComServico):
     def test_um_convite_valido_serve_o_desafio_lido_da_base(self) -> None:
         codigo, corpo = pedir("GET", self.porta, f"/entrar?c={convite()}")
         self.assertEqual(codigo, 200, f"{corpo[:300]!r}{self.web.diagnostico()}")
+
+    def test_a_ligacao_que_a_consola_emite_serve(self) -> None:
+        """KAM-649: o formato do convite esta escrito em dois sitios, a consola e o `token.ts`."""
+        chave = base64.b64encode(ASSINATURA).decode("ascii")
+        ate = (datetime.now(timezone.utc) + timedelta(days=bg.DIAS_DO_CONVITE_MAXIMO)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for origem in bg.ORIGENS_DO_CONVITE:
+            with self.subTest(origem=origem):
+                ligacao_ = bg.ligacao_do_convite(origem, ate, chave, "https://registo.exemplo.test")
+                codigo, corpo = pedir("GET", self.porta, ligacao_.removeprefix("https://registo.exemplo.test"))
+                self.assertEqual(codigo, 200, f"{corpo[:300]!r}{self.web.diagnostico()}")
+        passada = bg.ligacao_do_convite("convite", "2026-01-01T00:00:00Z", chave, "https://registo.exemplo.test")
+        self.assertEqual(pedir("GET", self.porta, passada.removeprefix("https://registo.exemplo.test"))[0], 403)
 
     def test_um_convite_forjado_responde_403(self) -> None:
         codigo, _ = pedir("GET", self.porta, f"/entrar?c={convite(secrets.token_bytes(32))}")

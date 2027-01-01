@@ -72,7 +72,8 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                dos pagamentos (KAM-533). Responde tambem aos casos que nenhuma
                outra lista mostra: um numero trocado, um teste falhado e a
                suspensao de uma loja (KAM-540). E publica os textos dos contratos (KAM-546).
-    documentos ver os documentos de um registo e decidi-lo (KAM-531), e devolver a
+    documentos ver os documentos de um registo e decidi-lo (KAM-531), emitir a ligacao com que um
+               comerciante se regista (KAM-649, tambem nos pagamentos), e devolver a
                loja ao dono que perdeu o telemovel (KAM-556): duas pessoas, cada
                uma com metade do codigo que ele escreve. A mesma consola, com a
                linha da chave `documentos:<pessoa>`. Em `staging` e em `prod`.
@@ -132,6 +133,7 @@ from __future__ import annotations
 import base64
 import dataclasses
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -217,6 +219,7 @@ ACCOES_DE_PAGAMENTOS = {
     "acabar-parcela": "acabar-parcela <id>         uma pessoa; acaba um acordo ou desliga um modulo, no mes seguinte",
     "propor-conta": "propor-conta                a primeira de duas pessoas; a conta onde a KAMBA recebe",
     "confirmar-conta": "confirmar-conta <id>        a segunda pessoa, que escreve o IBAN inteiro",
+    "convidar": "convidar [<origem>] [<dias>]  uma pessoa; da a ligacao com que um comerciante abre o registo da loja dele",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DE_DOCUMENTOS = {
@@ -226,6 +229,7 @@ ACCOES_DE_DOCUMENTOS = {
     "recusar-caso": "recusar-caso <id>           uma pessoa; o dono pode recorrer uma vez, e decide-o outra",
     "pedir-documento": "pedir-documento <id> <tipo>  nif, alvara, bi ou banco; o dono volta a manda-lo",
     "lojas": ACCOES_DE_PAGAMENTOS["lojas"],
+    "convidar": ACCOES_DE_PAGAMENTOS["convidar"],
     "recuperacoes": "recuperacoes                os pedidos para devolver uma loja ao dono que perdeu o telemovel",
     "abrir-recuperacao": "abrir-recuperacao <loja>    uma pessoa; ainda nada muda na loja",
     "confirmar-dono": "confirmar-dono <id>         duas pessoas, depois de `abrir` o bilhete; cada uma da metade do codigo ao dono",
@@ -264,7 +268,7 @@ LINHAS_DE_REGISTO = 500
 #: que um pedido traga um texto arbitrariamente grande.
 RAZAO_MAXIMA = 500
 
-#: O `entity_id` e `<ambiente>/<host>`, e o `audit_log` limita-o a 256.
+#: O `entity_id` e `<ambiente>/<host>` (um convite junta-lhe mais: `Sessao.entidade_de`), e o `audit_log` limita-o a 256.
 TECTO_DO_TEXTO = 256
 
 #: A porta da base. `%s`, que e o estilo do `pg8000` e do `psycopg`.
@@ -376,6 +380,14 @@ class Sessao:
     @property
     def entidade(self) -> str:
         return f"{self.ambiente}/{self.host}"
+
+    def entidade_de(self, pedido: PedidoDeAccao) -> str:
+        """O `entity_id` da linha de uma accao. Um convite diz-se em claro, porque nao deixa rasto noutro lado: uma decisao
+        fica na tabela do que decidiu, e o resumo sozinho nao se le (KAM-649)."""
+        if pedido.accao != "convidar":
+            return self.entidade
+        origem, ate = pedido.dados
+        return f"{self.entidade}/convite/{origem}/ate/{ate}/por/{self.pessoa}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -860,7 +872,7 @@ def accao(
     **A ordem e o produto**, como na abertura: o `gravar` da linha tem de
     voltar sem erro antes de o `correr` ser chamado. O actor e o `entity_id`
     da linha sao os da sessao aberta; do pedido so vem a accao e o servico,
-    ambos de listas fechadas.
+    ambos de listas fechadas, e de um convite a origem e o prazo.
 
     A entrada num contentor anota primeiro o servico (`anotar`), para que o
     fim da sessao o reinicie. Sem anotador, ou se a anotacao falhar, nao entra.
@@ -885,7 +897,7 @@ def accao(
             return SAIDA_SEM_REGISTO
     try:
         gravar(
-            ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade,
+            ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade_de(pedido),
             resumo_da_accao(sessao_aberta, pedido),
         )
     except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
@@ -1283,6 +1295,8 @@ PROVAS_DO_DONO = ("presencial", "videochamada")
 LETRAS_DO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 #: `perguntar(sql, variaveis)` -> o que a base devolveu; levanta se recusou.
 Perguntar = "Callable[[str, dict[str, str]], str]"
+#: `valores(nome, ...)` -> os valores do `Secret` da pilha, por essa ordem; levanta se faltar um (KAM-649).
+Valores = "Callable[..., list[str]]"
 
 SQL_LER = "SELECT platform.breakglass_ler(:'o_que', :'alvo');\n"
 #: Um registo por aprovar ainda nao e uma loja, e a `breakglass_ler` nao o ve (KAM-531).
@@ -1375,6 +1389,47 @@ SQL_DECIDIR = {
     "repetir-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'repetir', :'motivo', :'pessoa')"),
     "desfazer-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'desfazer', :'motivo', :'pessoa')"),
 }
+# --- O convite de um comerciante (KAM-649) -------------------------------------
+#
+# A ligacao `/entrar?c=...` do `packages/core-ts/src/inscricao/token.ts`, assinada aqui com a chave do `onboarding-web`, que o
+# portao le do cluster a cada convite e nunca guarda nem mostra. O convite so abre o formulario: quem se regista prova na mesma o
+# telefone, entrega os documentos e passa pela avaliacao.
+
+#: O `DOMINIO_DO_CONVITE` e as `ORIGENS` do `onboarding-web`. Um ensaio confere que ele aceita o que daqui sai.
+DOMINIO_DO_CONVITE = b"kamba/onboarding/entrar/v1\x00"
+ORIGENS_DO_CONVITE = ("convite", "contabilista", "anuncio")
+#: *Proposta*. O maximo e a espera da troca da chave (RB-K07 §3.11): mais do que isso, uma troca matava convites vivos.
+DIAS_DO_CONVITE, DIAS_DO_CONVITE_MAXIMO = 7, 30
+_INSTANTE = "%Y-%m-%dT%H:%M:%SZ"
+_ORIGEM_DAS_PAGINAS = re.compile(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?")
+
+
+def _pedido_de_convite(partes: list[str], agora: Callable[[], datetime]) -> PedidoDeAccao:
+    """Os `dados` sao a origem e o instante em que acaba: e isso que fica escrito, antes de haver ligacao."""
+    origem = partes.pop(0) if partes and not partes[0].isdigit() else "convite"
+    dias = partes.pop(0) if partes else str(DIAS_DO_CONVITE)
+    if partes or origem not in ORIGENS_DO_CONVITE or not re.fullmatch(r"[0-9]{1,2}", dias) \
+            or not 1 <= int(dias) <= DIAS_DO_CONVITE_MAXIMO:
+        raise PedidoInvalido(f"escreve-se assim: convidar [<origem>] [<dias>]. A origem e uma destas: {', '.join(ORIGENS_DO_CONVITE)}; "
+                             f"os dias vao de 1 a {DIAS_DO_CONVITE_MAXIMO}")
+    return PedidoDeAccao("convidar", dados=(origem, (agora() + timedelta(days=int(dias))).astimezone(timezone.utc).strftime(_INSTANTE)))
+
+
+def _b64url(octetos: bytes) -> str:
+    return base64.urlsafe_b64encode(octetos).rstrip(b"=").decode("ascii")
+
+
+def ligacao_do_convite(origem: str, ate: str, chave_em_base64: str, paginas: str) -> str:
+    """A ligacao que se manda ao comerciante. Nao leva nada sobre ele."""
+    # O `onboarding-web` aceita a chave sem o `=` do fim.
+    chave = base64.b64decode(chave_em_base64.rstrip("=") + "=" * (-len(chave_em_base64.rstrip("=")) % 4), validate=True)
+    if len(chave) != 32 or not _ORIGEM_DAS_PAGINAS.fullmatch(paginas):
+        raise ValueError("a chave ou o endereco das paginas nao servem")
+    segundos = int(datetime.strptime(ate, _INSTANTE).replace(tzinfo=timezone.utc).timestamp())
+    texto = f"{origem}.{segundos}.{_b64url(secrets.token_bytes(8))}".encode("ascii")
+    return f"{paginas}/entrar?c={_b64url(texto)}.{_b64url(hmac.digest(chave, DOMINIO_DO_CONVITE + texto, 'sha256'))}"
+
+
 #: A lista onde se procura a loja do que se decide.
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
              "aprovar-nome": "nomes", "recusar-nome": "nomes",
@@ -1850,7 +1905,9 @@ def _o_que_pedem_os_custos(partes: list[str]) -> tuple[str, str, str]:
     return f"{mes}-01", fixo.replace(",", "."), cambio.replace(",", ".")
 
 
-def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
+def pedido_de_pagamentos(
+    linha: str, perguntar_a_pessoa: Callable[[str], str], agora: Callable[[], datetime] = agora_utc,
+) -> PedidoDeAccao:
     """O pedido de uma linha da consola. Os `dados` vao por esta ordem: `(alvo)` a ler,
     `(loja ou vazio, alvo, motivo, prova)` a decidir."""
     accao_, _, resto = linha.strip().partition(" ")
@@ -1864,6 +1921,8 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         return PedidoDeAccao(accao_)
     if accao_ == "custos":
         return PedidoDeAccao(accao_, dados=_o_que_pedem_os_custos(partes))
+    if accao_ == "convidar":
+        return _pedido_de_convite(partes, agora)
     if accao_ == "lojas":
         if not partes:
             raise PedidoInvalido("falta parte do nome da loja")
@@ -2161,6 +2220,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
 
 def correr_pagamentos(
     sessao_aberta: Sessao, perguntar: Perguntar, saida=None, ler_linha: Callable[[str], str] = input,
+    valores: Valores | None = None,
 ) -> Correr:
     """O `Correr` da consola de pagamentos. **A pessoa e a da sessao**, e de mais lado nenhum."""
 
@@ -2220,7 +2280,25 @@ def correr_pagamentos(
         for linha in texto.split("\n"):
             print(_limpo(linha), file=saida or sys.stdout, flush=True)
 
+    def convidar(origem: str, ate: str) -> int:
+        try:
+            if valores is None:
+                raise ValueError("esta consola nao fala com o cluster")
+            chave, paginas = valores("KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA", "ONBOARDING_ORIGEM")
+            ligacao = ligacao_do_convite(origem, ate, chave, paginas.rstrip("/"))
+        except _Sinal:
+            raise
+        except Exception as falha:  # noqa: BLE001 - a mensagem podia trazer a chave; diz-se so a classe
+            dizer(f"nao ha convite: nao li do cluster a chave ou o endereco das paginas, ou nao servem ({type(falha).__name__}).")
+            return 1
+        fim = datetime.strptime(ate, _INSTANTE).replace(tzinfo=timezone.utc).astimezone(LUANDA)
+        dizer(f"{ligacao}\nvale ate {fim:%Y-%m-%d %H:%M} de Luanda. Mande-a so ao comerciante: quem a tiver pode usa-la, mais do que "
+              "uma vez, e nao se anula. Ficou registado quem a emitiu e ate quando vale.")
+        return 0
+
     def correr(pedido: PedidoDeAccao, _segundos: float) -> int:
+        if pedido.accao == "convidar":
+            return convidar(*pedido.dados)
         try:
             if pedido.accao == "mensalidades" or pedido.accao in SQL_DA_MENSALIDADE:
                 return da_mensalidade(pedido)
@@ -2321,13 +2399,13 @@ def correr_pagamentos(
 def consola_de_pagamentos(
     sessao_aberta: Sessao, gravar: Gravar, perguntar: Perguntar,
     ler_linha: Callable[[str], str] = input, saida=None, erro=None,
-    agora: Callable[[], datetime] = agora_utc,
+    agora: Callable[[], datetime] = agora_utc, valores: Valores | None = None,
 ) -> int:
     """A sessao de pagamentos, em vez da *shell*: um comando por linha, cada um com a sua
     linha `breakglass.action` antes. Devolve o codigo do ultimo."""
     saida, erro = saida or sys.stdout, erro or sys.stderr
     print(f"{sessao_aberta.perfil}: e {sessao_aberta.pessoa}. `ajuda` mostra os comandos, `sair` fecha.", file=saida, flush=True)
-    correr = correr_pagamentos(sessao_aberta, perguntar, saida, ler_linha)
+    correr = correr_pagamentos(sessao_aberta, perguntar, saida, ler_linha, valores)
     codigo = 0
     while agora() < sessao_aberta.prazo:
         try:
@@ -2338,7 +2416,7 @@ def consola_de_pagamentos(
                 if linha:
                     print("\n".join(ACCOES_DA_CONSOLA[a] for a in ACCOES_DO_PERFIL[sessao_aberta.perfil]), file=saida, flush=True)
                 continue
-            pedido = pedido_de_pagamentos(linha, ler_linha)
+            pedido = pedido_de_pagamentos(linha, ler_linha, agora)
         except EOFError:
             return codigo
         except (PedidoInvalido, UnicodeError) as motivo:
@@ -2414,6 +2492,17 @@ class Base:
             env=dict(os.environ) if self.espaco else dict(os.environ, PGPASSWORD=self.senha),
             capture_output=True, timeout=30, check=True,
         ).stdout
+
+    def valores(self, *nomes: str, executar=subprocess.run) -> list[str]:
+        """Valores do `Secret` da pilha, pela ordem pedida, sem os escrever em lado nenhum. Um que falte levanta."""
+        modelo = '{{"\\n"}}'.join(f'{{{{index .data "{nome}" | base64decode}}}}' for nome in nomes)
+        lidos = executar(
+            ["/usr/local/bin/k3s", "kubectl", "-n", self.espaco, "get", "secret", f"{self.espaco}-valores", "-o", f"go-template={modelo}"],
+            text=True, encoding="utf-8", capture_output=True, timeout=30, check=True,
+        ).stdout.split("\n")
+        if len(lidos) != len(nomes) or not all(lidos):
+            raise ValueError("falta um valor no Secret da pilha")
+        return lidos
 
 
 def variaveis_da_linha(accao_: str, actor: str, entidade: str, payload: bytes) -> dict[str, str]:
@@ -2560,7 +2649,8 @@ def _sessao_de_pagamentos(pedido: Pedido, base: Base) -> int:  # pragma: no cove
         signal.setitimer(signal.ITIMER_REAL, max(segundos, 1.0))
         try:
             return consola_de_pagamentos(
-                sessao_do_pedido(pedido), gravar, lambda sql, variaveis: base.correr(sql, variaveis))
+                sessao_do_pedido(pedido), gravar, lambda sql, variaveis: base.correr(sql, variaveis),
+                valores=base.valores if base.espaco else None)
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
 
