@@ -132,6 +132,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-629](tickets/KAM-629.md) | O arranque do AGR desliga todas as variáveis de telemetria que a biblioteca lê | fix | S | P2 | — |
 | [KAM-631](tickets/KAM-631.md) | Dois artigos numa frase entram no plural e com «pra levantar hoje» | fix | S | P2 | KAM-598 |
 | [KAM-632](tickets/KAM-632.md) | O dono deixa de receber um botão de menu que não abre nada | fix | S | P2 | KAM-599 |
+| [KAM-634](tickets/KAM-634.md) | Um aviso ao cliente não espera pela resposta a uma mensagem que um colega já tratou | fix | S | P3 | KAM-475 |
 
 ---
 

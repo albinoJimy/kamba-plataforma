@@ -1982,7 +1982,8 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **Com um colega**, a conversa do Chatwoot recebe uma nota privada, pela rota `POST /internal/nota` do HND. É só então que se
   conta `entregue_ao_hnd`. Com o dono ou em pausa não há nota: o painel mostra «Cliente por avisar».
 - **Na volta ao assistente**, por qualquer caminho, sai **um** aviso por pedido, com o pedido relido. O que já não é verdade
-  cala-se, com o motivo escrito na linha. Se foi uma mensagem do cliente que devolveu a conversa, a resposta dela sai primeiro.
+  cala-se, com o motivo escrito na linha. Se foi uma mensagem do cliente que devolveu a conversa, a resposta dela sai primeiro;
+  se foi a loja que a devolveu, o aviso não espera por essa mensagem, que era para o colega (KAM-634).
 - **O `conversation.mode_changed` e o `conversation.notice_held` fazem a mesma coisa**: ler o modo de agora, sob a tranca, e agir
   sobre o que está guardado. Por isso a ordem em que chegam não importa.
 - **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
@@ -3400,3 +3401,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.126 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |
 | 1.127 | 2027-01-01 | KAM-629 | §4 e §5: as quatro variáveis que o `langsmith` lê ficam impostas a `false` |
 | 1.128 | 2027-01-01 | KAM-631, KAM-632 | §7-B: os vários artigos no plural e com o modo de receber, e o menu do cliente que não chega ao dono |
+| 1.129 | 2027-01-01 | KAM-634 | §7-F: um aviso guardado não espera pela resposta a uma mensagem que um colega já tratou |

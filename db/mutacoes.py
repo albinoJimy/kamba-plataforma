@@ -11050,6 +11050,13 @@ MUTACOES = [
      'if estado.get("persona") == PERSONA_DONO:', "if False:", AGR_UNIT),
     ("achados: «menu» do dono volta a frase de sempre", AG_DONO_NOS,
      "MSG_O_QUE_SE_FAZ_AQUI if menu else MSG_FORA_DE_AMBITO", "MSG_FORA_DE_AMBITO", AGR_UNIT),
+    # KAM-634: o aviso guardado nao espera pela resposta a uma mensagem que era para o colega.
+    ("guardados: o que a loja ja tratou volta a prender o aviso", "services/agr/src/kamba_agr/eventos/guardados.py",
+     "h.status = 'resumed' AND h.resumed_at >= c.last_inbound_at", "false", AGR),
+    ("guardados: uma devolucao antiga cala a espera", "services/agr/src/kamba_agr/eventos/guardados.py",
+     "h.status = 'resumed' AND h.resumed_at >= c.last_inbound_at", "h.status = 'resumed'", AGR),
+    ("guardados: a devolucao de outra conversa cala a espera", "services/agr/src/kamba_agr/eventos/guardados.py",
+     "h.conversation_id = c.id\n                  AND h.status = 'resumed'", "true\n                  AND h.status = 'resumed'", AGR),
     ("achados: o painel deixa de saber que o cliente nao tem escolha", f"{PREPARACAO}/vista.ts",
      "const saidas = aberta ? ", "const saidas = !aberta ? ", "tests_entrada"),
     # KAM-603. Morrem no `test_aviso_do_ritmo.py` do AGR, menos as duas da base.

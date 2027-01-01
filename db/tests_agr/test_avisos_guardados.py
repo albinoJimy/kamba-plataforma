@@ -339,3 +339,39 @@ class TestGuardadosNaBase(ComAgr):
             (self.conversa.tenant_id, f"ensaio:{uuid.uuid4()}", self.conversa.contact_id, self.conversa.conversation_id),
         )
         self.assertFalse(por_responder())
+
+    def test_o_que_a_loja_ja_tratou_nao_fica_por_responder(self) -> None:
+        """KAM-634: a loja devolve a conversa, e a mensagem de antes era para o colega."""
+        passagem = self.abrir_handoff(self.conversa)
+
+        def por_responder(mensagem_ha: int, devolvida_ha: int, estado: str = "resumed") -> bool:
+            self.semente.execute(
+                "UPDATE platform.conversations SET last_inbound_at = now() - make_interval(secs => %s) WHERE id = %s",
+                (mensagem_ha, self.conversa.conversation_id),
+            )
+            self.semente.execute(
+                "UPDATE platform.handoffs SET status = %s, resumed_at = now() - make_interval(secs => %s) "
+                " WHERE handoff_id = %s",
+                (estado, devolvida_ha, passagem),
+            )
+            return self.na_app(
+                self.conversa.tenant_id,
+                lambda cursor: g.mensagem_por_responder(
+                    cursor, tenant_id=self.conversa.tenant_id, conversation_id=self.conversa.conversation_id
+                ),
+            )
+
+        self.assertFalse(por_responder(mensagem_ha=90, devolvida_ha=5))
+        self.assertTrue(por_responder(mensagem_ha=5, devolvida_ha=90), "escreveu depois: o assistente responde-lhe")
+        self.assertTrue(por_responder(mensagem_ha=90, devolvida_ha=5, estado="cancelled"), "nao foi a loja")
+
+        # Outra conversa do mesmo contacto, devolvida agora, nao diz nada sobre esta.
+        outra = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.conversations (id, tenant_id, contact_id, channel_id, mode) VALUES (%s, %s, %s, %s, 'bot')",
+            (outra, self.conversa.tenant_id, self.conversa.contact_id, factories.canal(self.semente, self.conversa.tenant_id)),
+        )
+        self.semente.execute(
+            "UPDATE platform.handoffs SET conversation_id = %s WHERE handoff_id = %s", (outra, passagem)
+        )
+        self.assertTrue(por_responder(mensagem_ha=90, devolvida_ha=5), "a passagem e de outra conversa")
