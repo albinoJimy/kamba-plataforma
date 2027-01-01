@@ -33,6 +33,7 @@ from ...tls.correccao import respondeu_a_correccao
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
+from ...tls.entrega import ENTREGA
 from . import leitura_da_sugestao as da_sugestao
 from . import sugestoes
 from .ajuda import escreveu_uma_referencia, quantas_do_codigo
@@ -49,7 +50,7 @@ from .apoio import (
     registar_entrada,
 )
 from .arestas import INTENCOES
-from .assuntos import CONTACTO, DESCONTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
+from .assuntos import CONTACTO, DESCONTO, DESPEDIDA, DIA_DA_ENTREGA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .classificador import PERIGO
@@ -64,6 +65,7 @@ from .escolha import (
 )
 from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
+from .entrega import escolha_de as escolha_da_entrega
 from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
 from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
@@ -88,6 +90,7 @@ from .leitura import (
     so_pelo_preco,
     so_sim_ou_nao,
 )
+from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
 from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
@@ -340,7 +343,10 @@ def classify(deps: Dependencias):
 
     def _servir(estado: dict[str, Any], dito: str, aberta: Aberta | None) -> dict[str, Any]:
         """O caminho de um assunto. **Nenhum muda o carrinho nem o pedido**: mostra-se, ou oferece-se o colega."""
-        if dito in (DESPEDIDA, PAGAR, MUDAR_A_ENTREGA) and (por_fechar := _por_fechar(estado, aberta)) is not None:
+        com_as_opcoes = dito in (DESPEDIDA, PAGAR, MUDAR_A_ENTREGA, DIA_DA_ENTREGA)
+        if com_as_opcoes and (por_fechar := _por_fechar(estado, aberta)) is not None:
+            if dito == DIA_DA_ENTREGA:
+                por_fechar["escolha_do_turno"] = {**por_fechar["escolha_do_turno"], "frase": "dia_com_a_loja"}
             return por_fechar
         if dito == PAGAR and estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
             dito = DESPEDIDA  # sem opcoes a mostrar: o texto diz que falta registar o pedido, e como se continua
@@ -687,6 +693,10 @@ def classify(deps: Dependencias):
         ):
             # KAM-387: «quero esse» a frente de varios. Nenhum e «esse»: mostram-se outra vez.
             return _repetir(estado, aberta.opcoes, "ambigua")
+        if deps.entrega and intencao not in ("humano", "comprar") and fala_de_quando(
+            texto, escolha_da_entrega(estado).get("modo") == ENTREGA
+        ):
+            return _servir(estado, DIA_DA_ENTREGA, aberta)  # KAM-642
         if deps.ajuda_na_pesquisa and intencao in (None, "produto", "preco_stock") and so_pelo_preco(texto):
             # KAM-641. «o mais barato» e «alguma coisa até 2000» nao nomeiam nada: o `retrieve` le os precos.
             return {"intent": "preco_stock"}

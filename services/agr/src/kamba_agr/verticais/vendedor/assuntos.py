@@ -21,8 +21,10 @@ DESPEDIDA, PAGAR, TAXA, CONTACTO = "despedida", "pagar", "taxa", "contacto"
 POS_VENDA, MUDAR_A_ENTREGA, CORRIGIR_DADOS = "pos_venda", "mudar_a_entrega", "corrigir_dados"
 #: KAM-641. Nao vem daqui: le-o o `classify`, depois de ver se ha um orcamento a negociar com o dono.
 DESCONTO: Final = "desconto"
+#: KAM-642. Tambem do `classify`, que sabe se o carrinho e para entregar.
+DIA_DA_ENTREGA: Final = "dia_da_entrega"
 #: Os que se respondem com um texto fixo, pelo `safe_reply`.
-COM_TEXTO: Final = (DESPEDIDA, POS_VENDA, MUDAR_A_ENTREGA, CORRIGIR_DADOS, DESCONTO)
+COM_TEXTO: Final = (DESPEDIDA, POS_VENDA, MUDAR_A_ENTREGA, CORRIGIR_DADOS, DESCONTO, DIA_DA_ENTREGA)
 
 #: A palavra que o modelo devolve -> o assunto. O modelo so escolhe: quem responde e o codigo.
 DO_MODELO: Final = {
@@ -187,6 +189,7 @@ __all__ = [
     "CORRIGIR_DADOS",
     "DESCONTO",
     "DESPEDIDA",
+    "DIA_DA_ENTREGA",
     "DO_MODELO",
     "MUDAR_A_ENTREGA",
     "PAGAR",

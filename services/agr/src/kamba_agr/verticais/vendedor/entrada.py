@@ -23,6 +23,7 @@ from ...guardas.classificador import DUVIDA, VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import sem_o_turno, substituicao_na_janela
 from ...llm.erros import ErroDeLlm
 from ...handoff.portas import HandoffIndisponivel
+from ...tls.entrega import ENTREGA
 from .ajuda import escreveu_uma_referencia
 from .apoio import (
     Dependencias,
@@ -41,13 +42,14 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
-from .entrega import com_o_que_se_tirou, espera_localizacao, ler_a_resposta
+from .entrega import com_o_que_se_tirou, escolha_de, espera_localizacao, ler_a_resposta
 from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
 from .assuntos import assunto_do_turno
 from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, so_pelo_preco
+from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo
 
 
@@ -482,6 +484,7 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
         or assunto_do_turno(estado) is not None  # KAM-583
         or so_pelo_preco(texto) is not None  # KAM-641
         or pede_desconto(texto)
+        or (deps.entrega and fala_de_quando(texto, escolha_de(estado).get("modo") == ENTREGA))  # KAM-642
         or fala_dos_dados(deps, estado, texto)
         or diz_qual_cancelar(estado)
         or resposta_escrita(estado) is not None
