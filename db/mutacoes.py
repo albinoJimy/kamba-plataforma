@@ -17003,6 +17003,7 @@ FORA_DO_AGR_UNIT = (
     "test_jornada_do_vendedor",
     "test_ligacao",
     "test_llm_destinos",
+    "test_llm_tecto",
     "test_llm_screening",
     "test_mensagens",
     "test_metricas",
