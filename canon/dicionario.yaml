@@ -40874,6 +40874,30 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.236"
+    conceito: "As listas da página"
+    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer}"
+    literais:
+      - "gestao_leituras.lista"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por-nascer"
+    nomes:
+      - "gestao_leituras.lista"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por"
+      - "nascer"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
     conceito: "Passá-las para a auditoria"
     canonico: "platform.gestao_leituras_encadear()"
     literais:
@@ -46690,6 +46714,18 @@ dominios:
       - "acertar_contador"
     seccao: "3.234"
     conceito: "O que se faz"
+    so_no_registo: false
+  - coluna: "gestao_leituras.lista"
+    valores:
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por-nascer"
+    seccao: "3.236"
+    conceito: "As listas da página"
     so_no_registo: false
 
 variantes:

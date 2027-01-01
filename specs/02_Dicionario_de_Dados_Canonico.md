@@ -7882,6 +7882,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
 | Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
 | O registo de cada leitura | `platform.gestao_leituras` (`chave_hash`, `pessoa`, `lista`, `sessao`, `aberta_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
+| As listas da página | `gestao_leituras.lista` ∈ {`casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`} | — | *proposta*. São comandos da consola com o mesmo nome |
 | Passá-las para a auditoria | `platform.gestao_leituras_encadear()` | — | *proposta*. Corre no `onboarding-lote`, a cada volta. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id`, `gestao/<lista>/<sessão>` em `entity_id` e o resumo da chave em `payload_hash`. A página não escreve na cadeia, para não a poder prender |
 
 ## 4. Itens que continuam por decidir

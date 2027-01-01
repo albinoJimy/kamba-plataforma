@@ -778,6 +778,8 @@ class TestConvencoes(ComBase):
                 # `lg`/`media`, `pa` para o par dos confirmadores e `re`
                 # depois de `price_quotes`.
                 ("fraud_signals", "id", "bigint", None),
+                # KAM-651: a chave de uma leitura da pagina dos gestores, so o resumo.
+                ("gestao_leituras", "chave_hash", "bytea", None),
                 ("handoff_accounts", "provedor", "text", None),
                 ("handoff_accounts", "tenant_id", "uuid", None),
                 # KAM-019: a chave da passagem e **texto e derivada** —
