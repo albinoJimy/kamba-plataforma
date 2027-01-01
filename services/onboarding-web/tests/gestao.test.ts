@@ -35,7 +35,7 @@ const mudanca = (em: string, mais: Linha = {}): Linha => ({
   em, confirmada: false, fonte: "conta", com_codigo: false, por_sms: false, banco: null, depois: null, banco_antes: null, antes: null,
   titular_mudou: null, dono_novo: false, ...mais });
 const conta = (mudancas: Linha[], n = 1): Linha => ({
-  mudancas, agora: { banco: "BIC", fim: "4321" }, nif: "8877", pagas: { n, minor: 4_500_000 }, por_pagar: { n: 1, minor: 1_250_000 } });
+  mudancas, agora: { banco: "BIC", fim: "4321", instrucoes: false }, resposta: null, a_suspender: null, nif: "8877", pagas: { n, minor: 4_500_000 }, por_pagar: { n: 1, minor: 1_250_000 } });
 
 const ler = (dados: Partial<Record<Lista, Linha[]>>, pedidas: string[] = []) => async (lista: Lista): Promise<readonly Linha[]> => {
   pedidas.push(lista);
@@ -133,9 +133,20 @@ test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à 
   assert.equal(caso?.urgente, true);
   const factos = JSON.stringify(caso?.factos);
   assert.match(factos, /30\/12\/2026, 10:12: mudou a conta\. Sem código do dono/);
-  assert.match(factos, /de BAI, acaba em 9876, para BFA, acaba em 1234\. O titular também mudou\. Confirmada/);
+  assert.match(factos, /de «BAI», acaba em 9876, para «BFA», acaba em 1234\. O titular também mudou\. Confirmada/);
   assert.match(factos, /3 encomendas, 45 000 Kz/);
   assert.match(factos, /\["Responder até","02\/01\/2027, 12:00"\]/);
+
+  assert.match(factos, /conta desta loja","nenhuma"/);
+
+  const com = (mais: Linha) => casosDaLista("casos", [{ ...grave, conta: { ...conta([mudanca("2026-12-30T09:12:00Z")]), ...mais } }])[0];
+  const mandada = com({ a_suspender: "2026-12-30T10:00:00Z", resposta: { em: "2026-12-30T10:00:00Z", decisao: "rejeitar", instancia: "primeira" } });
+  assert.equal(mandada?.urgente, false);
+  assert.match(mandada?.espera ?? "", /já mandou suspender esta loja, a 30\/12\/2026, 11:00/);
+  assert.deepEqual(mandada?.respostas.map((r) => r.comando), ["nao-suspender"]);
+  assert.match(JSON.stringify(mandada?.factos), /conta desta loja","suspender, a 30/);
+  assert.match(JSON.stringify(com({ agora: { banco: null, fim: null, instrucoes: true } })?.factos), /não há IBAN escrito no painel\. Há também instruções/);
+  assert.match(JSON.stringify(com({ agora: null })?.factos), /não há conta escrita no painel"/);
 
   const suspensa = casosDaLista("casos", [grave, linha({ id: "s", especie: "loja_suspensa", causa: "a conta" })]);
   const dela = suspensa.find((c) => c.id === "grave");
