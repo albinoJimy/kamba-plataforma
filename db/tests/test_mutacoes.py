@@ -751,6 +751,25 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
                 with self.subTest(suite=suite, modulo=modulo):
                     self.assertTrue((pasta / f"{modulo}.py").is_file())
 
+    def test_as_novas_sao_as_que_a_base_nao_tem_iguais(self) -> None:
+        """Uma acrescentada e uma mudada contam; uma igual e uma retirada, nao."""
+        base = 'MUTACOES = [("fica", "f", "a", "b"), ("muda", "f", "a", "b"), ("sai", "f", "a", "b")]\n'
+        agora = [("fica", "f", "a", "b"), ("muda", "f", "a", "c"), ("entra", "f", "a", "b", "tests_chr")]
+        feito = unittest.mock.Mock(stdout=base)
+        with (
+            unittest.mock.patch.object(mutacoes, "MUTACOES", agora),
+            unittest.mock.patch.object(mutacoes.subprocess, "run", return_value=feito),
+        ):
+            self.assertEqual([m[0] for m in mutacoes.novas("main")], ["muda", "entra"])
+
+    def test_novas_sem_nenhuma_sai_com_zero_e_com_uma_base_que_nao_existe_sai_com_dois(self) -> None:
+        """Sem a base nao se sabe o que e novo: «nenhuma» seria um aviso que nunca avisa."""
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with unittest.mock.patch.object(mutacoes, "novas", return_value=[]):
+                self.assertEqual(mutacoes.main(["python", "--novas", "main"]), 0)
+                self.assertEqual(mutacoes.main(["python", "trust", "--novas", "main"]), 2)
+            self.assertEqual(mutacoes.main(["python", "--novas", "commit-que-nao-existe"]), 2)
+
     def test_cada_ensaio_de_base_do_node_e_lancado_por_uma_suite(self) -> None:
         """Os `tests_bd/*.bd.test.ts` correm pelo nome, e um que ninguem nomeie nao corre: nem no CI, nem na noite.
 

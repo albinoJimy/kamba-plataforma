@@ -17527,6 +17527,21 @@ def escolhidas(filtro: str) -> list:
     ]
 
 
+def novas(base: str) -> list:
+    """As mutacoes que esta arvore acrescenta ou muda em relacao a `base`, um commit.
+
+    A lista da base le-se do `mutacoes.py` dela, com os ficheiros desta arvore.
+    shortcut: uma mutacao igual que passe a incidir noutra migracao nao conta como nova; revê-se se uma viver por isso.
+    """
+    fonte = subprocess.run(
+        ["git", "show", f"{base}:db/mutacoes.py"], cwd=RAIZ, check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+    espaco = {"__name__": "mutacoes_da_base", "__file__": str(Path(__file__).resolve())}
+    exec(compile(fonte, "<mutacoes da base>", "exec"), espaco)  # noqa: S102 - e o nosso ficheiro, noutro commit
+    antes = {tuple(m) for m in espaco["MUTACOES"]}
+    return [m for m in MUTACOES if tuple(m) not in antes]
+
+
 def _paralelo() -> int:
     valor = os.environ.get("KAMBA_MUTACOES_PARALELO", "8")
     # `isdigit` aceita o que `int` recusa (algarismos em expoente, por exemplo).
@@ -17681,6 +17696,7 @@ def main(argumentos: list[str]) -> int:
         return aprender(argumentos[1])
     try:
         argumentos, fatia = _opcao(argumentos, "--fatia")
+        argumentos, base = _opcao(argumentos, "--novas")
     except ValueError as erro:
         print(erro, file=sys.stderr)
         return 2
@@ -17690,7 +17706,7 @@ def main(argumentos: list[str]) -> int:
         if posicional.startswith("--"):
             print(
                 f"{posicional!r} nao e um filtro nem um Python: as opcoes desta "
-                "prova sao `--aplicaveis` (sozinha) e `--fatia i/n`",
+                "prova sao `--aplicaveis` (sozinha), `--fatia i/n` e `--novas <commit>`",
                 file=sys.stderr,
             )
             return 2
@@ -17705,6 +17721,18 @@ def main(argumentos: list[str]) -> int:
     filtro = argumentos[1] if len(argumentos) > 1 else ""
 
     lista = escolhidas(filtro)
+    if base is not None:
+        if filtro or fatia is not None:
+            print("--novas nao se combina com um filtro nem com --fatia", file=sys.stderr)
+            return 2
+        try:
+            lista = novas(base)
+        except subprocess.CalledProcessError as erro:
+            print(f"nao consegui ler a lista de {base!r}: {erro.stderr.strip()}", file=sys.stderr)
+            return 2
+        print(f"{len(lista)} mutacao(oes) nova(s) ou mudada(s) desde {base}", flush=True)
+        if not lista:
+            return 0
     if not lista:
         # Um filtro que nao escolhe nada nao pode parecer uma prova limpa.
         print(f"o filtro {filtro!r} nao escolhe nenhuma mutacao", file=sys.stderr)
