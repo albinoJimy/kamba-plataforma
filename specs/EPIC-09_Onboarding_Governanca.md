@@ -136,6 +136,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-644](tickets/KAM-644.md) | O painel aceita os preços como os mostra, e diz a verdade enquanto grava | fix | M | P2 | — |
 | [KAM-648](tickets/KAM-648.md) | O painel deixa de mostrar palavras de máquina, e as definições têm índice | fix | M | P3 | — |
 | [KAM-649](tickets/KAM-649.md) | A KAMBÁ emite o convite com que um comerciante regista a loja | feature | S | P1 | — |
+| [KAM-650](tickets/KAM-650.md) | Os casos de uma mudança de conta dizem o que mudou, o que está em jogo e o que fazer antes de decidir | fix | M | P1 | — |
 
 ---
 
