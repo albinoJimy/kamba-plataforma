@@ -170,6 +170,22 @@ function semNonce(t: string): string {
 
 // --------------------------------------------------------------- a entrada
 
+test("KAM-627: o endereço curto leva aos produtos da loja da sessão, ou ao pedido do telefone", async () => {
+  const m = montar();
+  const seguir = async (cookie: string) => {
+    const curto = await m.app.fetch(get("/painel?seguinte=//exemplo.invalid", cookie));
+    assert.deepEqual([curto.status, curto.headers.get("location")], [303, "/painel/produtos"]);
+    const r = await m.app.fetch(get("/painel/produtos", cookie));
+    return { estado: r.status, corpo: await r.text() };
+  };
+  const com = await seguir(cookieDe(sessaoA()));
+  assert.equal(com.estado, 200);
+  assert.match(com.corpo, /Produto arroz/);
+  const sem = await seguir("");
+  assert.equal(sem.estado, 401);
+  assert.match(sem.corpo, /name="telefone"/);
+});
+
 test("criterio 1: sem a sessao do OTP a entrada e 401, e nao cunha nada", async () => {
   const m = montar();
   const r = await m.app.fetch(get("/painel/entrar", ""));

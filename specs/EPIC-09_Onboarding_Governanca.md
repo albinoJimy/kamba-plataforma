@@ -131,6 +131,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-609](tickets/KAM-609.md) | Trocar de fornecedor de SMS é mudar a configuração, sem mexer no código | feature | S | P2 | KAM-483, KAM-527, KAM-559 |
 | [KAM-615](tickets/KAM-615.md) | O painel avisa o dono de que a loja não regista pedidos sem dizer onde se levantam | fix | S | P1 | KAM-595 |
 | [KAM-616](tickets/KAM-616.md) | O dono confirma a conta bancária por SMS quando o número dele é o da loja | feature | M | P1 | KAM-595 |
+| [KAM-627](tickets/KAM-627.md) | O endereço curto do painel leva o dono à entrada, em vez de um erro | fix | S | P3 | — |
 
 ---
 
