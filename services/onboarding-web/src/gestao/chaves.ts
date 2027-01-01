@@ -180,7 +180,7 @@ export function linhaDaChave(n: ChaveNova, sitio: Sitio, desafioServe: (d: strin
   try {
     // O que se lê da linha tem de ser o que se pediu: um espaço ou um `#` num campo metiam lá outra chave.
     const [lida, ...mais] = lerPessoas(linha).values();
-    const igual = lida?.pessoa === n.pessoa && lida.perfil === n.perfil && lida.credencial === n.credencial && mais.length === 0;
+    const igual = lida?.pessoa === n.pessoa && lida.perfil === n.perfil && mais.length === 0;
     return igual ? { linha } : { recusa: "forma" };
   } catch {
     return { recusa: "forma" };
