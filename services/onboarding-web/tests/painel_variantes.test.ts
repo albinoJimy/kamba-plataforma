@@ -158,7 +158,7 @@ test("uma quantidade ou um preço que não se lê diz o que falta, e nada vai ao
   const com = (campos: object) => ({ ...CORPO, combinacoes: [{ ...CORPO.combinacoes[0], ...campos }] });
   for (const [campos, erro] of [
     [{ quantidade: "" }, "stock"], [{ quantidade: "1000001" }, "stock"], [{ quantidade: "-1" }, "stock"],
-    [{ preco: "0" }, "preco"], [{ preco: "7.500" }, "preco"], [{ preco: "100000001" }, "preco"], [{ valores: "Azul" }, "corpo"],
+    [{ preco: "0" }, "preco"], [{ preco: "7.50" }, "preco"], [{ preco: "100000001" }, "preco"], [{ valores: "Azul" }, "corpo"],
   ] as const) {
     const [estado, corpo] = await gravar(d, com(campos));
     assert.deepEqual([estado, corpo["erro"]], [400, erro]);

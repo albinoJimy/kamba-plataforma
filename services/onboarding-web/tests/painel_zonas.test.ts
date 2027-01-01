@@ -147,7 +147,7 @@ test("o que não serve recusa-se antes do COM", async () => {
   const d = new Duplo();
   const { app } = montar(d);
   const casos: readonly (readonly [Request, number])[] = [
-    ...["", "1,5", "1500 Kz", "-1", 1500].map((preco_kz) => [post({ ...CORPO, preco_kz }), 400] as const),
+    ...["", "1,5", "1.5", "1,500", "15.00", "1500,50", "-1", 1500].map((preco_kz) => [post({ ...CORPO, preco_kz }), 400] as const),
     [post({ ...CORPO, preco_kz: "999999999999999" }), 400],
     [post({ ...CORPO, bairros: "Zango" }), 400],
     [post({ ...CORPO, activa: 1 }), 400],
