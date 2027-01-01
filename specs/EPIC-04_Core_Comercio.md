@@ -101,6 +101,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-532](tickets/KAM-532.md) | O documento do Core de Comércio deixa de se chamar «Medusa» | chore | S | P3 | KAM-417 |
 | [KAM-630](tickets/KAM-630.md) | A loja não consegue pôr um produto à venda por 0 Kz | fix | S | P1 | KAM-390 |
 | [KAM-633](tickets/KAM-633.md) | A Preparação diz à loja quando a falta de um artigo lhe passa a conversa | fix | S | P2 | KAM-406 |
+| [KAM-637](tickets/KAM-637.md) | A Preparação avisa que o cliente deixou uma observação | fix | S | P2 | KAM-394 |
 
 ---
 

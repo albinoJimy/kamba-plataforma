@@ -3896,6 +3896,17 @@ MUTACOES = [
     ('consentimento: a contagem de avisos deixa de se ler', CS_MODULO,
      "    const precisaDaContagem =\n      (linha === \"texto\" || linha === \"outro\" || (emPausa && linha === \"continuar\")) &&\n      (estado !== \"valido\" || emPausa);",
      "    const precisaDaContagem = false;", SAIDA),
+    # ------------------------------- KAM-635: retomar por escrito, e a passagem que ninguem pediu
+    ('retomar: «quero continuar» passa a retomar o assistente', CS_PARAR,
+     '  return normalizar(texto) === "continuar";', '  return normalizar(texto).includes("continuar");', SAIDA),
+    ('retomar: a palavra vale sem o interruptor', CHR_MODULO,
+     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      modo === "pausada" &&', SAIDA),
+    ('retomar: a palavra vale como consentimento no primeiro aviso', CHR_MODULO,
+     '      this.#continuarEscrito &&\n      modo === "pausada" &&', '      this.#continuarEscrito &&', SAIDA),
+    ('retomar: o botao do aviso volta a ficar mudo com a loja a responder', CHR_MODULO,
+     '        comPessoa &&\n        processa &&', '        false &&\n        processa &&', SAIDA),
+    ('retomar: quem nao pediu uma pessoa fica como quem pediu', CS_MODULO,
+     '            ? { pedido: "sem_escolha" as const }', '            ? {}', SAIDA),
     # ------------------------------- KAM-018, revisao 0016 (modos da conversa)
     #
     # Duas da revisao, que correm na suite `tests` — e onde vive o
@@ -11059,6 +11070,24 @@ MUTACOES = [
      "h.conversation_id = c.id\n                  AND h.status = 'resumed'", "true\n                  AND h.status = 'resumed'", AGR),
     ("achados: o painel deixa de saber que o cliente nao tem escolha", f"{PREPARACAO}/vista.ts",
      "const saidas = aberta ? ", "const saidas = !aberta ? ", "tests_entrada"),
+    # KAM-636 e KAM-637.
+    ("valor solto: o dono volta a ler uma referencia que nao existe", AG_DONO_NOS,
+     '    if abertos:\n        return "\\n".join((MSG_QUAL_PEDIDO', '    if True:\n        return "\\n".join((MSG_QUAL_PEDIDO', AGR_UNIT),
+    ("valor solto: promete-se registar um pagamento com o modulo desligado", AG_DONO_NOS,
+     '    if getattr(deps.pagamentos_manuais, "incompletos", False):\n        return f"{MSG_VALOR_SEM_PEDIDO}',
+     '    if True:\n        return f"{MSG_VALOR_SEM_PEDIDO}', AGR_UNIT),
+    ("valor solto: a pergunta deixa de mostrar o orcamento", AG_DONO_NOS,
+     "linhas = [MSG_VALOR_DO_ORCAMENTO, *_referencias(abertos, cortada)] if abertos else []", "linhas = []", AGR_UNIT),
+    ("valor solto: uma proposta a espera da janela tira o preco ao catalogo", AG_DONO_NOS,
+     "and not await _ha_orcamento_por_responder(deps, estado)", "and not await _ha_pendentes(deps, estado)", AGR_UNIT),
+    ("valor solto: a lista cortada passa por nao haver nenhum", AG_DONO_NOS,
+     "    if cortada:\n        # Os que se leram", "    if False:\n        # Os que se leram", AGR_UNIT),
+    ("observacao: quem saltou a pergunta conta como quem escreveu", "services/com/src/clientes/dados.ts",
+     "campo = 'observacoes' AND estado = 'dado'", "campo = 'observacoes'", "tests_entrada"),
+    ("observacao: a falha de leitura passa por nao haver", f"{PREPARACAO}/vista.ts",
+     'com === null ? "por_ler"', "com === null ? null", "tests_entrada"),
+    ("observacao: promete-se abrir o que a regra do contacto recusa", f"{PREPARACAO}/vista.ts",
+     '? "ao_comecar" : "depois"', '? "ver" : "ver"', "tests_entrada"),
     # KAM-603. Morrem no `test_aviso_do_ritmo.py` do AGR, menos as duas da base.
     ("aviso do ritmo: sai um por mensagem descartada", "services/agr/src/kamba_agr/admissao.py",
      "        novo = invocacao.conversation_id not in self._excedido\n", "        novo = True\n", AGR_UNIT),

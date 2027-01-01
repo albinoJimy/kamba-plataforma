@@ -73,6 +73,7 @@ contexto autenticado. Só o `kamba_identity` lê o `valor_enc`, e quem o decifra
 auditoria por decifra. As duas decifras de uma leitura têm a mesma acção, `order.contact_view`: os campos mostrados só entram no
 `payload_hash`, e quem audita confirma-os a reconstruí-lo. O outro número e o segundo contacto saem mascarados; o dono pode pedir
 um deles por inteiro na encomenda, e isso fica com acção própria, `order.contact_number_view` (revisão `0121`). Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
+A lista da Preparação pergunta só que encomendas têm uma observação escrita (KAM-637): corre no `kamba_identity`, não abre nada e não escreve na auditoria.
 
 A revisão `0122` (KAM-395) acrescenta a `platform.delivery_addresses`: o bairro, a referência escrita e o pin de uma entrega, cifrados
 com a mesma DEK do contacto e com o campo no contexto autenticado. Só o `kamba_identity` lê as cifras; o `kamba_app` vê apenas quais já
@@ -448,3 +449,4 @@ if (evento !== null) await emitir(evento);
 | 1.6 | Dezembro 2026 | KAM-384: apagar um contacto acaba o prazo das imagens dele (§2). **Proposta.** | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | KAM-576: quem chama o `eraseContact`, e apagar um contacto já não mexe no prazo das imagens (§6). **Proposta.** | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | KAM-577: as DEK voltam a embrulhar-se quando a KEK roda (§8, ponto 11), e o que isso muda no ponto 1. **Proposta.** | Equipa KAMBÁ |
+| 1.9 | Janeiro 2027 | KAM-637: a Preparação pergunta, no `kamba_identity`, que encomendas têm uma observação escrita, sem abrir a cifra nem escrever no `audit_log` (§2). **Proposta.** | Equipa KAMBÁ |

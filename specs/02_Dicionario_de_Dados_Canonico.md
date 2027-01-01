@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.373 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.374 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7860,6 +7860,15 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | Há quanto tempo não corre bem | `com_reconciliacao_por_correr_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`; zero com o interruptor desligado |
 | O que falta corrigir | `com_divergencias_abertas_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`, sem loja: a idade da mais antiga aberta |
 
+### 3.235 Retomar o assistente por escrito, e a passagem que ninguém pediu (KAM-635)
+
+*Emenda 1.374, **proposta**.* Sem DDL. A regra está em `../docs/consentimento.md` §3 e §4. A palavra escrita foi decidida pelo fundador a 2027-01-01, e em produção espera pelo parecer (a confirmar por parecer).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Flag | `KAMBA_CONTINUAR_ESCRITO` | — | *proposta*. Só `ligada` a liga, no `worker-canal-entrada`. Com a conversa em `pausada`, uma mensagem que seja só «continuar» segue como o botão do aviso. Fora da pausa não muda nada |
+| Motivo de uma passagem sem pedido | `handoffs.motivo` = `sem_escolha_no_aviso` | — | *proposta*. O tecto dos avisos passou a conversa à loja: o cliente escreveu sem escolher, ou os avisos não lhe chegaram. Não tem grafo do AGR à espera, como o `falar_com_a_loja`, e a ficha do cliente mostra-o |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8253,3 +8262,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.371 | Janeiro 2027 | **Emenda (*proposta*), KAM-625: quem espera por vaga na loja não perde a vez.** §3.24: o `AGR_TECTO_POR_TENANT` conta conversas e passa de 3 para 6. §3.229: a `VIAS`, a `MENSAGENS_POR_CONVERSA`, a `ESPERA_PELA_VAGA_MS` e a `PRAZO_DA_VAGA_MS`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.372 | Janeiro 2027 | **Emenda (*proposta*), KAM-626: o fim do tecto da loja guarda-se para o perigo.** §3.203: `esgotado` passa a contar aos 95%; nova `agr_llm_guarda_sem_resposta_total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.373 | Janeiro 2027 | **Emenda (*proposta*), KAM-614: um envio já aceite não se lê outra vez.** §3.230: a chave sai do envio, do produto e da imagem, e a categoria declarada é a da loja. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.374 | Janeiro 2027 | **Emenda (*proposta*), KAM-635: retomar o assistente por escrito, e a passagem que ninguém pediu.** §3.235 nova: a flag da palavra «continuar» e o motivo da passagem do tecto dos avisos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

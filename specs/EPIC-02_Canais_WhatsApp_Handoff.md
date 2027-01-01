@@ -145,6 +145,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-579](tickets/KAM-579.md) | O pedido de falar com uma pessoa não se perde com a base ocupada | fix | S | P1 | KAM-447 |
 | [KAM-585](tickets/KAM-585.md) | O «Saber mais» e a confirmação do PARAR dizem que ele também cala os avisos dos pedidos | fix | S | P1 | — |
 | [KAM-620](tickets/KAM-620.md) | Quem escolhe continuar com o assistente não é passado a um colega | fix | S | P2 | KAM-579 |
+| [KAM-635](tickets/KAM-635.md) | Depois do PARAR, «continuar» escrito retoma, o botão responde e a loja lê a verdade | fix | S | P2 | KAM-343 |
 | [KAM-622](tickets/KAM-622.md) | As recusas dos destinos fictícios da verificação não acendem o alerta de envios recusados | fix | S | P3 | KAM-351, KAM-353 |
 
 ---
@@ -4473,7 +4474,7 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-329, KAM-333 |
-| Bloqueia | KAM-346 |
+| Bloqueia | KAM-346, KAM-635 |
 | Responsável sugerido | Engenheiro de Canais, com a equipa do AGR |
 | Documentos de referência | `../packages/core-ts/src/hnd/` (`provedor.ts`, `resposta.ts`, `eventos.ts`, `fila_bullmq.ts`, `chatwoot.ts`), `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/entrada.ts` (`EntregaDoCanal`), `../packages/core-ts/src/chr/chr.ts` (passo 6), `../packages/core-ts/src/modos/guarda.ts`, `../packages/core-ts/src/consentimento/`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/__main__.py`, `../docs/modos-conversa.md` |
 

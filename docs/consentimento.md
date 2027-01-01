@@ -91,7 +91,18 @@ passagem que o cliente não pediu. Resolve-se pelo índice `(tenant_id, idempote
 | texto livre | `enviar_aviso`¹ | `enviar_aviso`¹ | `seguir` |
 | outro (áudio, imagem…) | `enviar_aviso`¹ | `enviar_aviso`¹ | `seguir` |
 
-¹ depois de dois avisos nesta conversa, passa a `passar_a_humano`.
+¹ depois de dois avisos nesta conversa, passa a `passar_a_humano`. **Ninguém pediu essa pessoa**, e a loja lê isso mesmo: a passagem leva o
+motivo `sem_escolha_no_aviso` e um resumo próprio, e não os do botão (KAM-635). A prova de `atendimento` grava-se nos dois casos, como antes;
+se serve para quem não escolheu, é pergunta para o parecer.
+
+**Em pausa, «continuar» escrito vale o botão** (KAM-635, decisão do fundador de 2027-01-01, `(a confirmar por parecer)`). Só a palavra sozinha,
+em qualquer caixa e com pontuação; «quero continuar», «sim» e «ok» são texto livre. Segue a linha do botão em tudo: sem um aviso de pausa
+antes, recebe o aviso; depois dele, o assistente volta. **Como no botão, só se grava prova nova a quem ainda não tinha aceitado esta versão
+do aviso**: o «PARAR» revoga o marketing e não o aviso, e quem já o aceitara retoma sem linha nova no registo. Fora da pausa não vale, e o primeiro aviso continua a pedir o toque.
+Está atrás da `KAMBA_CONTINUAR_ESCRITO`, ligada só em `staging`. A prova, quando há, não diz se foi toque ou palavra. Cada retoma por
+escrito deixa `chr_continuar_escrito` no registo do serviço, com o `wamid`. Se isso chega como prova, é pergunta para o parecer.
+
+**Com uma pessoa a responder, um botão do aviso já não faz nada**, e o cliente lê isso em vez de silêncio (`TEXTO_JA_COM_A_LOJA`).
 
 **Dezoito células escritas uma a uma**, e não três linhas derivadas por uma
 regra: com o tipo `Record<Linha, Record<Estado, Accao>>`, uma célula em falta
@@ -112,7 +123,8 @@ demonstrável por uma função sozinha.
 ## 4. O «PARAR», e o que ele não apanha
 
 Conta a palavra **sozinha**, em qualquer caixa, com ou sem acentos, com espaços e
-pontuação: `parar`, `stop`, `sair`, `cancelar`. **Não** conta dentro de uma
+pontuação: `parar` e `stop`. «sair» e «cancelar» deixaram de contar (KAM-343, decisão 4A): são o que o cliente
+escreve para largar uma compra. **Não** conta dentro de uma
 frase — «não parar» e «pode parar de me mandar isso?» não disparam.
 
 A escolha tem um custo de cada lado e está escrita no módulo: disparar numa frase
@@ -301,3 +313,4 @@ de `db/loja_staging.py`. Sem tirar essa quebra, o *hash* do ficheiro é outro.
 | 1.2 | Dezembro 2026 | **KAM-343, critério 13: a publicação do texto em `prod`, em proposta (§9).** Quem o semeia (o operador do *deploy*), por que comando (um passo `consentimento` no `db/preparar_prod.py`, com o *hash* aprovado) e com que prova, mais as três decisões do fundador e os limites. A revisão adversarial juntou o *hash* esperado, conferido contra o original, e trocou a prova pela métrica pelo registo. Nada corrido em `prod`. | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | **KAM-466: a chave do aviso deriva do `wamid`** (§2), e o aviso da própria mensagem não conta para o tecto quando ela se repete. Um «PARAR» repetido não pára quem depois aceitou ou pediu uma pessoa (§4). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-585: o PARAR diz tudo o que cala.** O «Saber mais» e a confirmação passam à versão 4, e dizem que os avisos dos pedidos também param. O que o PARAR faz não muda. Por aprovar pelo fundador antes de produção. | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Janeiro 2027 | **KAM-635: retomar por escrito, e a passagem que ninguém pediu.** Em pausa, «continuar» escrito vale o botão, só em `staging` até ao parecer (§3). A passagem do tecto dos avisos deixa de dizer que o cliente a pediu. O §4 deixa de contar «sair» e «cancelar», que saíram no KAM-343. | Equipa KAMBÁ (redigido por agente) |
