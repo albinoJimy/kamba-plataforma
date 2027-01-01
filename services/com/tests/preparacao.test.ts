@@ -11,7 +11,7 @@ import { test } from "node:test";
 import * as api from "../src/api/preparacao.ts";
 import { obterEncomenda, listarEncomendas, transitar } from "../src/api/encomendas.ts";
 import { CORPO_INVALIDO, type DependenciasDaApi } from "../src/api/comum.ts";
-import { linhasDe, linhasPedidas, preparacaoLigada, semAsFaltas, valorDe, type LinhaEmFalta } from "../src/preparacao/index.ts";
+import { ESPERA_DAS_OBSERVACOES_MS, linhasDe, linhasPedidas, operacoesDaPreparacao, preparacaoLigada, semAsFaltas, valorDe, type LinhaEmFalta } from "../src/preparacao/index.ts";
 
 const UUID = "7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e";
 const CTX = { tenantId: UUID, actor: { kind: "dono", id: UUID }, traceId: "t" } as never;
@@ -123,4 +123,19 @@ test("sem a flag nada disto se monta, e as rotas dizem-no", async () => {
     assert.deepEqual(await rota(CTX, { falta_id: UUID }, deps), DESLIGADA);
   }
   assert.deepEqual(await transitar(CTX, { order_id: UUID, preparacao: "pronta", expected_version: 1 }, deps), DESLIGADA);
+});
+
+test("KAM-637: uma base de identidade pendurada não leva a lista da Preparação", async () => {
+  const falhas: unknown[] = [];
+  const cliente = { query: async () => ({ rows: [], rowCount: 0 }) };
+  const operacoes = operacoesDaPreparacao(async (_t, trabalho) => await trabalho(cliente as never), {
+    das: () => new Promise(() => {}),
+    falhou: (e) => falhas.push(e),
+  });
+  const antes = Date.now();
+  const r = await operacoes.listar(CTX);
+  assert.equal(r.tipo, "ok");
+  assert.equal(falhas.length, 1);
+  // O painel desiste do COM aos 5 s, contados de antes da consulta principal.
+  assert.ok(Date.now() - antes < ESPERA_DAS_OBSERVACOES_MS + 1_000);
 });

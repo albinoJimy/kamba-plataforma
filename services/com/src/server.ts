@@ -70,7 +70,7 @@ import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { carrinhosGuardados, operacoesDosCarrinhos } from "./carrinhos/index.ts";
-import { identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDosClientes } from "./clientes/index.ts";
+import { encomendasComObservacao, identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDosClientes } from "./clientes/index.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
@@ -484,8 +484,17 @@ const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, proce
 /** O que o cliente diz de si (KAM-394), só com a flag. Sem o cofre, respondem `UPSTREAM_DOWN`. */
 const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cofre) : undefined;
 
+/** De que encomendas há observações do cliente (KAM-637), só com a identificação dele ligada. */
+const observacoesDaPreparacao =
+  comIdentificacao
+    ? {
+        das: cofre === null ? () => Promise.reject(new Error("sem a ligação de identidade")) : encomendasComObservacao(cofre),
+        falhou: (e: unknown) => log.excepcao(e, "observacoes_da_preparacao_por_ler"),
+      }
+    : undefined;
+
 /** A preparação das encomendas (KAM-406), só com a flag. */
-const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant, observacoesDaPreparacao) : undefined;
 /** A saída e a entrega (KAM-408), só com a flag e com a da preparação. */
 const saida = saidaLigada(process.env) ? operacoesDaSaida(transaccaoDeTenant, bandeirasDoAmbiente()) : undefined;
 /** O cancelamento de uma encomenda (KAM-399), só com a flag. */

@@ -66,6 +66,8 @@ export interface EncomendaAPreparar {
   readonly prepara: boolean;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar: boolean;
+  /** O cliente deixou uma observação (KAM-637). Ausente sem ela, e de um COM que ainda não a diz. */
+  readonly observacao?: "ver" | "ao_comecar" | "depois" | "por_ler" | null;
   /** O cliente pediu para a cancelar, e a loja ainda não respondeu (KAM-399). */
   readonly cancelamentoPedido?: boolean;
   readonly falta: {
@@ -314,6 +316,25 @@ function linhasAPreparar(e: EncomendaAPreparar): string {
     .join("");
 }
 
+/**
+ * Que o cliente deixou uma observação (KAM-637), à frente dos artigos: quem prepara não abre o contacto
+ * para saber o que pôr no saco. O texto só se abre com o botão, que é o mesmo pedido registado do
+ * contacto, e nunca vem na lista.
+ */
+function blocoDaObservacao(e: EncomendaAPreparar): string {
+  switch (e.observacao) {
+    case "ver":
+      return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto"><p class="aviso">O cliente deixou uma observação nesta encomenda.${e.prepara && e.preparacao?.estado !== "pronta" ? " Leia-a antes de preparar." : ""}</p>
+<button type="submit">Ver a observação</button> Fica registado que a viu.</form>`;
+    case "depois":
+      return '<p class="aviso">O cliente deixou uma observação. Só a pode ler aqui depois de confirmar o pagamento: até lá, pergunte-lhe no atendimento.</p>';
+    case "ao_comecar":
+      return '<p class="aviso">O cliente deixou uma observação. Pode lê-la aqui assim que carregar em «Começar a preparar».</p>';
+    default:
+      return "";
+  }
+}
+
 function cartao(e: EncomendaAPreparar, { conferencia, saidasActivas }: ListaDePreparacoes): string {
   const { preparacao: p } = e;
   const saiu = jaSaiu(e);
@@ -332,7 +353,7 @@ function cartao(e: EncomendaAPreparar, { conferencia, saidasActivas }: ListaDePr
   const daSaida = saidaLigada() ? blocoDaEntrega(e) + blocoDaSaida(e) : "";
   return `<div class="cartao"><h3>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></h3>
 <p>${passo}${pagamento === "" ? "" : `Pagamento: <strong>${pagamento}</strong><br>`}${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${daSaida}${passos(e, conferencia)}${formularioDaFalta(e, saidasActivas)}</div>`;
+${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}${(e.prepara || saiu) && e.entrega?.estado !== "entregue" ? blocoDaObservacao(e) : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${daSaida}${passos(e, conferencia)}${formularioDaFalta(e, saidasActivas)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {
@@ -344,11 +365,14 @@ export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string
     atrasadas === 0
       ? ""
       : `<p class="aviso" role="alert">${atrasadas === 1 ? "Há 1 encomenda que passou" : `Há ${atrasadas} encomendas que passaram`} do prazo de ${l.prazoHoras} ${l.prazoHoras === 1 ? "hora" : "horas"} da loja sem ficar ${atrasadas === 1 ? "pronta" : "prontas"}.</p>`;
+  const porLer = l.encomendas.some((e) => e.observacao === "por_ler")
+    ? '<p class="aviso" role="alert">Não conseguimos ver que encomendas têm uma observação do cliente. Actualize a página antes de preparar.</p>'
+    : "";
   const cartoes = (as: readonly EncomendaAPreparar[]): string => as.map((e) => cartao(e, l)).join("\n");
   return moldura(
     nonce,
     "Preparação",
-    `${lembrete}${lembreteDasEntregas(saidas)}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
+    `${lembrete}${porLer}${lembreteDasEntregas(saidas)}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
 <h2>Por preparar</h2>${l.haMais ? `<p>Mostram-se ${l.encomendas.length} encomendas, das por preparar às prontas. As outras aparecem à medida que estas saem.</p>` : ""}${abertas.length === 0 ? "<p>Não há encomendas por preparar.</p>" : cartoes(abertas)}
 ${saidas.length === 0 ? "" : `<h2>Entregas</h2>${cartoes(saidas)}`}
 ${prontas.length === 0 ? "" : `<h2>Prontas</h2>${cartoes(prontas)}`}`,

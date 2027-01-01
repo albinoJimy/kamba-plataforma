@@ -14,9 +14,11 @@ export {
   type Resposta,
 } from "./contrato.ts";
 export {
+  encomendasComObservacao,
   leitorDosDados,
   operacoesDosClientes,
   prenderObservacoes,
   type CofreDosClientes,
+  type EncomendasComObservacao,
   type LeitorDosDados,
 } from "./dados.ts";

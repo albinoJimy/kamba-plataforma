@@ -182,6 +182,25 @@ test("KAM-633: sem nada para o cliente escolher, a página diz que a conversa pa
   assert.match(await com({ saidas: ["seguir_sem_ele"] }), /O cliente ainda não decidiu/);
 });
 
+test("KAM-637: a loja sabe que há uma observação antes dos artigos, e abre-a com o pedido registado", async () => {
+  const ver = await paginaCom([em("em_preparacao", { observacao: "ver" })]);
+  assert.match(ver, new RegExp(`<form method="post" action="/painel/encomendas/${ORDEM}/contacto">`));
+  assert.ok(ver.indexOf("Ver a observação") < ver.indexOf("Vestido"), "vem antes dos artigos");
+  assert.match(await paginaCom([em("em_preparacao", { observacao: "ao_comecar" })]), /assim que carregar em «Começar a preparar»/);
+  assert.match(await paginaCom([em("em_preparacao", { observacao: "depois" })]), /depois de confirmar o pagamento/);
+  // Já pronta, não se manda ler antes de preparar.
+  const pronta = await paginaCom([em("pronta", { observacao: "ver" })]);
+  assert.match(pronta, /Ver a observação/);
+  assert.doesNotMatch(pronta, /antes de preparar/);
+  // Não saber diz-se uma vez, e não em cada encomenda.
+  const porLer = await paginaCom([em("em_preparacao", { observacao: "por_ler" }), em("pronta", { observacao: "por_ler" })]);
+  assert.equal(porLer.match(/Não conseguimos ver que encomendas/g)?.length, 1);
+  // Sem observação, com um COM anterior, ou numa que já não se prepara, não se diz nada.
+  for (const resto of [{}, { observacao: null }, { observacao: "ver", prepara: false, estado: "cancelada" }] as const) {
+    assert.doesNotMatch(await paginaCom([em("em_preparacao", resto)]), /observação/);
+  }
+});
+
 test("KAM-391: com o stock por pontos, a linha diz de onde se tira, uma vez por artigo", async () => {
   const saiDe = [
     { ponto: "Armazém <1>", sku: "vestido-m", qty: 2 },

@@ -564,7 +564,7 @@ ${valores}${e.recebidoMinor === undefined ? "" : `<p>${jaRecebido(e.recebidoMino
     parteDoContacto += parteDosDados(contacto.dados, e.orderId);
   } else if (comContacto(e)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
-<p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
+<p>Precisa de reconhecer o cliente, ou de ler o que ele deixou escrito? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
   return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDasLinhas(e.linhas ?? [], !porVer)}${cancelamento}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }

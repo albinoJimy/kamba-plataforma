@@ -8,6 +8,7 @@ import { ENCOMENDAS_CONFERENCIA, ENCOMENDAS_PRAZO, lerDefinicoes } from "@kamba/
 
 import type { LeituraDaTaxa } from "../entregas/taxa.ts";
 import { pontoDaEncomenda, type PontoEscolhido } from "../levantamento/escolha.ts";
+import { contactoNecessario } from "../orders/contacto.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_DA_CONVERSA } from "./consultas.ts";
 import type { EstadoDaEntrega, MotivoDaFalha, OpcaoDeEntrega, PeriodoDaEntrega } from "../saida/contrato.ts";
@@ -20,6 +21,9 @@ export const ENCOMENDAS_A_PREPARAR_POR_PAGINA = 100;
 export const DIAS_POR_COMECAR = 14;
 /** Quantos dias fica à vista uma que a loja preparava e que deixou de se preparar. *Proposta*. */
 export const DIAS_DA_PARADA = 3;
+
+/** Quando é que a loja pode ler a observação do cliente: a regra é a do contacto (KAM-206, KAM-401). */
+export type Observacao = "ver" | "ao_comecar" | "depois";
 
 export interface EncomendaAPreparar {
   readonly orderId: string;
@@ -61,6 +65,12 @@ export interface EncomendaAPreparar {
   readonly prepara: boolean;
   /** Há um aviso que o cliente ainda não recebeu (KAM-475): a loja pode telefonar-lhe. */
   readonly clientePorAvisar: boolean;
+  /**
+   * O cliente deixou uma observação (KAM-637): `ver` quando a loja já pode ver o contacto dele,
+   * `ao_comecar` e `depois` quando só o vê depois de começar a preparar ou de paga, e `por_ler` quando
+   * não se conseguiu saber. O texto não vem aqui.
+   */
+  readonly observacao: Observacao | "por_ler" | null;
   /** O cliente pediu para a cancelar, e a loja ainda não respondeu (KAM-399). */
   readonly cancelamentoPedido: boolean;
   readonly falta: {
@@ -114,7 +124,11 @@ function saidasDe(bruto: unknown): EncomendaAPreparar["saiDe"] {
   return lidas.map((s) => ({ ponto: String(s["ponto"]), sku: String(s["sku"]), qty: Number(s["qty"]) }));
 }
 
-function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date, saidas: readonly SaidaDaFalta[]): EncomendaAPreparar {
+function comoEncomenda(
+  l: Readonly<Record<string, unknown>>,
+  agora: Date,
+  saidas: readonly SaidaDaFalta[],
+): Omit<EncomendaAPreparar, "observacao"> {
   const estado = textoOuNulo(l["estado"]) as EstadoDaPreparacao | null;
   const prazoAt = instante(l["prazo_at"]);
   const linhasEmFalta = linhasDe(l["linhas_em_falta"]);
@@ -159,7 +173,29 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date, saidas
   };
 }
 
-export async function listarPreparacoes(cliente: ClienteSql, tenantId: string, agora: Date): Promise<ListaDePreparacoes> {
+/** A lista como a base a dá: falta-lhe dizer de que encomendas há observações, que se lê noutra ligação. */
+export type ListaSemObservacoes = Omit<ListaDePreparacoes, "encomendas"> & {
+  readonly encomendas: readonly (Omit<EncomendaAPreparar, "observacao"> & { readonly quandoSeLe: Observacao })[];
+};
+
+function quandoSeLe(l: Readonly<Record<string, unknown>>): Observacao {
+  const antesDePaga = l["contacto_antes_de_paga"] === true ? { contactoAntesDePaga: true as const } : {};
+  if (contactoNecessario({ estado: String(l["estado_da_encomenda"]), ...antesDePaga })) return "ver";
+  return l["meio_pagamento"] === "numerario_entrega" && (l["estado"] ?? null) === null ? "ao_comecar" : "depois";
+}
+
+/** Junta as observações. `null` em `com`: não se conseguiu saber, e diz-se. */
+export function juntarObservacoes(lista: ListaSemObservacoes, com: ReadonlySet<string> | null): ListaDePreparacoes {
+  return {
+    ...lista,
+    encomendas: lista.encomendas.map(({ quandoSeLe, ...e }) => ({
+      ...e,
+      observacao: com === null ? "por_ler" : com.has(e.orderId) ? quandoSeLe : null,
+    })),
+  };
+}
+
+export async function listarPreparacoes(cliente: ClienteSql, tenantId: string, agora: Date): Promise<ListaSemObservacoes> {
   const { rows } = await cliente.query(SQL_LISTAR_PREPARACOES, [
     tenantId,
     ENCOMENDAS_A_PREPARAR_POR_PAGINA + 1,
@@ -168,13 +204,16 @@ export async function listarPreparacoes(cliente: ClienteSql, tenantId: string, a
   ]);
   const [conferencia, prazo] = await lerDefinicoes(cliente, tenantId, [ENCOMENDAS_CONFERENCIA, ENCOMENDAS_PRAZO]);
   const activas = await saidasActivas(cliente, tenantId);
-  const encomendas: EncomendaAPreparar[] = [];
+  const encomendas: ListaSemObservacoes["encomendas"][number][] = [];
   for (const l of rows.slice(0, ENCOMENDAS_A_PREPARAR_POR_PAGINA)) {
     // shortcut: até duas idas à base por falta à espera de resposta, revê-se se uma loja passar das 20 abertas.
     const aberta = (l["falta_id"] ?? null) !== null && (l["resolucao"] ?? null) === null;
     const id = String(l["id"]);
     const saidas = aberta ? await saidasDaFalta(cliente, tenantId, id, l, await faltasDaEncomenda(cliente, tenantId, id), activas) : [];
-    encomendas.push(comoEncomenda(l, agora, saidas));
+    encomendas.push({
+      ...comoEncomenda(l, agora, saidas),
+      quandoSeLe: quandoSeLe(l),
+    });
   }
   return {
     encomendas,

@@ -76,9 +76,14 @@ class ComDados(EncomendasDoCom):
 
     def do_dono(self, encomenda: str) -> tuple[int, dict]:
         """O contacto como o dono o ve, com a encomenda levada pelo grafo a um estado em que ele age."""
+        self.levar(encomenda, "aguarda_pagamento", "pendente_confirmacao")
+        return self.chamar("order-contact", {"order_id": encomenda}, actor="dono")
+
+    def levar(self, encomenda: str, *destinos: str) -> None:
+        """A encomenda pelos estados do grafo. So sai de `criada`."""
         self.cursor.execute("SELECT estado, version FROM platform.orders_mirror WHERE id = %s", (encomenda,))
         estado, versao = self.cursor.fetchone()
-        for destino in ("aguarda_pagamento", "pendente_confirmacao") if estado == "criada" else ():
+        for destino in destinos if estado == "criada" else ():
             versao += 1
             self.cursor.execute("BEGIN")
             self.cursor.execute(
@@ -92,7 +97,6 @@ class ComDados(EncomendasDoCom):
                 (self.tenant, encomenda, estado, destino, versao))
             self.cursor.execute("COMMIT")
             estado = destino
-        return self.chamar("order-contact", {"order_id": encomenda}, actor="dono")
 
 
 class TestGuardar(ComDados):
@@ -220,6 +224,77 @@ class TestEncomenda(ComDados):
         self.assertNotIn("numeroInteiro", pedir("segundo_contacto")[1]["valor"]["dados"])
         self.assertEqual(pedir("nif")[0], 400)
         self.assertEqual(len(self._vistos_por_inteiro()), 1)
+
+
+class TestNaPreparacao(ComDados):
+    """KAM-637: a Preparacao diz que ha uma observacao, sem a abrir nem a mostrar."""
+
+    COM_A_MAIS = {"COM_PREPARACAO": "1"}
+
+    @classmethod
+    def lancar_com(cls, segredos: dict[str, str]):
+        return super().lancar_com({**cls.COM_A_MAIS, **segredos})
+
+    def por_preparar(self, estado: str, meio: str, comecou: bool = False, **guardar) -> str:
+        """Uma encomenda em numerario com a observacao que se disser. Uma `paga` exigia o evento do pagamento."""
+        if guardar:
+            self.guardar("observacoes", **guardar)
+        encomenda = self.encomendar()
+        self.levar(encomenda, "aguarda_pagamento", *([estado] if estado != "aguarda_pagamento" else []))
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET meio_pagamento = %s, entrega_modo = %s WHERE id = %s",
+            (meio, "entrega" if meio == "numerario_entrega" else "levantamento", encomenda))
+        if comecou:
+            codigo, resposta = self.chamar(
+                "transition", {"order_id": encomenda, "preparacao": "em_preparacao", "expected_version": 0}, actor="dono")
+            self.assertEqual((codigo, resposta["valor"]["feito"]), (200, True), resposta)
+        return encomenda
+
+    def na_lista(self) -> tuple[dict[str, str | None], str]:
+        codigo, resposta = self.chamar("preparations", {}, actor="dono")
+        self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
+        return {e["orderId"]: e["observacao"] for e in resposta["valor"]["encomendas"]}, json.dumps(resposta)
+
+    def vistas(self) -> int:
+        self.cursor.execute(
+            "SELECT count(*) FROM platform.audit_log WHERE tenant_id = %s AND action = 'order.contact_view'", (self.tenant,))
+        return self.cursor.fetchone()[0]
+
+    def test_diz_que_ha_observacao_e_quando_se_le_sem_a_mostrar(self) -> None:
+        escrita = {"valor": "tocar a campainha azul"}
+        esperado = {
+            self.por_preparar("pendente_confirmacao", "numerario_loja", **escrita): "ver",
+            # Quem saltou a pergunta tambem deixa linha, e nao escreveu nada.
+            self.por_preparar("pendente_confirmacao", "numerario_loja", resposta="saltado"): None,
+            self.por_preparar("pendente_confirmacao", "numerario_loja"): None,
+            self.por_preparar("aguarda_pagamento", "numerario_entrega", **escrita): "ao_comecar",
+            self.por_preparar("aguarda_pagamento", "numerario_entrega", comecou=True, **escrita): "ver",
+            self.por_preparar("aguarda_pagamento", "numerario_loja", comecou=True, **escrita): "depois",
+        }
+        lidas, texto = self.na_lista()
+        self.assertEqual(lidas, esperado)
+        self.assertNotIn("campainha", texto)
+        self.assertEqual(self.vistas(), 0, "dizer que ha nao e ve-la")
+        # O que a lista promete e a regra do contacto.
+        for encomenda, quando in esperado.items():
+            codigo, resposta = self.chamar("order-contact", {"order_id": encomenda}, actor="dono")
+            self.assertEqual(codigo == 200, quando in ("ver", None), resposta)
+            if quando == "ver":
+                self.assertEqual(resposta["valor"]["dados"]["observacoes"], escrita["valor"])
+
+
+class TestNaPreparacaoSemIdentidade(TestNaPreparacao):
+    """Sem a ligacao de identidade a lista sai, e diz que nao sabe das observacoes."""
+
+    @classmethod
+    def lancar_com(cls, segredos: dict[str, str]):
+        return EncomendasDoCom.lancar_com.__func__(
+            cls, {"KAMBA_IDENTIFICACAO_DO_CLIENTE": "ligada", **cls.COM_A_MAIS, **segredos})
+
+    def test_diz_que_ha_observacao_e_quando_se_le_sem_a_mostrar(self) -> None:
+        encomenda = self.por_preparar("pendente_confirmacao", "numerario_loja")
+        self.assertEqual(self.na_lista()[0], {encomenda: "por_ler"})
+        self.assertIn("observacoes_da_preparacao_por_ler", self.com.texto())
 
 
 class TestApagar(ComDados):

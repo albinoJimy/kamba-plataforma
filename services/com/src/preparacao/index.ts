@@ -10,6 +10,7 @@
  * Só com a `COM_PREPARACAO`: sem ela nada disto se monta, e o pagamento não começa nada.
  */
 
+import type { EncomendasComObservacao } from "../clientes/index.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import { type ComTenant, type Ctx, erro, type Erro, eUuid, exigirCtx, ok, type Resultado } from "../port/index.ts";
 import type { EstadoDaPreparacao, Preparacao, Recusada, SaidaDaFalta } from "./contrato.ts";
@@ -22,7 +23,7 @@ import {
   type RespostaDaFalta,
 } from "./faltas.ts";
 import { avancar, type Contexto, type RespostaDoPasso } from "./passos.ts";
-import { type ListaDePreparacoes, listarPreparacoes, type PreparacaoAoCliente, preparacaoAoCliente } from "./vista.ts";
+import { juntarObservacoes, type ListaDePreparacoes, listarPreparacoes, type PreparacaoAoCliente, preparacaoAoCliente } from "./vista.ts";
 
 export * from "./contrato.ts";
 export * from "./consultas.ts";
@@ -55,8 +56,35 @@ export interface OperacoesDaPreparacao {
 /** Quantas linhas uma falta aceita: as de uma encomenda. */
 const LINHAS_MAXIMAS = 100;
 
+/**
+ * Quanto a lista espera pelas observações. O painel desiste do COM aos 5 s, e sem este prazo uma base de
+ * identidade pendurada levava a lista inteira. *Proposta*.
+ */
+export const ESPERA_DAS_OBSERVACOES_MS = 1_000;
+
+/** O trabalho continua por baixo do prazo, e é ele que devolve a ligação. */
+async function comPrazo<T>(trabalho: Promise<T>, ms: number): Promise<T> {
+  let relogio: NodeJS.Timeout | undefined;
+  const tarde = new Promise<never>((_, recusar) => {
+    relogio = setTimeout(() => recusar(new Error("as observações demoraram demais")), ms);
+  });
+  try {
+    return await Promise.race([trabalho, tarde]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+/** Quem sabe de que encomendas há observações do cliente, e a quem se diz que não se conseguiu ler (KAM-637). */
+export interface ObservacoesDaPreparacao {
+  readonly das: EncomendasComObservacao;
+  readonly falhou: (erro: unknown) => void;
+}
+
+/** `observacoes` ausente com a identificação do cliente desligada: a loja não as pede, e nada se diz. */
 export function operacoesDaPreparacao(
   comTenant: ComTenant,
+  observacoes?: ObservacoesDaPreparacao,
   agora: () => Date = () => new Date(),
 ): OperacoesDaPreparacao {
   const correr = <T>(ctx: Ctx, trabalho: (c: Contexto) => Promise<T>): Promise<T> =>
@@ -75,7 +103,15 @@ export function operacoesDaPreparacao(
     async listar(ctx) {
       const loja = daLoja(ctx);
       if (loja === null) return erro("VALIDATION_ERROR");
-      return ok(await correr(loja, (c) => listarPreparacoes(c.cliente, c.tenantId, c.agora)));
+      const lista = await correr(loja, (c) => listarPreparacoes(c.cliente, c.tenantId, c.agora));
+      if (observacoes === undefined) return ok(juntarObservacoes(lista, new Set()));
+      // Fora da transacção de cima: são duas ligações, e uma não espera pela outra com a primeira na mão.
+      const lidas = observacoes.das(loja.tenantId, lista.encomendas.map((e) => e.orderId));
+      const com = await comPrazo(lidas, ESPERA_DAS_OBSERVACOES_MS).catch((e: unknown) => {
+        observacoes.falhou(e);
+        return null;
+      });
+      return ok(juntarObservacoes(lista, com));
     },
 
     async avancar(ctx, orderId, para, version) {
