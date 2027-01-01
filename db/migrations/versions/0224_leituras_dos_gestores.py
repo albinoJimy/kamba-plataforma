@@ -18,8 +18,8 @@ com o codigo alterado continua a deixar rasto de cada lista que le. O que ela po
 papel e um so: quem prova a pessoa e a pagina (KAM-652).
 
 A linha e um `breakglass.action` da cadeia de plataforma, como as leituras da consola, com a pessoa em `actor_id` e
-`gestao/<lista>/<sessao>` em `entity_id`. O `payload_hash` e o resumo da chave. Uma chave serve a lista dela, por um
-minuto (proposta).
+`gestao/<lista>/<sessao>` em `entity_id`. O `payload_hash` e o resumo da chave. Uma chave serve a lista dela, as
+vezes que forem, por um minuto (proposta): gasta-la pedia uma escrita, que um `ROLLBACK` desfazia.
 
 **A lista do que se le e fechada aqui.** `mortos`, `lojas` e `loja` ficam na consola.
 """
@@ -89,10 +89,11 @@ def upgrade() -> None:
           v_aberta boolean;
         BEGIN
           PERFORM set_config('app.leitura_gestao', 'on', true);
-          -- `criado_at < now()`: a abertura e de outra transaccao, e se a vemos esta confirmada.
+          -- `criado_at < now()`: a abertura e de outra transaccao, e se a vemos esta confirmada. O prazo mede-se pelo
+          -- relogio: o `now()` nao anda dentro de uma transaccao, e uma aberta servia leituras sem fim.
           SELECT EXISTS (SELECT 1 FROM platform.audit_log a
                           WHERE a.tenant_id IS NULL AND a.action = 'breakglass.action'
-                            AND a.criado_at < now() AND a.criado_at > now() - interval '1 minute'
+                            AND a.criado_at < now() AND a.criado_at > clock_timestamp() - interval '1 minute'
                             AND a.entity_id LIKE 'gestao/%' AND split_part(a.entity_id, '/', 2) = p_lista
                             AND a.payload_hash = sha256(convert_to(p_chave::text, 'UTF8')))
             INTO v_aberta;
