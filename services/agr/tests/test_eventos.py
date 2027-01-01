@@ -16,6 +16,7 @@ import asyncio
 import functools
 import json
 import re
+import time
 import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -34,7 +35,9 @@ from kamba_agr.eventos import (
     turnos,
 )
 from kamba_agr.eventos.consumo import ConsumidorDeEventos, EntregaPorRepetir
+from kamba_agr.checkpointer import VIAS
 from kamba_agr.ligacao import LIGACOES_DO_PROCESSO
+from kamba_agr.tls.camada import LIGACOES_POR_OMISSAO
 from kamba_agr.registo import carregar
 from kamba_agr.registo.validar import AmbienteDoRegisto
 from kamba_core.eventos import TENTATIVAS, atraso_da_tentativa_do_consumidor
@@ -1534,11 +1537,11 @@ class TestCriterio8Prioridade(unittest.TestCase):
         asyncio.run(correr())
 
     def test_o_tecto_por_tenant_da_conversa_nao_muda(self) -> None:
-        """O criterio 5 do KAM-025 foi medido com 3, e continua com 3."""
+        """A reserva e acima do tecto (KAM-038), que so muda com medicao: 3 no KAM-025, 6 desde o KAM-625."""
         from kamba_agr.admissao import TECTO_POR_TENANT, Tectos
 
         self.assertEqual(Tectos().tecto_por_tenant, TECTO_POR_TENANT)
-        self.assertEqual(TECTO_POR_TENANT, 3)
+        self.assertEqual(TECTO_POR_TENANT, 6)
 
     def test_o_lag_mede_se_do_ocorrido_em(self) -> None:
         instante = "2026-11-02T14:03:11.000+00:00"
@@ -2694,7 +2697,7 @@ class TestConsumosAoMesmoTempo(unittest.IsolatedAsyncioTestCase):
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(16))
         await asyncio.gather(*(consumidor._consumir_na_thread(None, None, None) for _ in range(16)))
         self.assertEqual(a_correr[1], consumo.CONSUMOS_AO_MESMO_TEMPO)
-        guardadas = 11  # ver o comentario do `LIGACOES_DO_PROCESSO`
+        guardadas = 6 + VIAS + LIGACOES_POR_OMISSAO  # ver o comentario do `LIGACOES_DO_PROCESSO`
         self.assertLess(guardadas + 2 * consumo.CONSUMOS_AO_MESMO_TEMPO, LIGACOES_DO_PROCESSO)
 
 
@@ -2880,13 +2883,25 @@ class TestRotaDoEvento(unittest.IsolatedAsyncioTestCase):
                 eventos=monta(servidor),
             )
         )
+        from kamba_agr.eventos.espera import CABECALHO as DA_ESPERA
+
         # Um evento de pagamento e **prioritario**, e por isso entra acima do
         # tecto: para medir a recusa enche-se o tecto **e** a reserva.
         async with admissao.vaga_de(TENANT):
             async with admissao.vaga_de(TENANT, prioritario=True):
                 estado, cabecalhos, resposta = await self._entregar(corpo(), app=app)
+                # KAM-625: dentro do tecto da espera volta daqui a um segundo sem contar como tentativa; passado ele, conta.
+                ha_pouco, ha_muito = (str(int((time.time() - s) * 1_000)) for s in (60, 121))
+                self.cabecalhos[DA_ESPERA] = ha_pouco
+                _, a_esperar, _ = await self._entregar(corpo(), app=app)
+                self.cabecalhos[DA_ESPERA] = ha_muito
+                _, da_falha, _ = await self._entregar(corpo(), app=app)
         self.assertEqual(estado, 503)
-        self.assertIn("retry-after", cabecalhos)
+        self.assertEqual(cabecalhos["retry-after"], "1")
+        self.assertIn(DA_ESPERA, cabecalhos)
+        self.assertEqual((a_esperar["retry-after"], a_esperar[DA_ESPERA]), ("1", ha_pouco))
+        self.assertEqual(da_falha["retry-after"], "5")
+        self.assertNotIn(DA_ESPERA, da_falha)
         self.assertEqual(json.loads(resposta)["outcome"], "tecto_do_tenant")
 
     async def test_o_job_do_reconciliador_entra_com_a_reserva(self) -> None:

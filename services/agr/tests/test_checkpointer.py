@@ -19,8 +19,10 @@ O duplo abaixo **regista** o que recebeu e nao o interpreta: nao ha nele um
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 import unittest
+from unittest import mock
 
 from kamba_agr.checkpointer import (
     JANELA_MAXIMA,
@@ -196,6 +198,83 @@ class TestALigacaoCai(unittest.TestCase):
             asyncio.run(saver.aget_tuple(config()))
         asyncio.run(saver.aget_tuple(config()))
         self.assertEqual(nova.commits, 1)
+
+
+class TestVias(unittest.IsolatedAsyncioTestCase):
+    """KAM-625: com uma ligacao so, as conversas todas faziam fila para gravar."""
+
+    def conversas(self, saver: CheckpointerDoAgr) -> tuple[str, str, str]:
+        """Duas conversas da mesma via e uma de outra."""
+        por_via: dict[int, list[str]] = {}
+        for n in range(100):
+            thread = f"{TENANT}:{n:08d}-1111-4111-8111-111111111111"
+            por_via.setdefault(saver._vias.index(saver._via(thread)), []).append(thread)
+        self.assertEqual(len(por_via), len(saver._vias), "ha vias que ninguem usa")
+        a, b = list(por_via.values())[:2]
+        return a[0], a[1], b[0]
+
+    async def test_conversas_de_vias_diferentes_gravam_ao_mesmo_tempo(self) -> None:
+        juntas = threading.Barrier(2, timeout=5)
+
+        class Encontro(LigacaoEspia):
+            def execute(self, sql: str, parametros: tuple) -> None:
+                juntas.wait()
+                super().execute(sql, parametros)
+
+        saver = CheckpointerDoAgr(Encontro(), abrir_ligacao=Encontro, vias=2)
+        a, _, outra = self.conversas(saver)
+        # Uma de cada vez, a primeira esperava pela segunda ate a barreira se partir.
+        await asyncio.gather(*(saver.aput(config(t), checkpoint(), {}, {}) for t in (a, outra)))
+
+    async def test_a_mesma_via_grava_uma_de_cada_vez(self) -> None:
+        dentro = [0, 0]
+
+        class Conta(LigacaoEspia):
+            def execute(self, sql: str, parametros: tuple) -> None:
+                dentro[0] += 1
+                dentro[1] = max(dentro)
+                time.sleep(0.01)
+                dentro[0] -= 1
+
+        saver = CheckpointerDoAgr(Conta(), abrir_ligacao=Conta, vias=2)
+        a, b, _ = self.conversas(saver)
+        await asyncio.gather(*(saver.aput(config(t), checkpoint(), {}, {}) for t in (a, b) * 3))
+        self.assertEqual(dentro[1], 1)
+
+    async def test_uma_queda_recusa_os_turnos_da_sua_via_e_nao_os_das_outras(self) -> None:
+        ligacoes: list[LigacaoEspia] = []
+
+        def abrir() -> LigacaoEspia:
+            ligacoes.append(LigacaoEspia())
+            return ligacoes[-1]
+
+        saver = CheckpointerDoAgr(abrir(), abrir_ligacao=abrir, vias=2)
+        a, b, outra = self.conversas(saver)
+        for thread in (a, outra):
+            await saver.renovar(thread)
+        marca = TRANCADO_DESDE.set(time.monotonic())
+        try:
+            with mock.patch.object(saver._via(a).ligacao, "execute", side_effect=OSError("caiu")):
+                with self.assertRaises(OSError):
+                    await saver.aput(config(a), checkpoint(), {}, {})
+            await saver.renovar(b)
+            with self.assertRaises(TrancaPerdidaError):
+                await saver.aput(config(b), checkpoint(), {}, {})
+            await saver.aput(config(outra), checkpoint(), {}, {})
+        finally:
+            TRANCADO_DESDE.reset(marca)
+
+    def test_fecha_todas_e_recusa_varias_sem_saber_abrir(self) -> None:
+        ligacoes = [mock.Mock(), mock.Mock()]
+        ligacoes[0].close.side_effect = OSError("ja caiu")
+        saver = CheckpointerDoAgr(ligacoes[0], abrir_ligacao=lambda: ligacoes[1], vias=3)
+        saver._vias[1].ligacao = ligacoes[1]
+        saver.fechar()
+        for ligacao in ligacoes:
+            ligacao.close.assert_called_once_with()
+        for vias, abrir in ((2, None), (0, mock.Mock())):
+            with self.assertRaises(ValueError):
+                CheckpointerDoAgr(mock.Mock(), abrir_ligacao=abrir, vias=vias)
 
 
 class TestCoordenadas(unittest.TestCase):

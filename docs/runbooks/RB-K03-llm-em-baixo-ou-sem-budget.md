@@ -150,7 +150,7 @@ docker logs --since 30m kamba-prod-agr-1
    o *fallback* também falha, o AGR passa a **N2** sozinho (motivos `timeout`,
    `http_429`, `breaker`; ver `degradacao-do-agr.md`). Nada a forçar à mão (§0, ponto 4).
 3. Se é saturação (fila funda com o LLM a responder): a admissão tem tecto por *tenant*
-   (`AGR_TECTO_POR_TENANT`, 3) e limiar de contrapressão (`AGR_LIMIAR_DE_CONTRAPRESSAO`,
+   (`AGR_TECTO_POR_TENANT`, 6) e limiar de contrapressão (`AGR_LIMIAR_DE_CONTRAPRESSAO`,
    100). Mudá-los é configuração do serviço e decisão de Engenharia de agentes,
    registada — não um passo de incidente.
 4. Abrir caso com o fornecedor pelo canal da lista de contactos se a página de estado

@@ -59,16 +59,18 @@ export const TRANCA_DO_JOB_MS = 120_000;
 /**
  * Quantos *jobs* um *worker* trata ao mesmo tempo.
  *
- * **Quatro, e não um** — é a única vez neste repositório, e a razão está no
+ * **Vinte, e não um** (*proposta*) — é a única vez neste repositório, e a razão está no
  * cabeçalho de `shim.ts`: os outros dois *workers* da casa têm concorrência 1
  * porque o trabalho deles é uma transacção numa ligação à base, e aqui não há
  * ligação nenhuma: há um `fetch`. Um *worker* a esperar 3–7 s por turno
  * processava uns dez turnos por minuto.
  *
- * O comentário dizia «um *job* de cada vez por *worker*» ao lado do valor 4,
- * contradizendo o valor e o próprio `shim.ts`. Achado da revisão adversarial.
+ * Eram quatro até ao KAM-625: com dois Pods, oito turnos ao mesmo tempo na plataforma inteira, e uma loja cheia
+ * deixava as outras à espera. Duas réplicas do AGR seguram no máximo 36 mensagens de uma loja (18 cada: o
+ * `TECTO_POR_TENANT` vezes o `MENSAGENS_POR_CONVERSA` do `admissao.py`), e uma loja cheia sozinha deixa sempre
+ * algum dos 40 lugares às outras. Com duas cheias ao mesmo tempo já não é certo.
  */
-export const CONCORRENCIA = 4;
+export const CONCORRENCIA = 20;
 
 /**
  * Quantas vezes se tenta um *job* antes de ele ficar em `failed`.
@@ -90,6 +92,22 @@ export const TENTATIVAS = 6;
  * produtor não tem contexto do *shim*.
  */
 export const TENTATIVAS_DO_AGR = TENTATIVAS;
+
+/**
+ * De quanto em quanto tempo volta um turno que não teve vaga na loja, em ms. *Proposta* (KAM-625).
+ *
+ * Um turno demora 2 a 3 s em `staging`: um segundo apanha a vaga pouco depois de ela abrir, e cada volta é só um
+ * pedido que o AGR recusa sem tocar na base.
+ */
+export const ESPERA_PELA_VAGA_MS = 1_000;
+
+/**
+ * Durante quanto tempo, desde que o *job* nasceu, a falta de vaga não conta como falha, em ms. *Proposta* (KAM-625).
+ *
+ * Depois disto segue a escada das falhas, que acaba no aviso ao cliente (KAM-343): uma loja que não dá vaga em dois
+ * minutos tem centenas de turnos à frente, e o cliente tem de ter resposta num prazo.
+ */
+export const PRAZO_DA_VAGA_MS = 120_000;
 
 /** A variável com a URL base do AGR na rede interna. Dicionário §3.24. */
 export const VARIAVEL_DO_AGR = "KAMBA_AGR_URL";

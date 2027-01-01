@@ -22,7 +22,7 @@ import { Redis } from "ioredis";
 import { FILA_AGR } from "../chr/contrato.ts";
 import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from "../eventos/filas_bullmq.ts";
 import { CONCORRENCIA, TRANCA_DO_JOB_MS } from "./contrato.ts";
-import { AJUSTES_DO_SHIM, type OpcoesDoShim, chamarOTurno, falhaFinal } from "./shim.ts";
+import { AJUSTES_DO_SHIM, type OpcoesDoShim, falhaFinal, tratarOTurno } from "./shim.ts";
 
 export interface ShimDoAgr {
   readonly trabalhador: Worker;
@@ -40,7 +40,7 @@ export function criarShimDoAgr(opcoes: OpcoesDoShim): ShimDoAgr {
 
   const trabalhador = new Worker(
     fila,
-    async (job) => {
+    async (job, token) => {
       if (typeof job.data !== "object" || job.data === null) {
         // Um *job* sem corpo de objecto não veio do CHR. Nenhuma retentativa
         // lhe acrescenta um; e tratá-lo como corpo vazio punha o AGR a recusar
@@ -49,8 +49,7 @@ export function criarShimDoAgr(opcoes: OpcoesDoShim): ShimDoAgr {
           `um job da fila ${fila} nao traz um objecto: nao veio do CHR (KAM-014)`,
         );
       }
-      const { desfecho, estado } = await chamarOTurno(opcoes, job.data);
-      opcoes.aoTratar?.(desfecho, estado);
+      await tratarOTurno(opcoes, job, token);
     },
     {
       connection: ligacao,

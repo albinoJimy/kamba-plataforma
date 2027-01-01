@@ -18,7 +18,7 @@ import { createServer } from "node:http";
 import net, { type AddressInfo } from "node:net";
 import { describe, it } from "node:test";
 
-import { UnrecoverableError } from "bullmq";
+import { DelayedError, UnrecoverableError } from "bullmq";
 
 import {
   AJUSTES_DO_SHIM,
@@ -38,7 +38,16 @@ import {
   desfechoDe,
   resolverNoDns,
 } from "../src/agr/index.ts";
-import { TENTATIVAS_DO_AGR, avisoDaFalha, falhaFinal, linhaDaFalha } from "../src/agr/index.ts";
+import {
+  ESPERA_PELA_VAGA_MS,
+  type JobDoTurno,
+  PRAZO_DA_VAGA_MS,
+  TENTATIVAS_DO_AGR,
+  avisoDaFalha,
+  falhaFinal,
+  linhaDaFalha,
+  tratarOTurno,
+} from "../src/agr/index.ts";
 import { Logger, idOpaco } from "../src/logger/index.ts";
 
 const CREDENCIAL = "credencial de teste do agr";
@@ -344,6 +353,52 @@ describe("a linha de um turno falhado (KAM-624)", () => {
     const outro = linha(new UnrecoverableError("x"), null);
     assert.equal(outro["error_code"], "agr_shim:UnrecoverableError");
     assert.ok(!("turn_id" in outro) && !("outcome" in outro));
+  });
+});
+
+describe("um turno sem vaga na loja espera, e não falha (KAM-625)", () => {
+  const AGORA = 1_000_000_000;
+  const semVaga = { outcome: "tecto_do_tenant" };
+
+  async function tratar(estado: number, corpo: unknown, mudar: Partial<JobDoTurno> = {}) {
+    const adiado: unknown[][] = [];
+    const tratados: unknown[][] = [];
+    const job: JobDoTurno = {
+      data: {}, timestamp: AGORA, attemptsMade: 0, attemptsStarted: 1,
+      moveToDelayed: async (...a) => { adiado.push(a); }, ...mudar,
+    };
+    const o = { ...opcoes(respostaDe(estado, corpo)), aoTratar: (...a: unknown[]) => { tratados.push(a); } };
+    const erro: unknown = await tratarOTurno(o, job, "ficha", () => AGORA).then(() => null, (e: unknown) => e);
+    return { erro, adiado, tratados };
+  }
+
+  it("volta daí a um segundo sem gastar tentativa, e conta-se uma vez por turno", async () => {
+    const r = await tratar(503, semVaga);
+    assert.ok(r.erro instanceof DelayedError);
+    assert.deepEqual(r.adiado, [[AGORA + ESPERA_PELA_VAGA_MS, "ficha"]]);
+    assert.deepEqual(r.tratados, [["tecto_do_tenant", 503]]);
+    const segunda = await tratar(503, semVaga, { attemptsStarted: 2 });
+    assert.ok(segunda.erro instanceof DelayedError);
+    assert.deepEqual(segunda.tratados, []);
+  });
+
+  it("fora do prazo segue a escada das falhas, que acaba no aviso ao cliente", async () => {
+    const limite = AGORA - PRAZO_DA_VAGA_MS + ESPERA_PELA_VAGA_MS;
+    assert.ok((await tratar(503, semVaga, { timestamp: limite + 1 })).erro instanceof DelayedError);
+    const r = await tratar(503, semVaga, { timestamp: limite });
+    assert.ok(r.erro instanceof AgrIndisponivelError);
+    assert.deepEqual(r.adiado, []);
+  });
+
+  it("os outros 503 continuam a ser falhas, e o que corre completa", async () => {
+    for (const outcome of ["saida_por_ligar", "grafo_nao_registado"]) {
+      const r = await tratar(503, { outcome });
+      assert.ok(r.erro instanceof AgrIndisponivelError);
+      assert.deepEqual(r.adiado, []);
+    }
+    const bom = await tratar(200, { outcome: "executado" });
+    assert.equal(bom.erro, null);
+    assert.deepEqual(bom.tratados, [["executado", 200]]);
   });
 });
 

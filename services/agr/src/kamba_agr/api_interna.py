@@ -79,6 +79,7 @@ import asyncio
 import hmac
 import json
 import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, Final
@@ -101,6 +102,7 @@ from .contexto import (
 )
 from .eventos import EntregaInvalidaError, EntregaPorRepetir, ler_entrega
 from .eventos.espera import CABECALHO as CABECALHO_DA_ESPERA
+from .eventos.espera import espera_de
 from .handoff.autenticacao import CABECALHO_DO_BOT
 from .handoff.maquina import DESFECHOS, DesfechoInvalidoError
 from .concierge.maquina import DecisaoInvalidaError
@@ -747,10 +749,18 @@ def rotas(
             ):
                 desfecho = await eventos.entregar(corpo, espera_desde=pedido.headers.get(CABECALHO_DA_ESPERA))
         except TectoDoTenantCheioError:
+            # **Espera, e nao falha** (KAM-625): as conversas tentam a vaga todos os segundos sem gastar tentativas, e um
+            # evento que voltasse aos cinco e as gastasse perdia-a sempre, ate so o reconciliador o repor. E a espera do
+            # KAM-492, com o mesmo tecto de dois minutos para as duas juntas; passado ele, conta como falha.
+            espera = espera_de(
+                pedido.headers.get(CABECALHO_DA_ESPERA), tentativas=entrega.tentativas, agora=time.time()
+            )
             return JSONResponse(
                 {"outcome": "tecto_do_tenant"},
                 status_code=503,
-                headers={"Retry-After": str(ESPERAR_SEGUNDOS)},
+                headers={"Retry-After": str(ESPERAR_SEGUNDOS)}
+                if espera is None
+                else {"Retry-After": "1", CABECALHO_DA_ESPERA: espera.desde},
             )
         except EntregaPorRepetir as repetir:
             # O atraso vem de dentro — da escada do §6.4 ou do `Adiar` — e

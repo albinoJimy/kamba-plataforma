@@ -434,7 +434,8 @@ class TestLigacaoQueMorreuParada(unittest.IsolatedAsyncioTestCase):
                 ordem.append("base")
                 return super().cursor()
 
-        async def renovar() -> None:
+        async def renovar(thread_id: str) -> None:
+            self.assertEqual(thread_id, "a:b")
             ordem.append("renovar")
 
         trancas = TrancaDeConversas(lambda: Tranca(10), antes_de_tomar=renovar)

@@ -158,7 +158,7 @@ class TrancaDeConversas:
         abrir_ligacao: Callable[[], Any],
         relogio: Callable[[], float] = time.monotonic,
         *,
-        antes_de_tomar: Callable[[], Awaitable[None]] | None = None,
+        antes_de_tomar: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         """`antes_de_tomar` corre antes da ida a base: e o `renovar` do *checkpointer*.
 
@@ -252,7 +252,7 @@ class TrancaDeConversas:
         async with trinco:
             with passo(Passo.TRANCA):
                 if self._antes is not None:
-                    await self._antes()
+                    await self._antes(thread_id)
                 await self._esperar_pela_tranca(thread_id)
             anterior = TRANCADO_DESDE.get()
             TRANCADO_DESDE.set(time.monotonic())

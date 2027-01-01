@@ -641,7 +641,7 @@ class ExecutorDeTurnos:
         # O contador da fila abre **aqui** e nao no `_correr_lote`, e a diferenca
         # e o que o nome da metrica promete: `agr_queue_depth` e «turnos a
         # espera». Contado no `_correr_lote`, media os **lotes a correr** — com
-        # um dreno por conversa e o tecto do *tenant* a 3, nunca passava de um
+        # um dreno por conversa e um tecto por *tenant*, nunca passava de um
         # numero pequeno, e o `AGR_LIMIAR_DE_CONTRAPRESSAO` de 100 era
         # inalcancavel por construcao. A metrica dizia uma coisa e media outra.
         with self._admissao.na_fila():

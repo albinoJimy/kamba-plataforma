@@ -76,7 +76,7 @@ from .catalogo.visao import VisaoPeloGateway
 from .api_interna import SEGREDO_DA_API, SEGREDO_DO_PAINEL, rotas
 from .app import create_app
 from .aviso_do_ritmo import avisador
-from .checkpointer import CheckpointerDoAgr
+from .checkpointer import VIAS, CheckpointerDoAgr
 from .contexto import assistente_no_painel_ligado
 from .conversa import leitor, leitor_da_loja, leitor_de_contacto, leitor_de_papel
 from .dono.accoes import PortaDeConfirmacao
@@ -1098,6 +1098,7 @@ def main() -> int:
             # KAM-429: a do arranque nao e a unica. Sem isto, um reinicio do
             # PostgreSQL deixava esta replica sem estado ate alguem a reiniciar.
             abrir_ligacao=ligar_para_checkpoint,
+            vias=VIAS,
             metricas=METRICAS,
         )
     except Exception as exc:  # noqa: BLE001 — qualquer falha aborta o arranque
