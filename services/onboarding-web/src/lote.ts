@@ -87,6 +87,7 @@ import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
 import { ligarRegua } from "./lote/mensalidade.ts";
 import { apagarFotografias, FOTOGRAFIAS_POR_APAGAR, INTERVALO_DA_VOLTA_COMPLETA_MS, INTERVALO_DAS_FOTOGRAFIAS_MS } from "./lote/fotografias.ts";
+import { encadearLeituras } from "./lote/gestao.ts";
 import { PARTICOES } from "./lote/particoes.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DOS_ORFAOS_MS, ORFAOS } from "./lote/orfaos.ts";
@@ -358,6 +359,8 @@ async function principal(): Promise<void> {
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
       // KAM-044: as encomendas que não batem com o stock, e que a reconciliação não conseguiu corrigir.
       void DIVERGENCIAS_ABERTAS.ler(lote, log);
+      // KAM-651: as leituras da página dos gestores passam para a cadeia de auditoria.
+      void encadearLeituras(lote, log);
     };
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();

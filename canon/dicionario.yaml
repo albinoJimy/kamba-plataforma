@@ -40830,9 +40830,7 @@ entradas:
       - "p_lista"
       - "p_sessao"
     nomes_nota:
-      - "breakglass.action"
-      - "actor_id"
-      - "entity_id"
+      - "platform.gestao_leituras"
       - "casos"
       - "retidos"
       - "paradas"
@@ -40855,15 +40853,40 @@ entradas:
       - "platform.breakglass_ler"
     variantes_literais: []
   - seccao: "3.236"
-    conceito: "O que elas vêem da auditoria"
-    canonico: "política gestao_abertura e índice audit_log_gestao_idx"
+    conceito: "O registo de cada leitura"
+    canonico: "platform.gestao_leituras (chave_hash, pessoa, lista, sessao, aberta_at, encadeada_at)"
     literais:
-      - "gestao_abertura"
-      - "audit_log_gestao_idx"
+      - "platform.gestao_leituras"
+      - "chave_hash"
+      - "pessoa"
+      - "lista"
+      - "sessao"
+      - "aberta_at"
+      - "encadeada_at"
     nomes:
-      - "gestao_abertura"
-      - "audit_log_gestao_idx"
+      - "platform.gestao_leituras"
+      - "chave_hash"
+      - "pessoa"
+      - "lista"
+      - "sessao"
+      - "aberta_at"
+      - "encadeada_at"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Passá-las para a auditoria"
+    canonico: "platform.gestao_leituras_encadear()"
+    literais:
+      - "platform.gestao_leituras_encadear()"
+    nomes:
+      - "platform.gestao_leituras_encadear"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "breakglass.action"
+      - "actor_id"
+      - "entity_id"
+      - "payload_hash"
     variantes_literais: []
 
 tabelas:
@@ -43894,6 +43917,13 @@ tabelas:
     assinatura: "platform.gestao_leitura_linhas(p_lista, p_chave)"
     seccao: "3.236"
     conceito: "Ler a lista aberta"
+  - nome: "gestao_leituras_encadear"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_leituras_encadear()"
+    seccao: "3.236"
+    conceito: "Passá-las para a auditoria"
 
 dominios:
   - coluna: "consent_event.purpose"

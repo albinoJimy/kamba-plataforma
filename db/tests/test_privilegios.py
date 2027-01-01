@@ -1393,6 +1393,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-651: so as funcoes da pagina dos gestores e do lote.
+        "gestao_leituras": {
+            "kamba_app": set(),
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
         "contract_proposal": {
             "kamba_app": set(),

@@ -7879,9 +7879,10 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 |---|---|---|---|
 | Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as duas funções abaixo: não lê tabelas nem decide |
 | Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
-| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id` e `gestao/<lista>/<sessão>` em `entity_id`, e devolve uma chave. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
+| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
 | Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
-| O que elas vêem da auditoria | política `gestao_abertura` e índice `audit_log_gestao_idx` | — | *proposta*. Só as linhas `gestao/` |
+| O registo de cada leitura | `platform.gestao_leituras` (`chave_hash`, `pessoa`, `lista`, `sessao`, `aberta_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
+| Passá-las para a auditoria | `platform.gestao_leituras_encadear()` | — | *proposta*. Corre no `onboarding-lote`, a cada volta. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id`, `gestao/<lista>/<sessão>` em `entity_id` e o resumo da chave em `payload_hash`. A página não escreve na cadeia, para não a poder prender |
 
 ## 4. Itens que continuam por decidir
 
@@ -8279,4 +8280,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.374 | Janeiro 2027 | **Emenda (*proposta*), KAM-635: retomar o assistente por escrito, e a passagem que ninguém pediu.** §3.235 nova: a flag da palavra «continuar» e o motivo da passagem do tecto dos avisos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.375 | Janeiro 2027 | **Emenda (*proposta*), KAM-649: um convite diz-se em claro na auditoria.** §3.87: o `entity_id` da acção leva a origem, o prazo e a pessoa. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.376 | Janeiro 2027 | **Emenda (*proposta*), KAM-650: o que mudou na conta de uma loja.** §3.177: a função `platform.caso_da_conta` e as chaves `conta` e `prazo` dos `casos`. §3.152: a chave `fonte` do sinal por confirmar. DDL na revisão `0223`. | Equipa KAMBÁ (redigido por agente) |
-| 1.377 | Janeiro 2027 | **Emenda (*proposta*), KAM-651: a página dos gestores lê os casos.** §3.236: o papel `kamba_gestao`, as funções `platform.gestao_leitura_abrir` e `platform.gestao_leitura_linhas`, e a política e o índice delas. DDL na revisão `0224`. | Equipa KAMBÁ (redigido por agente) |
+| 1.377 | Janeiro 2027 | **Emenda (*proposta*), KAM-651: a página dos gestores lê os casos.** §3.236: o papel `kamba_gestao`, a tabela `platform.gestao_leituras`, e as funções que abrem, lêem e encadeiam uma leitura. DDL na revisão `0224`. | Equipa KAMBÁ (redigido por agente) |
