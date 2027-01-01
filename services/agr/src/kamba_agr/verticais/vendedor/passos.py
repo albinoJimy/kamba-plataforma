@@ -95,7 +95,11 @@ def quer_esvaziar(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[Opcao,
 _SIM: Final = re.compile(
     r"^\W*(?:(?:sim|quero|podes?(?: ser)?|claro|ok|esvazia\w*(?: o)?(?: carrinho)?|por favor)\W*)+$"
 )
-_NAO: Final = re.compile(r"^\W*(?:nao|nao quero|deixa(?:r)? estar|fica(?: assim)?|(?:ver )?(?:o )?carrinho)\W*$")
+_NAO: Final = re.compile(
+    r"^\W*(?:(?:afinal|ah|ok|espera|entao|nao)\W+)*"
+    r"(?:nao|nao quero|nao (?:esvazi|apag|tir)\w*|deixa(?:r)? estar|fica(?: assim)?|(?:ver )?(?:o )?carrinho)"
+    r"(?:\W+(?:afinal|por favor|obrigad[oa]))*\W*$"
+)
 
 
 def respondeu_a_esvaziar(aberta: Aberta | None, texto: str) -> str | None:

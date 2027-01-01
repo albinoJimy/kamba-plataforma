@@ -275,11 +275,14 @@ class TestAGuardaQueNaoVeAConversa(ComEstado):
 
     def test_o_nao_a_quer_esvaziar_mostra_o_carrinho(self) -> None:
         tinha = self.compra_uma()
-        self.fala("não quero esta cor")
-        self.assertEqual(self.texto, T["quer_esvaziar"])
-        final = self.fala("não")
-        self.assertEqual(self.carrinho(final), tinha)
-        self.assertNotIn("Só posso ajudar", self.texto)
+        for frase in ("não", "afinal não", "não, deixa estar", "afinal não quero", "não esvazies, por favor"):  # KAM-639
+            with self.subTest(frase):
+                self.fala("não quero esta cor")
+                self.assertEqual(self.texto, T["quer_esvaziar"])
+                final = self.fala(frase)
+                self.assertEqual(self.carrinho(final), tinha)
+                self.assertIn("Camisa", self.texto)
+                self.assertNotIn("Só posso ajudar", self.texto)
 
     def test_um_nao_sozinho_nunca_e_fora_de_ambito(self) -> None:
         """Com as opcoes por ler, ou com o modelo a dizer «outro», o carrinho fica e volta a ver-se."""

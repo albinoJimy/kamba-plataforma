@@ -821,6 +821,44 @@ class TestOQueSeEscreve(ComVariasLinhas):
                 self.encher()
                 self.assertIn(arestas.COMPRA_POR_REPETIR, self.lote(*textos)["avisos"])
 
+    def test_acrescentar_sem_verbo_junta_o_artigo(self) -> None:
+        """KAM-639, staging, 2027-01-01: «e 1 cabo usb» nem juntava, nem dizia que nao juntou."""
+        for frase, linhas in (
+            ("e 1 saco arroz", {CAMISA: 1, ARROZ: 1}),
+            ("mais 1 saco arroz", {CAMISA: 1, ARROZ: 1}),
+            ("e um perfume rosa", {CAMISA: 1, PERFUME: 1}),
+            ("e também 2 perfume rosa", {CAMISA: 1, PERFUME: 2}),
+            ("e uma camisa azul", {CAMISA: 2}),
+        ):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                self.assertEqual(self.linhas(self.diz(frase)), linhas)
+
+    def test_o_que_comeca_por_mais_e_nao_e_artigo_nao_se_compra(self) -> None:
+        for frase in (
+            "mais uma pergunta", "mais uma vez obrigado", "e um colega", "e uma factura", "mais 2 dias",
+            "e 1 saco arroz?", "e um bom ano",
+        ):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                final = self.diz(frase)
+                self.assertEqual(self.linhas(final), {CAMISA: 1})
+                self.assertNotEqual(final["intent"], "comprar")
+
+    def test_quem_diz_que_acabou_le_o_resumo(self) -> None:
+        for frase in ("pronto é só isso", "pronto", "não, é tudo", "nada mais, obrigado", "está tudo", "só isso por agora"):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.encher()
+                self.assertEqual(self.linhas(self.diz(frase)), self.TODAS)
+                self.assertIn("Total:", self.texto)
+        self.nova_conversa(_loja())
+        self.encher()
+        self.diz("está pronto?")
+        self.assertNotIn("Total:", self.texto)
+
     def test_o_que_nao_e_do_carrinho_segue_as_regras_de_sempre(self) -> None:
         for frase in ("quero mudar a morada de entrega", "tira a mala", "obrigado"):
             with self.subTest(frase):
