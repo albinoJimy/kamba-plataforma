@@ -9,7 +9,7 @@
 
 import { randomBytes } from "node:crypto";
 
-import { ArquivoDoChatwoot, ProvisionadorDoChatwoot, nomeDaConta } from "@kamba/core-ts/hnd";
+import { ArquivoDoChatwoot, ProvisionadorDoChatwoot, tenantDaConta } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import { ChaveDoLlmPeloProxy } from "@kamba/core-ts/offboarding";
 import {
@@ -109,7 +109,6 @@ export async function portasDoProvisionamento(o: {
     buscar: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ESPERA_DO_LLM_MS) }),
   });
   const arquivo = new ArquivoDoChatwoot({ base: chatwoot, tokenDaPlataforma });
-  const prefixoDaConta = nomeDaConta("");
   return {
     chaveDeLlm,
     cofreDeChaves,
@@ -122,7 +121,7 @@ export async function portasDoProvisionamento(o: {
       conta_atendimento: async (conhecidas) =>
         (await arquivo.todasAsContas(conhecidas)).map(({ id, name }) => ({
           conta: id,
-          tenantId: name.startsWith(prefixoDaConta) ? name.slice(prefixoDaConta.length) : null,
+          tenantId: tenantDaConta(name),
         })),
       segredo_llm: async () => segredosDasLojas(await cofreDeChaves.nomes(), ["litellm_virtual_key"]),
       segredo_atendimento: async () => segredosDasLojas(await atendimento.nomes(), FAMILIAS_DO_ATENDIMENTO),

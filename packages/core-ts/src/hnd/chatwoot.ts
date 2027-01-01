@@ -325,12 +325,12 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
    * na nossa base sem os identificadores, e é por isso que quem chama só a
    * escreve depois de isto devolver.
    */
-  async criarConta(tenantId: string): Promise<ContaCriada> {
+  async criarConta(tenantId: string, nomeDaLoja?: string): Promise<ContaCriada> {
     const conta = await this.#chamador.json<{ id: number }>(
       "POST",
       "/platform/api/v1/accounts",
       this.#tokenDaPlataforma,
-      { name: `kamba-${tenantId}` },
+      { name: nomeDaConta(tenantId, nomeDaLoja), locale: LINGUA_DO_ATENDIMENTO },
     );
 
     // O utilizador da conta. É o `access_token` **dele** que os endpoints
@@ -363,7 +363,7 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       `/api/v1/accounts/${conta.id}/inboxes`,
       utilizador.access_token,
       {
-        name: `kamba-${tenantId}`,
+        name: NOME_DA_CAIXA,
         // Sem `webhook_url` (KAM-333): o *agent bot* recebe as mesmas mensagens e os mesmos
         // estados, e o *webhook* da *inbox* assinava com outro `secret`, que a API nao deixa fixar.
         channel: { type: TIPO_DE_INBOX },
@@ -435,38 +435,55 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
    * mudar a palavra-passe), a conta, a *inbox* e o bot pelo nome. CONFIRMADO no
    * código do v4.18.0; NÃO VERIFICADO contra um Chatwoot a correr.
    */
-  async recolherConta(tenantId: string, conhecida: ContaDeAtendimento | null): Promise<ContaRecolhida> {
-    return conhecida === null ? this.#retomarOuCriar(tenantId) : this.#lerConta(conhecida);
+  async recolherConta(tenantId: string, conhecida: ContaDeAtendimento | null, nomeDaLoja?: string): Promise<ContaRecolhida> {
+    const nome = nomeDaConta(tenantId, nomeDaLoja);
+    return conhecida === null ? this.#retomarOuCriar(tenantId, nome) : this.#lerConta(conhecida, nome);
   }
 
-  async #lerConta(conta: ContaDeAtendimento): Promise<ContaRecolhida> {
+  /**
+   * O que quem atende lê (KAM-647): o nome da loja e a língua, numa conta que nasceu sem eles. Só escreve quando o nome
+   * mudou, para não repor a língua a quem a trocou no Chatwoot.
+   */
+  async #acertar(conta: Pick<ContaDeAtendimento, "accountId" | "inboxId">, tem: string | undefined, nome: string, tokenDoUtilizador: string): Promise<void> {
+    if (tem === nome) return;
+    // A conta no fim: é o nome dela que diz que está tudo acertado, e uma volta que pare a meio repete-se inteira.
+    await this.#chamador.vazio("PATCH", `/api/v1/accounts/${conta.accountId}/inboxes/${conta.inboxId}`, tokenDoUtilizador, { name: NOME_DA_CAIXA });
+    await this.#plataforma("PATCH", `/accounts/${conta.accountId}`, { name: nome, locale: LINGUA_DO_ATENDIMENTO });
+  }
+
+  async #lerConta(conta: ContaDeAtendimento, nome: string): Promise<ContaRecolhida> {
     const utilizador = await this.#plataforma<UtilizadorDoChatwoot>("GET", `/users/${conta.providerUserId}`);
     const bot = await this.#plataforma<BotDoChatwoot>("GET", `/agent_bots/${conta.botId}`);
     // A linha pode apontar para o que já não é dela: gravar o segredo de outra conta
     // punha uma loja a ler as conversas de outra.
-    if (!(utilizador.accounts ?? []).some((c) => c.id === conta.accountId)) throw new ContaIncoerenteError("utilizador");
+    const lida = (utilizador.accounts ?? []).find((c) => c.id === conta.accountId);
+    if (lida === undefined) throw new ContaIncoerenteError("utilizador");
     if (bot.account_id !== conta.accountId) throw new ContaIncoerenteError("bot");
-    return { ...(await this.#comSegredos(conta, utilizador, bot)), criada: false };
+    const recolhida = { ...(await this.#comSegredos(conta, utilizador, bot)), criada: false };
+    await this.#acertar(conta, lida.name, nome, recolhida.tokenDoUtilizador);
+    return recolhida;
   }
 
-  async #retomarOuCriar(tenantId: string): Promise<ContaRecolhida> {
-    const nome = nomeDaConta(tenantId);
+  async #retomarOuCriar(tenantId: string, nome: string): Promise<ContaRecolhida> {
     const utilizador = await this.#plataforma<UtilizadorDoChatwoot>("POST", "/users", {
       name: `kamba-provisioner-${tenantId}`,
-      email: `${nome}@handoff.invalid`,
+      email: `${nomeDaConta(tenantId)}@handoff.invalid`,
       password: await this.#palavraPasse(),
     });
-    const suas = (utilizador.accounts ?? []).filter((c) => c.name === nome);
+    const suas = (utilizador.accounts ?? []).filter((c) => tenantDaConta(c.name) === tenantId);
     if (suas.length > 1) throw new ContaIncoerenteError("duas_contas");
     let accountId = suas[0]?.id;
+    let tem = suas[0]?.name;
     let criada = false;
     if (accountId === undefined) {
       // Uma criação que parou antes de ligar o utilizador deixou a conta sem ninguém: usa-se essa.
-      const soltas = await contasComONome(this.#chamador, this.#tokenDaPlataforma, nome);
+      const soltas = await contasDoTenant(this.#chamador, this.#tokenDaPlataforma, tenantId);
       if (soltas !== null && soltas.length > 1) throw new ContaIncoerenteError("duas_contas");
       accountId = soltas?.[0]?.id;
+      tem = soltas?.[0]?.name;
       if (accountId === undefined) {
-        accountId = (await this.#plataforma<{ id: number }>("POST", "/accounts", { name: nome })).id;
+        accountId = (await this.#plataforma<{ id: number }>("POST", "/accounts", { name: nome, locale: LINGUA_DO_ATENDIMENTO })).id;
+        tem = nome;
         criada = true;
       }
       try {
@@ -491,9 +508,9 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       "GET", `${daConta}/inboxes`, utilizador.access_token, {},
     );
     const caixa =
-      caixas.payload.find((i) => i.name === nome && i.channel_type === "Channel::Api") ??
+      caixas.payload.find((i) => (i.name === NOME_DA_CAIXA || i.name === nomeDaConta(tenantId)) && i.channel_type === "Channel::Api") ??
       (await this.#chamador.json<{ id: number }>("POST", `${daConta}/inboxes`, utilizador.access_token, {
-        name: nome,
+        name: NOME_DA_CAIXA,
         channel: { type: TIPO_DE_INBOX },
       }));
 
@@ -510,7 +527,9 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       agent_bot: bot.id,
     });
     const conta = { accountId, inboxId: caixa.id, botId: bot.id, providerUserId: utilizador.id };
-    return { ...(await this.#comSegredos(conta, utilizador, bot)), criada };
+    const recolhida = { ...(await this.#comSegredos(conta, utilizador, bot)), criada };
+    await this.#acertar(conta, tem, nome, recolhida.tokenDoUtilizador);
+    return recolhida;
   }
 
   async #comSegredos(conta: ContaDeAtendimento, utilizador: UtilizadorDoChatwoot, bot: BotDoChatwoot): Promise<ContaCriada> {
@@ -529,9 +548,31 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
   }
 }
 
-/** O nome da conta de um *tenant*. É por ele que se retoma e que se desfaz uma criação a meio. */
-export function nomeDaConta(tenantId: string): string {
-  return `kamba-${tenantId}`;
+/** Como se distingue um cliente de outro sem dizer quem é: quatro letras da chave opaca (KAM-647, ADR-010). *Proposta*. */
+export const nomeDoContacto = (chaveDoContacto: string): string => `Cliente ${chaveDoContacto.slice(0, 4).toUpperCase()}`;
+
+const MARCA_DA_CONTA = "kamba-";
+const ENTRE_O_NOME_E_A_MARCA = " · ";
+/** O que cabe do nome da loja. *Proposta*. */
+const MAXIMO_DO_NOME_DA_LOJA = 80;
+/** Português europeu no `languages.rb` do v4.18.0 (CONFIRMADO na imagem). Uma pessoa pode escolher outra no perfil dela. */
+export const LINGUA_DO_ATENDIMENTO = "pt";
+/** O nome da *inbox*, que quem atende lê na coluna do lado: uma conta só tem esta. */
+export const NOME_DA_CAIXA = "WhatsApp";
+
+/**
+ * O nome da conta de um *tenant*: o da loja, para quem atende a reconhecer, e no fim a marca com o identificador. **É pela
+ * marca**, e não pelo nome da loja, que se retoma e se desfaz uma criação a meio: duas lojas podem ter o mesmo nome.
+ */
+export function nomeDaConta(tenantId: string, nomeDaLoja = ""): string {
+  const legivel = [...nomeDaLoja.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim()].slice(0, MAXIMO_DO_NOME_DA_LOJA).join("").trim();
+  return `${legivel === "" ? "" : `${legivel}${ENTRE_O_NOME_E_A_MARCA}`}${MARCA_DA_CONTA}${tenantId}`;
+}
+
+/** O *tenant* de uma conta pelo nome dela, ou `null`. Vale a última marca: o que a loja escreveu no nome vem antes. */
+export function tenantDaConta(nome: string): string | null {
+  const marca = nome.split(ENTRE_O_NOME_E_A_MARCA).at(-1) ?? "";
+  return marca.startsWith(MARCA_DA_CONTA) ? marca.slice(MARCA_DA_CONTA.length) : null;
 }
 
 type ContaComNome = { readonly id: number; readonly name: string };
@@ -546,7 +587,7 @@ const LEITURAS_ATE_DESAPARECER = 20;
 const esperar = (ms: number): Promise<void> => new Promise((pronto) => setTimeout(pronto, ms));
 
 /**
- * As contas com este nome, na lista de todas, ou `null` se a lista estiver **partida**: apagar uma conta deixa no
+ * As contas deste *tenant*, na lista de todas, ou `null` se a lista estiver **partida**: apagar uma conta deixa no
  * Chatwoot a permissão dela, e daí em diante a lista responde 500 para sempre, seja qual for a loja. CONFIRMADO no
  * v4.18.0 a 2026-12-30: a primeira loja desfeita impedia todas as seguintes de nascer. Só dois 500 seguidos contam, e
  * outra falha qualquer sobe.
@@ -555,8 +596,8 @@ const esperar = (ms: number): Promise<void> => new Promise((pronto) => setTimeou
  * a resposta do primeiro perdeu-se). Fica vazia no Chatwoot, sem *inbox* nem conversas, e a loja nasce com outra; revê-se
  * se o Chatwoot passar a limpar a permissão.
  */
-async function contasComONome(chamador: Chamador, token: string, nome: string): Promise<readonly ContaComNome[] | null> {
-  return (await listaDeContas(chamador, token))?.filter((c) => c.name === nome) ?? null;
+async function contasDoTenant(chamador: Chamador, token: string, tenantId: string): Promise<readonly ContaComNome[] | null> {
+  return (await listaDeContas(chamador, token))?.filter((c) => tenantDaConta(c.name) === tenantId) ?? null;
 }
 
 async function listaDeContas(chamador: Chamador, token: string): Promise<readonly ContaComNome[] | null> {
@@ -630,18 +671,17 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
    * Chatwoot recusa com 422 em vez de o criar. `listaPartida` diz que uma conta sem utilizador podia estar lá e não se via.
    */
   async contasDaLoja(tenantId: string): Promise<{ readonly contas: readonly number[]; readonly listaPartida: boolean }> {
-    const nome = nomeDaConta(tenantId);
     let suas: readonly ContaComNome[] = [];
     try {
       const utilizador = await this.#chamador.json<UtilizadorDoChatwoot>("POST", "/platform/api/v1/users", this.#tokenDaPlataforma, {
         name: `kamba-provisioner-${tenantId}`,
-        email: `${nome}@handoff.invalid`,
+        email: `${nomeDaConta(tenantId)}@handoff.invalid`,
       });
-      suas = (utilizador.accounts ?? []).filter((c) => c.name === nome);
+      suas = (utilizador.accounts ?? []).filter((c) => tenantDaConta(c.name) === tenantId);
     } catch (erro) {
       if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 422) throw erro;
     }
-    const soltas = await contasComONome(this.#chamador, this.#tokenDaPlataforma, nome);
+    const soltas = await contasDoTenant(this.#chamador, this.#tokenDaPlataforma, tenantId);
     return { contas: [...new Set([...suas, ...(soltas ?? [])].map((c) => c.id))], listaPartida: soltas === null };
   }
 
@@ -888,6 +928,8 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
         // O `identifier` é a chave opaca. Nada de telefone, nada de nome: o
         // provedor não precisa de saber quem é para mostrar a conversa.
         identifier: abertura.chaveDoContacto,
+        // KAM-647: sem nada aqui, todas as conversas liam-se iguais na lista. Sai da mesma chave, e não diz quem é.
+        name: nomeDoContacto(abertura.chaveDoContacto),
       });
       const origem = contacto.payload?.contact?.contact_inboxes?.[0]?.source_id;
       if (!origem) {

@@ -118,7 +118,7 @@ try:
     contas = pedir("GET", "/api/v1/profile", sessao=sessao)[2].get("accounts", [])
     if not ver("ve uma so loja, e nao e administradora", [c.get("role") for c in contas] == ["agent"]):
         raise Parou("o perfil nao e o esperado")
-    ver("e a loja de teste", contas[0].get("name") == "kamba-" + ESPEC["tenant"])
+    ver("e a loja de teste", str(contas[0].get("name")).endswith("kamba-" + ESPEC["tenant"]))
     loja = "/api/v1/accounts/%d" % contas[0]["id"]
     ver("le as conversas da loja", pedir("GET", loja + "/conversations?status=all", sessao=sessao)[0] == 200)
     ver("nao cria webhooks", pedir("POST", loja + "/webhooks", {"webhook": {"url": "https://exemplo.invalid"}}, sessao)[0] == 401)
