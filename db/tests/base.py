@@ -1055,8 +1055,11 @@ TABELAS = tuple(
     )
 )
 
-#: O que existe em `platform` antes da revisao do «ja transferi» (KAM-605), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DO_JA_TRANSFERI = tuple(sorted(set(TABELAS) - set(TABELAS_JA_TRANSFERI)))
+#: O que existe em `platform` antes da revisao das leituras dos gestores (KAM-651), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_DA_GESTAO)))
+
+#: O que existe em `platform` antes da revisao do «ja transferi» (KAM-605). Deriva do de cima desde o KAM-651.
+TABELAS_ANTES_DO_JA_TRANSFERI = tuple(sorted(set(TABELAS_ANTES_DA_GESTAO) - set(TABELAS_JA_TRANSFERI)))
 
 #: O que existe em `platform` antes da revisao da mensalidade da loja (KAM-534). Deriva do de cima desde o KAM-605.
 TABELAS_ANTES_DA_MENSALIDADE = tuple(sorted(set(TABELAS_ANTES_DO_JA_TRANSFERI) - set(TABELAS_MENSALIDADE)))
