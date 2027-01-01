@@ -159,8 +159,8 @@ de [`admissao.py`](../services/agr/src/kamba_agr/admissao.py).
 **Quem passa do ritmo sabe-o (KAM-603).** A mensagem continua a descartar-se, e o cliente lê uma vez
 «Recebi muitas mensagens seguidas e não consegui ler todas. Espere um minuto e envie outra vez o que falta.»
 Outro aviso só depois de um minuto sem descartes. Não sai ao dono, nem numa conversa que está com uma
-pessoa. A memória do ritmo é de cada réplica: com duas, o tecto de um contacto fica entre 20 e 40 mensagens por
-minuto, e as duas combinam-se pela base para não avisarem as duas (`aviso_do_ritmo.py`).
+pessoa. A memória do ritmo é de cada réplica. Um contacto fica sempre na mesma (§4), salvo quando os Pods se trocam e no
+dono que escreve também pelo painel: aí o tecto pode chegar a 40 por minuto, e as duas combinam-se pela base para não avisarem as duas (`aviso_do_ritmo.py`).
 Numa conversa que se mantenha perto do limite vários minutos pode sair mais do que um, nunca mais de um por minuto.
 
 Um valor que não seja inteiro **levanta** no arranque, em vez de cair na
@@ -198,6 +198,12 @@ este tecto compra — e o que a *suite* mede — é que um *tenant* com mil mens
 em fila não esgota os *workers* do processo: a partir do tecto o AGR responde
 503 e o *shim* devolve o *job* à fila com atraso, em vez de as mil ficarem a
 ocupar *workers* a dormir.
+
+**A réplica sai do contacto** (KAM-624). O *shim* resolve o nome do AGR e escolhe o
+endereço pelo `thread_id`: um contacto fica sempre na mesma réplica, porque a junção das
+mensagens seguidas e o ritmo por contacto vivem na memória de um processo. Quem repartir
+turno a turno parte as duas coisas. O painel do dono chama o AGR pelo nome e não escolhe:
+o que o dono escreve no painel e no WhatsApp pode cair em réplicas diferentes.
 
 ---
 
@@ -3354,3 +3360,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.119 | 2026-12-31 | KAM-445 | §7-F: a preparação e a saída no estado da venda, e o registo de onde estava quem volta |
 | 1.120 | 2026-12-31 | KAM-614 | §7-F: o dono põe ou troca no painel a fotografia de um produto |
 | 1.121 | 2026-12-31 | KAM-607 | §7-J: sem resposta do modelo, um acidente também leva a linha do 111 |
+| 1.122 | 2027-01-01 | KAM-624 | §4: a réplica do AGR sai do contacto |

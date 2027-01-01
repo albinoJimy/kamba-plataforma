@@ -12,6 +12,10 @@
  */
 
 import assert from "node:assert/strict";
+import dns from "node:dns/promises";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import net, { type AddressInfo } from "node:net";
 import { describe, it } from "node:test";
 
 import { UnrecoverableError } from "bullmq";
@@ -29,10 +33,13 @@ import {
   MetricasDoShim,
   SufixoInvalidoError,
   TRANCA_DO_JOB_MS,
+  abreLigacao,
   chamarOTurno,
   desfechoDe,
+  resolverNoDns,
 } from "../src/agr/index.ts";
-import { TENTATIVAS_DO_AGR, avisoDaFalha, falhaFinal } from "../src/agr/index.ts";
+import { TENTATIVAS_DO_AGR, avisoDaFalha, falhaFinal, linhaDaFalha } from "../src/agr/index.ts";
+import { Logger, idOpaco } from "../src/logger/index.ts";
 
 const CREDENCIAL = "credencial de teste do agr";
 
@@ -165,6 +172,7 @@ describe("chamarOTurno — a tabela de estados", () => {
           assert.ok(erro instanceof AgrIndisponivelError);
           assert.ok(!(erro instanceof UnrecoverableError));
           assert.equal((erro as AgrIndisponivelError).estado, estado);
+          assert.equal((erro as AgrIndisponivelError).desfecho, "tecto_do_tenant");
           return true;
         },
       );
@@ -197,6 +205,145 @@ describe("chamarOTurno — a tabela de estados", () => {
         UnrecoverableError,
       );
     }
+  });
+});
+
+describe("a réplica de cada contacto (KAM-624)", () => {
+  const ENDERECOS = ["10.42.0.57", "10.42.0.141"];
+  const contacto = (n: number) => ({ thread_id: `t:${n}` });
+
+  async function destino(n: number, enderecos: readonly string[], mudas: readonly string[] = []): Promise<string> {
+    const pedidos: Array<{ url: string }> = [];
+    await chamarOTurno(
+      {
+        ...opcoes(respostaDe(200, { outcome: "executado" }), pedidos),
+        resolver: async () => enderecos,
+        abre: async (e, porta) => porta === 8000 && !mudas.includes(e),
+      },
+      contacto(n),
+    );
+    assert.equal(pedidos.length, 1, "um turno, um pedido");
+    return new URL(pedidos[0]!.url).host;
+  }
+
+  it("um contacto fica na mesma réplica, seja qual for a ordem do DNS, e os contactos dividem-se", async () => {
+    const contas = new Map<string, number>();
+    for (let n = 0; n < 200; n += 1) {
+      const a = await destino(n, ENDERECOS);
+      assert.equal(await destino(n, [...ENDERECOS].reverse()), a);
+      contas.set(a, (contas.get(a) ?? 0) + 1);
+    }
+    for (const e of ENDERECOS) assert.ok((contas.get(`${e}:8000`) ?? 0) > 60, JSON.stringify([...contas]));
+  });
+
+  it("uma réplica nova só muda os contactos que passam a ser dela", async () => {
+    for (let n = 0; n < 50; n += 1) {
+      const antes = await destino(n, ENDERECOS);
+      const depois = await destino(n, [...ENDERECOS, "10.42.0.9"]);
+      assert.ok(depois === antes || depois === "10.42.0.9:8000");
+    }
+  });
+
+  it("uma réplica que não abre passa o turno à outra, e sem nenhuma fica a URL como veio", async () => {
+    for (let n = 0; n < 10; n += 1) {
+      const minha = await destino(n, ENDERECOS);
+      const outra = ENDERECOS.find((e) => `${e}:8000` !== minha);
+      assert.equal(await destino(n, ENDERECOS, [minha.replace(":8000", "")]), `${outra}:8000`);
+    }
+    assert.equal(await destino(1, ENDERECOS, ENDERECOS), "agr:8000");
+  });
+
+  it("um endereço IPv6 vai entre parênteses rectos", async () => {
+    assert.match(await destino(1, ["fd00::1", "fd00::2"]), /^\[fd00::[12]\]:8000$/);
+  });
+
+  it("com um endereço, sem nome ou sem contacto, usa a URL como veio", async () => {
+    assert.equal(await destino(1, ["10.42.0.57"]), "agr:8000");
+    for (const [dados, resolver] of [
+      [contacto(1), async () => { throw new Error("ENOTFOUND"); }],
+      [{}, async () => ENDERECOS],
+    ] as const) {
+      const pedidos: Array<{ url: string }> = [];
+      await chamarOTurno({ ...opcoes(respostaDe(200, { outcome: "executado" }), pedidos), resolver }, dados);
+      assert.equal(pedidos[0]?.url, `http://agr:8000${CAMINHO_DO_TURNO}`);
+    }
+  });
+
+  it("o resolvedor de verdade pede todos os endereços, e não só o primeiro", async (t) => {
+    const pedida = t.mock.method(dns, "lookup", async () => ENDERECOS.map((address) => ({ address, family: 4 })));
+    assert.deepEqual(await resolverNoDns("agr"), ENDERECOS);
+    assert.deepEqual(pedida.mock.calls[0]?.arguments, ["agr", { all: true }]);
+  });
+
+  it("com ligações verdadeiras, a que não escuta não perde o turno, e a muda não o prende", async (t) => {
+    const servidor = createServer((_p, r) => {
+      r.setHeader("content-type", "application/json");
+      r.end(JSON.stringify({ outcome: "executado" }));
+    }).listen(0, "127.0.0.1");
+    await once(servidor, "listening");
+    const { port } = servidor.address() as AddressInfo;
+    try {
+      for (let n = 0; n < 8; n += 1) {
+        const r = await chamarOTurno(
+          {
+            url: "redis://x:6379",
+            agr: `http://agr:${port}`,
+            credencial: () => CREDENCIAL,
+            resolver: async () => ["127.0.0.1", "127.0.0.2"],
+          },
+          contacto(n),
+        );
+        assert.equal(r.estado, 200);
+      }
+      assert.equal(await abreLigacao("127.0.0.1", port), true);
+    } finally {
+      servidor.closeAllConnections();
+      servidor.close();
+    }
+    // Uma ligação que nunca abre nem falha: o que se vê de um Pod mudo.
+    t.mock.method(net, "connect", () => new net.Socket());
+    const inicio = Date.now();
+    assert.equal(await abreLigacao("10.42.0.57", 8000), false);
+    assert.ok(Date.now() - inicio < 3_000);
+  });
+});
+
+describe("a linha de um turno falhado (KAM-624)", () => {
+  const WAMID = "wamid.HBgMMjQ0OTIzNDU2Nzg5FQIAEhgg";
+
+  /** A linha que sai do *logger* em modo estrito: um campo com a forma errada rebenta aqui. */
+  function linha(erro: unknown, dados: unknown): Record<string, unknown> {
+    let escrito = "";
+    const log = new Logger("worker-canal", { destino: { write: (t: string) => { escrito += t; } }, estrito: true });
+    const { codigo, campos } = linhaDaFalha(erro, dados);
+    log.excepcao(erro, codigo, campos);
+    return JSON.parse(escrito) as Record<string, unknown>;
+  }
+
+  it("diz o estado HTTP, a razão e o turno, sem o wamid em claro", () => {
+    const l = linha(new AgrIndisponivelError(503, "http_503", "tecto_do_tenant"), { wamid: WAMID });
+    assert.equal(l["error_code"], "agr_shim_http_503:AgrIndisponivelError");
+    assert.equal(l["outcome"], "tecto_do_tenant");
+    assert.equal(l["turn_id"], idOpaco(WAMID));
+    assert.ok(!JSON.stringify(l).includes(WAMID));
+  });
+
+  it("uma recusa que não se repete também diz o estado e a razão", async () => {
+    for (const [estado, outcome] of [[400, "invocacao_invalida"], [401, "nao_autorizado"], [404, "desconhecido"]] as const) {
+      const erro: unknown = await chamarOTurno(opcoes(respostaDe(estado, { outcome })), {}).catch((e: unknown) => e);
+      const l = linha(erro, { wamid: WAMID });
+      assert.equal(l["error_code"], `agr_shim_http_${estado}:TurnoRecusadoError`);
+      assert.equal(l["outcome"], outcome);
+      assert.ok(falhaFinal(erro, 1, 6));
+    }
+  });
+
+  it("uma falha sem resposta, um erro de outra classe e um job sem wamid também deixam linha", () => {
+    assert.equal(linha(new AgrIndisponivelError(null, "TimeoutError"), null)["error_code"], "agr_shim_tempo:AgrIndisponivelError");
+    assert.equal(linha(new AgrIndisponivelError(null, "TypeError"), null)["error_code"], "agr_shim_rede:AgrIndisponivelError");
+    const outro = linha(new UnrecoverableError("x"), null);
+    assert.equal(outro["error_code"], "agr_shim:UnrecoverableError");
+    assert.ok(!("turn_id" in outro) && !("outcome" in outro));
   });
 });
 

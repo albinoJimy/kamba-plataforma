@@ -18,7 +18,10 @@
  *   agr: process.env.KAMBA_AGR_URL!,          // http://agr:8000, rede interna
  *   credencial: () => secrets.get("agr_internal_token"),
  *   aoTratar: (desfecho) => log.info({ outcome: desfecho }),
- *   aoFalhar: (erro) => log.excepcao(erro, "agr_shim"),
+ *   aoFalhar: (erro, _tentativa, _final, dados) => {
+ *     const { codigo, campos } = linhaDaFalha(erro, dados);
+ *     log.excepcao(erro, codigo, campos);
+ *   },
  * });
  * ```
  *
@@ -60,6 +63,10 @@ export {
   chamarOTurno,
   falhaFinal,
   type OpcoesDoShim,
+  linhaDaFalha,
+  TurnoRecusadoError,
+  abreLigacao,
+  resolverNoDns,
 } from "./shim.ts";
 
 export { criarShimDoAgr, type ShimDoAgr } from "./trabalhador.ts";
