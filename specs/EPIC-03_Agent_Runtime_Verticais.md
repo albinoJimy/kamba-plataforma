@@ -127,6 +127,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-612](tickets/KAM-612.md) | O assistente regista quanto demora cada passo de uma resposta | feature | S | P2 | — |
 | [KAM-614](tickets/KAM-614.md) | O dono volta a pôr ou troca a fotografia de um produto | feature | M | P3 | KAM-606 |
 | [KAM-617](tickets/KAM-617.md) | O assistente reaproveita as ligações à base em vez de abrir uma por uso | feature | S | P2 | KAM-612 |
+| [KAM-624](tickets/KAM-624.md) | Os turnos dividem-se pelas réplicas do AGR, e um turno falhado diz porquê | fix | S | P2 | KAM-025 |
 
 ---
 
@@ -140,7 +141,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-005, KAM-014 |
-| Bloqueia | KAM-026, KAM-027, KAM-028, KAM-084, KAM-187 |
+| Bloqueia | KAM-026, KAM-027, KAM-028, KAM-084, KAM-187, KAM-624 |
 | Responsável sugerido | Arquitecto de Plataforma |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§3, §4, §5.3, §11 regra 4, §14, §15.2), ADR-002, ADR-009, ADR-010, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.6) |
 

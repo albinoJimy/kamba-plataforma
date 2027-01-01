@@ -52,6 +52,7 @@ import {
   VARIAVEL_DO_AGR,
   avisoDaFalha,
   criarShimDoAgr,
+  linhaDaFalha,
 } from "@kamba/core-ts/agr";
 import { criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
@@ -148,7 +149,8 @@ async function principal(): Promise<void> {
     },
     aoFalhar: (erro, _tentativa, final, dados) => {
       METRICAS_DO_SHIM.contar(METRICA_FALHAS);
-      log.excepcao(erro, "agr_shim");
+      const linha = linhaDaFalha(erro, dados);
+      log.excepcao(erro, linha.codigo, linha.campos);
       const aviso = final ? avisoDaFalha(dados) : null;
       if (aviso === null) return;
       // shortcut: com o Redis em baixo neste instante o aviso perde-se (fica a linha no registo);
