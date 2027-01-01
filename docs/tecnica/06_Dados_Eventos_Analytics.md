@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/11-arquitetura-detalhada-engenharia.md` §2, §3, §8; `../exploracao/13-big-picture-ecossistema.md` §9.5; `../exploracao/06-expansao-plataforma.md` §3, §5 |
 | Evidência | `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E3_Regulatorio_Dados.md`, `evidencia/E4_Stack_Licencas.md` |
-| Documentos relacionados | `00_Arquitectura_Solucao.md`, `03_Core_Comercio_Medusa.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `05_Indice_Pesquisa_Motor_Atencao.md`, `08_Seguranca_Conformidade.md`, `09_Topologia_Operacao_Escala.md` |
+| Documentos relacionados | `00_Arquitectura_Solucao.md`, `03_Core_Comercio.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `05_Indice_Pesquisa_Motor_Atencao.md`, `08_Seguranca_Conformidade.md`, `09_Topologia_Operacao_Escala.md` |
 
 > **Estado das afirmações.** Convenção do `00_Arquitectura_Solucao.md`: **CONFIRMADO** (fonte primária), **INDÍCIO** (fonte secundária ou conhecimento não relido nesta sessão), **NÃO VERIFICADO**. O SQL é PostgreSQL 18 e foi **verificado por leitura, não executado** (sem instância na sessão de redacção). Nada aqui é aconselhamento jurídico: retenções, bases de legitimidade, informação de crédito e transferências levam «(a confirmar por parecer)».
 

@@ -1,6 +1,6 @@
 -- Spike KAM-041 — o grafo de estados como **dados**, e o gatilho que o impoe.
 --
--- `docs/tecnica/03_Core_Comercio_Medusa.md` §6.2: «a tabela e dados
+-- `docs/tecnica/03_Core_Comercio.md` §6.2: «a tabela e dados
 -- (`order_state_graph(de, para)`) validados por *trigger* `BEFORE UPDATE` sobre
 -- `estado`». As linhas abaixo sao as da tabela de transicoes do §6.2, sem
 -- excepcao e sem acrescento.

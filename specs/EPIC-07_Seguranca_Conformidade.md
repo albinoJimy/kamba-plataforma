@@ -8,7 +8,7 @@
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
-| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md` |
+| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md` |
 
 > **Aviso.** Este epic não é aconselhamento jurídico. Tudo o que toca a Lei 22/11, APD, BNA, AGT, defesa do consumidor e política da Meta leva «(a confirmar por parecer)» e liga-se às perguntas do KAM-104. Os textos de lei citados em `../docs/tecnica/evidencia/E3` vêm de repositórios não oficiais e têm de ser verificados no Diário da República antes de uso contratual.
 
@@ -213,7 +213,7 @@ Entrega: documentos + lint da matriz em CI. PR com o template (§7).
 | Dependências | KAM-004, KAM-028 |
 | Bloqueia | KAM-074, KAM-601 |
 | Responsável sugerido | Engenheiro de Plataforma |
-| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1–§3.8, §14), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §2.2, §2.9), `specs/01_Engineering_Standards_e_Handoff.md` (§4 gate 6), ADR-015 |
+| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1–§3.8, §14), `../docs/tecnica/03_Core_Comercio.md` (§5.5), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §2.2, §2.9), `specs/01_Engineering_Standards_e_Handoff.md` (§4 gate 6), ADR-015 |
 
 ### Contexto
 O isolamento entre tenants é o requisito de segurança de maior peso do Piloto (`../docs/tecnica/evidencia/E4` §5): o Mercur corrigiu falhas de autorização entre vendedores a 2026-10-08 e o Chatwoot tem um *Agent Bot* global com `account_id` nulo. A defesa é em camadas (CHR, estado, TLS, repositório, RLS `FORCE`, storage) e **nenhuma é suficiente isolada**; a suite cruzada é o que impede a regressão. O gate 6 do pipeline exige também que o contacto X não leia as encomendas do contacto Y. A lista X-01..X-11 de `../docs/tecnica/08` §3.7 omite o X-07 (reservado aqui).
@@ -899,7 +899,7 @@ Testes: unit, integração com mock, arquitectura, go-live. PR com o template (�
 | Dependências | KAM-008, KAM-005, KAM-006, KAM-022, KAM-026 |
 | Bloqueia | KAM-071, KAM-098, KAM-576 |
 | Responsável sugerido | Responsável de Privacidade (PRIV) |
-| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.2, §8.1, §8.4, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5, §7.2, §7.6), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.3), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§1, requisito 13), ADR-010 |
+| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.2, §8.1, §8.4, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5, §7.2, §7.6), `../docs/tecnica/03_Core_Comercio.md` (§5.3), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§1, requisito 13), ADR-010 |
 
 ### Contexto
 A Lei 22/11 reconhece informação (Art. 25.º), acesso (26.º), oposição (27.º) e rectificação/eliminação (28.º), tudo CONFIRMADO nos artigos; o prazo legal de 60 dias úteis é INDÍCIO, e o interno é de 30 dias (requisito 13). O apagamento tem de coexistir com o *ledger* imutável e com a retenção fiscal: o `payment_events` não contém dado pessoal directo (só `contact_id` aleatório), pelo que apagar a identidade no cofre torna o `contact_id` um órfão irreversível (`../docs/tecnica/06` §7.6). Quem executa (PME responsável ou KAMBÁ subcontratada) depende de D9, ainda aberta. As variantes do esquema de identidade em `../docs/tecnica/03` §5.3 (`bsuid_hmac`, `contact_endpoints`), `../docs/tecnica/06` §7.2 (cofre com `dek_id`) e `../docs/tecnica/08` §7.2 (`contact_hmac`) ainda não convergiram.
@@ -1479,7 +1479,7 @@ Testes: relógio simulado, jobs, dry-run/hold, catálogo, fiscal. PR com o templ
 | Dependências | KAM-010, KAM-013, KAM-056, KAM-008 |
 | Bloqueia | KAM-205, KAM-577 |
 | Responsável sugerido | Responsável de Segurança |
-| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§5, §7.2), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§3.3, F-16), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.3), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §2.14), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
+| Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§5, §7.2), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§3.3, F-16), `../docs/tecnica/03_Core_Comercio.md` (§5.3), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §2.14), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
 
 ### Contexto
 O Piloto usa Doppler (Developer grátis até 3 utilizadores); o OpenBao é Clusters. A rotação tem três armadilhas já identificadas. A chave HMAC do ProxyPay **é** a API key: rodá-la sem janela perde eventos, e se o facilitador aceita duas chaves em simultâneo é NÃO VERIFICADO (E2 Q10); a nossa verificação aceita corrente e anterior e o reconciliador por *polling* recupera o que falhar. A Meta re-entrega webhooks até 7 dias, pelo que uma rotação mal sincronizada do App Secret recupera. A rotação de chaves do LiteLLM e os *secret managers* são funções Enterprise (`../docs/tecnica/evidencia/E4` §2.7); a rotação das chaves LLM no Piloto é por procedimento sobre a parte MIT, e essa viabilidade é NÃO VERIFICADA.
@@ -2163,7 +2163,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 623 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 624 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

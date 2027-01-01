@@ -46,20 +46,26 @@
  *
  * ## O que o *shim* **nunca** faz
  *
- * **Não olha para dentro do `agent_invocation`.** Não lê o `tenant_id`, não
- * reconstrói o `thread_id`, não decide nada com o `modo`. Passa o corpo do
- * *job* como veio e deixa o AGR validá-lo — que é quem tem o contrato
+ * **Não valida o `agent_invocation`.** Não lê o `tenant_id`, não reconstrói o
+ * `thread_id`, não decide nada com o `modo`. Lê dois campos (KAM-624): o
+ * `thread_id`, para escolher a réplica, e o `wamid`, para a linha de um turno
+ * falhado. Passa o corpo do *job* como veio e deixa o AGR validá-lo — que é quem tem o contrato
  * (`contexto.ler_invocacao`). Um *shim* que validasse era uma segunda
  * implementação do mesmo contrato, a divergir.
  *
  * **Não registra o `wamid`.** Ele carrega o número do interlocutor codificado
- * em base64 (INDÍCIO, `docs/logs.md` §2.1). O que vai a registo é o desfecho e
- * o estado HTTP.
+ * em base64 (INDÍCIO, `docs/logs.md` §2.1). O que vai a registo é o desfecho,
+ * o estado HTTP e, numa falha, o resumo opaco dele.
  */
+
+import { createHash } from "node:crypto";
+import dns from "node:dns/promises";
+import net from "node:net";
 
 import { UnrecoverableError } from "bullmq";
 
 import { atrasoDaTentativaDoConsumidor } from "../eventos/consumo.ts";
+import { idOpaco } from "../logger/index.ts";
 import {
   CABECALHO_INTERNO,
   CAMINHO_DO_TURNO,
@@ -116,14 +122,62 @@ export const AJUSTES_DO_SHIM = {
 /** O que falhou ao chamar o AGR, na forma que o *shim* devolve a quem ouve. */
 export class AgrIndisponivelError extends Error {
   readonly estado: number | null;
-  constructor(estado: number | null, motivo: string) {
+  readonly motivo: string;
+  /** O `outcome` que o AGR respondeu, para o registo dizer porque recusou (KAM-624). */
+  readonly desfecho: DesfechoDoAgr | "desconhecido";
+  constructor(estado: number | null, motivo: string, desfecho: DesfechoDoAgr | "desconhecido" = "desconhecido") {
     super(
       `o AGR nao tratou o turno (${motivo}): o job volta a fila. ` +
         "O AGR e idempotente por turn_id, pelo que a repeticao e segura",
     );
     this.name = "AgrIndisponivelError";
     this.estado = estado;
+    this.motivo = motivo;
+    this.desfecho = desfecho;
   }
+}
+
+/** Uma recusa do AGR que nenhuma retentativa conserta, com o que a linha do registo precisa de dizer (KAM-624). */
+export class TurnoRecusadoError extends UnrecoverableError {
+  readonly estado: number;
+  readonly desfecho: DesfechoDoAgr | "desconhecido";
+  constructor(estado: number, desfecho: DesfechoDoAgr | "desconhecido", mensagem: string) {
+    super(mensagem);
+    this.name = "TurnoRecusadoError";
+    this.estado = estado;
+    this.desfecho = desfecho;
+  }
+}
+
+/** Um campo de texto do corpo do *job*, ou `null`. */
+function campoDe(dados: unknown, campo: string): string | null {
+  const valor = typeof dados === "object" && dados !== null ? (dados as Readonly<Record<string, unknown>>)[campo] : null;
+  return typeof valor === "string" && valor !== "" ? valor : null;
+}
+
+/**
+ * O que a linha de um turno falhado diz (KAM-624): o estado HTTP no código, a razão que o AGR deu e o turno, para se
+ * ligar às outras linhas da mesma mensagem. O `wamid` sai pelo `idOpaco`, porque carrega o número do cliente.
+ *
+ * Sem estado, `agr_shim_tempo` é um AGR que pode ainda estar a tratar o turno, e `agr_shim_rede` um que não se alcançou
+ * ou caiu a meio.
+ */
+export function linhaDaFalha(
+  erro: unknown,
+  dados: unknown,
+): { readonly codigo: string; readonly campos: { readonly outcome?: string; readonly turn_id?: string } } {
+  const wamid = campoDe(dados, "wamid");
+  const doAgr = erro instanceof AgrIndisponivelError || erro instanceof TurnoRecusadoError ? erro : null;
+  let codigo = "agr_shim";
+  if (doAgr !== null && doAgr.estado !== null) codigo = `agr_shim_http_${doAgr.estado}`;
+  else if (erro instanceof AgrIndisponivelError) codigo = erro.motivo === "TimeoutError" ? "agr_shim_tempo" : "agr_shim_rede";
+  return {
+    codigo,
+    campos: {
+      ...(doAgr === null ? {} : { outcome: doAgr.desfecho }),
+      ...(wamid === null ? {} : { turn_id: idOpaco(wamid) }),
+    },
+  };
 }
 
 /** Um 401 do AGR: a credencial do *shim* não serve. Não se retenta. */
@@ -162,6 +216,60 @@ export interface OpcoesDoShim {
   readonly aoFalhar?: (erro: unknown, tentativa: number, final: boolean, dados: unknown) => void;
   /** Injectável para teste. Por omissão, o `fetch` global. */
   readonly buscar?: typeof fetch;
+  /** Os endereços por trás do nome do AGR, um por réplica. Injectável para teste. */
+  readonly resolver?: (nome: string) => Promise<readonly string[]>;
+  /** Se uma réplica aceita ligações. Injectável para teste. */
+  readonly abre?: (endereco: string, porta: number) => Promise<boolean>;
+}
+
+export const resolverNoDns = async (nome: string): Promise<readonly string[]> =>
+  (await dns.lookup(nome, { all: true })).map((e) => e.address);
+
+/** Quanto se espera que uma réplica abra a ligação antes de tentar a outra. *Proposta*, sem calibração. */
+const ESPERA_DA_LIGACAO_MS = 500;
+
+/** Se o endereço aceita uma ligação. Sem isto, uma réplica muda custava os 10 s de espera do `fetch` em cada turno. */
+export async function abreLigacao(endereco: string, porta: number): Promise<boolean> {
+  return await new Promise((resolve) => {
+    const ligacao = net.connect({ host: endereco, port: porta });
+    const acabar = (abriu: boolean) => (): void => {
+      ligacao.destroy();
+      resolve(abriu);
+    };
+    ligacao.setTimeout(ESPERA_DA_LIGACAO_MS, acabar(false));
+    ligacao.once("connect", acabar(true));
+    ligacao.once("error", acabar(false));
+  });
+}
+
+/**
+ * A URL da réplica do AGR que trata **este contacto** (KAM-624).
+ *
+ * O nome `agr` dá um endereço por réplica, sempre pela mesma ordem, e quem liga usa o primeiro: a segunda não recebia
+ * turnos. Repartir mensagem a mensagem não serve. A junção das mensagens seguidas e o ritmo por contacto vivem na
+ * memória de um processo do AGR (`turno.py`, `admissao.py`), e o cliente que escreve em duas mensagens levava duas
+ * respostas. Por isso a réplica sai do `thread_id`: um contacto fica sempre na mesma, e os contactos dividem-se.
+ *
+ * O resumo é por par (contacto, endereço), para que uma réplica que sai só mude os contactos que eram dela.
+ */
+async function replicaPara(opcoes: OpcoesDoShim, dados: unknown): Promise<string> {
+  const contacto = campoDe(dados, "thread_id");
+  if (contacto === null) return opcoes.agr;
+  const url = new URL(opcoes.agr);
+  let enderecos: readonly string[];
+  try {
+    enderecos = await (opcoes.resolver ?? resolverNoDns)(url.hostname);
+  } catch {
+    // O nome não se resolveu: o `fetch` falha pela mesma razão, e é ele que a diz.
+    return opcoes.agr;
+  }
+  if (enderecos.length < 2) return opcoes.agr;
+  const peso = (e: string): string => createHash("sha256").update(`${contacto}|${e}`).digest("hex");
+  const porta = Number(url.port || 80);
+  for (const e of [...enderecos].sort((a, b) => (peso(a) < peso(b) ? -1 : 1))) {
+    if (await (opcoes.abre ?? abreLigacao)(e, porta)) return `${url.protocol}//${net.isIPv6(e) ? `[${e}]` : e}:${porta}`;
+  }
+  return opcoes.agr;
 }
 
 /**
@@ -194,7 +302,7 @@ export async function chamarOTurno(
   // turno corria duas vezes em dois processos.
   let resposta: Response;
   try {
-    resposta = await buscar(`${opcoes.agr}${CAMINHO_DO_TURNO}`, {
+    resposta = await buscar(`${await replicaPara(opcoes, dados)}${CAMINHO_DO_TURNO}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -208,7 +316,9 @@ export async function chamarOTurno(
     throw new AgrIndisponivelError(null, (erro as Error).name || "rede");
   }
 
-  if (resposta.status === 401) throw new UnrecoverableError(new CredencialRecusadaError().message);
+  if (resposta.status === 401) {
+    throw new TurnoRecusadoError(401, "nao_autorizado", new CredencialRecusadaError().message);
+  }
 
   let corpo: unknown = null;
   try {
@@ -220,17 +330,21 @@ export async function chamarOTurno(
   const desfecho = desfechoDe(corpo);
 
   if (resposta.status === 400) {
-    throw new UnrecoverableError(
+    throw new TurnoRecusadoError(
+      400,
+      desfecho,
       `o AGR recusou o corpo do job (400, ${desfecho}): nenhuma retentativa ` +
         "acrescenta um campo que falta. O job vem do CHR (KAM-014)",
     );
   }
   if (resposta.status >= 500 || resposta.status === 429) {
-    throw new AgrIndisponivelError(resposta.status, `http_${resposta.status}`);
+    throw new AgrIndisponivelError(resposta.status, `http_${resposta.status}`, desfecho);
   }
   if (!resposta.ok) {
     // 3xx e os 4xx que sobram. Nao se retentam: nao melhoram.
-    throw new UnrecoverableError(
+    throw new TurnoRecusadoError(
+      resposta.status,
+      desfecho,
       `o AGR respondeu ${resposta.status} (${desfecho}), que este shim nao sabe tratar`,
     );
   }

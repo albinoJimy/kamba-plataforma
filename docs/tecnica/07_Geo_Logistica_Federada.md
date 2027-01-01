@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/06-expansao-plataforma.md` (§2.2), `../exploracao/07-pontos-cegos-2.md` (§9), `../exploracao/11-arquitetura-detalhada-engenharia.md` (§5.2), `../exploracao/13-big-picture-ecossistema.md` |
 | Evidência | `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E2_Pagamentos_Angola.md`, `evidencia/E3_Regulatorio_Dados.md`, `evidencia/E4_Stack_Licencas.md` |
-| Documentos relacionados | `00_Arquitectura_Solucao.md`, `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio_Medusa.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `09_Topologia_Operacao_Escala.md`, `10_Onboarding_Governanca.md` |
+| Documentos relacionados | `00_Arquitectura_Solucao.md`, `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `09_Topologia_Operacao_Escala.md`, `10_Onboarding_Governanca.md` |
 
 > **Estado das afirmações.** Este documento segue a escala do conjunto: **CONFIRMADO (fonte primária)**, **INDÍCIO (fonte secundária ou inferência)** e **NÃO VERIFICADO**, remetendo para `evidencia/E1`–`E5` (os quatro primeiros datados de 8 de Outubro de 2026). Valores marcados *«proposta»* são decisões de desenho a calibrar no piloto de logística, não factos. Tudo o que toca Lei 22/11, BNA, Lei 15/03, contratos de transporte e direito laboral é **(a confirmar por parecer)**; este documento não é aconselhamento jurídico.
 

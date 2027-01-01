@@ -55,7 +55,7 @@ historicas:
       - "e a comparação estava errada"
     razao: "§9.1, frase final da normalizacao monetaria: «O nome era `value_kz` e a comparacao estava errada desde que o `05` passou a `preco_minor`». Cita o nome antigo para dizer que o KAM-139 o substituiu por `value_minor` em centimos; a variante entrou no dicionario na emenda 1.39 (§3.30, KAM-032), que e quem normaliza para essa unidade."
 
-  - ficheiro: docs/tecnica/03_Core_Comercio_Medusa.md
+  - ficheiro: docs/tecnica/03_Core_Comercio.md
     variante: total_kz
     ocorrencias: 1
     ancoras:

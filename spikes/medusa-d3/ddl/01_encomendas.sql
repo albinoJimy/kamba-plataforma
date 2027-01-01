@@ -10,7 +10,7 @@
 -- ficheiro cria-as na base descartavel do harness, por cima das revisoes
 -- 0001-0003 que o Alembic aplica.
 --
--- O DDL segue `docs/tecnica/03_Core_Comercio_Medusa.md` §5.4 (encomendas,
+-- O DDL segue `docs/tecnica/03_Core_Comercio.md` §5.4 (encomendas,
 -- intencoes, reservas, ofertas), §5.5 (RLS, no ficheiro 02) e
 -- `docs/tecnica/06_Dados_Eventos_Analytics.md` §6.1 (`events_outbox`).
 -- Onde se desvia, a linha diz porque. Quem escrever o KAM-044 e o KAM-045

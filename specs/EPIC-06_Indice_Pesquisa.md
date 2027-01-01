@@ -8,7 +8,7 @@
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` |
-| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
+| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
 
 ---
 
@@ -72,7 +72,7 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | Dependências | KAM-042, KAM-043, KAM-051, KAM-028, KAM-006, KAM-007 |
 | Bloqueia | KAM-062, KAM-063, KAM-064, KAM-193, KAM-194, KAM-355, KAM-356, KAM-362 |
 | Responsável sugerido | Engenheiro de Dados/Pesquisa |
-| Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§4, §6, §7, §15), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5, §7), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), ADR-003, ADR-006, ADR-007, ADR-015 |
+| Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§4, §6, §7, §15), `../docs/tecnica/03_Core_Comercio.md` (§5.5, §7), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), ADR-003, ADR-006, ADR-007, ADR-015 |
 
 ### Contexto
 O Piloto precisa de uma pesquisa que o AGR possa chamar numa tool (`search_products`) e que seja correcta, determinística e isolada por tenant. O doc 11 §7 falha em 9 pontos (D1–D9 em `../docs/tecnica/05` §6.1). A versão corrigida é `idx.candidatos` (§6.2): três ramos (`sem`, `tri`, `fts`) com `ORDER BY` antes do `LIMIT`, fusão por RRF com pesos 0,5/0,3/0,2 e `p_rrf_k = 60` (convencional, INDÍCIO, a afinar no dataset), porta de tenant activo por junção a `tenants.estado = 'ativo'` (dupla defesa com `visivel`). Os limiares do `pg_trgm` por omissão e a normalização 32 do `ts_rank` são INDÍCIO (manual não relido): os testes §6.4 fecham a dúvida.

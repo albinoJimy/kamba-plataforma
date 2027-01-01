@@ -4,7 +4,7 @@
 |---|---|
 | Ticket | KAM-042 — Porta `CommerceRegistry` e adaptador (critério 6) |
 | Fonte normativa | [`specs/EPIC-04_Core_Comercio.md`](../../specs/EPIC-04_Core_Comercio.md), bloco KAM-042 |
-| Contrato | [`docs/tecnica/03_Core_Comercio_Medusa.md`](../tecnica/03_Core_Comercio_Medusa.md) §3.2 |
+| Contrato | [`docs/tecnica/03_Core_Comercio.md`](../tecnica/03_Core_Comercio.md) §3.2 |
 | Código | [`services/com/src/port/contrato.ts`](../../services/com/src/port/contrato.ts), [`services/com/src/adapters/registo_proprio/`](../../services/com/src/adapters/registo_proprio/) |
 | Registo activo | **opção C, variante `platform`**: o registo próprio em Postgres. D3 fechada pelo fundador a 2026-12-22 ([KAM-381](../../specs/tickets/KAM-381.md)) |
 

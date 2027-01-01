@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2, §5.1, §6; `../exploracao/14-tese-minima-e-plano-de-validacao.md` §4 |
 | Evidência | `evidencia/E2_Pagamentos_Angola.md` (facilitadores, BNA, fraude, câmbio, e-factura), `evidencia/E3_Regulatorio_Dados.md` (consumidor, retenção fiscal), `evidencia/E4_Stack_Licencas.md` (cofres de segredos) |
-| Documentos relacionados | `03_Core_Comercio_Medusa.md` (COM: `tenants`, `contacts`, `orders_mirror`, máquina da encomenda), `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
+| Documentos relacionados | `03_Core_Comercio.md` (COM: `tenants`, `contacts`, `orders_mirror`, máquina da encomenda), `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
 
 > **Estado das afirmações.** CONFIRMADO / INDÍCIO / NÃO VERIFICADO, como em `evidencia/E2`. A documentação da AppyPay (Stoplight) **não foi lida**; o que aqui se diz da AppyPay e da EMIS directa é INDÍCIO até receber documentação por escrito. **Preços de facilitadores e prazos de onboarding bancário são NÃO VERIFICADOS.** Nada aqui é aconselhamento jurídico; todo o enquadramento BNA/AGT leva «(a confirmar por parecer)».
 
@@ -248,7 +248,7 @@ worker(receipt):
 
 ## 6. Ledger e modelo de dados (DDL canónico)
 
-`tenants`, `contacts`, `contact_endpoints` e `orders_mirror` têm o DDL canónico em `03_Core_Comercio_Medusa.md` §5; este documento define as tabelas de dinheiro. **Ordem de migração:** `…orders_mirror` → `payment_accounts` → `payment_charges` → `payment_events` → restantes.
+`tenants`, `contacts`, `contact_endpoints` e `orders_mirror` têm o DDL canónico em `03_Core_Comercio.md` §5; este documento define as tabelas de dinheiro. **Ordem de migração:** `…orders_mirror` → `payment_accounts` → `payment_charges` → `payment_events` → restantes.
 
 ### 6.1 Correcção ao documento 11 §2 (`payment_events`)
 
