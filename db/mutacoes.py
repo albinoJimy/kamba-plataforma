@@ -11033,6 +11033,19 @@ MUTACOES = [
     ("pedido estragado: 5 kg sao cinco sacos", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
      '        if _PEDE_A_MEDIDA.search(sem_acento_minusculo(pedido)):',
      '        if False:', AGR_UNIT),
+    # KAM-631 a KAM-633, os achados dos testes exploratorios. O preco a zero do KAM-630 morre nos ensaios do COM.
+    ("achados: «pra levantar hoje» volta ao nome do artigo", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     "buscar|recolher|entregar(?:em)?|entrega|levar)", "buscar)", AGR_UNIT),
+    ("achados: «carregadores» deixa de ser um carregador", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     '(r"(\\w+[rz])e", ""), ', "", AGR_UNIT),
+    ("achados: um suporte para 2 televisores junta dois televisores", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
+     "        if descreve(achado.start()):\n", "        if False:\n", AGR_UNIT),
+    ("achados: o dono volta a receber o menu do cliente", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     'if estado.get("persona") == PERSONA_DONO:', "if False:", AGR_UNIT),
+    ("achados: «menu» do dono volta a frase de sempre", AG_DONO_NOS,
+     "MSG_O_QUE_SE_FAZ_AQUI if menu else MSG_FORA_DE_AMBITO", "MSG_FORA_DE_AMBITO", AGR_UNIT),
+    ("achados: o painel deixa de saber que o cliente nao tem escolha", f"{PREPARACAO}/vista.ts",
+     "const saidas = aberta ? ", "const saidas = !aberta ? ", "tests_entrada"),
     # KAM-603. Morrem no `test_aviso_do_ritmo.py` do AGR, menos as duas da base.
     ("aviso do ritmo: sai um por mensagem descartada", "services/agr/src/kamba_agr/admissao.py",
      "        novo = invocacao.conversation_id not in self._excedido\n", "        novo = True\n", AGR_UNIT),
@@ -12444,8 +12457,8 @@ MUTACOES = [
      "tests_entrada"),
     # `test_a_falta_e_a_devolucao_juntas_nunca_passam_do_que_se_pagou`.
     ('gestao: segue-se sem o artigo com tudo ja devolvido', "services/com/src/preparacao/faltas.ts",
-     '!emFalta.some(semValor) && cabe ?',
-     '!emFalta.some(semValor) ?',
+     '!emFalta.some(semValor) && cabe;',
+     '!emFalta.some(semValor);',
      "tests_entrada"),
     # `test_a_falta_e_a_devolucao_juntas_nunca_passam_do_que_se_pagou`.
     ('gestao: a falta por resolver nao conta no maximo', f"{GESTAO_NO_COM}/consultas.ts",
