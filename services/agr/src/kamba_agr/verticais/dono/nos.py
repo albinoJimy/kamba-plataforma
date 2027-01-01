@@ -900,9 +900,9 @@ async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
 
 
 def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
-    """A decisao da base em pt-PT, com o numero do pedido e **sem** o valor."""
+    """A decisao da base em pt-PT, com o numero do pedido e **sem** o total nem o que falta (KAM-403)."""
     do_incompleto = (
-        pagamentos_incompletos.frase(confirmacao.decisao, confirmacao.motivo, confirmacao.estado)
+        pagamentos_incompletos.frase(confirmacao.decisao, confirmacao.motivo, confirmacao.estado, confirmacao.parte)
         if confirmacao.incompletos
         else None
     )

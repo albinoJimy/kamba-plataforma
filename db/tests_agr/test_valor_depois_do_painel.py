@@ -21,6 +21,7 @@ from kamba_agr.contexto import PERSONA_DONO
 from kamba_agr.tls import pagamento_manual as pm
 from kamba_agr.tls import resposta_no_painel as rp
 from kamba_agr.tls import segunda_pessoa as sp
+from kamba_agr.validador.normalizacao import kz_display
 from kamba_agr.verticais.dono import nos
 from tests.factories import contacto as novo_contacto
 from tests_agr.test_pagamento_no_painel import _ComPainel
@@ -93,6 +94,19 @@ class TestOValorSoltoDepoisDoPainel(_DoisPedidos):
         self.assertEqual(feito["decisao"], "parcial")
         self.assertIn(f"{self.outro_numero} <valor>", self.dono_escreve(str(KZ)))
         self.assertEqual(self.estado(self.outra), "pendente_confirmacao")
+
+    def test_de_uma_parte_o_dono_ouve_o_que_registou_e_a_soma_mas_nunca_o_que_falta(self) -> None:
+        """KAM-645: os valores vem da base, e o que falta nao se diz (KAM-403)."""
+        self._declarar("wamid.paguei")
+        numero = self.numero
+        for valor, soma in ((1000, 1000), (500, 1500)):
+            # A primeira vez e engano, a segunda regista.
+            self.assertNotIn("Registei", self.dono_escreve(f"{numero} {valor}"))
+            dito = self.dono_escreve(f"{numero} {valor}")
+            self.assertIn(f"Registei {kz_display(valor * 100)} do pagamento", dito)
+            self.assertIn(f"Ao todo já recebeu {kz_display(soma * 100)},", dito)
+            falta = VALOR - soma * 100
+            self.assertNotIn(str(falta // 100), dito.replace(" ", ""))
 
     def test_uma_pergunta_mais_nova_do_que_a_resposta_no_painel_responde_se_como_sempre(self) -> None:
         self._declarar("wamid.paguei")

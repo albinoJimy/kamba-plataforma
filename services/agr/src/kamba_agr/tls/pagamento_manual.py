@@ -451,6 +451,8 @@ class Confirmacao:
     #: KAM-403: decidiu a `pagamento_manual_receber`, e o estado em que a cobranca ficou.
     incompletos: bool = False
     estado: str | None = None
+    #: KAM-645: numa `parcial`, o que se registou com esta mensagem e o que ja se recebeu ao todo.
+    parte: tuple[int, int] | None = None
 
 
 def _texto(valor: Any) -> str:
@@ -887,7 +889,12 @@ def confirmar_no_cursor(
         SQL_PAGAMENTO_RECEBER if incompletos else com_numerario,
         (pendente.charge_id, contact_id, canal_msg_id, valor_minor),
     )
-    _id, _evento, estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
+    id_, _evento, estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
+    parte = None
+    if decisao == "parcial":
+        cursor.execute(incompletos_.SQL_PARTE_REGISTADA, (tenant_id, id_))
+        lida = cursor.fetchone()
+        parte = None if lida is None or None in lida else (int(lida[0]), int(lida[1]))
     if decisao == "confirma" and pendente.action_id is not None:
         cursor.execute(
             accoes.SQL_CONFIRMAR,
@@ -897,7 +904,7 @@ def confirmar_no_cursor(
             cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
     return Confirmacao(
         decisao, motivo, pendente.numero_publico, bool(repetida), numerario,
-        incompletos=incompletos, estado=estado,
+        incompletos=incompletos, estado=estado, parte=parte,
     )
 
 
