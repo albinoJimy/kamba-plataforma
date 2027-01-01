@@ -3987,8 +3987,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     const canal = new (canalModulo["CanalEmMemoria"] as new () => { vistas: Map<string, unknown> })();
     const vazia = { restrito: false, aviso: null, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n };
     // KAM-216: o canal do dono guardado, WhatsApp em A e painel em B.
-    canal.vistas.set(TENANT_DE_A_NO_PAINEL, { ...vazia, estado: "ativo", qualidade: MARCADOR_DE_A, avisos: [], ownerChannelWa: true });
-    canal.vistas.set(TENANT_DE_B_NO_PAINEL, { ...vazia, estado: "desligado", qualidade: canario, avisos: [canario], ownerChannelWa: false });
+    // KAM-648: a qualidade ja so se mostra traduzida, e e pelo nivel que se ve de quem e a vista.
+    canal.vistas.set(TENANT_DE_A_NO_PAINEL, { ...vazia, estado: "ativo", qualidade: "green", nivel: MARCADOR_DE_A, avisos: [], ownerChannelWa: true });
+    canal.vistas.set(TENANT_DE_B_NO_PAINEL, { ...vazia, estado: "desligado", qualidade: canario, nivel: canario, avisos: [canario], ownerChannelWa: false });
 
     // A reentrada (KAM-190): um OTP de duplo que regista quem verificou, e os
     // casos por HMAC de telefone. O de B acerta com o codigo de B — e nenhum
@@ -6119,6 +6120,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       nomesParados: async () => 1,
       limitacoesParadas: async () => 1,
       casosParados: async () => 1,
+      contasPorConfirmar: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
