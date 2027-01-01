@@ -28,6 +28,8 @@ from kamba_agr.verticais.vendedor.textos import (
     TEXTOS_DA_ENTREGA as TEXTOS,
     TEXTOS_DA_REVISAO as DA_REVISAO,
     TEXTOS_DO_LEVANTAMENTO as DO_PONTO,
+    TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DOS_ASSUNTOS,
 )
 from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
 from test_ponto_de_levantamento import TALATONA, VIANA as LOJA_2, ComDosPontos
@@ -1016,7 +1018,51 @@ class TestORevisorEscreve(ComEntrega):
         self.nova_conversa(_loja())
         self.comprar()
         self.diz("entregam no Benfica?")
-        self.assertIn(TEXTOS["fora_das_zonas"], self.texto)
+        # KAM-642: ainda nao viu onde a loja entrega, e a lista diz-lho.
+        self.assertIn(TEXTOS["fora_destas_zonas"], self.texto)
+        self.assertEqual(list(self.lista.values()), ["Maianga", "Viana Sede", "Outra zona"])
+        self.toca("zona:outra")
+        self.assertIn(TEXTOS["ou_levantar"], self.texto)
+
+    def test_em_casa_e_a_modalidade_e_nao_um_bairro(self) -> None:
+        for dito in ("em casa", "na minha casa", "prefiro em casa, por favor", "receber em casa", "quero que entreguem em casa"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.diz(dito)
+                self.assertIn(TEXTOS["qual_zona"], self.texto)
+                self.assertNotIn("não está nas zonas", self.texto)
+
+    def test_o_nome_de_uma_zona_em_vez_de_receber(self) -> None:
+        self.comprar()
+        self.diz("Viana Sede")
+        self.assertIn("(Viana Sede): 3 000 Kz", self.texto)
+
+    def test_o_dia_da_entrega_e_com_a_loja(self) -> None:
+        for dito in ("pode ser amanhã de manhã?", "amanhã de manhã", "entregam ao sábado?", "quanto tempo demora a entrega?", "quando chega?"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.ate_a_referencia()
+                self.diz(dito)
+                self.assertIn(TEXTOS_DOS_ASSUNTOS["dia_da_entrega"], self.texto)
+                self.assertEqual(self.com.moradas and next(iter(self.com.moradas.values()))["referencia"], None)
+                self.diz(MORADA)
+                confirmar = self.confirmar()
+                self.diz(dito)
+                self.assertIn(TEXTOS_DAS_ESCOLHAS["dia_com_a_loja"], self.texto)
+                # Saem outra vez com o titulo que tinham, e por isso sao dicionarios.
+                self.assertIn(confirmar, self._ids(self.botoes), "a pergunta nao mudou o carrinho")
+                self.toca(confirmar)
+                self.assertEqual(len(self.com.criadas()), 1)
+
+    def test_falar_do_dia_nao_tapa_outra_conversa(self) -> None:
+        from kamba_agr.verticais.vendedor.leitura_da_entrega import fala_de_quando
+
+        for dito in ("pago amanhã", "pago na entrega amanhã", "amanhã levo mais 2", "depois digo", "mais tarde", "quero levantar hoje",
+                     "quando abrem?", "quero comprar uma camisa para amanhã", "boa tarde", "quanto custa a entrega hoje?"):
+            with self.subTest(dito):
+                self.assertFalse(fala_de_quando(dito, True))
+        self.assertFalse(fala_de_quando("pode ser amanhã?", False), "sem a entrega escolhida nao se sabe o que")
 
     def test_o_preco_da_entrega_antes_de_escolher(self) -> None:
         self.comprar()

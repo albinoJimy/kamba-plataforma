@@ -527,6 +527,7 @@ AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 #: * `ZONA_INDISPONIVEL` — a zona escolhida foi desligada entretanto;
 #: * `ZONA_POR_ESCOLHER` — o sitio escrito pode ser mais do que uma;
 #: * `FORA_DAS_ZONAS` — «Outra zona», ou um sitio que nao e de nenhuma;
+#: * `FORA_DESTAS_ZONAS` — o mesmo, a quem ainda nao viu a lista: sai com ela (KAM-642);
 #: * `BAIRRO_DE_OUTRA_ZONA` — o bairro e doutra zona, e e o preco dessa que conta;
 #: * `PIN_ANTES_DA_ZONA` — a localizacao veio antes da zona, que ela nao decide;
 #: * `PIN_POR_LER` — a localizacao nao ficou guardada;
@@ -540,6 +541,7 @@ SEM_ENTREGA: Final = "SEM_ENTREGA"
 ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
 ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
 FORA_DAS_ZONAS: Final = "FORA_DAS_ZONAS"
+FORA_DESTAS_ZONAS: Final = "FORA_DESTAS_ZONAS"
 BAIRRO_DE_OUTRA_ZONA: Final = "BAIRRO_DE_OUTRA_ZONA"
 PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
 PIN_POR_LER: Final = "PIN_POR_LER"
@@ -553,6 +555,7 @@ AVISOS_DA_ENTREGA: Final = (
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
     FORA_DAS_ZONAS,
+    FORA_DESTAS_ZONAS,
     BAIRRO_DE_OUTRA_ZONA,
     PIN_ANTES_DA_ZONA,
     PIN_POR_LER,

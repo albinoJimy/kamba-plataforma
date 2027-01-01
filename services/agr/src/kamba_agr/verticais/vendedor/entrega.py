@@ -58,6 +58,7 @@ from .arestas import (
     ENTREGA_OUTRA_MENSAGEM,
     ENTREGA_POR_LER,
     FORA_DAS_ZONAS,
+    FORA_DESTAS_ZONAS,
     LISTA_ANTIGA,
     MORADA_ANTES_DA_ZONA,
     PIN_ANTES_DA_ZONA,
@@ -837,6 +838,10 @@ async def _pelo_texto_fraco(
     if falta == ZONA or (falta == MODALIDADE and onde):
         sitio, resto = bairro_e_resto(texto, ())
         return await _pelo_destino(deps, estado, escolha, sitio, resto)
+    if falta == MODALIDADE and len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
+        # KAM-642. So o nome, em vez de «receber»: vale se for mesmo de uma zona da loja.
+        nova, avisos = await _pelo_destino(deps, estado, escolha, *bairro_e_resto(texto, ()))
+        return (nova, avisos) if nova.get("zona_id") else None
     if falta not in (REFERENCIA, A_CONFIRMAR):
         return None
     if onde or len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
@@ -860,7 +865,9 @@ async def _pelo_destino(
     if resultado == "varias":
         return _sem_zona(recusou=True), (ZONA_POR_ESCOLHER,)
     if zona is None:
-        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)
+        # KAM-642: a quem ainda so viu «levantar ou receber», mostra-se onde a loja entrega.
+        ja_viu_as_zonas = escolha.get("modo") is not None
+        return _sem_zona(recusou=True), (FORA_DAS_ZONAS if ja_viu_as_zonas else FORA_DESTAS_ZONAS,)
     bairro = _o_mesmo(sitio, zona["bairros"])
     nova = _sem_zona(zona_id=zona["id"], bairros=zona["bairros"])
     if bairro is None and not resto:

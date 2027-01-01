@@ -87,6 +87,7 @@ from .arestas import (
     BAIRRO_DE_OUTRA_ZONA,
     ENTREGA_POR_LER,
     FORA_DAS_ZONAS,
+    FORA_DESTAS_ZONAS,
     MORADA_POR_REPETIR,
     SEM_LEVANTAMENTO,
     MORADA_ANTES_DA_ZONA,
@@ -174,6 +175,9 @@ TEXTOS_DOS_ASSUNTOS: Final = {
     "desconto": (
         "Os preços são os que a loja marcou, e eu não os posso mudar. Um desconto, só a loja o pode dar. "
         "Prefere falar com um colega da loja?"
+    ),
+    "dia_da_entrega": (
+        "O dia e a hora da entrega são com a loja, e eu não os posso marcar. Prefere falar com um colega da loja?"
     ),
     "taxas": "A taxa de entrega depende da zona:",
     "taxas_por_ler": (
@@ -592,6 +596,11 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "quantas_do_artigo_ou_mais": (
         "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."
     ),
+    # KAM-642, *proposta*. Com as opcoes do carrinho outra vez: nada ficou marcado nem registado.
+    "dia_com_a_loja": (
+        "O dia e a hora da entrega são com a loja, e eu não os posso marcar. O pedido ainda não ficou "
+        "registado: para continuar, escolha uma destas opções."
+    ),
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
     # KAM-480. O cliente escreveu o nome do botao e percebeu-se: falta so o toque, que e o que
     # autoriza. *Proposta* ao fundador, a primeira ja lida por ele.
@@ -727,6 +736,8 @@ TEXTOS_DA_ENTREGA: Final = {
     "sem_levantamento": "Esta loja só faz entregas.",
     "zona_indisponivel": "A loja já não entrega nessa zona.",
     "varias_zonas": "Esse sítio pode ser em mais do que uma zona.",
+    # KAM-642, *proposta*. A quem ainda nao viu a lista das zonas.
+    "fora_destas_zonas": "Esse sítio não está nas zonas de entrega da loja, que são as desta lista.",
     "fora_das_zonas": "Esse sítio não está nas zonas de entrega da loja.",
     # Quem escreveu o nome de outra maneira ainda pode acertar: um erro de escrita nao e um «nao».
     "ou_levantar": (
@@ -1072,6 +1083,7 @@ FRASE_DO_AVISO: Final = {
     SEM_ENTREGA: TEXTOS_DA_ENTREGA["sem_entrega"],
     ZONA_INDISPONIVEL: TEXTOS_DA_ENTREGA["zona_indisponivel"],
     ZONA_POR_ESCOLHER: TEXTOS_DA_ENTREGA["varias_zonas"],
+    FORA_DESTAS_ZONAS: TEXTOS_DA_ENTREGA["fora_destas_zonas"],
     FORA_DAS_ZONAS: TEXTOS_DA_ENTREGA["fora_das_zonas"],
     BAIRRO_DE_OUTRA_ZONA: TEXTOS_DA_ENTREGA["bairro_de_outra_zona"],
     PIN_ANTES_DA_ZONA: TEXTOS_DA_ENTREGA["pin_antes_da_zona"],
