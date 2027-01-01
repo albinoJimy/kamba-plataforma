@@ -142,7 +142,8 @@ function lerPreco(corpo: Record<string, unknown>, maximoKz: bigint): NonNullable
     let minor: bigint | null = null;
     if (typeof bruto === "string" && /^[0-9]{1,17}$/.test(bruto)) minor = BigInt(bruto);
     if (typeof bruto === "number" && Number.isSafeInteger(bruto) && bruto >= 0) minor = BigInt(bruto);
-    if (minor === null || minor % CENTIMOS_POR_KZ !== 0n || minor > maximoKz * CENTIMOS_POR_KZ) {
+    // KAM-630: zero não é um preço. Quem não o quer dizer escolhe «Sob consulta».
+    if (minor === null || minor === 0n || minor % CENTIMOS_POR_KZ !== 0n || minor > maximoKz * CENTIMOS_POR_KZ) {
       return "preco_minor";
     }
     precoMinor = minor;

@@ -224,6 +224,7 @@ const GUIAO_DOS_PRODUTOS = [
   "      corpo.preco_tipo = tipo;",
   "      if (tipo !== 'sob_consulta') {",
   "        if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preço em Kz, só com algarismos.'; return; }",
+  "        if (/^0+$/.test(kz)) { saida.textContent = 'O preço tem de ser maior do que zero. Se não quer dizer o preço, escolha «Sob consulta».'; return; }",
   "        corpo.preco_minor = kz.replace(/^0+(?=.)/, '') + '00';",
   "      }",
   "      resumo.push(tipo === 'sob_consulta' ? 'preco sob consulta' : kz + ' Kz');",

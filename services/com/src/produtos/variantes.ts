@@ -466,7 +466,7 @@ async function gravarTudo(
     const linha = daqui.get(c.sku);
     const tipo: PrecoTipo = "fixo";
     const preco = c.precoMinor ?? precoDoPai;
-    if (preco === null) throw new RecusadaError("sem_preco", c.nome);
+    if (preco === null || preco <= 0n) throw new RecusadaError("sem_preco", c.nome);
     const valores = c.valores.map((chave, i) => nomesDosValores[i]!.get(chave)!);
     const mudouOPreco =
       linha === undefined || linha["preco_tipo"] !== tipo || minor(linha["preco_minor"]) !== preco || linha["preco_valido_ate"] !== null;

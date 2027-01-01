@@ -79,7 +79,7 @@ test("KAM-390: um sku longo corta-se por caracteres inteiros no relatorio", () =
 });
 
 test("KAM-390: preco com virgula ou ponto recusa-se; o espaco dos milhares le-se", () => {
-  for (const mau of ["12,50", "12.500", "-5", "12 50", "abc", "1e3"]) {
+  for (const mau of ["12,50", "12.500", "-5", "12 50", "abc", "1e3", "0", "000"]) {
     assert.equal(motivo("sku;preco_kz", `A;${mau}`), "preco_invalido", mau);
   }
   for (const bom of ["12500", "12 500", "12\u00a0500"]) {

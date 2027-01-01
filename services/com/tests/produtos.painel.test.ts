@@ -323,6 +323,8 @@ test("KAM-099 criterio 5: precos e stocks invalidos sao VALIDATION_ERROR sem ir 
     { preco: { tipo: "fixo", minor: null } },
     { preco: null },
     { preco: { tipo: "outro" as "fixo", minor: 100n } },
+    { preco: { tipo: "fixo", minor: 0n } }, // KAM-630
+    { preco: { tipo: "a_partir_de", minor: 0n } },
     { stock: -1 },
     { stock: 1.5 },
     { versao: "ontem" },

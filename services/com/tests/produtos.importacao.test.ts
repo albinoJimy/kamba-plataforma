@@ -335,6 +335,14 @@ test("KAM-390 validacao: as linhas mas recusam-se com o motivo e as outras segue
   assert.equal(m.base.ofertas.get("RES")!["stock_quantidade"], "9", "a reserva nao se atropela");
 });
 
+test("KAM-630: um produto que ja estava a 0 Kz pede um preco, e com ele grava-se", async () => {
+  const m = montar([oferta("A", { preco_minor: "0" }), oferta("B", { preco_minor: "0" })]);
+  await carregar(m, pedido("sku;stock\nA;5\n"));
+  assert.deepEqual((await acabada(m)).recusadas, [{ numero: 2, sku: "A", motivo: "preco_invalido" }]);
+  await carregar(m, pedido("sku;preco_tipo;preco_kz;stock\nB;fixo;100;5\n", { confirmarVariacao: true }));
+  assert.deepEqual((await acabada(m)).recusadas, []);
+});
+
 test("KAM-391: um artigo repartido por pontos recusa outro total, e o mesmo passa", async () => {
   const m = montar([
     oferta("REP", { stock_quantidade: "9", repartido: true }), oferta("IGUAL", { stock_quantidade: "9", repartido: true }),

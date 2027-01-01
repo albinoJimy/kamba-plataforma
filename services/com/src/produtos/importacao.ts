@@ -160,9 +160,9 @@ export interface Importacoes {
 
 /** Uma recusa de domínio: lança-se para desfazer a transacção da linha. */
 class LinhaRecusadaError extends Error {
-  readonly motivo: RecusaAoAplicar;
+  readonly motivo: RecusaDaLinha | RecusaAoAplicar;
   readonly minimo: number | undefined;
-  constructor(motivo: RecusaAoAplicar, minimo?: number) {
+  constructor(motivo: RecusaDaLinha | RecusaAoAplicar, minimo?: number) {
     super(motivo);
     this.motivo = motivo;
     this.minimo = minimo;
@@ -426,6 +426,8 @@ async function aplicarLinha(
   const nome = linha.nome ?? antes?.nome;
   const preco = linha.preco ?? (antes === null ? undefined : { tipo: antes.precoTipo, minor: antes.precoMinor });
   if (nome === undefined || preco === undefined) throw new LinhaRecusadaError("produto_novo_incompleto");
+  // KAM-630: um produto que já estava a 0 Kz só se mexe com um preço, e a folha diz qual é o problema.
+  if (preco.minor === 0n) throw new LinhaRecusadaError("preco_invalido");
   // KAM-389: o nome muda-se na página do produto, e o stock é o das combinações.
   const daCombinacao = (antes?.varianteDe ?? null) !== null;
   if (

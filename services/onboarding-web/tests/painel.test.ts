@@ -425,6 +425,10 @@ test("criterio 5: precos e stocks invalidos sao 400 com o campo, e nada chega ao
   const m = montar({ precoMaximoKz: 50_000n });
   const maus = [
     { preco_tipo: "fixo", preco_minor: "-100", versao: V0 },
+    // KAM-630: a loja de teste aceitou 0 Kz num cabo à venda.
+    { preco_tipo: "fixo", preco_minor: "0", versao: V0 },
+    { preco_tipo: "a_partir_de", preco_minor: "00", versao: V0 },
+    { preco_tipo: "fixo", preco_minor: 0, versao: V0 },
     { preco_tipo: "fixo", preco_minor: "1250.5", versao: V0 },
     { preco_tipo: "fixo", preco_minor: "5000100", versao: V0 },
     { preco_tipo: "fixo", preco_minor: "1250050", versao: V0 },
