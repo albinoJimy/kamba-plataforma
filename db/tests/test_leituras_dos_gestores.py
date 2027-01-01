@@ -15,7 +15,7 @@ import ligacao
 import pg8000.dbapi
 from tests import factories
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
-from tests.test_breakglass import _ComCadeiaDePlataforma
+from tests.test_breakglass import _ComCadeiaDePlataforma, _desligar, _religar
 
 ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
 LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
@@ -241,6 +241,11 @@ class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
         def limpar() -> None:
             c.execute("SELECT set_config('app.tenant_id', %s, false)", (self.loja,))
             c.execute("DELETE FROM platform.payment_confirmation_suspensions WHERE tenant_id = %s", (self.loja,))
+            # A suspensao escreve um `settings.update` na cadeia da loja, e deixado ca prende as descidas da 0107.
+            _desligar(c)
+            c.execute("DELETE FROM platform.audit_log WHERE tenant_id = %s", (self.loja,))
+            _religar(c)
+            c.execute("DELETE FROM platform.audit_heads WHERE chave = %s::uuid", (self.loja,))
             c.execute("DELETE FROM platform.tenants WHERE id = %s", (self.loja,))
             c.execute("DELETE FROM platform.gestao_leituras WHERE pessoa = %s", (self.pessoa,))
             admin.commit()
