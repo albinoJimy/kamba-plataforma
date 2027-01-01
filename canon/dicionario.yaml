@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.370"
+versao_dicionario: "1.371"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -5882,7 +5882,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.24"
     conceito: "Tectos do AGR, por variável de ambiente"
-    canonico: "AGR_RITMO_POR_CONTACTO (20), AGR_RITMO_DO_DONO_POR_HORA (60, a janela de uma hora que a persona dono paga além da do minuto; emenda 1.112, KAM-118), AGR_TECTO_POR_TENANT (3), AGR_COALESCENCIA_MS (1500), AGR_LIMIAR_DE_CONTRAPRESSAO (100)"
+    canonico: "AGR_RITMO_POR_CONTACTO (20), AGR_RITMO_DO_DONO_POR_HORA (60, a janela de uma hora que a persona dono paga além da do minuto; emenda 1.112, KAM-118), AGR_TECTO_POR_TENANT (6; era 3, emenda 1.371, KAM-625), AGR_COALESCENCIA_MS (1500), AGR_LIMIAR_DE_CONTRAPRESSAO (100)"
     literais:
       - "AGR_RITMO_POR_CONTACTO"
       - "AGR_RITMO_DO_DONO_POR_HORA"
@@ -40317,6 +40317,40 @@ entradas:
       - "CURTAS_GUARDADAS"
     nomes_nota:
       - "LIGACOES_DO_PROCESSO"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "Quantas gravam o estado das conversas"
+    canonico: "VIAS"
+    literais:
+      - "VIAS"
+    nomes:
+      - "VIAS"
+    nomes_nota:
+      - "checkpointer.py"
+      - "LIGACOES_DO_PROCESSO"
+      - "CONSUMOS_AO_MESMO_TEMPO"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "Mensagens em mãos de cada conversa"
+    canonico: "MENSAGENS_POR_CONVERSA"
+    literais:
+      - "MENSAGENS_POR_CONVERSA"
+    nomes:
+      - "MENSAGENS_POR_CONVERSA"
+    nomes_nota:
+      - "admissao.py"
+      - "AGR_TECTO_POR_TENANT"
+    variantes_literais: []
+  - seccao: "3.229"
+    conceito: "A espera por vaga, no shim"
+    canonico: "ESPERA_PELA_VAGA_MS, PRAZO_DA_VAGA_MS"
+    literais:
+      - "ESPERA_PELA_VAGA_MS"
+      - "PRAZO_DA_VAGA_MS"
+    nomes:
+      - "ESPERA_PELA_VAGA_MS"
+      - "PRAZO_DA_VAGA_MS"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.230"
     conceito: "A rota do painel"

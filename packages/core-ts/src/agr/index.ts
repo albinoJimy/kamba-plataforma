@@ -36,6 +36,8 @@ export {
   CONCORRENCIA,
   DESFECHOS_DO_AGR,
   ESPERA_MAXIMA_MS,
+  ESPERA_PELA_VAGA_MS,
+  PRAZO_DA_VAGA_MS,
   TENTATIVAS,
   TENTATIVAS_DO_AGR,
   TRANCA_DO_JOB_MS,
@@ -62,11 +64,13 @@ export {
   avisoDaFalha,
   chamarOTurno,
   falhaFinal,
+  type JobDoTurno,
   type OpcoesDoShim,
   linhaDaFalha,
   TurnoRecusadoError,
   abreLigacao,
   resolverNoDns,
+  tratarOTurno,
 } from "./shim.ts";
 
 export { criarShimDoAgr, type ShimDoAgr } from "./trabalhador.ts";

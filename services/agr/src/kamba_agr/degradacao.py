@@ -453,7 +453,7 @@ class DetectorDeDegradacao:
         degradacao».
 
         **Nao se usa «a ultima entrada» em vez da chave**, e foi a primeira
-        versao: com o tecto de concorrencia a tres, um *tenant* tem ate tres
+        versao: com o tecto de concorrencia a seis, um *tenant* tem ate seis
         turnos em voo, e a ultima entrada podia ser de outro — a degradacao de um
         turno marcava o turno do lado.
         """
@@ -464,7 +464,7 @@ class DetectorDeDegradacao:
             # revisao adversarial). A entrada da janela e identificada pelo
             # `turn_id`, pelo que uma cadeia vazia fazia **todos** os turnos em
             # voo de um *tenant* valerem como **um** — e com o tecto de
-            # concorrencia a tres isso encolhia o denominador do criterio 6 em
+            # concorrencia a seis isso encolhia o denominador do criterio 6 em
             # silencio. Um valor de omissao que transporta uma colisao e pior do
             # que um erro.
             raise ValueError("um turno sem `turn_id` nao se pode contar na janela")

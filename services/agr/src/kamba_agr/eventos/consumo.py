@@ -349,9 +349,9 @@ def lag_ms(ocorrido_em: str, agora: float) -> int | None:
 
 
 #: Quantas transaccoes de consumo correm ao mesmo tempo neste processo, *proposta* (KAM-494). Cada uma segura uma
-#: ligacao enquanto o efeito abre outra (a notificacao): duas por consumo, e com as onze guardadas entre turnos sao
+#: ligacao enquanto o efeito abre outra (a notificacao): duas por consumo, e com as treze guardadas entre turnos sao
 #: dezanove das vinte do `LIGACOES_DO_PROCESSO`. Com mais, podiam todas segurar a primeira a espera da segunda.
-CONSUMOS_AO_MESMO_TEMPO: Final = 4
+CONSUMOS_AO_MESMO_TEMPO: Final = 3
 
 
 class ConsumidorDeEventos:

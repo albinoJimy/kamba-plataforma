@@ -158,11 +158,11 @@ class TestALigacaoCai(ComCheckpointer):
 
     def test_renovada_antes_da_tranca_nao_custa_turno_nenhum(self) -> None:
         thread = self.thread()
-        asyncio.run(self.saver.renovar())
+        asyncio.run(self.saver.renovar(thread))
         self.assertEqual(len(self.abertas), 1, "trocou uma ligacao viva")
 
         self.cortar()
-        asyncio.run(self.saver.renovar())
+        asyncio.run(self.saver.renovar(thread))
         asyncio.run(self.saver.aput(config(thread), checkpoint("cp-1"), {}, {}))
         self.assertEqual(len(self.abertas), 2)
 
@@ -172,7 +172,7 @@ class TestALigacaoCai(ComCheckpointer):
 
         async def turno() -> None:
             self.cortar()
-            await self.saver.renovar()
+            await self.saver.renovar(thread)
             marca = TRANCADO_DESDE.set(time.monotonic())
             try:
                 self.cortar()
@@ -207,7 +207,7 @@ class TestALigacaoCai(ComCheckpointer):
             marca = TRANCADO_DESDE.set(time.monotonic())
             try:
                 self.cortar()
-                await self.saver.renovar()
+                await self.saver.renovar(thread)
                 with self.assertRaises(TrancaPerdidaError):
                     await self.saver.aput(config(thread), checkpoint("cp-1"), {}, {})
             finally:

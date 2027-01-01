@@ -27,17 +27,21 @@ O `pg8000` e sincrono e o AGR e assincrono. A travessia e a mesma que o
 `conversa.py` do KAM-025 escreveu: `asyncio.to_thread`. Nao se inventa aqui um
 segundo padrao para o mesmo problema.
 
-## Uma ligacao e uma tranca, e nao um *pool*
+## Vias, e nao uma ligacao so nem um *pool* (KAM-625)
 
-O bloco pede «pool dedicado». O `pg8000` nao tem um, e duas corrotinas a usar a
-mesma ligacao ao mesmo tempo corrompem o protocolo — pelo que ou ha uma ligacao
-por chamada, ou ha exclusao. Escolhe-se a exclusao: uma ligacao, um
-`asyncio.Lock`, tres linhas.
+Duas corrotinas a usar a mesma ligacao do `pg8000` ao mesmo tempo corrompem o
+protocolo, pelo que cada ligacao tem um `asyncio.Lock`. Com uma so, as gravacoes
+de todas as conversas do processo faziam fila: com vinte e quatro clientes ao
+mesmo tempo era ela, e nao o modelo, que os fazia esperar.
 
-shortcut: o `asyncio.Lock` serializa o I/O de checkpoints de **todas** as
-conversas; a 0,05-0,15 s por escrita (`docs/tecnica/02` §15.1) chega para o
-Piloto. Trocar por um *pool* quando a tranca aparecer como espera no
-`checkpoint_latency`, nao antes.
+Sao agora `VIAS`, cada uma com a sua ligacao, e **uma conversa usa sempre a
+mesma**, escolhida pelo `thread_id`. Num *pool* em que cada instrucao levasse a
+ligacao que estivesse livre, as gravacoes de um turno deixavam de sair por ordem,
+e uma queda vista numa ligacao nao recusava o turno que ia a meio noutra
+(`TrancaPerdidaError`). Assim, cada conversa ve o que via com uma so.
+
+shortcut: duas conversas podem calhar na mesma via com outra parada; revê-se
+quando a medicao em `staging` mostrar espera pela via com as outras livres.
 
 ## O que este checkpointer **nao** implementa, e porque
 
@@ -64,8 +68,10 @@ em silencio.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import time
+import zlib
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, Final
 
@@ -93,6 +99,9 @@ from .trancas import TRANCADO_DESDE
 #: resposta piora com menos, e no `llm_call_log` do KAM-030, que mede o que cada
 #: mensagem a mais custa.
 JANELA_MAXIMA: Final = 20
+
+#: Quantas ligacoes gravam o estado ao mesmo tempo. *Proposta* (KAM-625). Contam nas `LIGACOES_DO_PROCESSO`.
+VIAS: Final = 3
 
 #: A forma do `thread_id` (dicionario §3.1): `{tenant_id}:{contact_id}`.
 #:
@@ -142,6 +151,16 @@ class TrancaPerdidaError(RuntimeError):
     """
 
 
+class _Via:
+    """Uma ligacao, a tranca que a guarda, e quando caiu a ultima."""
+
+    def __init__(self, ligacao: Any | None) -> None:
+        self.ligacao = ligacao
+        # Um turno trancado antes disto nao toca na base.
+        self.caiu_em: float | None = None
+        self.tranca = asyncio.Lock()
+
+
 class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     """O `BaseCheckpointSaver` do AGR, com o SQL de `consultas.py`.
 
@@ -155,6 +174,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         ligacao: Any,
         *,
         abrir_ligacao: Callable[[], Any] | None = None,
+        vias: int = 1,
         serde: Any = None,
         metricas: Any = None,
     ) -> None:
@@ -164,13 +184,14 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         criterio 3). A segunda e o que deixa o processo voltar de um reinicio do
         PostgreSQL (KAM-429): sem ela, uma ligacao morta fica, e quem a passou e
         que responde por ela — e o caso das baterias, que fecham a sua.
+
+        As outras `vias` abrem-se no primeiro turno que as usar.
         """
         super().__init__(serde=serde)
-        self._ligacao: Any | None = ligacao
+        if vias < 1 or (vias > 1 and abrir_ligacao is None):
+            raise ValueError("mais de uma via pede um `abrir_ligacao`")
         self._abrir = abrir_ligacao
-        # Quando caiu a ultima ligacao. Um turno trancado antes disto nao toca na base.
-        self._caiu_em: float | None = None
-        self._tranca = asyncio.Lock()
+        self._vias = [_Via(ligacao if n == 0 else None) for n in range(vias)]
         # Opcional como o `#log` do `coexistencia.ts`: as baterias que nao
         # medem metricas nao tem de montar um duplo para as ignorar.
         self._metricas = metricas
@@ -182,11 +203,11 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         thread_id, ns, checkpoint_id = _coordenadas(config)
         if checkpoint_id is None:
             linhas = await self._correr(
-                consultas.SQL_CHECKPOINT_RECENTE, (thread_id, ns)
+                thread_id, consultas.SQL_CHECKPOINT_RECENTE, (thread_id, ns)
             )
         else:
             linhas = await self._correr(
-                consultas.SQL_CHECKPOINT_POR_ID, (thread_id, ns, checkpoint_id)
+                thread_id, consultas.SQL_CHECKPOINT_POR_ID, (thread_id, ns, checkpoint_id)
             )
         if not linhas:
             return None
@@ -220,6 +241,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         # `_coordenadas` exige `thread_id` e levantava num `before` legitimo.
         antes = ((before or {}).get("configurable") or {}).get("checkpoint_id")
         linhas = await self._correr(
+            thread_id,
             consultas.SQL_LISTAR_CHECKPOINTS,
             # **`limit=None` e `LIMIT NULL`, que em Postgres e «sem limite»** —
             # e o que o contrato diz («Maximum number of checkpoints»). A
@@ -246,6 +268,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         tipo, octetos = self.serde.dumps_typed(checkpoint)
         tipo_meta, octetos_meta = self.serde.dumps_typed(metadata)
         await self._correr(
+            thread_id,
             consultas.SQL_GRAVAR_CHECKPOINT,
             (
                 thread_id,
@@ -320,10 +343,13 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
                 )
             )
         if instrucoes:
-            await self._correr_todas(instrucoes)
+            await self._correr_todas(thread_id, instrucoes)
 
-    async def renovar(self) -> None:
-        """Deixa uma ligacao viva e aberta. Antes de cada tranca (KAM-429).
+    def _via(self, thread_id: str) -> _Via:
+        return self._vias[zlib.crc32(thread_id.encode()) % len(self._vias)]
+
+    async def renovar(self, thread_id: str) -> None:
+        """Deixa a ligacao desta conversa viva e aberta. Antes de cada tranca (KAM-429).
 
         E o unico sitio onde a troca nao custa um turno: quem vai tomar a tranca
         ainda nao gravou nada. **Os turnos que ja iam a meio ficam recusados**,
@@ -334,25 +360,28 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         sem tranca. Achado da revisao adversarial.
         """
         if self._abrir is not None:
-            await self._na_thread(self._renovar_sincrono)
+            await self._na_thread(self._via(thread_id), self._renovar_sincrono)
 
-    def _renovar_sincrono(self) -> None:
+    def _renovar_sincrono(self, via: _Via) -> None:
         assert self._abrir is not None
-        if self._ligacao is not None and morreu_parada(self._ligacao):
-            self._desfazer(self._ligacao)
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        if via.ligacao is not None and morreu_parada(via.ligacao):
+            self._desfazer(via, via.ligacao)
+        if via.ligacao is None:
+            via.ligacao = self._abrir()
 
     def fechar(self) -> None:
-        """Larga a ligacao. Corre no `lifespan`, como o `trancas.fechar`.
+        """Larga as ligacoes. Corre no `lifespan`, como o `trancas.fechar`.
 
         Tem chamador de proposito: o `TrancaDeConversas.fechar` do KAM-025
         existiu sem um e foi achado critico da revisao adversarial. Uma tomada
         que nao fecha fica no servidor ate ele notar, e as que o AGR abre sao
         poucas e longas.
         """
-        if self._ligacao is not None:
-            self._ligacao.close()
+        for via in self._vias:
+            if via.ligacao is not None:
+                # Uma que ja morreu nao deixa as outras abertas.
+                with contextlib.suppress(Exception):
+                    via.ligacao.close()
 
     async def adelete_thread(self, thread_id: str) -> None:
         # **Numa transaccao, e os checkpoints primeiro.** A primeira versao
@@ -367,25 +396,28 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         # transaccao so, a questao da ordem deixa de se por. Achado da revisao
         # adversarial.
         await self._correr_todas(
+            thread_id,
             [
                 (consultas.SQL_APAGAR_CHECKPOINTS_DA_THREAD, (thread_id,)),
                 (consultas.SQL_APAGAR_ESCRITAS_DA_THREAD, (thread_id,)),
-            ]
+            ],
         )
 
     # -- base ---------------------------------------------------------------
 
-    async def _correr(self, sql: str, parametros: tuple[Any, ...]) -> list[list[Any]]:
-        return await self._correr_todas([(sql, parametros)])
+    async def _correr(
+        self, thread_id: str, sql: str, parametros: tuple[Any, ...]
+    ) -> list[list[Any]]:
+        return await self._correr_todas(thread_id, [(sql, parametros)])
 
     async def _correr_todas(
-        self, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
+        self, thread_id: str, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
     ) -> list[list[Any]]:
         """Corre as instrucoes **numa transaccao so** e devolve a ultima leitura."""
-        return await self._na_thread(self._correr_sincrono, instrucoes)
+        return await self._na_thread(self._via(thread_id), self._correr_sincrono, instrucoes)
 
-    async def _na_thread(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
-        """Uma *thread* de cada vez na ligacao.
+    async def _na_thread(self, via: _Via, funcao: Callable[..., Any], *argumentos: Any) -> Any:
+        """Uma *thread* de cada vez em cada ligacao.
 
         **A tranca nao se larga com a *thread* a meio.** O `asyncio.to_thread`
         nao cancela a *thread*: um `CancelledError` no `await` desenrolava o
@@ -395,9 +427,9 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         evitar. O cancelamento e caminho vivo (`turno.py` trata-o em dois
         sitios). Achado da revisao adversarial.
         """
-        async with self._tranca:
+        async with via.tranca:
             tarefa = asyncio.ensure_future(
-                asyncio.to_thread(funcao, *argumentos)
+                asyncio.to_thread(funcao, via, *argumentos)
             )
             try:
                 return await asyncio.shield(tarefa)
@@ -409,20 +441,20 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
                 raise
 
     def _correr_sincrono(
-        self, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
+        self, via: _Via, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
     ) -> list[list[Any]]:
         desde = TRANCADO_DESDE.get()
-        if desde is not None and self._caiu_em is not None and desde <= self._caiu_em:
+        if desde is not None and via.caiu_em is not None and desde <= via.caiu_em:
             raise TrancaPerdidaError("tranca_perdida")
-        if self._ligacao is None:
+        if via.ligacao is None:
             # Com a tranca tomada nunca se abre: quem abre e o `renovar`, antes.
             if desde is not None:
                 raise TrancaPerdidaError("sem_ligacao")
             # A anterior caiu e foi largada. Se o servidor ainda nao voltou,
             # isto levanta, o turno falha como falharia, e o seguinte tenta.
             assert self._abrir is not None
-            self._ligacao = self._abrir()
-        ligacao = self._ligacao
+            via.ligacao = self._abrir()
+        ligacao = via.ligacao
         linhas: list[list[Any]] = []
         try:
             for sql, parametros in instrucoes:
@@ -440,16 +472,16 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
             # **Desfaz, e isto nao e cerimonia.** A ligacao e `autocommit=False`
             # e o `pg8000` abre transaccao antes de cada instrucao sem a desfazer
             # no erro. Sem este `rollback`, um `statement_timeout` deixava a
-            # **unica** ligacao do processo em `25P02 current transaction is
+            # ligacao desta via em `25P02 current transaction is
             # aborted` **para sempre**: todas as instrucoes seguintes falhavam,
             # nenhuma chegava ao `commit`, e o checkpointer ficava morto para
-            # todas as conversas sem que nada o dissesse. Achado da revisao
+            # todas as conversas dela sem que nada o dissesse. Achado da revisao
             # adversarial.
-            self._desfazer(ligacao)
+            self._desfazer(via, ligacao)
             raise
         return linhas
 
-    def _desfazer(self, ligacao: Any) -> None:
+    def _desfazer(self, via: _Via, ligacao: Any) -> None:
         """Desfaz a transaccao e, sabendo abrir outra, larga a ligacao (KAM-429).
 
         **O `rollback` nao chega quando a tomada caiu**, e nao serve para o
@@ -473,8 +505,8 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
             pass
         if self._abrir is None:
             return
-        self._caiu_em = time.monotonic()
-        self._ligacao = None
+        via.caiu_em = time.monotonic()
+        via.ligacao = None
         try:
             ligacao.close()
         except Exception:  # noqa: BLE001 — ja esta quebrada
@@ -485,7 +517,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     ) -> CheckpointTuple:
         checkpoint_id, pai, tipo, octetos, tipo_meta, octetos_meta = linha
         escritas = await self._correr(
-            consultas.SQL_ESCRITAS_PENDENTES, (thread_id, ns, checkpoint_id)
+            thread_id, consultas.SQL_ESCRITAS_PENDENTES, (thread_id, ns, checkpoint_id)
         )
         return CheckpointTuple(
             config={

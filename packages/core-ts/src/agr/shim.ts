@@ -62,7 +62,7 @@ import { createHash } from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 
-import { UnrecoverableError } from "bullmq";
+import { DelayedError, UnrecoverableError } from "bullmq";
 
 import { atrasoDaTentativaDoConsumidor } from "../eventos/consumo.ts";
 import { idOpaco } from "../logger/index.ts";
@@ -70,6 +70,8 @@ import {
   CABECALHO_INTERNO,
   CAMINHO_DO_TURNO,
   ESPERA_MAXIMA_MS,
+  ESPERA_PELA_VAGA_MS,
+  PRAZO_DA_VAGA_MS,
   TENTATIVAS,
   type DesfechoDoAgr,
   desfechoDe,
@@ -285,6 +287,8 @@ async function replicaPara(opcoes: OpcoesDoShim, dados: unknown): Promise<string
  * | 401 | `UnrecoverableError`: nenhuma retentativa conserta a credencial |
  * | 503, 5xx, rede, *timeout* | lança: o *job* volta à fila com atraso |
  *
+ * Um 503 por falta de vaga na loja é o `tratarOTurno` que o trata: espera, e não falha.
+ *
  * O 400 e o 401 são `UnrecoverableError` pela razão que o
  * `entrada/trabalhador.ts` escreveu: gastar as seis tentativas da escada —
  * cerca de treze minutos — num *job* que se sabe irrecuperável à primeira
@@ -349,6 +353,43 @@ export async function chamarOTurno(
     );
   }
   return { desfecho, estado: resposta.status };
+}
+
+/** O bocado do `Job` do BullMQ de que o `tratarOTurno` precisa. */
+export interface JobDoTurno {
+  readonly data: unknown;
+  readonly timestamp: number;
+  readonly attemptsMade: number;
+  /** Conta também as voltas adiadas, que o `attemptsMade` não conta. */
+  readonly attemptsStarted: number;
+  moveToDelayed(quando: number, token?: string): Promise<unknown>;
+}
+
+/**
+ * Trata um *job*. **Esperar por vaga na loja não é uma falha** (KAM-625): o *job* volta daí a um segundo sem gastar
+ * tentativas, até `PRAZO_DA_VAGA_MS`. Pela escada das falhas, o sexto cliente de uma loja cheia esperava 1, 5, 30,
+ * 120 e 600 s com vagas abertas pelo meio, e à sexta recusa perdia o turno.
+ *
+ * shortcut: as voltas não guardam a ordem de chegada entre clientes, e de um mesmo cliente a segunda mensagem pode
+ * entrar antes da primeira se a vaga abrir entre as duas voltas; revê-se se a medição em staging o mostrar.
+ */
+export async function tratarOTurno(
+  opcoes: OpcoesDoShim,
+  job: JobDoTurno,
+  token?: string,
+  agora: () => number = Date.now,
+): Promise<void> {
+  try {
+    const { desfecho, estado } = await chamarOTurno(opcoes, job.data);
+    opcoes.aoTratar?.(desfecho, estado);
+  } catch (erro) {
+    const semVaga = erro instanceof AgrIndisponivelError && erro.desfecho === "tecto_do_tenant";
+    if (!semVaga || agora() + ESPERA_PELA_VAGA_MS >= job.timestamp + PRAZO_DA_VAGA_MS) throw erro;
+    // Só na primeira volta, e o BullMQ não dá o adiamento por falha: conta os turnos que esperaram, e não as voltas.
+    if (job.attemptsStarted <= job.attemptsMade + 1) opcoes.aoTratar?.(erro.desfecho, 503);
+    await job.moveToDelayed(agora() + ESPERA_PELA_VAGA_MS, token);
+    throw new DelayedError();
+  }
 }
 
 export { TENTATIVAS };
