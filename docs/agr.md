@@ -218,8 +218,8 @@ cabeçalho do KAM-492 e o mesmo tecto de dois minutos para as duas esperas junta
 
 Com isto e com três ligações a gravar o estado (§7-A), 24 clientes a escrever ao mesmo
 tempo à mesma loja têm todos resposta em 8 a 12 segundos, e 40 em 12 a 16. É
-medição em ensaio, com o modelo falso (`evidencia/KAM-625.md`): em `staging`, NÃO
-VERIFICADO.
+medição em ensaio, com o modelo falso (`evidencia/KAM-625.md`). Em `staging` mediram-se
+12, numa só corrida: o último teve a resposta escrita em 6,5 s. Acima disso, NÃO VERIFICADO.
 
 **A réplica sai do contacto** (KAM-624). O *shim* resolve o nome do AGR e escolhe o
 endereço pelo `thread_id`: um contacto fica sempre na mesma réplica, porque a junção das
