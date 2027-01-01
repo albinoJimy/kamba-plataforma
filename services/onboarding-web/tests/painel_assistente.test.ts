@@ -14,7 +14,7 @@ import type { DesfechoDoAgr } from "@kamba/core-ts/agr";
 import type { AgentInvocation } from "@kamba/core-ts/chr";
 import { ConversaDoDono, type PortasDaConversa } from "@kamba/core-ts/dono";
 
-import { GUIAO_DO_ASSISTENTE } from "../src/painel/assistente.ts";
+import { GUIAO_DO_ASSISTENTE, paginaDoAssistente } from "../src/painel/assistente.ts";
 import { CanalEmMemoria } from "../src/painel/canal.ts";
 import { ComercioEmMemoria } from "../src/painel/comercio.ts";
 import { paginaDoCanal } from "../src/painel/pagina.ts";
@@ -148,6 +148,14 @@ describe("KAM-526 — a página", () => {
   it("o guião compila, e nunca põe texto como HTML", () => {
     assert.doesNotThrow(() => new vm.Script(GUIAO_DO_ASSISTENTE));
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(GUIAO_DO_ASSISTENTE));
+  });
+
+  it("KAM-659: a página não promete responder pelas vendas, e sem rede diz que a mensagem pode não ter seguido", () => {
+    const html = paginaDoAssistente("n", true);
+    assert.ok(!html.includes("Pergunte pelas vendas"));
+    assert.ok(html.includes("só nas lojas que têm este serviço"));
+    assert.ok(html.includes("a mensagem pode não ter seguido"));
+    assert.ok(html.includes("!saida.dataset.porEnviar"), "uma leitura falhada não apaga o que se disse do envio");
   });
 
   it("o menu e a página «Canal» só ligam para ela com a flag", () => {

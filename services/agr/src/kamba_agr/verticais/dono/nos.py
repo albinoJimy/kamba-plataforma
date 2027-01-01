@@ -1025,8 +1025,8 @@ def compose(deps: Dependencias):
 # *renderer* recusa com digitos.
 
 MSG_FORA_DE_AMBITO: Final = (
-    "Por aqui trato da sua loja: o catálogo e a informação da loja. Prefere "
-    "falar com uma pessoa?"
+    "Por aqui trato do catálogo e da informação da loja. As vendas e as encomendas estão no painel da "
+    "loja, em Encomendas. Prefere falar com uma pessoa?"
 )
 #: KAM-632. A resposta a quem pede um menu. *Proposta*. So diz o que vale em qualquer loja, com ou sem modulos.
 MSG_O_QUE_SE_FAZ_AQUI: Final = (

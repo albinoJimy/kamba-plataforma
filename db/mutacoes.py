@@ -6319,8 +6319,8 @@ MUTACOES = [
     # dias. E a terceira pergunta do critero 4 e a linha «facts obsoletos entre
     # turnos» do §9.2.
     ('grafo: o confirm_gate deixa de largar o estagio na recusa', AG_VEN_CONFIRMACAO,
-     '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION), "stage": "browsing"}',
-     '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION)}',
+     '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION, *ja_registado), "stage": "browsing"}',
+     '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION, *ja_registado)}',
      AGR_UNIT),
     # A recusa deixa o `stage` em `awaiting_confirm`, pelo que o unico obstaculo
     # ao toque seguinte volta a ser o `cart_id` — e dois toques no mesmo botao
@@ -15418,8 +15418,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_fora_das_zonas` e `test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio`.
     ("morada: fora das zonas nao se diz", ENTREGA_NO_AGR,
-     "    if zona is None:\n        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)",
-     "    if zona is None:\n        return _sem_zona(recusou=True), ()",
+     "        return _sem_zona(recusou=True), (FORA_DAS_ZONAS if ja_viu_as_zonas else FORA_DESTAS_ZONAS,)",
+     "        return _sem_zona(recusou=True), ()",
      AGR_UNIT),
     # `test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada`, com o pin primeiro.
     ("morada: o texto depois do pin perde-se", ENTREGA_NO_AGR,
