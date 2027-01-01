@@ -534,6 +534,7 @@ REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 #: KAM-540: os casos que nenhuma outra lista mostra. O numero da revisao tambem e provisorio.
 REV_CASOS_POR_VER = _revisao_por_glob("*_casos_por_ver.py")
 REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
+REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -13496,6 +13497,23 @@ MUTACOES = [
     ("referencia antiga: o dono le que o prazo passou", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "    if encomenda not in _POR_PAGAR_OU_FECHADA:\n", "    if False:\n",
      AGR_UNIT),
+    # ------------------------------------------------------------- KAM-650
+    ("casos da conta: o IBAN sai inteiro para a consola", REV_O_QUE_MUDOU_NA_CONTA,
+     "right(d.iban, 4) AS depois",
+     "d.iban AS depois",
+     "tests_pagamentos"),
+    ("casos da conta: uma transferencia de antes conta como em jogo", REV_O_QUE_MUDOU_NA_CONTA,
+     "o.paga_at >= (SELECT min(m.em) FROM mudancas m)",
+     "o.paga_at IS NOT NULL",
+     "tests_pagamentos"),
+    ("casos da conta: o sinal nao diz se mudou a conta ou o NIF", REV_O_QUE_MUDOU_NA_CONTA,
+     "WHEN 'tenants' THEN 'nif' ELSE 'conta' END",
+     "WHEN 'tenants' THEN 'conta' ELSE 'conta' END",
+     "tests"),
+    ("casos da conta: aceita-se com as outras uma mudanca que nao se viu", "infra/modules/host-base/kamba_breakglass.py",
+     'if any(vistos.get(str(l["id"])) != l["versao"] for l in juntas):',
+     'if False:',
+     "tests_pagamentos"),
     # ------------------------------------------------------------- KAM-540
     ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,
      "r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",
