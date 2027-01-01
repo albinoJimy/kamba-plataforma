@@ -281,7 +281,13 @@ describe("Trust & Safety em produção contra a base", () => {
     assert.equal(await casos(quieto.tenant), 0);
     await p.cicloDoTrust.correr();
     assert.equal(await casos(mudou.tenant), 1, "a volta seguinte não repete o caso");
-    assert.match(p.metricasDoTrust.exposicao(), /varredura="mudancas_de_conta",desfecho="concluida"\} 2$/m);
+    // KAM-661: entre duas voltas grandes, a de minuto a minuto abre o caso de uma mudança nova, e cala-se quando não há.
+    assert.equal(await p.cicloDoTrust.verContas(), null);
+    const depois = await tenantActivo("conta-entre-voltas");
+    await admin.query("UPDATE platform.tenants SET nif = $2 WHERE id = $1", [depois.tenant, `999${randomUUID().replace(/-/g, "").slice(0, 7)}`]);
+    assert.deepEqual(await p.cicloDoTrust.verContas(), { feitas: { mudancas_de_conta: 1 }, falhas: [] });
+    assert.equal(await casos(depois.tenant), 1);
+    assert.match(p.metricasDoTrust.exposicao(), /varredura="mudancas_de_conta",desfecho="concluida"\} 3$/m);
   });
 });
 

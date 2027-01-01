@@ -273,6 +273,8 @@ async function principal(): Promise<void> {
     // KAM-200: as varreduras de T&S, a primeira volta também já.
     const pararTrust = processo.cicloDoTrust.agendar(config.intervaloDoTrustMs, (r) => registarVoltaDoTrust(log, r));
     void processo.cicloDoTrust.correr().then((r) => registarVoltaDoTrust(log, r));
+    // KAM-661: uma conta que muda sem prova não espera pela hora da volta grande.
+    const pararContas = processo.cicloDoTrust.agendarContas(config.intervaloMs, (r) => registarVoltaDoTrust(log, r));
     // KAM-203: a volta diária da confiança — a primeira já, para que um tenant
     // aprovado durante uma paragem não espere um dia pelo nível 0 — e a
     // varredura das descidas, ao ritmo do ciclo da fila. Uma volta que nem
@@ -507,6 +509,7 @@ async function principal(): Promise<void> {
     pararGuia();
     servidorInterno?.close();
     pararTrust();
+    pararContas();
     pararDiaria();
     pararDescidas();
     pararOffboarding();

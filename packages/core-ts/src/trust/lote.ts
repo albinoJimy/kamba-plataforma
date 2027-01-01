@@ -105,7 +105,10 @@ export function motivoDaContaConfirmada(mudancas: readonly { readonly em: Date; 
   return `mudancas de conta confirmadas pelo dono no WhatsApp: ${mudancas.length}${antes} (UTC): ${datas.join("; ")}`;
 }
 
-/** Uma volta a cada hora: o prazo mais curto que estas regras medem é de dias (*proposta*). */
+/**
+ * Uma volta a cada hora: o prazo mais curto que estas regras medem é de dias (*proposta*). As mudanças de conta têm a
+ * regra de 1 hora do fundador, e por isso vêem-se também ao ritmo da fila (`agendarContas`, KAM-661).
+ */
 export const INTERVALO_DO_TRUST_POR_OMISSAO_MS = 3_600_000;
 
 export interface ResultadoDoCicloDoTrust {
@@ -159,6 +162,7 @@ class ContadoresAdiados implements ContadoresDoTrust {
 export class CicloDoTrust {
   readonly #o: OpcoesDoCicloDoTrust;
   #aCorrer: Promise<ResultadoDoCicloDoTrust> | null = null;
+  #contasACorrer: Promise<number> | null = null;
 
   constructor(o: OpcoesDoCicloDoTrust) {
     this.#o = o;
@@ -171,6 +175,48 @@ export class CicloDoTrust {
       this.#aCorrer = null;
     });
     return this.#aCorrer;
+  }
+
+  /**
+   * Só as mudanças de conta, para correr de minuto a minuto (KAM-661): até o caso existir, ninguém é avisado, e com a volta
+   * de hora a hora o alerta «ligar já» chegava até uma hora depois. `null` se não havia nada a fazer: uma volta vazia não
+   * escreve na auditoria, que com uma linha por minuto deixava de se ler.
+   */
+  async verContas(): Promise<ResultadoDoCicloDoTrust | null> {
+    try {
+      const n = await this.#contas(false);
+      if (n === 0) return null;
+      this.#o.metricas.varredura("mudancas_de_conta", "concluida");
+      return { feitas: { mudancas_de_conta: n }, falhas: [] };
+    } catch {
+      this.#o.metricas.varredura("mudancas_de_conta", "falhou");
+      return { feitas: {}, falhas: ["mudancas_de_conta"] };
+    }
+  }
+
+  /** Uma de cada vez: a volta de hora a hora e a de cada minuto não correm a escada duas vezes sobre o mesmo sinal. */
+  async #contas(auditarVazia: boolean): Promise<number> {
+    while (this.#contasACorrer !== null) await this.#contasACorrer.catch(() => undefined);
+    this.#contasACorrer = this.#mudancasDeConta(auditarVazia).finally(() => {
+      this.#contasACorrer = null;
+    });
+    return this.#contasACorrer;
+  }
+
+  agendarContas(intervaloMs: number, aoTerminar: (r: ResultadoDoCicloDoTrust) => void): () => void {
+    if (!Number.isInteger(intervaloMs) || intervaloMs < 1_000) throw new RangeError("intervalo do ciclo abaixo de 1 s");
+    let emCurso = false;
+    const t = setInterval(() => {
+      // Uma volta lenta não faz fila atrás de si.
+      if (emCurso) return;
+      emCurso = true;
+      void this.verContas().then((r) => {
+        emCurso = false;
+        if (r !== null) aoTerminar(r);
+      });
+    }, intervaloMs);
+    t.unref();
+    return () => clearInterval(t);
   }
 
   agendar(intervaloMs: number, aoTerminar: (r: ResultadoDoCicloDoTrust) => void): () => void {
@@ -196,7 +242,7 @@ export class CicloDoTrust {
       ["vendas_por_marcar", () => this.#vendasPorMarcar()],
       ["fotos", () => this.#numaTransaccao("fotos", (bd, c) => varrerFotos(bd, opcoes(c)))],
       ["encerramentos", () => this.#encerramentos()],
-      ["mudancas_de_conta", () => this.#mudancasDeConta()],
+      ["mudancas_de_conta", () => this.#contas(true)],
       // KAM-208: a purga corre sempre; a comparação, só com o interruptor ligado.
       ["pseudonimos", () => this.#numaTransaccao("pseudonimos", (bd) => purgarPseudonimos(bd, opcoes(new ContadoresAdiados())))],
       ...(this.#o.correlacao === "ligada"
@@ -316,7 +362,7 @@ export class CicloDoTrust {
    * **As que o dono confirmou são outras** (KAM-504, decisão do fundador de
    * 2026-12-27): ver `#contasConfirmadas`.
    */
-  async #mudancasDeConta(): Promise<number> {
+  async #mudancasDeConta(auditarVazia: boolean): Promise<number> {
     let n = 0;
     let primeiraFalha: unknown;
     for (const l of (await this.#o.lote.query(SQL_MUDANCAS_DE_CONTA_SEM_CASO)).rows) {
@@ -356,7 +402,9 @@ export class CicloDoTrust {
     } catch (erro) {
       primeiraFalha ??= erro;
     }
-    await this.#o.lote.query(SQL_AUDITAR_VARREDURA, [ACTOR_DAS_VARREDURAS, "mudancas_de_conta", `mudancas_de_conta:${n}`]);
+    if (n > 0 || auditarVazia) {
+      await this.#o.lote.query(SQL_AUDITAR_VARREDURA, [ACTOR_DAS_VARREDURAS, "mudancas_de_conta", `mudancas_de_conta:${n}`]);
+    }
     if (primeiraFalha !== undefined) throw primeiraFalha;
     return n;
   }
