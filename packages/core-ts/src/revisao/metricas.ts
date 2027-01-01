@@ -36,6 +36,7 @@ export const METRICA_FALSOS_APROVADOS = "review_falsos_aprovados_ratio";
 export const METRICA_NOMES_PARADOS = "review_nomes_parados";
 export const METRICA_LIMITACOES_PARADAS = "review_limitacoes_paradas";
 export const METRICA_CASOS_PARADOS = "review_casos_parados";
+export const METRICA_CONTAS_POR_CONFIRMAR = "review_contas_por_confirmar";
 
 /** Uma linha da `v_review_sla`, na forma que as métricas lêem. */
 export interface LinhaDaVista {
@@ -67,6 +68,8 @@ export class MetricasDaRevisao {
   limitacoesParadas: number | null = null;
   /** O mesmo, dos casos que nenhuma outra lista mostra (KAM-540). */
   casosParados: number | null = null;
+  /** As lojas cuja conta mudou sem prova de ser o dono, e por responder (KAM-661). */
+  contasPorConfirmar: number | null = null;
   #p90: number | null = null;
   #falsos: number | null = null;
   readonly #casos = new Map<string, number>();
@@ -138,6 +141,7 @@ export class MetricasDaRevisao {
       [METRICA_NOMES_PARADOS, "Nomes de produtos que esperam por uma pessoa ha tempo a mais.", this.nomesParados],
       [METRICA_LIMITACOES_PARADAS, "Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.", this.limitacoesParadas],
       [METRICA_CASOS_PARADOS, "Casos que so a lista `casos` mostra, a espera de uma pessoa ha tempo a mais.", this.casosParados],
+      [METRICA_CONTAS_POR_CONFIRMAR, "Lojas cuja conta que recebe o dinheiro mudou sem prova de ser o dono, e por responder.", this.contasPorConfirmar],
     ] as const) {
       if (n !== null) linhas.push(`# HELP ${nome} ${ajuda}`, `# TYPE ${nome} gauge`, `${nome} ${n}`);
     }

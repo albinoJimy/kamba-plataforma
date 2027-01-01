@@ -24,6 +24,7 @@ import {
   SQL_NOMES_PARADOS,
   SQL_NOMES_SEM_CASO,
   SQL_CASOS_PARADOS,
+  SQL_CONTAS_POR_CONFIRMAR,
   SQL_LIMITACOES_PARADAS,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
@@ -136,7 +137,7 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    const omissao = { rows: [SQL_NOMES_PARADOS, SQL_LIMITACOES_PARADAS, SQL_CASOS_PARADOS].includes(texto) ? [{ n: 0 }] : [] };
+    const omissao = { rows: [SQL_NOMES_PARADOS, SQL_LIMITACOES_PARADAS, SQL_CASOS_PARADOS, SQL_CONTAS_POR_CONFIRMAR].includes(texto) ? [{ n: 0 }] : [] };
     return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 

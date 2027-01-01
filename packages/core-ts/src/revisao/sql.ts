@@ -194,6 +194,14 @@ export const SQL_LIMITACOES_PARADAS = `SELECT count(*)::int AS n FROM platform.v
 /** O mesmo, dos casos que nenhuma outra lista mostra (KAM-540). */
 export const SQL_CASOS_PARADOS = `SELECT count(*)::int AS n FROM platform.v_casos_por_ver WHERE parado`;
 
+/**
+ * As contas que recebem o dinheiro que mudaram sem prova de ser o dono, e por responder (KAM-661): contam logo, e não só
+ * com 80 % do prazo gasto. Uma loja já suspensa, ou mandada suspender, não conta: já ninguém lhe paga.
+ */
+export const SQL_CONTAS_POR_CONFIRMAR = `SELECT count(DISTINCT v.tenant_id)::int AS n FROM platform.v_casos_por_ver v
+  WHERE v.especie = 'conta_por_confirmar' AND NOT EXISTS (
+    SELECT 1 FROM platform.v_casos_por_ver s WHERE s.tenant_id = v.tenant_id AND s.especie = 'loja_suspensa')`;
+
 export const SQL_CONTADORES = `SELECT r.tipo, split_part(r.motivo_codigo, ':', 1) AS motivo, d.decisao, count(*)::int AS n
   FROM platform.review_case r
   LEFT JOIN LATERAL (

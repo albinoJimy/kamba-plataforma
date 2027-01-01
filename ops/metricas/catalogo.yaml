@@ -749,6 +749,15 @@ metricas:
     ajuda: Casos que so a lista `casos` mostra, a espera de uma pessoa ha tempo a mais.
     etiquetas: []
 
+  # ------------------------------------- a conta que mudou sem prova (KAM-661)
+  - nome: review_contas_por_confirmar
+    tipo: gauge
+    fonte: packages/core-ts/src/revisao/metricas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas cuja conta que recebe o dinheiro mudou sem prova de ser o dono, e por responder.
+    etiquetas: []
+
   # ------------------------------------- as credenciais sem dono (KAM-514)
   - nome: cofre_sem_dono
     tipo: gauge
