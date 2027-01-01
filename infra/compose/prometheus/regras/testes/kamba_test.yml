@@ -548,6 +548,49 @@ tests:
         alertname: llm_sem_budget
         exp_alerts: []
 
+  # KAM-626.
+  - interval: 1m
+    name: "guarda do perigo: serie nascida a 1, tres sem resposta, TEM de disparar"
+    input_series:
+      - series: 'agr_llm_guarda_sem_resposta_total{job="agr",instance="agr-1:8000"}'
+        values: '_x20 1 2 3x30'
+    alert_rule_test:
+      - eval_time: 23m
+        alertname: guarda_do_perigo_sem_resposta
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: O modelo mais forte nao responde as perguntas do perigo. Le-o o mais pequeno, que deixa escapar mais.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
+  - interval: 1m
+    name: "guarda do perigo: mais tres, com a serie ja velha, TEM de disparar"
+    input_series:
+      - series: 'agr_llm_guarda_sem_resposta_total{job="agr",instance="agr-1:8000"}'
+        values: '7x120 8 9 10x30'
+    alert_rule_test:
+      - eval_time: 125m
+        alertname: guarda_do_perigo_sem_resposta
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: O modelo mais forte nao responde as perguntas do perigo. Le-o o mais pequeno, que deixa escapar mais.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
+  - interval: 1m
+    name: "guarda do perigo: duas demoras numa hora, nao dispara"
+    input_series:
+      - series: 'agr_llm_guarda_sem_resposta_total{job="agr",instance="agr-1:8000"}'
+        values: '_x20 1 2x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: guarda_do_perigo_sem_resposta
+        exp_alerts: []
+
   # ============================== o controlo que explica o remedio
   #
   # Com uma serie nascida a **zero** — que e o que os modulos TypeScript fazem,

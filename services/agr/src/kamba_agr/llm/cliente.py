@@ -718,6 +718,8 @@ class ClienteDeLlm:
     ) -> None:
         """A linha de uma chamada que nao deu resposta. **Uma por chamada**."""
         self._metricas.contar(metricas_mod.METRICA_LLM_ERROS, erro.resultado)
+        if alias.papel == "guarda" and not isinstance(erro, OrcamentoEsgotado):
+            self._metricas.contar(metricas_mod.METRICA_LLM_GUARDA_SEM_RESPOSTA)
         # Sem *tokens* e sem custo: nao houve consumo a contar, e numa recusa de
         # destino o `CHECK llm_call_log_negado_sem_consumo` da revisao `0023`
         # recusa a linha se levar algum dos quatro.

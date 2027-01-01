@@ -175,6 +175,9 @@ METRICA_LLM_CONTAGEM_INCOERENTE: Final = "agr_llm_contagem_incoerente_total"
 #: diz nenhuma. A zero, e preciso mas nao chega: so conta as respostas que
 #: chegaram, e com a regiao desligada fica sempre a zero.
 METRICA_LLM_REGIAO_DIVERGENTE: Final = "agr_llm_regiao_divergente_total"
+#: Chamadas ao papel `guarda` sem resposta (KAM-626), menos as do tecto gasto, que tem o seu aviso. Nesses turnos o perigo
+#: le-se no modelo mais pequeno, e nada mais o dizia: o disjuntor so conta a primeira pergunta do turno.
+METRICA_LLM_GUARDA_SEM_RESPOSTA: Final = "agr_llm_guarda_sem_resposta_total"
 
 #: As cinco do validador de citacao (KAM-032, dicionario §3.30), com o
 #: `vertical` por eixo.
@@ -667,6 +670,7 @@ _CONTADORES_SEM_ETIQUETA: Final = (
     METRICA_LLM_SERVIDOR_DESCONHECIDO,
     METRICA_LLM_CONTAGEM_INCOERENTE,
     METRICA_LLM_REGIAO_DIVERGENTE,
+    METRICA_LLM_GUARDA_SEM_RESPOSTA,
     METRICA_HANDOFF_DEGRADADO,
     METRICA_DRAFT_INDISPONIVEL,
     METRICA_DEGRADACAO_ALERTA,
@@ -742,6 +746,10 @@ _AJUDA: Final = {
     METRICA_LLM_REGIAO_DIVERGENTE: (
         "counter",
         "Chamadas em que o fornecedor nao confirmou a regiao pedida (KAM-565).",
+    ),
+    METRICA_LLM_GUARDA_SEM_RESPOSTA: (
+        "counter",
+        "Perguntas do perigo ao modelo mais forte que ficaram sem resposta (KAM-626).",
     ),
     METRICA_LLM_CONTAGEM_INCOERENTE: (
         "counter",
