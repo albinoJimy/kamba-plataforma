@@ -1,19 +1,22 @@
 /**
- * As rotas da página dos gestores (KAM-651). Só lê: não há aqui uma rota que escreva.
+ * As rotas da página dos gestores (KAM-651). Só lê: os `POST` que há são os da chave, em `./rotas_da_entrada.ts` (KAM-652).
  *
- * **Falha fechada, três vezes.** Sem quem prove a identidade (KAM-652) recusa tudo; sem a linha na auditoria não há leitura
+ * **Falha fechada, três vezes.** Sem quem prove a identidade (`./entrada.ts`) recusa tudo; sem a linha na auditoria não há leitura
  * (`./leituras.ts`); e se uma das listas falhar não se mostra nenhuma, porque uma página com parte dos casos lê-se como se
  * fossem todos.
  *
- * Ainda não há processo que a sirva: nasce com a identidade, no KAM-652. Nunca se monta no `app.ts`, que é público.
+ * Serve-a o processo `../gestao.ts`. Nunca se monta no `app.ts`, que é público.
  */
 
 import { randomBytes } from "node:crypto";
 
 import { type Context, Hono } from "hono";
 
+import { SERVICE } from "../meta.ts";
+import { type Entrada, segredoDoCookie } from "./entrada.ts";
 import type { Gestor, Ler } from "./leituras.ts";
 import { cabecalhos, paginaDaLista, paginaDoCaso, paginaSimples } from "./pagina.ts";
+import { rotasDaEntrada } from "./rotas_da_entrada.ts";
 import { LISTAS_DO_PERFIL, type Lista, casosDaLista } from "./textos.ts";
 
 /** Quem é a pessoa deste pedido, ou `null`. Só vê os cabeçalhos. Lê-se em cada pedido: uma chave retirada vale logo. */
@@ -23,6 +26,8 @@ export interface OpcoesDaGestao {
   readonly ler: Ler;
   /** Sem ela a página recusa tudo. */
   readonly quemE?: QuemE | undefined;
+  /** A chave de cada pessoa. Traz o `quemE`, e as rotas de entrar, sair e preparar uma chave. */
+  readonly entrada?: Entrada | undefined;
   /** Uma leitura que falhou. Leva só o nome do erro: a mensagem podia trazer dados. */
   readonly falhou?: (nomeDoErro: string) => void;
   readonly agora?: () => Date;
@@ -45,7 +50,8 @@ async function servir(
     const gestor = (await opcoes.quemE?.(new Headers(c.req.header()))) ?? null;
     const listas = gestor === null ? [] : listasDe(gestor.perfil);
     resposta = gestor === null || listas.length === 0
-      ? [403, paginaSimples(nonce, "Não pode entrar", "Esta página é só para quem trabalha na KAMBÁ e tem uma chave inscrita.")]
+      ? [403, paginaSimples(nonce, "Não pode entrar", "Esta página é só para quem trabalha na KAMBÁ e tem uma chave inscrita. Se já entrou, a sessão acabou.",
+          opcoes.entrada === undefined ? undefined : ["/entrar", "Entrar com a chave"])]
       : await fazer(nonce, gestor, listas);
   } catch (erro) {
     opcoes.falhou?.(erro instanceof Error ? erro.name : "desconhecido");
@@ -55,8 +61,13 @@ async function servir(
   return c.html(resposta[1], resposta[0], cabecalhos(nonce));
 }
 
-export function criarGestao(opcoes: OpcoesDaGestao): Hono {
+export function criarGestao(pedidas: OpcoesDaGestao): Hono {
   const app = new Hono();
+  const entrada = pedidas.entrada;
+  const opcoes = entrada === undefined ? pedidas
+    : { ...pedidas, quemE: (cabecalhos: Headers) => entrada.quemE(segredoDoCookie(cabecalhos.get("cookie"))) };
+  app.get("/healthz", (c) => c.json({ status: "ok", service: SERVICE }));
+  if (entrada !== undefined) rotasDaEntrada(app, entrada, opcoes.falhou);
 
   app.get("/", (c) =>
     servir(opcoes, c, async (nonce, gestor, listas) => {

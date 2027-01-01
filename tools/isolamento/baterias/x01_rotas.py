@@ -815,6 +815,25 @@ def _afirmacoes_da_gestao(item: str, entradas: list[dict]) -> list[str]:
     ]
 
 
+#: KAM-652: entrar, sair e preparar uma chave. Nenhuma mostra lojas, e nenhuma deixa entrar quem nao tem chave.
+ROTAS_DA_ENTRADA_DA_GESTAO = (
+    "rota:onboarding-web:gestao/app:criarGestao:GET:/healthz",
+    *(f"rota:onboarding-web:gestao/rotas_da_entrada:rotasDaEntrada:{rota}"
+      for rota in ("GET:/entrar", "POST:/entrar", "POST:/sair", "GET:/inscrever", "POST:/inscrever")),
+)
+
+registar_caso(
+    id="X-01/ts/gestao-entrada",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_ENTRADA_DA_GESTAO,
+    fn=_caso_ts("gestao-entrada", ROTAS_DA_ENTRADA_DA_GESTAO, com_idor=True, aceitaveis=(403,), aceitaveis_por_item={
+        ROTAS_DA_ENTRADA_DA_GESTAO[0]: (200,), ROTAS_DA_ENTRADA_DA_GESTAO[1]: (200,),
+        ROTAS_DA_ENTRADA_DA_GESTAO[4]: (200,)}),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
 registar_caso(
     id="X-01/ts/gestao",
     bateria="X-01",

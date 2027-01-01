@@ -537,6 +537,7 @@ REV_CASOS_POR_VER = _revisao_por_glob("*_casos_por_ver.py")
 REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
 REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
+REV_ENTRADAS_DOS_GESTORES = _revisao_por_glob("*_entradas_dos_gestores.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -13548,6 +13549,19 @@ MUTACOES = [
      "tests"),
     ("pagina dos gestores: ela prende a consola com um trinco", BOOT,
      '        cursor.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM PUBLIC")\n',
+     "",
+     "tests"),
+    # ------------------------------------------------------------- KAM-652
+    ("entrada dos gestores: as falhas enchem a tabela", REV_ENTRADAS_DOS_GESTORES,
+     ">= 20 THEN",
+     ">= 20000 THEN",
+     "tests"),
+    ("entrada dos gestores: entra-se sem dizer quem", REV_ENTRADAS_DOS_GESTORES,
+     "CHECK (facto = 'falhou' OR (pessoa IS NOT NULL AND sessao IS NOT NULL))",
+     "CHECK (true)",
+     "tests"),
+    ("entrada dos gestores: as entradas nao chegam a auditoria", REV_ENTRADAS_DOS_GESTORES,
+     " UNION ALL SELECT * FROM entradas",
      "",
      "tests"),
     # ------------------------------------------------------------- KAM-540
