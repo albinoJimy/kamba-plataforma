@@ -1,0 +1,189 @@
+# A página dos gestores da KAMBÁ
+
+| Campo | Valor |
+|---|---|
+| Documento | `docs/gestao.md` |
+| Tickets | KAM-651 a KAM-658 |
+| Estado | **Desenho, em *proposta*.** Nada disto está programado, instalado nem ensaiado à data da versão 1.0 |
+| Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
+| Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
+
+| Aprovação | Nome | Data |
+|---|---|---|
+| Fundador | | |
+| Responsável de Segurança | | |
+
+O fundador pediu a página a 2027-01-01 e mandou programá-la logo. Aceitou três condições: só pela rede privada, com as
+mesmas regras de duas pessoas, e com o mesmo registo de auditoria. **Não é condição para abrir a primeira loja**, e nasce
+desligada em produção. Ligá-la lá é decisão dele.
+
+---
+
+## 1. Porque se faz
+
+A consola é um terminal: pede uma chave SSH, comandos e identificadores copiados à mão. Serve quem a programou. A segunda
+pessoa da KAMBÁ não terá formação técnica, e sem ela ninguém liberta um pagamento retido em produção. Quem decide tem de
+ler o que mudou, o que verificar antes e o que faz cada resposta, sem aprender comandos.
+
+Já houve uma página, a `/equipa` do KAM-196, retirada pelo KAM-538. Estava na entrada pública, esperava por um fornecedor de
+identidade que ninguém contratou, e repetia decisões que a consola já tomava. Esta difere nos três pontos: não está na
+entrada pública, não precisa de fornecedor, e chama as mesmas funções da base que a consola.
+
+---
+
+## 2. As peças
+
+| Peça | O que faz | O que **não** pode |
+|---|---|---|
+| Página (`gestao`) | Mostra as listas e os casos, e prepara o pedido de assinatura | Decidir. O papel dela na base, `kamba_gestao`, só lê, e só por uma função que escreve primeiro na auditoria |
+| Porteiro (`gestao-porteiro`) | Confere a assinatura da pessoa e chama a função da base que decide | Mostrar páginas, ler listas, inscrever chaves, ou executar o que o §5 deixa na consola |
+| Base | Impõe as duas pessoas diferentes, o estado do caso e a auditoria, como hoje | Conferir a assinatura. Confia no porteiro, como confia hoje na consola |
+| Lista de pessoas | Diz que chave é de quem e que perfis tem. Vive no servidor e escreve-a quem o administra | Mudar pela página |
+
+Os nomes são *proposta*. Os dois processos usam a imagem do `onboarding-web`, com entrada própria, como o
+`onboarding-lote`. **Sem lista de pessoas, a página não serve nada.**
+
+---
+
+## 3. Como se prova quem é a pessoa
+
+### 3.1 As formas comparadas
+
+A medida é a chave SSH de hoje: um ficheiro no computador da pessoa. É forte contra páginas falsas. Tem uma fraqueza que se
+esquece: **copia-se**, e o servidor não sabe se tem frase-passe.
+
+| Forma | O que ganha face à chave SSH | O que perde face à chave SSH |
+|---|---|---|
+| **A. Chave presa ao aparelho** (passkey que não se copia: chave física, ou a do computador se não sincronizar) | Não se copia do disco. Pede PIN ou impressão digital, e o servidor sabe que pediu. Assina cada decisão. Não funciona numa página com outro nome | A pessoa assina no navegador, e uma extensão ou a página alterada podem mostrar uma coisa e pedir a assinatura de outra. Perder o aparelho obriga a inscrever outra chave |
+| **B. Passkey sincronizada** (conta Google, Apple ou gestor de palavras-passe) | Mais cómoda, e recupera-se num telemóvel novo | Quem tomar a conta Google ou Apple da pessoa fica com a chave. A segurança passa a ser a dessa conta, que a KAMBÁ não controla |
+| **C. Fornecedor de identidade** com segundo factor | Gere muitas pessoas, e sai-se de tudo de uma vez | Um terceiro pode entrar por qualquer pessoa, e recupera contas por regras dele. É mais um subcontratante a declarar (a confirmar por parecer), e pode ter custo. Não assina cada decisão |
+| **D. Palavra-passe e código de seis algarismos** | Não precisa de aparelho especial | Uma página falsa apanha os dois e usa-os na hora. **Mais fraca do que hoje** |
+| **E. A chave SSH de hoje, por um túnel** | Nada muda na identidade | Volta a pedir o terminal, que é o que se quer tirar. Serve para ver a página em `staging` antes de haver rede privada, e mais nada |
+
+**Proposta: a forma A, e recusar B, C e D.** É a única que não fica abaixo da chave SSH no que toca a roubar a identidade.
+
+### 3.2 Como se recusa uma chave que se copia
+
+Ao inscrever e em cada assinatura, o navegador diz se a chave pode existir em mais do que um aparelho (a marca `BE` do
+WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a pessoa provou ser ela no aparelho.
+
+- CONFIRMADO em fonte aberta (Yubico, OWASP): o significado das marcas, e que se conferem no registo e em cada entrada.
+- **Limite:** a marca é dita pelo próprio autenticador. Só um certificado de fabrico (atestação) a prova. Como cada chave é
+  inscrita à frente de quem administra o servidor, aceita-se a marca sem atestação. É *proposta*.
+- NÃO VERIFICADO: se a chave do Windows Hello nos computadores da equipa diz `BE=0`. Versões recentes do Windows e do Edge
+  também guardam passkeys sincronizadas. Mede-se no KAM-652, no computador de cada pessoa. Se disser `BE=1`, só uma chave
+  física serve, e comprá-la é despesa: **decisão do fundador**.
+- INDÍCIO: as passkeys dos telemóveis costumam sincronizar. Decidir pelo telemóvel pedirá, por isso, uma chave física.
+
+### 3.3 Inscrever, tirar e perder
+
+- Inscreve-se com a pessoa presente e com ordem do fundador, pelo mesmo caminho das chaves da consola. A página só gera a
+  metade pública, e quem administra o servidor escreve-a na lista.
+- A pessoa tem **o mesmo código** na consola e na página (`armando` é `armando` nos dois). Se fossem dois, uma pessoa contava
+  por duas.
+- Tirar uma chave é imediato, e não pede ordem nem segunda pessoa. A lista lê-se em cada pedido, e a sessão aberta acaba.
+- Cada pessoa deve ter duas chaves inscritas, porque não há recuperação por email nem por SMS. Sem nenhuma, decide-se na
+  consola.
+
+---
+
+## 4. Entrar, ver e decidir
+
+1. A pessoa liga a rede privada no aparelho. Sem ela, o nome da página não responde.
+2. Entra com a chave. A sessão acaba ao fim de 15 minutos sem uso, ou de 4 horas (*proposta*).
+3. Vê os casos por ordem de urgência. **Cada leitura fica na auditoria antes de aparecer.** Se não se conseguir escrever, não
+   se mostra nada.
+4. Abre um caso e lê o que aconteceu, o que acontece se ninguém decidir, o que verificar antes, e o que faz cada resposta.
+5. Escolhe, escreve o motivo, e assina com a chave. **Assina-se cada decisão**, e não a entrada: o que se assina leva o caso,
+   a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez.
+6. A assinatura guarda-se com a decisão. Quem a conferir mais tarde não precisa de confiar na página.
+
+**Parar é fácil, soltar é difícil.** Suspender uma loja ou parar confirmações não espera pelas verificações. Libertar
+dinheiro, levantar uma suspensão ou retomar pede o que a consola pede hoje: duas pessoas diferentes, ou outra que não a
+primeira.
+
+A segunda pessoa vê que há uma primeira, e escreve a prova dela sem lhe ser mostrada a da primeira. Não há decisões em lote,
+salvo as mudanças da conta da mesma loja, que se respondem juntas desde o KAM-650.
+
+Os textos da página são próprios, com acentos. Um ensaio compara os tipos de caso da página com os da consola, e falha se
+faltar algum. Um tipo desconhecido mostra-se na mesma, com o pedido de o tratar na consola.
+
+---
+
+## 5. O que fica só na consola
+
+*Proposta.* O critério: o que não tem volta, o que muda para onde vai o dinheiro, e o que muda quem manda.
+
+| Fica na consola | Porquê |
+|---|---|
+| A conta onde a KAMBÁ recebe (`propor-conta`, `confirmar-conta`) | Muda para onde vai o dinheiro de todas as lojas |
+| Inscrever e tirar pessoas e chaves | Quem entra na página não decide quem entra na página |
+| Autorizações da APD e publicação de contratos | Valem para todas as lojas, e são raras |
+| Devolver uma loja a um dono sem telemóvel | Quem enganar a KAMBÁ fica com a loja |
+| `descartar` um evento de pagamento, `desfazer-loja` | Não se desfazem |
+| Registos dos serviços, reinícios, entrar num contentor | São operação do servidor |
+
+Na página ficam: casos, nomes, anomalias, limitações, lojas por nascer, pagamentos retidos, parar e retomar, documentos dos
+registos, mensalidades e custos.
+
+**Emitir convites** (`convidar`) fica na consola enquanto a chave que os assina for a mesma que assina as sessões do registo.
+Dar essa chave à página abria uma porta nova. O KAM-657 só os traz com uma chave só para convites.
+
+A consola continua completa. Se a página falhar, nada fica por decidir.
+
+---
+
+## 6. O que se perde em segurança
+
+Com a página, a KAMBÁ fica com **mais** por onde ser atacada do que hoje. O que se ganha não anula isto.
+
+| Perde-se | O que o limita | O que sobra |
+|---|---|---|
+| Há mais um servidor de páginas, com dependências de terceiros | Rede privada, papel que só lê, decisão noutro processo | Quem tomar conta da página lê tudo o que ela lê, e fica na auditoria em nome de quem tiver sessão aberta |
+| O navegador e as extensões vêem o que a pessoa vê | Nada de conteúdo externo, e recomendação de um perfil do navegador sem extensões | Uma extensão maliciosa pode mudar o que se lê |
+| Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Com a página tomada, enganam-se as duas pessoas |
+| É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, sem decisões em lote | Ninguém impede quem quiser carregar sem ler |
+| Uma sessão aberta num computador destrancado mostra os casos | A sessão acaba sozinha, e decidir pede a chave outra vez | Quem lá se sentar lê até a sessão acabar |
+| A rede privada tem de existir para pessoas, e cada aparelho dela é uma porta | Cada aparelho só chega ao nome da página, e tira-se um a um | O ficheiro da rede privada copia-se. Sozinho não entra na página |
+| Quem toma o porteiro decide por quem quiser | Não recebe pedidos de fora, só da página, e só tem as decisões da lista | É o mesmo que hoje acontece a quem toma a credencial da consola |
+
+**Ganha-se** que a chave deixe de ser um ficheiro que se copia, e uma assinatura por decisão, que hoje não existe: na
+consola, a pessoa é a palavra do servidor.
+
+**Root no servidor continua a poder tudo.** A página não melhora nem piora isso.
+
+O revisor de segurança externo (KAM-074) tem de ver a página antes de ela se ligar em produção. Até lá, este desenho
+**não se dá por seguro**.
+
+---
+
+## 7. A rede privada
+
+| Ponto | Estado |
+|---|---|
+| O `infra/modules/host-base` tem um modelo de WireGuard para pessoas, sem ninguém inscrito | CONFIRMADO por leitura |
+| Em k3s, o WireGuard que existe cifra o tráfego entre nós, e não serve para pessoas | CONFIRMADO por leitura |
+| O `instalar.sh` recusa SSH aberto à Internet em produção. Sem rede privada, a consola também não se alcança lá | CONFIRMADO por leitura |
+| Nunca foi ligada a nenhuma pessoa | CONFIRMADO: não há registo |
+
+A rede privada faz falta **com ou sem a página**. A página precisa ainda de um nome e de um certificado, porque o navegador só
+assina em HTTPS, e de não responder pela entrada pública, nem pelo nome nem pelas rotas.
+
+---
+
+## 8. Por decidir
+
+| Pergunta | De quem | Quando |
+|---|---|---|
+| Comprar chaves físicas, se as dos computadores não servirem ou se quiser decidir pelo telemóvel | Fundador: é despesa | Depois da medição do KAM-652 |
+| Aceitar chaves sincronizadas (forma B), que é mais cómodo e mais fraco | Fundador: muda a segurança. A proposta é não | Só se a forma A não servir |
+| Ligar em produção | Fundador | Depois do KAM-658 e da revisão externa |
+| A lista do §5 | *Proposta*; muda-se depois | — |
+
+---
+
+## Controlo de versões
+
+| Versão | Data | Alteração | Autor |
+|---|---|---|---|
+| 1.0 | Janeiro 2027 | Emissão (KAM-651): o desenho da página, em *proposta*, com a comparação das formas de provar a identidade e o que se perde em segurança. | Equipa KAMBÁ (redigido por agente) |
