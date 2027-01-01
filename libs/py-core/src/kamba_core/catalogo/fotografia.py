@@ -14,10 +14,12 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Final
+from uuid import UUID, uuid5
 
 from ..storage.chave import nova_chave
-from ..storage.port import Ctx, ObjectMeta, StorageProvider
+from ..storage.port import Ctx, ObjectMeta, ObjectRef, StorageProvider
 from .exif import FormatoNaoSuportado, ImagemInvalida, limpar_metadados
 from .extraccao import ler_resposta_da_visao
 from .imagem import Descodificador, ImagemIlegivel, analisar
@@ -71,6 +73,12 @@ class FotoPorConferir(RuntimeError):
         self.motivo = motivo
 
 
+def chave_do_envio(tenant_id: str, corpo: bytes, envio: str, sku: str, agora: datetime) -> str:
+    """Sai do envio, do produto e da imagem: o envio de uma nao serve para passar outra, nem para outro produto."""
+    nome = uuid5(UUID(envio), f"{sha256(corpo).hexdigest()}:{sku}")
+    return nova_chave(Ctx(tenant_id), CLASSE_DA_FOTO_DO_PRODUTO, agora).rsplit("/", 1)[0] + f"/{nome}"
+
+
 @dataclass(frozen=True)
 class FotografiaDoProduto:
     """Confere a imagem que o dono enviou e guarda a copia que o cliente ve."""
@@ -90,9 +98,13 @@ class FotografiaDoProduto:
     def preparar(self, tenant_id: str, corpo: bytes, envio: str, sku: str, *, sintetica: bool = False) -> str:
         """A chave da copia guardada, ou `FotoRecusada`, ou `FotoPorConferir`.
 
-        `envio` e o UUID deste envio, e e ele que acaba a chave: o mesmo pedido repetido escreve por cima, e outro
-        envio da mesma imagem tem outra chave.
+        O mesmo pedido repetido da a mesma chave sem nova leitura: a visao e o classificador nao respondem sempre o
+        mesmo, e uma copia que ja se guardou passou por eles. Outro envio da mesma imagem tem outra chave.
         """
+        agora = self.agora()
+        chave = chave_do_envio(tenant_id, corpo, envio, sku, agora)
+        if self._ja_guardada(tenant_id, chave):
+            return chave
         try:
             limpo = limpar_metadados(corpo)
         except (FormatoNaoSuportado, ImagemInvalida):
@@ -108,8 +120,6 @@ class FotografiaDoProduto:
             raise FotoRecusada(MOTIVO_ILEGIVEL) from None
         self._conferir(tenant_id, copia, envio, sku, sintetica=sintetica)
 
-        agora = self.agora()
-        chave = nova_chave(Ctx(tenant_id), CLASSE_DA_FOTO_DO_PRODUTO, agora).rsplit("/", 1)[0] + "/" + envio
         try:
             self.storage.put(
                 Ctx(tenant_id),
@@ -125,6 +135,14 @@ class FotografiaDoProduto:
             raise FotoPorConferir(MOTIVO_SEM_ARMAZENAMENTO) from None
         return chave
 
+    def _ja_guardada(self, tenant_id: str, chave: str) -> bool:
+        """So se guarda o que passou. Na duvida, confere-se outra vez."""
+        try:
+            self.storage.head(Ctx(tenant_id), ObjectRef(key=chave, tamanho=0))
+        except Exception:  # noqa: BLE001 — nao existe, ou nao se soube
+            return False
+        return True
+
     def _conferir(self, tenant_id: str, copia: bytes, envio: str, sku: str, *, sintetica: bool) -> None:
         motivo = motivo_do_destino(self.ambiente, self.visao, self.destinos, tenant_id, sintetica=sintetica)
         if motivo == MOTIVO_SEM_DESTINO:
@@ -139,16 +157,15 @@ class FotografiaDoProduto:
         if marca_da_etiqueta(normalizada.preco_etiqueta) != FOTO_SEM_PRECO:
             raise FotoRecusada(MOTIVO_COM_PRECO)
 
-        # O que se ve tem de ser vendavel, como na ingestao: senao bastava publicar uma coisa e trocar a imagem por outra.
+        # O que se ve tem de ser vendavel: senao bastava publicar uma coisa e trocar a imagem por outra. A categoria e a da
+        # loja (`None`), como quando se publica o nome. A que a visao escreve vai nos textos, onde uma proibida se apanha;
+        # como declarada, uma palavra fora da lista recusava uma fotografia boa, e nem se perguntava ao classificador.
         # O sujeito e o envio, e nao o `sku`: a decisao sobre o nome do produto fica como esta.
-        campos = dict(normalizada.campos)
-        textos = textos_do_screening(campos)
+        textos = textos_do_screening(dict(normalizada.campos))
         if not textos:
             return
-        categoria = campos.get("categoria")
-        declarada = categoria.valor if categoria is not None and isinstance(categoria.valor, str) else ""
         try:
-            resultado = self.screening.screen(tenant_id, envio, declarada, textos, tecto_s=TECTO_DO_SCREENING_S)
+            resultado = self.screening.screen(tenant_id, envio, None, textos, tecto_s=TECTO_DO_SCREENING_S)
             restrita = categoria_restrita(resultado)
             # Uma pessoa ja aprovou este produto com a mesma duvida: a fotografia dele nao a volta a abrir.
             if restrita not in (None, SCREENING_INDISPONIVEL, SEM_LEITURA) and resultado.decisao == "condicional":

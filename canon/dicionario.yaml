@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.372"
+versao_dicionario: "1.373"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40412,9 +40412,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.230"
     conceito: "A chave de um envio"
-    canonico: "t/{tenant_id}/produto/{aaaa}/{mm}/{idempotency-key}"
-    literais: []
-    nomes: []
+    canonico: "t/{tenant_id}/produto/{aaaa}/{mm}/{uuid}, com o UUID tirado do idempotency-key, do sku e da imagem"
+    literais:
+      - "idempotency-key"
+      - "sku"
+    nomes:
+      - "idempotency"
+      - "key"
+      - "sku"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.230"

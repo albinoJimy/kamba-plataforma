@@ -1451,6 +1451,8 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
   o que já foi enviado fica no do cliente. A imagem nova confere-a este processo, no `POST /internal/painel/fotografia-do-produto`
   (`tls/fotografia_no_painel.py`), com a credencial do painel: as regras são as da publicação, e o que a visão lê é a cópia que o
   cliente vai ver. Quem a põe no produto é o painel, pelo COM. Vinte envios por hora em cada loja, um de cada vez.
+  A categoria é a da loja, como na publicação do nome, e a que a visão escreve vai nos textos. O mesmo envio, com a mesma imagem e
+  para o mesmo produto, dá o mesmo resultado sem nova leitura, porque o modelo não responde sempre o mesmo.
 - **Fora de `prod` só entra o desenho de ensaio** (`DESENHOS_DE_ENSAIO`): uma fotografia verdadeira recusa-se antes da visão.
 - **Limites.** Sem o dono a pôr no painel, só tem fotografia o que se publicar pelo WhatsApp com a opção ligada. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
@@ -3396,3 +3398,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.123 | 2027-01-01 | KAM-607 | §7-J: o número do perigo pede-se ao alias `kamba-guarda`, também em produção |
 | 1.124 | 2027-01-01 | KAM-625 | §4 e §7-A: o tecto por loja conta conversas e passa a 6, quem espera não gasta tentativas, e o estado grava-se por três ligações |
 | 1.125 | 2027-01-01 | KAM-626 | §7-J e §7-I: perto do fim do tecto da loja pára a conversa, e o perigo continua |
+| 1.126 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |
