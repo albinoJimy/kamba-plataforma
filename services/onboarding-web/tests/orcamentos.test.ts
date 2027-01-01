@@ -26,9 +26,9 @@ function registo() {
 
 const series = (m: OrcamentosDasLojas) => m.exposicao().split("\n").filter((l) => l !== "" && !l.startsWith("#"));
 
-test("avisa aos 80 %, e o tecto exacto já é esgotado", () => {
-  assert.deepEqual([0, 5.87, 5.88, 7.34, 7.35, 9].map((gasto) => estadoDoOrcamento({ gasto, tecto: 7.35 })),
-    [null, null, "perto", "perto", "esgotado", "esgotado"]);
+test("avisa aos 80 %, e é esgotado quando a conversa pára, antes do tecto", () => {
+  assert.deepEqual([0, 7.9, 8, 9.4, 9.5, 10, 11].map((gasto) => estadoDoOrcamento({ gasto, tecto: 10 })),
+    [null, null, "perto", "perto", "esgotado", "esgotado", "esgotado"]);
 });
 
 test("a métrica conta por estado e o registo diz a loja, quando muda e uma vez por dia", async () => {

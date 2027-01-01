@@ -8,6 +8,7 @@ recuo.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import unittest
 import uuid
 
@@ -17,6 +18,7 @@ from kamba_agr.admissao import (
     Admissao,
     Pendente,
     TectoDoTenantCheioError,
+    MENSAGENS_POR_CONVERSA,
     Tectos,
     _inteiro,
 )
@@ -238,7 +240,7 @@ class TestTectoPorTenant(unittest.IsolatedAsyncioTestCase):
         invocacao = inv()
         abertos = []
         for _ in range(3):
-            vaga = admissao.vaga(invocacao)
+            vaga = admissao.vaga(inv(tenant_id=invocacao.tenant_id))
             await vaga.__aenter__()
             abertos.append(vaga)
         self.assertEqual(admissao.em_curso(invocacao.tenant_id), 3)
@@ -250,12 +252,41 @@ class TestTectoPorTenant(unittest.IsolatedAsyncioTestCase):
             await vaga.__aexit__(None, None, None)
         self.assertEqual(admissao.em_curso(invocacao.tenant_id), 0)
 
+    async def test_o_cliente_que_escreve_muito_gasta_uma_vaga(self) -> None:
+        """KAM-625: a contar mensagens, a quarta dele era recusada e o outro ficava de fora."""
+        admissao = Admissao(tectos=Tectos(tecto_por_tenant=3))
+        falador = inv()
+        outro = inv(tenant_id=falador.tenant_id)
+        async with contextlib.AsyncExitStack() as dele:
+            for _ in range(MENSAGENS_POR_CONVERSA):
+                await dele.enter_async_context(admissao.vaga(falador))
+            self.assertEqual(admissao.em_curso(falador.tenant_id), 1)
+            # Nao ocupa sem fim os lugares do *shim*, que sao de todas as lojas.
+            with self.assertRaises(TectoDoTenantCheioError):
+                await dele.enter_async_context(admissao.vaga(falador))
+            # E mesmo ai outro cliente da loja entra.
+            async with admissao.vaga(outro):
+                self.assertEqual(admissao.em_curso(falador.tenant_id), 2)
+            self.assertEqual(admissao.em_curso(falador.tenant_id), 1)
+        self.assertEqual(admissao.em_curso(falador.tenant_id), 0)
+
+    async def test_a_recusa_nao_deixa_rasto(self) -> None:
+        admissao = Admissao(tectos=Tectos(tecto_por_tenant=1))
+        a = inv()
+        async with admissao.vaga(a):
+            for _ in range(3):
+                with self.assertRaises(TectoDoTenantCheioError):
+                    async with admissao.vaga(inv(tenant_id=a.tenant_id)):
+                        pass
+            self.assertEqual(admissao.em_curso(a.tenant_id), 1)
+        self.assertEqual(admissao.chaves_guardadas[2], 0)
+
     async def test_o_tecto_de_um_tenant_nao_trava_outro(self) -> None:
         admissao = Admissao(tectos=Tectos(tecto_por_tenant=1))
         a, b = inv(), inv()
         async with admissao.vaga(a):
             with self.assertRaises(TectoDoTenantCheioError):
-                async with admissao.vaga(a):
+                async with admissao.vaga(inv(tenant_id=a.tenant_id)):
                     pass
             async with admissao.vaga(b):
                 pass

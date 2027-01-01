@@ -179,7 +179,7 @@ configurou a parecer configurado.
 | `KAMBA_DB_HOST`, `KAMBA_DB_PORT`, `KAMBA_DB_NAME` | `127.0.0.1`, `5432`, — | As de `db/ligacao.py`. Lidas na **primeira ligação**, não no arranque: o AGR serve `/healthz` com a base em baixo |
 | `KAMBA_SECRET_DB_APP_PASSWORD` | — | O papel é o `kamba_app` |
 | `AGR_RITMO_POR_CONTACTO` | `20` | *Proposta*. Mensagens/minuto por contacto; `0` = sem limite |
-| `AGR_TECTO_POR_TENANT` | `3` | *Proposta*. Turnos em curso por *tenant*, **neste processo**; `0` = sem tecto |
+| `AGR_TECTO_POR_TENANT` | `6` | *Proposta*. Conversas em curso por *tenant*, **neste processo**; `0` = sem tecto |
 | `AGR_COALESCENCIA_MS` | `1500` | *Proposta*. Distância máxima entre duas mensagens para se juntarem; `0` = nenhuma coalescência |
 | `AGR_LIMIAR_DE_CONTRAPRESSAO` | `100` | *Proposta*. Turnos à espera a partir dos quais se conta contrapressão |
 | `KAMBA_REGISTRY_DIR` | `registry` | Onde vivem os `registry/*.yaml`, relativo ao `cwd` (no contentor, `/app`). O *dataset* golden resolve-se contra a **pasta acima** desta, para que um caminho absoluto mova as duas coisas juntas. Um registo inválido sai com `5` |
@@ -192,12 +192,34 @@ E, do lado do *shim* (`services/worker-canal/src/agr_shim.ts`):
 
 ### O tecto por *tenant* é por processo, e isso fica dito
 
-Com N réplicas do AGR o tecto efectivo é 3×N. Um tecto verdadeiramente
+Com N réplicas do AGR o tecto efectivo é 6×N. Um tecto verdadeiramente
 distribuído pedia um contador em Redis, que é um ticket que ninguém abriu. O que
 este tecto compra — e o que a *suite* mede — é que um *tenant* com mil mensagens
 em fila não esgota os *workers* do processo: a partir do tecto o AGR responde
 503 e o *shim* devolve o *job* à fila com atraso, em vez de as mil ficarem a
 ocupar *workers* a dormir.
+
+**O tecto conta conversas, e não mensagens** (KAM-625). As mensagens de um cliente
+esperam umas pelas outras, e por isso gastam uma vaga só. A contar mensagens, um
+cliente com quatro seguidas enchia a loja e a quarta era recusada. Cada uma prende
+mesmo assim um lugar do *shim*, e por isso há um segundo limite: três mensagens por
+conversa (`MENSAGENS_POR_CONVERSA`). Com mais, as últimas de um álbum de fotografias, que
+correm uma a uma, passavam dos 30 segundos que o *shim* espera, e o turno corria duas
+vezes.
+
+**Quem não tem vaga espera, e não falha** (KAM-625). O *shim* volta a tentar daí a um
+segundo (`ESPERA_PELA_VAGA_MS`), sem gastar tentativas, durante dois minutos desde que a
+mensagem entrou na fila (`PRAZO_DA_VAGA_MS`). Depois segue a escada das falhas, que
+acaba no aviso ao cliente. Antes seguia-a logo à primeira: 1, 5, 30, 120 e 600 segundos,
+com vagas abertas pelo meio. A espera conta-se uma vez por turno em
+`agr_shim_total{outcome="tecto_do_tenant"}`; as recusas, todas, em
+`agr_admitted_rejected_total`. Um evento sem vaga espera da mesma maneira, com o
+cabeçalho do KAM-492 e o mesmo tecto de dois minutos para as duas esperas juntas. Não há ordem de chegada garantida entre os que esperam.
+
+Com isto e com três ligações a gravar o estado (§7-A), 24 clientes a escrever ao mesmo
+tempo à mesma loja têm todos resposta em 8 a 12 segundos, e 40 em 12 a 16. É
+medição em ensaio, com o modelo falso (`evidencia/KAM-625.md`): em `staging`, NÃO
+VERIFICADO.
 
 **A réplica sai do contacto** (KAM-624). O *shim* resolve o nome do AGR e escolhe o
 endereço pelo `thread_id`: um contacto fica sempre na mesma réplica, porque a junção das
@@ -424,7 +446,13 @@ ticket mais cedo e não o cria.
 
 ### Quando o PostgreSQL reinicia (KAM-429)
 
-A ligação do *checkpointer* abre-se no arranque e é uma só. Até ao KAM-429, uma
+O *checkpointer* grava por três ligações (`VIAS`, *proposta*, KAM-625), e cada conversa
+usa sempre a mesma. Com uma só, as gravações de todas as conversas do processo faziam
+fila, e era ela que fazia esperar quando escreviam muitos clientes. A primeira abre-se no
+arranque; as outras, no primeiro turno que as usar. Tudo o que se segue vale ligação a
+ligação: uma queda recusa os turnos que iam a meio nela.
+
+Até ao KAM-429, uma
 queda dela deixava a réplica sem estado **para sempre**: todos os turnos
 falhavam até alguém reiniciar o serviço, com o `/healthz` a dizer que estava
 tudo bem. Hoje qualquer falha larga a ligação, e a leitura ou escrita seguinte
@@ -1423,6 +1451,8 @@ mesmo que o cliente fale de outro pelo meio (`fotos_vistas`).
   o que já foi enviado fica no do cliente. A imagem nova confere-a este processo, no `POST /internal/painel/fotografia-do-produto`
   (`tls/fotografia_no_painel.py`), com a credencial do painel: as regras são as da publicação, e o que a visão lê é a cópia que o
   cliente vai ver. Quem a põe no produto é o painel, pelo COM. Vinte envios por hora em cada loja, um de cada vez.
+  A categoria é a da loja, como na publicação do nome, e a que a visão escreve vai nos textos. O mesmo envio, com a mesma imagem e
+  para o mesmo produto, dá o mesmo resultado sem nova leitura, porque o modelo não responde sempre o mesmo.
 - **Fora de `prod` só entra o desenho de ensaio** (`DESENHOS_DE_ENSAIO`): uma fotografia verdadeira recusa-se antes da visão.
 - **Limites.** Sem o dono a pôr no painel, só tem fotografia o que se publicar pelo WhatsApp com a opção ligada. Uma variante mostra-se sem fotografia.
 - **Para reverter o `worker-canal` a uma versão anterior a esta, desliga-se primeiro a opção no AGR** e espera-se que a fila esvazie.
@@ -2486,7 +2516,7 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 | 200 | tratado — **inclui** o que foi para a DLQ | completa o *job* |
 | 400 | o corpo não é uma entrega | não vale a pena repetir |
 | 503 + `Retry-After` | volta | re-enfileira com o atraso |
-| 503 + `Retry-After` + `x-kamba-espera-desde` | espera por outra mensagem, e não falhou (KAM-492) | re-enfileira com o atraso, **sem gastar uma tentativa** |
+| 503 + `Retry-After` + `x-kamba-espera-desde` | espera por outra mensagem (KAM-492) ou por vaga na loja (KAM-625), e não falhou | re-enfileira com o atraso, **sem gastar uma tentativa** |
 
 **A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
 evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
@@ -2709,8 +2739,8 @@ consumidor existente muda de comportamento. Dicionário §3.33.
 A regra 2 do §15.2 tem duas metades e só uma estava. Um evento `payment.*` entra
 com a reserva `AGR_RESERVA_DE_PAGAMENTO` (*proposta*, 1) acima do
 `AGR_TECTO_POR_TENANT` e **não dentro dele**: descontá-la do tecto baixava a
-concorrência de conversa de 3 para 2 e mudava o critério 5 do KAM-025, que foi
-medido com 3. O anti-vizinho-ruidoso sobrevive porque o lugar extra só serve
+concorrência de conversa e mudava o critério 5 do KAM-025, que foi medido sem
+ela. O anti-vizinho-ruidoso sobrevive porque o lugar extra só serve
 eventos de pagamento, cujo ritmo é do facilitador e não do cliente.
 
 ### A escrita na `events_dlq`, e porque passa pelo *lint*
@@ -2849,7 +2879,7 @@ porque é ler a frase que precisa do modelo.
 |---|---|---|
 | `timeout` | o `kamba-chat` passou o tecto de 20 s | `classify`, a apanhar o `ErroDeLlm` |
 | `http_429` | o fornecedor recusou por ritmo | idem, pelo `estado_http` |
-| `budget` | a chave virtual esgotou-se | idem |
+| `budget` | a chave virtual esgotou-se, ou o que resta do tecto está guardado para o perigo (§7-J) | idem; no segundo caso **não conta no disjuntor** |
 | `destino_negado` | o *gate* de destino recusou (ADR-008) | idem, e **não conta no disjuntor** |
 | `breaker` | três falhas consecutivas **deste *tenant***, pausa de 30 s | `ingest`, antes de o turno correr |
 | `backpressure` | *tenant* no tecto **e** fila acima do limiar | idem |
@@ -2933,8 +2963,8 @@ os turnos — com motivo `None` quando não há. Um turno pode ser registado dua
 vezes (o `ingest` com o motivo prévio e o `classify` quando o modelo falha a
 meio), e o que impede o denominador de inflacionar é o `turn_id`: a segunda chamada
 **promove** a entrada da primeira. Sem chave, as duas valiam como dois turnos — e
-«a última entrada» não serve, porque com o tecto de concorrência a três um *tenant*
-tem até três turnos em voo e a promoção ia ao turno do lado.
+«a última entrada» não serve, porque com o tecto de concorrência a seis um *tenant*
+tem até seis turnos em voo e a promoção ia ao turno do lado.
 
 Onde é que o alerta dispara: **numa métrica, e em mais nada automático**. Não há
 sistema de alertas neste repositório, medido, e a agregação contínua é o KAM-080;
@@ -3087,6 +3117,10 @@ vale como dúvida a suspeita nossa, ou um acidente contado à loja (`ACIDENTE`, 
 forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-guarda`), e então decide ele sozinho; a
 resposta do outro só vale se ele não responder. Só a geral conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
+
+**Perto do fim do tecto mensal da loja, o perigo é o último a parar** (KAM-626, `llm/tecto.py`). Aos 90% o número pede-se
+ao modelo mais pequeno, dez vezes mais barato; aos 95% a conversa responde pelo menu e só as duas perguntas do perigo saem
+(`reserva=True` no `chamar`). O gasto lê-se dos cabeçalhos de cada resposta do LiteLLM.
 
 O que nenhuma regra decide vai ao **classificador** (`ClassificadorDeGuarda`,
 papel `router`), minimizado pelo KAM-112 e delimitado como dado
@@ -3362,3 +3396,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.121 | 2026-12-31 | KAM-607 | §7-J: sem resposta do modelo, um acidente também leva a linha do 111 |
 | 1.122 | 2027-01-01 | KAM-624 | §4: a réplica do AGR sai do contacto |
 | 1.123 | 2027-01-01 | KAM-607 | §7-J: o número do perigo pede-se ao alias `kamba-guarda`, também em produção |
+| 1.124 | 2027-01-01 | KAM-625 | §4 e §7-A: o tecto por loja conta conversas e passa a 6, quem espera não gasta tentativas, e o estado grava-se por três ligações |
+| 1.125 | 2027-01-01 | KAM-626 | §7-J e §7-I: perto do fim do tecto da loja pára a conversa, e o perigo continua |
+| 1.126 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |

@@ -74,9 +74,12 @@ minuto e o que o criterio 10 do KAM-118 pede, e trocar a janela deixava o dono
 escrever sessenta mensagens no mesmo minuto. A memoria por contacto passa a
 guardar a hora inteira so para os contactos que sao dono — um por *tenant*.
 
-**Tecto de concorrencia por *tenant* — 3 (criterio 5).** E o anti-vizinho-ruidoso
-da regra 2 do §15.2. **E por processo**, e isso fica dito: com N replicas do
-AGR o tecto efectivo e 3xN. Um tecto verdadeiramente distribuido pede um
+**Tecto de concorrencia por *tenant* — conversas ao mesmo tempo (criterio 5).** E o
+anti-vizinho-ruidoso da regra 2 do §15.2. **Conta conversas e nao mensagens**
+(KAM-625): as mensagens de um cliente esperam umas pelas outras na tranca dele,
+e por isso correm um turno de cada vez; a contar mensagens, um so cliente com
+quatro seguidas enchia a loja e deixava os outros de fora. **E por processo**, e isso fica dito: com N replicas do
+AGR o tecto efectivo e 6xN. Um tecto verdadeiramente distribuido pede um
 contador em Redis, que e um ticket que ninguem abriu; o que este tecto compra, e
 que a *suite* mede, e que um *tenant* com mil mensagens em fila nao esgota os
 *workers* do processo. A calibracao e do KAM-084.
@@ -119,8 +122,14 @@ JANELA_DO_RITMO_S: Final = 60.0
 RITMO_DO_DONO_POR_HORA: Final = 60
 #: A janela do tecto do dono, em segundos. Uma hora, a unidade do criterio.
 JANELA_DO_DONO_S: Final = 3_600.0
-#: Turnos em curso por *tenant*, neste processo. *Proposta* (criterio 5).
-TECTO_POR_TENANT: Final = 3
+#: Conversas em curso por *tenant*, neste processo. *Proposta* (criterio 5). Eram 3 ate ao KAM-625: no ensaio
+#: de `docs/evidencia/KAM-625.md`, com seis clientes a mandar quatro mensagens cada, o ultimo passou de 9,7 para 3,1 s; acima
+#: de 6 quase nao mudou.
+TECTO_POR_TENANT: Final = 6
+#: Mensagens em maos de uma conversa que ja tem vaga. *Proposta* (KAM-625): eram tres na loja toda. Cada uma prende um
+#: lugar do *shim* enquanto espera pelas anteriores, e com mais do que isto as ultimas passavam dos 30 s que ele espera:
+#: um album de dez fotografias, que correm uma a uma, repetia turnos. A que fica de fora volta dai a um segundo.
+MENSAGENS_POR_CONVERSA: Final = 3
 #: Distancia maxima entre duas mensagens para se juntarem. *Proposta*
 #: (criterio 3): 1,5 s.
 COALESCENCIA_MS: Final = 1_500
@@ -270,7 +279,7 @@ class Admissao:
         self._avisado: dict[str, float] = {}
         #: KAM-603. O ultimo descarte de cada conversa, para saber se este e o mesmo excesso.
         self._excedido: dict[str, float] = {}
-        self._em_curso: dict[str, int] = {}
+        self._em_curso: dict[str, dict[object, int]] = {}
         self._a_espera = 0
 
     # ---------------------------------------------------------------- ritmo
@@ -397,12 +406,17 @@ class Admissao:
         mil a ocupar *workers* a dormir. Recusar devolve o *job* a fila com
         atraso, que e contrapressao a funcionar.
         """
-        async with self.vaga_de(invocacao.tenant_id):
+        conversa = (invocacao.thread_id, invocacao.conversation_id)
+        async with self.vaga_de(invocacao.tenant_id, conversa=conversa):
             yield
 
     @contextlib.asynccontextmanager
     async def vaga_de(
-        self, tenant_id: str, *, prioritario: bool = False
+        self,
+        tenant_id: str,
+        *,
+        prioritario: bool = False,
+        conversa: tuple[str, str] | None = None,
     ) -> AsyncIterator[None]:
         """A mesma vaga, por `tenant_id` e com a prioridade do criterio 8.
 
@@ -415,6 +429,11 @@ class Admissao:
         dentro dele: ver a constante. O efeito e o que o criterio 8 quer — um
         `payment.*` nao espera atras de mensagens de conversa do mesmo *tenant*,
         e o p99 de *lag* dele nao herda a fila delas.
+
+        **`conversa` e a chave do dreno do `turno.py`** (KAM-625): as mensagens
+        com a mesma partilham a vaga. Sem ela — um evento — cada entrega conta.
+        Uma conversa nova olha so para o tecto de conversas, e nunca para as
+        mensagens dos outros: um cliente que escreve muito nao a deixa de fora.
         """
         if self._tectos.tecto_por_tenant == 0:
             # Zero e **sem tecto**, como no ritmo. E o modo em que o criterio 2
@@ -428,17 +447,24 @@ class Admissao:
         tecto = self._tectos.tecto_por_tenant
         if prioritario:
             tecto += self._tectos.reserva_de_pagamento
-        if self._em_curso.get(tenant_id, 0) >= tecto:
+        chave: object = object() if conversa is None else conversa
+        vagas = self._em_curso.get(tenant_id, {})
+        if chave in vagas:
+            cheio = vagas[chave] >= MENSAGENS_POR_CONVERSA
+        else:
+            cheio = len(vagas) >= tecto
+        if cheio:
             METRICAS.contar(METRICA_RECUSADOS, "tecto_do_tenant")
             raise TectoDoTenantCheioError("tecto_do_tenant")
-        self._em_curso[tenant_id] = self._em_curso.get(tenant_id, 0) + 1
+        vagas = self._em_curso.setdefault(tenant_id, vagas)
+        vagas[chave] = vagas.get(chave, 0) + 1
         try:
             yield
         finally:
-            restantes = self._em_curso[tenant_id] - 1
-            if restantes:
-                self._em_curso[tenant_id] = restantes
-            else:
+            vagas[chave] -= 1
+            if not vagas[chave]:
+                del vagas[chave]
+            if not vagas:
                 # Sem isto, o dicionario cresce com um *tenant* por chave e
                 # nunca encolhe — memoria ilimitada a custa de outrem, a razao
                 # do `MAXIMO_DE_CANAIS` do `chr/contrato.ts`.
@@ -480,7 +506,8 @@ class Admissao:
         return self._tectos
 
     def em_curso(self, tenant_id: str) -> int:
-        return self._em_curso.get(tenant_id, 0)
+        """Quantas conversas (e entregas de eventos) do *tenant* correm agora."""
+        return len(self._em_curso.get(tenant_id, {}))
 
     @property
     def chaves_guardadas(self) -> tuple[int, int, int]:

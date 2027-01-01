@@ -25,7 +25,7 @@ NA_TERCEIRA = (
 #: uma, e a 1 levou 1250. Decisao do fundador de 2026-12-28 («Sim, quatro partes»).
 NA_QUARTA = (
     "avisos_ao_dono", "menu", "gestao", "resposta_no_painel", "revisao", "encomenda_incerta", "cancelar_encomenda",
-    "aviso_do_ritmo",
+    "aviso_do_ritmo", "varios_clientes",
 )
 PARTES = ("1", "2", "3", "4")
 #: Deixa o ponto de levantamento de que as compras precisam: corre primeiro em cada pilha.

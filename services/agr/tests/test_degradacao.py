@@ -519,7 +519,7 @@ class TestContrapressao(unittest.TestCase):
 
     def _admissao(self, em_curso: int, a_espera: int) -> Admissao:
         admissao = Admissao(tectos=Tectos(tecto_por_tenant=3, limiar_de_contrapressao=10))
-        admissao._em_curso[TENANT] = em_curso  # noqa: SLF001 — o contador é privado
+        admissao._em_curso[TENANT] = dict.fromkeys(range(em_curso), 1)  # noqa: SLF001 — o contador é privado
         admissao._a_espera = a_espera  # noqa: SLF001
         return admissao
 
@@ -545,7 +545,7 @@ class TestContrapressao(unittest.TestCase):
 
     def test_limiar_a_zero_nao_poe_toda_a_fila_em_contrapressao(self) -> None:
         admissao = Admissao(tectos=Tectos(tecto_por_tenant=1, limiar_de_contrapressao=0))
-        admissao._em_curso[TENANT] = 1  # noqa: SLF001
+        admissao._em_curso[TENANT] = {0: 1}  # noqa: SLF001
         det, _, _ = detector(admissao=admissao)
         self.assertIsNone(det.motivo_antes_do_turno(TENANT))
 
@@ -1219,7 +1219,7 @@ class TestCriterio8(unittest.TestCase):
 
     def test_a_contrapressao_move_o_turno_para_o_modo_deterministico(self) -> None:
         admissao = Admissao(tectos=Tectos(tecto_por_tenant=3, limiar_de_contrapressao=10))
-        admissao._em_curso[TENANT] = 3  # noqa: SLF001
+        admissao._em_curso[TENANT] = dict.fromkeys(range(3), 1)  # noqa: SLF001
         admissao._a_espera = 10  # noqa: SLF001
         det, metricas, _ = detector(admissao=admissao)
         classificador = LlmQueFalha(TempoEsgotado("nunca chamado", "router"))

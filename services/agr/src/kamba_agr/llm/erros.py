@@ -108,6 +108,10 @@ class OrcamentoEsgotado(ErroDeLlm):
     resultado = RESULTADO_BUDGET
 
 
+class TectoReservado(OrcamentoEsgotado):
+    """O que sobra do tecto da loja guarda-se para o perigo (KAM-626). Recusa-se aqui, sem falar com o proxy."""
+
+
 class TempoEsgotado(ErroDeLlm):
     """Passou o tecto do alias: 8 s no `router`, 20 s no `chat` (§13.1)."""
 

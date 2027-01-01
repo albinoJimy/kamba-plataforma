@@ -253,7 +253,8 @@ class TestTurno(unittest.IsolatedAsyncioTestCase):
             tectos=Tectos(tecto_por_tenant=1, ritmo_por_contacto=1)
         )
         corpo = invocacao_crua()
-        vaga = admissao.vaga(ler_invocacao(corpo))
+        # A vaga e de **outro** contacto da mesma loja (KAM-625).
+        vaga = admissao.vaga(ler_invocacao(invocacao_crua(tenant_id=corpo["tenant_id"])))
         await vaga.__aenter__()
         try:
             for _ in range(5):
@@ -293,7 +294,9 @@ class TestTurno(unittest.IsolatedAsyncioTestCase):
     async def test_o_tecto_cheio_da_503_com_retry_after(self) -> None:
         app, admissao = aplicacao(tectos=Tectos(tecto_por_tenant=1))
         corpo = invocacao_crua()
-        invocacao = __import__("kamba_agr.contexto", fromlist=["ler_invocacao"]).ler_invocacao(corpo)
+        invocacao = __import__("kamba_agr.contexto", fromlist=["ler_invocacao"]).ler_invocacao(
+            invocacao_crua(tenant_id=corpo["tenant_id"])
+        )
         vaga = admissao.vaga(invocacao)
         await vaga.__aenter__()
         try:

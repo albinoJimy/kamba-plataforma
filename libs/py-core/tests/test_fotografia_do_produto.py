@@ -37,13 +37,47 @@ class TestAFotografiaNova(unittest.TestCase):
         guardar.assert_not_called()
         return caso.exception.motivo  # type: ignore[attr-defined]
 
-    def test_guarda_a_copia_na_chave_do_envio_e_a_mesma_imagem_tem_outra(self) -> None:
+    def test_guarda_a_copia_na_chave_do_envio_e_a_mesma_imagem_noutro_envio_tem_outra(self) -> None:
         servico, m = self.montar()
         envios = [str(uuid.uuid4()), str(uuid.uuid4())]
         chaves = [servico.preparar(A, jpeg(b"P1"), envio, SKU) for envio in (*envios, envios[0])]
-        self.assertEqual(chaves, [f"t/{A}/produto/2026/12/{e}" for e in (*envios, envios[0])])
+        self.assertEqual((chaves[2], len(set(chaves))), (chaves[0], 2))
+        self.assertRegex(chaves[0], rf"^t/{A}/produto/2026/12/[0-9a-f]{{8}}(-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}}$")
         self.assertEqual(b"".join(servico.storage.get(Ctx(A), ObjectRef(key=chaves[0], tamanho=0))), COPIA)
         self.assertEqual((m.repo.por_media(A, "m1"), m.registo.rascunhos), (None, []), "nem ingestao nem produto")
+
+    def test_o_mesmo_envio_nao_se_le_outra_vez_e_o_modelo_ja_nao_o_recusa(self) -> None:
+        servico, m = self.montar()
+        envio = str(uuid.uuid4())
+        chave = servico.preparar(A, jpeg(b"P1"), envio, SKU)
+        m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("nao_listada",), "1", 1.0)
+        self.assertEqual(servico.preparar(A, jpeg(b"P1"), envio, SKU), chave)
+        self.assertEqual((len(m.visao.imagens), len(m.screening.pedidos)), (1, 1))
+        # Outra imagem ou outro produto com o mesmo envio conferem-se: o que passou foi aquela, naquele.
+        for corpo, sku in ((jpeg(b"P2"), SKU), (jpeg(b"P1"), "POLO-2")):
+            with self.assertRaises(FotoRecusada):
+                servico.preparar(A, corpo, envio, sku)
+        with mock.patch.object(servico.storage, "head", side_effect=OSError("rede")), self.assertRaises(FotoRecusada):
+            servico.preparar(A, jpeg(b"P1"), envio, SKU)
+        self.assertEqual((len(m.visao.imagens), len(m.screening.pedidos)), (4, 4))
+
+    def test_um_envio_recusado_confere_se_outra_vez(self) -> None:
+        servico, m = self.montar()
+        m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("classificador",), "1", 0.5)
+        envio = str(uuid.uuid4())
+        with self.assertRaises(FotoRecusada):
+            servico.preparar(A, jpeg(b"P1"), envio, SKU)
+        m.screening.decisao_forcada = None
+        self.assertIn("/produto/", servico.preparar(A, jpeg(b"P1"), envio, SKU))
+
+    def test_a_categoria_e_a_da_loja_e_a_que_a_visao_escreve_so_vai_nos_textos(self) -> None:
+        servico, m = self.montar(resposta({"nome": "Carregador", "categoria": "acessorios de parede"}))
+        with mock.patch.object(m.screening, "screen", wraps=m.screening.screen) as screen:
+            servico.preparar(A, jpeg(b"P1"), str(uuid.uuid4()), SKU)
+        _loja, _envio, declarada, textos = screen.call_args.args
+        self.assertEqual((declarada, sorted(textos)), (None, ["Carregador", "acessorios de parede"]))
+        servico, _ = self.montar(resposta({"nome": "Garrafa", "categoria": "cerveja"}))
+        self.assertEqual(self.recusa(servico), "categoria")
 
     def test_a_visao_ve_a_copia_que_sai_sem_metadados_e_a_rotacao_nao_se_perde(self) -> None:
         servico, m = self.montar()

@@ -97,6 +97,7 @@ from .llm.erros import (
     RESULTADO_TIMEOUT,
     ErroDeLlm,
     FalhaDeMinimizacao,
+    TectoReservado,
 )
 from .metricas import (
     METRICA_DEGRADACAO_ALERTA,
@@ -402,13 +403,14 @@ class DetectorDeDegradacao:
         `PREFIXO_DO_BACKEND`). O disjuntor fecha-se ao primeiro sucesso, pelo que
         uma chave recarregada volta ao modo normal no turno seguinte (criterio 7).
 
-        **O `destino_negado` nao conta**, e e a unica excepcao: ver o
+        **O `destino_negado` nao conta**, nem o tecto reservado (KAM-626): ver o
         `MOTIVOS_QUE_NAO_CONTAM`. Mesmo assim larga-se a tentativa de
         meio-aberto, porque a chamada **aconteceu** e nao respondeu nada sobre a
         saude do modelo.
         """
         motivo = self.motivo_do_erro(erro)
-        if motivo in MOTIVOS_QUE_NAO_CONTAM:
+        # KAM-626: o tecto reservado nao sai daqui. Se abrisse o disjuntor, o turno seguinte nao perguntava pelo perigo.
+        if motivo in MOTIVOS_QUE_NAO_CONTAM or isinstance(erro, TectoReservado):
             self._disjuntor.absolver(backend_de(tenant_id))
             return motivo
         if self._disjuntor.registar_falha(backend_de(tenant_id)):
@@ -453,7 +455,7 @@ class DetectorDeDegradacao:
         degradacao».
 
         **Nao se usa «a ultima entrada» em vez da chave**, e foi a primeira
-        versao: com o tecto de concorrencia a tres, um *tenant* tem ate tres
+        versao: com o tecto de concorrencia a seis, um *tenant* tem ate seis
         turnos em voo, e a ultima entrada podia ser de outro — a degradacao de um
         turno marcava o turno do lado.
         """
@@ -464,7 +466,7 @@ class DetectorDeDegradacao:
             # revisao adversarial). A entrada da janela e identificada pelo
             # `turn_id`, pelo que uma cadeia vazia fazia **todos** os turnos em
             # voo de um *tenant* valerem como **um** — e com o tecto de
-            # concorrencia a tres isso encolhia o denominador do criterio 6 em
+            # concorrencia a seis isso encolhia o denominador do criterio 6 em
             # silencio. Um valor de omissao que transporta uma colisao e pior do
             # que um erro.
             raise ValueError("um turno sem `turn_id` nao se pode contar na janela")

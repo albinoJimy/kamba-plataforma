@@ -134,8 +134,8 @@ NOME_DO_HANDOFF: Final = "kamba-agr:handoff"
 NOME_DO_CONCIERGE: Final = "kamba-agr:concierge"
 
 
-#: Quantas ligacoes a base este processo abre ao mesmo tempo, *proposta* (KAM-494). Catorze podem ficar guardadas
-#: entre turnos (sete de um uso so, as `KAMBA_TLS_LIGACOES` das tools e as `CURTAS_GUARDADAS`); as outras vivem um uso. Sem este
+#: Quantas ligacoes a base este processo abre ao mesmo tempo, *proposta* (KAM-494). Dezasseis podem ficar guardadas
+#: entre turnos (seis de um uso so, as `VIAS` do checkpoint, as `KAMBA_TLS_LIGACOES` das tools e as `CURTAS_GUARDADAS`); as outras vivem um uso. Sem este
 #: numero o tecto era o das *threads*, que muda com a maquina. Entra na conta do `infra/ligacoes.yaml`.
 LIGACOES_DO_PROCESSO: Final = 20
 #: Quanto se espera por uma vaga antes de falhar como falha uma base cheia, *proposta*. Com fim, porque quem espera

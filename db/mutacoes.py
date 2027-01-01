@@ -5185,12 +5185,12 @@ MUTACOES = [
     # checkpoint fica orfao e o historico nao se anda para tras.
     # KAM-429: sem isto, um reinicio do PostgreSQL deixa a replica sem estado.
     ('checkpointer: a ligacao morta fica', AG_CHECKPOINTER,
-     "        self._ligacao = None\n        try:\n            ligacao.close()",
+     "        via.ligacao = None\n        try:\n            ligacao.close()",
      "        try:\n            ligacao.close()",
      AGR),
     # Sem isto, cada ligacao guardada custava um turno depois de um reinicio.
     ('checkpointer: a ligacao que morreu parada nao se renova', AG_CHECKPOINTER,
-     "        if self._ligacao is not None and morreu_parada(self._ligacao):",
+     "        if via.ligacao is not None and morreu_parada(via.ligacao):",
      "        if False:",
      AGR),
     ('checkpointer: com a tranca tomada abre-se outra ligacao', AG_CHECKPOINTER,
@@ -12861,6 +12861,10 @@ MUTACOES = [
     ("trocar a fotografia: o que se ve nela nao se confere", FOTOGRAFIA_NOVA, "        if not textos:\n", "        if textos:\n", PYCORE_UNIT),
     ("trocar a fotografia: fora de prod sai uma verdadeira", CATALOGO_PIPELINE_DO_DONO,
      "    if ambiente != AMBIENTE_PROD and not sintetica:\n        return MOTIVO_SO_SINTETICAS\n", "", PYCORE_UNIT),
+    ("trocar a fotografia: o mesmo envio le-se outra vez", FOTOGRAFIA_NOVA,
+     "        if self._ja_guardada(tenant_id, chave):\n            return chave\n", "", PYCORE_UNIT),
+    ("trocar a fotografia: o envio de uma passa outra", FOTOGRAFIA_NOVA, "{sha256(corpo).hexdigest()}:", "", PYCORE_UNIT),
+    ("trocar a fotografia: o envio de um produto passa noutro", FOTOGRAFIA_NOVA, '()}:{sku}"', '()}"', PYCORE_UNIT),
     ("trocar a fotografia: ao alto sai deitada", FOTOGRAFIA_NOVA, "self.copia_da_foto, corpo)", "self.copia_da_foto, limpo)", PYCORE_UNIT),
     ("trocar a fotografia: a aprovacao de uma pessoa abre qualquer duvida", FOTOGRAFIA_NO_PAINEL,
      "AND %s = ANY(d.regras) ", "AND (true OR %s = ANY(d.regras)) ", "tests_entrada"),
@@ -14572,6 +14576,16 @@ MUTACOES = [
      'avisar: ({ tenantId }) => avisarDaTroca(tenantId),',
      'avisar: async () => true,',
      "tests_integracao"),
+    # ------------------------------------------------------------- KAM-625
+    ("vaga da loja: volta a contar mensagens e nao conversas", AG_ADMISSAO,
+     "object() if conversa is None else conversa", "object()", AGR_UNIT),
+    ("vaga da loja: um cliente prende os lugares que quiser", AG_ADMISSAO,
+     "cheio = vagas[chave] >= MENSAGENS_POR_CONVERSA", "cheio = False", AGR_UNIT),
+    # A espera do shim nao tem mutacao aqui: o core-ts nao tem suite de unidade nesta lista (`docs/evidencia/KAM-625.md` §5).
+    ("vaga da loja: um evento sem vaga volta a gastar tentativas", "services/agr/src/kamba_agr/api_interna.py",
+     "                if espera is None\n", "                if True\n", AGR_UNIT),
+    ("vias do checkpoint: todas as conversas pela mesma", AG_CHECKPOINTER,
+     "zlib.crc32(thread_id.encode()) % len(self._vias)", "0", AGR_UNIT),
     # ------------------------------------------------------------- KAM-558
     ("autorizacao da APD: a mesma pessoa propoe e confirma", REV_AUTORIZACAO_DA_APD,
      "ELSIF v_pedida.proposta_por = v_operador THEN",
@@ -16989,6 +17003,7 @@ FORA_DO_AGR_UNIT = (
     "test_jornada_do_vendedor",
     "test_ligacao",
     "test_llm_destinos",
+    "test_llm_tecto",
     "test_llm_screening",
     "test_mensagens",
     "test_metricas",
