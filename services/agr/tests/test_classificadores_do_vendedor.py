@@ -27,11 +27,29 @@ from kamba_agr.verticais.vendedor.classificador import (
     interpretar,
 )
 
-from test_llm_cliente import _cliente, _Ligacao, _Transporte
+from test_llm_cliente import _cliente as _cliente_de_ensaio
+from test_llm_cliente import _Ligacao, _Transporte
 from test_vendedor import _Conversa, correr, estado_de, montar
 
 #: Uma frase que nenhuma regra decide, nem a da guarda nem a da intencao.
 INDECIDIDA = "preciso de uma prenda para a minha mae"
+
+
+def _cliente(*args: Any, **kwargs: Any) -> tuple[Any, _Ligacao, Any]:
+    """O `_cliente` do ensaio do LLM, com uma ligacao por chamada, como em producao.
+
+    As perguntas da guarda saem ao mesmo tempo (KAM-607): numa ligacao partilhada o duplo recusava a segunda, e perdia-se
+    a linha dela uma vez ou outra. So o que se escreveu e que se junta.
+    """
+    cliente, lig, metricas = _cliente_de_ensaio(*args, **kwargs)
+
+    def abrir() -> _Ligacao:
+        nova = _Ligacao()
+        nova.sql = lig.sql
+        return nova
+
+    cliente._abrir_ligacao = abrir
+    return cliente, lig, metricas
 
 
 def _resposta(palavra: str) -> tuple[int, dict[str, Any], dict[str, str]]:
@@ -318,15 +336,6 @@ class TestSemDestino(unittest.TestCase):
 
     def _turno(self, texto: str):
         cliente, lig, _ = _cliente(ambiente="prod")
-
-        def abrir() -> _Ligacao:
-            # As perguntas da guarda saem ao mesmo tempo, e cada uma abre a sua ligacao: partilhada, o duplo recusava
-            # a segunda e perdia-se a linha. So o que se escreveu e que se junta.
-            nova = _Ligacao()
-            nova.sql = lig.sql
-            return nova
-
-        cliente._abrir_ligacao = abrir
         grafo, _, _, saida, _ = montar(
             jornada=True,
             classificador=ClassificadorDeIntencao(cliente, versao_do_grafo="1.4.0"),
