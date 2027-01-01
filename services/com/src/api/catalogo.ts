@@ -300,3 +300,11 @@ function variantesDoCorpo(corpo: Record<string, unknown>): GravacaoDeVariantes |
   }
   return { sku, nome, eixos: lidos, combinacoes: lidas, versao };
 }
+
+/** `POST /internal/set-product-on-sale` (KAM-643) */
+export const mudarAVenda: Tratador = async (ctx, corpo, deps) => {
+  const { sku, a_venda: aVenda } = corpo;
+  return typeof sku === "string" && sku.length > 0 && typeof aVenda === "boolean"
+    ? await deps.operacoes.mudarAVenda(ctx, sku, aVenda)
+    : CORPO_INVALIDO;
+};

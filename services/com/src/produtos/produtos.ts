@@ -1199,6 +1199,8 @@ async function lerOfertaDoPainel(r: Registo, sku: string): Promise<OfertaDoPaine
 /** O que falta para vender, sem repetir o que o `nomePorAprovar` já diz. */
 function faltaParaVender(linha: Readonly<Record<string, unknown>>, porAprovar: NomePorAprovar | undefined): FaltaParaVender | undefined {
   if (linha["categoria_restrita"] != null) return "categoria_restrita";
+  // KAM-643: antes da categoria, que um produto retirado pode nunca ter tido. O nome por aprovar diz-se ao lado.
+  if (linha["estado"] === "pausado") return "retirado";
   if (linha["categoria"] == null) return "sem_categoria";
   return linha["estado"] === "publicado" || porAprovar !== undefined ? undefined : "por_publicar";
 }

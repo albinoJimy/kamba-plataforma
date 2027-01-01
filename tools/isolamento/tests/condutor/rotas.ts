@@ -1772,6 +1772,7 @@ const ROTAS_DO_COM = [
   "/internal/save-product-details",
   "/internal/remove-product-photo",
   "/internal/set-product-photo",
+  "/internal/set-product-on-sale",
   "/internal/product-variants",
   "/internal/save-product-variants",
   "/internal/pending-approvals",
@@ -2085,6 +2086,9 @@ function operacoesDeEnsaioDoCom(
     // de uma linha do relatorio, que e texto do ficheiro que a resposta leva.
     async importarCatalogo(ctx: unknown) {
       return servir("importarCatalogo", ctx, valorDeA({ resultado: "aceite" }));
+    },
+    async mudarAVenda(ctx: unknown) {
+      return servir("mudarAVenda", ctx, valorDeA({ estado: "pausado" }));
     },
     async obterImportacao(ctx: unknown) {
       return servir("obterImportacao", ctx, valorDeA({ estado: "concluida" }));
@@ -2530,6 +2534,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: SKU_DE_A };
     if (rota === "/internal/set-product-photo") return { sku: SKU_DE_A, foto_ref: "foto-de-a" };
+    if (rota === "/internal/set-product-on-sale") return { sku: SKU_DE_A, a_venda: false };
     if (rota === "/internal/save-product-details") return fichaCom(SKU_DE_A, "texto de A");
     if (rota === "/internal/product-variants") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-variants") return variantesCom(SKU_DE_A, "azul de A");
@@ -2630,6 +2635,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details" || rota === "/internal/remove-product-photo") return { sku: canario };
     if (rota === "/internal/set-product-photo") return { sku: canario, foto_ref: canario };
+    if (rota === "/internal/set-product-on-sale") return { sku: canario, a_venda: false };
     if (rota === "/internal/save-product-details") return fichaCom(canario, canario);
     if (rota === "/internal/product-variants") return { sku: canario };
     if (rota === "/internal/save-product-variants") return variantesCom(canario, canario);
@@ -3845,6 +3851,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
   // KAM-614: por ou trocar.
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova",
+  // KAM-643: retirar da venda, e voltar a por.
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/venda",
   // KAM-411: a gestao das vendas, a correccao de uma encomenda e a ficha do cliente dela.
   "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao",
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
@@ -4245,6 +4253,17 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       lerFicha: async (tenant: string, _actor: unknown, sku: string) => fichaDo(tenant, sku, (f) => f),
       gravarFicha: async (tenant: string, _actor: unknown, sku: string) =>
         fichaDo(tenant, sku, (f) => ({ desfecho: "gravada", ficha: f })),
+    };
+
+    // KAM-643: retirar da venda, como a ficha.
+    const tenantsDaVenda: string[] = [];
+    const venda = {
+      mudarAVenda: async (tenant: string, _actor: unknown, sku: string) => {
+        tenantsDaVenda.push(tenant);
+        return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
+          ? { tipo: "ok", valor: { estado: "pausado" } }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
     };
 
     // KAM-606: tirar a fotografia, como a ficha.
@@ -4738,6 +4757,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ficha,
       fotografia,
       fotografiaNova,
+      venda,
       variantes,
       devolucoes,
       preparacao,
@@ -5864,6 +5884,23 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         () =>
           `sonda=${asSuasVariantes.status === 200 ? "viva" : "morta"} ` +
           `tenant=${tenantsDasVariantes.length === 1 && tenantsDasVariantes[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`,
+      );
+    }
+
+    // ---- KAM-643: a venda do artigo de B (404). A sonda, com o de A, vai fora das entradas: da 200.
+    const daVenda = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("POST:/painel/produtos/:id/venda"));
+    const aSuaVenda = await app.request(
+      "/painel/produtos/arroz-de-a/venda",
+      gravacaoDeStock({ cookie: cookieDeA }, { a_venda: false }, "chave-x01-venda-sonda-00000"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/venda`, vez);
+      tenantsDaVenda.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[daVenda] as string, "POST", c, gravacaoDeStock(headers, { a_venda: false }, `chave-x01-venda-${vez}-00000000`),
+        () =>
+          `sonda=${aSuaVenda.status === 200 ? "viva" : "morta"} ` +
+          `tenant=${tenantsDaVenda.length === 1 && tenantsDaVenda[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`,
       );
     }
 

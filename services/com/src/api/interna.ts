@@ -196,6 +196,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
  * **E a da fotografia** (KAM-606): o dono tira-a de um produto dele, ou põe outra (KAM-614, `../produtos/foto.ts`).
  *
+ * **E a da venda** (KAM-643): o dono retira um produto da venda, ou volta a pô-lo (`../produtos/venda.ts`).
  * **E as duas das variantes** (KAM-389): lê-las, sempre, e gravá-las com a `COM_VARIANTES` (`../produtos/variantes.ts`).
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
  * **E as duas do cancelamento** (KAM-399): o cliente que cancela, e a loja que responde ao pedido de
@@ -270,6 +271,7 @@ export const ROTAS = [
   "/internal/save-product-details",
   "/internal/remove-product-photo",
   "/internal/set-product-photo",
+  "/internal/set-product-on-sale",
   "/internal/product-variants",
   "/internal/save-product-variants",
   "/internal/pending-approvals",
@@ -549,6 +551,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-product-details": catalogo.gravarFicha,
   "/internal/remove-product-photo": catalogo.tirarFotografia,
   "/internal/set-product-photo": catalogo.porFotografia,
+  "/internal/set-product-on-sale": catalogo.mudarAVenda,
   "/internal/product-variants": catalogo.lerVariantes,
   "/internal/save-product-variants": catalogo.gravarVariantes,
   "/internal/cancel-order": cancelamento.cancelar,

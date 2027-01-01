@@ -372,6 +372,7 @@ test("KAM-549: a lista e a página dizem o que falta a um produto que ainda não
     sem_categoria: [/<strong>Falta a categoria<\/strong>/, /Escreva-a num ficheiro CSV/],
     categoria_restrita: [/<strong>Não se pode vender<\/strong>/, /não aceita produtos deste tipo/],
     por_publicar: [/<strong>Por pôr à venda<\/strong>/, /ainda não vêem este produto/],
+    retirado: [/<strong>Retirado da venda<\/strong>/, /os clientes não o encontram/],
   } as const;
   for (const [faltaParaVender, [lista, pagina]] of Object.entries(dizeres)) {
     const crua = { ...oferta({ estado: "rascunho" }), precoMinor: "1000000", faltaParaVender };

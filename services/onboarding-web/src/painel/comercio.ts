@@ -178,7 +178,7 @@ function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoClien
 
 const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
 export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
-const FALTAS_PARA_VENDER = ["categoria_restrita", "sem_categoria", "por_publicar"] as const;
+const FALTAS_PARA_VENDER = ["categoria_restrita", "retirado", "sem_categoria", "por_publicar"] as const;
 export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 
 /** Uma oferta, como a lista do painel a mostra. */
@@ -357,7 +357,7 @@ export const LIMITE_DA_PAGINA_DE_ENCOMENDAS = 100;
 
 /** O tecto de uma chamada ao COM, em milissegundos. ***Proposta***: 5 s. */
 export const TECTO_DO_COM_MS = 5_000;
-/** O da gravação da ficha (KAM-388): o COM manda o texto ao classificador, com 6 s para isso. */
+/** O da gravação da ficha (KAM-388) e o de voltar a pôr à venda (KAM-643): o COM manda o texto ao classificador, com 6 s para isso. */
 export const TECTO_DA_FICHA_MS = 8_000;
 /** O das variantes (KAM-389): os mesmos 6 s, e até cem combinações para escrever. ***Proposta***. */
 export const TECTO_DAS_VARIANTES_MS = 12_000;
@@ -630,6 +630,12 @@ export class ComercioPorHttp
   /** Ver o `./fotografia.ts` (KAM-606). */
   async tirarFotografia(tenantId: string, a: Actor, sku: string): Promise<Resposta<unknown>> {
     return await this.#chamar("/internal/remove-product-photo", tenantId, a, { sku });
+  }
+
+  /** Ver o `./venda.ts` (KAM-643). */
+  async mudarAVenda(tenantId: string, a: Actor, sku: string, aVenda: boolean): Promise<Resposta<{ readonly estado: string; readonly falta?: "categoria" | "aprovacao" }>> {
+    const r = await this.#chamar("/internal/set-product-on-sale", tenantId, a, { sku, a_venda: aVenda }, TECTO_DA_FICHA_MS);
+    return r as Resposta<{ readonly estado: string; readonly falta?: "categoria" | "aprovacao" }>;
   }
 
   /** A chave da cópia que o AGR guardou (KAM-614). */
