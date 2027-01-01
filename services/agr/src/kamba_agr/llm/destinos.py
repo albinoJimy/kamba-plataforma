@@ -99,6 +99,8 @@ FINALIDADE_DO_PAPEL: Final = {
     "vision": FINALIDADE_VISAO,
     "embed": FINALIDADE_EMBEDDINGS,
     "screening": FINALIDADE_CLASSIFICACAO,
+    # KAM-607: le a mensagem do cliente, como o `router`, ao mesmo fornecedor.
+    "guarda": FINALIDADE_CONVERSA,
 }
 
 #: As finalidades que **quem chama** pode escolher para um papel, alem da do

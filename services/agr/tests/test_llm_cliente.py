@@ -163,7 +163,16 @@ ALIAS_ROUTER = aliases_mod.Alias(
     modelos=("claude-haiku-5-5",),
     max_tokens=REAIS["router"].max_tokens,
 )
-ALIASES = {"chat": ALIAS_CHAT, "router": ALIAS_ROUTER}
+#: KAM-607: quem le o grau do perigo.
+ALIAS_GUARDA = aliases_mod.Alias(
+    nome="kamba-guarda",
+    papel="guarda",
+    timeout=8,
+    fornecedores=("anthropic",),
+    modelos=("claude-haiku-5-5",),
+    max_tokens=REAIS["guarda"].max_tokens,
+)
+ALIASES = {"chat": ALIAS_CHAT, "router": ALIAS_ROUTER, "guarda": ALIAS_GUARDA}
 
 PRECOS = {
     ("anthropic", "claude-haiku-5-5"): precos_mod.Preco(

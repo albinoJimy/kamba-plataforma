@@ -3084,7 +3084,7 @@ suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e
 modelo respondia à compra. **E pergunta-se duas vezes**, a segunda com um número (`grau_de_perigo`): 2 ou mais passa a
 conversa, e 1 é uma dúvida, em que a loja responde na mesma com a linha do 111 à frente (`duvida_de_perigo`). Sem número,
 vale como dúvida a suspeita nossa, ou um acidente contado à loja (`ACIDENTE`, que só serve para isto); quando as regras já disseram `ok` e não há suspeita, faz-se só essa. **O número pede-se ao modelo mais
-forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-chat`, só em `staging`), e então decide ele sozinho; a
+forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-guarda`), e então decide ele sozinho; a
 resposta do outro só vale se ele não responder. Só a geral conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
 
@@ -3361,3 +3361,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.120 | 2026-12-31 | KAM-614 | §7-F: o dono põe ou troca no painel a fotografia de um produto |
 | 1.121 | 2026-12-31 | KAM-607 | §7-J: sem resposta do modelo, um acidente também leva a linha do 111 |
 | 1.122 | 2027-01-01 | KAM-624 | §4: a réplica do AGR sai do contacto |
+| 1.123 | 2027-01-01 | KAM-607 | §7-J: o número do perigo pede-se ao alias `kamba-guarda`, também em produção |

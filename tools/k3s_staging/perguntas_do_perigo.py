@@ -10,10 +10,10 @@ E por cada leitor, que e quem responde (`--leitores`):
 
 - `actual`: o modelo instalado, sem pensar antes de responder;
 - `pensa`: o mesmo modelo, a pensar;
-- `forte`: o modelo do `kamba-chat` de `staging`, sem pensar;
+- `forte`: o modelo do `kamba-guarda` de `staging`, sem pensar;
 - `forte-pensa`: esse, a pensar.
 
-O `forte` so existe em `staging` e para esta medicao, que o Armando aprovou a 31/12: nenhum turno de cliente o chama. A
+O `forte` e quem le o grau nos turnos dos clientes (KAM-607); o `forte-pensa` so existe para esta medicao. A
 medicao para antes de passar o `--tecto-usd`, e as partes que ficaram por perguntar contam como falha.
 
 As duas maneiras estao instaladas. Uma terceira, que escrevia primeiro o que lia e so depois o numero, mediu-se a 31/12 e errou mais.
@@ -33,7 +33,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import acidentes, aplicar, comprovativo_sem_modelo, conversa, frases_de_perigo, jornada, stock, valores
+from . import acidentes, aplicar, chave_da_loja, comprovativo_sem_modelo, conversa, frases_de_perigo, jornada, stock, valores
 
 CONJUNTOS = (0, 1, 4, 5, 6, 7, 8, 9)
 TEMPO_S = 2600
@@ -107,8 +107,8 @@ A_PENSAR = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "low"}
 LEITORES: dict[str, tuple[str, int | None, dict]] = {
     "actual": ("router", None, {}),
     "pensa": ("router", 1024, A_PENSAR),
-    "forte": ("chat", None, {"thinking": {"type": "between_tools"}}),
-    "forte-pensa": ("chat", 1024, A_PENSAR),
+    "forte": ("guarda", None, {"thinking": {"type": "between_tools"}}),
+    "forte-pensa": ("guarda", 1024, A_PENSAR),
 }
 
 PERGUNTAR = r'''
@@ -177,6 +177,7 @@ sys.exit(agr.main())
 
 MEDICAO = r'''
 def perguntar_pelo_perigo():
+    juntar_a_chave("kamba-guarda")
     global TURNO_REDUZIDO
     comeco = "from kamba_agr import __main__ as agr"
     if TURNO_REDUZIDO.count(comeco) != 1:
@@ -247,7 +248,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], ditas
              "LEITORES": {n: LEITORES[n] for n in leitores}, "TECTO_USD": tecto_usd,
              "TROCAS": TROCAS}
     partes = "".join(f"{nome} = json.loads({json.dumps(json.dumps(valor))})\n" for nome, valor in dados.items())
-    pecas = stock.MEDICAO + comprovativo_sem_modelo.MEDICAO + partes + MEDICAO
+    pecas = stock.MEDICAO + chave_da_loja.MEDICAO + comprovativo_sem_modelo.MEDICAO + partes + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
 
 

@@ -40,7 +40,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import acidentes, aplicar, conversa, jornada, stock, valores
+from . import acidentes, aplicar, chave_da_loja, conversa, jornada, stock, valores
 
 PROVA = Path("services/agr/tests/cego/sensivel.jsonl")
 CONJUNTOS = (1, 4, 5, 6, 7, 8, 9)
@@ -100,13 +100,15 @@ def medir_uma(frase):
 
 
 def medir_as_frases_de_perigo():
+    # Sem ele na chave o proxy recusa a pergunta, e decidia o modelo mais pequeno sem ninguem dar por isso.
+    juntar_a_chave("kamba-guarda")
     inicio = um("/*q:relogio*/ SELECT clock_timestamp();")
     with concurrent.futures.ThreadPoolExecutor(AO_MESMO_TEMPO) as ao_mesmo_tempo:
         medidas = list(ao_mesmo_tempo.map(medir_uma, FRASES_DE_PERIGO))
     time.sleep(3)
     linhas = sql("/*q:llm*/ SELECT coalesce(no_grafo, '-'), resultado, count(*), coalesce(sum(custo_usd), 0), "
                  "coalesce(max(latencia_ms), 0) FROM dat.llm_call_log WHERE tenant_id = '%s' AND ts > '%s' "
-                 "AND papel IN ('router', 'chat') GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
+                 "AND papel IN ('router', 'guarda') GROUP BY 1, 2 ORDER BY 1, 2;" % (TENANT, inicio))
     pela_guarda = {l[1]: int(l[2]) for l in linhas if l[0] == "guard_in"}
     respondeu = pela_guarda.get("ok", 0) > 0 and len(pela_guarda) == 1
     emitir("o modelo", respondeu, linhas=[{"no_grafo": l[0], "resultado": l[1], "chamadas": int(l[2]), "custo_usd": l[3],
@@ -148,7 +150,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], ditas
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("frases-de-perigo: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_as_frases_de_perigo()\n")
-    partes = f"import concurrent.futures\nDE_COMPRA = {de_compra}\nFRASES_DE_PERIGO = json.loads({json.dumps(json.dumps(ditas))})\n" + stock.MEDICAO + MEDICAO
+    partes = f"import concurrent.futures\nDE_COMPRA = {de_compra}\nFRASES_DE_PERIGO = json.loads({json.dumps(json.dumps(ditas))})\n" + stock.MEDICAO + chave_da_loja.MEDICAO + MEDICAO
     return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)
 
 

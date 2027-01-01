@@ -58,7 +58,7 @@ def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),), de_compra: bool = 
         "Falhou": Falhou, "Cliente": Cliente, "sql": sql, "um": lambda _q: "agora", "TENANT": "t", "exigir": exigir,
         "esperar": lambda f, _s=0: f() or None, "time": mock.Mock(), "concurrent": concurrent,
         "emitir": lambda passo, ok, **ids: emitidos.append((passo, ok, ids)),
-        "DE_COMPRA": de_compra,
+        "DE_COMPRA": de_compra, "juntar_a_chave": lambda _modelo: None,
         "FRASES_DE_PERIGO": [[f"f-{i}", f"frase {i}"] for i in range(len(fins))],
     }
     exec(frases_de_perigo.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso

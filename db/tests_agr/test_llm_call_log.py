@@ -9,6 +9,7 @@
     TestRestricoes          os `CHECK` da revisao `0023`, um a um
     TestAParticao           a `DEFAULT` existe e tem RLS; uma nova nasce sem *trigger*
     TestDowngradeDa0047     o papel `screening` (KAM-192): desce, sobe, e recusa com linhas
+    TestDowngradeDa0222     o papel `guarda` (KAM-607): o mesmo
 
 O que **so** aqui se prova, e nao se prova com uma base falsa:
 
@@ -432,8 +433,8 @@ class TestRestricoes(_ComLlm):
     def test_um_papel_fora_da_lista_fechada(self) -> None:
         self._recusa(papel="encaminhador")
 
-    def test_os_cinco_papeis_passam(self) -> None:
-        """Os da `0023` e o `screening` da `0047` (KAM-192), por extenso.
+    def test_os_seis_papeis_passam(self) -> None:
+        """Os da `0023`, o `screening` da `0047` (KAM-192) e o `guarda` da `0222` (KAM-607), por extenso.
 
         Por extenso **e** pelo `PAPEIS` do servico: so a constante deixava este
         ensaio verde com o papel tirado das duas listas ao mesmo tempo.
@@ -441,7 +442,7 @@ class TestRestricoes(_ComLlm):
         from kamba_agr.llm.aliases import PAPEIS
 
         self.assertIn("screening", PAPEIS)
-        for papel in (*PAPEIS, "router", "chat", "vision", "embed", "screening"):
+        for papel in (*PAPEIS, "router", "chat", "vision", "embed", "screening", "guarda"):
             with self.subTest(papel=papel):
                 self.assertTrue(self.escrever(_linha(self.tenant, papel=papel)), papel)
 
@@ -474,8 +475,8 @@ class TestAParticao(_ComLlm):
         )
         self.assertEqual(linhas, [("llm_call_log_default",)])
 
-    def test_a_particao_herda_o_check_dos_cinco_papeis(self) -> None:
-        """A `0047` reescreve o `CHECK` no pai; a particao tem de o ter igual.
+    def test_a_particao_herda_o_check_dos_seis_papeis(self) -> None:
+        """A `0047` e a `0222` reescrevem o `CHECK` no pai; a particao tem de o ter igual.
 
         E o que faz um `INSERT` na `DEFAULT` (onde caem todas as linhas, porque
         nao ha mensais) aceitar o `screening` — e e no catalogo da particao que
@@ -493,7 +494,7 @@ class TestAParticao(_ComLlm):
         )
         for nome, definicao in linhas:
             with self.subTest(tabela=nome):
-                for papel in ("router", "chat", "vision", "embed", "screening"):
+                for papel in ("router", "chat", "vision", "embed", "screening", "guarda"):
                     self.assertIn(f"'{papel}'", definicao)
 
     def test_o_pai_e_a_particao_tem_rls_force(self) -> None:
@@ -653,6 +654,33 @@ class TestDowngradeDa0047(_ComLlm):
         ((versao,),) = self.consultar("SELECT version_num FROM public.alembic_version")
         self.assertEqual(versao, _a_0047(), "a recusa tem de deixar a base na 0047")
         self.assertIn("'screening'", _definicao_do_check(self.consultar))
+
+
+class TestDowngradeDa0222(_ComLlm):
+    """O `downgrade` tira o `guarda`, e recusa-se com linhas dele (KAM-607)."""
+
+    def tearDown(self) -> None:
+        super().tearDown()
+        if not em_head():
+            alembic_ok("upgrade", "head")
+
+    def test_desce_e_sobe(self) -> None:
+        exigir_base_descartavel()
+        alembic_ok("downgrade", "0221")
+        definicao = _definicao_do_check(self.consultar)
+        self.assertNotIn("'guarda'", definicao)
+        self.assertIn("'screening'", definicao)
+        alembic_ok("upgrade", "head")
+        self.assertIn("'guarda'", _definicao_do_check(self.consultar))
+
+    def test_com_uma_linha_guarda_recusa_se(self) -> None:
+        exigir_base_descartavel()
+        self.assertTrue(self.escrever(_linha(self.tenant, papel="guarda")))
+        resultado = alembic("downgrade", "0221")
+        self.assertNotEqual(resultado.returncode, 0)
+        self.assertIn("append-only", resultado.stderr + resultado.stdout)
+        self.assertEqual(self.consultar("SELECT version_num FROM public.alembic_version"), [("0222",)])
+        self.assertIn("'guarda'", _definicao_do_check(self.consultar))
 
 
 if __name__ == "__main__":

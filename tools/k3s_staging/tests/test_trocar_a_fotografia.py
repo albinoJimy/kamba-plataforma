@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar, carrinho, consulta, conversa, foto_do_produto, jornada, stock, trocar_a_fotografia
+from k3s_staging import aplicar, carrinho, chave_da_loja, consulta, conversa, foto_do_produto, jornada, stock, trocar_a_fotografia
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 RAIZ = Path(__file__).resolve().parents[3]
@@ -61,9 +61,9 @@ def correr(*, flag: str = "ligada", no_painel: str = "ligada", estranha: str = "
             raise Falhou(passo)
 
     espaco = {"json": json, "base64": base64, "Falhou": Falhou, "Cliente": mock.Mock, "TENANT": "t", "SKU": "s",
-              "re": re, "time": mock.Mock(), "ESPACO": "e", "ESPEC": {"lancador": []}, "SEGREDO": "v", "NA_CHAVE": "", "A_LINHA": "",
+              "re": re, "time": mock.Mock(), "ESPACO": "e", "ESPEC": {"lancador": []}, "SEGREDO": "v", "A_LINHA": "",
               "DESENHO": foto_do_produto.DESENHO, "NODE_DA_FOTO": "x", "NODE_DA_TROCA": "y", "AO_FIM": []}
-    exec("import datetime\n" + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + foto_do_produto.MEDICAO  # noqa: S102 - o guiao e nosso
+    exec("import datetime\n" + chave_da_loja.MEDICAO + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + foto_do_produto.MEDICAO  # noqa: S102 - o guiao e nosso
          + trocar_a_fotografia.MEDICAO, espaco)
     espaco.update(kubectl=kubectl, um=um, no_pod=no_pod, no_com=no_com, emitir=emitir, flags_dos_pods=lambda _f: [flag],
                   escrever=lambda *_: {"id": "r", "texto": "", "opcoes": {"art:x": "art:x"}}, esperar=lambda c, _s: c())
@@ -102,8 +102,8 @@ class TestMedicao(unittest.TestCase):
         self.assertIsNone(correr())
         for defeito, passo in (
             ({"flag": ""}, "a flag em cada Pod"),
-            ({"chave": {"chaves": 0}}, "a chave da loja chama a visao"),
-            ({"chave": {"chaves": 1, "modelos": ["kamba-vision"], "resto_igual": False}}, "a chave da loja chama a visao"),
+            ({"chave": {"chaves": 0}}, "a chave da loja chama o kamba-vision"),
+            ({"chave": {"chaves": 1, "modelos": ["kamba-vision"], "resto_igual": False}}, "a chave da loja chama o kamba-vision"),
             ({"linha": 1}, "a linha da visao"),
             ({"no_painel": ""}, "a flag no painel"),
             ({"estranha": "formato"}, "uma que nao e de ensaio recusa-se"),
@@ -133,8 +133,8 @@ class TestMedicao(unittest.TestCase):
         for _ in range(2):
             saida = io.StringIO()
             with mock.patch("urllib.request.urlopen", abrir), mock.patch.dict("os.environ", {"KAMBA_SECRET_LITELLM_MASTER_KEY": "m"}), \
-                    mock.patch("sys.stdin", io.StringIO("tenant-t\n")), contextlib.redirect_stdout(saida):
-                exec(compile(trocar_a_fotografia.NA_CHAVE, "<na-chave>", "exec"), {})  # noqa: S102 - o guiao e nosso
+                    mock.patch("sys.stdin", io.StringIO("tenant-t\nkamba-vision\n")), contextlib.redirect_stdout(saida):
+                exec(compile(chave_da_loja.NA_CHAVE, "<na-chave>", "exec"), {})  # noqa: S102 - o guiao e nosso
             self.assertEqual(json.loads(saida.getvalue()), {"chaves": 1, "modelos": ["kamba-chat", "kamba-vision"], "resto_igual": True})
         self.assertEqual(pedidos, [{"key": "h", "models": ["kamba-chat", "kamba-vision"]}])
 

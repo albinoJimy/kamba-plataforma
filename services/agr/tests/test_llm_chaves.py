@@ -223,7 +223,7 @@ class TestAIdempotencia(unittest.TestCase):
         dados = gerador.ler(raiz)
 
         # Os grupos dos papéis que uma chave de *tenant* pode chamar.
-        papeis_do_agr = {"router", "chat", "vision"}
+        papeis_do_agr = {"router", "chat", "vision", "guarda"}
         de_papel = {
             str(a["nome"]): str(a["papel"]) for a in dados["aliases"]
         }

@@ -361,7 +361,7 @@ class TestAConfiguracaoGerada(_ComCopia):
 
     def test_cada_alias_tem_uma_entrada_com_o_seu_nome(self) -> None:
         for alias in (
-            "kamba-router", "kamba-chat", "kamba-vision", "kamba-embed", "screening-nano"
+            "kamba-router", "kamba-chat", "kamba-vision", "kamba-embed", "screening-nano", "kamba-guarda"
         ):
             with self.subTest(alias=alias):
                 self.assertIn(f"model_name: {alias}\n", self.config)
@@ -443,12 +443,14 @@ class TestOConjuntoDeStaging(_ComCopia):
         self.assertIn('      thinking: {"type": "disabled"}\n', entrada)
         self.assertEqual(texto.count("additional_drop_params"), 2, "so no screening-nano e no kamba-vision")
 
-    def test_prod_so_tem_o_sem_raciocinio_do_router(self) -> None:
+    def test_prod_so_cala_o_router_e_o_guarda(self) -> None:
         # KAM-359, D1 do fundador: o `kamba-router` de prod e o Haiku 5.5, com o
         # raciocinio desligado (o tecto de 16 tokens e de uma palavra).
         texto = self._texto(llm_config.CONFIG)
         self.assertNotIn("additional_drop_params", texto)
-        self.assertEqual(texto.count("thinking"), 1)
+        self.assertEqual(texto.count("thinking"), 2)
+        # KAM-607: o Sonnet 5.5 do `kamba-guarda` recusa o `disabled`, e cala-se assim.
+        self.assertEqual(texto.count('{"type": "between_tools"}'), 1)
 
     def test_tirar_uma_opcao_sem_bump_falha(self) -> None:
         """O canario: a opcao entra no *hash*, e muda-la e um *release*."""
@@ -492,7 +494,7 @@ class TestOConjuntoDeStaging(_ComCopia):
     def _tarifa_no_config(self) -> set[str]:
         self.assertEqual(llm_cli.escrever(self.raiz), 0)
         texto = (self.raiz / self.STAGING.config).read_text("utf-8")
-        # So o screening: o `kamba-chat` de staging e outro modelo, com outra tarifa (KAM-607).
+        # So o screening: o `kamba-guarda` de staging e outro modelo, com outra tarifa (KAM-607).
         texto = texto[texto.index("  - model_name: screening-nano\n"):]
         return set(re.findall(r"^      (\w*cost\w*: .*)$", texto, re.MULTILINE))
 
@@ -509,7 +511,7 @@ class TestOConjuntoDeStaging(_ComCopia):
 
     def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
         self._com_regiao("us")
-        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.5.0"', 'versao: "1.6.0"')
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.6.0"', 'versao: "1.7.0"')
         self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
 
     def test_um_modelo_sem_tarifa_e_recusado(self) -> None:
