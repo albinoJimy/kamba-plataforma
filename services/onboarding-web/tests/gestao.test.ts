@@ -110,7 +110,7 @@ test("o que muda com o caso diz-se: dinheiro ou transferência, uma pessoa parad
 });
 
 test("as listas são as que a base deixa abrir", () => {
-  const naBase = /p_lista NOT IN \(([^)]+)\)/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
+  const naBase = /CHECK \(lista IN \(([^)]+)\)/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
   assert.deepEqual([...LISTAS].sort(), naBase?.sort());
 });
 
