@@ -59,7 +59,7 @@
  * autoriza (`saida`) para quem enviar a usar.
  */
 
-import { eParar } from "../consentimento/parar.ts";
+import { eContinuar, eParar } from "../consentimento/parar.ts";
 import type { BotaoDoAviso } from "../consentimento/contrato.ts";
 import { BOTOES } from "../consentimento/contrato.ts";
 import type { Persona } from "../dono/contrato.ts";
@@ -143,9 +143,32 @@ export interface EntregaDoChr {
      * O tipo e o texto de uma `message` do cliente (KAM-343): o que o espelho no
      * provedor de atendimento mostra ao agente. Ausente num `echo`.
      */
-    readonly mensagem?: { readonly waType: string; readonly texto: string | null };
+    readonly mensagem?: {
+      readonly waType: string;
+      readonly texto: string | null;
+      /** O `id` do botão tocado (KAM-635): sem ele o colega lia «[interactive]». */
+      readonly botao?: string;
+    };
   }): Promise<void>;
 }
+
+/**
+ * Diz ao cliente que a conversa está com a loja, quando ele toca num botão do aviso que já não tem efeito
+ * (KAM-635). **Não levanta**: a mensagem já foi entregue, e repetir o *job* não a entregava melhor.
+ */
+export interface BotaoComPessoa {
+  (toque: {
+    readonly tenantId: string;
+    readonly contactId: string;
+    readonly conversationId: string;
+    readonly channelId: string;
+    readonly phoneNumberId: string;
+    readonly wamid: string;
+  }): Promise<void>;
+}
+
+/** Os botões que não fazem nada com uma pessoa a responder: os do aviso, e o «Falar com um colega» do assistente. */
+const BOTOES_SEM_EFEITO: readonly string[] = [...BOTOES, "falar_com_humano"];
 
 /**
  * A máquina de modos do KAM-018, como o CHR a usa (KAM-327): dispara o
@@ -354,6 +377,8 @@ export class Chr {
   readonly #imagemDoCliente: boolean;
   readonly #comprovativos: boolean;
   readonly #paragem: boolean;
+  readonly #continuarEscrito: boolean;
+  readonly #botaoComPessoa: BotaoComPessoa | undefined;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -377,6 +402,10 @@ export class Chr {
     readonly comprovativos?: boolean;
     /** `true` cala o assistente de uma loja que não pagou a mensalidade (KAM-534). */
     readonly paragem?: boolean;
+    /** `true`: em pausa, «continuar» escrito vale o botão (KAM-635). Espera pelo parecer em `prod`. */
+    readonly continuarEscrito?: boolean;
+    /** Sem ela, um botão do aviso tocado com uma pessoa a responder não tem resposta. */
+    readonly botaoComPessoa?: BotaoComPessoa;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -393,6 +422,8 @@ export class Chr {
     this.#imagemDoCliente = opcoes.imagemDoCliente ?? false;
     this.#comprovativos = this.#imagemDoCliente && (opcoes.comprovativos ?? false);
     this.#paragem = opcoes.paragem ?? false;
+    this.#continuarEscrito = opcoes.continuarEscrito ?? false;
+    this.#botaoComPessoa = opcoes.botaoComPessoa;
   }
 
 
@@ -580,6 +611,23 @@ export class Chr {
     // KAM-534: o que é de uma encomenda já feita passa com o assistente parado, pelo caminho de sempre: o consentimento
     // incluído. As encomendas pagas seguem até ao fim, e o dinheiro do cliente não se perde por a loja nos dever.
     const parado = lojaParada && !(modo === MODO_POR_OMISSAO && (await this.#eDeUmaEncomendaJaFeita(evento, contexto, contactId)));
+    const comPessoa = modo === "humano" || modo === "dono";
+    // KAM-635: em pausa, «continuar» escrito vale o toque no botão, e segue por ele em tudo: a prova, a
+    // pergunta que se retoma, e o aviso de pausa a quem ainda não o recebeu. O texto não se grava: é a escolha.
+    let porEscrito = false;
+    if (
+      this.#continuarEscrito &&
+      modo === "pausada" &&
+      persona === "cliente" &&
+      evento.kind === "message" &&
+      evento.waType === "text" &&
+      evento.texto != null &&
+      eContinuar(evento.texto)
+    ) {
+      const { texto: _texto, ...semTexto } = evento;
+      evento = { ...semTexto, waType: "interactive", botao: BOTAO_CONTINUAR };
+      porEscrito = true;
+    }
     // O modo com que a mensagem se entrega ao dono, quando não é o que fica (ver o «PARAR»).
     let modoDaEntrega: Modo | null = null;
     // O texto já gravado na `agent_messages` (6a), e a pergunta que o «Continuar» retoma (5A).
@@ -643,6 +691,8 @@ export class Chr {
           cliente.query(SQL_ESCOLHER_O_ASSISTENTE, [contexto.tenant_id, conversa.id, quando]),
         );
       }
+      // Só quando retomou mesmo: a palavra que só recebe o aviso não é uma retoma.
+      if (porEscrito && passagem.modo === MODO_POR_OMISSAO) this.#registar?.({ outcome: "chr_continuar_escrito", msg_id: evento.eventKey });
       modo = passagem.modo;
       // shortcut: retoma só a última pergunta pendente (duas antes do «Continuar» dão uma
       // resposta), e uma resposta da loja pelo telemóvel não a marca como respondida; revê-se
@@ -679,8 +729,31 @@ export class Chr {
         wamid: evento.eventKey,
         modo: modoDaEntrega ?? modo,
         // KAM-343: o que o espelho no Chatwoot mostra ao agente, numa conversa em `humano`.
-        mensagem: { waType: evento.waType ?? "desconhecido", texto: evento.texto ?? null },
+        mensagem: {
+          waType: evento.waType ?? "desconhecido",
+          texto: evento.texto ?? null,
+          ...(evento.botao === undefined ? {} : { botao: evento.botao }),
+        },
       });
+      // KAM-635 (I3): um botão do aviso tocado com a conversa já entregue a uma pessoa ficava mudo.
+      // Só quando já o estava: o toque que acabou de a passar já tem a resposta da passagem.
+      if (
+        this.#botaoComPessoa !== undefined &&
+        comPessoa &&
+        processa &&
+        persona === "cliente" &&
+        evento.kind === "message" &&
+        BOTOES_SEM_EFEITO.includes(evento.botao ?? "")
+      ) {
+        await this.#botaoComPessoa({
+          tenantId: contexto.tenant_id,
+          contactId,
+          conversationId: conversa.id,
+          channelId: contexto.channel_id,
+          phoneNumberId: phoneNumberId ?? "",
+          wamid: evento.eventKey,
+        });
+      }
       return this.#entregue(evento, contexto, {
         conversationId: conversa.id,
         contactId,

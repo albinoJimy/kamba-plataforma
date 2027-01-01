@@ -610,6 +610,39 @@ class Jornadas(unittest.TestCase):
         self.assertEqual(self._passagens(cliente)[0][1], "cancelled")
         self.assertEqual(cliente.modo(), "bot", "a conversa saiu das maos de quem escolheu o assistente")
 
+    # KAM-635, decisao do fundador de 2027-01-01: «continuar» escrito, depois do aviso de pausa, vale o botao. E quem
+    # nunca escolhe acaba com a loja, que le que ninguem a pediu, e o botao antigo responde em vez de ficar mudo.
+    def test_20_retomar_por_escrito_depois_do_parar(self) -> None:
+        """Depois do «PARAR», «continuar» escrito devolve ao assistente, e um botao sem efeito tem resposta."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+
+        def parar() -> None:
+            cliente.dizer("PARAR", rotulo="PARAR")
+            if not esperar(lambda: cliente.modo() == "pausada", 30):
+                raise AssertionError(f"o «PARAR» nao pausou a conversa (modo {cliente.modo()!r})")
+
+        parar()
+        cliente.dizer("continuar", rotulo="continuar sem aviso de pausa")
+        self.assertEqual(cliente.modo(), "pausada", "retomou sem o aviso de pausa a frente")
+        cliente.dizer("Continuar.", rotulo="continuar depois do aviso")
+        if not esperar(lambda: cliente.modo() == "bot", 30):
+            raise InvarianteViolada(f"I2: «continuar» escrito nao tirou a conversa de pausada (modo {cliente.modo()!r})")
+        parar()
+        for texto in ("ola", "ainda estao ai?", "quero continuar a compra"):
+            cliente.dizer(texto, rotulo=texto)
+        if not esperar(lambda: cliente.modo() == "humano", 30):
+            raise InvarianteViolada(f"I2: o tecto dos avisos nao passou a conversa (modo {cliente.modo()!r})")
+        motivos = [m for (m,) in self.pilha.ler(
+            "SELECT h.motivo FROM platform.handoffs h JOIN platform.conversations c ON c.id = h.conversation_id "
+            "WHERE c.contact_id = %s", cliente.contacto_id())]
+        self.assertEqual(motivos, ["sem_escolha_no_aviso"], "a loja le que o cliente pediu uma pessoa")
+        antes = len(cliente.textos())
+        cliente.dizer(botao="continuar", rotulo="Continuar com a loja a responder")
+        if not esperar(lambda: any("já está com a loja" in t for t in cliente.textos()[antes:]), 30):
+            raise InvarianteViolada("I3: o botao tocado com a loja a responder ficou mudo")
+        self.assertEqual(cliente.modo(), "humano")
+
     def test_00_conversa_sa(self) -> None:
         """A linha de base: consentir e perguntar dao resposta. Se esta falha, o arnes falha."""
         cliente = Cliente(self.pilha)

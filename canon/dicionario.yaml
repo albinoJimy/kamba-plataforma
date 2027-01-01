@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.373"
+versao_dicionario: "1.374"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40741,6 +40741,32 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.235"
+    conceito: "Flag"
+    canonico: "KAMBA_CONTINUAR_ESCRITO"
+    literais:
+      - "KAMBA_CONTINUAR_ESCRITO"
+    nomes:
+      - "KAMBA_CONTINUAR_ESCRITO"
+    nomes_nota:
+      - "ligada"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "pausada"
+    variantes_literais: []
+  - seccao: "3.235"
+    conceito: "Motivo de uma passagem sem pedido"
+    canonico: "handoffs.motivo = sem_escolha_no_aviso"
+    literais:
+      - "handoffs.motivo"
+      - "sem_escolha_no_aviso"
+    nomes:
+      - "handoffs.motivo"
+      - "sem_escolha_no_aviso"
+    nomes_nota:
+      - "falar_com_a_loja"
     variantes_literais: []
 
 tabelas:

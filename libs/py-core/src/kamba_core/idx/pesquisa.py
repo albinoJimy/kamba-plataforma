@@ -380,7 +380,8 @@ def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
         "product_ref": ref,
         "nome": nome,
         "preco_minor": preco,
-        "preco_tipo": tipo,
+        # KAM-630: um preco a zero nao se vende nem se diz. O numero fica, que o cursor precisa dele.
+        "preco_tipo": "sob_consulta" if preco == 0 else tipo,
         "disponivel": DISPONIVEL.get(_nivel(linha) or ""),
         "fonte": FONTE,
         "lido_em": lido.isoformat() if hasattr(lido, "isoformat") else lido,

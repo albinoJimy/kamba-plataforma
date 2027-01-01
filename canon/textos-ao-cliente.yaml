@@ -57,6 +57,12 @@ textos:
     copias:
       - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DO_AVISO_DE_PAUSA"
 
+  - id: ja_com_a_loja
+    texto: "Esta conversa já está com a loja, que lhe responde aqui assim que puder. Pode escrever o que precisa."
+    accao_seguinte: "escrever o que precisa, e esperar pela loja"
+    copias:
+      - "services/worker-canal/src/entrada.ts#TEXTO_JA_COM_A_LOJA"
+
   # --- Vendedor (AGR) -----------------------------------------------------------
   - id: vendedor_nao_entendi
     texto: "Não encontrei nada no catálogo da loja para o que pediu. Diga-me de outra maneira. Pode também falar com um colega da loja."

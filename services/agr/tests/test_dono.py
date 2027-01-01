@@ -699,6 +699,39 @@ class TestGrafoDoDono(unittest.TestCase):
         backend = test_grafos._ULTIMO_BACKEND[0]
         self.assertEqual(backend.chamadas, {})
 
+    def _quem_pede_o_menu(self, texto: str = "", botao: str | None = None, **deps: Any) -> dict[str, Any]:
+        portas = nos_do_vendedor.Dependencias(tools=None, saida=grafos_mod.SaidaPorLigar(), **deps)
+        estado: dict[str, Any] = {
+            "messages": [{"role": "assistant", "content": "Olá"}, {"role": "user", "content": texto}],
+            "input_kind": "interactive" if botao else "text", "botao": botao, "persona": "dono",
+        }
+        estado |= asyncio.run(nos_do_dono.classify(portas)(estado))
+        self.assertEqual(estado["intent"], "outro")
+        return asyncio.run(nos_do_dono.safe_reply(portas)(estado))["draft"]
+
+    def test_quem_pede_o_menu_le_o_que_se_faz_aqui(self) -> None:
+        """KAM-632: «menu» e o botao «Ver o menu» davam sempre a mesma frase, com o mesmo botao. O modelo nao decide isto."""
+        for pedido in (*({"texto": t} for t in ("menu", "Menu!", "quero ver o menu", "ajuda", "opções", "menu por favor", "bom dia, menu", "qual é o menu?")), {"botao": "menu:ver"}):
+            with self.subTest(pedido):
+                draft = self._quem_pede_o_menu(**pedido, classificador=lambda _t: "catalogo")
+                self.assertEqual(draft["texto"], nos_do_dono.MSG_O_QUE_SE_FAZ_AQUI)
+                self.assertEqual(draft["botoes"], ("falar_com_humano",))
+        for outro in ("quanto vendi hoje?", "imprimes o menu do restaurante?"):
+            with self.subTest(outro):
+                self.assertEqual(self._quem_pede_o_menu(outro)["texto"], nos_do_dono.MSG_FORA_DE_AMBITO)
+
+    def test_o_dono_nunca_recebe_o_botao_do_menu_do_cliente(self) -> None:
+        from kamba_agr.verticais.vendedor.envio import com_saida
+
+        deps = nos_do_vendedor.Dependencias(
+            tools=None, saida=grafos_mod.SaidaPorLigar(), jornada=True, tradutor=True, varias_linhas=True,
+            estado_da_conversa=True, menu_de_entrada=True,
+        )
+        for persona, esperados in (("dono", ("falar_com_humano",)), ("cliente", ("menu:ver", "falar_com_humano"))):
+            with self.subTest(persona):
+                self.assertEqual(com_saida(deps, {"persona": persona}, {}, "x"), (esperados, ()))
+        self.assertEqual(com_saida(deps, {"persona": "dono"}, {"botoes": ("falar_com_humano",)}, "x"), (("falar_com_humano",), ()))
+
     def test_o_classify_nao_aceita_intencao_fora_da_lista(self) -> None:
         deps = nos_do_vendedor.Dependencias(
             tools=None, saida=grafos_mod.SaidaPorLigar(), classificador=lambda _t: "comprar"

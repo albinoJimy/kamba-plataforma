@@ -1086,15 +1086,21 @@ const RASCUNHO_SEM_CATEGORIA = {
 };
 
 /** O `upsertProductDraft` pela porta, com os termos fixos de um arroz e a categoria pedida. */
-async function rascunhoPelaPorta(cliente: ClienteSql, extra: { readonly categoria?: string }) {
+async function rascunhoPelaPorta(cliente: ClienteSql, extra: { readonly categoria?: string }, precoMinor = 1_250_000) {
   const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   return porta.upsertProductDraft(ctx(), {
     sku: SKU,
     nome: "Arroz 5 kg",
     ...extra,
-    atributos: { preco_tipo: "fixo", preco_minor: 1_250_000, stock_modo: "garantido" },
+    atributos: { preco_tipo: "fixo", preco_minor: precoMinor, stock_modo: "garantido" },
   });
 }
+
+test("KAM-630: um rascunho com preco a zero e VALIDATION_ERROR, antes de escrever", async () => {
+  const { cliente, escritas } = baseQueGuarda(null);
+  assert.deepEqual(await rascunhoPelaPorta(cliente, { categoria: "moda" }, 0), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.deepEqual(escritas, []);
+});
 
 test("KAM-209: sem categoria nao se publica, e nada se escreve", async () => {
   const { cliente, visto } = base({ oferta: RASCUNHO_SEM_CATEGORIA });

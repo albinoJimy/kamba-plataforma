@@ -4,7 +4,10 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2. Um contacto sintetico:
 
 1. os textos que cada Pod da entrada tem carregados sao, letra por letra, os da arvore de quem mede, e dizem a versao 4;
 2. o toque em «Saber mais» poe na saida a mensagem que leva esse texto;
-3. o PARAR poe na saida a confirmacao dele, uma so, e a conversa fica em `pausada`.
+3. o PARAR poe na saida a confirmacao dele, uma so, e a conversa fica em `pausada`;
+4. «continuar» escrito recebe o aviso de pausa, e escrito outra vez devolve a conversa ao assistente (KAM-635);
+5. parado outra vez, quem escreve tres mensagens sem escolher passa a loja, com o motivo de quem nao pediu, e o toque no
+   «Continuar» antigo tem resposta.
 
 **Limites.** A base nao guarda o texto de uma mensagem do consentimento, so a chave dela: que a chave leva este texto prova-o o
 `consentimento.test.ts`, com o mesmo codigo. O numero e ficticio, e a Meta recusa a entrega: ve-la num telefone e outra prova.
@@ -77,6 +80,31 @@ def medir_os_textos_do_parar():
     cliente.escrever("PARAR")
     sai_uma(cliente, "PARAR", "registar_revogacao")
     cliente.exigir_modo("PARAR", "pausada")
+    medir_a_retoma_por_escrito(cliente)
+
+
+def medir_a_retoma_por_escrito(cliente):
+    cliente.escrever("continuar")
+    sai_uma(cliente, "continuar sem aviso de pausa", "enviar_aviso")
+    cliente.exigir_modo("continuar sem aviso de pausa", "pausada")
+    cliente.escrever("Continuar.")
+    cliente.exigir_modo("continuar depois do aviso", "bot")
+    cliente.exigir_saida("continuar depois do aviso")
+    cliente.escrever("PARAR")
+    cliente.exigir_modo("PARAR outra vez", "pausada")
+    for texto in ("ola", "ainda estao ai"):
+        cliente.escrever(texto)
+        sai_uma(cliente, "sem escolher: " + texto, "enviar_aviso")
+    cliente.escrever("quero continuar a compra")
+    cliente.exigir_modo("tres mensagens sem escolher", "humano")
+    motivos = [l[0] for l in sql(
+        "/*q:motivos*/ SELECT h.motivo FROM platform.handoffs h JOIN platform.conversations c ON c.id = h.conversation_id "
+        "WHERE c.contact_id = '%s';" % cliente.contacto)]
+    emitir("o motivo que a loja le", motivos == ["sem_escolha_no_aviso"], contact_id=cliente.contacto, motivos=motivos)
+    if motivos != ["sem_escolha_no_aviso"]:
+        raise Falhou("a passagem de quem nao pediu ninguem ficou com os motivos %s" % json.dumps(motivos))
+    cliente.tocar("continuar")
+    sai_uma(cliente, "Continuar com a loja a responder", "ja_com_a_loja")
 '''
 
 

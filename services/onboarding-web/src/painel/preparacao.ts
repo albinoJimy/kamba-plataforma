@@ -66,6 +66,8 @@ export interface EncomendaAPreparar {
   readonly prepara: boolean;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar: boolean;
+  /** O cliente deixou uma observação (KAM-637). Ausente sem ela, e de um COM que ainda não a diz. */
+  readonly observacao?: "ver" | "ao_comecar" | "depois" | "por_ler" | null;
   /** O cliente pediu para a cancelar, e a loja ainda não respondeu (KAM-399). */
   readonly cancelamentoPedido?: boolean;
   readonly falta: {
@@ -73,6 +75,8 @@ export interface EncomendaAPreparar {
     readonly pedeReembolso: boolean;
     readonly linhas: readonly LinhaAPreparar[];
     readonly valorMinor: bigint;
+    /** O que o cliente pode escolher na conversa (KAM-633). Vazio, a conversa passa a uma pessoa da loja. */
+    readonly saidas?: readonly string[];
   } | null;
   readonly porDevolverMinor: bigint;
   readonly devolvidoMinor: bigint;
@@ -84,6 +88,8 @@ export interface ListaDePreparacoes {
   /** A loja confere antes de dar por pronta. */
   readonly conferencia: boolean;
   readonly prazoHoras: number;
+  /** As saídas que a loja activou para um artigo em falta (KAM-633). */
+  readonly saidasActivas?: readonly string[];
 }
 
 /** `motivo` diz porque a acção não se fez: uma das chaves dos `TEXTOS_DAS_RECUSAS`. */
@@ -151,6 +157,20 @@ const CANCELAMENTO_POR_DECIDIR =
 /** O aviso ao cliente nem sempre sai, e a loja não pode contar com ele. */
 const QUANDO_SE_AVISA =
   "O cliente só é avisado se tiver escrito nas últimas 24 horas. Se um colega estiver a falar com ele, o aviso espera. Enquanto não sair, a encomenda mostra «Cliente por avisar».";
+
+/** KAM-633: o que acontece à conversa, dito antes de registar a falta. *Proposta*. */
+const PASSA_A_UMA_PESSOA =
+  "a conversa passa para uma pessoa da loja, e enquanto lá estiver o assistente não responde a este cliente. Fale com ele no atendimento.";
+
+/** Só uma encomenda paga dá escolhas ao cliente, e só as que a loja activou: é a regra do COM (`saidasDaFalta`). */
+function oQueAconteceAoCliente(estado: string, activas: readonly string[]): string {
+  if (estado !== "paga") return `Esta encomenda ainda não está paga, e por isso o cliente não escolhe o que fazer: ${PASSA_A_UMA_PESSOA}`;
+  if (activas.length === 0) {
+    return `O cliente não pode escolher o que fazer: ${PASSA_A_UMA_PESSOA} Para lhe dar a escolha, mude «Artigo em falta» nas definições antes de registar.`;
+  }
+  if (activas.includes("pedir_reembolso")) return "O cliente escolhe na conversa o que prefere.";
+  return `O cliente escolhe na conversa se o pedido segue sem eles. Se não puder seguir, ${PASSA_A_UMA_PESSOA}`;
+}
 
 const ERROS = {
   campos: "Escreva quantas unidades faltam, com um número inteiro.",
@@ -221,7 +241,7 @@ function passos(e: EncomendaAPreparar, conferencia: boolean): string {
 }
 
 /** O formulário do artigo em falta, com uma linha por `sku`. */
-function formularioDaFalta(e: EncomendaAPreparar): string {
+function formularioDaFalta(e: EncomendaAPreparar, activas: readonly string[] | undefined): string {
   if (!e.prepara || e.falta !== null || e.preparacao === null || e.preparacao.estado === "pronta") return "";
   const porSku = new Map<string, LinhaAPreparar>();
   for (const l of e.linhas) porSku.set(l.sku, { ...l, qty: l.qty + (porSku.get(l.sku)?.qty ?? 0) });
@@ -231,9 +251,22 @@ function formularioDaFalta(e: EncomendaAPreparar): string {
         `<label>${escapar(l.nome)}, de ${l.qty} <input name="${escapar(CAMPO_DA_FALTA + l.sku)}" type="number" inputmode="numeric" step="1" min="0" max="${l.qty}" value="0"></label>`,
     )
     .join("\n");
+  // Um COM anterior ao KAM-633 não diz as saídas, e a página não as inventa.
+  const conversa = activas === undefined ? "" : `${oQueAconteceAoCliente(e.estado, activas)} `;
   return `<details><summary>Falta um artigo</summary><form class="accao" data-accao="falta" data-encomenda="${escapar(e.orderId)}">
 <p>Quantas unidades faltam de cada um?</p>${campos}
-<button type="submit" data-confirmar="Registar que faltam estes artigos? ${QUANDO_SE_AVISA}">Registar a falta</button>${SAIDA}</form></details>`;
+<button type="submit" data-confirmar="Registar que faltam estes artigos? ${escapar(conversa)}${QUANDO_SE_AVISA}">Registar a falta</button>${SAIDA}</form></details>`;
+}
+
+/** KAM-633: sem nada para escolher, o cliente não está a decidir, e quem tem de agir é a loja. */
+function quemDecide(e: EncomendaAPreparar): string {
+  const saidas = e.falta?.saidas;
+  if (saidas === undefined) return "O cliente ainda não decidiu.";
+  // As saídas são as de agora: uma falta registada antes de a loja as activar já passou a conversa a uma pessoa.
+  if (saidas.length > 0) return "O cliente ainda não decidiu. Se a conversa estiver com uma pessoa da loja, decida com ele no atendimento.";
+  return e.clientePorAvisar
+    ? "O cliente ainda não sabe, e não tem como escolher na conversa: fale com ele."
+    : "O cliente não tem como escolher na conversa: fale com ele no atendimento. Enquanto a conversa estiver com uma pessoa da loja, o assistente não lhe responde.";
 }
 
 function blocoDaFalta(e: EncomendaAPreparar): string {
@@ -246,7 +279,7 @@ function blocoDaFalta(e: EncomendaAPreparar): string {
   const artigos = `${escapar(linhasEmTexto(falta.linhas))}${valor}`;
   const descontar = e.devolvidoMinor > 0n ? ` Já devolveu ${kz(e.devolvidoMinor)} desta encomenda: desconte-os.` : "";
   if (!falta.pedeReembolso) {
-    return `<p class="aviso">Em falta: ${artigos}. O cliente ainda não decidiu.</p>${resolvida}`;
+    return `<p class="aviso">Em falta: ${artigos}. ${quemDecide(e)}</p>${resolvida}`;
   }
   return `<p class="aviso">Em falta: ${artigos}. O cliente pediu o reembolso.</p>
 <form class="accao" data-accao="reembolso" data-encomenda="${escapar(e.orderId)}" data-versao="${e.version}">
@@ -283,7 +316,26 @@ function linhasAPreparar(e: EncomendaAPreparar): string {
     .join("");
 }
 
-function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
+/**
+ * Que o cliente deixou uma observação (KAM-637), à frente dos artigos: quem prepara não abre o contacto
+ * para saber o que pôr no saco. O texto só se abre com o botão, que é o mesmo pedido registado do
+ * contacto, e nunca vem na lista.
+ */
+function blocoDaObservacao(e: EncomendaAPreparar): string {
+  switch (e.observacao) {
+    case "ver":
+      return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto"><p class="aviso">O cliente deixou uma observação nesta encomenda.${e.prepara && e.preparacao?.estado !== "pronta" ? " Leia-a antes de preparar." : ""}</p>
+<button type="submit">Ver a observação</button> Fica registado que a viu.</form>`;
+    case "depois":
+      return '<p class="aviso">O cliente deixou uma observação. Só a pode ler aqui depois de confirmar o pagamento: até lá, pergunte-lhe no atendimento.</p>';
+    case "ao_comecar":
+      return '<p class="aviso">O cliente deixou uma observação. Pode lê-la aqui assim que carregar em «Começar a preparar».</p>';
+    default:
+      return "";
+  }
+}
+
+function cartao(e: EncomendaAPreparar, { conferencia, saidasActivas }: ListaDePreparacoes): string {
   const { preparacao: p } = e;
   const saiu = jaSaiu(e);
   const porPagar = e.estado === "aguarda_pagamento" || e.estado === "pendente_confirmacao";
@@ -301,7 +353,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const daSaida = saidaLigada() ? blocoDaEntrega(e) + blocoDaSaida(e) : "";
   return `<div class="cartao"><h3>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></h3>
 <p>${passo}${pagamento === "" ? "" : `Pagamento: <strong>${pagamento}</strong><br>`}${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${daSaida}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
+${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}${(e.prepara || saiu) && e.entrega?.estado !== "entregue" ? blocoDaObservacao(e) : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${daSaida}${passos(e, conferencia)}${formularioDaFalta(e, saidasActivas)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {
@@ -313,11 +365,14 @@ export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string
     atrasadas === 0
       ? ""
       : `<p class="aviso" role="alert">${atrasadas === 1 ? "Há 1 encomenda que passou" : `Há ${atrasadas} encomendas que passaram`} do prazo de ${l.prazoHoras} ${l.prazoHoras === 1 ? "hora" : "horas"} da loja sem ficar ${atrasadas === 1 ? "pronta" : "prontas"}.</p>`;
-  const cartoes = (as: readonly EncomendaAPreparar[]): string => as.map((e) => cartao(e, l.conferencia)).join("\n");
+  const porLer = l.encomendas.some((e) => e.observacao === "por_ler")
+    ? '<p class="aviso" role="alert">Não conseguimos ver que encomendas têm uma observação do cliente. Actualize a página antes de preparar.</p>'
+    : "";
+  const cartoes = (as: readonly EncomendaAPreparar[]): string => as.map((e) => cartao(e, l)).join("\n");
   return moldura(
     nonce,
     "Preparação",
-    `${lembrete}${lembreteDasEntregas(saidas)}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
+    `${lembrete}${porLer}${lembreteDasEntregas(saidas)}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
 <h2>Por preparar</h2>${l.haMais ? `<p>Mostram-se ${l.encomendas.length} encomendas, das por preparar às prontas. As outras aparecem à medida que estas saem.</p>` : ""}${abertas.length === 0 ? "<p>Não há encomendas por preparar.</p>" : cartoes(abertas)}
 ${saidas.length === 0 ? "" : `<h2>Entregas</h2>${cartoes(saidas)}`}
 ${prontas.length === 0 ? "" : `<h2>Prontas</h2>${cartoes(prontas)}`}`,

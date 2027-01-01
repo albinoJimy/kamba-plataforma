@@ -64,6 +64,7 @@ import { type AvisoDaMeta, AvisosDaMeta, METRICAS_DOS_AVISOS_DA_META, eDeGestao,
 import { criarFilaDeGestao, criarTrabalhadorDeGestao } from "@kamba/core-ts/avisos_meta/fila_bullmq";
 import { ESPERA_MAXIMA_MS } from "@kamba/core-ts/agr";
 import {
+  type BotaoComPessoa,
   CONSUMIDOR_DO_CHR,
   Chr,
   type EntregaDoChr,
@@ -109,7 +110,7 @@ import {
   tratarCorpo,
 } from "@kamba/core-ts/entrada";
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
-import { type FilaDoEspelho, TENTATIVAS_DA_PASSAGEM, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
+import { type FilaDoEspelho, MOTIVO_SEM_ESCOLHA, TENTATIVAS_DA_PASSAGEM, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade, juntarPin } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
@@ -128,6 +129,7 @@ import { type Recuperar, criarFilaDeRecuperar, criarTrabalhadorDeRecuperar } fro
 import {
   type ClienteSql as ClienteSqlDosModos,
   type EntregaAoDono,
+  BOTAO_DO_COLEGA,
   EsperaPorConversa,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
@@ -199,6 +201,8 @@ const VARIAVEL_DO_HND = "KAMBA_HND_URL";
 const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 /** KAM-384: `ligada` guarda a imagem do cliente e lê a legenda como texto. O AGR desta versão instala-se antes. */
 const VARIAVEL_DA_IMAGEM_DO_CLIENTE = "KAMBA_IMAGEM_DO_CLIENTE";
+/** KAM-635: `ligada`, em pausa «continuar» escrito vale o botão. Em `prod` espera pelo parecer. */
+const VARIAVEL_DO_CONTINUAR_ESCRITO = "KAMBA_CONTINUAR_ESCRITO";
 /** KAM-402: com a de cima, guarda o PDF do cliente e insiste na descarga. `ligada` também no AGR e no painel. */
 const VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA";
 /** De quanto em quanto tempo se conta quantos numeros tem um aviso em vigor. */
@@ -517,8 +521,15 @@ export function cargaDoEspelho(entrega: EntregaAoDono): Readonly<Record<string, 
   };
 }
 
+/** Os botões que o colega lê pelo nome (KAM-635). O título que a Meta devolve não se lê: o `id` é que é nosso. */
+const TITULOS_DO_ESPELHO = new Map<string, string>([...Object.entries(TITULOS_DOS_BOTOES), [BOTAO_DO_COLEGA, "Falar com um colega"]]);
+
 /** Uma imagem com legenda (KAM-384) leva as duas coisas, para o colega saber que havia imagem. */
-function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: string | null }): string {
+function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: string | null; readonly botao?: string }): string {
+  if (mensagem.texto === null && mensagem.botao !== undefined) {
+    const titulo = TITULOS_DO_ESPELHO.get(mensagem.botao);
+    return titulo === undefined ? "[o cliente tocou num botão]" : `[o cliente tocou em «${titulo}»]`;
+  }
   const tipo = `[${mensagem.waType}]`;
   if (mensagem.texto === null) return tipo;
   return mensagem.waType === "image" ? `${tipo} ${mensagem.texto}` : mensagem.texto;
@@ -606,9 +617,10 @@ export function modoPeloHnd(d: {
         conversation_id: conversationId,
         handoff_id: handoffId,
         // O mesmo motivo nos dois botões: a passagem nasce na entrada, sem grafo do AGR
-        // (`MOTIVOS_SEM_GRAFO`). Só o resumo que o agente lê diz quem a pediu.
-        motivo: "falar_com_a_loja",
-        resumo: origem.pedido === "colega" ? RESUMO_DO_COLEGA : RESUMO_DA_LOJA,
+        // (`MOTIVOS_SEM_GRAFO`). O de quem não pediu é outro (KAM-635): a ficha dizia que pedira.
+        motivo: origem.pedido === "sem_escolha" ? MOTIVO_SEM_ESCOLHA : "falar_com_a_loja",
+        resumo:
+          origem.pedido === "sem_escolha" ? RESUMO_SEM_ESCOLHA : origem.pedido === "colega" ? RESUMO_DO_COLEGA : RESUMO_DA_LOJA,
       };
       const pedidoEm = new Date().toISOString();
       let porConfigurar = false;
@@ -670,6 +682,27 @@ export function modoPeloHnd(d: {
 export const RESUMO_DA_LOJA = "O cliente pediu para falar com a loja no aviso de consentimento.";
 /** O do «Falar com um colega» do assistente, com a conversa em pausa (KAM-343, decisão 3A). */
 export const RESUMO_DO_COLEGA = "O cliente pediu para falar com um colega, com a conversa em pausa.";
+
+/** O de quem não pediu ninguém: escreveu em vez de tocar num botão, depois do tecto dos avisos (KAM-635). */
+export const RESUMO_SEM_ESCOLHA =
+  "O cliente não pediu uma pessoa. Escreveu sem escolher entre Continuar e Falar com a loja, e o assistente não pode responder sem essa escolha.";
+
+/**
+ * O que o cliente recebe ao tocar num botão do aviso com a conversa já com a loja (KAM-635). *Proposta*,
+ * como os outros textos novos: `canon/textos-ao-cliente.yaml`.
+ */
+export const TEXTO_JA_COM_A_LOJA =
+  "Esta conversa já está com a loja, que lhe responde aqui assim que puder. Pode escrever o que precisa.";
+
+/** A resposta a esse toque. Uma por toque, e a falha fica no registo. */
+export function respostaAoBotaoMudo(avisar: EnviarAviso, log?: Logger): BotaoComPessoa {
+  return async ({ wamid, ...destino }) => {
+    const saiu = await avisar({ ...destino, idempotencyKey: `chr:ja_com_a_loja:${wamid}` }, { texto: TEXTO_JA_COM_A_LOJA, botoes: [] }).catch(
+      () => null,
+    );
+    if (saiu === null) log?.warn({ outcome: "botao_sem_resposta", tenant_id: destino.tenantId });
+  };
+}
 
 /**
  * O que o cliente recebe quando o «Falar com a loja» não abre a passagem (KAM-343,
@@ -1442,6 +1475,8 @@ async function principal(): Promise<void> {
     comprovativos,
     // KAM-534: o assistente de uma loja que não pagou a mensalidade cala-se. Desligada por omissão.
     paragem: paragemLigada(process.env),
+    continuarEscrito: process.env[VARIAVEL_DO_CONTINUAR_ESCRITO]?.trim() === "ligada",
+    botaoComPessoa: respostaAoBotaoMudo(enviarAviso, log),
     // KAM-395: o pin do cliente entra, cifrado, na morada que se esta a recolher.
     ...(process.env[BANDEIRA_DA_MORADA]?.trim() === "1"
       ? {

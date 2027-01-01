@@ -348,6 +348,8 @@ services:
       COM_MORADA_DE_ENTREGA: "1"
       # KAM-384: a imagem do cliente guarda-se e a legenda le-se como texto. So em staging, para medir.
       KAMBA_IMAGEM_DO_CLIENTE: ligada
+      # KAM-635: em pausa, «continuar» escrito vale o botao. So em staging, ate ao parecer.
+      KAMBA_CONTINUAR_ESCRITO: ligada
       # KAM-402: o PDF do cliente com uma transferencia por pagar, e a nova tentativa de descarga. A mesma
       # flag no `agr`, no `onboarding-web` e no `onboarding-lote`; pede a de cima.
       KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada

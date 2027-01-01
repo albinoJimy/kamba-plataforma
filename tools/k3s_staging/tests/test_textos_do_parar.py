@@ -52,10 +52,22 @@ class No:
     def __init__(self, defeito: str = "") -> None:
         self.defeito = defeito
         self.contacto, self.wamids, self.chaves = "c", [], []
+        self.modo, self.avisos = "bot", 0
 
     def escrever(self, texto: str) -> None:
         self.wamids.append(f"wamid.{len(self.wamids)}")
-        accao = {"ola": "enviar_aviso", "saber_mais": "enviar_politica", "PARAR": "registar_revogacao"}[texto]
+        retoma = texto in ("continuar", "Continuar.") and self.defeito != "nao retoma"
+        accao = {"saber_mais": "enviar_politica", "PARAR": "registar_revogacao"}.get(texto, "enviar_aviso")
+        if texto == "PARAR":
+            self.modo, self.avisos = "pausada", 0
+        elif self.modo == "humano":
+            accao = "nada" if self.defeito == "botao mudo" else "ja_com_a_loja"
+        elif self.modo == "pausada" and retoma and (self.avisos or self.defeito == "retoma sem aviso"):
+            self.modo, accao = "bot", "agr"
+        elif self.modo == "pausada" and self.avisos == 2:
+            self.modo, accao = "humano", "passou"
+        elif self.modo == "pausada":
+            self.avisos += 1
         if self.defeito == f"aviso em vez de {texto}":
             accao = "enviar_aviso"
         self.chaves += [f"{accao}:{self.wamids[-1]}"] * (2 if self.defeito == f"dobra {texto}" else 1)
@@ -66,10 +78,12 @@ class No:
         pass
 
     def exigir_modo(self, _rotulo: str, modo: str) -> None:
-        if self.defeito == "nao pausa":
+        if self.defeito == "nao pausa" or self.modo != modo:
             raise Falhou(modo)
 
     def sql(self, pergunta: str) -> list[list[str]]:
+        if "q:motivos" in pergunta:
+            return [["falar_com_a_loja" if self.defeito == "motivo falso" else "sem_escolha_no_aviso"]]
         return [["id", "failed", "1"] for c in self.chaves if f"= '{c}'" in pergunta]
 
     def kubectl(self, *_partes: str, **_opcoes: object) -> SimpleNamespace:
@@ -94,7 +108,8 @@ class TestVeredicto(unittest.TestCase):
         medir()
 
     def test_cada_defeito_reprova(self) -> None:
-        for defeito in ("Pod antigo", "Pod calado", "sem Pods", "aviso em vez de saber_mais", "aviso em vez de PARAR", "dobra PARAR", "nao pausa"):
+        for defeito in ("Pod antigo", "Pod calado", "sem Pods", "aviso em vez de saber_mais", "aviso em vez de PARAR", "dobra PARAR", "nao pausa",
+                        "nao retoma", "retoma sem aviso", "motivo falso", "botao mudo"):
             with self.subTest(defeito), self.assertRaises(Falhou):
                 medir(defeito)
 

@@ -201,12 +201,15 @@ export function precoDisplay(
  *
  * Sem `preco_valido_ate` não há prazo, e um preço sem prazo não vence: é o caso
  * comum, porque a coluna é anulável no §5.4.
+ *
+ * **Um preço a zero lê-se `sob_consulta`** (KAM-630). Não se grava desde então, mas pode estar
+ * na base, e dizer «0 Kz» ao cliente é prometer o artigo de graça. O `resolverLinha` recusa-o.
  */
 export function precoTipoEfectivo(
   termos: TermosDaOferta,
   agora: Date,
 ): PrecoTipo {
-  if (termos.precoTipo === SOB_CONSULTA) return SOB_CONSULTA;
+  if (termos.precoTipo === SOB_CONSULTA || termos.precoMinor === 0n) return SOB_CONSULTA;
   if (termos.precoValidoAte === null) return termos.precoTipo;
   return Date.parse(termos.precoValidoAte) <= agora.getTime()
     ? A_PARTIR_DE
@@ -223,7 +226,7 @@ export function precoTipoEfectivo(
  * em silêncio.
  */
 export function precoVencido(termos: TermosDaOferta, agora: Date): boolean {
-  if (termos.precoTipo === SOB_CONSULTA) return false;
+  if (termos.precoTipo === SOB_CONSULTA || termos.precoMinor === 0n) return false;
   if (termos.precoValidoAte === null) return false;
   return Date.parse(termos.precoValidoAte) <= agora.getTime();
 }
@@ -304,7 +307,7 @@ export function vistaDaOferta(
     // coluna mesmo num preço vencido: o modo efectivo (`a_partir_de`) vai no
     // `precoTipo`, e é ele que diz ao renderizador que o número é um mínimo.
     nome: termos.nome,
-    precoMinor: termos.precoMinor,
+    precoMinor: efectivo === SOB_CONSULTA ? null : termos.precoMinor,
     currency: termos.currency,
     // KAM-334: a quantidade só sai num `garantido`, que é o único modo em que a
     // reserva da `0033` a sustenta; nos outros dois o número está por confirmar

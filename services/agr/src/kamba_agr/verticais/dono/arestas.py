@@ -52,7 +52,8 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: pela regra do 1.0.1: nenhum no nem campo do estado entra ou sai.
 #: **1.0.3:** o KAM-432 junta a intencao `aprovar_pedido`, do `classify` ao `confirm`: o dono aceita
 #: ou recusa um pedido. *Patch*, pela mesma regra.
-VERSAO_DO_GRAFO: Final = "1.0.3"
+#: **1.0.4:** o KAM-632: «menu» diz o que se faz neste canal, e o «Ver o menu» do cliente nao lhe chega. *Patch*.
+VERSAO_DO_GRAFO: Final = "1.0.4"
 
 #: O piso do criterio 10 do KAM-118: reutilizados / total.
 REAPROVEITAMENTO_MINIMO: Final = 0.70

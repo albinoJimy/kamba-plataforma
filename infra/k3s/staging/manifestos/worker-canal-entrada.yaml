@@ -75,6 +75,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
                   value: "ligada"
+                - name: "KAMBA_CONTINUAR_ESCRITO"
+                  value: "ligada"
                 - name: "KAMBA_DEFINICOES_DA_LOJA"
                   value: "ligada"
                 - name: "KAMBA_ENV"

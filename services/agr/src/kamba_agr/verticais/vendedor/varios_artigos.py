@@ -13,7 +13,7 @@ quando o artigo achado com a frase inteira nao tem todas as palavras dela.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from ...validador.normalizacao import PALAVRAS_DE_NUMERO
@@ -38,7 +38,16 @@ _TALVEZ_OUTRO: Final = re.compile(
 #: O que se diz a volta do pedido e nao nomeia nada: «para a minha mãe», «quanto fica?».
 _A_VOLTA: Final = re.compile(
     r"[\s,.;]*(?:\be\s+)?\bquanto\s+(?:e|fica|custa|da|sao|ficam|custam|pago)\b[^,;\n]*$|"
-    r"\bpara\s+(?:(?:a|o|as|os)\s+)?(?:minhas?|meus?|nossas?|nossos?)\s+\w+|\bpara\s+(?:amanha|hoje|mim|logo)\b"
+    r"\b(?:para|pra|pro)\s+(?:(?:a|o|as|os)\s+)?(?:minhas?|meus?|nossas?|nossos?)\s+\w+|\b(?:para|pra)\s+(?:amanha|hoje|mim|logo|ja)\b|"
+    # KAM-631. «pra levantar hoje», «para entrega amanhã de manhã»: o modo pergunta-se depois do resumo.
+    r"\b(?:para|pra)\s+(?:(?:eu|ir|vir|a|me)\s+)*(?:levantar|levantamento|buscar|recolher|entregar(?:em)?|entrega|levar)\b"
+    r"(?:\s+(?:ja|hoje|amanha|agora|logo|ai|aqui|ainda|de\s+(?:manha|tarde|noite)|(?:a|na|da)\s+(?:tarde|noite|loja)|(?:em|ao)\s+(?:casa|domicilio)|"
+    r"(?:na|no|ate)\s+(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira|\s+feira)?|(?:as|pelas)\s+\d{1,2}(?:\s*h(?:oras)?|[:h]\d{2})?\b))*"
+)
+#: «suporte para 2 televisores», «mochila para levar 2 portáteis», «faqueiro com 6 colheres»: o numero descreve o artigo.
+_DESCREVE: Final = re.compile(
+    rf"\b(?:{_NUMERO}|\d{{1,3}})\s+[a-z]+(?:\s+(?!(?:e|mais)\b)[a-z]+){{0,3}}?\s+"
+    rf"(?:com|(?:para|pra|pro)(?:\s+(?!(?:e|mais|as|pelas)\b)[a-z]+){{0,2}})\s+(?=(?!uma?\b)(?:{_NUMERO}|\d{{1,3}})\b)"
 )
 _NAO_NOMEIAM: Final = frozenset(
     "vou vamos bom boa bons boas dia dias tarde tardes noite noites ola oi alo mano mana amigo amiga irmao irma "
@@ -48,13 +57,20 @@ _NAO_NOMEIAM: Final = frozenset(
 _PEDE_A_MEDIDA: Final = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:kg|kgs|quilos?|l|lt|litros?|metros?|m)\s+(?:de|do|da)\b")
 
 
+def _descreve(dito: str) -> Callable[[int], bool]:
+    """Se uma posicao cai num numero que descreve o artigo, e nao num pedido novo."""
+    trocos = [m.span() for m in _DESCREVE.finditer(dito)]
+    return lambda posicao: any(inicio <= posicao < fim for inicio, fim in trocos)
+
+
 def _limpa(texto: str) -> tuple[str, str]:
     """`(a frase sem o que se diz a volta, a mesma sem acentos)`, com as mesmas posicoes."""
     limpo = texto.strip()
     dito = sem_acento_minusculo(limpo)
     if len(dito) != len(limpo):
         return limpo, ""
-    for a_mais in reversed(list(_A_VOLTA.finditer(dito))):
+    descreve = _descreve(dito)
+    for a_mais in reversed([m for m in _A_VOLTA.finditer(dito) if not descreve(m.start())]):
         limpo, dito = (t[: a_mais.start()] + t[a_mais.end() :] for t in (limpo, dito))
     return limpo, dito
 
@@ -63,8 +79,10 @@ def _partir(texto: str, corte: re.Pattern[str]) -> tuple[str, ...]:
     limpo, dito = _limpa(texto)
     if not dito or "?" in limpo:
         return (texto,)
-    partes, inicio = [], 0
+    partes, inicio, descreve = [], 0, _descreve(dito)
     for achado in corte.finditer(dito):
+        if descreve(achado.start()):
+            continue
         partes.append(limpo[inicio : achado.start()].strip())
         inicio = achado.end()
     partes.append(limpo[inicio:].strip())
@@ -93,15 +111,25 @@ def talvez_varios(texto: str) -> tuple[str, ...]:
 
 
 def _singular(palavra: str) -> str:
-    """«azuis» e «azul»; o resto do plural ja o tira o `palavras_soltas`."""
-    lido = re.fullmatch(r"(\w+[aeou])i", palavra)
-    return f"{lido[1]}l" if lido else palavra
+    """«azuis» e «azul», «carregadores» e «carregador», «garrafões» e «garrafão»: o `palavras_soltas` so tira o «s».
+
+    So serve para comparar, e aplica-se aos dois lados: «torre» fica «torr» no pedido e no nome.
+    """
+    for plural, singular in ((r"(\w+[aeou])i", "l"), (r"(\w+[rz])e", ""), (r"(\w+)[ao]e", "ao"), (r"(\w+[aeiou])n", "m")):
+        lido = re.fullmatch(plural, palavra)
+        if lido:
+            return lido[1] + singular
+    return palavra
 
 
 def _palavras_do_artigo(texto: str) -> list[str]:
+    return _que_nomeiam(_limpa(texto)[1] or texto)
+
+
+def _que_nomeiam(texto: str) -> list[str]:
     return [
         _singular(p)
-        for p in palavras_soltas(_limpa(texto)[1] or texto)
+        for p in palavras_soltas(texto)
         if not {p, p + "s"} & _SEM_ARTIGO and not {p, p + "s"} & _NAO_NOMEIAM
     ]
 
@@ -113,7 +141,7 @@ def diz_o_artigo(pedido: str, nome: str) -> bool:
         return False
     # A primeira palavra do nome, e nao a primeira que sobra: «Meia Branca» nao e «uma branca».
     primeira = re.search(r"[a-z0-9]+", sem_acento_minusculo(nome))
-    return len(set(pedidas)) > 1 or (primeira is not None and pedidas[0] in palavras_soltas(primeira[0]))
+    return len(set(pedidas)) > 1 or (primeira is not None and pedidas[0] in map(_singular, palavras_soltas(primeira[0])))
 
 
 async def procurar_os_artigos(
@@ -137,7 +165,8 @@ async def procurar_os_artigos(
             for c in lido.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx and diz_o_artigo(pedido, str(c.get("nome") or ""))
         ]
-        inteiros = [c for c in candidatos if set(_palavras_do_artigo(str(c["nome"]))) == set(_palavras_do_artigo(pedido))]
+        # O nome le-se inteiro: um «Saco para entrega» nao e so um saco (KAM-631).
+        inteiros = [c for c in candidatos if set(_que_nomeiam(str(c["nome"]))) == set(_palavras_do_artigo(pedido))]
         escolhidos = inteiros or candidatos
         quantidade = ler_quantidade(pedido, str(escolhidos[0]["nome"])) if escolhidos else None
         if (

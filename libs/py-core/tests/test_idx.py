@@ -264,6 +264,12 @@ class TestPesquisar(unittest.TestCase):
         self.assertNotIn("score", linha)
         self.assertIn((pesquisa.SQL_TECTO, ("1500",)), ligacao.chamadas)
 
+    def test_um_preco_a_zero_sai_sob_consulta(self) -> None:
+        """KAM-630: «quero 2» de um artigo a 0 Kz nao o leva ao carrinho. O numero fica para o cursor."""
+        ligacao = _Ligacao([("a", "a", "A", 0, "fixo", "agora", 0.01, "com_stock", None)])
+        (linha,) = pesquisa.pesquisar(ligacao, self.TENANT, "a")
+        self.assertEqual((linha["preco_tipo"], linha["preco_minor"]), ("sob_consulta", 0))
+
     def test_sem_tecto_nao_se_toca_no_statement_timeout(self) -> None:
         ligacao = _Ligacao()
         pesquisa.candidatos(ligacao, self.TENANT, "a")

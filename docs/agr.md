@@ -670,8 +670,8 @@ mesmo número estaria a implementá-lo por acidente.
 - **«Cancelar» não tira a conversa de um pedido por pagar (KAM-597).** Só o cancelamento feito no COM, ou o COM dizer que já não há pedido, muda o `stage`.
 - **Na dúvida, a morada pergunta-se (KAM-598).** O que tanto pode ser a morada como outra conversa («estou no hospital») guarda-se no COM, a `entrega` leva a marca `duvida` e o pedido não se regista sem resposta a «É esta a morada da entrega?». O modelo não entra (KAM-395).
 - **Uma lista já respondida não muda nada por uma posição (KAM-598).** `opcoes_abertas` deixa de a dar; quem precisa da leitura crua usa `ultimas_opcoes`. O nome de outro bairro continua a trocá-lo.
-- **Vários artigos numa frase juntam-se todos (KAM-598)**, no `varios_artigos.py`: um pedido, uma pesquisa, até cinco. Só entra o artigo cujo nome tem todas as palavras pedidas, e o que falta diz-se. Só com a `KAMBA_ESTADO_DA_CONVERSA`.
-- **Nenhuma resposta fica sem saída (KAM-599).** A regra está num só sítio, `saidas_do_ecra.py`, e aplica-se no `send`: com carrinho junta «Ver o carrinho», e a uma resposta sem opções junta também «Falar com um colega». As opções do nó não mudam. Um ecrã só com essas saídas não é uma pergunta, e o `opcoes_abertas.py` salta-o. Um nó novo não tem de fazer nada; o `test_saidas_do_ecra.py` falha se uma resposta lhe fugir. Só com a `KAMBA_ESTADO_DA_CONVERSA` e a `KAMBA_MENU_DE_ENTRADA`.
+- **Vários artigos numa frase juntam-se todos (KAM-598)**, no `varios_artigos.py`: um pedido, uma pesquisa, até cinco. Só entra o artigo cujo nome tem todas as palavras pedidas, e o que falta diz-se. Só com a `KAMBA_ESTADO_DA_CONVERSA`. O modo de receber e a hora não contam como nome, e um número que descreve o artigo («suporte para 2 televisores») não é outro pedido (KAM-631).
+- **Nenhuma resposta fica sem saída (KAM-599).** A regra está num só sítio, `saidas_do_ecra.py`, e aplica-se no `send`: com carrinho junta «Ver o carrinho», e a uma resposta sem opções junta também «Falar com um colega». As opções do nó não mudam. Um ecrã só com essas saídas não é uma pergunta, e o `opcoes_abertas.py` salta-o. Um nó novo não tem de fazer nada; o `test_saidas_do_ecra.py` falha se uma resposta lhe fugir. Só com a `KAMBA_ESTADO_DA_CONVERSA` e a `KAMBA_MENU_DE_ENTRADA`. Ao dono nunca se junta «Ver o menu», que é do cliente; quem lhe pede um menu lê o que se faz ali (KAM-632). E um valor solto dele, sem nada à espera, diz isso; com vários pedidos, traz a referência de cada um (KAM-636).
 - **A tabela é o `test_tabela_da_compra.py`**: treze pontos por dezassete frases, sobre o grafo inteiro. Quem muda o que uma frase faz corrige a casa dela no mesmo PR, e uma casa por decidir faz falhar o ensaio.
 
 ### O que este ticket não liga
@@ -1982,7 +1982,8 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **Com um colega**, a conversa do Chatwoot recebe uma nota privada, pela rota `POST /internal/nota` do HND. É só então que se
   conta `entregue_ao_hnd`. Com o dono ou em pausa não há nota: o painel mostra «Cliente por avisar».
 - **Na volta ao assistente**, por qualquer caminho, sai **um** aviso por pedido, com o pedido relido. O que já não é verdade
-  cala-se, com o motivo escrito na linha. Se foi uma mensagem do cliente que devolveu a conversa, a resposta dela sai primeiro.
+  cala-se, com o motivo escrito na linha. Se foi uma mensagem do cliente que devolveu a conversa, a resposta dela sai primeiro;
+  se foi a loja que a devolveu, o aviso não espera por essa mensagem, que era para o colega (KAM-634).
 - **O `conversation.mode_changed` e o `conversation.notice_held` fazem a mesma coisa**: ler o modo de agora, sob a tranca, e agir
   sobre o que está guardado. Por isso a ordem em que chegam não importa.
 - **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
@@ -3399,3 +3400,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.125 | 2027-01-01 | KAM-626 | §7-J e §7-I: perto do fim do tecto da loja pára a conversa, e o perigo continua |
 | 1.126 | 2027-01-01 | KAM-614 | §7-F: um envio já aceite não se lê outra vez, e a categoria da fotografia é a da loja |
 | 1.127 | 2027-01-01 | KAM-629 | §4 e §5: as quatro variáveis que o `langsmith` lê ficam impostas a `false` |
+| 1.128 | 2027-01-01 | KAM-631, KAM-632 | §7-B: os vários artigos no plural e com o modo de receber, e o menu do cliente que não chega ao dono |
+| 1.129 | 2027-01-01 | KAM-634 | §7-F: um aviso guardado não espera pela resposta a uma mensagem que um colega já tratou |
+| 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |

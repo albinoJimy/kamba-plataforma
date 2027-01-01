@@ -358,12 +358,16 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.assertEqual(evento, {"order_id": encomenda, "excepcao": "artigo_em_falta", "falta_id": r["faltaId"]})
         lida = self.do_cliente(encomenda)["preparacao"]["falta"]
         self.assertEqual((lida["saidas"], [(l["sku"], l["qty"]) for l in lida["linhas"]]), ([], [(SKU, 1)]))
+        # KAM-633: o painel le o mesmo, para nao dizer que o cliente «ainda nao decidiu».
+        self.assertEqual(self.da_loja(encomenda)["falta"]["saidas"], [])
         # Nenhuma activa: o toque num botao que nao se ofereceu nao se cumpre.
         self.assertEqual(self.escolher(r["faltaId"], "seguir_sem_ele")["motivo"], "saida_indisponivel")
         self.definir("falta_seguir", True)
         self.assertEqual(self.do_cliente(encomenda)["preparacao"]["falta"]["saidas"], ["seguir_sem_ele"])
         self.definir("falta_reembolso", True)
         self.assertEqual(self.do_cliente(encomenda)["preparacao"]["falta"]["saidas"], ["seguir_sem_ele", "pedir_reembolso"])
+        self.assertEqual(self.da_loja(encomenda)["falta"]["saidas"], ["seguir_sem_ele", "pedir_reembolso"])
+        self.assertEqual(self.valor("preparations", {})["saidasActivas"], ["seguir_sem_ele", "pedir_reembolso"])
         # Com a falta por resolver a encomenda nao fica pronta, nem se regista outra.
         self.assertTrue(self.passo(encomenda, "em_conferencia", 1)[1]["valor"]["feito"])
         self.assertEqual(self.passo(encomenda, "pronta", 2)[1]["valor"]["motivo"], "artigo_em_falta")
@@ -529,6 +533,7 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.passo(encomenda, "em_preparacao", 0)
         falta = self.falta(encomenda, (OUTRO, 1))["faltaId"]
         self.assertEqual(self.do_cliente(encomenda)["preparacao"]["falta"]["saidas"], [])
+        self.assertEqual(self.da_loja(encomenda)["falta"]["saidas"], [])
         for _ in range(2):
             self.assertTrue(self.valor("resolve-missing-item", {"falta_id": falta})["feito"])
         self.pronta(encomenda)

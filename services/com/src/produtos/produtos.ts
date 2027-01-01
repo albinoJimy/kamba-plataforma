@@ -469,7 +469,8 @@ export function validarRascunho(
   // recusas de domínio como resposta (ver o `Resultado` do contrato).
   if (rascunho.precoTipo === SOB_CONSULTA && temPreco) return "VALIDATION_ERROR";
   if (rascunho.precoTipo !== SOB_CONSULTA && !temPreco) return "VALIDATION_ERROR";
-  if ((rascunho.precoMinor ?? 0n) < 0n) return "VALIDATION_ERROR";
+  // KAM-630: um preço a zero não é uma oferta. Não se cobra (`payment_charges_amount_ck`), e quase sempre é engano.
+  if (temPreco && (rascunho.precoMinor ?? 0n) <= 0n) return "VALIDATION_ERROR";
   // KAM-209: a categoria é da lista fechada. O tipo já o diz; isto é para quem
   // chega por JSON, e a base recusa-a de qualquer modo (`offer_terms_categoria_ck`).
   if (rascunho.categoria !== undefined && !eCategoriaDeProduto(rascunho.categoria)) return "VALIDATION_ERROR";
@@ -1080,7 +1081,7 @@ export async function alterarOferta(
   } else {
     if (!(PRECO_TIPOS as readonly string[]).includes(a.preco.tipo)) return erro("VALIDATION_ERROR");
     if ((a.preco.tipo === SOB_CONSULTA) !== (a.preco.minor === null)) return erro("VALIDATION_ERROR");
-    if (a.preco.minor !== null && a.preco.minor < 0n) return erro("VALIDATION_ERROR");
+    if (a.preco.minor !== null && a.preco.minor <= 0n) return erro("VALIDATION_ERROR"); // KAM-630
   }
   if (a.stock !== undefined && (!Number.isSafeInteger(a.stock) || a.stock < 0)) {
     return erro("VALIDATION_ERROR");

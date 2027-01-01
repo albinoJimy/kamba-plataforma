@@ -253,7 +253,7 @@ function lerPreco(
   if (modo === SOB_CONSULTA) return kz === undefined ? { tipo: SOB_CONSULTA, minor: null } : "preco_em_sob_consulta";
   if (kz === undefined) return "preco_em_falta";
   const inteiro = inteiroDe(kz);
-  if (inteiro === null) return "preco_invalido";
+  if (inteiro === null || inteiro === 0n) return "preco_invalido"; // KAM-630: zero não é um preço
   const minor = inteiro * 100n;
   if (minor > maximoMinor) return "preco_acima_do_maximo";
   return { tipo: modo as PrecoTipo, minor };

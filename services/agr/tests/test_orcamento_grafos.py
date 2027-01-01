@@ -16,6 +16,7 @@ import hashlib
 import re
 import unittest
 import uuid
+from types import SimpleNamespace
 from typing import Any, Final
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -883,9 +884,48 @@ class TestARespostaDoDono(unittest.TestCase):
         self.assertEqual([r[2] for r in self.respostas], [b.quote_id])
 
     def test_sem_referencia_e_com_dois_pendentes_pergunta_qual(self) -> None:
-        _final, texto, botoes = self._turno(PortaDoDono([_pendente(), _pendente("SKU-301")]), "120 mil")
+        a, b = _pendente(), _pendente("SKU-301")
+        _final, texto, botoes = self._turno(PortaDoDono([a, b]), "120 mil")
         self.assertIn(nos_do_dono.MSG_QUAL_PEDIDO, texto)
+        # KAM-636: a referencia que se pede vai na mesma mensagem.
+        self.assertIn(f"{a.referencia}: {a.sku}\n{b.referencia}: SKU-301", texto)
         self.assertEqual((self.respostas, botoes), ([], ()))
+
+    def test_um_valor_sem_nenhum_pedido_nao_pede_uma_referencia(self) -> None:
+        """KAM-636: o dono escrevia «1500» e pediam-lhe uma referencia ORC que nunca viu."""
+        janela = dataclasses.replace(_pendente(), estado=regras.AGUARDA_JANELA)
+        for abertos in ([], [janela]):
+            with self.subTest(abertos=abertos):
+                _final, texto, botoes = self._turno(PortaDoDono(abertos), "1500")
+                self.assertIn(nos_do_dono.MSG_VALOR_SEM_PEDIDO, texto)
+                self.assertNotIn("ORC", texto)
+                # Sem os pagamentos incompletos ligados, nao se promete um caminho que nao existe.
+                self.assertNotIn(nos_do_dono.MSG_VALOR_DE_UM_PAGAMENTO, texto)
+                self.assertEqual((self.respostas, botoes), ([], ()))
+
+    def test_a_lista_cortada_nao_se_da_por_inteira(self) -> None:
+        muitos = [_pendente(f"SKU-{n}") for n in range(nos_do_dono.LIMITE_DAS_REFERENCIAS + 1)]
+        _final, texto, _ = self._turno(PortaDoDono(muitos), "1500")
+        self.assertIn(nos_do_dono.MSG_HA_MAIS_PEDIDOS, texto)
+        # So propostas a espera da janela, e pode haver um pedido mais antigo fora da leitura.
+        cheia = [dataclasses.replace(_pendente(), estado=regras.AGUARDA_JANELA)] * nos_do_dono.LIMITE_DA_ESCOLHA
+        _final, texto, _ = self._turno(PortaDoDono(cheia), "1500")
+        self.assertIn(nos_do_dono.MSG_QUAL_PEDIDO_SEM_LISTA, texto)
+        self.assertNotIn(nos_do_dono.MSG_VALOR_SEM_PEDIDO, texto)
+
+    def test_uma_proposta_a_espera_da_janela_nao_tira_o_valor_ao_catalogo(self) -> None:
+        """Achado 2 da revisao do KAM-636: o assistente pedia o preco do produto e depois dizia que nao esperava nenhum."""
+        def rota(estado: str) -> str:
+            porta = PortaDoDono([dataclasses.replace(_pendente(), estado=estado)])
+            with unittest.mock.patch.object(nos_do_dono.catalogo, "ha_resposta_a_dar", return_value=True):
+                return self._turno(porta, "1500")[0]["intent"]
+
+        self.assertEqual(rota(regras.AGUARDA_JANELA), "catalogo")
+        self.assertEqual(rota(regras.PEDIDO), "responder_orcamento")
+
+    def test_um_valor_sem_pedido_diz_como_se_regista_um_pagamento(self) -> None:
+        deps = SimpleNamespace(pagamentos_manuais=SimpleNamespace(incompletos=True))
+        self.assertIn(nos_do_dono.MSG_VALOR_DE_UM_PAGAMENTO, nos_do_dono._sem_saber_o_pedido(deps, []))
 
     def test_uma_referencia_de_outro_tenant_ou_inventada_nao_responde(self) -> None:
         _final, texto, _ = self._turno(PortaDoDono([_pendente()]), "120 mil ORC-ABCDEFGH")
@@ -938,6 +978,7 @@ class TestARespostaDoDono(unittest.TestCase):
 
     def test_os_textos_novos_do_dono_nao_levam_digitos(self) -> None:
         for nome in ("MSG_ECO", "MSG_ECO_BOTAO", "MSG_VALOR_POR_REESCREVER", "MSG_QUAL_PEDIDO",
+                     "MSG_VALOR_SEM_PEDIDO", "MSG_QUAL_PEDIDO_SEM_LISTA", "MSG_HA_MAIS_PEDIDOS", "MSG_VALOR_DE_UM_PAGAMENTO",
                      "MSG_PEDIDO_FECHADO", "MSG_SEM_MODULO_DE_ORCAMENTO", "MSG_COMO_RESPONDER",
                      "MSG_CONDICOES_MAL_ESCRITAS", "MSG_CONDICOES_POR_REESCREVER"):
             with self.subTest(nome=nome):

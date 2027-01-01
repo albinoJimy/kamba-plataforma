@@ -308,10 +308,11 @@ export interface OrigemDaMudanca {
   readonly phoneNumberId?: string;
   /**
    * Quem pediu a pessoa: o «Falar com a loja» do aviso (omissão) ou o «Falar com um colega»
-   * do assistente com a conversa em `pausada` (KAM-343, decisão 3A). Só muda o resumo que o
-   * agente lê no Chatwoot.
+   * do assistente com a conversa em `pausada` (KAM-343, decisão 3A). `sem_escolha`: ninguém a
+   * pediu, o cliente escreveu sem escolher depois do tecto dos avisos (KAM-635). Muda o que a loja
+   * lê no Chatwoot e na ficha do cliente.
    */
-  readonly pedido?: "loja" | "colega";
+  readonly pedido?: "loja" | "colega" | "sem_escolha";
 }
 
 /**

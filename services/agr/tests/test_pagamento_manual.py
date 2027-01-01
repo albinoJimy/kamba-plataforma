@@ -18,6 +18,7 @@ import datetime
 import re
 import unittest
 import uuid
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -964,8 +965,12 @@ def _pendente(numero: str = NUMERO) -> pm.Pendente:
 class _OrcamentosPendentes:
     """A porta do orcamento com um pedido a espera do valor do dono."""
 
-    async def pendentes(self, _tenant_id: str, limite: int = 20) -> list[object]:
-        return [object()][:limite]
+    async def pendentes(self, _tenant_id: str, limite: int = 20) -> list[SimpleNamespace]:
+        return [SimpleNamespace(referencia="ORC-7K2M9", sku="BOLO-3A", estado="pedido")][:limite]
+
+
+#: KAM-636: a pergunta mostra a referencia que o dono tem de escrever.
+DE_QUE_COM_O_ORCAMENTO = f"{nos_do_dono.MSG_VALOR_DE_QUE}\n{nos_do_dono.MSG_VALOR_DO_ORCAMENTO}\nORC-7K2M9: BOLO-3A"
 
 
 class TestODonoConfirma(unittest.TestCase):
@@ -1053,7 +1058,19 @@ class TestODonoConfirma(unittest.TestCase):
         # Achado 1 da revisao adversarial: o valor do orcamento nao confirma dinheiro.
         porta = PortaEmMemoria([_pendente()])
         _final, texto = self._turno(porta, "25000", orcamentos=_OrcamentosPendentes())
-        self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
+        self.assertEqual(texto, DE_QUE_COM_O_ORCAMENTO)
+        self.assertEqual(porta.confirmacoes, [])
+
+    def test_sem_conseguir_ler_os_orcamentos_a_pergunta_continua_a_dizer_como_se_responde(self) -> None:
+        class SoAConta(_OrcamentosPendentes):
+            async def pendentes(self, tenant_id: str, limite: int = 20):
+                if limite > 1:
+                    raise RuntimeError("a base nao respondeu")
+                return await super().pendentes(tenant_id, limite)
+
+        porta = PortaEmMemoria([_pendente()])
+        _final, texto = self._turno(porta, "25000", orcamentos=SoAConta())
+        self.assertIn(nos_do_dono.MSG_VALOR_DO_ORCAMENTO_SEM_LISTA, texto)
         self.assertEqual(porta.confirmacoes, [])
 
     def test_um_dono_que_ainda_espera_ouve_a_hora_e_o_valor_solto_continua_a_perguntar(self) -> None:
@@ -1068,7 +1085,7 @@ class TestODonoConfirma(unittest.TestCase):
         _final, texto = self._turno(porta, "25000")
         self.assertEqual(texto, pm.dono_novo.frase(desde))
         _final, texto = self._turno(porta, "25000", orcamentos=_OrcamentosPendentes())
-        self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
+        self.assertEqual(texto, DE_QUE_COM_O_ORCAMENTO)
         self.assertEqual(porta.confirmacoes, [])
 
     def test_a_hora_e_a_de_luanda_com_folga_e_um_atraso_nao_promete_um_dia(self) -> None:

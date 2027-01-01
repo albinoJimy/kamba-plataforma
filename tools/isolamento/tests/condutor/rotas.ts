@@ -4397,7 +4397,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           linhas: [{ sku: "s", nome: marcadorDo(tenant), qty: 1 }], preparacao: null, entrega: null, prepara: true, clientePorAvisar: false, falta: null,
           semEle: [], porDevolverMinor: 0n, devolvidoMinor: 0n,
         };
-        return { tipo: "ok", valor: { encomendas: [encomenda], haMais: false, conferencia: true, prazoHoras: 24 } };
+        return { tipo: "ok", valor: { encomendas: [encomenda], haMais: false, conferencia: true, prazoHoras: 24, saidasActivas: [] } };
       },
       preparar: async (tenant: string, _actor: unknown, accao: { orderId: string }) => {
         tenantsDaPreparacao.push(tenant);

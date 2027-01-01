@@ -14,6 +14,7 @@ import {
   type ClienteDeIdentidade,
   type Identidade,
 } from "@kamba/core-ts/identity";
+import { comTenant } from "@kamba/core-ts/tenant_guard";
 
 import type { Encomendas } from "../orders/index.ts";
 import { mascarar } from "../orders/contacto.ts";
@@ -64,6 +65,16 @@ export const SQL_PRENDER_OBSERVACOES = `
      AND mudado_at > now() - make_interval(mins => $4)
      AND NOT EXISTS (SELECT 1 FROM platform.contact_details d WHERE d.tenant_id = $1 AND d.order_id = $3::uuid)
   RETURNING campo
+`;
+
+/**
+ * De que encomendas há observações escritas (KAM-637). Só diz que há: o texto não se lê nem se abre
+ * aqui, e por isso não fica linha no `audit_log`. Corre no `kamba_identity`, porque o `kamba_app`
+ * não lê o `estado` e não distingue quem escreveu de quem saltou a pergunta.
+ */
+export const SQL_COM_OBSERVACAO = `
+  SELECT order_id FROM platform.contact_details
+   WHERE tenant_id = $1 AND order_id = ANY($2::uuid[]) AND campo = 'observacoes' AND estado = 'dado'
 `;
 
 /** O cofre: o *pool* do `kamba_identity` e o módulo que cifra. */
@@ -152,6 +163,22 @@ export function operacoesDosClientes(comTenant: ComTenant, cofre: CofreDosClient
         throw e;
       }
     },
+  };
+}
+
+/** Das encomendas pedidas, as que têm uma observação do cliente (KAM-637). */
+export type EncomendasComObservacao = (tenantId: string, orderIds: readonly string[]) => Promise<ReadonlySet<string>>;
+
+export function encomendasComObservacao(cofre: Pick<CofreDosClientes, "pool">): EncomendasComObservacao {
+  return async (tenantId, orderIds) => {
+    if (orderIds.length === 0) return new Set();
+    const ligacao = await cofre.pool.connect();
+    try {
+      const { rows } = await comTenant(ligacao, tenantId, () => ligacao.query(SQL_COM_OBSERVACAO, [tenantId, orderIds]));
+      return new Set(rows.map((l) => String(l["order_id"])));
+    } finally {
+      ligacao.release();
+    }
   };
 }
 

@@ -181,13 +181,19 @@ SQL_SUPRESSOES: Final = """
 """
 
 #: A ultima mensagem do cliente e recente e ainda nao teve resposta do assistente: foi
-#: provavelmente ela que devolveu a conversa, e a resposta dela sai primeiro.
+#: provavelmente ela que devolveu a conversa, e a resposta dela sai primeiro. Se foi a loja que a
+#: devolveu depois dessa mensagem, ela era para o colega: o assistente nao lhe responde, e esperar
+#: pela resposta era atrasar o aviso ate ao tecto (KAM-634).
 SQL_MENSAGEM_POR_RESPONDER: Final = f"""
   SELECT c.last_inbound_at > now() - make_interval(secs => {TECTO_DA_RESPOSTA_S})
          AND NOT EXISTS (
                SELECT 1 FROM platform.agent_replies r
                 WHERE r.tenant_id = c.tenant_id AND r.conversation_id = c.id
                   AND r.canal = 'whatsapp' AND r.criado_at >= c.last_inbound_at)
+         AND NOT EXISTS (
+               SELECT 1 FROM platform.handoffs h
+                WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id
+                  AND h.status = 'resumed' AND h.resumed_at >= c.last_inbound_at)
     FROM platform.conversations c
    WHERE c.tenant_id = %s AND c.id = %s
 """

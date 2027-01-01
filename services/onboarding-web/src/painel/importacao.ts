@@ -65,7 +65,7 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   nome_invalido: "O nome tem mais de 200 caracteres ou caracteres que não se podem usar.",
   categoria_desconhecida: "Esta categoria não existe. Veja a lista das categorias nesta página.",
   preco_tipo_desconhecido: "O modo do preço tem de ser fixo, a_partir_de ou sob_consulta.",
-  preco_invalido: "Escreva o preço em Kz inteiros, sem vírgula nem ponto.",
+  preco_invalido: "Escreva o preço em Kz inteiros, maior do que zero, sem vírgula nem ponto.",
   preco_acima_do_maximo: "O preço passa do máximo que o painel aceita. Confirme os zeros.",
   preco_em_falta: "Falta o preço.",
   preco_em_sob_consulta: "Um produto sob consulta não leva preço.",

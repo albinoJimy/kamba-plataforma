@@ -207,6 +207,8 @@ class TestGravar(ComVariantes):
         self.assertEqual(self.recusada([c("azul", "M", 1), c("preto", "M", 3)]), ("abaixo", "Polo (azul, M)"))
         self.oferta_solta("POLO-preto-42")
         self.assertEqual(self.recusada([c("azul", "M", 3), c("preto", "42")]), ("sku_ocupado", "POLO-preto-42"))
+        self.mudar(POLO, "preco_minor = 0")  # KAM-630: uma combinacao sem preco herdava os 0 Kz
+        self.assertEqual(self.recusada([c("azul", "M", 3), c("preto", "M", 3)])[0], "sem_preco")
         self.mudar(POLO, "categoria = categoria, preco_tipo = 'a_partir_de'")
         self.assertEqual(self.recusada([c("azul", "M", 3), c("preto", "M", 3)])[0], "sem_preco")
 

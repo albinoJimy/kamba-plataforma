@@ -66,6 +66,17 @@ test("o espelho so leva a mensagem de uma conversa em humano", () => {
   assert.equal(cargaDoEspelho(comLegenda)?.texto, "[image] tem este em azul?");
 });
 
+test("**o colega le o botao que o cliente tocou, e nao «[interactive]»** (KAM-635)", () => {
+  const toque = (botao?: string) =>
+    cargaDoEspelho({ ...entrega("humano"), mensagem: { waType: "interactive", texto: null, ...(botao === undefined ? {} : { botao }) } })?.texto;
+  assert.equal(toque("continuar"), "[o cliente tocou em «Continuar»]");
+  assert.equal(toque("falar_com_humano"), "[o cliente tocou em «Falar com um colega»]");
+  // O `id` de um botao que nao e do aviso e nosso e interno: nao se mostra.
+  assert.equal(toque("falta:pedir_reembolso:9b2d"), "[o cliente tocou num botão]");
+  assert.equal(toque("constructor"), "[o cliente tocou num botão]");
+  assert.equal(toque(), "[interactive]");
+});
+
 test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a faz falhar", async () => {
   const jobs: string[] = [];
   const avisos: unknown[] = [];
@@ -713,7 +724,7 @@ test("**o 2.o aviso esgotado na conversa abre a passagem como o Falar com a loja
       return ABERTA;
     });
     assert.equal(abertos.length, 1, modo);
-    assert.equal(abertos[0]?.motivo, "falar_com_a_loja");
+    assert.equal(abertos[0]?.motivo, "sem_escolha_no_aviso");
     assert.equal(abertos[0]?.resumo, RESUMO_DO_TECTO);
     assert.match(abertos[0]?.handoffId ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     // Aberta no Chatwoot: o modo muda pelo `depoisDeAberta` do anfitriao, e nao aqui.

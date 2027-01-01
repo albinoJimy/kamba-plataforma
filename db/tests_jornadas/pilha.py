@@ -468,6 +468,8 @@ class Pilha:
                     "KAMBA_ENTRADA_DB_URL": url_da_base("app"),
                     "KAMBA_CHR_RESOLVER_DB_URL": url_da_base("resolver"),
                     "KAMBA_CHR_IDENTITY_DB_URL": url_da_base("identity"),
+                    # KAM-635: em pausa, «continuar» escrito vale o botao, como em `staging`.
+                    "KAMBA_CONTINUAR_ESCRITO": "ligada",
                 },
                 "entrada",
                 porta,

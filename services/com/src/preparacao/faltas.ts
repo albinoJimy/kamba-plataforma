@@ -138,19 +138,25 @@ export async function saidasDaFalta(
   orderId: string,
   encomenda: Linha,
   faltas: readonly FaltaLida[],
+  jaLidas?: readonly SaidaDaFalta[],
 ): Promise<readonly SaidaDaFalta[]> {
   if (String(encomenda["estado_da_encomenda"] ?? encomenda["estado"]) !== "paga") return [];
-  const [seguir, reembolso] = await lerDefinicoes(cliente, tenantId, [
-    ENCOMENDAS_FALTA_SEGUIR,
-    ENCOMENDAS_FALTA_REEMBOLSO,
-  ]);
+  const activas = jaLidas ?? (await saidasActivas(cliente, tenantId));
+  if (activas.length === 0) return [];
   const emFalta = faltas.flatMap((f) => f.linhas);
   // Se a loja já devolve uma parte desta encomenda (KAM-411), a diferença pode já não caber no que se pagou.
   const { rows } = await cliente.query(SQL_POR_DEVOLVER, [tenantId, orderId]);
   const cabe = valorDe(emFalta) <= BigInt(String(rows[0]?.["resta"] ?? 0));
   const restam = semAsFaltas(linhasDe(encomenda["lines_snapshot"]), emFalta);
+  const segue = restam.length > 0 && !emFalta.some(semValor) && cabe;
+  return activas.filter((s) => s !== "seguir_sem_ele" || segue);
+}
+
+/** As saídas que a loja activou, antes de saber o que falta: a página avisa quem ainda não registou (KAM-633). */
+export async function saidasActivas(cliente: ClienteSql, tenantId: string): Promise<readonly SaidaDaFalta[]> {
+  const [seguir, reembolso] = await lerDefinicoes(cliente, tenantId, [ENCOMENDAS_FALTA_SEGUIR, ENCOMENDAS_FALTA_REEMBOLSO]);
   return [
-    ...(seguir?.valor === true && restam.length > 0 && !emFalta.some(semValor) && cabe ? (["seguir_sem_ele"] as const) : []),
+    ...(seguir?.valor === true ? (["seguir_sem_ele"] as const) : []),
     ...(reembolso?.valor === true ? (["pedir_reembolso"] as const) : []),
   ];
 }

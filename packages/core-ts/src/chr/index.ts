@@ -37,6 +37,7 @@ export type {
   EntregaDoChr,
   ConsentimentoDoChr,
   PinDoCliente,
+  BotaoComPessoa,
   ModosDoChr,
   Quarentena,
   RecepcaoDeMidia,

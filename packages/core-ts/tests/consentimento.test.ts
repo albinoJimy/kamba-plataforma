@@ -150,6 +150,7 @@ interface Montagem {
   readonly enviadas: { destino: DestinoDoAviso; corpo: CorpoDoAviso }[];
   readonly emitidos: string[];
   readonly modos: string[];
+  readonly pediram: (string | undefined)[];
   readonly registo: Record<string, unknown>[];
 }
 
@@ -161,6 +162,7 @@ function montar(
   const enviadas: { destino: DestinoDoAviso; corpo: CorpoDoAviso }[] = [];
   const emitidos: string[] = [];
   const modos: string[] = [];
+  const pediram: (string | undefined)[] = [];
   const registo: Record<string, unknown>[] = [];
   // O `Logger` **real** e em modo estrito: e o que recusa um campo fora da
   // lista branca de nove. Um registo falso aqui nao provava nada sobre a
@@ -185,13 +187,14 @@ function montar(
     emitir: async (tipo, _t, _c, finalidade) => {
       emitidos.push(`${tipo}:${finalidade}`);
     },
-    modo: async (_t, _c, modo) => {
+    modo: async (_t, _c, modo, origem) => {
       modos.push(modo);
+      pediram.push(origem?.pedido);
     },
     ...(troca.repetir === undefined ? {} : { repetir: troca.repetir }),
     agora: () => new Date(HORA),
   });
-  return { gate, bd, metricas, enviadas, emitidos, modos, registo };
+  return { gate, bd, metricas, enviadas, emitidos, modos, pediram, registo };
 }
 
 function mensagem(entrada: Entrada, troca: { readonly wamid?: string } = {}) {
@@ -718,8 +721,9 @@ describe("o gate: o «Continuar» (criterio 2)", () => {
 
 describe("o gate: «Falar com a loja» e «Saber mais» (criterio 3)", () => {
   it("**«Falar com a loja» passa a humano e nao invoca o AGR**", async () => {
-    const { gate, modos, emitidos } = montar();
+    const { gate, modos, emitidos, pediram } = montar();
     const r = await gate.tratar(mensagem(BOTAO("falar_com_a_loja")));
+    assert.deepEqual(pediram, [undefined], "pediu mesmo");
 
     assert.equal(r.accao, "passar_a_humano");
     assert.equal(r.passaAHumano, true);
@@ -771,9 +775,11 @@ describe("o gate: «Falar com a loja» e «Saber mais» (criterio 3)", () => {
   });
 
   it("**texto livre tres vezes acaba numa pessoa**", async () => {
-    const { gate, bd, modos } = montar();
+    const { gate, bd, modos, pediram } = montar();
     bd.avisos = AVISOS_ANTES_DO_HUMANO;
     const r = await gate.tratar(mensagem(LIVRE));
+    // KAM-635: a loja nao le que o cliente pediu uma pessoa.
+    assert.deepEqual(pediram, ["sem_escolha"]);
 
     assert.equal(r.accao, "passar_a_humano");
     assert.equal(r.invocaAgr, false);
