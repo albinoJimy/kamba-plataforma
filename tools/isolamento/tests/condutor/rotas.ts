@@ -6496,7 +6496,7 @@ async function grupoDaEntradaDaGestao(relatorio: Relatorio): Promise<void> {
     sitioDe: (e: string) => { origem: string };
   };
   const sitio = sitioDe("https://gestao.exemplo.test");
-  const entrada = new Entrada({ sitio, pessoas: async () => new Map(), registar: async () => {} });
+  const entrada = new Entrada({ sitio, pessoas: async () => new Map(), escrever: async () => {} });
   const app = criarGestao({ ler: async () => [{ id: "caso-de-b", nome: deB }], entrada });
   const body = new URLSearchParams(
     ["pessoa", "perfil", "credencial", "cliente", "autenticador", "assinatura", "algoritmo", "publica"].map((nome) => [nome, deB]),

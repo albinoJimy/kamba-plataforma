@@ -28,9 +28,9 @@ export const COOKIE = "__Host-kamba_gestao";
 
 export type Facto = "entrou" | "falhou" | "saiu";
 /** Escreve na base quem entrou, falhou ou saiu. `pessoa` é `null` quando não se sabe quem tentou. */
-export type Registar = (facto: Facto, pessoa: string | null, sessao: string | null) => Promise<void>;
+export type Escrever = (facto: Facto, pessoa: string | null, sessao: string | null) => Promise<void>;
 export const SQL_REGISTAR_ENTRADA = "SELECT platform.gestao_entrada_registar($1, $2, $3)";
-export const registoNaBase = (base: Consultavel): Registar => async (facto, pessoa, sessao) => {
+export const registoNaBase = (base: Consultavel): Escrever => async (facto, pessoa, sessao) => {
   await base.query(SQL_REGISTAR_ENTRADA, [facto, pessoa, sessao]);
 };
 
@@ -46,7 +46,7 @@ export interface OpcoesDaEntrada {
   readonly sitio: Sitio;
   /** Lê a lista agora. Se falhar ou não servir, levanta, e ninguém entra nem continua. */
   readonly pessoas: () => Promise<Pessoas>;
-  readonly registar: Registar;
+  readonly escrever: Escrever;
   /** Uma recusa, para o registo do serviço. Sem dados de quem tentou. */
   readonly recusou?: (porque: Recusa | "anonimas_a_mais") => void;
   readonly agora?: () => number;
@@ -105,7 +105,7 @@ export class Entrada {
     if (this.#anonimas.quantas === ANONIMAS_POR_MINUTO + 1) this.#o.recusou?.("anonimas_a_mais");
     if (this.#anonimas.quantas > ANONIMAS_POR_MINUTO) return;
     this.#o.recusou?.(porque);
-    await this.#o.registar("falhou", null, null);
+    await this.#o.escrever("falhou", null, null);
   }
 
   /** O cookie de uma sessão nova, ou `null`. Sem a entrada escrita na base não há sessão. `anterior` é o que o navegador trazia. */
@@ -121,14 +121,14 @@ export class Entrada {
     }
     if (recusa !== null) {
       this.#o.recusou?.(recusa);
-      await this.#o.registar("falhou", lido.pessoa.pessoa, null);
+      await this.#o.escrever("falhou", lido.pessoa.pessoa, null);
       return null;
     }
     const { pessoa, credencial } = lido.pessoa;
     const segredo = randomBytes(32).toString("base64url");
     const agora = this.#agora();
     const sessao: Sessao = { credencial, pessoa, id: randomBytes(16).toString("hex"), nasceu: agora, vista: agora };
-    await this.#o.registar("entrou", pessoa, sessao.id);
+    await this.#o.escrever("entrou", pessoa, sessao.id);
     if (anterior !== null) this.#sessoes.delete(resumo(anterior));
     this.#arrumar(credencial);
     this.#sessoes.set(resumo(segredo), sessao);
@@ -182,7 +182,7 @@ export class Entrada {
     if (sessao === undefined) return;
     this.#sessoes.delete(chave);
     if (this.#acabou(sessao)) return;
-    await this.#o.registar("saiu", sessao.pessoa, sessao.id);
+    await this.#o.escrever("saiu", sessao.pessoa, sessao.id);
   }
 
   /** A linha de uma chave nova, para quem administra o servidor a escrever na lista. */

@@ -33,10 +33,9 @@ fase = "expand"
 
 TABELA = "platform.gestao_entradas"
 REGISTAR = "platform.gestao_entrada_registar(text, text, text)"
-ENCADEAR = "platform.gestao_leituras_encadear()"
 
-INICIO = f"""
-        CREATE OR REPLACE FUNCTION {ENCADEAR} RETURNS integer
+INICIO = """
+        CREATE OR REPLACE FUNCTION platform.gestao_leituras_encadear() RETURNS integer
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
         DECLARE
@@ -138,10 +137,10 @@ def upgrade() -> None:
     )
     op.execute(f"REVOKE ALL ON FUNCTION {REGISTAR} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {REGISTAR} TO kamba_gestao")
-    op.execute(INICIO + AS_DUAS + FIM)
+    op.execute(f"{INICIO}{AS_DUAS}{FIM}")
 
 
 def downgrade() -> None:
-    op.execute(INICIO + SO_AS_LEITURAS + FIM)
+    op.execute(f"{INICIO}{SO_AS_LEITURAS}{FIM}")
     op.execute(f"DROP FUNCTION {REGISTAR}")
     op.execute(f"DROP TABLE {TABELA}")

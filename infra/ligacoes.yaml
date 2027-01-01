@@ -241,9 +241,9 @@ fora_dos_manifestos:
     maximo: 2
   - nome: uma pessoa ou uma medicao
     maximo: 4
-  # Ainda nao ha manifesto (KAM-653). Dois por processo, a dobrar na troca: e o tecto do papel, no `db/bootstrap.py`.
+  # Ainda nao ha manifesto (KAM-653), e a troca tem de ser sem sobreposicao: as sessoes vivem na memoria.
   - nome: a pagina dos gestores
-    maximo: 4
+    maximo: 1
 
 # Quantos `new Pool(`, `new Client(` e, em Python, `pg8000.dbapi.connect(` ha em cada ficheiro. Um a mais e um maximo por contar em cima.
 aberturas:
