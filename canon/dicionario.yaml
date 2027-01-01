@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.378"
+versao_dicionario: "1.377"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40814,7 +40814,7 @@ entradas:
     nomes_nota:
       - "falar_com_a_loja"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "Tirar um produto da venda, e voltar a pô-lo"
     canonico: "POST /internal/set-product-on-sale com {sku, a_venda}"
     literais:
@@ -40826,7 +40826,7 @@ entradas:
       - "dono"
       - "pausado"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "A rota do painel"
     canonico: "POST /painel/produtos/:id/venda com {a_venda}"
     literais:
@@ -40837,7 +40837,7 @@ entradas:
       - "Idempotency"
       - "Key"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "Os mais baratos da loja"
     canonico: "o filtro pelo_preco da search_catalog"
     literais:
@@ -40848,7 +40848,7 @@ entradas:
       - "search_catalog"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "A entrega de quem passou por levantar"
     canonico: "antes, voltou e reposta, na entrega do cart"
     literais:
@@ -40868,7 +40868,7 @@ entradas:
       - "voltou"
       - "reposta"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "O dia da entrega"
     canonico: "DIA_COM_A_LOJA, em state.avisos"
     literais:
@@ -40879,7 +40879,7 @@ entradas:
       - "state.avisos"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "Um sítio fora das zonas, a quem ainda não as viu"
     canonico: "FORA_DESTAS_ZONAS, em state.avisos"
     literais:
@@ -40891,7 +40891,7 @@ entradas:
     nomes_nota:
       - "FORA_DAS_ZONAS"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "Um «Confirmar» de um carrinho que já deu um pedido"
     canonico: "PEDIDO_JA_REGISTADO, em state.avisos"
     literais:
@@ -40903,7 +40903,7 @@ entradas:
     nomes_nota:
       - "STALE_CONFIRMATION"
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "O nome da conta de atendimento"
     canonico: "<nome da loja> · kamba-<tenant_id>"
     literais:
@@ -40917,7 +40917,7 @@ entradas:
     nomes_nota: []
     variantes_literais:
       - "kamba-<tenant_id>"
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "A língua do atendimento"
     canonico: "pt, no locale da conta e na DEFAULT_LOCALE do Chatwoot"
     literais:
@@ -40930,7 +40930,7 @@ entradas:
       - "DEFAULT_LOCALE"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "O nome do contacto no atendimento"
     canonico: "Cliente XXXX, com os quatro primeiros caracteres da chave do contacto"
     literais:
@@ -40940,7 +40940,7 @@ entradas:
       - "XXXX"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.237"
+  - seccao: "3.236"
     conceito: "As contas que mudaram sem prova"
     canonico: "review_contas_por_confirmar"
     literais:
