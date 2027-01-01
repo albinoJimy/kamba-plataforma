@@ -108,7 +108,7 @@ flowchart LR
 
 **Decisão do fundador:** no Piloto o onboarding da PME é **automático e self-service**. Não há agente de campo nem trabalho manual da equipa no caminho normal; a equipa só intervém **por excepção**, numa fila de revisão com SLA. Isto substitui o desenho inicial («visita do agente, caso aberto pela equipa numa consola mínima»), que fica reservado a Clusters como assistência opcional e para o selo K2 (§9, §10).
 
-O dono entra por uma ligação única (`/entrar`) que lhe chega por convite, por contabilista parceiro ou por anúncio. A ligação abre o **onboarding-web**, uma aplicação web mínima própria (não o storefront da vitrine, que é Clusters; ver `09` §3.1), com um assistente passo-a-passo em português. O dono pode pedir ajuda humana a qualquer momento, mas o caminho feliz não a exige.
+O dono entra por uma ligação única (`/entrar`) que lhe chega por convite, por contabilista parceiro ou por anúncio. Emite-a uma pessoa da KAMBÁ, pela consola do servidor, com prazo e com o nome dela na auditoria (KAM-649, `../runbooks/convidar-uma-loja.md`). A ligação abre o **onboarding-web**, uma aplicação web mínima própria (não o storefront da vitrine, que é Clusters; ver `09` §3.1), com um assistente passo-a-passo em português. O dono pode pedir ajuda humana a qualquer momento, mas o caminho feliz não a exige.
 
 ```mermaid
 sequenceDiagram

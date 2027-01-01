@@ -41,7 +41,7 @@ def base_do_ensaio() -> "bg.Base":
 
 
 def na_consola(pessoa: str, *linhas: str, gravar=None, actor: str = "SHA256:ensaio",
-               perfil: str = "pagamentos") -> tuple[int, str]:
+               perfil: str = "pagamentos", valores=None) -> tuple[int, str]:
     """`(codigo, o que se leu)` de uma sessao de `pessoa` que escreve `linhas` e fecha.
 
     Sem `gravar`, as linhas `breakglass.action` nao se escrevem: medem-se no `test_consola_de_pagamentos.py`,
@@ -60,7 +60,7 @@ def na_consola(pessoa: str, *linhas: str, gravar=None, actor: str = "SHA256:ensa
         bg.Sessao(
             sessao=uuid.uuid4().hex, actor=actor, perfil=perfil, ambiente="staging", host="kamba-staging-1",
             prazo=datetime.now(timezone.utc) + timedelta(hours=1), pessoa=pessoa),
-        gravar or (lambda *_: None), base_do_ensaio().correr, ler_linha, dito, dito)
+        gravar or (lambda *_: None), base_do_ensaio().correr, ler_linha, dito, dito, valores=valores)
     return codigo, dito.getvalue()
 
 
