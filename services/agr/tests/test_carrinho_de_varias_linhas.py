@@ -10,11 +10,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import unittest
+import uuid
 from typing import Any
 
 import test_com
 from kamba_agr.saida import TITULO_DE_MUDAR, titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
+from kamba_agr.turno import mensagem_do_cliente
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA, Oferta, renderizar
 from kamba_agr.verticais.vendedor import arestas, encaminhadores
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
@@ -30,6 +32,8 @@ from kamba_agr.verticais.vendedor.textos import (
     TEXTOS_DO_CARRINHO,
 )
 from test_carrinho_entre_turnos import Conversa
+
+REPETIR = FRASE_DO_AVISO[arestas.COMPRA_POR_REPETIR]
 
 CAMISA, PERFUME, ARROZ = "SKU-1", "SKU 2/á", "SKU-3"
 #: O `turn_id` e o `wamid`: o mesmo e o turno repetido.
@@ -764,6 +768,58 @@ class TestOQueSeEscreve(ComVariasLinhas):
         final = self.diz("já não quero a camisa azul, quero um vestido")
         self.assertEqual(self.linhas(final), {PERFUME: 2, ARROZ: 1})
         self.assertIn(arestas.COMPRA_POR_REPETIR, final["avisos"])
+
+    def lote(self, *textos: str) -> dict[str, Any]:
+        """Um turno com varias mensagens, com os ids que o `turno.py` lhe da."""
+        entrada = self.conversa.entrada()
+        ids = tuple(f"m-{uuid.uuid4()}" for _ in textos)
+        entrada["messages"] = [mensagem_do_cliente(t, i) for t, i in zip(textos, ids, strict=True)]
+        entrada["mensagens_do_turno"] = ids
+        return asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
+
+    def test_o_que_o_resumo_responde_nao_se_manda_repetir(self) -> None:
+        """KAM-638, staging, 2027-01-01: o cabo ja estava no carrinho, e mandou-se escrever a compra outra vez."""
+        for textos, linhas in (
+            (("ok", "quanto fica tudo?"), self.TODAS),
+            (("quanto fica tudo?", "ok"), self.TODAS),
+            (("bom dia, quanto fica tudo?", "ver carrinho", "obrigado"), self.TODAS),
+            (("quanto fica tudo?", "tira a camisa"), {PERFUME: 2, ARROZ: 1}),
+            (("ok", "tira a camisa", "quanto fica tudo?"), {PERFUME: 2, ARROZ: 1}),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.encher()
+                final = self.lote(*textos)
+                self.assertEqual(self.linhas(final), linhas)
+                self.assertNotIn(arestas.COMPRA_POR_REPETIR, final["avisos"])
+                self.assertNotIn(REPETIR, self.texto)
+                self.assertIn("Total:", self.texto)
+
+    def test_a_compra_ao_lado_do_resumo_faz_se_uma_vez(self) -> None:
+        """KAM-638. «quanto fica tudo?» passava a frente da compra, que ficava por fazer."""
+        for textos, linhas in (
+            (("ok", "quero comprar 1 saco arroz", "quanto fica tudo?"), {CAMISA: 1, ARROZ: 1}),
+            (("quanto fica tudo?", "2 perfume rosa"), {CAMISA: 1, PERFUME: 2}),
+            (("quero comprar 2 perfume rosa", "confirmar"), {CAMISA: 1, PERFUME: 2}),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                final = self.lote(*textos)
+                self.assertEqual(self.linhas(final), linhas)
+                self.assertNotIn(REPETIR, self.texto)
+                self.assertEqual(self.com.encomendas, {})
+
+    def test_o_que_ficou_mesmo_por_tratar_continua_a_dizer_se(self) -> None:
+        for textos in (
+            ("quanto fica tudo?", "quanto custa o perfume?"),
+            ("tira a camisa", "quero 1 perfume rosa"),
+            ("quanto fica tudo com entrega no Kilamba?", "tira a camisa"),
+        ):
+            with self.subTest(textos=textos):
+                self.nova_conversa(_loja())
+                self.encher()
+                self.assertIn(arestas.COMPRA_POR_REPETIR, self.lote(*textos)["avisos"])
 
     def test_o_que_nao_e_do_carrinho_segue_as_regras_de_sempre(self) -> None:
         for frase in ("quero mudar a morada de entrega", "tira a mala", "obrigado"):

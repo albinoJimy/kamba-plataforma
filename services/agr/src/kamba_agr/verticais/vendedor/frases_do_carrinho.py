@@ -21,13 +21,16 @@ from .apoio import Dependencias, _mensagens_deste_turno, com_codigos
 from .escolha import _ACRESCENTA, _DE_RESPOSTA, _so_fala_do_artigo
 from .leitura import (
     _CORTESIA,
+    _VER,
     _SEM_ARTIGO,
     aceitou_o_colega,
+    e_uma_compra,
     e_saudacao,
     intencao_por_regras,
     largou_o_carrinho,
     pediu_cancelamento,
     sem_acento_minusculo,
+    so_pede_o_resumo,
 )
 from .linhas import carrinho_de_partida
 from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
@@ -62,13 +65,6 @@ _PASSA_A: Final = re.compile(r"\bpara (\d{1,4})\W*$")
 _DEPOIS_DE_CORRIGIR: Final = re.compile(r"\bnao quero\b.*\bquero\b(.*)$")
 _TUDO: Final = re.compile(r"\b(?:tudo|todos|todas)\b")
 _NENHUMA: Final = re.compile(r"^\W*(?:0|zero|nenhum|nenhuma)\W*$")
-_VER: Final = re.compile(
-    r"\b(?:ver|mostra\w*) (?:o )?(?:meu )?carrinho\b|\bo que (?:tenho|esta) no (?:meu )?carrinho\b|"
-    r"^\W*(?:o )?(?:meu )?carrinho\W*$|\bquanto (?:fica|e|da|custa) (?:isso )?(?:tudo|ao todo)\b|"
-    r"\bquanto (?:fica|e|da) (?:o )?total\b|"
-    r"^\W*(?:quero )?(?:finaliz\w+|confirm\w+|fechar?|concluir)(?: (?:a compra|o pedido|a encomenda))?\W*$|"
-    r"^\W*(?:nao(?: quero)? |e )?(?:mais nada|so isso|tudo)\W*$"
-)
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|okay|quero|certo|esta bem|pode ser|sim,? quero)\W*$")
 #: KAM-461. «nao tires a azul» e «nao e a azul que quero tirar» nomeiam o artigo que e para
 #: ficar. Com virgula («nao, tira a azul») o «nao» e outra frase.
@@ -118,16 +114,28 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     textos = _mensagens_deste_turno(estado)
     if any(intencao_por_regras(t) == "humano" for t in textos):
         return None
-    for i, texto in enumerate(textos):
-        lido = _ler(estado, vivo, com_codigos(deps, texto), com_revisao=deps.revisao, com_nome=deps.dados_do_cliente is not None)
-        if lido is None:
-            continue
-        outros = [t for j, t in enumerate(textos) if j != i]
-        lido["repetir"] = lido["repetir"] or any(
-            not (_CORTESIA.match(sem_acento_minusculo(t)) or e_saudacao(t)) for t in outros
-        )
-        return lido
-    return None
+    lidos = {
+        i: lido
+        for i, t in enumerate(textos)
+        if (lido := _ler(estado, vivo, com_codigos(deps, t), com_revisao=deps.revisao, com_nome=deps.dados_do_cliente is not None))
+    }
+    if not lidos:
+        return None
+    # KAM-638. O resumo sai no fim de qualquer pedido: o que so o pede nao passa a frente dos outros.
+    resumo = {i for i, t in enumerate(textos) if _fica_respondida(estado, t)}
+    qual = next((i for i in lidos if i not in resumo), next(iter(lidos)))
+    por_tratar = [t for i, t in enumerate(textos) if i != qual and i not in resumo]
+    if qual in resumo and any(e_uma_compra(t) for t in por_tratar):
+        return None  # «ok» e «quero 1 cabo»: e uma compra, e acaba no resumo
+    return dict(lidos[qual], repetir=lidos[qual]["repetir"] or bool(por_tratar))
+
+
+def _fica_respondida(estado: Mapping[str, Any], texto: str) -> bool:
+    """Se o resumo do carrinho responde a mensagem toda: «ok», «bom dia», «quanto fica tudo?» (KAM-638)."""
+    dito = sem_acento_minusculo(texto)
+    if _CORTESIA.match(dito) or e_saudacao(texto) or so_pede_o_resumo(texto):
+        return True
+    return bool(_SIM.match(dito)) and not aceitou_o_colega(estado, texto)
 
 
 def _ler(
