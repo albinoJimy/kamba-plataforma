@@ -19,7 +19,7 @@ import { socialPeloAgr } from "../src/painel/social.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const ACTOR = { id: "22222222-2222-4222-8222-222222222222", traceId: "33333333-3333-4333-8333-333333333333" };
-const TELEFONE = "+244923456789";
+const TELEFONE = "+999123000628";
 const NIF = "005417893LA042";
 const SEGREDO = "nao-pode-aparecer-AbC123dEf456";
 
@@ -125,7 +125,7 @@ test("nenhum texto de um erro chega ao registo: nem telefone, nem NIF, nem segre
     comTexto({ code: SEGREDO, name: NIF }),
     comTexto({ code: "EJOAOMANUEL", name: "JoaoManuel" }),
     new TypeError(TELEFONE, { cause: comTexto({ code: TELEFONE }) }),
-    new (class X923456789 extends Error {})(NIF),
+    new (class X123000628 extends Error {})(NIF),
     TELEFONE, { code: NIF, name: SEGREDO }, null, undefined,
   ];
   for (const mau of maus) {
