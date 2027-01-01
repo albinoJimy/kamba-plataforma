@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.375 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.376 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6850,6 +6850,7 @@ razões estão em `tickets/KAM-504.md`.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Mudança de conta confirmada | `mudanca_de_conta_confirmada`, um `ts_signal.tipo` de severidade `baixa` e peso 0 | `mudanca_de_conta`, neste caminho | *proposta*. Só quando a conta mudou pela `platform.conta_bancaria_confirmar`, nenhum outro destino do dinheiro mudou com ela, e o dono da loja não mudou nos 30 dias anteriores. Não dá passo automático nem desce o nível. Tudo o resto, incluindo o NIF, continua a ser `mudanca_de_conta` |
+| O que mudou, num sinal por confirmar | `ts_signal.detalhe.fonte` ∈ {`conta`, `nif`} | — | *proposta* (emenda 1.376, KAM-650). Gravada pela `platform.ts_mudanca_de_conta()`. Os sinais anteriores à revisão `0223` não a têm |
 | Quem o grava | `platform.ts_signal_confirmada()`, no *trigger* `ts_signal_confirmada` | — | *proposta*. Recusa (`42501`) o tipo a quem não é o dono da tabela: só a `platform.ts_mudanca_de_conta()` o grava |
 | Era o primeiro preenchimento | `ts_signal.detalhe.primeira_conta` | — | *proposta*. `true` se a loja não tinha IBAN nem `manual_instrucoes`: nenhum sítio para onde transferir. O IBAN, o titular e o código nunca vão no sinal |
 | O caso dessas mudanças | `sancao_suspensao:conta_confirmada.<sinal>`, no `review_case.motivo_codigo` | um caso por mudança | *proposta*. Junta as mudanças de uma loja enquanto ninguém o abriu; depois disso, a seguinte abre outro. Recomenda `investigar`. Rejeitá-lo suspende a loja, como nos outros |
@@ -7167,6 +7168,7 @@ O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
 | Responder | `platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `p_resposta` ∈ {`soltar`, `manter`, `visto`, `suspender`, `nao_suspender`, `levantar`}. `soltar` desliga também o canal do número errado e deixa a tentativa em `falhado`, com o motivo `numero_divergente`. Desde a emenda 1.315 vale também em `aguarda_catalogo` e `aguarda_teste`. Um teste anterior ao `onboarding_guia.numero_ligado_at` deixa de contar, e o dono repete-o |
 | Os comandos da consola | `casos`, `soltar-numero`, `manter-numero`, `visto`, `suspender-loja`, `nao-suspender`, `levantar-suspensao` | — | *proposta*. Quem suspende não levanta |
 | O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
+| O que mudou na conta | `platform.caso_da_conta(p_caso)` e, na leitura `casos` da consola, as chaves `conta` e `prazo` | — | *proposta* (emenda 1.376, KAM-650). Só a `breakglass_ler` a chama, e nenhum papel a executa. Cada mudança com a hora, o banco e os quatro últimos algarismos, se o titular mudou e se passou pelo código do dono; a conta e o NIF de agora, também só com os quatro últimos; quantas transferências entraram desde a primeira e quantas estão por pagar. Sem nome nem telefone. Os casos da conta da mesma loja lêem-se juntos, e um `nao-suspender` aceita os que se viram |
 | Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
 
 ### 3.178 O número ligado a uma loja é o do dono (KAM-541)
@@ -8264,3 +8266,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.373 | Janeiro 2027 | **Emenda (*proposta*), KAM-614: um envio já aceite não se lê outra vez.** §3.230: a chave sai do envio, do produto e da imagem, e a categoria declarada é a da loja. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.374 | Janeiro 2027 | **Emenda (*proposta*), KAM-635: retomar o assistente por escrito, e a passagem que ninguém pediu.** §3.235 nova: a flag da palavra «continuar» e o motivo da passagem do tecto dos avisos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.375 | Janeiro 2027 | **Emenda (*proposta*), KAM-649: um convite diz-se em claro na auditoria.** §3.87: o `entity_id` da acção leva a origem, o prazo e a pessoa. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.376 | Janeiro 2027 | **Emenda (*proposta*), KAM-650: o que mudou na conta de uma loja.** §3.177: a função `platform.caso_da_conta` e as chaves `conta` e `prazo` dos `casos`. §3.152: a chave `fonte` do sinal por confirmar. DDL na revisão `0223`. | Equipa KAMBÁ (redigido por agente) |

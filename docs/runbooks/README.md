@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.60 |
+| Versão | 1.61 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -450,3 +450,4 @@ procedimento.
 | 1.58 | Dezembro 2026 | **KAM-622**: o `envio_desistido_pela_graph` deixa de contar as recusas do destino fictício da verificação de `staging`. | Equipa KAMBÁ (redigido por agente) |
 | 1.59 | Janeiro 2027 | **KAM-626**: o `guarda_do_perigo_sem_resposta`, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |
 | 1.60 | Janeiro 2027 | **KAM-649**: o [`convidar-uma-loja.md`](convidar-uma-loja.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.61 | Janeiro 2027 | **KAM-650**: o [`caso-por-ver.md`](caso-por-ver.md) passa a mostrar o que mudou na conta de uma loja, o que perguntar ao dono e a resposta que aceita as mudanças juntas. | Equipa KAMBÁ (redigido por agente) |

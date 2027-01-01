@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.375"
+versao_dicionario: "1.376"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -34691,6 +34691,20 @@ entradas:
     variantes_literais:
       - "mudanca_de_conta"
   - seccao: "3.152"
+    conceito: "O que mudou, num sinal por confirmar"
+    canonico: "ts_signal.detalhe.fonte ∈ {conta, nif}"
+    literais:
+      - "ts_signal.detalhe.fonte"
+      - "conta"
+      - "nif"
+    nomes:
+      - "ts_signal.detalhe.fonte"
+      - "conta"
+      - "nif"
+    nomes_nota:
+      - "platform.ts_mudanca_de_conta"
+    variantes_literais: []
+  - seccao: "3.152"
     conceito: "Quem o grava"
     canonico: "platform.ts_signal_confirmada(), no trigger ts_signal_confirmada"
     literais:
@@ -36857,6 +36871,25 @@ entradas:
     nomes_nota:
       - "revisao_loja_suspensa"
       - "revisao_loja_reposta"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "O que mudou na conta"
+    canonico: "platform.caso_da_conta(p_caso) e, na leitura casos da consola, as chaves conta e prazo"
+    literais:
+      - "platform.caso_da_conta(p_caso)"
+      - "casos"
+      - "conta"
+      - "prazo"
+    nomes:
+      - "platform.caso_da_conta"
+      - "p_caso"
+      - "casos"
+      - "conta"
+      - "prazo"
+    nomes_nota:
+      - "breakglass_ler"
+      - "nao"
+      - "suspender"
     variantes_literais: []
   - seccao: "3.177"
     conceito: "Quantos estão parados"
@@ -43574,6 +43607,14 @@ tabelas:
     assinatura: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)"
     seccao: "3.177"
     conceito: "Responder"
+  - nome: "caso_da_conta"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+    aberta: false
+    assinatura: "platform.caso_da_conta(p_caso)"
+    seccao: "3.177"
+    conceito: "O que mudou na conta"
   - nome: "registo_casos_do_dono"
     esquema: "platform"
     colunas:
@@ -46332,6 +46373,13 @@ dominios:
       - "prazo_prolongado"
     seccao: "3.150"
     conceito: "Excepções da gestão"
+    so_no_registo: false
+  - coluna: "ts_signal.detalhe.fonte"
+    valores:
+      - "conta"
+      - "nif"
+    seccao: "3.152"
+    conceito: "O que mudou, num sinal por confirmar"
     so_no_registo: false
   - coluna: "desfecho"
     valores:
