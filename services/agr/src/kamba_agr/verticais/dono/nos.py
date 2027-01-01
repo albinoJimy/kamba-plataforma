@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final, NamedTuple
 
@@ -285,7 +285,7 @@ def classify(deps: Dependencias):
                 # (achado 11 da revisao): o catalogo lia o texto todo como valor.
                 and partes.condicoes is None
                 and partes.erro is None
-                and not await _ha_pendentes(deps, estado)
+                and not await _ha_orcamento_por_responder(deps, estado)
                 and await catalogo.ha_resposta_a_dar(deps, estado)
             ):
                 return {"intent": "catalogo"}
@@ -433,8 +433,12 @@ def e_resposta_de_orcamento(texto: str) -> bool:
     return True
 
 
-async def _qual_pedido(deps: Dependencias, estado: Mapping[str, Any], referencia: str | None) -> str | None:
+async def _qual_pedido(
+    deps: Dependencias, estado: Mapping[str, Any], referencia: str | None
+) -> tuple[str | None, list[orcamento_repo.Pendente], bool]:
     """A referencia `ORC-…` a que a resposta se refere, ou `None` se nao der para saber.
+
+    Com ela, os pedidos entre que escolher, e se pode haver outros fora da lista.
 
     Com referencia escrita, e essa: quem a resolve **dentro do tenant** e o
     executor do `submit_quote`, e uma de outro tenant ou inventada da
@@ -442,24 +446,55 @@ async def _qual_pedido(deps: Dependencias, estado: Mapping[str, Any], referencia
     a resposta ia para o cliente errado, e o dono escolhe pela referencia.
     """
     if referencia is not None:
-        return referencia
+        return referencia, [], False
     ler = getattr(deps.orcamentos, "pendentes", None)
     if ler is None:
-        return None
+        return None, [], False
     # **O filtro antes de contar, e a lista inteira** (achado 4 da revisao): com
     # um `LIMIT 2` antes do filtro, um `aguarda_janela` mais novo tirava um dos
     # dois `pedido` da conta, e a resposta ia para o outro. Uma lista cortada
     # pelo limite tambem nao decide: pode haver outro a espera fora dela.
     lidos = await ler(estado["tenant_id"], limite=LIMITE_DA_ESCOLHA)
-    if len(lidos) >= LIMITE_DA_ESCOLHA:
-        return None
     abertos = [p for p in lidos if p.estado in (regras.PEDIDO, regras.RESPONDIDO)]
-    return abertos[0].referencia if len(abertos) == 1 else None
+    cortada = len(lidos) >= LIMITE_DA_ESCOLHA
+    return (abertos[0].referencia if len(abertos) == 1 and not cortada else None), abertos, cortada
+
+
+async def _ha_orcamento_por_responder(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Ha um orcamento que espere um valor? Uma proposta a espera da janela do cliente nao espera nenhum (KAM-636)."""
+    try:
+        _, abertos, cortada = await _qual_pedido(deps, estado, None)
+    except Exception:  # noqa: BLE001 — como o `_ha_pendentes`: uma leitura que falha nao rebenta o turno
+        return False
+    return bool(abertos) or cortada
+
+
+def _referencias(abertos: Sequence[orcamento_repo.Pendente], cortada: bool) -> list[str]:
+    linhas = [f"{p.referencia}: {p.sku}" for p in abertos[:LIMITE_DAS_REFERENCIAS]]
+    return [*linhas, MSG_HA_MAIS_PEDIDOS] if cortada or len(abertos) > LIMITE_DAS_REFERENCIAS else linhas
+
+
+def _sem_saber_o_pedido(deps: Dependencias, abertos: Sequence[orcamento_repo.Pendente], cortada: bool = False) -> str:
+    """O que se diz a um valor que nao se sabe de que e (KAM-636): os pedidos entre que escolher, ou que nao ha nenhum.
+
+    Pedia-se «a referencia ORC» mesmo sem nenhum orcamento aberto, e o dono nunca a tinha visto.
+    """
+    if abertos:
+        return "\n".join((MSG_QUAL_PEDIDO, *_referencias(abertos, cortada)))
+    if cortada:
+        # Os que se leram nao esperam um valor, e pode haver um mais antigo que espere: nao se diz que nao ha.
+        return MSG_QUAL_PEDIDO_SEM_LISTA
+    # Com os incompletos ligados, o numero de um pedido e o valor registam um pagamento mesmo sem nada a espera.
+    if getattr(deps.pagamentos_manuais, "incompletos", False):
+        return f"{MSG_VALOR_SEM_PEDIDO} {MSG_VALOR_DE_UM_PAGAMENTO}"
+    return MSG_VALOR_SEM_PEDIDO
 
 
 #: Quantos abertos se leem para escolher o pedido de uma resposta sem
 #: referencia. Com tantos ou mais, pede-se a referencia. *Proposta*.
 LIMITE_DA_ESCOLHA: Final = 20
+#: Quantas referencias cabem na pergunta: com o botao de sempre, o WhatsApp corta aos 1024 caracteres. *Proposta*.
+LIMITE_DAS_REFERENCIAS: Final = 10
 
 
 async def _responder_orcamento(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
@@ -483,11 +518,11 @@ async def _responder_orcamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     if partes.erro is not None:
         return _resposta_estatica(MSG_CONDICOES_MAL_ESCRITAS)
     try:
-        qual = await _qual_pedido(deps, estado, partes.referencia)
+        qual, abertos, cortada = await _qual_pedido(deps, estado, partes.referencia)
     except Exception:  # noqa: BLE001 — a base em baixo diz-se, e nao rebenta
         return _resposta_estatica(MSG_PENDENTES_INDISPONIVEIS)
     if qual is None:
-        return _resposta_estatica(MSG_QUAL_PEDIDO)
+        return _resposta_estatica(_sem_saber_o_pedido(deps, abertos, cortada))
     if not partes.valor:
         return _resposta_estatica(MSG_VALOR_POR_REESCREVER)
     argumentos = {"referencia": qual, "valor": partes.valor}
@@ -801,7 +836,12 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
         # Achado 1 da revisao adversarial: com um orcamento ou um rascunho do
         # catalogo tambem a espera de um valor, um valor solto nao confirma
         # dinheiro. O pagamento pede o numero do pedido; o orcamento, o `ORC-…`.
-        return _resposta_estatica(MSG_VALOR_DE_QUE)
+        try:
+            _, abertos, cortada = await _qual_pedido(deps, estado, None)
+            linhas = [MSG_VALOR_DO_ORCAMENTO, *_referencias(abertos, cortada)] if abertos else []
+        except Exception:  # noqa: BLE001 — sem a lista diz-se a mesma pergunta, e nada se confirma
+            linhas = [MSG_VALOR_DO_ORCAMENTO_SEM_LISTA]
+        return _resposta_estatica("\n".join((MSG_VALOR_DE_QUE, *linhas)))
     try:
         em_numerario = (
             None
@@ -1017,7 +1057,18 @@ MSG_VALOR_POR_REESCREVER: Final = (
     "contas, e a referência do pedido."
 )
 MSG_QUAL_PEDIDO: Final = (
-    "Não sei a que pedido se refere. Escreva o valor com a referência ORC do pedido."
+    "Não sei a que pedido de orçamento se refere. Escreva o valor com a referência de um destes:"
+)
+MSG_QUAL_PEDIDO_SEM_LISTA: Final = (
+    "Não sei a que pedido de orçamento se refere. Escreva o valor com a referência ORC do pedido."
+)
+MSG_HA_MAIS_PEDIDOS: Final = "Há mais pedidos à espera além destes."
+#: KAM-636. Um valor sem nada a espera dele. *Proposta*.
+MSG_VALOR_SEM_PEDIDO: Final = (
+    "Recebi um valor, mas não há nenhum pedido à espera dele. Os preços mudam-se no painel da loja."
+)
+MSG_VALOR_DE_UM_PAGAMENTO: Final = (
+    "Se é um pagamento que recebeu, escreva o número do pedido e o valor."
 )
 MSG_PEDIDO_FECHADO: Final = "Esse pedido já está fechado e não se responde."
 MSG_SEM_MODULO_DE_ORCAMENTO: Final = "O Orçamento expresso não está activo para a sua loja."
@@ -1085,8 +1136,10 @@ MSG_QUAL_PAGAMENTO: Final = (
 MSG_VALOR_DE_QUE: Final = (
     "Há um pagamento e outro pedido seu à espera de um valor. Para confirmar o "
     "pagamento, escreva o número do pedido e o valor, assim: <número do pedido> "
-    "<valor>. Para o orçamento, escreva a referência ORC e o valor."
+    "<valor>."
 )
+MSG_VALOR_DO_ORCAMENTO: Final = "Para um orçamento, escreva o valor com a referência dele:"
+MSG_VALOR_DO_ORCAMENTO_SEM_LISTA: Final = "Para um orçamento, escreva a referência ORC e o valor."
 MSG_PAGAMENTO_PEDE_O_VALOR: Final = (
     "Para confirmar o pagamento, escreva só o valor que viu na sua app do banco, "
     "em kwanzas. Uma resposta sem o valor não confirma o pagamento."
