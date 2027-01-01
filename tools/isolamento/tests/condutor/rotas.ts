@@ -6154,6 +6154,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_nomes_parados",
           "review_limitacoes_paradas",
           "review_casos_parados",
+          "review_contas_por_confirmar",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);

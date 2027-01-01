@@ -7,8 +7,8 @@
 | Cenário | O sistema abriu um caso que nenhuma outra lista da consola mostra: um dono preso por ligar outro número, um teste da loja que falhou três vezes, uma mudança da conta que recebe o dinheiro, ou um tipo de caso novo |
 | Severidade | P2 (*proposta*) |
 | Quem age | **Uma pessoa** com uma chave de pagamentos. Levantar uma suspensão é de **outra** |
-| Prazo | 1 dia útil de Luanda, como o resto da fila ([`../revisao.md`](../revisao.md)). **Uma mudança de conta vê-se primeiro**: pode ser alguém que roubou o WhatsApp da loja |
-| Alertas que apontam para aqui | `casos_por_ver_parados` (P2): um caso por entrar na fila há uma hora, um com 80 % do prazo gasto, ou uma resposta por aplicar há uma hora (*proposta*) |
+| Prazo | 1 dia útil de Luanda, como o resto da fila ([`../revisao.md`](../revisao.md)). **Uma mudança de conta sem prova de ser o dono não espera por esse prazo**: liga-se já, e suspende-se ao fim de 1 hora (§2), porque pode ser alguém que roubou o WhatsApp da loja |
+| Alertas que apontam para aqui | `casos_por_ver_parados` (P2): um caso por entrar na fila há uma hora, um com 80 % do prazo gasto, ou uma resposta por aplicar há uma hora (*proposta*). `conta_mudou_sem_prova` (P1, KAM-661): toca logo que uma conta muda sem prova de ser o dono |
 | Estado | **Esboço** |
 
 ## 1. Ver
@@ -56,9 +56,13 @@ Os que começam por `RESPONDIDO` já tiveram resposta, e ficam à vista porque �
 | Ligou outro número, e não sabes de quem é | `manter-numero <id>`: continua preso, e soltas depois com `soltar-numero` |
 | **O teste falhou** três vezes | Vê a causa com ele (§3), e depois `visto <id>`. Ele pode repetir o teste sem ti |
 | **A conta, ou o NIF dela, mudou**, e o dono diz-te de viva voz a conta certa | `nao-suspender <id>`: aceita todas as mudanças dessa loja que a lista mostrou. Se entretanto entrou outra, ou se a conta de agora já não é a que viste, recusa, e vês `casos` outra vez |
-| A conta mudou, e o dono não sabe, engana-se nela, ou não atende | `suspender-loja <id>`: os clientes deixam de poder comprar. Levanta-se depois (§4). As outras mudanças ficam na lista, e aceitam-se com `nao-suspender` quando o dono as confirmar |
+| A conta mudou, e o dono diz que não foi ele, ou engana-se nela | `suspender-loja <id>` **logo**: os clientes deixam de poder comprar. Levanta-se depois (§4). As outras mudanças ficam na lista, e aceitam-se com `nao-suspender` quando o dono as confirmar |
+| A conta mudou **sem prova de ser o dono**, e ele não atende | Insiste durante **1 hora**, contada da primeira chamada. Se ao fim dela não confirmou, `suspender-loja <id>` |
+| A conta mudou com o código do dono, e ele não atende | Volta a ligar. Se o prazo (1 dia útil) acabar sem ele o confirmar, `suspender-loja <id>` |
 | Um caso que a consola não sabe tratar | Nenhum comando. Abre um ticket com o id. **O alerta fica ligado até alguém o fechar no código ou na base** |
 | `nao ha nada a responder` | Nada. É um nome que já mudou, ou uma loja que já está limitada. Não dá alerta |
+
+**Ligar já, e suspender ao fim de 1 hora** é a regra do fundador de 2027-01-01, para uma conta que mudou sem prova de ser o dono. Poupa uma loja honesta a uma paragem sem razão, e custa até uma hora de pagamentos que podem ir para a conta errada. Se só há uma pessoa com chave de pagamentos, a loja que se suspende não se levanta (§4).
 
 **O que perguntar ao dono de uma conta que mudou:** se a mudou, quando e para que banco, e os quatro últimos algarismos do IBAN onde recebe e do NIF. Não lhe leias o que está no ecrã: quem o tem de dizer é ele. Nada se suspende sozinho enquanto esperas, e quem paga por transferência manda o dinheiro para a conta nova.
 
@@ -84,6 +88,10 @@ estava `restrito` quando a suspendeste não volta sozinha**: continua na lista, 
 O dono sabe por SMS que foi suspensa e que voltou, sem a razão. Sem fornecedor de SMS, ou com a entrega de documentos desligada (`KAMBA_DOCUMENTOS_DA_LOJA`), não sai nada: **diz-lho tu**.
 
 ## 5. Quando o alerta toca
+
+**`conta_mudou_sem_prova`**: abre `casos`, liga ao dono, e segue o §2. Apaga-se quando respondes a todas as mudanças sem prova dessa loja, ou quando ela fica suspensa.
+
+**`casos_por_ver_parados`**:
 
 Corre isto como administrador da base:
 

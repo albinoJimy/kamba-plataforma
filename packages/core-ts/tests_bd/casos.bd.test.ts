@@ -322,4 +322,28 @@ describe("os casos que nenhuma outra lista mostra, contra a base (KAM-540)", () 
     );
     assert.equal(await contar(), antes + 1);
   });
+
+  it("uma conta que mudou sem prova conta logo, uma vez por loja, e deixa de contar com a loja suspensa ou com a resposta", async () => {
+    const contar = () => new LeitorDaFilaSql(lote as unknown as ConjuntoSql).contasPorConfirmar();
+    const antes = await contar();
+    const mudar = async (tenant: string, chave: string) => {
+      await processo().trust.proporSancao({
+        tenantId: tenant, passo: "suspensao", motivoInterno: "mudanca de conta", sinais: [], justificacaoDoSalto: "a conta mudou", chave,
+      });
+      await processo().fila.correr();
+    };
+    const { tenant: uma } = await loja("conta-uma");
+    const { tenant: outra } = await loja("conta-outra");
+    await mudar(uma, "conta_confirmada.x");
+    assert.equal(await contar(), antes, "a que o dono confirmou com o código não toca");
+    await mudar(uma, "conta.y");
+    await mudar(outra, "conta.x");
+    assert.equal(await contar(), antes + 2);
+    const caso = await suspensa(uma, "z");
+    const ainda = (await vista(uma)).filter((x) => x.especie === "conta_por_confirmar" && x.id !== caso);
+    assert.equal(ainda.length, 1, "a outra mudança continua por responder");
+    assert.equal(await contar(), antes + 1, "a loja suspensa já não recebe");
+    assert.equal(await responder(outra, (await vista(outra))[0]!.id, "nao_suspender", "ana"), "conta_aceite");
+    assert.equal(await contar(), antes);
+  });
 });

@@ -1574,6 +1574,29 @@ tests:
         alertname: casos_por_ver_parados
         exp_alerts: []
 
+  # KAM-661.
+  - interval: 1m
+    name: "conta_mudou_sem_prova: TEM de disparar logo, e apagar-se depois da resposta"
+    input_series:
+      - series: 'review_contas_por_confirmar{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 1x10 0x30'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: conta_mudou_sem_prova
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: conta_mudou_sem_prova
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: com
+            exp_annotations:
+              resumo: "A conta que recebe o dinheiro de uma loja mudou, e ninguem provou que foi o dono. Ligue-lhe ja."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
+      - eval_time: 30m
+        alertname: conta_mudou_sem_prova
+        exp_alerts: []
+
   # KAM-533.
   - interval: 1m
     name: "pagamento_anomalia_grave: uma por ver, TEM de disparar, e so se apaga depois de vista"
