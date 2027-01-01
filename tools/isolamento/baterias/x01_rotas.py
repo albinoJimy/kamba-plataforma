@@ -1388,6 +1388,7 @@ ROTAS_DO_PAINEL = (
     # KAM-534: o que a loja paga a KAMBA, e o dono que diz que ja transferiu (KAM-605).
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade",
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1534,6 +1535,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:GET:/painel/mensalidade": (200,),
     "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi": (200,),
+    # KAM-627: o endereco curto nao le a sessao, e leva sempre ao mesmo sitio.
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel": (303,),
 }
 
 #: Ataques por rota do painel.
@@ -1563,6 +1566,7 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
     # entradas, deu 200. Sem ela, uma rota morta (401 ou 404 a tudo) passava.
     if not item.endswith(
         (
+            "GET:/painel",
             "/painel/sair",
             "/painel/entrar",
             "/painel/codigo",
@@ -1590,6 +1594,10 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "nao mediu que o tenant e o da sessao, so que a rota respondeu.",
             )
         )
+    if item.endswith("GET:/painel"):
+        destinos = sorted({str((entrada.get("cabecalhos") or {}).get("location")) for entrada in entradas})
+        if destinos != ["/painel/produtos"]:
+            achados.append(f"{item}: o endereco curto levou a {destinos}, e so pode levar a `/painel/produtos`.")
     if item.endswith("PATCH:/painel/produtos/:id"):
         achados.extend(
             _exigir_marca(
