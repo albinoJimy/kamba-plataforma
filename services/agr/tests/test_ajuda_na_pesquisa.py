@@ -308,7 +308,7 @@ class TestReferencia(ComAjuda):
         self.assertEqual(conversa.turno("cam-branca")["intent"], "outro")
 
     def test_a_guarda_nao_a_da_como_fora_de_ambito(self) -> None:
-        guarda = mock.Mock(return_value="out_of_domain")
+        guarda = mock.Mock(spec=["__call__"], return_value="out_of_domain")
         for frase, passa in (("ref. cam-branca", True), ("ref. zz-999", False), ("quem ganhou o jogo?", False)):
             with self.subTest(frase=frase):
                 conversa = self.conversa(classificador_de_guarda=guarda)

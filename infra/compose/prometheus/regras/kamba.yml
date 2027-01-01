@@ -265,7 +265,7 @@ groups:
           componente: agr
         annotations:
           resumo: Chamada ao LLM recusada por orcamento esgotado.
-          limite: Dispara no esgotamento; aos 80% dispara o orcamento_do_modelo_perto.
+          limite: Dispara quando a conversa para, aos 95%; aos 80% dispara o orcamento_do_modelo_perto.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
       # ------------------------------------------- NAO SAO DO §9.2 (KAM-037)
@@ -1227,7 +1227,7 @@ groups:
           severity: P1
           componente: agr
         annotations:
-          resumo: Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir.
+          resumo: Ha lojas com 95 por cento do limite do modelo gasto. Respondem so com menus ate o ciclo recomecar ou alguem o subir.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
       - alert: orcamento_do_modelo_por_medir

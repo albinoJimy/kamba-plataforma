@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K03** |
-| Versão | 1.8 |
+| Versão | 1.9 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
 | Severidade | **P1** (tecto de uma loja esgotado), **P2** (filas e latência), **P3** (aviso aos 80% e chamada recusada) |
 | Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
@@ -57,7 +57,7 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
 | `latencia_de_resposta_alta` | `agr_turn_latency_ms > 8000` durante 10 min, com turnos a acontecer | LLM lento (N1) ou o AGR saturado | §3.2 |
 | `llm_sem_budget` | apareceu um `agr_llm_erros_total{resultado="budget_exhausted"}` | orçamento esgotado — **ou** consumo anómalo, que é o [RB-K09](RB-K09-flood-e-denial-of-wallet.md) | §3.3 |
 | `orcamento_do_modelo_perto` | uma loja gastou 80% ou mais do tecto | consumo normal de uma loja activa, **ou** anómalo | §3.3 |
-| `orcamento_do_modelo_esgotado` | o gasto de uma loja chegou ao tecto | o aviso anterior ficou sem resposta | §3.3 |
+| `orcamento_do_modelo_esgotado` | o gasto de uma loja chegou a 95% do tecto: os clientes já só lêem menus | o aviso anterior ficou sem resposta | §3.3 |
 | `orcamento_do_modelo_por_medir` | falta a `llm_orcamento_lojas` durante 15 min | o `litellm` ou o `onboarding-lote` em baixo, ou a chave mestra errada | §3.3 |
 | `alvo_em_baixo{job="agr"}` | o AGR não responde ao `/metrics` | processo em baixo | §3.4 |
 
@@ -166,8 +166,8 @@ docker logs --since 30m kamba-prod-agr-1
    medido em [`../evidencia/KAM-247.md`](../evidencia/KAM-247.md) §3).
 3. Até a decisão sair, o turno sem orçamento degrada para **N2** (motivo `budget`) e o
    cliente recebe o menu determinístico e o caminho para humano.
-4. **Que loja é.** O `orcamento_do_modelo_perto` avisa aos 80% e o `orcamento_do_modelo_esgotado` quando o
-   gasto chega ao tecto. **O esgotado sai por SMS** ([`alertas-por-sms.md`](alertas-por-sms.md)), hoje só em
+4. **Que loja é.** O `orcamento_do_modelo_perto` avisa aos 80% e o `orcamento_do_modelo_esgotado` aos 95%,
+   quando a conversa pára. Os 5% que sobram são só para reconhecer quem pode estar em perigo: **se acabarem, isso também pára** (KAM-626). **O esgotado sai por SMS** ([`alertas-por-sms.md`](alertas-por-sms.md)), hoje só em
    `staging`, e repete-se de 12 em 12 horas enquanto durar. O dos 80% só se vê abrindo o Alertmanager. Nenhum diz a loja; di-la o registo, quando ela muda de estado e uma vez por dia enquanto lá estiver
    (`não verificado`):
 
@@ -245,3 +245,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.6 | Dezembro 2026 | **KAM-571**: o tecto esgotado passa a P1 e sai por SMS (escolha do fundador de 2026-12-28). | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-567**: no §3.3, o `litellm_401` é esperado durante a troca da chave mestra | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-518**: o §1 diz que os alertas das duas filas só contam leituras com menos de 60 s | KAM-518 |
+| 1.9 | Janeiro 2027 | **KAM-626**: o esgotado avisa aos 95%, quando a conversa pára, e diz o que sobra. | Equipa KAMBÁ (redigido por agente) |

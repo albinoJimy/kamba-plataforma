@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.370"
+versao_dicionario: "1.371"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38408,6 +38408,7 @@ entradas:
       - "perto"
       - "d"
       - "esgotado"
+      - "PARTE_DA_CONVERSA"
     variantes_literais: []
   - seccao: "3.203"
     conceito: "A loja que mudou de estado, no registo"

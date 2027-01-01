@@ -97,6 +97,7 @@ from .llm.erros import (
     RESULTADO_TIMEOUT,
     ErroDeLlm,
     FalhaDeMinimizacao,
+    TectoReservado,
 )
 from .metricas import (
     METRICA_DEGRADACAO_ALERTA,
@@ -402,13 +403,14 @@ class DetectorDeDegradacao:
         `PREFIXO_DO_BACKEND`). O disjuntor fecha-se ao primeiro sucesso, pelo que
         uma chave recarregada volta ao modo normal no turno seguinte (criterio 7).
 
-        **O `destino_negado` nao conta**, e e a unica excepcao: ver o
+        **O `destino_negado` nao conta**, nem o tecto reservado (KAM-626): ver o
         `MOTIVOS_QUE_NAO_CONTAM`. Mesmo assim larga-se a tentativa de
         meio-aberto, porque a chamada **aconteceu** e nao respondeu nada sobre a
         saude do modelo.
         """
         motivo = self.motivo_do_erro(erro)
-        if motivo in MOTIVOS_QUE_NAO_CONTAM:
+        # KAM-626: o tecto reservado nao sai daqui. Se abrisse o disjuntor, o turno seguinte nao perguntava pelo perigo.
+        if motivo in MOTIVOS_QUE_NAO_CONTAM or isinstance(erro, TectoReservado):
             self._disjuntor.absolver(backend_de(tenant_id))
             return motivo
         if self._disjuntor.registar_falha(backend_de(tenant_id)):
