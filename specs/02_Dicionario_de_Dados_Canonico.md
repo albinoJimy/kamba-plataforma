@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.376 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.377 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7871,6 +7871,18 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | Flag | `KAMBA_CONTINUAR_ESCRITO` | — | *proposta*. Só `ligada` a liga, no `worker-canal-entrada`. Com a conversa em `pausada`, uma mensagem que seja só «continuar» segue como o botão do aviso. Fora da pausa não muda nada |
 | Motivo de uma passagem sem pedido | `handoffs.motivo` = `sem_escolha_no_aviso` | — | *proposta*. O tecto dos avisos passou a conversa à loja: o cliente escreveu sem escolher, ou os avisos não lhe chegaram. Não tem grafo do AGR à espera, como o `falar_com_a_loja`, e a ficha do cliente mostra-o |
 
+### 3.236 A página dos gestores lê os casos (KAM-651)
+
+*Emenda 1.377, **proposta**.* O desenho está em `../docs/gestao.md`. DDL na revisão `0224`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as duas funções abaixo: não lê tabelas nem decide |
+| Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
+| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id` e `gestao/<lista>/<sessão>` em `entity_id`, e devolve uma chave. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
+| Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
+| O que elas vêem da auditoria | política `gestao_abertura` e índice `audit_log_gestao_idx` | — | *proposta*. Só as linhas `gestao/` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8267,3 +8279,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.374 | Janeiro 2027 | **Emenda (*proposta*), KAM-635: retomar o assistente por escrito, e a passagem que ninguém pediu.** §3.235 nova: a flag da palavra «continuar» e o motivo da passagem do tecto dos avisos. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.375 | Janeiro 2027 | **Emenda (*proposta*), KAM-649: um convite diz-se em claro na auditoria.** §3.87: o `entity_id` da acção leva a origem, o prazo e a pessoa. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.376 | Janeiro 2027 | **Emenda (*proposta*), KAM-650: o que mudou na conta de uma loja.** §3.177: a função `platform.caso_da_conta` e as chaves `conta` e `prazo` dos `casos`. §3.152: a chave `fonte` do sinal por confirmar. DDL na revisão `0223`. | Equipa KAMBÁ (redigido por agente) |
+| 1.377 | Janeiro 2027 | **Emenda (*proposta*), KAM-651: a página dos gestores lê os casos.** §3.236: o papel `kamba_gestao`, as funções `platform.gestao_leitura_abrir` e `platform.gestao_leitura_linhas`, e a política e o índice delas. DDL na revisão `0224`. | Equipa KAMBÁ (redigido por agente) |

@@ -1,0 +1,203 @@
+/** A página dos gestores (KAM-651): os textos cobrem o que a consola conhece, e sem identidade ou auditoria não se lê nada. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { criarGestao } from "../src/gestao/app.ts";
+import { type Consultavel, type Gestor, SQL_ABRIR, SQL_LINHAS, leiturasDaBase } from "../src/gestao/leituras.ts";
+import { ANOMALIAS, CAUSAS_DO_TESTE, ESPECIES, LISTAS, type Linha, type Lista, casosDaLista, dinheiro, idade } from "../src/gestao/textos.ts";
+
+const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
+const MIGRACAO = readFileSync(new URL("../../../db/migrations/versions/0224_leituras_dos_gestores.py", import.meta.url), "utf8");
+const LOJA = "11111111-1111-4111-8111-111111111111";
+const ID = "22222222-2222-4222-8222-222222222222";
+const ANA: Gestor = { pessoa: "ana", perfil: "pagamentos", sessao: "0".repeat(32) };
+
+/** As chaves de um dicionário da consola, lidas do ficheiro dela: `NOME = {` até à chaveta que fecha a linha. */
+function chavesDaConsola(nome: string): string[] {
+  const bloco = new RegExp(`^${nome} = \\{\\n([\\s\\S]*?)^\\}`, "m").exec(CONSOLA)?.[1];
+  assert.ok(bloco, `a consola deixou de ter o ${nome}`);
+  return [...bloco.matchAll(/(?:^ {4}|, )"([a-z_-]+)":/gm)].map((m) => m[1] as string).sort();
+}
+
+const linha = (mais: Linha = {}): Linha => ({ id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, ...mais });
+const DA_LISTA: Record<Lista, Linha> = {
+  casos: linha({ especie: "teste_falhado", causa: "sem_entrega", tipo: "onboarding", versao: "v", prazo: null, conta: null }),
+  retidos: linha({ numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA", razao: "limite_diario", aprovou: ["rui (vi no extracto)"] }),
+  paradas: linha({ pessoa: null, parou: "rui (o dono perdeu o telefone)", aprovou: null }),
+  anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
+  limitacoes: linha({ origem: "recurso", limitada_ha: 90_000, sinais: { nao_entrega: 3 } }),
+  nomes: linha({ produto: "Faca de cozinha", categoria: null, regras: ["armas"] }),
+  "por-nascer": linha({ passo: "chave_llm", causa: "TimeoutError" }),
+};
+const mudanca = (em: string, mais: Linha = {}): Linha => ({
+  em, confirmada: false, fonte: "conta", com_codigo: false, por_sms: false, banco: null, depois: null, banco_antes: null, antes: null,
+  titular_mudou: null, dono_novo: false, ...mais });
+const conta = (mudancas: Linha[], n = 1): Linha => ({
+  mudancas, agora: { banco: "BIC", fim: "4321" }, nif: "8877", pagas: { n, minor: 4_500_000 }, por_pagar: { n: 1, minor: 1_250_000 } });
+
+const ler = (dados: Partial<Record<Lista, Linha[]>>, pedidas: string[] = []) => async (lista: Lista): Promise<readonly Linha[]> => {
+  pedidas.push(lista);
+  return dados[lista] ?? [];
+};
+const abrir = async (caminho: string, dados: Partial<Record<Lista, Linha[]>>, gestor: Gestor | null = ANA) => {
+  const pedidas: string[] = [];
+  const r = await criarGestao({ ler: ler(dados, pedidas), quemE: async () => gestor }).request(caminho);
+  return { estado: r.status, texto: await r.text(), cabecalhos: r.headers, pedidas };
+};
+
+test("a página conhece cada tipo de caso, de anomalia e de causa que a consola conhece, e nenhum a mais", () => {
+  assert.deepEqual(Object.keys(ESPECIES).sort(), chavesDaConsola("CASOS"));
+  assert.deepEqual(Object.keys(ANOMALIAS).sort(), chavesDaConsola("O_QUE_E_A_ANOMALIA"));
+  assert.deepEqual(Object.keys(CAUSAS_DO_TESTE).sort(), chavesDaConsola("CAUSAS_DO_TESTE"));
+});
+
+test("as respostas de cada tipo de caso são as da consola, e cada comando existe lá", () => {
+  const comandos = [...chavesDaConsola("ACCOES_DE_PAGAMENTOS"), ...chavesDaConsola("ACCOES_DE_NOMES")];
+  for (const lista of LISTAS) {
+    for (const r of casosDaLista(lista, [DA_LISTA[lista]])[0]?.respostas ?? []) assert.ok(comandos.includes(r.comando), r.comando);
+  }
+  const bloco = /^CASOS = \{\n([\s\S]*?)^\}/m.exec(CONSOLA)?.[1] ?? "";
+  const daConta = [.../^_DA_CONTA = \(\n([\s\S]*?)^\)/m.exec(CONSOLA)?.[1]?.matchAll(/\(\(?"([a-z-]+)", /g) ?? []].map((m) => m[1]);
+  for (const parte of bloco.split(/^ {4}(?=")/m).filter((p) => p !== "")) {
+    const especie = /^"([a-z_]+)"/.exec(parte)?.[1] as string;
+    const esperados = parte.includes("*_DA_CONTA") ? daConta : [...parte.slice(especie.length + 4).matchAll(/\(\(?"([a-z]+(?:-[a-z]+)*)", "/g)].map((m) => m[1]);
+    assert.deepEqual((ESPECIES[especie]?.respostas ?? []).map((r) => r.comando).sort(), esperados.sort(), especie);
+  }
+});
+
+test("as listas são as que a base deixa abrir", () => {
+  const naBase = /p_lista NOT IN \(([^)]+)\)/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
+  assert.deepEqual([...LISTAS].sort(), naBase?.sort());
+});
+
+test("cada caso diz o que aconteceu, e ou o que se decide ou o que fazer", () => {
+  const todos = [...LISTAS.flatMap((l) => casosDaLista(l, [DA_LISTA[l]])), ...Object.values(ESPECIES)];
+  for (const c of todos) {
+    assert.ok(c.titulo && c.que, c.titulo);
+    assert.equal(c.respostas.length > 0, c.semResposta === undefined, c.titulo);
+    // Quem tem de decidir lê o que custa esperar e o que ver antes.
+    if (c.respostas.length > 0) assert.ok(c.espera && c.antes.length > 0, c.titulo);
+  }
+});
+
+test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à frente", () => {
+  const grave = linha({ id: "grave", especie: "conta_por_confirmar", segundos: 60, conta: conta([mudanca("2026-12-30T09:12:00Z")]), prazo: "2027-01-02T11:00:00Z" });
+  const confirmada = linha({ id: "confirmada", especie: "conta_confirmada", segundos: 9000, prazo: "2027-01-03T11:00:00Z",
+    conta: conta([mudanca("2026-12-25T10:05:00Z", { confirmada: true, com_codigo: true, banco_antes: "BAI", antes: "9876", banco: "BFA", depois: "1234", titular_mudou: true })], 3) });
+  const [caso, ...resto] = casosDaLista("casos", [confirmada, grave]);
+  assert.equal(resto.length, 0);
+  assert.equal(caso?.id, "grave");
+  assert.equal(caso?.urgente, true);
+  const factos = JSON.stringify(caso?.factos);
+  assert.match(factos, /30\/12\/2026, 10:12: mudou a conta\. Sem código do dono/);
+  assert.match(factos, /de BAI, acaba em 9876, para BFA, acaba em 1234\. O titular também mudou\. Confirmada/);
+  assert.match(factos, /3 encomendas, 45 000 Kz/);
+  assert.match(factos, /\["Responder até","02\/01\/2027, 12:00"\]/);
+
+  const suspensa = casosDaLista("casos", [grave, linha({ id: "s", especie: "loja_suspensa", causa: "a conta" })]);
+  const dela = suspensa.find((c) => c.id === "grave");
+  assert.equal(dela?.urgente, false);
+  assert.deepEqual(dela?.respostas.map((r) => r.comando), ["nao-suspender"]);
+});
+
+test("um tipo que a página não conhece mostra-se, e manda não decidir por ela", async () => {
+  for (const especie of ["inventado", "constructor", "__proto__"]) {
+    const { estado, texto } = await abrir(`/caso/casos/${ID}`, { casos: [linha({ especie, tipo: "novo", causa: "x" })] });
+    assert.equal(estado, 200);
+    assert.match(texto, /Não decida por esta página/);
+    assert.ok(texto.includes(especie));
+  }
+  assert.match((await abrir(`/caso/anomalias/${ID}`, { anomalias: [{ ...DA_LISTA.anomalias, tipo: "inventada" }] })).texto, /inventada/);
+});
+
+test("a segunda pessoa vê que há uma primeira, e não a prova dela", async () => {
+  const { texto } = await abrir(`/caso/retidos/${ID}`, { retidos: [DA_LISTA.retidos] });
+  assert.match(texto, /rui\. Falta outra pessoa/);
+  assert.doesNotMatch(texto, /vi no extracto/);
+  assert.match(texto, /24 000 Kz/);
+});
+
+test("o que a loja escreve não entra na página como código", async () => {
+  const ataque = `"><script>alert(1)</script><img src=x onerror='x'>`;
+  for (const lista of LISTAS) {
+    const suja = Object.fromEntries(Object.entries(DA_LISTA[lista]).map(([k, v]) => [k, typeof v === "string" && !["id", "especie", "origem", "moeda"].includes(k) ? ataque : v]));
+    for (const caminho of ["/", `/caso/${lista}/${ID}`]) {
+      const { estado, texto } = await abrir(caminho, { [lista]: [suja] });
+      assert.equal(estado, 200);
+      assert.doesNotMatch(texto, /<script|<img/, lista);
+      assert.ok(texto.includes("&lt;script&gt;"), lista);
+    }
+  }
+});
+
+test("nada de fora, sem guiões, e nada fica em cache", async () => {
+  const { texto, cabecalhos } = await abrir("/", DA_LISTA_TODA);
+  assert.match(cabecalhos.get("content-security-policy") ?? "", /^default-src 'none'; style-src 'nonce-[0-9a-f]{32}'; form-action 'self'; frame-ancestors 'none'/);
+  assert.equal(cabecalhos.get("cache-control"), "no-store");
+  assert.doesNotMatch(texto, /https?:|<script|src=/);
+});
+const DA_LISTA_TODA = Object.fromEntries(LISTAS.map((l) => [l, [DA_LISTA[l]]]));
+
+test("sem identidade não se lê nada, em rota nenhuma", async () => {
+  for (const caminho of ["/", `/caso/casos/${ID}`, "/caso/retidos/x", "/inventada"]) {
+    const pedidas: string[] = [];
+    const semPorta = await criarGestao({ ler: ler(DA_LISTA_TODA, pedidas) }).request(caminho);
+    assert.equal(semPorta.status, 403);
+    for (const gestor of [null, { ...ANA, perfil: "operacao" }, { ...ANA, perfil: "toString" }]) {
+      const r = await abrir(caminho, DA_LISTA_TODA, gestor);
+      assert.equal(r.estado, 403);
+      assert.deepEqual(r.pedidas, []);
+    }
+    assert.deepEqual(pedidas, []);
+  }
+});
+
+test("quem só tem nomes só lê nomes", async () => {
+  const nomes = { ...ANA, perfil: "nomes" };
+  assert.deepEqual((await abrir("/", DA_LISTA_TODA, nomes)).pedidas, ["nomes"]);
+  const r = await abrir(`/caso/retidos/${ID}`, DA_LISTA_TODA, nomes);
+  assert.equal(r.estado, 404);
+  assert.deepEqual(r.pedidas, []);
+});
+
+test("se uma lista falhar não se mostra nenhuma, e a causa não sai", async () => {
+  const falhas: string[] = [];
+  const r = await criarGestao({
+    quemE: async () => ANA, falhou: (nome) => falhas.push(nome),
+    ler: async (lista) => { if (lista === "nomes") throw new TypeError("segredo"); return [DA_LISTA[lista]]; },
+  }).request("/");
+  const texto = await r.text();
+  assert.equal(r.status, 503);
+  assert.doesNotMatch(texto, /segredo|Loja Mares/);
+  assert.deepEqual(falhas, ["TypeError"]);
+});
+
+test("a página só lê", async () => {
+  const app = criarGestao({ ler: ler({}), quemE: async () => ANA });
+  assert.deepEqual([...new Set(app.routes.map((r) => r.method))], ["GET"]);
+});
+
+test("abre a leitura antes de ler, e sem abertura não lê", async () => {
+  const pedidos: [string, readonly unknown[]][] = [];
+  const base = (falha?: string): Consultavel => ({
+    query: async (sql, valores) => {
+      pedidos.push([sql, valores]);
+      if (sql === falha) throw new Error("caiu");
+      return { rows: [sql === SQL_ABRIR ? { chave: "k" } : { linhas: [linha()] }] };
+    },
+  });
+  assert.equal((await leiturasDaBase(base())("nomes", ANA)).length, 1);
+  assert.deepEqual(pedidos, [[SQL_ABRIR, ["ana", "nomes", ANA.sessao]], [SQL_LINHAS, ["nomes", "k"]]]);
+  pedidos.length = 0;
+  await assert.rejects(leiturasDaBase(base(SQL_ABRIR))("nomes", ANA));
+  assert.equal(pedidos.length, 1);
+});
+
+test("dinheiro e tempo lêem-se como se dizem", () => {
+  assert.equal(dinheiro(2_400_000), "24 000 Kz");
+  assert.equal(dinheiro(150), "1,50 Kz");
+  assert.equal(dinheiro("900719925474099300"), "9 007 199 254 740 993 Kz");
+  assert.deepEqual([5, 120, 3600, 7200, 86_400, 200_000].map(idade), ["há 1 minuto", "há 2 minutos", "há 1 hora", "há 2 horas", "há 1 dia", "há 2 dias"]);
+});

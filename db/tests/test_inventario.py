@@ -5432,6 +5432,8 @@ class TestInventario(ComBase):
             # KAM-404 (revisao das devolucoes e do extracto): **unicos**, uma decisao
             # final por caso, um pagamento por encomenda e uma entrada por pedido.
             "refund_decisions_final_uq": True,
+            # KAM-651: a leitura de uma lista procura so as aberturas da pagina dos gestores.
+            "audit_log_gestao_idx": False,
             "bank_entries_pagamento_uq": True,
             "bank_entries_pedido_uq": True,
             # KAM-438 (revisao da fila de lembretes): parcial e **nao** unico, so os

@@ -535,6 +535,7 @@ REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 REV_CASOS_POR_VER = _revisao_por_glob("*_casos_por_ver.py")
 REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
+REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -1217,7 +1218,7 @@ MUTACOES = [
     ("bootstrap: CONNECT dado a mao ao kamba_litellm fica", BOOT,
      '"REVOKE ALL ON DATABASE %I FROM %I"', '"SELECT %L::text, %L::text"'),
     ("bootstrap: kamba_litellm fora das pertencas revogadas", BOOT,
-     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA]"),
+     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]"),
     ("bootstrap: kamba_copia le as tabelas", BOOT,
      'GRUPO_DA_COPIA = "pg_read_all_settings"', 'GRUPO_DA_COPIA = "pg_read_all_data"'),
     ("bootstrap: atributos do kamba_litellm nao repostos", BOOT,
@@ -13522,6 +13523,19 @@ MUTACOES = [
      'confirmadas = [m for m in mudancas if m["confirmada"]]',
      'confirmadas = mudancas',
      "tests_pagamentos"),
+    # ------------------------------------------------------------- KAM-651
+    ("pagina dos gestores: le-se e desfaz-se o registo da leitura", REV_LEITURAS_DOS_GESTORES,
+     "a.criado_at < now() AND ",
+     "",
+     "tests"),
+    ("pagina dos gestores: a chave de uma lista abre as outras", REV_LEITURAS_DOS_GESTORES,
+     " AND split_part(a.entity_id, '/', 2) = p_lista",
+     "",
+     "tests"),
+    ("pagina dos gestores: a chave nao acaba", REV_LEITURAS_DOS_GESTORES,
+     " AND a.criado_at > now() - interval '1 minute'",
+     "",
+     "tests"),
     # ------------------------------------------------------------- KAM-540
     ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,
      "r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",
