@@ -1,6 +1,7 @@
 /**
  * A entrada e a saída do painel, a reentrada por código e a reconexão do canal (KAM-430).
  *
+ *     GET   /painel                 o endereço curto, que leva às páginas do painel
  *     GET   /painel/entrar          a sessão do registo (KAM-086) troca-se pela
  *                                   sessão do painel; 401 sem ela
  *     POST  /painel/sair            revoga a sessão do painel
@@ -124,6 +125,13 @@ async function canalReligavel(canal: LeitorDoCanal, tenantId: string, casoId: st
 }
 
 export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
+  // KAM-627: o que um dono escreve de cabeça. Não lê a sessão: quem a tem vê os produtos, e quem não a tem vê lá o pedido do telefone.
+  // Conta como uma entrada.
+  app.get("/painel", (c) => {
+    metricas.pedido("entrar");
+    return c.redirect("/painel/produtos", 303);
+  });
+
   app.get("/painel/entrar", async (c) => {
     metricas.pedido("entrar");
     const n = nonce();

@@ -28,6 +28,7 @@ type Exigencia = "nada" | "registo" | "painel" | "painel em activo" | "painel em
 
 /** Cada rota, o nome com que se conta nas métricas (que diz que tratador correu) e a exigência. */
 const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] = [
+  ["GET /painel", "entrar", "nada"],
   ["GET /painel/entrar", "entrar", "registo"],
   ["POST /painel/sair", "sair", "nada"],
   ["POST /painel/codigo", "codigo", "nada"],

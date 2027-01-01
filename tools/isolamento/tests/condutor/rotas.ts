@@ -3858,6 +3858,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/mensalidade:rotasDaMensalidade:POST:/painel/mensalidade/transferi",
   // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
   "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
+  // KAM-627: o endereco curto do painel.
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -5269,6 +5271,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         const so = tenantsDaMensalidade.length === 1 && tenantsDaMensalidade[0] === TENANT_DE_A_NO_PAINEL;
         return `sonda=viva tenant=${so ? "sessao" : "alheio"}`;
       });
+    }
+
+    // ---- KAM-627: o endereco curto, com a sessao de A e o tenant de B no pedido. Leva sempre ao mesmo sitio.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel", vez);
+      await empurrar("rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel", "GET", c, { headers }, () => "");
     }
 
     // ---- KAM-580: o email de entrada, com o mesmo ataque. Conta tambem o caso a que se pediu o telefone.

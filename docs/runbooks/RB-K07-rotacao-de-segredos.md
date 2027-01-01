@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.8 |
+| Versão | 2.9 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -11,7 +11,7 @@
 | Nível de degradação | — (uma rotação bem feita não degrada nada; mal feita, o consumidor recusa: 401 no GWY, falha de autenticação no facilitador) |
 | Dono | Plataforma/SRE; executa com o `owner` da entrada no inventário (`eng_canais`, `eng_pagamentos`, `sre`…), e com o Responsável de Segurança em incidente |
 | Última revisão | 2026-12-29 (KAM-577) |
-| Último ensaio | **2026-12-29, num servidor descartável** (KAM-577): anel, senha da base, fila, *token* interno e chave dos ficheiros. **Em `staging`, com vendas a correr: 2026-12-30 e 31**, cinco segredos. O que falta ensaiar, e porquê, está no §6. Evidência: [`../evidencia/KAM-577.md`](../evidencia/KAM-577.md) |
+| Último ensaio | **2026-12-29, num servidor descartável** (KAM-577): anel, senha da base, fila, *token* interno e chave dos ficheiros. **Em `staging`, com vendas a correr: 2026-12-30 e 31**, cinco segredos; e a `pepper_onboarding_ident` a 2027-01-01, sem vendas. O que falta ensaiar, e porquê, está no §6. Evidência: [`../evidencia/KAM-577.md`](../evidencia/KAM-577.md) |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K07; [`../tecnica/08_Seguranca_Conformidade.md`](../tecnica/08_Seguranca_Conformidade.md) §5 |
 | Estado | **Proposta**, ensaiada em parte |
 
@@ -324,7 +324,7 @@ escreve o registo à mão. Uma loja só com a primeira fica como está e sai na 
 - **uma pesquisa que não é de nenhuma das duas chaves:** não se corrige. Procura-se a chave que a fez nas `RETIRADA`;
 - **dois registos vivos com o mesmo NIF**, por passar e não ilegível: a equipa decide qual fica, como em qualquer duplicado.
 
-Os limites por dispositivo e por rede recomeçam no `promover`: contam no máximo um dia, e não se refazem. O mesmo endereço pode, nesse dia, pôr na fila de revisão o dobro dos registos. **Falta fazê-lo em `staging`.**
+Os limites por dispositivo e por rede recomeçam no `promover`: contam no máximo um dia, e não se refazem. O mesmo endereço pode, nesse dia, pôr na fila de revisão o dobro dos registos. Em `staging`, duas trocas seguidas levaram 13 minutos (2027-01-01, [`../evidencia/KAM-618.md`](../evidencia/KAM-618.md) §5).
 
 ### 3.11 Com anel, sem dados por baixo
 
@@ -455,7 +455,6 @@ dessa página. Sem isso, perder o servidor é perder as chaves que abrem a cópi
 | `meta_app_secret`, `meta_pin_2fa` de produção | a aplicação da Meta por aprovar | KAM-102 |
 | `backup_repo_*`, `copia_storage_*` | o fornecedor das cópias por contratar | KAM-575 |
 | `kek_token_cliente`, com *tokens* no Doppler | ensaiado contra um cofre falso; no verdadeiro falta instalar e o sim do fundador | KAM-619 |
-| `pepper_onboarding_ident`, em `staging` | o comando é do KAM-618, e a troca pede o sim do fundador | KAM-618 |
 | Repor a exportação em 30 minutos, com o Doppler verdadeiro | pede o fundador e a conta | KAM-577 |
 
 ## 7. Critério de recuperação
@@ -490,6 +489,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.9 | 2027-01-01 | **KAM-618**: a `pepper_onboarding_ident` trocou-se duas vezes em `staging` e sai do que falta ensaiar (§3.10 e §6) | Equipa KAMBÁ (redigido por agente) |
 | 2.8 | 2026-12-31 | **KAM-618**: o comando `dados-ficticios` arruma em `staging` o que as medições inventaram, em vez do `nif` (§3.10). O cabeçalho passa a dizer as trocas de 30 e 31 de Dezembro | Equipa KAMBÁ (redigido por agente) |
 | 2.7 | 2026-12-31 | **KAM-619**: os *tokens* de WhatsApp guardados no cofre passam por um comando, e a `kek_token_cliente` só sai com zero por passar (§3.7, §4 e §6) | Equipa KAMBÁ (redigido por agente) |
 | 2.6 | 2026-12-31 | **KAM-618**: a `pepper_onboarding_ident` já se retira (§3.10, §4 e §6). O §3.9 diz o que ainda não se passa em produção. O que falta na `kek_token_cliente` é o KAM-619 | Equipa KAMBÁ (redigido por agente) |
