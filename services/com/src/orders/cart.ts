@@ -41,6 +41,7 @@
  * sob_consulta  com cotação válida  -> preço da cotação, origem_preco=cotacao_dono
  * a_partir_de   sem cotação válida  -> VALIDATION_ERROR, sem total
  * fixo          preço vencido       -> VALIDATION_ERROR, sem total
+ * fixo          preço a zero        -> VALIDATION_ERROR, sem total (KAM-630)
  * fixo          preço válido        -> preco_minor, origem_preco=offer_terms
  * ```
  *
@@ -360,7 +361,7 @@ export async function resolverLinha(
   const cotacao = cotacoes[0];
   if (cotacao !== undefined) {
     const total = emMinor(cotacao["preco_total_minor"]);
-    if (total === null || total < 0n) return erro("VALIDATION_ERROR");
+    if (total === null || total <= 0n) return erro("VALIDATION_ERROR");
     // **A moeda verifica-se nos dois caminhos**, e não só no do `offer_terms`.
     // Hoje é inofensivo — o `price_quotes_currency_ck` e o
     // `offer_terms_currency_ck` da revisão `0028` fecham os dois em `{AOA}` —,
@@ -387,7 +388,8 @@ export async function resolverLinha(
 
   // Sem cotação: só um `fixo` com preço válido soma. Ver a tabela do módulo.
   if (termos.precoTipo !== "fixo") return erro("VALIDATION_ERROR");
-  if (termos.precoMinor === null || termos.precoMinor < 0n) {
+  // KAM-630: um preço a zero que já esteja na base não se vende.
+  if (termos.precoMinor === null || termos.precoMinor <= 0n) {
     return erro("VALIDATION_ERROR");
   }
   if (!precoValido(termos, agora)) return erro("VALIDATION_ERROR");

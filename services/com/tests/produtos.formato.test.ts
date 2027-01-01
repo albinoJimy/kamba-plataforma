@@ -179,6 +179,17 @@ test("um sob_consulta vencido continua sob_consulta, e nao ganha minimo", () => 
   assert.equal(vistaDaOferta(semPreco, AGORA).precoDisplay, TEXTO_SOB_CONSULTA);
 });
 
+test("KAM-630: um preço a zero lê-se sob consulta, e o número não sai", () => {
+  for (const precoTipo of ["fixo", "a_partir_de"] as const) {
+    const aZero = oferta({ precoTipo, precoMinor: 0n, precoValidoAte: "2026-01-01T00:00:00.000Z" });
+    const vista = vistaDaOferta(aZero, AGORA);
+    assert.equal(vista.precoTipo, "sob_consulta");
+    assert.equal(vista.precoDisplay, TEXTO_SOB_CONSULTA);
+    assert.equal(vista.precoMinor, null);
+    assert.equal(vista.avisos.includes("preco_vencido"), false);
+  }
+});
+
 test("um a_partir_de vencido leva o aviso, mesmo sem o modo mudar", () => {
   // O caso que uma implementação que derivasse o aviso da mudança de modo
   // deixava em silêncio: o modo já era `a_partir_de`, logo não «muda» — e o

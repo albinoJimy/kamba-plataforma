@@ -214,6 +214,15 @@ class TestPedido(ComOrcamento):
         self.assertEqual(self._linhas(), [])
         self.assertEqual(self._consumidos(), 0)
 
+    def test_um_preco_a_zero_le_se_sob_consulta_e_pede_se(self) -> None:
+        """KAM-630: o cliente le «preço sob consulta», e o botao que o acompanha tem de servir."""
+        self._oferta(self.tenant, "SKU-ZERO", preco_tipo="fixo")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET preco_minor = 0 WHERE tenant_id = %s AND sku = 'SKU-ZERO'", (self.tenant,)
+        )
+        pedido = rep.pedir(self.app, self.tenant, self.cliente, self.conversa.conversation_id, "SKU-ZERO", None, _agora())
+        self.assertTrue(pedido.novo)
+
     def test_o_balde_esgotado_recusa_o_pedido_seguinte(self) -> None:
         self.semente.execute(
             "UPDATE platform.entitlements SET limites = '{\"orcamentos_mes\": 1}'::jsonb "

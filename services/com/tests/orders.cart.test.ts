@@ -249,6 +249,15 @@ test("um fixo com preço vencido mas com cotação válida resolve pela cotaçã
   assert.equal(r.valor.origemPreco, "cotacao_dono");
 });
 
+test("KAM-630: um preço a zero na base não se vende, e a cotação do dono vende-o", async () => {
+  const pedir = (respostas: Record<string, unknown>[][]) =>
+    resolverLinha(leitura(respostas).l, CONTACTO, { sku: "arroz-5kg", qty: 2 }, AGORA);
+  const recusado = { tipo: "erro", erro: "VALIDATION_ERROR" };
+  assert.deepEqual(await pedir([[termos({ preco_minor: 0 })], []]), recusado);
+  assert.deepEqual(await pedir([[termos()], [cotacao({ preco_total_minor: 0 })]]), recusado);
+  assert.equal((await pedir([[termos({ preco_minor: 0 })], [cotacao()]])).tipo, "ok");
+});
+
 test("um rascunho não publicado e um sku que não existe dão NOT_FOUND", async () => {
   const semLinha = leitura([[], []]);
   assert.deepEqual(

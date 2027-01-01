@@ -153,10 +153,11 @@ SQL_TRANCA: Final = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
 #: So se pede orcamento de um produto do **catalogo deste tenant**, publicado e
 #: `sob_consulta` (criterio 10: bens fora do catalogo nao sao ingeridos). Um
 #: `fixo` ou um `a_partir_de` tem preco publicado, e um `sku` que nao existe nao
-#: e um pedido: e texto de alguem.
+#: e um pedido: e texto de alguem. Um preco a zero le-se `sob_consulta` (KAM-630,
+#: `precoTipoEfectivo` do COM), e quem o ve pode pedir o orcamento.
 SQL_OFERTA_SOB_CONSULTA: Final = (
     "SELECT 1 FROM platform.offer_terms "
-    "WHERE tenant_id = %s AND sku = %s AND preco_tipo = 'sob_consulta' "
+    "WHERE tenant_id = %s AND sku = %s AND (preco_tipo = 'sob_consulta' OR preco_minor = 0) "
     "AND estado = 'publicado' AND deleted_at IS NULL"
 )
 

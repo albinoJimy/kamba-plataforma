@@ -11033,7 +11033,13 @@ MUTACOES = [
     ("pedido estragado: 5 kg sao cinco sacos", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
      '        if _PEDE_A_MEDIDA.search(sem_acento_minusculo(pedido)):',
      '        if False:', AGR_UNIT),
-    # KAM-631 a KAM-633, os achados dos testes exploratorios. O preco a zero do KAM-630 morre nos ensaios do COM.
+    # KAM-630 a KAM-633, os achados dos testes exploratorios. O gravar a zero do KAM-630 morre nos ensaios do COM.
+    ("achados: um artigo a 0 Kz vai ao carrinho", "services/com/src/orders/cart.ts",
+     "termos.precoMinor === null || termos.precoMinor <= 0n", "termos.precoMinor === null || termos.precoMinor < 0n",
+     "tests_entrada"),
+    ("achados: o cliente volta a ler 0 Kz", "services/com/src/produtos/formato.ts",
+     "  if (termos.precoTipo === SOB_CONSULTA || termos.precoMinor === 0n) return SOB_CONSULTA;",
+     "  if (termos.precoTipo === SOB_CONSULTA) return SOB_CONSULTA;", "tests_entrada"),
     ("achados: «pra levantar hoje» volta ao nome do artigo", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
      "buscar|recolher|entregar(?:em)?|entrega|levar)", "buscar)", AGR_UNIT),
     ("achados: «carregadores» deixa de ser um carregador", "services/agr/src/kamba_agr/verticais/vendedor/varios_artigos.py",
