@@ -3631,7 +3631,7 @@ Testes: duas corridas iguais, as recusas fora de dev, o token aberto pelo consum
 | Dependências | KAM-264, KAM-266, KAM-055 |
 | Bloqueia | KAM-268 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
-| Documentos de referência | `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/arranque.ts`, `../packages/core-ts/src/pagamentos/manual.ts`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py`, `../db/migrations/versions/0035_payment_order_fks.py`, `../services/com/src/orders/create_order.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §12), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), `../docs/dividas-documentais.md` (37, 148, 198), o bloco do KAM-055, ADR-013 |
+| Documentos de referência | `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/arranque.ts`, `../packages/core-ts/src/pagamentos/manual.ts`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py`, `../db/migrations/versions/0035_payment_order_fks.py`, `../services/com/src/orders/create_order.ts`, `../docs/tecnica/03_Core_Comercio.md` (§6.2, §12), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), `../docs/dividas-documentais.md` (37, 148, 198), o bloco do KAM-055, ADR-013 |
 
 ### Contexto
 

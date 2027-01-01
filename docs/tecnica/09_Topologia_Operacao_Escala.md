@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §1, §10, §11, `../exploracao/08-arquitetura-tecnica-v2.md` §7–§8 |
 | Evidência | `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E2_Pagamentos_Angola.md`, `evidencia/E3_Regulatorio_Dados.md`, `evidencia/E4_Stack_Licencas.md` |
-| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio_Medusa.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
+| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `08_Seguranca_Conformidade.md`, `10_Onboarding_Governanca.md` |
 
 > **Estado das afirmações.** CONFIRMADO / INDÍCIO / NÃO VERIFICADO como em `evidencia/` (8-10-2026). Acrescenta-se **ESTIMATIVA**: número calculado neste documento a partir
 > de pressupostos declarados; não é facto de mercado. Preços de IaaS e de alojamento em Luanda **não foram obtidos nesta ronda** (NÃO VERIFICADO) e têm de ser substituídos por

@@ -8,7 +8,7 @@
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
-| Documentos relacionados | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§17), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§21), `../docs/tecnica/10_Onboarding_Governanca.md` (§21), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/exploracao/01-modelo-negocios-angola-ai-first.md` (negócios Nº 3, 4, 5, 8), `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/02_Dicionario_de_Dados_Canonico.md` (§3.7), `specs/EPIC-03_Agent_Runtime_Verticais.md`, `specs/EPIC-04_Core_Comercio.md`, `specs/EPIC-09_Onboarding_Governanca.md` |
+| Documentos relacionados | `../docs/tecnica/03_Core_Comercio.md` (§17), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§21), `../docs/tecnica/10_Onboarding_Governanca.md` (§21), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/exploracao/01-modelo-negocios-angola-ai-first.md` (negócios Nº 3, 4, 5, 8), `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/02_Dicionario_de_Dados_Canonico.md` (§3.7), `specs/EPIC-03_Agent_Runtime_Verticais.md`, `specs/EPIC-04_Core_Comercio.md`, `specs/EPIC-09_Onboarding_Governanca.md` |
 
 ---
 
@@ -243,7 +243,7 @@ Uma revisão independente, que recebeu o diff e os critérios da `main` e não o
 | Dependências | KAM-118, KAM-049, KAM-043 |
 | Bloqueia | KAM-125, KAM-127, KAM-202, KAM-231, KAM-245, KAM-303 |
 | Responsável sugerido | Engenheiro de Comércio com Engenheiro de Runtime/IA |
-| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§8, §17), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§7), `specs/EPIC-04_Core_Comercio.md` (KAM-049), ADR-007, ADR-020 |
+| Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21.3), `../docs/tecnica/03_Core_Comercio.md` (§8, §17), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§7), `specs/EPIC-04_Core_Comercio.md` (KAM-049), ADR-007, ADR-020 |
 
 ### Contexto
 
@@ -385,7 +385,7 @@ Os ensaios:
 | Dependências | KAM-049, KAM-011, KAM-069 |
 | Bloqueia | KAM-122, KAM-124, KAM-127 |
 | Responsável sugerido | Engenheiro de Runtime/IA (MED) com Responsável de Segurança |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§17), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§1, §6, bloqueios B2, B3, B6, B7), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, requisitos 2 e 8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§21), ADR-008, ADR-014, ADR-018, ADR-020 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§17), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§1, §6, bloqueios B2, B3, B6, B7), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, requisitos 2 e 8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§21), ADR-008, ADR-014, ADR-018, ADR-020 |
 
 ### Contexto
 

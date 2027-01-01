@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §9 |
 | Evidência | `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E2_Pagamentos_Angola.md`, `evidencia/E3_Regulatorio_Dados.md`, `evidencia/E4_Stack_Licencas.md` |
-| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio_Medusa.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `09_Topologia_Operacao_Escala.md`, `10_Onboarding_Governanca.md` |
+| Documentos relacionados | `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio.md`, `04_Pagamentos_Liquidacao_AntiFraude.md`, `09_Topologia_Operacao_Escala.md`, `10_Onboarding_Governanca.md` |
 
 > **Estado das afirmações e aviso.** CONFIRMADO / INDÍCIO / NÃO VERIFICADO têm o sentido de `evidencia/` (datada de 8-10-2026).
 > **Este documento não é aconselhamento jurídico.** Tudo o que toca Lei 22/11, APD, BNA, AGT, defesa do consumidor e política da Meta

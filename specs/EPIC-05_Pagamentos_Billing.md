@@ -8,7 +8,7 @@
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
-| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
+| Documentos relacionados | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-04_Core_Comercio.md` |
 
 ---
 
@@ -726,7 +726,7 @@ Testes: unit (tabela M-1..M-5), integração, abuso, idempotência, RLS. PR com 
 | Dependências | KAM-054, KAM-044, KAM-005, KAM-006 |
 | Bloqueia | KAM-058, KAM-096, KAM-097, KAM-108, KAM-117, KAM-267, KAM-277, KAM-282 |
 | Responsável sugerido | Engenheiro de Pagamentos |
-| Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§5, §7.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§4, §5, §6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §6.5, §6.6), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1, §13.2), ADR-009, ADR-013 |
+| Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§5, §7.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§4, §5, §6.3), `../docs/tecnica/03_Core_Comercio.md` (§6.2, §6.5, §6.6), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1, §13.2), ADR-009, ADR-013 |
 
 ### Contexto
 O gate da Fase 0 (KAM-108) exige que uma conversa real crie um pedido, receba `payment.confirmed` ou `payment.manual_confirmed` e que o evento seja consumido pela vertical Serviços. `payment.manual_confirmed` existe porque misturar os dois sob `payment.confirmed` esconderia a diferença de autenticação (`../docs/tecnica/06` §5). O COM só transita a encomenda por estes eventos; o `falhada` da cobrança nunca é estado de encomenda.
@@ -1204,7 +1204,7 @@ Não escrevas adaptador; não inventes preços, prazos nem limites. Entrega: rel
 | Dependências | KAM-055, KAM-015, KAM-059, ext:KAM-101 |
 | Bloqueia | KAM-534 |
 | Responsável sugerido | Engenheiro de Pagamentos |
-| Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§11.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2, D10), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§12), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4, Art. 16.º Lei 15/03), ADR-017 |
+| Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§11.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2, D10), `../docs/tecnica/03_Core_Comercio.md` (§12), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4, Art. 16.º Lei 15/03), ADR-017 |
 
 > **Emendado pelo [KAM-534](tickets/KAM-534.md)** (decisão do fundador de 2026-12-27): no D+10 o assistente pára e a loja não é suspensa. O que este bloco diz da suspensão e da reposição descreve
 > o que se entregou em Novembro de 2026 e já não corre; o que vale está no [`docs/billing.md`](../docs/billing.md) §5.
@@ -2439,7 +2439,7 @@ Testes: as regras 3 e 4 de ponta a ponta, duplicados x10, e o ledger sem linha n
 | Dependências | KAM-055 |
 | Bloqueia | KAM-278, KAM-279, KAM-281, KAM-284 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos |
-| Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §12), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), `../docs/dividas-documentais.md` (37, 148, 198), `../packages/core-ts/src/pagamentos/`, `../db/migrations/versions/0055_billing_da_plataforma.py`, o bloco do KAM-267 |
+| Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio.md` (§6.2, §12), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), `../docs/dividas-documentais.md` (37, 148, 198), `../packages/core-ts/src/pagamentos/`, `../db/migrations/versions/0055_billing_da_plataforma.py`, o bloco do KAM-267 |
 
 ### Contexto
 
@@ -2854,7 +2854,7 @@ sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `6f66b27
 
 ```text
 És o executor do ticket KAM-277 da KAMBÁ (o desenho do pagamento com o ProxyPay).
-Lê specs/EPIC-05_Pagamentos_Billing.md (bloco KAM-277), docs/tecnica/03_Core_Comercio_Medusa.md, docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md, docs/tecnica/06_Dados_Eventos_Analytics.md e o bloco KAM-267.
+Lê specs/EPIC-05_Pagamentos_Billing.md (bloco KAM-277), docs/tecnica/03_Core_Comercio.md, docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md, docs/tecnica/06_Dados_Eventos_Analytics.md e o bloco KAM-267.
 Objectivo: opções ao fundador sobre quem cria a cobrança, quem transita e quem reserva.
 Regras: não escolhes; sem código; cada afirmação com ficheiro e linha.
 Testes: a refutação independente e os linters.
@@ -3125,7 +3125,7 @@ ensaios do KAM-289 com o papel novo.
 | Dependências | KAM-278, KAM-279 |
 | Bloqueia | KAM-298, KAM-403, KAM-555 |
 | Responsável sugerido | Equipa de pagamentos (com a equipa do COM) |
-| Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
+| Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
 
 ### Contexto
 
@@ -3329,7 +3329,7 @@ Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `feature/KAM-289-exp
 
 ```text
 És o executor do ticket KAM-289 da KAMBÁ (a expiração automática).
-Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-277, KAM-278 e KAM-289), services/com/src/reservations/expire.ts, packages/core-ts/src/pagamentos/proxypay/reconcile.ts e docs/tecnica/03_Core_Comercio_Medusa.md §6.2 a §6.5.
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-277, KAM-278 e KAM-289), services/com/src/reservations/expire.ts, packages/core-ts/src/pagamentos/proxypay/reconcile.ts e docs/tecnica/03_Core_Comercio.md §6.2 a §6.5.
 Objectivo: a encomenda por pagar expira por si, e o pagamento tardio tem sempre um destino visível.
 Regras: o desenho vai ao fundador antes do código; nunca expira por falta de resposta do facilitador; contrato e canon são do fundador; migração com vaga.
 Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento que ganha, a referência tardia e a tabela do pagamento tardio.
@@ -3349,7 +3349,7 @@ Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento 
 | Dependências | KAM-278, KAM-281 |
 | Bloqueia | — |
 | Responsável sugerido | Equipa de pagamentos (com Plataforma/SRE) |
-| Documentos de referência | `../packages/core-ts/src/pagamentos/proxypay/rps.ts`, `../packages/core-ts/src/pagamentos/proxypay/verify.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../services/pay/`, `../tools/compra_real/`, `../docs/evidencia/KAM-281.md` §6, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` §1, `../docs/tecnica/03_Core_Comercio_Medusa.md` §12, os blocos do KAM-056, do KAM-278 e do KAM-289 e, no EPIC-08, o do KAM-281 |
+| Documentos de referência | `../packages/core-ts/src/pagamentos/proxypay/rps.ts`, `../packages/core-ts/src/pagamentos/proxypay/verify.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../services/pay/`, `../tools/compra_real/`, `../docs/evidencia/KAM-281.md` §6, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` §1, `../docs/tecnica/03_Core_Comercio.md` §12, os blocos do KAM-056, do KAM-278 e do KAM-289 e, no EPIC-08, o do KAM-281 |
 
 ### Contexto
 
@@ -3555,7 +3555,7 @@ Uma revisão independente, sem o raciocínio de quem escreveu, sobre `3ae957ae`:
 
 ```text
 És o executor do ticket KAM-297 da KAMBÁ (o pagamento simulado, o callback por referência e a rota do cancelamento).
-Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-056, KAM-278 e KAM-297), specs/EPIC-08_Topologia_Operacao.md (bloco KAM-281), packages/core-ts/src/pagamentos/proxypay/rps.ts, services/pay/, tools/compra_real/, docs/evidencia/KAM-281.md §6 e docs/tecnica/03_Core_Comercio_Medusa.md §12.
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-056, KAM-278 e KAM-297), specs/EPIC-08_Topologia_Operacao.md (bloco KAM-281), packages/core-ts/src/pagamentos/proxypay/rps.ts, services/pay/, tools/compra_real/, docs/evidencia/KAM-281.md §6 e docs/tecnica/03_Core_Comercio.md §12.
 Objectivo: o guião prova a compra na sandbox sem dinheiro real; o callback por referência fica decidido; a rota do cancelamento fica verificada e a referência pagável cancela-se com a encomenda.
 Regras: o callback por referência vai ao fundador antes do código; o custom_fields fica fechado e sem segredos; o comando recusa fora da sandbox e de staging; a chave vem do cofre do nó; nada real no repositório.
 Testes: as recusas do comando, o custom_fields fechado, o cancelamento ao order.cancelled e ao order.expired com a falha do facilitador, e a corrida na sandbox.

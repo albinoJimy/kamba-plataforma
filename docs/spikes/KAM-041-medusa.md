@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Ticket | KAM-041 — Spike Medusa v2: isolamento entre vendedores e reservas com TTL |
-| Propósito | Decidir a **D3** com evidência: provar ou reprovar a **opção B** (Medusa v2 puro + `merchant_id`) contra os dez critérios de `../tecnica/03_Core_Comercio_Medusa.md` §4.3, com a matriz ISO-01..60 do §4.4 |
-| Documento-fonte | `../../specs/EPIC-04_Core_Comercio.md` (bloco KAM-041), `../tecnica/03_Core_Comercio_Medusa.md` (§3.3, §3.4, §4), `../tecnica/08_Seguranca_Conformidade.md` §3.5, `../tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §6), ADR-003 |
+| Propósito | Decidir a **D3** com evidência: provar ou reprovar a **opção B** (Medusa v2 puro + `merchant_id`) contra os dez critérios de `../tecnica/03_Core_Comercio.md` §4.3, com a matriz ISO-01..60 do §4.4 |
+| Documento-fonte | `../../specs/EPIC-04_Core_Comercio.md` (bloco KAM-041), `../tecnica/03_Core_Comercio.md` (§3.3, §3.4, §4), `../tecnica/08_Seguranca_Conformidade.md` §3.5, `../tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §6), ADR-003 |
 | Repositório de testes | [`spikes/medusa-d3/`](../../spikes/medusa-d3/) |
 | Versão do Medusa | `@medusajs/medusa` **2.21.2** (a última 2.21.x publicada), fixada por `package-lock.json` |
 | Data das medições | 2026-10-27 |
@@ -516,7 +516,7 @@ abastecimento que já está ligada, e o KAM-067 (fixação por digest) e o KAM-0
 
 ## 8. A decisão: a árvore do §4.5, percorrida
 
-A árvore do [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md) §4.5 tem
+A árvore do [`../tecnica/03`](../tecnica/03_Core_Comercio.md) §4.5 tem
 quatro nós de decisão. Percorrem-se por ordem, e cada passo diz com que número
 se respondeu.
 
@@ -578,7 +578,7 @@ ainda não existia.** Esta divergência entre a letra e a leitura **não se reso
 aqui**: escreve-se, e devolve-se a quem escreveu o critério.
 
 E há uma razão de substância para não ir para a opção C por causa do ISO-15: **a
-correcção não é no Registo, é na exposição.** O [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md)
+correcção não é no Registo, é na exposição.** O [`../tecnica/03`](../tecnica/03_Core_Comercio.md)
 §1 já diz que «os agentes não falam com o Medusa: falam com a TLS, que chama a
 porta `CommerceRegistry`». Se a API *Store* nunca é alcançável por um cliente —
 como o AC-2 já exige do admin —, a fuga não tem por onde ser explorada. A
@@ -685,10 +685,10 @@ Feitas neste PR, porque a *Definition of Done* do KAM-041 as pede
 |---|---|
 | [`../tecnica/00`](../tecnica/00_Arquitectura_Solucao.md) §8, ADR-003 | Resultado do spike e a recomendação (opção B com a autoridade da reserva no `platform`), com as quatro medições que a sustentam. Continua **CONDICIONAL**: falta a ratificação |
 | [`../tecnica/00`](../tecnica/00_Arquitectura_Solucao.md) §13.3, D3 | Spike feito; falta assinar e ratificar |
-| [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md) §3.3 | Estados do mapeamento conceptual: três passam a CONFIRMADO, com o que foi medido |
-| [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md) §3.4 | Três correcções de licença (§7.4, §7.5, e `policies` não é um pacote) |
-| [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md) §5.4 | **FK composta** do `contact_id`, com a medição que a justifica (§7.1) |
-| [`../tecnica/03`](../tecnica/03_Core_Comercio_Medusa.md) §15 | Tabela de NÃO VERIFICADOS: três resolvidos, dois novos (compensação do *workflow*, telemetria) |
+| [`../tecnica/03`](../tecnica/03_Core_Comercio.md) §3.3 | Estados do mapeamento conceptual: três passam a CONFIRMADO, com o que foi medido |
+| [`../tecnica/03`](../tecnica/03_Core_Comercio.md) §3.4 | Três correcções de licença (§7.4, §7.5, e `policies` não é um pacote) |
+| [`../tecnica/03`](../tecnica/03_Core_Comercio.md) §5.4 | **FK composta** do `contact_id`, com a medição que a justifica (§7.1) |
+| [`../tecnica/03`](../tecnica/03_Core_Comercio.md) §15 | Tabela de NÃO VERIFICADOS: três resolvidos, dois novos (compensação do *workflow*, telemetria) |
 | [`../tecnica/08`](../tecnica/08_Seguranca_Conformidade.md) §3.5 | Linha nova: telemetria do CLI activa por omissão, com o controlo; e o que o spike apurou sobre o admin e a RLS no schema do Medusa |
 | [`../tecnica/evidencia/E4`](../tecnica/evidencia/E4_Stack_Licencas.md) §6 | Emenda: a documentação **está** acessível, e os três itens que ficaram NÃO VERIFICADOS por causa dela estão resolvidos |
 | [`../../specs/00_KAMBA_Carta.md`](../../specs/00_KAMBA_Carta.md) §4.1 e §4.2 | ADR-003 e D3: spike feito, ratificação pendente |

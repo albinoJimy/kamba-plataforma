@@ -442,7 +442,7 @@ Testes: assinatura, duplicados, Redis parado, carga, linter de logs. Abre PR com
 | Dependências | KAM-003, KAM-008, KAM-013, KAM-004, KAM-006 |
 | Bloqueia | KAM-015, KAM-018, KAM-019, KAM-022, KAM-025, KAM-054, KAM-118 |
 | Responsável sugerido | Engenheiro de Canais |
-| Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§6.3, §7, §10.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5), ADR-010, ADR-011, ADR-012, ADR-015 |
+| Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§6.3, §7, §10.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1), `../docs/tecnica/03_Core_Comercio.md` (§5.5), ADR-010, ADR-011, ADR-012, ADR-015 |
 
 ### Contexto
 

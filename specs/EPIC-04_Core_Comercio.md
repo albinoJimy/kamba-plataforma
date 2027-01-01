@@ -7,7 +7,7 @@
 | Versão | 1.46 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
-| Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
+| Documento-fonte | `../docs/tecnica/03_Core_Comercio.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
 | Documentos relacionados | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md`, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-03_Agent_Runtime_Verticais.md`, `specs/EPIC-05_Pagamentos_Billing.md`, `specs/EPIC-06_Indice_Pesquisa.md` |
 
 ---
@@ -24,7 +24,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 
 ## 2. Critérios de Saída do Epic
 
-- [ ] Decisão D3 escrita e assinada (Arquitecto de Plataforma e Responsável de Segurança): **a decisão e as assinaturas estão feitas; a prova da opção no `platform` não**. Fechada a 2026-12-22 pela opção C, variante `platform`, ratificada pelo fundador, que assumiu os dois papéis e assinou ([KAM-381](tickets/KAM-381.md)); ADR-003 e D3 actualizados (`../docs/tecnica/00_Arquitectura_Solucao.md` 1.11). *Como ficou o resto da letra:* os AC-1..AC-7 do spike mediam o Medusa, e o vermelho do AC-1 (ISO-15) foi uma das razões da escolha; com a C, o isolamento e a sobrevenda provam-se no `platform` pelos dois critérios seguintes, que estão abertos, e esta caixa marca-se com eles. O custo do fallback deixou de se estimar: a C é o `platform` que já corre, e não o esquema `commerce` de 2–3 semanas (`../docs/tecnica/03_Core_Comercio_Medusa.md` §4.1).
+- [ ] Decisão D3 escrita e assinada (Arquitecto de Plataforma e Responsável de Segurança): **a decisão e as assinaturas estão feitas; a prova da opção no `platform` não**. Fechada a 2026-12-22 pela opção C, variante `platform`, ratificada pelo fundador, que assumiu os dois papéis e assinou ([KAM-381](tickets/KAM-381.md)); ADR-003 e D3 actualizados (`../docs/tecnica/00_Arquitectura_Solucao.md` 1.11). *Como ficou o resto da letra:* os AC-1..AC-7 do spike mediam o Medusa, e o vermelho do AC-1 (ISO-15) foi uma das razões da escolha; com a C, o isolamento e a sobrevenda provam-se no `platform` pelos dois critérios seguintes, que estão abertos, e esta caixa marca-se com eles. O custo do fallback deixou de se estimar: a C é o `platform` que já corre, e não o esquema `commerce` de 2–3 semanas (`../docs/tecnica/03_Core_Comercio.md` §4.1).
 - [ ] Suite ISO-01..60 no CI com **0** passes indevidos (≥ 60 casos) contra o registo próprio (as gamas ISO-11..32 são do Medusa e não se aplicam desde a D3, 2026-12-22); consulta com `tenant_id` de outro tenant devolve 0 linhas em todas as tabelas com `tenant_id`.
 - [ ] 1.000 tentativas paralelas de reserva sobre stock 10 em stock `garantido` produzem **0** reservas acima do stock; 50 repetições concorrentes de `createOrder` com o mesmo `intent_key` produzem **1** encomenda.
 - [ ] Toda a transição de `orders_mirror` fora de `order_state_graph` é rejeitada pelo *trigger*; a transição para `paga` só é aceite com `causa.evento_id` de evento autenticado ou confirmação manual auditada.
@@ -114,7 +114,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | Dependências | KAM-001 |
 | Bloqueia | KAM-042, KAM-108, KAM-381 |
 | Responsável sugerido | Arquitecto de Plataforma |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§3.3, §3.4, §4), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.5), ADR-003, D3, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §6) |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§3.3, §3.4, §4), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.5), ADR-003, D3, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §6) |
 
 ### Contexto
 
@@ -229,7 +229,7 @@ não se conseguiu medir. **Saiu `1`.**
 
 ```text
 És o executor do ticket KAM-041 (spike) da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-041) e docs/tecnica/03_Core_Comercio_Medusa.md (§3.3, §4).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-041) e docs/tecnica/03_Core_Comercio.md (§3.3, §4).
 Objectivo: provar ou reprovar Medusa v2 puro + merchant_id contra AC-1..AC-10, com a matriz ISO-01..60,
 e escrever a decisão D3 (opção B ou fallback C) em docs/spikes/KAM-041-medusa.md.
 - Timebox de 5 dias; relatório com passa/falha por critério e evidência.
@@ -253,7 +253,7 @@ Entrega: relatório, repositório de testes, ADR-003 actualizado. PR com o templ
 | Dependências | KAM-041, KAM-003 |
 | Bloqueia | KAM-043, KAM-044, KAM-049, KAM-061, KAM-091, KAM-178 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§3, §4.5, §5.5, §11), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1, §3.5), ADR-003, ADR-006, ADR-015, proposta PA-03-1 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§3, §4.5, §5.5, §11), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.1, §3.5), ADR-003, ADR-006, ADR-015, proposta PA-03-1 |
 
 ### Contexto
 
@@ -401,7 +401,7 @@ razão — e duas delas dependem da **ratificação da D3**, que é do fundador.
 
 ```text
 És o executor do ticket KAM-042 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (blocos KAM-041 e KAM-042) e docs/tecnica/03_Core_Comercio_Medusa.md (§3, §4, §5.5).
+Lê specs/EPIC-04_Core_Comercio.md (blocos KAM-041 e KAM-042) e docs/tecnica/03_Core_Comercio.md (§3, §4, §5.5).
 Objectivo: porta CommerceRegistry (ctx obrigatório, falha fechada) e adaptador da opção decidida em KAM-041,
 com repositório base que injecta tenant/merchant, RLS FORCE, pipeline de migrações e suite ISO no CI.
 - Ninguém fora do COM tem credenciais do Medusa; nenhuma flag Enterprise (rbac, auth-oidc, policies).
@@ -424,7 +424,7 @@ Testes: contrato da porta, ISO, arquitectura, integração. PR com o template §
 | Dependências | KAM-042 |
 | Bloqueia | KAM-049, KAM-051, KAM-061, KAM-099, KAM-119, KAM-123, KAM-179 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.4, §7, §12), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2), ADR-007, hipótese H2, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4) |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§5.4, §7, §12), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2), ADR-007, hipótese H2, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4) |
 
 ### Contexto
 
@@ -615,7 +615,7 @@ inexistente falha fechado pela porta»` mostra os três a rejeitarem com
 
 ```text
 És o executor do ticket KAM-043 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-043) e docs/tecnica/03_Core_Comercio_Medusa.md (§5.4, §7).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-043) e docs/tecnica/03_Core_Comercio.md (§5.4, §7).
 Objectivo: offer_terms e price_quotes com RLS FORCE, getOfferView com modo de preço/stock, rascunho e publicação
 com OwnerConfirmation, ajuste de stock auditado, eventos sem preço/stock e searchOffers lexical mínima.
 - Dinheiro em bigint minor, currency AOA. Preço só do Registo/offer_terms/price_quotes, nunca do chamador.
@@ -640,7 +640,7 @@ Commits: feat(KAM-043): …
 | Dependências | KAM-042, KAM-005, KAM-008, KAM-004 |
 | Bloqueia | KAM-045, KAM-046, KAM-050, KAM-055, KAM-096, KAM-097, KAM-099, KAM-117, KAM-176, KAM-204, KAM-324 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.4, §6.1, §6.2, §10), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), ADR-009, ADR-013, ADR-010 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§5.4, §6.1, §6.2, §10), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), ADR-009, ADR-013, ADR-010 |
 
 ### Contexto
 
@@ -763,7 +763,7 @@ resultado:
 
 ```text
 És o executor do ticket KAM-044 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-044) e docs/tecnica/03_Core_Comercio_Medusa.md (§5.4, §6.1, §6.2, §10).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-044) e docs/tecnica/03_Core_Comercio.md (§5.4, §6.1, §6.2, §10).
 Objectivo: orders_mirror, order_state_log, order_state_graph (dados + trigger), transition com CAS por version,
 eventos via outbox na mesma transacção e job de reconciliação Registo↔espelho.
 - paga só por evento autenticado ou confirmação manual auditada. Sem msisdn nas tabelas de pedidos.
@@ -788,7 +788,7 @@ Commits: feat(KAM-044): …
 | Dependências | KAM-044, KAM-052 |
 | Bloqueia | KAM-334 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §6.4, §6.5, §6.6), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2, §1.3), ADR-009, ADR-013 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§6.2, §6.4, §6.5, §6.6), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2, §1.3), ADR-009, ADR-013 |
 
 ### Contexto
 
@@ -1026,7 +1026,7 @@ passa da quantidade — para que ninguém volte a procurar a sobrevenda ali.
 
 ```text
 És o executor do ticket KAM-045 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-045) e docs/tecnica/03_Core_Comercio_Medusa.md (§6.4, §6.5, §6.6).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-045) e docs/tecnica/03_Core_Comercio.md (§6.4, §6.5, §6.6).
 Objectivo: stock_reservations, reserveStock atómico, commit/release/extend, scheduler de expiração com consulta
 final ao PAY e consumidor de charge.issued que fixa expira_at.
 - 24–72 h + folga de 15 min; Express 30 min (propostas a calibrar). Nunca libertar sem consulta final ao PAY.
@@ -1050,7 +1050,7 @@ Commits: feat(KAM-045): …
 | Dependências | KAM-044, KAM-029, KAM-052 |
 | Bloqueia | KAM-039, KAM-108, KAM-178 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3, §7.3, §10.2), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2, §6.3), ADR-013, proposta PA-03-2 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§6.3, §7.3, §10.2), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2, §6.3), ADR-013, proposta PA-03-2 |
 
 ### Contexto
 
@@ -1208,7 +1208,7 @@ e não como dívida deste.
 
 ```text
 És o executor do ticket KAM-046 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-046), docs/tecnica/03_Core_Comercio_Medusa.md (§6.3, §7.3, §10.2)
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-046), docs/tecnica/03_Core_Comercio.md (§6.3, §7.3, §10.2)
 e docs/tecnica/02_Agent_Runtime_Verticais.md (§6.3).
 Objectivo: propose_cart (leitura, total no backend) e createOrder idempotente por intent_key (saga Registo+espelho),
 revalidação de preço/stock, confirmação do dono para itens críticos e sinal de pedido por pagar semelhante.
@@ -1570,7 +1570,7 @@ Esta entrega encontrou **dois** caminhos com código para falar com o cliente so
 
 A razão decisiva é o **critério 3**: com a janela da Meta fechada o lembrete tem de levar a data e a hora, e o texto do AGR não leva números **por desenho** (`eventos/handlers.py`: «nenhum texto leva números, e isso é uma regra e não um estilo»). Só um dos dois caminhos pode cumprir o critério.
 
-**O que este PR fez:** emendou as duas superfícies de canon que davam o consumo ao AGR e que não tinham outro escritor — o §12 do [`../docs/tecnica/03_Core_Comercio_Medusa.md`](../docs/tecnica/03_Core_Comercio_Medusa.md) (que atribuía ao AGR exactamente o comportamento deste módulo) e o catálogo do [`../docs/eventos.md`](../docs/eventos.md) —, com a decisão, a razão e o que fica por fazer escritos sob a tabela. A dívida **194** fica meio riscada.
+**O que este PR fez:** emendou as duas superfícies de canon que davam o consumo ao AGR e que não tinham outro escritor — o §12 do [`../docs/tecnica/03_Core_Comercio.md`](../docs/tecnica/03_Core_Comercio.md) (que atribuía ao AGR exactamente o comportamento deste módulo) e o catálogo do [`../docs/eventos.md`](../docs/eventos.md) —, com a decisão, a razão e o que fica por fazer escritos sob a tabela. A dívida **194** fica meio riscada.
 
 **Caixa devolvida — retirar a acção ao AGR. Credor: o fundador.**
 
@@ -1636,7 +1636,7 @@ Três consequências, e cada uma vale por si:
 | Dependências | KAM-042, KAM-020, KAM-030, KAM-043, KAM-088, KAM-069, ext:KAM-101 |
 | Bloqueia | KAM-094, KAM-119, KAM-120 |
 | Responsável sugerido | Engenheiro de Comércio (com Engenheiro de Runtime/IA) |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.4, §7.5), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, §4), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§3.5), ADR-005, ADR-007, ADR-008, ADR-014 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.4, §7.5), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, §4), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§3.5), ADR-005, ADR-007, ADR-008, ADR-014 |
 
 ### Contexto
 
@@ -1690,7 +1690,7 @@ Implementar o pipeline de 9 etapas de `../docs/tecnica/03` §8.2 (captura, quali
 
 ```text
 És o executor do ticket KAM-049 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-049) e docs/tecnica/03_Core_Comercio_Medusa.md (§8).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-049) e docs/tecnica/03_Core_Comercio.md (§8).
 Objectivo: pipeline foto → rascunho de produto (captura, qualidade, gate de transferência, visão, normalização PT-AO,
 screening, completude, rascunho, confirmação do dono) com catalog_ingestions e métricas.
 - Remover EXIF/GPS antes de qualquer envio externo; sem destino autorizado, fila humana. Texto em imagens é dado.
@@ -1763,7 +1763,7 @@ Uma revisão independente, sem o raciocínio de quem escreveu, com **38 mutaçõ
 | Dependências | KAM-044 |
 | Bloqueia | KAM-197, KAM-406 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.1, §6.6, §15, §16 PA-03-4), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7.2), ADR-004, ADR-013 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§6.1, §6.6, §15, §16 PA-03-4), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7.2), ADR-004, ADR-013 |
 
 ### Contexto
 
@@ -1877,7 +1877,7 @@ número, que é fixo desde que a `0042` fundiu. **E vale para as revisões do lo
 
 ```text
 És o executor do ticket KAM-050 da KAMBÁ.
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-050), docs/tecnica/03_Core_Comercio_Medusa.md (§6.1, §6.6)
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-050), docs/tecnica/03_Core_Comercio.md (§6.1, §6.6)
 e docs/tecnica/00_Arquitectura_Solucao.md (§6.1).
 Objectivo: estender order_state_graph e CHECK com em_disputa, entrega_falhada, reembolsada e expirada→paga;
 implementar as 4 regras de pagamento tardio e casos de reembolso manual.
@@ -1902,7 +1902,7 @@ Testes: table-driven, integração com PAY fake, estática, isolamento. PR com o
 | Dependências | KAM-043 |
 | Bloqueia | KAM-061, KAM-362 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7, §10.1), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.3), ADR-006, ADR-007 |
+| Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), `../docs/tecnica/03_Core_Comercio.md` (§7, §10.1), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.3), ADR-006, ADR-007 |
 
 ### Contexto
 
@@ -2077,7 +2077,7 @@ dessa suite está medido por ensaio nomeado: o `INVENTARIO`, o `VISTAS`, o
 ```text
 És o executor do ticket KAM-051 da KAMBÁ.
 Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-051), docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md (§6.3)
-e docs/tecnica/03_Core_Comercio_Medusa.md (§7, §10.1).
+e docs/tecnica/03_Core_Comercio.md (§7, §10.1).
 LÊ A EMENDA DO CONTEXTO ANTES DOS CRITÉRIOS: quatro deles caducaram e estão reescritos na forma canónica.
 Objectivo: vista v_oferta_viva (security_invoker) com contrato de colunas e de saída da tool search_products,
 nos nomes canónicos preco_minor e preco_tipo, e testes de contrato/isolamento/plano.
@@ -2515,7 +2515,7 @@ Commits: fix(KAM-176): ...
 | Dependências | KAM-042, KAM-046, KAM-031 |
 | Bloqueia | KAM-186, KAM-331 |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/com/port-coverage.md` §2, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§3.2, §6.2, §6.3), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2, §6.3, §6.5), `../specs/02_Dicionario_de_Dados_Canonico.md` (§3.27, §3.28, §3.39, §3.44), `EPIC-03_Agent_Runtime_Verticais.md` (blocos KAM-025, KAM-028, KAM-029, KAM-031), ADR-007, ADR-010, ADR-013, ADR-015 |
+| Documentos de referência | `../docs/com/port-coverage.md` §2, `../docs/tecnica/03_Core_Comercio.md` (§3.2, §6.2, §6.3), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§6.2, §6.3, §6.5), `../specs/02_Dicionario_de_Dados_Canonico.md` (§3.27, §3.28, §3.39, §3.44), `EPIC-03_Agent_Runtime_Verticais.md` (blocos KAM-025, KAM-028, KAM-029, KAM-031), ADR-007, ADR-010, ADR-013, ADR-015 |
 
 ### Contexto
 
@@ -2843,7 +2843,7 @@ mesma razão. O que entra é um marcador por variável, não uma dispensa.
 ```text
 Es o executor do ticket KAM-178 da KAMBA.
 Le specs/EPIC-04_Core_Comercio.md (bloco KAM-178, e os blocos KAM-042, KAM-044 e
-KAM-046), docs/com/port-coverage.md, docs/tecnica/03_Core_Comercio_Medusa.md
+KAM-046), docs/com/port-coverage.md, docs/tecnica/03_Core_Comercio.md
 (secoes 3.2, 6.2 e 6.3), docs/tecnica/02_Agent_Runtime_Verticais.md (secoes 6.2,
 6.3 e 6.5) e specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-025, KAM-028,
 KAM-029 e KAM-031).
@@ -2879,7 +2879,7 @@ duplo toque pelo grafo. PR com o template §7. Commits: feat(KAM-178): ...
 | Dependências | KAM-043 |
 | Bloqueia | — |
 | Responsável sugerido | Engenheiro de Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.4, §7.2), `../specs/02_Dicionario_de_Dados_Canonico.md` (§3.40), `../db/migrations/versions/0028_offer_terms_e_price_quotes.py`, `EPIC-07_Seguranca_Conformidade.md` (bloco KAM-066, critério 6), `../docs/seguranca/riscos_residuais.md` (RR-01), ADR-010, ADR-015 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` (§5.4, §7.2), `../specs/02_Dicionario_de_Dados_Canonico.md` (§3.40), `../db/migrations/versions/0028_offer_terms_e_price_quotes.py`, `EPIC-07_Seguranca_Conformidade.md` (bloco KAM-066, critério 6), `../docs/seguranca/riscos_residuais.md` (RR-01), ADR-010, ADR-015 |
 
 ### Contexto
 
@@ -2967,7 +2967,7 @@ do fundador fixa.
 - [x] O `SQL_ACEITAR_COTACAO` filtra `contact_id`: com o `id` da cotação de Y na mão, a aceitação como X não altera linha nenhuma e a linha de Y **continua `emitida`** depois da tentativa; como Y, a mesma instrução aceita-a. As duas direcções medidas contra a base.
 - [x] Um `contactId` vazio ou só com espaços é `VALIDATION_ERROR` nas três operações e **não chega à base**: «não há cotação para este cliente» e «o chamador não disse de que cliente se trata» são respostas diferentes, e devolver `null` à segunda escondia o defeito de quem chama.
 - [x] O §3.40 do dicionário leva a assinatura nova, com a de quatro argumentos na coluna «Substitui», e o `canon/dicionario.yaml` regenerado por `make dict-export`.
-- [x] O §7.2 do [`../docs/tecnica/03_Core_Comercio_Medusa.md`](../docs/tecnica/03_Core_Comercio_Medusa.md) diz de quem é a cotação: era ele a fonte onde a leitura errada se re-derivava, e deixá-lo em silêncio depois da decisão deixava o conjunto a contradizer-se no próximo leitor.
+- [x] O §7.2 do [`../docs/tecnica/03_Core_Comercio.md`](../docs/tecnica/03_Core_Comercio.md) diz de quem é a cotação: era ele a fonte onde a leitura errada se re-derivava, e deixá-lo em silêncio depois da decisão deixava o conjunto a contradizer-se no próximo leitor.
 - [x] A base de ensaio dos testes de unidade **honra** o predicado em vez de devolver a linha a quem a peça: uma base que a devolvesse ficava verde com o predicado e continuava verde se alguém o apagasse.
 
 ### Detalhes Técnicos
@@ -2997,7 +2997,7 @@ do fundador fixa.
 
 ```text
 És o executor do ticket KAM-179 da KAMBÁ. Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-179),
-specs/02_Dicionario_de_Dados_Canonico.md §3.40, docs/tecnica/03_Core_Comercio_Medusa.md §7.2 e
+specs/02_Dicionario_de_Dados_Canonico.md §3.40, docs/tecnica/03_Core_Comercio.md §7.2 e
 db/migrations/versions/0028_offer_terms_e_price_quotes.py.
 Objectivo: o predicado de contacto nas duas leituras da price_quotes e no UPDATE que a aceita.
 - services/com/src/produtos/consultas.ts: contact_id no SQL_COTACAO_VALIDA e no SQL_ACEITAR_COTACAO.
@@ -3021,7 +3021,7 @@ execução; nenhuma caixa é marcada por memória do trabalho feito.
 | 3 | marcado | `test_x_nao_poe_a_cotacao_de_y_a_aceite`, na mesma suite e com o mesmo papel: a tentativa como X devolve `[]`, a linha de Y **relida** continua `emitida`, e a mesma instrução como Y aceita-a. As duas direcções, porque uma barreira que recusa o uso correcto não protege — ensina o contorno |
 | 4 | marcado | Três ensaios, um por operação, e cada um varre **sete** formas inutilizáveis: vazio, só espaços, `uuid` truncado, sem hífenes, com um dígito fora do hexadecimal e uma injecção de SQL. `KAM-179: um contactId inutilizavel e VALIDATION_ERROR e nao ok(null)` (`getValidQuote`), `… nao aceita cotacao nenhuma, e nao chega a base` (`aceitarCotacao`) e `… não chega à base` (`resolverLinha`). Os três afirmam **também** que nenhuma consulta saiu. **A forma é a canónica (`eUuid`) e não «não vazio»**, pelo achado 10 da revisão adversarial: com a guarda fraca, um `contactId` malformado chegava à base e o `22P02` do motor atravessava a porta como excepção, porque nenhum destes três caminhos passa pelo `comRecusaDeDominio` |
 | 5 | marcado | `cd tools && python -m dict_export --root .. --check` → «`canon/dicionario.yaml` corresponde a `specs/02_Dicionario_de_Dados_Canonico.md`», saída **0**; `python -m canon_lint --root .. check` saída **0** (v1.59, 664 entradas, **21** variantes); `python -m canon_lint --root .. canario` → «10 negativas vermelhas com a mensagem esperada, 10 positivas verdes». O §3.40 leva a assinatura nova e as duas formas que saem na coluna «Substitui», **como literais**. O que isso **não** compra está medido e escrito na emenda 1.60: não põe o portão a caçá-las |
-| 6 | marcado | O §7.2 do [`../docs/tecnica/03_Core_Comercio_Medusa.md`](../docs/tecnica/03_Core_Comercio_Medusa.md) passa a nomear o contacto, com a decisão, a razão e o custo medido; aquele documento vai à versão **1.6**. `python -m lint_refs --root .. check` resolve as citações de secção novas, saída **0**. A terceira cópia da mesma frase — o `COMMENT ON TABLE` da `price_quotes`, que vive **dentro** da base — fica como resíduo na linha **183** de [`../docs/dividas-documentais.md`](../docs/dividas-documentais.md), porque alterá-la é reescrever o DDL de uma revisão fundida por causa de prosa |
+| 6 | marcado | O §7.2 do [`../docs/tecnica/03_Core_Comercio.md`](../docs/tecnica/03_Core_Comercio.md) passa a nomear o contacto, com a decisão, a razão e o custo medido; aquele documento vai à versão **1.6**. `python -m lint_refs --root .. check` resolve as citações de secção novas, saída **0**. A terceira cópia da mesma frase — o `COMMENT ON TABLE` da `price_quotes`, que vive **dentro** da base — fica como resíduo na linha **183** de [`../docs/dividas-documentais.md`](../docs/dividas-documentais.md), porque alterá-la é reescrever o DDL de uma revisão fundida por causa de prosa |
 | 7 | marcado | **Pelo canário da mutação, em duas camadas e nas duas direcções.** Na base, com o predicado neutralizado nas duas instruções, e em **duas formas que não morrem da mesma maneira** — a distinção importa, porque uma delas é apanhada por um mecanismo que nada tem a ver com a propriedade. `AND (contact_id = $2 OR true)`, que **mantém** o marcador: `FAILED (failures=2)`, e são exactamente os dois ensaios novos — a propriedade, medida. `AND contact_id = contact_id`, que **retira** o `$2`: `FAILED (failures=4)` — os mesmos dois, mais o `test_cada_consulta_do_modulo_corre_contra_a_base` nas duas consultas, porque o `ConsultaDoTypeScript.args` exige os marcadores `1..n` e cinco argumentos sobre `[1, 3, 4, 5]` são uma aridade impossível. Os dois ensaios da propriedade morrem nas duas formas; a guarda de aridade só na segunda. Nos ensaios de unidade: a mesma mutação deixa **4** vermelhos — os dois do carrinho e os dois do módulo. **As três mutações foram remedidas depois de integrar o `8047a46`**, porque a árvore mudou desde a revisão e um achado verifica-se contra a árvore que funde: reproduzem-se iguais, agora sobre **319** ensaios (4 vermelhos na do predicado, 1 na da ligação do `propose_cart`). **E foi preciso corrigir a base de ensaio para isso ser verdade:** a primeira versão decidia por `parametros[1] === linha["contact_id"]`, isto é, pela **posição do argumento**, e o SQL era-lhe opaco — ficava verde com o predicado apagado, enquanto o comentário ao lado afirmava o contrário. Achado 2 da revisão adversarial, `CONFIRMADO` por execução; as duas bases passam a ler o texto da instrução e, sem o predicado nele, devolvem a linha como o PostgreSQL devolveria |
 
 ### Verificação da Definition of Done
@@ -3722,7 +3722,7 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | Dependências | KAM-044 |
 | Bloqueia | — |
 | Responsável sugerido | Comércio |
-| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.1, §6.2 e §12, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` §4.1, `02_Dicionario_de_Dados_Canonico.md` §3.5, `../docs/tecnica/06_Dados_Eventos_Analytics.md` §6.4 |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio.md` §6.1, §6.2 e §12, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` §4.1, `02_Dicionario_de_Dados_Canonico.md` §3.5, `../docs/tecnica/06_Dados_Eventos_Analytics.md` §6.4 |
 
 ### Contexto
 
@@ -3760,7 +3760,7 @@ Os linters do canon do *gate* 3b e o `lint_refs`.
 
 ```text
 És o executor do ticket KAM-324 da KAMBÁ (o documento 03 diverge do 04 e do dicionário).
-Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-324), docs/tecnica/03_Core_Comercio_Medusa.md §6.1, §6.2 e §12, e docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md §4.1.
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-324), docs/tecnica/03_Core_Comercio.md §6.1, §6.2 e §12, e docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md §4.1.
 Objectivo: o 03 diz que é o cliente a declarar o pagamento manual e que a DLQ é ao fim de 6 tentativas (1 + 5).
 Regras: só prosa; nenhum código muda; sobe a versão do 03.
 Testes: os gates 3, 3b e 3c.
@@ -3772,7 +3772,7 @@ Entregue pelo PR #372, fundido na `main` em `5592cd39`. Só prosa; nenhum códig
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| 1 — o §6.1 e o §6.2 dão a passagem a `pendente_confirmacao` como declaração do cliente, e a confirmação do dono pelo valor | **satisfeito** | `docs/tecnica/03_Core_Comercio_Medusa.md`: a aresta do diagrama do §6.1 diz «ManualProvider, cliente declara que pagou», e a linha do §6.2 dá a declaração pelo `declarar_pagamento` → `manual_declarar` e o `confirmar_pagamento` do dono nas `owner_actions`. É o que dizem o `04` §4.1 e `services/agr/src/kamba_agr/tls/pagamento_manual.py` |
+| 1 — o §6.1 e o §6.2 dão a passagem a `pendente_confirmacao` como declaração do cliente, e a confirmação do dono pelo valor | **satisfeito** | `docs/tecnica/03_Core_Comercio.md`: a aresta do diagrama do §6.1 diz «ManualProvider, cliente declara que pagou», e a linha do §6.2 dá a declaração pelo `declarar_pagamento` → `manual_declarar` e o `confirmar_pagamento` do dono nas `owner_actions`. É o que dizem o `04` §4.1 e `services/agr/src/kamba_agr/tls/pagamento_manual.py` |
 | 2 — o §12 dá a DLQ ao fim de 6 tentativas (1 + 5) | **satisfeito** | O §12 do `03` diz «DLQ após **6** tentativas, a primeira mais 5 retentativas», como o dicionário §3.5 e o `06` §6.4 |
 | 3 — o registo de versões do `03` leva a 1.16 com a razão | **satisfeito** | Cabeçalho e «Controlo de versões» do `03` na 1.16, com a linha do KAM-324 |
 
@@ -3980,7 +3980,7 @@ Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` e
 | 1.10 | Novembro 2026 | **KAM-178** acrescentado, e **não entregue no mesmo PR** — a mesma forma do KAM-176. **O número leu-se da base e mudou, e isso estava previsto em vez de ser descoberto:** esta linha abriu como 1.7, passou a 1.8 quando o KAM-046 fundiu, e está em **1.10** porque o KAM-176 fundiu depois com a 1.8 e a 1.9. Deixar-lhe os dois números de antemão **não era alcançável**: o `lint_backlog` recusa um buraco na sequência, pelo que um ramo verde não pode reservar números para outro — só re-integrar depois de o mais baixo fundir. Três renumerações no mesmo ramo é a medição de que o número se lê da base e nunca do ficheiro. O que se entrega: o que se entrega é o ticket. Fecha a lacuna que o KAM-046 nomeou ao entregar: o **credor que liga o backend** não existia em ticket nenhum, apesar de o KAM-042 (API interna do COM), o KAM-044 (ligação do `transition` à porta) e o KAM-031 (executores das cinco tools) o terem deferido por escrito, cada um com outras palavras e nenhum com um `KAM-NNN`. Sem ele, três caixas do KAM-046 ficam sem quem as feche. **A decisão da porta foi tomada a 2026-11-04**, e corrige uma premissa da primeira versão deste bloco: alargar os erros **não** é alterar o dicionário — o `ERROS` de `../services/com/src/port/contrato.ts` é que fecha os cinco, e o §3.39 declara **um** nome e manda importar os outros do §3.27 pelo nome, pelo que alargá-los aos nove **cumpre** a regra. São dois movimentos (os nove códigos, e um terceiro caso no `Resultado<T>` só para o conflito de CAS), o credor é o **KAM-042** e abre em ticket próprio; o critério 1 deste bloco passa a **consumir** a porta alargada. **A tabela do §3 e a contagem do §2 acompanham** (12 → **13** tickets, 8 → 9 na Fase 0), e o `Bloqueia` do KAM-042 e do KAM-046 ganha a aresta recíproca que a dependência obriga. | Equipa KAMBÁ |
 | 1.11 | Novembro 2026 | **KAM-178 entregue, e a decisão que o critério 1 atribuía ao fundador era do orquestrador.** A correcção é de uma linha e vem no mesmo PR, porque atribuir ao fundador uma decisão que ele não tomou é o mesmo defeito, ao contrário, que este epic passou o dia a apanhar: o que ele decidiu a 2026-11-04 foram a deferição da D12 e a saída do `order.reconciliation_issue` do §12 do `../docs/tecnica/03` (emenda 1.57 do dicionário); o alargamento da porta foi emenda de nível **L5** do **orquestrador**. **E a letra do mesmo critério mudou com ela:** ele dizia «não é deste ticket entregá-la (…) a alteração abre em ticket próprio», e a instrução escrita do orquestrador ao executor deste bloco manda entregá-la e consumi-la no mesmo PR — as duas não podem ser verdade ao mesmo tempo, e prevalece quem escreveu o critério. **Secção «Verificação dos Critérios de Aceitação» no bloco, com os oito critérios e as oito caixas da DoD, cada um com ensaio nomeado e saída de execução: cinco critérios marcados de oito e quatro caixas de oito.** **Os dois movimentos entregues:** o `ERROS` da porta passa de cinco a **dez** — o `NOT_IMPLEMENTED` mais os nove do `OrdersModule.erro` —, sem nenhum nome novo, porque os nove são valores do `tool_audit.error_code` do §3.27 e importam-se de lá pelo nome, que é exactamente a regra escrita acima da lista; e o `Resultado<T>` ganha um terceiro caso **só para o conflito de CAS**, porque uma falha de CAS não é uma recusa sobre dados — é «relê e reavalia» — e nenhum dos dez `ERROS` o diz. A terceira saída, traduzir no adaptador, está excluída **por evidência**: o KAM-044 e o KAM-046 recusaram-na os dois, por escrito e independentemente. **Sete dos doze métodos ligados** (os três do KAM-043 mais o `requestOwnerConfirmation`, o `transition`, o `getOrder` e o `listOrders`), a API interna com **sete** rotas `POST /internal/*` — que dá o primeiro objecto à sentinela do `x-kamba-tenant`, verde sobre zero rotas desde o KAM-042 —, o cursor opaco do `listOrders` com os três casos do ISO-10 medidos um a um, o `segredo_intents` exigido ao arranque nos três ambientes, o `GET /metrics` a servir os dois contadores do repo-base (que estavam «sem credor atribuído») e quatro dos cinco executores das tools do Vendedor a chamar o COM. **Três caixas devolvidas, e três dos quatro credores não são tickets de implementação:** o critério 3 fica `parcial` porque quatro métodos são as reservas (**KAM-045**) e o quinto — o `createOrder` — espera uma **decisão sobre o §3.39**, já que o `OrderIntent` não tem `draftId`, `draftVersion` nem `totalEsperadoMinor` e o terceiro **contradiz a regra 4 do §3.2** («nenhuma operação aceita um preço do chamador»), pelo que alargá-lo é um terceiro movimento que a decisão de 2026-11-04 não autoriza; o critério 5 fica `parcial` pelo `search_catalog` (**KAM-061**, de fase 1 e sem serviço na árvore) e pelos *facts* numéricos do `get_price_stock`, porque a `OfferView` **não tem número** — o preço vem já formatado e o stock vem como modo — e inventar um a partir de um texto formatado era um número com proveniência a dizer o que ninguém mediu; e o critério 7 fica `parcial` na palavra «ponta a ponta»: a barreira do grafo está **CONFIRMADA** (o nó re-executa sobre o mesmo *checkpoint* e a identidade da intenção que chega ao COM é a mesma, com precondição e recíproca medidas ao lado), a do COM é **herdada** do KAM-046 com o estado de verificação dele, e a composição das duas num processo só é **NÃO VERIFICADA** — precisa de um arnês que levante o COM e um PostgreSQL, que é o que o **KAM-108** também precisa. **Três alterações fora dos critérios, as três declaradas:** a lista de cadeias que o `Registo.emitir` aceita passou de duas a quatro (entraram o `SQL_TECTO` e o `SQL_GRAFO`, sem as quais o `checkCeiling` e o `lerGrafo` levantavam na primeira transição — a barreira recusava o **uso correcto**, que é o defeito que o `repo-base` nomeia); as três constantes de tabela do KAM-044 ficaram **qualificadas pelo esquema**, que era um defeito latente que aquele ticket relatou e não corrigiu e que morria em `42P01` no dia em que alguém as chamasse; e a ToolLayer ganhou um canal no `Pedido` para o **rascunho do §6.3**, pela mesma razão e com o mesmo precedente da `chave` do KAM-029 — o `criar_pedido` só recebe o `cart_id`, que é derivado e não guardado, pelo que sem o rascunho o COM não tem como reencontrar a intenção; e vai **fora dos argumentos** de propósito, para que a identidade da intenção não entre no esquema que o modelo vê. | Equipa KAMBÁ |
 | 1.12 | Novembro 2026 | **KAM-178, revisao adversarial: vinte achados, vinte CONFIRMADOS — e dois deles eram defeito de produto no caminho feliz.** O mais caro: uma **recompra identica** na mesma conversa **nao criava encomenda**. O `draft_id` sobrevivia a criacao da encomenda e a `draft_version` so subia se as linhas mudassem, pelo que a mesma frase outra vez derivava a mesma `intent_key` e o COM devolvia o recibo da primeira: o cliente confirmava e recebia o numero da encomenda anterior, sem encomenda nova e **sem recusa**, numa tool de classe `money`. E a outra metade do que o §6.3 promete («recompra ⇒ novo `draft_id` ⇒ nova encomenda»), e **a reciproca que este ticket tinha escrito nao a apanhava** — ela media um carrinho *editado*, onde a quantidade muda e a versao sobe, e o caso que fecha e o do conteudo **igual**. Corrigido com o rascunho a ser marcado como gasto, e o caso antigo partiu-se em dois porque media «editado depois de confirmar» com a asserçao de «editado antes». O segundo: o `cart_id` era **opcional** no `POST /internal/create-order`, o que saltava **sem recusa** o `cartIdValido` — a comparacao em tempo constante que liga o botao ao rascunho — e punha a identidade da intencao toda do lado do chamador; pior, o caso de ensaio mandava exactamente esse corpo e afirmava 200. **Dois portoes ficavam vermelhos e os dois estao fechados:** o *gate* 8, porque as duas cadeias SQL novas nao estavam no `EXERCITADAS` e **nunca corriam contra motor nenhum** (entraram, com onze casos em `../db/tests_encomendas/test_leitura.py`, incluindo os dois `COALESCE` do lado esquerdo de uma igualdade e a comparacao de linhas do cursor com duas encomendas no mesmo `criado_at`), e o *gate* 6, pelas tres variaveis `${…:?}` novas sem marcador no `egress_dez.py`. **Seis achados foram medidos por mutacao**, e e por isso que a calibracao e 20/20 e nao optimismo: tirar o `platform.` das tres tabelas, pôr `299` em todos os estados HTTP, trocar o contacto no corpo e pôr um `self.fail()` no ramo do duplo toque deixavam a bateria **verde** — com um controlo positivo ao lado (mutar o `timingSafeEqual` do cursor deixava quatro casos vermelhos). **E duas caixas desta secçao estavam erradas em sentidos opostos:** a da propria revisao adversarial estava `[x]` com a celula de prova a ser um marcador nao preenchido — **o mesmo defeito que a linha 1.9 deste epic nomeia** a proposito do KAM-176, repetido mil linhas abaixo —, e a caixa 6 estava **devolvida contra a letra que este PR ja tinha emendado**, com a contagem da prosa (quatro) a ser a certa e a das caixas (tres) o sintoma. **Dois achados ficam sem correccao e ditos:** a sentinela do `x-kamba-tenant` e uma frase (divida **182**, medida por mutacao, e endurece-la e alterar uma verificacao do *gate* 2), e o `.env.example` trazia uma chave utilizavel — fechado pelo outro lado, com o arranque a validar a **forma** do segredo em vez de esperar pelo primeiro cliente. | Equipa KAMBÁ |
-| 1.13 | Novembro 2026 | **KAM-179 acrescentado e entregue no mesmo PR.** A cotação do dono não tinha predicado de contacto: dentro do mesmo tenant, o contacto X que pedisse o mesmo `(sku, qty)` recebia a cotação emitida para Y, com o preço negociado com Y dentro dela. **Achado do KAM-066**, ao escrever o caso `C-01/consultas` da bateria de isolamento de contacto; **credor o KAM-043**, que escreveu a consulta, e o `Bloqueia` dele ganha a aresta recíproca. **A RLS não apanhava nada disto**, e é o que torna o defeito interessante: os dois contactos são do mesmo tenant, pelo que a política `tenant_iso` deixa passar os dois e as quatro bandeiras do critério 7 do KAM-043 ficam verdes enquanto a fuga acontece — o **RR-01** com o contacto no lugar do tenant. **Eram dois leitores e não um, e o segundo é o que cobra:** o `resolverLinha` do `orders/cart.ts`, chamado pelo `proposeCart` do KAM-046, lê a mesma consulta e é o caminho que põe o preço na encomenda, com a cotação a **ganhar** ao `offer_terms` por desenho — o total de Y entrava na linha de X com `origem_preco='cotacao_dono'` a dizer que o dono o prometeu. O `contactId` estava à mão ali desde sempre (`RascunhoDoCarrinho.contactId`); faltava descê-lo. **E escalava de leitura para escrita:** o `SQL_ACEITAR_COTACAO` filtrava `tenant_id` e `id`, e a leitura devolve o `id` — X punha a cotação de Y a `aceite`. **A divergência entre quatro fontes foi decidida pelo fundador a 2026-11-04**: a cotação é por contacto, o que emenda o §3.40 do dicionário (emenda 1.60) em vez de o contradizer. **Sem revisão de base de dados:** a coluna e a FK composta são da `0028`, e o `price_quotes_vivas_idx` fica como está com o `contact_id` a filtrar sobre o prefixo `(tenant_id, sku)` — o custo disso é **NÃO VERIFICADO**, a calibrar no Piloto. **A tabela do §3 e a contagem do §1 acompanham** (13 → **14** tickets, 9 → **10** na Fase 0), e a parentética da Fase 0 passa a nomear os três acrescentados depois, porque já omitia o KAM-178. **A fixação do KAM-066 não sai neste PR:** o `tools/isolamento/baterias/c01_contacto.py` não existe em `main` — vive no ramo daquele ticket —, pelo que retirar `"cotacoes"` do `SEM_PREDICADO_DE_CONTACTO` e marcar a caixa do critério 6 são de lá, avisados por escrito. **Integrado com o KAM-178 (#125), que fundiu primeiro, e a renumeração fez-se aqui e não antes:** os dois ramos tomaram a 1.59 do dicionário, a 1.48 do `INDICE`, a 1.11 deste ficheiro e a linha 180 das dívidas, e o que fundiu primeiro fica com o número que tomou. Tentar renumerar **antes** de fundir não era alcançável — o `lint_backlog` recusa o buraco na sequência tanto como o número repetido, pelo que um ramo verde não pode reservar um número para outro, que é a mesma lição da linha 1.10 — e a tentativa apanhou de passagem uma linha histórica sem relação nenhuma no `../docs/dividas-documentais.md`, renomeando em silêncio a emenda 1.59 do KAM-029. Desfeita e refeita na integração, onde as duas emendas estão à vista. **E o §7.2 do [`../docs/tecnica/03_Core_Comercio_Medusa.md`](../docs/tecnica/03_Core_Comercio_Medusa.md) passa a dizer de quem é a cotação** (versão 1.6 daquele documento): era ele a fonte onde a leitura errada se re-derivava — descrevia «um preço total para `(sku, qty)`» e não nomeava o contacto —, e deixá-lo em silêncio depois da decisão era deixar o conjunto a contradizer-se de novo no próximo leitor. O DDL do §5.4 não muda. | Equipa KAMBÁ |
+| 1.13 | Novembro 2026 | **KAM-179 acrescentado e entregue no mesmo PR.** A cotação do dono não tinha predicado de contacto: dentro do mesmo tenant, o contacto X que pedisse o mesmo `(sku, qty)` recebia a cotação emitida para Y, com o preço negociado com Y dentro dela. **Achado do KAM-066**, ao escrever o caso `C-01/consultas` da bateria de isolamento de contacto; **credor o KAM-043**, que escreveu a consulta, e o `Bloqueia` dele ganha a aresta recíproca. **A RLS não apanhava nada disto**, e é o que torna o defeito interessante: os dois contactos são do mesmo tenant, pelo que a política `tenant_iso` deixa passar os dois e as quatro bandeiras do critério 7 do KAM-043 ficam verdes enquanto a fuga acontece — o **RR-01** com o contacto no lugar do tenant. **Eram dois leitores e não um, e o segundo é o que cobra:** o `resolverLinha` do `orders/cart.ts`, chamado pelo `proposeCart` do KAM-046, lê a mesma consulta e é o caminho que põe o preço na encomenda, com a cotação a **ganhar** ao `offer_terms` por desenho — o total de Y entrava na linha de X com `origem_preco='cotacao_dono'` a dizer que o dono o prometeu. O `contactId` estava à mão ali desde sempre (`RascunhoDoCarrinho.contactId`); faltava descê-lo. **E escalava de leitura para escrita:** o `SQL_ACEITAR_COTACAO` filtrava `tenant_id` e `id`, e a leitura devolve o `id` — X punha a cotação de Y a `aceite`. **A divergência entre quatro fontes foi decidida pelo fundador a 2026-11-04**: a cotação é por contacto, o que emenda o §3.40 do dicionário (emenda 1.60) em vez de o contradizer. **Sem revisão de base de dados:** a coluna e a FK composta são da `0028`, e o `price_quotes_vivas_idx` fica como está com o `contact_id` a filtrar sobre o prefixo `(tenant_id, sku)` — o custo disso é **NÃO VERIFICADO**, a calibrar no Piloto. **A tabela do §3 e a contagem do §1 acompanham** (13 → **14** tickets, 9 → **10** na Fase 0), e a parentética da Fase 0 passa a nomear os três acrescentados depois, porque já omitia o KAM-178. **A fixação do KAM-066 não sai neste PR:** o `tools/isolamento/baterias/c01_contacto.py` não existe em `main` — vive no ramo daquele ticket —, pelo que retirar `"cotacoes"` do `SEM_PREDICADO_DE_CONTACTO` e marcar a caixa do critério 6 são de lá, avisados por escrito. **Integrado com o KAM-178 (#125), que fundiu primeiro, e a renumeração fez-se aqui e não antes:** os dois ramos tomaram a 1.59 do dicionário, a 1.48 do `INDICE`, a 1.11 deste ficheiro e a linha 180 das dívidas, e o que fundiu primeiro fica com o número que tomou. Tentar renumerar **antes** de fundir não era alcançável — o `lint_backlog` recusa o buraco na sequência tanto como o número repetido, pelo que um ramo verde não pode reservar um número para outro, que é a mesma lição da linha 1.10 — e a tentativa apanhou de passagem uma linha histórica sem relação nenhuma no `../docs/dividas-documentais.md`, renomeando em silêncio a emenda 1.59 do KAM-029. Desfeita e refeita na integração, onde as duas emendas estão à vista. **E o §7.2 do [`../docs/tecnica/03_Core_Comercio_Medusa.md`](../docs/tecnica/03_Core_Comercio.md) passa a dizer de quem é a cotação** (versão 1.6 daquele documento): era ele a fonte onde a leitura errada se re-derivava — descrevia «um preço total para `(sku, qty)`» e não nomeava o contacto —, e deixá-lo em silêncio depois da decisão era deixar o conjunto a contradizer-se de novo no próximo leitor. O DDL do §5.4 não muda. | Equipa KAMBÁ |
 | 1.14 | Novembro 2026 | **KAM-045 entregue: as reservas de stock, e com elas a autoridade de quantidade que o `OUT_OF_STOCK` esperava.** Secções «Verificação dos Critérios de Aceitação» e «Verificação da Definition of Done» no bloco, com **cinco critérios marcados de oito** e **quatro caixas de seis** na DoD, cada um com ensaio nomeado e comando. A revisão [`0033`](../db/migrations/versions/0033_reservas_de_stock.py) cria a `platform.stock_reservations` do §5.4 que a `0030` deixou com credor escrito, e acrescenta à `offer_terms` as **duas** colunas de quantidade que o §3.43 do dicionário registou como a razão pela qual o `OUT_OF_STOCK` do `createOrder` era um *hook* sem fonte. Os **quatro** métodos de reserva da porta `CommerceRegistry` passam de `NOT_IMPLEMENTED` a implementados, pelo que a porta fica em **onze de doze** e o único que resta — o `createOrder` — continua com um credor que é uma **decisão** e não um ticket. **Três critérios ficam devolvidos, e os três pela mesma família de razão:** o 3, o 4 e o 5 pedem uma **transição de estado da encomenda** — que exige um evento autenticado, e o dono do consumidor de `payment.*` é o **KAM-055** — ou um **agendador**, que é o **KAM-071**. No critério 5 isso não é uma limitação a contornar mas a barreira a funcionar: se o varrimento conseguisse escrever `paga`, a caixa «pagamento só por evento autenticado» da DoD era falsa e seria essa a via. **A caixa 6 da DoD fica devolvida ao fundador**, pela metade que pede «revisão por dois revisores»: a segunda assinatura é um revisor humano que só ele nomeia, e a decisão em vigor é uma revisão adversarial por ticket com fusão a CI verde — decisão registada a 2026-11-05. A metade do `downgrade` está medida, e **por objecto e não pela cadeia**. **Quatro medições que saíram de escrever e não de ler, e as quatro mudaram o código:** (1) a sobrevenda, sem as duas barreiras, **não** inflaciona o contador — fica exactamente em 10 —, porque ler-antes-de-escrever é um *lost update*; mede-se nas **promessas**, e o contador fica **abaixo** delas, que é a metade pior por não registar o que foi prometido; (2) um `UPDATE` de preenchimento numa tabela com `FORCE ROW LEVEL SECURITY` casa **zero linhas e não dá erro** — o `FORCE` vincula o dono, e o dono é o `kamba_migrator`, que é `NOBYPASSRLS` —, pelo que o `ADD CONSTRAINT` seguinte falhava com o mesmo `23514` que o preenchimento existia para evitar; (3) o *trigger* exige a `version` **só na mudança de estado**, como o da `0030`, porque exigi-la em todo o `UPDATE` proibia um toque sem efeito e fazia a bateria genérica do *gate* 6 concluir, erradamente, que a tabela não podia ter receita de sementes; (4) um ensaio de `downgrade` que afirme objectos **precisa de sonda positiva em `head`**, senão fica verde a ler zero dos dois lados — e as restrições perguntam-se ao `pg_constraint` e não ao `pg_indexes`, que são catálogos diferentes. Esse ensaio apanhou um defeito real: dois *triggers* consolidados num deixaram o `downgrade` a largar os nomes antigos. **Uma alteração fora do escopo, declarada:** o `ConsultaDoTypeScript` de `db/tests/base.py` passa a aceitar um marcador `$n` **repetido** — o `return` já o tratava e era só a asserção que o proibia, e proibia SQL legítimo (o `$3` da quantidade aparece no `SET` e no predicado, e tem de ser o mesmo número). | Equipa KAMBÁ |
 | 1.15 | Novembro 2026 | **KAM-048 entregue, e o contrato do evento já existia: o que faltava era a ligação.** Medido contra `refs/remotes/publico/main` antes da primeira edição — `booking.reminder_due` tem `v1` e `v2` com exemplo cada, espelho gerado nas duas linguagens, três menções no dicionário e a subscrição em `registry/servicos.yaml` —, pelo que este ticket **não escreveu contrato nenhum** e **não acrescenta revisão de base de dados**. Entrega o agendamento em `inicio − 24 h` com o `inicio_at` no `jobId`, os seis portões do disparo, a chave composta `booking_id:reminder:T-24h`, a escolha de canal pela janela, o portão do *template* ligado ao KAM-015 e o *gate* de consentimento ligado ao KAM-022. Secções «Verificação dos Critérios de Aceitação» e «Verificação da Definition of Done» no bloco, com **cinco critérios marcados de oito** e **quatro caixas de seis** da DoD; as três caixas vazias de critério têm credor que sobrevive à fusão (KAM-071 para o disparo, KAM-019/KAM-031 para o painel do aviso, e o fundador para a letra da métrica por *tenant*, que repete a decisão já documentada no `outbound/metricas.ts` do KAM-015). O critério 7 prova-se por **quatro vias que medem proveniência e não forma** — campos lidos por `Proxy`, variação por campo, texto intruso recusado, e a lista de importações do módulo —, porque um ensaio sobre nomes de campo fica verde com um valor inventado lá dentro. Documentação nova em `../docs/lembretes.md`. **E fica registado um conflito que não se corrigiu:** o AGR (KAM-038) também consome este evento e tem texto para ele, com outra chave de idempotência — logo duas mensagens e não uma no dia em que o Outbound for ligado ao AGR. Hoje não há duplicado porque esse caminho devolve `sem_template` e cai na DLQ. A **causa** é documental e fica medida: o `../docs/tecnica/03_Core_Comercio_Medusa.md` §12 e o `../docs/eventos.md` dão o consumo ao AGR, e os Detalhes Técnicos deste bloco dão os módulos ao COM — a metade textual entra como dívida **194**, e decidir qual dos dois serviços fala atravessa dois tickets e emenda um critério: vai ao fundador. | Equipa KAMBÁ |
 | 1.16 | Novembro 2026 | **KAM-048, revisão adversarial: catorze achados, treze CONFIRMADOS e um PLAUSÍVEL — e os dois `must fix` faziam o módulo não enviar lembrete nenhum.** Nenhum saiu MORTO, e todos se fecharam no próprio PR, o PLAUSÍVEL incluído. Os dois caros eram o mesmo tipo de defeito, o que esta casa chama **mutar a ligação e não a função**: cada peça estava correcta e o conjunto não enviava nada. O primeiro era `doBot: true` **sem** `turnoIniciadoEm` — o guarda do KAM-018 recusa um envio do bot que o não traga e a supressão **escreve a linha com a nossa chave**, pelo que o efeito em produção era zero lembretes em todos os ramos e a chave de cada marcação gasta para sempre; e o código tinha um comentário a **declarar** que a ausência era desenho, quando o próprio `modos/metricas.ts` escreve que o `sem_turno` «é um contador que deve ficar a zero». O segundo era `repetido: true` tratado como «enviado»: o `SQL_POR_CHAVE` não filtra `state`, pelo que uma falha posterior à linha deixava a entrega seguinte a devolver `ok` sobre uma mensagem que nunca saiu. Dos restantes, três eram **ensaios a medir-se a si mesmos** — o limiar de 2 h aferido contra a própria constante (mutação para 4 h: verde), a finalidade do consentimento sem asserção nenhuma porque o duplo ignorava os parâmetros (mutação para `atendimento`: verde), e o critério 7 a apanhar um valor inventado mas **não** um valor composto (concatenar prosa a um facto: verde) —, um era um **ensaio a prender um defeito** (o contador exigia cinco mensagens para uma), e dois eram afirmações falsas escritas por mim: a nota do SQL dizia que o *gate* 8 corria aquelas cadeias, e a caixa 6 da DoD apontava o corpo do *template* e a política de antecedência a secções que não os continham — contado, zero ocorrências. Entram as asserções-âncora, a via (5) da proveniência por **igualdade**, o `servicos.reminders.sql.test.ts`, a §13 nova de `../docs/lembretes.md`, e duas consultas que deixam de converter categorias em dinheiro. **426 ensaios do COM passam, 0 falham**; os sete linters e o `contract_diff` a 0. | Equipa KAMBÁ |

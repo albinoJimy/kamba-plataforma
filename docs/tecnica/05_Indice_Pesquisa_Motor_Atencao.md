@@ -9,7 +9,7 @@
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/11-arquitetura-detalhada-engenharia.md` §7, `../exploracao/13-big-picture-ecossistema.md` §9.1, `../exploracao/06-expansao-plataforma.md`, `../exploracao/03-modelo-plataforma-google-angola.md` |
 | Evidência | `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E3_Regulatorio_Dados.md`, `evidencia/E4_Stack_Licencas.md` |
-| Documentos relacionados | `00_Arquitectura_Solucao.md`, `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio_Medusa.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md` |
+| Documentos relacionados | `00_Arquitectura_Solucao.md`, `01_Canais_WhatsApp_Fluxo_Dual.md`, `02_Agent_Runtime_Verticais.md`, `03_Core_Comercio.md`, `06_Dados_Eventos_Analytics.md`, `08_Seguranca_Conformidade.md` |
 
 > **Estado das afirmações.** Segue a convenção do `00_Arquitectura_Solucao.md`: **CONFIRMADO** (fonte primária), **INDÍCIO** (fonte secundária ou conhecimento não relido nesta sessão), **NÃO VERIFICADO**. O SQL deste documento foi escrito para PostgreSQL 18 + pgvector 0.8.7 e **verificado por leitura, não executado** (sem instância disponível na sessão de redacção): o §6.4 traz o *script* de teste que o torna executável em CI. Nada aqui é aconselhamento jurídico; o que toca APD, Meta, BNA ou AGT leva «(a confirmar por parecer)».
 

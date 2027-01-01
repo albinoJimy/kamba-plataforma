@@ -321,7 +321,7 @@ lembrete, pelo que só um dos dois caminhos pode cumprir o critério.
 
 **A causa, que é o que torna isto previsível em vez de acidental.** Dois
 documentos de nível 9 davam o consumo ao AGR —
-[`tecnica/03_Core_Comercio_Medusa.md`](tecnica/03_Core_Comercio_Medusa.md) §12
+[`tecnica/03_Core_Comercio.md`](tecnica/03_Core_Comercio.md) §12
 escrevia «`AGR` (mensagem livre ou *template utility*)», isto é, atribuía-lhe o
 comportamento que este módulo implementa, e o [`eventos.md`](eventos.md)
 espelhava-o — enquanto os Detalhes Técnicos do KAM-048, nível 8, davam os módulos
