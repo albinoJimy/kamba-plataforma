@@ -16,7 +16,6 @@ import pg8000.dbapi
 from tests import factories
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
 from tests.test_breakglass import _ComCadeiaDePlataforma
-from tests.test_auditoria import _desligar, _religar
 
 ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
 LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
@@ -37,6 +36,13 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         self.addCleanup(self.conexao.close)
         self.cursor = self.conexao.cursor()
 
+        def limpar() -> None:
+            admin = ligacao.ligar("admin")
+            admin.cursor().execute("DELETE FROM platform.gestao_leituras WHERE pessoa = %s", (self.pessoa,))
+            admin.commit()
+            admin.close()
+        self.addCleanup(limpar)
+
     def _abrir(self, lista: str = "nomes", *, confirmar: bool = True) -> str:
         self.cursor.execute(ABRIR, (self.pessoa, lista, self.sessao))
         chave = str(self.cursor.fetchone()[0])
@@ -56,10 +62,46 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         self.conexao.rollback()
         self.assertEqual(sqlstate(erro.exception), estado)
 
+    def _encadear(self) -> int:
+        """O que o lote faz em cada volta."""
+        lote = self.ligar("batch")
+        c = lote.cursor()
+        c.execute("SELECT platform.gestao_leituras_encadear()")
+        lote.commit()
+        return c.fetchone()[0]
+
     def _rasto(self) -> list[tuple]:
+        self._encadear()
         return [tuple(l) for l in self.consultar(
             "SELECT actor_type, action, entity, entity_id FROM platform.audit_log "
             "WHERE tenant_id IS NULL AND actor_id = %s ORDER BY id", (self.pessoa,))]
+
+    def test_cada_abertura_passa_para_a_cadeia_uma_vez_e_com_a_chave_dela(self) -> None:
+        chave = self._abrir("nomes")
+        self._abrir("casos", confirmar=False)
+        self.assertEqual(self._encadear(), 1)
+        self.assertEqual(self._encadear(), 0)
+        self.conexao.rollback()
+        linhas = self.consultar(
+            "SELECT entity_id, payload_hash = sha256(convert_to(%s, 'UTF8')) FROM platform.audit_log "
+            "WHERE tenant_id IS NULL AND actor_id = %s", (chave, self.pessoa))
+        self.assertEqual([tuple(l) for l in linhas], [(f"gestao/nomes/{self.sessao}", True)])
+        # Encadeada, a chave continua a servir ate ao minuto.
+        self._ler("nomes", chave)
+
+    def test_com_a_auditoria_parada_nao_se_abre_mais_nada(self) -> None:
+        self._abrir()
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        for minutos, abre in ((14, True), (16, False)):
+            admin.cursor().execute(
+                "UPDATE platform.gestao_leituras SET aberta_at = now() - make_interval(mins => %s) WHERE pessoa = %s",
+                (minutos, self.pessoa))
+            admin.commit()
+            with self.subTest(minutos=minutos):
+                self._abrir() if abre else self._recusa(ABRIR, (self.pessoa, "nomes", self.sessao), "55000")
+        self._encadear()
+        self._abrir()
 
     def test_cada_lista_le_se_e_fica_escrito_quem_a_leu(self) -> None:
         for lista in LISTAS:
@@ -114,10 +156,8 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         self.addCleanup(admin.close)
         c = admin.cursor()
         for segundos, serve in ((55, True), (65, False)):
-            _desligar(c)
-            c.execute("UPDATE platform.audit_log SET criado_at = now() - make_interval(secs => %s) WHERE actor_id = %s",
+            c.execute("UPDATE platform.gestao_leituras SET aberta_at = now() - make_interval(secs => %s) WHERE pessoa = %s",
                       (segundos, self.pessoa))
-            _religar(c)
             admin.commit()
             with self.subTest(segundos=segundos):
                 self._ler("nomes", chave) if serve else self._recusa(LINHAS, ("nomes", chave))
@@ -127,9 +167,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         admin = ligacao.ligar("admin")
         self.addCleanup(admin.close)
         c = admin.cursor()
-        _desligar(c)
-        c.execute("UPDATE platform.audit_log SET criado_at = now() - interval '57 seconds' WHERE actor_id = %s", (self.pessoa,))
-        _religar(c)
+        c.execute("UPDATE platform.gestao_leituras SET aberta_at = now() - interval '57 seconds' WHERE pessoa = %s", (self.pessoa,))
         admin.commit()
         self.cursor.execute(LINHAS, ("nomes", chave))
         self.cursor.fetchone()
@@ -156,17 +194,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
             (self.pessoa, "nomes/x", self.sessao),
         ):
             with self.subTest(pessoa=pessoa, lista=lista, sessao=sessao):
-                self._recusa(ABRIR, (pessoa, lista, sessao), VIOLACAO_DE_CHECK)
-
-    def test_uma_linha_da_consola_nao_abre_uma_leitura(self) -> None:
-        """So uma abertura da pagina serve: o resumo certo noutra entidade nao chega."""
-        chave = str(uuid.uuid4())
-        consola = self.ligar("breakglass")
-        consola.cursor().execute(
-            "SELECT platform.breakglass_registar('breakglass.action', %s, 'staging/no/nomes', "
-            "sha256(convert_to(%s, 'UTF8')))", (self.pessoa, chave))
-        consola.commit()
-        self._recusa(LINHAS, ("nomes", chave))
+                self._recusa(ABRIR, (pessoa, lista, sessao), "23502" if None in (pessoa, lista, sessao) else VIOLACAO_DE_CHECK)
 
     def test_nao_executa_mais_nada_e_nao_toca_em_tabela_nenhuma(self) -> None:
         executa = [l[0] for l in self.consultar(
@@ -195,6 +223,87 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
                 self.conexao.rollback()
                 # Uma funcao com outra assinatura dava 42883, e o caso deixava de provar a recusa.
                 self.assertEqual(sqlstate(erro.exception), PRIVILEGIO_INSUFICIENTE)
+
+
+class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
+    """Uma pagina tomada por alguem prende o que puder, e a consola continua a escrever e a parar lojas."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pessoa = f"ensaio-{uuid.uuid4().hex[:12]}"
+        self._actores.append(self.pessoa)
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        self.loja = factories.tenant(c)
+        admin.commit()
+
+        def limpar() -> None:
+            c.execute("SELECT set_config('app.tenant_id', %s, false)", (self.loja,))
+            c.execute("DELETE FROM platform.payment_confirmation_suspensions WHERE tenant_id = %s", (self.loja,))
+            c.execute("DELETE FROM platform.tenants WHERE id = %s", (self.loja,))
+            c.execute("DELETE FROM platform.gestao_leituras WHERE pessoa = %s", (self.pessoa,))
+            admin.commit()
+        self.addCleanup(limpar)
+
+    def _da_pagina(self):
+        destino = ligacao.alvo()
+        conexao = pg8000.dbapi.connect(
+            user=bootstrap.PAPEL_DA_GESTAO, password=os.environ[bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO],
+            host=destino.host, port=destino.porta, database=destino.base)
+        self.addCleanup(conexao.close)
+        return conexao
+
+    def test_a_consola_escreve_com_todas_as_ligacoes_da_pagina_a_prender(self) -> None:
+        presas = [self._da_pagina() for _ in range(4)]
+        for conexao in presas:
+            c = conexao.cursor()
+            # Todas as listas, abertas e lidas, sem confirmar nada.
+            for lista in LISTAS:
+                c.execute(ABRIR, (self.pessoa, lista, uuid.uuid4().hex))
+            conexao.commit()
+            c.execute(ABRIR, (self.pessoa, "paradas", uuid.uuid4().hex))
+            chave = str(c.fetchone()[0])
+            conexao.commit()
+            c.execute(ABRIR, (self.pessoa, "casos", uuid.uuid4().hex))
+            c.execute(LINHAS, ("paradas", chave))
+        # O tecto de ligacoes e do papel, e nao da pagina.
+        with self.assertRaises(pg8000.dbapi.Error) as erro:
+            self._da_pagina()
+        self.assertEqual(sqlstate(erro.exception), "53300")
+        with self.assertRaises(pg8000.dbapi.Error):
+            presas[0].cursor().execute("ALTER ROLE kamba_gestao CONNECTION LIMIT 50")
+        presas[0].rollback()
+        presas[0].cursor().execute(ABRIR, (self.pessoa, "casos", uuid.uuid4().hex))
+
+        consola = self.ligar("breakglass")
+        c = consola.cursor()
+        c.execute("SET lock_timeout = '2s'")
+        for accao in ("breakglass.open", "breakglass.action", "breakglass.close"):
+            c.execute("SELECT platform.breakglass_registar(%s, %s, 'ensaio', sha256('x'))", (accao, self.pessoa))
+            consola.commit()
+        c.execute("SELECT set_config('app.tenant_id', %s, true)", (self.loja,))
+        c.execute("SELECT platform.confirmacoes_suspender(NULL, %s, 'ensaio com a pagina a prender')", (self.pessoa,))
+        consola.commit()
+        # E o lote passa as aberturas confirmadas, com as outras por confirmar.
+        lote = self.ligar("batch")
+        c = lote.cursor()
+        c.execute("SET lock_timeout = '2s'")
+        c.execute("SELECT platform.gestao_leituras_encadear()")
+        self.assertGreaterEqual(c.fetchone()[0], 4 * (len(LISTAS) + 1) - 3)
+        lote.commit()
+
+    def test_a_pagina_nao_chega_a_trinco_nenhum_e_os_servicos_sim(self) -> None:
+        com = self.consultar(
+            "SELECT r.rolname, count(*) FILTER (WHERE has_function_privilege(r.oid, p.oid, 'EXECUTE')), count(*) "
+            "FROM pg_proc p CROSS JOIN pg_roles r WHERE p.pronamespace = 'pg_catalog'::regnamespace "
+            "AND p.proname ~ '^pg_(try_)?advisory' AND r.rolname = ANY(%s) GROUP BY 1",
+            ([*bootstrap.ATRIBUTOS, bootstrap.PAPEL_DA_GESTAO],))
+        self.assertEqual(len(com), len(bootstrap.ATRIBUTOS) + 1)
+        for papel, executa, ha in com:
+            with self.subTest(papel=papel):
+                self.assertGreater(ha, 10)
+                self.assertEqual(executa, 0 if papel == bootstrap.PAPEL_DA_GESTAO else ha)
 
 
 class TestPapelDaGestao(_ComCadeiaDePlataforma):

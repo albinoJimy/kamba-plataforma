@@ -202,7 +202,8 @@ FUNCOES_DA_COPIA = (
 #: O papel da pagina dos gestores (KAM-651). Sem a palavra-passe fica `NOLOGIN`, com os privilegios na mesma.
 PAPEL_DA_GESTAO = "kamba_gestao"
 VARIAVEL_DO_PAPEL_DA_GESTAO = "KAMBA_SECRET_DB_GESTAO_PASSWORD"
-ATRIBUTOS_DA_GESTAO = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+#: O tecto de ligacoes (proposta) nao o muda o proprio papel: e o que limita quem tomar a pagina.
+ATRIBUTOS_DA_GESTAO = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 4"
 
 
 def _executar_formatado(cursor, modelo: str, *argumentos: str) -> None:
@@ -308,6 +309,21 @@ def _papel_da_gestao(cursor, base: str, senha: str, feito: list[str]) -> None:
     feito.append(f"papel {papel}: garantido, " + (
         "e entra com a palavra-passe do ambiente" if senha
         else f"e nao entra ({VARIAVEL_DO_PAPEL_DA_GESTAO} nao definida: a pagina dos gestores fica desligada)"))
+
+
+def _trincos_so_dos_servicos(cursor, feito: list[str]) -> None:
+    """Os trincos de aplicacao (`pg_advisory_*`) deixam de ser de toda a gente (KAM-651).
+
+    Parar as confirmacoes de uma loja espera por um, com uma chave que se adivinha. Com o `EXECUTE` no `PUBLIC`, a pagina
+    dos gestores prendia-o e a consola ja nao parava a loja. Concede-se antes de revogar: os servicos estao a correr.
+    """
+    cursor.execute(
+        "SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE n.nspname = 'pg_catalog' AND p.proname ~ '^pg_(try_)?advisory'")
+    for (funcao,) in cursor.fetchall():
+        cursor.execute(f"GRANT EXECUTE ON FUNCTION {funcao} TO {', '.join(ATRIBUTOS)}")
+        cursor.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM PUBLIC")
+    feito.append("trincos de aplicacao: so dos papeis dos servicos")
 
 
 def _papel_e_base_do_litellm(cursor, senha: str, feito: list[str]) -> None:
@@ -424,6 +440,7 @@ def aplicar(ambiente=None) -> list[str]:
             _litellm_fora_da_plataforma(cursor, base, feito)
 
         _papel_da_gestao(cursor, base, fonte.get(VARIAVEL_DO_PAPEL_DA_GESTAO, ""), feito)
+        _trincos_so_dos_servicos(cursor, feito)
         _revogar_pertencas(cursor, feito)
         _repor_pertencas(cursor, feito)
         if senha_da_copia:

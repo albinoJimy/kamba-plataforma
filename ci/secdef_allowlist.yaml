@@ -66,15 +66,22 @@ funcoes:
     adr: ADR-015
     razao: >-
       Escreve quem vai ler que lista na pagina dos gestores, antes de a ler (KAM-651). O `kamba_gestao` nao escreve em
-      tabela nenhuma. A accao e a entidade sao fixas, e a lista e uma de sete. `EXECUTE` so do `kamba_gestao`.
+      tabela nenhuma. Nao toca na cadeia de auditoria, e a lista e uma de sete. `EXECUTE` so do `kamba_gestao`.
       `db/tests/test_leituras_dos_gestores.py`.
 
   - funcao: platform.gestao_leitura_linhas(p_lista text, p_chave uuid)
     adr: ADR-015
     razao: >-
       Mostra uma lista a quem a abriu ha menos de um minuto, noutra transaccao confirmada (KAM-651). Chama a
-      `breakglass_ler`, que o `kamba_gestao` nao executa, e nao decide nada. Da cadeia de plataforma so ve as aberturas
-      desta pagina, pela politica `gestao_abertura`. `EXECUTE` so do `kamba_gestao`. `db/tests/test_leituras_dos_gestores.py`.
+      `breakglass_ler`, que o `kamba_gestao` nao executa, e nao decide nada. `EXECUTE` so do
+      `kamba_gestao`. `db/tests/test_leituras_dos_gestores.py`.
+
+  - funcao: platform.gestao_leituras_encadear()
+    adr: ADR-015
+    razao: >-
+      Passa as leituras da pagina dos gestores para a cadeia de auditoria da plataforma (KAM-651). Sem argumentos, e so copia
+      o que a `gestao_leitura_abrir` escreveu. `EXECUTE` so do `kamba_batch`, que nao alcanca a tabela.
+      `db/tests/test_leituras_dos_gestores.py`.
 
   - funcao: platform.append_payment_event(p_charge_id uuid, p_tipo_evento text, p_account_id uuid, p_valor_minor bigint, p_authn_method text, p_authn_ok boolean, p_decisao text, p_motivo text, p_actor_kind text, p_actor_id uuid, p_provider_event_id text, p_payload jsonb, p_ocorrido_at timestamp with time zone)
     adr: ADR-015

@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { criarGestao } from "../src/gestao/app.ts";
 import { type Consultavel, type Gestor, SQL_ABRIR, SQL_LINHAS, leiturasDaBase } from "../src/gestao/leituras.ts";
+import { SQL_ENCADEAR_LEITURAS, encadearLeituras } from "../src/lote/gestao.ts";
 import { ANOMALIAS, CAUSAS_DO_TESTE, ESPECIES, LISTAS, type Linha, type Lista, casosDaLista, dinheiro, idade } from "../src/gestao/textos.ts";
 
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
@@ -251,6 +252,18 @@ test("abre a leitura antes de ler, e sem abertura não lê", async () => {
   pedidos.length = 0;
   await assert.rejects(leiturasDaBase(base(SQL_ABRIR))("nomes", ANA));
   assert.equal(pedidos.length, 1);
+});
+
+test("o lote passa as leituras para a auditoria em cada volta, e uma falha não o derruba", async () => {
+  const pedidos: string[] = [];
+  const ditos: unknown[] = [];
+  const log = { error: (campos: unknown) => void ditos.push(campos) } as never;
+  await encadearLeituras({ query: async (sql: string) => (pedidos.push(sql), { rows: [] }) } as never, log);
+  assert.deepEqual([pedidos, ditos], [[SQL_ENCADEAR_LEITURAS], []]);
+  await encadearLeituras({ query: async () => { throw Object.assign(new Error("x"), { code: "57P01" }); } } as never, log);
+  assert.match(JSON.stringify(ditos), /leituras_da_gestao_por_encadear/);
+  // Corre na volta que lê a espera, e não só existe.
+  assert.match(readFileSync(new URL("../src/lote.ts", import.meta.url), "utf8"), /void encadearLeituras\(lote, log\);/);
 });
 
 test("dinheiro e tempo lêem-se como se dizem", () => {

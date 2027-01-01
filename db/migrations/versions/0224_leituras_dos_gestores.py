@@ -10,18 +10,29 @@ a credencial dele a uma pagina dava-lhe as decisoes (docs/gestao.md, secao 2).
 
 ## O que muda
 
-    gestao_leitura_abrir(pessoa, lista, sessao)   escreve quem vai ler o que, e devolve uma chave
+    gestao_leituras                               o registo de cada abertura, que so as funcoes escrevem
+    gestao_leitura_abrir(pessoa, lista, sessao)   regista quem vai ler o que, e devolve uma chave
     gestao_leitura_linhas(lista, chave)           devolve a lista, se a abertura ja foi confirmada
+    gestao_leituras_encadear()                    passa as aberturas para a cadeia de auditoria; corre-a o lote
 
 **Sao duas portas pela razao da `0207`**: numa so, um `ROLLBACK` apagava o registo e deixava a leitura feita. Uma pagina
 com o codigo alterado continua a deixar rasto de cada lista que le. O que ela pode inventar e o nome da pessoa, porque o
 papel e um so: quem prova a pessoa e a pagina (KAM-652).
 
-A linha e um `breakglass.action` da cadeia de plataforma, como as leituras da consola, com a pessoa em `actor_id` e
-`gestao/<lista>/<sessao>` em `entity_id`. O `payload_hash` e o resumo da chave. Uma chave serve a lista dela, as
-vezes que forem, por um minuto (proposta): gasta-la pedia uma escrita, que um `ROLLBACK` desfazia.
+**A pagina nao escreve na cadeia de auditoria.** Quem la escreve tranca a cabeca dela ate confirmar, e a consola escreve na
+mesma: uma pagina tomada por alguem deixava uma transaccao aberta, e a consola ficava muda. A abertura fica na tabela, e o
+lote encadeia-a em cerca de um minuto, como `breakglass.action`, com a pessoa em `actor_id`, `gestao/<lista>/<sessao>` em
+`entity_id` e o resumo da chave em `payload_hash`. **Com uma abertura por encadear ha mais de quinze minutos nao ha leituras
+novas** (proposta): sem auditoria a pagina fecha, em vez de ler sem ninguem saber.
+
+Uma chave serve a lista dela, as vezes que forem, por um minuto (proposta): gasta-la pedia uma escrita, que um `ROLLBACK`
+desfazia.
 
 **A lista do que se le e fechada aqui.** `mortos`, `lojas` e `loja` ficam na consola.
+
+## O `downgrade`
+
+Leva as aberturas que o lote ainda nao encadeou. As outras ficam na cadeia.
 """
 
 from __future__ import annotations
@@ -35,21 +46,33 @@ depends_on = None
 # So acrescenta. O papel cria-o o `db/bootstrap.py`, que corre antes em cada instalacao.
 fase = "expand"
 
+TABELA = "platform.gestao_leituras"
 ABRIR = "platform.gestao_leitura_abrir(text, text, text)"
 LINHAS = "platform.gestao_leitura_linhas(text, uuid)"
-POLITICA = "gestao_abertura"
+ENCADEAR = "platform.gestao_leituras_encadear()"
 
 
 def upgrade() -> None:
     op.execute(
-        f"CREATE POLICY {POLITICA} ON platform.audit_log FOR SELECT TO kamba_migrator "
-        "USING (tenant_id IS NULL AND action = 'breakglass.action' AND entity_id LIKE 'gestao/%' "
-        "AND current_setting('app.leitura_gestao', true) = 'on')"
+        f"""
+        CREATE TABLE {TABELA} (
+          chave_hash   bytea CONSTRAINT gestao_leituras_pkey PRIMARY KEY,
+          pessoa       text NOT NULL CONSTRAINT gestao_leituras_pessoa_ck CHECK (pessoa ~ '^[a-z][a-z0-9-]{{1,31}}$'),
+          lista        text NOT NULL CONSTRAINT gestao_leituras_lista_ck
+                       CHECK (lista IN ('casos', 'retidos', 'paradas', 'anomalias', 'limitacoes', 'nomes', 'por-nascer')),
+          sessao       text NOT NULL CONSTRAINT gestao_leituras_sessao_ck CHECK (sessao ~ '^[0-9a-f]{{32}}$'),
+          aberta_at    timestamptz NOT NULL DEFAULT now(),
+          encadeada_at timestamptz
+        )
+        """
     )
-    # So as linhas desta pagina: a cadeia de plataforma cresce com tudo o resto, e cada leitura procura a sua.
     op.execute(
-        "CREATE INDEX audit_log_gestao_idx ON platform.audit_log (payload_hash) WHERE entity_id LIKE 'gestao/%'"
+        f"COMMENT ON TABLE {TABELA} IS "
+        "'Cada lista que a pagina dos gestores abriu para ler (KAM-651). Nenhum papel a alcanca: escrevem-na as funcoes, e o "
+        "lote passa cada linha para a cadeia de auditoria.'"
     )
+    op.execute(f"REVOKE ALL ON {TABELA} FROM PUBLIC")
+    op.execute(f"CREATE INDEX gestao_leituras_por_encadear_idx ON {TABELA} (aberta_at) WHERE encadeada_at IS NULL")
     op.execute(
         """
         CREATE FUNCTION platform.gestao_leitura_abrir(p_pessoa text, p_lista text, p_sessao text) RETURNS uuid
@@ -58,18 +81,13 @@ def upgrade() -> None:
         DECLARE
           v_chave uuid := gen_random_uuid();
         BEGIN
-          IF p_pessoa IS NULL OR p_pessoa !~ '^[a-z][a-z0-9-]{1,31}$'
-             OR p_sessao IS NULL OR p_sessao !~ '^[0-9a-f]{32}$'
-             OR p_lista IS NULL
-             OR p_lista NOT IN ('casos', 'retidos', 'paradas', 'anomalias', 'limitacoes', 'nomes', 'por-nascer') THEN
-            RAISE EXCEPTION 'gestao_leitura_abrir: faltam a pessoa, a lista ou a sessao, ou tem outra forma (KAM-651)'
-              USING ERRCODE = 'check_violation';
+          IF EXISTS (SELECT 1 FROM platform.gestao_leituras g
+                      WHERE g.encadeada_at IS NULL AND g.aberta_at < now() - interval '15 minutes') THEN
+            RAISE EXCEPTION 'gestao_leitura_abrir: ha leituras por passar para a auditoria, e sem ela nao se le (KAM-651)'
+              USING ERRCODE = 'object_not_in_prerequisite_state';
           END IF;
-          -- A abertura por confirmar segura a cadeia de plataforma.
-          PERFORM set_config('idle_in_transaction_session_timeout', '10s', true);
-          PERFORM platform.breakglass_registar(
-            'breakglass.action', p_pessoa, 'gestao/' || p_lista || '/' || p_sessao,
-            sha256(convert_to(v_chave::text, 'UTF8')));
+          INSERT INTO platform.gestao_leituras (chave_hash, pessoa, lista, sessao)
+          VALUES (sha256(convert_to(v_chave::text, 'UTF8')), p_pessoa, p_lista, p_sessao);
           RETURN v_chave;
         END $func$
         """
@@ -77,28 +95,20 @@ def upgrade() -> None:
     op.execute(
         f"COMMENT ON FUNCTION {ABRIR} IS "
         "'Regista que uma pessoa da KAMBA vai ler uma lista na pagina dos gestores, e devolve a chave que a "
-        "gestao_leitura_linhas pede, de que so fica o resumo (KAM-651). SECURITY DEFINER porque o kamba_gestao nao escreve "
-        "em tabela nenhuma; so ele a executa.'"
+        "gestao_leitura_linhas pede, de que so fica o resumo (KAM-651). Nao toca na cadeia de auditoria, para nao a poder "
+        "prender. SECURITY DEFINER porque o kamba_gestao nao escreve em tabela nenhuma; so ele a executa.'"
     )
     op.execute(
         """
         CREATE FUNCTION platform.gestao_leitura_linhas(p_lista text, p_chave uuid) RETURNS jsonb
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
-        DECLARE
-          v_aberta boolean;
         BEGIN
-          PERFORM set_config('app.leitura_gestao', 'on', true);
-          -- `criado_at < now()`: a abertura e de outra transaccao, e se a vemos esta confirmada. O prazo mede-se pelo
+          -- `aberta_at < now()`: a abertura e de outra transaccao, e se a vemos esta confirmada. O prazo mede-se pelo
           -- relogio: o `now()` nao anda dentro de uma transaccao, e uma aberta servia leituras sem fim.
-          SELECT EXISTS (SELECT 1 FROM platform.audit_log a
-                          WHERE a.tenant_id IS NULL AND a.action = 'breakglass.action'
-                            AND a.criado_at < now() AND a.criado_at > clock_timestamp() - interval '1 minute'
-                            AND a.entity_id LIKE 'gestao/%' AND split_part(a.entity_id, '/', 2) = p_lista
-                            AND a.payload_hash = sha256(convert_to(p_chave::text, 'UTF8')))
-            INTO v_aberta;
-          PERFORM set_config('app.leitura_gestao', 'off', true);
-          IF NOT v_aberta THEN
+          IF NOT EXISTS (SELECT 1 FROM platform.gestao_leituras g
+                          WHERE g.chave_hash = sha256(convert_to(p_chave::text, 'UTF8')) AND g.lista = p_lista
+                            AND g.aberta_at < now() AND g.aberta_at > clock_timestamp() - interval '1 minute') THEN
             RAISE EXCEPTION 'gestao_leitura_linhas: a leitura nao foi aberta, nao foi confirmada ou ja passou (KAM-651)'
               USING ERRCODE = 'insufficient_privilege';
           END IF;
@@ -111,15 +121,45 @@ def upgrade() -> None:
         "'Uma das listas da breakglass_ler, para quem abriu a leitura ha menos de um minuto noutra transaccao ja confirmada "
         "(KAM-651). SECURITY DEFINER porque o kamba_gestao nao le tabela nenhuma; so ele a executa.'"
     )
-    for porta in (ABRIR, LINHAS):
+    op.execute(
+        """
+        CREATE FUNCTION platform.gestao_leituras_encadear() RETURNS integer
+        LANGUAGE plpgsql SECURITY DEFINER
+        SET search_path = pg_catalog, platform AS $func$
+        DECLARE
+          v_linha record;
+          v_n     integer := 0;
+        BEGIN
+          -- Poucas de cada vez: a cabeca da cadeia fica trancada ate a volta confirmar.
+          FOR v_linha IN
+            SELECT g.chave_hash, g.pessoa, g.lista, g.sessao FROM platform.gestao_leituras g
+             WHERE g.encadeada_at IS NULL ORDER BY g.aberta_at LIMIT 200 FOR UPDATE SKIP LOCKED
+          LOOP
+            PERFORM platform.breakglass_registar(
+              'breakglass.action', v_linha.pessoa, 'gestao/' || v_linha.lista || '/' || v_linha.sessao, v_linha.chave_hash);
+            UPDATE platform.gestao_leituras SET encadeada_at = now() WHERE chave_hash = v_linha.chave_hash;
+            v_n := v_n + 1;
+          END LOOP;
+          -- A prova esta na cadeia. Aqui fica a hora exacta, por uns tempos (proposta).
+          DELETE FROM platform.gestao_leituras WHERE encadeada_at < now() - interval '90 days';
+          RETURN v_n;
+        END $func$
+        """
+    )
+    op.execute(
+        f"COMMENT ON FUNCTION {ENCADEAR} IS "
+        "'Passa as leituras da pagina dos gestores para a cadeia de auditoria da plataforma, e devolve quantas (KAM-651). "
+        "SECURITY DEFINER porque o lote nao alcanca a tabela nem escreve linhas da consola; so ele a executa.'"
+    )
+    for porta, papel in ((ABRIR, "kamba_gestao"), (LINHAS, "kamba_gestao"), (ENCADEAR, "kamba_batch")):
         op.execute(f"REVOKE ALL ON FUNCTION {porta} FROM PUBLIC")
-        op.execute(f"GRANT EXECUTE ON FUNCTION {porta} TO kamba_gestao")
+        op.execute(f"GRANT EXECUTE ON FUNCTION {porta} TO {papel}")
     op.execute("GRANT USAGE ON SCHEMA platform TO kamba_gestao")
 
 
 def downgrade() -> None:
     op.execute("REVOKE USAGE ON SCHEMA platform FROM kamba_gestao")
+    op.execute(f"DROP FUNCTION {ENCADEAR}")
     op.execute(f"DROP FUNCTION {LINHAS}")
     op.execute(f"DROP FUNCTION {ABRIR}")
-    op.execute("DROP INDEX platform.audit_log_gestao_idx")
-    op.execute(f"DROP POLICY {POLITICA} ON platform.audit_log")
+    op.execute(f"DROP TABLE {TABELA}")
