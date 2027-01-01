@@ -136,6 +136,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
 | `latencia_de_resposta_alta` | P2 | linha 3 | RB-K03 | **Último** valor com guarda de trânsito, não um p95 |
 | `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara quando a **conversa pára**, aos 95% do tecto (KAM-626); aos 80% do tecto mensal dispara o `orcamento_do_modelo_perto` (KAM-571) |
+| `guarda_do_perigo_sem_resposta` | P2 | **não** (KAM-626) | RB-K03 | Três numa hora, *proposta*. Conta as lojas juntas, sem dizer qual: lê-se na `dat.llm_call_log` |
 | `degradacao_acima_do_limiar` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 | `disjuntor_do_llm_aberto` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 | `tool_com_dados_de_outro`, `resposta_com_fuga_travada` | P2 | **não** (KAM-600) | RB-K10 | Uma tentativa **travada**. Contam desde a primeira amostra, porque o contador nasce a 1. Os limiares são *proposta* |
@@ -355,4 +356,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.58 | Dezembro 2026 | **KAM-605**: a `mensalidade_declaracao_por_ver_age_seconds`, só com a `KAMBA_MENSALIDADE` ligada, com duas regras no `kamba-mensalidade.yml`. | Equipa KAMBÁ (redigido por agente) |
 | 1.59 | Dezembro 2026 | **KAM-606**: o `onboarding-lote` serve a `foto_retirada_por_apagar_age_seconds`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.60 | Dezembro 2026 | **KAM-537**: o `onboarding-lote` serve os três `recursos_orfaos*`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
-| 1.61 | Janeiro 2027 | **KAM-626**: o `llm_sem_budget` e o `orcamento_do_modelo_esgotado` disparam quando a conversa pára, aos 95% do tecto. | Equipa KAMBÁ (redigido por agente) |
+| 1.61 | Janeiro 2027 | **KAM-626**: o `llm_sem_budget` e o `orcamento_do_modelo_esgotado` disparam quando a conversa pára, aos 95% do tecto; a `agr_llm_guarda_sem_resposta_total` e a sua regra. | Equipa KAMBÁ (redigido por agente) |

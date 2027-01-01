@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.58 |
+| Versão | 1.59 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | RB-K01 | [`RB-K01-meta-em-baixo.md`](RB-K01-meta-em-baixo.md) | A Meta não aceita envios, ou a ingestão parou | P1 | `ingress_parado`, `alvo_em_baixo`; manual | N3, N6 |
 | RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | `avisos_de_pagamento_recusados`, `pagamento_sem_aviso`, `reconciliacao_a_falhar`; manual | N4 |
-| RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P1 → P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`, `orcamento_do_modelo_perto`, `orcamento_do_modelo_esgotado`, `orcamento_do_modelo_por_medir`; manual | N1, N2 |
+| RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P1 → P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`, `orcamento_do_modelo_perto`, `orcamento_do_modelo_esgotado`, `orcamento_do_modelo_por_medir`, `guarda_do_perigo_sem_resposta`; manual | N1, N2 |
 | RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P2, P3 | `qualidade_do_numero_vermelha`, `qualidade_do_numero_por_ler`, `qualidade_do_numero_amarela` (só `staging`, KAM-441); manual | — |
 | RB-K05 | [`RB-K05-free-tier-esgotado.md`](RB-K05-free-tier-esgotado.md) | As 1.000 *service messages* grátis do mês aproximam-se do fim | P2, P3 | **manual** | — |
 | RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | A Meta parou ou desligou o número (`account_update`), ou token inválido | P1, P2 | `numero_parado_pela_meta`, `numero_com_aviso_da_meta`, `aviso_da_meta_por_tratar`, `avisos_da_meta_por_medir` (só `staging`, KAM-441); manual | N3 |
@@ -288,6 +288,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `orcamento_do_modelo_perto` | P3 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. O §9.2 pede 80% do *budget* **diário**; o nosso tecto é mensal |
 | `orcamento_do_modelo_esgotado` | P1 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; P1 por escolha do fundador de 2026-12-28, para sair por SMS |
 | `orcamento_do_modelo_por_medir` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; os 15 min são *proposta* |
+| `guarda_do_perigo_sem_resposta` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-626. Não é do §9.2; as três numa hora são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -446,3 +447,4 @@ procedimento.
 | 1.56 | Dezembro 2026 | **KAM-537**: as duas regras do que ficou sem loja, com o [`recurso-orfao.md`](recurso-orfao.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.57 | Dezembro 2026 | **KAM-044**: as duas regras das encomendas que não batem certo com o stock, com o [`encomendas-e-stock.md`](encomendas-e-stock.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.58 | Dezembro 2026 | **KAM-622**: o `envio_desistido_pela_graph` deixa de contar as recusas do destino fictício da verificação de `staging`. | Equipa KAMBÁ (redigido por agente) |
+| 1.59 | Janeiro 2027 | **KAM-626**: o `guarda_do_perigo_sem_resposta`, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |

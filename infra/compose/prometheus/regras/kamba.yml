@@ -268,6 +268,18 @@ groups:
           limite: Dispara quando a conversa para, aos 95%; aos 80% dispara o orcamento_do_modelo_perto.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
+      # KAM-626, nao e do §9.2. Uma chave sem o `kamba-guarda`, ou a Anthropic a recusa-lo: a conversa segue e nada mais o
+      # diz. Tres numa hora sao *proposta*, e uma ou duas sao demoras. O contador nasce a 1, e leva o remedio do «nasceu».
+      - alert: guarda_do_perigo_sem_resposta
+        expr: 'sum(increase(agr_llm_guarda_sem_resposta_total[1h])) > 2.5 or sum(agr_llm_guarda_sem_resposta_total unless agr_llm_guarda_sem_resposta_total offset 1h) > 2.5'
+        for: 0m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: O modelo mais forte nao responde as perguntas do perigo. Le-o o mais pequeno, que deixa escapar mais.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
       # ------------------------------------------- NAO SAO DO §9.2 (KAM-037)
       #
       # Os dois que o KAM-037 deixou escritos a espera de um sistema de alertas:

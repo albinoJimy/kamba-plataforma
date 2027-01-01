@@ -38411,6 +38411,15 @@ entradas:
       - "PARTE_DA_CONVERSA"
     variantes_literais: []
   - seccao: "3.203"
+    conceito: "Perguntas do perigo sem resposta do modelo mais forte"
+    canonico: "agr_llm_guarda_sem_resposta_total"
+    literais:
+      - "agr_llm_guarda_sem_resposta_total"
+    nomes:
+      - "agr_llm_guarda_sem_resposta_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.203"
     conceito: "A loja que mudou de estado, no registo"
     canonico: "outcome orcamento_do_modelo_perto e orcamento_do_modelo_esgotado, com tenant_id"
     literais:

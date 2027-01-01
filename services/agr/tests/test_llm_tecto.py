@@ -11,7 +11,8 @@ from kamba_agr.degradacao import DetectorDeDegradacao
 from kamba_agr.guardas.classificador import ClassificadorDeGuarda
 from kamba_agr.guardas.prompt import SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO
 from kamba_agr.llm import tecto
-from kamba_agr.llm.erros import OrcamentoEsgotado, TectoReservado, TempoEsgotado
+from kamba_agr.llm.erros import ErroDeLlm, OrcamentoEsgotado, TectoReservado, TempoEsgotado
+from kamba_agr.metricas import METRICA_LLM_GUARDA_SEM_RESPOSTA
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.classificador import ClassificadorDeIntencao
 from kamba_core.catalogo.exif import ImagemLimpa
@@ -100,6 +101,15 @@ class TestOCliente(unittest.TestCase):
         with self.assertRaises(TectoReservado):
             cliente.ver(ImagemLimpa.de(_jpeg_com_gps()), CTX)
         self.assertEqual(proxy.pedidos, [])
+
+    def test_a_guarda_sem_resposta_conta_se_e_o_tecto_gasto_nao(self) -> None:
+        recusa = (403, {"error": {"type": "key_model_access_denied", "message": "x"}}, {})
+        for papel, resposta, contadas in (("guarda", recusa, 1), ("router", recusa, 0), ("guarda", ESGOTADO, 0)):
+            with self.subTest(papel=papel, estado=resposta[0]):
+                cliente, _, metricas = _cliente(lambda *_, r=resposta: r)
+                with self.assertRaises(ErroDeLlm):
+                    self._chamar(cliente, papel, reserva=True)
+                self.assertEqual(metricas.ler().get(METRICA_LLM_GUARDA_SEM_RESPOSTA, 0), contadas)
 
     def test_com_folga_nada_muda(self) -> None:
         cliente, _, _ = _cliente(_Proxy(0.94))

@@ -179,6 +179,15 @@ metricas:
           - erro_fornecedor
           - destino_negado
 
+  - nome: agr_llm_guarda_sem_resposta_total
+    tipo: counter
+    fonte: services/agr/src/kamba_agr/metricas.py
+    exposta_por:
+      - agr
+    ajuda: >-
+      Perguntas do perigo ao modelo mais forte que ficaram sem resposta, menos as do tecto gasto (KAM-626).
+    etiquetas: []
+
   - nome: agr_degraded_turns_total
     tipo: counter
     fonte: services/agr/src/kamba_agr/metricas.py

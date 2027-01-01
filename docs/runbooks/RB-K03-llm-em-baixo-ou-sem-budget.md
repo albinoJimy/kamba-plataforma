@@ -6,7 +6,7 @@
 | Versão | 1.9 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
 | Severidade | **P1** (tecto de uma loja esgotado), **P2** (filas e latência), **P3** (aviso aos 80% e chamada recusada) |
-| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
+| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `guarda_do_perigo_sem_resposta` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
 | Gatilho manual | `alvo_em_baixo` com `job="agr"` (o RB-K01 encaminha para aqui); uma PME diz que o bot demora ou responde só com menus |
 | Nível de degradação | **N1** (LLM lento: *fallback*) ou **N2** (LLM indisponível: fluxo determinístico) — doc 09 §12 |
 | Dono | Engenharia de agentes, com Plataforma/SRE |
@@ -59,6 +59,7 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
 | `orcamento_do_modelo_perto` | uma loja gastou 80% ou mais do tecto | consumo normal de uma loja activa, **ou** anómalo | §3.3 |
 | `orcamento_do_modelo_esgotado` | o gasto de uma loja chegou a 95% do tecto: os clientes já só lêem menus | o aviso anterior ficou sem resposta | §3.3 |
 | `orcamento_do_modelo_por_medir` | falta a `llm_orcamento_lojas` durante 15 min | o `litellm` ou o `onboarding-lote` em baixo, ou a chave mestra errada | §3.3 |
+| `guarda_do_perigo_sem_resposta` | três perguntas do perigo sem resposta do modelo mais forte numa hora; a conversa segue, e o perigo lê-se no mais pequeno | a chave da loja não traz o `kamba-guarda` (403 no registo do `litellm`), ou a Anthropic recusa ou demora | juntar o `kamba-guarda` aos modelos da chave; senão §3.1 |
 | `alvo_em_baixo{job="agr"}` | o AGR não responde ao `/metrics` | processo em baixo | §3.4 |
 
 Os dois limites que as regras confessam: as filas medem **profundidade** e não a idade
@@ -245,4 +246,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.6 | Dezembro 2026 | **KAM-571**: o tecto esgotado passa a P1 e sai por SMS (escolha do fundador de 2026-12-28). | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-567**: no §3.3, o `litellm_401` é esperado durante a troca da chave mestra | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-518**: o §1 diz que os alertas das duas filas só contam leituras com menos de 60 s | KAM-518 |
-| 1.9 | Janeiro 2027 | **KAM-626**: o esgotado avisa aos 95%, quando a conversa pára, e diz o que sobra. | Equipa KAMBÁ (redigido por agente) |
+| 1.9 | Janeiro 2027 | **KAM-626**: o esgotado avisa aos 95%, quando a conversa pára, e diz o que sobra. O `guarda_do_perigo_sem_resposta`. | Equipa KAMBÁ (redigido por agente) |

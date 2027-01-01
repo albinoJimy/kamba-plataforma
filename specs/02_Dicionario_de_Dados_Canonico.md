@@ -7462,6 +7462,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: 95% ou mais (emenda 1.371), quando a conversa deixa de chamar o modelo; o resto fica para o perigo (`PARTE_DA_CONVERSA` do AGR). Conta lojas, sem dizer quais; a chave do *screening* não entra |
+| Perguntas do perigo sem resposta do modelo mais forte | `agr_llm_guarda_sem_resposta_total` | — | *proposta* (KAM-626). Menos as do tecto gasto. A conversa segue, com o modelo mais pequeno a ler o perigo |
 | A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
 
 ### 3.204 O pedido de passagem que a base não deixou guardar (KAM-579)
@@ -8246,4 +8247,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.368 | Dezembro 2026 | **Emenda (*proposta*), KAM-044: as encomendas conferem-se com o stock, e uma paga tem prova.** §3.234 nova, com a revisão `0221`: a função que exige o pagamento confirmado de cada encomenda paga, a tarefa da reconciliação com o interruptor dela, desligado em produção, e a medida do que ficou por corrigir. | Equipa KAMBÁ (redigido por agente) |
 | 1.369 | Dezembro 2026 | **Emenda (*proposta*), KAM-622: de quem era o envio recusado.** §3.14: a `outbound_refused_total`, com a etiqueta «destino» («cliente» ou «ensaio»). Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.370 | Janeiro 2027 | **Emenda (*proposta*), KAM-607: o grau do perigo tem papel e alias seus.** §3.29: o papel `guarda` e o alias `kamba-guarda`, com a revisão `0222`. | Equipa KAMBÁ (redigido por agente) |
-| 1.371 | Janeiro 2027 | **Emenda (*proposta*), KAM-626: o fim do tecto da loja guarda-se para o perigo.** §3.203: `esgotado` passa a contar aos 95%. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.371 | Janeiro 2027 | **Emenda (*proposta*), KAM-626: o fim do tecto da loja guarda-se para o perigo.** §3.203: `esgotado` passa a contar aos 95%; nova `agr_llm_guarda_sem_resposta_total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
