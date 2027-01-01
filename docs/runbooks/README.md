@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.62 |
+| Versão | 1.63 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -243,6 +243,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `conta_mudou_sem_prova` | P1 | `caso-por-ver.md` | sim | KAM-661. Não é do §9.2; toca logo, pela regra do fundador de 2027-01-01 (ligar já, suspender ao fim de 1 hora) |
+| `conta_mudada_ha_uma_hora` | P1 | `caso-por-ver.md` | sim | KAM-664. Não é do §9.2; a outra metade da mesma regra: passou 1 hora, e é altura de suspender. Só avisa |
 | `casos_por_ver_parados` | P2 | `caso-por-ver.md` | sim | KAM-540. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
@@ -453,3 +454,4 @@ procedimento.
 | 1.60 | Janeiro 2027 | **KAM-649**: o [`convidar-uma-loja.md`](convidar-uma-loja.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.61 | Janeiro 2027 | **KAM-650**: o [`caso-por-ver.md`](caso-por-ver.md) passa a mostrar o que mudou na conta de uma loja, o que perguntar ao dono e a resposta que aceita as mudanças juntas. | Equipa KAMBÁ (redigido por agente) |
 | 1.62 | Janeiro 2027 | **KAM-661**: o alerta `conta_mudou_sem_prova`, e no [`caso-por-ver.md`](caso-por-ver.md) a regra do fundador: ligar já ao dono, e suspender ao fim de 1 hora. | Equipa KAMBÁ (redigido por agente) |
+| 1.63 | Janeiro 2027 | **KAM-664**: o alerta `conta_mudada_ha_uma_hora`, e no [`caso-por-ver.md`](caso-por-ver.md) a hora conta-se da mudança da conta. | Equipa KAMBÁ (redigido por agente) |

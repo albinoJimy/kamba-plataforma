@@ -6121,6 +6121,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       limitacoesParadas: async () => 1,
       casosParados: async () => 1,
       contasPorConfirmar: async () => 1,
+      contasPorSuspender: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
@@ -6157,6 +6158,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_limitacoes_paradas",
           "review_casos_parados",
           "review_contas_por_confirmar",
+          "review_contas_por_suspender",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);

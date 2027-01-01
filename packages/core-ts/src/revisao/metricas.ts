@@ -37,6 +37,7 @@ export const METRICA_NOMES_PARADOS = "review_nomes_parados";
 export const METRICA_LIMITACOES_PARADAS = "review_limitacoes_paradas";
 export const METRICA_CASOS_PARADOS = "review_casos_parados";
 export const METRICA_CONTAS_POR_CONFIRMAR = "review_contas_por_confirmar";
+export const METRICA_CONTAS_POR_SUSPENDER = "review_contas_por_suspender";
 
 /** Uma linha da `v_review_sla`, na forma que as métricas lêem. */
 export interface LinhaDaVista {
@@ -70,6 +71,8 @@ export class MetricasDaRevisao {
   casosParados: number | null = null;
   /** As lojas cuja conta mudou sem prova de ser o dono, e por responder (KAM-661). */
   contasPorConfirmar: number | null = null;
+  /** Destas, as que mudaram há mais de uma hora (KAM-664). */
+  contasPorSuspender: number | null = null;
   #p90: number | null = null;
   #falsos: number | null = null;
   readonly #casos = new Map<string, number>();
@@ -142,6 +145,7 @@ export class MetricasDaRevisao {
       [METRICA_LIMITACOES_PARADAS, "Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.", this.limitacoesParadas],
       [METRICA_CASOS_PARADOS, "Casos que so a lista `casos` mostra, a espera de uma pessoa ha tempo a mais.", this.casosParados],
       [METRICA_CONTAS_POR_CONFIRMAR, "Lojas cuja conta que recebe o dinheiro mudou sem prova de ser o dono, e por responder.", this.contasPorConfirmar],
+      [METRICA_CONTAS_POR_SUSPENDER, "Destas, as lojas cuja conta mudou ha mais de uma hora: e altura de suspender.", this.contasPorSuspender],
     ] as const) {
       if (n !== null) linhas.push(`# HELP ${nome} ${ajuda}`, `# TYPE ${nome} gauge`, `${nome} ${n}`);
     }

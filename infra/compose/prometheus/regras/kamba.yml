@@ -926,6 +926,18 @@ groups:
           resumo: A conta que recebe o dinheiro de uma loja mudou, e ninguem provou que foi o dono. Ligue-lhe ja.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
 
+      # A outra metade da regra (KAM-664). So avisa: quem suspende e uma pessoa.
+      - alert: conta_mudada_ha_uma_hora
+        expr: 'max(review_contas_por_suspender) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: com
+        annotations:
+          resumo: Passou 1 hora desde que a conta de uma loja mudou sem prova de ser o dono, e o caso continua por decidir. Se ele ainda nao o confirmou, suspenda a loja.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
+
       # ---------------------------------- as credenciais sem dono (KAM-514)
       #
       # A volta corre de 6 em 6 horas e so conta. A serie ja traz as 24 h de margem.

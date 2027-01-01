@@ -80,6 +80,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-619](tickets/KAM-619.md) | Os *tokens* de WhatsApp guardados no cofre passam para a chave nova quando a `kek_token_cliente` se troca | feature | M | P2 | KAM-205, KAM-577 |
 | [KAM-660](tickets/KAM-660.md) | A consola do servidor agrupa os comandos e diz em palavras simples o que está parado | fix | S | P3 | — |
 | [KAM-661](tickets/KAM-661.md) | Uma conta que muda sem prova de ser o dono toca logo, e a loja suspende-se ao fim de 1 hora | fix | S | P1 | — |
+| [KAM-664](tickets/KAM-664.md) | Passada 1 hora, uma conta mudada sem prova e por decidir volta a tocar, e diz que é altura de suspender | fix | S | P1 | KAM-661 |
 
 ---
 
@@ -2166,7 +2167,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 661 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 662 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
