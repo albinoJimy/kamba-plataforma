@@ -134,7 +134,8 @@ class TestAqui(unittest.TestCase):
             resto = processo.stdout.read()
         return processo.returncode, resto
 
-    GUIAO = "import time\nprint('comecou', flush=True)\ntry:\n    time.sleep(50)\nfinally:\n    time.sleep(0.3)\n    print('reposto', flush=True)\n"
+    # O «comecou» sai ja dentro do `try`: antes dele, com a maquina carregada, o sinal podia chegar entre os dois.
+    GUIAO = "import time\ntry:\n    print('comecou', flush=True)\n    time.sleep(50)\nfinally:\n    time.sleep(0.3)\n    print('reposto', flush=True)\n"
 
     def test_um_sigterm_deixa_o_guiao_repor_e_nada_comeca_depois(self) -> None:
         self.assertEqual(self.a_parar(self.GUIAO), (0, "reposto\ncodigo 143 True\nRecusado\n"))
