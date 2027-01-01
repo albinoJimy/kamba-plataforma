@@ -848,7 +848,8 @@ class TestOQueSeEscreve(ComVariasLinhas):
                 self.assertNotEqual(final["intent"], "comprar")
 
     def test_quem_diz_que_acabou_le_o_resumo(self) -> None:
-        for frase in ("pronto é só isso", "pronto", "não, é tudo", "nada mais, obrigado", "está tudo", "só isso por agora"):
+        for frase in ("pronto é só isso", "pronto", "não, é tudo", "nada mais, obrigado", "está tudo", "só isso por agora",
+                      "vou pagar já", "quanto tenho de pagar?"):  # KAM-640
             with self.subTest(frase):
                 self.nova_conversa(_loja())
                 self.encher()
@@ -858,6 +859,13 @@ class TestOQueSeEscreve(ComVariasLinhas):
         self.encher()
         self.diz("está pronto?")
         self.assertNotIn("Total:", self.texto)
+
+    def test_o_pedido_acabado_de_registar_e_aquele_de_que_se_fala(self) -> None:
+        """KAM-640. «vou pagar logo», a seguir a encomendar, devolvia a lista de todos os pedidos."""
+        self.nova_conversa(_loja(), tradutor=True, estado_da_conversa=True)
+        self.diz("quero comprar uma camisa azul")
+        final = self.toca(self.opcao("Confirmar"))
+        self.assertEqual(final["pedido_visto"]["numero"], "K7H3Q1")
 
     def test_o_que_nao_e_do_carrinho_segue_as_regras_de_sempre(self) -> None:
         for frase in ("quero mudar a morada de entrega", "tira a mala", "obrigado"):

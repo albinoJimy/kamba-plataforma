@@ -28,6 +28,7 @@ from .leitura import (
     e_saudacao,
     intencao_por_regras,
     largou_o_carrinho,
+    quer_pagar_o_carrinho,
     pediu_cancelamento,
     sem_acento_minusculo,
     so_pede_o_resumo,
@@ -168,7 +169,7 @@ def _ler(
     mostrado = ultima["sku"] if ultima.get("alterar") and ultima.get("sku") in qtys else None
     if mostrado and _NENHUMA.match(dito):
         return pedir("remover", mostrado)
-    if _VER.search(dito):
+    if _VER.search(dito) or quer_pagar_o_carrinho(texto):
         return pedir("ver")
     if _SIM.match(dito) and ultima.get("escolher") == "duvidar" and ultima.get("alvo") in qtys:
         return pedir("duvidar", ultima["alvo"])  # «sim» a «tirar ou manter?» nao diz qual

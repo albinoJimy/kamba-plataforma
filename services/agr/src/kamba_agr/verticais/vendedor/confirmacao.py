@@ -45,6 +45,7 @@ from .identificacao import antes_da_encomenda, tratar
 from .entrega import entrega_em_falta, escolha_de
 from .incerta import MARCAS_DA_DUVIDA, deixar_anotada, perguntar_ao_com
 from .meios import meios_do_carrinho, toque_no_meio
+from .pedido_visto import viu
 from .textos import MEIO_POR_EXTENSO
 
 
@@ -302,6 +303,8 @@ def create_order(deps: Dependencias):
                 }
             },
             **_factos_da_criada(resultado, com_numero=por_saber and deps.incertas is not None),
+            # KAM-640. «vou pagar logo», a seguir, e deste, e nao de outro que se viu antes.
+            **(viu(deps, str(numero)) if deps.estado_da_conversa and (numero := resultado.data.get("numero_publico")) else {}),
         }
 
     return no
