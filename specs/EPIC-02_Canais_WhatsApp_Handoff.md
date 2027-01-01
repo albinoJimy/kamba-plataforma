@@ -147,6 +147,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-620](tickets/KAM-620.md) | Quem escolhe continuar com o assistente não é passado a um colega | fix | S | P2 | KAM-579 |
 | [KAM-635](tickets/KAM-635.md) | Depois do PARAR, «continuar» escrito retoma, o botão responde e a loja lê a verdade | fix | S | P2 | KAM-343 |
 | [KAM-622](tickets/KAM-622.md) | As recusas dos destinos fictícios da verificação não acendem o alerta de envios recusados | fix | S | P3 | KAM-351, KAM-353 |
+| [KAM-647](tickets/KAM-647.md) | O atendimento aparece em português, com o nome da loja e o do cliente | fix | M | P2 | — |
 
 ---
 

@@ -179,7 +179,8 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
 
 ## 8. A consola do servidor (KAM-613)
 
-É por ela que uma pessoa decide um pagamento retido, confirma uma mensalidade e vê o custo por loja. É um ficheiro do servidor: o
+É por ela que uma pessoa decide um pagamento retido, confirma uma mensalidade, vê o custo por loja e
+[emite o convite](convidar-uma-loja.md) sem o qual nenhum comerciante se regista. É um ficheiro do servidor: o
 `prod instalar` não a põe nem a troca. No fim de cada instalação diz `consola do servidor: a desta release`, ou um `AVISO` com o que se corre.
 
 **Pô-la é ordem do fundador**, e uma chave de pagamentos pede duas pessoas verdadeiras. Enquanto não houver a segunda, nada se decide em produção.
@@ -229,3 +230,4 @@ desse perfil. Quem administra usa o `k3s kubectl`.
 | 0.8 | 2026-12-29 | O passo que prepara o painel do atendimento (KAM-590) | Equipa KAMBÁ (redigido por agente) |
 | 0.9 | 2026-12-30 | O §7 diz que a consola do servidor não funciona nem se actualiza em produção com o k3s (KAM-464) | Equipa KAMBÁ (redigido por agente) |
 | 0.10 | 2026-12-30 | O §8 diz como se põe a consola do servidor em produção; o controlo de versões passa a §9 (KAM-613) | Equipa KAMBÁ (redigido por agente) |
+| 0.11 | 2027-01-01 | O §8 diz que é pela consola que se emite o convite de uma loja (KAM-649) | Equipa KAMBÁ (redigido por agente) |

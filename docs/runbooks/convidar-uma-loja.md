@@ -1,0 +1,56 @@
+# Runbook: convidar um comerciante a registar a loja
+
+**Esboço** (KAM-649). O comando corre nos testes, e a página do registo aceita a ligação que ele dá; **não foi visto em `staging`**.
+
+| Campo | Valor |
+|---|---|
+| Cenário | Um comerciante vai abrir uma loja, e a página do registo (`/entrar`) só abre com um convite |
+| Severidade | Nenhuma. Sem isto, não se regista ninguém |
+| Quem age | **Uma pessoa** da KAMBÁ, com a chave dela da consola de pagamentos ou de documentos |
+| Alertas que apontam para aqui | Nenhum |
+| Estado | **Esboço**. Os 7 dias e o máximo de 30 são *proposta* |
+
+> **O convite só abre o formulário.** Quem se regista prova o telefone por SMS, entrega os documentos e passa pela avaliação. Convidar não aprova nada.
+
+## 1. Emitir
+
+```bash
+ssh -t breakglass@<servidor> '2027-01-04T18:00:00+01:00 documentos: convidar um comerciante'
+```
+
+```text
+documentos> convidar
+documentos> convidar contabilista 15
+```
+
+1. `convidar` dá uma ligação de 7 dias. Pode dizer-se de onde vem, `convite`, `contabilista` ou `anuncio`, e os dias, de 1 a 30.
+2. A consola mostra a ligação e até quando vale, em hora de Luanda. **Mostra-a uma vez e não a guarda.** Se a perderes, emite outra.
+3. Manda-a ao comerciante pelo contacto que já tens dele. Não a ponhas num grupo nem numa página.
+
+Não escrevas o nome, o telefone nem o NIF do comerciante na razão da sessão. Não é preciso, e o que se escreve na linha do `ssh` pode ficar nos registos do servidor.
+
+## 2. O que convém saber
+
+- **Quem tiver a ligação pode usá-la, e mais do que uma vez**, até ao fim do prazo. Não fica presa a uma pessoa.
+- **Não se anula uma só.** Se uma foi parar a mãos erradas, deixa-se acabar o prazo. Só trocar a chave as anula a todas, e a troca normal espera 30 dias: [`RB-K07`](RB-K07-rotacao-de-segredos.md) §3.11.
+- Por isso o prazo é curto por omissão. Pede mais dias só quando houver razão.
+
+## 3. Quem emitiu
+
+Cada convite deixa uma linha no `audit_log` **antes** de a ligação aparecer. Diz a origem, até quando vale e quem o pediu, e não diz a ligação nem o comerciante:
+
+```text
+breakglass.action   prod/<servidor>/convite/contabilista/ate/2027-01-19T17:05:00Z/por/ana
+```
+
+Se a linha não se escrever, não há convite. Uma linha pode não ter convite, se a consola falhou a seguir; o contrário não acontece.
+
+## 4. Quando corre mal
+
+| O que se vê | O que fazer |
+|---|---|
+| «nao conheco este comando» | A consola do servidor é de uma versão anterior. Actualizá-la é ordem do fundador: em produção, [`instalar-producao.md`](instalar-producao.md) §8; em `staging`, o `acesso-de-excepcao.sh` do [README](../../infra/k3s/instalacao/README.md) |
+| «nao ha convite: nao li do cluster…» | Repete uma vez: o cluster pode não ter respondido. Se continuar, falta no servidor a chave `segredo_onboarding_assinatura` ou o endereço do registo (`ONBOARDING_ORIGEM`), ou um dos dois está mal escrito. Diz-se só a classe do erro, para a chave nunca aparecer |
+| O comerciante lê que a ligação já não serve | Passou do prazo, foi cortada ao copiar, ou a chave mudou. Emite outra |
+| O comerciante já enviou o formulário e perdeu a ligação | Não precisa de convite: volta em `/entrar/voltar` com o NIF, e o código vai por SMS para o telefone com que se registou |
+| Perdeu-a antes de enviar o formulário | Emite outra. Em `/entrar/voltar` ficava à espera de um SMS que não sai |

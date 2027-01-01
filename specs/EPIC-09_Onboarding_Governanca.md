@@ -133,6 +133,18 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-616](tickets/KAM-616.md) | O dono confirma a conta bancária por SMS quando o número dele é o da loja | feature | M | P1 | KAM-595 |
 | [KAM-627](tickets/KAM-627.md) | O endereço curto do painel leva o dono à entrada, em vez de um erro | fix | S | P3 | — |
 | [KAM-628](tickets/KAM-628.md) | O registo diz porque é que o painel não chegou a outro serviço | fix | S | P2 | — |
+| [KAM-644](tickets/KAM-644.md) | O painel aceita os preços como os mostra, e diz a verdade enquanto grava | fix | M | P2 | — |
+| [KAM-648](tickets/KAM-648.md) | O painel deixa de mostrar palavras de máquina, e as definições têm índice | fix | M | P3 | — |
+| [KAM-649](tickets/KAM-649.md) | A KAMBÁ emite o convite com que um comerciante regista a loja | feature | S | P1 | — |
+| [KAM-650](tickets/KAM-650.md) | Os casos de uma mudança de conta dizem o que mudou, o que está em jogo e o que fazer antes de decidir | fix | M | P1 | — |
+| [KAM-651](tickets/KAM-651.md) | A página dos gestores lê os casos por um papel da base que só lê | feature | L | P2 | — |
+| [KAM-652](tickets/KAM-652.md) | Cada gestor entra na página com uma chave presa ao aparelho dele | feature | L | P2 | KAM-651 |
+| [KAM-653](tickets/KAM-653.md) | Os gestores chegam ao servidor por uma rede privada | feature | M | P2 | — |
+| [KAM-654](tickets/KAM-654.md) | Uma pessoa decide na página, e assina cada decisão com a chave dela | feature | L | P2 | KAM-652 |
+| [KAM-655](tickets/KAM-655.md) | As decisões de duas pessoas fazem-se na página, com a segunda a verificar por si | feature | M | P2 | KAM-654 |
+| [KAM-656](tickets/KAM-656.md) | A equipa vê os documentos de um registo na página e responde-lhes | feature | M | P3 | KAM-654 |
+| [KAM-657](tickets/KAM-657.md) | A página mostra as mensalidades e os custos, e confirma o que se recebeu | feature | M | P3 | KAM-654 |
+| [KAM-658](tickets/KAM-658.md) | Alguém sem formação técnica usa a página, e ela fica pronta e desligada em produção | feature | M | P2 | KAM-653, KAM-655 |
 
 ---
 

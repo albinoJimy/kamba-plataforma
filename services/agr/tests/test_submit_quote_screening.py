@@ -55,6 +55,7 @@ import socket
 import threading
 import time
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -141,10 +142,17 @@ class _AgrNoCiclo:
 # ------------------------------------------------------------------ o COM
 
 
-def _porta_livre() -> int:
+@contextlib.contextmanager
+def _porta_fechada() -> Iterator[int]:
+    """Uma porta que recusa ligacoes e que ninguem mais pode tomar.
+
+    Fica presa sem `listen` ate ao fim do bloco. Larga-la antes deixava o sistema
+    da-la ao COM de ensaio, que passava a chamar-se a si proprio: dois pedidos em
+    vez de um, visto no gate 4 a 2027-01-01.
+    """
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+        yield s.getsockname()[1]
 
 
 class _ComDeEnsaio:
@@ -397,7 +405,8 @@ class TestRecusa(_Montagem):
             with self.subTest(caso=nome):
                 inicio = time.monotonic()
                 if fabrica is None:
-                    resultado = asyncio.run(self._invocar(self._camada(_cliente(f"http://127.0.0.1:{_porta_livre()}"))))
+                    with _porta_fechada() as porta:
+                        resultado = asyncio.run(self._invocar(self._camada(_cliente(f"http://127.0.0.1:{porta}"))))
                 else:
                     with fabrica() as com:
                         resultado = asyncio.run(self._invocar(self._camada(_cliente(com.base))))
@@ -408,7 +417,7 @@ class TestRecusa(_Montagem):
 
     def test_agr_em_baixo_durante_o_screen_recusa(self) -> None:
         """O COM responde, mas o classificador nao: `condicional`, e recusa."""
-        with _ComDeEnsaio(f"http://127.0.0.1:{_porta_livre()}/internal/screening") as com:
+        with _porta_fechada() as porta, _ComDeEnsaio(f"http://127.0.0.1:{porta}/internal/screening") as com:
             resultado = asyncio.run(self._invocar(self._camada(_cliente(com.base))))
         self._assert_recusa(resultado)
         self.assertEqual(len(com.pedidos), 1)

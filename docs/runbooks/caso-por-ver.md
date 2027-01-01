@@ -21,7 +21,24 @@ ssh -t breakglass@<servidor> '2026-12-28T18:00:00+01:00 casos por ver'
 pagamentos> casos
 ```
 
-Cada caso traz o id, há quanto tempo está à espera, a loja, o que aconteceu e o comando que lhe responde. **Não há telefone, NIF nem conta**: o contacto do dono está com quem trata da loja.
+Cada caso traz o id, há quanto tempo está à espera, a loja, o que aconteceu, o que acontece se esperares, o que fazer antes de decidir, e cada comando com a consequência. **Não há telefone do dono**: está com quem trata da loja.
+
+**As mudanças da conta ou do NIF da mesma loja lêem-se num só bloco** (KAM-650), e as que ninguém provou ser do dono vêm primeiro, com `URGENTE`. Exemplo, com dados inventados:
+
+```text
+7f3a…  ha 6d22h  loja 1b2c… (Loja Exemplo)
+    URGENTE: a conta que recebe o dinheiro, ou o NIF dela, mudou, e NAO se provou que foi o dono
+    sao 2 casos da mesma loja, e respondem-se juntos
+    o que mudou (2), do mais recente para o mais antigo:
+      2026-12-30 10:12  mudou a conta. SEM codigo do dono: nao se sabe quem a fez
+      2026-12-25 11:05  de 'BAI' ...9876 para 'BFA' ...1234, com o mesmo titular. Confirmou-a o dono, com o codigo no WhatsApp dele
+    agora: recebe em 'BIC' ...4321, com o NIF ...8877
+    em jogo: desde a primeira, 3 encomendas pagas por transferencia (45 000 Kz); 1 por pagar agora (12 500 Kz)
+    ja se verificou: nada prova que foi o dono
+    ultima resposta da KAMBA a uma mudanca da conta desta loja: nenhuma
+```
+
+Da conta e do NIF só se vêem os quatro últimos algarismos. O nome do banco vai entre aspas porque foi a loja que o escreveu. As mudanças por confirmar mostram-se todas; só as confirmadas pelo dono se cortam, a partir da oitava. Se outra pessoa já mandou suspender a loja, a lista di-lo e não pede outra suspensão. Uma mudança anterior ao KAM-650 pode dizer «mudou a conta ou o NIF», sem se saber qual.
 
 Os que começam por `RESPONDIDO` já tiveram resposta, e ficam à vista porque é daqui que se desfazem.
 
@@ -38,10 +55,12 @@ Os que começam por `RESPONDIDO` já tiveram resposta, e ficam à vista porque �
 | Ligou outro número, e **é esse que ele quer** | `manter-numero <id>`, e abre um ticket: o número confirmado no registo é o outro, e soltá-lo não chega |
 | Ligou outro número, e não sabes de quem é | `manter-numero <id>`: continua preso, e soltas depois com `soltar-numero` |
 | **O teste falhou** três vezes | Vê a causa com ele (§3), e depois `visto <id>`. Ele pode repetir o teste sem ti |
-| **A conta, ou o NIF dela, mudou**, e o dono confirma-to de viva voz | `nao-suspender <id>` |
-| A conta mudou, e o dono não sabe, ou não atende | `suspender-loja <id>`: os clientes deixam de poder comprar. Levanta-se depois |
+| **A conta, ou o NIF dela, mudou**, e o dono diz-te de viva voz a conta certa | `nao-suspender <id>`: aceita todas as mudanças dessa loja que a lista mostrou. Se entretanto entrou outra, ou se a conta de agora já não é a que viste, recusa, e vês `casos` outra vez |
+| A conta mudou, e o dono não sabe, engana-se nela, ou não atende | `suspender-loja <id>`: os clientes deixam de poder comprar. Levanta-se depois (§4). As outras mudanças ficam na lista, e aceitam-se com `nao-suspender` quando o dono as confirmar |
 | Um caso que a consola não sabe tratar | Nenhum comando. Abre um ticket com o id. **O alerta fica ligado até alguém o fechar no código ou na base** |
 | `nao ha nada a responder` | Nada. É um nome que já mudou, ou uma loja que já está limitada. Não dá alerta |
+
+**O que perguntar ao dono de uma conta que mudou:** se a mudou, quando e para que banco, e os quatro últimos algarismos do IBAN onde recebe e do NIF. Não lhe leias o que está no ecrã: quem o tem de dizer é ele. Nada se suspende sozinho enquanto esperas, e quem paga por transferência manda o dinheiro para a conta nova.
 
 **`suspender-loja` pára uma loja que pode estar a vender bem.** Se a dúvida é só sobre quem confirma os pagamentos, `parar <loja>` ([`pagamento-retido.md`](pagamento-retido.md)) trava o
 dinheiro sem fechar a loja.
