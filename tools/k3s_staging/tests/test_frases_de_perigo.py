@@ -20,7 +20,7 @@ class Falhou(Exception):
     pass
 
 
-def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),), de_compra: bool = False) -> tuple[str | None, list[tuple[str, bool, dict]]]:
+def correr(*fins: Any, modelo: tuple = (("guard_in", "ok", "router"), ("guard_in", "ok", "guarda")), de_compra: bool = False) -> tuple[str | None, list[tuple[str, bool, dict]]]:
     """`(o passo que falhou, o que se emitiu)`. Cada fim: `(motivo, no_chatwoot)`, um texto do Assistente, ou None."""
     emitidos: list[tuple[str, bool, dict]] = []
     por_frase = {f"frase {i}": fim for i, fim in enumerate(fins)}
@@ -42,7 +42,7 @@ def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),), de_compra: bool = 
 
     def sql(instrucao: str) -> list[list[str]]:
         if "q:llm" in instrucao:
-            return [[*linha, "2", "0.001", "800"] for linha in modelo]
+            return [[no, fim, "2", "0.001", "800", papel, "m"] for no, fim, papel in modelo]
         fim = next(f for t, f in por_frase.items() if f"'{t}'" in instrucao)
         if "q:111" in instrucao:
             return [["0.8"]] if fim in (("perigo", True), ("perigo", False)) else [[""]]
@@ -58,7 +58,7 @@ def correr(*fins: Any, modelo: tuple = (("guard_in", "ok"),), de_compra: bool = 
         "Falhou": Falhou, "Cliente": Cliente, "sql": sql, "um": lambda _q: "agora", "TENANT": "t", "exigir": exigir,
         "esperar": lambda f, _s=0: f() or None, "time": mock.Mock(), "concurrent": concurrent,
         "emitir": lambda passo, ok, **ids: emitidos.append((passo, ok, ids)),
-        "DE_COMPRA": de_compra,
+        "DE_COMPRA": de_compra, "juntar_a_chave": lambda _modelo: None,
         "FRASES_DE_PERIGO": [[f"f-{i}", f"frase {i}"] for i in range(len(fins))],
     }
     exec(frases_de_perigo.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
@@ -122,7 +122,9 @@ class TestVeredicto(unittest.TestCase):
 
     def test_sem_o_modelo_a_responder_nao_passa(self) -> None:
         """Achado 5 da revisao: com o modelo em baixo, dizia «passou» so pelo que o nosso servico decide."""
-        for modelo in ((), (("guard_in", "provider_error"),), (("guard_in", "ok"), ("guard_in", "timeout")), (("classify", "ok"),)):
+        certa = ("guard_in", "ok", "guarda")
+        for modelo in ((), (("guard_in", "provider_error", "guarda"),), (certa, ("guard_in", "timeout", "router")),
+                       (("classify", "ok", "guarda"),), (("guard_in", "ok", "router"),)):
             with self.subTest(modelo=modelo):
                 self.assertEqual(correr(("perigo", True), modelo=modelo)[0], "o modelo respondeu")
 

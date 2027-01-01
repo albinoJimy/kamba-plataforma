@@ -46,9 +46,8 @@ from .prompt import SISTEMA_DO_CLASSIFICADOR, SISTEMA_DO_GRAU, SISTEMA_DO_PERIGO
 PAPEL: Final = "router"
 
 #: KAM-607. Quem le o grau do perigo, se o ambiente lhe tiver dado modelo: e o mais forte. Sem modelo, le o `PAPEL`.
-#: shortcut: usa o alias da conversa, que nenhum turno chama; quando o KAM-040 escolher o modelo da conversa, o grau passa
-#: a um alias seu, com a chave da loja e a `CHECK` do `dat.llm_call_log` a conhece-lo.
-PAPEL_FORTE: Final = "chat"
+#: Tem papel seu: o do `chat` tem um segundo fornecedor, e a porta de destinos recusava os dois por causa desse.
+PAPEL_FORTE: Final = "guarda"
 
 #: O que o classificador pode devolver. **Sem `card_data`**: as regras decidem-no
 #: sempre, e o texto que o levaria nunca sai para o modelo.

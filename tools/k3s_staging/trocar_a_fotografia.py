@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import aplicar, carrinho, consulta, conversa, foto_do_produto, jornada, stock, valores
+from . import aplicar, carrinho, chave_da_loja, consulta, conversa, foto_do_produto, jornada, stock, valores
 
 #: No Pod do painel, com o codigo dele. A credencial nunca sai do Pod. Entrada: `{tenant, sku, jpeg, envio}`.
 NODE = r"""
@@ -34,33 +34,6 @@ const o = JSON.parse(entrada);
 const agr = fotografiaPeloAgr({ agr: process.env.KAMBA_AGR_URL.replace(/\/+$/, ''), credencial: () => process.env.KAMBA_SECRET_AGR_PAINEL_TOKEN });
 const conferida = await agr.guardar(o.tenant, o.sku, Buffer.from(o.jpeg, 'base64'), o.envio);
 process.stdout.write('\n' + JSON.stringify({ flag: process.env.KAMBA_FOTO_DO_PRODUTO ?? '', ...conferida }) + '\n');
-"""
-
-#: No Pod do LiteLLM: junta o `kamba-vision` a chave da loja, e mais nada. A chave mestra nunca sai do Pod. Entrada: o alias.
-NA_CHAVE = r"""
-import json, os, sys, urllib.request
-def pedir(rota, corpo=None):
-    p = urllib.request.Request("http://127.0.0.1:4000" + rota, None if corpo is None else json.dumps(corpo).encode(),
-                               {"authorization": "Bearer " + os.environ["KAMBA_SECRET_LITELLM_MASTER_KEY"], "content-type": "application/json"})
-    return json.loads(urllib.request.urlopen(p, timeout=20).read())
-def ler():
-    pagina, todas = 1, []
-    while True:
-        r = pedir("/key/list?return_full_object=true&size=100&page=%d" % pagina)
-        todas += r["keys"]
-        if not r["keys"] or len(todas) >= r["total_count"]:
-            break
-        pagina += 1
-    return [k for k in todas if k.get("key_alias") == alias]
-alias = sys.stdin.readline().strip()
-antes = ler()
-if len(antes) != 1:
-    print(json.dumps({"chaves": len(antes)})); sys.exit(0)
-if "kamba-vision" not in antes[0]["models"]:
-    pedir("/key/update", {"key": antes[0]["token"], "models": antes[0]["models"] + ["kamba-vision"]})
-depois = ler()[0]
-resto = ("token", "max_budget", "budget_duration", "metadata")
-print(json.dumps({"chaves": 1, "modelos": sorted(depois["models"]), "resto_igual": all(depois.get(c) == antes[0].get(c) for c in resto)}))
 """
 
 #: No Pod do AGR, como no KAM-363: a senha do `kamba_batch` pela entrada, nunca nos argumentos.
@@ -74,15 +47,7 @@ ESPERA_PELA_PORTA_S = 65
 
 
 def deixar_ler():
-    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/litellm", "-c", "litellm", "--",
-                    *(ESPEC["lancador"] + ["python", "-c", NA_CHAVE]), entrada="tenant-" + TENANT + "\n", tempo=120)
-    try:
-        chave = json.loads(feito.stdout.strip().splitlines()[-1])
-    except (IndexError, ValueError):
-        raise Falhou("o Pod do LiteLLM nao respondeu (codigo %d)" % feito.returncode)
-    exigir("a chave da loja chama a visao", "kamba-vision" in chave.get("modelos", []) and chave.get("resto_igual") is True,
-           "a chave nao ficou com ela, ou mudou mais alguma coisa", **chave)
-
+    juntar_a_chave("kamba-vision")
     lido = kubectl("-n", ESPACO, "get", "secret", SEGREDO, "-o", "json", tempo=60)
     if lido.returncode != 0:
         raise Falhou("o Secret dos valores nao se leu")
@@ -153,8 +118,8 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        trocar()\n")
     nossos = (f"import datetime\nSKU = {foto_do_produto.SKU!r}\nDESENHO = {foto_do_produto.DESENHO!r}\n"
               f"NODE_DA_FOTO = {foto_do_produto.NODE!r}\nNODE_DA_TROCA = {NODE!r}\n"
-              f"NA_CHAVE = {NA_CHAVE!r}\nA_LINHA = {A_LINHA!r}\nSEGREDO = {valores.SEGREDO!r}\n")
-    partes = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + nossos + foto_do_produto.MEDICAO + MEDICAO
+              f"A_LINHA = {A_LINHA!r}\nSEGREDO = {valores.SEGREDO!r}\n")
+    partes = chave_da_loja.MEDICAO + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + nossos + foto_do_produto.MEDICAO + MEDICAO
     return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)
 
 

@@ -126,7 +126,7 @@ class TestNoGrafo(unittest.TestCase):
         linhas = lig.linhas()
         self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in", "guard_in", "guard_in", "classify"])
         # O grau do perigo le-o o modelo mais forte, que aqui tem nome (KAM-607). O resto e do `router`.
-        self.assertEqual(sorted(l["papel"] for l in linhas), ["chat", "router", "router", "router"])
+        self.assertEqual(sorted(l["papel"] for l in linhas), ["guarda", "router", "router", "router"])
         self.assertEqual({l["graph_version"] for l in linhas}, {"1.4.0"})
         # O `trace_id` e o `run_id` do turno: as linhas juntam-se as da `tool_audit`.
         run_id = nos_mod.contexto_de_tool(final).run_id

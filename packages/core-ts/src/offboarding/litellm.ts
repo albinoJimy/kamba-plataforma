@@ -232,7 +232,7 @@ export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
 }
 
 /** Os grupos que a chave de uma loja pode chamar. Os `MODELOS_DA_CHAVE` do `infra/llm/chaves.py`, e porquê. */
-export const MODELOS_DA_CHAVE = ["kamba-router", "kamba-chat", "kamba-chat-fallback2", "kamba-vision"] as const;
+export const MODELOS_DA_CHAVE = ["kamba-router", "kamba-chat", "kamba-chat-fallback2", "kamba-vision", "kamba-guarda"] as const;
 
 /** O ciclo do orçamento: o `DURACAO` do `chaves.py`. */
 export const DURACAO_DO_ORCAMENTO = "30d";
