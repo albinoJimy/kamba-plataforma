@@ -11,9 +11,10 @@ from typing import Any
 from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...contexto import PERSONA_DONO
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_VER_O_MENU, titulo_do_botao
 from ...saidas_do_ecra import o_que_se_junta
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
@@ -580,6 +581,9 @@ def com_saida(
         cart_id=str(vivo["cart_id"]) if vivo is not None else None,
         por_pagar=estado.get("stage") == "awaiting_payment",
     )
+    if estado.get("persona") == PERSONA_DONO:
+        # KAM-632: o menu e o do cliente, e o dono nao tem nenhum. O botao repetia-lhe a mesma frase.
+        juntar = tuple(i for i in juntar if i != OPCAO_VER_O_MENU)
     novas = tuple({"id": i, "titulo": titulo_do_botao(i)} for i in juntar)
     if lista:
         return botoes, (*lista, *novas)

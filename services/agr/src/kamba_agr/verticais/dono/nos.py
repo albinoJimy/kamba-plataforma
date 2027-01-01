@@ -60,7 +60,7 @@ from ...tls.erros import (
     VALIDATION_ERROR,
 )
 from ...estado import ENTRADA_SEM_TEXTO
-from ...saida import AVISOS_ENTREGUES
+from ...saida import AVISOS_ENTREGUES, OPCAO_VER_O_MENU
 from ..vendedor.apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -77,6 +77,7 @@ from ..vendedor.envio import (
     validate,
     _primeiro_turno,
 )
+from ..vendedor.leitura import _texto_do_turno, frase_limpa, pede_o_menu
 from ..vendedor.menu import so_saudou
 from ..vendedor.passagem import (
     draft_prepare,
@@ -190,6 +191,21 @@ def _botao_do_turno(estado: Mapping[str, Any]) -> str:
     return botao if isinstance(botao, str) else ""
 
 
+#: «ajuda» e «opcoes», com ou sem «por favor». O «menu» le-o o `pede_o_menu` do cliente.
+_PEDE_AJUDA: Final = re.compile(r"^(?:(?:quero|preciso de|ver|mostra|mostre) )*(?:as )?(?:ajuda|opcoes)(?: por favor)?$")
+#: «bom dia, menu», «qual é o menu?».
+_ANTES_DO_MENU: Final = re.compile(r"^(?:(?:ola|oi|bom dia|boa tarde|boa noite|qual e|abre) )+")
+
+
+def pediu_o_menu(estado: Mapping[str, Any]) -> bool:
+    """Se o dono pediu um menu, por escrito ou num «Ver o menu» que ainda tem na conversa (KAM-632)."""
+    botao = _botao_do_turno(estado)
+    if botao:
+        return botao == OPCAO_VER_O_MENU
+    texto = _ANTES_DO_MENU.sub("", frase_limpa(_texto_do_turno(estado)))
+    return pede_o_menu(texto) or _PEDE_AJUDA.match(texto) is not None
+
+
 # ---------------------------------------------------------------- o classify
 
 
@@ -211,6 +227,10 @@ def classify(deps: Dependencias):
             return {"intent": "confirmar"}
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+        if pediu_o_menu(estado):
+            # KAM-632. Antes do resto: com um rascunho ou o perfil a meio, «menu» lia-se como a resposta.
+            pendentes = _primeiro_turno(estado) and await _ha_pendentes(deps, estado)
+            return {"intent": "orcamento" if pendentes else "outro"}
         texto = _texto_do_cliente(estado)
         if await aprovacao.e_resposta(deps, estado, botao, texto):
             # KAM-432: o botao do aviso, ou «aceitar» e o numero do pedido.
@@ -911,11 +931,14 @@ def safe_reply(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        texto = texto_seguro_da_guarda(estado, MSG_FORA_DE_AMBITO)
+        menu = estado.get("intent") == "outro" and pediu_o_menu(estado)
+        texto = texto_seguro_da_guarda(estado, MSG_O_QUE_SE_FAZ_AQUI if menu else MSG_FORA_DE_AMBITO)
         if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):
             return _resposta_estatica("")
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, resposta["draft"]["texto"])
+        if texto == MSG_O_QUE_SE_FAZ_AQUI:
+            resposta["draft"]["botoes"] = (BOTAO_HUMANO,)
         return resposta
 
     return no
@@ -964,6 +987,11 @@ def compose(deps: Dependencias):
 MSG_FORA_DE_AMBITO: Final = (
     "Por aqui trato da sua loja: o catálogo e a informação da loja. Prefere "
     "falar com uma pessoa?"
+)
+#: KAM-632. A resposta a quem pede um menu. *Proposta*. So diz o que vale em qualquer loja, com ou sem modulos.
+MSG_O_QUE_SE_FAZ_AQUI: Final = (
+    "Não tenho um menu: escreva o que precisa do catálogo ou da informação da loja. Aos avisos que lhe chegarem "
+    "aqui, responda aqui. As encomendas, os preços e as definições estão no painel da loja."
 )
 MSG_REPETIR: Final = (
     "Não consegui ouvir bem a nota de voz. Pode escrever o que precisa?"
