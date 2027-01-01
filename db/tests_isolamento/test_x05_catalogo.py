@@ -619,6 +619,8 @@ class TestCatalogoReal(ComBase):
                 # com a variavel que a porta `SECURITY DEFINER` da `0093` liga
                 # («b» < «t»).
                 ("audit_log", "breakglass_registo", "INSERT", "{kamba_migrator}"),
+                # KAM-651: so as aberturas da pagina dos gestores, e so com a variavel da porta.
+                ("audit_log", "gestao_abertura", "SELECT", "{kamba_migrator}"),
                 ("audit_log", "tenant_iso", "ALL", "{public}"),
                 # KAM-017: o estado de coexistencia, antes da de onboarding
                 # («channel_c» < «channel_o»).
@@ -1997,6 +1999,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.audit_leitura_linhas(p_tenant uuid, p_chave uuid)",
     )
 
+    #: KAM-651: a pagina dos gestores abre uma leitura, e so depois le. So do `kamba_gestao`.
+    LEITURAS_DOS_GESTORES_NA_ALLOWLIST = (
+        "platform.gestao_leitura_abrir(p_pessoa text, p_lista text, p_sessao text)",
+        "platform.gestao_leitura_linhas(p_lista text, p_chave uuid)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -2050,6 +2058,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             }
             | set(self.MANUAIS_NA_ALLOWLIST)
             | set(self.LEITURA_DO_REGISTO_NA_ALLOWLIST)
+            | set(self.LEITURAS_DOS_GESTORES_NA_ALLOWLIST)
             | set(self.REGISTO_NA_ALLOWLIST)
             | set(self.CORRELACAO_NA_ALLOWLIST)
             | {self.GUIA_NA_ALLOWLIST}

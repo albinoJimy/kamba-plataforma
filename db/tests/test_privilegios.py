@@ -4688,6 +4688,9 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
     "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
+    # KAM-651: a pagina dos gestores abre uma leitura e le-a. Sao as unicas duas dela.
+    "platform.gestao_leitura_abrir": {"kamba_gestao"},
+    "platform.gestao_leitura_linhas": {"kamba_gestao"},
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},
     "platform.dlq_descartar_pagamento": {"kamba_breakglass"},

@@ -348,6 +348,8 @@ def _ambiente_da_suite(host: str, porta: str, senha_admin: str) -> dict[str, str
             "KAMBA_SECRET_DB_LITELLM_PASSWORD": secrets.token_urlsafe(24),
             # KAM-575: o papel de quem copia a base, idem.
             "KAMBA_SECRET_DB_COPIA_PASSWORD": secrets.token_urlsafe(24),
+            # KAM-651: o papel da pagina dos gestores, idem. Sem ela o papel existe e nao entra.
+            "KAMBA_SECRET_DB_GESTAO_PASSWORD": secrets.token_urlsafe(24),
         }
     )
     return ambiente
