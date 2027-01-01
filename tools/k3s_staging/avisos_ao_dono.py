@@ -35,7 +35,7 @@ ACTOR = "medicao-KAM-434"
 JUNTAM_SE_EM_S = 300
 FOLGA_S = 150
 # O comeco do `MSG_FORA_DE_AMBITO` do dono, sem acentos.
-RECURSO = "Por aqui trato da sua loja"
+RECURSO = "Por aqui trato do cat"
 
 
 def quem_e_o_dono():
