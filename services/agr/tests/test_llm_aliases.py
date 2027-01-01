@@ -91,7 +91,7 @@ class TestLerOFicheiroReal(unittest.TestCase):
     def setUp(self) -> None:
         self.aliases = servico.ler(_raiz() / "llm")
 
-    def test_os_cinco_papeis(self) -> None:
+    def test_os_seis_papeis(self) -> None:
         """Os quatro que ja existiam e o `screening` do KAM-192, um alias cada.
 
         A lista e escrita por extenso e nao lida do `PAPEIS`: comparar o leitor
@@ -100,7 +100,7 @@ class TestLerOFicheiroReal(unittest.TestCase):
         """
         self.assertEqual(
             sorted(self.aliases),
-            sorted(("router", "chat", "vision", "embed", "screening")),
+            sorted(("router", "chat", "vision", "embed", "screening", "guarda")),
         )
         self.assertEqual(sorted(self.aliases), sorted(servico.PAPEIS))
 
@@ -158,16 +158,16 @@ class TestLerOFicheiroReal(unittest.TestCase):
                 for fornecedor in alias.fornecedores:
                     self.assertIn(fornecedor, servico.FORNECEDORES_APROVADOS)
 
-    def test_so_o_router_tem_modelo_escolhido(self) -> None:
+    def test_so_o_router_e_o_guarda_tem_modelo_escolhido(self) -> None:
         """O `router` e o `claude-haiku-5-5` desde a D1 do KAM-359 (fundador,
-        2026-12-16); os outros continuam `por_decidir`, com o credor deles.
+        2026-12-16) e o `guarda` o `claude-sonnet-5-5` (KAM-607, fundador, 2027-01-01); os outros continuam `por_decidir`, com o credor deles.
 
         Este teste **ha de falhar** na proxima escolha, e e isso que se quer: a
         escolha de um modelo e um *release* e passa por aqui.
         """
         for papel, alias in self.aliases.items():
             with self.subTest(papel=papel):
-                esperado = {"claude-haiku-5-5"} if papel == "router" else {"por_decidir"}
+                esperado = {{"router": "claude-haiku-5-5", "guarda": "claude-sonnet-5-5"}.get(papel, "por_decidir")}
                 self.assertEqual(set(alias.modelos), esperado)
 
 

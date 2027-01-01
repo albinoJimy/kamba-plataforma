@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.369"
+versao_dicionario: "1.370"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7576,7 +7576,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.29"
     conceito: "Papel de um alias"
-    canonico: "llm_call_log.papel ∈ {router, chat, vision, embed, screening}"
+    canonico: "llm_call_log.papel ∈ {router, chat, vision, embed, screening, guarda}"
     literais:
       - "llm_call_log.papel"
       - "router"
@@ -7584,6 +7584,7 @@ entradas:
       - "vision"
       - "embed"
       - "screening"
+      - "guarda"
     nomes:
       - "llm_call_log.papel"
       - "router"
@@ -7591,6 +7592,7 @@ entradas:
       - "vision"
       - "embed"
       - "screening"
+      - "guarda"
     nomes_nota:
       - "CHECK"
       - "screening"
@@ -7602,16 +7604,20 @@ entradas:
       - "vision"
       - "embed"
       - "declarada"
+      - "guarda"
+      - "router"
+      - "chat"
     variantes_literais: []
   - seccao: "3.29"
     conceito: "Nome de um alias"
-    canonico: "kamba-router, kamba-chat, kamba-vision, kamba-embed, screening-nano"
+    canonico: "kamba-router, kamba-chat, kamba-vision, kamba-embed, screening-nano, kamba-guarda"
     literais:
       - "kamba-router"
       - "kamba-chat"
       - "kamba-vision"
       - "kamba-embed"
       - "screening-nano"
+      - "kamba-guarda"
     nomes:
       - "kamba"
       - "router"
@@ -7620,9 +7626,12 @@ entradas:
       - "embed"
       - "screening"
       - "nano"
+      - "guarda"
     nomes_nota:
       - "timeout"
       - "router"
+      - "kamba"
+      - "guarda"
       - "chat"
       - "vision"
       - "embed"
@@ -7645,6 +7654,7 @@ entradas:
       - "chat"
       - "vision"
       - "screening"
+      - "guarda"
       - "embed"
       - "tecto_de_resposta"
       - "max_tokens"
@@ -44284,6 +44294,7 @@ dominios:
       - "vision"
       - "embed"
       - "screening"
+      - "guarda"
     seccao: "3.29"
     conceito: "Papel de um alias"
     so_no_registo: false

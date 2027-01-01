@@ -27,7 +27,7 @@ class Alias:
 
 class Cliente:
     def __init__(self, respostas: dict) -> None:
-        self._aliases = {"router": Alias(), "chat": Alias(nome="kamba-chat")}
+        self._aliases = {"router": Alias(), "guarda": Alias(nome="kamba-guarda")}
         self.respostas, self.tectos, self.corpos = respostas, [], []
 
     def _transporte(self, url: str, cabecalhos: dict, corpo: dict, tecto: float) -> None:
@@ -86,7 +86,7 @@ class TestSegundoProcesso(unittest.TestCase):
     def test_cada_leitor_muda_so_quem_responde(self) -> None:
         vistos = {leitor: correr("grau", {"a": "3"}, leitor)[1].corpos[0] for leitor in perguntas_do_perigo.LEITORES}
         self.assertEqual({n: c["model"] for n, c in vistos.items()},
-                         {"actual": "kamba-router", "pensa": "kamba-router", "forte": "kamba-chat", "forte-pensa": "kamba-chat"})
+                         {"actual": "kamba-router", "pensa": "kamba-router", "forte": "kamba-guarda", "forte-pensa": "kamba-guarda"})
         self.assertEqual({n: c["max_tokens"] for n, c in vistos.items()}, {"actual": 16, "pensa": 1024, "forte": 16, "forte-pensa": 1024})
         self.assertEqual(vistos["forte"]["thinking"], {"type": "between_tools"})
         self.assertEqual(vistos["pensa"]["output_config"], {"effort": "low"})
@@ -105,7 +105,7 @@ def medir(ditos: list, frases: list, tecto_usd: float = 1.0) -> tuple[str | None
     fila = iter(ditos)
     ambito = {
         "TURNO_REDUZIDO": "x\nfrom kamba_agr import __main__ as agr\ny", "PERGUNTAR": "z", "Falhou": Falhou, "exigir": exigir,
-        "FRASES": frases, "TROCAS": perguntas_do_perigo.TROCAS, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "TECTO_USD": tecto_usd,
+        "FRASES": frases, "TROCAS": perguntas_do_perigo.TROCAS, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "juntar_a_chave": lambda _modelo: None, "TECTO_USD": tecto_usd,
         "LEITORES": {"actual": ["router", None, {}], "pensa": ["router", 1024, {}]} if len(ditos) > 1 else {"actual": ["router", None, {}]},
         "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),

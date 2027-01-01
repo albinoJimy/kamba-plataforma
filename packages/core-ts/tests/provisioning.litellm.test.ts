@@ -21,7 +21,7 @@ describe("KAM-530 — a chave de LLM pelo proxy", () => {
     assert.equal(await llm.procurar(pedido), null);
     assert.deepEqual(await llm.criar({ ...pedido, valor: VALOR }), { id: resumoDaChave(VALOR), nosso: true });
     assert.deepEqual(p.chaves, [{
-      key_alias: `tenant-${A}`, models: ["kamba-router", "kamba-chat", "kamba-chat-fallback2", "kamba-vision"], max_budget: 7.35,
+      key_alias: `tenant-${A}`, models: ["kamba-router", "kamba-chat", "kamba-chat-fallback2", "kamba-vision", "kamba-guarda"], max_budget: 7.35,
       budget_duration: "30d", metadata: { tenant_id: A, origem: "kamba_provisioning" }, token: resumoDaChave(VALOR),
     }]);
     assert.deepEqual(await llm.procurar(pedido), { id: resumoDaChave(VALOR), nosso: true });

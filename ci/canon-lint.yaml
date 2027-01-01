@@ -495,6 +495,17 @@ dominios_historicos:
       entrada cobre. O passo de descida recusa-se se houver linhas com papel
       screening, porque a dat.llm_call_log e append-only e nenhum papel tem
       DELETE.
+  - revisao: "db/migrations/versions/0222_papel_guarda.py"
+    tabela: "llm_call_log"
+    coluna: "papel"
+    ticket: "KAM-607"
+    data: "2027-01-01"
+    razao: >-
+      Como na 0047. O upgrade escreve os seis papeis, que e o que o dicionario
+      §3.29 declara desde a emenda 1.370, e o downgrade repoe os cinco da 0047.
+      A segunda declaracao e a que esta entrada cobre, e a da 0047 fica a dizer
+      cinco, que e o que a base tinha nessa revisao. A descida recusa-se com
+      linhas do papel guarda.
   - revisao: "db/migrations/versions/0030_encomendas_e_estados.py"
     tabela: "orders_mirror"
     coluna: "excepcao"

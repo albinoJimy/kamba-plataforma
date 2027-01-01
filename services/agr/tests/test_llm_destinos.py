@@ -172,7 +172,7 @@ class TestFinalidades(unittest.TestCase):
         self.assertTrue(set(destinos_mod.FINALIDADES) < set(FINALIDADES_DO_NUCLEO))
 
     def test_cada_papel_tem_finalidade_e_um_papel_estranho_nao(self) -> None:
-        for papel in ("router", "chat", "vision", "embed", "screening"):
+        for papel in ("router", "chat", "vision", "embed", "screening", "guarda"):
             with self.subTest(papel=papel):
                 self.assertIn(
                     destinos_mod.finalidade_de(papel), destinos_mod.FINALIDADES

@@ -1518,7 +1518,7 @@ class TestCanon(unittest.TestCase):
         import re
 
         self.assertIn("| 1.39 | Outubro 2026 |", self.dicionario)
-        linhas = re.findall(r"^\| (\d+\.\d+) \| \w+ 2026 \|", self.dicionario, re.M)
+        linhas = re.findall(r"^\| (\d+\.\d+) \| \w+ 20\d\d \|", self.dicionario, re.M)
         self.assertTrue(linhas, "a tabela de versoes do dicionario nao tem linhas")
         ultima = max(linhas, key=lambda v: tuple(int(p) for p in v.split(".")))
         self.assertIn(f"| Versão | {ultima} — **PROPOSTA**", self.dicionario)

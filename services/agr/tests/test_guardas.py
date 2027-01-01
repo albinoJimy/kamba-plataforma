@@ -1052,7 +1052,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self.assertFalse(aprendido.suspeita_de_perigo(acidente))
         sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
         por_decidir = "zzkaluanda para a festa amanha de manha"
-        em_baixo = FornecedorFalhou("em baixo", "chat")
+        em_baixo = FornecedorFalhou("em baixo", "guarda")
         for texto, sim_ou_nao, grau, passa in (
             (sem_suspeita, "ok", "danger", True),
             (sem_suspeita, "danger", "ok", False),
@@ -1083,7 +1083,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         """So onde o ambiente deu modelo ao alias, e so o grau: as outras perguntas ficam como estavam."""
         from kamba_agr.guardas.classificador import ClassificadorDeGuarda
 
-        for modelo, papel in (("claude-sonnet-5-5", "chat"), ("por_decidir", "router"), (None, "router")):
+        for modelo, papel in (("claude-sonnet-5-5", "guarda"), ("por_decidir", "router"), (None, "router")):
             with self.subTest(modelo=modelo):
                 pedidos: list[str] = []
 

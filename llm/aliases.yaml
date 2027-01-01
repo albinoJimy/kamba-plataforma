@@ -34,7 +34,7 @@
 # (KAM-010) e nunca neste ficheiro nem na imagem.
 
 version: 1
-versao: "1.3.0"
+versao: "1.4.0"
 
 # `router_settings` do `docs/tecnica/02` §13.1. Os tres nomes foram confirmados
 # contra a versao fixada (ver `docs/evidencia/KAM-030-litellm.md`): o ticket
@@ -76,6 +76,18 @@ aliases:
       Compor a resposta com os facts das tools. Tecto de 20 s do §13.1. E o
       papel que domina o custo de IA (§13.3) e o unico com dois fornecedores,
       porque o criterio 6 exige comutacao em <= 1 retry.
+  - nome: kamba-guarda
+    papel: guarda
+    timeout: 8
+    max_tokens: 16
+    estado: ligada
+    razao: >-
+      Le o grau do perigo na guarda de entrada (KAM-607), e mais nada. Um numero
+      cabe em 16 tokens. Modelo escolhido pelo fundador a 2027-01-01, como
+      provado em staging. Tem papel proprio, e nao o do `kamba-chat`, porque a
+      porta de destinos pede autorizacao a todos os fornecedores de um alias:
+      com o segundo do `chat` por autorizar, a chamada era sempre recusada. Nao
+      escolhe o modelo da conversa (KAM-040).
   - nome: kamba-vision
     papel: vision
     timeout: 20
@@ -151,6 +163,12 @@ fornecedores:
     modelo: por_decidir
     chave_env: LLM_KEY_P2
     credor: KAM-040
+  - alias: kamba-guarda
+    ordem: 1
+    fornecedor: anthropic
+    modelo: claude-sonnet-5-5
+    raciocinio_so_entre_ferramentas: true
+    chave_env: LLM_KEY_P1
   - alias: kamba-vision
     ordem: 1
     fornecedor: google

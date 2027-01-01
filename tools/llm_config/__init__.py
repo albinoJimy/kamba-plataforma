@@ -151,14 +151,14 @@ PREFIXO_LITELLM: Final = {
 }
 
 #: Os papeis que o cliente do AGR expoe. Lista fechada (dicionario §3.29), com
-#: o `screening` do classificador do GOV desde o KAM-192.
-PAPEIS: Final = ("router", "chat", "vision", "embed", "screening")
+#: o `screening` do classificador do GOV desde o KAM-192 e o `guarda` desde o KAM-607.
+PAPEIS: Final = ("router", "chat", "vision", "embed", "screening", "guarda")
 
 #: Os papeis que devolvem texto e que, por isso, levam `max_tokens`: o tecto de
 #: *tokens* de resposta que o cliente do AGR manda no corpo de cada chamada
 #: (KAM-189). Sem ele, uma resposta paga-se ate ao limite do fornecedor. O
 #: `embed` nao gera texto e nao o leva.
-PAPEIS_COM_TECTO: Final = ("router", "chat", "vision", "screening")
+PAPEIS_COM_TECTO: Final = ("router", "chat", "vision", "screening", "guarda")
 
 #: O que um modelo recusa e o proxy tem de tirar do pedido, por linha de
 #: fornecedor (KAM-275). Os modelos 5.5 da Anthropic recusam com 400 uma

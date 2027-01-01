@@ -29,7 +29,7 @@
 # resposta do fornecedor so a mede a primeira chamada com a chave verdadeira.
 
 version: 1
-versao: "1.5.0"
+versao: "1.6.0"
 
 router_settings:
   num_retries: 1
@@ -50,15 +50,22 @@ aliases:
       uma palavra.
   - nome: kamba-chat
     papel: chat
-    timeout: 8
-    max_tokens: 16
+    timeout: 20
+    max_tokens: 512
     estado: declarada
     credor: KAM-040
     razao: >-
-      Le o grau do perigo na guarda de entrada (KAM-607), e mais nada: o
-      Vendedor nao recebe o modelo. Um numero cabe em 16 tokens. Nao escolhe o
-      modelo da conversa, que continua com o KAM-040. Sem o fallback de prod:
-      aqui ha um so fornecedor.
+      Nao usado (o Vendedor nao recebe o modelo). Sem o fallback de prod: aqui
+      ha um so fornecedor.
+  - nome: kamba-guarda
+    papel: guarda
+    timeout: 8
+    max_tokens: 16
+    estado: ligada
+    razao: >-
+      Le o grau do perigo na guarda de entrada (KAM-607), e mais nada. Um numero
+      cabe em 16 tokens. Modelo escolhido pelo fundador para staging a
+      2026-12-31 e para producao a 2027-01-01.
   - nome: kamba-vision
     papel: vision
     timeout: 20
@@ -93,6 +100,11 @@ fornecedores:
     modelo: claude-haiku-5-5
     sem_raciocinio: true
   - alias: kamba-chat
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-040
+  - alias: kamba-guarda
     ordem: 1
     fornecedor: anthropic
     modelo: claude-sonnet-5-5
