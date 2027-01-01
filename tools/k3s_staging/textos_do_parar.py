@@ -5,7 +5,8 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2. Um contacto sintetico:
 1. os textos que cada Pod da entrada tem carregados sao, letra por letra, os da arvore de quem mede, e dizem a versao 4;
 2. o toque em «Saber mais» poe na saida a mensagem que leva esse texto;
 3. o PARAR poe na saida a confirmacao dele, uma so, e a conversa fica em `pausada`;
-4. «continuar» escrito recebe o aviso de pausa, e escrito outra vez devolve a conversa ao assistente (KAM-635);
+4. «continuar» escrito recebe o aviso de pausa, e escrito outra vez devolve a conversa ao assistente (KAM-635). A Meta
+   recusa os numeros ficticios, e um aviso falhado nao conta como visto: o guiao marca-o entregue na base;
 5. parado outra vez, quem escreve tres mensagens sem escolher passa a loja, com o motivo de quem nao pediu, e o toque no
    «Continuar» antigo tem resposta.
 
@@ -57,13 +58,33 @@ def saidas_da_accao(cliente, accao):
                % (cliente.contacto, len(accao) + 1 + len(cliente.wamids[-1]), accao + ":" + cliente.wamids[-1]))
 
 
-def sai_uma(cliente, rotulo, accao):
-    cliente.exigir_saida(rotulo)
-    vistas = saidas_da_accao(cliente, accao)
+def avisos_de_pausa(cliente):
+    """Os avisos de pausa desde a ultima mensagem. A chave deles e `aviso:<conversa>:<resumo>:pausa`, sem o wamid."""
+    return sql("/*q:avisos-de-pausa*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
+               "WHERE contact_id = '%s' AND created_at > '%s' AND idempotency_key ~ '^aviso:.*:pausa$' AND idempotency_key !~ '%s';"
+               % (cliente.contacto, cliente.escritas[-1], REPETICAO))
+
+
+def so_uma(cliente, rotulo, vistas, esperada):
     certo = len(vistas) == 1 and de(vistas[0]) in FINAIS
     emitir(rotulo + ": a mensagem certa", certo, contact_id=cliente.contacto, saidas=[[l[0], de(l)] for l in vistas])
     if not certo:
-        raise Falhou("'%s': esperava-se uma saida de %s, e ha %d" % (rotulo, accao, len(vistas)))
+        raise Falhou("'%s': esperava-se uma saida de %s, e ha %d" % (rotulo, esperada, len(vistas)))
+
+
+def sai_uma(cliente, rotulo, accao):
+    cliente.exigir_saida(rotulo)
+    so_uma(cliente, rotulo, saidas_da_accao(cliente, accao), accao)
+
+
+def sai_o_aviso_de_pausa(cliente, rotulo):
+    """O aviso saiu, um so, e fica entregue: a Meta recusa o numero ficticio, e um aviso `failed` nao conta como visto."""
+    cliente.exigir_saida(rotulo)
+    so_uma(cliente, rotulo, avisos_de_pausa(cliente), "aviso de pausa")
+    # A recusa pode chegar depois do envio aceite, e desfazia a entrega: espera-se por ela antes de marcar.
+    esperar(lambda: avisos_de_pausa(cliente)[0][1] == "failed", 20)
+    sql("/*q:entregue*/ UPDATE platform.outbound_messages SET state = 'delivered', error_code = NULL, delivered_at = now() "
+        "WHERE id = '%s' AND delivered_at IS NULL;" % avisos_de_pausa(cliente)[0][0])
 
 
 def medir_os_textos_do_parar():
@@ -85,7 +106,7 @@ def medir_os_textos_do_parar():
 
 def medir_a_retoma_por_escrito(cliente):
     cliente.escrever("continuar")
-    sai_uma(cliente, "continuar sem aviso de pausa", "enviar_aviso")
+    sai_o_aviso_de_pausa(cliente, "continuar sem aviso de pausa")
     cliente.exigir_modo("continuar sem aviso de pausa", "pausada")
     cliente.escrever("Continuar.")
     cliente.exigir_modo("continuar depois do aviso", "bot")
@@ -94,7 +115,7 @@ def medir_a_retoma_por_escrito(cliente):
     cliente.exigir_modo("PARAR outra vez", "pausada")
     for texto in ("ola", "ainda estao ai"):
         cliente.escrever(texto)
-        sai_uma(cliente, "sem escolher: " + texto, "enviar_aviso")
+        sai_o_aviso_de_pausa(cliente, "sem escolher: " + texto)
     cliente.escrever("quero continuar a compra")
     cliente.exigir_modo("tres mensagens sem escolher", "humano")
     motivos = [l[0] for l in sql(
