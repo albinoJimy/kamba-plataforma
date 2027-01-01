@@ -108,8 +108,11 @@ FILTRO_DA_REFERENCIA: Final = "referencia"
 #: KAM-413. O que juntar a um carrinho: os `sku` dele em JSON, o que se acabou de juntar a frente.
 FILTRO_DAS_SUGESTOES: Final = "sugestoes_para"
 
+#: KAM-641. Os mais baratos da loja: o tecto em unidade menor, ou vazio se o cliente nao disse nenhum.
+FILTRO_PELO_PRECO: Final = "pelo_preco"
+
 _DA_AJUDA: Final = frozenset(
-    (FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA, FILTRO_DAS_SUGESTOES)
+    (FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA, FILTRO_DAS_SUGESTOES, FILTRO_PELO_PRECO)
 )
 
 #: Quanto a leitura da referencia pode levar do tecto da pesquisa. *Proposta*.
@@ -188,6 +191,8 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False
         return Resposta(data={"candidatos": _pela_referencia(pedido, com_codigo)})
     if FILTRO_DAS_SUGESTOES in filtros:
         return Resposta(data={"candidatos": _sugestoes(pedido, filtros[FILTRO_DAS_SUGESTOES])})
+    if FILTRO_PELO_PRECO in filtros:
+        return _pelo_preco(pedido, filtros[FILTRO_PELO_PRECO])
     dados: dict[str, Any] = {"candidatos": (), "categorias": ()}
     sku = filtros.get(FILTRO_DAS_ALTERNATIVAS)
     try:
@@ -208,6 +213,26 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False
             raise TimeoutError(f"a ajuda da pesquisa passou do tecto de {pedido.timeout_ms} ms") from erro
         raise
     return Resposta(data=dados)
+
+
+def _pelo_preco(pedido: Pedido, dito: str) -> Resposta:
+    """Os mais baratos da loja, ate ao que o cliente quer gastar (KAM-641)."""
+    tecto = _tecto_de_preco({FILTRO_DE_PRECO: dito} if dito else {})
+    try:
+        lidos, cabem = ajuda.pelo_preco(
+            pedido.ligacao, pedido.ctx.tenant_id, tecto, tecto_ms=pedido.timeout_ms
+        )
+    except Exception as erro:
+        if _e_cancelamento(erro):
+            raise TimeoutError(f"os mais baratos passaram do tecto de {pedido.timeout_ms} ms") from erro
+        raise
+    return Resposta(
+        data={
+            "candidatos": tuple({**linha, "score": 1.0} for linha in lidos),
+            # O mesmo nome da pesquisa com filtros: o cliente le que nada cabe nesse preco.
+            **({} if cabem or not lidos else {"filtros_largados": ("preco",)}),
+        }
+    )
 
 
 def _sugestoes(pedido: Pedido, carrinho: str) -> tuple[dict[str, Any], ...]:

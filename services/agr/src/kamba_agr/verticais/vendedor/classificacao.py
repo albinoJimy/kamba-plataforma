@@ -49,7 +49,7 @@ from .apoio import (
     registar_entrada,
 )
 from .arestas import INTENCOES
-from .assuntos import CONTACTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
+from .assuntos import CONTACTO, DESCONTO, DESPEDIDA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .classificador import PERIGO
@@ -80,10 +80,12 @@ from .leitura import (
     pede_o_comprovativo,
     nomeia_artigo,
     nao_quer_cancelar,
+    pede_desconto,
     pediu_cancelamento,
     quer_cancelar,
     regra_incerta,
     sem_acento_minusculo,
+    so_pelo_preco,
     so_sim_ou_nao,
 )
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
@@ -685,6 +687,9 @@ def classify(deps: Dependencias):
         ):
             # KAM-387: «quero esse» a frente de varios. Nenhum e «esse»: mostram-se outra vez.
             return _repetir(estado, aberta.opcoes, "ambigua")
+        if deps.ajuda_na_pesquisa and intencao in (None, "produto", "preco_stock") and so_pelo_preco(texto):
+            # KAM-641. «o mais barato» e «alguma coisa até 2000» nao nomeiam nada: o `retrieve` le os precos.
+            return {"intent": "preco_stock"}
         # KAM-220. **Depois das regras, e so onde elas nao decidiram outra
         # coisa** (achado 2 da revisao): «quero falar com um humano, o total esta
         # errado» e um pedido de humano, e «qual e o total da minha encomenda?»
@@ -697,10 +702,12 @@ def classify(deps: Dependencias):
         # Criterio 2: **uma conta, um desconto ou um total nunca se fazem**. A
         # frase vai ao `retrieve` como pergunta de preco; sem produto nomeado,
         # o do ultimo orcamento do cliente volta a oferecer-se ao dono.
-        if intencao in (None, "produto", "preco_stock") and pediu_uma_conta(texto):
+        if intencao in (None, "produto", "preco_stock") and (pediu_uma_conta(texto) or pede_desconto(texto)):
             anterior = await _ultimo_sob_consulta(deps, estado)
             if anterior is not None:
                 return {"intent": "preco_stock", "orcamento": dict(anterior, negociacao=True)}
+            if pede_desconto(texto):
+                return _servir(estado, DESCONTO, aberta)  # KAM-641: ia a pesquisa do catalogo
             if intencao is None:
                 return {"intent": "preco_stock"}
         if intencao is None and (despedida := _da_despedida(estado, aberta)) is not None:
