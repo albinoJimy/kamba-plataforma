@@ -45,9 +45,9 @@ async function montar(env: NodeJS.ProcessEnv): Promise<{ readonly app: Hono; rea
   }));
   if ((await pessoas()).size === 0) log.warn({ outcome: "gestao_sem_lista_de_pessoas" });
   const sitio = sitioDe(exigir(env, "KAMBA_GESTAO_ENDERECO"));
-  // Menos do que o tecto do papel (quatro): numa instalação, o processo novo e o velho coexistem.
+  // shortcut: uma ligação chega para as poucas pessoas da KAMBÁ, rever com a soma do infra/ligacoes.yaml, que está no limite.
   const base = new pg.Pool({
-    connectionString: exigir(env, "KAMBA_GESTAO_DB_URL"), max: 2, connectionTimeoutMillis: 5_000, statement_timeout: 20_000, lock_timeout: 5_000,
+    connectionString: exigir(env, "KAMBA_GESTAO_DB_URL"), max: 1, connectionTimeoutMillis: 5_000, statement_timeout: 20_000, lock_timeout: 5_000,
     idle_in_transaction_session_timeout: 10_000, application_name: "onboarding-gestao",
   });
   vigiarConjunto(base, "ligacao_perdida", log);
@@ -55,7 +55,7 @@ async function montar(env: NodeJS.ProcessEnv): Promise<{ readonly app: Hono; rea
   const papel = (await base.query("SELECT current_user::text AS papel")).rows[0]?.papel;
   if (papel !== PAPEL) throw new ConfiguracaoError("KAMBA_GESTAO_DB_URL");
   const entrada = new Entrada({
-    sitio, pessoas, registar: registoNaBase(base),
+    sitio, pessoas, escrever: registoNaBase(base),
     recusou: (porque) => log.warn({ outcome: "gestao_entrada_recusada", error_code: porque }),
   });
   const falhou = (nome: string): void => log.error({ outcome: "gestao_falhou", error_code: nome });

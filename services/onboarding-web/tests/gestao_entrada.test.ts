@@ -44,7 +44,7 @@ function ambiente(textoInicial: string) {
   const factos: [Facto, string | null, boolean][] = [], recusas: string[] = [];
   const entrada = new Entrada({
     sitio: SITIO, pessoas: async () => lerPessoas(texto), agora: () => agora, recusou: (r) => recusas.push(r),
-    registar: async (facto, pessoa, sessao) => {
+    escrever: async (facto, pessoa, sessao) => {
       if (baseEmBaixo) throw new Error("sem base");
       factos.push([facto, pessoa, sessao !== null]);
     },
