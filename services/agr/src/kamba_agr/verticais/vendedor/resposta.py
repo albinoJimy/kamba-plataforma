@@ -39,6 +39,7 @@ from .ajuda import ajuda_do_turno, anuncia_os_resultados, frase_das_categorias, 
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
     ALTERAR_O_PEDIDO,
+    PEDIDO_JA_REGISTADO,
     PEDIDO_REFEITO,
     ALTERAR_QUAL,
     AVISOS_DO_LEVANTAMENTO,
@@ -227,7 +228,7 @@ def compose(deps: Dependencias):
                 TIRAR_OU_MANTER,
             ):
                 continue  # a consequencia vem depois dos artigos que a explicam
-            if aviso == STALE_CONFIRMATION and CARRINHO_POR_ACTUALIZAR in avisos:
+            if aviso == STALE_CONFIRMATION and (CARRINHO_POR_ACTUALIZAR in avisos or PEDIDO_JA_REGISTADO in avisos):
                 continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
             if em_espera and not com_o_botao and aviso in (*AVISOS_DO_LEVANTAMENTO, STALE_CONFIRMATION):
                 continue  # o que falta vem depois do carrinho de que fala

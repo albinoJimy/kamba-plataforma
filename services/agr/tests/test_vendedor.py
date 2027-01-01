@@ -699,7 +699,7 @@ class TestFluxoDeDoisTurnos(unittest.TestCase):
         self.assertEqual(len(conversa.backend.encomendas), 1)
         self.assertIn("STALE_CONFIRMATION", terceiro["avisos"])
         self.assertEqual(terceiro["stage"], "browsing")
-        self.assertIn("já não está válida", conversa.saida.textos[-1])
+        self.assertIn("já ficou registado", conversa.saida.textos[-1])
 
     def test_a_confirmacao_de_um_carrinho_expirado_nao_cria_pedido(self) -> None:
         """Criterio 4: «e o carrinho nao expirou (TTL *proposta*: 30 min)»."""

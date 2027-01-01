@@ -38,6 +38,7 @@ from .arestas import (
     MEIO_POR_ESCOLHER,
     MORADA_POR_REPETIR,
     PONTO_POR_LER,
+    PEDIDO_JA_REGISTADO,
     STALE_CONFIRMATION,
 )
 from .carrinho import _o_carrinho_outra_vez
@@ -131,7 +132,8 @@ def confirm_gate(deps: Dependencias):
         # O `stage` volta a `browsing`: sem isso, um segundo toque encontrava
         # `awaiting_confirm` outra vez e o unico obstaculo passava a ser o
         # `cart_id` — e dois toques no **mesmo** botao citam o mesmo carrinho.
-        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION), "stage": "browsing"}
+        ja_registado = (PEDIDO_JA_REGISTADO,) if cita_o_carrinho and carrinho.get("draft_gasto") else ()
+        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION, *ja_registado), "stage": "browsing"}
 
     return no
 

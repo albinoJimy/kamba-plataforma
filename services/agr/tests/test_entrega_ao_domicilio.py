@@ -702,6 +702,54 @@ class TestMudar(ComEntrega):
         self.toca(novo)
         self.assertNotIn("morada_id", self.com.criadas()[-1])
 
+    def _ate_levantar(self, escrito: bool = False) -> None:
+        """Da a morada, e depois escolhe levantar na loja."""
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self._muda_para(LEVANTAR, "afinal vou levantar na loja" if escrito else None)
+        self.assertIn("Total: 12 500 Kz", self.texto)
+
+    def _muda_para(self, toque: str, dito: str | None = None) -> dict[str, Any]:
+        if dito is not None:
+            return self.diz(dito)
+        self.toca(self.opcao("Mudar carrinho"))
+        self.toca(self.opcao("Mudar a entrega"))
+        return self.toca(toque)
+
+    def test_quem_volta_a_entrega_le_a_morada_que_ja_deu(self) -> None:
+        """KAM-646."""
+        for escrito in (False, True):
+            with self.subTest(escrito=escrito):
+                self.nova_conversa(_loja())
+                self._ate_levantar(escrito)
+                self._muda_para(RECEBER, "afinal quero que entreguem em casa" if escrito else None)
+                self.assertIn(TEXTOS["e_esta_a_morada"], self.texto)
+                self.toca("morada:certa")
+                self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
+                self.toca(self.confirmar())
+                (criada,) = self.com.criadas()
+                self.assertIn(criada["morada_id"], self.com.moradas)
+                self.assertEqual([m["referencia"] for m in self.com.moradas.values()], [MORADA])
+
+    def test_a_morada_de_antes_que_ja_nao_serve_pede_se_outra_vez(self) -> None:
+        self._ate_levantar()
+        self._muda_para(RECEBER)
+        self.toca("morada:outra")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        # E a que o COM ja apagou tambem.
+        self.nova_conversa(_loja())
+        self._ate_levantar()
+        self.com.moradas.clear()
+        self._muda_para(RECEBER)
+        self.assertNotIn(TEXTOS["e_esta_a_morada"], self.texto)
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_quem_muda_a_entrega_sem_passar_por_levantar_ve_as_zonas(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self._muda_para(RECEBER)
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
     def test_outra_zona_noutra_lista_comeca_outra_morada(self) -> None:
         self.ate_a_referencia()
         self.diz(MORADA)

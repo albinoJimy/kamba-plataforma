@@ -465,7 +465,7 @@ class ComAMensagem(ComConversa):
     def assertNaoPromete(self, aviso: str) -> None:
         texto, botoes = self.ultima()
         self.assertIn(nos_mod.FRASE_DO_AVISO[aviso], texto)
-        self.assertNotIn(nos_mod.FRASE_COM_O_CARRINHO[aviso], texto)
+        self.assertNotIn(nos_mod.FRASE_COM_O_CARRINHO["STALE_CONFIRMATION"], texto)
         self.assertNotIn("Total", texto)
         self.assertEqual(botoes, [])
 
@@ -539,14 +539,14 @@ class TestOBotaoVelhoNaoFechaONovo(ComAMensagem):
 
         self.assertRecusado(final, encomendas=1)
         self.assertEqual(final["stage"], "browsing")
-        self.assertNaoPromete("STALE_CONFIRMATION")
+        self.assertNaoPromete("PEDIDO_JA_REGISTADO")
 
     def test_o_velho_depois_da_encomenda_do_novo_nao_cria_outra(self) -> None:
         velho, novo = self._velho_e_novo()
         self.conversa.turno(botao=novo)
         self.assertRecusado(self.conversa.turno(botao=velho), encomendas=1)
         self.assertRecusado(self.conversa.turno(botao=novo), encomendas=1)
-        self.assertNaoPromete("STALE_CONFIRMATION")
+        self.assertNaoPromete("PEDIDO_JA_REGISTADO")
 
     def test_o_job_repetido_depois_do_velho_da_uma(self) -> None:
         velho, novo = self._velho_e_novo()
@@ -576,7 +576,7 @@ class TestOBotaoVelhoNaoFechaONovo(ComAMensagem):
                 self.assertIn("STALE_CONFIRMATION", final["avisos"])
                 self.assertEqual(final["stage"], "browsing")
                 self.assertEqual(self.com.contar("propose-cart"), propostas)
-                self.assertNaoPromete("STALE_CONFIRMATION")
+                self.assertNaoPromete("PEDIDO_JA_REGISTADO" if nome == "gasto" else "STALE_CONFIRMATION")
 
     def test_a_proposta_que_falha_na_recusa_nao_promete_e_o_novo_continua(self) -> None:
         velho, novo = self._velho_e_novo()
