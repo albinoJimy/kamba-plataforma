@@ -129,6 +129,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-617](tickets/KAM-617.md) | O assistente reaproveita as ligações à base em vez de abrir uma por uso | feature | S | P2 | KAM-612 |
 | [KAM-624](tickets/KAM-624.md) | Os turnos dividem-se pelas réplicas do AGR, e um turno falhado diz porquê | fix | S | P2 | KAM-025 |
 | [KAM-625](tickets/KAM-625.md) | Quem espera por vaga na loja não perde a vez nem tentativas | fix | M | P1 | KAM-025 |
+| [KAM-629](tickets/KAM-629.md) | O arranque do AGR desliga todas as variáveis de telemetria que a biblioteca lê | fix | S | P2 | — |
 
 ---
 
