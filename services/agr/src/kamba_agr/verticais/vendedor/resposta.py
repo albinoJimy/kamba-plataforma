@@ -637,7 +637,9 @@ def _o_que_falta_do_ponto(
 def _passa_o_maximo(deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
     """KAM-682. Ate quanto pode ir um pedido, e como se muda este. Sem dizer porque: o limite nao e um defeito da loja."""
     quantas = [int(l["qty"]) for l in carrinho.get("linhas") or ()]
-    entrega = _da_para_mudar_a_entrega(deps, estado)
+    # Antes de a escolher nao ha entrega que mudar.
+    escolhida = (carrinho.get("entrega") or {}).get("modo")
+    entrega = _da_para_mudar_a_entrega(deps, estado) if escolhida else {}
     if entrega and carrinho["acima_do_maximo"]["pela_entrega"]:
         texto = "entrega_passa_o_maximo"
     elif len(quantas) > 1:
