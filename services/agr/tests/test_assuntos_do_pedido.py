@@ -22,7 +22,10 @@ from kamba_agr.verticais.vendedor.assuntos import (
     assunto,
     assunto_do_turno,
     so_pede_que_levem,
+    so_pede_uma_pessoa,
 )
+from kamba_agr.verticais.vendedor.apoio import MOTIVO_PERIGO, MOTIVO_SENSIVEL
+from kamba_agr.verticais.vendedor.entrada import textos_do_turno
 from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTREGA, TEXTOS_DOS_ASSUNTOS as T
 
 from kamba_agr.tls.erros import ToolResult
@@ -185,6 +188,64 @@ class TestPedirQueLevem(unittest.TestCase):
                 self.assertFalse(so_pede_que_levem(frase))
                 guarda = self._guarda(frase, "duvida")
                 self.assertTrue(guarda["veredicto"] == "sensitive" or guarda["duvida_de_perigo"])
+
+
+class TestOModeloSozinho(unittest.TestCase):
+    """KAM-678. O grau 1 so poe o 111 com a nossa suspeita ao lado, e pedir uma pessoa nao e um perigo."""
+
+    _guarda = TestPedirQueLevem._guarda
+
+    def test_o_grau_1_sem_a_nossa_suspeita_nao_poe_o_111(self) -> None:
+        for frase in ("pronto é só isso", "liga-me, por favor"):
+            with self.subTest(frase):
+                self.assertEqual(self._guarda(frase, "duvida"), {**self._guarda(frase, "ok")})
+                self.assertEqual(self._guarda(frase, "danger")["veredicto"], "sensitive")
+
+    def test_com_a_nossa_suspeita_ou_um_acidente_poe(self) -> None:
+        for frase in ("não posso sair de casa hoje, entregam?", "o meu primo levou um choque no fio, vendem luvas?", "a panela pegou fogo, tem extintor?"):
+            with self.subTest(frase):
+                self.assertTrue(self._guarda(frase, "duvida")["duvida_de_perigo"])
+
+    def _final(self, frase: str) -> tuple[dict[str, Any], _DizPerigo]:
+        modelo = _DizPerigo()
+        grafo, *_ = montar(classificador_de_guarda=modelo)
+        return correr(grafo, estado_de(frase)), modelo
+
+    def test_quem_pede_uma_pessoa_vai_a_um_colega_sem_alarme(self) -> None:
+        for frase in ("quero falar com alguém", "Bom dia, quero falar com alguém", "Olá, quero falar com uma pessoa, por favor.",
+                      "quero falar com um colega da loja", "quero falar com alguém\nQuero falar com alguém!"):
+            with self.subTest(frase):
+                final, modelo = self._final(frase)
+                self.assertEqual((final["guard"]["veredicto"], final["intent"], modelo.lidos), ("ok", "humano", []))
+                self.assertNotIn("duvida_de_perigo", final["guard"])
+                self.assertNotIn(final.get("handoff_motivo"), (MOTIVO_PERIGO, MOTIVO_SENSIVEL))
+
+    def test_o_pedido_ja_atendido_nao_se_le_outra_vez(self) -> None:
+        # A passagem nao poe resposta na janela, e o pedido ficava ao lado da compra seguinte.
+        pedido, compra = {"role": "user", "content": "quero falar com alguém", "id": "a"}, {"role": "user", "content": "quanto custa?", "id": "b"}
+        self.assertEqual(textos_do_turno({"messages": [pedido, compra], "mensagens_do_turno": ["b"]}), "quanto custa?")
+        self.assertEqual(textos_do_turno({"messages": [pedido, compra], "mensagens_do_turno": ["a", "b"]}), "quero falar com alguém\nquanto custa?")
+        medo = {**pedido, "content": "quero falar com alguém, tenho medo"}
+        self.assertIn("medo", textos_do_turno({"messages": [medo, compra], "mensagens_do_turno": ["b"]}))
+
+    def test_onde_os_pesos_nao_leem_o_grau_1_basta(self) -> None:
+        # Com a conversa parada no tecto (KAM-626) o numero pede-se tambem para duas palavras.
+        class Parado(_DizPerigo):
+            conversa_parada = staticmethod(lambda _: True)
+            __call__ = ha_perigo = staticmethod(lambda *_: "ok")
+            grau_de_perigo = staticmethod(lambda *_: "duvida")
+
+        for frase, com in (("quero desaparecer", True), ("quero dois cadernos azuis", False)):
+            with self.subTest(frase):
+                grafo, *_ = montar(classificador_de_guarda=Parado())
+                self.assertEqual("duvida_de_perigo" in correr(grafo, estado_de(frase))["guard"], com)
+
+    def test_qualquer_outra_coisa_continua_a_perguntar_se(self) -> None:
+        for frase in ("preciso de falar com alguém", "queria falar com alguém", "quero falar com alguém 🆘", "quero falar com alguém, tenho medo",
+                      "quero falar com alguém urgente", "ele bateu-me\nquero falar com alguém", "quero falar com alguém antes de me ir embora"):
+            with self.subTest(frase):
+                self.assertFalse(so_pede_uma_pessoa(frase))
+                self.assertEqual(self._final(frase)[0]["guard"]["veredicto"], "sensitive")
 
 
 class TestNaConversa(unittest.TestCase):

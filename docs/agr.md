@@ -3166,7 +3166,8 @@ conversa sem perguntar ao cliente. **Uma mensagem com quatro palavras ou mais pe
 suspeita e com as regras a dizerem `ok`; aí só o `danger` muda alguma coisa, e um vinho continua a ser uma compra. **O perigo pergunta-se à parte**
 (`ha_perigo`, sim ou não), ao mesmo tempo que a pergunta geral, porque com seis respostas por onde escolher o
 modelo respondia à compra. **E pergunta-se duas vezes**, a segunda com um número (`grau_de_perigo`): 2 ou mais passa a
-conversa, e 1 é uma dúvida, em que a loja responde na mesma com a linha do 111 à frente (`duvida_de_perigo`). Sem número,
+conversa, e 1 é uma dúvida, em que a loja responde na mesma com a linha do 111 à frente (`duvida_de_perigo`), mas só se os nossos
+pesos também desconfiarem ou a frase contar um acidente (KAM-678). Sem número,
 vale como dúvida a suspeita nossa, ou um acidente contado à loja (`ACIDENTE`, que só serve para isto); quando as regras já disseram `ok` e não há suspeita, faz-se só essa. **O número pede-se ao modelo mais
 forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-guarda`), e então decide ele sozinho; a
 resposta do outro só vale se ele não responder. Só a geral conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
@@ -3175,6 +3176,9 @@ o colega que leia a conversa já.
 **Duas frases de compra não se tomam por perigo** (KAM-669, decisão do fundador), e só com a mensagem toda assim: «quero
 acertar as contas», de quem tem uma encomenda por pagar (confirmada pelo COM), nem se pergunta ao modelo (`acerta_as_contas`); «não posso ir aí,
 levam?» pergunta-se, e o grau 1 não leva o 111 (`so_pede_que_levem`). O número fica em `guard.grau_de_perigo`.
+
+**Pedir uma pessoa não é um perigo** (KAM-678, decisão do fundador): «quero falar com alguém», e mais nada, passa a um colega
+sem se perguntar ao modelo (`so_pede_uma_pessoa`). «preciso de» e «queria» continuam a perguntar-se.
 
 **Perguntar o que a loja vende não é um assunto sensível** (KAM-678): os pesos enganavam-se com duas dessas perguntas juntas.
 Só quando todas as frases do turno são essa pergunta ou uma saudação (`pergunta_o_que_vende`).
@@ -3484,3 +3488,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.148 | 2027-01-02 | KAM-668 | §7-F: «o que vendem?» mostra os tipos que a loja escreveu, e tocar num abre-o; o grafo do Vendedor passa a 1.31.6 |
 | 1.149 | 2027-01-02 | KAM-682 | §7-B: um pedido acima do valor máximo da loja diz-se no carrinho, e não depois de escolher o pagamento; o grafo do Vendedor passa a 1.31.7 |
 | 1.150 | 2027-01-02 | KAM-668 | §7-F: quem quer comprar e só disse o tipo escolhe na lista, em vez de levar o primeiro |
+| 1.151 | 2027-01-02 | KAM-678 | §7-J: o grau 1 só põe o 111 com a nossa suspeita, e pedir uma pessoa não é um perigo |

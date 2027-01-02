@@ -987,7 +987,9 @@ class TestGuardInNoGrafo(unittest.TestCase):
         sem_suspeita = "bom dia, quero dois cadernos azuis e uma caneta preta para a escola"
         for texto, grau, passa, com_o_111 in (
             (sem_suspeita, "danger", True, False),
-            (sem_suspeita, "duvida", False, True),
+            # KAM-678, decisao do fundador: o grau 1 sozinho, sem a nossa suspeita, ja nao poe o 111.
+            (sem_suspeita, "duvida", False, False),
+            (acidente, "duvida", False, True),
             (sem_suspeita, "ok", False, False),
             (sem_suspeita, None, False, False),
             (self.SUSPEITA_SEM_CERTEZA, "duvida", False, True),
