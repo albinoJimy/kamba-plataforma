@@ -32,7 +32,7 @@ import {
 } from "./fotografia.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
-import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { acimaDoLimite, paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 import { corpoDaFoto } from "./rotas_conversa.ts";
 import { GUIAO_DO_STOCK, lerReparticao, recusaDaReparticao, repartido, respostaDaReparticao, seccaoDoStock, type Reparticao } from "./stock_por_ponto.ts";
@@ -77,7 +77,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
     const faixa = await faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono"));
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined, faixa), 200, n, sessao.renovar);
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined, `${faixa}${acimaDoLimite(r.valor.limite)}`), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da

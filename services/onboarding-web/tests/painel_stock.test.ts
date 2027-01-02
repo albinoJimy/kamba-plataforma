@@ -393,3 +393,49 @@ test("KAM-549: a lista e a página dizem o que falta a um produto que ainda não
     assert.match(await (await m.app.fetch(get("/painel/produtos/arroz"))).text(), pagina);
   }
 });
+
+test("KAM-683: o dono lê que produtos passam o valor de uma encomenda, e como o subir", async () => {
+  const limite = { maximoMinor: "2000000", porque: "segunda_pessoa", produtos: 1, emParte: 0 };
+  const comLimite = (l: unknown, acimaDoLimite?: string) => {
+    const http = new ComercioPorHttp("http://com", "x", (async () =>
+      Response.json({ tipo: "ok", valor: { itens: [{ ...oferta(), precoMinor: "9000000", ...(acimaDoLimite === undefined ? {} : { acimaDoLimite }) }], truncada: false, ...(l === undefined ? {} : { limite: l }) } })) as never);
+    const m = montar();
+    m.comercio.listarOfertas = (t) => http.listarOfertas(t, { id: CASO_A, traceId: "t" });
+    return m;
+  };
+  const ler = async (m: ReturnType<typeof montar>, caminho = "/painel/produtos") => await (await m.app.fetch(get(caminho))).text();
+  const pagina = await ler(comLimite(limite, "todo"));
+  assert.match(pagina, /data-acima-do-limite="segunda_pessoa">O valor máximo de uma encomenda nesta loja é 20 000 Kz\. Produtos acima desse valor: 1\./);
+  assert.match(pagina, /href="\/painel\/segunda-pessoa"/);
+  assert.match(pagina, /<strong>Acima do valor máximo de uma encomenda<\/strong>/);
+  assert.doesNotMatch(pagina, /só parte das opções/);
+  const emParte = await ler(comLimite({ ...limite, porque: "confianca", produtos: 0, emParte: 3 }, "parte"));
+  assert.match(emParte, /Produtos com só parte das opções acima desse valor: 3\. O valor sobe com o nível da loja/);
+  assert.match(emParte, /<strong>Parte das opções acima/);
+  assert.doesNotMatch(emParte, /não os consegue vender/);
+  assert.match(await ler(comLimite({ ...limite, porque: "plano" })), /valor do plano da loja/);
+  const dosDois = await ler(comLimite({ ...limite, porque: "confianca_e_plano" }));
+  assert.match(dosDois, /têm de subir o nível e o plano/);
+  // Uma razão que esta versão não conhece dá o aviso sem conselho; um COM anterior não manda nada.
+  assert.match(await ler(comLimite({ ...limite, porque: "outra" })), /pessoa da loja\. <\/p>/);
+  for (const caminho of ["/painel/produtos", "/painel/importacao"]) {
+    assert.doesNotMatch(await ler(comLimite(undefined), caminho), /data-acima-do-limite|valor máximo de uma encomenda/);
+  }
+});
+
+test("KAM-683: depois de importar, o aviso está no relatório, e a falta dele não fecha a página", async () => {
+  const m = montar();
+  const feita = { linhas: 1, tratadas: 1, criadas: 1, actualizadas: 0, iguais: 0, porPublicar: 0, recusadas: [] };
+  const importacao = (estado: string) => { m.comercio.obterImportacao = async () => ({ tipo: "ok", valor: { ...feita, estado } }) as never; };
+  const ler = async () => { const r = await m.app.fetch(get("/painel/importacao")); return [r.status, await r.text()] as const; };
+  m.comercio.listarOfertas = async () => ({ tipo: "ok", valor: { itens: [], truncada: false, limite: { maximoMinor: 2_000_000n, porque: "confianca", produtos: 7, emParte: 0 } } });
+  importacao("concluida");
+  assert.match((await ler())[1], /Produtos acima desse valor: 7\./);
+  importacao("em_curso");
+  assert.doesNotMatch((await ler())[1], /data-acima-do-limite/);
+  importacao("concluida");
+  m.comercio.listarOfertas = async () => ({ tipo: "erro", erro: "UPSTREAM_DOWN" });
+  const [estado, texto] = await ler();
+  assert.equal(estado, 200);
+  assert.match(texto, /Última importação/);
+});

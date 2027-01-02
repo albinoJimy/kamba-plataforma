@@ -387,6 +387,8 @@ export interface OfertaDoPainel {
   readonly faltaParaVender?: FaltaParaVender;
   /** Vende-se em combinações (KAM-389): o stock é o delas, e ele não o tem. */
   readonly comVariantes?: true;
+  /** Só na lista: custa mais do que a loja pode receber por encomenda, em todas as opções ou em parte delas (KAM-683). */
+  readonly acimaDoLimite?: "todo" | "parte";
   /** Só num produto lido sozinho: tem uma fotografia que o cliente vê (KAM-606). */
   readonly comFotografia?: true;
 }
@@ -403,6 +405,16 @@ export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 export interface ListaDoPainel {
   readonly itens: readonly OfertaDoPainel[];
   readonly truncada: boolean;
+  /**
+   * Até quanto vai uma encomenda nesta loja, o que o decide, e quantos produtos o passam (KAM-683). Conta a loja inteira, e não
+   * só os da lista. Ausente se nenhum passa.
+   */
+  readonly limite?: {
+    readonly maximoMinor: bigint;
+    readonly porque: "confianca" | "plano" | "confianca_e_plano" | "segunda_pessoa";
+    readonly produtos: number;
+    readonly emParte: number;
+  };
 }
 
 /**

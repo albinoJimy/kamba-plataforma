@@ -206,6 +206,25 @@ export interface Oferta {
   readonly nomePorAprovar?: NomePorAprovar;
   /** O que falta, além do nome, para estar à venda e contar para activar a loja (KAM-549). */
   readonly faltaParaVender?: FaltaParaVender;
+  /** Só na lista: custa mais do que a loja pode receber por encomenda, em todas as opções ou em parte delas (KAM-683). */
+  readonly acimaDoLimite?: "todo" | "parte";
+}
+
+/** Até quanto vai uma encomenda nesta loja, o que o decide, e quantos produtos o passam (KAM-683). */
+export interface LimiteDaLoja {
+  readonly maximoMinor: bigint;
+  /** `confianca`, `plano`, `confianca_e_plano` ou `segunda_pessoa`. Um que esta versão não conheça fica sem conselho. */
+  readonly porque: string;
+  readonly produtos: number;
+  /** Os que só passam em parte das opções. */
+  readonly emParte: number;
+}
+
+/** A lista dos produtos. `limite` só vem quando há algum acima dele. */
+export interface ListaDeOfertas {
+  readonly itens: readonly Oferta[];
+  readonly truncada: boolean;
+  readonly limite?: LimiteDaLoja;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -327,7 +346,7 @@ export interface FiltroDeEncomendas {
 }
 
 export interface Comercio {
-  listarOfertas(tenantId: string, a: Actor): Promise<Resposta<{ itens: readonly Oferta[]; truncada: boolean }>>;
+  listarOfertas(tenantId: string, a: Actor): Promise<Resposta<ListaDeOfertas>>;
   /** Uma oferta só (KAM-190). `NOT_FOUND` para a de outro tenant e para a arquivada. */
   obterOferta(tenantId: string, a: Actor, sku: string): Promise<Resposta<Oferta>>;
   alterarOferta(tenantId: string, a: Actor, alteracao: Alteracao): Promise<Resposta<Oferta>>;
@@ -392,7 +411,16 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     ...(bruto["comFotografia"] === true ? { comFotografia: true } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
     ...(falta === undefined ? {} : { faltaParaVender: falta }),
+    ...(bruto["acimaDoLimite"] === "todo" || bruto["acimaDoLimite"] === "parte" ? { acimaDoLimite: bruto["acimaDoLimite"] } : {}),
   };
+}
+
+/** O valor máximo e as contagens. Um COM anterior não os manda, e a lista fica como era. */
+function limiteDaLoja(bruto: unknown): { limite?: LimiteDaLoja } {
+  const l = bruto as Record<string, unknown> | null | undefined;
+  const maximoMinor = l == null ? null : minor(l["maximoMinor"]);
+  if (l == null || maximoMinor === null) return {};
+  return { limite: { maximoMinor, porque: String(l["porque"]), produtos: Number(l["produtos"]), emParte: Number(l["emParte"]) } };
 }
 
 function linha(bruto: Record<string, unknown>): LinhaDaEncomenda {
@@ -560,8 +588,8 @@ export class ComercioPorHttp
   async listarOfertas(tenantId: string, a: Actor) {
     const r = await this.#chamar("/internal/list-offers", tenantId, a, {});
     if (r.tipo !== "ok") return r as Resposta<never>;
-    const v = r.valor as { itens: Record<string, unknown>[]; truncada: boolean };
-    return { tipo: "ok" as const, valor: { itens: v.itens.map(oferta), truncada: v.truncada === true } };
+    const v = r.valor as { itens: Record<string, unknown>[]; truncada: boolean; limite?: unknown };
+    return { tipo: "ok" as const, valor: { itens: v.itens.map(oferta), truncada: v.truncada === true, ...limiteDaLoja(v.limite) } };
   }
 
   async obterOferta(tenantId: string, a: Actor, sku: string) {
@@ -1042,7 +1070,7 @@ export class ComercioEmMemoria implements Comercio {
     this.encomendas.set(tenantId, [...encomendas]);
   }
 
-  async listarOfertas(tenantId: string): Promise<Resposta<{ itens: readonly Oferta[]; truncada: boolean }>> {
+  async listarOfertas(tenantId: string): Promise<Resposta<ListaDeOfertas>> {
     const itens = [...(this.ofertas.get(tenantId)?.values() ?? [])];
     return { tipo: "ok" as const, valor: { itens, truncada: false } };
   }

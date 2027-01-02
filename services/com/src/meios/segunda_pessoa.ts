@@ -59,23 +59,35 @@ export const SQL_CONFIRMACOES_PARADAS = `
    LIMIT 1
 `;
 
+const paradas = async (e: Pick<Encomendas, "repo">): Promise<boolean> => (await e.repo.noTenant(SQL_CONFIRMACOES_PARADAS, [])).length > 0;
+const haDuas = async (e: Pick<Encomendas, "repo">, contactId: string): Promise<boolean> =>
+  (await e.repo.noTenant(SQL_HA_DUAS_PESSOAS, [contactId])).length > 0;
+
+/** Não há cliente nenhum: a pergunta é pela loja, e não por uma compra. */
+const SEM_CLIENTE = "00000000-0000-0000-0000-000000000000";
+
+/** Acima do limiar, esta loja tem quem confirme? Sem um total, e por isso sem contar uma recusa do tecto (KAM-683). */
+export async function lojaSemDuasPessoas(e: Pick<Encomendas, "repo">): Promise<boolean> {
+  return (await paradas(e)) || !(await haDuas(e, SEM_CLIENTE));
+}
+
 /** Um pagamento na conta manual deste total ficava sem quem o confirmasse? */
 export async function faltaSegundaPessoa(
   e: Pick<Encomendas, "ctx" | "repo" | "emitir">,
   contactId: string,
   totalMinor: bigint,
 ): Promise<boolean> {
-  if ((await e.repo.noTenant(SQL_CONFIRMACOES_PARADAS, [])).length > 0) return true;
+  if (await paradas(e)) return true;
   if (totalMinor <= BigInt(Number.MAX_SAFE_INTEGER)) {
     const limiar = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_LIMIAR_DE_DUAS_PESSOAS, Number(totalMinor));
     if (limiar.cabe) return false;
   }
-  return (await e.repo.noTenant(SQL_HA_DUAS_PESSOAS, [contactId])).length === 0;
+  return !(await haDuas(e, contactId));
 }
 
 /** Até quanto confirma uma pessoa só (KAM-682). `null` com as confirmações paradas ou sem limiar: aí nenhum total serve. */
 export async function maximoDeUmaPessoa(e: Pick<Encomendas, "ctx" | "repo" | "emitir">): Promise<bigint | null> {
-  if ((await e.repo.noTenant(SQL_CONFIRMACOES_PARADAS, [])).length > 0) return null;
+  if (await paradas(e)) return null;
   const { tecto } = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_LIMIAR_DE_DUAS_PESSOAS, 0);
   return tecto === null || tecto <= 0 ? null : BigInt(tecto);
 }
