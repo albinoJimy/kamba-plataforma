@@ -77,11 +77,13 @@ def lido(r):
 def frase(intencao, escrita, r, certa):
     visto["frases"][escrita] = bool(certa)
     emitir("frase", bool(certa), intencao=intencao, frase=escrita, lido=lido(r), opcoes=sorted(r["opcoes"]), reply_id=r.get("id"))
+    a_ver(r)
 
 
 def caso(codigo, o_que, r, certo):
     visto["casos"].setdefault(codigo, []).append(bool(certo))
     emitir("caso " + codigo, True, passa=bool(certo), o_que=o_que, lido=lido(r), opcoes=sorted(r["opcoes"]), reply_id=r.get("id"))
+    a_ver(r)
     return r
 
 
@@ -172,7 +174,7 @@ def do_menu():
     caso("E1", "o menu mostra categorias ou artigos", r, tem("carregador", "cabo", "categoria")(r))
     r = escrever(cliente, "o que vendem?")
     caso("E1", "o que vendem?", r, outra_saida(r) and not tem("n\u00e3o encontrei")(r))
-    tocar_no_id(cliente, "menu:procurar", "list_reply")
+    a_ver(tocar_no_id(cliente, "menu:procurar", "list_reply"))
     r = escrever(cliente, "carregador")
     caso("E3", "so o nome, depois de Procurar", r, com_preco("carregador")(r))
     r = tocar_no_id(cliente, "menu:pedido", "list_reply")
@@ -185,7 +187,10 @@ def da_orientacao():
     cliente = novo()
     r = escrever(cliente, "o que sabes fazer?")
     caso("I7", "o que sabe fazer", r, outra_saida(r) and not tem("n\u00e3o percebi", "s\u00f3 posso ajudar")(r))
-    ecras = [escrever(cliente, t) for t in ("blim blam", "zzz trp", "qwop asd")]
+    ecras = []
+    for texto in ("blim blam", "zzz trp", "qwop asd"):
+        ecras.append(escrever(cliente, texto))
+        a_ver(ecras[-1])
     caso("I6", "a terceira mensagem sem sentido muda de ecra", ecras[2], ecras[2]["texto"] != ecras[1]["texto"] or
          ecras[2]["opcoes"] != ecras[1]["opcoes"])
     for texto in ("qual \u00e9 o carregador mais barato?", "alguma coisa at\u00e9 2000"):
@@ -212,7 +217,6 @@ def do_carrinho():
     a_ver(r)
     r = escrever(cliente, "voltar")
     caso("E7", "voltar no resumo", r, "quantas" in r["texto"].lower() and not ids_de(r, "confirm:"))
-    a_ver(r)
     r = escrever(cliente, "confirmo")
     caso("O12", "confirmar por escrito nao encomenda, e diz o que tocar", r, encomendas(cliente) == 0 and ids_de(r, "confirm:"))
     r = tocar_no_id(cliente, "menu:ver")
@@ -221,9 +225,11 @@ def do_carrinho():
 
 
 def a_ver(r):
-    """A Meta recusa a entrega ao numero ficticio, e uma resposta escrita so conta contra uma pergunta entregue."""
-    sql("/*q:a-vista*/ UPDATE platform.agent_replies SET entregue_at = clock_timestamp() "
-        "WHERE tenant_id = '%s' AND reply_id = '%s' AND entregue_at IS NULL;" % (TENANT, r["id"]))
+    """A Meta recusa a entrega ao numero ficticio, e uma resposta escrita so conta contra uma pergunta entregue.
+    Um cliente verdadeiro viu cada ecra: marca-se sempre, senao mede-se a falta da entrega e nao a conversa."""
+    if r.get("id"):
+        sql("/*q:a-vista*/ UPDATE platform.agent_replies SET entregue_at = clock_timestamp() "
+            "WHERE tenant_id = '%s' AND reply_id = '%s' AND entregue_at IS NULL;" % (TENANT, r["id"]))
 
 
 def com_entrega():
@@ -239,7 +245,6 @@ def com_entrega():
     caso("E7", "voltar na zona", r, ids_de(r, "modo:"))
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
     caso("E6", "ha como sair em: a morada", r, r["opcoes"])
-    a_ver(r)
     r = escrever(cliente, "voltar")
     caso("E7", "voltar na morada", r, ids_de(r, "zona:") or ids_de(r, "modo:"))
     r = escrever(cliente, "onde fica a loja?")
