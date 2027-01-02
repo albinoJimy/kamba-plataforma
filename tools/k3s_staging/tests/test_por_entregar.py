@@ -143,7 +143,7 @@ class TestMedicao(unittest.TestCase):
         for passo, defeito in (
             ("a loja nao esta parada", "parada"),
             ("outra ja nao se propoe", "propoe na mesma"),
-            ("nem se cria", "cria na mesma"),
+            ("nem se cria a que ja estava proposta", "cria na mesma"),
             ("o que esta pago conta", "nao conta o pago"),
             ("entregue e sem resposta continua a contar", "o silencio liberta"),
             ("o nao recebi prende o dinheiro", "lista vazia"),

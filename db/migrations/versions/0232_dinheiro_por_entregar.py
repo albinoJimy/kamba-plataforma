@@ -362,6 +362,8 @@ def _caso() -> None:
         "FOR EACH ROW WHEN (OLD.paga_at IS NULL AND NEW.paga_at IS NOT NULL) "
         f"EXECUTE FUNCTION {ABRIR}"
     )
+    # Como os outros da encomenda: tambem dispara em modo de replica.
+    op.execute("ALTER TABLE platform.orders_mirror ENABLE ALWAYS TRIGGER orders_mirror_paga_sem_receber")
     op.execute(
         """
         CREATE FUNCTION platform.caso_do_nao_recebi(p_caso uuid) RETURNS jsonb

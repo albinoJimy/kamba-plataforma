@@ -95,7 +95,8 @@ def caso_da_kamba(encomenda):
 
 def responder_ao_caso(caso):
     """Como a consola: le a versao do caso e responde a essa. A volta do lote poe-o a frente das pessoas; aqui nao se espera por ela."""
-    linhas = sql("/*q:responder*/ UPDATE platform.review_case SET estado = 'aberto', fila_at = now() WHERE id = '%s' "
+    linhas = sql("/*q:responder*/ UPDATE platform.review_case SET estado = 'aberto', fila_at = now(), "
+                 "sla_alerta_at = now() + interval '1 hour', sla_due_at = now() + interval '2 hours' WHERE id = '%s' "
                  "AND estado = 'em_triagem_automatica'; BEGIN; SET LOCAL app.tenant_id = '%s'; "
                  "SELECT platform.revisao_caso_responder('%s', 'nao_entregou', 'medicao do KAM-676 em staging', '%s', "
                  "(SELECT versao FROM platform.v_casos_por_ver WHERE caso_id = '%s')); COMMIT;" % (caso, TENANT, caso, ACTOR, caso))
@@ -107,6 +108,9 @@ def no_limite(cliente, tecto):
                 "entrega_modo": "levantamento", "linhas": [{"sku": ARTIGO, "qty": 1}]}
     v = no_com_como("agente", "/internal/propose-cart", **rascunho)
     total = int(v["total_minor"])
+    # Proposta antes de o lugar se encher: e o cliente que toca em confirmar tarde demais.
+    outra = dict(rascunho, draft_id="medicao-676-b-" + TRACO)
+    segunda = no_com_como("agente", "/internal/propose-cart", **outra)
     por_confianca(tecto, SEM_LIMITE)
     visto = no_painel()
     antes, por_pagar = int(visto["presoMinor"]), int(visto["porPagarMinor"])
@@ -120,9 +124,9 @@ def no_limite(cliente, tecto):
     clientes.remove(cliente)
     emitir("fica na loja de ensaio", True, order_id=encomenda, contact_id=cliente.contacto)
     exigir_estado("a encomenda que cabe espera o pagamento", encomenda, "aguarda_pagamento")
-    outra = dict(rascunho, draft_id="medicao-676-b-" + TRACO)
     recusada("outra ja nao se propoe", "/internal/propose-cart", outra)
-    recusada("nem se cria", "/internal/create-order", dict(outra, cart_id=v["cart_id"], total_esperado_minor=v["total_minor"]))
+    recusada("nem se cria a que ja estava proposta", "/internal/create-order",
+             dict(outra, cart_id=segunda["cart_id"], total_esperado_minor=segunda["total_minor"]))
     pagar_pelo_pay(encomenda)
     exigir_estado("a encomenda paga", encomenda, "paga")
     preso_em("o que esta pago conta", antes + total, "o painel nao o conta")
@@ -173,17 +177,17 @@ def medir_o_por_entregar():
         no_limite(cliente, tecto)
     finally:
         # O que falhar num nao deixa os outros por repor.
-        try:
-            with a_repor():
+        with a_repor():
+            try:
                 por_confianca(tecto, limite)
                 exigir("o limite de antes", confianca() == [tecto, limite], "a confianca da loja nao voltou ao de antes")
-        finally:
-            try:
-                with a_repor():
-                    repor_as_definicoes(definidas)
             finally:
                 with a_repor():
-                    repor(stock_antes, {ARTIGO: stock_antes[ARTIGO] - 1})
+                    try:
+                        repor_as_definicoes(definidas)
+                    finally:
+                        with a_repor():
+                            repor(stock_antes, {ARTIGO: stock_antes[ARTIGO] - 1})
 '''
 
 
