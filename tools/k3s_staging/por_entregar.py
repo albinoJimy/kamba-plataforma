@@ -12,7 +12,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2, os pagamentos da `reembols
 
 **A flag `KAMBA_LIMITE_POR_ENTREGAR` fica desligada em `staging`**, de proposito: a loja de ensaio tem encomendas pagas que
 ninguem entrega, e com a regra sempre ligada deixava de vender a quem paga antes, que e o que as outras medicoes fazem. Este
-guiao escreve o limite na `trust_level` e repoe-no no fim. O que a flag faz, que e escrever esse limite em todas as lojas, prova-se
+guiao escreve o limite na `trust_level`, volta a escreve-lo depois de a entrega o apagar, e repoe-no no fim. O que a flag faz, que e escrever esse limite em todas as lojas, prova-se
 em `packages/core-ts/tests_bd/confianca.bd.test.ts`.
 
 **Limites.** O «nao recebi» vai pela rota que o assistente chama; o toque no WhatsApp mede-o a `recebeu`. O dinheiro e um facto
@@ -89,6 +89,11 @@ def preso_em(rotulo, quanto, motivo, **esperado):
     exigir(rotulo, certo, motivo, preso=visto["presoMinor"], esperado=quanto, queixas=len(visto["naoRecebidas"]))
 
 
+def esperar_pelo_recalculo():
+    """A entrega recalcula a confianca da loja e, com a flag desligada, apaga o limite que este guiao escreveu."""
+    exigir("o recalculo da entrega passou", esperar(lambda: confianca()[1] == "NULL", 60) is True, "nao recalculou em 60 s")
+
+
 def caso_da_kamba(encomenda):
     return esperar(lambda: sql("/*q:queixa*/ SELECT id, estado FROM platform.review_case WHERE tenant_id = '%s' "
                                "AND motivo_codigo = 'nao_recebeu:%s';" % (TENANT, encomenda)), 30)
@@ -135,6 +140,8 @@ def no_limite(cliente, tecto):
     esperar(lambda: como_esta(encomenda)[1] == "em_preparacao", 60)
     ate_pronta(encomenda)
     marcada("a loja marca-a entregue", encomenda, "entregue", "entregue", recebido_por="cliente")
+    esperar_pelo_recalculo()
+    por_confianca(total, limite)
     preso_em("entregue e sem resposta continua a contar", antes + total, "libertou-se sem o cliente falar")
     r = no_com("/internal/refund-undelivered", order_id=encomenda)
     exigir("sem queixa nao ha o que devolver", r == {"feito": False, "motivo": "nao_se_queixou"}, "aceitou", recusa=r.get("motivo"))

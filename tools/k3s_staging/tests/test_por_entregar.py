@@ -55,6 +55,8 @@ class No:
     def com(self, rota: str, **corpo):
         nome = rota.removeprefix("/internal/")
         if nome == "channel-view":
+            if self.confianca[1] == "NULL":
+                return {"porEntregar": None}
             return {"porEntregar": {
                 "limiteMinor": self.confianca[1], "presoMinor": str(self.preso), "porPagarMinor": "0", "parada": self.defeito == "parada",
                 "naoRecebidas": ["PED1"] if self.recebeu is False and self.estado == "entregue" and self.defeito != "lista vazia" else []}}
@@ -111,6 +113,12 @@ class No:
         def passar_a(estado):
             no.estado = estado
 
+        def entregar(*_, **__):
+            no.estado = "entregue"
+            # O recalculo que a entrega dispara, com a flag desligada.
+            if no.defeito != "nao recalcula":
+                no.confianca = [TECTO, "NULL"]
+
         def repor(*_):
             no.repostas += 1
 
@@ -120,7 +128,7 @@ class No:
             "no_com_como": lambda _tipo, rota, **c: no.com(rota, **c), "exigir": exigir, "esperar": lambda f, _s=0: f(),
             "exigir_estado": lambda rotulo, _e, estado: exigir(rotulo, no.estado == estado), "pagar_pelo_pay": lambda _e: passar_a("paga"),
             "como_esta": lambda _e: (no.estado, "em_preparacao", 1), "ate_pronta": lambda _e: None,
-            "marcada": lambda *_, **__: passar_a("entregue"), "caso_novo": lambda *_: "r", "devolver": lambda *_: passar_a("reembolsada"),
+            "marcada": entregar, "caso_novo": lambda *_: "r", "devolver": lambda *_: passar_a("reembolsada"),
             "flag_do_pod": lambda *_: self.flag, "oferta": lambda _s: {"stockQuantidade": self.stock}, "repor": repor,
             "definicoes": lambda: {"encomendas.conferencia": {"versao": 0}}, "repor_as_definicoes": repor,
             "a_repor": contextlib.nullcontext, "emitir": lambda *_, **__: None,
@@ -145,6 +153,7 @@ class TestMedicao(unittest.TestCase):
             ("outra ja nao se propoe", "propoe na mesma"),
             ("nem se cria a que ja estava proposta", "cria na mesma"),
             ("o que esta pago conta", "nao conta o pago"),
+            ("o recalculo da entrega passou", "nao recalcula"),
             ("entregue e sem resposta continua a contar", "o silencio liberta"),
             ("o nao recebi prende o dinheiro", "lista vazia"),
             ("a KAMBA ve o caso", "sem caso"),
