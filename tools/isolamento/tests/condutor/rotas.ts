@@ -6568,7 +6568,7 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
   const pessoas = async (): Promise<Map<string, unknown>> => new Map();
   const daBase = async (): Promise<unknown> => ({ rows: [{ desfecho: deB }] });
   const ID = "22222222-2222-4222-8222-222222222222";
-  const pedido = textoDoPedido({ numero: "x".repeat(40), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: ID, valor_minor: null, moeda: null, resposta: "recusar", verificado: true, motivo: "um motivo" });
+  const pedido = textoDoPedido({ numero: "x".repeat(40), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: ID, valor_minor: null, moeda: null, resposta: "recusar", verificado: true, valor_visto_minor: null, prova: null, motivo: "um motivo" });
   const app = criarGestao({
     ler: async () => [{ id: ID, loja: ID, nome: deB, segundos: 60, valor_minor: 1, moeda: "AOA" }],
     entrada: new Entrada({ sitio, pessoas, escrever: async () => {} }), porteiro: { numero: async () => deB, decidir: async () => ({ desfecho: deB }) },

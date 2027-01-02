@@ -4735,6 +4735,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.gestao_decidir": {"kamba_gestao_porteiro"},
     "platform.gestao_assinaturas_ler": {"kamba_audit"},
     "platform.gestao_com_vista": set(),
+    "platform.gestao_decididos": set(),
     "platform.gestao_assinaturas_imutavel": set(),
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},
