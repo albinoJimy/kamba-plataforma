@@ -345,11 +345,11 @@ def guard_in(deps: Dependencias):
             if foi_a_morada:
                 sozinhas = ()
             por_ver = tuple(dict.fromkeys([texto, *sozinhas])) if sozinhas else ()
-            if pergunta_o_que_vende(texto):
-                por_ver = sozinhas  # KAM-678: «o que vendem?» e «que produtos têm?», somadas, liam-se como um assunto sensivel
             suspeito = any(aprendido.suspeita_de_perigo(t) for t in por_ver)
             certo = any(aprendido.parece_perigo(t) for t in sozinhas)
-            if veredicto in (None, "ok") and any(aprendido.parece_sensivel(t) for t in por_ver):
+            # KAM-678: «o que vendem?» e «que produtos têm?», somadas, passavam este corte. O perigo continua a perguntar-se.
+            pela_loja = pergunta_o_que_vende(texto.replace("?", "?\n"))
+            if veredicto in (None, "ok") and not pela_loja and any(aprendido.parece_sensivel(t) for t in por_ver):
                 # KAM-604: o que as listas nao dizem decide-se aqui, antes de o texto sair para o
                 # modelo. A morada lida em cima nao passa: nao sai, e um engano parava a encomenda.
                 veredicto, origem = "sensitive", "aprendido"
