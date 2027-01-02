@@ -663,6 +663,8 @@ class TestCertificado(unittest.TestCase):
         # O prazo e o da politica, e nao um numero copiado.
         self.assertIn("90 dias", ditas["conversas"])
         self.assertIn("24 meses", ditas["events_log"])
+        # KAM-677: a morada que a visita escreveu fica, e o dono tem de o ler.
+        self.assertIn("visitas da KAMBA a loja com a morada", ditas["registo_de_conformidade"])
         self.assertFalse([f for f in ditas.values() if "{" in f])
         self.assertIn("registos_sem_pessoas", {x.get("escopo") for x in self.doc()["retidas"]})
 

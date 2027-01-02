@@ -111,7 +111,7 @@ servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
 `0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), desde a
 `0181` responde aos casos por ver (KAM-540), desde a `0187` publica os contratos (KAM-546), desde a `0197` devolve a loja ao dono
-que perdeu o telemovel (KAM-556), desde a `0198` grava as autorizacoes da APD (KAM-558), e desde a `0213` le o custo de cada loja (KAM-081), e mais ninguem as executa. Continua sem ler nem
+que perdeu o telemovel (KAM-556), desde a `0198` grava as autorizacoes da APD (KAM-558), desde a `0213` le o custo de cada loja (KAM-081), e desde a `0235` regista as visitas as lojas (KAM-677), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -211,6 +211,10 @@ ACCOES_DE_PAGAMENTOS = {
     "propor-autorizacao": "propor-autorizacao <fornecedor> <pais> <finalidade>  a primeira de duas pessoas, com o documento da APD",
     "confirmar-autorizacao": "confirmar-autorizacao <id>  a segunda pessoa, com o mesmo documento; passa a valer para todas as lojas",
     "retirar-autorizacao": "retirar-autorizacao <id>    uma pessoa; as lojas ficam sem esse fornecedor em menos de um minuto",
+    "visitas": "visitas                     as visitas a lojas que esperam por outra pessoa, e as que valem",
+    "registar-visita": "registar-visita <loja> <data>  a primeira de duas pessoas; quem foi a loja diz a morada e o que viu",
+    "confirmar-visita": "confirmar-visita <id>       a segunda pessoa; sem ela a visita nao conta",
+    "anular-visita": "anular-visita <id>          uma pessoa se ainda nao foi confirmada, duas se ja vale; a loja desce em minutos",
     "mensalidades": "mensalidades                o que cada loja paga a KAMBA, o que esta por pagar, e a conta onde se recebe",
     "custos": "custos [<mes>] [<custo fixo em dolares>] [<cambio>]  o que cada loja custou, o que paga, e quantas pagam o custo fixo",
     "aprovar-mes": "aprovar-mes <id>            duas pessoas, cada uma depois de ver o dinheiro no extracto",
@@ -1317,6 +1321,12 @@ SQL_CONFIRMAR_AUTORIZACAO = (
     "SELECT platform.autorizacao_confirmar(:'alvo'::uuid, :'apd_ref', decode(:'sha256', 'hex'), :'pessoa');\n")
 SQL_RETIRAR_AUTORIZACAO = "SELECT platform.autorizacao_retirar(:'alvo'::uuid, :'motivo', :'pessoa');\n"
 #: A mensalidade (KAM-534). As lojas que pagam estao todas numa leitura, e a conta tambem.
+SQL_LER_VISITAS = "SELECT platform.visitas_ler();\n"
+SQL_DA_VISITA = {
+    "registar-visita": "SELECT platform.visita_registar(:'alvo'::uuid, :'dia'::date, :'morada', :'nota', :'pessoa');\n",
+    "confirmar-visita": "SELECT platform.visita_confirmar(:'alvo'::uuid, :'nota', :'pessoa');\n",
+    "anular-visita": "SELECT platform.visita_anular(:'alvo'::uuid, :'nota', :'pessoa');\n",
+}
 SQL_LER_MENSALIDADES = (
     "SELECT platform.mensalidades_ler() || jsonb_build_object('declaradas', platform.mensalidade_declaracoes_ler());\n")
 #: O que cada loja custou num mes (KAM-081). So le.
@@ -1675,6 +1685,21 @@ DESFECHOS = {
     "mensalidade_sem_loja": "nada mudou: esta loja nao tem assinatura. `mensalidades` mostra as que tem.",
     "mensalidade_acabada": "acaba no fim do mes aberto. O dono recebe um SMS com o valor novo.",
     "mensalidade_item_desconhecido": "nao ha nenhum acordo nem modulo com este id, ou ja acaba no fim do mes. `mensalidades` mostra-os.",
+    # visita_registar, visita_confirmar e visita_anular (KAM-677)
+    "visita_registada": "ficou registada, e ainda nao conta. Falta outra pessoa, com a chave dela: `visitas` e `confirmar-visita`.",
+    "visita_confirmada":
+        "confirmada. Com ela, a loja sobe ao nivel 2 na volta diaria em que tiver as vendas que ele pede. Vale ate duas pessoas a anularem.",
+    "visita_desistida": "deixou de esperar. Nunca chegou a contar.",
+    "visita_falta_outra": "a visita continua a contar. Falta outra pessoa fazer `anular-visita`, com a chave dela.",
+    "visita_anulada":
+        "anulada. Se a loja estiver no nivel 2, volta ao 1 em minutos, e as vendas para la voltar contam-se de novo.",
+    "visita_ja_ha": "nada mudou: esta loja ja tem uma visita a espera, ou uma que vale. `visitas` mostra-a.",
+    "visita_sem_loja": "nada mudou: nao ha nenhuma loja aberta com este id. `lojas` procura-a pelo nome.",
+    "visita_sem_data": "nada mudou: o dia da visita falta, ou ainda nao chegou.",
+    "visita_mesma_pessoa": "nada mudou: esta chave ja deu o primeiro passo, e nao conta duas vezes. Falta outra pessoa.",
+    "visita_ja_decidida": "nada mudou: ja nao espera por isto. `visitas` mostra o que ha.",
+    "visita_desconhecida": "nao ha nenhuma visita com este id. `visitas` mostra as que ha.",
+    "visita_por_ver": "nada mudou: veja primeiro `visitas`, nesta sessao. So se decide o que se viu, como esta agora.",
     # loja_mudar_plano (KAM-439)
     "plano_mudado":
         "mudado: os limites valem na encomenda seguinte. O nivel de confianca da loja nao muda, e vale o menor dos dois.",
@@ -1717,6 +1742,7 @@ FEITOS = (
     "autorizacao_proposta", "autorizacao_em_vigor", "autorizacao_fechada_por_outro_pais", "autorizacao_retirada", "autorizacao_desistida",
     "mensalidade_paga", "mensalidade_falta_outra", "mensalidade_acordo", "mensalidade_modulo", "mensalidade_acabada",
     "plano_mudado", "plano_mudado_falta_pessoa",
+    "visita_registada", "visita_confirmada", "visita_desistida", "visita_falta_outra", "visita_anulada",
     "mensalidade_avisado", "mensalidade_nao_encontrada", "conta_proposta", "conta_confirmada",
 )
 
@@ -1904,6 +1930,33 @@ def _iban(texto: str) -> str:
     return limpo
 
 
+def _pedido_da_visita(accao_: str, partes: list[str], perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
+    """Os `dados` vao por esta ordem: `(alvo, dia, morada, nota)`. Quem confirma ou anula so leva o alvo e a nota."""
+    registar = accao_ == "registar-visita"
+    if len(partes) != (2 if registar else 1):
+        raise PedidoInvalido(f"escreve-se assim: {ACCOES_DA_CONSOLA[accao_].split('  ')[0]}")
+    alvo, dia, morada = _uuid(partes[0]), "", ""
+
+    def ler(pergunta: str, nome: str, maximo: int) -> str:
+        texto = perguntar_a_pessoa(pergunta).strip()
+        if not 5 <= len(texto) <= maximo or _NOVE_ALGARISMOS.search(texto):
+            raise PedidoInvalido(f"{nome} leva 5 a {maximo} letras, e nem telefone nem IBAN. Uma data escreve-se 30/12/2026")
+        return texto
+
+    if registar:
+        dia = partes[1]
+        try:
+            if not _DIA.fullmatch(dia) or datetime.strptime(dia, "%Y-%m-%d").date() > datetime.now(LUANDA).date():
+                raise ValueError
+        except ValueError as erro:
+            raise PedidoInvalido("a data e o dia em que foi a loja, como 2027-01-31") from erro
+        morada = ler("morada onde encontrou a loja (bairro, rua, referencia): ", "a morada", 200)
+    nota = ler({"registar-visita": "o que viu la (sem nomes nem telefones de pessoas): ",
+                "confirmar-visita": "o que confirmou, e como: "}.get(accao_, "motivo: "),
+               "o motivo" if accao_ == "anular-visita" else "o que escreveu", 300)
+    return PedidoDeAccao(accao_, dados=(alvo, dia, morada, nota))
+
+
 def _pedido_da_mensalidade(accao_: str, partes: list[str], perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
     """Os `dados` vao por esta ordem: `(loja, alvo, valor, modulo, ate, total, motivo, banco, titular, iban, plano)`."""
     d = dict.fromkeys(CAMPOS_DA_MENSALIDADE, "")
@@ -1975,7 +2028,7 @@ def pedido_de_pagamentos(
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
     if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer", "casos",
-                  "contratos", "recuperacoes", "autorizacoes", "mensalidades"):
+                  "contratos", "recuperacoes", "autorizacoes", "mensalidades", "visitas"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1995,6 +2048,8 @@ def pedido_de_pagamentos(
         return _pedido_de_contrato(partes, perguntar_a_pessoa)
     if accao_ == "propor-autorizacao":
         return _pedido_de_autorizacao(partes, perguntar_a_pessoa)
+    if accao_ in SQL_DA_VISITA:
+        return _pedido_da_visita(accao_, partes, perguntar_a_pessoa)
     if accao_ in SQL_DA_MENSALIDADE:
         return _pedido_da_mensalidade(accao_, partes, perguntar_a_pessoa)
     menos, mais = {"parar": (1, 2), "pedir-documento": (2, 2)}.get(accao_, (1, 1))
@@ -2277,6 +2332,24 @@ def _mostrar_custos(tudo: dict, mes: str, fixo: str, cambio: str) -> list[str]:
     return dito
 
 
+def _mostrar_visitas(linhas: list[dict]) -> list[str]:
+    ditas = []
+    for l in linhas:
+        ditas.append(
+            f"{l['id']}  {'FALTA OUTRA PESSOA' if l['estado'] == 'registada' else 'VALE'}  loja {l['loja']} ({_limpo(l['nome'])}), "
+            + ("sem nivel" if l["nivel"] is None else f"nivel {l['nivel']}")
+            + f"\n    visitada a {l['visitada_em']}, em: {_limpo(l['morada'])}\n    viu: {_limpo(l['o_que_viu'])}"
+            f"\n    registou {l['registou']} ha {_idade(l['segundos'])}"
+            + (f"\n    confirmou {l['confirmou']}: {_limpo(l['confirmada_nota'])}" if l["confirmou"] else "")
+            + (f"\n    {l['quer_anular']} QUER ANULA-LA, ha {_idade(l['anular_segundos'])}: {_limpo(l['anular_nota'])}. "
+               "Falta outra pessoa: `anular-visita`" if l["quer_anular"] else ""))
+    return ditas or ["nenhuma visita. Sem uma confirmada, nenhuma loja chega ao nivel 2"]
+
+
+def _como_esta_a_visita(l: dict) -> str:
+    return f"{l['estado']} {l['quer_anular'] or '-'}"
+
+
 def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     def aprovou(linha: dict) -> str:
         quem = linha.get("aprovou")
@@ -2293,6 +2366,8 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                f"{'  ja teve uma primeira confirmacao' if c['primeira'] else ''}"
                for c in loja["por_confirmar"] or []] or ["    nenhum"]),
         ]
+    if o_que == "visitas":
+        return _mostrar_visitas(linhas)
     if o_que == "autorizacoes":
         valem = {l["finalidade"] for l in linhas if l["estado"] != "proposta" and not l["fechada_por"]}
         faltam = [f for f in DE_UMA_LOJA if f not in valem]
@@ -2418,6 +2493,8 @@ def correr_pagamentos(
             return json.loads(perguntar(SQL_LER_RECUPERACOES, {}))
         if o_que == "autorizacoes":
             return json.loads(perguntar(SQL_LER_AUTORIZACOES, {}))
+        if o_que == "visitas":
+            return json.loads(perguntar(SQL_LER_VISITAS, {}))
         if o_que in ("contratos", "ver-contrato"):
             return [l for l in json.loads(perguntar(SQL_LER_CONTRATOS, {})) if alvo in ("", l["tipo"])]
         return json.loads(perguntar(SQL_LER, {"o_que": o_que, "alvo": alvo}))
@@ -2527,6 +2604,17 @@ def correr_pagamentos(
                 desfecho = perguntar(sql, {**dict(zip(nomes, pedido.dados)), "pessoa": sessao_aberta.pessoa}).strip()
                 dizer(DESFECHOS[desfecho])
                 return 0 if desfecho in FEITOS else 1
+            if pedido.accao in SQL_DA_VISITA:
+                d = dict(zip(("alvo", "dia", "morada", "nota"), pedido.dados))
+                sql = SQL_DA_VISITA[pedido.accao]
+                if pedido.accao != "registar-visita":
+                    agora_ = [l for l in ler("visitas") if str(l["id"]) == d["alvo"]]
+                    if agora_ and vistos.get(d["alvo"]) != _como_esta_a_visita(agora_[0]):
+                        dizer(DESFECHOS["visita_por_ver"])
+                        return 1
+                desfecho = perguntar(sql, {**{k: v for k, v in d.items() if f":'{k}'" in sql}, "pessoa": sessao_aberta.pessoa}).strip()
+                dizer(DESFECHOS[desfecho])
+                return 0 if desfecho in FEITOS else 1
             if pedido.accao not in SQL_DECIDIR:
                 linhas = ler(pedido.accao, *pedido.dados)
                 for texto in _mostrar(pedido.accao, linhas):
@@ -2535,6 +2623,8 @@ def correr_pagamentos(
                     vistos.update({str(l["id"]): l["versao"] for l in linhas})
                     for loja in {l["loja"] for l in linhas if l["especie"] in DA_CONTA}:
                         vistos[f"conta {loja}"] = _conta_vista([l for l in linhas if l["loja"] == loja])
+                if pedido.accao == "visitas":
+                    vistos.update({str(l["id"]): _como_esta_a_visita(l) for l in linhas})
                 if pedido.accao == "autorizacoes":
                     vistos.update({str(l["id"]): "" for l in linhas})
                 if pedido.accao == "ver-contrato":

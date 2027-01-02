@@ -8,7 +8,7 @@ O que so uma base prova, e por isso este ficheiro existe:
 2. **Sem K1 nao ha nivel** (criterio 2): o *trigger* `trust_level_guardar`
    recusa o nascimento sem o K1 completo do tenant — o mesmo predicado do gate
    `kyc` do KAM-092.
-3. **O nivel 2 nao se atribui no Piloto**, e o tecto e positivo e em `AOA`.
+3. **Ninguem nasce no nivel 2** (o resto dele, com a visita, em `db/tests_pagamentos/test_uma_visita_a_loja.py`), e o tecto e positivo e em `AOA`.
 4. **Cada alteracao vai ao `audit_log`** (criterio 7): uma linha `trust.tecto`
    por mudanca, nenhuma quando o recalculo nao muda nada (DoD 2), o actor da
    linha, e o `desde` que so anda com o nivel.
@@ -131,10 +131,10 @@ class TestDominios(ComConfianca):
         self.cur.execute("SELECT %s ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[0-9]+$'", (achado.group(1),))
         self.assertTrue(self.cur.fetchone()[0])
 
-    def test_o_nivel_2_existe_e_nao_se_atribui_no_piloto(self) -> None:
+    def test_ninguem_nasce_no_nivel_2_e_os_dominios_recusam_o_resto(self) -> None:
         tenant = self.tenant_com_k1()
         _papel(self.cur, "kamba_batch")
-        self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, *self._inserir(tenant, nivel=2, tecto=50_000_000))
+        self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, *self._inserir(tenant, nivel=2, tecto=50_000_000, motivo="historico_independente"))
         self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, *self._inserir(tenant, nivel=3, tecto=50_000_000))
         self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, *self._inserir(tenant, tecto=0))
         self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, *self._inserir(tenant, currency="USD"))

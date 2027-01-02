@@ -47,6 +47,8 @@ export interface VistaDoCanal {
   readonly escalao: string | null;
   /** O nível de confiança (KAM-096), ou `null` se ainda não há. */
   readonly nivel: number | null;
+  /** Há uma visita da KAMBÁ à loja em vigor (KAM-677)? `null` se não se sabe. */
+  readonly visita: "falta" | "registada" | "confirmada" | null;
   /** O tecto por pedido (KAM-096), em unidade menor, ou `null`. */
   readonly tectoPedidoMinor: bigint | null;
   /** O que os clientes já pagaram e não receberam, e o limite (KAM-676). `null` com a regra desligada. */
@@ -86,6 +88,7 @@ export const SEM_CANAL: VistaDoCanal = {
   qualidade: null,
   escalao: null,
   nivel: null,
+  visita: null,
   tectoPedidoMinor: null,
   porEntregar: null,
   avisos: [],

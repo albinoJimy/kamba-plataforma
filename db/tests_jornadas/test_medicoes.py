@@ -42,7 +42,7 @@ GUIOES = (
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "pagar_a_antiga", "saida_e_entrega", "recebeu", "por_entregar", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "avisos_fora_das_24h", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
-    "aprovacao_do_dono", "retidos", "aviso_do_ritmo", "varios_clientes",
+    "aprovacao_do_dono", "retidos", "aviso_do_ritmo", "varios_clientes", "visita_a_loja",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -168,6 +168,9 @@ def guiao_de(nome: str, *partes: str) -> str:
         texto = trocar(texto, r"^    chegou_a_hora\(cliente\)\n(?=    feito = kubectl)",
                        f"    import fcntl; trinco = open({_PILHA.trinco!r}, 'w'); fcntl.flock(trinco, fcntl.LOCK_EX)\n"
                        "    chegou_a_hora(cliente)\n")
+    if nome == "visita_a_loja":
+        # Esta pilha nao tem o `onboarding-lote`: escreve-se o que a varredura dele escreve. Que ele o faz, ve-o o `confianca.bd.test`.
+        texto = trocar(texto, r"^    esperar_pela_varredura\(\)$", "    por_no_nivel(1, 'recalibracao')")
     if nome == "comprovativo_sem_modelo":
         # Aqui o AGR nao tem o limite de memoria do Pod, e sem ele a medicao recusa.
         texto = trocar(texto, r"^livre = folga\(\)$", "livre = None")

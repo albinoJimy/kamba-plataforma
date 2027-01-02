@@ -90,6 +90,8 @@ export interface VistaDoCanal {
   readonly escalao: string | null;
   /** O nível de confiança do KAM-096 (`trust_level.nivel`), ou `null` antes do K1. */
   readonly nivel: number | null;
+  /** Em que ponto está a visita da KAMBÁ à loja (KAM-677). O nível 2 pede-a `confirmada`. `null` sem nível. */
+  readonly visita: "falta" | "registada" | "confirmada" | null;
   /** O tecto por pedido do KAM-096, em unidade menor, ou `null`. */
   readonly tectoPedidoMinor: bigint | null;
   /** O que a loja tem pago e por entregar, e o limite (KAM-676). `null` com a regra desligada. */
@@ -149,7 +151,9 @@ export const SQL_SINCRONIZACAO_DO_CANAL = `
 export const SQL_NIVEL_DO_TENANT = `
   SELECT t.nivel, least(t.tecto_pedido_minor, platform.ten_tecto(t.tenant_id, 'manual_max_minor')) AS tecto_pedido_minor, t.currency,
          platform.ten_tecto(t.tenant_id, 'manual_max_minor') AS tecto_ao_receber_minor,
-         t.por_entregar_max_minor, p.preso_minor, p.por_pagar_minor, p.parado, p.nao_recebidas
+         t.por_entregar_max_minor, p.preso_minor, p.por_pagar_minor, p.parado, p.nao_recebidas,
+         coalesce((SELECT v.estado FROM platform.store_visit v
+                    WHERE v.tenant_id = t.tenant_id AND v.estado IN ('registada', 'confirmada')), 'falta') AS visita
     FROM platform.trust_level t
     LEFT JOIN LATERAL platform.por_entregar(NULL) p ON t.por_entregar_max_minor IS NOT NULL
    WHERE t.tenant_id = $1
@@ -200,6 +204,10 @@ function porEntregar(l: Readonly<Record<string, unknown>> | undefined): PorEntre
 }
 
 /** O estado do canal do tenant do `ctx`. Lê e não escreve. */
+function visita(v: unknown): VistaDoCanal["visita"] {
+  return v === "falta" || v === "registada" || v === "confirmada" ? v : null;
+}
+
 export async function vistaDoCanal(r: Pick<Registo, "repo">): Promise<Resultado<VistaDoCanal>> {
   const canal = (await r.repo.noTenant(SQL_CANAL_DO_PAINEL))[0];
   const channelId = canal === undefined ? null : String(canal["channel_id"]);
@@ -220,6 +228,7 @@ export async function vistaDoCanal(r: Pick<Registo, "repo">): Promise<Resultado<
     qualidade: texto(canal?.["quality_rating"]),
     escalao: texto(canal?.["messaging_limit"]),
     nivel: nivel === undefined ? null : Number(nivel["nivel"]),
+    visita: visita(nivel?.["visita"]),
     tectoPedidoMinor: nivel === undefined ? null : BigInt(String(nivel["tecto_pedido_minor"])),
     porEntregar: porEntregar(nivel),
     currency: texto(nivel?.["currency"]),

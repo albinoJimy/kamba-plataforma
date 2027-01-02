@@ -590,6 +590,7 @@ export class ComercioPorHttp
         qualidade: texto(v["qualidade"]),
         escalao: texto(v["escalao"]),
         nivel: v["nivel"] === null || v["nivel"] === undefined ? null : Number(v["nivel"]),
+        visita: v["visita"] === "falta" || v["visita"] === "registada" || v["visita"] === "confirmada" ? v["visita"] : null,
         tectoPedidoMinor: minor(v["tectoPedidoMinor"]),
         porEntregar: porEntregar(v["porEntregar"]),
         avisos: Array.isArray(v["avisos"]) ? (v["avisos"] as unknown[]).map(String) : [],

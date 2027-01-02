@@ -285,6 +285,10 @@ const corridas = (entidade: string) =>
     [entidade],
   );
 
+/** Uma função das visitas, como a consola a chama: devolve a palavra da resposta (KAM-677). */
+const daConsola = async (chamada: string, valor: string): Promise<string> =>
+  (await admin.query<{ r: string }>(`SELECT platform.${chamada} AS r`, [valor])).rows[0]!.r;
+
 /** O tenant no nível 1, escrito pelo lote como o recálculo o escreve. */
 async function noNivel1(tenant: string): Promise<void> {
   await lote.query(
@@ -443,6 +447,42 @@ describe("a confiança gradual a correr contra a base", () => {
     const nivel1 = { nivel: 1, motivo: "historico_independente" };
     const nivel0 = { nivel: 0, motivo: "k1_completo" };
     assert.deepEqual([await nivel(sim), await nivel(umNao), await nivel(umCalado), await nivel(emendado)], [nivel1, nivel0, nivel0, nivel1]);
+  });
+
+  it("KAM-677: ao nível 2 só chega quem tem as 20 vendas e a visita confirmada, e a visita anulada baixa-o ao 1", async () => {
+    const [ambas, semVisita, porConfirmar, dezanove] = [
+      await tenantComK1("dois-ambas"), await tenantComK1("dois-sem-visita"), await tenantComK1("dois-por-confirmar"), await tenantComK1("dois-dezanove"),
+    ];
+    const visitas = new Map<string, string>();
+    for (const t of [ambas, porConfirmar, dezanove]) {
+      assert.equal(await daConsola("visita_registar($1, CURRENT_DATE - 1, 'Rua do Ensaio, 12', 'loja aberta, com stock', 'ana-k')", t), "visita_registada");
+      visitas.set(t, (await admin.query<{ id: string }>("SELECT visit_id::text AS id FROM platform.store_visit WHERE tenant_id = $1", [t])).rows[0]!.id);
+    }
+    for (const t of [ambas, dezanove]) {
+      assert.equal(await daConsola("visita_confirmar($1, 'vi as fotografias', 'rui-k')", visitas.get(t)!), "visita_confirmada");
+    }
+    for (const [tenant, vendas] of [[ambas, 20], [semVisita, 20], [porConfirmar, 20], [dezanove, 19]] as const) {
+      await noNivel1(tenant);
+      // Um cliente por venda: duas do mesmo no mesmo dia contam uma.
+      for (let i = 0; i < vendas; i++) await entregue(tenant, await contacto(tenant));
+    }
+    const p = processo({ diasAFrente: 20 });
+    await p.cicloDaConfianca.correr();
+    const nivel1 = { nivel: 1, motivo: "historico_independente" };
+    assert.deepEqual(
+      [await nivel(ambas), await nivel(semVisita), await nivel(porConfirmar), await nivel(dezanove)],
+      [{ nivel: 2, motivo: "historico_independente" }, nivel1, nivel1, nivel1],
+    );
+    assert.equal(await candidato(ambas), false, "com a visita a valer não há o que descer");
+
+    // Uma pessoa só não a tira; a segunda tira, e a varredura do minuto seguinte baixa a loja.
+    assert.equal(await daConsola("visita_anular($1, 'a loja mudou', 'ana-k')", visitas.get(ambas)!), "visita_falta_outra");
+    assert.equal(await candidato(ambas), false);
+    assert.equal(await daConsola("visita_anular($1, 'confirmei que mudou', 'rui-k')", visitas.get(ambas)!), "visita_anulada");
+    assert.equal(await candidato(ambas), true);
+    await p.cicloDaConfianca.descer();
+    assert.deepEqual(await nivel(ambas), { nivel: 1, motivo: "recalibracao" });
+    assert.equal(await candidato(ambas), false);
   });
 
   it("uma limitacao da escada automática desce o tenant na varredura seguinte, sem esperar pelo dia", async () => {

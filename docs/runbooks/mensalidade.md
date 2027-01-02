@@ -84,7 +84,7 @@ Tudo conta **a partir do mês seguinte**. A consola pede-te que escrevas quanto 
 | `free` | 50 000 Kz | 200 000 Kz |
 | `vendedor` | 500 000 Kz | 2 000 000 Kz |
 
-- **O plano não chega.** Vale o menor entre ele e o nível de confiança da loja: uma loja nova vende até 50 000 Kz nos dois planos, sobe sozinha aos 150 000 com o histórico dela, e aos 500 000 só com uma visita nossa registada e 20 vendas. Até haver registo de visitas (KAM-677), nenhuma passa dos 150 000.
+- **O plano não chega.** Vale o menor entre ele e o nível de confiança da loja: uma loja nova vende até 50 000 Kz nos dois planos, sobe sozinha aos 150 000 com o histórico dela, e aos 500 000 só com 20 vendas e uma visita nossa, confirmada por duas pessoas: [`visita-a-uma-loja.md`](visita-a-uma-loja.md).
 - Acima de 20 000 Kz, uma transferência pede duas pessoas da loja. Se só houver uma, o comando diz `FALTA UMA SEGUNDA PESSOA`: liga ao dono.
 - Com a cobrança ligada (§7), quem tem assinatura passa sozinho ao `vendedor`. Uma loja que paga não volta ao `free`. **A passagem automática não diz a ninguém que falta a segunda pessoa**: antes de ligar a cobrança, vê que lojas só têm uma.
 

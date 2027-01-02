@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.69 |
+| Versão | 1.70 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -57,7 +57,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`registo-por-decidir.md`](registo-por-decidir.md), o KAM-530 o
 [`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
 [`caso-por-ver.md`](caso-por-ver.md), o KAM-676 o
-[`limite-por-entregar.md`](limite-por-entregar.md), um procedimento sem alerta, o KAM-541 o
+[`limite-por-entregar.md`](limite-por-entregar.md), um procedimento sem alerta, o KAM-677 o
+[`visita-a-uma-loja.md`](visita-a-uma-loja.md), também sem alerta, o KAM-541 o
 [`numero-por-confirmar.md`](numero-por-confirmar.md), o KAM-537 o
 [`recurso-orfao.md`](recurso-orfao.md), o KAM-547 o
 [`activacao-parada.md`](activacao-parada.md), o KAM-606 o
@@ -463,3 +464,4 @@ procedimento.
 | 1.67 | Janeiro 2027 | **KAM-656**: o [`registo-por-decidir.md`](registo-por-decidir.md) §1 e §5 dizem que os documentos também se abrem e decidem na página dos gestores, e o [`rede-privada-e-pagina-dos-gestores.md`](rede-privada-e-pagina-dos-gestores.md) diz como se põe uma pessoa com os dois perfis. | Equipa KAMBÁ (redigido por agente) |
 | 1.68 | Janeiro 2027 | **KAM-657**: o [`mensalidade.md`](mensalidade.md) §1 e §2 dizem que as mensalidades e os custos também se lêem na página dos gestores, e que um mês se confirma lá. | Equipa KAMBÁ (redigido por agente) |
 | 1.69 | Janeiro 2027 | **KAM-676**: o [`limite-por-entregar.md`](limite-por-entregar.md), em esboço e sem alerta, na lista dos que ficam fora do §13, e no [`caso-por-ver.md`](caso-por-ver.md) o cliente que diz que não recebeu. | Equipa KAMBÁ (redigido por agente) |
+| 1.70 | Janeiro 2027 | **KAM-677**: o [`visita-a-uma-loja.md`](visita-a-uma-loja.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

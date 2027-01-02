@@ -596,6 +596,8 @@ CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
 REV_RECEBEU = _revisao_por_glob("*_o_cliente_recebeu.py")
 REV_POR_ENTREGAR = _revisao_por_glob("*_dinheiro_por_entregar.py")
+#: KAM-677.
+REV_VISITA = _revisao_por_glob("*_visita_a_loja.py")
 SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
@@ -15987,11 +15989,39 @@ MUTACOES = [
      "          AFTER INSERT OR UPDATE ON platform.trust_level\n",
      "          AFTER INSERT ON platform.trust_level\n",
      "tests"),
-    # O nivel 2 atribui-se no Piloto: `test_o_nivel_2_existe_e_nao_se_atribui_no_piloto`.
-    ("confianca: o nivel 2 atribui-se no Piloto", REV_CONFIANCA,
-     "          CONSTRAINT trust_level_piloto_ck CHECK (nivel < 2),\n",
-     "",
-     "tests"),
+    # KAM-677, em `test_uma_visita_a_loja.py`; a do recalculo, no `confianca.bd.test.ts`.
+    ("visita: a base da o nivel 2 sem ela", REV_VISITA,
+     "ELSIF NEW.nivel = 2 AND NOT EXISTS (",
+     "ELSIF false AND NOT EXISTS (",
+     "tests_pagamentos"),
+    ("visita: ao nivel 2 chega-se do 0", REV_VISITA,
+     "(OLD.nivel <> 1 OR NEW.motivo",
+     "(NEW.motivo",
+     "tests_pagamentos"),
+    ("visita: quem a registou confirma-a", REV_VISITA,
+     "ELSIF v_visita.registada_por = v_operador THEN",
+     "ELSIF false THEN",
+     "tests_pagamentos"),
+    ("visita: a mesma pessoa anula-a duas vezes", REV_VISITA,
+     "ELSIF v_visita.anular_por = v_operador THEN",
+     "ELSIF false THEN",
+     "tests_pagamentos"),
+    ("visita: a variavel fica ligada depois da lista", REV_VISITA,
+     "WHERE v.estado IN ({VIVAS});\n          PERFORM set_config('app.leitura_visitas', 'off', true);",
+     "WHERE v.estado IN ({VIVAS});",
+     "tests_pagamentos"),
+    ("visita: anulada, a varredura nao olha para a loja", "packages/core-ts/src/confianca/lote.ts",
+     "OR (l.nivel = 2 AND NOT EXISTS",
+     "OR (false AND NOT EXISTS",
+     "tests_pagamentos"),
+    ("visita: anulada, o recalculo deixa a loja no nivel 2", "packages/core-ts/src/confianca/niveis.ts",
+     "(!c.niveis[2].atribuivel || f.visitada !== true)",
+     "!c.niveis[2].atribuivel",
+     "tests_lote"),
+    ("visita: decide-se na consola sem a ter visto", PORTAO,
+     'if agora_ and vistos.get(d["alvo"]) != _como_esta_a_visita(agora_[0]):',
+     "if False:",
+     "tests_pagamentos"),
     # Os de `test_uma_pessoa_muda_o_plano.py`.
     ("plano: o que e da loja perde-se ao mudar de plano", REV_PLANO,
      "SET limites = e.limites || v_limites",

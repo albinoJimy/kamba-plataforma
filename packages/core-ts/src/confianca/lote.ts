@@ -126,6 +126,7 @@ export const SQL_TENANTS_A_RECALCULAR = `
  *   milissegundo**: a base guarda microssegundos e o `decidirNivel` compara o
  *   `Date` do `pg`, que tem milissegundos. Sem o `date_trunc`, um facto no mesmo
  *   milissegundo do `desde` era candidato aqui e não descia lá (achado 4).
+ * * **A visita anulada tira do nível 2** (KAM-677), e quem está no 1 não precisa dela.
  *
  * shortcut: um sinal alto ou uma disputa aceite gravados por uma transacção que
  * começou antes de uma subida e confirmou depois dela ficam com a data **antes**
@@ -149,7 +150,9 @@ export const SQL_TENANTS_A_DESCER = `
                         AND date_trunc('milliseconds', g.criado_at) > date_trunc('milliseconds', l.desde))
           OR EXISTS (SELECT 1 FROM platform.order_state_log o
                       WHERE o.tenant_id = l.tenant_id AND o.de = 'em_disputa' AND o.para = 'reembolso_pendente'
-                        AND date_trunc('milliseconds', o.em) > date_trunc('milliseconds', l.desde)))
+                        AND date_trunc('milliseconds', o.em) > date_trunc('milliseconds', l.desde))
+          OR (l.nivel = 2 AND NOT EXISTS (SELECT 1 FROM platform.store_visit v
+                                           WHERE v.tenant_id = l.tenant_id AND v.estado = 'confirmada')))
    ORDER BY 1
 `;
 
