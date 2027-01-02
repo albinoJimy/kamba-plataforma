@@ -341,7 +341,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-641 | «o mais barato», «até 2000» e «faz desconto?» têm resposta | fix | M | P2 | 1 | — |
 | KAM-642 | «em casa» pede a entrega, e o cliente sabe onde a loja entrega e quem marca o dia | fix | S | P2 | 1 | — |
 | KAM-646 | Um «Confirmar» antigo diz que o pedido já está registado, e trocar de entrega não perde a morada | fix | S | P3 | 1 | — |
-| KAM-670 | O cliente vê o que a loja vende, sem ter de escrever o nome de um artigo | feature | M | P1 | 1 | KAM-387 |
+| KAM-670 | O cliente vê o que a loja vende, sem ter de escrever o nome de um artigo | feature | M | P1 | 1 | — |
 | KAM-671 | Quem se engana recua um passo, e a pergunta da morada tem saída à vista | fix | M | P2 | 1 | KAM-395 |
 | KAM-672 | Quem não é percebido recebe um caminho, e não só o colega | fix | S | P1 | 1 | KAM-599 |
 | KAM-673 | O nome pede-se antes do resumo, e o cliente confirma uma só vez | fix | M | P1 | 1 | KAM-394 |
