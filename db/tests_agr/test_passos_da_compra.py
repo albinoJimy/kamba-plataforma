@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import threading
+import time
 import uuid
 from types import SimpleNamespace
+from typing import Any
 
 import ligacao as ligacao_mod
 from tests import base, factories
@@ -89,16 +92,32 @@ class TestPassosDaCompra(ComBase):
             )
             return {linha[0]: tuple(linha[1:]) for linha in c.fetchall()}
 
-    def acabar_o_turno(self, passo: PassoDaVenda | None, inicio: dt.datetime) -> list[str]:
-        """Como o `turno.py`: o inicio vem do `ContextVar`. Devolve os avisos."""
+    def acabar_o_turno(self, passo: PassoDaVenda | None, inicio: dt.datetime, **opcoes: Any) -> list[str]:
+        """Como o `turno.py`: o inicio vem do `ContextVar`. Devolve os avisos, e deixa na `demorou` o que o turno esperou."""
         avisos: list[str] = []
-        porta = guarda.GuardaDoEstadoDaVenda(lambda: ligacao_mod.ligar("app"), lambda fim, _agora: fim, avisos.append)
+        porta = guarda.GuardaDoEstadoDaVenda(
+            lambda: ligacao_mod.ligar("app"), lambda fim, _agora: fim, avisos.append, **opcoes
+        )
+
+        async def turno() -> None:
+            antes = time.monotonic()
+            await porta.ao_acabar(SimpleNamespace(tenant_id=self.tenant, conversation_id=self.conversa), passo)
+            self.demorou = time.monotonic() - antes
+            await porta.acabar_de_gravar()
+
         marca = INICIO_DO_TURNO.set(inicio)
         try:
-            asyncio.run(porta.ao_acabar(SimpleNamespace(tenant_id=self.tenant, conversation_id=self.conversa), passo))
+            asyncio.run(turno())
         finally:
             INICIO_DO_TURNO.reset(marca)
         return avisos
+
+    def prender(self) -> Any:
+        """A linha da resposta trancada, como o `worker-canal` a tem enquanto fala com a Meta."""
+        presa = ligacao_mod.ligar("admin")
+        self.addCleanup(presa.close)
+        presa.cursor().execute("SELECT 1 FROM platform.agent_replies WHERE conversation_id = %s FOR UPDATE", (self.conversa,))
+        return presa
 
     # ---- o que se escreve
 
@@ -126,15 +145,29 @@ class TestPassosDaCompra(ComBase):
         self.assertEqual(self.guardados(self.conversa), ["carrinho", "carrinho"])
         self.assertEqual(self.abandono(), {"carrinho": (1, 1, 0, 0)})
 
-    def test_a_resposta_presa_por_quem_a_envia_nao_perde_o_passo_da_conversa(self) -> None:
+    def test_um_envio_demorado_nao_perde_o_passo_nem_atrasa_o_turno(self) -> None:
+        """G1 do lote 102, 2027-01-02: quatro dos seis passos de uma compra perderam-se, sem ninguem saber."""
         self.responder(self.conversa, HA_TRES_DIAS)
-        presa = ligacao_mod.ligar("admin")
-        self.addCleanup(presa.close)
-        presa.cursor().execute("SELECT 1 FROM platform.agent_replies WHERE conversation_id = %s FOR UPDATE", (self.conversa,))
-        self.assertEqual(len(self.acabar_o_turno(PassoDaVenda(ev.CARRINHO), HA_TRES_DIAS)), 1)
+        presa = self.prender()
+        solta = threading.Timer(1.5, presa.rollback)  # mais do que os 900 ms que a base da a cada escrita
+        solta.start()
+        self.addCleanup(solta.join)
+        self.assertEqual(self.acabar_o_turno(PassoDaVenda(ev.CARRINHO), HA_TRES_DIAS), [])
+        self.assertLess(self.demorou, 1.0, "o turno nao espera pelo envio")
+        self.assertEqual(self.guardados(self.conversa), ["carrinho"])
+
+    def test_o_passo_que_se_perde_diz_se_e_o_da_conversa_fica(self) -> None:
+        self.responder(self.conversa, HA_TRES_DIAS)
+        presa = self.prender()
+        self.assertEqual(self.acabar_o_turno(PassoDaVenda(ev.CARRINHO), HA_TRES_DIAS, esperas=(0.1,)), ["passo_por_gravar"])
         presa.rollback()
         self.assertEqual(guarda.ler(self.app, self.tenant, self.conversa), "carrinho")
         self.assertEqual(self.guardados(self.conversa), [None])
+
+    def test_um_turno_sem_resposta_a_que_ligar_o_passo_diz_se(self) -> None:
+        self.responder(self.conversa, HA_TRES_DIAS)
+        depois = HA_TRES_DIAS + dt.timedelta(seconds=1)
+        self.assertEqual(self.acabar_o_turno(PassoDaVenda(ev.CARRINHO), depois), ["passo_sem_resposta"])
 
     def test_todos_os_passos_cabem_na_lista_e_outro_texto_nao(self) -> None:
         import re

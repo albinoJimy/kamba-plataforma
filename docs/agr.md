@@ -1664,6 +1664,7 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
 - **Cada resposta guarda também o passo em que o turno dela ficou** (KAM-663), na `agent_replies.passo_da_venda`: a conversa só tem o
   último, e a sequência diz onde as compras param. Na entrega e nos dados leva a pergunta que se fez (a zona, a morada, o nome).
   Lê-se por loja pela `platform.abandono_por_passo(desde, ate)`, que conta tentativas acabadas: 24 horas sem passo nenhum.
+  Enquanto a resposta se envia, a linha dela está presa: o passo tenta-se outra vez depois do turno, e o que se perde fica no registo.
 
 **Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
 se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
