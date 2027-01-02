@@ -216,8 +216,7 @@ class TestCarrinhoVencido(_Passos, ComVariasLinhas):
 
 class TestS08(_Passos, ComDados):
     def test_o_nome_por_dizer(self) -> None:
-        self.diz("quero comprar uma camisa azul")
-        self.assertPasso(self.toca(self.opcao("Confirmar")), ev.IDENTIFICACAO_DO_CLIENTE)
+        self.assertPasso(self.diz("quero comprar uma camisa azul"), ev.IDENTIFICACAO_DO_CLIENTE)
         self.assertPasso(self.escreve(NOME), ev.IDENTIFICACAO_DO_CLIENTE)
 
 

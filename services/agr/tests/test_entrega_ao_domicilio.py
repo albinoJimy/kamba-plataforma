@@ -1215,8 +1215,8 @@ class TestComOsDadosDoCliente(ComDados):
         self.escreve("quero comprar uma camisa azul")
         self.toca(RECEBER)
         self.escreve(MORADA)
-        self.toca(self.opcao("Confirmar"))
-        self.assertEqual((self.texto, self.encomendas), (DOS_DADOS["nome"], 0))
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
+        self.assertEqual((self.texto.splitlines()[-1], self.encomendas), (DOS_DADOS["nome"], 0))
 
     def test_a_morada_depois_o_nome_e_o_numero_do_whatsapp(self) -> None:
         self.ate_ao_nome()
@@ -1241,8 +1241,7 @@ class TestComOsDadosDoCliente(ComDados):
                 self.assertEqual(self.com.escritas, [])
                 (morada,) = self.com.moradas.values()
                 self.assertEqual(morada["referencia"], f"{MORADA} / {dito}")
-                self.toca(self.opcao("Confirmar"))
-                self.assertEqual(self.texto, DOS_DADOS["nome"])
+                self.assertEqual(self.texto.splitlines()[-1], DOS_DADOS["nome"])
         self.escreve("João da Praça")
         self.assertEqual(self.com.escritas, [("nome", "dado", "João da Praça")])
 

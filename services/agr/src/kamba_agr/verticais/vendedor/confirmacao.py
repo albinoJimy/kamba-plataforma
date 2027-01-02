@@ -22,6 +22,7 @@ from ...tls.erros import (
 from ...tls.entrega import LEVANTAMENTO, MORADA_EM_FALTA, TAXA_MUDADA
 from ...tls.levantamento import PONTO_SEM_STOCK, factos_das_linhas
 from ...tls.meios import MOTIVOS_DO_MEIO
+from .antes_do_resumo import com_o_que_falta_saber
 from .apoio import (
     Dependencias,
     MOTIVO_UPSTREAM,
@@ -128,7 +129,9 @@ def confirm_gate(deps: Dependencias):
             # **Nao reabre o duplo toque**: um segundo toque no botao que ja criou
             # a encomenda encontra `awaiting_payment` (o `create_order` muda-o, no
             # mesmo passo em que gasta o rascunho), e cai na recusa de baixo.
-            return await _o_carrinho_outra_vez(deps, estado, STALE_CONFIRMATION)
+            return await com_o_que_falta_saber(
+                deps, estado, await _o_carrinho_outra_vez(deps, estado, STALE_CONFIRMATION)
+            )
         # O `stage` volta a `browsing`: sem isso, um segundo toque encontrava
         # `awaiting_confirm` outra vez e o unico obstaculo passava a ser o
         # `cart_id` — e dois toques no **mesmo** botao citam o mesmo carrinho.

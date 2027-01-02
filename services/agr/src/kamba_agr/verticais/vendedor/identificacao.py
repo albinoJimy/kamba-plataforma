@@ -49,6 +49,7 @@ from .apoio import (
 from .arestas import DADOS_COMPLETOS, DADOS_EM_FALTA, DADOS_INDISPONIVEIS
 from .carrinho import _o_carrinho_outra_vez
 from .frases_do_carrinho import _NADA_A_ALTERAR
+from .escolha import _so_fala_do_artigo
 from .guardado import pede_o_carrinho
 from .leitura import (
     _CORTESIA,
@@ -60,12 +61,15 @@ from .leitura import (
     pediu_cancelamento,
     pergunta_o_que_vende,
     quer_cancelar,
+    quer_pagar_o_carrinho,
     quer_voltar,
     sem_acento_minusculo,
 )
-from .leitura_da_entrega import e_de_morada
+from .leitura_da_entrega import ENTREGAR, LEVANTAR, MUDAR, NOUTRO_SITIO, OUTRA_MORADA, PRECO, e_de_morada
+from .leitura_da_entrega import ler as ler_da_entrega
 from .perguntas import perguntar
-from .textos import BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
+from .quantidade import ler_quantidade
+from .textos import BOTAO_CANCELAR, BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
 
 #: Os passos. Sao os campos do COM, menos o `outro_numero`, que tambem se guarda no `numero`.
 OUTRO_NUMERO: Final = "outro_numero"
@@ -87,7 +91,7 @@ _OUTRA_COISA: Final = ("humano", "info_loja", "comprar", "preco_stock", "encomen
 
 _APRESENTA_SE: Final = re.compile(
     r"^\W*(?:(?:ola|oi|bom dia|boa tarde|boa noite|sim)\W+)?"
-    r"(?:(?:eu )?(?:chamo-me|me chamo|chamo me)|(?:o )?meu nome (?:completo )?(?:e|:)|nome(?: completo)?\s*:|(?:eu )?sou (?:o|a)|e (?:o|a))\s+"
+    r"(?:(?:eu )?(?:chamo-me|me chamo|chamo me)|(?:o )?meu nome (?:completo )?(?:e|:)|nome(?: completo)?\s*:|(?:eu )?sou (?:o|a)|e (?:o|a)(?=[^?]*$))\s+"
 )
 #: Quem nao quer dizer. **Antes do cancelamento**: «não quero dar o nome» nao larga o carrinho.
 _RECUSA: Final = re.compile(
@@ -128,6 +132,14 @@ _COMECA_UMA_FRASE: Final = frozenset(
     "meu minha e é parar para sair boa bom muito muita obrigado obrigada desculpa desculpe desisto deixa "
     "quanto custa compra comprar entrega entregar paguei pagar".split()
 )
+#: Como comeca quem muda o pedido que tem a frente. Ninguem se chama assim.
+_MUDA_O_PEDIDO: Final = re.compile(
+    r"^\W*(?:(?:afinal|entao|ok|antes) )?(?:tir(?:a|e|ar|em)|retir(?:a|e|ar)|remov(?:e|er|a)|junt(?:a|e|ar)|"
+    r"acrescent(?:a|e|ar)|adicion(?:a|e|ar)|alter(?:a|e|ar)|mud(?:a|e|ar)|troc(?:a|ar)|troque|corrig(?:e|ir)|corrija|"
+    r"finaliz(?:a|e|ar)|outr[ao]s?|desconto|mais (?:um|uma|dois|duas|produtos?|artigos?|coisas?)|menos)\b"
+)
+#: O que a `leitura_da_entrega` le como uma ordem sobre a entrega, e nao como um sitio ou outra conversa.
+_DA_ENTREGA: Final = (LEVANTAR, ENTREGAR, MUDAR, NOUTRO_SITIO, OUTRA_MORADA, PRECO)
 #: Palavras de ligacao de um nome: um pedaco que comece por uma continua o de antes.
 _LIGA_O_NOME: Final = ("da", "de", "do", "das", "dos", "e")
 #: O que se cola a seguir a apresentacao: «chamo-me Ana e quero saber o preço».
@@ -312,6 +324,14 @@ def _mal_dito(texto: str, campo: str) -> Lida:
     return Lida("duvida" if _DUVIDA.search(sem_acento_minusculo(texto)) else "invalido", campo)
 
 
+def _mexe_no_pedido(texto: str) -> bool:
+    """KAM-673. Com o carrinho a vista, «tira a camisa», «alterar», «são 3» e «levantar» sao sobre ele."""
+    dito = sem_acento_minusculo(texto)
+    if _MUDA_O_PEDIDO.match(dito) or quer_pagar_o_carrinho(texto) or ler_da_entrega(texto).tipo in _DA_ENTREGA:
+        return True
+    return _so_fala_do_artigo(dito, "") and ler_quantidade(texto, "", resposta=True).valor is not None
+
+
 def _ler_nome(texto: str) -> Lida | None:
     nome, inequivoco = _nome(texto)
     # Antes dos assuntos: «Domingos Preço» e «Osvaldo Remédio» sao pessoas.
@@ -319,7 +339,7 @@ def _ler_nome(texto: str) -> Lida | None:
         return Lida("dado", "nome", nome)
     if _RECUSA.match(sem_acento_minusculo(texto)):
         return Lida("recusa", "nome")
-    if not _segue(texto) or _quer_outra_coisa(texto):
+    if not _segue(texto) or _quer_outra_coisa(texto) or _mexe_no_pedido(texto):
         return None
     if nome is None or e_saudacao(texto):
         # Uma frase comprida e outra conversa, e o modelo que a leia.
@@ -792,6 +812,26 @@ async def antes_da_encomenda(deps: Dependencias, estado: Mapping[str, Any]) -> d
     return _pergunta(deps, estado, {"passo": None, "em": 0}, falta[0], None)
 
 
+async def perguntar_com_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-673. A pergunta do que falta, ao lado do carrinho que ia sair com o «Confirmar»; vazio se nada falta.
+
+    Sem se saber, tambem e vazio: o carrinho sai com o botao, e o `confirm_gate` volta a perguntar ao COM.
+    """
+    try:
+        falta = await _chamar(deps, estado, "falta")
+    except Exception:  # noqa: BLE001 — a porta ja o registou
+        return {}
+    if not falta:
+        return {}
+    delta = _pergunta(deps, estado, {"passo": None, "em": 0}, falta[0], None)
+    return {**delta, "identificacao": {**delta["identificacao"], "com_o_carrinho": True}}
+
+
+def vai_com_o_carrinho(estado: Mapping[str, Any]) -> bool:
+    """Se a pergunta deste turno sai por baixo do carrinho, e nao sozinha."""
+    return bool((estado.get("identificacao") or {}).get("com_o_carrinho"))
+
+
 # --------------------------------------------------------------- o `compose`
 
 
@@ -801,8 +841,11 @@ def notas_do_turno(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [{"type": "text", "text": TEXTOS_DOS_DADOS[nota]} for nota in notas]
 
 
-def blocos_da_pergunta(estado: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
-    """A pergunta aberta, com o motivo de se repetir e os botoes dela. **Nunca repete um valor.**"""
+def blocos_da_pergunta(estado: Mapping[str, Any], mudar: str | None = None) -> tuple[dict[str, Any], ...]:
+    """A pergunta aberta, com o motivo de se repetir e os botoes dela. **Nunca repete um valor.**
+
+    `mudar` e o botao do carrinho que se ve por cima (KAM-673): uma pergunta de texto livre leva-o, e o «Cancelar».
+    """
     pergunta = estado.get("identificacao") or {}
     passo, motivo = pergunta["passo"], pergunta.get("motivo")
     textos = [TEXTOS_DOS_DADOS[nota] for nota in pergunta.get("notas") or ()]
@@ -824,6 +867,8 @@ def blocos_da_pergunta(estado: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
         blocos.append(perguntar("numero_do_cliente", ids=ids, saidas=colega))
     elif passo in SALTAM_SE:
         blocos.append(perguntar("dado_opcional", ids=(f"{PREFIXO_DE_SALTAR}{passo}",)))
+    elif mudar is not None:
+        blocos.append(perguntar("confirmar", ids=(mudar, BOTAO_CANCELAR)))
     elif motivo is not None and motivo != "falha":
         blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
     return tuple(blocos)

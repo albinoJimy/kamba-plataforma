@@ -1480,7 +1480,7 @@ não se diz.
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
 ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
 
-**Os dados do cliente (KAM-394, atrás de `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada).** Um «Confirmar» válido pergunta ao COM o que
+**Os dados do cliente (KAM-394, atrás de `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada).** Desde o KAM-673, o carrinho que ia sair com o «Confirmar» pergunta antes ao COM o que falta (`antes_do_resumo.py`): se falta alguma coisa, sai com o total, a pergunta no lugar do botão, e «Alterar» e «Cancelar» por baixo. Se o COM não responde, sai com o botão, e a porta de baixo fica. Um «Confirmar» válido pergunta ao COM o que
 falta saber do cliente (`dados_do_cliente.py`) e, se faltar algum campo, a encomenda não se cria (`vendedor/identificacao.py`).
 Pergunta-se um de cada vez: o nome, o número («Usar este número» ou «Outro número»), e o que a loja ligou: o NIF, que não se
 salta, e o segundo contacto, o email e as observações, que levam «Saltar». No fim volta o carrinho com o botão dele, porque só um
@@ -1675,7 +1675,7 @@ encomendas) faz-se pelo pedido registado, dentro do prazo interno.
 **A entrega ao domicílio (KAM-395, atrás de `KAMBA_ENTREGA_AO_DOMICILIO`, desligada).** Com o carrinho feito, o `cart_build` pede ao
 COM o que a loja oferece e pergunta uma coisa de cada vez (`vendedor/entrega.py`): levantar ou receber, a zona com o preço dela, o
 bairro se a zona tiver mais de um, e a rua com um ponto de referência, ou a localização do WhatsApp. O que só tem uma resposta não se
-pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; os dados do cliente (KAM-394) vêm a seguir a esse toque.
+pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; os dados do cliente (KAM-394) perguntam-se com o carrinho à vista, antes de haver esse botão (KAM-673).
 
 - **O modelo nunca vê a morada, nem ela fica na conversa gravada.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada, com
   o `separar_a_morada`, e deixa `[MORADA]`. O texto vive só nesse turno (`MORADAS_POR_GUARDAR`). O destino escrito («Viana») tem o
@@ -3415,3 +3415,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |
 | 1.131 | 2027-01-01 | KAM-638 a KAM-642, KAM-645, KAM-646, KAM-659 | §7-B: acrescentar sem verbo, falar de pagar, o preço sozinho, o dia da entrega, a morada de quem passou por levantar, e o que se diz ao dono; o grafo do Vendedor passa a 1.31.1 |
 | 1.134 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.2 |
+| 1.135 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |

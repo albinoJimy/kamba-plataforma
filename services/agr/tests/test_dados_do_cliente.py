@@ -176,12 +176,12 @@ class ComDados(ComVariasLinhas):
     def escreve(self, texto: str) -> dict[str, Any]:
         return self.lote(texto)
 
-    def confirmar(self) -> str:
-        """Um carrinho e o «Confirmar» dele. Devolve o botao."""
+    def confirmar(self) -> None:
+        """Um carrinho: com tudo sabido toca-se no «Confirmar»; senao a pergunta ja vem por baixo dele (KAM-673)."""
         self.diz("quero comprar uma camisa azul")
-        botao = self.opcao("Confirmar")
-        self.toca(botao)
-        return botao
+        botao = next((b for b in self.botoes if titulo_do_botao(b) == "Confirmar"), None)
+        if botao is not None:
+            self.toca(botao)
 
     @property
     def encomendas(self) -> int:
@@ -190,8 +190,8 @@ class ComDados(ComVariasLinhas):
 
 class TestAntesDaEncomenda(ComDados):
     def test_caminho_feliz_pede_o_nome_confirma_o_numero_e_so_o_toque_encomenda(self) -> None:
-        velho = self.confirmar()
-        self.assertEqual((self.texto, self.botoes, self.encomendas), (T["nome"], (), 0))
+        self.confirmar()
+        self.assertEqual((self.texto.splitlines()[-1], self.encomendas), (T["nome"], 0))
         self.escreve(NOME)
         self.assertEqual(self.texto, T["numero"])
         self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Usar este número", "Outro número"])
@@ -202,7 +202,6 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.encomendas, 0)
         self.assertEqual(self.com.escritas, [("nome", "dado", NOME), ("numero", "whatsapp", None)])
         self.assertIn(self.opcao("Confirmar"), self.botoes)
-        self.assertTrue(velho)
         self.toca(self.opcao("Confirmar"))
         self.assertEqual(self.encomendas, 1)
         self.assertEqual(self.registados, [], "nada se regista, e muito menos o nome")
@@ -375,6 +374,72 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.com.ficha["nome"], ("dado", NOME))
 
 
+class TestAntesDoResumo(ComDados):
+    """KAM-673. O que falta pergunta-se com o carrinho a vista, e o «Confirmar» so sai quando ja encomenda."""
+
+    def titulos(self) -> list[str]:
+        return [titulo_do_botao(b) for b in self.botoes]
+
+    def test_um_so_confirmar_para_quem_compra_pela_primeira_vez(self) -> None:
+        confirmar = 0
+        self.diz("quero comprar uma camisa azul")
+        confirmar += "Confirmar" in self.titulos()
+        self.assertIn("Camisa Azul", self.texto)
+        self.assertIn("Total: 12 500 Kz", self.texto)
+        self.assertEqual(self.texto.splitlines()[-1], T["nome"])
+        self.assertEqual(self.titulos(), ["Mudar carrinho", "Cancelar"])
+        self.escreve(NOME)
+        confirmar += "Confirmar" in self.titulos()
+        self.toca(BOTAO_ESTE_NUMERO)
+        confirmar += "Confirmar" in self.titulos()
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual((confirmar, self.encomendas), (1, 1))
+
+    def test_com_o_nome_sabido_falta_so_o_numero(self) -> None:
+        self.com.ficha = {"nome": ("dado", NOME)}
+        self.diz("quero comprar uma camisa azul")
+        self.assertEqual(self.texto.splitlines()[-1], T["numero"])
+        self.assertEqual(self.titulos(), ["Usar este número", "Outro número"])
+
+    def test_sem_se_saber_o_que_falta_o_resumo_sai_e_a_porta_fica(self) -> None:
+        self.com.caidas = {FALTA}
+        self.diz("quero comprar uma camisa azul")
+        self.assertIn("Confirmar", self.titulos())
+        self.assertNotIn(T["nome"], self.texto)
+        self.com.caidas = set()
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual((self.texto, self.encomendas), (T["nome"], 0))
+
+    def test_o_que_se_escreve_sobre_o_carrinho_nao_e_o_nome(self) -> None:
+        for dito, espera in (
+            ("3", "3 unidades"), ("tira a camisa", "O carrinho está vazio"), ("finalizar", T["nome"]), ("mais uma", "2 unidades"),
+        ):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                self.escreve(dito)
+                self.assertEqual(self.com.escritas, [])
+                self.assertIn(espera, self.texto)
+                self.assertNotIn(T["nome_invalido"], self.texto)
+
+    def test_o_mudar_e_o_cancelar_por_baixo_da_pergunta_funcionam(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        mudar = self.opcao("Mudar carrinho")
+        self.toca(mudar)
+        self.assertNotIn(T["nome"], self.texto)
+        self.toca("cancelar")
+        final = self.escreve("bom dia")
+        self.assertIsNone(final.get("cart"))
+        self.assertEqual(self.com.escritas, [])
+
+    def test_um_confirmar_antigo_diz_que_ja_nao_vale_e_pergunta_o_que_falta(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        self.toca("confirm:ANTIGO")
+        self.assertIn("já não está válida. Este é o carrinho", self.texto)
+        self.assertEqual(self.texto.splitlines()[-1], T["nome"])
+        self.assertEqual(self.encomendas, 0)
+
+
 class TestONumero(ComDados):
     def setUp(self) -> None:
         super().setUp()
@@ -407,7 +472,7 @@ class TestOsOpcionais(ComDados):
         self.confirmar()
 
     def test_saltam_se_por_toque_e_por_escrito(self) -> None:
-        self.assertEqual(self.texto, T["segundo_contacto"])
+        self.assertEqual(self.texto.splitlines()[-1], T["segundo_contacto"])
         self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar"])
         self.toca(self.botoes[0])
         self.escreve("não tenho")
@@ -683,6 +748,11 @@ class TestALeitura(unittest.TestCase):
         # KAM-587: um comando nao e um dado.
         ("nome", "menu", None),
         *(("nome", dito, None) for dito in ("mostra o catálogo", "catálogo", "ver os produtos")),  # KAM-670
+        # KAM-673: com o carrinho a vista, isto e sobre ele.
+        *(("nome", dito, None) for dito in (
+            "tira a camisa", "alterar", "mudar", "afinal são 3", "3", "mais uma", "finalizar", "levantar",
+            "prefiro ir buscar", "entrega", "mudar para entrega", "junta uma saia", "outro ponto", "desconto",
+        )),
         ("nome", "voltar", ("invalido", "nome", None)),
         ("observacoes", "menu", None),
         ("observacoes", "voltar", ("invalido", "observacoes", None)),
