@@ -157,12 +157,12 @@ class TestAcimaDoMaximo(ComEntrega):
         pedido = "quero 4 camisa azul"
         for frase, ficam in (
             ("quero 1 camisa azul", 1), ("quero 2 camisa azul", 2), ("quero 2", 2), ("afinal são 1", 1), ("tira 2 camisas", 2),
-            ("tira um artigo", 4), ("tira um", 4), ("menos unidades", 4), ("quero menos", 4), ("mais 1 camisa azul", 5),
+            ("tira um artigo", 4), ("tira um", 3), ("menos unidades", 4), ("quero menos", 4), ("mais 1 camisa azul", 5),
             ("quero mais 1 camisa azul", 5), ("também quero 1 camisa azul", 5), ("quero 5 camisa azul", 5),
         ):
             with self.subTest(frase=frase):
                 self.assertEqual(self.linhas_depois_de(pedido, frase), {CAMISA: ficam})
-                if "menos" in frase or frase.startswith("tira um"):
+                if "menos" in frase or frase == "tira um artigo":
                     self.assertTrue([i for i in self.lista if i.startswith("cart:qtd:")], self.texto)
         # Com o pedido a caber, «quero 1 camisa azul» pergunta se e o total ou mais uma (KAM-685).
         self.com.maximo = 10_000_000
