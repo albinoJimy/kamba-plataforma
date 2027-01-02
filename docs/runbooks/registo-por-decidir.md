@@ -59,7 +59,7 @@ O que olhar em cada razão:
 | `software_de_edicao` | o ficheiro passou por um editor de imagens |
 | `iban_invalido`, `nome_titular_divergente` | a conta e o titular |
 | `actividade_incoerente` | a actividade do alvará e a categoria da loja |
-| `confianca_baixa` | leu-se mal, ou o papel não tem as etiquetas que conhecemos. Costuma ser a fotografia, e não o dono |
+| `confianca_baixa` | leu-se mal, ou o papel não tem as etiquetas que conhecemos. Costuma ser a fotografia, e não o dono. **Um alvará emitido desde 23/08/2023 não tem data de validade** e cai sempre aqui: confirma que diz «tempo indeterminado». Um mais antigo tem prazo: confirma que não passou |
 | `ilegivel` | três ficheiros do mesmo documento não se leram (KAM-692). **Nenhum dado dele foi conferido**: compara tu o NIF, o nome e a validade com o resto. Se também não o lês, `pedir-documento` |
 
 ## 3. O que acontece a seguir

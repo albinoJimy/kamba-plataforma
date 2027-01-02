@@ -14693,6 +14693,10 @@ MUTACOES = [
      "OR (bool_or(t.esgotado) AND NOT EXISTS (",
      "OR (false AND NOT EXISTS (",
      "tests_integracao"),
+    ("documentos: um alvara sem validade aprova-se sozinho", "packages/core-ts/src/kyc/regras.ts",
+     "else if (PODEM_FALTAR.includes(c) && !d[tipo]",
+     "else if (false && !d[tipo]",
+     "tests_integracao"),
     # ------------------------------------------------------------- KAM-444
     ("contratos: aceita-se um texto que nao se abriu", "packages/core-ts/src/contratos/aceite.ts",
      "  for (const tipo of porAceitar) {\n    const documento = vigentes.get(tipo) as Documento;\n    const aberto",

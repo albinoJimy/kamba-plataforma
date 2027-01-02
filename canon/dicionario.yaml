@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.402"
+versao_dicionario: "1.403"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16881,11 +16881,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.57"
     conceito: "Versão das regras"
-    canonico: "kyc_check.versao_regras, SemVer; VERSAO_DAS_REGRAS = 1.1.0"
+    canonico: "kyc_check.versao_regras, SemVer; VERSAO_DAS_REGRAS = 1.2.0"
     literais:
       - "kyc_check.versao_regras"
       - "VERSAO_DAS_REGRAS"
-      - "1.1.0"
+      - "1.2.0"
     nomes:
       - "kyc_check.versao_regras"
       - "VERSAO_DAS_REGRAS"

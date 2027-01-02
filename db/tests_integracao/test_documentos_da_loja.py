@@ -482,6 +482,21 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(r["estado"]["etapa"], "pessoa")
         self.assertIn("imagem_reutilizada", self.uma("SELECT motivo_interno FROM platform.review_case WHERE onboarding_id = %s", registo))
 
+    def test_um_alvara_por_tempo_indeterminado_vai_a_uma_pessoa(self) -> None:
+        """KAM-695: os alvaras de 2023 em diante nao trazem data, e a maquina nao os aprova sozinha."""
+        registo, dono, papel = self.registar()
+        for tipo in TIPOS:
+            linhas = ["FIRMA: LOJA DA RITA", "TITULAR: RITA MANUEL DOS SANTOS", "ACTIVIDADE: COMERCIO GERAL", "VALIDO POR TEMPO INDETERMINADO"]
+            if tipo == "alvara":
+                png = documentos.papel(linhas, papel.semente * 10 + 1, "PNG")
+                self.leitor.textos.append((documentos._padrao(png), linhas))
+                r = self.enviar(dono, tipo, png)
+            else:
+                r = self.enviar(dono, tipo, papel(tipo))
+            self.assertTrue(r["aceite"] and r["legivel"], (tipo, r))
+        self.assertEqual(r["estado"]["etapa"], "pessoa")
+        self.assertIn("marcas=confianca_baixa;", self.uma("SELECT motivo_interno FROM platform.review_case WHERE onboarding_id = %s", registo))
+
     def test_o_que_nao_se_le_repete_se(self) -> None:
         registo, dono, papel = self.registar()
         em_branco = documentos.papel([], papel.semente * 10 + 9)

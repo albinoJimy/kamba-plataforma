@@ -273,6 +273,23 @@ describe("idempotencia por sha256 (DoD 4)", () => {
   });
 });
 
+describe("KAM-695: o alvara por tempo indeterminado", () => {
+  it("entra com a validade por extenso ou sem ela, e vai sempre a uma pessoa", async () => {
+    for (const fim of [["VALIDADE: TEMPO INDETERMINADO"], ["VALIDADE: INDETERMINADA"], ["VALIDO POR TEMPO INDETERMINADO"], []]) {
+      const m = montar();
+      m.juntar(GENUINO);
+      const linhas = [...GENUINO.linhas.alvara.filter((l) => !l.startsWith("VALIDADE")), ...fim];
+      for (const t of TIPOS) {
+        const r = await m.servico.receber(GENUINO.id, t, t === "alvara" ? desenhar({ linhas, fundo: 7, ruido: 0, semente: 7 }) : GENUINO.documentos[t]);
+        assert.equal(r.estado, "lido", `${t}: ${fim.join()}`);
+      }
+      const d = await m.servico.decidir(GENUINO.id);
+      assert.ok(d.estado === "decidido" && d.avaliacao.resultado === "fila" && d.aprovacao === null, fim.join());
+      assert.deepEqual(d.avaliacao.marcas, ["confianca_baixa"]);
+    }
+  });
+});
+
 describe("KAM-693: documentos certos sem os dois pontos", () => {
   const semDoisPontos = (c: CasoSintetico, t: (typeof TIPOS)[number], semente: number) =>
     desenhar({ linhas: c.linhas[t].map((l) => l.replace(":", "")), fundo: semente, ruido: 0, semente });

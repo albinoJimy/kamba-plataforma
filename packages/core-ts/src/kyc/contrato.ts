@@ -88,6 +88,16 @@ export const CAMPOS_EXIGIDOS: Readonly<Record<TipoDeDocumento, readonly NomeDoCa
 };
 
 /**
+ * Os exigidos que, se faltarem, não tornam o documento ilegível: mandam o caso a uma pessoa (KAM-695).
+ *
+ * Um alvará emitido desde 2023-08-23 vale por tempo indeterminado (Decreto Presidencial 172/23, arts. 20.º e 25.º,
+ * a confirmar por parecer) e não traz data. Pedir outra fotografia não a fazia aparecer. **Nunca aprova sozinho**:
+ * a máquina não distingue um alvará sem prazo de um cuja data não leu. shortcut: todos os novos vão a uma pessoa,
+ * rever quando se vir um alvará verdadeiro.
+ */
+export const PODEM_FALTAR: readonly NomeDoCampo[] = ["validade_alvara"];
+
+/**
  * As marcas. Lista **fechada**: uma marca nova é um diff, nunca uma cadeia
  * inventada no sítio de uso. Domínio dos elementos de `kyc_check.flags`.
  */
@@ -129,7 +139,7 @@ export const MARCAS: readonly Marca[] = [...REGRAS_DURAS, ...REGRAS_PONDERADAS, 
  * dizer com que regras foi decidido. A *eval* do conjunto sintético prende esta
  * versão — mudá-la sem a correr de novo é um ensaio vermelho.
  */
-export const VERSAO_DAS_REGRAS = "1.1.0";
+export const VERSAO_DAS_REGRAS = "1.2.0";
 
 /** Os limiares. Todos *proposta*. Ver a nota do módulo. */
 export interface Limiares {

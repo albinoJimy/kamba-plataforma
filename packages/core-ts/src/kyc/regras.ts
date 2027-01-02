@@ -16,6 +16,8 @@ import { Nif } from "../inscricao/identificadores.ts";
 
 import {
   CAMPOS_EXIGIDOS,
+  OUTRAS_MARCAS,
+  PODEM_FALTAR,
   REGRAS_DURAS,
   TIPOS_DE_DOCUMENTO,
   type Campos,
@@ -210,6 +212,8 @@ export function avaliar(entrada: EntradaDasRegras): Avaliacao {
     for (const c of CAMPOS_EXIGIDOS[tipo]) {
       const campo = d[tipo].campos[c];
       if (campo !== undefined) confiancas.push(campo.conf);
+      // O alvará lido sem validade (KAM-695). O que não se leu já diz a razão dele, e não precisa de outra.
+      else if (PODEM_FALTAR.includes(c) && !d[tipo].marcas.some((m) => (OUTRAS_MARCAS as readonly Marca[]).includes(m))) invalido = true;
     }
     if (d[tipo].invalidos.length > 0) invalido = true;
   }

@@ -468,6 +468,7 @@ antes_de_abrir:
   - KAM-690
   - KAM-692
   - KAM-693
+  - KAM-695
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399

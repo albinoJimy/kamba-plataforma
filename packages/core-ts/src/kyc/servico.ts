@@ -24,6 +24,7 @@ import { descodificarPng, FicheiroInvalidoError } from "./png.ts";
 import { avaliar, motivoPublico, type Avaliacao, type DocumentoLido, type MotivoPublico } from "./regras.ts";
 import {
   CAMPOS_EXIGIDOS,
+  PODEM_FALTAR,
   LIMIARES_POR_OMISSAO,
   OrcamentoExcedidoError,
   TIPOS_DE_DOCUMENTO,
@@ -279,7 +280,8 @@ export class ServicoKyc {
       CAMPOS_EXIGIDOS[tipo].some((c) => {
         if (conteudo.invalidos.includes(c)) return false;
         const campo = conteudo.campos[c];
-        return campo === undefined || campo.conf < this.#l.confiancaDeLeitura;
+        if (campo === undefined) return !PODEM_FALTAR.includes(c);
+        return campo.conf < this.#l.confiancaDeLeitura;
       });
     if (ilegivel) marcas.push("ilegivel");
 

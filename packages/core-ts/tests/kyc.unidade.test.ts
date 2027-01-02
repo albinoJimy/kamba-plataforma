@@ -116,6 +116,15 @@ describe("regras duras e ponderadas (criterios 4 e 5)", () => {
     assert.equal(comValidade("09/11/2026").recomendacao, "pedir_documentos");
   });
 
+  it("alvara sem validade vai a uma pessoa (KAM-695)", () => {
+    const base = { nome_negocio: "Boutique Gomes", nome_titular: "Ana Gomes Lopes", actividade: "Vestuario" };
+    const sem = avaliar(entrada({ alvara: doc(base) }));
+    assert.deepEqual([sem.marcas, sem.resultado, sem.recomendacao], [["confianca_baixa"], "fila", "pedir_documentos"]);
+    assert.deepEqual(avaliar(entrada({ alvara: { ...doc(base), marcas: ["software_de_edicao"] } })).marcas, ["confianca_baixa", "software_de_edicao"], "a pessoa le as duas razoes");
+    // O que nao se leu ja diz a razao dele.
+    assert.deepEqual(avaliar(entrada({ alvara: { ...doc(base), marcas: ["ilegivel"] } })).marcas, ["ilegivel"]);
+  });
+
   it("phash e software de edicao chegam como marcas do ficheiro e sao duras", () => {
     for (const m of ["imagem_reutilizada", "software_de_edicao"] as const) {
       const base = entrada().documentos.bi;
