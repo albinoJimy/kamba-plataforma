@@ -834,6 +834,25 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
+#: KAM-654: responder a um caso. Quem nao tem chave nao ve o caso nem assina, e o porteiro nao aceita um texto por assinar.
+ROTAS_DAS_DECISOES_DA_GESTAO = (
+    *(f"rota:onboarding-web:gestao/rotas_das_decisoes:comCaso:{rota}"
+      for rota in ("GET:/decidir/:lista/:id/:resposta", "POST:/decidir/:lista/:id/:resposta", "POST:/assinar")),
+    *(f"rota:onboarding-web:gestao/porteiro:{rota}"
+      for rota in ("criarPorteiro:GET:/healthz", "criarPorteiro:GET:/numero", "decidir:POST:/decidir")),
+)
+
+registar_caso(
+    id="X-01/ts/gestao-decisoes",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DAS_DECISOES_DA_GESTAO,
+    fn=_caso_ts("gestao-decisoes", ROTAS_DAS_DECISOES_DA_GESTAO, com_idor=True, aceitaveis=(403,), aceitaveis_por_item={
+        ROTAS_DAS_DECISOES_DA_GESTAO[3]: (200,), ROTAS_DAS_DECISOES_DA_GESTAO[4]: (200,)}),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
 registar_caso(
     id="X-01/ts/gestao",
     bateria="X-01",

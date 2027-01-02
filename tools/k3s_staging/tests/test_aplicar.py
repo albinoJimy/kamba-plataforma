@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -260,7 +261,7 @@ class TestAplicar(Ensaio):
             for v in o.get("spec", {}).get("template", {}).get("spec", {}).get("volumes", []):
                 if "configMap" in v and v["configMap"]["name"] == gerar.PESSOAS_DA_GESTAO:
                     # KAM-653: a lista de quem entra na pagina dos gestores e do servidor, e a instalacao nao lhe mexe.
-                    self.assertEqual((nome, v["configMap"]["optional"], v["configMap"]["name"] in mapas), ("gestao", True, False))
+                    self.assertEqual((nome in gerar.DA_GESTAO, v["configMap"]["optional"], v["configMap"]["name"] in mapas), (True, True, False))
                 elif "configMap" in v:
                     self.assertIn(v["configMap"]["name"], mapas)
                 for f in v.get("projected", {}).get("sources", []):
@@ -512,11 +513,10 @@ class TestAplicar(Ensaio):
 
     def test_a_senha_da_pagina_dos_gestores_chega_ao_bootstrap_se_o_secret_a_tiver(self):
         """KAM-652: sem ela o `bootstrap` desligava o papel em cada instalacao, sem o dizer."""
-        nome = "KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"
-        for ha in (False, True):
+        for nome, ha in itertools.product(("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD"), (False, True)):
             cluster = Falso()
             cluster.chaves += [nome] if ha else []
-            with self.subTest(ha=ha):
+            with self.subTest(nome=nome, ha=ha):
                 self.assertEqual(self.aplicar(cluster)[0], 0)
                 jobs = [o for o in cluster.aplicados if o["kind"] == "Job"]
                 itens = [{i["key"] for v in j["spec"]["template"]["spec"]["volumes"] for s in v.get("projected", {}).get("sources", [])

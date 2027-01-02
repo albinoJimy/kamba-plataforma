@@ -1,7 +1,7 @@
 /**
  * O processo que confere as decisões da página dos gestores (KAM-654): `node services/onboarding-web/src/gestao-porteiro.ts`.
  *
- * Só a página lhe chega, pela rede da pilha. O que faz está em `./gestao/porteiro.ts`, e o arranque em `./gestao/processo.ts`.
+ * Só a página o chama, pela rede da base. Quem lá chegar sem a assinatura de uma pessoa da lista não consegue nada. O que faz está em `./gestao/porteiro.ts`, e o arranque em `./gestao/processo.ts`.
  */
 
 import { codigoDaBase, instalar } from "@kamba/core-ts/logger";

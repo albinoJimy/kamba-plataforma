@@ -157,7 +157,7 @@ export function paginaDoMotivo(nonce: string, pessoa: string, c: Caso, r: Respos
   const verifica = regraDe(r.comando)?.semVerificar !== true;
   return folha(nonce, r.nome, pessoa, html`${cabeca(c, r)}
 ${antes.erro === "" ? "" : html`<p class="urgente" role="alert">${antes.erro}</p>`}
-<section><h2>O caso agora</h2>${factosDe(c.factos)}</section>
+${c.factos.length === 0 ? "" : html`<section><h2>O caso agora</h2>${factosDe(c.factos)}</section>`}
 ${verifica && c.antes.length > 0 ? html`<section><h2>Antes de decidir</h2><ol>${c.antes.map((p) => html`<li>${p}</li>`)}</ol></section>` : ""}
 <form class="ficha" method="post" action="${caminhoDe(c, r)}">
 <input type="hidden" name="vista" value="${c.vista}"><input type="hidden" name="lido" value="${JSON.stringify(c.factos)}">

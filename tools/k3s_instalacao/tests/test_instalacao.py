@@ -512,7 +512,7 @@ class TestOQueSeVersiona(unittest.TestCase):
         publicos += sorted((RAIZ / "infra").rglob("Caddyfile*"))
         self.assertGreaterEqual(len(publicos), 6)
         for ficheiro in publicos:
-            self.assertNotRegex(ficheiro.read_text(encoding="utf-8"), r"(?i)\bgestao:|traefik-gestao|DOMINIO_DA_GESTAO|3019", str(ficheiro))
+            self.assertNotRegex(ficheiro.read_text(encoding="utf-8"), r"(?i)\bgestao(-porteiro)?:|traefik-gestao|DOMINIO_DA_GESTAO|3019|3020", str(ficheiro))
         dela = (INSTALACAO / "manifestos" / "entrada-da-gestao.yaml").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"ingressClassName: (\S+)", dela), ["traefik-gestao"])
         self.assertEqual(re.findall(r"--providers\.kubernetesingress\.ingressclass=(\S+)", dela), ["traefik-gestao"])

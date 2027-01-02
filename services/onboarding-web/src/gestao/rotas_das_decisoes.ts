@@ -39,7 +39,6 @@ function factosLidos(texto: string): readonly Facto[] {
 }
 
 export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Entrada, porteiro: Porteiro): void {
-  const CAMINHO = "/decidir/:lista/:id/:resposta";
   const deFora = (nonce: string): Resposta => [403, paginaSimples(nonce, "Nada mudou", "Este pedido não veio desta página. Abra o caso e responda outra vez.", ["/", "Voltar à lista"])];
 
   /** Relê a lista, e dá o caso e a resposta se ainda se puder responder assim. */
@@ -52,9 +51,9 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
       return caso === undefined || opcao === undefined ? naoHa(nonce) : fazer(nonce, gestor, caso, opcao);
     });
 
-  app.get(CAMINHO, (c) => comCaso(c, async (nonce, gestor, caso, opcao) => [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", erro: "" })]));
+  app.get("/decidir/:lista/:id/:resposta", (c) => comCaso(c, async (nonce, gestor, caso, opcao) => [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", erro: "" })]));
 
-  app.post(CAMINHO, (c) =>
+  app.post("/decidir/:lista/:id/:resposta", (c) =>
     comCaso(c, async (nonce, gestor, caso, opcao) => {
       const f = await formulario(c, entrada, CORPO_MAXIMO);
       if (f === null) return deFora(nonce);

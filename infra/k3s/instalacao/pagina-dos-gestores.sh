@@ -10,6 +10,7 @@
 # Cada vez a pagina para uns segundos e toda a gente volta a entrar; a consola nao da por nada.
 #
 # Em `prod` exige a ordem do fundador, por escrito, menos para tirar chaves: fechar nunca espera por ninguem.
+# Liga e desliga tambem o `gestao-porteiro` (KAM-654), que confere as assinaturas com a mesma lista.
 # Sai com 3 quando recusa o ambiente ou a ordem, com 2 quando a configuracao ou a lista nao servem e com 1 no resto. Se a
 # pagina nao abrir, fica desligada.
 set -euo pipefail
@@ -37,8 +38,12 @@ DITO=$(sed -n 's/^KAMBA_ENV=//p' "$RAIZ/etc/kamba/ambiente" 2>/dev/null || true)
 [ "$(id -u)" = 0 ] || falhar "corre como root"
 
 kc() { /usr/local/bin/k3s kubectl -n "kamba-$AMBIENTE" "$@"; }
-trocar_o_pod() {
-  kc rollout restart deployment/gestao >/dev/null && kc rollout status deployment/gestao --timeout=180s >/dev/null 2>&1
+# O porteiro antes da pagina: quando ela abre, ja ha quem lhe confira as assinaturas.
+trocar_os_pods() {
+  local um
+  for um in gestao-porteiro gestao; do
+    kc rollout restart "deployment/$um" >/dev/null && kc rollout status "deployment/$um" --timeout=180s >/dev/null 2>&1 || return 1
+  done
 }
 desligar() {
   kc delete configmap gestao gestao-pessoas --ignore-not-found >/dev/null || falhar "o cluster nao responde: a pagina pode continuar ligada"
@@ -56,7 +61,7 @@ if [ -n "$RETIRAR" ]; then
   o_cluster
   desligar
   [ -n "$(kc get deployment gestao --ignore-not-found -o name)" ] || { echo "retirada: a pagina nao esta nesta versao"; exit 0; }
-  trocar_o_pod || falhar "a pagina perdeu a configuracao, mas o Pod dela nao voltou: kubectl -n kamba-$AMBIENTE get pods"
+  trocar_os_pods || falhar "a pagina perdeu a configuracao, mas os Pods dela nao voltaram: kubectl -n kamba-$AMBIENTE get pods"
   echo "retirada: a pagina responde e recusa toda a gente"
   exit 0
 fi
@@ -84,10 +89,10 @@ ip link show kamba-pessoas >/dev/null 2>&1 || falhar "a rede privada das pessoas
 [ "$(kc -n kamba-entrada get ingress gestao --ignore-not-found -o 'jsonpath={.spec.rules[0].host}')" = "$DOMINIO" ] \
   || falhar "a entrada da pagina nao esta no cluster com este nome: corre primeiro o instalar.sh com esta configuracao" 2
 [ -n "$(kc get deployment gestao --ignore-not-found -o name)" ] || falhar "esta versao da pilha nao traz a pagina dos gestores"
-case " $(kc get configmap "kamba-$AMBIENTE-valores-nomes" -o 'jsonpath={.data.nomes}' | tr '\n' ' ') " in
-  *" KAMBA_SECRET_DB_GESTAO_PASSWORD "*) ;;
-  *) falhar "falta a senha da pagina na base: corre o comando dos segredos e instala a versao outra vez" ;;
-esac
+senhas=" $(kc get configmap "kamba-$AMBIENTE-valores-nomes" -o 'jsonpath={.data.nomes}' | tr '\n' ' ') "
+for senha in KAMBA_SECRET_DB_GESTAO_PASSWORD KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD; do
+  [[ $senhas == *" $senha "* ]] || falhar "falta a $senha: corre o comando dos segredos e instala a versao outra vez"
+done
 kc exec deployment/gestao -c gestao -- true >/dev/null 2>&1 || falhar "a pagina nao esta de pe: corre primeiro com --retirar, e depois outra vez"
 # Com o leitor da propria pagina, na imagem que esta a correr: uma linha que ela recuse nao chega a escrever-se.
 kc exec -i deployment/gestao -c gestao -- node --input-type=module -e '
@@ -103,12 +108,13 @@ por gestao-pessoas --from-file=pessoas=/dev/stdin <<<"$lista" || falhar "nao esc
 por gestao --from-literal=KAMBA_GESTAO=1 --from-literal="KAMBA_GESTAO_ENDERECO=https://$DOMINIO:8443" || falhar "nao escrevi a configuracao no cluster"
 mkdir -p "$PASTA"
 printf '%s %s\n' "$(date -u +%FT%TZ)" "${ORDEM:-staging}" >> "$PASTA/ordens"
-# `/entrar` so existe com a pagina ligada: o `/healthz` responde igual nos dois casos.
-if ! trocar_o_pod || ! kc exec deployment/gestao -c gestao -- node -e \
-  'fetch("http://127.0.0.1:3019/entrar").then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))'; then
-  kc logs deployment/gestao -c gestao --tail=5 >&2 || true
+# `/entrar` e `/numero` so existem com a pagina e o porteiro ligados: o `/healthz` responde igual nos dois casos.
+if ! trocar_os_pods || ! kc exec deployment/gestao -c gestao -- node -e \
+  'Promise.all(["http://127.0.0.1:3019/entrar", process.env.KAMBA_GESTAO_PORTEIRO_URL + "/numero"].map((u) => fetch(u)))
+    .then((rs) => process.exit(rs.every((r) => r.status === 200) ? 0 : 1), () => process.exit(1))'; then
+  for um in gestao gestao-porteiro; do kc logs "deployment/$um" -c "$um" --tail=5 >&2 || true; done
   desligar
-  trocar_o_pod || falhar "a pagina nao subiu, e o Pod dela nao voltou: kubectl -n kamba-$AMBIENTE get pods"
+  trocar_os_pods || falhar "a pagina nao subiu, e os Pods dela nao voltaram: kubectl -n kamba-$AMBIENTE get pods"
   falhar "a pagina nao subiu, e ficou desligada; o porque esta no registo acima"
 fi
 printf '%s\n' "$lista" > "$PASTA/pessoas.novo" && mv -f "$PASTA/pessoas.novo" "$PASTA/pessoas"
