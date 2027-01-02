@@ -147,6 +147,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-658](tickets/KAM-658.md) | Alguém sem formação técnica usa a página, e ela fica pronta e desligada em produção | feature | M | P2 | KAM-653, KAM-655 |
 | [KAM-659](tickets/KAM-659.md) | O Assistente do painel diz só o que faz, e a falta de rede diz o que aconteceu à mensagem | fix | S | P2 | — |
 | [KAM-662](tickets/KAM-662.md) | Quem se engana no telefone ao registar a loja corrige-o, e só um telefone provado reserva o NIF | fix | M | P1 | — |
+| [KAM-666](tickets/KAM-666.md) | Repetir o pedido de registo não diz se um NIF já está registado | fix | S | P3 | — |
 
 ---
 
