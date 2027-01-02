@@ -497,16 +497,14 @@ async def _carrinho_de(
     carrinho de varias linhas (KAM-392) e isso que distingue corrigir de juntar.
     """
     if deps.varias_linhas:
-        from .linhas import altera_o_mostrado, juntar, pede_menos
+        from .linhas import altera_o_mostrado, juntar
 
         return await juntar(
             deps,
             estado,
             escolhido,
             quantidade,
-            substituir=total
-            or (do_mostrado and altera_o_mostrado(estado, str(escolhido["sku"])))
-            or pede_menos(deps, estado, str(escolhido["sku"]), quantidade),
+            substituir=total or (do_mostrado and altera_o_mostrado(estado, str(escolhido["sku"]))),
         )
     quantidade = quantidade or 1
     itens = ({"sku": escolhido["sku"], "qty": quantidade},)
