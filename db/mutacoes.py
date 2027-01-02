@@ -11556,7 +11556,7 @@ MUTACOES = [
      AGR_UNIT),
     # `test_a_sequencia_de_staging_nao_chega_aos_dez_minutos` (KAM-492).
     ("espera pela resposta: a volta seguinte chega aos dez minutos", ESPERA_NO_AGR,
-     " if ate < TECTO_DA_ESPERA_S",
+     " if ate < DEPOIS_DO_REENVIO_S",
      "",
      AGR_UNIT),
     # `test_uma_resposta_nova_por_volta_nao_prolonga_a_espera`.
@@ -11564,6 +11564,16 @@ MUTACOES = [
      "        if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-680: `test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto`.
+    ("espera pela resposta: o reenvio so se ve no tecto", ESPERA_NO_AGR,
+     "    DEPOIS_DO_REENVIO_S,\n    float(", "    float(", AGR_UNIT),
+    # `tests_agr/test_resposta_por_entregar.py`.
+    ("espera pela resposta: a recusada volta a prender ate ao tecto", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "false AND", AGR),
+    ("espera pela resposta: o recibo do painel passa por envio", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "", AGR),
+    ("espera pela resposta: o recibo de outra resposta solta esta", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "                   AND l.envelope->'payload'->>'reply_id' = r.reply_id::text\n", "", AGR),
     # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
     ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
      "    if (!(erro instanceof EsperarError)) throw erro;\n",

@@ -2535,8 +2535,8 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 
 **A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
 evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
-pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36 e 120 segundos; passado o tecto a mensagem sai. O AGR tem
-duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
+pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36, 66 e 120 segundos; passado o tecto a mensagem sai. Uma
+resposta que o `outbound` já deu por tratada, mesmo sem a entregar, não prende nada (KAM-680). O AGR tem duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
 seja uma hora recente é ignorado, e a conta começa ali. Uma ponte anterior a esta não manda o cabeçalho, e conta-se pela tentativa
 em curso. Até ao KAM-492 a
 espera gastava os degraus da escada, e uma mensagem recusada a meio levava a volta seguinte aos 600 s
@@ -3427,3 +3427,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
 | 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
 | 1.135 | 2027-01-02 | KAM-669 | §7-J: as duas frases de compra que não se tomam por perigo, e o número do modelo no turno |
+| 1.136 | 2027-01-02 | KAM-680 | §7-H: uma resposta já recusada não prende as instruções de pagamento, e a volta aos 66 s |

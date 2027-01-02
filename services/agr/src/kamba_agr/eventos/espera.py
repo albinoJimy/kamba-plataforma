@@ -24,9 +24,14 @@ _FORMA: Final = re.compile(r"[0-9]{1,15}")
 #: Uma hora mais velha do que isto nao e de uma espera: a escada inteira leva treze minutos. *Proposta*.
 VALIDADE_S: Final = 3_600
 
+#: KAM-680. O `outbound` reenvia 60 s depois uma resposta que nao saiu (`ESPERA_DO_REENVIO_S`): logo a seguir ja
+#: se sabe o que lhe aconteceu, e sem esta volta so se via no tecto. *Proposta*.
+DEPOIS_DO_REENVIO_S: Final = 66.0
+
 #: Quando se volta a ver, em segundos desde a primeira espera: os degraus da escada, ate ao tecto.
 VOLTAS_S: Final = (
-    *(ate for ate in accumulate(ms / 1_000 for ms in ESCADA_DO_CONSUMIDOR) if ate < TECTO_DA_ESPERA_S),
+    *(ate for ate in accumulate(ms / 1_000 for ms in ESCADA_DO_CONSUMIDOR) if ate < DEPOIS_DO_REENVIO_S),
+    DEPOIS_DO_REENVIO_S,
     float(TECTO_DA_ESPERA_S),
 )
 
