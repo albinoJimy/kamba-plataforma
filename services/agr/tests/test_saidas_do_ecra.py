@@ -81,8 +81,7 @@ class TestTodosOsEcras(NosEcras):
 
 class TestVoltarACompra(NosEcras):
     def test_o_carrinho_retoma_no_passo_em_que_se_estava(self) -> None:
-        # O nome pede-se depois do «Confirmar»: o carrinho volta ao resumo, e confirmar pede-o outra vez.
-        for ponto, volta in ((p.MODALIDADE,) * 2, (p.BAIRRO,) * 2, (p.NOME, p.POR_CONFIRMAR), (p.POR_CONFIRMAR,) * 2):
+        for ponto in (p.MODALIDADE, p.BAIRRO, p.NOME, p.POR_CONFIRMAR):
             with self.subTest(ponto):
                 final = self.ir_ate(ponto)
                 abrir = f"cart:abrir:{final['cart']['cart_id']}"
@@ -91,9 +90,7 @@ class TestVoltarACompra(NosEcras):
                 self.assertEqual(self.ecra(desde)[0], [abrir, COLEGA])
                 final = self.conversa.turno(botao=abrir)
                 self.assertTrue(final["cart"]["linhas"])
-                self.assertEqual(self.ponto(final), volta)
-                if ponto == p.NOME:
-                    self.assertEqual(self.ponto(self.conversa.turno(botao=self.no_ecra("confirm:"))), ponto)
+                self.assertEqual(self.ponto(final), ponto)
 
     def test_as_saidas_nao_contam_como_pergunta(self) -> None:
         self.ir_ate(p.SEM_CARRINHO)

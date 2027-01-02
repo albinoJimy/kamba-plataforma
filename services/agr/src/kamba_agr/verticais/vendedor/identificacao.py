@@ -64,7 +64,8 @@ from .leitura import (
     quer_voltar,
     sem_acento_minusculo,
 )
-from .leitura_da_entrega import e_de_morada
+from .leitura_da_entrega import MORADA, e_de_morada, ler as ler_da_entrega
+from .linhas import carrinho_vivo
 from .perguntas import perguntar
 from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
@@ -146,7 +147,7 @@ _DO_PEDIDO: Final = frozenset(
 #: Os verbos de mexer no carrinho, inteiros.
 _MEXE: Final = re.compile(
     r"\b(?:tir|retir|junt|acrescent|adicion|alter|mud|troc|coloc|bot|aument|diminu|reduz|elimin|apag)(?:a|e|o|ar|ir|em|i|am)\b"
-    r"|\b(?:remov|met)(?:e|a|er|o)\b|\b(?:poe|ponha|troque|coloque|corrige|corrija|corrigir|reduzir|diminui)\b"
+    r"|\b(?:remov|met)(?:e|a|er|o)\b|\b(?:enganei|engano)\b|\b(?:poe|ponha|troque|coloque|corrige|corrija|corrigir|reduzir|diminui)\b"
 )
 #: Quem so acusa a recepcao, ou carrega no que ainda nao esta la: diz-se o que falta, e nao que escreveu mal.
 _SO_ACUSA: Final = re.compile(
@@ -505,7 +506,7 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
         and _NADA_A_ALTERAR.match(sem_acento_minusculo(texto))
     ):
         return Lida("recusa", aberta["passo"])
-    if aberta["passo"] == "nome" and aberta["a_entregar"] and e_de_morada(texto):
+    if aberta["passo"] == "nome" and aberta["a_entregar"] and (e_de_morada(texto) or _lote_e_quadra(texto)):
         # KAM-395: «portão azul» a seguir a pergunta do nome ainda e a morada. «João da Praça» e uma pessoa.
         if "," in texto or not _conhecido(texto):
             return None
@@ -515,6 +516,11 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
         if not _DIZ_O_NOME.search(dito) and (re.findall(r"[a-z]+", dito) or [""])[0] not in NOMES_PROPRIOS:
             return None
     return (_inequivoca if aberta["so_inequivoco"] else ler_resposta)(aberta["passo"], texto)
+
+
+def _lote_e_quadra(texto: str) -> bool:
+    """KAM-673. «Quadra 5 lote 12»: nenhum nome leva algarismos. Um telefone e a resposta seguinte."""
+    return bool(re.search(r"\d", texto)) and _telefone(texto) is None and ler_da_entrega(texto).tipo == MORADA
 
 
 def separar(
@@ -611,11 +617,24 @@ def _voltar_ao_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[s
     if aberta is None or not aberta.get("mudar"):
         return None
     return {
-        "intent": "comprar",
-        "botao": f"{PREFIXO_DE_ABRIR}{aberta['mudar']}",
-        "input_kind": "interactive",
+        **_abrir(aberta["mudar"]),
         "identificacao": {**_fechada(estado, aberta), "largada": True},
     }
+
+
+def _abrir(cart_id: str) -> dict[str, Any]:
+    return {"intent": "comprar", "botao": f"{PREFIXO_DE_ABRIR}{cart_id}", "input_kind": "interactive"}
+
+
+def perguntar_outra_vez(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """KAM-673. Nao se percebeu, com o nome por dizer: volta o carrinho com a pergunta.
+
+    So as opcoes dele deixavam-na por responder, e o nome escrito a seguir ja nao era lido.
+    """
+    vivo = carrinho_vivo(deps, estado)
+    if vivo is None or passo_aberto(estado, deps.relogio()) is None:
+        return None
+    return _abrir(vivo["cart_id"])
 
 
 async def _apagar(deps: Dependencias, estado: Mapping[str, Any], quer: bool) -> dict[str, Any]:
@@ -631,6 +650,12 @@ async def _apagar(deps: Dependencias, estado: Mapping[str, Any], quer: bool) -> 
         "apagar_dados": desfecho,
         "identificacao": {"mudado_em": estado["turn_id"], "apagou": desfecho},
     }
+
+
+def fora_do_assunto(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-673. Um «outro» do modelo nao e outro assunto: a pergunta fica aberta, e o nome a seguir ainda se le."""
+    aberta = {} if passo_aberto(estado, deps.relogio()) is None else {"identificacao": estado["identificacao"]}
+    return {"intent": "outro", **aberta}
 
 
 def fechar_a_pergunta(estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[str, Any]:

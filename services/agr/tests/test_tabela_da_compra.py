@@ -62,13 +62,13 @@ não quero           |.     |>sem  |>sem  |.     |.     |.     |.     |.     |. 
 deixa estar         |.     |>sem  |>sem  |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |.
 obrigado            |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 sim                 |.     |.     |+1>mod|.     |.     |.     |.     |.     |.     |g>cnf |.     |.     |.
-2                   |.     |.     |+2>mod|+2    |>mor  |g>mor |+2    |>cnf  |.     |.     |.     |+2    |.
-quero mais uma      |.     |.     |+1>mod|+2    |+2    |+2    |+2    |+2    |+2>cnf|+2>cnf|+2>cnf|+2    |.
+2                   |.     |.     |+2>mod|+2    |>mor  |g>mor |+2    |>nom  |+2    |+2    |+2    |+2    |.
+quero mais uma      |.     |.     |+1>mod|+2    |+2    |+2    |+2    |+2    |+2    |+2    |+2    |+2    |.
 tem perfume rosa?   |>qua  |.     |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |>qua
 os meus pedidos     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
-ver carrinho        |.     |.     |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |.
+ver carrinho        |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 onde fica a loja?   |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
-Rua 9, portão azul  |.     |.     |.     |>zon  |.     |g     |g>cnf |.     |.     |.     |.     |.     |.
+Rua 9, portão azul  |.     |.     |.     |>zon  |.     |g     |g>nom |.     |.     |.     |.     |.     |.
 falar com um colega |c     |c     |c     |c     |c     |c     |c     |c     |c>cnf |c>cnf |c>cnf |c     |c
 """
 

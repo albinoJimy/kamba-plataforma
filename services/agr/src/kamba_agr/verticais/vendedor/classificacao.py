@@ -69,7 +69,7 @@ from .frases_do_carrinho import pedido_escrito
 from .entrega import escolha_de as escolha_da_entrega
 from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
-from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
+from .identificacao import fechar_a_pergunta, fora_do_assunto, no_classify as dados_no_classify, perguntar_outra_vez
 from .incerta import largar_o_carrinho
 from .leitura import (
     DEIXAM_O_COMPROVATIVO,
@@ -282,6 +282,8 @@ def classify(deps: Dependencias):
 
     def _perguntar_o_que_quer(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         """KAM-587. Nao se percebeu: as opcoes que ele ja tinha, ou por onde comecar. Nada muda."""
+        if (dos_dados := perguntar_outra_vez(deps, estado)) is not None:
+            return dos_dados
         tinha = serve_outra_vez(aberta, carrinho_vivo(deps, estado) is not None)
         return _repetir(
             estado, o_que_quer(deps, estado, aberta), "ambigua", "qual_das_opcoes" if tinha else "o_que_quer"
@@ -301,7 +303,7 @@ def classify(deps: Dependencias):
         if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):
             # O artigo mostra-se, e e o cliente que o junta.
             return {"intent": "produto"} if nomeia_artigo(texto) else _perguntar_o_que_quer(estado, aberta)
-        return {"intent": lida}
+        return fora_do_assunto(deps, estado) if lida == "outro" else {"intent": lida}
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str
@@ -790,7 +792,9 @@ def classify(deps: Dependencias):
             # KAM-415: nem as regras nem um modelo decidiram, e a lista diz que artigo ele descreve. O «outro»
             # do modelo tambem e nao decidir. O «humano» manda: ele le melhor uma queixa que fala de um artigo.
             return {"intent": "produto"}
-        return _com_motivo_de_humano({"intent": intencao or "outro"})
+        if intencao in (None, "outro"):
+            return fora_do_assunto(deps, estado)
+        return _com_motivo_de_humano({"intent": intencao})
 
     return no
 

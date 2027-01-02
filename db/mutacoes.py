@@ -15081,6 +15081,12 @@ MUTACOES = [
      "        if False:\n",
      AGR_UNIT),
     # KAM-673, em `test_dados_do_cliente.TestAntesDoResumo` e `TestALeitura`.
+    ("antes do resumo: uma frase por perceber fecha a pergunta do nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     '{"identificacao": estado["identificacao"]}', "{}", AGR_UNIT),
+    ("antes do resumo: a quadra e o lote perdem-se na pergunta do nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     "ler_da_entrega(texto).tipo == MORADA\n", "False\n", AGR_UNIT),
+    ("antes do resumo: por perceber, so se veem as opcoes do carrinho", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     '    return _abrir(vivo["cart_id"])\n', "    return None\n", AGR_UNIT),
     ("antes do resumo: o nome volta a perguntar-se depois do Confirmar", "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py",
      "        return await com_o_que_falta_saber(deps, estado, delta)\n", "        return delta\n", AGR_UNIT),
     ("antes do resumo: a pergunta sai com o Confirmar ao lado", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",

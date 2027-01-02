@@ -560,6 +560,14 @@ class TestOutraConversa(ComDados):
                 self.assertNotIn(self.texto, (T["nome"], T["nome_invalido"], T["nome_recusa"]))
                 self.assertEqual(self.com.escritas, [])
 
+    def test_o_que_nao_se_percebe_volta_com_a_pergunta_e_o_nome_ainda_se_le(self) -> None:
+        """KAM-673. O nome escrito depois de uma frase que nao se percebeu tambem nao era percebido."""
+        self.nova_conversa(_loja())
+        self.confirmar()
+        for texto in ("Rua 9, portão azul", "Zuleica Ndembo"):
+            self.escreve(texto)
+        self.assertEqual([v for _, _, v in self.com.escritas], ["Zuleica Ndembo"], self.texto)
+
     def test_a_outra_mensagem_do_lote_nao_se_perde_calada(self) -> None:
         self.confirmar()
         self.lote(NOME, "a que horas fecham?")
@@ -800,6 +808,7 @@ class TestALeitura(unittest.TestCase):
         *(("numero", dito, None) for dito in ("tira a camisa", "3", "mais uma", "TIRA A CAMISA", "alterar")),
         ("numero", "12", ("invalido", "numero", None)),
         ("numero", "obrigado", ("falta", "numero", None)),
+        *(("nome", dito, None) for dito in ("enganei-me", "me enganei", "foi engano", "Rua 9, portão azul")),
         ("observacoes", "tira a camisa", None),
         ("observacoes", "3", None),
         ("observacoes", "a camisa é para oferta", ("dado", "observacoes", "a camisa é para oferta")),

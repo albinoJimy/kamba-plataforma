@@ -45,8 +45,9 @@ _PEDE: Final = ("quero comprar uma camisa azul",)
 _ENTREGA: Final = (*_PEDE, "#modo:entrega")
 _COM_ZONA: Final = (*_ENTREGA, "#Maianga")
 _LEVANTA: Final = (*_PEDE, "#modo:levantamento")
-_RESUMO: Final = (*_LEVANTA, "#Loja Talatona")
-_DADOS: Final = (*_RESUMO, "#confirm:", "Zuleica Ndembo")
+#: KAM-673. A quem nunca comprou, o nome e o numero pedem-se com o carrinho, antes do «Confirmar».
+_CARRINHO: Final = (*_LEVANTA, "#Loja Talatona")
+_DADOS: Final = (*_CARRINHO, "Zuleica Ndembo")
 _COMPLETO: Final = (*_DADOS, "#dados:numero:whatsapp")
 
 #: Como se chega a cada ponto: o que se escreve, e com `#` a opcao em que se toca, pelo id ou pelo titulo.
@@ -59,10 +60,10 @@ CAMINHOS: Final[Mapping[str, tuple[str, ...]]] = {
     BAIRRO: _COM_ZONA,
     MORADA: (*_COM_ZONA, "#Cassenda"),
     PONTO_DE_LEVANTAMENTO: _LEVANTA,
-    NOME: (*_RESUMO, "#confirm:"),
+    NOME: _CARRINHO,
     CONTACTO: _DADOS,
     OUTROS_DADOS: _COMPLETO,
-    POR_CONFIRMAR: _RESUMO,
+    POR_CONFIRMAR: _COMPLETO,
     POR_PAGAR: (*_COMPLETO, "#confirm:"),
 }
 
@@ -105,6 +106,12 @@ class TestOPonto(NosPontos):
                 final = self.ir_ate(ponto)
                 self.assertEqual(self.ponto(final), ponto)
                 self.assertIs(bool(self.carrinho(final)), ponto in COM_CARRINHO)
+
+    def test_o_nome_escrito_depois_do_que_nao_se_percebeu_ainda_se_le(self) -> None:
+        """KAM-673. Sem leitura do modelo, só as opções do carrinho deixavam a pergunta por responder."""
+        self.ir_ate(NOME)
+        self.assertEqual(self.ponto(self.fala("Rua 9, portão azul")), NOME)
+        self.assertEqual(self.ponto(self.fala("Zuleica Ndembo")), CONTACTO)
 
     def test_ha_carrinho_ou_nao_ha(self) -> None:
         self.assertFalse(COM_CARRINHO & SEM_NADA_A_PERDER)
@@ -202,7 +209,7 @@ class TestNaListaDosPontos(NosPontos):
             with self.subTest(ditas):
                 tinha = self.carrinho(self.ir_ate(PONTO_DE_LEVANTAMENTO))
                 final = self.fala(*ditas)
-                self.assertEqual((self.carrinho(final), self.ponto(final)), (tinha, POR_CONFIRMAR))
+                self.assertEqual((self.carrinho(final), self.ponto(final)), (tinha, NOME))
                 self.assertIn(f"Levantar em: {onde}", self.texto)
 
     def test_o_que_diz_a_quantidade_continua_a_ser_a_quantidade(self) -> None:
