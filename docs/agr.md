@@ -2566,7 +2566,7 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 
 **A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
 evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
-pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36, 66 e 120 segundos; passado o tecto a mensagem sai. Uma
+pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 12, 36, 66 e 120 segundos; passado o tecto a mensagem sai. Uma
 resposta que o `outbound` já deu por tratada, mesmo sem a entregar, não prende nada (KAM-680). O AGR tem duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
 seja uma hora recente é ignorado, e a conta começa ali. Uma ponte anterior a esta não manda o cabeçalho, e conta-se pela tentativa
 em curso. Até ao KAM-492 a
@@ -3472,3 +3472,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.144 | 2027-01-02 | KAM-676 | §7-B: com a loja no limite do que tem por entregar, só se propõe pagar ao receber |
 | 1.145 | 2027-01-02 | KAM-678 | §7-J: perguntar o que a loja vende não se lê como assunto sensível |
 | 1.146 | 2027-01-02 | KAM-681 | §7-B: «como pago?», «manda o IBAN», «estão abertos agora?» e «entregam?» respondem no texto; o grafo do Vendedor passa a 1.31.5 |
+| 1.147 | 2027-01-02 | KAM-680 | §7-H: a volta aos 12 s, para o que a Meta recusa pelo conteúdo e se reenvia aos 3 |

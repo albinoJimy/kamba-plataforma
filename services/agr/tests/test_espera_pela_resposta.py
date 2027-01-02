@@ -113,9 +113,13 @@ class TestAsInstrucoesDePagamento(unittest.TestCase):
 
     def test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto(self) -> None:
         """KAM-680: a resposta que so saiu, ou se perdeu de vez, no reenvio dos 60 s."""
-        self.respostas = [(0, 62)]
-        self.assertLessEqual(self.correr(), 62 + VOLTA_CURTA_S)
-        self.assertEqual(len(self.saida.chamadas), 1)
+        # Aos 3 s o que a Meta recusou pelo conteudo; aos 7 a mesma recusa, mas lenta ou com imagem; aos 60 o resto.
+        for resolvida, instrucoes in ((4, 6), (7, 12), (62, 66)):
+            with self.subTest(resolvida=resolvida):
+                self.setUp()
+                self.respostas = [(0, resolvida)]
+                self.assertEqual(self.correr(), instrucoes)
+                self.assertEqual(len(self.saida.chamadas), 1)
 
     def test_a_espera_nao_gasta_tentativas_e_uma_falha_a_seguir_comeca_a_escada(self) -> None:
         self.respostas = [(-1, None), (76, None)]
@@ -128,7 +132,7 @@ class TestAsInstrucoesDePagamento(unittest.TestCase):
 
         self.fila = Fila(self.relogio)
         self.fila.correr(entregar, antes=self._ver_as_respostas)
-        self.assertEqual(self.fila.atrasos, [1, 5, 30, 30, 54, 1, 5], "a falha comeca no primeiro degrau")
+        self.assertEqual(self.fila.atrasos, [1, 5, 6, 24, 30, 54, 1, 5], "a falha comeca no primeiro degrau")
         self.assertEqual(self.fila.tentativas, 3)
 
     def test_uma_falha_verdadeira_segue_a_escada_e_acaba_na_fila_de_mortos(self) -> None:
@@ -182,7 +186,7 @@ class TestAsVoltas(unittest.TestCase):
         while len(atrasos) < 10 and (espera := espera_de(desde, tentativas=1, agora=agora)):
             atrasos.append(espera.atraso_ms)
             agora, desde = agora + espera.atraso_ms / 1_000, espera.desde
-        self.assertEqual(atrasos, [1_000, 5_000, 30_000, 30_000, 54_000])
+        self.assertEqual(atrasos, [1_000, 5_000, 6_000, 24_000, 30_000, 54_000])
 
     def test_so_com_a_ponte_antiga_e_que_a_tentativa_diz_quanto_se_esperou(self) -> None:
         """Quatro recusas de 5 s (o tecto da loja cheio) gastam tentativas, e nao os 156 s da escada."""

@@ -6279,8 +6279,13 @@ MUTACOES = [
     ('envio: o Retry-After longo volta a prender a fila', RESPOSTA_ENVIO,
      '        maximoDoRetryAfterS: MAXIMO_DO_RETRY_AFTER_S,\n', '', SAIDA),
     ('envio: o reenvio ignora o tempo que a Meta pediu', 'packages/core-ts/src/resposta/efeito.ts',
-     'new ReenvioAdiadoError(resultado.motivo, resultado.esperarS)',
-     'new ReenvioAdiadoError(resultado.motivo)', SAIDA),
+     'new ReenvioAdiadoError(resultado.motivo, resultado.esperarS, ',
+     'new ReenvioAdiadoError(resultado.motivo, undefined, ', SAIDA),
+    # KAM-680: uma recusa do conteudo nao espera pelo minuto do tecto, e o tecto continua a esperar.
+    ('envio: a recusa do conteudo volta a esperar um minuto', 'packages/core-ts/src/resposta/efeito.ts',
+     'RECUSAS_DO_CONTEUDO.includes(codigo)', 'false', SAIDA),
+    ('envio: o debito reenvia-se antes do minuto', 'packages/core-ts/src/resposta/efeito.ts',
+     'codigo !== null && RECUSAS_DO_CONTEUDO.includes(codigo)', 'true', SAIDA),
     ('envio: a transaccao parada corta um envio lento', 'packages/core-ts/src/ligacoes_pg.ts',
      '  idle_in_transaction_session_timeout: 1_800_000,\n',
      '  idle_in_transaction_session_timeout: 1_000,\n', SAIDA),
@@ -11588,6 +11593,8 @@ MUTACOES = [
     # KAM-680: `test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto`.
     ("espera pela resposta: o reenvio so se ve no tecto", ESPERA_NO_AGR,
      "    DEPOIS_DO_REENVIO_S,\n    float(", "    float(", AGR_UNIT),
+    ("espera pela resposta: uma recusa lenta so se ve aos 36 s", ESPERA_NO_AGR,
+     "    DEPOIS_DA_RECUSA_S,\n", "", AGR_UNIT),
     # `tests_agr/test_resposta_por_entregar.py`.
     ("espera pela resposta: a recusada volta a prender ate ao tecto", "services/agr/src/kamba_agr/eventos/consultas.py",
      "e.consumer = 'outbound' AND", "false AND", AGR),
