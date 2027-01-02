@@ -836,6 +836,8 @@ TEXTOS_DOS_DADOS: Final = {
         "Preciso do nome por letras, sem números nem símbolos, para a loja saber de quem é o "
         "pedido. Como se chama?"
     ),
+    # *Proposta*, KAM-673: a quem escreve «confirmar» ou «obrigado» em vez do nome.
+    "nome_falta": "Falta só o seu nome para registar o pedido. Como se chama?",
     "nome_recusa": (
         "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. "
         "Escreva o nome para continuar. Pode também falar com um colega da loja."
@@ -1140,6 +1142,14 @@ FRASE_COM_O_CARRINHO: Final = {
         "da sua confirmação."
     ),
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["por_confirmar_outra_vez"],
+}
+
+#: KAM-673. Com o carrinho e com a pergunta do que falta no lugar do botao: as mesmas, sem mandar ao botao. *Proposta*.
+FRASE_SEM_O_BOTAO: Final = {
+    CARRINHO_GUARDADO: "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora.",
+    PEDIDO_REFEITO: "Este é o pedido que expirou, com os preços de agora.",
+    PRICE_CHANGED: "O preço mudou desde que lhe mostrei. Este é o valor novo.",
+    STALE_CONFIRMATION: FRASE_COM_O_CARRINHO[STALE_CONFIRMATION],
 }
 
 #: O estado da encomenda (o `ORDER_STATES` do COM) dito ao cliente. Um estado

@@ -286,6 +286,7 @@ _DECLARADAS: Final = (
             "nome_invalido",
             "nif_invalido",
             "nome_duvida",
+            "nome_falta",
             "duvida",
             "falha",
             "completos_sem_carrinho",

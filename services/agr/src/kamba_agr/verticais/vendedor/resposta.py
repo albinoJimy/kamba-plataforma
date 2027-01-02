@@ -91,6 +91,7 @@ from .textos import (
     BOTAO_CANCELAR,
     BOTAO_HUMANO,
     FRASE_COM_O_CARRINHO,
+    FRASE_SEM_O_BOTAO,
     FRASE_DO_AVISO,
     FRASE_DO_ESTADO,
     MEIO_POR_EXTENSO,
@@ -141,6 +142,14 @@ def _mostrar_de(oferta: Mapping[str, str], facts: Sequence[Any]) -> list[str]:
     return mostrar
 
 
+def _alterar(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:
+    """O id do «Alterar» do carrinho a vista, ou `None`: sem as varias linhas ninguem trata esse toque."""
+    carrinho = estado.get("cart")
+    if not deps.varias_linhas or not isinstance(carrinho, Mapping) or not carrinho.get("cart_id"):
+        return None
+    return f"{PREFIXO_DE_REVER if deps.revisao else PREFIXO_DE_MUDAR}{carrinho['cart_id']}"
+
+
 def compose(deps: Dependencias):
     """Linha 28: os blocos. **Nenhum numero em prosa** (ADR-007, DoD)."""
 
@@ -151,7 +160,7 @@ def compose(deps: Dependencias):
         rascunho = estado.get("draft") or {}
         if DADOS_EM_FALTA in avisos and not vai_com_o_carrinho(estado):
             # KAM-394. Uma pergunta de cada vez, sem o carrinho: ele volta quando acabarem.
-            return {"draft": dict(rascunho, blocos=blocos_da_pergunta(estado))}
+            return {"draft": dict(rascunho, blocos=blocos_da_pergunta(estado, mudar=_alterar(deps, estado)))}
         blocos: list[dict[str, Any]] = (
             notas_do_turno(estado) if DADOS_COMPLETOS in avisos else []
         )
@@ -232,8 +241,7 @@ def compose(deps: Dependencias):
             if aviso == PAGAMENTO_DECLARADO and any(f.fact_id == PEDIDO_DECLARADO for f in facts):
                 blocos.append({"type": "encomenda", "fact_id": PEDIDO_DECLARADO})  # KAM-584
             # KAM-673: com a pergunta ha carrinho e ainda nao ha botao, e as outras frases mandam la.
-            sem_falar_dele = por_dizer and aviso in (STALE_CONFIRMATION, PEDIDO_REFEITO)
-            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao or sem_falar_dele else None
+            frase = (FRASE_COM_O_CARRINHO if com_o_botao else FRASE_SEM_O_BOTAO if por_dizer else {}).get(aviso)
             if aviso == PRICE_CHANGED and PEDIDO_REFEITO in avisos:
                 frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
@@ -314,8 +322,7 @@ def compose(deps: Dependencias):
             elif por_dizer:
                 if da_loja:
                     blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
-                prefixo = PREFIXO_DE_REVER if deps.revisao else PREFIXO_DE_MUDAR
-                blocos.extend(blocos_da_pergunta(estado, mudar=f"{prefixo}{carrinho['cart_id']}"))
+                blocos.extend(blocos_da_pergunta(estado, mudar=_alterar(deps, estado)))
             elif em_espera and not com_o_botao:
                 if carrinho.get("ponto_em_falta"):
                     blocos.extend(_o_que_falta_do_ponto(deps, estado, carrinho))

@@ -74,7 +74,7 @@ def medir_os_dados():
            reply_id=r["id"], ficha=ficha(cliente))
     r = escrever(cliente, "Teste " + APELIDO)
     exigir("guarda o nome cifrado e pergunta pelo numero", ficha(cliente) == [["nome", "dado", "t"]] and
-           sorted(r["opcoes"]) == ["Outro n\u00famero", "Usar este n\u00famero"] and APELIDO not in r["texto"],
+           {"Outro n\u00famero", "Usar este n\u00famero"} <= set(r["opcoes"]) and APELIDO not in r["texto"],
            "nao guardou, nao perguntou, ou repetiu o nome", reply_id=r["id"], ficha=ficha(cliente))
     r = tocar(cliente, r, "Usar este n\u00famero")
     exigir("o carrinho volta com o botao", ["numero", "whatsapp", "f"] in ficha(cliente) and "Confirmar" in r["opcoes"] and

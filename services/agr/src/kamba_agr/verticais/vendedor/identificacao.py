@@ -61,14 +61,12 @@ from .leitura import (
     pediu_cancelamento,
     pergunta_o_que_vende,
     quer_cancelar,
-    quer_pagar_o_carrinho,
     quer_voltar,
     sem_acento_minusculo,
 )
-from .leitura_da_entrega import ENTREGAR, LEVANTAR, MUDAR, NOUTRO_SITIO, OUTRA_MORADA, PRECO, e_de_morada
-from .leitura_da_entrega import ler as ler_da_entrega
+from .leitura_da_entrega import e_de_morada
 from .perguntas import perguntar
-from .quantidade import ler_quantidade
+from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
 
 #: Os passos. Sao os campos do COM, menos o `outro_numero`, que tambem se guarda no `numero`.
@@ -132,14 +130,30 @@ _COMECA_UMA_FRASE: Final = frozenset(
     "meu minha e é parar para sair boa bom muito muita obrigado obrigada desculpa desculpe desisto deixa "
     "quanto custa compra comprar entrega entregar paguei pagar".split()
 )
-#: Como comeca quem muda o pedido que tem a frente. Ninguem se chama assim.
-_MUDA_O_PEDIDO: Final = re.compile(
-    r"^\W*(?:(?:afinal|entao|ok|antes) )?(?:tir(?:a|e|ar|em)|retir(?:a|e|ar)|remov(?:e|er|a)|junt(?:a|e|ar)|"
-    r"acrescent(?:a|e|ar)|adicion(?:a|e|ar)|alter(?:a|e|ar)|mud(?:a|e|ar)|troc(?:a|ar)|troque|corrig(?:e|ir)|corrija|"
-    r"finaliz(?:a|e|ar)|outr[ao]s?|desconto|mais (?:um|uma|dois|duas|produtos?|artigos?|coisas?)|menos)\b"
+#: KAM-673. As palavras com que se fala do pedido. Uma delas numa resposta a «Como se chama?» diz que a frase e sobre o
+#: carrinho que esta a vista, e nao um nome: «TIRA A CAMISA», «põe mais uma», «confirmar encomenda», «em dinheiro».
+#: Inteiras, e nao pelo principio: «Mandela» e «Mandume» sao pessoas.
+_DO_PEDIDO: Final = frozenset(
+    "carrinho pedido encomenda compra compras artigo artigos produto produtos unidade unidades quantidade tamanho cor "
+    "total preco precos taxa valor desconto promocao conta factura fatura recibo loja catalogo menu "
+    "entrega entregas entregar entregue entregam entregas envio enviar enviam domicilio levantar levantamento levanto "
+    "buscar receber recebo morada bairro zona endereco casa chega chegam "
+    "dinheiro numerario multicaixa transferencia transferir iban cartao referencia pagamento "
+    "finalizar finaliza concluir conclui avancar avanca prosseguir prossegue terminar fechar "
+    "tambem mais menos outro outra outros outras afinal tudo "
+    "camisa camisas sapato sapatos azul azuis preto preta amarelo amarela vermelho vermelha cinzento cinzenta roxo roxa".split()
 )
-#: O que a `leitura_da_entrega` le como uma ordem sobre a entrega, e nao como um sitio ou outra conversa.
-_DA_ENTREGA: Final = (LEVANTAR, ENTREGAR, MUDAR, NOUTRO_SITIO, OUTRA_MORADA, PRECO)
+#: Os verbos de mexer no carrinho, inteiros.
+_MEXE: Final = re.compile(
+    r"\b(?:tir|retir|junt|acrescent|adicion|alter|mud|troc|coloc|bot|aument|diminu|reduz|elimin|apag)(?:a|e|o|ar|ir|em|i|am)\b"
+    r"|\b(?:remov|met)(?:e|a|er|o)\b|\b(?:poe|ponha|troque|coloque|corrige|corrija|corrigir|reduzir|diminui)\b"
+)
+#: Quem so acusa a recepcao, ou carrega no que ainda nao esta la: diz-se o que falta, e nao que escreveu mal.
+_SO_ACUSA: Final = re.compile(
+    r"^\W*(?:(?:sim|ok|okay|certo|claro|esta bem|bem|pode ser|combinado|obrigad[oa]|confirm(?:o|ar|a|ado)|quero|ja|entao|pode|por favor|pagar)\b\W*)+$"
+)
+#: Diz o nome com todas as letras: o que vem a seguir e ele, seja o que for.
+_DIZ_O_NOME: Final = re.compile(r"\b(?:chamo-me|me chamo|chamo me|nome)\b")
 #: Palavras de ligacao de um nome: um pedaco que comece por uma continua o de antes.
 _LIGA_O_NOME: Final = ("da", "de", "do", "das", "dos", "e")
 #: O que se cola a seguir a apresentacao: «chamo-me Ana e quero saber o preço».
@@ -195,11 +209,15 @@ _SIM: Final = re.compile(r"^\W*(?:sim|ok|quero|pode|podem|claro|apag\w+|confirmo
 _NAO: Final = re.compile(r"^\W*(?:nao|deixa(?: estar)?|esquece)(?:\W+(?:quero|apagar|apaguem|apague|obrigad[oa]|e preciso|por favor))*\W*$")
 
 
+#: As leituras que nao deram a resposta: a pergunta repete-se, cada uma com a frase dela.
+_POR_RESPONDER: Final = ("invalido", "falta", "duvida")
+
+
 @dataclass(frozen=True, slots=True)
 class Lida:
     """O que uma mensagem respondeu. `valor` so vive neste turno.
 
-    `tipo`: `dado`, `whatsapp`, `saltado`, `outro`, `invalido`, `duvida` ou `recusa`.
+    `tipo`: `dado`, `whatsapp`, `saltado`, `outro`, `invalido`, `falta` (so acusou a recepcao), `duvida` ou `recusa`.
     """
 
     tipo: str
@@ -324,24 +342,38 @@ def _mal_dito(texto: str, campo: str) -> Lida:
     return Lida("duvida" if _DUVIDA.search(sem_acento_minusculo(texto)) else "invalido", campo)
 
 
-def _mexe_no_pedido(texto: str) -> bool:
-    """KAM-673. Com o carrinho a vista, «tira a camisa», «alterar», «são 3» e «levantar» sao sobre ele."""
+def _mexe_no_pedido(texto: str, *, pede_algarismos: bool = False) -> bool:
+    """KAM-673. Com o carrinho a vista, «tira a camisa», «alterar», «são 3» e «levantar» sao sobre ele.
+
+    Com `pede_algarismos`, um «12» e um telefone ou um NIF a meio, e nao doze unidades.
+    """
     dito = sem_acento_minusculo(texto)
-    if _MUDA_O_PEDIDO.match(dito) or quer_pagar_o_carrinho(texto) or ler_da_entrega(texto).tipo in _DA_ENTREGA:
-        return True
-    return _so_fala_do_artigo(dito, "") and ler_quantidade(texto, "", resposta=True).valor is not None
+    palavras = re.findall(r"[a-z]+", dito)
+    if palavras[:1] and palavras[0] in NOMES_PROPRIOS and len(palavras) > 1 or _DIZ_O_NOME.search(dito):
+        return False  # «Domingos Preço» e «chamo-me Conta» sao pessoas
+    return bool(_MEXE.search(dito)) or bool(_DO_PEDIDO & set(palavras)) or (
+        _so_um_numero(texto) and not (pede_algarismos and re.search(r"\d{2}", texto))
+    )
+
+
+def _so_um_numero(texto: str) -> bool:
+    """«3», «são 3»: a quantidade, e nao o que se perguntou."""
+    return _so_fala_do_artigo(sem_acento_minusculo(texto), "") and ler_quantidade(texto, "", resposta=True).valor is not None
 
 
 def _ler_nome(texto: str) -> Lida | None:
     nome, inequivoco = _nome(texto)
+    do_pedido = _mexe_no_pedido(texto)
     # Antes dos assuntos: «Domingos Preço» e «Osvaldo Remédio» sao pessoas.
-    if nome is not None and inequivoco:
+    if nome is not None and inequivoco and not do_pedido:
         return Lida("dado", "nome", nome)
     if _RECUSA.match(sem_acento_minusculo(texto)):
         return Lida("recusa", "nome")
-    if not _segue(texto) or _quer_outra_coisa(texto) or _mexe_no_pedido(texto):
+    if _SO_ACUSA.match(sem_acento_minusculo(texto)) or e_saudacao(texto):
+        return Lida("falta", "nome")
+    if not _segue(texto) or _quer_outra_coisa(texto) or do_pedido:
         return None
-    if nome is None or e_saudacao(texto):
+    if nome is None:
         # Uma frase comprida e outra conversa, e o modelo que a leia.
         return None if len(texto.split()) > _PALAVRAS_DO_NOME else _mal_dito(texto, "nome")
     return Lida("dado", "nome", nome)
@@ -360,10 +392,13 @@ def _ler_numero(texto: str, passo: str) -> Lida | None:
         if qual == "whatsapp" and {"este", "esse", "mesmo", "whatsapp"} & set(dito.split()):
             return Lida(qual, "numero")
     # Quem corrige o nome a seguir: «Ana», e logo depois «Ana Maria da Costa». So o que e mesmo um nome.
+    do_pedido = _mexe_no_pedido(texto, pede_algarismos=True)
     nome, inequivoco = _nome(texto)
-    if nome is not None and inequivoco:
+    if nome is not None and inequivoco and not do_pedido:
         return Lida("dado", "nome", nome)
-    return None if _quer_outra_coisa(texto) else _mal_dito(texto, "numero")
+    if _SO_ACUSA.match(dito):
+        return Lida("falta", "numero")
+    return None if _quer_outra_coisa(texto) or do_pedido else _mal_dito(texto, "numero")
 
 
 def _segue(texto: str) -> bool:
@@ -407,17 +442,19 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
     if passo == "nif":
         if _RECUSA.match(dito):
             return Lida("recusa", "nif")
-        return None if _quer_outra_coisa(texto) else _mal_dito(texto, "nif")
+        return None if _quer_outra_coisa(texto) or _mexe_no_pedido(texto, pede_algarismos=True) else _mal_dito(texto, "nif")
     if passo in SALTAM_SE:
         if _SALTA.match(dito):
             return Lida("saltado", passo)
         if passo == "observacoes":
-            return None if _e_uma_ordem(texto) else Lida("dado", passo, texto)
+            # «tira a camisa» e «3» mudam o pedido. O resto e da loja, e uma compra escrita aqui diz-se (`a_rever`).
+            muda = _MEXE.match(dito) is not None or _so_um_numero(texto)
+            return None if _e_uma_ordem(texto) or muda else Lida("dado", passo, texto)
         if passo == "email" and (achado := _EMAIL.search(texto)):
             return Lida("dado", passo, achado.group().strip(".,;"))
         if passo == "segundo_contacto" and (telefone := _telefone(texto)) is not None:
             return Lida("dado", passo, telefone)
-        return None if _quer_outra_coisa(texto) else _mal_dito(texto, passo)
+        return None if _quer_outra_coisa(texto) or _mexe_no_pedido(texto, pede_algarismos=True) else _mal_dito(texto, passo)
     return None
 
 
@@ -444,7 +481,14 @@ def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[st
         pergunta,
         so_inequivoco=ha > PRAZO_DA_PERGUNTA_S or bool(pergunta.get("largada")),
         a_entregar=escolha.get("modo") == ENTREGA,
+        artigos=_artigos_do(carrinho),
     )
+
+
+def _artigos_do(carrinho: Any) -> frozenset[str]:
+    """As palavras dos nomes dos artigos que o cliente tem a frente."""
+    ofertas = (carrinho.get("ofertas") if isinstance(carrinho, Mapping) else None) or ()
+    return frozenset().union(*(nucleo_do_nome(str(o.get("nome") or "")) for o in ofertas))
 
 
 def passo_aberto(estado: Mapping[str, Any], agora: float) -> str | None:
@@ -464,6 +508,11 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
     if aberta["passo"] == "nome" and aberta["a_entregar"] and e_de_morada(texto):
         # KAM-395: «portão azul» a seguir a pergunta do nome ainda e a morada. «João da Praça» e uma pessoa.
         if "," in texto or not _conhecido(texto):
+            return None
+    if aberta["passo"] == "nome" and aberta["artigos"] & set(palavras_soltas(texto)):
+        # KAM-673: «e o perfume rosa», com um no carrinho. «Rosa» e «Rosa Camisa» continuam a ser pessoas.
+        dito = sem_acento_minusculo(texto)
+        if not _DIZ_O_NOME.search(dito) and (re.findall(r"[a-z]+", dito) or [""])[0] not in NOMES_PROPRIOS:
             return None
     return (_inequivoca if aberta["so_inequivoco"] else ler_resposta)(aberta["passo"], texto)
 
@@ -667,13 +716,13 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
         return None
     passo = aberta["passo"]
     # Vale a ultima resposta util: quem escreveu dois nomes seguidos corrigiu o primeiro.
-    uteis = [r for r in respostas if r.tipo not in ("invalido", "duvida", "recusa")]
+    uteis = [r for r in respostas if r.tipo not in (*_POR_RESPONDER, "recusa")]
     lida = _junta(uteis) if uteis else respostas[-1]
     notas = _notas(estado, passo, respostas, lida)
     if lida.tipo == "recusa":
         deps.dados_do_cliente.avisar("recusa")
         return _pergunta(deps, estado, aberta, passo, "recusa", *notas)
-    if lida.tipo in ("invalido", "duvida"):
+    if lida.tipo in _POR_RESPONDER:
         return _pergunta(deps, estado, aberta, passo, lida.tipo, *notas)
     if lida.tipo == "outro":
         return _pergunta(deps, estado, aberta, OUTRO_NUMERO, None, *notas)
@@ -750,7 +799,7 @@ def _notas(
         bool(ids)
         and any(not _so_cortesia(t) for t in _mensagens_deste_turno(dict(estado, mensagens_do_turno=ids)))
     ) or (
-        lida.tipo not in ("invalido", "duvida") and any(r.tipo in ("invalido", "duvida") for r in respostas)
+        lida.tipo not in _POR_RESPONDER and any(r.tipo in ("invalido", "duvida") for r in respostas)
     )
     # Uma pergunta ou uma mudanca do pedido, escrita como observacao, guarda-se e diz-se.
     a_rever = lida.campo == "observacoes" and lida.tipo == "dado" and (
@@ -823,8 +872,13 @@ async def perguntar_com_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]
         return {}
     if not falta:
         return {}
-    delta = _pergunta(deps, estado, {"passo": None, "em": 0}, falta[0], None)
-    return {**delta, "identificacao": {**delta["identificacao"], "com_o_carrinho": True}}
+    # A pergunta que este turno tinha aberta fica a mao: se ele se repete, o `separar` volta a tirar da janela o que la vinha.
+    antes = estado.get("identificacao") or {}
+    if antes.get("mudado_em") == estado["turn_id"]:
+        antes = antes.get("antes") or {}
+    aberta = {"passo": antes.get("passo"), "em": antes.get("em") or 0, "mudar": antes.get("mudar")}
+    delta = _pergunta(deps, estado, aberta, falta[0], None)
+    return {**delta, "identificacao": {**delta["identificacao"], "mudar": None, "com_o_carrinho": True}}
 
 
 def vai_com_o_carrinho(estado: Mapping[str, Any]) -> bool:
@@ -844,7 +898,7 @@ def notas_do_turno(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
 def blocos_da_pergunta(estado: Mapping[str, Any], mudar: str | None = None) -> tuple[dict[str, Any], ...]:
     """A pergunta aberta, com o motivo de se repetir e os botoes dela. **Nunca repete um valor.**
 
-    `mudar` e o botao do carrinho que se ve por cima (KAM-673): uma pergunta de texto livre leva-o, e o «Cancelar».
+    `mudar` e o «Alterar» do carrinho que se esta a comprar (KAM-673). `None` se nao ha carrinho, ou se ele nao se muda por botao.
     """
     pergunta = estado.get("identificacao") or {}
     passo, motivo = pergunta["passo"], pergunta.get("motivo")
@@ -857,18 +911,23 @@ def blocos_da_pergunta(estado: Mapping[str, Any], mudar: str | None = None) -> t
     elif motivo == "duvida" and campo != "nome":
         textos += [TEXTOS_DOS_DADOS["duvida"], TEXTOS_DOS_DADOS[passo]]
     else:
-        textos.append(TEXTOS_DOS_DADOS[passo if motivo is None else f"{campo}_{motivo}"])
+        # Sem frase propria para o que falta, repete-se a pergunta como saiu.
+        sem_motivo = motivo is None or motivo == "falta" and campo != "nome"
+        textos.append(TEXTOS_DOS_DADOS[passo if sem_motivo else f"{campo}_{motivo}"])
     blocos = [{"type": "text", "text": "\n".join(textos)}]
+    colega = (BOTAO_HUMANO,) if motivo not in (None, "falha", "mudar", "falta") else ()
     if pergunta.get("mudar"):
         blocos.append(perguntar("ver_o_carrinho", ids=(f"{PREFIXO_DE_ABRIR}{pergunta['mudar']}",)))
     elif passo in ("numero", OUTRO_NUMERO):
         ids = (BOTAO_ESTE_NUMERO, BOTAO_OUTRO_NUMERO) if passo == "numero" else (BOTAO_ESTE_NUMERO,)
-        colega = (BOTAO_HUMANO,) if motivo == "recusa" else ()
-        blocos.append(perguntar("numero_do_cliente", ids=ids, saidas=colega))
+        # KAM-673: «Alterar» a seguir aos dois, e o colega no lugar dele para quem recusou.
+        ids = (*ids, mudar) if mudar is not None and motivo != "recusa" else ids
+        blocos.append(perguntar("numero_do_cliente", ids=ids, saidas=colega if motivo == "recusa" else ()))
     elif passo in SALTAM_SE:
-        blocos.append(perguntar("dado_opcional", ids=(f"{PREFIXO_DE_SALTAR}{passo}",)))
+        ids = (f"{PREFIXO_DE_SALTAR}{passo}",) if mudar is None else (f"{PREFIXO_DE_SALTAR}{passo}", mudar)
+        blocos.append(perguntar("dado_opcional", ids=ids))
     elif mudar is not None:
-        blocos.append(perguntar("confirmar", ids=(mudar, BOTAO_CANCELAR)))
-    elif motivo is not None and motivo != "falha":
-        blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
+        blocos.append(perguntar("confirmar", ids=(mudar, BOTAO_CANCELAR), saidas=colega))
+    elif colega:
+        blocos.append(perguntar("colega", saidas=colega))
     return tuple(blocos)
