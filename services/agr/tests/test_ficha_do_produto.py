@@ -13,7 +13,6 @@ from kamba_agr.verticais.vendedor.textos import (
     BOTAO_HUMANO,
     MSG_DIGA_O_QUE_PROCURA,
     TEXTOS_DA_FICHA,
-    TEXTOS_DA_JORNADA,
     TEXTOS_DAS_ESCOLHAS,
 )
 from test_escolhas import Conversa
@@ -95,16 +94,17 @@ class TestOsBotoesDoArtigo(unittest.TestCase):
         c.turno("quanto custa a saia esgotada?")
         self.assertEqual(c.ids, [f"art:detalhes:{SEM_STOCK.sku}", OUTRO])
 
-    def test_um_stock_que_a_loja_confirma_compra_se_e_a_quantidade_escreve_se(self) -> None:
+    def test_um_stock_que_a_loja_confirma_compra_se_e_a_quantidade_toca_se(self) -> None:
         for produto in (INDICATIVO, POR_CONFIRMAR):
             with self.subTest(modo=produto.stock_modo):
                 c = conversa(Fichas(*FICHA), produto)
                 c.turno(f"quanto custa o {produto.designacao.lower()}?")
                 self.assertEqual(c.ids, [f"art:comprar:{produto.sku}", f"art:detalhes:{produto.sku}", OUTRO])
                 c.toca(f"art:comprar:{produto.sku}")
-                self.assertIn(TEXTOS_DA_JORNADA["passo_seguinte"], c.texto)
+                # KAM-679: a lista e fixa, e nao diz quantos ha.
+                self.assertEqual(c.ids, [f"qty:{produto.sku}:{n}" for n in range(1, 6)])
                 self.assertNotIn(O_QUE_FAZER, c.texto)
-                self.assertEqual(c.turno("quero 2")["cart"]["items"], ((produto.sku, 2),))
+                self.assertEqual(c.toca(c.ids[1])["cart"]["items"], ((produto.sku, 2),))
 
     def test_com_a_loja_em_baixo_fica_o_colega_e_nao_a_pergunta(self) -> None:
         c = conversa(Fichas(*FICHA))

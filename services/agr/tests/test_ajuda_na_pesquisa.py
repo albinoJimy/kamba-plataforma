@@ -31,7 +31,7 @@ COLEGA = "falar_com_humano"
 AZUL = Produto("cam-azul", "Camisa Azul", "fixo", 1_250_000, 0)
 BRANCA = Produto("cam-branca", "Blusa Branca", "fixo", 1_300_000, 7)
 SAIA = Produto("saia", "Saia Comprida", "a_partir_de", 900_000, 4)
-FATO = Produto("fato", "Fato Medida", "sob_consulta", None, 0, "confirmar_dono")
+FATO = Produto("fato", "Fato Medida", "sob_consulta", None, None, "confirmar_dono")
 MODA = (AZUL, BRANCA, SAIA, FATO)
 
 

@@ -1388,6 +1388,9 @@ Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai 
 - **Um `confirm:*` e um `aceitar_orcamento:*` só se escolhem por toque.**
 - **A quantidade leva o artigo no id** (`qty:{sku}:{n}`), e um toque numa lista antiga compra o artigo dela.
   Um `sku` que não cabe num id (com espaço, por exemplo) fica sem lista, e pede-se o número por escrito.
+- **Um artigo sem quantidade garantida leva uma lista fixa**, de 1 a 5 (KAM-679). O COM não diz quantos há, e a
+  lista é a mesma com um ou com novecentos: parar no que há era dizê-lo (KAM-334). Quem pede mais do que há recebe
+  uma lista até um abaixo do que pediu, ou, com outro artigo no carrinho, a frase que manda escrever o número.
 
 Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
@@ -3456,3 +3459,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.140 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
 | 1.141 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |
 | 1.142 | 2027-01-02 | KAM-680 | §7-H: uma resposta já recusada não prende as instruções de pagamento, e a volta aos 66 s |
+| 1.143 | 2027-01-02 | KAM-679 | §7-F: a lista de quantidades fixa de um artigo sem quantidade garantida, e a mais curta depois de uma recusa; o grafo do Vendedor passa a 1.31.4 |

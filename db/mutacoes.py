@@ -5826,6 +5826,16 @@ MUTACOES = [
      "        if _PRECO_NO_NOME.search(self.nome):",
      "        if False:",
      AGR_UNIT),
+    # KAM-679: num esgotado o *fact* manda, e a lista fixa nao o pode tapar.
+    ('quantidade sem numero: a lista fixa sai por cima do stock lido', AG_VAL_REND,
+     '    if fact is None and bloco.get("stock_por_confirmar") is True:',
+     '    if bloco.get("stock_por_confirmar") is True:',
+     AGR_UNIT),
+    # KAM-679: sem nenhuma unidade nao se pergunta outra vez.
+    ('quantidade sem numero: com zero unidades continua a oferecer menos', "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     "    if any(not f.value for f in stock):",
+     "    if False:",
+     AGR_UNIT),
     # KAM-667: «Camisa 12» ja e um nome, e sem isto «Camisa 12 500 Kz» volta a passar com
     # um *fact* de 500 Kz.
     ('cit: um nome engole o numero que se lhe cola', AG_VAL_EXTR,
@@ -17428,6 +17438,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_classificadores_do_vendedor",
     "test_checkpointer",
     "test_quantidade",
+    "test_quantidade_sem_numero",
     # KAM-409, pela mesma razao de sempre: sem estas duas linhas, as mutacoes `KAM-409:` e as
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
