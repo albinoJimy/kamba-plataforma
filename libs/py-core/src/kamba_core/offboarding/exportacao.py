@@ -120,10 +120,11 @@ from .contrato import (
 #: 1.15.0 (KAM-389): os eixos e as combinacoes nas `ofertas`.
 #: 1.16.0 (KAM-411): a coleccao `correccoes`.
 #: 1.17.0 (KAM-098): a coleccao `mensagens`.
+#: 1.18.0 (KAM-675): a coleccao `respostas_da_entrega`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.17.0"
+VERSAO_DO_MANIFESTO: Final = "1.18.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -290,10 +291,18 @@ COLECCOES: Final[Mapping[str, str]] = {
     # KAM-408: cada saida, entrega e falha, passo a passo.
     "entregas": """
       SELECT o.numero_publico, e.version, e.de, e.para, e.motivo_falha, e.recebido_por,
-             e.nova_data, e.novo_periodo, e.criado_at
+             e.nova_data, e.novo_periodo, e.criado_at, e.recebeu, e.respondeu_at
         FROM (SELECT * FROM platform.order_delivery_log WHERE tenant_id = %s::uuid) e
         LEFT JOIN platform.orders_mirror o ON o.tenant_id = e.tenant_id AND o.id = e.order_id
        ORDER BY e.criado_at, e.order_id, e.version
+    """,
+    # KAM-675: o que o cliente respondeu a pergunta «recebeu o seu pedido?».
+    "respostas_da_entrega": """
+      SELECT o.numero_publico, d.recebeu, d.respondeu_at
+        FROM (SELECT * FROM platform.order_deliveries WHERE tenant_id = %s::uuid) d
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = d.tenant_id AND o.id = d.order_id
+       WHERE d.recebeu IS NOT NULL
+       ORDER BY d.respondeu_at, d.order_id
     """,
     # KAM-411: o que a loja quis mudar numa encomenda, e o que o cliente respondeu.
     "correccoes": """

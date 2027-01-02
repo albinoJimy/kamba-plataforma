@@ -1986,6 +1986,21 @@ no COM (`tls/saida_da_encomenda.py`).
   não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
 - **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
 
+**O cliente diz se recebeu (KAM-675).** Sem flag no AGR: a leitura da encomenda traz `recebeu` dentro da `saida` só com a
+`COM_PERGUNTA_SE_RECEBEU` ligada no COM.
+
+- **O aviso de entregue diz que foi a loja que marcou**, e pergunta «Recebeu o seu pedido?», com «Sim, recebi», «Não recebi» e o colega.
+- **«Sim, recebi»** grava-se no COM e agradece. Se a gravação falhar, o cliente ouve-o e fica com o colega.
+- **«Não recebi»** grava-se e passa a conversa a um colega, com o motivo `reclamacao_grave` e o pedido na nota. A passagem abre-se
+  mesmo que a gravação falhe, e o texto diz então só o que aconteceu. Sem colega a quem passar, diz que ficou registado e deixa o
+  mesmo botão para tentar outra vez. Um pedido que não é deste cliente não conta como queixa.
+- **«Ainda não recebi a encomenda», escrito sem a pergunta à vista**, mostra a entregue que falta confirmar. Com mais do que um pedido,
+  por concluir ou por confirmar, o cliente escolhe de qual fala.
+- **Vale a última resposta**: quem disse que não pode dizer depois que sim, no mesmo botão.
+- **Quem não respondeu não é lembrado.** A pergunta volta a aparecer quando o cliente pergunta pelo pedido, ou escreve que não recebeu,
+  enquanto não disser que sim.
+- **Fora das 24 horas o aviso não sai**, por não haver *template*. Com um colega na conversa o assistente não lê o toque.
+
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
@@ -3427,3 +3442,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
 | 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
 | 1.135 | 2027-01-02 | KAM-669 | §7-J: as duas frases de compra que não se tomam por perigo, e o número do modelo no turno |
+| 1.136 | 2027-01-02 | KAM-675 | §7-B: o cliente diz se recebeu a encomenda, e o que acontece quando diz que não; o grafo do Vendedor passa a 1.31.2 |

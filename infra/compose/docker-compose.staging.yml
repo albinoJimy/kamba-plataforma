@@ -1220,6 +1220,8 @@ services:
       # (a pagina) e no `com-pagamentos` (o dinheiro que se confirma depois). Pede a `COM_PREPARACAO`,
       # e a `COM_DELIVERY_ENABLED` para o que sai para entrega.
       COM_SAIDA_E_ENTREGA: "1"
+      # KAM-675: pergunta ao cliente se recebeu. So no `com`: o `agr` segue o que ele responde.
+      COM_PERGUNTA_SE_RECEBEU: "1"
       # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
       COM_PAINEL_DO_DIA: "1"
       # KAM-411: a gestao das vendas. A mesma flag no `onboarding-web`. O `agr` segue o que o `com` lhe diz.

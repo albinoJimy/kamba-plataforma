@@ -594,6 +594,7 @@ APROVACAO_NO_AGR = "services/agr/src/kamba_agr/aprovacao_da_loja.py"
 CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
+REV_RECEBEU = _revisao_por_glob("*_o_cliente_recebeu.py")
 SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
@@ -12480,6 +12481,38 @@ MUTACOES = [
      "    return ja.dia === dia && ja.periodo === periodo\n",
      "    return ja.dia !== \"\"\n",
      "tests_entrada"),
+    # KAM-675. `test_entrega_schema`: a resposta e do cliente, e so de uma entregue.
+    ("recebeu: responde-se com a conversa fechada", REV_RECEBEU,
+     "WHERE v.tenant_id = NEW.tenant_id AND v.window_expires_at > now()) THEN",
+     "WHERE v.tenant_id = NEW.tenant_id) THEN",
+     "tests"),
+    ("recebeu: a resposta leva outro passo a boleia", REV_RECEBEU,
+     " OR NEW.estado <> 'entregue'\n               OR to_jsonb(NEW) - 'recebeu' IS DISTINCT FROM to_jsonb(OLD) - 'recebeu' THEN",
+     " OR NEW.estado <> 'entregue' THEN",
+     "tests"),
+    ("recebeu: a resposta fica numa entrega corrigida", REV_RECEBEU,
+     "            NEW.recebeu := NULL;\n            NEW.respondeu_at := NULL;\n",
+     "            NULL;\n",
+     "tests"),
+    ("recebeu: a loja apaga o nao recebi sem rasto", REV_RECEBEU,
+     "NEW.actor_id, OLD.recebeu, OLD.respondeu_at);",
+     "NEW.actor_id, NULL, NULL);",
+     "tests"),
+    # `test_recebeu_a_ultima_resposta_vale_e_a_encomenda_nao_muda`.
+    ("recebeu: a lista deixa de dizer que disse que nao", "services/com/src/orders/consultas.ts",
+     "d.estado = 'entregue' AND d.recebeu IS NOT TRUE",
+     "d.estado = 'entregue' AND d.recebeu IS NULL",
+     "tests_entrada"),
+    # `test_quem_nao_recebeu_um_e_tem_outro_por_concluir_escolhe_de_qual_fala`.
+    ("recebeu: com outro pedido aberto a queixa perde-se", "services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py",
+     "if diz_que_nao_recebeu(frase_limpa(texto)):",
+     "if not abertas and diz_que_nao_recebeu(frase_limpa(texto)):",
+     AGR_UNIT),
+    # `test_recebeu_so_responde_o_cliente_da_encomenda_e_com_a_conversa_aberta`.
+    ("recebeu: responde quem nao e o cliente", f"{SAIDA_NO_COM}/recebeu.ts",
+     'if (o === undefined || String(o["contact_id"]).toLowerCase() !== contactId) return null;',
+     "if (o === undefined) return null;",
+     "tests_entrada"),
     # `test_o_que_a_leitura_ja_nao_confirma_cala_se`.
     ("saida para entrega: um aviso que ja nao vale sai", SAIDA_NO_AGR,
      "if lida is None or lida.version != version or not",
@@ -17256,6 +17289,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_correccao_da_encomenda",
     # KAM-408, pela mesma razao.
     "test_entrega_da_encomenda",
+    # KAM-675: idem, para as mutacoes `recebeu:` do AGR.
+    "test_recebeu_o_pedido",
     "test_avisos_do_cancelamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",

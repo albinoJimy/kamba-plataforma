@@ -2295,6 +2295,56 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.levantado"
 
+  # KAM-675: a pergunta «recebeu?». ***Proposta* ao fundador**, por aprovar antes de ligar a
+  # `COM_PERGUNTA_SE_RECEBEU` em producao.
+  - id: entrega_diz_entregue
+    texto: "A loja marcou o seu pedido como entregue."
+    parte_de: entrega_recebeu
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.diz_entregue"
+
+  - id: entrega_diz_levantado
+    texto: "A loja marcou o seu pedido como levantado."
+    parte_de: entrega_recebeu
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.diz_levantado"
+
+  - id: entrega_recebeu
+    texto: "Recebeu o seu pedido?"
+    accao_seguinte: "tocar em «Sim, recebi», em «Não recebi» ou em «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.recebeu"
+
+  - id: entrega_recebi
+    texto: "Obrigado por confirmar. Ficou registado que recebeu o seu pedido. Se alguma coisa não estiver certa, fale com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.recebi"
+
+  - id: entrega_nao_recebi
+    texto: "Ficou registado que não recebeu o seu pedido. Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
+    accao_seguinte: "esperar pelo colega, nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.nao_recebi"
+
+  - id: entrega_nao_recebi_sem_colega
+    texto: "Ficou registado que não recebeu o seu pedido. Não consegui passar a conversa a um colega da loja agora. Toque outra vez em «Não recebi» daqui a pouco."
+    accao_seguinte: "tocar outra vez em «Não recebi», no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.nao_recebi_sem_colega"
+
+  - id: entrega_nao_recebi_por_registar
+    texto: "Vou passar a conversa a um colega da loja, para ver o que aconteceu ao seu pedido. Ele responde-lhe aqui."
+    accao_seguinte: "esperar pelo colega, nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.nao_recebi_por_registar"
+
+  - id: entrega_por_entregar
+    texto: "A loja ainda não marcou este pedido como entregue. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.por_entregar"
+
   - id: entrega_falhou
     texto: "A loja não conseguiu entregar o seu pedido."
     parte_de: entrega_que_dia

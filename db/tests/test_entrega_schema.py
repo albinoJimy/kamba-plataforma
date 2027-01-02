@@ -1,4 +1,4 @@
-"""A revisao da saida e da entrega contra a base (KAM-408).
+"""A revisao da saida e da entrega contra a base (KAM-408), e a resposta do cliente (KAM-675).
 
 O que so uma base prova: os passos que se dao, a encomenda que se entrega, o registo de cada passo
 com quem o deu, o que fica preso enquanto a entrega esta em curso, o isolamento entre lojas e a
@@ -30,6 +30,8 @@ from tests.base import (
 ENTREGAS, REGISTO = "platform.order_deliveries", "platform.order_delivery_log"
 #: A revisao de baixo, lida do ficheiro: o numero desta e provisorio.
 [REVISAO] = (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*_saida_e_entrega.py")
+[DA_RESPOSTA] = (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*_o_cliente_recebeu.py")
+[ANTES_DA_RESPOSTA] = re.findall(r'^down_revision = "(\d+)"$', DA_RESPOSTA.read_text(encoding="utf-8"), re.M)
 [ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
 SAIR = (
     f"INSERT INTO {ENTREGAS} (tenant_id, order_id, estado, prazo_at, actor_kind, actor_id) "
@@ -254,6 +256,75 @@ class TestEntrega(ComBase):
             "VALUES (%s, %s, 'manual', %s, 'cod', 100, now()) RETURNING id::text", (self.tenant, encomenda_id, conta))
         return self.admin.fetchone()[0]
 
+    # ----------------------------------------------- a resposta do cliente (KAM-675)
+
+    def escreveu(self, ident: str, ate: str = "1 hour") -> None:
+        """O cliente da encomenda escreveu, e a janela de 24 horas acaba daqui a `ate`."""
+        self.admin.execute("SELECT contact_id::text FROM platform.orders_mirror WHERE id = %s", (ident,))
+        contacto = self.admin.fetchone()[0]
+        self.admin.execute("SELECT merged_into::text FROM platform.contacts WHERE contact_id = %s", (contacto,))
+        contacto = self.admin.fetchone()[0] or contacto
+        self.admin.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
+            "VALUES (%s, %s, %s, now() - interval '1 hour', now() + %s::interval)",
+            (self.tenant, contacto, factories.canal(self.admin, self.tenant), ate))
+
+    def resposta(self, ident: str) -> tuple:
+        self.admin.execute(
+            f"SELECT recebeu, respondeu_at IS NOT NULL, version, estado, actor_kind FROM {ENTREGAS} WHERE order_id = %s", (ident,))
+        return tuple(self.admin.fetchone())
+
+    def test_a_resposta_escreve_se_com_a_hora_e_sem_ser_um_passo(self) -> None:
+        ident = self.saida("entregue")
+        self.assertEqual(self.resposta(ident)[:2], (None, False))
+        self.escreveu(ident)
+        for recebeu in (False, True):
+            self.admin.execute(f"UPDATE {ENTREGAS} SET recebeu = %s WHERE order_id = %s", (recebeu, ident))
+            self.assertEqual(self.resposta(ident), (recebeu, True, 2, "entregue", "dono"))
+        self.admin.execute(f"SELECT count(*) FROM {REGISTO} WHERE order_id = %s", (ident,))
+        self.assertEqual(self.admin.fetchone()[0], 2)
+
+    def test_so_se_responde_a_uma_entrega_feita_e_so_muda_a_resposta(self) -> None:
+        for passos in ((), ("falhada",)):
+            ident = self.saida(*passos)
+            self.escreveu(ident)
+            self.recusa(f"UPDATE {ENTREGAS} SET recebeu = true WHERE order_id = %s", (ident,), "order_deliveries_recebeu_ck")
+        ident = self.saida("entregue")
+        self.escreveu(ident)
+        self.recusa(f"UPDATE {ENTREGAS} SET recebeu = true, actor_id = 'x' WHERE order_id = %s", (ident,), "order_deliveries_recebeu_ck")
+        self.admin.execute(f"UPDATE {ENTREGAS} SET recebeu = true WHERE order_id = %s", (ident,))
+        self.recusa(f"UPDATE {ENTREGAS} SET recebeu = NULL WHERE order_id = %s", (ident,), "order_deliveries_recebeu_ck")
+        # A hora e da base, tambem para quem a tenta escrever a parte.
+        self.admin.execute(f"UPDATE {ENTREGAS} SET respondeu_at = '2000-01-01' WHERE order_id = %s RETURNING respondeu_at > '2026-01-01'", (ident,))
+        self.assertIs(self.admin.fetchone()[0], True)
+
+    def test_sem_a_janela_do_cliente_aberta_ninguem_responde_por_ele(self) -> None:
+        sql = f"UPDATE {ENTREGAS} SET recebeu = true WHERE order_id = %s"
+        calado, antigo, fundido = (self.saida("entregue") for _ in range(3))
+        self.recusa(sql, (calado,), "order_deliveries_janela_ck")
+        self.escreveu(antigo, "-1 minute")
+        self.recusa(sql, (antigo,), "order_deliveries_janela_ck")
+        # O contacto fundiu-se noutro: a conversa e do que ficou.
+        self.admin.execute(
+            "UPDATE platform.contacts SET merged_into = %s, merged_at = now() WHERE contact_id = (SELECT contact_id FROM platform.orders_mirror WHERE id = %s)",
+            (factories.contacto(self.admin, self.tenant), fundido))
+        self.escreveu(fundido)
+        self.admin.execute(sql, (fundido,))
+        self.assertIs(self.resposta(fundido)[0], True)
+
+    def test_a_loja_que_corrige_a_entrega_nao_apaga_o_que_o_cliente_disse(self) -> None:
+        ident = self.saida("entregue")
+        self.escreveu(ident)
+        self.admin.execute(f"UPDATE {ENTREGAS} SET recebeu = false WHERE order_id = %s", (ident,))
+        self.admin.execute(f"SELECT respondeu_at FROM {ENTREGAS} WHERE order_id = %s", (ident,))
+        [quando] = self.admin.fetchone()
+        self.admin.execute(passo("falhada").replace("version = ", "recebido_por = NULL, version = ", 1), (ident,))
+        self.assertEqual(self.resposta(ident)[:2], (None, False))
+        self.admin.execute(f"SELECT para, recebeu, respondeu_at FROM {REGISTO} WHERE order_id = %s ORDER BY version", (ident,))
+        self.assertEqual(
+            [tuple(linha) for linha in self.admin.fetchall()],
+            [("em_transito", None, None), ("entregue", None, None), ("falhada", False, quando)])
+
     # ----------------------------------------------------------- o isolamento
 
     def test_a_loja_do_lado_nao_le_nem_escreve(self) -> None:
@@ -274,7 +345,7 @@ class TestEntrega(ComBase):
         # Uma encomenda de outra loja nao sai em nome desta.
         self.assertErroSql(VIOLACAO_DE_FK, self.admin, SAIR, (self.tenant, dela))
         for sql in (
-            f"UPDATE {ENTREGAS} SET falhas = 0", f"UPDATE {ENTREGAS} SET entregue_at = now()", f"UPDATE {REGISTO} SET actor_id = 'x'",
+            f"UPDATE {ENTREGAS} SET falhas = 0", f"UPDATE {ENTREGAS} SET respondeu_at = now()", f"UPDATE {ENTREGAS} SET entregue_at = now()", f"UPDATE {REGISTO} SET actor_id = 'x'", f"UPDATE {REGISTO} SET recebeu = true",
             f"DELETE FROM {ENTREGAS}", f"DELETE FROM {REGISTO}",
         ):
             with self.subTest(sql=sql):
@@ -317,18 +388,51 @@ class TestDowngrade(unittest.TestCase):
             alembic_ok("upgrade", "head")
         self.assertEqual(self.estado(), em_cima)
 
+    def corpo(self) -> tuple:
+        self.c.execute(
+            "SELECT string_agg(prosrc, '' ORDER BY proname), (SELECT count(*) FROM information_schema.columns "
+            " WHERE table_schema = 'platform' AND table_name IN ('order_deliveries', 'order_delivery_log')) "
+            "FROM pg_proc WHERE proname IN ('order_deliveries_guardar', 'order_deliveries_registar')")
+        lido = tuple(self.c.fetchone())
+        self.conexao.commit()
+        return lido
+
+    def test_a_da_resposta_desce_repoe_a_guarda_e_volta(self) -> None:
+        corpo, colunas = em_cima = self.corpo()
+        alembic_ok("downgrade", ANTES_DA_RESPOSTA)
+        try:
+            antes, sem = self.corpo()
+            self.assertEqual((sem, "recebeu" in antes), (colunas - 4, False))
+            self.assertIn("recebeu", corpo)
+        finally:
+            alembic_ok("upgrade", "head")
+        self.assertEqual(self.corpo(), em_cima)
+
     def test_recusa_se_ha_entregas(self) -> None:
+        self.recusa_com(SAIR, ANTES, "ha 1 entrega(s)")
+
+    def test_a_da_resposta_recusa_se_algum_cliente_respondeu(self) -> None:
+        self.recusa_com(None, ANTES_DA_RESPOSTA, "ha 1 resposta(s) de clientes")
+
+    def recusa_com(self, sair: str | None, ate: str, texto: str) -> None:
         tenant = factories.tenant(self.c)
         ident = encomenda(self.c, tenant)
         self.c.execute(
             "SELECT tgname FROM pg_trigger WHERE tgrelid = 'platform.order_state_log'::regclass AND NOT tgisinternal")
         self.do_registo = [linha[0] for linha in self.c.fetchall()]
-        self.c.execute(SAIR, (tenant, ident))
+        self.c.execute(sair or SAIR, (tenant, ident))
+        if sair is None:
+            self.c.execute(passo("entregue"), (ident,))
+            self.c.execute(
+                "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
+                "SELECT tenant_id, contact_id, %s, now(), now() + interval '1 hour' FROM platform.orders_mirror WHERE id = %s",
+                (factories.canal(self.c, tenant), ident))
+            self.c.execute(f"UPDATE {ENTREGAS} SET recebeu = false WHERE order_id = %s", (ident,))
         self.conexao.commit()
         try:
-            corrida = alembic("downgrade", ANTES)
+            corrida = alembic("downgrade", ate)
             self.assertNotEqual(corrida.returncode, 0)
-            self.assertIn("ha 1 entrega(s)", corrida.stdout + corrida.stderr)
+            self.assertIn(texto, corrida.stdout + corrida.stderr)
         finally:
             # Uma encomenda, ou um contacto, deixados aqui paravam as descidas dos outros ensaios da suite.
             self.c.execute("ALTER TABLE platform.order_state_log DISABLE TRIGGER USER")
@@ -338,7 +442,8 @@ class TestDowngrade(unittest.TestCase):
             for gatilho in self.do_registo:
                 self.c.execute(f"ALTER TABLE platform.order_state_log ENABLE ALWAYS TRIGGER {gatilho}")
             self.c.execute("DELETE FROM platform.orders_mirror WHERE id = %s", (ident,))
-            self.c.execute("DELETE FROM platform.contacts WHERE tenant_id = %s", (tenant,))
+            for tabela in ("conversations", "tenant_channels", "contacts"):
+                self.c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
             self.conexao.commit()
 
 

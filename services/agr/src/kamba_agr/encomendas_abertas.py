@@ -56,6 +56,8 @@ class EncomendaAberta:
     correccao: bool = False
     #: KAM-432. Ate quando a loja diz se aceita o pedido (ISO UTC). `None` se nao espera por ela.
     aprovacao_ate: str | None = None
+    #: KAM-675. A loja deu-a por entregue, e o cliente ainda nao disse que a recebeu. So com a pergunta do COM ligada.
+    por_confirmar: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +92,7 @@ def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAb
         cancelamento=c if (c := linha.get("cancelamento")) in ("cliente", "loja", "pedido") else None,
         entrega=e if isinstance(e := linha.get("entregaEstado"), str) else None,
         correccao=linha.get("correccaoProposta") is True,
+        por_confirmar=linha.get("recepcaoPorConfirmar") is True,
         aprovacao_ate=a if isinstance(a := linha.get("aprovacaoAte"), str) and a else None,
     )
 

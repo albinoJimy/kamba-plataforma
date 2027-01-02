@@ -69,7 +69,9 @@ from ....saida import (
     PREFIXO_DA_CATEGORIA,
     PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
+    PREFIXO_DO_NAO_RECEBI,
     PREFIXO_DO_NOVO_DIA,
+    PREFIXO_DO_RECEBEU,
     RESPOSTAS_DA_CORRECCAO,
     dia_do_id,
     PREFIXO_DA_FORMA,
@@ -146,6 +148,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
     PREFIXO_DO_NOVO_DIA: "encomenda",  # KAM-408, para o mesmo no
+    PREFIXO_DO_RECEBEU: "encomenda",  # KAM-675, para o mesmo no; o «Não recebi» e `humano`
     PREFIXO_DA_CORRECCAO: "encomenda",  # KAM-411, para o mesmo no
     PREFIXO_DE_DESISTIR: "encomenda",  # KAM-399, para o mesmo no: escolher, confirmar ou manter
     PREFIXO_DO_COMPROVATIVO: "encomenda",  # KAM-407, para o mesmo no
@@ -205,6 +208,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             return (prefixo, valor) if _CORRECCAO_DO_ID.fullmatch(valor) else None
         if prefixo == PREFIXO_DO_NOVO_DIA:
             return (prefixo, valor) if dia_do_id(botao) is not None else None
+        if prefixo == PREFIXO_DO_RECEBEU:
+            return (prefixo, valor) if re.fullmatch(rf"(?:sim|nao):{_NUMERO_DO_ID.pattern}", valor) else None
         if prefixo == PREFIXO_DE_DESISTIR:
             return (prefixo, valor) if re.fullmatch(rf"(?:sim:|nao:)?{_NUMERO_DO_ID.pattern}", valor) else None
         if prefixo == PREFIXO_DE_REFAZER or INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
@@ -223,6 +228,8 @@ def intencao_da_opcao(botao: str) -> str | None:
     escolhida = opcao_seleccionada(botao)
     if escolhida and escolhida[0] == PREFIXO_DE_VARIANTE and ":" in escolhida[1]:
         return "comprar"  # KAM-389: escolher a cor e um passo da compra, e trata-o o `cart_build`
+    if escolhida and botao.startswith(PREFIXO_DO_NAO_RECEBI):
+        return "humano"  # KAM-675: regista-se e passa a uma pessoa, no `handoff_prepare`
     return INTENCAO_DO_PREFIXO[escolhida[0]] if escolhida else None
 
 

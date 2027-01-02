@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from ..escolhas import Opcao, diz_uma_posicao
-from ..saida import PREFIXO_DO_NOVO_DIA, TITULO_DO_PERIODO, dia_do_id, titulo_do_botao
+from ..saida import PREFIXO_DO_NAO_RECEBI, PREFIXO_DO_NOVO_DIA, PREFIXO_DO_RECEBI, TITULO_DO_PERIODO, dia_do_id, titulo_do_botao
 from .erros import Fact
 from .levantamento import DIAS, MESES, factos_das_linhas
 from .preparacao import COLEGA, TextoRecusado
@@ -50,6 +50,30 @@ TEXTOS_DA_ENTREGA_FEITA: Final = {
     "levantado": (
         "O seu pedido foi levantado na loja. Se alguma coisa não estiver certa, fale com um colega "
         "da loja."
+    ),
+    # KAM-675. Com a pergunta ligada, no lugar dos dois de cima.
+    "diz_entregue": "A loja marcou o seu pedido como entregue.",
+    "diz_levantado": "A loja marcou o seu pedido como levantado.",
+    "recebeu": "Recebeu o seu pedido?",
+    "recebi": (
+        "Obrigado por confirmar. Ficou registado que recebeu o seu pedido. Se alguma coisa não "
+        "estiver certa, fale com um colega da loja."
+    ),
+    "nao_recebi": (
+        "Ficou registado que não recebeu o seu pedido. Vou passar a conversa a um colega da loja. "
+        "Ele responde-lhe aqui."
+    ),
+    # Com o atendimento em baixo. O botao e o «Não recebi» outra vez: volta a tentar com o mesmo motivo.
+    "nao_recebi_sem_colega": (
+        "Ficou registado que não recebeu o seu pedido. Não consegui passar a conversa a um colega da loja "
+        "agora. Toque outra vez em «Não recebi» daqui a pouco."
+    ),
+    "nao_recebi_por_registar": (
+        "Vou passar a conversa a um colega da loja, para ver o que aconteceu ao seu pedido. Ele "
+        "responde-lhe aqui."
+    ),
+    "por_entregar": (
+        "A loja ainda não marcou este pedido como entregue. Prefere falar com um colega da loja?"
     ),
     "falhou": "A loja não conseguiu entregar o seu pedido.",
     AUSENTE: "A loja foi entregar o seu pedido e não encontrou ninguém.",
@@ -95,6 +119,8 @@ class LeituraDaEntrega:
     #: O dia que o cliente ja escolheu depois da ultima falha.
     escolha: NovoDia | None = None
     opcoes: tuple[NovoDia, ...] = ()
+    #: KAM-675. Pergunta-se se recebeu: esta entregue, o COM tem a pergunta ligada, e ele ainda nao disse que sim.
+    por_confirmar: bool = False
 
 
 def _novo_dia(corpo: Any) -> NovoDia | None:
@@ -126,6 +152,7 @@ def ler_entrega(corpo: Any) -> LeituraDaEntrega | None:
         motivo=motivo if isinstance(motivo, str) else None,
         escolha=_novo_dia(corpo.get("escolha")),
         opcoes=tuple(o for o in opcoes if o is not None),
+        por_confirmar=corpo["estado"] == ENTREGUE and corpo.get("recebeu", True) is not True,
     )
 
 
@@ -155,6 +182,12 @@ def opcoes_do_novo_dia(numero_publico: str, opcoes: Iterable[NovoDia]) -> tuple[
     """Os dias que o COM deu, mais a «Outra altura», que e o colega."""
     ids = [f"{PREFIXO_DO_NOVO_DIA}{numero_publico}:{o.dia}:{o.periodo}" for o in opcoes]
     return (*(Opcao(i, titulo_do_botao(i)) for i in ids), Opcao(COLEGA, TITULO_DE_OUTRA_ALTURA))
+
+
+def opcoes_do_recebeu(numero_publico: str) -> tuple[Opcao, ...]:
+    """«Sim, recebi», «Não recebi» e o colega (KAM-675)."""
+    ids = (f"{PREFIXO_DO_RECEBI}{numero_publico}", f"{PREFIXO_DO_NAO_RECEBI}{numero_publico}", COLEGA)
+    return tuple(Opcao(i, titulo_do_botao(i)) for i in ids)
 
 
 def nota_do_dinheiro(encomenda: Any) -> tuple[tuple[str, ...], int | None]:
@@ -196,6 +229,9 @@ def aviso_da_entrega(encomenda: Any, version: Any) -> AvisoDaEntrega | None:
     if lida.estado == EM_TRANSITO:
         linhas, total = nota_do_dinheiro(encomenda)
         return AvisoDaEntrega(escrever((dizer["a_caminho"], pedido, *linhas), total))
+    if lida.estado == ENTREGUE and lida.por_confirmar:
+        frase = dizer["diz_levantado" if lida.entrega_modo == "levantamento" else "diz_entregue"]
+        return AvisoDaEntrega(escrever((frase, pedido, "", dizer["recebeu"])), opcoes_do_recebeu(encomenda.numero_publico))
     if lida.estado == ENTREGUE:
         frase = dizer["levantado" if lida.entrega_modo == "levantamento" else "entregue"]
         return AvisoDaEntrega(escrever((frase, pedido)), (Opcao(COLEGA, titulo_do_botao(COLEGA)),))
@@ -267,6 +303,48 @@ def escreveu_um_dia(ids: Iterable[str], frase: str) -> bool:
     )
 
 
+_A_VOLTA: Final = r"ola|ok|eu|entao|bom dia|boa tarde|boa noite"
+_O_PEDIDO: Final = r"(?:o|a|o meu|a minha) (?:pedido|encomenda|compra)"
+#: Por escrito, **so** a resposta. «recebi mas veio partido» nao e um sim: segue a conversa.
+_DIZ_QUE_RECEBEU: Final = re.compile(
+    rf"(?:(?:{_A_VOLTA}|sim|ja) )*(?:sim|ja|recebi|chegou|levantei)"
+    rf"(?: (?:sim|ja|tudo|bem|certo|hoje|ontem|{_O_PEDIDO}|por favor|obrigad[oa]))*"
+)
+_DIZ_QUE_NAO: Final = re.compile(rf"(?:(?:{_A_VOLTA}|ainda) )*nao(?: (?:ainda|nada|ate agora|hoje))*")
+#: Com o verbo, entende-se tambem sem a pergunta a vista: «ainda não recebi a encomenda», «o pedido nunca chegou».
+_DIZ_QUE_NAO_RECEBEU: Final = re.compile(
+    rf"(?:(?:{_A_VOLTA}|ainda|afinal|mas|nao|{_O_PEDIDO}) )*(?:nao|nunca) (?:(?:me|a|o|ainda) )*"
+    r"(?:recebi|chegou|levantei|entregaram|foi entregue|foi levantad[oa]|veio|apareceu)"
+    rf"(?: (?:ainda|nada|ate agora|ate hoje|hoje|aqui|nenhum|nenhuma|pedido|encomenda|compra|por favor|{_O_PEDIDO}))*"
+)
+
+
+def respondeu_se_recebeu(ids: Iterable[str], frase: str) -> str | None:
+    """O id que a resposta escrita ao «Recebeu o seu pedido?» escolhe, ou `None` (KAM-675)."""
+    if len(frase) > _MAIOR_RESPOSTA:
+        return None
+    if _DIZ_QUE_RECEBEU.fullmatch(frase):
+        prefixo = PREFIXO_DO_RECEBI
+    elif _DIZ_QUE_NAO.fullmatch(frase) or diz_que_nao_recebeu(frase):
+        prefixo = PREFIXO_DO_NAO_RECEBI
+    else:
+        return None
+    return next((i for i in ids if i.startswith(prefixo)), None)
+
+
+def diz_que_nao_recebeu(frase: str) -> bool:
+    """Numa `frase_limpa`, se diz **so** que a encomenda nao chegou. «não recebi o troco» nao e isso."""
+    return len(frase) <= _MAIOR_RESPOSTA and _DIZ_QUE_NAO_RECEBEU.fullmatch(frase) is not None
+
+
+def texto_do_recebi(numero_publico: str, feito: bool, lido_em: str) -> str:
+    """O que se responde ao «Sim, recebi». Uma entrega que a loja corrigiu entretanto nao se confirma."""
+    pedido, dizer = f"Pedido: {numero_publico}", TEXTOS_DA_ENTREGA_FEITA
+    # Uma pergunta fica no fim, para o «sim» ser a resposta a ela.
+    partes = (dizer["recebi"], pedido) if feito else (pedido, dizer["por_entregar"])
+    return _com_facts(numero_publico, lido_em, partes, ())
+
+
 def novo_dia_do_toque(valor: str) -> tuple[str, str, str]:
     """`(numero publico, dia, periodo)` do que vem a seguir ao prefixo. A forma ja foi validada."""
     lido = dia_do_id(f"{PREFIXO_DO_NOVO_DIA}{valor}")
@@ -287,6 +365,7 @@ __all__ = [
     "TEXTOS_DA_ENTREGA_FEITA",
     "TIPO_DA_ENTREGA",
     "aviso_da_entrega",
+    "diz_que_nao_recebeu",
     "escreveu_um_dia",
     "frase_da_falha",
     "ler_entrega",
@@ -295,5 +374,8 @@ __all__ = [
     "nota_do_dinheiro",
     "novo_dia_do_toque",
     "opcoes_do_novo_dia",
+    "opcoes_do_recebeu",
+    "respondeu_se_recebeu",
     "texto_do_novo_dia",
+    "texto_do_recebi",
 ]

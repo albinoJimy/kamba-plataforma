@@ -28,7 +28,8 @@ export const SQL_ENCOMENDA_A_ENTREGAR = `
 `;
 
 export const SQL_TRANCAR_ENTREGA = `
-  SELECT order_id, estado, version, falhas, motivo_falha, nova_data::text AS nova_data, novo_periodo, actor_kind, actor_id
+  SELECT order_id, estado, version, falhas, motivo_falha, nova_data::text AS nova_data, novo_periodo, actor_kind, actor_id,
+         recebeu
     FROM platform.order_deliveries
    WHERE tenant_id = $1 AND order_id = $2
      FOR UPDATE
@@ -58,10 +59,15 @@ export const SQL_REAGENDAR_ENTREGA = `
   RETURNING order_id, estado, version
 `;
 
+/** O que o cliente respondeu (KAM-675). Não é um passo: a `version` fica, e a hora escreve-a a base. */
+export const SQL_RESPONDER_SE_RECEBEU = `
+  UPDATE platform.order_deliveries SET recebeu = $3 WHERE tenant_id = $1 AND order_id = $2 RETURNING recebeu
+`;
+
 /** O que a conversa diz da entrega. */
 export const SQL_ENTREGA_DA_CONVERSA = `
   SELECT o.entrega_modo, o.estado AS estado_da_encomenda, d.order_id, d.estado, d.version, d.falhas, d.motivo_falha,
-         d.nova_data::text AS nova_data, d.novo_periodo
+         d.nova_data::text AS nova_data, d.novo_periodo, d.recebeu
     FROM platform.orders_mirror o
     JOIN platform.order_deliveries d ON d.tenant_id = o.tenant_id AND d.order_id = o.id
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL

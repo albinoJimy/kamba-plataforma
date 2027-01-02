@@ -16,11 +16,21 @@ from ...concierge.maquina import MOTIVOS
 from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...nota_do_colega import frase_do_motivo
-from ...saida import CANAL_PAINEL, canal_do_turno
-from .apoio import Dependencias, MOTIVO_PEDIDO, MOTIVO_PERIGO, MOTIVO_SENSIVEL, _resposta_estatica
+from ...saida import CANAL_PAINEL, PREFIXO_DO_NAO_RECEBI, canal_do_turno
+from ...tls.erros import NOT_FOUND
+from ...tls.saida_da_encomenda import TEXTOS_DA_ENTREGA_FEITA
+from .apoio import (
+    Dependencias,
+    MOTIVO_PEDIDO,
+    MOTIVO_PERIGO,
+    MOTIVO_RECLAMACAO,
+    MOTIVO_SENSIVEL,
+    _botao_do_turno,
+    _resposta_estatica,
+)
 from .arestas import VERSAO_DO_GRAFO
 from .cancelamento import para_o_colega
-from .encomendas import pedidos_para_o_colega
+from .encomendas import pedidos_para_o_colega, registar_se_recebeu
 from .envio import com_apresentacao
 from .leitura import _texto_a_tratar
 from .linhas import carrinho_vivo
@@ -65,9 +75,23 @@ def handoff_prepare(deps: Dependencias):
             texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") == MOTIVO_PERIGO else MSG_SEM_PESSOA_NO_PAINEL
             return {**_degradado(estado, hid, compor=False), **_resposta_estatica(texto)}
         motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
+        nao_recebeu, retomar = None, None
+        mensagem = _A_CAMINHO.get(motivo, MSG_HUMANO_A_CAMINHO)
+        if motivo == MOTIVO_RECLAMACAO and (botao := _botao_do_turno(estado)).startswith(PREFIXO_DO_NAO_RECEBI):
+            # KAM-675. Regista-se antes de tudo, tambem sem atendimento ligado, e passa-se na mesma se nao ficar
+            # registado. Repetir o *job* grava o mesmo.
+            numero = botao.removeprefix(PREFIXO_DO_NAO_RECEBI)
+            feito = await registar_se_recebeu(deps, estado, numero, False)
+            if feito == NOT_FOUND:
+                motivo = MOTIVO_PEDIDO  # o pedido nao e deste cliente: nao e queixa desta loja, nem se diz o numero
+                estado = {**estado, "handoff_motivo": motivo}
+            else:
+                mensagem = TEXTOS_DA_ENTREGA_FEITA["nao_recebi" if feito else "nao_recebi_por_registar"]
+                nao_recebeu = f"O cliente diz que não recebeu o pedido {numero}{', que a loja marcou como entregue' if feito else ''}."
+                retomar = botao if feito else None
         if deps.hnd is None:
-            return _degradado(estado, hid)
-        nota = await _nota(deps, estado)
+            return _degradado(estado, hid, retomar=retomar)
+        nota = await _nota(deps, estado, nao_recebeu)
         try:
             referencia = deps.hnd.abrir(
                 handoff_id=hid,
@@ -78,7 +102,7 @@ def handoff_prepare(deps: Dependencias):
                 resumo=nota,
                 # O texto que o HND envia, com a apresentacao do criterio 8 se for
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
-                mensagem=com_apresentacao(deps, estado, _A_CAMINHO.get(motivo, MSG_HUMANO_A_CAMINHO)),
+                mensagem=com_apresentacao(deps, estado, mensagem),
             )
         except ConversaPausadaPelaPlataforma:
             # KAM-333, decisao 3A: a pausa resultou e o anfitriao do HND avisa o
@@ -89,7 +113,7 @@ def handoff_prepare(deps: Dependencias):
             # O §11: `HandoffUnavailable` -> `degraded` -> aresta 37 -> `send`.
             # Sem pausa (sem porta de modos), a conversa continua em `bot` e o
             # aviso e este.
-            return _degradado(estado, hid)
+            return _degradado(estado, hid, retomar=retomar)
         # KAM-333, criterio 5 (decisao do fundador de 2026-12-10, opcao A): a
         # mensagem «humano a caminho» sai do anfitriao do HND, sem `doBot`,
         # depois de a passagem ser aceite (`hnd_servidor.ts`). Daqui saia como
@@ -121,7 +145,7 @@ def _queda_entregue(estado: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _degradado(
-    estado: Mapping[str, Any], hid: str, *, compor: bool = True
+    estado: Mapping[str, Any], hid: str, *, compor: bool = True, retomar: str | None = None
 ) -> dict[str, Any]:
     """O ramo `degraded` da linha 37, com a mensagem que o `send` leva.
 
@@ -130,16 +154,22 @@ def _degradado(
     nao bater na linha que o `openHandoff` deixou — e hoje do `_handoff_id`:
     outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
     mesmo *job* o `turn_id` e o mesmo, e o id tambem.
+
+    `retomar` e o «Não recebi» que ficou registado sem chegar a uma pessoa (KAM-675): o botao volta a tentar.
     """
     texto = MSG_PERIGO_SEM_COLEGA if estado.get("handoff_motivo") in _A_CAMINHO else MSG_DEGRADADO
+    if retomar:
+        texto = TEXTOS_DA_ENTREGA_FEITA["nao_recebi_sem_colega"]
     resposta = _resposta_estatica(texto) if compor else {"draft": None}
+    if compor and retomar:
+        resposta["draft"]["botoes"] = (retomar,)
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1
     resposta.update(_queda_entregue(estado))
     return resposta
 
 
-async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
+async def _nota(deps: Dependencias, estado: Mapping[str, Any], abre: str | None = None) -> str:
     """A nota que o colega le ao abrir a conversa (§11, `summarise(state)`), em frases (KAM-509).
 
     **Sem o texto do cliente.** O que o colega precisa de saber e porque foi
@@ -155,7 +185,7 @@ async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
         if motivo == MOTIVO_PERIGO:
             return frase_do_motivo(motivo).replace("o cliente", "o dono da loja")
         return "O assistente não conseguiu responder ao dono da loja."
-    linhas = [frase_do_motivo(motivo)]
+    linhas = [abre or frase_do_motivo(motivo)]
     # KAM-220: a referencia `ORC-…` do «aceito», para o dono saber que proposta se aceitou.
     orcamento = estado.get("orcamento")
     if isinstance(orcamento, Mapping) and orcamento.get("referencia"):

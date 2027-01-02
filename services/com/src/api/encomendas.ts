@@ -208,6 +208,13 @@ function semPreparacao(encomenda: OrderView, deps: DependenciasDaApi): OrderView
   return resto;
 }
 
+/** Sem a `COM_PERGUNTA_SE_RECEBEU` não se diz que falta a resposta do cliente (KAM-675). */
+function semPergunta(encomenda: OrderView, deps: DependenciasDaApi): OrderView {
+  if (deps.saida?.responderSeRecebeu !== undefined) return encomenda;
+  const { recepcaoPorConfirmar: _, ...resto } = encomenda;
+  return resto;
+}
+
 /** A encomenda, com quem a pode cancelar (KAM-399). Sem a flag não se diz, nem um pedido que já houvesse. */
 type ComCancelamento = OrderView & { readonly cancelamento?: QuemCancela };
 
@@ -234,7 +241,7 @@ export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
 export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
   const lista = await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
   if (lista.tipo !== "ok") return lista;
-  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => comCancelamento(semPreparacao(e, deps), deps)) });
+  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => comCancelamento(semPergunta(semPreparacao(e, deps), deps), deps)) });
 };
 
 /**
@@ -307,6 +314,14 @@ export const reagendarEntrega: Tratador = async (ctx, corpo, deps) => {
     return CORPO_INVALIDO;
   }
   return await deps.saida.reagendar(ctx, orderId, contactId, { dia, periodo });
+};
+
+/** `POST /internal/confirm-receipt`: o cliente diz se recebeu a encomenda (KAM-675). */
+export const confirmarRecepcao: Tratador = async (ctx, corpo, deps) => {
+  if (deps.saida?.responderSeRecebeu === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { order_id: orderId, contact_id: contactId, recebeu } = corpo;
+  if (typeof orderId !== "string" || typeof contactId !== "string" || typeof recebeu !== "boolean") return CORPO_INVALIDO;
+  return await deps.saida.responderSeRecebeu(ctx, orderId, contactId, recebeu);
 };
 
 /** `POST /internal/request-owner-confirmation` */

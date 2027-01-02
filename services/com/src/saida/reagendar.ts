@@ -11,6 +11,7 @@ import { ENTREGAS_MANHA, ENTREGAS_NOITE, ENTREGAS_TARDE, lerDefinicoes } from "@
 
 import { diaSeguinte, dataDeLuanda, fechadoEm } from "../levantamento/horario.ts";
 import { comoPonto, SQL_PONTOS_ACTIVOS } from "../levantamento/pontos.ts";
+import { AINDA_SE_PERGUNTA } from "../orders/consultas.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { SQL_ENCOMENDA_A_ENTREGAR, SQL_ENTREGA_DA_CONVERSA, SQL_REAGENDAR_ENTREGA, SQL_TRANCAR_ENCOMENDA, SQL_TRANCAR_ENTREGA } from "./consultas.ts";
@@ -85,6 +86,8 @@ export interface EntregaAoCliente {
   readonly escolha: OpcaoDeEntrega | null;
   /** O que ele pode escolher. Vazio, fala um colega. */
   readonly opcoes: readonly OpcaoDeEntrega[];
+  /** O que ele respondeu a «Recebeu?» (KAM-675); `null` por responder. Sem o campo, não se pergunta. */
+  readonly recebeu?: boolean | null;
 }
 
 /**
@@ -96,6 +99,7 @@ export async function entregaAoCliente(
   tenantId: string,
   orderId: string,
   agora: Date,
+  pergunta = false,
 ): Promise<EntregaAoCliente | null> {
   const [linha] = (await cliente.query(SQL_ENTREGA_DA_CONVERSA, [tenantId, orderId])).rows;
   if (linha === undefined) return null;
@@ -111,6 +115,8 @@ export async function entregaAoCliente(
       escolha === null && reagendaSe(linha, linha["estado_da_encomenda"])
         ? await opcoesDaLoja(cliente, tenantId, agora)
         : [],
+    ...(pergunta && linha["estado"] === "entregue" && AINDA_SE_PERGUNTA.some((e) => e === linha["estado_da_encomenda"])
+      ? { recebeu: (linha["recebeu"] ?? null) as boolean | null } : {}),
   };
 }
 

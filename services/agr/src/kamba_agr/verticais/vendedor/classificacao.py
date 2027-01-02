@@ -26,11 +26,12 @@ from ...saida import (
     PREFIXO_DE_MAIS,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_SEGUIR,
+    PREFIXO_DO_NAO_RECEBI,
     PREFIXO_DO_MEIO,
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.correccao import respondeu_a_correccao
-from ...tls.saida_da_encomenda import escreveu_um_dia
+from ...tls.saida_da_encomenda import diz_que_nao_recebeu, escreveu_um_dia, respondeu_se_recebeu
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from ...tls.entrega import ENTREGA
@@ -40,6 +41,7 @@ from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
+    MOTIVO_RECLAMACAO,
     MOTIVO_PERIGO,
     ORIGEM_SEM_DESTINO,
     _avisos_com,
@@ -99,6 +101,7 @@ from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .pedido_visto import pedido_em_conversa
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .ponto_da_compra import COM_CARRINHO, ponto_da_compra, registou_um_pedido
+from .encomendas import por_confirmar
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
 from .passos import (
@@ -464,7 +467,18 @@ def classify(deps: Dependencias):
             return {"intent": "produto" if estado.get("degradado") else "outro", "ultima_oferta": None}
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
+            if opcao == "humano" and botao.startswith(PREFIXO_DO_NAO_RECEBI):
+                return {"intent": opcao, "handoff_motivo": MOTIVO_RECLAMACAO}
             return _com_motivo_de_humano({"intent": opcao})
+        if not botao and aberta is not None:
+            # KAM-675. Antes do «cancelar» e da conversa com o modelo: «não» e a resposta ao «Recebeu?».
+            respondida = respondeu_se_recebeu([o.id for o in aberta.opcoes], frase_limpa(_texto_do_turno(estado)))
+            if respondida is not None:
+                return await _escolhida(estado, Opcao(respondida, ""), "escrito")
+        if not botao and deps.consulta_da_encomenda and diz_que_nao_recebeu(frase_limpa(_texto_do_turno(estado))):
+            # KAM-675. Sem a pergunta a vista, so se ha uma entregue por confirmar: o `order_status` mostra-a.
+            if await por_confirmar(deps, estado):
+                return {"intent": "encomenda"}
         if deps.menu_de_entrada and not botao:
             # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
             # KAM-563: vale com o modelo em baixo, que serve o toque nos mesmos botoes.

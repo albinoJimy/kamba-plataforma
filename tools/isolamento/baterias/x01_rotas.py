@@ -961,6 +961,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
+    "rota:com:api/interna:apiInterna:POST:/internal/confirm-receipt",
     "rota:com:api/interna:apiInterna:POST:/internal/day-board",
     "rota:com:api/interna:apiInterna:POST:/internal/sales-indicators",
     "rota:com:api/interna:apiInterna:POST:/internal/stock-points",

@@ -11,10 +11,10 @@ import { test } from "node:test";
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 
 import { CORPO_INVALIDO, type DependenciasDaApi } from "../src/api/comum.ts";
-import { reagendarEntrega, referenciaDaEncomenda, transitar } from "../src/api/encomendas.ts";
+import { confirmarRecepcao, listarEncomendas, reagendarEntrega, referenciaDaEncomenda, transitar } from "../src/api/encomendas.ts";
 import { quemCancela } from "../src/cancelamento/index.ts";
 import { SQL_PONTOS_ACTIVOS } from "../src/levantamento/index.ts";
-import { opcoesDaLoja, operacoesDaSaida, saidaLigada } from "../src/saida/index.ts";
+import { opcoesDaLoja, operacoesDaSaida, perguntaLigada, saidaLigada } from "../src/saida/index.ts";
 
 const UUID = "7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e";
 const ctx = (kind: string) => ({ tenantId: UUID, actor: { kind, id: UUID }, traceId: "t" }) as never;
@@ -38,6 +38,55 @@ test("a flag liga-se so com 1, e pede a da preparacao", () => {
   assert.equal(saidaLigada({ COM_SAIDA_E_ENTREGA: "1" }), false);
   for (const valor of [undefined, "", "0", "true"]) {
     assert.equal(saidaLigada({ COM_SAIDA_E_ENTREGA: valor, COM_PREPARACAO: "1" }), false, String(valor));
+  }
+});
+
+test("KAM-675: a pergunta liga-se so com 1, e pede a da saida", () => {
+  const saida = { COM_SAIDA_E_ENTREGA: "1", COM_PREPARACAO: "1" };
+  assert.equal(perguntaLigada({ ...saida, COM_PERGUNTA_SE_RECEBEU: "1" }), true);
+  assert.equal(perguntaLigada({ COM_PREPARACAO: "1", COM_PERGUNTA_SE_RECEBEU: "1" }), false);
+  for (const valor of [undefined, "", "0", "true"]) {
+    assert.equal(perguntaLigada({ ...saida, COM_PERGUNTA_SE_RECEBEU: valor }), false, String(valor));
+  }
+});
+
+test("KAM-675: a resposta do cliente pede a encomenda, o cliente e um sim ou nao", async () => {
+  const { chamadas, deps } = montar();
+  const corpo = { order_id: UUID, contact_id: UUID, recebeu: false };
+  await confirmarRecepcao(ctx("agente"), corpo, deps);
+  assert.deepEqual(chamadas, [["responderSeRecebeu", UUID, UUID, false]]);
+  for (const mau of [{ order_id: 1 }, { contact_id: undefined }, { recebeu: "sim" }, { recebeu: null }]) {
+    assert.deepEqual(await confirmarRecepcao(ctx("agente"), { ...corpo, ...mau }, deps), CORPO_INVALIDO, JSON.stringify(mau));
+  }
+  // Sem a flag a operação não existe, e a rota di-lo.
+  const semBase = () => assert.fail("abriu uma transaccao");
+  const sem = { saida: operacoesDaSaida(semBase) } as unknown as DependenciasDaApi;
+  assert.deepEqual(await confirmarRecepcao(ctx("agente"), corpo, sem), DESLIGADA);
+  // A loja não responde pelo cliente.
+  const com = { saida: operacoesDaSaida(semBase, [], undefined, true) } as unknown as DependenciasDaApi;
+  for (const kind of ["dono", "ops", "sistema"]) {
+    assert.deepEqual(await confirmarRecepcao(ctx(kind), corpo, com), { tipo: "erro", erro: "VALIDATION_ERROR" }, kind);
+  }
+});
+
+test("KAM-675: numa encomenda cancelada ou a devolver o dinheiro ja nao se pergunta se recebeu", async () => {
+  for (const [estado, pergunta] of [["entregue", true], ["aguarda_pagamento", true], ["reembolso_pendente", false], ["reembolsada", false], ["cancelada", false]] as const) {
+    const linha = { estado: "entregue", estado_da_encomenda: estado, version: 2, falhas: 0, entrega_modo: "entrega", recebeu: null };
+    const comBase = async (_: string, usar: (c: unknown) => unknown) => await usar({ query: async () => ({ rows: [linha] }) });
+    const r = await operacoesDaSaida(comBase as never, [], undefined, true).aoCliente(ctx("agente"), UUID);
+    assert.equal(r.tipo === "ok" && r.valor !== null && "recebeu" in r.valor, pergunta, estado);
+  }
+});
+
+test("KAM-675: a lista so diz que falta a resposta do cliente com a pergunta ligada", async () => {
+  const itens = [{ orderId: UUID, recepcaoPorConfirmar: true }];
+  const operacoes = { porta: { listOrders: async () => ({ tipo: "ok", valor: { itens, proximo: null } }) } };
+  for (const [pergunta, esperado] of [[true, true], [false, undefined]] as const) {
+    const saida = operacoesDaSaida(() => assert.fail("abriu uma transaccao"), [], undefined, pergunta);
+    const r = (await listarEncomendas(ctx("agente"), {}, { operacoes, saida } as unknown as DependenciasDaApi)) as {
+      valor: { itens: { recepcaoPorConfirmar?: true }[] };
+    };
+    assert.equal(r.valor.itens[0]?.recepcaoPorConfirmar, esperado);
   }
 });
 

@@ -3276,10 +3276,12 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "order_deliveries", "UPDATE"): {
         "estado", "version", "prazo_at", "motivo_falha", "recebido_por", "nova_data", "novo_periodo",
         "actor_kind", "actor_id",
+        # KAM-675: o que o cliente respondeu ao «recebeu?». A hora escreve-a o gatilho.
+        "recebeu",
     },
     ("kamba_app", "order_delivery_log", "INSERT"): {
         "tenant_id", "order_id", "version", "de", "para", "motivo_falha", "recebido_por", "nova_data",
-        "novo_periodo", "actor_kind", "actor_id",
+        "novo_periodo", "actor_kind", "actor_id", "recebeu", "respondeu_at",
     },
     # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
     # encomenda; quem a escreve e a identidade.

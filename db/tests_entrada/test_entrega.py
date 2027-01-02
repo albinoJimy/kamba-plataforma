@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import concurrent.futures
 import datetime
+import sys
 import unittest
 import uuid
+from typing import Any
+from pathlib import Path
 
 import ligacao
 from tests import factories
@@ -20,7 +23,14 @@ from tests_entrada.encomendas import SEGREDO, SKU, EncomendasDoCom
 from tests_entrada.test_entrada import esperar_por
 from tests_entrada.test_produtor import ComConsumidorDePagamentos
 
-LIGADA = {**prep.LIGADA, "COM_SAIDA_E_ENTREGA": "1"}
+_NUCLEO = str(Path(__file__).resolve().parents[2] / "libs" / "py-core" / "src")
+if _NUCLEO not in sys.path:
+    sys.path.insert(0, _NUCLEO)
+
+from kamba_core.direitos import consultas as direitos  # noqa: E402
+from kamba_core.offboarding import exportacao  # noqa: E402
+
+LIGADA = {**prep.LIGADA, "COM_SAIDA_E_ENTREGA": "1", "COM_PERGUNTA_SE_RECEBEU": "1"}
 _P = prep.TestPreparacao
 DONO = "agr-ensaio"
 LUANDA = datetime.timezone(datetime.timedelta(hours=1))
@@ -467,6 +477,85 @@ class TestEntrega(ComConsumidorDePagamentos):
                             ("reschedule-delivery", {"order_id": encomenda, "contact_id": self.contacto, "dia": "2026-12-26", "periodo": "manha"})):
             self.assertEqual(self.chamar(rota, corpo, com=sem, actor="dono")[0], 501)
         self.assertEqual(self.registo(encomenda), [])
+
+    # ------------------------------------------------------- KAM-675: recebeu?
+
+    def conversa(self, ate: str = "20 hours") -> None:
+        """O cliente escreveu: sem isto a base nao aceita a resposta dele."""
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
+            "VALUES (%s, %s, %s, now() - interval '1 hour', now() + %s::interval) RETURNING id",
+            (self.tenant, self.contacto, factories.canal(self.cursor, self.tenant), ate))
+
+    def respondeu(self, encomenda: str, recebeu: object, contacto: str | None = None, com=None, actor: str = "agente") -> tuple[int, dict]:
+        mais = {} if com is None else {"com": com}
+        return self.chamar(
+            "confirm-receipt", {"order_id": encomenda, "contact_id": contacto or self.contacto, "recebeu": recebeu}, actor=actor, **mais)
+
+    def resposta(self, encomenda: str) -> tuple:
+        self.cursor.execute(
+            "SELECT recebeu, respondeu_at FROM platform.order_deliveries WHERE order_id = %s", (encomenda,))
+        return tuple(self.cursor.fetchone())
+
+    def por_confirmar(self, encomenda: str, com: Any = None) -> bool:
+        mais = {} if com is None else {"com": com}
+        _, r = self.chamar("list-orders", {"contact_id": self.contacto}, actor="agente", **mais)
+        [linha] = [e for e in r["valor"]["itens"] if e["orderId"] == encomenda]
+        return linha.get("recepcaoPorConfirmar") is True
+
+    def test_recebeu_a_ultima_resposta_vale_e_a_encomenda_nao_muda(self) -> None:
+        self.conversa()
+        encomenda = self.pronta()
+        self.feito(encomenda, "em_transito", 0)
+        codigo, r = self.respondeu(encomenda, True)
+        self.assertEqual((codigo, r["valor"]["feito"], r["valor"]["motivo"]), (200, False, "ainda_nao_entregue"), r)
+        self.feito(encomenda, "entregue", 1, recebido_por="cliente")
+        lida = self.do_cliente(encomenda)["saida"]
+        self.assertEqual((lida["estado"], lida["version"], "recebeu" in lida, lida.get("recebeu")), ("entregue", 2, True, None))
+        antes = self.venda(encomenda), self.registo(encomenda), self.avisos()
+        self.assertTrue(self.por_confirmar(encomenda))
+        horas = []
+        for disse in (False, False, True):
+            codigo, r = self.respondeu(encomenda, disse)
+            self.assertEqual((codigo, r["valor"]["feito"], r["valor"]["recebeu"]), (200, True, disse), r)
+            guardada, quando = self.resposta(encomenda)
+            self.assertIs(guardada, disse)
+            horas.append(quando)
+            self.assertIs(self.por_confirmar(encomenda), not disse)
+        self.assertEqual(horas[0], horas[1], "repetir nao muda a hora")
+        self.assertGreater(horas[2], horas[1])
+        self.assertIs(self.do_cliente(encomenda)["saida"]["recebeu"], True)
+        # Nem o estado, nem o registo da loja, nem outro aviso ao cliente.
+        self.assertEqual((self.venda(encomenda), self.registo(encomenda), self.avisos()), antes)
+        # Vai com os dados da loja que sai, e com os da pessoa que os pede.
+        self.cursor.execute(exportacao.COLECCOES["respostas_da_entrega"], (self.tenant,))
+        [linha] = self.cursor.fetchall()
+        self.assertEqual(tuple(linha)[1:], (True, horas[2]))
+        self.cursor.execute(direitos.SQL_EXPORTAR_ENCOMENDAS, (self.contacto,))
+        coluna = [c[0] for c in self.cursor.description].index("disse_se_recebeu")
+        self.assertEqual([x[coluna]["recebeu"] for x in self.cursor.fetchall() if x[coluna]], [True])
+
+    def test_recebeu_so_responde_o_cliente_da_encomenda_e_com_a_conversa_aberta(self) -> None:
+        encomenda = self.pronta("levantamento")
+        self.feito(encomenda, "entregue", 0, recebido_por="cliente")
+        self.assertGreaterEqual(self.respondeu(encomenda, True)[0], 400)  # nunca escreveu
+        self.conversa()
+        self.assertEqual(self.respondeu(encomenda, True, contacto=str(uuid.uuid4()))[1].get("erro"), "NOT_FOUND")
+        self.assertEqual(self.respondeu(encomenda, True, actor="dono")[1].get("erro"), "VALIDATION_ERROR")
+        self.assertEqual(self.respondeu(encomenda, "sim")[0], 400)
+        self.assertEqual(self.resposta(encomenda), (None, None))
+        self.assertEqual(self.respondeu(encomenda, True)[1]["valor"]["feito"], True)
+
+    def test_recebeu_sem_a_flag_nao_se_pergunta_nem_se_responde(self) -> None:
+        self.conversa()
+        encomenda = self.pronta("levantamento")
+        self.feito(encomenda, "entregue", 0, recebido_por="cliente")
+        sem = self.lancar_com({**self.segredos, "COM_PERGUNTA_SE_RECEBEU": "0"})
+        self.assertEqual(self.respondeu(encomenda, True, com=sem)[0], 501)
+        _, r = self.chamar("order-payment-reference", {"order_id": encomenda}, com=sem, actor="agente")
+        self.assertNotIn("recebeu", r["valor"]["saida"])
+        self.assertTrue(self.por_confirmar(encomenda))
+        self.assertFalse(self.por_confirmar(encomenda, com=sem))
 
 
 del _P

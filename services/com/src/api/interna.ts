@@ -204,6 +204,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E a do novo dia de uma entrega** (KAM-408): o cliente que escolhe quando a loja volta a tentar
  * (`../saida/index.ts`). Sem a `COM_SAIDA_E_ENTREGA` responde 501, e a `/internal/transition`
  * também, quando o corpo traz `entrega`.
+ * **E a do «recebeu?»** (KAM-675): a resposta do cliente a uma entrega feita. Sem a
+ * `COM_PERGUNTA_SE_RECEBEU` responde 501.
  * **E a do painel do dia** (KAM-410): as contagens e a fila da loja (`../dia/index.ts`). Sem a
  * `COM_PAINEL_DO_DIA` responde 501.
  * **E a dos indicadores de vendas** (KAM-412): as contas da última volta diária (`../indicadores/index.ts`).
@@ -279,6 +281,7 @@ export const ROTAS = [
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
+  "/internal/confirm-receipt",
   "/internal/day-board",
   "/internal/sales-indicators",
   "/internal/stock-points",
@@ -557,6 +560,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/cancel-order": cancelamento.cancelar,
   "/internal/resolve-cancellation": cancelamento.decidir,
   "/internal/reschedule-delivery": encomendas.reagendarEntrega,
+  "/internal/confirm-receipt": encomendas.confirmarRecepcao,
   "/internal/day-board": dia.ler,
   "/internal/sales-indicators": indicadores.ler,
   "/internal/stock-points": stock.listarPontos,
