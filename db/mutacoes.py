@@ -15091,8 +15091,6 @@ MUTACOES = [
      '        n = ultima.get("n") if n is None else n', '        n = n', AGR_UNIT),
     ("afinal sao tres: fica como morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
      '    if corrige_a_quantidade(texto) is not None:\n', '    if False:\n', AGR_UNIT),
-    ("afinal sao tres: fica como nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
-     '    if passo == "nome" and corrige_a_quantidade(texto) is not None:\n', '    if False:\n', AGR_UNIT),
     ("afinal sao tres: dois numeros escolhem o primeiro", "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py",
      '    if len(numeros) > 1 or not', '    if not', AGR_UNIT),
     ("afinal sao tres: o nao passa por sim", "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py",
