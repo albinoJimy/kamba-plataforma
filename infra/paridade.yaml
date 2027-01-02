@@ -464,7 +464,7 @@ antes_de_abrir:
   - KAM-607
   - KAM-649
   - KAM-662
-  - KAM-667
+  - KAM-675
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
   - ticket: KAM-399
@@ -511,10 +511,11 @@ diferencas:
   - eixo: servico
     nomes:
       - "gestao"
+      - "gestao-porteiro"
     difere: só em staging
     estado: aceite
     razao: >-
-      KAM-653: a página dos gestores nasce desligada em produção e não é condição para a primeira loja. Ligá-la lá é
+      KAM-653 e KAM-654: a página dos gestores, e quem lhe confere as assinaturas, nascem desligados em produção e não é condição para a primeira loja. Ligá-la lá é
       ordem do fundador, e pede antes a rede privada das pessoas e a conta da memória e das ligações à base.
     credor: KAM-653
   - eixo: variavel
@@ -1148,6 +1149,16 @@ diferencas:
       `COM_PREPARACAO`, e a `COM_DELIVERY_ENABLED` para o que sai para entrega. Medido em `staging`; falta aprovar
       os textos ao cliente e a ordem do fundador para produção.
     credor: KAM-408
+  - eixo: variavel
+    nomes:
+      - "com:COM_PERGUNTA_SE_RECEBEU"
+    difere: só em staging
+    funcao: saida
+    estado: em_falta
+    razao: >-
+      KAM-675: pergunta ao cliente se recebeu a encomenda, e guarda a resposta. Pede a `COM_SAIDA_E_ENTREGA`. Falta
+      medir em `staging`, aprovar os textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-675
   - eixo: variavel
     nomes:
       - "com:COM_PAINEL_DO_DIA"

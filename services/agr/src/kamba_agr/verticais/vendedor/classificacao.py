@@ -21,16 +21,18 @@ from ...guardas.regras import MARCA_PERIGO
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import (
+    OPCAO_O_QUE_VENDE,
     OPCAO_VER_O_MENU,
     PREFIXO_DE_ABRIR,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_SEGUIR,
+    PREFIXO_DO_NAO_RECEBI,
     PREFIXO_DO_MEIO,
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.correccao import respondeu_a_correccao
-from ...tls.saida_da_encomenda import escreveu_um_dia
+from ...tls.saida_da_encomenda import diz_que_nao_recebeu, escreveu_um_dia, respondeu_se_recebeu
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from ...tls.entrega import ENTREGA
@@ -40,6 +42,7 @@ from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
+    MOTIVO_RECLAMACAO,
     MOTIVO_PERIGO,
     ORIGEM_SEM_DESTINO,
     _avisos_com,
@@ -68,7 +71,7 @@ from .frases_do_carrinho import pedido_escrito
 from .entrega import escolha_de as escolha_da_entrega
 from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
-from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
+from .identificacao import fechar_a_pergunta, fora_do_assunto, no_classify as dados_no_classify, perguntar_outra_vez
 from .incerta import largar_o_carrinho
 from .leitura import (
     DEIXAM_O_COMPROVATIVO,
@@ -84,6 +87,8 @@ from .leitura import (
     nao_quer_cancelar,
     pede_desconto,
     pediu_cancelamento,
+    pergunta_o_que_vende,
+    recusou_o_colega,
     quer_cancelar,
     regra_incerta,
     sem_acento_minusculo,
@@ -92,13 +97,14 @@ from .leitura import (
 )
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
-from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
+from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, pergunta_pelo_assistente, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .pedido_visto import pedido_em_conversa
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .ponto_da_compra import COM_CARRINHO, ponto_da_compra, registou_um_pedido
+from .encomendas import por_confirmar
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
 from .passos import (
@@ -120,6 +126,7 @@ from .passos import (
 )
 from .variantes import id_da_resposta, respondeu_ao_eixo
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
+from .voltar import passo_anterior, pediu_para_voltar
 
 
 async def _chamar_o_classificador(
@@ -280,10 +287,14 @@ def classify(deps: Dependencias):
 
     def _perguntar_o_que_quer(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         """KAM-587. Nao se percebeu: as opcoes que ele ja tinha, ou por onde comecar. Nada muda."""
+        if (dos_dados := perguntar_outra_vez(deps, estado)) is not None:
+            return dos_dados
         tinha = serve_outra_vez(aberta, carrinho_vivo(deps, estado) is not None)
-        return _repetir(
+        delta = _repetir(
             estado, o_que_quer(deps, estado, aberta), "ambigua", "qual_das_opcoes" if tinha else "o_que_quer"
         )
+        delta["escolha_do_turno"]["por_perceber"] = True  # KAM-672: uma escolha por desempatar nao conta
+        return delta
 
     def _do_modelo(
         estado: dict[str, Any], lida: str | None, aberta: Aberta | None, texto: str
@@ -299,7 +310,7 @@ def classify(deps: Dependencias):
         if lida == "comprar" and not permitido(JUNTAR, MODELO, ponto):
             # O artigo mostra-se, e e o cliente que o junta.
             return {"intent": "produto"} if nomeia_artigo(texto) else _perguntar_o_que_quer(estado, aberta)
-        return {"intent": lida}
+        return fora_do_assunto(deps, estado) if lida == "outro" else {"intent": lida}
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str
@@ -434,6 +445,8 @@ def classify(deps: Dependencias):
         if deps.menu_de_entrada and not estado.get("degradado") and so_saudou(estado):
             # KAM-383. Duas saudacoes seguidas correm num turno so, e nenhuma vai ao modelo.
             return {"intent": "outro"}
+        if pediu_para_voltar(estado) and (volta := passo_anterior(deps, estado, aberta)) is not None:
+            return await _escolhida(estado, Opcao(volta, ""), "escrito")
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
             # a intencao esta no identificador do botao e nao no texto: um
@@ -461,10 +474,23 @@ def classify(deps: Dependencias):
             # falava, e com o modelo em baixo ouve logo que o catalogo nao se consulta.
             if botao == OPCAO_VER_O_MENU:
                 return {"intent": "outro"}
+            if botao == OPCAO_O_QUE_VENDE and deps.ajuda_na_pesquisa:
+                return {"intent": "produto"}  # KAM-670: o `retrieve` le as categorias
             return {"intent": "produto" if estado.get("degradado") else "outro", "ultima_oferta": None}
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
+            if opcao == "humano" and botao.startswith(PREFIXO_DO_NAO_RECEBI):
+                return {"intent": opcao, "handoff_motivo": MOTIVO_RECLAMACAO}
             return _com_motivo_de_humano({"intent": opcao})
+        if not botao and aberta is not None:
+            # KAM-675. Antes do «cancelar» e da conversa com o modelo: «não» e a resposta ao «Recebeu?».
+            respondida = respondeu_se_recebeu([o.id for o in aberta.opcoes], frase_limpa(_texto_do_turno(estado)))
+            if respondida is not None:
+                return await _escolhida(estado, Opcao(respondida, ""), "escrito")
+        if not botao and deps.consulta_da_encomenda and diz_que_nao_recebeu(frase_limpa(_texto_do_turno(estado))):
+            # KAM-675. Sem a pergunta a vista, so se ha uma entregue por confirmar: o `order_status` mostra-a.
+            if await por_confirmar(deps, estado):
+                return {"intent": "encomenda"}
         if deps.menu_de_entrada and not botao:
             # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
             # KAM-563: vale com o modelo em baixo, que serve o toque nos mesmos botoes.
@@ -599,6 +625,20 @@ def classify(deps: Dependencias):
             for escreveu in (escreveu_uma_saida, escreveu_um_dia)
         ):
             return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_escolher")
+        ja_escolheu = (
+            carrinho_vivo(deps, estado) is not None
+            or registou_um_pedido(estado)
+            or pedido_em_conversa(deps, estado) is not None
+        )
+        if deps.ajuda_na_pesquisa and not botao and pergunta_o_que_vende(texto, ja_escolheu=ja_escolheu):
+            # KAM-670. Nao nomeia nada, e a pesquisa dizia-lhe «Não encontrei». Vale pelo toque, sem modelo.
+            return await _escolhida(estado, Opcao(OPCAO_O_QUE_VENDE, ""), "escrito")
+        if deps.menu_de_entrada and not botao and recusou_o_colega(estado, texto):
+            vivo = carrinho_vivo(deps, estado)
+            volta = OPCAO_VER_O_MENU if vivo is None else f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}"
+            return await _escolhida(estado, Opcao(volta, ""), "escrito")
+        if pergunta_pelo_assistente(deps, estado) is not None:
+            return fora_do_assunto(deps, estado)  # KAM-672: responde-lhe o `menu.responder`, e o nome por dizer fica por dizer
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.
@@ -778,7 +818,9 @@ def classify(deps: Dependencias):
             # KAM-415: nem as regras nem um modelo decidiram, e a lista diz que artigo ele descreve. O «outro»
             # do modelo tambem e nao decidir. O «humano» manda: ele le melhor uma queixa que fala de um artigo.
             return {"intent": "produto"}
-        return _com_motivo_de_humano({"intent": intencao or "outro"})
+        if intencao in (None, "outro"):
+            return fora_do_assunto(deps, estado)
+        return _com_motivo_de_humano({"intent": intencao})
 
     return no
 

@@ -224,7 +224,9 @@ class TestConsulta(unittest.TestCase):
         c.diz(self.PERGUNTA)
         self.assertIn(T["sem_pedidos"], c.ecra)
         self.assertEqual(
-            c.encomendas.pedidos, [{"tenant_id": TENANT, "contact_id": CONTACTO, "turn_id": "wamid.1"}]
+            c.encomendas.pedidos,
+            # A segunda e a do KAM-675: a ver se ha uma ja entregue, com o «recebeu?» por responder.
+            [{"tenant_id": TENANT, "contact_id": CONTACTO, "turn_id": "wamid.1", **mais} for mais in ({}, {"com_concluidas": True})],
         )
 
     def test_uma_por_pagar_mostra_se_logo_com_o_botao(self) -> None:

@@ -50,6 +50,8 @@ PRAZO = 1200
 #: A pagina dos gestores (KAM-653). O que a liga vive no servidor e nao aqui, em dois ConfigMap opcionais que o
 #: `pagina-dos-gestores.sh` escreve: o endereco, e a lista das chaves de quem entra. Sem eles arranca desligada.
 GESTAO = "gestao"
+#: KAM-654: a pagina e quem lhe confere as assinaturas. Os dois leem a mesma lista e ligam-se juntos.
+DA_GESTAO = (GESTAO, "gestao-porteiro")
 PESSOAS_DA_GESTAO = "gestao-pessoas"
 PASTA_DA_GESTAO = "/run/kamba-gestao"
 PORTA_DA_GESTAO = 3019
@@ -433,7 +435,7 @@ def pod(
         )
     if servico.com_lancador:
         montar(montagem_dos_segredos(f"{servico.nome}-segredos", chaves or [], amb))
-    if servico.nome == GESTAO:
+    if servico.nome in DA_GESTAO:
         montar((
             {"configMap": {"name": PESSOAS_DA_GESTAO, "optional": True}, "name": "pessoas"},
             {"mountPath": PASTA_DA_GESTAO, "name": "pessoas", "readOnly": True},
@@ -459,7 +461,7 @@ def pod(
         contentor["args"] = comando
     if ambiente:
         contentor["env"] = ambiente
-    if servico.nome == GESTAO:
+    if servico.nome in DA_GESTAO:
         contentor["envFrom"] = [{"configMapRef": {"name": GESTAO, "optional": True}}]
     if servico.porta_publica:
         contentor["ports"] = [{"containerPort": servico.porta_publica, "name": "entrada"}]

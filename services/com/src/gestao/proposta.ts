@@ -8,14 +8,13 @@
  * não: a loja não sabe a morada, que quem a dá é o cliente.
  */
 
-import { checkCeiling } from "@kamba/core-ts/ten";
-
 import { taxaDoRascunho } from "../entregas/index.ts";
 import { pontoDoRascunho, semPonto } from "../levantamento/index.ts";
 import { type MeioDePagamento, meiosActivos, meiosComQuemConfirme } from "../meios/index.ts";
-import { CHAVE_DO_TECTO_MANUAL, type LinhaDaEncomenda } from "../orders/contrato.ts";
+import type { LinhaDaEncomenda } from "../orders/contrato.ts";
 import { resolverLinha, totalDaLinha } from "../orders/cart.ts";
 import { linhasDoSnapshot } from "../orders/listagem.ts";
+import { cabeNoTecto } from "../orders/tecto.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { SQL_OFERTA_DA_LINHA } from "./consultas.ts";
 import type { PedidoDeCorreccao, RecusaDeCorrigir } from "./contrato.ts";
@@ -178,9 +177,7 @@ export async function meioDaVersao(
   l: Linha,
   versao: Pick<VersaoNova, "entregaModo" | "totalMinor">,
 ): Promise<MeioDePagamento | null | Recusada> {
-  if (versao.totalMinor > BigInt(Number.MAX_SAFE_INTEGER)) return { motivo: "acima_do_limite" };
-  const tecto = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_TECTO_MANUAL, Number(versao.totalMinor));
-  if (!tecto.cabe) return { motivo: "acima_do_limite" };
+  if (!(await cabeNoTecto(e, versao.totalMinor))) return { motivo: "acima_do_limite" };
   const escolhido = (l["meio_pagamento"] ?? null) as MeioDePagamento | null;
   let meio: MeioDePagamento | null = null;
   if (escolhido !== null) {

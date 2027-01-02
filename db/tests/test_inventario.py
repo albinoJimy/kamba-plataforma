@@ -3704,6 +3704,8 @@ INVENTARIO["order_deliveries"] = {
     "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
     "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recebeu": ("boolean", SIM, None, "o que o cliente respondeu quando se lhe perguntou se recebeu (KAM-675)"),
+    "respondeu_at": ("timestamp with time zone", SIM, None, "quando o cliente respondeu"),
 }
 INVENTARIO["order_delivery_log"] = {
     "tenant_id": ("uuid", NAO, None, "nao"),
@@ -3718,6 +3720,8 @@ INVENTARIO["order_delivery_log"] = {
     "actor_kind": ("text", NAO, None, "nao"),
     "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recebeu": ("boolean", SIM, None, "o que o cliente tinha respondido a entrega que este passo desfez (KAM-675)"),
+    "respondeu_at": ("timestamp with time zone", SIM, None, "quando o cliente tinha respondido"),
 }
 
 #: KAM-514. Sem `tenant_id`: nada na base diz de que loja sao.
@@ -3851,6 +3855,21 @@ INVENTARIO["gestao_entradas"] = {
     "sessao": ("text", SIM, None, "nao"),
     "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: O que cada pessoa assinou na pagina dos gestores, e o que deu (KAM-654).
+INVENTARIO["gestao_assinaturas"] = {
+    "resumo": ("text", NAO, None, "nao"),
+    "numero": ("text", NAO, None, "nao"),
+    "pessoa": ("text", NAO, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "credencial": ("text", NAO, None, "nao: o nome de uma chave de quem trabalha na KAMBA"),
+    "chave_publica": ("bytea", NAO, None, "nao"),
+    "pedido": ("text", NAO, None, "nao: ids, valor e o motivo que a pessoa escreveu, sem telefone nem IBAN"),
+    "cliente": ("bytea", NAO, None, "nao"),
+    "autenticador": ("bytea", NAO, None, "nao"),
+    "assinatura": ("bytea", NAO, None, "nao"),
+    "desfecho": ("text", NAO, None, "nao"),
+    "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
 #: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
@@ -6032,8 +6051,10 @@ class TestInventario(ComBase):
                     "order_deliveries_falhada_ck",
                     "order_deliveries_entregue_ck",
                     "order_deliveries_nova_data_ck",
+                    "order_deliveries_resposta_ck",
                     "order_delivery_log_pkey",
                     "order_delivery_log_para_ck",
+                    "order_delivery_log_resposta_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",
@@ -7133,6 +7154,11 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
+                    "gestao_assinaturas_numero_uq",
+                    "gestao_assinaturas_pedido_ck",
+                    "gestao_assinaturas_pessoa_ck",
+                    "gestao_assinaturas_pkey",
+                    "gestao_assinaturas_resumo_ck",
                     "gestao_entradas_facto_ck",
                     "gestao_entradas_pessoa_ck",
                     "gestao_entradas_pkey",

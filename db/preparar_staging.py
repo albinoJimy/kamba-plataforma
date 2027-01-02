@@ -64,8 +64,8 @@ SENHA_DO_LITELLM = "KAMBA_SECRET_" + "DB_LITELLM_PASSWORD"
 DO_BOOTSTRAP = (*COMUNS, *SENHAS, SENHA_DO_LITELLM)
 #: So em producao: `staging` nao tem copia (ADR-L013). Sem ela o papel nao nasce, e a base nunca se copia (KAM-575).
 DO_BOOTSTRAP_DE_PROD = (*DO_BOOTSTRAP, "KAMBA_SECRET_" + "DB_COPIA_PASSWORD")
-#: As que o bootstrap usa se la estiverem. Sem a da pagina dos gestores, o papel dela fica sem entrar (KAM-652).
-DO_BOOTSTRAP_SE_HOUVER = ("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD",)
+#: As que o bootstrap usa se la estiverem. Sem as da pagina dos gestores, os papeis dela ficam sem entrar (KAM-652, KAM-654).
+DO_BOOTSTRAP_SE_HOUVER = ("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD")
 DO_ALEMBIC = ("KAMBA_DB_NAME", "KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD")
 DO_PAPEL = (*COMUNS, "CHATWOOT_DB_USER", "CHATWOOT_DB_PASSWORD")
 #: As que o papel le se la estiverem.

@@ -50,6 +50,9 @@ ROTA_DA_FALTA: Final = "/internal/resolve-missing-item"
 #: A rota em que o cliente escolhe o novo dia de uma entrega que falhou (KAM-408).
 ROTA_DO_NOVO_DIA: Final = "/internal/reschedule-delivery"
 
+#: A rota em que o cliente diz se recebeu (KAM-675).
+ROTA_DO_RECEBEU: Final = "/internal/confirm-receipt"
+
 #: A rota em que o cliente responde a mudanca que a loja propos (KAM-411).
 ROTA_DA_CORRECCAO: Final = "/internal/answer-correction"
 
@@ -424,6 +427,25 @@ class EncomendaPeloCom:
         if resposta is None:
             raise EncomendaPorLer("resposta_sem_desfecho")
         return resposta
+
+    def responder_se_recebeu(
+        self, *, tenant_id: str, contact_id: str, order_id: str, recebeu: bool, turn_id: str
+    ) -> bool:
+        """A resposta ao «Recebeu o seu pedido?» (KAM-675). `False` se a loja ja nao o da por entregue.
+
+        Repetir o toque responde o mesmo. Uma avaria levanta: nunca se diz que ficou registado sem ter ficado.
+        """
+        corpo = self._cliente.chamar(
+            ROTA_DO_RECEBEU,
+            _CtxDoEvento(tenant_id=tenant_id, vertical="vendedor", turn_id=turn_id),
+            {"order_id": order_id, "contact_id": contact_id, "recebeu": recebeu},
+            self._tecto_ms,
+        )
+        if corpo.get("feito") is True and corpo.get("recebeu") is recebeu:
+            return True
+        if corpo.get("feito") is False and corpo.get("motivo") == "ainda_nao_entregue":
+            return False
+        raise EncomendaPorLer("resposta_sem_desfecho")
 
     def responder_correccao(
         self, *, tenant_id: str, contact_id: str, correccao_id: str, aceite: bool, turn_id: str

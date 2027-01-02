@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas da `carrinho`
 Demora dois a tres minutos, a qualquer hora. Nao muda nada na loja e nao cria encomendas: que uma encomenda nasce depois
 dos dados mede-o a `pagamento`, que os da antes de comecar.
 
-1. o cliente toca em «Confirmar»: em vez da encomenda, pergunta-se o nome;
+1. o carrinho aparece com o total e a pergunta do nome, e sem o «Confirmar» (KAM-673);
 2. um nome so com numeros volta a ser perguntado, e nada se guarda;
 3. o nome guarda-se cifrado, e pergunta-se pelo numero, com os dois botoes;
 4. «Usar este número»: o carrinho volta com o botao dele, sem encomenda;
@@ -65,15 +65,16 @@ def medir_os_dados():
     cliente.identificado = True  # aqui e o cliente que os da
     cliente.consentir("ola")
     r = escrever(cliente, "quero comprar carregador")
-    r = tocar(cliente, r, "Confirmar")
-    exigir("pergunta o nome antes de encomendar", "Como se chama" in r["texto"] and so_saidas(r) and
+    # KAM-673: com o carrinho a vista, e antes de haver "Confirmar".
+    exigir("pergunta o nome antes de encomendar", "Como se chama" in r["texto"] and "Total: " in r["texto"] and
+           "Confirmar" not in r["opcoes"] and
            encomendas(cliente) == 0, "encomendou, ou nao perguntou", reply_id=r["id"], encomendas=encomendas(cliente))
     r = escrever(cliente, "12345")
     exigir("um nome so com numeros nao serve", "por letras" in r["texto"] and ficha(cliente) == [], "guardou, ou nao disse porque",
            reply_id=r["id"], ficha=ficha(cliente))
     r = escrever(cliente, "Teste " + APELIDO)
     exigir("guarda o nome cifrado e pergunta pelo numero", ficha(cliente) == [["nome", "dado", "t"]] and
-           sorted(r["opcoes"]) == ["Outro n\u00famero", "Usar este n\u00famero"] and APELIDO not in r["texto"],
+           {"Outro n\u00famero", "Usar este n\u00famero"} <= set(r["opcoes"]) and APELIDO not in r["texto"],
            "nao guardou, nao perguntou, ou repetiu o nome", reply_id=r["id"], ficha=ficha(cliente))
     r = tocar(cliente, r, "Usar este n\u00famero")
     exigir("o carrinho volta com o botao", ["numero", "whatsapp", "f"] in ficha(cliente) and "Confirmar" in r["opcoes"] and

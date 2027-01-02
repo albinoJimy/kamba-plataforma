@@ -139,6 +139,7 @@ TITULOS: Final = {
     # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
     "art:outro": "Outro produto",
     # KAM-383, *proposta*: as `OPCAO_*` de baixo.
+    "menu:vende": "Ver os produtos",  # KAM-670, *proposta*
     "menu:comprar": "Comprar produtos",
     "menu:procurar": "Procurar um produto",
     "menu:ver": "Ver o menu",
@@ -264,6 +265,7 @@ TITULO_DA_CATEGORIA: Final = {
 
 #: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
 #: menu sao as do modo degradado (`degradado/textos.py`).
+OPCAO_O_QUE_VENDE: Final = "menu:vende"
 OPCAO_COMPRAR: Final = "menu:comprar"
 OPCAO_PROCURAR: Final = "menu:procurar"
 OPCAO_VER_O_MENU: Final = "menu:ver"
@@ -327,6 +329,8 @@ MODO_POR_MUDAR: Final = "modo:mudar"
 PREFIXO_DA_ZONA: Final = "zona:"
 ZONA_MAIS: Final = "zona:mais"
 ZONA_OUTRA: Final = "zona:outra"
+#: KAM-671. Nunca sai num ecra: e o que o «voltar» escrito vale, no bairro e na morada.
+ZONA_ATRAS: Final = "zona:atras"
 PREFIXO_DO_BAIRRO: Final = "bairro:"
 BAIRRO_OUTRO: Final = "bairro:outro"
 #: KAM-598. A resposta a «É esta a morada?».
@@ -361,6 +365,11 @@ RESPOSTAS_DA_CORRECCAO: Final = {"aceitar": "Aceitar mudança", "recusar": "Mant
 PREFIXO_DO_NOVO_DIA: Final = "dia:"
 TITULO_DO_PERIODO: Final = {"manha": "de manhã", "tarde": "à tarde", "noite": "à noite"}
 _DIAS_CURTOS: Final = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+
+#: KAM-675. A resposta a «Recebeu o seu pedido?»: `recebi:sim:{numero}` ou `recebi:nao:{numero}`. Titulos *proposta*.
+PREFIXO_DO_RECEBEU: Final = "recebi:"
+PREFIXO_DO_RECEBI: Final = f"{PREFIXO_DO_RECEBEU}sim:"
+PREFIXO_DO_NAO_RECEBI: Final = f"{PREFIXO_DO_RECEBEU}nao:"
 
 #: KAM-399. Cancelar uma encomenda, com o numero publico dela: `desistir:{numero}` abre a pergunta,
 #: e so o `desistir:sim:{numero}` a cancela. Nao comecam por `cancelar`, que e o id do carrinho.
@@ -418,6 +427,8 @@ TITULOS_POR_PREFIXO: Final = {
     PREFIXO_DO_SIM: "Sim, cancelar",
     PREFIXO_DE_MANTER_ENCOMENDA: "Manter pedido",
     PREFIXO_DE_DESISTIR: "Cancelar pedido",
+    PREFIXO_DO_RECEBI: "Sim, recebi",
+    PREFIXO_DO_NAO_RECEBI: "Não recebi",
     # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
     "art:comprar:": "Comprar",
     "art:detalhes:": "Ver detalhes",

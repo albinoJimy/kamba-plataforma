@@ -26,12 +26,22 @@ export const NOME_DA_LISTA: Record<Lista, string> = {
   "por-nascer": "Lojas que pararam antes de abrir",
 };
 
-/** Uma resposta possível. Enquanto a página não decide (KAM-654), diz-se o comando da consola. */
+/** Como se prova de quem é um número antes de o deixar confirmar outra vez. São as três da base. */
+export const PROVAS = {
+  presencial: "Vi a pessoa",
+  documento: "Vi um papel da operadora que diz de quem é o número",
+  chamada: "Liguei para outro telefone que a KAMBÁ já tinha",
+} as const;
+export type Prova = keyof typeof PROVAS;
+
+/** Uma resposta possível. O `comando` é o da consola, e é por ele que as da página se conhecem (`./decisoes.ts`). */
 export interface Resposta {
   readonly comando: string;
   readonly nome: string;
   readonly efeito: string;
   readonly quem: string;
+  /** É sobre a loja, e não sobre o caso: a consola pede o id dela. */
+  readonly daLoja?: true;
 }
 
 export interface Explicacao {
@@ -53,16 +63,28 @@ export interface Caso extends Explicacao {
   readonly segundos: number;
   readonly urgente: boolean;
   /** Porque não conta como à espera de alguém. Vazio quando conta: uma avaria depois da resposta também espera. */
-  readonly nota: "" | "já respondido" | "nada a responder";
-  readonly factos: readonly (readonly [nome: string, valor: string])[];
+  readonly nota: "" | "já respondido" | "nada a responder" | "já aprovou, falta outra pessoa" | "já decidido";
+  readonly factos: readonly Facto[];
+  /** Quem deu a primeira das duas aprovações. Vazio quando ainda não há nenhuma. */
+  readonly primeira: string;
+  /** O resumo do que se leu na linha, feito pela base. Assina-se com a resposta: se mudar, a resposta não conta (KAM-654). */
+  readonly vista: string;
+  readonly valorMinor: number | null;
+  readonly moeda: string | null;
 }
 
+export type Facto = readonly [nome: string, valor: string];
 export type Linha = Readonly<Record<string, unknown>>;
 
 const UMA = "Decide uma pessoa.";
 const DUAS = "Precisa de duas pessoas.";
 const NAO_QUEM_LIMITOU = `${UMA} Não pode ser quem limitou a loja.`;
 const DIGA_LHO = "O aviso ao dono pode não sair: diga-lho também.";
+/** A que acautela o dinheiro já, sem esperar por ninguém. Pára a loja inteira; uma pessoa só pára-se na consola. */
+const PARAR: Resposta = {
+  comando: "parar", nome: "Parar as confirmações da loja", quem: UMA, daLoja: true,
+  efeito: "Se desconfia de quem confirma. Ninguém nesta loja confirma transferências nem dinheiro até duas pessoas retomarem. O que está aberto espera, e não expira. O Multicaixa Express continua. O caso fica na lista.",
+};
 const LIGAR_AO_DONO =
   "Ligue ao dono, para o número com que se registou. Nunca pelo WhatsApp da loja, que pode estar em mãos erradas. " +
   "O número não aparece aqui: tem-no quem trata das lojas.";
@@ -258,10 +280,24 @@ export const dia = (instante: unknown): string => {
   return Number.isNaN(d.getTime()) ? "sem data" : RELOGIO.format(d);
 };
 
-/** Só o nome: o motivo e a prova da primeira pessoa não se mostram à segunda. */
-function jaAprovou(v: unknown): readonly (readonly [string, string])[] {
-  const nomes = (Array.isArray(v) ? v : v ? [v] : []).map((x) => texto(x).split(" (")[0] ?? "").filter((x) => x !== "");
-  return nomes.length > 0 ? [["Já aprovou", `${nomes.join(", ")}. Falta outra pessoa, que verifica por si`]] : [];
+/** Só o nome e a hora: o motivo e a prova da primeira pessoa não chegam da base (revisão `0230`), e aqui cortam-se outra vez. */
+function jaAprovou(l: Linha): { primeira: string; factos: readonly Facto[] } {
+  const v = l["aprovou"];
+  const primeira = texto(Array.isArray(v) ? v[0] : v).split(" (")[0] ?? "";
+  const quando = l["aprovou_em"] ? `, a ${dia(l["aprovou_em"])}` : "";
+  return { primeira, factos: primeira === "" ? [] : [["Já aprovou", `${primeira}${quando}. Falta outra pessoa, que verifica por si`]] };
+}
+
+const DECIDIDOS: Readonly<Record<string, readonly [titulo: string, que: string]>> = {
+  libertado: ["Pagamento libertado", "Duas pessoas da KAMBÁ libertaram este pagamento."],
+  recusado: ["Pagamento recusado", "Uma pessoa da KAMBÁ recusou este pagamento."],
+  retomada: ["Confirmações retomadas", "Duas pessoas da KAMBÁ deixaram que se volte a confirmar pagamentos."],
+};
+/** O que já se decidiu fica uns dias à vista, para quem deu a primeira aprovação saber se houve segunda. */
+function jaDecidido(l: Linha, nome: Lista): Caso {
+  const [titulo, que] = de(DECIDIDOS, l["como"]) ?? ["Já decidido", "Este caso já se decidiu."];
+  return { ...base(l, nome), titulo, que, nota: "já decidido", factos: [["Quem decidiu", lista(l["quem"]).map(texto).join(" e ")]],
+    espera: "", antes: [], respostas: [], semResposta: "Nada. Fica aqui sete dias, só para se saber como acabou." };
 }
 
 /** O nome do banco escreveu-o a loja: entre aspas e curto, para não passar por uma frase desta página. */
@@ -298,7 +334,8 @@ function mudanca(m: Linha): string {
 
 const base = (l: Linha, nome: Lista) => ({
   id: texto(l["id"]), lista: nome, loja: texto(l["nome"]), lojaId: texto(l["loja"]), segundos: numero(l["segundos"]),
-  urgente: false, nota: "" as const,
+  urgente: false, nota: "" as const, primeira: "", vista: texto(l["vista"]),
+  valorMinor: typeof l["valor_minor"] === "number" ? l["valor_minor"] : null, moeda: l["moeda"] ? texto(l["moeda"]) : null,
 });
 
 const DA_CONTA_MUDADA = ["conta_por_confirmar", "conta_confirmada"];
@@ -324,6 +361,7 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
   return {
     ...ficha,
     ...base(principal, "casos"),
+    respostas: [...ficha.respostas, PARAR],
     urgente: grave && !parada,
     ...(parada
       ? {
@@ -331,7 +369,7 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
             ? "A loja já está suspensa, e os clientes não podem comprar."
             : `Alguém já mandou suspender esta loja, a ${dia(mandada)}. Chega-lhe dentro de minutos.`,
           respostas: [{ comando: "nao-suspender", nome: "Aceitar a mudança", quem: UMA,
-            efeito: "Depois de falar com o dono. A loja continua suspensa: levanta-se à parte, e por outra pessoa." }],
+            efeito: "Depois de falar com o dono. A loja continua suspensa: levanta-se à parte, e por outra pessoa." }, PARAR],
         }
       : {}),
     factos: [
@@ -371,14 +409,14 @@ function dosCasos(linhas: readonly Linha[]): Caso[] {
 
 const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
   retidos: (l) => ({
-    ...base(l, "retidos"),
-    titulo: `Pagamento de ${dinheiro(l["valor_minor"], l["moeda"])} retido`,
-    que: "A loja disse que recebeu este pagamento. O sistema reteve-o porque passou um limite, e uma pessoa da KAMBÁ tem de ver se o dinheiro entrou.",
+    ...base(l, "retidos"), primeira: jaAprovou(l).primeira,
+    titulo: l["parte_paga"] === true ? `Pedido de ${dinheiro(l["valor_minor"], l["moeda"])}, com uma parte já paga e outra retida` : `Pagamento de ${dinheiro(l["valor_minor"], l["moeda"])} retido`,
+    que: (l["parte_paga"] === true ? "O cliente pagou em partes. Uma já está confirmada, e a loja disse que recebeu a outra." : "A loja disse que recebeu este pagamento.") + " O sistema reteve-o porque passou um limite, e uma pessoa da KAMBÁ tem de ver se o dinheiro entrou.",
     factos: [
       ["Pedido", texto(l["numero"])],
       ["Como foi pago", de(METODOS, l["metodo"]) ?? texto(l["metodo"])],
       ["Porque ficou retido", de(RAZOES, l["razao"]) ?? texto(l["razao"])],
-      ...jaAprovou(l["aprovou"]),
+      ...jaAprovou(l).factos,
     ],
     espera: "O pedido fica por pagar, e o cliente continua à espera.",
     antes: [
@@ -390,12 +428,13 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
     respostas: [
       { comando: "libertar", nome: "Libertar", quem: `${DUAS} Cada uma verifica por si.`,
         efeito: "Num valor normal, o pedido fica pago, e não se desfaz. Num valor alto falta ainda a segunda pessoa da loja: diga ao dono que escreva à loja, e não diga ao cliente que está pago." },
-      { comando: "recusar", nome: "Recusar", quem: UMA, 
+      { comando: "recusar", nome: "Recusar", quem: `${UMA} Vale logo, mesmo que outra já tenha aprovado.`,
         efeito: "O pedido volta a esperar pagamento, ou fica fechado se o prazo já passou. Nesse caso ninguém avisa o cliente. Se esperar, a loja pode confirmar outra vez: se desconfia dela, pare primeiro as confirmações." },
+      PARAR,
     ],
   }),
   paradas: (l) => ({
-    ...base(l, "paradas"),
+    ...base(l, "paradas"), primeira: jaAprovou(l).primeira,
     titulo: l["pessoa"] ? "Uma pessoa desta loja está impedida de confirmar pagamentos" : "Ninguém nesta loja pode confirmar pagamentos",
     que: l["pessoa"]
       ? "Alguém da KAMBÁ impediu esta pessoa de confirmar, por desconfiar de quem lhe usava o WhatsApp. O dono continua a confirmar."
@@ -403,7 +442,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
     factos: [
       ["Quem parou, e porquê", texto(l["parou"])],
       ...(l["pessoa"] ? [["Referência da pessoa parada", texto(l["pessoa"])] as [string, string]] : []),
-      ...jaAprovou(l["aprovou"]),
+      ...jaAprovou(l).factos,
     ],
     espera: l["pessoa"]
       ? "O que precisa de uma segunda pessoa fica por confirmar, se a loja não tiver outra. O resto continua."
@@ -416,7 +455,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
         : "Pergunte ao dono se reconhece os pagamentos que já tinham uma primeira confirmação: continuam a contar.",
     ],
     respostas: [{ comando: "retomar", nome: "Retomar as confirmações", quem: `${DUAS} Cada uma prova o número por si.`, 
-      efeito: l["pessoa"] ? "Esta pessoa volta a poder confirmar." : "A loja volta a poder confirmar pagamentos. Diga ao dono que escreva «olá» à loja, para receber os que esperam." }],
+      efeito: l["pessoa"] ? "Esta pessoa volta a poder confirmar." : "A loja volta a poder confirmar pagamentos, se nada mais a parar. Diga ao dono que escreva «olá» à loja, para receber os que esperam." }],
   }),
   anomalias: (l) => ({
     ...base(l, "anomalias"),
@@ -433,7 +472,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
     ],
     espera: "Nada muda sozinho, e o aviso continua aceso até alguém dizer que o viu.",
     antes: [...(de(ANOMALIAS, l["tipo"])?.antes ?? []), "Se não souber o que aconteceu, passe o caso a quem trata dos pagamentos, e não o marque como visto."],
-    respostas: [{ comando: "anomalia-vista", nome: "Dizer que viu", quem: UMA, efeito: "Só regista que alguém a viu, e porquê. O pagamento não muda." }],
+    respostas: [{ comando: "anomalia-vista", nome: "Dizer que viu", quem: UMA, efeito: "Só regista que alguém a viu, e porquê. O pagamento não muda." }, PARAR],
   }),
   limitacoes: (l) => ({
     ...base(l, "limitacoes"),
@@ -487,9 +526,20 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha) => Caso> = {
   }),
 };
 
-/** As linhas de uma lista, já explicadas. Os urgentes primeiro, os respondidos no fim, e os mais antigos antes. */
-export function casosDaLista(nome: Lista, linhas: readonly Linha[]): readonly Caso[] {
-  return porOrdem(nome === "casos" ? dosCasos(linhas) : linhas.map(DAS_OUTRAS[nome]));
+const DE_DUAS = ["libertar", "retomar"];
+
+/** O que o caso é para quem o lê: quem já aprovou não volta a aprovar, e a outra pessoa sabe que a dela fecha. */
+function para(pessoa: string, c: Caso): Caso {
+  if (c.primeira === "") return c;
+  if (c.primeira === pessoa) return { ...c, nota: "já aprovou, falta outra pessoa", respostas: c.respostas.filter((r) => !DE_DUAS.includes(r.comando)) };
+  return { ...c, respostas: c.respostas.map((r) => DE_DUAS.includes(r.comando)
+    ? { ...r, quem: `${c.primeira} já aprovou. Se aprovar também, fecha a decisão da KAMBÁ: verifique por si.` } : r) };
+}
+
+/** As linhas de uma lista, já explicadas a uma pessoa. Os urgentes primeiro, os respondidos no fim, e os mais antigos antes. */
+export function casosDaLista(nome: Lista, linhas: readonly Linha[], pessoa = ""): readonly Caso[] {
+  const casos = nome === "casos" ? dosCasos(linhas) : linhas.map((l) => (l["como"] === undefined ? DAS_OUTRAS[nome](l) : jaDecidido(l, nome)));
+  return porOrdem(casos.map((c) => para(pessoa, c)));
 }
 
 export function porOrdem(casos: readonly Caso[]): readonly Caso[] {

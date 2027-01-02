@@ -90,6 +90,21 @@ funcoes:
       nenhuma. Nao toca na cadeia de auditoria, e das falhas guarda vinte por minuto. `EXECUTE` so do `kamba_gestao`.
       `db/tests/test_entradas_dos_gestores.py`.
 
+  - funcao: platform.gestao_decidir(p_pedido text, p_credencial text, p_chave_publica bytea, p_cliente bytea, p_autenticador bytea, p_assinatura bytea)
+    adr: ADR-015
+    razao: >-
+      A unica porta das decisoes da pagina dos gestores (KAM-654). Chama a funcao da consola que o texto assinado diz, de
+      uma lista fechada, com a loja do caso no contexto, e guarda a assinatura na mesma transaccao. O porteiro nao executa
+      as funcoes da consola, que tambem libertam pagamentos e desfazem lojas. `EXECUTE` so do `kamba_gestao_porteiro`.
+      `db/tests_pagamentos/test_uma_pessoa_assina_na_pagina.py`.
+
+  - funcao: platform.gestao_assinaturas_ler(p_desde timestamp with time zone)
+    adr: ADR-015
+    razao: >-
+      As decisoes assinadas desde um instante, para o `db/assinaturas.py` as conferir (KAM-654). Nenhum papel le a tabela.
+      Da cadeia de plataforma so ve as linhas `gestao/assinou/`, pela politica `gestao_assinou`. `EXECUTE` so do
+      `kamba_audit`. `db/tests_pagamentos/test_uma_pessoa_assina_na_pagina.py`.
+
   - funcao: platform.append_payment_event(p_charge_id uuid, p_tipo_evento text, p_account_id uuid, p_valor_minor bigint, p_authn_method text, p_authn_ok boolean, p_decisao text, p_motivo text, p_actor_kind text, p_actor_id uuid, p_provider_event_id text, p_payload jsonb, p_ocorrido_at timestamp with time zone)
     adr: ADR-015
     razao: >-
@@ -878,6 +893,13 @@ funcoes:
       Um acordo por cima da base, ou um modulo com preco decidido, a contar do mes seguinte (KAM-534). Recusa o que nao suba
       o preco, o modulo sem preco e o total que nao bate com o que a pessoa viu. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
+
+  - funcao: platform.loja_mudar_plano(p_loja uuid, p_plano text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Muda o plano de uma loja, `free` ou `vendedor`, e os limites do modulo `vendedor` (KAM-439). Os numeros vao escritos na funcao, e quem a
+      chama nao os escolhe. So o tenant do contexto. O tecto de confianca nao muda. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_muda_o_plano.py`.
 
   - funcao: platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)
     adr: ADR-013

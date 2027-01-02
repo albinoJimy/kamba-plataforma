@@ -119,8 +119,9 @@ def oferece_um_colega(texto: str) -> bool:
 #: curta a uma oferta —, e que impede um «ok» ao `MSG_NAO_ENTENDI`, que nao
 #: pergunta nada, de abrir uma passagem (achado 3 da revisao do KAM-341).
 _SIM_A_OFERTA: Final = re.compile(
-    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
+    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|(?:sim,? )?prefiro(?: sim)?|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
 )
+_NAO_A_OFERTA: Final = re.compile(r"^(?:nao|agora nao|nao e preciso|nao precisa|nao prefiro)(?: (?:obrigad[oa]|por favor|agora|preciso))*$")
 _CORTESIA: Final = re.compile(r"^\W*(?:por favor|pfv|se faz favor|(?:muito )?obrigad[oa])?\W*$")
 
 
@@ -142,6 +143,17 @@ def aceitou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
         and oferece_um_colega(oferta)
         and oferta.endswith("?")
     )
+
+
+def recusou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
+    """KAM-672. O «não» a pergunta pelo colega, quando ela saiu por nao se perceber: o cliente quer continuar por aqui."""
+    from .textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA, TEXTOS_DAS_ESCOLHAS
+
+    perguntam = (
+        MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA["continuo_sem_perceber"], TEXTOS_DA_ENTRADA["sou_automatico_a_meio"],
+        TEXTOS_DAS_ESCOLHAS["um_colega"],
+    )  # fmt: skip
+    return _ultima_resposta(estado).endswith(perguntam) and _NAO_A_OFERTA.match(frase_limpa(texto)) is not None
 
 
 #: As regras do `classify`, **pela ordem em que correm**, e a ordem e a decisao:
@@ -209,8 +221,13 @@ _REGRAS_DE_INTENCAO: Final = (
     # KAM-341 (defeito 4): «quero falar com dono» caia em `produto`. O dono e a
     # loja entram **so como objecto do «falar com»**, pela mesma regra do
     # achado 13: «para o meu colega» e «da loja» continuam a nao ser `humano`.
-    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|dono|dona|loja)|atendente|operador|funcionari\w*)\b"),
-    ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"),
+    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|gente|dono|dona|loja)|atendente|operador|funcionari\w*)\b"
+     # KAM-672: o texto do «isto é um robô?» fala em preferir uma pessoa. So a mensagem inteira.
+     r"|^\W*(?:(?:nao|sim|mas|entao|eu|ok|por favor)\W+)*(?:prefiro|preferia|quero|queria) (?:um |uma )?(?:pessoa|humano|gente|colega)"
+     r"(?: (?:de verdade|verdadeira|real|da loja|por favor))*\W*$"),
+    ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"
+    # «Onde ficam os cabos?» e de um artigo, e nao da loja.
+    r"|\bonde (?:e que )?(?:voces )?ficam(?: voces| as lojas)?\W*$|\b(?:voces )?ficam onde\W*$"),
     # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige
     # um verbo de compra ou um determinante depois do «quero»: um `quero` nu
     # apanhava «quero saber da minha encomenda». E o `entrega` solto saiu do
@@ -317,11 +334,34 @@ def cancela_na_loja(texto: str) -> bool:
     )
 
 
+#: KAM-674. «Ando atrás de uns fones» e «estou à procura de fones» sao «procuro fones», e so depois de um «de» sem artigo
+#: definido: «ando atrás do meu pedido» e «estou atrás de vocês» falam de outra coisa.
+_ANDA_A_PROCURA: Final = re.compile(
+    r"\b(?:ando|andava|andei|estou|tou|to|estava|tava|estamos|andamos)(?: (?:mesmo|aqui|so|ja))? "
+    r"(?:(?:atr[aá]s|[aà] procura|em busca) (?:de(?= )|(?=dum|duns))"
+    r"|a procurar(?: por)?(?= )(?! (?:o|a|os|as) )|a ver se (?:encontro|arranjo|acho)(?= ))"
+    # Quem anda atras de uma pessoa, de uma resposta ou de um pedido nao procura um artigo.
+    r"(?!\s*(?:(?:d?um|d?uma|d?uns|d?umas|algum|alguma|[oa]s?) )?(?:voc[eê]s?|v[oó]s|ti|quem|algu[eé]m|pessoa|colega|gente|human[oa]|respons[aá]vel|"
+    r"funcion[aá]ri|atendente|operador|gerente|don[oa]\b|ajuda|apoio|respostas?|informa|explica|solu[cç]|contact|n[uú]mero|not[ií]cia|"
+    r"encomenda|pedido|entrega|dinheiro|reembolso|trabalho|emprego|loja))\s*",
+    re.IGNORECASE,
+)
+
+
+def sem_o_rodeio(texto: str) -> str:
+    """O texto com o rodeio de quem anda a procura trocado por «procuro».
+
+    >>> [sem_o_rodeio(t) for t in ("ando atrás de uns fones", "estou à procura duma capa", "ando atrás do meu pedido")]
+    ['procuro uns fones', 'procuro duma capa', 'ando atrás do meu pedido']
+    """
+    return _ANDA_A_PROCURA.sub("procuro ", texto)
+
+
 def intencao_por_regras(texto: str) -> str | None:
     """A intencao que as regras decidem, ou `None` se nenhuma decidir."""
     from ...validador.normalizacao import sem_acento
 
-    normalizado = sem_acento(texto.lower())
+    normalizado = sem_acento(sem_o_rodeio(texto).lower())
     for nome, padrao in _INTENCAO_COMPILADA:
         if padrao.search(normalizado):
             return nome
@@ -355,7 +395,7 @@ def regra_incerta(texto: str, intencao: str | None) -> bool:
     **levar** ate ao Kilamba» nao sao uma procura, a morada da loja nem uma compra. **So decide se se pergunta
     ao modelo**: sem resposta dele, fica a regra.
     """
-    dito = sem_acento_minusculo(texto)
+    dito = sem_acento_minusculo(sem_o_rodeio(texto))
     if intencao == "produto":
         return _PROCURA_CLARA.search(dito) is None
     if intencao == "info_loja":
@@ -412,17 +452,129 @@ def e_saudacao(texto: str) -> bool:
 
 
 #: Vale em qualquer turno, como o botao, que fica no ecra.
-_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
+_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir|voltar?) )*(?:o |ao )?menu(?: (?:inicial|por favor))*$")
+#: KAM-670. Quem pergunta o que a loja vende, sem dizer o que quer. So a mensagem inteira: uma palavra a mais
+#: («que produtos têm para bebé?», «o que têm até 2000?») e uma procura, e segue para ela.
+_COISAS: Final = r"(?:(?:tipos? de )?(?:produtos|artigos|coisas|cenas)|categorias)"
+_ONDE: Final = r"(?: (?:ai|aqui|hoje|na loja|na vossa loja|a venda|para vender|para venda|disponiveis|disponivel|por favor))*"
+_VENDEM: Final = r"(?:voces |a loja )?(?:vendem|vendes|vende|comercializam|estao a vender)"
+_TEM: Final = r"(?:voces |a loja )?(?:tem|tens|teem|ha)"
+_ANTES: Final = (
+    r"^(?:(?:ola|oi|bom dia|boa tarde|boa noite|tudo bem|desculpe|entao|por favor) )*"
+    r"(?:(?:eu )?(?:quero|queria|gostava de|gostaria de|posso|podia) saber )?"
+)
+_MOSTRA: Final = (
+    r"(?:(?:eu|voces|quero|queria|posso|podia|pode|podes|podem|gostava de|gostaria de|me|ver|vejo|mostrar|mostra|mostre|mostrem"
+    r"|abrir|abre|tem|tens|teem|ha) )*"
+)
+_TODOS: Final = r"(?: (?:todo|todos|todas|completo|da loja|que (?:tem|teem|vendem)|disponiveis))*"
+#: Fala da loja inteira, haja ou nao um carrinho.
+_PERGUNTA_O_QUE_VENDE: Final = re.compile(
+    _ANTES + "(?:"
+    rf"o que (?:e que )?(?:{_VENDEM}(?: a loja)?{_ONDE}|{_TEM}(?= (?:ai|na|a venda|para|disp)){_ONDE}|(?:voces|a loja) (?:tem|teem))"
+    rf"|(?:que|quais|quais os|quais sao os|quais as|quais sao as) {_COISAS} (?:e que |que )?(?:{_VENDEM}|{_TEM}){_ONDE}"
+    rf"|(?:quais sao|quais) (?:os|as) (?:vossos |vossas |seus |suas )?{_COISAS}{_ONDE}"
+    rf"|{_VENDEM} o que{_ONDE}|{_TEM} o que{_ONDE}|qual e o (?:vosso |seu )?catalogo"
+    rf"|{_MOSTRA}(?:(?:mandar|manda|mande|mandem|enviar|envia|envie|enviem)(?: me)? )?(?:(?:o|a|um|uma|vosso|teu|seu) )*"
+    rf"(?:catalogo|lista (?:de|dos) produtos){_TODOS}{_ONDE}"
+    rf"|(?:{_MOSTRA}(?:ver|mostrar|mostra|mostre|mostrem)(?: me)? )o que (?:voces |a loja )?(?:vendem|vende|tem|teem){_ONDE}"
+    r")$"
+)
+#: «ver os produtos», «os artigos todos»: com um carrinho ou um pedido em conversa podem ser os dele, e nao se adivinha.
+_VER_OS_PRODUTOS: Final = re.compile(
+    _ANTES + _MOSTRA + rf"(?:(?:o|os|as|um|vosso|vossos|vossas|teu|seu|seus|todos|todas) )*{_COISAS}{_TODOS}{_ONDE}$"
+)
 #: So a mensagem inteira: «volta da igreja» e uma morada.
 _QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
+#: KAM-671. O mesmo sem «sair», e com o que se diz a volta.
+_RECUA: Final = re.compile(
+    r"^(?:(?:ola|oi|mano|mana|chefe|kota|amig[oa]|por favor|nao|espera|afinal|quero|queria|posso|como|pode|podes|podemos) )*"
+    r"(?:volta|voltar|volte|voltem|voltamos|recuar|recua|recue|(?:o )?(?:passo|ecra) anterior|anterior)"
+    r"(?: (?:atras|para tras|ao inicio|um passo|(?:ao|para o) (?:meu )?carrinho|(?:ao|para o) (?:passo )?anterior|(?:a|para a) (?:pergunta )?anterior|por favor|pf|pfv|faz favor|mano|mana|chefe|kota))*$"
+)
+
+
+#: KAM-672. So a mensagem inteira, com o que se diz antes e depois dela.
+_A_QUEM: Final = (
+    r"^(?:(?:ola|oi|bom dia|boa tarde|boa noite|tudo bem|desculpe?|entao|mas|afinal|olha|e|por favor|mano|mana|chefe|kota|amig[oa]) )*"
+)
+_NO_FIM: Final = r"(?: (?:ne|nao e|nao|certo|afinal|mano|mana|chefe|kota|por favor))*$"
+_TU: Final = r"(?:(?:tu|voces?|este (?:assistente|chat|numero|whatsapp)|o assistente) )?"
+_SABE: Final = r"(?:sabes?|sabem|podes?|podem|consegues?|conseguem)"
+_O_QUE_FAZES: Final = re.compile(
+    _A_QUEM + r"(?:"
+    r"(?:o )?que (?:e que )?" + _TU + _SABE + r"(?: me)?(?: (?:fazer|ajudar))?(?: (?:por mim|para mim|aqui))?"
+    r"|(?:o )?que (?:e que )?" + _TU + r"faz(?:es|em)?(?: (?:aqui|por aqui))?"
+    r"|(?:em que|no que|como) (?:e que )?" + _TU + r"(?:me )?" + _SABE + r"(?: me)? ajudar(?: me)?"
+    r"|" + _TU + r"(?:me )?(?:podes?|podem)(?: me)? ajudar(?: me)?|ajuda"
+    r"|(?:para|pra) que (?:e que )?(?:isto )?serves?(?: (?:isto|este (?:chat|numero|assistente|whatsapp)))?"
+    r"|como (?:e que )?(?:(?:isto|isso) )?funciona(?: (?:isto|isso|por aqui|aqui|a loja|este (?:chat|numero|assistente|whatsapp)|o assistente))?"
+    r")" + _NO_FIM
+)
+#: O que, com um artigo a vista, ainda so pode ser dito a quem responde: «o que faz?» e «como funciona isto?» nao.
+_DITO_A_MIM: Final = re.compile(
+    r"\b(?:sabes|podes|podem|consegues|fazes|fazem|serves|tu|voces?|assistente|chat|numero|whatsapp|loja|por aqui|ajuda|ajudar)\b"
+)
+_MAQUINA: Final = (
+    r"(?:(?:um|uma|mesmo|alguma?) )*"
+    r"(?:robos?|robots?|bots?|chatbot|maquinas?|computador|ia|inteligencia artificial|assistente virtual|pessoas?|humano|gente|automatic[oa])"
+    r"(?: (?:ou|com|um|uma|robo|robot|bot|maquina|pessoa|humano|de verdade|a serio|real|verdadeira?|automatic[oa]))*"
+)
+_FALO: Final = r"(?:eu )?(?:estou a falar|estou falando|to a falar|tou a falar|falo)"
+_ES_UM_ROBO: Final = re.compile(
+    _A_QUEM + r"(?:"
+    r"(?:(?:isto|isso|aqui|tu|voces?|vc|quem (?:fala|responde|escreve)|sera que) )*(?:e|es|sao|sera) " + _MAQUINA +
+    r"|(?:sera que )?" + _FALO + r" com (?:quem|alguem|" + _MAQUINA + r")|com quem (?:e que )?" + _FALO +
+    r"|quem (?:es(?: tu)?|e voce|(?:e que )?(?:esta|ta) (?:ai|a falar|a responder)|(?:e que )?(?:fala|responde))(?: (?:comigo|ai|aqui))*"
+    r"|(?:tem|ha|esta|ta) (?:ai |aqui )?alguem(?: (?:ai|aqui|a responder))?"
+    r")" + _NO_FIM
+)
+
+
+def pergunta_por_quem_responde(texto: str, *, com_artigo: bool = False) -> str | None:
+    """`o_que_faco`, `sou_automatico`, ou `None` se a frase nao pergunta por quem responde (KAM-672).
+
+    `com_artigo`: ha um artigo a vista, e «para que serve?» ou «isto é uma máquina?» podem ser sobre ele.
+    """
+    dita = frase_limpa(texto)
+    if _O_QUE_FAZES.match(dita):
+        return None if com_artigo and not _DITO_A_MIM.search(dita) else "o_que_faco"
+    if _ES_UM_ROBO.match(dita):
+        return None if com_artigo and re.search(r"\b(?:maquinas?|computador|automatic[oa])\b", dita) else "sou_automatico"
+    return None
 
 
 def pede_o_menu(texto: str) -> bool:
     return bool(_PEDE_O_MENU.match(frase_limpa(texto)))
 
 
+def pergunta_o_que_vende(texto: str, *, ja_escolheu: bool = False) -> bool:
+    """«o que vendem?», «que produtos têm?», «mostra o catálogo», e mais nada na mensagem (KAM-670).
+
+    Num lote, uma saudacao ou uma cortesia ao lado nao conta. Com `ja_escolheu`, «ver os artigos» pode falar do carrinho.
+    """
+    linhas = [
+        linha for linha in texto.split("\n")
+        if not e_saudacao(linha) and not _CORTESIA.match(sem_acento_minusculo(linha)) and frase_limpa(linha) != "tudo bem"
+    ]
+    return bool(linhas) and all(_pergunta_o_que_vende(linha, ja_escolheu) for linha in linhas)
+
+
+def _pergunta_o_que_vende(linha: str, ja_escolheu: bool) -> bool:
+    dita = re.sub(r"^oque\b", "o que", re.sub(r"\bq\b", "que", frase_limpa(linha)))
+    if _PERGUNTA_O_QUE_VENDE.match(dita) or (not ja_escolheu and _VER_OS_PRODUTOS.match(dita)):
+        return True
+    # «o que têm?» fala da loja; «o que tem?», sem o acento, tambem pode ser do artigo que esta a vista.
+    return dita in ("o que tem", "o que e que tem") and "têm" in linha.lower()
+
+
 def quer_voltar(texto: str) -> bool:
     return bool(_QUER_VOLTAR.match(frase_limpa(texto)))
+
+
+def recua(texto: str) -> bool:
+    """«voltar», e nao «sair», que tambem pode ser largar a compra (KAM-671)."""
+    return bool(_RECUA.match(frase_limpa(texto)))
 
 
 #: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:

@@ -29,6 +29,7 @@ DISPENSAS = {
 #: As dos servicos que so `staging` corre.
 SO_EM_STAGING = {
     "gestao": "pagina interna, sem metricas, numa rede sem o Prometheus; parada, ninguem perde nada, e a consola continua (KAM-653)",
+    "gestao-porteiro": "so a pagina dos gestores o chama, na mesma rede; parado, decide-se na consola (KAM-654)",
     "conversor": "so abre ficheiros, numa rede sem o Prometheus; quando falha, quem o chamou di-lo no registo e na idade dos casos (KAM-531)",
 }
 

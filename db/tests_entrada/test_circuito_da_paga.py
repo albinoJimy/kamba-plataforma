@@ -136,6 +136,7 @@ class ComLojaEEncomenda(ComConsumidorDePagamentos):
         factories.entitlement(
             self.cursor, tenant, modulo="pagamentos", limites={"manual_max_minor": TECTO}
         )
+        factories.confianca(self.cursor, tenant, tecto=TECTO)
         # A quantidade semeada como o comando da loja de `staging` a escreve (5A):
         # pelo administrador, e nunca pelo `kamba_app`.
         self.cursor.execute(

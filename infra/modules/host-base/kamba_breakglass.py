@@ -216,6 +216,7 @@ ACCOES_DE_PAGAMENTOS = {
     "avisado": "avisado <id>                uma pessoa; diz que falou com o dono, porque o SMS nao lhe chegou",
     "acordo": "acordo <loja> <valor> [<data>]  uma pessoa; o que a loja paga por cima da base, em kwanzas, a partir do mes seguinte",
     "modulo": "modulo <loja> <modulo> [<data>]  uma pessoa; liga um modulo com preco decidido, a partir do mes seguinte",
+    "plano": "plano <loja> <free|vendedor>  uma pessoa; muda os limites de venda da loja, ja na encomenda seguinte",
     "acabar-parcela": "acabar-parcela <id>         uma pessoa; acaba um acordo ou desliga um modulo, no mes seguinte",
     "propor-conta": "propor-conta                a primeira de duas pessoas; a conta onde a KAMBA recebe",
     "confirmar-conta": "confirmar-conta <id>        a segunda pessoa, que escreve o IBAN inteiro",
@@ -1327,6 +1328,7 @@ SQL_DA_MENSALIDADE = {
     "modulo": "SELECT platform.mensalidade_acrescentar(:'loja'::uuid, :'modulo', NULL, nullif(:'ate', '')::date, "
               ":'total'::bigint, :'motivo', :'pessoa');\n",
     "acabar-parcela": "SELECT platform.mensalidade_acabar(:'loja'::uuid, :'alvo'::uuid, :'motivo', :'pessoa');\n",
+    "plano": "SELECT platform.loja_mudar_plano(:'loja'::uuid, :'plano', :'motivo', :'pessoa');\n",
     "propor-conta": "SELECT platform.mensalidade_conta_propor(:'banco', :'titular', :'iban', :'pessoa');\n",
     "confirmar-conta": "SELECT platform.mensalidade_conta_confirmar(:'alvo'::uuid, :'iban', :'pessoa');\n",
 }
@@ -1665,6 +1667,19 @@ DESFECHOS = {
     "mensalidade_sem_loja": "nada mudou: esta loja nao tem assinatura. `mensalidades` mostra as que tem.",
     "mensalidade_acabada": "acaba no fim do mes aberto. O dono recebe um SMS com o valor novo.",
     "mensalidade_item_desconhecido": "nao ha nenhum acordo nem modulo com este id, ou ja acaba no fim do mes. `mensalidades` mostra-os.",
+    # loja_mudar_plano (KAM-439)
+    "plano_mudado":
+        "mudado: os limites valem na encomenda seguinte. O nivel de confianca da loja nao muda, e vale o menor dos dois.",
+    "plano_mudado_falta_pessoa":
+        "mudado: os limites valem na encomenda seguinte, e com o nivel de confianca vale o menor dos dois. FALTA UMA SEGUNDA PESSOA "
+        "nesta loja: sem ela, acima de 20 000 Kz nao fecha vendas por transferencia nem em dinheiro. Ligue ao dono: registam-na no "
+        "painel, em Segunda pessoa.",
+    "plano_ja_e_esse": "nada mudou: a loja ja esta nesse plano.",
+    "plano_desconhecido": "nada mudou: os planos sao `free` e `vendedor`.",
+    "plano_sem_loja": "nada mudou: nao ha nenhuma loja aberta com este id. `lojas` procura-a pelo nome.",
+    "plano_de_outro_modulo": "nada mudou: esta loja esta num plano sem atendimento, e daqui nao se sai dele. Abra um ticket.",
+    "plano_sem_venda": "nada mudou: esta loja nao tem a venda ligada.",
+    "plano_com_mensalidade": "nada mudou: esta loja paga mensalidade, e ficava a pagar sem ter o que paga.",
     # mensalidade_avisado
     "mensalidade_avisado": "ficou escrito que o dono sabe. Os dias ate ao passo seguinte contam-se de agora.",
     "mensalidade_aviso_desconhecido": "nao ha nenhum aviso por entregar com este id, nem loja com assinatura. `mensalidades` mostra-os.",
@@ -1693,6 +1708,7 @@ FEITOS = (
     "recuperacao_aberta", "recuperacao_falta_outra", "recuperacao_confirmada", "recuperacao_parada",
     "autorizacao_proposta", "autorizacao_em_vigor", "autorizacao_fechada_por_outro_pais", "autorizacao_retirada", "autorizacao_desistida",
     "mensalidade_paga", "mensalidade_falta_outra", "mensalidade_acordo", "mensalidade_modulo", "mensalidade_acabada",
+    "plano_mudado", "plano_mudado_falta_pessoa",
     "mensalidade_avisado", "mensalidade_nao_encontrada", "conta_proposta", "conta_confirmada",
 )
 
@@ -1765,7 +1781,7 @@ TIPOS_DE_CONTRATO = {
 }
 
 #: O que um pedido da mensalidade leva, por esta ordem.
-CAMPOS_DA_MENSALIDADE = ("loja", "alvo", "valor", "modulo", "ate", "total", "motivo", "banco", "titular", "iban")
+CAMPOS_DA_MENSALIDADE = ("loja", "alvo", "valor", "modulo", "ate", "total", "motivo", "banco", "titular", "iban", "plano")
 
 #: O dia de um parecer nao e um telefone.
 _DIA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -1872,9 +1888,9 @@ def _iban(texto: str) -> str:
 
 
 def _pedido_da_mensalidade(accao_: str, partes: list[str], perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
-    """Os `dados` vao por esta ordem: `(loja, alvo, valor, modulo, ate, total, motivo, banco, titular, iban)`."""
+    """Os `dados` vao por esta ordem: `(loja, alvo, valor, modulo, ate, total, motivo, banco, titular, iban, plano)`."""
     d = dict.fromkeys(CAMPOS_DA_MENSALIDADE, "")
-    menos, mais = {"propor-conta": (0, 0), "acordo": (2, 3), "modulo": (2, 3)}.get(accao_, (1, 1))
+    menos, mais = {"propor-conta": (0, 0), "acordo": (2, 3), "modulo": (2, 3), "plano": (2, 2)}.get(accao_, (1, 1))
     if not menos <= len(partes) <= mais:
         raise PedidoInvalido(f"escreve-se assim: {ACCOES_DA_CONSOLA[accao_].split('  ')[0]}")
     if accao_ in ("acordo", "modulo"):
@@ -1894,6 +1910,10 @@ def _pedido_da_mensalidade(accao_: str, partes: list[str], perguntar_a_pessoa: C
                 raise PedidoInvalido("a data e o primeiro dia em que ja nao se paga, como 2027-01-31") from erro
             d["ate"] = partes[2]
         d["total"] = _kwanzas(perguntar_a_pessoa("com isto, quanto passa a loja a pagar por mes, ao todo, em kwanzas: "))
+    elif accao_ == "plano":
+        d["loja"], d["plano"] = _uuid(partes[0]), partes[1].lower()
+        if d["plano"] not in ("free", "vendedor"):
+            raise PedidoInvalido("os planos sao `free` e `vendedor`")
     elif partes:
         d["alvo"] = _uuid(partes[0])
     if accao_ == "propor-conta":
@@ -2370,7 +2390,7 @@ def correr_pagamentos(
 
     def da_mensalidade(pedido: PedidoDeAccao) -> int:
         d = dict(zip(CAMPOS_DA_MENSALIDADE, pedido.dados)) if pedido.dados else {}
-        if pedido.accao not in ("acordo", "modulo", "propor-conta", "confirmar-conta"):
+        if pedido.accao not in ("acordo", "modulo", "plano", "propor-conta", "confirmar-conta"):
             tudo = json.loads(perguntar(SQL_LER_MENSALIDADES, {}))
             if pedido.accao == "mensalidades":
                 for texto in _mostrar_mensalidades(tudo):

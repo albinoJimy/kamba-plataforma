@@ -25,8 +25,8 @@ function chavesDaConsola(nome: string): string[] {
 const linha = (mais: Linha = {}): Linha => ({ id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, ...mais });
 const DA_LISTA: Record<Lista, Linha> = {
   casos: linha({ especie: "teste_falhado", causa: "sem_entrega", tipo: "onboarding", versao: "v", prazo: null, conta: null }),
-  retidos: linha({ numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA", razao: "limite_diario", aprovou: ["rui (vi no extracto)"] }),
-  paradas: linha({ pessoa: null, parou: "rui (o dono perdeu o telefone)", aprovou: null }),
+  retidos: linha({ numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA", razao: "limite_diario", aprovou: ["rui (vi no extracto)"], aprovou_em: "2027-01-01T10:00:00Z", parte_paga: false }),
+  paradas: linha({ pessoa: null, parou: "rui (o dono perdeu o telefone)", aprovou: null, aprovou_em: null }),
   anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", metodo: "manual", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
   limitacoes: linha({ origem: "recurso", limitada_ha: 90_000, sinais: { nao_entrega: 3 } }),
   nomes: linha({ produto: "Faca de cozinha", categoria: null, regras: ["armas"] }),
@@ -71,12 +71,12 @@ test("as respostas de cada tipo de caso são as da consola, e cada comando exist
 test("as respostas de cada lista são estas, e pedem as pessoas que a consola pede", () => {
   const das = (lista: Lista, mais: Linha = {}) => casosDaLista(lista, [{ ...DA_LISTA[lista], ...mais }])[0]?.respostas ?? [];
   const esperadas: Record<string, string[]> = {
-    retidos: ["libertar", "recusar"], paradas: ["retomar"], anomalias: ["anomalia-vista"], limitacoes: ["nao-limitar", "limitar"],
+    retidos: ["libertar", "recusar", "parar"], paradas: ["retomar"], anomalias: ["anomalia-vista", "parar"], limitacoes: ["nao-limitar", "limitar"],
     nomes: ["aprovar-nome", "recusar-nome"], "por-nascer": ["repetir-loja", "desfazer-loja"],
   };
   for (const [lista, comandos] of Object.entries(esperadas)) assert.deepEqual(das(lista as Lista).map((r) => r.comando), comandos);
   const quantas = (t: string) => /duas pessoas|outra pessoa|uma pessoa/i.exec(t)?.[0].toLowerCase();
-  for (const r of [...LISTAS.flatMap((l) => das(l)), ...Object.values(ESPECIES).flatMap((e) => e.respostas)]) {
+  for (const r of [...LISTAS.flatMap((l) => das(l, { aprovou: null })), ...Object.values(ESPECIES).flatMap((e) => e.respostas)]) {
     const naConsola = new RegExp(`^ {4}"${r.comando}": "${r.comando} (.*)"`, "m").exec(CONSOLA)?.[1] ?? "";
     assert.ok(quantas(naConsola), r.comando);
     assert.equal(quantas(r.quem), quantas(naConsola), r.comando);
@@ -145,7 +145,7 @@ test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à 
   const mandada = com({ a_suspender: "2026-12-30T10:00:00Z", resposta: { em: "2026-12-30T10:00:00Z", decisao: "rejeitar", instancia: "primeira" } });
   assert.equal(mandada?.urgente, false);
   assert.match(mandada?.espera ?? "", /já mandou suspender esta loja, a 30\/12\/2026, 11:00/);
-  assert.deepEqual(mandada?.respostas.map((r) => r.comando), ["nao-suspender"]);
+  assert.deepEqual(mandada?.respostas.map((r) => r.comando), ["nao-suspender", "parar"]);
   assert.match(JSON.stringify(mandada?.factos), /conta desta loja","suspender, a 30/);
   assert.match(JSON.stringify(com({ agora: { banco: null, fim: null, instrucoes: true } })?.factos), /não há IBAN escrito no painel\. Há também instruções/);
   assert.match(JSON.stringify(com({ agora: null })?.factos), /não há conta escrita no painel"/);
@@ -153,7 +153,7 @@ test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à 
   const suspensa = casosDaLista("casos", [grave, linha({ id: "s", especie: "loja_suspensa", causa: "a conta" })]);
   const dela = suspensa.find((c) => c.id === "grave");
   assert.equal(dela?.urgente, false);
-  assert.deepEqual(dela?.respostas.map((r) => r.comando), ["nao-suspender"]);
+  assert.deepEqual(dela?.respostas.map((r) => r.comando), ["nao-suspender", "parar"]);
 });
 
 test("um tipo que a página não conhece mostra-se, e manda não decidir por ela", async () => {
@@ -168,7 +168,7 @@ test("um tipo que a página não conhece mostra-se, e manda não decidir por ela
 
 test("a segunda pessoa vê que há uma primeira, e não a prova dela", async () => {
   const { texto } = await abrir(`/caso/retidos/${ID}`, { retidos: [DA_LISTA.retidos] });
-  assert.match(texto, /rui\. Falta outra pessoa/);
+  assert.match(texto, /rui, a 01\/01\/2027, 11:00\. Falta outra pessoa/);
   assert.doesNotMatch(texto, /vi no extracto/);
   assert.match(texto, /24 000 Kz/);
 });

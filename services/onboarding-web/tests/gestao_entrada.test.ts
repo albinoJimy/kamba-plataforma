@@ -1,43 +1,18 @@
 /** A entrada na página dos gestores (KAM-652): só uma chave inscrita, que não se copia, e uma vez por desafio. */
 
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
 
 import { criarGestao } from "../src/gestao/app.ts";
 import { ListaInvalidaError, chaveDe, lerPessoas } from "../src/gestao/chaves.ts";
 import { ANONIMAS_POR_MINUTO, COOKIE, Entrada, type Facto, sitioDe } from "../src/gestao/entrada.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, cookieDoPainel } from "../src/painel/sessao.ts";
+import {
+  COPIADA, COPIA_SE, type Chave, ORIGEM, PRESENTE, PROVOU, type Pedido as PedidoDaChave, SITIO, autenticador, b64, chave, linha, responder as responderA,
+} from "./chaves_de_ensaio.ts";
 
-const ORIGEM = "https://gestao.exemplo.test";
-const SITIO = sitioDe(ORIGEM);
-const b64 = (b: Buffer): string => b.toString("base64url");
-const PRESENTE = 1, PROVOU = 4, COPIA_SE = 8, COPIADA = 16;
-
-interface Chave { readonly credencial: string; readonly privada: KeyObject; readonly alg: string; readonly spki: string }
-function chave(tipo: "ec" | "rsa" = "ec", semente = Math.random().toString()): Chave {
-  const par = tipo === "ec" ? generateKeyPairSync("ec", { namedCurve: "prime256v1" }) : generateKeyPairSync("rsa", { modulusLength: 2048 });
-  return {
-    credencial: b64(createHash("sha256").update(semente).digest()), privada: par.privateKey, alg: tipo === "ec" ? "-7" : "-257",
-    spki: b64(par.publicKey.export({ format: "der", type: "spki" })),
-  };
-}
-const linha = (pessoa: string, c: Chave, perfil = "pagamentos"): string => `${pessoa} ${perfil} ${c.credencial} ${c.alg} ${c.spki}`;
-
-function autenticador(marcas: number, contador: number, nome = SITIO.nome, credencial?: string): Buffer {
-  const fim = Buffer.alloc(5);
-  fim[0] = marcas;
-  fim.writeUInt32BE(contador, 1);
-  const partes = [createHash("sha256").update(nome).digest(), fim];
-  if (credencial !== undefined) {
-    const id = Buffer.from(credencial, "base64url"), tamanho = Buffer.alloc(18);
-    tamanho.writeUInt16BE(id.length, 16);
-    partes.push(tamanho, id, Buffer.from([0xa0]));
-  }
-  return Buffer.concat(partes);
-}
-
-interface Pedido { marcas?: number; contador?: number; nome?: string; origem?: string; tipo?: string; crossOrigin?: boolean; desafio?: string; assina?: Chave }
+interface Pedido extends PedidoDaChave { desafio?: string }
 
 function ambiente(textoInicial: string) {
   let texto = textoInicial, agora = Date.UTC(2027, 0, 2, 9), baseEmBaixo = false;
@@ -56,13 +31,7 @@ function ambiente(textoInicial: string) {
       headers: { origin: ORIGEM, "content-type": "application/x-www-form-urlencoded", ...cabecalhos },
     });
   const desafio = async (pagina = "/entrar") => /data-desafio="([^"]+)"/.exec(await (await app.request(pagina)).text())?.[1] as string;
-  const responder = async (c: Chave, p: Pedido = {}) => {
-    const cliente = Buffer.from(JSON.stringify({
-      type: p.tipo ?? "webauthn.get", challenge: p.desafio ?? (await desafio()), origin: p.origem ?? ORIGEM, crossOrigin: p.crossOrigin ?? false }));
-    const dados = autenticador(p.marcas ?? PRESENTE | PROVOU, p.contador ?? 0, p.nome);
-    return { credencial: c.credencial, cliente: b64(cliente), autenticador: b64(dados),
-      assinatura: b64(sign("sha256", Buffer.concat([dados, createHash("sha256").update(cliente).digest()]), (p.assina ?? c).privada)) };
-  };
+  const responder = async (c: Chave, p: Pedido = {}) => responderA(c, p.desafio ?? (await desafio()), p);
   const entrar = async (c: Chave, p: Pedido = {}) => {
     const r = await enviar("/entrar", await responder(c, p));
     return { estado: r.status, cookie: r.headers.get("set-cookie")?.split(";")[0] ?? "", tudo: r.headers.get("set-cookie") ?? "" };

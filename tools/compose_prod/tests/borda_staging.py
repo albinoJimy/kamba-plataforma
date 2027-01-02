@@ -291,6 +291,10 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         # O `/entrar` da pagina dos gestores tem o nome do do registo: a borda so chega a porta do registo.
         "/sair": "da pagina dos gestores (KAM-652)",
         "/inscrever": "preparar uma chave, na pagina dos gestores (KAM-652)",
+        "/decidir/x/x/x": "responder a um caso, na pagina dos gestores (KAM-654)",
+        "/assinar": "a resposta assinada, na pagina dos gestores (KAM-654)",
+        "/numero": "do `gestao-porteiro`: so a pagina dos gestores o chama (KAM-654)",
+        "/decidir": "do `gestao-porteiro`: so a pagina dos gestores o chama (KAM-654)",
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
@@ -310,6 +314,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
     "conversor": "abre os documentos das lojas novas: so o onboarding-lote o chama, na rede `documentos` (KAM-531)",
     "gestao": "a pagina dos gestores: so pela rede privada das pessoas, com a entrada dela (KAM-653)",
+    "gestao-porteiro": "confere as decisoes dessa pagina: so ela o chama, na rede `data` (KAM-654)",
     "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",

@@ -180,8 +180,7 @@ class TestVinteEstados(_DaBase):
         self.turno(c, "S20", c.diz("cancelar"))
 
         d = self.conversar(dados.ComDados)
-        d.diz("quero comprar uma camisa azul")
-        self.turno(d, "S08", d.toca(d.opcao("Confirmar")))
+        self.turno(d, "S08", d.diz("quero comprar uma camisa azul"))  # KAM-673: antes do «Confirmar»
 
         c = self.conversar(revisao.ComRevisao)
         c.com.meios = ["transferencia", "numerario_loja"]

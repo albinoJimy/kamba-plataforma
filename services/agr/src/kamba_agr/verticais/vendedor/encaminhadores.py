@@ -44,6 +44,7 @@ from ...saida import (
     PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
     PREFIXO_DO_NOVO_DIA,
+    PREFIXO_DO_RECEBEU,
     PREFIXO_DE_DESISTIR,
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
@@ -199,6 +200,7 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DA_FALTA,
             PREFIXO_DA_CORRECCAO,
             PREFIXO_DO_NOVO_DIA,
+            PREFIXO_DO_RECEBEU,
             PREFIXO_DE_TENTAR,
             PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
@@ -210,7 +212,7 @@ def r_intent(estado: dict[str, Any]) -> str:
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
         # fazer com um artigo em falta. KAM-399: e cancelar a encomenda. O do KAM-407
         # mostra o comprovativo, que tambem sai ja escrito. KAM-408: e o novo dia de uma
-        # entrega que falhou. KAM-411: e responder a mudanca que a loja propos.
+        # entrega que falhou. KAM-675: e o «Sim, recebi». KAM-411: e responder a mudanca que a loja propos.
         return "pay"
     if (
         estado.get("degradado")

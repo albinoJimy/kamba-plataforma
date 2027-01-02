@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.384"
+versao_dicionario: "1.389"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10192,11 +10192,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.1"
+    canonico: "1.31.3"
     literais:
-      - "1.31.1"
+      - "1.31.3"
     nomes: []
     nomes_nota:
+      - "menu"
+      - "vende"
+      - "da_loja"
+      - "ajuda"
+      - "draft"
+      - "recebi"
+      - "sim"
+      - "nao"
       - "antes"
       - "voltou"
       - "reposta"
@@ -10211,7 +10219,6 @@ entradas:
       - "PELA_DESCRICAO"
       - "corr"
       - "sugestao"
-      - "draft"
       - "seguir"
       - "variante"
       - "incerta"
@@ -10221,7 +10228,6 @@ entradas:
       - "done"
       - "PONTO_SEM_STOCK"
       - "cat"
-      - "ajuda"
       - "PEDE_COMPROVATIVO"
       - "anexo"
       - "NADA_NESSE_PRECO"
@@ -10229,7 +10235,6 @@ entradas:
       - "asset_id"
       - "img"
       - "procurar"
-      - "menu"
       - "comprar"
       - "ver"
       - "dia"
@@ -11207,7 +11212,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Sessenta e sete, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
+    canonico: "Setenta e uma, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
     literais:
       - "ROTAS"
     nomes:
@@ -21752,7 +21757,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.75"
     conceito: "Os níveis"
-    canonico: "trust_level.nivel ∈ {0, 1, 2}; o 2 não se atribui no Piloto (trust_level_piloto_ck)"
+    canonico: "trust_level.nivel ∈ {0, 1, 2}; o 2 não se atribui enquanto não houver registo da visita à loja (trust_level_piloto_ck)"
     literais:
       - "trust_level.nivel"
       - "trust_level_piloto_ck"
@@ -21924,6 +21929,7 @@ entradas:
       - "calibrado"
       - "calibradoEm"
     nomes_nota:
+      - "patamaresDoNivel2"
       - "versao_config"
       - "tabelaDeLimites"
     variantes_literais: []
@@ -31809,9 +31815,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.124"
     conceito: "Onde está a entrega"
-    canonico: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    canonico: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     literais:
-      - "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+      - "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     nomes:
       - "platform.order_deliveries"
       - "tenant_id"
@@ -31830,14 +31836,16 @@ entradas:
       - "actor_id"
       - "criada_at"
       - "mudada_at"
+      - "recebeu"
+      - "respondeu_at"
     nomes_nota:
       - "FORCE"
     variantes_literais: []
   - seccao: "3.124"
     conceito: "Registo da entrega"
-    canonico: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    canonico: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     literais:
-      - "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+      - "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     nomes:
       - "platform.order_delivery_log"
       - "tenant_id"
@@ -31852,6 +31860,8 @@ entradas:
       - "actor_kind"
       - "actor_id"
       - "criado_at"
+      - "recebeu"
+      - "respondeu_at"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.124"
@@ -32044,7 +32054,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.124"
     conceito: "A entrega na leitura da conversa"
-    canonico: "saida (estado, version, entregaModo, motivo, escolha, opcoes)"
+    canonico: "saida (estado, version, entregaModo, motivo, escolha, opcoes, e recebeu só com a pergunta do §3.244)"
     literais:
       - "saida"
       - "estado"
@@ -32053,6 +32063,7 @@ entradas:
       - "motivo"
       - "escolha"
       - "opcoes"
+      - "recebeu"
     nomes:
       - "saida"
       - "estado"
@@ -32061,6 +32072,7 @@ entradas:
       - "motivo"
       - "escolha"
       - "opcoes"
+      - "recebeu"
     nomes_nota:
       - "opcoes"
     variantes_literais: []
@@ -32134,6 +32146,18 @@ entradas:
       - "outro"
     variantes_literais: []
   - seccao: "3.125"
+    conceito: "Linha «Ver os produtos»"
+    canonico: "menu:vende"
+    literais:
+      - "menu:vende"
+    nomes:
+      - "menu"
+      - "vende"
+    nomes_nota:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+      - "produto"
+    variantes_literais: []
+  - seccao: "3.125"
     conceito: "Botão «Ver o menu»"
     canonico: "menu:ver"
     literais:
@@ -32187,6 +32211,8 @@ entradas:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
+      - "categorias_por_prazo"
+      - "categorias_upstream"
     variantes_literais: []
   - seccao: "3.126"
     conceito: "Interruptor do painel do dia"
@@ -33416,6 +33442,18 @@ entradas:
       - "search_catalog"
     variantes_literais: []
   - seccao: "3.135"
+    conceito: "Pedir todas as categorias"
+    canonico: "filtros.categorias = todas"
+    literais:
+      - "filtros.categorias"
+      - "todas"
+    nomes:
+      - "filtros.categorias"
+      - "todas"
+    nomes_nota:
+      - "MAXIMO_DE_CATEGORIAS"
+    variantes_literais: []
+  - seccao: "3.135"
     conceito: "Pedir as alternativas"
     canonico: "filtros.alternativas_a = o sku esgotado"
     literais:
@@ -33439,7 +33477,8 @@ entradas:
       - "draft.ajuda"
       - "alternativas"
       - "categorias"
-    nomes_nota: []
+    nomes_nota:
+      - "da_loja"
     variantes_literais: []
   - seccao: "3.135"
     conceito: "Confirmar uma referência"
@@ -39772,11 +39811,10 @@ entradas:
       - "owner_phone_changes"
   - seccao: "3.218"
     conceito: "O texto das conversas no pacote"
-    canonico: "a colecção mensagens; VERSAO_DO_MANIFESTO = 1.17.0"
+    canonico: "a colecção mensagens, desde a VERSAO_DO_MANIFESTO 1.17.0"
     literais:
       - "mensagens"
       - "VERSAO_DO_MANIFESTO"
-      - "1.17.0"
     nomes:
       - "mensagens"
       - "VERSAO_DO_MANIFESTO"
@@ -41175,17 +41213,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.238"
     conceito: "O que aconteceu"
-    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu}"
+    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu, assinou}"
     literais:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.238"
@@ -41321,6 +41361,485 @@ entradas:
       - "traefik"
       - "gestao"
       - "IngressClass"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O plano pago"
+    canonico: "plano vendedor do registry/plans.yaml"
+    literais:
+      - "vendedor"
+    nomes:
+      - "vendedor"
+    nomes_nota:
+      - "price_book"
+      - "free"
+      - "entrada_"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O que o nível 2 pede"
+    canonico: "patamaresDoNivel2, e a visitada dos FactosDoTenant"
+    literais:
+      - "patamaresDoNivel2"
+      - "visitada"
+      - "FactosDoTenant"
+    nomes:
+      - "patamaresDoNivel2"
+      - "visitada"
+      - "FactosDoTenant"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "A subida aberta a cada nível"
+    canonico: "subidaDe"
+    literais:
+      - "subidaDe"
+    nomes:
+      - "subidaDe"
+    nomes_nota:
+      - "null"
+      - "atribuivel"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Mudar o plano de uma loja"
+    canonico: "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador), pelo comando plano da consola"
+    literais:
+      - "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)"
+      - "plano"
+    nomes:
+      - "platform.loja_mudar_plano"
+      - "p_loja"
+      - "p_plano"
+      - "p_motivo"
+      - "p_operador"
+      - "plano"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+      - "free"
+      - "vendedor"
+      - "audit_log"
+      - "price.update"
+      - "tenants"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O que ela responde"
+    canonico: "plano_mudado, plano_mudado_falta_pessoa, plano_ja_e_esse, plano_desconhecido, plano_sem_loja, plano_de_outro_modulo, plano_sem_venda, plano_com_mensalidade"
+    literais:
+      - "plano_mudado"
+      - "plano_mudado_falta_pessoa"
+      - "plano_ja_e_esse"
+      - "plano_desconhecido"
+      - "plano_sem_loja"
+      - "plano_de_outro_modulo"
+      - "plano_sem_venda"
+      - "plano_com_mensalidade"
+    nomes:
+      - "plano_mudado"
+      - "plano_mudado_falta_pessoa"
+      - "plano_ja_e_esse"
+      - "plano_desconhecido"
+      - "plano_sem_loja"
+      - "plano_de_outro_modulo"
+      - "plano_sem_venda"
+      - "plano_com_mensalidade"
+    nomes_nota:
+      - "free"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O plano de quem paga"
+    canonico: "SQL_REGUA_DAR_O_PLANO"
+    literais:
+      - "SQL_REGUA_DAR_O_PLANO"
+    nomes:
+      - "SQL_REGUA_DAR_O_PLANO"
+    nomes_nota:
+      - "free"
+      - "vendedor"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O limite de criar e de corrigir uma encomenda"
+    canonico: "cabeNoTecto"
+    literais:
+      - "cabeNoTecto"
+    nomes:
+      - "cabeNoTecto"
+    nomes_nota:
+      - "manual_max_minor"
+      - "tecto_pedido_minor"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O processo que confere as assinaturas"
+    canonico: "gestao-porteiro"
+    literais:
+      - "gestao-porteiro"
+    nomes:
+      - "gestao"
+      - "porteiro"
+    nomes_nota:
+      - "staging"
+      - "GESTAO_PORT"
+      - "KAMBA_GESTAO"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Papel dele na base"
+    canonico: "kamba_gestao_porteiro"
+    literais:
+      - "kamba_gestao_porteiro"
+    nomes:
+      - "kamba_gestao_porteiro"
+    nomes_nota:
+      - "platform.gestao_decidir"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Palavra-passe dele"
+    canonico: "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    literais:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "A ligação dele à base"
+    canonico: "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Onde a página o encontra"
+    canonico: "KAMBA_GESTAO_PORTEIRO_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Decidir"
+    canonico: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    literais:
+      - "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    nomes:
+      - "platform.gestao_decidir"
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    nomes_nota:
+      - "caso_mudou"
+      - "caso_fora_da_lista"
+      - "assinatura_repetida"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O texto que se assina"
+    canonico: "gestao_assinaturas.pedido"
+    literais:
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "v"
+      - "numero"
+      - "pessoa"
+      - "lista"
+      - "caso"
+      - "vista"
+      - "loja"
+      - "valor_minor"
+      - "moeda"
+      - "resposta"
+      - "verificado"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "A versão do que se leu"
+    canonico: "vista, em cada linha da platform.gestao_com_vista(p_lista)"
+    literais:
+      - "vista"
+      - "platform.gestao_com_vista(p_lista)"
+    nomes:
+      - "vista"
+      - "platform.gestao_com_vista"
+      - "p_lista"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O que cada pessoa assinou"
+    canonico: "platform.gestao_assinaturas (resumo, numero, pessoa, credencial, chave_publica, pedido, cliente, autenticador, assinatura, desfecho, feita_at)"
+    literais:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes_nota:
+      - "numero"
+      - "resumo"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Quem a protege"
+    canonico: "platform.gestao_assinaturas_imutavel()"
+    literais:
+      - "platform.gestao_assinaturas_imutavel()"
+    nomes:
+      - "platform.gestao_assinaturas_imutavel"
+    nomes_nota:
+      - "UPDATE"
+      - "DELETE"
+      - "TRUNCATE"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O rasto na auditoria"
+    canonico: "gestao_entradas.facto = assinou, e gestao/assinou/<resumo> na cadeia de plataforma"
+    literais:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Conferi-las mais tarde"
+    canonico: "platform.gestao_assinaturas_ler(p_desde)"
+    literais:
+      - "platform.gestao_assinaturas_ler(p_desde)"
+    nomes:
+      - "platform.gestao_assinaturas_ler"
+      - "p_desde"
+    nomes_nota:
+      - "kamba_audit"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Ver essas linhas da cadeia"
+    canonico: "a política gestao_assinou, na platform.audit_log"
+    literais:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes_nota:
+      - "SELECT"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "O valor que cada pessoa viu entrar"
+    canonico: "valor_visto_minor, no texto de gestao_assinaturas.pedido"
+    literais:
+      - "valor_visto_minor"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "valor_visto_minor"
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "valor_declarado_minor"
+      - "valor_diferente"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Como provou o número"
+    canonico: "prova, no mesmo texto"
+    literais:
+      - "prova"
+    nomes:
+      - "prova"
+    nomes_nota:
+      - "presencial"
+      - "documento"
+      - "chamada"
+      - "v"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Quando a primeira pessoa aprovou"
+    canonico: "aprovou_em, nas linhas retidos e paradas da platform.breakglass_ler(p_o_que, p_alvo)"
+    literais:
+      - "aprovou_em"
+      - "retidos"
+      - "paradas"
+      - "platform.breakglass_ler(p_o_que, p_alvo)"
+    nomes:
+      - "aprovou_em"
+      - "retidos"
+      - "paradas"
+      - "platform.breakglass_ler"
+      - "p_o_que"
+      - "p_alvo"
+    nomes_nota:
+      - "aprovou"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Se o pedido já tem uma parte paga"
+    canonico: "parte_paga, nas linhas retidos da mesma função"
+    literais:
+      - "parte_paga"
+      - "retidos"
+    nomes:
+      - "parte_paga"
+      - "retidos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "O que se decidiu há pouco"
+    canonico: "platform.gestao_decididos(p_lista)"
+    literais:
+      - "platform.gestao_decididos(p_lista)"
+    nomes:
+      - "platform.gestao_decididos"
+      - "p_lista"
+    nomes_nota:
+      - "como"
+      - "libertado"
+      - "recusado"
+      - "retomada"
+      - "quem"
+      - "platform.gestao_leitura_linhas"
+      - "p_lista"
+      - "p_chave"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Interruptor da pergunta"
+    canonico: "COM_PERGUNTA_SE_RECEBEU"
+    literais:
+      - "COM_PERGUNTA_SE_RECEBEU"
+    nomes:
+      - "COM_PERGUNTA_SE_RECEBEU"
+    nomes_nota:
+      - "com"
+      - "COM_SAIDA_E_ENTREGA"
+      - "saida"
+      - "recebeu"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "O que o cliente respondeu"
+    canonico: "order_deliveries.recebeu, order_deliveries.respondeu_at"
+    literais:
+      - "order_deliveries.recebeu"
+      - "order_deliveries.respondeu_at"
+    nomes:
+      - "order_deliveries.recebeu"
+      - "order_deliveries.respondeu_at"
+    nomes_nota:
+      - "entregue"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "A resposta que a loja desfez"
+    canonico: "order_delivery_log.recebeu, order_delivery_log.respondeu_at"
+    literais:
+      - "order_delivery_log.recebeu"
+      - "order_delivery_log.respondeu_at"
+    nomes:
+      - "order_delivery_log.recebeu"
+      - "order_delivery_log.respondeu_at"
+    nomes_nota:
+      - "entregue"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Falta a resposta do cliente"
+    canonico: "recepcaoPorConfirmar, em cada linha da /internal/list-orders"
+    literais:
+      - "recepcaoPorConfirmar"
+    nomes:
+      - "recepcaoPorConfirmar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Rota da resposta"
+    canonico: "POST /internal/confirm-receipt (order_id, contact_id, recebeu)"
+    literais:
+      - "order_id"
+      - "contact_id"
+      - "recebeu"
+    nomes:
+      - "order_id"
+      - "contact_id"
+      - "recebeu"
+    nomes_nota:
+      - "agente"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Porque a resposta não ficou"
+    canonico: "{ainda_nao_entregue}"
+    literais:
+      - "ainda_nao_entregue"
+    nomes:
+      - "ainda_nao_entregue"
+    nomes_nota:
+      - "feito"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Id da resposta"
+    canonico: "recebi:sim:{numero_publico} («Sim, recebi»), recebi:nao:{numero_publico} («Não recebi»)"
+    literais:
+      - "recebi:sim:{numero_publico}"
+      - "recebi:nao:{numero_publico}"
+    nomes:
+      - "recebi"
+      - "sim"
+      - "numero_publico"
+      - "nao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Entrega confirmada pelo cliente, para a confiança"
+    canonico: "confirmado_pelo_cliente na SQL_PEDIDOS_ENTREGUES"
+    literais:
+      - "confirmado_pelo_cliente"
+      - "SQL_PEDIDOS_ENTREGUES"
+    nomes:
+      - "confirmado_pelo_cliente"
+      - "SQL_PEDIDOS_ENTREGUES"
+    nomes_nota: []
+    variantes_literais:
+      - "entrega_confirmada_por = 'cliente'"
+  - seccao: "3.244"
+    conceito: "As respostas no pacote da loja que sai"
+    canonico: "a colecção respostas_da_entrega; VERSAO_DO_MANIFESTO = 1.18.0"
+    literais:
+      - "respostas_da_entrega"
+      - "VERSAO_DO_MANIFESTO"
+      - "1.18.0"
+    nomes:
+      - "respostas_da_entrega"
+      - "VERSAO_DO_MANIFESTO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "A resposta na cópia dos dados do cliente"
+    canonico: "disse_se_recebeu (recebeu, respondeu_at)"
+    literais:
+      - "disse_se_recebeu"
+      - "recebeu"
+      - "respondeu_at"
+    nomes:
+      - "disse_se_recebeu"
+      - "recebeu"
+      - "respondeu_at"
     nomes_nota: []
     variantes_literais: []
 
@@ -43753,8 +44272,10 @@ tabelas:
       - "actor_id"
       - "criada_at"
       - "mudada_at"
+      - "recebeu"
+      - "respondeu_at"
     aberta: false
-    assinatura: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    assinatura: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     seccao: "3.124"
     conceito: "Onde está a entrega"
   - nome: "order_delivery_log"
@@ -43772,8 +44293,10 @@ tabelas:
       - "actor_kind"
       - "actor_id"
       - "criado_at"
+      - "recebeu"
+      - "respondeu_at"
     aberta: false
-    assinatura: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    assinatura: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     seccao: "3.124"
     conceito: "Registo da entrega"
   - nome: "entrega_em_curso"
@@ -44379,6 +44902,70 @@ tabelas:
     assinatura: "platform.abandono_por_passo(p_desde, p_ate)"
     seccao: "3.239"
     conceito: "Onde as compras param"
+  - nome: "loja_mudar_plano"
+    esquema: "platform"
+    colunas:
+      - "p_loja"
+      - "p_plano"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)"
+    seccao: "3.241"
+    conceito: "Mudar o plano de uma loja"
+  - nome: "gestao_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    aberta: false
+    assinatura: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    seccao: "3.242"
+    conceito: "Decidir"
+  - nome: "gestao_com_vista"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+    aberta: false
+    assinatura: "platform.gestao_com_vista(p_lista)"
+    seccao: "3.242"
+    conceito: "A versão do que se leu"
+  - nome: "gestao_assinaturas_imutavel"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_imutavel()"
+    seccao: "3.242"
+    conceito: "Quem a protege"
+  - nome: "gestao_assinaturas_ler"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_ler(p_desde)"
+    seccao: "3.242"
+    conceito: "Conferi-las mais tarde"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas:
+      - "p_o_que"
+      - "p_alvo"
+    aberta: false
+    assinatura: "platform.breakglass_ler(p_o_que, p_alvo)"
+    seccao: "3.243"
+    conceito: "Quando a primeira pessoa aprovou"
+  - nome: "gestao_decididos"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+    aberta: false
+    assinatura: "platform.gestao_decididos(p_lista)"
+    seccao: "3.243"
+    conceito: "O que se decidiu há pouco"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -47164,6 +47751,7 @@ dominios:
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     seccao: "3.238"
     conceito: "O que aconteceu"
     so_no_registo: false

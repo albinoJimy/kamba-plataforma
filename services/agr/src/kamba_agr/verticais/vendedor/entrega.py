@@ -49,6 +49,7 @@ from ...saida import (
     PREFIXO_DO_MODO,
     PREFIXO_DA_ZONA,
     ZONA_MAIS,
+    ZONA_ATRAS,
     ZONA_OUTRA,
 )
 from ...tls import entrega as tls
@@ -70,7 +71,7 @@ from .arestas import (
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
 )
-from .leitura import sem_acento_minusculo
+from .leitura import recua, sem_acento_minusculo
 from .leitura_da_entrega import (
     ENGANO,
     ENTREGAR,
@@ -142,6 +143,7 @@ def toque_na_entrega(botao: str) -> str | None:
         MODO_POR_MUDAR,
         ZONA_MAIS,
         ZONA_OUTRA,
+        ZONA_ATRAS,
         BAIRRO_OUTRO,
         MORADA_CERTA,
         MORADA_OUTRA,
@@ -298,6 +300,7 @@ async def propor(
             if ditos:
                 nova[POR_GUARDAR] = True  # uma vez por turno
         nova["pode_mudar"] = tls.ENTREGA in lida["modalidades"]
+        nova["so_uma"] = len(lida["modalidades"]) == 1
         if _pedido(nova) == antes:
             break
     nova.pop(POR_GUARDAR, None)
@@ -389,6 +392,10 @@ async def escolher_por_toque(
         return *await _a_receber(deps, estado, actual), {}
     if toque == ZONA_MAIS:
         return _sem_zona(recusou=True), (), {"pagina": 1}
+    if toque == ZONA_ATRAS:
+        if actual.get("reposta"):
+            return {**_a_mudar(actual), "voltou": True}, (), {}  # a morada de antes (KAM-646) fica a mao
+        return _sem_zona(recusou=True), (), {}
     if toque == ZONA_OUTRA:
         return _sem_zona(recusou=True), (FORA_DAS_ZONAS,), {}
     if toque.startswith(PREFIXO_DA_ZONA):
@@ -645,7 +652,7 @@ async def _pelo_texto(
         # «não, é na Rua Nova»: a reposta (KAM-646) estava inteira, e juntar-lhe outra rua dava duas a quem entrega.
         escolha = _por_escrever(escolha)
     tipos = {d.tipo for _, _, d in uteis}
-    if not uteis or ORDEM in tipos:
+    if not uteis or ORDEM in tipos or all(recua(t) for _, t, _ in uteis):  # KAM-671: o passo anterior di-lo o `voltar.py`
         return None
     if len(uteis) == 1 and em_falta(escolha) is not None and _so_pela_posicao(uteis[0][1]):
         velha = await ultimas_opcoes(deps, estado)

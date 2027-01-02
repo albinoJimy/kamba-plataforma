@@ -1220,6 +1220,8 @@ services:
       # (a pagina) e no `com-pagamentos` (o dinheiro que se confirma depois). Pede a `COM_PREPARACAO`,
       # e a `COM_DELIVERY_ENABLED` para o que sai para entrega.
       COM_SAIDA_E_ENTREGA: "1"
+      # KAM-675: pergunta ao cliente se recebeu. So no `com`: o `agr` segue o que ele responde.
+      COM_PERGUNTA_SE_RECEBEU: "1"
       # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
       COM_PAINEL_DO_DIA: "1"
       # KAM-411: a gestao das vendas. A mesma flag no `onboarding-web`. O `agr` segue o que o `com` lhe diz.
@@ -1453,6 +1455,8 @@ services:
       GESTAO_PORT: "3019"
       KAMBA_GESTAO_PESSOAS: /run/kamba-gestao/pessoas
       KAMBA_GESTAO_DB_URL: postgresql://kamba_gestao:${KAMBA_SECRET_DB_GESTAO_PASSWORD:-}@postgres:5432/kamba_platform
+      # Sem a senha do porteiro ele nao abre, e a pagina diz que agora nao da para responder.
+      KAMBA_GESTAO_PORTEIRO_URL: http://gestao-porteiro:3020
     networks:
       - data
     mem_limit: 128m
@@ -1464,6 +1468,45 @@ services:
         - -e
         - >-
           fetch('http://127.0.0.1:3019/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gestao-porteiro:
+    # KAM-654: quem confere a assinatura de uma decisao da pagina dos gestores, e so entao chama a base, com um papel so
+    # dele. Le a mesma lista das pessoas, e liga-se e desliga-se com a pagina. Esta na rede da base, como ela: quem lhe
+    # chegar sem uma assinatura de alguem da lista nao consegue nada.
+    #
+    # Uma so replica, pela mesma razao: os numeros que da so os reconhece quem os deu.
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/onboarding-web/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/onboarding-web/src/gestao-porteiro.ts"]
+    environment:
+      <<: *node-env
+      GESTAO_PORT: "3020"
+      KAMBA_GESTAO_PESSOAS: /run/kamba-gestao/pessoas
+      KAMBA_GESTAO_PORTEIRO_DB_URL: postgresql://kamba_gestao_porteiro:${KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD:-}@postgres:5432/kamba_platform
+    networks:
+      - data
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3020/healthz')
           .then(r => process.exit(r.ok ? 0 : 1))
           .catch(() => process.exit(1))
       interval: 10s

@@ -658,6 +658,18 @@ export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM 
            WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id)`;
 
 /**
+ * Os estados em que ainda se pergunta se recebeu (KAM-675). Paga ao receber, a encomenda pode estar entregue e
+ * por pagar. Numa cancelada ou a devolver o dinheiro já não se pergunta.
+ */
+export const ONDE_AINDA_SE_PERGUNTA = `'aguarda_pagamento', 'pendente_confirmacao', 'paga', 'em_entrega', 'entregue'`;
+export const AINDA_SE_PERGUNTA: readonly string[] = ONDE_AINDA_SE_PERGUNTA.match(/\w+/g) ?? [];
+
+/** Entregue, e o cliente ainda não disse que a recebeu (KAM-675): por responder, ou com um «não». */
+export const recepcaoPorConfirmar = (o: string): string => `(${o}.estado IN (${ONDE_AINDA_SE_PERGUNTA})
+           AND EXISTS (SELECT 1 FROM platform.order_deliveries d
+                        WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id AND d.estado = 'entregue' AND d.recebeu IS NOT TRUE))`;
+
+/**
  * Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401).
  * Depois de entregue deixam de ser precisos, mesmo com o dinheiro por confirmar (KAM-408).
  */
@@ -790,6 +802,7 @@ export const SQL_LISTAR = `
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          ${correccaoProposta("orders_mirror")} AS correccao_proposta,
+         ${recepcaoPorConfirmar("orders_mirror")} AS recepcao_por_confirmar,
          ${aprovacaoAte("orders_mirror")} AS aprovacao_ate,
          s.situacao, s.recebido_minor, s.falta_minor, greatest(s.tentar_ate, s.dada) AS tentar_ate
     FROM platform.orders_mirror

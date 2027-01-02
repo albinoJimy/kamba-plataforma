@@ -40,6 +40,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
+import { SQL_CABE_NA_CONFIANCA } from "../src/orders/tecto.ts";
 import { SQL_TECTO } from "@kamba/core-ts/ten";
 
 import {
@@ -151,6 +152,8 @@ interface Guiao {
   readonly porPagar?: Record<string, unknown>[];
   /** O tecto do tenant, como a `platform.ten_tecto` o devolve. */
   readonly tecto?: number | null;
+  /** O tecto do nível de confiança da loja (KAM-439). `null`: uma loja sem nível. */
+  readonly confianca?: bigint | null;
   /** Recibos já na loja antes da chamada. */
   readonly recibos?: readonly ReciboNaLoja[];
   /** Encomendas já na loja, por `intent_key`. */
@@ -287,6 +290,10 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
         .map((r) => ({ tenant_id: TENANT, ...r }));
     }
     if (sql === SQL_TERMOS) return guiao.termos ?? [];
+    if (sql === SQL_CABE_NA_CONFIANCA) {
+      const tecto = guiao.confianca === undefined ? 10_000_000n : guiao.confianca;
+      return tecto !== null && BigInt(String(valores[0])) <= tecto ? [{ cabe: 1 }] : [];
+    }
     if (sql === SQL_COTACAO_VALIDA) return guiao.cotacao ?? [];
     if (sql === SQL_LER_DEFINICOES) {
       const pedidas = (valores[0] as string[]).filter((c) => c.startsWith("reserva.prazo_"));
@@ -872,6 +879,24 @@ test("sem tecto declarado recusa-se: «sem tecto» não quer dizer «sem limite�
     erro: "LIMIT_EXCEEDED",
   });
   recusouSemRasto(o, "sem tecto");
+});
+
+test("KAM-439: a criação mede também o nível de confiança, e vale o menor dos dois", async () => {
+  const limite = PRECO * 2;
+  for (const [tecto, confianca, cabe] of [
+    [limite, BigInt(limite), true],
+    [limite, BigInt(limite) - 1n, false],
+    [limite - 1, BigInt(limite), false],
+    [limite, null, false],
+  ] as const) {
+    const { m, o } = montar({ termos: [termos()], tecto, confianca });
+    const r = await createOrder(m, PEDIDO);
+    if (cabe) assert.equal(r.tipo, "ok");
+    else {
+      assert.deepEqual(r, { tipo: "erro", erro: "LIMIT_EXCEEDED" });
+      recusouSemRasto(o, "LIMIT_EXCEEDED");
+    }
+  }
 });
 
 test("um item sob_consulta sem cotação recusa sem rasto", async () => {

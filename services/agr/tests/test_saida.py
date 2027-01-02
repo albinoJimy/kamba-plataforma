@@ -367,6 +367,9 @@ class TestTitulosDosBotoes(unittest.TestCase):
                 # KAM-432: a loja aceita ou recusa um pedido.
                 saida.PREFIXO_DE_ACEITAR,
                 saida.PREFIXO_DE_RECUSAR,
+                # KAM-675: o cliente diz se recebeu.
+                saida.PREFIXO_DO_RECEBI,
+                saida.PREFIXO_DO_NAO_RECEBI,
             },
         )
         # O prefixo sozinho nao e botao.

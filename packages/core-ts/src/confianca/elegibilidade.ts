@@ -9,8 +9,8 @@
  *    facto negativo, o que for mais tarde: uma descida não se reverte sem nova
  *    elegibilidade completa (critério 5);
  * 3. passou a janela anti-fraude sem disputa (14 dias, *proposta*);
- * 4. amadureceu dentro da janela móvel (30 dias, *proposta*): o fim da janela
- *    anti-fraude caiu nos últimos 30 dias;
+ * 4. amadureceu dentro da janela móvel (30 dias para o nível 1 e 60 para o 2, *proposta*): o fim da janela
+ *    anti-fraude caiu nesses dias;
  * 5. vale pelo menos o valor mínimo (10 000 Kz, *proposta*);
  * 6. o comprador está marcado `independente` pelo KAM-097. `por_avaliar` **não
  *    conta**: sem a marca, fecha em falha.
@@ -22,7 +22,7 @@
  */
 
 import type { Independencia } from "../trust/contrato.ts";
-import type { ConfiguracaoDaConfianca } from "./config.ts";
+import type { PatamaresDeHistorico } from "./config.ts";
 
 const DIA_MS = 86_400_000;
 const LUANDA_MS = 3_600_000;
@@ -58,14 +58,14 @@ export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
 export type Avaliacao = { readonly conta: true } | { readonly conta: false; readonly motivo: MotivoDeExclusao };
 
 /** O fim da janela anti-fraude de um pedido. */
-export function fimDaJanelaAntiFraude(p: Pick<PedidoCandidato, "entregueEm">, c: ConfiguracaoDaConfianca): Date {
-  return new Date(p.entregueEm.getTime() + c.patamares.janelaAntiFraudeDias.valor * DIA_MS);
+export function fimDaJanelaAntiFraude(p: Pick<PedidoCandidato, "entregueEm">, c: PatamaresDeHistorico): Date {
+  return new Date(p.entregueEm.getTime() + c.janelaAntiFraudeDias.valor * DIA_MS);
 }
 
 /** Este pedido conta para subir, em `agora`, depois de `marco`? */
 export function avaliarPedido(
   p: PedidoCandidato,
-  c: ConfiguracaoDaConfianca,
+  c: PatamaresDeHistorico,
   agora: Date,
   marco: Date,
 ): Avaliacao {
@@ -74,9 +74,9 @@ export function avaliarPedido(
   if (p.entregueEm.getTime() <= marco.getTime()) return nao("anterior_ao_marco");
   const fim = fimDaJanelaAntiFraude(p, c).getTime();
   if (fim > agora.getTime()) return nao("janela_anti_fraude_aberta");
-  if (fim <= agora.getTime() - c.patamares.janelaMovelDias.valor * DIA_MS) return nao("fora_da_janela_movel");
+  if (fim <= agora.getTime() - c.janelaMovelDias.valor * DIA_MS) return nao("fora_da_janela_movel");
   if (p.disputaNaJanela) return nao("disputa");
-  if (p.valorMinor < c.patamares.valorMinimoMinor.valor) return nao("abaixo_do_valor_minimo");
+  if (p.valorMinor < c.valorMinimoMinor.valor) return nao("abaixo_do_valor_minimo");
   if (p.independencia === "nao_independente") return nao("nao_independente");
   if (p.independencia !== "independente") return nao("por_avaliar");
   return { conta: true };
@@ -96,7 +96,7 @@ export interface Contagem {
 /** Quantos pedidos e compradores contam, em `agora`, depois de `marco`. */
 export function contar(
   pedidos: readonly PedidoCandidato[],
-  c: ConfiguracaoDaConfianca,
+  c: PatamaresDeHistorico,
   agora: Date,
   marco: Date,
 ): Contagem {
@@ -110,16 +110,16 @@ export function contar(
   return { pedidos: porCompradorEDia.size, compradores: compradores.size };
 }
 
-/** A contagem chega para subir do nível 0 ao 1? */
-export function cumpreSubida(n: Contagem, c: ConfiguracaoDaConfianca): boolean {
-  return n.pedidos >= c.patamares.pedidosParaSubir.valor && n.compradores >= c.patamares.compradoresDistintos.valor;
+/** A contagem chega para subir ao nível destes patamares? */
+export function cumpreSubida(n: Contagem, c: PatamaresDeHistorico): boolean {
+  return n.pedidos >= c.pedidosParaSubir.valor && n.compradores >= c.compradoresDistintos.valor;
 }
 
 /**
  * Desde quando é preciso ler pedidos para decidir em `agora`: a janela móvel
  * mais a anti-fraude. Um pedido entregue antes disto já não pode contar.
  */
-export function inicioDaLeitura(c: ConfiguracaoDaConfianca, agora: Date): Date {
-  const dias = c.patamares.janelaMovelDias.valor + c.patamares.janelaAntiFraudeDias.valor;
+export function inicioDaLeitura(c: PatamaresDeHistorico, agora: Date): Date {
+  const dias = c.janelaMovelDias.valor + c.janelaAntiFraudeDias.valor;
   return new Date(agora.getTime() - dias * DIA_MS);
 }

@@ -16,6 +16,8 @@ export interface Pessoa {
   readonly perfil: Perfil;
   readonly credencial: string;
   readonly chave: KeyObject;
+  /** A chave pública como está na lista, para se guardar ao lado do que ela assinou (KAM-654). */
+  readonly publica: Buffer;
 }
 export type Pessoas = ReadonlyMap<string, Pessoa>;
 
@@ -80,7 +82,7 @@ export function lerPessoas(texto: string): Pessoas {
     if ((perfis.get(pessoa) ?? perfil) !== perfil) falha("perfil_diferente");
     perfis.set(pessoa, perfil);
     impressoes.add(impressao);
-    pessoas.set(credencial, { pessoa, perfil: perfil as Perfil, credencial, chave });
+    pessoas.set(credencial, { pessoa, perfil: perfil as Perfil, credencial, chave, publica: octetos(spki) });
   }
   return pessoas;
 }

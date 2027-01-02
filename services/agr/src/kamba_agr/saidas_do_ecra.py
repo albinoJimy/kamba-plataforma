@@ -34,8 +34,14 @@ _DA_COMPRA: Final = (
 
 
 def o_que_se_junta(ids: Sequence[str], *, em_lista: bool, cart_id: str | None, por_pagar: bool) -> tuple[str, ...]:
-    """Os ids a juntar no fim das opcoes de um ecra. Vazio se ja tem por onde seguir, ou se esta cheio."""
+    """Os ids a juntar no fim das opcoes de um ecra. Vazio se ja tem por onde seguir, ou se esta cheio.
+
+    KAM-672. Um ecra so com o colega conta como vazio, e o que se devolve toma o lugar dele (`so_com_o_colega`):
+    passava a uma pessoa quem so queria continuar. Com as duas saidas, «o segundo» responde a lista de antes.
+    """
     abrir = f"{PREFIXO_DE_ABRIR}{cart_id}" if cart_id else None
+    if so_com_o_colega(ids):
+        return (abrir or OPCAO_VER_O_MENU, COLEGA)  # «O meu pedido» era um circulo no ecra que diz que nao ha nenhum
     if not ids:
         return (abrir or (O_PEDIDO if por_pagar else OPCAO_VER_O_MENU), COLEGA)
     maximo = MAXIMO_DE_OPCOES if em_lista else MAXIMO_DE_BOTOES
@@ -44,9 +50,13 @@ def o_que_se_junta(ids: Sequence[str], *, em_lista: bool, cart_id: str | None, p
     return (abrir,)
 
 
+def so_com_o_colega(ids: Sequence[str]) -> bool:
+    return tuple(ids) == (COLEGA,)
+
+
 def so_de_saida(ids: Sequence[str]) -> bool:
     """Se o ecra so levava as duas saidas daqui. O `opcoes_abertas.py` tem a mesma regra em SQL."""
     return len(ids) == 2 and ids[1] == COLEGA and (ids[0].startswith(PREFIXO_DE_ABRIR) or ids[0] in (O_PEDIDO, OPCAO_VER_O_MENU))
 
 
-__all__ = ["o_que_se_junta", "so_de_saida"]
+__all__ = ["o_que_se_junta", "so_com_o_colega", "so_de_saida"]

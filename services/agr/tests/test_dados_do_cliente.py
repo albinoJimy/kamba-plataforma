@@ -176,12 +176,20 @@ class ComDados(ComVariasLinhas):
     def escreve(self, texto: str) -> dict[str, Any]:
         return self.lote(texto)
 
-    def confirmar(self) -> str:
-        """Um carrinho e o «Confirmar» dele. Devolve o botao."""
+    def confirmar(self) -> None:
+        """Um carrinho: com tudo sabido toca-se no «Confirmar»; senao a pergunta ja vem por baixo dele (KAM-673)."""
         self.diz("quero comprar uma camisa azul")
-        botao = self.opcao("Confirmar")
-        self.toca(botao)
-        return botao
+        botao = next((b for b in self.botoes if titulo_do_botao(b) == "Confirmar"), None)
+        if botao is not None:
+            self.toca(botao)
+
+    async def _historia(self) -> str:
+        c = self.conversa
+        return repr([(e.values, e.metadata) async for e in c.grafo.aget_state_history(c.config)])
+
+    def saidas(self) -> tuple[str, str, str]:
+        """O «Mudar carrinho», o «Cancelar» e o colega, por baixo de uma pergunta de texto livre (KAM-673)."""
+        return (self.botoes[0] if self.botoes[0].startswith("cart:mudar:") else "", "cancelar", BOTAO_HUMANO)
 
     @property
     def encomendas(self) -> int:
@@ -190,11 +198,11 @@ class ComDados(ComVariasLinhas):
 
 class TestAntesDaEncomenda(ComDados):
     def test_caminho_feliz_pede_o_nome_confirma_o_numero_e_so_o_toque_encomenda(self) -> None:
-        velho = self.confirmar()
-        self.assertEqual((self.texto, self.botoes, self.encomendas), (T["nome"], (), 0))
+        self.confirmar()
+        self.assertEqual((self.texto.splitlines()[-1], self.encomendas), (T["nome"], 0))
         self.escreve(NOME)
         self.assertEqual(self.texto, T["numero"])
-        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Usar este número", "Outro número"])
+        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Usar este número", "Outro número", "Mudar carrinho"])
         final = self.toca(BOTAO_ESTE_NUMERO)
         self.assertTrue(self.texto.startswith(T["completos"]), self.texto)
         self.assertIn("Total:", self.texto)
@@ -202,7 +210,6 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.encomendas, 0)
         self.assertEqual(self.com.escritas, [("nome", "dado", NOME), ("numero", "whatsapp", None)])
         self.assertIn(self.opcao("Confirmar"), self.botoes)
-        self.assertTrue(velho)
         self.toca(self.opcao("Confirmar"))
         self.assertEqual(self.encomendas, 1)
         self.assertEqual(self.registados, [], "nada se regista, e muito menos o nome")
@@ -232,10 +239,6 @@ class TestAntesDaEncomenda(ComDados):
         for fica in ("999111" + "222", "+244" + "999111" + "222", "numero.999111", NIF):
             self.assertEqual(SEM_ACASO.sub("", fica), fica)
 
-    async def _historia(self) -> str:
-        c = self.conversa
-        return repr([(e.values, e.metadata) async for e in c.grafo.aget_state_history(c.config)])
-
     def test_controlo_sem_o_separar_o_nome_ficava_na_conversa(self) -> None:
         self.confirmar()
         self.ligada = False
@@ -245,7 +248,7 @@ class TestAntesDaEncomenda(ComDados):
     def test_validacao_pede_outra_vez_com_o_motivo(self) -> None:
         self.com.pede.append("nif")
         self.confirmar()
-        for mau in ("12345", "?!", "sim", "Nome Que Nao Serve"):
+        for mau in ("12345", "?!", "Nome Que Nao Serve"):
             with self.subTest(nome=mau):
                 self.escreve(mau)
                 self.assertEqual(self.texto, T["nome_invalido"])
@@ -289,7 +292,7 @@ class TestAntesDaEncomenda(ComDados):
         self.com.pede.append("nif")
         self.confirmar()
         final = self.escreve("não quero dar o meu nome")
-        self.assertEqual((self.texto, self.botoes), (T["nome_recusa"], (BOTAO_HUMANO,)))
+        self.assertEqual((self.texto, self.botoes), (T["nome_recusa"], self.saidas()))
         self.assertIsNotNone(final["cart"], "o carrinho fica")
         self.escreve(NOME)
         self.toca(BOTAO_OUTRO_NUMERO)
@@ -297,7 +300,7 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.texto, T["numero_recusa"])
         self.escreve("999 111 222")
         self.escreve("não tenho")
-        self.assertEqual((self.texto, self.botoes), (T["nif_recusa"], (BOTAO_HUMANO,)))
+        self.assertEqual((self.texto, self.botoes), (T["nif_recusa"], self.saidas()))
         self.assertEqual((self.encomendas, self.registados), (0, ["recusa"] * 3))
 
     def test_parcial_o_nome_fica_quando_a_encomenda_falha(self) -> None:
@@ -343,13 +346,13 @@ class TestAntesDaEncomenda(ComDados):
         self.com.pede = ["nome", "numero", "nif"]
         self.confirmar()
         self.escreve("para quê?")
-        self.assertEqual((self.texto, self.botoes), (T["nome_duvida"], ("falar_com_humano",)))
+        self.assertEqual((self.texto, self.botoes), (T["nome_duvida"], self.saidas()))
         self.escreve(NOME)
         self.escreve("quem vê isto?")
         self.assertEqual(self.texto, f"{T['duvida']}\n{T['numero']}")
         self.toca(BOTAO_ESTE_NUMERO)
         self.escreve("para quê?")
-        self.assertEqual((self.texto, self.botoes), (f"{T['duvida']}\n{T['nif']}", ("falar_com_humano",)))
+        self.assertEqual((self.texto, self.botoes), (f"{T['duvida']}\n{T['nif']}", self.saidas()))
 
     def test_o_nome_que_chega_tarde_nao_fica_na_conversa(self) -> None:
         self.confirmar()
@@ -375,6 +378,107 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.com.ficha["nome"], ("dado", NOME))
 
 
+class TestAntesDoResumo(ComDados):
+    """KAM-673. O que falta pergunta-se com o carrinho a vista, e o «Confirmar» so sai quando ja encomenda."""
+
+    def titulos(self) -> list[str]:
+        return [titulo_do_botao(b) for b in self.botoes]
+
+    def test_um_so_confirmar_para_quem_compra_pela_primeira_vez(self) -> None:
+        confirmar = 0
+        self.diz("quero comprar uma camisa azul")
+        confirmar += "Confirmar" in self.titulos()
+        self.assertIn("Camisa Azul", self.texto)
+        self.assertIn("Total: 12 500 Kz", self.texto)
+        self.assertEqual(self.texto.splitlines()[-1], T["nome"])
+        self.assertEqual(self.titulos(), ["Mudar carrinho", "Cancelar"])
+        self.escreve(NOME)
+        confirmar += "Confirmar" in self.titulos()
+        self.toca(BOTAO_ESTE_NUMERO)
+        confirmar += "Confirmar" in self.titulos()
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual((confirmar, self.encomendas), (1, 1))
+
+    def test_com_o_nome_sabido_falta_so_o_numero(self) -> None:
+        self.com.ficha = {"nome": ("dado", NOME)}
+        self.diz("quero comprar uma camisa azul")
+        self.assertEqual(self.texto.splitlines()[-1], T["numero"])
+        self.assertEqual(self.titulos(), ["Usar este número", "Outro número", "Mudar carrinho"])
+
+    def test_sem_se_saber_o_que_falta_o_resumo_sai_e_a_porta_fica(self) -> None:
+        self.com.caidas = {FALTA}
+        self.diz("quero comprar uma camisa azul")
+        self.assertIn("Confirmar", self.titulos())
+        self.assertNotIn(T["nome"], self.texto)
+        self.com.caidas = set()
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual((self.texto, self.encomendas), (T["nome"], 0))
+
+    def test_o_que_se_escreve_sobre_o_carrinho_nao_e_o_nome(self) -> None:
+        for dito, espera in (
+            ("3", "3 unidades"), ("tira a camisa", "O carrinho está vazio"), ("finalizar", T["nome"]), ("mais uma", "2 unidades"),
+        ):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                self.escreve(dito)
+                self.assertEqual(self.com.escritas, [])
+                self.assertIn(espera, self.texto)
+                self.assertNotIn(T["nome_invalido"], self.texto)
+
+    def test_a_cada_resposta_que_nao_serve_as_saidas_ficam(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        for dito, texto in (("obrigado", T["nome_falta"]), ("confirmar", T["nome_falta"]), ("12345", T["nome_invalido"])):
+            with self.subTest(dito):
+                self.escreve(dito)
+                self.assertEqual(self.texto, texto)
+                self.assertEqual(self.titulos()[:2], ["Mudar carrinho", "Cancelar"])
+
+    def test_com_o_numero_por_dizer_o_carrinho_ainda_se_muda(self) -> None:
+        self.com.ficha = {"nome": ("dado", NOME)}
+        self.diz("quero comprar uma camisa azul")
+        self.escreve("3")
+        self.assertIn("3 unidades", self.texto)
+        self.assertEqual(self.texto.splitlines()[-1], T["numero"])
+
+    def test_um_artigo_do_carrinho_nao_e_o_nome(self) -> None:
+        self.diz("quero comprar um perfume rosa")
+        self.escreve("e o perfume")
+        self.assertEqual(self.com.escritas, [])
+        self.escreve("ver carrinho")
+        self.escreve("Rosa")
+        self.assertEqual(self.com.escritas, [("nome", "dado", "Rosa")])
+
+    def test_o_turno_repetido_nao_deixa_o_nome_na_conversa(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        for _ in range(2):
+            self.lote(NOME, "ver carrinho", wamid="wamid.repetido")
+        self.assertNotIn("Zuleica", asyncio.run(self._historia()))
+
+    def test_sem_as_varias_linhas_nao_ha_botao_que_ninguem_trata(self) -> None:
+        self.nova_conversa(_loja(), varias_linhas=False)
+        self.diz("quero comprar uma camisa azul")
+        self.assertEqual(self.texto.splitlines()[-1], T["nome"])
+        self.assertFalse([b for b in self.botoes if b.startswith("cart:")])
+
+    def test_o_mudar_e_o_cancelar_por_baixo_da_pergunta_funcionam(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        mudar = self.opcao("Mudar carrinho")
+        self.toca(mudar)
+        self.assertNotIn(T["nome"], self.texto)
+        self.toca("cancelar")
+        final = self.escreve("bom dia")
+        self.assertIsNone(final.get("cart"))
+        self.assertEqual(self.com.escritas, [])
+
+    def test_um_confirmar_antigo_diz_que_ja_nao_vale_e_pergunta_o_que_falta(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        self.toca("confirm:ANTIGO")
+        self.assertIn("já não está válida. Este é o carrinho", self.texto)
+        self.assertEqual(self.texto.splitlines()[-1], T["nome"])
+        self.assertEqual(self.encomendas, 0)
+
+
 class TestONumero(ComDados):
     def setUp(self) -> None:
         super().setUp()
@@ -383,7 +487,7 @@ class TestONumero(ComDados):
 
     def test_outro_numero_por_escrito(self) -> None:
         self.toca(BOTAO_OUTRO_NUMERO)
-        self.assertEqual((self.texto, self.botoes), (T["outro_numero"], (BOTAO_ESTE_NUMERO,)))
+        self.assertEqual((self.texto, self.botoes), (T["outro_numero"], (BOTAO_ESTE_NUMERO, self.botoes[-1])))
         self.escreve("999 111 222")
         self.assertEqual(self.com.escritas[-1], ("numero", "dado", "999 111 222"))
         self.assertTrue(self.texto.startswith(T["completos"]))
@@ -407,8 +511,8 @@ class TestOsOpcionais(ComDados):
         self.confirmar()
 
     def test_saltam_se_por_toque_e_por_escrito(self) -> None:
-        self.assertEqual(self.texto, T["segundo_contacto"])
-        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar"])
+        self.assertEqual(self.texto.splitlines()[-1], T["segundo_contacto"])
+        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar", "Mudar carrinho"])
         self.toca(self.botoes[0])
         self.escreve("não tenho")
         self.assertEqual(self.texto, T["observacoes"])
@@ -428,7 +532,7 @@ class TestOsOpcionais(ComDados):
         self.escreve("999 333 444")
         self.escreve("zuleica@")
         self.assertEqual(self.texto, T["email_invalido"])
-        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar"])
+        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar", "Mudar carrinho"])
 
     def test_as_observacoes_em_bocados_ficam_todas_e_uma_pergunta_diz_se(self) -> None:
         self.toca(self.botoes[0])
@@ -455,6 +559,14 @@ class TestOutraConversa(ComDados):
                 self.escreve(texto)
                 self.assertNotIn(self.texto, (T["nome"], T["nome_invalido"], T["nome_recusa"]))
                 self.assertEqual(self.com.escritas, [])
+
+    def test_o_que_nao_se_percebe_volta_com_a_pergunta_e_o_nome_ainda_se_le(self) -> None:
+        """KAM-673. O nome escrito depois de uma frase que nao se percebeu tambem nao era percebido."""
+        self.nova_conversa(_loja())
+        self.confirmar()
+        for texto in ("Rua 9, portão azul", "Zuleica Ndembo"):
+            self.escreve(texto)
+        self.assertEqual([v for _, _, v in self.com.escritas], ["Zuleica Ndembo"], self.texto)
 
     def test_a_outra_mensagem_do_lote_nao_se_perde_calada(self) -> None:
         self.confirmar()
@@ -666,7 +778,7 @@ class TestALeitura(unittest.TestCase):
         ("nome", "agora não", ("invalido", "nome", None)),
         ("nome", "espera um pouco", ("invalido", "nome", None)),
         ("numero", "Boa ideia", ("invalido", "numero", None)),
-        ("numero", "volta atrás", ("invalido", "numero", None)),
+        ("numero", "volta atrás", None),
         ("numero", "está bem", ("whatsapp", "numero", None)),
         ("numero", "claro que sim", ("whatsapp", "numero", None)),
         ("numero", "o meu número é 999 111 222", ("dado", "numero", "999 111 222")),
@@ -678,13 +790,34 @@ class TestALeitura(unittest.TestCase):
         ("nif", "005 417 032 LA 041", ("dado", "nif", "005417032la041")),
         ("nif", "para quê?", ("duvida", "nif", None)),
         ("nome", "prefiro não dizer", ("recusa", "nome", None)),
-        ("nome", "olá", ("invalido", "nome", None)),
+        *(("nome", dito, ("falta", "nome", None)) for dito in ("olá", "ok", "obrigado", "confirmar", "sim")),
         ("nome", "quero falar com um colega", None),
         # KAM-587: um comando nao e um dado.
         ("nome", "menu", None),
-        ("nome", "voltar", ("invalido", "nome", None)),
+        *(("nome", dito, None) for dito in ("mostra o catálogo", "catálogo", "ver os produtos")),  # KAM-670
+        # KAM-673: com o carrinho a vista, isto e sobre ele.
+        *(("nome", dito, None) for dito in (
+            "tira a camisa", "alterar", "mudar", "afinal são 3", "3", "mais uma", "finalizar", "levantar",
+            "prefiro ir buscar", "entrega", "mudar para entrega", "junta uma saia", "outro ponto", "desconto",
+            "TIRA A CAMISA", "Mudar Carrinho", "FINALIZAR COMPRA", "também um perfume rosa", "põe mais uma",
+            "confirmar encomenda", "multicaixa", "duas camisas", "tamanho M", "entregam amanhã?", "e a taxa?",
+        )),
+        *(("nome", n, ("dado", "nome", n)) for n in (
+            "Mandume", "Mandela", "nelson mandela", "Kwame", "António Casa Nova", "Branco", "Conceição Mendes",
+        )),
+        *(("numero", dito, None) for dito in ("tira a camisa", "3", "mais uma", "TIRA A CAMISA", "alterar")),
+        ("numero", "12", ("invalido", "numero", None)),
+        ("numero", "obrigado", ("falta", "numero", None)),
+        *(("nome", dito, None) for dito in ("enganei-me", "me enganei", "foi engano", "Rua 9, portão azul")),
+        ("nome", "prefiro uma pessoa", None),
+        ("observacoes", "tira a camisa", None),
+        ("observacoes", "3", None),
+        ("observacoes", "a camisa é para oferta", ("dado", "observacoes", "a camisa é para oferta")),
+        ("nome", "voltar", None),
+        ("nome", "sair", ("invalido", "nome", None)),
         ("observacoes", "menu", None),
-        ("observacoes", "voltar", ("invalido", "observacoes", None)),
+        ("observacoes", "mostra o catálogo", None),  # KAM-670
+        ("observacoes", "voltar", None),
         ("observacoes", "pode voltar mais tarde", ("dado", "observacoes", "pode voltar mais tarde")),
         ("numero", "outro", ("outro", "numero", None)),
         ("numero", "+351 912 345 678", ("dado", "numero", "+351 912 345 678")),

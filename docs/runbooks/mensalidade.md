@@ -67,9 +67,21 @@ Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalid
 | Uma loja paga mais do que a base | `acordo <loja> <valor> [<data em que acaba>]`. É a parte **por cima** da base, em kwanzas. Um acordo novo substitui o anterior. Abaixo da base não há |
 | Acabar um acordo, ou desligar um módulo | `acabar-parcela <id>` |
 | Ligar um módulo pago | `modulo <loja> <modulo> [<data>]`, com o acordo do dono escrito. Só os que têm preço decidido pelo fundador; hoje não há nenhum |
+| Os limites de venda de uma loja | `plano <loja> <free\|vendedor>`. Ver «O plano», abaixo |
 | Mudar a base, para todas as lojas | uma linha nova no `price_book`, por migração, com a decisão do fundador citada. Não há comando |
 
 Tudo conta **a partir do mês seguinte**. A consola pede-te que escrevas quanto a loja passa a pagar ao todo, mostra-te o total de antes ao lado do novo, e só grava com um `sim`. Se o total não bater com o que a base calcula, nada muda. O dono recebe um SMS com o valor novo.
+
+**O plano** (KAM-439) conta logo, na encomenda seguinte:
+
+| Plano | Por encomenda | Por dia, em transferências confirmadas à mão |
+|---|---|---|
+| `free` | 50 000 Kz | 200 000 Kz |
+| `vendedor` | 500 000 Kz | 2 000 000 Kz |
+
+- **O plano não chega.** Vale o menor entre ele e o nível de confiança da loja: uma loja nova vende até 50 000 Kz nos dois planos, sobe sozinha aos 150 000 com o histórico dela, e aos 500 000 só com uma visita nossa registada e 20 vendas. Até haver registo de visitas (KAM-677), nenhuma passa dos 150 000.
+- Acima de 20 000 Kz, uma transferência pede duas pessoas da loja. Se só houver uma, o comando diz `FALTA UMA SEGUNDA PESSOA`: liga ao dono.
+- Com a cobrança ligada (§7), quem tem assinatura passa sozinho ao `vendedor`. Uma loja que paga não volta ao `free`. **A passagem automática não diz a ninguém que falta a segunda pessoa**: antes de ligar a cobrança, vê que lojas só têm uma.
 
 ## 5. A nossa conta
 
@@ -119,3 +131,4 @@ Assim nenhum mês se cobra duas vezes. Esses meses não têm cobrança no sistem
 | 0.1 | Dezembro 2026 | Emissão inicial, em esboço (KAM-534). | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | Dezembro 2026 | KAM-605: o dono diz que já transferiu (§2 e §6), e a paragem liga-se também no `agr` e no `worker-canal-hnd` (§7). | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | O comando `custos` (§1, KAM-081). | Equipa KAMBÁ (redigido por agente) |
+| 0.4 | Janeiro 2027 | O comando `plano` e os limites de cada plano (§4, KAM-439). | Equipa KAMBÁ (redigido por agente) |

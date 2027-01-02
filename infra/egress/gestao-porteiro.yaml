@@ -1,0 +1,9 @@
+# Lista de saidas de `gestao-porteiro` — KAM-067 criterio 9; servico do KAM-654.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. A lista esta vazia de proposito: o porteiro so fala com a base,
+# na rede `data`, que nao e uma saida.
+
+version: 1
+servico: gestao-porteiro
+por_omissao: negar
+destinos: []

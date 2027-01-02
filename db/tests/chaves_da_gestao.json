@@ -46,6 +46,7 @@
   ],
   "paradas": [
     "aprovou",
+    "aprovou_em",
     "id",
     "loja",
     "nome",
@@ -63,12 +64,14 @@
   ],
   "retidos": [
     "aprovou",
+    "aprovou_em",
     "id",
     "loja",
     "metodo",
     "moeda",
     "nome",
     "numero",
+    "parte_paga",
     "razao",
     "segundos",
     "valor_minor"

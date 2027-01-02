@@ -257,7 +257,7 @@ class TestARegraIncerta(ComEstado):
         claras = (
             ("produto", ("tem camisa azul?", "boa tarde, tem carregadores?", "camisas azuis tem?", "quero camisas", "vocês têm perfume?",
                          "estou a precisar de saber se vendem arroz", "procuro um presente", "há sacos de arroz?")),
-            ("info_loja", ("onde fica a loja?", "qual é a morada?", "a que horas fecham?", "onde é que estão?", "morada", "horário")),
+            ("info_loja", ("onde ficam?", "vocês ficam onde?", "onde fica a loja?", "qual é a morada?", "a que horas fecham?", "onde é que estão?", "morada", "horário")),
             ("preco_stock", ("quanto custa a camisa?", "qual é o preço?")),
             ("comprar", ("quero comprar uma camisa", "vou levar duas", "levo esta", "quero 2 camisas", "posso levar o perfume?")),
         )
@@ -266,6 +266,8 @@ class TestARegraIncerta(ComEstado):
                 with self.subTest(frase):
                     self.assertEqual(intencao_por_regras(frase), regra)
                     self.assertFalse(regra_incerta(frase, regra))
+        for frase in ("onde ficam os cabos?", "em que prateleira ficam?"):
+            self.assertNotEqual(intencao_por_regras(frase), "info_loja", frase)
 
 
 class TestAGuardaQueNaoVeAConversa(ComEstado):

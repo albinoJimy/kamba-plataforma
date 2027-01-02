@@ -262,10 +262,15 @@ SQL_EXPORTAR_ENCOMENDAS = f"""
          (SELECT jsonb_agg(jsonb_build_object(
                    'estado', e.para, 'motivo_falha', e.motivo_falha,
                    'recebido_por', e.recebido_por, 'nova_data', e.nova_data,
-                   'novo_periodo', e.novo_periodo, 'criado_at', e.criado_at) ORDER BY e.version)
+                   'novo_periodo', e.novo_periodo, 'criado_at', e.criado_at,
+                   'recebeu', e.recebeu, 'respondeu_at', e.respondeu_at) ORDER BY e.version)
             FROM platform.order_delivery_log e
            WHERE e.tenant_id = orders_mirror.tenant_id
              AND e.order_id = orders_mirror.id) AS entregas,
+         (SELECT jsonb_build_object('recebeu', d.recebeu, 'respondeu_at', d.respondeu_at)
+            FROM platform.order_deliveries d
+           WHERE d.tenant_id = orders_mirror.tenant_id
+             AND d.order_id = orders_mirror.id AND d.recebeu IS NOT NULL) AS disse_se_recebeu,
          (SELECT jsonb_agg(jsonb_build_object(
                    'tipo', k.tipo, 'motivo', k.motivo, 'estado', k.estado, 'linhas', k.linhas,
                    'entrega_modo', k.entrega_modo, 'entrega_zona_nome', k.entrega_zona_nome,

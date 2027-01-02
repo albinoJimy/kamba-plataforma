@@ -27,6 +27,7 @@
 import type { ClienteSql } from "../eventos/publicador.ts";
 import { emSilencio } from "../avisos/silencio.ts";
 import { type DataCivil, SQL_BILLING_CONTEXTO, dataEmLuanda, registarTarefa } from "./billing.ts";
+import { DIREITOS_DO_PLANO } from "../provisioning/planos.ts";
 import type { Minor, Uuid } from "./tipos.ts";
 
 /** Os passos, pela ordem. Os nomes não levam o dia: o dia é configuração. */
@@ -35,7 +36,7 @@ export type PassoDaRegua = (typeof PASSOS_DA_REGUA)[number];
 
 /** Os dias de teste grátis (fundador, 2026-12-27), a contar do dia em que a loja fica activa. */
 export const DIAS_DE_TESTE = 30;
-/** O plano da base no `price_book`. *Proposta*: o plano pago e os tectos dele são do KAM-439. */
+/** O plano da base no `price_book`, e o que a loja que paga passa a ter (KAM-439). */
 export const PLANO_DA_BASE = "vendedor";
 
 /** Uma versão da régua: o dia de cada passo, a contar do pedido. */
@@ -135,6 +136,29 @@ export const SQL_REGUA_CRIAR_SUBSCRICOES = `
      AND NOT EXISTS (SELECT 1 FROM platform.subscriptions s WHERE s.tenant_id = t.id)
   ON CONFLICT ON CONSTRAINT subscriptions_tenant_uq DO NOTHING
   RETURNING tenant_id
+`;
+
+/**
+ * Quem tem assinatura tem os limites do que paga (KAM-439), também nos dias de teste: sem isto pagava a base e ficava com os
+ * tectos do plano gratuito. Só sai do `free`, e só mexe no módulo `vendedor`, com as chaves que o plano não traz guardadas.
+ * O tecto de confiança não muda. `$1` o plano, `$2` os limites, `$3` o actor.
+ */
+export const SQL_REGUA_DAR_O_PLANO = `
+  WITH l AS (
+    UPDATE platform.tenants t SET plano = $1::text
+      FROM platform.subscriptions s
+     WHERE s.tenant_id = t.id AND s.plano = $1::text AND s.estado <> 'cancelada'
+       AND t.plano = 'free' AND t.estado IN ('ativo', 'restrito')
+       AND EXISTS (SELECT 1 FROM platform.entitlements e WHERE e.tenant_id = t.id AND e.modulo = 'vendedor' AND e.ativo)
+    RETURNING t.id
+  ), e AS (
+    UPDATE platform.entitlements e SET limites = e.limites || $2::jsonb
+      FROM l WHERE e.tenant_id = l.id AND e.modulo = 'vendedor'
+    RETURNING e.tenant_id
+  )
+  SELECT e.tenant_id, platform.audit_append(e.tenant_id, 'system', $3, 'price.update', 'tenants', e.tenant_id::text, NULL,
+                                            sha256(convert_to('free' || chr(31) || $1::text || chr(31) || 'mensalidade', 'UTF8')))
+    FROM e
 `;
 
 /**
@@ -432,6 +456,7 @@ export async function correrRegua(bd: ClienteSql, o: OpcoesDaRegua): Promise<Rel
 
   const criadas = (await bd.query(SQL_REGUA_CRIAR_SUBSCRICOES, [hoje, DIAS_DE_TESTE, PLANO_DA_BASE])).rows.length;
   await bd.query(SQL_REGUA_SEGUIR_A_LOJA, [hoje]);
+  await bd.query(SQL_REGUA_DAR_O_PLANO, [PLANO_DA_BASE, JSON.stringify(DIREITOS_DO_PLANO[PLANO_DA_BASE]?.["vendedor"]), ACTOR_NO_AUDIT_LOG]);
   await bd.query(SQL_REGUA_DESLIGAR_MODULOS, [hoje]);
   const retomados: Uuid[] = [];
   const retomar = async (): Promise<void> => {

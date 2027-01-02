@@ -194,12 +194,12 @@ def situacao(deps: Dependencias, estado: Mapping[str, Any], pergunta: str | None
         linhas.append(f"a loja acabou de lhe perguntar {dita}")
     if pedido_em_conversa(deps, estado) is not None:
         linhas.append("estao a falar de um pedido que ele ja fez")
-    if _artigo_em_conversa(deps, estado):
+    if artigo_em_conversa(deps, estado):
         linhas.append("a loja acabou de lhe mostrar um artigo")
     return "\n".join(linhas)
 
 
-def _artigo_em_conversa(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+def artigo_em_conversa(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
     ultima = estado.get("ultima_oferta") or {}
     return bool(ultima.get("sku")) and deps.relogio() - float(ultima.get("em") or 0) <= deps.ttl_do_carrinho_s
 
@@ -222,6 +222,7 @@ __all__ = [
     "respondeu_a_esvaziar",
     "um_colega",
     "o_que_quer",
+    "artigo_em_conversa",
     "permitido",
     "quer_esvaziar",
     "serve_outra_vez",

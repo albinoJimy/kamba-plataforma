@@ -45,6 +45,7 @@ export {
   actorDoSistema,
   decidirNivel,
   marcoDaElegibilidade,
+  subidaDe,
 } from "./niveis.ts";
 export type {
   Decisao,

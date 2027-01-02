@@ -83,7 +83,7 @@ ACTOR = "sistema:semente-dev"
 EVIDENCIA = "semente-dev:ficticio"
 VERSAO_DA_DECISAO = "1.0.0+semente.dev"
 #: A versao da configuracao do KAM-096 (`packages/core-ts/src/confianca/config.ts`).
-VERSAO_DA_CONFIANCA = "2026-11-16.1"
+VERSAO_DA_CONFIANCA = "2027-01-02.1"
 TECTO_DO_NIVEL_ZERO = 5_000_000
 
 NOME_DA_LOJA = "Loja de Ensaio da Pilha de Dev"

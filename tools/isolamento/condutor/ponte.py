@@ -99,6 +99,7 @@ GRUPOS = (
     "alertas",
     "gestao",
     "gestao-entrada",
+    "gestao-decisoes",
     "contacto",
     "com-interna",
     "inscricao",

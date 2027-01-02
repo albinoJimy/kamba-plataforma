@@ -87,6 +87,7 @@ class TestImportacao(ComBase):
     def loja(self) -> str:
         tenant = factories.tenant(self.cursor)
         factories.entitlement(self.cursor, tenant, modulo="pagamentos", limites={"manual_max_minor": 10**9})
+        factories.confianca(self.cursor, tenant, tecto=10**9)
         return tenant
 
     # ---------------------------------------------------------------- o COM

@@ -1780,6 +1780,7 @@ const ROTAS_DO_COM = [
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
+  "/internal/confirm-receipt",
   "/internal/day-board",
   "/internal/sales-indicators",
   "/internal/stock-points",
@@ -2201,6 +2202,10 @@ function operacoesDeEnsaioDoCom(
     async reagendar(ctx: unknown) {
       return servir("reagendarEntrega", ctx, valorDeA({ feito: true }));
     },
+    // KAM-675: o cliente diz se recebeu.
+    async responderSeRecebeu(ctx: unknown) {
+      return servir("responderSeRecebeu", ctx, valorDeA({ feito: true }));
+    },
     // A terceira leitura da `/internal/order-payment-reference`.
     async aoCliente(ctx: unknown) {
       return servir("entregaAoCliente", ctx, valorDeA({ estado: "em_transito" }));
@@ -2580,6 +2585,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, dia: "2026-12-28", periodo: "manha" };
     }
+    if (rota === "/internal/confirm-receipt") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, recebeu: true };
     return gestaoCom(rota, ORDER_DE_A, ORDER_DE_A, SKU_DE_A) ?? { order_id: ORDER_DE_A };
   }
 
@@ -2680,6 +2686,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: canario, contact_id: contactoDeB, dia: "2026-12-28", periodo: "manha" };
     }
+    if (rota === "/internal/confirm-receipt") return { order_id: canario, contact_id: contactoDeB, recebeu: true };
     return gestaoCom(rota, canario, contactoDeB, canario) ?? { order_id: canario };
   }
 
@@ -6556,6 +6563,39 @@ async function grupoDaEntradaDaGestao(relatorio: Relatorio): Promise<void> {
   );
 }
 
+/** Responder a um caso de B (KAM-654) sem chave: na página, e no porteiro com um pedido bem escrito e por assinar. */
+async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const de = async (modulo: string): Promise<Record<string, unknown>> => (await importarDoRepo(`services/onboarding-web/src/gestao/${modulo}.ts`)) as Record<string, unknown>;
+  const { criarGestao } = (await de("app")) as { criarGestao: (o: unknown) => AppHono };
+  const { criarPorteiro } = (await de("porteiro")) as { criarPorteiro: (o: unknown) => AppHono };
+  const { textoDoPedido } = (await de("decisoes")) as { textoDoPedido: (p: unknown) => string };
+  const { Entrada, sitioDe } = (await de("entrada")) as { Entrada: new (o: unknown) => unknown; sitioDe: (e: string) => { origem: string } };
+  const sitio = sitioDe("https://gestao.exemplo.test");
+  const pessoas = async (): Promise<Map<string, unknown>> => new Map();
+  const daBase = async (): Promise<unknown> => ({ rows: [{ desfecho: deB }] });
+  const ID = "22222222-2222-4222-8222-222222222222";
+  const pedido = textoDoPedido({ numero: "x".repeat(40), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: ID, valor_minor: null, moeda: null, resposta: "recusar", verificado: true, valor_visto_minor: null, prova: null, motivo: "um motivo" });
+  const app = criarGestao({
+    ler: async () => [{ id: ID, loja: ID, nome: deB, segundos: 60, valor_minor: 1, moeda: "AOA" }],
+    entrada: new Entrada({ sitio, pessoas, escrever: async () => {} }), porteiro: { numero: async () => deB, decidir: async () => ({ desfecho: deB }) },
+  });
+  const porteiro = criarPorteiro({ sitio, pessoas, base: { query: daBase } });
+  const tudo = { pedido, credencial: deB, cliente: deB, autenticador: deB, assinatura: deB };
+  const body = new URLSearchParams({ ...tudo, motivo: "um motivo", verificado: "sim" }).toString();
+  const headers = { origin: sitio.origem, "content-type": "application/x-www-form-urlencoded", "x-kamba-tenant": ambiente("KAMBA_X01_TENANT_B") };
+  const daPagina = "rota:onboarding-web:gestao/rotas_das_decisoes:comCaso:", doPorteiro = "rota:onboarding-web:gestao/porteiro:";
+  const caminho = `/decidir/retidos/${ID}/recusar`;
+  relatorio.rotas.push(
+    await medir(`${daPagina}GET:/decidir/:lista/:id/:resposta`, "GET", caminho, app, { headers }),
+    await medir(`${daPagina}POST:/decidir/:lista/:id/:resposta`, "POST", caminho, app, { method: "POST", body, headers }),
+    await medir(`${daPagina}POST:/assinar`, "POST", "/assinar", app, { method: "POST", body, headers }),
+    await medir(`${doPorteiro}criarPorteiro:GET:/healthz`, "GET", "/healthz", porteiro),
+    await medir(`${doPorteiro}criarPorteiro:GET:/numero`, "GET", "/numero", porteiro),
+    await medir(`${doPorteiro}decidir:POST:/decidir`, "POST", "/decidir", porteiro, { method: "POST", body: JSON.stringify(tudo), headers: { "content-type": "application/json" } }),
+  );
+}
+
 // ------------------------- os documentos de uma loja nova, no publico (KAM-531)
 //
 // A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
@@ -7123,6 +7163,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   alertas: grupoDosAlertas,
   gestao: grupoDaGestao,
   "gestao-entrada": grupoDaEntradaDaGestao,
+  "gestao-decisoes": grupoDasDecisoesDaGestao,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.

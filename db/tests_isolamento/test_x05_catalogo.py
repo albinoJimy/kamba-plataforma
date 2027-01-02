@@ -619,6 +619,8 @@ class TestCatalogoReal(ComBase):
                 # com a variavel que a porta `SECURITY DEFINER` da `0093` liga
                 # («b» < «t»).
                 ("audit_log", "breakglass_registo", "INSERT", "{kamba_migrator}"),
+                # KAM-654: so as linhas `gestao/assinou/` sem tenant, para a leitura das assinaturas.
+                ("audit_log", "gestao_assinou", "SELECT", "{kamba_migrator}"),
                 ("audit_log", "tenant_iso", "ALL", "{public}"),
                 # KAM-017: o estado de coexistencia, antes da de onboarding
                 # («channel_c» < «channel_o»).
@@ -1941,6 +1943,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.mensalidade_aprovar(p_loja uuid, p_cobranca uuid, p_valor_minor bigint, p_motivo text, p_operador text)",
         "platform.mensalidade_acrescentar(p_loja uuid, p_modulo text, p_valor_minor bigint, p_ate date, p_total_visto bigint, "
         "p_motivo text, p_operador text)",
+        "platform.loja_mudar_plano(p_loja uuid, p_plano text, p_motivo text, p_operador text)",
         "platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_avisado(p_loja uuid, p_passo uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_declarar(p_cobranca uuid, p_referencia text)",
@@ -1998,11 +2001,14 @@ class TestFicheirosDePolitica(unittest.TestCase):
     )
 
     #: KAM-651: a pagina dos gestores abre uma leitura, e so depois le; o lote encadeia-a. KAM-652: e escreve quem entra.
+    #: KAM-654: uma decisao assinada entra por uma so porta, e a auditoria le-as para as conferir.
     LEITURAS_DOS_GESTORES_NA_ALLOWLIST = (
         "platform.gestao_leitura_abrir(p_pessoa text, p_lista text, p_sessao text)",
         "platform.gestao_leitura_linhas(p_lista text, p_chave uuid)",
         "platform.gestao_leituras_encadear()",
         "platform.gestao_entrada_registar(p_facto text, p_pessoa text, p_sessao text)",
+        "platform.gestao_decidir(p_pedido text, p_credencial text, p_chave_publica bytea, p_cliente bytea, p_autenticador bytea, p_assinatura bytea)",
+        "platform.gestao_assinaturas_ler(p_desde timestamp with time zone)",
     )
 
     MARCA_DE_ACERTO_NA_ALLOWLIST = (

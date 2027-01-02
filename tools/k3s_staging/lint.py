@@ -96,8 +96,8 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     contentor = especificacao["containers"][0]
     # KAM-490: um gancho pode correr comandos. So passa a espera a saida que o `saida_de` da a este servico, tal e qual.
     esperado = DO_CONTENTOR | ({"lifecycle"} if contentor.get("lifecycle") == gerar.saida_de(nome) else set())
-    # KAM-653: o que liga a pagina dos gestores vem de um ConfigMap do servidor, e so ela le um inteiro.
-    if nome == gerar.GESTAO and contentor.get("envFrom") == [{"configMapRef": {"name": gerar.GESTAO, "optional": True}}]:
+    # KAM-653: o que liga a pagina dos gestores vem de um ConfigMap do servidor, e so ela e o porteiro dela leem um inteiro.
+    if nome in gerar.DA_GESTAO and contentor.get("envFrom") == [{"configMapRef": {"name": gerar.GESTAO, "optional": True}}]:
         esperado |= {"envFrom"}
     achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - esperado)]
     contexto = contentor.get("securityContext", {})
@@ -300,11 +300,11 @@ def _como_no_compose(
             (m["mountPath"], m.get("readOnly", False))
             for m in montagens if "configMap" in volumes[m["name"]] and m["name"] != gerar.GATILHO
         } == {(d, True) for o, d, _ in servico.volumes if o.startswith(".")}
-        | ({(gerar.PASTA_DA_GESTAO, True)} if nome == gerar.GESTAO else set()),
+        | ({(gerar.PASTA_DA_GESTAO, True)} if nome in gerar.DA_GESTAO else set()),
         # KAM-653: a lista de quem entra e do servidor; sem ela a pagina arranca, e nao deixa entrar ninguem.
         "a lista das pessoas": volumes.get("pessoas", {}) == (
             {"configMap": {"name": gerar.PESSOAS_DA_GESTAO, "optional": True}, "name": "pessoas"}
-            if nome == gerar.GESTAO else {}),
+            if nome in gerar.DA_GESTAO else {}),
         "uma montagem por volume": len(por_volume) == len(montagens)
         and set(por_volume) == {v["name"] for v in especificacao.get("volumes", [])},
         "um ficheiro so": all(

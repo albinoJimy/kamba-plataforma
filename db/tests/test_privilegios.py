@@ -1417,6 +1417,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-654: so a porta das decisoes assinadas, e a leitura da auditoria.
+        "gestao_assinaturas": {
+            "kamba_app": set(),
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
         "contract_proposal": {
             "kamba_app": set(),
@@ -3264,10 +3276,12 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "order_deliveries", "UPDATE"): {
         "estado", "version", "prazo_at", "motivo_falha", "recebido_por", "nova_data", "novo_periodo",
         "actor_kind", "actor_id",
+        # KAM-675: o que o cliente respondeu ao «recebeu?». A hora escreve-a o gatilho.
+        "recebeu",
     },
     ("kamba_app", "order_delivery_log", "INSERT"): {
         "tenant_id", "order_id", "version", "de", "para", "motivo_falha", "recebido_por", "nova_data",
-        "novo_periodo", "actor_kind", "actor_id",
+        "novo_periodo", "actor_kind", "actor_id", "recebeu", "respondeu_at",
     },
     # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
     # encomenda; quem a escreve e a identidade.
@@ -4719,6 +4733,12 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.gestao_leitura_linhas": {"kamba_gestao"},
     "platform.gestao_entrada_registar": {"kamba_gestao"},
     "platform.gestao_leituras_encadear": {"kamba_batch"},
+    # KAM-654: as decisoes assinadas entram por uma porta, e a auditoria confere-as.
+    "platform.gestao_decidir": {"kamba_gestao_porteiro"},
+    "platform.gestao_assinaturas_ler": {"kamba_audit"},
+    "platform.gestao_com_vista": set(),
+    "platform.gestao_decididos": set(),
+    "platform.gestao_assinaturas_imutavel": set(),
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},
     "platform.dlq_descartar_pagamento": {"kamba_breakglass"},
@@ -4820,6 +4840,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.mensalidade_aprovar": {"kamba_breakglass"},
     "platform.mensalidade_acrescentar": {"kamba_breakglass"},
     "platform.mensalidade_acabar": {"kamba_breakglass"},
+    # KAM-439: o plano de uma loja.
+    "platform.loja_mudar_plano": {"kamba_breakglass"},
     "platform.mensalidade_avisado": {"kamba_breakglass"},
     # KAM-605: o dono diz que transferiu, e uma pessoa responde.
     "platform.mensalidade_declarar": {"kamba_app"},

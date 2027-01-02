@@ -42,7 +42,8 @@ class No:
         self.defeito, self.flag = defeito, flag
         self.emitidos: dict[str, bool] = {}
         self.clientes: list = []
-        self.encomendas = {n: {"estado": "aguarda_pagamento", "preparacao": "", "entrega": "", "versao": 0, "dia": ""}
+        self.encomendas = {n: {"estado": "aguarda_pagamento", "preparacao": "", "entrega": "", "versao": 0, "dia": "",
+                               "resposta": ["", ""]}
                            for n in ("PED1", "PED2")}
         self.com_encomenda: set[str] = set()
         self.avisos: list[str] = []
@@ -73,6 +74,11 @@ class No:
                 "opcoes": {"colega": "falar_com_humano", "sim": "confirm:c1"}}
 
     def tocar(self, _cliente, ident, _tipo="button_reply"):
+        if ident.startswith("recebi:sim:"):
+            if self.defeito != "a resposta perde-se":
+                resposta = self.encomendas["PED2"]["resposta"]
+                resposta[:] = ["true", resposta[1] + "." if self.defeito == "repetir escreve outra vez" else "10:00"]
+            return {"texto": "Ficou registado que recebeu o seu pedido.", "opcoes": {}, "id": "r"}
         e = self.encomendas["PED1"]
         if ident.startswith("dia:"):
             if e["dia"] and self.defeito != "o segundo toque muda":
@@ -86,6 +92,8 @@ class No:
             dias = DIAS[:2] if self.defeito == "faltam dias" else DIAS
             return [[json.dumps([{"id": i} for i in (*dias, "falar_com_humano")])]]
         e = next(e for n, e in self.encomendas.items() if f"'{n}'" in texto)
+        if "q:resposta" in texto:
+            return [list(e["resposta"])]
         return [[e["estado"], e["entrega"], str(e["versao"]), e["dia"]]]
 
     def estado(self, _texto):
@@ -179,6 +187,8 @@ class TestMedicao(unittest.TestCase):
         for passo, defeito in (
             ("por preparar nao sai", "sai por preparar"),
             ("o aviso de levantada", "cliente sem aviso"),
+            ("o cliente diz que recebeu", "a resposta perde-se"),
+            ("repetir nao muda a hora", "repetir escreve outra vez"),
             ("a caminho nao se cancela", "cancela-se a caminho"),
             ("os dias a escolher", "faltam dias"),
             ("fica combinado", "o dia perde-se"),

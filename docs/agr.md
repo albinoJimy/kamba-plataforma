@@ -671,7 +671,7 @@ mesmo número estaria a implementá-lo por acidente.
 - **Na dúvida, a morada pergunta-se (KAM-598).** O que tanto pode ser a morada como outra conversa («estou no hospital») guarda-se no COM, a `entrega` leva a marca `duvida` e o pedido não se regista sem resposta a «É esta a morada da entrega?». O modelo não entra (KAM-395).
 - **Uma lista já respondida não muda nada por uma posição (KAM-598).** `opcoes_abertas` deixa de a dar; quem precisa da leitura crua usa `ultimas_opcoes`. O nome de outro bairro continua a trocá-lo.
 - **Vários artigos numa frase juntam-se todos (KAM-598)**, no `varios_artigos.py`: um pedido, uma pesquisa, até cinco. Só entra o artigo cujo nome tem todas as palavras pedidas, e o que falta diz-se. Só com a `KAMBA_ESTADO_DA_CONVERSA`. O modo de receber e a hora não contam como nome, e um número que descreve o artigo («suporte para 2 televisores») não é outro pedido (KAM-631).
-- **Nenhuma resposta fica sem saída (KAM-599).** A regra está num só sítio, `saidas_do_ecra.py`, e aplica-se no `send`: com carrinho junta «Ver o carrinho», e a uma resposta sem opções junta também «Falar com um colega». As opções do nó não mudam. Um ecrã só com essas saídas não é uma pergunta, e o `opcoes_abertas.py` salta-o. Um nó novo não tem de fazer nada; o `test_saidas_do_ecra.py` falha se uma resposta lhe fugir. Só com a `KAMBA_ESTADO_DA_CONVERSA` e a `KAMBA_MENU_DE_ENTRADA`. Ao dono nunca se junta «Ver o menu», que é do cliente; quem lhe pede um menu lê o que se faz ali (KAM-632). E um valor solto dele, sem nada à espera, diz isso; com vários pedidos, traz a referência de cada um (KAM-636).
+- **Nenhuma resposta fica sem saída (KAM-599).** A regra está num só sítio, `saidas_do_ecra.py`, e aplica-se no `send`: com carrinho junta «Ver o carrinho», e a uma resposta sem opções junta também «Falar com um colega». As opções do nó não mudam. Um ecrã só com essas saídas não é uma pergunta, e o `opcoes_abertas.py` salta-o. Um nó novo não tem de fazer nada; o `test_saidas_do_ecra.py` falha se uma resposta lhe fugir. Só com a `KAMBA_ESTADO_DA_CONVERSA` e a `KAMBA_MENU_DE_ENTRADA`. Ao dono nunca se junta «Ver o menu», que é do cliente; quem lhe pede um menu lê o que se faz ali (KAM-632). E um valor solto dele, sem nada à espera, diz isso; com vários pedidos, traz a referência de cada um (KAM-636). Desde o KAM-672, um ecrã só com o colega conta como vazio, e as duas saídas tomam o lugar dele; a conta das mensagens por perceber é a última resposta que demos (`menu.outra_vez_por_perceber`): a segunda dá exemplos, e a terceira pergunta se quer um colega.
 - **Com um carrinho aberto, acrescentar não pede verbo (KAM-639):** «e 1 cabo usb» junta, se a quantidade estiver escrita, e «pronto é só isso» mostra o resumo. Sem carrinho, a mesma frase continua a mostrar o artigo.
 - **Falar de pagar não é ter pago (KAM-640).** «quanto falta pagar?» e «vou pagar logo» mostram o pedido de que se fala, com os valores do PAY e do COM. Nenhuma das duas regista nada nem avisa o dono. Ao dono que regista uma parte diz-se o que registou e o que já recebeu, e nunca o que falta (KAM-645, pela regra do KAM-403).
 - **O preço sozinho é uma pergunta (KAM-641).** «o mais barato» e «até 2000» lêem os preços da base, no `idx/ajuda.py`; com uma lista no ecrã, é o mais barato dela. Um desconto diz-se que é da loja, e oferece-se um colega: o assistente nunca o dá.
@@ -1486,7 +1486,7 @@ não se diz.
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
 ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
 
-**Os dados do cliente (KAM-394, atrás de `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada).** Um «Confirmar» válido pergunta ao COM o que
+**Os dados do cliente (KAM-394, atrás de `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada).** Desde o KAM-673, o carrinho que ia sair com o «Confirmar» pergunta antes ao COM o que falta (`antes_do_resumo.py`): se falta alguma coisa, sai com o total, a pergunta no lugar do botão, e «Alterar» e «Cancelar» por baixo. Se o COM não responde, sai com o botão, e a porta de baixo fica. Um «Confirmar» válido pergunta ao COM o que
 falta saber do cliente (`dados_do_cliente.py`) e, se faltar algum campo, a encomenda não se cria (`vendedor/identificacao.py`).
 Pergunta-se um de cada vez: o nome, o número («Usar este número» ou «Outro número»), e o que a loja ligou: o NIF, que não se
 salta, e o segundo contacto, o email e as observações, que levam «Saltar». No fim volta o carrinho com o botão dele, porque só um
@@ -1531,6 +1531,11 @@ colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e p
 - **O que se escreve a seguir** vale para o que se ofereceu: «quero esse» e «quero 2» são a única alternativa, com várias pergunta-se
   qual, e «2» depois das categorias é a segunda. O esgotado nunca fica lembrado.
 - **Uma leitura que falha, ou que demora**, deixa a resposta de sempre. Havendo mais páginas, fica o «ver mais».
+- **Quem pergunta o que a loja vende** (KAM-670) recebe todas as categorias dela, e não três, sem ouvir que não se encontrou nada.
+  Pergunta-se pela linha «Ver os produtos» do menu, ou por escrito («o que vendem?», «mostra o catálogo»), por regra e sem modelo. Com uma
+  só categoria, abrem-se logo os artigos dela. A linha do menu lê-se com o mesmo prazo da retoma, e sem resposta o menu sai sem ela. Uma
+  palavra a mais na frase («que produtos têm para bebé?») é uma pesquisa. **Limites:** um artigo sem categoria, ou na `outra`, não se
+  descobre por aqui; e as categorias são sete, pelo que uma loja só de electrónica mostra artigos, e não tipos de artigo.
 
 **O código de barras (KAM-385, atrás de `KAMBA_CODIGO_DO_ARTIGO`, desligada; só vale com a ajuda na pesquisa).** Quem escreve o código de
 barras de um artigo da loja recebe esse artigo, sem ver o código. A referência também se encontra sem os hífenes.
@@ -1680,7 +1685,7 @@ encomendas) faz-se pelo pedido registado, dentro do prazo interno.
 **A entrega ao domicílio (KAM-395, atrás de `KAMBA_ENTREGA_AO_DOMICILIO`, desligada).** Com o carrinho feito, o `cart_build` pede ao
 COM o que a loja oferece e pergunta uma coisa de cada vez (`vendedor/entrega.py`): levantar ou receber, a zona com o preço dela, o
 bairro se a zona tiver mais de um, e a rua com um ponto de referência, ou a localização do WhatsApp. O que só tem uma resposta não se
-pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; os dados do cliente (KAM-394) vêm a seguir a esse toque.
+pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; os dados do cliente (KAM-394) perguntam-se com o carrinho à vista, antes de haver esse botão (KAM-673).
 
 - **O modelo nunca vê a morada, nem ela fica na conversa gravada.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada, com
   o `separar_a_morada`, e deixa `[MORADA]`. O texto vive só nesse turno (`MORADAS_POR_GUARDAR`). O destino escrito («Viana») tem o
@@ -1986,6 +1991,21 @@ no COM (`tls/saida_da_encomenda.py`).
   não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
 - **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
 
+**O cliente diz se recebeu (KAM-675).** Sem flag no AGR: a leitura da encomenda traz `recebeu` dentro da `saida` só com a
+`COM_PERGUNTA_SE_RECEBEU` ligada no COM.
+
+- **O aviso de entregue diz que foi a loja que marcou**, e pergunta «Recebeu o seu pedido?», com «Sim, recebi», «Não recebi» e o colega.
+- **«Sim, recebi»** grava-se no COM e agradece. Se a gravação falhar, o cliente ouve-o e fica com o colega.
+- **«Não recebi»** grava-se e passa a conversa a um colega, com o motivo `reclamacao_grave` e o pedido na nota. A passagem abre-se
+  mesmo que a gravação falhe, e o texto diz então só o que aconteceu. Sem colega a quem passar, diz que ficou registado e deixa o
+  mesmo botão para tentar outra vez. Um pedido que não é deste cliente não conta como queixa.
+- **«Ainda não recebi a encomenda», escrito sem a pergunta à vista**, mostra a entregue que falta confirmar. Com mais do que um pedido,
+  por concluir ou por confirmar, o cliente escolhe de qual fala.
+- **Vale a última resposta**: quem disse que não pode dizer depois que sim, no mesmo botão.
+- **Quem não respondeu não é lembrado.** A pergunta volta a aparecer quando o cliente pergunta pelo pedido, ou escreve que não recebeu,
+  enquanto não disser que sim.
+- **Fora das 24 horas o aviso não sai**, por não haver *template*. Com um colega na conversa o assistente não lê o toque.
+
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
@@ -2156,7 +2176,9 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **Um «não» ou um «sim» sozinho com um carrinho aberto não vai ao modelo**: repetem-se as opções à vista ou, sem elas, mostra-se o carrinho.
 - **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
 - **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
-- **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
+- **Um comando não é um dado, com a flag ou sem ela.** «Sair» repete a pergunta, «menu» abre-o e «voltar» recua: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
+- **«Voltar» recua um passo (KAM-671)**, e só o `voltar.py` diz qual: vale por um toque que já existe, e por isso não larga o carrinho nem regista um pedido. O ponto de levantamento e a zona voltam à modalidade; o bairro e a morada, à zona (com uma zona só, à modalidade); o resumo, ao que o «Alterar» abre, e o mesmo na primeira pergunta de uma loja com uma modalidade só; o nome, o número e o email, ao carrinho, com a pergunta de pé. Sem carrinho abre o menu. Com outra coisa à vista por cima da pergunta (o menu, um produto), fecha-a e repete a pergunta, sem recuar.
+- **«Afinal são 3» (KAM-674)** lê-se no `corrige_a_quantidade`, em qualquer ponto com carrinho, antes da morada e do nome. Com um artigo muda a linha; com vários pergunta em qual, e o número espera na `ultima_oferta.n`; com dois números pergunta-se. «Ando atrás de…» e «estou à procura de…» valem «procuro…» nas regras e na pesquisa (`sem_o_rodeio`). A consulta de um pedido por pagar traz «Pode pagar até», com o prazo da cobrança que o COM já dava.
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
 O `test_conversas_geradas.py` corre conversas inteiras ao acaso, com um modelo que responde ao acaso e que falha, e confirma em cada passo que a conversa, o carrinho, o pedido e o pagamento concordam. `KAMBA_CONVERSAS=2000` corre mais.
@@ -3427,3 +3449,9 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
 | 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
 | 1.135 | 2027-01-02 | KAM-669 | §7-J: as duas frases de compra que não se tomam por perigo, e o número do modelo no turno |
+| 1.136 | 2027-01-02 | KAM-675 | §7-B: o cliente diz se recebeu a encomenda, e o que acontece quando diz que não; o grafo do Vendedor passa a 1.31.2 |
+| 1.137 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.3 |
+| 1.138 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |
+| 1.139 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
+| 1.140 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
+| 1.141 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |

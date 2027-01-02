@@ -48,7 +48,7 @@ import pg from "pg";
 
 import { BASE_DESCARTAVEL, aceitarVigentes, activarTenant, criarCanal, criarTenant, ligar, pagamentoConfirmado } from "./apoio.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
-import { SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
+import { CONFIGURACAO_DA_CONFIANCA, SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
 import { RepositorioDeTrustSql } from "../src/trust/index.ts";
 // Por `../src`, e não pelo nome do pacote (KAM-312): a prova por mutação copia o
 // `dist` e recusa um teste do `core-ts` que o importe por especificador. É a
@@ -192,6 +192,7 @@ async function transitar(
   versao: number,
   causa: string,
   eventoId: string | null = null,
+  quemEntrega: "cliente" | "dono" = "cliente",
 ): Promise<number> {
   await admin.query("BEGIN");
   try {
@@ -201,18 +202,18 @@ async function transitar(
               paga_at = CASE WHEN $1 = 'paga' THEN now() ELSE paga_at END,
               paga_via = CASE WHEN $1 = 'paga' THEN 'provider_autenticado' ELSE paga_via END,
               entregue_at = CASE WHEN $1 = 'entregue' THEN now() ELSE entregue_at END,
-              entrega_confirmada_por = CASE WHEN $1 = 'entregue' THEN 'cliente' ELSE entrega_confirmada_por END,
+              entrega_confirmada_por = CASE WHEN $1 = 'entregue' THEN $6 ELSE entrega_confirmada_por END,
               expira_at = COALESCE(expira_at, now() + interval '48 hours')
         WHERE tenant_id = $2 AND id = $3 AND version = $4 AND estado = $5
        RETURNING version`,
-      [para, tenant, pedido, versao, de],
+      [para, tenant, pedido, versao, de, quemEntrega],
     );
     const nova = r.rows[0]?.version;
     if (nova === undefined) throw new Error(`a semente nao transitou ${de} -> ${para}`);
     await admin.query(
       `INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, evento_id, actor_kind, actor_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [tenant, pedido, de, para, nova, causa, eventoId, ...ACTOR_DA_TRANSICAO(para)],
+      [tenant, pedido, de, para, nova, causa, eventoId, ...(para === "entregue" && quemEntrega === "dono" ? ["dono", "painel-1"] : ACTOR_DA_TRANSICAO(para))],
     );
     await admin.query("COMMIT");
     return Number(nova);
@@ -222,8 +223,8 @@ async function transitar(
   }
 }
 
-/** Uma encomenda de 12 000 Kz entregue com confirmação do cliente. Devolve `[id, versão]`. */
-async function entregue(tenant: string, comprador: string): Promise<[string, number]> {
+/** Uma encomenda de 12 000 Kz entregue, com a palavra do cliente ou a do dono. Devolve `[id, versão]`. */
+async function entregue(tenant: string, comprador: string, por: "cliente" | "dono" = "cliente", antes?: (id: string) => Promise<void>): Promise<[string, number]> {
   const pedido = (
     await admin.query<{ id: string }>(
       "INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot) " +
@@ -234,8 +235,29 @@ async function entregue(tenant: string, comprador: string): Promise<[string, num
   let v = await transitar(tenant, pedido, "criada", "aguarda_pagamento", 1, "charge.issued");
   v = await transitar(tenant, pedido, "aguarda_pagamento", "paga", v, "payment.confirmed", await paidConsumidoPeloTrust(tenant, pedido));
   await abrirJanela(tenant, comprador);
-  v = await transitar(tenant, pedido, "paga", "entregue", v, "levantamento");
+  await antes?.(pedido);
+  v = await transitar(tenant, pedido, "paga", "entregue", v, "levantamento", null, por);
   return [pedido, v];
+}
+
+/**
+ * Uma encomenda que **a loja** deu por levantada, com o que o cliente respondeu ao «Recebeu?» (KAM-675).
+ * As respostas passam pela guarda da base: só numa entrega feita, com a janela dele aberta.
+ */
+async function levantadaPelaLoja(tenant: string, comprador: string, ...respostas: boolean[]): Promise<void> {
+  const [pedido] = await entregue(tenant, comprador, "dono", async (id) => {
+    await admin.query("UPDATE platform.orders_mirror SET entrega_modo = 'levantamento' WHERE id = $1", [id]);
+    await admin.query(
+      "INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) VALUES ($1, $2, now(), 'loja', 'dono', 'painel-1')",
+      [tenant, id],
+    );
+    await admin.query("UPDATE platform.order_preparations SET estado = 'pronta', version = 2 WHERE order_id = $1", [id]);
+    await admin.query(
+      "INSERT INTO platform.order_deliveries (tenant_id, order_id, estado, recebido_por, actor_kind, actor_id) VALUES ($1, $2, 'entregue', 'cliente', 'dono', 'painel-1')",
+      [tenant, id],
+    );
+  });
+  for (const r of respostas) await admin.query("UPDATE platform.order_deliveries SET recebeu = $1 WHERE order_id = $2", [r, pedido]);
 }
 
 async function nivel(tenant: string): Promise<{ nivel: number; motivo: string } | null> {
@@ -394,6 +416,32 @@ describe("a confiança gradual a correr contra a base", () => {
     assert.deepEqual(await nivel(outro), { nivel: 0, motivo: "k1_completo" });
   });
 
+  it("KAM-675: cinco entregas marcadas pela loja não sobem ninguém", async () => {
+    const tenant = await tenantComK1("so-a-loja");
+    const p = processo({ diasAFrente: 20 });
+    // A primeira volta só dá o nível 0: sem ela, o ensaio passava com qualquer regra.
+    await p.cicloDaConfianca.correr();
+    for (let i = 0; i < 5; i++) await entregue(tenant, await contacto(tenant), "dono");
+    await p.cicloDaConfianca.correr();
+    assert.deepEqual(await nivel(tenant), { nivel: 0, motivo: "k1_completo" });
+  });
+
+  it("KAM-675: sobe quem tem cinco clientes a dizer que receberam; um «não» e o silêncio não contam", async () => {
+    const [sim, umNao, umCalado, emendado] = [
+      await tenantComK1("cinco-sim"), await tenantComK1("um-nao"), await tenantComK1("um-calado"), await tenantComK1("emendado"),
+    ];
+    const p = processo({ diasAFrente: 20 });
+    await p.cicloDaConfianca.correr();
+    for (const [tenant, quinta] of [[sim, [true]], [umNao, [true, false]], [umCalado, []], [emendado, [false, true]]] as const) {
+      for (let i = 0; i < 4; i++) await levantadaPelaLoja(tenant, await contacto(tenant), true);
+      await levantadaPelaLoja(tenant, await contacto(tenant), ...quinta);
+    }
+    await p.cicloDaConfianca.correr();
+    const nivel1 = { nivel: 1, motivo: "historico_independente" };
+    const nivel0 = { nivel: 0, motivo: "k1_completo" };
+    assert.deepEqual([await nivel(sim), await nivel(umNao), await nivel(umCalado), await nivel(emendado)], [nivel1, nivel0, nivel0, nivel1]);
+  });
+
   it("uma limitacao da escada automática desce o tenant na varredura seguinte, sem esperar pelo dia", async () => {
     const tenant = await tenantComK1("sancao");
     const p = processo();
@@ -469,7 +517,7 @@ describe("a confiança gradual a correr contra a base", () => {
         [tenant],
       )
     ).rows.map((l) => l.actor_id);
-    assert.deepEqual(actor, ["sistema:2026-11-16.1"]);
+    assert.deepEqual(actor, [`sistema:${CONFIGURACAO_DA_CONFIANCA.versao}`]);
   });
 
   it("o order.delivered repetido recalcula duas vezes e escreve uma", async () => {

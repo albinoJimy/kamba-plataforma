@@ -27,6 +27,7 @@ import {
   mudarPlano,
   somarDias,
 } from "../src/pagamentos/index.ts";
+import { DIREITOS_DO_PLANO } from "../src/provisioning/planos.ts";
 import { FakeSmsProvider, SmsError } from "../src/sms/index.ts";
 import { activarTenant, criarCanal, criarTenant, ligar, poolDe } from "./apoio.ts";
 
@@ -581,6 +582,24 @@ describe("a régua de cobrança contra a base", () => {
     } finally {
       await ligacao.query("ROLLBACK");
       ligacao.release();
+    }
+  });
+
+  it("KAM-439: quem passa a ter assinatura fica com os limites do plano pago, uma vez, e o que é da loja fica", async () => {
+    const limites = async (t: string) =>
+      uma("SELECT t.plano, e.limites, (SELECT count(*)::int FROM platform.audit_log a WHERE a.tenant_id = t.id AND a.action = 'price.update' AND a.entity = 'tenants') AS rasto FROM platform.tenants t JOIN platform.entitlements e ON e.tenant_id = t.id AND e.modulo = 'vendedor' WHERE t.id = $1", [t]);
+    const com = async (plano: string, ativo = true) => {
+      const t = await loja();
+      await admin.query("UPDATE platform.tenants SET plano = $2 WHERE id = $1", [t, plano]);
+      await admin.query("INSERT INTO platform.entitlements (tenant_id, modulo, ativo, limites) VALUES ($1, 'vendedor', $2, $3)", [t, ativo, { manual_max_minor: 5_000_000, prazo_reclamacao_dias: 7 }]);
+      return t;
+    };
+    const [paga, deOutroPlano, semVenda] = [await com("free"), await com("catalogo"), await com("free", false)];
+    await volta(no(-1));
+    await volta(no(0));
+    assert.deepEqual(await limites(paga), { plano: "vendedor", limites: { ...DIREITOS_DO_PLANO["vendedor"]!["vendedor"], prazo_reclamacao_dias: 7 }, rasto: 1 });
+    for (const [t, plano] of [[deOutroPlano, "catalogo"], [semVenda, "free"]] as const) {
+      assert.deepEqual(await limites(t), { plano, limites: { manual_max_minor: 5_000_000, prazo_reclamacao_dias: 7 }, rasto: 0 });
     }
   });
 

@@ -57,9 +57,9 @@ COMO_DO_NO = {"entrada", "pais"}
 #: antiga que continue no Secret nao chega ao Pod.
 DA_IMAGEM = frozenset({"KAMBA_COMMIT_SHA"})
 
-#: Os que o `segredos` gera e sem os quais a pilha se instala na mesma: a senha da pagina dos gestores (KAM-653). O Pod que
-#: a le arranca sem ela, e a pagina fica desligada. Os mesmos do `DO_BOOTSTRAP_SE_HOUVER`, e um ensaio compara-os.
-OPCIONAIS = frozenset({"KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"})
+#: Os que o `segredos` gera e sem os quais a pilha se instala na mesma: as senhas da pagina dos gestores (KAM-653, KAM-654). O Pod que
+#: as le arranca sem elas, e a pagina fica desligada. Os mesmos do `DO_BOOTSTRAP_SE_HOUVER`, e um ensaio compara-os.
+OPCIONAIS = frozenset({"KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD"})
 
 #: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
 DO_BATCH = (

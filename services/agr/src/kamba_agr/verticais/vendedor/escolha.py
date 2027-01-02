@@ -13,7 +13,7 @@ from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
 from .meios import escreveu_um_meio
 from .perguntas import opcoes_abertas
 from .quantidade import (
-    POR_PERGUNTAR,
+    corrige_a_quantidade, POR_PERGUNTAR,
     SEM_QUANTIDADE,
     UNIDADES_DE_VENDA,
     Leitura,
@@ -108,7 +108,7 @@ def quantidade_do_artigo_mostrado(
     )
     if no_carrinho and (carrinho.get("draft_gasto") or carrinho.get("criacao_incerta")):
         return None
-    leitura = ler_quantidade(dito, artigo["nome"])
+    leitura = corrige_a_quantidade(dito) or ler_quantidade(dito, artigo["nome"])  # KAM-674: «são 3»
     if leitura == SEM_QUANTIDADE:
         return None
     if (

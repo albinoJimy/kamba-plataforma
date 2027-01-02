@@ -144,6 +144,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "saida.reagendar",
     { order_id: UUID, contact_id: UUID, dia: "2026-12-26", periodo: "manha" },
   ],
+  ["/internal/confirm-receipt", "saida.responderSeRecebeu", { order_id: UUID, contact_id: UUID, recebeu: true }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */

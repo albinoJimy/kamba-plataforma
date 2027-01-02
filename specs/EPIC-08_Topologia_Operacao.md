@@ -5088,6 +5088,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, que `prod` não liga | — |
 | `com` | `COM_CANCELAMENTO` | Bandeira do KAM-399, que `prod` não liga | — |
 | `com` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, que `prod` não liga; pede a `COM_PREPARACAO` | — |
+| `com` | `COM_PERGUNTA_SE_RECEBEU` | Bandeira do KAM-675, que `prod` não liga; pede a `COM_SAIDA_E_ENTREGA` | — |
 | `com` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que o *job* `lembretes` lê, e não o serviço | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |

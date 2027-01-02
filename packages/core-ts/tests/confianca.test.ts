@@ -57,6 +57,8 @@ import { ProviderError } from "../src/pagamentos/tipos.ts";
 import type { Independencia, RestricoesEmVigor } from "../src/trust/contrato.ts";
 
 const C = CONFIGURACAO_DA_CONFIANCA;
+/** O nível 2 aberto, como o KAM-677 o há de abrir. */
+const ABERTO: ConfiguracaoDaConfianca = { ...C, niveis: { ...C.niveis, 2: { ...C.niveis[2], atribuivel: true } } };
 const DIA = 86_400_000;
 const AGORA = new Date("2026-11-16T12:00:00.000Z");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -105,7 +107,7 @@ describe("configuracao: tudo proposta, e versionada", () => {
 
   it("a tabela de limites diz a origem e o calibrado_em de cada valor (criterio 8)", () => {
     const linhas = tabelaDeLimites();
-    assert.equal(linhas.length, 8);
+    assert.equal(linhas.length, 13);
     for (const l of linhas) {
       assert.equal(l.origem, "proposta", l.chave);
       assert.equal(l.calibradoEm, null, l.chave);
@@ -113,9 +115,20 @@ describe("configuracao: tudo proposta, e versionada", () => {
     }
   });
 
-  it("recusa o nivel 2 atribuivel, tectos que nao crescem e uma versao sem forma", () => {
-    const comNivel2: ConfiguracaoDaConfianca = { ...C, niveis: { ...C.niveis, 2: { ...C.niveis[2], atribuivel: true } } };
-    assert.throws(() => validarConfiguracao(comNivel2), ConfiguracaoInvalidaError);
+  it("o nivel 2 pede 20 pedidos a 10 compradores em 60 dias", () => {
+    const { pedidosParaSubir, compradoresDistintos, janelaMovelDias, janelaAntiFraudeDias, valorMinimoMinor } = C.patamaresDoNivel2;
+    assert.deepEqual(
+      [pedidosParaSubir, compradoresDistintos, janelaMovelDias, janelaAntiFraudeDias, valorMinimoMinor].map((v) => String(v.valor)),
+      ["20", "10", "60", "14", "1000000"],
+    );
+    const mau: ConfiguracaoDaConfianca = {
+      ...C,
+      patamaresDoNivel2: { ...C.patamaresDoNivel2, compradoresDistintos: { ...C.patamaresDoNivel2.compradoresDistintos, valor: 21 } },
+    };
+    assert.throws(() => validarConfiguracao(mau), ConfiguracaoInvalidaError);
+  });
+
+  it("recusa tectos que nao crescem e uma versao sem forma", () => {
     const invertido: ConfiguracaoDaConfianca = {
       ...C,
       niveis: { ...C.niveis, 1: { ...C.niveis[1], tectoPedidoMinor: C.niveis[0].tectoPedidoMinor } },
@@ -135,8 +148,8 @@ describe("elegibilidade (unit)", () => {
   const marco = diasAntes(60);
 
   it("o valor minimo e inclusivo: 10 000 Kz conta, um centimo abaixo nao", () => {
-    assert.deepEqual(avaliarPedido(pedido({ valorMinor: 1_000_000n }), C, AGORA, marco), { conta: true });
-    assert.deepEqual(avaliarPedido(pedido({ valorMinor: 999_999n }), C, AGORA, marco), {
+    assert.deepEqual(avaliarPedido(pedido({ valorMinor: 1_000_000n }), C.patamares, AGORA, marco), { conta: true });
+    assert.deepEqual(avaliarPedido(pedido({ valorMinor: 999_999n }), C.patamares, AGORA, marco), {
       conta: false,
       motivo: "abaixo_do_valor_minimo",
     });
@@ -144,29 +157,29 @@ describe("elegibilidade (unit)", () => {
 
   it("a janela anti-fraude: aos 14 dias exactos conta, um milissegundo antes nao", () => {
     const exacto = new Date(AGORA.getTime() - 14 * DIA);
-    assert.equal(avaliarPedido(pedido({ entregueEm: exacto }), C, AGORA, marco).conta, true);
+    assert.equal(avaliarPedido(pedido({ entregueEm: exacto }), C.patamares, AGORA, marco).conta, true);
     const cedo = new Date(exacto.getTime() + 1);
-    assert.deepEqual(avaliarPedido(pedido({ entregueEm: cedo }), C, AGORA, marco), {
+    assert.deepEqual(avaliarPedido(pedido({ entregueEm: cedo }), C.patamares, AGORA, marco), {
       conta: false,
       motivo: "janela_anti_fraude_aberta",
     });
   });
 
   it("a janela movel: um pedido que amadureceu ha 30 dias ja nao conta", () => {
-    assert.deepEqual(avaliarPedido(pedido({ entregueEm: diasAntes(44) }), C, AGORA, marco), {
+    assert.deepEqual(avaliarPedido(pedido({ entregueEm: diasAntes(44) }), C.patamares, AGORA, marco), {
       conta: false,
       motivo: "fora_da_janela_movel",
     });
-    assert.equal(avaliarPedido(pedido({ entregueEm: diasAntes(43) }), C, AGORA, marco).conta, true);
+    assert.equal(avaliarPedido(pedido({ entregueEm: diasAntes(43) }), C.patamares, AGORA, marco).conta, true);
   });
 
   it("sem confirmacao do cliente, anterior ao marco ou com disputa nao conta", () => {
-    assert.equal(avaliarPedido(pedido({ confirmadoPeloCliente: false }), C, AGORA, marco).conta, false);
-    assert.deepEqual(avaliarPedido(pedido({ entregueEm: diasAntes(20) }), C, AGORA, diasAntes(20)), {
+    assert.equal(avaliarPedido(pedido({ confirmadoPeloCliente: false }), C.patamares, AGORA, marco).conta, false);
+    assert.deepEqual(avaliarPedido(pedido({ entregueEm: diasAntes(20) }), C.patamares, AGORA, diasAntes(20)), {
       conta: false,
       motivo: "anterior_ao_marco",
     });
-    assert.deepEqual(avaliarPedido(pedido({ disputaNaJanela: true }), C, AGORA, marco), {
+    assert.deepEqual(avaliarPedido(pedido({ disputaNaJanela: true }), C.patamares, AGORA, marco), {
       conta: false,
       motivo: "disputa",
     });
@@ -174,11 +187,11 @@ describe("elegibilidade (unit)", () => {
 
   it("subir pede pedidos e compradores distintos: 5 de 3 sobe, 5 de 2 nao", () => {
     const tres = ["x", "y", "z", "x", "y"].map((c, i) => pedido({ compradorRef: c, criadoEm: diasAntes(25 - i) }));
-    assert.deepEqual(contar(tres, C, AGORA, marco), { pedidos: 5, compradores: 3 });
-    assert.equal(cumpreSubida(contar(tres, C, AGORA, marco), C), true);
+    assert.deepEqual(contar(tres, C.patamares, AGORA, marco), { pedidos: 5, compradores: 3 });
+    assert.equal(cumpreSubida(contar(tres, C.patamares, AGORA, marco), C.patamares), true);
     const dois = ["x", "y", "x", "y", "x"].map((c, i) => pedido({ compradorRef: c, criadoEm: diasAntes(25 - i) }));
-    assert.equal(cumpreSubida(contar(dois, C, AGORA, marco), C), false);
-    assert.equal(cumpreSubida({ pedidos: 4, compradores: 4 }, C), false);
+    assert.equal(cumpreSubida(contar(dois, C.patamares, AGORA, marco), C.patamares), false);
+    assert.equal(cumpreSubida({ pedidos: 4, compradores: 4 }, C.patamares), false);
   });
 
   it("o dia da rajada e o de Luanda (UTC+1, sem hora de Verao)", () => {
@@ -240,7 +253,12 @@ class Memoria implements RepositorioDeConfianca {
   }
 }
 
-function servico(m: Memoria, restricoes: (t: string) => RestricoesEmVigor = () => SEM_SANCAO) {
+function servico(
+  m: Memoria,
+  restricoes: (t: string) => RestricoesEmVigor = () => SEM_SANCAO,
+  configuracao: ConfiguracaoDaConfianca = C,
+  visitada?: (t: string) => Promise<boolean>,
+) {
   return new ServicoDeConfianca({
     repositorio: m,
     independencia: {
@@ -249,6 +267,8 @@ function servico(m: Memoria, restricoes: (t: string) => RestricoesEmVigor = () =
     },
     restricoes: { restricoes: async (t) => restricoes(t) },
     consumidorDeTrust: "trust",
+    configuracao,
+    ...(visitada === undefined ? {} : { visitada }),
     relogio: () => m.agora,
   });
 }
@@ -347,6 +367,76 @@ describe("integracao: o ciclo 0 -> 1 -> descida por disputa", () => {
   });
 });
 
+describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
+  const NIVEL_UM: NivelGravado = { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente", desde: diasAntes(100) };
+
+  /** `pedidos` que contam, de `compradores`, em dias diferentes, todos dentro dos 60 dias. */
+  function noUm(pedidos: number, compradores: number, campos: (i: number) => Partial<PedidoCandidato> = () => ({})): Memoria {
+    const m = new Memoria();
+    m.niveis.set(A, NIVEL_UM);
+    for (let i = 0; i < pedidos; i++) {
+      m.juntar(A, { compradorRef: `c${i % compradores}`, criadoEm: diasAntes(55 - i), entregueEm: diasAntes(50 - i), ...campos(i) });
+    }
+    return m;
+  }
+  const subir = (m: Memoria, c = ABERTO, visita: ((t: string) => Promise<boolean>) | undefined = async (t) => t === A) =>
+    servico(m, undefined, c, visita).recalcular(A);
+
+  it("20 entregas a 10 compradores sobem aos 500 000 Kz; 19, ou 9 compradores, nao", async () => {
+    const m = noUm(20, 10);
+    assert.deepEqual(await subir(m), { tenantId: A, nivel: 2, mudou: true, motivo: "historico_independente" });
+    assert.equal(m.niveis.get(A)?.tectoPedidoMinor, 50_000_000n);
+    assert.equal((await subir(noUm(19, 10))).nivel, 1);
+    assert.equal((await subir(noUm(20, 9))).nivel, 1);
+    assert.equal((await subir(noUm(20, 10), C)).nivel, 1, "com o nivel 2 fechado");
+  });
+
+  it("sem visita registada, nenhum historico chega ao 2; e uma visita sem historico tambem nao", async () => {
+    assert.equal((await subir(noUm(40, 20), ABERTO, async () => false)).nivel, 1);
+    assert.equal((await servico(noUm(40, 20), undefined, ABERTO).recalcular(A)).nivel, 1, "sem quem leia a visita");
+    assert.equal((await subir(noUm(1, 1))).nivel, 1);
+  });
+
+  it("uma entrega fora dos 60 dias, com disputa, ou anterior ao nivel 1 nao conta", async () => {
+    // Madura há 60 dias exactos: saiu da janela.
+    assert.equal((await subir(noUm(20, 10, (i) => (i === 0 ? { entregueEm: diasAntes(74) } : {})))).nivel, 1);
+    assert.equal((await subir(noUm(20, 10, (i) => (i === 0 ? { entregueEm: diasAntes(73) } : {})))).nivel, 2);
+    assert.equal((await subir(noUm(20, 10, (i) => ({ disputaNaJanela: i === 7 })))).nivel, 1);
+    const m = noUm(20, 10);
+    m.niveis.set(A, { ...NIVEL_UM, desde: diasAntes(45) });
+    assert.equal((await subir(m)).nivel, 1, "as que o levaram ao 1 nao servem outra vez");
+  });
+
+  it("um degrau de cada vez: com historico para o 2, quem esta no 0 chega ao 1", async () => {
+    const m = noUm(20, 10);
+    m.niveis.set(A, { ...NIVEL_ZERO, desde: diasAntes(100) });
+    assert.equal((await subir(m)).nivel, 1);
+    assert.equal((await subir(m)).nivel, 1, "e nao sobe outra vez com as mesmas entregas");
+  });
+
+  it("do 2 desce-se ao 0 por sancao, disputa ou sinal; e ao 1 quando ele se fecha", async () => {
+    const noDois = (): Memoria => {
+      const m = new Memoria();
+      m.niveis.set(A, { ...NIVEL_UM, nivel: 2, tectoPedidoMinor: 50_000_000n, desde: diasAntes(10) });
+      return m;
+    };
+    const ontem = diasAntes(1);
+    const disputa = noDois();
+    disputa.negativos.set(A, { ultimaDisputaAceite: ontem, ultimoSinalAlto: null });
+    const sinal = noDois();
+    sinal.negativos.set(A, { ultimaDisputaAceite: null, ultimoSinalAlto: ontem });
+    for (const c of [ABERTO, C]) {
+      assert.deepEqual([(await servico(noDois(), () => LIMITACAO, c).recalcular(A)).nivel], [0]);
+    }
+    assert.deepEqual(await subir(disputa), { tenantId: A, nivel: 0, mudou: true, motivo: "disputa_aceite" });
+    assert.deepEqual(await subir(sinal), { tenantId: A, nivel: 0, mudou: true, motivo: "sinal_alto" });
+    assert.equal((await subir(noDois())).mudou, false, "aberto, fica onde esta");
+    const fechado = noDois();
+    assert.deepEqual(await subir(fechado, C), { tenantId: A, nivel: 1, mudou: true, motivo: "recalibracao" });
+    assert.equal(fechado.niveis.get(A)?.tectoPedidoMinor, 15_000_000n);
+  });
+});
+
 describe("isolamento: A nunca afecta B", () => {
   it("os pedidos e a subida de A nao sobem B, e a sancao de B nao desce A", async () => {
     const m = new Memoria();
@@ -387,7 +477,7 @@ describe("adversarial", () => {
     for (const c of ["x", "x", "x", "y", "z"]) {
       m.juntar(A, { compradorRef: c, criadoEm: dia, entregueEm: diasAntes(20) });
     }
-    assert.deepEqual(contar(m.pedidos.get(A) ?? [], C, AGORA, NIVEL_ZERO.desde), { pedidos: 3, compradores: 3 });
+    assert.deepEqual(contar(m.pedidos.get(A) ?? [], C.patamares, AGORA, NIVEL_ZERO.desde), { pedidos: 3, compradores: 3 });
     assert.equal((await servico(m).recalcular(A)).nivel, 0);
   });
 

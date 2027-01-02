@@ -372,6 +372,61 @@ def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = Fal
     return Leitura(1) if artigo else SEM_QUANTIDADE
 
 
+#: KAM-674. As partes de uma frase que **so** corrige o numero de antes. A frase casa inteira: um numero solto numa frase
+#: pode ser a posicao de uma lista («a 2, por favor»), uma hora («passa às 3»), um preco («faz a 8000») ou um tamanho.
+_N: Final = r"(\d{1,5}|(?:" + "|".join(sorted(PALAVRAS_DE_NUMERO - {"e", "mil"}, key=len, reverse=True)) + r")(?: e [a-z]+)?)"
+_SEP: Final = r"[\s,.;:!]+"
+_ANTES_DE_CORRIGIR: Final = (
+    r"^\W*(?:(?:nao(?= ?[,.;])|afinal|alias|desculpa|desculpe|olha|entao|melhor|ah|digo|mas|ok|sim|na verdade|mano|mana|chefe|kota|"
+    rf"enganei(?:-| )me|me enganei|nao (?:e|sao|era|eram|quero) {_N.replace('(', '(?:', 1)})(?:{_SEP}))*"
+)
+_UNIDADE: Final = rf"(?:\s+(?:{'|'.join(sorted(UNIDADES_DE_VENDA - {'dessas', 'desses', 'delas', 'deles'}, key=len, reverse=True))}))?"
+_DEPOIS_DE_CORRIGIR: Final = (
+    rf"{_UNIDADE}(?:{_SEP}(?:so|apenas|afinal|entao|por favor|pf|pfv|faz favor|obrigad[oa]|mano|mana|chefe|kota))*\W*$"
+)
+_E_O_TOTAL: Final = r"(?:sao|eram?|vao ser|vai ser|ficam?|e (?:so|apenas))(?: (?:so|apenas|antes))*"
+_MUDA_PARA: Final = (
+    r"(?:(?:muda|mude|mudar|altera|altere|alterar|passa|passe|corrige|corrija|aumenta|aumente|diminui|baixa|reduz)"
+    r"(?: (?:isso|isto|a quantidade))? (?:para|pra)|(?:poe|ponha|mete|meta|coloca|coloque)(?: (?:antes|so))?)"
+)
+_QUER_ANTES: Final = (
+    r"(?:(?:quero|queria|levo|prefiro|fico com|vou querer) (?:antes|so|apenas|afinal)|(?:antes|so|apenas)(?: (?:quero|queria|levo))?)"
+)
+_CORRIGE_TUDO: Final = re.compile(rf"{_ANTES_DE_CORRIGIR}(?:{_E_O_TOTAL}|(?P<muda>{_MUDA_PARA})) (?P<n>{_N[1:]}{_DEPOIS_DE_CORRIGIR}")
+#: «Quero só 2», «afinal quero 2».
+_CORRIGE_O_QUE_QUER: Final = re.compile(
+    rf"(?:{_ANTES_DE_CORRIGIR}{_QUER_ANTES}|^\W*afinal{_SEP}(?:quero|queria|levo)) (?P<n>{_N[1:]}{_DEPOIS_DE_CORRIGIR}"
+)
+#: Com dois numeros nao se adivinha qual: pergunta-se.
+_CORRIGE_COM_DOIS: Final = re.compile(
+    rf"{_ANTES_DE_CORRIGIR}(?:(?:{_E_O_TOTAL}|{_MUDA_PARA}|{_QUER_ANTES}) {_N} ou {_N}"
+    rf"|em vez d[aeo]s? {_N}{_SEP}(?:(?:quero|queria|sao|poe|muda para|antes){_SEP})*{_N}"
+    rf"|(?:quero|queria|sao|poe) {_N} em vez d[aeo]s? {_N}){_DEPOIS_DE_CORRIGIR}"
+)
+#: «Muda para 42» tanto pode ser o tamanho. *Proposta*.
+_MUITAS_PARA_MUDAR: Final = 20
+
+
+def corrige_a_quantidade(texto: str) -> Leitura | None:
+    """O novo numero de unidades, se a mensagem **so** corrige o de antes, sem dizer o artigo; `None` se nao (KAM-674).
+
+    >>> [corrige_a_quantidade(t) for t in ("afinal são 3", "muda para três", "quero 3", "passa às 3")]
+    [Leitura(valor=3, duvida=False, acima=False), Leitura(valor=3, duvida=False, acima=False), None, None]
+    """
+    if "?" in texto:
+        return None
+    dito = re.sub(r"\s+", " ", _normalizar(texto))
+    if _CORRIGE_COM_DOIS.match(dito):
+        return POR_PERGUNTAR
+    casa = _CORRIGE_TUDO.match(dito) or _CORRIGE_O_QUE_QUER.match(dito)
+    if casa is None:
+        return None
+    lida = ler_quantidade(casa["n"], resposta=True)
+    if lida.valor is not None and lida.valor > _MUITAS_PARA_MUDAR and casa.groupdict().get("muda"):
+        return POR_PERGUNTAR
+    return None if lida == SEM_QUANTIDADE else lida
+
+
 def comeca_por_quantidade(texto: str, *, com_carrinho: bool = False) -> bool:
     """Se uma das mensagens **abre** com a quantidade: «200 camisas», «duas da azul».
 
@@ -408,6 +463,7 @@ __all__ = [
     "POR_PERGUNTAR",
     "SEM_QUANTIDADE",
     "comeca_por_quantidade",
+    "corrige_a_quantidade",
     "UNIDADES_DE_VENDA",
     "ler_quantidade",
     "nucleo_do_nome",

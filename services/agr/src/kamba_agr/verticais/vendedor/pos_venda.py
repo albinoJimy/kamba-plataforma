@@ -7,7 +7,9 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...encomenda_expirada import EXPIRADA
+from ...escolhas import frase_limpa
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR
+from ...tls.saida_da_encomenda import diz_que_nao_recebeu
 from ...validador.render import PREFIXO_DE_PAGO
 from .apoio import (
     Dependencias,
@@ -28,6 +30,7 @@ from .encomendas import (
     POR_PAGAR,
     ler_abertas,
     lista,
+    por_confirmar,
     prazo_terminado,
     toque_da_encomenda,
     ultima_com_comprovativo,
@@ -121,11 +124,22 @@ def order_status(deps: Dependencias):
             achado = _REFERENCIA.search(texto)
             referencia = achado.group(1) if achado is not None else None
         if referencia is None and abertas is not None:
+            if diz_que_nao_recebeu(frase_limpa(texto)):
+                # KAM-675. Com outro pedido por concluir, falava-se so desse, e a queixa perdia-se.
+                entregues = await por_confirmar(deps, estado)
+                vistos = {e.numero_publico for e in entregues}
+                todas = (*entregues, *(a for a in abertas if a.numero_publico not in vistos))
+                if entregues:
+                    return await uma(deps, estado, todas[0]) if len(todas) == 1 else lista(deps, todas)
             if not abertas:
                 if deps.comprovativo and pede_o_comprovativo(texto):
                     paga = await ultima_com_comprovativo(deps, estado)
                     if paga is not None:
-                        return await uma(deps, estado, paga)
+                        return await uma(deps, estado, paga, so_o_comprovativo=True)
+                else:
+                    entregues = await por_confirmar(deps, estado)
+                    if entregues:
+                        return await uma(deps, estado, entregues[0])
                 return {"avisos": _avisos_com(estado, SEM_PEDIDOS_POR_CONCLUIR)}
             if len(abertas) == 1:
                 return await uma(deps, estado, abertas[0], pagou=declarou)
@@ -154,7 +168,16 @@ def order_status(deps: Dependencias):
             # A correccao e um aviso proprio, e vale nos **dois** modos: o
             # cliente ouve a pergunta em vez de uma frase de catalogo.
             return {"avisos": _avisos_com(estado, REFERENCIA_EM_FALTA)}
+        if abertas is not None and not (deps.comprovativo and pede_o_comprovativo(texto)):
+            entregue = await _entregue(estado, referencia.upper())
+            if entregue is not None:
+                return entregue
         return await _pela_referencia(estado, referencia)
+
+    async def _entregue(estado: dict[str, Any], numero: str) -> dict[str, Any] | None:
+        """KAM-675: a consulta de um pedido ja entregue, com a pergunta que ficou por responder."""
+        desta = [e for e in await por_confirmar(deps, estado) if e.numero_publico == numero]
+        return await uma(deps, estado, desta[0]) if desta else None
 
     async def _pelo_toque(estado: dict[str, Any], prefixo: str, numero: str) -> dict[str, Any]:
         """Uma linha tocada: ver o pedido, ou dizer que foi esse que se pagou (KAM-409).
@@ -168,6 +191,10 @@ def order_status(deps: Dependencias):
         # corre na base do AGR e so casa um pedido deste contacto (com a flag que o faz usar o
         # numero).
         as_cegas = abertas is None and prefixo == PREFIXO_DE_PAGO and deps.paguei_escolhe_o_pedido
+        if encomenda is None and abertas is not None and prefixo != PREFIXO_DE_PAGO:
+            entregue = await _entregue(estado, numero)
+            if entregue is not None:
+                return entregue
         if encomenda is None and not as_cegas:
             consultada = await _pela_referencia(estado, numero)
             dados = (consultada.get("draft") or {}).get("dados") or {}
