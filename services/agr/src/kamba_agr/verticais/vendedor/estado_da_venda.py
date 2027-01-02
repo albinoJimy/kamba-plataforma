@@ -29,6 +29,7 @@ from ...saida import (
 )
 from ...tls.estado_da_venda import PassoDaVenda
 from ...validador.render import PREFIXO_DE_RESULTADO, PREFIXO_DE_VARIANTE
+from . import ponto_da_compra
 from .apoio import _botao_do_turno, _mensagens_deste_turno, _opcao_do_turno
 from .arestas import (
     ARTIGO_EM_FALTA,
@@ -47,6 +48,7 @@ from .arestas import (
 )
 from .cancelar_encomenda import numero_do_toque
 from .entrega import em_falta
+from .identificacao import passo_aberto
 from .leitura import e_saudacao
 from .sugestoes import sugeridos_no_turno
 
@@ -164,6 +166,25 @@ def passo_do_turno(fim: Any, agora: float) -> PassoDaVenda | None:
     if textos and all(e_saudacao(t) for t in textos) and not ha_carrinho:
         return PassoDaVenda(ATENDIMENTO_INICIAL, so_a_partir_de=_ANTES_DE_ESCOLHER)
     return PassoDaVenda(IDENTIFICACAO_DA_INTENCAO, so_a_partir_de=_SEM_NADA_COMECADO)
+
+
+def passo_com_o_detalhe(fim: Any, agora: float) -> PassoDaVenda | None:
+    """O `passo_do_turno`, com o que se perguntou na entrega e nos dados (KAM-663).
+
+    Sao os dois passos com varias perguntas: sem isto nao se sabe se a compra parou na zona ou na morada.
+    """
+    passo = passo_do_turno(fim, agora)
+    if passo is None:
+        return None
+    detalhe = None
+    if passo.estado == IDENTIFICACAO_DO_CLIENTE:
+        aberto = passo_aberto(fim, agora)
+        detalhe = None if aberto is None else ponto_da_compra.dos_dados(aberto)
+    elif passo.estado == ESCOLHA_DA_ENTREGA:
+        falta = em_falta((fim.get("cart") or {}).get("entrega"))
+        detalhe = ponto_da_compra.PONTO_DE_LEVANTAMENTO if falta is None else ponto_da_compra.da_entrega(falta)
+    # Por extenso: o arranque recusa um `replace` nas verticais, por causa do `MinimisedText`.
+    return PassoDaVenda(passo.estado, passo.encomenda, passo.declarada, passo.so_a_partir_de, detalhe)
 
 
 def _encomenda_a_pagar(fim: Mapping[str, Any]) -> str | None:

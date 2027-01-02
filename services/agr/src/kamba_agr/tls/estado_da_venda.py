@@ -11,11 +11,15 @@ seguinte escreve o dele.
 **A retoma le aqui em que ponto estava quem voltou** (KAM-445), no turno em que o cliente so sauda e antes de o passo
 desse turno se escrever: a resposta ja saiu, e nenhum cliente espera por esta leitura. O que ela da vai ao registo tal
 e qual, sem uma linha de codigo por estado.
+
+**O mesmo passo fica tambem na resposta do turno** (KAM-663): a conversa so guarda o ultimo, e a sequencia deles e o que
+diz em que passo as compras param. Le-se pela `platform.abandono_por_passo`.
 """
 
 from __future__ import annotations
 
 import asyncio
+import datetime
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -25,6 +29,7 @@ from kamba_core import tenant_guard
 
 from ..contacto_vigente import contacto_vigente
 from ..contexto import InvocacaoDoAgente
+from ..saida import INICIO_DO_TURNO
 
 #: Quanto o fim de um turno espera pela escrita, com a tranca da conversa tomada. *Proposta*.
 PRAZO_S: Final = 2.0
@@ -66,6 +71,11 @@ SQL_GUARDAR_COM_A_DECLARADA: Final = (
     f"WHERE d.tenant_id = c.tenant_id AND {contacto_vigente('d')} = c.contact_id "
     "AND p.estado = 'pendente_confirmacao' ORDER BY p.atualizado_at DESC, p.id LIMIT 1)"
 )
+#: KAM-663. A resposta do turno reconhece-se pelo inicio dele, que e o que todas levam, qualquer que seja a `chave`.
+SQL_GUARDAR_NA_RESPOSTA: Final = (
+    "UPDATE platform.agent_replies SET passo_da_venda = %s "
+    "WHERE tenant_id = %s AND conversation_id = %s AND turno_iniciado_em = %s"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +89,8 @@ class PassoDaVenda:
     declarada: bool = False
     #: So se escreve se a conversa estiver num destes; `None` escreve sempre.
     so_a_partir_de: tuple[str | None, ...] | None = None
+    #: O que se perguntou dentro do passo (o bairro, o nome), que so a resposta guarda.
+    detalhe: str | None = None
 
 
 def ler(ligacao: Any, tenant_id: str, conversation_id: str) -> str | None:
@@ -90,8 +102,8 @@ def ler(ligacao: Any, tenant_id: str, conversation_id: str) -> str | None:
     return None if linha is None else linha[0]
 
 
-def guardar(ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVenda) -> None:
-    """Escreve o passo. Uma encomenda que nao e deste contacto nao escreve nada."""
+def guardar(ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVenda) -> bool:
+    """Escreve o passo, e diz se o escreveu. Uma encomenda que nao e deste contacto nao escreve nada."""
     quem = (passo.estado, tenant_id, conversation_id)
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(PRAZO_NA_BASE)
@@ -103,6 +115,19 @@ def guardar(ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVe
             partida = passo.so_a_partir_de
             lista = None if partida is None else [e or "" for e in partida]
             cursor.execute(SQL_GUARDAR, (*quem, lista, lista))
+        return bool(cursor.rowcount == 1)
+
+
+def guardar_na_resposta(
+    ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVenda, inicio: datetime.datetime
+) -> None:
+    """Escreve o passo na resposta do turno, **noutra transaccao**: quem a envia tranca a linha enquanto fala com a
+    Meta, e uma espera aqui nao pode desfazer o passo da conversa."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(PRAZO_NA_BASE)
+        cursor.execute(
+            SQL_GUARDAR_NA_RESPOSTA, (passo.detalhe or passo.estado, tenant_id, conversation_id, inicio)
+        )
 
 
 class GuardaDoEstadoDaVenda:
@@ -128,7 +153,9 @@ class GuardaDoEstadoDaVenda:
         self._voltou = voltou
         self._retomou = retomou
 
-    def _guardar(self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, voltou: bool) -> None:
+    def _guardar(
+        self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, voltou: bool, inicio: datetime.datetime | None
+    ) -> None:
         limite = time.monotonic() + PRAZO_DA_LIGACAO_S
         ligacao = self._abrir()
         try:
@@ -139,7 +166,10 @@ class GuardaDoEstadoDaVenda:
                 self._retomou(invocacao.tenant_id, antes or SEM_PASSO)
                 if time.monotonic() > limite:  # A leitura gastou o tempo da escrita.
                     raise TimeoutError
-            guardar(ligacao, invocacao.tenant_id, invocacao.conversation_id, passo)
+            quem = (invocacao.tenant_id, invocacao.conversation_id)
+            # O que a conversa recusou, a resposta nao diz.
+            if guardar(ligacao, *quem, passo) and inicio is not None:
+                guardar_na_resposta(ligacao, *quem, passo, inicio)
         finally:
             ligacao.close()
 
@@ -149,7 +179,10 @@ class GuardaDoEstadoDaVenda:
             passo = self._passo(fim, self._relogio())
             if passo is not None:
                 await asyncio.wait_for(
-                    asyncio.to_thread(self._guardar, invocacao, passo, self._voltou(fim)), PRAZO_S
+                    asyncio.to_thread(
+                        self._guardar, invocacao, passo, self._voltou(fim), INICIO_DO_TURNO.get()
+                    ),
+                    PRAZO_S,
                 )
         except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo
             # A classe, e nunca a mensagem: a do driver pode trazer valores da linha.

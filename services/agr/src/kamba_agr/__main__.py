@@ -92,7 +92,7 @@ from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
 from .verticais.vendedor.entrega import separar_a_morada
-from .verticais.vendedor.estado_da_venda import passo_do_turno
+from .verticais.vendedor.estado_da_venda import passo_com_o_detalhe
 from .verticais.vendedor.identificacao import separar
 from .verticais.vendedor.menu import so_saudou
 from .grafos import (
@@ -1763,7 +1763,7 @@ def main() -> int:
         else None,
         ao_acabar=GuardaDoEstadoDaVenda(
             ligar_para_o_estado_da_venda,
-            passo_do_turno,
+            passo_com_o_detalhe,
             aviso=lambda motivo: log.warn(outcome="estado_da_venda", error_code=motivo),
             # KAM-445: onde estava quem voltou a saudar. So com a retoma ligada.
             voltou=so_saudou if portas_do_grafo.get("menu_de_entrada") else (lambda _fim: False),
