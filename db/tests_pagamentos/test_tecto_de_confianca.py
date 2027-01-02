@@ -108,7 +108,7 @@ class TestTectoNaCobranca(ComTecto):
         cursor.execute("RESET ROLE")
         cursor.execute("SET LOCAL ROLE kamba_batch")
         q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
-        cursor.execute(q.sql, q.args(tenant, 0, str(TECTO), "sancao", "sistema:2026-11-16.1", "2026-11-16.1"))
+        cursor.execute(q.sql, q.args(tenant, 0, str(TECTO), "sancao", "sistema:2026-11-16.1", "2026-11-16.1", None))
         self.assertEqual(len(cursor.fetchall()), 1)
         cursor.execute("RESET ROLE")
         cursor.execute("SET LOCAL ROLE kamba_app")

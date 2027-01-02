@@ -854,6 +854,8 @@ export interface OpcoesDoProcesso {
   readonly aviso?: AvisoAoDono;
   /** As métricas do recálculo da confiança. Por omissão, uma instância nova. */
   readonly metricasDaConfianca?: MetricasDaConfianca;
+  /** KAM-676: escreve o limite do pago e por entregar. Por omissão, desligado. */
+  readonly limitaPorEntregar?: boolean;
   /** As métricas do off-boarding. Por omissão, uma instância nova. */
   readonly metricasDoOffboarding?: MetricasDoOffboarding;
   /** As portas do off-boarding. Por omissão, as sem adaptador (ver a nota do módulo). */
@@ -983,6 +985,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     app: o.app,
     consumidorDeTrust: SUBSCRICAO_DO_TRUST.consumer,
     metricas: metricasDaConfianca,
+    limitaPorEntregar: o.limitaPorEntregar === true,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // O nível com que uma loja nasce (KAM-203). Chama-o a aprovação, se a linha da loja já existir, e a
@@ -1652,6 +1655,8 @@ export async function arrancar(o: {
   readonly app: ConjuntoSql;
   readonly log: Pick<Logger, "info" | "warn" | "error">;
   readonly inicioDaAmostragem: Date | null;
+  /** O limite do pago e por entregar (KAM-676). Por omissão, desligado. */
+  readonly limitaPorEntregar?: boolean;
   /** As portas do off-boarding (KAM-218). Por omissão, as sem adaptador. */
   readonly portasDoOffboarding?: PortasDoCiclo;
   /** O cofre dos segredos do atendimento (KAM-448). */
@@ -1692,6 +1697,7 @@ export async function arrancar(o: {
     log: o.log,
     inicioDaAmostragem: o.inicioDaAmostragem,
     ambiente: o.ambiente,
+    ...(o.limitaPorEntregar === undefined ? {} : { limitaPorEntregar: o.limitaPorEntregar }),
     ...(o.provisionamento === undefined ? {} : { provisionamento: o.provisionamento }),
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
     ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),

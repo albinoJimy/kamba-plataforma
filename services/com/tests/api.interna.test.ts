@@ -262,6 +262,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         escalao: "TIER_1K",
         nivel: 1,
         tectoPedidoMinor: 5_000_000n,
+        porEntregar: null,
         currency: "AOA",
         avisos: ["conduta_em_analise"],
         ownerChannelWa: null,

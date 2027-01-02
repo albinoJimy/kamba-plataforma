@@ -195,7 +195,9 @@ async function _naoSePodeCobrar(
   const conferido = await deps.transaccao(tenantId, async (bd) => {
     const conta = async (provider: string, estados: readonly string[]) =>
       (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, provider, [...estados]])).rows[0];
-    const daLoja = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0]?.tecto_pedido_minor;
+    const daLoja = (
+      await bd.query(SQL_TECTO_DA_LOJA, [tenantId, METODO_DO_MEIO[meio] === "cod", total.toString(), orderId])
+    ).rows[0]?.tecto_pedido_minor;
     const acima = daLoja === null || daLoja === undefined || total > BigInt(String(daLoja));
     if (METODO_DO_MEIO[meio] === "referencia") {
       const doFacilitador = await conta(proxypay.ID_PROXYPAY_RPS, pagamentos.ESTADOS_QUE_OCUPAM);

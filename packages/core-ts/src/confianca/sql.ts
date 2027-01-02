@@ -39,7 +39,8 @@ export const SQL_TRANCAR = `
 
 /** A linha do tenant. Só o lote. */
 export const SQL_NIVEL_DO_TENANT = `
-  SELECT nivel, tecto_pedido_minor::text AS tecto_pedido_minor, motivo, desde
+  SELECT nivel, tecto_pedido_minor::text AS tecto_pedido_minor,
+         por_entregar_max_minor::text AS por_entregar_max_minor, motivo, desde
     FROM platform.trust_level
    WHERE tenant_id = $1
 `;
@@ -123,13 +124,14 @@ export const SQL_FACTOS_NEGATIVOS = `
  * do *trigger* `trust_level_guardar`, e não de quem escreve.
  */
 export const SQL_DEFINIR_NIVEL = `
-  INSERT INTO platform.trust_level (tenant_id, nivel, tecto_pedido_minor, motivo, actor, versao_config)
-  VALUES ($1, $2, $3::bigint, $4, $5, $6)
+  INSERT INTO platform.trust_level (tenant_id, nivel, tecto_pedido_minor, motivo, actor, versao_config, por_entregar_max_minor)
+  VALUES ($1, $2, $3::bigint, $4, $5, $6, $7::bigint)
   ON CONFLICT (tenant_id) DO UPDATE
      SET nivel = EXCLUDED.nivel, tecto_pedido_minor = EXCLUDED.tecto_pedido_minor,
-         motivo = EXCLUDED.motivo, actor = EXCLUDED.actor, versao_config = EXCLUDED.versao_config
-   WHERE (platform.trust_level.nivel, platform.trust_level.tecto_pedido_minor)
-         IS DISTINCT FROM (EXCLUDED.nivel, EXCLUDED.tecto_pedido_minor)
+         motivo = EXCLUDED.motivo, actor = EXCLUDED.actor, versao_config = EXCLUDED.versao_config,
+         por_entregar_max_minor = EXCLUDED.por_entregar_max_minor
+   WHERE (platform.trust_level.nivel, platform.trust_level.tecto_pedido_minor, platform.trust_level.por_entregar_max_minor)
+         IS DISTINCT FROM (EXCLUDED.nivel, EXCLUDED.tecto_pedido_minor, EXCLUDED.por_entregar_max_minor)
   RETURNING nivel
 `;
 
@@ -186,6 +188,7 @@ export class RepositorioDeConfiancaSql implements RepositorioDeConfianca {
     return {
       nivel: nivelDe(l["nivel"]),
       tectoPedidoMinor: BigInt(String(l["tecto_pedido_minor"])),
+      porEntregarMaxMinor: (l["por_entregar_max_minor"] ?? null) === null ? null : BigInt(String(l["por_entregar_max_minor"])),
       motivo: String(l["motivo"]) as MotivoDoNivel,
       desde: data(l["desde"]),
     };
@@ -234,6 +237,7 @@ export class RepositorioDeConfiancaSql implements RepositorioDeConfianca {
       d.motivo,
       actor,
       versaoConfig,
+      d.porEntregarMaxMinor?.toString() ?? null,
     ]);
     return r.rows.length === 1;
   }

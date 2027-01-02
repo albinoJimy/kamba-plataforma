@@ -40,7 +40,7 @@ GUIOES = (
     "avisos_da_meta",
     "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
-    "cancelar_encomenda", "pagar_a_antiga", "saida_e_entrega", "recebeu", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
+    "cancelar_encomenda", "pagar_a_antiga", "saida_e_entrega", "recebeu", "por_entregar", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "avisos_fora_das_24h", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
     "aprovacao_do_dono", "retidos", "aviso_do_ritmo", "varios_clientes",
     "segunda_pessoa",

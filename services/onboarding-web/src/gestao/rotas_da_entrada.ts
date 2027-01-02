@@ -69,7 +69,7 @@ export function rotasDaEntrada(app: Hono, entrada: Entrada, falhou: Falhou): voi
     }));
 
   app.get("/inscrever", (c) =>
-    pagina(c, falhou, async (nonce) => [200, paginaDeInscricao(nonce, entrada.desafio("inscrever"), entrada.sitio.nome, Object.keys(LISTAS_DO_PERFIL)), true]));
+    pagina(c, falhou, async (nonce) => [200, paginaDeInscricao(nonce, entrada.desafio("inscrever"), entrada.sitio.nome, Object.keys(LISTAS_DO_PERFIL).filter((p) => !p.includes("+"))), true]));
 
   app.post("/inscrever", (c) =>
     pagina(c, falhou, async (nonce) => {

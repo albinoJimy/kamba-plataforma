@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.389"
+versao_dicionario: "1.393"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8150,7 +8150,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de lista"
-    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd, enc, pago} + lista.skus (resultados e variantes), lista.sku (quantidades) ou lista.linhas (encomendas), e lista.com_sku"
+    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd, enc, pago} + lista.skus (resultados e variantes), lista.sku (quantidades) ou lista.linhas (encomendas), e lista.com_sku, lista.stock_por_confirmar e lista.ate"
     literais:
       - "lista.opcoes"
       - "opt"
@@ -8166,6 +8166,8 @@ entradas:
       - "lista.sku"
       - "lista.linhas"
       - "lista.com_sku"
+      - "lista.stock_por_confirmar"
+      - "lista.ate"
     nomes:
       - "lista.opcoes"
       - "opt"
@@ -8181,6 +8183,8 @@ entradas:
       - "lista.sku"
       - "lista.linhas"
       - "lista.com_sku"
+      - "lista.stock_por_confirmar"
+      - "lista.ate"
     nomes_nota:
       - "sku"
       - "id"
@@ -8192,6 +8196,9 @@ entradas:
       - "price"
       - "cart_id"
       - "com_sku"
+      - "stock_por_confirmar"
+      - "QUANTIDADES_SEM_NUMERO"
+      - "ate"
       - "enc"
       - "pago"
       - "linhas"
@@ -10192,11 +10199,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.3"
+    canonico: "1.31.4"
     literais:
-      - "1.31.3"
+      - "1.31.4"
     nomes: []
     nomes_nota:
+      - "stock_por_confirmar"
+      - "ate"
+      - "menos"
+      - "carrinho_do_turno"
       - "menu"
       - "vende"
       - "da_loja"
@@ -11212,7 +11223,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Setenta e uma, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
+    canonico: "Setenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/refund-undelivered, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
     literais:
       - "ROTAS"
     nomes:
@@ -40910,6 +40921,9 @@ entradas:
       - "nomes"
       - "por"
       - "nascer"
+      - "documentos"
+      - "mensalidades"
+      - "custos"
     variantes_literais: []
   - seccao: "3.236"
     conceito: "Ler a lista aberta"
@@ -40946,7 +40960,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.236"
     conceito: "As listas da página"
-    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer}"
+    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer, documentos, mensalidades, custos}"
     literais:
       - "gestao_leituras.lista"
       - "casos"
@@ -40956,6 +40970,9 @@ entradas:
       - "limitacoes"
       - "nomes"
       - "por-nascer"
+      - "documentos"
+      - "mensalidades"
+      - "custos"
     nomes:
       - "gestao_leituras.lista"
       - "casos"
@@ -40966,7 +40983,11 @@ entradas:
       - "nomes"
       - "por"
       - "nascer"
-    nomes_nota: []
+      - "documentos"
+      - "mensalidades"
+      - "custos"
+    nomes_nota:
+      - "custos"
     variantes_literais: []
   - seccao: "3.236"
     conceito: "Passá-las para a auditoria"
@@ -41840,6 +41861,335 @@ entradas:
       - "disse_se_recebeu"
       - "recebeu"
       - "respondeu_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Abrir os documentos de um registo"
+    canonico: "ver-documentos, no campo resposta do texto de gestao_assinaturas.pedido"
+    literais:
+      - "ver-documentos"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "ver"
+      - "documentos"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "O documento que se pede ao dono"
+    canonico: "documento, no mesmo texto"
+    literais:
+      - "documento"
+    nomes:
+      - "documento"
+    nomes_nota:
+      - "pedir"
+      - "documento"
+      - "v"
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "A chave que abre um documento"
+    canonico: "o resumo fica em platform.kyc_acesso.token_sha256"
+    literais:
+      - "platform.kyc_acesso.token_sha256"
+    nomes:
+      - "platform.kyc_acesso.token_sha256"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Quem já aprovou, e quem decidiu a primeira vez"
+    canonico: "aprovaram e decidiram, nas linhas da platform.revisao_documentos_ler()"
+    literais:
+      - "aprovaram"
+      - "decidiram"
+      - "platform.revisao_documentos_ler()"
+    nomes:
+      - "aprovaram"
+      - "decidiram"
+      - "platform.revisao_documentos_ler"
+    nomes_nota:
+      - "revisor_id"
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Os perfis de uma pessoa na página"
+    canonico: "pagamentos+documentos, além dos três simples"
+    literais:
+      - "pagamentos+documentos"
+    nomes:
+      - "pagamentos"
+      - "documentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Onde a página pede as páginas de um documento"
+    canonico: "KAMBA_GESTAO_DOCUMENTOS_URL"
+    literais:
+      - "KAMBA_GESTAO_DOCUMENTOS_URL"
+    nomes:
+      - "KAMBA_GESTAO_DOCUMENTOS_URL"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "As mensalidades, para a página"
+    canonico: "platform.gestao_mensalidades()"
+    literais:
+      - "platform.gestao_mensalidades()"
+    nomes:
+      - "platform.gestao_mensalidades"
+    nomes_nota:
+      - "platform.mensalidades_ler"
+      - "platform.gestao_leitura_linhas"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O que é cada linha"
+    canonico: "o campo do tipo, nas linhas da platform.gestao_mensalidades()"
+    literais:
+      - "platform.gestao_mensalidades()"
+    nomes:
+      - "platform.gestao_mensalidades"
+    nomes_nota:
+      - "id"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O que envelhece numa linha"
+    canonico: "idades, nessas linhas"
+    literais:
+      - "idades"
+    nomes:
+      - "idades"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Os custos, para a página"
+    canonico: "platform.gestao_custos()"
+    literais:
+      - "platform.gestao_custos()"
+    nomes:
+      - "platform.gestao_custos"
+    nomes_nota:
+      - "platform.custo_das_lojas_ler"
+      - "p_mes"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Responder a um mês"
+    canonico: "aprovar-mes, nao-encontrada e avisado, no campo resposta do texto de gestao_assinaturas.pedido"
+    literais:
+      - "aprovar-mes"
+      - "nao-encontrada"
+      - "avisado"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "aprovar"
+      - "mes"
+      - "nao"
+      - "encontrada"
+      - "avisado"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "valor_visto_minor"
+      - "avisado"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Interruptor"
+    canonico: "KAMBA_LIMITE_POR_ENTREGAR"
+    literais:
+      - "KAMBA_LIMITE_POR_ENTREGAR"
+    nomes:
+      - "KAMBA_LIMITE_POR_ENTREGAR"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O limite da loja"
+    canonico: "trust_level.por_entregar_max_minor"
+    literais:
+      - "trust_level.por_entregar_max_minor"
+    nomes:
+      - "trust_level.por_entregar_max_minor"
+    nomes_nota:
+      - "tecto_pedido_minor"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O valor de cada nível"
+    canonico: "porEntregarMinor, na configuração da confiança"
+    literais:
+      - "porEntregarMinor"
+    nomes:
+      - "porEntregarMinor"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Quanto está por entregar"
+    canonico: "platform.por_entregar(p_excepto) → limite_minor, preso_minor, por_pagar_minor, parado, nao_recebidas"
+    literais:
+      - "platform.por_entregar(p_excepto)"
+      - "limite_minor"
+      - "preso_minor"
+      - "por_pagar_minor"
+      - "parado"
+      - "nao_recebidas"
+    nomes:
+      - "platform.por_entregar"
+      - "p_excepto"
+      - "limite_minor"
+      - "preso_minor"
+      - "por_pagar_minor"
+      - "parado"
+      - "nao_recebidas"
+    nomes_nota:
+      - "p_excepto"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Se mais uma cabe"
+    canonico: "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
+    literais:
+      - "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
+    nomes:
+      - "platform.por_entregar_cabe"
+      - "p_minor"
+      - "p_excepto"
+      - "p_contacto"
+      - "p_trancar"
+    nomes_nota:
+      - "cabe"
+      - "sem_nivel"
+      - "acima_do_tecto"
+      - "parado"
+      - "acima_do_cliente"
+      - "acima_do_limite"
+      - "tecto_pedido_minor"
+      - "p_contacto"
+      - "p_excepto"
+      - "p_trancar"
+      - "kamba_app"
+      - "kamba_pay_encomendas"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O caso de quem não recebeu"
+    canonico: "review_case com motivo_codigo = nao_recebeu:<order_id>"
+    literais:
+      - "review_case"
+      - "motivo_codigo"
+      - "nao_recebeu:<order_id>"
+    nomes:
+      - "review_case"
+      - "motivo_codigo"
+      - "nao_recebeu"
+      - "order_id"
+    nomes_nota:
+      - "platform.order_deliveries_nao_recebeu"
+      - "orders_mirror_paga_sem_receber"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Como a consola o mostra"
+    canonico: "{nao_recebeu, recebeu_depois} em v_casos_por_ver.especie; entrega em breakglass_ler('casos', …)"
+    literais:
+      - "nao_recebeu"
+      - "recebeu_depois"
+      - "v_casos_por_ver.especie"
+      - "entrega"
+      - "breakglass_ler('casos', …)"
+    nomes:
+      - "nao_recebeu"
+      - "recebeu_depois"
+      - "v_casos_por_ver.especie"
+      - "entrega"
+      - "breakglass_ler"
+      - "casos"
+    nomes_nota:
+      - "recebeu_depois"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O que uma pessoa da KAMBÁ responde"
+    canonico: "loja-entregou, nao-entregou (na base, loja_entregou, nao_entregou)"
+    literais:
+      - "loja-entregou"
+      - "nao-entregou"
+      - "loja_entregou"
+      - "nao_entregou"
+    nomes:
+      - "loja"
+      - "entregou"
+      - "nao"
+      - "loja_entregou"
+      - "nao_entregou"
+    nomes_nota:
+      - "entrega_aceite"
+      - "entrega_por_provar"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Como a base o lê"
+    canonico: "platform.caso_do_nao_recebi(p_caso), platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    literais:
+      - "platform.caso_do_nao_recebi(p_caso)"
+      - "platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    nomes:
+      - "platform.caso_do_nao_recebi"
+      - "p_caso"
+      - "platform.especie_do_nao_recebi"
+      - "p_tenant"
+      - "p_motivo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O que o dono vê"
+    canonico: "porEntregar na /internal/channel-view (limiteMinor, presoMinor, porPagarMinor, parada, tectoAoReceberMinor, naoRecebidas)"
+    literais:
+      - "porEntregar"
+      - "limiteMinor"
+      - "presoMinor"
+      - "porPagarMinor"
+      - "parada"
+      - "tectoAoReceberMinor"
+      - "naoRecebidas"
+    nomes:
+      - "porEntregar"
+      - "limiteMinor"
+      - "presoMinor"
+      - "porPagarMinor"
+      - "parada"
+      - "tectoAoReceberMinor"
+      - "naoRecebidas"
+    nomes_nota:
+      - "null"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Quem diz que não recebeu, nas devoluções"
+    canonico: "naoRecebidas na /internal/refund-cases"
+    literais:
+      - "naoRecebidas"
+    nomes:
+      - "naoRecebidas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Devolver o valor inteiro"
+    canonico: "POST /internal/refund-undelivered (order_id)"
+    literais:
+      - "order_id"
+    nomes:
+      - "order_id"
+    nomes_nota:
+      - "ja_a_devolver"
+      - "nao_se_queixou"
+      - "encomenda_mudou"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Porque a encomenda foi para disputa"
+    canonico: "causa cliente_nao_recebeu"
+    literais:
+      - "cliente_nao_recebeu"
+    nomes:
+      - "cliente_nao_recebeu"
     nomes_nota: []
     variantes_literais: []
 
@@ -44966,6 +45316,77 @@ tabelas:
     assinatura: "platform.gestao_decididos(p_lista)"
     seccao: "3.243"
     conceito: "O que se decidiu há pouco"
+  - nome: "revisao_documentos_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.revisao_documentos_ler()"
+    seccao: "3.245"
+    conceito: "Quem já aprovou, e quem decidiu a primeira vez"
+  - nome: "gestao_mensalidades"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_mensalidades()"
+    seccao: "3.246"
+    conceito: "As mensalidades, para a página"
+  - nome: "gestao_mensalidades"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_mensalidades()"
+    seccao: "3.246"
+    conceito: "O que é cada linha"
+  - nome: "gestao_custos"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_custos()"
+    seccao: "3.246"
+    conceito: "Os custos, para a página"
+  - nome: "por_entregar"
+    esquema: "platform"
+    colunas:
+      - "p_excepto"
+    aberta: false
+    assinatura: "platform.por_entregar(p_excepto)"
+    seccao: "3.247"
+    conceito: "Quanto está por entregar"
+  - nome: "por_entregar_cabe"
+    esquema: "platform"
+    colunas:
+      - "p_minor"
+      - "p_excepto"
+      - "p_contacto"
+      - "p_trancar"
+    aberta: false
+    assinatura: "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
+    seccao: "3.247"
+    conceito: "Se mais uma cabe"
+  - nome: "breakglass_ler"
+    esquema: ""
+    colunas: []
+    aberta: true
+    assinatura: "breakglass_ler('casos', …)"
+    seccao: "3.247"
+    conceito: "Como a consola o mostra"
+  - nome: "caso_do_nao_recebi"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+    aberta: false
+    assinatura: "platform.caso_do_nao_recebi(p_caso)"
+    seccao: "3.247"
+    conceito: "Como a base o lê"
+  - nome: "especie_do_nao_recebi"
+    esquema: "platform"
+    colunas:
+      - "p_tenant"
+      - "p_motivo"
+    aberta: false
+    assinatura: "platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    seccao: "3.247"
+    conceito: "Como a base o lê"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -47743,6 +48164,9 @@ dominios:
       - "limitacoes"
       - "nomes"
       - "por-nascer"
+      - "documentos"
+      - "mensalidades"
+      - "custos"
     seccao: "3.236"
     conceito: "As listas da página"
     so_no_registo: false

@@ -26,13 +26,18 @@ Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o qu
 
 `custos <mês> <custo fixo em dólares>` mostra o que cada loja nos custou e quantas é preciso ter a pagar ([`../../ops/custo.md`](../../ops/custo.md) §8).
 
+Os dois também se lêem na página dos gestores (KAM-657), se estiver ligada, com os mesmos valores. Lá, o fim de um mês é o último dia dele, e aqui é o dia seguinte. Outro mês, outro câmbio ou o custo fixo verdadeiro pedem-se aqui.
+
 ## 2. Uma loja transferiu
+
+**Também se responde na página dos gestores** (KAM-657): confirmar o mês, dizer que o dinheiro não está no extracto, e dizer que falaste com o dono (§3). As aprovações dos dois lados somam-se, e a
+mesma pessoa conta uma vez. Os acordos (§4) e a conta (§5) mudam-se só aqui.
 
 A página da loja pede que a descrição da transferência leve **os primeiros oito caracteres do id da cobrança**, em maiúsculas. São os do id que o `mensalidades` mostra.
 
 1. Abre o extracto **do banco**, e não um comprovativo que a loja te mandou.
 2. `aprovar-mes <id>`: escreves o valor que viste e de onde vem («extracto de 13/01, linha 42»), sem telefone nem IBAN, e com a data escrita com barras.
-3. **Outra pessoa, com a chave dela**, faz o mesmo. Só então o mês fica pago, em cerca de vinte segundos, e um assistente parado volta em menos de um minuto.
+3. **Outra pessoa, com a chave dela**, faz o mesmo. Só então o mês fica pago, em cerca de vinte segundos, e o assistente, se parou por esse mês, volta em menos de um minuto.
 
 | O que a consola diz | O que fazer |
 |---|---|
@@ -57,7 +62,7 @@ Depois de `nao-encontrada`, o dono recebe o último aviso outra vez, e o assiste
 
 O SMS falhou, a loja não tem telemóvel confirmado, ou os SMS estão desligados. Enquanto não chegar, os dias não contam e o assistente não pára.
 
-Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Depois `avisado <id>`. Os dias contam a partir daí.
+Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Se o que não chegou foi o último aviso, diz-lhe também que o assistente pára daí a três dias se não pagar. Depois `avisado <id>`. Os dias contam a partir daí.
 «Entregue» quer dizer que o fornecedor aceitou o SMS, e não que o dono o leu.
 
 ## 4. O preço
@@ -132,3 +137,4 @@ Assim nenhum mês se cobra duas vezes. Esses meses não têm cobrança no sistem
 | 0.2 | Dezembro 2026 | KAM-605: o dono diz que já transferiu (§2 e §6), e a paragem liga-se também no `agr` e no `worker-canal-hnd` (§7). | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | O comando `custos` (§1, KAM-081). | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Janeiro 2027 | O comando `plano` e os limites de cada plano (§4, KAM-439). | Equipa KAMBÁ (redigido por agente) |
+| 0.5 | Janeiro 2027 | KAM-657: as mensalidades também se lêem e confirmam na página dos gestores (§1 e §2). | Equipa KAMBÁ (redigido por agente) |

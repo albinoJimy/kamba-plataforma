@@ -19,7 +19,7 @@ from . import (
     dados_do_cliente, dados_ficticios, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    loja_no_primeiro_passo, lote, menu, navegabilidade, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, recebeu, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
+    loja_no_primeiro_passo, lote, menu, navegabilidade, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, por_entregar, preparacao, purga_das_conversas, recebeu, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
     resposta_da_pessoa, resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, varios_clientes, yaml_estrito,
 )
@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     c = comandos.add_parser("saida-e-entrega", help="a encomenda que sai, falha e se entrega em staging, no no: medicao, nao gate (KAM-408)")
     jornada.argumentos(c)
     c = comandos.add_parser("recebeu", help="o cliente que diz que nao recebeu em staging, no no: medicao, nao gate (KAM-675)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("por-entregar", help="o limite do que esta pago e por entregar em staging, no no: medicao, nao gate (KAM-676)")
     jornada.argumentos(c)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
@@ -301,6 +303,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return assistente_no_painel.comando(raiz, opcoes)
         if opcoes.comando == "resposta-no-painel":
             return resposta_no_painel.comando(raiz, opcoes)
+        if opcoes.comando == "por-entregar":
+            return por_entregar.comando(raiz, opcoes)
         if opcoes.comando == "recebeu":
             return recebeu.comando(raiz, opcoes)
         if opcoes.comando == "saida-e-entrega":

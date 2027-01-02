@@ -3124,6 +3124,7 @@ INVENTARIO["trust_level"] = {
     "tenant_id": ("uuid", NAO, None, "nao"),
     "nivel": ("smallint", NAO, None, "nao"),
     "tecto_pedido_minor": ("bigint", NAO, None, "nao — um limite por pedido, nao um saldo"),
+    "por_entregar_max_minor": ("bigint", SIM, None, "nao — um limite, nao um saldo; nula com a regra desligada (KAM-676)"),
     "currency": ("text", NAO, "'AOA'::text", "nao"),
     "motivo": ("text", NAO, None, "nao — codigo de lista fechada"),
     "actor": ("text", NAO, None, "nao — sistema:<versao> ou revisor:<id>"),
@@ -5562,6 +5563,8 @@ class TestInventario(ComBase):
             # Nao unico, e seria errado se o fosse: duas encomendas do mesmo
             # tenant expiram no mesmo instante sempre que a mesma cobranca
             # define a validade das duas.
+            # KAM-676: as entregues ha pouco, que se leem em cada compra.
+            "orders_mirror_entregue_idx": False,
             "orders_mirror_expira_idx": False,
             # KAM-069 (0036): as linhas **globais** dos destinos de
             # transferencia, que sao as da infra-estrutura — o `tenant_id` nulo.
@@ -6278,7 +6281,7 @@ class TestInventario(ComBase):
                     "billing_dunning_steps_resultado_do_passo_ck",
                     # ---------- KAM-096 (revisao da confianca gradual)
                     #
-                    # **Oito.** A chave; os dominios do `nivel` e do `motivo`;
+                    # **Nove**, desde o KAM-676 (o limite do que esta por entregar). A chave; os dominios do `nivel` e do `motivo`;
                     # o nivel 2 que nao se atribui no Piloto; o tecto positivo;
                     # a moeda `AOA`; a forma do `actor` e a da `versao_config`.
                     "trust_level_actor_ck",
@@ -6287,6 +6290,7 @@ class TestInventario(ComBase):
                     "trust_level_nivel_ck",
                     "trust_level_piloto_ck",
                     "trust_level_pkey",
+                    "trust_level_por_entregar_max_minor_ck",
                     "trust_level_tecto_pedido_minor_ck",
                     "trust_level_versao_config_ck",
                     # ---------- KAM-098 (revisao do off-boarding)

@@ -1388,6 +1388,9 @@ Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai 
 - **Um `confirm:*` e um `aceitar_orcamento:*` só se escolhem por toque.**
 - **A quantidade leva o artigo no id** (`qty:{sku}:{n}`), e um toque numa lista antiga compra o artigo dela.
   Um `sku` que não cabe num id (com espaço, por exemplo) fica sem lista, e pede-se o número por escrito.
+- **Um artigo sem quantidade garantida leva uma lista fixa**, de 1 a 5 (KAM-679). O COM não diz quantos há, e a
+  lista é a mesma com um ou com novecentos: parar no que há era dizê-lo (KAM-334). Quem pede mais do que há recebe
+  uma lista até um abaixo do que pediu, ou, com outro artigo no carrinho, a frase que manda escrever o número.
 
 Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
@@ -1991,6 +1994,11 @@ no COM (`tls/saida_da_encomenda.py`).
   não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
 - **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
 
+**O que a loja pode ter pago e por entregar (KAM-676).** Sem flag no AGR: quem decide é o COM. Quando a loja chega ao limite, a proposta
+traz só os meios que se pagam ao receber, e o resumo mostra-os como mostra os outros. Se só na entrega, ou só no levantamento, se paga ao
+receber, a proposta oferece só essa modalidade. Sem nenhum meio, a resposta é a do `LIMIT_EXCEEDED`, que
+oferece um colega. O cliente nunca ouve que a loja é de risco.
+
 **O cliente diz se recebeu (KAM-675).** Sem flag no AGR: a leitura da encomenda traz `recebeu` dentro da `saida` só com a
 `COM_PERGUNTA_SE_RECEBEU` ligada no COM.
 
@@ -2557,8 +2565,8 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 
 **A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
 evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
-pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36 e 120 segundos; passado o tecto a mensagem sai. O AGR tem
-duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
+pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36, 66 e 120 segundos; passado o tecto a mensagem sai. Uma
+resposta que o `outbound` já deu por tratada, mesmo sem a entregar, não prende nada (KAM-680). O AGR tem duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
 seja uma hora recente é ignorado, e a conta começa ali. Uma ponte anterior a esta não manda o cabeçalho, e conta-se pela tentativa
 em curso. Até ao KAM-492 a
 espera gastava os degraus da escada, e uma mensagem recusada a meio levava a volta seguinte aos 600 s
@@ -3159,6 +3167,9 @@ o colega que leia a conversa já.
 acertar as contas», de quem tem uma encomenda por pagar (confirmada pelo COM), nem se pergunta ao modelo (`acerta_as_contas`); «não posso ir aí,
 levam?» pergunta-se, e o grau 1 não leva o 111 (`so_pede_que_levem`). O número fica em `guard.grau_de_perigo`.
 
+**Perguntar o que a loja vende não é um assunto sensível** (KAM-678): os pesos enganavam-se com duas dessas perguntas juntas.
+Só quando todas as frases do turno são essa pergunta ou uma saudação (`pergunta_o_que_vende`).
+
 **Perto do fim do tecto mensal da loja, o perigo é o último a parar** (KAM-626, `llm/tecto.py`). Aos 90% o número pede-se
 ao modelo mais pequeno, dez vezes mais barato; aos 95% a conversa responde pelo menu e só as duas perguntas do perigo saem
 (`reserva=True` no `chamar`). O gasto lê-se dos cabeçalhos de cada resposta do LiteLLM.
@@ -3455,3 +3466,7 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.139 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
 | 1.140 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
 | 1.141 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |
+| 1.142 | 2027-01-02 | KAM-680 | §7-H: uma resposta já recusada não prende as instruções de pagamento, e a volta aos 66 s |
+| 1.143 | 2027-01-02 | KAM-679 | §7-F: a lista de quantidades fixa de um artigo sem quantidade garantida, e a mais curta depois de uma recusa; o grafo do Vendedor passa a 1.31.4 |
+| 1.144 | 2027-01-02 | KAM-676 | §7-B: com a loja no limite do que tem por entregar, só se propõe pagar ao receber |
+| 1.145 | 2027-01-02 | KAM-678 | §7-J: perguntar o que a loja vende não se lê como assunto sensível |

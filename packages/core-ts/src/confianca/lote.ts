@@ -82,6 +82,16 @@ export const ACTOR_DO_RECALCULO = "onboarding-lote";
 /** Uma volta por dia (critério 1). */
 export const INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS = 86_400_000;
 
+/**
+ * A flag do limite do pago e por entregar (KAM-676), desligada por omissão. Só o lote a lê: escreve o limite em cada
+ * `trust_level`, ou tira-o, na volta que corre ao arrancar, e quem vende e cobra segue a coluna.
+ */
+export const VARIAVEL_DO_LIMITE_POR_ENTREGAR = "KAMBA_LIMITE_POR_ENTREGAR";
+
+export function limitePorEntregarLigado(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env[VARIAVEL_DO_LIMITE_POR_ENTREGAR]?.trim() === "ligada";
+}
+
 /** A primeira instrução da transacção do lote. */
 export const SQL_READ_COMMITTED = `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`;
 
@@ -162,6 +172,8 @@ export interface OpcoesDoRecalculo {
    */
   readonly consumidorDeTrust: string;
   readonly metricas: ContadoresDaConfianca;
+  /** A regra do pago e por entregar (KAM-676): ver a `limitePorEntregarLigado`. */
+  readonly limitaPorEntregar?: boolean;
   readonly configuracao?: ConfiguracaoDaConfianca;
   readonly relogio?: () => Date;
 }
@@ -220,6 +232,7 @@ export class RecalculoDaConfianca {
       independencia: new RepositorioDeTrustSql(appSql, "app"),
       restricoes: new ServicoDeTrust({ repositorio: new RepositorioDeTrustSql(loteSql, "lote") }),
       consumidorDeTrust: o.consumidorDeTrust,
+      limitaPorEntregar: o.limitaPorEntregar === true,
       ...(o.configuracao === undefined ? {} : { configuracao: o.configuracao }),
       ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
     });

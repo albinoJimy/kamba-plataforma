@@ -42,8 +42,9 @@
  *                    alerta: quando a loja aceitar, o `order.owner_confirmed`
  *                    traz a cobrança outra vez aqui (KAM-432)
  * sem_conta          a loja não tem conta do facilitador que possa cobrar
- * tecto              sem nível de confiança, ou o valor acima do tecto: o
- *                    *trigger* da `0065` recusaria o INSERT depois do POST
+ * tecto              sem nível de confiança, o valor acima do tecto, ou o pago e por
+ *                    entregar acima do limite (KAM-676): o *trigger* recusaria o
+ *                    INSERT depois do POST
  * encomenda_fechada  a encomenda já não está `criada`: o COM cancelou-a por
  *                    prazo (KAM-289), e não se emite para ela
  * ```
@@ -229,7 +230,9 @@ export async function emitirReferencia(
         ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, pagamentos.PROVIDER_MANUAL, estados])).rows[0]
         : undefined;
     const contaManual = manual !== undefined && servePara(metodo, manual) ? manual : undefined;
-    const tecto = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0];
+    const tecto = (
+      await bd.query(SQL_TECTO_DA_LOJA, [tenantId, metodo === "cod", String(encomenda?.total_minor ?? 0), orderId])
+    ).rows[0];
     // Uma cobrança a meio retoma pelo fornecedor dela, seja qual for o meio de agora.
     const aRetomar = cobranca !== undefined && String(cobranca.provider) === proxypay.ID_PROXYPAY_RPS;
     const conta = pelaManual && !aRetomar ? undefined : doFacilitador;

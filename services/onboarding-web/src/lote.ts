@@ -38,7 +38,7 @@
 import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
-import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
+import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS, limitePorEntregarLigado } from "@kamba/core-ts/confianca";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
@@ -191,6 +191,7 @@ async function principal(): Promise<void> {
       sincronizarLojas: sincronizacaoDasLojas({ lote, cofreDosTokens, env: process.env, log }),
       // KAM-544: a loja tem como pagar à Meta? Desligado sem a `KAMBA_CARTAO_DA_META`.
       vigiarPagamentos: vigiaDosPagamentos({ lote, cofreDosTokens, env: process.env, log }),
+      limitaPorEntregar: limitePorEntregarLigado(process.env),
       metricasDoSms,
       lote,
       app,

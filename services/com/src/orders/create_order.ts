@@ -125,7 +125,7 @@ import {
   SQL_PEDIDO_POR_PAGAR,
   SQL_RETOMAR_INTENCAO,
 } from "./consultas.ts";
-import { cabeNoTecto } from "./tecto.ts";
+import { cabeNaConfianca, cabeNoTecto, pagaAoReceber } from "./tecto.ts";
 import { TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import { reserveStock } from "../reservations/reserve.ts";
 import { emitirStockBaixo } from "../produtos/eventos.ts";
@@ -772,6 +772,25 @@ async function recusaSemQuemConfirme(
   return recusaDoMeio("meio_inactivo", meios);
 }
 
+/**
+ * Não cabe no limite da loja. Se ela aceita pagamento ao receber, é esse que se diz (KAM-676): quem fala com o cliente propõe
+ * outra vez, já só com os que servem. Sem nenhum, `LIMIT_EXCEEDED`, e o cliente fala com um colega.
+ */
+async function recusaDoLimite(
+  e: Encomendas,
+  oferecidos: readonly MeioDePagamento[],
+  entregaModo: string,
+  meio: MeioDePagamento | undefined,
+  totalMinor: bigint,
+): Promise<RecusaDaCriacao> {
+  if (meio !== undefined && !pagaAoReceber(meio)) {
+    const aoReceber = (await meiosActivos(e, oferecidos, entregaModo)).filter(pagaAoReceber);
+    const [primeiro] = aoReceber;
+    if (primeiro !== undefined && (await cabeNoTecto(e, totalMinor, { meio: primeiro }))) return recusaDoMeio("meio_inactivo", aoReceber);
+  }
+  return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+}
+
 /** Preço, entrega, stock e tecto de agora (critério 6). Só lê. */
 async function revalidar(
   e: Encomendas,
@@ -816,7 +835,9 @@ async function revalidar(
   if (valor.totalMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
     return { tipo: "erro", erro: "VALIDATION_ERROR" };
   }
-  if (!(await cabeNoTecto(e, valor.totalMinor))) return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  if (!(await cabeNoTecto(e, valor.totalMinor, { meio: pedido.meioPagamento ?? null, contactId: pedido.rascunho.contactId }))) {
+    return await recusaDoLimite(e, m.meiosOferecidos ?? [], pedido.rascunho.entregaModo, pedido.meioPagamento, valor.totalMinor);
+  }
   if (m.segundaPessoa === true) {
     const recusa = await recusaSemQuemConfirme(e, m, pedido, valor.totalMinor);
     if (recusa !== null) return recusa;
@@ -1125,6 +1146,13 @@ export async function concluirIntencao(
   if (meio?.escolhido !== undefined) {
     const recusa = await conferirMeio(e, meio.oferecidos, rascunho.entregaModo, meio.escolhido);
     if (recusa !== null) return await desistir(e, chaveActual, recusa, porPagar);
+  }
+  // **KAM-676: e o limite, com a loja trancada até ao fim desta transacção.** Duas compras ao mesmo tempo liam ambas o mesmo
+  // espaço na primeira fase; aqui a segunda espera, e já vê a encomenda da outra.
+  const escolhido = meio?.escolhido ?? null;
+  if (!(await cabeNaConfianca(e, proposta.totalMinor, { meio: escolhido, contactId: rascunho.contactId, trancar: true }))) {
+    const recusa = await recusaDoLimite(e, meio?.oferecidos ?? [], rascunho.entregaModo, meio?.escolhido, proposta.totalMinor);
+    return await desistir(e, chaveActual, recusa, porPagar);
   }
 
   // shortcut: o prazo é o de agora, e não se compara com o que o resumo mostrou. Se a loja o

@@ -804,7 +804,7 @@ registar_caso(
 
 
 #: KAM-651: a pagina dos gestores. Aqui nao ha uma loja a isolar da outra: a KAMBA ve todas. O ataque e alguem sem chave.
-ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id"))
+ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id", "/mensalidades", "/custos"))
 
 
 def _afirmacoes_da_gestao(item: str, entradas: list[dict]) -> list[str]:
@@ -840,6 +840,9 @@ ROTAS_DAS_DECISOES_DA_GESTAO = (
       for rota in ("GET:/decidir/:lista/:id/:resposta", "POST:/decidir/:lista/:id/:resposta", "POST:/assinar")),
     *(f"rota:onboarding-web:gestao/porteiro:{rota}"
       for rota in ("criarPorteiro:GET:/healthz", "criarPorteiro:GET:/numero", "decidir:POST:/decidir")),
+    # KAM-656: pedir os documentos de um registo, e as paginas de um. O armazem falso entrega os de B a quem la chegar.
+    "rota:onboarding-web:gestao/rotas_das_decisoes:comCaso:GET:/ver/:lista/:id",
+    "rota:onboarding-web:gestao/documentos:rotaDosDocumentos:POST:/documento",
 )
 
 registar_caso(
@@ -936,6 +939,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/mark-pickup-days",
     "rota:com:api/interna:apiInterna:POST:/internal/refund-cases",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-refund",
+    "rota:com:api/interna:apiInterna:POST:/internal/refund-undelivered",
     "rota:com:api/interna:apiInterna:POST:/internal/bank-entries",
     "rota:com:api/interna:apiInterna:POST:/internal/import-bank-statement",
     "rota:com:api/interna:apiInterna:POST:/internal/settle-bank-entry",

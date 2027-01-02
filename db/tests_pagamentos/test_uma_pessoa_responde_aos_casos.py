@@ -18,6 +18,7 @@ from tests import factories
 from tests.base import alembic_ok
 from tests.portao import bg, na_base, na_consola
 from tests.test_kyc_schema import _lista_ts
+from tests.test_por_entregar_schema import encomenda as entregue
 from tests_pagamentos.base import ComLedger
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -41,7 +42,7 @@ class TestResponderAosCasos(ComLedger):
 
     def _limpar(self) -> None:
         # Os casos e as sancoes ficam na base partilhada, e outros ensaios contam-nos.
-        for tabela in ("ts_signal", "payment_account_changes", "payment_charges", "orders_mirror", "ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia",
+        for tabela in ("ts_signal", "payment_account_changes", "payment_charges", "order_delivery_log", "order_deliveries", "order_preparation_log", "order_preparations", "orders_mirror", "ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia",
                        "channel_onboarding", "tenant_channels"):
             self.semente.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
             self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = ANY(%s::uuid[])", (self.lojas,))
@@ -263,6 +264,25 @@ class TestResponderAosCasos(ComLedger):
             self.assertEqual(self.responde(loja, caso, outra, "ana"), "caso_de_outra_especie")
         self.assertEqual(na_consola("ana", "casos", f"visto {caso}", MOTIVO)[0], 0)
         self.assertEqual((self.estado(caso), self.vista(loja)), (("decidido", False, ["primeira:aprovar"]), {}))
+
+    def test_quem_nao_recebeu_mostra_a_encomenda_e_as_duas_respostas(self) -> None:
+        """KAM-676: a consola diz o pedido, o valor e o que a loja tem por entregar, e nunca quem e o cliente."""
+        loja = self.loja()
+        casos = {}
+        self.semente.execute("SELECT set_config('app.tenant_id', %s, false)", (loja,))
+        self.addCleanup(self.semente.execute, "SELECT set_config('app.tenant_id', '', false)")
+        for resposta in ("loja-entregou", "nao-entregou"):
+            encomenda = entregue(self.semente, loja, estado="entregue", recebeu=False)
+            self.semente.execute("UPDATE platform.review_case SET estado = 'aberto', fila_at = now(), sla_alerta_at = now(), sla_due_at = now() + interval '1 hour' WHERE motivo_codigo = %s "
+                                 "RETURNING id::text", (f"nao_recebeu:{encomenda}",))
+            casos[resposta] = self.semente.fetchone()[0]
+        texto = na_consola("ana", "casos")[1]
+        for trecho in ("10 000 Kz", "a loja tem 20 000 Kz, sem limite ligado por entregar", "o cliente disse que nao"):
+            self.assertIn(trecho, texto)
+        for resposta, desfecho in (("loja-entregou", "deixa de contar"), ("nao-entregou", "devolva no painel")):
+            codigo, dito = na_consola("ana", "casos", f"{resposta} {casos[resposta]}", MOTIVO)
+            self.assertEqual((codigo, desfecho in dito), (0, True), dito)
+        self.assertEqual(self.vista(loja), {})
 
     def test_suspender_marca_o_efeito_e_levantar_e_de_outra_pessoa(self) -> None:
         loja = self.loja()
@@ -502,10 +522,11 @@ class TestResponderAosCasos(ComLedger):
         corpo = self.semente.fetchone()[0]
         desfechos = set(re.findall(r"RETURN '([a-z_]+)'", corpo)) | set(re.findall(r"(?:THEN|ELSE) '([a-z]+_[a-z_]+)'", corpo))
         desfechos -= {"decidido_final"}
-        self.assertEqual(len(desfechos), 12, desfechos)
+        self.assertEqual(len(desfechos), 14, desfechos)
         self.assertEqual(desfechos - set(bg.DESFECHOS), set())
-        self.semente.execute("SELECT pg_get_viewdef('platform.v_casos_por_ver'::regclass)")
-        especies = set(re.findall(r"'([a-z_]+)'::text", self.semente.fetchone()[0])) & set(bg.CASOS)
+        self.semente.execute("SELECT pg_get_viewdef('platform.v_casos_por_ver'::regclass) || prosrc FROM pg_proc "
+                             "WHERE proname = 'especie_do_nao_recebi'")
+        especies = set(re.findall(r"'([a-z_]+)'", self.semente.fetchone()[0])) & set(bg.CASOS)
         self.assertEqual(especies, set(bg.CASOS))
         self.assertEqual(set(bg.CAUSAS_DO_TESTE), set(_lista_ts(
             RAIZ / "packages" / "core-ts" / "src" / "activacao" / "contrato.ts", "CAUSAS_DO_TESTE")))

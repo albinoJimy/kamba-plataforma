@@ -550,6 +550,7 @@
   "preparacao": "test_preparacao_da_encomenda",
   "preparacao: com a janela fechada a conversa passa as escuras": "test_entrega_da_encomenda",
   "procura do dia": "test_procura_do_dia",
+  "quantidade sem numero": "test_quantidade_sem_numero",
   "quer pedir": "test_quantidade",
   "refazer": "test_revisao_da_encomenda",
   "referencia antiga": "test_pagamento_manual",

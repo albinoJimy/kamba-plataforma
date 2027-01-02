@@ -177,7 +177,6 @@ export async function meioDaVersao(
   l: Linha,
   versao: Pick<VersaoNova, "entregaModo" | "totalMinor">,
 ): Promise<MeioDePagamento | null | Recusada> {
-  if (!(await cabeNoTecto(e, versao.totalMinor))) return { motivo: "acima_do_limite" };
   const escolhido = (l["meio_pagamento"] ?? null) as MeioDePagamento | null;
   let meio: MeioDePagamento | null = null;
   if (escolhido !== null) {
@@ -185,6 +184,8 @@ export async function meioDaVersao(
     const activos = await meiosActivos(e, m.meiosOferecidos, versao.entregaModo);
     if (!activos.includes(meio)) return { motivo: "meio_indisponivel" };
   }
+  // KAM-676: a encomenda que esta troca já não conta, e a loja fica trancada até se gravar a nova.
+  if (!(await cabeNoTecto(e, versao.totalMinor, { meio, orderId: String(l["id"]), trancar: true }))) return { motivo: "acima_do_limite" };
   if (m.segundaPessoa) {
     const restam = await meiosComQuemConfirme(e, String(l["contact_id"]), versao.totalMinor, meio === null ? null : [meio]);
     if (restam === "sem_quem_confirme") return { motivo: "acima_do_limite" };

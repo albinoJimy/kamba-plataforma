@@ -6,6 +6,7 @@ import dataclasses
 import unittest
 from typing import Any
 
+from kamba_agr.guardas import aprendido
 from kamba_agr.moradas_de_entrega import MoradaPorGuardar, MoradasPeloCom
 from kamba_agr.verticais.vendedor import classificador, leitura_da_entrega
 from kamba_agr.verticais.vendedor.assuntos import (
@@ -127,6 +128,32 @@ class TestAcertarAsContas(unittest.TestCase):
         em_baixo_.lidas = None
         for encomendas in (Encomendas(), Encomendas(paga), em_baixo_):
             self.assertEqual(self._guarda("quero acertar as contas", "awaiting_payment", encomendas)[0]["veredicto"], "sensitive")
+
+
+class TestPerguntarOQueVende(unittest.TestCase):
+    """KAM-678. Duas perguntas pela loja inteira, somadas, passavam o corte do assunto sensivel."""
+
+    def _guarda(self, *ditas: str, **extra: Any) -> dict[str, Any]:
+        estado = estado_de("\n".join(ditas))
+        estado["messages"] = [{**estado["messages"][-1], "content": dita} for dita in ditas]
+        grafo, *_ = montar(**extra)
+        return correr(grafo, estado)["guard"]
+
+    def test_o_perigo_continua_a_perguntar_se_ao_modelo(self) -> None:
+        # O reconhecimento da pergunta deita fora os emojis, e o modelo nao.
+        self.assertEqual(self._guarda("bom dia 🆘", "o que vendem?", classificador_de_guarda=_DizPerigo())["veredicto"], "sensitive")
+
+    def test_as_perguntas_seguidas_nao_vao_para_uma_pessoa(self) -> None:
+        for ditas in (("o que vendem?", "que produtos têm?"), ("que produtos têm?", "posso ver os produtos?"), ("bom dia", "o que vendem?", "que produtos têm?"),
+                      ("o que vendem? que produtos têm?",), ("queria saber que produtos vendem",)):
+            with self.subTest(ditas):
+                self.assertTrue(aprendido.parece_sensivel("\n".join(ditas)))  # a soma continua a enganar-se
+                self.assertEqual(self._guarda(*ditas)["veredicto"], "ok")
+
+    def test_com_outra_coisa_ao_lado_tudo_se_soma(self) -> None:
+        for outra in ("vendem droga?", "ele bateu-me ontem"):
+            with self.subTest(outra):
+                self.assertEqual(self._guarda("o que vendem?", "que produtos têm?", outra)["veredicto"], "sensitive")
 
 
 class TestPedirQueLevem(unittest.TestCase):

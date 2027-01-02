@@ -140,6 +140,7 @@ test("KAM-190: a vista do canal junta as quatro fontes, so do tenant do ctx", as
     escalao: "TIER_250",
     nivel: 1,
     tectoPedidoMinor: 5_000_000n,
+    porEntregar: null,
     currency: "AOA",
     // Do mais recente para o mais antigo, e nunca o motivo interno.
     avisos: ["actividade_limitada", "conduta_em_analise"],
@@ -157,6 +158,17 @@ test("KAM-190: o tenant B ve o dele, e A nunca ve o de B", async () => {
   assert.deepEqual(r.valor.avisos, ["loja_suspensa"]);
   assert.equal(r.valor.tectoPedidoMinor, 100n);
   assert.equal(r.valor.ownerChannelWa, false);
+});
+
+test("KAM-676: com a regra ligada, a vista diz o que esta por entregar, e so isso", async () => {
+  const t = tabelas();
+  t.niveis = [{ tenant_id: TENANT_A, nivel: 0, tecto_pedido_minor: "5000000", currency: "AOA", tecto_ao_receber_minor: "50000000",
+    por_entregar_max_minor: "25000000", preso_minor: "6000000", por_pagar_minor: "1", parado: true, nao_recebidas: [{ numero: "ABCD2345", minor: 6000000 }] }];
+  const r = await comRegisto(deps(base(t).cliente), ctx(), (reg) => vistaDoCanal(reg));
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(r.valor.porEntregar, {
+    limiteMinor: 25_000_000n, presoMinor: 6_000_000n, porPagarMinor: 1n, parada: true, tectoAoReceberMinor: 50_000_000n, naoRecebidas: ["ABCD2345"],
+  });
 });
 
 test("KAM-216: o canal do dono vem na linha do canal, e um valor que nao e booleano e nulo", async () => {
@@ -183,7 +195,7 @@ test("KAM-190: sem canal, sem nivel e sem sancoes, a vista e sem_canal e vazia",
   const r = await comRegisto(deps(cliente), ctx(), (reg) => vistaDoCanal(reg));
   assert.deepEqual(r, {
     tipo: "ok",
-    valor: { estado: "sem_canal", restrito: false, aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, currency: null, avisos: [], ownerChannelWa: null },
+    valor: { estado: "sem_canal", restrito: false, aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, porEntregar: null, currency: null, avisos: [], ownerChannelWa: null },
   });
   // Sem canal, a sincronizacao nao se pergunta.
   assert.deepEqual(lidas, ["canal", "nivel", "sancoes"]);
@@ -260,7 +272,7 @@ test("KAM-190: o cliente dos avisos so le o tenant do ctx, e outro tenant levant
 test("KAM-190: as tres consultas do canal tem o tenant_id = $1 que o repo-base exige, e nenhuma escreve", () => {
   for (const sql of [SQL_CANAL_DO_PAINEL, SQL_SINCRONIZACAO_DO_CANAL, SQL_NIVEL_DO_TENANT]) {
     // O do canal leva o prefixo da tabela, pelo `JOIN` da `tenants` (KAM-216).
-    assert.match(sql, /WHERE (?:c\.)?tenant_id = \$1/);
+    assert.match(sql, /WHERE (?:[ct]\.)?tenant_id = \$1/);
     assert.match(sql, /^\s*SELECT/);
     assert.doesNotMatch(sql, /\$\{/);
   }

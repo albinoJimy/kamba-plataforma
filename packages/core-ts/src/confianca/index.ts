@@ -87,6 +87,8 @@ export {
   ACTOR_DO_RECALCULO,
   CicloDaConfianca,
   INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS,
+  limitePorEntregarLigado,
+  VARIAVEL_DO_LIMITE_POR_ENTREGAR,
   JOB_DO_RECALCULO,
   RecalculoDaConfianca,
   SQL_AUDITAR_RECALCULO,

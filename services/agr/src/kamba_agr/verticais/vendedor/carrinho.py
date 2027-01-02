@@ -194,8 +194,10 @@ def cart_build(deps: Dependencias):
             delta = dict(delta, ultima_oferta=None)
         delta = await outra_combinacao(deps, estado, _com_a_queda(deps, estado, delta))
         if not (delta.get("draft") or {}).get("variante"):
+            from .linhas import com_menos_unidades
+
             # KAM-389: com outras combinacoes do mesmo produto, nao se oferecem outros produtos.
-            delta = await na_compra(deps, estado, delta)
+            delta = await com_menos_unidades(deps, estado, await na_compra(deps, estado, delta))
         from .antes_do_resumo import com_o_que_falta_saber
         from .sugestoes import com_sugestoes
 

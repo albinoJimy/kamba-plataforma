@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...escolhas import Aberta, Opcao, resolver
@@ -40,6 +40,15 @@ def _por_dizer_a_quantidade(deps: Dependencias, oferta: Mapping[str, Any]) -> di
     lembrada: dict[str, Any] = dict(_oferta_crua(oferta))
     lembrada.pop("media_ref", None)
     return dict(lembrada, em=deps.relogio(), quantidade_por_dizer=True)
+
+
+def sem_numero_que_dizer(facts: Sequence[Any], sku: str) -> bool:
+    """KAM-679: o COM leu o preco do artigo e nao deu o numero que ha (`indicativo`, `confirmar_dono`).
+
+    Sem o preco nao se leu o artigo, e um esgotado traz o *fact* `stock` a zero: nenhum dos dois conta.
+    """
+    do_artigo = {f.kind for f in facts if f.sku == sku}
+    return "price" in do_artigo and "stock" not in do_artigo
 
 
 #: As palavras de uma resposta a «quantas unidades?», alem das do `_SEM_ARTIGO`.

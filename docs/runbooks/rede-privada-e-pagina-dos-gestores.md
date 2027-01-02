@@ -55,6 +55,8 @@ bash pagina-dos-gestores.sh --ambiente staging --config no.env --pessoas pessoas
 - `pagina` dá a página e mais nada. `consola` dá também o SSH, e só se usa para quem já tem chave da consola, que passa a entrar por `breakglass@10.90.0.1`.
 - O primeiro comando escreve o bloco do §2.4 para cada aparelho. Cada computador leva um número só dele, que não se reutiliza para outra pessoa.
 - **Confirma por voz ou em pessoa que a chave é de quem diz ser.** Quem troca a linha a meio do caminho entra no lugar dela.
+- **Uma pessoa que vê documentos e também decide pagamentos** leva o perfil `pagamentos+documentos` numa só linha. A página não o oferece: troca-se à mão o
+  perfil na linha que ela deu, e o comando pede `--ordem` também em `staging`. Duas linhas da mesma pessoa com perfis diferentes recusam a lista inteira.
 - Cada corrida do segundo reinicia a página: pára uns segundos, e quem lá estiver volta a entrar. A consola não dá por nada.
 - Em produção juntam `--ordem '<quando e onde o fundador a deu>'`.
 
@@ -82,6 +84,8 @@ Para fechar tudo: `--retirar` em cada um dos dois. A chave do servidor fica guar
 | «a pagina nao aceita esta lista» | Uma linha mal copiada. O comando diz o número dela, e a lista anterior continua a valer |
 | «a pagina nao subiu, e ficou desligada» | O registo que o comando mostra diz porquê. Mais comum: a senha da base. A consola continua a servir |
 | A página abre, mas ao responder diz que agora não dá para responder aqui | O `gestao-porteiro`, que confere as assinaturas, está em baixo. Nada mudou. Se for urgente, usa a consola |
+| «com os dois perfis, pagamentos e documentos: pede a ordem» | Alguém na lista vê documentos e decide pagamentos, e ainda lá não estava assim. É decisão do fundador (§3) |
+| Os documentos de um registo «não abriram» | A chave já serviu ou passaram os cinco minutos: pede-os outra vez na mesma página. Se voltar a falhar, o `onboarding-web` ou o `onboarding-lote` está em baixo, e pela consola também não abrem |
 | A página diz que não sabe se a resposta ficou, ou que desta vez não contou | A resposta pode ter ficado. A página diz onde se vê, e só depois se responde outra vez |
 | A página recusa toda a gente, e o registo do serviço diz `gestao_nao_arranca` | Ligada, mas sem conseguir abrir: a senha da base mudou, ou a lista tem uma linha má. Tenta outra vez de 30 em 30 segundos, e não pára a loja |
 | «a pagina nao esta de pe» | Corre com `--retirar`, e depois outra vez com a lista |

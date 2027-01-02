@@ -49,7 +49,7 @@ from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
 from .assuntos import acerta_as_contas, assunto_do_turno, so_pede_que_levem
-from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, so_pelo_preco
+from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, pergunta_o_que_vende, so_pelo_preco
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo
 from .menu import pergunta_pelo_assistente
@@ -347,7 +347,9 @@ def guard_in(deps: Dependencias):
             por_ver = tuple(dict.fromkeys([texto, *sozinhas])) if sozinhas else ()
             suspeito = any(aprendido.suspeita_de_perigo(t) for t in por_ver)
             certo = any(aprendido.parece_perigo(t) for t in sozinhas)
-            if veredicto in (None, "ok") and any(aprendido.parece_sensivel(t) for t in por_ver):
+            # KAM-678: «o que vendem?» e «que produtos têm?», somadas, passavam este corte. O perigo continua a perguntar-se.
+            pela_loja = pergunta_o_que_vende(texto.replace("?", "?\n"))
+            if veredicto in (None, "ok") and not pela_loja and any(aprendido.parece_sensivel(t) for t in por_ver):
                 # KAM-604: o que as listas nao dizem decide-se aqui, antes de o texto sair para o
                 # modelo. A morada lida em cima nao passa: nao sai, e um engano parava a encomenda.
                 veredicto, origem = "sensitive", "aprendido"

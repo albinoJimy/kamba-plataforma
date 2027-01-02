@@ -649,6 +649,23 @@ test("criterio 7: o canal mostra estado, qualidade, escalao, nivel e tecto, com 
   assert.match(corpo, /codigo_desconhecido&lt;b&gt;/);
 });
 
+test("KAM-676: o canal diz o que está por entregar, o limite, e o que fazer com a loja parada", async () => {
+  const m = montar();
+  const ver = async (campos: Partial<NonNullable<VistaDoCanal["porEntregar"]>>) => {
+    m.canal.vistas.set(TENANT_A, { ...SEM_CANAL, estado: "ativo", nivel: 0, tectoPedidoMinor: 5_000_000n, porEntregar: {
+      limiteMinor: 25_000_000n, presoMinor: 6_000_000n, porPagarMinor: 0n, parada: false, tectoAoReceberMinor: 50_000_000n, naoRecebidas: [], ...campos } });
+    return await (await m.app.fetch(get("/painel/canal", cookieDe(sessaoA())))).text();
+  };
+  const normal = await ver({ porPagarMinor: 1_000_000n });
+  for (const o of [/paga antes da entrega: 50 000 Kz/, /paga ao receber: 500 000 Kz/, /por entregar: 60 000 Kz, de um limite de 250 000 Kz\. Mais 10 000 Kz de encomendas à espera/,
+    /receber adiantado: 180 000 Kz/]) assert.match(normal, o);
+  assert.doesNotMatch(normal, /class="aviso"|dizem que não receberam/);
+  assert.match(await ver({ presoMinor: 26_000_000n }), /Chegou ao limite\. Até entregar/);
+  const parada = await ver({ parada: true, naoRecebidas: ["ABCD2345", "K<b>"] });
+  assert.match(parada, /só aceita quem paga ao receber, porque dois clientes/);
+  assert.match(parada, /não receberam: ABCD2345, K&lt;b&gt;\. Trate-os em <a href="\/painel\/devolucoes">/);
+});
+
 // ------------------------------------------------------- o resto da ligação
 
 test("as metricas contam uso e erros, sem tenant em etiqueta", async () => {

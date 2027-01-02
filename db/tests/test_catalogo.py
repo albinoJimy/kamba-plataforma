@@ -2059,6 +2059,8 @@ class TestConvencoes(ComBase):
         # limite e nao uma quantia de ninguem. Nao se soma no tempo nem a
         # plataforma detem nada por causa dele (ADR-004).
         ("trust_level", "tecto_pedido_minor"),
+        # KAM-676: quanto a loja pode ter pago e por entregar. Um limite, pela razao de cima. O dinheiro esta com a loja.
+        ("trust_level", "por_entregar_max_minor"),
     }
 
     def test_nao_ha_colunas_de_dinheiro_nem_saldos(self) -> None:

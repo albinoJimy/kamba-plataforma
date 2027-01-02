@@ -41,7 +41,7 @@ import { TECTO_POR_ESCALAO } from "@kamba/core-ts/qualidade";
 
 import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
-import type { VistaDoCanal } from "./canal.ts";
+import type { PorEntregar, VistaDoCanal } from "./canal.ts";
 import {
   comContacto,
   ESTADOS_DA_ENCOMENDA,
@@ -697,6 +697,22 @@ const CONTRATOS_NOVOS =
  * KAM-093: este exige a sessão do registo, de 24 h, e um dono que só tinha a do
  * painel recebia 403. A rota do painel cunha a do registo e reencaminha.
  */
+/** O que os clientes já pagaram e não receberam (KAM-676): quanto é, o limite, e o que fazer quando a loja está parada. */
+function porEntregar(p: PorEntregar): string {
+  const aoReceber = p.tectoAoReceberMinor === null ? "" : `\n<p>Valor máximo de cada encomenda paga ao receber: ${escapar(kz(p.tectoAoReceberMinor))}</p>`;
+  const queixas = p.naoRecebidas.length === 0 ? "" :
+    `\n<p class="aviso">Clientes que dizem que não receberam: ${p.naoRecebidas.map(escapar).join(", ")}. Trate-os em <a href="/painel/devolucoes">Devoluções</a>.</p>`;
+  const livre = p.limiteMinor - p.presoMinor - p.porPagarMinor;
+  const estado = p.parada
+    ? '<p class="aviso">Por agora, a loja só aceita quem paga ao receber, porque dois clientes dizem que não receberam. Volta ao normal quando eles disserem que receberam, ou quando a KAMBÁ responder aos dois casos. Se não houver prova da entrega, devolva-lhes o dinheiro e avise a KAMBÁ.</p>'
+    : livre <= 0n
+      ? '<p class="aviso">Chegou ao limite. Até entregar, a loja só aceita quem paga ao receber.</p>'
+      : `<p>Ainda pode receber adiantado: ${escapar(kz(livre))}</p>`;
+  return `${aoReceber}
+<p>Pago pelos clientes e ainda por entregar: ${escapar(kz(p.presoMinor))}, de um limite de ${escapar(kz(p.limiteMinor))}${p.porPagarMinor === 0n ? "" : `. Mais ${escapar(kz(p.porPagarMinor))} de encomendas à espera de pagamento`}</p>
+<p>Uma encomenda deixa de contar quando o cliente diz que a recebeu, ou 3 dias depois de entregue, se ele não disser nada.</p>${estado}${queixas}`;
+}
+
 export function paginaDoCanal(
   nonce: string,
   v: VistaDoCanal,
@@ -727,7 +743,7 @@ export function paginaDoCanal(
 <p>Qualidade do número, dada pela Meta: ${escapar(qualidadeLegivel(v.qualidade))}</p>
 <p>Conversas que a loja pode começar: ${escapar(escalaoLegivel(v.escalao))}</p>
 <p>Nível da loja na KAMBÁ: ${v.nivel === null ? NAO_SE_SABE : `${escapar(String(v.nivel))}. Começa em 0 e sobe com as vendas concluídas.`}</p>
-<p>Valor máximo de cada encomenda: ${v.tectoPedidoMinor === null ? NAO_SE_SABE : escapar(kz(v.tectoPedidoMinor))}</p>
+<p>Valor máximo de cada encomenda${v.porEntregar === null ? "" : " paga antes da entrega"}: ${v.tectoPedidoMinor === null ? NAO_SE_SABE : escapar(kz(v.tectoPedidoMinor))}</p>${v.porEntregar === null ? "" : porEntregar(v.porEntregar)}
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
 ${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,

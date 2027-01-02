@@ -3487,7 +3487,7 @@ COLUNAS_POR_PAPEL = {
         "confirmacao_dono_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
-        "tenant_id", "tecto_pedido_minor", "currency",
+        "tenant_id", "tecto_pedido_minor", "currency", "por_entregar_max_minor",
     },
     # KAM-318 (0100): as tres colunas que a `ten_tecto` (`INVOKER`) le, e mais
     # nenhuma — o `modulo` e o resto da linha nao sao do servico de pagamentos.
@@ -3527,12 +3527,12 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "offboarding_run", "UPDATE"): {"estado", "prazo_at", "resultado"},
     ("kamba_batch", "trust_level", "UPDATE"): {
         "nivel", "tecto_pedido_minor", "motivo", "actor", "versao_config",
-        "desde", "alterado_em",
+        "desde", "alterado_em", "por_entregar_max_minor",
     },
     # A aplicacao le so o tecto do seu tenant: o motivo, o actor e a versao sao
     # da T&S e do lote.
     ("kamba_app", "trust_level", "SELECT"): {
-        "tenant_id", "nivel", "tecto_pedido_minor", "currency",
+        "tenant_id", "nivel", "tecto_pedido_minor", "currency", "por_entregar_max_minor",
     },
     ("kamba_batch", "waitlist_entry", "UPDATE"): {
         "estado", "na_fila_desde", "convite_hash", "convidado_em",
@@ -4737,6 +4737,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.gestao_decidir": {"kamba_gestao_porteiro"},
     "platform.gestao_assinaturas_ler": {"kamba_audit"},
     "platform.gestao_com_vista": set(),
+    "platform.gestao_mensalidades": set(),
+    "platform.gestao_custos": set(),
     "platform.gestao_decididos": set(),
     "platform.gestao_assinaturas_imutavel": set(),
     "platform.canais_com_aviso": {"kamba_resolver"},
@@ -4875,6 +4877,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.confirmacoes_suspensas_trancar": set(),
     # KAM-570 (`0200`): so os identificadores das fichas juntas as que o lote ja tem. A `contacts` continua fechada.
     "platform.fichas_do_mesmo_cliente": {"kamba_batch"},
+    # KAM-676: o que a loja tem pago e por entregar, e se mais uma cabe.
+    "platform.por_entregar": {"kamba_app"},
+    "platform.por_entregar_cabe": {"kamba_app", "kamba_pay_encomendas"},
+    "platform.caso_do_nao_recebi": set(),
+    "platform.especie_do_nao_recebi": {"kamba_batch"},
     "platform.pagamento_manual_receber": {"kamba_app"},
     "platform.pagamento_manual_recusar": {"kamba_app"},
     "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},
@@ -4895,6 +4902,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-408 (revisao da saida e da entrega).
     "platform.entrega_em_curso": {"kamba_app"},
     "platform.order_deliveries_guardar": set(),
+    "platform.order_deliveries_nao_recebeu": set(),
     "platform.order_deliveries_prender_cobranca": set(),
     "platform.order_deliveries_prender_encomenda": set(),
     "platform.order_deliveries_registar": set(),

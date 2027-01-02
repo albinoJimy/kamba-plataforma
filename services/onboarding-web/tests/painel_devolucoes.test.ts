@@ -22,6 +22,7 @@ import {
   type DevolucoesDoPainel,
   type Entrada,
   type Feito,
+  type NaoRecebida,
   type ResultadoDoExtracto,
 } from "../src/painel/devolucoes.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
@@ -42,10 +43,13 @@ const ENTRADA: Entrada = {
   estado: "por_associar", numeroPublico: null, caso: null, versao: 4,
 };
 
+const NAO_RECEBIDA: NaoRecebida = { orderId: "33333333-3333-4333-8333-333333333333", numeroPublico: "ABCD2345", valorMinor: 750_000n };
+
 /** O COM de duplo: as respostas que se lhe puserem, e o que lhe pediram. */
 class Duplo implements DevolucoesDoPainel {
   readonly pedidos: unknown[] = [];
   casos: Caso[] = [CASO];
+  naoRecebidas: NaoRecebida[] = [];
   entradas: Entrada[] = [ENTRADA];
   porAssociar = 1;
   feito: Resposta<Feito> = { tipo: "ok", valor: { feito: true } };
@@ -59,7 +63,7 @@ class Duplo implements DevolucoesDoPainel {
     return this.emBaixo ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor };
   }
   listarCasos(tenantId: string) {
-    return this.#listar(tenantId, { casos: this.casos, prazoDias: 3 });
+    return this.#listar(tenantId, { naoRecebidas: this.naoRecebidas, casos: this.casos, prazoDias: 3 });
   }
   listarEntradas(tenantId: string) {
     return this.#listar(tenantId, { entradas: this.entradas, porAssociar: this.porAssociar });
@@ -67,6 +71,9 @@ class Duplo implements DevolucoesDoPainel {
   async resolverCaso(tenantId: string, a: Actor, x: unknown) {
     this.pedidos.push([tenantId, a.id, x]);
     return this.feito;
+  }
+  devolverTudo(tenantId: string, a: Actor, x: string) {
+    return this.resolverCaso(tenantId, a, x);
   }
   async associarEntrada(tenantId: string, a: Actor, x: unknown) {
     this.pedidos.push([tenantId, a.id, x]);
@@ -194,6 +201,19 @@ test("cada acção leva ao COM só o que é dela, e o mesmo toque decide uma vez
     { data: "24/12/2026", valorKz: "10", referencia: "", outra: false },
     { data: "24/12/2026", valorKz: "10", referencia: "", outra: true },
   ].map((x) => [TENANT, DONO, x]));
+});
+
+test("KAM-676: quem diz que não recebeu aparece primeiro, e um toque devolve tudo", async () => {
+  const d = new Duplo();
+  const { app } = montar(d);
+  assert.doesNotMatch(await (await app.fetch(get())).text(), /dizem que não receberam/);
+  d.naoRecebidas = [NAO_RECEBIDA];
+  const html = await (await app.fetch(get())).text();
+  assert.match(html, /Clientes que dizem que não receberam<\/h2>[\s\S]*7 500 Kz, encomenda ABCD2345[\s\S]*Por resolver<\/h2>/);
+  assert.equal((await app.fetch(post({ accao: "devolver", encomenda: NAO_RECEBIDA.orderId }))).status, 200);
+  assert.deepEqual(d.pedidos, [[TENANT, DONO, NAO_RECEBIDA.orderId]]);
+  d.feito = { tipo: "ok", valor: { feito: false, motivo: "nao_se_queixou" } };
+  assert.match(await textoDe(await app.fetch(post({ accao: "devolver", encomenda: NAO_RECEBIDA.orderId }))), /já disse que recebeu/);
 });
 
 test("cada recusa tem um texto, e o mesmo pedido pode repetir-se", async () => {
@@ -324,18 +344,23 @@ test("o cliente do COM manda os nomes da API interna e lê o dinheiro como intei
   });
   const a = { id: DONO, traceId: "t" };
   resposta = { tipo: "ok", valor: { prazoDias: 3, casos: [{ ...CASO, valorMinor: "1250000" }] } };
-  assert.deepEqual(await com.listarCasos(TENANT, a), { tipo: "ok", valor: { prazoDias: 3, casos: [CASO] } });
+  assert.deepEqual(await com.listarCasos(TENANT, a), { tipo: "ok", valor: { prazoDias: 3, casos: [CASO], naoRecebidas: [] } });
+  resposta = { tipo: "ok", valor: { prazoDias: 3, casos: [], naoRecebidas: [{ ...NAO_RECEBIDA, valorMinor: "750000" }] } };
+  assert.deepEqual(await com.listarCasos(TENANT, a), { tipo: "ok", valor: { prazoDias: 3, casos: [], naoRecebidas: [NAO_RECEBIDA] } });
   resposta = { tipo: "ok", valor: { porAssociar: 1, entradas: [{ ...ENTRADA, valorMinor: "500000" }] } };
   assert.deepEqual(await com.listarEntradas(TENANT, a), { tipo: "ok", valor: { porAssociar: 1, entradas: [ENTRADA] } });
   resposta = { tipo: "ok", valor: { feito: true } };
   await com.resolverCaso(TENANT, a, { casoId: "c", desfecho: "falhou", motivoDaFalha: "outro", provaRef: null });
+  await com.devolverTudo(TENANT, a, "o");
   await com.associarEntrada(TENANT, a, { entradaId: "e", versao: 1, destino: "fora", numeroPublico: null, mesmoDinheiro: null });
   await com.carregarExtracto(TENANT, a, { conteudo: new Uint8Array([1, 2]) });
   await com.carregarExtracto(TENANT, a, { data: "d", valorKz: "1", referencia: "", outra: true });
   assert.deepEqual(vistos, [
     ["/internal/refund-cases", {}],
+    ["/internal/refund-cases", {}],
     ["/internal/bank-entries", {}],
     ["/internal/resolve-refund", { refund_case_id: "c", desfecho: "falhou", motivo_da_falha: "outro", prova_ref: null }],
+    ["/internal/refund-undelivered", { order_id: "o" }],
     ["/internal/settle-bank-entry", { bank_entry_id: "e", versao: 1, destino: "fora", numero_publico: null, mesmo_dinheiro: null }],
     ["/internal/import-bank-statement", { conteudo_base64: "AQI=" }],
     ["/internal/import-bank-statement", { data: "d", valor_kz: "1", referencia: "", outra: true }],
@@ -357,7 +382,7 @@ test("há um texto para cada código do COM, e o modelo e o tecto são os dele",
   assert.deepEqual(Object.keys(TEXTOS_DA_FALHA).sort(), codigos(casos, "MOTIVOS_DA_FALHA ="));
   assert.deepEqual(
     Object.keys(TEXTOS_DAS_RECUSAS).sort(),
-    [...new Set([...codigos(casos, "type RecusaDaDevolucao ="), ...codigos(entradas, "type RecusaDaAssociacao =")])].sort(),
+    [...new Set([...codigos(casos, "type RecusaDaDevolucao ="), ...codigos(casos, "type RecusaDeDevolverTudo ="), ...codigos(entradas, "type RecusaDaAssociacao =")])].sort(),
   );
   assert.ok(extracto.includes("BYTES_MAXIMOS_DO_EXTRACTO = 256 * 1024;") && EXTRACTO_MAXIMO === 256 * 1024);
   assert.ok(extracto.includes('COLUNAS_DO_EXTRACTO = ["data", "valor_kz", "referencia"]'));

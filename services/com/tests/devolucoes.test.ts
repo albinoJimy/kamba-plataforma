@@ -31,12 +31,16 @@ import {
   SQL_ENTRADAS_POR_ASSOCIAR,
   SQL_ENTRADAS_TRATADAS,
   SQL_GRAVAR_ENTRADAS,
+  SQL_NAO_RECEBIDAS,
   SQL_ORDEM_SEGUINTE,
   SQL_PEDIDO_POR_ABRIR,
   SQL_TRANCAR_ENTRADA,
   type PedidoDeAssociacao,
   type PedidoDeResolucao,
 } from "../src/devolucoes/index.ts";
+import { SQL_JA_A_DEVOLVER } from "../src/gestao/consultas.ts";
+import { SQL_LER } from "../src/orders/consultas.ts";
+import { SQL_TENANT_EXISTE } from "../src/repo-base/index.ts";
 import type { ComTenant, Ctx } from "../src/port/index.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -290,6 +294,36 @@ test("cada resolução que não pode ser diz porquê", async () => {
   assert.equal(await motivo([caso({ motivo: "disputa" })], { desfecho: "engano" }), "sem_credito");
   // Outra decisão chegou entre a leitura e a escrita.
   assert.equal(await motivo([caso()]), "caso_ja_resolvido");
+});
+
+test("KAM-676: devolver tudo a quem nao recebeu passa pela disputa e pede so o que falta", async () => {
+  const linha = (campos: Record<string, unknown> = {}) => ({
+    id: ENCOMENDA, numero_publico: "ABCDEFGH", estado: "entregue", version: 7, total_minor: "1000000", currency: "AOA", ...campos });
+  const nova = (estado: string, queixas: Linhas, ja = "0") => montar([
+    [SQL_TENANT_EXISTE, [{ "?column?": 1 }]],
+    [SQL_LER, [linha({ estado })]], [SQL_NAO_RECEBIDAS, queixas], [SQL_JA_A_DEVOLVER, [{ a_devolver: ja }]], [SQL_CASOS_DA_LOJA, []],
+  ]);
+  const lista = await nova("entregue", [linha()], "250000").ops.listarCasos(ctx());
+  assert.ok(lista.tipo === "ok");
+  assert.deepEqual(lista.valor.naoRecebidas, [{ orderId: ENCOMENDA, numeroPublico: "ABCDEFGH", valorMinor: 750_000n, currency: "AOA" }]);
+  // Ja devolvida por partes: nao ha o que mostrar nem o que pedir.
+  const vazia = await nova("entregue", [linha()], "1000000").ops.listarCasos(ctx());
+  assert.ok(vazia.tipo === "ok" && vazia.valor.naoRecebidas.length === 0);
+  for (const [estado, queixas, ja, motivo] of [
+    ["reembolso_pendente", [], "0", "ja_a_devolver"],
+    ["reembolsada", [], "0", "ja_a_devolver"],
+    ["entregue", [linha()], "1000000", "ja_a_devolver"],
+    ["entregue", [], "0", "nao_se_queixou"],
+    ["paga", [], "0", "nao_se_queixou"],
+  ] as const) {
+    const m = nova(estado, [...queixas], ja);
+    assert.deepEqual(await m.ops.devolverTudo(ctx(), ENCOMENDA), { tipo: "ok", valor: { feito: false, motivo } }, estado);
+    assert.equal(m.emitidos().length, 0);
+  }
+  const sem = montar([]);
+  assert.deepEqual(await sem.ops.devolverTudo(ctx("agente"), ENCOMENDA), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.deepEqual(await sem.ops.devolverTudo(ctx(), "x"), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.equal(sem.transaccoes(), 0);
 });
 
 test("carregar grava as linhas boas, conta as repetidas, e só tenta associar as novas", async () => {

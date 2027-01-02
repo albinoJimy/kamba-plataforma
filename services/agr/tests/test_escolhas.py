@@ -27,6 +27,7 @@ from kamba_agr.llm.erros import TempoEsgotado
 from kamba_agr.metricas import METRICA_ESCOLHAS, MetricasDoAgr
 from kamba_agr.opcoes_abertas import SQL_OPCOES_ABERTAS, leitor_de_opcoes
 from kamba_agr.saida import MAXIMO_DO_TEXTO_COM_BOTOES, accao_que_cabe, emitir_resposta, titulo_do_botao
+from kamba_agr.tls.erros import OUT_OF_STOCK
 from kamba_agr.tls.especificacoes import Resposta
 from kamba_agr.validador import render
 from kamba_agr.verticais.vendedor import perguntas, textos
@@ -182,6 +183,11 @@ class TestOsEcras(unittest.TestCase):
         }
         esperados = ecras.esperados()
         for ecra in (e for guiao in esperados.values() for e in guiao):
+            if ecra["texto"].endswith(textos.FRASE_DO_AVISO[OUT_OF_STOCK]):
+                # KAM-679: pediu mais do que ha, e escolhe menos na lista.
+                ecra["texto"] += f"\n{TEXTOS_DAS_ESCOLHAS['menos_na_lista_ou_mais']}"
+                ecra["lista"] = [{"id": f"qty:arroz-5kg:{n}", "titulo": str(n)} for n in range(1, 11)]
+                continue
             if not ecra["lista"] or not ecra["lista"][0]["titulo"].isdigit():
                 continue
             mais = "_ou_mais" if len(ecra["lista"]) == 10 else ""

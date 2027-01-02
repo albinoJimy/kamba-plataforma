@@ -96,6 +96,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/mark-pickup-days", "pontos.marcar", { pontos: [UUID], de: "2026-12-25", ate: "2026-12-25", horas: "" }],
   ["/internal/refund-cases", "devolucoes.listarCasos", {}],
   ["/internal/resolve-refund", "devolucoes.resolver", { refund_case_id: UUID, desfecho: "credito" }],
+  ["/internal/refund-undelivered", "devolucoes.devolverTudo", { order_id: UUID }],
   ["/internal/bank-entries", "devolucoes.listarEntradas", {}],
   ["/internal/import-bank-statement", "devolucoes.carregar", { data: "24/12/2026", valor_kz: "1", referencia: "" }],
   ["/internal/settle-bank-entry", "devolucoes.associar", { bank_entry_id: UUID, versao: 1, destino: "fora" }],

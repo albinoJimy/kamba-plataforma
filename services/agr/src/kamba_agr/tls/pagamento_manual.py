@@ -371,7 +371,8 @@ SQL_LOJA_COBRA_PELA_MANUAL: Final = (
     # Os dois tectos do `emitirManual` (KAM-318): sem nivel de confianca, acima
     # dele ou acima do M-2, o `pay` recusa e nao ha instrucoes a anunciar.
     "AND EXISTS (SELECT 1 FROM platform.trust_level "
-    "WHERE tenant_id = %s AND %s <= tecto_pedido_minor) "
+    # KAM-676: com o limite do dinheiro por entregar ligado, quem paga em dinheiro so leva o M-2.
+    "WHERE tenant_id = %s AND (%s <= tecto_pedido_minor OR (%s AND por_entregar_max_minor IS NOT NULL))) "
     "AND COALESCE(%s <= platform.ten_tecto(%s::uuid, 'manual_max_minor'), false)"
 )
 
@@ -827,7 +828,7 @@ def cobra_pela_manual(
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(
             SQL_LOJA_COBRA_PELA_MANUAL,
-            (tenant_id, escolhida, tenant_id, numerario, tenant_id, total_minor, total_minor, tenant_id),
+            (tenant_id, escolhida, tenant_id, numerario, tenant_id, total_minor, numerario, total_minor, tenant_id),
         )
         linha = cursor.fetchone()
     return bool(linha and linha[0])
