@@ -129,6 +129,19 @@ class TestAjuda(ComLoja):
         self.stock("tel", 0)
         self.assertEqual(self.categorias("tem algum televisor?"), ["moda", "mercearia", "beleza"])
 
+    def test_quem_pergunta_o_que_se_vende_ve_todas(self) -> None:
+        """KAM-670: as sete, e nao as tres da ajuda, sem a `outra` nem a que so tem esgotados."""
+        nomes = sorted(set(CATEGORIAS) - {OUTRA})
+        for n, categoria in enumerate((*nomes, OUTRA)):
+            self.produto(f"a-{n}", "Artigo Um", 1_000, categoria=categoria)
+            self.stock(f"a-{n}", 3)
+        self.produto("a-mais", "Artigo Dois", 1_000, categoria=nomes[-1])
+        self.stock("a-mais", 3)
+        self.stock("a-0", 0)
+        todas = list(self.pedir("produtos", {"categorias": "todas"})["categorias"])
+        self.assertEqual(todas, [nomes[-1], *nomes[1:-1]], "a que tem mais artigos vem primeiro")
+        self.assertEqual(len(self.categorias()), 3)
+
     def test_uma_loja_sem_categorias_nao_oferece_nenhuma(self) -> None:
         self.produto("solto", "Porta-chaves", 1_000)
         self.assertEqual(self.categorias(), [])

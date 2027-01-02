@@ -215,7 +215,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: aviso `PEDIDO_JA_REGISTADO` (KAM-646), com a `reposta`.
 #: **1.31.2:** os toques `recebi:sim:` e `recebi:nao:` (KAM-675), que so aparecem com a pergunta do COM ligada; *patch*,
 #: sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.31.2"
+#: **1.31.3:** o toque `menu:vende`, que toma a 11, e a chave `da_loja` da `ajuda` do `draft`, de quem pergunta o que a loja
+#: vende (KAM-670); *patch*, sem campo do estado, no nem aresta. So com a flag `KAMBA_AJUDA_NA_PESQUISA`.
+VERSAO_DO_GRAFO: Final = "1.31.3"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

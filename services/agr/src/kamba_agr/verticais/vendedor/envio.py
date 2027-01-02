@@ -14,8 +14,9 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...contexto import PERSONA_DONO
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_VER_O_MENU, titulo_do_botao
-from ...saidas_do_ecra import o_que_se_junta
+from ...escolhas import MAXIMO_DE_OPCOES
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_O_QUE_VENDE, OPCAO_VER_O_MENU, titulo_do_botao
+from ...saidas_do_ecra import o_que_se_junta, so_com_o_colega
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -49,7 +50,7 @@ from .foto import foto_que_cabe, viu_a_foto
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .linhas import carrinho_vivo
-from .menu import responder as responder_a_entrada
+from .menu import outra_vez_por_perceber, responder as responder_a_entrada
 from .perguntas import PERGUNTAS, contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
@@ -73,6 +74,7 @@ from .textos import (
     MSG_SO_TEXTO_POR_PAGAR,
     TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_AJUDA,
+    TEXTOS_DA_ENTRADA,
     TEXTOS_DA_JORNADA,
     TEXTOS_DOS_ASSUNTOS,
 )
@@ -309,7 +311,7 @@ def unknown_reply(deps: Dependencias):
         if PESQUISA_EXPIRADA in avisos:
             # KAM-356: «ver mais» velho — a lista expirou, pede-se pesquisa nova.
             texto = FRASE_DO_AVISO[PESQUISA_EXPIRADA]
-        elif _opcao_do_turno(estado) is not None and {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos):
+        elif (_opcao_do_turno(estado) is not None or _botao_do_turno(estado) == OPCAO_O_QUE_VENDE) and {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos):
             # KAM-388: o artigo tocado existe, e foi a loja que nao respondeu.
             texto = FRASE_DO_AVISO[FALHA_DE_MOMENTO]
         else:
@@ -321,10 +323,12 @@ def unknown_reply(deps: Dependencias):
         if ajuda:
             # KAM-387. So sem outra pergunta por fazer: o `retrieve` nao a deixa com nenhuma.
             texto = f"{FRASE_DO_AVISO[NOT_FOUND]} {frase_das_categorias(())}"
+            if ajuda.get("da_loja"):
+                texto = TEXTOS_DA_AJUDA["o_que_vende" if ajuda["categorias"] else "sem_categorias"]
         texto = com_o_aviso_do_cancelar(estado, texto)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
-        if ajuda:
+        if ajuda.get("categorias"):
             opcoes = lista_da_ajuda(ajuda)
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 PERGUNTAS["categorias"],
@@ -440,10 +444,17 @@ def safe_reply(deps: Dependencias):
         if da_imagem is not None:
             fora = da_imagem[0]
         escolha = estado.get("escolha_do_turno") or {}
-        a_repetir = escolha.get("repetir")
-        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
-        if a_repetir and estado.get("intent") == "outro":
+        a_repetir = escolha.get("repetir") if estado.get("intent") == "outro" else None
+        frase = escolha.get("frase") or "qual_das_opcoes"
+        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[frase]
+        if a_repetir:
             fora = pede_a_opcao
+            if escolha.get("por_perceber"):
+                fora = pede_a_opcao = outra_vez_por_perceber(deps, estado, com_opcoes=True) or fora
+                if fora == TEXTOS_DA_ENTRADA["continuo_sem_perceber"]:
+                    a_repetir = com_o_colega(a_repetir)
+        elif fora == MSG_FORA_DE_AMBITO and da_imagem is None:
+            fora = outra_vez_por_perceber(deps, estado) or fora
         entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
         if entrada is not None:
             fora = entrada.texto
@@ -473,6 +484,13 @@ def safe_reply(deps: Dependencias):
         return {**resposta, **acerto}
 
     return no
+
+
+def com_o_colega(opcoes: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], ...]:
+    """KAM-672. As opcoes que o cliente ja tinha, com o colega no fim se la nao estava e ainda cabe."""
+    tem = any(o["id"] in (BOTAO_HUMANO, "menu:humano") for o in opcoes) or len(opcoes) >= MAXIMO_DE_OPCOES
+    colega = {"id": BOTAO_HUMANO, "rotulo": titulo_do_botao(BOTAO_HUMANO), "detalhe": ""}
+    return (*(dict(o) for o in opcoes), *(() if tem else (colega,)))
 
 
 def _do_assunto(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:
@@ -585,6 +603,8 @@ def com_saida(
         # KAM-632: o menu e o do cliente, e o dono nao tem nenhum. O botao repetia-lhe a mesma frase.
         juntar = tuple(i for i in juntar if i != OPCAO_VER_O_MENU)
     novas = tuple({"id": i, "titulo": titulo_do_botao(i)} for i in juntar)
+    if so_com_o_colega(ids):
+        return juntar, ()
     if lista:
         return botoes, (*lista, *novas)
     return (*botoes, *(novas if any(isinstance(b, Mapping) for b in botoes) else juntar)), ()

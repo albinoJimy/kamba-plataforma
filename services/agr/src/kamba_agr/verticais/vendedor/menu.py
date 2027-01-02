@@ -10,6 +10,9 @@ ha um pedido por pagar, ou um carrinho    a retoma, em botoes, e o «Ver o menu�
 nao ha nada, ou nao se conseguiu ler      o menu das cinco opcoes, em lista
 ```
 
+Com a ajuda na pesquisa, o menu leva a frente o «Ver os produtos» (KAM-670), se a loja tem categorias com
+artigos por vender. Le-se ao mesmo tempo e com o mesmo prazo: sem resposta, sai o menu das cinco.
+
 **Em que ponto esta o pagamento di-lo o COM, cobranca a cobranca** (KAM-403), e nao a
 `platform.estado_da_venda` (KAM-416): essa fala da ultima coisa que o cliente fez, e quem disse
 «ja paguei» e a seguir pesquisou outro artigo le-se la como quem pesquisa. Sem a situacao da
@@ -32,6 +35,7 @@ from ...escolhas import Aberta, Opcao, frase_limpa, traduzir
 from ...pagamento_por_concluir import EM_PROCESSAMENTO, TEXTOS_NA_CONSULTA, botoes
 from ...saida import (
     OPCAO_COMPRAR,
+    OPCAO_O_QUE_VENDE,
     OPCAO_PROCURAR,
     OPCAO_VER_O_MENU,
     PREFIXO_DE_ABRIR,
@@ -43,21 +47,31 @@ from ...saida import (
     titulo_do_botao,
 )
 from ...validador.normalizacao import kz_display
-from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada
+from .ajuda import categorias_a_venda
+from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada, resposta_anterior
 from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
 from .guardado import ler_o_guardado, por_verificar, resposta_ao_lembrete
-from .leitura import _CORTESIA, e_saudacao, pede_o_menu, sem_acento_minusculo
+from .leitura import _CORTESIA, e_saudacao, pede_o_menu, pergunta_por_quem_responde, sem_acento_minusculo
 from .linhas import carrinho_vivo
 from .perguntas import PERGUNTAS
-from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
+from .passos import artigo_em_conversa
+from .ponto_da_compra import POR_PAGAR as POR_PAGAR_, SEM_CARRINHO, ponto_da_compra
+from .textos import (
+    BOTAO_HUMANO,
+    MSG_FORA_DE_AMBITO,
+    TEXTOS_DA_AJUDA,
+    TEXTOS_DA_ENTRADA,
+    TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DO_CARRINHO,
+)
 
 #: Quanto a primeira resposta espera pelo que ficou a meio, com as duas leituras ao mesmo tempo.
 #: *Proposta*, abaixo do tecto de cada uma no COM (2 s): passado ele, o cliente recebe o menu.
 PRAZO_DA_RETOMA_S: Final = 1.5
 
-#: As tres que so existem neste menu. As outras duas, e o colega, sao as do modo degradado.
-SO_DO_MENU: Final = (OPCAO_COMPRAR, OPCAO_PROCURAR, OPCAO_VER_O_MENU)
+#: As que so existem neste menu. As outras duas, e o colega, sao as do modo degradado.
+SO_DO_MENU: Final = (OPCAO_O_QUE_VENDE, OPCAO_COMPRAR, OPCAO_PROCURAR, OPCAO_VER_O_MENU)
 
 #: As cinco opcoes, com o detalhe que a linha da lista mostra.
 _DO_MENU: Final = (
@@ -118,13 +132,50 @@ async def responder(
         if deps.ajuda_na_pesquisa:
             return Resposta(TEXTOS_DA_AJUDA["procurar_com_dica"])
         return Resposta(TEXTOS_DA_ENTRADA["procurar"])
-    if botao == OPCAO_VER_O_MENU:
-        return _menu()
+    if botao in (OPCAO_VER_O_MENU, OPCAO_O_QUE_VENDE):  # o segundo so chega aqui com a ajuda desligada
+        return _menu(vende=await _ha_o_que_ver(deps, estado))
+    if (sobre := pergunta_pelo_assistente(deps, estado)) is not None:
+        if ponto_da_compra(deps, estado) not in (SEM_CARRINHO, POR_PAGAR_):
+            # A meio da compra o menu tapava a lista: so as duas saidas, e «o segundo» continua a ser dela.
+            return Resposta(TEXTOS_DA_ENTRADA[f"{sobre}_a_meio" if sobre == "sou_automatico" else sobre])
+        return _menu(TEXTOS_DA_ENTRADA[sobre] + "\n", vende=await _ha_o_que_ver(deps, estado))
     if not so_saudou(estado):
         return None
     registar_entrada(deps, estado, "saudacao")
     ola = TEXTOS_DA_ENTRADA["ola" if primeiro_turno else "ola_de_volta"]
-    return await _retoma(deps, estado, ola) or _menu(ola)
+    # Ao mesmo tempo, mas a retoma nao leva a linha dos produtos, e nao espera por ela.
+    vende = asyncio.create_task(_ha_o_que_ver(deps, estado))
+    try:
+        return await _retoma(deps, estado, ola) or _menu(ola, vende=await vende)
+    finally:
+        vende.cancel()
+
+
+def pergunta_pelo_assistente(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:
+    """KAM-672. `o_que_faco` ou `sou_automatico`, quando a mensagem inteira pergunta por quem responde."""
+    if not deps.menu_de_entrada or _botao_do_turno(estado) or estado.get("input_kind") not in ("text", "audio"):
+        return None
+    ditas = [
+        d for t in _mensagens_deste_turno(estado) for d in t.split("\n")
+        if not e_saudacao(d) and not _CORTESIA.match(sem_acento_minusculo(d))
+    ]
+    lidas = [pergunta_por_quem_responde(d, com_artigo=artigo_em_conversa(deps, estado)) for d in ditas]
+    return None if not lidas or None in lidas else lidas[-1]
+
+
+def outra_vez_por_perceber(deps: Dependencias, estado: Mapping[str, Any], *, com_opcoes: bool = False) -> str | None:
+    """KAM-672. O texto da segunda e da terceira mensagem seguida que nao se percebe, ou `None` na primeira.
+
+    A conta e a ultima resposta que demos, que ja vive na janela da conversa: qualquer outra volta ao principio.
+    """
+    if not (deps.menu_de_entrada and deps.estado_da_conversa):
+        return None
+    ultima = resposta_anterior(estado)
+    primeiras = (MSG_FORA_DE_AMBITO, TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"], TEXTOS_DAS_ESCOLHAS["o_que_quer"])
+    segundas = (TEXTOS_DA_ENTRADA["por_exemplo"], TEXTOS_DA_ENTRADA["por_exemplo_com_opcoes"])
+    if ultima.endswith((*segundas, TEXTOS_DA_ENTRADA["continuo_sem_perceber"])):
+        return TEXTOS_DA_ENTRADA["continuo_sem_perceber"]
+    return segundas[com_opcoes] if ultima.endswith(primeiras) else None
 
 
 def o_que_a_resposta_escolhe(texto: str, aberta: Aberta | None) -> tuple[Opcao, ...]:
@@ -157,10 +208,20 @@ def _opcao(ident: str) -> Opcao:
     return Opcao(ident, titulo_do_botao(ident))
 
 
-def _menu(ola: str = "") -> Resposta:
-    opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in _DO_MENU)
+async def _ha_o_que_ver(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se o menu leva a linha dos produtos: a loja tem categorias, e leram-se a tempo (KAM-670)."""
+    if not deps.ajuda_na_pesquisa:
+        return False
+    lidas = await _no_prazo(deps, estado, "categorias", categorias_a_venda(deps, estado))
+    return lidas is not _FALHOU and bool(lidas)
+
+
+def _menu(ola: str = "", *, vende: bool = False) -> Resposta:
+    linhas = (((OPCAO_O_QUE_VENDE, "detalhe_vende"),) if vende else ()) + _DO_MENU
+    opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in linhas)
     _, lista = traduzir(PERGUNTAS["menu"], opcoes)
-    return Resposta(f"{ola} {TEXTOS_DA_ENTRADA['menu']}".strip(), lista=lista)
+    junta = "" if ola.endswith("\n") else " "
+    return Resposta(f"{ola}{junta}{TEXTOS_DA_ENTRADA['menu']}".strip(), lista=lista)
 
 
 async def _retoma(deps: Dependencias, estado: Mapping[str, Any], ola: str) -> Resposta | None:
@@ -263,4 +324,4 @@ def _quantos(carrinho: Mapping[str, Any]) -> str:
     return TEXTOS_DA_ENTRADA["carrinho"].format(quantos=quantos)
 
 
-__all__ = ["PRAZO_DA_RETOMA_S", "SO_DO_MENU", "Resposta", "o_que_a_resposta_escolhe", "responder", "so_saudou"]
+__all__ = ["PRAZO_DA_RETOMA_S", "SO_DO_MENU", "Resposta", "o_que_a_resposta_escolhe", "outra_vez_por_perceber", "pergunta_pelo_assistente", "responder", "so_saudou"]

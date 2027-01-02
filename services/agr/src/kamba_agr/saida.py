@@ -139,6 +139,7 @@ TITULOS: Final = {
     # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
     "art:outro": "Outro produto",
     # KAM-383, *proposta*: as `OPCAO_*` de baixo.
+    "menu:vende": "Ver os produtos",  # KAM-670, *proposta*
     "menu:comprar": "Comprar produtos",
     "menu:procurar": "Procurar um produto",
     "menu:ver": "Ver o menu",
@@ -264,6 +265,7 @@ TITULO_DA_CATEGORIA: Final = {
 
 #: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
 #: menu sao as do modo degradado (`degradado/textos.py`).
+OPCAO_O_QUE_VENDE: Final = "menu:vende"
 OPCAO_COMPRAR: Final = "menu:comprar"
 OPCAO_PROCURAR: Final = "menu:procurar"
 OPCAO_VER_O_MENU: Final = "menu:ver"
@@ -327,6 +329,8 @@ MODO_POR_MUDAR: Final = "modo:mudar"
 PREFIXO_DA_ZONA: Final = "zona:"
 ZONA_MAIS: Final = "zona:mais"
 ZONA_OUTRA: Final = "zona:outra"
+#: KAM-671. Nunca sai num ecra: e o que o «voltar» escrito vale, no bairro e na morada.
+ZONA_ATRAS: Final = "zona:atras"
 PREFIXO_DO_BAIRRO: Final = "bairro:"
 BAIRRO_OUTRO: Final = "bairro:outro"
 #: KAM-598. A resposta a «É esta a morada?».

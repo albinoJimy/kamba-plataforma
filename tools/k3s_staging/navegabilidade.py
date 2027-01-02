@@ -203,7 +203,7 @@ def outra_saida(r):
 def do_menu():
     cliente = novo()
     r = escrever(cliente, "ola")
-    caso("E1", "o menu mostra categorias ou artigos", r, tem("carregador", "cabo", "categoria")(r))
+    caso("E1", "o menu mostra categorias ou artigos", r, ids_de(r, "menu:vende") or tem("carregador", "cabo", "categoria")(r))
     r = escrever(cliente, "o que vendem?")
     caso("E1", "o que vendem?", r, outra_saida(r) and not tem("n\u00e3o encontrei")(r))
     a_ver(tocar_no_id(cliente, "menu:procurar", "list_reply"))
@@ -248,7 +248,7 @@ def do_carrinho():
     r = escrever(cliente, "ver carrinho")
     a_ver(r)
     r = escrever(cliente, "voltar")
-    caso("E7", "voltar no resumo", r, "quantas" in r["texto"].lower() and not ids_de(r, "confirm:"))
+    caso("E7", "voltar no resumo", r, ids_de(r, "cart:mudar:") and not ids_de(r, "confirm:"))
     r = escrever(cliente, "confirmo")
     caso("O12", "confirmar por escrito nao encomenda, e diz o que tocar", r, encomendas(cliente) == 0 and ids_de(r, "confirm:"))
     r = tocar_no_id(cliente, "menu:ver")
@@ -265,7 +265,7 @@ def a_ver(r):
 
 
 def com_entrega():
-    """O3, E6, E7 e I2: da zona ao segundo "Confirmar", num cliente que nunca deu o nome. Acaba sem encomenda."""
+    """O3, E6, E7 e I2: da zona ao "Confirmar", num cliente que nunca deu o nome. O fim da medicao cancela a encomenda."""
     norte = as_nossas()[list(ZONAS)[0]]
     cliente = novo(identificado=True)
     encomendados.append(cliente)
@@ -284,15 +284,15 @@ def com_entrega():
     r = escrever(cliente, "Rua do Ensaio, casa azul, perto da escola")
     if ids_de(r, "morada:certa"):
         r = tocar_no_id(cliente, "morada:certa")
-    caso("I2", "e a compra segue no resumo", r, ids_de(r, "confirm:"))
-    if not ids_de(r, "confirm:"):
-        raise Falhou("com_entrega: nao chegou ao resumo")
-    r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
-    caso("O3", "o primeiro Confirmar ja basta", r, encomendas(cliente) == 1)
+    # KAM-673: o nome e o numero pedem-se com o carrinho a vista, antes de haver "Confirmar".
+    caso("I2", "e a compra segue, com o total a vista", r, "Total: " in r["texto"])
     if "Como se chama" in r["texto"]:
         escrever(cliente, "Cliente de Ensaio")
         r = tocar_no_id(cliente, "dados:numero:whatsapp")
-        caso("O3", "depois do nome volta a pedir Confirmar", r, encomendas(cliente) == 1)
+    if not ids_de(r, "confirm:"):
+        raise Falhou("com_entrega: nao chegou ao resumo")
+    r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
+    caso("O3", "um so Confirmar basta", r, encomendas(cliente) == 1)
     if not encomendas(cliente):
         escrever(cliente, "cancelar")
 

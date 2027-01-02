@@ -102,6 +102,8 @@ FILTRO_DE_PRECO: Final = "max_preco_minor"
 #: KAM-387. O que o grafo pede quando a pesquisa nao serve: as categorias da loja, as alternativas
 #: a um `sku` esgotado, ou se a referencia existe. Cada um vem sozinho, e nao pesquisa.
 FILTRO_DAS_CATEGORIAS: Final = "categorias"
+#: KAM-670. O valor do filtro que as pede todas, e nao so as tres da ajuda.
+TODAS_AS_CATEGORIAS: Final = "todas"
 FILTRO_DAS_ALTERNATIVAS: Final = "alternativas_a"
 #: O artigo cuja referencia o texto diz, e mais nada: sem ele, nao pesquisa.
 FILTRO_DA_REFERENCIA: Final = "referencia"
@@ -205,8 +207,13 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False
             )
         if not dados["candidatos"]:
             gasto = (time.perf_counter() - inicio) * 1_000
+            todas = filtros.get(FILTRO_DAS_CATEGORIAS) == TODAS_AS_CATEGORIAS
             dados["categorias"] = ajuda.categorias_da_loja(
-                pedido.ligacao, pedido.ctx.tenant_id, pedido.args.query, tecto_ms=int(pedido.timeout_ms - gasto)
+                pedido.ligacao,
+                pedido.ctx.tenant_id,
+                "" if todas else pedido.args.query,
+                tecto_ms=int(pedido.timeout_ms - gasto),
+                maximo=ajuda.MAXIMO_DE_CATEGORIAS if todas else ajuda.MAXIMO_DE_AJUDAS,
             )
     except Exception as erro:
         if _e_cancelamento(erro):
@@ -550,6 +557,7 @@ __all__ = [
     "FILTRO_DAS_ALTERNATIVAS",
     "FILTRO_DA_REFERENCIA",
     "FILTRO_DAS_CATEGORIAS",
+    "TODAS_AS_CATEGORIAS",
     "FILTRO_DAS_SUGESTOES",
     "FILTRO_DE_PRECO",
     "LIMIAR_DO_RRF",

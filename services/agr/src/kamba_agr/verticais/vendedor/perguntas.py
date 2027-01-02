@@ -33,8 +33,8 @@ _DECLARADAS: Final = (
     Pergunta(
         "categorias",
         LISTA,
-        "são até três e o colega no fim, e a mesma pergunta não muda de forma com o que a loja tem",
-        textos=("categorias", "categorias_sem_stock"),
+        "são até nove e o colega no fim, e a mesma pergunta não muda de forma com o que a loja tem",
+        textos=("categorias", "categorias_sem_stock", "o_que_vende"),
     ),
     Pergunta(
         "quantidades",
@@ -134,6 +134,8 @@ _DECLARADAS: Final = (
         "colega",
         textos=(
             "MSG_FORA_DE_AMBITO",
+            "continuo_sem_perceber",
+            "sou_automatico_a_meio",
             "MSG_SAIDA_BLOQUEADA",
             "MSG_ABUSO",
             "ORCAMENTO_INDISPONIVEL",
@@ -180,9 +182,9 @@ _DECLARADAS: Final = (
         ),
     ),
     # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
-    Pergunta("menu", textos=("menu",)),
+    Pergunta("menu", textos=("menu", "sou_automatico")),
     Pergunta("retoma", textos=("o_que_fazer_agora",)),
-    Pergunta("repetida", textos=("qual_das_opcoes", "dia_com_a_loja", "toque_para_pedir", "toque_para_escolher", "quer_esvaziar", "o_que_quer", "um_colega")),
+    Pergunta("repetida", textos=("qual_das_opcoes", "dia_com_a_loja", "toque_para_pedir", "toque_para_escolher", "quer_esvaziar", "o_que_quer", "um_colega", "por_exemplo", "por_exemplo_com_opcoes")),
     Pergunta(
         "pedidos",
         LISTA,
@@ -248,6 +250,7 @@ _DECLARADAS: Final = (
             "comprar",
             "procurar",
             "procurar_com_dica",
+            "sem_categorias",
             "dica",
             # KAM-583. A quem se despede.
             "de_nada",
@@ -287,6 +290,7 @@ _DECLARADAS: Final = (
             "nome_invalido",
             "nif_invalido",
             "nome_duvida",
+            "nome_falta",
             "duvida",
             "falha",
             "completos_sem_carrinho",

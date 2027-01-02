@@ -384,6 +384,15 @@ class TestSoUmaSaida(ComEntrega):
                 self.toca(LEVANTAR)
                 self.confirmar()
 
+    def test_com_uma_so_zona_voltar_pergunta_como_quer_receber(self) -> None:
+        """KAM-671. Nao ha lista de zonas onde voltar."""
+        self.com.zonas = [dict(VIANA)]
+        self.comprar()
+        self.toca(RECEBER)
+        self.diz("voltar")
+        self.assertIn(LEVANTAR, self.botoes)
+        self.assertNotIn(TEXTOS["fora_das_zonas"], self.texto)
+
     def test_loja_que_so_entrega_vai_direita_a_zona(self) -> None:
         self.com.levanta = False
         self.comprar()
@@ -536,7 +545,7 @@ class TestValidacao(ComEntrega):
 
     def test_um_comando_nao_e_a_morada_nem_o_bairro(self) -> None:
         """KAM-587: «voltar» ficava guardado como o ponto de referencia, e saia o «Confirmar»."""
-        for dito in ("voltar", "Voltar atrás", "menu", "ver o menu", "sair", "ajuda"):
+        for dito in ("voltar", "Voltar atrás", "menu", "ver o menu", "sair", "ajuda", "mostra o catálogo", "ver os produtos"):
             with self.subTest(dito, passo="referencia"):
                 self.nova_conversa(_loja())
                 self.ate_a_referencia()
@@ -1215,8 +1224,8 @@ class TestComOsDadosDoCliente(ComDados):
         self.escreve("quero comprar uma camisa azul")
         self.toca(RECEBER)
         self.escreve(MORADA)
-        self.toca(self.opcao("Confirmar"))
-        self.assertEqual((self.texto, self.encomendas), (DOS_DADOS["nome"], 0))
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
+        self.assertEqual((self.texto.splitlines()[-1], self.encomendas), (DOS_DADOS["nome"], 0))
 
     def test_a_morada_depois_o_nome_e_o_numero_do_whatsapp(self) -> None:
         self.ate_ao_nome()
@@ -1241,8 +1250,7 @@ class TestComOsDadosDoCliente(ComDados):
                 self.assertEqual(self.com.escritas, [])
                 (morada,) = self.com.moradas.values()
                 self.assertEqual(morada["referencia"], f"{MORADA} / {dito}")
-                self.toca(self.opcao("Confirmar"))
-                self.assertEqual(self.texto, DOS_DADOS["nome"])
+                self.assertEqual(self.texto.splitlines()[-1], DOS_DADOS["nome"])
         self.escreve("João da Praça")
         self.assertEqual(self.com.escritas, [("nome", "dado", "João da Praça")])
 

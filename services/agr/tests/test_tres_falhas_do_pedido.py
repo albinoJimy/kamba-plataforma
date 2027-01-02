@@ -20,7 +20,7 @@ from kamba_agr.verticais.vendedor.fakes import Produto
 from kamba_agr.verticais.vendedor.leitura_da_entrega import ENGANO, ESPERA, FORA, FRACO, MORADA, NADA, ler
 from kamba_agr.verticais.vendedor.ponto_da_compra import BAIRRO, ZONA
 from kamba_agr.verticais.vendedor.ponto_da_compra import MORADA as NA_MORADA
-from kamba_agr.verticais.vendedor.ponto_da_compra import POR_CONFIRMAR
+from kamba_agr.verticais.vendedor.ponto_da_compra import CONTACTO, NOME
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_ENTREGA, TEXTOS_DO_CARRINHO
 from test_carrinho_de_varias_linhas import CAMISA, PERFUME, _loja
 from test_ponto_da_compra import NosPontos
@@ -48,7 +48,7 @@ class ComoEmProducao(NosPontos):
     def com_a_morada(self, texto: str = "Rua 9, portão azul") -> dict[str, Any]:
         self.ir_ate(NA_MORADA)
         final = self.fala(texto)
-        self.assertEqual(self.ponto(final), POR_CONFIRMAR)
+        self.assertEqual(self.ponto(final), NOME)
         return final
 
 
@@ -59,8 +59,14 @@ class TestAConversaNaoEntraNaMorada(ComoEmProducao):
                 self.com_a_morada()
                 final = self.fala(frase)
                 self.assertEqual(self.morada, ("Cassenda", "Rua 9, portão azul"))
-                self.assertEqual(self.ponto(final), POR_CONFIRMAR)
+                self.assertEqual(self.ponto(final), NOME)
                 self.assertTrue(self.texto)
+
+    def test_o_nome_dito_com_a_quadra_le_se(self) -> None:
+        """KAM-673. Ia tudo para a morada, e o nome voltava a pedir-se."""
+        self.com_a_morada()
+        self.assertEqual(self.ponto(self.fala("o meu nome é Ana, quadra 5 lote 12")), CONTACTO)
+        self.assertEqual(self.morada, ("Cassenda", "Rua 9, portão azul"))
 
     def test_a_pergunta_da_rua(self) -> None:
         for frase in ("vou ao banco fazer a transferência", "continuar", "amanhã de manhã", "isso mesmo", "depois das 17h", "depois do almoço"):
@@ -98,7 +104,7 @@ class TestAConversaNaoEntraNaMorada(ComoEmProducao):
                 self.com_a_morada("Rua 9")
                 final = self.fala(bocado)
                 self.assertEqual(self.morada, ("Cassenda", f"Rua 9 / {bocado}"))
-                self.assertEqual(self.ponto(final), POR_CONFIRMAR)
+                self.assertEqual(self.ponto(final), NOME)
 
 
 class TestNaDuvidaPergunta(ComoEmProducao):
@@ -113,7 +119,7 @@ class TestNaDuvidaPergunta(ComoEmProducao):
                     toca = resposta[0] == "#"
                     final = self.conversa.turno(botao=resposta[1:]) if toca else self.fala(resposta)
                     self.assertEqual(self.morada, ("Cassenda", escrita))
-                    self.assertEqual(self.ponto(final), POR_CONFIRMAR)
+                    self.assertEqual(self.ponto(final), NOME)
 
     def test_o_nao_larga_a_e_volta_a_pedir(self) -> None:
         for resposta in ("não", "Escrever outra", "#morada:outra", "enganei-me"):
@@ -142,7 +148,7 @@ class TestNaDuvidaPergunta(ComoEmProducao):
                 self.fala("vou ao banco")
                 self.assertIn(PERGUNTA, self.texto)
                 final = self.fala(*sim) if isinstance(sim, tuple) else self.fala(sim)
-                self.assertEqual((self.ponto(final), self.morada), (POR_CONFIRMAR, ("Cassenda", ESTRANHAS[0])))
+                self.assertEqual((self.ponto(final), self.morada), (NOME, ("Cassenda", ESTRANHAS[0])))
 
     def test_o_sim_com_mais_na_mesma_rajada(self) -> None:
         for rajada, fica in (
@@ -174,6 +180,8 @@ class TestNaDuvidaPergunta(ComoEmProducao):
 
     def test_um_confirmar_antigo_nao_regista_com_a_duvida_aberta(self) -> None:
         self.com_a_morada()
+        self.fala("Zuleica Ndembo")
+        self.conversa.turno(botao="dados:numero:whatsapp")
         confirmar = self.no_ecra("confirm:")
         self.fala("estou no hospital")
         self.conversa.turno(botao=confirmar)
@@ -184,7 +192,7 @@ class TestNaDuvidaPergunta(ComoEmProducao):
         final = self.com_a_morada()
         for botao in ("morada:outra", "morada:certa"):
             final = self.conversa.turno(botao=botao)
-            self.assertEqual((self.ponto(final), self.morada), (POR_CONFIRMAR, ("Cassenda", "Rua 9, portão azul")))
+            self.assertEqual((self.ponto(final), self.morada), (NOME, ("Cassenda", "Rua 9, portão azul")))
 
     def test_a_duvida_nao_leva_a_morada_ao_modelo_nem_a_janela(self) -> None:
         self.ir_ate(NA_MORADA)
@@ -223,7 +231,7 @@ class TestEnganeiMe(ComoEmProducao):
 
     def test_com_tudo_dado_so_se_disser_em_que(self) -> None:
         self.com_a_morada()
-        self.assertEqual(self.ponto(self.fala("enganei-me")), POR_CONFIRMAR)
+        self.assertEqual(self.ponto(self.fala("enganei-me")), NOME)
         self.assertEqual(self.ponto(self.fala("enganei-me no bairro")), BAIRRO)
 
     def test_o_que_manda_mais_do_que_o_engano(self) -> None:

@@ -72,9 +72,6 @@ class No:
         carrinho_a_vista = ("Total: 6 000 Kz", ("Confirmar", "confirm:1"), ("Cancelar", "cancelar"))
         if mensagem["type"] == "interactive":
             ident = mensagem["interactive"]["button_reply"]["id"]
-            if ident == "confirm:1":
-                self.encomendas += self.falha == "encomenda"
-                return self.diz("Antes de registar o pedido, preciso do seu nome. Como se chama?")
             if ident == "dados:apagar:sim":
                 self.pedidos += self.falha != "pedido"
                 if self.falha == "apagar":
@@ -85,7 +82,10 @@ class No:
         dito = mensagem["text"]["body"]
         self.escrito.append(dito)
         if "comprar" in dito:
-            return self.diz(*carrinho_a_vista)
+            self.encomendas += self.falha == "encomenda"
+            if self.falha == "com o botao":
+                return self.diz(*carrinho_a_vista)
+            return self.diz("Total: 6 000 Kz\nPreciso do seu nome. Como se chama?", ("Alterar", "cart:rever:1"), ("Cancelar", "cancelar"))
         if dito == "12345":
             if self.falha == "validar":
                 self.dados["nome"] = ["nome", "dado", "t"]
@@ -156,7 +156,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova(self) -> None:
         for falha, passo in (
-            ("encomenda", "pergunta o nome antes de encomendar"), ("validar", "um nome so com numeros nao serve"),
+            ("encomenda", "pergunta o nome antes de encomendar"), ("com o botao", "pergunta o nome antes de encomendar"), ("validar", "um nome so com numeros nao serve"),
             ("claro", "guarda o nome cifrado e pergunta pelo numero"), ("conversa", "o nome nao fica na conversa"),
             ("registos", "o nome nao sai nos registos"), ("falta", "nao se pergunta outra vez"),
             ("apagar", "regista o pedido"), ("pedido", "regista o pedido"),

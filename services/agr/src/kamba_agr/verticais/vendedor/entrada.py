@@ -52,6 +52,8 @@ from .assuntos import acerta_as_contas, assunto_do_turno, so_pede_que_levem
 from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, so_pelo_preco
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo
+from .menu import pergunta_pelo_assistente
+from .voltar import pediu_para_voltar
 
 
 def textos_do_turno(estado: Mapping[str, Any]) -> str:
@@ -488,6 +490,8 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
     return (
         cancela_na_loja(texto)
         or assunto_do_turno(estado) is not None  # KAM-583
+        or pergunta_pelo_assistente(deps, estado) is not None  # KAM-672
+        or pediu_para_voltar(estado)  # KAM-671
         or so_pelo_preco(texto) is not None  # KAM-641
         or pede_desconto(texto)
         or (deps.entrega and fala_de_quando(texto, escolha_de(estado).get("modo") == ENTREGA))  # KAM-642

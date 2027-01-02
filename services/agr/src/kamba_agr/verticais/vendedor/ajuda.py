@@ -6,6 +6,7 @@ So com a `KAMBA_AJUDA_NA_PESQUISA`. Uma lista, cuja ultima linha e sempre o cole
 nada encontrado          ate tres categorias da loja
 artigo sem stock         ate tres alternativas da mesma categoria, ou as categorias se nao as ha
 nem uma coisa nem outra  o de sempre
+«o que vendem?»          todas as categorias da loja; com uma so, os artigos dela (KAM-670)
 ```
 
 O que se oferece viaja no `draft["ajuda"]`, que e so deste turno. **Uma leitura que falha nao tira a
@@ -23,7 +24,7 @@ from kamba_core.idx.ajuda import CODIGO_MARCADO, codigos_de_barras, marcar_codig
 
 from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
-from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS
+from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS, TODAS_AS_CATEGORIAS
 from ...validador.render import Oferta, sku_cabe_no_id
 from .apoio import Dependencias, _botao_do_turno, _invocar, _oferta_crua, com_codigos
 from .arestas import ARTIGO_RETIRADO_SEM_STOCK, TERMO_DESCONHECIDO
@@ -105,6 +106,12 @@ async def _categorias(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[st
     return _conhecidas(lido)
 
 
+async def categorias_a_venda(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[str, ...]:
+    """Tudo o que a loja tem por vender, por categoria (KAM-670); vazio sem nenhuma, ou se nao se leram."""
+    pedido = {"query": "produtos", "filtros": {FILTRO_DAS_CATEGORIAS: TODAS_AS_CATEGORIAS}}
+    return _conhecidas(await _invocar(deps, estado, "search_catalog", pedido))
+
+
 def _conhecidas(lido: Any) -> tuple[str, ...]:
     if not lido.ok:
         return ()
@@ -115,7 +122,7 @@ async def com_categorias(
     deps: Dependencias, estado: Mapping[str, Any], delta: dict[str, Any]
 ) -> dict[str, Any]:
     """O `delta` de uma pesquisa sem resultados, com as categorias da loja se as houver."""
-    if not deps.ajuda_na_pesquisa or not _so_nao_ha(estado, delta):
+    if not deps.ajuda_na_pesquisa or delta.get("draft") or not _so_nao_ha(estado, delta):
         return delta
     escrito = _texto_do_turno(estado)
     if escrito and not nomeia_artigo(com_codigos(deps, escrito)):
@@ -266,6 +273,11 @@ def ajuda_do_turno(estado: Mapping[str, Any]) -> Mapping[str, Any]:
     return (rascunho.get("ajuda") or {}) if isinstance(rascunho, Mapping) else {}
 
 
+def pergunta_pela_loja(categorias: Sequence[str]) -> dict[str, Any]:
+    """O `delta` de quem pergunta o que se vende: nao procurou nada, e por isso nada lhe faltou (KAM-670)."""
+    return {"ofertas": (), "draft": {"ajuda": {"categorias": tuple(categorias), "da_loja": True}}}
+
+
 def lista_da_ajuda(ajuda: Mapping[str, Any]) -> dict[str, Any]:
     """A pergunta: as alternativas com o preco, ou as categorias, e o colega no fim."""
     if ajuda.get("alternativas"):
@@ -299,6 +311,7 @@ def anuncia_os_resultados(
 __all__ = [
     "ajuda_do_turno",
     "anuncia_os_resultados",
+    "categorias_a_venda",
     "com_alternativas",
     "com_categorias",
     "com_o_preco_de_agora",
@@ -306,4 +319,5 @@ __all__ = [
     "frase_das_categorias",
     "lista_da_ajuda",
     "na_compra",
+    "pergunta_pela_loja",
 ]

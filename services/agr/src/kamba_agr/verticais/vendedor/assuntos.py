@@ -58,8 +58,8 @@ _LETRA: Final = re.compile(r"[a-z0-9]")
 _PAGAR: Final = re.compile(
     r"^\W*(?:(?:ola|bom dia|boa tarde|boa noite|sim|ok|mas|e|entao)\W+)*(?:"
     r"(?:(?:eu|ja|agora|quero|queria|gostava de|gostaria de|vou|posso|preciso de|preciso|ver|saber|como|onde|quando|e|que|"
-    r"faco|fazer|se|para|nao|consigo|estou a conseguir) )+(?:pagar|pago|paga)"
-    r"|(?:ate quando|quanto tempo|que prazo|qual (?:e )?o prazo|quantas horas)\b[\w ]*\bpag(?:ar|amento)"
+    r"faco|fazer|se|para|nao|consigo|estou a conseguir|tenho|temos|de|ate) )+(?:pagar|pago|paga)"
+    r"|(?:ate quando|ate que (?:horas?|dia)|quanto tempo|que prazo|qual (?:e )?o prazo|quantas horas)\b[\w ]*\bpag(?:ar|amento)"
     r"|(?:qual (?:e )?(?:o|a)|quero o|quero a|manda(?:-me)? (?:o|a)|preciso d[oa]|onde esta (?:o|a)) (?:vosso |vossa |seu |sua )?"
     r"(?:iban|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade)"
     r"(?: (?:para|de|da loja)(?: \w+){0,2})?"

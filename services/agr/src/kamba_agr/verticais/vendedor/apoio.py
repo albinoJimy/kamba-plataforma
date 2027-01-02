@@ -432,7 +432,7 @@ ACONTECIMENTOS_DA_ENTRADA: Final = (
     "saudacao",
     "opcao_expirada",
     "linha_retirada",
-    *(f"{oque}_{como}" for oque in ("pedido", "carrinho") for como in ("por_prazo", "upstream")),
+    *(f"{oque}_{como}" for oque in ("pedido", "carrinho", "categorias") for como in ("por_prazo", "upstream")),
 )
 
 
@@ -546,6 +546,16 @@ def _ultima_resposta(estado: Mapping[str, Any]) -> str:
             )
             return conteudo if isinstance(conteudo, str) else ""
     return ""
+
+
+def resposta_anterior(estado: Mapping[str, Any]) -> str:
+    """A `_ultima_resposta`, sem a que este turno ja deu: um turno que se repete nao responde a si proprio."""
+    ids, antes = set(estado.get("mensagens_do_turno") or ()), []
+    for mensagem in estado.get("messages") or ():
+        if ids and (mensagem.get("id") if isinstance(mensagem, Mapping) else getattr(mensagem, "id", None)) in ids:
+            break
+        antes.append(mensagem)
+    return _ultima_resposta({"messages": antes})
 
 
 def _botao_do_turno(estado: Mapping[str, Any]) -> str:

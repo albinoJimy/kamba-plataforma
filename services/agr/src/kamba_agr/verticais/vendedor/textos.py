@@ -338,6 +338,9 @@ TEXTOS_DA_AJUDA: Final = {
     "categorias": "Escreva-o de outra maneira, ou escolha uma categoria da lista.",
     "categorias_sem_stock": "Para ver outros produtos, escolha uma categoria da lista ou escreva o que procura.",
     "alternativas": "Da mesma categoria, a loja tem:",
+    # KAM-670. A quem pergunta o que se vende; a segunda, quando nao ha categorias ou nao se leram.
+    "o_que_vende": "Escolha uma categoria para ver os produtos, ou escreva o nome do que procura.",
+    "sem_categorias": "Diga-me o que procura: escreva o nome, a marca ou o tipo de produto, e eu vejo se a loja o tem.",
 }
 
 #: KAM-413, *proposta*: o fundador aprova-o antes de a `KAMBA_SUGESTOES` se ligar em producao. Diz porque o
@@ -357,6 +360,7 @@ TEXTOS_DA_ENTRADA: Final = {
     "ola_de_volta": "Olá outra vez!",
     "menu": "Escreva o nome do produto que procura, ou escolha uma opção da lista.",
     # O detalhe de cada linha do menu.
+    "detalhe_vende": "O que a loja tem à venda",
     "detalhe_comprar": "Já sei o que quero",
     "detalhe_procurar": "Ver preços e stock",
     "detalhe_pedido": "Ver como está ou como pagar",
@@ -371,6 +375,24 @@ TEXTOS_DA_ENTRADA: Final = {
     "outros_por_pagar": "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos».",
     "carrinho_de_um": "Tem um artigo no carrinho, ainda por pedir.",
     "carrinho": "Tem {quantos} artigos no carrinho, ainda por pedir.",
+    # KAM-672, *propostas*. A seguir vem a frase `menu`, com a lista.
+    "o_que_faco": (
+        "Sou o assistente automático desta loja: mostro produtos e preços, ajudo a fazer o pedido e digo como ele está."
+    ),
+    "sou_automatico": (
+        "Sou o assistente automático desta loja, e não uma pessoa. Se preferir uma, escolha «Falar com um colega»."
+    ),
+    "sou_automatico_a_meio": (
+        "Sou o assistente automático desta loja, e não uma pessoa. Prefere falar com um colega da loja?"
+    ),
+    # A segunda mensagem seguida que nao se percebe, sozinha ou com as opcoes que o cliente ja tinha; e a terceira.
+    "por_exemplo": (
+        "Ainda não percebi o que precisa. Pode escrever, por exemplo, «o que vendem?», «o meu pedido» ou «onde fica a loja?»."
+    ),
+    "por_exemplo_com_opcoes": (
+        "Ainda não percebi o que quer. Toque numa destas opções, ou escreva, por exemplo, «menu» ou «o meu pedido»."
+    ),
+    "continuo_sem_perceber": "Continuo sem perceber. Prefere falar com um colega da loja?",
     "o_que_fazer_agora": "Toque no que quer fazer, ou escreva o nome do produto que procura.",
 }
 
@@ -632,6 +654,8 @@ TEXTOS_DAS_VARIANTES: Final = {
 #: KAM-409. **Aprovados pelo fundador a 2026-12-24.** Saem com a flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`.
 TEXTOS_DA_CONSULTA: Final = {
+    # KAM-674. A mesma linha das instrucoes de pagamento.
+    "pode_pagar_ate": "Pode pagar até: {ate}",
     "sem_pedidos": (
         "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
         "envie-me o número do pedido. Pode também falar com um colega da loja."
@@ -728,7 +752,7 @@ TEXTOS_DA_ENTREGA: Final = {
     "escreva_o_bairro": "Em que bairro é a entrega? Escreva o nome.",
     "referencia": (
         "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, "
-        "escreva «outra zona»."
+        "escreva «outra zona»; para voltar atrás, «voltar»."
     ),
     # KAM-598, *proposta*. A marca troca-se pela morada em recolha, como na revisao.
     "e_esta_a_morada": "É esta a morada da entrega?\n[morada de entrega]",
@@ -835,6 +859,8 @@ TEXTOS_DOS_DADOS: Final = {
         "Preciso do nome por letras, sem números nem símbolos, para a loja saber de quem é o "
         "pedido. Como se chama?"
     ),
+    # *Proposta*, KAM-673: a quem escreve «confirmar» ou «obrigado» em vez do nome.
+    "nome_falta": "Falta só o seu nome para registar o pedido. Como se chama?",
     "nome_recusa": (
         "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. "
         "Escreva o nome para continuar. Pode também falar com um colega da loja."
@@ -1139,6 +1165,14 @@ FRASE_COM_O_CARRINHO: Final = {
         "da sua confirmação."
     ),
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["por_confirmar_outra_vez"],
+}
+
+#: KAM-673. Com o carrinho e com a pergunta do que falta no lugar do botao: as mesmas, sem mandar ao botao. *Proposta*.
+FRASE_SEM_O_BOTAO: Final = {
+    CARRINHO_GUARDADO: "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora.",
+    PEDIDO_REFEITO: "Este é o pedido que expirou, com os preços de agora.",
+    PRICE_CHANGED: "O preço mudou desde que lhe mostrei. Este é o valor novo.",
+    STALE_CONFIRMATION: FRASE_COM_O_CARRINHO[STALE_CONFIRMATION],
 }
 
 #: O estado da encomenda (o `ORDER_STATES` do COM) dito ao cliente. Um estado

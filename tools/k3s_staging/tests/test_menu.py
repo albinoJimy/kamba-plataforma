@@ -72,7 +72,7 @@ class No:
             if self.defeito == "apaga":
                 self.carrinho.discard(quem)
             do_carrinho = ["cart:abrir:c"] if quem in self.carrinho and self.defeito != "menu sem carrinho" else []
-            self.responder("Escreva o nome", *CINCO, *do_carrinho)
+            self.responder("Escreva o nome", "menu:vende", *CINCO, *do_carrinho)  # KAM-670
         elif dito in ("quero comprar carregador", "cart:abrir:c"):
             if dito.startswith("quero"):
                 self.carrinho.add(quem)
