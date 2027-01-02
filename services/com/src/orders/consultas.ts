@@ -661,10 +661,11 @@ export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM 
  * Os estados em que ainda se pergunta se recebeu (KAM-675). Paga ao receber, a encomenda pode estar entregue e
  * por pagar. Numa cancelada ou a devolver o dinheiro já não se pergunta.
  */
-export const AINDA_SE_PERGUNTA = ["aguarda_pagamento", "pendente_confirmacao", "paga", "em_entrega", "entregue"] as const;
+export const ONDE_AINDA_SE_PERGUNTA = `'aguarda_pagamento', 'pendente_confirmacao', 'paga', 'em_entrega', 'entregue'`;
+export const AINDA_SE_PERGUNTA: readonly string[] = ONDE_AINDA_SE_PERGUNTA.match(/\w+/g) ?? [];
 
 /** Entregue, e o cliente ainda não disse que a recebeu (KAM-675): por responder, ou com um «não». */
-export const recepcaoPorConfirmar = (o: string): string => `(${o}.estado IN (${AINDA_SE_PERGUNTA.map((e) => `'${e}'`).join(", ")})
+export const recepcaoPorConfirmar = (o: string): string => `(${o}.estado IN (${ONDE_AINDA_SE_PERGUNTA})
            AND EXISTS (SELECT 1 FROM platform.order_deliveries d
                         WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id AND d.estado = 'entregue' AND d.recebeu IS NOT TRUE))`;
 

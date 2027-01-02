@@ -115,7 +115,7 @@ export async function entregaAoCliente(
       escolha === null && reagendaSe(linha, linha["estado_da_encomenda"])
         ? await opcoesDaLoja(cliente, tenantId, agora)
         : [],
-    ...(pergunta && linha["estado"] === "entregue" && AINDA_SE_PERGUNTA.some((e) => e === linha["estado_da_encomenda"])
+    ...(pergunta && linha["estado"] === "entregue" && AINDA_SE_PERGUNTA.includes(String(linha["estado_da_encomenda"]))
       ? { recebeu: (linha["recebeu"] ?? null) as boolean | null } : {}),
   };
 }
