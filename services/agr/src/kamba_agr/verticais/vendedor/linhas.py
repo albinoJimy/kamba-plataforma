@@ -66,7 +66,7 @@ from .carrinho import (
     rascunho_do_turno,
 )
 from .entrega import em_falta, escolha_de, escolher_por_toque, ja_respondeu, propor
-from .escolha import _por_dizer_a_quantidade
+from .escolha import _por_dizer_a_quantidade, sem_numero_que_dizer
 from .guardado import guardar, largar
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
@@ -891,6 +891,37 @@ async def _fazer(
     return await _perguntar_quantas(deps, estado, vivo, indice, ofertas[sku])
 
 
+async def com_menos_unidades(
+    deps: Dependencias, estado: Mapping[str, Any], delta: dict[str, Any]
+) -> dict[str, Any]:
+    """KAM-679: o `delta` de quem pediu mais do que ha de um artigo, com o que ele pode escolher a seguir.
+
+    So com o artigo ainda a espera de um numero (`_depois_da_recusa`). Se o COM ja nao tem nenhum, nao se
+    pergunta outra vez; se nao respondeu, fica a frase da recusa.
+    """
+    # shortcut: sem as `varias_linhas` nao ha `carrinho_do_turno`, e fica so a frase da recusa; rever se
+    # uma loja usar o tradutor sem elas.
+    do_turno = delta.get("carrinho_do_turno") or {}
+    recusadas = do_turno.get("recusadas") or ()
+    ultima = delta.get("ultima_oferta") or {}
+    if not (deps.jornada and deps.tradutor) or len(recusadas) != 1 or (delta.get("draft") or {}).get("ajuda"):
+        return delta
+    sku, pedidas = recusadas[0]["sku"], int(recusadas[0]["qty"])
+    if recusadas[0]["aviso"] != OUT_OF_STOCK or pedidas < 2 or ultima.get("sku") != sku:
+        return delta
+    lido = await _invocar(deps, estado, "get_price_stock", {"skus": (sku,)})
+    if not lido.ok:
+        return delta
+    stock = tuple(f for f in lido.facts if f.kind == "stock" and f.sku == sku)
+    if any(not f.value for f in stock):
+        return delta if ultima.get("alterar") else dict(delta, ultima_oferta=None)
+    return {
+        **delta,
+        "facts": (*(delta.get("facts") or ()), *stock),
+        "carrinho_do_turno": dict(do_turno, menos={"sku": sku, "ate": pedidas - 1}),
+    }
+
+
 async def _perguntar_quantas(
     deps: Dependencias,
     estado: Mapping[str, Any],
@@ -898,10 +929,11 @@ async def _perguntar_quantas(
     indice: int,
     oferta: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """«Quantas unidades?» de uma linha: a lista ate ao stock, ou o numero escrito.
+    """«Quantas unidades?» de uma linha: a lista ate ao stock, a fixa, ou o numero escrito.
 
-    Sem *fact* `stock` (o COM nao respondeu, ou o produto nao o garante) nao ha lista, e a
-    pergunta escrita chega: a resposta e lida na mesma (KAM-426).
+    Um produto que o COM leu sem dizer quantos ha leva a lista fixa (KAM-679). Se o COM nao
+    respondeu, ou esta esgotado, nao ha lista, e a pergunta escrita chega: a resposta e lida na
+    mesma (KAM-426).
     """
     lido = await _invocar(deps, estado, "get_price_stock", {"skus": (oferta["sku"],)})
     stock = tuple(
@@ -909,6 +941,7 @@ async def _perguntar_quantas(
         for f in (lido.facts if lido.ok else ())
         if f.kind == "stock" and f.sku == oferta["sku"] and (f.value or 0) > 0
     )
+    sem_numero = deps.tradutor and lido.ok and sem_numero_que_dizer(lido.facts, oferta["sku"])
     delta: dict[str, Any] = {
         "ofertas": (oferta,),
         "facts": stock,
@@ -917,11 +950,12 @@ async def _perguntar_quantas(
         "cart": _renovado(deps, estado),
         "carrinho_do_turno": {"recusadas": ()},
     }
-    if stock:
+    if stock or sem_numero:
         delta["carrinho_do_turno"]["escolha"] = {
             "opcoes": "cart_qtd",
             "cart_id": vivo["cart_id"],
             "sku": oferta["sku"],
             "linha": indice,
+            **({"stock_por_confirmar": True} if sem_numero else {}),
         }
     return delta

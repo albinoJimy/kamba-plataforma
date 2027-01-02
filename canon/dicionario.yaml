@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.389"
+versao_dicionario: "1.393"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8150,7 +8150,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de lista"
-    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd, enc, pago} + lista.skus (resultados e variantes), lista.sku (quantidades) ou lista.linhas (encomendas), e lista.com_sku"
+    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd, enc, pago} + lista.skus (resultados e variantes), lista.sku (quantidades) ou lista.linhas (encomendas), e lista.com_sku, lista.stock_por_confirmar e lista.ate"
     literais:
       - "lista.opcoes"
       - "opt"
@@ -8166,6 +8166,8 @@ entradas:
       - "lista.sku"
       - "lista.linhas"
       - "lista.com_sku"
+      - "lista.stock_por_confirmar"
+      - "lista.ate"
     nomes:
       - "lista.opcoes"
       - "opt"
@@ -8181,6 +8183,8 @@ entradas:
       - "lista.sku"
       - "lista.linhas"
       - "lista.com_sku"
+      - "lista.stock_por_confirmar"
+      - "lista.ate"
     nomes_nota:
       - "sku"
       - "id"
@@ -8192,6 +8196,9 @@ entradas:
       - "price"
       - "cart_id"
       - "com_sku"
+      - "stock_por_confirmar"
+      - "QUANTIDADES_SEM_NUMERO"
+      - "ate"
       - "enc"
       - "pago"
       - "linhas"
@@ -10192,11 +10199,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.3"
+    canonico: "1.31.4"
     literais:
-      - "1.31.3"
+      - "1.31.4"
     nomes: []
     nomes_nota:
+      - "stock_por_confirmar"
+      - "ate"
+      - "menos"
+      - "carrinho_do_turno"
       - "menu"
       - "vende"
       - "da_loja"
