@@ -53,7 +53,10 @@ export const CONSULTAS = {
            daEncomenda("devolucoes", "refund_cases", "'estado', x.estado, 'valor_minor', x.valor_minor, 'criado_at', x.criado_at, 'fechado_at', x.fechado_at", "x.criado_at, x.id"),
            daEncomenda("artigos_em_falta", "order_missing_items", "'linhas', x.linhas, 'valor_minor', x.valor_minor, 'escolha', x.escolha, 'escolhida_at', x.escolhida_at, 'resolucao', x.resolucao", "x.criada_at, x.id"),
            daEncomenda("pedidos_de_cancelamento", "order_cancel_requests", "'pedido_at', x.pedido_at, 'decisao', x.decisao, 'decidido_at', x.decidido_at", "x.pedido_at, x.id"),
-           daEncomenda("entregas", "order_delivery_log", "'estado', x.para, 'motivo_falha', x.motivo_falha, 'recebido_por', x.recebido_por, 'nova_data', x.nova_data, 'novo_periodo', x.novo_periodo, 'criado_at', x.criado_at", "x.version"),
+           daEncomenda("entregas", "order_delivery_log", "'estado', x.para, 'motivo_falha', x.motivo_falha, 'recebido_por', x.recebido_por, 'nova_data', x.nova_data, 'novo_periodo', x.novo_periodo, 'criado_at', x.criado_at, 'recebeu', x.recebeu, 'respondeu_at', x.respondeu_at", "x.version"),
+           `
+         (SELECT jsonb_build_object('recebeu', x.recebeu, 'respondeu_at', x.respondeu_at) FROM platform.order_deliveries x
+           WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.recebeu IS NOT NULL) AS disse_se_recebeu`,
            daEncomenda("correccoes", "order_corrections", "'tipo', x.tipo, 'motivo', x.motivo, 'estado', x.estado, 'linhas', x.linhas, 'total_minor', x.total_minor, 'criado_at', x.criado_at, 'resolvida_at', x.resolvida_at", "x.criado_at, x.id"),
          ].join(",")}
     FROM platform.orders_mirror o WHERE ${dela("o")} ORDER BY o.criado_at DESC, o.id`,

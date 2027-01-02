@@ -677,6 +677,9 @@ ROTULO_DO_ESTADO: Final = {
     "reembolso_pendente": "Reembolso em curso",
 }
 
+#: KAM-675, *proposta*. Uma entregue so entra na lista enquanto o cliente nao disser que a recebeu.
+ROTULO_POR_CONFIRMAR: Final = "Entregue, por confirmar"
+
 #: KAM-471, aprovado a 2026-12-24. No lugar do «À espera do pagamento», quando ja nao se paga por aqui.
 ROTULO_DO_PRAZO_TERMINADO: Final = "Prazo de pagamento terminado"
 

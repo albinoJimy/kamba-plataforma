@@ -1152,6 +1152,16 @@ diferencas:
     credor: KAM-408
   - eixo: variavel
     nomes:
+      - "com:COM_PERGUNTA_SE_RECEBEU"
+    difere: só em staging
+    funcao: saida
+    estado: em_falta
+    razao: >-
+      KAM-675: pergunta ao cliente se recebeu a encomenda, e guarda a resposta. Pede a `COM_SAIDA_E_ENTREGA`. Falta
+      medir em `staging`, aprovar os textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-675
+  - eixo: variavel
+    nomes:
       - "com:COM_PAINEL_DO_DIA"
       - "onboarding-web:COM_PAINEL_DO_DIA"
       - "agr:KAMBA_CONFIRMAR_NO_PAINEL"

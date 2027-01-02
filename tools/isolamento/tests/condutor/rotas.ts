@@ -1780,6 +1780,7 @@ const ROTAS_DO_COM = [
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
+  "/internal/confirm-receipt",
   "/internal/day-board",
   "/internal/sales-indicators",
   "/internal/stock-points",
@@ -2201,6 +2202,10 @@ function operacoesDeEnsaioDoCom(
     async reagendar(ctx: unknown) {
       return servir("reagendarEntrega", ctx, valorDeA({ feito: true }));
     },
+    // KAM-675: o cliente diz se recebeu.
+    async responderSeRecebeu(ctx: unknown) {
+      return servir("responderSeRecebeu", ctx, valorDeA({ feito: true }));
+    },
     // A terceira leitura da `/internal/order-payment-reference`.
     async aoCliente(ctx: unknown) {
       return servir("entregaAoCliente", ctx, valorDeA({ estado: "em_transito" }));
@@ -2580,6 +2585,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, dia: "2026-12-28", periodo: "manha" };
     }
+    if (rota === "/internal/confirm-receipt") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, recebeu: true };
     return gestaoCom(rota, ORDER_DE_A, ORDER_DE_A, SKU_DE_A) ?? { order_id: ORDER_DE_A };
   }
 
@@ -2680,6 +2686,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: canario, contact_id: contactoDeB, dia: "2026-12-28", periodo: "manha" };
     }
+    if (rota === "/internal/confirm-receipt") return { order_id: canario, contact_id: contactoDeB, recebeu: true };
     return gestaoCom(rota, canario, contactoDeB, canario) ?? { order_id: canario };
   }
 

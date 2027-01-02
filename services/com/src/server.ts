@@ -82,7 +82,7 @@ import { revisaoLigada } from "./meios/prazos.ts";
 import { aprovacaoLigada, operacoesDaAprovacao } from "./aprovacao/index.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
-import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
+import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, perguntaLigada, saidaLigada } from "./saida/index.ts";
 import { gestaoLigada, operacoesDaGestao } from "./gestao/index.ts";
 import { indicadoresLigados, operacoesDosIndicadores } from "./indicadores/index.ts";
 import { BANDEIRA_DO_PAINEL_DO_DIA, operacoesDoDia } from "./dia/index.ts";
@@ -496,7 +496,9 @@ const observacoesDaPreparacao =
 /** A preparação das encomendas (KAM-406), só com a flag. */
 const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant, observacoesDaPreparacao) : undefined;
 /** A saída e a entrega (KAM-408), só com a flag e com a da preparação. */
-const saida = saidaLigada(process.env) ? operacoesDaSaida(transaccaoDeTenant, bandeirasDoAmbiente()) : undefined;
+const saida = saidaLigada(process.env)
+  ? operacoesDaSaida(transaccaoDeTenant, bandeirasDoAmbiente(), undefined, perguntaLigada(process.env))
+  : undefined;
 /** O cancelamento de uma encomenda (KAM-399), só com a flag. */
 const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())

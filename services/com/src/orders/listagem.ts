@@ -252,6 +252,7 @@ export function comoVista(
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
     ...((linha["preparacao"] ?? null) === null ? {} : { preparacao: String(linha["preparacao"]) }),
     ...((linha["entrega_estado"] ?? null) === null ? {} : { entregaEstado: String(linha["entrega_estado"]) }),
+    ...(linha["recepcao_por_confirmar"] === true ? { recepcaoPorConfirmar: true as const } : {}),
     ...(linha["correccao_proposta"] === true ? { correccaoProposta: true as const } : {}),
     ...((linha["aprovacao_ate"] ?? null) === null
       ? {}

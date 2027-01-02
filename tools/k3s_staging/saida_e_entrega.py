@@ -10,7 +10,8 @@ dinheiro da `numerario`. Pede um ponto de levantamento activo, que a `levantamen
 4. nao estava ninguem: o cliente escolhe outro dia num toque, e um segundo toque noutro dia nao muda o primeiro;
 5. volta a sair, entrega-se, o cliente ouve-o, e so depois a loja confirma o dinheiro: a encomenda fica entregue e a venda
    concluida;
-6. outra, para levantar e paga por transferencia, passa de pronta a entregue num passo;
+6. outra, para levantar e paga por transferencia, passa de pronta a entregue num passo, e o cliente diz que a recebeu
+   (KAM-675); o que ele responde quando nao recebeu mede-o a `recebeu`;
 7. dessa, do «ola» a venda concluida, a sequencia do que a `platform.estado_da_venda` responde (KAM-445).
 
 **Limites.** As accoes da loja sao as chamadas que o painel faz ao COM: a pagina nao se abre. A confirmacao do dinheiro e a
@@ -168,11 +169,29 @@ def por_pagar_a_porta(cliente, norte):
     marcada("volta a sair", encomenda, "em_transito", "aguarda_pagamento")
     desde = agora()
     marcada("entrega-se por pagar", encomenda, "entregue", "aguarda_pagamento", recebido_por="cliente")
-    avisado("o aviso de entregue", cliente, desde, "foi entregue", numero)
+    avisado("o aviso de entregue", cliente, desde, "marcou o seu pedido como entregue", numero, "Recebeu o seu pedido?")
     dado = confirmar_o_dinheiro(cobranca, int(valor), 1)
     exigir("a loja confirma o dinheiro", dado == [["paga", "confirma", ""]], "a confirmacao foi recusada", decisao=dado)
     fechou = esperar(lambda: entrega_de(encomenda)[0] == "entregue", 90)
     exigir("o dinheiro fecha a encomenda", bool(fechou), "ficou paga e nao entregue", estados=entrega_de(encomenda)[:3])
+
+
+def resposta_de(encomenda):
+    """KAM-675: `(recebeu, quando)`; vazios enquanto o cliente nao responde."""
+    return tuple(sql("/*q:resposta*/ SELECT coalesce(recebeu::text, ''), coalesce(respondeu_at::text, '') "
+                     "FROM platform.order_deliveries WHERE order_id = '%s';" % encomenda)[0])
+
+
+def confirmar_que_recebeu(cliente, encomenda, numero):
+    exigir("sem resposta nada fica escrito", resposta_de(encomenda) == ("", ""), "a loja marcou, e ja conta como respondido")
+    for rotulo in ("o cliente diz que recebeu", "repetir o toque"):
+        r = tocar_no_id(cliente, "recebi:sim:" + numero)
+        agora_esta = resposta_de(encomenda)
+        exigir(rotulo, "Ficou registado que recebeu" in r["texto"] and agora_esta[0] == "true", "a resposta nao ficou escrita",
+               reply_id=r["id"], resposta=agora_esta[0])
+        if rotulo == "repetir o toque":
+            exigir("repetir nao muda a hora", agora_esta == primeira, "escreveu outra vez")
+        primeira = agora_esta
 
 
 def levantada(cliente):
@@ -192,7 +211,8 @@ def levantada(cliente):
     anotar(cliente)
     desde = agora()
     marcada("levantou-se", encomenda, "entregue", "entregue", recebido_por="outra_pessoa")
-    avisado("o aviso de levantada", cliente, desde, "levantado na loja", numero)
+    avisado("o aviso de levantada", cliente, desde, "marcou o seu pedido como levantado", numero, "Recebeu o seu pedido?")
+    confirmar_que_recebeu(cliente, encomenda, numero)
     anotar(cliente)
     exigir_a_sequencia()
 
@@ -200,6 +220,7 @@ def levantada(cliente):
 def medir_a_saida():
     flags = {s: flag_do_pod(s, "COM_SAIDA_E_ENTREGA") for s in ("com", "com-pagamentos", "onboarding-web")}
     flags["estados"] = flag_do_pod("com", "COM_DELIVERY_ENABLED")
+    flags["pergunta"] = flag_do_pod("com", "COM_PERGUNTA_SE_RECEBEU")
     pontos = no_com("/internal/pickup-points", todos=False)["pontos"]
     exigir("as flags e o ponto", set(flags.values()) == {"1"} and len(pontos) == 1,
            "falta uma flag, ou a loja nao tem um so ponto activo", flags=flags, pontos=len(pontos))

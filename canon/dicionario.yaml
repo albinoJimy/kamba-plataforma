@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.387"
+versao_dicionario: "1.388"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10192,11 +10192,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.1"
+    canonico: "1.31.2"
     literais:
-      - "1.31.1"
+      - "1.31.2"
     nomes: []
     nomes_nota:
+      - "recebi"
+      - "sim"
+      - "nao"
       - "antes"
       - "voltou"
       - "reposta"
@@ -11207,7 +11210,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Sessenta e sete, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
+    canonico: "Setenta e uma, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
     literais:
       - "ROTAS"
     nomes:
@@ -31810,9 +31813,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.124"
     conceito: "Onde está a entrega"
-    canonico: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    canonico: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     literais:
-      - "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+      - "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     nomes:
       - "platform.order_deliveries"
       - "tenant_id"
@@ -31831,14 +31834,16 @@ entradas:
       - "actor_id"
       - "criada_at"
       - "mudada_at"
+      - "recebeu"
+      - "respondeu_at"
     nomes_nota:
       - "FORCE"
     variantes_literais: []
   - seccao: "3.124"
     conceito: "Registo da entrega"
-    canonico: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    canonico: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     literais:
-      - "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+      - "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     nomes:
       - "platform.order_delivery_log"
       - "tenant_id"
@@ -31853,6 +31858,8 @@ entradas:
       - "actor_kind"
       - "actor_id"
       - "criado_at"
+      - "recebeu"
+      - "respondeu_at"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.124"
@@ -32045,7 +32052,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.124"
     conceito: "A entrega na leitura da conversa"
-    canonico: "saida (estado, version, entregaModo, motivo, escolha, opcoes)"
+    canonico: "saida (estado, version, entregaModo, motivo, escolha, opcoes, e recebeu só com a pergunta do §3.244)"
     literais:
       - "saida"
       - "estado"
@@ -32054,6 +32061,7 @@ entradas:
       - "motivo"
       - "escolha"
       - "opcoes"
+      - "recebeu"
     nomes:
       - "saida"
       - "estado"
@@ -32062,6 +32070,7 @@ entradas:
       - "motivo"
       - "escolha"
       - "opcoes"
+      - "recebeu"
     nomes_nota:
       - "opcoes"
     variantes_literais: []
@@ -39773,11 +39782,10 @@ entradas:
       - "owner_phone_changes"
   - seccao: "3.218"
     conceito: "O texto das conversas no pacote"
-    canonico: "a colecção mensagens; VERSAO_DO_MANIFESTO = 1.17.0"
+    canonico: "a colecção mensagens, desde a VERSAO_DO_MANIFESTO 1.17.0"
     literais:
       - "mensagens"
       - "VERSAO_DO_MANIFESTO"
-      - "1.17.0"
     nomes:
       - "mensagens"
       - "VERSAO_DO_MANIFESTO"
@@ -41683,6 +41691,127 @@ entradas:
       - "platform.gestao_leitura_linhas"
       - "p_lista"
       - "p_chave"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Interruptor da pergunta"
+    canonico: "COM_PERGUNTA_SE_RECEBEU"
+    literais:
+      - "COM_PERGUNTA_SE_RECEBEU"
+    nomes:
+      - "COM_PERGUNTA_SE_RECEBEU"
+    nomes_nota:
+      - "com"
+      - "COM_SAIDA_E_ENTREGA"
+      - "saida"
+      - "recebeu"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "O que o cliente respondeu"
+    canonico: "order_deliveries.recebeu, order_deliveries.respondeu_at"
+    literais:
+      - "order_deliveries.recebeu"
+      - "order_deliveries.respondeu_at"
+    nomes:
+      - "order_deliveries.recebeu"
+      - "order_deliveries.respondeu_at"
+    nomes_nota:
+      - "entregue"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "A resposta que a loja desfez"
+    canonico: "order_delivery_log.recebeu, order_delivery_log.respondeu_at"
+    literais:
+      - "order_delivery_log.recebeu"
+      - "order_delivery_log.respondeu_at"
+    nomes:
+      - "order_delivery_log.recebeu"
+      - "order_delivery_log.respondeu_at"
+    nomes_nota:
+      - "entregue"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Falta a resposta do cliente"
+    canonico: "recepcaoPorConfirmar, em cada linha da /internal/list-orders"
+    literais:
+      - "recepcaoPorConfirmar"
+    nomes:
+      - "recepcaoPorConfirmar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Rota da resposta"
+    canonico: "POST /internal/confirm-receipt (order_id, contact_id, recebeu)"
+    literais:
+      - "order_id"
+      - "contact_id"
+      - "recebeu"
+    nomes:
+      - "order_id"
+      - "contact_id"
+      - "recebeu"
+    nomes_nota:
+      - "agente"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Porque a resposta não ficou"
+    canonico: "{ainda_nao_entregue}"
+    literais:
+      - "ainda_nao_entregue"
+    nomes:
+      - "ainda_nao_entregue"
+    nomes_nota:
+      - "feito"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Id da resposta"
+    canonico: "recebi:sim:{numero_publico} («Sim, recebi»), recebi:nao:{numero_publico} («Não recebi»)"
+    literais:
+      - "recebi:sim:{numero_publico}"
+      - "recebi:nao:{numero_publico}"
+    nomes:
+      - "recebi"
+      - "sim"
+      - "numero_publico"
+      - "nao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "Entrega confirmada pelo cliente, para a confiança"
+    canonico: "confirmado_pelo_cliente na SQL_PEDIDOS_ENTREGUES"
+    literais:
+      - "confirmado_pelo_cliente"
+      - "SQL_PEDIDOS_ENTREGUES"
+    nomes:
+      - "confirmado_pelo_cliente"
+      - "SQL_PEDIDOS_ENTREGUES"
+    nomes_nota: []
+    variantes_literais:
+      - "entrega_confirmada_por = 'cliente'"
+  - seccao: "3.244"
+    conceito: "As respostas no pacote da loja que sai"
+    canonico: "a colecção respostas_da_entrega; VERSAO_DO_MANIFESTO = 1.18.0"
+    literais:
+      - "respostas_da_entrega"
+      - "VERSAO_DO_MANIFESTO"
+      - "1.18.0"
+    nomes:
+      - "respostas_da_entrega"
+      - "VERSAO_DO_MANIFESTO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.244"
+    conceito: "A resposta na cópia dos dados do cliente"
+    canonico: "disse_se_recebeu (recebeu, respondeu_at)"
+    literais:
+      - "disse_se_recebeu"
+      - "recebeu"
+      - "respondeu_at"
+    nomes:
+      - "disse_se_recebeu"
+      - "recebeu"
+      - "respondeu_at"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:
@@ -44114,8 +44243,10 @@ tabelas:
       - "actor_id"
       - "criada_at"
       - "mudada_at"
+      - "recebeu"
+      - "respondeu_at"
     aberta: false
-    assinatura: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    assinatura: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at, recebeu, respondeu_at)"
     seccao: "3.124"
     conceito: "Onde está a entrega"
   - nome: "order_delivery_log"
@@ -44133,8 +44264,10 @@ tabelas:
       - "actor_kind"
       - "actor_id"
       - "criado_at"
+      - "recebeu"
+      - "respondeu_at"
     aberta: false
-    assinatura: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    assinatura: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at, recebeu, respondeu_at)"
     seccao: "3.124"
     conceito: "Registo da entrega"
   - nome: "entrega_em_curso"

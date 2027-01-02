@@ -213,7 +213,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: *checkpoint* de antes le-se sem ele. Sem no nem aresta.
 #: **1.31.1:** as chaves `antes` e `voltou` na `entrega` do `cart`, de quem ja tinha dado a morada e passou por levantar, e o
 #: aviso `PEDIDO_JA_REGISTADO` (KAM-646), com a `reposta`.
-VERSAO_DO_GRAFO: Final = "1.31.1"
+#: **1.31.2:** os toques `recebi:sim:` e `recebi:nao:` (KAM-675), que so aparecem com a pergunta do COM ligada; *patch*,
+#: sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.31.2"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

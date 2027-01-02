@@ -32,6 +32,7 @@ from ...saida import (
     PREFIXO_DE_RETOMAR,
     PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_NOVO_DIA,
+    PREFIXO_DO_RECEBEU,
     meio_e_referencia,
 )
 from ...tls.comprovativo import ESTADOS_COM_COMPROVATIVO
@@ -53,7 +54,9 @@ from ...tls.saida_da_encomenda import (
     linha_do_dia,
     novo_dia_do_toque,
     opcoes_do_novo_dia,
+    opcoes_do_recebeu,
     texto_do_novo_dia,
+    texto_do_recebi,
 )
 from ...tls.levantamento import factos_das_linhas
 from ...tls.preparacao import (
@@ -86,6 +89,7 @@ from .textos import (
     FRASE_DO_ESTADO,
     MSG_PEDIDO_REGISTADO,
     ROTULO_DO_ESTADO,
+    ROTULO_POR_CONFIRMAR,
     ROTULO_DO_PRAZO_TERMINADO,
     TEXTOS_DA_CONSULTA,
     TEXTOS_DOS_MEIOS,
@@ -255,6 +259,8 @@ def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
         return ROTULO_DA_MUDANCA
     if encomenda.aprovacao_ate is not None:
         return ROTULO_DA_APROVACAO
+    if encomenda.por_confirmar and encomenda.estado not in ROTULO_DO_ESTADO:
+        return ROTULO_POR_CONFIRMAR  # KAM-675: as fechadas so estao na lista por isto
     rotulo = ROTULO_DO_ESTADO[encomenda.estado]
     if encomenda.estado == POR_PAGAR and encomenda.pagamento is not None:
         rotulo = ROTULOS_POR_CONCLUIR.get(encomenda.pagamento.situacao, rotulo)
@@ -315,7 +321,7 @@ async def _preparacao(
         pergunta = "correccao_da_encomenda"
         frases, linhas, depois, ids = _da_correccao(lida.correccao)
     elif lida.saida is not None:
-        pergunta = "nova_entrega"
+        pergunta = "recebeu" if lida.saida.por_confirmar else "nova_entrega"
         frases, linhas, depois, ids = _da_entrega(encomenda, lida.estado, lida.saida)
     elif lida.preparacao is None or not ainda_prepara(lida.estado):
         return nada
@@ -346,7 +352,10 @@ def _da_entrega(encomenda: EncomendaAberta, estado: str, lida: LeituraDaEntrega)
     frase = frase_da_entrega(lida.estado) if por_pagar else None
     if lida.estado == ENTREGUE:
         # A frase do estado e a da entrega (`_blocos_da_consulta`): «a espera do pagamento» era falso.
-        return (textos["falta_confirmar"],) if estado == POR_PAGAR else (), (), None, ()
+        frases = (textos["falta_confirmar"],) if estado == POR_PAGAR else ()
+        if lida.por_confirmar:  # KAM-675
+            return frases, (), textos["recebeu"], tuple(o.id for o in opcoes_do_recebeu(encomenda.numero_publico))
+        return frases, (), None, ()
     if lida.estado == EM_TRANSITO:
         return (() if frase is None else (frase,)), (), None, ()
     frases = (frase_da_falha(lida.motivo),)
@@ -417,7 +426,8 @@ def _parte_recebida(encomenda: EncomendaAberta, *, pagou: bool, terminado: bool)
 
 
 async def uma(
-    deps: Dependencias, estado: Mapping[str, Any], encomenda: EncomendaAberta, *, pagou: bool = False
+    deps: Dependencias, estado: Mapping[str, Any], encomenda: EncomendaAberta, *, pagou: bool = False,
+    so_o_comprovativo: bool = False,
 ) -> dict[str, Any]:
     """O detalhe de uma encomenda: o `compose` escreve-o de `draft.dados`.
 
@@ -451,6 +461,8 @@ async def uma(
     if tem_comprovativo(deps, encomenda.estado):
         consulta["comprovativo"] = True
     preparacao, da_loja = await _preparacao(deps, estado, encomenda, pagou=pagou)
+    if so_o_comprovativo and preparacao.get("pergunta") == "recebeu":
+        preparacao = {}  # pediu o comprovativo: uma mensagem leva uma so pergunta, e e essa
     ate = ler_ate(encomenda.aprovacao_ate)
     if ate is not None:
         # KAM-432: por aceitar nao ha preparacao, entrega nem mudanca. A linha diz-se no lugar delas.
@@ -513,6 +525,8 @@ def payment_resume(deps: Dependencias):
             return await _correccao(estado, tocada[1])
         if tocada[0] == PREFIXO_DO_NOVO_DIA:
             return await _novo_dia(estado, tocada[1])
+        if tocada[0] == PREFIXO_DO_RECEBEU:
+            return await _recebi(estado, tocada[1].rpartition(":")[2])
         if tocada[0] == PREFIXO_DE_DESISTIR:
             from .cancelar_encomenda import desistir  # le a lista deste ficheiro
 
@@ -646,6 +660,13 @@ def payment_resume(deps: Dependencias):
         except Exception:  # noqa: BLE001 — o COM em baixo ou a flag desligada, ou a porta por ligar
             return _com_colega(TEXTOS_DA_PREPARACAO["por_registar"])
 
+    async def _recebi(estado: dict[str, Any], numero: str) -> dict[str, Any]:
+        """KAM-675: o «Sim, recebi». O «Não recebi» regista-o o `handoff_prepare`, que passa a conversa."""
+        feito = await registar_se_recebeu(deps, estado, numero, True)
+        if not isinstance(feito, bool):
+            return _com_colega(TEXTOS_DA_PREPARACAO["por_registar"])
+        return _com_colega(texto_do_recebi(numero, feito, _agora(deps).isoformat()))
+
     async def _fechada(estado: dict[str, Any], numero: str) -> dict[str, Any]:
         """Um botao antigo de um pedido que ja fechou, ou o numero de outra pessoa."""
         lido = await _com_retry(
@@ -711,6 +732,44 @@ def payment_resume(deps: Dependencias):
     return no
 
 
+async def registar_se_recebeu(
+    deps: Dependencias, estado: Mapping[str, Any], numero: str, recebeu: bool
+) -> bool | str | None:
+    """Grava no COM o que o cliente respondeu (KAM-675). `None` se nao ficou registado.
+
+    `False`: a loja ja nao da o pedido por entregue. `NOT_FOUND`: o pedido nao e deste cliente. O numero volta do
+    canal, e por isso procura-se entre os pedidos do proprio contacto; o COM confere-o outra vez.
+    """
+    try:
+        lido = await _com_retry(lambda: _invocar(deps, estado, "get_order_status", {"order_id": numero}))
+        if not lido.ok:
+            return NOT_FOUND if lido.error is not None and lido.error.codigo == NOT_FOUND else None
+        return await asyncio.to_thread(
+            deps.encomenda_a_pagar.responder_se_recebeu,
+            tenant_id=str(estado["tenant_id"]),
+            contact_id=str(estado["contact_id"]),
+            order_id=str(lido.data["order_id"]),
+            recebeu=recebeu,
+            turn_id=str(estado["turn_id"]),
+        )
+    except Exception:  # noqa: BLE001 — o COM em baixo ou a flag desligada, ou a porta por ligar
+        return None
+
+
+async def por_confirmar(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[EncomendaAberta, ...]:
+    """KAM-675: as que a loja deu por entregues e o cliente ainda nao disse que recebeu, da mais recente para a mais antiga.
+
+    As fechadas nao estao entre as que se consultam, e quem escreve «não recebi» no dia seguinte ouvia que nao tinha
+    pedidos. Vazio com a pergunta do COM desligada.
+    """
+    if deps.encomendas_abertas is None:
+        return ()
+    try:
+        return tuple(e for e in await _ler_todas(deps, estado) if e.por_confirmar)
+    except Exception:  # noqa: BLE001 — sem a leitura, segue a consulta de sempre
+        return ()
+
+
 def _com_colega(texto: str) -> dict[str, Any]:
     resposta = _resposta_estatica(texto)
     resposta["draft"]["botoes"] = (BOTAO_HUMANO,)
@@ -728,7 +787,9 @@ __all__ = [
     "ler_as_abertas",
     "lista",
     "payment_resume",
+    "por_confirmar",
     "prazo_terminado",
+    "registar_se_recebeu",
     "rotulo_da_encomenda",
     "tem_comprovativo",
     "toque_da_encomenda",

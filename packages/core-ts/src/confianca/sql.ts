@@ -70,6 +70,9 @@ export const SQL_K1_COMPLETO = `
  * passos, como o `SQL_PEDIDO_E_COMPRADOR` do KAM-097): dois contactos do mesmo
  * telefone fundidos são um comprador. A disputa na janela é uma entrada em
  * `em_disputa` antes de passarem `$4` dias da entrega.
+ *
+ * **Confirma o cliente**, e não a loja: a entrega que ele marcou, ou a resposta dele ao «Recebeu?»
+ * (KAM-675). Vale a última resposta; um «não» nunca conta, e o silêncio também não.
  */
 export const SQL_PEDIDOS_ENTREGUES = `
   WITH RECURSIVE pedidos AS (
@@ -90,7 +93,9 @@ export const SQL_PEDIDOS_ENTREGUES = `
          (SELECT k.actual::text FROM cadeia k WHERE k.order_id = p.id
            ORDER BY k.passos DESC LIMIT 1) AS comprador_ref,
          p.total_minor::text AS valor_minor, p.criado_at, p.entregue_at,
-         p.entrega_confirmada_por = 'cliente' AS confirmado_pelo_cliente,
+         COALESCE((SELECT d.recebeu FROM platform.order_deliveries d
+                    WHERE d.tenant_id = $1 AND d.order_id = p.id),
+                  p.entrega_confirmada_por = 'cliente') AS confirmado_pelo_cliente,
          EXISTS (SELECT 1 FROM platform.order_state_log l
                   WHERE l.tenant_id = $1 AND l.order_id = p.id AND l.para = 'em_disputa'
                     AND l.em <= p.entregue_at + make_interval(days => $4::int)) AS disputa_na_janela

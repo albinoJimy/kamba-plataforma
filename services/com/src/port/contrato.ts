@@ -451,6 +451,8 @@ export interface OrderView extends OrderRef {
    * pagar em dinheiro. Ausente se ainda não saiu nem se levantou.
    */
   readonly entregaEstado?: string;
+  /** Entregue, e o cliente ainda não disse que a recebeu (KAM-675). Só no `listOrders`. */
+  readonly recepcaoPorConfirmar?: true;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). Ausente no resto. */
   readonly clientePorAvisar?: true;
   /** A loja propôs uma versão nova, e espera pela resposta do cliente (KAM-411). */

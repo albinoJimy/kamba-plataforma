@@ -4,6 +4,7 @@
  *     consultas.ts   o SQL
  *     marcar.ts      os passos da loja, e a encomenda que os acompanha
  *     reagendar.ts   os dias que se oferecem, e o que o cliente escolheu
+ *     recebeu.ts     o que o cliente respondeu quando se lhe perguntou se recebeu (KAM-675)
  *     index.ts       as operações, com quem as pode pedir
  *
  * **Não é o estado da encomenda.** Uma paga segue pelo grafo (`em_entrega`, `entregue`,
@@ -18,6 +19,12 @@ export const BANDEIRA_DA_SAIDA = "COM_SAIDA_E_ENTREGA";
 
 export const saidaLigada = (ambiente: Readonly<Record<string, string | undefined>>): boolean =>
   ambiente[BANDEIRA_DA_SAIDA]?.trim() === "1" && preparacaoLigada(ambiente);
+
+/** A flag da pergunta «Recebeu a sua encomenda?» (KAM-675), só no `com`. Pede a da saída. */
+export const BANDEIRA_DA_PERGUNTA = "COM_PERGUNTA_SE_RECEBEU";
+
+export const perguntaLigada = (ambiente: Readonly<Record<string, string | undefined>>): boolean =>
+  ambiente[BANDEIRA_DA_PERGUNTA]?.trim() === "1" && saidaLigada(ambiente);
 
 const eUmDe =
   <T extends string>(dominio: readonly T[]) =>
@@ -87,4 +94,10 @@ export type RecusaDoReagendamento = (typeof RECUSAS_DO_REAGENDAMENTO)[number];
 export type RespostaDoReagendamento = { readonly numeroPublico: string } & (
   | { readonly feito: true; readonly escolha: OpcaoDeEntrega }
   | { readonly feito: false; readonly motivo: RecusaDoReagendamento; readonly escolha?: OpcaoDeEntrega }
+);
+
+/** Repetir a mesma resposta responde o mesmo. A loja pode ter corrigido a entrega entretanto. */
+export type RespostaDoRecebido = { readonly numeroPublico: string } & (
+  | { readonly feito: true; readonly recebeu: boolean }
+  | { readonly feito: false; readonly motivo: "ainda_nao_entregue" }
 );

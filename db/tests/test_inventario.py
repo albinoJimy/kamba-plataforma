@@ -3704,6 +3704,8 @@ INVENTARIO["order_deliveries"] = {
     "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
     "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recebeu": ("boolean", SIM, None, "o que o cliente respondeu quando se lhe perguntou se recebeu (KAM-675)"),
+    "respondeu_at": ("timestamp with time zone", SIM, None, "quando o cliente respondeu"),
 }
 INVENTARIO["order_delivery_log"] = {
     "tenant_id": ("uuid", NAO, None, "nao"),
@@ -3718,6 +3720,8 @@ INVENTARIO["order_delivery_log"] = {
     "actor_kind": ("text", NAO, None, "nao"),
     "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "recebeu": ("boolean", SIM, None, "o que o cliente tinha respondido a entrega que este passo desfez (KAM-675)"),
+    "respondeu_at": ("timestamp with time zone", SIM, None, "quando o cliente tinha respondido"),
 }
 
 #: KAM-514. Sem `tenant_id`: nada na base diz de que loja sao.
@@ -6047,8 +6051,10 @@ class TestInventario(ComBase):
                     "order_deliveries_falhada_ck",
                     "order_deliveries_entregue_ck",
                     "order_deliveries_nova_data_ck",
+                    "order_deliveries_resposta_ck",
                     "order_delivery_log_pkey",
                     "order_delivery_log_para_ck",
+                    "order_delivery_log_resposta_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",
