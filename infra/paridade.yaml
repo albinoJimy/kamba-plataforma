@@ -464,7 +464,6 @@ antes_de_abrir:
   - KAM-607
   - KAM-649
   - KAM-662
-  - KAM-675
   - KAM-679
 # Dizem «obrigatório antes», e não travam a primeira loja.
 nao_trava:
@@ -1157,8 +1156,8 @@ diferencas:
     funcao: saida
     estado: em_falta
     razao: >-
-      KAM-675: pergunta ao cliente se recebeu a encomenda, e guarda a resposta. Pede a `COM_SAIDA_E_ENTREGA`. Falta
-      medir em `staging`, aprovar os textos ao cliente e a ordem do fundador para produção.
+      KAM-675: pergunta ao cliente se recebeu a encomenda, e guarda a resposta. Pede a `COM_SAIDA_E_ENTREGA`. Medido em
+      `staging`; falta aprovar os textos ao cliente e a ordem do fundador para produção.
     credor: KAM-675
   - eixo: variavel
     nomes:

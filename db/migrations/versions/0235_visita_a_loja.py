@@ -354,7 +354,7 @@ def _achar() -> str:
     return f"""PERFORM set_config('app.leitura_visitas', 'on', true);
           SELECT * INTO v_visita FROM {VISITAS} v WHERE v.visit_id = p_visita;
           PERFORM set_config('app.leitura_visitas', 'off', true);
-          PERFORM set_config('app.tenant_id', coalesce(v_visita.tenant_id::text, ''), true);
+          PERFORM set_config('app.tenant_id', CASE WHEN v_visita.tenant_id IS NULL THEN '' ELSE v_visita.tenant_id::text END, true);
           SELECT * INTO v_visita FROM {VISITAS} v WHERE v.visit_id = p_visita FOR UPDATE;"""
 
 
