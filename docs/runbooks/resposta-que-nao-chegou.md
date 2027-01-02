@@ -35,7 +35,7 @@ uma nota privada a dizê-lo. O registo `janela_fechada` do HND é o ponto de par
 O `Saida` largou um envio (registo `envio_a_corrigir` ou `envio_recusado`, com o
 `error_code`). A linha da `platform.outbound_messages` fica `failed` com o código. Conta
 **cada tentativa largada**: uma resposta do AGR com um código que não é `corrigir` tem o
-reenvio único do efeito 60 s depois, ou no tempo que a Meta pediu (KAM-227, KAM-462), e se ele também falhar conta duas vezes. A acção
+reenvio único do efeito 60 s depois (3 s, se a Meta recusou o que a mensagem leva: KAM-680), ou no tempo que a Meta pediu (KAM-227, KAM-462), e se ele também falhar conta duas vezes. A acção
 de cada código está na tabela `ACCAO_DO_CODIGO` de `packages/core-ts/src/outbound/limites.ts`.
 
 - **`envio_a_corrigir`** (o `10` e o `131030`): o pedido volta a ser recusado até alguém

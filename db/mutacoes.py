@@ -11593,6 +11593,8 @@ MUTACOES = [
     # KAM-680: `test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto`.
     ("espera pela resposta: o reenvio so se ve no tecto", ESPERA_NO_AGR,
      "    DEPOIS_DO_REENVIO_S,\n    float(", "    float(", AGR_UNIT),
+    ("espera pela resposta: uma recusa lenta so se ve aos 36 s", ESPERA_NO_AGR,
+     "    DEPOIS_DA_RECUSA_S,\n", "", AGR_UNIT),
     # `tests_agr/test_resposta_por_entregar.py`.
     ("espera pela resposta: a recusada volta a prender ate ao tecto", "services/agr/src/kamba_agr/eventos/consultas.py",
      "e.consumer = 'outbound' AND", "false AND", AGR),

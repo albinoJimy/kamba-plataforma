@@ -83,7 +83,7 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
   - O falhado definitivo em `adapter.ts:357-368`.
 - **Resposta:** `packages/core-ts/src/resposta/efeito.ts` (`efeitoDoOutbound`) e `resposta/envio.ts` (`envioPeloSaida`).
   Um desfecho que a base recusa gravar fica em `resposta/marcas.ts` (KAM-462): grava-se antes de reenviar.
-  O reenvio 60 s depois está em `efeito.ts:171-186`, e não se faz numa falha definitiva.
+  O reenvio está no `enviarUma` do `efeito.ts`, 60 s depois, ou 3 s se a Meta recusou o que a mensagem leva (KAM-680). Não se faz numa falha definitiva.
 - **Parte-se:** I1 e I3. O que não sai não chega ao cliente nem a ninguém.
 
 ## Nós do AGR
