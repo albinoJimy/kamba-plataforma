@@ -1350,7 +1350,7 @@ export function operacoesDoCom(
           if (escolha !== null) escolha = comQuemConfirme;
         }
         // KAM-676: pagar antes só se oferece se couber no que a loja pode ter por entregar. Sem escolha, paga-se antes.
-        const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"]);
+        const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"], { contactId: rascunho.contactId });
         if (cabem.length === 0 && escolha?.length !== 0) {
           // Nesta modalidade não há como pagar. Se na outra se paga ao receber, é só essa que se oferece.
           const ha = opcoes.opcoesDeEntrega;

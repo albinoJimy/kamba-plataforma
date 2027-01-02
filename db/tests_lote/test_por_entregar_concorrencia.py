@@ -36,7 +36,7 @@ class TestDuasComprasAoMesmoTempo(ComBase):
     def comprar(self, cursor, loja: str) -> str:
         """Confere com a loja trancada e, se couber, grava a encomenda."""
         cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (loja,))
-        cursor.execute("SELECT platform.por_entregar_cabe(%s, NULL, true)", (TOTAL,))
+        cursor.execute("SELECT platform.por_entregar_cabe(%s, NULL, NULL, true)", (TOTAL,))
         resposta = cursor.fetchone()[0]
         if resposta == "cabe":
             cursor.execute(

@@ -16033,6 +16033,10 @@ MUTACOES = [
      " #- '{entrega,loja}')",
      ')',
      "tests"),
+    ('por entregar: um so cliente enche a loja sem pagar', REV_POR_ENTREGAR,
+     "> v_tecto THEN 'acima_do_cliente'",
+     "< 0 THEN 'acima_do_cliente'",
+     "tests"),
     # `test_a_segunda_espera_e_ja_ve_a_primeira`.
     ("por entregar: duas compras ao mesmo tempo passam as duas", REV_POR_ENTREGAR,
      "IF p_trancar AND v_loja IS NOT NULL THEN",

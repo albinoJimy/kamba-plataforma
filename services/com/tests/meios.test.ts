@@ -284,7 +284,7 @@ test("KAM-676: so se passa a pagar antes se ainda cabe, sem contar a propria enc
     tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "meio_inactivo", meios: ["numerario_loja"] },
   });
   assert.deepEqual(cheia.emitidos, []);
-  assert.deepEqual(cheia.conferidas, [["1000000", ORDEM, false], ["1000000", ORDEM, true]]);
+  assert.deepEqual(cheia.conferidas, [["1000000", ORDEM, null, false], ["1000000", ORDEM, null, true]]);
   const livre = nova("cabe");
   const r = await mudarMeio(livre.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "transferencia" });
   assert.ok(r.tipo === "ok" && r.valor.mudou);

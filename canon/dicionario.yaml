@@ -42050,20 +42050,25 @@ entradas:
     variantes_literais: []
   - seccao: "3.247"
     conceito: "Se mais uma cabe"
-    canonico: "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+    canonico: "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
     literais:
-      - "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+      - "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
     nomes:
       - "platform.por_entregar_cabe"
       - "p_minor"
       - "p_excepto"
+      - "p_contacto"
       - "p_trancar"
     nomes_nota:
       - "cabe"
       - "sem_nivel"
       - "acima_do_tecto"
       - "parado"
+      - "acima_do_cliente"
       - "acima_do_limite"
+      - "tecto_pedido_minor"
+      - "p_contacto"
+      - "p_excepto"
       - "p_trancar"
       - "kamba_app"
       - "kamba_pay_encomendas"
@@ -45352,9 +45357,10 @@ tabelas:
     colunas:
       - "p_minor"
       - "p_excepto"
+      - "p_contacto"
       - "p_trancar"
     aberta: false
-    assinatura: "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+    assinatura: "platform.por_entregar_cabe(p_minor, p_excepto, p_contacto, p_trancar)"
     seccao: "3.247"
     conceito: "Se mais uma cabe"
   - nome: "breakglass_ler"

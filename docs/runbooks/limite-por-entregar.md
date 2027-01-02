@@ -34,7 +34,7 @@ O dono vê porquê no painel, em «Canal»: chegou ao limite, ou dois clientes d
 | O que se vê | O que se faz |
 |---|---|
 | Chegou ao limite | A loja entrega e marca a entrega. O lugar volta quando o cliente diz que recebeu, ou três dias depois |
-| Chegou ao limite com muitas encomendas por pagar | Ocupam lugar até ao prazo de cada uma, mesmo que ninguém pague. Cinco de 50 000 Kz enchem o de uma loja nova. O dono cancela-as no painel, ou espera que expirem |
+| Chegou ao limite com muitas encomendas por pagar | Ocupam lugar até ao prazo de cada uma, mesmo que ninguém pague. Cada cliente ocupa no máximo o valor de uma encomenda: cinco clientes com 50 000 Kz cada um enchem o de uma loja nova. O dono cancela-as no painel, ou espera que expirem |
 | Dois clientes dizem que não receberam | [`caso-por-ver.md`](caso-por-ver.md) §2 |
 
 Entretanto a loja continua a vender a quem paga ao receber, se o tiver ligado. Sem isso, o cliente é passado a um colega.

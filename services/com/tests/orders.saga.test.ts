@@ -185,7 +185,7 @@ interface Guiao {
 
 interface Observado {
   readonly consultas: string[];
-  /** O que se perguntou à `por_entregar_cabe`: total, encomenda e tranca. */
+  /** O que se perguntou à `por_entregar_cabe`: total, encomenda, cliente e tranca. */
   readonly conferidas: (readonly unknown[])[];
   readonly inseridas: Record<string, unknown>[];
   readonly emitidos: string[];
@@ -493,7 +493,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
           }
           if (sql === SQL_CABE_POR_ENTREGAR) {
             o.conferidas.push(valores);
-            return { rows: [{ cabe: guiao.cabePorEntregar?.[valores[2] === true ? 1 : 0] }], rowCount: 1 };
+            return { rows: [{ cabe: guiao.cabePorEntregar?.[valores[3] === true ? 1 : 0] }], rowCount: 1 };
           }
           if (sql === SQL_ABRIR_CRIACAO) {
             marca = {
@@ -1932,7 +1932,7 @@ test("KAM-676: confere-se antes de gravar e outra vez com a loja trancada", asyn
   const { m, o } = montar({ ...COM_BALCAO, cabePorEntregar: ["cabe", "cabe"] });
   const r = await createOrder(m, porMeio("transferencia"));
   assert.ok(r.tipo === "ok");
-  assert.deepEqual(o.conferidas.map((v) => [v[1], v[2]]), [[null, false], [null, true]]);
+  assert.deepEqual(o.conferidas.map((v) => v.slice(1)), [[null, CONTACTO, false], [null, CONTACTO, true]]);
 });
 
 for (const [quando, respostas] of [
