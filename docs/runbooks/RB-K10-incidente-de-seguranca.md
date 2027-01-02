@@ -97,13 +97,14 @@ cursor.connection used` aparece sempre e não quer dizer nada: conta o código d
 nó: por isso é um `exec`, e não um Job que leia sozinho. O extracto é prova: o destino é o do §3, passo 5. O
 `breakglass`, que mostra as sessões de uma chave, não corre aqui: lê com o `kamba_batch`.
 
-**Quem decidiu na página dos gestores** (KAM-654): no mesmo Pod, antes de o apagar. Confere cada assinatura com a lista de chaves do servidor, e diz
-se falta alguma que a auditoria guarda. Sai com 2 se alguma não conferir.
+**Quem decidiu na página dos gestores** (KAM-654): no mesmo Pod, antes de o apagar. Confere cada assinatura com todas as chaves
+que o servidor já teve na lista, e diz se falta alguma que a auditoria guarda. Sai com 2 se alguma não conferir.
 
 ```bash
 kubectl -n $N exec -i job/$J -- /bin/sh /run/kamba/lancador.sh python db/assinaturas.py \
-  --pagina https://<nome-da-pagina>:8443 --pessoas - < /etc/kamba/pagina-dos-gestores/pessoas
+  --pagina https://<nome-da-pagina>:8443 --pessoas - < /etc/kamba/pagina-dos-gestores/pessoas-de-sempre
 ```
+O `pessoas-de-sempre` só cresce, e fechar a página não o apaga. «Esta chave não é desta pessoa» numa decisão quer dizer que alguém a inventou, ou que esse ficheiro se perdeu.
 `não verificado` em `staging`. Correu nos ensaios, contra um PostgreSQL real. Traz os motivos escritos pelas pessoas: trata-se como o extracto.
 
 ```bash

@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -23,6 +24,11 @@ MOTIVO = "falei com o dono hoje"
 
 def b64url(octetos: bytes) -> str:
     return base64.urlsafe_b64encode(octetos).rstrip(b"=").decode("ascii")
+
+
+def numero(ha_s: float = 0) -> str:
+    """Um numero como os do porteiro: a hora em milissegundos, acaso e selo."""
+    return b64url(int((time.time() - ha_s) * 1000).to_bytes(8, "big") + os.urandom(48))
 
 
 def _openssl(*argumentos: str, entrada: bytes | None = None) -> bytes:
@@ -92,7 +98,7 @@ class NaPagina:
         self.semente.execute("SELECT platform.gestao_com_vista(%s)", (lista,))
         linha = next((l for l in self.semente.fetchone()[0] if l["id"] == caso), {})
         return json.dumps({
-            "v": 1, "numero": b64url(os.urandom(32)), "pessoa": "ana", "lista": lista, "caso": caso, "vista": linha.get("vista"),
+            "v": 1, "numero": numero(), "pessoa": "ana", "lista": lista, "caso": caso, "vista": linha.get("vista"),
             "loja": linha.get("loja"), "valor_minor": linha.get("valor_minor"), "moeda": linha.get("moeda"), "resposta": resposta,
             "verificado": True, "motivo": MOTIVO, **mais}, ensure_ascii=False, separators=(",", ":"))
 

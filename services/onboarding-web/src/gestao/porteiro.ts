@@ -108,6 +108,9 @@ export function porteiroEm(endereco: string): Porteiro {
     numero: async () => {
       const { numero } = await pedir("/numero");
       if (typeof numero !== "string") throw new Error("porteiro_sem_numero");
+      // Um número com outra hora deixava guardar a assinatura para mais tarde, e o `db/assinaturas.py` confere-a por ela.
+      const dele = Buffer.from(numero, "base64url");
+      if (dele.length !== 56 || Math.abs(Date.now() - Number(dele.readBigUInt64BE(0))) > 60_000) throw new Error("porteiro_com_outra_hora");
       return numero;
     },
     decidir: async (assinado) => {

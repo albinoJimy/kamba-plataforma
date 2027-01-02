@@ -251,7 +251,7 @@ test("cada fim diz-se como foi: feito, por aplicar, nada mudou, recusado, ou sem
     const r = await a.enviar("/assinar", { pedido: p.pedido, ...responder(c, p.desafio) }, cookie);
     return [r.status, /<h1>([^<]+)</.exec(await r.text())?.[1]];
   };
-  for (const [d, titulo] of [["loja_suspensa", "Feito"], ["loja_a_suspender", "Decidido, e ainda por aplicar"], ["caso_mudou", "Nada mudou"], ["inventado", "Nada mudou"]] as const) {
+  for (const [d, titulo] of [["loja_suspensa", "Feito"], ["loja_a_suspender", "Decidido, e ainda por aplicar"], ["caso_mudou", "Nada mudou"], ["assinatura_repetida", "Esta resposta já tinha sido entregue"], ["inventado", "Nada mudou"]] as const) {
     a.dar(d);
     assert.deepEqual(await assinar(), [200, titulo]);
   }
@@ -262,6 +262,18 @@ test("cada fim diz-se como foi: feito, por aplicar, nada mudou, recusado, ou sem
   const r = await confirmar(a, cookie);
   assert.deepEqual([r.estado, /<h1>([^<]+)</.exec(r.texto)?.[1]], [503, "Agora não dá para responder aqui"]);
   assert.deepEqual(a.falhas, ["Error", "TypeError"]);
+});
+
+test("quem entrega duas vezes não lê que nada mudou", async () => {
+  const a = ambiente();
+  const cookie = await a.entrar(ANA);
+  a.dar("loja_suspensa");
+  const p = await confirmar(a, cookie);
+  const tudo = { pedido: p.pedido, ...responder(ANA, p.desafio, { contador: 1000 }) };
+  assert.equal((await a.enviar("/assinar", tudo, cookie)).status, 200);
+  assert.match(await (await a.enviar("/assinar", tudo, cookie)).text(), /<h1>Desta vez não contou<[\s\S]*pode ter ficado/);
+  a.passar(PRAZO_DO_NUMERO_MS + 1);
+  assert.match(await (await a.enviar("/assinar", tudo, cookie)).text(), /<h1>Desta vez não contou<[\s\S]*demasiado tempo/);
 });
 
 test("sem porteiro a página só mostra, e diz o comando da consola para tudo", async () => {
@@ -292,7 +304,7 @@ test("cada desfecho da página existe na consola ou é dela, e diz o que mudou",
   assert.deepEqual(Object.keys(DESFECHOS).filter((d) => !daConsola.includes(d)).sort(), ["assinatura_repetida", "caso_fora_da_lista"]);
   const feitos = /^FEITOS = \(\n([\s\S]*?)^\)/m.exec(CONSOLA)?.[1] ?? "";
   for (const [d, { como, texto }] of Object.entries(DESFECHOS)) {
-    assert.equal(como !== "nada", d !== "ja_suspensa" && feitos.includes(`"${d}"`), d);
+    assert.equal(como === "feito" || como === "a_aplicar", d !== "ja_suspensa" && feitos.includes(`"${d}"`), d);
     assert.match(texto, /\.$/);
   }
   assert.equal(desfechoDe("constructor").como, "nada");

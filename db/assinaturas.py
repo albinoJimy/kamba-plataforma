@@ -12,14 +12,17 @@ dois lados. Uma decisao confere quando:
     a pagina         e a nossa, e a pessoa provou ser ela no aparelho, com uma chave que nao se copia
     a linha          tem o resumo que a cadeia de auditoria guarda, e nenhuma das que a cadeia diz que houve falta
 
-Uma chave que ja saiu da lista confere-se com a que ficou na linha, e diz-se: prova que o texto nao mudou, e nao de quem era
-a chave. A cadeia em si confere-a o `db/auditoria.py`.
+    a hora           do numero, que o porteiro deu e a pagina conferiu, e a da decisao: uma assinatura guardada para mais tarde ve-se
+
+O ficheiro certo e o `pessoas-de-sempre`, que o `pagina-dos-gestores.sh` guarda e nunca encurta. Uma chave que la nao esta
+**nao confere**: quem tomasse o porteiro inventava uma. A cadeia em si confere-a o `db/auditoria.py`.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import datetime as dt
 import hashlib
 import json
 import subprocess
@@ -32,6 +35,8 @@ import ligacao
 
 LER = "SELECT platform.gestao_assinaturas_ler(now() - make_interval(days => %s))"
 PRESENTE, PROVOU_SER_ELA, COPIA_SE = 0x01, 0x04, 0x18
+#: O prazo do porteiro, e um minuto para os relogios.
+PRAZO_S = 5 * 60 + 60
 
 
 def _b64url(octetos: bytes) -> str:
@@ -42,15 +47,19 @@ def _sha256(octetos: bytes) -> bytes:
     return hashlib.sha256(octetos).digest()
 
 
-def ler_pessoas(texto: str) -> dict[str, tuple[str, bytes]]:
-    """`credencial -> (pessoa, chave publica)`, da lista do servidor."""
-    pessoas = {}
+def _octetos(texto: str) -> bytes:
+    return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+
+
+def ler_pessoas(texto: str) -> set[tuple[str, str, bytes]]:
+    """`(pessoa, credencial, chave publica)`, das listas do servidor."""
+    pessoas = set()
     for linha in texto.splitlines():
         campos = linha.split("#", 1)[0].split()
         if not campos:
             continue
         pessoa, _perfil, credencial, _alg, chave = campos
-        pessoas[credencial] = (pessoa, base64.urlsafe_b64decode(chave + "=" * (-len(chave) % 4)))
+        pessoas.add((pessoa, credencial, _octetos(chave)))
     return pessoas
 
 
@@ -66,14 +75,13 @@ def _assinatura_certa(chave: bytes, dados: bytes, assinatura: bytes) -> bool:
     return feito.returncode == 0
 
 
-def problemas(linha: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]]) -> list[str]:
+def problemas(linha: dict, pagina: str, pessoas: set[tuple[str, str, bytes]]) -> list[str]:
     """O que nao confere numa decisao guardada. Vazio quando esta certa."""
     chave, cliente, autenticador, assinatura = (bytes.fromhex(linha[c]) for c in ("chave_publica", "cliente", "autenticador", "assinatura"))
     pedido, dito = json.loads(linha["pedido"]), json.loads(cliente)
     achados = []
-    inscrita = pessoas.get(linha["credencial"])
-    if inscrita is not None and inscrita != (linha["pessoa"], chave):
-        achados.append("a lista da esta chave a outra pessoa, ou outra chave a esta")
+    if (linha["pessoa"], linha["credencial"], chave) not in pessoas:
+        achados.append("a lista nao diz que esta chave e desta pessoa")
     if (pedido.get("pessoa"), pedido.get("numero")) != (linha["pessoa"], linha["numero"]):
         achados.append("a linha nao e a do texto assinado")
     if dito.get("type") != "webauthn.get" or dito.get("challenge") != _b64url(_sha256(linha["pedido"].encode("utf-8"))):
@@ -83,7 +91,10 @@ def problemas(linha: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]]) -
     marcas = autenticador[32] if len(autenticador) >= 37 else 0
     if not marcas & PRESENTE or not marcas & PROVOU_SER_ELA or marcas & COPIA_SE:
         achados.append("a pessoa nao provou ser ela, ou a chave copia-se")
-    if not _assinatura_certa(inscrita[1] if inscrita else chave, autenticador + _sha256(cliente), assinatura):
+    demorou = dt.datetime.fromisoformat(linha["feita_at"]).timestamp() - int.from_bytes(_octetos(linha["numero"])[:8], "big") / 1000
+    if not -60 <= demorou <= PRAZO_S:
+        achados.append("a decisao nao e da hora em que se assinou")
+    if not _assinatura_certa(chave, autenticador + _sha256(cliente), assinatura):
         achados.append("a assinatura nao confere")
     resumo = _sha256(b"".join((
         _sha256(linha["pedido"].encode("utf-8")), _sha256(linha["credencial"].encode("utf-8")), _sha256(chave), _sha256(cliente),
@@ -95,7 +106,7 @@ def problemas(linha: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]]) -
     return achados
 
 
-def conferir(lido: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]], saida=sys.stdout) -> int:
+def conferir(lido: dict, pagina: str, pessoas: set[tuple[str, str, bytes]], saida=sys.stdout) -> int:
     """Escreve uma linha por decisao. Devolve quantas nao conferem."""
     mas = 0
     for linha in lido["assinaturas"]:
@@ -105,8 +116,7 @@ def conferir(lido: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]], sai
             que = f"{p.get('resposta')} {p.get('caso')} da loja {p.get('loja')}: {linha['desfecho']}"
         except (ValueError, AttributeError, IndexError):
             achados, que = ["nao se consegue ler"], "?"
-        notas = (["a chave ja nao esta na lista"] if linha["credencial"] not in pessoas else []) + (
-            ["ainda a caminho da auditoria"] if linha["na_auditoria"] == "a_caminho" else [])
+        notas = ["ainda a caminho da auditoria"] if linha["na_auditoria"] == "a_caminho" else []
         mas += bool(achados)
         print(f"{'NAO CONFERE' if achados else 'confere'}  {linha['feita_at']}  {linha['pessoa']}  {que}"
               + "".join(f"\n    {x}" for x in (*achados, *notas)), file=saida)
@@ -120,7 +130,7 @@ def conferir(lido: dict, pagina: str, pessoas: dict[str, tuple[str, bytes]], sai
 def main(argv: list[str] | None = None) -> int:
     opcoes = argparse.ArgumentParser(description="Confere as decisoes assinadas na pagina dos gestores.")
     opcoes.add_argument("--pagina", required=True, help="o endereco da pagina, com a porta")
-    opcoes.add_argument("--pessoas", required=True, help="a lista das chaves do servidor; - le-a da entrada")
+    opcoes.add_argument("--pessoas", required=True, help="todas as chaves que o servidor ja teve na lista; - le-as da entrada")
     opcoes.add_argument("--dias", type=int, default=90)
     pedido = opcoes.parse_args(argv)
     pessoas = ler_pessoas(sys.stdin.read() if pedido.pessoas == "-" else Path(pedido.pessoas).read_text(encoding="utf-8"))

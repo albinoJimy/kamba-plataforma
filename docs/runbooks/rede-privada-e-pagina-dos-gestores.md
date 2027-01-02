@@ -82,6 +82,6 @@ Para fechar tudo: `--retirar` em cada um dos dois. A chave do servidor fica guar
 | «a pagina nao aceita esta lista» | Uma linha mal copiada. O comando diz o número dela, e a lista anterior continua a valer |
 | «a pagina nao subiu, e ficou desligada» | O registo que o comando mostra diz porquê. Mais comum: a senha da base. A consola continua a servir |
 | A página abre, mas ao responder diz que agora não dá para responder aqui | O `gestao-porteiro`, que confere as assinaturas, está em baixo. Nada mudou. Se for urgente, usa a consola |
-| A página diz que não sabe se a resposta ficou | Vê o caso daqui a um minuto. Se ainda lá estiver, responde outra vez |
+| A página diz que não sabe se a resposta ficou, ou que desta vez não contou | A resposta pode ter ficado. A página diz onde se vê, e só depois se responde outra vez |
 | A página recusa toda a gente, e o registo do serviço diz `gestao_nao_arranca` | Ligada, mas sem conseguir abrir: a senha da base mudou, ou a lista tem uma linha má. Tenta outra vez de 30 em 30 segundos, e não pára a loja |
 | «a pagina nao esta de pe» | Corre com `--retirar`, e depois outra vez com a lista |

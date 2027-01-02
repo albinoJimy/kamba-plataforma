@@ -279,6 +279,33 @@ class TestARedeDasPessoas(unittest.TestCase):
             mais = menos.replace(" pagina ", " consola ").replace(" nomes ", " pagamentos ")
             self.assertEqual(self.correr(guiao, mais, ambiente="prod", config=config)[0], 3)
 
+    def _da_pagina(self, chamada: str, kc: str) -> subprocess.CompletedProcess[str]:
+        """As funcoes do guiao com um cluster falso, que escreve o que lhe pedem em `pedidos`."""
+        texto = (INSTALACAO / "pagina-dos-gestores.sh").read_text(encoding="utf-8")
+        funcoes = re.search(r"^trocar_os_pods\(\) \{\n.*?^\}\n", texto, flags=re.M | re.S).group(0) + re.search(r"^lembrar\(\).*\n", texto, flags=re.M).group(0)
+        return subprocess.run(["bash", "-euo", "pipefail", "-c", f"PASTA={self.pasta}\nkc() {{ echo \"$*\" >> {self.pasta}/pedidos; {kc}; }}\n{funcoes}\n{chamada}"],
+                              capture_output=True, text=True)
+
+    def test_a_pagina_reinicia_se_mesmo_com_o_porteiro_em_baixo_ou_sem_ele(self) -> None:
+        ha = 'case "$*" in "get deployment"*) echo deployment ;; *) {} ;; esac'
+        for que, kc, codigo in (("em baixo", ha.format('[ "$2" != deployment/gestao-porteiro ] || return 1; [ "$3" != deployment/gestao-porteiro ]'), 1),
+                                ("sem ele", 'case "$*" in "get deployment gestao "*) echo deployment ;; esac', 0)):
+            with self.subTest(que):
+                (self.pasta / "pedidos").unlink(missing_ok=True)
+                feito = self._da_pagina("trocar_os_pods", kc)
+                self.assertEqual(feito.returncode, codigo, feito.stderr)
+                pedidos = (self.pasta / "pedidos").read_text(encoding="utf-8")
+                self.assertIn("rollout restart deployment/gestao\n", pedidos)
+                self.assertEqual("rollout restart deployment/gestao-porteiro\n" in pedidos, que == "em baixo")
+
+    def test_as_chaves_que_sairam_ficam_para_se_conferirem(self) -> None:
+        sempre = self.pasta / "pessoas-de-sempre"
+        sempre.touch()
+        for lista in ("ana x\nrui y", "rui y", "", "rui y\neva z"):
+            self.assertEqual(self._da_pagina(f"lembrar '{lista}'", "true").returncode, 0)
+        self.assertEqual(sempre.read_text(encoding="utf-8"), "ana x\nrui y\neva z\n")
+        self.assertNotIn("pessoas-de-sempre\"; }", (INSTALACAO / "pagina-dos-gestores.sh").read_text(encoding="utf-8").split("desligar()")[1].split("}")[0])
+
     def test_os_dois_perfis_e_mais_ninguem(self) -> None:
         """As regras que o guiao escreve: o SSH so para `consola`, e tudo o resto cai."""
         texto = (INSTALACAO / "rede-das-pessoas.sh").read_text(encoding="utf-8")

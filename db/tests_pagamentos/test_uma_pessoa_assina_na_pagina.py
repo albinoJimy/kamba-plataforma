@@ -8,6 +8,8 @@ from __future__ import annotations
 import io
 import json
 import re
+import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -15,7 +17,7 @@ import assinaturas
 import bootstrap
 import ligacao
 import pg8000.dbapi
-from tests.assinar import MOTIVO, PAGINA, Chave, NaPagina, limpar_assinaturas, so_as_sementes
+from tests.assinar import MOTIVO, PAGINA, Chave, NaPagina, limpar_assinaturas, numero, so_as_sementes
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, alembic, alembic_ok, sqlstate
 from tests.portao import bg, na_consola
 from tests_pagamentos import test_retidos as retidos
@@ -82,6 +84,41 @@ class TestOsCasos(_DosDoisLados, so_as_sementes(casos.TestResponderAosCasos)):
         self.assertEqual(self.decide(*self.chave.assinar(certo)), "conta_aceite")
         self.assertEqual([self.estado(c)[2] for c in (*todos, novo)], [["primeira:aprovar"]] * 4)
         self.assertEqual(len(self.rasto(loja)), 4)
+
+    def test_a_consola_a_responder_a_meio_deixa_as_outras_por_responder(self) -> None:
+        """A segunda mudanca decide-se na consola depois de a pagina ler a lista: a pagina espera por ela, e desfaz a primeira."""
+        loja = self.loja()
+        primeira, segunda = (self.mudanca(loja, dias, fonte="conta") for dias in (5, 2))
+        self.semente.execute("SELECT platform.gestao_com_vista('casos')")
+        ordem = [l["id"] for l in self.semente.fetchone()[0] if l["id"] in (primeira, segunda)]
+        pedido = self.pedido("casos", ordem[0], "nao-suspender")
+        [versao] = [l["versao"] for l in self._lidos() if l["id"] == ordem[1]]
+        consola = ligacao.ligar("admin")
+        self.addCleanup(consola.close)
+        c = consola.cursor()
+        c.execute("SELECT set_config('app.tenant_id', %s, true)", (loja,))
+        c.execute("SELECT platform.revisao_caso_responder(%s, 'nao_suspender', %s, 'rui', %s)", (ordem[1], MOTIVO, versao))
+        self.assertEqual(c.fetchone()[0], "conta_aceite")
+        dito: list[str] = []
+        pagina = threading.Thread(target=lambda: dito.append(self.decide(*self.chave.assinar(pedido))))
+        pagina.start()
+        self._esperar_por_um_trinco()
+        consola.commit()
+        pagina.join(20)
+        self.assertEqual(dito, ["caso_ja_respondido"])
+        self.assertEqual(self.estado(ordem[0])[0], "aberto")
+
+    def _lidos(self) -> list[dict]:
+        self.semente.execute("SELECT platform.gestao_com_vista('casos')")
+        return self.semente.fetchone()[0]
+
+    def _esperar_por_um_trinco(self) -> None:
+        for _ in range(100):
+            self.semente.execute("SELECT count(*) FROM pg_stat_activity WHERE usename = %s AND wait_event_type = 'Lock'", (bootstrap.PAPEL_DO_PORTEIRO,))
+            if self.semente.fetchone()[0]:
+                return
+            time.sleep(0.05)
+        self.fail("a pagina nao esperou pela consola")
 
     def test_mudar_o_que_a_pessoa_leu_recusa_a_resposta(self) -> None:
         loja, caso = self.conta()
@@ -194,6 +231,11 @@ class TestOsRecursos(_DosDoisLados, so_as_sementes(recursos.TestDecidirUmRecurso
             with self.subTest(resposta=resposta):
                 self.igual("limitacoes", resposta, self.pedir, desfecho)
 
+    def test_o_tempo_a_passar_nao_muda_o_que_se_leu(self) -> None:
+        pedido = self.pedido("limitacoes", self.pedir()[1], "nao-limitar")
+        time.sleep(1.1)
+        self.assertEqual(self.decide(*self.chave.assinar(pedido)), "limitacao_levantada")
+
 
 class TestAsAnomalias(_DosDoisLados, so_as_sementes(anomalias.TestVerUmaAnomalia)):
     def test_dizer_que_viu(self) -> None:
@@ -201,6 +243,10 @@ class TestAsAnomalias(_DosDoisLados, so_as_sementes(anomalias.TestVerUmaAnomalia
             loja = self.criar_tenant()
             return loja, self.anomalia(loja, "pagamento_orfao", 3)
         self.igual("anomalias", "anomalia-vista", semear, "anomalia_vista")
+        # As idades dela mudam a cada segundo, e nao contam.
+        pedido = self.pedido("anomalias", semear()[1], "anomalia-vista")
+        time.sleep(1.1)
+        self.assertEqual(self.decide(*self.chave.assinar(pedido)), "anomalia_vista")
 
 
 class TestPorNascer(_DosDoisLados, so_as_sementes(por_nascer.TestDecidirUmaLojaPorNascer)):
@@ -260,8 +306,7 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
         self._encadear()
         mas, dito = self._conferir()
         self.assertEqual((mas, "a caminho" in dito, caso in dito), (0, False, True), dito)
-        self.assertIn("ja nao esta na lista", self._conferir("")[1])
-        for que, lista, pagina in (("outra pessoa", self.chave.linha("rui"), PAGINA), ("noutra pagina", None, "https://outra.test:8443")):
+        for que, lista, pagina in (("esta chave e desta pessoa", "", PAGINA), ("esta chave e desta pessoa", self.chave.linha("rui"), PAGINA), ("noutra pagina", None, "https://outra.test:8443")):
             with self.subTest(que=que):
                 mas, dito = self._conferir(lista, pagina)
                 self.assertEqual((mas, que in dito), (1, True), dito)
@@ -274,7 +319,7 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
             ("foi mudada depois", "desfecho = 'conta_aceite'", "desfecho = 'loja_a_suspender'"),
             ("nao assinou este texto", "pedido = replace(pedido, 'falei', 'calei')", "pedido = replace(pedido, 'calei', 'falei')"),
             ("a assinatura nao confere", "assinatura = set_byte(assinatura, 20, get_byte(assinatura, 20) # 1)", "assinatura = set_byte(assinatura, 20, get_byte(assinatura, 20) # 1)"),
-            ("outra chave a esta", f"chave_publica = '\\x{outra.publica.hex()}'", f"chave_publica = '\\x{self.chave.publica.hex()}'"),
+            ("esta chave e desta pessoa", f"chave_publica = '\\x{outra.publica.hex()}'", f"chave_publica = '\\x{self.chave.publica.hex()}'"),
         ):
             with self.subTest(que=que):
                 self._mexer(f"UPDATE platform.gestao_assinaturas SET {mexer}")
@@ -285,6 +330,20 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
         self._mexer("DELETE FROM platform.gestao_assinaturas")
         mas, dito = self._conferir()
         self.assertEqual((mas, "desapareceu daqui" in dito), (1, True), dito)
+
+    def test_uma_chave_inventada_por_quem_tome_o_porteiro_nao_confere(self) -> None:
+        caso = self.caso(self.loja(), "trust", casos.CONTA)
+        self.assertEqual(self.decide(*Chave().assinar(self.pedido("casos", caso, "suspender-loja", pessoa=self.pessoa))), "loja_a_suspender")
+        self._encadear()
+        mas, dito = self._conferir()
+        self.assertEqual((mas, "esta chave e desta pessoa" in dito), (1, True), dito)
+
+    def test_uma_assinatura_guardada_para_mais_tarde_nao_confere(self) -> None:
+        for ha_s in (3600, -3600):
+            caso = self.caso(self.loja(), "trust", casos.CONTA)
+            self.decide(*self.chave.assinar(self.pedido("casos", caso, "suspender-loja", pessoa=self.pessoa, numero=numero(ha_s))))
+        mas, dito = self._conferir()
+        self.assertEqual((mas, dito.count("hora em que se assinou")), (2, 2), dito)
 
     def test_uma_chave_que_se_copia_ou_sem_pessoa_nao_confere(self) -> None:
         for marcas in (1, 4, 5 | 8, 5 | 16):

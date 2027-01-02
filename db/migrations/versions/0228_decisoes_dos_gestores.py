@@ -229,6 +229,10 @@ def upgrade() -> None:
               WHEN 'repetir-loja' THEN v_desfecho := platform.revisao_saga_decidir(v_caso, 'repetir', v_motivo, v_pessoa);
               WHEN 'nao-suspender' THEN
                 -- As mudancas da conta da mesma loja leram-se juntas, e respondem-se juntas: ou todas, ou nenhuma.
+                -- Trancam-se antes, pela mesma ordem: a consola tranca um caso e depois a cadeia da loja, e a meio do ciclo cruzavam-se.
+                PERFORM 1 FROM platform.review_case r
+                  WHERE r.id IN (SELECT (l ->> 'id')::uuid FROM jsonb_array_elements(v_linhas) l WHERE l ->> 'vista' = v_linha ->> 'vista')
+                  ORDER BY r.id FOR UPDATE;
                 BEGIN
                   FOR v_outra IN SELECT l FROM jsonb_array_elements(v_linhas) WITH ORDINALITY x(l, n)
                                   WHERE l ->> 'vista' = v_linha ->> 'vista' ORDER BY n

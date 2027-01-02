@@ -21,12 +21,23 @@ import { type Caso, type Facto, type Lista, type Resposta as Opcao, casosDaLista
 const CORPO_MAXIMO = 65_536;
 
 const PORQUE: Partial<Record<RecusaDoPorteiro, string>> = {
-  prazo: "Passou demasiado tempo entre confirmar e assinar. Responda outra vez.",
   desconhecida: "Esta chave não está na lista de pessoas.",
   outra_pessoa: "A chave que usou é de outra pessoa. Use a sua, ou saia e entre outra vez.",
   copia_se: "Esta chave pode ser copiada para outros aparelhos, e não serve para decidir.",
   sem_pessoa: "A chave não pediu PIN nem impressão digital, e sem isso não se decide.",
 };
+
+/** Recusas de um pedido que pode já ter sido entregue: quem carregou duas vezes não pode ler que nada mudou. */
+const TALVEZ_ENTREGUE: Partial<Record<RecusaDoPorteiro, string>> = {
+  prazo: "Passou demasiado tempo entre confirmar e assinar.",
+  contador: "A chave já confirmou isto, ou outra coisa depois.",
+};
+
+/** Como se vê se uma resposta ficou, quando não se sabe. Parar e manter preso não tiram o caso da lista. */
+const comoSeVe = (resposta: string): string =>
+  resposta === "parar" ? "Veja em «Confirmações paradas» se a loja já lá está: se não estiver, responda outra vez."
+    : resposta === "manter-numero" ? "O caso fica na lista de qualquer maneira, e responder outra vez não faz mal."
+      : "Veja o caso: se ainda lá estiver por responder, responda outra vez.";
 
 /** Os factos que o formulário trouxe. Vieram do navegador: mostram-se, e não decidem nada. */
 function factosLidos(texto: string): readonly Facto[] {
@@ -88,11 +99,15 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
           pedido: campo(f, "pedido"), credencial: campo(f, "credencial"), cliente: campo(f, "cliente"), autenticador: campo(f, "autenticador"), assinatura: campo(f, "assinatura"),
         });
         if ("desfecho" in r) return [200, paginaDoDesfecho(nonce, gestor.pessoa, desfechoDe(r.desfecho), pedido)];
+        const talvez = TALVEZ_ENTREGUE[r.recusa];
+        if (talvez !== undefined) {
+          return [403, paginaSimples(nonce, "Desta vez não contou", `${talvez} Se já a tinha enviado antes, a resposta pode ter ficado. ${comoSeVe(pedido.resposta)}`, ["/", "Voltar à lista"])];
+        }
         return [403, paginaSimples(nonce, "Nada mudou", PORQUE[r.recusa] ?? "A chave não confirmou esta resposta. Responda outra vez.", [`/caso/${pedido.lista}/${pedido.caso}`, "Ver o caso outra vez"])];
       } catch (falha) {
         opcoes.falhou?.(codigoDoErro(falha));
         return [503, paginaSimples(nonce, "Não sabemos se a resposta ficou",
-          "O sistema não respondeu a tempo. Veja o caso daqui a um minuto: se ainda lá estiver, responda outra vez. Se for urgente, use a consola do servidor.", [`/caso/${pedido.lista}/${pedido.caso}`, "Ver o caso"])];
+          `O sistema não respondeu a tempo. Espere um minuto. ${comoSeVe(pedido.resposta)} Se for urgente, use a consola do servidor.`, ["/", "Voltar à lista"])];
       }
     }));
 }

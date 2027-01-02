@@ -193,9 +193,9 @@ export function paginaDaAssinatura(nonce: string, c: Caso, r: Resposta, p: Pedid
 <p class="leve">Tem cinco minutos. Referência do caso: <code>${c.id}</code></p>${voltarAoCaso(c)}${guiao(nonce, ASSINAR)}`);
 }
 
-const COMO: Record<Desfecho["como"], string> = { feito: "Feito", a_aplicar: "Decidido, e ainda por aplicar", nada: "Nada mudou" };
+const COMO: Record<Desfecho["como"], string> = { feito: "Feito", a_aplicar: "Decidido, e ainda por aplicar", nada: "Nada mudou", repetida: "Esta resposta já tinha sido entregue" };
 export function paginaDoDesfecho(nonce: string, pessoa: string, d: Desfecho, p: Pedido): string {
   return folha(nonce, COMO[d.como], pessoa, html`<div><h1>${COMO[d.como]}</h1><p>${d.texto}</p></div>
-${d.como === "nada" ? html`<p><a href="/caso/${p.lista}/${p.caso}">Ver o caso outra vez</a></p>` : ""}
+${d.como === "nada" || d.como === "repetida" ? html`<p><a href="/caso/${p.lista}/${p.caso}">Ver o caso outra vez</a></p>` : ""}
 <p><a href="/">Voltar à lista</a></p>`);
 }

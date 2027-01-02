@@ -89,9 +89,9 @@ export function motivoServe(resposta: string, motivo: string): boolean {
     && !/(?:[0-9][ .-]*){9}/.test(motivo) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(motivo);
 }
 
-/** O que deu: `feito` já vale, `a_aplicar` chega à loja dentro de minutos, `nada` não mudou nada. */
+/** O que deu: `feito` já vale, `a_aplicar` chega à loja dentro de minutos, `nada` não mudou nada, `repetida` pode ter ficado da primeira vez. */
 export interface Desfecho {
-  readonly como: "feito" | "a_aplicar" | "nada";
+  readonly como: "feito" | "a_aplicar" | "nada" | "repetida";
   readonly texto: string;
 }
 
@@ -112,7 +112,7 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   caso_desconhecido: nada("Este caso já não existe."),
   caso_fora_da_lista: nada("Este caso já não está à espera. Alguém pode ter-lhe respondido."),
   caso_mudou: nada("O caso mudou depois de o ver. Abra-o outra vez e leia o que mudou antes de responder."),
-  assinatura_repetida: nada("Esta resposta já tinha sido entregue, e não conta duas vezes. Veja na lista como ficou o caso."),
+  assinatura_repetida: { como: "repetida", texto: "Não conta duas vezes, e valeu o que deu da primeira. Veja como ficou o caso." },
   recusado: { como: "feito", texto: "O pedido volta a esperar pagamento. O dono só sabe quando escrever à loja, e o cliente só se a conversa dele ainda estiver aberta." },
   recusado_expirada: { como: "feito", texto: "O pedido já tinha fechado por prazo, e fica fechado. Ninguém avisa o cliente." },
   nao_retido: nada("Este pagamento já não está retido. Alguém já o decidiu."),

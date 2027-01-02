@@ -108,7 +108,8 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
 5. Escolhe, escreve o motivo, e assina com a chave. **Assina-se cada decisão**, e não a entrada: o que se assina leva o caso,
    a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez. Tem cinco minutos para assinar (*proposta*).
 6. Se o caso mudou enquanto lia, nada se decide, e a página mostra o que mudou.
-7. Se a decisão ainda falta aplicar, a página di-lo. Se a resposta se perdeu, diz que não sabe, e manda ver o caso.
+7. Se a decisão ainda falta aplicar, a página di-lo. Se a resposta se perdeu, diz que não sabe, e manda ver o caso. Quem entrega duas vezes
+   lê que a segunda não contou e que a primeira pode ter ficado, e nunca que nada mudou.
 8. A assinatura guarda-se com a decisão, e o resumo dela vai para a cadeia de auditoria. Quem a conferir mais tarde não
    precisa de confiar na página: o `db/assinaturas.py` confere-a com outro código ([RB-K10](runbooks/RB-K10-incidente-de-seguranca.md) §2).
 
@@ -162,12 +163,12 @@ Com a página, a KAMBÁ fica com **mais** por onde ser atacada do que hoje. O qu
 |---|---|---|
 | Há mais um servidor de páginas, com dependências de terceiros | Rede privada, papel que só lê, decisão noutro processo | Quem tomar conta da página lê tudo o que ela lê, e fica na auditoria em nome de quem tiver sessão aberta |
 | O navegador e as extensões vêem o que a pessoa vê | Nada de conteúdo externo, e recomendação de um perfil do navegador sem extensões | Uma extensão maliciosa pode mudar o que se lê |
-| Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Com a página tomada, enganam-se as duas pessoas |
+| Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Nem precisa do caso: pode dar uma decisão a assinar a quem julga que está só a **entrar**, porque o gesto é o mesmo. Com a página tomada, enganam-se as duas pessoas. Fica o rasto: o texto assinado diz o que foi, e a pessoa pode negá-lo |
 | É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, sem decisões em lote | Ninguém impede quem quiser carregar sem ler |
 | Uma sessão aberta num computador destrancado mostra os casos | A sessão acaba sozinha, e decidir pede a chave outra vez | Quem lá se sentar lê até a sessão acabar |
 | A rede privada tem de existir para pessoas, e cada aparelho dela é uma porta | Cada aparelho só chega ao nome da página, e tira-se um a um | O ficheiro da rede privada copia-se. Sozinho não entra na página |
 | Quem tomar a página pode tentar prender o que a consola usa, e a consola é o recurso para esse dia | A página não escreve na cadeia de auditoria, não chega aos trincos da base, e tem um tecto de quatro ligações que não pode mudar. Ensaiado com as quatro a prender | Gasta processador e disco da base, como qualquer serviço. Uma leitura chega à cadeia de auditoria cerca de um minuto depois |
-| Quem toma o porteiro decide por quem quiser | Não está em entrada nenhuma, e só tem as decisões da lista. A chave que falta não se inventa: a assinatura falsa fica guardada, e o `db/assinaturas.py` acusa-a | Até alguém conferir, é o mesmo que hoje acontece a quem toma a credencial da consola |
+| Quem toma o porteiro decide por quem quiser | Não está em entrada nenhuma, e só tem as decisões da lista. Uma chave inventada, ou uma assinatura entregue fora da hora, ficam guardadas, e o `db/assinaturas.py` acusa-as com a lista de todas as chaves que o servidor já teve | Até alguém conferir, é o mesmo que hoje acontece a quem toma a credencial da consola |
 | A porta do porteiro está na rede da base, e outros serviços dessa rede chegam a ela | Sem a assinatura de alguém da lista recusa tudo, e não diz nada de nenhum caso | Quem lá chegar pode pedir números e mandar pedidos maus, que gastam processador |
 
 **Ganha-se** que a chave deixe de ser um ficheiro que se copia, e uma assinatura por decisão, que hoje não existe: na
