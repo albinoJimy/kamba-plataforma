@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import threading
+import time
 import unittest
 from typing import Any
 from unittest import mock
@@ -283,6 +284,26 @@ class TestVerOsProdutos(ComMenu):
             self.diz("olá")
         self.e_o_menu()
         self.assertIn("categorias_por_prazo", self.registados)
+
+    def test_a_retoma_nao_espera_pelas_categorias(self) -> None:
+        self.encomendas.lidas = (aberta(),)
+        self.a_espera = threading.Event()
+        self.addCleanup(self.a_espera.set)
+        emitiu: list[float] = []
+        retoma, comecou = menu._retoma, time.monotonic()
+
+        async def medida(*partes: Any) -> Any:
+            dada = await retoma(*partes)
+            emitiu.append(time.monotonic() - comecou)
+            return dada
+
+        threading.Timer(1.0, self.a_espera.set).start()
+        with mock.patch.object(menu, "_retoma", medida), mock.patch.object(menu, "_menu") as so_o_menu:
+            self.diz("olá")
+        self.assertLess(emitiu[0], 0.8)
+        so_o_menu.assert_not_called()
+        self.assertNotIn("categorias_por_prazo", self.registados)
+        self.assertEqual(self.ids, ["pagar:K7Q2M9XA", VER, COLEGA])
 
     def test_a_retoma_continua_a_vir_primeiro(self) -> None:
         self.encomendas.lidas = (aberta(),)

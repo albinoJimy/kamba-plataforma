@@ -24,10 +24,12 @@ from . import aplicar, carrinho, consulta, conversa, jornada, stock, valores
 
 MEDICAO = r'''
 DO_MENU = {"menu:comprar", "menu:procurar", "menu:pedido", "menu:loja", "menu:humano"}
+# KAM-670: a linha dos produtos so vem com a ajuda na pesquisa e com categorias por vender.
+VENDE = {"menu:vende"}
 
 
 def do_menu(dada):
-    return set(dada["opcoes"].values()) == DO_MENU
+    return set(dada["opcoes"].values()) - VENDE == DO_MENU
 
 
 def abertura(cliente, rotulo, esperados):
@@ -69,7 +71,7 @@ def com_o_que_ficou_a_meio(cliente):
     ver = ids_de(r, "cart:abrir:")[0]
     r = tocar_no_id(cliente, "menu:ver")
     # KAM-599: com um carrinho aberto, o menu traz tambem por onde voltar a ele.
-    exigir("ver o menu", set(r["opcoes"].values()) == {*DO_MENU, ver}, "nao deu as cinco e o carrinho", reply_id=r["id"])
+    exigir("ver o menu", set(r["opcoes"].values()) - VENDE == {*DO_MENU, ver}, "nao deu as cinco e o carrinho", reply_id=r["id"])
     r = tocar_no_id(cliente, ver)
     exigir("ver o carrinho", len(ids_de(r, "confirm:")) == 1 and "Carregador" in r["texto"],
            "o menu apagou o carrinho, ou o botao nao o abriu", reply_id=r["id"])

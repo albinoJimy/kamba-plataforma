@@ -91,14 +91,14 @@ def retrieve(deps: Dependencias):
                 "ofertas": tuple(_oferta_crua(l) for l in lido.data.get("linhas") or ()),
                 "avisos": _avisos_com(estado, QUAL_DAS_OPCOES),
             }
-        escolhida = _opcao_do_turno(estado)
+        escolhida, da_loja = _opcao_do_turno(estado), None
         categoria = escolhida[1] if escolhida and escolhida[0] == PREFIXO_DA_CATEGORIA else None
         if deps.ajuda_na_pesquisa and _botao_do_turno(estado) == OPCAO_O_QUE_VENDE:
             # KAM-670. Com uma so categoria, uma lista de uma linha era um toque a mais: abrem-se os artigos dela.
             categorias = await categorias_a_venda(deps, estado)
             if len(categorias) != 1:
                 return pergunta_pela_loja(categorias)
-            categoria = categorias[0]
+            da_loja = categoria = categorias[0]
         if escolhida is not None and categoria is None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): um resultado ou uma variante tocados numa
             # `lista` sao **esse** `sku`, e nao se pesquisa o rotulo. A leitura
@@ -195,6 +195,8 @@ def retrieve(deps: Dependencias):
                 "ofertas": (),
                 "avisos": _avisos_com(estado, _aviso_do_erro(resultado)),
             }
+        if da_loja is not None and not acima:
+            return pergunta_pela_loja(())  # esgotou entretanto: nao procurou nada, e nao se lhe diz que nao ha
         delta: dict[str, Any] = {"ofertas": tuple(_oferta_crua(c) for c in acima)}
         aviso = aviso_dos_filtros(resultado)
         if aviso is not None and acima and continuacao is None:

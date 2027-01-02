@@ -536,7 +536,7 @@ class TestValidacao(ComEntrega):
 
     def test_um_comando_nao_e_a_morada_nem_o_bairro(self) -> None:
         """KAM-587: «voltar» ficava guardado como o ponto de referencia, e saia o «Confirmar»."""
-        for dito in ("voltar", "Voltar atrás", "menu", "ver o menu", "sair", "ajuda"):
+        for dito in ("voltar", "Voltar atrás", "menu", "ver o menu", "sair", "ajuda", "mostra o catálogo", "ver os produtos"):
             with self.subTest(dito, passo="referencia"):
                 self.nova_conversa(_loja())
                 self.ate_a_referencia()

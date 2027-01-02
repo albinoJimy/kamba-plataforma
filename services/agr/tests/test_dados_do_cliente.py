@@ -682,6 +682,7 @@ class TestALeitura(unittest.TestCase):
         ("nome", "quero falar com um colega", None),
         # KAM-587: um comando nao e um dado.
         ("nome", "menu", None),
+        *(("nome", dito, None) for dito in ("mostra o catálogo", "catálogo", "ver os produtos")),  # KAM-670
         ("nome", "voltar", ("invalido", "nome", None)),
         ("observacoes", "menu", None),
         ("observacoes", "voltar", ("invalido", "observacoes", None)),

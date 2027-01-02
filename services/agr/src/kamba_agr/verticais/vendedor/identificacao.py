@@ -58,6 +58,7 @@ from .leitura import (
     nao_quer_cancelar,
     pede_o_menu,
     pediu_cancelamento,
+    pergunta_o_que_vende,
     quer_cancelar,
     quer_voltar,
     sem_acento_minusculo,
@@ -364,7 +365,7 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
     """O que o texto responde a pergunta do `passo`, ou `None` se fala de outra coisa."""
     if not texto.strip():
         return None
-    if pede_o_menu(texto):
+    if pede_o_menu(texto) or pergunta_o_que_vende(texto):
         return None  # KAM-587: abre-se o menu, e ninguem fica a chamar-se assim
     if quer_voltar(texto):
         return _mal_dito(texto, "numero" if passo == OUTRO_NUMERO else passo)  # a pergunta repete-se

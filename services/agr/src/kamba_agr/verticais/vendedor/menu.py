@@ -129,8 +129,12 @@ async def responder(
         return None
     registar_entrada(deps, estado, "saudacao")
     ola = TEXTOS_DA_ENTRADA["ola" if primeiro_turno else "ola_de_volta"]
-    retoma, vende = await asyncio.gather(_retoma(deps, estado, ola), _ha_o_que_ver(deps, estado))
-    return retoma or _menu(ola, vende=vende)
+    # Ao mesmo tempo, mas a retoma nao leva a linha dos produtos, e nao espera por ela.
+    vende = asyncio.create_task(_ha_o_que_ver(deps, estado))
+    try:
+        return await _retoma(deps, estado, ola) or _menu(ola, vende=await vende)
+    finally:
+        vende.cancel()
 
 
 def o_que_a_resposta_escolhe(texto: str, aberta: Aberta | None) -> tuple[Opcao, ...]:

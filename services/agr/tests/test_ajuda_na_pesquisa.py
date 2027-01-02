@@ -14,7 +14,7 @@ from unittest import mock
 from kamba_agr import escolhas
 from kamba_agr.saida import PREFIXO_DA_CATEGORIA, TITULO_DA_CATEGORIA, titulo_do_botao
 from kamba_agr.tls.erros import VALIDATION_ERROR
-from kamba_agr.tls.especificacoes import Pedido, Resposta
+from kamba_agr.tls.especificacoes import ErroDeBackend, Pedido, Resposta
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA
 from kamba_agr.verticais.vendedor import ajuda, textos
 from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
@@ -267,7 +267,10 @@ class TestOQueVende(ComAjuda):
         for frase in (
             "o que vendem?", "O que é que vocês vendem?", "olá, o que vendem?", "que produtos têm?", "quais são os vossos produtos?",
             "mostra o catálogo", "quero ver os produtos", "manda-me o catálogo por favor", "catálogo", "o que têm?",
-            "o que têm à venda?", "vendem o quê?", "que cenas têm aí?", "têm catálogo?", "podes mostrar o que vendem?",
+            "o que têm à venda?", "vendem o quê?", "queria saber o que vendem", "que tipo de produtos têm?", "o que é que têm?",
+            "mostra o que têm", "vocês têm catálogo?", "olá, tudo bem? o que vendem?", "oque vendem?", "que produtos tens?",
+            "podem mostrar o catálogo?", "o que vende a loja?", "estão a vender o quê?", "boa tarde\ntudo bem?\no que vendem?",
+            "que produtos têm?\nmostra o catálogo", "que cenas têm aí?", "têm catálogo?", "podes mostrar o que vendem?",
         ):
             with self.subTest(frase):
                 conversa = self.conversa()
@@ -282,14 +285,45 @@ class TestOQueVende(ComAjuda):
         for frase in (
             "que produtos têm para bebé?", "o que têm até 2000?", "mostra a camisa azul", "têm camisas?", "o que tem?", "produto",
             "o que é que a camisa tem?", "vendem arroz?", "quero 2 produtos", "qual é o produto mais barato?", "o que vendem de moda?",
-            "o que vendem na outra loja?", "já vi os produtos", "não quero ver os produtos", "ver o menu", "o meu pedido",
+            "o que vendem na outra loja?", "já vi os produtos", "pode enviar os produtos?", "mandem os produtos", "manda as coisas por favor", "olá\nobrigado",
+            "o que vendem?\ntêm camisas?", "não quero ver os produtos", "ver o menu", "o meu pedido",
         ):
             self.assertFalse(leitura_do_texto.pergunta_o_que_vende(frase), frase)
         self.conversa().turno("têm blusa branca?")
         self.assertIn("Blusa Branca", self.texto)
 
-    def test_duas_mensagens_seguidas_leem_se_juntas(self) -> None:
-        self.assertTrue(leitura_do_texto.pergunta_o_que_vende("olá\no que vendem?"))
+    def test_com_um_carrinho_ver_os_artigos_pode_ser_os_dele(self) -> None:
+        for frase in ("ver os artigos", "os artigos todos", "quero os produtos"):
+            with self.subTest(frase):
+                self.assertTrue(leitura_do_texto.pergunta_o_que_vende(frase))
+                self.assertFalse(leitura_do_texto.pergunta_o_que_vende(frase, ja_escolheu=True))
+                conversa = self.conversa()
+                self.assertIsNotNone(conversa.turno("quero 1 blusa branca").get("cart"))
+                conversa.turno(frase)
+                self.assertNotIn(T["o_que_vende"], self.texto)
+        self.conversa().turno("quero 1 blusa branca")
+        self.c.turno("o que vendem?")
+        self.assertIn(T["o_que_vende"], self.texto)
+
+    def test_com_uma_so_uma_avaria_nao_e_um_nao_ha(self) -> None:
+        for avarias, vazia, espera in ((["UPSTREAM_DOWN"] * 5, False, textos.FRASE_DO_AVISO["FALHA_DE_MOMENTO"]), ([], True, T["sem_categorias"])):
+            with self.subTest(vazia=vazia):
+                conversa = self.conversa(() if vazia else MODA, categorias=("moda",))
+                if avarias:
+                    original = Loja.search_catalog
+
+                    def procura(loja: Any, pedido: Pedido) -> Resposta:
+                        if not dict(pedido.args.filtros):
+                            raise ErroDeBackend("UPSTREAM_DOWN", "em baixo")
+                        return original(loja, pedido)
+
+                    with mock.patch.object(Loja, "search_catalog", procura):
+                        conversa = self.conversa(categorias=("moda",))
+                        conversa.turno("o que vendem?")
+                else:
+                    conversa.turno("o que vendem?")
+                self.assertIn(espera, self.texto)
+                self.assertNotIn("Não encontrei", self.texto)
 
     def test_tocar_numa_mostra_os_artigos_dela(self) -> None:
         conversa = self.conversa()
@@ -341,6 +375,7 @@ class TestOQueVende(ComAjuda):
         conversa = self.conversa()
         conversa.turno("quanto custa a blusa branca?")
         self.assertIsNone(conversa.turno("o que vendem?")["ultima_oferta"])
+        self.assertIsNone(conversa.turno("quero 2").get("cart"))
 
     def test_sem_a_flag_fica_como_era(self) -> None:
         conversa = self.conversa(ajuda_na_pesquisa=False)
