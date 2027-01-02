@@ -2151,7 +2151,8 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **Um «não» ou um «sim» sozinho com um carrinho aberto não vai ao modelo**: repetem-se as opções à vista ou, sem elas, mostra-se o carrinho.
 - **Um carrinho que venceu entre dois turnos deixa de esperar por confirmação** logo à entrada do turno seguinte. O carrinho fica guardado, para se poder oferecer outra vez.
 - **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
-- **Um comando não é um dado, com a flag ou sem ela.** «Voltar» e «sair» repetem a pergunta, e «menu» abre-o: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
+- **Um comando não é um dado, com a flag ou sem ela.** «Sair» repete a pergunta, «menu» abre-o e «voltar» recua: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
+- **«Voltar» recua um passo (KAM-671)**, e só o `voltar.py` diz qual: vale por um toque que já existe, e por isso não larga o carrinho nem regista um pedido. O ponto de levantamento e a zona voltam à modalidade; o bairro e a morada, à zona (com uma zona só, à modalidade); o carrinho à vista, ao que o «Alterar» abre; o número e o email, ao carrinho. Sem carrinho abre o menu. Ao nome pergunta-se com o carrinho à vista (KAM-673), e por isso recua para o «Alterar».
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
 O `test_conversas_geradas.py` corre conversas inteiras ao acaso, com um modelo que responde ao acaso e que falha, e confirma em cada passo que a conversa, o carrinho, o pedido e o pagamento concordam. `KAMBA_CONVERSAS=2000` corre mais.
@@ -3417,3 +3418,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.134 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.2 |
 | 1.135 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |
 | 1.136 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
+| 1.137 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |

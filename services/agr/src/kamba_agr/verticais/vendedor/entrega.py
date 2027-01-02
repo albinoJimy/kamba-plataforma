@@ -49,6 +49,7 @@ from ...saida import (
     PREFIXO_DO_MODO,
     PREFIXO_DA_ZONA,
     ZONA_MAIS,
+    ZONA_ATRAS,
     ZONA_OUTRA,
 )
 from ...tls import entrega as tls
@@ -142,6 +143,7 @@ def toque_na_entrega(botao: str) -> str | None:
         MODO_POR_MUDAR,
         ZONA_MAIS,
         ZONA_OUTRA,
+        ZONA_ATRAS,
         BAIRRO_OUTRO,
         MORADA_CERTA,
         MORADA_OUTRA,
@@ -389,6 +391,8 @@ async def escolher_por_toque(
         return *await _a_receber(deps, estado, actual), {}
     if toque == ZONA_MAIS:
         return _sem_zona(recusou=True), (), {"pagina": 1}
+    if toque == ZONA_ATRAS:
+        return _sem_zona(recusou=True), (), {}
     if toque == ZONA_OUTRA:
         return _sem_zona(recusou=True), (FORA_DAS_ZONAS,), {}
     if toque.startswith(PREFIXO_DA_ZONA):

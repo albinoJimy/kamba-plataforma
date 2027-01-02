@@ -12,15 +12,13 @@ Uma linha e uma frase e uma coluna um ponto (`ponto_da_compra.py`). Cada casa ju
 **Uma casa que muda e uma decisao que muda**: corrige-se aqui de proposito, no mesmo PR, e nunca para o ensaio passar.
 O modelo nao entra: o duplo responde sempre `nao_sei`, e o que se ve e o que as regras garantem sozinhas.
 
-## O que esta como esta, e ainda ninguem decidiu
-
-* `voltar` repete a pergunta, ou diz que nao percebeu. Um passo atras e da navegacao.
-
 ## O que se decidiu (KAM-597)
 
 * `2` escolhe o que esta numa **lista**: a zona, o bairro e o ponto de levantamento. Os botoes nao tem ordem a vista,
   e na modalidade, na morada e no resumo `2` continua a ser a quantidade do artigo que se acabou de mostrar.
 * `cancelar` larga tambem o artigo (`x>sem`): so volta quem fala dele outra vez.
+* `voltar` recua um passo e nao perde nada (KAM-671): `voltar.py`. No nome, que se pergunta com o carrinho a vista, abre
+  o que o «Alterar» abre; no numero e no email mostra o carrinho. `sair` continua a repetir a pergunta.
 * `cancelar`, `não quero` e `deixa estar` nao tiram a conversa de um pedido por pagar.
 """
 
@@ -55,7 +53,7 @@ TABELA: Final = """
 frase               |sem   |var   |qua   |mod   |zon   |bai   |mor   |pon   |nom   |con   |out   |cnf   |pag
 olá                 |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 menu                |.     |.     |.     |.     |.     |.     |.     |.     |>cnf  |>cnf  |>cnf  |.     |.
-voltar              |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
+voltar              |.     |.     |.     |.     |>mod  |>zon  |>zon  |>mod  |>cnf  |.     |.     |.     |.
 ajuda               |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.     |.
 cancelar            |.     |>sem  |>sem  |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |x>sem |.
 não quero           |.     |>sem  |>sem  |.     |.     |.     |.     |.     |.     |.     |g>cnf |.     |.

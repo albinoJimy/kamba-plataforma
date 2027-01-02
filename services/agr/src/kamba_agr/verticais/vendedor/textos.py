@@ -747,7 +747,7 @@ TEXTOS_DA_ENTREGA: Final = {
     "escreva_o_bairro": "Em que bairro é a entrega? Escreva o nome.",
     "referencia": (
         "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, "
-        "escreva «outra zona»."
+        "escreva «outra zona»; para voltar atrás, «voltar»."
     ),
     # KAM-598, *proposta*. A marca troca-se pela morada em recolha, como na revisao.
     "e_esta_a_morada": "É esta a morada da entrega?\n[morada de entrega]",

@@ -541,6 +541,11 @@ def quer_voltar(texto: str) -> bool:
     return bool(_QUER_VOLTAR.match(frase_limpa(texto)))
 
 
+def recua(texto: str) -> bool:
+    """«voltar», e nao «sair», que tambem pode ser largar a compra (KAM-671)."""
+    return quer_voltar(texto) and "sair" not in frase_limpa(texto).split()
+
+
 #: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:
 #: «quero comprar 1», «levo esse», «sim, quero duas». Uma palavra fora desta
 #: lista (e que nao seja so digitos) e um artigo nomeado — «tv», «pc» e «ps5»

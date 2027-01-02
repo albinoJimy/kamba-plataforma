@@ -123,6 +123,7 @@ from .passos import (
 )
 from .variantes import id_da_resposta, respondeu_ao_eixo
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
+from .voltar import passo_anterior, pediu_para_voltar
 
 
 async def _chamar_o_classificador(
@@ -441,6 +442,8 @@ def classify(deps: Dependencias):
         if deps.menu_de_entrada and not estado.get("degradado") and so_saudou(estado):
             # KAM-383. Duas saudacoes seguidas correm num turno so, e nenhuma vai ao modelo.
             return {"intent": "outro"}
+        if pediu_para_voltar(estado) and (volta := passo_anterior(deps, estado, aberta)) is not None:
+            return await _escolhida(estado, Opcao(volta, ""), "escrito")
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
             # a intencao esta no identificador do botao e nao no texto: um

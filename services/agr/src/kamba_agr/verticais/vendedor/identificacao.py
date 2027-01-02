@@ -63,6 +63,7 @@ from .leitura import (
     pergunta_por_quem_responde,
     quer_cancelar,
     quer_voltar,
+    recua,
     sem_acento_minusculo,
 )
 from .leitura_da_entrega import MORADA, e_de_morada, ler as ler_da_entrega
@@ -424,6 +425,8 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
         return None
     if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):
         return None  # KAM-587: abre-se o menu, e ninguem fica a chamar-se assim
+    if recua(texto):
+        return None  # KAM-671: volta o carrinho, com a mesma pergunta
     if quer_voltar(texto):
         return _mal_dito(texto, "numero" if passo == OUTRO_NUMERO else passo)  # a pergunta repete-se
     dito = sem_acento_minusculo(texto)

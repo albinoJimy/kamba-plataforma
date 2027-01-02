@@ -384,6 +384,15 @@ class TestSoUmaSaida(ComEntrega):
                 self.toca(LEVANTAR)
                 self.confirmar()
 
+    def test_com_uma_so_zona_voltar_pergunta_como_quer_receber(self) -> None:
+        """KAM-671. Nao ha lista de zonas onde voltar."""
+        self.com.zonas = [dict(VIANA)]
+        self.comprar()
+        self.toca(RECEBER)
+        self.diz("voltar")
+        self.assertIn(LEVANTAR, self.botoes)
+        self.assertNotIn(TEXTOS["fora_das_zonas"], self.texto)
+
     def test_loja_que_so_entrega_vai_direita_a_zona(self) -> None:
         self.com.levanta = False
         self.comprar()

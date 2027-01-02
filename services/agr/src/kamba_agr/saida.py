@@ -329,6 +329,8 @@ MODO_POR_MUDAR: Final = "modo:mudar"
 PREFIXO_DA_ZONA: Final = "zona:"
 ZONA_MAIS: Final = "zona:mais"
 ZONA_OUTRA: Final = "zona:outra"
+#: KAM-671. Nunca sai num ecra: e o que o «voltar» escrito vale, no bairro e na morada.
+ZONA_ATRAS: Final = "zona:atras"
 PREFIXO_DO_BAIRRO: Final = "bairro:"
 BAIRRO_OUTRO: Final = "bairro:outro"
 #: KAM-598. A resposta a «É esta a morada?».
