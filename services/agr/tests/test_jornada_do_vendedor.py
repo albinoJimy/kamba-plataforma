@@ -7,7 +7,7 @@ ligado; o desligado prova que a flag e a unica porta).
 
 from __future__ import annotations
 
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 import unittest
 
@@ -466,7 +466,7 @@ class TestPaginacaoVerMais(unittest.TestCase):
 
     def test_estado_velho_de_staging_com_a_paginacao_desligada(self) -> None:
         # Uma thread que paginou, e o AGR reiniciado com a flag desligada.
-        cp = InMemorySaver()
+        cp = MemoriaExigente()
         conversa = self._conversa(jornada=True, checkpointer=cp)
         conversa.turno("quanto custa a camisa")
         botao = self._mais(conversa.saida)

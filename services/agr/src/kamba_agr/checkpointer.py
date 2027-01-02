@@ -82,11 +82,13 @@ from langgraph.checkpoint.base import (
     CheckpointMetadata,
     CheckpointTuple,
 )
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
 from . import consultas
 from .ligacao import morreu_parada
 from .metricas import METRICA_LATENCIA_CHECKPOINT, METRICA_TAMANHO_DO_ESTADO
 from .passos_do_turno import Passo, medido
+from .tls.erros import Fact
 from .trancas import TRANCADO_DESDE
 
 #: Quantas mensagens a janela recortada do estado pode levar, alem do `summary`
@@ -112,6 +114,13 @@ FORMA_DO_THREAD: Final = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
     r":[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 )
+
+#: Os tipos **nossos** que o estado leva (KAM-687). O que aqui nao esteja, e a biblioteca tambem nao
+#: conheca, volta do *checkpoint* como um `dict`: a conversa retomada perdia o objecto. Quem puser um
+#: tipo novo num campo do `ConversaState` junta-o aqui; o `services/agr/tests/memoria_exigente.py`
+#: recusa, na gravacao, o que faltar. **Um tipo daqui nao muda de modulo nem de nome**, porque as
+#: conversas gravadas levam os dois.
+TIPOS_DO_ESTADO: Final[tuple[type, ...]] = (Fact,)
 
 #: O *namespace* do grafo de topo. O LangGraph passa cadeia vazia quando nao ha
 #: subgrafo, e a coluna tem `DEFAULT ''` por isso.
@@ -161,6 +170,15 @@ class _Via:
         self.tranca = asyncio.Lock()
 
 
+def serializador() -> JsonPlusSerializer:
+    """O serializador do estado, com os nossos tipos registados (KAM-687).
+
+    Sem a lista, a biblioteca le qualquer tipo que esteja gravado e avisa que uma versao futura o
+    recusa. Com ela le so os que conhece e os nossos, e uma actualizacao nao muda o que se le.
+    """
+    return JsonPlusSerializer(allowed_msgpack_modules=TIPOS_DO_ESTADO)
+
+
 class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     """O `BaseCheckpointSaver` do AGR, com o SQL de `consultas.py`.
 
@@ -187,7 +205,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
 
         As outras `vias` abrem-se no primeiro turno que as usar.
         """
-        super().__init__(serde=serde)
+        super().__init__(serde=serde or serializador())
         if vias < 1 or (vias > 1 and abrir_ligacao is None):
             raise ValueError("mais de uma via pede um `abrir_ligacao`")
         self._abrir = abrir_ligacao

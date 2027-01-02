@@ -5204,6 +5204,14 @@ MUTACOES = [
     # adversarial.
     # Escritas orfas de um checkpoint que ja nao existe: o apagamento a pedido
     # do titular (KAM-070) deixava texto de cliente na base.
+    # KAM-687. O tipo nosso que o estado leva, e o serializador que so le os registados.
+    ('tipos do checkpoint: o Fact deixa de estar registado', AG_CHECKPOINTER,
+     "TIPOS_DO_ESTADO: Final[tuple[type, ...]] = (Fact,)", "TIPOS_DO_ESTADO: Final[tuple[type, ...]] = ()", "agr_unit"),
+    ('tipos do checkpoint: o processo volta ao serializador por omissao', AG_CHECKPOINTER,
+     "super().__init__(serde=serde or serializador())", "super().__init__(serde=serde)", "agr_unit"),
+    ('tipos do checkpoint: a lista aceita qualquer tipo', AG_CHECKPOINTER,
+     "JsonPlusSerializer(allowed_msgpack_modules=TIPOS_DO_ESTADO)", "JsonPlusSerializer(allowed_msgpack_modules=True)",
+     "agr_unit"),
     ('checkpointer: o checkpoint novo deixa de ter pai', AG_CHECKPOINTER,
      "                pai,\n                tipo,",
      "                None,\n                tipo,",
@@ -17823,6 +17831,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_handoff_ast",
     # KAM-429: so ela apanha «com a tranca tomada abre-se outra ligacao».
     "test_checkpointer",
+    "test_tipos_do_checkpoint",
     "test_api_interna",
     # KAM-038, pela mesma razao de sempre. **Sem esta linha as trinta e seis
     # mutacoes `eventos_agr:` sobreviviam todas**, com a suite verde: o

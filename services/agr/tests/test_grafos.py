@@ -52,7 +52,7 @@ from kamba_agr.turno import (
 from kamba_agr.verticais.vendedor import nos as nos_vendedor
 from kamba_agr.verticais.vendedor.apoio import Dependencias
 from langgraph.checkpoint.base import empty_checkpoint
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from test_arranque import AMBIENTE_BASE, TestArranque
 from test_vendedor import Saida, montar
 
@@ -60,7 +60,7 @@ RAIZ = Path(__file__).resolve().parents[3]
 PASTA = RAIZ / "registry"
 
 
-class SaverDoArranque(InMemorySaver):
+class SaverDoArranque(MemoriaExigente):
     """O saver de memoria com o que o arranque liga a tranca (KAM-429)."""
 
     async def renovar(self) -> None:
@@ -114,7 +114,7 @@ def _portas_de_ensaio(**trocar: Any) -> tuple[dict[str, Any], Saida]:
         "tools": deps.tools,
         "saida": saida,
         "admitir": grafos_mod.admitir,
-        "checkpointer": InMemorySaver(),
+        "checkpointer": MemoriaExigente(),
         "relogio": deps.relogio,
     }
     portas.update(trocar)
