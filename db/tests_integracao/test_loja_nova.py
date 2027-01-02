@@ -535,8 +535,9 @@ class TestLojaNova(unittest.TestCase):
         cliente = Cliente(self.rua)
         cliente.consentir()
         o = self._conversa(cliente, texto="quero comprar camisa de linho")
+        # KAM-673: com o carrinho a vista pergunta-se logo o nome, e ha um so «Confirmar».
         o = self._conversa(cliente, opcao=self._opcao(o, "cart:seguir:"))
-        o = self._conversa(cliente, opcao=self._opcao(o, "confirm:"))
+        self.assertFalse([i for i in o if i.startswith("confirm:")])
         o = self._conversa(cliente, texto="Rita Cliente")
         o = self._conversa(cliente, opcao=self._opcao(o, "dados:numero:whatsapp"))
         self._conversa(cliente, opcao=self._opcao(o, "confirm:"))
