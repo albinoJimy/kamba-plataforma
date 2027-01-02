@@ -16,7 +16,7 @@ from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.ponto_da_compra import POR_CONFIRMAR, ponto_da_compra
 from kamba_agr.verticais.vendedor.textos import FRASE_DO_AVISO, TEXTOS_DA_ENTREGA, TEXTOS_DO_CARRINHO, TEXTOS_DOS_DADOS
 import test_dados_do_cliente
-from test_carrinho_de_varias_linhas import CAMISA, ComVariasLinhas
+from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, PERFUME, ComVariasLinhas
 from test_entrega_ao_domicilio import LEVANTAR, MORADA, RECEBER, VIANA, ComDasEntregasEOsMeios, ComEntrega
 from test_sugestoes import ComOsNomes, ComSugestoes
 
@@ -157,14 +157,26 @@ class TestAcimaDoMaximo(ComEntrega):
         for frase, ficam in (
             ("quero 1 camisa azul", 1), ("quero 2 camisa azul", 2), ("quero 2", 2), ("afinal são 1", 1), ("tira 2 camisas", 2),
             ("tira um artigo", 4), ("tira um", 4), ("menos unidades", 4), ("quero menos", 4), ("mais 1 camisa azul", 5),
+            ("quero mais 1 camisa azul", 5), ("também quero 1 camisa azul", 5), ("quero 5 camisa azul", 5),
         ):
             with self.subTest(frase=frase):
                 self.assertEqual(self.linhas_depois_de(pedido, frase), {CAMISA: ficam})
-                if ficam == 4:
+                if "menos" in frase or frase.startswith("tira um"):
                     self.assertTrue([i for i in self.lista if i.startswith("cart:qtd:")], self.texto)
         # Com o pedido a caber, «quero 1 camisa azul» continua a juntar.
         self.com.maximo = 10_000_000
         self.assertEqual(self.linhas_depois_de("quero 2 camisa azul", "quero 1 camisa azul"), {CAMISA: 3})
+
+    def test_repetir_a_mesma_frase_nao_dobra_o_pedido(self) -> None:
+        # Medido em `staging` a 2027-01-02: confirmou-se o dobro do valor, porque entretanto o limite subiu.
+        self.diz("quero 3 camisa azul")
+        self.com.maximo = 10_000_000
+        self.assertEqual(self.linhas(self.diz("quero 3 camisa azul")), {CAMISA: 3})
+
+    def test_o_turno_que_se_repete_depois_do_aviso_nao_soma(self) -> None:
+        self.diz("quero 3 camisa azul")
+        self.diz("quero 1 camisa azul", wamid=O_MESMO)
+        self.assertEqual(self.linhas(self.diz("quero 1 camisa azul", wamid=O_MESMO)), {CAMISA: 1})
 
     def test_com_dois_artigos_tirar_pergunta_qual(self) -> None:
         self.diz("quero 2 camisa azul")
@@ -196,6 +208,18 @@ class TestAcimaDoMaximo(ComEntrega):
         self.diz("quero 3 camisa azul")
         self.toca(LEVANTAR)
         self.assertTrue(self.confirmar())
+
+
+class TestComDoisArtigosNaFrase(TestAcimaDoMaximo):
+    PORTAS = {**TestAcimaDoMaximo.PORTAS, "estado_da_conversa": True}
+
+    def test_repetir_a_frase_de_dois_artigos_nao_dobra_o_pedido(self) -> None:
+        for frase, ficam in (
+            ("quero 2 camisa azul e 2 perfume rosa", {CAMISA: 2, PERFUME: 2}),
+            ("quero 2 camisa azul, 2 perfume rosa e 1 camisa azul", {CAMISA: 3, PERFUME: 2}),
+        ):
+            with self.subTest(frase=frase):
+                self.assertEqual(self.linhas_depois_de(frase, frase), ficam)
 
 
 class ComMaximoEDados(_ComMaximo, test_dados_do_cliente.ComDosDados):
