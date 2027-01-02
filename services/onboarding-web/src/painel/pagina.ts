@@ -55,6 +55,7 @@ import {
   type NomePorAprovar,
   type Oferta,
   type LinhaDaEncomenda,
+  type LimiteDaLoja,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
 import { FORMA_DE_KZ } from "./kz.ts";
@@ -335,6 +336,25 @@ function oQueFalta(o: Oferta, forma: 0 | 1): readonly string[] {
   ];
 }
 
+/** O que o dono pode fazer, pelo que decide o valor (KAM-683). */
+const COMO_SUBIR_O_LIMITE: Readonly<Record<string, string>> = {
+  segunda_pessoa: 'Acima desse valor, um pagamento precisa de duas pessoas da loja que o confirmem: o dono e outra. Para vender mais, veja em <a href="/painel/segunda-pessoa">Segunda pessoa</a> se falta alguma.',
+  confianca: 'O valor sobe com o nível da loja, e o nível sobe com as vendas concluídas: veja em <a href="/painel/canal">Canal</a>.',
+  confianca_e_plano: 'Para o valor subir, têm de subir o nível e o plano da loja. O nível sobe com as vendas concluídas: veja em <a href="/painel/canal">Canal</a>. Sobre o plano, fale com o seu contacto da KAMBÁ.',
+  plano: "É o valor do plano da loja. Para o mudar, fale com o seu contacto da KAMBÁ.",
+};
+
+/** O aviso dos produtos que o assistente não consegue vender, por custarem mais do que uma encomenda pode ter (KAM-683). */
+export function acimaDoLimite(l: LimiteDaLoja | undefined): string {
+  if (l === undefined) return "";
+  const todos = l.produtos === 0 ? "" : ` Produtos acima desse valor: ${l.produtos}. O assistente não os consegue vender, e quem os quiser tem de falar com uma pessoa da loja.`;
+  const parte = l.emParte === 0 ? "" : ` Produtos com só parte das opções acima desse valor: ${l.emParte}.`;
+  return `<p class="aviso" data-acima-do-limite="${escapar(l.porque)}">O valor máximo de uma encomenda nesta loja é ${escapar(kz(l.maximoMinor))}.${todos}${parte} ${COMO_SUBIR_O_LIMITE[l.porque] ?? ""}</p>`;
+}
+
+/** O mesmo, ao lado do produto. */
+const MARCA_DO_LIMITE = { todo: "Acima do valor máximo de uma encomenda", parte: "Parte das opções acima do valor máximo de uma encomenda" } as const;
+
 /**
  * A lista de produtos (critério 2 do KAM-099), **sem formulários e sem guião**
  * (KAM-206).
@@ -349,7 +369,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${oQueFalta(o, 0).map((f) => `<br><strong>${f}</strong>`).join("")}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${oQueFalta(o, 0).map((f) => `<br><strong>${f}</strong>`).join("")}${o.acimaDoLimite === undefined ? "" : `<br><strong>${MARCA_DO_LIMITE[o.acimaDoLimite]}</strong>`}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =

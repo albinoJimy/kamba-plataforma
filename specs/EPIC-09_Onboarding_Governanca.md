@@ -149,6 +149,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-662](tickets/KAM-662.md) | Quem se engana no telefone ao registar a loja corrige-o, e só um telefone provado reserva o NIF | fix | M | P1 | — |
 | [KAM-677](tickets/KAM-677.md) | A loja que vende até 500 000 Kz por encomenda foi visitada por duas pessoas da KAMBÁ | feature | M | P1 | KAM-439 |
 | [KAM-666](tickets/KAM-666.md) | Repetir o pedido de registo não diz se um NIF já está registado | fix | S | P3 | — |
+| [KAM-683](tickets/KAM-683.md) | O dono sabe que produtos custam mais do que uma encomenda pode ter | feature | S | P2 | KAM-433, KAM-439, KAM-549 |
 
 ---
 

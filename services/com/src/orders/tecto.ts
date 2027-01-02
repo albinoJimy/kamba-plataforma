@@ -99,6 +99,25 @@ export async function modalidadeAoReceber(
   return null;
 }
 
+export interface LimitesPorPedido {
+  readonly plano: bigint;
+  readonly confianca: bigint;
+  /** Com o limite do por entregar ligado (KAM-676), quem paga ao receber só leva o do plano. */
+  readonly aoReceberSoOPlano: boolean;
+}
+
+/** Os dois limites de uma encomenda, por extenso. `null` se um dos dois não se sabe. */
+export async function limitesPorPedido(e: Base): Promise<LimitesPorPedido | null> {
+  const { tecto } = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_TECTO_MANUAL, 0);
+  const [loja] = await e.repo.noTenant(SQL_LIMITES_DA_CONFIANCA);
+  if (tecto === null || loja === undefined) return null;
+  return {
+    plano: BigInt(tecto),
+    confianca: BigInt(String(loja["tecto_pedido_minor"])),
+    aoReceberSoOPlano: (loja["por_entregar_max_minor"] ?? null) !== null,
+  };
+}
+
 /**
  * Até quanto pode ir uma encomenda nesta loja, para o dizer ao cliente com o carrinho (KAM-682). `null` se não se sabe: fica a
  * recusa da criação, que é quem decide.
@@ -107,11 +126,9 @@ export async function modalidadeAoReceber(
  * entra: muda com as outras encomendas dela, e um valor dito aqui deixava de ser verdade.
  */
 export async function maximoPorPedido(e: Base, aoReceber: boolean): Promise<bigint | null> {
-  const { tecto } = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_TECTO_MANUAL, 0);
-  const [loja] = await e.repo.noTenant(SQL_LIMITES_DA_CONFIANCA);
-  if (tecto === null || loja === undefined) return null;
-  const plano = BigInt(tecto);
-  if (aoReceber && (loja["por_entregar_max_minor"] ?? null) !== null) return plano;
-  const confianca = BigInt(String(loja["tecto_pedido_minor"]));
+  const limites = await limitesPorPedido(e);
+  if (limites === null) return null;
+  const { plano, confianca } = limites;
+  if (aoReceber && limites.aoReceberSoOPlano) return plano;
   return confianca < plano ? confianca : plano;
 }
