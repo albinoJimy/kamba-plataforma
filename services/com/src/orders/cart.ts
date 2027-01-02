@@ -201,6 +201,8 @@ export interface Proposta {
   readonly opcoesDeEntrega?: OpcoesDeEntrega;
   /** Quanto tempo há para pagar, por meio (KAM-398). Ausente se não se pediu ou sem a flag. */
   readonly prazos?: readonly PrazoDoMeio[];
+  /** Até quanto pode ir um pedido nesta loja (KAM-682). Só vem se se pediu e este o passa: assim não se confirma. */
+  readonly maximoMinor?: bigint;
   /** O `subtotalMinor` mais a taxa. */
   readonly totalMinor: bigint;
   readonly currency: string;

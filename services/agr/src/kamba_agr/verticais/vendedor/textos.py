@@ -567,6 +567,23 @@ TEXTOS_DO_CARRINHO: Final = {
         "O carrinho já não leva mais artigos diferentes. Pode pedir este e fazer "
         "outro a seguir, ou tirar um artigo."
     ),
+    # KAM-682, *propostas*. Por baixo de «Valor máximo de um pedido por aqui: N Kz», com a lista do «Mudar carrinho»: um
+    # artigo com varias unidades, varios artigos, uma so unidade, e quando e so a taxa de entrega que o faz passar.
+    "unidades_passam_o_maximo": (
+        "Este pedido passa esse valor. Para continuar, peça menos unidades. "
+        "Pode também falar com um colega da loja."
+    ),
+    "pedido_passa_o_maximo": (
+        "Este pedido passa esse valor. Para continuar, tire um artigo ou peça menos unidades. "
+        "Pode também falar com um colega da loja."
+    ),
+    "artigo_passa_o_maximo": (
+        "Este pedido passa esse valor. Pode tirar este artigo e escolher outro, ou falar com um colega da loja."
+    ),
+    "entrega_passa_o_maximo": (
+        "Com a entrega, este pedido passa esse valor. Para continuar, pode mudar a entrega ou o carrinho. "
+        "Pode também falar com um colega da loja."
+    ),
     # Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "por_actualizar": (
         "Não consegui mudar o carrinho agora, e ficou como estava. Tente outra vez. "

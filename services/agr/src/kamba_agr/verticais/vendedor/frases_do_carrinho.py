@@ -64,6 +64,10 @@ _CORRIGE: Final = re.compile(r"\b(?:afinal|so|sao|apenas|em vez|digo|alias)\b|^\
 #: «altera o arroz para 3»: o `quantidade.py` le esse «para» como rotulo de outra coisa.
 _PASSA_A: Final = re.compile(r"\bpara (\d{1,4})\W*$")
 _DEPOIS_DE_CORRIGIR: Final = re.compile(r"\bnao quero\b.*\bquero\b(.*)$")
+#: KAM-682. A resposta a «peça menos unidades», sem dizer quantas.
+_MENOS: Final = re.compile(
+    r"^\W*(?:(?:quero|queria|peco|levo|pode ser|entao|com|um pouco) )*menos(?: unidades?| quantidades?| artigos?)?\W*$"
+)
 _TUDO: Final = re.compile(r"\b(?:tudo|todos|todas)\b")
 _NENHUMA: Final = re.compile(r"^\W*(?:0|zero|nenhum|nenhuma)\W*$")
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|okay|quero|certo|esta bem|pode ser|sim,? quero)\W*$")
@@ -173,6 +177,8 @@ def _ler(
         return pedir("remover", mostrado)
     if _VER.search(dito) or quer_pagar_o_carrinho(texto):
         return pedir("ver")
+    if vivo.get("acima_do_maximo") and _MENOS.match(dito):
+        return pedir("alterar")
     if _SIM.match(dito) and ultima.get("escolher") == "duvidar" and ultima.get("alvo") in qtys:
         return pedir("duvidar", ultima["alvo"])  # «sim» a «tirar ou manter?» nao diz qual
     if _SIM.match(dito) and not ultima.get("sku") and not aceitou_o_colega(estado, texto):
@@ -227,7 +233,9 @@ def _ler(
         if not nomeados and _TUDO.search(dito):
             return pedir("ver")  # o «Cancelar» que larga tudo esta no resumo
         if not nomeados:
-            return pedir("remover" if tira else "alterar") if _so_do_carrinho(dito) else None
+            # KAM-682. A quem se pediu menos unidades, «tira um artigo» nao e esvaziar o carrinho.
+            so_menos = vivo.get("acima_do_maximo") and len(qtys) == 1 and max(qtys.values()) > 1
+            return pedir("remover" if tira and not so_menos else "alterar") if _so_do_carrinho(dito) else None
         if sku is None:
             return pedir("remover" if tira else "alterar")
         if tira:

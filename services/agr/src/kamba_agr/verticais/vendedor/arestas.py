@@ -223,7 +223,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: (KAM-681); *patch*, sem campo do estado, no nem aresta. So com a flag `KAMBA_CONSULTA_DA_ENCOMENDA`.
 #: **1.31.6:** o toque `cat:tipo:`, de um tipo que a loja escreveu (KAM-668), pela mesma aresta do `cat:`; *patch*, sem
 #: campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.31.6"
+#: **1.31.7:** a chave `acima_do_maximo` do `cart`, de um pedido que passa o valor maximo da loja (KAM-682); *patch*, sem
+#: campo do estado, no nem aresta: um *checkpoint* de antes le-se sem ela.
+VERSAO_DO_GRAFO: Final = "1.31.7"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

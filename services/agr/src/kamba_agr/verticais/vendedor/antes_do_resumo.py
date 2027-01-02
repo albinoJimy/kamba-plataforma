@@ -27,6 +27,7 @@ def ja_se_confirma(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
         and estado.get("stage") == "awaiting_confirm"
         and any(f.kind == "total" and f.fact_id == carrinho.get("total_fact_id") for f in estado.get("facts") or ())
         and not sugeridos_no_turno(estado)
+        and not carrinho.get("acima_do_maximo")
         and not carrinho.get("ponto_em_falta")
         and meios_do_carrinho(deps, carrinho) != ()
         and entrega_em_falta(deps, carrinho) is None

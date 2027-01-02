@@ -98,3 +98,20 @@ export async function modalidadeAoReceber(
   }
   return null;
 }
+
+/**
+ * Até quanto pode ir uma encomenda nesta loja, para o dizer ao cliente com o carrinho (KAM-682). `null` se não se sabe: fica a
+ * recusa da criação, que é quem decide.
+ *
+ * Com o limite do por entregar ligado (KAM-676), onde se paga ao receber vale só o do plano. O que a loja já tem por entregar não
+ * entra: muda com as outras encomendas dela, e um valor dito aqui deixava de ser verdade.
+ */
+export async function maximoPorPedido(e: Base, aoReceber: boolean): Promise<bigint | null> {
+  const { tecto } = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_TECTO_MANUAL, 0);
+  const [loja] = await e.repo.noTenant(SQL_LIMITES_DA_CONFIANCA);
+  if (tecto === null || loja === undefined) return null;
+  const plano = BigInt(tecto);
+  if (aoReceber && (loja["por_entregar_max_minor"] ?? null) !== null) return plano;
+  const confianca = BigInt(String(loja["tecto_pedido_minor"]));
+  return confianca < plano ? confianca : plano;
+}

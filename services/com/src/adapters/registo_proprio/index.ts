@@ -144,7 +144,7 @@ import {
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
-import { SQL_CABE_POR_ENTREGAR, meiosQueCabem, modalidadeAoReceber } from "../../orders/tecto.ts";
+import { SQL_CABE_POR_ENTREGAR, maximoPorPedido, meiosQueCabem, modalidadeAoReceber, pagaAoReceber } from "../../orders/tecto.ts";
 import {
   SQL_ABRIR_ZONA,
   SQL_FECHAR_ZONA,
@@ -174,6 +174,7 @@ import {
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
 import { prazosDosMeios } from "../../meios/prazos.ts";
+import { maximoDeUmaPessoa } from "../../meios/segunda_pessoa.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -1190,6 +1191,8 @@ export interface OperacoesDoCom {
     comPrazos?: boolean,
     /** KAM-395: diz também as modalidades e as zonas, e uma zona por escolher não recusa. */
     comOpcoes?: boolean,
+    /** KAM-682: diz também o valor máximo de um pedido, quando este o passa. */
+    comMaximo?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1344,7 +1347,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false, comOpcoes = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false, comOpcoes = false, comMaximo = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1377,11 +1380,17 @@ export function operacoesDoCom(
         const e = encomendasDe(deps, r);
         let escolha = comMeios && oferecidos.length > 0 ? await meiosActivos(e, oferecidos, rascunho.entregaModo) : null;
         const total = comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null);
+        // KAM-682. Um pedido que nunca vai caber diz-se já, com o valor: a criação só o recusava depois de tudo escolhido.
+        const limite = comMaximo ? await maximoPorPedido(e, (escolha ?? []).some(pagaAoReceber)) : null;
+        let maximo = limite !== null && total.totalMinor > limite ? limite : null;
         if (deps.segundaPessoa === true) {
           // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
           const comQuemConfirme = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
-          if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
-          if (escolha !== null) escolha = comQuemConfirme;
+          if (comQuemConfirme === "sem_quem_confirme") {
+            const deUma = limite === null ? null : await maximoDeUmaPessoa(e);
+            if (limite === null || deUma === null) return erro("LIMIT_EXCEEDED");
+            maximo = deUma < limite ? deUma : limite;
+          } else if (escolha !== null) escolha = comQuemConfirme;
         }
         // KAM-676: pagar antes só se oferece se couber no que a loja pode ter por entregar. Sem escolha, paga-se antes.
         const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"], { contactId: rascunho.contactId });
@@ -1389,15 +1398,19 @@ export function operacoesDoCom(
           // Nesta modalidade não há como pagar. Se na outra se paga ao receber, é só essa que se oferece.
           const ha = opcoes.opcoesDeEntrega;
           const outra = escolha === null || ha === undefined ? null : await modalidadeAoReceber(e, oferecidos, ha.modalidades, rascunho.entregaModo);
-          if (ha === undefined || outra === null) return erro("LIMIT_EXCEEDED");
-          opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+          if (ha !== undefined && outra !== null) {
+            opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+            // Lá paga-se ao receber, e o máximo é o do plano.
+            const la = maximo === null ? null : await maximoPorPedido(e, true);
+            maximo = la !== null && total.totalMinor > la ? la : null;
+          } else if (maximo === null) return erro("LIMIT_EXCEEDED");
         }
-        if (escolha !== null) escolha = cabem;
+        if (escolha !== null && maximo === null) escolha = cabem;
         const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
         const prazos =
           comPrazos && deps.prazoDaLoja === true ? { prazos: await prazosDosMeios(e, meios.meios ?? [null]) } : {};
-        const comTaxa = { ...total, ...meios, ...prazos, ...opcoes };
+        const comTaxa = { ...total, ...meios, ...prazos, ...opcoes, ...(maximo === null ? {} : { maximoMinor: maximo }) };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.

@@ -497,7 +497,7 @@ async def _carrinho_de(
     carrinho de varias linhas (KAM-392) e isso que distingue corrigir de juntar.
     """
     if deps.varias_linhas:
-        from .linhas import altera_o_mostrado, juntar
+        from .linhas import altera_o_mostrado, juntar, pede_menos
 
         return await juntar(
             deps,
@@ -505,7 +505,8 @@ async def _carrinho_de(
             escolhido,
             quantidade,
             substituir=total
-            or (do_mostrado and altera_o_mostrado(estado, str(escolhido["sku"]))),
+            or (do_mostrado and altera_o_mostrado(estado, str(escolhido["sku"])))
+            or pede_menos(deps, estado, str(escolhido["sku"]), quantidade),
         )
     quantidade = quantidade or 1
     itens = ({"sku": escolhido["sku"], "qty": quantidade},)
@@ -606,6 +607,8 @@ def _carrinho_da_proposta(
             **({"meios": proposta.data["meios"]} if "meios" in proposta.data else {}),
             # KAM-398: que linhas da loja sao o subtotal e a taxa, e quais as condicoes.
             **{c: tuple(proposta.data[c]) for c in ("valores", "condicoes") if c in proposta.data},
+            # KAM-682: o pedido passa o valor maximo de um. O carrinho fica a espera, e nao se confirma.
+            **({"acima_do_maximo": proposta.data["acima_do_maximo"]} if proposta.data.get("acima_do_maximo") else {}),
         },
         # Tambem sem ponto (KAM-397): o carrinho esta a espera, e «ver carrinho» ou «tira a
         # camisa» continuam a ser sobre ele. O `confirm_gate` e que nao o deixa confirmar.
@@ -704,6 +707,7 @@ async def _propor(
         rascunho = dict(rascunho, com_meios=True)
     if deps.revisao:
         rascunho = dict(rascunho, com_prazos=True)
+    rascunho = dict(rascunho, com_maximo=True)  # KAM-682
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho

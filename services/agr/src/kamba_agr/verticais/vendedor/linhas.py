@@ -218,6 +218,14 @@ def altera_o_mostrado(estado: Mapping[str, Any], sku: str) -> bool:
     return isinstance(ultima, Mapping) and bool(ultima.get("alterar")) and ultima.get("sku") == sku
 
 
+def pede_menos(deps: Dependencias, estado: Mapping[str, Any], sku: str, quantidade: int | None) -> bool:
+    """KAM-682. «quero 1 camisa», a quem se pediu menos unidades por o pedido passar o maximo: e o total, e nao mais uma."""
+    vivo = carrinho_vivo(deps, estado)
+    if vivo is None or not vivo.get("acima_do_maximo") or quantidade is None:
+        return False
+    return any(str(l["sku"]) == sku and quantidade < int(l["qty"]) for l in vivo["linhas"])
+
+
 async def juntar(
     deps: Dependencias,
     estado: Mapping[str, Any],
@@ -425,7 +433,8 @@ async def propor_linhas(
         carrinho["entrega"] = {
             **{c: v for c, v in entrega.items() if c not in ("avisos", "feito_em", "pergunta")},
             # O turno em que se fez a pergunta: a resposta escrita e a mensagem a seguir.
-            "turno": int(estado.get("turn_seq") or 0),
+            # Acima do valor maximo nao se perguntou nada (KAM-682), e «e muito caro» nao e uma morada.
+            "turno": -1 if carrinho.get("acima_do_maximo") else int(estado.get("turn_seq") or 0),
             "em": deps.relogio(),
         }
         if ja_respondeu(estado):
