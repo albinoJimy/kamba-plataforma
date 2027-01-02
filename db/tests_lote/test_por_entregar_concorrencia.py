@@ -1,4 +1,4 @@
-"""Duas compras ao mesmo tempo, com um so lugar no que a loja pode ter por entregar (KAM-676, revisao `0232`).
+"""Duas compras ao mesmo tempo, com um so lugar no que a loja pode ter por entregar (KAM-676, revisao `0234`).
 
 Cada compra confere e grava na mesma transaccao, como o `concluirIntencao` do COM. Sem a tranca, as duas liam o mesmo espaco
 livre e cabiam as duas. Esta aqui, e nao na suite `tests`, porque medir a corrida pede *commit*.

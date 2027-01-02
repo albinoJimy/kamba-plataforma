@@ -5827,6 +5827,16 @@ MUTACOES = [
      "        if _PRECO_NO_NOME.search(self.nome):",
      "        if False:",
      AGR_UNIT),
+    # KAM-679: num esgotado o *fact* manda, e a lista fixa nao o pode tapar.
+    ('quantidade sem numero: a lista fixa sai por cima do stock lido', AG_VAL_REND,
+     '    if fact is None and bloco.get("stock_por_confirmar") is True:',
+     '    if bloco.get("stock_por_confirmar") is True:',
+     AGR_UNIT),
+    # KAM-679: sem nenhuma unidade nao se pergunta outra vez.
+    ('quantidade sem numero: com zero unidades continua a oferecer menos', "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     "    if any(not f.value for f in stock):",
+     "    if False:",
+     AGR_UNIT),
     # KAM-667: «Camisa 12» ja e um nome, e sem isto «Camisa 12 500 Kz» volta a passar com
     # um *fact* de 500 Kz.
     ('cit: um nome engole o numero que se lhe cola', AG_VAL_EXTR,
@@ -11560,7 +11570,7 @@ MUTACOES = [
      AGR_UNIT),
     # `test_a_sequencia_de_staging_nao_chega_aos_dez_minutos` (KAM-492).
     ("espera pela resposta: a volta seguinte chega aos dez minutos", ESPERA_NO_AGR,
-     " if ate < TECTO_DA_ESPERA_S",
+     " if ate < DEPOIS_DO_REENVIO_S",
      "",
      AGR_UNIT),
     # `test_uma_resposta_nova_por_volta_nao_prolonga_a_espera`.
@@ -11568,6 +11578,16 @@ MUTACOES = [
      "        if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-680: `test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto`.
+    ("espera pela resposta: o reenvio so se ve no tecto", ESPERA_NO_AGR,
+     "    DEPOIS_DO_REENVIO_S,\n    float(", "    float(", AGR_UNIT),
+    # `tests_agr/test_resposta_por_entregar.py`.
+    ("espera pela resposta: a recusada volta a prender ate ao tecto", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "false AND", AGR),
+    ("espera pela resposta: o recibo do painel passa por envio", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "", AGR),
+    ("espera pela resposta: o recibo de outra resposta solta esta", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "                   AND l.envelope->'payload'->>'reply_id' = r.reply_id::text\n", "", AGR),
     # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
     ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
      "    if (!(erro instanceof EsperarError)) throw erro;\n",
@@ -17462,6 +17482,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_classificadores_do_vendedor",
     "test_checkpointer",
     "test_quantidade",
+    "test_quantidade_sem_numero",
     # KAM-409, pela mesma razao de sempre: sem estas duas linhas, as mutacoes `KAM-409:` e as
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
@@ -17620,6 +17641,8 @@ FORA_DO_AGR_UNIT = (
     "test_vagas_do_pool",
     "test_visao_do_catalogo",
     "test_volta_depois_da_retencao",
+    "test_voltar",  # KAM-671
+    "test_afinal_sao_tres",  # KAM-674
 )
 
 

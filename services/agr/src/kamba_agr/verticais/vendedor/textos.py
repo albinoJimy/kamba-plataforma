@@ -616,6 +616,11 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "quantas_na_lista_ou_mais": (
         "Quer pedir? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
     ),
+    # KAM-679, *proposta*: por baixo de «Nao ha unidades suficientes». Nao perguntam «quer menos?», que
+    # pedia um sim. O ultimo sai com o carrinho a vista, que leva os botoes da mensagem.
+    "menos_na_lista": "Escolha na lista um número mais pequeno.",
+    "menos_na_lista_ou_mais": "Escolha na lista um número mais pequeno, ou escreva-o.",
+    "menos_por_escrito": "Se quiser menos unidades, escreva o número.",
     "quantas_do_artigo": "Quantas unidades quer deste artigo? Escolha na lista.",
     "quantas_do_artigo_ou_mais": (
         "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."

@@ -217,7 +217,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: sem campo do estado, no nem aresta.
 #: **1.31.3:** o toque `menu:vende`, que toma a 11, e a chave `da_loja` da `ajuda` do `draft`, de quem pergunta o que a loja
 #: vende (KAM-670); *patch*, sem campo do estado, no nem aresta. So com a flag `KAMBA_AJUDA_NA_PESQUISA`.
-VERSAO_DO_GRAFO: Final = "1.31.3"
+#: **1.31.4:** as chaves `stock_por_confirmar` e `ate` da lista de quantidades, e a `menos` do `carrinho_do_turno`
+#: (KAM-679); *patch*, sem campo do estado, no nem aresta. So com a flag `KAMBA_TRADUTOR_DE_ESCOLHAS`.
+VERSAO_DO_GRAFO: Final = "1.31.4"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

@@ -1219,6 +1219,28 @@ dominios_historicos:
     data: "2027-01-02"
     razao: >-
       O downgrade repoe os tres da 0225, que e o que a base passa a ter quando se desce.
+  - revisao: "db/migrations/versions/0224_leituras_dos_gestores.py"
+    tabela: "gestao_leituras"
+    coluna: "lista"
+    ticket: "KAM-656"
+    data: "2027-01-02"
+    razao: >-
+      A 0224 (KAM-651) criou o dominio com sete listas. A 0232 (KAM-656) acrescenta-lhe os
+      documentos, a 0233 (KAM-657) as mensalidades e os custos, e o dicionario §3.236 declara as dez.
+  - revisao: "db/migrations/versions/0232_documentos_na_pagina.py"
+    tabela: "gestao_leituras"
+    coluna: "lista"
+    ticket: "KAM-656"
+    data: "2027-01-02"
+    razao: >-
+      O downgrade repoe as sete da 0224, depois de apagar as leituras da lista nova.
+  - revisao: "db/migrations/versions/0233_mensalidades_na_pagina.py"
+    tabela: "gestao_leituras"
+    coluna: "lista"
+    ticket: "KAM-657"
+    data: "2027-01-02"
+    razao: >-
+      O downgrade repoe as oito da 0232, depois de apagar as leituras das listas novas.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

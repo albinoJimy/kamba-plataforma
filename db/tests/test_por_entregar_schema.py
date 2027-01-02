@@ -1,4 +1,4 @@
-"""O dinheiro pago e por entregar, contra a base (KAM-676, revisao `0232`).
+"""O dinheiro pago e por entregar, contra a base (KAM-676, revisao `0234`).
 
 O que so uma base prova: o que conta e o que liberta, a paragem com duas queixas, o que a cobranca recusa, o caso que um «nao
 recebi» abre e as duas respostas da KAMBA, o isolamento entre lojas e a descida. A corrida entre duas compras esta em

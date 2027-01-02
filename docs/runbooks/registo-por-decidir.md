@@ -28,6 +28,9 @@ O primeiro mostra os casos que esperam, os mais antigos primeiro, com a razão d
 em `/entrar/documento#…`. Junta-lhe à frente o endereço público do ambiente e abre-o no navegador: **mostra o documento uma vez, e vale cinco minutos**.
 Para o veres outra vez, ou se a página disser que não conseguiu, corre o `abrir` de novo: a chave gasta-se mesmo quando o conversor está ocupado. Cada abertura fica no `audit_log` com o teu código, antes de haver endereço.
 
+Também se faz na página dos gestores, onde estiver ligada, com o perfil `documentos` ([`../gestao.md`](../gestao.md) §4.1): uma assinatura abre os documentos de um caso, e as respostas
+são as do §2. As aprovações dos dois lados somam-se, e a mesma pessoa conta uma vez.
+
 O que se vê é uma imagem feita por nós, e não o ficheiro do dono. **Não guardes nem fotografes o ecrã.** Fecha a página no fim.
 
 ## 2. Decidir
@@ -93,6 +96,7 @@ voltar também vai por SMS. O que ficou por mandar toca o `registo_aviso_por_dar
 Cada pessoa tem a sua chave. Em `staging`, a linha da lista é `documentos:<código da pessoa> <tipo> <chave pública>`
 ([`../../infra/k3s/instalacao/README.md`](../../infra/k3s/instalacao/README.md)). Num servidor de produção o perfil é `documentos`, na
 `chaves_ssh_de_breakglass`. Quem também decide pagamentos precisa de **duas chaves**, uma em cada linha: nenhuma das duas serve a outra.
+Na página dos gestores é uma só chave, com o perfil `pagamentos+documentos`, e pô-la na lista pede a ordem do fundador.
 **Sem uma chave instalada ninguém decide.**
 
 ## 6. Parar tudo

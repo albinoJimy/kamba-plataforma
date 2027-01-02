@@ -50,8 +50,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0232"
-down_revision = "0231"
+revision = "0234"
+down_revision = "0233"
 branch_labels = None
 depends_on = None
 # So acrescenta, e a coluna nasce nula: sem ela, o *trigger* decide como antes.
@@ -110,7 +110,7 @@ TROCAS = (
      "WHEN 'suspender' THEN 'loja_a_suspender'\n"
      "                                 WHEN 'loja_entregou' THEN 'entrega_aceite' WHEN 'nao_entregou' THEN 'entrega_por_provar' ELSE"),
     # O que a loja tem por entregar muda com as outras encomendas dela, e nao com este caso: nao invalida o que se assinou.
-    (ASSINADO, "ELSE (linha - ARRAY['segundos', 'ultima', 'limitada_ha'])::text END", "ELSE ((linha - ARRAY['segundos', 'ultima', 'limitada_ha']) #- '{entrega,loja}')::text END"),
+    (ASSINADO, "ELSE (linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades'])::text END", "ELSE ((linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades']) #- '{entrega,loja}')::text END"),
     (DECIDIR, "('repetir-loja', 'por-nascer'),", "('loja-entregou', 'casos'), ('nao-entregou', 'casos'), ('repetir-loja', 'por-nascer'),"),
     (DECIDIR, "WHEN 'levantar-suspensao' THEN 'levantar' ELSE 'visto' END",
      "WHEN 'levantar-suspensao' THEN 'levantar'\n"

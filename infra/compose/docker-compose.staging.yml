@@ -1457,6 +1457,8 @@ services:
       KAMBA_GESTAO_DB_URL: postgresql://kamba_gestao:${KAMBA_SECRET_DB_GESTAO_PASSWORD:-}@postgres:5432/kamba_platform
       # Sem a senha do porteiro ele nao abre, e a pagina diz que agora nao da para responder.
       KAMBA_GESTAO_PORTEIRO_URL: http://gestao-porteiro:3020
+      # KAM-656: as paginas de um documento, com uma chave de uma so vez. Nao leva credencial nenhuma.
+      KAMBA_GESTAO_DOCUMENTOS_URL: http://onboarding-web:3003
     networks:
       - data
     mem_limit: 128m

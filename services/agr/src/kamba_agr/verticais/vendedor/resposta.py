@@ -34,7 +34,7 @@ from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.entrega import ENTREGA, LEVANTAMENTO
 from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.preparacao import PRONTA, TEXTOS_DA_PREPARACAO, ainda_prepara
-from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
+from ...validador.render import MAXIMO_DE_LINHAS, QUANTIDADES_SEM_NUMERO, sku_cabe_no_id
 from .ajuda import ajuda_do_turno, anuncia_os_resultados, frase_das_categorias, lista_da_ajuda
 from .antes_do_resumo import ja_se_confirma
 from .apoio import Dependencias, _oferta_crua
@@ -66,6 +66,7 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_da_entrega, frase_do_estado, tem_comprovativo
+from .escolha import sem_numero_que_dizer
 from .ficha import linhas_da_ficha, perguntar_pelo_artigo, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno, vai_com_o_carrinho
 from .entrega import (
@@ -286,6 +287,7 @@ def compose(deps: Dependencias):
                         escolha["sku"],
                         "quantas_do_artigo",
                         degradado=bool(estado.get("degradado")),
+                        fixa=bool(escolha.get("stock_por_confirmar")),
                     )
                     if da_lista
                     else FRASE_DO_AVISO[aviso],
@@ -455,6 +457,10 @@ def compose(deps: Dependencias):
                         degradado=bool(estado.get("degradado")),
                     )
                 )
+            menos = (varias or {}).get("menos")
+            if menos and (tem_o_total or not _tem_accao(blocos)):
+                degradado = bool(estado.get("degradado"))
+                blocos.extend(_menos_unidades(menos, facts, com_carrinho=tem_o_total, degradado=degradado))
             # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
             # limpou uma continuacao velha antes de chegar aqui.
             cont = estado.get("paginacao")
@@ -644,15 +650,34 @@ _PERGUNTA_DO_CARRINHO: Final = {
 }
 
 
-def _quantas(facts: Sequence[Any], sku: str, texto: str, *, degradado: bool) -> str:
+def _quantas(facts: Sequence[Any], sku: str, texto: str, *, degradado: bool, fixa: bool = False) -> str:
     """A frase por cima da lista de quantidades: so convida a escrever quem quer mais do que ela leva.
 
+    A lista fixa de um artigo sem numero (KAM-679) convida sempre: a frase nao pode mudar com o que ha.
     Com o modelo em baixo nao convida: o texto livre recebe o menu.
     """
-    ha_mais = any(
+    ha_mais = fixa or any(
         f.kind == "stock" and f.sku == sku and (f.value or 0) > MAXIMO_DE_LINHAS for f in facts
     )
     return TEXTOS_DAS_ESCOLHAS[f"{texto}_ou_mais" if ha_mais and not degradado else texto]
+
+
+def _menos_unidades(
+    menos: Mapping[str, Any], facts: Sequence[Any], *, com_carrinho: bool, degradado: bool
+) -> list[dict[str, Any]]:
+    """KAM-679: pediu mais do que ha, e escolhe menos: a lista fixa oferece numeros que o COM recusa.
+
+    Num `garantido` vai ate ao *fact*; nos outros, ate um abaixo do que ele pediu, que e o que ele ja
+    sabe. Com o carrinho a vista a accao da mensagem e a dele, e o numero escreve-se.
+    """
+    sku, ate = menos["sku"], menos["ate"]
+    if com_carrinho or not sku_cabe_no_id(sku):
+        por_escrito = {"type": "text", "text": TEXTOS_DAS_ESCOLHAS["menos_por_escrito"]}
+        return [] if degradado else [por_escrito]
+    fixa = not any(f.kind == "stock" and f.sku == sku for f in facts)
+    texto = _quantas(facts, sku, "menos_na_lista", degradado=degradado, fixa=fixa and ate > QUANTIDADES_SEM_NUMERO)
+    lista = perguntar("quantidades", opcoes="qty", sku=sku, com_sku=True, stock_por_confirmar=True, ate=ate)
+    return [{"type": "text", "text": texto}, lista]
 
 
 def _jornada(
@@ -693,6 +718,9 @@ def _jornada(
     com_stock = unico is not None and any(
         f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
     )
+    # KAM-679: sem o numero que ha, a lista e fixa e nao o diz.
+    sem_numero = deps.tradutor and unico is not None and sem_numero_que_dizer(facts, unico["sku"])
+    com_lista = com_stock or sem_numero
     if (
         deps.fichas is not None
         and len(ofertas) == 1
@@ -700,7 +728,7 @@ def _jornada(
         and not tem_o_total
         and not _tem_accao(blocos)
         # KAM-388: tocado o «Comprar», segue-se a lista de quantidades de sempre.
-        and not (com_stock and quer_a_quantidade(estado))
+        and not (com_lista and quer_a_quantidade(estado))
         # Um preco que nao se leu diz-se com um colega, e nao com estes botoes.
         and not any(b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos)
     ):
@@ -708,16 +736,13 @@ def _jornada(
             blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
             return delta
         # Um stock que a loja confirma a mao nao traz *fact*, e compra-se na mesma.
+        # Tocado o «Comprar», ja saiu a lista acima: ate ao stock, ou a fixa (KAM-679).
         esgotado = any(f.kind == "stock" and f.sku == ofertas[0]["sku"] and not f.value for f in facts)
         compravel = unico is not None and not esgotado
-        if not (compravel and quer_a_quantidade(estado)):
-            voltar = carrinho_a_que_voltar(deps, estado, ofertas[0]["sku"])
-            blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel, carrinho=voltar))
-        else:
-            # Sem o numero que ha, nao ha lista de quantidades: escreve-se.
-            blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+        voltar = carrinho_a_que_voltar(deps, estado, ofertas[0]["sku"])
+        blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel, carrinho=voltar))
         return delta
-    if com_stock and not tem_o_total and not _tem_accao(blocos):
+    if com_lista and not tem_o_total and not _tem_accao(blocos):
         # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
         com_sku = deps.tradutor and sku_cabe_no_id(unico["sku"])
         if deps.tradutor and not com_sku:
@@ -727,14 +752,15 @@ def _jornada(
         blocos.append(
             {
                 "type": "text",
-                "text": _quantas(facts, unico["sku"], "quantas_na_lista", degradado=degradado)
+                "text": _quantas(facts, unico["sku"], "quantas_na_lista", degradado=degradado, fixa=sem_numero)
                 if deps.tradutor
                 else TEXTOS_DA_JORNADA["passo_seguinte"],
             }
         )
         # KAM-375 (P13 *select-first*): a quantidade escolhe-se numa lista, de
         # um ate ao *fact* `stock` (no maximo dez); o toque e o `qty:{n}`.
-        blocos.append(perguntar("quantidades", opcoes="qty", sku=unico["sku"], com_sku=com_sku))
+        fixa = {"stock_por_confirmar": True} if sem_numero else {}
+        blocos.append(perguntar("quantidades", opcoes="qty", sku=unico["sku"], com_sku=com_sku, **fixa))
     return delta
 
 

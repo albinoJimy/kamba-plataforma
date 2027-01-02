@@ -38,7 +38,7 @@ export const SQL_CONTA_DA_LOJA = `
 `;
 
 /**
- * Até quanto esta encomenda se pode cobrar: o que o *trigger* `payment_charges_dentro_do_tecto` decide (`0065` e `0232`).
+ * Até quanto esta encomenda se pode cobrar: o que o *trigger* `payment_charges_dentro_do_tecto` decide (`0065` e `0234`).
  *
  * É o tecto de confiança da loja. Com o limite do pago e por entregar (KAM-676), quem paga ao receber (`$2`) não leva tecto, e
  * quem paga antes tem de caber nele: se não cabe, o tecto é zero. `$3` é o total e `$4` a encomenda, que não conta duas vezes.

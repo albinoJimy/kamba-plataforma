@@ -6527,12 +6527,13 @@ async function grupoDaGestao(relatorio: Relatorio): Promise<void> {
   const { criarGestao } = (await importarDoRepo("services/onboarding-web/src/gestao/app.ts")) as {
     criarGestao: (o: unknown) => AppHono;
   };
-  const ler = async (): Promise<unknown[]> => [
-    { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60, especie: "teste_falhado", causa: deB, tipo: "onboarding" },
-  ];
+  const daLoja = { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60 };
+  const ler = async (lista: string): Promise<unknown[]> => lista === "custos"
+    ? [{ mes: "2027-01-01", base_minor: null, lojas: [{ ...daLoja, modelo_usd: "0", imagens_usd: "0", meta_usd: "0", cobrado_minor: null, pago_minor: 0 }] }]
+    : [{ ...daLoja, especie: "teste_falhado", causa: deB, tipo: lista === "mensalidades" ? "loja" : "onboarding" }];
   const deFora = criarGestao({ ler, quemE: async () => null });
   const gestor = criarGestao({ ler, quemE: async () => ({ pessoa: "gestor", perfil: "pagamentos", sessao: "0".repeat(32) }) });
-  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"]] as const) {
+  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"], ["/mensalidades", "/mensalidades"], ["/custos", "/custos"]] as const) {
     const item = `rota:onboarding-web:gestao/app:criarGestao:GET:${rota}`;
     const sonda = await medir(item, "GET", caminho, gestor);
     const medida = await medir(item, "GET", caminho, deFora);
@@ -6584,6 +6585,7 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
   const app = criarGestao({
     ler: async () => [{ id: ID, loja: ID, nome: deB, segundos: 60, valor_minor: 1, moeda: "AOA" }],
     entrada: new Entrada({ sitio, pessoas, escrever: async () => {} }), porteiro: { numero: async () => deB, decidir: async () => ({ desfecho: deB }) },
+    documentos: async () => new Response(deB),
   });
   const porteiro = criarPorteiro({ sitio, pessoas, base: { query: daBase } });
   const tudo = { pedido, credencial: deB, cliente: deB, autenticador: deB, assinatura: deB };
@@ -6598,6 +6600,9 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
     await medir(`${doPorteiro}criarPorteiro:GET:/healthz`, "GET", "/healthz", porteiro),
     await medir(`${doPorteiro}criarPorteiro:GET:/numero`, "GET", "/numero", porteiro),
     await medir(`${doPorteiro}decidir:POST:/decidir`, "POST", "/decidir", porteiro, { method: "POST", body: JSON.stringify(tudo), headers: { "content-type": "application/json" } }),
+    await medir(`${daPagina}GET:/ver/:lista/:id`, "GET", `/ver/documentos/${ID}`, app, { headers }),
+    await medir("rota:onboarding-web:gestao/documentos:rotaDosDocumentos:POST:/documento", "POST", "/documento", app,
+      { method: "POST", body: JSON.stringify({ chave: "B".repeat(43) }), headers: { ...headers, "content-type": "application/json" } }),
   );
 }
 
