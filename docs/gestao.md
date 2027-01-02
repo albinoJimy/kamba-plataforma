@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652) estão programados e ensaiados. Falta a rede privada e as decisões. O processo `src/gestao.ts` nasce desligado, e nenhum ambiente o corre |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652) e a rede privada (KAM-653) estão programados e ensaiados. Faltam as decisões. O processo `src/gestao.ts` corre em `staging` desligado, e em produção não corre |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -171,15 +171,29 @@ O revisor de segurança externo (KAM-074) tem de ver a página antes de ela se l
 
 ## 7. A rede privada
 
-| Ponto | Estado |
-|---|---|
-| O `infra/modules/host-base` tem um modelo de WireGuard para pessoas, sem ninguém inscrito | CONFIRMADO por leitura |
-| Em k3s, o WireGuard que existe cifra o tráfego entre nós, e não serve para pessoas | CONFIRMADO por leitura |
-| O `instalar.sh` recusa SSH aberto à Internet em produção. Sem rede privada, a consola também não se alcança lá | CONFIRMADO por leitura |
-| Nunca foi ligada a nenhuma pessoa | CONFIRMADO: não há registo |
+Programada no KAM-653. Faz falta **com ou sem a página**: o `instalar.sh` recusa SSH aberto à Internet em produção, e sem rede privada a consola também
+não se alcança lá. O guia é o [`runbooks/rede-privada-e-pagina-dos-gestores.md`](runbooks/rede-privada-e-pagina-dos-gestores.md).
 
-A rede privada faz falta **com ou sem a página**. A página precisa ainda de um nome e de um certificado, porque o navegador só
-assina em HTTPS, e de não responder pela entrada pública, nem pelo nome nem pelas rotas.
+| Escolha | Porquê |
+|---|---|
+| WireGuard no próprio servidor, só para pessoas, separado do que cifra o tráfego entre nós | Sem subcontratante nem custo. Cada aparelho tem a sua chave, que nasce nele e nunca vai para o servidor |
+| Dois perfis: `pagina` e `consola` | Quem só decide casos não chega ao SSH. Nenhum dos dois chega à base, à API do k3s, aos Pods ou a outro aparelho |
+| Outro Traefik, que só escuta no endereço da rede privada, com a sua classe de rotas | Um erro na entrada pública não publica a página. Só ele chega ao processo: a política de rede recusa o público |
+| O nome tem dois endereços, o público e o `10.90.0.1`, e a porta é a 8443 | O certificado sai pelo HTTP-01 que já existe, sem dar acesso ao DNS a nenhum programa. No público, a 8443 recusa logo |
+| O que liga a página vive no servidor, e não na versão que se instala | Uma instalação não a liga nem a desliga. Em produção, a versão nem a traz até o fundador a mandar juntar |
+
+CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços privados de um nome são ignorados, e a prova faz-se pelo público.
+
+**O que se aceita:**
+
+- O nome da página fica na lista pública de certificados. Diz que existe, e não deixa lá chegar.
+- Há uma porta UDP aberta à Internet. O WireGuard não responde a quem não tem chave.
+- O WireGuard prova o aparelho e não a pessoa. Quem rouba um computador destrancado chega à página, e pára na chave dela.
+- Quem é `root` no servidor escreve as duas listas, e por isso pode pôr uma chave no lugar de outra pessoa. É o limite da consola de hoje.
+- Alguns routers escondem endereços privados de um nome público. O guia diz como se vê e como se contorna.
+- A página partilha com a base a rede `data`. Quem tomasse o processo dela chegava à porta da base, com o papel que só lê.
+- A senha do `kamba_gestao` não se troca pelo `trocar` (KAM-577). Em caso de fuga, `--retirar` fecha a página, e a troca faz-se à mão.
+- NÃO VERIFICADO: o Firefox, o Safari e o Windows com os dois endereços. Só se ensaiou o Chromium.
 
 ---
 
@@ -201,3 +215,4 @@ assina em HTTPS, e de não responder pela entrada pública, nem pelo nome nem pe
 | 1.0 | Janeiro 2027 | Emissão (KAM-651): o desenho da página, em *proposta*, com a comparação das formas de provar a identidade e o que se perde em segurança. | Equipa KAMBÁ (redigido por agente) |
 | 1.1 | Janeiro 2027 | §4: a leitura em dois passos, e porquê. Estado: as leituras e os ecrãs estão programados (KAM-651). | Equipa KAMBÁ (redigido por agente) |
 | 1.2 | Janeiro 2027 | §2, §3 e §4: a entrada com chave está programada (KAM-652), com os limites dela. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Janeiro 2027 | §7: a rede privada, a entrada própria e o certificado, com o que se aceita (KAM-653). | Equipa KAMBÁ (redigido por agente) |

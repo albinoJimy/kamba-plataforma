@@ -53,7 +53,8 @@ o_mesmo() { # <valor> <onde>
 declare -A CFG=()
 CHAVES=" KAMBA_ENV KAMBA_PAPEL KAMBA_NO_NOME KAMBA_IP_PRIVADO KAMBA_IF_PRIVADA KAMBA_PRIMEIRO_IP
  KAMBA_IFS_PUBLICAS KAMBA_PORTAS_PUBLICAS KAMBA_ENTRADA KAMBA_PORTA_DA_ENTRADA KAMBA_PORTA_HTTP
- KAMBA_DOMINIO KAMBA_ACME_EMAIL KAMBA_ACME_DIRECTORIO KAMBA_ACME_CA KAMBA_ACME_CONTA KAMBA_NOS "
+ KAMBA_DOMINIO KAMBA_ACME_EMAIL KAMBA_ACME_DIRECTORIO KAMBA_ACME_CA KAMBA_ACME_CONTA KAMBA_NOS
+ KAMBA_PORTA_DAS_PESSOAS KAMBA_DOMINIO_DA_GESTAO "
 CHAVES=${CHAVES//$'\n'/}
 while IFS= read -r linha || [ -n "$linha" ]; do
   linha=${linha%$'\r'}
@@ -91,11 +92,14 @@ PORTA='[1-9][0-9]{0,4}'
 exigir KAMBA_PORTAS_PUBLICAS "($PORTA( $PORTA)*)?"
 exigir KAMBA_PORTA_DA_ENTRADA "($PORTA)?"
 exigir KAMBA_PORTA_HTTP "($PORTA)?"
-for porta in $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA) $(c KAMBA_PORTA_HTTP); do
+exigir KAMBA_PORTA_DAS_PESSOAS "($PORTA)?"
+for porta in $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA) $(c KAMBA_PORTA_HTTP) $(c KAMBA_PORTA_DAS_PESSOAS); do
   [ "$porta" -le 65535 ] || falhar "porta invalida na configuracao" 2
 done
 exigir KAMBA_ENTRADA 'sim|nao'
-exigir KAMBA_DOMINIO '([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)?'
+NOME='([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)?'
+exigir KAMBA_DOMINIO "$NOME"
+exigir KAMBA_DOMINIO_DA_GESTAO "$NOME"
 exigir KAMBA_ACME_EMAIL '([A-Za-z0-9._+-]+@[A-Za-z0-9.-]+)?'
 exigir KAMBA_ACME_DIRECTORIO '(https://[A-Za-z0-9._:/-]+)?'
 exigir KAMBA_ACME_CA '(/[A-Za-z0-9._/-]+)?'
@@ -105,6 +109,17 @@ exigir KAMBA_ACME_CONTA '(/[A-Za-z0-9._/-]+)?'
 # esteja em KAMBA_PORTAS_PUBLICAS. Com mais do que um, a rede privada e obrigatoria.
 exigir KAMBA_NOS '[1-9][0-9]?'
 UM_SO=$([ "$(c KAMBA_NOS)" = 1 ] && echo sim || echo nao)
+# A rede privada das pessoas (KAM-653). O k3s usa a 51820 e a 51821 para cifrar o trafego entre os nos.
+PORTA_DA_GESTAO=8443
+case "$(c KAMBA_PORTA_DAS_PESSOAS)" in 51820|51821) falhar "a KAMBA_PORTA_DAS_PESSOAS e do k3s: escolhe outra" 2 ;; esac
+if [ -n "$(c KAMBA_DOMINIO_DA_GESTAO)" ]; then
+  [ -n "$(c KAMBA_DOMINIO)" ] && [ -n "$(c KAMBA_PORTA_DAS_PESSOAS)" ] \
+    || falhar "com KAMBA_DOMINIO_DA_GESTAO sao precisos KAMBA_DOMINIO e KAMBA_PORTA_DAS_PESSOAS" 2
+  [ "$(c KAMBA_DOMINIO_DA_GESTAO)" != "$(c KAMBA_DOMINIO)" ] || falhar "a pagina dos gestores precisa de um nome so dela" 2
+  case " $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA) $(c KAMBA_PORTA_HTTP) " in
+    *" $PORTA_DA_GESTAO "*) falhar "a porta $PORTA_DA_GESTAO e da pagina dos gestores, e nao pode ser publica" 2 ;;
+  esac
+fi
 
 PAPEL=$(c KAMBA_PAPEL)
 for interface in $(c KAMBA_IFS_PUBLICAS); do
@@ -255,11 +270,29 @@ table inet kamba_k3s {
     ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
 FIM
   if [ -n "$portas" ]; then echo "    tcp dport { ${portas// /, } } accept"; fi
-  cat <<FIM
+  if [ -n "$(c KAMBA_PORTA_DAS_PESSOAS)" ]; then echo "    udp dport $(c KAMBA_PORTA_DAS_PESSOAS) accept"; fi
+  # O nome da pagina dos gestores tem dois enderecos: o publico, por onde o emissor prova o
+  # dominio, e o da rede privada. Um navegador que tente o publico tem de ser recusado ja, para
+  # passar ao outro: o silencio demorava. Passa aqui so para levar a recusa, que as duas
+  # cadeias de baixo dao: a do servidor, e a do que o DNAT levasse a um Pod.
+  if [ -n "$(c KAMBA_DOMINIO_DA_GESTAO)" ]; then
+    cat <<FIM
+    tcp dport $PORTA_DA_GESTAO accept
     counter drop
+  }
+  chain gestao_recusada {
+    type filter hook input priority -10; policy accept;
+    iifname { ${ifs%, } } tcp dport $PORTA_DA_GESTAO reject with tcp reset
+  }
+  chain gestao_sem_passagem {
+    type filter hook forward priority -10; policy accept;
+    iifname { ${ifs%, } } meta l4proto tcp ct original proto-dst $PORTA_DA_GESTAO reject with tcp reset
   }
 }
 FIM
+  else
+    printf '    counter drop\n  }\n}\n'
+  fi
 }
 # Confere-se antes de trocar: um ficheiro que o `nft` recusa deixava o arranque
 # seguinte sem regras.
@@ -402,7 +435,7 @@ copiar "$AQUI/k3s.service" /etc/systemd/system/k3s.service 644 $REINICIO || true
 if [ "$PAPEL" = primeiro ]; then
   DIRECTORIO=$(c KAMBA_ACME_DIRECTORIO)
   preencher() {
-    sed -e "s|\"@AMBIENTE@\"|$AMBIENTE|g" -e "s|@AMBIENTE@|$AMBIENTE|g" -e "s|@DOMINIO@|$(c KAMBA_DOMINIO)|g" -e "s|@ACME_EMAIL@|$(c KAMBA_ACME_EMAIL)|g" \
+    sed -e "s|\"@AMBIENTE@\"|$AMBIENTE|g" -e "s|@AMBIENTE@|$AMBIENTE|g" -e "s|@DOMINIO@|$(c KAMBA_DOMINIO)|g" -e "s|@DOMINIO_DA_GESTAO@|$(c KAMBA_DOMINIO_DA_GESTAO)|g" -e "s|@ACME_EMAIL@|$(c KAMBA_ACME_EMAIL)|g" \
       -e "s|@ACME_DIRECTORIO@|${DIRECTORIO:-https://acme-v02.api.letsencrypt.org/directory}|g" \
       -e "s|@IP_DO_REGISTO@|$(c KAMBA_IP_PRIVADO)|g" \
       -e "s|\"@PORTA_DA_ENTRADA@\"|$(c KAMBA_PORTA_DA_ENTRADA)|g" \
@@ -440,6 +473,13 @@ if [ "$PAPEL" = primeiro ]; then
     fi
     publicar emissor.yaml
     [ -e $M/kamba-rota.yaml ] || publicar rota-publica.yaml
+  fi
+  # A entrada da pagina dos gestores (KAM-653). Sem o nome, sai do cluster: o k3s apaga o que
+  # deixa de estar num ficheiro que ja aplicou, e nao o que estava num ficheiro apagado.
+  if [ -n "$(c KAMBA_DOMINIO_DA_GESTAO)" ]; then
+    publicar entrada-da-gestao.yaml
+  elif [ -e $M/kamba-entrada-da-gestao.yaml ]; then
+    escrever $M/kamba-entrada-da-gestao.yaml 600 <<< $'apiVersion: v1\nkind: List\nitems: []' || true
   fi
 fi
 

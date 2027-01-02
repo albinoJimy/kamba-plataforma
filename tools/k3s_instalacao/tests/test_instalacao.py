@@ -207,6 +207,92 @@ exigencias"""
             self.assertEqual(feito.returncode, 3, feito.stderr)
 
 
+class TestARedeDasPessoas(unittest.TestCase):
+    """O que os dois guioes do KAM-653 recusam, sem rede nem cluster. Inteiros, ensaiaram-se num servidor descartavel:
+    `docs/evidencia/KAM-653.md`."""
+
+    CHAVE, OUTRA = "A" * 43 + "=", "B" * 42 + "A="
+    APARELHOS = f"ana portatil consola 2 {CHAVE}\nrui portatil pagina 3 {OUTRA}\n"
+
+    def setUp(self) -> None:
+        if os.name == "nt":
+            raise unittest.SkipTest("os guioes correm em Linux")
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = Path(pasta.name)
+        (self.pasta / "etc/kamba").mkdir(parents=True)
+        falsos = self.pasta / "bin"
+        falsos.mkdir()
+        # Passa a exigencia de root, e para no primeiro comando que mudava o servidor ou o cluster.
+        for nome, corpo in (("id", "echo 0"), ("systemctl", "exit 1"), ("nft", f"echo mudou > {self.pasta}/mudou; exit 1")):
+            (falsos / nome).write_text(f"#!/bin/sh\n{corpo}\n", encoding="utf-8")
+            (falsos / nome).chmod(0o755)
+        self.ambiente = {**os.environ, "PATH": f"{falsos}:{os.environ['PATH']}", "KAMBA_RAIZ_DE_ENSAIO": str(self.pasta)}
+
+    def correr(self, guiao: str, lista: str, *opcoes: str, ambiente: str = "staging", marca: str = "", config: str = "") -> tuple[int, str]:
+        (self.pasta / "etc/kamba/ambiente").write_text(f"KAMBA_ENV={marca or ambiente}\n", encoding="utf-8")
+        (self.pasta / "no.env").write_text(config or (
+            f"KAMBA_ENV={ambiente}\nKAMBA_DOMINIO=loja.exemplo.test\nKAMBA_PORTA_DAS_PESSOAS=51830\n"), encoding="utf-8")
+        (self.pasta / "lista").write_text(lista, encoding="utf-8")
+        feito = subprocess.run(
+            ["bash", str(INSTALACAO / guiao), "--ambiente", ambiente, "--config", str(self.pasta / "no.env"),
+             {"rede-das-pessoas.sh": "--aparelhos", "pagina-dos-gestores.sh": "--pessoas"}[guiao], str(self.pasta / "lista"), *opcoes],
+            capture_output=True, text=True, env=self.ambiente)
+        return feito.returncode, feito.stderr
+
+    def test_recusam_outro_ambiente(self) -> None:
+        for guiao in ("rede-das-pessoas.sh", "pagina-dos-gestores.sh"):
+            for ambiente, marca in (("dev", "dev"), ("staging", "prod"), ("prod", "staging")):
+                with self.subTest(guiao=guiao, ambiente=ambiente, marca=marca):
+                    self.assertEqual(self.correr(guiao, self.APARELHOS, ambiente=ambiente, marca=marca)[0], 3)
+
+    def test_uma_linha_que_nao_serve_recusa_a_lista_toda(self) -> None:
+        for linha, porque in (
+            (f"rui portatil tudo 4 {self.OUTRA}", "linha ilegivel"), (f"rui portatil pagina 4 {'B' * 43}=", "linha ilegivel"),
+            (f"rui portatil pagina 4 {self.OUTRA} a mais", "linha ilegivel"), (f"Rui portatil pagina 4 {self.OUTRA}", "linha ilegivel"),
+            (f"rui portatil pagina 1 {self.OUTRA}", "de 2 a 254"), (f"rui portatil pagina 255 {self.OUTRA}", "de 2 a 254"),
+            (f"rui portatil pagina 2 {self.OUTRA}", "repetido"), (f"ana portatil pagina 4 {self.OUTRA}", "repetido"),
+            (f"rui portatil pagina 4 {self.CHAVE}", "repetido"),
+        ):
+            with self.subTest(linha):
+                codigo, erro = self.correr("rede-das-pessoas.sh", f"ana portatil consola 2 {self.CHAVE}\n{linha}\n")
+                self.assertEqual((codigo, porque in erro), (2, True), erro)
+        self.assertEqual(self.correr("rede-das-pessoas.sh", "# ninguem\n")[0], 2)
+        self.assertFalse((self.pasta / "etc/wireguard").exists())
+
+    def test_em_prod_so_com_ordem_menos_para_tirar(self) -> None:
+        config = "KAMBA_ENV=prod\nKAMBA_DOMINIO=l.test\nKAMBA_PORTA_DAS_PESSOAS=51830\nKAMBA_DOMINIO_DA_GESTAO=g.test\n"
+        for guiao, lista, quem in (("rede-das-pessoas.sh", "aparelhos", self.APARELHOS), ("pagina-dos-gestores.sh", "pessoas", "ana pagamentos x\nrui nomes y\n")):
+            menos = quem.splitlines(keepends=True)[1]
+            self.assertEqual(self.correr(guiao, quem, ambiente="prod", config=config)[0], 3)
+            self.assertEqual(self.correr(guiao, quem, "--ordem", "  ", ambiente="prod", config=config)[0], 3)
+            self.assertNotEqual(self.correr(guiao, quem, "--ordem", "a 2 de Janeiro, no chat", ambiente="prod", config=config)[0], 3)
+            ja = self.pasta / "etc/kamba" / guiao.removesuffix(".sh")
+            ja.mkdir(parents=True)
+            (ja / lista).write_text(quem, encoding="utf-8")
+            self.assertNotEqual(self.correr(guiao, menos, ambiente="prod", config=config)[0], 3)
+            # O mesmo com mais do que tinha nao e tirar.
+            mais = menos.replace(" pagina ", " consola ").replace(" nomes ", " pagamentos ")
+            self.assertEqual(self.correr(guiao, mais, ambiente="prod", config=config)[0], 3)
+
+    def test_os_dois_perfis_e_mais_ninguem(self) -> None:
+        """As regras que o guiao escreve: o SSH so para `consola`, e tudo o resto cai."""
+        texto = (INSTALACAO / "rede-das-pessoas.sh").read_text(encoding="utf-8")
+        funcao = re.search(r"^regras\(\) \{\n.*?^\}\n", texto, flags=re.M | re.S).group(0)
+        feito = subprocess.run(["bash", "-euc", "REDE=kamba-pessoas SERVIDOR=10.90.0.1 PORTA_DA_GESTAO=8443 SSH=22 "
+                                f"todos='10.90.0.2, 10.90.0.3' consolas=10.90.0.2\n{funcao}\nregras"], check=True, capture_output=True, text=True)
+        linhas = [li.strip() for li in feito.stdout.splitlines() if not li.strip().startswith("#")]
+        self.assertEqual(linhas[5:], [
+            'iifname != { "lo", "kamba-pessoas" } ct state established,related ip daddr 10.90.0.1 accept',
+            'iifname != { "lo", "kamba-pessoas" } ip daddr 10.90.0.1 counter drop',
+            'iifname != "kamba-pessoas" accept',
+            "ip daddr 10.90.0.1 icmp type { echo-request, destination-unreachable } accept",
+            "ip saddr { 10.90.0.2, 10.90.0.3 } ip daddr 10.90.0.1 tcp dport 8443 accept",
+            "ip saddr { 10.90.0.2 } ip daddr 10.90.0.1 tcp dport { 22 } accept",
+            "counter drop", "}", "}",
+        ])
+
+
 class _Corpo(io.BytesIO):
     status = 200
     headers: dict[str, str] = {}
@@ -315,7 +401,9 @@ class TestOQueSeVersiona(unittest.TestCase):
 
     def test_nenhum_endereco_na_instalacao(self) -> None:
         # `0.0.0.0`, o laco local, a rede de documentacao do ensaio e a dos servicos do k3s nao sao de ninguem.
-        permitidos = {"0.0.0.0", "127.0.0.1", "192.0.2.9", "10.43.0.0", "10.43.0.10", "10.43.0.81"}
+        permitidos = {"0.0.0.0", "127.0.0.1", "192.0.2.9", "10.43.0.0", "10.43.0.10", "10.43.0.81",
+                      # A rede privada das pessoas e o Service da pagina dos gestores (KAM-653): iguais em todos os servidores.
+                      "10.43.0.82", "10.90.0.0", "10.90.0.1", "10.90.0.2"}
         for nome, texto in self.textos().items():
             vistos = set(re.findall(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])", texto))
             self.assertLessEqual(vistos, permitidos, nome)
@@ -337,9 +425,11 @@ class TestOQueSeVersiona(unittest.TestCase):
                         ("entrada.yaml", '"@PORTA_HTTP@"', ""),
                         ("entrada.yaml", '"@PORTA_DA_ENTRADA@"', ""),
                         ("registo.yaml", "5000", 'hostIP: "@IP_DO_REGISTO@"'),
+                        # KAM-653: a da pagina dos gestores, so no endereco da rede privada das pessoas.
+                        ("entrada-da-gestao.yaml", "8443", "hostIP: 10.90.0.1"),
                     },
                 )
-            esperadas = {"entrada.yaml": 2, "registo.yaml": 1}.get(manifesto.name, 0)
+            esperadas = {"entrada.yaml": 2, "registo.yaml": 1, "entrada-da-gestao.yaml": 1}.get(manifesto.name, 0)
             self.assertEqual(len(re.findall("hostPort", texto)), esperadas, manifesto.name)
 
     def test_o_registo_exige_certificado_de_cliente(self) -> None:
@@ -412,6 +502,21 @@ class TestOQueSeVersiona(unittest.TestCase):
         for ficheiro in ("entrada.yaml", "rota-publica.yaml"):
             self.assertRegex(guiao, rf"\[ -e \$M/kamba-rota.yaml \] \|\| publicar {ficheiro}\n")
 
+    def test_a_pagina_dos_gestores_nunca_na_entrada_publica(self) -> None:
+        """KAM-653: nem o nome, nem a classe de rotas, nem o processo aparecem no que responde a Internet."""
+        publicos = [INSTALACAO / "manifestos" / n for n in ("entrada.yaml", "rota-publica.yaml")]
+        publicos += sorted((RAIZ / "infra").rglob("Caddyfile*"))
+        self.assertGreaterEqual(len(publicos), 6)
+        for ficheiro in publicos:
+            self.assertNotRegex(ficheiro.read_text(encoding="utf-8"), r"(?i)\bgestao:|traefik-gestao|DOMINIO_DA_GESTAO|3019", str(ficheiro))
+        dela = (INSTALACAO / "manifestos" / "entrada-da-gestao.yaml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"ingressClassName: (\S+)", dela), ["traefik-gestao"])
+        self.assertEqual(re.findall(r"--providers\.kubernetesingress\.ingressclass=(\S+)", dela), ["traefik-gestao"])
+        self.assertEqual(re.findall(r"--entrypoints\.(\w+)\.address", dela), ["saude", "websecure"])
+        # A mesma versao do Traefik nas duas entradas: uma correccao de seguranca numa so deixava a outra para tras.
+        imagem = r"image: (docker\.io/rancher/mirrored-library-traefik:\S+)"
+        self.assertEqual(re.findall(imagem, dela), re.findall(imagem, publicos[0].read_text(encoding="utf-8")))
+
     def test_as_imagens_do_cert_manager_por_digest(self) -> None:
         texto = (INSTALACAO / "imagens-do-cert-manager.yaml").read_text(encoding="utf-8")
         imagens = re.findall(r"^  - image: (\S+)$", texto, flags=re.M)
@@ -436,7 +541,7 @@ class TestOQueOGuiaoEscreve(unittest.TestCase):
         base = {"KAMBA_NO_NOME": "no", "KAMBA_IP_PRIVADO": "IPP", "KAMBA_PRIMEIRO_IP": "IPQ", "KAMBA_IF_PRIVADA": "priv"}
         valores = " ".join(f'[{k}]="{v}"' for k, v in {**base, **config}.items())
         guiao = f'declare -A CFG=({valores}); c() {{ printf %s "${{CFG[$1]:-}}"; }}\n'
-        guiao += f'JUNCAO_DO_NO=/j; PAPEL={config.get("KAMBA_PAPEL", "primeiro")}\n{corpo}\n{funcao}\n'
+        guiao += f'JUNCAO_DO_NO=/j; PORTA_DA_GESTAO=8443; PAPEL={config.get("KAMBA_PAPEL", "primeiro")}\n{corpo}\n{funcao}\n'
         return subprocess.run(["bash", "-euc", guiao], check=True, capture_output=True, text=True).stdout
 
     def test_as_regras_de_entrada(self) -> None:
@@ -460,6 +565,17 @@ class TestOQueOGuiaoEscreve(unittest.TestCase):
             "}",
         ])
         self.assertNotIn("tcp dport", self.correr("regras", KAMBA_IFS_PUBLICAS="pub0", KAMBA_PORTAS_PUBLICAS=""))
+
+    def test_as_regras_com_a_rede_das_pessoas(self) -> None:
+        """KAM-653: a porta UDP dela abre-se; a da pagina passa so para levar logo a recusa, no servidor e num Pod."""
+        publica = {"KAMBA_IFS_PUBLICAS": "pub0", "KAMBA_PORTAS_PUBLICAS": "80 443", "KAMBA_PORTA_DAS_PESSOAS": "51830"}
+        so_a_rede = self.correr("regras", **publica)
+        self.assertIn("    tcp dport { 80, 443 } accept\n    udp dport 51830 accept\n    counter drop\n  }\n}\n", so_a_rede)
+        self.assertNotIn("8443", so_a_rede)
+        com_a_pagina = self.correr("regras", **publica, KAMBA_DOMINIO_DA_GESTAO="g.exemplo.test")
+        self.assertIn("    udp dport 51830 accept\n    tcp dport 8443 accept\n    counter drop\n", com_a_pagina)
+        for cadeia, regra in (("input", "tcp dport 8443"), ("forward", "meta l4proto tcp ct original proto-dst 8443")):
+            self.assertRegex(com_a_pagina, rf'hook {cadeia} priority -10; policy accept;\n    iifname {{ "pub0" }} {regra} reject with tcp reset\n')
 
     def test_a_configuracao_do_k3s(self) -> None:
         comum = [

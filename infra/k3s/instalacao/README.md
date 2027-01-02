@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — instalação do k3s do ambiente de validação |
-| Versão | 1.4 |
+| Versão | 1.8 |
 | Data | Dezembro de 2026 |
 | Ticket | KAM-271 (EPIC-08) |
 | Documento-fonte | [`../../../docs/adr/ADR-L013-ambiente-de-validacao.md`](../../../docs/adr/ADR-L013-ambiente-de-validacao.md) |
@@ -21,6 +21,8 @@ cada um no seu servidor. O de produção ainda não existe; o que se instala por
 | [`instalar.sh`](instalar.sh) | Instala ou confirma **um** servidor. Corre como root, em cada um |
 | [`acesso-de-excepcao.sh`](acesso-de-excepcao.sh) | Em `staging`, põe no servidor o portão das decisões de pagamento, com a chave de cada pessoa (KAM-484) |
 | [`consola-de-producao.sh`](consola-de-producao.sh) | O mesmo em `prod`, com a ordem do fundador, duas pessoas e o SSH fechado à Internet (KAM-613) |
+| [`rede-das-pessoas.sh`](rede-das-pessoas.sh) | A rede privada por onde as pessoas da KAMBÁ chegam à página dos gestores e à consola (KAM-653) |
+| [`pagina-dos-gestores.sh`](pagina-dos-gestores.sh) | Liga e desliga a página dos gestores, e diz-lhe quem entra (KAM-653) |
 | [`portao.sh`](portao.sh) | O que os dois fazem de igual. Não se corre sozinho |
 | [`no.env.exemplo`](no.env.exemplo) | A configuração de um servidor, sem valores |
 | [`manifestos/`](manifestos/) | Os discos, o registo de imagens, a entrada, o emissor do cert-manager, a rota e o ConfigMap que diz o ambiente |
@@ -107,6 +109,13 @@ Ensaiado num servidor descartável, Ubuntu 20.04, com k3s 1.31.5 (`../../../docs
 k3s que se instala (`../../../docs/evidencia/KAM-613.md`). Como se usa:
 [`../../../docs/runbooks/pagamento-retido.md`](../../../docs/runbooks/pagamento-retido.md).
 
+### A rede privada das pessoas e a página dos gestores (KAM-653)
+
+Com `KAMBA_PORTA_DAS_PESSOAS` e `KAMBA_DOMINIO_DA_GESTAO` no `no.env`, o `instalar.sh` abre a porta do WireGuard, pede o certificado da página e põe-lhe
+uma entrada própria, que só escuta no `10.90.0.1`. Depois correm-se o `rede-das-pessoas.sh` e o `pagina-dos-gestores.sh`, cada um com a sua lista, **fora do
+repositório**. Sem as duas chaves nada disto existe. Passo a passo, com o que faz a pessoa no computador dela:
+[`rede-privada-e-pagina-dos-gestores.md`](../../../docs/runbooks/rede-privada-e-pagina-dos-gestores.md).
+
 ### Chegar ao cluster
 
 A API não tem porta pública. Quem administra entra no servidor por SSH, com a chave dele, e usa o `k3s kubectl` de
@@ -190,3 +199,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.5 | 2026-12-30 | O portão corre-se outra vez quando uma release mexe no programa da consola | KAM-464 (redigido por agente) |
 | 1.6 | 2026-12-30 | A consola em `prod`, `consola-de-producao.sh`, e o que os dois guiões partilham, `portao.sh` | KAM-613 (redigido por agente) |
 | 1.7 | 2026-12-31 | O tempo que a entrada pára ao passar ao `kamba-entrada`, medido em `staging`: cerca de 11 s | KAM-581 (redigido por agente) |
+| 1.8 | 2027-01-02 | A rede privada das pessoas e a página dos gestores. O cabeçalho estava na 1.4 | KAM-653 (redigido por agente) |

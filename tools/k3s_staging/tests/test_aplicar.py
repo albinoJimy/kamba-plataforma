@@ -256,8 +256,12 @@ class TestAplicar(Ensaio):
         mapas = {o["metadata"]["name"] for o in cluster.aplicados if o["kind"] == "ConfigMap"}
         segredos = {o["metadata"]["name"] for o in cluster.aplicados if o["kind"] == "Secret"}
         for o in cluster.aplicados:
+            nome = o["metadata"]["name"]
             for v in o.get("spec", {}).get("template", {}).get("spec", {}).get("volumes", []):
-                if "configMap" in v:
+                if "configMap" in v and v["configMap"]["name"] == gerar.PESSOAS_DA_GESTAO:
+                    # KAM-653: a lista de quem entra na pagina dos gestores e do servidor, e a instalacao nao lhe mexe.
+                    self.assertEqual((nome, v["configMap"]["optional"], v["configMap"]["name"] in mapas), ("gestao", True, False))
+                elif "configMap" in v:
                     self.assertIn(v["configMap"]["name"], mapas)
                 for f in v.get("projected", {}).get("sources", []):
                     # O Secret dos valores escreve-o o `segredos`; o das trocas so existe a meio de uma (KAM-577).

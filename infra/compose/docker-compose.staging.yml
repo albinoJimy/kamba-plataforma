@@ -1435,6 +1435,45 @@ services:
       queue:
         condition: service_healthy
 
+  gestao:
+    # KAM-653: a pagina dos gestores, num processo so dela e na imagem do `onboarding-web`. So em `staging`, e
+    # **desligada**: liga-a o `pagina-dos-gestores.sh`, no servidor, que da a `KAMBA_GESTAO`, o endereco e a lista das
+    # pessoas. Ate la responde a sonda e recusa o resto. Nunca passa pela borda publica.
+    #
+    # Uma so replica, e a troca para a antiga antes de arrancar a nova: as sessoes vivem na memoria.
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/onboarding-web/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/onboarding-web/src/gestao.ts"]
+    environment:
+      <<: *node-env
+      GESTAO_PORT: "3019"
+      KAMBA_GESTAO_PESSOAS: /run/kamba-gestao/pessoas
+      KAMBA_GESTAO_DB_URL: postgresql://kamba_gestao:${KAMBA_SECRET_DB_GESTAO_PASSWORD:-}@postgres:5432/kamba_platform
+    networks:
+      - data
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3019/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   onboarding-web:
     <<: *node
     build:

@@ -39,7 +39,8 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: O `com-pagamentos`, o `pay` e o `worker-canal-hnd` sairam daqui com o KAM-428, que os pos no
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
 #: O `com-reembolsos`, o `gwy-canais` e o `alertas-sms` sairam com o KAM-592.
-ENTRADAS = {"registo-pg": ()}
+#: A `gestao` (KAM-653) so entra em `prod` quando o fundador a mandar ligar; arranca como o `onboarding-web`.
+ENTRADAS = {"registo-pg": (), "gestao": ("/usr/local/bin/docker-entrypoint.sh",)}
 #: KAM-531: os que so correm em `staging`, sem segredos, e com a `entrypoint` do compose no lugar da entrada da imagem.
 SO_COM_A_PROPRIA = frozenset({"antivirus"})
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)

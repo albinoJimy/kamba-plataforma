@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.379 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.380 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7919,6 +7919,20 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | O que aconteceu | `gestao_entradas.facto` ∈ {`entrou`, `falhou`, `saiu`} | — | *proposta*. Uma falha sem pessoa é de uma chave que não está na lista, ou de uma assinatura que não confere |
 | Escrevê-lo | `platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)` | — | *proposta*. Das falhas sem pessoa guarda vinte por minuto, e diz se guardou. Chega à cadeia de auditoria pela `platform.gestao_leituras_encadear`, como `gestao/<facto>/<sessão>`. As falhas sem pessoa vão juntas numa linha por volta, `gestao/falhou/<quantas>`, com `(desconhecida)` em `actor_id` |
 
+### 3.239 A rede privada das pessoas e a entrada da página dos gestores (KAM-653)
+
+*Emenda 1.380, **proposta**.* Sem DDL. O desenho está em `../docs/gestao.md` §7.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A porta da rede privada | `KAMBA_PORTA_DAS_PESSOAS` | — | *proposta*. Chave do `no.env` do `instalar.sh`: a porta UDP do WireGuard das pessoas. Nem a 51820 nem a 51821, que são do k3s. Vazia, não há rede |
+| O nome da página | `KAMBA_DOMINIO_DA_GESTAO` | — | *proposta*. Chave do `no.env`. Um nome só dela, com dois endereços no DNS: o público e o `10.90.0.1` |
+| A rede | `kamba-pessoas`, `10.90.0.0/24` | — | *proposta*. Interface e endereços, iguais em todos os servidores. O servidor é o `.1` |
+| O que um aparelho alcança | o perfil `pagina` ou `consola` | — | *proposta*. O segundo junta o SSH. Não é o perfil da pessoa na página, que diz o que ela decide |
+| O processo da página | `gestao` | — | *proposta*. Serviço da pilha de `staging`. Em produção só entra por ordem do fundador |
+| O que a liga | os `ConfigMap` `gestao` e `gestao-pessoas` | — | *proposta*. Escreve-os o `pagina-dos-gestores.sh`, e nenhuma instalação lhes mexe |
+| A entrada dela | `traefik-gestao`, e a `IngressClass` com o mesmo nome | — | *proposta*. Só escuta no `10.90.0.1:8443` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8318,3 +8332,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.377 | Janeiro 2027 | **Emenda (*proposta*), KAM-651: a página dos gestores lê os casos.** §3.236: o papel `kamba_gestao`, a tabela `platform.gestao_leituras`, e as funções que abrem, lêem e encadeiam uma leitura. DDL na revisão `0224`. | Equipa KAMBÁ (redigido por agente) |
 | 1.378 | Janeiro 2027 | **Emenda (*proposta*), KAM-638 a KAM-648 e KAM-661: o que os testes exploratórios mudaram.** §3.237 nova: tirar um produto da venda, os mais baratos da loja, três avisos da conversa, a entrega de quem passou por levantar, o nome e a língua do atendimento, e as contas que mudaram sem prova. §3.31: a versão 1.31.1 do grafo. §3.186: o valor `retirado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.379 | Janeiro 2027 | **Emenda (*proposta*), KAM-652: a entrada na página dos gestores.** §3.238 nova: as variáveis do processo, o cookie, a tabela `platform.gestao_entradas` e a função que a escreve. DDL na revisão `0225`. | Equipa KAMBÁ (redigido por agente) |
+| 1.380 | Janeiro 2027 | **Emenda (*proposta*), KAM-653: a rede privada das pessoas e a entrada da página dos gestores.** §3.239 nova: as duas chaves do `instalar.sh`, a rede, os perfis de um aparelho e o que liga a página. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

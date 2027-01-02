@@ -94,7 +94,8 @@ def do_servico(dados: Mapping[str, str], objectos: Iterable[Mapping], segredos: 
     # Uma chave opcional que nunca existiu nao tem numero; ganha um quando nascer, e o servico troca-se.
     if any(c is None or (c not in chaves and not opcional) for c, opcional in lidas):
         return inteira
-    return str(max((chaves[c] for c, _ in lidas if c in chaves), default=inteira))
+    # KAM-653: quem so le uma que ainda nao existe nao se troca pelas outras; sem registo que valha, conta o Secret inteiro.
+    return str(max((chaves[c] for c, _ in lidas if c in chaves), default="" if chaves else inteira))
 
 
 __all__ = ["SUBIR", "do_servico"]
