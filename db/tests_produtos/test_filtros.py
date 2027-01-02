@@ -39,9 +39,12 @@ class ComFicha(ComIndice):
             " ficha_origem = 'dono' WHERE tenant_id = %s AND sku = %s",
             (categoria, descricao, list(linhas), tenant, sku),
         )
+        self.reindexar(sku, tenant, com_ficha=com_ficha)
+
+    def reindexar(self, sku: str, tenant: str | None = None, *, com_ficha: bool = True) -> None:
         consumidor.consumir_evento(
             self.bd,
-            _envelope(tenant, "catalog.product_changed", {"sku": sku, "estado": "publicado"}),
+            _envelope(tenant or self.loja, "catalog.product_changed", {"sku": sku, "estado": "publicado"}),
             com_ficha=com_ficha,
         )
 

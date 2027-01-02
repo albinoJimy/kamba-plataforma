@@ -64,6 +64,7 @@ vale o instante do envio, que e quando a retoma comecou a responder.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextvars
 import datetime
 import json
@@ -72,6 +73,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from kamba_core import tenant_guard
+from kamba_core.idx.ajuda import MARCA_DE_TIPO, tipo_da_loja
 from kamba_core.storage import ChaveForaDoTenantError, ChaveInvalidaError, Ctx
 from kamba_core.storage.chave import chave_do_ctx
 
@@ -262,6 +264,54 @@ TITULO_DA_CATEGORIA: Final = {
     "servicos": "Serviços",
     "material_construcao": "Material de construção",
 }
+
+
+
+def titulo_da_categoria(valor: str) -> str | None:
+    """O titulo de uma categoria, ou do tipo que a loja escreveu (`tipo:{texto}`, KAM-668); `None` do que nao e nosso."""
+    tipo = tipo_da_loja(valor)
+    if tipo is None:
+        return TITULO_DA_CATEGORIA.get(valor)
+    from .validador.render import MAXIMO_DO_TITULO_DE_LINHA as maximo
+
+    return tipo if len(tipo) <= maximo else f"{tipo[: maximo - 1].rstrip(' ,/(&-')}…"
+
+
+def id_da_categoria(valor: str) -> str:
+    """O `id` da linha. Um tipo vai em base64: um `id` so leva letras sem acento (`FORMA_DO_BOTAO`), e o canal larga os outros.
+
+    >>> id_da_categoria("moda"), categoria_do_id(id_da_categoria("tipo:Portáteis"))
+    ('cat:moda', 'tipo:Portáteis')
+    """
+    tipo = tipo_da_loja(valor)
+    if tipo is None:
+        return f"{PREFIXO_DA_CATEGORIA}{valor}"
+    return f"{PREFIXO_DA_CATEGORIA}{MARCA_DE_TIPO}{base64.urlsafe_b64encode(tipo.encode()).decode().rstrip('=')}"
+
+
+def categoria_do_id(identificador: str) -> str | None:
+    """A categoria, ou o tipo por extenso, de um `id` nosso; `None` de qualquer outro."""
+    valor = identificador.removeprefix(PREFIXO_DA_CATEGORIA)
+    if valor == identificador:
+        return None
+    if valor.startswith(MARCA_DE_TIPO):
+        cru = valor.removeprefix(MARCA_DE_TIPO)
+        try:
+            valor = MARCA_DE_TIPO + base64.urlsafe_b64decode(cru + "=" * (-len(cru) % 4)).decode()
+        except ValueError:
+            return None
+    return valor if titulo_da_categoria(valor) is not None else None
+
+
+def detalhe_da_categoria(identificador: str) -> str:
+    """O tipo por extenso, quando o titulo o cortou: dois compridos podem acabar com o mesmo titulo."""
+    tipo = tipo_da_loja(categoria_do_id(identificador) or "")
+    if tipo is None or titulo_da_categoria(f"{MARCA_DE_TIPO}{tipo}") == tipo:
+        return ""
+    from .validador.render import MAXIMO_DA_DESCRICAO as maximo
+
+    return tipo if len(tipo) <= maximo else f"{tipo[: maximo - 1].rstrip()}…"
+
 
 #: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
 #: menu sao as do modo degradado (`degradado/textos.py`).
@@ -509,7 +559,7 @@ def titulo_do_botao(identificador: str) -> str:
     if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
         return TITULO_DA_FORMA
     if identificador.startswith(PREFIXO_DA_CATEGORIA):
-        titulo = TITULO_DA_CATEGORIA.get(identificador[len(PREFIXO_DA_CATEGORIA) :])
+        titulo = titulo_da_categoria(categoria_do_id(identificador) or "")
         if titulo is not None:
             return titulo
     if identificador.startswith(PREFIXO_DA_FALTA):

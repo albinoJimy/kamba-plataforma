@@ -34,6 +34,9 @@ do KAM-388, e a marca que elas dizem ganha a do lexico. Um documento escrito com
 `caracteristicas_canon` nao nula, ainda que vazia: e por ela que o `reindexar` sabe quais faltam
 quando a flag se liga, e quais limpar quando se desliga.
 
+O **tipo** que a loja escreveu (KAM-668, a caracteristica «Tipo de produto») vai para a frente do nome no
+`nome_norm`: um «HP LaserJet» do tipo «Impressoras» procura-se como se se chamasse «Impressoras HP LaserJet».
+
 ## Os produtos com variantes (KAM-389)
 
 Uma combinacao **nao tem documento**: dez cores do mesmo polo enchiam a lista do cliente com o mesmo
@@ -71,7 +74,7 @@ from kamba_core.eventos.consumo import (
     consumir,
 )
 
-from .filtros import normalizar_ficha
+from .filtros import com_o_tipo, normalizar_ficha
 from .lexico import consultar, ler_lexico, ler_versoes
 from .normalizacao import Lexico, normalizar_documento
 
@@ -281,19 +284,22 @@ def _linha_do_documento(
     sku: str, linha: Mapping[str, object], lexico: Lexico, com_ficha: bool
 ) -> tuple[object, ...]:
     """Os parametros de uma `_LINHA_A_ESCREVER`, de uma oferta viva."""
-    documento = normalizar_documento(str(linha["nome"]), lexico)
-    marca, categoria, descr, caracteristicas = documento.marca_canon, None, "", None
+    nome = str(linha["nome"])
+    marca, categoria, descr, caracteristicas = None, None, "", None
     if com_ficha:
         ficha = normalizar_ficha(
             linha["descricao"],  # type: ignore[arg-type]
             [*(linha["caracteristicas"] or ()), *(linha["das_variantes"] or ())],  # type: ignore[misc]
             lexico,
         )
-        marca = ficha.marca or marca
+        marca = ficha.marca
+        if ficha.tipo is not None:
+            nome = com_o_tipo(nome, ficha.tipo)
         categoria = linha["categoria"]
         descr, caracteristicas = ficha.descr_norm, list(ficha.caracteristicas)
+    documento = normalizar_documento(nome, lexico)
     return (
-        sku, documento.nome_norm, marca, categoria, descr, caracteristicas, bool(linha["publicado"])
+        sku, documento.nome_norm, marca or documento.marca_canon, categoria, descr, caracteristicas, bool(linha["publicado"])
     )
 
 

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from kamba_core.catalogo.categorias import NOMES
+from kamba_core.idx.ajuda import tipo_da_loja
 from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 
 from ...saida import OPCAO_O_QUE_VENDE, PREFIXO_DA_CATEGORIA, PREFIXO_DE_MAIS
@@ -136,8 +137,9 @@ def retrieve(deps: Dependencias):
             paginacao = {"cursor": continuacao["cursor"], "limite": LIMITE_DA_PAGINA}
             total_anterior = int(continuacao.get("total") or 0)
         else:
-            # KAM-387: uma categoria tocada pesquisa-se pelo nome que a pede inteira (KAM-386).
-            query = NOMES[categoria][0] if categoria else _query_de(_texto_a_tratar(estado))
+            # KAM-387: uma categoria tocada pesquisa-se pelo nome que a pede inteira (KAM-386), e um tipo
+            # pelo texto da loja (KAM-668).
+            query = (tipo_da_loja(categoria) or NOMES[categoria][0]) if categoria else _query_de(_texto_a_tratar(estado))
             paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if paginar else None
             total_anterior = 0
         pelo_preco = None

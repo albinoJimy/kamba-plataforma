@@ -580,7 +580,7 @@ def diz_o_nome(tipos: Iterable[str], nome: str) -> bool:
 def _plurais(palavra: str) -> tuple[str, ...]:
     """A palavra e os plurais que o `_singular` traz de volta a ela."""
     formas = [palavra, palavra + "s"]
-    for singular, plural in (("al", "ais"), ("el", "eis"), ("ol", "ois"), ("ul", "uis"), ("ao", "oes"), ("m", "ns")):
+    for singular, plural in (("al", "ais"), ("el", "eis"), ("ol", "ois"), ("ul", "uis"), ("til", "teis"), ("ao", "oes"), ("m", "ns")):
         if palavra.endswith(singular):
             formas.append(palavra.removesuffix(singular) + plural)
     return tuple(formas)

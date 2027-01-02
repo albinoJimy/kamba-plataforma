@@ -904,10 +904,12 @@ class TestPagamentoDepoisDoRegisto(unittest.TestCase):
         servidor = com_conversa()
         servidor.conversas[0].resposta_por_entregar = True
         consumidor = self.consumidor(servidor, SaidaPelaOrdem())
-        for tentativas in (1, 2, 3):
-            with self.subTest(tentativas=tentativas), self.assertRaises(EntregaPorRepetir) as adiada:
-                asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=tentativas)))
-            self.assertEqual(adiada.exception.atraso_ms, atraso_da_tentativa_do_consumidor(tentativas))
+        # Os degraus da escada, e a volta dos 12 s que o KAM-680 pos entre os 6 e os 36.
+        for tentativas, atraso_ms in ((1, 1_000), (2, 5_000), (3, 6_000)):
+            with self.subTest(tentativas=tentativas):
+                with self.assertRaises(EntregaPorRepetir) as adiada:
+                    asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=tentativas)))
+                self.assertEqual(adiada.exception.atraso_ms, atraso_ms)
 
     def test_o_tecto_larga_a_espera_antes_de_a_escada_acabar_na_dlq(self) -> None:
         """Com o tecto no SQL, a tentativa que chega depois dele ja nao ve o registo por entregar."""

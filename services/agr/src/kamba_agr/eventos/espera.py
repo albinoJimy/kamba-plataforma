@@ -24,16 +24,19 @@ _FORMA: Final = re.compile(r"[0-9]{1,15}")
 #: Uma hora mais velha do que isto nao e de uma espera: a escada inteira leva treze minutos. *Proposta*.
 VALIDADE_S: Final = 3_600
 
-#: KAM-680. O `outbound` reenvia 60 s depois uma resposta que nao saiu (`ESPERA_DO_REENVIO_S`): logo a seguir ja
-#: se sabe o que lhe aconteceu, e sem esta volta so se via no tecto. *Proposta*.
+#: KAM-680. O `outbound` reenvia uma resposta que nao saiu: 3 s depois, se a Meta recusou o que ela leva, e 60 s nos
+#: outros casos (`resposta/efeito.ts`). Logo a seguir ja se sabe o que lhe aconteceu, e sem estas voltas so se via mais
+#: tarde. A primeira deixa caber uma recusa lenta, ou a da imagem e a do texto. *Propostas*.
+DEPOIS_DA_RECUSA_S: Final = 12.0
 DEPOIS_DO_REENVIO_S: Final = 66.0
 
 #: Quando se volta a ver, em segundos desde a primeira espera: os degraus da escada, ate ao tecto.
-VOLTAS_S: Final = (
+VOLTAS_S: Final = tuple(sorted((
     *(ate for ate in accumulate(ms / 1_000 for ms in ESCADA_DO_CONSUMIDOR) if ate < DEPOIS_DO_REENVIO_S),
+    DEPOIS_DA_RECUSA_S,
     DEPOIS_DO_REENVIO_S,
     float(TECTO_DA_ESPERA_S),
-)
+)))
 
 
 @dataclass(frozen=True, slots=True)

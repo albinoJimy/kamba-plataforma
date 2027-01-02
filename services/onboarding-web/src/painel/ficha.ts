@@ -106,6 +106,7 @@ export function seccaoDaFicha(sku: string, ficha: Ficha | null): string {
   // A quebra a seguir ao `<textarea>` é a que o HTML come: sem ela perdia-se uma do dono.
   return `<form class="ficha cartao" data-sku="${escapar(sku)}" data-versao="${escapar(ficha.versao)}"><h2>Detalhes do produto</h2>
 ${corrigir}<p>O cliente lê-os no WhatsApp quando toca em «Ver detalhes». Uma linha com descontos, prazos de entrega, o código do produto ou comparações com outras lojas não lhe chega. ${origem}</p>
+<p>Para o cliente encontrar o produto pelo que ele é, escreva também o tipo: «Tipo de produto: Impressora».</p>
 <label>Descrição <textarea name="descricao" rows="4" maxlength="300">
 ${escapar(ficha.descricao ?? "")}</textarea></label>
 <label>Características, uma por linha <textarea name="caracteristicas" rows="5" placeholder="Cor: azul">

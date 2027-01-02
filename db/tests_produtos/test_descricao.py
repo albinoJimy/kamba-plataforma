@@ -241,7 +241,7 @@ class TestDescricao(ComFicha):
         """O ensaio de cima mede tempo, e numa maquina rapida passa tambem sem a proteccao: aqui ve-se que ela esta posta."""
         self.casa()
         leitura = descricao.SQL_DO_TIPO.replace(
-            "AS com_o_pedido\n", "AS com_o_pedido, 1 / (current_setting('enable_nestloop') = 'off')::int AS sem_cruzar\n", 1)
+            "AS com_o_pedido,\n", "AS com_o_pedido, 1 / (current_setting('enable_nestloop') = 'off')::int AS sem_cruzar,\n", 1)
         self.assertNotEqual(leitura, descricao.SQL_DO_TIPO)
         antes = self.procurar("algo para segurar as calças", esgotados_no_fim=True)
         with mock.patch.object(descricao, "SQL_DO_TIPO", leitura):

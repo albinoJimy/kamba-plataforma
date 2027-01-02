@@ -71,7 +71,7 @@ from typing import Any, Final
 from kamba_core.tenant_guard import tx
 
 from . import lexico as lexico_mod
-from .filtros import Filtros, Produto, extrair, negadas, tsquery
+from .filtros import PREFIXO_DO_TIPO, Filtros, Produto, enumeradas, extrair, negadas, tsquery
 from .embeddings import SQL_MODELOS_DO_INDICE, ConsultaVectorial, modelo_do_indice
 from .normalizacao import SEPARADOR_OR, Normalizacao, normalizar
 from .numeros import MAXIMO_BIGINT
@@ -186,6 +186,13 @@ LARGAVEIS: Final = {"caracteristicas": 1, "categoria": 2, "marca": 4, "preco": 8
 #: pode ficar de fora. Reve-se quando uma loja passar os 2 000 produtos.
 CANDIDATOS_COM_FILTROS: Final = 200
 
+#: A primeira palavra do nome do artigo, como o indice a escreve. Quem pede «óleo de palma» quer o «Óleo de palma»,
+#: mesmo que a loja lhe tenha posto o tipo «Mercearia» e a outro o tipo «Óleos» (KAM-668).
+PRIMEIRA_DO_NOME: Final = (
+    "coalesce(substring(translate(lower(v.nome), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')"
+    " from '[[:alnum:]]+'), '')"
+)
+
 #: A consulta do §6.3 com os filtros do pedido (KAM-386). Uma so ida a base: cada candidato leva a
 #: soma do que falha, e ficam os da menor. Um filtro que nao se pediu vai nulo e nao falha. Um
 #: produto sem categoria escrita nao falha a categoria: chegou aqui pelas palavras dela. Quando o
@@ -201,7 +208,11 @@ SQL_COM_FILTROS: Final = f"""
                   OR NOT COALESCE(d.caracteristicas_canon, '{{}}') @> %s::text[] THEN 1 ELSE 0 END
          + CASE WHEN d.categoria_canon <> %s::text THEN 2 ELSE 0 END
          + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 4 ELSE 0 END
-         + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 16 ELSE 0 END AS falha
+         + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE
+                  OR EXISTS (SELECT FROM unnest(d.caracteristicas_canon) AS t(tipo)
+                              WHERE starts_with(t.tipo, '{PREFIXO_DO_TIPO}') AND t.tipo <> ALL (%s::text[])
+                                AND {PRIMEIRA_DO_NOME} <> ALL (%s::text[]))
+                THEN 16 ELSE 0 END AS falha
       FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
                           %s, %s, %s::halfvec, {CANDIDATOS_COM_FILTROS}) c
       JOIN idx.search_doc d ON d.doc_id = c.o_doc_id
@@ -426,6 +437,8 @@ class Procura:
     filtros: Filtros | None = None
     #: KAM-415: as linhas sao do tipo que o cliente descreveu, e nao das palavras que ele escreveu.
     descrito: bool = False
+    #: KAM-668: a loja escreveu o tipo que o cliente pediu, e as linhas sao desse tipo.
+    do_tipo: bool = False
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -538,12 +551,15 @@ def procurar(
         tecto = _mais_apertado(max_preco_minor, restricoes.max_preco_minor)
         filtros, produto, q_or = Filtros(), Produto(), pergunta.q_or
         if com_filtros:
+            conhecidos = cache.conhecidos(cursor, tenant)
             filtros, produto = extrair(
-                pergunta, cache.conhecidos(cursor, tenant), vocabulario, negadas(texto)
+                pergunta, conhecidos, vocabulario, negadas(texto), enumeradas(texto)
             )
             filtros = replace(filtros, max_preco_minor=tecto)
-            q_or = SEPARADOR_OR.join(produto.termos)
-            com_filtros = filtros.algum or bool(produto.palavras)
+            # Numa loja com tipos, tambem a palavra como ela a escreveu: «portátil» e «Portáteis» tem radicais diferentes.
+            do_tipo = produto.palavras if conhecidos.tipos and produto.no_nome else ()
+            q_or = SEPARADOR_OR.join(dict.fromkeys((*produto.termos, *do_tipo)))
+            com_filtros = filtros.algum or bool(produto.palavras) or bool(produto.tipos)
             if not com_filtros and not produto.desconhecido and qvec is None:
                 # «Quero comprar esse»: nao ha nada que procurar, diga uma descricao o que disser.
                 return Procura(pergunta, ())
@@ -565,15 +581,18 @@ def procurar(
             marcas = _todas(tsquery(filtros.marcas, "A"), recusa=tsquery(filtros.sem_marcas, "A"))
             caracteristicas = _todas(
                 *(tsquery(g, "AC") for g in filtros.caracteristicas),
+                tsquery(produto.e_mais, "A"),
                 recusa=tsquery(filtros.sem_caracteristicas, "AC"),
             )
             do_produto = tsquery(produto.palavras, "A" if produto.no_nome else "")
             condicoes = (
-                caracteristicas or filtros.com_nao or None, filtros.categoria, marcas, do_produto
+                caracteristicas or filtros.com_nao or None, filtros.categoria, marcas,
+                do_produto or produto.tipos or None,
             )
             parametros = [
                 tecto, restricoes.min_preco_minor, caracteristicas, list(filtros.com_nao),
-                filtros.categoria, marcas, do_produto, *parametros,
+                filtros.categoria, marcas, do_produto, list(produto.tipos) or None, list(produto.palavras),
+                *parametros,
             ]
         else:
             parametros += [tecto, tecto, *(restricoes.min_preco_minor,) * 2]
@@ -614,7 +633,7 @@ def procurar(
             condicao is not None and not falha & bit
             for condicao, bit in zip(condicoes, (1, 2, 4, 16), strict=True)
         )
-        nomeado = produto.no_nome or bool(filtros.marcas)
+        nomeado = produto.no_nome or bool(filtros.marcas) or bool(produto.tipos)
         so_parecidos = bool(largados) or not nomeado
     ha_mais = False
     proximo: str | None = None
@@ -645,6 +664,7 @@ def procurar(
         casam=casam,
         so_parecidos=so_parecidos,
         filtros=filtros if com_filtros else None,
+        do_tipo=bool(linhas) and bool(produto.tipos) and "produto" not in largados,
     )
 
 

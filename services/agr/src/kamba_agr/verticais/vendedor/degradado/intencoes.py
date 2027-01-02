@@ -84,8 +84,8 @@ from ....saida import (
     PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_RESTO,
     PREFIXO_DE_OUTRO_MEIO,
-    TITULO_DA_CATEGORIA,
     TITULO_DA_SAIDA,
+    categoria_do_id,
     meio_e_referencia,
 )
 from ....validador.render import (
@@ -201,7 +201,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             sku, _, resto = valor.partition(":")
             return (prefixo, valor) if _SKU_DO_ID.fullmatch(sku) and _VALOR_DO_ID.fullmatch(resto) else None
         if prefixo == PREFIXO_DA_CATEGORIA:
-            return (prefixo, valor) if valor in TITULO_DA_CATEGORIA else None
+            categoria = categoria_do_id(botao)
+            return (prefixo, categoria) if categoria is not None else None
         if prefixo == PREFIXO_DA_FALTA:
             return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
         if prefixo == PREFIXO_DA_CORRECCAO:

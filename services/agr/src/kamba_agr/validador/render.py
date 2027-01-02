@@ -98,6 +98,7 @@ from ..saida import (
     TITULO_DE_MAIS,
     TITULO_DE_REMOVER,
     TITULOS,
+    detalhe_da_categoria,
     titulo_do_botao,
 )
 from ..escolhas import PREFIXO_DE_PAGO, Opcao, Pergunta, traduzir
@@ -797,7 +798,7 @@ def _pergunta(
         raise BlocoInvalidoError("um bloco `pergunta` diz o nome da pergunta declarada")
     do_conjunto = _lista(bloco, facts, por_sku) if bloco.get("opcoes") is not None else ()
     try:
-        opcoes = tuple(Opcao(i, titulo_do_botao(i)) for i in bloco.get("ids") or ())
+        opcoes = tuple(Opcao(i, titulo_do_botao(i), detalhe_da_categoria(i)) for i in bloco.get("ids") or ())
         opcoes += tuple(Opcao(l["id"], l["titulo"], l.get("descricao", "")) for l in do_conjunto)
         saidas = tuple(Opcao(i, titulo_do_botao(i)) for i in bloco.get("saidas") or ())
         declaracao = Pergunta(

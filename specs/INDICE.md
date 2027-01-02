@@ -492,7 +492,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-415 | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | 1 | KAM-386, ext:KAM-105 |
 | KAM-536 | Um modelo pequeno, no nosso servidor, acha o que a lista da pesquisa por descrição não conhece | feature | L | P3 | 1 | KAM-415 |
 | KAM-623 | Quem se magoou ou engoliu alguma coisa não recebe da pesquisa o que lhe faz mal | fix | S | P2 | 1 | KAM-415 |
-| KAM-668 | Quem pergunta por «portátil» ou «impressora» vê o que a loja tem desse tipo | feature | M | P2 | 1 | KAM-667 |
+| KAM-668 | Quem pergunta por «portátil» ou «impressora» vê o que a loja tem desse tipo | feature | M | P1 | 1 | KAM-667 |
 
 ### EPIC-07 — Segurança e Conformidade
 
