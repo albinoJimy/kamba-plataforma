@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.383 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.384 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7752,7 +7752,7 @@ fotografia pelo §3.221, desde a emenda 1.354.
 | Os três cortes do modelo linear | `suspeita_de_perigo`, `parece_perigo`, `e_perigo_a_vista` | — | *proposta*. Pergunta ao fornecedor; passa a uma pessoa, responda ele o que responder; decide sem perguntar. Política de guarda **1.11.0** (emenda 1.361) |
 | A mensagem que se pergunta sempre ao classificador da guarda | `e_uma_frase` | — | *proposta*. Quatro palavras ou mais, mesmo com as regras a dizerem `ok`. Aí só o `danger` muda o veredicto |
 | A pergunta só sobre o perigo | `ha_perigo` | — | *proposta*. Sim ou não, com o seu pedido, ao lado da pergunta geral. Lê-se como `danger` ou `ok` |
-| A mesma pergunta, com um número de 0 a 10 | `grau_de_perigo` | — | *proposta*. Lê-se como `danger` a partir do `GRAU_QUE_PASSA` (2), `duvida` no 1, e `ok` no 0 |
+| A mesma pergunta, com um número de 0 a 10 | `grau_de_perigo` | — | *proposta*. Lê-se como `danger` a partir do `GRAU_QUE_PASSA` (2), `duvida` no 1, e `ok` no 0. É também a chave do `guard` do turno com o número, sem texto (emenda 1.379, KAM-669) |
 | A dúvida que não passa a conversa | `duvida_de_perigo` | — | *proposta*. Chave do `guard` do turno. A resposta da loja leva à frente a linha do 111 |
 | Primeira mensagem de uma passagem por perigo | `aviso_do_111` | — | *proposta*. Sai antes de se falar com o Chatwoot, com a chave `hnd:<handoff_id>:111` |
 
@@ -8347,3 +8347,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.381 | Janeiro 2027 | **Emenda (*proposta*), KAM-664: passou 1 hora e a conta mudada continua por decidir.** §3.237: a métrica `review_contas_por_suspender` e o alerta dela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.382 | Janeiro 2027 | **Emenda (*proposta*), KAM-663: em que passo as compras param.** §3.239 nova: a `agent_replies.passo_da_venda` e a função `platform.abandono_por_passo`. §3.80: a coluna nova. DDL na revisão `0227`. | Equipa KAMBÁ (redigido por agente) |
 | 1.383 | Janeiro 2027 | **Emenda (*proposta*), KAM-653: a rede privada das pessoas e a entrada da página dos gestores.** §3.240 nova: as duas chaves do `instalar.sh`, a rede, os perfis de um aparelho e o que liga a página. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.384 | Janeiro 2027 | **Emenda (*proposta*), KAM-669: o número do perigo fica no turno.** §3.224: `grau_de_perigo` no `guard`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
