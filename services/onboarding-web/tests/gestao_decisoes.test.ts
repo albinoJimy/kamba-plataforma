@@ -367,10 +367,12 @@ test("os documentos abrem-se com a chave da pessoa, cada um com a sua chave, e v
   const chaves = [...texto.matchAll(/data-chave="([^"]+)"/g)].map((m) => m[1] as string);
   assert.deepEqual(chaves, (REGISTO["documentos"] as Linha[]).map((d) => createHash("sha256").update(Buffer.from(assinado.assinatura, "base64url")).update(String(d["id"])).digest("base64url")));
   assert.doesNotMatch(texto, /download|<img|<a[^>]+href="(?:data|blob)/);
-  assert.match(texto, new RegExp(`href="/decidir/documentos/${ID}/aprovar-caso" target="_blank"`));
+  assert.match(texto, new RegExp(`href="/decidir/documentos/${ID}/aprovar-caso\\?vista=${REGISTO["vista"]}" target="_blank"`));
   const script = /<script nonce="[0-9a-f]{32}">([\s\S]*)<\/script>/.exec(texto)?.[1] as string;
   assert.doesNotThrow(() => new Function(script));
-  assert.match(script, /pagehide[\s\S]*limpar/);
+  assert.match(script, /,600000\)[\s\S]*contextmenu[\s\S]*pagehide[\s\S]*apagar/);
+  assert.match(texto, /@media print\{canvas\{display:none/);
+  assert.match(texto, /Já ficou escrito que os viu/);
 
   const buscar = (corpo: unknown, cookie = lia, origin = ORIGEM) =>
     a.app.request(`${ORIGEM}/documento`, { method: "POST", headers: { origin, cookie, "content-type": "application/json" }, body: JSON.stringify(corpo) });
@@ -382,8 +384,9 @@ test("os documentos abrem-se com a chave da pessoa, cada um com a sua chave, e v
   ] as const) assert.equal((await buscar(corpo, cookie, origem)).status, estado, JSON.stringify(corpo)?.slice(0, 40));
   assert.deepEqual(pedidas, []);
   const dado = await buscar({ chave: chaves[0] });
-  assert.deepEqual([dado.status, await dado.text(), dado.headers.get("cache-control"), dado.headers.get("content-type"), dado.headers.get("content-disposition")],
-    [200, "páginas", "no-store", "application/octet-stream", null]);
+  assert.deepEqual([dado.status, await dado.text(), dado.headers.get("cache-control"), dado.headers.get("content-type"), dado.headers.get("content-disposition"),
+    dado.headers.get("x-content-type-options"), dado.headers.get("cross-origin-resource-policy")],
+    [200, "páginas", "no-store", "application/octet-stream", null, "nosniff", "same-origin"]);
   await buscar({ chave: chaves[1] });
   assert.equal((await buscar({ chave: chaves[1] })).status, 404, "gasta, ou fora do prazo");
   assert.deepEqual(pedidas, [chaves[0], chaves[1], chaves[1]]);
@@ -419,6 +422,44 @@ test("pedir outro documento diz qual, e assina-o; quem já decidiu não abre o r
   const dela = ambiente({ documentos: [{ ...REGISTO, recurso: true, decidiram: [revisorDe("lia")] }] }, LISTA, async () => null);
   const cookie = await dela.entrar(LIA);
   for (const onde of [VER, `/decidir/documentos/${ID}/aprovar-caso`]) assert.equal((await dela.ver(onde, cookie)).estado, 404, onde);
+});
+
+test("um documento chegado depois de se verem os outros não se aprova sem o ver, e dois do mesmo tipo distinguem-se", async () => {
+  const linhas = { documentos: [REGISTO] };
+  const a = ambiente(linhas, LISTA, async () => null);
+  const lia = await a.entrar(LIA);
+  const ficha = await a.ver(VER, lia), pedido = valor(ficha.texto, "pedido");
+  const bi = (REGISTO["documentos"] as Linha[])[0] as Linha;
+  const novo = { ...REGISTO, vista: "e".repeat(64), documentos: [{ ...bi, segundos: 900, marcas: ["ilegivel"] }, { ...bi, id: "55555555-5555-4555-8555-555555555555" }] };
+  const aprovar = `/decidir/documentos/${ID}/aprovar-caso`;
+  assert.match((await a.ver(`${aprovar}?vista=${REGISTO["vista"]}`, lia)).texto, /<form class="ficha"/);
+  linhas.documentos = [novo];
+  assert.match((await a.ver(`${aprovar}?vista=${REGISTO["vista"]}`, lia)).texto, /O caso mudou desde que pediu os documentos/);
+  // Chegou enquanto a base abria os outros: nao se mostra metade.
+  a.dar("documento_aberto");
+  const tarde = await (await a.enviar("/assinar", { pedido, ...responder(LIA, desafioDo(pedido)) }, lia)).text();
+  assert.match(tarde, /O caso mudou desde que pediu os documentos/);
+  assert.doesNotMatch(tarde, /data-chave/);
+  const outra = valor((await a.ver(VER, lia)).texto, "pedido");
+  a.dar("documento_aberto");
+  const texto = await (await a.enviar("/assinar", { pedido: outra, ...responder(LIA, desafioDo(outra)) }, lia)).text();
+  assert.deepEqual([...texto.matchAll(/<h2>Bilhete de identidade<\/h2><p class="leve">([^<]+)</g)].map((m) => m[1]),
+    ["há 15 minutos, anterior: o dono já mandou outro. Aviso: não se conseguiu ler", "há 1 minuto, o mais recente"]);
+});
+
+test("sem documentos não se manda vê-los, e uma avaria ao abrir não escreve no registo o que falhou", async () => {
+  const a = ambiente({ documentos: [{ ...REGISTO, tipo: "categoria", documentos: null }] }, LISTA, async () => { throw new Error("segredo do documento"); });
+  const lia = await a.entrar(LIA);
+  const caso = (await a.ver(`/caso/documentos/${ID}`, lia)).texto;
+  assert.match(caso, /não tem documentos para ver/);
+  assert.match(caso, /Se não faltar mais nada no registo, o dono sabe-o/);
+  const r = await a.app.request(`${ORIGEM}/documento`, { method: "POST", headers: { origin: ORIGEM, cookie: lia, "content-type": "application/json" }, body: JSON.stringify({ chave: "k".repeat(43) }) });
+  assert.deepEqual([r.status, await r.json()], [503, {}]);
+  assert.equal(a.falhas.length, 1);
+  assert.doesNotMatch(a.falhas.join(), /segredo/);
+  // Uma so aprovacao num risco normal nao espera por outra.
+  const so = ambiente({ documentos: [{ ...REGISTO, aprovaram: [revisorDe("eva")] }] }, LISTA, async () => null);
+  assert.doesNotMatch((await so.ver(`/caso/documentos/${ID}`, await so.entrar(LIA))).texto, /Já aprovou/);
 });
 
 test("o documento pede-se ao onboarding-web pela chave, e só uma resposta certa passa", async () => {

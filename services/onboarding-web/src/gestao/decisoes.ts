@@ -182,7 +182,7 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   anomalia_desconhecida: nada("Isto já não está à espera."),
   documento_aberto: { como: "feito", texto: "Os documentos abriram-se." },
   documento_desconhecido: nada("Este registo já não tem documentos para abrir."),
-  registo_aprovado: { como: "a_aplicar", texto: "Dentro de minutos o dono sabe-o por SMS e na página do registo. A loja só segue com os contratos aceites." },
+  registo_aprovado: { como: "a_aplicar", texto: "Se não faltar mais nada no registo, o dono sabe-o por SMS dentro de minutos. A loja só segue com os contratos aceites." },
   registo_recusado: { como: "a_aplicar", texto: "Dentro de minutos o dono sabe-o por SMS e na página do registo, com um texto fixo." },
   registo_documento_pedido: { como: "a_aplicar", texto: "Dentro de minutos o dono recebe o pedido por SMS, e manda o documento na página do registo." },
   registo_ja_decidido: nada("Alguém já decidiu este registo."),

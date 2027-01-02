@@ -37,7 +37,8 @@ const TALVEZ_ENTREGUE: Partial<Record<RecusaDoPorteiro, string>> = {
 const comoSeVe = (resposta: string): string =>
   resposta === "ver-documentos" ? "Peça os documentos outra vez: pedi-los duas vezes não faz mal."
     : resposta === "parar" ? "Veja em «Confirmações paradas» se a loja já lá está: se não estiver, responda outra vez."
-    : ["libertar", "retomar", "aprovar-caso"].includes(resposta) ? "Veja o caso: se disser que já aprovou, ou se já estiver decidido, ficou. Se não, responda outra vez."
+    : resposta === "aprovar-caso" ? "Veja o caso: se disser que já aprovou, ou se já não estiver à espera, ficou. Se não, responda outra vez."
+    : resposta === "libertar" || resposta === "retomar" ? "Veja o caso: se disser que já aprovou, ou se já estiver decidido, ficou. Se não, responda outra vez."
     : resposta === "manter-numero" ? "O caso fica na lista de qualquer maneira, e responder outra vez não faz mal."
       : "Veja o caso: se ainda lá estiver por responder, responda outra vez.";
 
@@ -47,6 +48,11 @@ const VER: Opcao = {
   efeito: "Abrem-se aqui, uma vez, nos próximos cinco minutos. Fica escrito que foi você que os viu.",
 };
 const PARA_VER = "ver os documentos do registo";
+
+/** Um documento chegado depois de se abrirem os outros não se aprova sem o ver. */
+const mudouEntretanto = (nonce: string, caso: Caso): Resposta =>
+  [200, paginaSimples(nonce, "O caso mudou desde que pediu os documentos", "Nada ficou decidido. O dono pode ter mandado outro, ou outra pessoa pode ter respondido. Abra o caso e veja os documentos outra vez.",
+    [`/caso/${caso.lista}/${encodeURIComponent(caso.id)}`, "Ver o caso"])];
 
 /** Os factos que o formulário trouxe. Vieram do navegador: mostram-se, e não decidem nada. */
 function factosLidos(texto: string): readonly Facto[] {
@@ -93,7 +99,10 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
       return caso === undefined || opcao === undefined ? naoHa(nonce) : fazer(nonce, gestor, caso, opcao);
     });
 
-  app.get("/decidir/:lista/:id/:resposta", (c) => comCaso(c, async (nonce, gestor, caso, opcao) => [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", valor: "", prova: "", documento: "", erro: "" })]));
+  app.get("/decidir/:lista/:id/:resposta", (c) => comCaso(c, async (nonce, gestor, caso, opcao) =>
+    // A janela dos documentos diz o que lá se viu.
+    (c.req.query("vista") ?? caso.vista) !== caso.vista ? mudouEntretanto(nonce, caso)
+      : [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", valor: "", prova: "", documento: "", erro: "" })]));
 
   app.post("/decidir/:lista/:id/:resposta", (c) =>
     comCaso(c, async (nonce, gestor, caso, opcao) => {
@@ -135,7 +144,7 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
         });
         if ("desfecho" in r && r.desfecho === "documento_aberto") {
           const caso = await ler(listas, pedido.lista, pedido.caso, gestor);
-          return caso === undefined ? naoHa(nonce)
+          return caso === undefined ? naoHa(nonce) : caso.vista !== pedido.vista ? mudouEntretanto(nonce, caso)
             : [200, paginaDosDocumentos(nonce, gestor.pessoa, caso, (id) => chaveDoDocumento(campo(f, "assinatura"), id)), "com_pedidos"];
         }
         if ("desfecho" in r) return [200, paginaDoDesfecho(nonce, gestor.pessoa, desfechoDe(r.desfecho), pedido)];

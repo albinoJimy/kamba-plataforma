@@ -17,6 +17,9 @@ Uma assinatura abre os documentos de um caso, e a `revisao_documentos_abrir` dei
 
 **A chave de cada documento sai da assinatura**: e o SHA-256 dela e do identificador do documento, em base64 de URL. Sabem-na
 quem assinou, a pagina e o porteiro, sem a base ter de devolver um segredo. Serve uma vez e cinco minutos, como a da consola.
+
+Quem le as assinaturas fazia a mesma conta. Por isso a `gestao_assinaturas_ler`, do papel de auditoria, so mostra uma que abriu
+documentos depois de passarem os cinco minutos.
 """
 
 from __future__ import annotations
@@ -33,6 +36,11 @@ fase = "expand"
 DECIDIR = "platform.gestao_decidir(text, text, bytea, bytea, bytea, bytea)"
 COM_VISTA = "platform.gestao_com_vista(text)"
 LER = "platform.revisao_documentos_ler()"
+ASSINATURAS = "platform.gestao_assinaturas_ler(timestamptz)"
+
+DESDE = "FROM platform.gestao_assinaturas a WHERE a.feita_at >= p_desde),"
+DESDE_NOVO = """FROM platform.gestao_assinaturas a WHERE a.feita_at >= p_desde
+                AND (a.desfecho <> 'documento_aberto' OR a.feita_at < now() - interval '5 minutes')),"""
 
 LISTA = "('parar', 'casos')"
 LISTA_NOVO = ("('ver-documentos', 'documentos'), ('aprovar-caso', 'documentos'), ('recusar-caso', 'documentos'), "
@@ -111,6 +119,7 @@ def upgrade() -> None:
     _trocar(LER, DOCUMENTOS, DOCUMENTOS_NOVO)
     _trocar(COM_VISTA, LINHAS, LINHAS_NOVO)
     _trocar(COM_VISTA, TEXTO, TEXTO_NOVO)
+    _trocar(ASSINATURAS, DESDE, DESDE_NOVO)
     _trocar(DECIDIR, LISTA, LISTA_NOVO)
     _trocar(DECIDIR, VERIFICAR, VERIFICAR_NOVO)
     _trocar(DECIDIR, TRANCA, TRANCA_NOVO)
@@ -124,6 +133,7 @@ def downgrade() -> None:
     _trocar(DECIDIR, TRANCA_NOVO, TRANCA)
     _trocar(DECIDIR, VERIFICAR_NOVO, VERIFICAR)
     _trocar(DECIDIR, LISTA_NOVO, LISTA)
+    _trocar(ASSINATURAS, DESDE_NOVO, DESDE)
     _trocar(COM_VISTA, TEXTO_NOVO, TEXTO)
     _trocar(COM_VISTA, LINHAS_NOVO, LINHAS)
     _trocar(LER, DOCUMENTOS_NOVO, DOCUMENTOS)

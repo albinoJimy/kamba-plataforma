@@ -222,27 +222,28 @@ export function paginaDaAssinatura(nonce: string, c: Caso, r: Resposta, p: Pedid
 <p class="leve">Tem cinco minutos. Referência do caso: <code>${c.id}</code></p>${voltarAoCaso(c)}${guiao(nonce, ASSINAR)}`);
 }
 
-/** Um documento de cada vez, porque o conversor é um só. Apagam-se ao sair da página, e ao fim de dez minutos (*proposta*). */
+/** Um documento de cada vez, porque o conversor é um só. Cada um apaga-se ao sair da página, e dez minutos depois de se abrir (*proposta*).
+ * Tira-se o «Guardar imagem» do botão direito: não impede quem queira, e o `docs/gestao.md` §6 di-lo. */
 const MOSTRAR = `
-const todos=[...document.querySelectorAll("[data-chave]")],limpar=t=>todos.forEach(s=>{s.querySelector("div").replaceChildren();s.querySelector("p").textContent=t});
-(async()=>{for(const s of todos){const aviso=s.querySelector("p");aviso.textContent="A abrir...";
+const todos=[...document.querySelectorAll("[data-chave]")],apagar=(s,t)=>{s.querySelector("div").replaceChildren();s.querySelector("[role=status]").textContent=t};
+(async()=>{for(const s of todos){const aviso=s.querySelector("[role=status]");aviso.textContent="A abrir...";
 try{const r=await fetch("/documento",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chave:s.dataset.chave})});
 if(!r.ok)throw new Error();const b=await r.arrayBuffer(),n=new DataView(b).getUint32(0);let em=4+n;
 for(const p of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))).paginas){const cinza=new Uint8Array(b,em,p.largura*p.altura);em+=cinza.length;
 const t=document.createElement("canvas");t.width=p.largura;t.height=p.altura;const x=t.getContext("2d"),i=x.createImageData(p.largura,p.altura);
 for(let k=0;k<cinza.length;k+=1){i.data[4*k]=i.data[4*k+1]=i.data[4*k+2]=cinza[k];i.data[4*k+3]=255}x.putImageData(i,0,0);s.querySelector("div").append(t)}
-aviso.textContent=""}catch{aviso.textContent="Não abriu. Use «Ver os documentos outra vez», aqui em baixo."}}
-setTimeout(()=>limpar("Fechámos o documento. Se ainda precisar, peça-o outra vez aqui em baixo."),600000)})();
-addEventListener("pagehide",()=>limpar(""));`;
+aviso.textContent="";setTimeout(()=>apagar(s,"Fechámos este documento. Se ainda precisar, peça-os outra vez aqui em baixo."),600000)}catch{aviso.textContent="Não abriu. Use «Ver os documentos outra vez», aqui em baixo."}}})();
+addEventListener("contextmenu",e=>{if(e.target.tagName==="CANVAS")e.preventDefault()});
+addEventListener("pagehide",()=>todos.forEach(s=>apagar(s,"")));`;
 
 /** Os documentos de um registo, e as respostas ao lado. As respostas abrem noutra janela: nesta, sair apaga o que se abriu. */
 export function paginaDosDocumentos(nonce: string, pessoa: string, c: Caso, chaveDe: (documento: string) => string): string {
   return folha(nonce, "Os documentos", pessoa, html`<div><p class="leve">${c.loja || "sem nome"} · ${c.titulo}</p><h1>Os documentos</h1>
 <p>Já ficou escrito que os viu. Não os guarde nem fotografe o ecrã. Feche esta janela quando acabar.</p></div>
 <section>${factosDe(c.factos)}</section>
-${c.documentos.map((d) => html`<section data-chave="${chaveDe(d.id)}"><h2>${d.nome}</h2><p role="status">À espera.</p><div></div></section>`)}
+${c.documentos.map((d) => html`<section data-chave="${chaveDe(d.id)}"><h2>${d.nome}</h2><p class="leve">${d.quando}</p><p role="status">À espera.</p><div></div></section>`)}
 <section><h2>O que se pode decidir</h2>${c.respostas.map((r) => html`<div class="resposta"><strong>${r.nome}</strong><span>${r.efeito}</span><span class="leve">${r.quem}</span>
-<a href="${caminhoDe(c, r)}" target="_blank" rel="noopener">Responder assim, noutra janela</a></div>`)}</section>
+<a href="${caminhoDe(c, r)}?vista=${c.vista}" target="_blank" rel="noopener">Responder assim, noutra janela</a></div>`)}</section>
 <p><a href="/ver/${c.lista}/${encodeURIComponent(c.id)}">Ver os documentos outra vez</a></p><p><a href="/">Voltar à lista</a></p>${guiao(nonce, MOSTRAR)}`);
 }
 

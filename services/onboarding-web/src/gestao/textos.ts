@@ -85,7 +85,7 @@ export interface Caso extends Explicacao {
   readonly valorMinor: number | null;
   readonly moeda: string | null;
   /** Os documentos que se podem abrir, só nos registos (KAM-656). */
-  readonly documentos: readonly { readonly id: string; readonly nome: string }[];
+  readonly documentos: readonly { readonly id: string; readonly nome: string; readonly quando: string }[];
 }
 
 export type Facto = readonly [nome: string, valor: string];
@@ -461,9 +461,12 @@ function doRegisto(l: Linha, pessoa: string): Caso {
   const [titulo, que] = de(DOS_REGISTOS, l["tipo"]) ?? ["Um registo à espera de uma pessoa", "O sistema pediu que uma pessoa o visse."];
   const recurso = l["recurso"] === true, duas = l["duas_pessoas"] === true, eu = revisorDe(pessoa);
   const { marcas, regras } = razoesDoRegisto(texto(l["razoes"]));
-  const documentos = lista(l["documentos"]).map((d) => {
+  // O dono pode ter mandado outro do mesmo tipo, e o anterior fica: diz-se qual é qual.
+  const documentos = lista(l["documentos"]).map((d, _, todos) => {
     const nome = de(DOCUMENTOS, d["tipo"]) ?? texto(d["tipo"]), dele = marcasDe(d["marcas"]).map(marcaDita).join("; ");
-    return { id: texto(d["id"]), nome, facto: `${nome}, ${idade(numero(d["segundos"]))}${dele === "" ? "" : `. Aviso: ${dele}`}` };
+    const iguais = todos.filter((x) => x["tipo"] === d["tipo"]), novo = iguais.every((x) => numero(x["segundos"]) >= numero(d["segundos"]));
+    const qual = iguais.length < 2 ? "" : novo ? ", o mais recente" : ", anterior: o dono já mandou outro";
+    return { id: texto(d["id"]), nome, quando: `${idade(numero(d["segundos"]))}${qual}${dele === "" ? "" : `. Aviso: ${dele}`}` };
   });
   const aprovaram = lista(l["aprovaram"]).map(texto);
   const caso = {
@@ -473,7 +476,7 @@ function doRegisto(l: Linha, pessoa: string): Caso {
     factos: [
       ["Categoria que o dono escolheu", texto(l["categoria"]) || "nenhuma"],
       ["Porque veio a uma pessoa", marcas.length > 0 ? marcas.map(marcaDita).join("; ") : regras !== "" ? `regra: ${regras}` : texto(l["razoes"]) || "não ficou escrito"],
-      ["Documentos que há", documentos.map((d) => d.facto).join(" · ") || "nenhum"],
+      ["Documentos que há", documentos.map((d) => `${d.nome}, ${d.quando}`).join(" · ") || "nenhum"],
       ...(aprovaram.length > 0 && duas ? [["Já aprovou", "uma pessoa. Falta outra, que verifica por si"] as Facto] : []),
     ] as readonly Facto[],
     espera: l["espera_pelo_dono"] === true ? "Já se pediu um documento ao dono, e ele ainda não o mandou." : "A loja não abre, e o dono continua à espera.",
@@ -486,15 +489,16 @@ function doRegisto(l: Linha, pessoa: string): Caso {
   return {
     ...caso,
     nota: l["espera_pelo_dono"] === true ? "espera pelo dono" : "",
-    documentos: documentos.map(({ id, nome }) => ({ id, nome })),
+    documentos,
     antes: [
-      "Veja os documentos. Têm de ser todos da mesma empresa e da mesma pessoa, e a categoria tem de caber nas regras.",
+      documentos.length === 0 ? "A categoria tem de caber nas regras. Este caso não tem documentos para ver."
+        : "Veja os documentos. Têm de ser todos da mesma empresa e da mesma pessoa, e a categoria tem de caber nas regras.",
       ...[...daParte].sort().flatMap((m) => de(MARCAS, m)?.[1] ?? []).filter((t, i, todos) => todos.indexOf(t) === i),
       "Se a loja é sua, ou de alguém próximo, não decida: passe o caso a outra pessoa. O sistema não o confere.",
     ],
     respostas: [
       { comando: "aprovar-caso", nome: "Aprovar o registo", quem: duas ? `${DUAS} O risco é alto, e cada uma vê os documentos por si.` : UMA,
-        efeito: `${l["tipo"] === "kyc" ? "Só com os quatro documentos. " : ""}Dentro de minutos o dono sabe-o por SMS e na página do registo. A loja só segue depois de ele aceitar os contratos.` },
+        efeito: `${l["tipo"] === "kyc" ? "Só com os quatro documentos. " : ""}Se não faltar mais nada no registo, o dono sabe-o por SMS dentro de minutos. A loja só segue depois de ele aceitar os contratos.` },
       { comando: "recusar-caso", nome: "Recusar o registo", quem: recurso ? `${UMA} É a resposta final.` : `${UMA} O dono pode recorrer uma vez.`,
         efeito: "Se os documentos são falsos ou de outra pessoa, ou se a KAMBÁ não aceita a categoria. Dentro de minutos o dono sabe-o por SMS, com um texto fixo: não lê o que escrever aqui." },
       ...(l["tipo"] === "kyc" && !recurso ? [{ comando: "pedir-documento", nome: "Pedir outro documento", quem: UMA,

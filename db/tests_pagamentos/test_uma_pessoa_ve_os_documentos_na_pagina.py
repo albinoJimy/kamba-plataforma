@@ -93,9 +93,10 @@ class TestOsDocumentosNaPagina(NaPagina, so_as_sementes(documentos.TestDocumento
             with self.subTest(documento=documento), self.assertRaises(pg8000.dbapi.Error) as erro:
                 self.do_caso(caso, "pedir-documento", documento=documento)
             self.assertEqual(sqlstate(erro.exception), VIOLACAO_DE_CHECK)
-        with self.assertRaises(pg8000.dbapi.Error) as erro:
-            self.do_caso(caso, "aprovar-caso", verificado=False)
-        self.assertEqual(sqlstate(erro.exception), VIOLACAO_DE_CHECK)
+        for resposta, documento in (("aprovar-caso", None), ("recusar-caso", None), ("pedir-documento", "bi")):
+            with self.subTest(resposta=resposta), self.assertRaises(pg8000.dbapi.Error) as erro:
+                self.do_caso(caso, resposta, documento=documento, verificado=False)
+            self.assertEqual(sqlstate(erro.exception), VIOLACAO_DE_CHECK)
         self.assertEqual(self.do_caso(self.registo(tipos=("nif",))[1], "aprovar-caso"), "registo_incompleto")
 
     def test_duas_pessoas_e_a_lista_diz_a_cada_uma_se_ja_aprovou(self) -> None:
@@ -128,6 +129,43 @@ class TestOsDocumentosNaPagina(NaPagina, so_as_sementes(documentos.TestDocumento
         self.assertEqual(self.na_lista(caso)["decidiram"], [ana])
         self.assertEqual(self.do_caso(caso, "aprovar-caso"), "registo_pede_outra_pessoa")
         self.assertEqual(self.do_caso(caso, "aprovar-caso", "rui"), "registo_aprovado")
+
+    def test_so_contam_as_aprovacoes_desta_vez(self) -> None:
+        loja, caso, _ = self.registo(prioridade=1)
+        self.c.execute("SELECT md5('pessoa:ana')::uuid::text, md5('pessoa:rui')::uuid::text")
+        ana, rui = self.c.fetchone()
+        self.assertEqual(self.do_caso(caso, "aprovar-caso"), "falta_outra_pessoa")
+        # Um documento pedido pelo meio recomeca a contagem.
+        self.assertEqual(self.do_caso(caso, "pedir-documento", "rui", documento="bi"), "registo_documento_pedido")
+        self.assertIsNone(self.na_lista(caso)["aprovaram"])
+        self.assertEqual(self.do_caso(caso, "aprovar-caso"), "falta_outra_pessoa")
+        self.assertEqual(self.do_caso(caso, "recusar-caso", "rui"), "registo_recusado")
+        # No recurso, as da primeira vez nao contam, e quem aprova agora nao passa a ser quem decidiu antes.
+        self.c.execute("UPDATE platform.review_case SET estado = 'recurso_aberto', efeito_pendente_at = NULL WHERE id = %s", (caso,))
+        linha = self.na_lista(caso)
+        self.assertEqual((linha["aprovaram"], sorted(linha["decidiram"])), (None, sorted((ana, rui))))
+        self.assertEqual(self.do_caso(caso, "aprovar-caso", "eva"), "falta_outra_pessoa")
+        self.c.execute("SELECT md5('pessoa:eva')::uuid::text")
+        eva = self.c.fetchone()[0]
+        linha = self.na_lista(caso)
+        self.assertEqual((linha["aprovaram"], sorted(linha["decidiram"])), ([eva], sorted((ana, rui))))
+
+    def test_quem_le_as_assinaturas_nao_fica_com_a_chave_dos_documentos(self) -> None:
+        _, caso, _ = self.registo()
+        self.assertEqual(self.do_caso(caso, "ver-documentos"), "documento_aberto")
+        self.assertEqual(self.do_caso(caso, "aprovar-caso"), "registo_aprovado")
+        ler = "SELECT platform.gestao_assinaturas_ler(now() - interval '1 hour')"
+        self.c.execute(ler)
+        self.assertEqual([a["desfecho"] for a in self.c.fetchone()[0]["assinaturas"] if caso in a["pedido"]], ["registo_aprovado"])
+        # Passado o prazo da chave, a assinatura ja se confere.
+        self.c.execute("BEGIN")
+        try:
+            self.c.execute("ALTER TABLE platform.gestao_assinaturas DISABLE TRIGGER USER")
+            self.c.execute("UPDATE platform.gestao_assinaturas SET feita_at = feita_at - interval '5 minutes' WHERE desfecho = 'documento_aberto'")
+            self.c.execute(ler)
+            self.assertEqual(len([a for a in self.c.fetchone()[0]["assinaturas"] if caso in a["pedido"]]), 2)
+        finally:
+            self.c.execute("ROLLBACK")
 
     def test_o_tempo_nao_muda_o_que_se_leu_e_um_documento_novo_muda(self) -> None:
         loja, caso, bi = self.registo()
@@ -166,7 +204,7 @@ class TestOsDocumentosNaPagina(NaPagina, so_as_sementes(documentos.TestDocumento
         self.addCleanup(alembic_ok, "upgrade", "head")
         alembic_ok("downgrade", ANTES)
         self.c.execute("SELECT strpos(string_agg(pg_get_functiondef(p.oid), ''), 'documentos'), strpos(string_agg(pg_get_functiondef(p.oid), ''), 'decidiram') "
-                       "FROM pg_proc p WHERE p.proname IN ('gestao_decidir', 'gestao_com_vista')")
+                       "FROM pg_proc p WHERE p.proname IN ('gestao_decidir', 'gestao_com_vista', 'gestao_assinaturas_ler')")
         self.assertEqual(tuple(self.c.fetchone()), (0, 0))
         self.c.execute("SELECT pg_get_constraintdef(oid) LIKE '%%documentos%%' FROM pg_constraint WHERE conname = 'gestao_leituras_lista_ck'")
         self.assertFalse(self.c.fetchone()[0])
