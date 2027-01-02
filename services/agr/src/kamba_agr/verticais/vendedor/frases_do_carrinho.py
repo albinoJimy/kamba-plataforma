@@ -12,11 +12,12 @@ casar segue as regras de sempre. Revê-se com as frases que a medicao em `stagin
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from kamba_core.idx.ajuda import CODIGO_MARCADO
 
+from ...saida import TITULO_DE_REMOVER
 from ...tls.vendedor import QUANTIDADE_MAXIMA
 from .apoio import Dependencias, _mensagens_deste_turno, com_codigos
 from .escolha import _ACRESCENTA, _DE_RESPOSTA, _so_fala_do_artigo
@@ -35,7 +36,7 @@ from .leitura import (
     so_pede_o_resumo,
 )
 from .linhas import _N, AO_TODO, NEGA, VERBO_DE_JUNTAR, carrinho_de_partida
-from .quantidade import corrige_a_quantidade, ler_quantidade, nucleo_do_nome, palavras_soltas
+from .quantidade import SEM_QUANTIDADE, Leitura, corrige_a_quantidade, ler_quantidade, nucleo_do_nome, palavras_soltas
 
 _REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*|elimin\w+)\b")
 _ALTERAR: Final = re.compile(r"\b(?:alter(?:a|ar|e|o)|mud(?:a|ar|e|o)|corrig\w+)\b")
@@ -64,12 +65,13 @@ _NADA_A_ALTERAR: Final = re.compile(
 _CORRIGE: Final = re.compile(r"\b(?:afinal|so|sao|apenas|em vez|digo|alias)\b|^\W*nao\W")
 #: «altera o arroz para 3»: o `quantidade.py` le esse «para» como rotulo de outra coisa.
 _PASSA_A: Final = re.compile(r"\bpara (\d{1,4})\W*$")
-_DEPOIS_DE_CORRIGIR: Final = re.compile(r"\bnao quero\b.*\bquero\b(.*)$")
 #: KAM-682. A resposta a «peça menos unidades», sem dizer quantas.
 _MENOS: Final = re.compile(
     r"^\W*(?:(?:quero|queria|peco|levo|pode ser|entao|com|um pouco) )*menos(?: unidades?| quantidades?| artigos?)?\W*$"
 )
 _TUDO: Final = re.compile(r"\b(?:tudo|todos|todas)\b")
+#: «tira um artigo»: o artigo inteiro, ou uma unidade dele.
+_UM_ARTIGO: Final = re.compile(r"\b(?:artigo|produto|item|itens|linha|coisa)s?\b")
 _NENHUMA: Final = re.compile(r"^\W*(?:0|zero|nenhum|nenhuma)\W*$")
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|okay|quero|certo|esta bem|pode ser|sim,? quero)\W*$")
 #: KAM-461. «nao tires a azul» e «nao e a azul que quero tirar» nomeiam o artigo que e para
@@ -101,6 +103,12 @@ _SO_ESSAS: Final = re.compile(r"\b(?:fic\w+|so|apenas|substitu\w+|troc\w+)\b")
 _ANTES_DA_RESPOSTA: Final = re.compile(r"^\W*(?:(?:nao|sim|ok)\s*[,.;:!]+\s*|nao (?=\d))(?=\w)")
 #: «ficar com 5», «trocar para 5»: o `quantidade.py` le esse «com» como rotulo de outra coisa.
 _ANTES_DO_NUMERO: Final = re.compile(rf"\b(?:com|para|a|as|os|ao|aos) (?=(?:so )?{_N})")
+#: «nao quero 3, quero 4», «nao quero 3, so 2», «nao quero 3 mas sim 4».
+_DEPOIS_DE_CORRIGIR: Final = re.compile(
+    rf"\bnao quero\b(?P<recusa>.*)\b(?:quero\b|(?<!nao quero )(?:so|sao|apenas|prefiro|levo|mas(?: sim)?) (?={_N}))(?P<novo>.*)$"
+)
+#: «cancela 1» fala de unidades, e «cancela a encomenda 12» nao.
+_CANCELA_UNIDADES: Final = re.compile(rf"^(?P<antes>\W*)cancel(?:a|ar|e|o) (?=(?:so |mais )?{_N}(?!.*\b(?:encomenda|pedido|compra)))")
 _COMO_ESTA: Final = re.compile(r"\b(?:assim|como esta|que (?:ja )?(?:la )?(?:tenho|esta))\b")
 _EM_VEZ: Final = re.compile(rf"\bem vez d(?:e|as|os) {_N}")
 _DA_QUANTIDADE: Final = frozenset(
@@ -173,6 +181,8 @@ def _ler(
     if largou_o_carrinho(texto):
         return None  # «apaga o carrinho» larga-o todo, e nao uma linha
     dito = sem_acento_minusculo(texto)
+    if _CANCELA_UNIDADES.match(dito):
+        texto = dito = _CANCELA_UNIDADES.sub(r"\g<antes>tira ", dito)
     if com_revisao and com_nome and _MUDAR_O_NOME.match(dito):
         return {"accao": "nome", "sku": None, "n": None, "repetir": False}
     if com_revisao and _ALTERAR_O_PEDIDO.match(dito):
@@ -215,7 +225,8 @@ def _ler(
     nomeados = _nomeados(vivo, dito)
     sku = nomeados[0] if len(nomeados) == 1 else None
     nome = next((o["nome"] for o in vivo["ofertas"] if o["sku"] == sku), "")
-    n = ler_quantidade(texto, nome, resposta=True).valor if sku else None
+    lida = ler_quantidade(texto, nome, resposta=True) if sku else SEM_QUANTIDADE
+    n = lida.valor
     so_dele = sku is not None and _so_fala_do_artigo(dito, nome)
     tira, muda = bool(_REMOVER.search(dito)), bool(_ALTERAR.search(dito))
 
@@ -241,12 +252,18 @@ def _ler(
         return pedir("duvidar", sku)
     if pediu_cancelamento(texto) and (nomeados or re.search(r"\bnao quero\b.*\d", dito)):
         depois = _DEPOIS_DE_CORRIGIR.search(dito)
-        novo = ler_quantidade(depois[1], nome, resposta=True).valor if depois else None
-        if novo is not None and _so_fala_do_artigo(depois[1], nome):  # type: ignore[index]
+        novo = ler_quantidade(depois["novo"], nome, resposta=True).valor if depois else None
+        if novo is not None and re.search(r"\bmais\b", depois["novo"]):  # type: ignore[index]
+            return pedir("alterar", sku)  # «nao quero 3, quero mais 1»: uma, ou quatro?
+        if novo is not None and _so_fala_do_artigo(depois["novo"], nome):  # type: ignore[index]
             # «nao quero 2 perfumes, quero 3»: o numero novo e do mesmo artigo.
+            rejeitado = ler_quantidade(depois["recusa"], resposta=True).valor  # type: ignore[index]
+            if sku is None and mostrado and len(qtys) > 1 and rejeitado not in (None, qtys[mostrado]):
+                return pedir("alterar", n=novo)  # KAM-684: as que recusa nao sao as do artigo mostrado
             return pedir("qtd", sku or mostrado, novo) if sku or mostrado else pedir("alterar")
-        if not nomeados:
-            return pedir("alterar")
+        recusadas = ler_quantidade(dito.partition("nao quero")[2], nome, resposta=True)
+        if not nomeados or (sku and depois is None and recusadas != SEM_QUANTIDADE and qtys[sku] > 1):
+            return pedir("alterar", sku)  # KAM-684: «não quero 3 camisas» diz quantas nao quer, e nao que as quer fora
         lido = pedir("remover", sku)
         # «ja nao quero a camisa, quero o vestido»: o segundo pedido fica por tratar.
         lido["repetir"] = depois is not None
@@ -255,15 +272,13 @@ def _ler(
         if not nomeados and _TUDO.search(dito):
             return pedir("ver")  # o «Cancelar» que larga tudo esta no resumo
         if not nomeados:
-            # KAM-682. A quem se pediu menos unidades, «tira um artigo» nao e esvaziar o carrinho.
-            so_menos = vivo.get("acima_do_maximo") and len(qtys) == 1 and max(qtys.values()) > 1
-            return pedir("remover" if tira and not so_menos else "alterar") if _so_do_carrinho(dito) else None
+            return _sem_dizer_qual(vivo, texto, qtys, tira, pedir) if _so_do_carrinho(dito) else None
         if sku is None:
             return pedir("remover" if tira else "alterar")
         if tira:
             # «tira 1 camisa» de tres deixa duas; sem numero, sai a linha.
-            resta = 0 if n is None else qtys[sku] - n
-            return pedir("qtd", sku, resta) if resta > 0 else pedir("remover", sku)
+            accao, resta = ao_tirar(lida, qtys[sku])
+            return pedir(accao, sku, resta)
         passa = _PASSA_A.search(dito)
         n = int(passa[1]) if passa else n
         return pedir("qtd", sku, n) if n else pedir("alterar", sku)
@@ -279,20 +294,68 @@ def _ler(
         if sku is None:
             return pedir("remover")
         directa = "?" not in texto and set(palavras_soltas(dito)) <= _SO_O_NOME | nucleo_do_nome(nome)
-        return pedir("remover" if directa and escolher == "remover" else "duvidar", sku)
+        if directa and escolher == "remover":
+            accao, resta = ao_tirar(lida, qtys[sku])
+            return pedir(accao, sku, resta)
+        return pedir("duvidar", sku)
     if not so_dele:
         return None
     if escolher == "alterar":
         # A resposta escrita a «que artigo?».
-        n = numero_por_atribuir(estado) if n is None else n
-        return pedir("alterar", sku) if n is None else pedir("qtd", sku, n)
+        accao, n = ao_dizer_qual(numero_por_atribuir(estado), lida, qtys[sku])
+        return pedir(accao, sku, n)
     if n is not None and _CORRIGE.search(dito):
         return pedir("qtd", sku, n)
     return None
 
 
+def _sem_dizer_qual(
+    vivo: Mapping[str, Any], texto: str, qtys: Mapping[str, int], tira: bool, pedir: Callable[..., dict[str, Any]]
+) -> dict[str, Any]:
+    """«tira 1», «tira», «muda a quantidade», sem o nome do artigo.
+
+    KAM-684. Um numero sao unidades, e so esvazia o carrinho quem tira todas: «tira 1» de tres deixa duas. «tira um
+    artigo», de uma so linha com varias unidades, tanto pode ser uma como a linha, e pergunta-se com quantas fica.
+    """
+    dito = sem_acento_minusculo(texto)
+    n = ler_quantidade(texto, resposta=True)
+    varias = max(qtys.values()) > 1
+    o_artigo = _UM_ARTIGO.search(dito) is not None
+    if dito.strip() == sem_acento_minusculo(TITULO_DE_REMOVER):
+        n = SEM_QUANTIDADE  # o titulo do botao, escrito, faz o mesmo que o toque
+    if tira and varias and n != SEM_QUANTIDADE:
+        if len(qtys) == 1:
+            accao, resta = ("alterar", None) if o_artigo and n.valor == 1 else ao_tirar(n, next(iter(qtys.values())))
+            return pedir(accao, n=resta)
+        if not o_artigo:
+            return pedir("alterar", n=-n.valor if n.valor else None)  # quantas saem, a espera do artigo
+    # KAM-682. A quem se pediu menos unidades, «tira» nao e esvaziar o carrinho.
+    so_menos = vivo.get("acima_do_maximo") and varias and len(qtys) == 1
+    return pedir("remover" if tira and not so_menos else "alterar")
+
+
+def ao_tirar(lida: Leitura, tem: int) -> tuple[str, int | None]:
+    """KAM-684. «tira 1» de uma linha com `tem`: a accao e com quantas fica. So sai inteira sem numero, ou com todas."""
+    if tem == 1 or lida == SEM_QUANTIDADE or lida.valor == tem:
+        return "remover", None
+    return ("alterar", None) if lida.valor is None or lida.valor > tem else ("qtd", tem - lida.valor)
+
+
+def ao_dizer_qual(por_atribuir: int | None, lida: Leitura, tem: int) -> tuple[str, int | None]:
+    """A accao quando se diz o artigo a «de que artigo?», com o numero dito antes. Negativo: as unidades a tirar."""
+    if por_atribuir is not None and por_atribuir < 0:
+        if lida not in (SEM_QUANTIDADE, Leitura(-por_atribuir)):
+            return "alterar", None
+        return ao_tirar(Leitura(-por_atribuir), tem)
+    n = lida.valor or por_atribuir
+    return ("alterar", None) if n is None else ("qtd", n)
+
+
 def numero_por_atribuir(estado: Mapping[str, Any]) -> int | None:
-    """KAM-674. O numero de «afinal são 3», a espera de se dizer em qual: so vale na resposta logo a seguir."""
+    """KAM-674. O numero de «afinal são 3», a espera de se dizer em qual: so vale na resposta logo a seguir.
+
+    Negativo, as unidades a tirar (KAM-684).
+    """
     ultima = estado.get("ultima_oferta") or {}
     if ultima.get("escolher") != "alterar" or not ultima.get("n"):
         return None
@@ -337,8 +400,7 @@ def _ficar_ou_juntar(texto: str, nome: str, n: int, tem: int) -> tuple[str, int 
     """
     outra_vez = ("ficar_ou_juntar", n)
     dito = sem_acento_minusculo(texto).replace("-", " ")  # «juntá-las»
-    conhecidas = _SO_O_NOME | _SOBRE_O_ARTIGO | _SEM_ARTIGO | _DE_RESPOSTA | _DA_QUANTIDADE
-    conhecidas |= {p + fim for p in nucleo_do_nome(nome) for fim in ("", "s", "es")}  # «4 carregadores»
+    conhecidas = _SO_O_NOME | _SOBRE_O_ARTIGO | _SEM_ARTIGO | _DE_RESPOSTA | _DA_QUANTIDADE | nucleo_do_nome(nome)
     if not all(
         p in conhecidas or p + "s" in conhecidas or _MANTER.fullmatch(p) or _JUNTAR.fullmatch(p) for p in palavras_soltas(dito)
     ):

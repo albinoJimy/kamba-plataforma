@@ -72,7 +72,7 @@ from .entrega import em_falta, escolha_de, escolher_por_toque, ja_respondeu, pro
 from .escolha import _por_dizer_a_quantidade, sem_numero_que_dizer
 from .guardado import guardar, largar
 from .leitura import _texto_do_turno, sem_acento_minusculo
-from .quantidade import PALAVRAS_DE_QUANTIDADE
+from .quantidade import PALAVRAS_DE_QUANTIDADE, SEM_QUANTIDADE
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
 #: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
@@ -744,10 +744,12 @@ async def tratar_toque(
         indice = 0
     sku = None if indice is None else str(linhas[indice]["sku"])
     if toque["accao"] == "alterar" and sku is not None:
-        from .frases_do_carrinho import numero_por_atribuir  # la importa-se este modulo
+        from .frases_do_carrinho import ao_dizer_qual, numero_por_atribuir  # la importa-se este modulo
 
         if (n := numero_por_atribuir(estado)) is not None:
-            return await _fazer(deps, estado, vivo, "qtd", sku, n)  # KAM-674: ja disse quantas
+            # KAM-674: ja disse quantas.
+            accao, n = ao_dizer_qual(n, SEM_QUANTIDADE, int(linhas[indice or 0]["qty"]))
+            return await _fazer(deps, estado, vivo, accao, sku, n)
     return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
 
 
