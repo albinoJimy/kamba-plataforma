@@ -5,7 +5,7 @@
  * transacção já confirmada. Se a abertura falhar, não há leitura.
  */
 
-import type { Lista, Linha } from "./textos.ts";
+import type { Leitura, Linha } from "./textos.ts";
 
 /** Quem está a ler. O código é o da consola: a mesma pessoa não pode contar por duas. */
 export interface Gestor {
@@ -15,7 +15,7 @@ export interface Gestor {
   readonly sessao: string;
 }
 
-export type Ler = (lista: Lista, gestor: Gestor) => Promise<readonly Linha[]>;
+export type Ler = (lista: Leitura, gestor: Gestor) => Promise<readonly Linha[]>;
 
 /** O que um `pg.Pool` do papel `kamba_gestao` oferece. Cada `query` fora de uma transacção é uma transacção. */
 export interface Consultavel {

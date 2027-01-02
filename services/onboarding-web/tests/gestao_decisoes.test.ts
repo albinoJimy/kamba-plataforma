@@ -13,13 +13,13 @@ import { DECIDE_SE_AQUI, DESFECHOS, type Pedido, desafioDo, desfechoDe, lerPedid
 import { type AbrirDocumento, documentosEm } from "../src/gestao/documentos.ts";
 import { Entrada } from "../src/gestao/entrada.ts";
 import { type Assinado, PRAZO_DO_NUMERO_MS, type Porteiro, SQL_DECIDIR, criarPorteiro } from "../src/gestao/porteiro.ts";
-import { ESPECIES, type Linha, type Lista, revisorDe } from "../src/gestao/textos.ts";
+import { ESPECIES, type Leitura, type Linha, type Lista, revisorDe } from "../src/gestao/textos.ts";
 import { COPIA_SE, type Chave, ORIGEM, type Pedido as DaChave, PRESENTE, PROVOU, SITIO, b64, chave, linha, responder } from "./chaves_de_ensaio.ts";
 
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
 const MIGRACOES = new URL("../../../db/migrations/versions/", import.meta.url);
 const migracao = (nome: string) => readFileSync(new URL(readdirSync(MIGRACOES).find((n) => n.endsWith(nome)) ?? "", MIGRACOES), "utf8");
-const MIGRACAO = migracao("_decisoes_dos_gestores.py"), DE_DUAS = migracao("_duas_pessoas_na_pagina.py"), DOS_DOCUMENTOS = migracao("_documentos_na_pagina.py");
+const MIGRACAO = migracao("_decisoes_dos_gestores.py"), DE_DUAS = migracao("_duas_pessoas_na_pagina.py"), DOS_DOCUMENTOS = migracao("_documentos_na_pagina.py"), DAS_MENSALIDADES = migracao("_mensalidades_na_pagina.py");
 const LOJA = "11111111-1111-4111-8111-111111111111", ID = "22222222-2222-4222-8222-222222222222";
 const ANA = chave(), RUI = chave(), EVA = chave(), LIA = chave();
 const LISTA = `${linha("ana", ANA)}\n${linha("rui", RUI, "nomes")}\n${linha("eva", EVA)}\n${linha("lia", LIA, "documentos")}`;
@@ -54,7 +54,7 @@ function ambiente(linhas: Partial<Record<Lista, Linha[]>> = { retidos: [RETIDO] 
     },
   };
   const app = criarGestao({
-    ler: async (l) => linhas[l] ?? [], porteiro, documentos, falhou: (n) => falhas.push(n),
+    ler: async (l: Leitura) => linhas[l as Lista] ?? [], porteiro, documentos, falhou: (n) => falhas.push(n),
     entrada: new Entrada({ sitio: SITIO, pessoas, escrever: async () => {}, agora: () => agora }),
   });
   const enviar = (caminho: string, campos: Record<string, string>, cookie: string, origin = ORIGEM) =>
@@ -303,10 +303,12 @@ test("as respostas da página são as que a base aceita, com os máximos da cons
   for (const d of DUAS) assert.ok(DE_DUAS.includes(`('${d.replace(" ", "', '")}')`), d);
   const DOS_REGISTOS = ["ver-documentos documentos", "aprovar-caso documentos", "recusar-caso documentos", "pedir-documento documentos"];
   for (const d of DOS_REGISTOS) assert.ok(DOS_DOCUMENTOS.includes(`('${d.replace(" ", "', '")}')`), d);
-  naBase.push(...DUAS, ...DOS_REGISTOS);
+  const DOS_MESES = ["aprovar-mes mensalidades", "nao-encontrada mensalidades", "avisado mensalidades"];
+  for (const d of DOS_MESES) assert.ok(DAS_MENSALIDADES.includes(`('${d.replace(" ", "', '")}')`), d);
+  naBase.push(...DUAS, ...DOS_REGISTOS, ...DOS_MESES);
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).flatMap(([r, { listas }]) => listas.map((l) => `${r} ${l}`)).sort(), naBase.sort());
   const semVerificar = /v_resposta NOT IN \(([^)]+)\) THEN/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
-  semVerificar?.push("ver-documentos");
+  semVerificar?.push("ver-documentos", "avisado");
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).filter(([, r]) => "semVerificar" in r).map(([r]) => r).sort(), semVerificar?.sort());
   assert.match(CONSOLA, /maximo = 120 if ONDE_ESTA\.get\(accao_\) in \("nomes", "limitacoes", "por-nascer", "casos"\) else 100 if .* else 300/);
   for (const [r, { listas, maximo }] of Object.entries(DECIDE_SE_AQUI)) assert.equal(maximo, r !== "parar" && ["nomes", "limitacoes", "por-nascer", "casos"].includes(listas[0]) ? 120 : listas[0] === "documentos" ? 100 : 300, r);
@@ -320,7 +322,8 @@ test("cada desfecho da página existe na consola ou é dela, e diz o que mudou",
   assert.deepEqual(Object.keys(DESFECHOS).filter((d) => !daConsola.includes(d)).sort(), ["assinatura_repetida", "caso_fora_da_lista", "valor_diferente"]);
   const feitos = /^FEITOS = \(\n([\s\S]*?)^\)/m.exec(CONSOLA)?.[1] ?? "";
   for (const [d, { como, texto }] of Object.entries(DESFECHOS)) {
-    assert.equal(como === "feito" || como === "a_aplicar", d !== "ja_suspensa" && feitos.includes(`"${d}"`), d);
+    // A consola sai bem quando a primeira pessoa vê o dinheiro; a página diz-lhe que falta outra.
+    assert.equal(como === "feito" || como === "a_aplicar" || d === "mensalidade_falta_outra", d !== "ja_suspensa" && feitos.includes(`"${d}"`), d);
     assert.match(texto, /\.$/);
   }
   assert.equal(desfechoDe("constructor").como, "nada");
@@ -486,6 +489,9 @@ test("o documento pede-se ao onboarding-web pela chave, e só uma resposta certa
 });
 
 const LIBERTAR = `/decidir/retidos/${ID}/libertar`, RETOMAR = `/decidir/paradas/${ID}/retomar`;
+const MES: Linha = { id: ID, loja: LOJA, nome: "Loja Mares", tipo: "mes", segundos: 7200, estado: "ativa", parada: false, valor_minor: 4_500_000, moeda: "AOA",
+  inicio: "2027-01-01", fim: "2027-01-31", aprovou: null, declarou: { referencia: "FT-2027/001", segura: true, recusou: null }, avisos: [{ id: ID, passo: "pedido" }],
+  idades: { parada: null, declarou: 60 }, vista: "d".repeat(64) };
 const PARADA: Linha = { id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, pessoa: null, parou: "eva (o telefone mudou de mãos)", aprovou: null, vista: "c".repeat(64) };
 const APROVOU = { aprovou_em: "2027-01-02T08:00:00Z" };
 
@@ -514,6 +520,29 @@ test("libertar pede o valor que a pessoa viu, não lho diz, e leva-o assinado", 
   assert.match(await (await a.enviar("/assinar", { pedido: perdida.pedido, ...responder(ANA, perdida.desafio) }, cookie)).text(), /se disser que já aprovou, ou se já estiver decidido, ficou/);
   // Recusar é de uma só, e diz-se antes da chave.
   assert.match((await confirmar(a, cookie)).texto, /Decide uma pessoa\. Vale logo/);
+});
+
+test("um mês confirma-se com o valor que a pessoa viu, sem lho dizer, e por duas pessoas", async () => {
+  const a = ambiente({ mensalidades: [MES] }), cookie = await a.entrar(ANA), de = (r: string) => `/decidir/mensalidades/${ID}/${r}`;
+  const ficha = (await a.ver(de("aprovar-mes"), cookie)).texto;
+  assert.match(ficha, /O valor que entrou na conta da KAMBÁ[\s\S]*name="valor" value="" required/);
+  assert.doesNotMatch(ficha, /45 000/);
+  assert.match((await confirmar(a, cookie, {}, de("aprovar-mes"))).texto, /Escreva o valor que viu entrar/);
+  const c = await confirmar(a, cookie, { valor: "44 000" }, de("aprovar-mes"));
+  const p = JSON.parse(c.pedido) as Pedido;
+  assert.deepEqual([p.lista, p.resposta, p.valor_visto_minor, p.valor_minor], ["mensalidades", "aprovar-mes", 4_400_000, 4_500_000]);
+  assert.match(c.texto, /Valor do mês<[\s\S]*45 000 Kz[\s\S]*Valor que viu entrar<[\s\S]*44 000 Kz[\s\S]*Precisa de duas pessoas/);
+  a.dar("mensalidade_falta_outra");
+  assert.match(await (await a.enviar("/assinar", { pedido: c.pedido, ...responder(ANA, c.desafio) }, cookie)).text(), /<h1>A sua aprovação ficou<[\s\S]*Falta outra pessoa/);
+  a.dar(new Error("caiu"));
+  const perdida = await confirmar(a, cookie, {}, de("nao-encontrada"));
+  assert.match(await (await a.enviar("/assinar", { pedido: perdida.pedido, ...responder(ANA, perdida.desafio) }, cookie)).text(), /se disser que não encontraram o dinheiro, ficou/);
+  // Avisar é dizer o que já se fez, e não pede para conferir nada.
+  assert.doesNotMatch((await a.ver(de("avisado"), cookie)).texto, /name="verificado"|name="valor"/);
+  const avisei = JSON.parse((await confirmar(a, cookie, { verificado: "" }, de("avisado"))).pedido) as Pedido;
+  assert.deepEqual([avisei.resposta, avisei.verificado, avisei.valor_visto_minor], ["avisado", false, null]);
+  // Quem só tem nomes não chega aqui.
+  assert.equal((await a.ver(de("aprovar-mes"), await a.entrar(RUI))).estado, 404);
 });
 
 test("retomar pede uma das três provas, e assina-a", async () => {

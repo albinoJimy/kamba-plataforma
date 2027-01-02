@@ -19,8 +19,8 @@ from tests.test_breakglass import _ComCadeiaDePlataforma, _desligar, _religar
 
 ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
 LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
-#: As oito da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
-LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer", "documentos")
+#: As dez da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
+LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer", "documentos", "mensalidades", "custos")
 
 
 def _ligar_da_pagina(caso: unittest.TestCase):
@@ -184,10 +184,12 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         """O `chaves_da_gestao.json` e o que o `gestao.test.ts` desenha. Uma chave que mude de nome avermelha aqui."""
         corpo = self.consultar("SELECT pg_get_functiondef('platform.breakglass_ler(text, text)'::regprocedure)")[0][0]
         esperadas = json.loads((Path(__file__).parent / "chaves_da_gestao.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(esperadas), set(LISTAS))
+        # Os custos nao tem casos, e a folha deles confere-se ao lado da consola.
+        self.assertEqual(set(esperadas), set(LISTAS) - {"custos"})
         juntas = set(re.findall(r"jsonb_build_object\('(loja)', v_loja\.id, '(nome)'", corpo)[0])
-        # A dos registos vem de outra funcao, e confere-a o `test_uma_pessoa_ve_os_documentos.py`.
-        for lista, chaves in ((l, c) for l, c in esperadas.items() if l != "documentos"):
+        # A dos registos e a das mensalidades vem de outras funcoes, e conferem-nas o `test_uma_pessoa_ve_os_documentos.py`
+        # e o `test_uma_pessoa_ve_as_mensalidades_na_pagina.py`.
+        for lista, chaves in ((l, c) for l, c in esperadas.items() if l not in ("documentos", "mensalidades")):
             with self.subTest(lista=lista):
                 ramo = corpo.split(f"WHEN '{lista}' THEN\n", 1)[1].split("INTO v_linhas", 1)[0]
                 ramo = re.sub(r" IN \([^)]*\)", "", ramo)

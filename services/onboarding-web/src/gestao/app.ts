@@ -13,6 +13,7 @@
 import { Hono } from "hono";
 
 import { SERVICE } from "../meta.ts";
+import { paginaDasMensalidades, paginaDosCustos } from "./contas.ts";
 import { rotaDosDocumentos } from "./documentos.ts";
 import { segredoDoCookie } from "./entrada.ts";
 import { paginaDaLista, paginaDoCaso } from "./pagina.ts";
@@ -40,6 +41,14 @@ export function criarGestao(pedidas: OpcoesDaGestao): Hono {
       for (const lista of listas) grupos.push([lista, casosDaLista(lista, await opcoes.ler(lista, gestor), gestor.pessoa)]);
       return [200, paginaDaLista(nonce, gestor.pessoa, grupos, opcoes.agora?.() ?? new Date())];
     }));
+
+  // Quem decide pagamentos vê também o que as lojas pagam e custam, como na consola (KAM-657).
+  app.get("/mensalidades", (c) =>
+    servir(opcoes, c, async (nonce, gestor, listas) =>
+      listas.includes("mensalidades") ? [200, paginaDasMensalidades(nonce, gestor.pessoa, await opcoes.ler("mensalidades", gestor))] : naoHa(nonce)));
+  app.get("/custos", (c) =>
+    servir(opcoes, c, async (nonce, gestor, listas) =>
+      listas.includes("mensalidades") ? [200, paginaDosCustos(nonce, gestor.pessoa, await opcoes.ler("custos", gestor))] : naoHa(nonce)));
 
   app.get("/caso/:lista/:id", (c) =>
     servir(opcoes, c, async (nonce, gestor, listas) => {

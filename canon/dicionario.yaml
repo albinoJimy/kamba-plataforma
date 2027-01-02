@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.390"
+versao_dicionario: "1.392"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40911,6 +40911,8 @@ entradas:
       - "por"
       - "nascer"
       - "documentos"
+      - "mensalidades"
+      - "custos"
     variantes_literais: []
   - seccao: "3.236"
     conceito: "Ler a lista aberta"
@@ -40947,7 +40949,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.236"
     conceito: "As listas da página"
-    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer, documentos}"
+    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer, documentos, mensalidades, custos}"
     literais:
       - "gestao_leituras.lista"
       - "casos"
@@ -40958,6 +40960,8 @@ entradas:
       - "nomes"
       - "por-nascer"
       - "documentos"
+      - "mensalidades"
+      - "custos"
     nomes:
       - "gestao_leituras.lista"
       - "casos"
@@ -40969,7 +40973,10 @@ entradas:
       - "por"
       - "nascer"
       - "documentos"
-    nomes_nota: []
+      - "mensalidades"
+      - "custos"
+    nomes_nota:
+      - "custos"
     variantes_literais: []
   - seccao: "3.236"
     conceito: "Passá-las para a auditoria"
@@ -41914,6 +41921,68 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "web"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "As mensalidades, para a página"
+    canonico: "platform.gestao_mensalidades()"
+    literais:
+      - "platform.gestao_mensalidades()"
+    nomes:
+      - "platform.gestao_mensalidades"
+    nomes_nota:
+      - "platform.mensalidades_ler"
+      - "platform.gestao_leitura_linhas"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O que é cada linha"
+    canonico: "o campo do tipo, nas linhas da platform.gestao_mensalidades()"
+    literais:
+      - "platform.gestao_mensalidades()"
+    nomes:
+      - "platform.gestao_mensalidades"
+    nomes_nota:
+      - "id"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "O que envelhece numa linha"
+    canonico: "idades, nessas linhas"
+    literais:
+      - "idades"
+    nomes:
+      - "idades"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Os custos, para a página"
+    canonico: "platform.gestao_custos()"
+    literais:
+      - "platform.gestao_custos()"
+    nomes:
+      - "platform.gestao_custos"
+    nomes_nota:
+      - "platform.custo_das_lojas_ler"
+      - "p_mes"
+    variantes_literais: []
+  - seccao: "3.247"
+    conceito: "Responder a um mês"
+    canonico: "aprovar-mes, nao-encontrada e avisado, no campo resposta do texto de gestao_assinaturas.pedido"
+    literais:
+      - "aprovar-mes"
+      - "nao-encontrada"
+      - "avisado"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "aprovar"
+      - "mes"
+      - "nao"
+      - "encontrada"
+      - "avisado"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "valor_visto_minor"
+      - "avisado"
     variantes_literais: []
 
 tabelas:
@@ -45046,6 +45115,27 @@ tabelas:
     assinatura: "platform.revisao_documentos_ler()"
     seccao: "3.245"
     conceito: "Quem já aprovou, e quem decidiu a primeira vez"
+  - nome: "gestao_mensalidades"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_mensalidades()"
+    seccao: "3.247"
+    conceito: "As mensalidades, para a página"
+  - nome: "gestao_mensalidades"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_mensalidades()"
+    seccao: "3.247"
+    conceito: "O que é cada linha"
+  - nome: "gestao_custos"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_custos()"
+    seccao: "3.247"
+    conceito: "Os custos, para a página"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -47824,6 +47914,8 @@ dominios:
       - "nomes"
       - "por-nascer"
       - "documentos"
+      - "mensalidades"
+      - "custos"
     seccao: "3.236"
     conceito: "As listas da página"
     so_no_registo: false

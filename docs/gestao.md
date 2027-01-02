@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652), a rede privada (KAM-653), as decisões de uma só pessoa (KAM-654), as de duas (KAM-655) e os documentos dos registos (KAM-656) estão programados e ensaiados. Os processos `src/gestao.ts` e `src/gestao-porteiro.ts` correm em `staging` desligados, e em produção não correm |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652), a rede privada (KAM-653), as decisões de uma só pessoa (KAM-654), as de duas (KAM-655), os documentos dos registos (KAM-656), e as mensalidades e os custos (KAM-657) estão programados e ensaiados. Os processos `src/gestao.ts` e `src/gestao-porteiro.ts` correm em `staging` desligados, e em produção não correm |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -152,7 +152,20 @@ Só quem tem o perfil `documentos` os vê. Na consola, ver documentos e decidir 
 - A base não exige ter aberto os documentos antes de aprovar. Na consola também não. O ecrã pede-o, e a auditoria mostra quem não os abriu.
 - O NIF que o dono escreveu não se mostra, e o ecrã di-lo quando a dúvida é essa. Na consola também não.
 
-### 4.2 O que não há
+### 4.2 As mensalidades e os custos
+
+Quem tem o perfil `pagamentos` vê-os, como na consola. Os valores são os dela: as funções da base são as mesmas, e um ensaio compara as duas com os mesmos dados.
+
+- **Confirmar um mês pede duas pessoas.** Cada uma escreve o valor que viu no extracto da KAMBÁ, e o ecrã em que o escreve não lho mostra. O caso mostra-o.
+- Um mês por pagar só conta como à espera quando alguém pode fazer alguma coisa: o dono disse que transferiu, já há uma aprovação, ou há um aviso que não lhe chegou. Os outros
+  lêem-se com a nota «espera pelo dono», porque nem todos os donos dizem que transferiram.
+- Dizer que o dinheiro não está no extracto, ou que se falou com o dono, pede uma pessoa. Num mês com dois avisos por dar, uma resposta fecha os dois.
+- A página das mensalidades mostra todas as lojas com assinatura, os acordos, e a conta onde a KAMBÁ recebe. Essa só se lê.
+- A página dos custos mostra o mês que corre e o anterior, com o câmbio e o custo fixo que a consola usa quando não se lhe dizem outros. Outro mês, outro câmbio ou o custo fixo
+  verdadeiro pedem-se na consola.
+- Cada leitura fica na auditoria, também a dos custos.
+
+### 4.3 O que não há
 
 Não há decisões em lote,
 salvo as mudanças da conta da mesma loja, que se respondem juntas desde o KAM-650.
@@ -181,9 +194,10 @@ registos, mensalidades e custos.
 Do KAM-654 e do KAM-655 já lá estão todas as respostas aos casos, aprovar e recusar nomes, dar uma anomalia por vista, limitar ou não uma loja, repetir a criação de uma loja, libertar e recusar
 um pagamento retido, e parar e retomar as confirmações de uma loja inteira. Parar só uma pessoa da loja faz-se na consola.
 Do KAM-656, ver os documentos de um registo, aprová-lo, recusá-lo e pedir outro documento.
+Do KAM-657, as mensalidades, os custos, e as três respostas a um mês por pagar. Os acordos, os módulos e o plano de uma loja mudam-se na consola.
 
 **Emitir convites** (`convidar`) fica na consola enquanto a chave que os assina for a mesma que assina as sessões do registo.
-Dar essa chave à página abria uma porta nova. O KAM-657 só os traz com uma chave só para convites.
+Dar essa chave à página abria uma porta nova. Essa chave própria ainda não existe, e por isso a página só diz o comando (KAM-657).
 
 A consola continua completa. Se a página falhar, ou se alguém a tomar, decide-se lá.
 
@@ -269,3 +283,4 @@ CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços pri
 | 1.4 | Janeiro 2027 | §2, §4, §5 e §6: as decisões de uma pessoa estão programadas, com a assinatura de cada uma e o que se aceita (KAM-654). | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Janeiro 2027 | §4, §5 e §6: as decisões de duas pessoas estão programadas, com o valor visto e a prova de cada uma (KAM-655). | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Janeiro 2027 | §2, §4.1, §5 e §6: os documentos de um registo abrem-se e decidem-se na página, com uma assinatura por caso (KAM-656). | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Janeiro 2027 | §4.2 e §5: as mensalidades e os custos lêem-se na página, e um mês confirma-se lá por duas pessoas (KAM-657). | Equipa KAMBÁ (redigido por agente) |
