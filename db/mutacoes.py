@@ -6617,6 +6617,11 @@ MUTACOES = [
      'acerta_as_contas(estado, texto)',
      'acerta_as_contas(estado)',
      AGR_UNIT),
+    # KAM-678: duas perguntas pela loja inteira voltam a somar-se, e o cliente vai para uma pessoa.
+    ('guardas: perguntar o que a loja vende le-se como assunto sensivel', AG_VEN_ENTRADA,
+     'if pergunta_o_que_vende(texto):',
+     'if False:',
+     AGR_UNIT),
     ('guardas: a excepcao das contas vale sem nada por pagar', AG_VEN_ENTRADA,
      ' and await tem_por_pagar(deps, estado):',
      ':',
