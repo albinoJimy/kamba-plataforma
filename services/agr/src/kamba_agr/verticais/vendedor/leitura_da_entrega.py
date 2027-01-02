@@ -26,6 +26,7 @@ from .leitura import (
     pede_o_menu,
     pediu_cancelamento,
     pergunta_o_que_vende,
+    pergunta_por_quem_responde,
     quer_voltar,
     sem_acento_minusculo,
 )
@@ -353,7 +354,7 @@ def ler(texto: str) -> Dito:
     if not dito or e_saudacao(texto) or _CORTESIA.match(dito) or _SO_ACUSA.match(dito) or _CONTINUA.match(dito):
         return Dito(NADA)
     # KAM-587: um comando nao e um bairro nem um ponto de referencia. O menu abre-se, e a pergunta repete-se.
-    if pede_o_menu(texto) or pergunta_o_que_vende(texto):
+    if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):
         return Dito(FORA)
     if quer_voltar(texto):
         return Dito(ESPERA)

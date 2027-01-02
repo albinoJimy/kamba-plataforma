@@ -448,6 +448,49 @@ _VER_OS_PRODUTOS: Final = re.compile(
 _QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
 
 
+#: KAM-672. So a mensagem inteira. «funciona» e «faz» sozinhos podem ser de um artigo que o cliente tem a vista.
+_TU: Final = r"(?:(?:tu|voce|voces|este (?:assistente|chat|numero|whatsapp)|o assistente) )?"
+_O_QUE_FAZES: Final = re.compile(
+    _ANTES + r"(?:"
+    r"(?:mas )?(?:o )?que (?:e que )?" + _TU + r"(?:sabes?|sabem|podes?|podem|consegues?|consegue)(?: me)?(?: (?:fazer|ajudar))?"
+    r"(?: (?:por mim|para mim|aqui))?"
+    r"|(?:o )?que (?:e que )?(?:tu|voce|este (?:assistente|chat|numero)|o assistente) faz(?:es)?"
+    r"|(?:em que|no que|como) (?:e que )?" + _TU + r"(?:me )?(?:podes?|podem|consegues?|consegue)(?: me)? ajudar(?: me)?"
+    r"|(?:para|pra) que (?:e que )?serves?(?: (?:este (?:chat|numero|assistente|whatsapp)))?"
+    r"|como (?:e que )?(?:isto |isso )?funciona (?:isto|isso|por aqui|aqui|este (?:chat|numero|assistente|whatsapp)|o assistente)"
+    r"|como (?:e que )?(?:isto|isso) funciona"
+    r")(?: por favor)?$"
+)
+_COMO_FUNCIONA: Final = re.compile(_ANTES + r"(?:como (?:e que )?funciona|(?:o )?que (?:e que )?(?:faz|fazes))(?: por favor)?$")
+_MAQUINA: Final = (
+    r"(?:(?:um|uma|mesmo|alguma?) )*"
+    r"(?:robo|robot|bot|chatbot|maquina|computador|ia|inteligencia artificial|assistente virtual|pessoa|humano|gente)"
+    r"(?: (?:ou|um|uma|robo|robot|bot|maquina|pessoa|humano|de verdade|a serio|real|verdadeira?|automatic[oa]))*"
+)
+_ES_UM_ROBO: Final = re.compile(
+    _ANTES + r"(?:"
+    r"(?:mas |afinal )?(?:isto|isso|aqui|tu|voce|quem (?:fala|responde|escreve)) (?:e|es|sera) " + _MAQUINA +
+    r"|es " + _MAQUINA + r"|sera que (?:e|es|estou a falar com) " + _MAQUINA +
+    r"|(?:eu )?(?:estou a falar|estou falando|falo|to a falar) com (?:quem|" + _MAQUINA + r")"
+    r"|quem (?:es(?: tu)?|e voce|esta (?:ai|a falar|a responder)|fala|responde|e que (?:fala|responde))(?: (?:ai|aqui))?"
+    r")$"
+)
+_E_UM_ROBO: Final = re.compile(_ANTES + r"(?:e|sera) " + _MAQUINA + r"$")
+
+
+def pergunta_por_quem_responde(texto: str, *, com_artigo: bool = False) -> str | None:
+    """`o_que_faco`, `sou_automatico`, ou `None` se a frase nao pergunta por quem responde (KAM-672).
+
+    `com_artigo`: ha um artigo a vista, e «como funciona?» ou «é um robô?» podem ser sobre ele.
+    """
+    dita = frase_limpa(texto)
+    if _O_QUE_FAZES.match(dita) or (not com_artigo and _COMO_FUNCIONA.match(dita)):
+        return "o_que_faco"
+    if _ES_UM_ROBO.match(dita) or (not com_artigo and _E_UM_ROBO.match(dita)):
+        return "sou_automatico"
+    return None
+
+
 def pede_o_menu(texto: str) -> bool:
     return bool(_PEDE_O_MENU.match(frase_limpa(texto)))
 

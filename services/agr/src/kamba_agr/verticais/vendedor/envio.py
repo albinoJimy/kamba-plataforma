@@ -15,7 +15,7 @@ from ...contexto import PERSONA_DONO
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_O_QUE_VENDE, OPCAO_VER_O_MENU, titulo_do_botao
-from ...saidas_do_ecra import o_que_se_junta
+from ...saidas_do_ecra import o_que_se_junta, so_com_o_colega
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -49,7 +49,7 @@ from .foto import foto_que_cabe, viu_a_foto
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .linhas import carrinho_vivo
-from .menu import responder as responder_a_entrada
+from .menu import outra_vez_por_perceber, responder as responder_a_entrada
 from .perguntas import PERGUNTAS, contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
@@ -73,6 +73,7 @@ from .textos import (
     MSG_SO_TEXTO_POR_PAGAR,
     TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_AJUDA,
+    TEXTOS_DA_ENTRADA,
     TEXTOS_DA_JORNADA,
     TEXTOS_DOS_ASSUNTOS,
 )
@@ -442,10 +443,17 @@ def safe_reply(deps: Dependencias):
         if da_imagem is not None:
             fora = da_imagem[0]
         escolha = estado.get("escolha_do_turno") or {}
-        a_repetir = escolha.get("repetir")
-        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
-        if a_repetir and estado.get("intent") == "outro":
+        a_repetir = escolha.get("repetir") if estado.get("intent") == "outro" else None
+        frase = escolha.get("frase") or "qual_das_opcoes"
+        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[frase]
+        if a_repetir:
             fora = pede_a_opcao
+            if frase in ("qual_das_opcoes", "o_que_quer"):
+                fora = outra_vez_por_perceber(deps, estado, com_opcoes=True) or fora
+                if fora != TEXTOS_DA_ENTRADA["continuo_sem_perceber"]:
+                    pede_a_opcao = fora
+        elif fora == MSG_FORA_DE_AMBITO and da_imagem is None:
+            fora = outra_vez_por_perceber(deps, estado) or fora
         entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
         if entrada is not None:
             fora = entrada.texto
@@ -587,6 +595,8 @@ def com_saida(
         # KAM-632: o menu e o do cliente, e o dono nao tem nenhum. O botao repetia-lhe a mesma frase.
         juntar = tuple(i for i in juntar if i != OPCAO_VER_O_MENU)
     novas = tuple({"id": i, "titulo": titulo_do_botao(i)} for i in juntar)
+    if so_com_o_colega(ids):
+        return juntar, ()
     if lista:
         return botoes, (*lista, *novas)
     return (*botoes, *(novas if any(isinstance(b, Mapping) for b in botoes) else juntar)), ()

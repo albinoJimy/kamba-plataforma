@@ -94,7 +94,7 @@ from .leitura import (
 )
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo, toque_do_carrinho, toque_no_ponto
-from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
+from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, pergunta_pelo_assistente, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _pedido_por_escolher, fala_de_pagar
@@ -613,6 +613,8 @@ def classify(deps: Dependencias):
         if deps.ajuda_na_pesquisa and not botao and pergunta_o_que_vende(texto, ja_escolheu=ja_escolheu):
             # KAM-670. Nao nomeia nada, e a pesquisa dizia-lhe «Não encontrei». Vale pelo toque, sem modelo.
             return await _escolhida(estado, Opcao(OPCAO_O_QUE_VENDE, ""), "escrito")
+        if pergunta_pelo_assistente(deps, estado) is not None:
+            return fora_do_assunto(deps, estado)  # KAM-672: responde-lhe o `menu.responder`, e o nome por dizer fica por dizer
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.

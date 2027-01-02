@@ -6,6 +6,7 @@ opcoes nao precisa de fazer nada, porque a regra esta no `send`; e uma resposta 
 
 from __future__ import annotations
 
+import re
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -16,6 +17,10 @@ from kamba_agr.saida import MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_VER_O_MENU, accao_
 from kamba_agr.saidas_do_ecra import COLEGA, O_PEDIDO, o_que_se_junta, so_de_saida
 from kamba_agr.verticais.vendedor import ponto_da_compra as p
 from kamba_agr.verticais.vendedor.envio import com_saida
+from kamba_agr.verticais.vendedor.leitura import pergunta_por_quem_responde
+from kamba_agr.verticais.vendedor.menu import outra_vez_por_perceber
+from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA as E, TEXTOS_DAS_ESCOLHAS
+from test_carrinho_de_varias_linhas import _loja
 from test_tres_falhas_do_pedido import ComoEmProducao
 
 FRASES: Final = (
@@ -58,6 +63,7 @@ class TestTodosOsEcras(NosEcras):
                         self.assertIn("outra zona", self.texto)
                         continue
                     self.assertTrue(ids, f"sem saida: {self.texto}")
+                    self.assertNotEqual(ids, [COLEGA], f"so o colega: {self.texto}")  # KAM-672
                     if self.ponto(final) in p.COM_CARRINHO:
                         self.assertTrue(any(i.startswith(DA_COMPRA) for i in ids), f"sem voltar a compra: {ids} {self.texto}")
 
@@ -106,6 +112,106 @@ class TestVoltarACompra(NosEcras):
         self.assertEqual(self.ponto(final), p.MORADA, self.texto)
 
 
+class TestPorPerceber(NosEcras):
+    """KAM-672. Tres ecras diferentes a tres mensagens seguidas que nao se percebem."""
+
+    def test_a_segunda_da_exemplos_e_a_terceira_pergunta_pelo_colega(self) -> None:
+        self.ir_ate(p.POR_PAGAR)
+        ditos = [(self.fala("xpto"), self.texto)[1] for _ in range(4)]
+        self.assertEqual(ditos[1:], [E["por_exemplo_com_opcoes"], *(E["continuo_sem_perceber"],) * 2])
+        self.assertNotIn(ditos[0], ditos[1:])
+        self.assertTrue(self.fala("sim").get("handoff"), "o «sim» chama o colega")
+
+    def test_as_opcoes_ficam_na_segunda(self) -> None:
+        self.ir_ate(p.POR_PAGAR)
+        ecras = []
+        for _ in range(3):
+            desde = len(self.conversa.saida.enviadas)
+            self.fala("xpto")
+            ecras.append(self.ecra(desde)[0])
+        self.assertEqual(ecras, [ecras[0], ecras[0], [O_PEDIDO, COLEGA]])
+        self.assertGreater(len(ecras[0]), 2)
+
+    def test_uma_que_se_perceba_volta_ao_principio(self) -> None:
+        self.ir_ate(p.POR_PAGAR)
+        for frase in ("xpto", "xpto", "onde fica a loja?", "xpto"):
+            self.fala(frase)
+        self.assertIn(self.texto, (TEXTOS_DAS_ESCOLHAS["o_que_quer"], TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"]))
+
+    def test_fora_de_ambito_tambem_conta(self) -> None:
+        deps = SimpleNamespace(estado_da_conversa=True, menu_de_entrada=True)
+        for ultima, com_opcoes, espera in (
+            ("Olá!", False, None),
+            (MSG_FORA_DE_AMBITO, False, "por_exemplo"),
+            (E["por_exemplo"], False, "continuo_sem_perceber"),
+            (E["por_exemplo"], True, "continuo_sem_perceber"),
+        ):
+            with self.subTest(ultima, com_opcoes=com_opcoes):
+                estado = {"messages": [{"role": "assistant", "content": ultima}, {"role": "user", "content": "xpto"}]}
+                lido = outra_vez_por_perceber(deps, estado, com_opcoes=com_opcoes)
+                self.assertEqual(lido, None if espera is None else E[espera])
+
+    def test_o_que_a_guarda_barra_conta_da_mesma_maneira(self) -> None:
+        self.nova_conversa(_loja(), classificador_de_guarda=lambda _t, _e: "out_of_domain")
+        ecras = []
+        for frase in ("xpto", "xpto", "xpto", "isto é um robô?"):
+            desde = len(self.conversa.saida.enviadas)
+            self.fala(frase)
+            ecras.append((self.texto, self.ecra(desde)[0][:2]))
+        so_saidas = [OPCAO_VER_O_MENU, COLEGA]
+        self.assertEqual(ecras[:3], [(MSG_FORA_DE_AMBITO, so_saidas), (E["por_exemplo"], so_saidas), (E["continuo_sem_perceber"], so_saidas)])
+        self.assertIn(E["sou_automatico"], ecras[3][0])
+
+    def test_os_exemplos_percebem_se(self) -> None:
+        for frase in re.findall("«([^»]+)»", E["por_exemplo"] + E["por_exemplo_com_opcoes"]):
+            with self.subTest(frase):
+                self.ir_ate(p.POR_PAGAR)
+                self.fala("xpto")
+                self.fala("xpto")
+                self.fala(frase)
+                self.assertNotIn(self.texto, (E["continuo_sem_perceber"], MSG_FORA_DE_AMBITO))
+
+
+class TestQuemResponde(NosEcras):
+    """KAM-672. «o que sabes fazer?» e «isto é um robô?» tem resposta, com o menu aberto."""
+
+    def test_abre_o_menu_e_diz_quem_e(self) -> None:
+        for frase, chave in (("O que sabes fazer?", "o_que_faco"), ("como funciona?", "o_que_faco"), ("Isto é um robô?", "sou_automatico"),
+                             ("olá, quem és?", "sou_automatico"), ("estou a falar com uma pessoa?", "sou_automatico")):
+            with self.subTest(frase):
+                self.ir_ate(p.SEM_CARRINHO)
+                desde = len(self.conversa.saida.enviadas)
+                self.fala(frase)
+                self.assertIn(E[chave], self.texto)
+                self.assertIn("menu:procurar", self.ecra(desde)[0])
+
+    def test_com_o_nome_por_dizer_o_nome_ainda_se_le(self) -> None:
+        self.ir_ate(p.NOME)
+        desde = len(self.conversa.saida.enviadas)
+        self.assertEqual(self.ponto(self.fala("isto é um robô?")), p.NOME)
+        self.assertTrue(any(i.startswith("cart:abrir:") for i in self.ecra(desde)[0]))
+        self.assertEqual(self.ponto(self.fala("Zuleica Ndembo")), p.CONTACTO)
+
+    def test_a_meio_da_compra_o_ponto_fica(self) -> None:
+        for ponto in (p.MODALIDADE, p.ZONA, p.BAIRRO, p.MORADA, p.PONTO_DE_LEVANTAMENTO, p.CONTACTO, p.POR_CONFIRMAR):
+            with self.subTest(ponto):
+                self.ir_ate(ponto)
+                self.assertEqual(self.ponto(self.fala("isto é um robô?")), ponto)
+                self.assertIn(E["sou_automatico"], self.texto)
+
+    def test_com_um_artigo_a_vista_como_funciona_e_sobre_ele(self) -> None:
+        self.ir_ate(p.QUANTIDADE)
+        self.fala("como funciona?")
+        self.assertNotIn(E["o_que_faco"], self.texto)
+
+    def test_o_que_nao_pergunta_por_quem_responde(self) -> None:
+        for frase in ("tem robô de cozinha?", "como funciona a entrega?", "como funciona o carregador?", "quero falar com uma pessoa",
+                      "é uma máquina de lavar?", "o que tem para bebé?", "que produtos têm?", "quem entrega?", "podes ajudar-me com o pedido?",
+                      "há uma pessoa a perseguir-me", "o que posso fazer para pagar?"):
+            with self.subTest(frase):
+                self.assertIsNone(pergunta_por_quem_responde(frase))
+
+
 class TestARegra(unittest.TestCase):
     def test_o_que_se_junta(self) -> None:
         abrir = "cart:abrir:c1"
@@ -114,8 +220,9 @@ class TestARegra(unittest.TestCase):
             ((), False, "c1", True, (abrir, COLEGA)),
             ((), False, None, True, (O_PEDIDO, COLEGA)),
             ((), False, None, False, (OPCAO_VER_O_MENU, COLEGA)),
-            ((COLEGA,), False, "c1", False, (abrir,)),
-            ((COLEGA,), False, None, False, ()),
+            ((COLEGA,), False, "c1", False, (abrir, COLEGA)),
+            ((COLEGA,), False, None, False, (OPCAO_VER_O_MENU, COLEGA)),
+            ((COLEGA,), False, None, True, (O_PEDIDO, COLEGA)),
             (("confirm:c1",), False, "c1", False, ()),
             (("desistir:sim:P", "desistir:nao:P"), False, "c1", True, ()),
             (("opt:a", "opt:b", COLEGA), False, "c1", False, ()),
@@ -148,6 +255,18 @@ class TestARegra(unittest.TestCase):
                 self.assertEqual(com_saida(deps, estado, rascunho, texto), ((), ()))
         deps.menu_de_entrada = False
         self.assertEqual(com_saida(deps, {}, {}, "x"), ((), ()), "sem o menu, «Ver o menu» nao leva a lado nenhum")
+
+    def test_um_ecra_so_com_o_colega(self) -> None:
+        """KAM-672. Quem esta travado por abuso e o dono da loja ficam como estavam."""
+        deps = SimpleNamespace(jornada=True, estado_da_conversa=True, menu_de_entrada=True, relogio=lambda: 0.0)
+        for estado, espera in (
+            ({}, (OPCAO_VER_O_MENU, COLEGA)),
+            ({"guard": {"veredicto": "abuse"}}, (COLEGA,)),
+            ({"guard": {"origem": "cooldown"}}, (COLEGA,)),
+            ({"persona": "dono"}, (COLEGA,)),
+        ):
+            with self.subTest(estado):
+                self.assertEqual(com_saida(deps, estado, {"botoes": (COLEGA,)}, "x"), (espera, ()))
 
     def test_um_texto_comprido_leva_as_na_mesma(self) -> None:
         """Uma loja com dez moradas passa dos 1024 caracteres: os botoes passam a linhas de uma lista."""

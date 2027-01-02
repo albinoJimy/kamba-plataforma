@@ -375,6 +375,21 @@ TEXTOS_DA_ENTRADA: Final = {
     "outros_por_pagar": "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos».",
     "carrinho_de_um": "Tem um artigo no carrinho, ainda por pedir.",
     "carrinho": "Tem {quantos} artigos no carrinho, ainda por pedir.",
+    # KAM-672, *propostas*. A seguir vem a frase `menu`, com a lista.
+    "o_que_faco": (
+        "Sou o assistente automático desta loja: mostro produtos e preços, ajudo a fazer o pedido e digo como ele está."
+    ),
+    "sou_automatico": (
+        "Sou o assistente automático desta loja, e não uma pessoa. Se preferir uma, escolha «Falar com um colega»."
+    ),
+    # A segunda mensagem seguida que nao se percebe, sozinha ou com as opcoes que o cliente ja tinha; e a terceira.
+    "por_exemplo": (
+        "Ainda não percebi o que precisa. Pode escrever, por exemplo, «o que vendem?», «o meu pedido» ou «onde fica a loja?»."
+    ),
+    "por_exemplo_com_opcoes": (
+        "Ainda não percebi o que quer. Toque numa destas opções, ou escreva, por exemplo, «menu» ou «o meu pedido»."
+    ),
+    "continuo_sem_perceber": "Continuo sem perceber. Prefere falar com um colega da loja?",
     "o_que_fazer_agora": "Toque no que quer fazer, ou escreva o nome do produto que procura.",
 }
 

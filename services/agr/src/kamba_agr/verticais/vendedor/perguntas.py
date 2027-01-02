@@ -134,6 +134,7 @@ _DECLARADAS: Final = (
         "colega",
         textos=(
             "MSG_FORA_DE_AMBITO",
+            "continuo_sem_perceber",
             "MSG_SAIDA_BLOQUEADA",
             "MSG_ABUSO",
             "ORCAMENTO_INDISPONIVEL",
@@ -180,9 +181,9 @@ _DECLARADAS: Final = (
         ),
     ),
     # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
-    Pergunta("menu", textos=("menu",)),
+    Pergunta("menu", textos=("menu", "sou_automatico")),
     Pergunta("retoma", textos=("o_que_fazer_agora",)),
-    Pergunta("repetida", textos=("qual_das_opcoes", "dia_com_a_loja", "toque_para_pedir", "toque_para_escolher", "quer_esvaziar", "o_que_quer", "um_colega")),
+    Pergunta("repetida", textos=("qual_das_opcoes", "dia_com_a_loja", "toque_para_pedir", "toque_para_escolher", "quer_esvaziar", "o_que_quer", "um_colega", "por_exemplo", "por_exemplo_com_opcoes")),
     Pergunta(
         "pedidos",
         LISTA,
