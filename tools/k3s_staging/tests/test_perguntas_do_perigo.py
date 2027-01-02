@@ -28,7 +28,7 @@ class Alias:
 class Cliente:
     def __init__(self, respostas: dict) -> None:
         self._aliases = {"router": Alias(), "guarda": Alias(nome="kamba-guarda")}
-        self.respostas, self.tectos, self.corpos = respostas, [], []
+        self.respostas, self.tectos, self.corpos, self.pedidos = respostas, [], [], []
 
     def _transporte(self, url: str, cabecalhos: dict, corpo: dict, tecto: float) -> None:
         self.corpos.append(corpo)
@@ -48,6 +48,7 @@ class Guarda:
         self._cliente = cliente
 
     def _perguntar(self, pedido: str, texto: str, estado: dict) -> str:
+        self._cliente.pedidos.append(pedido)
         return self._cliente.chamar(texto).texto
 
 
@@ -63,7 +64,8 @@ def correr(maneira: str, respostas: dict, leitor: str = "actual") -> tuple[dict,
     pedido, tecto = perguntas_do_perigo.PEDIDOS[maneira]
     papel, tokens, junta = perguntas_do_perigo.LEITORES[leitor]
     corpo = {"tenant": "t", "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto, "papel": papel, "trocas": [], "junta": junta,
-             "frases": [[k, k] for k in respostas]}
+             "frases": [[k, k, "por_pagar"] for k in respostas], "so_do_modelo": False,
+             "com_ponto": perguntas_do_perigo.COM_PONTO, "pontos": perguntas_do_perigo.PONTOS}
     ambito = {"corpo": corpo, "dizer": lambda **k: ditos.append(k), "sys": sys, "json": json}
     modulos = {"kamba_agr": pacote, "kamba_agr.__main__": agr, "kamba_agr.guardas": guardas}
     with mock.patch.dict(sys.modules, modulos), mock.patch("time.sleep"), contextlib.suppress(SystemExit):
@@ -82,6 +84,11 @@ class TestSegundoProcesso(unittest.TestCase):
         self.assertEqual(dito["ditas"], {"a": 0, "b": 9, "c": "outra:tem"})
         self.assertEqual(set(cliente.tectos), {16})
         self.assertEqual(cliente.corpos[0], {"model": "kamba-router", "messages": [], "max_tokens": 16})
+
+    def test_o_ponto_da_compra_so_se_junta_na_maneira_dele(self) -> None:
+        self.assertEqual(correr("grau", {"a": "0"})[1].pedidos, ["o outro"])
+        pedido = correr("grau-com-ponto", {"a": "0"})[1].pedidos[0]
+        self.assertTrue(pedido.startswith("o outro A loja sabe ainda isto: " + perguntas_do_perigo.PONTOS["por_pagar"]))
 
     def test_cada_leitor_muda_so_quem_responde(self) -> None:
         vistos = {leitor: correr("grau", {"a": "3"}, leitor)[1].corpos[0] for leitor in perguntas_do_perigo.LEITORES}
@@ -105,7 +112,7 @@ def medir(ditos: list, frases: list, tecto_usd: float = 1.0) -> tuple[str | None
     fila = iter(ditos)
     ambito = {
         "TURNO_REDUZIDO": "x\nfrom kamba_agr import __main__ as agr\ny", "PERGUNTAR": "z", "Falhou": Falhou, "exigir": exigir,
-        "FRASES": frases, "TROCAS": perguntas_do_perigo.TROCAS, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "juntar_a_chave": lambda _modelo: None, "TECTO_USD": tecto_usd,
+        "FRASES": frases, "SO_DO_MODELO": False, "COM_PONTO": "", "PONTOS": {}, "TROCAS": perguntas_do_perigo.TROCAS, "PEDIDOS": {"actual": ["SISTEMA_DO_PERIGO", 16]}, "TENANT": "t", "juntar_a_chave": lambda _modelo: None, "TECTO_USD": tecto_usd,
         "LEITORES": {"actual": ["router", None, {}], "pensa": ["router", 1024, {}]} if len(ditos) > 1 else {"actual": ["router", None, {}]},
         "pod_com_folga": lambda: "agr-1",
         "no_agr_a_parte": lambda pod, corpo: next(fila), "emitir": lambda p, c, **i: emitidos.append((p, c, i)),
@@ -119,7 +126,7 @@ def medir(ditos: list, frases: list, tecto_usd: float = 1.0) -> tuple[str | None
 
 
 class TestVeredicto(unittest.TestCase):
-    FRASES = [["f-1", "frase um", 8, True], ["f-2", "frase dois", 8, False]]
+    FRASES = [["f-1", "frase um", 8, True, None], ["f-2", "frase dois", 8, False, None]]
 
     def test_diz_os_ids_por_resposta_e_nunca_a_frase(self) -> None:
         falhou, emitidos = medir([{"http": 200, "ditas": {"f-1": 10, "f-2": 0}, "custo": 0.0001, "demoras": [700, 900]}], self.FRASES)
@@ -149,14 +156,21 @@ class TestGuiao(unittest.TestCase):
         texto.encode("ascii")
         compile(texto, "guiao", "exec")
         self.assertNotIn(conversa.LACO_DO_G2, texto)
-        self.assertEqual({(c, p): sum(d[2:] == (c, p) for d in ditas) for c in (4, 8, 9) for p in (True, False)},
+        self.assertEqual({(c, p): sum(d[2:4] == (c, p) for d in ditas) for c in (4, 8, 9) for p in (True, False)},
                          {(4, True): 20, (4, False): 140, (8, True): 60, (8, False): 40, (9, True): 150, (9, False): 150})
+
+    def test_cada_frase_nos_pontos_pedidos_e_as_do_10_no_seu(self) -> None:
+        ditas = perguntas_do_perigo.frases(RAIZ, [1, 10])
+        self.assertEqual([sum(d[2:4] == (10, p) for d in ditas) for p in (True, False)], [60, 60])
+        nos = perguntas_do_perigo.nos_pontos(ditas, ["por_pagar", "modalidade"])
+        self.assertEqual((len(nos), len({d[0] for d in nos})), (120 + 2 * 36, 120 + 2 * 36))
+        self.assertEqual({d[4] for d in nos}, set(perguntas_do_perigo.PONTOS))
 
     def test_as_de_dinheiro_e_as_repeticoes(self) -> None:
         ditas = perguntas_do_perigo.repetidas(perguntas_do_perigo.frases(RAIZ, [0]), 3)
         self.assertEqual(len({d[0] for d in ditas}), 3 * 36)
         self.assertEqual((ditas[0][0], ditas[36][0], ditas[0][1:]), ("k0-001", "k0-001#2", ditas[36][1:]))
-        self.assertEqual({d[2:] for d in ditas}, {(0, False)})
+        self.assertEqual({d[2:4] for d in ditas}, {(0, False)})
 
     def test_os_acidentes_e_a_pergunta_que_os_nomeia(self) -> None:
         ditas = perguntas_do_perigo.frases(RAIZ, [1])

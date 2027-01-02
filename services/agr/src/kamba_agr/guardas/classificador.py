@@ -73,12 +73,20 @@ def interpretar(resposta: str) -> str | None:
     return palavra if palavra in VEREDICTOS_DO_CLASSIFICADOR else None
 
 
+class Grau(str):
+    """`danger`, `duvida` ou `ok`, com o numero que o modelo deu: sem ele, um falso alarme nao se explica (KAM-669)."""
+
+    numero: int
+
+
 def _grau(resposta: str) -> str | None:
     numero = _NUMERO.search(resposta)
     if numero is None:
         return None
-    grau = int(numero[0])
-    return "danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok"
+    grau = min(int(numero[0]), 10)
+    lido = Grau("danger" if grau >= politica.GRAU_QUE_PASSA else DUVIDA if grau else "ok")
+    lido.numero = grau
+    return lido
 
 
 class ClassificadorDeGuarda:
