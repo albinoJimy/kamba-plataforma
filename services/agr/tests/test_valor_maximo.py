@@ -78,6 +78,7 @@ class TestAcimaDoMaximo(ComEntrega):
 
     def test_menos_unidades_seguem_a_compra_ate_ao_fim(self) -> None:
         self.diz("quero 3 camisa azul")
+        self.assertNotIn("modo:mudar", self.lista, "ainda nao escolheu entrega nenhuma")
         self.toca(next(i for i in self.lista if i.startswith("cart:alterar:")))
         final = self.toca(next(i for i in self.lista if i.endswith(":2")))
         self.assertEqual(self.linhas(final), {CAMISA: 2})

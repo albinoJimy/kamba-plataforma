@@ -48,7 +48,7 @@ from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
-from .assuntos import acerta_as_contas, assunto_do_turno, so_pede_que_levem
+from .assuntos import acerta_as_contas, assunto_do_turno, so_pede_que_levem, so_pede_uma_pessoa
 from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, pergunta_o_que_vende, so_pelo_preco
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo
@@ -83,8 +83,9 @@ def textos_do_turno(estado: Mapping[str, Any]) -> str:
                 else getattr(mensagem, "content", "")
             )
             quem = mensagem.get("id") if isinstance(mensagem, Mapping) else getattr(mensagem, "id", None)
-            ja_passou = (
-                conteudo in (guardas.regras.MARCA_SENSIVEL, guardas.regras.MARCA_PERIGO) and do_turno and quem not in do_turno
+            # KAM-678: nem quem so pediu uma pessoa, que fica em claro na janela: o «quanto custa?» a seguir era lido com o pedido.
+            ja_passou = do_turno and quem not in do_turno and isinstance(conteudo, str) and (
+                conteudo in (guardas.regras.MARCA_SENSIVEL, guardas.regras.MARCA_PERIGO) or so_pede_uma_pessoa(conteudo)
             )
             if isinstance(conteudo, str) and not ja_passou:
                 textos.append(conteudo)
@@ -356,6 +357,9 @@ def guard_in(deps: Dependencias):
             if veredicto in (None, "ok") and not suspeito and acerta_as_contas(estado, texto) and await tem_por_pagar(deps, estado):
                 # KAM-669: quer pagar o que encomendou, e o COM confirma que o deve. O `stage` so nao chega, que fica velho.
                 veredicto = "ok"
+            elif veredicto in (None, "ok") and so_pede_uma_pessoa(texto):
+                # KAM-678: vai a um colega na mesma, pelo `classify`, e sem o alarme. Os pesos desconfiam de «bom dia» ao lado dela.
+                veredicto, suspeito = "ok", False
             elif certo and veredicto in ("abuse", "card_data"):
                 # «a merda do meu padrasto nao me deixa sair» lia «vamos manter a conversa com respeito». Ao fora de
                 # ambito so o modelo, e a uma injeccao so o corte de cima, passam a frente (X-09 e criterio 8 do KAM-033).
@@ -408,10 +412,13 @@ def guard_in(deps: Dependencias):
                 veredicto = veredicto or "ok"
             # Um assunto sensivel que tambem levanta suspeita leva o 111: em `staging`, tres frases passaram sem ele.
             perigo = perigo or (veredicto == "sensitive" and (suspeito or certo or guardas.regras.e_perigo(texto)))
-            # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. Sem o modelo, basta a suspeita, ou um acidente.
+            # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. **O modelo sozinho nao poe o 111**
+            # (KAM-678, decisao do fundador): com o grau 1 ou sem grau, e preciso a nossa suspeita, ou um acidente.
+            # Se os pesos nao puderam ler (o dono, ou «quero desaparecer» com a conversa parada no tecto), o modelo vale por si.
             sem_grau = grau is None and deps.classificador_de_guarda is not None
-            acidente = sem_grau and guardas.regras.fala_de_acidente(texto)
-            duvida = veredicto != "sensitive" and ((grau == DUVIDA and not so_pede_que_levem(texto)) or (sem_grau and (suspeito or acidente)))
+            hesita = sem_grau or (grau == DUVIDA and not so_pede_que_levem(texto))
+            por_ler = grau == DUVIDA and not any(map(aprendido.chega_para_os_pesos, por_ver))
+            duvida = veredicto != "sensitive" and hesita and (suspeito or guardas.regras.fala_de_acidente(texto) or por_ler)
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
                 deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)
