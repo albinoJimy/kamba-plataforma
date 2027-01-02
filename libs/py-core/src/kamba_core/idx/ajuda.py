@@ -18,6 +18,8 @@ from .pesquisa import SQL_TECTO, _linha
 
 #: Quantas categorias e quantas alternativas se oferecem (KAM-387, letra do ticket).
 MAXIMO_DE_AJUDAS: Final = 3
+#: Quantas categorias cabem na resposta a «o que vendem?»: as dez linhas de uma lista, menos a do colega.
+MAXIMO_DE_CATEGORIAS: Final = 9
 
 _DO_TENANT: Final = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
 #: Uma loja que deixou de estar activa nao mostra nada, como no `idx.candidatos`.
@@ -219,13 +221,18 @@ def _ler(conexao: Any, tenant: object, tecto_ms: int, sql: str, parametros: Sequ
         return list(cursor.fetchall())
 
 
-def categorias_da_loja(conexao: Any, tenant: object, texto: str, *, tecto_ms: int) -> tuple[str, ...]:
-    """Ate tres categorias com artigos por vender: primeiro a do que o cliente escreveu, se a loja a tiver."""
+def categorias_da_loja(
+    conexao: Any, tenant: object, texto: str, *, tecto_ms: int, maximo: int = MAXIMO_DE_AJUDAS
+) -> tuple[str, ...]:
+    """As categorias com artigos por vender: primeiro a do que o cliente escreveu, se a loja a tiver.
+
+    Tres depois de uma pesquisa falhada, e todas as que cabem a quem pergunta o que se vende (KAM-670).
+    """
     lidas = _ler(conexao, tenant, tecto_ms, SQL_CATEGORIAS)
     ids = [linha["categoria"] if hasattr(linha, "keys") else linha[0] for linha in lidas]
     pedida = categoria_de_produto(texto)
     ids.sort(key=lambda c: c != pedida)  # estavel: as outras ficam pela ordem da consulta
-    return tuple(ids[:MAXIMO_DE_AJUDAS])
+    return tuple(ids[:maximo])
 
 
 def alternativas(conexao: Any, tenant: object, sku: str, *, tecto_ms: int) -> tuple[dict[str, Any], ...]:
@@ -266,6 +273,7 @@ def por_referencia(
 __all__ = [
     "CODIGO_MARCADO",
     "MAXIMO_DE_AJUDAS",
+    "MAXIMO_DE_CATEGORIAS",
     "alternativas",
     "categorias_da_loja",
     "codigos_de_barras",

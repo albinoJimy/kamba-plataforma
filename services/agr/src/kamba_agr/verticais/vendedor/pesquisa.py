@@ -12,7 +12,7 @@ from typing import Any
 from kamba_core.catalogo.categorias import NOMES
 from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 
-from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_MAIS
+from ...saida import OPCAO_O_QUE_VENDE, PREFIXO_DA_CATEGORIA, PREFIXO_DE_MAIS
 from ...moradas_de_entrega import MoradaPorGuardar
 from ...validador.normalizacao import kz_display
 from ...validador.render import PREFIXO_DE_QUANTIDADE
@@ -20,7 +20,7 @@ from ...tls.erros import NOT_FOUND
 from ...tls.idx import FILTRO_PELO_PRECO
 from ...tls.levantamento import factos_das_linhas
 from ...tls.vendedor import LIMITE_DA_QUERY
-from .ajuda import com_alternativas, com_categorias
+from .ajuda import categorias_a_venda, com_alternativas, com_categorias, pergunta_pela_loja
 from .apoio import (
     Dependencias,
     _aviso_do_erro,
@@ -93,6 +93,12 @@ def retrieve(deps: Dependencias):
             }
         escolhida = _opcao_do_turno(estado)
         categoria = escolhida[1] if escolhida and escolhida[0] == PREFIXO_DA_CATEGORIA else None
+        if deps.ajuda_na_pesquisa and _botao_do_turno(estado) == OPCAO_O_QUE_VENDE:
+            # KAM-670. Com uma so categoria, uma lista de uma linha era um toque a mais: abrem-se os artigos dela.
+            categorias = await categorias_a_venda(deps, estado)
+            if len(categorias) != 1:
+                return pergunta_pela_loja(categorias)
+            categoria = categorias[0]
         if escolhida is not None and categoria is None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): um resultado ou uma variante tocados numa
             # `lista` sao **esse** `sku`, e nao se pesquisa o rotulo. A leitura

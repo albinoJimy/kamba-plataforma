@@ -19,6 +19,9 @@ from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA
 from kamba_agr.verticais.vendedor import ajuda, textos
 from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
+from kamba_agr.degradacao import DetectorDeDegradacao
+from kamba_agr.llm.erros import TempoEsgotado
+from kamba_agr.verticais.vendedor.degradado.textos import MSG_SEM_CATALOGO
 from kamba_core.catalogo.categorias import CATEGORIAS, NOMES, OUTRA
 from kamba_core.idx.ajuda import codigos_de_barras, referencias
 from test_vendedor import _Conversa
@@ -248,6 +251,112 @@ class TestSemResultados(ComAjuda):
                 conversa = self.conversa()
                 conversa.turno(ident, tipo="interactive")
                 self.assertEqual(conversa.backend.perguntas, [])
+
+
+class TestOQueVende(ComAjuda):
+    """KAM-670, staging, 2027-01-02: «o que vendem?» recebia «Não encontrei esse artigo no catálogo»."""
+
+    TODAS = ("moda", "mercearia", "beleza", "electronica")
+
+    def conversa(self, *partes: Any, **portas: Any) -> _Conversa:
+        self.modelo: list[str] = []
+        portas = {"categorias": self.TODAS, "classificador": lambda texto: self.modelo.append(texto) or "outro", **portas}
+        return super().conversa(*partes, **portas)
+
+    def test_a_pergunta_abre_todas_as_categorias_sem_modelo(self) -> None:
+        for frase in (
+            "o que vendem?", "O que é que vocês vendem?", "olá, o que vendem?", "que produtos têm?", "quais são os vossos produtos?",
+            "mostra o catálogo", "quero ver os produtos", "manda-me o catálogo por favor", "catálogo", "o que têm?",
+            "o que têm à venda?", "vendem o quê?", "que cenas têm aí?", "têm catálogo?", "podes mostrar o que vendem?",
+        ):
+            with self.subTest(frase):
+                conversa = self.conversa()
+                conversa.turno(frase)
+                self.assertEqual(conversa.backend.perguntas, [("produtos", {"categorias": "todas"})])
+                self.assertEqual(self.lista, [*(f"cat:{c}" for c in self.TODAS), COLEGA])
+                self.assertTrue(self.texto.endswith(T["o_que_vende"]), self.texto)
+                self.assertNotIn("Não encontrei", self.texto)
+                self.assertEqual(self.modelo, [])
+
+    def test_quem_diz_o_que_quer_pesquisa_como_sempre(self) -> None:
+        for frase in (
+            "que produtos têm para bebé?", "o que têm até 2000?", "mostra a camisa azul", "têm camisas?", "o que tem?", "produto",
+            "o que é que a camisa tem?", "vendem arroz?", "quero 2 produtos", "qual é o produto mais barato?", "o que vendem de moda?",
+            "o que vendem na outra loja?", "já vi os produtos", "não quero ver os produtos", "ver o menu", "o meu pedido",
+        ):
+            self.assertFalse(leitura_do_texto.pergunta_o_que_vende(frase), frase)
+        self.conversa().turno("têm blusa branca?")
+        self.assertIn("Blusa Branca", self.texto)
+
+    def test_duas_mensagens_seguidas_leem_se_juntas(self) -> None:
+        self.assertTrue(leitura_do_texto.pergunta_o_que_vende("olá\no que vendem?"))
+
+    def test_tocar_numa_mostra_os_artigos_dela(self) -> None:
+        conversa = self.conversa()
+        conversa.turno("o que vendem?")
+        conversa.turno("moda")
+        self.assertEqual(self.lista, ["opt:cam-azul", "opt:cam-branca", "opt:saia", "opt:fato"])
+
+    def test_com_uma_so_abrem_se_logo_os_artigos_dela(self) -> None:
+        for frase, tipo in (("o que vendem?", "text"), ("menu:vende", "interactive")):
+            with self.subTest(frase):
+                conversa = self.conversa(categorias=("moda",))
+                conversa.turno(frase, tipo=tipo)
+                self.assertEqual(conversa.backend.perguntas[-1], ("moda", {}))
+                self.assertEqual(self.lista, ["opt:cam-azul", "opt:cam-branca", "opt:saia", "opt:fato"])
+                self.assertIn(T["resultados"], self.texto)
+
+    def test_com_uma_so_e_muitos_artigos_ha_ver_mais(self) -> None:
+        muitos = tuple(Produto(f"p-{n}", f"Blusa {'abcdefg'[n]}", "fixo", 100_000, 3) for n in range(7))
+        with mock.patch.object(Loja, "search_catalog", autospec=True) as procura:
+            achados = tuple({"sku": p.sku, "nome": p.designacao, "preco_tipo": p.preco_tipo, "score": 1.0} for p in muitos)
+
+            def pagina(_loja: Any, pedido: Pedido) -> Resposta:
+                if dict(pedido.args.filtros):
+                    return Resposta(data={"candidatos": (), "categorias": ("moda",)})
+                self.assertEqual(pedido.args.query, "moda")
+                if (pedido.paginacao or {}).get("cursor"):
+                    return Resposta(data={"candidatos": achados[5:], "ha_mais": False, "proximo_cursor": None})
+                return Resposta(data={"candidatos": achados[:5], "ha_mais": True, "proximo_cursor": "c-seguinte"})
+
+            procura.side_effect = pagina
+            conversa = self.conversa(muitos, categorias=("moda",), paginacao=True)
+            conversa.turno("o que vendem?")
+            mais = [i for i in (*self.lista, *conversa.saida.enviadas[-1][2]) if str(i).startswith("mais:")]
+            self.assertEqual(len(mais), 1, self.lista)
+            conversa.turno("ver mais")
+            self.assertEqual([i for i in self.lista if i.startswith("opt:")], ["opt:p-5", "opt:p-6"])
+
+    def test_sem_categorias_ou_sem_as_ler_pede_se_o_que_procura(self) -> None:
+        for caso in ({"categorias": ()}, {"categorias": ("outra",)}, {"avarias": ["UPSTREAM_DOWN"] * 3}):
+            with self.subTest(**caso):
+                conversa = self.conversa(categorias=caso.get("categorias", self.TODAS))
+                conversa.backend.avarias = {"ajuda": caso.get("avarias", [])}
+                conversa.turno("o que vendem?")
+                self.assertIn(T["sem_categorias"], self.texto)
+                self.assertNotIn("Não encontrei", self.texto)
+                self.assertEqual(self.lista, [])
+
+    def test_a_pergunta_larga_o_artigo_de_que_se_falava(self) -> None:
+        conversa = self.conversa()
+        conversa.turno("quanto custa a blusa branca?")
+        self.assertIsNone(conversa.turno("o que vendem?")["ultima_oferta"])
+
+    def test_sem_a_flag_fica_como_era(self) -> None:
+        conversa = self.conversa(ajuda_na_pesquisa=False)
+        conversa.turno("o que vendem?")
+        self.assertNotIn(T["o_que_vende"], self.texto)
+        self.assertEqual(self.lista, [])
+
+    def test_com_o_modelo_em_baixo_diz_se_que_o_catalogo_nao_se_consulta(self) -> None:
+        detector = DetectorDeDegradacao(relogio=lambda: 0.0)
+        conversa = self.conversa(degradacao=detector)
+        for _ in range(20):
+            detector.registar_falha(conversa.tenant, TempoEsgotado("x", "router", 504))
+        for frase, tipo in (("o que vendem?", "text"), ("menu:vende", "interactive")):
+            with self.subTest(frase):
+                conversa.turno(frase, tipo=tipo)
+                self.assertIn(MSG_SEM_CATALOGO, self.texto)
 
 
 class TestSemStock(ComAjuda):

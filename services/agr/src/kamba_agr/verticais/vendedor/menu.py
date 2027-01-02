@@ -10,6 +10,9 @@ ha um pedido por pagar, ou um carrinho    a retoma, em botoes, e o «Ver o menu�
 nao ha nada, ou nao se conseguiu ler      o menu das cinco opcoes, em lista
 ```
 
+Com a ajuda na pesquisa, o menu leva a frente o «Ver os produtos» (KAM-670), se a loja tem categorias com
+artigos por vender. Le-se ao mesmo tempo e com o mesmo prazo: sem resposta, sai o menu das cinco.
+
 **Em que ponto esta o pagamento di-lo o COM, cobranca a cobranca** (KAM-403), e nao a
 `platform.estado_da_venda` (KAM-416): essa fala da ultima coisa que o cliente fez, e quem disse
 «ja paguei» e a seguir pesquisou outro artigo le-se la como quem pesquisa. Sem a situacao da
@@ -32,6 +35,7 @@ from ...escolhas import Aberta, Opcao, frase_limpa, traduzir
 from ...pagamento_por_concluir import EM_PROCESSAMENTO, TEXTOS_NA_CONSULTA, botoes
 from ...saida import (
     OPCAO_COMPRAR,
+    OPCAO_O_QUE_VENDE,
     OPCAO_PROCURAR,
     OPCAO_VER_O_MENU,
     PREFIXO_DE_ABRIR,
@@ -43,6 +47,7 @@ from ...saida import (
     titulo_do_botao,
 )
 from ...validador.normalizacao import kz_display
+from .ajuda import categorias_a_venda
 from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada
 from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
@@ -56,8 +61,8 @@ from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA, TEXTOS_DA_ENTRADA, TEXTOS_DO_
 #: *Proposta*, abaixo do tecto de cada uma no COM (2 s): passado ele, o cliente recebe o menu.
 PRAZO_DA_RETOMA_S: Final = 1.5
 
-#: As tres que so existem neste menu. As outras duas, e o colega, sao as do modo degradado.
-SO_DO_MENU: Final = (OPCAO_COMPRAR, OPCAO_PROCURAR, OPCAO_VER_O_MENU)
+#: As que so existem neste menu. As outras duas, e o colega, sao as do modo degradado.
+SO_DO_MENU: Final = (OPCAO_O_QUE_VENDE, OPCAO_COMPRAR, OPCAO_PROCURAR, OPCAO_VER_O_MENU)
 
 #: As cinco opcoes, com o detalhe que a linha da lista mostra.
 _DO_MENU: Final = (
@@ -118,13 +123,14 @@ async def responder(
         if deps.ajuda_na_pesquisa:
             return Resposta(TEXTOS_DA_AJUDA["procurar_com_dica"])
         return Resposta(TEXTOS_DA_ENTRADA["procurar"])
-    if botao == OPCAO_VER_O_MENU:
-        return _menu()
+    if botao in (OPCAO_VER_O_MENU, OPCAO_O_QUE_VENDE):  # o segundo so chega aqui com a ajuda desligada
+        return _menu(vende=await _ha_o_que_ver(deps, estado))
     if not so_saudou(estado):
         return None
     registar_entrada(deps, estado, "saudacao")
     ola = TEXTOS_DA_ENTRADA["ola" if primeiro_turno else "ola_de_volta"]
-    return await _retoma(deps, estado, ola) or _menu(ola)
+    retoma, vende = await asyncio.gather(_retoma(deps, estado, ola), _ha_o_que_ver(deps, estado))
+    return retoma or _menu(ola, vende=vende)
 
 
 def o_que_a_resposta_escolhe(texto: str, aberta: Aberta | None) -> tuple[Opcao, ...]:
@@ -157,8 +163,17 @@ def _opcao(ident: str) -> Opcao:
     return Opcao(ident, titulo_do_botao(ident))
 
 
-def _menu(ola: str = "") -> Resposta:
-    opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in _DO_MENU)
+async def _ha_o_que_ver(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se o menu leva a linha dos produtos: a loja tem categorias, e leram-se a tempo (KAM-670)."""
+    if not deps.ajuda_na_pesquisa:
+        return False
+    lidas = await _no_prazo(deps, estado, "categorias", categorias_a_venda(deps, estado))
+    return lidas is not _FALHOU and bool(lidas)
+
+
+def _menu(ola: str = "", *, vende: bool = False) -> Resposta:
+    linhas = (((OPCAO_O_QUE_VENDE, "detalhe_vende"),) if vende else ()) + _DO_MENU
+    opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in linhas)
     _, lista = traduzir(PERGUNTAS["menu"], opcoes)
     return Resposta(f"{ola} {TEXTOS_DA_ENTRADA['menu']}".strip(), lista=lista)
 

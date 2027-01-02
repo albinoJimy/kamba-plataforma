@@ -338,6 +338,9 @@ TEXTOS_DA_AJUDA: Final = {
     "categorias": "Escreva-o de outra maneira, ou escolha uma categoria da lista.",
     "categorias_sem_stock": "Para ver outros produtos, escolha uma categoria da lista ou escreva o que procura.",
     "alternativas": "Da mesma categoria, a loja tem:",
+    # KAM-670. A quem pergunta o que se vende; a segunda, quando nao ha categorias ou nao se leram.
+    "o_que_vende": "Escolha uma categoria para ver os produtos, ou escreva o nome do que procura.",
+    "sem_categorias": "Diga-me o que procura: escreva o nome, a marca ou o tipo de produto, e eu vejo se a loja o tem.",
 }
 
 #: KAM-413, *proposta*: o fundador aprova-o antes de a `KAMBA_SUGESTOES` se ligar em producao. Diz porque o
@@ -357,6 +360,7 @@ TEXTOS_DA_ENTRADA: Final = {
     "ola_de_volta": "Olá outra vez!",
     "menu": "Escreva o nome do produto que procura, ou escolha uma opção da lista.",
     # O detalhe de cada linha do menu.
+    "detalhe_vende": "O que a loja tem à venda",
     "detalhe_comprar": "Já sei o que quero",
     "detalhe_procurar": "Ver preços e stock",
     "detalhe_pedido": "Ver como está ou como pagar",

@@ -18,9 +18,11 @@ from kamba_agr.degradacao import DetectorDeDegradacao
 from kamba_agr.encomendas_abertas import EncomendaAberta, EncomendasPorLer
 from kamba_agr.llm.erros import TempoEsgotado
 from kamba_agr.saida import MAXIMO_DO_TITULO, titulo_do_botao
+from kamba_agr.tls.especificacoes import ErroDeBackend, Resposta
 from kamba_agr.validador.render import MAXIMO_DE_LINHAS
 from kamba_agr.verticais.vendedor import apoio, menu, perguntas, textos
 from kamba_agr.verticais.vendedor.degradado.textos import MSG_SEM_CATALOGO
+from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio
 from test_carrinho_de_varias_linhas import CAMISA, PERFUME, _loja
 from test_carrinho_guardado import SAVED, ComCarrinhoGuardado
 
@@ -226,6 +228,79 @@ class TestAEntrada(ComMenu):
                 self.assertEqual(self.ids, ["menu:pedido", "menu:loja", "menu:humano"])
         self.assertIn(MSG_SEM_CATALOGO, self.texto)
         self.assertEqual(self.encomendas.leituras, 0)
+
+
+class TestVerOsProdutos(ComMenu):
+    """KAM-670: a linha que abre o que a loja vende, so com a ajuda na pesquisa e com categorias."""
+
+    def setUp(self) -> None:
+        self.categorias: tuple[str, ...] | None = ("moda", "beleza")
+        self.a_espera: threading.Event | None = None
+        self.lidas = 0
+        sempre = BackendDeEnsaio.search_catalog
+
+        def procura(backend: Any, pedido: Any) -> Any:
+            if "categorias" not in dict(pedido.args.filtros):
+                return sempre(backend, pedido)
+            self.lidas += 1
+            if self.a_espera is not None:
+                self.a_espera.wait(5)
+            if self.categorias is None:
+                raise ErroDeBackend("UPSTREAM_DOWN", "em baixo")
+            return Resposta(data={"candidatos": (), "categorias": self.categorias})
+
+        troca = mock.patch.object(BackendDeEnsaio, "search_catalog", procura)
+        troca.start()
+        self.addCleanup(troca.stop)
+        super().setUp()
+        self.nova_conversa(_loja(), ajuda_na_pesquisa=True)
+
+    def test_a_linha_vem_a_frente_e_abre_as_categorias(self) -> None:
+        for abre in ({"texto": "olá"}, {"botao": VER}):
+            for forma in ({"botao": "menu:vende"}, {"texto": "ver os produtos"}, {"texto": "1"}):
+                with self.subTest(**abre, **{f"depois_{k}": v for k, v in forma.items()}):
+                    self.diz(**abre)
+                    self.assertEqual(self.ids, ["menu:vende", *MENU])
+                    self.assertEqual(self.lidas, 1)
+                    self.diz(**forma)
+                    self.assertEqual(self.ids, ["cat:moda", "cat:beleza", COLEGA])
+                    self.assertIn(textos.TEXTOS_DA_AJUDA["o_que_vende"], self.texto)
+                    self.lidas = 0
+        self.assertEqual(self.modelo, [])
+
+    def test_sem_categorias_ou_sem_as_ler_o_menu_e_o_das_cinco(self) -> None:
+        for categorias in ((), None):
+            with self.subTest(categorias=categorias):
+                self.categorias = categorias
+                self.diz("olá")
+                self.e_o_menu()
+
+    def test_uma_leitura_lenta_nao_segura_a_saudacao(self) -> None:
+        self.a_espera = threading.Event()
+        self.addCleanup(self.a_espera.set)
+        with mock.patch.object(menu, "PRAZO_DA_RETOMA_S", 0.05):
+            threading.Timer(0.3, self.a_espera.set).start()
+            self.diz("olá")
+        self.e_o_menu()
+        self.assertIn("categorias_por_prazo", self.registados)
+
+    def test_a_retoma_continua_a_vir_primeiro(self) -> None:
+        self.encomendas.lidas = (aberta(),)
+        self.diz("olá")
+        self.assertEqual(self.ids, ["pagar:K7Q2M9XA", VER, COLEGA])
+
+    def test_ver_os_produtos_nao_larga_o_carrinho(self) -> None:
+        self.encher()
+        antes = self.diz("olá")["cart"]
+        self.assertEqual(self.toca("menu:vende")["cart"], antes)
+
+    def test_sem_a_ajuda_o_toque_antigo_da_o_menu(self) -> None:
+        self.nova_conversa(_loja(), ajuda_na_pesquisa=False)
+        self.diz("olá")
+        self.e_o_menu()
+        self.toca("menu:vende")
+        self.e_o_menu()
+        self.assertEqual(self.lidas, 0)
 
 
 class TestAsOpcoes(ComMenu):

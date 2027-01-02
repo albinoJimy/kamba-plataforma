@@ -33,8 +33,8 @@ _DECLARADAS: Final = (
     Pergunta(
         "categorias",
         LISTA,
-        "são até três e o colega no fim, e a mesma pergunta não muda de forma com o que a loja tem",
-        textos=("categorias", "categorias_sem_stock"),
+        "são até nove e o colega no fim, e a mesma pergunta não muda de forma com o que a loja tem",
+        textos=("categorias", "categorias_sem_stock", "o_que_vende"),
     ),
     Pergunta(
         "quantidades",
@@ -246,6 +246,7 @@ _DECLARADAS: Final = (
             "comprar",
             "procurar",
             "procurar_com_dica",
+            "sem_categorias",
             "dica",
             # KAM-583. A quem se despede.
             "de_nada",

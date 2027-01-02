@@ -21,6 +21,7 @@ from ...guardas.regras import MARCA_PERIGO
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import (
+    OPCAO_O_QUE_VENDE,
     OPCAO_VER_O_MENU,
     PREFIXO_DE_ABRIR,
     PREFIXO_DE_MAIS,
@@ -84,6 +85,7 @@ from .leitura import (
     nao_quer_cancelar,
     pede_desconto,
     pediu_cancelamento,
+    pergunta_o_que_vende,
     quer_cancelar,
     regra_incerta,
     sem_acento_minusculo,
@@ -461,6 +463,8 @@ def classify(deps: Dependencias):
             # falava, e com o modelo em baixo ouve logo que o catalogo nao se consulta.
             if botao == OPCAO_VER_O_MENU:
                 return {"intent": "outro"}
+            if botao == OPCAO_O_QUE_VENDE and deps.ajuda_na_pesquisa:
+                return {"intent": "produto", "ultima_oferta": None}  # KAM-670: o `retrieve` le as categorias
             return {"intent": "produto" if estado.get("degradado") else "outro", "ultima_oferta": None}
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
@@ -599,6 +603,9 @@ def classify(deps: Dependencias):
             for escreveu in (escreveu_uma_saida, escreveu_um_dia)
         ):
             return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_escolher")
+        if deps.ajuda_na_pesquisa and not botao and pergunta_o_que_vende(texto):
+            # KAM-670. Nao nomeia nada, e a pesquisa dizia-lhe «Não encontrei». Vale pelo toque, sem modelo.
+            return await _escolhida(estado, Opcao(OPCAO_O_QUE_VENDE, ""), "escrito")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.

@@ -413,12 +413,37 @@ def e_saudacao(texto: str) -> bool:
 
 #: Vale em qualquer turno, como o botao, que fica no ecra.
 _PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
+#: KAM-670. Quem pergunta o que a loja vende, sem dizer o que quer. So a mensagem inteira: uma palavra a mais
+#: («que produtos têm para bebé?», «o que têm até 2000?») e uma procura, e segue para ela.
+_COISAS: Final = r"(?:produtos|artigos|coisas|cenas|categorias)"
+_ONDE: Final = r"(?: (?:ai|aqui|hoje|na loja|na vossa loja|a venda|para vender|para venda|disponiveis|disponivel|por favor))*"
+_VENDEM: Final = r"(?:voces |a loja )?(?:vendem|vendes|vende|comercializam)"
+_TEM: Final = r"(?:voces |a loja )?(?:tem|teem|ha)"
+_PERGUNTA_O_QUE_VENDE: Final = re.compile(
+    r"^(?:(?:ola|oi|bom dia|boa tarde|boa noite|desculpe|entao|por favor) )*(?:"
+    rf"o que (?:e que )?(?:{_VENDEM}{_ONDE}|{_TEM}(?= (?:ai|na|a venda|para|disp)){_ONDE}|voces (?:tem|teem))"
+    rf"|(?:que|quais|quais os|quais sao os|quais as|quais sao as) {_COISAS} (?:e que |que )?(?:{_VENDEM}|{_TEM}){_ONDE}"
+    rf"|(?:quais sao|quais) (?:os|as) (?:vossos |vossas |seus |suas )?{_COISAS}{_ONDE}"
+    rf"|(?:voces )?(?:vendem|vendes|vende|tem|teem) o que{_ONDE}"
+    r"|(?:(?:eu|quero|queria|posso|podia|pode|podes|gostava de|gostaria de|me|ver|vejo|mostrar|mostra|mostre|mostrem|mandar|manda"
+    r"|mande|mandem|enviar|envia|envie|abrir|abre|tem|teem) )*"
+    rf"(?:(?:o|os|as|um|vosso|vossos|teu|seu|seus|todos|todas) )*(?:catalogo|lista (?:de|dos) produtos|{_COISAS}|o que (?:vendem|voces vendem))"
+    r"(?: (?:todo|todos|completo|da loja|que (?:tem|teem|vendem)|disponiveis))*"
+    rf"{_ONDE})$"
+)
 #: So a mensagem inteira: «volta da igreja» e uma morada.
 _QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
 
 
 def pede_o_menu(texto: str) -> bool:
     return bool(_PEDE_O_MENU.match(frase_limpa(texto)))
+
+
+def pergunta_o_que_vende(texto: str) -> bool:
+    """«o que vendem?», «que produtos têm?», «mostra o catálogo», e mais nada na mensagem (KAM-670)."""
+    dita = frase_limpa(texto)
+    # «o que têm?» fala da loja; «o que tem?», sem o acento, tambem pode ser do artigo que esta a vista.
+    return bool(_PERGUNTA_O_QUE_VENDE.match(dita)) or (dita == "o que tem" and "têm" in texto.lower())
 
 
 def quer_voltar(texto: str) -> bool:

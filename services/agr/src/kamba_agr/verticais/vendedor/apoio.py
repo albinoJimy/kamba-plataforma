@@ -432,7 +432,7 @@ ACONTECIMENTOS_DA_ENTRADA: Final = (
     "saudacao",
     "opcao_expirada",
     "linha_retirada",
-    *(f"{oque}_{como}" for oque in ("pedido", "carrinho") for como in ("por_prazo", "upstream")),
+    *(f"{oque}_{como}" for oque in ("pedido", "carrinho", "categorias") for como in ("por_prazo", "upstream")),
 )
 
 

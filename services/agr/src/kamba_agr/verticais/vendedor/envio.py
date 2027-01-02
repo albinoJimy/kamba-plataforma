@@ -321,10 +321,12 @@ def unknown_reply(deps: Dependencias):
         if ajuda:
             # KAM-387. So sem outra pergunta por fazer: o `retrieve` nao a deixa com nenhuma.
             texto = f"{FRASE_DO_AVISO[NOT_FOUND]} {frase_das_categorias(())}"
+            if ajuda.get("da_loja"):
+                texto = TEXTOS_DA_AJUDA["o_que_vende" if ajuda["categorias"] else "sem_categorias"]
         texto = com_o_aviso_do_cancelar(estado, texto)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
-        if ajuda:
+        if ajuda.get("categorias"):
             opcoes = lista_da_ajuda(ajuda)
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 PERGUNTAS["categorias"],
