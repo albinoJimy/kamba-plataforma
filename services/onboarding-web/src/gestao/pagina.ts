@@ -8,13 +8,13 @@
 import { type Desfecho, type Pedido, documentoDe, provaDe, regraDe } from "./decisoes.ts";
 import { type Caso, type Facto, type Lista, type Resposta, DOCUMENTOS, NOME_DA_LISTA, PROVAS, dia, dinheiro, idade } from "./textos.ts";
 
-class Seguro {
+export class Seguro {
   readonly texto: string;
   constructor(texto: string) {
     this.texto = texto;
   }
 }
-type Parte = string | number | Seguro | readonly Parte[];
+export type Parte = string | number | Seguro | readonly Parte[];
 
 const TROCAS: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const emHtml = (p: Parte): string =>
@@ -61,7 +61,8 @@ button{background:#1746a2;border-color:#1746a2;color:#fff;font-weight:700;cursor
 canvas{display:block;max-width:100%;height:auto;border:1px solid #c9cfdc;margin-top:8px}@media print{canvas{display:none}}
 code{background:#eef1f7;border-radius:4px;padding:2px 6px;overflow-wrap:anywhere}`;
 
-function folha(nonce: string, titulo: string, pessoa: string, corpo: Seguro): string {
+/** O esqueleto de todas as páginas. O `corpo` já vem escapado. */
+export function folha(nonce: string, titulo: string, pessoa: string, corpo: Seguro): string {
   return html`<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${titulo}</title><style nonce="${nonce}">${new Seguro(ESTILO)}</style></head><body>
@@ -78,10 +79,12 @@ export function paginaDaLista(nonce: string, pessoa: string, grupos: readonly (r
 <div><h1>${por === 0 ? "Nada à espera" : plural(por)}</h1><p class="leve">Visto a ${dia(agora.toISOString())}. Volte a abrir a página para ver o que mudou.</p></div>
 ${comCasos.map(([lista, casos]) => html`<section><h2>${NOME_DA_LISTA[lista]}</h2><ul class="casos">${casos.map((c) => html`
 <li><a${new Seguro(c.urgente ? ' class="urgente-b"' : "")} href="/caso/${lista}/${encodeURIComponent(c.id)}">${c.urgente ? html`<span class="urgente">Ver primeiro</span>` : ""}
-<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}`);
+<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}
+${grupos.some(([lista]) => lista === "mensalidades") ? html`<section><h2>As lojas e as contas</h2><p><a href="/mensalidades">O que cada loja paga</a></p><p><a href="/custos">Quanto custa cada loja</a></p>
+<p class="leve">Convidar um comerciante faz-se na consola do servidor: <code>convidar</code>.</p></section>` : ""}`);
 }
 
-const factosDe = (factos: readonly Facto[]): Seguro => html`<dl>${factos.map(([nome, valor]) => html`<div><dt>${nome}</dt><dd>${valor || "não se sabe"}</dd></div>`)}</dl>`;
+export const factosDe = (factos: readonly Facto[]): Seguro => html`<dl>${factos.map(([nome, valor]) => html`<div><dt>${nome}</dt><dd>${valor || "não se sabe"}</dd></div>`)}</dl>`;
 const caminhoDe = (c: Caso, r: Resposta): string => `/decidir/${c.lista}/${encodeURIComponent(c.id)}/${r.comando}`;
 
 function osDocumentos(c: Caso, abre: boolean): Parte {
@@ -159,7 +162,7 @@ export function paginaDaLinha(nonce: string, linha: string): string {
 }
 
 const cabeca = (c: Caso, r: Resposta): Seguro =>
-  html`<div><p class="leve">${c.loja || "sem nome"} · ${r.comando === "libertar" ? "Pagamento retido" : c.titulo}</p><h1>${r.nome}</h1><p>${r.efeito}</p><p class="leve">${r.quem}</p></div>`;
+  html`<div><p class="leve">${c.loja || "sem nome"} · ${r.comando === "libertar" ? "Pagamento retido" : r.comando === "aprovar-mes" ? "Mensalidade por pagar" : c.titulo}</p><h1>${r.nome}</h1><p>${r.efeito}</p><p class="leve">${r.quem}</p></div>`;
 const voltarAoCaso = (c: Caso): Seguro => html`<p><a href="/caso/${c.lista}/${encodeURIComponent(c.id)}">Voltar ao caso, sem responder</a></p>`;
 
 const escolha = (pede: string, campo: string, opcoes: Readonly<Record<string, string>>, antes: string): Seguro =>
@@ -169,6 +172,10 @@ ${Object.entries(opcoes).map(([o, nome]) => html`<option value="${o}"${o === ant
 /** O que só uma resposta pede. Ao libertar não se mostra o valor do pedido: quem o lê tende a repeti-lo. */
 function pergunta(r: Resposta, antes: { readonly valor: string; readonly prova: string; readonly documento: string }): Parte {
   if (r.comando === "pedir-documento") return escolha("O documento que se pede ao dono", "documento", DOCUMENTOS, antes.documento);
+  if (r.comando === "aprovar-mes") {
+    return html`<label>O valor que entrou na conta da KAMBÁ, em kwanzas<input name="valor" value="${antes.valor}" required maxlength="24" inputmode="decimal" autocomplete="off"></label>
+<p class="leve">Copie-o do extracto do banco. Exemplo: 1 500,50</p>`;
+  }
   if (r.comando === "libertar") {
     return html`<label>O valor que viu entrar, em kwanzas<input name="valor" value="${antes.valor}" required maxlength="24" inputmode="decimal" autocomplete="off"></label>
 <p class="leve">Copie-o do extracto do banco, ou do que a loja lhe provou se foi em dinheiro. Se o cliente pagou em partes, só a entrada que falta confirmar, e não a soma. Exemplo: 1 500,50</p>`;
@@ -210,7 +217,7 @@ const ASSINAR = ENTRAR.slice(0, ENTRAR.lastIndexOf("\nsetTimeout("));
 export function paginaDaAssinatura(nonce: string, c: Caso, r: Resposta, p: Pedido, texto: string, desafio: string, nome: string): string {
   return folha(nonce, "Confirme antes de assinar", p.pessoa, html`<div><h1>Confirme antes de assinar</h1><p>É isto que a sua chave vai assinar, em seu nome.</p></div>
 <section>${factosDe([[p.resposta === "ver-documentos" ? "O que pede" : "Decisão", r.nome], ["Loja", c.loja || "sem nome"], ["Caso", c.titulo],
-    ...(p.valor_minor === null ? [] : [["Valor do pedido", dinheiro(p.valor_minor, p.moeda)] as Facto]),
+    ...(p.valor_minor === null ? [] : [[p.lista === "mensalidades" ? "Valor do mês" : "Valor do pedido", dinheiro(p.valor_minor, p.moeda)] as Facto]),
     ...(p.valor_visto_minor === null ? [] : [["Valor que viu entrar", dinheiro(p.valor_visto_minor, p.moeda)] as Facto]),
     ...(p.prova === null ? [] : [["Como provou o número", PROVAS[provaDe(p.prova) ?? "presencial"]] as Facto]),
     ...(p.documento === null ? [] : [["Documento que se pede", DOCUMENTOS[documentoDe(p.documento) ?? "bi"]] as Facto]),

@@ -8,7 +8,7 @@
 import type { Context, Hono } from "hono";
 
 import { codigoDoErro } from "./chaves.ts";
-import { type Pedido, chaveDoDocumento, desafioDo, desfechoDe, documentoDe, lerPedido, motivoServe, provaDe, regraDe, textoDoPedido, valorEscrito } from "./decisoes.ts";
+import { PEDE_VALOR, type Pedido, chaveDoDocumento, desafioDo, desfechoDe, documentoDe, lerPedido, motivoServe, provaDe, regraDe, textoDoPedido, valorEscrito } from "./decisoes.ts";
 import type { Entrada } from "./entrada.ts";
 import type { Gestor } from "./leituras.ts";
 import { paginaDaAssinatura, paginaDoDesfecho, paginaDoMotivo, paginaDoQueMudou, paginaDosDocumentos, paginaSimples } from "./pagina.ts";
@@ -38,7 +38,8 @@ const comoSeVe = (resposta: string): string =>
   resposta === "ver-documentos" ? "Peça os documentos outra vez: pedi-los duas vezes não faz mal."
     : resposta === "parar" ? "Veja em «Confirmações paradas» se a loja já lá está: se não estiver, responda outra vez."
     : resposta === "aprovar-caso" ? "Veja o caso: se disser que já aprovou, ou se já não estiver à espera, ficou. Se não, responda outra vez."
-    : resposta === "libertar" || resposta === "retomar" ? "Veja o caso: se disser que já aprovou, ou se já estiver decidido, ficou. Se não, responda outra vez."
+    : ["libertar", "retomar", "aprovar-mes"].includes(resposta) ? "Veja o caso: se disser que já aprovou, ou se já estiver decidido, ficou. Se não, responda outra vez."
+    : resposta === "nao-encontrada" ? "Veja o caso: se disser que não encontraram o dinheiro, ficou. Se não, responda outra vez."
     : resposta === "manter-numero" ? "O caso fica na lista de qualquer maneira, e responder outra vez não faz mal."
       : "Veja o caso: se ainda lá estiver por responder, responda outra vez.";
 
@@ -112,10 +113,10 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
       const motivo = campo(f, "motivo").trim();
       const verificado = campo(f, "verificado") === "sim";
       const valor = campo(f, "valor"), prova = campo(f, "prova"), documento = campo(f, "documento");
-      const visto = opcao.comando === "libertar" ? valorEscrito(valor) : null;
+      const visto = PEDE_VALOR.includes(opcao.comando) ? valorEscrito(valor) : null;
       const provou = opcao.comando === "retomar" ? provaDe(prova) ?? null : null;
       const pede = opcao.comando === "pedir-documento" ? documentoDe(documento) ?? null : null;
-      const erro = opcao.comando === "libertar" && visto === null ? "Escreva o valor que viu entrar, só com algarismos. Os cêntimos, se houver, vão depois de uma vírgula."
+      const erro = PEDE_VALOR.includes(opcao.comando) && visto === null ? "Escreva o valor que viu entrar, só com algarismos. Os cêntimos, se houver, vão depois de uma vírgula."
         : opcao.comando === "retomar" && provou === null ? "Diga como provou de quem é o número."
         : opcao.comando === "pedir-documento" && pede === null ? "Diga que documento se pede ao dono."
         : !motivoServe(opcao.comando, motivo) ? "Escreva o que viu, em 5 letras ou mais, sem números de telefone nem IBAN."

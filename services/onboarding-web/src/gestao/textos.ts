@@ -10,10 +10,12 @@
 
 import { createHash } from "node:crypto";
 
-const DE_PAGAMENTOS = ["casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer"] as const;
-/** As listas que a página lê, as da `gestao_leitura_abrir` (revisões `0224` e `0232`). */
+const DE_PAGAMENTOS = ["casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer", "mensalidades"] as const;
+/** As listas de casos que a página lê, as da `gestao_leitura_abrir` (revisões `0224`, `0232` e `0233`). */
 export const LISTAS = [...DE_PAGAMENTOS, "documentos"] as const;
 export type Lista = (typeof LISTAS)[number];
+/** Os custos lêem-se e não têm casos: só a página deles os pede (KAM-657). */
+export type Leitura = Lista | "custos";
 
 /** Os perfis da consola que têm alguma destas listas. Quem só tem nomes só vê nomes. Os dois juntos pedem ordem do fundador, e por
  * isso são um perfil com nome próprio: lê-se na lista de pessoas, e o `pagina-dos-gestores.sh` exige a ordem (KAM-656). */
@@ -30,6 +32,7 @@ export const NOME_DA_LISTA: Record<Lista, string> = {
   limitacoes: "Lojas a limitar, ou não",
   nomes: "Nomes de produtos",
   "por-nascer": "Lojas que pararam antes de abrir",
+  mensalidades: "Mensalidades por confirmar",
   documentos: "Registos por decidir",
 };
 
@@ -263,10 +266,10 @@ const RAZOES: Readonly<Record<string, string>> = {
   limite_por_contacto: "este cliente passou o valor que pode pagar num dia nesta loja",
 };
 
-const texto = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
-const numero = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
+export const texto = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
+export const numero = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const objecto = (v: unknown): Linha => (typeof v === "object" && v !== null ? (v as Linha) : {});
-const lista = (v: unknown): readonly Linha[] => (Array.isArray(v) ? (v as Linha[]) : []);
+export const lista = (v: unknown): readonly Linha[] => (Array.isArray(v) ? (v as Linha[]) : []);
 /** Uma chave que venha da base, e só se for nossa: `constructor` não é uma espécie. */
 const de = <T>(mapa: Readonly<Record<string, T>>, chave: unknown): T | undefined =>
   Object.hasOwn(mapa, texto(chave)) ? mapa[texto(chave)] : undefined;
@@ -507,8 +510,82 @@ function doRegisto(l: Linha, pessoa: string): Caso {
   };
 }
 
+const AVISOS: Readonly<Record<string, string>> = {
+  pedido: "o pedido de pagamento", lembrete: "o lembrete", aviso: "o último aviso", paragem: "que o assistente parou",
+};
+const FALEI: Resposta = {
+  comando: "avisado", nome: "Já falei com o dono", quem: UMA,
+  efeito: "Depois de lhe ligar e dizer o valor, a data e onde vê a conta: no painel dele, em «Mensalidade». Nunca lhe dite o IBAN. Fica escrito que ele sabe, e os dias até ao passo seguinte contam-se de agora.",
+};
+/** Uma data sem hora, «2027-01-31», sem passar por um fuso. */
+export const data = (v: unknown): string => /^(\d{4})-(\d{2})-(\d{2})/.exec(texto(v))?.slice(1, 4).reverse().join("/") ?? "sem data";
+
+/** Como está a loja com a KAMBÁ, para os casos e para a página das mensalidades. */
+export const estadoDaLoja = (l: Linha, deve: boolean): string =>
+  l["parada"] === true ? `O assistente está parado ${idade(numero(objecto(l["idades"])["parada"]))}`
+    : l["estado"] === "suspensa" ? "Suspensa: não se cobra" : l["estado"] === "em_atraso" ? "Em atraso" : deve ? "Por pagar, dentro do prazo" : "Em dia";
+
+/** O que o dono disse ter transferido. */
+export function declarado(l: Linha): string {
+  const d = objecto(l["declarou"]);
+  if (texto(d["referencia"]) === "") return "";
+  return `${idade(numero(objecto(l["idades"])["declarou"]))}, com a referência ${texto(d["referencia"])}${d["recusou"] ? `. ${texto(d["recusou"])} não encontrou o dinheiro` : ""}`;
+}
+
+/** Um mês por pagar, ou uma loja cujo dono não sabe o valor novo (KAM-657). */
+function daMensalidade(l: Linha): Caso {
+  const comum = base(l, "mensalidades");
+  if (l["tipo"] === "loja") {
+    return {
+      ...comum, titulo: "O dono ainda não sabe o valor novo da mensalidade", que: "O valor muda no próximo mês, e não há prova de que o SMS lhe chegou.",
+      factos: [["A partir de", data(l["proximo"])], ["Passa a pagar por mês", dinheiro(l["proximo_minor"])]],
+      espera: "O mês seguinte pede-se com o valor novo, e ele pode não o esperar.",
+      antes: [LIGAR_AO_DONO], respostas: [FALEI],
+    };
+  }
+  const declarou = objecto(l["declarou"]), disse = texto(declarou["referencia"]) !== "", recusada = texto(declarou["recusou"]) !== "";
+  const viram = Array.isArray(l["aprovou"]) ? l["aprovou"].map(texto) : [], avisos = lista(l["avisos"]), parada = l["parada"] === true;
+  const fechado = viram.length > 1;
+  return {
+    ...comum,
+    titulo: `Mensalidade de ${dinheiro(l["valor_minor"], l["moeda"])}, de ${data(l["inicio"])} a ${data(l["fim"])}`,
+    que: fechado ? "Duas pessoas já viram o dinheiro no extracto."
+      : disse && !recusada ? "O dono diz que transferiu. Falta ver o dinheiro no extracto da KAMBÁ."
+      : recusada ? "O dono disse que transferiu, e quem procurou não encontrou o dinheiro."
+      : "Este mês está por pagar.",
+    factos: [
+      ["A descrição que se pede na transferência", texto(l["id"]).slice(0, 8).toUpperCase()],
+      ["Como está a loja", estadoDaLoja(l, true)],
+      ["Pedido ao dono", idade(comum.segundos)],
+      ...(disse ? [["O dono diz que transferiu", declarado(l)] as Facto] : []),
+      ...(viram.length > 0 ? [["Já viu o dinheiro", viram.join(" e ")] as Facto] : []),
+      ...(avisos.length > 0 ? [["Não chegou ao dono", avisos.map((a) => de(AVISOS, a["passo"]) ?? texto(a["passo"])).join("; ")] as Facto] : []),
+    ],
+    espera: fechado ? "" : parada ? "O assistente desta loja continua parado, e os clientes não são atendidos por ele."
+      : disse && !recusada && declarou["segura"] === true ? "O assistente não pára enquanto ninguém responder ao dono."
+      : "O dono recebe avisos, e se não pagar o assistente da loja pára.",
+    antes: [
+      "Abra o extracto da conta da KAMBÁ, no banco. Procure a entrada pela descrição, pelo valor e pelo dia.",
+      "A palavra do dono não chega, nem a imagem de um comprovativo.",
+      "Se entrou outro valor, não confirme: fale com o dono. Não se confirma uma parte.",
+      ...(disse && !recusada ? ["Se não está, espere um dia útil: pode vir de outro banco. Depois ligue ao dono e peça-lhe o comprovativo, antes de responder que não está."] : []),
+    ],
+    respostas: fechado ? [] : [
+      { comando: "aprovar-mes", nome: "Vi o dinheiro no extracto", quem: `${DUAS} Cada uma vê o extracto por si.`,
+        efeito: "Com duas pessoas, o mês fica pago dentro de um minuto. Se o assistente estava parado, volta sozinho. Uma aprovação errada não se retira." },
+      ...(disse && !recusada && viram.length === 0 ? [{ comando: "nao-encontrada", nome: "Não está no extracto", quem: UMA,
+        efeito: "O dono lê-o na página da mensalidade. O prazo volta a contar, e ele recebe o último aviso outra vez antes de o assistente parar." }] : []),
+      ...(avisos.length > 0 ? [FALEI] : []),
+    ],
+    ...(fechado ? { semResposta: "Não precisa de fazer nada. O mês fica pago dentro de um minuto. Se continuar aqui, avise quem trata do servidor." } : {}),
+    primeira: fechado ? "" : viram[0] ?? "",
+    nota: fechado ? "já decidido" : (disse && !recusada) || viram.length > 0 || avisos.length > 0 ? "" : "espera pelo dono",
+  };
+}
+
 const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha, pessoa: string) => Caso> = {
   documentos: doRegisto,
+  mensalidades: daMensalidade,
   retidos: (l) => ({
     ...base(l, "retidos"), primeira: jaAprovou(l).primeira,
     titulo: l["parte_paga"] === true ? `Pedido de ${dinheiro(l["valor_minor"], l["moeda"])}, com uma parte já paga e outra retida` : `Pagamento de ${dinheiro(l["valor_minor"], l["moeda"])} retido`,
@@ -627,7 +704,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha, pessoa: string) => 
   }),
 };
 
-const DE_DUAS = ["libertar", "retomar", "aprovar-caso"];
+const DE_DUAS = ["libertar", "aprovar-mes", "retomar", "aprovar-caso"];
 
 /** O que o caso é para quem o lê: quem já aprovou não volta a aprovar, e a outra pessoa sabe que a dela fecha. */
 function para(pessoa: string, c: Caso): Caso {
@@ -639,7 +716,9 @@ function para(pessoa: string, c: Caso): Caso {
 
 /** As linhas de uma lista, já explicadas a uma pessoa. Os urgentes primeiro, os respondidos no fim, e os mais antigos antes. */
 export function casosDaLista(nome: Lista, linhas: readonly Linha[], pessoa = ""): readonly Caso[] {
-  const casos = nome === "casos" ? dosCasos(linhas) : linhas.map((l) => (l["como"] === undefined ? DAS_OUTRAS[nome](l, pessoa) : jaDecidido(l, nome)));
+  // As outras linhas das mensalidades, as lojas em dia e a conta, são da página delas (`./contas.ts`).
+  const destas = nome === "mensalidades" ? linhas.filter((l) => l["tipo"] === "mes" || l["por_avisar"] === true) : linhas;
+  const casos = nome === "casos" ? dosCasos(linhas) : destas.map((l) => (l["como"] === undefined ? DAS_OUTRAS[nome](l, pessoa) : jaDecidido(l, nome)));
   return porOrdem(casos.map((c) => para(pessoa, c)));
 }
 

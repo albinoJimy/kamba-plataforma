@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.388 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.389 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7880,10 +7880,10 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 |---|---|---|---|
 | Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as funções da página (esta secção e a §3.238): não lê tabelas nem decide |
 | Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
-| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos` |
-| Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
+| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos`, `mensalidades`, `custos` |
+| Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, ou a da função própria (§3.245 e §3.246), se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
 | O registo de cada leitura | `platform.gestao_leituras` (`chave_hash`, `pessoa`, `lista`, `sessao`, `aberta_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
-| As listas da página | `gestao_leituras.lista` ∈ {`casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos`} | — | *proposta*. São comandos da consola com o mesmo nome |
+| As listas da página | `gestao_leituras.lista` ∈ {`casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos`, `mensalidades`, `custos`} | — | *proposta*. São comandos da consola com o mesmo nome. `custos` não tem casos: lê-se numa página própria |
 | Passá-las para a auditoria | `platform.gestao_leituras_encadear()` | — | *proposta*. Corre no `onboarding-lote`, a cada volta. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id`, `gestao/<lista>/<sessão>` em `entity_id` e o resumo da chave em `payload_hash`. A página não escreve na cadeia, para não a poder prender |
 
 ### 3.237 O que os testes exploratórios mudaram na conversa, no painel e no atendimento (KAM-638 a KAM-648, KAM-661)
@@ -7988,7 +7988,7 @@ nível 2, que precisa de dados do Piloto.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| O valor que cada pessoa viu entrar | `valor_visto_minor`, no texto de `gestao_assinaturas.pedido` | — | *proposta*. Só ao libertar. Compara-se com o `valor_declarado_minor` da confirmação retida. Se for outro, o desfecho é `valor_diferente`, e nada se aprova |
+| O valor que cada pessoa viu entrar | `valor_visto_minor`, no texto de `gestao_assinaturas.pedido` | — | *proposta*. Ao libertar, e ao confirmar um mês (§3.246). Ao libertar compara-se com o `valor_declarado_minor` da confirmação retida. Se for outro, o desfecho é `valor_diferente`, e nada se aprova |
 | Como provou o número | `prova`, no mesmo texto | — | *proposta*. Só ao retomar: `presencial`, `documento` ou `chamada`, as da suspensão. O texto passa a `v` = 2 |
 | Quando a primeira pessoa aprovou | `aprovou_em`, nas linhas `retidos` e `paradas` da `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. À página, o `aprovou` chega só com o nome de quem foi |
 | Se o pedido já tem uma parte paga | `parte_paga`, nas linhas `retidos` da mesma função | — | *proposta*. Booleano. Com ela, o valor retido não é o do pedido, e a página di-lo sem dizer quanto é |
@@ -8006,6 +8006,18 @@ nível 2, que precisa de dados do Piloto.
 | Quem já aprovou, e quem decidiu a primeira vez | `aprovaram` e `decidiram`, nas linhas da `platform.revisao_documentos_ler()` | — | *proposta*. Listas de `revisor_id`, que é o resumo do código da pessoa. Quem lê reconhece-se, e não lê o nome de ninguém |
 | Os perfis de uma pessoa na página | `pagamentos+documentos`, além dos três simples | — | *proposta*. Na lista do servidor. Este pede a ordem do fundador em qualquer ambiente |
 | Onde a página pede as páginas de um documento | `KAMBA_GESTAO_DOCUMENTOS_URL` | — | *proposta*. O `onboarding-web`. Sem ela, os documentos só se abrem na consola |
+
+### 3.246 As mensalidades e os custos na página dos gestores (KAM-657)
+
+*Emenda 1.389, **proposta**.* O desenho está em `../docs/gestao.md` §4. DDL na revisão `0233`. As funções que lêem e decidem são as da consola, dos §3.217, §3.220 e §3.223.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| As mensalidades, para a página | `platform.gestao_mensalidades()` | — | *proposta*. Uma linha por mês por pagar, por loja com assinatura e por conta da KAMBÁ, com os valores da `platform.mensalidades_ler()`. Nenhum papel a executa: chama-a a `platform.gestao_leitura_linhas` |
+| O que é cada linha | o campo do tipo, nas linhas da `platform.gestao_mensalidades()` | — | *proposta*. Diz «mes», «loja» ou «conta». O `id` de um mês é o da cobrança, e o de uma loja é o da loja |
+| O que envelhece numa linha | `idades`, nessas linhas | — | *proposta*. Há quanto tempo a loja está parada e o dono declarou. Fica fora do resumo que se assina |
+| Os custos, para a página | `platform.gestao_custos()` | — | *proposta*. O mês que corre e o anterior, com o que a `platform.custo_das_lojas_ler(p_mes)` dá de cada um. Nenhum papel a executa |
+| Responder a um mês | `aprovar-mes`, `nao-encontrada` e `avisado`, no campo `resposta` do texto de `gestao_assinaturas.pedido` | — | *proposta*. São comandos da consola com o mesmo nome. O primeiro leva o `valor_visto_minor`. O `avisado` de um mês fecha todos os avisos dele que não chegaram; o de uma loja diz que o dono sabe o valor novo |
 
 ## 4. Itens que continuam por decidir
 
@@ -8415,3 +8427,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.386 | Janeiro 2027 | **Emenda (*proposta*), KAM-654: as decisões assinadas na página dos gestores.** §3.242 nova: o serviço `gestao-porteiro`, o papel dele, a função que decide, a tabela das assinaturas, a política da `audit_log` e as variáveis. DDL na revisão `0229`. | Equipa KAMBÁ (redigido por agente) |
 | 1.387 | Janeiro 2027 | **Emenda (*proposta*), KAM-655: as decisões de duas pessoas na página dos gestores.** §3.244 nova: o valor visto e a prova no texto assinado, quando aprovou a primeira pessoa, e a função do que se decidiu há pouco. DDL na revisão `0231`. | Equipa KAMBÁ (redigido por agente) |
 | 1.388 | Janeiro 2027 | **Emenda (*proposta*), KAM-656: os documentos de um registo na página dos gestores.** §3.245 nova: a assinatura que os abre, a chave que sai dela, quem já aprovou e os perfis. §3.236: `documentos` nas listas. DDL na revisão `0232`. | Equipa KAMBÁ (redigido por agente) |
+| 1.389 | Janeiro 2027 | **Emenda (*proposta*), KAM-657: as mensalidades e os custos na página dos gestores.** §3.246 nova: as duas leituras, e as três respostas a um mês por pagar. §3.236: `mensalidades` e `custos` nas listas. DDL na revisão `0233`. | Equipa KAMBÁ (redigido por agente) |

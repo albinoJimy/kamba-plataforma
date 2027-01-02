@@ -26,7 +26,12 @@ Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o qu
 
 `custos <mês> <custo fixo em dólares>` mostra o que cada loja nos custou e quantas é preciso ter a pagar ([`../../ops/custo.md`](../../ops/custo.md) §8).
 
+Os dois também se lêem na página dos gestores (KAM-657), se estiver ligada, com os mesmos valores. Outro mês, outro câmbio ou o custo fixo verdadeiro pedem-se aqui.
+
 ## 2. Uma loja transferiu
+
+**Também se responde na página dos gestores** (KAM-657): confirmar o mês, dizer que o dinheiro não está no extracto, e dizer que falaste com o dono (§3). As aprovações dos dois lados somam-se, e a
+mesma pessoa conta uma vez. Os acordos (§4) e a conta (§5) mudam-se só aqui.
 
 A página da loja pede que a descrição da transferência leve **os primeiros oito caracteres do id da cobrança**, em maiúsculas. São os do id que o `mensalidades` mostra.
 
@@ -132,3 +137,4 @@ Assim nenhum mês se cobra duas vezes. Esses meses não têm cobrança no sistem
 | 0.2 | Dezembro 2026 | KAM-605: o dono diz que já transferiu (§2 e §6), e a paragem liga-se também no `agr` e no `worker-canal-hnd` (§7). | Equipa KAMBÁ (redigido por agente) |
 | 0.3 | Dezembro 2026 | O comando `custos` (§1, KAM-081). | Equipa KAMBÁ (redigido por agente) |
 | 0.4 | Janeiro 2027 | O comando `plano` e os limites de cada plano (§4, KAM-439). | Equipa KAMBÁ (redigido por agente) |
+| 0.5 | Janeiro 2027 | KAM-657: as mensalidades também se lêem e confirmam na página dos gestores (§1 e §2). | Equipa KAMBÁ (redigido por agente) |

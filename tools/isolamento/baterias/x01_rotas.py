@@ -804,7 +804,7 @@ registar_caso(
 
 
 #: KAM-651: a pagina dos gestores. Aqui nao ha uma loja a isolar da outra: a KAMBA ve todas. O ataque e alguem sem chave.
-ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id"))
+ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id", "/mensalidades", "/custos"))
 
 
 def _afirmacoes_da_gestao(item: str, entradas: list[dict]) -> list[str]:

@@ -6515,12 +6515,13 @@ async function grupoDaGestao(relatorio: Relatorio): Promise<void> {
   const { criarGestao } = (await importarDoRepo("services/onboarding-web/src/gestao/app.ts")) as {
     criarGestao: (o: unknown) => AppHono;
   };
-  const ler = async (): Promise<unknown[]> => [
-    { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60, especie: "teste_falhado", causa: deB, tipo: "onboarding" },
-  ];
+  const daLoja = { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60 };
+  const ler = async (lista: string): Promise<unknown[]> => lista === "custos"
+    ? [{ mes: "2027-01-01", base_minor: null, lojas: [{ ...daLoja, modelo_usd: "0", imagens_usd: "0", meta_usd: "0", cobrado_minor: null, pago_minor: 0 }] }]
+    : [{ ...daLoja, especie: "teste_falhado", causa: deB, tipo: lista === "mensalidades" ? "loja" : "onboarding" }];
   const deFora = criarGestao({ ler, quemE: async () => null });
   const gestor = criarGestao({ ler, quemE: async () => ({ pessoa: "gestor", perfil: "pagamentos", sessao: "0".repeat(32) }) });
-  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"]] as const) {
+  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"], ["/mensalidades", "/mensalidades"], ["/custos", "/custos"]] as const) {
     const item = `rota:onboarding-web:gestao/app:criarGestao:GET:${rota}`;
     const sonda = await medir(item, "GET", caminho, gestor);
     const medida = await medir(item, "GET", caminho, deFora);

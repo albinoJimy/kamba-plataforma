@@ -51,6 +51,23 @@
     "segundos",
     "sinais"
   ],
+  "mensalidades": [
+    "aprovou",
+    "avisos",
+    "declarou",
+    "estado",
+    "fim",
+    "id",
+    "idades",
+    "inicio",
+    "loja",
+    "moeda",
+    "nome",
+    "parada",
+    "segundos",
+    "tipo",
+    "valor_minor"
+  ],
   "nomes": [
     "categoria",
     "id",
