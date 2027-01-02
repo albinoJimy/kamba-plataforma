@@ -225,7 +225,9 @@ _REGRAS_DE_INTENCAO: Final = (
      # KAM-672: o texto do «isto é um robô?» fala em preferir uma pessoa. So a mensagem inteira.
      r"|^\W*(?:(?:nao|sim|mas|entao|eu|ok|por favor)\W+)*(?:prefiro|preferia|quero|queria) (?:um |uma )?(?:pessoa|humano|gente|colega)"
      r"(?: (?:de verdade|verdadeira|real|da loja|por favor))*\W*$"),
-    ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"),
+    ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"
+    # «Onde ficam os cabos?» e de um artigo, e nao da loja.
+    r"|\bonde (?:e que )?(?:voces )?ficam(?: voces| as lojas)?\W*$|\b(?:voces )?ficam onde\W*$"),
     # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige
     # um verbo de compra ou um determinante depois do «quero»: um `quero` nu
     # apanhava «quero saber da minha encomenda». E o `entrega` solto saiu do

@@ -816,6 +816,7 @@ class TestALeitura(unittest.TestCase):
         ("nome", "voltar", None),
         ("nome", "sair", ("invalido", "nome", None)),
         ("observacoes", "menu", None),
+        ("observacoes", "mostra o catálogo", None),  # KAM-670
         ("observacoes", "voltar", None),
         ("observacoes", "pode voltar mais tarde", ("dado", "observacoes", "pode voltar mais tarde")),
         ("numero", "outro", ("outro", "numero", None)),

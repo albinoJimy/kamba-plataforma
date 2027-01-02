@@ -15247,6 +15247,11 @@ MUTACOES = [
      "        or pediu_para_voltar(estado)  # KAM-671\n", "", AGR_UNIT),
     ("voltar: sair tambem recua", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
      "return bool(_RECUA.match(frase_limpa(texto)))", "return quer_voltar(texto)", AGR_UNIT),
+    # KAM-672, em `test_estado_da_conversa.py`: a segunda medicao em `staging`.
+    ("quem responde: onde ficam volta a depender do modelo", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     "(?: voces| as lojas)?\\W*$", "(?: as lojas)\\W*$", AGR_UNIT),
+    ("quem responde: onde ficam os cabos da a morada da loja", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     "(?: voces| as lojas)?\\W*$", "(?: voces| as lojas)?", AGR_UNIT),
     # KAM-672, em `test_saidas_do_ecra.py`.
     ("saidas: um ecra so com o colega volta a passar por ter saida", "services/agr/src/kamba_agr/saidas_do_ecra.py",
      "    if so_com_o_colega(ids):\n", "    if False:\n", AGR_UNIT),
