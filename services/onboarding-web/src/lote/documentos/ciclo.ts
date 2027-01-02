@@ -184,10 +184,12 @@ export class CicloDosDocumentos {
       await lote.query(SQL_LIMPAR_CHAVES);
       if (!porFechar) LIMPEZA.em = Date.now();
     });
-    ASSINATURAS.idade = null;
+    // So depois da resposta: posta a nulo antes, a serie desaparecia de quem lesse as metricas a meio da volta.
+    let idade: number | null = null;
     await this.#passo("antivirus_sem_resposta", async () => {
-      ASSINATURAS.idade = Math.max(0, Math.round((Date.now() - (await this.#o.antivirus.assinaturas()).getTime()) / 1000));
+      idade = Math.max(0, Math.round((Date.now() - (await this.#o.antivirus.assinaturas()).getTime()) / 1000));
     });
+    ASSINATURAS.idade = idade;
     await REGISTO_PARADO.ler(lote, log);
     await AVISO_POR_DAR.ler(lote, log);
   }
