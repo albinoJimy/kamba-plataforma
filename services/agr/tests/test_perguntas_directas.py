@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import datetime
 import unittest
+from types import SimpleNamespace
 from dataclasses import replace
 from typing import Any
 
 from kamba_agr.meios_da_encomenda import MeioPorMudar, MeiosPeloCom
+from kamba_agr.pagamento_por_concluir import PagamentoPorConcluir
 from kamba_agr.tls import levantamento
 from kamba_agr.verticais.vendedor.assuntos import PAGAR, assunto
+from kamba_agr.verticais.vendedor.leitura import intencao_por_regras
 from kamba_agr.verticais.vendedor.textos import (
     TEXTOS_DA_CONSULTA,
     TEXTOS_DA_ENTREGA,
@@ -24,6 +27,10 @@ from test_regras_sem_modelo import REDUZIDO, em_baixo
 MANUAL = replace(leitura_manual(), contact_id=CONTACTO)
 INSTRUCOES = MANUAL.cobranca.instrucoes
 #: O menu e o pedido em conversa so existem com estas.
+def _pagamento(situacao: str) -> PagamentoPorConcluir:
+    return PagamentoPorConcluir(situacao, 0, 1_500_000, "2099-01-01T00:00:00Z")
+
+
 LIGADAS = {f: True for f in ("menu_de_entrada", "jornada", "varias_linhas", "tradutor")}
 PEDEM_OS_DADOS = ("como pago?", "manda o IBAN", "me manda o iban por favor", "pra onde transfiro?", "iban?", "quero pagar")
 PEDEM_OS_MEIOS = ("aceitam multicaixa?", "que formas de pagamento têm?", "posso pagar com dinheiro?")
@@ -50,11 +57,14 @@ def com_meios(*meios: str, **mais: Any) -> dict[str, Any]:
 class TestComoSePaga(unittest.TestCase):
     def test_as_frases_que_perguntam_como_se_paga(self) -> None:
         for frase in (*PEDEM_OS_DADOS, *PEDEM_OS_MEIOS, "para onde é que eu mando o dinheiro", "qual é o nib?",
+                      "me passa o iban", "pode mandar o iban?", "têm iban?", "manda iban mano", "envia o IBAN, se faz favor", "dá-me o iban",
+                      "onde transfiro?", "em que conta deposito?", "como faço a transferência?", "como faço o pagamento?",
+                      "dados para transferência", "manda os dados bancários", "manda a referência do pedido", "manda as coordenadas bancárias", "posso pagar na entrega?", "aceitam TPA?",
                       "para onde faço a transferência?", "dá para pagar em dinheiro?", "formas de pagamento"):
             with self.subTest(frase):
                 self.assertEqual(assunto(frase), PAGAR)
         for frase in ("para onde envio o comprovativo?", "para onde envio?", "aceitam trocas?", "manda a referência do produto",
-                      "aceitam multicaixa de outra cor?", "já fiz a transferência", "onde fica o multicaixa?"):
+                      "aceitam multicaixa de outra cor?", "já fiz a transferência", "quero a referência de preto", "manda a foto", "onde fica o multicaixa?"):
             with self.subTest(frase):
                 self.assertNotEqual(assunto(frase), PAGAR)
 
@@ -68,13 +78,49 @@ class TestComoSePaga(unittest.TestCase):
                     self.assertEqual(c.cobrancas.pedidos[0]["order_id"], A.order_id)
                     self.assertEqual(c.tools.de("declarar_pagamento"), [])
 
-    def test_o_modelo_que_diz_pagar_leva_ao_mesmo(self) -> None:
-        c = Conversa(A, cobranca=MANUAL, classificador=lambda _t: "pagar")
-        c.diz("isto assim paga-se de que maneira afinal")
-        self.assertIn(INSTRUCOES, c.ecra)
+    def test_o_que_so_o_modelo_leu_mostra_o_pedido_e_nao_os_dados(self) -> None:
+        """Ele pode dizer `pagar` de quem ja mandou o dinheiro, ou de quem acha a conta errada."""
+        for frase in ("já mandei o dinheiro ontem", "o iban está errado"):
+            with self.subTest(frase):
+                c = Conversa(A, cobranca=MANUAL, classificador=lambda _t: "pagar")
+                c.diz(frase)
+                self.assertNotIn(INSTRUCOES, c.ecra)
+                self.assertIn(A.numero_publico, c.ecra)
+
+    def test_o_numero_que_o_cliente_escreve_manda(self) -> None:
+        outro = replace(B, numero_publico="8NT4KP2W", estado="paga")  # o do B tem a forma de um valor
+        for comeco in ("manda o iban para o", "qual é o iban para", "manda a referência de"):
+            frase = f"{comeco} {outro.numero_publico}"
+            with self.subTest(frase):
+                c = Conversa(A, outro, cobranca=MANUAL)
+                c.diz(frase)
+                self.assertEqual(c.cobrancas.pedidos, [])
+                self.assertIn(outro.numero_publico, c.ecra)
+                self.assertNotIn(A.numero_publico, c.ecra)
+
+    def test_o_pedido_em_conversa_que_nao_se_paga_nao_da_os_dados_de_outro(self) -> None:
+        c = Conversa(A, replace(B, estado="paga"), cobranca=MANUAL, estado_da_conversa=True, **LIGADAS)
+        c.toca(f"enc:{B.numero_publico}")
+        c.diz("manda o iban")
+        self.assertNotIn(INSTRUCOES, c.ecra)
+        self.assertEqual(c.cobrancas.pedidos, [])
+
+    def test_quem_escreveu_leva_as_saidas_do_pedido(self) -> None:
+        outro = SimpleNamespace(pedir=lambda **_: SimpleNamespace(outros=("numerario_loja",)))
+        portas = {"meios": True, "meios_da_encomenda": outro, "comprovativo_de_transferencia": True}
+        for cobranca, primeiro in ((MANUAL, f"paguei:{MANUAL.cobranca.charge_id}"), (None, f"pagar:{A.numero_publico}")):
+            with self.subTest(primeiro):
+                c = Conversa(A, cobranca=cobranca, **portas)
+                c.diz("como pago?")
+                self.assertEqual(c.botoes, (primeiro, f"forma:{A.numero_publico}", "falar_com_humano"))
+
+    def test_so_com_pedidos_pagos_diz_os_meios_da_loja(self) -> None:
+        c = Conversa(replace(A, estado="paga"), **com_meios("transferencia"))
+        c.diz("aceitam multicaixa?")
+        self.assertIn("- transferência bancária", c.ecra)
 
     def test_quem_pergunta_ate_quando_ou_por_outro_meio_ve_o_pedido(self) -> None:
-        for frase in ("até quando posso pagar?", "não consigo pagar", *PEDEM_OS_MEIOS):
+        for frase in ("até quando posso pagar?", "não consigo pagar", "não vou pagar", "não pago", *PEDEM_OS_MEIOS):
             with self.subTest(frase):
                 c = Conversa(A, cobranca=MANUAL)
                 c.diz(frase)
@@ -99,6 +145,10 @@ class TestComoSePaga(unittest.TestCase):
             "por aceitar": replace(A, aprovacao_ate="2026-12-02T12:00:00.000Z"),
             "prazo passado": replace(A, cobranca_vencida=True),
             "entregue": replace(A, entrega="entregue"),
+            "recusado": replace(A, pagamento=_pagamento("recusado")),
+            "sem resposta": replace(A, pagamento=_pagamento("sem_resposta")),
+            "parcial": replace(A, pagamento=_pagamento("parcial")),
+            "em verificacao": replace(A, pagamento=_pagamento("em_verificacao")),
             "paga": replace(A, estado="paga"),
         }.items():
             with self.subTest(nome):
@@ -199,6 +249,7 @@ class TestAbertoAgora(unittest.TestCase):
 
     def test_a_meia_noite_e_a_qualquer_hora(self) -> None:
         self.assertEqual(self._as(2, "23:00", ["00:00-24:00"] * 7), "Agora está aberto")
+        self.assertEqual(self._as(2, "23:00", ["00:00-02:00,18:00-24:00"] * 7), "Agora está aberto, até às 02h00")
         self.assertEqual(self._as(2, "23:00", ["18:00-24:00"] * 7), "Agora está aberto, até à meia-noite")
 
     def test_o_dia_marcado_vale_mais_do_que_o_da_semana(self) -> None:
@@ -207,6 +258,12 @@ class TestAbertoAgora(unittest.TestCase):
         self.assertEqual(self._as(2, "19:00", diasMarcados=["2026-12-02/2026-12-02=18:30-20:00"]), "Agora está aberto, até às 20h00")
         # «quarta» era a de hoje: uma semana ou mais nao leva o dia.
         self.assertEqual(self._as(2, "10:00", diasMarcados=["2026-12-02/2026-12-08="]), "Agora está fechado")
+
+    def test_a_pergunta_vai_a_loja_sem_modelo(self) -> None:
+        for frase in ("tão abertos agora?", "estão abertos agora?", "a loja tá aberta?", "já abriram?", "tá aberto?"):
+            self.assertEqual(intencao_por_regras(frase), "info_loja", frase)
+        for frase in ("a caixa veio aberta", "quero uma sandália aberta", "tem camisas abertas"):
+            self.assertNotEqual(intencao_por_regras(frase), "info_loja", frase)
 
     def test_sem_horario_nao_se_diz(self) -> None:
         linhas = levantamento.linhas_do_ponto({"nome": "Loja", "endereco": "Rua 1"}, datetime.datetime.now(datetime.timezone.utc), rotulo=None, se_esta_aberto=True)

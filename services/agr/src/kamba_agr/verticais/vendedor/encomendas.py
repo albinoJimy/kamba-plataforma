@@ -21,7 +21,7 @@ from ...aprovacao_da_loja import ROTULO as ROTULO_DA_APROVACAO, TEXTOS_AO_CLIENT
 from ...encomendas_abertas import EncomendaAberta
 from ...eventos.ao_dono import POR_PAGAR as ESTADOS_POR_PAGAR
 from ...encomenda_expirada import EXPIRADA
-from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, PagamentoPorConcluir, TEXTOS_EM_CURSO, botoes
+from ...pagamento_por_concluir import A_TENTAR, EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, PagamentoPorConcluir, TEXTOS_EM_CURSO, botoes
 from ...saida import (
     PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
@@ -225,13 +225,16 @@ def prazo_terminado(encomenda: EncomendaAberta) -> bool:
 
 
 def ainda_se_paga(encomenda: EncomendaAberta) -> bool:
-    """Se ha dados de pagamento a dar: o que ja passou, o que a loja ainda nao aceitou e o que esta a confirmar, nao."""
+    """Se ha dados de pagamento a dar: o que ja passou, o que a loja ainda nao aceitou e o que esta a confirmar, nao.
+
+    Nem aquele de que a loja disse alguma coisa: quem recusou ou recebeu uma parte le-se no pedido, com o «não pague outra vez».
+    """
     return (
         encomenda.estado == POR_PAGAR
         and not prazo_terminado(encomenda)
         and encomenda.aprovacao_ate is None
         and encomenda.entrega != ENTREGUE
-        and (encomenda.pagamento is None or encomenda.pagamento.situacao != EM_VERIFICACAO)
+        and (encomenda.pagamento is None or encomenda.pagamento.situacao not in (EM_VERIFICACAO, *A_TENTAR))
     )
 
 
@@ -570,7 +573,17 @@ def payment_resume(deps: Dependencias):
             return _com_colega(TEXTOS_DA_APROVACAO["a_espera"])
         if encomenda.estado != POR_PAGAR:
             return _com_colega(frase_do_estado(encomenda.estado) or "")
-        return await _instrucoes(estado, encomenda)
+        resposta = await _instrucoes(estado, encomenda)
+        return await _com_saidas(estado, encomenda, resposta) if por_escrito else resposta
+
+    async def _com_saidas(estado: dict[str, Any], encomenda: EncomendaAberta, resposta: dict[str, Any]) -> dict[str, Any]:
+        """KAM-681. Quem escreveu nao viu o pedido: as saidas dele vao com os dados, ou no lugar deles."""
+        rascunho = resposta["draft"]
+        falhou = rascunho["texto"] == TEXTOS_DA_CONSULTA["pagamento_indisponivel"]
+        antes = (f"{PREFIXO_DE_RETOMAR}{encomenda.numero_publico}",) if falhou else tuple(b for b in rascunho["botoes"] if b != BOTAO_HUMANO)
+        outro = encomenda.entrega != EM_TRANSITO and await ha_outro_meio(deps, estado, encomenda.order_id)
+        rascunho["botoes"] = (*antes, *((f"{PREFIXO_DA_FORMA}{encomenda.numero_publico}",) if outro else ()), BOTAO_HUMANO)
+        return resposta
 
     async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
         """KAM-400: um `forma:` (ou o `outro:` do KAM-403) de um pedido, ou o `meio:` do carrinho que o criou."""

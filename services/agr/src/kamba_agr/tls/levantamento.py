@@ -148,8 +148,10 @@ def aberto_agora(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
         if fecha != "24:00":
             return f"Agora está aberto, até às {fecha.replace(':', 'h')}"
         amanha = _intervalos(ponto, hoje + datetime.timedelta(days=1))
-        segue = bool(amanha) and amanha[0][0] == "00:00"
-        return "Agora está aberto" if segue else "Agora está aberto, até à meia-noite"
+        if not amanha or amanha[0][0] != "00:00":
+            return "Agora está aberto, até à meia-noite"
+        fecha = amanha[0][1]
+        return "Agora está aberto" if fecha == "24:00" else f"Agora está aberto, até às {fecha.replace(':', 'h')}"
     for i in range(DIAS_A_FRENTE):
         dia = hoje + datetime.timedelta(days=i)
         abre = next((a for a, _ in _intervalos(ponto, dia) if i or a > hora), None)

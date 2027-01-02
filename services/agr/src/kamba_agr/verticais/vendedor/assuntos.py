@@ -55,32 +55,37 @@ _A_VOLTA: Final = re.compile(
 )
 _LETRA: Final = re.compile(r"[a-z0-9]")
 
+_MANDA: Final = (
+    r"(?:(?:(?:me|nos) )?(?:(?:pode|podem|podes|podia|podiam) )?(?:me )?(?:mand|envi|pass)(?:a|e|em|ar)(?:[- ]me)?|(?:me )?(?:da|dar|diz|diga)(?:[- ]me)?)"
+)
 _PAGAR: Final = re.compile(
     r"^\W*(?:(?:ola|bom dia|boa tarde|boa noite|sim|ok|mas|e|entao)\W+)*(?:"
     r"(?:(?:eu|ja|agora|quero|queria|gostava de|gostaria de|vou|posso|preciso de|preciso|ver|saber|como|onde|quando|e|que|"
     r"faco|fazer|se|para|nao|consigo|estou a conseguir|tenho|temos|de|ate) )+(?:pagar|pago|paga)"
     r"|(?:ate quando|ate que (?:horas?|dia)|quanto tempo|que prazo|qual (?:e )?o prazo|quantas horas)\b[\w ]*\bpag(?:ar|amento)"
-    r"|(?:qual (?:e )?(?:o|a)|quero o|quero a|(?:me )?mand(?:a|e|em)(?:[- ]me)? (?:o|a)|preciso d[oa]|onde esta (?:o|a)) (?:vosso |vossa |seu |sua )?"
-    r"(?:iban|nib|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade)"
-    r"(?: (?:para|de|da loja)(?: \w+){0,2})?"
+    rf"|(?:qual (?:e )?(?:o|a|os)|quais sao os|quero (?:o|a|os)|{_MANDA} (?:o|a|os|as)|preciso d(?:o|a|os)|onde esta (?:o|a)) (?:vosso |vossa |vossos |vossas |seu |sua )?"
+    r"(?:iban|nib|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade|coordenadas bancarias|dados (?:bancarios|da conta|de pagamento|para \w+))"
+    r"(?: (?:(?:para|da loja)(?: \w+){0,2}|d[eo] pagamento|do pedido|de (?:voces|\w*\d\w*)))?"
     # KAM-681. «pra onde transfiro?», e por que meios se paga.
-    r"|(?:pra|para|a|p) (?:onde|que conta|qual conta) (?:e que )?(?:(?:eu|posso|devo|tenho de|tenho que|faco|se) )*"
+    r"|(?:(?:pra|para|a|p|em) )?(?:onde|que conta|qual conta) (?:e que )?(?:(?:eu|posso|devo|tenho de|tenho que|faco|se) )*"
     r"(?:(?:transfiro|transferir|transfere|deposito|depositar|deposita|a transferencia)(?: o dinheiro| o valor)?"
-    r"|(?:mando|mandar|envio|enviar) (?:a transferencia|o dinheiro|o valor|o pagamento))"
-    r"|(?:o )?(?:vosso )?(?:iban|nib)"
+    r"|o pagamento|(?:mando|mandar|envio|enviar) (?:a transferencia|o dinheiro|o valor|o pagamento))"
+    r"|como (?:e que )?(?:(?:eu|posso|faco|fazer|se faz|para) )+(?:a transferencia|o pagamento|o deposito|transferir|depositar)"
+    rf"|(?:(?:{_MANDA}|tem|e) )?(?:o )?(?:vosso )?(?:iban|nib)|coordenadas bancarias|(?:os )?dados (?:bancarios|para (?:transferencia|a transferencia|transferir|pagar|o pagamento))"
     r"|(?:(?:que|quais|qual) (?:sao )?(?:as |os |a |o )?|(?:as|os) )?(?:formas?|meios?|metodos?|modos?) de pagamento"
     r"(?: (?:e que )?(?:ha|tem|teem|aceitam|voces tem|voces aceitam|existem))?"
     r"|(?:(?:voces )?aceitam|(?:da|posso) (?:para |pra )?pagar (?:com|por|em|no|via)|(?:da|posso) (?:para |pra )?fazer)"
-    r" (?:a |o )?(?:transferencia(?: bancaria)?|multicaixa(?: express)?|express|numerario|dinheiro|cash)(?: na (?:loja|entrega))?"
-    r")(?: (?:o|a|agora|ja|meu|minha|esse|essa|este|esta|pedido|encomenda|por favor|com|tudo|isto|isso|la))*\W*$"
+    r" (?:a |o )?(?:transferencia(?: bancaria)?|multicaixa(?: express)?|express|numerario|dinheiro|cash|tpa|cartao)(?: na (?:loja|entrega))?"
+    r"|tem (?:tpa|multicaixa(?: express)?)|(?:da|posso) (?:para |pra )?pagar (?:na (?:loja|entrega)|a entrega|quando (?:receber|chegar))"
+    r")(?:[ ,]+(?:mano|mana|chefe|kota|pf|pff|sff|se faz favor|obrigad[oa]|ai|voces|o|a|agora|ja|meu|minha|esse|essa|este|esta|pedido|encomenda|por favor|com|tudo|isto|isso|la))*\W*$"
 )
 
 #: KAM-681. Nao pedem os dados para pagar: o prazo, ou o que correu mal, le-se no pedido.
-_SEM_PEDIR_OS_DADOS: Final = re.compile(r"\b(?:ate (?:quando|que)|quando|quanto tempo|prazo|quantas horas|nao (?:consigo|estou|da|posso))\b")
+_SEM_PEDIR_OS_DADOS: Final = re.compile(r"\b(?:ate (?:quando|que)|quando|quanto tempo|prazo|quantas horas|nao|ja pag(?:o|uei))\b")
 
 _DIZ_O_MEIO: Final = re.compile(
-    r"\b(?:formas?|meios?|metodos?|modos?) de pagamento\b|\b(?:aceitam|(?:da|posso) (?:para |pra )?pagar (?:com|por|em|no|via)|"
-    r"(?:da|posso) (?:para |pra )?fazer)\b"
+    r"\b(?:formas?|meios?|metodos?|modos?) de pagamento\b|\b(?:aceitam|(?:da|posso) (?:para |pra )?pagar (?:com|por|em|no|na|a|via|quando)|"
+    r"(?:da|posso) (?:para |pra )?fazer)\b|\btem (?:tpa|multicaixa)\b"
 )
 
 #: KAM-669. «quero acertar as contas» tambem e o que diz quem ameaca, e o modelo toma-o por perigo. **E a mensagem toda**, sem
@@ -191,7 +196,7 @@ def assunto(texto: str) -> str | None:
 
 
 def pede_os_dados(estado: Mapping[str, Any]) -> bool:
-    """De quem fala de pagar: se quer saber como e para onde (KAM-681), e nao ate quando, nem porque falhou."""
+    """De quem fala de pagar: se quer saber como e para onde (KAM-681), e nao ate quando, porque falhou ou que nao paga."""
     return not _SEM_PEDIR_OS_DADOS.search(" ".join(sem_acento_minusculo(_texto_do_turno(estado)).split()))
 
 
