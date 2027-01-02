@@ -303,6 +303,16 @@ def categoria_do_id(identificador: str) -> str | None:
     return valor if titulo_da_categoria(valor) is not None else None
 
 
+def detalhe_da_categoria(identificador: str) -> str:
+    """O tipo por extenso, quando o titulo o cortou: dois compridos podem acabar com o mesmo titulo."""
+    tipo = tipo_da_loja(categoria_do_id(identificador) or "")
+    if tipo is None or titulo_da_categoria(f"{MARCA_DE_TIPO}{tipo}") == tipo:
+        return ""
+    from .validador.render import MAXIMO_DA_DESCRICAO as maximo
+
+    return tipo if len(tipo) <= maximo else f"{tipo[: maximo - 1].rstrip()}…"
+
+
 #: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
 #: menu sao as do modo degradado (`degradado/textos.py`).
 OPCAO_O_QUE_VENDE: Final = "menu:vende"
