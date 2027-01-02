@@ -237,6 +237,9 @@ class TestResponderAosCasos(ComLedger):
                 codigo, texto = na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO, gravar=outra_mudanca(coluna, valor))
                 self.assertEqual((codigo, "mudanca mais recente" in texto), (1, True), texto)
                 self.assertEqual(self.estado(caso), ("aberto", False, []))
+        # A consola ja recusa antes (KAM-650). A base tambem, para quem la chegue com o que leu antes.
+        self.assertEqual(na_base(loja, RESPONDER, caso, "nao_suspender", MOTIVO, "ana", "a versao de antes"), "caso_mudou")
+        self.assertEqual(self.estado(caso), ("aberto", False, []))
         self.assertEqual(na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO)[0], 0)
 
     def test_um_numero_mantido_continua_a_vista_e_solta_se_depois(self) -> None:

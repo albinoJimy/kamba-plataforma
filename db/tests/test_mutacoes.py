@@ -762,6 +762,32 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
         ):
             self.assertEqual([m[0] for m in mutacoes.novas("main")], ["muda", "entra"])
 
+    def test_as_novas_correm_primeiro_o_ensaio_que_o_pr_mais_mudou(self) -> None:
+        """So as que a tabela nao conhece, e so com um modulo que a prova corra: outro escondia que ele esta de fora."""
+        fora = mutacoes.FORA_DO_AGR_UNIT[0]
+        numeros = unittest.mock.Mock(stdout=(
+            "3\t0\tdb/tests/test_trust_schema.py\n40\t2\tdb/tests/test_mutacoes.py\n9\t9\tdb/tests/test_ja_apagado.py\n"
+            f"80\t0\tservices/agr/tests/{fora}.py\n5\t0\tservices/agr/tests/test_guardas.py\n"
+        ))
+        with unittest.mock.patch.object(mutacoes.subprocess, "run", return_value=numeros):
+            mudados = mutacoes.ensaios_mudados("main")
+        self.assertEqual(
+            mudados, {"tests": ["test_mutacoes", "test_trust_schema"], mutacoes.AGR_UNIT: [fora, "test_guardas"]}
+        )
+        novas = [("nova: a", "f", "a", "b"), ("velha: a", "f", "a", "b"), ("nova: b", "f", "a", "b", mutacoes.AGR_UNIT)]
+        with unittest.mock.patch.object(mutacoes, "MODULO_A_FRENTE", {"tests": {"velha": "test_x"}}):
+            mutacoes.por_a_frente_os_mudados(novas, mudados)
+            self.assertEqual(
+                [mutacoes.modulo_a_frente(m[0], mutacoes._suite(m)) for m in novas], ["test_mutacoes", "test_x", "test_guardas"]
+            )
+
+    def test_uma_familia_por_aprender_tenta_o_modulo_com_o_nome_dela(self) -> None:
+        with unittest.mock.patch.object(mutacoes, "MODULO_A_FRENTE", {}):
+            self.assertEqual(mutacoes.modulo_a_frente("valor maximo: x", "tests_entrada"), "test_valor_maximo")
+            self.assertEqual(mutacoes.modulo_a_frente("valor maximo: x", mutacoes.AGR_UNIT), "test_valor_maximo")
+            self.assertEqual(mutacoes.modulo_a_frente("arranque: x", mutacoes.AGR_UNIT), "", "esta de fora")
+            self.assertEqual(mutacoes.modulo_a_frente("valor maximo: x", "tests_chr"), "")
+
     def test_novas_sem_nenhuma_sai_com_zero_e_com_uma_base_que_nao_existe_sai_com_dois(self) -> None:
         """Sem a base nao se sabe o que e novo: «nenhuma» seria um aviso que nunca avisa."""
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

@@ -539,10 +539,15 @@ REV_DOCUMENTOS_DA_LOJA = _revisao_por_glob("*_documentos_da_loja.py")
 REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 #: KAM-540: os casos que nenhuma outra lista mostra. O numero da revisao tambem e provisorio.
 REV_CASOS_POR_VER = _revisao_por_glob("*_casos_por_ver.py")
+#: A vista deles, por extenso na ultima revisao que a trocou (a `0234`, KAM-676). As funcoes ficaram na de cima.
+REV_VISTA_DOS_CASOS = _ultima_revisao_com('VISTA = "platform.v_casos_por_ver"')
 REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
 REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
 REV_ENTRADAS_DOS_GESTORES = _revisao_por_glob("*_entradas_dos_gestores.py")
+#: As duas funcoes que a `0229` (KAM-654) trocou: a que le as linhas e a que regista a entrada.
+REV_LINHAS_DOS_GESTORES = _ultima_revisao_com("REPLACE FUNCTION platform.gestao_leitura_linhas(")
+REV_REGISTO_DOS_GESTORES = _ultima_revisao_com("REPLACE FUNCTION platform.gestao_entrada_registar(")
 #: KAM-662: o numero da revisao tambem e provisorio.
 REV_NIF_DE_QUEM_PROVOU = _revisao_por_glob("*_nif_de_quem_provou.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
@@ -13790,19 +13795,19 @@ MUTACOES = [
      'confirmadas = mudancas',
      "tests_pagamentos"),
     # ------------------------------------------------------------- KAM-651
-    ("pagina dos gestores: le-se e desfaz-se o registo da leitura", REV_LEITURAS_DOS_GESTORES,
+    ("pagina dos gestores: le-se e desfaz-se o registo da leitura", REV_LINHAS_DOS_GESTORES,
      "AND g.aberta_at < now() AND g.aberta_at >",
      "AND g.aberta_at >",
      "tests"),
-    ("pagina dos gestores: a chave de uma lista abre as outras", REV_LEITURAS_DOS_GESTORES,
+    ("pagina dos gestores: a chave de uma lista abre as outras", REV_LINHAS_DOS_GESTORES,
      " AND g.lista = p_lista",
      "",
      "tests"),
-    ("pagina dos gestores: a chave nao acaba", REV_LEITURAS_DOS_GESTORES,
+    ("pagina dos gestores: a chave nao acaba", REV_LINHAS_DOS_GESTORES,
      " AND g.aberta_at > clock_timestamp() - interval '1 minute'",
      "",
      "tests"),
-    ("pagina dos gestores: uma transaccao aberta le sem fim", REV_LEITURAS_DOS_GESTORES,
+    ("pagina dos gestores: uma transaccao aberta le sem fim", REV_LINHAS_DOS_GESTORES,
      "g.aberta_at > clock_timestamp() - interval",
      "g.aberta_at > now() - interval",
      "tests"),
@@ -13815,11 +13820,11 @@ MUTACOES = [
      "",
      "tests"),
     # ------------------------------------------------------------- KAM-652
-    ("entrada dos gestores: as falhas enchem a tabela", REV_ENTRADAS_DOS_GESTORES,
+    ("entrada dos gestores: as falhas enchem a tabela", REV_REGISTO_DOS_GESTORES,
      ">= 20 THEN",
      ">= 20000 THEN",
      "tests"),
-    ("entrada dos gestores: as falhas sem pessoa apagam as de quem tem chave", REV_ENTRADAS_DOS_GESTORES,
+    ("entrada dos gestores: as falhas sem pessoa apagam as de quem tem chave", REV_REGISTO_DOS_GESTORES,
      "p_facto = 'falhou' AND p_pessoa IS NULL AND",
      "p_facto = 'falhou' AND",
      "tests"),
@@ -13832,19 +13837,19 @@ MUTACOES = [
      "",
      "tests"),
     # ------------------------------------------------------------- KAM-540
-    ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,
+    ("casos: um tipo de caso novo fica fora de vista", REV_VISTA_DOS_CASOS,
      "r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",
      "r.tipo IN ('es_falhado', 'saga', 'trust') AND r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",
      "tests_pagamentos"),
-    ("casos: a criacao de uma loja aparece em duas listas", REV_CASOS_POR_VER,
+    ("casos: a criacao de uma loja aparece em duas listas", REV_VISTA_DOS_CASOS,
      "starts_with(r.motivo_codigo, 'saga:')",
      'false',
      "tests_pagamentos"),
-    ("casos: um nome por rever aparece em duas listas", REV_CASOS_POR_VER,
+    ("casos: um nome por rever aparece em duas listas", REV_VISTA_DOS_CASOS,
      "n WHERE n.caso_id = r.id",
      "n WHERE false",
      "tests_pagamentos"),
-    ("casos: um caso adormecido pede resposta", REV_CASOS_POR_VER,
+    ("casos: um caso adormecido pede resposta", REV_VISTA_DOS_CASOS,
      "starts_with(r.motivo_codigo, 'sancao_limitacao:entregas.')) THEN 'adormecido'",
      "false) THEN 'adormecido'",
      "tests_pagamentos"),
@@ -13852,7 +13857,7 @@ MUTACOES = [
      "ELSIF p_versao IS DISTINCT FROM v_versao THEN",
      'ELSIF false THEN',
      "tests_pagamentos"),
-    ("casos: a versao nao conta os sinais juntos", REV_CASOS_POR_VER,
+    ("casos: a versao nao conta os sinais juntos", REV_VISTA_DOS_CASOS,
      " || chr(31) || r.evidencias::text) AS versao",
      ') AS versao',
      "tests_pagamentos"),
@@ -13884,7 +13889,7 @@ MUTACOES = [
      "g.estado = 'falhado' AND g.motivo = 'numero_divergente'",
      'false',
      "tests_lote"),
-    ("casos: uma loja que continua parada sai de vista", REV_CASOS_POR_VER,
+    ("casos: uma loja que continua parada sai de vista", REV_VISTA_DOS_CASOS,
      "l.motivo = 'decisao_ts' AND l.de <> 'ativo'",
      'false',
      "tests_lote"),
@@ -13900,7 +13905,7 @@ MUTACOES = [
      "AND n.aviso IN ('loja_suspensa', 'loja_reposta') AND n.criado_at > a.criado_at",
      'AND false',
      "tests_lote"),
-    ("casos: um caso passado a outra pessoa perde-se", REV_CASOS_POR_VER,
+    ("casos: um caso passado a outra pessoa perde-se", REV_VISTA_DOS_CASOS,
      "OR (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise') AND (\n",
      "OR (r.estado NOT IN ('decidido', 'decidido_final') AND (\n",
      "tests_pagamentos"),
@@ -13948,19 +13953,19 @@ MUTACOES = [
      "CASE WHEN p_resposta IN ('suspender', 'levantar') THEN clock_timestamp() END",
      'NULL',
      "tests_pagamentos"),
-    ("casos: uma resposta por aplicar nunca fica parada", REV_CASOS_POR_VER,
+    ("casos: uma resposta por aplicar nunca fica parada", REV_VISTA_DOS_CASOS,
      "IN ('por_aplicar', 'continua_parada') THEN x.desde < now() - interval '1 hour'",
      "IN ('por_aplicar', 'continua_parada') THEN false",
      "tests_pagamentos"),
-    ("casos: um caso por ver nunca fica parado", REV_CASOS_POR_VER,
+    ("casos: um caso por ver nunca fica parado", REV_VISTA_DOS_CASOS,
      'ELSE x.sla_alerta_at < now() END',
      'ELSE false END',
      "tests_pagamentos"),
-    ("casos: um numero mantido preso sai de vista", REV_CASOS_POR_VER,
+    ("casos: um numero mantido preso sai de vista", REV_VISTA_DOS_CASOS,
      "AND g.estado = 'falhado' AND g.motivo = 'numero_divergente'\n",
      'AND false\n',
      "tests_pagamentos"),
-    ("casos: um numero preso ve-se duas vezes", REV_CASOS_POR_VER,
+    ("casos: um numero preso ve-se duas vezes", REV_VISTA_DOS_CASOS,
      'AND n.criado_at > r.criado_at',
      'AND false',
      "tests_pagamentos"),
@@ -18030,6 +18035,15 @@ MODULOS_DO_AGR_UNIT = (
     "test_saidas_do_ecra",
     # KAM-603: idem, para as mutacoes `aviso do ritmo:` do AGR.
     "test_aviso_do_ritmo",
+    # KAM-671, 674, 681 e 682: nasceram na lista de fora, e 59 mutacoes delas sobreviveram a noite de 2027-01-02.
+    "test_voltar",
+    "test_afinal_sao_tres",
+    "test_perguntas_directas",
+    "test_valor_maximo",
+    # KAM-638 a 646: e a unica que apanha tres das mutacoes `achados:`.
+    "test_carrinho_de_varias_linhas",
+    # KAM-668: a compra de quem so disse o tipo, das mutacoes `tipo:`.
+    "test_filtros_da_pesquisa",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
@@ -18046,7 +18060,6 @@ FORA_DO_AGR_UNIT = (
     "test_loja_parada",
     "test_arranque",
     "test_arranque_validacao",
-    "test_carrinho_de_varias_linhas",
     "test_catalogo_dono",
     "test_com",
     "test_contexto",
@@ -18056,7 +18069,6 @@ FORA_DO_AGR_UNIT = (
     "test_entrada_da_foto",
     "test_esqueleto",
     "test_estado",
-    "test_filtros_da_pesquisa",
     "test_fluxo_da_conversa",
     "test_foto_do_dono",
     "test_foto_do_painel",
@@ -18101,10 +18113,6 @@ FORA_DO_AGR_UNIT = (
     "test_vagas_do_pool",
     "test_visao_do_catalogo",
     "test_volta_depois_da_retencao",
-    "test_voltar",  # KAM-671
-    "test_afinal_sao_tres",  # KAM-674
-    "test_perguntas_directas",  # KAM-681
-    "test_valor_maximo",  # KAM-682
 )
 
 
@@ -18209,9 +18217,20 @@ SO_UM_MODULO = 3
 
 
 def modulo_a_frente(nome: str, suite: str) -> str:
-    """O modulo que corre primeiro para esta mutacao, ou nada."""
+    """O modulo que corre primeiro para esta mutacao, ou nada.
+
+    Uma familia que a tabela ainda nao conhece tenta o modulo com o nome dela: «valor maximo» e o `test_valor_maximo`.
+    """
     da_suite = MODULO_A_FRENTE.get(suite, {})
-    return da_suite.get(nome) or da_suite.get(nome.partition(":")[0], "")
+    familia = nome.partition(":")[0]
+    return da_suite.get(nome) or da_suite.get(familia) or _so_se_corre("test_" + re.sub(r"\W+", "_", familia), suite)
+
+
+def _so_se_corre(modulo: str, suite: str) -> str:
+    """`modulo`, se a prova o corre nesta suite; senao, nada."""
+    if suite == AGR_UNIT:
+        return modulo if modulo in MODULOS_DO_AGR_UNIT else ""
+    return modulo if suite in SUITES_COM_A_FRENTE and (RAIZ / "db" / suite / f"{modulo}.py").is_file() else ""
 
 
 def aprender(pasta: str) -> int:
@@ -18501,6 +18520,32 @@ def novas(base: str) -> list:
     return [m for m in MUTACOES if tuple(m) not in antes]
 
 
+def ensaios_mudados(base: str) -> dict[str, list[str]]:
+    """Os modulos de ensaio que esta arvore acrescenta ou muda, por suite, do que tem mais linhas novas para o que tem menos."""
+    linhas = subprocess.run(
+        ["git", "diff", "--numstat", "--no-renames", base, "--", "db/tests*/test_*.py", "services/agr/tests/test_*.py"],
+        cwd=RAIZ, check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout.splitlines()
+    mudados: dict[str, list[str]] = {}
+    for _, caminho in sorted(((int(a), c) for a, _, c in (linha.split("\t") for linha in linhas)), reverse=True):
+        if (RAIZ / caminho).is_file():
+            suite = AGR_UNIT if caminho.startswith("services/") else Path(caminho).parent.name
+            mudados.setdefault(suite, []).append(Path(caminho).stem)
+    return mudados
+
+
+def por_a_frente_os_mudados(lista: list, mudados: dict[str, list[str]]) -> None:
+    """As mutacoes novas que a tabela nao conhece correm primeiro o modulo que o mesmo PR mais mudou.
+
+    Sem isto cada uma corria a suite inteira pela ordem do alfabeto: 24 levaram 69 minutos (2027-01-02).
+    """
+    for mutacao in lista:
+        suite = _suite(mutacao)
+        que_correm = [m for m in mudados.get(suite, []) if _so_se_corre(m, suite)]
+        if que_correm and not modulo_a_frente(mutacao[0], suite):
+            MODULO_A_FRENTE.setdefault(suite, {})[mutacao[0]] = que_correm[0]
+
+
 def _paralelo() -> int:
     valor = os.environ.get("KAMBA_MUTACOES_PARALELO", "8")
     # `isdigit` aceita o que `int` recusa (algarismos em expoente, por exemplo).
@@ -18692,6 +18737,11 @@ def main(argumentos: list[str]) -> int:
         print(f"{len(lista)} mutacao(oes) nova(s) ou mudada(s) desde {base}", flush=True)
         if not lista:
             return 0
+        mudados = ensaios_mudados(base)
+        por_a_frente_os_mudados(lista, mudados)
+        for bateria in sorted(set(mudados.get(AGR_UNIT, [])) & set(FORA_DO_AGR_UNIT)):
+            # Quatro nasceram na lista de fora, e 59 mutacoes que elas apanhavam sobreviveram a noite de 2027-01-02.
+            print(f"fora da prova: {bateria} mudou e nao corre aqui; se apanha uma destas, passa ao MODULOS_DO_AGR_UNIT")
     if not lista:
         # Um filtro que nao escolhe nada nao pode parecer uma prova limpa.
         print(f"o filtro {filtro!r} nao escolhe nenhuma mutacao", file=sys.stderr)
