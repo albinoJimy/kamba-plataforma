@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.386 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.387 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7982,6 +7982,18 @@ nível 2, que precisa de dados do Piloto.
 | Conferi-las mais tarde | `platform.gestao_assinaturas_ler(p_desde)` | — | *proposta*. Só o `kamba_audit`. Diz também as que a cadeia guarda e já não estão na tabela. Confere-as o `db/assinaturas.py` |
 | Ver essas linhas da cadeia | a política `gestao_assinou`, na `platform.audit_log` | — | *proposta*. `SELECT` para o dono das funções, só nas linhas `gestao/assinou/` da plataforma |
 
+### 3.244 As decisões de duas pessoas na página dos gestores (KAM-655)
+
+*Emenda 1.387, **proposta**.* O desenho está em `../docs/gestao.md` §4. DDL na revisão `0231`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O valor que cada pessoa viu entrar | `valor_visto_minor`, no texto de `gestao_assinaturas.pedido` | — | *proposta*. Só ao libertar. Compara-se com o `valor_declarado_minor` da confirmação retida. Se for outro, o desfecho é `valor_diferente`, e nada se aprova |
+| Como provou o número | `prova`, no mesmo texto | — | *proposta*. Só ao retomar: `presencial`, `documento` ou `chamada`, as da suspensão. O texto passa a `v` = 2 |
+| Quando a primeira pessoa aprovou | `aprovou_em`, nas linhas `retidos` e `paradas` da `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. À página, o `aprovou` chega só com o nome de quem foi |
+| Se o pedido já tem uma parte paga | `parte_paga`, nas linhas `retidos` da mesma função | — | *proposta*. Booleano. Com ela, o valor retido não é o do pedido, e a página di-lo sem dizer quanto é |
+| O que se decidiu há pouco | `platform.gestao_decididos(p_lista)` | — | *proposta*. Retidos e paragens decididos há menos de sete dias, com `como` (`libertado`, `recusado` ou `retomada`) e `quem`. Só a `platform.gestao_leitura_linhas(p_lista, p_chave)` a chama |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8388,3 +8400,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.384 | Janeiro 2027 | **Emenda (*proposta*), KAM-669: o número do perigo fica no turno.** §3.224: `grau_de_perigo` no `guard`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.385 | Janeiro 2027 | **Emenda (*proposta*), KAM-439: o plano pago e o que pede o nível 2.** §3.241 nova: o plano `vendedor`, os `patamaresDoNivel2`, a `platform.loja_mudar_plano` e o limite de criar uma encomenda. DDL na revisão `0228`. | Equipa KAMBÁ (redigido por agente) |
 | 1.386 | Janeiro 2027 | **Emenda (*proposta*), KAM-654: as decisões assinadas na página dos gestores.** §3.242 nova: o serviço `gestao-porteiro`, o papel dele, a função que decide, a tabela das assinaturas, a política da `audit_log` e as variáveis. DDL na revisão `0229`. | Equipa KAMBÁ (redigido por agente) |
+| 1.387 | Janeiro 2027 | **Emenda (*proposta*), KAM-655: as decisões de duas pessoas na página dos gestores.** §3.244 nova: o valor visto e a prova no texto assinado, quando aprovou a primeira pessoa, e a função do que se decidiu há pouco. DDL na revisão `0231`. | Equipa KAMBÁ (redigido por agente) |

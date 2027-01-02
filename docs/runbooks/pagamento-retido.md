@@ -63,6 +63,10 @@ A consola pergunta o motivo: 5 a 300 letras, **sem telefone nem IBAN**, porque a
 **Quem decide é a pessoa da chave, e ninguém o escreve.** Duas chaves da mesma pessoa contam por uma. Cada um usa só a sua: emprestar a
 chave é decidir em nome de quem a tem.
 
+**Também se decide na página dos gestores** ([`../gestao.md`](../gestao.md) §4), onde estiver ligada. As aprovações somam-se: uma
+pessoa aqui e outra lá libertam, e a mesma nos dois lados não. A página pede também o valor que cada uma viu entrar, e não mostra o
+que a primeira escreveu. O `retidos` mostra-o: quem for a segunda verifica antes de o correr.
+
 Se a loja repetir a mesma confirmação, a linha fica a mesma, com a idade e a aprovação já dadas. Se confirmar
 **outra pessoa, ou outro valor**, nasce uma linha nova, e a aprovação antiga não conta para ela.
 
@@ -183,3 +187,4 @@ Com menos de duas pessoas na lista pode parar-se e recusar-se, mas nada se liber
 | 1.3 | Dezembro 2026 | Decide-se pelo acesso de excepção, com a chave de cada pessoa, e não por um nome escrito; §7 nova, quem tem chave (KAM-484) | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | Ensaiado em `staging` com duas chaves; §6: o `retomar` pede o id da suspensão (KAM-484) | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | 2026-12-30 | §7: em produção a lista põe-se com o `consola-de-producao.sh` (KAM-613) | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Janeiro 2027 | §3: também se liberta, recusa, pára e retoma na página dos gestores, e as aprovações dos dois lados somam-se (KAM-655) | Equipa KAMBÁ (redigido por agente) |

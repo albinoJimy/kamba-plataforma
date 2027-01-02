@@ -33,7 +33,7 @@ export function criarGestao(pedidas: OpcoesDaGestao): Hono {
     servir(opcoes, c, async (nonce, gestor, listas) => {
       const grupos: [Lista, ReturnType<typeof casosDaLista>][] = [];
       // Uma a uma: cada abertura tranca a cadeia de auditoria da plataforma até confirmar.
-      for (const lista of listas) grupos.push([lista, casosDaLista(lista, await opcoes.ler(lista, gestor))]);
+      for (const lista of listas) grupos.push([lista, casosDaLista(lista, await opcoes.ler(lista, gestor), gestor.pessoa)]);
       return [200, paginaDaLista(nonce, gestor.pessoa, grupos, opcoes.agora?.() ?? new Date())];
     }));
 
@@ -41,7 +41,7 @@ export function criarGestao(pedidas: OpcoesDaGestao): Hono {
     servir(opcoes, c, async (nonce, gestor, listas) => {
       const lista = listas.find((l) => l === c.req.param("lista"));
       if (lista === undefined) return naoHa(nonce);
-      const caso = casosDaLista(lista, await opcoes.ler(lista, gestor)).find((x) => x.id === c.req.param("id"));
+      const caso = casosDaLista(lista, await opcoes.ler(lista, gestor), gestor.pessoa).find((x) => x.id === c.req.param("id"));
       return caso === undefined ? naoHa(nonce) : [200, paginaDoCaso(nonce, gestor.pessoa, caso, decide)];
     }));
 

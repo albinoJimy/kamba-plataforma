@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.65 |
+| Versão | 1.66 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -458,3 +458,4 @@ procedimento.
 | 1.63 | Janeiro 2027 | **KAM-664**: o alerta `conta_mudada_ha_uma_hora`, e no [`caso-por-ver.md`](caso-por-ver.md) a hora conta-se da mudança da conta. | Equipa KAMBÁ (redigido por agente) |
 | 1.64 | Janeiro 2027 | **KAM-653**: o [`rede-privada-e-pagina-dos-gestores.md`](rede-privada-e-pagina-dos-gestores.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.65 | Janeiro 2027 | **KAM-654**: o [`RB-K10`](RB-K10-incidente-de-seguranca.md) §2 confere as decisões assinadas na página dos gestores, e o [`caso-por-ver.md`](caso-por-ver.md) diz que os casos também se respondem lá. | Equipa KAMBÁ (redigido por agente) |
+| 1.66 | Janeiro 2027 | **KAM-655**: o [`pagamento-retido.md`](pagamento-retido.md) §3 diz que também se liberta e retoma na página dos gestores, e que as aprovações dos dois lados se somam. | Equipa KAMBÁ (redigido por agente) |

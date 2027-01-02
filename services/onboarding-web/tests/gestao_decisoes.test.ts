@@ -1,4 +1,4 @@
-/** Responder na página dos gestores (KAM-654): só vale o que a chave de uma pessoa assinou, uma vez, e sobre o que ela leu. */
+/** Responder na página dos gestores (KAM-654, KAM-655): só vale o que a chave de uma pessoa assinou, uma vez, e sobre o que ela leu. */
 
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { criarGestao } from "../src/gestao/app.ts";
 import { lerPessoas } from "../src/gestao/chaves.ts";
-import { DECIDE_SE_AQUI, DESFECHOS, type Pedido, desafioDo, desfechoDe, lerPedido, motivoServe, textoDoPedido } from "../src/gestao/decisoes.ts";
+import { DECIDE_SE_AQUI, DESFECHOS, type Pedido, desafioDo, desfechoDe, lerPedido, motivoServe, textoDoPedido, valorEscrito } from "../src/gestao/decisoes.ts";
 import { Entrada } from "../src/gestao/entrada.ts";
 import { type Assinado, PRAZO_DO_NUMERO_MS, type Porteiro, SQL_DECIDIR, criarPorteiro } from "../src/gestao/porteiro.ts";
 import { ESPECIES, type Linha, type Lista } from "../src/gestao/textos.ts";
@@ -14,10 +14,11 @@ import { COPIA_SE, type Chave, ORIGEM, type Pedido as DaChave, PRESENTE, PROVOU,
 
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
 const MIGRACOES = new URL("../../../db/migrations/versions/", import.meta.url);
-const MIGRACAO = readFileSync(new URL(readdirSync(MIGRACOES).find((n) => n.endsWith("_decisoes_dos_gestores.py")) ?? "", MIGRACOES), "utf8");
+const migracao = (nome: string) => readFileSync(new URL(readdirSync(MIGRACOES).find((n) => n.endsWith(nome)) ?? "", MIGRACOES), "utf8");
+const MIGRACAO = migracao("_decisoes_dos_gestores.py"), DE_DUAS = migracao("_duas_pessoas_na_pagina.py");
 const LOJA = "11111111-1111-4111-8111-111111111111", ID = "22222222-2222-4222-8222-222222222222";
-const ANA = chave(), RUI = chave();
-const LISTA = `${linha("ana", ANA)}\n${linha("rui", RUI, "nomes")}`;
+const ANA = chave(), RUI = chave(), EVA = chave();
+const LISTA = `${linha("ana", ANA)}\n${linha("rui", RUI, "nomes")}\n${linha("eva", EVA)}`;
 const MOTIVO = "falei com a loja, e confirmou";
 const RETIDO: Linha = { id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA",
   razao: "limite_diario", aprovou: null, vista: "a".repeat(64) };
@@ -83,8 +84,7 @@ test("uma pessoa escreve o motivo, lê o que vai assinar, assina, e a base receb
   const cookie = await a.entrar(ANA);
   const caso = (await a.ver(`/caso/retidos/${ID}`, cookie)).texto;
   assert.match(caso, new RegExp(`href="${RECUSAR}"`));
-  assert.match(caso, new RegExp(`Na consola: <code>libertar ${ID}`), "o que pede duas pessoas continua na consola");
-  assert.doesNotMatch(caso, /Na consola: <code>recusar/);
+  assert.doesNotMatch(caso, /Na consola/);
   const ficha = await a.ver(RECUSAR, cookie);
   assert.equal(ficha.estado, 200);
   assert.match(ficha.texto, /maxlength="300"[\s\S]*name="verificado" value="sim" required/);
@@ -92,8 +92,8 @@ test("uma pessoa escreve o motivo, lê o que vai assinar, assina, e a base receb
   assert.equal(c.estado, 200);
   for (const o of [/Confirme antes de assinar/, /24 000 Kz/, /Loja Mares/, new RegExp(MOTIVO), /disse que as fez/, /O pedido volta a esperar pagamento/]) assert.match(c.texto, o);
   const pedido = JSON.parse(c.pedido) as Pedido;
-  assert.deepEqual({ ...pedido, numero: "" }, { v: 1, numero: "", pessoa: "ana", lista: "retidos", caso: ID, vista: RETIDO["vista"], loja: LOJA, valor_minor: 2_400_000,
-    moeda: "AOA", resposta: "recusar", verificado: true, motivo: MOTIVO });
+  assert.deepEqual({ ...pedido, numero: "" }, { v: 2, numero: "", pessoa: "ana", lista: "retidos", caso: ID, vista: RETIDO["vista"], loja: LOJA, valor_minor: 2_400_000,
+    moeda: "AOA", resposta: "recusar", verificado: true, valor_visto_minor: null, prova: null, motivo: MOTIVO });
   assert.equal(c.desafio, desafioDo(c.pedido));
   assert.deepEqual(a.chamadas, [], "nada chega à base antes da chave");
   // O guião é o da chave, com o nonce, e sem a recarga que perdia o que se escreveu.
@@ -114,7 +114,7 @@ test("uma pessoa escreve o motivo, lê o que vai assinar, assina, e a base receb
 test("o porteiro recusa o que a chave daquela pessoa não assinou, e a base não chega a saber", async () => {
   const base = async (a: Ambiente, mais: Partial<Pedido> = {}): Promise<Pedido> => ({
     numero: await a.porteiro.numero(), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: LOJA, valor_minor: 2_400_000, moeda: "AOA",
-    resposta: "recusar", verificado: true, motivo: MOTIVO, ...mais });
+    resposta: "recusar", verificado: true, valor_visto_minor: null, prova: null, motivo: MOTIVO, ...mais });
   const mandar = async (mais: Partial<Pedido>, c: Chave, p: DaChave, mexer: (x: Assinado) => Assinado = (x) => x, antes: (a: Ambiente) => unknown = () => {}) => {
     const a = ambiente();
     const texto = textoDoPedido(await base(a, mais));
@@ -140,7 +140,13 @@ test("o porteiro recusa o que a chave daquela pessoa não assinou, e a base não
     ["prazo", {}, ANA, {}, (x) => x, (a) => a.passar(PRAZO_DO_NUMERO_MS + 1)],
     ["prazo", { numero: b64(Buffer.alloc(56)) }, ANA, {}],
     // Fora da lista fechada, ou sem o que a consola pede.
+    ["pedido", { resposta: "descartar" }, ANA, {}],
     ["pedido", { resposta: "libertar" }, ANA, {}],
+    ["pedido", { resposta: "libertar", valor_visto_minor: 0 }, ANA, {}],
+    ["pedido", { resposta: "libertar", valor_visto_minor: 1, prova: "chamada" }, ANA, {}],
+    ["pedido", { valor_visto_minor: 1 }, ANA, {}],
+    ["pedido", { resposta: "retomar", lista: "paradas" }, ANA, {}],
+    ["pedido", { resposta: "retomar", lista: "paradas", prova: "toString" }, ANA, {}],
     ["pedido", { resposta: "toString" }, ANA, {}],
     ["pedido", { lista: "casos" }, ANA, {}],
     ["pedido", { verificado: false }, ANA, {}],
@@ -158,18 +164,18 @@ test("o porteiro recusa o que a chave daquela pessoa não assinou, e a base não
 });
 
 test("o mesmo texto escreve-se de uma só maneira", () => {
-  const p: Pedido = { numero: "n", pessoa: "ana", lista: "casos", caso: ID, vista: "a".repeat(64), loja: LOJA, valor_minor: null, moeda: null, resposta: "parar", verificado: false, motivo: MOTIVO };
+  const p: Pedido = { numero: "n", pessoa: "ana", lista: "casos", caso: ID, vista: "a".repeat(64), loja: LOJA, valor_minor: null, moeda: null, resposta: "parar", verificado: false, valor_visto_minor: null, prova: null, motivo: MOTIVO };
   const texto = textoDoPedido(p);
-  assert.deepEqual({ ...lerPedido(texto) }, { v: 1, ...p });
+  assert.deepEqual({ ...lerPedido(texto) }, { v: 2, ...p });
   // A base lê o JSON por ela: uma chave repetida, a mais ou noutra ordem dava-lhe outra coisa.
-  for (const outro of [` ${texto}`, texto.replace('"v":1', '"v":2'), texto.replace("}", ',"resposta":"recusar"}'), texto.replace("}", ',"a":1}'),
-    texto.replace('"v":1,', "").replace("}", ',"v":1}'), texto.replace("falei", "\\u0066alei")]) assert.equal(lerPedido(outro), null, outro);
+  for (const outro of [` ${texto}`, texto.replace('"v":2', '"v":1'), texto.replace("}", ',"resposta":"recusar"}'), texto.replace("}", ',"a":1}'),
+    texto.replace('"v":2,', "").replace("}", ',"v":2}'), texto.replace("falei", "\\u0066alei")]) assert.equal(lerPedido(outro), null, outro);
 });
 
 test("uma chave com contador não decide duas vezes com o mesmo, e a base em baixo não se disfarça", async () => {
   const a = ambiente();
   const decidir = async (contador: number) => {
-    const texto = textoDoPedido({ numero: await a.porteiro.numero(), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: LOJA, valor_minor: null, moeda: null, resposta: "parar", verificado: false, motivo: MOTIVO });
+    const texto = textoDoPedido({ numero: await a.porteiro.numero(), pessoa: "ana", lista: "retidos", caso: ID, vista: "a".repeat(64), loja: LOJA, valor_minor: null, moeda: null, resposta: "parar", verificado: false, valor_visto_minor: null, prova: null, motivo: MOTIVO });
     return a.pedir("/decidir", { pedido: texto, ...responder(ANA, desafioDo(texto), { contador }) });
   };
   assert.deepEqual([(await decidir(4)).estado, (await decidir(4)).corpo, (await decidir(5)).estado], [200, { recusa: "contador" }, 200]);
@@ -220,7 +226,7 @@ test("sem motivo ou sem as verificações volta-se ao formulário com o que já 
 test("o que não se decide aqui, ou não é do perfil, não tem página", async () => {
   const a = ambiente({ retidos: [RETIDO], nomes: [{ ...RETIDO, produto: "Faca", regras: ["armas"] }] });
   const ana = await a.entrar(ANA), rui = await a.entrar(RUI);
-  for (const c of [`/decidir/retidos/${ID}/libertar`, `/decidir/retidos/${ID}/visto`, `/decidir/retidos/${LOJA}/recusar`, `/decidir/mortos/${ID}/descartar`, `/decidir/retidos/${ID}/constructor`]) {
+  for (const c of [`/decidir/retidos/${ID}/visto`, `/decidir/retidos/${LOJA}/recusar`, `/decidir/mortos/${ID}/descartar`, `/decidir/retidos/${ID}/constructor`]) {
     assert.equal((await a.ver(c, ana)).estado, 404, c);
     assert.equal((await a.enviar(c, { motivo: MOTIVO }, ana)).status, 404, c);
   }
@@ -238,7 +244,7 @@ test("sem sessão, de outro sítio ou com um texto que não é nosso, não se en
     assert.equal((await a.enviar("/assinar", tudo, cookie, origem)).status, 403);
     assert.match(await (await a.enviar(RECUSAR, { motivo: MOTIVO }, cookie, origem)).text(), /não veio desta página/);
   }
-  assert.equal((await a.enviar("/assinar", { ...tudo, pedido: c.pedido.replace("recusar", "libertar") }, cookie)).status, 403);
+  assert.equal((await a.enviar("/assinar", { ...tudo, pedido: c.pedido.replace("recusar", "descartar") }, cookie)).status, 403);
   assert.deepEqual([a.ditos, a.chamadas], [[], []]);
   assert.equal((await a.enviar("/assinar", tudo, cookie)).status, 200, "nenhuma das recusas gastou a assinatura");
 });
@@ -251,7 +257,7 @@ test("cada fim diz-se como foi: feito, por aplicar, nada mudou, recusado, ou sem
     const r = await a.enviar("/assinar", { pedido: p.pedido, ...responder(c, p.desafio) }, cookie);
     return [r.status, /<h1>([^<]+)</.exec(await r.text())?.[1]];
   };
-  for (const [d, titulo] of [["loja_suspensa", "Feito"], ["loja_a_suspender", "Decidido, e ainda por aplicar"], ["caso_mudou", "Nada mudou"], ["assinatura_repetida", "Esta resposta já tinha sido entregue"], ["inventado", "Nada mudou"]] as const) {
+  for (const [d, titulo] of [["loja_suspensa", "Feito"], ["loja_a_suspender", "Decidido, e ainda por aplicar"], ["caso_mudou", "Nada mudou"], ["assinatura_repetida", "Esta resposta já tinha sido entregue"], ["falta_outra_pessoa", "A sua aprovação ficou"], ["valor_diferente", "Nada mudou"], ["inventado", "Nada mudou"]] as const) {
     a.dar(d);
     assert.deepEqual(await assinar(), [200, titulo]);
   }
@@ -289,6 +295,9 @@ test("sem porteiro a página só mostra, e diz o comando da consola para tudo", 
 
 test("as respostas da página são as que a base aceita, com os máximos da consola", () => {
   const naBase = [...(/v_resposta, v_lista\) NOT IN \(([\s\S]*?)\) THEN/.exec(MIGRACAO)?.[1] ?? "").matchAll(/\('([a-z-]+)', '([a-z-]+)'\)/g)].map((m) => `${m[1]} ${m[2]}`);
+  const DUAS = ["libertar retidos", "retomar paradas", "levantar-suspensao casos"];
+  for (const d of DUAS) assert.ok(DE_DUAS.includes(`('${d.replace(" ", "', '")}')`), d);
+  naBase.push(...DUAS);
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).flatMap(([r, { listas }]) => listas.map((l) => `${r} ${l}`)).sort(), naBase.sort());
   const semVerificar = /v_resposta NOT IN \(([^)]+)\) THEN/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).filter(([, r]) => "semVerificar" in r).map(([r]) => r).sort(), semVerificar?.sort());
@@ -301,7 +310,7 @@ test("as respostas da página são as que a base aceita, com os máximos da cons
 test("cada desfecho da página existe na consola ou é dela, e diz o que mudou", () => {
   const bloco = /^DESFECHOS = \{\n([\s\S]*?)^\}/m.exec(CONSOLA)?.[1] ?? "";
   const daConsola = [...bloco.matchAll(/^ {4}"([a-z_]+)":/gm)].map((m) => m[1]);
-  assert.deepEqual(Object.keys(DESFECHOS).filter((d) => !daConsola.includes(d)).sort(), ["assinatura_repetida", "caso_fora_da_lista"]);
+  assert.deepEqual(Object.keys(DESFECHOS).filter((d) => !daConsola.includes(d)).sort(), ["assinatura_repetida", "caso_fora_da_lista", "valor_diferente"]);
   const feitos = /^FEITOS = \(\n([\s\S]*?)^\)/m.exec(CONSOLA)?.[1] ?? "";
   for (const [d, { como, texto }] of Object.entries(DESFECHOS)) {
     assert.equal(como === "feito" || como === "a_aplicar", d !== "ja_suspensa" && feitos.includes(`"${d}"`), d);
@@ -314,7 +323,98 @@ test("o motivo segue as regras da consola", () => {
   const casos: [string, string, boolean][] = [
     ["recusar", "ab cd", true], ["recusar", "ábçd", false], ["recusar", "é".repeat(300), true], ["recusar", "é".repeat(301), false],
     ["visto", "é".repeat(120), true], ["visto", "é".repeat(121), false], ["recusar", "liguei ao 9 2 3-456.789", false], ["recusar", "dia 30/12/2026", true],
-    ["recusar", "duas\nlinhas", false], ["recusar", "ao contr\u202eário", false], ["recusar", " com espaço", false], ["libertar", "motivo bom", false],
+    ["recusar", "duas\nlinhas", false], ["recusar", "ao contr\u202eário", false], ["recusar", " com espaço", false], ["descartar", "motivo bom", false],
   ];
   for (const [r, m, serve] of casos) assert.equal(motivoServe(r, m), serve, JSON.stringify(m.slice(0, 30)));
+});
+
+test("o valor que a pessoa viu lê-se de uma só maneira, ou não se aceita", () => {
+  for (const [escrito, minor] of [["24000", 2_400_000], ["24 000", 2_400_000], ["24.000,5 Kz", 2_400_050], [" 1\u00a0500,05 ", 150_005], ["0,01", 1], ["1.234.567", 123_456_700]] as const) {
+    assert.equal(valorEscrito(escrito), minor, escrito);
+  }
+  // «24,000» e «24.5» são de outro país, e quem os escreve pode querer dizer duas coisas.
+  for (const escrito of ["", "0", "-5", "24,000", "24.5", "1 50", "2400.00", "24 000,005", "1e5", "vinte", "9".repeat(20)]) assert.equal(valorEscrito(escrito), null, escrito);
+});
+
+const LIBERTAR = `/decidir/retidos/${ID}/libertar`, RETOMAR = `/decidir/paradas/${ID}/retomar`;
+const PARADA: Linha = { id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, pessoa: null, parou: "eva (o telefone mudou de mãos)", aprovou: null, vista: "c".repeat(64) };
+const APROVOU = { aprovou_em: "2027-01-02T08:00:00Z" };
+
+test("libertar pede o valor que a pessoa viu, não lho diz, e leva-o assinado", async () => {
+  const a = ambiente();
+  const cookie = await a.entrar(ANA);
+  const ficha = (await a.ver(LIBERTAR, cookie)).texto;
+  assert.match(ficha, /name="valor" value="" required/);
+  assert.doesNotMatch(ficha.replaceAll("24 000 Kz retido", ""), /24 000/);
+  assert.doesNotMatch(ficha, /24 000 Kz/, "nem no título");
+  for (const valor of ["", "muito"]) {
+    const r = await confirmar(a, cookie, { valor }, LIBERTAR);
+    assert.match(r.texto, /Escreva o valor que viu entrar/);
+    assert.ok(r.texto.includes(`value="${MOTIVO}"`), "o que já escreveu fica");
+    assert.equal(r.pedido, "");
+  }
+  assert.match((await confirmar(a, cookie, { valor: "18 000", motivo: "x" }, LIBERTAR)).texto, /name="valor" value="18 000"/, "o valor já escrito fica");
+  const c = await confirmar(a, cookie, { valor: "18.000,50", prova: "chamada" }, LIBERTAR);
+  const p = JSON.parse(c.pedido) as Pedido;
+  assert.deepEqual([p.resposta, p.valor_visto_minor, p.valor_minor, p.prova], ["libertar", 1_800_050, 2_400_000, null]);
+  assert.match(c.texto, /Valor do pedido<[\s\S]*24 000 Kz[\s\S]*Valor que viu entrar<[\s\S]*18 000,50 Kz[\s\S]*Precisa de duas pessoas/);
+  a.dar("falta_outra_pessoa");
+  assert.match(await (await a.enviar("/assinar", { pedido: c.pedido, ...responder(ANA, c.desafio) }, cookie)).text(), /<h1>A sua aprovação ficou<[\s\S]*falta outra pessoa/);
+  a.dar(new Error("segredo"));
+  const perdida = await confirmar(a, cookie, { valor: "24000" }, LIBERTAR);
+  assert.match(await (await a.enviar("/assinar", { pedido: perdida.pedido, ...responder(ANA, perdida.desafio) }, cookie)).text(), /se disser que já aprovou, ou se já estiver decidido, ficou/);
+  // Recusar é de uma só, e diz-se antes da chave.
+  assert.match((await confirmar(a, cookie)).texto, /Decide uma pessoa\. Vale logo/);
+});
+
+test("retomar pede uma das três provas, e assina-a", async () => {
+  const a = ambiente({ paradas: [PARADA] });
+  const cookie = await a.entrar(ANA);
+  assert.match((await a.ver(RETOMAR, cookie)).texto, /<select name="prova" required>/);
+  for (const prova of ["", "whatsapp", "toString"]) assert.match((await confirmar(a, cookie, { prova }, RETOMAR)).texto, /Diga como provou/);
+  const c = await confirmar(a, cookie, { prova: "documento", valor: "5" }, RETOMAR);
+  const p = JSON.parse(c.pedido) as Pedido;
+  assert.deepEqual([p.resposta, p.prova, p.valor_visto_minor], ["retomar", "documento", null]);
+  assert.match(c.texto, /Como provou o número<[\s\S]*papel da operadora/);
+});
+
+test("quem já aprovou espera pela outra, e a outra sabe quem e quando, sem a prova", async () => {
+  const dela = { retidos: [{ ...RETIDO, ...APROVOU, aprovou: ["ana (vi 24 000 no BAI)"] }], paradas: [{ ...PARADA, ...APROVOU, aprovou: "ana (chamada, liguei ao irmão)" }] };
+  const a = ambiente(dela);
+  const ana = await a.entrar(ANA), eva = await a.entrar(EVA);
+  assert.match((await a.ver("/", ana)).texto, /Nada à espera[\s\S]*já aprovou, falta outra pessoa/);
+  assert.match((await a.ver("/", eva)).texto, /2 casos à espera/);
+  for (const [lista, caminho] of [["retidos", LIBERTAR], ["paradas", RETOMAR]] as const) {
+    assert.equal((await a.ver(caminho, ana)).estado, 404, "a mesma pessoa não aprova duas vezes");
+    assert.doesNotMatch((await a.ver(`/caso/${lista}/${ID}`, ana)).texto, new RegExp(caminho));
+    for (const onde of [`/caso/${lista}/${ID}`, caminho]) {
+      const { estado, texto } = await a.ver(onde, eva);
+      assert.equal(estado, 200);
+      assert.match(texto, /ana, a 02\/01\/2027[^<]*09:00/);
+      assert.match(texto, /ana já aprovou\. Se aprovar também, fecha a decisão/);
+      assert.doesNotMatch(texto, /BAI|irmão/);
+    }
+  }
+  assert.equal((await a.ver(RECUSAR, ana)).estado, 200, "quem aprovou pode mudar de ideias");
+});
+
+test("o que se decidiu fica à vista, com quem o decidiu, e já não se responde", async () => {
+  const feito = { id: ID, loja: LOJA, nome: "Loja Mares", segundos: 60 };
+  const a = ambiente({ retidos: [{ ...feito, como: "libertado", quem: ["ana", "eva"] }, { ...feito, id: LOJA, como: "recusado", quem: ["eva"] }], paradas: [{ ...feito, como: "retomada", quem: ["eva", "ana"] }] });
+  const cookie = await a.entrar(ANA);
+  assert.match((await a.ver("/", cookie)).texto, /Nada à espera[\s\S]*Pagamento libertado[\s\S]*já decidido[\s\S]*Pagamento recusado[\s\S]*Confirmações retomadas/);
+  assert.match((await a.ver(`/caso/retidos/${ID}`, cookie)).texto, /ana e eva/);
+  for (const c of [LIBERTAR, RECUSAR, RETOMAR, `/decidir/retidos/${ID}/parar`]) assert.equal((await a.ver(c, cookie)).estado, 404, c);
+});
+
+test("com uma parte já paga, o ecrã di-lo, e pede só a entrada que falta", async () => {
+  const a = ambiente({ retidos: [{ ...RETIDO, parte_paga: true }] });
+  const cookie = await a.entrar(ANA);
+  assert.match((await a.ver(`/caso/retidos/${ID}`, cookie)).texto, /<h1>Pedido de 24 000 Kz, com uma parte já paga e outra retida<[\s\S]*a loja disse que recebeu a outra/);
+  assert.match((await a.ver(LIBERTAR, cookie)).texto, /só a entrada que falta confirmar, e não a soma/);
+  a.dar("valor_diferente");
+  const c = await confirmar(a, cookie, { valor: "24000" }, LIBERTAR);
+  const fim = await (await a.enviar("/assinar", { pedido: c.pedido, ...responder(ANA, c.desafio) }, cookie)).text();
+  assert.match(fim, /conta só a entrada que falta confirmar/);
+  assert.doesNotMatch(fim, /recuse/);
 });
