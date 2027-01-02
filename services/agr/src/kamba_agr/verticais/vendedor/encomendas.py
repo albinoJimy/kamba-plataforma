@@ -81,7 +81,7 @@ from .apoio import (
     _resposta_estatica,
 )
 from .arestas import PEDIDO_NAO_ENCONTRADO
-from .meios import encomenda_do_toque, ha_outro_meio, mudar_de_meio
+from .meios import como_se_paga, encomenda_do_toque, ha_outro_meio, mudar_de_meio
 from .pedido_visto import viu
 from .textos import (
     BOTAO_HUMANO,
@@ -222,6 +222,17 @@ async def pedidos_para_o_colega(deps: Dependencias, estado: Mapping[str, Any]) -
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
+
+
+def ainda_se_paga(encomenda: EncomendaAberta) -> bool:
+    """Se ha dados de pagamento a dar: o que ja passou, o que a loja ainda nao aceitou e o que esta a confirmar, nao."""
+    return (
+        encomenda.estado == POR_PAGAR
+        and not prazo_terminado(encomenda)
+        and encomenda.aprovacao_ate is None
+        and encomenda.entrega != ENTREGUE
+        and (encomenda.pagamento is None or encomenda.pagamento.situacao != EM_VERIFICACAO)
+    )
 
 
 async def acerto_do_estagio(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str]:
@@ -528,7 +539,10 @@ def payment_resume(deps: Dependencias):
         return delta
 
     async def _resposta(estado: dict[str, Any]) -> dict[str, Any]:
-        tocada = _opcao_do_turno(estado)
+        por_escrito = (estado.get("escolha_do_turno") or {}).get("pagar")
+        if por_escrito == "":
+            return await como_se_paga(deps, estado)
+        tocada = (PREFIXO_DE_RETOMAR, por_escrito) if por_escrito else _opcao_do_turno(estado)
         if tocada is None or tocada[0] in (PREFIXO_DA_FORMA, PREFIXO_DE_OUTRO_MEIO):
             return await _outro_meio(estado)
         if tocada[0] == PREFIXO_DA_FALTA:
@@ -793,6 +807,7 @@ __all__ = [
     "POR_PAGAR",
     "frase_da_entrega",
     "frase_do_estado",
+    "ainda_se_paga",
     "ler_abertas",
     "acerto_do_estagio",
     "tem_por_pagar",

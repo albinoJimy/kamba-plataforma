@@ -180,6 +180,10 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
 
   const operacoes: OperacoesDoCom = {
     porta,
+    async meiosDaLoja() {
+      contar("meiosDaLoja");
+      return ok(["transferencia"]);
+    },
     async moradaDaEncomenda() {
       contar("moradaDaEncomenda");
       return naoImplementado();
@@ -394,7 +398,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 71);
+  assert.equal(ROTAS.length, 72);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(

@@ -405,6 +405,21 @@ test("a criacao leva o meio, um meio que nao existe e 400, e a recusa sai com os
   assert.deepEqual(pedidos, ["multicaixa_express", undefined]);
 });
 
+test("KAM-681: a rota dos meios da loja pede o cliente, e devolve so a lista", async () => {
+  const pedidos: unknown[] = [];
+  const { pedir } = montar({
+    async meiosDaLoja(_ctx, contactId) {
+      pedidos.push(contactId);
+      return { tipo: "ok", valor: ["transferencia"] };
+    },
+  });
+  assert.deepEqual(await pedir("/internal/payment-methods", { contact_id: CLIENTE }), [
+    200, { tipo: "ok", valor: { meios: ["transferencia"] } },
+  ]);
+  assert.equal((await pedir("/internal/payment-methods", {}))[0], 400);
+  assert.deepEqual(pedidos, [CLIENTE]);
+});
+
 test("a rota da mudanca passa o pedido e devolve o meio de agora", async () => {
   const pedidos: unknown[] = [];
   const { pedir } = montar({

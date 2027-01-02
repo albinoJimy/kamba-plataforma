@@ -183,6 +183,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * uma entrada (`../devolucoes/index.ts`). Sem a `COM_REEMBOLSOS_DO_DONO` respondem 501.
  * **E a do meio de pagamento** (KAM-400): ler o de uma encomenda, ou mudá-lo enquanto não
  * está paga (`../meios/mudanca.ts`). Sem a `COM_MEIOS_DE_PAGAMENTO` não há por onde mudar.
+ * **E a dos meios da loja** (KAM-681): por onde se paga, a quem o pergunta antes de encomendar.
+ * Uma lista vazia se a loja não tem nenhum, ou se a plataforma não oferece a escolha.
  * **E as três do carrinho guardado** (KAM-393): guardá-lo, lê-lo e largá-lo
  * (`../carrinhos/index.ts`). Sem a `KAMBA_CARRINHO_GUARDADO` respondem 501.
  * **E as três dos dados do cliente** (KAM-394): que campos faltam, guardar um e apagá-los
@@ -244,6 +246,7 @@ export const ROTAS = [
   "/internal/order-contact",
   "/internal/order-payment-reference",
   "/internal/change-payment-method",
+  "/internal/payment-methods",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
@@ -525,6 +528,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/order-contact": encomendas.contactoDaEncomenda,
   "/internal/order-payment-reference": encomendas.referenciaDaEncomenda,
   "/internal/change-payment-method": encomendas.mudarMeioDePagamento,
+  "/internal/payment-methods": encomendas.meiosDaLoja,
   "/internal/store-settings": loja.listarDefinicoes,
   "/internal/update-store-setting": loja.alterarDefinicao,
   "/internal/import-catalog": catalogo.importarCatalogo,

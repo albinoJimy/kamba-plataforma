@@ -127,6 +127,38 @@ def horario_de_hoje(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
     return "hoje a qualquer hora" if dia == _DIA_INTEIRO else f"hoje {_horas(dia, '-')}"
 
 
+def _intervalos(ponto: Mapping[str, Any], dia: datetime.date) -> list[tuple[str, str]]:
+    """Os `(abre, fecha)` de um dia, em `HH:MM`. O dia marcado vale mais do que o da semana."""
+    marcado = (horas for de, ate, horas in _marcados(ponto) if de <= dia <= ate)
+    horas = next(marcado, ponto["horario"][dia.weekday()])
+    return [(i[:5], i[6:]) for i in horas.split(",")] if horas else []
+
+
+def aberto_agora(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
+    """«Agora está aberto, até às 18h00», ou «Agora está fechado. Abre amanhã às 08h00» (KAM-681).
+
+    So o horario que a loja escreveu: ninguem foi ver se a porta esta aberta. Quem abre daqui a uma semana ou
+    mais nao leva o dia, porque «segunda» era a desta.
+    """
+    local = agora.astimezone(LUANDA)
+    hoje, hora = local.date(), f"{local:%H:%M}"
+    de_hoje = _intervalos(ponto, hoje)
+    fecha = next((fim for abre, fim in de_hoje if abre <= hora < fim), None)
+    if fecha is not None:
+        if fecha != "24:00":
+            return f"Agora está aberto, até às {fecha.replace(':', 'h')}"
+        amanha = _intervalos(ponto, hoje + datetime.timedelta(days=1))
+        segue = bool(amanha) and amanha[0][0] == "00:00"
+        return "Agora está aberto" if segue else "Agora está aberto, até à meia-noite"
+    for i in range(DIAS_A_FRENTE):
+        dia = hoje + datetime.timedelta(days=i)
+        abre = next((a for a, _ in _intervalos(ponto, dia) if i or a > hora), None)
+        if abre is not None:
+            quando = "hoje" if i == 0 else "amanhã" if i == 1 else DIAS[dia.weekday()]
+            return f"Agora está fechado. Abre {quando} às {abre.replace(':', 'h')}"
+    return "Agora está fechado"
+
+
 def detalhe(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
     """A linha da lista por baixo do nome: a morada, cortada se for preciso, e as horas de hoje."""
     hoje = f" · {horario_de_hoje(ponto, agora)}"
@@ -140,15 +172,19 @@ def linhas_do_ponto(
     rotulo: str | None = "Levantar em",
     com_contacto: bool = False,
     so_hoje: bool = False,
+    se_esta_aberto: bool = False,
 ) -> tuple[str, ...]:
     """As linhas de um ponto. `rotulo` a `None`: o nome nao se diz.
 
+    Com `se_esta_aberto`, diz-se antes do resto se a loja esta aberta agora (KAM-681).
     Com `so_hoje`, o horario e o de hoje em vez do da semana, e os dias marcados que ai vem calam-se.
 
     O que vier nulo cala-se: numa encomenda ja criada, o COM da sempre o nome, e o resto so se
     conseguiu ler o ponto.
     """
     linhas = [] if rotulo is None else [f"{rotulo}: {ponto['nome']}"]
+    if se_esta_aberto and ponto.get("horario"):
+        linhas.append(aberto_agora(ponto, agora))
     if ponto.get("endereco"):
         linhas.append(f"Morada: {ponto['endereco']}")
     if ponto.get("horario"):
@@ -209,6 +245,7 @@ __all__ = [
     "PONTO_SEM_STOCK",
     "PRAZO",
     "ROTULO_DO_CONTACTO",
+    "aberto_agora",
     "detalhe",
     "dias_diferentes",
     "do_carrinho",

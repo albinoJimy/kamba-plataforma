@@ -192,6 +192,8 @@ def r_intent(estado: dict[str, Any]) -> str:
     intencao = estado.get("intent")
     if intencao not in INTENCOES:
         return "other"
+    if intencao == "encomenda" and "pagar" in (estado.get("escolha_do_turno") or {}):
+        return "pay"  # KAM-681: «manda o IBAN», com o pedido ja sabido. Vale tambem no modo degradado.
     if intencao == "encomenda" and _botao_do_turno(estado).startswith(
         (
             PREFIXO_DE_RETOMAR,

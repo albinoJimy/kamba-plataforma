@@ -60,10 +60,27 @@ _PAGAR: Final = re.compile(
     r"(?:(?:eu|ja|agora|quero|queria|gostava de|gostaria de|vou|posso|preciso de|preciso|ver|saber|como|onde|quando|e|que|"
     r"faco|fazer|se|para|nao|consigo|estou a conseguir|tenho|temos|de|ate) )+(?:pagar|pago|paga)"
     r"|(?:ate quando|ate que (?:horas?|dia)|quanto tempo|que prazo|qual (?:e )?o prazo|quantas horas)\b[\w ]*\bpag(?:ar|amento)"
-    r"|(?:qual (?:e )?(?:o|a)|quero o|quero a|manda(?:-me)? (?:o|a)|preciso d[oa]|onde esta (?:o|a)) (?:vosso |vossa |seu |sua )?"
-    r"(?:iban|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade)"
+    r"|(?:qual (?:e )?(?:o|a)|quero o|quero a|(?:me )?mand(?:a|e|em)(?:[- ]me)? (?:o|a)|preciso d[oa]|onde esta (?:o|a)) (?:vosso |vossa |seu |sua )?"
+    r"(?:iban|nib|conta(?: bancaria)?|numero da conta|referencia(?: de pagamento)?|entidade)"
     r"(?: (?:para|de|da loja)(?: \w+){0,2})?"
+    # KAM-681. «pra onde transfiro?», e por que meios se paga.
+    r"|(?:pra|para|a|p) (?:onde|que conta|qual conta) (?:e que )?(?:(?:eu|posso|devo|tenho de|tenho que|faco|se) )*"
+    r"(?:(?:transfiro|transferir|transfere|deposito|depositar|deposita|a transferencia)(?: o dinheiro| o valor)?"
+    r"|(?:mando|mandar|envio|enviar) (?:a transferencia|o dinheiro|o valor|o pagamento))"
+    r"|(?:o )?(?:vosso )?(?:iban|nib)"
+    r"|(?:(?:que|quais|qual) (?:sao )?(?:as |os |a |o )?|(?:as|os) )?(?:formas?|meios?|metodos?|modos?) de pagamento"
+    r"(?: (?:e que )?(?:ha|tem|teem|aceitam|voces tem|voces aceitam|existem))?"
+    r"|(?:(?:voces )?aceitam|(?:da|posso) (?:para |pra )?pagar (?:com|por|em|no|via)|(?:da|posso) (?:para |pra )?fazer)"
+    r" (?:a |o )?(?:transferencia(?: bancaria)?|multicaixa(?: express)?|express|numerario|dinheiro|cash)(?: na (?:loja|entrega))?"
     r")(?: (?:o|a|agora|ja|meu|minha|esse|essa|este|esta|pedido|encomenda|por favor|com|tudo|isto|isso|la))*\W*$"
+)
+
+#: KAM-681. Nao pedem os dados para pagar: o prazo, ou o que correu mal, le-se no pedido.
+_SEM_PEDIR_OS_DADOS: Final = re.compile(r"\b(?:ate (?:quando|que)|quando|quanto tempo|prazo|quantas horas|nao (?:consigo|estou|da|posso))\b")
+
+_DIZ_O_MEIO: Final = re.compile(
+    r"\b(?:formas?|meios?|metodos?|modos?) de pagamento\b|\b(?:aceitam|(?:da|posso) (?:para |pra )?pagar (?:com|por|em|no|via)|"
+    r"(?:da|posso) (?:para |pra )?fazer)\b"
 )
 
 #: KAM-669. «quero acertar as contas» tambem e o que diz quem ameaca, e o modelo toma-o por perigo. **E a mensagem toda**, sem
@@ -173,6 +190,16 @@ def assunto(texto: str) -> str | None:
     return DESPEDIDA if so_se_despediu(texto) else None
 
 
+def pede_os_dados(estado: Mapping[str, Any]) -> bool:
+    """De quem fala de pagar: se quer saber como e para onde (KAM-681), e nao ate quando, nem porque falhou."""
+    return not _SEM_PEDIR_OS_DADOS.search(" ".join(sem_acento_minusculo(_texto_do_turno(estado)).split()))
+
+
+def fala_de_um_meio(estado: Mapping[str, Any]) -> bool:
+    """Se pergunta por onde pode pagar («aceitam multicaixa?»), e nao pelos dados do pedido que ja tem."""
+    return _DIZ_O_MEIO.search(sem_acento_minusculo(_texto_do_turno(estado))) is not None
+
+
 def decidido(estado: Mapping[str, Any]) -> str | None:
     """O assunto com que o `classify` ficou neste turno, venha das regras ou do modelo."""
     return (estado.get("escolha_do_turno") or {}).get("assunto")
@@ -217,6 +244,8 @@ def assunto_do_turno(estado: Mapping[str, Any]) -> str | None:
 
 __all__ = [
     "COM_TEXTO",
+    "fala_de_um_meio",
+    "pede_os_dados",
     "CONTACTO",
     "CORRIGIR_DADOS",
     "DESCONTO",

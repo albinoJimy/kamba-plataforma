@@ -650,10 +650,11 @@ class TestInformacaoDaLoja(unittest.TestCase):
 
     def test_um_ponto_e_a_loja(self) -> None:
         self.assertEqual(
-            self._linhas(("Loja Talatona", "Rua do Mercado, n.º 12", "+244999000397", ["08:00-18:00"] * 7)),
+            self._linhas(("Loja Talatona", "Rua do Mercado, n.º 12", "+244999000397", ["00:00-24:00"] * 7)),
             [
+                "Agora está aberto",
                 "Morada: Rua do Mercado, n.º 12",
-                "Horário: todos os dias das 08h00 às 18h00",
+                "Horário: todos os dias a qualquer hora",
                 "Contacto da loja: +244 999 000 397",
             ],
         )

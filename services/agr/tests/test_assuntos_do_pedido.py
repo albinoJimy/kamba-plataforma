@@ -175,7 +175,7 @@ class TestNaConversa(unittest.TestCase):
 
     def test_quem_quer_pagar_ve_o_pedido_por_pagar(self) -> None:
         for c, extra in self._nos_dois_modos():
-            self.assertEqual(c.diz("quero pagar", **extra)["intent"], "encomenda")
+            self.assertEqual(c.diz("até quando posso pagar", **extra)["intent"], "encomenda")
             self.assertIn("Pedido K7Q2M9XA", c.ecra)
             self.assertEqual(c.tools.de("declarar_pagamento"), [])
 
@@ -235,8 +235,8 @@ class TestATaxaDeEntrega(unittest.TestCase):
 
     def test_sem_leitura_nao_inventa_e_sem_zonas_diz_que_se_levanta(self) -> None:
         self.assertIn(T["taxas_por_ler"], self._pergunta(_Moradas(falha=True)))
-        for portas in ({}, {"entrega": False}):
-            self.assertIn(TEXTOS_DA_ENTREGA["so_levantamento"], self._pergunta(_Moradas(), **portas))
+        for portas, texto in (({}, "nao_entrega"), ({"entrega": False}, "so_levantamento")):
+            self.assertIn(TEXTOS_DA_ENTREGA[texto], self._pergunta(_Moradas(), **portas))
 
     def test_o_preco_vem_do_com_em_unidade_menor(self) -> None:
         class Cliente:

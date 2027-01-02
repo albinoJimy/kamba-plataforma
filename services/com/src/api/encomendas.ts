@@ -374,6 +374,14 @@ export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
   });
 };
 
+/** `POST /internal/payment-methods`: por onde se paga nesta loja, sem encomenda nenhuma (KAM-681). */
+export const meiosDaLoja: Tratador = async (ctx, corpo, deps) => {
+  const contactId = corpo["contact_id"];
+  if (typeof contactId !== "string") return CORPO_INVALIDO;
+  const resultado = await deps.operacoes.meiosDaLoja(ctx, contactId);
+  return resultado.tipo === "ok" ? { tipo: "ok", valor: { meios: resultado.valor } } : resultado;
+};
+
 /** `POST /internal/change-payment-method`: sem `meio`, só lê (KAM-400). */
 export const mudarMeioDePagamento: Tratador = async (ctx, corpo, deps) => {
   const orderId = corpo["order_id"];
