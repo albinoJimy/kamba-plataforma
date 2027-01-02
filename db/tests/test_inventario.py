@@ -3851,6 +3851,21 @@ INVENTARIO["gestao_entradas"] = {
     "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: O que cada pessoa assinou na pagina dos gestores, e o que deu (KAM-654).
+INVENTARIO["gestao_assinaturas"] = {
+    "resumo": ("text", NAO, None, "nao"),
+    "numero": ("text", NAO, None, "nao"),
+    "pessoa": ("text", NAO, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "credencial": ("text", NAO, None, "nao: o nome de uma chave de quem trabalha na KAMBA"),
+    "chave_publica": ("bytea", NAO, None, "nao"),
+    "pedido": ("text", NAO, None, "nao: ids, valor e o motivo que a pessoa escreveu, sem telefone nem IBAN"),
+    "cliente": ("bytea", NAO, None, "nao"),
+    "autenticador": ("bytea", NAO, None, "nao"),
+    "assinatura": ("bytea", NAO, None, "nao"),
+    "desfecho": ("text", NAO, None, "nao"),
+    "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
 INVENTARIO["destination_authorization"] = {
     "authorization_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -7127,6 +7142,12 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
+                    "gestao_assinaturas_numero_ck",
+                    "gestao_assinaturas_numero_uq",
+                    "gestao_assinaturas_pedido_ck",
+                    "gestao_assinaturas_pessoa_ck",
+                    "gestao_assinaturas_pkey",
+                    "gestao_assinaturas_resumo_ck",
                     "gestao_entradas_facto_ck",
                     "gestao_entradas_pessoa_ck",
                     "gestao_entradas_pkey",

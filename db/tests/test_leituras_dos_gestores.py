@@ -134,7 +134,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         self.addCleanup(limpar)
         consola = self.ligar("breakglass").cursor()
         consola.execute("SELECT platform.breakglass_ler('paradas', '')")
-        sem_idade = lambda linhas: [{k: v for k, v in l.items() if k != "segundos"} for l in linhas]  # noqa: E731
+        sem_idade = lambda linhas: [{k: v for k, v in l.items() if k not in ("segundos", "vista")} for l in linhas]  # noqa: E731
         lidas = sem_idade(self._ler("paradas", self._abrir("paradas")))
         self.assertIn(loja, [l["loja"] for l in lidas])
         self.assertEqual(lidas, sem_idade(consola.fetchone()[0]))

@@ -1222,7 +1222,7 @@ MUTACOES = [
     ("bootstrap: CONNECT dado a mao ao kamba_litellm fica", BOOT,
      '"REVOKE ALL ON DATABASE %I FROM %I"', '"SELECT %L::text, %L::text"'),
     ("bootstrap: kamba_litellm fora das pertencas revogadas", BOOT,
-     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]"),
+     "papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, *PAPEIS_DA_GESTAO]", "papeis = [*ATRIBUTOS, PAPEL_DA_COPIA, *PAPEIS_DA_GESTAO]"),
     ("bootstrap: kamba_copia le as tabelas", BOOT,
      'GRUPO_DA_COPIA = "pg_read_all_settings"', 'GRUPO_DA_COPIA = "pg_read_all_data"'),
     ("bootstrap: atributos do kamba_litellm nao repostos", BOOT,
