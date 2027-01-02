@@ -141,6 +141,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-642](tickets/KAM-642.md) | «em casa» pede a entrega, e o cliente sabe onde a loja entrega e quem marca o dia | fix | S | P2 | — |
 | [KAM-646](tickets/KAM-646.md) | Um «Confirmar» antigo diz que o pedido já está registado, e trocar de entrega não perde a morada | fix | S | P3 | — |
 | [KAM-663](tickets/KAM-663.md) | Cada compra deixa a sequência dos passos, e sabe-se em qual se desiste | feature | S | P1 | KAM-416, KAM-445 |
+| [KAM-665](tickets/KAM-665.md) | A navegabilidade do cliente mede-se na loja de teste, com o modelo verdadeiro | test | S | P2 | KAM-383, KAM-583 |
 
 ---
 
