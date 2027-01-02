@@ -45,6 +45,7 @@ def _acabou_de_entrar(deps: Dependencias, estado: Mapping[str, Any], delta: Mapp
         # O pedido refeito (KAM-398) e o que ele ja tinha escolhido.
         or carrinho.get("refeito_de")
         or carrinho.get("criacao_incerta")
+        or carrinho.get("acima_do_maximo")
         or carrinho.get("ponto_em_falta") not in (None, PONTO_EM_FALTA)
         or meios_do_carrinho(deps, carrinho) == ()
         or (delta.get("carrinho_do_turno") or {}).get("recusadas")

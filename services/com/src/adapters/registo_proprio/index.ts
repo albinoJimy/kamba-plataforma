@@ -144,7 +144,8 @@ import {
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
-import { SQL_CABE_POR_ENTREGAR, meiosQueCabem, modalidadeAoReceber } from "../../orders/tecto.ts";
+import { comOsQuePassam, limiteDaLoja, produtosAcima } from "../../orders/acima_do_limite.ts";
+import { SQL_CABE_POR_ENTREGAR, maximoPorPedido, meiosQueCabem, modalidadeAoReceber, pagaAoReceber } from "../../orders/tecto.ts";
 import {
   SQL_ABRIR_ZONA,
   SQL_FECHAR_ZONA,
@@ -174,6 +175,7 @@ import {
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
 import { prazosDosMeios } from "../../meios/prazos.ts";
+import { maximoDeUmaPessoa } from "../../meios/segunda_pessoa.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -518,6 +520,8 @@ export interface Dependencias {
   readonly aprovacaoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly falhouAFicha?: () => void;
+  /** O limite da loja não se leu, e a lista do painel foi sem o aviso (KAM-683). */
+  readonly falhouOLimite?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
    * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
@@ -1152,6 +1156,15 @@ function encomendasDe(deps: Dependencias, r: Registo): Encomendas {
     : { ...base, bandeiras: deps.bandeiras };
 }
 
+/** Os meios que a loja tem activos, sem falar de uma encomenda. `null` com a escolha desligada. */
+async function meiosDaLojaActivos(deps: Dependencias, r: Registo, e: Encomendas): Promise<readonly MeioDePagamento[] | null> {
+  const oferecidos = deps.meiosOferecidos ?? [];
+  if (oferecidos.length === 0) return null;
+  // O numerário na entrega só conta para quem o pode usar: a loja tem de ter uma zona.
+  const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
+  return meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
+}
+
 /**
  * As operações do COM: a porta, mais as duas que a porta não nomeia.
  *
@@ -1190,6 +1203,8 @@ export interface OperacoesDoCom {
     comPrazos?: boolean,
     /** KAM-395: diz também as modalidades e as zonas, e uma zona por escolher não recusa. */
     comOpcoes?: boolean,
+    /** KAM-682: diz também o valor máximo de um pedido, quando este o passa. */
+    comMaximo?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1344,7 +1359,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false, comOpcoes = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false, comOpcoes = false, comMaximo = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1377,11 +1392,17 @@ export function operacoesDoCom(
         const e = encomendasDe(deps, r);
         let escolha = comMeios && oferecidos.length > 0 ? await meiosActivos(e, oferecidos, rascunho.entregaModo) : null;
         const total = comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null);
+        // KAM-682. Um pedido que nunca vai caber diz-se já, com o valor: a criação só o recusava depois de tudo escolhido.
+        const limite = comMaximo ? await maximoPorPedido(e, (escolha ?? []).some(pagaAoReceber)) : null;
+        let maximo = limite !== null && total.totalMinor > limite ? limite : null;
         if (deps.segundaPessoa === true) {
           // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
           const comQuemConfirme = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
-          if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
-          if (escolha !== null) escolha = comQuemConfirme;
+          if (comQuemConfirme === "sem_quem_confirme") {
+            const deUma = limite === null ? null : await maximoDeUmaPessoa(e);
+            if (limite === null || deUma === null) return erro("LIMIT_EXCEEDED");
+            maximo = deUma < limite ? deUma : limite;
+          } else if (escolha !== null) escolha = comQuemConfirme;
         }
         // KAM-676: pagar antes só se oferece se couber no que a loja pode ter por entregar. Sem escolha, paga-se antes.
         const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"], { contactId: rascunho.contactId });
@@ -1389,15 +1410,19 @@ export function operacoesDoCom(
           // Nesta modalidade não há como pagar. Se na outra se paga ao receber, é só essa que se oferece.
           const ha = opcoes.opcoesDeEntrega;
           const outra = escolha === null || ha === undefined ? null : await modalidadeAoReceber(e, oferecidos, ha.modalidades, rascunho.entregaModo);
-          if (ha === undefined || outra === null) return erro("LIMIT_EXCEEDED");
-          opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+          if (ha !== undefined && outra !== null) {
+            opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+            // Lá paga-se ao receber, e o máximo é o do plano.
+            const la = maximo === null ? null : await maximoPorPedido(e, true);
+            maximo = la !== null && total.totalMinor > la ? la : null;
+          } else if (maximo === null) return erro("LIMIT_EXCEEDED");
         }
-        if (escolha !== null) escolha = cabem;
+        if (escolha !== null && maximo === null) escolha = cabem;
         const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
         const prazos =
           comPrazos && deps.prazoDaLoja === true ? { prazos: await prazosDosMeios(e, meios.meios ?? [null]) } : {};
-        const comTaxa = { ...total, ...meios, ...prazos, ...opcoes };
+        const comTaxa = { ...total, ...meios, ...prazos, ...opcoes, ...(maximo === null ? {} : { maximoMinor: maximo }) };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1465,7 +1490,19 @@ export function operacoesDoCom(
     },
 
     async listarOfertas(ctx: Ctx) {
-      return comRegisto(deps, ctx, (r) => listarOfertasDoModulo(r));
+      const lista = await comRegisto(deps, ctx, (r) => listarOfertasDoModulo(r));
+      if (lista.tipo !== "ok") return lista;
+      try {
+        // KAM-683. Noutra transacção, e depois: é um aviso, e um limite que não se consegue ler não fecha a lista.
+        return await comRegisto(deps, ctx, async (r) => {
+          const e = encomendasDe(deps, r);
+          const limite = await limiteDaLoja(e, await meiosDaLojaActivos(deps, r, e), deps.segundaPessoa === true);
+          return limite === null ? lista : ok(comOsQuePassam(lista.valor, limite, await produtosAcima(e, limite.maximoMinor)));
+        });
+      } catch {
+        deps.falhouOLimite?.();
+        return lista;
+      }
     },
 
     async obterOferta(ctx: Ctx, sku: string) {
@@ -1525,13 +1562,10 @@ export function operacoesDoCom(
 
     async meiosDaLoja(ctx: Ctx, contactId: string) {
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      const oferecidos = deps.meiosOferecidos ?? [];
-      if (oferecidos.length === 0) return ok([]);
+      if ((deps.meiosOferecidos ?? []).length === 0) return ok([]);
       return comRegisto(deps, ctx, async (r) => {
-        // O numerário na entrega só se diz a quem o pode usar: a loja tem de ter uma zona.
-        const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
         const e = encomendasDe(deps, r);
-        const activos = await meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
+        const activos = (await meiosDaLojaActivos(deps, r, e)) ?? [];
         // O total ainda não existe, e pergunta-se pelo menor: o resto dos limites diz-se com o carrinho. Ficam de
         // fora os meios que hoje não serviam a ninguém: com as confirmações paradas (KAM-495), a conta da loja; com
         // a loja no limite do que tem por entregar (KAM-676), pagar antes.

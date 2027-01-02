@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.396"
+versao_dicionario: "1.399"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10199,11 +10199,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.6"
+    canonico: "1.31.7"
     literais:
-      - "1.31.6"
+      - "1.31.7"
     nomes: []
     nomes_nota:
+      - "acima_do_maximo"
+      - "cart"
       - "cat"
       - "tipo"
       - "pagar"
@@ -10225,7 +10227,6 @@ entradas:
       - "voltou"
       - "reposta"
       - "entrega"
-      - "cart"
       - "PEDIDO_JA_REGISTADO"
       - "fotos_vistas"
       - "duvida"
@@ -29357,6 +29358,38 @@ entradas:
       - "meio"
     variantes_literais: []
   - seccao: "3.107"
+    conceito: "O valor máximo na resposta do propose-cart"
+    canonico: "com_maximo; maximo_minor"
+    literais:
+      - "com_maximo"
+      - "maximo_minor"
+    nomes:
+      - "propose"
+      - "cart"
+      - "com_maximo"
+      - "maximo_minor"
+    nomes_nota:
+      - "tecto_pedido_minor"
+      - "manual_dupla_acima_minor"
+      - "por_entregar_max_minor"
+      - "create"
+      - "order"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "O pedido que passa o valor máximo"
+    canonico: "state.cart.acima_do_maximo = {linha, pela_entrega}"
+    literais:
+      - "state.cart.acima_do_maximo"
+      - "{linha, pela_entrega}"
+    nomes:
+      - "state.cart.acima_do_maximo"
+      - "linha"
+      - "pela_entrega"
+    nomes_nota:
+      - "linha"
+      - "pela_entrega"
+    variantes_literais: []
+  - seccao: "3.107"
     conceito: "Botão «Alterar»"
     canonico: "cart:rever:{cart_id}"
     literais:
@@ -42468,6 +42501,77 @@ entradas:
     nomes_nota:
       - "produto"
     variantes_literais: []
+  - seccao: "3.249"
+    conceito: "Falta escolher qual"
+    canonico: "por_escolher"
+    literais:
+      - "por_escolher"
+    nomes:
+      - "por_escolher"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "A procura já se contou"
+    canonico: "ja_contada na paginacao do pedido"
+    literais:
+      - "ja_contada"
+      - "paginacao"
+    nomes:
+      - "ja_contada"
+      - "paginacao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "O valor e as contagens"
+    canonico: "limite = {maximoMinor, porque, produtos, emParte} na resposta do list-offers"
+    literais:
+      - "limite"
+      - "{maximoMinor, porque, produtos, emParte}"
+      - "list-offers"
+    nomes:
+      - "limite"
+      - "maximoMinor"
+      - "porque"
+      - "produtos"
+      - "emParte"
+      - "list"
+      - "offers"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "O que decide o valor"
+    canonico: "porque ∈ {segunda_pessoa, confianca, plano, confianca_e_plano}"
+    literais:
+      - "porque"
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    nomes:
+      - "porque"
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    nomes_nota:
+      - "tecto_pedido_minor"
+      - "manual_max_minor"
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "A marca de um produto"
+    canonico: "acimaDoLimite ∈ {todo, parte}"
+    literais:
+      - "acimaDoLimite"
+      - "todo"
+      - "parte"
+    nomes:
+      - "acimaDoLimite"
+      - "todo"
+      - "parte"
+    nomes_nota:
+      - "parte"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -48510,6 +48614,22 @@ dominios:
       - "confirmada"
     seccao: "3.248"
     conceito: "Na vista do canal"
+    so_no_registo: false
+  - coluna: "porque"
+    valores:
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    seccao: "3.250"
+    conceito: "O que decide o valor"
+    so_no_registo: false
+  - coluna: "acimaDoLimite"
+    valores:
+      - "todo"
+      - "parte"
+    seccao: "3.250"
+    conceito: "A marca de um produto"
     so_no_registo: false
 
 variantes:

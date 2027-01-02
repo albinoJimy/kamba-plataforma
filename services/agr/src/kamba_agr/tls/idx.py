@@ -440,6 +440,9 @@ def executar(
         dados["so_parecidos"] = True
     if procura.descrito:
         dados["descrito"] = True
+    if procura.do_tipo and len(candidatos) > 1:
+        # KAM-668. O cliente disse o que quer («um rato»), e nao qual: a loja tem varios.
+        dados["por_escolher"] = True
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta
@@ -448,6 +451,7 @@ def executar(
         contar_procura is not None
         and procura.normalizacao is not None
         and not (pedido.paginacao or {}).get("cursor")
+        and not (pedido.paginacao or {}).get("ja_contada")
         and pedido.timeout_ms - (time.perf_counter() - inicio) * 1_000 > 2 * TECTO_MS
     ):
         contar(

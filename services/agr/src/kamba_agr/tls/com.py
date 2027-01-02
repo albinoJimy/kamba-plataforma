@@ -379,6 +379,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
         com_meios = bool((pedido.rascunho or {}).get("com_meios"))  # KAM-400, pela mesma razao
         com_entrega = bool((pedido.rascunho or {}).get("com_opcoes_de_entrega"))  # KAM-395, idem
         com_prazos = bool((pedido.rascunho or {}).get("com_prazos"))  # KAM-398, idem
+        com_maximo = bool((pedido.rascunho or {}).get("com_maximo"))  # KAM-682, idem
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
@@ -389,6 +390,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"com_meios": True} if com_meios else {}),
                 **({"com_opcoes_de_entrega": True} if com_entrega else {}),
                 **({"com_prazos": True} if com_prazos else {}),
+                **({"com_maximo": True} if com_maximo else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -419,6 +421,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             if com_prazos or com_entrega
             else ({}, ())
         )
+        do_maximo = factos_das_linhas(condicoes.linhas_do_maximo(corpo) if com_maximo else (), proximo_fact, lido_em)
+        acima = {"linha": do_maximo[0].fact_id, "pela_entrega": condicoes.cabia_sem_a_entrega(corpo)} if do_maximo else None
         try:
             da_entrega = (
                 entrega.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em) if com_entrega else None
@@ -436,6 +440,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"entrega": da_entrega[0]} if da_entrega is not None else {}),
                 **({"meios": meios_de(corpo["meios"])} if com_meios and "meios" in corpo else {}),
                 **partes,
+                **({"acima_do_maximo": acima} if acima else {}),
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
                 ),
@@ -480,6 +485,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 *linhas_do_levantamento,
                 *(da_entrega[1] if da_entrega is not None else ()),
                 *linhas_do_resumo,
+                *do_maximo,
             ),
         )
 

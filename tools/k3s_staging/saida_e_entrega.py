@@ -12,13 +12,15 @@ dinheiro da `numerario`. Pede um ponto de levantamento activo, que a `levantamen
    concluida;
 6. outra, para levantar e paga por transferencia, passa de pronta a entregue num passo, e o cliente diz que a recebeu
    (KAM-675); o que ele responde quando nao recebeu mede-o a `recebeu`;
-7. dessa, do «ola» a venda concluida, a sequencia do que a `platform.estado_da_venda` responde (KAM-445).
+7. dessa, do «ola» a venda concluida, a sequencia do que a `platform.estado_da_venda` responde (KAM-445);
+8. uma terceira, para entregar e paga por transferencia: a taxa entra no valor, o dono le a morada depois de paga, sai ja
+   paga sem o cliente ouvir que ainda paga, entrega-se, e ele diz que a recebeu.
 
 **Limites.** As accoes da loja sao as chamadas que o painel faz ao COM: a pagina nao se abre. A confirmacao do dinheiro e a
 funcao da base que o WhatsApp do dono chama. Nao se mede a passagem a um colega (segunda falha, morada que nao se encontra),
 que deixava a conversa com uma pessoa, nem o prazo que passa: estao nos ensaios (`db/tests_entrada/test_entrega.py`).
 
-**O que muda em `staging`.** As definicoes voltam ao que eram, em versoes novas, e as zonas desligam-se. Ficam **duas
+**O que muda em `staging`.** As definicoes voltam ao que eram, em versoes novas, e as zonas desligam-se. Ficam **tres
 encomendas sinteticas** entregues do `stg-carregador`, com os contactos delas: a base nao deixa apaga-las. O dono da loja de
 ensaio pode receber os avisos. Nao corras isto durante uma instalacao.
 
@@ -108,14 +110,14 @@ def marcada(rotulo, encomenda, entrega, estado, **resto):
            order_id=encomenda, recusa=r.get("motivo"), estados=entrega_de(encomenda)[:3])
 
 
-def encomendar_para_entregar(cliente, norte):
+def encomendar_para_entregar(cliente, norte, meio="numerario_entrega"):
     r = pedir_o_carregador(cliente)
     r = tocar_no_id(cliente, "modo:entrega")
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
     r = escrever(cliente, "Rua " + RUA + ", casa azul")
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
-    toque = [i for i in ids_de(r, "meio:") if i.split(":")[1] == "numerario_entrega"]
-    exigir("escolher pagar a porta", len(toque) == 1, "a pergunta do meio nao o traz", reply_id=r["id"])
+    toque = [i for i in ids_de(r, "meio:") if i.split(":")[1] == meio]
+    exigir("escolher como paga a entrega", len(toque) == 1, "a pergunta do meio nao o traz", reply_id=r["id"])
     tocar_no_id(cliente, toque[0])
     esperar(lambda: (a_ultima(cliente) or [None] * 7)[4] == "emitida", 90)
     vista = a_ultima(cliente)
@@ -123,6 +125,33 @@ def encomendar_para_entregar(cliente, norte):
     certo = esperar(lambda: como_esta(vista[0])[0] == "aguarda_pagamento", 90)
     exigir("espera o pagamento", bool(certo), "o COM nao soube da cobranca", estados=como_esta(vista[0]))
     return vista
+
+
+def paga_e_entregue(cliente, norte):
+    """A encomenda que se paga por transferencia e so depois vai a casa do cliente."""
+    encomenda, numero, _, _, _, valor, _ = encomendar_para_entregar(cliente, norte, "transferencia")
+    modo, taxa, total = sql("/*q:a_taxa*/ SELECT entrega_modo, entrega_minor, total_minor FROM platform.orders_mirror "
+                            "WHERE id = '%s';" % encomenda)[0]
+    exigir("a taxa entra no que se paga", modo == "entrega" and int(taxa) == int(norte["precoMinor"]) and
+           int(valor) == int(total) > int(taxa), "a cobranca nao leva a taxa", modo=modo, taxa=taxa, total=total, valor=valor)
+    escrever(cliente, "ja paguei")
+    confirmar_como_o_dono(cliente)
+    exigir("paga antes de sair", bool(esperar(lambda: como_esta(encomenda)[0] == "paga", 90)), "o pagamento nao entrou",
+           estados=como_esta(encomenda))
+    esperar(lambda: como_esta(encomenda)[1] == "em_preparacao", 60)
+    morada = no_com("/internal/order-address", order_id=encomenda).get("referencia") or ""
+    exigir("o dono le a morada da paga", RUA in morada, "a morada nao chegou a quem entrega", order_id=encomenda)
+    ate_pronta(encomenda)
+    desde = agora()
+    marcada("sai ja paga", encomenda, "em_transito", "em_entrega")
+    ditos = saida_com(cliente, "a caminho", desde)
+    exigir("vai a caminho, sem nada a pagar", len(ditos) == 1 and numero in ditos[0] and "numer\u00e1rio" not in ditos[0]
+           and "Valor a pagar" not in ditos[0],
+           "nao recebeu um so aviso, ou ouviu que ainda paga", avisos=len(ditos))
+    desde = agora()
+    marcada("entrega-se ja paga", encomenda, "entregue", "entregue", recebido_por="cliente")
+    avisado("o aviso de entregue da paga", cliente, desde, "marcou o seu pedido como entregue", numero, "Recebeu o seu pedido?")
+    confirmar_que_recebeu(cliente, encomenda, numero)
 
 
 def ate_pronta(encomenda):
@@ -225,7 +254,7 @@ def medir_a_saida():
     exigir("as flags e o ponto", set(flags.values()) == {"1"} and len(pontos) == 1,
            "falta uma flag, ou a loja nao tem um so ponto activo", flags=flags, pontos=len(pontos))
     antes = definicoes()
-    primeiro, segundo = Cliente(), Cliente()
+    primeiro, segundo, terceiro = Cliente(), Cliente(), Cliente()
     try:
         for chave, valor in DEFINICOES.items():
             no_com("/internal/update-store-setting", chave=chave, valor=valor, versao=definicoes()[chave]["versao"])
@@ -237,13 +266,15 @@ def medir_a_saida():
             gravar_zona(dict(z, provincia="Luanda", municipio=MUNICIPIO, bairros=[bairro], activa=True), preco_minor=preco)
         primeiro.consentir("ola")
         por_pagar_a_porta(primeiro, as_nossas()[list(ZONAS)[0]])
+        terceiro.consentir("ola")
+        paga_e_entregue(terceiro, as_nossas()[list(ZONAS)[0]])
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
             desligar()
             repor_as_definicoes(antes)
             # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
-            for c in [c for c in (primeiro, segundo) if c.contacto and encomendas(c)]:
+            for c in [c for c in (primeiro, segundo, terceiro) if c.contacto and encomendas(c)]:
                 clientes.remove(c)
                 emitir("fica na loja de ensaio", True, contact_id=c.contacto, encomendas=encomendas(c))
 '''

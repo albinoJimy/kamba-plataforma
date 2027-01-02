@@ -20,7 +20,7 @@ from kamba_core.tenant_guard import tx
 
 from . import usos
 from .ajuda import _ACTIVA, _DO_TENANT
-from .filtros import PREFIXO_DO_TIPO, _raiz, tsquery
+from .filtros import _DE_CONVERSA, PREFIXO_DO_TIPO, _raiz, tsquery
 from .normalizacao import passo_1
 from .pesquisa import LIMITE_DA_RESPOSTA, SQL_TECTO, Procura, _linha, _todas
 
@@ -204,6 +204,18 @@ def _acrescentar(escolhidas: Sequence[Any], procura: Procura, tipos_achados: Seq
     return (*frente, *(_linha(l) for l in escolhidas), *atras[:2])
 
 
+def _e_o_nome(procura: Procura) -> bool:
+    """O pedido e o nome inteiro do primeiro artigo, e nada mais.
+
+    «Mala para portátil» le-se como para que serve uma coisa, e e como a loja lhe chama.
+    """
+    def ditas(texto: str) -> set[str]:
+        return {_raiz(p) for p in passo_1(texto) if p not in _DE_CONVERSA}
+
+    pedidas = ditas(procura.normalizacao.q_norm) if procura.normalizacao else set()
+    return len(pedidas) > 1 and pedidas == ditas(procura.linhas[0][0]["nome"])
+
+
 def completar(
     conexao: Any,
     tenant: object,
@@ -227,6 +239,8 @@ def completar(
     certa = bool(procura.linhas) and not procura.so_parecidos
     if certa and procura.do_tipo:
         return procura  # a palavra e da propria loja: a nossa lista nao a desmente
+    if certa and _e_o_nome(procura):
+        return procura
     # «Oleo de dendem»: um artigo que a lista nao conhece nao e o certo se a loja tiver um que ela conhece.
     do_nome = not leitura.descreve and (
         bool(tipos_achados and tipos_achados[0] & pedidos) or not any(t & pedidos for t in tipos_achados)

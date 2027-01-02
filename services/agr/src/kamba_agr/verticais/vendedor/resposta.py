@@ -188,7 +188,9 @@ def compose(deps: Dependencias):
         em_espera = tem_o_total and estado.get("stage") == "awaiting_confirm"
         # KAM-400: sem forma de pagar tambem nao ha «Confirmar».
         meios = meios_do_carrinho(deps, carrinho)
-        por_entregar = entrega_em_falta(deps, carrinho) if em_espera and not sugeridos else None
+        # KAM-682: um pedido que passa o valor maximo diz-se antes de perguntar mais alguma coisa.
+        maximo = carrinho.get("acima_do_maximo") if em_espera else None
+        por_entregar = entrega_em_falta(deps, carrinho) if em_espera and not (sugeridos or maximo) else None
         # KAM-673: o que falta saber do cliente pergunta-se no lugar do botao.
         por_dizer = DADOS_EM_FALTA in avisos
         com_o_botao = ja_se_confirma(deps, estado) and not por_dizer
@@ -200,7 +202,7 @@ def compose(deps: Dependencias):
             [i for i in linhas_da_loja if tem_o_total and i in (carrinho.get(parte) or ())]
             for parte in ("valores", "condicoes")
         )
-        da_loja = [i for i in linhas_da_loja if i not in (*valores, *condicoes)]
+        da_loja = [i for i in linhas_da_loja if i not in (*valores, *condicoes, (maximo or {}).get("linha"))]
         # KAM-392: so um turno do carrinho de varias linhas o traz.
         varias = estado.get("carrinho_do_turno")
         # KAM-395: o que a loja oferece. O preco de cada zona sai na lista, e nao nas linhas.
@@ -319,6 +321,8 @@ def compose(deps: Dependencias):
             if sugeridos:
                 # O que falta para confirmar vem no passo seguinte: uma mensagem leva uma accao.
                 blocos.extend(blocos_da_sugestao(sugeridos, str(carrinho["cart_id"])))
+            elif maximo:
+                blocos.extend(_passa_o_maximo(deps, estado, carrinho))
             elif por_entregar is not None:
                 blocos.extend(_o_que_falta_da_entrega(por_entregar, carrinho, entrega, avisos))
             elif por_dizer:
@@ -628,6 +632,25 @@ def _o_que_falta_do_ponto(
         ids = (f"{PREFIXO_DE_ABRIR}{carrinho['cart_id']}",)
         blocos.append(perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,)))
     return blocos
+
+
+def _passa_o_maximo(deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """KAM-682. Ate quanto pode ir um pedido, e como se muda este. Sem dizer porque: o limite nao e um defeito da loja."""
+    quantas = [int(l["qty"]) for l in carrinho.get("linhas") or ()]
+    entrega = _da_para_mudar_a_entrega(deps, estado)
+    if entrega and carrinho["acima_do_maximo"]["pela_entrega"]:
+        texto = "entrega_passa_o_maximo"
+    elif len(quantas) > 1:
+        texto = "pedido_passa_o_maximo"
+    else:
+        texto = "unidades_passam_o_maximo" if sum(quantas) > 1 else "artigo_passa_o_maximo"
+    return [
+        {"type": "linhas_da_loja", "fact_ids": [carrinho["acima_do_maximo"]["linha"]]},
+        {"type": "text", "text": TEXTOS_DO_CARRINHO[texto]},
+        perguntar("carrinho_mudar", opcoes="carrinho", cart_id=carrinho["cart_id"], **entrega)
+        if deps.varias_linhas
+        else perguntar("colega", saidas=(BOTAO_HUMANO,)),
+    ]
 
 
 def _que_ponto(pontos: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
