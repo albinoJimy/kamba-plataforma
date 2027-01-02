@@ -443,6 +443,19 @@ permitidas, 0 fora**. O fecho do AGR passa de 12 para 44. O `langgraph` do
 KAM-027 traz este fecho de qualquer maneira, pelo que este ticket paga-o um
 ticket mais cedo e não o cria.
 
+### Os tipos que o estado leva (KAM-687)
+
+O serializador só lê de volta os tipos que a biblioteca conhece e os que estão na lista
+`TIPOS_DO_ESTADO` do `checkpointer.py`. Hoje é um só, o `Fact`. Um tipo que lá não esteja
+volta como `dict`, e sai um `log_biblioteca` com o nome
+`langgraph.checkpoint.serde.jsonplus`, uma vez por processo. **Esse registo passou a querer
+dizer que há um tipo por registar, ou um que já não se constrói**: antes saía sempre, e não
+dizia nada.
+
+Quem puser um tipo novo no `ConversaState` junta-o à lista. As baterias usam a
+`MemoriaExigente`, que recusa na gravação o que faltar. **Um tipo da lista não muda de módulo
+nem de nome**: as conversas em curso levam os dois gravados.
+
 ### Quando o PostgreSQL reinicia (KAM-429)
 
 O *checkpointer* grava por três ligações (`VIAS`, *proposta*, KAM-625), e cada conversa
@@ -3489,3 +3502,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.149 | 2027-01-02 | KAM-682 | §7-B: um pedido acima do valor máximo da loja diz-se no carrinho, e não depois de escolher o pagamento; o grafo do Vendedor passa a 1.31.7 |
 | 1.150 | 2027-01-02 | KAM-668 | §7-F: quem quer comprar e só disse o tipo escolhe na lista, em vez de levar o primeiro |
 | 1.151 | 2027-01-02 | KAM-678 | §7-J: o grau 1 só põe o 111 com a nossa suspeita, e pedir uma pessoa não é um perigo |
+| 1.152 | 2027-01-02 | KAM-687 | §7-A: o serializador só lê os tipos registados, e o aviso da biblioteca passa a dizer alguma coisa |

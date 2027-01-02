@@ -86,7 +86,7 @@ from kamba_agr.registo.esquema import ler_vertical, ler_yaml  # noqa: E402
 from kamba_agr.tls.camada import ToolLayer  # noqa: E402
 from kamba_agr.tls.catalogo import get_store_info  # noqa: E402
 from kamba_agr.tls.especificacoes import Catalogo, EspecificacaoDeTool  # noqa: E402
-from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+from memoria_exigente import MemoriaExigente  # noqa: E402
 from test_tls import _Ligacao  # noqa: E402
 
 GOLDEN: Final = RAIZ / "golden"
@@ -477,7 +477,7 @@ def compilar(vertical: str, fixtures: Mapping[str, Any], **modelo: Any) -> tuple
         hnd=mundo.hnd,
         metricas=mundo.metricas,
         admitir=grafos.admitir,
-        checkpointer=InMemorySaver(),
+        checkpointer=MemoriaExigente(),
         relogio=mundo.relogio,
         **modelo,
     )

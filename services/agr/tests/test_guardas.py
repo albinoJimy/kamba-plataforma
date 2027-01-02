@@ -17,7 +17,7 @@ quando ele **nao** e chamado.
 **X-09 (criterio 3) e injeccao indirecta (criterio 4).** Os 30+ prompts com
 canario, e as dez designacoes de catalogo com instrucao embutida.
 
-**Privacidade (criterio 2 e 7).** Um *checkpointer* real (`InMemorySaver`)
+**Privacidade (criterio 2 e 7).** Um *checkpointer* real (`MemoriaExigente`)
 varrido pelo PAN depois do turno, os registos e as metricas. E o caso que
 justifica a funcao `mensagem_do_cliente`: o PAN cru **fica** no *checkpoint* de
 entrada.
@@ -54,7 +54,7 @@ from kamba_agr.verticais.vendedor import entrada
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio, Produto
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 from test_vendedor import Handoff, Relogio, correr, estado_de, montar
 
@@ -170,7 +170,7 @@ class _Conversa:
     def __init__(self, **extra: Any) -> None:
         self.relogio = Relogio()
         self.hnd = extra.pop("hnd", Handoff())
-        self.saver = InMemorySaver()
+        self.saver = MemoriaExigente()
         self.grafo, self.deps, self.backend, self.saida, _ = montar(
             checkpointer=self.saver, relogio=self.relogio, hnd=self.hnd, **extra
         )
@@ -1600,7 +1600,7 @@ class _Registos(logging.Handler):
         self.linhas.append(self.format(registo))
 
 
-def _guardado(saver: InMemorySaver) -> str:
+def _guardado(saver: MemoriaExigente) -> str:
     """Tudo o que o *checkpointer* guardou: as tabelas `lg.*` em memoria."""
     return repr(saver.storage) + repr(saver.writes) + repr(getattr(saver, "blobs", {}))
 

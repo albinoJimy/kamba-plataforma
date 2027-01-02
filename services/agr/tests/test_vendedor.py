@@ -55,7 +55,7 @@ from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
 from kamba_agr.verticais.vendedor.carrinho import TOLERANCIA_DA_QUEDA_S
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio
 from kamba_agr.verticais.vendedor.quantidade import SEM_QUANTIDADE, ler_quantidade
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from langgraph.graph import END, START
 
 # O duplo de ligacao do KAM-028/KAM-029: a `tool_idempotency` em memoria, com o
@@ -608,7 +608,7 @@ class TestTextosEstaticos(unittest.TestCase):
 class _Conversa:
     """Uma conversa com checkpointer: e assim que o segundo turno ve o primeiro.
 
-    **Com `InMemorySaver` e nao juntando dicionarios a mao.** O fluxo de dois
+    **Com `MemoriaExigente` e nao juntando dicionarios a mao.** O fluxo de dois
     turnos do §7.3 depende de o `cart` e o `stage` sobreviverem ao fim do turno,
     e quem os guarda e o checkpointer (§12). Montar o segundo estado a mao media
     o grafo contra a nossa ideia de persistencia, nao contra a dele.
@@ -618,7 +618,7 @@ class _Conversa:
         self.tenant = "11111111-1111-4111-8111-111111111111"
         self.contacto = "33333333-3333-4333-8333-333333333333"
         self.grafo, self.deps, self.backend, self.saida, self.ligacao = montar(
-            checkpointer=checkpointer or InMemorySaver(), **extra
+            checkpointer=checkpointer or MemoriaExigente(), **extra
         )
         self._primeiro = True
 
@@ -1565,7 +1565,7 @@ class TestHandoffComInterrupt(unittest.TestCase):
 
         hnd = Handoff()
         grafo, _deps, _backend, saida, _lig = montar(
-            hnd=hnd, checkpointer=InMemorySaver()
+            hnd=hnd, checkpointer=MemoriaExigente()
         )
         config = {"configurable": {"thread_id": "t-handoff"}}
 
@@ -1596,7 +1596,7 @@ class TestHandoffComInterrupt(unittest.TestCase):
 
         hnd = Handoff()
         grafo, _deps, _backend, saida, _lig = montar(
-            hnd=hnd, checkpointer=InMemorySaver()
+            hnd=hnd, checkpointer=MemoriaExigente()
         )
         config = {"configurable": {"thread_id": "t-timeout"}}
         asyncio.run(grafo.ainvoke(estado_de("quero falar com uma pessoa"), config))
@@ -1671,7 +1671,7 @@ class TestRecorteDaJanela(unittest.TestCase):
         from kamba_agr.grafos import _GrafoDoTurno
         from kamba_agr.turno import recorte_da_entrada
 
-        class SaverComGuarda(InMemorySaver):
+        class SaverComGuarda(MemoriaExigente):
             def put(self, config, checkpoint, metadata, new_versions):
                 _exigir_janela(checkpoint)
                 return super().put(config, checkpoint, metadata, new_versions)

@@ -19,7 +19,7 @@ import uuid
 from types import SimpleNamespace
 from typing import Any, Final
 
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 from apoio import thread_id_de
 from kamba_agr.guardas import regras as regras_da_guarda
@@ -110,7 +110,7 @@ class TestOAceitoDoCliente(unittest.TestCase):
     def _turno(self, porta: PortaEmMemoria, texto: str = "aceito", **troca: Any):
         hnd = Handoff()
         grafo, _deps, backend, saida, _ = montar(
-            hnd=hnd, checkpointer=InMemorySaver(), orcamentos=porta
+            hnd=hnd, checkpointer=MemoriaExigente(), orcamentos=porta
         )
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
         estado = asyncio.run(grafo.ainvoke(estado_de(texto, **troca), config))
@@ -175,7 +175,7 @@ class TestOAceitoDoCliente(unittest.TestCase):
 
     def test_sem_porta_o_aceito_segue_o_fluxo_normal(self) -> None:
         hnd = Handoff()
-        grafo, *_ = montar(hnd=hnd, checkpointer=InMemorySaver())
+        grafo, *_ = montar(hnd=hnd, checkpointer=MemoriaExigente())
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
         asyncio.run(grafo.ainvoke(estado_de("aceito"), config))
         self.assertEqual(hnd.recebido, [])
@@ -476,7 +476,7 @@ def _vendedor(
         saida=saida,
         persona=PERSONA,
         relogio=relogio or Relogio(),
-        checkpointer=InMemorySaver(),
+        checkpointer=MemoriaExigente(),
         orcamentos=porta,
     )
     return grafo_do_vendedor(deps), saida, deps
@@ -1154,7 +1154,7 @@ class TestOBotaoDaInvocacao(unittest.TestCase):
         ultimo = _ultimo(regras.ENVIADO)
         porta = PortaEmMemoria(ultimo)
         hnd = Handoff()
-        grafo, *_ = montar(hnd=hnd, checkpointer=InMemorySaver(), orcamentos=porta)
+        grafo, *_ = montar(hnd=hnd, checkpointer=MemoriaExigente(), orcamentos=porta)
         estado = estado_de("", tipo="interactive", botao=regras.botao_aceitar(ultimo.quote_id))
         asyncio.run(grafo.ainvoke(estado, {"configurable": {"thread_id": str(uuid.uuid4())}}))
         self.assertEqual([r["motivo"] for r in hnd.recebido], [nos_mod.MOTIVO_ORCAMENTO_ACEITE])
@@ -1196,7 +1196,7 @@ class TestOBotaoDaPropostaAdversarial(unittest.TestCase):
 
     def _tocar(self, porta: PortaEmMemoria, botao: str, texto: str = "", **troca: Any):
         hnd = Handoff()
-        grafo, _deps, backend, saida, _ = montar(hnd=hnd, checkpointer=InMemorySaver(), orcamentos=porta)
+        grafo, _deps, backend, saida, _ = montar(hnd=hnd, checkpointer=MemoriaExigente(), orcamentos=porta)
         troca.setdefault("contact_id", self.CLIENTE)
         if botao:
             estado = estado_de(texto, tipo="interactive", botao=botao, **troca)

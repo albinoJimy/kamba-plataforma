@@ -83,7 +83,7 @@ from kamba_agr.metricas import METRICA_GUARD_IN, MetricasDoAgr
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.arestas import INTENCOES
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio, Produto
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from test_vendedor import LOJA, Handoff, Relogio, montar
 from test_vendedor import _Conversa as _ConversaDoVendedor
 
@@ -792,7 +792,7 @@ def _servicos_ate_ao_botao(intencao: str | None) -> tuple[Any, Any, Any, str, An
     if intencao is not None:
         extra["classificador"] = _Classificador(intencao)
     grafo, _deps, agenda, saida, _ = montar_servicos(
-        relogio=RelogioDosServicos(), checkpointer=InMemorySaver(), **extra
+        relogio=RelogioDosServicos(), checkpointer=MemoriaExigente(), **extra
     )
     conversa = ConversaDosServicos()
     config = conversa.config

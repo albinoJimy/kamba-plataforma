@@ -28,7 +28,7 @@ from kamba_agr.tls.especificacoes import Catalogo, EspecificacaoDeTool
 from kamba_agr.tls.vendedor import especificacoes_do_vendedor
 from kamba_agr.verticais.vendedor import Dependencias, build_graph
 from kamba_agr.verticais.vendedor import nos as nos_mod
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from test_tls import _Ligacao
 
 PEDIDO = "quero comprar uma camisa azul"
@@ -84,7 +84,7 @@ class Conversa:
     """Uma conversa turno a turno, como o processo a corre."""
 
     def __init__(
-        self, *, com: test_com.ComDeEnsaio | None = None, pesquisa: Any = None, **portas: Any
+        self, *, com: test_com.ComDeEnsaio | None = None, pesquisa: Any = None, memoria: Any = None, **portas: Any
     ) -> None:
         self.com = com or ComDoCarrinho()
         self.saida = tv.Saida()
@@ -115,7 +115,7 @@ class Conversa:
                 saida=self.saida,
                 persona=tv.PERSONA,
                 relogio=self.relogio,
-                checkpointer=InMemorySaver(),
+                checkpointer=memoria or MemoriaExigente(),
                 **portas,
             )
         )

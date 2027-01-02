@@ -478,7 +478,7 @@ class TestBarreira(unittest.TestCase):
         return asyncio.run(grafo.ainvoke(estado, config))
 
     def _montar(self, **extra):
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         base = BaseDeRascunhos()
         provedor = ProvedorDeRascunho(disponivel=extra.pop("hnd_ok", True))
@@ -487,7 +487,7 @@ class TestBarreira(unittest.TestCase):
             abrir_ligacao=lambda: base, provedor=provedor, metricas=metricas
         )
         grafo, deps, backend, saida, lig = montar(
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
             concierge=PoliticaFixa(activa=extra.pop("politica", True)),
             rascunho=servico,
             metricas=metricas,
@@ -535,12 +535,12 @@ class TestBarreira(unittest.TestCase):
         Levantar faz o turno falhar e a mensagem fica na fila. **Nos dois casos
         nao sai mensagem**; o que muda e que este deixa a conversa recuperavel.
         """
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         from kamba_agr.concierge.portas import ConciergeSemServicoError
 
         grafo, _d, _b, saida, _l = montar(
-            checkpointer=InMemorySaver(), concierge=PoliticaFixa(activa=True)
+            checkpointer=MemoriaExigente(), concierge=PoliticaFixa(activa=True)
         )
         config = {"configurable": {"thread_id": "t-4"}}
         with self.assertRaises(ConciergeSemServicoError):
@@ -561,11 +561,11 @@ class TestBarreira(unittest.TestCase):
         """A direccao da falha: devolver «desligada» quando nao se consegue ler
         a politica punha o bot a falar sozinho na conversa de quem pediu
         aprovacao. A excepcao **sobe**."""
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         saida = Saida()
         grafo, *_ = montar(
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
             saida=saida,
             concierge=PoliticaFixa(levanta=RuntimeError("base em baixo")),
             rascunho=None,
@@ -1208,13 +1208,13 @@ class TestEnvioDepoisDaDecisao(unittest.IsolatedAsyncioTestCase):
     """A volta ao `send`, e a chave que o criterio 2 nomeia."""
 
     async def _ate_a_espera(self, **extra):
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         base = BaseDeRascunhos()
         provedor = ProvedorDeRascunho()
         servico = ServicoDeRascunho(abrir_ligacao=lambda: base, provedor=provedor)
         grafo, _d, _b, saida, _l = montar(
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
             concierge=PoliticaFixa(activa=True),
             rascunho=servico,
             **extra,
@@ -1590,13 +1590,13 @@ class TestConversaComVariosTurnos(unittest.TestCase):
     """
 
     def _montar(self):
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         base = BaseDeRascunhos()
         provedor = ProvedorDeRascunho()
         servico = ServicoDeRascunho(abrir_ligacao=lambda: base, provedor=provedor)
         grafo, _d, _b, saida, _l = montar(
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
             concierge=PoliticaFixa(activa=True),
             rascunho=servico,
         )

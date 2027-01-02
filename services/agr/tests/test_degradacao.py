@@ -86,7 +86,7 @@ from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.degradado import intencoes as int_deg
 from kamba_agr.verticais.vendedor.degradado import nos as nos_deg
 from kamba_agr.verticais.vendedor.degradado import textos as txt
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CONTACTO = "44444444-4444-4444-8444-444444444444"
@@ -187,7 +187,7 @@ class _ConversaDegradada:
 
     def __init__(self, **extra: Any) -> None:
         self.grafo, self.deps, self.backend, self.saida, self.ligacao = montar(
-            checkpointer=InMemorySaver(), **extra
+            checkpointer=MemoriaExigente(), **extra
         )
         self._seq = 0
 
@@ -1270,7 +1270,7 @@ class TestDegradadoComConcierge(unittest.TestCase):
             degradacao=det,
             concierge=politica,
             rascunho=rascunho,
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
         )
         return grafo, saida, rascunho, politica
 
