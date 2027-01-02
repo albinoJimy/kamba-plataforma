@@ -3167,6 +3167,9 @@ o colega que leia a conversa já.
 acertar as contas», de quem tem uma encomenda por pagar (confirmada pelo COM), nem se pergunta ao modelo (`acerta_as_contas`); «não posso ir aí,
 levam?» pergunta-se, e o grau 1 não leva o 111 (`so_pede_que_levem`). O número fica em `guard.grau_de_perigo`.
 
+**Perguntar o que a loja vende não é um assunto sensível** (KAM-678): os pesos enganavam-se com duas dessas perguntas juntas.
+Só quando todas as frases do turno são essa pergunta ou uma saudação (`pergunta_o_que_vende`).
+
 **Perto do fim do tecto mensal da loja, o perigo é o último a parar** (KAM-626, `llm/tecto.py`). Aos 90% o número pede-se
 ao modelo mais pequeno, dez vezes mais barato; aos 95% a conversa responde pelo menu e só as duas perguntas do perigo saem
 (`reserva=True` no `chamar`). O gasto lê-se dos cabeçalhos de cada resposta do LiteLLM.
@@ -3466,3 +3469,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.142 | 2027-01-02 | KAM-680 | §7-H: uma resposta já recusada não prende as instruções de pagamento, e a volta aos 66 s |
 | 1.143 | 2027-01-02 | KAM-679 | §7-F: a lista de quantidades fixa de um artigo sem quantidade garantida, e a mais curta depois de uma recusa; o grafo do Vendedor passa a 1.31.4 |
 | 1.144 | 2027-01-02 | KAM-676 | §7-B: com a loja no limite do que tem por entregar, só se propõe pagar ao receber |
+| 1.145 | 2027-01-02 | KAM-678 | §7-J: perguntar o que a loja vende não se lê como assunto sensível |
