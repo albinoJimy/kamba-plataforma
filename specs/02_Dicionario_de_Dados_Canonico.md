@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.384 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.385 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -4933,7 +4933,7 @@ predicado do gate `kyc` do §3.70 (`aprovacao_em_falta`).
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Nível de um tenant | `platform.trust_level`, **nove** colunas | — | *proposta* (emenda 1.106, KAM-096). `tenant_id`, `nivel`, `tecto_pedido_minor`, `currency`, `motivo`, `actor`, `versao_config`, `desde`, `alterado_em`. O DDL do bloco com quatro colunas a mais: a moeda explícita (§2), quem decidiu, a versão da configuração de onde o tecto veio e o instante da última alteração — o tecto muda sem o nível numa recalibração. Uma linha por tenant, RLS `FORCE`. **Só o `kamba_batch` escreve**, por coluna; o `kamba_app` lê só o `tenant_id`, o `nivel`, o `tecto_pedido_minor` e a `currency` do seu tenant, e não escreve nada (critério 6). Ninguém apaga. **Sem a `trust_order_eligibility` do bloco**: a elegibilidade calcula-se a cada recálculo a partir das fontes, e uma segunda cópia do mesmo facto divergia da primeira |
-| Os níveis | `trust_level.nivel` ∈ {0, 1, 2}; o 2 **não se atribui no Piloto** (`trust_level_piloto_ck`) | — | *proposta* (emenda 1.106, KAM-096). Os do critério 1. O 2 é do K2/selo, que é das Clusters; cai com uma revisão |
+| Os níveis | `trust_level.nivel` ∈ {0, 1, 2}; o 2 **não se atribui** enquanto não houver registo da visita à loja (`trust_level_piloto_ck`) | — | *proposta* (emendas 1.106, KAM-096, e 1.385, KAM-439). Os do critério 1. O fundador decidiu a 2027-01-02 que o 2 pede visita e 20 vendas (§3.241); a restrição sai com o registo da visita (KAM-677) |
 | Tecto por pedido | `trust_level.tecto_pedido_minor`, `bigint` positivo, em unidade menor, com a `currency` `AOA` | — | *proposta* (emenda 1.106, KAM-096). **Não é saldo**: é o valor máximo de um pedido (ADR-004, ADR-L008). O critério 1 escreve-o em `entitlements.limites`; fica aqui porque o `registry/plans.yaml` já decidiu que o tecto de **confiança** sobe por histórico e não por plano, e o do plano é o `valor_max_pedido_minor` |
 | Porque está no nível | `trust_level.motivo` ∈ {`k1_completo`, `historico_independente`, `disputa_aceite`, `sinal_alto`, `sancao`, `recalibracao`} | — | *proposta* (emenda 1.106, KAM-096). Lista **fechada**, **seis**: o nascimento, a subida, as três descidas do critério 5 e a mudança só do tecto. Não sai para o dono |
 | Quem decidiu | `trust_level.actor`, `sistema:<versão>` ou `revisor:<id>` | — | *proposta* (emenda 1.106, KAM-096). Forma por `CHECK`. Vai ao `audit_log` como `system` ou `staff` |
@@ -4943,8 +4943,8 @@ predicado do gate `kyc` do §3.70 (`aprovacao_em_falta`).
 | Barreira da cobrança | *trigger* `payment_charges_dentro_do_tecto` | — | *proposta* (emenda 1.106, KAM-096). `BEFORE INSERT`, `ENABLE ALWAYS`. Recusa com 23514 uma cobrança de encomenda cujo `total_minor` ou montante passe o tecto, ou de um tenant sem nível — o tecto é **por pedido**, e uma encomenda acima dele não se cobra às prestações. Lê só a `trust_level`: a sanção chega-lhe pelo recálculo |
 | A guarda | `assertWithinTrustCeiling(tenantId, amountMinor)`, em `GuardaDeConfianca`; recusa com `ForaDoTectoDeConfiancaError` | — | *proposta* (emenda 1.106, KAM-096). Chamada pelo `ManualProvider.createCharge` depois do `manual_max_minor`: o efectivo é o menor dos dois. Lê o tecto gravado e, com uma `limitacao` ou acima em vigor (§3.68), o do nível 0 — antes de o recálculo gravar a descida. **No limite exacto aceita** |
 | Mensagem ao agente | `MENSAGEM_ACIMA_DO_TECTO` | — | *proposta* (emenda 1.106, KAM-096). Fixa e **sem números**: um número dizia a quem ensaia valores onde está a fronteira |
-| Configuração versionada | `CONFIGURACAO_DA_CONFIANCA`, com `versao` `AAAA-MM-DD.N`; cada valor com `origem` (`proposta` ou `calibrado`) e `calibradoEm` | — | *proposta* (emenda 1.106, KAM-096). Os tectos (50 000, 150 000 e 500 000 Kz) e os patamares — 5 pedidos, 3 compradores distintos, janela móvel de 30 dias, janela anti-fraude de 14, valor mínimo de 10 000 Kz —, **todos *proposta***. A versão vai em cada linha (`versao_config`). A `tabelaDeLimites` devolve-os em linhas, para o relatório do Piloto |
-| Quem conta para subir | `avaliarPedido`, com `MOTIVOS_DE_EXCLUSAO` | — | *proposta* (emenda 1.106, KAM-096). Entregue com confirmação do **cliente**, depois do marco, janela anti-fraude passada sem disputa, amadurecido nos últimos 30 dias, acima do mínimo, e comprador `independente` pelo §3.68 — `por_avaliar` **não conta**. Um por comprador e por dia de Luanda (a rajada); o comprador é o contacto canónico (`merged_into`) |
+| Configuração versionada | `CONFIGURACAO_DA_CONFIANCA`, com `versao` `AAAA-MM-DD.N`; cada valor com `origem` (`proposta` ou `calibrado`) e `calibradoEm` | — | *proposta* (emenda 1.106, KAM-096). Os tectos (50 000, 150 000 e 500 000 Kz) e os patamares — 5 pedidos, 3 compradores distintos, janela móvel de 30 dias, janela anti-fraude de 14, valor mínimo de 10 000 Kz —, **todos *proposta***. Do nível 1 ao 2 os patamares são próprios, os `patamaresDoNivel2` (§3.241). A versão vai em cada linha (`versao_config`). A `tabelaDeLimites` devolve-os em linhas, para o relatório do Piloto |
+| Quem conta para subir | `avaliarPedido`, com `MOTIVOS_DE_EXCLUSAO` | — | *proposta* (emenda 1.106, KAM-096). Entregue com confirmação do **cliente**, depois do marco, janela anti-fraude passada sem disputa, amadurecido nos últimos 30 dias (60 para o nível 2), acima do mínimo, e comprador `independente` pelo §3.68 — `por_avaliar` **não conta**. Um por comprador e por dia de Luanda (a rajada); o comprador é o contacto canónico (`merged_into`) |
 | O recálculo | `ServicoDeConfianca.recalcular`, sobre o `decidirNivel` puro | — | *proposta* (emenda 1.106, KAM-096). Idempotente: o mesmo estado decide nada e não escreve. Corre como `kamba_batch`, e lê os pedidos entregues (com a cadeia de fusões da `contacts`) como `kamba_app` no contexto do tenant, como o T&S do KAM-097: o `kamba_batch` não lê o cofre de identidade |
 
 **O que esta emenda não decide, e a quem.** O processo que corre o recálculo todos os dias, em
@@ -7944,6 +7944,25 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | O que a liga | os `ConfigMap` `gestao` e `gestao-pessoas` | — | *proposta*. Escreve-os o `pagina-dos-gestores.sh`, e nenhuma instalação lhes mexe |
 | A entrada dela | `traefik-gestao`, e a `IngressClass` com o mesmo nome | — | *proposta*. Só escuta no `10.90.0.1:8443` |
 
+### 3.241 O plano pago e o que pede o nível 2 (KAM-439)
+
+*Emenda 1.385, **proposta**.* Os limites do plano são a decisão do fundador de 2026-12-23, e a visita no nível 2 a de 2027-01-02. Nenhum número tem medição por trás. Revisão
+[`0228`](../db/migrations/versions/0228_plano_de_uma_loja.py). **Vale sempre o menor dos dois**: o plano não sobe o nível, e o
+nível não sobe o plano.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O plano pago | plano `vendedor` do `registry/plans.yaml` | — | *proposta*. O nome que a base da mensalidade já tem na `price_book` (§3.204). 500 000 Kz por encomenda e 2 000 000 Kz por dia de transferências confirmadas à mão; o resto é igual ao `free`, e a segunda pessoa acima de 20 000 Kz também. O preço não está neste ficheiro: só os planos `entrada_*` o levam |
+| O que o nível 2 pede | `patamaresDoNivel2`, e a `visitada` dos `FactosDoTenant` | — | *proposta*. Visita registada à loja (KAM-677; até lá é sempre não), e 20 pedidos elegíveis a 10 compradores distintos, em 60 dias, contados desde a chegada ao nível 1. A janela anti-fraude (14 dias) e o valor mínimo (10 000 Kz) são os do nível 1 |
+| A subida aberta a cada nível | `subidaDe` | — | *proposta*. Um degrau de cada vez; `null` sem subida. Ao 2 não há, enquanto o `atribuivel` dele for falso |
+| Mudar o plano de uma loja | `platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)`, pelo comando `plano` da consola | — | *proposta*. `SECURITY DEFINER`, só do `kamba_breakglass`. `free` ou `vendedor`; os números vão escritos na função, e só muda o módulo `vendedor`, guardando as chaves que são da loja. Vai ao `audit_log` como `price.update`, sobre `tenants`. Vale na encomenda seguinte, sem reinício |
+| O que ela responde | `plano_mudado`, `plano_mudado_falta_pessoa`, `plano_ja_e_esse`, `plano_desconhecido`, `plano_sem_loja`, `plano_de_outro_modulo`, `plano_sem_venda`, `plano_com_mensalidade` | — | *proposta*. O segundo também mudou: diz que falta a segunda pessoa na loja. Uma loja com mensalidade por acabar não volta ao `free` |
+| O plano de quem paga | `SQL_REGUA_DAR_O_PLANO` | — | *proposta*. A régua da mensalidade passa de `free` a `vendedor` quem tem assinatura, também nos dias de teste |
+| O limite de criar e de corrigir uma encomenda | `cabeNoTecto` | — | *proposta*. O COM mede o `manual_max_minor` do plano **e** o `tecto_pedido_minor` gravado, como a cobrança. Uma loja sem nível não cria encomendas, porque também não as cobra |
+
+**O que esta emenda não decide.** Quem regista a visita, e a abertura do nível 2 na base (KAM-677). O plano que inclui os Serviços, que espera pelo fundador. E como se calibram os números do
+nível 2, que precisa de dados do Piloto.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8348,3 +8367,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.382 | Janeiro 2027 | **Emenda (*proposta*), KAM-663: em que passo as compras param.** §3.239 nova: a `agent_replies.passo_da_venda` e a função `platform.abandono_por_passo`. §3.80: a coluna nova. DDL na revisão `0227`. | Equipa KAMBÁ (redigido por agente) |
 | 1.383 | Janeiro 2027 | **Emenda (*proposta*), KAM-653: a rede privada das pessoas e a entrada da página dos gestores.** §3.240 nova: as duas chaves do `instalar.sh`, a rede, os perfis de um aparelho e o que liga a página. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.384 | Janeiro 2027 | **Emenda (*proposta*), KAM-669: o número do perigo fica no turno.** §3.224: `grau_de_perigo` no `guard`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.385 | Janeiro 2027 | **Emenda (*proposta*), KAM-439: o plano pago e o que pede o nível 2.** §3.241 nova: o plano `vendedor`, os `patamaresDoNivel2`, a `platform.loja_mudar_plano` e o limite de criar uma encomenda. DDL na revisão `0228`. | Equipa KAMBÁ (redigido por agente) |

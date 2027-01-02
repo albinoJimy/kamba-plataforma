@@ -226,6 +226,8 @@ TESTES_OBRIGATORIOS = (
     # esperar pelo dia (4), a aprovacao da o nivel 0 (3), a reentrega do
     # `order.delivered` (2) e o isolamento.
     "a volta diária dá o nível 0, sobe com cinco pedidos elegíveis, a disputa aceite desce, e reexecutar não escreve",
+    # KAM-439: os limites do plano pago dados pela regua.
+    "KAM-439: quem passa a ter assinatura fica com os limites do plano pago, uma vez, e o que é da loja fica",
     "uma limitacao da escada automática desce o tenant na varredura seguinte, sem esperar pelo dia",
     "a varredura desce por sinal alto, e nem um aviso só nem uma limitacao com recurso provido fazem candidato",
     "um k1_ok aprova pela porta e o tenant fica no nível 0, como kamba_batch",

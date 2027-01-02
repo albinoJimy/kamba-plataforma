@@ -79,7 +79,6 @@
  */
 
 import { PRAZO_DE_OMISSAO_MIN } from "@kamba/core-ts/pagamentos";
-import { checkCeiling } from "@kamba/core-ts/ten";
 
 import {
   proposeCart,
@@ -109,7 +108,6 @@ import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/praz
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import { eLimiteDeEspera } from "@kamba/core-ts";
 import {
-  CHAVE_DO_TECTO_MANUAL,
   SQLSTATE_UNICIDADE,
   type Ctx,
   type LinhaDaEncomenda,
@@ -127,6 +125,7 @@ import {
   SQL_PEDIDO_POR_PAGAR,
   SQL_RETOMAR_INTENCAO,
 } from "./consultas.ts";
+import { cabeNoTecto } from "./tecto.ts";
 import { TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import { reserveStock } from "../reservations/reserve.ts";
 import { emitirStockBaixo } from "../produtos/eventos.ts";
@@ -812,25 +811,12 @@ async function revalidar(
     if (!disponivel) return { tipo: "erro", erro: "OUT_OF_STOCK" };
   }
 
-  // O tecto do tenant: «total acima do limite do tenant devolve
-  // `LIMIT_EXCEEDED`». Lê-se por `platform.ten_tecto` pelo `checkCeiling` do
-  // `ten`, e **não** por uma consulta nova a `entitlements.limites`: o tecto
-  // efectivo é o **mínimo** entre os módulos activos que declaram a chave, e
-  // uma leitura directa perdia essa regra. É o mesmo caminho que o
-  // `transition.ts` usa para a guarda do `pendente_confirmacao`.
-  //
-  // O `cabe === false` é recusa, incluindo o `motivo: "sem_entitlement"` — «sem
-  // tecto» não quer dizer «sem limite» (critério 2 do KAM-009).
+  // O tecto do tenant: «total acima do limite do tenant devolve `LIMIT_EXCEEDED`». É o da
+  // cobrança, e não só o do plano (KAM-439): ver o `tecto.ts`.
   if (valor.totalMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
     return { tipo: "erro", erro: "VALIDATION_ERROR" };
   }
-  const tecto = await checkCeiling(
-    e.emitir,
-    e.ctx.tenantId,
-    CHAVE_DO_TECTO_MANUAL,
-    Number(valor.totalMinor),
-  );
-  if (!tecto.cabe) return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  if (!(await cabeNoTecto(e, valor.totalMinor))) return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
   if (m.segundaPessoa === true) {
     const recusa = await recusaSemQuemConfirme(e, m, pedido, valor.totalMinor);
     if (recusa !== null) return recusa;

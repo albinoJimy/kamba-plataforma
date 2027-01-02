@@ -1941,6 +1941,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.mensalidade_aprovar(p_loja uuid, p_cobranca uuid, p_valor_minor bigint, p_motivo text, p_operador text)",
         "platform.mensalidade_acrescentar(p_loja uuid, p_modulo text, p_valor_minor bigint, p_ate date, p_total_visto bigint, "
         "p_motivo text, p_operador text)",
+        "platform.loja_mudar_plano(p_loja uuid, p_plano text, p_motivo text, p_operador text)",
         "platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_avisado(p_loja uuid, p_passo uuid, p_motivo text, p_operador text)",
         "platform.mensalidade_declarar(p_cobranca uuid, p_referencia text)",

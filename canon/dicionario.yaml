@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.384"
+versao_dicionario: "1.385"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -21752,7 +21752,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.75"
     conceito: "Os níveis"
-    canonico: "trust_level.nivel ∈ {0, 1, 2}; o 2 não se atribui no Piloto (trust_level_piloto_ck)"
+    canonico: "trust_level.nivel ∈ {0, 1, 2}; o 2 não se atribui enquanto não houver registo da visita à loja (trust_level_piloto_ck)"
     literais:
       - "trust_level.nivel"
       - "trust_level_piloto_ck"
@@ -21924,6 +21924,7 @@ entradas:
       - "calibrado"
       - "calibradoEm"
     nomes_nota:
+      - "patamaresDoNivel2"
       - "versao_config"
       - "tabelaDeLimites"
     variantes_literais: []
@@ -41323,6 +41324,111 @@ entradas:
       - "IngressClass"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O plano pago"
+    canonico: "plano vendedor do registry/plans.yaml"
+    literais:
+      - "vendedor"
+    nomes:
+      - "vendedor"
+    nomes_nota:
+      - "price_book"
+      - "free"
+      - "entrada_"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O que o nível 2 pede"
+    canonico: "patamaresDoNivel2, e a visitada dos FactosDoTenant"
+    literais:
+      - "patamaresDoNivel2"
+      - "visitada"
+      - "FactosDoTenant"
+    nomes:
+      - "patamaresDoNivel2"
+      - "visitada"
+      - "FactosDoTenant"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "A subida aberta a cada nível"
+    canonico: "subidaDe"
+    literais:
+      - "subidaDe"
+    nomes:
+      - "subidaDe"
+    nomes_nota:
+      - "null"
+      - "atribuivel"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Mudar o plano de uma loja"
+    canonico: "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador), pelo comando plano da consola"
+    literais:
+      - "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)"
+      - "plano"
+    nomes:
+      - "platform.loja_mudar_plano"
+      - "p_loja"
+      - "p_plano"
+      - "p_motivo"
+      - "p_operador"
+      - "plano"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+      - "free"
+      - "vendedor"
+      - "audit_log"
+      - "price.update"
+      - "tenants"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O que ela responde"
+    canonico: "plano_mudado, plano_mudado_falta_pessoa, plano_ja_e_esse, plano_desconhecido, plano_sem_loja, plano_de_outro_modulo, plano_sem_venda, plano_com_mensalidade"
+    literais:
+      - "plano_mudado"
+      - "plano_mudado_falta_pessoa"
+      - "plano_ja_e_esse"
+      - "plano_desconhecido"
+      - "plano_sem_loja"
+      - "plano_de_outro_modulo"
+      - "plano_sem_venda"
+      - "plano_com_mensalidade"
+    nomes:
+      - "plano_mudado"
+      - "plano_mudado_falta_pessoa"
+      - "plano_ja_e_esse"
+      - "plano_desconhecido"
+      - "plano_sem_loja"
+      - "plano_de_outro_modulo"
+      - "plano_sem_venda"
+      - "plano_com_mensalidade"
+    nomes_nota:
+      - "free"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O plano de quem paga"
+    canonico: "SQL_REGUA_DAR_O_PLANO"
+    literais:
+      - "SQL_REGUA_DAR_O_PLANO"
+    nomes:
+      - "SQL_REGUA_DAR_O_PLANO"
+    nomes_nota:
+      - "free"
+      - "vendedor"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O limite de criar e de corrigir uma encomenda"
+    canonico: "cabeNoTecto"
+    literais:
+      - "cabeNoTecto"
+    nomes:
+      - "cabeNoTecto"
+    nomes_nota:
+      - "manual_max_minor"
+      - "tecto_pedido_minor"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -44379,6 +44485,17 @@ tabelas:
     assinatura: "platform.abandono_por_passo(p_desde, p_ate)"
     seccao: "3.239"
     conceito: "Onde as compras param"
+  - nome: "loja_mudar_plano"
+    esquema: "platform"
+    colunas:
+      - "p_loja"
+      - "p_plano"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)"
+    seccao: "3.241"
+    conceito: "Mudar o plano de uma loja"
 
 dominios:
   - coluna: "consent_event.purpose"

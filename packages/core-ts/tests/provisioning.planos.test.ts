@@ -10,8 +10,8 @@ import { DIREITOS_DO_PLANO, FRACCAO_DO_ORCAMENTO, PLANO_INICIAL, orcamentoDoPlan
 const ler = (caminho: string) => readFileSync(new URL(`../../../${caminho}`, import.meta.url), "utf8");
 
 describe("KAM-530 — as cópias batem com o original", () => {
-  it("os direitos do plano inicial são os do registry/plans.yaml", () => {
-    const inicio = `\n  ${PLANO_INICIAL}:\n`;
+  for (const plano of [PLANO_INICIAL, "vendedor"]) it(`os direitos do plano ${plano} são os do registry/plans.yaml`, () => {
+    const inicio = `\n  ${plano}:\n`;
     const resto = ler("registry/plans.yaml").split(inicio)[1] ?? "";
     const lidos: Record<string, Record<string, number>> = {};
     let modulo = "";
@@ -23,7 +23,7 @@ describe("KAM-530 — as cópias batem com o original", () => {
       else if (limite !== null) lidos[modulo]![limite[1]!] = Number(limite[2]);
     }
     assert.ok(Object.keys(lidos).length > 0, "o ficheiro mudou de forma");
-    assert.deepEqual(DIREITOS_DO_PLANO[PLANO_INICIAL], lidos);
+    assert.deepEqual(DIREITOS_DO_PLANO[plano], lidos);
   });
 
   it("os modelos, o ciclo e a fracção da chave são os do infra/llm/chaves.py", () => {
