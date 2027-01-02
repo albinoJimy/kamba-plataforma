@@ -14,12 +14,16 @@ import type { ClienteSql } from "../orders/contrato.ts";
 import { eNumeroPublico } from "../orders/index.ts";
 import {
   type CasoDeDevolucao,
+  devolverTudo,
   EncomendaMudouError,
   listarCasos,
+  listarNaoRecebidas,
+  type NaoRecebida,
   type PedidoDeResolucao,
   resolucaoAceite,
   resolverCaso,
   type RespostaDaResolucao,
+  type RespostaDeDevolverTudo,
 } from "./casos.ts";
 import {
   associarEntrada,
@@ -41,6 +45,7 @@ export {
   SQL_CASO,
   SQL_CASOS_DA_LOJA,
   SQL_DECIDIR,
+  SQL_NAO_RECEBIDAS,
   type CasoDeDevolucao,
   type DesfechoDoDono,
   type MotivoDaFalha,
@@ -110,7 +115,11 @@ export type RespostaDoExtracto =
     };
 
 export interface OperacoesDasDevolucoes {
-  listarCasos(ctx: Ctx): Promise<Resultado<{ readonly casos: readonly CasoDeDevolucao[]; readonly prazoDias: number }>>;
+  listarCasos(ctx: Ctx): Promise<
+    Resultado<{ readonly casos: readonly CasoDeDevolucao[]; readonly prazoDias: number; readonly naoRecebidas: readonly NaoRecebida[] }>
+  >;
+  /** Devolver o valor inteiro de uma encomenda que o cliente diz que não recebeu (KAM-676). */
+  devolverTudo(ctx: Ctx, orderId: string): Promise<Resultado<RespostaDeDevolverTudo>>;
   resolver(ctx: Ctx, pedido: PedidoDeResolucao): Promise<Resultado<RespostaDaResolucao>>;
   listarEntradas(ctx: Ctx): Promise<Resultado<ListaDeEntradas>>;
   carregar(ctx: Ctx, pedido: PedidoDeExtracto): Promise<Resultado<RespostaDoExtracto>>;
@@ -154,7 +163,22 @@ export function operacoesDasDevolucoes(deps: DependenciasDasDevolucoes): Operaco
     async listarCasos(ctx) {
       const dono = doDono(ctx);
       if (dono === null) return erro("VALIDATION_ERROR");
-      return ok(await comTenant(dono.tenantId, (cliente) => listarCasos(cliente, dono.tenantId, agora())));
+      return ok(await comTenant(dono.tenantId, async (cliente) => ({
+        ...(await listarCasos(cliente, dono.tenantId, agora())),
+        naoRecebidas: await listarNaoRecebidas(cliente, dono.tenantId),
+      })));
+    },
+
+    async devolverTudo(ctx, orderId) {
+      const dono = doDono(ctx);
+      if (dono === null || !eUuid(orderId)) return erro("VALIDATION_ERROR");
+      try {
+        const r = await comTenant(dono.tenantId, (cliente) => devolverTudo(cliente, dono, orderId, bandeiras));
+        return r === null ? erro("NOT_FOUND") : ok(r);
+      } catch (excepcao) {
+        if (excepcao instanceof EncomendaMudouError) return ok({ feito: false, motivo: "encomenda_mudou" });
+        throw excepcao;
+      }
     },
 
     async resolver(ctx, pedido) {

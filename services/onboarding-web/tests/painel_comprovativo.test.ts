@@ -83,7 +83,7 @@ function montar({ lista, abrir, estado, conta, ligada = true, tem = { ...NADA, t
       ? {}
       : { definicoes: { listarDefinicoes: async () => ({ tipo: "ok", valor: Object.entries(definicoes).map(([chave, valor]) => ({ chave, valor })) }) } }),
     ...(semPontos ? { pontos: { listarPontos: async () => ({ tipo: "ok", valor: [] }) } } : {}),
-    canal: { ler: async () => ({ estado: "ligado", restrito: false, avisos: [], aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, ownerChannelWa: null }) },
+    canal: { ler: async () => ({ estado: "ligado", restrito: false, avisos: [], aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, porEntregar: null, ownerChannelWa: null }) },
     casos: { porId: async () => ({ tenantId: TENANT, fase }) },
     anelDaAssinatura: [CHAVE, null], revogacoes, metricas, relogio: () => AGORA,
   } as unknown as OpcoesDoPainel);

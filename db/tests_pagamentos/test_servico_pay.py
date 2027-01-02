@@ -155,7 +155,7 @@ class TestEmissao(ComServicoPay):
         self.assertEqual((encomenda[7] is None, encomenda[8]), (False, None))
         (conta,) = self.correr(CONTA_DA_LOJA, self.tenant, PROVIDER, ESTADOS_QUE_COBRAM)
         self.assertEqual((str(conta[0]), conta[1], conta[4]), (self.conta, "proxypay_api_key", "teste_sandbox_ok"))
-        self.assertTrue(self.correr(TECTO, self.tenant)[0][0] >= VALOR)
+        self.assertTrue(self.correr(TECTO, self.tenant, False, VALOR, self.encomenda)[0][0] >= VALOR)
 
         cobranca = str(uuid.uuid4())
         self.inserir(cobranca, "100000001")
@@ -168,6 +168,21 @@ class TestEmissao(ComServicoPay):
         (feito,) = self.facto(cobranca, "referencia_emitida", "sistema", "informativo")
         self.assertEqual(feito[3], "emitida")
         self.assertEqual(self.envelopes("payment.reference_issued"), [[PRODUTOR]])
+
+    def test_com_o_limite_ligado_o_tecto_e_o_de_quem_paga(self) -> None:
+        """KAM-676: pagar ao receber so leva o do plano; pagar antes tem de caber, e a propria encomenda nao conta duas vezes."""
+        # A `semente` confirma cada instrucao, e uma linha `trust.tecto` no `audit_log` nao se apaga: parava as descidas da suite.
+        self.semente.execute("ALTER TABLE platform.trust_level DISABLE TRIGGER trust_level_auditar")
+        self.addCleanup(self.semente.execute, "ALTER TABLE platform.trust_level ENABLE ALWAYS TRIGGER trust_level_auditar")
+        self.semente.execute(
+            "UPDATE platform.trust_level SET por_entregar_max_minor = greatest(tecto_pedido_minor, %s) WHERE tenant_id = %s "
+            "RETURNING tecto_pedido_minor, por_entregar_max_minor", (VALOR, self.tenant))
+        tecto, limite = self.semente.fetchone()
+        self.assertGreater(self.correr(TECTO, self.tenant, True, limite + 1, self.encomenda)[0][0], limite)
+        self.assertEqual(self.correr(TECTO, self.tenant, False, VALOR, self.encomenda)[0][0], tecto)
+        self.assertEqual(self.correr(TECTO, self.tenant, False, limite + 1, self.encomenda)[0][0], 0)
+        # O que ja esta por pagar ocupa lugar: outra encomenda do limite inteiro nao cabe ao lado desta.
+        self.assertEqual(self.correr(TECTO, self.tenant, False, limite, None)[0][0], 0)
 
     def test_a_encomenda_que_a_loja_aceitou_cobra_se_desde_a_aceitacao(self) -> None:
         """KAM-432: o papel do servico le o instante, e e dele que se conta o prazo para pagar."""

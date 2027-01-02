@@ -26,6 +26,7 @@ from tests import factories
 from tests.base import ComBase, ConsultaDoTypeScript
 from tests.test_kyc_schema import caso as novo_caso
 from tests.test_kyc_schema import verificacao
+from tests.test_por_entregar_schema import encomenda
 
 RAIZ = Path(__file__).resolve().parents[2]
 VISTA_TS = RAIZ / "services" / "com" / "src" / "canal" / "vista.ts"
@@ -102,7 +103,21 @@ class TestCanalDoPainel(ComBase):
         )
         nivel = self.linhas(SQL_NIVEL, self.a)
         self.assertEqual([(l["nivel"], int(l["tecto_pedido_minor"]), l["currency"]) for l in nivel], [(1, 5_000_000, "AOA")])
+        self.assertEqual([l["por_entregar_max_minor"] for l in nivel], [None])
         self.assertEqual([l["motivo_publico"] for l in self.linhas(SQL_SANCOES, self.a)], ["conduta_em_analise"])
+
+    def test_com_a_regra_ligada_sai_o_que_esta_por_entregar(self) -> None:
+        """KAM-676: a mesma consulta traz o limite e a conta, e so os da loja do contexto."""
+        self.cursor.execute("UPDATE platform.trust_level SET por_entregar_max_minor = 25000000 WHERE tenant_id = ANY(%s::uuid[])",
+                            ([self.a, self.b],))
+        encomenda(self.cursor, self.a, total=1_000_000)
+        encomenda(self.cursor, self.a, estado="entregue", total=2_000_000, recebeu=False)
+        encomenda(self.cursor, self.b, total=4_000_000)
+        self.como_app(self.a)
+        [nivel] = self.linhas(SQL_NIVEL, self.a)
+        self.assertEqual((int(nivel["por_entregar_max_minor"]), int(nivel["preso_minor"]), int(nivel["por_pagar_minor"]), nivel["parado"]),
+                         (25_000_000, 3_000_000, 0, False))
+        self.assertEqual([n["minor"] for n in nivel["nao_recebidas"]], [2_000_000])
 
     def test_o_canal_do_dono_sai_na_linha_do_canal_e_so_do_seu_tenant(self) -> None:
         """KAM-216: o `tenants.owner_channel_wa`, pelo `JOIN` da consulta, como `kamba_app`.

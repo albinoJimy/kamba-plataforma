@@ -15980,9 +15980,13 @@ MUTACOES = [
      "NULL::bigint",
      "tests_pagamentos"),
     ("encomenda: a criacao nao mede o nivel da loja", TECTO_DA_ENCOMENDA,
-     "AND tecto_pedido_minor >= $2::bigint",
-     "AND $2::bigint > 0",
-     "tests_pagamentos"),
+     'totalMinor <= BigInt(String(loja["tecto_pedido_minor"]))',
+     "true",
+     "tests_entrada"),
+    ("encomenda: a criacao nao mede o que esta por entregar", TECTO_DA_ENCOMENDA,
+     'rows[0]?.["cabe"] === "cabe"',
+     "rows.length > 0",
+     "tests_entrada"),
     # A aplicacao muda o proprio tecto (adversarial f):
     # `test_a_aplicacao_nao_escreve_nem_le_o_motivo`.
     ("confianca: a aplicacao escreve o tecto", REV_CONFIANCA,

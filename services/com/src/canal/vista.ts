@@ -58,6 +58,20 @@ import { ok, type Resultado } from "../port/contrato.ts";
 export const ESTADOS_DO_CANAL_NO_PAINEL = ["ativo", "a_sincronizar", "desligado", "sem_canal"] as const;
 export type EstadoDoCanalNoPainel = (typeof ESTADOS_DO_CANAL_NO_PAINEL)[number];
 
+/** Quanto os clientes já pagaram e ainda não receberam, em unidade menor (KAM-676). */
+export interface PorEntregar {
+  readonly limiteMinor: bigint;
+  readonly presoMinor: bigint;
+  /** As encomendas por pagar, que já ocupam lugar. */
+  readonly porPagarMinor: bigint;
+  /** Por agora a loja só vende a quem paga ao receber. */
+  readonly parada: boolean;
+  /** O que pode valer uma encomenda de quem paga ao receber: só o limite do plano. */
+  readonly tectoAoReceberMinor: bigint | null;
+  /** Os números das encomendas que os clientes dizem que não receberam. */
+  readonly naoRecebidas: readonly string[];
+}
+
 /** O que o painel mostra. Nenhum telefone, nenhum `phone_number_id`, nenhum identificador da Meta. */
 export interface VistaDoCanal {
   readonly estado: EstadoDoCanalNoPainel;
@@ -78,6 +92,8 @@ export interface VistaDoCanal {
   readonly nivel: number | null;
   /** O tecto por pedido do KAM-096, em unidade menor, ou `null`. */
   readonly tectoPedidoMinor: bigint | null;
+  /** O que a loja tem pago e por entregar, e o limite (KAM-676). `null` com a regra desligada. */
+  readonly porEntregar: PorEntregar | null;
   readonly currency: string | null;
   /** Os códigos públicos das sanções em vigor, do mais recente para o mais antigo (KAM-097). */
   readonly avisos: readonly string[];
@@ -131,9 +147,12 @@ export const SQL_SINCRONIZACAO_DO_CANAL = `
 
 /** O nível do tenant (KAM-096), e quanto vale uma encomenda: o menor entre o tecto dele e o do plano, como no `cabeNoTecto` (KAM-439). */
 export const SQL_NIVEL_DO_TENANT = `
-  SELECT nivel, least(tecto_pedido_minor, platform.ten_tecto($1, 'manual_max_minor')) AS tecto_pedido_minor, currency
-    FROM platform.trust_level
-   WHERE tenant_id = $1
+  SELECT t.nivel, least(t.tecto_pedido_minor, platform.ten_tecto(t.tenant_id, 'manual_max_minor')) AS tecto_pedido_minor, t.currency,
+         platform.ten_tecto(t.tenant_id, 'manual_max_minor') AS tecto_ao_receber_minor,
+         t.por_entregar_max_minor, p.preso_minor, p.por_pagar_minor, p.parado, p.nao_recebidas
+    FROM platform.trust_level t
+    LEFT JOIN LATERAL platform.por_entregar(NULL) p ON t.por_entregar_max_minor IS NOT NULL
+   WHERE t.tenant_id = $1
 `;
 
 /** O estado do painel, pela tabela da nota do módulo. */
@@ -167,6 +186,19 @@ function texto(valor: unknown): string | null {
   return valor === null || valor === undefined ? null : String(valor);
 }
 
+function porEntregar(l: Readonly<Record<string, unknown>> | undefined): PorEntregar | null {
+  if (l === undefined || (l["por_entregar_max_minor"] ?? null) === null) return null;
+  const minor = (coluna: string): bigint => BigInt(String(l[coluna] ?? 0));
+  return {
+    limiteMinor: minor("por_entregar_max_minor"),
+    presoMinor: minor("preso_minor"),
+    porPagarMinor: minor("por_pagar_minor"),
+    parada: l["parado"] === true,
+    tectoAoReceberMinor: (l["tecto_ao_receber_minor"] ?? null) === null ? null : minor("tecto_ao_receber_minor"),
+    naoRecebidas: ((l["nao_recebidas"] ?? []) as readonly { numero: unknown }[]).map((n) => String(n.numero)),
+  };
+}
+
 /** O estado do canal do tenant do `ctx`. Lê e não escreve. */
 export async function vistaDoCanal(r: Pick<Registo, "repo">): Promise<Resultado<VistaDoCanal>> {
   const canal = (await r.repo.noTenant(SQL_CANAL_DO_PAINEL))[0];
@@ -189,6 +221,7 @@ export async function vistaDoCanal(r: Pick<Registo, "repo">): Promise<Resultado<
     escalao: texto(canal?.["messaging_limit"]),
     nivel: nivel === undefined ? null : Number(nivel["nivel"]),
     tectoPedidoMinor: nivel === undefined ? null : BigInt(String(nivel["tecto_pedido_minor"])),
+    porEntregar: porEntregar(nivel),
     currency: texto(nivel?.["currency"]),
     avisos,
     ownerChannelWa: typeof canal?.["owner_channel_wa"] === "boolean" ? canal["owner_channel_wa"] : null,

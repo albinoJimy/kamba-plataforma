@@ -4,7 +4,7 @@
 
 | Campo | Valor |
 |---|---|
-| Cenário | O sistema abriu um caso que nenhuma outra lista da consola mostra: um dono preso por ligar outro número, um teste da loja que falhou três vezes, uma mudança da conta que recebe o dinheiro, ou um tipo de caso novo |
+| Cenário | O sistema abriu um caso que nenhuma outra lista da consola mostra: um dono preso por ligar outro número, um teste da loja que falhou três vezes, uma mudança da conta que recebe o dinheiro, um cliente que diz que não recebeu o que pagou (KAM-676), ou um tipo de caso novo |
 | Severidade | P2 (*proposta*) |
 | Quem age | **Uma pessoa** com uma chave de pagamentos. Levantar uma suspensão é de **outra** |
 | Prazo | 1 dia útil de Luanda, como o resto da fila ([`../revisao.md`](../revisao.md)). **Uma mudança de conta sem prova de ser o dono não espera por esse prazo**: liga-se já, e suspende-se ao fim de 1 hora (§2), porque pode ser alguém que roubou o WhatsApp da loja |
@@ -62,12 +62,16 @@ suspensão faz-se aqui. Se a página falhar, decide-se aqui.
 | A conta mudou, e o dono diz que não foi ele, ou engana-se nela | `suspender-loja <id>` **logo**: os clientes deixam de poder comprar. Levanta-se depois (§4). As outras mudanças ficam na lista, e aceitam-se com `nao-suspender` quando o dono as confirmar |
 | A conta mudou **sem prova de ser o dono**, e ele não atende | Insiste até fazer **1 hora desde a mudança**, a que `casos` diz em «ha»; a data certa está na linha da própria mudança. Se então não a confirmou, `suspender-loja <id>`. Se só viste o caso depois dessa hora, liga uma vez, e suspende se ele não atender |
 | A conta mudou com o código do dono, e ele não atende | Volta a ligar. Se o prazo (1 dia útil) acabar sem ele o confirmar, `suspender-loja <id>` |
+| **Um cliente diz que não recebeu** o que pagou, e a loja tem prova da entrega | `loja-entregou <id>`: o valor deixa de contar no que a loja tem por entregar. Ninguém avisa o cliente |
+| Um cliente diz que não recebeu, e não há prova | `nao-entregou <id>`, e diz ao dono que devolva o dinheiro no painel, em «Devoluções». O valor conta até ele o fazer, e a resposta não se desfaz |
 | Um caso que a consola não sabe tratar | Nenhum comando. Abre um ticket com o id. **O alerta fica ligado até alguém o fechar no código ou na base** |
 | `nao ha nada a responder` | Nada. É um nome que já mudou, ou uma loja que já está limitada. Não dá alerta |
 
 **Ligar já, e suspender ao fim de 1 hora** é a regra do fundador de 2027-01-01, para uma conta que mudou sem prova de ser o dono. Poupa uma loja honesta a uma paragem sem razão, e custa até uma hora de pagamentos que podem ir para a conta errada. Por isso a hora conta-se da mudança, e não de quando alguém a viu. Se só há uma pessoa com chave de pagamentos, a loja que se suspende não se levanta (§4).
 
 **O que perguntar ao dono de uma conta que mudou:** se a mudou, quando e para que banco, e os quatro últimos algarismos do IBAN onde recebe e do NIF. Não lhe leias o que está no ecrã: quem o tem de dizer é ele. Nada se suspende sozinho enquanto esperas, e quem paga por transferência manda o dinheiro para a conta nova.
+
+**O que perguntar ao dono de uma encomenda que o cliente diz não ter recebido:** quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta. Pede-lhe que fale com o cliente: se este responder à loja que afinal recebeu, o caso sai da lista sozinho. Com duas pessoas a dizê-lo, a loja só vende a quem paga ao receber até responderes, e a linha «a loja tem … por entregar» di-lo (só com a `KAMBA_LIMITE_POR_ENTREGAR` ligada).
 
 **`suspender-loja` pára uma loja que pode estar a vender bem.** Se a dúvida é só sobre quem confirma os pagamentos, `parar <loja>` ([`pagamento-retido.md`](pagamento-retido.md)) trava o
 dinheiro sem fechar a loja.

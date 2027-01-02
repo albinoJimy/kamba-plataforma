@@ -38,6 +38,7 @@ import {
   RepositorioDeConfiancaSql,
   SQL_DEFINIR_NIVEL,
   SQL_NIVEL_DO_TENANT,
+  limitePorEntregarLigado,
   SQL_PEDIDOS_ENTREGUES,
   SQL_TECTO_DO_TENANT,
   SQL_TRANCAR,
@@ -89,6 +90,7 @@ function pedido(campos: Partial<PedidoCandidato> = {}): PedidoCandidato {
 const NIVEL_ZERO: NivelGravado = {
   nivel: 0,
   tectoPedidoMinor: 5_000_000n,
+  porEntregarMaxMinor: null,
   motivo: "k1_completo",
   desde: diasAntes(60),
 };
@@ -107,7 +109,7 @@ describe("configuracao: tudo proposta, e versionada", () => {
 
   it("a tabela de limites diz a origem e o calibrado_em de cada valor (criterio 8)", () => {
     const linhas = tabelaDeLimites();
-    assert.equal(linhas.length, 13);
+    assert.equal(linhas.length, 16);
     for (const l of linhas) {
       assert.equal(l.origem, "proposta", l.chave);
       assert.equal(l.calibradoEm, null, l.chave);
@@ -238,12 +240,13 @@ class Memoria implements RepositorioDeConfianca {
   }
   async definir(t: string, d: Decisao, actor: string) {
     const actual = this.niveis.get(t);
-    if (actual !== undefined && actual.nivel === d.nivel && actual.tectoPedidoMinor === d.tectoPedidoMinor) {
+    if (actual !== undefined && actual.nivel === d.nivel && actual.tectoPedidoMinor === d.tectoPedidoMinor &&
+        actual.porEntregarMaxMinor === d.porEntregarMaxMinor) {
       return false;
     }
     this.escritas.push({ tenantId: t, d, actor });
     const desde = actual !== undefined && actual.nivel === d.nivel ? actual.desde : this.agora;
-    this.niveis.set(t, { nivel: d.nivel, tectoPedidoMinor: d.tectoPedidoMinor, motivo: d.motivo, desde });
+    this.niveis.set(t, { nivel: d.nivel, tectoPedidoMinor: d.tectoPedidoMinor, porEntregarMaxMinor: d.porEntregarMaxMinor, motivo: d.motivo, desde });
     return true;
   }
   /** Um pedido entregue do tenant `t`, com a marca do KAM-097. */
@@ -323,11 +326,11 @@ describe("integracao: o ciclo 0 -> 1 -> descida por disputa", () => {
 
   it("o sinal alto e a sancao descem do 1; a sancao impede a subida", async () => {
     const m = new Memoria();
-    m.niveis.set(A, { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente", desde: diasAntes(10) });
+    m.niveis.set(A, { nivel: 1, tectoPedidoMinor: 15_000_000n, porEntregarMaxMinor: null, motivo: "historico_independente", desde: diasAntes(10) });
     m.negativos.set(A, { ultimaDisputaAceite: null, ultimoSinalAlto: diasAntes(1) });
     assert.equal((await servico(m).recalcular(A)).motivo, "sinal_alto");
 
-    m.niveis.set(B, { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente", desde: diasAntes(10) });
+    m.niveis.set(B, { nivel: 1, tectoPedidoMinor: 15_000_000n, porEntregarMaxMinor: null, motivo: "historico_independente", desde: diasAntes(10) });
     const comSancao = servico(m, (t) => (t === B ? LIMITACAO : SEM_SANCAO));
     assert.equal((await comSancao.recalcular(B)).motivo, "sancao");
 
@@ -363,12 +366,48 @@ describe("integracao: o ciclo 0 -> 1 -> descida por disputa", () => {
       nova,
       AGORA,
     );
-    assert.deepEqual(d, { nivel: 0, tectoPedidoMinor: 6_000_000n, motivo: "recalibracao" });
+    assert.deepEqual(d, { nivel: 0, tectoPedidoMinor: 6_000_000n, porEntregarMaxMinor: null, motivo: "recalibracao" });
+  });
+});
+
+describe("KAM-676 — o limite do pago e por entregar", () => {
+  const FACTOS = { k1Completo: true, pedidos: [], ultimaDisputaAceite: null, ultimoSinalAlto: null, sancaoEmVigor: false };
+  const COM_LIMITE: NivelGravado = { ...NIVEL_ZERO, porEntregarMaxMinor: 25_000_000n };
+
+  it("os valores: 250 000 no nivel 0, 500 000 no 1 e 2 000 000 no 2", () => {
+    assert.deepEqual(([0, 1, 2] as const).map((n) => C.niveis[n].porEntregarMinor.valor), ["250000", "500000", "2000000"].map(minorDeInteiroKz));
+  });
+
+  it("ligado, escreve-se na loja que ja existia e na que nasce, sem mexer no nivel", () => {
+    assert.deepEqual(decidirNivel({ ...FACTOS, actual: NIVEL_ZERO, limitaPorEntregar: true }, C, AGORA), {
+      nivel: 0, tectoPedidoMinor: 5_000_000n, porEntregarMaxMinor: 25_000_000n, motivo: "recalibracao",
+    });
+    assert.equal(decidirNivel({ ...FACTOS, actual: null, limitaPorEntregar: true }, C, AGORA)?.porEntregarMaxMinor, 25_000_000n);
+    assert.equal(decidirNivel({ ...FACTOS, actual: COM_LIMITE, limitaPorEntregar: true }, C, AGORA), null);
+  });
+
+  it("desligado, tira-se a quem o tem", () => {
+    assert.equal(decidirNivel({ ...FACTOS, actual: COM_LIMITE }, C, AGORA)?.porEntregarMaxMinor, null);
+    assert.equal(decidirNivel({ ...FACTOS, actual: NIVEL_ZERO }, C, AGORA), null);
+  });
+
+  it("um limite que nao leva uma encomenda do tecto, ou que nao cresce, nao arranca", () => {
+    for (const valor of [14_999_999n, 25_000_000n]) {
+      const c: ConfiguracaoDaConfianca = {
+        ...C,
+        niveis: { ...C.niveis, 1: { ...C.niveis[1], porEntregarMinor: { ...C.niveis[1].porEntregarMinor, valor } } },
+      };
+      assert.throws(() => validarConfiguracao(c), /por entregar/);
+    }
+  });
+
+  it("so a palavra certa liga", () => {
+    assert.deepEqual([undefined, "", "sim", "ligada"].map((v) => limitePorEntregarLigado({ KAMBA_LIMITE_POR_ENTREGAR: v })), [false, false, false, true]);
   });
 });
 
 describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
-  const NIVEL_UM: NivelGravado = { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente", desde: diasAntes(100) };
+  const NIVEL_UM: NivelGravado = { nivel: 1, tectoPedidoMinor: 15_000_000n, porEntregarMaxMinor: null, motivo: "historico_independente", desde: diasAntes(100) };
 
   /** `pedidos` que contam, de `compradores`, em dias diferentes, todos dentro dos 60 dias. */
   function noUm(pedidos: number, compradores: number, campos: (i: number) => Partial<PedidoCandidato> = () => ({})): Memoria {
@@ -441,7 +480,7 @@ describe("isolamento: A nunca afecta B", () => {
   it("os pedidos e a subida de A nao sobem B, e a sancao de B nao desce A", async () => {
     const m = new Memoria();
     m.niveis.set(A, NIVEL_ZERO);
-    m.niveis.set(B, { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente", desde: diasAntes(10) });
+    m.niveis.set(B, { nivel: 1, tectoPedidoMinor: 15_000_000n, porEntregarMaxMinor: null, motivo: "historico_independente", desde: diasAntes(10) });
     cincoQueContam(m, A);
     const s = servico(m, (t) => (t === B ? LIMITACAO : SEM_SANCAO));
     assert.equal((await s.recalcular(A)).nivel, 1);
@@ -594,6 +633,7 @@ describe("adaptador SQL (sobre um cliente falso; o SQL corre contra a base nas s
     assert.deepEqual(await new RepositorioDeConfiancaSql(bd, bd).nivel(A), {
       nivel: 1,
       tectoPedidoMinor: 15_000_000n,
+      porEntregarMaxMinor: null,
       motivo: "historico_independente",
       desde,
     });
@@ -624,11 +664,11 @@ describe("adaptador SQL (sobre um cliente falso; o SQL corre contra a base nas s
       orderId: "o1", compradorRef: "c1", valorMinor: 1_200_000n, criadoEm: entregue,
       entregueEm: entregue, confirmadoPeloCliente: true, disputaNaJanela: false,
     }]);
-    assert.equal(await r.definir(A, { nivel: 1, tectoPedidoMinor: 15_000_000n, motivo: "historico_independente" }, "sistema:x", C.versao), true);
+    assert.equal(await r.definir(A, { nivel: 1, tectoPedidoMinor: 15_000_000n, porEntregarMaxMinor: null, motivo: "historico_independente" }, "sistema:x", C.versao), true);
     assert.deepEqual(c.chamadas.map((x) => x.sql), [SQL_TRANCAR, SQL_DEFINIR_NIVEL]);
     assert.deepEqual(app.chamadas.map((x) => x.sql), [SQL_PEDIDOS_ENTREGUES]);
     assert.deepEqual(app.chamadas[0]?.parametros, [A, AGORA, "1000000", 14]);
-    assert.deepEqual(c.chamadas[1]?.parametros, [A, 1, "15000000", "historico_independente", "sistema:x", C.versao]);
+    assert.deepEqual(c.chamadas[1]?.parametros, [A, 1, "15000000", "historico_independente", "sistema:x", C.versao, null]);
   });
 
   it("o leitor do tecto devolve bigint, ou null sem linha", async () => {

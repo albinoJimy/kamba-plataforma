@@ -257,7 +257,10 @@ async function levantadaPelaLoja(tenant: string, comprador: string, ...respostas
       [tenant, id],
     );
   });
+  // Um «não» abre um caso na KAMBÁ, e o gatilho escreve-o sob a RLS da loja (KAM-676).
+  await admin.query("SELECT set_config('app.tenant_id', $1, false)", [tenant]);
   for (const r of respostas) await admin.query("UPDATE platform.order_deliveries SET recebeu = $1 WHERE order_id = $2", [r, pedido]);
+  await admin.query("SELECT set_config('app.tenant_id', '', false)");
 }
 
 async function nivel(tenant: string): Promise<{ nivel: number; motivo: string } | null> {
@@ -617,7 +620,7 @@ describe("adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta
     try {
       await assert.rejects(
         comTenant(d, tenant, (t) =>
-          t.query(SQL_DEFINIR_NIVEL, [tenant, 1, "999999999", "historico_independente", "sistema:ensaio", "1.0.0"]),
+          t.query(SQL_DEFINIR_NIVEL, [tenant, 1, "999999999", "historico_independente", "sistema:ensaio", "1.0.0", null]),
         ),
         (e: { code?: string; message?: string }) => e.code === "42501" && /\btrust_level\b/.test(e.message ?? ""),
       );

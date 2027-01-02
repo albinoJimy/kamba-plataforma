@@ -40,7 +40,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
-import { SQL_CABE_NA_CONFIANCA } from "../src/orders/tecto.ts";
+import { SQL_CABE_POR_ENTREGAR, SQL_LIMITES_DA_CONFIANCA } from "../src/orders/tecto.ts";
 import { SQL_TECTO } from "@kamba/core-ts/ten";
 
 import {
@@ -152,6 +152,10 @@ interface Guiao {
   readonly porPagar?: Record<string, unknown>[];
   /** O tecto do tenant, como a `platform.ten_tecto` o devolve. */
   readonly tecto?: number | null;
+  /** O que a `por_entregar_cabe` responde a ler e, com a loja trancada, a gravar (KAM-676). Sem ele, a regra está desligada. */
+  /** A plataforma e a loja aceitam também pagar no balcão. */
+  readonly numerario?: boolean;
+  readonly cabePorEntregar?: readonly [string, string];
   /** O tecto do nível de confiança da loja (KAM-439). `null`: uma loja sem nível. */
   readonly confianca?: bigint | null;
   /** Recibos já na loja antes da chamada. */
@@ -181,6 +185,8 @@ interface Guiao {
 
 interface Observado {
   readonly consultas: string[];
+  /** O que se perguntou à `por_entregar_cabe`: total, encomenda e tranca. */
+  readonly conferidas: (readonly unknown[])[];
   readonly inseridas: Record<string, unknown>[];
   readonly emitidos: string[];
   readonly dormidas: number[];
@@ -212,6 +218,7 @@ const BASE_DO_RELOGIO = new Date("2026-11-04T10:00:00.000Z").getTime();
 function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
   const o: Observado = {
     consultas: [],
+    conferidas: [],
     inseridas: [],
     emitidos: [],
     dormidas: [],
@@ -290,13 +297,17 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
         .map((r) => ({ tenant_id: TENANT, ...r }));
     }
     if (sql === SQL_TERMOS) return guiao.termos ?? [];
-    if (sql === SQL_CABE_NA_CONFIANCA) {
+    if (sql === SQL_LIMITES_DA_CONFIANCA) {
       const tecto = guiao.confianca === undefined ? 10_000_000n : guiao.confianca;
-      return tecto !== null && BigInt(String(valores[0])) <= tecto ? [{ cabe: 1 }] : [];
+      const limite = guiao.cabePorEntregar === undefined ? null : "25000000";
+      return tecto === null ? [] : [{ tecto_pedido_minor: String(tecto), por_entregar_max_minor: limite }];
     }
     if (sql === SQL_COTACAO_VALIDA) return guiao.cotacao ?? [];
     if (sql === SQL_LER_DEFINICOES) {
       const pedidas = (valores[0] as string[]).filter((c) => c.startsWith("reserva.prazo_"));
+      if (guiao.numerario === true && (valores[0] as string[]).includes("pagamento.numerario_loja")) {
+        return (valores[0] as string[]).map((chave) => ({ chave, versao: 1, valor: true }));
+      }
       return guiao.prazo === undefined ? [] : pedidas.map((chave) => ({ chave, versao: 1, valor: guiao.prazo }));
     }
     if (sql === SQL_CONTAS_DOS_MEIOS) {
@@ -480,6 +491,10 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
               rowCount: 1,
             };
           }
+          if (sql === SQL_CABE_POR_ENTREGAR) {
+            o.conferidas.push(valores);
+            return { rows: [{ cabe: guiao.cabePorEntregar?.[valores[2] === true ? 1 : 0] }], rowCount: 1 };
+          }
           if (sql === SQL_ABRIR_CRIACAO) {
             marca = {
               orders: new Map(o.orders),
@@ -530,7 +545,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       avisoDaEntrega: (desfecho) => o.avisos.push(desfecho),
       pontosDeLevantamento: guiao.pontos !== undefined,
       avisoDoLevantamento: (desfecho) => o.avisos.push(desfecho),
-      meiosOferecidos: guiao.contaManual === undefined ? [] : ["transferencia", "multicaixa_express"],
+      meiosOferecidos: guiao.contaManual === undefined ? [] : ["transferencia", "multicaixa_express", ...(guiao.numerario === true ? ["numerario_loja" as const] : [])],
       avisoDoMeio: (desfecho) => o.avisos.push(desfecho),
       prazoDaLoja: guiao.prazo !== undefined,
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
@@ -1907,6 +1922,43 @@ test("KAM-400: sem meio cria como antes, e não lê as contas", async () => {
   assert.ok(r.tipo === "ok");
   assert.equal(r.valor.meioPagamento, null);
   assert.equal(o.leiturasDeContas, 0);
+});
+
+// --------------------------------- o pago e por entregar (KAM-676)
+
+const COM_BALCAO: Guiao = { termos: [termos()], contaManual: [true], numerario: true };
+
+test("KAM-676: confere-se antes de gravar e outra vez com a loja trancada", async () => {
+  const { m, o } = montar({ ...COM_BALCAO, cabePorEntregar: ["cabe", "cabe"] });
+  const r = await createOrder(m, porMeio("transferencia"));
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(o.conferidas.map((v) => [v[1], v[2]]), [[null, false], [null, true]]);
+});
+
+for (const [quando, respostas] of [
+  ["logo ao pedir", ["acima_do_limite", "acima_do_limite"]],
+  ["com outra compra pelo meio", ["cabe", "acima_do_limite"]],
+  ["com a loja parada", ["parado", "parado"]],
+] as const) {
+  test(`KAM-676: não cabe ${quando}: diz-se o meio que serve, ou o limite se não há nenhum`, async () => {
+    const com = montar({ ...COM_BALCAO, cabePorEntregar: respostas });
+    assert.deepEqual(await createOrder(com.m, porMeio("transferencia")), {
+      tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "meio_inactivo", meios: ["numerario_loja"] },
+    });
+    nadaCriado(com.o);
+    const sem = montar({ termos: [termos()], contaManual: [true], cabePorEntregar: respostas });
+    assert.deepEqual(await createOrder(sem.m, porMeio("transferencia")), { tipo: "erro", erro: "LIMIT_EXCEEDED" });
+    nadaCriado(sem.o);
+  });
+}
+
+test("KAM-676: pagar ao receber só leva o limite do plano, mesmo acima da confiança e com a loja parada", async () => {
+  const guiao: Guiao = { ...COM_BALCAO, confianca: 1n, cabePorEntregar: ["parado", "parado"] };
+  const { m, o } = montar(guiao);
+  assert.equal((await createOrder(m, porMeio("numerario_loja"))).tipo, "ok");
+  assert.deepEqual(o.conferidas, []);
+  const acimaDoPlano = montar({ ...guiao, tecto: PRECO });
+  assert.deepEqual(await createOrder(acimaDoPlano.m, porMeio("numerario_loja")), { tipo: "erro", erro: "LIMIT_EXCEEDED" });
 });
 
 // ------------------------------------------------- o prazo para pagar (KAM-398)

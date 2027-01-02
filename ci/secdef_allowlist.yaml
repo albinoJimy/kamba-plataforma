@@ -1139,3 +1139,24 @@ funcoes:
       audios e as imagens retidos de um cliente com duas fichas. O `kamba_batch` nao le a `contacts`, que e o
       cofre de identidade, e com `SECURITY INVOKER` precisava de `SELECT` nela, ele que tem `BYPASSRLS`.
       Devolve so `contact_id`, de uma so loja, e repoe o contexto que havia. `EXECUTE` so do `kamba_batch`.
+
+  - funcao: platform.por_entregar(p_excepto uuid)
+    adr: ADR-010
+    razao: >-
+      O que os clientes da loja do contexto pagaram e ainda não receberam (KAM-676). Lê os casos da KAMBÁ
+      (`review_case`, `review_decision`), que o COM e o PAY não leem e continuam a não ler. Devolve só somas, se a loja
+      está parada e os números dos pedidos dela. A RLS com `FORCE` prende-a ao tenant do contexto. `EXECUTE` só do
+      `kamba_app`. `db/tests/test_por_entregar_schema.py`.
+
+  - funcao: platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_trancar boolean)
+    adr: ADR-010
+    razao: >-
+      Se uma encomenda paga antes cabe no que a loja pode ter por entregar (KAM-676), pela razão da de cima. Devolve só
+      uma palavra de cinco. `EXECUTE` do `kamba_app` e do `kamba_pay_encomendas`. `db/tests/test_por_entregar_schema.py`.
+
+  - funcao: platform.order_deliveries_nao_recebeu()
+    adr: ADR-010
+    razao: >-
+      O gatilho que abre um caso da KAMBÁ quando um cliente diz que não recebeu (KAM-676). A aplicação não escreve na
+      `review_case`, e continua a não escrever. O caso nasce com o tenant da linha e sem dados do cliente. Ninguém a
+      chama. `db/tests/test_por_entregar_schema.py`.

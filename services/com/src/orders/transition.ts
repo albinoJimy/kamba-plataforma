@@ -171,6 +171,8 @@ export interface PedidoDeTransicao {
    * Opcional: entra no *hash* da linha de auditoria, e não na encomenda.
    */
   readonly provaRef?: string | null;
+  /** Quanto se pede para devolver, se uma parte já se devolveu (KAM-676). Sem isto, é o total. */
+  readonly aDevolverMinor?: bigint;
 }
 
 /** O resultado das três formas. Ver a nota do módulo. */
@@ -452,7 +454,7 @@ async function emitirDoEstado(
       payload: payloadDeReembolsoPedido(
         estado.orderId,
         motivo,
-        estado.totalMinor,
+        pedido.aDevolverMinor ?? estado.totalMinor,
         estado.currency,
       ),
     });

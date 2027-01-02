@@ -1991,6 +1991,10 @@ no COM (`tls/saida_da_encomenda.py`).
   não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
 - **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
 
+**O que a loja pode ter pago e por entregar (KAM-676).** Sem flag no AGR: quem decide é o COM. Quando a loja chega ao limite, a proposta
+traz só os meios que se pagam ao receber, e o resumo mostra-os como mostra os outros. Sem nenhum, a resposta é a do `LIMIT_EXCEEDED`, que
+oferece um colega. O cliente nunca ouve que a loja é de risco.
+
 **O cliente diz se recebeu (KAM-675).** Sem flag no AGR: a leitura da encomenda traz `recebeu` dentro da `saida` só com a
 `COM_PERGUNTA_SE_RECEBEU` ligada no COM.
 
@@ -3455,3 +3459,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.139 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
 | 1.140 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
 | 1.141 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |
+| 1.143 | 2027-01-02 | KAM-676 | §7-B: com a loja no limite do que tem por entregar, só se propõe pagar ao receber |

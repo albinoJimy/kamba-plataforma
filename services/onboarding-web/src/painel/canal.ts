@@ -49,6 +49,8 @@ export interface VistaDoCanal {
   readonly nivel: number | null;
   /** O tecto por pedido (KAM-096), em unidade menor, ou `null`. */
   readonly tectoPedidoMinor: bigint | null;
+  /** O que os clientes já pagaram e não receberam, e o limite (KAM-676). `null` com a regra desligada. */
+  readonly porEntregar: PorEntregar | null;
   /** Os códigos dos avisos de T&S em vigor (KAM-097), do mais recente ao mais antigo. */
   readonly avisos: readonly string[];
   /**
@@ -56,6 +58,19 @@ export interface VistaDoCanal {
    * `true`, `false` ou `null`. Quem decide é o `canalNoPainel`.
    */
   readonly ownerChannelWa: boolean | null;
+}
+
+export interface PorEntregar {
+  readonly limiteMinor: bigint;
+  readonly presoMinor: bigint;
+  /** As encomendas por pagar, que já ocupam lugar. */
+  readonly porPagarMinor: bigint;
+  /** Por agora a loja só vende a quem paga ao receber. */
+  readonly parada: boolean;
+  /** O limite de uma encomenda de quem paga ao receber. */
+  readonly tectoAoReceberMinor: bigint | null;
+  /** As encomendas que os clientes dizem que não receberam. */
+  readonly naoRecebidas: readonly string[];
 }
 
 export interface LeitorDoCanal {
@@ -72,6 +87,7 @@ export const SEM_CANAL: VistaDoCanal = {
   escalao: null,
   nivel: null,
   tectoPedidoMinor: null,
+  porEntregar: null,
   avisos: [],
   ownerChannelWa: null,
 };

@@ -935,6 +935,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/mark-pickup-days",
     "rota:com:api/interna:apiInterna:POST:/internal/refund-cases",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-refund",
+    "rota:com:api/interna:apiInterna:POST:/internal/refund-undelivered",
     "rota:com:api/interna:apiInterna:POST:/internal/bank-entries",
     "rota:com:api/interna:apiInterna:POST:/internal/import-bank-statement",
     "rota:com:api/interna:apiInterna:POST:/internal/settle-bank-entry",

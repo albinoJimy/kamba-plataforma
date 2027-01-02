@@ -15,7 +15,8 @@ import { COPIA_SE, type Chave, ORIGEM, type Pedido as DaChave, PRESENTE, PROVOU,
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
 const MIGRACOES = new URL("../../../db/migrations/versions/", import.meta.url);
 const migracao = (nome: string) => readFileSync(new URL(readdirSync(MIGRACOES).find((n) => n.endsWith(nome)) ?? "", MIGRACOES), "utf8");
-const MIGRACAO = migracao("_decisoes_dos_gestores.py"), DE_DUAS = migracao("_duas_pessoas_na_pagina.py");
+const MIGRACAO = migracao("_decisoes_dos_gestores.py"), DE_DUAS = migracao("_duas_pessoas_na_pagina.py"),
+  DA_ENTREGA = migracao("_dinheiro_por_entregar.py");
 const LOJA = "11111111-1111-4111-8111-111111111111", ID = "22222222-2222-4222-8222-222222222222";
 const ANA = chave(), RUI = chave(), EVA = chave();
 const LISTA = `${linha("ana", ANA)}\n${linha("rui", RUI, "nomes")}\n${linha("eva", EVA)}`;
@@ -298,6 +299,9 @@ test("as respostas da página são as que a base aceita, com os máximos da cons
   const DUAS = ["libertar retidos", "retomar paradas", "levantar-suspensao casos"];
   for (const d of DUAS) assert.ok(DE_DUAS.includes(`('${d.replace(" ", "', '")}')`), d);
   naBase.push(...DUAS);
+  const DA_KAM_676 = ["loja-entregou casos", "nao-entregou casos"];
+  for (const d of DA_KAM_676) assert.ok(DA_ENTREGA.includes(`('${d.replace(" ", "', '")}')`), d);
+  naBase.push(...DA_KAM_676);
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).flatMap(([r, { listas }]) => listas.map((l) => `${r} ${l}`)).sort(), naBase.sort());
   const semVerificar = /v_resposta NOT IN \(([^)]+)\) THEN/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
   assert.deepEqual(Object.entries(DECIDE_SE_AQUI).filter(([, r]) => "semVerificar" in r).map(([r]) => r).sort(), semVerificar?.sort());

@@ -157,7 +157,7 @@ EVIDENCIA = "loja-staging:adr-l013-a"
 REGRA_DA_CATEGORIA = "fundador_adr_l013_a"
 VERSAO_DA_DECISAO = "1.0.0+fundador.20261201"
 #: A versao da configuracao do KAM-096 (`packages/core-ts/src/confianca/config.ts`).
-VERSAO_DA_CONFIANCA = "2027-01-02.1"
+VERSAO_DA_CONFIANCA = "2027-01-02.2"
 TECTO_DO_NIVEL_ZERO = 5_000_000
 
 NOME_DA_LOJA = "Loja de Ensaio de Staging"

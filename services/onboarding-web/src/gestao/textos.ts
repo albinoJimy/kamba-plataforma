@@ -150,6 +150,22 @@ export const ESPECIES: Readonly<Record<string, Explicacao>> = {
     respostas: [{ comando: "levantar-suspensao", nome: "Levantar a suspensão", quem: "Tem de ser outra pessoa, e não quem suspendeu.",
       efeito: "Em minutos, a loja volta a vender, se nada mais a parar." }],
   },
+  nao_recebeu: {
+    titulo: "Um cliente diz que não recebeu o que encomendou",
+    que: "A loja deu a encomenda por entregue, e o cliente respondeu que não a recebeu. Pode ser engano, atraso ou burla.",
+    espera: "O valor conta no limite da loja. Com duas pessoas a dizê-lo, ela só vende a quem paga ao receber.",
+    antes: [
+      LIGAR_AO_DONO,
+      "Pergunte-lhe quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta.",
+      "Peça-lhe que fale com o cliente. Se o cliente responder à loja que recebeu, o caso sai daqui sozinho.",
+    ],
+    respostas: [
+      { comando: "loja-entregou", nome: "A loja entregou", quem: UMA,
+        efeito: "Se há prova da entrega. O valor deixa de contar, e a loja volta a receber antes, se só isto a parava. Ninguém avisa o cliente." },
+      { comando: "nao-entregou", nome: "Não há prova da entrega", quem: UMA,
+        efeito: "O valor conta até a loja devolver o dinheiro, e não se desfaz. Diga ao dono que o devolva no painel, nessa encomenda." },
+    ],
+  },
   por_aplicar: {
     titulo: "A resposta já foi dada, e ainda não chegou à loja",
     que: "Alguém respondeu há mais de uma hora, e o sistema ainda não aplicou a resposta.",
@@ -386,6 +402,17 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
   };
 }
 
+/** A encomenda que o cliente diz que não recebeu, e o que a loja tem por entregar (KAM-676). */
+function daEntrega(e: Linha): [string, string][] {
+  const loja = objecto(e["loja"]);
+  const limite = loja["limite"] === null || loja["limite"] === undefined ? "" : `, de um limite de ${dinheiro(loja["limite"])}`;
+  return [
+    ["Encomenda", `${texto(e["numero"])}, de ${dinheiro(e["minor"])}`],
+    ["Paga", dia(e["paga_em"])], ["Dada por entregue", dia(e["entregue_em"])], ["O cliente disse que não", dia(e["respondeu_em"])],
+    ["A loja tem por entregar", `${dinheiro(loja["preso"] ?? 0)}${limite}${limite !== "" && loja["parada"] === true ? ". Já só vende a quem paga ao receber" : ""}`],
+  ];
+}
+
 function dosCasos(linhas: readonly Linha[]): Caso[] {
   const suspensas = new Set(linhas.filter((l) => l["especie"] === "loja_suspensa").map((l) => texto(l["loja"])));
   const porLoja = new Map<string, Linha[]>();
@@ -399,6 +426,7 @@ function dosCasos(linhas: readonly Linha[]): Caso[] {
     const facto: [string, string][] =
       especie === "teste_falhado" ? [["Falhou porque", de(CAUSAS_DO_TESTE, causa) ?? causa]]
       : ficha === undefined || especie === "outro" ? [["Tipo", `${texto(l["tipo"])} (${especie})`], ["Causa", causa]]
+      : especie === "nao_recebeu" ? daEntrega(objecto(l["entrega"]))
       : ["loja_suspensa", "por_aplicar", "continua_parada"].includes(especie) && causa !== "" ? [["O que ficou escrito", causa]]
       : [];
     return { ...(ficha ?? (ESPECIES["outro"] as Explicacao)), ...base(l, "casos"), // Uma suspensão que não chegou à loja deixa-a a vender.

@@ -37,6 +37,13 @@ export const resolverCaso: Tratador = async (ctx, corpo, deps) => {
   return await deps.devolucoes.resolver(ctx, { casoId, desfecho, motivoDaFalha, provaRef });
 };
 
+/** `POST /internal/refund-undelivered`: devolver tudo a quem diz que não recebeu (KAM-676). */
+export const devolverTudo: Tratador = async (ctx, corpo, deps) => {
+  if (deps.devolucoes === undefined) return DESLIGADA;
+  const { order_id: orderId } = corpo;
+  return typeof orderId === "string" ? await deps.devolucoes.devolverTudo(ctx, orderId) : CORPO_INVALIDO;
+};
+
 /** `POST /internal/bank-entries` */
 export const listarEntradas: Tratador = async (ctx, _corpo, deps) =>
   deps.devolucoes === undefined ? DESLIGADA : await deps.devolucoes.listarEntradas(ctx);

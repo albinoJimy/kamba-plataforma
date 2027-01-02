@@ -138,9 +138,10 @@ class TestOMenorDosDois(ComPlano):
         self.cursor.execute("SELECT platform.ten_tecto(%s, 'manual_max_minor')", (self.tenant,))
         if total > int(self.cursor.fetchone()[0]):
             return False
-        q = ConsultaDoTypeScript("SQL_CABE_NA_CONFIANCA", SQL_DO_TECTO)
-        self.cursor.execute(q.sql, q.args(self.tenant, str(total)))
-        return bool(self.cursor.fetchall())
+        q = ConsultaDoTypeScript("SQL_LIMITES_DA_CONFIANCA", SQL_DO_TECTO)
+        self.cursor.execute(q.sql, q.args(self.tenant))
+        linha = self.cursor.fetchone()
+        return linha is not None and total <= int(linha[0])
 
     def cobranca_de(self, total: int) -> tuple[str, tuple]:
         return (

@@ -30,6 +30,7 @@ import {
 import { SQL_MEIO_DA_ENCOMENDA, SQL_MUDAR_MEIO } from "../src/meios/mudanca.ts";
 import { SQL_CONFIRMACOES_PARADAS, SQL_HA_DUAS_PESSOAS } from "../src/meios/segunda_pessoa.ts";
 import { SQL_EMITIR, type Encomendas } from "../src/orders/index.ts";
+import { SQL_CABE_POR_ENTREGAR, SQL_LIMITES_DA_CONFIANCA } from "../src/orders/tecto.ts";
 import type { ClienteSql, Ctx } from "../src/port/index.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -42,14 +43,16 @@ const EXPRESS = { provider: "proxypay_rps", estado: "teste_sandbox_ok", com_inst
 
 type Definicoes = Readonly<Record<string, boolean | number>>;
 
-function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes = {}, encomenda?: Record<string, unknown>) {
+function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes = {}, encomenda?: Record<string, unknown>, porEntregar?: string) {
   const consultas: string[] = [];
   const emitidos: unknown[][] = [];
   const gravadas: unknown[] = [];
   const mudancas: (readonly unknown[])[] = [];
+  /** O que se perguntou à `por_entregar_cabe`; sem `porEntregar`, a regra está desligada. */
+  const conferidas: (readonly unknown[])[] = [];
   const linha = encomenda === undefined ? undefined : {
     id: ORDEM, numero_publico: "K0001", estado: "aguarda_pagamento", confirmacao_dono: "nao_aplicavel",
-    entrega_modo: "levantamento", meio_pagamento: "transferencia", cobranca_estado: "emitida",
+    total_minor: "1000000", entrega_modo: "levantamento", meio_pagamento: "transferencia", cobranca_estado: "emitida",
     cobranca_metodo: "manual", cobranca_vencida: false, ...encomenda,
   };
   // As duas leituras de tabela, que no registo real só passam pelo repo-base.
@@ -80,6 +83,10 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
     // O `emitir` do registo real: a tranca e o `evt_emitir`, e nenhuma leitura de tabela.
     emitir: {
       async query(sql: string, v: readonly unknown[] = []) {
+        if (sql === SQL_CABE_POR_ENTREGAR) {
+          conferidas.push(v);
+          return { rows: [{ cabe: porEntregar }] };
+        }
         assert.ok([SQL_EMITIR, SQL_TRANCAR_COBRANCA_DA_ENCOMENDA].includes(sql), sql);
         return cliente.query(sql, v);
       },
@@ -91,6 +98,7 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
         const lidas = ler(sql, [TENANT, ...v]);
         if (lidas !== null) return lidas;
         if (sql === SQL_MEIO_DA_ENCOMENDA) return linha === undefined || v[1] !== CLIENTE ? [] : [{ ...linha }];
+        if (sql === SQL_LIMITES_DA_CONFIANCA) return [{ tecto_pedido_minor: "5000000", por_entregar_max_minor: porEntregar === undefined ? null : "25000000" }];
         assert.equal(sql, SQL_MUDAR_MEIO);
         if (linha === undefined || encomenda?.["paga_a_meio"] === true) return [];
         linha.meio_pagamento = String(v[1]);
@@ -99,7 +107,7 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
       },
     },
   } as unknown as Encomendas;
-  return { cliente, e, consultas, emitidos, gravadas, mudancas };
+  return { cliente, e, consultas, emitidos, gravadas, mudancas, conferidas };
 }
 
 const LIGADOS: Definicoes = { "pagamento.numerario_loja": true, "pagamento.numerario_entrega": true };
@@ -264,6 +272,22 @@ test("um meio desligado devolve os activos, e a encomenda de outro cliente nao e
   for (const pedido of [{ ...PEDIDO, contactId: ORDEM }, { ...PEDIDO, orderId: "x" }]) {
     assert.deepEqual(await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, pedido), { tipo: "erro", erro: "NOT_FOUND" });
   }
+});
+
+test("KAM-676: so se passa a pagar antes se ainda cabe, sem contar a propria encomenda", async () => {
+  const nova = (cabe: string) => base([MANUAL, EXPRESS], LIGADOS, { meio_pagamento: "numerario_loja", cobranca_metodo: "cod" }, cabe);
+  const cheia = nova("acima_do_limite");
+  const vista = await mudarMeio(cheia.e, MEIOS_DE_PAGAMENTO, PEDIDO);
+  assert.ok(vista.tipo === "ok");
+  assert.deepEqual(vista.valor.meios, ["numerario_loja"]);
+  assert.deepEqual(await mudarMeio(cheia.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "transferencia" }), {
+    tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "meio_inactivo", meios: ["numerario_loja"] },
+  });
+  assert.deepEqual(cheia.emitidos, []);
+  assert.deepEqual(cheia.conferidas, [["1000000", ORDEM, false], ["1000000", ORDEM, true]]);
+  const livre = nova("cabe");
+  const r = await mudarMeio(livre.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "transferencia" });
+  assert.ok(r.tipo === "ok" && r.valor.mudou);
 });
 
 // ------------------------------------------------- a regra das duas pessoas

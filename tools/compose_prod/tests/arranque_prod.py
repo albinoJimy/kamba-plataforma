@@ -710,6 +710,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("onboarding-web", "KAMBA_SECRET_KEK_CONTACT_DEK"): ("idem: so se exige com a troca ligada", "por decidir"),
     ("onboarding-lote", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-lote", "KAMBA_LIMITE_POR_ENTREGAR"): (
+        "interruptor do KAM-676: so «ligada» o liga, e `prod` nao o liga", None,
+    ),
     ("onboarding-lote", "KAMBA_COFRE_SEM_DONO"): (
         "sem ela a volta so conta; `prod` recusa a revogacao (KAM-514)", None,
     ),

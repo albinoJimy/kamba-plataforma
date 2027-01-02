@@ -30,6 +30,7 @@ import {
 } from "../orders/index.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import { type Ctx, eUuid } from "../port/index.ts";
+import { SQL_JA_A_DEVOLVER } from "../gestao/consultas.ts";
 import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import { referenciaServe } from "./extracto.ts";
 
@@ -52,6 +53,9 @@ export const MOTIVOS_DE_EXCEDENTE: readonly MotivoDeReembolso[] = ["pagamento_du
  * excedente, e a parte que a loja quis devolver ao corrigir uma encomenda paga (KAM-411).
  */
 export const MOTIVOS_SEM_TRANSICAO: readonly MotivoDeReembolso[] = [...MOTIVOS_DE_EXCEDENTE, "correccao_da_loja"];
+
+/** A causa que fica no `order_state_log` quando a loja devolve tudo a quem não recebeu (KAM-676). */
+export const CAUSA_DO_NAO_RECEBI = "cliente_nao_recebeu";
 
 /** Quantos casos se mostram. */
 export const CASOS_POR_PAGINA = 100;
@@ -94,6 +98,18 @@ export type RecusaDaDevolucao =
   | "caso_ja_resolvido"
   | "sem_credito"
   | "encomenda_mudou";
+
+/** Uma encomenda entregue que o cliente diz que não recebeu, e de que a loja ainda não devolveu o dinheiro (KAM-676). */
+export interface NaoRecebida {
+  readonly orderId: string;
+  readonly numeroPublico: string;
+  /** O que falta devolver: o total, sem o que já se pediu para devolver. */
+  readonly valorMinor: bigint;
+  readonly currency: string;
+}
+
+export type RecusaDeDevolverTudo = "ja_a_devolver" | "nao_se_queixou" | "encomenda_mudou";
+export type RespostaDeDevolverTudo = { readonly feito: true } | { readonly feito: false; readonly motivo: RecusaDeDevolverTudo };
 
 export type RespostaDaResolucao =
   | { readonly feito: true; readonly caso: CasoDeDevolucao }
@@ -140,6 +156,16 @@ export const SQL_DECIDIR = `
   VALUES ($1, $2, $3, $4, $5, 'owner', $6)
   ON CONFLICT (tenant_id, refund_case_id) WHERE desfecho <> 'falhou' DO NOTHING
   RETURNING id
+`;
+
+/** As que o cliente diz que não recebeu. As que a KAMBÁ deu por entregues já não vêm: di-lo a `por_entregar`. */
+export const SQL_NAO_RECEBIDAS = `
+  SELECT o.id, o.numero_publico, o.estado, o.version, o.total_minor, o.currency
+    FROM platform.orders_mirror o
+   WHERE o.tenant_id = $1 AND o.estado = 'entregue'
+     AND o.numero_publico IN (SELECT n ->> 'numero' FROM platform.por_entregar(NULL) p, jsonb_array_elements(p.nao_recebidas) n)
+   ORDER BY o.entregue_at
+   LIMIT $2
 `;
 
 const DIA_MS = 86_400_000;
@@ -260,6 +286,53 @@ export async function resolverCaso(
   }
   const depois = await lerCaso(cliente, tenantId, antes.id, agora);
   return depois === null ? { feito: false, motivo: "caso_desconhecido" } : { feito: true, caso: depois };
+}
+
+async function faltaDevolver(cliente: ClienteSql, tenantId: string, l: Readonly<Record<string, unknown>>): Promise<bigint> {
+  const [ja] = (await cliente.query(SQL_JA_A_DEVOLVER, [tenantId, String(l["id"])])).rows;
+  return BigInt(String(l["total_minor"])) - BigInt(String(ja?.["a_devolver"] ?? 0));
+}
+
+export async function listarNaoRecebidas(cliente: ClienteSql, tenantId: string): Promise<readonly NaoRecebida[]> {
+  const { rows } = await cliente.query(SQL_NAO_RECEBIDAS, [tenantId, CASOS_POR_PAGINA]);
+  const lidas: NaoRecebida[] = [];
+  for (const l of rows) {
+    const valorMinor = await faltaDevolver(cliente, tenantId, l);
+    if (valorMinor > 0n) {
+      lidas.push({ orderId: String(l["id"]), numeroPublico: String(l["numero_publico"]), valorMinor, currency: String(l["currency"]) });
+    }
+  }
+  return lidas;
+}
+
+/**
+ * A loja aceita devolver tudo a quem diz que não recebeu (KAM-676): a encomenda passa por `em_disputa` até
+ * `reembolso_pendente`, e abre-se o caso. O dinheiro continua a contar no que ela tem por entregar até registar que o
+ * devolveu. Conta como uma disputa a favor do cliente, e o nível de confiança da loja desce.
+ */
+export async function devolverTudo(
+  cliente: ClienteSql,
+  ctx: Ctx,
+  orderId: string,
+  bandeiras: readonly string[],
+): Promise<RespostaDeDevolverTudo | null> {
+  await exigirTenant(cliente, ctx.tenantId);
+  const e: Encomendas = { ctx, repo: repoBase(cliente, ctx.tenantId), emitir: cliente, bandeiras };
+  const encomenda = await lerEncomenda(e, orderId);
+  if (encomenda === null) return null;
+  if (["em_disputa", "reembolso_pendente", REEMBOLSADA].includes(String(encomenda["estado"]))) return { feito: false, motivo: "ja_a_devolver" };
+  const { rows } = await cliente.query(SQL_NAO_RECEBIDAS, [ctx.tenantId, CASOS_POR_PAGINA]);
+  const queixa = rows.find((l) => String(l["id"]) === orderId);
+  if (queixa === undefined) return { feito: false, motivo: "nao_se_queixou" };
+  const aDevolverMinor = await faltaDevolver(cliente, ctx.tenantId, queixa);
+  if (aDevolverMinor <= 0n) return { feito: false, motivo: "ja_a_devolver" };
+  let versao = Number(encomenda["version"]);
+  for (const para of ["em_disputa", "reembolso_pendente"] as const) {
+    const r = await transition(e, { orderId, para, expectedVersion: versao, causa: { causa: CAUSA_DO_NAO_RECEBI }, aDevolverMinor });
+    if (r.tipo !== "ok") throw new EncomendaMudouError(`a encomenda ${orderId} nao passou a ${para}`);
+    versao = r.estado.version;
+  }
+  return { feito: true };
 }
 
 async function marcarReembolsada(

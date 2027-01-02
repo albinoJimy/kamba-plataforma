@@ -56,7 +56,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
 [`registo-por-decidir.md`](registo-por-decidir.md), o KAM-530 o
 [`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
-[`caso-por-ver.md`](caso-por-ver.md), o KAM-541 o
+[`caso-por-ver.md`](caso-por-ver.md), o KAM-676 o
+[`limite-por-entregar.md`](limite-por-entregar.md), um procedimento sem alerta, o KAM-541 o
 [`numero-por-confirmar.md`](numero-por-confirmar.md), o KAM-537 o
 [`recurso-orfao.md`](recurso-orfao.md), o KAM-547 o
 [`activacao-parada.md`](activacao-parada.md), o KAM-606 o
@@ -459,3 +460,4 @@ procedimento.
 | 1.64 | Janeiro 2027 | **KAM-653**: o [`rede-privada-e-pagina-dos-gestores.md`](rede-privada-e-pagina-dos-gestores.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.65 | Janeiro 2027 | **KAM-654**: o [`RB-K10`](RB-K10-incidente-de-seguranca.md) §2 confere as decisões assinadas na página dos gestores, e o [`caso-por-ver.md`](caso-por-ver.md) diz que os casos também se respondem lá. | Equipa KAMBÁ (redigido por agente) |
 | 1.66 | Janeiro 2027 | **KAM-655**: o [`pagamento-retido.md`](pagamento-retido.md) §3 diz que também se liberta e retoma na página dos gestores, e que as aprovações dos dois lados se somam. | Equipa KAMBÁ (redigido por agente) |
+| 1.67 | Janeiro 2027 | **KAM-676**: o [`limite-por-entregar.md`](limite-por-entregar.md), em esboço e sem alerta, na lista dos que ficam fora do §13, e no [`caso-por-ver.md`](caso-por-ver.md) o cliente que diz que não recebeu. | Equipa KAMBÁ (redigido por agente) |

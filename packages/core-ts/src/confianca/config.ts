@@ -34,6 +34,8 @@ export interface ValorConfigurado<T> {
 export interface ConfiguracaoDoNivel {
   /** O tecto por pedido, em unidade menor (cêntimos de AOA). */
   readonly tectoPedidoMinor: ValorConfigurado<bigint>;
+  /** Quanto os clientes podem ter pago e ainda não recebido, em unidade menor (KAM-676). */
+  readonly porEntregarMinor: ValorConfigurado<bigint>;
   /** O recálculo pode pôr uma loja neste nível? O 2 ainda não: pede o registo da visita à loja (KAM-677). */
   readonly atribuivel: boolean;
 }
@@ -65,6 +67,9 @@ const BLOCO = "specs/EPIC-09 bloco KAM-096";
 /** As 20 vendas são do fundador (2027-01-02); o resto é leitura nossa. Sem medição por trás: calibram-se no Piloto, e continuam `proposta`. */
 const DECISAO_DO_NIVEL_2 = "specs/tickets/KAM-439.md, decisões do fundador de 2026-12-23 e 2027-01-02";
 
+const DECISAO_DO_POR_ENTREGAR = "specs/tickets/KAM-676.md, decisão do fundador de 2027-01-02";
+const PROPOSTA_DO_POR_ENTREGAR = "specs/tickets/KAM-676.md";
+
 function proposta<T>(valor: T, fonte: string = BLOCO): ValorConfigurado<T> {
   return { valor, origem: "proposta", calibradoEm: null, fonte };
 }
@@ -84,11 +89,11 @@ function proposta<T>(valor: T, fonte: string = BLOCO): ValorConfigurado<T> {
  * `trust_level_piloto_ck` na base) até o KAM-677 registar visitas.
  */
 export const CONFIGURACAO_DA_CONFIANCA: ConfiguracaoDaConfianca = {
-  versao: "2027-01-02.1",
+  versao: "2027-01-02.2",
   niveis: {
-    0: { tectoPedidoMinor: proposta(5_000_000n), atribuivel: true },
-    1: { tectoPedidoMinor: proposta(15_000_000n), atribuivel: true },
-    2: { tectoPedidoMinor: proposta(50_000_000n), atribuivel: false },
+    0: { tectoPedidoMinor: proposta(5_000_000n), porEntregarMinor: proposta(25_000_000n, DECISAO_DO_POR_ENTREGAR), atribuivel: true },
+    1: { tectoPedidoMinor: proposta(15_000_000n), porEntregarMinor: proposta(50_000_000n, PROPOSTA_DO_POR_ENTREGAR), atribuivel: true },
+    2: { tectoPedidoMinor: proposta(50_000_000n), porEntregarMinor: proposta(200_000_000n, PROPOSTA_DO_POR_ENTREGAR), atribuivel: false },
   },
   patamares: {
     pedidosParaSubir: proposta(5),
@@ -142,6 +147,7 @@ export function validarConfiguracao(c: ConfiguracaoDaConfianca): ConfiguracaoDaC
     throw new ConfiguracaoInvalidaError(`versao '${c.versao}': a forma e AAAA-MM-DD.N`);
   }
   let anterior = 0n;
+  let porEntregarAnterior = 0n;
   for (const n of NIVEIS_DE_CONFIANCA) {
     const t = c.niveis[n].tectoPedidoMinor;
     origemCoerente(`nivel ${n}`, t);
@@ -149,6 +155,12 @@ export function validarConfiguracao(c: ConfiguracaoDaConfianca): ConfiguracaoDaC
       throw new ConfiguracaoInvalidaError(`nivel ${n}: o tecto e positivo e maior do que o do nivel abaixo`);
     }
     anterior = t.valor;
+    const p = c.niveis[n].porEntregarMinor;
+    origemCoerente(`nivel ${n}, por entregar`, p);
+    if (typeof p.valor !== "bigint" || p.valor < t.valor || p.valor <= porEntregarAnterior) {
+      throw new ConfiguracaoInvalidaError(`nivel ${n}: o limite por entregar leva pelo menos uma encomenda, e cresce com o nível`);
+    }
+    porEntregarAnterior = p.valor;
   }
   patamaresValidos("patamares", c.patamares);
   patamaresValidos("patamaresDoNivel2", c.patamaresDoNivel2);
@@ -199,6 +211,7 @@ export function tabelaDeLimites(c: ConfiguracaoDaConfianca = CONFIGURACAO_DA_CON
   ];
   return [
     ...NIVEIS_DE_CONFIANCA.map((n) => linha(`nivel_${n}.tecto_pedido_minor`, c.niveis[n].tectoPedidoMinor)),
+    ...NIVEIS_DE_CONFIANCA.map((n) => linha(`nivel_${n}.por_entregar_minor`, c.niveis[n].porEntregarMinor)),
     ...patamares("", c.patamares),
     ...patamares("nivel_2.", c.patamaresDoNivel2),
   ];
