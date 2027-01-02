@@ -437,7 +437,7 @@ export const INVENTARIO: readonly Entrada[] = [
       "criterio 8: o telefone repetido com NIF diferente e a recuperacao de " +
       "sessao, onde se compara o destino do SMS da recuperacao com o do registo " +
       "original para provar que ele vai ao numero REGISTADO e nao ao submetido. " +
-      "O terceiro e de quem prova um NIF que dois casos por provar escreveram (KAM-662)",
+      "O terceiro e de quem repete a chave do pedido com outros dados (KAM-662)",
   },
   {
     ficheiro: "packages/core-ts/tests/inscricao.telefone_do_caso.test.ts",
