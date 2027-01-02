@@ -47,7 +47,7 @@ from .escolha import (
 )
 from .incerta import por_esclarecer
 from .leitura import _texto_a_tratar, nomeia_artigo
-from .pesquisa import _query_de, aviso_dos_filtros, os_parecidos
+from .pesquisa import _query_de, aviso_dos_filtros, os_do_tipo, os_parecidos
 from .quantidade import Leitura, ler_quantidade
 from .variantes import (
     a_combinacao,
@@ -328,6 +328,8 @@ def cart_build(deps: Dependencias):
         aviso = aviso_dos_filtros(pesquisa)
         if candidatos and pesquisa.data.get("so_parecidos"):
             return await os_parecidos(deps, estado, candidatos, aviso)
+        if len(candidatos) > 1 and pesquisa.data.get("por_escolher"):
+            return await os_do_tipo(deps, estado, _query_de(escrito), candidatos)
         do_mostrado = False
         if not candidatos and deps.jornada and not nomeia_artigo(texto):
             # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o

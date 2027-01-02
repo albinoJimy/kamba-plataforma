@@ -304,13 +304,13 @@ def aviso_dos_filtros(resultado: Any) -> str | None:
 
 
 async def os_parecidos(
-    deps: Dependencias, estado: Mapping[str, Any], candidatos: Any, aviso: str | None
+    deps: Dependencias, estado: Mapping[str, Any], candidatos: Any, aviso: str | None, continuacao: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """O delta de uma compra em que o cliente ainda nao disse qual e o artigo (KAM-386).
 
     Mostram-se os parecidos com o preco de agora, e **nenhum vai ao carrinho**: quem pede o azul nao
     escolheu o branco, e quem pede um iPhone nao pediu a capa «para iPhone». A lista de uma pesquisa anterior acaba aqui, senao o «ver mais» dela saia
-    colado a esta.
+    colado a esta. A `continuacao` e o «ver mais» desta.
     """
     fim = {"paginacao": None} if estado.get("paginacao") else {}
     delta = {
@@ -325,7 +325,23 @@ async def os_parecidos(
     if all(o["sku"] in esgotados for o in lido["ofertas"]):
         # Parecidos e esgotados nao servem a quem quer comprar.
         return {"avisos": _avisos_com(estado, NOT_FOUND), "ultima_oferta": None, **fim}
-    return {**delta, **lido, **fim}
+    return {**delta, **lido, **(fim if continuacao is None else {"paginacao": continuacao})}
+
+
+async def os_do_tipo(deps: Dependencias, estado: Mapping[str, Any], query: str, tres: Any) -> dict[str, Any]:
+    """«Quero comprar um rato» numa loja com varios: a mesma lista de quem so pergunta, com o «ver mais» (KAM-668).
+
+    Ate aqui levava-se o primeiro. A compra pesquisa so tres; se a pagina inteira nao vier, mostram-se os `tres`.
+    """
+    if not (deps.jornada and deps.paginacao):
+        return await os_parecidos(deps, estado, tres, None)
+    # A compra ja contou esta procura (KAM-412).
+    pagina = {"cursor": None, "limite": LIMITE_DA_PAGINA, "ja_contada": True}
+    lida = await _invocar(deps, estado, "search_catalog", {"query": query}, paginacao=pagina)
+    todos = [c for c in (lida.data.get("candidatos") or () if lida.ok else ()) if float(c.get("score", 0)) >= deps.limiar_idx]
+    if not todos:
+        return await os_parecidos(deps, estado, tres, None)
+    return await os_parecidos(deps, estado, todos, None, _proxima_continuacao(deps, query, lida, 0))
 
 
 def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:

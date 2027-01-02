@@ -125,5 +125,52 @@ class TestAvisoDosFiltros(unittest.TestCase):
             self.assertFalse(any(c.isdigit() for c in nos_mod.FRASE_DO_AVISO[aviso]))
 
 
+class _BackendDoTipo(_BackendPaginado):
+    """Uma loja com varios artigos do tipo que o cliente pede (KAM-668)."""
+
+    paginas: tuple = ()
+
+    def search_catalog(self, pedido: Pedido) -> Resposta:
+        self.paginas = (*self.paginas, pedido.paginacao)
+        resposta = super().search_catalog(pedido)
+        candidatos = resposta.data["candidatos"]
+        if not pedido.paginacao:
+            candidatos = candidatos[:3]
+        return Resposta(data={**resposta.data, "candidatos": candidatos, **({"por_escolher": True} if len(candidatos) > 1 else {})})
+
+
+class TestQuemSoDisseOTipo(unittest.TestCase):
+    def conversa(self, n: int = 8, **extra) -> _Conversa:
+        return _Conversa(backend=_BackendDoTipo(catalogo=_camisas(n)), jornada=True, **{"paginacao": True, **extra})
+
+    def test_a_compra_mostra_todos_com_o_ver_mais_e_nao_leva_o_primeiro(self) -> None:
+        for varias in (False, True):
+            with self.subTest(varias_linhas=varias):
+                conversa = self.conversa(varias_linhas=varias)
+                final = conversa.turno("quero comprar uma camisa")
+                self.assertIsNone(final.get("cart"))
+                self.assertFalse(final.get("avisos"))
+                self.assertEqual(len(final["ofertas"]), 5)
+                # A procura conta-se uma vez, e nao por cada leitura.
+                self.assertEqual([bool(p and p.get("ja_contada")) for p in conversa.backend.paginas], [False, True])
+                mais = next(l["id"] for l in conversa.saida.listas[-1] if l["id"].startswith(MAIS))
+                self.assertEqual(len(conversa.turno(mais, tipo="interactive")["ofertas"]), 3)
+
+    def test_o_toque_num_deles_abre_o(self) -> None:
+        conversa = self.conversa()
+        conversa.turno("quero comprar uma camisa")
+        tocado = conversa.saida.listas[-1][1]["id"]
+        final = conversa.turno(tocado, tipo="interactive")
+        self.assertEqual([o["sku"] for o in final["ofertas"]], [tocado.removeprefix("opt:")])
+
+    def test_sem_paginacao_mostram_se_os_tres(self) -> None:
+        final = self.conversa(paginacao=False).turno("quero comprar uma camisa")
+        self.assertIsNone(final.get("cart"))
+        self.assertEqual(len(final["ofertas"]), 3)
+
+    def test_com_um_so_a_compra_segue(self) -> None:
+        self.assertIsNotNone(self.conversa(1).turno("quero comprar uma camisa").get("cart"))
+
+
 if __name__ == "__main__":
     unittest.main()

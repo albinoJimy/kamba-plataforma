@@ -1544,6 +1544,8 @@ colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e p
   «Tipo de produto» da ficha, escrita no painel ou na coluna `tipo` do ficheiro. Nenhuma loja muda até o escrever. **Limites:** cabem nove
   linhas; um tipo com algarismos procura-se mas não aparece na lista; e num tipo que junta dois, «scanner» traz também as impressoras. Durante
   a instalação, um Pod antigo que receba o toque num tipo não o conhece, e a pergunta repete-se.
+- **Quem quer comprar e só disse o tipo** (KAM-668) ainda não escolheu. «Quero comprar um rato», numa loja com vários, mostra a lista deles com o
+  «ver mais», e não leva o primeiro. Com um só, ou com o nome do artigo, a compra segue como antes.
 
 **O código de barras (KAM-385, atrás de `KAMBA_CODIGO_DO_ARTIGO`, desligada; só vale com a ajuda na pesquisa).** Quem escreve o código de
 barras de um artigo da loja recebe esse artigo, sem ver o código. A referência também se encontra sem os hífenes.
@@ -3481,3 +3483,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.147 | 2027-01-02 | KAM-680 | §7-H: a volta aos 12 s, para o que a Meta recusa pelo conteúdo e se reenvia aos 3 |
 | 1.148 | 2027-01-02 | KAM-668 | §7-F: «o que vendem?» mostra os tipos que a loja escreveu, e tocar num abre-o; o grafo do Vendedor passa a 1.31.6 |
 | 1.149 | 2027-01-02 | KAM-682 | §7-B: um pedido acima do valor máximo da loja diz-se no carrinho, e não depois de escolher o pagamento; o grafo do Vendedor passa a 1.31.7 |
+| 1.150 | 2027-01-02 | KAM-668 | §7-F: quem quer comprar e só disse o tipo escolhe na lista, em vez de levar o primeiro |
