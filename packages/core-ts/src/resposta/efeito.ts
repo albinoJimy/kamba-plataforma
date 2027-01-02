@@ -36,7 +36,8 @@
  *   a transacção do consumo desfaz-se e a fila devolve o evento um minuto
  *   depois, que é a janela mais longa do *token bucket* (o tecto por minuto do
  *   par). Reenviar ao primeiro degrau da escada, um segundo depois, gastava a
- *   única segunda vez no mesmo tecto;
+ *   única segunda vez no mesmo tecto. **Uma recusa do conteúdo**
+ *   (`RECUSAS_DO_CONTEUDO`) não tem tecto por que esperar, e reenvia-se 3 s depois (KAM-680);
  * - **o `Saida` diz `repetido` e a linha da chave não saiu e pode reenviar-se**
  *   (`podeReenviar`): sem linha, `queued` sem `wamid`, ou `failed` sem `wamid` e
  *   com um código que não é ambíguo. O efeito envia pela chave derivada.
@@ -123,7 +124,7 @@ import { Adiar, type Efeito } from "../eventos/consumo.ts";
 import type { Envelope } from "../eventos/envelope.ts";
 import type { ClienteSql } from "../eventos/publicador.ts";
 import { modeloDoAviso } from "../modelos_da_meta/catalogo.ts";
-import { CODIGO_SEM_CODIGO } from "../outbound/cliente.ts";
+import { CODIGO_SEM_CODIGO, RECUSAS_DO_CONTEUDO } from "../outbound/cliente.ts";
 import { eDefinitivo } from "../outbound/limites.ts";
 import {
   IDIOMA_BASE,
@@ -210,6 +211,12 @@ export const CODIGOS_AMBIGUOS: readonly number[] = [CODIGO_SEM_CODIGO, 1, 2];
 export const ESPERA_DO_REENVIO_S = 60;
 
 /**
+ * A espera do reenvio quando a Meta recusou o que lá vai, em segundos (KAM-680). *Proposta*. Um minuto não muda um
+ * pedido recusado, e era um minuto do cliente à espera da resposta e do que vem a seguir a ela.
+ */
+export const ESPERA_DA_RECUSA_DO_CONTEUDO_S = 3;
+
+/**
  * O maior `Retry-After` por que o reenvio espera, em segundos (KAM-462). *Proposta*: uma hora,
  * para um valor sem sentido da Meta não deixar a resposta por enviar durante dias.
  */
@@ -257,15 +264,15 @@ export class ArteSemLeitorError extends Error {
 
 /**
  * A primeira tentativa não saiu, e sabe-se que não saiu: a resposta reenvia-se
- * uma vez, `ESPERA_DO_REENVIO_S` depois, ou o tempo que a Meta pediu, se for mais. É um `Adiar` do KAM-006, e não um erro:
+ * uma vez, `esperaS` depois, ou o tempo que a Meta pediu, se for mais. É um `Adiar` do KAM-006, e não um erro:
  * a fila devolve o evento com o atraso dele, e, esgotadas as tentativas, a DLQ
  * diz `adiado_sem_resolver` com o motivo. **Não leva o texto nem a chave**.
  */
 export class ReenvioAdiadoError extends Adiar {
   readonly motivo: string;
 
-  constructor(motivo: string, pedidoS = 0) {
-    const segundos = Math.min(Math.max(ESPERA_DO_REENVIO_S, Math.ceil(pedidoS)), ESPERA_MAXIMA_DO_REENVIO_S);
+  constructor(motivo: string, pedidoS = 0, esperaS: number = ESPERA_DO_REENVIO_S) {
+    const segundos = Math.min(Math.max(esperaS, Math.ceil(pedidoS)), ESPERA_MAXIMA_DO_REENVIO_S);
     super(segundos, `a resposta nao saiu (${motivo}) e reenvia-se uma vez`);
     this.name = "ReenvioAdiadoError";
     this.motivo = motivo;
@@ -473,6 +480,11 @@ function naoSaiu(resultado: { readonly motivo: string; readonly codigo: number |
   return eFalha(resultado.motivo) && !eAmbiguo(resultado.codigo) && !eDefinitivo(resultado.codigo);
 }
 
+/** Quanto espera o reenvio: pouco, se a Meta recusou o que lá vai; o minuto do tecto, em tudo o resto. */
+function esperaDoReenvio(codigo: number | null): number {
+  return codigo !== null && RECUSAS_DO_CONTEUDO.includes(codigo) ? ESPERA_DA_RECUSA_DO_CONTEUDO_S : ESPERA_DO_REENVIO_S;
+}
+
 /** O desfecho de uma mensagem: saiu (e como), ou não saiu (e porquê). */
 type DesfechoDeUma =
   | { readonly saiu: true; readonly desfecho: "enviada" | "reenviada" | "repetida"; readonly semImagem?: true }
@@ -492,7 +504,7 @@ async function enviarUma(bd: ClienteSql, enviar: EnviarResposta, pedido: Pedido)
     return { saiu: false, desfecho: "sem_credencial", motivo: resultado.motivo };
   }
   if (!resultado.ok) {
-    if (naoSaiu(resultado)) throw new ReenvioAdiadoError(resultado.motivo, resultado.esperarS);
+    if (naoSaiu(resultado)) throw new ReenvioAdiadoError(resultado.motivo, resultado.esperarS, esperaDoReenvio(resultado.codigo));
     return { saiu: false, desfecho: eFalha(resultado.motivo) ? "falhou" : "recusada", motivo: resultado.motivo };
   }
   if (resultado.repetido) {

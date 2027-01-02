@@ -38,6 +38,7 @@ import {
   SQL_RESPOSTA_DO_PAINEL,
   SQL_RESPOSTA_DO_WHATSAPP,
   TIPO_DA_RESPOSTA,
+  ESPERA_DA_RECUSA_DO_CONTEUDO_S,
   ESPERA_DO_REENVIO_S,
   arteDoSto,
   botoesDaLinha,
@@ -744,6 +745,26 @@ describe("efeitoDoOutbound", () => {
       assert.equal(saida.pedidos.length, 1);
       assert.equal(linha.entregue_at, null);
     }
+  });
+
+  it("KAM-680: uma recusa do que lá vai reenvia-se em segundos, e só a do tecto espera o minuto", async () => {
+    const esperas: [number | null, number][] = [];
+    for (const codigo of [100, 131008, 131009, 131051, 131052, 131053, 131026, 130429, null]) {
+      const bd = new BaseFalsa();
+      const motivo = codigo === null ? "RATE_LIMITED" : "SEND_FAILED";
+      const saida = outbound({ ok: false, motivo, codigo });
+      await assert.rejects(efeitoDoOutbound(saida.enviar)(bd, envelope(payload(bd.nova()))), (erro: unknown) => {
+        assert.ok(erro instanceof ReenvioAdiadoError);
+        esperas.push([codigo, erro.segundos]);
+        return true;
+      });
+    }
+    const curta = ESPERA_DA_RECUSA_DO_CONTEUDO_S;
+    assert.ok(curta <= 5, "antes da volta dos 6 s das instruções de pagamento (`espera.py`)");
+    assert.deepEqual(esperas, [
+      [100, curta], [131008, curta], [131009, curta], [131051, curta], [131052, curta], [131053, curta],
+      [131026, ESPERA_DO_REENVIO_S], [130429, ESPERA_DO_REENVIO_S], [null, ESPERA_DO_REENVIO_S],
+    ]);
   });
 
   it("**uma falha ambígua não se reenvia**: timeout, rede, 200 sem wamid ou erro interno da Meta são falhou", async () => {

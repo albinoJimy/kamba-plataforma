@@ -195,7 +195,7 @@ export const CODIGO_DO_CARREGAMENTO = -2;
  * média que não aceita. Sabe-se que não saiu, e a mesma sem a imagem pode sair. Se o erro for de outra parte da mensagem,
  * a segunda recusa diz o mesmo código.
  */
-const RECUSAS_DO_CONTEUDO: readonly number[] = [100, 131008, 131009, 131051, 131052, 131053];
+export const RECUSAS_DO_CONTEUDO: readonly number[] = [100, 131008, 131009, 131051, 131052, 131053];
 
 /** O débito excedido da Meta (CONFIRMADO, `E1` §5): o `Saida` repete-o. */
 const CODIGO_DE_DEBITO = 130429;
