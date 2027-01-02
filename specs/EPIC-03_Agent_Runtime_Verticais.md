@@ -155,6 +155,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-684](tickets/KAM-684.md) | Uma correcção da quantidade não esvazia o carrinho | fix | S | P2 | KAM-392, KAM-674 |
 | [KAM-685](tickets/KAM-685.md) | Quem corrige a quantidade de um artigo escolhe entre ficar com ela ou juntá-la | fix | S | P2 | KAM-392, KAM-682 |
 | [KAM-687](tickets/KAM-687.md) | A conversa guardada continua a ler-se quando a biblioteca mudar | fix | S | P2 | KAM-026 |
+| [KAM-689](tickets/KAM-689.md) | O assistente percebe as maneiras de mudar ou tirar quantidades, e pergunta quando não tem a certeza | fix | S | P2 | KAM-684 |
 
 ---
 
