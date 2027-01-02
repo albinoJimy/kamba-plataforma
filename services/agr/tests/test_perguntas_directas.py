@@ -14,6 +14,7 @@ from kamba_agr.tls import levantamento
 from kamba_agr.verticais.vendedor.assuntos import PAGAR, assunto
 from kamba_agr.verticais.vendedor.leitura import intencao_por_regras
 from kamba_agr.verticais.vendedor.textos import (
+    TEXTOS_DA_ENTRADA,
     TEXTOS_DA_CONSULTA,
     TEXTOS_DA_ENTREGA,
     TEXTOS_DOS_ASSUNTOS,
@@ -31,6 +32,7 @@ def _pagamento(situacao: str) -> PagamentoPorConcluir:
     return PagamentoPorConcluir(situacao, 0, 1_500_000, "2099-01-01T00:00:00Z")
 
 
+OUTROS = TEXTOS_DA_ENTRADA["outros_por_pagar"]
 LIGADAS = {f: True for f in ("menu_de_entrada", "jornada", "varias_linhas", "tradutor")}
 PEDEM_OS_DADOS = ("como pago?", "manda o IBAN", "me manda o iban por favor", "pra onde transfiro?", "iban?", "quero pagar")
 PEDEM_OS_MEIOS = ("aceitam multicaixa?", "que formas de pagamento têm?", "posso pagar com dinheiro?")
@@ -138,6 +140,15 @@ class TestComoSePaga(unittest.TestCase):
         c.toca(f"enc:{B.numero_publico}")
         c.diz("manda o iban")
         self.assertEqual([p["order_id"] for p in c.cobrancas.pedidos], [B.order_id])
+        self.assertIn(OUTROS, c.ecra)
+
+    def test_so_diz_que_ha_outro_se_ainda_se_paga(self) -> None:
+        for outro in (None, replace(B, estado="paga"), replace(B, cobranca_vencida=True)):
+            with self.subTest(outro):
+                c = Conversa(*filter(None, (A, outro)), cobranca=MANUAL)
+                c.diz("manda o iban")
+                self.assertIn(INSTRUCOES, c.ecra)
+                self.assertNotIn(OUTROS, c.ecra)
 
     def test_sem_dados_a_dar_mostra_o_pedido(self) -> None:
         """O que a loja ainda nao aceitou, o que passou do prazo, o entregue e o ja pago: nenhum leva um IBAN."""
