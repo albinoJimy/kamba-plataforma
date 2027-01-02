@@ -8,7 +8,7 @@
 import type { Context, Hono } from "hono";
 
 import { codigoDoErro } from "./chaves.ts";
-import { type Pedido, desafioDo, desfechoDe, lerPedido, motivoServe, regraDe, textoDoPedido } from "./decisoes.ts";
+import { type Pedido, desafioDo, desfechoDe, lerPedido, motivoServe, provaDe, regraDe, textoDoPedido, valorEscrito } from "./decisoes.ts";
 import type { Entrada } from "./entrada.ts";
 import type { Gestor } from "./leituras.ts";
 import { paginaDaAssinatura, paginaDoDesfecho, paginaDoMotivo, paginaDoQueMudou, paginaSimples } from "./pagina.ts";
@@ -36,6 +36,7 @@ const TALVEZ_ENTREGUE: Partial<Record<RecusaDoPorteiro, string>> = {
 /** Como se vê se uma resposta ficou, quando não se sabe. Parar e manter preso não tiram o caso da lista. */
 const comoSeVe = (resposta: string): string =>
   resposta === "parar" ? "Veja em «Confirmações paradas» se a loja já lá está: se não estiver, responda outra vez."
+    : resposta === "libertar" || resposta === "retomar" ? "Veja o caso: se disser que já aprovou, ou se já estiver decidido, ficou. Se não, responda outra vez."
     : resposta === "manter-numero" ? "O caso fica na lista de qualquer maneira, e responder outra vez não faz mal."
       : "Veja o caso: se ainda lá estiver por responder, responda outra vez.";
 
@@ -57,12 +58,12 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
     servir(opcoes, c, async (nonce, gestor, listas) => {
       const lista: Lista | undefined = listas.find((l) => l === c.req.param("lista"));
       if (lista === undefined) return naoHa(nonce);
-      const caso = casosDaLista(lista, await opcoes.ler(lista, gestor)).find((x) => x.id === c.req.param("id"));
+      const caso = casosDaLista(lista, await opcoes.ler(lista, gestor), gestor.pessoa).find((x) => x.id === c.req.param("id"));
       const opcao = caso?.respostas.find((r) => r.comando === c.req.param("resposta") && regraDe(r.comando) !== undefined);
       return caso === undefined || opcao === undefined ? naoHa(nonce) : fazer(nonce, gestor, caso, opcao);
     });
 
-  app.get("/decidir/:lista/:id/:resposta", (c) => comCaso(c, async (nonce, gestor, caso, opcao) => [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", erro: "" })]));
+  app.get("/decidir/:lista/:id/:resposta", (c) => comCaso(c, async (nonce, gestor, caso, opcao) => [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo: "", valor: "", prova: "", erro: "" })]));
 
   app.post("/decidir/:lista/:id/:resposta", (c) =>
     comCaso(c, async (nonce, gestor, caso, opcao) => {
@@ -71,9 +72,14 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
       if (campo(f, "vista") !== caso.vista) return [200, paginaDoQueMudou(nonce, gestor.pessoa, caso, opcao, factosLidos(campo(f, "lido")))];
       const motivo = campo(f, "motivo").trim();
       const verificado = campo(f, "verificado") === "sim";
-      const erro = !motivoServe(opcao.comando, motivo) ? "Escreva o que viu, em 5 letras ou mais, sem números de telefone nem IBAN."
+      const valor = campo(f, "valor"), prova = campo(f, "prova");
+      const visto = opcao.comando === "libertar" ? valorEscrito(valor) : null;
+      const provou = opcao.comando === "retomar" ? provaDe(prova) ?? null : null;
+      const erro = opcao.comando === "libertar" && visto === null ? "Escreva o valor que viu entrar, só com algarismos. Os cêntimos, se houver, vão depois de uma vírgula."
+        : opcao.comando === "retomar" && provou === null ? "Diga como provou de quem é o número."
+        : !motivoServe(opcao.comando, motivo) ? "Escreva o que viu, em 5 letras ou mais, sem números de telefone nem IBAN."
         : !verificado && regraDe(opcao.comando)?.semVerificar !== true ? "Faça primeiro as verificações, e diga que as fez." : "";
-      if (erro !== "") return [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo, erro })];
+      if (erro !== "") return [200, paginaDoMotivo(nonce, gestor.pessoa, caso, opcao, { motivo, valor, prova, erro })];
       let numero: string;
       try {
         numero = await porteiro.numero();
@@ -83,7 +89,8 @@ export function rotasDasDecisoes(app: Hono, opcoes: OpcoesDaGestao, entrada: Ent
       }
       const pedido: Pedido = {
         numero, pessoa: gestor.pessoa, lista: caso.lista, caso: caso.id, vista: caso.vista, loja: caso.lojaId,
-        valor_minor: caso.valorMinor, moeda: caso.moeda, resposta: opcao.comando, verificado, motivo,
+        valor_minor: caso.valorMinor, moeda: caso.moeda, resposta: opcao.comando, verificado,
+        valor_visto_minor: visto, prova: provou, motivo,
       };
       const texto = textoDoPedido(pedido);
       return [200, paginaDaAssinatura(nonce, caso, opcao, pedido, texto, desafioDo(texto), entrada.sitio.nome), true];

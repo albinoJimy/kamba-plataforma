@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652), a rede privada (KAM-653) e as decisões de uma só pessoa (KAM-654) estão programados e ensaiados. Faltam as de duas (KAM-655). Os processos `src/gestao.ts` e `src/gestao-porteiro.ts` correm em `staging` desligados, e em produção não correm |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652), a rede privada (KAM-653), as decisões de uma só pessoa (KAM-654) e as de duas (KAM-655) estão programados e ensaiados. Os processos `src/gestao.ts` e `src/gestao-porteiro.ts` correm em `staging` desligados, e em produção não correm |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -120,7 +120,20 @@ totais das vendas também: uma loja que vende durante a leitura não recusa a re
 dinheiro, levantar uma suspensão ou retomar pede o que a consola pede hoje: duas pessoas diferentes, ou outra que não a
 primeira.
 
-A segunda pessoa vê que há uma primeira, e escreve a prova dela sem lhe ser mostrada a da primeira. Não há decisões em lote,
+As duas pessoas impõe-nas a base, e as aprovações da consola e da página somam-se: a mesma pessoa nos dois lados conta uma vez.
+Recusar e voltar a parar são de uma pessoa só, e isso lê-se antes de assinar.
+
+A segunda pessoa vê que há uma primeira, quem foi e quando, e escreve a prova dela sem lhe ser mostrada a da primeira: a base não
+a entrega à página. Ao levantar a suspensão de uma loja, o ecrã só diz que tem de ser outra pessoa, e a base recusa quem suspendeu. Se a primeira aprovar enquanto a segunda lê, ou no mesmo instante, a resposta da segunda recusa-se e ela lê outra vez. Para:
+
+- **libertar um pagamento**, cada uma que aprova aqui escreve o valor que viu entrar. A consola não o pede. A base compara-o com o que a loja disse ter recebido, que com
+  uma parte já paga não é o valor do pedido. Um valor diferente não aprova nada, e fica guardado com a assinatura;
+- **retomar as confirmações**, cada uma diz qual das três provas do número viu.
+
+Quem já aprovou lê que falta a outra, e o caso deixa de contar para ela. Depois de decidido, fica sete dias na lista (*proposta*),
+só com quem decidiu.
+
+Não há decisões em lote,
 salvo as mudanças da conta da mesma loja, que se respondem juntas desde o KAM-650.
 
 Os textos da página são próprios, com acentos. Um ensaio compara os tipos de caso da página com os da consola, e falha se
@@ -144,9 +157,8 @@ faltar algum. Um tipo desconhecido mostra-se na mesma, com o pedido de o tratar 
 Na página ficam: casos, nomes, anomalias, limitações, lojas por nascer, pagamentos retidos, parar e retomar, documentos dos
 registos, mensalidades e custos.
 
-Do KAM-654 já lá estão as decisões de **uma** pessoa: todas as respostas aos casos menos levantar uma suspensão, aprovar e recusar
-nomes, dar uma anomalia por vista, limitar ou não uma loja, repetir a criação de uma loja, recusar um pagamento retido, e parar as
-confirmações de uma loja inteira. Parar só uma pessoa da loja faz-se na consola.
+Do KAM-654 e do KAM-655 já lá estão todas as respostas aos casos, aprovar e recusar nomes, dar uma anomalia por vista, limitar ou não uma loja, repetir a criação de uma loja, libertar e recusar
+um pagamento retido, e parar e retomar as confirmações de uma loja inteira. Parar só uma pessoa da loja faz-se na consola.
 
 **Emitir convites** (`convidar`) fica na consola enquanto a chave que os assina for a mesma que assina as sessões do registo.
 Dar essa chave à página abria uma porta nova. O KAM-657 só os traz com uma chave só para convites.
@@ -164,7 +176,7 @@ Com a página, a KAMBÁ fica com **mais** por onde ser atacada do que hoje. O qu
 | Há mais um servidor de páginas, com dependências de terceiros | Rede privada, papel que só lê, decisão noutro processo | Quem tomar conta da página lê tudo o que ela lê, e fica na auditoria em nome de quem tiver sessão aberta |
 | O navegador e as extensões vêem o que a pessoa vê | Nada de conteúdo externo, e recomendação de um perfil do navegador sem extensões | Uma extensão maliciosa pode mudar o que se lê |
 | Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Nem precisa do caso: pode dar uma decisão a assinar a quem julga que está só a **entrar**, porque o gesto é o mesmo. Com a página tomada, enganam-se as duas pessoas. Fica o rasto: o texto assinado diz o que foi, e a pessoa pode negá-lo |
-| É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, sem decisões em lote | Ninguém impede quem quiser carregar sem ler |
+| É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, o valor visto sem a página o sugerir, sem decisões em lote | Ninguém impede quem quiser carregar sem ler, nem quem copie o valor do pedido, que se lê no caso. Na consola, a segunda pessoa continua a ler o que a primeira escreveu |
 | Uma sessão aberta num computador destrancado mostra os casos | A sessão acaba sozinha, e decidir pede a chave outra vez | Quem lá se sentar lê até a sessão acabar |
 | A rede privada tem de existir para pessoas, e cada aparelho dela é uma porta | Cada aparelho só chega ao nome da página, e tira-se um a um | O ficheiro da rede privada copia-se. Sozinho não entra na página |
 | Quem tomar a página pode tentar prender o que a consola usa, e a consola é o recurso para esse dia | A página não escreve na cadeia de auditoria, não chega aos trincos da base, e tem um tecto de quatro ligações que não pode mudar. Ensaiado com as quatro a prender | Gasta processador e disco da base, como qualquer serviço. Uma leitura chega à cadeia de auditoria cerca de um minuto depois |
@@ -232,3 +244,4 @@ CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços pri
 | 1.2 | Janeiro 2027 | §2, §3 e §4: a entrada com chave está programada (KAM-652), com os limites dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Janeiro 2027 | §7: a rede privada, a entrada própria e o certificado, com o que se aceita (KAM-653). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Janeiro 2027 | §2, §4, §5 e §6: as decisões de uma pessoa estão programadas, com a assinatura de cada uma e o que se aceita (KAM-654). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Janeiro 2027 | §4, §5 e §6: as decisões de duas pessoas estão programadas, com o valor visto e a prova de cada uma (KAM-655). | Equipa KAMBÁ (redigido por agente) |

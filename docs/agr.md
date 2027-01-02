@@ -3434,8 +3434,8 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
 | 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
 | 1.135 | 2027-01-02 | KAM-669 | §7-J: as duas frases de compra que não se tomam por perigo, e o número do modelo no turno |
-| 1.137 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.2 |
-| 1.138 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |
-| 1.139 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
-| 1.140 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
-| 1.141 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |
+| 1.136 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.2 |
+| 1.137 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |
+| 1.138 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
+| 1.139 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
+| 1.140 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |

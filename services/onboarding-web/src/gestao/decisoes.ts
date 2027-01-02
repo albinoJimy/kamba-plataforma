@@ -1,5 +1,5 @@
 /**
- * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654).
+ * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654, KAM-655).
  *
  * Aqui não há base nem rede: usam-no a página, que prepara o texto, e o porteiro (`./porteiro.ts`), que o confere outra vez
  * sem confiar nela. A lista fechada que manda é a da `platform.gestao_decidir`.
@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 
-import type { Lista } from "./textos.ts";
+import { type Lista, PROVAS, type Prova } from "./textos.ts";
 
 interface Regra {
   readonly listas: readonly Lista[];
@@ -17,13 +17,16 @@ interface Regra {
   readonly semVerificar?: true;
 }
 
-/** As respostas que se dão aqui. As outras levam duas pessoas ou não se desfazem, e ficam na consola. */
+/** As respostas que se dão aqui. As duas pessoas impõe-nas a base. O que não está aqui fica na consola. */
 export const DECIDE_SE_AQUI = {
   "soltar-numero": { listas: ["casos"], maximo: 120 },
   "manter-numero": { listas: ["casos"], maximo: 120 },
   visto: { listas: ["casos"], maximo: 120 },
   "suspender-loja": { listas: ["casos"], maximo: 120, semVerificar: true },
   "nao-suspender": { listas: ["casos"], maximo: 120 },
+  "levantar-suspensao": { listas: ["casos"], maximo: 120 },
+  libertar: { listas: ["retidos"], maximo: 300 },
+  retomar: { listas: ["paradas"], maximo: 300 },
   recusar: { listas: ["retidos"], maximo: 300 },
   "anomalia-vista": { listas: ["anomalias"], maximo: 300 },
   "nao-limitar": { listas: ["limitacoes"], maximo: 120 },
@@ -49,14 +52,19 @@ export interface Pedido {
   readonly moeda: string | null;
   readonly resposta: string;
   readonly verificado: boolean;
+  /** O valor que a pessoa viu entrar, e só ao libertar. A base compara-o com o que a loja disse ter recebido. */
+  readonly valor_visto_minor: number | null;
+  /** Como provou de quem é o número, e só ao retomar. */
+  readonly prova: string | null;
   readonly motivo: string;
 }
 
 /** Uma só maneira de o escrever: o que se assina é este texto, letra por letra. */
 export const textoDoPedido = (p: Pedido): string =>
   JSON.stringify({
-    v: 1, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
-    valor_minor: p.valor_minor, moeda: p.moeda, resposta: p.resposta, verificado: p.verificado, motivo: p.motivo,
+    v: 2, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
+    valor_minor: p.valor_minor, moeda: p.moeda, resposta: p.resposta, verificado: p.verificado, valor_visto_minor: p.valor_visto_minor,
+    prova: p.prova, motivo: p.motivo,
   });
 
 /** O desafio que a chave assina. */
@@ -78,8 +86,21 @@ export function lerPedido(texto: string): Pedido | null {
     regra !== undefined && regra.listas.includes(p.lista as Lista) && [p.numero, p.pessoa, p.motivo].every((x) => typeof x === "string")
     && [p.caso, p.loja].every((x) => ID.test(x)) && /^[0-9a-f]{64}$/.test(p.vista)
     && (p.valor_minor === null || Number.isSafeInteger(p.valor_minor)) && (p.moeda === null || /^[A-Z]{3}$/.test(p.moeda))
-    && typeof p.verificado === "boolean" && (p.verificado || regra.semVerificar === true) && motivoServe(p.resposta, p.motivo);
+    && typeof p.verificado === "boolean" && (p.verificado || regra.semVerificar === true)
+    && (p.resposta === "libertar" ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
+    && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null) && motivoServe(p.resposta, p.motivo);
   return serve ? p : null;
+}
+
+export const provaDe = (prova: string): Prova | undefined => (Object.hasOwn(PROVAS, prova) ? (prova as Prova) : undefined);
+
+/** O valor que a pessoa escreveu, em cêntimos: «24 000», «24.000,50 Kz». O que se possa ler de duas maneiras não serve. */
+export function valorEscrito(escrito: string): number | null {
+  const limpo = escrito.replace(/[\s\u00a0\u202f]+/gu, " ").trim().replace(/ ?(?:kz|aoa)$/i, "");
+  const lido = /^(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(limpo);
+  if (lido === null) return null;
+  const minor = Number((lido[1] as string).replace(/[ .]/g, "") + (lido[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
 
 /** As regras da consola: nem curto, nem comprido, nem com nove algarismos seguidos. E nada que não se veja. */
@@ -89,9 +110,10 @@ export function motivoServe(resposta: string, motivo: string): boolean {
     && !/(?:[0-9][ .-]*){9}/.test(motivo) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(motivo);
 }
 
-/** O que deu: `feito` já vale, `a_aplicar` chega à loja dentro de minutos, `nada` não mudou nada, `repetida` pode ter ficado da primeira vez. */
+/** O que deu: `feito` já vale, `a_aplicar` chega à loja dentro de minutos, `nada` não mudou nada, `falta_outra` guardou a sua aprovação e
+ * espera por outra pessoa, `repetida` pode ter ficado da primeira vez. */
 export interface Desfecho {
-  readonly como: "feito" | "a_aplicar" | "nada" | "repetida";
+  readonly como: "feito" | "a_aplicar" | "nada" | "falta_outra" | "repetida";
   readonly texto: string;
 }
 
@@ -115,6 +137,16 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   assinatura_repetida: { como: "repetida", texto: "Não conta duas vezes, e valeu o que deu da primeira. Veja como ficou o caso." },
   recusado: { como: "feito", texto: "O pedido volta a esperar pagamento. O dono só sabe quando escrever à loja, e o cliente só se a conversa dele ainda estiver aberta." },
   recusado_expirada: { como: "feito", texto: "O pedido já tinha fechado por prazo, e fica fechado. Ninguém avisa o cliente." },
+  pago: { como: "feito", texto: "O pedido ficou pago, e não se desfaz. O cliente e a loja são avisados." },
+  falta_a_segunda_pessoa: { como: "feito", texto: "A KAMBÁ já libertou, e falta a segunda pessoa da loja. Diga ao dono que escreva à loja, para o pedido de confirmação sair. Não diga ao cliente que está pago." },
+  falta_outra_pessoa: { como: "falta_outra", texto: "Ainda nada mudou: falta outra pessoa, com a chave dela, e a verificar por si. A sua aprovação não conta duas vezes." },
+  valor_diferente: nada("O valor que escreveu não é o que a loja disse ter recebido. Confira outra vez. Se o cliente pagou em partes, conta só a entrada que falta confirmar, e não a soma. Se não for isso, fale com a loja antes de responder."),
+  sem_confirmador: nada("Este pagamento já não se pode libertar, só recusar: quem o confirmou já não o pode fazer, ou o valor já não chega para o pedido."),
+  suspenso: nada("As confirmações desta loja, ou de quem confirmou, estão paradas. Enquanto estiverem, só se pode recusar. Veja em «Confirmações paradas» porquê."),
+  fora_do_prazo: nada("O pedido já fechou por prazo, e um valor destes pede duas pessoas da loja. Só se pode recusar. Se o dinheiro entrou, a loja devolve-o ou combina um pedido novo."),
+  levantada: { como: "feito", texto: "Volta a poder confirmar-se, se nada mais estiver parado: veja em «Confirmações paradas». Diga ao dono que escreva «olá» à loja, para receber os pagamentos que esperam por ele." },
+  nao_suspensa: nada("Estas confirmações já não estão paradas. Alguém já as retomou."),
+  suspensao_a_levantar: { como: "a_aplicar", texto: `Dentro de minutos a loja volta a vender, se nada mais a parar. ${AVISE_O_DONO}` },
   nao_retido: nada("Este pagamento já não está retido. Alguém já o decidiu."),
   loja_suspensa: { como: "feito", texto: "Ninguém confirma pagamentos nesta loja até duas pessoas retomarem. Os que estão abertos ficam por confirmar, e não expiram. Se alguém estava a registar a segunda pessoa da loja, esse registo cancelou-se." },
   ja_suspensa: nada("As confirmações desta loja já estavam paradas. Veja em «Confirmações paradas» quem as parou."),

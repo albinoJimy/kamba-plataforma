@@ -41640,6 +41640,79 @@ entradas:
     nomes_nota:
       - "SELECT"
     variantes_literais: []
+  - seccao: "3.243"
+    conceito: "O valor que cada pessoa viu entrar"
+    canonico: "valor_visto_minor, no texto de gestao_assinaturas.pedido"
+    literais:
+      - "valor_visto_minor"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "valor_visto_minor"
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "valor_declarado_minor"
+      - "valor_diferente"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Como provou o número"
+    canonico: "prova, no mesmo texto"
+    literais:
+      - "prova"
+    nomes:
+      - "prova"
+    nomes_nota:
+      - "presencial"
+      - "documento"
+      - "chamada"
+      - "v"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Quando a primeira pessoa aprovou"
+    canonico: "aprovou_em, nas linhas retidos e paradas da platform.breakglass_ler(p_o_que, p_alvo)"
+    literais:
+      - "aprovou_em"
+      - "retidos"
+      - "paradas"
+      - "platform.breakglass_ler(p_o_que, p_alvo)"
+    nomes:
+      - "aprovou_em"
+      - "retidos"
+      - "paradas"
+      - "platform.breakglass_ler"
+      - "p_o_que"
+      - "p_alvo"
+    nomes_nota:
+      - "aprovou"
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "Se o pedido já tem uma parte paga"
+    canonico: "parte_paga, nas linhas retidos da mesma função"
+    literais:
+      - "parte_paga"
+      - "retidos"
+    nomes:
+      - "parte_paga"
+      - "retidos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.243"
+    conceito: "O que se decidiu há pouco"
+    canonico: "platform.gestao_decididos(p_lista)"
+    literais:
+      - "platform.gestao_decididos(p_lista)"
+    nomes:
+      - "platform.gestao_decididos"
+      - "p_lista"
+    nomes_nota:
+      - "como"
+      - "libertado"
+      - "recusado"
+      - "retomada"
+      - "quem"
+      - "platform.gestao_leitura_linhas"
+      - "p_lista"
+      - "p_chave"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -44743,6 +44816,23 @@ tabelas:
     assinatura: "platform.gestao_assinaturas_ler(p_desde)"
     seccao: "3.242"
     conceito: "Conferi-las mais tarde"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas:
+      - "p_o_que"
+      - "p_alvo"
+    aberta: false
+    assinatura: "platform.breakglass_ler(p_o_que, p_alvo)"
+    seccao: "3.243"
+    conceito: "Quando a primeira pessoa aprovou"
+  - nome: "gestao_decididos"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+    aberta: false
+    assinatura: "platform.gestao_decididos(p_lista)"
+    seccao: "3.243"
+    conceito: "O que se decidiu há pouco"
 
 dominios:
   - coluna: "consent_event.purpose"

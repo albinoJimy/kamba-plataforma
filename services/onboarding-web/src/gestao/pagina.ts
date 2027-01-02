@@ -5,8 +5,8 @@
  * Nada de fora, e só as páginas que falam com a chave têm um guião: a CSP é a mais fechada que cada página aguenta.
  */
 
-import { type Desfecho, type Pedido, regraDe } from "./decisoes.ts";
-import { type Caso, type Facto, type Lista, type Resposta, NOME_DA_LISTA, dia, dinheiro, idade } from "./textos.ts";
+import { type Desfecho, type Pedido, provaDe, regraDe } from "./decisoes.ts";
+import { type Caso, type Facto, type Lista, type Resposta, NOME_DA_LISTA, PROVAS, dia, dinheiro, idade } from "./textos.ts";
 
 class Seguro {
   readonly texto: string;
@@ -81,7 +81,7 @@ ${comCasos.map(([lista, casos]) => html`<section><h2>${NOME_DA_LISTA[lista]}</h2
 const factosDe = (factos: readonly Facto[]): Seguro => html`<dl>${factos.map(([nome, valor]) => html`<div><dt>${nome}</dt><dd>${valor || "não se sabe"}</dd></div>`)}</dl>`;
 const caminhoDe = (c: Caso, r: Resposta): string => `/decidir/${c.lista}/${encodeURIComponent(c.id)}/${r.comando}`;
 
-/** `decide` diz se a página consegue entregar uma resposta. Sem isso, e no que pede duas pessoas, diz-se o comando da consola. */
+/** `decide` diz se a página consegue entregar uma resposta. Sem isso, diz-se o comando da consola. */
 export function paginaDoCaso(nonce: string, pessoa: string, c: Caso, decide: boolean): string {
   const aqui = (r: Resposta): boolean => decide && regraDe(r.comando) !== undefined;
   const consola = c.respostas.some((r) => !aqui(r));
@@ -148,11 +148,21 @@ export function paginaDaLinha(nonce: string, linha: string): string {
 }
 
 const cabeca = (c: Caso, r: Resposta): Seguro =>
-  html`<div><p class="leve">${c.loja || "sem nome"} · ${c.titulo}</p><h1>${r.nome}</h1><p>${r.efeito}</p></div>`;
+  html`<div><p class="leve">${c.loja || "sem nome"} · ${r.comando === "libertar" ? "Pagamento retido" : c.titulo}</p><h1>${r.nome}</h1><p>${r.efeito}</p><p class="leve">${r.quem}</p></div>`;
 const voltarAoCaso = (c: Caso): Seguro => html`<p><a href="/caso/${c.lista}/${encodeURIComponent(c.id)}">Voltar ao caso, sem responder</a></p>`;
 
+/** O que só uma resposta pede. Ao libertar não se mostra o valor do pedido: quem o lê tende a repeti-lo. */
+function pergunta(r: Resposta, antes: { readonly valor: string; readonly prova: string }): Parte {
+  if (r.comando === "libertar") {
+    return html`<label>O valor que viu entrar, em kwanzas<input name="valor" value="${antes.valor}" required maxlength="24" inputmode="decimal" autocomplete="off"></label>
+<p class="leve">Copie-o do extracto do banco, ou do que a loja lhe provou se foi em dinheiro. Se o cliente pagou em partes, só a entrada que falta confirmar, e não a soma. Exemplo: 1 500,50</p>`;
+  }
+  return r.comando !== "retomar" ? "" : html`<label>Como provou de quem é o número<select name="prova" required><option value="">Escolha</option>
+${Object.entries(PROVAS).map(([p, nome]) => html`<option value="${p}"${p === antes.prova ? " selected" : ""}>${nome}</option>`)}</select></label>`;
+}
+
 /** O que a pessoa leu vai no formulário, para se lhe mostrar o que mudou se o caso mudar enquanto escreve. */
-export function paginaDoMotivo(nonce: string, pessoa: string, c: Caso, r: Resposta, antes: { readonly motivo: string; readonly erro: string }): string {
+export function paginaDoMotivo(nonce: string, pessoa: string, c: Caso, r: Resposta, antes: { readonly motivo: string; readonly valor: string; readonly prova: string; readonly erro: string }): string {
   const maximo = regraDe(r.comando)?.maximo ?? 0;
   const verifica = regraDe(r.comando)?.semVerificar !== true;
   return folha(nonce, r.nome, pessoa, html`${cabeca(c, r)}
@@ -161,6 +171,7 @@ ${c.factos.length === 0 ? "" : html`<section><h2>O caso agora</h2>${factosDe(c.f
 ${verifica && c.antes.length > 0 ? html`<section><h2>Antes de decidir</h2><ol>${c.antes.map((p) => html`<li>${p}</li>`)}</ol></section>` : ""}
 <form class="ficha" method="post" action="${caminhoDe(c, r)}">
 <input type="hidden" name="vista" value="${c.vista}"><input type="hidden" name="lido" value="${JSON.stringify(c.factos)}">
+${pergunta(r, antes)}
 <label class="frase">O que viu, e porque decide assim<input class="frase" name="motivo" value="${antes.motivo}" required minlength="5" maxlength="${maximo}" autocomplete="off"></label>
 <p class="leve">Até ${maximo} letras, e fica guardado. Sem números de telefone nem IBAN.</p>
 ${verifica ? html`<label class="marca"><input type="checkbox" name="verificado" value="sim" required>Fiz as verificações que estão aqui em cima.</label>` : ""}
@@ -184,16 +195,18 @@ const ASSINAR = ENTRAR.slice(0, ENTRAR.lastIndexOf("\nsetTimeout("));
 export function paginaDaAssinatura(nonce: string, c: Caso, r: Resposta, p: Pedido, texto: string, desafio: string, nome: string): string {
   return folha(nonce, "Confirme antes de assinar", p.pessoa, html`<div><h1>Confirme antes de assinar</h1><p>É isto que a sua chave vai assinar, em seu nome.</p></div>
 <section>${factosDe([["Decisão", r.nome], ["Loja", c.loja || "sem nome"], ["Caso", c.titulo],
-    ...(p.valor_minor === null ? [] : [["Valor", dinheiro(p.valor_minor, p.moeda)] as Facto]),
+    ...(p.valor_minor === null ? [] : [["Valor do pedido", dinheiro(p.valor_minor, p.moeda)] as Facto]),
+    ...(p.valor_visto_minor === null ? [] : [["Valor que viu entrar", dinheiro(p.valor_visto_minor, p.moeda)] as Facto]),
+    ...(p.prova === null ? [] : [["Como provou o número", PROVAS[provaDe(p.prova) ?? "presencial"]] as Facto]),
     ["O que escreveu", p.motivo], ...(p.verificado ? [["Verificações", "disse que as fez"] as Facto] : [])])}</section>
-<section class="espera"><h2>O que acontece</h2><p>${r.efeito}</p></section>
+<section class="espera"><h2>O que acontece</h2><p>${r.efeito}</p><p>${r.quem}</p></section>
 <form id="chave" class="ficha" method="post" action="/assinar" data-desafio="${desafio}" data-nome="${nome}">
 <input type="hidden" name="pedido" value="${texto}">${campos("credencial", "cliente", "autenticador", "assinatura")}
 <button id="usar">Assinar com a chave</button><p id="erro" class="urgente" role="alert" hidden></p></form>
 <p class="leve">Tem cinco minutos. Referência do caso: <code>${c.id}</code></p>${voltarAoCaso(c)}${guiao(nonce, ASSINAR)}`);
 }
 
-const COMO: Record<Desfecho["como"], string> = { feito: "Feito", a_aplicar: "Decidido, e ainda por aplicar", nada: "Nada mudou", repetida: "Esta resposta já tinha sido entregue" };
+const COMO: Record<Desfecho["como"], string> = { feito: "Feito", a_aplicar: "Decidido, e ainda por aplicar", nada: "Nada mudou", falta_outra: "A sua aprovação ficou", repetida: "Esta resposta já tinha sido entregue" };
 export function paginaDoDesfecho(nonce: string, pessoa: string, d: Desfecho, p: Pedido): string {
   return folha(nonce, COMO[d.como], pessoa, html`<div><h1>${COMO[d.como]}</h1><p>${d.texto}</p></div>
 ${d.como === "nada" || d.como === "repetida" ? html`<p><a href="/caso/${p.lista}/${p.caso}">Ver o caso outra vez</a></p>` : ""}

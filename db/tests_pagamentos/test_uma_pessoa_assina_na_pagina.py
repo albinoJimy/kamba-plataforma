@@ -178,7 +178,7 @@ class TestOsCasos(_DosDoisLados, so_as_sementes(casos.TestResponderAosCasos)):
 
     def test_o_que_fica_na_consola_recusa_se(self) -> None:
         _loja, caso = self.conta()
-        for lista, resposta in (("retidos", "libertar"), ("paradas", "retomar"), ("casos", "levantar-suspensao"),
+        for lista, resposta in (("paradas", "libertar"), ("casos", "retomar"), ("retidos", "levantar-suspensao"),
                                 ("por-nascer", "desfazer-loja"), ("mortos", "descartar"), ("nomes", "visto"), ("casos", "recusar"), ("casos", None)):
             with self.subTest(resposta=resposta), self.assertRaises(pg8000.dbapi.Error) as erro:
                 self.decide(*self.chave.assinar(self.pedido("casos", caso, resposta) if lista == "casos" else self.pedido("casos", caso, resposta).replace('"lista":"casos"', f'"lista":"{lista}"')))
@@ -396,16 +396,15 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
         self.semente.execute("SELECT prosrc FROM pg_proc WHERE proname = 'gestao_decidir'")
         corpo = self.semente.fetchone()[0]
         proprios = set(re.findall(r"(?:RETURN|v_desfecho :=) '([a-z_]+)'", corpo))
-        self.assertEqual(proprios, {"assinatura_repetida", "caso_fora_da_lista", "caso_mudou"})
+        self.assertEqual(proprios, {"assinatura_repetida", "caso_fora_da_lista", "caso_mudou", "valor_diferente"})
         # E a pagina diz em portugues tudo o que a base lhe pode responder.
         self.semente.execute("SELECT string_agg(prosrc, ' ') FROM pg_proc WHERE proname = ANY(%s)", (
-            ["retido_decidir", "confirmacoes_suspender", "anomalia_marcar_vista", "revisao_limitacao_decidir", "revisao_nome_decidir",
+            ["retido_decidir", "confirmacoes_suspender", "confirmacoes_levantar", "anomalia_marcar_vista", "revisao_limitacao_decidir", "revisao_nome_decidir",
              "revisao_saga_decidir", "revisao_caso_responder"],))
         da_base = set(re.findall(r"'([a-z_]+)'", self.semente.fetchone()[0])) & set(bg.DESFECHOS)
         so_na_consola = {
-            # Libertar, desfazer uma loja, levantar uma suspensao e parar uma so pessoa.
-            "pago", "falta_a_segunda_pessoa", "falta_outra_pessoa", "sem_confirmador", "suspenso", "fora_do_prazo", "loja_a_desfazer",
-            "suspensao_a_levantar", "pessoa_suspensa", "pessoa_desconhecida",
+            # Desfazer uma loja e parar uma so pessoa.
+            "loja_a_desfazer", "pessoa_suspensa", "pessoa_desconhecida",
             # Uma especie de caso com o mesmo nome de um desfecho.
             "conta_confirmada"}
         textos = (Path(__file__).resolve().parents[2] / "services/onboarding-web/src/gestao/decisoes.ts").read_text(encoding="utf-8")

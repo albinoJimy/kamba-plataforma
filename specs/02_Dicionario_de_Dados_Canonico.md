@@ -7984,6 +7984,18 @@ nível 2, que precisa de dados do Piloto.
 | Conferi-las mais tarde | `platform.gestao_assinaturas_ler(p_desde)` | — | *proposta*. Só o `kamba_audit`. Diz também as que a cadeia guarda e já não estão na tabela. Confere-as o `db/assinaturas.py` |
 | Ver essas linhas da cadeia | a política `gestao_assinou`, na `platform.audit_log` | — | *proposta*. `SELECT` para o dono das funções, só nas linhas `gestao/assinou/` da plataforma |
 
+### 3.243 As decisões de duas pessoas na página dos gestores (KAM-655)
+
+*Emenda 1.387, **proposta**.* O desenho está em `../docs/gestao.md` §4. DDL na revisão `0230`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O valor que cada pessoa viu entrar | `valor_visto_minor`, no texto de `gestao_assinaturas.pedido` | — | *proposta*. Só ao libertar. Compara-se com o `valor_declarado_minor` da confirmação retida. Se for outro, o desfecho é `valor_diferente`, e nada se aprova |
+| Como provou o número | `prova`, no mesmo texto | — | *proposta*. Só ao retomar: `presencial`, `documento` ou `chamada`, as da suspensão. O texto passa a `v` = 2 |
+| Quando a primeira pessoa aprovou | `aprovou_em`, nas linhas `retidos` e `paradas` da `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. À página, o `aprovou` chega só com o nome de quem foi |
+| Se o pedido já tem uma parte paga | `parte_paga`, nas linhas `retidos` da mesma função | — | *proposta*. Booleano. Com ela, o valor retido não é o do pedido, e a página di-lo sem dizer quanto é |
+| O que se decidiu há pouco | `platform.gestao_decididos(p_lista)` | — | *proposta*. Retidos e paragens decididos há menos de sete dias, com `como` (`libertado`, `recusado` ou `retomada`) e `quem`. Só a `platform.gestao_leitura_linhas(p_lista, p_chave)` a chama |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8390,4 +8402,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.384 | Janeiro 2027 | **Emenda (*proposta*), KAM-669: o número do perigo fica no turno.** §3.224: `grau_de_perigo` no `guard`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.385 | Janeiro 2027 | **Emenda (*proposta*), KAM-439: o plano pago e o que pede o nível 2.** §3.241 nova: o plano `vendedor`, os `patamaresDoNivel2`, a `platform.loja_mudar_plano` e o limite de criar uma encomenda. DDL na revisão `0228`. | Equipa KAMBÁ (redigido por agente) |
 | 1.386 | Janeiro 2027 | **Emenda (*proposta*), KAM-654: as decisões assinadas na página dos gestores.** §3.242 nova: o serviço `gestao-porteiro`, o papel dele, a função que decide, a tabela das assinaturas, a política da `audit_log` e as variáveis. DDL na revisão `0229`. | Equipa KAMBÁ (redigido por agente) |
+| 1.387 | Janeiro 2027 | **Emenda (*proposta*), KAM-655: as decisões de duas pessoas na página dos gestores.** §3.243 nova: o valor visto e a prova no texto assinado, quando aprovou a primeira pessoa, e a função do que se decidiu há pouco. DDL na revisão `0230`. | Equipa KAMBÁ (redigido por agente) |
 | 1.388 | Janeiro 2027 | **Emenda (*proposta*), KAM-670: o cliente vê o que a loja vende.** §3.125: a linha `menu:vende` e dois valores do registo da entrada. §3.135: o filtro `categorias` = `todas` e a chave `da_loja` da `ajuda`. §3.31: a versão 1.31.2 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
