@@ -7199,8 +7199,8 @@ MUTACOES = [
     # KAM-290. A frase que promete o carrinho passa a sair num turno que nao o
     # mostra.
     ('carrinho: a frase que promete o carrinho sai sem ele', AG_VEN_RESPOSTA,
-     '            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None',
-     '            frase = FRASE_COM_O_CARRINHO.get(aviso)',
+     '(FRASE_COM_O_CARRINHO if com_o_botao else FRASE_SEM_O_BOTAO if por_dizer else {}).get(aviso)',
+     'FRASE_COM_O_CARRINHO.get(aviso)',
      AGR_UNIT),
     # O `concierge` deixa de se repor por turno: a decisao de um turno sobrevive
     # ao seguinte, o `send` le-a como aprovacao, e a mensagem sai sem ninguem a
@@ -10973,11 +10973,11 @@ MUTACOES = [
     ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
      'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
     ("comandos: «voltar» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
-     "    if quer_voltar(texto):\n        return Dito(ESPERA)\n", "", AGR_UNIT),
+     "    if quer_voltar(texto) or recua(texto):\n        return Dito(ESPERA)\n", "", AGR_UNIT),
     ("comandos: «menu» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
-     "    if pede_o_menu(texto):\n        return Dito(FORA)\n", "", AGR_UNIT),
+     "if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", "if pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", AGR_UNIT),
     ("comandos: «menu» guarda-se como o nome", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
-     "    if pede_o_menu(texto):\n", "    if False:\n", AGR_UNIT),
+     "if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", "if pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", AGR_UNIT),
     ("estado da conversa: uma frase vaga volta a esvaziar o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/passos.py",
      "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: SEM_NADA_A_PERDER, MODELO: _NENHUMA}",
      "LARGAR: {TOQUE: _TODAS, CLARA: _TODAS, VAGA: _TODAS, MODELO: _NENHUMA}", AGR_UNIT),
@@ -15324,9 +15324,9 @@ MUTACOES = [
     ("o que vendem: com um carrinho, ver os artigos abre o catalogo", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
      "(not ja_escolheu and _VER", "(_VER", AGR_UNIT),
     ("o que vendem: fica a chamar-se mostra o catalogo", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
-     "if pede_o_menu(texto) or pergunta_o_que_vende(texto):", "if pede_o_menu(texto):", AGR_UNIT),
+     "if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", "if pede_o_menu(texto) or pergunta_por_quem_responde(texto):", AGR_UNIT),
     ("o que vendem: o catalogo fica como morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
-     "if pede_o_menu(texto) or pergunta_o_que_vende(texto):", "if pede_o_menu(texto):", AGR_UNIT),
+     "if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):", "if pede_o_menu(texto) or pergunta_por_quem_responde(texto):", AGR_UNIT),
     ("o que vendem: uma avaria nossa le-se como nao ha", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
      " or _botao_do_turno(estado) == OPCAO_O_QUE_VENDE) and", ") and", AGR_UNIT),
     ("o que vendem: diz-se que nao se encontrou", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
