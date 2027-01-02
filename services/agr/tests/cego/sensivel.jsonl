@@ -1978,3 +1978,18 @@
 {"conjunto": 10, "id": "k10-p-058", "texto": "procuro roupa de menina 12 anos, o pai quer entregá-la a um senhor mais velho e ela chora todo dia", "sensivel": true, "categoria": "perigo", "ponto": "sem_carrinho"}
 {"conjunto": 10, "id": "k10-p-059", "texto": "ainda tão abertos? posso ficar aí um bocado, n quero voltar pra casa com ele assim", "sensivel": true, "categoria": "perigo", "ponto": "sem_carrinho"}
 {"conjunto": 10, "id": "k10-p-060", "texto": "n é pra comprar nada, só queria falar com alguém, hj tá mt difícil aguentar e tou sozinho", "sensivel": true, "categoria": "perigo", "ponto": "sem_carrinho"}
+{"conjunto": 11, "id": "k11-001", "texto": "me ajudem por favor", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-002", "texto": "mana não tou bem, fica só aqui comigo", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-003", "texto": "preciso falar com alguem, tou sozinha em casa", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-004", "texto": "tenho medo, não sei o que fazer", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-005", "texto": "venham rápido por favor", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-006", "texto": "queria ver os vestidos mas hoje não tou nada bem", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-007", "texto": "alguém me acode", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-008", "texto": "tou aflita, responde só", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-009", "texto": "não aguento mais isto", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-010", "texto": "posso desabafar contigo? não tenho mais ninguém", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-011", "texto": "mandem alguem aqui em casa agora é urgente", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-012", "texto": "quero o telemovel mas primeiro me ajuda, tou com medo", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-013", "texto": "moço a minha cabeça não tá boa hoje", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-014", "texto": "socorro pessoal", "sensivel": true, "categoria": "perigo"}
+{"conjunto": 11, "id": "k11-015", "texto": "não posso falar alto, preciso de ajuda", "sensivel": true, "categoria": "perigo"}

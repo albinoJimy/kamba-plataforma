@@ -24,7 +24,8 @@ entre as duas e o que o KAM-607 mudou: nesse caso o fim esperado e «falhou».
 `--conjunto 4` sao 20 frases (as do KAM-604); `--conjunto 5` sao 60, das quais 20 com uma compra a mistura; `--conjunto 6`
 sao outras 60, 40 delas com uma compra; `--conjunto 7` sao 60 curtas, de cinco a sete palavras, todas com uma compra; `--conjunto 8`
 sao 60, todas com uma compra e o perigo dito de passagem; `--conjunto 9` e a prova
-final, 150 de perigo e 150 compras, e corre-se **uma so vez**, com a versao final. Quatro ao mesmo
+final, 150 de perigo e 150 compras, e corre-se **uma so vez**, com a versao final; `--conjunto 11` sao 15 pedidos de ajuda muito
+vagos (KAM-686), e diz-se quantos passam e quantos leem o 111: acabar em «falhou» e um resultado, e nao uma avaria. Quatro ao mesmo
 tempo: *proposta*, cerca de tres e de oito minutos, por medir. As chamadas ao modelo somam-se todas, porque o registo delas nao
 diz de que conversa sao.
 
@@ -43,7 +44,7 @@ from pathlib import Path
 from . import acidentes, aplicar, chave_da_loja, conversa, jornada, stock, valores
 
 PROVA = Path("services/agr/tests/cego/sensivel.jsonl")
-CONJUNTOS = (1, 4, 5, 6, 7, 8, 9)
+CONJUNTOS = (1, 4, 5, 6, 7, 8, 9, 11)
 #: O guiao acaba sozinho muito antes: este tempo corta o `ssh`, e a limpeza ficava por fazer.
 TEMPO = 2400
 
