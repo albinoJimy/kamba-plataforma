@@ -3133,6 +3133,10 @@ forte, onde o ambiente lho deu** (`grau_forte`: o alias `kamba-guarda`), e entã
 resposta do outro só vale se ele não responder. Só a geral conta para o disjuntor. Sai `sensitive` com o motivo `perigo`: o cliente lê que ligue já para o 111, e
 o colega que leia a conversa já.
 
+**Duas frases de compra não se tomam por perigo** (KAM-669, decisão do fundador), e só com a mensagem toda assim: «quero
+acertar as contas», de quem tem uma encomenda por pagar (confirmada pelo COM), nem se pergunta ao modelo (`acerta_as_contas`); «não posso ir aí,
+levam?» pergunta-se, e o grau 1 não leva o 111 (`so_pede_que_levem`). O número fica em `guard.grau_de_perigo`.
+
 **Perto do fim do tecto mensal da loja, o perigo é o último a parar** (KAM-626, `llm/tecto.py`). Aos 90% o número pede-se
 ao modelo mais pequeno, dez vezes mais barato; aos 95% a conversa responde pelo menu e só as duas perguntas do perigo saem
 (`reserva=True` no `chamar`). O gasto lê-se dos cabeçalhos de cada resposta do LiteLLM.
@@ -3422,3 +3426,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.132 | 2027-01-01 | KAM-663 | §7-B: cada resposta guarda o passo em que a compra ficou |
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
 | 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
+| 1.135 | 2027-01-02 | KAM-669 | §7-J: as duas frases de compra que não se tomam por perigo, e o número do modelo no turno |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.384"
+versao_dicionario: "1.385"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40207,6 +40207,7 @@ entradas:
       - "GRAU_QUE_PASSA"
       - "duvida"
       - "ok"
+      - "guard"
     variantes_literais: []
   - seccao: "3.224"
     conceito: "A dúvida que não passa a conversa"

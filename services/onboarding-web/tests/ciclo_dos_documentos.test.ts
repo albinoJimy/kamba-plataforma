@@ -5,12 +5,12 @@ import { test } from "node:test";
 
 import { SQL_AVISAR_DO_FECHO, SQL_CALAR_AVISOS_DE_FECHO, SQL_POR_ABANDONAR } from "../src/lote/documentos/abandono.ts";
 import { VARIAVEL_DO_ABANDONO, abandonoLigado } from "../src/lote/documentos/montagem.ts";
-import { CicloDosDocumentos, LIMPEZA, SQL_ABANDONAR } from "../src/lote/documentos/ciclo.ts";
+import { ASSINATURAS, CicloDosDocumentos, LIMPEZA, SQL_ABANDONAR } from "../src/lote/documentos/ciclo.ts";
 
 const REGISTO = { id: "0f8b7a4e-0000-4000-8000-000000000001", tenant_id: "0f8b7a4e-0000-4000-8000-000000000002" };
 
 /** Uma volta contra uma base que só regista o que lhe pedem. Com `falha`, o fecho do registo dá erro. */
-async function volta(abandono: boolean | undefined, falha = false) {
+async function volta(abandono: boolean | undefined, falha = false, assinaturas = async () => new Date()) {
   const [pedidos, ditos]: [string[], Record<string, unknown>[]] = [[], []];
   const query = async (sql: string, valores?: readonly unknown[]) => {
     pedidos.push(sql);
@@ -26,7 +26,7 @@ async function volta(abandono: boolean | undefined, falha = false) {
     kyc: { purgar: async () => 0 },
     mortos: {},
     mandar: async () => undefined,
-    antivirus: { assinaturas: async () => new Date() },
+    antivirus: { assinaturas },
     log,
     ...(abandono === undefined ? {} : { abandono }),
   } as never).correr();
@@ -59,4 +59,16 @@ test("um fecho que falha diz-se sem a mensagem da base, e a limpeza não conta c
   assert.ok(!JSON.stringify(ditos).includes("923000000"));
   await volta(true);
   assert.ok(LIMPEZA.em !== null && LIMPEZA.em > 1);
+});
+
+test("a idade das assinaturas não desaparece a meio da volta, e desaparece quando o antivírus não responde", async () => {
+  await volta(undefined);
+  let aMeio: string | null = null;
+  await volta(undefined, false, async () => {
+    aMeio = ASSINATURAS.exposicao();
+    return new Date();
+  });
+  assert.match(aMeio ?? "", /^antivirus_assinaturas_age_seconds \d+$/m);
+  await volta(undefined, false, async () => Promise.reject(new Error("sem resposta")));
+  assert.equal(ASSINATURAS.exposicao(), "");
 });

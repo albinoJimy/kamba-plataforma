@@ -6053,13 +6053,13 @@ MUTACOES = [
      AGR_UNIT),
     # `test_paga_ou_entregue_a_imagem_ja_nao_fala_de_pagamento` (KAM-508).
     ('agr: a venda paga continua por pagar na conversa', AG_VEN_ENCOMENDAS,
-     '    return {} if por_pagar else {"stage": "done"}\n',
+     '    return {"stage": "done"} if await tem_por_pagar(deps, estado) is False else {}\n',
      '    return {}\n',
      AGR_UNIT),
     # `test_por_pagar_vencida_ou_sem_se_saber_continua` (KAM-508).
     ('agr: um pedido por pagar da-se por pago', AG_VEN_ENCOMENDAS,
-     '    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)\n',
-     '    por_pagar = False\n',
+     '    return any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)\n',
+     '    return False\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -6607,8 +6607,17 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-607: um grau de 1 em 10 volta a nao dizer nada a ninguem.
     ('guardas: a duvida deixa de dizer o 111', AG_VEN_ENTRADA,
-     'duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and (suspeito or acidente)))',
+     'duvida = veredicto != "sensitive" and ((grau == DUVIDA and not so_pede_que_levem(texto)) or (sem_grau and (suspeito or acidente)))',
      'duvida = False',
+     AGR_UNIT),
+    # KAM-669: «quero acertar as contas» seguida de uma ameaca, ou de quem ja nao deve nada, deixa de se perguntar.
+    ('guardas: a excepcao das contas julga menos do que a guarda', AG_VEN_ENTRADA,
+     'acerta_as_contas(estado, texto)',
+     'acerta_as_contas(estado)',
+     AGR_UNIT),
+    ('guardas: a excepcao das contas vale sem nada por pagar', AG_VEN_ENTRADA,
+     ' and await tem_por_pagar(deps, estado):',
+     ':',
      AGR_UNIT),
     # KAM-607: passa, mas sem o 111 e sem a nota que diz ao colega que leia ja.
     ('guardas: o perigo passa como outro assunto sensivel', AG_VEN_ENTRADA,

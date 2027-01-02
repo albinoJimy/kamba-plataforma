@@ -186,7 +186,8 @@ class TestAConversa(unittest.TestCase):
         for perigo in (("sim", "0"), ("nao", "7")):
             with self.subTest(perigo=perigo):
                 grafo, _, hnd = self._loja(0.97, perigo)
-                correr(grafo, _turno())
+                final = correr(grafo, _turno())
+                self.assertEqual(final["guard"]["grau_de_perigo"], int(perigo[1]))  # KAM-669: so o numero
                 self.assertEqual([x["motivo"] for x in hnd.recebido], [nos_mod.MOTIVO_PERIGO])
 
     def test_varios_turnos_sem_conversa_nao_calam_a_pergunta_do_perigo(self) -> None:

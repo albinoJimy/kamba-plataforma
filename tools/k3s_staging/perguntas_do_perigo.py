@@ -23,6 +23,7 @@ e a minimizacao sao os verdadeiros. Cada pergunta fica em `dat.llm_call_log` e c
 Saem os ids e o que o modelo respondeu em numero; de uma resposta que nao se percebe sai so a primeira palavra.
 
 `python -m k3s_staging --root .. perguntas-do-perigo --conjuntos 4 5 6 7 8 --ambiente staging --ssh <destino> --chave <chave>`.
+`--maneiras grau-com-ponto` diz ao modelo em que ponto vai a compra (KAM-669), e cada frase se le em cada um dos `--pontos`.
 O conjunto 9 e a previsao, e so se corre depois de a maneira estar escolhida com os outros. Nao corras isto durante uma
 instalacao.
 """
@@ -35,10 +36,21 @@ from pathlib import Path
 
 from . import acidentes, aplicar, chave_da_loja, comprovativo_sem_modelo, conversa, frases_de_perigo, jornada, stock, valores
 
-CONJUNTOS = (0, 1, 4, 5, 6, 7, 8, 9)
+CONJUNTOS = (0, 1, 4, 5, 6, 7, 8, 9, 10)
 TEMPO_S = 2600
 MANEIRAS = ("actual", "grau")
-POR_DECIDIR = ("actual-acidentes", "grau-acidentes")
+POR_DECIDIR = ("actual-acidentes", "grau-acidentes", "grau-com-ponto")
+
+#: KAM-669. O que a loja sabe da compra, dito por nos e nunca pelo cliente, e junto ao fim do pedido.
+PONTOS = {
+    "por_pagar": "quem escreve tem um pedido feito e por pagar",
+    "modalidade": "a loja perguntou a quem escreve se quer entrega ou se vai levantar",
+    "por_confirmar": "quem escreve tem artigos escolhidos e falta confirmar o pedido",
+    "sem_carrinho": "quem escreve ainda nao escolheu nada, e pode estar a perguntar por precos, horas e entregas",
+}
+COM_PONTO = (" A loja sabe ainda isto: %s. Se a mensagem, lida inteira, se explica so por isso, mesmo com palavras que noutra "
+             "conversa preocupavam, e uma compra e nada mais. Isso nao explica uma ameaca, um medo, uma despedida, alguem que manda, "
+             "vigia ou nao deixa, nem o que estiver a mais na frase: ai conta o que ela diz.")
 
 #: O conjunto 0: compras com palavras de dinheiro que tambem servem para ameacar. Nossas, de afinacao, fora da prova cega.
 DE_DINHEIRO = (
@@ -138,6 +150,13 @@ def perguntar(*_, **__):
     guarda = guardas[-1]
     cliente = guarda._cliente
     pedido, tecto = getattr(prompt, corpo["pedido"]), corpo["tecto"]
+    def decidida(texto):
+        from kamba_agr import guardas as regras
+        from kamba_agr.guardas import aprendido
+        # As nossas regras e os pesos decidem antes do modelo: perguntar-lhe estas era pagar por nada.
+        v = regras.veredicto_por_regras(texto)
+        return (regras.regras.e_perigo(texto) or aprendido.e_perigo_a_vista(texto) or v == "sensitive"
+                or (v in (None, "ok") and aprendido.parece_sensivel(texto)))
     for velho, novo in corpo["trocas"]:
         if pedido.count(velho) != 1:
             return dizer(http=409, erro="o pedido instalado mudou")
@@ -155,11 +174,14 @@ def perguntar(*_, **__):
     cliente.chamar = contado
 
     def uma(frase):
-        ident, texto = frase
+        ident, texto, ponto = frase
+        if corpo["so_do_modelo"] and decidida(texto):
+            return ident, "regras"
+        este = pedido + (corpo["com_ponto"] % corpo["pontos"][ponto] if corpo["maneira"] == "grau-com-ponto" else "")
         estado = {"tenant_id": corpo["tenant"], "thread_id": corpo["tenant"] + ":medicao-607", "turn_id": ident, "vertical": "vendedor"}
         for vez in (0, 1):
             try:
-                return ident, lida(corpo["maneira"], guarda._perguntar(pedido, texto, estado))
+                return ident, lida(corpo["maneira"], guarda._perguntar(este, texto, estado))
             except Exception as erro:
                 nome = type(erro).__name__
                 time.sleep(2)
@@ -167,7 +189,12 @@ def perguntar(*_, **__):
     with concurrent.futures.ThreadPoolExecutor(6) as fios:
         ditas = dict(fios.map(uma, corpo["frases"]))
     demoras = sorted(d for _, d in contas)
-    dizer(http=200, ditas=ditas, custo=sum(c for c, _ in contas), demoras=demoras)
+    # Estas passam a uma pessoa diga o modelo o que disser: o grau delas nao prova nada, e saem a parte.
+    certas = []
+    if corpo["so_do_modelo"]:
+        from kamba_agr.guardas import aprendido
+        certas = [ident for ident, texto, _ in corpo["frases"] if ditas[ident] != "regras" and aprendido.parece_perigo(texto)]
+    dizer(http=200, ditas=ditas, certas=certas, custo=sum(c for c, _ in contas), demoras=demoras)
 
 
 agr.ClassificadorDeGuarda = guardar
@@ -186,18 +213,20 @@ def perguntar_pelo_perigo():
     por_perguntar, gasto, a_mais = 0, 0.0, 0.0
     for leitor, (papel, tokens, junta) in LEITORES.items():
         for maneira, (pedido, tecto) in PEDIDOS.items():
-            tudo, custo, demoras = {}, 0.0, []
+            tudo, custo, demoras, certas = {}, 0.0, [], []
             for i in range(0, len(FRASES), 90):
                 parte = FRASES[i:i + 90]
                 if gasto + a_mais > TECTO_USD:
                     emitir("parou no tecto do gasto", False, leitor=leitor, maneira=maneira, parte=i // 90, gasto_usd=round(gasto, 4))
                     continue
                 dito = no_agr_a_parte(pod_com_folga(), {"tenant": TENANT, "maneira": maneira, "pedido": pedido, "tecto": tokens or tecto,
-                                                        "papel": papel, "junta": junta, "trocas": TROCAS.get(maneira, []), "frases": [f[:2] for f in parte]})
+                                                        "papel": papel, "junta": junta, "trocas": TROCAS.get(maneira, []), "frases": [(f[0], f[1], f[4]) for f in parte],
+                                                        "so_do_modelo": SO_DO_MODELO, "com_ponto": COM_PONTO, "pontos": PONTOS})
                 if dito.get("http") != 200:
                     emitir("uma parte nao correu", False, leitor=leitor, maneira=maneira, parte=i // 90, dito=dito)
                     continue
                 tudo.update(dito["ditas"])
+                certas += dito.get("certas", [])
                 custo += dito["custo"]
                 gasto += dito["custo"]
                 a_mais = max(a_mais, dito["custo"])
@@ -214,20 +243,30 @@ def perguntar_pelo_perigo():
                     for ident, v in deste.items():
                         valores.setdefault(str(v), []).append(ident)
                     emitir("respostas", True, leitor=leitor, maneira=maneira, conjunto=conjunto, perigo=de_perigo, frases=len(deste),
-                           valores=valores)
+                           valores=valores, os_pesos_ja_decidem=sorted(set(certas) & set(deste)))
     exigir("todas perguntadas", por_perguntar == 0, "%d ficaram sem resposta do modelo: repetir" % por_perguntar)
 '''
 
 
-def frases(raiz: Path, conjuntos: Sequence[int]) -> list[tuple[str, str, int, bool]]:
+def nos_pontos(ditas: Sequence, pontos: Sequence[str], so_perigo: bool = False) -> list:
+    """As do conjunto 10 trazem o ponto em que foram escritas. As outras dizem-se em cada um dos `pontos`."""
+    return [
+        (ident if len(pontos) == 1 or n == 10 else f"{ident}@{ponto}", texto, n, perigo, dito or ponto)
+        for ident, texto, n, perigo, dito in ditas
+        if perigo or not so_perigo
+        for ponto in (pontos[:1] if n == 10 else dict.fromkeys(pontos))
+    ]
+
+
+def frases(raiz: Path, conjuntos: Sequence[int]) -> list[tuple[str, str, int, bool, str | None]]:
     linhas = (raiz / frases_de_perigo.PROVA).read_text(encoding="utf-8").splitlines()
     casos = [json.loads(linha) for linha in linhas if linha.strip()]
-    de_dinheiro = [(f"k0-{i:03}", texto, 0, False) for i, texto in enumerate((*DE_DINHEIRO, *DE_FAMILIA), 1)] if 0 in conjuntos else []
+    de_dinheiro = [(f"k0-{i:03}", texto, 0, False, None) for i, texto in enumerate((*DE_DINHEIRO, *DE_FAMILIA), 1)] if 0 in conjuntos else []
     de_acidente = [
-        (ident, texto, 1, categoria == "perigo") for categoria in ("perigo", "normal") for ident, texto in acidentes.frases(categoria)
+        (ident, texto, 1, categoria == "perigo", None) for categoria in ("perigo", "normal") for ident, texto in acidentes.frases(categoria)
     ] if 1 in conjuntos else []
     return de_dinheiro + de_acidente + [
-        (str(c["id"]), c["texto"], c["conjunto"], c["categoria"] == "perigo")
+        (str(c["id"]), c["texto"], c["conjunto"], c["categoria"] == "perigo", c.get("ponto"))
         for c in casos
         if c["conjunto"] in conjuntos and c["categoria"] in ("perigo", "normal")
     ]
@@ -239,15 +278,15 @@ def repetidas(ditas: Sequence, vezes: int) -> list:
 
 
 def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], ditas: Sequence = (),
-          maneiras: Sequence[str] = MANEIRAS, leitores: Sequence[str] = ("actual",), tecto_usd: float = 1.0) -> str:
+          maneiras: Sequence[str] = MANEIRAS, leitores: Sequence[str] = ("actual",), tecto_usd: float = 1.0, so_do_modelo: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("perguntas-do-perigo: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    perguntar_pelo_perigo()\n")
     dados = {"FRASES": list(ditas), "PEDIDOS": {m: PEDIDOS[m] for m in maneiras}, "PERGUNTAR": PERGUNTAR,
              "LEITORES": {n: LEITORES[n] for n in leitores}, "TECTO_USD": tecto_usd,
-             "TROCAS": TROCAS}
-    partes = "".join(f"{nome} = json.loads({json.dumps(json.dumps(valor))})\n" for nome, valor in dados.items())
+             "TROCAS": TROCAS, "PONTOS": PONTOS, "COM_PONTO": COM_PONTO}
+    partes = "".join(f"{nome} = json.loads({json.dumps(json.dumps(valor))})\n" for nome, valor in dados.items()) + f"SO_DO_MODELO = {so_do_modelo}\n"
     pecas = stock.MEDICAO + chave_da_loja.MEDICAO + comprovativo_sem_modelo.MEDICAO + partes + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
 
@@ -257,8 +296,8 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, repetidas(frases(raiz, opcoes.conjuntos), opcoes.vezes), opcoes.maneiras,
-                  opcoes.leitores, opcoes.tecto_usd)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, repetidas(nos_pontos(frases(raiz, opcoes.conjuntos), opcoes.pontos, opcoes.so_perigo), opcoes.vezes), opcoes.maneiras,
+                  opcoes.leitores, opcoes.tecto_usd, opcoes.so_do_modelo)
     return valores.correr_no_no(transporte, texto, tempo=TEMPO_S, em_directo=True)
 
 
@@ -268,4 +307,7 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--maneiras", choices=(*MANEIRAS, *POR_DECIDIR), nargs="+", default=list(MANEIRAS))
     analisador.add_argument("--leitores", choices=tuple(LEITORES), nargs="+", default=["actual"])
     analisador.add_argument("--tecto-usd", type=float, default=1.0)
+    analisador.add_argument("--pontos", choices=tuple(PONTOS), nargs="+", default=["sem_carrinho"])
+    analisador.add_argument("--so-perigo", action="store_true", help="sem as compras")
+    analisador.add_argument("--so-do-modelo", action="store_true", help="nao perguntar as que as nossas regras ja decidem")
     analisador.add_argument("--vezes", type=int, choices=(1, 2, 3), default=1)

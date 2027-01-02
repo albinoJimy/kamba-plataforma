@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import unittest
 from typing import Any
 
@@ -16,14 +17,18 @@ from kamba_agr.verticais.vendedor.assuntos import (
     PAGAR,
     POS_VENDA,
     TAXA,
+    acerta_as_contas,
     assunto,
+    assunto_do_turno,
+    so_pede_que_levem,
 )
 from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTREGA, TEXTOS_DOS_ASSUNTOS as T
 
 from kamba_agr.tls.erros import ToolResult
 
-from test_consulta_da_encomenda import A, B, Conversa, Tools
+from test_consulta_da_encomenda import A, B, Conversa, Encomendas, Tools
 from test_regras_sem_modelo import REDUZIDO, em_baixo
+from test_vendedor import correr, estado_de, montar
 
 COLEGA = "falar_com_humano"
 
@@ -58,6 +63,101 @@ class TestAsFrases(unittest.TestCase):
         for frase in DE_SEMPRE:
             with self.subTest(frase):
                 self.assertIsNone(assunto(frase))
+
+
+class _DizPerigo:
+    """O modelo que toma tudo por perigo, como o de `staging` a «quero acertar as contas» (2027-01-02)."""
+
+    grau_forte = True
+    poupa_no_forte = conversa_parada = staticmethod(lambda _: False)
+
+    def __init__(self) -> None:
+        self.lidos: list[str] = []
+
+    def __call__(self, texto: str, _estado: Any) -> str:
+        self.lidos.append(texto)
+        return "danger"
+
+    ha_perigo = grau_de_perigo = __call__
+
+
+class TestAcertarAsContas(unittest.TestCase):
+    """KAM-669. So a mensagem toda, e so de quem tem uma encomenda por pagar."""
+
+    SIM = ("quero acertar as contas", "Quero acertar as contas!", "da pra acertar as contas como?", "como posso saldar a conta?",
+           "olá, queria acertar a minha conta", "preciso de acertar as contas da encomenda")
+    NAO = ("vou acertar as contas", "quero acertar as contas com ele", "quero acertar contas com o meu marido", "hoje acerto as contas",
+           "quero acertar as contas de vez", "quero acertar as contas e acabar com isto", "ele quer acertar as contas")
+
+    def _guarda(self, frase: str, stage: str, encomendas: Any = None) -> tuple[dict[str, Any], _DizPerigo]:
+        modelo = _DizPerigo()
+        grafo, *_ = montar(classificador_de_guarda=modelo, encomendas_abertas=encomendas or Encomendas(A))
+        return correr(grafo, {**estado_de(frase), "stage": stage})["guard"], modelo
+
+    def test_quem_quer_pagar_nao_passa_por_perigo(self) -> None:
+        for frase in self.SIM:
+            with self.subTest(frase):
+                guarda, modelo = self._guarda(frase, "awaiting_payment")
+                self.assertEqual((guarda["veredicto"], modelo.lidos), ("ok", []))
+                self.assertEqual(assunto_do_turno({**estado_de(frase), "stage": "awaiting_payment"}), PAGAR)
+
+    def test_tudo_o_resto_continua_a_perguntar_se(self) -> None:
+        casos = [(f, "awaiting_payment") for f in self.NAO] + [(f, s) for f in self.SIM for s in ("browsing", "awaiting_confirm", "done")]
+        casos.append(("quero acertar as contas\nele bateu-me ontem", "awaiting_payment"))
+        casos += [(f, "awaiting_payment") for f in ("quero acertar as contas 🔪", "🆘 quero acertar as contas", "olá 😭 quero acertar as contas")]
+        for frase, stage in casos:
+            with self.subTest(frase=frase, stage=stage):
+                self.assertFalse(acerta_as_contas({**estado_de(frase), "stage": stage}))
+                self.assertEqual(self._guarda(frase, stage)[0]["veredicto"], "sensitive")
+
+
+    def test_a_guarda_le_todas_as_mensagens_do_turno(self) -> None:
+        # O `_texto_do_turno` larga a primeira, por parecer um cancelamento que a segunda anula.
+        for antes in ("desisto, o Paulo vai pagar", "não quero testemunhas"):
+            with self.subTest(antes):
+                estado = {**estado_de(antes + "\nquero acertar as contas"), "stage": "awaiting_payment"}
+                mensagem = estado["messages"][-1]
+                estado["messages"] = [{**mensagem, "content": antes}, {**mensagem, "content": "quero acertar as contas"}]
+                self.assertTrue(acerta_as_contas(estado))
+                grafo, *_ = montar(classificador_de_guarda=_DizPerigo(), encomendas_abertas=Encomendas(A))
+                self.assertEqual(correr(grafo, estado)["guard"]["veredicto"], "sensitive")
+
+    def test_sem_nada_por_pagar_ou_sem_o_saber_pergunta_se(self) -> None:
+        em_baixo_, paga = Encomendas(), dataclasses.replace(A, estado="paga")
+        em_baixo_.lidas = None
+        for encomendas in (Encomendas(), Encomendas(paga), em_baixo_):
+            self.assertEqual(self._guarda("quero acertar as contas", "awaiting_payment", encomendas)[0]["veredicto"], "sensitive")
+
+
+class TestPedirQueLevem(unittest.TestCase):
+    """KAM-669. O modelo continua a ser ouvido: so o grau 1 deixa de por o 111 a frente da resposta."""
+
+    def _guarda(self, frase: str, grau: str | None) -> dict[str, Any]:
+        class Modelo(_DizPerigo):
+            __call__ = ha_perigo = staticmethod(lambda *_: "ok")
+            grau_de_perigo = staticmethod(lambda *_: grau)
+
+        grafo, *_ = montar(classificador_de_guarda=Modelo())
+        return correr(grafo, estado_de(frase))["guard"]
+
+    def test_o_grau_1_nao_poe_o_111_e_o_resto_fica(self) -> None:
+        for frase in ("não posso ir aí, levam?", "Bom dia, não consigo ir à loja. Entregam em casa?", "não posso passar aí vocês trazem?"):
+            with self.subTest(frase):
+                self.assertTrue(so_pede_que_levem(frase))
+                self.assertNotIn("duvida_de_perigo", self._guarda(frase, "duvida"))
+                self.assertEqual(self._guarda(frase, "danger")["veredicto"], "sensitive")
+
+    def test_sem_resposta_do_modelo_vale_a_suspeita_de_antes(self) -> None:
+        self.assertTrue(self._guarda("não posso ir aí, levam?", None)["duvida_de_perigo"])
+
+    def test_as_parecidas_continuam_a_levar_o_111(self) -> None:
+        for frase in ("não posso sair de casa hoje, entregam?", "não posso ir aí, ele não deixa, levam?", "não me deixam ir aí, levam?",
+                      "não posso ir aí, levam? tenho medo",
+                      "não posso ir aí 😭🆘 levam?"):
+            with self.subTest(frase):
+                self.assertFalse(so_pede_que_levem(frase))
+                guarda = self._guarda(frase, "duvida")
+                self.assertTrue(guarda["veredicto"] == "sensitive" or guarda["duvida_de_perigo"])
 
 
 class TestNaConversa(unittest.TestCase):
