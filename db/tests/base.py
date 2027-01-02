@@ -1004,6 +1004,9 @@ TABELAS_DONO_SEM_TELEMOVEL = ("owner_recovery",)
 #: KAM-558 (`0198`): as autorizacoes da APD, para todas as lojas. Sem `tenant_id`.
 TABELAS_AUTORIZACAO_DA_APD = ("destination_authorization",)
 
+#: KAM-677 (`0235`): a visita de duas pessoas da KAMBA a uma loja, com RLS `FORCE` pela `tenant_iso`.
+TABELAS_VISITA_A_LOJA = ("store_visit",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -1060,11 +1063,13 @@ TABELAS = tuple(
         + TABELAS_AUTORIZACAO_DA_APD
         + TABELAS_MENSALIDADE
         + TABELAS_JA_TRANSFERI
+        + TABELAS_VISITA_A_LOJA
     )
 )
 
-#: O que existe em `platform` antes da revisao das entradas dos gestores (KAM-652), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_ENTRADAS_DA_GESTAO) - set(TABELAS_ASSINATURAS_DA_GESTAO)))
+#: O que existe em `platform` antes da revisao das entradas dos gestores (KAM-652), que era o topo da cadeia ate a visita
+#: a loja (KAM-677).
+TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_VISITA_A_LOJA) - set(TABELAS_ENTRADAS_DA_GESTAO) - set(TABELAS_ASSINATURAS_DA_GESTAO)))
 
 #: O que existe em `platform` antes da revisao das leituras dos gestores (KAM-651). Deriva do de cima desde o KAM-652.
 TABELAS_ANTES_DA_GESTAO = tuple(sorted(set(TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO) - set(TABELAS_DA_GESTAO)))

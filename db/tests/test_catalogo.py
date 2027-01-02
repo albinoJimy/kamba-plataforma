@@ -1100,6 +1100,8 @@ class TestConvencoes(ComBase):
                 # gerado. A posicao e por `ORDER BY 1, 2`: depois de
                 # `refund_cases` ("re" < "st") e antes de `tenant_channels`.
                 ("stock_reservations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-677: a visita a loja («stoc» < «stor»).
+                ("store_visit", "visit_id", "uuid", "gen_random_uuid()"),
                 # KAM-059: a subscricao, `uuid` gerado («st» < «su» < «te»).
                 ("subscription_items", "id", "uuid", "gen_random_uuid()"),
                 ("subscriptions", "id", "uuid", "gen_random_uuid()"),
@@ -1718,6 +1720,9 @@ class TestConvencoes(ComBase):
              # KAM-556 (revisao do dono sem o telemovel), pelo `owner_recovery_viva_uq (tenant_id)`. **Com** FK para
              # `tenants`.
              "owner_recovery",
+             # KAM-677 (revisao da visita a loja). Pelo `store_visit_viva_uq (tenant_id)`, que cobre a unica pergunta do
+             # recalculo e do painel. **Com** FK para `tenants`.
+             "store_visit",
              # KAM-121 (revisao do social do dono). O perfil pela chave
              # primaria (`tenant_id`), o calendario pela
              # `content_calendar_geracao_uq (tenant_id, semana_iso, geracao)` e o
@@ -2642,7 +2647,9 @@ class TestConvencoes(ComBase):
         # `billing_cycle_items_ciclo_fk`, a `billing_cycle_items_item_fk` e a `billing_account_changes_conta_fk`.
         #
         # **195** desde a revisao do «ja transferi» (KAM-605): a composta `billing_payment_claims_ciclo_fk`.
-        self.assertEqual(len(linhas), 195)
+        #
+        # **196** desde a revisao da visita a loja (KAM-677): a `store_visit_tenant_fk`.
+        self.assertEqual(len(linhas), 196)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

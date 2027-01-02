@@ -514,7 +514,7 @@ Escada de sanção (*proposta*): aviso → limitação (sem novos produtos/lista
 |---|---|---|
 | **K0** declarado | NIF e nome declarados | só demo; sem produção |
 | **K1** documental (**automático** no Piloto, §4.1) | NIF, alvará/licença comercial, titular identificado, conta bancária da PME; OCR/visão e verificação de consistência, com fila humana por excepção | activação; tecto de valor por pedido (*proposta*: 150.000 Kz, com tecto inicial mais baixo e subida por histórico, §4.1) |
-| **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (500.000 Kz, com a visita **e** 20 vendas: decisão do fundador de 2027-01-02, KAM-439 e KAM-677); elegibilidade a funcionalidades de crédito futuras |
+| **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (500.000 Kz, com a visita, confirmada por duas pessoas na consola, **e** 20 vendas: decisão do fundador de 2027-01-02, KAM-439 e KAM-677); elegibilidade a funcionalidades de crédito futuras |
 
 **Como o K1 corre (`P`, KAM-531, atrás da `KAMBA_DOCUMENTOS_DA_LOJA`, desligada em produção).** Depois de provar o telefone, o dono entrega os quatro
 documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas (*propostas*).

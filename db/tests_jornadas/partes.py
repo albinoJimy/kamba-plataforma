@@ -19,7 +19,7 @@ COM_AS_JORNADAS = (
 #: os 1350 s e deixou tres por provar.
 NA_TERCEIRA = (
     "numerario", "incompletos", "avisos_guardados", "textos_da_compra", "variantes", "sugestoes", "avisos_da_meta",
-    "aprovacao_do_dono", "retidos",
+    "aprovacao_do_dono", "retidos", "visita_a_loja",
 )
 #: As da parte 4, escolhidas pelo tempo medido no lote 38: a 2 e a 3 gastaram os 1350 s e deixaram uma por provar cada
 #: uma, e a 1 levou 1250. Decisao do fundador de 2026-12-28 («Sim, quatro partes»).

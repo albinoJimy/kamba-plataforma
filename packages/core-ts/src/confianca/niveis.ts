@@ -4,11 +4,11 @@
  * ```text
  * K1 completo, sem nível ─────────────► nível 0   (k1_completo)
  * nível 0 + subida cumprida ──────────► nível 1   (historico_independente)
- * nível 1 + visita + subida cumprida ─► nível 2   (historico_independente), fechado até ao KAM-677
+ * nível 1 + visita + subida cumprida ─► nível 2   (historico_independente)
  * nível 1 ou 2 + sanção em vigor ─────► nível 0   (sancao)
  * nível 1 ou 2 + disputa aceite depois► nível 0   (disputa_aceite)
  * nível 1 ou 2 + sinal alto depois ───► nível 0   (sinal_alto)
- * nível 2 com o 2 fechado ────────────► nível 1   (recalibracao)
+ * nível 2 sem visita, ou fechado ─────► nível 1   (recalibracao)
  * tecto gravado ≠ tecto da config ────► o mesmo   (recalibracao)
  * ```
  *
@@ -66,7 +66,7 @@ export interface FactosDoTenant {
   readonly ultimoSinalAlto: Date | null;
   /** `limitacao` ou acima em vigor (`RestricoesEmVigor.tectoNoNivelZero`). */
   readonly sancaoEmVigor: boolean;
-  /** Há uma visita registada à loja? Só conta para o nível 2. Por omissão, não. */
+  /** Há uma visita à loja, confirmada por duas pessoas da KAMBÁ (KAM-677)? Só conta para o nível 2. Por omissão, não. */
   readonly visitada?: boolean;
   /** A regra do pago e por entregar está ligada (KAM-676)? Por omissão, não. */
   readonly limitaPorEntregar?: boolean;
@@ -130,8 +130,8 @@ export function decidirNivel(
     if (depois(f.ultimoSinalAlto, actual.desde)) return no(0, "sinal_alto");
   }
 
-  // O nível 2 fechado outra vez: quem lá está volta ao 1.
-  if (actual.nivel === 2 && !c.niveis[2].atribuivel) return no(1, "recalibracao");
+  // A visita anulada, ou o nível 2 fechado outra vez: quem lá está volta ao 1, e as vendas contam-se de novo.
+  if (actual.nivel === 2 && (!c.niveis[2].atribuivel || f.visitada !== true)) return no(1, "recalibracao");
 
   const subida = f.sancaoEmVigor ? null : subidaDe(actual.nivel, c);
   if (subida !== null && (subida.nivel !== 2 || f.visitada === true)) {
@@ -160,6 +160,8 @@ export interface RepositorioDeConfianca {
   trancar(tenantId: string): Promise<void>;
   nivel(tenantId: string): Promise<NivelGravado | null>;
   k1Completo(tenantId: string): Promise<boolean>;
+  /** Há uma visita à loja em vigor, confirmada por duas pessoas da KAMBÁ (KAM-677)? */
+  visitada(tenantId: string): Promise<boolean>;
   /** Os pedidos entregues desde `desde` com pelo menos `valorMinimoMinor`. */
   pedidosEntregues(tenantId: string, desde: Date, valorMinimoMinor: bigint, janelaAntiFraudeDias: number): Promise<readonly PedidoLido[]>;
   factosNegativos(tenantId: string): Promise<{ readonly ultimaDisputaAceite: Date | null; readonly ultimoSinalAlto: Date | null }>;
@@ -183,8 +185,6 @@ export interface DependenciasDaConfianca {
   readonly restricoes: LeitorDeRestricoes;
   /** O nome do consumidor de T&S que marca a independência (`events_consumed.consumer`). */
   readonly consumidorDeTrust: string;
-  /** A visita registada à loja (KAM-677). Sem ela, ninguém foi visitado. */
-  readonly visitada?: (tenantId: string) => Promise<boolean>;
   /** Escreve o limite do pago e por entregar (KAM-676)? Sem isto, o recálculo tira-o a quem o tem. */
   readonly limitaPorEntregar?: boolean;
   readonly configuracao?: ConfiguracaoDaConfianca;
@@ -240,7 +240,7 @@ export class ServicoDeConfianca {
     }
     const negativos = actual === null ? { ultimaDisputaAceite: null, ultimoSinalAlto: null } : await r.factosNegativos(tenantId);
     const { tectoNoNivelZero } = await this.#d.restricoes.restricoes(tenantId);
-    const visitada = actual?.nivel === 1 && (await this.#d.visitada?.(tenantId)) === true;
+    const visitada = actual !== null && actual.nivel > 0 && (await r.visitada(tenantId));
     const decisao = decidirNivel(
       { actual, k1Completo, pedidos, ...negativos, sancaoEmVigor: tectoNoNivelZero, visitada, limitaPorEntregar: this.#d.limitaPorEntregar === true },
       this.#c,

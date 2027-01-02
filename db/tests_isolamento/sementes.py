@@ -1332,6 +1332,15 @@ def _pedido_do_dono(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _visita_a_loja(cursor, tenant_id: str, canario: str) -> None:
+    """Uma visita por confirmar (KAM-677). O canario vai na `morada`; so as funcoes da consola a escrevem."""
+    cursor.execute(
+        "INSERT INTO platform.store_visit (tenant_id, visitada_em, morada, o_que_viu, registada_por) "
+        "VALUES (%s, '2027-01-01', %s, 'loja aberta', 'ana')",
+        (tenant_id, canario),
+    )
+
+
 def _resposta_do_agr(cursor, tenant_id: str, canario: str) -> None:
     """Uma resposta do AGR do tenant (KAM-224). O canario vai no `texto`.
 
@@ -2366,6 +2375,11 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _pedido_do_dono, "motivo", None, None,
         papel="identity", semeador="admin", leitura_do_papel=False, escrita_do_papel=False,
     ),
+    # KAM-677: a visita a loja. O lote e o painel so leem o `tenant_id` e o `estado`, e com duas lojas mede-se em
+    # `../tests_pagamentos/test_uma_visita_a_loja.py`.
+    ("platform", "store_visit"): Receita(
+        _visita_a_loja, "morada", None, None, semeador="admin", leitura_do_papel=False, escrita_do_papel=False,
+    ),
     # KAM-121: o perfil de marca, o calendario e os itens do social. O
     # `kamba_app` le, insere e muda por coluna; o `kamba_batch` nao tem
     # privilegio nenhum, pelo que semeia o administrador.
@@ -3053,6 +3067,8 @@ ORDEM = (
     ("platform", "owner_phone_changes"),
     # KAM-556: o pedido so aponta a loja.
     ("platform", "owner_recovery"),
+    # KAM-677: a visita so aponta a loja.
+    ("platform", "store_visit"),
     # KAM-121: o perfil e o calendario so apontam o tenant; o item aponta o
     # calendario, pelo que vem depois dele.
     ("platform", "brand_profile"),

@@ -58,8 +58,8 @@ import { ProviderError } from "../src/pagamentos/tipos.ts";
 import type { Independencia, RestricoesEmVigor } from "../src/trust/contrato.ts";
 
 const C = CONFIGURACAO_DA_CONFIANCA;
-/** O nível 2 aberto, como o KAM-677 o há de abrir. */
-const ABERTO: ConfiguracaoDaConfianca = { ...C, niveis: { ...C.niveis, 2: { ...C.niveis[2], atribuivel: true } } };
+/** O nível 2 fechado a todas. */
+const FECHADO: ConfiguracaoDaConfianca = { ...C, niveis: { ...C.niveis, 2: { ...C.niveis[2], atribuivel: false } } };
 const DIA = 86_400_000;
 const AGORA = new Date("2026-11-16T12:00:00.000Z");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -104,7 +104,7 @@ describe("configuracao: tudo proposta, e versionada", () => {
     assert.equal(C.niveis[1].tectoPedidoMinor.valor, minorDeInteiroKz("150000"));
     assert.equal(C.niveis[2].tectoPedidoMinor.valor, minorDeInteiroKz("500000"));
     assert.equal(C.patamares.valorMinimoMinor.valor, minorDeInteiroKz("10000"));
-    assert.equal(C.niveis[2].atribuivel, false);
+    assert.equal(C.niveis[2].atribuivel, true);
   });
 
   it("a tabela de limites diz a origem e o calibrado_em de cada valor (criterio 8)", () => {
@@ -217,6 +217,7 @@ describe("tecto efectivo (unit)", () => {
 class Memoria implements RepositorioDeConfianca {
   readonly niveis = new Map<string, NivelGravado>();
   readonly k1 = new Set<string>();
+  readonly visitadas = new Set<string>();
   readonly pedidos = new Map<string, (PedidoLido & { independencia: Independencia })[]>();
   readonly negativos = new Map<string, { ultimaDisputaAceite: Date | null; ultimoSinalAlto: Date | null }>();
   readonly escritas: { tenantId: string; d: Decisao; actor: string }[] = [];
@@ -231,6 +232,9 @@ class Memoria implements RepositorioDeConfianca {
   }
   async k1Completo(t: string) {
     return this.k1.has(t);
+  }
+  async visitada(t: string) {
+    return this.visitadas.has(t);
   }
   async pedidosEntregues(t: string, desde: Date, valorMinimo: bigint) {
     return (this.pedidos.get(t) ?? []).filter((p) => p.entregueEm > desde && p.valorMinor >= valorMinimo);
@@ -260,7 +264,6 @@ function servico(
   m: Memoria,
   restricoes: (t: string) => RestricoesEmVigor = () => SEM_SANCAO,
   configuracao: ConfiguracaoDaConfianca = C,
-  visitada?: (t: string) => Promise<boolean>,
 ) {
   return new ServicoDeConfianca({
     repositorio: m,
@@ -271,7 +274,6 @@ function servico(
     restricoes: { restricoes: async (t) => restricoes(t) },
     consumidorDeTrust: "trust",
     configuracao,
-    ...(visitada === undefined ? {} : { visitada }),
     relogio: () => m.agora,
   });
 }
@@ -413,13 +415,13 @@ describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
   function noUm(pedidos: number, compradores: number, campos: (i: number) => Partial<PedidoCandidato> = () => ({})): Memoria {
     const m = new Memoria();
     m.niveis.set(A, NIVEL_UM);
+    m.visitadas.add(A);
     for (let i = 0; i < pedidos; i++) {
       m.juntar(A, { compradorRef: `c${i % compradores}`, criadoEm: diasAntes(55 - i), entregueEm: diasAntes(50 - i), ...campos(i) });
     }
     return m;
   }
-  const subir = (m: Memoria, c = ABERTO, visita: ((t: string) => Promise<boolean>) | undefined = async (t) => t === A) =>
-    servico(m, undefined, c, visita).recalcular(A);
+  const subir = (m: Memoria, c = C) => servico(m, undefined, c).recalcular(A);
 
   it("20 entregas a 10 compradores sobem aos 500 000 Kz; 19, ou 9 compradores, nao", async () => {
     const m = noUm(20, 10);
@@ -427,13 +429,28 @@ describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
     assert.equal(m.niveis.get(A)?.tectoPedidoMinor, 50_000_000n);
     assert.equal((await subir(noUm(19, 10))).nivel, 1);
     assert.equal((await subir(noUm(20, 9))).nivel, 1);
-    assert.equal((await subir(noUm(20, 10), C)).nivel, 1, "com o nivel 2 fechado");
+    assert.equal((await subir(noUm(20, 10), FECHADO)).nivel, 1, "com o nivel 2 fechado");
   });
 
-  it("sem visita registada, nenhum historico chega ao 2; e uma visita sem historico tambem nao", async () => {
-    assert.equal((await subir(noUm(40, 20), ABERTO, async () => false)).nivel, 1);
-    assert.equal((await servico(noUm(40, 20), undefined, ABERTO).recalcular(A)).nivel, 1, "sem quem leia a visita");
+  it("KAM-677: sem visita em vigor, nenhum historico chega ao 2; e uma visita sem historico tambem nao", async () => {
+    const m = noUm(40, 20);
+    m.visitadas.delete(A);
+    m.visitadas.add(B);
+    assert.equal((await subir(m)).nivel, 1, "a visita e de outra loja");
+    m.visitadas.add(A);
+    assert.equal((await subir(m)).nivel, 2);
     assert.equal((await subir(noUm(1, 1))).nivel, 1);
+  });
+
+  it("KAM-677: a visita anulada tira do 2, e as vendas de antes nao servem outra vez; no 1, nada muda", async () => {
+    const m = noUm(40, 20);
+    assert.equal((await subir(m)).nivel, 2);
+    m.visitadas.delete(A);
+    assert.deepEqual(await subir(m), { tenantId: A, nivel: 1, mudou: true, motivo: "recalibracao" });
+    assert.equal(m.niveis.get(A)?.tectoPedidoMinor, 15_000_000n);
+    assert.equal((await subir(m)).mudou, false);
+    m.visitadas.add(A);
+    assert.equal((await subir(m)).nivel, 1);
   });
 
   it("uma entrega fora dos 60 dias, com disputa, ou anterior ao nivel 1 nao conta", async () => {
@@ -457,6 +474,7 @@ describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
     const noDois = (): Memoria => {
       const m = new Memoria();
       m.niveis.set(A, { ...NIVEL_UM, nivel: 2, tectoPedidoMinor: 50_000_000n, desde: diasAntes(10) });
+      m.visitadas.add(A);
       return m;
     };
     const ontem = diasAntes(1);
@@ -464,14 +482,14 @@ describe("KAM-439 — do nivel 1 ao 2, e de volta", () => {
     disputa.negativos.set(A, { ultimaDisputaAceite: ontem, ultimoSinalAlto: null });
     const sinal = noDois();
     sinal.negativos.set(A, { ultimaDisputaAceite: null, ultimoSinalAlto: ontem });
-    for (const c of [ABERTO, C]) {
+    for (const c of [C, FECHADO]) {
       assert.deepEqual([(await servico(noDois(), () => LIMITACAO, c).recalcular(A)).nivel], [0]);
     }
     assert.deepEqual(await subir(disputa), { tenantId: A, nivel: 0, mudou: true, motivo: "disputa_aceite" });
     assert.deepEqual(await subir(sinal), { tenantId: A, nivel: 0, mudou: true, motivo: "sinal_alto" });
     assert.equal((await subir(noDois())).mudou, false, "aberto, fica onde esta");
     const fechado = noDois();
-    assert.deepEqual(await subir(fechado, C), { tenantId: A, nivel: 1, mudou: true, motivo: "recalibracao" });
+    assert.deepEqual(await subir(fechado, FECHADO), { tenantId: A, nivel: 1, mudou: true, motivo: "recalibracao" });
     assert.equal(fechado.niveis.get(A)?.tectoPedidoMinor, 15_000_000n);
   });
 });

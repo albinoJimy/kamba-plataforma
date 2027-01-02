@@ -36,7 +36,7 @@ export interface ConfiguracaoDoNivel {
   readonly tectoPedidoMinor: ValorConfigurado<bigint>;
   /** Quanto os clientes podem ter pago e ainda não recebido, em unidade menor (KAM-676). */
   readonly porEntregarMinor: ValorConfigurado<bigint>;
-  /** O recálculo pode pôr uma loja neste nível? O 2 ainda não: pede o registo da visita à loja (KAM-677). */
+  /** O recálculo pode pôr uma loja neste nível? Falso fecha o nível a todas, e quem lá está desce. */
   readonly atribuivel: boolean;
 }
 
@@ -85,15 +85,15 @@ function proposta<T>(valor: T, fonte: string = BLOCO): ValorConfigurado<T> {
  * propõe; os 14 dias são a janela anti-fraude do critério 3.
  *
  * O nível 2 pede uma visita registada à loja e 20 pedidos a 10 compradores em 60 dias. A janela anti-fraude e o valor
- * mínimo são os do nível 1, que é a leitura proposta no KAM-439. **Fica fechado** (`atribuivel: false`, e a
- * `trust_level_piloto_ck` na base) até o KAM-677 registar visitas.
+ * mínimo são os do nível 1, que é a leitura proposta no KAM-439. A visita regista-a uma pessoa da KAMBÁ e confirma-a
+ * outra (KAM-677), e a base também a exige, no `trust_level_guardar`.
  */
 export const CONFIGURACAO_DA_CONFIANCA: ConfiguracaoDaConfianca = {
-  versao: "2027-01-02.2",
+  versao: "2027-01-02.3",
   niveis: {
     0: { tectoPedidoMinor: proposta(5_000_000n), porEntregarMinor: proposta(25_000_000n, DECISAO_DO_POR_ENTREGAR), atribuivel: true },
     1: { tectoPedidoMinor: proposta(15_000_000n), porEntregarMinor: proposta(50_000_000n, PROPOSTA_DO_POR_ENTREGAR), atribuivel: true },
-    2: { tectoPedidoMinor: proposta(50_000_000n), porEntregarMinor: proposta(200_000_000n, PROPOSTA_DO_POR_ENTREGAR), atribuivel: false },
+    2: { tectoPedidoMinor: proposta(50_000_000n), porEntregarMinor: proposta(200_000_000n, PROPOSTA_DO_POR_ENTREGAR), atribuivel: true },
   },
   patamares: {
     pedidosParaSubir: proposta(5),

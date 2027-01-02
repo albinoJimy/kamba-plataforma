@@ -152,7 +152,7 @@ FUNDAMENTO_DAS_CLASSES: Final[Mapping[str, str]] = {
     "lg_checkpoints": "memoria de trabalho do assistente: apaga-se {prazo} depois da ultima mensagem",
     "registo_de_conformidade": (
         "provas do que se fez e de quem o autorizou (auditoria, consentimentos, contratos aceites, decisoes de "
-        "revisao e este apagamento): nao se apagam automaticamente; o prazo esta por confirmar por parecer"
+        "revisao, as visitas da KAMBA a loja com a morada, e este apagamento): nao se apagam automaticamente; o prazo esta por confirmar por parecer"
     ),
 }
 

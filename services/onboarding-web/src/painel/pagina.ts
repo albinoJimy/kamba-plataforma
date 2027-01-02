@@ -34,6 +34,7 @@
 import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, codigoPorEmailLigado } from "@kamba/core-ts/avisos";
 import { saidaDaLojaLigada } from "@kamba/core-ts/offboarding";
+import { CONFIGURACAO_DA_CONFIANCA } from "@kamba/core-ts/confianca";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
@@ -713,6 +714,23 @@ function porEntregar(p: PorEntregar): string {
 <p>Uma encomenda deixa de contar quando o cliente diz que a recebeu, ou 3 dias depois de entregue, se ele não disser nada.</p>${estado}${queixas}`;
 }
 
+/** O que falta para o nível mais alto (KAM-677): a visita, e como a pedir, ou só as vendas. */
+function atePodeVenderMais(v: VistaDoCanal): string {
+  // Com uma sanção em vigor ninguém sobe, e o que aqui se pede não bastava.
+  const parada = v.avisos.some((a) => a === "actividade_limitada" || a === "loja_suspensa" || a === "loja_encerrada");
+  if (v.visita === null || parada || (v.nivel !== 0 && v.nivel !== 1)) return "";
+  const { niveis, patamaresDoNivel2: p } = CONFIGURACAO_DA_CONFIANCA;
+  const vendas = `${p.pedidosParaSubir.valor} vendas de ${escapar(kz(p.valorMinimoMinor.valor))} ou mais em ${p.janelaMovelDias.valor} dias, a pelo menos ${p.compradoresDistintos.valor} clientes diferentes que digam que receberam`;
+  const conta = `Cada venda conta ${p.janelaAntiFraudeDias.valor} dias depois da entrega, e de cada cliente conta uma por dia${v.nivel === 0 ? ". As que fizer antes de chegar ao nível 1 não contam para aqui" : ""}.`;
+  const visita = {
+    falta: v.nivel === 0 ? "A visita pede-se à KAMBÁ quando a loja chegar ao nível 1." : "Falta a visita: peça-a ao seu contacto da KAMBÁ.",
+    registada: "A visita está registada, e falta a KAMBÁ confirmá-la.",
+    confirmada: "A KAMBÁ já visitou a loja: faltam as vendas.",
+  }[v.visita];
+  return `
+<p data-visita="${v.visita}">Para vender até ${escapar(kz(niveis[2].tectoPedidoMinor.valor))} por encomenda paga antes da entrega, no plano pago, a loja precisa de chegar ao nível 2: ${vendas}, e uma visita da KAMBÁ. ${conta} ${visita}</p>`;
+}
+
 export function paginaDoCanal(
   nonce: string,
   v: VistaDoCanal,
@@ -742,7 +760,7 @@ export function paginaDoCanal(
     `<div class="cartao"><p>Estado: ${escapar(NOMES_DO_CANAL[v.estado] ?? v.estado)}</p>${restrito}
 <p>Qualidade do número, dada pela Meta: ${escapar(qualidadeLegivel(v.qualidade))}</p>
 <p>Conversas que a loja pode começar: ${escapar(escalaoLegivel(v.escalao))}</p>
-<p>Nível da loja na KAMBÁ: ${v.nivel === null ? NAO_SE_SABE : `${escapar(String(v.nivel))}. Começa em 0 e sobe com as vendas concluídas.`}</p>
+<p>Nível da loja na KAMBÁ: ${v.nivel === null ? NAO_SE_SABE : `${escapar(String(v.nivel))}. Começa em 0 e sobe com as vendas concluídas.`}</p>${atePodeVenderMais(v)}
 <p>Valor máximo de cada encomenda${v.porEntregar === null ? "" : " paga antes da entrega"}: ${v.tectoPedidoMinor === null ? NAO_SE_SABE : escapar(kz(v.tectoPedidoMinor))}</p>${v.porEntregar === null ? "" : porEntregar(v.porEntregar)}
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
 ${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
