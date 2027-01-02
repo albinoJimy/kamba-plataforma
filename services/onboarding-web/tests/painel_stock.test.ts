@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ComercioEmMemoria, ComercioPorHttp, type Importacao, type Oferta } from "../src/painel/comercio.ts";
-import { FICHEIRO_MAXIMO, MODELO, MODELO_COM_CODIGO, TEXTOS_DA_LINHA, TEXTOS_DO_FICHEIRO } from "../src/painel/importacao.ts";
+import { FICHEIRO_MAXIMO, TEXTOS_DA_LINHA, TEXTOS_DO_FICHEIRO, modelo, paginaDaImportacao } from "../src/painel/importacao.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
@@ -220,7 +220,7 @@ test("KAM-390: o relatorio diz a linha, o codigo e o que corrigir, escapado", as
 test("KAM-390: o modelo descarrega-se como ficheiro", async () => {
   const r = await montar().app.fetch(get("/painel/importacao/modelo"));
   assert.match(r.headers.get("content-disposition") ?? "", /attachment/);
-  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(MODELO, "utf8"));
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(modelo(false, false), "utf8"));
 });
 
 test("KAM-390: o COM em baixo, ou com a bandeira desligada, e 503 e nao uma pagina vazia", async () => {
@@ -269,7 +269,7 @@ test("KAM-390: os motivos, o modelo e os tectos sao os do COM", () => {
   assert.deepEqual(Object.keys(TEXTOS_DO_FICHEIRO), lista(folha, "RECUSAS_DA_FOLHA"));
   assert.deepEqual(Object.keys(TEXTOS_DA_LINHA), [...lista(folha, "RECUSAS_DA_LINHA"), ...lista(ler("importacao.ts"), "RECUSAS_AO_APLICAR")]);
   const colunas = lista(folha, "COLUNAS_DA_FOLHA").join(";");
-  const [cabecalho, ...exemplos] = MODELO.replace("\ufeff", "").split("\r\n").filter((l) => l !== "");
+  const [cabecalho, ...exemplos] = modelo(false, false).replace("\ufeff", "").split("\r\n").filter((l) => l !== "");
   assert.equal(cabecalho, colunas);
   for (const e of exemplos) assert.ok(folha.includes(`"${e}\\r\\n"`), e);
   assert.match(folha, /BYTES_MAXIMOS_DA_FOLHA = 1024 \* 1024;/);
@@ -334,14 +334,22 @@ test("KAM-385: o adaptador manda o codigo ao COM e le o que ele guarda", async (
   assert.ok(!("codigo_barras" in corpos[1]!));
 });
 
-test("KAM-385: o modelo com a coluna e o de sempre mais o codigo", async () => {
+test("KAM-385, KAM-668: o modelo tem as colunas que as flags ligam, com os nomes do COM", async () => {
   const r = await montar(true, true).app.fetch(get("/painel/importacao/modelo"));
-  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(MODELO_COM_CODIGO, "utf8"));
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(modelo(true, false), "utf8"));
   const folha = readFileSync(new URL("../../com/src/produtos/folha.ts", import.meta.url), "utf8");
-  const coluna = /COLUNA_DO_CODIGO = "([a-z_]+)"/.exec(folha)![1]!;
-  const esperado = [coluna, EAN, "", undefined];
-  const linhas = (modelo: string): string[] => modelo.split("\r\n");
-  assert.deepEqual(linhas(MODELO_COM_CODIGO), linhas(MODELO).map((l, i) => (esperado[i] === undefined ? l : `${l};${esperado[i]}`)));
+  const coluna = (nome: string): string => new RegExp(`${nome} = "([a-z_]+)"`).exec(folha)![1]!;
+  const mais = (texto: string, celulas: readonly string[]): string[] =>
+    texto.split("\r\n").map((l, i) => (celulas[i] === undefined ? l : `${l};${celulas[i]}`));
+  assert.deepEqual(modelo(true, false).split("\r\n"), mais(modelo(false, false), [coluna("COLUNA_DO_CODIGO"), EAN, ""]));
+  const comTipo = [coluna("COLUNA_DO_TIPO"), "Arroz", "Bolo"];
+  assert.deepEqual(modelo(false, true).split("\r\n"), mais(modelo(false, false), comTipo));
+  assert.deepEqual(modelo(true, true).split("\r\n"), mais(modelo(true, false), comTipo));
+});
+
+test("KAM-668: a pagina so explica o tipo com a ficha ligada", () => {
+  assert.doesNotMatch(paginaDaImportacao("n", null), /O tipo é opcional/);
+  assert.match(paginaDaImportacao("n", null, false, true), /O tipo é opcional/);
 });
 
 test("KAM-500: a lista e a página dizem se o nome foi recusado ou se só falta verificá-lo", async () => {

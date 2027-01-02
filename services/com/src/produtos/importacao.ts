@@ -66,6 +66,7 @@ import {
   SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO,
 } from "./consultas.ts";
 import type { EstadoDaOferta } from "./contrato.ts";
+import type { ConferenciaDoTipo, TipoConferido } from "./ficha.ts";
 import { lerFolha, type LinhaDaFolha, type RecusaDaFolha, type RecusaDaLinha } from "./folha.ts";
 import {
   ajustarStock,
@@ -86,6 +87,9 @@ export const RECUSAS_AO_APLICAR = [
   "codigo_barras_de_outro_produto",
   "stock_repartido",
   "produto_com_variantes",
+  "ficha_cheia",
+  "tipo_recusado",
+  "tipo_por_verificar",
   "mudou_entretanto",
   "recusada_pela_base",
 ] as const;
@@ -145,6 +149,14 @@ export interface DependenciasDaImportacao {
   readonly abrir: <T>(ctx: Ctx, trabalho: (r: Registo) => Promise<T>) => Promise<T>;
   /** Passa um nome pelo screening e diz se se pode publicar. Lança com a base em baixo. */
   readonly publicavel: (ctx: Ctx, sku: string, nome: string) => Promise<boolean>;
+  /**
+   * KAM-668, com a `COM_FICHA_DO_PRODUTO`: a folha aceita a coluna `tipo`. Conferir corre fora da
+   * transacção da linha, e gravar dentro dela. Lançar repete a linha.
+   */
+  readonly tipo?: {
+    readonly conferir: (ctx: Ctx, sku: string, nome: string, tipo: string) => Promise<ConferenciaDoTipo>;
+    readonly gravar: (r: Registo, sku: string, conferido: TipoConferido) => Promise<boolean>;
+  };
   readonly esperar?: (ms: number) => Promise<void>;
   /** Como correu a aplicação em fundo. Só o desfecho e o código do erro: nem `sku`, nem conteúdo. */
   readonly aviso?: (desfecho: "importacao_concluida" | "importacao_interrompida", codigo?: string) => void;
@@ -222,7 +234,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
   async function iniciar(ctx: Ctx, pedido: PedidoDeImportacao): Promise<ResultadoFinal<RespostaDaImportacao>> {
     // O dono é quem responde pelos preços e pela publicação, como no `alterarOferta`.
     if (ctx.actor.kind !== "dono") return erro("VALIDATION_ERROR");
-    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor, deps.codigoDeBarras === true);
+    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor, deps.codigoDeBarras === true, deps.tipo !== undefined);
     if (folha.tipo === "recusada") {
       return ok({ resultado: "recusada", motivo: folha.motivo, coluna: folha.coluna ?? null });
     }
@@ -343,11 +355,12 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
 
   async function tratarLinha(ctx: Ctx, t: Trabalho, indice: number, linha: LinhaDaFolha): Promise<void> {
     let aPublicar = await nomePublicavel(ctx, t, linha);
+    const tipo = await tipoConferido(ctx, linha);
     for (;;) {
       try {
         await deps.abrir(ctx, async (r) => {
           await exigirMarca(r, t.id, indice);
-          const feita = await aplicarLinha(r, t, linha, aPublicar);
+          const feita = await aplicarLinha(r, t, linha, aPublicar, tipo);
           await r.repo.noTenant(SQL_AVANCAR_IMPORTACAO, [
             t.id,
             feita.efeito === "criada" ? 1 : 0,
@@ -402,8 +415,34 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
     return (await deps.publicavel(ctx, linha.sku, nome)) ? nome : null;
   }
 
+  /**
+   * O tipo com a ficha inteira conferida (KAM-668), a recusa dele, ou `null` se não há nada a
+   * mudar. A recusa só se dá dentro da transacção, depois das que não dependem do screening.
+   */
+  async function tipoConferido(ctx: Ctx, linha: LinhaDaFolha): Promise<GravarTipo | RecusaAoAplicar | null> {
+    const { tipo: daFicha } = deps;
+    if (daFicha === undefined || linha.tipo === undefined) return null;
+    const antes = await deps.abrir(ctx, async (r) => (await r.repo.noTenant(SQL_OFERTA_DO_PAINEL, [linha.sku]))[0]);
+    const nome = linha.nome ?? (antes === undefined ? undefined : String(antes["nome"]));
+    // O que a transacção vai recusar por si poupa o classificador.
+    if (nome === undefined || antes?.["estado"] === "arquivado") return null;
+    const visto = await daFicha.conferir(ctx, linha.sku, nome, linha.tipo);
+    if (visto.desfecho === "serve") return (r) => daFicha.gravar(r, linha.sku, visto.conferido);
+    return RECUSA_DO_TIPO[visto.desfecho];
+  }
+
   return { iniciar, estado, aplicar };
 }
+
+/** Grava o tipo já conferido, na transacção da linha. `false` se foi recusado entretanto. */
+type GravarTipo = (r: Registo) => Promise<boolean>;
+
+const RECUSA_DO_TIPO = {
+  igual: null,
+  ficha_cheia: "ficha_cheia",
+  recusado: "tipo_recusado",
+  por_verificar: "tipo_por_verificar",
+} as const satisfies Record<Exclude<ConferenciaDoTipo["desfecho"], "serve">, RecusaAoAplicar | null>;
 
 /** Tranca a importação e confirma que esta linha ainda é a próxima. */
 async function exigirMarca(r: Registo, id: string, indice: number): Promise<void> {
@@ -418,6 +457,7 @@ async function aplicarLinha(
   t: Trabalho,
   linha: LinhaDaFolha,
   aPublicar: string | null,
+  tipo: GravarTipo | RecusaAoAplicar | null,
 ): Promise<{ readonly efeito: "criada" | "actualizada" | "igual"; readonly publicada: boolean }> {
   const antes = await lerParaEscrita(r, linha.sku);
   if (antes?.estado === "arquivado") throw new LinhaRecusadaError("produto_arquivado");
@@ -434,7 +474,9 @@ async function aplicarLinha(
   if (
     ((antes?.comVariantes === true || daCombinacao) && antes?.nome !== nome) ||
     (antes?.comVariantes === true && linha.stock !== undefined) ||
-    (daCombinacao && linha.categoria !== undefined && linha.categoria !== antes?.categoria)
+    (daCombinacao && linha.categoria !== undefined && linha.categoria !== antes?.categoria) ||
+    // KAM-668: a ficha é a do produto, e a combinação não tem a sua.
+    (daCombinacao && tipo !== null)
   ) {
     throw new LinhaRecusadaError("produto_com_variantes");
   }
@@ -452,6 +494,8 @@ async function aplicarLinha(
   if (mudaOCodigo && (await codigoEmUso(r, linha.sku, linha.codigoBarras!))) {
     throw new LinhaRecusadaError("codigo_barras_de_outro_produto");
   }
+
+  if (typeof tipo === "string") throw new LinhaRecusadaError(tipo);
 
   const categoria = linha.categoria ?? antes?.categoria ?? undefined;
   const escrita = await upsertProductDraft(
@@ -480,6 +524,7 @@ async function aplicarLinha(
   if (mudaOCodigo) {
     await gravarCodigoDeBarras(r, linha.sku, antes?.codigoBarras ?? null, linha.codigoBarras!, "importacao_do_dono");
   }
+  if (tipo !== null && !(await tipo(r))) throw new LinhaRecusadaError("tipo_recusado");
   if (aPublicar !== null) {
     const publicada = await publishProduct(
       r,
@@ -501,7 +546,8 @@ async function aplicarLinha(
     (linha.preco !== undefined && antes.precoValidoAte !== null) ||
     antes.categoria !== (categoria ?? null) ||
     (linha.stock !== undefined && antes.stockQuantidade !== BigInt(linha.stock)) ||
-    mudaOCodigo;
+    mudaOCodigo ||
+    tipo !== null;
   return { efeito: mudou ? "actualizada" : "igual", publicada };
 }
 

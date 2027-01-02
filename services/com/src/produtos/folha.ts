@@ -14,6 +14,9 @@
  *
  * Com a `COM_CODIGO_DE_BARRAS` ligada (KAM-385), aceita-se também a coluna `codigo_barras`.
  *
+ * E com a `COM_FICHA_DO_PRODUTO` ligada (KAM-668), a coluna `tipo`: «Portátil», «Impressora». É a
+ * característica «Tipo de produto» da ficha, por onde o cliente procura.
+ *
  * Só o `sku` é obrigatório, e a ordem das colunas é livre. **Uma célula vazia ou
  * uma coluna ausente quer dizer «não mexer»**, nunca zero: o dono que só quer
  * actualizar o stock manda `sku;stock`, e um stock por preencher não esgota o
@@ -47,12 +50,15 @@
 import { CATEGORIAS_DE_PRODUTO, codigoComparavel, eCategoriaDeProduto, lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import { PRECO_TIPOS, SOB_CONSULTA, type CategoriaDeProduto, type PrecoTipo } from "./contrato.ts";
+import { lerTipo } from "./ficha.ts";
 
 /** As colunas do modelo publicado. *Proposta*. */
 export const COLUNAS_DA_FOLHA = ["sku", "nome", "categoria", "preco_tipo", "preco_kz", "stock"] as const;
 /** A coluna que só existe com a `COM_CODIGO_DE_BARRAS` (KAM-385). */
 export const COLUNA_DO_CODIGO = "codigo_barras";
-export type ColunaDaFolha = (typeof COLUNAS_DA_FOLHA)[number] | typeof COLUNA_DO_CODIGO;
+/** A coluna que só existe com a `COM_FICHA_DO_PRODUTO` (KAM-668). *Proposta*. */
+export const COLUNA_DO_TIPO = "tipo";
+export type ColunaDaFolha = (typeof COLUNAS_DA_FOLHA)[number] | typeof COLUNA_DO_CODIGO | typeof COLUNA_DO_TIPO;
 
 /** O tecto do ficheiro, em octetos. ***Proposta***: 1 MiB. */
 export const BYTES_MAXIMOS_DA_FOLHA = 1024 * 1024;
@@ -97,6 +103,7 @@ export const RECUSAS_DA_LINHA = [
   "codigo_barras_invalido",
   "codigo_barras_em_notacao_cientifica",
   "codigo_barras_repetido",
+  "tipo_invalido",
   "nada_a_mudar",
 ] as const;
 export type RecusaDaLinha = (typeof RECUSAS_DA_LINHA)[number];
@@ -111,6 +118,8 @@ export interface LinhaDaFolha {
   readonly preco?: { readonly tipo: PrecoTipo; readonly minor: bigint | null };
   readonly stock?: number;
   readonly codigoBarras?: string;
+  /** KAM-668: já arrumado como característica da ficha. */
+  readonly tipo?: string;
 }
 
 export interface LinhaRecusada {
@@ -136,7 +145,7 @@ function cortar(texto: string, maximo: number): string {
 const EM_NOTACAO_CIENTIFICA = /^\d+([.,]\d+)?E\+?\d+$/i;
 
 /** Lê a folha. `precoMaximoMinor` é o do painel (`PAINEL_PRECO_MAXIMO_KZ`). */
-export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint, codigoDeBarras = false): LeituraDaFolha {
+export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint, codigoDeBarras = false, comTipo = false): LeituraDaFolha {
   if (bytes.byteLength > BYTES_MAXIMOS_DA_FOLHA) return { tipo: "recusada", motivo: "demasiado_grande" };
   const texto = descodificar(bytes);
   if (texto === null) return { tipo: "recusada", motivo: "nao_e_csv" };
@@ -145,13 +154,14 @@ export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint, codigoDeBa
 
   const [cabecalho, ...dados] = registos;
   if (cabecalho === undefined) return { tipo: "recusada", motivo: "sem_linhas" };
+  const aceites: readonly string[] = [...COLUNAS_DA_FOLHA, ...(codigoDeBarras ? [COLUNA_DO_CODIGO] : []), ...(comTipo ? [COLUNA_DO_TIPO] : [])];
   const colunas: ColunaDaFolha[] = [];
   // Uma folha com células formatadas à direita sai com `;;` no fim. Um valor por
   // baixo de um cabeçalho vazio recusa-se na linha (`colunas_a_mais`).
   const nomeadas = cabecalho.celulas.slice(0, cabecalho.celulas.findLastIndex((c) => c.trim() !== "") + 1);
   for (const celula of nomeadas) {
     const nome = celula.trim().toLowerCase();
-    if (!(COLUNAS_DA_FOLHA as readonly string[]).includes(nome) && !(codigoDeBarras && nome === COLUNA_DO_CODIGO)) {
+    if (!aceites.includes(nome)) {
       return { tipo: "recusada", motivo: "coluna_desconhecida", coluna: cortar(celula.trim(), 40) };
     }
     if (colunas.includes(nome as ColunaDaFolha)) return { tipo: "recusada", motivo: "coluna_repetida", coluna: nome };
@@ -228,7 +238,9 @@ function lerLinha(
     codigoBarras = lerCodigoDeBarras(v.codigo_barras) ?? undefined;
     if (codigoBarras === undefined) return "codigo_barras_invalido";
   }
-  const mudancas = [v.nome, categoria, preco ?? undefined, stock, codigoBarras];
+  const tipo = v.tipo === undefined ? undefined : lerTipo(v.tipo);
+  if (tipo === null) return "tipo_invalido";
+  const mudancas = [v.nome, categoria, preco ?? undefined, stock, codigoBarras, tipo];
   if (mudancas.every((m) => m === undefined)) return "nada_a_mudar";
   return {
     numero,
@@ -238,6 +250,7 @@ function lerLinha(
     ...(preco === null ? {} : { preco }),
     ...(stock === undefined ? {} : { stock }),
     ...(codigoBarras === undefined ? {} : { codigoBarras }),
+    ...(tipo === undefined ? {} : { tipo }),
   };
 }
 

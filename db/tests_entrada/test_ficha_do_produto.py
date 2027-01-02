@@ -6,6 +6,7 @@ gravacoes ao mesmo tempo. As regras do texto estao em `services/com/tests/ficha.
 
 from __future__ import annotations
 
+import base64
 import concurrent.futures
 import unittest
 
@@ -23,7 +24,7 @@ APAGADA = {"descricao": None, "caracteristicas": [], "garantia": None}
 class TestFichaDoProduto(EncomendasDoCom):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
-        return super().lancar_com({"COM_FICHA_DO_PRODUTO": "1", **segredos})
+        return super().lancar_com({"COM_FICHA_DO_PRODUTO": "1", "COM_STOCK_DO_DONO": "1", **segredos})
 
     def nova_loja(self) -> None:
         super().nova_loja()
@@ -197,6 +198,43 @@ class TestFichaDoProduto(EncomendasDoCom):
             lambda: self.gravar(DO_DONO, versao=lida), "estado = estado", lambda: self.decidir("bloqueada"))
         self.assertEqual((codigo, resposta["valor"]["desfecho"]), (200, "recusada"), resposta)
         self.assertEqual(self.textos(), APAGADA)
+
+    def importar_folha(self, csv: str) -> dict:
+        codigo, resposta = self.chamar("import-catalog", {
+            "conteudo_base64": base64.b64encode(csv.encode()).decode(), "preco_maximo_minor": "10000000000",
+            "publicar": False, "confirmar_variacao": False, "repetir": True}, actor="dono")
+        self.assertEqual((codigo, resposta["valor"]["resultado"]), (200, "aceite"), resposta)
+
+        def acabou() -> dict | None:
+            valor = self.chamar("get-import", {}, actor="dono")[1]["valor"]
+            return valor if valor["estado"] == "concluida" else None
+
+        self.assertTrue(esperar_por(acabou, 60))
+        return acabou()
+
+    def test_o_tipo_do_ficheiro_entra_na_ficha_e_o_resto_dela_fica(self) -> None:
+        """KAM-668: o texto inteiro passa pelo screening, e a escrita pela base verdadeira."""
+        self.assertEqual(self.gravar(DO_DONO)[0], 200)
+        com_tipo = {**DO_DONO, "caracteristicas": [{"nome": "Tipo de produto", "valor": "Arroz"}, *DO_DONO["caracteristicas"]]}
+        # Ninguem aprovou este texto: a linha recusa-se, com o stock que trazia.
+        self.cursor.execute("SELECT stock_quantidade FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s",
+                            (self.tenant, SKU))
+        antes = self.cursor.fetchone()
+        fim = self.importar_folha(f"sku;stock;tipo\n{SKU};77;Arroz\n")
+        self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": SKU, "motivo": "tipo_recusado"}])
+        self.cursor.execute("SELECT stock_quantidade FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s",
+                            (self.tenant, SKU))
+        self.assertEqual(self.cursor.fetchone(), antes)
+        self.assertEqual(self.textos(), DO_DONO)
+        self.aprovar(com_tipo)
+        self.cursor.execute("DELETE FROM platform.events_outbox WHERE tenant_id = %s", (self.tenant,))
+        fim = self.importar_folha(f"sku;tipo\n{SKU};Arroz\n")
+        self.assertEqual((fim["actualizadas"], fim["recusadas"]), (1, []))
+        self.assertEqual(self.textos(), com_tipo)
+        self.cursor.execute("SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s "
+                            "AND tipo = 'catalog.product_changed'", (self.tenant,))
+        self.assertGreaterEqual(self.cursor.fetchone()[0], 1, "o indice nao soube do tipo")
+        self.assertEqual(self.importar_folha(f"sku;tipo\n{SKU};Arroz\n")["iguais"], 1)
 
     def test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra(self) -> None:
         self.assertEqual(self.gravar(DO_DONO)[0], 200)

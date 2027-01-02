@@ -32,17 +32,19 @@ import { CENTIMOS_POR_KZ } from "./validacao.ts";
 /** O tecto do ficheiro, em octetos: o `BYTES_MAXIMOS_DA_FOLHA` do COM, que o ensaio confronta. */
 export const FICHEIRO_MAXIMO = 1024 * 1024;
 
-/** O modelo a descarregar. **Uma cópia do `MODELO_DA_FOLHA` do COM**, que o ensaio confronta. */
-export const MODELO =
-  "\ufeffsku;nome;categoria;preco_tipo;preco_kz;stock\r\n" +
-  "ARR-5;Arroz 5 kg;mercearia;fixo;12500;40\r\n" +
-  "BOLO-1;Bolo de aniversário;restauracao;sob_consulta;;\r\n";
+/** As linhas do modelo, com cada coluna que uma flag liga no fim delas. */
+const LINHAS_DO_MODELO = [
+  ["sku;nome;categoria;preco_tipo;preco_kz;stock", "codigo_barras", "tipo"],
+  ["ARR-5;Arroz 5 kg;mercearia;fixo;12500;40", "4006381333931", "Arroz"],
+  ["BOLO-1;Bolo de aniversário;restauracao;sob_consulta;;", "", "Bolo"],
+] as const;
 
-/** O mesmo, com a coluna que a `COM_CODIGO_DE_BARRAS` liga (KAM-385). */
-export const MODELO_COM_CODIGO =
-  "\ufeffsku;nome;categoria;preco_tipo;preco_kz;stock;codigo_barras\r\n" +
-  "ARR-5;Arroz 5 kg;mercearia;fixo;12500;40;4006381333931\r\n" +
-  "BOLO-1;Bolo de aniversário;restauracao;sob_consulta;;;\r\n";
+/**
+ * O modelo a descarregar: o `MODELO_DA_FOLHA` do COM, que o ensaio confronta, mais a coluna que a
+ * `COM_CODIGO_DE_BARRAS` liga (KAM-385) e a da `COM_FICHA_DO_PRODUTO` (KAM-668).
+ */
+export const modelo = (codigoDeBarras: boolean, tipo: boolean): string =>
+  `\ufeff${LINHAS_DO_MODELO.map(([base, codigo, doTipo]) => `${[base, ...(codigoDeBarras ? [codigo] : []), ...(tipo ? [doTipo] : [])].join(";")}\r\n`).join("")}`;
 
 /** Porque o COM recusa o ficheiro inteiro. As chaves são as `RECUSAS_DA_FOLHA` de lá. */
 export const TEXTOS_DO_FICHEIRO: Readonly<Record<string, string>> = {
@@ -73,6 +75,7 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   codigo_barras_invalido: "O código de barras não está certo. Confira todos os algarismos; se a folha de cálculo tirou um zero do princípio, ponha a coluna em formato de texto.",
   codigo_barras_em_notacao_cientifica: "A folha de cálculo encurtou o código de barras (por exemplo 5,6E+12). Ponha a coluna codigo_barras em formato de texto e escreva-o de novo.",
   codigo_barras_repetido: "O mesmo código de barras aparece em mais de um produto do ficheiro.",
+  tipo_invalido: "O tipo de produto vai até 60 caracteres, e não leva preços, telefones nem ligações. Escreva, por exemplo, «Impressora».",
   nada_a_mudar: "A linha só tem o código, e não diz o que mudar.",
   produto_novo_incompleto: "Este produto ainda não existe na loja: para o criar, faltam o nome ou o preço.",
   produto_arquivado: "Este produto foi arquivado e não se altera. Use outro código.",
@@ -80,7 +83,10 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   abaixo_do_reservado: "A quantidade é menor do que a que já está reservada em encomendas.",
   codigo_barras_de_outro_produto: "Outro produto da loja já tem este código de barras. Tire-o de lá na página desse produto e ponha-o aqui.",
   stock_repartido: "Este produto tem o stock repartido por pontos. Mude a quantidade na página dele, ou volte lá a um só total.",
-  produto_com_variantes: "Este produto tem variantes, ou é uma delas. O nome e o stock mudam-se na página do produto.",
+  produto_com_variantes: "Este produto tem variantes, ou é uma delas. O nome, o stock e o tipo mudam-se na página do produto.",
+  ficha_cheia: "Os detalhes deste produto já não têm espaço para o tipo. Tire uma característica na página do produto.",
+  tipo_recusado: "As regras de conteúdos não aceitam os detalhes deste produto com este tipo. Reveja-os na página do produto.",
+  tipo_por_verificar: "Falta verificar o tipo, que não foi recusado. Carregue só esta linha mais tarde.",
   mudou_entretanto: "A importação parou e foi retomada mais tarde, e este produto mudou entretanto. Confirme os valores e carregue só esta linha.",
   recusada_pela_base: "Não foi possível gravar este produto. Se repetir e continuar, fale com a equipa KAMBÁ.",
 };
@@ -125,7 +131,7 @@ const GUIAO = [
 const GUIAO_DO_ANDAMENTO = "setTimeout(function () { window.location.reload(); }, 5000);";
 
 /** A página: com uma importação em curso, o andamento; senão, o formulário. */
-export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDeBarras = false): string {
+export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDeBarras = false, comTipo = false): string {
   if (i !== null && i.estado === "em_curso") {
     return moldura(
       nonce,
@@ -146,7 +152,7 @@ export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDe
 <button type="submit">Importar</button> <span id="saida" role="status"></span></form>
 <details><summary>Como preencher</summary>
 <p>O stock é o que tem na loja, sem contar o que já está pago e por levantar. O número do ficheiro substitui o que está gravado: conte antes de carregar.</p>
-<p>O preço escreve-se em Kz inteiros, sem vírgula nem ponto. O modo do preço é fixo, a_partir_de ou sob_consulta.</p>${codigoDeBarras ? "\n<p>O código de barras é opcional, e cada produto tem o seu. Ponha a coluna codigo_barras em formato de texto.</p>" : ""}
+<p>O preço escreve-se em Kz inteiros, sem vírgula nem ponto. O modo do preço é fixo, a_partir_de ou sob_consulta.</p>${codigoDeBarras ? "\n<p>O código de barras é opcional, e cada produto tem o seu. Ponha a coluna codigo_barras em formato de texto.</p>" : ""}${comTipo ? "\n<p>O tipo é opcional, e diz o que o produto é: «Portátil», «Impressora», «Rato». É por ele que o cliente encontra um produto cujo nome só tem a marca e o modelo, e fica nos detalhes do produto.</p>" : ""}
 <p>Para um produto ficar à venda, precisa de categoria: ${CATEGORIAS_DE_PRODUTO.map(escapar).join(", ")}.</p></details>`;
   return moldura(
     nonce,
@@ -191,6 +197,8 @@ export interface OpcoesDaImportacao {
   readonly ligada: boolean;
   /** A `COM_CODIGO_DE_BARRAS` (KAM-385). */
   readonly codigoDeBarras: boolean;
+  /** A `COM_FICHA_DO_PRODUTO` (KAM-668). */
+  readonly comTipo: boolean;
   readonly comercio: Comercio;
   readonly maximoKz: bigint;
   readonly sessaoDe: (cookie: string | undefined) => Promise<SessaoAberta | null>;
@@ -231,7 +239,7 @@ export function rotasDaImportacao(app: Hono, o: OpcoesDaImportacao): void {
       o.falhou("importacao", "indisponivel");
       return pagina(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return pagina(paginaDaImportacao(n, r.valor, o.codigoDeBarras), 200, n, sessao.renovar);
+    return pagina(paginaDaImportacao(n, r.valor, o.codigoDeBarras, o.comTipo), 200, n, sessao.renovar);
   });
 
   app.get("/painel/importacao/modelo", async (c) => {
@@ -246,7 +254,7 @@ export function rotasDaImportacao(app: Hono, o: OpcoesDaImportacao): void {
       o.falhou("importacao_modelo", "nao_encontrado");
       return pagina(paginaNaoEncontrada(n), 404, n, sessao.renovar);
     }
-    return new Response(o.codigoDeBarras ? MODELO_COM_CODIGO : MODELO, {
+    return new Response(modelo(o.codigoDeBarras, o.comTipo), {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": 'attachment; filename="modelo-de-produtos.csv"',

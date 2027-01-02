@@ -294,6 +294,7 @@ REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_v
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
+IDX_FILTROS = "libs/py-core/src/kamba_core/idx/filtros.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
 IDX_DESCRICAO = "libs/py-core/src/kamba_core/idx/descricao.py"
@@ -9883,8 +9884,20 @@ MUTACOES = [
      "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY",
      "   WHERE v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY", PRODUTOS),
     ("ajuda: oferece uma categoria so de esgotados", IDX_AJUDA,
-     "     AND v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   GROUP BY",
-     "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
+     "         AND v.publicado AND v.stock_nivel <> 'esgotado'\n         AND {_ACTIVA}\n    ) g",
+     "         AND v.publicado\n         AND {_ACTIVA}\n    ) g", PRODUTOS),
+    # KAM-668, em `tests_produtos/test_tipo.py`.
+    ("tipo: o indice nao o poe no nome", IDX_CONSUMIDOR,
+     "            nome = com_o_tipo(nome, ficha.tipo)\n", "            pass\n", PRODUTOS),
+    ("tipo: um teclado passa a ser um rato", IDX_FILTROS,
+     "if any(d and d <= no_nome for d in ditos)", "if all(d and d <= no_nome for d in ditos)", PRODUTOS),
+    ("tipo: um artigo de outro tipo serve", IDX_PESQUISA,
+     "t.tipo <> ALL (%s::text[])", "t.tipo <> ALL (%s::text[]) AND false", PRODUTOS),
+    ("tipo: a ultima palavra tambem o nomeia", IDX_FILTROS,
+     "conhecidos.tipos.get(raizes[0], ())}", "conhecidos.tipos.get(raizes[-1], ())}", PRODUTOS),
+    ("tipo: a lista mostra o de uma ficha recusada", IDX_AJUDA,
+     "WHERE starts_with(t.tipo, '{PREFIXO_DO_TIPO}') AND r.texto ~ '{FORMA_DO_TIPO}' LIMIT 1) i ON true",
+     "WHERE r.texto ~ '{FORMA_DO_TIPO}' LIMIT 1) i ON true", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
     # KAM-415, em `tests_produtos/test_descricao.py`: um palpite nunca se compra sozinho, nem mostra o que nao se vende.
@@ -9903,8 +9916,8 @@ MUTACOES = [
     ("descricao: uma loja acabada de importar passa sempre do tecto", IDX_DESCRICAO,
      "        cursor.execute(SQL_SEM_CICLOS)\n", "", PRODUTOS),
     ("descricao: o que o cliente recusa oferece-se", IDX_DESCRICAO,
-     "        if pedidos & set(usos.tipos_do_artigo(nome)) and usos.serve(leitura, nome)\n",
-     "        if pedidos & set(usos.tipos_do_artigo(nome))\n", PRODUTOS),
+     "        if pedidos & set(_tipos_da_linha(linha)) and usos.serve(leitura, nome)\n",
+     "        if pedidos & set(_tipos_da_linha(linha))\n", PRODUTOS),
     ("descricao: sem tempo de ler, um artigo errado volta a sair como certo", IDX_DESCRICAO,
      "return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura", "return procura", PRODUTOS),
     ("descricao: uma leitura lenta deita fora a pesquisa que ja havia", "services/agr/src/kamba_agr/tls/idx.py",
@@ -11188,6 +11201,14 @@ MUTACOES = [
     ('conta mudada: a consola mostra a idade de uma mudanca ja provada', 'infra/modules/host-base/kamba_breakglass.py',
      "ha {_idade(principal['segundos'])}  loja {principal['loja']}",
      "ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']}", "tests_pagamentos"),
+    # KAM-668, em `tests_entrada/test_ficha_do_produto.py`.
+    ('tipo no ficheiro: uma ficha recusada grava-se', 'services/com/src/produtos/ficha.ts',
+     'if (visto.valor.publicavel === true) return { desfecho: "serve", conferido',
+     'if (visto.tipo === "ok") return { desfecho: "serve", conferido', "tests_entrada"),
+    ('tipo no ficheiro: o resto da ficha perde-se', 'services/com/src/produtos/ficha.ts',
+     '[{ nome: NOME_DO_TIPO, valor: tipo }, ...resto]', '[{ nome: NOME_DO_TIPO, valor: tipo }]', "tests_entrada"),
+    ('tipo no ficheiro: o cliente cru passa sem o tenant', 'services/com/src/adapters/registo_proprio/index.ts',
+     'parametros.slice(1)))];', 'parametros))];', "tests_entrada"),
     ('venda: um produto retirado volta por um ficheiro', 'services/com/src/produtos/importacao.ts',
      'if (!t.publicar || antes?.["estado"] === "pausado") return null;',
      'if (!t.publicar) return null;', "tests_entrada"),
@@ -17948,7 +17969,7 @@ def linha_de_base(suite: str, a_frente: str = "") -> None:
         NAO_CORREM_SOZINHOS.add((suite, a_frente))
         print(f"`{onde}` nao corre verde sozinho, e nao vai a frente:\n{_porque_falhou(saida)}", flush=True)
         return
-    if codigo != 0:
+    if codigo not in (0, SO_UM_MODULO):
         print(
             f"A copia sem mutacao NAO corre verde na suite `{onde}`. Uma mutacao "
             # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que

@@ -153,3 +153,22 @@ test("KAM-385: o mesmo codigo em dois produtos recusa os dois, tambem com o zero
   assert.deepEqual(l.recusadas.map((r) => [r.sku, r.motivo]), [["A", "codigo_barras_repetido"], ["B", "codigo_barras_repetido"]]);
   assert.deepEqual(l.linhas.map((x) => x.sku), ["C", "D"]);
 });
+
+test("KAM-668: o tipo le-se so com a bandeira, e vem arrumado como na ficha", () => {
+  const comTipo = (texto: string): LeituraDaFolha => lerFolha(new TextEncoder().encode(texto), MAXIMO, false, true);
+  const folha = "sku;tipo\nA;  Disco   externo \nB;Impressora\n";
+  assert.deepEqual(ler(folha), { tipo: "recusada", motivo: "coluna_desconhecida", coluna: "tipo" });
+  assert.deepEqual(lida(comTipo(folha)).linhas, [
+    { numero: 2, sku: "A", tipo: "Disco externo" },
+    { numero: 3, sku: "B", tipo: "Impressora" },
+  ]);
+  for (const [celula, porque] of [
+    ["x".repeat(61), "tipo_invalido"],
+    ["Rato 5000 Kz", "tipo_invalido"],
+    ["loja.com", "tipo_invalido"],
+    ["923 456 789", "tipo_invalido"],
+    ["", "nada_a_mudar"],
+  ]) {
+    assert.deepEqual(lida(comTipo(`sku;tipo\nA;${celula}\n`)).recusadas, [{ numero: 2, sku: "A", motivo: porque }], celula);
+  }
+});

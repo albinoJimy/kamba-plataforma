@@ -150,7 +150,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return { tenantId: s.tenantId, actor: actor(s), renovar, revogada: () => opcoes.revogacoes.revogada(s) };
     },
   };
-  rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, codigoDeBarras, comercio });
+  rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, codigoDeBarras, comTipo: opcoes.ficha !== undefined, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
   rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia, relogio });
   rotasDosPontosDeStock(app, { ...partilhadas, stockPorPonto: opcoes.stockPorPonto, idempotencia });
