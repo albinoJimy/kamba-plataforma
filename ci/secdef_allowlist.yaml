@@ -859,6 +859,34 @@ funcoes:
       com a variavel que esta funcao liga e desliga. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
 
+  - funcao: platform.visitas_ler()
+    adr: ADR-013
+    razao: >-
+      As visitas a lojas que esperam pela segunda pessoa, e as que valem (KAM-677). O `kamba_breakglass` nao le tabelas; a politica
+      `visitas` so deixa ler sem loja no contexto com a variavel que a funcao liga e desliga. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_visita_a_loja.py`.
+
+  - funcao: platform.visita_registar(p_loja uuid, p_dia date, p_morada text, p_o_que_viu text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA regista que foi a uma loja (KAM-677). Ninguem tem `INSERT` na tabela, e sozinha nao muda nada. Fica no
+      registo de quem a fez. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_visita_a_loja.py`.
+
+  - funcao: platform.visita_confirmar(p_visita uuid, p_nota text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A segunda pessoa confirma a visita, e a base recusa a mesma (KAM-677). So com ela a loja pode chegar ao nivel 2. `EXECUTE` so
+      do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_visita_a_loja.py`.
+
+  - funcao: platform.visita_anular(p_visita uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa desiste de uma visita por confirmar; uma ja confirmada so deixa de valer com duas (KAM-677). So fecha. `EXECUTE` so
+      do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_visita_a_loja.py`.
+
   - funcao: platform.autorizacao_retirar(p_autorizacao uuid, p_motivo text, p_operador text)
     adr: ADR-013
     razao: >-

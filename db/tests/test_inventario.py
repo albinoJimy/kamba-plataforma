@@ -3274,6 +3274,27 @@ INVENTARIO["content_items"] = {
     "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: A visita de duas pessoas da KAMBA a uma loja (KAM-677).
+INVENTARIO["store_visit"] = {
+    "visit_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'registada'::text", "nao — lista fechada de quatro"),
+    "visitada_em": ("date", NAO, None, "nao"),
+    "morada": ("text", NAO, None, "a morada da loja, que pode ser a casa do dono; so a consola a le"),
+    "o_que_viu": ("text", NAO, None, "texto da pessoa da KAMBA; a base recusa um telefone ou um IBAN"),
+    "registada_por": ("text", NAO, None, "o codigo de quem registou, como no `audit_log`; nunca um nome verdadeiro"),
+    "registada_em": ("timestamp with time zone", NAO, "now()", "nao"),
+    "confirmada_por": ("text", SIM, None, "o codigo de quem confirmou"),
+    "confirmada_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "confirmada_em": ("timestamp with time zone", SIM, None, "nao"),
+    "anular_por": ("text", SIM, None, "o codigo de quem pediu para a anular"),
+    "anular_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "anular_em": ("timestamp with time zone", SIM, None, "nao"),
+    "anulada_por": ("text", SIM, None, "o codigo de quem a anulou"),
+    "anulada_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "anulada_em": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: O pedido para devolver a loja ao dono que perdeu o telemovel (KAM-556). Sem telefone e sem codigo.
 INVENTARIO["owner_recovery"] = {
     "recovery_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -5013,6 +5034,8 @@ class TestInventario(ComBase):
                         "owner_phone_changes_contact_fk",
                         # KAM-556 (revisao do dono sem o telemovel): so a loja, sem cascata.
                         "owner_recovery_tenant_fk",
+                        # KAM-677: so a loja, sem cascata.
+                        "store_visit_tenant_fk",
                         "refund_cases_tenant_fk",
                         "refund_cases_charge_fk",
                         "fraud_signals_tenant_fk",
@@ -5353,6 +5376,8 @@ class TestInventario(ComBase):
             "owner_phone_changes_viva_uq": True,
             # KAM-556: um pedido vivo por loja. Perde-lo dava duas voltas ao mesmo tempo, com quatro metades soltas.
             "owner_recovery_viva_uq": True,
+            # KAM-677: uma visita viva por loja. Perde-lo deixava uma anulada com outra a valer ao lado.
+            "store_visit_viva_uq": True,
             # KAM-558 (0198).
             "destination_authorization_viva_uq": True,
             # KAM-545: a entrada, pela loja e pelo telefone. So velocidade.
@@ -6281,14 +6306,13 @@ class TestInventario(ComBase):
                     "billing_dunning_steps_resultado_do_passo_ck",
                     # ---------- KAM-096 (revisao da confianca gradual)
                     #
-                    # **Nove**, desde o KAM-676 (o limite do que esta por entregar). A chave; os dominios do `nivel` e do `motivo`;
-                    # o nivel 2 que nao se atribui no Piloto; o tecto positivo;
+                    # **Oito**, desde o KAM-677: a que proibia o nivel 2 saiu, e a visita exige-a o gatilho. A chave; os dominios do
+                    # `nivel` e do `motivo`; o limite do que esta por entregar (KAM-676); o tecto positivo;
                     # a moeda `AOA`; a forma do `actor` e a da `versao_config`.
                     "trust_level_actor_ck",
                     "trust_level_currency_ck",
                     "trust_level_motivo_ck",
                     "trust_level_nivel_ck",
-                    "trust_level_piloto_ck",
                     "trust_level_pkey",
                     "trust_level_por_entregar_max_minor_ck",
                     "trust_level_tecto_pedido_minor_ck",
@@ -6403,6 +6427,18 @@ class TestInventario(ComBase):
                     #
                     # Os dominios, a confirmacao inteira ou nenhuma, a segunda pessoa diferente da primeira, e nada
                     # confirmado sem ela.
+                    # KAM-677: a visita.
+                    "store_visit_anulada_ck",
+                    "store_visit_anulada_por_ck",
+                    "store_visit_anular_ck",
+                    "store_visit_anular_por_ck",
+                    "store_visit_confirmada_ck",
+                    "store_visit_confirmada_por_ck",
+                    "store_visit_estado_ck",
+                    "store_visit_morada_ck",
+                    "store_visit_o_que_viu_ck",
+                    "store_visit_pkey",
+                    "store_visit_registada_por_ck",
                     "owner_recovery_aberta_por_ck",
                     "owner_recovery_confirmada_ck",
                     "owner_recovery_estado_ck",

@@ -9,7 +9,7 @@
  * O `motivo` é o de `trust_level.motivo` (`MOTIVOS_DO_NIVEL`), e é ele que diz
  * o sentido: `historico_independente` é a subida, `disputa_aceite`,
  * `sinal_alto` e `sancao` são as descidas, `k1_completo` o nascimento e
- * `recalibracao` a mudança de tecto sem mudança de nível.
+ * `recalibracao` a mudança de tecto sem mudança de nível, ou a descida do 2 ao 1 de quem ficou sem visita (KAM-677).
  *
  * **Contam depois do `COMMIT`**: o recálculo corre numa transacção por tenant,
  * e quem chama o `recalcular` desta classe só conta quando ela confirmou. Uma

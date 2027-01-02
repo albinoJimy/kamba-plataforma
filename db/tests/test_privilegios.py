@@ -1766,6 +1766,20 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: A visita a uma loja (KAM-677). Escrevem-na so as funcoes da consola; o recalculo e o painel leem por coluna se ha uma que valha, e
+#: **ninguem a apaga**.
+ESPERADO_POR_TABELA["store_visit"] = {
+    "kamba_app": set(),
+    "kamba_batch": set(),
+    "kamba_resolver": set(),
+    "kamba_identity": set(),
+    "kamba_audit": set(),
+    "kamba_agr": set(),
+    "kamba_pay_hooks": set(),
+    "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+    "public": set(),
+}
+
 #: O pedido do dono sem o telemovel (KAM-556). Quem o escreve sao as funcoes do portao; o `kamba_identity` le e muda por
 #: coluna, e o lote so o apaga na purga.
 ESPERADO_POR_TABELA["owner_recovery"] = {
@@ -3534,6 +3548,9 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "trust_level", "SELECT"): {
         "tenant_id", "nivel", "tecto_pedido_minor", "currency", "por_entregar_max_minor",
     },
+    # KAM-677: so se ha uma visita que valha. A morada, e quem la foi, leem-se na consola.
+    ("kamba_app", "store_visit", "SELECT"): {"tenant_id", "estado"},
+    ("kamba_batch", "store_visit", "SELECT"): {"tenant_id", "estado"},
     ("kamba_batch", "waitlist_entry", "UPDATE"): {
         "estado", "na_fila_desde", "convite_hash", "convidado_em",
         "convite_expira_em", "tentativas", "concluido_em",
@@ -3831,6 +3848,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # trocar o numero depois de o codigo o ter provado.
     "agent_messages",
     "owner_phone_changes",
+    # KAM-677: um `GRANT UPDATE (estado)` a mais dava uma visita confirmada sem pessoa nenhuma.
+    "store_visit",
     # KAM-556: um `GRANT UPDATE (segunda_por)` a mais dispensava a segunda pessoa.
     "owner_recovery",
     # KAM-121: as tres do social do dono tem `INSERT` e `UPDATE` por coluna. Um
@@ -4858,6 +4877,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.dono_recuperacao_parar": {"kamba_breakglass"},
     "platform.dono_recuperacao_procurar": {"kamba_identity"},
     # KAM-558: duas pessoas gravam a autorizacao da APD.
+    # KAM-677: duas pessoas dizem que a loja existe, e onde.
+    "platform.visitas_ler": {"kamba_breakglass"},
+    "platform.visita_registar": {"kamba_breakglass"},
+    "platform.visita_confirmar": {"kamba_breakglass"},
+    "platform.visita_anular": {"kamba_breakglass"},
     "platform.autorizacoes_ler": {"kamba_breakglass"},
     "platform.autorizacao_propor": {"kamba_breakglass"},
     "platform.autorizacao_confirmar": {"kamba_breakglass"},

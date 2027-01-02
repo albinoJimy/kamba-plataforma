@@ -128,10 +128,19 @@ class TestOMenorDosDois(ComPlano):
     """Criar e cobrar medem o mesmo: o menor entre o plano e o nivel."""
 
     def no_nivel(self, nivel: int) -> None:
-        # A base ainda nao deixa escrever o 2 (KAM-677): o tecto dele mede-se numa loja no 1, e e so ele que conta aqui.
+        # Ao 2 so se chega com a visita confirmada (KAM-677).
+        if nivel == 2:
+            self.semente.execute(
+                "INSERT INTO platform.store_visit (tenant_id, estado, visitada_em, morada, o_que_viu, registada_por, confirmada_por, "
+                "confirmada_nota, confirmada_em) VALUES (%s, 'confirmada', '2027-01-01', 'Rua do Ensaio', 'loja aberta', 'ana', 'rui', "
+                "'vi as fotografias', now())", (self.tenant,))
+            # Uma loja no 2 recusa o `downgrade` da 0235, e os ensaios que descem a base sao de outros ficheiros.
+            self.addCleanup(
+                self.semente.execute, "UPDATE platform.trust_level SET nivel = 1, tecto_pedido_minor = %s, motivo = 'recalibracao' "
+                "WHERE tenant_id = %s AND nivel = 2", (NIVEIS[1], self.tenant))
         self.semente.execute(
             "UPDATE platform.trust_level SET nivel = %s, tecto_pedido_minor = %s, motivo = 'historico_independente' WHERE tenant_id = %s",
-            (min(nivel, 1), NIVEIS[nivel], self.tenant))
+            (nivel, NIVEIS[nivel], self.tenant))
 
     def cria(self, total: int) -> bool:
         """O que o `cabeNoTecto` pergunta, como `kamba_app`."""

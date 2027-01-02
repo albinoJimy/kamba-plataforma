@@ -159,7 +159,7 @@ describe("KAM-526 — a página", () => {
   });
 
   it("o menu e a página «Canal» só ligam para ela com a flag", () => {
-    const vista = { estado: "ativo", qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, porEntregar: null, avisos: [], restrito: false, aviso: null };
+    const vista = { estado: "ativo", qualidade: null, escalao: null, nivel: null, visita: null, tectoPedidoMinor: null, porEntregar: null, avisos: [], restrito: false, aviso: null };
     const canal = (c: "painel" | "whatsapp"): string =>
       paginaDoCanal("n", vista as never, { owner_channel_wa: c === "whatsapp", canal: c } as never);
     assert.ok(!canal("painel").includes("/painel/assistente"));

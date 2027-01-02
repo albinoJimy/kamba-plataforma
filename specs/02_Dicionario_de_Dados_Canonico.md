@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.393 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.394 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -4933,12 +4933,12 @@ predicado do gate `kyc` do §3.70 (`aprovacao_em_falta`).
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Nível de um tenant | `platform.trust_level`, **nove** colunas | — | *proposta* (emenda 1.106, KAM-096). `tenant_id`, `nivel`, `tecto_pedido_minor`, `currency`, `motivo`, `actor`, `versao_config`, `desde`, `alterado_em`. O DDL do bloco com quatro colunas a mais: a moeda explícita (§2), quem decidiu, a versão da configuração de onde o tecto veio e o instante da última alteração — o tecto muda sem o nível numa recalibração. Uma linha por tenant, RLS `FORCE`. **Só o `kamba_batch` escreve**, por coluna; o `kamba_app` lê só o `tenant_id`, o `nivel`, o `tecto_pedido_minor` e a `currency` do seu tenant, e não escreve nada (critério 6). Ninguém apaga. **Sem a `trust_order_eligibility` do bloco**: a elegibilidade calcula-se a cada recálculo a partir das fontes, e uma segunda cópia do mesmo facto divergia da primeira |
-| Os níveis | `trust_level.nivel` ∈ {0, 1, 2}; o 2 **não se atribui** enquanto não houver registo da visita à loja (`trust_level_piloto_ck`) | — | *proposta* (emendas 1.106, KAM-096, e 1.385, KAM-439). Os do critério 1. O fundador decidiu a 2027-01-02 que o 2 pede visita e 20 vendas (§3.241); a restrição sai com o registo da visita (KAM-677) |
+| Os níveis | `trust_level.nivel` ∈ {0, 1, 2}; ao 2 só se chega do 1, por histórico e com uma visita confirmada por duas pessoas (§3.248) | — | *proposta* (emendas 1.106, KAM-096, 1.385, KAM-439, e 1.394, KAM-677). Os do critério 1. O fundador decidiu a 2027-01-02 que o 2 pede visita e 20 vendas (§3.241). A `trust_level_piloto_ck`, que o proibia, saiu na `0235` |
 | Tecto por pedido | `trust_level.tecto_pedido_minor`, `bigint` positivo, em unidade menor, com a `currency` `AOA` | — | *proposta* (emenda 1.106, KAM-096). **Não é saldo**: é o valor máximo de um pedido (ADR-004, ADR-L008). O critério 1 escreve-o em `entitlements.limites`; fica aqui porque o `registry/plans.yaml` já decidiu que o tecto de **confiança** sobe por histórico e não por plano, e o do plano é o `valor_max_pedido_minor` |
-| Porque está no nível | `trust_level.motivo` ∈ {`k1_completo`, `historico_independente`, `disputa_aceite`, `sinal_alto`, `sancao`, `recalibracao`} | — | *proposta* (emenda 1.106, KAM-096). Lista **fechada**, **seis**: o nascimento, a subida, as três descidas do critério 5 e a mudança só do tecto. Não sai para o dono |
+| Porque está no nível | `trust_level.motivo` ∈ {`k1_completo`, `historico_independente`, `disputa_aceite`, `sinal_alto`, `sancao`, `recalibracao`} | — | *proposta* (emenda 1.106, KAM-096). Lista **fechada**, **seis**: o nascimento, a subida, as três descidas do critério 5, e a `recalibracao`: a mudança só do tecto, ou a descida do 2 ao 1 de quem ficou sem visita (§3.248). Não sai para o dono |
 | Quem decidiu | `trust_level.actor`, `sistema:<versão>` ou `revisor:<id>` | — | *proposta* (emenda 1.106, KAM-096). Forma por `CHECK`. Vai ao `audit_log` como `system` ou `staff` |
 | Desde quando | `trust_level.desde` e `trust_level.alterado_em` | — | *proposta* (emenda 1.106, KAM-096). **Escreve-as o *trigger*** `trust_level_guardar`, e não quem escreve: o `desde` só anda quando o **nível** muda. É o marco a partir do qual os pedidos contam para subir |
-| Barreira da escrita | *trigger* `trust_level_guardar` | — | *proposta* (emenda 1.106, KAM-096). Recusa com 23514 o nascimento sem K1 completo, e a mudança do `tenant_id`; toma a tranca exclusiva |
+| Barreira da escrita | *trigger* `trust_level_guardar` | — | *proposta* (emenda 1.106, KAM-096). Recusa com 23514 o nascimento sem K1 completo, o nível 2 sem visita confirmada (§3.248), e a mudança do `tenant_id`; toma a tranca exclusiva |
 | Auditoria | acção `trust.tecto` no `audit_log.action` (§3.2), pelo *trigger* `trust_level_auditado` | — | *proposta* (emenda 1.106, KAM-096). Cada alteração, com o actor da linha; o recálculo que não muda nada não escreve (o `ON CONFLICT ... WHERE`). **O nascimento pelo superutilizador não se audita**: as sementes das suites de base escrevem com ele e *committed*, e uma linha `trust.tecto` tirava a descida a qualquer suite com ensaios de `downgrade`. O superutilizador desliga qualquer *trigger*, pelo que nenhuma auditoria por *trigger* o prende |
 | Barreira da cobrança | *trigger* `payment_charges_dentro_do_tecto` | — | *proposta* (emenda 1.106, KAM-096). `BEFORE INSERT`, `ENABLE ALWAYS`. Recusa com 23514 uma cobrança de encomenda cujo `total_minor` ou montante passe o tecto, ou de um tenant sem nível — o tecto é **por pedido**, e uma encomenda acima dele não se cobra às prestações. Lê só a `trust_level`: a sanção chega-lhe pelo recálculo |
 | A guarda | `assertWithinTrustCeiling(tenantId, amountMinor)`, em `GuardaDeConfianca`; recusa com `ForaDoTectoDeConfiancaError` | — | *proposta* (emenda 1.106, KAM-096). Chamada pelo `ManualProvider.createCharge` depois do `manual_max_minor`: o efectivo é o menor dos dois. Lê o tecto gravado e, com uma `limitacao` ou acima em vigor (§3.68), o do nível 0 — antes de o recálculo gravar a descida. **No limite exacto aceita** |
@@ -7955,14 +7955,14 @@ nível não sobe o plano.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | O plano pago | plano `vendedor` do `registry/plans.yaml` | — | *proposta*. O nome que a base da mensalidade já tem na `price_book` (§3.204). 500 000 Kz por encomenda e 2 000 000 Kz por dia de transferências confirmadas à mão; o resto é igual ao `free`, e a segunda pessoa acima de 20 000 Kz também. O preço não está neste ficheiro: só os planos `entrada_*` o levam |
-| O que o nível 2 pede | `patamaresDoNivel2`, e a `visitada` dos `FactosDoTenant` | — | *proposta*. Visita registada à loja (KAM-677; até lá é sempre não), e 20 pedidos elegíveis a 10 compradores distintos, em 60 dias, contados desde a chegada ao nível 1. A janela anti-fraude (14 dias) e o valor mínimo (10 000 Kz) são os do nível 1 |
-| A subida aberta a cada nível | `subidaDe` | — | *proposta*. Um degrau de cada vez; `null` sem subida. Ao 2 não há, enquanto o `atribuivel` dele for falso |
+| O que o nível 2 pede | `patamaresDoNivel2`, e a `visitada` dos `FactosDoTenant` | — | *proposta*. Visita confirmada à loja (§3.248), e 20 pedidos elegíveis a 10 compradores distintos, em 60 dias, contados desde a chegada ao nível 1. A janela anti-fraude (14 dias) e o valor mínimo (10 000 Kz) são os do nível 1 |
+| A subida aberta a cada nível | `subidaDe` | — | *proposta*. Um degrau de cada vez; `null` sem subida. O 2 está aberto desde o KAM-677 |
 | Mudar o plano de uma loja | `platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)`, pelo comando `plano` da consola | — | *proposta*. `SECURITY DEFINER`, só do `kamba_breakglass`. `free` ou `vendedor`; os números vão escritos na função, e só muda o módulo `vendedor`, guardando as chaves que são da loja. Vai ao `audit_log` como `price.update`, sobre `tenants`. Vale na encomenda seguinte, sem reinício |
 | O que ela responde | `plano_mudado`, `plano_mudado_falta_pessoa`, `plano_ja_e_esse`, `plano_desconhecido`, `plano_sem_loja`, `plano_de_outro_modulo`, `plano_sem_venda`, `plano_com_mensalidade` | — | *proposta*. O segundo também mudou: diz que falta a segunda pessoa na loja. Uma loja com mensalidade por acabar não volta ao `free` |
 | O plano de quem paga | `SQL_REGUA_DAR_O_PLANO` | — | *proposta*. A régua da mensalidade passa de `free` a `vendedor` quem tem assinatura, também nos dias de teste |
 | O limite de criar e de corrigir uma encomenda | `cabeNoTecto` | — | *proposta*. O COM mede o `manual_max_minor` do plano **e** o `tecto_pedido_minor` gravado, como a cobrança. Uma loja sem nível não cria encomendas, porque também não as cobra |
 
-**O que esta emenda não decide.** Quem regista a visita, e a abertura do nível 2 na base (KAM-677). O plano que inclui os Serviços, que espera pelo fundador. E como se calibram os números do
+**O que esta emenda não decide.** O plano que inclui os Serviços, que espera pelo fundador. E como se calibram os números do
 nível 2, que precisa de dados do Piloto.
 ### 3.242 As decisões assinadas na página dos gestores (KAM-654)
 
@@ -8077,6 +8077,32 @@ se decidir. As encomendas por pagar ocupam lugar até ao prazo, para que duas ao
 
 **A loja pára de receber antes** com dois «não recebi» de pessoas diferentes que pagaram, até uma pessoa da KAMBÁ responder. Se a
 resposta for que não há prova da entrega, até o dinheiro voltar.
+
+### 3.248 A visita a uma loja (KAM-677)
+
+*Emenda 1.394, **proposta**.* Revisão `0235`. Que o nível 2 pede uma visita é decisão do fundador de 2027-01-02. A forma de a
+registar é nossa. **Não há interruptor**: sem uma visita confirmada nada muda em loja nenhuma.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A visita | `platform.store_visit` (`visit_id`, `tenant_id`) | — | *proposta*. Uma linha por visita, e nenhuma se apaga. No máximo uma viva por loja (`store_visit_viva_uq`). RLS `FORCE` |
+| Em que ponto está | `store_visit.estado` ∈ {`registada`, `confirmada`, `desistida`, `anulada`} | — | *proposta*. Só a `confirmada` conta |
+| O que a primeira pessoa diz | `store_visit.visitada_em`, `morada`, `o_que_viu`, `registada_por`, `registada_em` | — | *proposta*. A `morada` é onde a loja foi encontrada, e pode ser a casa do dono. Só a consola a lê |
+| O que a segunda diz | `store_visit.confirmada_por`, `confirmada_nota`, `confirmada_em` | — | *proposta*. Nunca a mesma pessoa. Não tem de lá ir: escreve o que confirmou e como |
+| Deixar de valer | `store_visit.anular_por`, `anular_nota`, `anular_em`; `anulada_por`, `anulada_nota`, `anulada_em` | — | *proposta*. Por confirmar, uma pessoa desiste dela. Confirmada, pede duas |
+| Como se escreve | `platform.visitas_ler()`, `platform.visita_registar(p_loja, p_dia, p_morada, p_o_que_viu, p_operador)`, `platform.visita_confirmar(p_visita, p_nota, p_operador)`, `platform.visita_anular(p_visita, p_motivo, p_operador)` | — | *proposta*. `SECURITY DEFINER`, só do `kamba_breakglass`. Cada passo vai ao `audit_log` como `review.acesso`, sobre `store_visit` |
+| Na consola | `visitas`, `registar-visita`, `confirmar-visita`, `anular-visita` | — | *proposta*. Perfil `pagamentos`. Quem confirma ou anula tem de ter visto a lista nessa sessão |
+| O que respondem | `visita_registada`, `visita_confirmada`, `visita_desistida`, `visita_falta_outra`, `visita_anulada`, `visita_ja_ha`, `visita_sem_loja`, `visita_sem_data`, `visita_mesma_pessoa`, `visita_ja_decidida`, `visita_desconhecida` | — | *proposta* |
+| Ler as visitas sem loja no contexto | `app.leitura_visitas` e a política `visitas` | — | *proposta*. Ligada e desligada dentro das funções |
+| Na vista do canal | `visita` ∈ {`falta`, `registada`, `confirmada`} na `/internal/channel-view` | — | *proposta*. O painel diz ao dono o que falta. Um COM que não a mande não se lê como «falta» |
+
+**Quem a exige.** O recálculo, que a pergunta antes de subir, e a base: o `trust_level_guardar` recusa o nível 2 sem ela, a quem não
+vem do 1, e por outro motivo que não `historico_independente`.
+
+**Anulada.** A varredura das descidas do `onboarding-lote`, a cada minuto, baixa a loja ao nível 1 com o motivo `recalibracao`, salvo se entretanto já valer outra visita. As
+20 vendas contam-se de novo desde aí.
+
+**O que fica por decidir.** Quem visita e por quanto, de quanto em quanto tempo se repete, e por quanto tempo se guarda a morada.
 
 ## 4. Itens que continuam por decidir
 
@@ -8491,3 +8517,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.391 | Janeiro 2027 | **Emenda (*proposta*), KAM-657: as mensalidades e os custos na página dos gestores.** §3.246 nova: as duas leituras, e as três respostas a um mês por pagar. §3.236: `mensalidades` e `custos` nas listas. DDL na revisão `0233`. | Equipa KAMBÁ (redigido por agente) |
 | 1.392 | Janeiro 2027 | **Emenda (*proposta*), KAM-679: a quantidade escolhe-se numa lista sem dizer quantas há.** §3.30: `lista.stock_por_confirmar`, `lista.ate` e a constante `QUANTIDADES_SEM_NUMERO`. §3.31: a versão 1.31.4 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.393 | Janeiro 2027 | **Emenda (*proposta*), KAM-676: o que está pago e por entregar.** §3.247 nova: a `KAMBA_LIMITE_POR_ENTREGAR`, a `trust_level.por_entregar_max_minor`, as funções que fazem a conta, o caso de quem não recebeu e a resposta da KAMBÁ, e a `/internal/refund-undelivered`. A lista das rotas do COM ganha-a. DDL na revisão `0234`. | Equipa KAMBÁ (redigido por agente) |
+| 1.394 | Janeiro 2027 | **Emenda (*proposta*), KAM-677: a visita a uma loja.** §3.248 nova: a `store_visit`, as quatro funções da consola, o que respondem e a `visita` da vista do canal. §3.75 e §3.241: o nível 2 abre-se com a visita, e a `trust_level_piloto_ck` sai. DDL na revisão `0235`. | Equipa KAMBÁ (redigido por agente) |

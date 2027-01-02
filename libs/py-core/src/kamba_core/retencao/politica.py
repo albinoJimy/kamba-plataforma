@@ -487,6 +487,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # pessoais e vai cifrada; o prazo e o da prova, por decidir.
             _t("platform.review_case", pendencia="prova da revisao humana"),
             _t("platform.review_decision_log", pendencia="prova da revisao humana"),
+            # KAM-677. Duas pessoas da KAMBA disseram que a loja existia, e isso deixou-a receber mais: fica com a prova, e nenhum
+            # papel a apaga. A morada pode ser a casa do dono, e o prazo fica por decidir.
+            _t("platform.store_visit", pendencia="prova da visita a loja"),
             # KAM-092 (revisao dos eventos do tenant). O registo de estados e
             # *append-only* por *trigger*: e o que diz quando e porque um tenant
             # foi activado, restringido, suspenso ou encerrado. O prazo e o da

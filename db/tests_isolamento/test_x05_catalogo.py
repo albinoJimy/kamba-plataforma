@@ -467,6 +467,8 @@ class TestCatalogoReal(ComBase):
                 # vale outra vez: sao **tres** as listas deste ficheiro que
                 # precisaram desta tabela, e as tres estao feitas no mesmo PR.
                 ("platform", "stock_reservations", "tenant_id"),
+                # KAM-677: a visita a loja («stoc» < «stor»).
+                ("platform", "store_visit", "tenant_id"),
                 # KAM-059: a subscricao («st» < «su» < «te»). O `price_book` nao
                 # tem `tenant_id` e nao entra.
                 # KAM-534: o que se paga por cima da base («subscription_» < «subscriptions»).
@@ -958,6 +960,9 @@ class TestCatalogoReal(ComBase):
                 # `services` e `tenant_channels` pela colacao `C` («ser» <
                 # «sto» < «ten»).
                 ("stock_reservations", "tenant_iso", "ALL", "{public}"),
+                # KAM-677: a lista das visitas e a procura pelo id, so para o dono das tabelas e so com a variavel.
+                ("store_visit", "tenant_iso", "ALL", "{public}"),
+                ("store_visit", "visitas", "SELECT", "{kamba_migrator}"),
                 # KAM-059: a subscricao tem **duas**, como a conta: a
                 # `pay_billing_subscricoes`, `FOR SELECT TO kamba_pay`, e a
                 # `tenant_iso`. O billing le as subscricoes de todos os tenants
@@ -1268,6 +1273,8 @@ class TestCatalogoReal(ComBase):
              "stock_points",
              # KAM-045: a reserva de stock, entre o caso de reembolso e o canal.
              "stock_reservations",
+             # KAM-677: a visita a loja.
+             "store_visit",
              # KAM-059: a subscricao, depois da reserva («st» < «su»).
              # KAM-534.
              "subscription_items",
@@ -1937,6 +1944,14 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-081: o que cada loja custou num mes, na consola.
     CUSTOS_NA_ALLOWLIST = ("platform.custo_das_lojas_ler(p_mes date)",)
 
+    #: KAM-677: a visita a uma loja, por duas pessoas, na consola.
+    VISITAS_NA_ALLOWLIST = (
+        "platform.visitas_ler()",
+        "platform.visita_registar(p_loja uuid, p_dia date, p_morada text, p_o_que_viu text, p_operador text)",
+        "platform.visita_confirmar(p_visita uuid, p_nota text, p_operador text)",
+        "platform.visita_anular(p_visita uuid, p_motivo text, p_operador text)",
+    )
+
     #: KAM-534: a mensalidade das lojas, na consola.
     MENSALIDADE_NA_ALLOWLIST = (
         "platform.mensalidades_ler()",
@@ -2089,6 +2104,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.CUSTOS_NA_ALLOWLIST)
             | set(self.MENSALIDADE_NA_ALLOWLIST)
+            | set(self.VISITAS_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)
             | {self.LOJA_POR_NASCER_NA_ALLOWLIST}

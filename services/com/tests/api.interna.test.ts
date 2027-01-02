@@ -257,6 +257,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         qualidade: "verde",
         escalao: "TIER_1K",
         nivel: 1,
+        visita: "falta",
         tectoPedidoMinor: 5_000_000n,
         porEntregar: null,
         currency: "AOA",

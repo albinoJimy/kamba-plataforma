@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.393"
+versao_dicionario: "1.394"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -21768,14 +21768,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.75"
     conceito: "Os níveis"
-    canonico: "trust_level.nivel ∈ {0, 1, 2}; o 2 não se atribui enquanto não houver registo da visita à loja (trust_level_piloto_ck)"
+    canonico: "trust_level.nivel ∈ {0, 1, 2}; ao 2 só se chega do 1, por histórico e com uma visita confirmada por duas pessoas (§3.248)"
     literais:
       - "trust_level.nivel"
-      - "trust_level_piloto_ck"
     nomes:
       - "trust_level.nivel"
+    nomes_nota:
       - "trust_level_piloto_ck"
-    nomes_nota: []
     variantes_literais: []
   - seccao: "3.75"
     conceito: "Tecto por pedido"
@@ -21813,7 +21812,8 @@ entradas:
       - "sinal_alto"
       - "sancao"
       - "recalibracao"
-    nomes_nota: []
+    nomes_nota:
+      - "recalibracao"
     variantes_literais: []
   - seccao: "3.75"
     conceito: "Quem decidiu"
@@ -41418,7 +41418,6 @@ entradas:
       - "subidaDe"
     nomes_nota:
       - "null"
-      - "atribuivel"
     variantes_literais: []
   - seccao: "3.241"
     conceito: "Mudar o plano de uma loja"
@@ -42190,6 +42189,190 @@ entradas:
       - "cliente_nao_recebeu"
     nomes:
       - "cliente_nao_recebeu"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "A visita"
+    canonico: "platform.store_visit (visit_id, tenant_id)"
+    literais:
+      - "platform.store_visit"
+      - "visit_id"
+      - "tenant_id"
+    nomes:
+      - "platform.store_visit"
+      - "visit_id"
+      - "tenant_id"
+    nomes_nota:
+      - "store_visit_viva_uq"
+      - "FORCE"
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Em que ponto está"
+    canonico: "store_visit.estado ∈ {registada, confirmada, desistida, anulada}"
+    literais:
+      - "store_visit.estado"
+      - "registada"
+      - "confirmada"
+      - "desistida"
+      - "anulada"
+    nomes:
+      - "store_visit.estado"
+      - "registada"
+      - "confirmada"
+      - "desistida"
+      - "anulada"
+    nomes_nota:
+      - "confirmada"
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "O que a primeira pessoa diz"
+    canonico: "store_visit.visitada_em, morada, o_que_viu, registada_por, registada_em"
+    literais:
+      - "store_visit.visitada_em"
+      - "morada"
+      - "o_que_viu"
+      - "registada_por"
+      - "registada_em"
+    nomes:
+      - "store_visit.visitada_em"
+      - "morada"
+      - "o_que_viu"
+      - "registada_por"
+      - "registada_em"
+    nomes_nota:
+      - "morada"
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "O que a segunda diz"
+    canonico: "store_visit.confirmada_por, confirmada_nota, confirmada_em"
+    literais:
+      - "store_visit.confirmada_por"
+      - "confirmada_nota"
+      - "confirmada_em"
+    nomes:
+      - "store_visit.confirmada_por"
+      - "confirmada_nota"
+      - "confirmada_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Deixar de valer"
+    canonico: "store_visit.anular_por, anular_nota, anular_em; anulada_por, anulada_nota, anulada_em"
+    literais:
+      - "store_visit.anular_por"
+      - "anular_nota"
+      - "anular_em"
+      - "anulada_por"
+      - "anulada_nota"
+      - "anulada_em"
+    nomes:
+      - "store_visit.anular_por"
+      - "anular_nota"
+      - "anular_em"
+      - "anulada_por"
+      - "anulada_nota"
+      - "anulada_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Como se escreve"
+    canonico: "platform.visitas_ler(), platform.visita_registar(p_loja, p_dia, p_morada, p_o_que_viu, p_operador), platform.visita_confirmar(p_visita, p_nota, p_operador), platform.visita_anular(p_visita, p_motivo, p_operador)"
+    literais:
+      - "platform.visitas_ler()"
+      - "platform.visita_registar(p_loja, p_dia, p_morada, p_o_que_viu, p_operador)"
+      - "platform.visita_confirmar(p_visita, p_nota, p_operador)"
+      - "platform.visita_anular(p_visita, p_motivo, p_operador)"
+    nomes:
+      - "platform.visitas_ler"
+      - "platform.visita_registar"
+      - "p_loja"
+      - "p_dia"
+      - "p_morada"
+      - "p_o_que_viu"
+      - "p_operador"
+      - "platform.visita_confirmar"
+      - "p_visita"
+      - "p_nota"
+      - "platform.visita_anular"
+      - "p_motivo"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+      - "audit_log"
+      - "review.acesso"
+      - "store_visit"
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Na consola"
+    canonico: "visitas, registar-visita, confirmar-visita, anular-visita"
+    literais:
+      - "visitas"
+      - "registar-visita"
+      - "confirmar-visita"
+      - "anular-visita"
+    nomes:
+      - "visitas"
+      - "registar"
+      - "visita"
+      - "confirmar"
+      - "anular"
+    nomes_nota:
+      - "pagamentos"
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "O que respondem"
+    canonico: "visita_registada, visita_confirmada, visita_desistida, visita_falta_outra, visita_anulada, visita_ja_ha, visita_sem_loja, visita_sem_data, visita_mesma_pessoa, visita_ja_decidida, visita_desconhecida"
+    literais:
+      - "visita_registada"
+      - "visita_confirmada"
+      - "visita_desistida"
+      - "visita_falta_outra"
+      - "visita_anulada"
+      - "visita_ja_ha"
+      - "visita_sem_loja"
+      - "visita_sem_data"
+      - "visita_mesma_pessoa"
+      - "visita_ja_decidida"
+      - "visita_desconhecida"
+    nomes:
+      - "visita_registada"
+      - "visita_confirmada"
+      - "visita_desistida"
+      - "visita_falta_outra"
+      - "visita_anulada"
+      - "visita_ja_ha"
+      - "visita_sem_loja"
+      - "visita_sem_data"
+      - "visita_mesma_pessoa"
+      - "visita_ja_decidida"
+      - "visita_desconhecida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Ler as visitas sem loja no contexto"
+    canonico: "app.leitura_visitas e a política visitas"
+    literais:
+      - "app.leitura_visitas"
+      - "visitas"
+    nomes:
+      - "app.leitura_visitas"
+      - "visitas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.248"
+    conceito: "Na vista do canal"
+    canonico: "visita ∈ {falta, registada, confirmada} na /internal/channel-view"
+    literais:
+      - "visita"
+      - "falta"
+      - "registada"
+      - "confirmada"
+    nomes:
+      - "visita"
+      - "falta"
+      - "registada"
+      - "confirmada"
     nomes_nota: []
     variantes_literais: []
 
@@ -45387,6 +45570,45 @@ tabelas:
     assinatura: "platform.especie_do_nao_recebi(p_tenant, p_motivo)"
     seccao: "3.247"
     conceito: "Como a base o lê"
+  - nome: "visitas_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.visitas_ler()"
+    seccao: "3.248"
+    conceito: "Como se escreve"
+  - nome: "visita_registar"
+    esquema: "platform"
+    colunas:
+      - "p_loja"
+      - "p_dia"
+      - "p_morada"
+      - "p_o_que_viu"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.visita_registar(p_loja, p_dia, p_morada, p_o_que_viu, p_operador)"
+    seccao: "3.248"
+    conceito: "Como se escreve"
+  - nome: "visita_confirmar"
+    esquema: "platform"
+    colunas:
+      - "p_visita"
+      - "p_nota"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.visita_confirmar(p_visita, p_nota, p_operador)"
+    seccao: "3.248"
+    conceito: "Como se escreve"
+  - nome: "visita_anular"
+    esquema: "platform"
+    colunas:
+      - "p_visita"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.visita_anular(p_visita, p_motivo, p_operador)"
+    seccao: "3.248"
+    conceito: "Como se escreve"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -48178,6 +48400,23 @@ dominios:
       - "assinou"
     seccao: "3.238"
     conceito: "O que aconteceu"
+    so_no_registo: false
+  - coluna: "store_visit.estado"
+    valores:
+      - "registada"
+      - "confirmada"
+      - "desistida"
+      - "anulada"
+    seccao: "3.248"
+    conceito: "Em que ponto está"
+    so_no_registo: false
+  - coluna: "visita"
+    valores:
+      - "falta"
+      - "registada"
+      - "confirmada"
+    seccao: "3.248"
+    conceito: "Na vista do canal"
     so_no_registo: false
 
 variantes:

@@ -53,8 +53,8 @@ function tabelas(extra: Partial<Tabelas> = {}): Tabelas {
     ],
     sincronizacoes: [{ tenant_id: TENANT_A, channel_id: CANAL_A, estado: "sincronizado" }],
     niveis: [
-      { tenant_id: TENANT_A, nivel: 1, tecto_pedido_minor: "5000000", currency: "AOA" },
-      { tenant_id: TENANT_B, nivel: 0, tecto_pedido_minor: "100", currency: "AOA" },
+      { tenant_id: TENANT_A, nivel: 1, tecto_pedido_minor: "5000000", currency: "AOA", visita: "confirmada" },
+      { tenant_id: TENANT_B, nivel: 0, tecto_pedido_minor: "100", currency: "AOA", visita: "falta" },
     ],
     sancoes: [
       sancao(TENANT_A, "s1", "aviso", "conduta_em_analise", "2026-11-01T10:00:00Z"),
@@ -139,6 +139,7 @@ test("KAM-190: a vista do canal junta as quatro fontes, so do tenant do ctx", as
     qualidade: "amarelo",
     escalao: "TIER_250",
     nivel: 1,
+    visita: "confirmada",
     tectoPedidoMinor: 5_000_000n,
     porEntregar: null,
     currency: "AOA",
@@ -157,6 +158,7 @@ test("KAM-190: o tenant B ve o dele, e A nunca ve o de B", async () => {
   assert.equal(r.valor.qualidade, "verde");
   assert.deepEqual(r.valor.avisos, ["loja_suspensa"]);
   assert.equal(r.valor.tectoPedidoMinor, 100n);
+  assert.equal(r.valor.visita, "falta");
   assert.equal(r.valor.ownerChannelWa, false);
 });
 
@@ -195,7 +197,7 @@ test("KAM-190: sem canal, sem nivel e sem sancoes, a vista e sem_canal e vazia",
   const r = await comRegisto(deps(cliente), ctx(), (reg) => vistaDoCanal(reg));
   assert.deepEqual(r, {
     tipo: "ok",
-    valor: { estado: "sem_canal", restrito: false, aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, porEntregar: null, currency: null, avisos: [], ownerChannelWa: null },
+    valor: { estado: "sem_canal", restrito: false, aviso: null, qualidade: null, escalao: null, nivel: null, visita: null, tectoPedidoMinor: null, porEntregar: null, currency: null, avisos: [], ownerChannelWa: null },
   });
   // Sem canal, a sincronizacao nao se pergunta.
   assert.deepEqual(lidas, ["canal", "nivel", "sancoes"]);

@@ -56,7 +56,7 @@
 #     KAM-096: «**0** = 5.000.000 (50.000 Kz, inicial)», e «o tecto inicial e o
 #     **menor** dos dois: 50.000 Kz». Os niveis seguintes do mesmo criterio —
 #     15 000 000 (150 000 Kz, K1 completo) e 50 000 000 (500 000 Kz, K2/selo,
-#     que o KAM-439 abre a quem vem do nivel 1) — NAO sao destes valores: sao o tecto de
+#     que pede 20 vendas e uma visita, KAM-439 e KAM-677) — NAO sao destes valores: sao o tecto de
 #     CONFIANCA, que sobe por historico independente (`trust_level`) e nao por
 #     plano, e `platform.ten_consumir` recebe-o em `p_limite`, que so desce.
 #

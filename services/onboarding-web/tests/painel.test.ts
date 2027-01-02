@@ -666,6 +666,28 @@ test("KAM-676: o canal diz o que está por entregar, o limite, e o que fazer com
   assert.match(parada, /não receberam: ABCD2345, K&lt;b&gt;\. Trate-os em <a href="\/painel\/devolucoes">/);
 });
 
+test("KAM-677: o canal diz o que falta para vender até 500 000 Kz, e não diz que falta a visita sem o saber", async () => {
+  const m = montar();
+  const ver = async (nivel: number | null, visita: VistaDoCanal["visita"], avisos: string[] = []) => {
+    m.canal.vistas.set(TENANT_A, { ...SEM_CANAL, estado: "ativo", nivel, visita, avisos });
+    return await (await m.app.fetch(get("/painel/canal", cookieDe(sessaoA())))).text();
+  };
+  const pede = /até 500 000 Kz por encomenda paga antes da entrega, no plano pago, a loja precisa de chegar ao nível 2: 20 vendas de 10 000 Kz ou mais em 60 dias, a pelo menos 10 clientes diferentes que digam que receberam, e uma visita da KAMBÁ\. Cada venda conta 14 dias depois da entrega, e de cada cliente conta uma por dia/;
+  for (const [nivel, visita, fim] of [
+    [1, "falta", /uma por dia\. Falta a visita: peça-a ao seu contacto da KAMBÁ\./],
+    [0, "falta", /antes de chegar ao nível 1 não contam para aqui\. A visita pede-se à KAMBÁ quando a loja chegar ao nível 1\./],
+    [1, "registada", /A visita está registada, e falta a KAMBÁ confirmá-la\./],
+    [1, "confirmada", /A KAMBÁ já visitou a loja: faltam as vendas\./],
+  ] as const) {
+    const corpo = await ver(nivel, visita);
+    assert.match(corpo, pede);
+    assert.match(corpo, fim);
+  }
+  // Um COM de antes não diz se houve visita; quem já lá chegou não tem nada a fazer; e com a loja limitada não chegava.
+  for (const [nivel, visita] of [[1, null], [2, "confirmada"], [null, "falta"]] as const) assert.doesNotMatch(await ver(nivel, visita), /data-visita/);
+  assert.doesNotMatch(await ver(1, "falta", ["actividade_limitada"]), /data-visita/);
+});
+
 // ------------------------------------------------------- o resto da ligação
 
 test("as metricas contam uso e erros, sem tenant em etiqueta", async () => {

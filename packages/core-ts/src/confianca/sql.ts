@@ -64,6 +64,13 @@ export const SQL_K1_COMPLETO = `
   ) AS completo
 `;
 
+/** Uma visita à loja em vigor: registada por uma pessoa da KAMBÁ e confirmada por outra (KAM-677). */
+export const SQL_VISITADA = `
+  SELECT EXISTS (
+    SELECT 1 FROM platform.store_visit v WHERE v.tenant_id = $1 AND v.estado = 'confirmada'
+  ) AS visitada
+`;
+
 /**
  * Os pedidos entregues de um tenant desde `$2`, com pelo menos `$3` de valor.
  *
@@ -141,6 +148,7 @@ export const CADEIAS_DA_CONFIANCA = [
   "SQL_NIVEL_DO_TENANT",
   "SQL_TECTO_DO_TENANT",
   "SQL_K1_COMPLETO",
+  "SQL_VISITADA",
   "SQL_PEDIDOS_ENTREGUES",
   "SQL_FACTOS_NEGATIVOS",
   "SQL_DEFINIR_NIVEL",
@@ -196,6 +204,10 @@ export class RepositorioDeConfiancaSql implements RepositorioDeConfianca {
 
   async k1Completo(tenantId: string): Promise<boolean> {
     return (await this.#bd.query(SQL_K1_COMPLETO, [tenantId])).rows[0]?.["completo"] === true;
+  }
+
+  async visitada(tenantId: string): Promise<boolean> {
+    return (await this.#bd.query(SQL_VISITADA, [tenantId])).rows[0]?.["visitada"] === true;
   }
 
   async pedidosEntregues(
