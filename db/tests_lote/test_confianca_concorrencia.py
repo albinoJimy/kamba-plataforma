@@ -51,7 +51,7 @@ ESPERA = 1.5
 
 def _definir(cursor, tenant: str, nivel: int, tecto: int, motivo: str) -> int:
     q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
-    cursor.execute(q.sql, q.args(tenant, nivel, str(tecto), motivo, f"sistema:{VERSAO}", VERSAO))
+    cursor.execute(q.sql, q.args(tenant, nivel, str(tecto), motivo, f"sistema:{VERSAO}", VERSAO, None))
     return len(cursor.fetchall())
 
 

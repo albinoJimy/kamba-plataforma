@@ -202,6 +202,8 @@ ACCOES_DE_PAGAMENTOS = {
     "suspender-loja": "suspender-loja <id>         uma pessoa; os clientes deixam de poder comprar",
     "nao-suspender": "nao-suspender <id>          uma pessoa; a mudanca da conta ou do NIF fica aceite",
     "levantar-suspensao": "levantar-suspensao <id>     outra pessoa, e nao quem suspendeu",
+    "loja-entregou": "loja-entregou <id>          uma pessoa; a encomenda foi entregue, e o dinheiro dela deixa de contar",
+    "nao-entregou": "nao-entregou <id>           uma pessoa; conta ate a loja devolver, e com duas ela so vende a quem paga ao receber",
     "contratos": "contratos                   os textos dos contratos por publicar, e quantas lojas voltam a aceitar",
     "ver-contrato": "ver-contrato <tipo>         o texto inteiro; so depois se publica",
     "publicar-contrato": "publicar-contrato <tipo> <versao> <data>  uma pessoa, e nao se desfaz; a data e `ja` ou AAAA-MM-DD",
@@ -1378,7 +1380,8 @@ SQL_DECIDIR = {
     "anomalia-vista": _NA_LOJA.format("platform.anomalia_marcar_vista(:'alvo'::uuid, :'motivo', :'pessoa')"),
     **{comando: _NA_LOJA.format(_RESPONDER.format(resposta)) for comando, resposta in {
         "soltar-numero": "soltar", "manter-numero": "manter", "visto": "visto", "suspender-loja": "suspender",
-        "nao-suspender": "nao_suspender", "levantar-suspensao": "levantar"}.items()},
+        "nao-suspender": "nao_suspender", "levantar-suspensao": "levantar",
+        "loja-entregou": "loja_entregou", "nao-entregou": "nao_entregou"}.items()},
     "aprovar-caso": _NA_LOJA.format(_CASO.format("aprovar")),
     "recusar-caso": _NA_LOJA.format(_CASO.format("rejeitar")),
     "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
@@ -1437,7 +1440,7 @@ ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", 
              "aprovar-nome": "nomes", "recusar-nome": "nomes",
              "nao-limitar": "limitacoes", "limitar": "limitacoes", "anomalia-vista": "anomalias",
              "soltar-numero": "casos", "manter-numero": "casos", "visto": "casos", "suspender-loja": "casos",
-             "nao-suspender": "casos", "levantar-suspensao": "casos",
+             "nao-suspender": "casos", "levantar-suspensao": "casos", "loja-entregou": "casos", "nao-entregou": "casos",
              "abrir": "documentos", "aprovar-caso": "documentos", "recusar-caso": "documentos",
              "pedir-documento": "documentos", "confirmar-dono": "recuperacoes", "parar-recuperacao": "recuperacoes",
              "repetir-loja": "por-nascer", "desfazer-loja": "por-nascer"}
@@ -1529,6 +1532,11 @@ DESFECHOS = {
         "suspensa: dentro de minutos os clientes deixam de poder comprar. O dono sabe-o por SMS, sem a razao, se os "
         "SMS estiverem ligados; senao, diga-lho. Levanta-a outra pessoa, com `levantar-suspensao`.",
     "conta_aceite": "a loja fica como esta. Outra mudanca da conta ou do NIF abre outro caso.",
+    "entrega_aceite":
+        "fica dito que a loja entregou: o valor deixa de contar no limite dela. O cliente nao recebe nada; se voltar a queixar-se, fala com "
+        "a loja.",
+    "entrega_por_provar":
+        "fica dito que nao ha prova da entrega: o valor conta ate a loja devolver o dinheiro. Diga ao dono que o devolva no painel.",
     "suspensao_a_levantar":
         "levantada: dentro de minutos a loja volta a vender, e o dono sabe-o por SMS, se estiverem ligados. Se mais "
         "alguma coisa a parar (restricao da Meta, outra suspensao), continua parada: confirme "
@@ -1702,7 +1710,7 @@ FEITOS = (
     "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
     "limitacao_levantada", "limitacao_mantida", "limitacao_dispensada", "limitacao_decidida",
     "anomalia_vista", "numero_solto", "numero_mantido_preso", "caso_visto", "loja_a_suspender", "conta_aceite",
-    "suspensao_a_levantar",
+    "suspensao_a_levantar", "entrega_aceite", "entrega_por_provar",
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
     "loja_a_repetir", "loja_a_desfazer", "contrato_publicado", "contrato_marcado",
     "recuperacao_aberta", "recuperacao_falta_outra", "recuperacao_confirmada", "recuperacao_parada",
@@ -1756,6 +1764,15 @@ CASOS = {
     "conta_confirmada": ("a conta que recebe o dinheiro mudou, e o dono confirmou-o com um codigo", *_DA_CONTA),
     "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "os clientes nao podem comprar", (),
                       (("levantar-suspensao", "a loja volta a vender dentro de minutos. Da-o outra pessoa, e nao quem suspendeu"),)),
+    "nao_recebeu": ("um cliente diz que nao recebeu o que encomendou",
+                    "com o limite do que esta por entregar ligado, o valor conta nele. Com duas pessoas a dize-lo, a loja so vende a quem paga ao receber",
+                    (LIGAR_AO_DONO,
+                     "pergunte-lhe quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta",
+                     "peca-lhe que fale com o cliente. Se o cliente responder a loja que recebeu, este caso sai daqui sozinho"),
+                    (("loja-entregou", "ha prova da entrega: o valor deixa de contar, e a loja volta a receber antes se so isto a parava. "
+                                       "Nao diz nada ao cliente"),
+                     ("nao-entregou", "nao ha prova: o valor continua a contar ate a loja devolver o dinheiro, e nao se desfaz. "
+                                      "Diga ao dono que o devolva no painel, nessa encomenda"))),
     "por_aplicar": ("RESPONDIDO ha mais de uma hora, e a resposta ainda nao chegou a loja", "", (),
                     _SEM_COMANDO + "quem trata do servidor ve o registo do onboarding-lote"),
     "continua_parada": ("RESPONDIDO: a suspensao foi levantada, e a loja continua parada, porque ja estava restrita antes", "", (),
@@ -2128,6 +2145,22 @@ def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
     return "\n".join(linhas)
 
 
+def _entrega(e: "dict | None") -> list[str]:
+    """A encomenda que o cliente diz que nao recebeu, e o que a loja tem por entregar (KAM-676)."""
+    if not e:
+        return []
+    loja = e["loja"] or {}
+    limite = f" de {_em_kwanzas(loja['limite'])}" if loja.get("limite") is not None else ", sem limite ligado"
+    datas = [f"{nome} {_dia(e[chave])}" for nome, chave in (
+        ("paga", "paga_em"), ("dada por entregue", "entregue_em"), ("o cliente disse que nao", "respondeu_em")) if e[chave]]
+    devolvida = {"reembolso_pendente": ["    a loja ja disse que devolve o dinheiro, e ainda nao registou que o fez"],
+                 "reembolsada": ["    a loja registou que JA DEVOLVEU o dinheiro: responda nao-entregou, e o caso fecha"]}
+    return [f"    encomenda {_limpo(e['numero'])}, de {_em_kwanzas(e['minor'])}: {', '.join(datas)}",
+            *devolvida.get(e["estado"], []),
+            f"    a loja tem {_em_kwanzas(loja.get('preso') or 0)}{limite} por entregar"
+            + ("; JA SO VENDE a quem paga ao receber" if loja.get("parada") and loja.get("limite") is not None else "")]
+
+
 def _mostrar_casos(linhas: list[dict]) -> list[str]:
     """Primeiro as contas que ninguem provou ser o dono a mudar, depois as outras, e no fim os casos que nao sao de contas."""
     suspensas = {l["loja"] for l in linhas if l["especie"] == "loja_suspensa"}
@@ -2143,6 +2176,7 @@ def _mostrar_casos(linhas: list[dict]) -> list[str]:
         porque = {"teste_falhado": CAUSAS_DO_TESTE.get(causa, causa), "outro": f"{l['tipo']}, {causa}", "loja_suspensa": causa,
                   "por_aplicar": causa, "continua_parada": causa}.get(l["especie"])
         return "\n".join([f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})",
+                          *_entrega(l.get("entrega")),
                           f"    {CASOS.get(l['especie'], CASOS['outro'])[0]}{': ' + porque if porque else ''}",
                           *_instrucoes(l["especie"], l["id"])])
 

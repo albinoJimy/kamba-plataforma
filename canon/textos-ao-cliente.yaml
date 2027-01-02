@@ -683,6 +683,25 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_do_artigo_ou_mais"
 
+  # KAM-679, *proposta*, por aprovar pelo fundador: por baixo de «Não há unidades suficientes».
+  - id: vendedor_menos_na_lista
+    texto: "Escolha na lista um número mais pequeno."
+    accao_seguinte: "escolher o número na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.menos_na_lista"
+
+  - id: vendedor_menos_na_lista_ou_mais
+    texto: "Escolha na lista um número mais pequeno, ou escreva-o."
+    accao_seguinte: "escolher o número na lista, ou escrevê-lo"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.menos_na_lista_ou_mais"
+
+  - id: vendedor_menos_por_escrito
+    texto: "Se quiser menos unidades, escreva o número."
+    accao_seguinte: "escrever o número"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.menos_por_escrito"
+
   - id: vendedor_qual_das_opcoes
     texto: "Não percebi qual quer. Escolha uma destas opções."
     accao_seguinte: "escolher uma opção, nos botões ou na lista da mesma mensagem"
@@ -1707,7 +1726,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.e_esta_a_morada"
 
   - id: vendedor_entrega_sem_entrega
-    texto: "A loja deixou de fazer entregas."
+    texto: "Este pedido só pode ser levantado na loja."
     parte_de: vendedor_entrega_so_levantamento
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_entrega"
@@ -1804,7 +1823,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.outro_pedido"
 
   - id: vendedor_entrega_sem_levantamento
-    texto: "Esta loja só faz entregas."
+    texto: "Este pedido só pode ser entregue, e não levantado."
     parte_de: vendedor_entrega_qual_zona
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_levantamento"

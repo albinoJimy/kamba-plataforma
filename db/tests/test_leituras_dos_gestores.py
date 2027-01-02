@@ -19,8 +19,8 @@ from tests.test_breakglass import _ComCadeiaDePlataforma, _desligar, _religar
 
 ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
 LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
-#: As sete da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
-LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer")
+#: As dez da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
+LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer", "documentos", "mensalidades", "custos")
 
 
 def _ligar_da_pagina(caso: unittest.TestCase):
@@ -184,9 +184,12 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         """O `chaves_da_gestao.json` e o que o `gestao.test.ts` desenha. Uma chave que mude de nome avermelha aqui."""
         corpo = self.consultar("SELECT pg_get_functiondef('platform.breakglass_ler(text, text)'::regprocedure)")[0][0]
         esperadas = json.loads((Path(__file__).parent / "chaves_da_gestao.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(esperadas), set(LISTAS))
+        # Os custos nao tem casos, e a folha deles confere-se ao lado da consola.
+        self.assertEqual(set(esperadas), set(LISTAS) - {"custos"})
         juntas = set(re.findall(r"jsonb_build_object\('(loja)', v_loja\.id, '(nome)'", corpo)[0])
-        for lista, chaves in esperadas.items():
+        # A dos registos e a das mensalidades vem de outras funcoes, e conferem-nas o `test_uma_pessoa_ve_os_documentos.py`
+        # e o `test_uma_pessoa_ve_as_mensalidades_na_pagina.py`.
+        for lista, chaves in ((l, c) for l, c in esperadas.items() if l not in ("documentos", "mensalidades")):
             with self.subTest(lista=lista):
                 ramo = corpo.split(f"WHEN '{lista}' THEN\n", 1)[1].split("INTO v_linhas", 1)[0]
                 ramo = re.sub(r" IN \([^)]*\)", "", ramo)
@@ -286,7 +289,7 @@ class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
             c.execute("SELECT platform.breakglass_registar(%s, %s, 'ensaio', sha256('x'))", (accao, self.pessoa))
             consola.commit()
         c.execute("SELECT set_config('app.tenant_id', %s, true)", (self.loja,))
-        c.execute("SELECT platform.confirmacoes_suspender(NULL, %s, 'ensaio com a pagina a prender')", (self.pessoa,))
+        c.execute("SELECT platform.confirmacoes_suspender(NULL, 'ensaio com a pagina a prender', %s)", (self.pessoa,))
         consola.commit()
         # E o lote passa as aberturas confirmadas, com as outras por confirmar.
         lote = self.ligar("batch")

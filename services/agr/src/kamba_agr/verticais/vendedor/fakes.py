@@ -218,7 +218,7 @@ class BackendDeEnsaio:
             # proveniencia a dizer que o fato e de graca.
             if produto.preco_minor is not None:
                 facts.append(self._fact("price", produto.preco_minor, produto.sku))
-            if produto.stock_modo == "garantido":
+            if produto.stock_modo == "garantido" or produto.stock == 0:  # como o COM (KAM-390)
                 facts.append(self._fact("stock", produto.stock, produto.sku))
         return Resposta(data={"linhas": tuple(linhas)}, facts=tuple(facts))
 

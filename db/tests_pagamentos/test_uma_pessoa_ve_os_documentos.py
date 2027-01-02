@@ -289,9 +289,9 @@ class TestDocumentosDeUmRegisto(ComBase):
     def test_o_que_se_le_nao_leva_identificadores(self) -> None:
         loja, caso, _ = self.registo()
         [linha] = [x for x in json.loads(json.dumps(self._ler())) if x["id"] == caso]
-        self.assertEqual(set(linha), {
-            "id", "tipo", "recurso", "segundos", "loja", "nome", "categoria", "razoes", "duas_pessoas",
-            "espera_pelo_dono", "aprovacoes", "documentos"})
+        # As que a pagina dos gestores desenha (KAM-656). Dos revisores vai o resumo do codigo, e dos donos nada.
+        chaves = Path(__file__).resolve().parents[1] / "tests" / "chaves_da_gestao.json"
+        self.assertEqual(sorted(linha), json.loads(chaves.read_text(encoding="utf-8"))["documentos"])
         self.assertEqual(set(linha["documentos"][0]), {"id", "tipo", "marcas", "segundos"})
         self.assertEqual(linha["loja"], loja)
 

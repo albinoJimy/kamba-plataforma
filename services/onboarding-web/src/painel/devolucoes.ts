@@ -53,7 +53,15 @@ export interface Entrada {
   readonly versao: number;
 }
 
+/** Uma encomenda entregue que o cliente diz que não recebeu (KAM-676). `valorMinor`: o que falta devolver. */
+export interface NaoRecebida {
+  readonly orderId: string;
+  readonly numeroPublico: string;
+  readonly valorMinor: bigint;
+}
+
 export interface ListaDeCasos {
+  readonly naoRecebidas: readonly NaoRecebida[];
   readonly casos: readonly Caso[];
   readonly prazoDias: number;
 }
@@ -104,6 +112,7 @@ export interface DevolucoesDoPainel {
   listarCasos(tenantId: string, a: Actor): Promise<Resposta<ListaDeCasos>>;
   listarEntradas(tenantId: string, a: Actor): Promise<Resposta<ListaDeEntradas>>;
   resolverCaso(tenantId: string, a: Actor, r: Resolucao): Promise<Resposta<Feito>>;
+  devolverTudo(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Feito>>;
   associarEntrada(tenantId: string, a: Actor, x: Associacao): Promise<Resposta<Feito>>;
   carregarExtracto(tenantId: string, a: Actor, e: Extracto): Promise<Resposta<ResultadoDoExtracto>>;
 }
@@ -160,6 +169,8 @@ export const TEXTOS_DAS_RECUSAS: Readonly<Record<string, string>> = {
   caso_ja_resolvido: "Este caso já está resolvido. Recarregue a página para ver como ficou.",
   sem_credito: "Este dinheiro é o da encomenda: só se pode devolver.",
   encomenda_mudou: "A encomenda mudou entretanto e já não aceita a devolução. Veja a encomenda antes de repetir.",
+  ja_a_devolver: "Esta devolução já está pedida. Recarregue a página para a ver em «Por resolver».",
+  nao_se_queixou: "O cliente já disse que recebeu, ou a KAMBÁ já deu esta entrega por feita. Recarregue a página.",
   entrada_desconhecida: "Esta entrada já não existe. Recarregue a página.",
   entrada_mudou: "Esta entrada já foi tratada. Recarregue a página para ver como ficou.",
   encomenda_desconhecida: "Não há nenhuma encomenda com esse número. Confirme as oito letras e algarismos.",
@@ -291,6 +302,13 @@ ${SAIDA}</form>
 <button type="submit" name="desfecho" value="falhou">Registar, e deixar por resolver</button>${SAIDA}</form></details></div>`;
 }
 
+function cartaoDaNaoRecebida(n: NaoRecebida): string {
+  return `<div class="cartao"><h3>${escapar(kz(n.valorMinor))}, encomenda ${escapar(n.numeroPublico)}</h3>
+<p>Fale com o cliente. Se ele afinal recebeu, peça-lhe que o diga na conversa com a loja. Se não recebeu, devolva-lhe o dinheiro.</p>
+<form class="accao" data-accao="devolver" data-encomenda="${escapar(n.orderId)}">
+<button type="submit" data-confirmar="Vai devolver ${escapar(kz(n.valorMinor))} a este cliente? A KAMBÁ não move o dinheiro: a loja transfere da conta dela, e regista-o em «Por resolver». A encomenda deixa de contar como venda entregue, e o nível da loja na KAMBÁ pode descer.">Vou devolver o dinheiro todo</button>${SAIDA}</form></div>`;
+}
+
 function cartaoDaEntrada(e: Entrada): string {
   const referencia = e.referencia === "" ? "sem referência" : `referência ${escapar(e.referencia)}`;
   const cabeca = `<p><strong>${escapar(kz(e.valorMinor))}</strong>, ${dia(escapar(e.data))}, ${referencia}</p>`;
@@ -325,6 +343,7 @@ export function paginaDasDevolucoes(nonce: string, l: ListaDeCasos, x: ListaDeEn
     nonce,
     "Devoluções",
     `${lembrete}<p>Quando um cliente paga a mais, a devolução aparece aqui. A KAMBÁ não move dinheiro: a loja devolve da conta dela e regista aqui que o fez.</p>
+${l.naoRecebidas.length === 0 ? "" : `<h2>Clientes que dizem que não receberam</h2>${l.naoRecebidas.map(cartaoDaNaoRecebida).join("\n")}`}
 <h2>Por resolver</h2>${porResolver.length === 0 ? "<p>Não há devoluções por resolver.</p>" : porResolver.map(cartaoDoCaso).join("\n")}
 ${dobrada("Resolvidas", resolvidos.map(cartaoDoCaso))}
 <h2>Extracto do banco</h2>
@@ -345,6 +364,7 @@ ${dobrada("Já associadas", tratadas.map(cartaoDaEntrada))}`,
 }
 
 type Accao =
+  | { readonly tipo: "devolver"; readonly orderId: string }
   | { readonly tipo: "resolver"; readonly resolucao: Resolucao }
   | { readonly tipo: "associar"; readonly associacao: Associacao }
   | { readonly tipo: "escrever"; readonly escrita: Extract<Extracto, { data: string }> };
@@ -363,6 +383,7 @@ export function lerAccao(corpo: unknown): Accao | null {
       resolucao: { casoId: texto("caso"), desfecho, motivoDaFalha: falha || null, provaRef: prova || null },
     };
   }
+  if (c["accao"] === "devolver") return { tipo: "devolver", orderId: texto("encomenda") };
   if (c["accao"] === "associar") {
     // `excedente:mesmo` e `excedente:outro` são as respostas ao `caso_ja_decidido`.
     const [destino = "", dinheiro] = texto("destino").split(":");
@@ -558,6 +579,8 @@ export function rotasDasDevolucoes(app: Hono, o: OpcoesDasDevolucoes): void {
       const r =
         accao.tipo === "resolver"
           ? await com.resolverCaso(tenantId, actor, accao.resolucao)
+          : accao.tipo === "devolver"
+          ? await com.devolverTudo(tenantId, actor, accao.orderId)
           : await com.associarEntrada(tenantId, actor, accao.associacao);
       if (r.tipo === "ok") {
         return guardadaDaAccao(r.valor, accao);

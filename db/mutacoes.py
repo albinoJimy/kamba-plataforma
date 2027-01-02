@@ -595,6 +595,7 @@ CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
 REV_RECEBEU = _revisao_por_glob("*_o_cliente_recebeu.py")
+REV_POR_ENTREGAR = _revisao_por_glob("*_dinheiro_por_entregar.py")
 SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
@@ -5826,6 +5827,16 @@ MUTACOES = [
      "        if _PRECO_NO_NOME.search(self.nome):",
      "        if False:",
      AGR_UNIT),
+    # KAM-679: num esgotado o *fact* manda, e a lista fixa nao o pode tapar.
+    ('quantidade sem numero: a lista fixa sai por cima do stock lido', AG_VAL_REND,
+     '    if fact is None and bloco.get("stock_por_confirmar") is True:',
+     '    if bloco.get("stock_por_confirmar") is True:',
+     AGR_UNIT),
+    # KAM-679: sem nenhuma unidade nao se pergunta outra vez.
+    ('quantidade sem numero: com zero unidades continua a oferecer menos', "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     "    if any(not f.value for f in stock):",
+     "    if False:",
+     AGR_UNIT),
     # KAM-667: «Camisa 12» ja e um nome, e sem isto «Camisa 12 500 Kz» volta a passar com
     # um *fact* de 500 Kz.
     ('cit: um nome engole o numero que se lhe cola', AG_VAL_EXTR,
@@ -6617,6 +6628,11 @@ MUTACOES = [
     ('guardas: a excepcao das contas julga menos do que a guarda', AG_VEN_ENTRADA,
      'acerta_as_contas(estado, texto)',
      'acerta_as_contas(estado)',
+     AGR_UNIT),
+    # KAM-678: duas perguntas pela loja inteira voltam a somar-se, e o cliente vai para uma pessoa.
+    ('guardas: perguntar o que a loja vende le-se como assunto sensivel', AG_VEN_ENTRADA,
+     ' and not pela_loja and',
+     ' and',
      AGR_UNIT),
     ('guardas: a excepcao das contas vale sem nada por pagar', AG_VEN_ENTRADA,
      ' and await tem_por_pagar(deps, estado):',
@@ -11559,7 +11575,7 @@ MUTACOES = [
      AGR_UNIT),
     # `test_a_sequencia_de_staging_nao_chega_aos_dez_minutos` (KAM-492).
     ("espera pela resposta: a volta seguinte chega aos dez minutos", ESPERA_NO_AGR,
-     " if ate < TECTO_DA_ESPERA_S",
+     " if ate < DEPOIS_DO_REENVIO_S",
      "",
      AGR_UNIT),
     # `test_uma_resposta_nova_por_volta_nao_prolonga_a_espera`.
@@ -11567,6 +11583,16 @@ MUTACOES = [
      "        if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-680: `test_o_reenvio_da_resposta_ve_se_logo_a_seguir_e_nao_no_tecto`.
+    ("espera pela resposta: o reenvio so se ve no tecto", ESPERA_NO_AGR,
+     "    DEPOIS_DO_REENVIO_S,\n    float(", "    float(", AGR_UNIT),
+    # `tests_agr/test_resposta_por_entregar.py`.
+    ("espera pela resposta: a recusada volta a prender ate ao tecto", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "false AND", AGR),
+    ("espera pela resposta: o recibo do painel passa por envio", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "e.consumer = 'outbound' AND", "", AGR),
+    ("espera pela resposta: o recibo de outra resposta solta esta", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "                   AND l.envelope->'payload'->>'reply_id' = r.reply_id::text\n", "", AGR),
     # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
     ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
      "    if (!(erro instanceof EsperarError)) throw erro;\n",
@@ -15980,9 +16006,56 @@ MUTACOES = [
      "NULL::bigint",
      "tests_pagamentos"),
     ("encomenda: a criacao nao mede o nivel da loja", TECTO_DA_ENCOMENDA,
-     "AND tecto_pedido_minor >= $2::bigint",
-     "AND $2::bigint > 0",
-     "tests_pagamentos"),
+     'totalMinor <= BigInt(String(loja["tecto_pedido_minor"]))',
+     "true",
+     "tests_entrada"),
+    # KAM-676, em `test_por_entregar_schema`.
+    ('por entregar: o silencio liberta logo', REV_POR_ENTREGAR,
+     "interval '3 days'\n            UNION ALL\n            SELECT o.* FROM loja l JOIN platform.order_deliveries",
+     "interval '0 days'\n            UNION ALL\n            SELECT o.* FROM loja l JOIN platform.order_deliveries",
+     "tests"),
+    ('por entregar: uma queixa sem dinheiro conta', REV_POR_ENTREGAR,
+     'x.recebeu IS FALSE AND NOT x.provou AND x.paga_at IS NOT NULL',
+     'x.recebeu IS FALSE AND NOT x.provou',
+     "tests"),
+    ('por entregar: a mesma pessoa para a loja sozinha', REV_POR_ENTREGAR,
+     'SELECT DISTINCT (\n',
+     'SELECT (\n',
+     "tests"),
+    ('por entregar: o meio escolhido esconde o que ja se pagou', REV_POR_ENTREGAR,
+     "c.estado = 'paga'\n                                AND o.paga_at IS NOT NULL",
+     'false',
+     "tests"),
+    ('por entregar: a cobranca nao confere o limite', REV_POR_ENTREGAR,
+     'IF v_limite IS NOT NULL AND v_total IS NOT NULL THEN',
+     'IF false THEN',
+     "tests"),
+    ('por entregar: o dinheiro registado depois da queixa nao abre caso', REV_POR_ENTREGAR,
+     '(OLD.paga_at IS NULL AND NEW.paga_at IS NOT NULL)',
+     '(false)',
+     "tests"),
+    ('por entregar: outra encomenda invalida o que se assinou', REV_POR_ENTREGAR,
+     " #- '{entrega,loja}')",
+     ')',
+     "tests"),
+    ('por entregar: um so cliente enche a loja sem pagar', REV_POR_ENTREGAR,
+     "> v_tecto THEN 'acima_do_cliente'",
+     "< 0 THEN 'acima_do_cliente'",
+     "tests"),
+    # `test_a_segunda_espera_e_ja_ve_a_primeira`.
+    ("por entregar: duas compras ao mesmo tempo passam as duas", REV_POR_ENTREGAR,
+     "IF p_trancar AND v_loja IS NOT NULL THEN",
+     "IF false THEN",
+     "tests_lote"),
+    # `test_por_escolher_oferece_a_modalidade_em_que_se_paga_ao_receber`.
+    ("por entregar: a loja no limite recusa quem ainda podia pagar a porta", TECTO_DA_ENCOMENDA,
+     "if (outra !== actual && ",
+     "if (false && ",
+     "tests_entrada"),
+    ("encomenda: a criacao nao mede o que esta por entregar", TECTO_DA_ENCOMENDA,
+     'rows[0]?.["cabe"] === "cabe"',
+     "rows.length > 0",
+     "tests_entrada"),
     # A aplicacao muda o proprio tecto (adversarial f):
     # `test_a_aplicacao_nao_escreve_nem_le_o_motivo`.
     ("confianca: a aplicacao escreve o tecto", REV_CONFIANCA,
@@ -17418,6 +17491,7 @@ MODULOS_DO_AGR_UNIT = (
     "test_classificadores_do_vendedor",
     "test_checkpointer",
     "test_quantidade",
+    "test_quantidade_sem_numero",
     # KAM-409, pela mesma razao de sempre: sem estas duas linhas, as mutacoes `KAM-409:` e as
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",

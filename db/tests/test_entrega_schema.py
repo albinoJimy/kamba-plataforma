@@ -379,7 +379,7 @@ class TestDowngrade(unittest.TestCase):
         return lido
 
     def test_desce_e_volta(self) -> None:
-        em_cima = (True, True, 5, 2, True, 1)
+        em_cima = (True, True, 6, 2, True, 1)
         self.assertEqual(self.estado(), em_cima)
         alembic_ok("downgrade", ANTES)
         try:
@@ -427,7 +427,7 @@ class TestDowngrade(unittest.TestCase):
                 "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
                 "SELECT tenant_id, contact_id, %s, now(), now() + interval '1 hour' FROM platform.orders_mirror WHERE id = %s",
                 (factories.canal(self.c, tenant), ident))
-            self.c.execute(f"UPDATE {ENTREGAS} SET recebeu = false WHERE order_id = %s", (ident,))
+            self.c.execute(f"UPDATE {ENTREGAS} SET recebeu = true WHERE order_id = %s", (ident,))
         self.conexao.commit()
         try:
             corrida = alembic("downgrade", ate)
@@ -445,6 +445,8 @@ class TestDowngrade(unittest.TestCase):
             for tabela in ("conversations", "tenant_channels", "contacts"):
                 self.c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
             self.conexao.commit()
+            # Cada revisao desce na sua transaccao: a recusa de uma deixa as de cima ja descidas.
+            alembic_ok("upgrade", "head")
 
 
 if __name__ == "__main__":

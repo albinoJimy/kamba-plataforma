@@ -215,6 +215,8 @@ class TestOsTriggersSaoSempreActivos(ComEncomendas):
         # KAM-408: a encomenda nao se fecha com a entrega em curso.
         ("orders_mirror", "orders_mirror_entrega_em_curso"),
         ("orders_mirror", "order_paga_exige_prova"),
+        # KAM-676: o caso de quem nao recebeu, quando o pagamento se regista depois da queixa.
+        ("orders_mirror", "orders_mirror_paga_sem_receber"),
         ("order_state_log", "order_state_log_sem_mutacao"),
         ("order_state_log", "order_state_log_sem_truncate"),
     )

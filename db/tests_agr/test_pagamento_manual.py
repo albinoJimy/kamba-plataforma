@@ -132,6 +132,13 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
         """
         self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO), True)
         self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 1), False)
+        # KAM-676: com o limite do que esta por entregar, quem paga em dinheiro so leva o do plano.
+        self.semente.execute("UPDATE platform.trust_level SET por_entregar_max_minor = %s WHERE tenant_id = %s",
+                             (TECTO_DO_NIVEL_ZERO * 5, self.tenant))
+        self.dar_limites(self.tenant, manual_max_minor=TECTO_DO_NIVEL_ZERO + 1)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 1), False)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 1, numerario=True), True)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 2, numerario=True), False)
         self.dar_limites(self.tenant, manual_max_minor=VALOR - 1)
         self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
         self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR - 1), True)

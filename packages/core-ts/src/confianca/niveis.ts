@@ -48,6 +48,8 @@ export type MotivoDoNivel = (typeof MOTIVOS_DO_NIVEL)[number];
 export interface NivelGravado {
   readonly nivel: NivelDeConfianca;
   readonly tectoPedidoMinor: bigint;
+  /** O limite do pago e por entregar (KAM-676). `null` com a regra desligada. */
+  readonly porEntregarMaxMinor: bigint | null;
   readonly motivo: MotivoDoNivel;
   /** Desde quando o tenant está **neste nível**. Uma recalibração não o muda. */
   readonly desde: Date;
@@ -66,11 +68,15 @@ export interface FactosDoTenant {
   readonly sancaoEmVigor: boolean;
   /** Há uma visita registada à loja? Só conta para o nível 2. Por omissão, não. */
   readonly visitada?: boolean;
+  /** A regra do pago e por entregar está ligada (KAM-676)? Por omissão, não. */
+  readonly limitaPorEntregar?: boolean;
 }
 
 export interface Decisao {
   readonly nivel: NivelDeConfianca;
   readonly tectoPedidoMinor: bigint;
+  /** O limite do pago e por entregar (KAM-676). `null` com a regra desligada. */
+  readonly porEntregarMaxMinor: bigint | null;
   readonly motivo: MotivoDoNivel;
 }
 
@@ -107,9 +113,12 @@ export function decidirNivel(
   c: ConfiguracaoDaConfianca,
   agora: Date,
 ): Decisao | null {
+  const porEntregar = (nivel: NivelDeConfianca): bigint | null =>
+    f.limitaPorEntregar === true ? c.niveis[nivel].porEntregarMinor.valor : null;
   const no = (nivel: NivelDeConfianca, motivo: MotivoDoNivel): Decisao => ({
     nivel,
     tectoPedidoMinor: c.niveis[nivel].tectoPedidoMinor.valor,
+    porEntregarMaxMinor: porEntregar(nivel),
     motivo,
   });
   const actual = f.actual;
@@ -131,7 +140,8 @@ export function decidirNivel(
   }
 
   const tecto = c.niveis[actual.nivel].tectoPedidoMinor.valor;
-  return tecto === actual.tectoPedidoMinor ? null : no(actual.nivel, "recalibracao");
+  const igual = tecto === actual.tectoPedidoMinor && porEntregar(actual.nivel) === actual.porEntregarMaxMinor;
+  return igual ? null : no(actual.nivel, "recalibracao");
 }
 
 // ------------------------------------------------------------------ portas
@@ -175,6 +185,8 @@ export interface DependenciasDaConfianca {
   readonly consumidorDeTrust: string;
   /** A visita registada à loja (KAM-677). Sem ela, ninguém foi visitado. */
   readonly visitada?: (tenantId: string) => Promise<boolean>;
+  /** Escreve o limite do pago e por entregar (KAM-676)? Sem isto, o recálculo tira-o a quem o tem. */
+  readonly limitaPorEntregar?: boolean;
   readonly configuracao?: ConfiguracaoDaConfianca;
   readonly relogio?: () => Date;
 }
@@ -230,7 +242,7 @@ export class ServicoDeConfianca {
     const { tectoNoNivelZero } = await this.#d.restricoes.restricoes(tenantId);
     const visitada = actual?.nivel === 1 && (await this.#d.visitada?.(tenantId)) === true;
     const decisao = decidirNivel(
-      { actual, k1Completo, pedidos, ...negativos, sancaoEmVigor: tectoNoNivelZero, visitada },
+      { actual, k1Completo, pedidos, ...negativos, sancaoEmVigor: tectoNoNivelZero, visitada, limitaPorEntregar: this.#d.limitaPorEntregar === true },
       this.#c,
       agora,
     );

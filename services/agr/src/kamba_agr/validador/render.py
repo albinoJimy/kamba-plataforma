@@ -38,7 +38,7 @@ quantidade (`qty:{n}`), que so vai ate ao *fact* `stock` desse `sku`. Numa
 lista de resultados, o `mais` poe o «ver mais» da paginacao (KAM-356) como
 ultima linha. Um rotulo
 com digitos so sai por *fact* citado (ADR-007): o preco da `descricao` e o do
-*fact* `price`, e a quantidade e limitada pelo `stock`. Como os botoes, as linhas
+*fact* `price`, e a quantidade e limitada pelo `stock`; sem ele, a lista e fixa e nao diz quantos ha (KAM-679). Como os botoes, as linhas
 saem ao lado do texto (`Renderizacao.lista`) e nao dentro dele.
 
 ## Tres decisoes que o exemplo do §9.1 nao escreve
@@ -80,6 +80,7 @@ from __future__ import annotations
 import datetime
 import re
 from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any, Final
 
 from kamba_core.storage import ChaveInvalidaError
@@ -155,6 +156,9 @@ OPCOES_DAS_VARIANTES: Final = "variante"
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
 #: titulo de linha ate 24 caracteres, descricao ate 72, id ate 200.
 MAXIMO_DE_LINHAS: Final = 10
+#: As linhas da lista de quantidades de um artigo sem numero que dizer (KAM-679, *proposta*). **Fixas**:
+#: uma lista que parasse no que ha dizia ao cliente quantos ha (KAM-334, decisao A do fundador).
+QUANTIDADES_SEM_NUMERO: Final = 5
 MAXIMO_DO_TITULO_DE_LINHA: Final = 24
 MAXIMO_DA_DESCRICAO: Final = 72
 MAXIMO_DO_ID_DE_LINHA: Final = 200
@@ -594,7 +598,7 @@ def _lista_do_carrinho(
             raise BlocoInvalidoError("as quantidades do carrinho citam um `sku` e a sua linha")
         return [
             {"id": f"{p}qtd:{cart_id}:{linha}:{n}", "titulo": str(n)}
-            for n in _quantidades_ate_ao_stock(sku, facts)
+            for n in _quantidades(bloco, facts)
         ]
     linhas: list[dict[str, str]] = []
     accao = "alterar" if opcoes == "cart_alterar" else "remover"
@@ -648,9 +652,20 @@ def _lista_da_entrega(bloco: dict, facts: tuple[Any, ...]) -> list[dict[str, str
     ]
 
 
-def _quantidades_ate_ao_stock(sku: str, facts: tuple[Any, ...]) -> range:
-    """De um ate ao *fact* `stock`, no maximo dez: nenhum numero sem *fact* (ADR-007)."""
+def _quantidades(bloco: Mapping[str, Any], facts: tuple[Any, ...]) -> range:
+    """De um ate ao *fact* `stock`, no maximo dez: nenhum numero sem *fact* (ADR-007).
+
+    Com `stock_por_confirmar` (KAM-679) a loja vende sem garantir quantos ha: as linhas sao sempre as
+    mesmas, e por isso nao afirmam nada sobre o stock. So sem o *fact*: havendo-o, manda ele. O `ate`
+    encurta-as depois de uma recusa, com o numero que o cliente pediu e nunca com o que ha.
+    """
+    sku = bloco["sku"]
     fact = _fact(facts, kind="stock", sku=sku)
+    if fact is None and bloco.get("stock_por_confirmar") is True:
+        ate = bloco.get("ate", QUANTIDADES_SEM_NUMERO)
+        if not isinstance(ate, int) or ate < 1:
+            raise BlocoInvalidoError("o `ate` de uma lista de quantidades e um inteiro positivo")
+        return range(1, min(ate, QUANTIDADES_SEM_NUMERO) + 1)
     quantos = _inteiro(fact.value) if fact is not None else None
     if quantos is None or quantos <= 0:
         raise BlocoInvalidoError(f"sem *fact* `stock` positivo para {sku!r}")
@@ -720,7 +735,7 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
         sku = bloco.get("sku")
         if not isinstance(sku, str) or sku not in por_sku:
             raise BlocoInvalidoError("uma `lista` de quantidades cita um `sku` do *output* da tool")
-        for n in _quantidades_ate_ao_stock(sku, facts):
+        for n in _quantidades(bloco, facts):
             # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
             de = f"{sku}:" if bloco.get("com_sku") else ""
             linhas.append({"id": f"{prefixo}{de}{n}", "titulo": str(n)})

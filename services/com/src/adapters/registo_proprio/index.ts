@@ -144,6 +144,7 @@ import {
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
+import { SQL_CABE_POR_ENTREGAR, meiosQueCabem, modalidadeAoReceber } from "../../orders/tecto.ts";
 import {
   SQL_ABRIR_ZONA,
   SQL_FECHAR_ZONA,
@@ -254,6 +255,9 @@ import {
  *
  * **KAM-408: a bandeira da entrega na transacção** (`set_config`, com o nome e o valor fixos). Sem
  * ela nenhuma transição da entrega passava por aqui: a base recusa-as.
+ *
+ * **KAM-676: o que a loja tem pago e por entregar.** É uma função, que lê só a loja do contexto. Os ensaios TS também não
+ * viam a falta: apanhou-a o `db/tests_entrada/test_devolucoes.py`.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
@@ -269,6 +273,7 @@ const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_REPOR_ZONA,
   SQL_FECHAR_ZONA,
   SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
+  SQL_CABE_POR_ENTREGAR,
 ];
 
 /** Uma consulta chegou ao `Registo.emitir` que não é uma das duas chamadas. */
@@ -276,10 +281,10 @@ export class ChamadaNaoPermitidaError extends Error {
   override readonly name = "ChamadaNaoPermitidaError";
   constructor(sql: string) {
     super(
-      "o Registo.emitir aceita doze cadeias e mais nenhuma: o " +
+      "o Registo.emitir aceita catorze cadeias e mais nenhuma: o " +
         "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto, " +
         "o SELECT do platform.order_state_graph, as tres do savepoint " +
-        "com_criacao, as quatro do com_zona e a tranca da cobranca. Nao e um cliente " +
+        "com_criacao, as quatro do com_zona, a bandeira da entrega, a tranca da cobranca e o platform.por_entregar_cabe. Nao e um cliente " +
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
@@ -290,7 +295,7 @@ export class ChamadaNaoPermitidaError extends Error {
 }
 
 /**
- * O cliente embrulhado: só as **doze** cadeias da lista passam.
+ * O cliente embrulhado: só as **catorze** cadeias da lista passam.
  *
  * A comparação é por **igualdade com a constante** e não por padrão: um
  * `includes("evt_emitir")` deixava passar
@@ -1093,7 +1098,7 @@ export function adaptadorRegisto(
  * O `Encomendas` que os módulos do KAM-044 e do KAM-046 recebem.
  *
  * O `Registo` do `comRegisto` já tem as três peças — `ctx` validado, `repo` que
- * recusa uma consulta sem filtro, `emitir` estreito às doze cadeias — e esta
+ * recusa uma consulta sem filtro, `emitir` estreito às catorze cadeias — e esta
  * função só lhes dá o nome que aqueles módulos esperam. As bandeiras vêm das
  * dependências porque são **configuração do serviço** e não argumento de
  * negócio, e entram **só se vierem**: com `exactOptionalPropertyTypes`,
@@ -1324,7 +1329,7 @@ export function operacoesDoCom(
         const porEscolher =
           escolhe && taxa.tipo === "erro" && "entrega" in taxa && taxa.entrega.motivo !== "prazo" ? taxa : null;
         if (taxa.tipo === "erro" && porEscolher === null) return taxa;
-        let opcoes = {};
+        let opcoes: Pick<Proposta, "opcoesDeEntrega"> = {};
         let pontos: PontosLidos | undefined;
         if (escolhe) {
           const lidas = porEscolher?.entrega.zonas ?? (rascunho.entregaModo === "entrega" && taxa.tipo === "ok" ? taxa.zonas : await zonasActivas(r));
@@ -1344,6 +1349,16 @@ export function operacoesDoCom(
           if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
           if (escolha !== null) escolha = comQuemConfirme;
         }
+        // KAM-676: pagar antes só se oferece se couber no que a loja pode ter por entregar. Sem escolha, paga-se antes.
+        const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"], { contactId: rascunho.contactId });
+        if (cabem.length === 0 && escolha?.length !== 0) {
+          // Nesta modalidade não há como pagar. Se na outra se paga ao receber, é só essa que se oferece.
+          const ha = opcoes.opcoesDeEntrega;
+          const outra = escolha === null || ha === undefined ? null : await modalidadeAoReceber(e, oferecidos, ha.modalidades, rascunho.entregaModo);
+          if (ha === undefined || outra === null) return erro("LIMIT_EXCEEDED");
+          opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+        }
+        if (escolha !== null) escolha = cabem;
         const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
         const prazos =

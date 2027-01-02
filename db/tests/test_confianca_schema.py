@@ -83,9 +83,9 @@ def _papel(cursor, papel: str | None, tenant: str | None = None) -> None:
 
 
 def definir(cursor, tenant: str, nivel: int, tecto: int, motivo: str = "k1_completo",
-            actor: str = f"sistema:{VERSAO}") -> list:
+            actor: str = f"sistema:{VERSAO}", por_entregar: str | None = None) -> list:
     q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
-    cursor.execute(q.sql, q.args(tenant, nivel, str(tecto), motivo, actor, VERSAO))
+    cursor.execute(q.sql, q.args(tenant, nivel, str(tecto), motivo, actor, VERSAO, por_entregar))
     return cursor.fetchall()
 
 
@@ -158,7 +158,7 @@ class TestNascimento(ComConfianca):
         _papel(self.cur, "kamba_batch")
         q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
         self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, q.sql,
-                           q.args(tenant, 0, "5000000", "k1_completo", "sistema:x", VERSAO))
+                           q.args(tenant, 0, "5000000", "k1_completo", "sistema:x", VERSAO, None))
 
     def test_com_o_ultimo_lote_por_decidir_nao_ha_nivel(self) -> None:
         tenant = factories.tenant(self.cur)
@@ -168,7 +168,7 @@ class TestNascimento(ComConfianca):
         _papel(self.cur, "kamba_batch")
         q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
         self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, q.sql,
-                           q.args(tenant, 0, "5000000", "k1_completo", "sistema:x", VERSAO))
+                           q.args(tenant, 0, "5000000", "k1_completo", "sistema:x", VERSAO, None))
 
     def test_com_o_k1_completo_nasce_e_o_sql_do_modulo_o_ve(self) -> None:
         tenant = self.tenant_com_k1()
@@ -179,7 +179,7 @@ class TestNascimento(ComConfianca):
         self.assertEqual(len(definir(self.cur, tenant, 0, 5_000_000)), 1)
         q = ConsultaDoTypeScript("SQL_NIVEL_DO_TENANT", SQL_TS)
         self.cur.execute(q.sql, q.args(tenant))
-        nivel, tecto, motivo, _ = self.cur.fetchone()
+        nivel, tecto, por_entregar, motivo, _ = self.cur.fetchone()
         self.assertEqual((nivel, tecto, motivo), (0, "5000000", "k1_completo"))
 
     def test_quem_escreve_nao_escolhe_as_datas(self) -> None:
@@ -273,7 +273,7 @@ class TestPrivilegios(ComConfianca):
                            "SELECT motivo FROM platform.trust_level WHERE tenant_id = %s", (tenant,))
         q = ConsultaDoTypeScript("SQL_DEFINIR_NIVEL", SQL_TS)
         self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.cur, q.sql,
-                           q.args(tenant, 1, "999999999", "k1_completo", "sistema:x", VERSAO))
+                           q.args(tenant, 1, "999999999", "k1_completo", "sistema:x", VERSAO, None))
 
     def test_o_lote_nao_muda_a_chave_nem_a_moeda_nem_apaga(self) -> None:
         tenant = self.tenant_com_k1()

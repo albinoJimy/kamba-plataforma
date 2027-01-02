@@ -213,6 +213,76 @@ class TestDevolucoes(ComConsumidorDePagamentos):
 
     # --------------------------------------------------------- 2. validacao
 
+    def _diz_que_nao_recebeu(self, encomenda: str) -> None:
+        """A encomenda entregue ha uma hora, com a queixa do cliente. Os passos da entrega medem-se no `test_entrega`."""
+        tabelas = ("orders_mirror", "order_preparations", "order_deliveries")
+        for tabela in tabelas:
+            self.cursor.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
+        try:
+            self.cursor.execute(
+                "UPDATE platform.orders_mirror SET estado = 'entregue', entregue_at = now() - interval '1 hour', "
+                "  entrega_confirmada_por = 'dono' WHERE id = %s", (encomenda,))
+            self.cursor.execute(
+                "INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) "
+                "VALUES (%s, %s, now(), 'loja', 'dono', 'dono-1')", (self.tenant, encomenda))
+            self.cursor.execute(
+                "INSERT INTO platform.order_deliveries (tenant_id, order_id, estado, recebido_por, entregue_at, prazo_at, actor_kind, "
+                "  actor_id, recebeu, respondeu_at) "
+                "VALUES (%s, %s, 'entregue', 'cliente', now() - interval '1 hour', now(), 'dono', 'dono-1', false, now())",
+                (self.tenant, encomenda))
+        finally:
+            for tabela in tabelas:
+                self.cursor.execute(f"ALTER TABLE platform.{tabela} ENABLE TRIGGER USER")
+
+    def _preso(self) -> int:
+        # Cada instrucao confirma-se sozinha, e um `SET LOCAL` nao chegava a seguinte.
+        self.cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
+        try:
+            self.cursor.execute("SELECT preso_minor FROM platform.por_entregar(NULL)")
+            return int(self.cursor.fetchone()[0])
+        finally:
+            self.cursor.execute("SELECT set_config('app.tenant_id', '', false)")
+
+    def test_devolver_tudo_a_quem_nao_recebeu_so_liberta_quando_se_devolve(self) -> None:
+        """KAM-676: um toque do dono abre o caso do valor inteiro, e o dinheiro so deixa de contar com ele devolvido."""
+        encomenda, numero = self.paga()
+        self.assertEqual(self.valor("refund-undelivered", {"order_id": encomenda}), {"feito": False, "motivo": "nao_se_queixou"})
+        self._diz_que_nao_recebeu(encomenda)
+        # O agente fala com o cliente; quem devolve e o dono.
+        self.assertEqual(self.chamar("refund-undelivered", {"order_id": encomenda})[0], 400)
+        self.assertEqual([(n["numeroPublico"], n["valorMinor"]) for n in self.valor("refund-cases")["naoRecebidas"]], [(numero, str(PRECO))])
+        self.assertEqual(self.valor("refund-undelivered", {"order_id": encomenda}), {"feito": True})
+        self.assertEqual(self.valor("refund-undelivered", {"order_id": encomenda}), {"feito": False, "motivo": "ja_a_devolver"})
+        self.assertEqual(self.estado(encomenda), "reembolso_pendente")
+        self.espera(lambda: len(self.casos(encomenda)) == 1, "o pedido de devolucao nao abriu um caso")
+        [(caso, _, valor, _)] = self.casos(encomenda)
+        self.assertEqual((valor, self._preso()), (PRECO, PRECO))
+        self.assertEqual(self.valor("refund-cases")["naoRecebidas"], [])
+        self.assertTrue(self.resolver(caso, "reembolsado", prova_ref="TRF-676")["feito"])
+        self.assertEqual((self.estado(encomenda), self._preso()), ("reembolsada", 0))
+
+    def test_o_limite_recusa_a_compra_mas_nunca_o_dinheiro_que_ja_entrou(self) -> None:
+        """KAM-676: com a loja no limite nao nasce outra encomenda, e a que ja esperava o pagamento paga-se na mesma."""
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = %s WHERE tenant_id = %s", (PRECO - 1, self.tenant))
+        codigo, resposta = self.chamar("create-order", self.confirmacao())
+        self.assertEqual((codigo, resposta.get("erro")), (429, "LIMIT_EXCEEDED"), resposta)
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = %s WHERE tenant_id = %s", (PRECO, self.tenant))
+        encomenda = self.a_espera()
+        outra = self.confirmacao()
+        self.cursor.execute(
+            "UPDATE platform.trust_level SET tecto_pedido_minor = %s, por_entregar_max_minor = %s WHERE tenant_id = %s",
+            (PRECO, PRECO, self.tenant))
+        # Ja nem se propoe; e quem ja tinha visto o resumo tambem nao passa.
+        self.assertEqual(self.chamar("propose-cart", {k: outra[k] for k in outra if k not in ("cart_id", "total_esperado_minor")})[0], 429)
+        codigo, resposta = self.chamar("create-order", outra)
+        self.assertEqual((codigo, resposta.get("erro")), (429, "LIMIT_EXCEEDED"), resposta)
+        # Baixa o limite com a encomenda a espera: o pagamento entra, e a loja fica acima.
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = 1, por_entregar_max_minor = 1 WHERE tenant_id = %s",
+                            (self.tenant,))
+        self.emitir(encomenda, "payment.confirmed", "hmac")
+        self.espera(lambda: self.estado(encomenda) == "paga", "o pagamento acima do limite nao foi aplicado")
+        self.assertEqual(self._preso(), PRECO)
+
     def test_validacao_um_extracto_com_colunas_erradas_recusa_se_com_o_motivo(self) -> None:
         ficheiro = base64.b64encode(b"data;descricao;valor_kz\n1;2;3").decode()
         self.assertEqual(self.valor("import-bank-statement", {"conteudo_base64": ficheiro}),

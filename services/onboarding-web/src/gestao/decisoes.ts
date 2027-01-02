@@ -1,5 +1,5 @@
 /**
- * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654, KAM-655).
+ * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654 a KAM-656).
  *
  * Aqui não há base nem rede: usam-no a página, que prepara o texto, e o porteiro (`./porteiro.ts`), que o confere outra vez
  * sem confiar nela. A lista fechada que manda é a da `platform.gestao_decidir`.
@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 
-import { type Lista, PROVAS, type Prova } from "./textos.ts";
+import { DOCUMENTOS, type Documento, type Lista, PROVAS, type Prova } from "./textos.ts";
 
 interface Regra {
   readonly listas: readonly Lista[];
@@ -25,6 +25,8 @@ export const DECIDE_SE_AQUI = {
   "suspender-loja": { listas: ["casos"], maximo: 120, semVerificar: true },
   "nao-suspender": { listas: ["casos"], maximo: 120 },
   "levantar-suspensao": { listas: ["casos"], maximo: 120 },
+  "loja-entregou": { listas: ["casos"], maximo: 120 },
+  "nao-entregou": { listas: ["casos"], maximo: 120 },
   libertar: { listas: ["retidos"], maximo: 300 },
   retomar: { listas: ["paradas"], maximo: 300 },
   recusar: { listas: ["retidos"], maximo: 300 },
@@ -34,8 +36,19 @@ export const DECIDE_SE_AQUI = {
   "aprovar-nome": { listas: ["nomes"], maximo: 120 },
   "recusar-nome": { listas: ["nomes"], maximo: 120 },
   "repetir-loja": { listas: ["por-nascer"], maximo: 120 },
+  "aprovar-mes": { listas: ["mensalidades"], maximo: 300 },
+  "nao-encontrada": { listas: ["mensalidades"], maximo: 300 },
+  avisado: { listas: ["mensalidades"], maximo: 300, semVerificar: true },
+  "aprovar-caso": { listas: ["documentos"], maximo: 100 },
+  "recusar-caso": { listas: ["documentos"], maximo: 100 },
+  "pedir-documento": { listas: ["documentos"], maximo: 100 },
+  /** Não decide nada: abre os documentos de um registo, uma vez, e fica escrito quem os viu (KAM-656). */
+  "ver-documentos": { listas: ["documentos"], maximo: 100, semVerificar: true },
   parar: { listas: ["casos", "retidos", "anomalias"], maximo: 300, semVerificar: true },
 } as const satisfies Record<string, Regra>;
+
+/** As que pedem a cada pessoa o valor que viu, sem lho mostrar. */
+export const PEDE_VALOR: readonly string[] = ["libertar", "aprovar-mes"];
 
 export const regraDe = (resposta: string): Regra | undefined =>
   Object.hasOwn(DECIDE_SE_AQUI, resposta) ? DECIDE_SE_AQUI[resposta as keyof typeof DECIDE_SE_AQUI] : undefined;
@@ -52,19 +65,21 @@ export interface Pedido {
   readonly moeda: string | null;
   readonly resposta: string;
   readonly verificado: boolean;
-  /** O valor que a pessoa viu entrar, e só ao libertar. A base compara-o com o que a loja disse ter recebido. */
+  /** O valor que a pessoa viu entrar, e só nas de `PEDE_VALOR`. A base compara-o com o que a loja disse ter recebido, ou com o do mês. */
   readonly valor_visto_minor: number | null;
   /** Como provou de quem é o número, e só ao retomar. */
   readonly prova: string | null;
+  /** O documento que se pede ao dono, e só ao pedir. */
+  readonly documento: string | null;
   readonly motivo: string;
 }
 
 /** Uma só maneira de o escrever: o que se assina é este texto, letra por letra. */
 export const textoDoPedido = (p: Pedido): string =>
   JSON.stringify({
-    v: 2, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
+    v: 3, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
     valor_minor: p.valor_minor, moeda: p.moeda, resposta: p.resposta, verificado: p.verificado, valor_visto_minor: p.valor_visto_minor,
-    prova: p.prova, motivo: p.motivo,
+    prova: p.prova, documento: p.documento, motivo: p.motivo,
   });
 
 /** O desafio que a chave assina. */
@@ -87,12 +102,18 @@ export function lerPedido(texto: string): Pedido | null {
     && [p.caso, p.loja].every((x) => ID.test(x)) && /^[0-9a-f]{64}$/.test(p.vista)
     && (p.valor_minor === null || Number.isSafeInteger(p.valor_minor)) && (p.moeda === null || /^[A-Z]{3}$/.test(p.moeda))
     && typeof p.verificado === "boolean" && (p.verificado || regra.semVerificar === true)
-    && (p.resposta === "libertar" ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
-    && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null) && motivoServe(p.resposta, p.motivo);
+    && (PEDE_VALOR.includes(p.resposta) ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
+    && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null)
+    && (p.resposta === "pedir-documento" ? documentoDe(String(p.documento)) !== undefined : p.documento === null) && motivoServe(p.resposta, p.motivo);
   return serve ? p : null;
 }
 
 export const provaDe = (prova: string): Prova | undefined => (Object.hasOwn(PROVAS, prova) ? (prova as Prova) : undefined);
+export const documentoDe = (tipo: string): Documento | undefined => (Object.hasOwn(DOCUMENTOS, tipo) ? (tipo as Documento) : undefined);
+
+/** A chave de um documento que se abriu: sai da assinatura, e a base fez a mesma conta. Serve uma vez, em cinco minutos. */
+export const chaveDoDocumento = (assinatura: string, documento: string): string =>
+  createHash("sha256").update(Buffer.from(assinatura, "base64url")).update(documento).digest("base64url");
 
 /** O valor que a pessoa escreveu, em cêntimos: «24 000», «24.000,50 Kz». O que se possa ler de duas maneiras não serve. */
 export function valorEscrito(escrito: string): number | null {
@@ -147,6 +168,8 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   levantada: { como: "feito", texto: "Volta a poder confirmar-se, se nada mais estiver parado: veja em «Confirmações paradas». Diga ao dono que escreva «olá» à loja, para receber os pagamentos que esperam por ele." },
   nao_suspensa: nada("Estas confirmações já não estão paradas. Alguém já as retomou."),
   suspensao_a_levantar: { como: "a_aplicar", texto: `Dentro de minutos a loja volta a vender, se nada mais a parar. ${AVISE_O_DONO}` },
+  entrega_aceite: { como: "feito", texto: "O valor deixou de contar no limite da loja. Ninguém avisa o cliente." },
+  entrega_por_provar: { como: "feito", texto: "O valor conta até a loja devolver o dinheiro. Ninguém avisa o dono: diga-lhe que o devolva no painel, nessa encomenda." },
   nao_retido: nada("Este pagamento já não está retido. Alguém já o decidiu."),
   loja_suspensa: { como: "feito", texto: "Ninguém confirma pagamentos nesta loja até duas pessoas retomarem. Os que estão abertos ficam por confirmar, e não expiram. Se alguém estava a registar a segunda pessoa da loja, esse registo cancelou-se." },
   ja_suspensa: nada("As confirmações desta loja já estavam paradas. Veja em «Confirmações paradas» quem as parou."),
@@ -167,6 +190,27 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   anomalia_vista: { como: "feito", texto: "Ficou registado que a viu. O pagamento e a loja ficam como estavam." },
   anomalia_ja_vista: nada("Outra pessoa já disse que a viu."),
   anomalia_desconhecida: nada("Isto já não está à espera."),
+  documento_aberto: { como: "feito", texto: "Os documentos abriram-se." },
+  documento_desconhecido: nada("Este registo já não tem documentos para abrir."),
+  registo_aprovado: { como: "a_aplicar", texto: "Se não faltar mais nada no registo, o dono sabe-o por SMS dentro de minutos. A loja só segue com os contratos aceites." },
+  registo_recusado: { como: "a_aplicar", texto: "Dentro de minutos o dono sabe-o por SMS e na página do registo, com um texto fixo." },
+  registo_documento_pedido: { como: "a_aplicar", texto: "Dentro de minutos o dono recebe o pedido por SMS, e manda o documento na página do registo." },
+  registo_ja_decidido: nada("Alguém já decidiu este registo."),
+  registo_desconhecido: nada("Este registo já não está à espera."),
+  registo_pede_outra_pessoa: nada("O dono recorreu de uma decisão em que participou. O recurso decide-o outra pessoa."),
+  registo_sem_documento_a_pedir: nada("Neste registo não se pede um documento: ou é um recurso, ou a dúvida não é dos documentos."),
+  registo_incompleto: nada("Falta pelo menos um dos quatro documentos. Peça-o, ou recuse."),
+  mensalidade_paga: { como: "a_aplicar", texto: "Duas pessoas viram o dinheiro. Dentro de um minuto o mês fica pago. Se o assistente parou por causa deste mês, volta sozinho." },
+  mensalidade_falta_outra: { como: "falta_outra", texto: "Ficou escrito que viu o dinheiro. Falta outra pessoa, com a chave dela, ver o mesmo no extracto. Se o assistente ainda não parou, não pára enquanto se espera." },
+  mensalidade_mesma_pessoa: nada("Já tinha confirmado este mês, e não conta duas vezes. Falta outra pessoa."),
+  mensalidade_ja_paga: nada("Este mês já está pago."),
+  mensalidade_valor_nao_bate: nada("O valor que escreveu não é o deste mês. Confira outra vez o extracto. Se a loja transferiu outro valor, fale com ela: não se confirma uma parte."),
+  mensalidade_desconhecida: nada("Este mês já não está por pagar."),
+  mensalidade_nao_encontrada: { como: "feito", texto: "O dono lê-o na página da mensalidade. Se o assistente ainda não parou, o prazo volta a contar, e ele recebe o último aviso outra vez. Se já parou, continua parado." },
+  mensalidade_sem_declaracao: nada("O dono não disse que transferiu este mês, ou alguém já lhe respondeu."),
+  mensalidade_ja_vista: nada("Já houve quem visse este dinheiro no extracto. Falem um com o outro antes de responder ao dono."),
+  mensalidade_avisado: { como: "feito", texto: "Ficou escrito que o dono sabe. Se era sobre um mês por pagar, os dias até ao passo seguinte contam-se de agora." },
+  mensalidade_aviso_desconhecido: nada("Já não há nenhum aviso por dar a este dono."),
   loja_a_repetir: { como: "a_aplicar", texto: "Dentro de minutos o passo que parou volta a tentar-se três vezes. Se parar outra vez, volta a esta lista." },
   loja_por_nascer_ja_decidida: nada("Isto já foi decidido, ou a loja já seguiu."),
   loja_por_nascer_desconhecida: nada("Esta loja já não está parada."),

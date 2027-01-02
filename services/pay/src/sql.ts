@@ -37,9 +37,18 @@ export const SQL_CONTA_DA_LOJA = `
    WHERE tenant_id = $1 AND provider = $2 AND estado = ANY($3::text[])
 `;
 
-/** O tecto de confiança da loja (revisão `0065`): o *trigger* recusa acima dele. */
+/**
+ * Até quanto esta encomenda se pode cobrar: o que o *trigger* `payment_charges_dentro_do_tecto` decide (`0065` e `0234`).
+ *
+ * É o tecto de confiança da loja. Com o limite do pago e por entregar (KAM-676), quem paga ao receber (`$2`) não leva tecto, e
+ * quem paga antes tem de caber nele: se não cabe, o tecto é zero. `$3` é o total e `$4` a encomenda, que não conta duas vezes.
+ */
 export const SQL_TECTO_DA_LOJA = `
-  SELECT tecto_pedido_minor, currency
+  SELECT CASE WHEN por_entregar_max_minor IS NULL THEN tecto_pedido_minor
+              WHEN $2::boolean THEN 9223372036854775807
+              WHEN platform.por_entregar_cabe($3::bigint, $4::uuid, NULL, false) = 'cabe' THEN tecto_pedido_minor
+              ELSE 0 END AS tecto_pedido_minor,
+         currency
     FROM platform.trust_level
    WHERE tenant_id = $1
 `;

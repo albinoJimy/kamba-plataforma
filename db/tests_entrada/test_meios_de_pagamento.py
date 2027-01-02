@@ -12,7 +12,9 @@ import concurrent.futures
 import unittest
 
 from tests import factories
+from tests_entrada import node
 from tests_entrada.encomendas import EncomendasDoCom
+from tests_entrada.test_zonas_de_entrega import TestZonasDeEntrega
 
 MEIOS = "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
 TROCAS = 6
@@ -101,6 +103,49 @@ class TestMeiosDePagamento(EncomendasDoCom):
         eventos = self.eventos()
         self.assertEqual(len(eventos), sum(r["valor"]["mudou"] for _, r in respostas))
         self.assertEqual(self.na_base(), eventos[-1:])
+
+
+class TestNoLimiteComNumerarioNaEntrega(EncomendasDoCom):
+    """KAM-676: uma loja que ja nao pode receber antes de entregar."""
+
+    gravar = TestZonasDeEntrega.gravar
+    conta = TestMeiosDePagamento.conta
+    definir = TestMeiosDePagamento.definir
+
+    def nova_loja(self) -> None:
+        super().nova_loja()
+        self.conta("manual", "ativo", "Transfira para a conta 999 000 400.")
+
+    @classmethod
+    def lancar_com(cls, segredos: dict[str, str]):
+        return super().lancar_com({
+            "COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_DEFINICOES_DA_LOJA": "ligada",
+            "COM_MORADA_DE_ENTREGA": "1", "COM_ZONAS_DE_ENTREGA": "1", "KAMBA_COM_IDENTITY_DB_URL": node.url_da_base("identity"),
+            **node.chaves_de_identidade(), **segredos})
+
+    def test_por_escolher_oferece_a_modalidade_em_que_se_paga_ao_receber(self) -> None:
+        """Por escolher, o rascunho vem como levantamento, e a loja recusava o carrinho sem perguntar como o queriam receber."""
+        self.gravar("Kilamba")
+        base = self.confirmacao()
+        rascunho = {c: base[c] for c in ("contact_id", "draft_id", "draft_version", "entrega_modo", "linhas")}
+
+        def propor(**mais) -> tuple[int, dict]:
+            codigo, lida = self.chamar("propose-cart", {**rascunho, "com_meios": True, "com_opcoes_de_entrega": True, **mais})
+            return codigo, lida.get("valor", lida)
+
+        self.assertEqual(self.definir("numerario_entrega", True)[0], 200)
+        self.assertEqual(propor()[1]["opcoes_de_entrega"]["modalidades"], ["levantamento", "entrega"])
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = 1, por_entregar_max_minor = 1 WHERE tenant_id = %s",
+                            (self.tenant,))
+        codigo, lida = propor()
+        self.assertEqual((codigo, lida["meios"], lida["opcoes_de_entrega"]["modalidades"]), (200, [], ["entrega"]), lida)
+        codigo, lida = propor(entrega_modo="entrega")
+        self.assertEqual((codigo, lida["meios"], lida["opcoes_de_entrega"]["modalidades"]),
+                         (200, ["numerario_entrega"], ["levantamento", "entrega"]), lida)
+        # Quem nao sabe ler as modalidades, e a loja sem pagamento ao receber, continuam recusados.
+        self.assertEqual(propor(com_opcoes_de_entrega=False)[0], 429)
+        self.assertEqual(self.definir("numerario_entrega", False, 1)[0], 200)
+        self.assertEqual(propor()[0], 429)
 
 
 if __name__ == "__main__":

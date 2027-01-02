@@ -17,6 +17,7 @@
   "casos": [
     "causa",
     "conta",
+    "entrega",
     "especie",
     "id",
     "loja",
@@ -26,6 +27,22 @@
     "tipo",
     "versao"
   ],
+  "documentos": [
+    "aprovacoes",
+    "aprovaram",
+    "categoria",
+    "decidiram",
+    "documentos",
+    "duas_pessoas",
+    "espera_pelo_dono",
+    "id",
+    "loja",
+    "nome",
+    "razoes",
+    "recurso",
+    "segundos",
+    "tipo"
+  ],
   "limitacoes": [
     "id",
     "limitada_ha",
@@ -34,6 +51,23 @@
     "origem",
     "segundos",
     "sinais"
+  ],
+  "mensalidades": [
+    "aprovou",
+    "avisos",
+    "declarou",
+    "estado",
+    "fim",
+    "id",
+    "idades",
+    "inicio",
+    "loja",
+    "moeda",
+    "nome",
+    "parada",
+    "segundos",
+    "tipo",
+    "valor_minor"
   ],
   "nomes": [
     "categoria",

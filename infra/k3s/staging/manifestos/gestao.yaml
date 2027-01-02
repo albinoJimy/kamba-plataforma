@@ -63,6 +63,8 @@ items:
                   value: "3019"
                 - name: "HOST"
                   value: "0.0.0.0"
+                - name: "KAMBA_GESTAO_DOCUMENTOS_URL"
+                  value: "http://onboarding-web:3003"
                 - name: "KAMBA_GESTAO_PESSOAS"
                   value: "/run/kamba-gestao/pessoas"
                 - name: "KAMBA_GESTAO_PORTEIRO_URL"

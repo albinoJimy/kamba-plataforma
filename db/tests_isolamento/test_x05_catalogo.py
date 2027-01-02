@@ -1992,6 +1992,10 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()", "platform.loja_a_encerrar()",
         # KAM-570: a purga segue as fichas juntas sem ler a `contacts`.
         "platform.fichas_do_mesmo_cliente(p_tenant_id uuid, p_contactos uuid[])",
+        # KAM-676: o que esta pago e por entregar, e o caso de quem nao recebeu.
+        "platform.por_entregar(p_excepto uuid)",
+        "platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_contacto uuid, p_trancar boolean)",
+        "platform.order_deliveries_nao_recebeu()",
     )
 
     #: KAM-601: uma pessoa abre a leitura do registo de uma loja, e so depois le. So do `kamba_audit`.

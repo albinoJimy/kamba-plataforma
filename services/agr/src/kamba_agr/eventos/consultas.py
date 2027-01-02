@@ -97,6 +97,11 @@ SQL_ABRIR_DLQ = """
 #: para que uma resposta que nunca sai (recusada, sem credencial) nao prenda a
 #: referencia ate a DLQ.
 #:
+#: **KAM-680: uma resposta que o `outbound` ja deu por tratada nao prende nada**, mesmo sem
+#: `entregue_at`: a Meta recusou-a, o guarda calou-a ou a janela fechou. O recibo em
+#: `events_consumed` nasce na transaccao do desfecho, e enquanto houver um reenvio por fazer nao existe.
+#: A segunda condicao sobre o `ocorrido_em` e a que usa o indice do arquivo: a primeira sozinha varria a loja inteira.
+#:
 #: **KAM-406: a `janela_fechada`**, com a margem da `MARGEM_DA_JANELA` do `pela_resposta.py`.
 TECTO_DA_ESPERA_S = 120  # *proposta*: cobre ate ao 4.o degrau da escada (§6.4)
 
@@ -131,6 +136,17 @@ SQL_CONVERSA_DO_CONTACTO = f"""
               AND r.canal = 'whatsapp'
               AND r.entregue_at IS NULL
               AND r.criado_at > now() - make_interval(secs => {TECTO_DA_ESPERA_S})
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM platform.events_log l
+                  JOIN platform.events_consumed e ON e.consumer = 'outbound' AND e.event_id = l.event_id
+                 WHERE l.tenant_id = r.tenant_id
+                   AND l.ocorrido_em >= r.criado_at
+                   AND l.ocorrido_em > now() - make_interval(secs => {TECTO_DA_ESPERA_S})
+                   AND l.tipo = 'agent.replied'
+                   AND l.agregado_id = c.id::text
+                   AND l.envelope->'payload'->>'reply_id' = r.reply_id::text
+              )
          ) AS resposta_por_entregar,
          coalesce(c.window_expires_at <= now() + interval '5 minutes', true) AS janela_fechada
     FROM platform.conversations c

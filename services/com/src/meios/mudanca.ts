@@ -29,6 +29,7 @@ import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 
 import { contactoVigente, entregaDaEncomenda } from "../orders/consultas.ts";
 import { EMISSOES, emitir, payloadDeMeioMudado } from "../orders/eventos.ts";
+import { meiosQueCabem } from "../orders/tecto.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { erro, eUuid, ok, type ResultadoFinal } from "../port/index.ts";
 import { type ErroDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "./index.ts";
@@ -143,7 +144,11 @@ export async function mudarMeio(
   const comQuemConfirme = duasPessoas
     ? await meiosComQuemConfirme(e, pedido.contactId.toLowerCase(), BigInt(String(linha["total_minor"])), activos)
     : activos;
-  const meios = comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme;
+  // KAM-676: só se passa a pagar antes se ainda cabe no que a loja pode ter por entregar.
+  const meios = await meiosQueCabem(e, BigInt(String(linha["total_minor"])), comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme, {
+    orderId,
+    trancar: pedido.meio !== undefined,
+  });
   const resposta = (meio: MeioDePagamento | null, mudou: boolean) =>
     ok({ orderId, numeroPublico: String(linha["numero_publico"]), meio, meios, mudou });
 

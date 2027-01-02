@@ -1754,6 +1754,7 @@ const ROTAS_DO_COM = [
   "/internal/mark-pickup-days",
   "/internal/refund-cases",
   "/internal/resolve-refund",
+  "/internal/refund-undelivered",
   "/internal/bank-entries",
   "/internal/import-bank-statement",
   "/internal/settle-bank-entry",
@@ -2027,7 +2028,7 @@ function operacoesDeEnsaioDoCom(
       return servir(
         "vistaDoCanal",
         ctx,
-        valorDeA({ estado: "ativo", restrito: false, nivel: 1, tectoPedidoMinor: 5_000_000n, avisos: [canarioDeA], aviso: null }),
+        valorDeA({ estado: "ativo", restrito: false, nivel: 1, tectoPedidoMinor: 5_000_000n, porEntregar: null, avisos: [canarioDeA], aviso: null }),
       );
     },
     // KAM-119: a publicacao conferida. A real devolve `void`; a rota passa o
@@ -2145,10 +2146,13 @@ function operacoesDeEnsaioDoCom(
   // KAM-404: as devolucoes e o extracto do banco, outra dependencia a parte.
   const devolucoes: Record<string, unknown> = {
     async listarCasos(ctx: unknown) {
-      return servir("listarCasos", ctx, valorDeA({ casos: [], prazoDias: 3 }));
+      return servir("listarCasos", ctx, valorDeA({ casos: [], prazoDias: 3, naoRecebidas: [] }));
     },
     async resolver(ctx: unknown) {
       return servir("resolverCaso", ctx, valorDeA({ feito: true }));
+    },
+    async devolverTudo(ctx: unknown) {
+      return servir("devolverTudo", ctx, valorDeA({ feito: true }));
     },
     async listarEntradas(ctx: unknown) {
       return servir("listarEntradas", ctx, valorDeA({ entradas: [], porAssociar: 0 }));
@@ -2451,6 +2455,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/resolve-refund") {
       return { refund_case_id: id, desfecho: "reembolsado", motivo_da_falha: null, prova_ref: texto };
     }
+    if (rota === "/internal/refund-undelivered") return { order_id: id };
     if (rota === "/internal/import-bank-statement") return { data: "24/12/2026", valor_kz: "1000", referencia: texto };
     if (rota === "/internal/settle-bank-entry") {
       return { bank_entry_id: id, versao: 1, destino: "pagamento", numero_publico: texto };
@@ -3992,7 +3997,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     moradas.set(ORDEM_PAGA_DE_B_NO_PAINEL, { bairro: canario, referencia: canario, pin: null });
 
     const canal = new (canalModulo["CanalEmMemoria"] as new () => { vistas: Map<string, unknown> })();
-    const vazia = { restrito: false, aviso: null, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n };
+    const vazia = { restrito: false, aviso: null, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n, porEntregar: null };
     // KAM-216: o canal do dono guardado, WhatsApp em A e painel em B.
     // KAM-648: a qualidade ja so se mostra traduzida, e e pelo nivel que se ve de quem e a vista.
     canal.vistas.set(TENANT_DE_A_NO_PAINEL, { ...vazia, estado: "ativo", qualidade: "green", nivel: MARCADOR_DE_A, avisos: [], ownerChannelWa: true });
@@ -4386,7 +4391,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           desfecho: null, provaRef: null, criadoAt: "2026-12-24T10:00:00.000Z", prazoAt: "2026-12-27T10:00:00.000Z",
           atrasado: false, podeCredito: true, falha: null, repetido: null,
         };
-        return { tipo: "ok", valor: { casos: [caso], prazoDias: 3 } };
+        return { tipo: "ok", valor: { casos: [caso], prazoDias: 3, naoRecebidas: [] } };
       },
       resolverCaso: async (tenant: string, _actor: unknown, r: { casoId: string }) => {
         tenantsDasDevolucoes.push(tenant);
@@ -6522,12 +6527,13 @@ async function grupoDaGestao(relatorio: Relatorio): Promise<void> {
   const { criarGestao } = (await importarDoRepo("services/onboarding-web/src/gestao/app.ts")) as {
     criarGestao: (o: unknown) => AppHono;
   };
-  const ler = async (): Promise<unknown[]> => [
-    { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60, especie: "teste_falhado", causa: deB, tipo: "onboarding" },
-  ];
+  const daLoja = { id: "caso-de-b", loja: "loja-de-b", nome: deB, segundos: 60 };
+  const ler = async (lista: string): Promise<unknown[]> => lista === "custos"
+    ? [{ mes: "2027-01-01", base_minor: null, lojas: [{ ...daLoja, modelo_usd: "0", imagens_usd: "0", meta_usd: "0", cobrado_minor: null, pago_minor: 0 }] }]
+    : [{ ...daLoja, especie: "teste_falhado", causa: deB, tipo: lista === "mensalidades" ? "loja" : "onboarding" }];
   const deFora = criarGestao({ ler, quemE: async () => null });
   const gestor = criarGestao({ ler, quemE: async () => ({ pessoa: "gestor", perfil: "pagamentos", sessao: "0".repeat(32) }) });
-  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"]] as const) {
+  for (const [rota, caminho] of [["/", "/"], ["/caso/:lista/:id", "/caso/casos/caso-de-b"], ["/mensalidades", "/mensalidades"], ["/custos", "/custos"]] as const) {
     const item = `rota:onboarding-web:gestao/app:criarGestao:GET:${rota}`;
     const sonda = await medir(item, "GET", caminho, gestor);
     const medida = await medir(item, "GET", caminho, deFora);
@@ -6579,6 +6585,7 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
   const app = criarGestao({
     ler: async () => [{ id: ID, loja: ID, nome: deB, segundos: 60, valor_minor: 1, moeda: "AOA" }],
     entrada: new Entrada({ sitio, pessoas, escrever: async () => {} }), porteiro: { numero: async () => deB, decidir: async () => ({ desfecho: deB }) },
+    documentos: async () => new Response(deB),
   });
   const porteiro = criarPorteiro({ sitio, pessoas, base: { query: daBase } });
   const tudo = { pedido, credencial: deB, cliente: deB, autenticador: deB, assinatura: deB };
@@ -6593,6 +6600,9 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
     await medir(`${doPorteiro}criarPorteiro:GET:/healthz`, "GET", "/healthz", porteiro),
     await medir(`${doPorteiro}criarPorteiro:GET:/numero`, "GET", "/numero", porteiro),
     await medir(`${doPorteiro}decidir:POST:/decidir`, "POST", "/decidir", porteiro, { method: "POST", body: JSON.stringify(tudo), headers: { "content-type": "application/json" } }),
+    await medir(`${daPagina}GET:/ver/:lista/:id`, "GET", `/ver/documentos/${ID}`, app, { headers }),
+    await medir("rota:onboarding-web:gestao/documentos:rotaDosDocumentos:POST:/documento", "POST", "/documento", app,
+      { method: "POST", body: JSON.stringify({ chave: "B".repeat(43) }), headers: { ...headers, "content-type": "application/json" } }),
   );
 }
 

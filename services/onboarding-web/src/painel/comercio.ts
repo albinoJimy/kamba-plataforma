@@ -59,6 +59,7 @@ import type {
   Feito,
   ListaDeCasos,
   ListaDeEntradas,
+  NaoRecebida,
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
@@ -461,6 +462,19 @@ function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<strin
   return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
 }
 
+function porEntregar(bruto: unknown): VistaDoCanal["porEntregar"] {
+  if (typeof bruto !== "object" || bruto === null) return null;
+  const v = bruto as Record<string, unknown>;
+  return {
+    limiteMinor: minor(v["limiteMinor"]) ?? 0n,
+    presoMinor: minor(v["presoMinor"]) ?? 0n,
+    porPagarMinor: minor(v["porPagarMinor"]) ?? 0n,
+    parada: v["parada"] === true,
+    tectoAoReceberMinor: minor(v["tectoAoReceberMinor"]),
+    naoRecebidas: Array.isArray(v["naoRecebidas"]) ? (v["naoRecebidas"] as unknown[]).map(String) : [],
+  };
+}
+
 function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar {
   const falta = bruto["falta"] as Record<string, unknown> | null;
   return {
@@ -577,6 +591,7 @@ export class ComercioPorHttp
         escalao: texto(v["escalao"]),
         nivel: v["nivel"] === null || v["nivel"] === undefined ? null : Number(v["nivel"]),
         tectoPedidoMinor: minor(v["tectoPedidoMinor"]),
+        porEntregar: porEntregar(v["porEntregar"]),
         avisos: Array.isArray(v["avisos"]) ? (v["avisos"] as unknown[]).map(String) : [],
         // Só um booleano passa; o resto é «não se sabe», que dá painel (KAM-216).
         ownerChannelWa: typeof v["ownerChannelWa"] === "boolean" ? v["ownerChannelWa"] : null,
@@ -704,8 +719,15 @@ export class ComercioPorHttp
   async listarCasos(tenantId: string, a: Actor): Promise<Resposta<ListaDeCasos>> {
     const r = await this.#chamar("/internal/refund-cases", tenantId, a, {});
     if (r.tipo !== "ok") return r as Resposta<never>;
-    const v = r.valor as { casos: Record<string, unknown>[]; prazoDias: number };
-    return { tipo: "ok", valor: { prazoDias: v.prazoDias, casos: v.casos.map((c) => comValor<Caso>(c)) } };
+    const v = r.valor as { casos: Record<string, unknown>[]; prazoDias: number; naoRecebidas?: Record<string, unknown>[] };
+    return { tipo: "ok", valor: {
+      prazoDias: v.prazoDias, casos: v.casos.map((c) => comValor<Caso>(c)),
+      naoRecebidas: (v.naoRecebidas ?? []).map((n) => comValor<NaoRecebida>(n)),
+    } };
+  }
+
+  async devolverTudo(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Feito>> {
+    return (await this.#chamar("/internal/refund-undelivered", tenantId, a, { order_id: orderId })) as Resposta<Feito>;
   }
 
   async listarEntradas(tenantId: string, a: Actor): Promise<Resposta<ListaDeEntradas>> {
