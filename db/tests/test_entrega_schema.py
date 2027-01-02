@@ -445,6 +445,8 @@ class TestDowngrade(unittest.TestCase):
             for tabela in ("conversations", "tenant_channels", "contacts"):
                 self.c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
             self.conexao.commit()
+            # Cada revisao desce na sua transaccao: a recusa de uma deixa as de cima ja descidas.
+            alembic_ok("upgrade", "head")
 
 
 if __name__ == "__main__":

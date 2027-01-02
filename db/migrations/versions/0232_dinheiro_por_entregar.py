@@ -305,8 +305,9 @@ def _caso() -> None:
         SET search_path = pg_catalog, platform AS $func$
         BEGIN
           -- Sem pagamento registado nao ha dinheiro do cliente em jogo: trata-o a loja, com a conversa que a resposta lhe passa.
-          IF NOT EXISTS (SELECT 1 FROM platform.orders_mirror o
-                          WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.order_id AND o.paga_at IS NOT NULL) THEN
+          -- So se a encomenda se ve por pagar: sem a loja no contexto nao se ve nada, e o INSERT falha em vez de se calar.
+          IF EXISTS (SELECT 1 FROM platform.orders_mirror o
+                      WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.order_id AND o.paga_at IS NULL) THEN
             RETURN NULL;
           END IF;
           -- Os prazos sao de quem o poe a frente das pessoas, na volta seguinte do lote (`drenarTriagem`).

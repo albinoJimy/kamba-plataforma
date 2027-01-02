@@ -172,8 +172,8 @@ class TestEmissao(ComServicoPay):
     def test_com_o_limite_ligado_o_tecto_e_o_de_quem_paga(self) -> None:
         """KAM-676: pagar ao receber so leva o do plano; pagar antes tem de caber, e a propria encomenda nao conta duas vezes."""
         # A `semente` confirma cada instrucao, e uma linha `trust.tecto` no `audit_log` nao se apaga: parava as descidas da suite.
-        self.semente.execute("ALTER TABLE platform.trust_level DISABLE TRIGGER trust_level_auditar")
-        self.addCleanup(self.semente.execute, "ALTER TABLE platform.trust_level ENABLE ALWAYS TRIGGER trust_level_auditar")
+        self.semente.execute("ALTER TABLE platform.trust_level DISABLE TRIGGER trust_level_auditado")
+        self.addCleanup(self.semente.execute, "ALTER TABLE platform.trust_level ENABLE ALWAYS TRIGGER trust_level_auditado")
         self.semente.execute(
             "UPDATE platform.trust_level SET por_entregar_max_minor = greatest(tecto_pedido_minor, %s) WHERE tenant_id = %s "
             "RETURNING tecto_pedido_minor, por_entregar_max_minor", (VALOR, self.tenant))

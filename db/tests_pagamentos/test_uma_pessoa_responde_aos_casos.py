@@ -269,9 +269,11 @@ class TestResponderAosCasos(ComLedger):
         """KAM-676: a consola diz o pedido, o valor e o que a loja tem por entregar, e nunca quem e o cliente."""
         loja = self.loja()
         casos = {}
+        self.semente.execute("SELECT set_config('app.tenant_id', %s, false)", (loja,))
+        self.addCleanup(self.semente.execute, "SELECT set_config('app.tenant_id', '', false)")
         for resposta in ("loja-entregou", "nao-entregou"):
             encomenda = entregue(self.semente, loja, estado="entregue", recebeu=False)
-            self.semente.execute("UPDATE platform.review_case SET estado = 'aberto', fila_at = now() WHERE motivo_codigo = %s "
+            self.semente.execute("UPDATE platform.review_case SET estado = 'aberto', fila_at = now(), sla_alerta_at = now(), sla_due_at = now() + interval '1 hour' WHERE motivo_codigo = %s "
                                  "RETURNING id::text", (f"nao_recebeu:{encomenda}",))
             casos[resposta] = self.semente.fetchone()[0]
         texto = na_consola("ana", "casos")[1]
