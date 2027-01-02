@@ -293,6 +293,8 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         "/inscrever": "preparar uma chave, na pagina dos gestores (KAM-652)",
         "/decidir/x/x/x": "responder a um caso, na pagina dos gestores (KAM-654)",
         "/ver/x/x": "pedir os documentos de um registo, na pagina dos gestores (KAM-656)",
+        "/mensalidades": "o que as lojas pagam, na pagina dos gestores (KAM-657)",
+        "/custos": "o que as lojas custam, na pagina dos gestores (KAM-657)",
         "/documento": "as paginas de um que a pessoa assinou para ver, na pagina dos gestores (KAM-656)",
         "/assinar": "a resposta assinada, na pagina dos gestores (KAM-654)",
         "/numero": "do `gestao-porteiro`: so a pagina dos gestores o chama (KAM-654)",

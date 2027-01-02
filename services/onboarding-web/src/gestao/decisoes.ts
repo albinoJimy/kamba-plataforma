@@ -34,6 +34,9 @@ export const DECIDE_SE_AQUI = {
   "aprovar-nome": { listas: ["nomes"], maximo: 120 },
   "recusar-nome": { listas: ["nomes"], maximo: 120 },
   "repetir-loja": { listas: ["por-nascer"], maximo: 120 },
+  "aprovar-mes": { listas: ["mensalidades"], maximo: 300 },
+  "nao-encontrada": { listas: ["mensalidades"], maximo: 300 },
+  avisado: { listas: ["mensalidades"], maximo: 300, semVerificar: true },
   "aprovar-caso": { listas: ["documentos"], maximo: 100 },
   "recusar-caso": { listas: ["documentos"], maximo: 100 },
   "pedir-documento": { listas: ["documentos"], maximo: 100 },
@@ -41,6 +44,9 @@ export const DECIDE_SE_AQUI = {
   "ver-documentos": { listas: ["documentos"], maximo: 100, semVerificar: true },
   parar: { listas: ["casos", "retidos", "anomalias"], maximo: 300, semVerificar: true },
 } as const satisfies Record<string, Regra>;
+
+/** As que pedem a cada pessoa o valor que viu, sem lho mostrar. */
+export const PEDE_VALOR: readonly string[] = ["libertar", "aprovar-mes"];
 
 export const regraDe = (resposta: string): Regra | undefined =>
   Object.hasOwn(DECIDE_SE_AQUI, resposta) ? DECIDE_SE_AQUI[resposta as keyof typeof DECIDE_SE_AQUI] : undefined;
@@ -57,7 +63,7 @@ export interface Pedido {
   readonly moeda: string | null;
   readonly resposta: string;
   readonly verificado: boolean;
-  /** O valor que a pessoa viu entrar, e só ao libertar. A base compara-o com o que a loja disse ter recebido. */
+  /** O valor que a pessoa viu entrar, e só nas de `PEDE_VALOR`. A base compara-o com o que a loja disse ter recebido, ou com o do mês. */
   readonly valor_visto_minor: number | null;
   /** Como provou de quem é o número, e só ao retomar. */
   readonly prova: string | null;
@@ -94,7 +100,7 @@ export function lerPedido(texto: string): Pedido | null {
     && [p.caso, p.loja].every((x) => ID.test(x)) && /^[0-9a-f]{64}$/.test(p.vista)
     && (p.valor_minor === null || Number.isSafeInteger(p.valor_minor)) && (p.moeda === null || /^[A-Z]{3}$/.test(p.moeda))
     && typeof p.verificado === "boolean" && (p.verificado || regra.semVerificar === true)
-    && (p.resposta === "libertar" ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
+    && (PEDE_VALOR.includes(p.resposta) ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
     && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null)
     && (p.resposta === "pedir-documento" ? documentoDe(String(p.documento)) !== undefined : p.documento === null) && motivoServe(p.resposta, p.motivo);
   return serve ? p : null;
@@ -190,6 +196,17 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   registo_pede_outra_pessoa: nada("O dono recorreu de uma decisão em que participou. O recurso decide-o outra pessoa."),
   registo_sem_documento_a_pedir: nada("Neste registo não se pede um documento: ou é um recurso, ou a dúvida não é dos documentos."),
   registo_incompleto: nada("Falta pelo menos um dos quatro documentos. Peça-o, ou recuse."),
+  mensalidade_paga: { como: "a_aplicar", texto: "Duas pessoas viram o dinheiro. Dentro de um minuto o mês fica pago. Se o assistente parou por causa deste mês, volta sozinho." },
+  mensalidade_falta_outra: { como: "falta_outra", texto: "Ficou escrito que viu o dinheiro. Falta outra pessoa, com a chave dela, ver o mesmo no extracto. Se o assistente ainda não parou, não pára enquanto se espera." },
+  mensalidade_mesma_pessoa: nada("Já tinha confirmado este mês, e não conta duas vezes. Falta outra pessoa."),
+  mensalidade_ja_paga: nada("Este mês já está pago."),
+  mensalidade_valor_nao_bate: nada("O valor que escreveu não é o deste mês. Confira outra vez o extracto. Se a loja transferiu outro valor, fale com ela: não se confirma uma parte."),
+  mensalidade_desconhecida: nada("Este mês já não está por pagar."),
+  mensalidade_nao_encontrada: { como: "feito", texto: "O dono lê-o na página da mensalidade. Se o assistente ainda não parou, o prazo volta a contar, e ele recebe o último aviso outra vez. Se já parou, continua parado." },
+  mensalidade_sem_declaracao: nada("O dono não disse que transferiu este mês, ou alguém já lhe respondeu."),
+  mensalidade_ja_vista: nada("Já houve quem visse este dinheiro no extracto. Falem um com o outro antes de responder ao dono."),
+  mensalidade_avisado: { como: "feito", texto: "Ficou escrito que o dono sabe. Se era sobre um mês por pagar, os dias até ao passo seguinte contam-se de agora." },
+  mensalidade_aviso_desconhecido: nada("Já não há nenhum aviso por dar a este dono."),
   loja_a_repetir: { como: "a_aplicar", texto: "Dentro de minutos o passo que parou volta a tentar-se três vezes. Se parar outra vez, volta a esta lista." },
   loja_por_nascer_ja_decidida: nada("Isto já foi decidido, ou a loja já seguiu."),
   loja_por_nascer_desconhecida: nada("Esta loja já não está parada."),
