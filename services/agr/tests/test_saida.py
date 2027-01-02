@@ -293,6 +293,9 @@ class TestTitulosDosBotoes(unittest.TestCase):
             # KAM-461: o «Tirar» e o «Manter».
             f"{saida.PREFIXO_DE_TIRAR}65082F18EF5FAFF61ADAF767D6:0",
             f"{saida.PREFIXO_DE_MANTER}65082F18EF5FAFF61ADAF767D6",
+            # KAM-685: «Ficar com 4» e «Juntar mais 4».
+            f"{saida.PREFIXO_DE_FICAR}65082F18EF5FAFF61ADAF767D6:0:4",
+            f"{saida.PREFIXO_DE_SOMAR}65082F18EF5FAFF61ADAF767D6:0:7:4",
             f"{saida.PREFIXO_DE_ABRIR}65082F18EF5FAFF61ADAF767D6",
             # KAM-388: o artigo escolhido.
             f"{saida.PREFIXO_DE_COMPRAR}arroz",

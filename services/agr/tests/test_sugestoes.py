@@ -162,7 +162,7 @@ class TestASugestao(ComSugestoes):
 
     def test_uma_por_carrinho_ainda_que_se_ignore(self) -> None:
         self.comprar()
-        for frase in ("quero um saco arroz", "quero 2 camisa azul", "tira o arroz", "ver carrinho"):
+        for frase in ("quero um saco arroz", "quero mais 2 camisa azul", "tira o arroz", "ver carrinho"):
             with self.subTest(frase=frase):
                 self.diz(frase)
                 self.confirma_se()

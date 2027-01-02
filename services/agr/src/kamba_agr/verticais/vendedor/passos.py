@@ -167,6 +167,7 @@ _DA_PERGUNTA: Final = {
     "categorias": "que tipo de artigo procura",
     "carrinho_mudar": "o que quer mudar no carrinho",
     "tirar_ou_manter": "se quer tirar um artigo do carrinho ou mante-lo",
+    "ficar_ou_juntar": "se a quantidade que escreveu e o total ou e para juntar a do carrinho",
     "modalidade": "se quer levantar o pedido na loja ou recebe-lo em casa",
     "zona": "em que zona quer receber o pedido",
     "bairro": "em que bairro quer receber o pedido",

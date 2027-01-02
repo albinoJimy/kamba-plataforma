@@ -225,7 +225,7 @@ class TestJuntar(ComVariasLinhas):
 
     def test_o_mesmo_artigo_soma_na_mesma_linha(self) -> None:
         self.diz("quero comprar 2 camisa azul")
-        final = self.diz("quero comprar 3 camisa azul")
+        final = self.diz("quero comprar mais 3 camisa azul")
         self.assertEqual(self.linhas(final), {CAMISA: 5})
 
     def test_a_confirmacao_cria_uma_encomenda_com_as_tres_linhas(self) -> None:
@@ -317,10 +317,15 @@ class TestAQuantidadeEscrita(ComVariasLinhas):
         self.diz("quero um saco arroz")
         self.assertEqual(self.linhas(self.diz("2 unidades")), {CAMISA: 1, ARROZ: 2})
 
-    def test_quero_dois_depois_de_procurar_outra_vez_junta(self) -> None:
-        self.diz("quero comprar uma camisa azul")
-        self.diz("tem camisa azul?")
-        self.assertEqual(self.linhas(self.diz("quero 2")), {CAMISA: 3})
+    def test_quero_dois_depois_de_procurar_outra_vez_pergunta(self) -> None:
+        """KAM-685: tanto podem ser duas ao todo como mais duas."""
+        for titulo, ficam in (("Ficar com 2", 2), ("Juntar mais 2", 3)):
+            with self.subTest(titulo):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                self.diz("tem camisa azul?")
+                self.assertEqual(self.linhas(self.diz("quero 2")), {CAMISA: 1})
+                self.assertEqual(self.linhas(self.toca(self.opcao(titulo))), {CAMISA: ficam})
 
     def test_sim_quero_depois_do_resumo_nao_mexe_na_quantidade(self) -> None:
         self.diz("quero comprar 3 camisa azul")
@@ -481,14 +486,14 @@ class TestOsRamosDoCom(ComVariasLinhas):
         self.encher()
         del self.com.loja[PERFUME]
         final = self.toca(self.opcao("Continuar a comprar"))
-        final = self.diz("quero comprar uma camisa azul")
+        final = self.diz("quero comprar mais uma camisa azul")
         self.assertEqual(self.linhas(final), {CAMISA: 2, ARROZ: 1})
         self.assertEqual(self.texto.splitlines()[:2], ["Perfume Rosa", TEXTOS_DO_CARRINHO["retirado"]])
 
     def test_uma_linha_que_ficou_sem_stock_sai_com_a_frase_dela(self) -> None:
         self.encher()
         self.com.loja[ARROZ]["livre"] = 0
-        final = self.diz("quero comprar uma camisa azul")
+        final = self.diz("quero comprar mais uma camisa azul")
         self.assertEqual(self.linhas(final), {CAMISA: 2, PERFUME: 2})
         self.assertIn(TEXTOS_DO_CARRINHO["retirado_sem_stock"], self.texto)
 
@@ -831,7 +836,7 @@ class TestOQueSeEscreve(ComVariasLinhas):
         self.nova_conversa(_loja())
         self.encher()
         self.diz("ver carrinho")
-        self.assertEqual(self.linhas(self.lote("ok", "quero comprar 1 saco arroz")), {**self.TODAS, ARROZ: 2})
+        self.assertEqual(self.linhas(self.lote("ok", "quero comprar mais 1 saco arroz")), {**self.TODAS, ARROZ: 2})
 
     def test_o_que_ficou_mesmo_por_tratar_continua_a_dizer_se(self) -> None:
         for textos in (
@@ -851,7 +856,7 @@ class TestOQueSeEscreve(ComVariasLinhas):
             ("mais 1 saco arroz", {CAMISA: 1, ARROZ: 1}),
             ("e um perfume rosa", {CAMISA: 1, PERFUME: 1}),
             ("e também 2 perfume rosa", {CAMISA: 1, PERFUME: 2}),
-            ("e uma camisa azul", {CAMISA: 2}),
+            ("e mais uma camisa azul", {CAMISA: 2}),
         ):
             with self.subTest(frase):
                 self.nova_conversa(_loja())
@@ -965,7 +970,7 @@ class TestDepoisDaRecusa(ComVariasLinhas):
     def test_alterar_depois_da_recusa(self) -> None:
         self.diz("quero comprar uma camisa azul")
         self.diz("quero 2 saco arroz")
-        self.diz("quero 2 saco arroz")
+        self.diz("quero mais 2 saco arroz")
         self.assertIn(SEM_UNIDADES, self.texto)
         self.assertEqual(self.linhas(self.diz("1")), {CAMISA: 1, ARROZ: 1})
 

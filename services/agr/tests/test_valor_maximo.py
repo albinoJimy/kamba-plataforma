@@ -130,7 +130,7 @@ class TestAcimaDoMaximo(ComEntrega):
     def test_com_o_mesmo_carrinho_o_toque_em_confirmar_nao_cria(self) -> None:
         self.diz("quero 2 camisa azul")
         self.toca(LEVANTAR)
-        self.diz("quero 3 camisa azul")
+        self.diz("quero mais 3 camisa azul")
         self.assertIn(PASSA, self.texto)
         final = self.conversa.grafo.get_state(self.conversa.config).values
         self.toca(f"confirm:{final['cart']['cart_id']}")
@@ -164,9 +164,10 @@ class TestAcimaDoMaximo(ComEntrega):
                 self.assertEqual(self.linhas_depois_de(pedido, frase), {CAMISA: ficam})
                 if "menos" in frase or frase.startswith("tira um"):
                     self.assertTrue([i for i in self.lista if i.startswith("cart:qtd:")], self.texto)
-        # Com o pedido a caber, «quero 1 camisa azul» continua a juntar.
+        # Com o pedido a caber, «quero 1 camisa azul» pergunta se e o total ou mais uma (KAM-685).
         self.com.maximo = 10_000_000
-        self.assertEqual(self.linhas_depois_de("quero 2 camisa azul", "quero 1 camisa azul"), {CAMISA: 3})
+        self.assertEqual(self.linhas_depois_de("quero 2 camisa azul", "quero 1 camisa azul"), {CAMISA: 2})
+        self.assertIn(TEXTOS_DO_CARRINHO["ficar_ou_juntar"], self.texto)
 
     def test_repetir_a_mesma_frase_nao_dobra_o_pedido(self) -> None:
         # Medido em `staging` a 2027-01-02: confirmou-se o dobro do valor, porque entretanto o limite subiu.

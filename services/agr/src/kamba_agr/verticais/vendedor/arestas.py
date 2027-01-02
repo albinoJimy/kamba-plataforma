@@ -225,7 +225,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: campo do estado, no nem aresta.
 #: **1.31.7:** a chave `acima_do_maximo` do `cart`, de um pedido que passa o valor maximo da loja (KAM-682); *patch*, sem
 #: campo do estado, no nem aresta: um *checkpoint* de antes le-se sem ela.
-VERSAO_DO_GRAFO: Final = "1.31.7"
+#: **1.31.8:** o aviso `FICAR_OU_JUNTAR` e os toques `cart:ficar:` e `cart:somar:` (KAM-685), pela aresta do `cart:`;
+#: *patch*, sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.31.8"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -606,6 +608,9 @@ CANCELAMENTO_POR_CONFIRMAR: Final = "CANCELAMENTO_POR_CONFIRMAR"
 #: («quero a azul»): pergunta-se, com o carrinho como estava.
 TIRAR_OU_MANTER: Final = "TIRAR_OU_MANTER"
 
+#: KAM-685. «quero 4 carregadores» com tres no carrinho: tanto podem ser quatro ao todo como mais quatro.
+FICAR_OU_JUNTAR: Final = "FICAR_OU_JUNTAR"
+
 #: KAM-409. O contacto perguntou por um pedido e nao tem nenhum por concluir nesta loja.
 SEM_PEDIDOS_POR_CONCLUIR: Final = "SEM_PEDIDOS_POR_CONCLUIR"
 
@@ -651,6 +656,7 @@ AVISOS: Final = (
     PEDIDO_POR_CANCELAR,
     CANCELAMENTO_POR_CONFIRMAR,
     TIRAR_OU_MANTER,
+    FICAR_OU_JUNTAR,
     SEM_PEDIDOS_POR_CONCLUIR,
 )
 

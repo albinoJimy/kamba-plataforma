@@ -17,6 +17,7 @@ from typing import Any, Final
 
 from kamba_core.idx.ajuda import CODIGO_MARCADO
 
+from ...tls.vendedor import QUANTIDADE_MAXIMA
 from .apoio import Dependencias, _mensagens_deste_turno, com_codigos
 from .escolha import _ACRESCENTA, _DE_RESPOSTA, _so_fala_do_artigo
 from .leitura import (
@@ -33,7 +34,7 @@ from .leitura import (
     sem_acento_minusculo,
     so_pede_o_resumo,
 )
-from .linhas import carrinho_de_partida
+from .linhas import _N, AO_TODO, NEGA, VERBO_DE_JUNTAR, carrinho_de_partida
 from .quantidade import corrige_a_quantidade, ler_quantidade, nucleo_do_nome, palavras_soltas
 
 _REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*|elimin\w+)\b")
@@ -90,6 +91,22 @@ _MANTER: Final = re.compile(r"\b(?:mant\w+|deix\w+|fic\w+|guard\w+|quero|queria|
 _SO_NAO: Final = re.compile(r"^\W*nao(?: quero)?\W*$")
 #: A «que artigo quer tirar?», quem nao quer tirar nenhum.
 _NADA_A_TIRAR: Final = re.compile(r"\b(?:nada|nenhum|nenhuma|deixa)\b")
+#: KAM-685. As respostas a «ficar com 4 ou juntar mais 4?».
+_JUNTAR: Final = re.compile(rf"\b(?:mais|tambem|outr[ao]s?)\b|\+|{VERBO_DE_JUNTAR.pattern}")
+_NAO_JUNTAR: Final = re.compile(
+    rf"\b(?:nao|sem) (?:(?:e|era|quero|queria|para|as|os|preciso|pode) ){{0,3}}(?:{VERBO_DE_JUNTAR.pattern}|mais \d)|{VERBO_DE_JUNTAR.pattern} nao\b"
+)
+_SO_ESSAS: Final = re.compile(r"\b(?:fic\w+|so|apenas|substitu\w+|troc\w+)\b")
+#: «não, 4» e «sim, junta»: o que conta vem depois.
+_ANTES_DA_RESPOSTA: Final = re.compile(r"^\W*(?:(?:nao|sim|ok)\s*[,.;:!]+\s*|nao (?=\d))(?=\w)")
+#: «ficar com 5», «trocar para 5»: o `quantidade.py` le esse «com» como rotulo de outra coisa.
+_ANTES_DO_NUMERO: Final = re.compile(rf"\b(?:com|para|a|as|os|ao|aos) (?=(?:so )?{_N})")
+_COMO_ESTA: Final = re.compile(r"\b(?:assim|como esta|que (?:ja )?(?:la )?(?:tenho|esta))\b")
+_EM_VEZ: Final = re.compile(rf"\bem vez d(?:e|as|os) {_N}")
+_DA_QUANTIDADE: Final = frozenset(
+    "ao todo total em vez estas estes essas esses substitui substituir troca trocar quantidade tudo junto juntas juntos sao "
+    "errei enganei engano desculpa desculpe assim como tenho la".split()
+)
 #: A resposta directa a «que artigo quer tirar?»: o nome, e a volta dele so isto.
 _SO_O_NOME: Final = frozenset(
     "o a os as um uma esse essa este esta aquele aquela do da dos das sim ok entao pode ser "
@@ -177,6 +194,11 @@ def _ler(
         return pedir("remover", mostrado)
     if _VER.search(dito) or quer_pagar_o_carrinho(texto):
         return pedir("ver")
+    if ultima.get("escolher") == "ficar_ou_juntar" and ultima.get("alvo") in qtys and ultima.get("turn_id") != estado.get("turn_id"):
+        alvo = str(ultima["alvo"])
+        nome = next(o["nome"] for o in vivo["ofertas"] if o["sku"] == alvo)
+        if (resposta := _ficar_ou_juntar(texto, str(nome), int(ultima["n"]), qtys[alvo])) is not None:
+            return pedir(resposta[0], None if resposta[0] == "ver" else alvo, resposta[1])
     if vivo.get("acima_do_maximo") and _MENOS.match(dito):
         return pedir("alterar")
     if _SIM.match(dito) and ultima.get("escolher") == "duvidar" and ultima.get("alvo") in qtys:
@@ -305,6 +327,54 @@ def _tirar_ou_manter(vivo: Mapping[str, Any], dito: str) -> str | None:
     if _REMOVER.search(dito):
         return "duvidar"
     return "ver" if _MANTER.search(dito) else None
+
+
+def _ficar_ou_juntar(texto: str, nome: str, n: int, tem: int) -> tuple[str, int | None] | None:
+    """KAM-685. A resposta escrita a «ficar com `n` ou juntar mais `n`?», com `tem` no carrinho: a accao e as unidades.
+
+    `None` se fala de outra coisa. **Um numero que se escreveu nunca se troca pelo da pergunta**: o que nao se le com
+    certeza pergunta-se outra vez, com os dois botoes.
+    """
+    outra_vez = ("ficar_ou_juntar", n)
+    dito = sem_acento_minusculo(texto).replace("-", " ")  # «juntá-las»
+    conhecidas = _SO_O_NOME | _SOBRE_O_ARTIGO | _SEM_ARTIGO | _DE_RESPOSTA | _DA_QUANTIDADE
+    conhecidas |= {p + fim for p in nucleo_do_nome(nome) for fim in ("", "s", "es")}  # «4 carregadores»
+    if not all(
+        p in conhecidas or p + "s" in conhecidas or _MANTER.fullmatch(p) or _JUNTAR.fullmatch(p) for p in palavras_soltas(dito)
+    ):
+        return None
+    if "?" in dito or "menos" in dito:
+        return outra_vez
+    dito = _EM_VEZ.sub("", _ANTES_DA_RESPOSTA.sub("", dito)).strip()
+    sem_rotulo = _ANTES_DO_NUMERO.sub("", dito)
+    lido = ler_quantidade(sem_rotulo, nome, resposta=True)
+    if lido.acima:
+        return "juntar", QUANTIDADE_MAXIMA  # nao cabe, e e isso que se diz
+    unidades = lido.valor
+    com_numero = re.search(rf"\b{_N}", sem_rotulo) is not None
+    if _NENHUMA.match(dito) or _SO_NAO.match(dito) or (
+        not com_numero and (_NADA_A_TIRAR.search(dito) or _COMO_ESTA.search(dito))
+    ):
+        return "ver", None
+    if com_numero and unidades is None:
+        return outra_vez
+    if _NAO_JUNTAR.search(dito):
+        return "qtd", unidades or n
+    if NEGA.search(dito):
+        return outra_vez
+    junta = _JUNTAR.search(dito)
+    if junta and unidades is None and junta[0].startswith("outr"):
+        return None  # «outro produto»
+    if junta and AO_TODO.search(dito):
+        return "qtd", unidades or n
+    if junta and "mais" not in dito and unidades not in (None, n):
+        # «juntar às 3» fala das que ja la estao, e «juntar, ficam 7» do total.
+        return ("qtd", tem + n) if unidades in (tem, tem + n) else outra_vez
+    if junta:
+        return "juntar", unidades or n
+    if unidades is not None:
+        return "qtd", unidades
+    return ("qtd", n) if _SO_ESSAS.search(dito) else outra_vez
 
 
 def _so_fala_disto(dito: str, vivo: Mapping[str, Any]) -> bool:
