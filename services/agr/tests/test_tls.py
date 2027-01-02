@@ -2141,6 +2141,9 @@ class TestArquitectura(_Base):
 
         **O `aprovacao_da_loja.py` (KAM-432) e o sexto**: so o `tls/erros.py`, para distinguir «nao
         ha» de «nao respondeu».
+
+        **O `checkpointer.py` (KAM-687) e o setimo**: so o `tls/erros.py`, pelo `Fact`, que e o tipo
+        nosso que o estado leva. O `erros.py` nao importa nada do pacote, e nao fecha ciclo nenhum.
         """
         import re
 
@@ -2155,8 +2158,8 @@ class TestArquitectura(_Base):
         self.assertEqual(
             importadores,
             [
-                "__main__.py", "aprovacao_da_loja.py", "degradacao.py", "encomenda_expirada.py", "metricas.py",
-                "variantes_do_produto.py",
+                "__main__.py", "aprovacao_da_loja.py", "checkpointer.py", "degradacao.py", "encomenda_expirada.py",
+                "metricas.py", "variantes_do_produto.py",
             ],
         )
 

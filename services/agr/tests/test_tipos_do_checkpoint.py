@@ -103,8 +103,9 @@ class TestAMemoriaDasBaterias(unittest.TestCase):
                 continue
             for no in ast.walk(ast.parse(ficheiro.read_text("utf-8"))):
                 modulo = getattr(no, "module", None) if isinstance(no, ast.ImportFrom) else None
-                nomes = [a.name for a in no.names] if isinstance(no, ast.Import) else []
-                if "langgraph.checkpoint.memory" in (modulo, *nomes):
+                nomes = [a.name for a in no.names] if isinstance(no, (ast.Import, ast.ImportFrom)) else []
+                completos = [f"{modulo}.{n}" if modulo else n for n in nomes]
+                if "langgraph.checkpoint.memory" in (modulo, *completos):
                     directas.append(f"{ficheiro.name}:{no.lineno}")
         self.assertEqual(directas, [], "usa a `MemoriaExigente`: a da biblioteca le qualquer tipo")
 

@@ -452,8 +452,9 @@ volta como `dict`, e sai um `log_biblioteca` com o nome
 dizer que há um tipo por registar, ou um que já não se constrói**: antes saía sempre, e não
 dizia nada.
 
-Quem puser um tipo novo no `ConversaState` junta-o à lista. As baterias usam a
-`MemoriaExigente`, que recusa na gravação o que faltar. **Um tipo da lista não muda de módulo
+Quem puser um tipo novo no `ConversaState` junta-o à lista. As baterias que gravam
+o estado usam a `MemoriaExigente`, que recusa na gravação o que faltar; as que montam o grafo
+sem *checkpointer* não o apanham. **Um tipo da lista não muda de módulo
 nem de nome**: as conversas em curso levam os dois gravados.
 
 ### Quando o PostgreSQL reinicia (KAM-429)
