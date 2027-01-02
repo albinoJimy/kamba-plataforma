@@ -316,6 +316,13 @@ class TestImportacao(ComBase):
         self.importar(folha, publicar=True, repetir=True)
         self.assertEqual(self.acabada()["porPublicar"], 0)
         self.assertEqual(self.faltas(), {**{sku: (None, None) for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        # KAM-643: o que o dono retirou nao volta com o ficheiro, mas volta no painel.
+        self.assertEqual(self.chamar("set-product-on-sale", {"sku": "CAM-1", "a_venda": False})[0], 200)
+        self.importar(folha, publicar=True, repetir=True)
+        self.assertEqual(self.acabada()["porPublicar"], 1)
+        self.assertEqual(self.faltas()["CAM-1"], ("retirado", None))
+        self.assertEqual(self.chamar("set-product-on-sale", {"sku": "CAM-1", "a_venda": True})[1]["valor"], {"estado": "publicado"})
+        self.assertEqual(self.faltas()["CAM-1"], (None, None))
         self.cursor.execute("DELETE FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'SEM-1'", (self.tenant,))
 
         self.assertEqual(self.contar("catalog_ingestions"), 0)

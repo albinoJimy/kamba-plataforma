@@ -211,7 +211,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: aresta: um *checkpoint* de antes le-se sem ela.
 #: **1.31.0:** um campo que atravessa turnos, `fotos_vistas`, atras da flag `KAMBA_FOTO_DO_PRODUTO` (KAM-362). Um
 #: *checkpoint* de antes le-se sem ele. Sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.31.0"
+#: **1.31.1:** as chaves `antes` e `voltou` na `entrega` do `cart`, de quem ja tinha dado a morada e passou por levantar, e o
+#: aviso `PEDIDO_JA_REGISTADO` (KAM-646), com a `reposta`.
+VERSAO_DO_GRAFO: Final = "1.31.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -287,6 +289,9 @@ INTENCOES: Final = (
 #: no `CHECK` fechado da `tool_audit.error_code`, que e uma revisao de base de
 #: dados para um valor que nenhuma linha de auditoria pode levar.
 STALE_CONFIRMATION: Final = "STALE_CONFIRMATION"
+#: KAM-646. Sai sempre **com** o `STALE_CONFIRMATION`, que e por quem o grafo encaminha: o «Confirmar» e do carrinho que ja
+#: deu uma encomenda. A frase e a dele, porque «ja nao esta valida» deixava o cliente sem saber se encomendou.
+PEDIDO_JA_REGISTADO: Final = "PEDIDO_JA_REGISTADO"
 
 #: A consulta de um pedido sem o cliente ter dito qual (KAM-037). **Nao e um dos
 #: onze erros tipados do §6.5** e nao e `NOT_FOUND`, e a distincao e a correccao
@@ -527,6 +532,7 @@ AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 #: * `ZONA_INDISPONIVEL` — a zona escolhida foi desligada entretanto;
 #: * `ZONA_POR_ESCOLHER` — o sitio escrito pode ser mais do que uma;
 #: * `FORA_DAS_ZONAS` — «Outra zona», ou um sitio que nao e de nenhuma;
+#: * `FORA_DESTAS_ZONAS` — o mesmo, a quem ainda nao viu a lista: sai com ela (KAM-642);
 #: * `BAIRRO_DE_OUTRA_ZONA` — o bairro e doutra zona, e e o preco dessa que conta;
 #: * `PIN_ANTES_DA_ZONA` — a localizacao veio antes da zona, que ela nao decide;
 #: * `PIN_POR_LER` — a localizacao nao ficou guardada;
@@ -540,6 +546,9 @@ SEM_ENTREGA: Final = "SEM_ENTREGA"
 ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
 ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
 FORA_DAS_ZONAS: Final = "FORA_DAS_ZONAS"
+FORA_DESTAS_ZONAS: Final = "FORA_DESTAS_ZONAS"
+#: KAM-642. «amanhã» em resposta a uma pergunta da entrega: sai com ela outra vez.
+DIA_COM_A_LOJA: Final = "DIA_COM_A_LOJA"
 BAIRRO_DE_OUTRA_ZONA: Final = "BAIRRO_DE_OUTRA_ZONA"
 PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
 PIN_POR_LER: Final = "PIN_POR_LER"
@@ -553,6 +562,8 @@ AVISOS_DA_ENTREGA: Final = (
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
     FORA_DAS_ZONAS,
+    FORA_DESTAS_ZONAS,
+    DIA_COM_A_LOJA,
     BAIRRO_DE_OUTRA_ZONA,
     PIN_ANTES_DA_ZONA,
     PIN_POR_LER,
@@ -600,6 +611,7 @@ AVISOS: Final = (
     "UPSTREAM_TIMEOUT",
     "UPSTREAM_DOWN",
     STALE_CONFIRMATION,
+    PEDIDO_JA_REGISTADO,
     REFERENCIA_EM_FALTA,
     *PERGUNTAS_DO_IDX,
     ARTIGO_EM_FALTA,

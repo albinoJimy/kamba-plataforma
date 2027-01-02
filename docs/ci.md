@@ -2023,13 +2023,16 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 > essas falhas do servidor, cada uma conta como `PROVA INVALIDA`, e o corredor
 > sai diferente de zero. Antes disso repete essa mutação **uma vez** e escreve no
 > registo o teste e as linhas à volta do sinal: só conta o que a repetição disser,
-> pelo mesmo critério. **Subir o paralelismo não pode tornar a prova mais
+> pelo mesmo critério. Ficam de fora o encravamento que um ensaio provoca de propósito e três
+> mutações em que o sinal é o próprio defeito (`PROVADAS_PELO_SINAL`), cada uma só com o ensaio, o
+> sinal e a instrução dela. **Subir o paralelismo não pode tornar a prova mais
 > fácil**; a classificação da saída tem testes próprios
 > (`db/tests/test_mutacoes.py`), porque um instrumento que mede testes também
 > tem de ser medido.
 >
 > **E a lista inteira saiu do caminho dos PRs** (KAM-143). No PR correm-se as
-> mutações novas, mais `--aplicaveis`; a lista completa corre **uma vez por
+> mutações novas, mais `--aplicaveis`: desde 2027-01-01 corre-as a tarefa
+> [`mutacoes-novas.yaml`](../.github/workflows/mutacoes-novas.yaml) (`--novas <commit>`), que deixa um aviso e não bloqueia; a lista completa corre **uma vez por
 > noite**, sobre `main`, repartida pelo tempo medido em vinte e duas fatias (`--fatia i/22`), onze de cada vez, na tarefa
 > [`mutacoes.yaml`](../.github/workflows/mutacoes.yaml). Não é um *gate*: não
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não

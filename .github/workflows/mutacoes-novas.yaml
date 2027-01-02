@@ -1,0 +1,63 @@
+# As mutacoes que um PR acrescenta ou muda, corridas no proprio PR (KAM-143)
+#
+# **So avisa, e nao e um gate.** Uma mutacao que nenhum ensaio apanhe deixa um aviso no PR e no resumo da corrida, e a
+# verificacao fica verde: nao entra nos contextos exigidos nem no `esperados` do `ci.yaml`. Passar a bloquear e decisao
+# do fundador, com a demora destas corridas a frente.
+#
+# A regra de as correr antes do PR ja existia e nada a conferia: nos KAM-632, KAM-635 e KAM-636 (2027-01-01), dez ficaram
+# numa suite que nao corre o ensaio delas, e so a noite o diria.
+
+name: mutacoes novas
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["db/mutacoes.py"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacoes-novas-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Como na noite: mais do que duas ao mesmo tempo esgota a maquina e invalida a prova.
+  KAMBA_MUTACOES_PARALELO: "2"
+
+jobs:
+  novas:
+    name: "mutacoes novas — so aviso"
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # O merge de teste e os dois pais: o primeiro e a `main` com que se compara.
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      - name: correr as mutacoes novas
+        env:
+          REGISTO: ${{ runner.temp }}/mutacoes-novas.log
+        run: |
+          inicio=$SECONDS
+          codigo=0
+          # Noventa minutos: o que sobra do tecto do job e para dizer que nao acabou.
+          timeout 90m "$PWD/.venv/bin/python" db/mutacoes.py "$PWD/.venv/bin/python" --novas HEAD^1 > "$REGISTO" 2>&1 || codigo=$?
+          cat "$REGISTO"
+          minutos=$(( (SECONDS - inicio) / 60 ))
+          {
+            echo "### Mutacoes novas deste PR (so aviso), ${minutos} min"
+            echo '```'
+            grep -E '^(apanhada|SOBREVIVEU|PROVA INVALIDA|MUTACAO NAO APLICAVEL|[0-9]+ mutacao)' "$REGISTO" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$codigo" in
+            0) echo "sem avisos, ${minutos} min" ;;
+            1) echo "::warning title=Mutacoes novas por apanhar::Ha mutacoes deste PR que nenhum ensaio da suite delas apanha. Ver o resumo da corrida. Nao bloqueia." ;;
+            124) echo "::warning title=Mutacoes novas por acabar::A prova nao acabou em 90 minutos. Nao bloqueia." ;;
+            *) echo "::warning title=Mutacoes novas por medir::A prova nao chegou a medir (codigo ${codigo}). Ver o registo. Nao bloqueia." ;;
+          esac

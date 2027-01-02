@@ -501,7 +501,9 @@ class TestDescida(ComLedger):
                 for consulta in (
                     "SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = %s",
                     "SELECT count(*) FROM information_schema.column_privileges WHERE grantee = %s",
-                    "SELECT count(*) FROM information_schema.role_routine_grants WHERE grantee = %s",
+                    # Os trincos do `pg_catalog` da-os o `bootstrap`, que esta descida nao desfaz (KAM-651).
+                    "SELECT count(*) FROM information_schema.role_routine_grants WHERE grantee = %s "
+                    "AND NOT (specific_schema = 'pg_catalog' AND routine_name ~ '^pg_(try_)?advisory')",
                     "SELECT count(*) FROM pg_policies WHERE %s = ANY (roles)",
                 ):
                     with self.subTest(consulta=consulta):

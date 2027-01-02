@@ -52,11 +52,12 @@ aberta = ::Redis::Alfred.get(chave).present?
 puts JSON.generate({ platform_app: estado, instalacao: aberta ? "fechada" : "ja_fechada" })
 """
 
-#: A conta de uma loja tem o nome que o `ProvisionadorDoChatwoot` lhe da. Duas com o mesmo nome recusam.
+#: A conta de uma loja acaba na marca que o `nomeDaConta` (`packages/core-ts/src/hnd/chatwoot.ts`) lhe da. Duas com o mesmo nome recusam.
 _CONTA = """
 d = JSON.parse(STDIN.read)
 def fim(r) = (puts(JSON.generate(r)); exit)
-contas = Account.where(name: "kamba-#{d["tenant"]}").to_a
+marca = "kamba-#{d["tenant"]}"
+contas = Account.where("name = ? OR name LIKE ?", marca, "% · #{marca}").to_a
 fim({ erro: contas.empty? ? "loja_por_ligar" : "duas_contas" }) if contas.size != 1
 conta = contas.first
 """

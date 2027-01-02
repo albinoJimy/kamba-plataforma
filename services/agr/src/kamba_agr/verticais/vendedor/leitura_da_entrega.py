@@ -187,6 +187,50 @@ _SO_DIZ_QUANDO: Final = re.compile(
     r"^\W*(?:(?:amanha|hoje|logo|agora|depois|mais tarde|antes|perto|manha|tarde|noite|cedo|almoco|jantar|segunda|terca|quarta|quinta|sexta|sabado|"
     r"domingo|feira|semana|proxima|que vem|horas?|d[aoe]s?|a|as|pelas?|no|na|ao|e|meio-dia|\d{1,2}(?:h\d{0,2}|:\d\d)?)\b\W*)+$"
 )
+#: KAM-642. «em casa» e a resposta a «Como quer receber o pedido?», e nao o nome de um sitio.
+_SO_EM_CASA: Final = re.compile(
+    r"^\W*(?:(?:sim|ok|prefiro|quero|queria|pode ser|e|para|eu|a entrega|receber|entreg\w+|mand\w+)\b\W*)*"
+    r"(?:(?:em|n?a|para) )?(?:(?:a )?(?:minha|nossa) )?casa(?: mesmo| (?:por favor|pfv|se faz favor))?\W*$"
+)
+_HORA: Final = r"\d{1,2} ?(?:h\d{0,2}|horas?|:\d\d)"
+#: Um dia, uma parte do dia ou uma hora. «depois», «logo» e «mais tarde» adiam a resposta, e nao marcam nada.
+_MARCA: Final = re.compile(
+    rf"\b(?:amanha|hoje|(?<!mais )tarde|manha|noite|segunda|terca|quarta|quinta|sexta|sabados?|domingos?|feriados?|fim de semana|{_HORA})(?!\w)"
+)
+_PEDE_UM_DIA: Final = re.compile(
+    rf"^\W*(?:(?:e|ola|bom dia|boa (?:tarde|noite)|mas|so|eu|ai|quero|queria|prefiro|posso|podem?|podia|ser|da|dava|conseguem?|gostava|receber|recebo|estou|em casa|que|"
+    rf"de|d?[ao]s?|para|pel[ao]s?|ao?|na|no|em|as|depois|antes|a partir|entre|ate|cedo|logo|por favor|pfv|feira|proxim[ao]|que vem|semana|meio-dia|"
+    rf"amanha|hoje|tarde|manha|noite|segunda|terca|quarta|quinta|sexta|sabados?|domingos?|feriados?|fim|{_HORA})(?!\w)\W*)+$"
+)
+_QUANDO_ENTREGAM: Final = re.compile(
+    rf"\b(?:quando|que (?:dia|horas?)|quanto tempo|demora\w*|prazo|amanha|hoje|(?:de|pela|a) (?:manha|tarde|noite)|dias?|{_HORA}|"
+    r"segunda|terca|quarta|quinta|sexta|sabados?|domingos?|feriados?|fim de semana)(?!\w)"
+)
+_QUANDO_CHEGA: Final = re.compile(
+    r"^\W*(?:(?:e|ola|mas|entao)\W+)*(?:quando|a que horas|que dia|quanto tempo)(?: e)?(?: que)?(?: (?:me|isso|vai|vao|demora|leva|a|ate))* "
+    r"(?:cheg\w+|receb\w+|traz\w*|vem|tenho)(?: (?:o|a|ca|aqui|em casa|meu|minha|pedido|compra))*\W*$"
+)
+
+
+def fala_de_quando(texto: str, a_entregar: bool) -> bool:
+    """«podem entregar amanhã?», e, com a entrega escolhida, «pode ser amanhã de manhã?» (KAM-642).
+
+    O dia e a hora nao se marcam aqui: quem os sabe e a loja. Quem paga ou compra na mesma frase
+    fala primeiro disso.
+    """
+    dito = " ".join(sem_acento_minusculo(texto).split())
+    dito = re.sub(r"\b(?:bo[ma]s? (?:dias?|tardes?|noites?))\b", " ", dito)  # «boa tarde» cumprimenta
+    if re.search(r"\b(?:pag\w+|comprar|levar|levantar|levantamento|taxa|preco|custa\w*)\b", dito):
+        return False
+    if re.search(r"\b(?:entreg(?:a|as|am|ar|arem|uem)|domicilio)\b", dito) and _QUANDO_ENTREGAM.search(dito):
+        return True
+    if not a_entregar:
+        return False
+    return _QUANDO_CHEGA.match(dito) is not None or (
+        _MARCA.search(dito) is not None and _PEDE_UM_DIA.match(dito) is not None
+    )
+
+
 _ENGANEI_ME: Final = re.compile(
     r"^\W*(?:(?:desculp\w+|ola|ai|afinal|eu)\W+)*(?:(?:enganei-me|me enganei|enganei me|errei|foi engano|engano meu)|"
     r"(?P<nao>nao (?:e|era) (?:ess[ea] (?:bairro|zona|morada|rua)|isso|isto|esse|essa|este|esta)|(?:esta|ta) (?:errad[oa]|mal)))"
@@ -328,8 +372,10 @@ def ler(texto: str) -> Dito:
     pergunta = "?" in texto or (
         _PERGUNTA.match(dito) is not None and not (de_morada and re.match(r"\W*(?:tem|ha)\b", dito))
     )
-    if _PEDE_EM_CASA.match(resto) and not _DE_TEMPO.search(resto):
+    if _SO_EM_CASA.match(dito):
         return Dito(ENTREGAR)
+    if _PEDE_EM_CASA.match(resto) and not _DE_TEMPO.search(resto):
+        return Dito(ENTREGAR, _num_sitio(resto))
     if _MUDA.search(resto) and not pergunta:
         return Dito(MUDAR)
     if _MUDA_A_MORADA.match(dito):
@@ -357,7 +403,7 @@ def ler(texto: str) -> Dito:
         if corte is not None and corte.start() > 0 and e_de_morada(texto[: corte.start()]):
             return Dito(MORADA, texto[: corte.start()].strip(), resto=True)
         return Dito(MORADA, texto.strip(), resto=pergunta, certo=certo)
-    if intencao_por_regras(resto) == "comprar" or _MEXE_NO_CARRINHO.search(resto) or compra_pela_quantidade(texto):
+    if intencao_por_regras(resto) == "comprar" or _MEXE_NO_CARRINHO.search(resto) or compra_pela_quantidade(texto, com_carrinho=True):
         return Dito(FORA)
     intencao = intencao_por_regras(resto)
     if intencao in ("encomenda", "pagamento_estado", "preco_stock", "info_loja"):
@@ -365,7 +411,7 @@ def ler(texto: str) -> Dito:
     if _NA_LOJA.search(resto):
         return Dito(LEVANTAR)
     if _ENTREGA.search(resto) and not diz_onde(texto):
-        return Dito(ENTREGAR)
+        return Dito(ENTREGAR, _num_sitio(resto))
     if nega_levantar is not None:
         return Dito(ENTREGAR)
     if _MUDOU_DE_IDEIAS.search(resto):
@@ -380,8 +426,19 @@ def ler(texto: str) -> Dito:
     if len(re.sub(r"\W", "", dito)) < 4:
         return Dito(ESPERA)
     if _SO_DIZ_QUANDO.match(dito):
-        return Dito(ESPERA)
+        return Dito(FORA if fala_de_quando(texto, True) else ESPERA)
     return Dito(FRACO, texto.strip(), certo=False)
+
+
+#: «quero que entreguem na Maianga»: a entrega, e num sitio que nao e «em casa».
+_NUM_SITIO: Final = re.compile(
+    r"\b(?:em|n[ao]s?|para|ate)\s+(?:(?:a|o|as|os|minha|nossa)\s+)*(?!(?:casa|domicilio|mim|nos|ca|aqui|hoje|amanha|isso|ja|entrega|receber|que|loja)\b)([^\W\d_]{3,})"
+)
+
+
+def _num_sitio(dito: str) -> str:
+    achado = _NUM_SITIO.search(dito)
+    return achado[1] if achado else ""
 
 
 def juntas(lidas: Sequence[tuple[str, Dito]]) -> list[tuple[tuple[str, ...], Dito]]:
@@ -430,6 +487,7 @@ __all__ = [
     "bairro_e_resto",
     "diz_onde",
     "e_de_morada",
+    "fala_de_quando",
     "juntas",
     "ler",
     "pode_nao_ser_um_sitio",

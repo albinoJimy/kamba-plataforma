@@ -220,8 +220,8 @@ class TestAFonte(unittest.TestCase):
 class _MundoDaFoto(Mundo):
     """O `Mundo` do KAM-119, com a `media_assets` por `asset_id`."""
 
-    def __init__(self, assets: dict[tuple[str, str], str], medias: dict[str, bytes]) -> None:
-        super().__init__(medias=medias)
+    def __init__(self, assets: dict[tuple[str, str], str], medias: dict[str, bytes], **troca: Any) -> None:
+        super().__init__(medias=medias, **troca)
         self.assets = assets
         remendo = mock.patch.object(catalogo_tools, "ler_asset", self._ler_asset)
         remendo.start()
@@ -280,6 +280,14 @@ class TestAFotoPeloGrafo(unittest.TestCase):
         self.assertTrue(chave_do_resumo.endswith(":0"))
         self.assertEqual(chave_do_aviso.rsplit(":", 1)[0], chave_do_resumo.rsplit(":", 1)[0])
         self.assertIn("PRD-", resumo)
+
+    def test_uma_loja_sem_o_catalogo_nao_le_que_se_esta_a_preparar(self) -> None:
+        """KAM-659."""
+        m = _MundoDaFoto({(A, ASSET): "meta-1"}, {"meta-1": jpeg(b"P1")}, modulos={"vendedor"})
+        self.addCleanup(m.fechar)
+        m.foto(ASSET)
+        (unica,) = [t for t, _c, _b in m.saida.enviadas]
+        self.assertIn(conversa.MSG_CATALOGO_INACTIVO, unica)
 
     def test_sem_foto_armazenada_nao_ha_aviso(self) -> None:
         antes = len(self.m.saida.enviadas)

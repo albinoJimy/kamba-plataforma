@@ -720,6 +720,23 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.um_colega"
 
+  # KAM-641, KAM-642 e KAM-646. *Proposta*, por ver pelo fundador antes de producao.
+  - id: vendedor_desconto
+    texto: "Os preços são os que a loja marcou, e eu não os posso mudar. Um desconto, só a loja o pode dar. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega» ou responder sim"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.desconto"
+  - id: vendedor_dia_da_entrega
+    texto: "O dia e a hora da entrega são com a loja, e eu não os posso marcar. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega» ou responder sim"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.dia_da_entrega"
+  - id: vendedor_dia_com_a_loja
+    texto: "O dia e a hora da entrega são com a loja, e eu não os posso marcar. O pedido ainda não ficou registado: para continuar, escolha uma destas opções."
+    accao_seguinte: "escolher uma opção da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.dia_com_a_loja"
+
   # KAM-409: a consulta das encomendas. Aprovados pelo fundador a 2026-12-24. Saem
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.
@@ -1712,6 +1729,19 @@ textos:
     parte_de: vendedor_entrega_ou_levantar
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.fora_das_zonas"
+
+  # KAM-642. *Proposta*. Saem com a pergunta da entrega por baixo.
+  - id: vendedor_entrega_fora_destas_zonas
+    texto: "Esse sítio não está nas zonas de entrega da loja, que são as desta lista."
+    parte_de: vendedor_entrega_qual_zona
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.fora_destas_zonas"
+
+  - id: vendedor_entrega_dia_com_a_loja
+    texto: "O dia e a hora da entrega são com a loja, e eu não os posso marcar."
+    parte_de: vendedor_entrega_qual_zona
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.dia_com_a_loja"
 
   - id: vendedor_entrega_ou_levantar
     texto: "Pode escrever só o nome do bairro, ou levantar o pedido na loja. Pode também falar com um colega da loja."

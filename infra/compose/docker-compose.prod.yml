@@ -1858,6 +1858,8 @@ services:
       # Enterprise e e esta variavel que o desliga (E4 §2.2).
       DISABLE_ENTERPRISE: "true"
       ENABLE_ACCOUNT_SIGNUP: "false"
+      # KAM-647: a pagina de entrada, antes de haver conta. Dentro dela vale a lingua da conta.
+      DEFAULT_LOCALE: "pt"
       POSTGRES_HOST: postgres
       POSTGRES_DATABASE: ${CHATWOOT_DB:-kamba_chatwoot}
       POSTGRES_USERNAME: ${CHATWOOT_DB_USER:?do cofre (KAM-010)}
@@ -1921,6 +1923,8 @@ services:
       INSTALLATION_ENV: docker
       DISABLE_ENTERPRISE: "true"
       ENABLE_ACCOUNT_SIGNUP: "false"
+      # KAM-647: a pagina de entrada, antes de haver conta. Dentro dela vale a lingua da conta.
+      DEFAULT_LOCALE: "pt"
       POSTGRES_HOST: postgres
       POSTGRES_DATABASE: ${CHATWOOT_DB:-kamba_chatwoot}
       POSTGRES_USERNAME: ${CHATWOOT_DB_USER:?do cofre (KAM-010)}

@@ -169,6 +169,11 @@ _PEDE_A_COPIA: Final = re.compile(
     rf"|\b(?:mandem?|enviem?|mostr(?:a|em?)) {_OS_MEUS_DADOS}"
     rf"|\b(?:quero|queria) {_OS_MEUS_DADOS}(?=(?:\W+(?:por favor|pfv|obrigad[oa]))*\W*$)"
 )
+#: O principio da oracao que pede a copia, ate onde o `_PEDE_A_COPIA` comeca.
+_ABRE_O_PEDIDO: Final = re.compile(
+    r"\b(?:quero|queria|gostava|gostaria|preciso|desejo)(?: (?:de|que|me|saber|ver|ter|receber|pedir|uma?|a))*\s*$"
+)
+_JUNTA_OUTRA_COISA: Final = re.compile(r"\b(?:e|mais|tambem)\b|[,;\n]")
 #: Quem nega, quem ja mandou os dele, e quem fala do acesso de outra pessoa.
 _NAO_PEDE_A_COPIA: Final = re.compile(
     r"\b(?:nao|nunca|sem|mandei|enviei|entreguei|anexei|tenham?|tem acesso|teem acesso|tiver(?:em)?|(?:da|dar|dao|deem) acesso)\b"
@@ -221,7 +226,12 @@ def _pede_mais_do_que_a_copia(texto: str) -> bool:
     if onde is None:
         return not _so_cortesia(texto)
     dito = sem_acento_minusculo(texto)
-    return intencao_por_regras(f"{dito[: onde[0]]} {dito[onde[1] :]}") in _OUTRA_COISA
+    antes, depois = dito[: onde[0]], dito[onde[1] :]
+    if _so_cortesia(depois) or not _JUNTA_OUTRA_COISA.search(depois):
+        # KAM-638. O «quero uma» de «quero uma copia dos meus dados» e o do pedido, e nao o de uma
+        # compra. Com «e uma camisa azul» a seguir serve aos dois, e fica.
+        antes = _ABRE_O_PEDIDO.sub(" ", antes)
+    return intencao_por_regras(f"{antes} {depois}") in _OUTRA_COISA
 
 
 def _e_uma_ordem(texto: str) -> bool:

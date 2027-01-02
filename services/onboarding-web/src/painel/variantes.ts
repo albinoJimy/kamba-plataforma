@@ -13,7 +13,7 @@ import type { Actor, PrecoTipo, Resposta } from "./comercio.ts";
 import type { Guardada } from "./idempotencia.ts";
 import { escapar } from "./pagina.ts";
 import { guiaoDaSeccao } from "./seccao.ts";
-import { STOCK_MAXIMO } from "./validacao.ts";
+import { lerKz, STOCK_MAXIMO } from "./validacao.ts";
 
 interface Nomeado {
   readonly nome: string;
@@ -76,7 +76,7 @@ const TEXTOS: Readonly<Record<string, string>> = {
   valores: `Escreva os valores separados por vírgulas, sem repetir, como «Azul, Preto». São até ${LIMITES.valores}, com ${LIMITES.letras} letras cada. Preços não entram aqui.`,
   combinacoes: `Marque pelo menos uma combinação, e no máximo ${LIMITES.combinacoes}.`,
   stock: "Escreva a quantidade das combinações que vende, só com algarismos e até 1 000 000. Se esgotou, escreva 0.",
-  preco: "Escreva o preço em Kz, só com algarismos. Para usar o preço do produto, deixe vazio.",
+  preco: "Escreva o preço em Kz, como 1500, 1 500 ou 1.500,00. Para usar o preço do produto, deixe vazio.",
   sku: "O código do produto e os nomes dos valores são compridos demais juntos, ou dois ficam iguais. Encurte os valores.",
   textos: "As regras de conteúdos não deixam publicar estes textos, ou ficaram em dúvida. Nada se gravou. Tire o que não for sobre o produto, ou escreva-o de outra forma.",
   sem_categoria: "Este produto ainda não tem categoria. Dê-lha primeiro, no ficheiro da importação.",
@@ -115,9 +115,9 @@ export function lerGravacaoDasVariantes(corpo: Record<string, unknown> | null, m
     if (!saoTextos(valores) || typeof quantidade !== "string" || typeof preco !== "string") return "corpo";
     if (!/^[0-9]{1,7}$/.test(quantidade) || Number(quantidade) > STOCK_MAXIMO) return "stock";
     // Os cêntimos só chegam aqui de um preço que já os tinha: o campo mostra-os, para uma gravação não os cortar.
-    const kz = /^([0-9]{1,15})(?:,([0-9]{2}))?$/.exec(preco);
-    if (preco !== "" && (kz === null || BigInt(kz[1]!) > maximoKz || BigInt(kz[1]!) === 0n)) return "preco";
-    lidas.push({ valores, stock: Number(quantidade), precoMinor: kz === null ? null : kz[1]! + (kz[2] ?? "00") });
+    const lido = lerKz(preco);
+    if (preco !== "" && (lido === null || BigInt(lido.kz) > maximoKz || BigInt(lido.kz) === 0n)) return "preco";
+    lidas.push({ valores, stock: Number(quantidade), precoMinor: lido === null ? null : lido.kz + lido.centimos });
   }
   return { versao, nome, eixos: lidos, combinacoes: lidas };
 }
@@ -149,7 +149,7 @@ function linha(valores: readonly Nomeado[], c: CombinacaoDoPainel | undefined, p
   const pagina = c === undefined ? "" : `<br><a href="/painel/produtos/${escapar(encodeURIComponent(c.sku))}">Código de barras${c.repartido ? " e stock por ponto" : ""}</a>`;
   return `<tr data-valores="${escapar(JSON.stringify(valores.map((v) => v.nome)))}"><td><label><input type="checkbox"${c === undefined ? "" : " checked"}> ${escapar(nome)}</label>${reservadas}${pagina}</td>
 <td><input class="quantidade" aria-label="Quantidade de ${escapar(nome)}" inputmode="numeric" size="6" value="${c?.stockQuantidade ?? ""}"${porPonto}></td>
-<td><input class="preco" aria-label="Preço de ${escapar(nome)}" inputmode="numeric" size="8" placeholder="o do produto" value="${preco}"></td></tr>`;
+<td><input class="preco" aria-label="Preço de ${escapar(nome)}" inputmode="decimal" size="8" placeholder="o do produto" value="${preco}"></td></tr>`;
 }
 
 /**
@@ -220,7 +220,7 @@ const REFAZER_A_TABELA = [
   "      var rotulo = document.createElement('label'); rotulo.append(marca, ' ' + nome);",
   "      var celula = document.createElement('td'); celula.append(rotulo); l.append(celula);",
   "      [['quantidade', 6, '', 'Quantidade de '], ['preco', 8, 'o do produto', 'Preço de ']].forEach(function (c) {",
-  "        var i = document.createElement('input'); i.className = c[0]; i.size = c[1]; i.placeholder = c[2]; i.inputMode = 'numeric';",
+  "        var i = document.createElement('input'); i.className = c[0]; i.size = c[1]; i.placeholder = c[2]; i.inputMode = c[0] === 'preco' ? 'decimal' : 'numeric';",
   "        i.setAttribute('aria-label', c[3] + nome);",
   "        var td = document.createElement('td'); td.append(i); l.append(td);",
   "      });",

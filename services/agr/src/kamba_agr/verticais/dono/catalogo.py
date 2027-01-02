@@ -201,6 +201,10 @@ async def _da_foto(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     asset_id = estado.get("asset_id")
     if not isinstance(asset_id, str) or not asset_id:
         return _resposta_estatica(MSG_FOTO_POR_LIGAR)
+    # KAM-659: uma loja sem o modulo sabe-o logo, e nao depois de ler «estou a preparar o produto».
+    lido = await _invocar(deps, estado, "get_catalog_status", {})
+    if not lido.ok and getattr(lido.error, "codigo", "") in SEM_MODULO:
+        return _resposta_estatica(MSG_CATALOGO_INACTIVO)
     # Decisao do fundador de 2026-11-21 (P3, opcao A): o turno avisa **antes** da
     # tool, que tem tecto de 25 s, e o resumo sai depois pelo `send`. O aviso
     # tem chave propria do turno (`turn_id:1`), pelo que um turno repetido nao
@@ -433,9 +437,12 @@ def _resposta_do_estado(status: Any) -> dict[str, Any]:
     return _resposta_estatica("\n".join(linhas))
 
 
+SEM_MODULO: Final = (TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED)
+
+
 def _frase_do_erro(erro: Any) -> str:
     codigo, detalhe = getattr(erro, "codigo", ""), getattr(erro, "detalhe", "")
-    if codigo in (TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
+    if codigo in SEM_MODULO:
         return MSG_CATALOGO_INACTIVO
     if codigo == NOT_FOUND:
         return MSG_REFERENCIA_DESCONHECIDA
@@ -451,7 +458,10 @@ def _frase_do_erro(erro: Any) -> str:
 
 
 # **Sem digitos**, todos: vao ao `send` sem passar pelo validador (aresta 34).
-MSG_CATALOGO_INACTIVO: Final = "O módulo do catálogo não está activo para a sua loja."
+MSG_CATALOGO_INACTIVO: Final = (
+    "A sua loja ainda não tem o serviço de pôr produtos à venda por fotografia ou por mensagem. Os que já tem mudam-se "
+    "no painel da loja, em Produtos. Para o ter, fale com a KAMBÁ."
+)
 #: O aviso antes do `create_product_draft` de uma foto (KAM-231, P3). Sem
 #: digitos, como os outros textos estaticos.
 MSG_A_PREPARAR: Final = "Recebi a foto. Estou a preparar o produto, já lhe digo o que vi."

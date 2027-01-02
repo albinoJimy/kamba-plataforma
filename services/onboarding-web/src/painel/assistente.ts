@@ -49,7 +49,7 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     a_tratar: 'Esta fotografia ainda está a ser guardada. Espere um minuto e envie-a outra vez.',
     ocupado: 'Já enviou muitas mensagens seguidas. Espere uns minutos e tente outra vez.',
     com_pessoa: 'Esta conversa passou para uma pessoa, e o assistente está parado. Fale com a KAMBÁ.',
-    rede: 'Sem ligação. Tente outra vez.'
+    rede: 'Sem ligação, e a mensagem pode não ter seguido. Quando voltar a ter rede, veja se ela aparece na conversa antes de a enviar outra vez.'
   };
   var SEM_ASSISTENTE = {
     texto: 'A mensagem ficou guardada, mas o assistente não respondeu. Envie-a outra vez daqui a pouco.',
@@ -124,7 +124,8 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
       }
       if (saida.dataset.leitura) { delete saida.dataset.leitura; if (!porResponder) dizer(''); }
     } catch (x) {
-      if (!porResponder) { saida.dataset.leitura = '1'; dizer('Não foi possível ler a conversa. Tentamos outra vez sozinhos.'); }
+      // O que acabou de se dizer de um envio vale mais do que uma leitura falhada: fica à vista.
+      if (!porResponder && !saida.dataset.porEnviar) { saida.dataset.leitura = '1'; dizer('Sem ligação à conversa. Voltamos a tentar sozinhos. O que escrever só segue quando carregar em «Enviar».'); }
     } finally { aLer = false; marcar(); }
   }
 
@@ -132,6 +133,7 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
   // dele já não interessa: dizer «não respondeu» com a resposta à vista fazia o dono enviar outra vez.
   async function enviar(rota, tipo, corpo, que) {
     porResponder = true;
+    delete saida.dataset.porEnviar;
     rapidoAte = Date.now() + 60000;
     dizer(que === 'foto' ? 'A enviar a fotografia...' : RESPONDE);
     marcar();
@@ -152,6 +154,7 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
       erro = ERROS.rede;
     }
     porResponder = false;
+    saida.dataset.porEnviar = '1';
     dizer(erro);
     return false;
   }
@@ -208,14 +211,14 @@ const ESTILO = `
 
 export function paginaDoAssistente(n: string, comFoto: boolean): string {
   const foto = comFoto
-    ? `<p class="cartao"><label>Fotografia de um produto, para o pôr à venda
+    ? `<p class="cartao"><label>Fotografia de um produto, para o pôr à venda (só nas lojas que têm este serviço)
 <input id="foto" type="file" accept="image/jpeg,image/png"></label></p>`
     : "";
   return moldura(
     n,
     "Assistente",
     `<style nonce="${escapar(n)}">${ESTILO}</style>
-<p>Pergunte pelas vendas, ou envie a fotografia de um produto para o pôr à venda. Para confirmar, carregue no botão da resposta: escrever «sim» não confirma.</p>
+<p>Escreva o que precisa do catálogo ou da informação da loja. As vendas e as encomendas estão na página «Encomendas». Para confirmar, carregue no botão da resposta: escrever «sim» não confirma.</p>
 <ul id="conversa" aria-live="polite"></ul>
 <p id="saida" role="status"></p>
 <form id="escrever"><label>Mensagem <textarea name="texto" rows="2" maxlength="${MAXIMO_DA_MENSAGEM}" required></textarea></label>

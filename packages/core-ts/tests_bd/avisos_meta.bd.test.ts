@@ -404,6 +404,8 @@ describe("os avisos da Meta contra a base", () => {
         return "RED";
       });
       assert.equal(await estado(), e);
+      const { rows } = await admin.query("SELECT quality_rating AS q FROM platform.tenant_channels WHERE id = $1", [canal.channelId]);
+      assert.deepEqual(rows, [{ q: null }], `${e}: a leitura nem se guarda`);
     }
   });
 

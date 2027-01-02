@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.376"
+versao_dicionario: "1.378"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8375,7 +8375,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR, NADA_NESSE_PRECO, NADA_COM_TUDO, PELA_DESCRICAO}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR, NADA_NESSE_PRECO, NADA_COM_TUDO, PELA_DESCRICAO, FORA_DESTAS_ZONAS, DIA_COM_A_LOJA, PEDIDO_JA_REGISTADO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8458,6 +8458,9 @@ entradas:
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
       - "PELA_DESCRICAO"
+      - "FORA_DESTAS_ZONAS"
+      - "DIA_COM_A_LOJA"
+      - "PEDIDO_JA_REGISTADO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8541,6 +8544,9 @@ entradas:
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
       - "PELA_DESCRICAO"
+      - "FORA_DESTAS_ZONAS"
+      - "DIA_COM_A_LOJA"
+      - "PEDIDO_JA_REGISTADO"
     nomes_nota:
       - "retrieve"
       - "cart_build"
@@ -10186,15 +10192,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.0"
+    canonico: "1.31.1"
     literais:
-      - "1.31.0"
+      - "1.31.1"
     nomes: []
     nomes_nota:
-      - "fotos_vistas"
-      - "duvida"
+      - "antes"
+      - "voltou"
+      - "reposta"
       - "entrega"
       - "cart"
+      - "PEDIDO_JA_REGISTADO"
+      - "fotos_vistas"
+      - "duvida"
       - "FALTAM_ARTIGOS"
       - "pedido_visto"
       - "apagar_dados"
@@ -37603,20 +37613,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.186"
     conceito: "O que falta, no painel do dono"
-    canonico: "faltaParaVender ∈ {categoria_restrita, sem_categoria, por_publicar}"
+    canonico: "faltaParaVender ∈ {categoria_restrita, retirado, sem_categoria, por_publicar}"
     literais:
       - "faltaParaVender"
       - "categoria_restrita"
+      - "retirado"
       - "sem_categoria"
       - "por_publicar"
     nomes:
       - "faltaParaVender"
       - "categoria_restrita"
+      - "retirado"
       - "sem_categoria"
       - "por_publicar"
     nomes_nota:
       - "nomePorAprovar"
       - "por_publicar"
+      - "retirado"
     variantes_literais: []
   - seccao: "3.187"
     conceito: "O interruptor"
@@ -40801,6 +40814,256 @@ entradas:
     nomes_nota:
       - "falar_com_a_loja"
     variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Papel da página na base"
+    canonico: "kamba_gestao"
+    literais:
+      - "kamba_gestao"
+    nomes:
+      - "kamba_gestao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Palavra-passe dele"
+    canonico: "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    literais:
+      - "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    nomes:
+      - "KAMBA_SECRET_DB_GESTAO_PASSWORD"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Abrir uma leitura"
+    canonico: "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    literais:
+      - "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    nomes:
+      - "platform.gestao_leitura_abrir"
+      - "p_pessoa"
+      - "p_lista"
+      - "p_sessao"
+    nomes_nota:
+      - "platform.gestao_leituras"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por"
+      - "nascer"
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Ler a lista aberta"
+    canonico: "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    literais:
+      - "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    nomes:
+      - "platform.gestao_leitura_linhas"
+      - "p_lista"
+      - "p_chave"
+    nomes_nota:
+      - "platform.breakglass_ler"
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "O registo de cada leitura"
+    canonico: "platform.gestao_leituras (chave_hash, pessoa, lista, sessao, aberta_at, encadeada_at)"
+    literais:
+      - "platform.gestao_leituras"
+      - "chave_hash"
+      - "pessoa"
+      - "lista"
+      - "sessao"
+      - "aberta_at"
+      - "encadeada_at"
+    nomes:
+      - "platform.gestao_leituras"
+      - "chave_hash"
+      - "pessoa"
+      - "lista"
+      - "sessao"
+      - "aberta_at"
+      - "encadeada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "As listas da página"
+    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer}"
+    literais:
+      - "gestao_leituras.lista"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por-nascer"
+    nomes:
+      - "gestao_leituras.lista"
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por"
+      - "nascer"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.236"
+    conceito: "Passá-las para a auditoria"
+    canonico: "platform.gestao_leituras_encadear()"
+    literais:
+      - "platform.gestao_leituras_encadear()"
+    nomes:
+      - "platform.gestao_leituras_encadear"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "breakglass.action"
+      - "actor_id"
+      - "entity_id"
+      - "payload_hash"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Tirar um produto da venda, e voltar a pô-lo"
+    canonico: "POST /internal/set-product-on-sale com {sku, a_venda}"
+    literais:
+      - "{sku, a_venda}"
+    nomes:
+      - "sku"
+      - "a_venda"
+    nomes_nota:
+      - "dono"
+      - "pausado"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "A rota do painel"
+    canonico: "POST /painel/produtos/:id/venda com {a_venda}"
+    literais:
+      - "{a_venda}"
+    nomes:
+      - "a_venda"
+    nomes_nota:
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Os mais baratos da loja"
+    canonico: "o filtro pelo_preco da search_catalog"
+    literais:
+      - "pelo_preco"
+      - "search_catalog"
+    nomes:
+      - "pelo_preco"
+      - "search_catalog"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "A entrega de quem passou por levantar"
+    canonico: "antes, voltou e reposta, na entrega do cart"
+    literais:
+      - "antes"
+      - "voltou"
+      - "reposta"
+      - "entrega"
+      - "cart"
+    nomes:
+      - "antes"
+      - "voltou"
+      - "reposta"
+      - "entrega"
+      - "cart"
+    nomes_nota:
+      - "antes"
+      - "voltou"
+      - "reposta"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "O dia da entrega"
+    canonico: "DIA_COM_A_LOJA, em state.avisos"
+    literais:
+      - "DIA_COM_A_LOJA"
+      - "state.avisos"
+    nomes:
+      - "DIA_COM_A_LOJA"
+      - "state.avisos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Um sítio fora das zonas, a quem ainda não as viu"
+    canonico: "FORA_DESTAS_ZONAS, em state.avisos"
+    literais:
+      - "FORA_DESTAS_ZONAS"
+      - "state.avisos"
+    nomes:
+      - "FORA_DESTAS_ZONAS"
+      - "state.avisos"
+    nomes_nota:
+      - "FORA_DAS_ZONAS"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Um «Confirmar» de um carrinho que já deu um pedido"
+    canonico: "PEDIDO_JA_REGISTADO, em state.avisos"
+    literais:
+      - "PEDIDO_JA_REGISTADO"
+      - "state.avisos"
+    nomes:
+      - "PEDIDO_JA_REGISTADO"
+      - "state.avisos"
+    nomes_nota:
+      - "STALE_CONFIRMATION"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "O nome da conta de atendimento"
+    canonico: "<nome da loja> · kamba-<tenant_id>"
+    literais:
+      - "<nome da loja> · kamba-<tenant_id>"
+    nomes:
+      - "nome"
+      - "da"
+      - "loja"
+      - "kamba"
+      - "tenant_id"
+    nomes_nota: []
+    variantes_literais:
+      - "kamba-<tenant_id>"
+  - seccao: "3.237"
+    conceito: "A língua do atendimento"
+    canonico: "pt, no locale da conta e na DEFAULT_LOCALE do Chatwoot"
+    literais:
+      - "pt"
+      - "locale"
+      - "DEFAULT_LOCALE"
+    nomes:
+      - "pt"
+      - "locale"
+      - "DEFAULT_LOCALE"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "O nome do contacto no atendimento"
+    canonico: "Cliente XXXX, com os quatro primeiros caracteres da chave do contacto"
+    literais:
+      - "Cliente XXXX"
+    nomes:
+      - "Cliente"
+      - "XXXX"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "As contas que mudaram sem prova"
+    canonico: "review_contas_por_confirmar"
+    literais:
+      - "review_contas_por_confirmar"
+    nomes:
+      - "review_contas_por_confirmar"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "conta_por_confirmar"
+      - "conta_mudou_sem_prova"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43811,6 +44074,32 @@ tabelas:
     assinatura: "platform.order_paga_exige_prova()"
     seccao: "3.234"
     conceito: "A prova de uma encomenda paga"
+  - nome: "gestao_leitura_abrir"
+    esquema: "platform"
+    colunas:
+      - "p_pessoa"
+      - "p_lista"
+      - "p_sessao"
+    aberta: false
+    assinatura: "platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)"
+    seccao: "3.236"
+    conceito: "Abrir uma leitura"
+  - nome: "gestao_leitura_linhas"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+      - "p_chave"
+    aberta: false
+    assinatura: "platform.gestao_leitura_linhas(p_lista, p_chave)"
+    seccao: "3.236"
+    conceito: "Ler a lista aberta"
+  - nome: "gestao_leituras_encadear"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_leituras_encadear()"
+    seccao: "3.236"
+    conceito: "Passá-las para a auditoria"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -46493,6 +46782,7 @@ dominios:
   - coluna: "faltaParaVender"
     valores:
       - "categoria_restrita"
+      - "retirado"
       - "sem_categoria"
       - "por_publicar"
     seccao: "3.186"
@@ -46577,6 +46867,18 @@ dominios:
       - "acertar_contador"
     seccao: "3.234"
     conceito: "O que se faz"
+    so_no_registo: false
+  - coluna: "gestao_leituras.lista"
+    valores:
+      - "casos"
+      - "retidos"
+      - "paradas"
+      - "anomalias"
+      - "limitacoes"
+      - "nomes"
+      - "por-nascer"
+    seccao: "3.236"
+    conceito: "As listas da página"
     so_no_registo: false
 
 variantes:

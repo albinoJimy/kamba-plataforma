@@ -52,12 +52,15 @@ class No:
     def __init__(self, defeito: str = "") -> None:
         self.defeito = defeito
         self.contacto, self.wamids, self.chaves = "c", [], []
+        self.escritas, self.da_ultima, self.por_entregar = [], 0, 0
         self.modo, self.avisos = "bot", 0
 
     def escrever(self, texto: str) -> None:
         self.wamids.append(f"wamid.{len(self.wamids)}")
         retoma = texto in ("continuar", "Continuar.") and self.defeito != "nao retoma"
-        accao = {"saber_mais": "enviar_politica", "PARAR": "registar_revogacao"}.get(texto, "enviar_aviso")
+        self.escritas.append(f"t{len(self.escritas)}")
+        self.da_ultima = self.por_entregar = 0
+        accao = {"saber_mais": "enviar_politica", "PARAR": "registar_revogacao"}.get(texto, "aviso")
         if texto == "PARAR":
             self.modo, self.avisos = "pausada", 0
         elif self.modo == "humano":
@@ -67,9 +70,11 @@ class No:
         elif self.modo == "pausada" and self.avisos == 2:
             self.modo, accao = "humano", "passou"
         elif self.modo == "pausada":
-            self.avisos += 1
+            # So conta como visto depois de entregue, como no `SQL_AVISOS_DO_TECTO`.
+            self.por_entregar = 1
+            self.da_ultima = {"sem aviso de pausa": 0, "dois avisos de pausa": 2}.get(self.defeito, 1)
         if self.defeito == f"aviso em vez de {texto}":
-            accao = "enviar_aviso"
+            accao = "aviso"
         self.chaves += [f"{accao}:{self.wamids[-1]}"] * (2 if self.defeito == f"dobra {texto}" else 1)
 
     tocar = escrever
@@ -84,6 +89,12 @@ class No:
     def sql(self, pergunta: str) -> list[list[str]]:
         if "q:motivos" in pergunta:
             return [["falar_com_a_loja" if self.defeito == "motivo falso" else "sem_escolha_no_aviso"]]
+        if "q:entregue" in pergunta:
+            self.avisos += self.por_entregar
+            return []
+        if "q:avisos-de-pausa" in pergunta:
+            assert f"> '{self.escritas[-1]}'" in pergunta and ":pausa$" in pergunta
+            return [["id", "failed", "1"]] * self.da_ultima
         return [["id", "failed", "1"] for c in self.chaves if f"= '{c}'" in pergunta]
 
     def kubectl(self, *_partes: str, **_opcoes: object) -> SimpleNamespace:
@@ -96,6 +107,7 @@ def medir(defeito: str = "") -> None:
     espaco = {
         "json": json, "Falhou": Falhou, "Cliente": lambda: no, "sql": no.sql, "kubectl": no.kubectl, "ESPACO": "e", "NA_PASTA": "p",
         "ESPEC": {"lancador": []}, "NODE_DO_PARAR": "n", "DA_ARVORE": DA_ARVORE, "FINAIS": ("recusado_pelo_destino",),
+        "REPETICAO": ":r[0-9]+(:pausa)?$", "esperar": lambda condicao, _segundos=0: condicao(),
         "de": lambda _l: "recusado_pelo_destino", "emitir": lambda *_a, **_k: None,
         "pods_de": lambda _d: [] if defeito == "sem Pods" else ["pod/1", "pod/2"],
     }
@@ -109,7 +121,7 @@ class TestVeredicto(unittest.TestCase):
 
     def test_cada_defeito_reprova(self) -> None:
         for defeito in ("Pod antigo", "Pod calado", "sem Pods", "aviso em vez de saber_mais", "aviso em vez de PARAR", "dobra PARAR", "nao pausa",
-                        "nao retoma", "retoma sem aviso", "motivo falso", "botao mudo"):
+                        "nao retoma", "retoma sem aviso", "motivo falso", "botao mudo", "sem aviso de pausa", "dois avisos de pausa"):
             with self.subTest(defeito), self.assertRaises(Falhou):
                 medir(defeito)
 

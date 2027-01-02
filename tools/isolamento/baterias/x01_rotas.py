@@ -803,6 +803,29 @@ registar_caso(
 )
 
 
+#: KAM-651: a pagina dos gestores. Aqui nao ha uma loja a isolar da outra: a KAMBA ve todas. O ataque e alguem sem chave.
+ROTAS_DA_GESTAO = tuple(f"rota:onboarding-web:gestao/app:criarGestao:GET:{rota}" for rota in ("/", "/caso/:lista/:id"))
+
+
+def _afirmacoes_da_gestao(item: str, entradas: list[dict]) -> list[str]:
+    """O condutor diz na nota se a mesma rota mostra B a quem tem chave: sem isso, a recusa nao media nada."""
+    return [
+        f"{item}: nem a um gestor a rota mostrou a loja B, e o caso nao mediu a recusa."
+        for entrada in entradas if "gestor-ve-b=sim" not in str(entrada.get("nota", ""))
+    ]
+
+
+registar_caso(
+    id="X-01/ts/gestao",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_GESTAO,
+    fn=_caso_ts("gestao", ROTAS_DA_GESTAO, com_idor=True, aceitaveis=(403,), afirmacoes=_afirmacoes_da_gestao),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
 # ------------------------------------------------- a API interna do COM
 #
 # As nove superficies que o KAM-178 acrescentou ao COM. A propriedade medida
@@ -892,6 +915,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/remove-product-photo",
     "rota:com:api/interna:apiInterna:POST:/internal/set-product-photo",
+    "rota:com:api/interna:apiInterna:POST:/internal/set-product-on-sale",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
@@ -1348,6 +1372,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia",
     # KAM-614: por ou trocar.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova",
+    # KAM-643: retirar um produto da venda, e voltar a po-lo.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/venda",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1468,6 +1494,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-606: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia": (404,),
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/fotografia/nova": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/venda": (404,),
     # KAM-389: como a ficha.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
@@ -1661,6 +1688,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A fotografia nova (KAM-614) conferiu-se ou pos-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/venda"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A venda do produto (KAM-643) mudou-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )
@@ -2085,8 +2123,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "7",
-            "As quatro series do dicionario §3.61, com as do §3.141, §3.156 e §3.177, nao estao todas no `/metrics` "
+            "8",
+            "As quatro series do dicionario §3.61, com as do §3.141, §3.156, §3.177 e §3.237, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):

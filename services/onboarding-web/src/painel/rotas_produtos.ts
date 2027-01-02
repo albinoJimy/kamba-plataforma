@@ -9,6 +9,7 @@
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
  *     POST  /painel/produtos/:id/fotografia   tira a fotografia que os clientes vêem (KAM-606)
  *     POST  /painel/produtos/:id/fotografia/nova   põe ou troca-a, com a `KAMBA_FOTO_DO_PRODUTO` (KAM-614)
+ *     POST  /painel/produtos/:id/venda   retira-o da venda ou volta a pô-lo (KAM-643)
  *     POST  /painel/produtos/:id/stock   o stock por ponto, com a `COM_PONTOS_DE_STOCK` (KAM-391)
  *     POST  /painel/produtos/:id/variantes   as cores e os tamanhos, com a `COM_VARIANTES` (KAM-389)
  *
@@ -41,6 +42,7 @@ import {
   CORPO_MAXIMO_DAS_VARIANTES, GUIAO_DAS_VARIANTES, lerGravacaoDasVariantes, recusaDasVariantes, respostaDasVariantes, seccaoDasVariantes,
   type GravacaoDasVariantes,
 } from "./variantes.ts";
+import { GUIAO_DA_VENDA, lerMudancaDaVenda, recusaDaVenda, respostaDaVenda, seccaoDaVenda } from "./venda.ts";
 
 /** Um `bigint` sai como cadeia de dígitos. */
 function semBigInt(valor: unknown): unknown {
@@ -123,6 +125,12 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         if (tem || nova) seccoes.push(seccaoDaFotografia(sku, tem, nova));
         if (tem) guioes.push(GUIAO_DA_FOTOGRAFIA);
         if (nova) guioes.push(GUIAO_DA_FOTOGRAFIA_NOVA);
+      }
+      // Uma combinação sai com o produto dela, na página dele.
+      const daVenda = opcoes.venda === undefined || combinacao ? "" : seccaoDaVenda(r.valor);
+      if (daVenda !== "") {
+        seccoes.push(daVenda);
+        guioes.push(GUIAO_DA_VENDA);
       }
       const campos = { stockDoDono: stockDoDono && r.valor.comVariantes !== true && !repartido(stock), codigoDeBarras };
       const pagina = paginaDoProduto(n, r.valor, campos, seccoes.join("\n"), guioes.join("\n"));
@@ -261,7 +269,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     return responder(desfecho.resposta, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   };
 
-  const { ficha, fotografia, stockPorPonto, variantes } = opcoes;
+  const { ficha, fotografia, stockPorPonto, variantes, venda } = opcoes;
   app.post("/painel/produtos/:id/ficha", daSeccao<GravacaoDaFicha>("ficha_gravar", "painel_ficha_gravada", {
     recusa: recusaDaFicha,
     ler: lerGravacaoDaFicha,
@@ -271,6 +279,11 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     recusa: recusaDaFotografia,
     ler: (corpo) => corpo ?? "corpo",
     gravar: fotografia && (async (t, a, sku) => respostaDaFotografia(await fotografia.tirarFotografia(t, a, sku))),
+  }));
+  app.post("/painel/produtos/:id/venda", daSeccao<{ readonly aVenda: boolean }>("venda_mudar", "painel_venda_mudada", {
+    recusa: recusaDaVenda,
+    ler: lerMudancaDaVenda,
+    gravar: venda && (async (t, a, sku, { aVenda }) => respostaDaVenda(await venda.mudarAVenda(t, a, sku, aVenda))),
   }));
   // A imagem demora a conferir, e a sessão lê-se outra vez antes de a pôr no produto, como no `PATCH`.
   app.post("/painel/produtos/:id/fotografia/nova", async (c) => {

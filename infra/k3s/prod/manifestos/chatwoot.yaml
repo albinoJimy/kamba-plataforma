@@ -64,6 +64,8 @@ items:
                 - "-p"
                 - "3000"
               env:
+                - name: "DEFAULT_LOCALE"
+                  value: "pt"
                 - name: "DISABLE_ENTERPRISE"
                   value: "true"
                 - name: "ENABLE_ACCOUNT_SIGNUP"

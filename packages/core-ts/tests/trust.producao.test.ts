@@ -308,6 +308,40 @@ describe("o ciclo das varreduras no lote (critério 2)", () => {
     assert.match(String(p.evidencias[1]?.ref), new RegExp(JUSTIFICACAO_DA_MUDANCA_DE_CONTA.slice(0, 20)));
   });
 
+  it("só as contas, entre duas voltas grandes: abre o caso, e uma volta vazia não escreve na auditoria (KAM-661)", async () => {
+    const { lote, c, propostas, metricas } = ciclo({ mudanca: true });
+    assert.deepEqual(await c.verContas(), { feitas: { mudancas_de_conta: 1 }, falhas: [] });
+    assert.equal(propostas.length, 1);
+    assert.equal(lote.com(SQL_NAO_ENTREGUES).length, 0, "as outras varreduras ficam para a volta grande");
+    assert.deepEqual(lote.com(SQL_AUDITAR_VARREDURA).map((a) => a.valores[1]), ["mudancas_de_conta"]);
+    assert.match(metricas.exposicao(), /varredura="mudancas_de_conta",desfecho="concluida"\} 1$/m);
+    const vazio = ciclo();
+    assert.equal(await vazio.c.verContas(), null);
+    assert.equal(vazio.lote.com(SQL_AUDITAR_VARREDURA).length, 0);
+  });
+
+  it("uma volta das contas que falha diz-se pelo nome, e não rebenta", async () => {
+    const { c, metricas } = ciclo({ falhaNas: SQL_MUDANCAS_DE_CONTA_SEM_CASO });
+    assert.deepEqual(await c.verContas(), { feitas: {}, falhas: ["mudancas_de_conta"] });
+    assert.match(metricas.exposicao(), /varredura="mudancas_de_conta",desfecho="falhou"\} 1$/m);
+  });
+
+  it("as contas vêem-se uma volta de cada vez, também com a volta grande a correr", async () => {
+    const { lote, c } = ciclo({ mudanca: true });
+    let aCorrer = 0;
+    let maximo = 0;
+    const query = lote.query.bind(lote);
+    lote.query = (async (texto: string, valores?: readonly unknown[]) => {
+      if (texto !== SQL_MUDANCAS_DE_CONTA_SEM_CASO) return query(texto, valores as never);
+      maximo = Math.max(maximo, ++aCorrer);
+      await new Promise((r) => setTimeout(r, 5));
+      aCorrer--;
+      return query(texto, valores as never);
+    }) as never;
+    await Promise.all([c.correr(), c.verContas(), c.verContas()]);
+    assert.equal(maximo, 1);
+  });
+
   it("o motivo de uma conta confirmada diz quantas foram e as vinte últimas, dentro do tecto da base (KAM-504)", () => {
     const em = (dia: number) => new Date(Date.UTC(2026, 10, dia, 9, 5));
     assert.equal(

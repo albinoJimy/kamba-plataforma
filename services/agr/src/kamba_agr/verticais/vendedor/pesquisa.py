@@ -17,6 +17,7 @@ from ...moradas_de_entrega import MoradaPorGuardar
 from ...validador.normalizacao import kz_display
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from ...tls.erros import NOT_FOUND
+from ...tls.idx import FILTRO_PELO_PRECO
 from ...tls.levantamento import factos_das_linhas
 from ...tls.vendedor import LIMITE_DA_QUERY
 from .ajuda import com_alternativas, com_categorias
@@ -42,8 +43,8 @@ from .arestas import (
 from .assuntos import TAXA, decidido
 from .ficha import ler_ficha
 from .foto import com_a_foto
-from .leitura import _texto_a_tratar, e_saudacao
-from .perguntas import opcoes_abertas
+from .leitura import _texto_a_tratar, e_saudacao, so_pelo_preco
+from .perguntas import opcoes_abertas, pergunta_do_id
 from .variantes import ao_comprar, com_a_escolha_de_agora
 
 
@@ -133,9 +134,20 @@ def retrieve(deps: Dependencias):
             query = NOMES[categoria][0] if categoria else _query_de(_texto_a_tratar(estado))
             paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if paginar else None
             total_anterior = 0
-        resultado = await _invocar(
-            deps, estado, "search_catalog", {"query": query}, paginacao=paginacao
-        )
+        pelo_preco = None
+        if deps.ajuda_na_pesquisa and continuacao is None and not categoria:
+            pelo_preco = so_pelo_preco(_texto_a_tratar(estado))
+        if pelo_preco is not None:
+            # KAM-641. «o mais barato» a frente de uma lista e o mais barato dela.
+            da_lista = await _o_mais_barato_da_lista(deps, estado) if pelo_preco[0] is None else None
+            if da_lista is not None:
+                return da_lista
+            paginar, paginacao = False, None
+            tecto = "" if pelo_preco[0] is None else str(pelo_preco[0])
+            pedido = {"query": query, "filtros": {FILTRO_PELO_PRECO: tecto}}
+        else:
+            pedido = {"query": query}
+        resultado = await _invocar(deps, estado, "search_catalog", pedido, paginacao=paginacao)
         anterior = estado.get("orcamento")
         if (
             isinstance(anterior, Mapping)
@@ -204,6 +216,24 @@ def retrieve(deps: Dependencias):
         return delta
 
     return com_a_jornada
+
+
+async def _o_mais_barato_da_lista(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """O delta com o mais barato dos artigos que o cliente tem no ecra, ou `None` se la nao ha dois com preco."""
+    aberta = await opcoes_abertas(deps, estado)
+    mostrados = [{"id": o.id} for o in aberta.opcoes if pergunta_do_id(o.id) == "resultados"] if aberta else []
+    if len(mostrados) < 2:
+        return None
+    lido = await _artigos(deps, estado, mostrados)
+    precos = {f.sku: f.value for f in lido.facts if f.kind == "price"} if lido is not None and lido.ok else {}
+    linhas = [l for l in lido.data.get("linhas") or () if str(l["sku"]) in precos] if precos else []
+    if len(linhas) < 2:
+        return None
+    esgotados = {f.sku for f in lido.facts if f.kind == "stock" and f.value == 0}
+    linhas = [l for l in linhas if str(l["sku"]) not in esgotados]
+    if not linhas:
+        return None  # tudo esgotado: mostram-se os mais baratos da loja
+    return {"ofertas": (_oferta_crua(min(linhas, key=lambda l: int(precos[str(l["sku"])]))),)}
 
 
 async def _artigos(deps: Dependencias, estado: Mapping[str, Any], opcoes: Any) -> Any:

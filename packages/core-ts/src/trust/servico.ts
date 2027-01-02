@@ -377,9 +377,14 @@ export class ServicoDeTrust implements EfeitosDeTrust {
    * Os avisos do painel do dono (KAM-099, critério 7; o adaptador é do
    * KAM-190): os **códigos** públicos das sanções em vigor, do mais recente
    * para o mais antigo. Nunca o motivo interno.
+   *
+   * KAM-648: «em análise» deixa de se mostrar quando uma pessoa aceitou depois disso o recurso de um passo acima. A escada
+   * continua a contar com o aviso (`emVigor`): só o dono é que deixa de ler uma análise que já acabou.
    */
   async avisosDoPainel(tenantId: string): Promise<readonly MotivoPublicoDaSancao[]> {
-    const vivas = [...emVigor(await this.#d.repositorio.sancoesDoTenant(tenantId)).sancoes];
+    const todas = await this.#d.repositorio.sancoesDoTenant(tenantId);
+    const analisado = Math.max(...todas.filter((s) => s.recursoEstado === "provido").map((s) => s.em.getTime()));
+    const vivas = emVigor(todas).sancoes.filter((s) => s.passo !== "aviso" || s.em.getTime() > analisado);
     // Do mais recente para o mais antigo, e no mesmo instante o passo mais alto
     // primeiro: o aviso e a limitação da mesma avaliação nascem juntos.
     vivas.sort((a, b) => b.em.getTime() - a.em.getTime() || ordem(b.passo) - ordem(a.passo));

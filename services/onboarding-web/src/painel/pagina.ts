@@ -37,6 +37,7 @@ import { saidaDaLojaLigada } from "@kamba/core-ts/offboarding";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 import { mensalidadeLigada } from "@kamba/core-ts/pagamentos";
+import { TECTO_POR_ESCALAO } from "@kamba/core-ts/qualidade";
 
 import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
@@ -55,6 +56,7 @@ import {
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
+import { FORMA_DE_KZ } from "./kz.ts";
 import { PROCURAR_O_SMS, VALIDADE_DO_CODIGO } from "../procurar_o_sms.ts";
 
 export { cabecalhos };
@@ -203,14 +205,29 @@ ${corpo}${guiao}</body></html>`;
  * pela razão da nota do módulo e pela do `node --test` (uma crase dentro de um
  * *template literal* parte o ficheiro em modo *strip-only*).
  */
-const GUIAO_DOS_PRODUTOS = [
+export const GUIAO_DOS_PRODUTOS = [
+  "var FORMA_DE_KZ = new RegExp(" + JSON.stringify(FORMA_DE_KZ) + ", 'i');",
   "document.querySelectorAll('form.oferta').forEach(function (f) {",
+  // O preço e o stock de cima são os da base (KAM-644). Se não se lerem, tiram-se: um valor antigo passava por certo.
+  "  async function relerOCimo() {",
+  "    var cimo = f.querySelector('.agora');",
+  "    if (!cimo) return;",
+  "    try {",
+  "      var r = await fetch(window.location.href, { credentials: 'same-origin' });",
+  "      var novo = r.ok && new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('form.oferta .agora');",
+  "      cimo.textContent = novo ? novo.textContent : 'Recarregue a página para ver o preço de agora.';",
+  "    } catch (x) { cimo.textContent = 'Recarregue a página para ver o preço de agora.'; }",
+  "  }",
   "  f.addEventListener('submit', async function (ev) {",
   "    ev.preventDefault();",
   "    var saida = f.querySelector('.saida');",
+  "    var botao = f.querySelector('button[type=submit]');",
   "    var tipo = f.elements.preco_tipo.value;",
   "    var corpo = { versao: f.dataset.versao };",
-  "    var kz = f.elements.preco_kz.value.trim();",
+  "    var escrito = f.elements.preco_kz.value.replace(/\\s+/g, ' ').trim();",
+  "    var lido = FORMA_DE_KZ.exec(escrito);",
+  "    if (lido && lido[3] && lido[3] !== '00') lido = null;",
+  "    var kz = lido ? lido[1].replace(/[ .]/g, '').replace(/^0+(?=.)/, '') : escrito;",
   "    var mudaPreco = tipo !== f.dataset.tipo || kz !== f.dataset.kz;",
   "    var campo = f.elements.stock;",
   "    var stock = campo ? campo.value.trim() : '';",
@@ -223,9 +240,9 @@ const GUIAO_DOS_PRODUTOS = [
   "    if (mudaPreco) {",
   "      corpo.preco_tipo = tipo;",
   "      if (tipo !== 'sob_consulta') {",
-  "        if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preço em Kz, só com algarismos.'; return; }",
-  "        if (/^0+$/.test(kz)) { saida.textContent = 'O preço tem de ser maior do que zero. Se não quer dizer o preço, escolha «Sob consulta».'; return; }",
-  "        corpo.preco_minor = kz.replace(/^0+(?=.)/, '') + '00';",
+  "        if (!lido) { saida.textContent = 'Não se percebe o preço. Escreva-o em Kz inteiros, como 1500, 1 500 ou 1.500,00.'; return; }",
+  "        if (kz === '0') { saida.textContent = 'O preço tem de ser maior do que zero. Se não quer dizer o preço, escolha «Sob consulta».'; return; }",
+  "        corpo.preco_minor = kz + '00';",
   "      }",
   "      resumo.push(tipo === 'sob_consulta' ? 'preco sob consulta' : kz + ' Kz');",
   "    }",
@@ -238,17 +255,20 @@ const GUIAO_DOS_PRODUTOS = [
   "      corpo.codigo_barras = codigo;",
   "      resumo.push(codigo ? 'o código de barras ' + codigo : 'sem código de barras');",
   "    }",
-  "    if (!window.confirm('Gravar ' + resumo.join(' e ') + '?')) return;",
+  "    if (!window.confirm('Gravar ' + resumo.join(' e ') + '?')) { saida.textContent = ''; return; }",
   "    async function enviar(c) {",
   "      return fetch('/painel/produtos/' + encodeURIComponent(f.dataset.sku), {",
   "        method: 'PATCH', credentials: 'same-origin',",
   "        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },",
   "        body: JSON.stringify(c) });",
   "    }",
+  "    saida.textContent = 'A gravar...';",
+  "    botao.disabled = true;",
+  "    try {",
   "    var r = await enviar(corpo);",
   "    var j = await r.json().catch(function () { return {}; });",
   "    if (r.status === 422 && j.erro === 'confirmacao') {",
-  "      if (!window.confirm('O preço muda mais de 50%. Confirma?')) return;",
+  "      if (!window.confirm('O preço muda mais de 50%. Confirma?')) { saida.textContent = 'Não se gravou nada.'; return; }",
   "      corpo.confirmar_variacao = true;",
   "      r = await enviar(corpo);",
   "      j = await r.json().catch(function () { return {}; });",
@@ -258,14 +278,18 @@ const GUIAO_DOS_PRODUTOS = [
   "      if (mudaPreco) { f.dataset.tipo = tipo; f.dataset.kz = kz; }",
   "      if (mudaStock) f.dataset.stock = stock;",
   "      if (mudaCodigo) f.dataset.codigo = codigo;",
+  "      await relerOCimo();",
   "      saida.textContent = 'Gravado.'; return;",
   "    }",
-  "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Há ' + j.minimo + ' unidades reservadas em encomendas. A quantidade não pode ser menor.'; return; }",
+  "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Há ' + j.minimo + ' reservadas em encomendas por pagar, e a quantidade não pode ser menor. Se esgotou, escreva ' + j.minimo + ': ninguém compra mais nenhuma. Quando essas encomendas forem pagas ou expirarem, acerte a quantidade.'; return; }",
   "    if (r.status === 409 && j.erro === 'codigo_repetido') { saida.textContent = 'Outro produto da loja já tem esse código de barras. Tire-o de lá primeiro.'; return; }",
   "    if (r.status === 400 && j.campo === 'codigo_barras') { saida.textContent = 'Esse código de barras não está certo. Confira todos os algarismos.'; return; }",
-  "    if (r.status === 409) { saida.textContent = 'Outra alteração chegou primeiro. Recarregue a página.'; return; }",
+  "    if (r.status === 409) { await relerOCimo(); saida.textContent = 'Outra alteração chegou primeiro, e nada do que escreveu se gravou. Em cima está o que vale agora. Recarregue a página para mudar.'; return; }",
   "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
   "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
+  "    } catch (x) {",
+  "      saida.textContent = 'Sem ligação. Não se sabe se ficou gravado: recarregue a página para ver.';",
+  "    } finally { botao.disabled = false; }",
   "  });",
   "});",
 ].join("\n");
@@ -299,6 +323,7 @@ const FALTA_PARA_VENDER: Record<FaltaParaVender, readonly [string, string]> = {
   categoria_restrita: ["Não se pode vender", "Não está à venda, porque a KAMBÁ não aceita produtos deste tipo. Se achar que é engano, fale com a KAMBÁ."],
   sem_categoria: ["Falta a categoria", "Sem categoria, este produto não pode ser posto à venda. Escreva-a num ficheiro CSV, com o código do produto, e carregue-o com «Pôr à venda» marcado."],
   por_publicar: ["Por pôr à venda", "Os clientes ainda não vêem este produto. Para o pôr à venda, carregue um ficheiro CSV com ele e com «Pôr à venda» marcado."],
+  retirado: ["Retirado da venda", "Retirou este produto da venda, e os clientes não o encontram."],
 };
 
 /** O que falta a um produto, cada coisa em curto (0) ou por extenso (1). */
@@ -356,9 +381,9 @@ export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProdut
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
   const aviso = oQueFalta(o, 1).map((f) => `<p class="aviso">${f}</p>\n`).join("");
   const formulario = `${aviso}<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
-<p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
+<p class="agora">${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
-<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}${codigoDeBarras ? campoDoCodigo(o) : ""}
+<label>Preço em Kz <input name="preco_kz" inputmode="decimal" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}${codigoDeBarras ? campoDoCodigo(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
 ${seccoes}
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
@@ -382,7 +407,7 @@ function campoDoStock(o: Oferta): string {
     o.stockReservada === 0 ? "" : ` Inclua as ${o.stockReservada} reservadas em encomendas por pagar.`;
   return `
 <label>Quantidade na loja <input name="stock" inputmode="numeric" pattern="[0-9]*" value="${o.stockQuantidade ?? ""}"></label>
-<p>Não conte o que já está pago e por levantar.${reservadas} Se esgotou, escreva 0.</p>`;
+<p>Não conte o que já está pago e por levantar.${reservadas} Se esgotou, escreva ${o.stockReservada === 0 ? "0" : `${o.stockReservada}, e ninguém compra mais nenhuma`}.</p>`;
 }
 
 /**
@@ -640,6 +665,22 @@ export const TEXTOS_DO_NUMERO: Readonly<Record<string, string>> = {
     "A Meta avisou que a conta de WhatsApp da sua loja não cumpre uma regra dela, e pode vir a limitá-la ou a desactivá-la. Por agora tudo funciona. Fale com a equipa KAMBÁ.",
 };
 
+const NAO_SE_SABE = "ainda não se sabe";
+
+/** O que a Meta mede (`QUALIDADES` do core). Um valor que não se conhece diz-se assim, e não se traduz à sorte (KAM-648). */
+function qualidadeLegivel(valor: string | null): string {
+  if (valor === null) return NAO_SE_SABE;
+  return new Map([["green", "boa"], ["yellow", "média"], ["red", "baixa"]]).get(valor) ?? "a Meta deu um valor que não conhecemos";
+}
+
+/** Quantos clientes a loja pode contactar por iniciativa dela em 24 horas, pelo escalão da Meta. */
+function escalaoLegivel(valor: string | null): string {
+  if (valor === null) return NAO_SE_SABE;
+  const tecto = Object.hasOwn(TECTO_POR_ESCALAO, valor) ? TECTO_POR_ESCALAO[valor]! : null;
+  if (tecto === null) return "a Meta deu um valor que não conhecemos";
+  return tecto === Number.POSITIVE_INFINITY ? "sem limite" : `com até ${String(tecto).replace(/\B(?=(\d{3})+$)/g, " ")} clientes em 24 horas`;
+}
+
 function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
   const ate = a.ate === null ? "" : ` até ${dataEmLuanda(a.ate)} às ${horaEmLuanda(a.ate)}`;
   const texto = (TEXTOS_DO_NUMERO[a.que] ?? "O número está ligado, mas com envio limitado.").replace("{ate}", ate);
@@ -683,10 +724,10 @@ export function paginaDoCanal(
     nonce,
     "Canal",
     `<div class="cartao"><p>Estado: ${escapar(NOMES_DO_CANAL[v.estado] ?? v.estado)}</p>${restrito}
-<p>Qualidade do número: ${escapar(v.qualidade ?? "—")}</p>
-<p>Escalão de conversas: ${escapar(v.escalao ?? "—")}</p>
-<p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
-<p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
+<p>Qualidade do número, dada pela Meta: ${escapar(qualidadeLegivel(v.qualidade))}</p>
+<p>Conversas que a loja pode começar: ${escapar(escalaoLegivel(v.escalao))}</p>
+<p>Nível da loja na KAMBÁ: ${v.nivel === null ? NAO_SE_SABE : `${escapar(String(v.nivel))}. Começa em 0 e sobe com as vendas concluídas.`}</p>
+<p>Valor máximo de cada encomenda: ${v.tectoPedidoMinor === null ? NAO_SE_SABE : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
 ${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,

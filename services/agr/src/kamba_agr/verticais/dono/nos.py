@@ -900,9 +900,9 @@ async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
 
 
 def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
-    """A decisao da base em pt-PT, com o numero do pedido e **sem** o valor."""
+    """A decisao da base em pt-PT, com o numero do pedido e **sem** o total nem o que falta (KAM-403)."""
     do_incompleto = (
-        pagamentos_incompletos.frase(confirmacao.decisao, confirmacao.motivo, confirmacao.estado)
+        pagamentos_incompletos.frase(confirmacao.decisao, confirmacao.motivo, confirmacao.estado, confirmacao.parte)
         if confirmacao.incompletos
         else None
     )
@@ -1025,8 +1025,8 @@ def compose(deps: Dependencias):
 # *renderer* recusa com digitos.
 
 MSG_FORA_DE_AMBITO: Final = (
-    "Por aqui trato da sua loja: o catálogo e a informação da loja. Prefere "
-    "falar com uma pessoa?"
+    "Por aqui trato do catálogo e da informação da loja. As vendas e as encomendas estão no painel da "
+    "loja, em Encomendas. Prefere falar com uma pessoa?"
 )
 #: KAM-632. A resposta a quem pede um menu. *Proposta*. So diz o que vale em qualquer loja, com ou sem modulos.
 MSG_O_QUE_SE_FAZ_AQUI: Final = (

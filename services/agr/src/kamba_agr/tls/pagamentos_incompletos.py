@@ -9,7 +9,8 @@ pela `pagamento_manual_receber`, e ganha uma resposta que nao tinha: «nao receb
     «<numero do pedido> nao recebi»    a cobranca volta a por pagar, e o cliente sabe
 
 **O dono nunca ouve o total nem o que falta**: o valor escrito e a prova de que ele o viu, e uma
-frase com o numero certo fazia dele uma copia. Quem ouve o que falta e o cliente.
+frase com o numero certo fazia dele uma copia. Quem ouve o que falta e o cliente. Do que ele proprio ja
+registou, ouve o valor e a soma (KAM-645): nao lhe dizem nada que ele nao tenha escrito, e um engano ve-se logo.
 
 A recusa le-se por regras, sem LLM, e e uma mensagem **so** disso: «nao recebi 25000 do pedido
 X» pode ser o contrario, e pergunta-se. «Ainda nao recebi» tambem nao recusa: uma transferencia
@@ -24,6 +25,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from kamba_core import tenant_guard
+
+from ..validador.normalizacao import kz_display
 
 SQL_RECUSAR: Final = (
     "SELECT recusada, repetida FROM platform.pagamento_manual_recusar("
@@ -54,6 +57,18 @@ PARTE: Final = (
     "Registei essa parte do pagamento do pedido {numero_publico}, e o pedido ainda não está pago. "
     "Digo ao cliente quanto falta, se a conversa dele comigo ainda estiver aberta. Quando receber "
     "o resto, escreva o número do pedido e o valor do resto."
+)
+#: KAM-645. O mesmo, com o que a base guardou desta vez e ao todo.
+PARTE_COM_VALORES: Final = (
+    "Registei {registado} do pagamento do pedido {{numero_publico}}. Ao todo já recebeu {recebido}, e o "
+    "pedido ainda não está pago. Digo ao cliente quanto falta, se a conversa dele comigo ainda "
+    "estiver aberta. Quando receber o resto, escreva o número do pedido e o valor do resto."
+)
+#: O que se registou com esta mensagem, e a soma das partes. Da base, e nunca de uma conta nossa.
+SQL_PARTE_REGISTADA: Final = (
+    "SELECT m.valor_declarado_minor, (SELECT sum(t.valor_declarado_minor)::bigint "
+    "FROM platform.manual_confirmations t WHERE t.tenant_id = m.tenant_id AND t.charge_id = m.charge_id "
+    "AND t.decisao = 'parcial') FROM platform.manual_confirmations m WHERE m.tenant_id = %s AND m.id = %s"
 )
 VALOR_NAO_BATE: Final = (
     "O valor não bate com o que falta pagar no pedido {numero_publico}, e nada mudou. Veja outra "
@@ -138,10 +153,17 @@ def recusar(
     return bool(recusada)
 
 
-def frase(decisao: str, motivo: str | None, estado: str | None) -> str | None:
-    """O que o dono ouve, ou `None` para a frase de sempre (confirmado, segunda pessoa, retido)."""
+def frase(
+    decisao: str, motivo: str | None, estado: str | None, parte: tuple[int, int] | None = None
+) -> str | None:
+    """O que o dono ouve, ou `None` para a frase de sempre (confirmado, segunda pessoa, retido).
+
+    `parte`: o que se registou agora e o que ja se recebeu ao todo, em centimos.
+    """
     if decisao == "parcial":
-        return PARTE
+        if parte is None:
+            return PARTE
+        return PARTE_COM_VALORES.format(registado=kz_display(parte[0]), recebido=kz_display(parte[1]))
     if motivo == "fora_do_prazo":
         return FORA_DO_PRAZO
     if motivo == "valor_acima_do_dobro":

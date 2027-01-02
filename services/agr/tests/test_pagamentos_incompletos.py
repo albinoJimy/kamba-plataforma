@@ -84,13 +84,14 @@ class PortaIncompleta(PortaEmMemoria):
         self.aceita = aceita
         self.recusas: list[tuple] = []
         self.estado: str | None = "emitida"
+        self.parte: tuple[int, int] | None = None
 
     async def recusar(self, *pedido: str) -> bool:
         self.recusas.append(pedido)
         return self.aceita
 
     async def confirmar(self, *args: Any) -> pm.Confirmacao:
-        return replace(await super().confirmar(*args), incompletos=self.incompletos, estado=self.estado)
+        return replace(await super().confirmar(*args), incompletos=self.incompletos, estado=self.estado, parte=self.parte)
 
 
 class TestODonoNaConversa(unittest.TestCase):
@@ -143,6 +144,13 @@ class TestODonoNaConversa(unittest.TestCase):
                 texto = self._turno(porta, "24 000")[1]
                 self.assertEqual(texto, modelo.format(numero_publico=NUMERO))
                 self.assertNotIn("24", texto.replace(NUMERO, ""))
+
+    def test_de_uma_parte_ouve_o_que_registou_e_a_soma_e_nunca_o_que_falta(self) -> None:
+        porta = PortaIncompleta([_pendente()], decisao="parcial", motivo=None)
+        porta.parte = (300_000, 500_050)
+        texto = self._turno(porta, "3 000")[1]
+        self.assertIn("Registei 3 000 Kz do pagamento do pedido " + NUMERO, texto)
+        self.assertIn("Ao todo já recebeu 5 000,50 Kz, e o pedido ainda não está pago", texto)
 
 
 class TestALeitura(unittest.TestCase):

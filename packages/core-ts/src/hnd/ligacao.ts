@@ -24,7 +24,7 @@
 
 import { FAMILIAS_DO_ATENDIMENTO, type CofreDaLigacao, type FamiliaDoAtendimento } from "../secrets/atendimento.ts";
 import { comTenant } from "../tenant_guard/index.ts";
-import { nomeDaConta, type ContaRecolhida } from "./chatwoot.ts";
+import { tenantDaConta, type ContaRecolhida } from "./chatwoot.ts";
 import { SQL_CONTA, SQL_GUARDAR_CONTA } from "./consultas.ts";
 import { PROVEDORES, type ClienteSql, type ContaDeAtendimento } from "./contrato.ts";
 
@@ -57,7 +57,7 @@ const lerOsTres = (cofre: Pick<CofreDaLigacao, "ler">, tenantId: string) =>
   cofre.ler(FAMILIAS_DO_ATENDIMENTO.map((f) => referencia(f, tenantId)));
 
 export const SQL_LOJA_DO_ATENDIMENTO = `
-  SELECT estado, deleted_at IS NOT NULL AS apagada FROM platform.tenants WHERE id = $1
+  SELECT estado, nome, deleted_at IS NOT NULL AS apagada FROM platform.tenants WHERE id = $1
 `;
 
 export const SQL_TRANCAR_ATENDIMENTO = `SELECT pg_try_advisory_lock(hashtextextended('atendimento:' || $1, 0)) AS tomado`;
@@ -76,10 +76,12 @@ export const SQL_REGISTO_FECHADO = `
    WHERE c.tenant_id = $1 AND t.estado = 'onboarding' AND c.fase IN ('cancelado', 'abandonado', 'rejeitado')
 `;
 
-async function estadoDaLoja(bd: Ligacao, tenantId: string): Promise<string> {
-  const [loja] = await noTenant<{ estado: string; apagada: boolean }>(bd, tenantId, SQL_LOJA_DO_ATENDIMENTO, [tenantId]);
+const estadoDaLoja = async (bd: Ligacao, tenantId: string): Promise<string> => (await lojaDo(bd, tenantId)).estado;
+
+async function lojaDo(bd: Ligacao, tenantId: string): Promise<{ readonly estado: string; readonly nome: string }> {
+  const [loja] = await noTenant<{ estado: string; nome: string; apagada: boolean }>(bd, tenantId, SQL_LOJA_DO_ATENDIMENTO, [tenantId]);
   if (loja === undefined) throw new LigacaoRecusadaError("loja_desconhecida");
-  return loja.apagada ? "encerrado" : loja.estado;
+  return { estado: loja.apagada ? "encerrado" : loja.estado, nome: loja.nome };
 }
 
 async function contaDaLoja(bd: Ligacao, tenantId: string): Promise<ContaDeAtendimento | null> {
@@ -106,15 +108,16 @@ async function comTranca<T>(bd: Ligacao, tenantId: string, trabalho: () => Promi
 export function ligarAtendimento(o: {
   readonly bd: Ligacao;
   readonly cofre: CofreDaLigacao;
-  readonly provisionador: { recolherConta(tenantId: string, conhecida: ContaDeAtendimento | null): Promise<ContaRecolhida> };
+  readonly provisionador: { recolherConta(tenantId: string, conhecida: ContaDeAtendimento | null, nomeDaLoja?: string): Promise<ContaRecolhida> };
   readonly tenantId: string;
 }): Promise<ResultadoDaLigacao> {
   return comTranca(o.bd, o.tenantId, async () => {
     // Antes do Chatwoot: um identificador mal escrito criava lá uma conta de ninguém.
-    if ((await estadoDaLoja(o.bd, o.tenantId)) === "encerrado") throw new LigacaoRecusadaError("loja_encerrada");
+    const loja = await lojaDo(o.bd, o.tenantId);
+    if (loja.estado === "encerrado") throw new LigacaoRecusadaError("loja_encerrada");
     if ((await noTenant(o.bd, o.tenantId, SQL_REGISTO_FECHADO, [o.tenantId])).length > 0) throw new LigacaoRecusadaError("registo_fechado");
     const conhecida = await contaDaLoja(o.bd, o.tenantId);
-    const r = await o.provisionador.recolherConta(o.tenantId, conhecida);
+    const r = await o.provisionador.recolherConta(o.tenantId, conhecida, loja.nome);
     const certos: Record<FamiliaDoAtendimento, string> = {
       chatwoot_bot_token: r.tokenDoBot,
       chatwoot_user_token: r.tokenDoUtilizador,
@@ -205,7 +208,7 @@ export function desfazerAtendimento(o: {
     const contas = new Set(achadas.contas);
     if (registada !== null) {
       const nome = await o.arquivo.nomeDe(registada.accountId);
-      if (nome !== null && nome !== nomeDaConta(o.tenantId)) throw new LigacaoRecusadaError("conta_de_outra");
+      if (nome !== null && tenantDaConta(nome) !== o.tenantId) throw new LigacaoRecusadaError("conta_de_outra");
       if (nome !== null) contas.add(registada.accountId);
     }
     for (const conta of contas) await o.arquivo.apagarConta(conta);

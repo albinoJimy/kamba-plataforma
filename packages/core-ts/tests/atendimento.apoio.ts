@@ -15,7 +15,7 @@ import {
 } from "../src/secrets/index.ts";
 
 export class ChatwootFalso {
-  readonly contas: { id: number; name: string; utilizadores: number[] }[] = [];
+  readonly contas: { id: number; name: string; locale?: string | undefined; utilizadores: number[] }[] = [];
   readonly utilizadores: { id: number; email: string; token: string }[] = [];
   readonly caixas: { id: number; conta: number; name: string; channel_type: string; bot: number | null }[] = [];
   readonly bots: { id: number; name: string; account_id: number | null; token: string; segredo: string; saida: string }[] = [];
@@ -95,6 +95,10 @@ export class ChatwootFalso {
         this.contas.find((c) => c.id === Number(qual))?.utilizadores.push(Number(corpo["user_id"]));
         return {};
       }
+      if (tipo === "accounts" && metodo === "PATCH") {
+        const c = this.contas.find((x) => x.id === Number(qual));
+        return c && Object.assign(c, corpo);
+      }
       if (tipo === "accounts" && metodo === "DELETE") {
         if (!this.contas.some((c) => c.id === Number(qual))) return undefined;
         this.#condenadas.set(Number(qual), this.leiturasAteDesaparecer);
@@ -111,7 +115,7 @@ export class ChatwootFalso {
       if (tipo === "accounts" && metodo === "GET" && (this.permissoesOrfas > 0 || this.quinhentosNaLista-- > 0)) return 500;
       if (tipo === "accounts" && metodo === "GET") return this.contas.map(({ id: i, name }) => ({ id: i, name }));
       if (tipo === "accounts") {
-        const conta = { id: id(), name: String(corpo["name"]), utilizadores: [] };
+        const conta = { id: id(), name: String(corpo["name"]), locale: corpo["locale"] as string | undefined, utilizadores: [] };
         this.contas.push(conta);
         return { id: conta.id };
       }
@@ -136,6 +140,10 @@ export class ChatwootFalso {
     if (tipo === "inboxes" && sub === "set_agent_bot") {
       this.caixas.find((c) => c.id === Number(qual))!.bot = Number(corpo["agent_bot"]);
       return {};
+    }
+    if (tipo === "inboxes" && metodo === "PATCH") {
+      const caixa = this.caixas.find((c) => c.id === Number(qual) && c.conta === Number(conta));
+      return caixa && Object.assign(caixa, corpo);
     }
     if (tipo === "inboxes" && metodo === "GET") return { payload: this.caixas.filter((c) => c.conta === Number(conta)) };
     if (tipo === "inboxes") {
