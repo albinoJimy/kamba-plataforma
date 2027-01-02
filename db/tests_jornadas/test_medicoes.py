@@ -49,6 +49,7 @@ GUIOES = (
 SO_EM_STAGING = {
     "escolhas": "para o `litellm` e le o registo dos Pods",
     "instalacao": "compra enquanto os Pods se trocam",
+    "navegabilidade": "mede as 40 frases com o modelo verdadeiro",
     "passagem_falhada": "para o Chatwoot",
     "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
     "passagem_com_motivo": "para o Chatwoot",
