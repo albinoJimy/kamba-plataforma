@@ -488,6 +488,10 @@ export const MARCAS: Readonly<Record<string, readonly [dito: string, comparar: s
   confianca_baixa: ["leu-se mal", "Veja se consegue ler. Costuma ser a fotografia, e não o dono."],
   ilegivel: ["não se conseguiu ler", "Veja se consegue ler. Se não, peça outro: costuma ser a fotografia, e não o dono."],
   visao_recusada: ["o sistema não o pôde ler sozinho", "Leia os quatro documentos. Ninguém os leu antes de si."],
+  fonte_divergente: ["a entidade oficial tem outro nome para este número", "Compare o nome do documento com o da entidade. Se for de outra pessoa ou empresa, recuse."],
+  fonte_sem_registo: ["a entidade oficial não conhece este número", "Veja se o número se leu bem. Se estiver certo, o documento pode ser falso."],
+  fonte_inactivo: ["a entidade oficial diz que está suspenso ou já não vale", "O documento pode ser verdadeiro. O dono tem de o regularizar com a entidade."],
+  fonte_indisponivel: ["a entidade oficial não respondeu", "Ninguém confirmou o documento com a entidade. Confirme-o à mão antes de decidir."],
   orcamento_excedido: ["o sistema não o acabou de ler", "Leia os quatro documentos. O sistema pode não os ter lido todos."],
 };
 const marcasDe = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map(texto) : []);

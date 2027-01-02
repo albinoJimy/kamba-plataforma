@@ -73,9 +73,9 @@ const RECOMENDACAO_DO_KYC: Readonly<Record<RecomendacaoDoKyc, Recomendacao>> = {
   investigar: "investigar",
 };
 
-/** A prioridade de um caso de KYC: regra dura 1, *score* alto 2, o resto 5. */
+/** A prioridade de um caso de KYC: regra dura 1, *score* alto 2, o resto 5. A entidade dar outro nome vale uma regra dura (KAM-696). */
 export function prioridadeDoKyc(marcas: readonly Marca[], score: number): number {
-  if (marcas.some((m) => (REGRAS_DURAS as readonly string[]).includes(m))) return PRIORIDADES.regraDura;
+  if (marcas.some((m) => m === "fonte_divergente" || (REGRAS_DURAS as readonly string[]).includes(m))) return PRIORIDADES.regraDura;
   if (score >= SCORE_DE_RISCO_ALTO) return PRIORIDADES.scoreAlto;
   return PRIORIDADES.normal;
 }

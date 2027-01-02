@@ -61,6 +61,11 @@ O que olhar em cada razão:
 | `actividade_incoerente` | a actividade do alvará e a categoria da loja |
 | `confianca_baixa` | leu-se mal, ou o papel não tem as etiquetas que conhecemos. Costuma ser a fotografia, e não o dono |
 | `ilegivel` | três ficheiros do mesmo documento não se leram (KAM-692). **Nenhum dado dele foi conferido**: compara tu o NIF, o nome e a validade com o resto. Se também não o lês, `pedir-documento` |
+| `fonte_…` | a resposta da entidade oficial (KAM-696). Nenhuma está ligada, e por isso ainda não aparece |
+
+**Confirma o NIF com a AGT antes de aprovar** (*proposta*, KAM-696). Abre a [consulta de NIF do Portal do Contribuinte](https://portaldocontribuinte.minfin.gov.ao/consultar-nif-do-contribuinte), escreve à mão o NIF
+que está no documento e compara o nome e o estado. Escreve no motivo só o resultado, por exemplo «NIF visto na AGT: activo, nome igual», sem o número. Com outro nome, ou sem registo, não aproves. **Com o NIF suspenso, não
+aproves sem perguntar ao fundador**: a regra está por decidir. Se o portal não responder, tenta mais tarde. Uma consulta por caso, feita por uma pessoa: nenhum programa nosso lê aquela página.
 
 ## 3. O que acontece a seguir
 

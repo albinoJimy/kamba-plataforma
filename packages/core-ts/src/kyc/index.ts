@@ -27,6 +27,7 @@ export {
   type Formas,
   type Validado,
 } from "./extracao.ts";
+export { PRAZO_DA_FONTE_MS, consultarFontes, marcaDaResposta, type FonteOficial, type RespostaDaFonte } from "./fontes.ts";
 export { EDITORES, detectarFormato, dhash, hamming, softwareDeEdicao, softwareDoJpeg } from "./forense.ts";
 export { AprovacaoEmMemoria, CasosEmMemoria, FilaEmMemoria, VerificacoesEmMemoria, type CasoEmMemoria } from "./memoria.ts";
 export {

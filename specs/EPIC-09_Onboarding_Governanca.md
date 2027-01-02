@@ -154,6 +154,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-691](tickets/KAM-691.md) | Um pedido recusado deixa de mandar enviar o documento outra vez | fix | S | P2 | — |
 | [KAM-692](tickets/KAM-692.md) | Ao terceiro documento ilegível, o registo da loja vai a uma pessoa em vez de ser recusado | fix | S | P1 | — |
 | [KAM-693](tickets/KAM-693.md) | Um cartão de NIF sem dois pontos depois do rótulo também se lê | fix | S | P1 | — |
+| [KAM-696](tickets/KAM-696.md) | Um documento de uma loja nova pode confirmar-se com a entidade que o emite, quando ela deixar | feature | S | P2 | KAM-531 |
 
 ---
 

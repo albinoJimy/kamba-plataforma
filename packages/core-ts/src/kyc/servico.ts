@@ -21,6 +21,7 @@ import { detectarFormato, dhash, softwareDeEdicao, softwareDoJpeg } from "./fore
 import { validarCampos, type Formas, FORMAS_POR_OMISSAO } from "./extracao.ts";
 import { PaginasAMaisError } from "./conversor.ts";
 import { descodificarPng, FicheiroInvalidoError } from "./png.ts";
+import { consultarFontes, type FonteOficial } from "./fontes.ts";
 import { avaliar, motivoPublico, type Avaliacao, type DocumentoLido, type MotivoPublico } from "./regras.ts";
 import {
   CAMPOS_EXIGIDOS,
@@ -156,6 +157,8 @@ export interface DependenciasDoKyc {
   readonly relogio?: Relogio;
   readonly limiares?: Limiares;
   readonly formas?: Formas;
+  /** Quem confirma os documentos com a entidade que os emite (KAM-696). Sem nenhuma, nada se pergunta. */
+  readonly fontes?: readonly FonteOficial[];
 }
 
 /** A data em `Africa/Luanda`, `aaaa-mm-dd`. */
@@ -368,8 +371,17 @@ export class ServicoKyc {
         marcas: [...new Set([...v.flags.filter((m) => m !== "ilegivel" || esgotados.has(tipo)), ...doFicheiro])],
       };
     }
+    // Um `k1_ok` que só espera pelo aceite volta aqui em cada volta do lote: já se perguntou, e não se pergunta outra vez.
+    const fontes = [...ultimas.values()].every((v) => v.resultado === "k1_ok") ? [] : (d.fontes ?? []);
+    const daFonte = await consultarFontes(fontes, documentos, this.#l);
+    if (fontes.length > 0) {
+      // A resposta demora, e entretanto o dono pode ter mandado outro ficheiro: decide-se sobre o que há agora.
+      const visto = (vs: readonly Verificacao[]): string => vs.map((v) => `${v.id}:${v.tipo}:${v.resultado}`).join();
+      if (visto(await d.verificacoes.doCaso(onboardingId)) !== visto(todas)) return this.decidir(onboardingId);
+    }
     const avaliacao = avaliar({
       documentos,
+      daFonte,
       nifHmacDeclarado: caso.nifHmac,
       anelDoNif: d.anelDoNif,
       categoriaDeclarada: caso.categoriaDeclarada,

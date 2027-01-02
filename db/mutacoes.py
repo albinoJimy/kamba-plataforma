@@ -14682,8 +14682,8 @@ MUTACOES = [
      "tests_integracao"),
     # ------------------------------------------------------------- KAM-692 e 693
     ("documentos: um ilegivel aprova-se sozinho", "packages/core-ts/src/kyc/regras.ts",
-     ' || marcas.has("ilegivel");',
-     ";",
+     "...OUTRAS_MARCAS, ...MARCAS_DA_FONTE];",
+     '...OUTRAS_MARCAS.filter((m) => m !== "ilegivel"), ...MARCAS_DA_FONTE];',
      "tests_integracao"),
     ("documentos: o terceiro ilegivel deixa o registo parado", "packages/core-ts/src/kyc/servico.ts",
      "      ultimas.set(t, ilegiveis.at(-1)!);\n",

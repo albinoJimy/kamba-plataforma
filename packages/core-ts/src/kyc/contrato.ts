@@ -117,9 +117,16 @@ export const OUTRAS_MARCAS = ["visao_recusada", "orcamento_excedido", "ilegivel"
 
 export type RegraDura = (typeof REGRAS_DURAS)[number];
 export type RegraPonderada = (typeof REGRAS_PONDERADAS)[number];
-export type Marca = RegraDura | RegraPonderada | (typeof OUTRAS_MARCAS)[number];
+/**
+ * O que uma fonte oficial respondeu de mau (KAM-696, `./fontes.ts`). Vão à fila com o caso e **nunca** à
+ * `kyc_check.flags`: são do caso, e não do ficheiro.
+ */
+export const MARCAS_DA_FONTE = ["fonte_divergente", "fonte_sem_registo", "fonte_inactivo", "fonte_indisponivel"] as const;
 
-export const MARCAS: readonly Marca[] = [...REGRAS_DURAS, ...REGRAS_PONDERADAS, ...OUTRAS_MARCAS];
+export type MarcaDaFonte = (typeof MARCAS_DA_FONTE)[number];
+export type Marca = RegraDura | RegraPonderada | (typeof OUTRAS_MARCAS)[number] | MarcaDaFonte;
+
+export const MARCAS: readonly Marca[] = [...REGRAS_DURAS, ...REGRAS_PONDERADAS, ...OUTRAS_MARCAS, ...MARCAS_DA_FONTE];
 
 /**
  * A versão das regras. Vai em cada `kyc_check.versao_regras`.
@@ -129,7 +136,7 @@ export const MARCAS: readonly Marca[] = [...REGRAS_DURAS, ...REGRAS_PONDERADAS, 
  * dizer com que regras foi decidido. A *eval* do conjunto sintético prende esta
  * versão — mudá-la sem a correr de novo é um ensaio vermelho.
  */
-export const VERSAO_DAS_REGRAS = "1.1.0";
+export const VERSAO_DAS_REGRAS = "1.2.0";
 
 /** Os limiares. Todos *proposta*. Ver a nota do módulo. */
 export interface Limiares {

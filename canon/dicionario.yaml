@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.402"
+versao_dicionario: "1.403"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16847,6 +16847,25 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.57"
+    conceito: "Resposta má de uma fonte oficial"
+    canonico: "MarcaDaFonte ∈ {fonte_divergente, fonte_sem_registo, fonte_inactivo, fonte_indisponivel}"
+    literais:
+      - "MarcaDaFonte"
+      - "fonte_divergente"
+      - "fonte_sem_registo"
+      - "fonte_inactivo"
+      - "fonte_indisponivel"
+    nomes:
+      - "MarcaDaFonte"
+      - "fonte_divergente"
+      - "fonte_sem_registo"
+      - "fonte_inactivo"
+      - "fonte_indisponivel"
+    nomes_nota:
+      - "review_case.motivo_interno"
+      - "kyc_check.flags"
+    variantes_literais: []
+  - seccao: "3.57"
     conceito: "Objecto do documento"
     canonico: "kyc_check.doc_ref, a chave do STO, com starts_with(doc_ref, 't/' \|\| tenant_id \|\| '/kyc_documento/')"
     literais:
@@ -16881,11 +16900,11 @@ entradas:
     variantes_literais: []
   - seccao: "3.57"
     conceito: "Versão das regras"
-    canonico: "kyc_check.versao_regras, SemVer; VERSAO_DAS_REGRAS = 1.1.0"
+    canonico: "kyc_check.versao_regras, SemVer; VERSAO_DAS_REGRAS = 1.2.0"
     literais:
       - "kyc_check.versao_regras"
       - "VERSAO_DAS_REGRAS"
-      - "1.1.0"
+      - "1.2.0"
     nomes:
       - "kyc_check.versao_regras"
       - "VERSAO_DAS_REGRAS"
@@ -47267,6 +47286,15 @@ dominios:
       - "pendente"
     seccao: "3.57"
     conceito: "Resultado de uma verificação"
+    so_no_registo: false
+  - coluna: "MarcaDaFonte"
+    valores:
+      - "fonte_divergente"
+      - "fonte_sem_registo"
+      - "fonte_inactivo"
+      - "fonte_indisponivel"
+    seccao: "3.57"
+    conceito: "Resposta má de uma fonte oficial"
     so_no_registo: false
   - coluna: "MotivoPublico"
     valores:

@@ -16,11 +16,14 @@ import { Nif } from "../inscricao/identificadores.ts";
 
 import {
   CAMPOS_EXIGIDOS,
+  MARCAS_DA_FONTE,
+  OUTRAS_MARCAS,
   REGRAS_DURAS,
   TIPOS_DE_DOCUMENTO,
   type Campos,
   type Limiares,
   type Marca,
+  type MarcaDaFonte,
   type NomeDoCampo,
   type Recomendacao,
   type Resultado,
@@ -155,6 +158,8 @@ export interface EntradaDasRegras {
   /** A data de hoje em `Africa/Luanda`, `aaaa-mm-dd`. */
   readonly hoje: string;
   readonly limiares: Limiares;
+  /** O que as fontes oficiais responderam de mau (KAM-696). */
+  readonly daFonte?: readonly MarcaDaFonte[];
 }
 
 export interface Avaliacao {
@@ -176,7 +181,7 @@ function nifCorresponde(valor: string, entrada: EntradaDasRegras): boolean {
 /** Aplica as regras. Ver a nota do módulo. */
 export function avaliar(entrada: EntradaDasRegras): Avaliacao {
   const { documentos: d, limiares: l } = entrada;
-  const marcas = new Set<Marca>();
+  const marcas = new Set<Marca>(entrada.daFonte);
   for (const tipo of TIPOS_DE_DOCUMENTO) for (const m of d[tipo].marcas) marcas.add(m);
 
   // nif_divergente: o do cartão e, se o alvará o trouxer, o do alvará.
@@ -225,9 +230,8 @@ export function avaliar(entrada: EntradaDasRegras): Avaliacao {
   }
 
   const lista = [...marcas].sort();
-  const dura = lista.some((m) => (REGRAS_DURAS as readonly string[]).includes(m));
-  const fila =
-    dura || score >= l.scoreDaFila || marcas.has("visao_recusada") || marcas.has("orcamento_excedido") || marcas.has("ilegivel");
+  const semScore: readonly string[] = [...REGRAS_DURAS, ...OUTRAS_MARCAS, ...MARCAS_DA_FONTE];
+  const fila = score >= l.scoreDaFila || lista.some((m) => semScore.includes(m));
   return { marcas: lista, score, resultado: fila ? "fila" : "k1_ok", recomendacao: recomendar(lista, fila) };
 }
 
@@ -242,14 +246,19 @@ const SINAIS_DE_FRAUDE: readonly Marca[] = [
   "software_de_edicao",
   "nome_titular_divergente",
   "actividade_incoerente",
+  "fonte_divergente",
+  "fonte_sem_registo",
+  // Não é sinal de fraude: é o que falta confirmar à mão, e sem isto a recomendação era «aprovar».
+  "fonte_indisponivel",
 ];
+
+/** As que o dono resolve: com outro papel, ou a pôr-se em dia com a entidade. */
+const CORRIGIVEIS: readonly Marca[] = ["alvara_expirado", "iban_invalido", "confianca_baixa", "ilegivel", "fonte_inactivo"];
 
 function recomendar(marcas: readonly Marca[], fila: boolean): Recomendacao {
   if (!fila) return "aprovar";
   if (marcas.some((m) => SINAIS_DE_FRAUDE.includes(m))) return "investigar";
-  if (marcas.some((m) => m === "alvara_expirado" || m === "iban_invalido" || m === "confianca_baixa" || m === "ilegivel")) {
-    return "pedir_documentos";
-  }
+  if (marcas.some((m) => CORRIGIVEIS.includes(m))) return "pedir_documentos";
   return "aprovar";
 }
 
