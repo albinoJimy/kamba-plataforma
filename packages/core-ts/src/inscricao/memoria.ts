@@ -45,7 +45,7 @@ import type {
   RepositorioDeOtp,
   Relogio,
 } from "./contrato.ts";
-import { CasoDuplicadoError, ChaveReutilizadaError, faseViva } from "./contrato.ts";
+import { CasoDuplicadoError, ChaveReutilizadaError, FASES_POR_PROVAR, faseViva, reservaONif } from "./contrato.ts";
 
 // Reexportados porque este módulo era o dono deles até a revisão adversarial
 // mostrar que o adaptador SQL também os tem de lançar: a classe é contrato, e
@@ -84,7 +84,7 @@ export class CasosEmMemoria implements RepositorioDeCasos {
 
   async porNifHmac(hmac: string): Promise<Caso | null> {
     for (const caso of this.#porId.values()) {
-      if (caso.nifHmac === hmac && faseViva(caso.fase)) return caso;
+      if (caso.nifHmac === hmac && reservaONif(caso.fase)) return caso;
     }
     return null;
   }
@@ -120,6 +120,10 @@ export class CasosEmMemoria implements RepositorioDeCasos {
     }
     const vivo = await this.porNifHmac(novo.nif.hmac);
     if (vivo !== null) throw new CasoDuplicadoError();
+    // O `onboarding_nif_por_provar` da base: o mesmo NIF com o mesmo telefone é o mesmo registo.
+    const igual = (c: Caso): boolean =>
+      c.nifHmac === novo.nif.hmac && c.telefoneHmac === novo.telefone.hmac && FASES_POR_PROVAR.includes(c.fase);
+    if ([...this.#porId.values()].some(igual)) throw new CasoDuplicadoError();
 
     // O id é sequencial com a forma de UUID e **não** aleatório: um duplo com
     // ids aleatórios dava diffs de evidência diferentes a cada corrida, e a
@@ -154,6 +158,10 @@ export class CasosEmMemoria implements RepositorioDeCasos {
   async marcarFase(id: string, fase: Fase): Promise<boolean> {
     const caso = this.#porId.get(id);
     if (caso === undefined) return false;
+    if (reservaONif(fase)) {
+      const dono = await this.porNifHmac(caso.nifHmac);
+      if (dono !== null && dono.id !== id) throw new CasoDuplicadoError();
+    }
     this.#porId.set(id, { ...caso, fase });
     return true;
   }

@@ -19,7 +19,7 @@
    das pessoas ficam presas a ele, e mudá-lo obriga a inscrevê-las outra vez. Aparece também na lista pública de certificados, e por isso não diz nada que não se queira público.
 2. Instalar o `wireguard-tools` no servidor. Se o fornecedor tiver uma *firewall* à parte, abrir nela a porta UDP do passo 3.
 3. No `no.env`, `KAMBA_PORTA_DAS_PESSOAS` (por exemplo `51830`, *proposta*) e `KAMBA_DOMINIO_DA_GESTAO`. Correr o `instalar.sh`, que abre a porta e pede o certificado.
-4. Se o segundo comando do passo 5 disser que falta a senha da página, em `staging` corre-se o `python -m k3s_staging segredos`, que pede a frase do
+4. Se o segundo comando do passo 5 disser que falta uma das senhas da página, em `staging` corre-se o `python -m k3s_staging segredos`, que pede a frase do
    fundador, e instala-se a versão outra vez. Em produção a página ainda não vai na versão.
 5. Correr os dois comandos do §3, por esta ordem: o da rede com o primeiro aparelho, e o da página com a lista **vazia**. Sem o segundo a página está
    desligada, e a pessoa pára no passo 7 do §2.
@@ -81,5 +81,7 @@ Para fechar tudo: `--retirar` em cada um dos dois. A chave do servidor fica guar
 | A página diz que agora não dá para ver os casos | Espera um minuto. Se for urgente, usa a consola |
 | «a pagina nao aceita esta lista» | Uma linha mal copiada. O comando diz o número dela, e a lista anterior continua a valer |
 | «a pagina nao subiu, e ficou desligada» | O registo que o comando mostra diz porquê. Mais comum: a senha da base. A consola continua a servir |
+| A página abre, mas ao responder diz que agora não dá para responder aqui | O `gestao-porteiro`, que confere as assinaturas, está em baixo. Nada mudou. Se for urgente, usa a consola |
+| A página diz que não sabe se a resposta ficou | Vê o caso daqui a um minuto. Se ainda lá estiver, responde outra vez |
 | A página recusa toda a gente, e o registo do serviço diz `gestao_nao_arranca` | Ligada, mas sem conseguir abrir: a senha da base mudou, ou a lista tem uma linha má. Tenta outra vez de 30 em 30 segundos, e não pára a loja |
 | «a pagina nao esta de pe» | Corre com `--retirar`, e depois outra vez com a lista |

@@ -142,7 +142,7 @@ sequenceDiagram
 
 | # | Passo | Como é automatizado | Intervenção humana (só por excepção) | Tempo-alvo (*proposta*) |
 |---|---|---|---|---|
-| 1 | Entrada e registo | Formulário com NIF, telefone, categoria; validação de formato; detecção de duplicados por NIF, telefone, dispositivo e IP; limites de taxa e desafio anti-bot | Duplicado ambíguo | 5 min |
+| 1 | Entrada e registo | Formulário com NIF, telefone, categoria; validação de formato; detecção de duplicados por NIF, telefone, dispositivo e IP (só um registo com o telefone provado reserva o NIF: KAM-662); limites de taxa e desafio anti-bot | Duplicado ambíguo | 5 min |
 | 2 | Prova de posse do telefone | OTP por SMS (agregador local) ou por WhatsApp; o número ligado depois pelo ES tem de coincidir com o telefone do dono | Falha repetida de OTP | 2 min |
 | 3 | KYC K1 automático | Carregamento de NIF, alvará e BI; OCR/visão extrai campos e compara com os declarados; consistência entre nome, NIF e alvará; *score* de risco | Confiança de OCR baixa; incoerência; risco alto | 10 min + ≤ 1 dia útil se for à fila |
 | 4 | Screening de categoria | Classificador (LLM barato + regras Meta ∪ lei; §8) sobre categoria declarada e títulos de produtos: **permitida** aprova, **bloqueada** rejeita com motivo, **condicional** vai à fila | Só categorias condicionais e recursos | imediato |

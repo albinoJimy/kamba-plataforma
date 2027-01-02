@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K10** |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Cenário | Fuga, acesso indevido, credencial em posse de terceiro, ou comprometimento confirmado ou suspeito |
 | Severidade | **P1** à entrada; a classe final (P1–P4) dá-a a triagem do procedimento |
 | Alertas que o activam | `tool_com_dados_de_outro` e `resposta_com_fuga_travada` (P2, KAM-600): são **tentativas travadas**, e a triagem diz se são um incidente. Ver §1 |
@@ -97,6 +97,15 @@ cursor.connection used` aparece sempre e não quer dizer nada: conta o código d
 nó: por isso é um `exec`, e não um Job que leia sozinho. O extracto é prova: o destino é o do §3, passo 5. O
 `breakglass`, que mostra as sessões de uma chave, não corre aqui: lê com o `kamba_batch`.
 
+**Quem decidiu na página dos gestores** (KAM-654): no mesmo Pod, antes de o apagar. Confere cada assinatura com a lista de chaves do servidor, e diz
+se falta alguma que a auditoria guarda. Sai com 2 se alguma não conferir.
+
+```bash
+kubectl -n $N exec -i job/$J -- /bin/sh /run/kamba/lancador.sh python db/assinaturas.py \
+  --pagina https://<nome-da-pagina>:8443 --pessoas - < /etc/kamba/pagina-dos-gestores/pessoas
+```
+`não verificado` em `staging`. Correu nos ensaios, contra um PostgreSQL real. Traz os motivos escritos pelas pessoas: trata-se como o extracto.
+
 ```bash
 # Há um segredo no repositório ou numa árvore copiada? Sai 0 limpo, 1 achados.
 cd tools && python -m scan_secrets --root .. tree
@@ -171,3 +180,4 @@ canais da [lista de contactos](../seguranca/contactos_incidentes.md), por papel.
 | 1.1 | Dezembro 2026 | **KAM-600**: os dois alertas que activam este runbook, e o que cada um diz. | Equipa KAMBÁ (redigido por agente) |
 | 1.2 | Dezembro 2026 | **KAM-601**: o §2 diz onde se lê a auditoria. Até aqui não havia sítio nenhum. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | **KAM-601**: os comandos do §2 correram em `staging`, e o aviso que mostram não é uma falha. | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Janeiro 2027 | **KAM-654**: o §2 diz como se conferem as decisões assinadas na página dos gestores. | Equipa KAMBÁ (redigido por agente) |

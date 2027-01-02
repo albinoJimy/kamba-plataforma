@@ -49,6 +49,7 @@ import {
   FLAGS,
   ORIGENS,
   faseViva,
+  reservaONif,
   type Caso,
   type CasoNovo,
   type Contadores,
@@ -179,8 +180,8 @@ export const SQL_ACUMULAR_ACTIVO = `
   UPDATE platform.onboarding_case SET owner_active_seconds = owner_active_seconds + $2
    WHERE id = $1 RETURNING owner_active_seconds`;
 
-/** Os dois índices únicos que um `INSERT` do caso pode bater. */
-const INDICE_DO_NIF = "onboarding_nif_vivo";
+/** Os índices únicos que um caso pode bater: o NIF reservado, e o mesmo registo duas vezes por provar (KAM-662). */
+const INDICES_DO_NIF: readonly (string | undefined)[] = ["onboarding_nif_vivo", "onboarding_nif_por_provar"];
 const INDICE_DA_CHAVE = "onboarding_case_chave_idem_uq";
 
 // ------------------------------------------------------------------ a leitura
@@ -294,9 +295,9 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
     numaLigacaoDaInscricao(pool, async (bd) => {
       if (!HMAC.test(hmac)) return null;
       const pares = await linhas(bd, SQL_CASO_VIVO_POR_NIF, [hmac]);
-      // O índice único dá no máximo um vivo. O `faseViva` repete o predicado
+      // O índice único dá no máximo um. O `reservaONif` repete o predicado
       // sobre o que a RLS leu: o caso pode ter morrido entre os dois tempos.
-      const [caso] = (await lerPares(bd, pares)).filter((c) => faseViva(c.fase));
+      const [caso] = (await lerPares(bd, pares)).filter((c) => reservaONif(c.fase));
       return caso ?? null;
     });
 
@@ -419,7 +420,7 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
         // **A corrida de dois pedidos**, com o índice a decidir. Pelo NIF: o
         // outro criou o caso vivo primeiro, e o `Registo` recupera. Pela chave:
         // o outro pedido é este repetido, e responde-se o que ele criou.
-        if (constraint === INDICE_DO_NIF) throw new CasoDuplicadoError();
+        if (INDICES_DO_NIF.includes(constraint)) throw new CasoDuplicadoError();
         if (constraint === INDICE_DA_CHAVE) {
           const outro = await repetir();
           if (outro !== null) return outro;
@@ -429,8 +430,14 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
     },
 
     async marcarFase(id: string, fase: Fase) {
-      const r = await noCaso(id, (tx) => linhas(tx, SQL_MARCAR_FASE, [id, fase]));
-      return r !== null && r.length > 0;
+      try {
+        const r = await noCaso(id, (tx) => linhas(tx, SQL_MARCAR_FASE, [id, fase]));
+        return r !== null && r.length > 0;
+      } catch (erro) {
+        const { code, constraint } = codigoPg(erro);
+        if (code === "23505" && INDICES_DO_NIF.includes(constraint)) throw new CasoDuplicadoError();
+        throw erro;
+      }
     },
 
     async acrescentarFlag(id: string, flag: Flag) {

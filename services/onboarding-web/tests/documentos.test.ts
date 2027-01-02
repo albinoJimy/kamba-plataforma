@@ -34,7 +34,7 @@ const ESTADO: EstadoDoRegisto = {
   recurso: null,
 };
 
-function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; semCodigos?: boolean; ligar?: boolean; registo?: Registo } = {}) {
+function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; concluir?: boolean; semCodigos?: boolean; ligar?: boolean; registo?: Registo } = {}) {
   const visto: string[] = [];
   const sms: unknown[][] = [];
   const app = rotasDosDocumentosDoDono({
@@ -67,7 +67,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
         return { onboardingId: REGISTO, envio: Promise.reject(new Error("sem SMS")) };
       },
       podeConferirVolta: async () => o.notas === undefined,
-      concluirOtp: async (id) => (visto.push(`concluir:${id}`), true),
+      concluirOtp: async (id) => (visto.push(`concluir:${id}`), o.concluir ?? true),
     },
     otp: { disponivel: !o.semCodigos, verificar: async (_id, codigo) => (codigo === "123456" ? "acertou" : codigo === "000000" ? "sem_desafio" : "errou") as never },
     ligar: o.ligar ?? true,
@@ -278,6 +278,12 @@ describe("KAM-538: o dono volta dias depois para ver o estado", () => {
     }));
     for (const r of respostas) assert.deepEqual(r, [200, '{"certo":false}', null]);
     assert.deepEqual(visto, []);
+  });
+
+  it("KAM-662: um registo que perdeu o NIF para outro telefone não abre por aqui", async () => {
+    const { app } = montar({ concluir: false });
+    const r = await pedir(app, "/api/voltar/codigo", { referencia: daVolta(), codigo: "123456" });
+    assert.deepEqual([r.status, await r.json(), r.headers.get("set-cookie")], [200, { certo: false }, null]);
   });
 
   it("uma referência de outro fim, ou mexida, não chega ao código", async () => {

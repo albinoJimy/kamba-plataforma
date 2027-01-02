@@ -86,8 +86,8 @@ class Servico:
 
 
 #: Os tres servicos de ensaio. **Nenhum nome leva digitos**: a `Oferta` do
-#: *renderer* recusa um nome com marca de moeda ou valor monetario, e um nome
-#: terminado em digitos colava-se ao numero seguinte (ver o `_PRECO_NO_NOME`).
+#: *renderer* recusa um nome com marca de moeda ou valor monetario (ver o
+#: `_PRECO_NO_NOME`), e os ensaios leem os numeros do texto.
 CATALOGO: Final = (
     Servico("srv-corte", "Corte de cabelo", 30, "fixo", 250_000),
     Servico("srv-coloracao", "Coloracao", 90, "a_partir_de", 800_000),

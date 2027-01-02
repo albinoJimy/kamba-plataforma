@@ -103,7 +103,7 @@ E o da pagina dos gestores (KAM-651). **Existe sempre**, porque a revisao 0224 l
     kamba_gestao    abre e le uma lista do que a KAMBA decide a mao, e nao decide
                     nada. Nenhum privilegio de tabela.
 
-E o do processo que decide por ela (KAM-654, revisao 0226), nas mesmas condicoes:
+E o do processo que decide por ela (KAM-654, revisao 0228), nas mesmas condicoes:
 
     kamba_gestao_porteiro   executa a `gestao_decidir`, e mais nada.
 """

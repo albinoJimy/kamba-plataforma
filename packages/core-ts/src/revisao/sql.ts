@@ -202,6 +202,15 @@ export const SQL_CONTAS_POR_CONFIRMAR = `SELECT count(DISTINCT v.tenant_id)::int
   WHERE v.especie = 'conta_por_confirmar' AND NOT EXISTS (
     SELECT 1 FROM platform.v_casos_por_ver s WHERE s.tenant_id = v.tenant_id AND s.especie = 'loja_suspensa')`;
 
+/**
+ * Destas, as que mudaram há mais de uma hora: pela regra do fundador (2027-01-01), é altura de suspender (KAM-664). A hora
+ * conta-se da mudança, e não de quando o lote lhe abriu o caso: com o lote parado, o caso nasce tarde.
+ */
+export const SQL_CONTAS_POR_SUSPENDER = `${SQL_CONTAS_POR_CONFIRMAR}
+  AND least(v.desde, (SELECT s.ocorrido_em FROM platform.review_case c JOIN platform.ts_signal s ON s.tenant_id = c.tenant_id
+                       AND c.motivo_codigo = concat('sancao_suspensao:conta.', s.id::text)
+                      WHERE c.id = v.caso_id)) < now() - interval '1 hour'`;
+
 export const SQL_CONTADORES = `SELECT r.tipo, split_part(r.motivo_codigo, ':', 1) AS motivo, d.decisao, count(*)::int AS n
   FROM platform.review_case r
   LEFT JOIN LATERAL (

@@ -36,8 +36,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0226"
-down_revision = "0225"
+revision = "0228"
+down_revision = "0227"
 branch_labels = None
 depends_on = None
 # So acrescenta. A pagina anterior ignora a `vista`. O papel cria-o o `db/bootstrap.py`, que corre antes em cada instalacao.

@@ -23,8 +23,8 @@ muda com o tempo, e o aviso e sobre os valores do registo.
 
 ## E o nome que a `Oferta` recusa
 
-Um nome que a propria `Oferta` recusa (`NomeComPrecoError`: moeda, quatro ou
-mais digitos seguidos, um nome que acaba em digito) nao chega a ter linha, e o
+Um nome que a propria `Oferta` recusa (`NomeComPrecoError`: moeda, ou um
+numero que se le como preco, KAM-667) nao chega a ter linha, e o
 Vendedor segue pelo bloco invalido antes da guarda: o artigo tambem nao sai.
 **Leva aviso**, por decisao do fundador de 2026-12-04, que vai alem da letra do
 criterio 1. A pergunta faz-se a `Oferta`, e nao a uma copia do padrao dela.

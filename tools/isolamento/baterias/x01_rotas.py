@@ -2161,7 +2161,7 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "8",
+            "9",
             "As quatro series do dicionario §3.61, com as do §3.141, §3.156, §3.177 e §3.237, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),

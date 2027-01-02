@@ -207,7 +207,7 @@ describe("a inscrição na base (KAM-236)", () => {
     ).rows[0];
     assert.ok(linha, "o caso esta na base");
     assert.equal(linha.fase, "otp_pendente");
-    assert.equal(linha.chave_idem, chave);
+    assert.ok(linha.chave_idem.startsWith(`${chave}.`), "a chave leva o resumo do NIF e do telefone (KAM-662)");
     const caso = { tenantId: linha.tenant_id, onboardingId: id };
     assert.equal(decifrarDadoDoCaso(ANEL_DOS_DADOS, caso, "nif_enc", linha.nif_enc), nif);
     assert.equal(decifrarDadoDoCaso(ANEL_DOS_DADOS, caso, "email_enc", linha.email_enc), "ensaio@exemplo.invalid");
@@ -251,6 +251,7 @@ describe("a inscrição na base (KAM-236)", () => {
       );
       assert.equal(outro[0]?.["n"], 0, "com o contexto de outro tenant, zero linhas");
       const caso = await m.casos.porId(id);
+      assert.equal(await m.registo.concluirOtp(id), true);
       const porNif = await ligacao.query("SELECT * FROM platform.registo_caso_vivo_por_nif($1)", [caso!.nifHmac]);
       assert.deepEqual(porNif.fields.map((f) => f.name), ["id", "tenant_id"], "so o caso e o tenant");
       assert.equal(porNif.rowCount, 1);
@@ -262,6 +263,28 @@ describe("a inscrição na base (KAM-236)", () => {
     // Um caso morto deixa de se encontrar pelo NIF.
     await m.casos.marcarFase(id, "abandonado");
     assert.equal(await m.casos.porNifHmac((await m.casos.porId(id))!.nifHmac), null);
+  });
+
+  it("KAM-662: dois telefones por provar com o mesmo NIF, e só um fica com ele, mesmo ao mesmo tempo", async () => {
+    const m = processo(novoPool());
+    const nif = nifDeEnsaio();
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const aceite = await m.registo.inscrever(await pedido(m, { nif, telefone: telefoneDeEnsaio(), chave: `kam-662-${randomUUID()}` }));
+      ids.push(lerReferencia("ticket", aceite.referencia, [ASSINATURA, null], m.relogio));
+    }
+    casosCriados.push(...ids);
+    assert.notEqual(ids[0], ids[1]);
+    const nifHmac = (await m.casos.porId(ids[0]!))!.nifHmac;
+    assert.equal(await m.casos.porNifHmac(nifHmac), null, "nenhum reserva ainda o NIF");
+    const provas = await Promise.all(ids.map((id) => m.registo.concluirOtp(id)));
+    assert.deepEqual([...provas].sort(), [false, true]);
+    const ganhou = ids[provas.indexOf(true)]!;
+    assert.equal((await m.casos.porNifHmac(nifHmac))?.id, ganhou);
+    assert.equal(await m.registo.concluirOtp(ids[provas.indexOf(false)]!), false, "nem a segunda vez");
+    // E um terceiro telefone já não abre registo.
+    const aceite = await m.registo.inscrever(await pedido(m, { nif, telefone: telefoneDeEnsaio(), chave: `kam-662-${randomUUID()}` }));
+    assert.equal(lerReferencia("ticket", aceite.referencia, [ASSINATURA, null], m.relogio), ganhou);
   });
 
   it("KAM-236: trinta verificações concorrentes de dois processos comparam no máximo cinco, e o código certo depois não entra", async () => {
@@ -295,8 +318,8 @@ describe("a inscrição na base (KAM-236)", () => {
     const chave = `kam-236-${randomUUID()}`;
     const outroNif = nifDeEnsaio();
     const [c, d] = await Promise.all([
-      um.registo.inscrever(await pedido(um, { nif: outroNif, telefone: telefoneDeEnsaio(), chave })),
-      dois.registo.inscrever(await pedido(dois, { nif: outroNif, telefone: telefoneDeEnsaio(), chave })),
+      um.registo.inscrever(await pedido(um, { nif: outroNif, telefone, chave })),
+      dois.registo.inscrever(await pedido(dois, { nif: outroNif, telefone, chave })),
     ]);
     const [idc, idd] = [c, d].map((x) => lerReferencia("ticket", x.referencia, [ASSINATURA, null], um.relogio));
     casosCriados.push(idc!, idd!);
@@ -332,7 +355,7 @@ describe("a inscrição na base (KAM-236)", () => {
       const chave = randomUUID();
       const campos = { nif: nifDeEnsaio(), telefone: telefoneDeEnsaio(), chave };
       await a.registo.inscrever(await pedido(a, campos));
-      const id = (await a.casos.porChave(chave))!.id;
+      const id = (await admin.query("SELECT id::text AS id FROM platform.onboarding_case WHERE chave_idem LIKE $1", [`${chave}.%`])).rows[0].id as string;
       casosCriados.push(id);
       const destino = (await a.casos.telefoneDe(id))!;
       const servidor = (i: number): Processo => (i % 2 === 0 ? a : b);

@@ -88,7 +88,7 @@ const DA_CONTA = {
   ],
   respostas: [
     { comando: "suspender-loja", nome: "Suspender a loja", quem: UMA,
-      efeito: "Se ele não mudou nada, se se engana na conta, ou se não atende. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta. O aviso ao dono pode não sair: diga-lho também, sem a razão." },
+      efeito: "Se ele não mudou nada, ou se se engana na conta. Se não atende, e ninguém provou que foi ele, insista até fazer 1 hora desde a mudança, e então suspenda. Se ele a provou com o código, tem até ao prazo. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta. O aviso ao dono pode não sair: diga-lho também, sem a razão." },
     { comando: "nao-suspender", nome: "Aceitar a mudança", quem: UMA,
       efeito: "Se ele disse a conta certa. A loja fica como está, e aceitam-se todas as mudanças que vê aqui." },
   ],
@@ -338,7 +338,6 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
     ...ficha,
     ...base(principal, "casos"),
     respostas: [...ficha.respostas, PARAR],
-    segundos: Math.max(...ordem.map((l) => numero(l["segundos"]))),
     urgente: grave && !parada,
     ...(parada
       ? {

@@ -132,6 +132,7 @@ test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à 
   assert.equal(resto.length, 0);
   assert.equal(caso?.id, "grave");
   assert.equal(caso?.urgente, true);
+  assert.equal(caso?.segundos, 60, "a hora de suspender conta-se da mudança sem prova, e não de uma confirmada mais antiga (KAM-664)");
   const factos = JSON.stringify(caso?.factos);
   assert.match(factos, /30\/12\/2026, 10:12: mudou a conta\. Sem código do dono/);
   assert.match(factos, /de «BAI», acaba em 9876, para «BFA», acaba em 1234\. O titular também mudou\. Confirmada/);

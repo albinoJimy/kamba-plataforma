@@ -1,7 +1,7 @@
 /** Responder na página dos gestores (KAM-654): só vale o que a chave de uma pessoa assinou, uma vez, e sobre o que ela leu. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import { criarGestao } from "../src/gestao/app.ts";
@@ -13,7 +13,8 @@ import { ESPECIES, type Linha, type Lista } from "../src/gestao/textos.ts";
 import { COPIA_SE, type Chave, ORIGEM, type Pedido as DaChave, PRESENTE, PROVOU, SITIO, b64, chave, linha, responder } from "./chaves_de_ensaio.ts";
 
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
-const MIGRACAO = readFileSync(new URL("../../../db/migrations/versions/0226_decisoes_dos_gestores.py", import.meta.url), "utf8");
+const MIGRACOES = new URL("../../../db/migrations/versions/", import.meta.url);
+const MIGRACAO = readFileSync(new URL(readdirSync(MIGRACOES).find((n) => n.endsWith("_decisoes_dos_gestores.py")) ?? "", MIGRACOES), "utf8");
 const LOJA = "11111111-1111-4111-8111-111111111111", ID = "22222222-2222-4222-8222-222222222222";
 const ANA = chave(), RUI = chave();
 const LISTA = `${linha("ana", ANA)}\n${linha("rui", RUI, "nomes")}`;

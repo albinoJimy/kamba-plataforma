@@ -352,35 +352,26 @@ describe("inscricao: idempotencia do registo (criterio 2)", () => {
     assert.equal(await naRede(), 1, "a repeticao nao gastou uma segunda vaga");
   });
 
-  it("a mesma chave com OUTRO NIF e um conflito e nao uma repeticao", async () => {
-    // **O defeito mais grave que a revisao encontrou neste caminho.** O `criar`
-    // devolvia o caso que a chave ja tinha criado SEM olhar para o corpo, e a
-    // pagina submete sempre a mesma chave por carregamento: um dono que
-    // corrigisse o NIF e voltasse a submeter recebia o caso antigo, com o NIF
-    // ERRADO guardado, e o OTP ia para o telefone NOVO — a posse provada era de
-    // um numero que o caso nao tinha, o que esvazia a garantia do criterio 5.
+  it("a mesma chave com OUTRO NIF e outro pedido, e cada registo fica com o que se escreveu", async () => {
+    // O `criar` ja devolveu o caso da chave SEM olhar para o corpo: o dono que corrigia o NIF recebia o caso antigo, com o
+    // NIF errado, e o OTP ia para o telefone novo. Depois passou a recusar, e a recusa dizia se um NIF esta registado (KAM-662).
     const m = montar();
-    const primeiro = await pedido(m, { chaveDeIdempotencia: "chave-mesma-0001" });
-    await m.registo.inscrever(primeiro);
-    const segundo = await pedido(m, {
-      nif: OUTRO_NIF,
-      telefone: OUTRO_TELEFONE,
-      chaveDeIdempotencia: "chave-mesma-0001",
-    });
-    const erro = await capturarAsync(m.registo.inscrever(segundo));
-    assert.ok(erro instanceof RegistoRecusado);
-    assert.equal(erro.codigo, "campo");
-    assert.equal(erro.detalhe, "chave_reutilizada");
-    assert.equal(m.casos.quantos, 1);
+    const mesma = { chaveDeIdempotencia: "chave-mesma-0001" };
+    await m.registo.inscrever(await pedido(m, mesma));
+    await m.registo.inscrever(await pedido(m, { nif: OUTRO_NIF, telefone: OUTRO_TELEFONE, ...mesma }));
+    const [a, b] = m.casos.todos as readonly Caso[];
+    assert.equal(m.casos.quantos, 2);
+    assert.notEqual(a!.nifHmac, b!.nifHmac);
+    assert.notEqual(a!.telefoneHmac, b!.telefoneHmac);
   });
 
   it("a mesma chave com o mesmo NIF e outro telefone manda ao telefone DO CASO", async () => {
-    // A segunda metade do mesmo achado: o `ChaveReutilizadaError` recusa quando
-    // o NIF difere, e este fecha o caso em que so o telefone difere.
+    // A segunda metade do mesmo achado, com o telefone do caso ja provado.
     const m = montar();
     const primeiro = await pedido(m, { chaveDeIdempotencia: "chave-mesma-0002" });
     await m.registo.inscrever(primeiro);
     const hmacDoCaso = (m.casos.todos[0] as Caso).telefoneHmac;
+    await provar(m);
     m.relogio.avancar(3_600_001);
     await m.registo.inscrever(
       await pedido(m, { telefone: OUTRO_TELEFONE, chaveDeIdempotencia: "chave-mesma-0002" }),
@@ -446,6 +437,88 @@ describe("inscricao: sem NIF nao se cria caso (criterio 3)", () => {
       await pedido(m, { nif: OUTRO_NIF, telefone: OUTRO_TELEFONE, email: "dono@exemplo.ao", chaveDeIdempotencia: "chave-com-mail" }),
     );
     assert.equal(m.casos.quantos, 2);
+  });
+});
+
+/** Prova o telefone do caso `n`: só a partir daí ele reserva o NIF (KAM-662). */
+async function provar(m: Montagem, n = 0): Promise<boolean> {
+  return m.registo.concluirOtp((m.casos.todos[n] as Caso).id);
+}
+
+describe("inscricao: quem se engana no telefone nao fica preso (KAM-662)", () => {
+  const ERRADO = { chaveDeIdempotencia: "chave-errada-000" };
+  const CERTO = { telefone: OUTRO_TELEFONE, chaveDeIdempotencia: "chave-certa-0000" };
+
+  it("o mesmo NIF com o telefone certo abre outro registo, e o codigo vai para o certo", async () => {
+    const m = montar();
+    const a = await m.registo.inscrever(await pedido(m, ERRADO));
+    const b = await m.registo.inscrever(await pedido(m, CERTO));
+    assert.equal(m.casos.quantos, 2);
+    assert.equal(m.sms.quantosSairam, 2);
+    assert.notEqual(m.sms.enviados[0]?.destinoHmac, m.sms.enviados[1]?.destinoHmac);
+    assert.deepEqual(Object.keys(a), Object.keys(b), "a resposta e a mesma");
+    assert.deepEqual((m.casos.todos[1] as Caso).flags, [], "enganar-se no numero nao e um duplicado");
+  });
+
+  it("fica com o NIF quem provar primeiro, e o outro nao entra, nem a segunda", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m, ERRADO));
+    await m.registo.inscrever(await pedido(m, CERTO));
+    assert.equal(await provar(m, 1), true);
+    assert.equal(await provar(m, 0), false);
+    assert.equal(await provar(m, 0), false);
+    assert.equal(await provar(m, 1), true, "quem ja provou entra outra vez");
+    assert.deepEqual(m.casos.todos.map((c) => c.fase), ["otp_pendente", "kyc_pendente"]);
+  });
+
+  it("depois de provado, outro telefone ja nao abre registo: o codigo vai ao provado", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m, CERTO));
+    await provar(m);
+    m.relogio.avancar(3_600_001);
+    await m.registo.inscrever(await pedido(m, ERRADO));
+    assert.equal(m.casos.quantos, 1);
+    assert.equal(m.sms.enviados[0]?.destinoHmac, m.sms.enviados[1]?.destinoHmac);
+  });
+
+  it("o mesmo NIF com o mesmo telefone continua a ser um so registo por provar", async () => {
+    const m = montar();
+    const um = await m.registo.inscrever(await pedido(m, ERRADO));
+    const dois = await m.registo.inscrever(await pedido(m, { chaveDeIdempotencia: "chave-de-novo-00" }));
+    assert.equal(m.casos.quantos, 1);
+    const id = (r: string): string => lerReferencia("ticket", r, [ASSINATURA, null], m.relogio.agora);
+    assert.equal(id(um.referencia), id(dois.referencia));
+  });
+
+  it("a mesma chave com outros dados responde o mesmo, esteja o NIF livre, por provar ou provado", async () => {
+    // Achado da revisao: com a recusa, o segundo pedido dava 400 so num NIF que ninguem provou.
+    const TERCEIRO = "+244000000003";
+    for (const segundo of [{ telefone: TERCEIRO }, { nif: OUTRO_NIF }]) {
+      for (const antes of ["livre", "por provar", "provado"]) {
+        const m = montar();
+        if (antes !== "livre") await m.registo.inscrever(await pedido(m, ERRADO));
+        if (antes === "provado") await provar(m);
+        m.relogio.avancar(3_600_001);
+        const a = await m.registo.inscrever(await pedido(m, CERTO));
+        m.relogio.avancar(3_600_001);
+        const b = await m.registo.inscrever(await pedido(m, { ...CERTO, ...segundo }));
+        assert.deepEqual(Object.keys(b), Object.keys(a), antes);
+        assert.equal(b.validadeSegundos, a.validadeSegundos, antes);
+      }
+    }
+  });
+
+  it("um registo por provar nao tira o recurso a quem foi recusado", async () => {
+    let recusado: string | null = null;
+    const m = montar(async () => recusado);
+    await m.registo.inscrever(await pedido(m, ERRADO));
+    await m.registo.inscrever(await pedido(m, CERTO));
+    assert.equal(await provar(m, 1), true);
+    recusado = (m.casos.todos[1] as Caso).id;
+    await m.casos.marcarFase(recusado, "rejeitado");
+    assert.equal(await provar(m, 0), false);
+    recusado = null;
+    assert.equal(await provar(m, 0), true, "sem recurso possivel, o NIF esta livre");
   });
 });
 
@@ -527,6 +600,7 @@ describe("inscricao: duplicados e marcas (criterio 8)", () => {
     const m = montar();
     await m.registo.inscrever(await pedido(m));
     const hmacRegistado = (m.casos.todos[0] as Caso).telefoneHmac;
+    await provar(m);
     m.relogio.avancar(3_600_001);
     await m.registo.inscrever(
       await pedido(m, { telefone: OUTRO_TELEFONE, chaveDeIdempotencia: "chave-recuperar-0" }),
@@ -566,6 +640,7 @@ describe("inscricao: sem enumeracao de NIF nem de telefone (criterio 9)", () => 
   async function doisCaminhos() {
     const m = montar();
     await m.registo.inscrever(await pedido(m));
+    await provar(m);
     m.relogio.avancar(3_600_001);
     const repetido = await pedido(m, { chaveDeIdempotencia: "chave-repetida-0" });
     const novo = await pedido(m, {
@@ -749,7 +824,8 @@ describe("inscricao: quem foi recusado volta ao mesmo registo para recorrer (KAM
     recorrivel = null;
     await m.registo.inscrever(await pedido(m));
     assert.equal(m.casos.quantos, 2);
-    // Vai o HMAC, e não o NIF; e com um caso vivo não se pergunta.
+    await provar(m, 1);
+    // Vai o HMAC, e não o NIF; e com um caso que já reserva o NIF não se pergunta.
     assert.ok(perguntas.every((p) => p.every((h) => /^[0-9a-f]{64}$/.test(h))));
     const ate = perguntas.length;
     await m.registo.inscrever(await pedido(m));

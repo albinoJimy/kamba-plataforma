@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.380"
+versao_dicionario: "1.384"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16696,6 +16696,23 @@ entradas:
     nomes_nota:
       - "fase"
       - "CasoDuplicadoError"
+      - "registo"
+      - "otp_pendente"
+    variantes_literais: []
+  - seccao: "3.57"
+    conceito: "Registo por provar repetido"
+    canonico: "índice onboarding_nif_por_provar sobre nif_hmac e phone_hmac, parcial"
+    literais:
+      - "onboarding_nif_por_provar"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes:
+      - "onboarding_nif_por_provar"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes_nota:
+      - "registo"
+      - "otp_pendente"
     variantes_literais: []
   - seccao: "3.57"
     conceito: "Verificação K1 de um documento"
@@ -24041,9 +24058,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Resposta de um turno"
-    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
+    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao, passo_da_venda)"
     literais:
-      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
+      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao, passo_da_venda)"
     nomes:
       - "platform.agent_replies"
       - "reply_id"
@@ -24064,9 +24081,11 @@ entradas:
       - "lista_titulo"
       - "validade_ate"
       - "pede_localizacao"
+      - "passo_da_venda"
     nomes_nota:
       - "validade_ate"
       - "pede_localizacao"
+      - "passo_da_venda"
       - "FORCE"
       - "kamba_app"
       - "media_ref"
@@ -41064,6 +41083,18 @@ entradas:
       - "conta_por_confirmar"
       - "conta_mudou_sem_prova"
     variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Destas, as que passaram de 1 hora"
+    canonico: "review_contas_por_suspender"
+    literais:
+      - "review_contas_por_suspender"
+    nomes:
+      - "review_contas_por_suspender"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "conta_mudada_ha_uma_hora"
+    variantes_literais: []
   - seccao: "3.238"
     conceito: "Ligar a página"
     canonico: "KAMBA_GESTAO"
@@ -41172,6 +41203,46 @@ entradas:
       - "actor_id"
     variantes_literais: []
   - seccao: "3.239"
+    conceito: "Passo em que uma resposta deixou a compra"
+    canonico: "agent_replies.passo_da_venda"
+    literais:
+      - "agent_replies.passo_da_venda"
+    nomes:
+      - "agent_replies.passo_da_venda"
+    nomes_nota:
+      - "modalidade"
+      - "zona"
+      - "bairro"
+      - "morada"
+      - "ponto_de_levantamento"
+      - "nome"
+      - "contacto"
+      - "outros_dados"
+      - "KAMBA_ESTADO_DA_VENDA"
+    variantes_literais: []
+  - seccao: "3.239"
+    conceito: "Onde as compras param"
+    canonico: "platform.abandono_por_passo(p_desde, p_ate)"
+    literais:
+      - "platform.abandono_por_passo(p_desde, p_ate)"
+    nomes:
+      - "platform.abandono_por_passo"
+      - "p_desde"
+      - "p_ate"
+    nomes_nota:
+      - "chegaram"
+      - "pararam"
+      - "cancelaram"
+      - "com_colega"
+    variantes_literais: []
+  - seccao: "3.239"
+    conceito: "Tentativa de compra"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.240"
     conceito: "A porta da rede privada"
     canonico: "KAMBA_PORTA_DAS_PESSOAS"
     literais:
@@ -41182,7 +41253,7 @@ entradas:
       - "no.env"
       - "instalar.sh"
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "O nome da página"
     canonico: "KAMBA_DOMINIO_DA_GESTAO"
     literais:
@@ -41192,7 +41263,7 @@ entradas:
     nomes_nota:
       - "no.env"
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "A rede"
     canonico: "kamba-pessoas, 10.90.0.0/24"
     literais:
@@ -41202,7 +41273,7 @@ entradas:
       - "pessoas"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "O que um aparelho alcança"
     canonico: "o perfil pagina ou consola"
     literais:
@@ -41213,7 +41284,7 @@ entradas:
       - "consola"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "O processo da página"
     canonico: "gestao"
     literais:
@@ -41223,7 +41294,7 @@ entradas:
     nomes_nota:
       - "staging"
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "O que a liga"
     canonico: "os ConfigMap gestao e gestao-pessoas"
     literais:
@@ -41239,7 +41310,7 @@ entradas:
       - "dos"
       - "gestores.sh"
     variantes_literais: []
-  - seccao: "3.239"
+  - seccao: "3.240"
     conceito: "A entrada dela"
     canonico: "traefik-gestao, e a IngressClass com o mesmo nome"
     literais:
@@ -41250,6 +41321,186 @@ entradas:
       - "gestao"
       - "IngressClass"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O processo que confere as assinaturas"
+    canonico: "gestao-porteiro"
+    literais:
+      - "gestao-porteiro"
+    nomes:
+      - "gestao"
+      - "porteiro"
+    nomes_nota:
+      - "staging"
+      - "GESTAO_PORT"
+      - "KAMBA_GESTAO"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Papel dele na base"
+    canonico: "kamba_gestao_porteiro"
+    literais:
+      - "kamba_gestao_porteiro"
+    nomes:
+      - "kamba_gestao_porteiro"
+    nomes_nota:
+      - "platform.gestao_decidir"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Palavra-passe dele"
+    canonico: "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    literais:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "A ligação dele à base"
+    canonico: "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Onde a página o encontra"
+    canonico: "KAMBA_GESTAO_PORTEIRO_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Decidir"
+    canonico: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    literais:
+      - "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    nomes:
+      - "platform.gestao_decidir"
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    nomes_nota:
+      - "caso_mudou"
+      - "caso_fora_da_lista"
+      - "assinatura_repetida"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O texto que se assina"
+    canonico: "gestao_assinaturas.pedido"
+    literais:
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "v"
+      - "numero"
+      - "pessoa"
+      - "lista"
+      - "caso"
+      - "vista"
+      - "loja"
+      - "valor_minor"
+      - "moeda"
+      - "resposta"
+      - "verificado"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "A versão do que se leu"
+    canonico: "vista, em cada linha da platform.gestao_com_vista(p_lista)"
+    literais:
+      - "vista"
+      - "platform.gestao_com_vista(p_lista)"
+    nomes:
+      - "vista"
+      - "platform.gestao_com_vista"
+      - "p_lista"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O que cada pessoa assinou"
+    canonico: "platform.gestao_assinaturas (resumo, numero, pessoa, credencial, chave_publica, pedido, cliente, autenticador, assinatura, desfecho, feita_at)"
+    literais:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes_nota:
+      - "numero"
+      - "resumo"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Quem a protege"
+    canonico: "platform.gestao_assinaturas_imutavel()"
+    literais:
+      - "platform.gestao_assinaturas_imutavel()"
+    nomes:
+      - "platform.gestao_assinaturas_imutavel"
+    nomes_nota:
+      - "UPDATE"
+      - "DELETE"
+      - "TRUNCATE"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "O rasto na auditoria"
+    canonico: "gestao_entradas.facto = assinou, e gestao/assinou/<resumo> na cadeia de plataforma"
+    literais:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Conferi-las mais tarde"
+    canonico: "platform.gestao_assinaturas_ler(p_desde)"
+    literais:
+      - "platform.gestao_assinaturas_ler(p_desde)"
+    nomes:
+      - "platform.gestao_assinaturas_ler"
+      - "p_desde"
+    nomes_nota:
+      - "kamba_audit"
+    variantes_literais: []
+  - seccao: "3.241"
+    conceito: "Ver essas linhas da cadeia"
+    canonico: "a política gestao_assinou, na platform.audit_log"
+    literais:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes_nota:
+      - "SELECT"
     variantes_literais: []
 
 tabelas:
@@ -42863,8 +43114,9 @@ tabelas:
       - "lista_titulo"
       - "validade_ate"
       - "pede_localizacao"
+      - "passo_da_venda"
     aberta: false
-    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
+    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao, passo_da_venda)"
     seccao: "3.80"
     conceito: "Resposta de um turno"
   - nome: "agent_messages"
@@ -44297,6 +44549,51 @@ tabelas:
     assinatura: "platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)"
     seccao: "3.238"
     conceito: "Escrevê-lo"
+  - nome: "abandono_por_passo"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+      - "p_ate"
+    aberta: false
+    assinatura: "platform.abandono_por_passo(p_desde, p_ate)"
+    seccao: "3.239"
+    conceito: "Onde as compras param"
+  - nome: "gestao_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    aberta: false
+    assinatura: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    seccao: "3.241"
+    conceito: "Decidir"
+  - nome: "gestao_com_vista"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+    aberta: false
+    assinatura: "platform.gestao_com_vista(p_lista)"
+    seccao: "3.241"
+    conceito: "A versão do que se leu"
+  - nome: "gestao_assinaturas_imutavel"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_imutavel()"
+    seccao: "3.241"
+    conceito: "Quem a protege"
+  - nome: "gestao_assinaturas_ler"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_ler(p_desde)"
+    seccao: "3.241"
+    conceito: "Conferi-las mais tarde"
 
 dominios:
   - coluna: "consent_event.purpose"

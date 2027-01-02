@@ -26,6 +26,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import {
   Actividade,
@@ -60,6 +61,7 @@ const PEPPER_DO_DESTINO = Buffer.alloc(32, 0x71);
 
 const NIF = "5410000123AB";
 const TELEFONE = "+244000000001";
+const OUTRO = "+244000000002";
 
 function relogioFalso(inicio = "2026-11-08T10:00:00.000Z") {
   let agora = new Date(inicio).getTime();
@@ -74,7 +76,7 @@ function relogioFalso(inicio = "2026-11-08T10:00:00.000Z") {
   };
 }
 
-function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number; readonly desligado?: boolean } = {}) {
+function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number; readonly desligado?: boolean; readonly recusado?: () => Promise<string | null> } = {}) {
   const relogio = relogioFalso();
   const casos = new CasosEmMemoria(relogio.agora);
   const contadores = new ContadoresEmMemoria();
@@ -101,6 +103,7 @@ function montar(opcoes: { readonly proxies?: number; readonly orcamento?: number
     anelDoToken: [ASSINATURA, null],
     anelDaSessao: [ASSINATURA, null],
     relogio: relogio.agora,
+    ...(opcoes.recusado === undefined ? {} : { recusado: opcoes.recusado }),
   });
   const actividade = new Actividade({ repositorio: casos, contadores, relogio: relogio.agora });
   const app = createApp(undefined, {
@@ -588,6 +591,70 @@ describe("onboarding-web: o OTP e a sessao (criterios 5 e 8)", () => {
     assert.deepEqual(await json(resposta), { veredicto: "errou" });
     assert.equal(resposta.headers.get("set-cookie"), null);
     assert.equal((await m.casos.porId(lerReferencia("ticket", referencia, [ASSINATURA, null], m.relogio.agora)))?.fase, "otp_pendente");
+  });
+
+  it("KAM-662: quem perdeu o NIF para outro telefone le o mesmo que com um codigo fora de prazo, e nao entra", async () => {
+    const m = montar();
+    const verificar = (r: { referencia: string; codigo: string }) =>
+      m.app.request("/api/otp/verificar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(r) });
+    const errado = await registarEObterCodigo(m);
+    const certo = await json(await submeter(m, { telefone: OUTRO }));
+    const codigo = /([0-9]{6})/.exec(m.sms.enviados.at(-1)?.corpo ?? "")![1]!;
+    assert.deepEqual(await json(await verificar({ referencia: String(certo.referencia), codigo })), { veredicto: "acertou" });
+    const tarde = await verificar(errado);
+    assert.equal(tarde.headers.get("set-cookie"), null);
+    const igual = await verificar(errado);
+    assert.deepEqual([tarde.status, await json(tarde)], [200, { veredicto: "sem_desafio" }]);
+    assert.deepEqual([igual.status, await json(igual)], [200, { veredicto: "sem_desafio" }]);
+    assert.deepEqual(m.casos.todos.map((c) => c.fase), ["otp_pendente", "kyc_pendente"]);
+  });
+
+  it("KAM-662: sem saber se ha um recusado deste NIF, nao ha sessao nem um erro por explicar", async () => {
+    let fora = false;
+    const m = montar({ recusado: async () => { if (fora) throw new Error("o lote nao responde"); return null; } });
+    const codigo = await registarEObterCodigo(m);
+    fora = true;
+    const resposta = await m.app.request("/api/otp/verificar", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(codigo),
+    });
+    assert.deepEqual([resposta.status, await json(resposta), resposta.headers.get("set-cookie")], [503, { erro: "indisponivel" }, null]);
+  });
+
+  it("KAM-662: na pagina, quem corrige o telefone ve o numero que escreveu e recebe o codigo no certo", async () => {
+    const m = montar();
+    const pagina = await (await m.app.request(`/entrar?c=${encodeURIComponent(token(m))}`)).text();
+    m.relogio.avancar(SEGUNDOS_MINIMOS * 1000);
+    const campos: Record<string, string> = { nome_negocio: "Loja do bairro", categoria: "mercearia", nif: NIF, telefone: TELEFONE };
+    const elementos = new Map<string, Record<string, unknown>>();
+    const submeter = new Map<string, (ev: unknown) => Promise<void>>();
+    const elemento = (id: string): Record<string, unknown> => {
+      const e = elementos.get(id) ?? { textContent: "", hidden: true, dataset: dados(pagina), addEventListener: (_: string, f: never) => submeter.set(id, f) };
+      elementos.set(id, e);
+      return e;
+    };
+    const dados = (html: string): Record<string, string> =>
+      Object.fromEntries([...html.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, nome, valor]) => [nome!, valor!]));
+    vm.runInNewContext(/<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(pagina)![1]!, {
+      document: { getElementById: elemento }, navigator: { userAgent: "x", language: "pt" }, screen: { width: 1, height: 1 },
+      FormData: class { get(n: string) { return campos[n] ?? ""; } }, TextEncoder, crypto: globalThis.crypto, Uint8Array,
+      // O relogio da pagina e o do servidor, e esperar fa-lo andar.
+      Date: class extends Date { static override now() { return m.relogio.agora().getTime(); } }, setTimeout: (f: () => void, ms: number) => (m.relogio.avancar(ms), setImmediate(f)),
+      DOMParser: class { parseFromString(html: string) { return { getElementById: () => ({ dataset: dados(html) }) }; } },
+      fetch: async (caminho: string, pedido?: RequestInit) => m.app.request(caminho, pedido),
+    });
+    const carregar = () => submeter.get("registo")!({ preventDefault: () => {} });
+    await carregar();
+    assert.equal(elemento("numero-escrito").textContent, TELEFONE);
+    await carregar();
+    assert.equal(m.casos.quantos, 1, "carregar duas vezes e o mesmo pedido");
+    // Esperou pelo SMS que nao veio mais do que o desafio vale, e so depois viu que se enganou.
+    m.relogio.avancar(11 * 60_000);
+    campos.telefone = OUTRO;
+    await carregar();
+    assert.equal(elemento("numero-escrito").textContent, OUTRO);
+    assert.match(String(elemento("estado").textContent), /^Enviámos um código/);
+    assert.equal(m.casos.quantos, 2);
+    assert.notEqual(m.sms.enviados[0]?.destinoHmac, m.sms.enviados.at(-1)?.destinoHmac);
   });
 
   it("uma referencia de SESSAO nao serve de bilhete no verificar", async () => {

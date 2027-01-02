@@ -482,6 +482,8 @@ REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
 #: A funcao vigente e a do KAM-445: mudar a da `0124` ja nao muda o que se le.
 REV_ESTADO_DA_VENDA = _revisao_por_glob("*_preparacao_e_saida_na_venda.py")
+#: KAM-663: o passo em cada resposta, e a leitura do abandono.
+REV_PASSOS_DA_COMPRA = _revisao_por_glob("*_passos_da_compra.py")
 ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
 ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
@@ -538,6 +540,8 @@ REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
 REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
 REV_ENTRADAS_DOS_GESTORES = _revisao_por_glob("*_entradas_dos_gestores.py")
+#: KAM-662: o numero da revisao tambem e provisorio.
+REV_NIF_DE_QUEM_PROVOU = _revisao_por_glob("*_nif_de_quem_provou.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -5818,6 +5822,12 @@ MUTACOES = [
     ('cit: um nome com preco dentro passa a renderizar', AG_VAL_REND,
      "        if _PRECO_NO_NOME.search(self.nome):",
      "        if False:",
+     AGR_UNIT),
+    # KAM-667: «Camisa 12» ja e um nome, e sem isto «Camisa 12 500 Kz» volta a passar com
+    # um *fact* de 500 Kz.
+    ('cit: um nome engole o numero que se lhe cola', AG_VAL_EXTR,
+     "            if texto[achado.end() - 1].isdigit() and not",
+     "            if False and not",
      AGR_UNIT),
     # O que a reserva do intervalo do nome abre, e que esta guarda fecha: um
     # nome escrito pela PME como «Camisa 99 999 Kz» citava um preco sem *fact*.
@@ -11139,6 +11149,15 @@ MUTACOES = [
     ('conta mudada: a que o dono confirmou tambem toca', 'packages/core-ts/src/revisao/sql.ts',
      "WHERE v.especie = 'conta_por_confirmar'",
      "WHERE v.especie LIKE 'conta_%'", "tests_lote"),
+    ('conta mudada: o aviso de suspender toca antes da hora', 'packages/core-ts/src/revisao/sql.ts',
+     "WHERE c.id = v.caso_id)) < now() - interval '1 hour'`;",
+     "WHERE c.id = v.caso_id)) < now() - interval '30 minutes'`;", "tests_lote"),
+    ('conta mudada: a hora de suspender conta-se do caso', 'packages/core-ts/src/revisao/sql.ts',
+     'AND least(v.desde, (SELECT s.ocorrido_em',
+     'AND coalesce(v.desde, (SELECT s.ocorrido_em', "tests_lote"),
+    ('conta mudada: a consola mostra a idade de uma mudanca ja provada', 'infra/modules/host-base/kamba_breakglass.py',
+     "ha {_idade(principal['segundos'])}  loja {principal['loja']}",
+     "ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']}", "tests_pagamentos"),
     ('venda: um produto retirado volta por um ficheiro', 'services/com/src/produtos/importacao.ts',
      'if (!t.publicar || antes?.["estado"] === "pausado") return null;',
      'if (!t.publicar) return null;', "tests_entrada"),
@@ -11330,6 +11349,31 @@ MUTACOES = [
     ("estado da venda: o turno nao entrega o estado", AG_TURNO,
      "                            await self._ao_acabar(base, fim)\n",
      "                            await self._ao_acabar(base, estado)\n", AGR_UNIT),
+    # KAM-663, em `test_passos_da_compra.py`: `test_o_que_a_conversa_recusa_a_resposta_nao_diz`.
+    ("passos da compra: a resposta diz um passo que a conversa recusou", ESTADO_DA_VENDA_NO_TLS,
+     "                if guardou and inicio is not None:", "                if inicio is not None:", "tests_agr"),
+    # `test_um_envio_demorado_nao_perde_o_passo_nem_atrasa_o_turno` e `test_um_turno_sem_resposta_a_que_ligar_o_passo_diz_se`.
+    ("passos da compra: um envio demorado perde o passo", ESTADO_DA_VENDA_NO_TLS,
+     "for espera in (*self._esperas, None):", "for espera in (None,):", "tests_agr"),
+    ("passos da compra: o passo que nao achou resposta cala-se", ESTADO_DA_VENDA_NO_TLS,
+     '                    self._aviso("passo_sem_resposta")\n', "                    pass\n", "tests_agr"),
+    # `test_cada_turno_deixa_o_passo_dele_e_o_seguinte_nao_o_apaga`.
+    ("passos da compra: um turno escreve nas respostas dos outros", ESTADO_DA_VENDA_NO_TLS,
+     "conversation_id = %s AND turno_iniciado_em = %s", "conversation_id = %s AND turno_iniciado_em <= %s", "tests_agr"),
+    # `test_24_horas_sem_passo_ou_uma_encomenda_separam_as_tentativas`.
+    ("passos da compra: a conversa inteira e uma so tentativa", REV_PASSOS_DA_COMPRA,
+     "p.em - p.antes_em > interval '24 hours'", "p.em - p.antes_em > interval '9 years'", "tests_agr"),
+    # `test_quem_ainda_pode_voltar_ou_so_tratou_de_uma_encomenda_nao_conta`.
+    ("passos da compra: quem ainda esta a comprar conta como desistente", REV_PASSOS_DA_COMPRA,
+     "               AND t.acabou < now() - interval '24 hours'\n", "", "tests_agr"),
+    ("passos da compra: cancelar uma encomenda antiga conta como compra largada", REV_PASSOS_DA_COMPRA,
+     "OR NOT (t.tratou_do_pagamento OR t.cancelou)", "OR true", "tests_agr"),
+    # `test_diz_onde_pararam_e_quem_acabou_nao_parou`.
+    ("passos da compra: quem encomendou conta como parado", REV_PASSOS_DA_COMPRA,
+     "(x.passo = c.ultimo AND NOT c.encomendou)", "(x.passo = c.ultimo)", "tests_agr"),
+    # `test_s09_da_modalidade_a_morada`.
+    ("passos da compra: nao se sabe qual pergunta da entrega", ESTADO_DA_VENDA_NO_AGR,
+     "else ponto_da_compra.da_entrega(falta)", "else None", AGR_UNIT),
     # Os do prazo do carrinho, em `test_estado_da_venda.py`.
     ("estado da venda: um carrinho vencido volta ao inicio", ESTADO_DA_VENDA_NO_AGR,
      "    if CARRINHO_VAZIO in avisos and CARRINHO_VENCIDO not in avisos:\n",
@@ -14481,6 +14525,31 @@ MUTACOES = [
      "anterior === undefined || aceites.some(",
      "anterior !== undefined || aceites.some(",
      "tests_integracao"),
+    # ------------------------------------------------------------- KAM-662
+    ("nif: um telefone por provar volta a prender o NIF", REV_NIF_DE_QUEM_PROVOU,
+     "(nif_hmac) \"\n        \"WHERE fase NOT IN ('registo', 'otp_pendente', 'rejeitado'",
+     "(nif_hmac) \"\n        \"WHERE fase NOT IN ('rejeitado'",
+     "tests"),
+    ("nif: a busca devolve um registo por provar", REV_NIF_DE_QUEM_PROVOU,
+     "AND c.fase NOT IN ('registo', 'otp_pendente', 'rejeitado'",
+     "AND c.fase NOT IN ('rejeitado'",
+     "tests"),
+    ("nif: o mesmo par fica duas vezes por provar", REV_NIF_DE_QUEM_PROVOU,
+     "CREATE UNIQUE INDEX onboarding_nif_por_provar",
+     "CREATE INDEX onboarding_nif_por_provar",
+     "tests"),
+    ("nif: quem prova em segundo leva um erro do servidor", "packages/core-ts/src/inscricao/registo.ts",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return false;",
+     "        throw erro;",
+     "tests_lote"),
+    ("nif: quem prova em segundo abre sessao", "packages/core-ts/src/inscricao/registo.ts",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return false;",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return true;",
+     "tests_lote"),
+    ("nif: corrigir o telefone com a mesma chave volta ao registo errado", "packages/core-ts/src/inscricao/registo.ts",
+     "        chave: chaveDoRegisto(chave, nif, telefone),",
+     "        chave,",
+     "tests_lote"),
     # ------------------------------------------------------------- KAM-545
     ("entrada: o codigo vai para o numero do registo depois da troca", "packages/core-ts/src/inscricao/sql.ts",
      'if (troca !== undefined) return abrir(tenant, String(troca["change_id"]), troca["telefone_enc"]);',

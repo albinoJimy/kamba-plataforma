@@ -286,7 +286,8 @@ describe("o inventario deste repositorio", () => {
     // **344 em 76** com o KAM-576: os numeros inventados do cliente que pede a copia dos dados e a correccao do telefone.
     // **356 em 78** com o KAM-609: os ensaios do fornecedor de SMS inventado.
     // **360 em 79** com o KAM-616: o dono que confirma a conta por SMS.
-    assert.equal(totalDeclarado(), 360);
+    // **362 em 79** com o KAM-662: o telefone corrigido no registo.
+    assert.equal(totalDeclarado(), 362);
     assert.equal(INVENTARIO.length, 79);
   });
 

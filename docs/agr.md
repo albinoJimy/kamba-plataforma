@@ -1006,6 +1006,12 @@ Três decisões que o exemplo do §9.1 não escreve, e que custam de descobrir:
   seu próprio validador. É também o que o canal faz: numa mensagem interactiva
   os botões são *payload* próprio (`tecnica/01` §8), e o limite é de **10**
   (§8.2, limite da Meta, CONFIRMADO).
+- **O nome de um produto pode levar algarismos, e não pode levar um preço**
+  (KAM-667). «iPhone 15 128GB», «OptiPlex 7020» e «Powerbank 20000 mAh» saem; a
+  `Oferta` recusa a moeda, os milhares, cinco algarismos sem medida, um número
+  depois de uma palavra de preço («Camisa a 2500») e um telefone. Um nome que acaba
+  em algarismo só fica reservado no fim da linha ou antes do travessão que o
+  *renderer* escreve: em «Camisa 12 500 Kz» o cliente lê 12 500, e recusa-se.
 - **Um bloco `item` leva sempre o `sku`.** O `tecnica/05` §6.3 diz «resposta com
   `sku` ausente é rejeitada», e um `item` que mostrasse só nome e preço seria
   recusado pela camada 2 — com razão, porque é exactamente a forma do «produto
@@ -1661,6 +1667,10 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
   depois de a resposta sair, e não muda o que a retoma oferece: isso di-lo a cobrança (KAM-403).
 - **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz. A entrega
   (KAM-395) lê-se do que falta na escolha do carrinho, porque perguntar a modalidade ou a zona não traz aviso.
+- **Cada resposta guarda também o passo em que o turno dela ficou** (KAM-663), na `agent_replies.passo_da_venda`: a conversa só tem o
+  último, e a sequência diz onde as compras param. Na entrega e nos dados leva a pergunta que se fez (a zona, a morada, o nome).
+  Lê-se por loja pela `platform.abandono_por_passo(desde, ate)`, que conta tentativas acabadas: 24 horas sem passo nenhum.
+  Enquanto a resposta se envia, a linha dela está presa: o passo tenta-se outra vez depois do turno, e o que se perde fica no registo.
 
 **Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
 se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
@@ -3409,3 +3419,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.129 | 2027-01-01 | KAM-634 | §7-F: um aviso guardado não espera pela resposta a uma mensagem que um colega já tratou |
 | 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |
 | 1.131 | 2027-01-01 | KAM-638 a KAM-642, KAM-645, KAM-646, KAM-659 | §7-B: acrescentar sem verbo, falar de pagar, o preço sozinho, o dia da entrega, a morada de quem passou por levantar, e o que se diz ao dono; o grafo do Vendedor passa a 1.31.1 |
+| 1.132 | 2027-01-01 | KAM-663 | §7-B: cada resposta guarda o passo em que a compra ficou |
+| 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
+| 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
