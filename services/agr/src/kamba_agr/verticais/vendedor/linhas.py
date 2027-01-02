@@ -68,6 +68,7 @@ from .carrinho import (
 from .entrega import em_falta, escolha_de, escolher_por_toque, ja_respondeu, propor
 from .escolha import _por_dizer_a_quantidade, sem_numero_que_dizer
 from .guardado import guardar, largar
+from .leitura import _texto_do_turno, sem_acento_minusculo
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
 #: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
@@ -218,6 +219,20 @@ def altera_o_mostrado(estado: Mapping[str, Any], sku: str) -> bool:
     return isinstance(ultima, Mapping) and bool(ultima.get("alterar")) and ultima.get("sku") == sku
 
 
+#: Quem diz que e para juntar ao que ja la esta.
+_JUNTA_SE: Final = re.compile(r"\b(?:mais|tambem)\b")
+
+
+def diz_o_total(estado: Mapping[str, Any], partida: Mapping[str, Any] | None, sku: str) -> bool:
+    """KAM-682. Com o pedido acima do maximo, «quero 3 camisas» e quantas quer ao todo, e nao mais tres.
+
+    O pedido ainda nao se pode fazer: quem repete a frase, ou pede menos, esta a corrigi-lo. So «mais 1» junta.
+    """
+    if partida is None or not partida.get("acima_do_maximo") or _JUNTA_SE.search(sem_acento_minusculo(_texto_do_turno(estado))):
+        return False
+    return any(str(l["sku"]) == sku for l in partida["linhas"])
+
+
 async def juntar(
     deps: Dependencias,
     estado: Mapping[str, Any],
@@ -246,7 +261,7 @@ async def juntar(
     sku = oferta["sku"]
     if sku not in linhas and len(linhas) >= MAXIMO_DE_LINHAS_DO_CARRINHO:
         return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=(CARRINHO_CHEIO,))
-    if substituir and sku in linhas:
+    if (substituir or (quantidade is not None and diz_o_total(estado, vivo, sku))) and sku in linhas:
         linhas[sku] = linhas[sku] if quantidade is None else quantidade
     else:
         linhas[sku] = linhas.get(sku, 0) + (quantidade or 1)
@@ -278,7 +293,7 @@ async def juntar_varios(
     for escolhido, quantidade in achados:
         oferta = _sem_imagem(escolhido)
         sku = oferta["sku"]
-        total = linhas.get(sku, 0) + quantidade
+        total = quantidade if diz_o_total(estado, vivo, sku) else linhas.get(sku, 0) + quantidade
         try:
             Oferta(sku=sku, nome=oferta["nome"], preco_tipo=oferta["preco_tipo"])
         except ValueError:
@@ -425,7 +440,8 @@ async def propor_linhas(
         carrinho["entrega"] = {
             **{c: v for c, v in entrega.items() if c not in ("avisos", "feito_em", "pergunta")},
             # O turno em que se fez a pergunta: a resposta escrita e a mensagem a seguir.
-            "turno": int(estado.get("turn_seq") or 0),
+            # Acima do valor maximo nao se perguntou nada (KAM-682), e «e muito caro» nao e uma morada.
+            "turno": -1 if carrinho.get("acima_do_maximo") else int(estado.get("turn_seq") or 0),
             "em": deps.relogio(),
         }
         if ja_respondeu(estado):

@@ -12,6 +12,7 @@ from typing import Any
 from ...encomenda_incerta import CRIADA
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation
 from ...tls.erros import (
+    LIMIT_EXCEEDED,
     NOT_FOUND,
     OUT_OF_STOCK,
     PRICE_CHANGED,
@@ -70,6 +71,8 @@ def confirm_gate(deps: Dependencias):
         # aqui e o de um carrinho anterior: cai no ramo que o mostra outra vez, com a pergunta.
         sem_ponto = isinstance(carrinho, Mapping) and (
             bool(carrinho.get("ponto_em_falta"))
+            # KAM-682: nem um que passa o valor maximo de um pedido. O COM recusava-o.
+            or bool(carrinho.get("acima_do_maximo"))
             # KAM-395: nem sem se saber como e para onde vai, pela mesma razao.
             or entrega_em_falta(deps, carrinho) is not None
         )
@@ -261,6 +264,11 @@ def create_order(deps: Dependencias):
                     a for a in delta["avisos"] if a != _aviso_do_erro(resultado)
                 )
             return delta
+        if not resultado.ok and _aviso_do_erro(resultado) == LIMIT_EXCEEDED:
+            # KAM-682. O limite desceu depois do resumo: se a proposta ja diz o valor, e o que se mostra.
+            delta = await _o_carrinho_outra_vez(deps, estado)
+            if (delta.get("cart") or {}).get("acima_do_maximo"):
+                return delta
         if not resultado.ok:
             delta = {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
             if _e_upstream(resultado):

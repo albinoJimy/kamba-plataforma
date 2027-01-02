@@ -92,6 +92,7 @@ from .textos import (
     ROTULO_POR_CONFIRMAR,
     ROTULO_DO_PRAZO_TERMINADO,
     TEXTOS_DA_CONSULTA,
+    TEXTOS_DA_ENTRADA,
     TEXTOS_DOS_MEIOS,
 )
 
@@ -574,15 +575,19 @@ def payment_resume(deps: Dependencias):
         if encomenda.estado != POR_PAGAR:
             return _com_colega(frase_do_estado(encomenda.estado) or "")
         resposta = await _instrucoes(estado, encomenda)
-        return await _com_saidas(estado, encomenda, resposta) if por_escrito else resposta
+        return await _com_saidas(estado, encomenda, resposta, abertas) if por_escrito else resposta
 
-    async def _com_saidas(estado: dict[str, Any], encomenda: EncomendaAberta, resposta: dict[str, Any]) -> dict[str, Any]:
-        """KAM-681. Quem escreveu nao viu o pedido: as saidas dele vao com os dados, ou no lugar deles."""
+    async def _com_saidas(
+        estado: dict[str, Any], encomenda: EncomendaAberta, resposta: dict[str, Any], abertas: Sequence[EncomendaAberta]
+    ) -> dict[str, Any]:
+        """KAM-681. Quem escreveu nao viu o pedido: as saidas dele vao com os dados, e diz-se se ha outro por pagar."""
         rascunho = resposta["draft"]
         falhou = rascunho["texto"] == TEXTOS_DA_CONSULTA["pagamento_indisponivel"]
         antes = (f"{PREFIXO_DE_RETOMAR}{encomenda.numero_publico}",) if falhou else tuple(b for b in rascunho["botoes"] if b != BOTAO_HUMANO)
         outro = encomenda.entrega != EM_TRANSITO and await ha_outro_meio(deps, estado, encomenda.order_id)
         rascunho["botoes"] = (*antes, *((f"{PREFIXO_DA_FORMA}{encomenda.numero_publico}",) if outro else ()), BOTAO_HUMANO)
+        if any(ainda_se_paga(e) for e in abertas if e.order_id != encomenda.order_id):
+            rascunho["texto"] += f"\n\n{TEXTOS_DA_ENTRADA['outros_por_pagar']}"
         return resposta
 
     async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
