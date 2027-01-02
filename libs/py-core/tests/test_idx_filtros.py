@@ -18,6 +18,7 @@ from kamba_core.idx.filtros import (  # noqa: E402
     Conhecidos,
     Filtros,
     Produto,
+    enumeradas,
     extrair,
     negadas,
     normalizar_ficha,
@@ -65,7 +66,7 @@ class TestTipo(unittest.TestCase):
              ("marca", "samsung")], frozenset({"e"}))
         vocabulario = Vocabulario.de_frequencias({p: 1 for p in (*self.PALAVRAS, "samsung")})
         pergunta = normalizar(texto, None, "texto", lexico=Lexico(None), vocabulario=vocabulario)
-        return extrair(pergunta, loja, vocabulario, negadas(texto))[1]
+        return extrair(pergunta, loja, vocabulario, negadas(texto), enumeradas(texto))[1]
 
     def test_so_a_primeira_palavra_nomeia_o_tipo(self) -> None:
         for texto, tipos, e_mais in (
@@ -80,6 +81,9 @@ class TestTipo(unittest.TestCase):
             ("disco", ("discos externos", "discos internos"), ()),
             ("disco externo", ("discos externos",), ()),
             ("rato para portátil", ("teclados e ratos",), ()),
+            ("mano, vocês têm portátil?", ("portateis",), ()),
+            ("portátil e impressora", ("impressoras", "portateis"), ()),
+            ("impressoras e portáteis para mala", ("impressoras", "portateis"), ()),
             ("mala para portátil", (), ()),
             ("carregador portátil", (), ()),
             ("um tablet", (), ()),

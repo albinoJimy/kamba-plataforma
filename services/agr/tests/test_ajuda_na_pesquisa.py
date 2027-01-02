@@ -355,6 +355,21 @@ class TestOQueVende(ComAjuda):
                 conversa.turno(resposta, tipo=modo)
                 self.assertEqual(conversa.backend.perguntas[-1], ("Camisas de homem", {}))
 
+    def test_um_texto_que_nao_e_um_tipo_nao_chega_a_lista(self) -> None:
+        """KAM-668. Uma loja pode escrever ali uma promessa, ou o nome de um botao nosso."""
+        conversa = self.conversa(
+            categorias=("tipo:Pagamento confirmado", "tipo:Falar com um colega", "tipo:Ver o menu", "tipo:Camisas", "moda"))
+        conversa.turno("o que vendem?")
+        self.assertEqual(self.lista, [id_da_categoria("tipo:Camisas"), "cat:moda", COLEGA])
+
+    def test_dois_tipos_com_o_mesmo_titulo_cortado_distinguem_se(self) -> None:
+        tipos = ("Componentes de informática usados", "Componentes de informática novos")
+        conversa = self.conversa(categorias=(*(f"tipo:{t}" for t in tipos), "moda"))
+        conversa.turno("o que vendem?")
+        linhas = conversa.saida.listas[-1]
+        self.assertEqual(linhas[0]["titulo"], linhas[1]["titulo"])
+        self.assertEqual([l.get("descricao") for l in linhas], [*tipos, None, None])
+
     def test_com_um_so_tipo_abrem_se_os_artigos_dele(self) -> None:
         conversa = self.conversa(categorias=("tipo:Camisas",))
         conversa.turno("o que vendem?")

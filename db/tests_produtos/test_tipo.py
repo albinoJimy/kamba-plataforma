@@ -116,6 +116,91 @@ class TestTipo(ComLoja):
         self.informatica()
         self.assertLessEqual({"pavilion", "thinkpad"}, set(self.achados("laptop")))
 
+    def montar(self, *artigos: tuple[str, str, str | None], categoria: str = "mercearia") -> None:
+        for sku, nome, tipo in artigos:
+            self.produto(sku, nome, 30_000, *([f"Tipo de produto: {tipo}"] if tipo else []), categoria=categoria)
+            self.stock(sku, 5)
+
+    def test_mercearia(self) -> None:
+        self.montar(
+            ("palma", "Óleo de palma 1 L", "Mercearia"),
+            ("fula", "Fula 1 L", "Óleos"),
+            ("omo", "Omo 1 kg", "Produtos de limpeza"),
+            ("arroz", "Arroz Tio João 1 kg", "Arroz"),
+            ("feijao", "Feijão catarino 1 kg", "Feijão"),
+            ("leite", "Leite condensado Moça", "Doces"),
+            ("nido", "Nido 400 g", "Leite"),
+            ("coca", "Coca-Cola 33 cl", "Bebidas"),
+            ("compal", "Compal de manga", "Bebidas sem álcool"),
+        )
+        for texto, skus in (
+            # O tipo escrito nao esconde quem se chama o que o cliente pediu.
+            ("óleo de palma", ["palma"]),
+            ("óleo", ["fula", "palma"]),
+            ("leite condensado", ["leite"]),
+            ("arroz e feijão", ["arroz", "feijao"]),
+            ("quero arroz, feijão", ["arroz", "feijao"]),
+            # O que se toca na lista abre esse tipo, e so esse.
+            ("Bebidas", ["coca"]),
+            ("Bebidas sem álcool", ["compal"]),
+            ("Produtos de limpeza", ["omo"]),
+        ):
+            with self.subTest(texto):
+                procura = self.completa(texto)
+                self.assertEqual(self.achados(texto), skus)
+                self.assertFalse(procura.so_parecidos)
+        self.assertNotIn("omo", self.achados("quero 2 produtos"))
+
+    def test_moda(self) -> None:
+        self.montar(
+            ("bolsa", "Chanel Mini", "Bolsas"),
+            ("cinto", "Levi's 90", "Cintos"),
+            ("polo", "Camisa polo Lacoste", "Polos"),
+            ("camisa", "Zara Slim", "Camisas"),
+            ("longo", "Vestido longo azul", "Roupa de festa"),
+            ("curto", "Mango Curto", "Vestidos"),
+            ("blusa", "Blusa de seda", "Roupa de senhora"),
+            ("tenis", "Nike Air", None),
+            categoria="moda",
+        )
+        for texto, skus in (
+            ("camisa polo", ["polo"]),
+            ("vestido longo", ["longo"]),
+            ("bolsa", ["bolsa"]),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(self.achados(texto), skus)
+        # A categoria inteira nao e um tipo dela.
+        self.assertIn("tenis", self.achados("que roupa tem?"))
+
+    def test_restauracao(self) -> None:
+        self.montar(
+            ("calabresa", "Pizza calabresa", "Promoções da casa"),
+            ("quatro", "Quatro queijos", "Pizzas"),
+            ("choc", "Bolo de chocolate", "Sobremesas"),
+            ("veludo", "Veludo vermelho", "Bolos"),
+            ("bolas", "Duas de baunilha", "Bolas de gelado"),
+            categoria="restauracao",
+        )
+        for texto, skus in (
+            ("pizza calabresa", ["calabresa"]),
+            ("bolo de chocolate", ["choc"]),
+            ("bolo", ["choc", "veludo"]),
+            ("pizza", ["calabresa", "quatro"]),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(self.achados(texto), skus)
+
+    def test_o_que_se_diz_antes_do_artigo(self) -> None:
+        self.informatica()
+        portateis = ["acer", "macbook", "pavilion", "thinkpad"]
+        for texto in ("mano tem portátil?", "vocês têm portátil?", "tens portátil", "boas, kota, portátil", "me mostra portátil",
+                      "melhor portátil", "portátil novo"):
+            with self.subTest(texto):
+                self.assertEqual(self.achados(texto), portateis)
+        self.assertEqual(self.achados("Rato HP 150"), ["rato-hp"])
+        self.assertEqual(self.achados("melhor rato para portátil"), ["m185", "rato-hp"])
+
 
 if __name__ == "__main__":
     unittest.main()

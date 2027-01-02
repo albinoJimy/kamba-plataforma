@@ -84,9 +84,9 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   codigo_barras_de_outro_produto: "Outro produto da loja já tem este código de barras. Tire-o de lá na página desse produto e ponha-o aqui.",
   stock_repartido: "Este produto tem o stock repartido por pontos. Mude a quantidade na página dele, ou volte lá a um só total.",
   produto_com_variantes: "Este produto tem variantes, ou é uma delas. O nome, o stock e o tipo mudam-se na página do produto.",
-  ficha_cheia: "Os detalhes deste produto já não têm espaço para o tipo. Tire uma característica na página do produto.",
-  tipo_recusado: "As regras de conteúdos não aceitam os detalhes deste produto com este tipo. Reveja-os na página do produto.",
-  tipo_por_verificar: "Falta verificar o tipo, que não foi recusado. Carregue só esta linha mais tarde.",
+  ficha_cheia: "Os detalhes deste produto já não têm espaço para o tipo, e o preço e o stock desta linha também não mudaram. Tire uma característica na página do produto e carregue a linha outra vez.",
+  tipo_recusado: "As regras de conteúdos não aceitam os detalhes deste produto com este tipo, e o preço e o stock desta linha também não mudaram. Reveja-os na página do produto.",
+  tipo_por_verificar: "Falta verificar o tipo, que não foi recusado. O preço e o stock desta linha também não mudaram. Carregue só esta linha mais tarde.",
   mudou_entretanto: "A importação parou e foi retomada mais tarde, e este produto mudou entretanto. Confirme os valores e carregue só esta linha.",
   recusada_pela_base: "Não foi possível gravar este produto. Se repetir e continuar, fale com a equipa KAMBÁ.",
 };
