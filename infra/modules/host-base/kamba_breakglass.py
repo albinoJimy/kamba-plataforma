@@ -1765,7 +1765,7 @@ CASOS = {
     "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "os clientes nao podem comprar", (),
                       (("levantar-suspensao", "a loja volta a vender dentro de minutos. Da-o outra pessoa, e nao quem suspendeu"),)),
     "nao_recebeu": ("um cliente diz que nao recebeu o que encomendou",
-                    "o valor conta no limite da loja. Com duas pessoas a dize-lo, ela so vende a quem paga ao receber",
+                    "com o limite do que esta por entregar ligado, o valor conta nele. Com duas pessoas a dize-lo, a loja so vende a quem paga ao receber",
                     (LIGAR_AO_DONO,
                      "pergunte-lhe quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta",
                      "peca-lhe que fale com o cliente. Se o cliente responder a loja que recebeu, este caso sai daqui sozinho"),
@@ -2153,7 +2153,10 @@ def _entrega(e: "dict | None") -> list[str]:
     limite = f" de {_em_kwanzas(loja['limite'])}" if loja.get("limite") is not None else ", sem limite ligado"
     datas = [f"{nome} {_dia(e[chave])}" for nome, chave in (
         ("paga", "paga_em"), ("dada por entregue", "entregue_em"), ("o cliente disse que nao", "respondeu_em")) if e[chave]]
+    devolvida = {"reembolso_pendente": ["    a loja ja disse que devolve o dinheiro, e ainda nao registou que o fez"],
+                 "reembolsada": ["    a loja registou que JA DEVOLVEU o dinheiro: responda nao-entregou, e o caso fecha"]}
     return [f"    encomenda {_limpo(e['numero'])}, de {_em_kwanzas(e['minor'])}: {', '.join(datas)}",
+            *devolvida.get(e["estado"], []),
             f"    a loja tem {_em_kwanzas(loja.get('preso') or 0)}{limite} por entregar"
             + ("; JA SO VENDE a quem paga ao receber" if loja.get("parada") and loja.get("limite") is not None else "")]
 

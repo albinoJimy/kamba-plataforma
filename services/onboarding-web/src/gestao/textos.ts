@@ -153,7 +153,7 @@ export const ESPECIES: Readonly<Record<string, Explicacao>> = {
   nao_recebeu: {
     titulo: "Um cliente diz que não recebeu o que encomendou",
     que: "A loja deu a encomenda por entregue, e o cliente respondeu que não a recebeu. Pode ser engano, atraso ou burla.",
-    espera: "O valor conta no limite da loja. Com duas pessoas a dizê-lo, ela só vende a quem paga ao receber.",
+    espera: "Se a loja tiver o limite do que está por entregar ligado, o valor conta nele. Com duas pessoas a dizê-lo, ela só vende a quem paga ao receber.",
     antes: [
       LIGAR_AO_DONO,
       "Pergunte-lhe quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta.",
@@ -402,12 +402,19 @@ function daConta(juntas: readonly Linha[], suspensa: boolean): Caso {
   };
 }
 
+/** O que a loja já fez ao dinheiro de uma encomenda que o cliente diz que não recebeu. */
+const DEVOLUCAO: Readonly<Record<string, string>> = {
+  reembolso_pendente: "A loja já disse que devolve o dinheiro, e ainda não registou que o fez.",
+  reembolsada: "A loja registou que já devolveu o dinheiro. Ao responder «Não há prova da entrega», o caso fecha.",
+};
+
 /** A encomenda que o cliente diz que não recebeu, e o que a loja tem por entregar (KAM-676). */
 function daEntrega(e: Linha): [string, string][] {
   const loja = objecto(e["loja"]);
   const limite = loja["limite"] === null || loja["limite"] === undefined ? "" : `, de um limite de ${dinheiro(loja["limite"])}`;
   return [
     ["Encomenda", `${texto(e["numero"])}, de ${dinheiro(e["minor"])}`],
+    ...(de(DEVOLUCAO, texto(e["estado"])) === undefined ? [] : [["Devolução", de(DEVOLUCAO, texto(e["estado"]))] as [string, string]]),
     ["Paga", dia(e["paga_em"])], ["Dada por entregue", dia(e["entregue_em"])], ["O cliente disse que não", dia(e["respondeu_em"])],
     ["A loja tem por entregar", `${dinheiro(loja["preso"] ?? 0)}${limite}${limite !== "" && loja["parada"] === true ? ". Já só vende a quem paga ao receber" : ""}`],
   ];

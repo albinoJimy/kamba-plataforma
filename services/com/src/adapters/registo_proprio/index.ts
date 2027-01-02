@@ -144,7 +144,7 @@ import {
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
-import { SQL_CABE_POR_ENTREGAR, meiosQueCabem } from "../../orders/tecto.ts";
+import { SQL_CABE_POR_ENTREGAR, meiosQueCabem, modalidadeAoReceber } from "../../orders/tecto.ts";
 import {
   SQL_ABRIR_ZONA,
   SQL_FECHAR_ZONA,
@@ -1329,7 +1329,7 @@ export function operacoesDoCom(
         const porEscolher =
           escolhe && taxa.tipo === "erro" && "entrega" in taxa && taxa.entrega.motivo !== "prazo" ? taxa : null;
         if (taxa.tipo === "erro" && porEscolher === null) return taxa;
-        let opcoes = {};
+        let opcoes: Pick<Proposta, "opcoesDeEntrega"> = {};
         let pontos: PontosLidos | undefined;
         if (escolhe) {
           const lidas = porEscolher?.entrega.zonas ?? (rascunho.entregaModo === "entrega" && taxa.tipo === "ok" ? taxa.zonas : await zonasActivas(r));
@@ -1351,7 +1351,13 @@ export function operacoesDoCom(
         }
         // KAM-676: pagar antes só se oferece se couber no que a loja pode ter por entregar. Sem escolha, paga-se antes.
         const cabem = await meiosQueCabem(e, total.totalMinor, escolha ?? ["transferencia"]);
-        if (cabem.length === 0 && escolha?.length !== 0) return erro("LIMIT_EXCEEDED");
+        if (cabem.length === 0 && escolha?.length !== 0) {
+          // Nesta modalidade não há como pagar. Se na outra se paga ao receber, é só essa que se oferece.
+          const ha = opcoes.opcoesDeEntrega;
+          const outra = escolha === null || ha === undefined ? null : await modalidadeAoReceber(e, oferecidos, ha.modalidades, rascunho.entregaModo);
+          if (ha === undefined || outra === null) return erro("LIMIT_EXCEEDED");
+          opcoes = { opcoesDeEntrega: { ...ha, modalidades: [outra] } };
+        }
         if (escolha !== null) escolha = cabem;
         const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.

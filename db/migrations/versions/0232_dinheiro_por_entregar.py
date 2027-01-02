@@ -11,7 +11,7 @@ perdem se ela desaparecer. E o «nao recebi» da `0231` ficava escrito sem chega
 ## O que muda
 
 ```text
-trust_level.por_entregar_max_minor     o limite da loja. Nulo, a regra esta desligada e tudo corre como antes
+trust_level.por_entregar_max_minor     o limite da loja. Nulo, a regra esta desligada e nenhuma compra se recusa por ela
 por_entregar(excepto)                  quanto esta preso, quanto esta por pagar, quem diz que nao recebeu, e se a loja parou
 por_entregar_cabe(valor, excepto, t)   uma encomenda paga antes cabe? Com `t`, tranca a loja ate ao fim da transaccao
 payment_charge_dentro_do_tecto         com o limite: pagar ao receber passa, e pagar antes tem de caber
@@ -19,6 +19,9 @@ order_deliveries_nao_recebeu           um «nao recebi» abre um caso na `review
 v_casos_por_ver, breakglass_ler,
 revisao_caso_responder, gestao_decidir a especie `nao_recebeu`, com duas respostas: a loja entregou, ou nao entregou
 ```
+
+**O «nao recebi» chega a KAMBA mesmo com o limite desligado.** Nao depende do limite, e sim de a pergunta estar ligada
+(`COM_PERGUNTA_SE_RECEBEU`, KAM-675): quem pagou e nao recebeu tem de ter alguem que o veja. Desligado, nada se recusa nem para.
 
 **O interruptor e a coluna.** Escreve-a o recalculo diario da confianca, e quem cobra segue o que la esta.
 
@@ -40,7 +43,7 @@ continua a contar ate o dinheiro voltar.
 
 ## O `downgrade`
 
-**Recusa** com casos destes abertos: a versao anterior mostra-os sem comando, e ninguem os fechava.
+**Recusa** com casos destes por responder: a versao anterior mostra-os sem comando, e ninguem os fechava.
 """
 
 from __future__ import annotations
@@ -66,6 +69,7 @@ LER = "platform.breakglass_ler(text, text)"
 RESPONDER = "platform.revisao_caso_responder(uuid, text, text, text, text)"
 DECIDIR = "platform.gestao_decidir(text, text, bytea, bytea, bytea, bytea)"
 VISTA = "platform.v_casos_por_ver"
+ASSINADO = "platform.gestao_com_vista(text)"
 PAY = "kamba_pay_encomendas"
 
 #: O motivo do caso. Com o id da encomenda, e um por encomenda.
@@ -105,6 +109,8 @@ TROCAS = (
     (RESPONDER, "WHEN 'suspender' THEN 'loja_a_suspender' ELSE",
      "WHEN 'suspender' THEN 'loja_a_suspender'\n"
      "                                 WHEN 'loja_entregou' THEN 'entrega_aceite' WHEN 'nao_entregou' THEN 'entrega_por_provar' ELSE"),
+    # O que a loja tem por entregar muda com as outras encomendas dela, e nao com este caso: nao invalida o que se assinou.
+    (ASSINADO, "ELSE (linha - ARRAY['segundos', 'ultima', 'limitada_ha'])::text END", "ELSE ((linha - ARRAY['segundos', 'ultima', 'limitada_ha']) #- '{entrega,loja}')::text END"),
     (DECIDIR, "('repetir-loja', 'por-nascer'),", "('loja-entregou', 'casos'), ('nao-entregou', 'casos'), ('repetir-loja', 'por-nascer'),"),
     (DECIDIR, "WHEN 'levantar-suspensao' THEN 'levantar' ELSE 'visto' END",
      "WHEN 'levantar-suspensao' THEN 'levantar'\n"
@@ -199,7 +205,12 @@ def _por_entregar() -> None:
              WHERE o.estado = 'entregue' AND o.entregue_at <= now() - interval '3 days'
           ), lidas AS (
             SELECT o.id, o.numero_publico, o.total_minor, o.estado, o.entrega_confirmada_por, d.recebeu, o.paga_at,
-                   coalesce(starts_with(o.meio_pagamento, 'numerario_'),
+                   -- De uma ja paga vale como se pagou, e nao o meio que la ficou: quem muda para numerario ainda pode pagar a
+                   -- referencia que tinha, e esse dinheiro entrou antes da entrega.
+                   coalesce((SELECT c.metodo = 'cod' FROM platform.payment_charges c
+                              WHERE c.tenant_id = o.tenant_id AND c.order_id = o.id AND c.estado = 'paga'
+                                AND o.paga_at IS NOT NULL ORDER BY c.tentativa DESC LIMIT 1),
+                            starts_with(o.meio_pagamento, 'numerario_'),
                             (SELECT c.metodo = 'cod' FROM platform.payment_charges c
                               WHERE c.tenant_id = o.tenant_id AND c.order_id = o.id ORDER BY c.tentativa DESC LIMIT 1),
                             false) AS ao_receber,
@@ -303,11 +314,23 @@ def _caso() -> None:
         CREATE FUNCTION platform.order_deliveries_nao_recebeu() RETURNS trigger
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
+        DECLARE
+          v_encomenda uuid;
         BEGIN
+          IF TG_TABLE_NAME = 'orders_mirror' THEN
+            -- O dinheiro registou-se depois da queixa: o valor fica preso, e alguem tem de o decidir.
+            IF NOT EXISTS (SELECT 1 FROM platform.order_deliveries d
+                            WHERE d.tenant_id = NEW.tenant_id AND d.order_id = NEW.id AND d.recebeu IS FALSE) THEN
+              RETURN NULL;
+            END IF;
+            v_encomenda := NEW.id;
+          ELSE
+            v_encomenda := NEW.order_id;
+          END IF;
           -- Sem pagamento registado nao ha dinheiro do cliente em jogo: trata-o a loja, com a conversa que a resposta lhe passa.
           -- So se a encomenda se ve por pagar: sem a loja no contexto nao se ve nada, e o INSERT falha em vez de se calar.
           IF EXISTS (SELECT 1 FROM platform.orders_mirror o
-                      WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.order_id AND o.paga_at IS NULL) THEN
+                      WHERE o.tenant_id = NEW.tenant_id AND o.id = v_encomenda AND o.paga_at IS NULL) THEN
             RETURN NULL;
           END IF;
           -- Os prazos sao de quem o poe a frente das pessoas, na volta seguinte do lote (`drenarTriagem`).
@@ -315,9 +338,9 @@ def _caso() -> None:
           -- primeiro caso disso no Piloto.
           INSERT INTO platform.review_case (tipo, tenant_id, motivo_codigo, motivo_interno, motivo_publico,
                                             evidencias, estado, prioridade, sla_alerta_at, sla_due_at)
-          VALUES ('trust', NEW.tenant_id, '{CODIGO}' || NEW.order_id::text, 'um cliente diz que nao recebeu a encomenda',
+          VALUES ('trust', NEW.tenant_id, '{CODIGO}' || v_encomenda::text, 'um cliente diz que nao recebeu a encomenda',
                   'nao_foi_possivel_validar',
-                  jsonb_build_array(jsonb_build_object('tipo', 'order', 'ref', NEW.order_id::text)),
+                  jsonb_build_array(jsonb_build_object('tipo', 'order', 'ref', v_encomenda::text)),
                   'em_triagem_automatica', 3, now(), now())
           ON CONFLICT ON CONSTRAINT review_case_abertura_uq DO NOTHING;
           RETURN NULL;
@@ -332,6 +355,11 @@ def _caso() -> None:
     op.execute(
         "CREATE TRIGGER order_deliveries_nao_recebeu AFTER UPDATE OF recebeu ON platform.order_deliveries "
         "FOR EACH ROW WHEN (NEW.recebeu IS FALSE AND OLD.recebeu IS DISTINCT FROM NEW.recebeu) "
+        f"EXECUTE FUNCTION {ABRIR}"
+    )
+    op.execute(
+        "CREATE TRIGGER orders_mirror_paga_sem_receber AFTER UPDATE OF paga_at ON platform.orders_mirror "
+        "FOR EACH ROW WHEN (OLD.paga_at IS NULL AND NEW.paga_at IS NOT NULL) "
         f"EXECUTE FUNCTION {ABRIR}"
     )
     op.execute(
@@ -381,11 +409,15 @@ def _caso() -> None:
 
 def downgrade() -> None:
     """Desce, e **recusa** com casos destes por responder."""
-    op.execute("ALTER TABLE platform.review_case NO FORCE ROW LEVEL SECURITY")
+    for tabela in ("review_case", "order_deliveries"):
+        op.execute(f"ALTER TABLE platform.{tabela} NO FORCE ROW LEVEL SECURITY")
     casos = op.get_bind().exec_driver_sql(
         f"SELECT count(*) FROM platform.review_case WHERE starts_with(motivo_codigo, '{CODIGO}') "
-        "AND estado NOT IN ('decidido', 'decidido_final')").scalar_one()
-    op.execute("ALTER TABLE platform.review_case FORCE ROW LEVEL SECURITY")
+        "AND estado NOT IN ('decidido', 'decidido_final') "
+        # Um que o cliente ja retirou nao espera resposta: nem a consola o mostra, nem a teria como fechar.
+        f"AND {ESPECIE.split('(')[0]}(tenant_id, motivo_codigo) = 'nao_recebeu'").scalar_one()
+    for tabela in ("review_case", "order_deliveries"):
+        op.execute(f"ALTER TABLE platform.{tabela} FORCE ROW LEVEL SECURITY")
     if casos:
         raise RuntimeError(
             f"downgrade da {revision} recusado: ha {casos} caso(s) de clientes que dizem que nao receberam, e sem esta revisao "
@@ -396,6 +428,7 @@ def downgrade() -> None:
     for antes, depois in reversed(TROCAS_DA_VISTA):
         _trocar_na_vista(depois, antes)
     op.execute("DROP TRIGGER order_deliveries_nao_recebeu ON platform.order_deliveries")
+    op.execute("DROP TRIGGER orders_mirror_paga_sem_receber ON platform.orders_mirror")
     for funcao in (ABRIR, CASO, ESPECIE, CABE, LIDO):
         op.execute(f"DROP FUNCTION {funcao}")
     op.execute("DROP INDEX platform.orders_mirror_entregue_idx")

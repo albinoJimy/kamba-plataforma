@@ -595,6 +595,7 @@ CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
 REV_RECEBEU = _revisao_por_glob("*_o_cliente_recebeu.py")
+REV_POR_ENTREGAR = _revisao_por_glob("*_dinheiro_por_entregar.py")
 SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
@@ -15982,6 +15983,45 @@ MUTACOES = [
     ("encomenda: a criacao nao mede o nivel da loja", TECTO_DA_ENCOMENDA,
      'totalMinor <= BigInt(String(loja["tecto_pedido_minor"]))',
      "true",
+     "tests_entrada"),
+    # KAM-676, em `test_por_entregar_schema`.
+    ('por entregar: o silencio liberta logo', REV_POR_ENTREGAR,
+     "interval '3 days'\n            UNION ALL\n            SELECT o.* FROM loja l JOIN platform.order_deliveries",
+     "interval '0 days'\n            UNION ALL\n            SELECT o.* FROM loja l JOIN platform.order_deliveries",
+     "tests"),
+    ('por entregar: uma queixa sem dinheiro conta', REV_POR_ENTREGAR,
+     'x.recebeu IS FALSE AND NOT x.provou AND x.paga_at IS NOT NULL',
+     'x.recebeu IS FALSE AND NOT x.provou',
+     "tests"),
+    ('por entregar: a mesma pessoa para a loja sozinha', REV_POR_ENTREGAR,
+     'SELECT DISTINCT (\n',
+     'SELECT (\n',
+     "tests"),
+    ('por entregar: o meio escolhido esconde o que ja se pagou', REV_POR_ENTREGAR,
+     "c.estado = 'paga'\n                                AND o.paga_at IS NOT NULL",
+     'false',
+     "tests"),
+    ('por entregar: a cobranca nao confere o limite', REV_POR_ENTREGAR,
+     'IF v_limite IS NOT NULL AND v_total IS NOT NULL THEN',
+     'IF false THEN',
+     "tests"),
+    ('por entregar: o dinheiro registado depois da queixa nao abre caso', REV_POR_ENTREGAR,
+     '(OLD.paga_at IS NULL AND NEW.paga_at IS NOT NULL)',
+     '(false)',
+     "tests"),
+    ('por entregar: outra encomenda invalida o que se assinou', REV_POR_ENTREGAR,
+     " #- '{entrega,loja}')",
+     ')',
+     "tests"),
+    # `test_a_segunda_espera_e_ja_ve_a_primeira`.
+    ("por entregar: duas compras ao mesmo tempo passam as duas", REV_POR_ENTREGAR,
+     "IF p_trancar AND v_loja IS NOT NULL THEN",
+     "IF false THEN",
+     "tests_lote"),
+    # `test_por_escolher_oferece_a_modalidade_em_que_se_paga_ao_receber`.
+    ("por entregar: a loja no limite recusa quem ainda podia pagar a porta", TECTO_DA_ENCOMENDA,
+     "if (outra !== actual && ",
+     "if (false && ",
      "tests_entrada"),
     ("encomenda: a criacao nao mede o que esta por entregar", TECTO_DA_ENCOMENDA,
      'rows[0]?.["cabe"] === "cabe"',

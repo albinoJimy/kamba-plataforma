@@ -1707,7 +1707,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.e_esta_a_morada"
 
   - id: vendedor_entrega_sem_entrega
-    texto: "A loja deixou de fazer entregas."
+    texto: "Este pedido só pode ser levantado na loja."
     parte_de: vendedor_entrega_so_levantamento
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_entrega"
@@ -1804,7 +1804,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.outro_pedido"
 
   - id: vendedor_entrega_sem_levantamento
-    texto: "Esta loja só faz entregas."
+    texto: "Este pedido só pode ser entregue, e não levantado."
     parte_de: vendedor_entrega_qual_zona
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_levantamento"

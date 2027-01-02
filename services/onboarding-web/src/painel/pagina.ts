@@ -704,7 +704,7 @@ function porEntregar(p: PorEntregar): string {
     `\n<p class="aviso">Clientes que dizem que não receberam: ${p.naoRecebidas.map(escapar).join(", ")}. Trate-os em <a href="/painel/devolucoes">Devoluções</a>.</p>`;
   const livre = p.limiteMinor - p.presoMinor - p.porPagarMinor;
   const estado = p.parada
-    ? '<p class="aviso">Por agora, a loja só aceita quem paga ao receber, porque dois clientes dizem que não receberam. Volta ao normal quando eles disserem que receberam, ou quando a KAMBÁ vir a prova da entrega. Se não houver prova, devolva-lhes o dinheiro.</p>'
+    ? '<p class="aviso">Por agora, a loja só aceita quem paga ao receber, porque dois clientes dizem que não receberam. Volta ao normal quando eles disserem que receberam, ou quando a KAMBÁ responder aos dois casos. Se não houver prova da entrega, devolva-lhes o dinheiro e avise a KAMBÁ.</p>'
     : livre <= 0n
       ? '<p class="aviso">Chegou ao limite. Até entregar, a loja só aceita quem paga ao receber.</p>'
       : `<p>Ainda pode receber adiantado: ${escapar(kz(livre))}</p>`;

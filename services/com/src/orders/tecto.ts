@@ -13,7 +13,8 @@
 
 import { checkCeiling } from "@kamba/core-ts/ten";
 
-import type { MeioDePagamento } from "../meios/index.ts";
+import type { Modalidade } from "../entregas/index.ts";
+import { type MeioDePagamento, meiosActivos } from "../meios/index.ts";
 import { CHAVE_DO_TECTO_MANUAL } from "./contrato.ts";
 import type { Encomendas } from "./transition.ts";
 
@@ -73,4 +74,22 @@ export async function meiosQueCabem(
   const [loja] = await e.repo.noTenant(SQL_LIMITES_DA_CONFIANCA);
   if ((loja?.["por_entregar_max_minor"] ?? null) === null) return meios;
   return (await cabeNaConfianca(e, totalMinor, { meio: null, ...oQue })) ? meios : meios.filter(pagaAoReceber);
+}
+
+/**
+ * A outra maneira de receber, se nela a loja deixa pagar ao receber. `null` se não há nenhuma.
+ *
+ * Uma loja no limite, que só aceita numerário na entrega, recusava o carrinho de quem ainda não tinha dito como o queria
+ * receber: por escolher, o rascunho vem como levantamento.
+ */
+export async function modalidadeAoReceber(
+  e: Base,
+  oferecidos: readonly MeioDePagamento[],
+  modalidades: readonly Modalidade[],
+  actual: string,
+): Promise<Modalidade | null> {
+  for (const outra of modalidades) {
+    if (outra !== actual && (await meiosActivos(e, oferecidos, outra)).some(pagaAoReceber)) return outra;
+  }
+  return null;
 }

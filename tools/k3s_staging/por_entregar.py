@@ -19,7 +19,9 @@ escrito no registo do PAY, e a resposta da KAMBA e a funcao da consola, chamada 
 
 **O que muda em `staging`.** O limite e as definicoes voltam ao que eram. Fica uma encomenda sintetica `reembolsada`, com o
 contacto dela e um caso respondido. **Conta como uma disputa contra a loja de ensaio:** duas de pessoas diferentes em 30 dias sao
-um sinal de risco, e por isso recusa-se a correr outra vez antes disso. Nao corras isto durante uma instalacao.
+um sinal de risco, e por isso recusa-se a correr outra vez antes disso. Se parar a meio, pode ficar uma encomenda por entregar ou por
+devolver e o caso dela por responder: tambem assim recusa a volta seguinte, e acaba-se no painel e na consola. Nao corras isto
+durante uma instalacao.
 
 `python -m k3s_staging --root .. por-entregar --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -154,7 +156,9 @@ def numero_de(encomenda):
 def medir_o_por_entregar():
     flags = {f: flag_do_pod("com", f) for f in ("COM_PERGUNTA_SE_RECEBEU", "COM_SAIDA_E_ENTREGA", "COM_REEMBOLSOS_DO_DONO")}
     disputas = int(um("/*q:disputas*/ SELECT count(*) FROM platform.order_state_log WHERE tenant_id = '%s' AND para = 'em_disputa' "
-                      "AND em > now() - interval '30 days';" % TENANT))
+                      "AND em > now() - interval '30 days';" % TENANT)) + len(sql(
+        "/*q:por-responder*/ SELECT id FROM platform.review_case WHERE tenant_id = '%s' AND motivo_codigo LIKE 'nao_recebeu:%%' "
+        "AND estado NOT IN ('decidido', 'decidido_final');" % TENANT))
     exigir("as flags, e nenhuma disputa em 30 dias", set(flags.values()) == {"1"} and disputas == 0,
            "falta uma flag, ou outra corrida ja deixou uma disputa: a segunda dava um sinal de risco a loja", flags=flags, disputas=disputas)
     definidas, (tecto, limite) = definicoes(), confianca()
@@ -168,11 +172,18 @@ def medir_o_por_entregar():
         cliente.consentir("ola")
         no_limite(cliente, tecto)
     finally:
-        with a_repor():
-            por_confianca(tecto, limite)
-            exigir("o limite de antes", confianca() == [tecto, limite], "a confianca da loja nao voltou ao de antes")
-            repor_as_definicoes(definidas)
-            repor(stock_antes, {ARTIGO: stock_antes[ARTIGO] - 1})
+        # O que falhar num nao deixa os outros por repor.
+        try:
+            with a_repor():
+                por_confianca(tecto, limite)
+                exigir("o limite de antes", confianca() == [tecto, limite], "a confianca da loja nao voltou ao de antes")
+        finally:
+            try:
+                with a_repor():
+                    repor_as_definicoes(definidas)
+            finally:
+                with a_repor():
+                    repor(stock_antes, {ARTIGO: stock_antes[ARTIGO] - 1})
 '''
 
 

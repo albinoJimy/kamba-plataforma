@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.389"
+versao_dicionario: "1.391"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11212,7 +11212,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Setenta e uma, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
+    canonico: "Setenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/refund-undelivered, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/confirm-receipt, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
     literais:
       - "ROTAS"
     nomes:
@@ -41842,6 +41842,198 @@ entradas:
       - "respondeu_at"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Interruptor"
+    canonico: "KAMBA_LIMITE_POR_ENTREGAR"
+    literais:
+      - "KAMBA_LIMITE_POR_ENTREGAR"
+    nomes:
+      - "KAMBA_LIMITE_POR_ENTREGAR"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O limite da loja"
+    canonico: "trust_level.por_entregar_max_minor"
+    literais:
+      - "trust_level.por_entregar_max_minor"
+    nomes:
+      - "trust_level.por_entregar_max_minor"
+    nomes_nota:
+      - "tecto_pedido_minor"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O valor de cada nível"
+    canonico: "porEntregarMinor, na configuração da confiança"
+    literais:
+      - "porEntregarMinor"
+    nomes:
+      - "porEntregarMinor"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Quanto está por entregar"
+    canonico: "platform.por_entregar(p_excepto) → limite_minor, preso_minor, por_pagar_minor, parado, nao_recebidas"
+    literais:
+      - "platform.por_entregar(p_excepto)"
+      - "limite_minor"
+      - "preso_minor"
+      - "por_pagar_minor"
+      - "parado"
+      - "nao_recebidas"
+    nomes:
+      - "platform.por_entregar"
+      - "p_excepto"
+      - "limite_minor"
+      - "preso_minor"
+      - "por_pagar_minor"
+      - "parado"
+      - "nao_recebidas"
+    nomes_nota:
+      - "p_excepto"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Se mais uma cabe"
+    canonico: "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+    literais:
+      - "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+    nomes:
+      - "platform.por_entregar_cabe"
+      - "p_minor"
+      - "p_excepto"
+      - "p_trancar"
+    nomes_nota:
+      - "cabe"
+      - "sem_nivel"
+      - "acima_do_tecto"
+      - "parado"
+      - "acima_do_limite"
+      - "p_trancar"
+      - "kamba_app"
+      - "kamba_pay_encomendas"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O caso de quem não recebeu"
+    canonico: "review_case com motivo_codigo = nao_recebeu:<order_id>"
+    literais:
+      - "review_case"
+      - "motivo_codigo"
+      - "nao_recebeu:<order_id>"
+    nomes:
+      - "review_case"
+      - "motivo_codigo"
+      - "nao_recebeu"
+      - "order_id"
+    nomes_nota:
+      - "platform.order_deliveries_nao_recebeu"
+      - "orders_mirror_paga_sem_receber"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Como a consola o mostra"
+    canonico: "{nao_recebeu, recebeu_depois} em v_casos_por_ver.especie; entrega em breakglass_ler('casos', …)"
+    literais:
+      - "nao_recebeu"
+      - "recebeu_depois"
+      - "v_casos_por_ver.especie"
+      - "entrega"
+      - "breakglass_ler('casos', …)"
+    nomes:
+      - "nao_recebeu"
+      - "recebeu_depois"
+      - "v_casos_por_ver.especie"
+      - "entrega"
+      - "breakglass_ler"
+      - "casos"
+    nomes_nota:
+      - "recebeu_depois"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O que uma pessoa da KAMBÁ responde"
+    canonico: "loja-entregou, nao-entregou (na base, loja_entregou, nao_entregou)"
+    literais:
+      - "loja-entregou"
+      - "nao-entregou"
+      - "loja_entregou"
+      - "nao_entregou"
+    nomes:
+      - "loja"
+      - "entregou"
+      - "nao"
+      - "loja_entregou"
+      - "nao_entregou"
+    nomes_nota:
+      - "entrega_aceite"
+      - "entrega_por_provar"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Como a base o lê"
+    canonico: "platform.caso_do_nao_recebi(p_caso), platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    literais:
+      - "platform.caso_do_nao_recebi(p_caso)"
+      - "platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    nomes:
+      - "platform.caso_do_nao_recebi"
+      - "p_caso"
+      - "platform.especie_do_nao_recebi"
+      - "p_tenant"
+      - "p_motivo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "O que o dono vê"
+    canonico: "porEntregar na /internal/channel-view (limiteMinor, presoMinor, porPagarMinor, parada, tectoAoReceberMinor, naoRecebidas)"
+    literais:
+      - "porEntregar"
+      - "limiteMinor"
+      - "presoMinor"
+      - "porPagarMinor"
+      - "parada"
+      - "tectoAoReceberMinor"
+      - "naoRecebidas"
+    nomes:
+      - "porEntregar"
+      - "limiteMinor"
+      - "presoMinor"
+      - "porPagarMinor"
+      - "parada"
+      - "tectoAoReceberMinor"
+      - "naoRecebidas"
+    nomes_nota:
+      - "null"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Quem diz que não recebeu, nas devoluções"
+    canonico: "naoRecebidas na /internal/refund-cases"
+    literais:
+      - "naoRecebidas"
+    nomes:
+      - "naoRecebidas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Devolver o valor inteiro"
+    canonico: "POST /internal/refund-undelivered (order_id)"
+    literais:
+      - "order_id"
+    nomes:
+      - "order_id"
+    nomes_nota:
+      - "ja_a_devolver"
+      - "nao_se_queixou"
+      - "encomenda_mudou"
+    variantes_literais: []
+  - seccao: "3.246"
+    conceito: "Porque a encomenda foi para disputa"
+    canonico: "causa cliente_nao_recebeu"
+    literais:
+      - "cliente_nao_recebeu"
+    nomes:
+      - "cliente_nao_recebeu"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -44966,6 +45158,48 @@ tabelas:
     assinatura: "platform.gestao_decididos(p_lista)"
     seccao: "3.243"
     conceito: "O que se decidiu há pouco"
+  - nome: "por_entregar"
+    esquema: "platform"
+    colunas:
+      - "p_excepto"
+    aberta: false
+    assinatura: "platform.por_entregar(p_excepto)"
+    seccao: "3.246"
+    conceito: "Quanto está por entregar"
+  - nome: "por_entregar_cabe"
+    esquema: "platform"
+    colunas:
+      - "p_minor"
+      - "p_excepto"
+      - "p_trancar"
+    aberta: false
+    assinatura: "platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)"
+    seccao: "3.246"
+    conceito: "Se mais uma cabe"
+  - nome: "breakglass_ler"
+    esquema: ""
+    colunas: []
+    aberta: true
+    assinatura: "breakglass_ler('casos', …)"
+    seccao: "3.246"
+    conceito: "Como a consola o mostra"
+  - nome: "caso_do_nao_recebi"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+    aberta: false
+    assinatura: "platform.caso_do_nao_recebi(p_caso)"
+    seccao: "3.246"
+    conceito: "Como a base o lê"
+  - nome: "especie_do_nao_recebi"
+    esquema: "platform"
+    colunas:
+      - "p_tenant"
+      - "p_motivo"
+    aberta: false
+    assinatura: "platform.especie_do_nao_recebi(p_tenant, p_motivo)"
+    seccao: "3.246"
+    conceito: "Como a base o lê"
 
 dominios:
   - coluna: "consent_event.purpose"

@@ -24,7 +24,7 @@ function chavesDaConsola(nome: string): string[] {
 
 const linha = (mais: Linha = {}): Linha => ({ id: ID, loja: LOJA, nome: "Loja Mares", segundos: 7200, ...mais });
 const DA_LISTA: Record<Lista, Linha> = {
-  casos: linha({ especie: "teste_falhado", causa: "sem_entrega", tipo: "onboarding", versao: "v", prazo: null, conta: null }),
+  casos: linha({ entrega: null, especie: "teste_falhado", causa: "sem_entrega", tipo: "onboarding", versao: "v", prazo: null, conta: null }),
   retidos: linha({ numero: "Q7M2K9TD", metodo: "manual", valor_minor: 2_400_000, moeda: "AOA", razao: "limite_diario", aprovou: ["rui (vi no extracto)"], aprovou_em: "2027-01-01T10:00:00Z", parte_paga: false }),
   paradas: linha({ pessoa: null, parou: "rui (o dono perdeu o telefone)", aprovou: null, aprovou_em: null }),
   anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", metodo: "manual", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
@@ -272,4 +272,18 @@ test("dinheiro e tempo lêem-se como se dizem", () => {
   assert.equal(dinheiro(150), "1,50 Kz");
   assert.equal(dinheiro("900719925474099300"), "9 007 199 254 740 993 Kz");
   assert.deepEqual([5, 120, 3600, 7200, 86_400, 200_000].map(idade), ["há 1 minuto", "há 2 minutos", "há 1 hora", "há 2 horas", "há 1 dia", "há 2 dias"]);
+});
+
+test("KAM-676: de quem diz que não recebeu vê-se a encomenda, o que a loja tem por entregar, e se já devolveu", () => {
+  const entrega = (estado: string, loja: Linha): Linha => ({
+    numero: "ABCD2345", minor: 4_500_000, estado, paga_em: "2027-01-01T09:00:00Z", entregue_em: "2027-01-01T12:00:00Z", respondeu_em: "2027-01-02T09:00:00Z", loja });
+  const factos = (estado: string, loja: Linha) =>
+    JSON.stringify(casosDaLista("casos", [linha({ especie: "nao_recebeu", entrega: entrega(estado, loja) })])[0]);
+  const ligado = factos("entregue", { preso: 4_500_000, limite: 25_000_000, parada: true });
+  for (const trecho of ["ABCD2345", "de um limite de", "Já só vende a quem paga ao receber"]) assert.ok(ligado.includes(trecho), trecho);
+  assert.doesNotMatch(ligado, /Devolução/);
+  // Com o limite desligado, a loja não está parada, e não se diz que está.
+  assert.doesNotMatch(factos("entregue", { preso: 4_500_000, limite: null, parada: true }), /Já só vende|de um limite de/);
+  assert.match(factos("reembolso_pendente", {}), /ainda não registou que o fez/);
+  assert.match(factos("reembolsada", {}), /já devolveu o dinheiro/);
 });

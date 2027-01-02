@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.389 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.391 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -8028,11 +8028,11 @@ dias e as duas queixas são proposta, por calibrar no Piloto.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Interruptor | `KAMBA_LIMITE_POR_ENTREGAR` | — | *proposta*. Só `ligada` o liga, no `onboarding-lote`; **desligado por omissão em todos os ambientes**. A volta diária escreve o limite em cada loja, ou tira-o |
-| O limite da loja | `trust_level.por_entregar_max_minor` | — | *proposta*. Unidade menor inteira. **Nulo é a regra desligada**, e tudo corre como antes. Nunca menor do que o `tecto_pedido_minor`. Quem vende e cobra lê a coluna, e não o interruptor |
+| O limite da loja | `trust_level.por_entregar_max_minor` | — | *proposta*. Unidade menor inteira. **Nulo é a regra desligada**, e nenhuma compra se recusa por ela. Nunca menor do que o `tecto_pedido_minor`. Quem vende e cobra lê a coluna, e não o interruptor |
 | O valor de cada nível | `porEntregarMinor`, na configuração da confiança | — | 25 000 000 no nível 0; *proposta*: 50 000 000 no 1 e 200 000 000 no 2 |
 | Quanto está por entregar | `platform.por_entregar(p_excepto)` → `limite_minor`, `preso_minor`, `por_pagar_minor`, `parado`, `nao_recebidas` | — | *proposta*. Da loja do contexto. `p_excepto` é a encomenda que não conta. Só o `kamba_app` |
 | Se mais uma cabe | `platform.por_entregar_cabe(p_minor, p_excepto, p_trancar)` | — | *proposta*. {`cabe`, `sem_nivel`, `acima_do_tecto`, `parado`, `acima_do_limite`}. Com `p_trancar`, segura a loja até ao fim da transacção. `kamba_app` e `kamba_pay_encomendas` |
-| O caso de quem não recebeu | `review_case` com `motivo_codigo` = `nao_recebeu:<order_id>` | — | *proposta*. Um por encomenda paga. Abre-o o gatilho `platform.order_deliveries_nao_recebeu()` |
+| O caso de quem não recebeu | `review_case` com `motivo_codigo` = `nao_recebeu:<order_id>` | — | *proposta*. Um por encomenda paga, **também com o limite desligado**. Abre-o a `platform.order_deliveries_nao_recebeu()`, chamada por dois gatilhos: o da resposta do cliente e o do pagamento que se regista depois dela (`orders_mirror_paga_sem_receber`) |
 | Como a consola o mostra | {`nao_recebeu`, `recebeu_depois`} em `v_casos_por_ver.especie`; `entrega` em `breakglass_ler('casos', …)` | — | *proposta*. Sem o nome nem o telefone do cliente. `recebeu_depois` sai da lista: o cliente disse entretanto que sim |
 | O que uma pessoa da KAMBÁ responde | `loja-entregou`, `nao-entregou` (na base, `loja_entregou`, `nao_entregou`) | — | *proposta*. Desfechos `entrega_aceite` e `entrega_por_provar` |
 | Como a base o lê | `platform.caso_do_nao_recebi(p_caso)`, `platform.especie_do_nao_recebi(p_tenant, p_motivo)` | — | *proposta*. Ninguém as chama a partir de um serviço |
@@ -8042,7 +8042,8 @@ dias e as duas queixas são proposta, por calibrar no Piloto.
 | Porque a encomenda foi para disputa | causa `cliente_nao_recebeu` | — | *proposta*. Conta como disputa aceite, e o nível da loja desce |
 
 **O que conta.** O total de cada encomenda paga, até o cliente dizer que recebeu, ou até três dias depois de a loja a marcar entregue,
-se ele não disser nada. Um «não recebi», uma disputa e uma devolução contam até se resolverem. O dinheiro que entrou a mais conta até
+se ele não disser nada. Vale como se pagou, e não o meio escolhido: quem mudou para numerário e pagou a referência antiga conta. Um
+«não recebi», uma disputa e uma devolução contam até se resolverem. O dinheiro que entrou a mais conta até
 se decidir. As encomendas por pagar ocupam lugar até ao prazo, para que duas ao mesmo tempo não passem as duas.
 
 **Pagar ao receber** não ocupa lugar nem leva o tecto da confiança. Leva o do plano.

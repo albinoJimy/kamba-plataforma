@@ -152,6 +152,17 @@ class TestPorEntregar(ComBase):
             self.c.execute("ALTER TABLE platform.payment_charges ENABLE TRIGGER USER")
             self.assertEqual(self.lido()[1], esperado, metodo)
 
+    def test_quem_mudou_para_numerario_e_pagou_a_referencia_antiga_conta(self) -> None:
+        """O meio fica o escolhido por ultimo; o dinheiro entrou pela referencia, antes da entrega."""
+        ident = encomenda(self.c, self.loja, meio="numerario_entrega")
+        self.assertEqual(self.lido()[0], 0)
+        for metodo, esperado in (("manual", 1_000_000), ("cod", 0)):
+            self.cobrar(ident, metodo, 1 if metodo == "manual" else 2)
+            self.c.execute("ALTER TABLE platform.payment_charges DISABLE TRIGGER USER")
+            self.c.execute("UPDATE platform.payment_charges SET estado = 'paga' WHERE order_id = %s AND metodo = %s", (ident, metodo))
+            self.c.execute("ALTER TABLE platform.payment_charges ENABLE TRIGGER USER")
+            self.assertEqual(self.lido()[0], esperado, metodo)
+
     def test_o_dinheiro_que_entrou_a_mais_conta_ate_se_decidir(self) -> None:
         ident = encomenda(self.c, self.loja, estado="expirada")
         self.c.execute(
@@ -292,6 +303,37 @@ class TestPorEntregar(ComBase):
         responder(self.c, self.loja, ident, True)
         self.assertNotIn(caso, [x["id"] for x in self.um("SELECT platform.breakglass_ler('casos', '')")[0] or []])
 
+    def test_sem_pagamento_nao_ha_caso_e_abre_se_quando_o_dinheiro_se_regista(self) -> None:
+        ident = encomenda(self.c, self.loja, estado="entregue", recebeu=False, meio="numerario_entrega", paga=False)
+        casos = "SELECT count(*) FROM platform.review_case WHERE tenant_id = %s"
+        self.assertEqual((self.um(casos, self.loja)[0], self.lido()), (0, (0, 0, False, 0)))
+        outra = encomenda(self.c, self.loja, estado="entregue", recebeu=True, meio="numerario_entrega", paga=False)
+        factories.contexto(self.c, self.loja)
+        self.c.execute("ALTER TABLE platform.orders_mirror DISABLE TRIGGER USER")
+        self.c.execute("ALTER TABLE platform.orders_mirror ENABLE TRIGGER orders_mirror_paga_sem_receber")
+        self.c.execute("UPDATE platform.orders_mirror SET paga_at = now(), paga_via = 'manual_auditado' WHERE id IN (%s, %s)", (ident, outra))
+        self.c.execute("ALTER TABLE platform.orders_mirror ENABLE TRIGGER USER")
+        self.caso(ident)
+        self.assertEqual((self.um(casos, self.loja)[0], self.lido()), (1, (1_000_000, 0, False, 1)))
+
+    def test_o_que_se_assinou_vale_mesmo_que_a_loja_receba_outra_encomenda(self) -> None:
+        ident = encomenda(self.c, self.loja, estado="entregue", recebeu=False)
+        caso = self.caso(ident)
+        self.c.execute("UPDATE platform.review_case SET estado = 'aberto', fila_at = now() WHERE id = %s", (caso,))
+
+        def vista() -> str:
+            [linha] = [x for x in self.um("SELECT platform.gestao_com_vista('casos')")[0] if x["id"] == caso]
+            return linha["vista"]
+
+        antes = vista()
+        encomenda(self.c, self.loja)
+        self.assertEqual(vista(), antes)
+        # O que mudou nesta encomenda, sim, tem de se ler outra vez.
+        self.c.execute("ALTER TABLE platform.orders_mirror DISABLE TRIGGER USER")
+        self.c.execute("UPDATE platform.orders_mirror SET estado = 'reembolsada' WHERE id = %s", (ident,))
+        self.c.execute("ALTER TABLE platform.orders_mirror ENABLE TRIGGER USER")
+        self.assertNotEqual(vista(), antes)
+
     def test_uma_resposta_de_outra_especie_nao_serve(self) -> None:
         ident = encomenda(self.c, self.loja, estado="entregue", recebeu=False)
         self.assertEqual(self.decide(ident, "suspender"), "caso_de_outra_especie")
@@ -312,6 +354,29 @@ class TestDowngrade(ComBase):
         exigir_base_descartavel()
         cls.addClassCleanup(em_head)
 
+    def desce_com_uma_queixa_retirada(self, c) -> None:
+        """O cliente disse que nao e depois que sim: ninguem tem como fechar esse caso, e nao pode prender a descida."""
+        loja = factories.tenant(c)
+        c.execute("SELECT set_config('app.tenant_id', %s, false)", (loja,))
+        ident = encomenda(c, loja, estado="entregue")
+        try:
+            # O `responder` poe a loja so na transaccao, e aqui cada instrucao e a sua.
+            c.execute("INSERT INTO platform.review_case (tipo, tenant_id, motivo_codigo, motivo_interno, motivo_publico, estado, "
+                      "sla_alerta_at, sla_due_at) VALUES ('trust', %s, %s, 'ensaio', 'nao_foi_possivel_validar', "
+                      "'em_triagem_automatica', now(), now())", (loja, f"nao_recebeu:{ident}"))
+            responder(c, loja, ident, True)
+            r = alembic("downgrade", ANTES)
+            self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        finally:
+            alembic_ok("upgrade", "head")
+            tabelas = ("review_case", "order_delivery_log", "order_deliveries", "order_preparation_log", "order_preparations", "orders_mirror", "contacts")
+            for tabela in tabelas:
+                c.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
+                c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (loja,))
+                c.execute(f"ALTER TABLE platform.{tabela} ENABLE TRIGGER USER")
+            c.execute("DELETE FROM platform.tenants WHERE id = %s", (loja,))
+            c.execute("SELECT set_config('app.tenant_id', '', false)")
+
     def test_desce_e_volta_a_subir_e_recusa_com_um_caso_aberto(self) -> None:
         import ligacao
         with ligacao.ligar("admin") as conexao:
@@ -330,6 +395,7 @@ class TestDowngrade(ComBase):
                 c.execute("DELETE FROM platform.review_case WHERE tenant_id = %s", (loja,))
                 c.execute("ALTER TABLE platform.review_case ENABLE TRIGGER USER")
                 c.execute("DELETE FROM platform.tenants WHERE id = %s", (loja,))
+            self.desce_com_uma_queixa_retirada(c)
             c.execute("SELECT pg_get_functiondef('platform.revisao_caso_responder(uuid, text, text, text, text)'::regprocedure), "
                       "pg_get_viewdef('platform.v_casos_por_ver'::regclass), pg_get_functiondef('platform.payment_charge_dentro_do_tecto()'::regprocedure)")
             antes = c.fetchone()

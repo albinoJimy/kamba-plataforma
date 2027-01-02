@@ -25,7 +25,7 @@ ROLLBACK;
 
 ## 2. Ligar e desligar
 
-`KAMBA_LIMITE_POR_ENTREGAR=ligada` no `onboarding-lote`. A volta da confiança corre quando ele arranca, e escreve o limite em cada loja. Sem a variável, a volta seguinte tira-o, e tudo fica como antes. Nenhum outro serviço reinicia.
+`KAMBA_LIMITE_POR_ENTREGAR=ligada` no `onboarding-lote`. A volta da confiança corre quando ele arranca, e escreve o limite em cada loja. Sem a variável, a volta seguinte tira-o, e nenhuma compra se recusa por isto. Os casos de quem diz que não recebeu continuam a chegar à KAMBÁ: dependem só da `COM_PERGUNTA_SE_RECEBEU`. Nenhum outro serviço reinicia.
 
 ## 3. Uma loja que não vende a quem paga antes
 
@@ -34,6 +34,7 @@ O dono vê porquê no painel, em «Canal»: chegou ao limite, ou dois clientes d
 | O que se vê | O que se faz |
 |---|---|
 | Chegou ao limite | A loja entrega e marca a entrega. O lugar volta quando o cliente diz que recebeu, ou três dias depois |
+| Chegou ao limite com muitas encomendas por pagar | Ocupam lugar até ao prazo de cada uma, mesmo que ninguém pague. Cinco de 50 000 Kz enchem o de uma loja nova. O dono cancela-as no painel, ou espera que expirem |
 | Dois clientes dizem que não receberam | [`caso-por-ver.md`](caso-por-ver.md) §2 |
 
 Entretanto a loja continua a vender a quem paga ao receber, se o tiver ligado. Sem isso, o cliente é passado a um colega.

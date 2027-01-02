@@ -1992,7 +1992,8 @@ no COM (`tls/saida_da_encomenda.py`).
 - **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
 
 **O que a loja pode ter pago e por entregar (KAM-676).** Sem flag no AGR: quem decide é o COM. Quando a loja chega ao limite, a proposta
-traz só os meios que se pagam ao receber, e o resumo mostra-os como mostra os outros. Sem nenhum, a resposta é a do `LIMIT_EXCEEDED`, que
+traz só os meios que se pagam ao receber, e o resumo mostra-os como mostra os outros. Se só na entrega, ou só no levantamento, se paga ao
+receber, a proposta oferece só essa modalidade. Sem nenhum meio, a resposta é a do `LIMIT_EXCEEDED`, que
 oferece um colega. O cliente nunca ouve que a loja é de risco.
 
 **O cliente diz se recebeu (KAM-675).** Sem flag no AGR: a leitura da encomenda traz `recebeu` dentro da `saida` só com a

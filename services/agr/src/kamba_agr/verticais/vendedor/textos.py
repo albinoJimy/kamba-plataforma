@@ -761,8 +761,8 @@ TEXTOS_DA_ENTREGA: Final = {
     ),
     "morada_antes_da_zona": "Ainda não guardei a morada. Escreva-a outra vez quando eu a pedir, por favor.",
     "outro_pedido": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
-    "sem_entrega": "A loja deixou de fazer entregas.",
-    "sem_levantamento": "Esta loja só faz entregas.",
+    "sem_entrega": "Este pedido só pode ser levantado na loja.",
+    "sem_levantamento": "Este pedido só pode ser entregue, e não levantado.",
     "zona_indisponivel": "A loja já não entrega nessa zona.",
     "varias_zonas": "Esse sítio pode ser em mais do que uma zona.",
     # KAM-642, *proposta*. A quem ainda nao viu a lista das zonas.
@@ -1017,7 +1017,7 @@ FRASE_DO_AVISO: Final = {
     # KAM-290. Estas duas sao as frases **sem** o carrinho: o turno nao o mostra,
     # e a frase nao o promete. Com ele, sai a do `FRASE_COM_O_CARRINHO`.
     PRICE_CHANGED: "O preço mudou desde que lhe mostrei este artigo.",
-    LIMIT_EXCEEDED: "Este pedido passa o limite da loja. Um colega pode ajudar.",
+    LIMIT_EXCEEDED: "Não consigo registar este pedido, por causa de um limite da loja. Um colega pode ajudar.",
     VALIDATION_ERROR: "Não consegui tratar esse pedido como estava escrito.",
     UPSTREAM_TIMEOUT: "O sistema da loja demorou a responder.",
     UPSTREAM_DOWN: "O sistema da loja não responde neste momento.",
