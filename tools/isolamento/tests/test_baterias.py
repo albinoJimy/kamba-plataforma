@@ -157,6 +157,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             # KAM-651: a pagina dos gestores.
             + x01_rotas.ROTAS_DA_GESTAO
             + x01_rotas.ROTAS_DA_ENTRADA_DA_GESTAO
+            + x01_rotas.ROTAS_DAS_DECISOES_DA_GESTAO
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR

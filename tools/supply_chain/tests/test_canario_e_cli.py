@@ -200,7 +200,7 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-527: de 84 para 85.** O `alertas-sms` (imagem do `onboarding-web`, os alertas
         # graves), **+1 so em *staging***.
         # **KAM-531: de 85 para 87.** O `conversor` (imagem do `agr`) e o `antivirus`, **+2 so em *staging***.
-        self.assertEqual(resumo["servicos"], 92)  # KAM-653: a pagina dos gestores, em staging
+        self.assertEqual(resumo["servicos"], 93)  # KAM-654: o porteiro dos gestores, em staging
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:

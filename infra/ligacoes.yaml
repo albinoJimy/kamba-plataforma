@@ -138,7 +138,13 @@ servicos:
   gestao:
     - nome: a pagina dos gestores
       maximo: 1
-      ficheiro: services/onboarding-web/src/gestao.ts
+      ficheiro: services/onboarding-web/src/gestao/processo.ts
+      texto: "max: 1, connectionTimeoutMillis"
+  # Uma so, pela mesma razao: os numeros que da vivem na memoria (KAM-654).
+  gestao-porteiro:
+    - nome: quem confere as decisoes da pagina dos gestores
+      maximo: 1
+      ficheiro: services/onboarding-web/src/gestao/processo.ts
       texto: "max: 1, connectionTimeoutMillis"
   onboarding-lote:
     - nome: o comando do atendimento de uma loja, corrido a mao, uma de cada vez
@@ -273,7 +279,7 @@ aberturas:
     quantas: 1
   - ficheiro: services/onboarding-web/src/atendimento.ts
     quantas: 1
-  - ficheiro: services/onboarding-web/src/gestao.ts
+  - ficheiro: services/onboarding-web/src/gestao/processo.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3

@@ -1417,6 +1417,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-654: so a porta das decisoes assinadas, e a leitura da auditoria.
+        "gestao_assinaturas": {
+            "kamba_app": set(),
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
         "contract_proposal": {
             "kamba_app": set(),
@@ -4719,6 +4731,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.gestao_leitura_linhas": {"kamba_gestao"},
     "platform.gestao_entrada_registar": {"kamba_gestao"},
     "platform.gestao_leituras_encadear": {"kamba_batch"},
+    # KAM-654: as decisoes assinadas entram por uma porta, e a auditoria confere-as.
+    "platform.gestao_decidir": {"kamba_gestao_porteiro"},
+    "platform.gestao_assinaturas_ler": {"kamba_audit"},
+    "platform.gestao_com_vista": set(),
+    "platform.gestao_assinaturas_imutavel": set(),
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},
     "platform.dlq_descartar_pagamento": {"kamba_breakglass"},

@@ -148,9 +148,9 @@ class TestOTodo(unittest.TestCase):
 
     def test_a_senha_da_pagina_dos_gestores_vem_do_cofre_e_nao_e_obrigatoria(self):
         """KAM-652: a pagina nasce desligada. Sem a senha no cofre instala-se na mesma."""
-        nome = "KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"
-        self.assertEqual(CLASSIFICACAO.base[nome], ("cofre", ""))
-        self.assertNotIn(nome, CLASSIFICACAO.obrigatorios)
+        for nome in ("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD"):
+            self.assertEqual(CLASSIFICACAO.base[nome], ("cofre", ""))
+            self.assertNotIn(nome, CLASSIFICACAO.obrigatorios)
 
     def test_o_ficheiro_que_a_base_corre_e_executavel(self):
         """KAM-575: um ConfigMap da 0644, e o `archive_command` falhava em todos os segmentos."""

@@ -42,6 +42,9 @@ Da conta e do NIF só se vêem os quatro últimos algarismos. O nome do banco va
 
 Os que começam por `RESPONDIDO` já tiveram resposta, e ficam à vista porque é daqui que se desfazem.
 
+**Com a página dos gestores ligada** (KAM-654), os mesmos casos respondem-se lá, com a chave, e as regras são estas. O que se decide num lado vê-se no outro. Levantar uma
+suspensão faz-se aqui. Se a página falhar, decide-se aqui.
+
 **Só se responde ao que se viu.** A consola pede-te `casos` na mesma sessão, e recusa a resposta se entretanto se juntou outra mudança ao caso.
 
 ## 2. Responder

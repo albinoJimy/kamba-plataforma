@@ -2,10 +2,11 @@
  * O HTML da página dos gestores (KAM-651). Tudo o que vem da base passa pelo `html`, que o escapa: o nome de uma loja ou de
  * um produto é escrito por quem a KAMBÁ está a avaliar.
  *
- * Nada de fora, e só as duas páginas que falam com a chave têm um guião: a CSP é a mais fechada que cada página aguenta.
+ * Nada de fora, e só as páginas que falam com a chave têm um guião: a CSP é a mais fechada que cada página aguenta.
  */
 
-import { type Caso, type Lista, NOME_DA_LISTA, dia, idade } from "./textos.ts";
+import { type Desfecho, type Pedido, regraDe } from "./decisoes.ts";
+import { type Caso, type Facto, type Lista, type Resposta, NOME_DA_LISTA, dia, dinheiro, idade } from "./textos.ts";
 
 class Seguro {
   readonly texto: string;
@@ -53,7 +54,8 @@ dl{display:grid;gap:12px}dt{color:#4c5362;font-size:14px}dd{font-weight:600;over
 button,input,select{font:inherit;padding:10px 16px;border:2px solid #c9cfdc;border-radius:10px;background:#fff;color:inherit}
 button{background:#1746a2;border-color:#1746a2;color:#fff;font-weight:700;cursor:pointer}button:focus-visible{outline:3px solid #16181d;outline-offset:2px}
 .topo form{display:inline}.topo button{background:none;border:0;padding:0 0 0 14px;text-decoration:underline;font-weight:400}
-.ficha{display:grid;gap:14px;justify-items:start}label{display:grid;gap:4px}[hidden]{display:none}
+.ficha{display:grid;gap:14px;justify-items:start}.ficha .frase{width:100%}.ficha label.marca{display:flex;gap:10px;align-items:start}.marca input{margin:5px 0 0}
+.resposta a{font-weight:700;justify-self:start;padding:6px 0}.mudou{border-left:4px solid #a3210f;padding-left:12px}label{display:grid;gap:4px}[hidden]{display:none}
 code{background:#eef1f7;border-radius:4px;padding:2px 6px;overflow-wrap:anywhere}`;
 
 function folha(nonce: string, titulo: string, pessoa: string, corpo: Seguro): string {
@@ -76,16 +78,22 @@ ${comCasos.map(([lista, casos]) => html`<section><h2>${NOME_DA_LISTA[lista]}</h2
 <strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}`);
 }
 
-export function paginaDoCaso(nonce: string, pessoa: string, c: Caso): string {
+const factosDe = (factos: readonly Facto[]): Seguro => html`<dl>${factos.map(([nome, valor]) => html`<div><dt>${nome}</dt><dd>${valor || "não se sabe"}</dd></div>`)}</dl>`;
+const caminhoDe = (c: Caso, r: Resposta): string => `/decidir/${c.lista}/${encodeURIComponent(c.id)}/${r.comando}`;
+
+/** `decide` diz se a página consegue entregar uma resposta. Sem isso, e no que pede duas pessoas, diz-se o comando da consola. */
+export function paginaDoCaso(nonce: string, pessoa: string, c: Caso, decide: boolean): string {
+  const aqui = (r: Resposta): boolean => decide && regraDe(r.comando) !== undefined;
+  const consola = c.respostas.some((r) => !aqui(r));
   return folha(nonce, c.titulo, pessoa, html`
 <div>${c.urgente ? html`<p class="urgente">Ver primeiro</p>` : ""}<h1>${c.titulo}</h1><p class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}</p></div>
 <section><h2>O que aconteceu</h2><p>${c.que}</p></section>
-${c.factos.length === 0 ? "" : html`<section><dl>${c.factos.map(([nome, valor]) => html`<div><dt>${nome}</dt><dd>${valor || "não se sabe"}</dd></div>`)}</dl></section>`}
+${c.factos.length === 0 ? "" : html`<section>${factosDe(c.factos)}</section>`}
 ${c.espera === "" ? "" : html`<section class="espera"><h2>Se ninguém decidir</h2><p>${c.espera}</p></section>`}
 ${c.antes.length === 0 ? "" : html`<section><h2>Antes de decidir</h2><ol>${c.antes.map((p) => html`<li>${p}</li>`)}</ol></section>`}
 <section><h2>${c.respostas.length === 0 ? "O que fazer" : "O que se pode decidir"}</h2>${c.respostas.length === 0 ? html`<p>${c.semResposta ?? ""}</p>` : html`
-${c.respostas.map((r) => html`<div class="resposta"><strong>${r.nome}</strong><span>${r.efeito}</span><span class="leve">${r.quem}</span><span class="leve">Na consola: <code>${r.comando} ${c.id}</code></span></div>`)}
-<p class="leve">Esta página ainda só mostra. A resposta dá-se na consola do servidor, e só depois de lá correr <code>${c.lista}</code>.</p>`}</section>
+${c.respostas.map((r) => html`<div class="resposta"><strong>${r.nome}</strong><span>${r.efeito}</span><span class="leve">${r.quem}</span>${aqui(r) ? html`<a href="${caminhoDe(c, r)}">Responder assim</a>` : html`<span class="leve">Na consola: <code>${r.comando} ${r.daLoja ? c.lojaId : c.id}</code></span>`}</div>`)}
+${consola ? html`<p class="leve">O que diz «Na consola» responde-se na consola do servidor, e só depois de lá correr <code>${c.lista}</code>.</p>` : ""}`}</section>
 <p class="leve">Referência do caso: <code>${c.id}</code><br>Referência da loja: <code>${c.lojaId}</code></p>
 <p><a href="/">Voltar à lista</a></p>`);
 }
@@ -137,4 +145,57 @@ ${campos("credencial", "cliente", "autenticador", "algoritmo", "publica")}
 export function paginaDaLinha(nonce: string, linha: string): string {
   return folha(nonce, "A chave está pronta", "", html`<div><h1>A chave está pronta</h1><p>Esta chave não se copia para outro aparelho. Quem administra o servidor acrescenta esta linha à lista de pessoas:</p></div>
 <p><code>${linha}</code></p><p class="leve">A linha não é secreta, mas confirme-a ao lado da pessoa: quem entrar com esta chave conta como ela.</p>`);
+}
+
+const cabeca = (c: Caso, r: Resposta): Seguro =>
+  html`<div><p class="leve">${c.loja || "sem nome"} · ${c.titulo}</p><h1>${r.nome}</h1><p>${r.efeito}</p></div>`;
+const voltarAoCaso = (c: Caso): Seguro => html`<p><a href="/caso/${c.lista}/${encodeURIComponent(c.id)}">Voltar ao caso, sem responder</a></p>`;
+
+/** O que a pessoa leu vai no formulário, para se lhe mostrar o que mudou se o caso mudar enquanto escreve. */
+export function paginaDoMotivo(nonce: string, pessoa: string, c: Caso, r: Resposta, antes: { readonly motivo: string; readonly erro: string }): string {
+  const maximo = regraDe(r.comando)?.maximo ?? 0;
+  const verifica = regraDe(r.comando)?.semVerificar !== true;
+  return folha(nonce, r.nome, pessoa, html`${cabeca(c, r)}
+${antes.erro === "" ? "" : html`<p class="urgente" role="alert">${antes.erro}</p>`}
+${c.factos.length === 0 ? "" : html`<section><h2>O caso agora</h2>${factosDe(c.factos)}</section>`}
+${verifica && c.antes.length > 0 ? html`<section><h2>Antes de decidir</h2><ol>${c.antes.map((p) => html`<li>${p}</li>`)}</ol></section>` : ""}
+<form class="ficha" method="post" action="${caminhoDe(c, r)}">
+<input type="hidden" name="vista" value="${c.vista}"><input type="hidden" name="lido" value="${JSON.stringify(c.factos)}">
+<label class="frase">O que viu, e porque decide assim<input class="frase" name="motivo" value="${antes.motivo}" required minlength="5" maxlength="${maximo}" autocomplete="off"></label>
+<p class="leve">Até ${maximo} letras, e fica guardado. Sem números de telefone nem IBAN.</p>
+${verifica ? html`<label class="marca"><input type="checkbox" name="verificado" value="sim" required>Fiz as verificações que estão aqui em cima.</label>` : ""}
+<button>Continuar</button></form><p class="leve">Ainda não decide nada. A seguir confirma com a sua chave.</p>${voltarAoCaso(c)}`);
+}
+
+/** Duas colunas de factos, e o que mudou à vista. Não se segue daqui para a chave: volta-se a ler. */
+export function paginaDoQueMudou(nonce: string, pessoa: string, c: Caso, r: Resposta, lidos: readonly Facto[]): string {
+  const igual = (a: readonly Facto[], [nome, valor]: Facto): boolean => a.some(([n, v]) => n === nome && v === valor);
+  const sairam = lidos.filter((f) => !igual(c.factos, f)), entraram = c.factos.filter((f) => !igual(lidos, f));
+  return folha(nonce, "O caso mudou", pessoa, html`<div><h1>O caso mudou enquanto escrevia</h1><p>Nada ficou decidido. Leia o que mudou antes de responder.</p></div>
+${sairam.length === 0 ? "" : html`<section class="mudou"><h2>O que leu, e já não é assim</h2>${factosDe(sairam)}</section>`}
+${entraram.length === 0 ? "" : html`<section class="mudou"><h2>O que diz agora</h2>${factosDe(entraram)}</section>`}
+${sairam.length + entraram.length === 0 ? html`<p>Mudou um pormenor que esta página não mostra. Abra o caso outra vez.</p>` : ""}
+<p><a href="${caminhoDe(c, r)}">Responder outra vez: ${r.nome}</a></p>${voltarAoCaso(c)}`);
+}
+
+const ASSINAR = ENTRAR.slice(0, ENTRAR.lastIndexOf("\nsetTimeout("));
+
+/** O que se assina, todo à vista. A chave assina o resumo do `texto`, e o porteiro faz só o que ele diz. */
+export function paginaDaAssinatura(nonce: string, c: Caso, r: Resposta, p: Pedido, texto: string, desafio: string, nome: string): string {
+  return folha(nonce, "Confirme antes de assinar", p.pessoa, html`<div><h1>Confirme antes de assinar</h1><p>É isto que a sua chave vai assinar, em seu nome.</p></div>
+<section>${factosDe([["Decisão", r.nome], ["Loja", c.loja || "sem nome"], ["Caso", c.titulo],
+    ...(p.valor_minor === null ? [] : [["Valor", dinheiro(p.valor_minor, p.moeda)] as Facto]),
+    ["O que escreveu", p.motivo], ...(p.verificado ? [["Verificações", "disse que as fez"] as Facto] : [])])}</section>
+<section class="espera"><h2>O que acontece</h2><p>${r.efeito}</p></section>
+<form id="chave" class="ficha" method="post" action="/assinar" data-desafio="${desafio}" data-nome="${nome}">
+<input type="hidden" name="pedido" value="${texto}">${campos("credencial", "cliente", "autenticador", "assinatura")}
+<button id="usar">Assinar com a chave</button><p id="erro" class="urgente" role="alert" hidden></p></form>
+<p class="leve">Tem cinco minutos. Referência do caso: <code>${c.id}</code></p>${voltarAoCaso(c)}${guiao(nonce, ASSINAR)}`);
+}
+
+const COMO: Record<Desfecho["como"], string> = { feito: "Feito", a_aplicar: "Decidido, e ainda por aplicar", nada: "Nada mudou", repetida: "Esta resposta já tinha sido entregue" };
+export function paginaDoDesfecho(nonce: string, pessoa: string, d: Desfecho, p: Pedido): string {
+  return folha(nonce, COMO[d.como], pessoa, html`<div><h1>${COMO[d.como]}</h1><p>${d.texto}</p></div>
+${d.como === "nada" || d.como === "repetida" ? html`<p><a href="/caso/${p.lista}/${p.caso}">Ver o caso outra vez</a></p>` : ""}
+<p><a href="/">Voltar à lista</a></p>`);
 }

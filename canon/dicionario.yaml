@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.385"
+versao_dicionario: "1.386"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -41176,17 +41176,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.238"
     conceito: "O que aconteceu"
-    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu}"
+    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu, assinou}"
     literais:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.238"
@@ -41428,6 +41430,186 @@ entradas:
     nomes_nota:
       - "manual_max_minor"
       - "tecto_pedido_minor"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O processo que confere as assinaturas"
+    canonico: "gestao-porteiro"
+    literais:
+      - "gestao-porteiro"
+    nomes:
+      - "gestao"
+      - "porteiro"
+    nomes_nota:
+      - "staging"
+      - "GESTAO_PORT"
+      - "KAMBA_GESTAO"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Papel dele na base"
+    canonico: "kamba_gestao_porteiro"
+    literais:
+      - "kamba_gestao_porteiro"
+    nomes:
+      - "kamba_gestao_porteiro"
+    nomes_nota:
+      - "platform.gestao_decidir"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Palavra-passe dele"
+    canonico: "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    literais:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes:
+      - "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "A ligação dele à base"
+    canonico: "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_DB_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Onde a página o encontra"
+    canonico: "KAMBA_GESTAO_PORTEIRO_URL"
+    literais:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes:
+      - "KAMBA_GESTAO_PORTEIRO_URL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Decidir"
+    canonico: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    literais:
+      - "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    nomes:
+      - "platform.gestao_decidir"
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    nomes_nota:
+      - "caso_mudou"
+      - "caso_fora_da_lista"
+      - "assinatura_repetida"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O texto que se assina"
+    canonico: "gestao_assinaturas.pedido"
+    literais:
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "gestao_assinaturas.pedido"
+    nomes_nota:
+      - "v"
+      - "numero"
+      - "pessoa"
+      - "lista"
+      - "caso"
+      - "vista"
+      - "loja"
+      - "valor_minor"
+      - "moeda"
+      - "resposta"
+      - "verificado"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "A versão do que se leu"
+    canonico: "vista, em cada linha da platform.gestao_com_vista(p_lista)"
+    literais:
+      - "vista"
+      - "platform.gestao_com_vista(p_lista)"
+    nomes:
+      - "vista"
+      - "platform.gestao_com_vista"
+      - "p_lista"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O que cada pessoa assinou"
+    canonico: "platform.gestao_assinaturas (resumo, numero, pessoa, credencial, chave_publica, pedido, cliente, autenticador, assinatura, desfecho, feita_at)"
+    literais:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes:
+      - "platform.gestao_assinaturas"
+      - "resumo"
+      - "numero"
+      - "pessoa"
+      - "credencial"
+      - "chave_publica"
+      - "pedido"
+      - "cliente"
+      - "autenticador"
+      - "assinatura"
+      - "desfecho"
+      - "feita_at"
+    nomes_nota:
+      - "numero"
+      - "resumo"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Quem a protege"
+    canonico: "platform.gestao_assinaturas_imutavel()"
+    literais:
+      - "platform.gestao_assinaturas_imutavel()"
+    nomes:
+      - "platform.gestao_assinaturas_imutavel"
+    nomes_nota:
+      - "UPDATE"
+      - "DELETE"
+      - "TRUNCATE"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "O rasto na auditoria"
+    canonico: "gestao_entradas.facto = assinou, e gestao/assinou/<resumo> na cadeia de plataforma"
+    literais:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes:
+      - "gestao_entradas.facto"
+      - "assinou"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Conferi-las mais tarde"
+    canonico: "platform.gestao_assinaturas_ler(p_desde)"
+    literais:
+      - "platform.gestao_assinaturas_ler(p_desde)"
+    nomes:
+      - "platform.gestao_assinaturas_ler"
+      - "p_desde"
+    nomes_nota:
+      - "kamba_audit"
+    variantes_literais: []
+  - seccao: "3.242"
+    conceito: "Ver essas linhas da cadeia"
+    canonico: "a política gestao_assinou, na platform.audit_log"
+    literais:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes:
+      - "gestao_assinou"
+      - "platform.audit_log"
+    nomes_nota:
+      - "SELECT"
     variantes_literais: []
 
 tabelas:
@@ -44496,6 +44678,42 @@ tabelas:
     assinatura: "platform.loja_mudar_plano(p_loja, p_plano, p_motivo, p_operador)"
     seccao: "3.241"
     conceito: "Mudar o plano de uma loja"
+  - nome: "gestao_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_pedido"
+      - "p_credencial"
+      - "p_chave_publica"
+      - "p_cliente"
+      - "p_autenticador"
+      - "p_assinatura"
+    aberta: false
+    assinatura: "platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)"
+    seccao: "3.242"
+    conceito: "Decidir"
+  - nome: "gestao_com_vista"
+    esquema: "platform"
+    colunas:
+      - "p_lista"
+    aberta: false
+    assinatura: "platform.gestao_com_vista(p_lista)"
+    seccao: "3.242"
+    conceito: "A versão do que se leu"
+  - nome: "gestao_assinaturas_imutavel"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_imutavel()"
+    seccao: "3.242"
+    conceito: "Quem a protege"
+  - nome: "gestao_assinaturas_ler"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+    aberta: false
+    assinatura: "platform.gestao_assinaturas_ler(p_desde)"
+    seccao: "3.242"
+    conceito: "Conferi-las mais tarde"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -47281,6 +47499,7 @@ dominios:
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     seccao: "3.238"
     conceito: "O que aconteceu"
     so_no_registo: false

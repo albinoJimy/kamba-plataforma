@@ -525,6 +525,9 @@ TABELAS_DA_GESTAO = ("gestao_leituras",)
 #: KAM-652 (`0225`): quem entrou, falhou e saiu da pagina dos gestores. De plataforma, sem `tenant_id`.
 TABELAS_ENTRADAS_DA_GESTAO = ("gestao_entradas",)
 
+#: KAM-654: o que cada pessoa assinou na pagina dos gestores. De plataforma, sem `tenant_id`.
+TABELAS_ASSINATURAS_DA_GESTAO = ("gestao_assinaturas",)
+
 #: O que a revisao 0042 (KAM-071) acrescenta: o registo da purga.
 #:
 #: **Uma tabela, com `tenant_id` anulavel e sem FK.** Anulavel porque um `DROP`
@@ -1052,6 +1055,7 @@ TABELAS = tuple(
         + TABELAS_CONTRATOS_POR_PUBLICAR
         + TABELAS_DA_GESTAO
         + TABELAS_ENTRADAS_DA_GESTAO
+        + TABELAS_ASSINATURAS_DA_GESTAO
         + TABELAS_DONO_SEM_TELEMOVEL
         + TABELAS_AUTORIZACAO_DA_APD
         + TABELAS_MENSALIDADE
@@ -1060,7 +1064,7 @@ TABELAS = tuple(
 )
 
 #: O que existe em `platform` antes da revisao das entradas dos gestores (KAM-652), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_ENTRADAS_DA_GESTAO)))
+TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_ENTRADAS_DA_GESTAO) - set(TABELAS_ASSINATURAS_DA_GESTAO)))
 
 #: O que existe em `platform` antes da revisao das leituras dos gestores (KAM-651). Deriva do de cima desde o KAM-652.
 TABELAS_ANTES_DA_GESTAO = tuple(sorted(set(TABELAS_ANTES_DAS_ENTRADAS_DA_GESTAO) - set(TABELAS_DA_GESTAO)))

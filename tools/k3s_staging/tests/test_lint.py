@@ -62,8 +62,8 @@ class TestOTodo(unittest.TestCase):
         # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`;
         # KAM-515: 31, com o `gwy-canais`; KAM-527: 32, com o `alertas-sms`.
         # KAM-531: 34, com o `conversor` e o `antivirus`.
-        # KAM-653: 35, com a `gestao`.
-        self.assertEqual(len(SERVICOS), 35)
+        # KAM-653: 35, com a `gestao`; KAM-654: 36, com o `gestao-porteiro`.
+        self.assertEqual(len(SERVICOS), 36)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),

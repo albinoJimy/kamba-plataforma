@@ -780,6 +780,8 @@ class TestConvencoes(ComBase):
                 # `lg`/`media`, `pa` para o par dos confirmadores e `re`
                 # depois de `price_quotes`.
                 ("fraud_signals", "id", "bigint", None),
+                # KAM-654: o resumo de uma decisao assinada.
+                ("gestao_assinaturas", "resumo", "text", None),
                 # KAM-652: uma linha por entrada, falha ou saida da mesma pagina.
                 ("gestao_entradas", "id", "bigint", None),
                 # KAM-651: a chave de uma leitura da pagina dos gestores, so o resumo.
@@ -2711,13 +2713,17 @@ class TestPapeis(ComBase):
         **O decimo quarto e o `kamba_gestao` do KAM-651**: a pagina dos gestores.
         Le listas por duas portas e nao decide nada; mede-se em
         `test_leituras_dos_gestores.py`.
+
+        **O decimo quinto e o `kamba_gestao_porteiro` do KAM-654**: confere as
+        assinaturas dessa pagina e decide por uma so porta; mede-se em
+        `tests_pagamentos/test_uma_pessoa_assina_na_pagina.py`.
         """
         self.assertEqual(
             set(self.atributos()),
             {"kamba_migrator", "kamba_app", "kamba_batch", "kamba_resolver",
              "kamba_identity", "kamba_audit", "kamba_agr", "kamba_pay_hooks",
              "kamba_pay", "kamba_litellm", "kamba_breakglass", "kamba_pay_encomendas",
-             "kamba_copia", "kamba_gestao"},
+             "kamba_copia", "kamba_gestao", "kamba_gestao_porteiro"},
         )
 
     def test_nenhum_e_superutilizador_nem_cria_bases_ou_papeis(self) -> None:
@@ -2771,6 +2777,8 @@ class TestPapeis(ComBase):
                 "kamba_copia": False,
                 # KAM-651: le por duas portas `SECURITY DEFINER`, e nenhuma tabela.
                 "kamba_gestao": False,
+                # KAM-654: decide por uma porta, e nenhuma tabela.
+                "kamba_gestao_porteiro": False,
                 # KAM-259: o portao do acesso de excepcao escreve a cadeia de
                 # plataforma pela porta `SECURITY DEFINER`, e e a politica
                 # `breakglass_registo` do dono que o deixa. Com `BYPASSRLS`

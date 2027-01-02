@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/gestao.md` |
 | Tickets | KAM-651 a KAM-658 |
-| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652) e a rede privada (KAM-653) estão programados e ensaiados. Faltam as decisões. O processo `src/gestao.ts` corre em `staging` desligado, e em produção não corre |
+| Estado | ***Proposta*.** As leituras e os ecrãs que mostram os casos (KAM-651) e a entrada com chave (KAM-652), a rede privada (KAM-653) e as decisões de uma só pessoa (KAM-654) estão programados e ensaiados. Faltam as de duas (KAM-655). Os processos `src/gestao.ts` e `src/gestao-porteiro.ts` correm em `staging` desligados, e em produção não correm |
 | Âmbito | A página interna com que a equipa da KAMBÁ vê e decide o que hoje só se faz na consola do servidor: quem entra, por onde, o que se decide nela, o que fica na consola e o que se perde |
 | Fontes | `docs/runbooks/caso-por-ver.md`, `docs/runbooks/pagamento-retido.md`, `docs/runbooks/instalar-producao.md` §8, `docs/evidencia/KAM-538.md` §5, `docs/tecnica/08` §5, `infra/modules/host-base/kamba_breakglass.py` |
 
@@ -36,8 +36,8 @@ entrada pública, não precisa de fornecedor, e chama as mesmas funções da bas
 | Peça | O que faz | O que **não** pode |
 |---|---|---|
 | Página (`gestao`) | Mostra as listas e os casos, e prepara o pedido de assinatura | Decidir. O papel dela na base, `kamba_gestao`, só lê, e só depois de a leitura ficar escrita na auditoria |
-| Porteiro (`gestao-porteiro`) | Confere a assinatura da pessoa e chama a função da base que decide | Mostrar páginas, ler listas, inscrever chaves, ou executar o que o §5 deixa na consola |
-| Base | Impõe as duas pessoas diferentes, o estado do caso e a auditoria, como hoje | Conferir a assinatura. Confia no porteiro, como confia hoje na consola |
+| Porteiro (`gestao-porteiro`) | Confere a assinatura da pessoa com a lista que ele próprio lê, e chama a única função da base a que chega | Mostrar páginas, ler casos, inscrever chaves, ou executar o que o §5 deixa na consola. O papel dele, `kamba_gestao_porteiro`, não lê tabela nenhuma |
+| Base | Impõe as duas pessoas diferentes, o estado do caso e a auditoria, como hoje. Lê a decisão do texto assinado, e recusa-o se não for esse que a chave assinou | Conferir a assinatura. Confia no porteiro, como confia hoje na consola |
 | Lista de pessoas | Diz que chave é de quem e que perfis tem. Vive no servidor e escreve-a quem o administra | Mudar pela página |
 
 Os nomes são *proposta*. Os dois processos usam a imagem do `onboarding-web`, com entrada própria, como o
@@ -106,8 +106,15 @@ WebAuthn). Com `BE=1`, recusa-se. Exige-se também a marca `UV`, que diz que a p
    abrir leituras.
 4. Abre um caso e lê o que aconteceu, o que acontece se ninguém decidir, o que verificar antes, e o que faz cada resposta.
 5. Escolhe, escreve o motivo, e assina com a chave. **Assina-se cada decisão**, e não a entrada: o que se assina leva o caso,
-   a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez.
-6. A assinatura guarda-se com a decisão. Quem a conferir mais tarde não precisa de confiar na página.
+   a versão dele, a loja, o valor, a resposta e o motivo, e serve uma vez. Tem cinco minutos para assinar (*proposta*).
+6. Se o caso mudou enquanto lia, nada se decide, e a página mostra o que mudou.
+7. Se a decisão ainda falta aplicar, a página di-lo. Se a resposta se perdeu, diz que não sabe, e manda ver o caso. Quem entrega duas vezes
+   lê que a segunda não contou e que a primeira pode ter ficado, e nunca que nada mudou.
+8. A assinatura guarda-se com a decisão, e o resumo dela vai para a cadeia de auditoria. Quem a conferir mais tarde não
+   precisa de confiar na página: o `db/assinaturas.py` confere-a com outro código ([RB-K10](runbooks/RB-K10-incidente-de-seguranca.md) §2).
+
+A **versão** de um caso é um resumo do que a pessoa leu, feito pela base. As idades ficam de fora, porque mudam sozinhas, e os
+totais das vendas também: uma loja que vende durante a leitura não recusa a resposta.
 
 **Parar é fácil, soltar é difícil.** Suspender uma loja ou parar confirmações não espera pelas verificações. Libertar
 dinheiro, levantar uma suspensão ou retomar pede o que a consola pede hoje: duas pessoas diferentes, ou outra que não a
@@ -137,6 +144,10 @@ faltar algum. Um tipo desconhecido mostra-se na mesma, com o pedido de o tratar 
 Na página ficam: casos, nomes, anomalias, limitações, lojas por nascer, pagamentos retidos, parar e retomar, documentos dos
 registos, mensalidades e custos.
 
+Do KAM-654 já lá estão as decisões de **uma** pessoa: todas as respostas aos casos menos levantar uma suspensão, aprovar e recusar
+nomes, dar uma anomalia por vista, limitar ou não uma loja, repetir a criação de uma loja, recusar um pagamento retido, e parar as
+confirmações de uma loja inteira. Parar só uma pessoa da loja faz-se na consola.
+
 **Emitir convites** (`convidar`) fica na consola enquanto a chave que os assina for a mesma que assina as sessões do registo.
 Dar essa chave à página abria uma porta nova. O KAM-657 só os traz com uma chave só para convites.
 
@@ -152,12 +163,13 @@ Com a página, a KAMBÁ fica com **mais** por onde ser atacada do que hoje. O qu
 |---|---|---|
 | Há mais um servidor de páginas, com dependências de terceiros | Rede privada, papel que só lê, decisão noutro processo | Quem tomar conta da página lê tudo o que ela lê, e fica na auditoria em nome de quem tiver sessão aberta |
 | O navegador e as extensões vêem o que a pessoa vê | Nada de conteúdo externo, e recomendação de um perfil do navegador sem extensões | Uma extensão maliciosa pode mudar o que se lê |
-| Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Com a página tomada, enganam-se as duas pessoas |
+| Não há um ecrã de confiança na assinatura: a chave não mostra o que assina | A página não decide sem uma assinatura, uma por decisão, e a segunda pessoa vê o caso no aparelho dela | **Uma página comprometida pode mostrar um caso e fazer assinar outro.** Nem precisa do caso: pode dar uma decisão a assinar a quem julga que está só a **entrar**, porque o gesto é o mesmo. Com a página tomada, enganam-se as duas pessoas. Fica o rasto: o texto assinado diz o que foi, e a pessoa pode negá-lo |
 | É mais fácil aprovar sem verificar | Motivo obrigatório, prova escrita por cada pessoa, sem decisões em lote | Ninguém impede quem quiser carregar sem ler |
 | Uma sessão aberta num computador destrancado mostra os casos | A sessão acaba sozinha, e decidir pede a chave outra vez | Quem lá se sentar lê até a sessão acabar |
 | A rede privada tem de existir para pessoas, e cada aparelho dela é uma porta | Cada aparelho só chega ao nome da página, e tira-se um a um | O ficheiro da rede privada copia-se. Sozinho não entra na página |
 | Quem tomar a página pode tentar prender o que a consola usa, e a consola é o recurso para esse dia | A página não escreve na cadeia de auditoria, não chega aos trincos da base, e tem um tecto de quatro ligações que não pode mudar. Ensaiado com as quatro a prender | Gasta processador e disco da base, como qualquer serviço. Uma leitura chega à cadeia de auditoria cerca de um minuto depois |
-| Quem toma o porteiro decide por quem quiser | Não recebe pedidos de fora, só da página, e só tem as decisões da lista | É o mesmo que hoje acontece a quem toma a credencial da consola |
+| Quem toma o porteiro decide por quem quiser | Não está em entrada nenhuma, e só tem as decisões da lista. Uma chave inventada, ou uma assinatura entregue fora da hora, ficam guardadas, e o `db/assinaturas.py` acusa-as com a lista de todas as chaves que o servidor já teve | Até alguém conferir, é o mesmo que hoje acontece a quem toma a credencial da consola |
+| A porta do porteiro está na rede da base, e outros serviços dessa rede chegam a ela | Sem a assinatura de alguém da lista recusa tudo, e não diz nada de nenhum caso | Quem lá chegar pode pedir números e mandar pedidos maus, que gastam processador |
 
 **Ganha-se** que a chave deixe de ser um ficheiro que se copia, e uma assinatura por decisão, que hoje não existe: na
 consola, a pessoa é a palavra do servidor.
@@ -219,3 +231,4 @@ CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços pri
 | 1.1 | Janeiro 2027 | §4: a leitura em dois passos, e porquê. Estado: as leituras e os ecrãs estão programados (KAM-651). | Equipa KAMBÁ (redigido por agente) |
 | 1.2 | Janeiro 2027 | §2, §3 e §4: a entrada com chave está programada (KAM-652), com os limites dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Janeiro 2027 | §7: a rede privada, a entrada própria e o certificado, com o que se aceita (KAM-653). | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Janeiro 2027 | §2, §4, §5 e §6: as decisões de uma pessoa estão programadas, com a assinatura de cada uma e o que se aceita (KAM-654). | Equipa KAMBÁ (redigido por agente) |

@@ -511,10 +511,11 @@ diferencas:
   - eixo: servico
     nomes:
       - "gestao"
+      - "gestao-porteiro"
     difere: só em staging
     estado: aceite
     razao: >-
-      KAM-653: a página dos gestores nasce desligada em produção e não é condição para a primeira loja. Ligá-la lá é
+      KAM-653 e KAM-654: a página dos gestores, e quem lhe confere as assinaturas, nascem desligados em produção e não é condição para a primeira loja. Ligá-la lá é
       ordem do fundador, e pede antes a rede privada das pessoas e a conta da memória e das ligações à base.
     credor: KAM-653
   - eixo: variavel

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.385 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.386 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7918,7 +7918,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | O ficheiro das pessoas | `KAMBA_GESTAO_PESSOAS` | — | *proposta*. Uma chave por linha: código da consola, perfil, credencial, algoritmo e chave pública. Lê-se em cada pedido. Uma linha que não serve recusa a lista toda |
 | O cookie da sessão | `__Host-kamba_gestao` | — | *proposta*. Acaba aos 15 minutos sem uso e às 4 horas. A sessão vive na memória do processo |
 | Quem entrou, falhou e saiu | `platform.gestao_entradas` (`id`, `facto`, `pessoa`, `sessao`, `feita_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
-| O que aconteceu | `gestao_entradas.facto` ∈ {`entrou`, `falhou`, `saiu`} | — | *proposta*. Uma falha sem pessoa é de uma chave que não está na lista, ou de uma assinatura que não confere |
+| O que aconteceu | `gestao_entradas.facto` ∈ {`entrou`, `falhou`, `saiu`, `assinou`} | — | *proposta*. Uma falha sem pessoa é de uma chave que não está na lista, ou de uma assinatura que não confere |
 | Escrevê-lo | `platform.gestao_entrada_registar(p_facto, p_pessoa, p_sessao)` | — | *proposta*. Das falhas sem pessoa guarda vinte por minuto, e diz se guardou. Chega à cadeia de auditoria pela `platform.gestao_leituras_encadear`, como `gestao/<facto>/<sessão>`. As falhas sem pessoa vão juntas numa linha por volta, `gestao/falhou/<quantas>`, com `(desconhecida)` em `actor_id` |
 ### 3.239 Em que passo as compras param (KAM-663)
 
@@ -7962,6 +7962,25 @@ nível não sobe o plano.
 
 **O que esta emenda não decide.** Quem regista a visita, e a abertura do nível 2 na base (KAM-677). O plano que inclui os Serviços, que espera pelo fundador. E como se calibram os números do
 nível 2, que precisa de dados do Piloto.
+### 3.242 As decisões assinadas na página dos gestores (KAM-654)
+
+*Emenda 1.386, **proposta**.* O desenho está em `../docs/gestao.md` §2, §4 e §6. DDL na revisão `0229`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O processo que confere as assinaturas | `gestao-porteiro` | — | *proposta*. Serviço da pilha de `staging`, na porta 3020 (`GESTAO_PORT`). Liga-se com a página, pela mesma `KAMBA_GESTAO`. Não está em entrada nenhuma |
+| Papel dele na base | `kamba_gestao_porteiro` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa a `platform.gestao_decidir` |
+| Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
+| A ligação dele à base | `KAMBA_GESTAO_PORTEIRO_DB_URL` | — | *proposta*. Com outro papel, o processo fica fechado |
+| Onde a página o encontra | `KAMBA_GESTAO_PORTEIRO_URL` | — | *proposta*. Dentro da pilha |
+| Decidir | `platform.gestao_decidir(p_pedido, p_credencial, p_chave_publica, p_cliente, p_autenticador, p_assinatura)` | — | *proposta*. Lê a decisão do texto assinado, chama a função da consola e guarda a assinatura, na mesma transacção. Devolve o desfecho dela, ou `caso_mudou`, `caso_fora_da_lista` ou `assinatura_repetida`. A lista do que se decide é fechada |
+| O texto que se assina | `gestao_assinaturas.pedido` | — | *proposta*. JSON com `v`, `numero`, `pessoa`, `lista`, `caso`, `vista`, `loja`, `valor_minor`, `moeda`, `resposta`, `verificado` e `motivo`. O desafio da chave é o SHA-256 dele |
+| A versão do que se leu | `vista`, em cada linha da `platform.gestao_com_vista(p_lista)` | — | *proposta*. SHA-256 da linha, sem as idades. Nas mudanças da conta junta os casos da mesma loja, sem os totais das vendas |
+| O que cada pessoa assinou | `platform.gestao_assinaturas` (`resumo`, `numero`, `pessoa`, `credencial`, `chave_publica`, `pedido`, `cliente`, `autenticador`, `assinatura`, `desfecho`, `feita_at`) | — | *proposta*. Só cresce, e nenhum papel a alcança. O `numero` serve uma vez. O `resumo` é o da linha inteira |
+| Quem a protege | `platform.gestao_assinaturas_imutavel()` | — | *proposta*. Recusa `UPDATE`, `DELETE` e `TRUNCATE` |
+| O rasto na auditoria | `gestao_entradas.facto` = `assinou`, e `gestao/assinou/<resumo>` na cadeia de plataforma | — | *proposta*. Leva-o o lote, como os outros factos. A linha de cada decisão fica também na cadeia da loja, igual à da consola |
+| Conferi-las mais tarde | `platform.gestao_assinaturas_ler(p_desde)` | — | *proposta*. Só o `kamba_audit`. Diz também as que a cadeia guarda e já não estão na tabela. Confere-as o `db/assinaturas.py` |
+| Ver essas linhas da cadeia | a política `gestao_assinou`, na `platform.audit_log` | — | *proposta*. `SELECT` para o dono das funções, só nas linhas `gestao/assinou/` da plataforma |
 
 ## 4. Itens que continuam por decidir
 
@@ -8368,3 +8387,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.383 | Janeiro 2027 | **Emenda (*proposta*), KAM-653: a rede privada das pessoas e a entrada da página dos gestores.** §3.240 nova: as duas chaves do `instalar.sh`, a rede, os perfis de um aparelho e o que liga a página. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.384 | Janeiro 2027 | **Emenda (*proposta*), KAM-669: o número do perigo fica no turno.** §3.224: `grau_de_perigo` no `guard`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.385 | Janeiro 2027 | **Emenda (*proposta*), KAM-439: o plano pago e o que pede o nível 2.** §3.241 nova: o plano `vendedor`, os `patamaresDoNivel2`, a `platform.loja_mudar_plano` e o limite de criar uma encomenda. DDL na revisão `0228`. | Equipa KAMBÁ (redigido por agente) |
+| 1.386 | Janeiro 2027 | **Emenda (*proposta*), KAM-654: as decisões assinadas na página dos gestores.** §3.242 nova: o serviço `gestao-porteiro`, o papel dele, a função que decide, a tabela das assinaturas, a política da `audit_log` e as variáveis. DDL na revisão `0229`. | Equipa KAMBÁ (redigido por agente) |

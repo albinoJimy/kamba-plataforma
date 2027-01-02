@@ -65,6 +65,8 @@ items:
                   value: "0.0.0.0"
                 - name: "KAMBA_GESTAO_PESSOAS"
                   value: "/run/kamba-gestao/pessoas"
+                - name: "KAMBA_GESTAO_PORTEIRO_URL"
+                  value: "http://gestao-porteiro:3020"
                 - name: "NODE_ENV"
                   value: "production"
               envFrom:
