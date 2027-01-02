@@ -60,7 +60,7 @@ SELECT g.onboarding_id, c.fase, g.numero_confirmado, g.numero_ligado_at, k.estad
 
 ## 3. Quando o PIN é recusado
 
-Só o dono pode resolver, e **a KAMBÁ nunca lhe pede o PIN**. A página de ligar o número diz-lhe o que fazer, também com a loja já aberta. **Nenhum SMS sai**: telefona-lhe.
+Só o dono pode resolver, e **a KAMBÁ nunca lhe pede o PIN**. A página de ligar o número diz-lhe o que fazer, também com a loja já aberta. **Nenhum SMS sai**: telefona-lhe, para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4).
 
 1. no Gestor do WhatsApp, abrir as definições do número;
 2. escolher «Confirmação em dois passos» e desligá-la.

@@ -54,6 +54,7 @@ A segunda confirmação fecha o painel em todos os aparelhos.
 2. Escreve o código que recebe por SMS no número novo. O número antigo recebe um aviso, e começam as 72 horas.
 3. Passadas as 72 horas, volta à mesma página com as duas partes e o número novo. **A mudança não se faz sozinha.** Tem sete dias para voltar.
 4. Entra no painel com o número novo. Durante um dia não pode confirmar pagamentos.
+5. **Quem conduziu o pedido muda o número na [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4)**, no dia em que a troca se faz. Sem isso, na próxima vez liga-se para o telemóvel perdido.
 
 ## 4. Parar
 

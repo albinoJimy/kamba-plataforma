@@ -117,7 +117,7 @@ test("o que muda com o caso diz-se: dinheiro ou transferência, uma pessoa parad
   assert.doesNotMatch(de("retidos", {}), /não há extracto/);
   assert.match(de("retidos", {}), /falta ainda a segunda pessoa da loja/);
   assert.match(de("paradas", {}), /não se prova por ele/);
-  assert.doesNotMatch(de("paradas", {}), /para o número com que se registou/);
+  assert.doesNotMatch(de("paradas", {}), /lista de contactos da KAMBÁ/);
   assert.match(de("paradas", { pessoa: ID }), /O dono continua a confirmar[\s\S]*Esta pessoa volta/);
 });
 
@@ -161,7 +161,16 @@ test("as mudanças da conta da mesma loja lêem-se num só caso, com a grave à 
   assert.match(mandada?.espera ?? "", /já mandou suspender esta loja, a 30\/12\/2026, 11:00/);
   assert.deepEqual(mandada?.respostas.map((r) => r.comando), ["nao-suspender", "parar"]);
   assert.match(JSON.stringify(mandada?.factos), /conta desta loja","suspender, a 30/);
-  assert.match(JSON.stringify(com({ agora: { banco: null, fim: null, instrucoes: true } })?.factos), /não há IBAN escrito no painel\. Há também instruções/);
+  assert.match(JSON.stringify(com({ agora: { banco: null, fim: null, instrucoes: true } })?.factos), /não há IBAN escrito no painel\. Os clientes recebem instruções/);
+  // Os fins dos números das instruções escritas à mão, e nunca o texto (KAM-688).
+  const escritas = (mais: Linha) => JSON.stringify(com({ agora: { banco: null, fim: null, instrucoes: true, ...mais } })?.factos);
+  assert.match(escritas({ fins: [] }), /sem número que se reconheça/);
+  assert.match(escritas({}), /Não se conseguiram ler os números/);
+  assert.match(escritas({ fins: ["0661"] }), /um número que acaba em 0661\. Peça ao dono os quatro últimos/);
+  assert.match(escritas({ fins: ["0661", "4321"] }), /números que acabam em 0661, 4321/);
+  const comIban = escritas({ banco: "BAI", fim: "1234", fins: ["0661"] });
+  assert.match(comIban, /os clientes não recebem enquanto houver IBAN/);
+  assert.doesNotMatch(comIban, /0661/);
   assert.match(JSON.stringify(com({ agora: null })?.factos), /não há conta escrita no painel"/);
 
   const suspensa = casosDaLista("casos", [grave, linha({ id: "s", especie: "loja_suspensa", causa: "a conta" })]);
@@ -314,7 +323,7 @@ test("um mês só conta como à espera quando alguém o pode resolver", () => {
   const regua = /aviso: (\d+), paragem: (\d+)/.exec(readFileSync(new URL("../../../packages/core-ts/src/pagamentos/regua.ts", import.meta.url), "utf8"));
   assert.equal(Number(regua?.[2]) - Number(regua?.[1]), 3);
   assert.match(porDar?.respostas[1]?.efeito ?? "", /pode parar três dias depois/);
-  assert.match(JSON.stringify(porDar), /Não chegou ao dono","o último aviso"[\s\S]*número com que se registou/);
+  assert.match(JSON.stringify(porDar), /Não chegou ao dono","o último aviso"[\s\S]*número dele na lista de contactos da KAMBÁ/);
   assert.doesNotMatch(de({ avisos: [{ id: ID, passo: "pedido" }] })?.respostas[2]?.efeito ?? "", /três dias/);
 });
 

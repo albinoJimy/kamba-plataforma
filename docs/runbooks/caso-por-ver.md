@@ -21,7 +21,7 @@ ssh -t breakglass@<servidor> '2026-12-28T18:00:00+01:00 casos por ver'
 pagamentos> casos
 ```
 
-Cada caso traz o id, há quanto tempo está à espera, a loja, o que aconteceu, o que acontece se esperares, o que fazer antes de decidir, e cada comando com a consequência. **Não há telefone do dono**: está com quem trata da loja.
+Cada caso traz o id, há quanto tempo está à espera, a loja, o que aconteceu, o que acontece se esperares, o que fazer antes de decidir, e cada comando com a consequência. **Não há telefone do dono**: está na lista de contactos da KAMBÁ (§2).
 
 **As mudanças da conta ou do NIF da mesma loja lêem-se num só bloco** (KAM-650), e as que ninguém provou ser do dono vêm primeiro, com `URGENTE`. Exemplo, com dados inventados:
 
@@ -49,7 +49,7 @@ suspensão faz-se aqui. Se a página falhar, decide-se aqui.
 
 ## 2. Responder
 
-**Fala com o dono primeiro, pelo número do registo dele e nunca pelo WhatsApp da loja.** O motivo leva 5 a 120 letras, sem telefone nem IBAN; fica no registo com o teu nome e o dono não o lê.
+**Fala com o dono primeiro, pelo número dele na lista de contactos da KAMBÁ ([`convidar-uma-loja.md`](convidar-uma-loja.md) §4) e nunca pelo WhatsApp da loja.** Nem a consola nem a página o mostram. Numa mudança de conta sem prova, não ter o número conta como ele não atender. O motivo leva 5 a 120 letras, sem telefone nem IBAN; fica no registo com o teu nome e o dono não o lê.
 
 | O que aconteceu | O comando |
 |---|---|
@@ -69,7 +69,7 @@ suspensão faz-se aqui. Se a página falhar, decide-se aqui.
 
 **Ligar já, e suspender ao fim de 1 hora** é a regra do fundador de 2027-01-01, para uma conta que mudou sem prova de ser o dono. Poupa uma loja honesta a uma paragem sem razão, e custa até uma hora de pagamentos que podem ir para a conta errada. Por isso a hora conta-se da mudança, e não de quando alguém a viu. Se só há uma pessoa com chave de pagamentos, a loja que se suspende não se levanta (§4).
 
-**O que perguntar ao dono de uma conta que mudou:** se a mudou, quando e para que banco, e os quatro últimos algarismos do IBAN onde recebe e do NIF. Não lhe leias o que está no ecrã: quem o tem de dizer é ele. Nada se suspende sozinho enquanto esperas, e quem paga por transferência manda o dinheiro para a conta nova.
+**O que perguntar ao dono de uma conta que mudou:** se a mudou, quando e para que banco, e os quatro últimos algarismos do IBAN onde recebe e do NIF. Se a loja não tem IBAN no painel e manda instruções escritas à mão, a consola diz em que acabam os números que lá estão: pede-lhe os quatro últimos de **cada** número que lá pôs, também os do Multicaixa Express, e compara. Dois números de conta seguidos podem aparecer como um só: se ele disser mais do que a consola mostra, não é sinal de roubo. Não lhe leias o que está no ecrã: quem o tem de dizer é ele. Nada se suspende sozinho enquanto esperas, e quem paga por transferência manda o dinheiro para a conta nova.
 
 **O que perguntar ao dono de uma encomenda que o cliente diz não ter recebido:** quem entregou, quando, a quem, e que prova tem: uma assinatura, uma fotografia, a mensagem do estafeta. Pede-lhe que fale com o cliente: se este responder à loja que afinal recebeu, o caso sai da lista sozinho. Com duas pessoas a dizê-lo, a loja só vende a quem paga ao receber até responderes, e a linha «a loja tem … por entregar» di-lo (só com a `KAMBA_LIMITE_POR_ENTREGAR` ligada).
 

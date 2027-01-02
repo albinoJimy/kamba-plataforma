@@ -104,9 +104,11 @@ const PARAR: Resposta = {
   comando: "parar", nome: "Parar as confirmações da loja", quem: UMA, daLoja: true,
   efeito: "Se desconfia de quem confirma. Ninguém nesta loja confirma transferências nem dinheiro até duas pessoas retomarem. O que está aberto espera, e não expira. O Multicaixa Express continua. O caso fica na lista.",
 };
+const NA_LISTA = "para o número dele na lista de contactos da KAMBÁ";
 const LIGAR_AO_DONO =
-  "Ligue ao dono, para o número com que se registou. Nunca pelo WhatsApp da loja, que pode estar em mãos erradas. " +
-  "O número não aparece aqui: tem-no quem trata das lojas.";
+  `Ligue ao dono, ${NA_LISTA}. ` +
+  "Nunca pelo WhatsApp da loja, que pode estar em mãos erradas. " +
+  "O número não aparece aqui.";
 
 const DA_CONTA = {
   espera: "A loja continua a vender, e quem paga por transferência manda o dinheiro para a conta nova. Nada se suspende sozinho.",
@@ -117,7 +119,7 @@ const DA_CONTA = {
   ],
   respostas: [
     { comando: "suspender-loja", nome: "Suspender a loja", quem: UMA,
-      efeito: "Se ele não mudou nada, ou se se engana na conta. Se não atende, e ninguém provou que foi ele, insista até fazer 1 hora desde a mudança, e então suspenda. Se ele a provou com o código, tem até ao prazo. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta. O aviso ao dono pode não sair: diga-lho também, sem a razão." },
+      efeito: "Se ele não mudou nada, ou se se engana na conta. Se não atende, e ninguém provou que foi ele, insista até fazer 1 hora desde a mudança, e então suspenda. Sem o número dele na lista, é como se não atendesse. Se ele a provou com o código, tem até ao prazo. Em minutos, os clientes deixam de poder comprar. Só outra pessoa a levanta. O aviso ao dono pode não sair: diga-lho também, sem a razão." },
     { comando: "nao-suspender", nome: "Aceitar a mudança", quem: UMA,
       efeito: "Se ele disse a conta certa. A loja fica como está, e aceitam-se todas as mudanças que vê aqui." },
   ],
@@ -158,14 +160,14 @@ export const ESPECIES: Readonly<Record<string, Explicacao>> = {
     titulo: "O teste da loja falhou três vezes",
     que: "Antes de abrir, o dono experimenta a loja pelo telefone dele. Tentou três vezes, e não passou.",
     espera: "A loja não abre. O dono pode repetir o teste sem si, e nenhum cliente fica prejudicado.",
-    antes: ["Fale com o dono, e veja com ele o que falhou.", "Se ele fez tudo bem, passe o caso a quem trata do servidor."],
+    antes: [`Ligue ao dono, ${NA_LISTA}, e veja com ele o que falhou.`, "Se ele fez tudo bem, passe o caso a quem trata do servidor."],
     respostas: [{ comando: "visto", nome: "Marcar como visto", quem: UMA, efeito: "O caso sai da lista. Nada muda na loja." }],
   },
   loja_suspensa: {
     titulo: "A loja está suspensa por decisão de uma pessoa",
     que: "Alguém da KAMBÁ suspendeu esta loja.",
     espera: "Os clientes continuam sem poder comprar.",
-    antes: ["Confirme com o dono que o problema se resolveu, para o número com que se registou."],
+    antes: ["Confirme com o dono que o problema se resolveu. Ligue para o número dele na lista de contactos da KAMBÁ."],
     respostas: [{ comando: "levantar-suspensao", nome: "Levantar a suspensão", quem: "Tem de ser outra pessoa, e não quem suspendeu.",
       efeito: "Em minutos, a loja volta a vender, se nada mais a parar." }],
   },
@@ -340,7 +342,19 @@ const conta = (banco: unknown, fim: unknown): string => `«${texto(banco).slice(
 
 function agoraRecebe(agora: Linha): string {
   const onde = agora["fim"] ? conta(agora["banco"], agora["fim"]) : Object.keys(agora).length === 0 ? "não há conta escrita no painel" : "não há IBAN escrito no painel";
-  return onde + (agora["instrucoes"] === true ? ". Há também instruções de pagamento escritas à mão, que aqui não se vêem: veja-as com quem trata das lojas" : "");
+  return onde + (agora["instrucoes"] === true ? dasInstrucoes(agora) : "");
+}
+
+/** O texto livre com que a loja diz aos clientes para onde pagar: pode trazer nomes, e daqui só saem os fins dos números (KAM-688). */
+function dasInstrucoes(agora: Linha): string {
+  // Com IBAN, a mensagem ao cliente faz-se só dele: perguntar por um texto antigo suspendia uma loja honesta.
+  if (agora["fim"]) return ". Há também instruções escritas à mão, que os clientes não recebem enquanto houver IBAN";
+  const ha = ". Os clientes recebem instruções de pagamento escritas à mão";
+  if (!Array.isArray(agora["fins"])) return `${ha}. Não se conseguiram ler os números: peça ao dono que lhe diga o que lá está escrito`;
+  const fins = agora["fins"].map(texto);
+  if (fins.length === 0) return `${ha}, sem número que se reconheça: peça ao dono que lhe diga o que lá está escrito`;
+  return `${ha}, com ${fins.length === 1 ? "um número que acaba" : "números que acabam"} em ${fins.join(", ")}. ` +
+    "Peça ao dono os quatro últimos de cada número que lá pôs, e compare";
 }
 
 /** O que a KAMBÁ respondeu da última vez que a conta desta loja mudou. */
@@ -616,7 +630,7 @@ function daMensalidade(l: Linha): Caso {
       "Abra o extracto da conta da KAMBÁ, no banco. Procure a entrada pela descrição, pelo valor e pelo dia.",
       "A palavra do dono não chega, nem a imagem de um comprovativo.",
       "Se entrou outro valor, não confirme: fale com o dono. Não se confirma uma parte.",
-      ...(disse && !recusada ? ["Se não está, espere um dia útil: pode vir de outro banco. Depois ligue ao dono e peça-lhe o comprovativo, antes de responder que não está."] : []),
+      ...(disse && !recusada ? [`Se não está, espere um dia útil: pode vir de outro banco. Depois ligue ao dono, ${NA_LISTA}, e peça-lhe o comprovativo, antes de responder que não está.`] : []),
       ...(avisos.length > 0 ? [LIGAR_AO_DONO] : []),
     ],
     respostas: fechado ? [] : [
@@ -651,7 +665,7 @@ const DAS_OUTRAS: Record<Exclude<Lista, "casos">, (l: Linha, pessoa: string) => 
       l["metodo"] === "cod"
         ? "Foi pago em dinheiro, e não há extracto onde o ver. Fale com a loja. Se não se conseguir provar, recuse: o dono pode voltar a confirmar no dia seguinte, com o limite livre."
         : "Peça à loja o movimento no extracto do banco, e confira o valor e a data. Uma imagem do comprovativo não chega, e a palavra da loja também não.",
-      "Se as confirmações desta loja subiram de repente, ligue ao dono para o número do registo antes de libertar. Pode ser o WhatsApp dele em mãos erradas.",
+      "Se as confirmações desta loja subiram de repente, ligue ao dono, para o número dele na lista de contactos da KAMBÁ, antes de libertar. Pode ser o WhatsApp dele em mãos erradas.",
     ],
     respostas: [
       { comando: "libertar", nome: "Libertar", quem: `${DUAS} Cada uma verifica por si.`,

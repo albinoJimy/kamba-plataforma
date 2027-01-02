@@ -52,7 +52,7 @@ A página da loja pede que a descrição da transferência leve **os primeiros o
 |---|---|
 | O dinheiro está lá | `aprovar-mes <id>`, como acima |
 | Ainda não está | espera um dia útil: uma transferência de outro banco pode demorar (NÃO VERIFICADO quanto) |
-| Não está, e já devia estar | telefona ao dono e pede-lhe o comprovativo. Só depois `nao-encontrada <id>`, com o dia até onde leste o extracto |
+| Não está, e já devia estar | telefona ao dono, para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4), e pede-lhe o comprovativo. Só depois `nao-encontrada <id>`, com o dia até onde leste o extracto |
 
 Depois de `nao-encontrada`, o dono recebe o último aviso outra vez, e o assistente pára três dias depois dele. Não volta a poder declarar esse mês; se o dinheiro aparecer, `aprovar-mes` funciona na mesma.
 **Com dois meses não encontrados num semestre, e ainda por pagar, a declaração seguinte já não segura nada**, e a consola di-lo. Um mês que afinal se pagou não conta.
@@ -62,7 +62,7 @@ Depois de `nao-encontrada`, o dono recebe o último aviso outra vez, e o assiste
 
 O SMS falhou, a loja não tem telemóvel confirmado, ou os SMS estão desligados. Enquanto não chegar, os dias não contam e o assistente não pára.
 
-Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Se o que não chegou foi o último aviso, diz-lhe também que o assistente pára daí a três dias se não pagar. Depois `avisado <id>`. Os dias contam a partir daí.
+Telefona ao dono, para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4), diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Se o que não chegou foi o último aviso, diz-lhe também que o assistente pára daí a três dias se não pagar. Depois `avisado <id>`. Os dias contam a partir daí.
 «Entregue» quer dizer que o fornecedor aceitou o SMS, e não que o dono o leu.
 
 ## 4. O preço
@@ -85,7 +85,7 @@ Tudo conta **a partir do mês seguinte**. A consola pede-te que escrevas quanto 
 | `vendedor` | 500 000 Kz | 2 000 000 Kz |
 
 - **O plano não chega.** Vale o menor entre ele e o nível de confiança da loja: uma loja nova vende até 50 000 Kz nos dois planos, sobe sozinha aos 150 000 com o histórico dela, e aos 500 000 só com 20 vendas e uma visita nossa, confirmada por duas pessoas: [`visita-a-uma-loja.md`](visita-a-uma-loja.md).
-- Acima de 20 000 Kz, uma transferência pede duas pessoas da loja. Se só houver uma, o comando diz `FALTA UMA SEGUNDA PESSOA`: liga ao dono.
+- Acima de 20 000 Kz, uma transferência pede duas pessoas da loja. Se só houver uma, o comando diz `FALTA UMA SEGUNDA PESSOA`: liga ao dono, para o mesmo número.
 - Com a cobrança ligada (§7), quem tem assinatura passa sozinho ao `vendedor`. Uma loja que paga não volta ao `free`. **A passagem automática não diz a ninguém que falta a segunda pessoa**: antes de ligar a cobrança, vê que lojas só têm uma.
 
 ## 5. A nossa conta

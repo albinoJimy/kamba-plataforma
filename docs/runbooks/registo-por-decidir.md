@@ -47,6 +47,8 @@ próximo), não o decidas; **a consola não o confere**.
 `registo_incompleto` quer dizer que ainda faltam documentos legíveis: pede-os, ou recusa. `falta outra pessoa` quer dizer que o caso é de risco alto e
 espera por uma segunda chave; se o dono mandar outro documento pelo meio, a contagem recomeça. Uma recusa tem um recurso, e quem a deu não o decide.
 
+**Aprovar não chega para abrir a loja.** Antes de ela abrir, o número do dono tem de estar na lista de contactos da KAMBÁ, confirmado por uma chamada ([`convidar-uma-loja.md`](convidar-uma-loja.md) §4), mesmo que o registo se tenha aprovado sozinho.
+
 O que olhar em cada razão:
 
 | A razão | O que comparar |

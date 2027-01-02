@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.400"
+versao_dicionario: "1.401"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37086,6 +37086,7 @@ entradas:
       - "prazo"
     nomes_nota:
       - "breakglass_ler"
+      - "fins"
       - "nao"
       - "suspender"
     variantes_literais: []

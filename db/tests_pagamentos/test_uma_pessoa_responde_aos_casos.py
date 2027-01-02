@@ -377,6 +377,46 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual([self.estado(c) for c in casos], [("decidido", False, ["primeira:aprovar"])] * 6)
         self.assertNotIn(loja, na_consola("ana", "casos")[1])
 
+    def test_das_instrucoes_escritas_a_mao_leem_se_os_fins_dos_numeros_e_nunca_o_texto(self) -> None:
+        """Sem isto quem decide nao tem o que comparar com o que o dono diz ao telefone (KAM-688)."""
+        loja = self.loja()
+        conta = self.criar_conta(loja, provider="manual")
+        self.mudanca(loja, 0, fonte="conta")
+        ao = "AO06 0099 0000 1234 5678 9012 3"
+        for instrucoes, fins, fora in (
+            (f"Transfira para Ana Ficticia, {ao}\nou Express +244 999-000-111. Ate 24h, loja 12.", "numeros que acabam em ...0123, ...0111.",
+             ("Ana Ficticia", "999-000", "AO06")),
+            # So um espaco entre eles: liam-se como um, e o IBAN desaparecia.
+            (f"IBAN {ao} 999 000 111", "numeros que acabam em ...0123, ...0111.", ()),
+            ("999 000 111 999 000 222", "numeros que acabam em ...0111, ...0222.", ()),
+            ("999 000 111 24h", "um numero que acaba em ...0111.", ()),
+            ("999/000/111 ou 999\u00a0000\u00a0222 ou *999* *000* *333*", "numeros que acabam em ...0111, ...0222, ...0333.", ()),
+            ("conta 12345678\n87654321, 00244999000444", "numeros que acabam em ...0444, ...5678, ...4321.", ()),
+            (" e ".join(f"9990001{n}" for n in range(10, 22)), ", ".join(f"...01{n}" for n in range(10, 22)) + ".", ()),
+            ("Pague ao balcao ate as 18h", "sem numero que se reconheca", ("balcao", "18h")),
+        ):
+            self.semente.execute("UPDATE platform.payment_accounts SET iban = NULL, banco = NULL, titular = NULL, manual_instrucoes = %s "
+                                 "WHERE id = %s", (instrucoes, conta))
+            codigo, texto = na_consola("ana", "casos")
+            self.assertEqual(codigo, 0, texto)
+            bloco = texto[texto.index(loja):]
+            with self.subTest(instrucoes):
+                self.assertIn(fins, bloco)
+                for escondido in fora:
+                    self.assertNotIn(escondido, bloco)
+
+    def test_com_iban_as_instrucoes_escritas_a_mao_nao_se_comparam(self) -> None:
+        """Os clientes nao as recebem: perguntar por um texto antigo suspendia uma loja honesta (KAM-688)."""
+        loja = self.loja()
+        conta = self.criar_conta(loja, provider="manual")
+        self.semente.execute("UPDATE platform.payment_accounts SET banco = 'BIC', titular = 'Ana Ficticia', iban = %s, "
+                             "manual_instrucoes = 'Express 999000222' WHERE id = %s", (IBANS[0], conta))
+        self.mudanca(loja, 0, fonte="conta")
+        codigo, texto = na_consola("ana", "casos")
+        self.assertEqual(codigo, 0, texto)
+        self.assertIn("NAO recebem enquanto houver IBAN", texto)
+        self.assertNotIn("0222", texto)
+
     def test_a_hora_de_suspender_le_se_na_mudanca_sem_prova_e_nao_numa_provada_mais_antiga(self) -> None:
         """A consola manda suspender ao fim de 1 hora: a idade de outra mudanca parava uma loja honesta (KAM-664)."""
         loja = self.loja()
@@ -457,7 +497,7 @@ class TestResponderAosCasos(ComLedger):
         codigo, texto = na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO,
                                    gravar=lambda *_: por("BAI", IBANS[1]) if next(vezes) == 1 else None)
         self.assertEqual((codigo, "mudanca mais recente" in texto), (1, True), texto)
-        self.assertIn("instrucoes de pagamento escritas a mao", texto)
+        self.assertIn("instrucoes escritas a mao", texto)
         self.assertNotIn("conta tal", texto)
         self.assertEqual(self.estado(caso)[0], "aberto")
 
