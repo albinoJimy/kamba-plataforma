@@ -11,8 +11,8 @@
  *
  * 1. **Inundar a fila.** Um caso só entra se o onboarding passou o OTP (e por
  *    isso o desafio anti-bot do registo, que vem antes): `FASES_ELEGIVEIS`. O
- *    lixo — OTP falhado, documento ilegível, duplicado exacto — resolve-se a
- *    montante sem chamar a fila (KAM-086, KAM-087). E há uma quota por origem
+ *    lixo — OTP falhado, duplicado exacto — resolve-se a montante sem chamar a
+ *    fila (KAM-086, KAM-087), e o ilegível só chega com os quatro documentos (KAM-692). E há uma quota por origem
  *    e por dia de Luanda: o excesso fica `em_triagem_automatica`, fora da vista
  *    humana, com alerta.
  * 2. **A fila como canal de fuga.** Nenhuma operação devolve um documento:

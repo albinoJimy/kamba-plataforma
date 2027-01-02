@@ -28,6 +28,8 @@
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import { type ConjuntoSql } from "@kamba/core-ts/revisao";
 
+import { SQL_POR_DECIDIR } from "./estado.ts";
+
 /** Quantos dias parado até fechar, e quantos deles são depois do aviso. *Proposta*, os dois. */
 export const DIAS_PARADO = 14;
 export const DIAS_DEPOIS_DO_AVISO = 3;
@@ -75,8 +77,7 @@ const esperaPeloDono = (c: string): string => `(
       WHEN ${c}.fase = 'kyc_pendente' AND 'kyc' = ANY (platform.aprovacao_em_falta(${c}.id)) THEN
         -- Com os quatro mandados e um por avaliar, a vez é nossa. Depois de um caso de revisão, quem manda é ele.
         EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = ${c}.id AND r.tipo = 'kyc')
-        OR NOT EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = ${c}.id AND k.resultado <> 'ilegivel'
-                       HAVING count(DISTINCT k.doc_tipo) = 4 AND bool_or(k.resultado = 'pendente'))
+        OR (SELECT NOT coalesce(${SQL_POR_DECIDIR}, false) FROM (SELECT ${c}.id) AS c (id))
       -- Só faltam os contratos: a vez é do dono se os quatro estão publicados.
       WHEN platform.aprovacao_em_falta(${c}.id) = ARRAY['aceite'] THEN
         (SELECT count(DISTINCT d.tipo) FROM platform.contract_document d WHERE d.vigente_desde <= now()) = 4

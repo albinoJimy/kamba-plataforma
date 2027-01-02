@@ -487,9 +487,47 @@ class TestDocumentosDaLoja(ComServico):
         em_branco = documentos.papel([], papel.semente * 10 + 9)
         r = self.enviar(dono, "bi", em_branco)
         self.assertEqual((r["aceite"], r["legivel"], r["estado"]["documentos"]["bi"]), (True, False, "repetir"))
+        self.assertEqual(r["estado"]["tentativas"], {"bi": 2})
         r = self.enviar(dono, "bi", papel("bi"))
         self.assertEqual(r["estado"]["documentos"]["bi"], "recebido")
         self.assertEqual(self.avisos(registo), [])
+
+    def test_ao_terceiro_que_nao_se_le_uma_pessoa_ve_o_pedido(self) -> None:
+        """KAM-692: ninguem e recusado, e o caso so se abre com os quatro entregues."""
+        registo, dono, papel = self.registar()
+        for n, restam in enumerate((2, 1, 0)):
+            e = self.enviar(dono, "nif", documentos.papel([], papel.semente * 100 + n))["estado"]
+            self.assertEqual((e["etapa"], e["tentativas"]), ("documentos", {"nif": restam}))
+        casos = "SELECT count(*) FROM platform.review_case WHERE onboarding_id = %s"
+        # As tentativas a mais nao gastam o lugar dos outros documentos, que deixavam o registo preso.
+        for n in range(3, 6):
+            self.assertTrue(self.enviar(dono, "nif", documentos.papel([], papel.semente * 100 + n))["aceite"])
+        self.assertEqual(self.enviar(dono, "nif", documentos.papel([], papel.semente * 100 + 6))["motivo"], "chega")
+        for tipo in ("alvara", "bi"):
+            self.enviar(dono, tipo, papel(tipo))
+        self.assertEqual((self.estado(dono)["etapa"], self.uma(casos, registo)), ("documentos", 0))
+        r = self.enviar(dono, "banco", papel("banco"))
+        self.assertEqual((r["estado"]["etapa"], self.uma(casos, registo)), ("pessoa", 1), r)
+        caso = self.caso(registo)
+        self.assertIn("marcas=ilegivel;", self.uma("SELECT motivo_interno FROM platform.review_case WHERE id = %s", caso))
+        self.assinar_contratos(registo, dono)
+        self.assertFalse(esperar_por(lambda: self.aprovado(registo) > 0, 5), "aprovou-se sem ninguem ver")
+        self.assertEqual(self.avisos(registo), [])
+        self.docs("ana", f"aprovar-caso {caso}", MOTIVO)
+        self.ate(dono, "aprovado")
+
+    def test_a_volta_do_lote_apanha_o_ilegivel_que_ficou_por_entregar(self) -> None:
+        """KAM-692: o processo morreu entre guardar o ultimo documento e abrir o caso."""
+        registo, dono, papel = self.registar()
+        for tipo in ("alvara", "bi", "banco"):
+            self.enviar(dono, tipo, papel(tipo))
+        for n in range(2):
+            self.enviar(dono, "nif", documentos.papel([], papel.semente * 100 + n))
+        self.cursor().execute(
+            "INSERT INTO platform.kyc_check (onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, extraido_enc, flags, resultado, versao_regras, custo_micro_usd) "
+            "SELECT onboarding_id, tenant_id, doc_tipo, doc_ref || 'x', sha256(doc_ref::bytea), extraido_enc, flags, resultado, versao_regras, 0 "
+            "FROM platform.kyc_check WHERE onboarding_id = %s AND doc_tipo = 'nif' LIMIT 1", (registo,))
+        self.assertEqual(self.ate(dono, "pessoa")["tentativas"], {"nif": 0})
 
     def test_a_categoria_decide_se_sozinha_ou_por_uma_pessoa(self) -> None:
         registo, dono, _ = self.registar("bebidas alcoolicas")
@@ -566,9 +604,7 @@ class TestDocumentosDaLoja(ComServico):
             self.enviar(dono, tipo, papel(tipo))
         for n in range(3):
             r = self.enviar(dono, "bi", documentos.papel([], papel.semente * 100 + n))
-        self.assertEqual((r["estado"]["etapa"], r["estado"]["podeRecorrer"]), ("recusado", True))
-        self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("rejeitado", "nao_foi_possivel_validar", True)], 15), self.avisos(registo))
-        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        self.assertEqual(r["estado"]["etapa"], "pessoa")
         caso = self.caso(registo)
         # Pede dois, e nao so o ultimo.
         self.docs("ana", f"pedir-documento {caso} nif", "o cartao esta cortado")

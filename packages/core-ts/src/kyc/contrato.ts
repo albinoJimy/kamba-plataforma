@@ -129,7 +129,7 @@ export const MARCAS: readonly Marca[] = [...REGRAS_DURAS, ...REGRAS_PONDERADAS, 
  * dizer com que regras foi decidido. A *eval* do conjunto sintético prende esta
  * versão — mudá-la sem a correr de novo é um ensaio vermelho.
  */
-export const VERSAO_DAS_REGRAS = "1.0.0";
+export const VERSAO_DAS_REGRAS = "1.1.0";
 
 /** Os limiares. Todos *proposta*. Ver a nota do módulo. */
 export interface Limiares {
@@ -154,7 +154,7 @@ export interface Limiares {
   readonly scoreDaFila: number;
   /** Abaixo desta confiança um campo exigido conta como não lido (ilegível). */
   readonly confiancaDeLeitura: number;
-  /** Pedidos de novo carregamento antes da rejeição `ilegivel`. */
+  /** Pedidos de novo carregamento antes de o ilegível ir a uma pessoa (KAM-692). */
   readonly pedidosDeNovoCarregamento: number;
   /** Custo máximo de LLM por caso, em micro-dólares (US$ 0,05 = 50 000). */
   readonly custoMaximoPorCasoMicroUsd: number;
@@ -298,7 +298,7 @@ export class VisaoNaoAutorizadaError extends Error {
 /**
  * Levantado quando o `vision_llm` responde e a resposta não se lê como JSON de
  * campos. Conta como `visao_recusada` e vai à fila: uma avaria do fornecedor
- * **não** é um documento ilegível, e o ilegível é a única rejeição sem humano
+ * **não** é um documento ilegível, e pedi-lo outra vez ao dono era culpá-lo dela
  * (achado A9).
  */
 export class RespostaDeVisaoInvalidaError extends VisaoNaoAutorizadaError {
@@ -393,11 +393,11 @@ export interface CasoDoKyc {
 export interface CasosDoKyc {
   porId(id: string): Promise<CasoDoKyc | null>;
   /**
-   * `rejeitado` no terceiro ilegível; `em_revisao` quando a decisão é fila.
-   * Sem o segundo, um caso que foi à fila por regra dura continuava a receber
+   * `em_revisao` quando a decisão é fila.
+   * Sem isto, um caso que foi à fila por regra dura continuava a receber
    * documentos e a decisão seguinte aprovava-o sem humano (achado A2).
    */
-  marcarFase(id: string, fase: "rejeitado" | "em_revisao"): Promise<boolean>;
+  marcarFase(id: string, fase: "em_revisao"): Promise<boolean>;
 }
 
 /**

@@ -51,16 +51,23 @@ import { SQL_RECUSA_AUTOMATICA, aceita, estadoDoRegisto, lerRegisto, type Estado
 /** Quantos ficheiros um registo pode mandar, contando os que não se leram. *Proposta*. */
 export const FICHEIROS_POR_REGISTO = 24;
 
+/**
+ * Quantos ficheiros do mesmo documento se aceitam sem se lerem, fora do que uma pessoa pediu (KAM-692). *Proposta*.
+ * Três já bastam para ir a uma pessoa; sem este limite, as tentativas a mais gastavam o lugar dos outros documentos,
+ * e o registo ficava por entregar sem ninguém o ver.
+ */
+export const ILEGIVEIS_POR_DOCUMENTO = FICHEIROS_POR_REGISTO / TIPOS_DE_DOCUMENTO.length;
+
 /** Quantos ficheiros esperam pela vez, além do que se está a ler. *Proposta*. */
 export const FICHEIROS_A_ESPERA = 3;
 
 /**
  * Porque um ficheiro não entrou. `ocupado` e `mais_tarde` não são culpa dele. `limite` são tentativas a mais
- * numa hora; `esgotado`, ficheiros a mais neste registo, e isso não passa com o tempo. `demora`: a resposta
- * não chegou a tempo, e o ficheiro pode ter entrado.
+ * numa hora; `esgotado`, ficheiros a mais neste registo, e isso não passa com o tempo. `chega`, a mais
+ * deste documento, que uma pessoa vai ver. `demora`: a resposta não chegou a tempo, e o ficheiro pode ter entrado.
  */
 export type RecusaDoFicheiro =
-  | MotivoDaRecusa | "ja_recebido" | "limite" | "esgotado" | "ocupado" | "mais_tarde" | "demora";
+  | MotivoDaRecusa | "ja_recebido" | "limite" | "esgotado" | "chega" | "ocupado" | "mais_tarde" | "demora";
 
 export type RespostaAoEnvio =
   | { readonly aceite: false; readonly motivo: RecusaDoFicheiro }
@@ -186,12 +193,12 @@ export class DocumentosDoRegisto {
       const antes = estadoDoRegisto(r);
       if (antes.etapa !== "documentos") return { aceite: false, motivo: "caso" };
       if (!aceita(antes, tipo)) return { aceite: false, motivo: "ja_recebido" };
+      if (!r.pedidos.includes(tipo) && (r.ilegiveis[tipo] ?? 0) >= ILEGIVEIS_POR_DOCUMENTO) return { aceite: false, motivo: "chega" };
       if (r.ficheiros >= FICHEIROS_POR_REGISTO) return { aceite: false, motivo: "esgotado" };
       let recebido: Recebido;
       const inicio = performance.now();
       try {
         recebido = await this.#o.kyc.receber(onboardingId, tipo, bytes, {
-          comPessoa: r.comPessoa,
           aindaServe: async () => {
             const agora = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
             return agora !== null && aceita(estadoDoRegisto(agora), tipo);
@@ -207,7 +214,8 @@ export class DocumentosDoRegisto {
       if (recebido.estado === "recusado") return { aceite: false, motivo: recebido.motivo };
       // O mesmo ficheiro para outro documento: entrou uma vez, no lugar onde primeiro o puseram.
       if (recebido.estado === "lido" && recebido.repetido) return { aceite: false, motivo: "ja_recebido" };
-      if (recebido.estado === "lido") {
+      // O que não se leu as vezes todas também pode ser o que faltava: o pedido segue para uma pessoa (KAM-692).
+      if (recebido.estado === "lido" || recebido.restantes === 0) {
         await this.avaliar(onboardingId).catch((erro: unknown) => this.#o.aoFalhar("avaliar", erro));
       }
       return {
@@ -221,7 +229,7 @@ export class DocumentosDoRegisto {
   /**
    * `true` se há agora uma pessoa a ver. `false` se não há de que recorrer, ou se já se recorreu.
    *
-   * Uma recusa **sem pessoa** — o terceiro ilegível, a categoria proibida — não tem caso de que recorrer,
+   * Uma recusa **sem pessoa** — a categoria proibida, e o terceiro ilegível até ao KAM-692 — não tem caso de que recorrer,
    * e o aviso promete o recurso na mesma. Abre-se então o primeiro caso: o registo volta à fase em que a
    * fila o aceita, e uma pessoa vê os documentos ou a categoria. Um processo que morra a meio deixa o
    * registo a ser avaliado outra vez, e o dono pode voltar a recorrer.

@@ -227,7 +227,7 @@ export function avaliar(entrada: EntradaDasRegras): Avaliacao {
   const lista = [...marcas].sort();
   const dura = lista.some((m) => (REGRAS_DURAS as readonly string[]).includes(m));
   const fila =
-    dura || score >= l.scoreDaFila || marcas.has("visao_recusada") || marcas.has("orcamento_excedido");
+    dura || score >= l.scoreDaFila || marcas.has("visao_recusada") || marcas.has("orcamento_excedido") || marcas.has("ilegivel");
   return { marcas: lista, score, resultado: fila ? "fila" : "k1_ok", recomendacao: recomendar(lista, fila) };
 }
 
@@ -247,7 +247,7 @@ const SINAIS_DE_FRAUDE: readonly Marca[] = [
 function recomendar(marcas: readonly Marca[], fila: boolean): Recomendacao {
   if (!fila) return "aprovar";
   if (marcas.some((m) => SINAIS_DE_FRAUDE.includes(m))) return "investigar";
-  if (marcas.some((m) => m === "alvara_expirado" || m === "iban_invalido" || m === "confianca_baixa")) {
+  if (marcas.some((m) => m === "alvara_expirado" || m === "iban_invalido" || m === "confianca_baixa" || m === "ilegivel")) {
     return "pedir_documentos";
   }
   return "aprovar";

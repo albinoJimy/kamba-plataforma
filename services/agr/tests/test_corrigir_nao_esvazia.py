@@ -41,7 +41,7 @@ class TestUmArtigo(ComTresNoCarrinho):
         })
 
     def test_com_uma_so_unidade_tirar_uma_esvazia(self) -> None:
-        for frase in ("tira 1", "tira um artigo", "não quero 1 carregador", "tira 3 carregadores"):
+        for frase in ("tira 1", "tira um artigo", "não quero 1 carregador", "tira 1 carregador"):
             with self.subTest(frase):
                 self.abrir()
                 self.conversa.turno("tira 2")
@@ -87,6 +87,9 @@ class TestUmArtigo(ComTresNoCarrinho):
         self.abrir(com_cabo=True)
         self.conversa.turno("tira 1")
         self.assertEqual(self.linhas(self.conversa.turno("cabo")), TRES)
+        self.abrir(com_cabo=True)
+        self.conversa.turno("tira as 2")
+        self.assertEqual(self.linhas(self.conversa.turno("carregador")), {"carregador": 1, "cabo": 1})
         for pedido, resposta in (("tira 5", "carregador"), ("tira 1", "2 do carregador")):
             with self.subTest(resposta):
                 self.abrir(com_cabo=True)

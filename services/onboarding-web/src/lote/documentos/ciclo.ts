@@ -13,13 +13,13 @@ import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 import { MetricaDaEspera } from "../retidos.ts";
 import { SQL_CALAR_AVISOS_DE_FECHO, abandonarParados } from "./abandono.ts";
 import { SQL_AVISO_ULTRAPASSADO, darAvisos, type MandarAviso } from "./avisos.ts";
+import { SQL_POR_DECIDIR } from "./estado.ts";
 import type { DocumentosDoRegisto } from "./servico.ts";
 
-/** Os registos com a categoria por avaliar, ou com os quatro documentos legíveis e algum por decidir. */
+/** Os registos com a categoria por avaliar, ou com os quatro documentos entregues e algum por decidir. */
 export const SQL_REGISTOS_POR_AVALIAR = `
   SELECT c.id::text AS id,
-         (SELECT count(DISTINCT k.doc_tipo) = 4 AND bool_or(k.resultado = 'pendente') FROM platform.kyc_check k
-           WHERE k.onboarding_id = c.id AND k.resultado <> 'ilegivel') AS completo
+         ${SQL_POR_DECIDIR} AS completo
     FROM platform.onboarding_case c
    WHERE c.fase = 'kyc_pendente'
      AND (NOT EXISTS (SELECT 1 FROM platform.screening_decision s
@@ -28,8 +28,7 @@ export const SQL_REGISTOS_POR_AVALIAR = `
                     WHERE s.onboarding_id = c.id AND s.sujeito_tipo = 'categoria' AND s.decisao <> 'permitida')
            AND NOT EXISTS (SELECT 1 FROM platform.review_case r
                             WHERE r.onboarding_id = c.id AND r.tipo = 'categoria'))
-       OR (SELECT count(DISTINCT k.doc_tipo) = 4 AND bool_or(k.resultado = 'pendente') FROM platform.kyc_check k
-            WHERE k.onboarding_id = c.id AND k.resultado <> 'ilegivel'))
+       OR ${SQL_POR_DECIDIR})
    ORDER BY c.fase_at, c.id LIMIT $1
 `;
 
@@ -52,6 +51,8 @@ export const SQL_ABANDONAR = `
      AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
                         AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto'))
      AND 'kyc' = ANY(platform.aprovacao_em_falta(c.id))
+     -- Com tudo entregue e por avaliar, a vez é nossa (KAM-692).
+     AND NOT coalesce(${SQL_POR_DECIDIR}, false)
 `;
 
 /** As chaves de abrir documentos gastas ou fora de prazo há mais de um dia. Quem viu está no `audit_log`. */
@@ -79,11 +80,10 @@ export const SQL_REGISTO_PARADO = `
        AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto')
        AND NOT (coalesce(u.decisao, '') = 'pedir_info' AND d.em IS NULL)
     UNION ALL
-    SELECT max(k.criado_at) FROM platform.onboarding_case c
-      JOIN platform.kyc_check k ON k.onboarding_id = c.id AND k.resultado <> 'ilegivel'
+    SELECT (SELECT max(k.criado_at) FROM platform.kyc_check k WHERE k.onboarding_id = c.id) FROM platform.onboarding_case c
      WHERE c.fase = 'kyc_pendente'
        AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.tipo = 'kyc')
-     GROUP BY c.id HAVING count(DISTINCT k.doc_tipo) = 4 AND bool_or(k.resultado = 'pendente')
+       AND ${SQL_POR_DECIDIR}
   ) x
 `;
 

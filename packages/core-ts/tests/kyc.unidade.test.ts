@@ -21,6 +21,7 @@ import {
   CifraAesGcm,
   LIMIARES_POR_OMISSAO,
   avaliar,
+  CONFIANCA_SEM_ROTULO_CERTO,
   camposDasLinhas,
   codificarPngCinzento,
   dataDoCalendario,
@@ -236,6 +237,46 @@ describe("validacao dos campos (criterio 3)", () => {
       "nif",
     );
     assert.deepEqual(c, { nif: { valor: "0012345678", conf: 0.95 } });
+  });
+
+  it("KAM-693: sem dois pontos, com outro nome ou com o valor por baixo, le-se, e com a confianca que nunca aprova", () => {
+    const ler = (tipo: "nif" | "alvara" | "bi" | "banco", ...textos: string[]) =>
+      camposDasLinhas(textos.map((texto) => ({ texto, conf: 0.97 })), tipo);
+    const c = CONFIANCA_SEM_ROTULO_CERTO;
+    assert.ok(c >= LIMIARES_POR_OMISSAO.confiancaDeLeitura && c < LIMIARES_POR_OMISSAO.confiancaMinima);
+    assert.ok(LIMIARES_POR_OMISSAO.pesoConfianca >= LIMIARES_POR_OMISSAO.scoreDaFila);
+    const cartao = { nif: { valor: "5999999143", conf: c }, nome_titular: { valor: "Rita dos Santos", conf: c } };
+    assert.deepEqual(ler("nif", "NIF 5999999143", "Nome Rita dos Santos"), cartao);
+    assert.deepEqual(ler("nif", "REPUBLICA DE ANGOLA", "NIF", "5999999143", "Nome completo", "Rita dos Santos"), cartao);
+    assert.deepEqual(ler("nif", "Número de Identificação Fiscal: 5999999143", "Nome do Contribuinte: Rita dos Santos"), cartao);
+    assert.deepEqual(ler("nif", "NIF N. 5999999143 REGIME GERAL", "Nome do contribuinte", "Rita dos Santos"), cartao);
+    assert.equal(ler("bi", "Bilhete de Identidade Nº 004512876LA041").numero_bi?.valor, "004512876LA041");
+    for (const bi of ["BI Nº", "Nº BI", "N.º", "Número", "BI:", "Bilhete de Identidade N.º:"]) {
+      assert.equal(ler("bi", `${bi} 004512876LA041`).numero_bi?.valor, "004512876LA041", bi);
+    }
+    for (const nif of ["Nº Contribuinte", "N.º de Contribuinte", "Nº de Identificação Fiscal", "NIF:", "NIF -"]) {
+      assert.equal(ler("nif", nif, "5999999143").nif?.valor, "5999999143", nif);
+    }
+    assert.equal(ler("nif", "NIF 5 999 999 143").nif?.valor, "5 999 999 143");
+    assert.deepEqual(ler("nif", "NIF 5999999143", "CONTRIBUINTE 5999999143").nif, { valor: "5999999143", conf: c }, "dito duas vezes");
+    assert.equal(ler("alvara", "Validade de 01/02/2020 a 31/12/2099").validade_alvara?.valor, "31/12/2099");
+    assert.equal(ler("banco", "IBAN AO06 0044 0000 6729 5030 1010 2").iban?.valor, "AO06 0044 0000 6729 5030 1010 2");
+    assert.equal(ler("alvara", "Prazo de validade até 31/12/2099").validade_alvara?.valor, "31/12/2099");
+    // O rotulo certo ganha, venha onde vier, e fica com a confianca dele.
+    assert.deepEqual(ler("nif", "NIF 5999999000", "NIF: 5999999143").nif, { valor: "5999999143", conf: 0.97 });
+    // O que nao tem a forma do campo nao e campo, e o documento continua ilegivel.
+    for (const textos of [
+      ["DOCUMENTO DE ENSAIO"], ["NIF"], ["NIF", "NOME"], ["NIF CARTAO DE CONTRIBUINTE"], ["NIFTY 5999999143"], ["NOME"], ["NOME RITA"], ["O NIF 5999999143"],
+      ["CONTRIBUINTE DESDE 12/03/2014"], ["CONTRIBUINTE", "12/03/2014"], ["Nome do pai Joao Costa"], ["NIF 5999999143/2024"],
+      ["NIF 5999999143", "CONTRIBUINTE 5999999000"], ["NIF:", "NOME:"], ["Titular da conta / Account holder"],
+    ]) assert.deepEqual(ler("nif", ...textos), {}, textos.join("|"));
+    assert.deepEqual(ler("bi", "BILHETE DE IDENTIDADE", "REPUBLICA"), {});
+    assert.deepEqual(ler("bi", "BILHETE DE IDENTIDADE", "Data de emissao 12/03/2020", "Numero de telefone 923456789"), {});
+    assert.deepEqual(ler("banco", "Titular da conta", "Conta a ordem"), {});
+    assert.deepEqual(ler("alvara", "Firma reconhecida pelo notario", "Actividade comercial principal", "Denominacao e sede", "Validade 01/02/2020 31/12/2099"), {});
+    assert.deepEqual(ler("nif", `NOME ${"A ".repeat(50_000)}1`), {});
+    // So os campos exigidos: o NIF do alvara e opcional, e um numero mal apanhado dava `nif_divergente`.
+    assert.deepEqual(ler("alvara", "NIF 5999999143"), {});
   });
 });
 

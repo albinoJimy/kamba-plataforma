@@ -110,12 +110,15 @@ describe("(a) 500 registos de lixo nao chegam a humano", () => {
     }
     assert.equal(recusados, 750);
 
-    // 150 ilegiveis: tres documentos ilegiveis de seguida, e o KYC rejeita sem humano.
+    // 150 ilegiveis: tres ficheiros ilegiveis do mesmo documento nao chegam a
+    // ninguem enquanto os outros tres documentos nao entrarem (KAM-692).
     for (let i = 0; i < 150; i++) {
       const id = juntar("kyc_pendente");
       const fim = [];
       for (let k = 1; k <= 3; k++) fim.push(await kyc.receber(id, "bi", ilegivel(i * 10 + k)));
-      assert.equal(fim.at(-1)!.estado, "rejeitado");
+      const ultimo = fim.at(-1)!;
+      assert.ok(ultimo.estado === "novo_carregamento" && ultimo.restantes === 0, ultimo.estado);
+      assert.equal((await kyc.decidir(id)).estado, "incompleto");
     }
 
     // 100 duplicados exactos. Noventa sao o mesmo ficheiro ilegivel reenviado,
