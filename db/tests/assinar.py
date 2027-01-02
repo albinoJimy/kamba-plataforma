@@ -98,9 +98,9 @@ class NaPagina:
         self.semente.execute("SELECT platform.gestao_com_vista(%s)", (lista,))
         linha = next((l for l in self.semente.fetchone()[0] if l["id"] == caso), {})
         return json.dumps({
-            "v": 2, "numero": numero(), "pessoa": "ana", "lista": lista, "caso": caso, "vista": linha.get("vista"),
+            "v": 3, "numero": numero(), "pessoa": "ana", "lista": lista, "caso": caso, "vista": linha.get("vista"),
             "loja": linha.get("loja"), "valor_minor": linha.get("valor_minor"), "moeda": linha.get("moeda"), "resposta": resposta,
-            "verificado": True, "valor_visto_minor": None, "prova": None, "motivo": MOTIVO, **mais}, ensure_ascii=False, separators=(",", ":"))
+            "verificado": True, "valor_visto_minor": None, "prova": None, "documento": None, "motivo": MOTIVO, **mais}, ensure_ascii=False, separators=(",", ":"))
 
     def decide(self, *argumentos: object) -> str:
         cursor = self.porteiro.cursor()

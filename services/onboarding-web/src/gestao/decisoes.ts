@@ -1,5 +1,5 @@
 /**
- * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654, KAM-655).
+ * O que se pode decidir na página dos gestores, o texto que a pessoa assina, e o que ela lê depois (KAM-654 a KAM-656).
  *
  * Aqui não há base nem rede: usam-no a página, que prepara o texto, e o porteiro (`./porteiro.ts`), que o confere outra vez
  * sem confiar nela. A lista fechada que manda é a da `platform.gestao_decidir`.
@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 
-import { type Lista, PROVAS, type Prova } from "./textos.ts";
+import { DOCUMENTOS, type Documento, type Lista, PROVAS, type Prova } from "./textos.ts";
 
 interface Regra {
   readonly listas: readonly Lista[];
@@ -34,6 +34,11 @@ export const DECIDE_SE_AQUI = {
   "aprovar-nome": { listas: ["nomes"], maximo: 120 },
   "recusar-nome": { listas: ["nomes"], maximo: 120 },
   "repetir-loja": { listas: ["por-nascer"], maximo: 120 },
+  "aprovar-caso": { listas: ["documentos"], maximo: 100 },
+  "recusar-caso": { listas: ["documentos"], maximo: 100 },
+  "pedir-documento": { listas: ["documentos"], maximo: 100 },
+  /** Não decide nada: abre os documentos de um registo, uma vez, e fica escrito quem os viu (KAM-656). */
+  "ver-documentos": { listas: ["documentos"], maximo: 100, semVerificar: true },
   parar: { listas: ["casos", "retidos", "anomalias"], maximo: 300, semVerificar: true },
 } as const satisfies Record<string, Regra>;
 
@@ -56,15 +61,17 @@ export interface Pedido {
   readonly valor_visto_minor: number | null;
   /** Como provou de quem é o número, e só ao retomar. */
   readonly prova: string | null;
+  /** O documento que se pede ao dono, e só ao pedir. */
+  readonly documento: string | null;
   readonly motivo: string;
 }
 
 /** Uma só maneira de o escrever: o que se assina é este texto, letra por letra. */
 export const textoDoPedido = (p: Pedido): string =>
   JSON.stringify({
-    v: 2, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
+    v: 3, numero: p.numero, pessoa: p.pessoa, lista: p.lista, caso: p.caso, vista: p.vista, loja: p.loja,
     valor_minor: p.valor_minor, moeda: p.moeda, resposta: p.resposta, verificado: p.verificado, valor_visto_minor: p.valor_visto_minor,
-    prova: p.prova, motivo: p.motivo,
+    prova: p.prova, documento: p.documento, motivo: p.motivo,
   });
 
 /** O desafio que a chave assina. */
@@ -88,11 +95,17 @@ export function lerPedido(texto: string): Pedido | null {
     && (p.valor_minor === null || Number.isSafeInteger(p.valor_minor)) && (p.moeda === null || /^[A-Z]{3}$/.test(p.moeda))
     && typeof p.verificado === "boolean" && (p.verificado || regra.semVerificar === true)
     && (p.resposta === "libertar" ? Number.isSafeInteger(p.valor_visto_minor) && Number(p.valor_visto_minor) > 0 : p.valor_visto_minor === null)
-    && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null) && motivoServe(p.resposta, p.motivo);
+    && (p.resposta === "retomar" ? provaDe(String(p.prova)) !== undefined : p.prova === null)
+    && (p.resposta === "pedir-documento" ? documentoDe(String(p.documento)) !== undefined : p.documento === null) && motivoServe(p.resposta, p.motivo);
   return serve ? p : null;
 }
 
 export const provaDe = (prova: string): Prova | undefined => (Object.hasOwn(PROVAS, prova) ? (prova as Prova) : undefined);
+export const documentoDe = (tipo: string): Documento | undefined => (Object.hasOwn(DOCUMENTOS, tipo) ? (tipo as Documento) : undefined);
+
+/** A chave de um documento que se abriu: sai da assinatura, e a base fez a mesma conta. Serve uma vez, em cinco minutos. */
+export const chaveDoDocumento = (assinatura: string, documento: string): string =>
+  createHash("sha256").update(Buffer.from(assinatura, "base64url")).update(documento).digest("base64url");
 
 /** O valor que a pessoa escreveu, em cêntimos: «24 000», «24.000,50 Kz». O que se possa ler de duas maneiras não serve. */
 export function valorEscrito(escrito: string): number | null {
@@ -167,6 +180,16 @@ export const DESFECHOS: Readonly<Record<string, Desfecho>> = {
   anomalia_vista: { como: "feito", texto: "Ficou registado que a viu. O pagamento e a loja ficam como estavam." },
   anomalia_ja_vista: nada("Outra pessoa já disse que a viu."),
   anomalia_desconhecida: nada("Isto já não está à espera."),
+  documento_aberto: { como: "feito", texto: "Os documentos abriram-se." },
+  documento_desconhecido: nada("Este registo já não tem documentos para abrir."),
+  registo_aprovado: { como: "a_aplicar", texto: "Dentro de minutos o dono sabe-o por SMS e na página do registo. A loja só segue com os contratos aceites." },
+  registo_recusado: { como: "a_aplicar", texto: "Dentro de minutos o dono sabe-o por SMS e na página do registo, com um texto fixo." },
+  registo_documento_pedido: { como: "a_aplicar", texto: "Dentro de minutos o dono recebe o pedido por SMS, e manda o documento na página do registo." },
+  registo_ja_decidido: nada("Alguém já decidiu este registo."),
+  registo_desconhecido: nada("Este registo já não está à espera."),
+  registo_pede_outra_pessoa: nada("O dono recorreu de uma decisão em que participou. O recurso decide-o outra pessoa."),
+  registo_sem_documento_a_pedir: nada("Neste registo não se pede um documento: ou é um recurso, ou a dúvida não é dos documentos."),
+  registo_incompleto: nada("Falta pelo menos um dos quatro documentos. Peça-o, ou recuse."),
   loja_a_repetir: { como: "a_aplicar", texto: "Dentro de minutos o passo que parou volta a tentar-se três vezes. Se parar outra vez, volta a esta lista." },
   loja_por_nascer_ja_decidida: nada("Isto já foi decidido, ou a loja já seguiu."),
   loja_por_nascer_desconhecida: nada("Esta loja já não está parada."),

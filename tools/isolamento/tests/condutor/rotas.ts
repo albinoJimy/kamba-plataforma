@@ -6572,6 +6572,7 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
   const app = criarGestao({
     ler: async () => [{ id: ID, loja: ID, nome: deB, segundos: 60, valor_minor: 1, moeda: "AOA" }],
     entrada: new Entrada({ sitio, pessoas, escrever: async () => {} }), porteiro: { numero: async () => deB, decidir: async () => ({ desfecho: deB }) },
+    documentos: async () => new Response(deB),
   });
   const porteiro = criarPorteiro({ sitio, pessoas, base: { query: daBase } });
   const tudo = { pedido, credencial: deB, cliente: deB, autenticador: deB, assinatura: deB };
@@ -6586,6 +6587,9 @@ async function grupoDasDecisoesDaGestao(relatorio: Relatorio): Promise<void> {
     await medir(`${doPorteiro}criarPorteiro:GET:/healthz`, "GET", "/healthz", porteiro),
     await medir(`${doPorteiro}criarPorteiro:GET:/numero`, "GET", "/numero", porteiro),
     await medir(`${doPorteiro}decidir:POST:/decidir`, "POST", "/decidir", porteiro, { method: "POST", body: JSON.stringify(tudo), headers: { "content-type": "application/json" } }),
+    await medir(`${daPagina}GET:/ver/:lista/:id`, "GET", `/ver/documentos/${ID}`, app, { headers }),
+    await medir("rota:onboarding-web:gestao/documentos:rotaDosDocumentos:POST:/documento", "POST", "/documento", app,
+      { method: "POST", body: JSON.stringify({ chave: "B".repeat(43) }), headers: { ...headers, "content-type": "application/json" } }),
   );
 }
 

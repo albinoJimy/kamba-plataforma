@@ -90,6 +90,13 @@ if [ "$AMBIENTE" = prod ]; then
   if [ -s "$PASTA/pessoas" ] && { [ -z "$lista" ] || ! grep -qvxFf "$PASTA/pessoas" <<<"$lista"; }; then ORDEM="so se tiraram chaves"; fi
   [[ $ORDEM =~ [^[:space:]] ]] && [ "${#ORDEM}" -le 200 ] || falhar "--ordem: diz quando e onde o fundador a deu, ate 200 letras" 3
 fi
+# Ver documentos e decidir pagamentos sao duas chaves na consola. Juntar os dois numa pessoa pede a ordem em qualquer ambiente, e
+# a lista di-lo no perfil (KAM-656).
+juntas=$(awk '$2 == "pagamentos+documentos"' <<<"$lista")
+if [ -n "$juntas" ] && { [ ! -s "$PASTA/pessoas" ] || grep -qvxFf "$PASTA/pessoas" <<<"$juntas"; }; then
+  [[ $ORDEM =~ [^[:space:]] ]] && [ "${#ORDEM}" -le 200 ] \
+    || falhar "$(awk '{print $1}' <<<"$juntas" | sort -u | paste -sd' ') com os dois perfis, pagamentos e documentos: pede a ordem do fundador, em --ordem" 3
+fi
 
 ensaio
 o_cluster
