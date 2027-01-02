@@ -15,6 +15,7 @@ from typing import Any, Final
 from .encomendas_abertas import TECTO_MS, _Ctx
 from .saida import MEIOS_DE_PAGAMENTO
 
+ROTA_DA_LOJA: Final = "/internal/payment-methods"
 ROTA: Final = "/internal/change-payment-method"
 
 
@@ -64,6 +65,18 @@ class MeiosPeloCom:
             meios=tuple(m for m in lido["meios"] if m in MEIOS_DE_PAGAMENTO),
             mudou=lido.get("mudou") is True,
         )
+
+    def da_loja(self, *, tenant_id: str, contact_id: str, turn_id: str) -> tuple[str, ...]:
+        """Por onde se paga nesta loja, sem encomenda (KAM-681). Vazio se a escolha nao existe. Sincrona."""
+        try:
+            lido = self._cliente.chamar(
+                ROTA_DA_LOJA, _Ctx(tenant_id, "vendedor", turn_id), {"contact_id": contact_id}, TECTO_MS
+            )
+        except Exception as erro:  # noqa: BLE001 — a recusa do COM, a rede, um JSON partido
+            raise MeioPorMudar(getattr(erro, "motivo", "")) from erro
+        if not isinstance(lido, Mapping) or not isinstance(lido.get("meios"), (list, tuple)):
+            raise MeioPorMudar()
+        return tuple(m for m in lido["meios"] if m in MEIOS_DE_PAGAMENTO)
 
     def ha_outro(self, tenant_id: str, encomenda: Any) -> bool:
         """Se a encomenda de um aviso ainda pode mudar de meio (KAM-403). Sem resposta, `False`."""

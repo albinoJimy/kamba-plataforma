@@ -1218,6 +1218,8 @@ export interface OperacoesDoCom {
   referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
   /** O meio de pagamento de uma encomenda, e a mudança dele (KAM-400). Ver `../../meios/mudanca.ts`. */
   mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio>;
+  /** Por onde se paga nesta loja, a quem o pergunta antes de haver encomenda (KAM-681). Só lê. */
+  meiosDaLoja(ctx: Ctx, contactId: string): Promise<ResultadoFinal<readonly MeioDePagamento[]>>;
   /** A encomenda desta intenção existe? Só lê, e só ao agente (KAM-440). Ver `../../orders/situacao.ts`. */
   situacaoDaIntencao(ctx: Ctx, pedido: PedidoDeSituacao): Promise<ResultadoFinal<SituacaoDaIntencao>>;
   /**
@@ -1487,6 +1489,23 @@ export function operacoesDoCom(
           duasPessoas: deps.segundaPessoa === true,
         }),
       );
+    },
+
+    async meiosDaLoja(ctx: Ctx, contactId: string) {
+      if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
+      const oferecidos = deps.meiosOferecidos ?? [];
+      if (oferecidos.length === 0) return ok([]);
+      return comRegisto(deps, ctx, async (r) => {
+        // O numerário na entrega só se diz a quem o pode usar: a loja tem de ter uma zona.
+        const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
+        const e = encomendasDe(deps, r);
+        const activos = await meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
+        // O total ainda não existe, e pergunta-se pelo menor: o resto dos limites diz-se com o carrinho. Ficam de
+        // fora os meios que hoje não serviam a ninguém: com as confirmações paradas (KAM-495), a conta da loja; com
+        // a loja no limite do que tem por entregar (KAM-676), pagar antes.
+        const comQuemConfirme = deps.segundaPessoa === true ? await meiosComQuemConfirme(e, contactId, 1n, activos) : activos;
+        return ok(await meiosQueCabem(e, 1n, comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme, { contactId }));
+      });
     },
 
     async situacaoDaIntencao(ctx: Ctx, pedido: PedidoDeSituacao) {

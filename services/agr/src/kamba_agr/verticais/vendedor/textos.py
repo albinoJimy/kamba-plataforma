@@ -635,6 +635,11 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     # autoriza. *Proposta* ao fundador, a primeira ja lida por ele.
     "toque_para_pedir": "Para registar o pedido, toque numa destas opções.",
     "toque_para_escolher": "Para escolher, toque numa destas opções.",
+    # KAM-681, *proposta*. «manda o IBAN» com o carrinho por confirmar.
+    "paga_se_depois": (
+        "Paga-se depois de registar o pedido: os dados para pagar vêm com ele. Para continuar, toque "
+        "numa destas opções."
+    ),
     # KAM-587. *Proposta* ao fundador. O carrinho e o pedido ficam como estao ate a resposta.
     "quer_esvaziar": "Quer esvaziar o carrinho? Enquanto não escolher, fica como está.",
     "o_que_quer": "Não percebi o que precisa. Escolha uma destas opções, ou escreva de outra maneira.",
@@ -752,6 +757,8 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
 TEXTOS_DA_ENTREGA: Final = {
     "qual_modalidade": "Como quer receber o pedido?",
     "so_levantamento": "O pedido levanta-se na loja.",
+    # KAM-681, *proposta*. So com as entregas ligadas e nenhuma zona activa: sem isso nao se sabe.
+    "nao_entrega": "Esta loja não faz entregas. O pedido levanta-se na loja.",
     "qual_zona": "Onde é a entrega? Escolha a zona na lista, ou escreva o bairro.",
     "qual_bairro": "Em que bairro é a entrega? Escolha na lista.",
     "escreva_o_bairro": "Em que bairro é a entrega? Escreva o nome.",
@@ -804,6 +811,9 @@ TEXTOS_DA_ENTREGA: Final = {
 #: KAM-400, aprovados a 2026-12-24. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
 #: `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
 TEXTOS_DOS_MEIOS: Final = {
+    # KAM-681, *proposta*. A quem pergunta como se paga sem ter pedido: nunca com um IBAN solto.
+    "paga_se_com": "Nesta loja pode pagar com:",
+    "os_dados_vem_com_o_pedido": "Registe primeiro o pedido aqui: os dados para pagar vêm com ele.",
     # A escolha fecha o carrinho, e diz-se antes do toque.
     "qual_meio": "Como quer pagar? O pedido fica registado quando escolher.",
     "meio_indisponivel": (

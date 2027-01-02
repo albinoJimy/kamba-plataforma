@@ -20,7 +20,7 @@ from kamba_agr.verticais.vendedor import ponto_da_compra as p
 from kamba_agr.verticais.vendedor.envio import com_o_colega, com_saida, safe_reply
 from kamba_agr.verticais.vendedor.leitura import pergunta_por_quem_responde
 from kamba_agr.verticais.vendedor.menu import outra_vez_por_perceber
-from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA as E, TEXTOS_DAS_ESCOLHAS
+from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA as E, TEXTOS_DAS_ESCOLHAS, TEXTOS_DOS_MEIOS
 from test_carrinho_de_varias_linhas import _loja
 from test_tres_falhas_do_pedido import ComoEmProducao
 
@@ -371,6 +371,33 @@ class TestARegra(unittest.TestCase):
 
         self.assertEqual(para_o_modelo(COLEGA, "cart:abrir:c1"), [])
         self.assertEqual(len(para_o_modelo("menu:procurar", "cart:abrir:c1")), 2)
+
+
+class TestQuemPerguntaComoSePagaAMeioDaCompra(NosEcras):
+    """KAM-681. Nem um IBAN solto, nem «esse sítio não está nas zonas»: o que falta, e as opcoes outra vez."""
+
+    def test_na_zona_e_na_confirmacao_voltam_as_opcoes(self) -> None:
+        for ponto in (p.ZONA, p.POR_CONFIRMAR):
+            with self.subTest(ponto):
+                self.ir_ate(ponto)
+                n = len(self.conversa.saida.enviadas)
+                self.fala("manda o IBAN")
+                self.assertIn(TEXTOS_DAS_ESCOLHAS["paga_se_depois"], self.texto)
+                self.assertTrue(self.ecra(n)[0])
+
+    def test_na_morada_diz_se_e_ve_se_o_carrinho(self) -> None:
+        self.ir_ate(p.MORADA)
+        self.fala("para onde transfiro?")
+        self._diz_como_se_paga()
+
+    def test_quem_pergunta_por_um_meio_nao_leva_so_as_opcoes(self) -> None:
+        self.ir_ate(p.POR_CONFIRMAR)
+        self.fala("aceitam multicaixa?")
+        self._diz_como_se_paga()
+
+    def _diz_como_se_paga(self) -> None:
+        self.assertIn(TEXTOS_DOS_MEIOS["os_dados_vem_com_o_pedido"], self.texto)
+        self.assertNotIn("zonas de entrega", self.texto)
 
 
 if __name__ == "__main__":

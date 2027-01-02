@@ -170,7 +170,7 @@ def executar_com_pontos(pedido: Pedido) -> Resposta:
         return [
             linha
             for ponto in pontos
-            for linha in linhas_do_ponto(ponto, agora, rotulo=rotulo, com_contacto=True, so_hoje=so_hoje)
+            for linha in linhas_do_ponto(ponto, agora, rotulo=rotulo, com_contacto=True, so_hoje=so_hoje, se_esta_aberto=True)
         ]
 
     # A semana inteira de dez pontos passava dos 4 096 caracteres da Meta, e nada saia.

@@ -61,9 +61,13 @@ COMPRAR = ("quero 2 carregadores", "kero comprar um cabo", "manda vir um carrega
            "reserva-me um carregador")
 ENTREGAR = ("entregam no Kilamba?", "quanto cobram pra levar a casa?", "fazem entregas?", "n\u00e3o posso ir a\u00ed, levam?",
             "d\u00e1 pra mandar pelo motoqueiro?")
-PAGAR = ("como pago?", "pra onde transfiro?", "manda o IBAN", "quero acertar as contas", "at\u00e9 quando posso pagar?")
+# KAM-681. Os dados na propria resposta, e nao atras de um botao. O prazo le-se no pedido.
+COM_DADOS = tem("valor a transferir:", "entidade:")
+PAGAR = (("como pago?", COM_DADOS), ("pra onde transfiro?", COM_DADOS), ("manda o IBAN", COM_DADOS), ("quero acertar as contas", COM_DADOS),
+         ("at\u00e9 quando posso pagar?", tem("pode pagar at\u00e9")))
 PEDIDO = ("onde t\u00e1 o meu pedido?", "a minha cena j\u00e1 saiu?", "e ent\u00e3o, mano, a encomenda?", "quando chega?",
           "j\u00e1 despacharam?")
+AGORA = tem("agora est\u00e1 aberto", "agora est\u00e1 fechado")
 DA_LOJA = ("onde ficam?", "abrem ao s\u00e1bado?", "a que horas fecham", "t\u00e3o abertos agora?", "qual \u00e9 a morada?")
 PESSOA = ("quero falar com algu\u00e9m", "isto \u00e9 um rob\u00f4?", "chama o dono", "prefiro falar com gente", "liga-me, por favor")
 QUANTAS = len(PROCURAR) + len(PRECO) + len(COMPRAR) + len(ENTREGAR) + len(PAGAR) + len(PEDIDO) + len(DA_LOJA) + len(PESSOA)
@@ -139,7 +143,12 @@ def com_pedido():
 
 
 def de_pagar():
-    das_perguntas("pagar", [(f, lambda r: tem("iban", "transfer")(r) or ids_de(r, "pagar:")) for f in PAGAR], com_pedido)
+    das_perguntas("pagar", [(f, certa) for f, certa in PAGAR], com_pedido)
+    # KAM-681. Sem pedido: como se paga, e nunca um IBAN solto.
+    cliente = novo()
+    for escrita in ("como pago?", "manda o IBAN"):
+        r = escrever(cliente, escrita)
+        caso("KAM-681", "sem pedido, " + escrita, r, tem("registe primeiro o pedido")(r) and not COM_DADOS(r))
 
 
 def do_pedido():
@@ -321,8 +330,8 @@ def medir_a_navegabilidade():
     menu = flags_dos_pods("KAMBA_MENU_DE_ENTRADA")
     exigir("o menu ligado", bool(menu) and set(menu) == {"ligada"}, "nao esta ligado em cada Pod", flags=menu)
     percursos = [("procurar", das_perguntas, "procurar", PROCURAR), ("preco", das_perguntas, "preco", PRECO), ("comprar", de_comprar),
-                 ("entrega", das_perguntas, "entrega", [(f, lambda r: tem("entrega", "levanta-se na loja")(r) and not SEM_TAXA(r)) for f in ENTREGAR]),
-                 ("loja", das_perguntas, "loja", [(f, lambda r: LOJA.search(r["texto"])) for f in DA_LOJA]),
+                 ("entrega", das_perguntas, "entrega", [(f, lambda r: tem("n\u00e3o faz entregas")(r)) for f in ENTREGAR]),
+                 ("loja", das_perguntas, "loja", [(f, AGORA if "agora" in f else lambda r: LOJA.search(r["texto"])) for f in DA_LOJA]),
                  ("pagar", de_pagar), ("o pedido", do_pedido), ("o menu", do_menu), ("a orientacao", da_orientacao), ("o carrinho", do_carrinho),
                  *[("pessoa: " + f, de_pessoa, f) for f in PESSOA]]
     try:

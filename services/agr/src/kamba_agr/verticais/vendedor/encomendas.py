@@ -21,7 +21,7 @@ from ...aprovacao_da_loja import ROTULO as ROTULO_DA_APROVACAO, TEXTOS_AO_CLIENT
 from ...encomendas_abertas import EncomendaAberta
 from ...eventos.ao_dono import POR_PAGAR as ESTADOS_POR_PAGAR
 from ...encomenda_expirada import EXPIRADA
-from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, PagamentoPorConcluir, TEXTOS_EM_CURSO, botoes
+from ...pagamento_por_concluir import A_TENTAR, EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, PagamentoPorConcluir, TEXTOS_EM_CURSO, botoes
 from ...saida import (
     PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
@@ -81,7 +81,7 @@ from .apoio import (
     _resposta_estatica,
 )
 from .arestas import PEDIDO_NAO_ENCONTRADO
-from .meios import encomenda_do_toque, ha_outro_meio, mudar_de_meio
+from .meios import como_se_paga, encomenda_do_toque, ha_outro_meio, mudar_de_meio
 from .pedido_visto import viu
 from .textos import (
     BOTAO_HUMANO,
@@ -222,6 +222,20 @@ async def pedidos_para_o_colega(deps: Dependencias, estado: Mapping[str, Any]) -
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
+
+
+def ainda_se_paga(encomenda: EncomendaAberta) -> bool:
+    """Se ha dados de pagamento a dar: o que ja passou, o que a loja ainda nao aceitou e o que esta a confirmar, nao.
+
+    Nem aquele de que a loja disse alguma coisa: quem recusou ou recebeu uma parte le-se no pedido, com o «não pague outra vez».
+    """
+    return (
+        encomenda.estado == POR_PAGAR
+        and not prazo_terminado(encomenda)
+        and encomenda.aprovacao_ate is None
+        and encomenda.entrega != ENTREGUE
+        and (encomenda.pagamento is None or encomenda.pagamento.situacao not in (EM_VERIFICACAO, *A_TENTAR))
+    )
 
 
 async def acerto_do_estagio(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str]:
@@ -528,7 +542,10 @@ def payment_resume(deps: Dependencias):
         return delta
 
     async def _resposta(estado: dict[str, Any]) -> dict[str, Any]:
-        tocada = _opcao_do_turno(estado)
+        por_escrito = (estado.get("escolha_do_turno") or {}).get("pagar")
+        if por_escrito == "":
+            return await como_se_paga(deps, estado)
+        tocada = (PREFIXO_DE_RETOMAR, por_escrito) if por_escrito else _opcao_do_turno(estado)
         if tocada is None or tocada[0] in (PREFIXO_DA_FORMA, PREFIXO_DE_OUTRO_MEIO):
             return await _outro_meio(estado)
         if tocada[0] == PREFIXO_DA_FALTA:
@@ -556,7 +573,17 @@ def payment_resume(deps: Dependencias):
             return _com_colega(TEXTOS_DA_APROVACAO["a_espera"])
         if encomenda.estado != POR_PAGAR:
             return _com_colega(frase_do_estado(encomenda.estado) or "")
-        return await _instrucoes(estado, encomenda)
+        resposta = await _instrucoes(estado, encomenda)
+        return await _com_saidas(estado, encomenda, resposta) if por_escrito else resposta
+
+    async def _com_saidas(estado: dict[str, Any], encomenda: EncomendaAberta, resposta: dict[str, Any]) -> dict[str, Any]:
+        """KAM-681. Quem escreveu nao viu o pedido: as saidas dele vao com os dados, ou no lugar deles."""
+        rascunho = resposta["draft"]
+        falhou = rascunho["texto"] == TEXTOS_DA_CONSULTA["pagamento_indisponivel"]
+        antes = (f"{PREFIXO_DE_RETOMAR}{encomenda.numero_publico}",) if falhou else tuple(b for b in rascunho["botoes"] if b != BOTAO_HUMANO)
+        outro = encomenda.entrega != EM_TRANSITO and await ha_outro_meio(deps, estado, encomenda.order_id)
+        rascunho["botoes"] = (*antes, *((f"{PREFIXO_DA_FORMA}{encomenda.numero_publico}",) if outro else ()), BOTAO_HUMANO)
+        return resposta
 
     async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
         """KAM-400: um `forma:` (ou o `outro:` do KAM-403) de um pedido, ou o `meio:` do carrinho que o criou."""
@@ -793,6 +820,7 @@ __all__ = [
     "POR_PAGAR",
     "frase_da_entrega",
     "frase_do_estado",
+    "ainda_se_paga",
     "ler_abertas",
     "acerto_do_estagio",
     "tem_por_pagar",

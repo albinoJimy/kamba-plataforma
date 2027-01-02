@@ -401,7 +401,7 @@ def compose(deps: Dependencias):
                 forma = f"{PREFIXO_DA_FORMA}{dados['numero_publico']}"
                 blocos.append(perguntar("pedido_accoes", ids=(forma,), saidas=(BOTAO_HUMANO,)))
 
-        blocos.extend(_blocos_dos_dados(estado))
+        blocos.extend(_blocos_dos_dados(estado, sabe_se_entrega=deps.entrega and deps.moradas is not None))
         if isinstance(dados, Mapping) and dados.get("estado") == EXPIRADA and _pode_refazer(deps, dados):
             refazer = f"{PREFIXO_DE_REFAZER}{dados['numero_publico']}"
             blocos.append(perguntar("refazer_pedido", saidas=(refazer, BOTAO_HUMANO)))
@@ -876,7 +876,7 @@ def _ver_o_comprovativo(numero: str) -> dict[str, Any]:
     )
 
 
-def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _blocos_dos_dados(estado: Mapping[str, Any], *, sabe_se_entrega: bool = False) -> list[dict[str, Any]]:
     """O que o `tools_info` e o `order_status` deixaram para o `compose` dizer.
 
     So o que **nao** tem digitos: o nome e a zona da loja, e a palavra do estado da
@@ -896,7 +896,7 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
         frase_das_taxas = {
             "por_zona": TEXTOS_DOS_ASSUNTOS["taxas"],
             "por_ler": TEXTOS_DOS_ASSUNTOS["taxas_por_ler"],
-        }.get(taxas, TEXTOS_DA_ENTREGA["so_levantamento"])
+        }.get(taxas, TEXTOS_DA_ENTREGA["nao_entrega" if sabe_se_entrega else "so_levantamento"])
         return [{"type": "text", "text": frase_das_taxas}]
     blocos: list[dict[str, Any]] = []
     for campo in ("nome", "zona"):

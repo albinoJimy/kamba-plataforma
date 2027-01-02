@@ -50,10 +50,11 @@ from .apoio import (
     _fora_do_ciclo,
     _mensagens_deste_turno,
     com_codigos,
+    numero_do_pedido,
     registar_entrada,
 )
 from .arestas import INTENCOES
-from .assuntos import CONTACTO, DESCONTO, DESPEDIDA, DIA_DA_ENTREGA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno
+from .assuntos import CONTACTO, DESCONTO, DESPEDIDA, DIA_DA_ENTREGA, DO_MODELO, MUDAR_A_ENTREGA, PAGAR, TAXA, assunto_do_turno, decidido, fala_de_um_meio, pede_os_dados
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .cancelar_encomenda import larga_a_lista, resposta_confirmada
 from .classificador import PERIGO
@@ -104,7 +105,7 @@ from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .pedido_visto import pedido_em_conversa
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .ponto_da_compra import COM_CARRINHO, ponto_da_compra, registou_um_pedido
-from .encomendas import por_confirmar
+from .encomendas import POR_PAGAR, ainda_se_paga, ler_abertas, por_confirmar
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
 from .passos import (
@@ -218,6 +219,8 @@ def classify(deps: Dependencias):
                 estado = dict(estado, escolha_do_turno={"recusas": recusas})
         # KAM-393. O carrinho de outra conversa volta antes de a frase ir a qualquer regra.
         delta = await retomar_no_classify(deps, estado) or await _intencao(estado, aberta)
+        if decidido(delta) == PAGAR:
+            delta = await _para_onde_se_paga(estado, delta)
         if botao and estado.get("botao") != botao and estado.get("botao"):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
@@ -355,14 +358,50 @@ def classify(deps: Dependencias):
     def _servir(estado: dict[str, Any], dito: str, aberta: Aberta | None) -> dict[str, Any]:
         """O caminho de um assunto. **Nenhum muda o carrinho nem o pedido**: mostra-se, ou oferece-se o colega."""
         com_as_opcoes = dito in (DESPEDIDA, PAGAR, MUDAR_A_ENTREGA, DIA_DA_ENTREGA)
+        if dito == PAGAR and deps.consulta_da_encomenda and fala_de_um_meio(estado):
+            com_as_opcoes = False  # KAM-681: «aceitam multicaixa?» leva a lista dos meios, e um botao para o carrinho
         if com_as_opcoes and (por_fechar := _por_fechar(estado, aberta)) is not None:
             if dito == DIA_DA_ENTREGA:
                 por_fechar["escolha_do_turno"] = {**por_fechar["escolha_do_turno"], "frase": "dia_com_a_loja"}
+            if dito == PAGAR and pede_os_dados(estado):
+                por_fechar["escolha_do_turno"] = {**por_fechar["escolha_do_turno"], "frase": "paga_se_depois"}
             return por_fechar
-        if dito == PAGAR and estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
+        com_carrinho = estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None
+        if dito == PAGAR and com_carrinho and not (deps.consulta_da_encomenda and pede_os_dados(estado)):
             dito = DESPEDIDA  # sem opcoes a mostrar: o texto diz que falta registar o pedido, e como se continua
         intencao = {TAXA: "info_loja", CONTACTO: "info_loja", PAGAR: "encomenda"}.get(dito, "outro")
         return {"intent": intencao, "escolha_do_turno": {"assunto": dito}}
+
+    async def _para_onde_se_paga(estado: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
+        """KAM-681. «como pago?», «manda o IBAN»: qual e o pedido, para o `payment_resume` responder logo.
+
+        `pagar` leva o numero do unico por pagar, ou do que esta em conversa: os dados saem da cobranca dele, e
+        nunca sem pedido. Vazio, nao ha pedido nenhum, e diz-se como se paga. Em tudo o resto segue para o
+        `order_status`, como antes: varios, um por aceitar ou com um pagamento por resolver, a leitura que falhou,
+        o numero que o cliente escreveu, outro pedido em conversa, e a frase que so o modelo leu como de pagar.
+        """
+        if not deps.consulta_da_encomenda or not pede_os_dados(estado):
+            return delta
+        if estado.get("stage") == "awaiting_confirm" and carrinho_vivo(deps, estado) is not None:
+            numero = ""  # fala do carrinho, e nao de outro pedido que tenha por pagar
+        else:
+            abertas = await ler_abertas(deps, estado)
+            if abertas is None or numero_do_pedido(_texto_do_turno(estado)) is not None:
+                return delta
+            if fala_de_um_meio(estado):
+                if any(e.estado == POR_PAGAR for e in abertas):
+                    return delta  # quer mudar de meio, e o pedido tem esse botao
+                numero = ""  # os que ha ja estao pagos: pergunta pela loja
+            elif abertas:
+                pagaveis = [e.numero_publico for e in abertas if ainda_se_paga(e)]
+                em_conversa = pedido_em_conversa(deps, estado)
+                deste = [n for n in pagaveis if n == em_conversa] if em_conversa else pagaveis
+                if len(deste) != 1 or deps.encomenda_a_pagar is None or assunto_do_turno(estado) != PAGAR:
+                    return delta
+                numero = deste[0]
+            else:
+                numero = ""
+        return dict(delta, intent="encomenda", escolha_do_turno={"assunto": PAGAR, "pagar": numero})
 
     def _por_fechar(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any] | None:
         """As opcoes do carrinho que ainda nao e um pedido, outra vez, ou `None` se nao ha nenhum a frente."""
