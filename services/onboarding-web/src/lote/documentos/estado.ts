@@ -5,7 +5,7 @@
  * O que uma pessoa da KAMBÁ escreveu como razão, e as marcas que as regras deram, não saem daqui.
  */
 
-import { TIPOS_DE_DOCUMENTO, type TipoDeDocumento } from "@kamba/core-ts/kyc";
+import { LIMIARES_POR_OMISSAO, TIPOS_DE_DOCUMENTO, type TipoDeDocumento } from "@kamba/core-ts/kyc";
 import type { ConjuntoSql, MotivoPublico } from "@kamba/core-ts/revisao";
 
 /** `em_falta` nunca veio; `repetir` não se leu; `pedido` pediu-o uma pessoa da KAMBÁ; `recebido` já cá está. */
@@ -28,6 +28,8 @@ export type EtapaDoRegisto = (typeof ETAPAS_DO_REGISTO)[number];
 export interface EstadoDoRegisto {
   readonly etapa: EtapaDoRegisto;
   readonly documentos: Readonly<Record<TipoDeDocumento, EstadoDoDocumento>>;
+  /** Quantas vezes ainda se pede um documento em `repetir`. Com zero, quem o vê é uma pessoa, e conta como entregue (KAM-690 e 692). */
+  readonly tentativas: Readonly<Partial<Record<TipoDeDocumento, number>>>;
   /** Só em `recusado`. */
   readonly motivo: MotivoPublico | null;
   readonly podeRecorrer: boolean;
@@ -43,6 +45,8 @@ export interface LeituraDoRegisto {
   readonly tenantId: string;
   readonly fase: string;
   readonly documentos: Partial<Record<TipoDeDocumento, "ilegivel" | "lido">>;
+  /** Quantos ficheiros de cada documento não se leram: é a conta do KYC (`kyc/servico.ts`). */
+  readonly ilegiveis: Partial<Record<TipoDeDocumento, number>>;
   /** Quantos ficheiros este registo já mandou, os ilegíveis incluídos. */
   readonly ficheiros: number;
   /** Os documentos que uma pessoa pediu e que ainda não chegaram legíveis. */
@@ -88,6 +92,16 @@ export const SQL_RECUSA_AUTOMATICA = `NOT EXISTS (SELECT 1 FROM platform.review_
              WHERE l.case_id = r.id AND l.decisao IN ('aprovar', 'rejeitar')
              ORDER BY l.em DESC, l.id DESC LIMIT 1) = 'rejeitar'))`;
 
+/**
+ * O registo `c` tem os quatro documentos entregues e algum por decidir. Entregue é o que se leu, ou o que se pediu as
+ * vezes todas sem se ler (KAM-692): esse só uma pessoa o decide, e com o caso dela aberto já não há o que avaliar.
+ */
+export const SQL_POR_DECIDIR = `(SELECT count(*) = 4 AND (bool_or(t.pendente) OR (bool_or(t.esgotado) AND NOT EXISTS (
+    SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.tipo = 'kyc')))
+  FROM (SELECT bool_or(k.resultado = 'pendente') AS pendente, bool_and(k.resultado = 'ilegivel') AS esgotado
+          FROM platform.kyc_check k WHERE k.onboarding_id = c.id GROUP BY k.doc_tipo
+        HAVING bool_or(k.resultado <> 'ilegivel') OR count(*) > ${LIMIARES_POR_OMISSAO.pedidosDeNovoCarregamento}) t)`;
+
 export const SQL_ESTADO_DO_REGISTO = `
   SELECT c.tenant_id::text AS tenant_id,
          CASE WHEN c.fase IN ('aguarda_es', 'aguarda_catalogo', 'aguarda_teste', 'activo')
@@ -112,6 +126,9 @@ export const SQL_ESTADO_DO_REGISTO = `
                    CASE k.resultado WHEN 'ilegivel' THEN 'ilegivel' ELSE 'lido' END AS estado
               FROM platform.kyc_check k WHERE k.onboarding_id = c.id
              ORDER BY k.doc_tipo, (k.resultado <> 'ilegivel') DESC, k.criado_at DESC) u), '{}'::jsonb) AS documentos,
+         coalesce((SELECT jsonb_object_agg(i.doc_tipo, i.n) FROM (
+            SELECT k.doc_tipo, count(*) AS n FROM platform.kyc_check k
+             WHERE k.onboarding_id = c.id AND k.resultado = 'ilegivel' GROUP BY k.doc_tipo) i), '{}'::jsonb) AS ilegiveis,
          (SELECT count(*) FROM platform.kyc_check k WHERE k.onboarding_id = c.id)::int AS ficheiros,
          -- Todos os que se pediram, e nao so o ultimo: uma pessoa pode pedir dois.
          coalesce((SELECT jsonb_agg(DISTINCT substring(l.regra FROM '^pedir_([a-z]+): '))
@@ -161,6 +178,7 @@ export async function lerRegisto(lote: ConjuntoSql, onboardingId: string, cartao
     tenantId: String(l["tenant_id"]),
     fase: String(l["fase"]),
     documentos: l["documentos"] as LeituraDoRegisto["documentos"],
+    ilegiveis: l["ilegiveis"] as LeituraDoRegisto["ilegiveis"],
     ficheiros: Number(l["ficheiros"]),
     pedidos: (l["pedidos"] as unknown[]).filter(eTipo),
     comPessoa: l["com_pessoa"] === true,
@@ -183,7 +201,11 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
       return [t, ja === undefined ? "em_falta" : ja === "ilegivel" ? "repetir" : "recebido"];
     }),
   ) as Record<TipoDeDocumento, EstadoDoDocumento>;
-  const falta = Object.values(documentos).some((e) => e !== "recebido");
+  const tentativas: Partial<Record<TipoDeDocumento, number>> = Object.fromEntries(
+    TIPOS_DE_DOCUMENTO.filter((t) => documentos[t] === "repetir")
+      .map((t) => [t, Math.max(0, LIMIARES_POR_OMISSAO.pedidosDeNovoCarregamento + 1 - (r.ilegiveis[t] ?? 0))]),
+  );
+  const falta = TIPOS_DE_DOCUMENTO.some((t) => documentos[t] !== "recebido" && tentativas[t] !== 0);
   const daFase = ETAPA_DA_FASE[r.fase];
   const etapa: EtapaDoRegisto =
     // Só quem está por decidir ou recusado espera por um recurso: um cancelado já não tem por que esperar.
@@ -211,6 +233,7 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
   return {
     etapa,
     documentos,
+    tentativas,
     motivo: etapa === "recusado" ? (r.motivo ?? "nao_foi_possivel_validar") : null,
     podeRecorrer,
     recurso,

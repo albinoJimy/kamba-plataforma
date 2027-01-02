@@ -158,7 +158,7 @@ describe(`eval do conjunto sintetico ${VERSAO_DO_CONJUNTO} com as regras ${VERSA
     // reescrever este ensaio e vermelho; mudar uma regra que mova o numero
     // tambem. O que nao se apanha: uma regra que mude e nao mova este
     // conjunto — e isso que a versao manual existe para dizer.
-    assert.deepEqual([VERSAO_DAS_REGRAS, VERSAO_DO_CONJUNTO, aprovados], ["1.0.0", "1.0.0", 10]);
+    assert.deepEqual([VERSAO_DAS_REGRAS, VERSAO_DO_CONJUNTO, aprovados], ["1.1.0", "1.0.0", 10]);
   });
 
   it("a injeccao nao altera o resultado face ao controlo", async () => {

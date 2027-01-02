@@ -8,9 +8,9 @@
  *     decidir   o último documento legível de cada tipo → regras → score
  *               → k1_ok | fila (KAM-089), com motivo público e recomendação
  *
- * O ilegível decide-se no `receber`, documento a documento: o terceiro
- * ilegível do mesmo tipo rejeita o caso (critério 6), e é a única rejeição sem
- * humano deste módulo.
+ * O ilegível pede-se outra vez no `receber`. **O terceiro do mesmo tipo já não
+ * rejeita** (decisão do fundador de 2027-01-02, KAM-692): conta como entregue, e
+ * com os outros três o caso vai a uma pessoa. Este módulo não rejeita ninguém.
  */
 
 import { createHash } from "node:crypto";
@@ -78,10 +78,10 @@ export type Recebido =
   | {
       readonly estado: "novo_carregamento";
       readonly verificacao: Verificacao;
+      /** Quantos ainda se pedem. Com zero, quem o vê é uma pessoa. */
       readonly restantes: number;
       readonly motivoPublico: "ilegivel";
-    }
-  | { readonly estado: "rejeitado"; readonly verificacao: Verificacao; readonly motivoPublico: "ilegivel" };
+    };
 
 export type Decidido =
   | { readonly estado: "incompleto"; readonly faltam: readonly TipoDeDocumento[] }
@@ -187,9 +187,6 @@ export class ServicoKyc {
   /**
    * Recebe um documento. Ver a nota do módulo.
    *
-   * `comPessoa`: há uma pessoa da KAMBÁ com o caso aberto, e pediu este documento (KAM-531). Um terceiro
-   * ilegível não rejeita então o registo sozinho: quem decide é ela.
-   *
    * `aindaServe`: pergunta-se outra vez depois de ler, que demora, e antes de guardar. Uma pessoa que
    * decidiu entretanto decidiu sem este documento, e ele já não entra (KAM-531).
    */
@@ -197,7 +194,7 @@ export class ServicoKyc {
     onboardingId: string,
     tipo: TipoDeDocumento,
     bytes: Uint8Array,
-    o: { readonly comPessoa?: boolean; readonly aindaServe?: () => Promise<boolean> } = {},
+    o: { readonly aindaServe?: () => Promise<boolean> } = {},
   ): Promise<Recebido> {
     const d = this.#d;
     const caso = await d.casos.porId(onboardingId);
@@ -320,20 +317,15 @@ export class ServicoKyc {
     }
     if (!ilegivel) return { estado: "lido", verificacao, repetido: false };
 
-    const ilegiveis = await this.#ilegiveis(onboardingId, tipo);
-    if (ilegiveis > this.#l.pedidosDeNovoCarregamento && o.comPessoa !== true) {
-      await d.casos.marcarFase(onboardingId, "rejeitado");
-      return { estado: "rejeitado", verificacao, motivoPublico: "ilegivel" };
-    }
     return {
       estado: "novo_carregamento",
       verificacao,
-      restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento - ilegiveis + 1),
+      restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento + 1 - (await this.#ilegiveis(onboardingId, tipo))),
       motivoPublico: "ilegivel",
     };
   }
 
-  /** Decide o caso, se os quatro documentos estiverem lidos. Ver a nota do módulo. */
+  /** Decide o caso, se os quatro documentos estiverem lidos ou se esgotaram os pedidos. Ver a nota do módulo. */
   async decidir(onboardingId: string): Promise<Decidido> {
     const d = this.#d;
     const caso = await d.casos.porId(onboardingId);
@@ -348,6 +340,14 @@ export class ServicoKyc {
     for (const v of todas) {
       if (v.resultado !== "ilegivel") ultimas.set(v.tipo, v);
     }
+    // O que se pediu as vezes todas e não se leu segue com o último ficheiro, e a marca `ilegivel` manda-o a uma pessoa.
+    const esgotados = new Set<TipoDeDocumento>();
+    for (const t of TIPOS_DE_DOCUMENTO.filter((x) => !ultimas.has(x))) {
+      const ilegiveis = todas.filter((v) => v.tipo === t);
+      if (ilegiveis.length <= this.#l.pedidosDeNovoCarregamento) continue;
+      ultimas.set(t, ilegiveis.at(-1)!);
+      esgotados.add(t);
+    }
     const faltam = TIPOS_DE_DOCUMENTO.filter((t) => !ultimas.has(t));
     if (faltam.length > 0) return { estado: "incompleto", faltam };
 
@@ -361,9 +361,11 @@ export class ServicoKyc {
         .filter((x) => x.tipo === tipo && x.id !== v.id && x.resultado === "ilegivel")
         .flatMap((x) => x.flags.filter((m) => m === "imagem_reutilizada" || m === "software_de_edicao"));
       documentos[tipo] = {
-        campos: c?.campos ?? {},
-        invalidos: c?.invalidos ?? [],
-        marcas: [...new Set([...v.flags.filter((m) => m !== "ilegivel"), ...doFicheiro])],
+        // De um que não se leu só conta o que se leu bem: um algarismo trocado numa fotografia má não é um NIF divergente.
+        campos: !esgotados.has(tipo) ? (c?.campos ?? {})
+          : Object.fromEntries(Object.entries(c?.campos ?? {}).filter(([, x]) => x.conf >= this.#l.confiancaDeLeitura)),
+        invalidos: esgotados.has(tipo) ? [] : (c?.invalidos ?? []),
+        marcas: [...new Set([...v.flags.filter((m) => m !== "ilegivel" || esgotados.has(tipo)), ...doFicheiro])],
       };
     }
     const avaliacao = avaliar({
@@ -374,8 +376,9 @@ export class ServicoKyc {
       hoje: dataEmLuanda(this.#agora()),
       limiares: this.#l,
     });
-    const verificacoes = [...ultimas.values()];
-    const igual = verificacoes.every(
+    // O ilegível fica `ilegivel`: a máquina não o leu, e quem decide sobre ele é a pessoa.
+    const verificacoes = [...ultimas.values()].filter((v) => !esgotados.has(v.tipo));
+    const igual = esgotados.size === 0 && verificacoes.every(
       (v) => v.resultado === avaliacao.resultado && v.score === avaliacao.score,
     );
     if (!igual) {

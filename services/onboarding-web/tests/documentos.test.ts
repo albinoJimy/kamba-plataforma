@@ -29,6 +29,7 @@ const COOKIE = { cookie: `kamba_onboarding=${cunharReferencia("sessao", REGISTO,
 const ESTADO: EstadoDoRegisto = {
   etapa: "documentos",
   documentos: { nif: "em_falta", alvara: "em_falta", bi: "em_falta", banco: "em_falta" },
+  tentativas: {},
   motivo: null,
   podeRecorrer: false,
   recurso: null,
@@ -183,7 +184,7 @@ describe("KAM-531: o que se recusa aqui", () => {
     assert.equal((await caido.app.request("/api/documentos/bi", envio("abc"))).status, 503);
     const responder = (corpo: unknown, status = 200) =>
       new ClienteDosDocumentos({ base: "http://lote", credencial: async () => "x", buscar: async () => Response.json(corpo, { status }) });
-    for (const corpo of [null, {}, { ...ESTADO, etapa: "outra" }, { ...ESTADO, motivo: "o nome do dono" }, { ...ESTADO, documentos: { nif: "recebido" } }]) {
+    for (const corpo of [null, {}, { ...ESTADO, etapa: "outra" }, { ...ESTADO, motivo: "o nome do dono" }, { ...ESTADO, documentos: { nif: "recebido" } }, { ...ESTADO, tentativas: { nif: "duas" } }, { ...ESTADO, tentativas: { nif: -1 } }]) {
       await assert.rejects(responder(corpo).estado(REGISTO), DocumentosIndisponiveisError);
     }
     await assert.rejects(responder(ESTADO, 503).estado(REGISTO), DocumentosIndisponiveisError);
@@ -370,25 +371,49 @@ describe("KAM-531: a categoria pela lista fechada", () => {
 });
 
 /** Corre o guião da página com um DOM mínimo: só os `id` que o HTML tem, com o `hidden` que lá está. */
-async function desenhar(html: string, estado: EstadoDoRegisto | null): Promise<Record<string, { hidden: boolean; textContent: string }>> {
+async function desenhar(
+  html: string, estado: EstadoDoRegisto | null, envio?: { readonly resposta: unknown; readonly depois: EstadoDoRegisto | null; readonly textos: string[] },
+): Promise<Record<string, { hidden: boolean; textContent: string }>> {
   const no = (hidden = false): Record<string, unknown> => ({
     hidden, textContent: "", dataset: {}, style: {}, firstElementChild: { textContent: "" }, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
     addEventListener: () => undefined, setAttribute: () => undefined, querySelector: () => no(), querySelectorAll: () => [],
   });
+  const criados: ReturnType<typeof no>[] = [];
   const nos: Record<string, ReturnType<typeof no>> = {};
   for (const [, atributos, id] of html.matchAll(/<([a-z]+ [^>]*?id="([a-z-]+)"[^>]*)>/g)) nos[id!] = no(/ hidden/.test(atributos!));
   const guiao = /<script nonce="ab12">([\s\S]*)<\/script>/.exec(html)![1]!;
   const documento = { getElementById: (id: string) => nos[id] ?? null, createElement: () => no(), addEventListener: () => undefined, createTextNode: () => no() };
-  new Function("document", "fetch", "setTimeout", "clearTimeout", "window", guiao)(
-    documento, async () => (estado === null ? Response.json({}, { status: 403 }) : Response.json(estado)), () => 0, () => undefined, { addEventListener: () => undefined },
+  let agora = estado;
+  const buscar = async (_url: string, o?: { method?: string }): Promise<Response> => {
+    if (o?.method === "POST") {
+      agora = envio!.depois;
+      if (envio!.resposta instanceof Error) throw envio!.resposta;
+      return Response.json(envio!.resposta);
+    }
+    return agora === null ? Response.json({}, { status: 403 }) : Response.json(agora);
+  };
+  // O dono manda um ficheiro em «Cartão do NIF», e guarda-se o que as secções à vista dizem depois.
+  const expor = envio === undefined ? "" : "\nensaio.enviar = enviar;";
+  const ensaio: { enviar?: (tipo: string, f: unknown) => Promise<void> } = {};
+  if (envio !== undefined) {
+    documento.createElement = () => { const n = no(); criados.push(n); return n; };
+    nos["documentos"]!["replaceChildren"] = (...secoes: unknown[]) => { if (secoes.length === 0) criados.length = 0; };
+  }
+  new Function("document", "fetch", "setTimeout", "clearTimeout", "window", "ensaio", guiao + expor)(
+    documento, buscar, () => 0, () => undefined, { addEventListener: () => undefined }, ensaio,
   );
   await new Promise((r) => setTimeout(r, 5));
+  if (envio !== undefined) {
+    criados.length = 0;
+    await ensaio.enviar!("nif", { type: "application/pdf", size: 10 });
+    envio.textos.push(...criados.map((n) => String(n["textContent"])));
+  }
   return nos as never;
 }
 
 describe("KAM-531: o que o dono vê", () => {
   const base: LeituraDoRegisto = {
-    tenantId: REGISTO, fase: "kyc_pendente", documentos: {}, ficheiros: 0, pedidos: [], comPessoa: false, emFalta: ["kyc", "screening", "aceite"],
+    tenantId: REGISTO, fase: "kyc_pendente", documentos: {}, ilegiveis: {}, ficheiros: 0, pedidos: [], comPessoa: false, emFalta: ["kyc", "screening", "aceite"],
     emRecurso: false, recorrivel: null, recusaAutomatica: true, apagado: false, motivo: null, recursoDecidido: null,
   };
   const lidos = { nif: "lido", alvara: "lido", bi: "lido", banco: "lido" } as const;
@@ -429,6 +454,55 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", recusaAutomatica: false }).podeRecorrer, false);
     // E com os documentos já apagados não há o que ver num recurso.
     assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", apagado: true }).podeRecorrer, false);
+  });
+
+  it("KAM-690 e 692: à terceira o documento conta como entregue, e o pedido vai a uma pessoa", () => {
+    const e = (r: Partial<LeituraDoRegisto>) => { const x = estadoDoRegisto({ ...base, ...r }); return [x.etapa, x.tentativas]; };
+    assert.deepEqual(e({}), ["documentos", {}]);
+    assert.deepEqual(e({ documentos: { ...lidos, nif: "ilegivel" }, ilegiveis: { nif: 1 } }), ["documentos", { nif: 2 }]);
+    assert.deepEqual(e({ documentos: { nif: "ilegivel", bi: "ilegivel" }, ilegiveis: { nif: 3, bi: 2 } }), ["documentos", { nif: 0, bi: 1 }], "os outros ainda faltam");
+    assert.deepEqual(e({ documentos: { nif: "lido" }, ilegiveis: { nif: 3 } }), ["documentos", {}], "já se leu");
+    const todos = { documentos: { ...lidos, nif: "ilegivel" }, ilegiveis: { nif: 3 } } as const;
+    assert.deepEqual(e(todos), ["avaliacao", { nif: 0 }]);
+    assert.deepEqual(e({ ...todos, comPessoa: true }), ["pessoa", { nif: 0 }]);
+    assert.deepEqual(e({ ...todos, comPessoa: true, pedidos: ["nif"] }), ["documentos", {}], "uma pessoa pediu outro");
+  });
+
+  it("KAM-690 e 691: a página diz o que acontece antes de acontecer, e não pede um ficheiro sem haver onde o pôr", async () => {
+    const html = paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true });
+    const estado = (e: Partial<EstadoDoRegisto>): EstadoDoRegisto => ({ ...ESTADO, documentos: { ...ESTADO.documentos, nif: "repetir" }, ...e });
+    const enviar = async (resposta: unknown, depois: EstadoDoRegisto | null) => {
+      const textos: string[] = [];
+      const nos = await desenhar(html, ESTADO, { resposta, depois, textos });
+      return { aviso: nos["estado"]!.textContent, textos: textos.filter((t) => t.startsWith("Não conseguimos")) };
+    };
+    const ilegivel = async (e: EstadoDoRegisto) => enviar({ aceite: true, legivel: false, estado: e }, e);
+    const OUTRA = "Envie outra vez, com boa luz e a folha inteira.";
+    const PESSOA = "Uma pessoa da KAMBÁ vai vê-lo.";
+    assert.deepEqual(await ilegivel(estado({ tentativas: { nif: 2 } })), {
+      aviso: `Cartão do NIF: não conseguimos ler. ${OUTRA}`,
+      textos: [`Não conseguimos ler o que enviou. ${OUTRA} Se à terceira ainda não o conseguirmos ler, uma pessoa da KAMBÁ vê-o por si.`],
+    });
+    assert.deepEqual(await ilegivel(estado({ tentativas: { nif: 0 } })), {
+      aviso: `Cartão do NIF: não conseguimos ler. ${PESSOA}`,
+      textos: [`Não conseguimos ler o que enviou. ${PESSOA} Se tiver uma fotografia melhor, ainda a pode enviar.`],
+    });
+    assert.deepEqual(await ilegivel(estado({ etapa: "pessoa", tentativas: { nif: 0 } })), {
+      aviso: `Cartão do NIF: não conseguimos ler. ${PESSOA}`, textos: [`Não conseguimos ler o que enviou. ${PESSOA}`],
+    });
+    const recusado = estado({ etapa: "recusado", motivo: "nao_foi_possivel_validar", podeRecorrer: true });
+    assert.deepEqual(await ilegivel(recusado), { aviso: "Cartão do NIF: não conseguimos ler.", textos: [] });
+    // Durante uma instalação, o servidor de antes não diz as tentativas.
+    const { tentativas: _, ...deAntes } = estado({});
+    assert.deepEqual((await ilegivel(deAntes as EstadoDoRegisto)).textos, [`Não conseguimos ler o que enviou. ${OUTRA}`]);
+    // A resposta que se perdeu, pelo lote ou pela rede: a página lê o estado, e já não manda enviar outra vez.
+    const demora = { aceite: false, motivo: "demora" };
+    for (const perdida of [demora, new TypeError("Failed to fetch")]) assert.equal((await enviar(perdida, recusado)).aviso, "");
+    assert.match((await enviar(demora, ESTADO)).aviso, /envie outra vez/);
+    assert.match((await enviar(new TypeError("Failed to fetch"), ESTADO)).aviso, /Confirme a sua ligação/);
+    assert.match((await enviar({ aceite: false, motivo: "chega" }, estado({ tentativas: { nif: 0 } }))).aviso, /Envie os outros/);
+    assert.match((await enviar({ aceite: false, motivo: "caso" }, recusado)).aviso, /já não se pode enviar/);
+    assert.equal((await enviar({ aceite: true, legivel: true, estado: estado({ etapa: "avaliacao" }) }, ESTADO)).aviso, "Cartão do NIF: recebido.");
   });
 
   it("em cada etapa a página diz, à letra, o que aconteceu e o que fazer a seguir (KAM-538)", async () => {
