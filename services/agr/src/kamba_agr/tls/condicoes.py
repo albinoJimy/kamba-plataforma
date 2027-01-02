@@ -86,6 +86,23 @@ def linhas_dos_valores(corpo: Mapping[str, Any]) -> tuple[str, ...]:
     return (f"Subtotal: {kz_display(int(subtotal))}", f"Taxa de entrega{onde}: {kz_display(int(taxa))}")  # type: ignore[arg-type]
 
 
+def linhas_do_maximo(corpo: Mapping[str, Any]) -> tuple[str, ...]:
+    """Até quanto pode ir um pedido, quando este o passa (KAM-682). A taxa conta, e diz-se."""
+    maximo, taxa = corpo.get("maximo_minor"), corpo.get("entrega_minor")
+    if not (isinstance(maximo, str) and maximo.isascii() and maximo.isdigit()):
+        return ()
+    com_a_entrega = ", com a entrega" if isinstance(taxa, str) and taxa.strip("0") else ""
+    return (f"Valor máximo de um pedido por aqui{com_a_entrega}: {kz_display(int(maximo))}",)
+
+
+def cabia_sem_a_entrega(corpo: Mapping[str, Any]) -> bool:
+    """Se é só a taxa que faz o pedido passar o máximo."""
+    try:
+        return 0 < int(corpo["subtotal_minor"]) <= int(corpo["maximo_minor"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def do_carrinho(
     corpo: Mapping[str, Any], *, proximo: Callable[[], str], lido_em: str
 ) -> tuple[dict[str, tuple[str, ...]], tuple[Fact, ...]]:
@@ -102,4 +119,4 @@ def do_carrinho(
     }, (*valores, *condicoes)
 
 
-__all__ = ["do_carrinho", "duracao", "linhas_do_prazo", "linhas_dos_valores"]
+__all__ = ["cabia_sem_a_entrega", "do_carrinho", "duracao", "linhas_do_maximo", "linhas_do_prazo", "linhas_dos_valores"]

@@ -770,15 +770,17 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
         return _pergunta(deps, estado, aberta, passo, "falha", *notas)
     if not guardado:
         return _pergunta(deps, estado, aberta, passo, "invalido", *notas)
-    if falta:
+    acima = bool((estado.get("cart") or {}).get("acima_do_maximo"))
+    if falta and not acima:
         return _pergunta(deps, estado, aberta, falta[0], None, *notas)
     # O carrinho pode ter passado da meia hora dele enquanto o cliente respondia. Volta na mesma:
-    # e proposto outra vez, ao preco de agora, e mudar ou largar o carrinho fechava a pergunta.
+    # e proposto outra vez, ao preco de agora, e mudar ou largar o carrinho fechava a pergunta. KAM-682: acima do valor
+    # maximo volta ja, a dize-lo, e o que falta pergunta-se quando o pedido couber.
     carrinho = estado.get("cart")
     if isinstance(carrinho, Mapping):
         carrinho = dict(carrinho, expira_at=deps.relogio() + deps.ttl_do_carrinho_s)
     return {
-        **await _o_carrinho_outra_vez(deps, dict(estado, cart=carrinho), DADOS_COMPLETOS),
+        **await _o_carrinho_outra_vez(deps, dict(estado, cart=carrinho), *(() if acima else (DADOS_COMPLETOS,))),
         "identificacao": {**_fechada(estado, aberta), "notas": notas},
     }
 

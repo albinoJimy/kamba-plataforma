@@ -70,6 +70,22 @@ class TestSegundaPessoa(EncomendasDoCom):
         self.assertEqual(self.recusa({**sem_meio, "total_esperado_minor": LIMIAR + 1}), "LIMIT_EXCEEDED")
         self.assertEqual((self.contar("orders_mirror"), self.contar("stock_reservations")), (0, 0))
 
+    def test_acima_do_limiar_a_proposta_diz_ate_quanto_vai_um_pedido(self) -> None:
+        """KAM-682: a uma loja com uma pessoa so, o maximo e o que ela confirma sozinha."""
+        corpo = {"contact_id": self.contacto, "draft_id": "d-1", "draft_version": 1, "entrega_modo": "levantamento",
+                 "linhas": [{"sku": SKU, "qty": 1}], "com_meios": True, "com_maximo": True}
+        propor = lambda: self.chamar("propose-cart", corpo)  # noqa: E731
+        self.assertEqual(propor()[1]["valor"]["maximo_minor"], str(LIMIAR))
+        self.precos(LIMIAR)
+        self.assertNotIn("maximo_minor", propor()[1]["valor"])
+        # Com o nivel da loja mais abaixo, e esse.
+        self.precos(LIMIAR + 1)
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = %s WHERE tenant_id = %s", (LIMIAR - 1, self.tenant))
+        self.assertEqual(propor()[1]["valor"]["maximo_minor"], str(LIMIAR - 1))
+        # Sem limiar nenhum total serve, e nao ha valor que dizer.
+        self.limites()
+        self.assertEqual(propor()[0], 429)
+
     def test_sem_limiar_declarado_nega_como_a_base(self) -> None:
         self.limites()
         self.precos(100)

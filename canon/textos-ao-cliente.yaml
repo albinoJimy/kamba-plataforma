@@ -384,6 +384,30 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.cheio"
 
+  - id: vendedor_unidades_passam_o_maximo
+    texto: "Este pedido passa esse valor. Para continuar, peça menos unidades. Pode também falar com um colega da loja."
+    accao_seguinte: "mudar a quantidade ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.unidades_passam_o_maximo"
+
+  - id: vendedor_pedido_passa_o_maximo
+    texto: "Este pedido passa esse valor. Para continuar, tire um artigo ou peça menos unidades. Pode também falar com um colega da loja."
+    accao_seguinte: "mudar o carrinho ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.pedido_passa_o_maximo"
+
+  - id: vendedor_artigo_passa_o_maximo
+    texto: "Este pedido passa esse valor. Pode tirar este artigo e escolher outro, ou falar com um colega da loja."
+    accao_seguinte: "tirar o artigo ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.artigo_passa_o_maximo"
+
+  - id: vendedor_entrega_passa_o_maximo
+    texto: "Com a entrega, este pedido passa esse valor. Para continuar, pode mudar a entrega ou o carrinho. Pode também falar com um colega da loja."
+    accao_seguinte: "mudar a entrega, o carrinho ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.entrega_passa_o_maximo"
+
   - id: vendedor_carrinho_por_actualizar
     texto: "Não consegui mudar o carrinho agora, e ficou como estava. Tente outra vez. Pode também falar com um colega da loja."
     accao_seguinte: "tentar outra vez, ou falar com um colega"

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.395"
+versao_dicionario: "1.397"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10199,11 +10199,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.5"
+    canonico: "1.31.7"
     literais:
-      - "1.31.5"
+      - "1.31.7"
     nomes: []
     nomes_nota:
+      - "acima_do_maximo"
+      - "cart"
       - "pagar"
       - "escolha_do_turno"
       - "paga_se_depois"
@@ -10223,7 +10225,6 @@ entradas:
       - "voltou"
       - "reposta"
       - "entrega"
-      - "cart"
       - "PEDIDO_JA_REGISTADO"
       - "fotos_vistas"
       - "duvida"
@@ -29343,6 +29344,38 @@ entradas:
     nomes_nota:
       - "meios"
       - "meio"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "O valor máximo na resposta do propose-cart"
+    canonico: "com_maximo; maximo_minor"
+    literais:
+      - "com_maximo"
+      - "maximo_minor"
+    nomes:
+      - "propose"
+      - "cart"
+      - "com_maximo"
+      - "maximo_minor"
+    nomes_nota:
+      - "tecto_pedido_minor"
+      - "manual_dupla_acima_minor"
+      - "por_entregar_max_minor"
+      - "create"
+      - "order"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "O pedido que passa o valor máximo"
+    canonico: "state.cart.acima_do_maximo = {linha, pela_entrega}"
+    literais:
+      - "state.cart.acima_do_maximo"
+      - "{linha, pela_entrega}"
+    nomes:
+      - "state.cart.acima_do_maximo"
+      - "linha"
+      - "pela_entrega"
+    nomes_nota:
+      - "linha"
+      - "pela_entrega"
     variantes_literais: []
   - seccao: "3.107"
     conceito: "Botão «Alterar»"

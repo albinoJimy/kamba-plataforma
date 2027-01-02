@@ -228,6 +228,8 @@ def _do_carrinho(fim: Mapping[str, Any], avisos: tuple[str, ...]) -> str | None:
     do_turno = fim.get("carrinho_do_turno") or {}
     if sugeridos_no_turno(fim):
         return CARRINHO  # KAM-413: mostrou-se o carrinho, e nao se perguntou nada para o fechar
+    if carrinho.get("acima_do_maximo") and _mostrou_o_resumo(fim):
+        return CARRINHO  # KAM-682: idem, ate o pedido caber
     falta_a_entrega = em_falta(carrinho.get("entrega")) is not None
     if _mostrou_o_resumo(fim):
         por_escolher = carrinho.get("ponto_em_falta") or falta_a_entrega

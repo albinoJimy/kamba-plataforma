@@ -79,6 +79,8 @@ def registou_um_pedido(estado: Mapping[str, Any]) -> bool:
 
 
 def _do_carrinho(deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> str:
+    if carrinho.get("acima_do_maximo"):
+        return POR_CONFIRMAR  # KAM-682: falta mudar uma linha, e mais nada se pergunta ate la
     falta = entrega.entrega_em_falta(deps, carrinho)
     if falta is not None:
         return da_entrega(falta)

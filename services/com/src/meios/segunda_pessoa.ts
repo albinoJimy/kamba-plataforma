@@ -73,6 +73,13 @@ export async function faltaSegundaPessoa(
   return (await e.repo.noTenant(SQL_HA_DUAS_PESSOAS, [contactId])).length === 0;
 }
 
+/** Até quanto confirma uma pessoa só (KAM-682). `null` com as confirmações paradas ou sem limiar: aí nenhum total serve. */
+export async function maximoDeUmaPessoa(e: Pick<Encomendas, "ctx" | "repo" | "emitir">): Promise<bigint | null> {
+  if ((await e.repo.noTenant(SQL_CONFIRMACOES_PARADAS, [])).length > 0) return null;
+  const { tecto } = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_LIMIAR_DE_DUAS_PESSOAS, 0);
+  return tecto === null || tecto <= 0 ? null : BigInt(tecto);
+}
+
 /** Os meios que se confirmam sem ninguém da loja: hoje, só o do facilitador. */
 export function semPessoas(meios: readonly MeioDePagamento[]): readonly MeioDePagamento[] {
   return meios.filter((m) => m === "multicaixa_express");

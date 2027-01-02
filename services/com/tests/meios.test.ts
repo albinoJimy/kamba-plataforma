@@ -412,6 +412,29 @@ test("a proposta leva os prazos so a quem os pede (KAM-398)", async () => {
   assert.deepEqual(pedidos, [false, true]);
 });
 
+test("KAM-682: a proposta leva o valor maximo so a quem o pede, e fica no registo", async () => {
+  const pedidos: unknown[] = [];
+  const { pedir, registo } = montar({
+    async proposeCart(...args) {
+      pedidos.push(args[7]);
+      return {
+        tipo: "ok",
+        valor: {
+          cartId: "c", subtotalMinor: 3n, entrega: null, totalMinor: 3n, currency: "AOA", linhas: [], recusadas: [],
+          exigeConfirmacaoDoDono: false, draftHash: Buffer.alloc(32), levantamento: null,
+          ...(args[7] === true ? { maximoMinor: 2n } : {}),
+        },
+      };
+    },
+  });
+  assert.equal("maximo_minor" in (await pedir("/internal/propose-cart", CARRINHO))[1].valor, false);
+  assert.equal(registo.join("").includes("carrinho_acima_do_maximo"), false);
+  const [, com] = await pedir("/internal/propose-cart", { ...CARRINHO, com_maximo: true });
+  assert.equal(com.valor.maximo_minor, "2");
+  assert.deepEqual(pedidos, [false, true]);
+  assert.match(registo.join(""), /carrinho_acima_do_maximo/);
+});
+
 test("a criacao leva o meio, um meio que nao existe e 400, e a recusa sai com os activos", async () => {
   const pedidos: unknown[] = [];
   const { pedir } = montar({
