@@ -195,6 +195,13 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.tirar_ou_manter"
 
+  # KAM-685, proposta: por aprovar pelo fundador antes de produção.
+  - id: vendedor_carrinho_ficar_ou_juntar
+    texto: "É o que já tem no carrinho. Quer ficar só com a quantidade que pediu agora, ou juntá-la a esta?"
+    accao_seguinte: "tocar em «Ficar com N» ou «Juntar mais N», ou escrever o número"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.ficar_ou_juntar"
+
   - id: vendedor_diga_o_que_procura
     texto: "Obrigado. Diga-me o que procura, e eu ajudo."
     accao_seguinte: "dizer o que procura"

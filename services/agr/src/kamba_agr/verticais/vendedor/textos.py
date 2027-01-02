@@ -98,6 +98,7 @@ from .arestas import (
     PIN_POR_LER,
     SEM_ENTREGA,
     TIRAR_OU_MANTER,
+    FICAR_OU_JUNTAR,
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
 )
@@ -591,6 +592,10 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
     # KAM-461, aprovado a 2026-12-24. Vem por baixo do nome do artigo.
     "tirar_ou_manter": "Quer tirar este artigo do carrinho, ou mantê-lo?",
+    # KAM-685, *proposta*. Vem por baixo do nome do artigo e das unidades que o carrinho leva.
+    "ficar_ou_juntar": (
+        "É o que já tem no carrinho. Quer ficar só com a quantidade que pediu agora, ou juntá-la a esta?"
+    ),
     # Estas duas vem por baixo do nome do artigo.
     "retirado": "Este artigo saiu do carrinho, porque já não está à venda.",
     "retirado_sem_stock": (
@@ -1145,6 +1150,7 @@ FRASE_DO_AVISO: Final = {
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
     PEDIDO_POR_CANCELAR: TEXTOS_DE_CANCELAR_A_ENCOMENDA["aviso_por_cancelar"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
+    FICAR_OU_JUNTAR: TEXTOS_DO_CARRINHO["ficar_ou_juntar"],
     TIRAR_OU_MANTER: TEXTOS_DO_CARRINHO["tirar_ou_manter"],
     SEM_PEDIDOS_POR_CONCLUIR: TEXTOS_DA_CONSULTA["sem_pedidos"],
     PONTO_POR_ESCOLHER: TEXTOS_DO_LEVANTAMENTO["qual_ponto"],
