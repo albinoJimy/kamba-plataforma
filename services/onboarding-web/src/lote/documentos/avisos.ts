@@ -33,7 +33,7 @@ export const SQL_ESCREVER_AVISO = `
 `;
 
 /**
- * As respostas que ninguém escreveu: a aprovação, a recusa sem pessoa (o terceiro ilegível, a categoria
+ * As respostas que ninguém escreveu: a aprovação, a recusa sem pessoa (a categoria
  * proibida), os documentos certos à espera dos contratos, que é também onde fica quem uma pessoa aprovou, a
  * loja criada a que falta o número, e o registo cancelado ou abandonado (KAM-538). A criação e o cancelamento são da saga
  * (KAM-530), que só muda a fase: por isso o aviso não depende de ela o pedir.

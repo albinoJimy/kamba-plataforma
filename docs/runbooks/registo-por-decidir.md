@@ -44,7 +44,7 @@ O que se vê é uma imagem feita por nós, e não o ficheiro do dono. **Não gua
 O motivo leva 5 a 100 letras, sem telefone nem IBAN. **O dono não o lê**: lê um de quatro textos fixos. Se és parte no caso (a loja é tua, ou de alguém
 próximo), não o decidas; **a consola não o confere**.
 
-`registo_incompleto` quer dizer que ainda faltam documentos legíveis: pede-os, ou recusa. `falta outra pessoa` quer dizer que o caso é de risco alto e
+`registo_incompleto` quer dizer que falta um dos quatro documentos: pede-o, ou recusa. Um que a máquina não leu conta, porque quem o vê és tu. `falta outra pessoa` quer dizer que o caso é de risco alto e
 espera por uma segunda chave; se o dono mandar outro documento pelo meio, a contagem recomeça. Uma recusa tem um recurso, e quem a deu não o decide.
 
 **Aprovar não chega para abrir a loja.** Antes de ela abrir, o número do dono tem de estar na lista de contactos da KAMBÁ, confirmado por uma chamada ([`convidar-uma-loja.md`](convidar-uma-loja.md) §4), mesmo que o registo se tenha aprovado sozinho.
@@ -59,7 +59,8 @@ O que olhar em cada razão:
 | `software_de_edicao` | o ficheiro passou por um editor de imagens |
 | `iban_invalido`, `nome_titular_divergente` | a conta e o titular |
 | `actividade_incoerente` | a actividade do alvará e a categoria da loja |
-| `confianca_baixa`, `ilegivel` | leu-se mal. Costuma ser a fotografia, e não o dono |
+| `confianca_baixa` | leu-se mal, ou o papel não tem as etiquetas que conhecemos. Costuma ser a fotografia, e não o dono |
+| `ilegivel` | três ficheiros do mesmo documento não se leram (KAM-692). **Nenhum dado dele foi conferido**: compara tu o NIF, o nome e a validade com o resto. Se também não o lês, `pedir-documento` |
 
 ## 3. O que acontece a seguir
 

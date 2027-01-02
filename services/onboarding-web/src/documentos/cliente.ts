@@ -18,7 +18,7 @@ import { CABECALHO_DO_LOTE } from "../lote/interno.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ESTADOS = ["em_falta", "repetir", "pedido", "recebido"];
 const RECUSAS: readonly RecusaDoFicheiro[] = [
-  "caso", "formato", "tamanho", "paginas", "antivirus", "ja_recebido", "limite", "esgotado", "ocupado", "mais_tarde", "demora",
+  "caso", "formato", "tamanho", "paginas", "antivirus", "ja_recebido", "limite", "esgotado", "chega", "ocupado", "mais_tarde", "demora",
 ];
 
 /** O lote não respondeu, ou respondeu fora do contrato. */
@@ -48,11 +48,14 @@ function estadoDe(v: unknown): EstadoDoRegisto {
     typeof e === "object" && e !== null && ETAPAS_DO_REGISTO.includes(e.etapa) && typeof e.podeRecorrer === "boolean" &&
     (e.motivo === null || MOTIVOS_PUBLICOS.includes(e.motivo)) &&
     ((e.recurso ?? null) === null || e.recurso === "aceite" || e.recurso === "mantido") &&
-    TIPOS_DE_DOCUMENTO.every((t) => ESTADOS.includes(e.documentos?.[t]));
+    TIPOS_DE_DOCUMENTO.every((t) => ESTADOS.includes(e.documentos?.[t]) &&
+      (e.tentativas?.[t] === undefined || (Number.isInteger(e.tentativas[t]) && e.tentativas[t]! >= 0)));
   if (!bom) throw new DocumentosIndisponiveisError("estado fora do contrato");
   return {
     etapa: e.etapa,
     documentos: Object.fromEntries(TIPOS_DE_DOCUMENTO.map((t) => [t, e.documentos[t]])) as EstadoDoRegisto["documentos"],
+    // Um lote de antes do KAM-690 não as diz, e a página cala-se.
+    tentativas: Object.fromEntries(TIPOS_DE_DOCUMENTO.flatMap((t) => (e.tentativas?.[t] === undefined ? [] : [[t, e.tentativas[t]]]))),
     motivo: e.motivo,
     podeRecorrer: e.podeRecorrer,
     recurso: e.recurso ?? null,

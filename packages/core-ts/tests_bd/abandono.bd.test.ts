@@ -11,6 +11,7 @@ import { after, before, describe, it } from "node:test";
 import type pg from "pg";
 
 import { abandonarParados } from "../../../services/onboarding-web/src/lote/documentos/abandono.ts";
+import { SQL_ABANDONAR } from "../../../services/onboarding-web/src/lote/documentos/ciclo.ts";
 import { SQL_AVISO_ULTRAPASSADO } from "../../../services/onboarding-web/src/lote/documentos/avisos.ts";
 import { SQL_CASOS_POR_DESFAZER } from "../src/provisioning/ciclo.ts";
 import { aceitarVigentes, apagarLojas, criarCanal, ligar, poolDe } from "./apoio.ts";
@@ -173,6 +174,10 @@ describe("os registos parados contra a base (KAM-537)", () => {
     await revisao(esperas["um caso de outra lista"]!, { tipo: "es_falhado" });
     esperas["os quatro documentos por avaliar"] = await parado();
     for (const t of ["bi", "nif", "alvara", "banco"]) await documento(esperas["os quatro documentos por avaliar"]!, t, "pendente", 50);
+    // KAM-692: o que se pediu as vezes todas sem se ler conta como mandado, e quem o ve e uma pessoa.
+    const esgotado = (esperas["um documento esgotado e os outros tres avaliados"] = await parado());
+    for (const t of ["nif", "nif", "nif"]) await documento(esgotado, t, "ilegivel", 50);
+    for (const t of ["bi", "alvara", "banco"]) await documento(esgotado, t, "pendente", 50);
     esperas["o documento pedido que ja mandou"] = await parado();
     await revisao(esperas["o documento pedido que ja mandou"]!, { decisao: "pedir_info", dias: 30 });
     await documento(esperas["o documento pedido que ja mandou"]!, "bi", "pendente", 25);
@@ -201,6 +206,15 @@ describe("os registos parados contra a base (KAM-537)", () => {
       assert.deepEqual(await correr(r), nada, porque);
       assert.equal(await fase(r), antes, porque);
     }
+  });
+
+  it("a regra dos 30 dias tambem nao fecha quem ja entregou tudo (KAM-692)", async () => {
+    const [entregue, aMeio] = [await registo("kyc_pendente", 60), await registo("kyc_pendente", 60)];
+    for (const r of [entregue, aMeio]) for (let n = 0; n < 3; n++) await documento(r, "nif", "ilegivel", 50);
+    for (const t of ["bi", "alvara", "banco"]) await documento(entregue, t, "pendente", 50);
+    await semRegras(() => admin.query("UPDATE platform.kyc_check SET extraido_enc = $2 WHERE onboarding_id = ANY($1::uuid[])", [[entregue.id, aMeio.id], randomBytes(40)]));
+    await lote.query(SQL_ABANDONAR, [30]);
+    assert.deepEqual([await fase(entregue), await fase(aMeio)], ["kyc_pendente", "abandonado"]);
   });
 
   it("o tempo em que esperou por nos nao conta, e entrar com o codigo recomeca a conta", async () => {

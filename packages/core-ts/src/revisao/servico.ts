@@ -74,7 +74,7 @@ import type { EfeitosDeTrust } from "../trust/servico.ts";
  * As fases do onboarding em que um caso pode entrar na fila: depois do OTP. O
  * OTP só se pede depois do desafio anti-bot do registo (KAM-086), pelo que
  * «OTP validado» implica «anti-bot passado». As fases mortas também ficam fora:
- * o terceiro ilegível já rejeitou o caso sem humano (KAM-087, critério 6).
+ * o terceiro ilegível rejeitava o caso sem humano até ao KAM-692.
  */
 export const FASES_ELEGIVEIS: readonly string[] = [
   "kyc_pendente",
@@ -942,7 +942,7 @@ export class ServicoDeRevisao {
    * rejeitou**: todos os outros casos que bloqueiam têm de estar decididos a
    * aprovar, e tem de haver um caso `kyc` aprovado (este ou outro). Sem a
    * segunda condição, o recurso de uma categoria aprovava um onboarding que o
-   * KYC rejeitou sozinho ao terceiro ilegível, sem caso nenhum na fila.
+   * KYC rejeitou sozinho ao terceiro ilegível, sem caso nenhum na fila (até ao KAM-692).
    *
    * O aviso ao dono diz o que **aconteceu**: «aprovado» só quando a fase passou
    * a `aprovado`; com outro caso ainda pendente, o dono não recebe nada.

@@ -18,6 +18,7 @@ export {
 export {
   FORMAS_POR_OMISSAO,
   OcrLocal,
+  CONFIANCA_SEM_ROTULO_CERTO,
   ROTULOS,
   camposDasLinhas,
   dataDoCalendario,

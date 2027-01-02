@@ -241,7 +241,7 @@ export class CasosDoKycSql implements CasosDoKyc {
     };
   }
 
-  async marcarFase(id: string, fase: "rejeitado" | "em_revisao"): Promise<boolean> {
+  async marcarFase(id: string, fase: "em_revisao"): Promise<boolean> {
     return (await this.#c.query(SQL_MARCAR_FASE_DO_KYC, [id, fase])).rows.length === 1;
   }
 }

@@ -34,7 +34,8 @@ em ≤ 1 dia útil de Luanda, p90.
 cada um está em [`runbooks/caso-por-ver.md`](runbooks/caso-por-ver.md).
 
 **O lixo não chega aqui.** Um onboarding sem OTP validado não abre caso (a porta recusa e a
-entrada falha fechada); o documento ilegível e o duplicado exacto resolvem-se no KYC; uma origem
+entrada falha fechada); o duplicado exacto resolve-se no KYC, e o documento ilegível pede-se outra vez até três, e só
+chega aqui com os outros três entregues (KAM-692); uma origem
 que abre mais de 20 casos num dia de Luanda (*proposta*) vê o excesso ficar
 `em_triagem_automatica`, com alerta, e entrar no dia seguinte. Um caso **sem** onboarding (um
 produto do catálogo) conta contra o seu tenant, com a mesma quota; só a amostragem fica fora.

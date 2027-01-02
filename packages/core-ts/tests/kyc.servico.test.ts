@@ -273,29 +273,92 @@ describe("idempotencia por sha256 (DoD 4)", () => {
   });
 });
 
+describe("KAM-693: documentos certos sem os dois pontos", () => {
+  const semDoisPontos = (c: CasoSintetico, t: (typeof TIPOS)[number], semente: number) =>
+    desenhar({ linhas: c.linhas[t].map((l) => l.replace(":", "")), fundo: semente, ruido: 0, semente });
+
+  it("entram, e vao a uma pessoa: nunca se aprovam sozinhos, nem com um so documento assim", async () => {
+    for (const assim of [TIPOS, ...TIPOS.map((t) => [t])]) {
+      const m = montar();
+      m.juntar(GENUINO);
+      for (const t of TIPOS) {
+        const r = await m.servico.receber(GENUINO.id, t, assim.includes(t) ? semDoisPontos(GENUINO, t, 90 + TIPOS.indexOf(t)) : GENUINO.documentos[t]);
+        assert.equal(r.estado, "lido", `${t} em ${assim.join()}`);
+      }
+      const d = await m.servico.decidir(GENUINO.id);
+      assert.ok(d.estado === "decidido" && d.avaliacao.resultado === "fila" && d.aprovacao === null, assim.join());
+      assert.deepEqual(d.avaliacao.marcas, ["confianca_baixa"]);
+      assert.equal(m.aprovacao.pedidos.length, 0);
+    }
+  });
+
+  it("um NIF que nao e o do registo continua a ser uma regra dura", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    for (const t of TIPOS) await m.servico.receber(GENUINO.id, t, t === "nif" ? semDoisPontos(OUTRO_GENUINO, t, 95) : GENUINO.documentos[t]);
+    const d = await m.servico.decidir(GENUINO.id);
+    assert.ok(d.estado === "decidido" && d.avaliacao.marcas.includes("nif_divergente") && d.avaliacao.resultado === "fila");
+  });
+});
+
 describe("ilegivel (criterio 6)", () => {
   const ilegivel = (semente: number) => desenhar({ linhas: ["BILHETE DE IDENTIDADE"], fundo: semente, ruido: 0, semente });
 
-  it("dois pedidos de novo carregamento; ao terceiro, rejeicao ilegivel e o caso rejeitado", async () => {
-    const m = montar();
-    m.juntar(GENUINO);
-    const r1 = await m.servico.receber(GENUINO.id, "bi", ilegivel(1));
-    const r2 = await m.servico.receber(GENUINO.id, "bi", ilegivel(2));
-    const r3 = await m.servico.receber(GENUINO.id, "bi", ilegivel(3));
-    assert.ok(r1.estado === "novo_carregamento" && r1.restantes === 2 && r1.motivoPublico === "ilegivel");
-    assert.ok(r2.estado === "novo_carregamento" && r2.restantes === 1);
-    assert.ok(r3.estado === "rejeitado" && r3.motivoPublico === "ilegivel");
-    assert.equal((await m.casos.porId(GENUINO.id))!.fase, "rejeitado");
-    assert.deepEqual(await m.servico.receber(GENUINO.id, "nif", GENUINO.documentos.nif), { estado: "recusado", motivo: "caso" });
-  });
-
-  it("com uma pessoa a ver o caso, o terceiro ilegivel pede outro e nao recusa (KAM-531)", async () => {
+  it("dois pedidos de novo carregamento; ao terceiro conta como entregue, e ninguem e recusado (KAM-692)", async () => {
     const m = montar();
     m.juntar(GENUINO);
     const pedidos = [];
-    for (const semente of [1, 2, 3, 4]) pedidos.push(await m.servico.receber(GENUINO.id, "bi", ilegivel(semente), { comPessoa: true }));
-    assert.deepEqual(pedidos.map((r) => (r.estado === "novo_carregamento" ? r.restantes : r.estado)), [2, 1, 0, 0]);
-    assert.equal((await m.casos.porId(GENUINO.id))?.fase, "kyc_pendente");
+    for (const semente of [1, 2, 3, 4]) pedidos.push(await m.servico.receber(GENUINO.id, "bi", ilegivel(semente)));
+    assert.deepEqual(pedidos.map((r) => (r.estado === "novo_carregamento" ? [r.restantes, r.motivoPublico] : r.estado)), [
+      [2, "ilegivel"], [1, "ilegivel"], [0, "ilegivel"], [0, "ilegivel"],
+    ]);
+    assert.equal((await m.casos.porId(GENUINO.id))!.fase, "kyc_pendente");
+    assert.deepEqual(await m.servico.decidir(GENUINO.id), { estado: "incompleto", faltam: ["nif", "alvara", "banco"] });
+    assert.equal(m.fila.pedidos.length, 0, "a pessoa ve o pedido quando houver tudo");
+  });
+
+  it("com os outros tres certos vai a uma pessoa, e nunca se aprova sozinho; com um so ou com os quatro por ler (KAM-692)", async () => {
+    for (const porLer of [["bi"], ["nif"], TIPOS] as (typeof TIPOS)[]) {
+      const m = montar();
+      m.juntar(GENUINO);
+      for (const t of TIPOS) {
+        if (!porLer.includes(t)) await m.servico.receber(GENUINO.id, t, GENUINO.documentos[t]);
+        else for (const n of [1, 2, 3]) await m.servico.receber(GENUINO.id, t, ilegivel(TIPOS.indexOf(t) * 10 + n));
+      }
+      const d = await m.servico.decidir(GENUINO.id);
+      assert.ok(d.estado === "decidido" && d.avaliacao.resultado === "fila" && d.aprovacao === null);
+      assert.deepEqual([d.avaliacao.marcas, d.avaliacao.recomendacao, d.motivoPublico], [["ilegivel"], "pedir_documentos", "ilegivel"]);
+      assert.equal(m.aprovacao.pedidos.length, 0);
+      assert.equal(m.fila.pedidos.length, 1);
+      assert.equal((await m.casos.porId(GENUINO.id))!.fase, "em_revisao");
+      assert.equal(m.verificacoes.linhas.filter((v) => v.resultado === "ilegivel").length, porLer.length * 3, "o que nao se leu fica dito");
+    }
+  });
+
+  it("o que se leu mal numa fotografia ma nao acusa ninguem de fraude (KAM-692)", async () => {
+    const mau = { nif: { nif: { valor: "5999999999", conf: 0.3 } }, bi: { nome_titular: { valor: "Xq Zw Kkk", conf: 0.2 } }, alvara: { validade_alvara: { valor: "01/01/2020", conf: 0.3 } } };
+    const certo = new OcrLocal(new MotorDeGrelha());
+    for (const [t, campos] of Object.entries(mau) as [keyof typeof mau, object][]) {
+      const m = montar({ ocr: { nome: "local", extract: async (doc, tipo) => (tipo === t ? { campos: campos as never, custoUsd: 0 } : certo.extract(doc, tipo)) } });
+      m.juntar(GENUINO);
+      for (const x of TIPOS) if (x !== t) await m.servico.receber(GENUINO.id, x, GENUINO.documentos[x]);
+      for (const n of [1, 2, 3]) assert.equal((await m.servico.receber(GENUINO.id, t, ilegivel(n))).estado, "novo_carregamento");
+      const d = await m.servico.decidir(GENUINO.id);
+      assert.ok(d.estado === "decidido");
+      assert.deepEqual([d.avaliacao.marcas, d.avaliacao.recomendacao, d.avaliacao.resultado], [["ilegivel"], "pedir_documentos", "fila"], t);
+    }
+  });
+
+  it("com dois ilegiveis ainda se pede, e um legivel depois do terceiro decide como sempre", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    for (const t of TIPOS) if (t !== "bi") await m.servico.receber(GENUINO.id, t, GENUINO.documentos[t]);
+    for (const n of [1, 2]) await m.servico.receber(GENUINO.id, "bi", ilegivel(n));
+    assert.deepEqual(await m.servico.decidir(GENUINO.id), { estado: "incompleto", faltam: ["bi"] });
+    await m.servico.receber(GENUINO.id, "bi", ilegivel(3));
+    await m.servico.receber(GENUINO.id, "bi", GENUINO.documentos.bi);
+    const d = await m.servico.decidir(GENUINO.id);
+    assert.ok(d.estado === "decidido" && d.avaliacao.resultado === "k1_ok");
   });
 
   it("o mesmo ficheiro ilegivel reenviado nao conta duas vezes", async () => {
