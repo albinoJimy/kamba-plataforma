@@ -809,6 +809,7 @@ class TestALeitura(unittest.TestCase):
         ("numero", "12", ("invalido", "numero", None)),
         ("numero", "obrigado", ("falta", "numero", None)),
         *(("nome", dito, None) for dito in ("enganei-me", "me enganei", "foi engano", "Rua 9, portão azul")),
+        ("nome", "prefiro uma pessoa", None),
         ("observacoes", "tira a camisa", None),
         ("observacoes", "3", None),
         ("observacoes", "a camisa é para oferta", ("dado", "observacoes", "a camisa é para oferta")),

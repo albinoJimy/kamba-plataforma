@@ -20,7 +20,7 @@ from kamba_agr.verticais.vendedor.fakes import Produto
 from kamba_agr.verticais.vendedor.leitura_da_entrega import ENGANO, ESPERA, FORA, FRACO, MORADA, NADA, ler
 from kamba_agr.verticais.vendedor.ponto_da_compra import BAIRRO, ZONA
 from kamba_agr.verticais.vendedor.ponto_da_compra import MORADA as NA_MORADA
-from kamba_agr.verticais.vendedor.ponto_da_compra import NOME
+from kamba_agr.verticais.vendedor.ponto_da_compra import CONTACTO, NOME
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_ENTREGA, TEXTOS_DO_CARRINHO
 from test_carrinho_de_varias_linhas import CAMISA, PERFUME, _loja
 from test_ponto_da_compra import NosPontos
@@ -61,6 +61,12 @@ class TestAConversaNaoEntraNaMorada(ComoEmProducao):
                 self.assertEqual(self.morada, ("Cassenda", "Rua 9, portão azul"))
                 self.assertEqual(self.ponto(final), NOME)
                 self.assertTrue(self.texto)
+
+    def test_o_nome_dito_com_a_quadra_le_se(self) -> None:
+        """KAM-673. Ia tudo para a morada, e o nome voltava a pedir-se."""
+        self.com_a_morada()
+        self.assertEqual(self.ponto(self.fala("o meu nome é Ana, quadra 5 lote 12")), CONTACTO)
+        self.assertEqual(self.morada, ("Cassenda", "Rua 9, portão azul"))
 
     def test_a_pergunta_da_rua(self) -> None:
         for frase in ("vou ao banco fazer a transferência", "continuar", "amanhã de manhã", "isso mesmo", "depois das 17h", "depois do almoço"):

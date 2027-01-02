@@ -48,7 +48,7 @@ from ...saida import (
 )
 from ...validador.normalizacao import kz_display
 from .ajuda import categorias_a_venda
-from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, _ultima_resposta, registar_entrada
+from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada, resposta_anterior
 from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
 from .guardado import ler_o_guardado, por_verificar, resposta_ao_lembrete
@@ -56,6 +56,7 @@ from .leitura import _CORTESIA, e_saudacao, pede_o_menu, pergunta_por_quem_respo
 from .linhas import carrinho_vivo
 from .perguntas import PERGUNTAS
 from .passos import artigo_em_conversa
+from .ponto_da_compra import POR_PAGAR as POR_PAGAR_, SEM_CARRINHO, ponto_da_compra
 from .textos import (
     BOTAO_HUMANO,
     MSG_FORA_DE_AMBITO,
@@ -134,6 +135,9 @@ async def responder(
     if botao in (OPCAO_VER_O_MENU, OPCAO_O_QUE_VENDE):  # o segundo so chega aqui com a ajuda desligada
         return _menu(vende=await _ha_o_que_ver(deps, estado))
     if (sobre := pergunta_pelo_assistente(deps, estado)) is not None:
+        if ponto_da_compra(deps, estado) not in (SEM_CARRINHO, POR_PAGAR_):
+            # A meio da compra o menu tapava a lista: so as duas saidas, e «o segundo» continua a ser dela.
+            return Resposta(TEXTOS_DA_ENTRADA[f"{sobre}_a_meio" if sobre == "sou_automatico" else sobre])
         return _menu(TEXTOS_DA_ENTRADA[sobre] + "\n", vende=await _ha_o_que_ver(deps, estado))
     if not so_saudou(estado):
         return None
@@ -166,7 +170,7 @@ def outra_vez_por_perceber(deps: Dependencias, estado: Mapping[str, Any], *, com
     """
     if not (deps.menu_de_entrada and deps.estado_da_conversa):
         return None
-    ultima = _ultima_resposta(estado)
+    ultima = resposta_anterior(estado)
     primeiras = (MSG_FORA_DE_AMBITO, TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"], TEXTOS_DAS_ESCOLHAS["o_que_quer"])
     segundas = (TEXTOS_DA_ENTRADA["por_exemplo"], TEXTOS_DA_ENTRADA["por_exemplo_com_opcoes"])
     if ultima.endswith((*segundas, TEXTOS_DA_ENTRADA["continuo_sem_perceber"])):

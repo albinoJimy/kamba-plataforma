@@ -382,6 +382,9 @@ TEXTOS_DA_ENTRADA: Final = {
     "sou_automatico": (
         "Sou o assistente automático desta loja, e não uma pessoa. Se preferir uma, escolha «Falar com um colega»."
     ),
+    "sou_automatico_a_meio": (
+        "Sou o assistente automático desta loja, e não uma pessoa. Prefere falar com um colega da loja?"
+    ),
     # A segunda mensagem seguida que nao se percebe, sozinha ou com as opcoes que o cliente ja tinha; e a terceira.
     "por_exemplo": (
         "Ainda não percebi o que precisa. Pode escrever, por exemplo, «o que vendem?», «o meu pedido» ou «onde fica a loja?»."

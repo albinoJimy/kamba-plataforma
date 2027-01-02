@@ -14,6 +14,7 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...contexto import PERSONA_DONO
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
+from ...escolhas import MAXIMO_DE_OPCOES
 from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_O_QUE_VENDE, OPCAO_VER_O_MENU, titulo_do_botao
 from ...saidas_do_ecra import o_que_se_junta, so_com_o_colega
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
@@ -448,10 +449,10 @@ def safe_reply(deps: Dependencias):
         pede_a_opcao = TEXTOS_DAS_ESCOLHAS[frase]
         if a_repetir:
             fora = pede_a_opcao
-            if frase in ("qual_das_opcoes", "o_que_quer"):
-                fora = outra_vez_por_perceber(deps, estado, com_opcoes=True) or fora
-                if fora != TEXTOS_DA_ENTRADA["continuo_sem_perceber"]:
-                    pede_a_opcao = fora
+            if escolha.get("por_perceber"):
+                fora = pede_a_opcao = outra_vez_por_perceber(deps, estado, com_opcoes=True) or fora
+                if fora == TEXTOS_DA_ENTRADA["continuo_sem_perceber"]:
+                    a_repetir = com_o_colega(a_repetir)
         elif fora == MSG_FORA_DE_AMBITO and da_imagem is None:
             fora = outra_vez_por_perceber(deps, estado) or fora
         entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
@@ -483,6 +484,13 @@ def safe_reply(deps: Dependencias):
         return {**resposta, **acerto}
 
     return no
+
+
+def com_o_colega(opcoes: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], ...]:
+    """KAM-672. As opcoes que o cliente ja tinha, com o colega no fim se la nao estava e ainda cabe."""
+    tem = any(o["id"] in (BOTAO_HUMANO, "menu:humano") for o in opcoes) or len(opcoes) >= MAXIMO_DE_OPCOES
+    colega = {"id": BOTAO_HUMANO, "rotulo": titulo_do_botao(BOTAO_HUMANO), "detalhe": ""}
+    return (*(dict(o) for o in opcoes), *(() if tem else (colega,)))
 
 
 def _do_assunto(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:

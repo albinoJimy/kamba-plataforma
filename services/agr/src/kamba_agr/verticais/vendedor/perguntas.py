@@ -135,6 +135,7 @@ _DECLARADAS: Final = (
         textos=(
             "MSG_FORA_DE_AMBITO",
             "continuo_sem_perceber",
+            "sou_automatico_a_meio",
             "MSG_SAIDA_BLOQUEADA",
             "MSG_ABUSO",
             "ORCAMENTO_INDISPONIVEL",

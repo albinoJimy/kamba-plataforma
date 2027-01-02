@@ -40,7 +40,9 @@ def o_que_se_junta(ids: Sequence[str], *, em_lista: bool, cart_id: str | None, p
     passava a uma pessoa quem so queria continuar. Com as duas saidas, «o segundo» responde a lista de antes.
     """
     abrir = f"{PREFIXO_DE_ABRIR}{cart_id}" if cart_id else None
-    if not ids or so_com_o_colega(ids):
+    if so_com_o_colega(ids):
+        return (abrir or OPCAO_VER_O_MENU, COLEGA)  # «O meu pedido» era um circulo no ecra que diz que nao ha nenhum
+    if not ids:
         return (abrir or (O_PEDIDO if por_pagar else OPCAO_VER_O_MENU), COLEGA)
     maximo = MAXIMO_DE_OPCOES if em_lista else MAXIMO_DE_BOTOES
     if abrir is None or len(ids) >= maximo or any(i.startswith(_DA_COMPRA) for i in ids):

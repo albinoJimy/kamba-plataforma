@@ -86,6 +86,7 @@ from .leitura import (
     pede_desconto,
     pediu_cancelamento,
     pergunta_o_que_vende,
+    recusou_o_colega,
     quer_cancelar,
     regra_incerta,
     sem_acento_minusculo,
@@ -285,9 +286,11 @@ def classify(deps: Dependencias):
         if (dos_dados := perguntar_outra_vez(deps, estado)) is not None:
             return dos_dados
         tinha = serve_outra_vez(aberta, carrinho_vivo(deps, estado) is not None)
-        return _repetir(
+        delta = _repetir(
             estado, o_que_quer(deps, estado, aberta), "ambigua", "qual_das_opcoes" if tinha else "o_que_quer"
         )
+        delta["escolha_do_turno"]["por_perceber"] = True  # KAM-672: uma escolha por desempatar nao conta
+        return delta
 
     def _do_modelo(
         estado: dict[str, Any], lida: str | None, aberta: Aberta | None, texto: str
@@ -613,6 +616,10 @@ def classify(deps: Dependencias):
         if deps.ajuda_na_pesquisa and not botao and pergunta_o_que_vende(texto, ja_escolheu=ja_escolheu):
             # KAM-670. Nao nomeia nada, e a pesquisa dizia-lhe «Não encontrei». Vale pelo toque, sem modelo.
             return await _escolhida(estado, Opcao(OPCAO_O_QUE_VENDE, ""), "escrito")
+        if deps.menu_de_entrada and not botao and recusou_o_colega(estado, texto):
+            vivo = carrinho_vivo(deps, estado)
+            volta = OPCAO_VER_O_MENU if vivo is None else f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}"
+            return await _escolhida(estado, Opcao(volta, ""), "escrito")
         if pergunta_pelo_assistente(deps, estado) is not None:
             return fora_do_assunto(deps, estado)  # KAM-672: responde-lhe o `menu.responder`, e o nome por dizer fica por dizer
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)

@@ -509,7 +509,8 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
         return Lida("recusa", aberta["passo"])
     if aberta["passo"] == "nome" and aberta["a_entregar"] and (e_de_morada(texto) or _lote_e_quadra(texto)):
         # KAM-395: «portão azul» a seguir a pergunta do nome ainda e a morada. «João da Praça» e uma pessoa.
-        if "," in texto or not _conhecido(texto):
+        diz_o_nome = _DIZ_O_NOME.search(sem_acento_minusculo(texto)) is not None
+        if not diz_o_nome and ("," in texto or not _conhecido(texto)):
             return None
     if aberta["passo"] == "nome" and aberta["artigos"] & set(palavras_soltas(texto)):
         # KAM-673: «e o perfume rosa», com um no carrinho. «Rosa» e «Rosa Camisa» continuam a ser pessoas.
@@ -521,7 +522,7 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
 
 def _lote_e_quadra(texto: str) -> bool:
     """KAM-673. «Quadra 5 lote 12»: nenhum nome leva algarismos. Um telefone e a resposta seguinte."""
-    return bool(re.search(r"\d", texto)) and _telefone(texto) is None and ler_da_entrega(texto).tipo == MORADA
+    return bool(re.search(r"\d", texto)) and not re.search(r"\d{9}", re.sub(r"[\s.-]", "", texto)) and ler_da_entrega(texto).tipo == MORADA
 
 
 def separar(

@@ -119,8 +119,9 @@ def oferece_um_colega(texto: str) -> bool:
 #: curta a uma oferta —, e que impede um «ok» ao `MSG_NAO_ENTENDI`, que nao
 #: pergunta nada, de abrir uma passagem (achado 3 da revisao do KAM-341).
 _SIM_A_OFERTA: Final = re.compile(
-    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
+    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|(?:sim,? )?prefiro(?: sim)?|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
 )
+_NAO_A_OFERTA: Final = re.compile(r"^(?:nao|agora nao|nao e preciso|nao precisa|nao prefiro)(?: (?:obrigad[oa]|por favor|agora|preciso))*$")
 _CORTESIA: Final = re.compile(r"^\W*(?:por favor|pfv|se faz favor|(?:muito )?obrigad[oa])?\W*$")
 
 
@@ -142,6 +143,17 @@ def aceitou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
         and oferece_um_colega(oferta)
         and oferta.endswith("?")
     )
+
+
+def recusou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
+    """KAM-672. O «não» a pergunta pelo colega, quando ela saiu por nao se perceber: o cliente quer continuar por aqui."""
+    from .textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA, TEXTOS_DAS_ESCOLHAS
+
+    perguntam = (
+        MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA["continuo_sem_perceber"], TEXTOS_DA_ENTRADA["sou_automatico_a_meio"],
+        TEXTOS_DAS_ESCOLHAS["um_colega"],
+    )  # fmt: skip
+    return _ultima_resposta(estado).endswith(perguntam) and _NAO_A_OFERTA.match(frase_limpa(texto)) is not None
 
 
 #: As regras do `classify`, **pela ordem em que correm**, e a ordem e a decisao:
@@ -209,7 +221,10 @@ _REGRAS_DE_INTENCAO: Final = (
     # KAM-341 (defeito 4): «quero falar com dono» caia em `produto`. O dono e a
     # loja entram **so como objecto do «falar com»**, pela mesma regra do
     # achado 13: «para o meu colega» e «da loja» continuam a nao ser `humano`.
-    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|dono|dona|loja)|atendente|operador|funcionari\w*)\b"),
+    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|gente|dono|dona|loja)|atendente|operador|funcionari\w*)\b"
+     # KAM-672: o texto do «isto é um robô?» fala em preferir uma pessoa. So a mensagem inteira.
+     r"|^\W*(?:(?:nao|sim|mas|entao|eu|ok|por favor)\W+)*(?:prefiro|preferia|quero|queria) (?:um |uma )?(?:pessoa|humano|gente|colega)"
+     r"(?: (?:de verdade|verdadeira|real|da loja|por favor))*\W*$"),
     ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"),
     # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige
     # um verbo de compra ou um determinante depois do «quero»: um `quero` nu
@@ -448,46 +463,53 @@ _VER_OS_PRODUTOS: Final = re.compile(
 _QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
 
 
-#: KAM-672. So a mensagem inteira. «funciona» e «faz» sozinhos podem ser de um artigo que o cliente tem a vista.
-_TU: Final = r"(?:(?:tu|voce|voces|este (?:assistente|chat|numero|whatsapp)|o assistente) )?"
-_O_QUE_FAZES: Final = re.compile(
-    _ANTES + r"(?:"
-    r"(?:mas )?(?:o )?que (?:e que )?" + _TU + r"(?:sabes?|sabem|podes?|podem|consegues?|consegue)(?: me)?(?: (?:fazer|ajudar))?"
-    r"(?: (?:por mim|para mim|aqui))?"
-    r"|(?:o )?que (?:e que )?(?:tu|voce|este (?:assistente|chat|numero)|o assistente) faz(?:es)?"
-    r"|(?:em que|no que|como) (?:e que )?" + _TU + r"(?:me )?(?:podes?|podem|consegues?|consegue)(?: me)? ajudar(?: me)?"
-    r"|(?:para|pra) que (?:e que )?serves?(?: (?:este (?:chat|numero|assistente|whatsapp)))?"
-    r"|como (?:e que )?(?:isto |isso )?funciona (?:isto|isso|por aqui|aqui|este (?:chat|numero|assistente|whatsapp)|o assistente)"
-    r"|como (?:e que )?(?:isto|isso) funciona"
-    r")(?: por favor)?$"
+#: KAM-672. So a mensagem inteira, com o que se diz antes e depois dela.
+_A_QUEM: Final = (
+    r"^(?:(?:ola|oi|bom dia|boa tarde|boa noite|tudo bem|desculpe?|entao|mas|afinal|olha|e|por favor|mano|mana|chefe|kota|amig[oa]) )*"
 )
-_COMO_FUNCIONA: Final = re.compile(_ANTES + r"(?:como (?:e que )?funciona|(?:o )?que (?:e que )?(?:faz|fazes))(?: por favor)?$")
+_NO_FIM: Final = r"(?: (?:ne|nao e|nao|certo|afinal|mano|mana|chefe|kota|por favor))*$"
+_TU: Final = r"(?:(?:tu|voces?|este (?:assistente|chat|numero|whatsapp)|o assistente) )?"
+_SABE: Final = r"(?:sabes?|sabem|podes?|podem|consegues?|conseguem)"
+_O_QUE_FAZES: Final = re.compile(
+    _A_QUEM + r"(?:"
+    r"(?:o )?que (?:e que )?" + _TU + _SABE + r"(?: me)?(?: (?:fazer|ajudar))?(?: (?:por mim|para mim|aqui))?"
+    r"|(?:o )?que (?:e que )?" + _TU + r"faz(?:es|em)?(?: (?:aqui|por aqui))?"
+    r"|(?:em que|no que|como) (?:e que )?" + _TU + r"(?:me )?" + _SABE + r"(?: me)? ajudar(?: me)?"
+    r"|" + _TU + r"(?:me )?(?:podes?|podem)(?: me)? ajudar(?: me)?|ajuda"
+    r"|(?:para|pra) que (?:e que )?(?:isto )?serves?(?: (?:isto|este (?:chat|numero|assistente|whatsapp)))?"
+    r"|como (?:e que )?(?:(?:isto|isso) )?funciona(?: (?:isto|isso|por aqui|aqui|a loja|este (?:chat|numero|assistente|whatsapp)|o assistente))?"
+    r")" + _NO_FIM
+)
+#: O que, com um artigo a vista, ainda so pode ser dito a quem responde: «o que faz?» e «como funciona isto?» nao.
+_DITO_A_MIM: Final = re.compile(
+    r"\b(?:sabes|podes|podem|consegues|fazes|fazem|serves|tu|voces?|assistente|chat|numero|whatsapp|loja|por aqui|ajuda|ajudar)\b"
+)
 _MAQUINA: Final = (
     r"(?:(?:um|uma|mesmo|alguma?) )*"
-    r"(?:robo|robot|bot|chatbot|maquina|computador|ia|inteligencia artificial|assistente virtual|pessoa|humano|gente)"
-    r"(?: (?:ou|um|uma|robo|robot|bot|maquina|pessoa|humano|de verdade|a serio|real|verdadeira?|automatic[oa]))*"
+    r"(?:robos?|robots?|bots?|chatbot|maquinas?|computador|ia|inteligencia artificial|assistente virtual|pessoas?|humano|gente|automatic[oa])"
+    r"(?: (?:ou|com|um|uma|robo|robot|bot|maquina|pessoa|humano|de verdade|a serio|real|verdadeira?|automatic[oa]))*"
 )
+_FALO: Final = r"(?:eu )?(?:estou a falar|estou falando|to a falar|tou a falar|falo)"
 _ES_UM_ROBO: Final = re.compile(
-    _ANTES + r"(?:"
-    r"(?:mas |afinal )?(?:isto|isso|aqui|tu|voce|quem (?:fala|responde|escreve)) (?:e|es|sera) " + _MAQUINA +
-    r"|es " + _MAQUINA + r"|sera que (?:e|es|estou a falar com) " + _MAQUINA +
-    r"|(?:eu )?(?:estou a falar|estou falando|falo|to a falar) com (?:quem|" + _MAQUINA + r")"
-    r"|quem (?:es(?: tu)?|e voce|esta (?:ai|a falar|a responder)|fala|responde|e que (?:fala|responde))(?: (?:ai|aqui))?"
-    r")$"
+    _A_QUEM + r"(?:"
+    r"(?:(?:isto|isso|aqui|tu|voces?|vc|quem (?:fala|responde|escreve)|sera que) )*(?:e|es|sao|sera) " + _MAQUINA +
+    r"|(?:sera que )?" + _FALO + r" com (?:quem|alguem|" + _MAQUINA + r")|com quem (?:e que )?" + _FALO +
+    r"|quem (?:es(?: tu)?|e voce|(?:e que )?(?:esta|ta) (?:ai|a falar|a responder)|(?:e que )?(?:fala|responde))(?: (?:comigo|ai|aqui))*"
+    r"|(?:tem|ha|esta|ta) (?:ai |aqui )?alguem(?: (?:ai|aqui|a responder))?"
+    r")" + _NO_FIM
 )
-_E_UM_ROBO: Final = re.compile(_ANTES + r"(?:e|sera) " + _MAQUINA + r"$")
 
 
 def pergunta_por_quem_responde(texto: str, *, com_artigo: bool = False) -> str | None:
     """`o_que_faco`, `sou_automatico`, ou `None` se a frase nao pergunta por quem responde (KAM-672).
 
-    `com_artigo`: ha um artigo a vista, e «como funciona?» ou «é um robô?» podem ser sobre ele.
+    `com_artigo`: ha um artigo a vista, e «para que serve?» ou «isto é uma máquina?» podem ser sobre ele.
     """
     dita = frase_limpa(texto)
-    if _O_QUE_FAZES.match(dita) or (not com_artigo and _COMO_FUNCIONA.match(dita)):
-        return "o_que_faco"
-    if _ES_UM_ROBO.match(dita) or (not com_artigo and _E_UM_ROBO.match(dita)):
-        return "sou_automatico"
+    if _O_QUE_FAZES.match(dita):
+        return None if com_artigo and not _DITO_A_MIM.search(dita) else "o_que_faco"
+    if _ES_UM_ROBO.match(dita):
+        return None if com_artigo and re.search(r"\b(?:maquinas?|computador|automatic[oa])\b", dita) else "sou_automatico"
     return None
 
 

@@ -6,6 +6,7 @@ opcoes nao precisa de fazer nada, porque a regra esta no `send`; e uma resposta 
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unittest
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ from kamba_agr.escolhas import MAXIMO_DE_BOTOES, MAXIMO_DE_OPCOES, aberta_de
 from kamba_agr.saida import MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_VER_O_MENU, accao_que_cabe, titulo_do_botao
 from kamba_agr.saidas_do_ecra import COLEGA, O_PEDIDO, o_que_se_junta, so_de_saida
 from kamba_agr.verticais.vendedor import ponto_da_compra as p
-from kamba_agr.verticais.vendedor.envio import com_saida
+from kamba_agr.verticais.vendedor.envio import com_o_colega, com_saida, safe_reply
 from kamba_agr.verticais.vendedor.leitura import pergunta_por_quem_responde
 from kamba_agr.verticais.vendedor.menu import outra_vez_por_perceber
 from kamba_agr.verticais.vendedor.textos import MSG_FORA_DE_AMBITO, TEXTOS_DA_ENTRADA as E, TEXTOS_DAS_ESCOLHAS
@@ -129,8 +130,54 @@ class TestPorPerceber(NosEcras):
             desde = len(self.conversa.saida.enviadas)
             self.fala("xpto")
             ecras.append(self.ecra(desde)[0])
-        self.assertEqual(ecras, [ecras[0], ecras[0], [O_PEDIDO, COLEGA]])
+        self.assertEqual(ecras, [ecras[0]] * 3)
+        self.assertIn(COLEGA, ecras[2])
         self.assertGreater(len(ecras[0]), 2)
+
+    def test_a_terceira_junta_o_colega_ao_que_ja_la_estava(self) -> None:
+        opcoes = [{"id": f"var:{n}", "rotulo": "M", "detalhe": ""} for n in range(9)]
+        self.assertEqual([o["id"] for o in com_o_colega(opcoes)][-2:], ["var:8", COLEGA])
+        self.assertEqual(len(com_o_colega([*opcoes, {"id": "var:9", "rotulo": "L", "detalhe": ""}])), MAXIMO_DE_OPCOES)
+        self.ir_ate(p.VARIANTE)
+        for _ in range(3):
+            desde = len(self.conversa.saida.enviadas)
+            self.fala("xpto")
+        self.assertEqual(self.texto, E["continuo_sem_perceber"])
+        ids = self.ecra(desde)[0]
+        self.assertIn(COLEGA, ids)
+        self.assertGreater(len(ids), 2, "os tamanhos ficam")
+
+    def test_uma_escolha_por_desempatar_nao_conta(self) -> None:
+        """«quero pagar», com dois pedidos: percebeu-se, e falta dizer qual."""
+        deps = SimpleNamespace(jornada=True, estado_da_conversa=True, menu_de_entrada=True, ajuda_na_pesquisa=True, relogio=lambda: 0.0)
+        qual = TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"]
+        opcoes = tuple({"id": f"retomar:{n}", "rotulo": n, "detalhe": ""} for n in "AB")
+        estado = {
+            "intent": "outro", "escolha_do_turno": {"repetir": opcoes, "frase": "qual_das_opcoes"},
+            "messages": [{"role": "assistant", "content": qual}, {"id": "b", "role": "user", "content": "pagar"}], "mensagens_do_turno": ("b",),
+        }  # fmt: skip
+        resposta = asyncio.run(safe_reply(deps)(estado))
+        self.assertEqual(resposta["draft"]["texto"], qual)
+
+    def test_o_nao_ao_colega_abre_por_onde_continuar(self) -> None:
+        for ponto, abre in ((p.POR_PAGAR, "menu:procurar"), (p.POR_CONFIRMAR, "confirm:")):
+            for nao in ("não", "não, obrigado"):
+                with self.subTest(ponto, nao=nao):
+                    self.ir_ate(ponto)
+                    for _ in range(3):
+                        self.fala("xpto")
+                    self.assertEqual(self.texto, E["continuo_sem_perceber"])
+                    desde = len(self.conversa.saida.enviadas)
+                    self.fala(nao)
+                    self.assertNotIn("colega da loja?", self.texto)
+                    self.assertTrue(any(i.startswith(abre) for i in self.ecra(desde)[0]), self.texto)
+
+    def test_o_turno_repetido_nao_conta_duas_vezes(self) -> None:
+        deps = SimpleNamespace(estado_da_conversa=True, menu_de_entrada=True)
+        janela = [{"id": "a", "role": "user", "content": "xpto"}, {"role": "assistant", "content": MSG_FORA_DE_AMBITO}]
+        self.assertIsNone(outra_vez_por_perceber(deps, {"messages": janela, "mensagens_do_turno": ("a",)}))
+        seguinte = [*janela, {"id": "b", "role": "user", "content": "xpto"}]
+        self.assertEqual(outra_vez_por_perceber(deps, {"messages": seguinte, "mensagens_do_turno": ("b",)}), E["por_exemplo"])
 
     def test_uma_que_se_perceba_volta_ao_principio(self) -> None:
         self.ir_ate(p.POR_PAGAR)
@@ -185,6 +232,47 @@ class TestQuemResponde(NosEcras):
                 self.assertIn(E[chave], self.texto)
                 self.assertIn("menu:procurar", self.ecra(desde)[0])
 
+    def test_prefiro_uma_pessoa_chama_a_e_nao_fica_como_nome(self) -> None:
+        for ponto in (p.SEM_CARRINHO, p.NOME, p.POR_CONFIRMAR):
+            for frase in ("prefiro uma pessoa", "sim, prefiro uma pessoa", "quero uma pessoa", "prefiro falar com gente"):
+                with self.subTest(ponto, frase=frase):
+                    self.ir_ate(ponto)
+                    self.fala("isto é um robô?")
+                    self.assertTrue(self.fala(frase).get("handoff"), self.texto)
+
+    def test_com_os_tamanhos_a_vista_o_menu_nao_os_tapa(self) -> None:
+        self.ir_ate(p.VARIANTE)
+        desde = len(self.conversa.saida.enviadas)
+        self.fala("isto é um robô?")
+        self.assertTrue(so_de_saida(self.ecra(desde)[0]))
+
+    def test_a_meio_da_compra_a_lista_de_antes_continua_a_valer(self) -> None:
+        self.ir_ate(p.PONTO_DE_LEVANTAMENTO)
+        desde = len(self.conversa.saida.enviadas)
+        self.fala("isto é um robô?")
+        self.assertTrue(so_de_saida(self.ecra(desde)[0]))
+        self.fala("o segundo")
+        self.assertIn("Loja 2 Viana", self.texto)
+
+    def test_as_maneiras_de_perguntar(self) -> None:
+        for frase in (
+            "com quem estou a falar?", "com quem falo?", "estou a falar com alguém?", "estou a falar com uma pessoa ou com um robô?",
+            "tem alguém aí?", "está aí alguém?", "quem está a falar comigo?", "isto é automático?", "isto é um robô, não é?",
+            "és um robô né?", "vc é robô?", "vocês são robôs?", "boa tarde mano, isto é robô?", "é uma pessoa?",
+        ):
+            with self.subTest(frase):
+                self.assertEqual(pergunta_por_quem_responde(frase), "sou_automatico")
+        for frase in ("o que vocês fazem?", "o que fazem?", "como funciona a loja?", "podes ajudar-me?", "ajuda", "para que serve isto?",
+                      "em que me podes ajudar?", "o que é que fazes?", "como é que isto funciona?"):
+            with self.subTest(frase):
+                self.assertEqual(pergunta_por_quem_responde(frase), "o_que_faco")
+        for frase in ("para que serve?", "como funciona isto?", "como isto funciona?", "o que consegue fazer?", "isto é mesmo uma máquina?"):
+            with self.subTest(frase, com_artigo=True):
+                self.assertIsNone(pergunta_por_quem_responde(frase, com_artigo=True))
+        for frase in ("o que é que fazes?", "isto é um robô?", "podes ajudar-me?"):
+            with self.subTest(frase, com_artigo=True):
+                self.assertIsNotNone(pergunta_por_quem_responde(frase, com_artigo=True))
+
     def test_com_o_nome_por_dizer_o_nome_ainda_se_le(self) -> None:
         self.ir_ate(p.NOME)
         desde = len(self.conversa.saida.enviadas)
@@ -197,7 +285,7 @@ class TestQuemResponde(NosEcras):
             with self.subTest(ponto):
                 self.ir_ate(ponto)
                 self.assertEqual(self.ponto(self.fala("isto é um robô?")), ponto)
-                self.assertIn(E["sou_automatico"], self.texto)
+                self.assertIn(E["sou_automatico_a_meio"], self.texto)
 
     def test_com_um_artigo_a_vista_como_funciona_e_sobre_ele(self) -> None:
         self.ir_ate(p.QUANTIDADE)
@@ -222,7 +310,7 @@ class TestARegra(unittest.TestCase):
             ((), False, None, False, (OPCAO_VER_O_MENU, COLEGA)),
             ((COLEGA,), False, "c1", False, (abrir, COLEGA)),
             ((COLEGA,), False, None, False, (OPCAO_VER_O_MENU, COLEGA)),
-            ((COLEGA,), False, None, True, (O_PEDIDO, COLEGA)),
+            ((COLEGA,), False, None, True, (OPCAO_VER_O_MENU, COLEGA)),
             (("confirm:c1",), False, "c1", False, ()),
             (("desistir:sim:P", "desistir:nao:P"), False, "c1", True, ()),
             (("opt:a", "opt:b", COLEGA), False, "c1", False, ()),
