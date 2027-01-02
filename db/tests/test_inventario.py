@@ -5602,6 +5602,9 @@ class TestInventario(ComBase):
             "onboarding_aviso_por_dar_idx": False,
             "onboarding_guia_iniciado_idx": False,
             "onboarding_guia_phone_number_idx": False,
+            # KAM-662: so os que provaram o telefone. O outro indice impede dois
+            # registos por provar com o mesmo NIF e o mesmo telefone.
+            "onboarding_nif_por_provar": True,
             "onboarding_nif_vivo": True,
             # KAM-197: o pedido que abriu um caso de reembolso abre-o **uma**
             # vez. Unico, e e a idempotencia do criterio 1 imposta pela base;

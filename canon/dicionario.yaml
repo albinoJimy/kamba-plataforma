@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.379"
+versao_dicionario: "1.380"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16696,6 +16696,23 @@ entradas:
     nomes_nota:
       - "fase"
       - "CasoDuplicadoError"
+      - "registo"
+      - "otp_pendente"
+    variantes_literais: []
+  - seccao: "3.57"
+    conceito: "Registo por provar repetido"
+    canonico: "índice onboarding_nif_por_provar sobre nif_hmac e phone_hmac, parcial"
+    literais:
+      - "onboarding_nif_por_provar"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes:
+      - "onboarding_nif_por_provar"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes_nota:
+      - "registo"
+      - "otp_pendente"
     variantes_literais: []
   - seccao: "3.57"
     conceito: "Verificação K1 de um documento"

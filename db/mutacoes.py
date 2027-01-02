@@ -538,6 +538,8 @@ REV_SOLTAR_SEMPRE = _revisao_por_glob("*_soltar_em_qualquer_passo.py")
 REV_O_QUE_MUDOU_NA_CONTA = _revisao_por_glob("*_o_que_mudou_na_conta.py")
 REV_LEITURAS_DOS_GESTORES = _revisao_por_glob("*_leituras_dos_gestores.py")
 REV_ENTRADAS_DOS_GESTORES = _revisao_por_glob("*_entradas_dos_gestores.py")
+#: KAM-662: o numero da revisao tambem e provisorio.
+REV_NIF_DE_QUEM_PROVOU = _revisao_por_glob("*_nif_de_quem_provou.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
@@ -14481,6 +14483,31 @@ MUTACOES = [
      "anterior === undefined || aceites.some(",
      "anterior !== undefined || aceites.some(",
      "tests_integracao"),
+    # ------------------------------------------------------------- KAM-662
+    ("nif: um telefone por provar volta a prender o NIF", REV_NIF_DE_QUEM_PROVOU,
+     "(nif_hmac) \"\n        \"WHERE fase NOT IN ('registo', 'otp_pendente', 'rejeitado'",
+     "(nif_hmac) \"\n        \"WHERE fase NOT IN ('rejeitado'",
+     "tests"),
+    ("nif: a busca devolve um registo por provar", REV_NIF_DE_QUEM_PROVOU,
+     "AND c.fase NOT IN ('registo', 'otp_pendente', 'rejeitado'",
+     "AND c.fase NOT IN ('rejeitado'",
+     "tests"),
+    ("nif: o mesmo par fica duas vezes por provar", REV_NIF_DE_QUEM_PROVOU,
+     "CREATE UNIQUE INDEX onboarding_nif_por_provar",
+     "CREATE INDEX onboarding_nif_por_provar",
+     "tests"),
+    ("nif: quem prova em segundo leva um erro do servidor", "packages/core-ts/src/inscricao/registo.ts",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return false;",
+     "        throw erro;",
+     "tests_lote"),
+    ("nif: quem prova em segundo abre sessao", "packages/core-ts/src/inscricao/registo.ts",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return false;",
+     "        if (!(erro instanceof CasoDuplicadoError)) throw erro;\n        return true;",
+     "tests_lote"),
+    ("nif: corrigir o telefone com a mesma chave volta ao registo errado", "packages/core-ts/src/inscricao/registo.ts",
+     "        chave: chaveDoRegisto(chave, nif, telefone),",
+     "        chave,",
+     "tests_lote"),
     # ------------------------------------------------------------- KAM-545
     ("entrada: o codigo vai para o numero do registo depois da troca", "packages/core-ts/src/inscricao/sql.ts",
      'if (troca !== undefined) return abrir(tenant, String(troca["change_id"]), troca["telefone_enc"]);',
