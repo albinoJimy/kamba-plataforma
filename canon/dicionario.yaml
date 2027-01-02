@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.378"
+versao_dicionario: "1.383"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10192,11 +10192,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.1"
+    canonico: "1.31.2"
     literais:
-      - "1.31.1"
+      - "1.31.2"
     nomes: []
     nomes_nota:
+      - "menu"
+      - "vende"
+      - "da_loja"
+      - "ajuda"
+      - "draft"
       - "antes"
       - "voltou"
       - "reposta"
@@ -10211,7 +10216,6 @@ entradas:
       - "PELA_DESCRICAO"
       - "corr"
       - "sugestao"
-      - "draft"
       - "seguir"
       - "variante"
       - "incerta"
@@ -10221,7 +10225,6 @@ entradas:
       - "done"
       - "PONTO_SEM_STOCK"
       - "cat"
-      - "ajuda"
       - "PEDE_COMPROVATIVO"
       - "anexo"
       - "NADA_NESSE_PRECO"
@@ -10229,7 +10232,6 @@ entradas:
       - "asset_id"
       - "img"
       - "procurar"
-      - "menu"
       - "comprar"
       - "ver"
       - "dia"
@@ -32115,6 +32117,18 @@ entradas:
       - "outro"
     variantes_literais: []
   - seccao: "3.125"
+    conceito: "Linha «Ver os produtos»"
+    canonico: "menu:vende"
+    literais:
+      - "menu:vende"
+    nomes:
+      - "menu"
+      - "vende"
+    nomes_nota:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+      - "produto"
+    variantes_literais: []
+  - seccao: "3.125"
     conceito: "Botão «Ver o menu»"
     canonico: "menu:ver"
     literais:
@@ -32168,6 +32182,8 @@ entradas:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
+      - "categorias_por_prazo"
+      - "categorias_upstream"
     variantes_literais: []
   - seccao: "3.126"
     conceito: "Interruptor do painel do dia"
@@ -33397,6 +33413,18 @@ entradas:
       - "search_catalog"
     variantes_literais: []
   - seccao: "3.135"
+    conceito: "Pedir todas as categorias"
+    canonico: "filtros.categorias = todas"
+    literais:
+      - "filtros.categorias"
+      - "todas"
+    nomes:
+      - "filtros.categorias"
+      - "todas"
+    nomes_nota:
+      - "MAXIMO_DE_CATEGORIAS"
+    variantes_literais: []
+  - seccao: "3.135"
     conceito: "Pedir as alternativas"
     canonico: "filtros.alternativas_a = o sku esgotado"
     literais:
@@ -33420,7 +33448,8 @@ entradas:
       - "draft.ajuda"
       - "alternativas"
       - "categorias"
-    nomes_nota: []
+    nomes_nota:
+      - "da_loja"
     variantes_literais: []
   - seccao: "3.135"
     conceito: "Confirmar uma referência"

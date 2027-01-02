@@ -1525,6 +1525,11 @@ colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e p
 - **O que se escreve a seguir** vale para o que se ofereceu: «quero esse» e «quero 2» são a única alternativa, com várias pergunta-se
   qual, e «2» depois das categorias é a segunda. O esgotado nunca fica lembrado.
 - **Uma leitura que falha, ou que demora**, deixa a resposta de sempre. Havendo mais páginas, fica o «ver mais».
+- **Quem pergunta o que a loja vende** (KAM-670) recebe todas as categorias dela, e não três, sem ouvir que não se encontrou nada.
+  Pergunta-se pela linha «Ver os produtos» do menu, ou por escrito («o que vendem?», «mostra o catálogo»), por regra e sem modelo. Com uma
+  só categoria, abrem-se logo os artigos dela. A linha do menu lê-se com o mesmo prazo da retoma, e sem resposta o menu sai sem ela. Uma
+  palavra a mais na frase («que produtos têm para bebé?») é uma pesquisa. **Limites:** um artigo sem categoria, ou na `outra`, não se
+  descobre por aqui; e as categorias são sete, pelo que uma loja só de electrónica mostra artigos, e não tipos de artigo.
 
 **O código de barras (KAM-385, atrás de `KAMBA_CODIGO_DO_ARTIGO`, desligada; só vale com a ajuda na pesquisa).** Quem escreve o código de
 barras de um artigo da loja recebe esse artigo, sem ver o código. A referência também se encontra sem os hífenes.
@@ -3409,3 +3414,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.129 | 2027-01-01 | KAM-634 | §7-F: um aviso guardado não espera pela resposta a uma mensagem que um colega já tratou |
 | 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |
 | 1.131 | 2027-01-01 | KAM-638 a KAM-642, KAM-645, KAM-646, KAM-659 | §7-B: acrescentar sem verbo, falar de pagar, o preço sozinho, o dia da entrega, a morada de quem passou por levantar, e o que se diz ao dono; o grafo do Vendedor passa a 1.31.1 |
+| 1.134 | 2027-01-02 | KAM-670 | §7-F: o cliente vê o que a loja vende, pelo menu ou por escrito; o grafo do Vendedor passa a 1.31.2 |

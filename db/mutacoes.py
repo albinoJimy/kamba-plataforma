@@ -15080,6 +15080,23 @@ MUTACOES = [
      "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-670, em `test_ajuda_na_pesquisa.TestOQueVende` e `test_menu_de_entrada.TestVerOsProdutos`.
+    ("o que vendem: a pergunta vai a pesquisa e ouve que nao ha", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        if deps.ajuda_na_pesquisa and not botao and pergunta_o_que_vende(texto):\n", "        if False:\n", AGR_UNIT),
+    ("o que vendem: um artigo nomeado a seguir perde-se", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     '    rf"{_ONDE})$"\n', '    rf"{_ONDE})"\n', AGR_UNIT),
+    ("o que vendem: diz-se que nao se encontrou", "services/agr/src/kamba_agr/verticais/vendedor/envio.py",
+     '            if ajuda.get("da_loja"):\n', "            if False:\n", AGR_UNIT),
+    ("o que vendem: uma so categoria da uma lista de uma linha", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
+     "            if len(categorias) != 1:\n", "            if True:\n", AGR_UNIT),
+    ("menu: oferece os produtos a uma loja sem nenhum", MENU_NO_AGR,
+     "    return lidas is not _FALHOU and bool(lidas)\n", "    return lidas is not _FALHOU\n", AGR_UNIT),
+    ("menu: as categorias seguram a saudacao", MENU_NO_AGR,
+     '    lidas = await _no_prazo(deps, estado, "categorias", categorias_a_venda(deps, estado))\n',
+     "    lidas = await categorias_a_venda(deps, estado)\n", AGR_UNIT),
+    # `tests_produtos/test_ajuda.py`, `test_quem_pergunta_o_que_se_vende_ve_todas`.
+    ("o que vendem: so as tres primeiras", "services/agr/src/kamba_agr/tls/idx.py",
+     "maximo=ajuda.MAXIMO_DE_CATEGORIAS if todas else ajuda.MAXIMO_DE_AJUDAS", "maximo=ajuda.MAXIMO_DE_AJUDAS", "tests_produtos"),
     # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
     # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
     # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
