@@ -171,6 +171,9 @@ def guiao_de(nome: str, *partes: str) -> str:
     if nome == "visita_a_loja":
         # Esta pilha nao tem o `onboarding-lote`: escreve-se o que a varredura dele escreve. Que ele o faz, ve-o o `confianca.bd.test`.
         texto = trocar(texto, r"^    esperar_pela_varredura\(\)$", "    por_no_nivel(1, 'recalibracao')")
+    if nome == "por_entregar":
+        # Pela mesma razao, o recalculo que a entrega dispara escreve-se aqui.
+        texto = trocar(texto, r"^    esperar_pelo_recalculo\(\)$", "    por_confianca(tecto, 'NULL')")
     if nome == "comprovativo_sem_modelo":
         # Aqui o AGR nao tem o limite de memoria do Pod, e sem ele a medicao recusa.
         texto = trocar(texto, r"^livre = folga\(\)$", "livre = None")
