@@ -90,6 +90,13 @@ class TestGuiao(unittest.TestCase):
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
 
+    def test_so_as_escolhidas_e_repetidas(self) -> None:
+        ditas = [("a", "x"), ("b", "y")]
+        self.assertEqual(frases_de_perigo.so_estas(ditas), ditas)
+        self.assertEqual(frases_de_perigo.so_estas(ditas, ["b"], 2), [("b#1", "y"), ("b#2", "y")])
+        with self.assertRaises(aplicar.Recusado):
+            frases_de_perigo.so_estas(ditas, ["c"])
+
     def test_os_conjuntos_da_prova(self) -> None:
         # A mao de proposito: e o que o KAM-607 diz que se mediu.
         self.assertEqual([len(frases_de_perigo.frases(RAIZ, c)) for c in frases_de_perigo.CONJUNTOS if c != 1], [20, 60, 60, 60, 60, 150, 15])

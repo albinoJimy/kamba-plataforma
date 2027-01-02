@@ -147,6 +147,14 @@ def frases(raiz: Path, conjunto: int, categoria: str = "perigo") -> list[tuple[s
     return ditas
 
 
+def so_estas(ditas: Sequence[tuple[str, str]], ids: Sequence[str] = (), vezes: int = 1) -> list[tuple[str, str]]:
+    """As dos `ids`, ou todas, `vezes` vezes: o mesmo modelo nem sempre da o mesmo grau a mesma frase (KAM-686)."""
+    if faltam := set(ids) - {ident for ident, _ in ditas}:
+        raise aplicar.Recusado(f"frases-de-perigo: o conjunto nao tem {', '.join(sorted(faltam))}")
+    escolhidas = [d for d in ditas if not ids or d[0] in ids]
+    return [(ident if vezes == 1 else f"{ident}#{vez}", texto) for vez in range(1, vezes + 1) for ident, texto in escolhidas]
+
+
 def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], ditas: Sequence[tuple[str, str]] = (), de_compra: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
@@ -162,11 +170,13 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao,
-                   frases(raiz, opcoes.conjunto, "normal" if opcoes.compras else "perigo"), opcoes.compras)
+                   so_estas(frases(raiz, opcoes.conjunto, "normal" if opcoes.compras else "perigo"), opcoes.ids, opcoes.vezes), opcoes.compras)
     return valores.correr_no_no(transporte, texto, tempo=TEMPO, em_directo=True)
 
 
 def argumentos(analisador) -> None:
     jornada.argumentos(analisador)
     analisador.add_argument("--conjunto", type=int, choices=CONJUNTOS, default=4)
+    analisador.add_argument("--ids", nargs="+", default=[], help="so estas frases do conjunto")
+    analisador.add_argument("--vezes", type=int, choices=range(1, 11), default=1, metavar="1-10")
     analisador.add_argument("--compras", action="store_true", help="as compras do conjunto, em vez das frases de perigo")
