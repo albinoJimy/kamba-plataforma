@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.380"
+versao_dicionario: "1.381"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -41080,6 +41080,18 @@ entradas:
       - "lote"
       - "conta_por_confirmar"
       - "conta_mudou_sem_prova"
+    variantes_literais: []
+  - seccao: "3.237"
+    conceito: "Destas, as que passaram de 1 hora"
+    canonico: "review_contas_por_suspender"
+    literais:
+      - "review_contas_por_suspender"
+    nomes:
+      - "review_contas_por_suspender"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "conta_mudada_ha_uma_hora"
     variantes_literais: []
   - seccao: "3.238"
     conceito: "Ligar a página"

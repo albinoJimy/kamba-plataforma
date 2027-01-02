@@ -357,6 +357,15 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual([self.estado(c) for c in casos], [("decidido", False, ["primeira:aprovar"])] * 6)
         self.assertNotIn(loja, na_consola("ana", "casos")[1])
 
+    def test_a_hora_de_suspender_le_se_na_mudanca_sem_prova_e_nao_numa_provada_mais_antiga(self) -> None:
+        """A consola manda suspender ao fim de 1 hora: a idade de outra mudanca parava uma loja honesta (KAM-664)."""
+        loja = self.loja()
+        provada, sem_prova = self.mudanca(loja, 1, fonte="conta", confirmada=True), self.mudanca(loja, 0, fonte="conta")
+        for caso, minutos in ((provada, 300), (sem_prova, 10)):
+            self.semente.execute("UPDATE platform.review_case SET criado_at = now() - %s * interval '1 minute' WHERE id = %s", (minutos, caso))
+        texto = na_consola("ana", "casos")[1]
+        self.assertRegex(texto, rf"{sem_prova}  ha 0h1[01]m  loja {loja}")
+
     def test_uma_mudanca_que_entra_depois_da_lista_nao_fica_aceite_com_as_outras(self) -> None:
         loja = self.loja()
         caso, vezes, novo = self.mudanca(loja, 2, fonte="conta"), iter(range(9)), []

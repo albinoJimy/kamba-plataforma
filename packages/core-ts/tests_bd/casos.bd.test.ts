@@ -346,4 +346,33 @@ describe("os casos que nenhuma outra lista mostra, contra a base (KAM-540)", () 
     assert.equal(await responder(outra, (await vista(outra))[0]!.id, "nao_suspender", "ana"), "conta_aceite");
     assert.equal(await contar(), antes);
   });
+
+  it("ao fim de uma hora a mudança sem prova por responder conta para suspender, e deixa de contar com a resposta", async () => {
+    const contar = () => new LeitorDaFilaSql(lote as unknown as ConjuntoSql).contasPorSuspender();
+    const antes = await contar();
+    const mudar = async (tenant: string, chave: string, minutos: number) => {
+      await processo().trust.proporSancao({
+        tenantId: tenant, passo: "suspensao", motivoInterno: "mudanca de conta", sinais: [], justificacaoDoSalto: "a conta mudou", chave,
+      });
+      await processo().fila.correr();
+      await admin.query("UPDATE platform.review_case SET criado_at = now() - make_interval(mins => $2) WHERE tenant_id = $1", [tenant, minutos]);
+    };
+    const { tenant: nova } = await loja("hora-nova");
+    const { tenant: provada } = await loja("hora-provada");
+    const { tenant: velha } = await loja("hora-velha");
+    await mudar(nova, "conta.x", 55);
+    await mudar(provada, "conta_confirmada.x", 90);
+    assert.equal(await contar(), antes, "antes de uma hora, e com a prova do dono, não toca");
+    await mudar(velha, "conta.x", 65);
+    assert.equal(await contar(), antes + 1);
+    assert.equal(await responder(velha, (await vista(velha))[0]!.id, "nao_suspender", "ana"), "conta_aceite");
+    assert.equal(await contar(), antes);
+    // O caso acabou de nascer, e a mudança tem mais de uma hora: o lote esteve parado.
+    const { tenant: atrasada } = await loja("hora-atrasada");
+    const sinal = (await admin.query<{ id: string }>(
+      `INSERT INTO platform.ts_signal (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em)
+       VALUES ($1, 'mudanca_de_conta', 'alta', gen_random_uuid(), '{}'::jsonb, now() - interval '65 minutes') RETURNING id::text AS id`, [atrasada])).rows[0]!.id;
+    await mudar(atrasada, `conta.${sinal}`, 0);
+    assert.equal(await contar(), antes + 1, "a hora conta-se da mudança, e não do caso");
+  });
 });

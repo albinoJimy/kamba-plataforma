@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.380 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.381 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7903,6 +7903,7 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | A língua do atendimento | `pt`, no `locale` da conta e na `DEFAULT_LOCALE` do Chatwoot | — | *proposta* (KAM-647). Uma pessoa pode escolher outra no perfil dela |
 | O nome do contacto no atendimento | `Cliente XXXX`, com os quatro primeiros caracteres da chave do contacto | — | *proposta* (KAM-647). Distingue as conversas na lista, e não diz quem é o cliente |
 | As contas que mudaram sem prova | `review_contas_por_confirmar` | — | *proposta* (KAM-661). *Gauge* do `onboarding-lote`: as lojas com uma `conta_por_confirmar` por responder e que não estão suspensas. O alerta é o `conta_mudou_sem_prova`, P1, sem espera |
+| Destas, as que passaram de 1 hora | `review_contas_por_suspender` | — | *proposta* (emenda 1.381, KAM-664). *Gauge* do `onboarding-lote`. A hora conta-se da mudança. O alerta é o `conta_mudada_ha_uma_hora`, P1, sem espera |
 
 ### 3.238 A entrada na página dos gestores (KAM-652)
 
@@ -8320,3 +8321,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.378 | Janeiro 2027 | **Emenda (*proposta*), KAM-638 a KAM-648 e KAM-661: o que os testes exploratórios mudaram.** §3.237 nova: tirar um produto da venda, os mais baratos da loja, três avisos da conversa, a entrega de quem passou por levantar, o nome e a língua do atendimento, e as contas que mudaram sem prova. §3.31: a versão 1.31.1 do grafo. §3.186: o valor `retirado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.379 | Janeiro 2027 | **Emenda (*proposta*), KAM-652: a entrada na página dos gestores.** §3.238 nova: as variáveis do processo, o cookie, a tabela `platform.gestao_entradas` e a função que a escreve. DDL na revisão `0225`. | Equipa KAMBÁ (redigido por agente) |
 | 1.380 | Janeiro 2027 | **Emenda (*proposta*), KAM-662: só um telefone provado reserva o NIF.** O predicado do `onboarding_nif_vivo` e da `platform.registo_caso_vivo_por_nif`, e o índice novo `onboarding_nif_por_provar`. DDL na revisão `0226`. | Equipa KAMBÁ (redigido por agente) |
+| 1.381 | Janeiro 2027 | **Emenda (*proposta*), KAM-664: passou 1 hora e a conta mudada continua por decidir.** §3.237: a métrica `review_contas_por_suspender` e o alerta dela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
