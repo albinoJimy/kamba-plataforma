@@ -23,7 +23,7 @@ TROCAS = 6
 class TestMeiosDePagamento(EncomendasDoCom):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
-        return super().lancar_com({"COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_DEFINICOES_DA_LOJA": "ligada", **segredos})
+        return super().lancar_com({"COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_DEFINICOES_DA_LOJA": "ligada", "COM_ZONAS_DE_ENTREGA": "1", **segredos})
 
     def nova_loja(self) -> None:
         super().nova_loja()
@@ -68,6 +68,27 @@ class TestMeiosDePagamento(EncomendasDoCom):
         self.assertEqual((criada["meioPagamento"], repetida["meioPagamento"], repetida["orderId"]),
                          ("numerario_loja", "numerario_loja", criada["orderId"]))
         self.assertEqual(self.na_base(), ["numerario_loja"])
+
+    def test_sem_encomenda_a_loja_diz_por_onde_se_paga(self) -> None:
+        """KAM-681. Os mesmos do carrinho; o dinheiro na entrega so com uma zona, e nenhum sem conta."""
+        ler = lambda: self.chamar("payment-methods", {"contact_id": self.contacto})  # noqa: E731
+        self.assertEqual(ler(), (200, {"tipo": "ok", "valor": {"meios": ["transferencia", "multicaixa_express"]}}))
+        self.definir("numerario_loja", True)
+        self.definir("numerario_entrega", True)
+        self.definir("transferencia", False)
+        self.assertEqual(ler()[1]["valor"]["meios"], ["multicaixa_express", "numerario_loja"])
+        codigo, resposta = self.chamar("save-delivery-zone", {
+            "id": None, "versao": 0, "nome": "Kilamba", "provincia": "Luanda", "municipio": "Belas", "bairros": [],
+            "preco_minor": "100000", "currency": "AOA", "activa": True}, actor="dono")
+        self.assertEqual(codigo, 200, resposta)
+        self.assertEqual(ler()[1]["valor"]["meios"], ["multicaixa_express", "numerario_loja", "numerario_entrega"])
+        # KAM-676. No limite do que tem por entregar, a loja so aceita quem paga ao receber.
+        self.criar({**self.confirmacao(), "meio_pagamento": "multicaixa_express"})
+        self.cursor.execute("UPDATE platform.trust_level SET tecto_pedido_minor = 1, por_entregar_max_minor = 1 WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(ler()[1]["valor"]["meios"], ["numerario_loja", "numerario_entrega"])
+        self.assertEqual(self.chamar("payment-methods", {"contact_id": self.contacto}, actor="dono")[0], 404)
+        self.cursor.execute("UPDATE platform.payment_accounts SET estado = 'suspenso' WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(ler()[1]["valor"]["meios"], [])
 
     def test_um_meio_sem_conta_nao_se_liga_e_um_desligado_nao_regista(self) -> None:
         corpo = self.confirmacao()

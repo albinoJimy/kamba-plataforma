@@ -1500,11 +1500,11 @@ export function operacoesDoCom(
         const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
         const e = encomendasDe(deps, r);
         const activos = await meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
-        if (deps.segundaPessoa !== true) return ok(activos);
-        // KAM-495: com as confirmações paradas, a conta da loja não recebe ninguém. O total ainda não
-        // existe, e pergunta-se pelo menor: o limiar das duas pessoas só se sabe com o carrinho.
-        const comQuemConfirme = await meiosComQuemConfirme(e, contactId, 1n, activos);
-        return ok(comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme);
+        // O total ainda não existe, e pergunta-se pelo menor: o resto dos limites diz-se com o carrinho. Ficam de
+        // fora os meios que hoje não serviam a ninguém: com as confirmações paradas (KAM-495), a conta da loja; com
+        // a loja no limite do que tem por entregar (KAM-676), pagar antes.
+        const comQuemConfirme = deps.segundaPessoa === true ? await meiosComQuemConfirme(e, contactId, 1n, activos) : activos;
+        return ok(await meiosQueCabem(e, 1n, comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme, { contactId }));
       });
     },
 

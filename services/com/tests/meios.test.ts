@@ -440,7 +440,7 @@ test("KAM-681: a rota dos meios da loja pede o cliente, e devolve so a lista", a
   assert.deepEqual(await pedir("/internal/payment-methods", { contact_id: CLIENTE }), [
     200, { tipo: "ok", valor: { meios: ["transferencia"] } },
   ]);
-  assert.equal((await pedir("/internal/payment-methods", {}))[0], 400);
+  for (const mau of [{}, { contact_id: "x" }]) assert.equal((await pedir("/internal/payment-methods", mau))[0], 400);
   assert.deepEqual(pedidos, [CLIENTE]);
 });
 
