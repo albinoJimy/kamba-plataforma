@@ -332,11 +332,30 @@ def cancela_na_loja(texto: str) -> bool:
     )
 
 
+#: KAM-674. «Ando atrás de uns fones» e «estou à procura de fones» sao «procuro fones», e so depois de um «de» sem artigo
+#: definido: «ando atrás do meu pedido» e «estou atrás de vocês» falam de outra coisa.
+_ANDA_A_PROCURA: Final = re.compile(
+    r"\b(?:ando|andava|andei|estou|tou|to|estava|tava|estamos|andamos)(?: (?:mesmo|aqui|so|ja))? "
+    r"(?:(?:atr[aá]s|[aà] procura|em busca) (?:de(?= )(?! (?:voc[eê]s?|v[oó]s|ti|algu[eé]m|ajuda|resposta|informa))|(?=dum|duns))"
+    r"|a procurar(?: por)?(?= )(?! (?:o|a|os|as) )|a ver se (?:encontro|arranjo|acho)(?= ))\s*",
+    re.IGNORECASE,
+)
+
+
+def sem_o_rodeio(texto: str) -> str:
+    """O texto com o rodeio de quem anda a procura trocado por «procuro».
+
+    >>> [sem_o_rodeio(t) for t in ("ando atrás de uns fones", "estou à procura duma capa", "ando atrás do meu pedido")]
+    ['procuro uns fones', 'procuro duma capa', 'ando atrás do meu pedido']
+    """
+    return _ANDA_A_PROCURA.sub("procuro ", texto)
+
+
 def intencao_por_regras(texto: str) -> str | None:
     """A intencao que as regras decidem, ou `None` se nenhuma decidir."""
     from ...validador.normalizacao import sem_acento
 
-    normalizado = sem_acento(texto.lower())
+    normalizado = sem_acento(sem_o_rodeio(texto).lower())
     for nome, padrao in _INTENCAO_COMPILADA:
         if padrao.search(normalizado):
             return nome
@@ -370,7 +389,7 @@ def regra_incerta(texto: str, intencao: str | None) -> bool:
     **levar** ate ao Kilamba» nao sao uma procura, a morada da loja nem uma compra. **So decide se se pergunta
     ao modelo**: sem resposta dele, fica a regra.
     """
-    dito = sem_acento_minusculo(texto)
+    dito = sem_acento_minusculo(sem_o_rodeio(texto))
     if intencao == "produto":
         return _PROCURA_CLARA.search(dito) is None
     if intencao == "info_loja":

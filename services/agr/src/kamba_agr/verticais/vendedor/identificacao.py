@@ -69,7 +69,7 @@ from .leitura import (
 from .leitura_da_entrega import MORADA, e_de_morada, ler as ler_da_entrega
 from .linhas import carrinho_vivo
 from .perguntas import perguntar
-from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
+from .quantidade import corrige_a_quantidade, ler_quantidade, nucleo_do_nome, palavras_soltas
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
 
 #: Os passos. Sao os campos do COM, menos o `outro_numero`, que tambem se guarda no `numero`.
@@ -425,6 +425,8 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
         return None
     if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):
         return None  # KAM-587: abre-se o menu, e ninguem fica a chamar-se assim
+    if passo == "nome" and corrige_a_quantidade(texto) is not None:
+        return None  # KAM-674: «afinal são três» nao e um nome
     if recua(texto):
         return None  # KAM-671: volta o carrinho, com a mesma pergunta
     if quer_voltar(texto):

@@ -2153,6 +2153,7 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **O ponto da compra** calcula-se pelo que falta ao carrinho (KAM-589, a seguir), e não pelo passo do KAM-416, que uma pesquisa muda com o carrinho aberto.
 - **Um comando não é um dado, com a flag ou sem ela.** «Sair» repete a pergunta, «menu» abre-o e «voltar» recua: `quer_voltar` e `pede_o_menu` lêem-se antes da morada, do bairro e do nome, porque o `turno.py` separa os dados antes de o grafo correr.
 - **«Voltar» recua um passo (KAM-671)**, e só o `voltar.py` diz qual: vale por um toque que já existe, e por isso não larga o carrinho nem regista um pedido. O ponto de levantamento e a zona voltam à modalidade; o bairro e a morada, à zona (com uma zona só, à modalidade); o resumo, ao que o «Alterar» abre, e o mesmo na primeira pergunta de uma loja com uma modalidade só; o nome, o número e o email, ao carrinho, com a pergunta de pé. Sem carrinho abre o menu. Com outra coisa à vista por cima da pergunta (o menu, um produto), fecha-a e repete a pergunta, sem recuar.
+- **«Afinal são 3» (KAM-674)** lê-se no `corrige_a_quantidade`, em qualquer ponto com carrinho, antes da morada e do nome. Com um artigo muda a linha; com vários pergunta em qual, e o número espera na `ultima_oferta.n`; com dois números pergunta-se. «Ando atrás de…» e «estou à procura de…» valem «procuro…» nas regras e na pesquisa (`sem_o_rodeio`). A consulta de um pedido por pagar traz «Pode pagar até», com o prazo da cobrança que o COM já dava.
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
 O `test_conversas_geradas.py` corre conversas inteiras ao acaso, com um modelo que responde ao acaso e que falha, e confirma em cada passo que a conversa, o carrinho, o pedido e o pagamento concordam. `KAMBA_CONVERSAS=2000` corre mais.
@@ -3419,3 +3420,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.135 | 2027-01-02 | KAM-673 | §7-F: o que falta saber do cliente pergunta-se com o carrinho à vista, e um só «Confirmar» encomenda |
 | 1.136 | 2027-01-02 | KAM-672 | §7-B: nenhum ecrã fica só com o colega; três mensagens por perceber dão três ecrãs; «isto é um robô?» tem resposta |
 | 1.137 | 2027-01-02 | KAM-671 | §7-B: «voltar» recua um passo da compra, sem largar o carrinho |
+| 1.138 | 2027-01-02 | KAM-674 | §7-B: «afinal são 3» muda a quantidade; «ando atrás de» procura; a consulta diz até quando se paga |

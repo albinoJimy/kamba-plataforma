@@ -654,6 +654,8 @@ TEXTOS_DAS_VARIANTES: Final = {
 #: KAM-409. **Aprovados pelo fundador a 2026-12-24.** Saem com a flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`.
 TEXTOS_DA_CONSULTA: Final = {
+    # KAM-674. A mesma linha das instrucoes de pagamento.
+    "pode_pagar_ate": "Pode pagar até: {ate}",
     "sem_pedidos": (
         "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
         "envie-me o número do pedido. Pode também falar com um colega da loja."

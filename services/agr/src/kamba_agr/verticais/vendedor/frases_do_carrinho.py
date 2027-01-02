@@ -34,7 +34,7 @@ from .leitura import (
     so_pede_o_resumo,
 )
 from .linhas import carrinho_de_partida
-from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
+from .quantidade import corrige_a_quantidade, ler_quantidade, nucleo_do_nome, palavras_soltas
 
 _REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*|elimin\w+)\b")
 _ALTERAR: Final = re.compile(r"\b(?:alter(?:a|ar|e|o)|mud(?:a|ar|e|o)|corrig\w+)\b")
@@ -60,7 +60,7 @@ _NADA_A_ALTERAR: Final = re.compile(
     r"(?:nao|nada|nenhum|nenhuma|voltar|volta|deixa(?: (?:estar|assim|ficar))?|fica(?: (?:assim|como esta))?|esta (?:bem|bom) assim"
     r"|(?:quero |vou )?(?:mudar|alterar|trocar)(?: (?:nada|de ponto|o ponto))?)\W*$"
 )
-_CORRIGE: Final = re.compile(r"\b(?:afinal|so|apenas|em vez|digo|alias)\b|^\W*nao\W")
+_CORRIGE: Final = re.compile(r"\b(?:afinal|so|sao|apenas|em vez|digo|alias)\b|^\W*nao\W")
 #: «altera o arroz para 3»: o `quantidade.py` le esse «para» como rotulo de outra coisa.
 _PASSA_A: Final = re.compile(r"\bpara (\d{1,4})\W*$")
 _DEPOIS_DE_CORRIGIR: Final = re.compile(r"\bnao quero\b.*\bquero\b(.*)$")
@@ -176,6 +176,11 @@ def _ler(
     if _SIM.match(dito) and not ultima.get("sku") and not aceitou_o_colega(estado, texto):
         return pedir("ver")
 
+    corrigida = corrige_a_quantidade(texto)
+    if corrigida is not None and not corrigida.acima:
+        # KAM-674. Com varios artigos pergunta-se em qual, e o numero fica para a resposta.
+        return pedir("qtd" if corrigida.valor and len(qtys) == 1 else "alterar", n=corrigida.valor)
+
     nomeados = _nomeados(vivo, dito)
     sku = nomeados[0] if len(nomeados) == 1 else None
     nome = next((o["nome"] for o in vivo["ofertas"] if o["sku"] == sku), "")
@@ -246,6 +251,7 @@ def _ler(
         return None
     if escolher == "alterar":
         # A resposta escrita a «que artigo?».
+        n = ultima.get("n") if n is None else n  # KAM-674: «afinal são 3», e depois o artigo
         return pedir("alterar", sku) if n is None else pedir("qtd", sku, n)
     if n is not None and _CORRIGE.search(dito):
         return pedir("qtd", sku, n)

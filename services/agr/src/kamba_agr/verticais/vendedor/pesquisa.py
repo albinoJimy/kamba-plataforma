@@ -43,7 +43,7 @@ from .arestas import (
 from .assuntos import TAXA, decidido
 from .ficha import ler_ficha
 from .foto import com_a_foto
-from .leitura import _texto_a_tratar, e_saudacao, so_pelo_preco
+from .leitura import _texto_a_tratar, e_saudacao, sem_o_rodeio, so_pelo_preco
 from .perguntas import opcoes_abertas, pergunta_do_id
 from .variantes import ao_comprar, com_a_escolha_de_agora
 
@@ -64,7 +64,7 @@ def _query_de(texto: str) -> str:
     """
     # KAM-426: num lote, a saudacao nao se pesquisa, e o que se corta sao as mensagens mais
     # antigas: «quero a camisa azul» depois de um texto longo e que diz o produto.
-    linhas = [linha for linha in texto.split("\n") if linha.strip()]
+    linhas = [sem_o_rodeio(linha) for linha in texto.split("\n") if linha.strip()]  # KAM-674
     linhas = [linha for linha in linhas if not e_saudacao(linha)] or linhas
     while len(linhas) > 1 and len(" ".join(linhas)) > LIMITE_DA_QUERY:
         linhas.pop(0)

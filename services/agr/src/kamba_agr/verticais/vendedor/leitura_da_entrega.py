@@ -17,6 +17,7 @@ from typing import Final
 
 from ...escolhas import diz_uma_posicao, frase_limpa
 from .guardado import pede_o_carrinho
+from .quantidade import corrige_a_quantidade
 from .leitura import (
     _CORTESIA,
     compra_pela_quantidade,
@@ -357,6 +358,8 @@ def ler(texto: str) -> Dito:
     # KAM-587: um comando nao e um bairro nem um ponto de referencia. O menu abre-se, e a pergunta repete-se.
     if pede_o_menu(texto) or pergunta_o_que_vende(texto) or pergunta_por_quem_responde(texto):
         return Dito(FORA)
+    if corrige_a_quantidade(texto) is not None:
+        return Dito(FORA)  # KAM-674: «afinal são 3» ficava como morada
     if quer_voltar(texto) or recua(texto):
         return Dito(ESPERA)
     enganou_se = _enganou_se(texto)

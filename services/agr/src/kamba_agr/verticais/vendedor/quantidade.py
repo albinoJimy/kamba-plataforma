@@ -372,6 +372,42 @@ def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = Fal
     return Leitura(1) if artigo else SEM_QUANTIDADE
 
 
+#: KAM-674. O que diz que um numero corrige o de antes: «afinal são 3», «muda para 3», «quero antes 3».
+_CORRIGEM: Final = frozenset(
+    "afinal alias antes sao era eram so apenas muda mudar mude altera alterar altere passa passar passe troca trocar troque "
+    "corrige corrigir corrija poe por ponha mete meta coloca faz faca deixa fica ficam fico prefiro vez".split()
+)
+_A_VOLTA_DA_CORRECCAO: Final = frozenset(
+    "nao desculpa desculpe olha entao melhor ah digo mas ok sim mano mana chefe quero queria levo levar vou querer com para "
+    "pra isso isto a as quantidade unidade unid uni em de tudo favor pf pfv ja agora la".split()
+)
+_NEGA: Final = re.compile(r"\bnao (?:sao|era|eram|quero|queria|muda|mudes|mude|altera|poe|ponha|mete|passa|faz|e)\b")
+
+
+def corrige_a_quantidade(texto: str) -> Leitura | None:
+    """O novo numero de unidades, se a mensagem **so** corrige o de antes, sem dizer o artigo; `None` se nao (KAM-674).
+
+    Com dois numeros («em vez de 1, 4») nao se adivinha: e uma duvida, e pergunta-se.
+
+    >>> [corrige_a_quantidade(t) for t in ("afinal são 3", "muda para três", "quero 3", "são 3 camisas")]
+    [Leitura(valor=3, duvida=False, acima=False), Leitura(valor=3, duvida=False, acima=False), None, None]
+    """
+    normalizado = _normalizar(texto)
+    palavras = [p for p in _palavras(normalizado) if p not in ("|", "\n")]
+    if "?" in texto or _NEGA.search(normalizado):
+        return None
+    numeros = _numeros(palavras)
+    if not numeros or numeros[-1].artigo and palavras[-1] not in ("um", "uma"):
+        return None
+    dos_numeros = {i for n in numeros for i in range(n.inicio, n.fim + 1)}
+    outras = {_singular(p) if p not in _CORRIGEM | _A_VOLTA_DA_CORRECCAO else p for i, p in enumerate(palavras) if i not in dos_numeros}
+    if not outras & _CORRIGEM or not outras <= _CORRIGEM | _A_VOLTA_DA_CORRECCAO | {"ou", "e"}:
+        return None
+    if len(numeros) > 1 or not numeros[0].valor:
+        return POR_PERGUNTAR
+    return ACIMA_DO_MAXIMO if numeros[0].valor > QUANTIDADE_MAXIMA else Leitura(numeros[0].valor)
+
+
 def comeca_por_quantidade(texto: str, *, com_carrinho: bool = False) -> bool:
     """Se uma das mensagens **abre** com a quantidade: «200 camisas», «duas da azul».
 
@@ -408,6 +444,7 @@ __all__ = [
     "POR_PERGUNTAR",
     "SEM_QUANTIDADE",
     "comeca_por_quantidade",
+    "corrige_a_quantidade",
     "UNIDADES_DE_VENDA",
     "ler_quantidade",
     "nucleo_do_nome",

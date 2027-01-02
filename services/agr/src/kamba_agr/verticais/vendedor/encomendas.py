@@ -21,7 +21,7 @@ from ...aprovacao_da_loja import ROTULO as ROTULO_DA_APROVACAO, TEXTOS_AO_CLIENT
 from ...encomendas_abertas import EncomendaAberta
 from ...eventos.ao_dono import POR_PAGAR as ESTADOS_POR_PAGAR
 from ...encomenda_expirada import EXPIRADA
-from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, TEXTOS_EM_CURSO, botoes
+from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, SEM_RESPOSTA, PagamentoPorConcluir, TEXTOS_EM_CURSO, botoes
 from ...saida import (
     PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
@@ -455,6 +455,10 @@ async def uma(
         linha = TEXTOS_DA_APROVACAO["ate"].format(ate=ate)
         da_loja = factos_das_linhas((linha,), lambda: f"{encomenda.order_id}:ate", lido_em)
         preparacao = {"linhas": tuple(f.fact_id for f in da_loja)}
+    elif por_pagar and encomenda.entrega is None and not preparacao and (prazo := _ate_quando(deps, pagamento)) is not None:
+        # KAM-674: quem pergunta pelo pedido por pagar le ate quando.
+        da_loja = factos_das_linhas((prazo,), lambda: f"{encomenda.order_id}:prazo", _agora(deps).isoformat())
+        preparacao = {"linhas": tuple(f.fact_id for f in da_loja)}
     if preparacao:
         consulta["preparacao"] = preparacao
     return {
@@ -463,6 +467,14 @@ async def uma(
         # KAM-587. E deste que se fala a seguir.
         **(viu(deps, encomenda.numero_publico) if deps.estado_da_conversa else {}),
     }
+
+
+def _ate_quando(deps: Dependencias, pagamento: PagamentoPorConcluir | None) -> str | None:
+    """«Pode pagar até: …», com o prazo que o COM le da cobranca, ou `None` sem ele ou com ele passado."""
+    if pagamento is None or datetime.datetime.fromisoformat(pagamento.tentar_ate.replace("Z", "+00:00")) <= _agora(deps):
+        return None
+    ate = ler_ate(pagamento.tentar_ate)
+    return None if ate is None else TEXTOS_DA_CONSULTA["pode_pagar_ate"].format(ate=ate)
 
 
 def lista(
