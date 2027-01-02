@@ -370,7 +370,7 @@ Commits: feat(KAM-025): …
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-025 |
-| Bloqueia | KAM-034, KAM-070, KAM-071, KAM-338 |
+| Bloqueia | KAM-034, KAM-070, KAM-071, KAM-338, KAM-687 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§11, §12), ADR-002, ADR-006, ADR-010, `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.6) |
 
