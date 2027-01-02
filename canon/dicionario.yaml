@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.395"
+versao_dicionario: "1.396"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10199,11 +10199,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.31.5"
+    canonico: "1.31.6"
     literais:
-      - "1.31.5"
+      - "1.31.6"
     nomes: []
     nomes_nota:
+      - "cat"
+      - "tipo"
       - "pagar"
       - "escolha_do_turno"
       - "paga_se_depois"
@@ -10241,7 +10243,6 @@ entradas:
       - "stage"
       - "done"
       - "PONTO_SEM_STOCK"
-      - "cat"
       - "PEDE_COMPROVATIVO"
       - "anexo"
       - "NADA_NESSE_PRECO"
@@ -26911,6 +26912,8 @@ entradas:
       - "preco_tipo"
       - "stock"
       - "codigo_barras"
+      - "tipo"
+      - "COM_FICHA_DO_PRODUTO"
       - "preco_minor"
     variantes_literais: []
   - seccao: "3.91"
@@ -26936,7 +26939,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, na leitura"
-    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, codigo_barras_invalido, codigo_barras_em_notacao_cientifica, codigo_barras_repetido, nada_a_mudar}"
+    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, codigo_barras_invalido, codigo_barras_em_notacao_cientifica, codigo_barras_repetido, tipo_invalido, nada_a_mudar}"
     literais:
       - "colunas_a_mais"
       - "sku_em_falta"
@@ -26954,6 +26957,7 @@ entradas:
       - "codigo_barras_invalido"
       - "codigo_barras_em_notacao_cientifica"
       - "codigo_barras_repetido"
+      - "tipo_invalido"
       - "nada_a_mudar"
     nomes:
       - "colunas_a_mais"
@@ -26972,13 +26976,15 @@ entradas:
       - "codigo_barras_invalido"
       - "codigo_barras_em_notacao_cientifica"
       - "codigo_barras_repetido"
+      - "tipo_invalido"
       - "nada_a_mudar"
     nomes_nota:
+      - "tipo_invalido"
       - "sku"
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, ao aplicar"
-    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, codigo_barras_de_outro_produto, stock_repartido, produto_com_variantes, recusada_pela_base}"
+    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, codigo_barras_de_outro_produto, stock_repartido, produto_com_variantes, ficha_cheia, tipo_recusado, tipo_por_verificar, recusada_pela_base}"
     literais:
       - "produto_novo_incompleto"
       - "produto_arquivado"
@@ -26988,6 +26994,9 @@ entradas:
       - "codigo_barras_de_outro_produto"
       - "stock_repartido"
       - "produto_com_variantes"
+      - "ficha_cheia"
+      - "tipo_recusado"
+      - "tipo_por_verificar"
       - "recusada_pela_base"
     nomes:
       - "produto_novo_incompleto"
@@ -26998,6 +27007,9 @@ entradas:
       - "codigo_barras_de_outro_produto"
       - "stock_repartido"
       - "produto_com_variantes"
+      - "ficha_cheia"
+      - "tipo_recusado"
+      - "tipo_por_verificar"
       - "recusada_pela_base"
     nomes_nota:
       - "stock_repartido"
@@ -32532,6 +32544,9 @@ entradas:
       - "nome"
       - "valor"
       - "marca_canon"
+      - "tipo"
+      - "de"
+      - "produto"
     variantes_literais: []
   - seccao: "3.128"
     conceito: "Nomes de uma categoria"
@@ -42387,6 +42402,71 @@ entradas:
       - "registada"
       - "confirmada"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "O tipo do artigo"
+    canonico: "a característica Tipo de produto da ficha, em offer_terms.caracteristicas"
+    literais:
+      - "Tipo de produto"
+      - "offer_terms.caracteristicas"
+    nomes:
+      - "Tipo"
+      - "de"
+      - "produto"
+      - "offer_terms.caracteristicas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "No índice"
+    canonico: "tipo de produto:{valor} em idx.search_doc.caracteristicas_canon, e o texto à frente do nome_norm"
+    literais:
+      - "tipo de produto:{valor}"
+      - "idx.search_doc.caracteristicas_canon"
+      - "nome_norm"
+    nomes:
+      - "tipo"
+      - "de"
+      - "produto"
+      - "valor"
+      - "idx.search_doc.caracteristicas_canon"
+      - "nome_norm"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "Coluna do ficheiro"
+    canonico: "tipo"
+    literais:
+      - "tipo"
+    nomes:
+      - "tipo"
+    nomes_nota:
+      - "COM_FICHA_DO_PRODUTO"
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "O que a loja vende"
+    canonico: "tipo:{texto} na resposta ao filtros.categorias"
+    literais:
+      - "tipo:{texto}"
+      - "filtros.categorias"
+    nomes:
+      - "tipo"
+      - "texto"
+      - "filtros.categorias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "Tipo tocado"
+    canonico: "cat:tipo:{base64url do texto}"
+    literais:
+      - "cat:tipo:{base64url do texto}"
+    nomes:
+      - "cat"
+      - "tipo"
+      - "base64url"
+      - "do"
+      - "texto"
+    nomes_nota:
+      - "produto"
     variantes_literais: []
 
 tabelas:

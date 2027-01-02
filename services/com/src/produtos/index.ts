@@ -207,7 +207,13 @@ export {
 
 export {
   LIMITES_DA_FICHA,
+  NOME_DO_TIPO,
+  SQL_FICHA,
   arrumarFicha,
+  conferirTipo,
+  gravarTipo,
+  type ConferenciaDoTipo,
+  type TipoConferido,
   operacoesDaFicha,
   type CampoDaFicha,
   type Caracteristica,

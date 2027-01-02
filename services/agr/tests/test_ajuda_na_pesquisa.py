@@ -12,7 +12,8 @@ from typing import Any
 from unittest import mock
 
 from kamba_agr import escolhas
-from kamba_agr.saida import PREFIXO_DA_CATEGORIA, TITULO_DA_CATEGORIA, titulo_do_botao
+from kamba_agr.contexto import _BOTAO
+from kamba_agr.saida import PREFIXO_DA_CATEGORIA, TITULO_DA_CATEGORIA, id_da_categoria, titulo_do_botao
 from kamba_agr.tls.erros import VALIDATION_ERROR
 from kamba_agr.tls.especificacoes import ErroDeBackend, Pedido, Resposta
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA
@@ -56,7 +57,7 @@ class Loja(BackendDeEnsaio):
             achados = [{"sku": p.sku, "nome": p.designacao, "preco_tipo": p.preco_tipo, "score": 1.0} for p in pelo_codigo]
             return Resposta(data={"candidatos": tuple(achados)})
         if not filtros:
-            da_categoria = pedido.args.query in NOMES["moda"]
+            da_categoria = pedido.args.query in (*NOMES["moda"], "Camisas", "Camisas de homem")
             if da_categoria:
                 achados = [{"sku": p.sku, "nome": p.designacao, "preco_tipo": p.preco_tipo, "score": 1.0} for p in self.catalogo]
                 return Resposta(data={"candidatos": tuple(achados)})
@@ -245,8 +246,20 @@ class TestSemResultados(ComAjuda):
             self.assertEqual(titulo_do_botao(f"{PREFIXO_DA_CATEGORIA}{ident}"), titulo)
             self.assertTrue(NOMES[ident])
 
+    def test_um_tipo_cabe_na_linha_e_diz_se_como_a_loja_o_escreveu(self) -> None:
+        """KAM-668. Um com algarismos nao chega a lista."""
+        for tipo, titulo in (
+            ("Portáteis", "Portáteis"),
+            ("Impressoras e scanners", "Impressoras e scanners"),
+            ("Componentes de informática", "Componentes de informát…"),
+            ("Cabos, fichas e extensões, e mais", "Cabos, fichas e extensõ…"),
+        ):
+            with self.subTest(tipo):
+                self.assertEqual(titulo_do_botao(id_da_categoria(f"tipo:{tipo}")), titulo)
+                self.assertLessEqual(len(titulo), MAXIMO_DO_TITULO_DE_LINHA)
+
     def test_um_id_que_nao_e_nosso_nao_pesquisa(self) -> None:
-        for ident in ("cat:outra", "cat:", "cat:moda;x"):
+        for ident in ("cat:outra", "cat:", "cat:moda;x", "cat:tipo:", "cat:tipo:x", "cat:tipo:NTAwMCBLeg", "cat:tipo:_____w", "cat:portateis"):
             with self.subTest(ident=ident):
                 conversa = self.conversa()
                 conversa.turno(ident, tipo="interactive")
@@ -324,6 +337,44 @@ class TestOQueVende(ComAjuda):
                     conversa.turno("o que vendem?")
                 self.assertIn(espera, self.texto)
                 self.assertNotIn("Não encontrei", self.texto)
+
+    def test_os_tipos_da_loja_saem_com_o_texto_dela_e_abrem_os_seus_artigos(self) -> None:
+        """KAM-668. Toque, nome escrito ou posicao: pesquisa-se o texto do tipo."""
+        CAMISAS = id_da_categoria("tipo:Camisas de homem")  # noqa: N806
+        self.assertRegex(CAMISAS, _BOTAO)  # com um espaco ou um acento, o canal largava o toque
+        tipos = ("tipo:Camisas de homem", "moda", "tipo:5000 Kz")
+        for resposta, modo in ((CAMISAS, "interactive"), ("camisas de homem", "text"), ("a primeira", "text")):
+            with self.subTest(resposta):
+                conversa = self.conversa(categorias=tipos)
+                conversa.turno("o que vendem?")
+                self.assertEqual(self.lista, [CAMISAS, "cat:moda", COLEGA])
+                self.assertEqual(conversa.saida.listas[-1][0]["titulo"], "Camisas de homem")
+                if modo == "interactive":
+                    # No duplo, o toque a seguir ao «o que vendem?» lia o `botao` desse turno.
+                    conversa = self.conversa(categorias=tipos)
+                conversa.turno(resposta, tipo=modo)
+                self.assertEqual(conversa.backend.perguntas[-1], ("Camisas de homem", {}))
+
+    def test_um_texto_que_nao_e_um_tipo_nao_chega_a_lista(self) -> None:
+        """KAM-668. Uma loja pode escrever ali uma promessa, ou o nome de um botao nosso."""
+        conversa = self.conversa(
+            categorias=("tipo:Pagamento confirmado", "tipo:Falar com um colega", "tipo:Ver o menu", "tipo:Camisas", "moda"))
+        conversa.turno("o que vendem?")
+        self.assertEqual(self.lista, [id_da_categoria("tipo:Camisas"), "cat:moda", COLEGA])
+
+    def test_dois_tipos_com_o_mesmo_titulo_cortado_distinguem_se(self) -> None:
+        tipos = ("Componentes de informática usados", "Componentes de informática novos")
+        conversa = self.conversa(categorias=(*(f"tipo:{t}" for t in tipos), "moda"))
+        conversa.turno("o que vendem?")
+        linhas = conversa.saida.listas[-1]
+        self.assertEqual(linhas[0]["titulo"], linhas[1]["titulo"])
+        self.assertEqual([l.get("descricao") for l in linhas], [*tipos, None, None])
+
+    def test_com_um_so_tipo_abrem_se_os_artigos_dele(self) -> None:
+        conversa = self.conversa(categorias=("tipo:Camisas",))
+        conversa.turno("o que vendem?")
+        self.assertEqual([q for q, _ in conversa.backend.perguntas], ["produtos", "Camisas"])
+        self.assertIn("Camisa Azul", self.texto + str(conversa.saida.listas[-1]))
 
     def test_tocar_numa_mostra_os_artigos_dela(self) -> None:
         conversa = self.conversa()

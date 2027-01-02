@@ -425,6 +425,7 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   codigoDeBarras: process.env[BANDEIRA_DO_CODIGO_DE_BARRAS]?.trim() === "1",
+  fichaDoProduto: process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1",
   zonasDeEntrega: comZonas,
   moradaDeEntrega: comMoradas,
   moradas: cofreDasMoradas,

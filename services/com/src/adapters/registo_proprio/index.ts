@@ -178,7 +178,10 @@ import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
   SQL_EMITIR,
+  SQL_FICHA,
   SQL_GRAVAR_FOTO,
+  conferirTipo,
+  gravarTipo,
   ajustarStock as ajustarStockDoModulo,
   alterarOferta as alterarOfertaDoModulo,
   confirmacaoValida,
@@ -473,6 +476,8 @@ export interface Dependencias {
    * Desligado por omissão: o código não se grava, e a coluna do CSV é desconhecida.
    */
   readonly codigoDeBarras?: boolean;
+  /** KAM-668 (`COM_FICHA_DO_PRODUTO`): o CSV aceita a coluna `tipo`, que se grava na ficha. */
+  readonly fichaDoProduto?: boolean;
   /**
    * KAM-396 (`COM_ZONAS_DE_ENTREGA`): uma entrega pede uma zona activa da loja e soma a
    * taxa dela. Desligado por omissão. Ver o `zonasDeEntrega` do `create_order.ts`.
@@ -649,6 +654,22 @@ export async function comRegisto<T>(
       emitir: chamadasDeFuncao(cliente),
     });
   });
+}
+
+/**
+ * O `Registo` na forma de `ClienteSql`, para a escrita da ficha (KAM-668). Não abre caminho novo: o
+ * que lê tabelas passa pelo `repo`, com o filtro de tenant verificado, e o resto são as chamadas
+ * de função que o `emitir` já deixa.
+ */
+function clienteDoRegisto(r: Registo): ClienteSqlDoModulo {
+  return {
+    async query(sql: string, parametros: readonly unknown[] = []) {
+      if (CHAMADAS_PERMITIDAS.includes(sql)) return r.emitir.query(sql, parametros);
+      if (parametros[0] !== r.ctx.tenantId) throw new ChamadaNaoPermitidaError(sql);
+      const rows = [...(await r.repo.noTenant(sql, parametros.slice(1)))];
+      return { rows, rowCount: rows.length };
+    },
+  };
 }
 
 /**
@@ -1307,6 +1328,17 @@ export function operacoesDoCom(
       if (decidido.tipo !== "ok") throw new Error("o screening do nome importado nao respondeu");
       return decidido.valor;
     },
+    ...(deps.fichaDoProduto !== true
+      ? {}
+      : {
+          tipo: {
+            async conferir(ctx, sku, nome, tipo) {
+              const linha = await comRegisto(deps, ctx, async (r) => (await r.repo.noTenant(SQL_FICHA, [sku, true]))[0]);
+              return conferirTipo(ctx, sku, linha, nome, tipo, screenDoCom);
+            },
+            gravar: (r, sku, conferido) => gravarTipo(clienteDoRegisto(r), r.ctx, sku, conferido),
+          },
+        }),
     ...(deps.avisoDaImportacao === undefined ? {} : { aviso: deps.avisoDaImportacao }),
   });
   return {

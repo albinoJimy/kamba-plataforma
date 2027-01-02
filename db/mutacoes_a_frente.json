@@ -39,6 +39,7 @@
   "stock por ponto: o assistente reparte": "test_stock_por_ponto",
   "stock por ponto: propoe-se uma loja sem o artigo": "test_morada_de_entrega",
   "stock por ponto: sem ponto com tudo a loja so entrega": "test_morada_de_entrega",
+  "tipo no ficheiro": "test_ficha_do_produto",
   "tirar a fotografia": "test_tirar_a_fotografia",
   "trocar a fotografia": "test_tirar_a_fotografia",
   "zonas de entrega": "test_morada_de_entrega"
@@ -642,6 +643,7 @@
   "stock do dono": "test_stock_do_dono",
   "stock do dono: o reservado conta como disponivel": "test_indice",
   "sugestoes": "test_sugestoes",
+  "tipo": "test_tipo",
   "variantes": "test_variantes"
  }
 }

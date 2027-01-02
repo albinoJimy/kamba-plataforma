@@ -57,7 +57,7 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386, ext:KAM-105 |
 | [KAM-536](tickets/KAM-536.md) | Um modelo pequeno, no nosso servidor, acha o que a lista da pesquisa por descrição não conhece | feature | L | P3 | KAM-415 |
 | [KAM-623](tickets/KAM-623.md) | Quem se magoou ou engoliu alguma coisa não recebe da pesquisa o que lhe faz mal | fix | S | P2 | KAM-415 |
-| [KAM-668](tickets/KAM-668.md) | Quem pergunta por «portátil» ou «impressora» vê o que a loja tem desse tipo | feature | M | P2 | KAM-667 |
+| [KAM-668](tickets/KAM-668.md) | Quem pergunta por «portátil» ou «impressora» vê o que a loja tem desse tipo | feature | M | P1 | KAM-667 |
 
 ---
 

@@ -1538,7 +1538,12 @@ colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e p
   Pergunta-se pela linha «Ver os produtos» do menu, ou por escrito («o que vendem?», «mostra o catálogo»), por regra e sem modelo. Com uma
   só categoria, abrem-se logo os artigos dela. A linha do menu lê-se com o mesmo prazo da retoma, e sem resposta o menu sai sem ela. Uma
   palavra a mais na frase («que produtos têm para bebé?») é uma pesquisa. **Limites:** um artigo sem categoria, ou na `outra`, não se
-  descobre por aqui; e as categorias são sete, pelo que uma loja só de electrónica mostra artigos, e não tipos de artigo.
+  descobre por aqui.
+- **Os tipos que a loja escreveu** (KAM-668) tomam o lugar das categorias nessa lista, com as palavras dela: «Portáteis», «Impressoras». Um
+  artigo sem tipo conta pela categoria. Tocar num pesquisa-o, e quem escreve «portátil» acha um «HP Pavilion 15». O tipo é a característica
+  «Tipo de produto» da ficha, escrita no painel ou na coluna `tipo` do ficheiro. Nenhuma loja muda até o escrever. **Limites:** cabem nove
+  linhas; um tipo com algarismos procura-se mas não aparece na lista; e num tipo que junta dois, «scanner» traz também as impressoras. Durante
+  a instalação, um Pod antigo que receba o toque num tipo não o conhece, e a pergunta repete-se.
 
 **O código de barras (KAM-385, atrás de `KAMBA_CODIGO_DO_ARTIGO`, desligada; só vale com a ajuda na pesquisa).** Quem escreve o código de
 barras de um artigo da loja recebe esse artigo, sem ver o código. A referência também se encontra sem os hífenes.
@@ -3473,3 +3478,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.145 | 2027-01-02 | KAM-678 | §7-J: perguntar o que a loja vende não se lê como assunto sensível |
 | 1.146 | 2027-01-02 | KAM-681 | §7-B: «como pago?», «manda o IBAN», «estão abertos agora?» e «entregam?» respondem no texto; o grafo do Vendedor passa a 1.31.5 |
 | 1.147 | 2027-01-02 | KAM-680 | §7-H: a volta aos 12 s, para o que a Meta recusa pelo conteúdo e se reenvia aos 3 |
+| 1.148 | 2027-01-02 | KAM-668 | §7-F: «o que vendem?» mostra os tipos que a loja escreveu, e tocar num abre-o; o grafo do Vendedor passa a 1.31.6 |

@@ -38,6 +38,7 @@ import {
   alterarOferta,
   getOfferView,
   importacoes,
+  type ConferenciaDoTipo,
   type DependenciasDaImportacao,
   type EstadoDaImportacao,
   type PedidoDeImportacao,
@@ -61,6 +62,9 @@ interface Opcoes {
   readonly publicavel?: boolean;
   readonly stockDoDono?: boolean;
   readonly codigoDeBarras?: boolean;
+  /** KAM-668: o que a conferência da ficha responde a cada tipo. Sem ela, a coluna não existe. */
+  readonly tipo?: (tipo: string) => ConferenciaDoTipo;
+  readonly gravarTipo?: () => boolean;
 }
 
 function oferta(sku: string, extra: Linha = {}): Linha {
@@ -195,6 +199,16 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       return true;
     },
     async esperar(ms) { esperas.push(ms); },
+    ...(opcoes.tipo === undefined ? {} : {
+      tipo: {
+        conferir: async (_ctx: Ctx, _sku: string, _nome: string, tipo: string) => opcoes.tipo!(tipo),
+        async gravar(_r: unknown, sku: string, conferido: { readonly tipo: string }) {
+          if (opcoes.gravarTipo?.() === false) return false;
+          base.ofertas.get(sku)!["tipo"] = conferido.tipo;
+          return true;
+        },
+      },
+    }),
   };
   return {
     deps, esperas, nomesConferidos, publicaveis, daImportacao,
@@ -711,4 +725,52 @@ test("KAM-385: a vista que o Vendedor cita nao traz o codigo", async () => {
   const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
   assert.ok(r.tipo === "ok");
   assert.ok(!Object.values(r.valor).includes(EAN));
+});
+
+// ------------------------------------------------ KAM-668: o tipo de produto
+
+const serve = (tipo: string): ConferenciaDoTipo => ({
+  desfecho: "serve", conferido: { tipo, nome: "x", textos: { descricao: null, caracteristicas: [], garantia: null } },
+});
+
+test("KAM-668: o tipo entra num produto que existe e num novo, e o igual nao conta como mudanca", async () => {
+  const m = montar([oferta("A-1"), oferta("B-2")], { tipo: (t) => (t === "Rato" ? { desfecho: "igual" } : serve(t)) });
+  await carregar(m, pedido("sku;nome;preco_kz;tipo\nA-1;;;Impressora\nB-2;;;Rato\nC-3;HP 107w;9000;Impressora\n"));
+  const fim = await acabada(m);
+  assert.deepEqual([fim.criadas, fim.actualizadas, fim.iguais, fim.recusadas], [1, 1, 1, []]);
+  assert.deepEqual(["A-1", "B-2", "C-3"].map((s) => m.base.ofertas.get(s)!["tipo"]), ["Impressora", undefined, "Impressora"]);
+});
+
+test("KAM-668: um tipo que nao passa recusa a linha inteira, com a razao", async () => {
+  for (const [desfecho, motivo] of [
+    ["recusado", "tipo_recusado"], ["por_verificar", "tipo_por_verificar"], ["ficha_cheia", "ficha_cheia"],
+  ] as const) {
+    const m = montar([oferta("A-1", { stock_quantidade: "1" })], { tipo: () => ({ desfecho }) });
+    await carregar(m, pedido("sku;stock;tipo\nA-1;9;Impressora\n"));
+    assert.deepEqual((await acabada(m)).recusadas, [{ numero: 2, sku: "A-1", motivo }]);
+    assert.equal(m.base.ofertas.get("A-1")!["stock_quantidade"], "1");
+  }
+  const tarde = montar([oferta("A-1", { stock_quantidade: "1" })], { tipo: serve, gravarTipo: () => false });
+  await carregar(tarde, pedido("sku;stock;tipo\nA-1;9;Impressora\n"));
+  assert.deepEqual((await acabada(tarde)).recusadas, [{ numero: 2, sku: "A-1", motivo: "tipo_recusado" }]);
+  assert.equal(tarde.base.ofertas.get("A-1")!["stock_quantidade"], "1", "recusado sob a tranca, o stock volta ao que estava");
+});
+
+test("KAM-668: uma combinacao nao leva tipo, e o produto dela leva", async () => {
+  const m = montar([oferta("A", { com_variantes: true }), oferta("A-P", { variante_de: "A" })], { tipo: serve });
+  await carregar(m, pedido("sku;tipo\nA;Camisola\nA-P;Camisola\n"));
+  assert.deepEqual((await acabada(m)).recusadas, [{ numero: 3, sku: "A-P", motivo: "produto_com_variantes" }]);
+  assert.equal(m.base.ofertas.get("A")!["tipo"], "Camisola");
+});
+
+test("KAM-668: a ficha que mudou a meio repete a linha, e confere-se de novo", async () => {
+  let conferidas = 0;
+  let gravacoes = 0;
+  const m = montar([oferta("A-1")], {
+    tipo: (t) => { conferidas += 1; return serve(t); },
+    gravarTipo: () => { gravacoes += 1; if (gravacoes === 1) throw new Error("a ficha mudou"); return true; },
+  });
+  await carregar(m, pedido("sku;tipo\nA-1;Impressora\n"));
+  assert.equal((await acabada(m)).actualizadas, 1);
+  assert.deepEqual([conferidas, gravacoes], [2, 2]);
 });

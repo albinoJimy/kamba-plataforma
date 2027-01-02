@@ -15,7 +15,15 @@ from ...contexto import PERSONA_DONO
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
 from ...escolhas import MAXIMO_DE_OPCOES
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO, MAXIMO_DO_TEXTO_COM_BOTOES, OPCAO_O_QUE_VENDE, OPCAO_VER_O_MENU, titulo_do_botao
+from ...saida import (
+    BOTAO_PROCURAR,
+    MAXIMO_DO_TEXTO,
+    MAXIMO_DO_TEXTO_COM_BOTOES,
+    OPCAO_O_QUE_VENDE,
+    OPCAO_VER_O_MENU,
+    detalhe_da_categoria,
+    titulo_do_botao,
+)
 from ...saidas_do_ecra import o_que_se_junta, so_com_o_colega
 from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
@@ -332,7 +340,7 @@ def unknown_reply(deps: Dependencias):
             opcoes = lista_da_ajuda(ajuda)
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 PERGUNTAS["categorias"],
-                tuple(Opcao(i, titulo_do_botao(i)) for i in opcoes["ids"]),
+                tuple(Opcao(i, titulo_do_botao(i), detalhe_da_categoria(i)) for i in opcoes["ids"]),
                 tuple(Opcao(i, titulo_do_botao(i)) for i in opcoes["saidas"]),
             )
         return resposta

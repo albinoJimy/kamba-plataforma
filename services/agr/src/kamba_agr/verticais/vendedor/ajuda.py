@@ -6,7 +6,8 @@ So com a `KAMBA_AJUDA_NA_PESQUISA`. Uma lista, cuja ultima linha e sempre o cole
 nada encontrado          ate tres categorias da loja
 artigo sem stock         ate tres alternativas da mesma categoria, ou as categorias se nao as ha
 nem uma coisa nem outra  o de sempre
-«o que vendem?»          todas as categorias da loja; com uma so, os artigos dela (KAM-670)
+«o que vendem?»          todas as categorias da loja; com uma so, os artigos dela (KAM-670). Um artigo a
+                         que a loja escreveu o tipo conta por ele, e nao pela categoria (KAM-668)
 ```
 
 O que se oferece viaja no `draft["ajuda"]`, que e so deste turno. **Uma leitura que falha nao tira a
@@ -20,9 +21,17 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from kamba_core.idx.ajuda import CODIGO_MARCADO, codigos_de_barras, marcar_codigos, referencias, so_uma_referencia
+from kamba_core.idx.ajuda import (
+    CODIGO_MARCADO,
+    codigos_de_barras,
+    marcar_codigos,
+    referencias,
+    so_uma_referencia,
+    tipo_da_loja,
+)
 
-from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
+from ... import guardas
+from ...saida import PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULOS, id_da_categoria, titulo_da_categoria
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
 from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS, TODAS_AS_CATEGORIAS
 from ...validador.render import Oferta, sku_cabe_no_id
@@ -37,6 +46,9 @@ from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA
 
 #: Passado isto a procurar alternativas, ja nao se le o preco delas: sai a resposta de sempre. *Proposta*.
 PRAZO_DA_AJUDA_S: Final = 1.5
+
+#: Um tipo com o nome de uma saida («Falar com um colega») lia-se como ela.
+_DAS_SAIDAS: Final = frozenset(t.casefold() for t in TITULOS.values())
 
 #: O que quer dizer «a loja nao tem isso». Uma falha nossa, ou uma pergunta por responder, nao e.
 _NAO_HA: frozenset[str] = frozenset((NOT_FOUND, TERMO_DESCONHECIDO))
@@ -103,19 +115,30 @@ async def _categorias(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[st
         "search_catalog",
         {"query": _query(_texto_a_tratar(estado)), "filtros": {FILTRO_DAS_CATEGORIAS: "loja"}},
     )
-    return _conhecidas(lido)
+    return _conhecidas(deps, lido)
 
 
 async def categorias_a_venda(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[str, ...]:
     """Tudo o que a loja tem por vender, por categoria (KAM-670); vazio sem nenhuma, ou se nao se leram."""
     pedido = {"query": "produtos", "filtros": {FILTRO_DAS_CATEGORIAS: TODAS_AS_CATEGORIAS}}
-    return _conhecidas(await _invocar(deps, estado, "search_catalog", pedido))
+    return _conhecidas(deps, await _invocar(deps, estado, "search_catalog", pedido))
 
 
-def _conhecidas(lido: Any) -> tuple[str, ...]:
+def _conhecidas(deps: Dependencias, lido: Any) -> tuple[str, ...]:
     if not lido.ok:
         return ()
-    return tuple(c for c in lido.data.get("categorias") or () if c in TITULO_DA_CATEGORIA)
+    return tuple(c for c in lido.data.get("categorias") or () if _serve(deps, c))
+
+
+def _serve(deps: Dependencias, categoria: str) -> bool:
+    """Um tipo escreveu-o a loja, e passa pela guarda de saida como a ficha: «Em promoção» nao e um tipo de artigo."""
+    titulo = titulo_da_categoria(categoria)
+    tipo = tipo_da_loja(categoria)
+    if titulo is None or tipo is None:
+        return titulo is not None
+    return titulo.casefold() not in _DAS_SAIDAS and (
+        guardas.veredicto_de_saida(tipo, dominios_permitidos=deps.dominios_permitidos) == "ok"
+    )
 
 
 async def com_categorias(
@@ -187,7 +210,7 @@ async def _em_vez_de(
         str(c["sku"]): c for c in lido.data.get("candidatos") or () if sku_cabe_no_id(str(c["sku"]))
     }
     if not candidatas:
-        categorias = _conhecidas(lido)
+        categorias = _conhecidas(deps, lido)
         return ({"categorias": categorias}, (), ()) if categorias else None
     achado = await com_o_preco_de_agora(deps, estado, candidatas, inicio)
     if achado is None:
@@ -282,7 +305,7 @@ def lista_da_ajuda(ajuda: Mapping[str, Any]) -> dict[str, Any]:
     """A pergunta: as alternativas com o preco, ou as categorias, e o colega no fim."""
     if ajuda.get("alternativas"):
         return perguntar("resultados", opcoes="opt", skus=list(ajuda["alternativas"]), saidas=(BOTAO_HUMANO,))
-    ids = tuple(f"{PREFIXO_DA_CATEGORIA}{c}" for c in ajuda["categorias"])
+    ids = tuple(id_da_categoria(c) for c in ajuda["categorias"])
     return perguntar("categorias", ids=ids, saidas=(BOTAO_HUMANO,))
 
 

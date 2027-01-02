@@ -219,6 +219,25 @@ export function arrumarFicha(t: TextosDaFicha, aproveitar: boolean): TextosDaFic
   return { ...ficha, caracteristicas };
 }
 
+/** A característica que diz o tipo do artigo (KAM-668). É a que a pesquisa lê (`idx/filtros.py`). *Proposta*. */
+export const NOME_DO_TIPO = "Tipo de produto";
+/** O índice compara os nomes sem acentos nem maiúsculas, e aqui também. */
+const eOTipo = (c: Caracteristica): boolean =>
+  c.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() === NOME_DO_TIPO.toLowerCase();
+
+/** O tipo arrumado como uma característica da ficha, ou `null` se não serve. */
+export function lerTipo(bruto: string): string | null {
+  const ficha = arrumarFicha({ ...SEM_TEXTO, caracteristicas: [{ nome: NOME_DO_TIPO, valor: bruto }] }, false);
+  return typeof ficha === "string" ? null : (ficha.caracteristicas[0]?.valor ?? null);
+}
+
+/** A ficha com este tipo no lugar do que tinha, ou `null` se já não cabe mais nada nela. */
+function comTipo(antes: TextosDaFicha, tipo: string): TextosDaFicha | null {
+  const resto = antes.caracteristicas.filter((c) => !eOTipo(c));
+  const ficha = arrumarFicha({ ...antes, caracteristicas: [{ nome: NOME_DO_TIPO, valor: tipo }, ...resto] }, false);
+  return typeof ficha === "string" ? null : ficha;
+}
+
 type ClienteDoScreening = Parameters<typeof acertarFicha>[0];
 
 async function gravarUma(
@@ -245,9 +264,21 @@ async function gravarUma(
   if ((await fichaRecusada(cliente as unknown as ClienteDoScreening, tenantId, sku, lidos, politicaCorrente())) === true) {
     return ok({ desfecho: "recusada" });
   }
+  return ok({ desfecho: "gravada", ficha: await escrever(cliente, tenantId, actor, sku, antes, textos) });
+}
+
+/** A escrita, a auditoria e o evento, com a linha já trancada e o texto já conferido. */
+async function escrever(
+  cliente: ClienteSql,
+  tenantId: string,
+  actor: Ctx["actor"],
+  sku: string,
+  antes: TextosDaFicha,
+  textos: TextosDaFicha,
+): Promise<FichaDoProduto> {
   const [gravada] = (
     await cliente.query(SQL_GRAVAR_FICHA, [
-      tenantId, sku, textos.descricao, emLinhas(textos), textos.garantia, doDono ? "dono" : "ingestao",
+      tenantId, sku, textos.descricao, emLinhas(textos), textos.garantia, actor.kind === "dono" ? "dono" : "ingestao",
     ])
   ).rows;
   if (gravada === undefined) throw new Error("um produto trancado deixou de se poder escrever");
@@ -258,7 +289,71 @@ async function gravarUma(
   ]);
   // KAM-386: a pesquisa encontra o produto pela ficha. Um por publicar emite quando se publicar.
   if (gravada["estado"] === "publicado") await emitirProdutoAlterado(cliente, tenantId, sku, "publicado");
-  return ok({ desfecho: "gravada", ficha: comoFicha(gravada) });
+  return comoFicha(gravada);
+}
+
+/** O que a linha da folha leva para a transacção dela: a ficha já conferida, e sobre que nome. */
+export interface TipoConferido {
+  readonly tipo: string;
+  readonly textos: TextosDaFicha;
+  readonly nome: string;
+}
+
+export type ConferenciaDoTipo =
+  | { readonly desfecho: "igual" | "ficha_cheia" | "recusado" | "por_verificar" }
+  | { readonly desfecho: "serve"; readonly conferido: TipoConferido };
+
+/**
+ * Confere a ficha **inteira** com o tipo novo (KAM-668): é o texto todo que o cliente lê, e a
+ * decisão do screening é sobre ele todo. Fora de qualquer transacção, como no `gravar`.
+ *
+ * `linha`: a da oferta agora, ou `undefined` num produto por criar. `nome`: o que ela vai ter.
+ */
+export async function conferirTipo(
+  ctx: Ctx,
+  sku: string,
+  linha: Readonly<Record<string, unknown>> | undefined,
+  nome: string,
+  tipo: string,
+  screen: (ctx: Ctx, pedido: PedidoDeScreen) => Promise<Resultado<ResultadoDoScreenDoCom>>,
+): Promise<ConferenciaDoTipo> {
+  const antes = linha === undefined ? null : comoFicha(linha);
+  // O nome entra no que se confere: se muda, a ficha volta a ler-se com ele.
+  if (antes !== null && !antes.porCorrigir && String(linha!["nome"]) === nome && antes.caracteristicas.some((c) => eOTipo(c) && c.valor === tipo)) {
+    return { desfecho: "igual" };
+  }
+  const textos = comTipo(antes ?? SEM_TEXTO, tipo);
+  if (textos === null) return { desfecho: "ficha_cheia" };
+  const visto = await screen(ctx, {
+    sujeitoTipo: "produto",
+    sujeitoRef: sku,
+    categoriaDeclarada: null,
+    textos: textosDaFicha({ ...textos, nome, caracteristicas: emLinhas(textos) }),
+    finalidade: FINALIDADE_DO_CATALOGO,
+    prazoMs: PRAZO_DO_SCREEN_MS,
+    soComVeredicto: true,
+  });
+  // Sem decisão gravada não se escreve: a linha repete-se, como no nome.
+  if (visto.tipo !== "ok") throw new Error("o screening da ficha importada nao respondeu");
+  if (visto.valor.publicavel === true) return { desfecho: "serve", conferido: { tipo, textos, nome } };
+  return { desfecho: visto.valor.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL) ? "por_verificar" : "recusado" };
+}
+
+/**
+ * Grava o que o `conferirTipo` aprovou, na transacção de quem chama. `false` se uma re-análise o
+ * recusou entretanto. Lança se a ficha ou o nome mudaram: a linha repete-se e confere-se de novo.
+ */
+export async function gravarTipo(cliente: ClienteSql, ctx: Ctx, sku: string, { tipo, textos, nome }: TipoConferido): Promise<boolean> {
+  const [linha] = (await cliente.query(SQL_FICHA_PARA_ESCRITA, [ctx.tenantId, sku])).rows;
+  const antes = linha === undefined ? null : comoFicha(linha);
+  const agora = antes === null ? null : comTipo(antes, tipo);
+  if (antes === null || agora === null || String(linha!["nome"]) !== nome || !mesmosTextos(agora, textos)) {
+    throw new Error("a ficha mudou depois de conferida");
+  }
+  const lidos = textosDaFicha({ ...textos, nome, caracteristicas: emLinhas(textos) });
+  if ((await fichaRecusada(cliente as unknown as ClienteDoScreening, ctx.tenantId, sku, lidos, politicaCorrente())) === true) return false;
+  await escrever(cliente, ctx.tenantId, ctx.actor, sku, antes, textos);
+  return true;
 }
 
 /** As operações, sobre a transacção de tenant e o `screen` de quem as monta. */
