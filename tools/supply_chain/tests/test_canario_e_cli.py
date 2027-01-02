@@ -259,7 +259,7 @@ class TestRepositorioReal(unittest.TestCase):
         # KAM-515: o 41.o e o `gwy-canais` (`infra/egress/`), com a Graph API e o Doppler.
         # KAM-527: o 42.o e o `alertas-sms` (`infra/egress/`), com o fornecedor de SMS.
         # KAM-531: o 43.o e o `conversor`, com `destinos: []`, e o 44.o o `antivirus`.
-        self.assertEqual(resumo["servicos"], 47)  # KAM-575: o `copia-base` e a imagem dele; KAM-653: o `gestao`
+        self.assertEqual(resumo["servicos"], 48)  # KAM-575: o `copia-base` e a imagem dele; KAM-653: o `gestao`; KAM-654: o `gestao-porteiro`
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
