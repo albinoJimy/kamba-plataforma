@@ -21,6 +21,8 @@ from typing import Any, Final
 from ...escolhas import Aberta, Opcao, diz_uma_posicao, frase_limpa, traduzir
 from ...meios_da_encomenda import MeioPorMudar, MeiosDaEncomenda
 from ...saida import (
+    OPCAO_VER_O_MENU,
+    PREFIXO_DE_ABRIR,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DO_MEIO,
@@ -128,6 +130,36 @@ async def ha_outro_meio(deps: Dependencias, estado: Mapping[str, Any], order_id:
         return False
 
 
+async def como_se_paga(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-681. A quem pergunta como se paga sem ter pedido: os meios da loja, e que os dados vem com ele.
+
+    **Nunca um IBAN solto**: o dinheiro entrava sem encomenda a que pertenca, e fora dos limites. Sem a lista
+    (o COM em baixo, a escolha desligada), diz-se o resto.
+    """
+    from .linhas import carrinho_vivo  # le as encomendas, que leem este ficheiro
+
+    meios: tuple[str, ...] = ()
+    if deps.meios and deps.meios_da_encomenda is not None:
+        try:
+            meios = await asyncio.to_thread(
+                deps.meios_da_encomenda.da_loja,
+                tenant_id=str(estado["tenant_id"]),
+                contact_id=str(estado["contact_id"]),
+                turn_id=str(estado["turn_id"]),
+            )
+        except MeioPorMudar:
+            pass
+    partes = [TEXTOS_DOS_MEIOS["paga_se_com"], *(f"- {MEIO_POR_EXTENSO[m]}" for m in meios)] if meios else []
+    resposta = _resposta_estatica("\n".join((*partes, TEXTOS_DOS_MEIOS["os_dados_vem_com_o_pedido"])))
+    vivo = carrinho_vivo(deps, estado)
+    if vivo is not None:
+        continuar: tuple[str, ...] = (f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}",)
+    else:
+        continuar = (OPCAO_VER_O_MENU,) if deps.menu_de_entrada else ()
+    resposta["draft"]["botoes"] = (*continuar, BOTAO_HUMANO)
+    return resposta
+
+
 async def mudar_de_meio(
     deps: Dependencias, estado: Mapping[str, Any], order_id: str, meio: str | None
 ) -> dict[str, Any]:
@@ -179,6 +211,7 @@ def _dizer(texto: str, *botoes: str) -> dict[str, Any]:
 
 
 __all__ = [
+    "como_se_paga",
     "encomenda_do_toque",
     "escreveu_um_meio",
     "ha_outro_meio",

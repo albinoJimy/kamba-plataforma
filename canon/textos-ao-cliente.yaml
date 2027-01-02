@@ -750,6 +750,12 @@ textos:
     accao_seguinte: "tocar em «Falar com um colega» ou responder sim"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_ASSUNTOS.dia_da_entrega"
+  - id: vendedor_paga_se_depois
+    texto: "Paga-se depois de registar o pedido: os dados para pagar vêm com ele. Para continuar, toque numa destas opções."
+    accao_seguinte: "tocar numa opção da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.paga_se_depois"
+
   - id: vendedor_dia_com_a_loja
     texto: "O dia e a hora da entrega são com a loja, e eu não os posso marcar. O pedido ainda não ficou registado: para continuar, escolha uma destas opções."
     accao_seguinte: "escolher uma opção da mesma mensagem"
@@ -805,6 +811,7 @@ textos:
   # `KAMBA_PONTOS_DE_LEVANTAMENTO`. As linhas «Levantar em:», «Morada:», «Horário:», «Contacto da
   # loja:» e «Previsão para levantar:» sao *facts* da loja (dicionario §3.97), e nao textos daqui.
   # Tambem a «Fechado a 25 de Dezembro» dos dias marcados (KAM-474, §3.108), aprovada pelo fundador a 2026-12-25.
+  # E a «Agora está aberto, até às 18h00», que se calcula do horário (KAM-681, *proposta*).
   - id: vendedor_qual_ponto
     texto: "Onde quer levantar o pedido? Escolha o ponto na lista."
     accao_seguinte: "escolher um ponto na lista da mesma mensagem"
@@ -916,6 +923,19 @@ textos:
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.sem_meios"
+
+  # KAM-681. *Proposta*, por aprovar.
+  - id: vendedor_meio_paga_se_com
+    texto: "Nesta loja pode pagar com:"
+    accao_seguinte: "registar o pedido, como diz a frase seguinte da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.paga_se_com"
+
+  - id: vendedor_meio_os_dados_vem_com_o_pedido
+    texto: "Registe primeiro o pedido aqui: os dados para pagar vêm com ele."
+    accao_seguinte: "abrir o carrinho ou ver os produtos, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.os_dados_vem_com_o_pedido"
 
   - id: vendedor_meio_nao_ha_outra
     texto: "Este pedido não tem outra forma de pagamento. Prefere falar com um colega da loja?"
@@ -1676,6 +1696,12 @@ textos:
     accao_seguinte: "tocar em «Levantar na loja» ou em «Entrega ao domicílio»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.qual_modalidade"
+
+  - id: vendedor_entrega_nao_entrega
+    texto: "Esta loja não faz entregas. O pedido levanta-se na loja."
+    accao_seguinte: "confirmar o pedido, ou escolher o ponto de levantamento"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.nao_entrega"
 
   - id: vendedor_entrega_so_levantamento
     texto: "O pedido levanta-se na loja."

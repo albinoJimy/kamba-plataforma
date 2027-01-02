@@ -17,7 +17,8 @@ from k3s_staging import aplicar, conversa, jornada, navegabilidade
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 #: Serve a todas as frases e percursos: tem artigo, preco, botoes e horario.
-BOA = {"id": "r", "texto": "Carregador Cabo Fone, Pedido KMB1AA, 2 500 Kz. Entrega. Aberto das 8h. Escreva.",
+BOA = {"id": "r", "texto": "Carregador Cabo Fone, Pedido KMB1AA, 2 500 Kz. Esta loja não faz entregas. Agora está aberto. Valor a transferir: 1 Kz. "
+                "Pode pagar até: amanhã. Escreva.",
        "opcoes": {"Confirmar": "confirm:1", "Ver como pagar": "pagar:KMB1AA", "Menu": "menu:ver", "Ver o carrinho": "cart:abrir:1"}}
 
 

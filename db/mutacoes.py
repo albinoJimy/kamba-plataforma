@@ -15239,6 +15239,39 @@ MUTACOES = [
      "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-681, em `test_perguntas_directas.py`.
+    ("perguntas directas: sem pedido nao diz os meios", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '        if decidido(delta) == PAGAR:\n', '        if False:\n', AGR_UNIT),
+    ("perguntas directas: o numero escrito nao conta", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'abertas is None or numero_do_pedido(_texto_do_turno(estado)) is not None:', 'abertas is None:', AGR_UNIT),
+    ("perguntas directas: a leitura que falhou diz que nao ha pedido", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '            if abertas is None or numero_do_pedido(', '            abertas = abertas or []\n            if numero_do_pedido(', AGR_UNIT),
+    ("perguntas directas: da os dados de outro que nao o da conversa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '[n for n in pagaveis if n == em_conversa] if em_conversa else pagaveis', '([n for n in pagaveis if n == em_conversa] or pagaveis)', AGR_UNIT),
+    ("perguntas directas: com varios da os do primeiro", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'if len(deste) != 1 or', 'if not deste or', AGR_UNIT),
+    ("perguntas directas: o modelo da os dados", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     ' or assunto_do_turno(estado) != PAGAR:', ':', AGR_UNIT),
+    ("perguntas directas: o meio perguntado da os dados do pedido", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '                if any(e.estado == POR_PAGAR for e in abertas):\n', '                if False:\n', AGR_UNIT),
+    ("perguntas directas: quem pergunta ate quando recebe os dados", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     'deps.consulta_da_encomenda or not pede_os_dados(estado):', 'deps.consulta_da_encomenda:', AGR_UNIT),
+    ("perguntas directas: paga outra vez quem a loja recusou", "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
+     'not in (EM_VERIFICACAO, *A_TENTAR)', 'not in (EM_VERIFICACAO,)', AGR_UNIT),
+    ("perguntas directas: quem escreveu fica sem as saidas do pedido", "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
+     'return await _com_saidas(estado, encomenda, resposta) if por_escrito else resposta', 'return resposta', AGR_UNIT),
+    ("perguntas directas: nao diz que os dados vem com o pedido", "services/agr/src/kamba_agr/verticais/vendedor/meios.py",
+     '(*partes, TEXTOS_DOS_MEIOS["os_dados_vem_com_o_pedido"])', '(*partes, TEXTOS_DOS_MEIOS["paga_se_com"])', AGR_UNIT),
+    ("perguntas directas: sem zonas cala que nao entrega", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     '"nao_entrega" if sabe_se_entrega', '"nao_entrega" if False', AGR_UNIT),
+    ("perguntas directas: sem o saber diz que nao entrega", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     '"nao_entrega" if sabe_se_entrega', '"nao_entrega" if True', AGR_UNIT),
+    ("perguntas directas: a loja aberta fica sem a hora a que fecha", "services/agr/src/kamba_agr/tls/levantamento.py",
+     'if abre <= hora < fim), None)\n    if fecha', 'if abre < hora < fim), None)\n    if fecha', AGR_UNIT),
+    ("perguntas directas: a loja perguntada nao diz se esta aberta", "services/agr/src/kamba_agr/tls/get_store_info.py",
+     'se_esta_aberto=True', 'se_esta_aberto=False', AGR_UNIT),
+    ("perguntas directas: abertos agora nao pergunta pela loja", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     '(?:estao|tao|loja(?: esta| ta)?) abert[oa]s?', '(?:estao) abertxs', AGR_UNIT),
     # KAM-674, em `test_afinal_sao_tres.py`.
     ("afinal sao tres: volta a perguntar quantas", "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py",
      '    if corrigida is not None and not corrigida.acima:\n', '    if False:\n', AGR_UNIT),
@@ -17682,6 +17715,7 @@ FORA_DO_AGR_UNIT = (
     "test_volta_depois_da_retencao",
     "test_voltar",  # KAM-671
     "test_afinal_sao_tres",  # KAM-674
+    "test_perguntas_directas",  # KAM-681
 )
 
 

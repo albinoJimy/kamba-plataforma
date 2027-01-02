@@ -733,9 +733,9 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         KAM-598 a 1.30.1 (a morada por confirmar e o artigo que falta), o KAM-362 a 1.31.0 (as `fotos_vistas`),
         o KAM-646 a 1.31.1 (a morada de quem passou por levantar, e o pedido ja registado), o KAM-675 a
         1.31.2 (a pergunta «recebeu?» na consulta), o KAM-670 a 1.31.3 (o que a loja
-        vende) e o KAM-679 a 1.31.4 (a lista de quantidades sem numero).
+        vende), o KAM-679 a 1.31.4 (a lista de quantidades sem numero) e o KAM-681 a 1.31.5 (como se paga, por escrito).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.31.4")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.31.5")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

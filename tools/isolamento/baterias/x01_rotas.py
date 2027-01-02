@@ -927,6 +927,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/order-contact",
     "rota:com:api/interna:apiInterna:POST:/internal/order-payment-reference",
     "rota:com:api/interna:apiInterna:POST:/internal/change-payment-method",
+    "rota:com:api/interna:apiInterna:POST:/internal/payment-methods",
     "rota:com:api/interna:apiInterna:POST:/internal/store-settings",
     "rota:com:api/interna:apiInterna:POST:/internal/update-store-setting",
     "rota:com:api/interna:apiInterna:POST:/internal/import-catalog",

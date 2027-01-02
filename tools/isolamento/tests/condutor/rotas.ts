@@ -1743,6 +1743,7 @@ const ROTAS_DO_COM = [
   "/internal/order-contact",
   "/internal/order-payment-reference",
   "/internal/change-payment-method",
+  "/internal/payment-methods",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
@@ -2075,6 +2076,10 @@ function operacoesDeEnsaioDoCom(
         ctx,
         valorDeA({ orderId: ORDER_DE_A, numeroPublico: canarioDeA, meio: "transferencia", meios: ["transferencia"], mudou: false }),
       );
+    },
+    // KAM-681: por onde se paga na loja. O canario de A vai na lista, que e tudo o que a rota leva.
+    async meiosDaLoja(ctx: unknown) {
+      return servir("meiosDaLoja", ctx, valorDeA({ meios: [canarioDeA] }));
     },
     // KAM-440: a encomenda de uma intencao. O canario de A vai no numero publico.
     async situacaoDaIntencao(ctx: unknown) {
@@ -2584,6 +2589,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
     }
+    if (rota === "/internal/payment-methods") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/order-by-intent") return { contact_id: CONTACTO_DE_A, draft_id: "rascunho-de-a", draft_version: 1 };
     if (rota === "/internal/cancel-order") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A };
     if (rota === "/internal/resolve-cancellation") return { cancelamento_id: ORDER_DE_A, aceite: false };
@@ -2685,6 +2691,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
+    if (rota === "/internal/payment-methods") return { contact_id: contactoDeB };
     if (rota === "/internal/order-by-intent") return { contact_id: contactoDeB, draft_id: `rascunho-${canario}`, draft_version: 1 };
     if (rota === "/internal/cancel-order") return { order_id: canario, contact_id: contactoDeB };
     if (rota === "/internal/resolve-cancellation") return { cancelamento_id: contactoDeB, aceite: true };

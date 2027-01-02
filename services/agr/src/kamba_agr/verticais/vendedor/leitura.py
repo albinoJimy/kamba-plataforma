@@ -226,6 +226,8 @@ _REGRAS_DE_INTENCAO: Final = (
      r"|^\W*(?:(?:nao|sim|mas|entao|eu|ok|por favor)\W+)*(?:prefiro|preferia|quero|queria) (?:um |uma )?(?:pessoa|humano|gente|colega)"
      r"(?: (?:de verdade|verdadeira|real|da loja|por favor))*\W*$"),
     ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"
+    # KAM-681. «tão abertos agora?», «já abriram?». Uma caixa que veio aberta nao e a loja.
+    r"|\b(?:estao|tao|loja(?: esta| ta)?) abert[oa]s?\b|^\W*(?:(?:ja|ainda) )?(?:esta|ta) abert[oa]\b|\b(?:ja abriram|ja abriu a loja)\b"
     # «Onde ficam os cabos?» e de um artigo, e nao da loja.
     r"|\bonde (?:e que )?(?:voces )?ficam(?: voces| as lojas)?\W*$|\b(?:voces )?ficam onde\W*$"),
     # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige

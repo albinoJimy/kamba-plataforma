@@ -150,6 +150,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-674](tickets/KAM-674.md) | «Afinal são 3» muda a quantidade, e «uns fones» encontra os auriculares | fix | S | P2 | KAM-583 |
 | [KAM-679](tickets/KAM-679.md) | A quantidade toca-se numa lista também nos produtos sem quantidade garantida, sem dizer quantos há | fix | S | P1 | KAM-458 |
 | [KAM-680](tickets/KAM-680.md) | As instruções de pagamento não esperam por uma resposta que já se sabe que não sai | fix | S | P3 | KAM-492 |
+| [KAM-681](tickets/KAM-681.md) | As perguntas directas têm resposta directa | fix | M | P1 | KAM-397, KAM-400, KAM-583 |
 
 ---
 
