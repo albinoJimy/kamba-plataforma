@@ -34,12 +34,12 @@ export interface ValorConfigurado<T> {
 export interface ConfiguracaoDoNivel {
   /** O tecto por pedido, em unidade menor (cêntimos de AOA). */
   readonly tectoPedidoMinor: ValorConfigurado<bigint>;
-  /** O nível 2 é do K2/selo, que é das Clusters: no Piloto não se atribui. */
+  /** O recálculo pode pôr uma loja neste nível? O 2 ainda não: pede o registo da visita à loja (KAM-677). */
   readonly atribuivel: boolean;
 }
 
 export interface PatamaresDeHistorico {
-  /** Pedidos elegíveis para subir do nível 0 ao 1. */
+  /** Pedidos elegíveis para subir ao nível. */
   readonly pedidosParaSubir: ValorConfigurado<number>;
   /** Compradores distintos entre esses pedidos. */
   readonly compradoresDistintos: ValorConfigurado<number>;
@@ -55,10 +55,15 @@ export interface ConfiguracaoDaConfianca {
   /** `AAAA-MM-DD.N`; a forma do `trust_level_versao_config_ck`. */
   readonly versao: string;
   readonly niveis: Readonly<Record<NivelDeConfianca, ConfiguracaoDoNivel>>;
+  /** Do nível 0 ao 1. */
   readonly patamares: PatamaresDeHistorico;
+  /** Do nível 1 ao 2, além da visita à loja (KAM-439). Próprios: calibrar uns não mexe nos outros. */
+  readonly patamaresDoNivel2: PatamaresDeHistorico;
 }
 
 const BLOCO = "specs/EPIC-09 bloco KAM-096";
+/** As 20 vendas são do fundador (2027-01-02); o resto é leitura nossa. Sem medição por trás: calibram-se no Piloto, e continuam `proposta`. */
+const DECISAO_DO_NIVEL_2 = "specs/tickets/KAM-439.md, decisões do fundador de 2026-12-23 e 2027-01-02";
 
 function proposta<T>(valor: T, fonte: string = BLOCO): ValorConfigurado<T> {
   return { valor, origem: "proposta", calibradoEm: null, fonte };
@@ -73,9 +78,13 @@ function proposta<T>(valor: T, fonte: string = BLOCO): ValorConfigurado<T> {
  * `registry/plans.yaml`. Os 5 pedidos, os 30 dias e os 10 000 Kz são do
  * critério 3; os 3 compradores distintos são o endurecimento que o critério 4
  * propõe; os 14 dias são a janela anti-fraude do critério 3.
+ *
+ * O nível 2 pede uma visita registada à loja e 20 pedidos a 10 compradores em 60 dias. A janela anti-fraude e o valor
+ * mínimo são os do nível 1, que é a leitura proposta no KAM-439. **Fica fechado** (`atribuivel: false`, e a
+ * `trust_level_piloto_ck` na base) até o KAM-677 registar visitas.
  */
 export const CONFIGURACAO_DA_CONFIANCA: ConfiguracaoDaConfianca = {
-  versao: "2026-11-16.1",
+  versao: "2027-01-02.1",
   niveis: {
     0: { tectoPedidoMinor: proposta(5_000_000n), atribuivel: true },
     1: { tectoPedidoMinor: proposta(15_000_000n), atribuivel: true },
@@ -85,6 +94,14 @@ export const CONFIGURACAO_DA_CONFIANCA: ConfiguracaoDaConfianca = {
     pedidosParaSubir: proposta(5),
     compradoresDistintos: proposta(3),
     janelaMovelDias: proposta(30),
+    janelaAntiFraudeDias: proposta(14),
+    valorMinimoMinor: proposta(1_000_000n),
+  },
+  patamaresDoNivel2: {
+    pedidosParaSubir: proposta(20, DECISAO_DO_NIVEL_2),
+    compradoresDistintos: proposta(10, DECISAO_DO_NIVEL_2),
+    // shortcut: 60 + 14 dias ficam a 16 dos 90 em que se apaga o recibo que dá a independência (`events_consumed`); revê-se ao alargar.
+    janelaMovelDias: proposta(60, DECISAO_DO_NIVEL_2),
     janelaAntiFraudeDias: proposta(14),
     valorMinimoMinor: proposta(1_000_000n),
   },
@@ -117,9 +134,8 @@ function inteiroPositivo(nome: string, v: ValorConfigurado<number>): void {
  * Recusa uma configuração que a base recusaria, ou que subiria sem sentido.
  *
  * Os tectos são inteiros positivos e **crescem** com o nível — um nível acima
- * com tecto menor era uma subida que limitava mais —, o nível 2 não é
- * atribuível no Piloto, e a janela móvel é maior do que a anti-fraude: com as
- * duas iguais, nenhum pedido maduro cabia na janela.
+ * com tecto menor era uma subida que limitava mais —, e a janela móvel é
+ * maior do que a anti-fraude: com as duas iguais, nenhum pedido maduro cabia na janela.
  */
 export function validarConfiguracao(c: ConfiguracaoDaConfianca): ConfiguracaoDaConfianca {
   if (!VERSAO.test(c.versao)) {
@@ -134,25 +150,26 @@ export function validarConfiguracao(c: ConfiguracaoDaConfianca): ConfiguracaoDaC
     }
     anterior = t.valor;
   }
-  if (c.niveis[2].atribuivel) {
-    throw new ConfiguracaoInvalidaError("nivel 2: nao e atribuivel no Piloto (K2/selo, Clusters)");
-  }
-  const p = c.patamares;
-  inteiroPositivo("pedidosParaSubir", p.pedidosParaSubir);
-  inteiroPositivo("compradoresDistintos", p.compradoresDistintos);
-  inteiroPositivo("janelaMovelDias", p.janelaMovelDias);
-  inteiroPositivo("janelaAntiFraudeDias", p.janelaAntiFraudeDias);
-  origemCoerente("valorMinimoMinor", p.valorMinimoMinor);
+  patamaresValidos("patamares", c.patamares);
+  patamaresValidos("patamaresDoNivel2", c.patamaresDoNivel2);
+  return c;
+}
+
+function patamaresValidos(nome: string, p: PatamaresDeHistorico): void {
+  inteiroPositivo(`${nome}.pedidosParaSubir`, p.pedidosParaSubir);
+  inteiroPositivo(`${nome}.compradoresDistintos`, p.compradoresDistintos);
+  inteiroPositivo(`${nome}.janelaMovelDias`, p.janelaMovelDias);
+  inteiroPositivo(`${nome}.janelaAntiFraudeDias`, p.janelaAntiFraudeDias);
+  origemCoerente(`${nome}.valorMinimoMinor`, p.valorMinimoMinor);
   if (p.valorMinimoMinor.valor <= 0n) {
-    throw new ConfiguracaoInvalidaError("valorMinimoMinor: tem de ser positivo");
+    throw new ConfiguracaoInvalidaError(`${nome}.valorMinimoMinor: tem de ser positivo`);
   }
   if (p.compradoresDistintos.valor > p.pedidosParaSubir.valor) {
-    throw new ConfiguracaoInvalidaError("compradoresDistintos: nao pode exceder os pedidos para subir");
+    throw new ConfiguracaoInvalidaError(`${nome}.compradoresDistintos: nao pode exceder os pedidos para subir`);
   }
   if (p.janelaMovelDias.valor <= p.janelaAntiFraudeDias.valor) {
-    throw new ConfiguracaoInvalidaError("janelaMovelDias: tem de exceder a janela anti-fraude");
+    throw new ConfiguracaoInvalidaError(`${nome}.janelaMovelDias: tem de exceder a janela anti-fraude`);
   }
-  return c;
 }
 
 /** Uma linha da tabela de limites com origem (critério 8). */
@@ -173,13 +190,16 @@ export function tabelaDeLimites(c: ConfiguracaoDaConfianca = CONFIGURACAO_DA_CON
     calibradoEm: v.calibradoEm,
     fonte: v.fonte,
   });
-  const p = c.patamares;
+  const patamares = (prefixo: string, p: PatamaresDeHistorico): readonly LinhaDeLimite[] => [
+    linha(`${prefixo}pedidos_para_subir`, p.pedidosParaSubir),
+    linha(`${prefixo}compradores_distintos`, p.compradoresDistintos),
+    linha(`${prefixo}janela_movel_dias`, p.janelaMovelDias),
+    linha(`${prefixo}janela_anti_fraude_dias`, p.janelaAntiFraudeDias),
+    linha(`${prefixo}valor_minimo_minor`, p.valorMinimoMinor),
+  ];
   return [
     ...NIVEIS_DE_CONFIANCA.map((n) => linha(`nivel_${n}.tecto_pedido_minor`, c.niveis[n].tectoPedidoMinor)),
-    linha("pedidos_para_subir", p.pedidosParaSubir),
-    linha("compradores_distintos", p.compradoresDistintos),
-    linha("janela_movel_dias", p.janelaMovelDias),
-    linha("janela_anti_fraude_dias", p.janelaAntiFraudeDias),
-    linha("valor_minimo_minor", p.valorMinimoMinor),
+    ...patamares("", c.patamares),
+    ...patamares("nivel_2.", c.patamaresDoNivel2),
   ];
 }

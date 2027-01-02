@@ -31,11 +31,13 @@
 # `platform.module_test_prices`, sem deploy.
 #
 # ---------------------------------------------------------------------------
-# PORQUE E QUE SO HA UM PLANO.
+# OS DOIS PLANOS DO VENDEDOR.
 #
-# `free` e o unico nome de plano com fonte: e o `DEFAULT` da coluna que o cria,
+# `vendedor` e o plano pago (KAM-439, decisao do fundador de 2026-12-23), com o
+# nome que a linha da base ja tem no `platform.price_book` (revisao `0208`).
+# Com `free`, sao os unicos dois nomes com fonte. `free` e o `DEFAULT` da coluna que o cria,
 # `plano text NOT NULL DEFAULT 'free'` (revisao `0001`, `platform.tenants`).
-# Todos os outros nomes que se escrevessem aqui — `basico`, `pro` — seriam
+# Os outros nomes que se escrevessem aqui — `basico`, `pro` — seriam
 # inventados, e um nome inventado passa a ser citado como se fosse decisao.
 # A lista fechada de planos vive neste ficheiro (dicionario §3.2, emenda 1.17:
 # `tenants.plano` tem `CHECK` de FORMA e nao de dominio), pelo que acrescentar
@@ -54,7 +56,7 @@
 #     KAM-096: «**0** = 5.000.000 (50.000 Kz, inicial)», e «o tecto inicial e o
 #     **menor** dos dois: 50.000 Kz». Os niveis seguintes do mesmo criterio —
 #     15 000 000 (150 000 Kz, K1 completo) e 50 000 000 (500 000 Kz, K2/selo,
-#     **nao atribuivel no Piloto**) — NAO se escrevem aqui: sao o tecto de
+#     que o KAM-439 abre a quem vem do nivel 1) — NAO sao destes valores: sao o tecto de
 #     CONFIANCA, que sobe por historico independente (`trust_level`) e nao por
 #     plano, e `platform.ten_consumir` recebe-o em `p_limite`, que so desce.
 #
@@ -67,7 +69,7 @@
 # por janela — esta em `registry/entitlement_keys.schema.json`, e e la que se
 # le qual delas `platform.ten_consumir` pode consumir.
 
-version: 1.0.0
+version: 1.1.0
 
 plans:
   free:
@@ -88,6 +90,31 @@ plans:
           # tecto por janela (dia) — sem fonte, exemplo: 200 000 Kz
           manual_daily_max_minor: 20000000
           # tecto por janela (24 h, por contacto) — sem fonte, exemplo: 2 pedidos
+          manual_max_por_contacto_24h: 2
+
+  # O plano pago (KAM-439). Os valores sao decisao do fundador de 2026-12-23, para o
+  # Piloto, e continuam `hipotese_nao_validada`: nenhum foi medido. **Nao chegam para
+  # vender a 500 000 Kz**: vale o menor entre este e o tecto de confianca da loja, e
+  # toda a loja nasce no nivel 0. A MENSALIDADE (45 000 Kz) esta no `price_book`
+  # (revisao `0208`) e so la: o `preco_teste_minor` e dos modulos de entrada, e o
+  # gate 3b recusa-o aqui.
+  vendedor:
+    estado: hipotese_nao_validada
+    nota: "O plano pago do Vendedor (KAM-439). Os mesmos contadores do `free`, com os tectos de pagamento mais altos. Nao traz marcacoes: o plano com `servicos` espera pela decisao do fundador."
+    entitlements:
+      - modulo: vendedor
+        ativo: true
+        limites:
+          # contador por periodo — o do `free`: nada se decidiu para o plano pago
+          msgs_ai_mes: 1000
+          # tectos por pedido — fundador, 2026-12-23: 500 000 Kz
+          valor_max_pedido_minor: 50000000
+          manual_max_minor: 50000000
+          # limiar de dupla verificacao — igual ao do `free` (KAM-433): 20 000 Kz
+          manual_dupla_acima_minor: 2000000
+          # tecto por janela (dia) — fundador, 2026-12-23: 2 000 000 Kz, so as confirmadas a mao
+          manual_daily_max_minor: 200000000
+          # tecto por janela (24 h, por contacto) — fica como esta ate o fundador dizer
           manual_max_por_contacto_24h: 2
 
   # ---------------------------------------------------------------------------

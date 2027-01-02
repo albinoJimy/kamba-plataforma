@@ -427,6 +427,8 @@ CAPACIDADE_SQL = "packages/core-ts/src/capacidade/sql.ts"
 #: `db/tests_pagamentos/test_tecto_de_confianca.py` e o
 #: `db/tests_lote/test_confianca_concorrencia.py`.
 REV_CONFIANCA = _revisao_por_glob("*_confianca_gradual.py")
+REV_PLANO = _revisao_por_glob("*_plano_de_uma_loja.py")
+TECTO_DA_ENCOMENDA = "services/com/src/orders/tecto.ts"
 #: KAM-098: a revisao do off-boarding, pela razao da do Catalogo AI — o numero
 #: (`0068`, sobre a `0067` do KAM-200) fixou-o a integracao. O ensaio que a prova e o
 #: `db/tests/test_offboarding.py`, e o fim-a-fim do CHR o
@@ -15763,6 +15765,23 @@ MUTACOES = [
      "          CONSTRAINT trust_level_piloto_ck CHECK (nivel < 2),\n",
      "",
      "tests"),
+    # Os de `test_uma_pessoa_muda_o_plano.py`.
+    ("plano: o que e da loja perde-se ao mudar de plano", REV_PLANO,
+     "SET limites = e.limites || v_limites",
+     "SET limites = v_limites",
+     "tests_pagamentos"),
+    ("plano: quem paga volta ao plano gratuito", REV_PLANO,
+     "ELSIF p_plano = 'free' AND EXISTS",
+     "ELSIF false AND EXISTS",
+     "tests_pagamentos"),
+    ("trust: no plano pago a burla provavel mede so o plano", "packages/core-ts/src/trust/sql.ts",
+     "(SELECT n.tecto_pedido_minor FROM platform.trust_level n WHERE n.tenant_id = $1)",
+     "NULL::bigint",
+     "tests_pagamentos"),
+    ("encomenda: a criacao nao mede o nivel da loja", TECTO_DA_ENCOMENDA,
+     "AND tecto_pedido_minor >= $2::bigint",
+     "AND $2::bigint > 0",
+     "tests_pagamentos"),
     # A aplicacao muda o proprio tecto (adversarial f):
     # `test_a_aplicacao_nao_escreve_nem_le_o_motivo`.
     ("confianca: a aplicacao escreve o tecto", REV_CONFIANCA,

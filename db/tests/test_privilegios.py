@@ -4820,6 +4820,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.mensalidade_aprovar": {"kamba_breakglass"},
     "platform.mensalidade_acrescentar": {"kamba_breakglass"},
     "platform.mensalidade_acabar": {"kamba_breakglass"},
+    # KAM-439: o plano de uma loja.
+    "platform.loja_mudar_plano": {"kamba_breakglass"},
     "platform.mensalidade_avisado": {"kamba_breakglass"},
     # KAM-605: o dono diz que transferiu, e uma pessoa responde.
     "platform.mensalidade_declarar": {"kamba_app"},

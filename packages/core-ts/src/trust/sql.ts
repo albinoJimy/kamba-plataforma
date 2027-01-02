@@ -249,12 +249,18 @@ export const SQL_PEDIDO_E_COMPRADOR = `
    WHERE o.tenant_id = $1 AND o.id = $2
 `;
 
-/** A activação e o tecto por pedido do tenant (o menor dos entitlements activos). */
+/**
+ * A activação e o tecto por pedido do tenant: o menor entre os entitlements activos e o nível de confiança, que é o que ele
+ * consegue cobrar. Só com o do plano, uma loja nova no plano pago nunca chegava aos 80 % da `burlaProvavel` (KAM-439).
+ * O `least` ignora o `NULL` de quem não tem nível.
+ */
 export const SQL_TENANT_E_TECTO = `
   SELECT t.primeira_activacao_at,
-         (SELECT min((e.limites ->> 'valor_max_pedido_minor')::bigint)
-            FROM platform.entitlements e
-           WHERE e.tenant_id = $1 AND e.ativo AND e.limites ? 'valor_max_pedido_minor') AS tecto
+         least(
+           (SELECT min((e.limites ->> 'valor_max_pedido_minor')::bigint)
+              FROM platform.entitlements e
+             WHERE e.tenant_id = $1 AND e.ativo AND e.limites ? 'valor_max_pedido_minor'),
+           (SELECT n.tecto_pedido_minor FROM platform.trust_level n WHERE n.tenant_id = $1)) AS tecto
     FROM platform.tenants t
    WHERE t.id = $1
 `;

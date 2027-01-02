@@ -879,6 +879,13 @@ funcoes:
       o preco, o modulo sem preco e o total que nao bate com o que a pessoa viu. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_cobra_a_mensalidade.py`.
 
+  - funcao: platform.loja_mudar_plano(p_loja uuid, p_plano text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Muda o plano de uma loja, `free` ou `vendedor`, e os limites do modulo `vendedor` (KAM-439). Os numeros vao escritos na funcao, e quem a
+      chama nao os escolhe. So o tenant do contexto. O tecto de confianca nao muda. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_muda_o_plano.py`.
+
   - funcao: platform.mensalidade_acabar(p_loja uuid, p_item uuid, p_motivo text, p_operador text)
     adr: ADR-013
     razao: >-

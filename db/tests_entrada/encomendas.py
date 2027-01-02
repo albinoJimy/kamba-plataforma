@@ -75,6 +75,8 @@ class EncomendasDoCom(ComBase):
         """Uma loja com uma unidade em stock. Os pedidos seguintes sao dela."""
         self.tenant = factories.tenant(self.cursor)
         factories.entitlement(self.cursor, self.tenant, modulo="pagamentos", limites={"manual_max_minor": TECTO})
+        # Sem nivel de confianca a loja nao cria encomendas (KAM-439).
+        factories.confianca(self.cursor, self.tenant, tecto=TECTO)
         self.contacto = factories.contacto(self.cursor, self.tenant)
         self.cursor.execute(
             "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, stock_modo, "
