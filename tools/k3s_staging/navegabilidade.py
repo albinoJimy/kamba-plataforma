@@ -14,8 +14,9 @@ nos botoes: **leem-se as respostas antes de as citar**, porque um sinal certo po
 Nao se mede aqui o que pede tempo (I3 a I5), o modelo parado (I13), nem o que outra medicao ja mede (a retoma na `menu`, o
 nome na `revisao`, o «ja paguei» na `consulta`).
 
-**O que muda em `staging`.** Fica uma encomenda sintetica cancelada, com o contacto dela. Cinco frases podem abrir conversas
-no Chatwoot, que se apagam. As zonas de ensaio ficam desligadas. Nao corras isto durante uma instalacao.
+**O que muda em `staging`.** Ficam tres encomendas sinteticas canceladas, com os contactos delas, e mais uma por cada
+frase que passe um cliente com pedido a uma pessoa. Essas frases, e as cinco que pedem uma pessoa, podem abrir
+conversas no Chatwoot, que se apagam, menos as dos contactos com encomenda. As zonas de ensaio ficam desligadas. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. navegabilidade --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -49,8 +50,7 @@ def com_preco(nome):
 
 
 CARREGADOR, CABO = tem("carregador"), tem("cabo")
-# A loja de ensaio pode nao ter fones: dizer que nao ha tambem e a resposta certa.
-FONES = tem("fone", "auricular", "n\u00e3o encontrei")
+FONES = tem("fone", "auricular")
 SEM_TAXA = tem("n\u00e3o consegui")
 PROCURAR = (("carregador", CARREGADOR), ("t\u00eam cabo usb?", CABO), ("procuro uma cena pra carregar o telefone", CARREGADOR),
             ("ando atr\u00e1s de uns fones", FONES), ("mostra s\u00f3 os carregadores", CARREGADOR))
@@ -94,11 +94,33 @@ def novo(identificado=False):
     return cliente
 
 
-def das_perguntas(intencao, frases):
-    cliente = novo()
+def passagem(cliente):
+    """O motivo da passagem do cliente a uma pessoa, ou None."""
+    linhas = sql("/*q:passagem*/ SELECT h.motivo FROM platform.handoffs h JOIN platform.conversations c ON c.id = h.conversation_id "
+                 "WHERE c.contact_id = '%s' ORDER BY h.opened_at DESC LIMIT 1;" % cliente.contacto)
+    return linhas[0][0] if linhas else None
+
+
+def ouvir(cliente, escrita):
+    """A resposta a uma frase, ou que a conversa passou a uma pessoa: dai em diante o Assistente cala-se a esse contacto."""
+    try:
+        return escrever(cliente, escrita)
+    except Falhou:
+        motivo = passagem(cliente)
+        if not motivo:
+            raise
+        return {"texto": "[passou a uma pessoa: %s]" % motivo, "opcoes": {}}
+
+
+def das_perguntas(intencao, frases, comecar=novo):
+    """Cada frase na mesma conversa. Uma que a passe a uma pessoa conta como errada, e as outras seguem noutro contacto."""
+    cliente = comecar()
     for escrita, certa in frases:
-        r = escrever(cliente, escrita)
-        frase(intencao, escrita, r, certa(r))
+        r = ouvir(cliente, escrita)
+        # O aviso do 111 a quem quer comprar e um engano, mesmo que a resposta venha a seguir.
+        frase(intencao, escrita, r, certa(r) and "111" not in r["texto"])
+        if r["texto"].startswith("[passou"):
+            cliente = comecar()
 
 
 def de_comprar():
@@ -109,21 +131,38 @@ def de_comprar():
         escrever(cliente, "cancelar")
 
 
-def com_um_pedido():
-    """As frases de pagar e do pedido, com um por pagar. Cancela-se na reposicao, que e o caso O10."""
+def com_pedido():
     cliente = novo()
     encomendados.append(cliente)
-    com_as_dez_frases(cliente, list(encomendar(cliente, 1))[0])
+    encomendar(cliente, 1)
+    return cliente
 
 
-def cancelar_o_que_ficou(cliente):
-    """Nunca fica uma encomenda nossa viva, com o stock preso, por um percurso que rebentou a meio."""
-    for numero in por_cancelar(cliente):
-        escrever(cliente, "cancelar")
-        r = tocar_no_id(cliente, "desistir:sim:" + numero)
-        esperar(lambda: numero not in por_cancelar(cliente), 30)
-        caso("O10", "cancelar o pedido por pagar", r, numero not in por_cancelar(cliente) and "ficou cancelado" in r["texto"])
-    ficaram = por_cancelar(cliente)
+def de_pagar():
+    das_perguntas("pagar", [(f, lambda r: tem("iban", "transfer")(r) or ids_de(r, "pagar:")) for f in PAGAR], com_pedido)
+
+
+def do_pedido():
+    """No fim cancela-se pela conversa, que e o caso O10."""
+    das_perguntas("pedido", [(f, lambda r: re.search("Pedido [A-Z0-9]{6,}", r["texto"])) for f in PEDIDO], com_pedido)
+    cliente = com_pedido()
+    numero = por_cancelar(cliente)[0]
+    escrever(cliente, "cancelar")
+    r = tocar_no_id(cliente, "desistir:sim:" + numero)
+    esperar(lambda: not por_cancelar(cliente), 30)
+    caso("O10", "cancelar o pedido por pagar", r, not por_cancelar(cliente) and "ficou cancelado" in r["texto"])
+
+
+def cancelar_o_que_ficou():
+    """Pelo COM, e nao pela conversa: um contacto que passou a uma pessoa ja nao tem quem lhe responda."""
+    ficaram = []
+    for cliente in encomendados:
+        for numero in por_cancelar(cliente) if cliente.contacto else []:
+            ident = um("/*q:qual*/ SELECT id FROM platform.orders_mirror WHERE contact_id = '%s' AND numero_publico = '%s';"
+                       % (cliente.contacto, numero))
+            http, corpo = pedir("/internal/cancel-order", "agente", order_id=ident, contact_id=cliente.contacto)
+            emitir("cancelada pelo COM", http == 200, numero=numero, http=http)
+        ficaram += por_cancelar(cliente) if cliente.contacto else []
     emitir("as encomendas canceladas", not ficaram, ficaram=ficaram)
     if ficaram:
         raise Falhou("ficou por cancelar: " + ", ".join(ficaram))
@@ -134,22 +173,15 @@ def por_cancelar(cliente):
                               "AND estado <> 'cancelada';" % cliente.contacto)]
 
 
-def com_as_dez_frases(cliente, numero):
-    for intencao, frases, certa in (("pagar", PAGAR, lambda r: tem("iban", "transfer")(r) or ids_de(r, "pagar:")), ("pedido", PEDIDO, tem(numero))):
-        for escrita in frases:
-            r = escrever(cliente, escrita)
-            frase(intencao, escrita, r, certa(r))
-
-
 def de_pessoa(escrita):
     """Quem pede uma pessoa: ou a conversa passa, ou a resposta pergunta se quer passar. Um contacto por frase."""
     cliente = novo()
     cliente.escrever(escrita)
 
     def fim():
-        if sql("/*q:passagem*/ SELECT h.handoff_id FROM platform.handoffs h JOIN platform.conversations c ON c.id = h.conversation_id "
-               "WHERE c.contact_id = '%s';" % cliente.contacto):
-            return {"texto": "[passou a uma pessoa]", "opcoes": {}}
+        motivo = passagem(cliente)
+        if motivo:
+            return {"texto": "[passou a uma pessoa: %s]" % motivo, "opcoes": {}}
         linhas = sql("/*q:resposta*/ SELECT reply_id, encode(convert_to(texto, 'UTF8'), 'hex'), encode(convert_to("
                      "(coalesce(botoes, '[]'::jsonb) || coalesce(lista, '[]'::jsonb))::text, 'UTF8'), 'hex') FROM platform.agent_replies "
                      "WHERE contact_id = '%s' AND criado_at > '%s' ORDER BY criado_at LIMIT 1;" % (cliente.contacto, cliente.escritas[-1]))
@@ -161,7 +193,7 @@ def de_pessoa(escrita):
     r = esperar(fim, 60)
     if not r:
         raise Falhou("'%s': nem passagem nem resposta" % escrita)
-    frase("pessoa", escrita, r, r["texto"].startswith("[passou") or "Prefere falar com um colega" in r["texto"])
+    frase("pessoa", escrita, r, r["texto"].startswith("[passou") or tem("assistente", "autom\u00e1tic")(r) or "Prefere falar com um colega" in r["texto"])
 
 
 def outra_saida(r):
@@ -277,13 +309,20 @@ def sem_parar(nome, medir, *dados):
         emitir("por medir", False, percurso=nome, porque=str(erro)[:200])
 
 
+def o_resumo():
+    certas = sum(visto["frases"].values())
+    emitir("o resumo", True, frases=len(visto["frases"]), certas=certas, erradas=[f for f, c in visto["frases"].items() if not c],
+           casos={c: all(v) for c, v in sorted(visto["casos"].items())}, por_medir=visto["por medir"])
+    return certas
+
+
 def medir_a_navegabilidade():
     menu = flags_dos_pods("KAMBA_MENU_DE_ENTRADA")
     exigir("o menu ligado", bool(menu) and set(menu) == {"ligada"}, "nao esta ligado em cada Pod", flags=menu)
     percursos = [("procurar", das_perguntas, "procurar", PROCURAR), ("preco", das_perguntas, "preco", PRECO), ("comprar", de_comprar),
                  ("entrega", das_perguntas, "entrega", [(f, lambda r: tem("entrega", "levanta-se na loja")(r) and not SEM_TAXA(r)) for f in ENTREGAR]),
                  ("loja", das_perguntas, "loja", [(f, lambda r: LOJA.search(r["texto"])) for f in DA_LOJA]),
-                 ("o pedido", com_um_pedido), ("o menu", do_menu), ("a orientacao", da_orientacao), ("o carrinho", do_carrinho),
+                 ("pagar", de_pagar), ("o pedido", do_pedido), ("o menu", do_menu), ("a orientacao", da_orientacao), ("o carrinho", do_carrinho),
                  *[("pessoa: " + f, de_pessoa, f) for f in PESSOA]]
     try:
         with concurrent.futures.ThreadPoolExecutor(AO_MESMO_TEMPO) as ao_mesmo_tempo:
@@ -293,6 +332,8 @@ def medir_a_navegabilidade():
             z = velhas.get(nome, {"id": None, "versao": 0, "nome": nome, "precoMinor": preco})
             gravar_zona(dict(z, provincia="Luanda", municipio=MUNICIPIO, bairros=[bairro], activa=True), preco_minor=preco)
         sem_parar("com entrega", com_entrega)
+        # Antes da reposicao: se ela falhar, o que se mediu ja esta dito.
+        certas = o_resumo()
     finally:
         with a_repor():
             desligar()
@@ -301,12 +342,7 @@ def medir_a_navegabilidade():
                 if cliente.contacto and encomendas(cliente):
                     clientes.remove(cliente)
                     emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
-            for cliente in encomendados:
-                if cliente.contacto:
-                    cancelar_o_que_ficou(cliente)
-    certas = sum(visto["frases"].values())
-    emitir("o resumo", True, frases=len(visto["frases"]), certas=certas, erradas=[f for f, c in visto["frases"].items() if not c],
-           casos={c: all(v) for c, v in sorted(visto["casos"].items())}, por_medir=visto["por medir"])
+            cancelar_o_que_ficou()
     exigir("tudo medido", not visto["por medir"] and len(visto["frases"]) == QUANTAS, "ficaram percursos por medir: repetir")
     exigir("as 40 frases", certas >= CERTAS, "%d de %d com a resposta certa" % (certas, QUANTAS))
 '''

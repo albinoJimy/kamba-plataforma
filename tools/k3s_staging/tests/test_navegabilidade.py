@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import concurrent.futures
 import contextlib
+import itertools
 import json
 import re
 import unittest
@@ -16,17 +17,20 @@ from k3s_staging import aplicar, conversa, jornada, navegabilidade
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 #: Serve a todas as frases e percursos: tem artigo, preco, botoes e horario.
-BOA = {"id": "r", "texto": "Carregador Cabo Fone, pedido KMB1, 2 500 Kz. Entrega. Aberto das 8h. Escreva.",
-       "opcoes": {"Confirmar": "confirm:1", "Ver como pagar": "pagar:KMB1", "Menu": "menu:ver", "Ver o carrinho": "cart:abrir:1"}}
+BOA = {"id": "r", "texto": "Carregador Cabo Fone, Pedido KMB1AA, 2 500 Kz. Entrega. Aberto das 8h. Escreva.",
+       "opcoes": {"Confirmar": "confirm:1", "Ver como pagar": "pagar:KMB1AA", "Menu": "menu:ver", "Ver o carrinho": "cart:abrir:1"}}
 
 
 class Falhou(Exception):
     pass
 
 
+CONTACTOS = itertools.count()
+
+
 class Cliente:
     def __init__(self) -> None:
-        self.contacto, self.escritas = "c", ["agora"]
+        self.contacto, self.escritas = f"c{next(CONTACTOS)}", ["agora"]
 
     def consentir(self, _texto: str) -> None:
         pass
@@ -63,7 +67,7 @@ class TestGuiao(unittest.TestCase):
 
 
 class TestVeredicto(unittest.TestCase):
-    def _medir(self, erradas: int = 0, rebenta: str = "", cancela: bool = True) -> tuple[list[tuple[str, bool, dict[str, Any]]], str]:
+    def _medir(self, erradas: int = 0, rebenta: str = "", passa: str = "", cancela: bool = True) -> tuple[list[tuple[str, bool, dict[str, Any]]], str]:
         emitidos: list[tuple[str, bool, dict[str, Any]]] = []
         self.desligadas = 0
         faltam = [erradas]
@@ -73,7 +77,10 @@ class TestVeredicto(unittest.TestCase):
             if not certo:
                 raise Falhou(porque)
 
-        def escrever(_c: Any, texto: str) -> dict[str, Any]:
+        def escrever(c: Any, texto: str) -> dict[str, Any]:
+            if texto == passa or c.contacto in self.passados:
+                self.passados.add(c.contacto)
+                raise Falhou("o AGR nao respondeu")
             if texto == rebenta:
                 raise Falhou("o AGR nao respondeu")
             if texto in espaco["COMPRAR"] + espaco["DA_LOJA"] and faltam[0]:
@@ -84,21 +91,30 @@ class TestVeredicto(unittest.TestCase):
         def desligar() -> None:
             self.desligadas += 1
 
-        self.vivas: set[str] = set()
+        #: `{contacto: numero}` das encomendas por cancelar.
+        self.vivas: dict[str, str] = {}
+        self.passados: set[str] = set()
 
-        def encomendar(_c: Any, _n: int) -> set[str]:
-            self.vivas.add("KMB1")
-            return {"KMB1"}
+        def encomendar(c: Any, _n: int) -> None:
+            self.vivas[c.contacto] = "KMB1AA"
 
-        def tocar_no_id(_c: Any, ident: str, *_a: Any) -> dict[str, Any]:
-            if ident == "desistir:sim:KMB1" and cancela:
-                self.vivas.clear()
-                return {**BOA, "texto": "O pedido KMB1 ficou cancelado"}
+        def tocar_no_id(c: Any, ident: str, *_a: Any) -> dict[str, Any]:
+            if ident.startswith("desistir:sim:"):
+                self.vivas.pop(c.contacto)
+                return {**BOA, "texto": "O pedido KMB1AA ficou cancelado"}
             return BOA
 
+        def pedir(_rota: str, _tipo: str, contact_id: str, **_: Any) -> tuple[int, dict[str, Any]]:
+            if cancela:
+                self.vivas.pop(contact_id)
+            return (200 if cancela else 500), {}
+
         def sql(q: str) -> list[list[str]]:
+            contacto = re.search(r"contact_id = '(\w+)'", q)
             if "q:por-cancelar" in q:
-                return [[n] for n in self.vivas]
+                return [[self.vivas[contacto[1]]]] if contacto and contacto[1] in self.vivas else []
+            if "q:passagem" in q:
+                return [["perigo"]] if contacto and contacto[1] in self.passados else []
             return passou if "q:resposta" in q else []
 
         passou = [["r", b"Prefere falar com um colega da loja?".hex(), json.dumps([{"titulo": "Colega", "id": "falar_com_humano"}]).encode().hex()]]
@@ -107,7 +123,7 @@ class TestVeredicto(unittest.TestCase):
             "ZONAS": {"norte": ("b", 1)}, "as_nossas": lambda: {"norte": {"id": "z"}}, "gravar_zona": lambda *_a, **_k: None,
             "desligar": desligar, "a_repor": contextlib.nullcontext, "flags_dos_pods": lambda _f: ["ligada"],
             "emitir": lambda rotulo, certo, **d: emitidos.append((rotulo, certo, d)), "exigir": exigir, "escrever": escrever,
-            "dizer": lambda *_a: BOA, "tocar_no_id": tocar_no_id, "pedir_o_carregador": lambda _c: BOA, "encomendar": encomendar,
+            "dizer": lambda *_a: BOA, "tocar_no_id": tocar_no_id, "pedir_o_carregador": lambda _c: BOA, "encomendar": encomendar, "pedir": pedir, "um": lambda _q: "o1",
             "encomendas": lambda _c: 0, "ids_de": lambda r, p: [i for i in r["opcoes"].values() if i.startswith(p)],
             "esperar": lambda f, _t: f(), "sql": sql,
         }
@@ -139,12 +155,20 @@ class TestVeredicto(unittest.TestCase):
     def test_a_encomenda_cancela_se_mesmo_que_uma_frase_rebente(self) -> None:
         _, erro = self._medir(rebenta="manda o IBAN")
         self.assertIn("por medir", erro)
-        self.assertEqual(self.vivas, set())
+        self.assertEqual(self.vivas, {})
 
     def test_uma_encomenda_por_cancelar_nao_passa(self) -> None:
         emitidos, erro = self._medir(cancela=False)
         self.assertIn("ficou por cancelar", erro)
-        self.assertIn(("as encomendas canceladas", False, {"ficaram": ["KMB1"]}), emitidos)
+        rotulos = [r for r, _, _ in emitidos]
+        self.assertLess(rotulos.index("o resumo"), rotulos.index("as encomendas canceladas"))
+
+    def test_uma_frase_que_passa_a_uma_pessoa_conta_como_errada_e_as_outras_medem_se(self) -> None:
+        emitidos, erro = self._medir(passa="quero acertar as contas")
+        self.assertEqual(erro, "")
+        resumo = next(d for r, _, d in emitidos if r == "o resumo")
+        self.assertEqual((resumo["frases"], resumo["erradas"]), (40, ["quero acertar as contas"]))
+        self.assertEqual(self.vivas, {})
 
     def test_um_percurso_que_falha_diz_se_e_nao_reprova(self) -> None:
         emitidos, erro = self._medir()
