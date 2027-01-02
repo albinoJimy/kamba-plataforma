@@ -3,8 +3,8 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `consulta`, da `pagamento` e da `carrinho-guardado`.
 
 1. com a leitura dos pontos presa, a compra responde com o botao «Ver o carrinho»; solta, o toque traz o ponto e o «Confirmar»;
-2. o pedido por transferencia oferece «Ver como pagar»; com o prazo passado di-lo logo, so com o botao do colega, e o
-   botao antigo responde o mesmo;
+2. o pedido por transferencia oferece «Ver como pagar»; com o prazo passado di-lo logo, so com o menu (KAM-672) e
+   o colega, e o botao antigo responde o mesmo;
 3. em numerario as instrucoes so dizem um prazo se ele fechar mesmo o pedido, isto e, com a `KAMBA_NUMERARIO` ligada
    (KAM-401); sem ela, a hora da cobranca passa e «Ver como pagar» continua a dizer como se paga. Confirmado pelo dono, o
    aviso diz que esta pago, e so diz que se prepara com a `COM_PREPARACAO` ligada (KAM-406);
@@ -108,8 +108,8 @@ def com_o_prazo_passado(cliente, resumo):
            "nao ofereceu ver como pagar", reply_id=r["id"])
     passa_o_prazo(cliente)
     for passo, r in (("o prazo passado", escrever(cliente, PERGUNTA)), ("o botao antigo", tocar_no_id(cliente, pagar))):
-        exigir(passo, PRAZO_PASSOU in r["texto"] and list(r["opcoes"].values()) == [COLEGA],
-               "nao disse que o prazo passou, ou deu outro botao que nao o colega", reply_id=r["id"],
+        exigir(passo, PRAZO_PASSOU in r["texto"] and [i for i in r["opcoes"].values() if i != "menu:ver"] == [COLEGA],
+               "nao disse que o prazo passou, ou deu outro botao que nao o menu e o colega", reply_id=r["id"],
                opcoes=len(r["opcoes"]))
 
 
