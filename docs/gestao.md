@@ -163,6 +163,7 @@ Quem tem o perfil `pagamentos` vê-os, como na consola. Os valores são os dela:
 - A página das mensalidades mostra todas as lojas com assinatura, os acordos, e a conta onde a KAMBÁ recebe. Essa só se lê.
 - A página dos custos mostra o mês que corre e o anterior, com o câmbio e o custo fixo que a consola usa quando não se lhe dizem outros. Outro mês, outro câmbio ou o custo fixo
   verdadeiro pedem-se na consola.
+- O fim de um mês é o último dia dele, como o dono o lê no painel. A consola mostra o dia seguinte.
 - Cada leitura fica na auditoria, também a dos custos.
 
 ### 4.3 O que não há

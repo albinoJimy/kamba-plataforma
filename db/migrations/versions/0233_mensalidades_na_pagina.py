@@ -14,6 +14,8 @@ mensagem que o `alembic history` imprime.
 **As duas funcoes novas so arrumam o que as da consola devolvem**: os valores sao os dela, e nenhum papel as alcanca. Quem as
 chama e a `gestao_leitura_linhas`, depois de a leitura ficar escrita.
 
+**O `fim` de um mes e o ultimo dia dele**, como o dono o le no painel. A consola mostra o dia seguinte.
+
 **O que envelhece vai em `idades`**, para quem le uma linha poder assinar sem que o tempo a mude.
 
 A conta onde a KAMBA recebe le-se, e nenhuma resposta daqui a muda.
@@ -108,7 +110,7 @@ def upgrade() -> None:
           ), linhas AS (
             SELECT 1 AS parte, x.dela || jsonb_build_object(
                      'tipo', 'mes', 'id', c -> 'id', 'segundos', c -> 'segundos', 'valor_minor', c -> 'valor_minor', 'moeda', 'AOA',
-                     'inicio', c -> 'inicio', 'fim', c -> 'fim', 'aprovou', c -> 'aprovou', 'declarou', d.dito - 'segundos' - 'cobranca',
+                     'inicio', c -> 'inicio', 'fim', (c ->> 'fim')::date - 1, 'aprovou', c -> 'aprovou', 'declarou', d.dito - 'segundos' - 'cobranca',
                      'avisos', (SELECT jsonb_agg(a - 'segundos' ORDER BY a ->> 'id')
                                   FROM jsonb_array_elements(CASE jsonb_typeof(c -> 'avisos') WHEN 'array' THEN c -> 'avisos' END) a),
                      'idades', jsonb_build_object('parada', x.l -> 'parada', 'declarou', d.dito -> 'segundos')) AS linha
@@ -117,7 +119,7 @@ def upgrade() -> None:
               LEFT JOIN LATERAL (SELECT e AS dito FROM tudo, jsonb_array_elements(tudo.d) e WHERE e ->> 'cobranca' = c ->> 'id' LIMIT 1) d ON true
             UNION ALL
             SELECT 2, x.dela || jsonb_build_object(
-                     'tipo', 'loja', 'id', x.l -> 'loja', 'segundos', 0, 'valor_minor', NULL, 'moeda', NULL, 'por_avisar', x.l -> 'por_avisar',
+                     'tipo', 'loja', 'id', x.l -> 'loja', 'segundos', NULL, 'valor_minor', NULL, 'moeda', NULL, 'por_avisar', x.l -> 'por_avisar',
                      'proximo', x.l -> 'proximo', 'proximo_minor', x.l -> 'proximo_minor', 'itens', x.l -> 'itens',
                      'idades', jsonb_build_object('parada', x.l -> 'parada')) FROM lojas x
             UNION ALL
