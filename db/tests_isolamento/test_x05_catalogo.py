@@ -1994,7 +1994,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.fichas_do_mesmo_cliente(p_tenant_id uuid, p_contactos uuid[])",
         # KAM-676: o que esta pago e por entregar, e o caso de quem nao recebeu.
         "platform.por_entregar(p_excepto uuid)",
-        "platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_trancar boolean)",
+        "platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_contacto uuid, p_trancar boolean)",
         "platform.order_deliveries_nao_recebeu()",
     )
 

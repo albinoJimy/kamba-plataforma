@@ -1148,11 +1148,11 @@ funcoes:
       está parada e os números dos pedidos dela. A RLS com `FORCE` prende-a ao tenant do contexto. `EXECUTE` só do
       `kamba_app`. `db/tests/test_por_entregar_schema.py`.
 
-  - funcao: platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_trancar boolean)
+  - funcao: platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_contacto uuid, p_trancar boolean)
     adr: ADR-010
     razao: >-
       Se uma encomenda paga antes cabe no que a loja pode ter por entregar (KAM-676), pela razão da de cima. Devolve só
-      uma palavra de cinco. `EXECUTE` do `kamba_app` e do `kamba_pay_encomendas`. `db/tests/test_por_entregar_schema.py`.
+      uma palavra de seis. `EXECUTE` do `kamba_app` e do `kamba_pay_encomendas`. `db/tests/test_por_entregar_schema.py`.
 
   - funcao: platform.order_deliveries_nao_recebeu()
     adr: ADR-010

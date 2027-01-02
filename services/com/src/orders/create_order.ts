@@ -835,7 +835,7 @@ async function revalidar(
   if (valor.totalMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
     return { tipo: "erro", erro: "VALIDATION_ERROR" };
   }
-  if (!(await cabeNoTecto(e, valor.totalMinor, { meio: pedido.meioPagamento ?? null }))) {
+  if (!(await cabeNoTecto(e, valor.totalMinor, { meio: pedido.meioPagamento ?? null, contactId: pedido.rascunho.contactId }))) {
     return await recusaDoLimite(e, m.meiosOferecidos ?? [], pedido.rascunho.entregaModo, pedido.meioPagamento, valor.totalMinor);
   }
   if (m.segundaPessoa === true) {
@@ -1150,7 +1150,7 @@ export async function concluirIntencao(
   // **KAM-676: e o limite, com a loja trancada até ao fim desta transacção.** Duas compras ao mesmo tempo liam ambas o mesmo
   // espaço na primeira fase; aqui a segunda espera, e já vê a encomenda da outra.
   const escolhido = meio?.escolhido ?? null;
-  if (!(await cabeNaConfianca(e, proposta.totalMinor, { meio: escolhido, trancar: true }))) {
+  if (!(await cabeNaConfianca(e, proposta.totalMinor, { meio: escolhido, contactId: rascunho.contactId, trancar: true }))) {
     const recusa = await recusaDoLimite(e, meio?.oferecidos ?? [], rascunho.entregaModo, meio?.escolhido, proposta.totalMinor);
     return await desistir(e, chaveActual, recusa, porPagar);
   }

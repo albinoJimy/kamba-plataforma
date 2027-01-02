@@ -19,7 +19,7 @@ from tests.base import VIOLACAO_DE_CHECK, ComBase, alembic, alembic_ok, em_head,
 [ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
 LIMITE, TECTO = 25_000_000, 5_000_000
 TABELAS = ("orders_mirror", "order_deliveries", "order_preparations")
-CABE = "SELECT platform.por_entregar_cabe(%s, %s, %s)"
+CABE = "SELECT platform.por_entregar_cabe(%s, %s, %s, %s)"
 
 
 def encomenda(cursor, tenant: str, estado: str = "paga", meio: str | None = "transferencia", total: int = 1_000_000,
@@ -88,11 +88,11 @@ class TestPorEntregar(ComBase):
         finally:
             self.c.execute("RESET ROLE")
 
-    def cabe(self, minor: int, excepto: str | None = None) -> str:
+    def cabe(self, minor: int, excepto: str | None = None, contacto: str | None = None) -> str:
         factories.contexto(self.c, self.loja)
         self.c.execute("SET LOCAL ROLE kamba_app")
         try:
-            return self.um(CABE, minor, excepto, True)[0]
+            return self.um(CABE, minor, excepto, contacto, True)[0]
         finally:
             self.c.execute("RESET ROLE")
 
@@ -108,6 +108,23 @@ class TestPorEntregar(ComBase):
         versao = self.um("SELECT versao FROM platform.v_casos_por_ver WHERE caso_id = %s", caso)[0]
         factories.contexto(self.c, self.loja)
         return self.um("SELECT platform.revisao_caso_responder(%s, %s, 'falei com os dois hoje', 'ana', %s)", caso, resposta, versao)[0]
+
+    def test_um_so_cliente_nao_enche_a_loja_sem_pagar(self) -> None:
+        cliente, outro = factories.contacto(self.c, self.loja), factories.contacto(self.c, self.loja)
+        por_pagar = encomenda(self.c, self.loja, "aguarda_pagamento", total=3_000_000, contacto=cliente)
+        self.assertEqual(self.cabe(TECTO - 3_000_000, contacto=cliente), "cabe")
+        self.assertEqual(self.cabe(TECTO - 3_000_000 + 1, contacto=cliente), "acima_do_cliente")
+        self.assertEqual(self.cabe(TECTO, contacto=outro), "cabe")
+        # A propria nao conta duas vezes, e o cliente dela le-se dela: a cobranca e a troca do meio so dizem a encomenda.
+        self.assertEqual(self.cabe(TECTO, por_pagar), "cabe")
+        # Paga ou a pagar ao receber, nao conta para o cliente.
+        encomenda(self.c, self.loja, "paga", total=TECTO, contacto=outro)
+        em_dinheiro = encomenda(self.c, self.loja, "aguarda_pagamento", "numerario_entrega", total=3_000_000, contacto=outro)
+        self.assertEqual(self.cabe(TECTO, contacto=outro), "cabe")
+        segunda = encomenda(self.c, self.loja, "pendente_confirmacao", total=3_000_000, contacto=outro)
+        self.assertEqual(self.cabe(3_000_000, em_dinheiro), "acima_do_cliente")
+        self.c.execute("UPDATE platform.trust_level SET por_entregar_max_minor = NULL WHERE tenant_id = %s", (self.loja,))
+        self.assertEqual(self.cabe(TECTO, segunda), "cabe")
 
     # ------------------------------------------------------------- o que conta
 
@@ -198,9 +215,9 @@ class TestPorEntregar(ComBase):
 
     def test_sem_nivel_ou_sem_loja_nao_cabe(self) -> None:
         self.c.execute("SELECT set_config('app.tenant_id', '', true)")
-        self.assertEqual(self.um(CABE, 1, None, True)[0], "sem_nivel")
+        self.assertEqual(self.um(CABE, 1, None, None, True)[0], "sem_nivel")
         factories.contexto(self.c, factories.tenant(self.c))
-        self.assertEqual(self.um(CABE, 1, None, True)[0], "sem_nivel")
+        self.assertEqual(self.um(CABE, 1, None, None, True)[0], "sem_nivel")
 
     def test_o_limite_nao_e_menor_do_que_uma_encomenda(self) -> None:
         with self.assertRaises(pg8000.dbapi.DatabaseError) as erro:

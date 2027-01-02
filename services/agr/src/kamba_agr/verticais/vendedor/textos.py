@@ -1022,7 +1022,10 @@ FRASE_DO_AVISO: Final = {
     # KAM-290. Estas duas sao as frases **sem** o carrinho: o turno nao o mostra,
     # e a frase nao o promete. Com ele, sai a do `FRASE_COM_O_CARRINHO`.
     PRICE_CHANGED: "O preço mudou desde que lhe mostrei este artigo.",
-    LIMIT_EXCEEDED: "Não consigo registar este pedido, por causa de um limite da loja. Um colega pode ajudar.",
+    LIMIT_EXCEEDED: (
+        "Não consigo registar este pedido, por causa de um limite da loja. Se tem outro pedido por pagar, pode "
+        "pagá-lo ou cancelá-lo e tentar outra vez. Um colega também pode ajudar."
+    ),
     VALIDATION_ERROR: "Não consegui tratar esse pedido como estava escrito.",
     UPSTREAM_TIMEOUT: "O sistema da loja demorou a responder.",
     UPSTREAM_DOWN: "O sistema da loja não responde neste momento.",

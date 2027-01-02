@@ -46,7 +46,7 @@ export const SQL_CONTA_DA_LOJA = `
 export const SQL_TECTO_DA_LOJA = `
   SELECT CASE WHEN por_entregar_max_minor IS NULL THEN tecto_pedido_minor
               WHEN $2::boolean THEN 9223372036854775807
-              WHEN platform.por_entregar_cabe($3::bigint, $4::uuid, false) = 'cabe' THEN tecto_pedido_minor
+              WHEN platform.por_entregar_cabe($3::bigint, $4::uuid, NULL, false) = 'cabe' THEN tecto_pedido_minor
               ELSE 0 END AS tecto_pedido_minor,
          currency
     FROM platform.trust_level

@@ -13,7 +13,7 @@ perdem se ela desaparecer. E o «nao recebi» da `0231` ficava escrito sem chega
 ```text
 trust_level.por_entregar_max_minor     o limite da loja. Nulo, a regra esta desligada e nenhuma compra se recusa por ela
 por_entregar(excepto)                  quanto esta preso, quanto esta por pagar, quem diz que nao recebeu, e se a loja parou
-por_entregar_cabe(valor, excepto, t)   uma encomenda paga antes cabe? Com `t`, tranca a loja ate ao fim da transaccao
+por_entregar_cabe(v, excepto, c, t)   uma encomenda paga antes cabe? Com `t`, tranca a loja ate ao fim da transaccao
 payment_charge_dentro_do_tecto         com o limite: pagar ao receber passa, e pagar antes tem de caber
 order_deliveries_nao_recebeu           um «nao recebi» abre um caso na `review_case`, um por encomenda paga
 v_casos_por_ver, breakglass_ler,
@@ -59,7 +59,7 @@ fase = "expand"
 
 NIVEL = "platform.trust_level"
 LIDO = "platform.por_entregar(uuid)"
-CABE = "platform.por_entregar_cabe(bigint, uuid, boolean)"
+CABE = "platform.por_entregar_cabe(bigint, uuid, uuid, boolean)"
 ABRIR = "platform.order_deliveries_nao_recebeu()"
 CASO = "platform.caso_do_nao_recebi(uuid)"
 ESPECIE = "platform.especie_do_nao_recebi(uuid, text)"
@@ -75,53 +75,75 @@ PAY = "kamba_pay_encomendas"
 #: O motivo do caso. Com o id da encomenda, e um por encomenda.
 CODIGO = "nao_recebeu:"
 
-#: (funcao, antes, depois). O `downgrade` faz as mesmas ao contrario.
-TROCAS = (
-    (AUDITAR, "NEW.motivo || chr(31) || NEW.versao_config,",
-     "NEW.motivo || chr(31) || NEW.versao_config || coalesce(chr(31) || NEW.por_entregar_max_minor::text, ''),"),
-    (COBRANCA, "          v_total bigint;\n", "          v_total bigint;\n          v_limite bigint;\n"),
-    (COBRANCA, "SELECT t.tecto_pedido_minor INTO v_tecto", "SELECT t.tecto_pedido_minor, t.por_entregar_max_minor INTO v_tecto, v_limite"),
-    (COBRANCA, "          SELECT o.total_minor INTO v_total",
-     """          -- KAM-676: quem paga ao receber nao arrisca nada, e com o limite ligado o tecto e so de quem paga antes.
+#: O que se troca em cada funcao: o que la esta, e o `_NOVO`. O `downgrade` faz as mesmas ao contrario.
+AUDITADO = "NEW.motivo || chr(31) || NEW.versao_config,"
+AUDITADO_NOVO = "NEW.motivo || chr(31) || NEW.versao_config || coalesce(chr(31) || NEW.por_entregar_max_minor::text, ''),"
+VARIAVEL = "          v_total bigint;\n"
+VARIAVEL_NOVO = "          v_total bigint;\n          v_limite bigint;\n"
+LER_O_NIVEL = "SELECT t.tecto_pedido_minor INTO v_tecto"
+LER_O_NIVEL_NOVO = "SELECT t.tecto_pedido_minor, t.por_entregar_max_minor INTO v_tecto, v_limite"
+LER_O_TOTAL = "          SELECT o.total_minor INTO v_total"
+LER_O_TOTAL_NOVO = """          -- KAM-676: quem paga ao receber nao arrisca nada, e com o limite ligado o tecto e so de quem paga antes.
           IF v_limite IS NOT NULL AND NEW.metodo = 'cod' THEN
             RETURN NEW;
           END IF;
-          SELECT o.total_minor INTO v_total"""),
-    (COBRANCA, "          RETURN NEW;\n        END;",
-     """          -- Dois `IF`: numa so condicao, a base pedia o EXECUTE da funcao a quem cobra mesmo com a regra desligada.
+          SELECT o.total_minor INTO v_total"""
+FIM_DA_COBRANCA = "          RETURN NEW;\n        END;"
+FIM_DA_COBRANCA_NOVO = """          -- Dois `IF`: numa so condicao, a base pedia o EXECUTE da funcao a quem cobra mesmo com a regra desligada.
           IF v_limite IS NOT NULL AND v_total IS NOT NULL THEN
-            IF platform.por_entregar_cabe(greatest(v_total, NEW.amount_minor), NEW.order_id, true) <> 'cabe' THEN
+            IF platform.por_entregar_cabe(greatest(v_total, NEW.amount_minor), NEW.order_id, NULL, true) <> 'cabe' THEN
               RAISE EXCEPTION 'cobranca recusada: acima do que a loja pode ter pago e por entregar (KAM-676)'
                 USING ERRCODE = 'check_violation';
             END IF;
           END IF;
           RETURN NEW;
-        END;"""),
-    (LER, "THEN platform.caso_da_conta(r.caso_id) END))",
-     "THEN platform.caso_da_conta(r.caso_id) END,\n"
-     "                       'entrega', CASE WHEN r.especie = 'nao_recebeu' THEN platform.caso_do_nao_recebi(r.caso_id) END))"),
-    (LER, "AND (r.especie <> 'por_aplicar' OR r.parado);", "AND (r.especie <> 'por_aplicar' OR r.parado) AND r.especie <> 'recebeu_depois';"),
-    (RESPONDER, "'suspender', 'levantar') THEN\n            RAISE", "'suspender', 'levantar', 'loja_entregou', 'nao_entregou') THEN\n            RAISE"),
-    (RESPONDER, "('conta_confirmada', 'nao_suspender')) THEN",
-     "('conta_confirmada', 'nao_suspender'),\n"
-     "                  ('nao_recebeu', 'loja_entregou'), ('nao_recebeu', 'nao_entregou')) THEN"),
-    (RESPONDER, "p_resposta IN ('manter', 'suspender') THEN 'rejeitar'", "p_resposta IN ('manter', 'suspender', 'nao_entregou') THEN 'rejeitar'"),
-    (RESPONDER, "WHEN 'suspender' THEN 'loja_a_suspender' ELSE",
-     "WHEN 'suspender' THEN 'loja_a_suspender'\n"
-     "                                 WHEN 'loja_entregou' THEN 'entrega_aceite' WHEN 'nao_entregou' THEN 'entrega_por_provar' ELSE"),
-    # O que a loja tem por entregar muda com as outras encomendas dela, e nao com este caso: nao invalida o que se assinou.
-    (ASSINADO, "ELSE (linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades'])::text END", "ELSE ((linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades']) #- '{entrega,loja}')::text END"),
-    (DECIDIR, "('repetir-loja', 'por-nascer'),", "('loja-entregou', 'casos'), ('nao-entregou', 'casos'), ('repetir-loja', 'por-nascer'),"),
-    (DECIDIR, "WHEN 'levantar-suspensao' THEN 'levantar' ELSE 'visto' END",
-     "WHEN 'levantar-suspensao' THEN 'levantar'\n"
-     "                                          WHEN 'loja-entregou' THEN 'loja_entregou' WHEN 'nao-entregou' THEN 'nao_entregou' ELSE 'visto' END"),
+        END;"""
+CASO_LIDO = "THEN platform.caso_da_conta(r.caso_id) END))"
+CASO_LIDO_NOVO = (
+    "THEN platform.caso_da_conta(r.caso_id) END,\n"
+    "                       'entrega', CASE WHEN r.especie = 'nao_recebeu' THEN platform.caso_do_nao_recebi(r.caso_id) END))"
+)
+CASOS_LIDOS = "AND (r.especie <> 'por_aplicar' OR r.parado);"
+CASOS_LIDOS_NOVO = "AND (r.especie <> 'por_aplicar' OR r.parado) AND r.especie <> 'recebeu_depois';"
+RESPOSTAS = "'suspender', 'levantar') THEN\n            RAISE"
+RESPOSTAS_NOVO = "'suspender', 'levantar', 'loja_entregou', 'nao_entregou') THEN\n            RAISE"
+PARES = "('conta_confirmada', 'nao_suspender')) THEN"
+PARES_NOVO = (
+    "('conta_confirmada', 'nao_suspender'),\n"
+    "                  ('nao_recebeu', 'loja_entregou'), ('nao_recebeu', 'nao_entregou')) THEN"
+)
+REJEITAR = "p_resposta IN ('manter', 'suspender') THEN 'rejeitar'"
+REJEITAR_NOVO = "p_resposta IN ('manter', 'suspender', 'nao_entregou') THEN 'rejeitar'"
+DESFECHO = "WHEN 'suspender' THEN 'loja_a_suspender' ELSE"
+DESFECHO_NOVO = (
+    "WHEN 'suspender' THEN 'loja_a_suspender'\n"
+    "                                 WHEN 'loja_entregou' THEN 'entrega_aceite' WHEN 'nao_entregou' THEN 'entrega_por_provar' ELSE"
+)
+# O que a loja tem por entregar muda com as outras encomendas dela, e nao com este caso: nao invalida o que se assinou.
+FORA_DO_ASSINADO = "ELSE (linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades'])::text END"
+FORA_DO_ASSINADO_NOVO = "ELSE ((linha - ARRAY['segundos', 'ultima', 'limitada_ha', 'idades']) #- '{entrega,loja}')::text END"
+LISTA = "('repetir-loja', 'por-nascer'),"
+LISTA_NOVO = "('loja-entregou', 'casos'), ('nao-entregou', 'casos'), ('repetir-loja', 'por-nascer'),"
+RESPOSTA_DA_PAGINA = "WHEN 'levantar-suspensao' THEN 'levantar' ELSE 'visto' END"
+RESPOSTA_DA_PAGINA_NOVO = (
+    "WHEN 'levantar-suspensao' THEN 'levantar'\n"
+    "                                          WHEN 'loja-entregou' THEN 'loja_entregou' WHEN 'nao-entregou' THEN 'nao_entregou' ELSE 'visto' END"
 )
 
-#: O mesmo na vista, no texto que o `pg_get_viewdef` devolve.
-TROCAS_DA_VISTA = (
-    ("ELSE 'outro'::text", "ELSE platform.especie_do_nao_recebi(r.tenant_id, r.motivo_codigo)"),
-    ("'loja_suspensa'::text, 'adormecido'::text]", "'loja_suspensa'::text, 'adormecido'::text, 'recebeu_depois'::text]"),
-)
+#: Os dois da `0181`, para a vista por extenso.
+EM_VIGOR = """(s.passo = 'suspensao' AND s.recurso_de IS NULL AND NOT EXISTS (
+                            SELECT 1 FROM platform.ts_sanction d WHERE d.tenant_id = s.tenant_id AND d.recurso_de = s.id
+                               AND d.recurso_estado = 'provido'))"""
+NOUTRA_LISTA = """(
+              (r.onboarding_id IS NOT NULL AND r.tipo IN ('kyc', 'categoria', 'duplicado')
+                 AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'recurso_aberto'))
+              OR (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise') AND (
+                    (r.tipo = 'catalogo' AND EXISTS (SELECT 1 FROM platform.v_nomes_por_rever n WHERE n.caso_id = r.id))
+                 OR (r.tipo = 'saga' AND starts_with(r.motivo_codigo, 'saga:'))
+                 OR (r.tipo = 'trust' AND EXISTS (SELECT 1 FROM platform.v_limitacoes_por_decidir l WHERE l.caso_id = r.id))
+                 OR (r.tipo = 'recurso' AND EXISTS (
+                      SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.passo = 'limitacao'
+                        AND r.motivo_codigo = 'sancao:' || s.id::text)))))"""
 
 
 def _trocar(funcao: str, antes: str, depois: str) -> None:
@@ -142,19 +164,73 @@ def _trocar(funcao: str, antes: str, depois: str) -> None:
     )
 
 
-def _trocar_na_vista(antes: str, depois: str) -> None:
+def _vista(especie: str, sem_prazo: str) -> None:
+    """A da `0181`, por extenso: muda a especie que fica no fim, e as que nao tem prazo."""
+    # `numero_preso` e `loja_suspensa` ja tiveram resposta e continuam a vista: sao o unico sitio de onde se desfazem.
+    # `por_aplicar` conta desde a resposta: o lote reescreve o `efeito_pendente_at` a cada tentativa que falha.
     op.execute(
         f"""
-        DO $troca$
-        DECLARE
-          v_corpo text := pg_get_viewdef('{VISTA}'::regclass);
-          v_antes text := $a${antes}$a$;
-        BEGIN
-          IF (length(v_corpo) - length(replace(v_corpo, v_antes, ''))) <> length(v_antes) THEN
-            RAISE EXCEPTION '{VISTA}: o corpo nao e o que a {revision} espera';
-          END IF;
-          EXECUTE 'CREATE OR REPLACE VIEW {VISTA} WITH (security_invoker = true) AS ' || replace(v_corpo, v_antes, $d${depois}$d$);
-        END $troca$
+        CREATE OR REPLACE VIEW {VISTA} WITH (security_invoker = true) AS
+        SELECT x.tenant_id, x.caso_id, x.tipo, x.caso_estado, x.especie, x.causa, x.desde, x.versao,
+               CASE WHEN x.especie IN ('por_aplicar', 'continua_parada') THEN x.desde < now() - interval '1 hour'
+                    WHEN x.especie IN ('numero_preso', 'loja_suspensa', 'adormecido'{sem_prazo}) THEN false
+                    WHEN x.caso_estado = 'em_triagem_automatica' THEN x.desde < now() - interval '1 hour'
+                    ELSE x.sla_alerta_at < now() END AS parado
+          FROM (
+            SELECT r.tenant_id, r.id AS caso_id, r.tipo, r.estado AS caso_estado, r.sla_alerta_at,
+                   md5(coalesce(r.motivo_interno, '') || chr(31) || r.evidencias::text) AS versao,
+                   CASE WHEN r.estado IN ('decidido', 'decidido_final') THEN
+                          coalesce((SELECT max(l.em) FROM platform.review_decision_log l WHERE l.case_id = r.id), r.criado_at)
+                        ELSE r.criado_at END AS desde,
+                   CASE
+                     WHEN r.estado IN ('decidido', 'decidido_final') AND r.tipo = 'trust' AND r.efeito_pendente_at IS NOT NULL
+                       THEN 'por_aplicar'
+                     WHEN r.estado IN ('decidido', 'decidido_final') THEN
+                       CASE WHEN r.tipo <> 'trust' THEN 'numero_preso'
+                            WHEN EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND {EM_VIGOR}
+                                                                               AND s.case_id = r.id) THEN 'loja_suspensa'
+                            ELSE 'continua_parada' END
+                     WHEN r.estado NOT IN ('em_triagem_automatica', 'aberto', 'em_analise') THEN 'outro'
+                     WHEN r.tipo = 'es_falhado' AND (r.motivo_codigo = 'es_falhado' OR starts_with(r.motivo_codigo, 'es_falhado:'))
+                       THEN 'numero_divergente'
+                     WHEN r.tipo IN ('es_falhado', 'saga') AND starts_with(r.motivo_codigo, 'smoke:') THEN 'teste_falhado'
+                     WHEN r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:conta.') THEN 'conta_por_confirmar'
+                     WHEN r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:conta_confirmada.')
+                       THEN 'conta_confirmada'
+                     WHEN (r.tipo = 'catalogo' AND starts_with(r.motivo_codigo, 'nome:'))
+                       OR (r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_limitacao:entregas.')) THEN 'adormecido'
+                     ELSE {especie} END AS especie,
+                   CASE WHEN starts_with(r.motivo_codigo, 'smoke:') THEN split_part(split_part(r.motivo_codigo, ':', 2), '.', 1)
+                        WHEN starts_with(r.motivo_codigo, 'sancao_suspensao:conta') THEN r.motivo_interno
+                        ELSE split_part(r.motivo_codigo, ':', 1) END AS causa
+              FROM platform.review_case r
+             WHERE (r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA})
+                OR (r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:')
+                    AND r.estado IN ('decidido', 'decidido_final')
+                    AND (r.efeito_pendente_at IS NOT NULL OR EXISTS (
+                         SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.case_id = r.id AND {EM_VIGOR})
+                      -- Levantada, e a loja parada na mesma: ja estava restrita quando a suspenderam, e nada a devolve sozinha.
+                      OR (r.estado = 'decidido_final'
+                          AND EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.case_id = r.id)
+                          AND EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = r.tenant_id AND t.estado = 'suspenso')
+                          AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND {EM_VIGOR})
+                          AND r.id = (SELECT s.case_id FROM platform.ts_sanction s
+                                       WHERE s.tenant_id = r.tenant_id AND s.passo = 'suspensao' AND s.recurso_de IS NULL
+                                       ORDER BY s.em DESC, s.id DESC LIMIT 1)
+                          AND (SELECT l.motivo = 'decisao_ts' AND l.de <> 'ativo' FROM platform.tenant_state_log l
+                                WHERE l.tenant_id = r.tenant_id AND l.para = 'suspenso' ORDER BY l.em DESC LIMIT 1))))
+                -- So o caso desta prisao: um mais antigo, ja decidido, e de outra tentativa.
+                OR (r.tipo = 'es_falhado' AND r.estado = 'decidido'
+                    AND (r.motivo_codigo = 'es_falhado' OR starts_with(r.motivo_codigo, 'es_falhado:'))
+                    AND EXISTS (SELECT 1 FROM platform.onboarding_guia g
+                                 WHERE g.onboarding_id = r.onboarding_id AND g.tenant_id = r.tenant_id
+                                   AND g.estado = 'falhado' AND g.motivo = 'numero_divergente'
+                                   AND r.criado_at >= coalesce(g.numero_ligado_at, '-infinity'::timestamptz))
+                    AND NOT EXISTS (SELECT 1 FROM platform.review_case n
+                                     WHERE n.onboarding_id = r.onboarding_id AND n.tipo = 'es_falhado'
+                                       AND (n.motivo_codigo = 'es_falhado' OR starts_with(n.motivo_codigo, 'es_falhado:'))
+                                       AND n.criado_at > r.criado_at))
+          ) x
         """
     )
 
@@ -177,10 +253,21 @@ def upgrade() -> None:
     )
     _por_entregar()
     _caso()
-    for antes, depois in TROCAS_DA_VISTA:
-        _trocar_na_vista(antes, depois)
-    for funcao, antes, depois in TROCAS:
-        _trocar(funcao, antes, depois)
+    _vista("platform.especie_do_nao_recebi(r.tenant_id, r.motivo_codigo)", ", 'recebeu_depois'")
+    _trocar(AUDITAR, AUDITADO, AUDITADO_NOVO)
+    _trocar(COBRANCA, VARIAVEL, VARIAVEL_NOVO)
+    _trocar(COBRANCA, LER_O_NIVEL, LER_O_NIVEL_NOVO)
+    _trocar(COBRANCA, LER_O_TOTAL, LER_O_TOTAL_NOVO)
+    _trocar(COBRANCA, FIM_DA_COBRANCA, FIM_DA_COBRANCA_NOVO)
+    _trocar(LER, CASO_LIDO, CASO_LIDO_NOVO)
+    _trocar(LER, CASOS_LIDOS, CASOS_LIDOS_NOVO)
+    _trocar(RESPONDER, RESPOSTAS, RESPOSTAS_NOVO)
+    _trocar(RESPONDER, PARES, PARES_NOVO)
+    _trocar(RESPONDER, REJEITAR, REJEITAR_NOVO)
+    _trocar(RESPONDER, DESFECHO, DESFECHO_NOVO)
+    _trocar(ASSINADO, FORA_DO_ASSINADO, FORA_DO_ASSINADO_NOVO)
+    _trocar(DECIDIR, LISTA, LISTA_NOVO)
+    _trocar(DECIDIR, RESPOSTA_DA_PAGINA, RESPOSTA_DA_PAGINA_NOVO)
 
 
 def _por_entregar() -> None:
@@ -270,7 +357,7 @@ def _por_entregar() -> None:
     )
     op.execute(
         """
-        CREATE FUNCTION platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_trancar boolean)
+        CREATE FUNCTION platform.por_entregar_cabe(p_minor bigint, p_excepto uuid, p_contacto uuid, p_trancar boolean)
         RETURNS text
         LANGUAGE plpgsql VOLATILE SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
@@ -278,6 +365,7 @@ def _por_entregar() -> None:
           v_loja  uuid := NULLIF(current_setting('app.tenant_id', true), '')::uuid;
           v_tecto bigint;
           v_lido  record;
+          v_quem  uuid;
         BEGIN
           -- Antes de ler: quem espera aqui ve a encomenda que a outra transaccao escreveu. Pede READ COMMITTED.
           IF p_trancar AND v_loja IS NOT NULL THEN
@@ -290,8 +378,16 @@ def _por_entregar() -> None:
             RETURN 'acima_do_tecto';
           END IF;
           SELECT * INTO v_lido FROM platform.por_entregar(p_excepto);
-          RETURN CASE WHEN v_lido.limite_minor IS NULL THEN 'cabe'
-                      WHEN v_lido.parado THEN 'parado'
+          IF v_lido.limite_minor IS NULL THEN
+            RETURN 'cabe';
+          END IF;
+          -- Por pagar, cada cliente ocupa ate ao valor de uma encomenda: senao um so enchia a loja sem pagar nada.
+          v_quem := coalesce(p_contacto, (SELECT o.contact_id FROM platform.orders_mirror o WHERE o.tenant_id = v_loja AND o.id = p_excepto));
+          RETURN CASE WHEN v_lido.parado THEN 'parado'
+                      WHEN p_minor + (SELECT coalesce(sum(o.total_minor), 0) FROM platform.orders_mirror o
+                                       WHERE o.tenant_id = v_loja AND o.contact_id = v_quem AND o.id IS DISTINCT FROM p_excepto
+                                         AND o.estado IN ('criada', 'aguarda_pagamento', 'pendente_confirmacao')
+                                         AND starts_with(o.meio_pagamento, 'numerario_') IS NOT TRUE) > v_tecto THEN 'acima_do_cliente'
                       WHEN v_lido.preso_minor + v_lido.por_pagar_minor + p_minor > v_lido.limite_minor THEN 'acima_do_limite'
                       ELSE 'cabe' END;
         END $func$
@@ -300,7 +396,7 @@ def _por_entregar() -> None:
     op.execute(
         f"COMMENT ON FUNCTION {CABE} IS "
         "'Uma encomenda paga antes de receber, deste valor, cabe no que a loja do contexto pode ter pago e por entregar (KAM-676)? "
-        "Diz cabe, ou porque nao. SECURITY DEFINER como a por_entregar.'"
+        "Diz cabe, ou porque nao. Por pagar, cada cliente ocupa ate ao valor de uma encomenda. SECURITY DEFINER como a por_entregar.'"
     )
     for funcao in (LIDO, CABE):
         op.execute(f"REVOKE ALL ON FUNCTION {funcao} FROM PUBLIC")
@@ -417,7 +513,7 @@ def downgrade() -> None:
         f"SELECT count(*) FROM platform.review_case WHERE starts_with(motivo_codigo, '{CODIGO}') "
         "AND estado NOT IN ('decidido', 'decidido_final') "
         # Um que o cliente ja retirou nao espera resposta: nem a consola o mostra, nem a teria como fechar.
-        f"AND {ESPECIE.split('(')[0]}(tenant_id, motivo_codigo) = 'nao_recebeu'").scalar_one()
+        "AND platform.especie_do_nao_recebi(tenant_id, motivo_codigo) = 'nao_recebeu'").scalar_one()
     for tabela in ("review_case", "order_deliveries"):
         op.execute(f"ALTER TABLE platform.{tabela} FORCE ROW LEVEL SECURITY")
     if casos:
@@ -425,10 +521,21 @@ def downgrade() -> None:
             f"downgrade da {revision} recusado: ha {casos} caso(s) de clientes que dizem que nao receberam, e sem esta revisao "
             "ninguem lhes responde. Responda-lhes antes de descer."
         )
-    for funcao, antes, depois in reversed(TROCAS):
-        _trocar(funcao, depois, antes)
-    for antes, depois in reversed(TROCAS_DA_VISTA):
-        _trocar_na_vista(depois, antes)
+    _trocar(DECIDIR, RESPOSTA_DA_PAGINA_NOVO, RESPOSTA_DA_PAGINA)
+    _trocar(DECIDIR, LISTA_NOVO, LISTA)
+    _trocar(ASSINADO, FORA_DO_ASSINADO_NOVO, FORA_DO_ASSINADO)
+    _trocar(RESPONDER, DESFECHO_NOVO, DESFECHO)
+    _trocar(RESPONDER, REJEITAR_NOVO, REJEITAR)
+    _trocar(RESPONDER, PARES_NOVO, PARES)
+    _trocar(RESPONDER, RESPOSTAS_NOVO, RESPOSTAS)
+    _trocar(LER, CASOS_LIDOS_NOVO, CASOS_LIDOS)
+    _trocar(LER, CASO_LIDO_NOVO, CASO_LIDO)
+    _trocar(COBRANCA, FIM_DA_COBRANCA_NOVO, FIM_DA_COBRANCA)
+    _trocar(COBRANCA, LER_O_TOTAL_NOVO, LER_O_TOTAL)
+    _trocar(COBRANCA, LER_O_NIVEL_NOVO, LER_O_NIVEL)
+    _trocar(COBRANCA, VARIAVEL_NOVO, VARIAVEL)
+    _trocar(AUDITAR, AUDITADO_NOVO, AUDITADO)
+    _vista("'outro'", "")
     op.execute("DROP TRIGGER order_deliveries_nao_recebeu ON platform.order_deliveries")
     op.execute("DROP TRIGGER orders_mirror_paga_sem_receber ON platform.orders_mirror")
     for funcao in (ABRIR, CASO, ESPECIE, CABE, LIDO):

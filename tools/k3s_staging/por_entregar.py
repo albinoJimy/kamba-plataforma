@@ -3,7 +3,8 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2, os pagamentos da `reembolsos` e os passos da `saida-e-entrega`.
 
 1. liga a regra so na loja de ensaio, com lugar para uma encomenda e meia, e o painel mostra-o;
-2. uma encomenda paga antes ocupa o lugar, e outra ja nao se propoe nem se cria;
+2. uma encomenda paga antes ocupa o lugar, e outra ja nao se propoe nem se cria. E do mesmo cliente, e tambem passa o que um so
+   pode ter por pagar: cada uma das duas regras prova-se por si em `db/tests/test_por_entregar_schema.py`;
 3. a loja marca-a entregue e o cliente diz que nao recebeu: o dinheiro continua preso, o painel diz qual e, e abre-se um caso
    da KAMBA;
 4. o dono devolve o valor inteiro num so passo. So quando regista que o devolveu e que o lugar se liberta;

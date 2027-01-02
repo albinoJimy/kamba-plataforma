@@ -27,14 +27,19 @@ export const SQL_LIMITES_DA_CONFIANCA = `
    WHERE tenant_id = $1
 `;
 
-/** Cabe no que a loja pode ter pago e por entregar? `$2` é a encomenda, que não conta duas vezes; `$3` tranca a loja. */
-export const SQL_CABE_POR_ENTREGAR = `SELECT platform.por_entregar_cabe($1::bigint, $2::uuid, $3::boolean) AS cabe`;
+/**
+ * Cabe no que a loja pode ter pago e por entregar? `$2` é a encomenda, que não conta duas vezes; `$3` é o cliente, que por pagar só
+ * ocupa até ao valor de uma encomenda (sem ele, a base lê-o da encomenda); `$4` tranca a loja.
+ */
+export const SQL_CABE_POR_ENTREGAR = `SELECT platform.por_entregar_cabe($1::bigint, $2::uuid, $3::uuid, $4::boolean) AS cabe`;
 
 export interface OQueCabe {
   /** O meio que o cliente escolheu. `null` se ninguém perguntou: aí paga antes. */
   readonly meio: MeioDePagamento | null;
   /** A encomenda de que se fala, se já existe. */
   readonly orderId?: string;
+  /** Quem compra, quando a encomenda ainda não existe. */
+  readonly contactId?: string;
   /** Segura a loja até ao fim da transacção. Só quem vai gravar a encomenda ou o meio dela. */
   readonly trancar?: boolean;
 }
@@ -43,12 +48,12 @@ export interface OQueCabe {
 export const pagaAoReceber = (meio: MeioDePagamento | null): boolean => meio === "numerario_loja" || meio === "numerario_entrega";
 
 /** O lado da confiança: o tecto, e o que a loja já tem por entregar. */
-export async function cabeNaConfianca(e: Base, totalMinor: bigint, { meio, orderId, trancar = false }: OQueCabe): Promise<boolean> {
+export async function cabeNaConfianca(e: Base, totalMinor: bigint, { meio, orderId, contactId, trancar = false }: OQueCabe): Promise<boolean> {
   const [loja] = await e.repo.noTenant(SQL_LIMITES_DA_CONFIANCA);
   if (loja === undefined) return false;
   if ((loja["por_entregar_max_minor"] ?? null) === null) return totalMinor <= BigInt(String(loja["tecto_pedido_minor"]));
   if (pagaAoReceber(meio)) return true;
-  const { rows } = await e.emitir.query(SQL_CABE_POR_ENTREGAR, [totalMinor.toString(), orderId ?? null, trancar]);
+  const { rows } = await e.emitir.query(SQL_CABE_POR_ENTREGAR, [totalMinor.toString(), orderId ?? null, contactId ?? null, trancar]);
   return rows[0]?.["cabe"] === "cabe";
 }
 
