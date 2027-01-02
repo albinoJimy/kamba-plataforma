@@ -101,8 +101,7 @@ def upgrade() -> None:
         CREATE TABLE {TABELA} (
           resumo        text CONSTRAINT gestao_assinaturas_pkey PRIMARY KEY
                         CONSTRAINT gestao_assinaturas_resumo_ck CHECK (resumo ~ '^[0-9a-f]{{32}}$'),
-          numero        text NOT NULL CONSTRAINT gestao_assinaturas_numero_uq UNIQUE
-                        CONSTRAINT gestao_assinaturas_numero_ck CHECK (numero ~ '^[A-Za-z0-9_-]{{20,100}}$'),
+          numero        text NOT NULL CONSTRAINT gestao_assinaturas_numero_uq UNIQUE,
           pessoa        text NOT NULL CONSTRAINT gestao_assinaturas_pessoa_ck CHECK (pessoa ~ '^[a-z][a-z0-9-]{{1,31}}$'),
           credencial    text NOT NULL,
           chave_publica bytea NOT NULL,

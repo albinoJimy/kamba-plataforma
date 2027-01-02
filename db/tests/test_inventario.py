@@ -7148,7 +7148,6 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
-                    "gestao_assinaturas_numero_ck",
                     "gestao_assinaturas_numero_uq",
                     "gestao_assinaturas_pedido_ck",
                     "gestao_assinaturas_pessoa_ck",

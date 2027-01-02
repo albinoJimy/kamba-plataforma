@@ -41174,17 +41174,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.238"
     conceito: "O que aconteceu"
-    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu}"
+    canonico: "gestao_entradas.facto ∈ {entrou, falhou, saiu, assinou}"
     literais:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes:
       - "gestao_entradas.facto"
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.238"
@@ -47379,6 +47381,7 @@ dominios:
       - "entrou"
       - "falhou"
       - "saiu"
+      - "assinou"
     seccao: "3.238"
     conceito: "O que aconteceu"
     so_no_registo: false

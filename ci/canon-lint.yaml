@@ -1204,6 +1204,21 @@ dominios_historicos:
       O upgrade escreve os catorze, com vai_fechar (emenda 1.364); o downgrade repoe os treze
       da 0191, depois de apagar as linhas do novo. Renumerar a revisao e mudar tambem o
       caminho desta entrada.
+  - revisao: "db/migrations/versions/0225_entradas_dos_gestores.py"
+    tabela: "gestao_entradas"
+    coluna: "facto"
+    ticket: "KAM-654"
+    data: "2027-01-02"
+    razao: >-
+      A 0225 (KAM-652) criou o dominio com entrar, falhar e sair. A revisao das decisoes
+      dos gestores (KAM-654) acrescenta-lhe o assinou, e o dicionario §3.238 declara os quatro.
+  - revisao: "db/migrations/versions/0228_decisoes_dos_gestores.py"
+    tabela: "gestao_entradas"
+    coluna: "facto"
+    ticket: "KAM-654"
+    data: "2027-01-02"
+    razao: >-
+      O downgrade repoe os tres da 0225, que e o que a base passa a ter quando se desce.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #
