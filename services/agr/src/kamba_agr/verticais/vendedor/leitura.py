@@ -427,7 +427,7 @@ def e_saudacao(texto: str) -> bool:
 
 
 #: Vale em qualquer turno, como o botao, que fica no ecra.
-_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
+_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir|voltar?) )*(?:o |ao )?menu(?: (?:inicial|por favor))*$")
 #: KAM-670. Quem pergunta o que a loja vende, sem dizer o que quer. So a mensagem inteira: uma palavra a mais
 #: («que produtos têm para bebé?», «o que têm até 2000?») e uma procura, e segue para ela.
 _COISAS: Final = r"(?:(?:tipos? de )?(?:produtos|artigos|coisas|cenas)|categorias)"
@@ -461,6 +461,12 @@ _VER_OS_PRODUTOS: Final = re.compile(
 )
 #: So a mensagem inteira: «volta da igreja» e uma morada.
 _QUER_VOLTAR: Final = re.compile(r"^(?:(?:quero|queria|posso|como) )*(?:voltar?|sair|anterior)(?: (?:atras|para tras|ao inicio|por favor))*$")
+#: KAM-671. O mesmo sem «sair», e com o que se diz a volta.
+_RECUA: Final = re.compile(
+    r"^(?:(?:ola|oi|mano|mana|chefe|kota|amig[oa]|por favor|nao|espera|afinal|quero|queria|posso|como|pode|podes|podemos) )*"
+    r"(?:volta|voltar|volte|voltem|voltamos|recuar|recua|recue|(?:o )?(?:passo|ecra) anterior|anterior)"
+    r"(?: (?:atras|para tras|ao inicio|um passo|(?:ao|para o) (?:meu )?carrinho|(?:ao|para o) (?:passo )?anterior|(?:a|para a) (?:pergunta )?anterior|por favor|pf|pfv|faz favor|mano|mana|chefe|kota))*$"
+)
 
 
 #: KAM-672. So a mensagem inteira, com o que se diz antes e depois dela.
@@ -543,7 +549,7 @@ def quer_voltar(texto: str) -> bool:
 
 def recua(texto: str) -> bool:
     """«voltar», e nao «sair», que tambem pode ser largar a compra (KAM-671)."""
-    return quer_voltar(texto) and "sair" not in frase_limpa(texto).split()
+    return bool(_RECUA.match(frase_limpa(texto)))
 
 
 #: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:
