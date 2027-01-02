@@ -11,7 +11,7 @@
 #
 # Em `prod` exige a ordem do fundador, por escrito, menos para tirar chaves: fechar nunca espera por ninguem.
 # Sai com 3 quando recusa o ambiente ou a ordem, com 2 quando a configuracao ou a lista nao servem e com 1 no resto. Se a
-# pagina nao subir, fica desligada: um Pod que nao arranca prendia a instalacao seguinte.
+# pagina nao abrir, fica desligada.
 set -euo pipefail
 umask 077
 
@@ -49,7 +49,10 @@ o_cluster() {
     || falhar "o cluster deste servidor nao diz ser $AMBIENTE"
 }
 
+ensaio() { [ -z "$RAIZ" ] || falhar "KAMBA_RAIZ_DE_ENSAIO definida: paro antes de tocar no servidor" 4; }
+
 if [ -n "$RETIRAR" ]; then
+  ensaio
   o_cluster
   desligar
   [ -n "$(kc get deployment gestao --ignore-not-found -o name)" ] || { echo "retirada: a pagina nao esta nesta versao"; exit 0; }
@@ -71,10 +74,11 @@ lista=$(tr -d '\r' < "$PESSOAS" | sed -e 's/#.*$//' -e 's/[[:space:]]*$//' -e '/
 
 if [ "$AMBIENTE" = prod ]; then
   # So encurta a que la esta: passa sem ordem.
-  if [ -s "$PASTA/pessoas" ] && ! grep -v '^$' <<<"$lista" | grep -qvxFf "$PASTA/pessoas"; then ORDEM="so se tiraram chaves"; fi
+  if [ -s "$PASTA/pessoas" ] && { [ -z "$lista" ] || ! grep -qvxFf "$PASTA/pessoas" <<<"$lista"; }; then ORDEM="so se tiraram chaves"; fi
   [[ $ORDEM =~ [^[:space:]] ]] && [ "${#ORDEM}" -le 200 ] || falhar "--ordem: diz quando e onde o fundador a deu, ate 200 letras" 3
 fi
 
+ensaio
 o_cluster
 ip link show kamba-pessoas >/dev/null 2>&1 || falhar "a rede privada das pessoas nao esta de pe: corre primeiro o rede-das-pessoas.sh"
 [ "$(kc -n kamba-entrada get ingress gestao --ignore-not-found -o 'jsonpath={.spec.rules[0].host}')" = "$DOMINIO" ] \

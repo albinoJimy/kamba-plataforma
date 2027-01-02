@@ -17,9 +17,12 @@
 
 1. No DNS, o nome da página leva **dois registos `A`**: o endereço público do servidor e `10.90.0.1`. Sem `AAAA`. O nome fica para sempre: as chaves
    das pessoas ficam presas a ele, e mudá-lo obriga a inscrevê-las outra vez. Aparece também na lista pública de certificados, e por isso não diz nada que não se queira público.
-2. Instalar o `wireguard-tools` no servidor.
+2. Instalar o `wireguard-tools` no servidor. Se o fornecedor tiver uma *firewall* à parte, abrir nela a porta UDP do passo 3.
 3. No `no.env`, `KAMBA_PORTA_DAS_PESSOAS` (por exemplo `51830`, *proposta*) e `KAMBA_DOMINIO_DA_GESTAO`. Correr o `instalar.sh`, que abre a porta e pede o certificado.
-4. Se a base da pilha ainda não tem a senha da página, correr o comando dos segredos e instalar a versão outra vez.
+4. Se o segundo comando do passo 5 disser que falta a senha da página, em `staging` corre-se o `python -m k3s_staging segredos`, que pede a frase do
+   fundador, e instala-se a versão outra vez. Em produção a página ainda não vai na versão.
+5. Correr os dois comandos do §3, por esta ordem: o da rede com o primeiro aparelho, e o da página com a lista **vazia**. Sem o segundo a página está
+   desligada, e a pessoa pára no passo 7 do §2.
 
 ## 2. A pessoa, no computador dela
 
@@ -40,7 +43,7 @@ Desliga o túnel quando acabares. Nada do resto da tua Internet passa por ele.
 
 ## 3. Quem administra o servidor
 
-As duas listas ficam **fora do repositório**. Corre-se sempre com a lista inteira: quem falta nela sai.
+Os dois comandos correm no servidor, como `root`, na pasta `infra/k3s/instalacao` da versão instalada. As duas listas ficam **fora do repositório**. Corre-se sempre com a lista inteira: quem falta nela sai.
 
 ```bash
 # uma linha por aparelho: <pessoa> <aparelho> <pagina|consola> <numero de 2 a 254> <chave publica>
@@ -61,7 +64,10 @@ Não espera por ninguém, nem em produção:
 
 1. Tira a linha do aparelho da lista da rede e corre o primeiro comando. Os outros não caem.
 2. Tira a linha da chave da lista das pessoas e corre o segundo. A sessão aberta acaba.
+   Se a página estiver em baixo e o comando recusar, corre-o com `--retirar`: fecha-a a toda a gente. Em produção, voltar a ligá-la pede ordem.
 3. Se a pessoa tinha chave da consola, tira-a também: em produção, [`instalar-producao.md`](instalar-producao.md) §8.
+
+Passar um aparelho de `consola` para `pagina` tira-lhe o SSH, e também não pede ordem.
 
 Para fechar tudo: `--retirar` em cada um dos dois. A chave do servidor fica guardada, para não se mexer em todos os computadores quando se voltar a ligar.
 
@@ -75,4 +81,5 @@ Para fechar tudo: `--retirar` em cada um dos dois. A chave do servidor fica guar
 | A página diz que agora não dá para ver os casos | Espera um minuto. Se for urgente, usa a consola |
 | «a pagina nao aceita esta lista» | Uma linha mal copiada. O comando diz o número dela, e a lista anterior continua a valer |
 | «a pagina nao subiu, e ficou desligada» | O registo que o comando mostra diz porquê. Mais comum: a senha da base. A consola continua a servir |
+| A página recusa toda a gente, e o registo do serviço diz `gestao_nao_arranca` | Ligada, mas sem conseguir abrir: a senha da base mudou, ou a lista tem uma linha má. Tenta outra vez de 30 em 30 segundos, e não pára a loja |
 | «a pagina nao esta de pe» | Corre com `--retirar`, e depois outra vez com a lista |

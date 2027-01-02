@@ -4,6 +4,9 @@
  * Mais um processo da imagem do `onboarding-web`, noutra porta. **Nunca se põe na entrada pública**: só a rede privada o
  * alcança (KAM-653). **Nasce desligado**: sem a `KAMBA_GESTAO=1` responde ao `/healthz` e recusa o resto. Ligá-lo em
  * produção é decisão do fundador.
+ *
+ * **Ligado e sem conseguir montar a página, também responde ao `/healthz` e recusa o resto**, e volta a tentar. Se saísse, a
+ * instalação da pilha ficava à espera dele e desfazia-se: uma senha trocada aqui parava a loja.
  */
 
 import { readFile } from "node:fs/promises";
@@ -23,6 +26,8 @@ import { SERVICE } from "./meta.ts";
 
 const PAPEL = "kamba_gestao";
 const PORTA = 3019;
+/** De quanto em quanto se tenta outra vez montar a página. */
+const OUTRA_VEZ_MS = 30_000;
 const log = instalar(SERVICE);
 
 /** O nome do que falta, para o registo. O valor nunca. */
@@ -35,7 +40,7 @@ function exigir(env: NodeJS.ProcessEnv, nome: string): string {
   return valor;
 }
 
-/** Abre a base e monta a página. Com a lista inválida ou o papel errado, levanta: o processo não arranca. */
+/** Abre a base e monta a página. Com a lista inválida ou o papel errado, levanta: a página fica desligada. */
 async function montar(env: NodeJS.ProcessEnv): Promise<{ readonly app: Hono; readonly fechar: () => Promise<void> }> {
   const ficheiro = exigir(env, "KAMBA_GESTAO_PESSOAS");
   const pessoas = async (): Promise<Pessoas> => lerPessoas(await readFile(ficheiro, "utf8").catch((erro: NodeJS.ErrnoException) => {
@@ -51,9 +56,13 @@ async function montar(env: NodeJS.ProcessEnv): Promise<{ readonly app: Hono; rea
     idle_in_transaction_session_timeout: 10_000, application_name: "onboarding-gestao",
   });
   vigiarConjunto(base, "ligacao_perdida", log);
-  // shortcut: sem base o processo sai e o orquestrador volta a tentar, rever se as paragens da base passarem de minutos.
-  const papel = (await base.query("SELECT current_user::text AS papel")).rows[0]?.papel;
-  if (papel !== PAPEL) throw new ConfiguracaoError("KAMBA_GESTAO_DB_URL");
+  try {
+    const papel = (await base.query("SELECT current_user::text AS papel")).rows[0]?.papel;
+    if (papel !== PAPEL) throw new ConfiguracaoError("KAMBA_GESTAO_DB_URL");
+  } catch (erro) {
+    await base.end();
+    throw erro;
+  }
   const entrada = new Entrada({
     sitio, pessoas, escrever: registoNaBase(base),
     recusou: (porque) => log.warn({ outcome: "gestao_entrada_recusada", error_code: porque }),
@@ -67,18 +76,37 @@ async function principal(): Promise<void> {
   const env = process.env;
   const ligada = env["KAMBA_GESTAO"]?.trim() === "1";
   if (!ligada) log.info({ outcome: "gestao_desligada" });
-  const pagina = ligada ? await montar(env) : { app: criarGestao({ ler: async () => [] }), fechar: async () => {} };
-  const servidor = serve({ fetch: pagina.app.fetch, hostname: env["HOST"]?.trim() || "127.0.0.1", port: Number(env["GESTAO_PORT"]?.trim() || PORTA) }, () =>
+  let pagina = { app: criarGestao({ ler: async () => [] }), fechar: async () => {} };
+  let espera: NodeJS.Timeout | undefined;
+  let acabou = false;
+  let dito = "";
+  const tentar = async (): Promise<void> => {
+    try {
+      const montada = await montar(env);
+      // O sinal para acabar pode ter chegado a meio: a ligação à base não fica aberta.
+      if (acabou) await montada.fechar();
+      else pagina = montada;
+    } catch (erro) {
+      const porque = porqueNao(erro as Error & { code?: string });
+      if (porque !== dito) log.error({ outcome: "gestao_nao_arranca", error_code: porque });
+      dito = porque;
+      if (!acabou) espera = setTimeout(() => void tentar(), OUTRA_VEZ_MS);
+    }
+  };
+  // A primeira tentativa vem antes da sonda: quando o Pod está pronto, já se sabe se a página abriu.
+  if (ligada) await tentar();
+  const servidor = serve({ fetch: (pedido, ambiente) => pagina.app.fetch(pedido, ambiente), hostname: env["HOST"]?.trim() || "127.0.0.1", port: Number(env["GESTAO_PORT"]?.trim() || PORTA) }, () =>
     log.info({ outcome: "service_started" }));
   // Quem não tem chave também chega aqui: não prende ligações nem manda corpos devagar.
   if (servidor instanceof Server) Object.assign(servidor, { maxConnections: 200, headersTimeout: 5_000, requestTimeout: 10_000 });
-  for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close(() => void pagina.fechar()));
-}
-
-if (import.meta.main) {
-  await principal().catch((erro: Error & { code?: string }) => {
-    const porque = erro instanceof ConfiguracaoError || erro instanceof ListaInvalidaError ? erro.message : codigoDaBase(erro.code ?? erro.name);
-    log.error({ outcome: "gestao_nao_arranca", error_code: porque });
-    process.exit(1);
+  for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => {
+    acabou = true;
+    clearTimeout(espera);
+    servidor.close(() => void pagina.fechar());
   });
 }
+
+const porqueNao = (erro: Error & { code?: string }): string =>
+  erro instanceof ConfiguracaoError || erro instanceof ListaInvalidaError ? erro.message : codigoDaBase(erro.code ?? erro.name);
+
+if (import.meta.main) await principal();

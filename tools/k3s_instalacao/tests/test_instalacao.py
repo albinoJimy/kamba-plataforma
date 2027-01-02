@@ -271,6 +271,10 @@ class TestARedeDasPessoas(unittest.TestCase):
             ja.mkdir(parents=True)
             (ja / lista).write_text(quem, encoding="utf-8")
             self.assertNotEqual(self.correr(guiao, menos, ambiente="prod", config=config)[0], 3)
+            # Passa da ordem, e a raiz de ensaio para-o ali, antes de tocar no servidor.
+            self.assertEqual(self.correr(guiao, menos, ambiente="prod", config=config)[0], 4)
+            if guiao == "rede-das-pessoas.sh":
+                self.assertEqual(self.correr(guiao, quem.replace("consola", "pagina"), ambiente="prod", config=config)[0], 4)
             # O mesmo com mais do que tinha nao e tirar.
             mais = menos.replace(" pagina ", " consola ").replace(" nomes ", " pagamentos ")
             self.assertEqual(self.correr(guiao, mais, ambiente="prod", config=config)[0], 3)
@@ -283,8 +287,8 @@ class TestARedeDasPessoas(unittest.TestCase):
                                 f"todos='10.90.0.2, 10.90.0.3' consolas=10.90.0.2\n{funcao}\nregras"], check=True, capture_output=True, text=True)
         linhas = [li.strip() for li in feito.stdout.splitlines() if not li.strip().startswith("#")]
         self.assertEqual(linhas[5:], [
-            'iifname != { "lo", "kamba-pessoas" } ct state established,related ip daddr 10.90.0.1 accept',
-            'iifname != { "lo", "kamba-pessoas" } ip daddr 10.90.0.1 counter drop',
+            'iifname != { "lo", "kamba-pessoas" } ct state established,related ip daddr 10.90.0.0/24 accept',
+            'iifname != { "lo", "kamba-pessoas" } ip daddr 10.90.0.0/24 counter drop',
             'iifname != "kamba-pessoas" accept',
             "ip daddr 10.90.0.1 icmp type { echo-request, destination-unreachable } accept",
             "ip saddr { 10.90.0.2, 10.90.0.3 } ip daddr 10.90.0.1 tcp dport 8443 accept",
@@ -574,7 +578,7 @@ class TestOQueOGuiaoEscreve(unittest.TestCase):
         self.assertNotIn("8443", so_a_rede)
         com_a_pagina = self.correr("regras", **publica, KAMBA_DOMINIO_DA_GESTAO="g.exemplo.test")
         self.assertIn("    udp dport 51830 accept\n    tcp dport 8443 accept\n    counter drop\n", com_a_pagina)
-        for cadeia, regra in (("input", "tcp dport 8443"), ("forward", "meta l4proto tcp ct original proto-dst 8443")):
+        for cadeia, regra in (("input", "tcp dport 8443"), ("forward", "meta l4proto tcp ct direction original ct original proto-dst 8443")):
             self.assertRegex(com_a_pagina, rf'hook {cadeia} priority -10; policy accept;\n    iifname {{ "pub0" }} {regra} reject with tcp reset\n')
 
     def test_a_configuracao_do_k3s(self) -> None:

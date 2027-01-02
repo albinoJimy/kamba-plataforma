@@ -178,8 +178,9 @@ não se alcança lá. O guia é o [`runbooks/rede-privada-e-pagina-dos-gestores.
 |---|---|
 | WireGuard no próprio servidor, só para pessoas, separado do que cifra o tráfego entre nós | Sem subcontratante nem custo. Cada aparelho tem a sua chave, que nasce nele e nunca vai para o servidor |
 | Dois perfis: `pagina` e `consola` | Quem só decide casos não chega ao SSH. Nenhum dos dois chega à base, à API do k3s, aos Pods ou a outro aparelho |
-| Outro Traefik, que só escuta no endereço da rede privada, com a sua classe de rotas | Um erro na entrada pública não publica a página. Só ele chega ao processo: a política de rede recusa o público |
+| Outro Traefik, que só escuta no endereço da rede privada, com a sua classe de rotas | Um erro na entrada pública não publica a página. Só ele chega ao processo, e só quem vem pela rede privada chega a ele: as políticas de rede recusam o público nos dois |
 | O nome tem dois endereços, o público e o `10.90.0.1`, e a porta é a 8443 | O certificado sai pelo HTTP-01 que já existe, sem dar acesso ao DNS a nenhum programa. No público, a 8443 recusa logo |
+| Ligada e sem conseguir abrir, a página responde à sonda e recusa o resto | Uma senha trocada ou uma lista má nunca prendem a instalação da pilha |
 | O que liga a página vive no servidor, e não na versão que se instala | Uma instalação não a liga nem a desliga. Em produção, a versão nem a traz até o fundador a mandar juntar |
 
 CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços privados de um nome são ignorados, e a prova faz-se pelo público.
@@ -191,6 +192,8 @@ CONFIRMADO no código do Let's Encrypt (Boulder, `va/dns.go`): os endereços pri
 - O WireGuard prova o aparelho e não a pessoa. Quem rouba um computador destrancado chega à página, e pára na chave dela.
 - Quem é `root` no servidor escreve as duas listas, e por isso pode pôr uma chave no lugar de outra pessoa. É o limite da consola de hoje.
 - Alguns routers escondem endereços privados de um nome público. O guia diz como se vê e como se contorna.
+- As duas entradas usam a mesma conta do cluster, porque o certificado se prova pela pública. Quem tomasse o Traefik público lia a chave do certificado da
+  página. Para a usar tinha ainda de estar no caminho entre a pessoa e o servidor, que vai cifrado.
 - A página partilha com a base a rede `data`. Quem tomasse o processo dela chegava à porta da base, com o papel que só lê.
 - A senha do `kamba_gestao` não se troca pelo `trocar` (KAM-577). Em caso de fuga, `--retirar` fecha a página, e a troca faz-se à mão.
 - NÃO VERIFICADO: o Firefox, o Safari e o Windows com os dois endereços. Só se ensaiou o Chromium.

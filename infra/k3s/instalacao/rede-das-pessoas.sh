@@ -43,7 +43,10 @@ DITO=$(sed -n 's/^KAMBA_ENV=//p' "$RAIZ/etc/kamba/ambiente" 2>/dev/null || true)
 [ "$DITO" = "$AMBIENTE" ] || falhar "o /etc/kamba/ambiente deste servidor diz '${DITO:-nada}'; a opcao diz $AMBIENTE" 3
 [ "$(id -u)" = 0 ] || falhar "corre como root"
 
+ensaio() { [ -z "$RAIZ" ] || falhar "KAMBA_RAIZ_DE_ENSAIO definida: paro antes de tocar no servidor" 4; }
+
 if [ -n "$RETIRAR" ]; then
+  ensaio
   # A chave do servidor fica: sem ela, voltar a ligar obrigava a mexer em todos os aparelhos.
   systemctl disable --now "wg-quick@$REDE.service" >/dev/null 2>&1 || true
   if ip link show "$REDE" >/dev/null 2>&1; then ip link delete "$REDE" || falhar "a interface $REDE ainda esta de pe"; fi
@@ -82,12 +85,14 @@ done < "$APARELHOS"
 [ -n "$lista" ] || falhar "a lista nao tem aparelhos; para fechar a rede, --retirar" 2
 
 if [ "$AMBIENTE" = prod ]; then
-  # So encurta a que la esta: passa sem ordem.
-  if [ -s "$PASTA/aparelhos" ] && ! grep -qvxFf "$PASTA/aparelhos" <<<"${lista%$'\n'}"; then
+  # So encurta a que la esta, ou tira a consola a um aparelho: passa sem ordem.
+  if [ -s "$PASTA/aparelhos" ] \
+    && ! grep -qvxFf <(cat "$PASTA/aparelhos"; sed 's/ consola / pagina /' "$PASTA/aparelhos") <<<"${lista%$'\n'}"; then
     ORDEM="so se tiraram aparelhos"
   fi
   [[ $ORDEM =~ [^[:space:]] ]] && [ "${#ORDEM}" -le 200 ] || falhar "--ordem: diz quando e onde o fundador a deu, ate 200 letras" 3
 fi
+ensaio
 for comando in wg wg-quick nft ip sshd systemctl; do
   command -v "$comando" >/dev/null || falhar "falta o comando $comando (o pacote wireguard-tools traz o wg)"
 done
@@ -105,7 +110,7 @@ SSH=$(sshd -T -C user=breakglass,host=ensaio,addr=10.90.0.2 2>/dev/null | awk '$
 # Antes do DNAT, como as do `instalar.sh`: a porta da pagina e a de um Pod. Quem entra pela rede so alcanca o endereco
 # do servidor nela, nas portas do perfil; nada segue para os Pods, para a base, para a API do k3s nem para outro aparelho.
 # O WireGuard prende cada endereco a chave do aparelho. E ao contrario: o endereco so se alcanca por aqui, nem por um Pod
-# nem por quem o force pela Internet.
+# nem por quem o force pela Internet, e um Pod tambem nao manda nada aos aparelhos.
 regras() {
   cat <<FIM
 table inet kamba_pessoas
@@ -113,9 +118,9 @@ delete table inet kamba_pessoas
 table inet kamba_pessoas {
   chain entrada {
     type filter hook prerouting priority -150; policy accept;
-    # As respostas a uma ligacao do proprio servidor, que confere a pagina por este endereco.
-    iifname != { "lo", "$REDE" } ct state established,related ip daddr $SERVIDOR accept
-    iifname != { "lo", "$REDE" } ip daddr $SERVIDOR counter drop
+    # As respostas aos aparelhos, e as do proprio servidor quando confere a pagina por este endereco.
+    iifname != { "lo", "$REDE" } ct state established,related ip daddr 10.90.0.0/24 accept
+    iifname != { "lo", "$REDE" } ip daddr 10.90.0.0/24 counter drop
     iifname != "$REDE" accept
     ip daddr $SERVIDOR icmp type { echo-request, destination-unreachable } accept
     ip saddr { $todos } ip daddr $SERVIDOR tcp dport $PORTA_DA_GESTAO accept

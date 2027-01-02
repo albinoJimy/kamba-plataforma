@@ -112,6 +112,10 @@ UM_SO=$([ "$(c KAMBA_NOS)" = 1 ] && echo sim || echo nao)
 # A rede privada das pessoas (KAM-653). O k3s usa a 51820 e a 51821 para cifrar o trafego entre os nos.
 PORTA_DA_GESTAO=8443
 case "$(c KAMBA_PORTA_DAS_PESSOAS)" in 51820|51821) falhar "a KAMBA_PORTA_DAS_PESSOAS e do k3s: escolhe outra" 2 ;; esac
+# Fechar so a porta nao cortava quem ja esta ligado: a ligacao mantem-se viva sozinha.
+if [ -z "$(c KAMBA_PORTA_DAS_PESSOAS)" ] && ip link show kamba-pessoas >/dev/null 2>&1; then
+  falhar "a rede das pessoas esta de pe: para a fechar, corre primeiro rede-das-pessoas.sh --retirar" 2
+fi
 if [ -n "$(c KAMBA_DOMINIO_DA_GESTAO)" ]; then
   [ -n "$(c KAMBA_DOMINIO)" ] && [ -n "$(c KAMBA_PORTA_DAS_PESSOAS)" ] \
     || falhar "com KAMBA_DOMINIO_DA_GESTAO sao precisos KAMBA_DOMINIO e KAMBA_PORTA_DAS_PESSOAS" 2
@@ -286,7 +290,7 @@ FIM
   }
   chain gestao_sem_passagem {
     type filter hook forward priority -10; policy accept;
-    iifname { ${ifs%, } } meta l4proto tcp ct original proto-dst $PORTA_DA_GESTAO reject with tcp reset
+    iifname { ${ifs%, } } meta l4proto tcp ct direction original ct original proto-dst $PORTA_DA_GESTAO reject with tcp reset
   }
 }
 FIM
