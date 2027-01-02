@@ -70,7 +70,7 @@ O guia da loja fica em `falhado` com `sincronizacao_vencida`. Se o número se de
 
 A ligação nova usa o mesmo canal, com um *token* novo, e pede tudo outra vez. Numa loja já aberta nada disto acontece: o número dela funciona, e segue sem o histórico.
 
-**Nenhum caso se abre.** Se o dono não repetir sozinho, telefona-lhe: o `sincronizacao_por_acabar` fica ligado até ele repetir a ligação, ou até o registo se cancelar. A Meta manda desligar na app antes de repetir (CONFIRMADO na documentação dela, lida a 2026-12-27); com um número verdadeiro o caminho inteiro está NÃO VERIFICADO, à espera da aprovação da aplicação (KAM-102).
+**Nenhum caso se abre.** Se o dono não repetir sozinho, telefona-lhe, para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4): o `sincronizacao_por_acabar` fica ligado até ele repetir a ligação, ou até o registo se cancelar. A Meta manda desligar na app antes de repetir (CONFIRMADO na documentação dela, lida a 2026-12-27); com um número verdadeiro o caminho inteiro está NÃO VERIFICADO, à espera da aprovação da aplicação (KAM-102).
 
 ## 4. Controlo de versões
 

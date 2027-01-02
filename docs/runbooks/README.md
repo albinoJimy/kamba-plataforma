@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.70 |
+| Versão | 1.71 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -465,3 +465,4 @@ procedimento.
 | 1.68 | Janeiro 2027 | **KAM-657**: o [`mensalidade.md`](mensalidade.md) §1 e §2 dizem que as mensalidades e os custos também se lêem na página dos gestores, e que um mês se confirma lá. | Equipa KAMBÁ (redigido por agente) |
 | 1.69 | Janeiro 2027 | **KAM-676**: o [`limite-por-entregar.md`](limite-por-entregar.md), em esboço e sem alerta, na lista dos que ficam fora do §13, e no [`caso-por-ver.md`](caso-por-ver.md) o cliente que diz que não recebeu. | Equipa KAMBÁ (redigido por agente) |
 | 1.70 | Janeiro 2027 | **KAM-677**: o [`visita-a-uma-loja.md`](visita-a-uma-loja.md), em esboço e sem alerta, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.71 | Janeiro 2027 | **KAM-688**: no [`convidar-uma-loja.md`](convidar-uma-loja.md), a lista com o número de cada dono, que o [`registo-por-decidir.md`](registo-por-decidir.md) pede antes de a loja abrir, e no [`caso-por-ver.md`](caso-por-ver.md) o que perguntar quando a loja tem instruções de pagamento escritas à mão. | Equipa KAMBÁ (redigido por agente) |

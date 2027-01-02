@@ -36,7 +36,7 @@ SELECT g.onboarding_id, c.fase, g.estado AS guia, k.estado AS canal, k.motivo_re
 
 | O que se vê | O que é | O que fazer |
 |---|---|---|
-| `pagamento_declarado_em` vazio, ou `desta_conta` falso | O dono ainda não disse que juntou o cartão a esta conta | Telefonar-lhe: juntar o cartão no Gestor do WhatsApp, e tocar em «Já juntei o cartão» na página de ligar o número |
+| `pagamento_declarado_em` vazio, ou `desta_conta` falso | O dono ainda não disse que juntou o cartão a esta conta | Telefonar-lhe, para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4): juntar o cartão no Gestor do WhatsApp, e tocar em «Já juntei o cartão» na página de ligar o número |
 | `evidencia_ref` é `erro_de_pagamento` | A Meta mostra um problema com o pagamento | O dono confirma ou troca o cartão. Lê-se outra vez de dez em dez minutos, e o passo fecha sozinho |
 | `evidencia_ref` é `por_ler` | A Meta não respondeu, ou o que disse não chega para decidir | §3 |
 | `motivo_restricao` é `payment_method` | Uma loja aberta com o erro: responde a quem lhe escreve e não começa conversas | O mesmo que na segunda linha. O dono foi avisado pelo assistente. Solta-se sozinha |

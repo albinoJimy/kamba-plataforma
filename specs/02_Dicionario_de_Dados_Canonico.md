@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.400 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.401 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7177,7 +7177,7 @@ O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
 | Responder | `platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `p_resposta` ∈ {`soltar`, `manter`, `visto`, `suspender`, `nao_suspender`, `levantar`}. `soltar` desliga também o canal do número errado e deixa a tentativa em `falhado`, com o motivo `numero_divergente`. Desde a emenda 1.315 vale também em `aguarda_catalogo` e `aguarda_teste`. Um teste anterior ao `onboarding_guia.numero_ligado_at` deixa de contar, e o dono repete-o |
 | Os comandos da consola | `casos`, `soltar-numero`, `manter-numero`, `visto`, `suspender-loja`, `nao-suspender`, `levantar-suspensao` | — | *proposta*. Quem suspende não levanta |
 | O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
-| O que mudou na conta | `platform.caso_da_conta(p_caso)` e, na leitura `casos` da consola, as chaves `conta` e `prazo` | — | *proposta* (emenda 1.376, KAM-650). Só a `breakglass_ler` a chama, e nenhum papel a executa. Cada mudança com a hora, o banco e os quatro últimos algarismos, se o titular mudou e se passou pelo código do dono; a conta e o NIF de agora, também só com os quatro últimos; quantas transferências entraram desde a primeira e quantas estão por pagar; a última resposta da KAMBÁ a uma mudança dessa loja, e desde quando há uma suspensão por aplicar. Sem nome nem telefone. Os casos da conta da mesma loja lêem-se juntos, e um `nao-suspender` aceita os que se viram |
+| O que mudou na conta | `platform.caso_da_conta(p_caso)` e, na leitura `casos` da consola, as chaves `conta` e `prazo` | — | *proposta* (emenda 1.376, KAM-650). Só a `breakglass_ler` a chama, e nenhum papel a executa. Cada mudança com a hora, o banco e os quatro últimos algarismos, se o titular mudou e se passou pelo código do dono; a conta e o NIF de agora, também só com os quatro últimos; desde a emenda 1.401, na chave `fins`, os quatro últimos algarismos de cada número que se reconheça nas instruções escritas à mão (IBAN, telefone, ou oito algarismos ou mais), e nunca o texto; quantas transferências entraram desde a primeira e quantas estão por pagar; a última resposta da KAMBÁ a uma mudança dessa loja, e desde quando há uma suspensão por aplicar. Sem nome nem telefone. Os casos da conta da mesma loja lêem-se juntos, e um `nao-suspender` aceita os que se viram |
 | Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
 
 ### 3.178 O número ligado a uma loja é o do dono (KAM-541)
@@ -8558,3 +8558,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.398 | Janeiro 2027 | **Emenda (*proposta*), KAM-683: os produtos acima do valor de uma encomenda.** §3.250 nova: o `limite` e o `acimaDoLimite` da lista do painel. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.399 | Janeiro 2027 | **Emenda (*proposta*), KAM-668: quem só disse o tipo ainda não escolheu o artigo.** §3.249: o `por_escolher` e o `ja_contada`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.400 | Janeiro 2027 | **Emenda (*proposta*), KAM-685: ficar com a quantidade ou juntá-la.** §3.95: o aviso `FICAR_OU_JUNTAR` e os toques `cart:ficar:` e `cart:somar:`. §3.31: o aviso e a versão 1.31.8 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.401 | Janeiro 2027 | **Emenda (*proposta*), KAM-688: os números das instruções escritas à mão.** §3.177: a `platform.caso_da_conta` ganha a chave `fins`. Revisão `0236`. | Equipa KAMBÁ (redigido por agente) |

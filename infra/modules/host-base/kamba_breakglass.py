@@ -1705,8 +1705,8 @@ DESFECHOS = {
         "mudado: os limites valem na encomenda seguinte. O nivel de confianca da loja nao muda, e vale o menor dos dois.",
     "plano_mudado_falta_pessoa":
         "mudado: os limites valem na encomenda seguinte, e com o nivel de confianca vale o menor dos dois. FALTA UMA SEGUNDA PESSOA "
-        "nesta loja: sem ela, acima de 20 000 Kz nao fecha vendas por transferencia nem em dinheiro. Ligue ao dono: registam-na no "
-        "painel, em Segunda pessoa.",
+        "nesta loja: sem ela, acima de 20 000 Kz nao fecha vendas por transferencia nem em dinheiro. Ligue ao dono, para o numero dele "
+        "na lista de contactos da KAMBA: registam-na no painel, em Segunda pessoa.",
     "plano_ja_e_esse": "nada mudou: a loja ja esta nesse plano.",
     "plano_desconhecido": "nada mudou: os planos sao `free` e `vendedor`.",
     "plano_sem_loja": "nada mudou: nao ha nenhuma loja aberta com este id. `lojas` procura-a pelo nome.",
@@ -1762,14 +1762,15 @@ O_QUE_E_A_ANOMALIA = {
 
 #: Cada caso de `casos` (a `v_casos_por_ver` da `0181`): o que aconteceu, o que acontece se se esperar, o que fazer antes de
 #: decidir, e cada comando com a consequencia dele (KAM-650).
-LIGAR_AO_DONO = ("ligue ao dono, para o numero do registo dele e nunca pelo WhatsApp da loja. A consola nao mostra o numero: "
-                 "tem-no quem trata das lojas")
+NA_LISTA = "para o numero dele na lista de contactos da KAMBA"
+LIGAR_AO_DONO = (f"ligue ao dono, {NA_LISTA}, e nunca pelo WhatsApp da loja. A consola nao "
+                 "mostra o numero")
 _DA_CONTA = (
     "nada se suspende sozinho: a loja continua a vender, e quem paga por transferencia manda o dinheiro para a conta nova",
     (LIGAR_AO_DONO,
      "pergunte se mudou a conta ou o NIF da loja, quando, e para que banco. Nao lhe diga o que esta aqui: quem o tem de dizer e ele",
      "peca-lhe os quatro ultimos algarismos do IBAN onde a loja recebe, e do NIF, e compare com os de agora",
-     "se ninguem provou que foi o dono: ligue JA. Se passou 1 hora da mudanca e ele nao o confirmou, suspenda. Se o dono a confirmou com o codigo, tem 1 dia util"),
+     "se ninguem provou que foi o dono: ligue JA. Se passou 1 hora da mudanca e ele nao o confirmou, suspenda. Sem o numero dele na lista, e como se nao atendesse. Se o dono a confirmou com o codigo, tem 1 dia util"),
     (("nao-suspender", "ele disse a conta certa: a loja fica como esta, e a mudanca fica aceite"),
      ("suspender-loja", "ele nao mudou nada, engana-se na conta, ou nao o confirmou a tempo: os clientes deixam de poder comprar dentro de minutos. "
                         "So outra pessoa a levanta")),
@@ -1784,7 +1785,7 @@ CASOS = {
     "numero_preso": ("RESPONDIDO: o numero trocado continua preso", "a loja nao abre com este numero", (),
                      (("soltar-numero", "quando se resolver: ele volta a poder ligar o certo"),)),
     "teste_falhado": ("o teste da loja falhou tres vezes",
-                      "a loja nao abre. O dono pode repetir o teste sem si", ("fale com o dono e veja a causa com ele",),
+                      "a loja nao abre. O dono pode repetir o teste sem si", (f"ligue ao dono, {NA_LISTA}, e veja a causa com ele",),
                       (("visto", "fecha este caso, e nao muda a loja"),)),
     "conta_por_confirmar": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e NAO se provou que foi o dono", *_DA_CONTA),
     "conta_confirmada": ("a conta que recebe o dinheiro mudou, e o dono confirmou-o com um codigo", *_DA_CONTA),
@@ -2138,6 +2139,21 @@ def _mudanca(m: dict) -> str:
     return f"{_dia(m['em'])}  {que}. {quem[0].upper()}{quem[1:]}"
 
 
+def _das_instrucoes(agora: dict) -> str:
+    """O texto livre com que a loja diz aos clientes para onde pagar: pode trazer nomes, e daqui so saem os fins dos numeros (KAM-688)."""
+    if agora["fim"]:
+        # Com IBAN, a mensagem ao cliente faz-se so dele: perguntar por um texto antigo suspendia uma loja honesta.
+        return ", e ha instrucoes escritas a mao, que os clientes NAO recebem enquanto houver IBAN"
+    ha = ", e os clientes recebem instrucoes de pagamento escritas a mao"
+    fins = agora.get("fins")
+    if fins is None:
+        return ha + ". Nao se conseguiram ler os numeros: peca ao dono que lhe diga o que la esta escrito"
+    if not fins:
+        return ha + ", sem numero que se reconheca: peca ao dono que lhe diga o que la esta escrito"
+    return (ha + (", com um numero que acaba em " if len(fins) == 1 else ", com numeros que acabam em ")
+            + ", ".join(f"...{_limpo(f)}" for f in fins) + ". Peca ao dono os quatro ultimos de cada numero que la pos, e compare")
+
+
 def _conta_vista(casos: list[dict]) -> str:
     """A conta e o NIF que a pessoa comparou com o dono: se mudarem antes da resposta, ela volta a ver."""
     return json.dumps(next(([c["conta"]["agora"], c["conta"]["nif"]] for c in casos if c.get("conta")), None), sort_keys=True)
@@ -2171,8 +2187,7 @@ def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
         agora = detalhe["agora"]
         linhas.append("    agora: " + ("nao ha conta escrita no painel" if not agora else
                                        (f"recebe em {_conta(agora['banco'], agora['fim'])}" if agora["fim"] else "nao ha IBAN escrito no painel")
-                                       + (", e ha instrucoes de pagamento escritas a mao, que aqui nao se veem: veja-as com quem trata das lojas"
-                                          if agora["instrucoes"] else ""))
+                                       + (_das_instrucoes(agora) if agora["instrucoes"] else ""))
                       + (f", com o NIF ...{_limpo(detalhe['nif'])}" if detalhe["nif"] else ""))
         # Cada caso conta desde a primeira mudanca dele: a mais larga e a do mais antigo.
         pagas = max((c["conta"]["pagas"] for c in casos if c.get("conta")), key=lambda p: p["n"])

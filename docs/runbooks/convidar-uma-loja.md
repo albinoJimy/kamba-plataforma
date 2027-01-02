@@ -45,7 +45,21 @@ breakglass.action   prod/<servidor>/convite/contabilista/ate/2027-01-19T17:05:00
 
 Se a linha não se escrever, não há convite. Uma linha pode não ter convite, se a consola falhou a seguir; o contrário não acontece.
 
-## 4. Quando corre mal
+## 4. Guardar o número do dono
+
+A KAMBÁ tem de conseguir ligar ao dono numa hora, se a conta da loja mudar sem prova de ter sido ele ([`caso-por-ver.md`](caso-por-ver.md) §2). O sistema guarda o número do registo cifrado e **não o mostra a ninguém**. Por isso há uma **lista de contactos da KAMBÁ**, fora do sistema (*proposta*, KAM-688):
+
+1. **Escreve-o uma pessoa com chave de pagamentos**, antes de a loja abrir: o nome da loja, o nome do dono e o número que ele diz ter usado no registo. Quem convidou e não tem essa chave passa-lho em pessoa ou por chamada. Mais nada se escreve: nem NIF, nem IBAN, nem documentos.
+2. **Essa pessoa liga para o número** e fala com o dono. Sem a chamada, a loja não abre. A chamada prova que ele atende ali, e não que é o número do registo: isso o sistema não o mostra.
+3. **Guarda-se onde só entra quem tem chave de pagamentos**, e onde se consiga abrir a meio da noite. Não no repositório, num grupo de WhatsApp ou no correio.
+4. **Só se muda em pessoa ou por videochamada com o bilhete**, como no [`dono-sem-telemovel.md`](dono-sem-telemovel.md) §1. Nem uma mensagem nem uma chamada do número antigo chegam: quem roubou o telemóvel também o atende. Diz ao dono, quando a loja abre, que avise a KAMBÁ se mudar de número no painel: o sistema não nos avisa.
+5. Quando a loja sai, apaga-se a linha.
+
+**Atender não prova que é o dono.** Numa conta que mudou, o que conta é ele dizer, sem ajuda, os números certos.
+
+A lista tem dados pessoais: o que se diz ao dono sobre ela está a confirmar por parecer.
+
+## 5. Quando corre mal
 
 | O que se vê | O que fazer |
 |---|---|
