@@ -44,7 +44,7 @@ class No:
         self.clientes: list = []
         self.encomendas = {n: {"estado": "aguarda_pagamento", "preparacao": "", "entrega": "", "versao": 0, "dia": "",
                                "resposta": ["", ""]}
-                           for n in ("PED1", "PED2")}
+                           for n in ("PED1", "PED2", "PED3")}
         self.com_encomenda: set[str] = set()
         self.avisos: list[str] = []
         self.venda = "atendimento_inicial"
@@ -55,13 +55,15 @@ class No:
             return {"pontos": [{}]}
         if rota.endswith("update-store-setting"):
             return {}
+        if rota.endswith("order-address"):
+            return {} if self.defeito == "a morada nao chega" else {"referencia": "Rua x, casa azul"}
         e, entrega = self.encomendas[corpo["order_id"]], corpo["entrega"]
         assert corpo["expected_version"] == e["versao"], corpo
         if e["preparacao"] != "pronta" and self.defeito != "sai por preparar":
             return {"feito": False, "motivo": "ainda_nao_pronta"}
         e.update(entrega=entrega, versao=e["versao"] + 1)
-        if e["estado"] == "paga":
-            e["estado"] = "entregue"
+        if e["estado"] in ("paga", "em_entrega"):
+            e["estado"] = "em_entrega" if entrega == "em_transito" else "entregue"
         if self.defeito != "cliente sem aviso":
             self.avisos.append(entrega)
         return {"feito": True}
@@ -76,7 +78,7 @@ class No:
     def tocar(self, _cliente, ident, _tipo="button_reply"):
         if ident.startswith("recebi:sim:"):
             if self.defeito != "a resposta perde-se":
-                resposta = self.encomendas["PED2"]["resposta"]
+                resposta = self.encomendas[ident.rsplit(":", 1)[1]]["resposta"]
                 resposta[:] = ["true", resposta[1] + "." if self.defeito == "repetir escreve outra vez" else "10:00"]
             return {"texto": "Ficou registado que recebeu o seu pedido.", "opcoes": {}, "id": "r"}
         e = self.encomendas["PED1"]
@@ -85,13 +87,16 @@ class No:
                 return {"texto": "Já tinha escolhido outro dia.", "opcoes": {}, "id": "r"}
             e["dia"] = "" if self.defeito == "o dia perde-se" else ident.split(":", 2)[2]
         return {"texto": "Fica combinado. Pedido: PED1", "id": "r", "opcoes": {
-            "a": "confirm:c1", "b": "meio:numerario_loja:c1", "c": "meio:numerario_entrega:c1"}}
+            "a": "confirm:c1", "b": "meio:numerario_loja:c1", "c": "meio:numerario_entrega:c1",
+            "d": "meio:transferencia:c1"}}
 
     def sql(self, texto):
         if "q:dias" in texto:
             dias = DIAS[:2] if self.defeito == "faltam dias" else DIAS
             return [[json.dumps([{"id": i} for i in (*dias, "falar_com_humano")])]]
         e = next(e for n, e in self.encomendas.items() if f"'{n}'" in texto)
+        if "q:a_taxa" in texto:
+            return [["entrega", "150000", "150000" if self.defeito == "a taxa perde-se" else "300000"]]
         if "q:resposta" in texto:
             return [list(e["resposta"])]
         return [[e["estado"], e["entrega"], str(e["versao"]), e["dia"]]]
@@ -139,7 +144,15 @@ class No:
 
         def a_ultima(cliente):
             no.com_encomenda.add(cliente.contacto)
-            return ["PED1", "PED1", "", "cobranca", "emitida", 300000, 1]
+            numero = "PED3" if cliente.contacto == "c3" else "PED1"
+            return [numero, numero, "", "cobranca", "emitida", 300000, 1]
+
+        def saida_com(_cliente, _trecho, _desde):
+            no.avisos.pop()
+            return ["O seu pedido está a caminho. PED3" + (" Valor a pagar: 3 000 Kz" if no.defeito == "pede outra vez" else "")]
+
+        def confirmar(cliente):
+            no.encomendas["PED3" if cliente.contacto == "c3" else "PED2"]["estado"] = "paga"
 
         def dar(_rotulo, encomenda, para):
             no.encomendas[encomenda]["preparacao"] = para
@@ -159,9 +172,9 @@ class No:
             "ids_de": lambda r, p: [i for i in r["opcoes"].values() if i.startswith(p)], "a_ultima": a_ultima,
             "como_esta": lambda e: (self.encomendas[e]["estado"], self.encomendas[e]["preparacao"], 0), "dar": dar,
             "esperar": lambda f, _s: f(), "agora": lambda: "2026-12-25", "avisado": avisado, "encomenda_de": encomenda_de,
-            "confirmar_como_o_dono": lambda _c: self.encomendas["PED2"].update(estado="paga"),
+            "confirmar_como_o_dono": confirmar, "saida_com": saida_com,
             "confirmar_o_dinheiro": self.dinheiro, "kz": str, "flag_do_pod": lambda *_: self.flag, "RUA": "x", "MUNICIPIO": "m",
-            "ZONAS": {"norte": ("Bairro", 1)}, "as_nossas": lambda: {"norte": {"id": "z"}}, "gravar_zona": lambda *_, **__: None,
+            "ZONAS": {"norte": ("Bairro", 1)}, "as_nossas": lambda: {"norte": {"id": "z", "precoMinor": 150000}}, "gravar_zona": lambda *_, **__: None,
             "definicoes": lambda: {c: {"versao": 0} for c in (
                 "pagamento.numerario_loja", "pagamento.numerario_entrega", "encomendas.conferencia",
                 "entregas.periodo_manha", "entregas.periodo_tarde")},
@@ -180,7 +193,7 @@ class TestMedicao(unittest.TestCase):
     def test_mede_tudo_repoe_a_loja_e_nao_deixa_os_contactos_a_limpeza(self) -> None:
         no = No()
         self.assertTrue(no.correr(), no.emitidos)
-        self.assertEqual([(e["estado"], e["entrega"]) for e in no.encomendas.values()], [("entregue", "entregue")] * 2)
+        self.assertEqual([(e["estado"], e["entrega"]) for e in no.encomendas.values()], [("entregue", "entregue")] * 3)
         self.assertEqual((no.clientes, no.repostas, no.desligadas), ([], 1, 1))
 
     def test_cada_defeito_reprova_no_passo_dele_e_repoe_a_loja(self) -> None:
@@ -194,6 +207,9 @@ class TestMedicao(unittest.TestCase):
             ("fica combinado", "o dia perde-se"),
             ("o segundo toque", "o segundo toque muda"),
             ("o dinheiro fecha a encomenda", "o dinheiro nao fecha"),
+            ("a taxa entra no que se paga", "a taxa perde-se"),
+            ("o dono le a morada da paga", "a morada nao chega"),
+            ("vai a caminho, sem nada a pagar", "pede outra vez"),
             ("a sequencia dos estados da venda", "a preparacao nao se ve"),
         ):
             with self.subTest(passo):
