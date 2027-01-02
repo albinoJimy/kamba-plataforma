@@ -98,9 +98,9 @@ class TestAPergunta(unittest.TestCase):
     def test_o_nome_que_a_oferta_recusa_tambem_leva_aviso(self) -> None:
         # A `Oferta` recusa-os antes da guarda (`NomeComPrecoError`), e o artigo
         # tambem nao sai. Decisao do fundador de 2026-12-04: leva aviso. Um de
-        # cada forma: nove digitos em grupos de tres, quatro seguidos, no fim, e
-        # moeda.
-        for nome in ("Telemovel 999 123 456 preto", "Camisa 12345 azul", "Camisa tamanho 4", "Camisa 500 Kz azul"):
+        # cada forma: nove digitos em grupos de tres, cinco soltos, quatro a seguir
+        # a uma palavra de preco, e moeda.
+        for nome in ("Telemovel 999 123 456 preto", "Camisa 12345 azul", "Camisa a 2500", "Camisa 500 Kz azul"):
             with self.subTest(nome=nome):
                 self.assertTrue(nome_nao_sai("cat-1", nome, "fixo", preco_minor=100, stock=1))
         # E pergunta-se a `Oferta`, sem a guarda: com ela a dizer `ok`, o aviso fica.

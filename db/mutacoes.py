@@ -5823,6 +5823,12 @@ MUTACOES = [
      "        if _PRECO_NO_NOME.search(self.nome):",
      "        if False:",
      AGR_UNIT),
+    # KAM-667: «Camisa 12» ja e um nome, e sem isto «Camisa 12 500 Kz» volta a passar com
+    # um *fact* de 500 Kz.
+    ('cit: um nome engole o numero que se lhe cola', AG_VAL_EXTR,
+     "            if texto[achado.end() - 1].isdigit() and not",
+     "            if False and not",
+     AGR_UNIT),
     # O que a reserva do intervalo do nome abre, e que esta guarda fecha: um
     # nome escrito pela PME como «Camisa 99 999 Kz» citava um preco sem *fact*.
     # KAM-358 («Esconder os dois»): o `sku` ja nao vai no texto, vai no vinculo.

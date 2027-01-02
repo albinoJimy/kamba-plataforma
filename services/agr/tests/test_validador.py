@@ -1339,14 +1339,66 @@ class TestCorreccoesDaRevisao(_ComCatalogo):
                 self.assertFalse(ver.ok, f"nao extraiu nada de {texto!r}")
                 self.assertIn("money_unbacked", ver.codigos)
 
-    def test_um_nome_que_acaba_em_digitos_recusa_se(self) -> None:
-        """«Camisa 12» + um *fact* de 500 Kz davam «Camisa 12 500 Kz» aceite."""
-        for nome in ("Camisa 12", "Tinta 250", "Modelo 3"):
+    def test_os_algarismos_de_um_modelo_ou_de_uma_medida_cabem_no_nome(self) -> None:
+        """KAM-667: cada um destes calava a resposta inteira do assistente."""
+        for nome in (
+            "iPhone 15", "iPhone 15 128GB", "Galaxy S24 256 GB", "HP Pavilion 15", "Logitech K120",
+            "OptiPlex 7020", "Intel i5-12400", "Mochila 15.6", "Camisa 12", "Powerbank 20000 mAh",
+            "Ar condicionado 12000 BTU", "Toner 2.500 páginas", "Vitamina A 1000 mg", "Vestido 2 pecas",
+            "Galaxy Tab A 2019", "Vitamina A 1000", "Penicilina 1.200.000 UI", "Coluna 15000 w", "Core i5 10400F",
+        ):
+            with self.subTest(nome=nome):
+                oferta = render.Oferta(sku="SKU-1", nome=nome, preco_tipo="fixo")
+                facts = (Fact(fact_id="p", kind="price", value=50_000_00, retrieved_at="z", sku="SKU-1"),)
+                saida = render.renderizar(
+                    [{"type": "item", "sku": "SKU-1", "show": ["name", "price"]}], facts, (oferta,)
+                )
+                self.assertEqual(saida.texto, f"{nome} - 50 000 Kz")
+                self.assertTrue(
+                    veredicto.validar(saida.texto, facts, veredicto.Policy(), (oferta,), saida.vinculos).ok
+                )
+
+    def test_um_valor_no_nome_continua_recusado(self) -> None:
+        """O outro lado do KAM-667: nenhum nome diz um preco sem *fact*."""
+        for nome in (
+            "Carregador 2500 Kz", "Carregador 2500Kz", "Camisa 500 kwanzas", "Camisa a 2500", "Preço 2500",
+            "Promo 2500", "Camisa 12345 azul", "Camisa 12 500", "Camisa 50000 M", "Camisa por 50.000",
+            "liga para 923456789", "liga 923-456-789", "Camisa 12\u00a0500", "Camisa 12'500", "Camisa 2500,00",
+            "Preço: 2500", "preço de 2500", "Camisa antes 3000 agora 2500", "Promo50000", "Camisa-12500",
+            "Camisa -50000", "Camisa 50000cada", "Promo 500", "Camisa $50", "Camisa 2500 paus", "2500",
+        ):
             with self.subTest(nome=nome):
                 with self.assertRaises(render.NomeComPrecoError):
                     render.Oferta(sku="SKU-1", nome=nome, preco_tipo="fixo")
-        # Digitos no **meio** nao se colam ao numero seguinte.
-        self.assertTrue(render.Oferta(sku="SKU-1", nome="Vestido 2 pecas", preco_tipo="fixo"))
+
+    def test_um_nome_que_acaba_em_digitos_nao_engole_o_numero_seguinte(self) -> None:
+        """«Camisa 12» e um *fact* de 500 Kz davam «Camisa 12 500 Kz» aceite: o cliente lia 12 500."""
+        oferta = render.Oferta(sku="SKU-1", nome="Camisa 12", preco_tipo="fixo")
+        facts = (Fact(fact_id="p", kind="price", value=500_00, retrieved_at="z", sku="SKU-1"),)
+        for cauda in (" 500 Kz", ".500 Kz", " Kz", " mil Kz", "%", " por cento", "h30", "/11", " USD", " unidades",
+                      "  500 Kz", "\u00a0500 Kz", "'500 Kz", ", 500 Kz", " quinhentos Kz", " x 500 Kz", "k Kz", " dias"):
+            texto = f"Camisa 12{cauda}"
+            with self.subTest(texto=texto):
+                self.assertFalse(
+                    veredicto.validar(texto, facts, veredicto.Policy(), (oferta,), ((texto, "SKU-1"),)).ok
+                )
+        texto = "Camisa 12 - 500 Kz"
+        self.assertTrue(veredicto.validar(texto, facts, veredicto.Policy(), (oferta,), ((texto, "SKU-1"),)).ok)
+
+    def test_um_nome_dentro_do_outro_nao_recusa_a_linha_do_renderizador(self) -> None:
+        """KAM-667: «iPhone 15» ao lado de «iPhone 15 128GB» e o caso de qualquer loja de telefones."""
+        for curto, longo in (("iPhone 15", "iPhone 15 128GB"), ("Galaxy A5", "Galaxy A54"), ("7 Up", "17 Up")):
+            with self.subTest(longo=longo):
+                ofertas = tuple(render.Oferta(sku=s, nome=n, preco_tipo="fixo") for s, n in (("SKU-1", curto), ("SKU-2", longo)))
+                facts = tuple(
+                    Fact(fact_id=s, kind="price", value=v, retrieved_at="z", sku=s) for s, v in (("SKU-1", 500_00), ("SKU-2", 700_00))
+                )
+                saida = render.renderizar(
+                    [{"type": "item", "sku": s, "show": ["name", "price"]} for s in ("SKU-1", "SKU-2")], facts, ofertas
+                )
+                self.assertTrue(
+                    veredicto.validar(saida.texto, facts, veredicto.Policy(), ofertas, saida.vinculos).ok
+                )
 
     def test_as_datas_da_linha_cabem_todas_no_mesmo_fact(self) -> None:
         """A data de um *slot* com a hora de outro passava."""

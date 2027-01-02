@@ -999,7 +999,7 @@ class TestDepoisDaRecusa(ComVariasLinhas):
 
     def test_um_nome_que_o_renderizador_recusa_nao_entra_no_carrinho(self) -> None:
         """KAM-032. Dentro do carrinho prendia todas as respostas seguintes."""
-        self.nova_conversa([*_loja(), Produto("SKU-9", "Vestido 2024", "fixo", 100_000, 5)])
+        self.nova_conversa([*_loja(), Produto("SKU-9", "Vestido 2024 Kz", "fixo", 100_000, 5)])
         self.diz("quero comprar uma camisa azul")
         final = self.conversa.turno("quero um vestido 2024")
         self.assertEqual(self.linhas(final), {CAMISA: 1})
