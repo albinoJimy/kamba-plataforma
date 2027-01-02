@@ -3414,3 +3414,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.130 | 2027-01-01 | KAM-636 | §7-B: o valor solto do dono, sem nada à espera dele ou com vários pedidos |
 | 1.131 | 2027-01-01 | KAM-638 a KAM-642, KAM-645, KAM-646, KAM-659 | §7-B: acrescentar sem verbo, falar de pagar, o preço sozinho, o dia da entrega, a morada de quem passou por levantar, e o que se diz ao dono; o grafo do Vendedor passa a 1.31.1 |
 | 1.132 | 2027-01-01 | KAM-663 | §7-B: cada resposta guarda o passo em que a compra ficou |
+| 1.133 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |
