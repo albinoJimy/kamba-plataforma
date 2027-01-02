@@ -551,11 +551,12 @@ def pede_o_menu(texto: str) -> bool:
 def pergunta_o_que_vende(texto: str, *, ja_escolheu: bool = False) -> bool:
     """«o que vendem?», «que produtos têm?», «mostra o catálogo», e mais nada na mensagem (KAM-670).
 
-    Num lote, uma saudacao ou uma cortesia ao lado nao conta. Com `ja_escolheu`, «ver os artigos» pode falar do carrinho.
+    Num lote, uma saudacao ou uma cortesia ao lado nao conta, e duas perguntas na mesma mensagem sao duas. Com `ja_escolheu`,
+    «ver os artigos» pode falar do carrinho.
     """
     linhas = [
-        linha for linha in texto.split("\n")
-        if not e_saudacao(linha) and not _CORTESIA.match(sem_acento_minusculo(linha)) and frase_limpa(linha) != "tudo bem"
+        linha for linha in texto.replace("?", "?\n").split("\n")
+        if frase_limpa(linha) and not e_saudacao(linha) and not _CORTESIA.match(sem_acento_minusculo(linha)) and frase_limpa(linha) != "tudo bem"
     ]
     return bool(linhas) and all(_pergunta_o_que_vende(linha, ja_escolheu) for linha in linhas)
 
