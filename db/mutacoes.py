@@ -9896,8 +9896,8 @@ MUTACOES = [
     ("tipo: a ultima palavra tambem o nomeia", IDX_FILTROS,
      "conhecidos.tipos.get(raizes[0], ())}", "conhecidos.tipos.get(raizes[-1], ())}", PRODUTOS),
     ("tipo: a lista mostra o de uma ficha recusada", IDX_AJUDA,
-     "WHERE starts_with(t.tipo, '{PREFIXO_DO_TIPO}') AND r.texto ~ '{FORMA_DO_TIPO}' LIMIT 1) i ON true",
-     "WHERE r.texto ~ '{FORMA_DO_TIPO}' LIMIT 1) i ON true", PRODUTOS),
+     "(SELECT t.tipo FROM unnest(d.caracteristicas_canon) AS t(tipo)\n",
+     "(SELECT t.tipo FROM (SELECT '{PREFIXO_DO_TIPO}' || lower(r.texto)) AS t(tipo)\n", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
     # KAM-415, em `tests_produtos/test_descricao.py`: um palpite nunca se compra sozinho, nem mostra o que nao se vende.
@@ -11202,7 +11202,7 @@ MUTACOES = [
      "ha {_idade(principal['segundos'])}  loja {principal['loja']}",
      "ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']}", "tests_pagamentos"),
     # KAM-668, em `tests_entrada/test_ficha_do_produto.py`.
-    ('tipo no ficheiro: uma ficha recusada grava-se', 'services/com/src/produtos/ficha.ts',
+    ('tipo no ficheiro: uma ficha que ninguem leu grava-se', 'services/com/src/produtos/ficha.ts',
      'if (visto.valor.publicavel === true) return { desfecho: "serve", conferido',
      'if (visto.tipo === "ok") return { desfecho: "serve", conferido', "tests_entrada"),
     ('tipo no ficheiro: o resto da ficha perde-se', 'services/com/src/produtos/ficha.ts',

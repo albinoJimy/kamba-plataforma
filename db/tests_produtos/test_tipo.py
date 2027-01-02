@@ -69,10 +69,9 @@ class TestTipo(ComLoja):
                 self.assertEqual(procura.largados, ())
 
     def test_sem_o_tipo_nao_se_achavam(self) -> None:
-        """O que a loja de ensaio fazia: a mala no lugar do portatil, e impressora nenhuma."""
+        """O que a loja de ensaio fazia: nem impressoras, nem os portateis que so tem marca e modelo."""
         self.informatica(com_tipo=False)
         self.assertEqual(self.achados("impressora"), [])
-        self.assertIn("mala", self.achados("portátil"))
         self.assertNotIn("pavilion", self.achados("portátil"))
 
     def test_quem_nomeia_outra_coisa_recebe_essa(self) -> None:

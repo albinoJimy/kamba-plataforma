@@ -235,6 +235,15 @@ class TestFichaDoProduto(EncomendasDoCom):
                             "AND tipo = 'catalog.product_changed'", (self.tenant,))
         self.assertGreaterEqual(self.cursor.fetchone()[0], 1, "o indice nao soube do tipo")
         self.assertEqual(self.importar_folha(f"sku;tipo\n{SKU};Arroz\n")["iguais"], 1)
+        # Com a categoria da loja decidida, so o classificador decide: sem ele, ninguem leu o texto, e nao se grava.
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            " versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', ARRAY['moda'], '1.0.0+m.2', 'regra', %s)",
+            (self.tenant, b"x" * 32))
+        fim = self.importar_folha(f"sku;tipo\n{SKU};Cereal\n")
+        self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": SKU, "motivo": "tipo_por_verificar"}])
+        self.assertEqual(self.textos(), com_tipo)
 
     def test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra(self) -> None:
         self.assertEqual(self.gravar(DO_DONO)[0], 200)
