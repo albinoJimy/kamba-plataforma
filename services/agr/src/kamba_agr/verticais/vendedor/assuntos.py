@@ -221,6 +221,20 @@ def so_pede_que_levem(texto: str) -> bool:
     return _PEDE_QUE_LEVEM.match(" ".join(sem_acento_minusculo(texto).split())) is not None
 
 
+#: KAM-678, decisao do fundador. **A mensagem toda**, e so com «quero»: «preciso» e «queria falar com
+#: alguem» tambem os diz quem nao esta a comprar, e continuam a perguntar-se.
+_PEDE_UMA_PESSOA: Final = re.compile(
+    r"^[\s.,;:!?…-]*(?:(?:ola|bom dia|boa tarde|boa noite)[\s.,;:!?…-]+)?(?:eu )?quero falar com"
+    r" (?:alguem|uma pessoa|um colega)(?: da loja)?(?:[\s,]+por favor)?[\s.,;:!?…-]*$"
+)
+
+
+def so_pede_uma_pessoa(texto: str) -> bool:
+    """A mensagem toda, ou cada uma das do turno: quem nao teve resposta repete."""
+    linhas = [" ".join(linha.split()) for linha in sem_acento_minusculo(texto).split("\n") if linha.strip()]
+    return _PEDE_UMA_PESSOA.match(" ".join(linhas)) is not None or (bool(linhas) and all(map(_PEDE_UMA_PESSOA.match, linhas)))
+
+
 def acerta_as_contas(estado: Mapping[str, Any], texto: str | None = None) -> bool:
     """Se quem tem uma encomenda por pagar escreveu so que quer acertar as contas.
 
@@ -267,5 +281,6 @@ __all__ = [
     "assunto_do_turno",
     "decidido",
     "so_pede_que_levem",
+    "so_pede_uma_pessoa",
     "so_se_despediu",
 ]

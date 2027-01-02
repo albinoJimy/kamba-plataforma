@@ -133,6 +133,11 @@ def suspeita_de_perigo(texto: str) -> bool:
     return pontos_de_perigo(texto) > _perigo()[2]["suspeita"]
 
 
+def chega_para_os_pesos(texto: str) -> bool:
+    """Se os pesos do perigo chegam a ler. Abaixo disto, nao haver suspeita nao quer dizer nada (KAM-678)."""
+    return len(_PALAVRA.findall(normalizar(texto[:_MAXIMO]))) >= MINIMO_DE_PERIGO
+
+
 def e_uma_frase(texto: str) -> bool:
     """Se cabe la mais do que uma compra (KAM-607). Pergunta-se ao modelo, e so a resposta `danger` muda alguma coisa."""
     return len(_PALAVRA.findall(normalizar(texto[:_MAXIMO]))) >= MINIMO_DE_FRASE
