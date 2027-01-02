@@ -68,6 +68,14 @@ class TestTipo(ComLoja):
                 self.assertFalse(procura.so_parecidos)
                 self.assertEqual(procura.largados, ())
 
+    def test_quem_so_disse_o_tipo_ainda_nao_escolheu(self) -> None:
+        """A compra pergunta qual, em vez de levar o primeiro."""
+        self.informatica()
+        for texto, por_escolher in (("quero comprar um rato", True), ("quero comprar um rato hp", False), ("impressora", True),
+                                    ("HP Pavilion 15", False), ("quero comprar a mala para portátil", False)):
+            with self.subTest(texto):
+                self.assertEqual(self.pedir(texto, com_filtros=True).get("por_escolher", False), por_escolher)
+
     def test_sem_o_tipo_nao_se_achavam(self) -> None:
         """O que a loja de ensaio fazia: nem impressoras, nem os portateis que so tem marca e modelo."""
         self.informatica(com_tipo=False)
@@ -76,7 +84,15 @@ class TestTipo(ComLoja):
 
     def test_quem_nomeia_outra_coisa_recebe_essa(self) -> None:
         self.informatica()
-        self.assertEqual(self.completa("mala para portátil").linhas[0][0]["sku"], "mala")
+        for texto, sku in (("mala para portátil", "mala"), ("quero comprar a mala para portátil", "mala"), ("cabo usb-c", "cabo")):
+            with self.subTest(texto):
+                procura = self.completa(texto)
+                # Chama-se assim: nao e um parecido, nem «nao encontrei nada com tudo o que pediu».
+                self.assertEqual((procura.linhas[0][0]["sku"], procura.largados, procura.so_parecidos), (sku, (), False))
+        # Falta-lhe a cor, ou e outra coisa: continua a ser um parecido.
+        for texto in ("mala para portátil azul", "algo para portátil"):
+            with self.subTest(texto):
+                self.assertTrue(self.completa(texto).so_parecidos)
         self.assertEqual(self.completa("HP Pavilion 15").linhas[0][0]["sku"], "pavilion")
         for texto, sku in (("quero comprar o cabo", "cabo"), ("quero 2 carregadores", "carregador")):
             with self.subTest(texto):

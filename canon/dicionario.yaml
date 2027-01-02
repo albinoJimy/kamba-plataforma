@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.398"
+versao_dicionario: "1.399"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -42500,6 +42500,27 @@ entradas:
       - "texto"
     nomes_nota:
       - "produto"
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "Falta escolher qual"
+    canonico: "por_escolher"
+    literais:
+      - "por_escolher"
+    nomes:
+      - "por_escolher"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "A procura já se contou"
+    canonico: "ja_contada na paginacao do pedido"
+    literais:
+      - "ja_contada"
+      - "paginacao"
+    nomes:
+      - "ja_contada"
+      - "paginacao"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.250"
     conceito: "O valor e as contagens"
