@@ -289,7 +289,7 @@ class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
             c.execute("SELECT platform.breakglass_registar(%s, %s, 'ensaio', sha256('x'))", (accao, self.pessoa))
             consola.commit()
         c.execute("SELECT set_config('app.tenant_id', %s, true)", (self.loja,))
-        c.execute("SELECT platform.confirmacoes_suspender(NULL, %s, 'ensaio com a pagina a prender')", (self.pessoa,))
+        c.execute("SELECT platform.confirmacoes_suspender(NULL, 'ensaio com a pagina a prender', %s)", (self.pessoa,))
         consola.commit()
         # E o lote passa as aberturas confirmadas, com as outras por confirmar.
         lote = self.ligar("batch")
