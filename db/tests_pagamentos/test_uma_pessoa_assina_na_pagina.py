@@ -338,6 +338,20 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
         corpo = self.semente.fetchone()[0]
         proprios = set(re.findall(r"(?:RETURN|v_desfecho :=) '([a-z_]+)'", corpo))
         self.assertEqual(proprios, {"assinatura_repetida", "caso_fora_da_lista", "caso_mudou"})
+        # E a pagina diz em portugues tudo o que a base lhe pode responder.
+        self.semente.execute("SELECT string_agg(prosrc, ' ') FROM pg_proc WHERE proname = ANY(%s)", (
+            ["retido_decidir", "confirmacoes_suspender", "anomalia_marcar_vista", "revisao_limitacao_decidir", "revisao_nome_decidir",
+             "revisao_saga_decidir", "revisao_caso_responder"],))
+        da_base = set(re.findall(r"'([a-z_]+)'", self.semente.fetchone()[0])) & set(bg.DESFECHOS)
+        so_na_consola = {
+            # Libertar, desfazer uma loja, levantar uma suspensao e parar uma so pessoa.
+            "pago", "falta_a_segunda_pessoa", "falta_outra_pessoa", "sem_confirmador", "suspenso", "fora_do_prazo", "loja_a_desfazer",
+            "suspensao_a_levantar", "pessoa_suspensa", "pessoa_desconhecida",
+            # Uma especie de caso com o mesmo nome de um desfecho.
+            "conta_confirmada"}
+        textos = (Path(__file__).resolve().parents[2] / "services/onboarding-web/src/gestao/decisoes.ts").read_text(encoding="utf-8")
+        da_pagina = set(re.findall(r"^  ([a-z_]+): (?:nada\(|\{ como)", textos, re.M))
+        self.assertEqual(da_base - so_na_consola | proprios, da_pagina)
 
     def test_a_descida_recusa_se_com_decisoes_e_volta_sem_elas(self) -> None:
         self._uma()

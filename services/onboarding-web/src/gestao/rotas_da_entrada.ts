@@ -21,13 +21,13 @@ const PORQUE: Partial<Record<Recusa, string>> = {
 };
 
 /** O formulário, se veio desta página. De outro sítio, ou grande de mais, é `null`. */
-async function formulario(c: Context, entrada: Entrada): Promise<URLSearchParams | null> {
+export async function formulario(c: Context, entrada: Entrada, maximo = CORPO_MAXIMO_DA_CHAVE): Promise<URLSearchParams | null> {
   if (c.req.header("origin") !== entrada.sitio.origem) return null;
-  const bytes = await lerAte(c.req.raw, CORPO_MAXIMO_DA_CHAVE);
+  const bytes = await lerAte(c.req.raw, maximo);
   return bytes === null ? null : new URLSearchParams(new TextDecoder().decode(bytes));
 }
 
-const campo = (f: URLSearchParams, nome: string): string => f.get(nome) ?? "";
+export const campo = (f: URLSearchParams, nome: string): string => f.get(nome) ?? "";
 
 type Falhou = ((nomeDoErro: string) => void) | undefined;
 type Fazer = (nonce: string) => Promise<readonly [estado: 200 | 303 | 403, pagina: string, comGuiao?: boolean]>;

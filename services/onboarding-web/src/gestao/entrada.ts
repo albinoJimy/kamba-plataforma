@@ -7,11 +7,12 @@
  * shortcut: a memória só serve com uma cópia do processo, rever se a página passar a ter duas.
  */
 
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 
-import { type Pessoa, type Pessoas, type Recusa, type RespostaDaChave, type Sitio, type ChaveNova, conferir, linhaDaChave } from "./chaves.ts";
+import { type Pessoas, type Recusa, type RespostaDaChave, type Sitio, type ChaveNova, conferir, linhaDaChave } from "./chaves.ts";
 import type { Consultavel, Gestor } from "./leituras.ts";
+import { Contadores, Selo } from "./selo.ts";
 
 type Fim = "entrar" | "inscrever";
 
@@ -58,10 +59,10 @@ export class Entrada {
   readonly sitio: Sitio;
   readonly #o: OpcoesDaEntrada;
   readonly #agora: () => number;
-  readonly #segredo = randomBytes(32);
+  readonly #selo: Selo;
   /** Os desafios já gastos, com a hora em que deixam de valer por si. Só entra aqui o que uma chave inscrita assinou. */
   readonly #gastos = new Map<string, number>();
-  readonly #contadores = new Map<string, number>();
+  readonly #contadores = new Contadores();
   readonly #sessoes = new Map<string, Sessao>();
   #anonimas = { desde: 0, quantas: 0 };
 
@@ -69,25 +70,15 @@ export class Entrada {
     this.#o = opcoes;
     this.sitio = opcoes.sitio;
     this.#agora = opcoes.agora ?? Date.now;
+    this.#selo = new Selo(this.#agora);
   }
 
-  /** Um desafio que só nós damos: hora, acaso e selo. Não se guarda, e por isso pedir muitos não enche nada. */
   desafio(fim: Fim): string {
-    const corpo = Buffer.alloc(24);
-    corpo.writeBigUInt64BE(BigInt(this.#agora()));
-    randomBytes(16).copy(corpo, 8);
-    return Buffer.concat([corpo, this.#selo(fim, corpo)]).toString("base64url");
-  }
-
-  #selo(fim: Fim, corpo: Buffer): Buffer {
-    return createHmac("sha256", this.#segredo).update(`${fim}:`).update(corpo).digest();
+    return this.#selo.dar(fim);
   }
 
   #desafioServe(fim: Fim, desafio: string): boolean {
-    const tudo = Buffer.from(desafio, "base64url");
-    if (tudo.length !== 56 || !timingSafeEqual(tudo.subarray(24), this.#selo(fim, tudo.subarray(0, 24)))) return false;
-    const idade = this.#agora() - Number(tudo.readBigUInt64BE(0));
-    return idade >= 0 && idade <= PRAZO_DO_DESAFIO_MS[fim] && !this.#gastos.has(tudo.toString("base64url"));
+    return this.#selo.serve(fim, desafio, PRAZO_DO_DESAFIO_MS[fim]) && !this.#gastos.has(Buffer.from(desafio, "base64url").toString("base64url"));
   }
 
   /** Lê a lista, e acaba com as sessões das chaves que já lá não estão. */
@@ -113,7 +104,7 @@ export class Entrada {
     const pessoas = await this.#pessoas();
     let desafio = "";
     const lido = conferir(r, pessoas, this.sitio, (d) => this.#desafioServe("entrar", (desafio = d)));
-    const recusa = "recusa" in lido ? lido.recusa : this.#contadorAndou(lido.pessoa, lido.contador) ? null : "contador";
+    const recusa = "recusa" in lido ? lido.recusa : this.#contadores.andou(lido.pessoa.credencial, lido.contador) ? null : "contador";
     if (lido.pessoa !== null) this.#gastar(desafio);
     if (lido.pessoa === null) {
       await this.recusar(recusa ?? "forma");
@@ -133,14 +124,6 @@ export class Entrada {
     this.#arrumar(credencial);
     this.#sessoes.set(resumo(segredo), sessao);
     return segredo;
-  }
-
-  /** Um contador que não anda é sinal de uma chave copiada. As que não o têm dizem sempre zero. */
-  #contadorAndou(p: Pessoa, contador: number): boolean {
-    const antes = this.#contadores.get(p.credencial) ?? 0;
-    if (contador <= antes && (contador !== 0 || antes !== 0)) return false;
-    this.#contadores.set(p.credencial, contador);
-    return true;
   }
 
   #gastar(desafio: string): void {
