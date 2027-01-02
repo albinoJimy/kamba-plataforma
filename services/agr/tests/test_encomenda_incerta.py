@@ -214,6 +214,7 @@ class TestOTurno(ComDuvida):
         self.conversa.relogio.agora += 60
         final = self.diz("quero comprar uma camisa azul")
         self.assertNotIn("criacao_incerta", final["cart"])
+        self.toca(self.opcao("Ficar com 1"))  # KAM-685
         self.toca(self.opcao("Confirmar"))
         self.assertEqual(len(self.com.encomendas), 1)
 

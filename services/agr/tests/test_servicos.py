@@ -70,7 +70,7 @@ from kamba_agr.verticais.servicos.fakes import (
 from kamba_agr.verticais.vendedor import encaminhadores as enc_vendedor
 from kamba_agr.verticais.vendedor import nos as nos_vendedor
 from kamba_agr.verticais.vendedor import passagem
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from langgraph.graph import END, START
 
 # O duplo de ligacao do KAM-028/KAM-029, para o `get_store_info` e para o
@@ -805,7 +805,7 @@ class TestSlotsCollect(unittest.TestCase):
         defeito que isto apanha e do redutor do LangGraph sobre uma chave que
         nasce em cada turno, e um ensaio de no nenhum o vê.
         """
-        grafo, deps, *_ = montar(checkpointer=InMemorySaver())
+        grafo, deps, *_ = montar(checkpointer=MemoriaExigente())
         conversa = Conversa()
         config = conversa.config
         correr(grafo, conversa.turno("quero marcar o corte de cabelo"), **config)
@@ -1185,7 +1185,7 @@ class TestPrenderAHora(unittest.TestCase):
     def setUp(self) -> None:
         self.relogio = Relogio()
         self.grafo, self.deps, self.agenda, self.saida, _ = montar(
-            relogio=self.relogio, checkpointer=InMemorySaver()
+            relogio=self.relogio, checkpointer=MemoriaExigente()
         )
         self.conversa = Conversa()
 
@@ -1798,7 +1798,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
     def setUp(self) -> None:
         self.relogio = Relogio()
         self.grafo, self.deps, self.agenda, self.saida, _ = montar(
-            relogio=self.relogio, checkpointer=InMemorySaver()
+            relogio=self.relogio, checkpointer=MemoriaExigente()
         )
         # **Um contacto so, em todos os turnos** — ver a `Conversa`.
         self.conversa = Conversa()
@@ -1870,7 +1870,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
         """A medicao directa, sem o resto da conversa pelo meio."""
         primeiro = estado_de("")
         self.assertNotIn("stage", primeiro, "o `stage` voltou ao `estado_inicial`")
-        grafo, deps, *_ = montar(checkpointer=InMemorySaver())
+        grafo, deps, *_ = montar(checkpointer=MemoriaExigente())
         conversa = Conversa()
         config = conversa.config
         correr(grafo, conversa.turno("quero marcar"), **config)

@@ -289,10 +289,12 @@ def palavras_soltas(texto: str) -> list[str]:
 
 
 def nucleo_do_nome(nome_do_artigo: str) -> frozenset[str]:
-    """As palavras do nome do artigo, no singular, sem os numeros: «camisa», «azul»."""
-    return frozenset(
-        _singular(p) for p in _palavras(_normalizar(nome_do_artigo)) if len(p) > 2 and not p.isdigit()
-    )
+    """As palavras do nome do artigo, no singular, sem os numeros: «camisa», «azul».
+
+    KAM-684. O `_singular` so tira o «s», e de «carregadores» fica «carregadore»: o nome leva as duas formas.
+    """
+    nucleo = {_singular(p) for p in _palavras(_normalizar(nome_do_artigo)) if len(p) > 2 and not p.isdigit()}
+    return frozenset(nucleo | {f"{p}e" for p in nucleo if p.endswith(("r", "z"))})
 
 
 def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = False) -> Leitura:

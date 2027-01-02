@@ -52,7 +52,7 @@ from kamba_agr.mensagens import (
 from kamba_agr.metricas import METRICAS
 from kamba_agr.saida import CANAL_DO_TURNO, SaidaPorEvento, canal_do_turno
 from kamba_agr.turno import DesfechoDoTurno, ExecutorDeTurnos, Palavra
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from test_vendedor import montar as montar_vendedor
 
 #: A credencial do painel nas baterias. **Nao e um segredo**, pela razao da
@@ -1020,7 +1020,7 @@ class TestDoWhatsAppAoCheckpoint(unittest.TestCase):
     que o `chr.mensagem.test.ts` prova ser **exactamente** o que o CHR entrega
     para essa mensagem — a ponte entre as duas linguagens, como a do botao do
     KAM-211. O grafo e o do Vendedor a serio (`test_vendedor.montar`), com um
-    `InMemorySaver`: o que se varre e o que o LangGraph gravou, entrada incluida.
+    `MemoriaExigente`: o que se varre e o que o LangGraph gravou, entrada incluida.
     """
 
     def setUp(self) -> None:
@@ -1033,7 +1033,7 @@ class TestDoWhatsAppAoCheckpoint(unittest.TestCase):
         self.texto: str = fixture["texto"]
         self.corpo: dict[str, Any] = fixture["corpo"]
 
-    def _turno(self, saver: InMemorySaver) -> tuple[Any, Any, list[str | None]]:
+    def _turno(self, saver: MemoriaExigente) -> tuple[Any, Any, list[str | None]]:
         base = BaseDeMensagens()
         invocacao = ler_invocacao(self.corpo)
         base.gravar(invocacao, self.texto, canal="whatsapp", papel="cliente")
@@ -1049,7 +1049,7 @@ class TestDoWhatsAppAoCheckpoint(unittest.TestCase):
         return desfecho, saida, canais
 
     @staticmethod
-    def _guardado(saver: InMemorySaver) -> str:
+    def _guardado(saver: MemoriaExigente) -> str:
         return repr(saver.storage) + repr(saver.writes) + repr(getattr(saver, "blobs", {}))
 
     def test_a_fixture_e_um_turno_do_cliente_com_mensagem_e_sem_o_texto(self) -> None:
@@ -1063,7 +1063,7 @@ class TestDoWhatsAppAoCheckpoint(unittest.TestCase):
         self.assertNotIn(PAN, json.dumps(self.corpo))
 
     def test_o_pan_do_cliente_nao_fica_em_nenhum_checkpoint(self) -> None:
-        saver = InMemorySaver()
+        saver = MemoriaExigente()
         desfecho, saida, canais = self._turno(saver)
         self.assertEqual(desfecho.desfecho, "executado")
         self.assertEqual(canais, ["whatsapp"])
@@ -1079,7 +1079,7 @@ class TestDoWhatsAppAoCheckpoint(unittest.TestCase):
     def test_o_canario_sem_a_via_unica_o_pan_ficava_no_checkpoint(self) -> None:
         """Muta a **ligacao**, e nao a funcao: o executor a por o texto cru na
         janela. Se isto ficasse verde, o ensaio de cima nao media nada."""
-        saver = InMemorySaver()
+        saver = MemoriaExigente()
         crua = lambda texto, id_: {"role": "user", "content": texto, "id": id_}  # noqa: E731
         with mock.patch("kamba_agr.turno.mensagem_do_cliente", crua):
             self._turno(saver)

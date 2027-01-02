@@ -200,6 +200,14 @@ PREFIXO_DE_MANTER: Final = "cart:ver:"
 TITULO_DE_TIRAR: Final = "Tirar"
 TITULO_DE_MANTER: Final = "Manter"
 
+#: KAM-685. «Ficar com 4» ou «Juntar mais 4». Os dois levam `{cart_id}:{linha}:{total}`, com as unidades com que a
+#: linha fica: um duplo toque nao soma duas vezes. O segundo leva tambem as que se juntam, que sao as do titulo.
+PREFIXO_DE_FICAR: Final = "cart:ficar:"
+PREFIXO_DE_SOMAR: Final = "cart:somar:"
+_FICAR_OU_SOMAR: Final = re.compile(
+    rf"(?:{PREFIXO_DE_FICAR}|(?P<somar>{PREFIXO_DE_SOMAR}))[A-Za-z0-9_-]{{1,64}}:[0-9]:(?(somar)[1-9][0-9]{{0,3}}:)(?P<n>[1-9][0-9]{{0,3}})"
+)
+
 #: KAM-393. Os dois botoes do lembrete do carrinho, com o id do carrinho guardado. **Quem os
 #: escreve e o COM** (`services/com/src/carrinhos/lembrete.ts`), e o AGR so os le no toque. O
 #: primeiro tambem se diz por escrito. Titulos aprovados a 2026-12-24.
@@ -525,6 +533,8 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_TIRAR
     if identificador.startswith(PREFIXO_DE_MANTER) and len(identificador) > len(PREFIXO_DE_MANTER):
         return TITULO_DE_MANTER
+    if (da_quantidade := _FICAR_OU_SOMAR.fullmatch(identificador)) is not None:
+        return f"{'Juntar mais' if da_quantidade['somar'] else 'Ficar com'} {da_quantidade['n']}"
     if identificador.startswith(PREFIXO_DE_RETOMAR_CARRINHO) and len(identificador) > len(
         PREFIXO_DE_RETOMAR_CARRINHO
     ):

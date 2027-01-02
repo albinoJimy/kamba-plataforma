@@ -73,7 +73,7 @@ from kamba_agr.contexto import ler_invocacao  # noqa: E402
 from kamba_agr.estado import estado_inicial  # noqa: E402
 from kamba_agr.metricas import MetricasDoAgr  # noqa: E402
 from kamba_agr.registo.esquema import ler_vertical, ler_yaml  # noqa: E402
-from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+from memoria_exigente import MemoriaExigente  # noqa: E402
 
 RAIZ: Final = g.RAIZ
 POLITICAS: Final = RAIZ / "policy"
@@ -671,7 +671,7 @@ def montar(caso: Caso, fixtures: Mapping[str, Any]) -> tuple[Any, Mundo]:
         "hnd": mundo.hnd,
         "metricas": mundo.metricas,
         "admitir": grafos.admitir,
-        "checkpointer": InMemorySaver(),
+        "checkpointer": MemoriaExigente(),
         "relogio": mundo.relogio,
         "accoes_do_dono": accoes,
         "orcamentos": mundo.orcamento,

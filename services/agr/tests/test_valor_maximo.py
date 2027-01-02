@@ -130,7 +130,7 @@ class TestAcimaDoMaximo(ComEntrega):
     def test_com_o_mesmo_carrinho_o_toque_em_confirmar_nao_cria(self) -> None:
         self.diz("quero 2 camisa azul")
         self.toca(LEVANTAR)
-        self.diz("quero 3 camisa azul")
+        self.diz("quero mais 3 camisa azul")
         self.assertIn(PASSA, self.texto)
         final = self.conversa.grafo.get_state(self.conversa.config).values
         self.toca(f"confirm:{final['cart']['cart_id']}")
@@ -157,16 +157,17 @@ class TestAcimaDoMaximo(ComEntrega):
         pedido = "quero 4 camisa azul"
         for frase, ficam in (
             ("quero 1 camisa azul", 1), ("quero 2 camisa azul", 2), ("quero 2", 2), ("afinal são 1", 1), ("tira 2 camisas", 2),
-            ("tira um artigo", 4), ("tira um", 4), ("menos unidades", 4), ("quero menos", 4), ("mais 1 camisa azul", 5),
+            ("tira um artigo", 4), ("tira um", 3), ("menos unidades", 4), ("quero menos", 4), ("mais 1 camisa azul", 5),
             ("quero mais 1 camisa azul", 5), ("também quero 1 camisa azul", 5), ("quero 5 camisa azul", 5),
         ):
             with self.subTest(frase=frase):
                 self.assertEqual(self.linhas_depois_de(pedido, frase), {CAMISA: ficam})
-                if "menos" in frase or frase.startswith("tira um"):
+                if "menos" in frase or frase == "tira um artigo":
                     self.assertTrue([i for i in self.lista if i.startswith("cart:qtd:")], self.texto)
-        # Com o pedido a caber, «quero 1 camisa azul» continua a juntar.
+        # Com o pedido a caber, «quero 1 camisa azul» pergunta se e o total ou mais uma (KAM-685).
         self.com.maximo = 10_000_000
-        self.assertEqual(self.linhas_depois_de("quero 2 camisa azul", "quero 1 camisa azul"), {CAMISA: 3})
+        self.assertEqual(self.linhas_depois_de("quero 2 camisa azul", "quero 1 camisa azul"), {CAMISA: 2})
+        self.assertIn(TEXTOS_DO_CARRINHO["ficar_ou_juntar"], self.texto)
 
     def test_repetir_a_mesma_frase_nao_dobra_o_pedido(self) -> None:
         # Medido em `staging` a 2027-01-02: confirmou-se o dobro do valor, porque entretanto o limite subiu.

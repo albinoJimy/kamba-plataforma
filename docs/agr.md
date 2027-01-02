@@ -443,6 +443,20 @@ permitidas, 0 fora**. O fecho do AGR passa de 12 para 44. O `langgraph` do
 KAM-027 traz este fecho de qualquer maneira, pelo que este ticket paga-o um
 ticket mais cedo e não o cria.
 
+### Os tipos que o estado leva (KAM-687)
+
+O serializador só lê de volta os tipos que a biblioteca conhece e os que estão na lista
+`TIPOS_DO_ESTADO` do `checkpointer.py`. Hoje é um só, o `Fact`. Um tipo que lá não esteja
+volta como `dict`, e sai um `log_biblioteca` com o nome
+`langgraph.checkpoint.serde.jsonplus`, uma vez por processo. **Esse registo passou a querer
+dizer que há um tipo por registar, ou um que já não se constrói**: antes saía sempre, e não
+dizia nada.
+
+Quem puser um tipo novo no `ConversaState` junta-o à lista. As baterias que gravam
+o estado usam a `MemoriaExigente`, que recusa na gravação o que faltar; as que montam o grafo
+sem *checkpointer* não o apanham. **Um tipo da lista não muda de módulo
+nem de nome**: as conversas em curso levam os dois gravados.
+
 ### Quando o PostgreSQL reinicia (KAM-429)
 
 O *checkpointer* grava por três ligações (`VIAS`, *proposta*, KAM-625), e cada conversa
@@ -2196,6 +2210,8 @@ O `passos.py` tem **uma** tabela: para cada efeito (`mostrar`, `juntar`, `largar
 - **«Afinal são 3» (KAM-674)** lê-se no `corrige_a_quantidade`, em qualquer ponto com carrinho, antes da morada e do nome. Com um artigo muda a linha; com vários pergunta em qual, e o número espera na `ultima_oferta.n`; com dois números pergunta-se. «Ando atrás de…» e «estou à procura de…» valem «procuro…» nas regras e na pesquisa (`sem_o_rodeio`). A consulta de um pedido por pagar traz «Pode pagar até», com o prazo da cobrança que o COM já dava.
 - **As perguntas directas têm resposta directa (KAM-681).** «Como pago?» e «manda o IBAN» dão logo os dados do pedido por pagar, pelo caminho do toque em «Ver como pagar» e com as saídas dele. Só se há um, ou se é o que está em conversa, e só se foram as regras a ler a frase; o número escrito, um pagamento por resolver e vários pedidos seguem para a consulta. Sem pedido dizem-se as formas de pagamento da loja, e **nunca um IBAN**: o dinheiro entrava sem encomenda e fora dos limites. «Estão abertos agora?» diz se está, pelo horário escrito; e uma loja sem zonas diz que não entrega.
 - **O valor máximo de um pedido diz-se no carrinho (KAM-682).** O AGR pede-o em todas as propostas (`com_maximo`), e o COM só o devolve quando o total, com a entrega, o passa. O carrinho diz então o valor e o que se pode fazer, e não pergunta a entrega nem mostra o «Confirmar». Enquanto passa, a quantidade escrita é o total: «quero 3» repetido continua a ser três, e só «mais 1» ou «também» juntam; e «tira um artigo» abre a lista das quantidades. A recusa do `create-order` fica: o limite pode descer entretanto, e o que a loja tem por entregar só se mede lá. Sem o valor, vale essa recusa.
+- **Ficar com a quantidade ou juntá-la (KAM-685).** «Quero 4 carregadores», com três no carrinho, somava e dava sete. Agora o `juntar` pergunta, com «Ficar com 4» e «Juntar mais 4», e o carrinho não muda até à resposta. Não pergunta a quem diz que é para juntar («mais 4», «outros 4», «também», «junta», e só junto do número), nem a quem diz que é o total («4 ao todo», «em vez de 3»), nem acima do valor máximo, onde a quantidade já era o total. Os dois botões levam as unidades com que a linha fica. Na resposta escrita, **um número nunca se troca pelo da pergunta**, e o que não se lê com certeza volta a perguntar-se. Duas coisas continuam a somar: dois artigos numa só frase, e o «Comprar» ou uma compra sem número.
+- **Uma correcção não esvazia o carrinho (KAM-684).** Um número ao pé de «tira» são unidades: «tira 1», de três, deixa duas, e a linha só sai sem número ou com todas. «Não quero 3, quero 4» e «não quero 3, só 2» ficam com o número novo. «Tira um artigo», «tira 5» de três e «não quero 3 carregadores» não dizem com quantas se fica, e pergunta-se. Com vários artigos, «tira 1» pergunta em qual, e as unidades esperam na `ultima_oferta.n` com sinal negativo. O `nucleo_do_nome` reconhece «carregadores» em «Carregador de Parede».
 - **O `pedido_visto`** guarda o número do último pedido mostrado, durante meia hora. Só diz qual: o resto lê-se sempre no COM.
 
 O `test_conversas_geradas.py` corre conversas inteiras ao acaso, com um modelo que responde ao acaso e que falha, e confirma em cada passo que a conversa, o carrinho, o pedido e o pagamento concordam. `KAMBA_CONVERSAS=2000` corre mais.
@@ -3489,3 +3505,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.149 | 2027-01-02 | KAM-682 | §7-B: um pedido acima do valor máximo da loja diz-se no carrinho, e não depois de escolher o pagamento; o grafo do Vendedor passa a 1.31.7 |
 | 1.150 | 2027-01-02 | KAM-668 | §7-F: quem quer comprar e só disse o tipo escolhe na lista, em vez de levar o primeiro |
 | 1.151 | 2027-01-02 | KAM-678 | §7-J: o grau 1 só põe o 111 com a nossa suspeita, e pedir uma pessoa não é um perigo |
+| 1.152 | 2027-01-02 | KAM-685 | §7-B: um número para um artigo que já está no carrinho pergunta se é o total ou para juntar; o grafo do Vendedor passa a 1.31.8 |
+| 1.153 | 2027-01-02 | KAM-684 | §7-B: uma correcção da quantidade já não esvazia o carrinho, e um número ao pé de «tira» são unidades |
+| 1.154 | 2027-01-02 | KAM-687 | §7-A: o serializador só lê os tipos registados, e o aviso da biblioteca passa a dizer alguma coisa |

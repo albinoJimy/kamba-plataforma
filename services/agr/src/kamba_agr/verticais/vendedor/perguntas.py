@@ -81,6 +81,7 @@ _DECLARADAS: Final = (
         textos=("alterar_o_que",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
+    Pergunta("ficar_ou_juntar", textos=("ficar_ou_juntar",)),
     # Uma opcao so, que volta a ler os pontos, ou a guardar a zona: nao se pode seguir por ela sem o toque.
     Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler", "nome_mudar")),
     Pergunta(
@@ -339,6 +340,8 @@ _DO_ID: Final = {
     "cart:alterar:": "carrinho_alterar",
     "cart:remover:": "carrinho_remover",
     "cart:ver:": "tirar_ou_manter",
+    "cart:ficar:": "ficar_ou_juntar",
+    "cart:somar:": "ficar_ou_juntar",
     "cart:abrir:": "ver_o_carrinho",
     "cart:seguir:": "sugestao",
     "cart:rever:": "confirmar",

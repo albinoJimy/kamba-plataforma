@@ -42,7 +42,7 @@ ou `limite_por_contacto`), a loja, e quem já aprovou a libertação e porquê.
 O que se verifica é se **o dinheiro entrou na conta da loja**, e não se a loja diz que sim: foi ela que
 confirmou. Uma imagem de comprovativo não é prova. Pede à loja o movimento no extracto do banco e confere
 o valor e a data. Se as confirmações da loja estão a subir de repente, pode ser o WhatsApp do dono em mãos
-erradas: liga-lhe para o número que a KAMBÁ já tinha, antes de libertar.
+erradas: liga-lhe para o número da [lista de contactos da KAMBÁ](convidar-uma-loja.md) (§4), antes de libertar.
 
 **Em numerário** não há extracto. O dono ouviu que guarde o dinheiro e que escreva outra vez no dia
 seguinte; com o limite livre, a confirmação dele passa sem ninguém daqui, e a linha sai da lista.

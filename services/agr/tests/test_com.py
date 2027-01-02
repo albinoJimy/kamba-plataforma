@@ -866,7 +866,7 @@ class TestDuploToquePeloGrafo(unittest.TestCase):
     """
 
     def _conversa(self):
-        from langgraph.checkpoint.memory import InMemorySaver
+        from memoria_exigente import MemoriaExigente
 
         import test_vendedor as tv  # type: ignore[import-not-found]
 
@@ -905,7 +905,7 @@ class TestDuploToquePeloGrafo(unittest.TestCase):
             hnd=None,
             metricas=None,
             relogio=tv.Relogio(),
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
         )
         conversa.grafo = tv.build_graph(conversa.deps)
         conversa._primeiro = True

@@ -43,16 +43,16 @@ jobs:
         env:
           REGISTO: ${{ runner.temp }}/mutacoes-novas.log
         run: |
+          set -o pipefail
           inicio=$SECONDS
           codigo=0
           # Noventa minutos: o que sobra do tecto do job e para dizer que nao acabou.
-          timeout 90m "$PWD/.venv/bin/python" db/mutacoes.py "$PWD/.venv/bin/python" --novas HEAD^1 > "$REGISTO" 2>&1 || codigo=$?
-          cat "$REGISTO"
+          timeout 90m "$PWD/.venv/bin/python" db/mutacoes.py "$PWD/.venv/bin/python" --novas HEAD^1 2>&1 | tee "$REGISTO" || codigo=$?
           minutos=$(( (SECONDS - inicio) / 60 ))
           {
             echo "### Mutacoes novas deste PR (so aviso), ${minutos} min"
             echo '```'
-            grep -E '^(apanhada|SOBREVIVEU|PROVA INVALIDA|MUTACAO NAO APLICAVEL|[0-9]+ mutacao)' "$REGISTO" || true
+            grep -E '^(apanhada|SOBREVIVEU|PROVA INVALIDA|MUTACAO NAO APLICAVEL|fora da prova|[0-9]+ mutacao)' "$REGISTO" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           case "$codigo" in

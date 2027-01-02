@@ -28,7 +28,7 @@ from kamba_agr.verticais.vendedor import arestas, encomendas as modulo, escolha,
 from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
 from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.grafo import build_graph
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 from test_referencia_ao_cliente import leitura, leitura_manual
 from test_vendedor import PERSONA, Relogio, Saida, estado_de
 
@@ -115,7 +115,7 @@ class Conversa:
                 "saida": self.saida,
                 "persona": PERSONA,
                 "relogio": self.relogio,
-                "checkpointer": InMemorySaver(),
+                "checkpointer": MemoriaExigente(),
                 "encomendas_abertas": self.encomendas,
                 "encomenda_a_pagar": self.cobrancas,
                 "consulta_da_encomenda": True,

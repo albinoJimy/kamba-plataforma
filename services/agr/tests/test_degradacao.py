@@ -86,7 +86,7 @@ from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.degradado import intencoes as int_deg
 from kamba_agr.verticais.vendedor.degradado import nos as nos_deg
 from kamba_agr.verticais.vendedor.degradado import textos as txt
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CONTACTO = "44444444-4444-4444-8444-444444444444"
@@ -187,7 +187,7 @@ class _ConversaDegradada:
 
     def __init__(self, **extra: Any) -> None:
         self.grafo, self.deps, self.backend, self.saida, self.ligacao = montar(
-            checkpointer=InMemorySaver(), **extra
+            checkpointer=MemoriaExigente(), **extra
         )
         self._seq = 0
 
@@ -734,10 +734,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         o KAM-646 a 1.31.1 (a morada de quem passou por levantar, e o pedido ja registado), o KAM-675 a
         1.31.2 (a pergunta «recebeu?» na consulta), o KAM-670 a 1.31.3 (o que a loja
         vende), o KAM-679 a 1.31.4 (a lista de quantidades sem numero), o KAM-681 a 1.31.5 (como se paga, por escrito),
-        o KAM-668 a 1.31.6 (os tipos da loja na lista do que ela vende) e o KAM-682 a 1.31.7 (o pedido que passa o
+        o KAM-668 a 1.31.6 (os tipos da loja na lista do que ela vende) o KAM-682 a 1.31.7 e o KAM-685 a 1.31.8 (ficar ou juntar; o pedido que passa o
         valor maximo).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.31.7")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.31.8")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()
@@ -1270,7 +1270,7 @@ class TestDegradadoComConcierge(unittest.TestCase):
             degradacao=det,
             concierge=politica,
             rascunho=rascunho,
-            checkpointer=InMemorySaver(),
+            checkpointer=MemoriaExigente(),
         )
         return grafo, saida, rascunho, politica
 

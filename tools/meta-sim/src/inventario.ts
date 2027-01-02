@@ -253,6 +253,11 @@ export const INVENTARIO: readonly Entrada[] = [
       "ledger append-only isto conta mais do que noutra tabela: um telefone que " +
       "entre nao sai, nem com UPDATE, porque o deny_mutation recusa",
   },
+  {
+    ficheiro: "db/tests_pagamentos/test_uma_pessoa_responde_aos_casos.py",
+    ocorrencias: 1,
+    razao: "KAM-688: um telefone ficticio (999 000 ...) dentro de umas instrucoes de pagamento escritas a mao, de que so saem os quatro ultimos algarismos.",
+  },
   // --- A entrada de canal --------------------------------------------------
   {
     ficheiro: "packages/core-ts/tests/entrada.explosao.test.ts",

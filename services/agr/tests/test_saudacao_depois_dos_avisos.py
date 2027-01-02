@@ -10,7 +10,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from langgraph.checkpoint.memory import InMemorySaver
+from memoria_exigente import MemoriaExigente
 
 from kamba_agr import turno
 from kamba_agr.__main__ import _em_sequencia
@@ -51,7 +51,7 @@ class TestSaudacaoDepoisDosAvisos(unittest.TestCase):
                 pagamentos_manuais=pagamentos,
                 tools_permitidas=nos_do_dono.TOOLS_DO_DONO,
                 classificador=lambda _texto: "outro",
-                checkpointer=InMemorySaver(),
+                checkpointer=MemoriaExigente(),
             )
         )
         primeira = ler_invocacao(invocacao_do_painel())

@@ -24,6 +24,8 @@ from ...saida import (
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_REVER,
     PREFIXO_DE_TIRAR,
+    PREFIXO_DE_FICAR,
+    PREFIXO_DE_SOMAR,
     PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DA_FORMA,
     PREFIXO_DO_MEIO,
@@ -63,6 +65,7 @@ from .arestas import (
     REMOVER_QUAL,
     STALE_CONFIRMATION,
     TIRAR_OU_MANTER,
+    FICAR_OU_JUNTAR,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_da_entrega, frase_do_estado, tem_comprovativo
@@ -235,6 +238,7 @@ def compose(deps: Dependencias):
                 CARRINHO_VAZIO,
                 COMPRA_POR_REPETIR,
                 TIRAR_OU_MANTER,
+                FICAR_OU_JUNTAR,
             ):
                 continue  # a consequencia vem depois dos artigos que a explicam
             if aviso == STALE_CONFIRMATION and (CARRINHO_POR_ACTUALIZAR in avisos or PEDIDO_JA_REGISTADO in avisos):
@@ -254,7 +258,7 @@ def compose(deps: Dependencias):
         if varias is not None:
             if not so_a_pergunta:
                 blocos.extend(_linhas_do_carrinho(varias, do_pedido, avisos, facts))
-            for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER):
+            for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER, FICAR_OU_JUNTAR):
                 if aviso in avisos:
                     blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
         if varias is None and not tem_o_total and anuncia_os_resultados(deps, estado, ofertas, avisos):
@@ -382,6 +386,11 @@ def compose(deps: Dependencias):
             tirar = f"{PREFIXO_DE_TIRAR}{escolha['cart_id']}:{escolha['linha']}"
             manter = f"{PREFIXO_DE_MANTER}{escolha['cart_id']}"
             blocos.append(perguntar("tirar_ou_manter", ids=(tirar, manter)))
+        elif escolha is not None and escolha["opcoes"] == "ficar_ou_juntar":
+            linha, n, total = (escolha[c] for c in ("linha", "n", "total"))
+            ficar = f"{PREFIXO_DE_FICAR}{escolha['cart_id']}:{linha}:{n}"
+            somar = f"{PREFIXO_DE_SOMAR}{escolha['cart_id']}:{linha}:{total}:{n}"
+            blocos.append(perguntar("ficar_ou_juntar", ids=(ficar, somar)))
         elif escolha is not None and escolha["opcoes"] == "ponto":
             blocos.append(_que_ponto(escolha["pontos"]))
         elif escolha is not None:

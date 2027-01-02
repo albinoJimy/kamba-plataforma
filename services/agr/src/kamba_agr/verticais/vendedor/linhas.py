@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any, Final
 
 from ...tls.erros import (
+    Fact,
     OUT_OF_STOCK,
     PRICE_CHANGED,
     UPSTREAM_DOWN,
@@ -28,7 +30,7 @@ from ...tls import levantamento
 from ...tls.entrega import ENTREGA, LEVANTAMENTO
 from ...tls.vendedor import QUANTIDADE_MAXIMA
 from ...validador.render import MAXIMO_DE_LINHAS, PREFIXO_DO_PONTO, Oferta
-from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _oferta_crua
+from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _mensagens_deste_turno, _oferta_crua
 from .arestas import (
     ALTERAR_O_PEDIDO,
     ALTERAR_QUAL,
@@ -42,6 +44,7 @@ from .arestas import (
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
     FALTAM_ARTIGOS,
+    FICAR_OU_JUNTAR,
     CONTINUAR_A_COMPRAR,
     LISTA_ANTIGA,
     LOJA_SEM_PONTOS,
@@ -69,6 +72,7 @@ from .entrega import em_falta, escolha_de, escolher_por_toque, ja_respondeu, pro
 from .escolha import _por_dizer_a_quantidade, sem_numero_que_dizer
 from .guardado import guardar, largar
 from .leitura import _texto_do_turno, sem_acento_minusculo
+from .quantidade import PALAVRAS_DE_QUANTIDADE, SEM_QUANTIDADE
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
 #: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
@@ -85,7 +89,9 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
     r"|(?P<accao>mudar|alterar|remover|ver|abrir|rever|ponto|nome|seguir):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
-    r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
+    r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?)"
+    # KAM-685: «Ficar com 4» e «Juntar mais 4». O total da linha vem antes das que se juntam.
+    r"|(?:(?P<fica_so>ficar)|somar):(?P<cart_fica>[A-Za-z0-9_-]{1,64}):(?P<linha_fica>[0-9]):(?P<total>[1-9][0-9]{0,3})(?(fica_so)|:[1-9][0-9]{0,3}))"
 )
 
 
@@ -117,6 +123,8 @@ def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
         if lido["accao"] not in ("alterar", "remover") and linha is not None:
             return None
         return {"accao": lido["accao"], "cart_id": lido["cart"], "linha": linha, "n": None}
+    if lido["total"]:
+        return {"accao": "qtd", "cart_id": lido["cart_fica"], "linha": int(lido["linha_fica"]), "n": int(lido["total"])}
     n = int(lido["n"])
     if n > MAXIMO_DE_LINHAS:
         return None
@@ -219,8 +227,32 @@ def altera_o_mostrado(estado: Mapping[str, Any], sku: str) -> bool:
     return isinstance(ultima, Mapping) and bool(ultima.get("alterar")) and ultima.get("sku") == sku
 
 
-#: Quem diz que e para juntar ao que ja la esta.
-_JUNTA_SE: Final = re.compile(r"\b(?:mais|tambem)\b")
+_N: Final = rf"(?:\d+|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}, key=len, reverse=True))})\b"
+#: KAM-685. Quem diz que o numero e para juntar ao que ja la esta. So ao pe do numero: «quero 4, o mais rapido
+#: possivel» e «quero 4 para outra pessoa» nao o dizem, e perguntar custa um toque.
+_JUNTA_SE: Final = re.compile(
+    rf"(?:\b(?:mais|outr[ao]s?) |\+ ?)(?:de )?{_N}|\b{_N} (?:\w+ ){{0,4}}a mais\b"
+    rf"|\btambem (?:\w+ ){{0,2}}{_N}|\b{_N} (?:\w+ ){{1,5}}tambem\W*$"
+)
+#: Os verbos de juntar, que um «nao» ou um «sem» a frente viram ao contrario.
+VERBO_DE_JUNTAR: Final = re.compile(r"\b(?:junt(?:a|ar|e|em)|som(?:a|ar|e|em)|acrescent\w+|adicion\w+)\b")
+NEGA: Final = re.compile(r"\b(?:nao|nem|sem|nunca)\b")
+AO_TODO: Final = re.compile(rf"\b(?:ao todo|no total)\b|\bem vez d(?:e|as|os) {_N}")
+
+
+def _diz_para_juntar(estado: Mapping[str, Any]) -> bool:
+    """Se a mensagem que da o numero diz que e para juntar."""
+    for texto in _mensagens_deste_turno(estado):
+        dito = sem_acento_minusculo(texto)
+        verbo = VERBO_DE_JUNTAR.search(dito)
+        if re.search(rf"\b{_N}", dito) and not AO_TODO.search(dito) and (_JUNTA_SE.search(dito) or verbo and not NEGA.search(dito)):
+            return True
+    return False
+
+
+def _diz_ao_todo(estado: Mapping[str, Any]) -> bool:
+    """«quero 4 ao todo», «quero 4 em vez de 3»: ja disse que e o total."""
+    return any(AO_TODO.search(sem_acento_minusculo(t)) and "?" not in t for t in _mensagens_deste_turno(estado))
 
 
 def diz_o_total(estado: Mapping[str, Any], partida: Mapping[str, Any] | None, sku: str) -> bool:
@@ -228,7 +260,7 @@ def diz_o_total(estado: Mapping[str, Any], partida: Mapping[str, Any] | None, sk
 
     O pedido ainda nao se pode fazer: quem repete a frase, ou pede menos, esta a corrigi-lo. So «mais 1» junta.
     """
-    if partida is None or not partida.get("acima_do_maximo") or _JUNTA_SE.search(sem_acento_minusculo(_texto_do_turno(estado))):
+    if partida is None or not partida.get("acima_do_maximo") or _diz_para_juntar(estado):
         return False
     return any(str(l["sku"]) == sku for l in partida["linhas"])
 
@@ -240,11 +272,13 @@ async def juntar(
     quantidade: int | None,
     *,
     substituir: bool,
+    ja_disse: bool = False,
 ) -> dict[str, Any]:
     """Junta `quantidade` do artigo ao carrinho, ou (`substituir`) da-lhe essa quantidade.
 
     Sem quantidade: uma unidade ao juntar; ao substituir («sim, quero» depois do resumo),
-    o carrinho como esta.
+    o carrinho como esta. KAM-685: um numero para um artigo que ja la esta tanto pode ser o total como mais
+    unidades, e pergunta-se; `ja_disse` e de quem ja respondeu que e para juntar.
     """
     oferta = _sem_imagem(escolhido)
     try:
@@ -261,8 +295,19 @@ async def juntar(
     sku = oferta["sku"]
     if sku not in linhas and len(linhas) >= MAXIMO_DE_LINHAS_DO_CARRINHO:
         return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=(CARRINHO_CHEIO,))
-    if (substituir or (quantidade is not None and diz_o_total(estado, vivo, sku))) and sku in linhas:
+    if (substituir or (quantidade is not None and (diz_o_total(estado, vivo, sku) or _diz_ao_todo(estado)))) and sku in linhas:
         linhas[sku] = linhas[sku] if quantidade is None else quantidade
+    elif (
+        vivo is not None
+        and sku in linhas
+        and quantidade is not None
+        and linhas[sku] + quantidade <= QUANTIDADE_MAXIMA
+        and not (ja_disse or _diz_para_juntar(estado))
+    ):
+        if not _deste_turno(estado):
+            return _ficar_ou_juntar(deps, estado, vivo, sku, quantidade)
+        # O turno repetido ja leu esta frase como a resposta: fica o que ela deu da primeira vez.
+        linhas[sku] = next((int(l["qty"]) for l in estado["cart"]["linhas"] if l["sku"] == sku), linhas[sku])
     else:
         linhas[sku] = linhas.get(sku, 0) + (quantidade or 1)
     if linhas[sku] > QUANTIDADE_MAXIMA:
@@ -275,6 +320,29 @@ async def juntar(
     # As linhas de um carrinho vencido nao somem caladas (I3).
     avisos = (CARRINHO_VENCIDO,) if vivo is None and _perdeu_se(deps, estado, sku) else ()
     return await propor_linhas(deps, estado, vivo, linhas, ofertas, sku, avisos=avisos)
+
+
+def _ficar_ou_juntar(
+    deps: Dependencias, estado: Mapping[str, Any], vivo: Mapping[str, Any], sku: str, n: int
+) -> dict[str, Any]:
+    """KAM-685: «Ficar com `n`» ou «Juntar mais `n`». O carrinho fica como esta ate a resposta."""
+    linhas = _ordenadas(vivo)
+    indice = [str(l["sku"]) for l in linhas].index(sku)
+    tem = int(linhas[indice]["qty"])
+    return {
+        "ofertas": tuple(dict(o) for o in vivo["ofertas"] if o["sku"] == sku),
+        "facts": (Fact(f"carrinho:{sku}", "qty", tem, datetime.now(UTC).isoformat(), sku=sku),),
+        "avisos": _avisos_com(estado, FICAR_OU_JUNTAR),
+        # Com o turno da pergunta: repetido, a mesma frase nao e a resposta a ela.
+        "ultima_oferta": {"escolher": "ficar_ou_juntar", "alvo": sku, "n": n, "turn_id": estado["turn_id"], "em": deps.relogio()},
+        "cart": _renovado(deps, estado),
+        # A resposta escrita so se le com o carrinho a frente, e quem pesquisou entretanto saiu de la.
+        "stage": "awaiting_confirm",
+        "carrinho_do_turno": {
+            "recusadas": (),
+            "escolha": {"opcoes": "ficar_ou_juntar", "cart_id": vivo["cart_id"], "linha": indice, "n": n, "total": tem + n},
+        },
+    }
 
 
 async def juntar_varios(
@@ -676,10 +744,12 @@ async def tratar_toque(
         indice = 0
     sku = None if indice is None else str(linhas[indice]["sku"])
     if toque["accao"] == "alterar" and sku is not None:
-        from .frases_do_carrinho import numero_por_atribuir  # la importa-se este modulo
+        from .frases_do_carrinho import ao_dizer_qual, numero_por_atribuir  # la importa-se este modulo
 
         if (n := numero_por_atribuir(estado)) is not None:
-            return await _fazer(deps, estado, vivo, "qtd", sku, n)  # KAM-674: ja disse quantas
+            # KAM-674: ja disse quantas.
+            accao, n = ao_dizer_qual(n, SEM_QUANTIDADE, int(linhas[indice or 0]["qty"]))
+            return await _fazer(deps, estado, vivo, accao, sku, n)
     return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
 
 
@@ -833,7 +903,7 @@ async def tratar_escrito(
             delta = await _mudar_de_ponto(deps, estado, vivo)
         elif pedido["accao"] == "juntar":
             oferta = next(o for o in vivo["ofertas"] if o["sku"] == pedido["sku"])
-            delta = await juntar(deps, estado, oferta, pedido["n"], substituir=False)
+            delta = await juntar(deps, estado, oferta, pedido["n"], substituir=False, ja_disse=True)
         else:
             delta = await _fazer(deps, estado, vivo, pedido["accao"], pedido["sku"], pedido["n"])
     if pedido["repetir"]:
@@ -871,6 +941,8 @@ async def _fazer(
                 },
             },
         }
+    if accao == "ficar_ou_juntar":
+        return _ficar_ou_juntar(deps, estado, vivo, sku, int(n or 1))  # a resposta nao disse qual
     if accao == "duvidar":
         # KAM-461: a frase nao diz que e para tirar. O carrinho fica como esta ate ao toque.
         return {

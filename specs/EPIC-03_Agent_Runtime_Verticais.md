@@ -152,6 +152,9 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-680](tickets/KAM-680.md) | As instruções de pagamento não esperam por uma resposta que já se sabe que não sai | fix | S | P3 | KAM-492 |
 | [KAM-681](tickets/KAM-681.md) | As perguntas directas têm resposta directa | fix | M | P1 | KAM-397, KAM-400, KAM-583 |
 | [KAM-682](tickets/KAM-682.md) | O cliente sabe no carrinho que o pedido passa o valor máximo da loja | fix | M | P1 | KAM-392, KAM-439, KAM-676 |
+| [KAM-684](tickets/KAM-684.md) | Uma correcção da quantidade não esvazia o carrinho | fix | S | P2 | KAM-392, KAM-674 |
+| [KAM-685](tickets/KAM-685.md) | Quem corrige a quantidade de um artigo escolhe entre ficar com ela ou juntá-la | fix | S | P2 | KAM-392, KAM-682 |
+| [KAM-687](tickets/KAM-687.md) | A conversa guardada continua a ler-se quando a biblioteca mudar | fix | S | P2 | KAM-026 |
 
 ---
 
@@ -369,7 +372,7 @@ Commits: feat(KAM-025): …
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-025 |
-| Bloqueia | KAM-034, KAM-070, KAM-071, KAM-338 |
+| Bloqueia | KAM-034, KAM-070, KAM-071, KAM-338, KAM-687 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§11, §12), ADR-002, ADR-006, ADR-010, `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.6) |
 
