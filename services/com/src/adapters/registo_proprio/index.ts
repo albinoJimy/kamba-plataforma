@@ -144,6 +144,7 @@ import {
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
+import { comOsQuePassam, limiteDaLoja, produtosAcima } from "../../orders/acima_do_limite.ts";
 import { SQL_CABE_POR_ENTREGAR, maximoPorPedido, meiosQueCabem, modalidadeAoReceber, pagaAoReceber } from "../../orders/tecto.ts";
 import {
   SQL_ABRIR_ZONA,
@@ -519,6 +520,8 @@ export interface Dependencias {
   readonly aprovacaoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly falhouAFicha?: () => void;
+  /** O limite da loja não se leu, e a lista do painel foi sem o aviso (KAM-683). */
+  readonly falhouOLimite?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
    * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
@@ -1153,6 +1156,15 @@ function encomendasDe(deps: Dependencias, r: Registo): Encomendas {
     : { ...base, bandeiras: deps.bandeiras };
 }
 
+/** Os meios que a loja tem activos, sem falar de uma encomenda. `null` com a escolha desligada. */
+async function meiosDaLojaActivos(deps: Dependencias, r: Registo, e: Encomendas): Promise<readonly MeioDePagamento[] | null> {
+  const oferecidos = deps.meiosOferecidos ?? [];
+  if (oferecidos.length === 0) return null;
+  // O numerário na entrega só conta para quem o pode usar: a loja tem de ter uma zona.
+  const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
+  return meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
+}
+
 /**
  * As operações do COM: a porta, mais as duas que a porta não nomeia.
  *
@@ -1478,7 +1490,19 @@ export function operacoesDoCom(
     },
 
     async listarOfertas(ctx: Ctx) {
-      return comRegisto(deps, ctx, (r) => listarOfertasDoModulo(r));
+      const lista = await comRegisto(deps, ctx, (r) => listarOfertasDoModulo(r));
+      if (lista.tipo !== "ok") return lista;
+      try {
+        // KAM-683. Noutra transacção, e depois: é um aviso, e um limite que não se consegue ler não fecha a lista.
+        return await comRegisto(deps, ctx, async (r) => {
+          const e = encomendasDe(deps, r);
+          const limite = await limiteDaLoja(e, await meiosDaLojaActivos(deps, r, e), deps.segundaPessoa === true);
+          return limite === null ? lista : ok(comOsQuePassam(lista.valor, limite, await produtosAcima(e, limite.maximoMinor)));
+        });
+      } catch {
+        deps.falhouOLimite?.();
+        return lista;
+      }
     },
 
     async obterOferta(ctx: Ctx, sku: string) {
@@ -1538,13 +1562,10 @@ export function operacoesDoCom(
 
     async meiosDaLoja(ctx: Ctx, contactId: string) {
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      const oferecidos = deps.meiosOferecidos ?? [];
-      if (oferecidos.length === 0) return ok([]);
+      if ((deps.meiosOferecidos ?? []).length === 0) return ok([]);
       return comRegisto(deps, ctx, async (r) => {
-        // O numerário na entrega só se diz a quem o pode usar: a loja tem de ter uma zona.
-        const entrega = deps.zonasDeEntrega === true && (await zonasActivas(r)).length > 0;
         const e = encomendasDe(deps, r);
-        const activos = await meiosActivos(e, oferecidos, entrega ? "entrega" : "levantamento");
+        const activos = (await meiosDaLojaActivos(deps, r, e)) ?? [];
         // O total ainda não existe, e pergunta-se pelo menor: o resto dos limites diz-se com o carrinho. Ficam de
         // fora os meios que hoje não serviam a ninguém: com as confirmações paradas (KAM-495), a conta da loja; com
         // a loja no limite do que tem por entregar (KAM-676), pagar antes.

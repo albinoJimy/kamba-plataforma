@@ -24,9 +24,9 @@ import { lerAte } from "@kamba/core-ts";
 import { CATEGORIAS_DE_PRODUTO } from "@kamba/core-ts/trust";
 import type { Hono } from "hono";
 
-import type { Actor, Comercio, Importacao } from "./comercio.ts";
+import type { Actor, Comercio, Importacao, LimiteDaLoja } from "./comercio.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
-import { cabecalhos, escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { acimaDoLimite, cabecalhos, escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { CENTIMOS_POR_KZ } from "./validacao.ts";
 
 /** O tecto do ficheiro, em octetos: o `BYTES_MAXIMOS_DA_FOLHA` do COM, que o ensaio confronta. */
@@ -131,7 +131,7 @@ const GUIAO = [
 const GUIAO_DO_ANDAMENTO = "setTimeout(function () { window.location.reload(); }, 5000);";
 
 /** A página: com uma importação em curso, o andamento; senão, o formulário. */
-export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDeBarras = false, comTipo = false): string {
+export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDeBarras = false, comTipo = false, limite?: LimiteDaLoja): string {
   if (i !== null && i.estado === "em_curso") {
     return moldura(
       nonce,
@@ -157,7 +157,7 @@ export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDe
   return moldura(
     nonce,
     "Importar produtos",
-    `${i === null ? "" : relatorio(i)}${formulario}<p><a href="/painel/produtos">Voltar aos produtos</a></p>`,
+    `${i === null ? "" : relatorio(i)}${acimaDoLimite(limite)}${formulario}<p><a href="/painel/produtos">Voltar aos produtos</a></p>`,
     `<script nonce="${escapar(nonce)}">${GUIAO}</script>`,
   );
 }
@@ -239,7 +239,11 @@ export function rotasDaImportacao(app: Hono, o: OpcoesDaImportacao): void {
       o.falhou("importacao", "indisponivel");
       return pagina(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return pagina(paginaDaImportacao(n, r.valor, o.codigoDeBarras, o.comTipo), 200, n, sessao.renovar);
+    // KAM-683: é depois de carregar o ficheiro que o dono descobre preços que a loja não pode receber. Sem a lista, a página
+    // segue sem o aviso, que também está nos produtos.
+    const lista = r.valor === null || r.valor.estado === "em_curso" ? null : await o.comercio.listarOfertas(sessao.tenantId, sessao.actor);
+    const limite = lista?.tipo === "ok" ? lista.valor.limite : undefined;
+    return pagina(paginaDaImportacao(n, r.valor, o.codigoDeBarras, o.comTipo, limite), 200, n, sessao.renovar);
   });
 
   app.get("/painel/importacao/modelo", async (c) => {

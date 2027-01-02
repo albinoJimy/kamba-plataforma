@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.397"
+versao_dicionario: "1.399"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -42501,6 +42501,77 @@ entradas:
     nomes_nota:
       - "produto"
     variantes_literais: []
+  - seccao: "3.249"
+    conceito: "Falta escolher qual"
+    canonico: "por_escolher"
+    literais:
+      - "por_escolher"
+    nomes:
+      - "por_escolher"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.249"
+    conceito: "A procura já se contou"
+    canonico: "ja_contada na paginacao do pedido"
+    literais:
+      - "ja_contada"
+      - "paginacao"
+    nomes:
+      - "ja_contada"
+      - "paginacao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "O valor e as contagens"
+    canonico: "limite = {maximoMinor, porque, produtos, emParte} na resposta do list-offers"
+    literais:
+      - "limite"
+      - "{maximoMinor, porque, produtos, emParte}"
+      - "list-offers"
+    nomes:
+      - "limite"
+      - "maximoMinor"
+      - "porque"
+      - "produtos"
+      - "emParte"
+      - "list"
+      - "offers"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "O que decide o valor"
+    canonico: "porque ∈ {segunda_pessoa, confianca, plano, confianca_e_plano}"
+    literais:
+      - "porque"
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    nomes:
+      - "porque"
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    nomes_nota:
+      - "tecto_pedido_minor"
+      - "manual_max_minor"
+    variantes_literais: []
+  - seccao: "3.250"
+    conceito: "A marca de um produto"
+    canonico: "acimaDoLimite ∈ {todo, parte}"
+    literais:
+      - "acimaDoLimite"
+      - "todo"
+      - "parte"
+    nomes:
+      - "acimaDoLimite"
+      - "todo"
+      - "parte"
+    nomes_nota:
+      - "parte"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -48543,6 +48614,22 @@ dominios:
       - "confirmada"
     seccao: "3.248"
     conceito: "Na vista do canal"
+    so_no_registo: false
+  - coluna: "porque"
+    valores:
+      - "segunda_pessoa"
+      - "confianca"
+      - "plano"
+      - "confianca_e_plano"
+    seccao: "3.250"
+    conceito: "O que decide o valor"
+    so_no_registo: false
+  - coluna: "acimaDoLimite"
+    valores:
+      - "todo"
+      - "parte"
+    seccao: "3.250"
+    conceito: "A marca de um produto"
     so_no_registo: false
 
 variantes:

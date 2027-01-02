@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.397 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.399 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -8119,9 +8119,21 @@ palavra da loja, guardada na ficha do produto (§3.114), e a pesquisa trata-a co
 | Coluna do ficheiro | `tipo` | — | *proposta*. Opcional, e só com a `COM_FICHA_DO_PRODUTO`. Vazia é «não mexer». O resto da ficha fica, e a ficha passa a ser a do dono |
 | O que a loja vende | `tipo:{texto}` na resposta ao `filtros.categorias` | — | *proposta*. Um por tipo com artigos por vender; os artigos sem tipo contam pela categoria. Um tipo com algarismos («Impressoras 3D») procura-se, e na lista conta pela categoria |
 | Tipo tocado | `cat:tipo:{base64url do texto}` | — | *proposta*. Fica na intenção `produto` e pesquisa o texto. O canal só aceita ids sem acentos nem espaços |
+| Falta escolher qual | `por_escolher` | — | *proposta* (emenda 1.399). Na resposta do `search_catalog`, quando o pedido diz o tipo e a loja tem mais de um. Uma compra mostra-os, e nenhum vai ao carrinho |
+| A procura já se contou | `ja_contada` na `paginacao` do pedido | — | *proposta* (emenda 1.399). A segunda leitura da mesma compra não soma outra vez ao que se procurou na loja (KAM-412) |
 
 **O que escolhe o tipo no pedido** é a primeira palavra que não é conversa nem filtro: «mala para portátil» é uma mala. «Computador
 portátil» é a excepção. Um artigo com outro tipo escrito não serve, e um sem tipo não sai por isso.
+
+### 3.250 Os produtos acima do valor de uma encomenda (KAM-683)
+
+*Emenda 1.398, **proposta**.* Sem DDL, sem rota e sem variável nova. Só o dono o recebe, no painel. O cliente lê o valor no carrinho (§3.107).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O valor e as contagens | `limite` = `{maximoMinor, porque, produtos, emParte}` na resposta do `list-offers` | — | *proposta*. Ausente se nenhum produto passa o valor. Conta a loja inteira, e não só os 200 da lista. Não conta um produto retirado da venda |
+| O que decide o valor | `porque` ∈ {`segunda_pessoa`, `confianca`, `plano`, `confianca_e_plano`} | — | *proposta*. É o que o dono tem de mudar: juntar uma segunda pessoa, se só isso já subia o valor; o nível (`tecto_pedido_minor`); o plano (`manual_max_minor`); ou os dois, quando são iguais. Pelo melhor meio que a loja tem activo |
+| A marca de um produto | `acimaDoLimite` ∈ {`todo`, `parte`} | — | *proposta*. Um produto com combinações vale pelas dele: `parte` se alguma cabe |
 
 ## 4. Itens que continuam por decidir
 
@@ -8540,3 +8552,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.395 | Janeiro 2027 | **Emenda (*proposta*), KAM-681: as perguntas directas têm resposta directa.** §3.101: a `/internal/payment-methods`. §3.31: a versão 1.31.5 do grafo. A lista das rotas do COM ganha-a. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.396 | Janeiro 2027 | **Emenda (*proposta*), KAM-668: o cliente procura pelo tipo do artigo.** §3.249 nova: a característica `Tipo de produto`, a coluna `tipo` do ficheiro, o `tipo:{texto}` da resposta às categorias e o toque `cat:tipo:`. §3.91: quatro recusas de uma linha. §3.31: a versão 1.31.6 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.397 | Janeiro 2027 | **Emenda (*proposta*), KAM-682: o valor máximo de um pedido diz-se no carrinho.** §3.107: o `com_maximo` e o `maximo_minor` do `propose-cart`, e a `acima_do_maximo` do `cart`. §3.31: a versão 1.31.7 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.398 | Janeiro 2027 | **Emenda (*proposta*), KAM-683: os produtos acima do valor de uma encomenda.** §3.250 nova: o `limite` e o `acimaDoLimite` da lista do painel. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.399 | Janeiro 2027 | **Emenda (*proposta*), KAM-668: quem só disse o tipo ainda não escolheu o artigo.** §3.249: o `por_escolher` e o `ja_contada`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
