@@ -76,6 +76,11 @@ def pedir_o_carregador(cliente):
     for prefixo in ("var:", "qty:"):
         if ids_de(r, prefixo):
             r = tocar_no_id(cliente, ids_de(r, prefixo)[0], "list_reply" if prefixo == "qty:" else "button_reply")
+    if not ids_de(r, "confirm:"):
+        # Um artigo importado tem stock `indicativo`, e o assistente pede que se escreva a quantidade em vez de dar a lista.
+        emitir("a quantidade escreve-se", "quero" in r["texto"], resposta=r["texto"][:300])
+        r = escrever(cliente, "quero 1")
+        emitir("o resumo lido", bool(ids_de(r, "confirm:")), resposta=r["texto"][:300])
     return r
 
 def perguntar(cliente):
