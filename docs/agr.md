@@ -1670,6 +1670,7 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
 - **Cada resposta guarda também o passo em que o turno dela ficou** (KAM-663), na `agent_replies.passo_da_venda`: a conversa só tem o
   último, e a sequência diz onde as compras param. Na entrega e nos dados leva a pergunta que se fez (a zona, a morada, o nome).
   Lê-se por loja pela `platform.abandono_por_passo(desde, ate)`, que conta tentativas acabadas: 24 horas sem passo nenhum.
+  Enquanto a resposta se envia, a linha dela está presa: o passo tenta-se outra vez depois do turno, e o que se perde fica no registo.
 
 **Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
 se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
@@ -3420,3 +3421,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.131 | 2027-01-01 | KAM-638 a KAM-642, KAM-645, KAM-646, KAM-659 | §7-B: acrescentar sem verbo, falar de pagar, o preço sozinho, o dia da entrega, a morada de quem passou por levantar, e o que se diz ao dono; o grafo do Vendedor passa a 1.31.1 |
 | 1.132 | 2027-01-01 | KAM-663 | §7-B: cada resposta guarda o passo em que a compra ficou |
 | 1.133 | 2027-01-02 | KAM-667 | §7-E: que algarismos cabem no nome de um produto, e porque um nome que acaba em algarismo não engole o número seguinte |
+| 1.134 | 2027-01-02 | KAM-663 | §7-B: o passo da compra não se perde enquanto a resposta se envia |

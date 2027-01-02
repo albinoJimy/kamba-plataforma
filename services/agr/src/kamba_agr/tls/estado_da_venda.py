@@ -13,7 +13,8 @@ desse turno se escrever: a resposta ja saiu, e nenhum cliente espera por esta le
 e qual, sem uma linha de codigo por estado.
 
 **O mesmo passo fica tambem na resposta do turno** (KAM-663): a conversa so guarda o ultimo, e a sequencia deles e o que
-diz em que passo as compras param. Le-se pela `platform.abandono_por_passo`.
+diz em que passo as compras param. Le-se pela `platform.abandono_por_passo`. Quem envia a resposta tranca a linha dela
+enquanto fala com a Meta, e pode demorar segundos: o turno nao espera por isso, e o passo tenta-se outra vez depois dele.
 """
 
 from __future__ import annotations
@@ -37,6 +38,10 @@ PRAZO_S: Final = 2.0
 #: isso o prazo parte-se: ate aqui tem de estar ligado, e a base recusa o que demore o resto.
 PRAZO_DA_LIGACAO_S: Final = 1.0
 PRAZO_NA_BASE: Final = "SET LOCAL statement_timeout = '900ms'"
+#: KAM-663. Quanto se espera por uma resposta trancada, de cada vez, e os segundos ate cada nova tentativa. Somam mais do
+#: que um envio a Meta com as repeticoes dele. *Proposta*.
+PRAZO_DA_TRANCA: Final = "SET LOCAL lock_timeout = '100ms'"
+ESPERAS_DA_RESPOSTA_S: Final = (0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
 
 #: O que se regista de quem saudou e ainda nao tinha passo nenhum.
 SEM_PASSO: Final = "nenhum"
@@ -120,20 +125,22 @@ def guardar(ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVe
 
 def guardar_na_resposta(
     ligacao: Any, tenant_id: str, conversation_id: str, passo: PassoDaVenda, inicio: datetime.datetime
-) -> None:
+) -> bool:
     """Escreve o passo na resposta do turno, **noutra transaccao**: quem a envia tranca a linha enquanto fala com a
-    Meta, e uma espera aqui nao pode desfazer o passo da conversa."""
+    Meta, e uma espera aqui nao pode desfazer o passo da conversa. Diz se havia resposta; levanta com ela trancada."""
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(PRAZO_NA_BASE)
+        cursor.execute(PRAZO_DA_TRANCA)
         cursor.execute(
             SQL_GUARDAR_NA_RESPOSTA, (passo.detalhe or passo.estado, tenant_id, conversation_id, inicio)
         )
+        return bool(cursor.rowcount)
 
 
 class GuardaDoEstadoDaVenda:
     """A porta `ao_acabar` do `ExecutorDeTurnos`: uma ligacao `kamba_app` por escrita."""
 
-    __slots__ = ("_abrir", "_aviso", "_passo", "_relogio", "_retomou", "_voltou")
+    __slots__ = ("_abrir", "_aviso", "_esperas", "_passo", "_por_gravar", "_relogio", "_retomou", "_voltou")
 
     def __init__(
         self,
@@ -144,6 +151,7 @@ class GuardaDoEstadoDaVenda:
         *,
         voltou: Callable[[Any], bool] = lambda _fim: False,
         retomou: Callable[[str, str], None] = lambda _tenant_id, _estado: None,
+        esperas: tuple[float, ...] = ESPERAS_DA_RESPOSTA_S,
     ) -> None:
         """`voltou` diz se o turno foi uma saudacao; `retomou` recebe a loja e o estado de antes dela."""
         self._abrir = abrir_ligacao
@@ -152,10 +160,11 @@ class GuardaDoEstadoDaVenda:
         self._relogio = relogio
         self._voltou = voltou
         self._retomou = retomou
+        self._esperas = esperas
+        #: As respostas que estavam trancadas. O ciclo de eventos so guarda uma referencia fraca a cada tarefa.
+        self._por_gravar: set[asyncio.Task[None]] = set()
 
-    def _guardar(
-        self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, voltou: bool, inicio: datetime.datetime | None
-    ) -> None:
+    def _guardar(self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, voltou: bool) -> bool:
         limite = time.monotonic() + PRAZO_DA_LIGACAO_S
         ligacao = self._abrir()
         try:
@@ -166,24 +175,53 @@ class GuardaDoEstadoDaVenda:
                 self._retomou(invocacao.tenant_id, antes or SEM_PASSO)
                 if time.monotonic() > limite:  # A leitura gastou o tempo da escrita.
                     raise TimeoutError
-            quem = (invocacao.tenant_id, invocacao.conversation_id)
-            # O que a conversa recusou, a resposta nao diz.
-            if guardar(ligacao, *quem, passo) and inicio is not None:
-                guardar_na_resposta(ligacao, *quem, passo, inicio)
+            return guardar(ligacao, invocacao.tenant_id, invocacao.conversation_id, passo)
         finally:
             ligacao.close()
+
+    def _tentar(self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, inicio: datetime.datetime) -> bool:
+        ligacao = self._abrir()
+        try:
+            return guardar_na_resposta(ligacao, invocacao.tenant_id, invocacao.conversation_id, passo, inicio)
+        finally:
+            ligacao.close()
+
+    async def _na_resposta(
+        self, invocacao: InvocacaoDoAgente, passo: PassoDaVenda, inicio: datetime.datetime
+    ) -> None:
+        """Grava o passo na resposta, e tenta outra vez enquanto a linha estiver presa. **O que se perde, diz-se.**
+
+        shortcut: um processo que para a meio perde os passos que esperavam, quando a conta do abandono decidir dinheiro.
+        """
+        for espera in (*self._esperas, None):
+            try:
+                if not await asyncio.to_thread(self._tentar, invocacao, passo, inicio):
+                    self._aviso("passo_sem_resposta")
+                return
+            except Exception:  # noqa: BLE001 — a tranca do envio, ou a base em baixo
+                if espera is None:
+                    self._aviso("passo_por_gravar")
+                    return
+                await asyncio.sleep(espera)
+
+    async def acabar_de_gravar(self) -> None:
+        """Espera pelas respostas que ainda estavam por gravar. So os ensaios a chamam."""
+        await asyncio.gather(*self._por_gravar)
 
     async def ao_acabar(self, invocacao: InvocacaoDoAgente, fim: Any) -> None:
         """O turno acabou com o estado `fim`. Nao levanta."""
         try:
             passo = self._passo(fim, self._relogio())
             if passo is not None:
-                await asyncio.wait_for(
-                    asyncio.to_thread(
-                        self._guardar, invocacao, passo, self._voltou(fim), INICIO_DO_TURNO.get()
-                    ),
-                    PRAZO_S,
+                guardou = await asyncio.wait_for(
+                    asyncio.to_thread(self._guardar, invocacao, passo, self._voltou(fim)), PRAZO_S
                 )
+                inicio = INICIO_DO_TURNO.get()
+                # O que a conversa recusou, a resposta nao diz.
+                if guardou and inicio is not None:
+                    tarefa = asyncio.create_task(self._na_resposta(invocacao, passo, inicio))
+                    self._por_gravar.add(tarefa)
+                    tarefa.add_done_callback(self._por_gravar.discard)
         except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo
             # A classe, e nunca a mensagem: a do driver pode trazer valores da linha.
             self._aviso(type(erro).__name__.lower())

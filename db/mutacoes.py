@@ -11351,7 +11351,12 @@ MUTACOES = [
      "                            await self._ao_acabar(base, estado)\n", AGR_UNIT),
     # KAM-663, em `test_passos_da_compra.py`: `test_o_que_a_conversa_recusa_a_resposta_nao_diz`.
     ("passos da compra: a resposta diz um passo que a conversa recusou", ESTADO_DA_VENDA_NO_TLS,
-     "if guardar(ligacao, *quem, passo) and inicio is not None:", "if guardar(ligacao, *quem, passo) in (True, False) and inicio is not None:", "tests_agr"),
+     "                if guardou and inicio is not None:", "                if inicio is not None:", "tests_agr"),
+    # `test_um_envio_demorado_nao_perde_o_passo_nem_atrasa_o_turno` e `test_um_turno_sem_resposta_a_que_ligar_o_passo_diz_se`.
+    ("passos da compra: um envio demorado perde o passo", ESTADO_DA_VENDA_NO_TLS,
+     "for espera in (*self._esperas, None):", "for espera in (None,):", "tests_agr"),
+    ("passos da compra: o passo que nao achou resposta cala-se", ESTADO_DA_VENDA_NO_TLS,
+     '                    self._aviso("passo_sem_resposta")\n', "                    pass\n", "tests_agr"),
     # `test_cada_turno_deixa_o_passo_dele_e_o_seguinte_nao_o_apaga`.
     ("passos da compra: um turno escreve nas respostas dos outros", ESTADO_DA_VENDA_NO_TLS,
      "conversation_id = %s AND turno_iniciado_em = %s", "conversation_id = %s AND turno_iniciado_em <= %s", "tests_agr"),

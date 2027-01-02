@@ -78,11 +78,18 @@ def comprar(cliente):
                                   "WHERE contact_id = '%s' AND estado_da_venda = 'pagamento_em_verificacao';"
                                   % cliente.contacto), 15)
     exigir("o AGR guardou a declaracao", bool(guardado), "so a cobranca o diz", guardado=guardado)
-    passos = um("/*q:passos*/ SELECT coalesce(string_agg(passo_da_venda, ',' ORDER BY turno_iniciado_em), '') "
-                "FROM platform.agent_replies WHERE contact_id = '%s';" % cliente.contacto)
-    por_ordem = [p for p in passos.split(",") if p in PASSOS_DA_COMPRA]
-    sem_repetir = [p for i, p in enumerate(por_ordem) if i == 0 or p != por_ordem[i - 1]]
-    exigir("os passos da compra por ordem", sem_repetir == PASSOS_DA_COMPRA,
+    def os_passos():
+        return um("/*q:passos*/ SELECT coalesce(string_agg(passo_da_venda, ',' ORDER BY turno_iniciado_em), '') "
+                  "FROM platform.agent_replies WHERE contact_id = '%s';" % cliente.contacto)
+
+    def por_ordem():
+        vistos = [p for p in os_passos().split(",") if p in PASSOS_DA_COMPRA]
+        return [p for i, p in enumerate(vistos) if i == 0 or p != vistos[i - 1]] == PASSOS_DA_COMPRA
+
+    # Enquanto a resposta se envia, a linha dela esta presa, e o AGR tenta outra vez depois.
+    esperar(por_ordem, 20)
+    passos = os_passos()
+    exigir("os passos da compra por ordem", por_ordem(),
            "falta um passo, ou estao trocados", passos=passos)
     # Uma compra de agora so se conta amanha: aqui ve-se que a leitura existe e responde.
     linhas = um("/*q:abandono*/ SELECT count(*) FROM platform.abandono_por_passo(now() - interval '90 days', now());")
