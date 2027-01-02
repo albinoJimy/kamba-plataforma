@@ -6,7 +6,8 @@ So com a `KAMBA_AJUDA_NA_PESQUISA`. Uma lista, cuja ultima linha e sempre o cole
 nada encontrado          ate tres categorias da loja
 artigo sem stock         ate tres alternativas da mesma categoria, ou as categorias se nao as ha
 nem uma coisa nem outra  o de sempre
-«o que vendem?»          todas as categorias da loja; com uma so, os artigos dela (KAM-670)
+«o que vendem?»          todas as categorias da loja; com uma so, os artigos dela (KAM-670). Um artigo a
+                         que a loja escreveu o tipo conta por ele, e nao pela categoria (KAM-668)
 ```
 
 O que se oferece viaja no `draft["ajuda"]`, que e so deste turno. **Uma leitura que falha nao tira a
@@ -22,7 +23,7 @@ from typing import Any, Final
 
 from kamba_core.idx.ajuda import CODIGO_MARCADO, codigos_de_barras, marcar_codigos, referencias, so_uma_referencia
 
-from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
+from ...saida import PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, id_da_categoria, titulo_da_categoria
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
 from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS, TODAS_AS_CATEGORIAS
 from ...validador.render import Oferta, sku_cabe_no_id
@@ -115,7 +116,7 @@ async def categorias_a_venda(deps: Dependencias, estado: Mapping[str, Any]) -> t
 def _conhecidas(lido: Any) -> tuple[str, ...]:
     if not lido.ok:
         return ()
-    return tuple(c for c in lido.data.get("categorias") or () if c in TITULO_DA_CATEGORIA)
+    return tuple(c for c in lido.data.get("categorias") or () if titulo_da_categoria(c) is not None)
 
 
 async def com_categorias(
@@ -282,7 +283,7 @@ def lista_da_ajuda(ajuda: Mapping[str, Any]) -> dict[str, Any]:
     """A pergunta: as alternativas com o preco, ou as categorias, e o colega no fim."""
     if ajuda.get("alternativas"):
         return perguntar("resultados", opcoes="opt", skus=list(ajuda["alternativas"]), saidas=(BOTAO_HUMANO,))
-    ids = tuple(f"{PREFIXO_DA_CATEGORIA}{c}" for c in ajuda["categorias"])
+    ids = tuple(id_da_categoria(c) for c in ajuda["categorias"])
     return perguntar("categorias", ids=ids, saidas=(BOTAO_HUMANO,))
 
 

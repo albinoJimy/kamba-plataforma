@@ -20,7 +20,7 @@ from kamba_core.tenant_guard import tx
 
 from . import usos
 from .ajuda import _ACTIVA, _DO_TENANT
-from .filtros import _raiz, tsquery
+from .filtros import PREFIXO_DO_TIPO, _raiz, tsquery
 from .normalizacao import passo_1
 from .pesquisa import LIMITE_DA_RESPOSTA, SQL_TECTO, Procura, _linha, _todas
 
@@ -36,7 +36,9 @@ SQL_DO_TIPO: Final = f"""
          v.stock_nivel, v.media_ref,
          COALESCE(v.preco_minor <= p.maximo, p.maximo IS NULL)
            AND COALESCE(v.preco_minor >= p.minimo, p.minimo IS NULL) AS no_preco,
-         COALESCE(d.fts @@ to_tsquery('idx.kamba_pt', p.pedido), true) AS com_o_pedido
+         COALESCE(d.fts @@ to_tsquery('idx.kamba_pt', p.pedido), true) AS com_o_pedido,
+         (SELECT substr(t.tipo, length('{PREFIXO_DO_TIPO}') + 1) FROM unnest(d.caracteristicas_canon) AS t(tipo)
+           WHERE starts_with(t.tipo, '{PREFIXO_DO_TIPO}') LIMIT 1) AS tipo
     FROM (SELECT %s::text AS nomes, %s::bigint AS maximo, %s::bigint AS minimo, %s::text AS pedido,
                  %s::text AS ditas) p
    CROSS JOIN idx.search_doc d
@@ -93,7 +95,7 @@ def _do_tipo(conexao: Any, tenant: object, leitura: usos.Leitura, procura: Procu
     nomes = [_linha(linha)["nome"] for linha in lidas]
     return [
         linha for linha, nome in zip(lidas, nomes, strict=True)
-        if pedidos & set(usos.tipos_do_artigo(nome)) and usos.serve(leitura, nome)
+        if pedidos & set(_tipos_da_linha(linha)) and usos.serve(leitura, nome)
     ]
 
 
@@ -101,12 +103,17 @@ def _campo(linha: Any, nome: str, posicao: int) -> Any:
     return linha[nome] if hasattr(linha, "keys") else linha[posicao]
 
 
+def _tipos_da_linha(linha: Any) -> tuple[str, ...]:
+    """Pelo nome do artigo e, se a lista nao o conhecer, pelo tipo que a loja escreveu (KAM-668)."""
+    return usos.tipos_do_artigo(_linha(linha)["nome"]) or usos.tipos_do_artigo(_campo(linha, "tipo", 11) or "")
+
+
 def _um_de_cada(linhas: Sequence[Any], tipos: Sequence[str]) -> list[Any]:
     """A vez, um artigo de cada tipo: «algo para o calor» mostra ventoinhas e ar condicionado."""
     vistos = dict.fromkeys(tipos, 0)
     ordem = []
     for i, linha in enumerate(linhas):
-        tipo = next(t for t in usos.tipos_do_artigo(_linha(linha)["nome"]) if t in vistos)
+        tipo = next(t for t in _tipos_da_linha(linha) if t in vistos)
         ordem.append((_campo(linha, "stock_nivel", 7) == "esgotado", vistos[tipo], i, linha))
         vistos[tipo] += 1
     return [o[3] for o in sorted(ordem, key=lambda o: o[:3])]
@@ -218,6 +225,8 @@ def completar(
     tipos_achados = [set(usos.tipos_do_artigo(linha["nome"])) for linha, _ in procura.linhas]
     pedidos = set(leitura.tipos)
     certa = bool(procura.linhas) and not procura.so_parecidos
+    if certa and procura.do_tipo:
+        return procura  # a palavra e da propria loja: a nossa lista nao a desmente
     # «Oleo de dendem»: um artigo que a lista nao conhece nao e o certo se a loja tiver um que ela conhece.
     do_nome = not leitura.descreve and (
         bool(tipos_achados and tipos_achados[0] & pedidos) or not any(t & pedidos for t in tipos_achados)

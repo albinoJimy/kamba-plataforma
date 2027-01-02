@@ -1,0 +1,122 @@
+"""O tipo que a loja escreve no produto, contra um PostgreSQL real (KAM-668).
+
+Uma loja de informatica com os nomes so de marca e modelo: da ficha ao que o `search_catalog` devolve. O
+que se le de cada frase, sem base, esta em `libs/py-core/tests/test_idx_filtros.py`.
+"""
+
+from __future__ import annotations
+
+import unittest
+from typing import Any
+
+from tests_produtos.test_ajuda import ComLoja
+
+from kamba_core.idx import descricao  # noqa: E402 — o `test_indice` poe o caminho
+
+#: (sku, nome, tipo). Os tres ultimos ficam sem tipo, como os da loja antes do KAM-668.
+LOJA = (
+    ("pavilion", "HP Pavilion 15", "Portáteis"),
+    ("thinkpad", "Lenovo ThinkPad E14", "Portáteis"),
+    ("macbook", "Apple MacBook Air M2", "Portáteis"),
+    ("optiplex", "Dell OptiPlex 7020", "Computadores desktop"),
+    ("laserjet", "HP LaserJet Pro M404", "Impressoras e scanners"),
+    ("ecotank", "Epson EcoTank L3250", "Impressoras e scanners"),
+    ("rato-hp", "Rato HP 150", "Teclados e ratos"),
+    ("k120", "Teclado Logitech K120", "Teclados e ratos"),
+    ("m185", "Logitech M185", "Teclados e ratos"),
+    ("mala", "Mala para portátil", "Acessórios"),
+    ("cabo", "Cabo USB-C", None),
+    ("carregador", "Carregador de parede", None),
+    ("acer", "Portátil Acer Aspire", None),
+)
+
+
+class TestTipo(ComLoja):
+    def informatica(self, com_tipo: bool = True) -> None:
+        for sku, nome, tipo in LOJA:
+            linhas = [f"Tipo de produto: {tipo}"] if tipo and com_tipo else []
+            self.produto(sku, nome, 30_000, *linhas, categoria="electronica")
+            self.stock(sku, 5)
+
+    def completa(self, texto: str) -> Any:
+        procura = self.procurar(texto, esgotados_no_fim=True, pagina=True, limite=15)
+        return descricao.completar(self.conexao, self.loja, texto, procura, tecto_ms=2_000, limite=15)
+
+    def achados(self, texto: str) -> list[str]:
+        return sorted(linha["sku"] for linha, _ in self.completa(texto).linhas)
+
+    def test_o_tipo_acha_o_que_so_tem_marca_e_modelo(self) -> None:
+        self.informatica()
+        portateis = ["acer", "macbook", "pavilion", "thinkpad"]
+        for texto, skus in (
+            ("portátil", portateis),
+            ("que portáteis têm?", portateis),
+            ("quero comprar um portátil", portateis),
+            ("tem computador portátil?", portateis),
+            ("impressora", ["ecotank", "laserjet"]),
+            ("impressora hp", ["laserjet"]),
+            ("portátil hp", ["pavilion"]),
+            ("computador", ["optiplex"]),
+            # De um tipo que junta dois, o que o nome diz que e outra coisa nao serve.
+            ("rato", ["m185", "rato-hp"]),
+            ("Teclados e ratos", ["k120", "m185", "rato-hp"]),
+            ("rato para portátil", ["m185", "rato-hp"]),
+        ):
+            with self.subTest(texto):
+                procura = self.completa(texto)
+                self.assertEqual(self.achados(texto), skus)
+                self.assertFalse(procura.so_parecidos)
+                self.assertEqual(procura.largados, ())
+
+    def test_sem_o_tipo_nao_se_achavam(self) -> None:
+        """O que a loja de ensaio fazia: a mala no lugar do portatil, e impressora nenhuma."""
+        self.informatica(com_tipo=False)
+        self.assertEqual(self.achados("impressora"), [])
+        self.assertIn("mala", self.achados("portátil"))
+        self.assertNotIn("pavilion", self.achados("portátil"))
+
+    def test_quem_nomeia_outra_coisa_recebe_essa(self) -> None:
+        self.informatica()
+        self.assertEqual(self.completa("mala para portátil").linhas[0][0]["sku"], "mala")
+        self.assertEqual(self.completa("HP Pavilion 15").linhas[0][0]["sku"], "pavilion")
+        for texto, sku in (("quero comprar o cabo", "cabo"), ("quero 2 carregadores", "carregador")):
+            with self.subTest(texto):
+                self.assertEqual(self.achados(texto), [sku])
+
+    def test_o_que_o_tipo_nao_tem_mostra_se_como_parecido(self) -> None:
+        self.informatica()
+        procura = self.procurar("impressora lenovo")
+        self.assertEqual(sorted(l["sku"] for l, _ in procura.linhas), ["ecotank", "laserjet"])
+        self.assertEqual((procura.largados, procura.so_parecidos), (("caracteristicas",), True))
+
+    def test_o_que_a_loja_vende_sao_os_tipos_dela(self) -> None:
+        self.informatica()
+        self.produto("3d", "Ender V3", 90_000, "Tipo de produto: Impressoras 3D", categoria="electronica")
+        self.stock("3d", 2)
+        todas = self.pedir("produtos", {"categorias": "todas"})["categorias"]
+        # O cabo, o carregador, o Acer e a de algarismos no tipo contam pela categoria.
+        self.assertEqual(todas, ("electronica", "tipo:Portáteis", "tipo:Teclados e ratos", "tipo:Impressoras e scanners",
+                                 "tipo:Acessórios", "tipo:Computadores desktop"))
+        self.stock("mala", 0)
+        self.assertNotIn("tipo:Acessórios", self.pedir("produtos", {"categorias": "todas"})["categorias"])
+        # Uma ficha que as regras de conteudos recusaram nao da um tipo a ninguem.
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET ficha_recusada_at = now() WHERE tenant_id = %s AND sku = 'optiplex'", (self.loja,))
+        self.reindexar("optiplex")
+        self.assertNotIn("tipo:Computadores desktop", self.pedir("produtos", {"categorias": "todas"})["categorias"])
+        self.assertEqual(self.pedir("x", {"categorias": "todas"}, tenant=self.tenant_em("ativo"))["categorias"], ())
+
+    def test_o_mesmo_tipo_escrito_de_duas_maneiras_e_um(self) -> None:
+        self.produto("a", "HP Um", 1_000, "Tipo de produto: Portáteis", categoria="electronica")
+        self.produto("b", "HP Dois", 1_000, "TIPO DE PRODUTO: PORTATEIS", categoria="electronica")
+        self.assertEqual(len(self.pedir("x", {"categorias": "todas"})["categorias"]), 1)
+        self.assertEqual(self.achados("portátil"), ["a", "b"])
+
+    def test_o_outro_nome_do_tipo_tambem_acha(self) -> None:
+        """«Laptop» nao esta escrito em lado nenhum da loja."""
+        self.informatica()
+        self.assertLessEqual({"pavilion", "thinkpad"}, set(self.achados("laptop")))
+
+
+if __name__ == "__main__":
+    unittest.main()

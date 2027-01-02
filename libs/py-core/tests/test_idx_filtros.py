@@ -53,6 +53,54 @@ def do_pedido(texto: str, loja: Conhecidos = LOJA) -> tuple[Filtros, Produto]:
     return extrair(pergunta, loja, PALAVRAS, negadas(texto))
 
 
+class TestTipo(unittest.TestCase):
+    """KAM-668: o tipo que a loja escreveu, e a palavra do pedido que o nomeia."""
+
+    PALAVRAS = "computadores desktop portateis mala portatil impressoras hp discos externos internos rato kit".split()
+    TIPOS = ("computadores desktop", "portateis", "impressoras", "discos externos", "discos internos", "teclados e ratos")
+
+    def pedir(self, texto: str) -> Produto:
+        loja = Conhecidos.de_valores(
+            [*(("nome", p) for p in self.PALAVRAS), *(("caracteristica", f"tipo de produto:{t}") for t in self.TIPOS),
+             ("marca", "samsung")], frozenset({"e"}))
+        vocabulario = Vocabulario.de_frequencias({p: 1 for p in (*self.PALAVRAS, "samsung")})
+        pergunta = normalizar(texto, None, "texto", lexico=Lexico(None), vocabulario=vocabulario)
+        return extrair(pergunta, loja, vocabulario, negadas(texto))[1]
+
+    def test_so_a_primeira_palavra_nomeia_o_tipo(self) -> None:
+        for texto, tipos, e_mais in (
+            ("tem portátil?", ("portateis",), ()),
+            ("quero comprar um portátil", ("portateis",), ()),
+            ("que portáteis têm?", ("portateis",), ()),
+            ("computador", ("computadores desktop",), ()),
+            ("computador portátil", ("portateis",), ()),
+            ("impressora hp", ("impressoras",), ("hp",)),
+            ("impressora samsung", ("impressoras",), ()),
+            ("samsung portátil", ("portateis",), ()),
+            ("disco", ("discos externos", "discos internos"), ()),
+            ("disco externo", ("discos externos",), ()),
+            ("rato para portátil", ("teclados e ratos",), ()),
+            ("mala para portátil", (), ()),
+            ("carregador portátil", (), ()),
+            ("um tablet", (), ()),
+            ("que não seja portátil", (), ()),
+        ):
+            with self.subTest(texto):
+                produto = self.pedir(texto)
+                self.assertEqual(produto.tipos, tuple(f"tipo de produto:{t}" for t in tipos))
+                self.assertEqual(produto.e_mais, e_mais)
+
+    def test_sem_tipos_na_loja_nada_muda(self) -> None:
+        produto = do_pedido("frigorífico para casa")[1]
+        self.assertEqual((produto.palavras, produto.tipos, produto.e_mais), (("frigorifico",), (), ()))
+
+    def test_o_tipo_fica_inteiro_e_fora_da_descricao(self) -> None:
+        ficha = normalizar_ficha("Boa.", ["tipo de produto: Teclados e ratos", "Tipo: Basmati"], Lexico(None))
+        self.assertEqual(ficha.tipo, "Teclados e ratos")
+        self.assertEqual(ficha.caracteristicas, ("tipo de produto:teclados e ratos", "tipo:basmati"))
+        self.assertEqual(ficha.descr_norm, "boa basmati")
+
+
 class TestExtrair(unittest.TestCase):
     def test_o_exemplo_do_ticket(self) -> None:
         filtros, produto = do_pedido("Frigorífico Samsung até 500 mil")

@@ -1,4 +1,4 @@
-"""O que se oferece quando a pesquisa nao serve: categorias, alternativas e a referencia (KAM-387).
+"""O que se oferece quando a pesquisa nao serve: categorias ou tipos, alternativas e a referencia (KAM-387).
 
 Tres leituras, todas sobre o que **esta** loja tem publicado agora. O tenant e o do contexto, como na
 `pesquisa.py`: nenhuma consulta o recebe por parametro. O preco e o stock que o cliente le vem depois,
@@ -14,6 +14,7 @@ from typing import Any, Final
 from kamba_core.catalogo.categorias import OUTRA, categoria_de_produto
 from kamba_core.tenant_guard import tx
 
+from .filtros import NOME_DO_TIPO, PREFIXO_DO_TIPO
 from .pesquisa import SQL_TECTO, _linha
 
 #: Quantas categorias e quantas alternativas se oferecem (KAM-387, letra do ticket).
@@ -21,22 +22,38 @@ MAXIMO_DE_AJUDAS: Final = 3
 #: Quantas categorias cabem na resposta a «o que vendem?»: as dez linhas de uma lista, menos a do colega.
 MAXIMO_DE_CATEGORIAS: Final = 9
 
+#: O que distingue o texto de um tipo do `id` de uma categoria, no que a `categorias_da_loja` devolve.
+MARCA_DE_TIPO: Final = "tipo:"
+#: Um tipo que se oferece ao cliente numa lista: so letras, que e a regra dos rotulos. Um com algarismos
+#: («Impressoras 3D») procura-se na mesma, e na lista conta pela categoria.
+FORMA_DO_TIPO: Final = r"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ ,/()&-]{1,59}$"
+
 _DO_TENANT: Final = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
 #: Uma loja que deixou de estar activa nao mostra nada, como no `idx.candidatos`.
 _ACTIVA: Final = f"EXISTS (SELECT FROM platform.tenants t WHERE t.id = {_DO_TENANT} AND t.estado = 'ativo')"
 
-#: As categorias com alguma coisa por vender, da que tem mais produtos para a que tem menos. A
-#: `outra` nao diz nada ao cliente. Um stock por confirmar pela loja vende-se, e por isso conta.
+#: O que a loja tem por vender, do que tem mais produtos para o que tem menos: pelo tipo que ela escreveu
+#: (KAM-668) e, num artigo sem ele, pela categoria. A `outra` nao diz nada ao cliente. Um stock por
+#: confirmar vende-se, e por isso conta. O texto le-se da ficha, como a loja o escreveu; quem diz que se
+#: pode mostrar e o indice, onde uma ficha recusada nao esta.
 SQL_CATEGORIAS: Final = f"""
-  SELECT d.categoria_canon AS categoria
-    FROM idx.search_doc d
-    JOIN platform.v_oferta_viva v ON v.tenant_id = d.tenant_id AND v.product_ref = d.product_ref
-   WHERE d.tenant_id = {_DO_TENANT} AND d.visivel
-     AND d.categoria_canon IS NOT NULL AND d.categoria_canon <> '{OUTRA}'
-     AND v.publicado AND v.stock_nivel <> 'esgotado'
-     AND {_ACTIVA}
-   GROUP BY d.categoria_canon
-   ORDER BY count(DISTINCT d.product_ref) DESC, d.categoria_canon
+  SELECT g.grupo, (array_agg(g.texto ORDER BY g.texto))[1] AS texto
+    FROM (
+      SELECT d.product_ref, coalesce(i.tipo, d.categoria_canon) AS grupo, CASE WHEN i.tipo IS NOT NULL THEN r.texto END AS texto
+        FROM idx.search_doc d
+        JOIN platform.v_oferta_viva v ON v.tenant_id = d.tenant_id AND v.product_ref = d.product_ref
+        LEFT JOIN platform.offer_terms o ON o.tenant_id = v.tenant_id AND o.sku = v.sku
+        LEFT JOIN LATERAL (SELECT regexp_replace(c.linha, '^[^:]*:[[:space:]]*', '') AS texto FROM unnest(o.caracteristicas) AS c(linha)
+                            WHERE c.linha ~* '^{NOME_DO_TIPO}[[:space:]]*:' LIMIT 1) r ON true
+        LEFT JOIN LATERAL (SELECT t.tipo FROM unnest(d.caracteristicas_canon) AS t(tipo)
+                            WHERE starts_with(t.tipo, '{PREFIXO_DO_TIPO}') AND r.texto ~ '{FORMA_DO_TIPO}' LIMIT 1) i ON true
+       WHERE d.tenant_id = {_DO_TENANT} AND d.visivel
+         AND v.publicado AND v.stock_nivel <> 'esgotado'
+         AND {_ACTIVA}
+    ) g
+   WHERE g.grupo IS NOT NULL AND g.grupo <> '{OUTRA}'
+   GROUP BY g.grupo
+   ORDER BY count(DISTINCT g.product_ref) DESC, g.grupo
 """
 
 #: Da mesma categoria do artigo, sem ele e sem os esgotados: primeiro os que a loja diz ter, depois
@@ -214,6 +231,16 @@ def so_uma_referencia(texto: str) -> bool:
     return bool(_DITA.fullmatch(texto) or (_SOZINHA_NA_MENSAGEM.fullmatch(texto) and re.search(r"[\d\-]", texto)))
 
 
+def tipo_da_loja(grupo: str) -> str | None:
+    """O texto do tipo, de um `tipo:{texto}` bem formado; `None` do resto.
+
+    >>> tipo_da_loja("tipo:Portáteis"), tipo_da_loja("electronica"), tipo_da_loja("tipo:5000 Kz")
+    ('Portáteis', None, None)
+    """
+    texto = grupo.removeprefix(MARCA_DE_TIPO)
+    return texto if texto != grupo and re.fullmatch(FORMA_DO_TIPO, texto) else None
+
+
 def _ler(conexao: Any, tenant: object, tecto_ms: int, sql: str, parametros: Sequence[Any] = ()) -> list[Any]:
     with tx(conexao, tenant) as cursor:
         cursor.execute(SQL_TECTO, (str(max(1, int(tecto_ms))),))
@@ -224,12 +251,15 @@ def _ler(conexao: Any, tenant: object, tecto_ms: int, sql: str, parametros: Sequ
 def categorias_da_loja(
     conexao: Any, tenant: object, texto: str, *, tecto_ms: int, maximo: int = MAXIMO_DE_AJUDAS
 ) -> tuple[str, ...]:
-    """As categorias com artigos por vender: primeiro a do que o cliente escreveu, se a loja a tiver.
+    """O que a loja tem por vender: `tipo:{texto}`, com o texto dela (KAM-668), ou o `id` da categoria de quem nao o tem.
+
+    Primeiro a categoria do que o cliente escreveu, se a loja a tiver.
 
     Tres depois de uma pesquisa falhada, e todas as que cabem a quem pergunta o que se vende (KAM-670).
     """
     lidas = _ler(conexao, tenant, tecto_ms, SQL_CATEGORIAS)
-    ids = [linha["categoria"] if hasattr(linha, "keys") else linha[0] for linha in lidas]
+    pares = [(linha["grupo"], linha["texto"]) if hasattr(linha, "keys") else tuple(linha) for linha in lidas]
+    ids = [f"{MARCA_DE_TIPO}{texto}" if texto else grupo for grupo, texto in pares]
     pedida = categoria_de_produto(texto)
     ids.sort(key=lambda c: c != pedida)  # estavel: as outras ficam pela ordem da consulta
     return tuple(ids[:maximo])
@@ -272,6 +302,7 @@ def por_referencia(
 
 __all__ = [
     "CODIGO_MARCADO",
+    "MARCA_DE_TIPO",
     "MAXIMO_DE_AJUDAS",
     "MAXIMO_DE_CATEGORIAS",
     "alternativas",
@@ -281,4 +312,5 @@ __all__ = [
     "por_referencia",
     "referencias",
     "so_uma_referencia",
+    "tipo_da_loja",
 ]
