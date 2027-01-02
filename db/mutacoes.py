@@ -17576,6 +17576,8 @@ FORA_DO_AGR_UNIT = (
     "test_vagas_do_pool",
     "test_visao_do_catalogo",
     "test_volta_depois_da_retencao",
+    "test_voltar",  # KAM-671
+    "test_afinal_sao_tres",  # KAM-674
 )
 
 
