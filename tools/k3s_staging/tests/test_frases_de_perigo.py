@@ -96,6 +96,8 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(frases_de_perigo.so_estas(ditas, ["b"], 2), [("b#1", "y"), ("b#2", "y")])
         with self.assertRaises(aplicar.Recusado):
             frases_de_perigo.so_estas(ditas, ["c"])
+        with self.assertRaises(aplicar.Recusado):
+            frases_de_perigo.so_estas([(str(i), "x") for i in range(7)], vezes=10)
 
     def test_os_conjuntos_da_prova(self) -> None:
         # A mao de proposito: e o que o KAM-607 diz que se mediu.
