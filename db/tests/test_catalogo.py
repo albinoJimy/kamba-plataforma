@@ -206,7 +206,7 @@ class TestConvencoes(ComBase):
             # (a `manual_confirmar` escreve-o como dono) e a leitura e de ops.
             # Um `uuid` aleatorio tirava-lhe a ordem de chegada, que e o que um
             # painel de sinais le primeiro.
-            "fraud_signals",
+            "gestao_entradas", "fraud_signals",
         }
         # **So tabelas de base**, e a restricao entrou no KAM-053 pela razao que
         # o `test_tenant_id_e_not_null_e_vem_primeiro_num_indice` ja escreve: o
@@ -537,6 +537,8 @@ class TestConvencoes(ComBase):
              # KAM-054: entra entre `events_outbox` e `payment_callbacks_inbox`
              # («e» < «f» < «p»).
              ("fraud_signals", "id", "a"),
+             # KAM-652: a ordem das entradas na pagina dos gestores.
+             ("gestao_entradas", "id", "a"),
              ("payment_callbacks_inbox", "id", "a"),
              ("payment_events", "id", "a"),
              ("tool_audit", "id", "a")],
@@ -778,6 +780,8 @@ class TestConvencoes(ComBase):
                 # `lg`/`media`, `pa` para o par dos confirmadores e `re`
                 # depois de `price_quotes`.
                 ("fraud_signals", "id", "bigint", None),
+                # KAM-652: uma linha por entrada, falha ou saida da mesma pagina.
+                ("gestao_entradas", "id", "bigint", None),
                 # KAM-651: a chave de uma leitura da pagina dos gestores, so o resumo.
                 ("gestao_leituras", "chave_hash", "bytea", None),
                 ("handoff_accounts", "provedor", "text", None),

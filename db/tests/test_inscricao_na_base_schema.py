@@ -74,7 +74,7 @@ class TestInscricaoNaBase(ComBase):
 
     def test_as_buscas_veem_o_caso_de_outro_tenant_e_so_devolvem_o_caso_e_o_tenant(self) -> None:
         chave = f"kam-236-{uuid.uuid4()}"
-        onb, tenant, nif, telefone, dispositivo = self._caso(chave=chave)
+        onb, tenant, nif, telefone, dispositivo = self._caso(fase="kyc_pendente", chave=chave)
         self._como("kamba_app", str(uuid.uuid4()))
         self.admin.execute(f"SELECT count(*) FROM {CASO} WHERE id = %s", (onb,))
         self.assertEqual(self.admin.fetchone()[0], 0, "pela tabela, o caso de outro tenant nao se ve")
@@ -102,6 +102,21 @@ class TestInscricaoNaBase(ComBase):
         self.admin.execute("SELECT count(*) FROM platform.registo_casos_vivos_por_telefone(%s)", (telefone.hex(),))
         self.assertEqual(self.admin.fetchone()[0], 0)
         self._de_volta()
+
+    def test_so_um_telefone_provado_reserva_o_nif(self) -> None:
+        """KAM-662: dois por provar convivem, o mesmo par nao se repete, e o segundo a provar e recusado."""
+        um, _, nif, telefone, _ = self._caso(fase="otp_pendente")
+        outro, *_ = self._caso(fase="otp_pendente")
+        mudar = f"UPDATE {CASO} SET nif_hmac = %s, phone_hmac = %s WHERE id = %s"
+        self.assertErroSql(VIOLACAO_DE_UNICIDADE, self.admin, mudar, (nif, telefone, outro))
+        self.admin.execute(mudar, (nif, _hmac(), outro))
+        self.admin.execute("SELECT count(*) FROM platform.registo_caso_vivo_por_nif(%s)", (nif.hex(),))
+        self.assertEqual(self.admin.fetchone()[0], 0)
+        provar = f"UPDATE {CASO} SET fase = 'kyc_pendente' WHERE id = %s"
+        self.admin.execute(provar, (outro,))
+        self.assertErroSql(VIOLACAO_DE_UNICIDADE, self.admin, provar, (um,))
+        self.admin.execute("SELECT id::text FROM platform.registo_caso_vivo_por_nif(%s)", (nif.hex(),))
+        self.assertEqual(self.admin.fetchone()[0], outro)
 
     def test_so_o_kamba_app_executa_as_buscas(self) -> None:
         for papel in ("kamba_batch", "kamba_identity", "kamba_audit"):

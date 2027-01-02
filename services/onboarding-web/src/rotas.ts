@@ -253,7 +253,20 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     const veredicto: Veredicto = await opcoes.otp.verificar(id, corpo.codigo);
     log?.info({ outcome: `otp_${veredicto}`, error_code: veredicto });
     if (veredicto !== "acertou") return c.json({ veredicto }, 200);
-    await opcoes.registo.concluirOtp(id);
+    let concluiu: boolean;
+    try {
+      concluiu = await opcoes.registo.concluirOtp(id);
+    } catch (erro) {
+      if (!(erro instanceof RegistoRecusado)) throw erro;
+      log?.warn({ outcome: "registo_por_concluir", error_code: erro.codigo });
+      return c.json({ erro: erro.codigo }, erro.estadoHttp);
+    }
+    // Outro registo deste NIF provou primeiro (KAM-662). Responde-se como a quem já não tem código válido: dizer a razão era
+    // dizer que o NIF tem dono.
+    if (!concluiu) {
+      log?.info({ outcome: "registo_nif_ja_provado" });
+      return c.json({ veredicto: "sem_desafio" satisfies Veredicto }, 200);
+    }
     const chave = opcoes.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
     // **A sessão é cunhada aqui e só aqui.** O bilhete que o cliente trouxe tem

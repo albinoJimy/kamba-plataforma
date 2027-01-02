@@ -136,6 +136,12 @@ _MOEDA_ESTRANGEIRA: Final = re.compile(
     rf"|(?P<v2>{_DIGITOS})\s*(?P<cod>[A-Z]{{3}}|[$€£¥₦₹]|R\$)(?![A-Za-z]))"
 )
 
+#: O que pode vir a seguir a um nome que acaba em digitos (KAM-667): o fim da linha, ou o
+#: travessao com que o *renderer* separa os campos. **Lista do que se aceita, e nao do que
+#: se recusa**: «12 mil», «12%», «12 dias» e «12 x 500» colam-se todos, e a lista deles
+#: nao acaba.
+_DEPOIS_DE_UM_NOME_EM_DIGITOS: Final = re.compile(r"[.!?)]?\s*$| - ")
+
 #: Qualquer corrida de digitos, para o varrimento final de `outro`.
 _QUALQUER_NUMERO: Final = re.compile(_DIGITOS)
 
@@ -315,9 +321,17 @@ def _linha(texto: str, skus: tuple[str, ...], nomes: tuple[str, ...]) -> Linha:
     # reservar-lhe o intervalo deixaria um nome como «Camisa 99 999 Kz» citar um
     # preco sem *fact*. Nao se fecha aqui — fecha-se no `render.py`, que **recusa
     # renderizar** um nome com marca de moeda ou com valor monetario.
+    #
+    # **E um nome que acaba em digitos so se reserva quando nada se lhe cola** (KAM-667):
+    # em «Camisa 12 500 Kz» o cliente le 12 500, e nao o nome «Camisa 12». Os numeros
+    # ficam entao todos por sustentar.
     presentes_nome = []
     for nome in sorted(nomes, key=len, reverse=True):
         for achado in re.finditer(re.escape(nome), texto, re.IGNORECASE):
+            if texto[achado.end() - 1].isdigit() and not _DEPOIS_DE_UM_NOME_EM_DIGITOS.match(
+                texto, achado.end()
+            ):
+                continue
             if _marca(ocupado, achado.start(), achado.end()):
                 if nome not in presentes_nome:
                     presentes_nome.append(nome)

@@ -197,19 +197,35 @@ function dispositivo() {
 }
 
 let referencia = null;
+let desafioDe = Date.now();
+
+// O desafio vale dez minutos, e quem espera por um SMS que nao vem passa deles antes de corrigir o numero (KAM-662).
+// O servidor recusa tambem uma resposta dada em menos de tres segundos.
+async function renovarDesafio() {
+  if (Date.now() - desafioDe < 8 * 60 * 1000) return;
+  const r = await fetch("/entrar?c=" + encodeURIComponent(f.dataset.token));
+  if (!r.ok) throw new Error("sem desafio");
+  const nova = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("registo");
+  f.dataset.desafio = nova.dataset.desafio;
+  f.dataset.dificuldade = nova.dataset.dificuldade;
+  desafioDe = Date.now();
+  await new Promise((r) => setTimeout(r, 3500));
+}
 const SEM_CODIGOS = "Agora não conseguimos enviar códigos por SMS, e o pedido não ficou registado. Tente mais tarde, ou fale com o seu contacto da KAMBÁ.";
 const OCUPADO = "O serviço está ocupado neste momento. Tente outra vez daqui a um minuto.";
 
 f.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   estado.textContent = "A confirmar que não é um robô...";
-  const desafio = f.dataset.desafio;
-  const dificuldade = Number(f.dataset.dificuldade);
+  let desafio;
   let solucao;
   try {
+    await renovarDesafio();
+    desafio = f.dataset.desafio;
+    const dificuldade = Number(f.dataset.dificuldade);
     solucao = await resolver(desafio, dificuldade);
   } catch {
-    estado.textContent = "Não foi possível concluir a verificação. Tente novamente.";
+    estado.textContent = "Não foi possível concluir a verificação. Tente novamente, ou volte a abrir a ligação que recebeu.";
     return;
   }
   const dados = new FormData(f);
@@ -235,12 +251,17 @@ f.addEventListener("submit", async (ev) => {
     estado.textContent = json.erro === "sem_codigos" ? SEM_CODIGOS : OCUPADO;
     return;
   }
+  if (resposta.status === 429) {
+    estado.textContent = "Houve demasiados pedidos a partir daqui. Espere uma hora e tente outra vez.";
+    return;
+  }
   if (!resposta.ok) {
     estado.textContent = "Não foi possível concluir o registo. Verifique os dados e tente novamente.";
     return;
   }
   referencia = json.referencia;
   estado.textContent = "Enviámos um código por SMS para o telefone indicado.";
+  document.getElementById("numero-escrito").textContent = String(dados.get("telefone"));
   document.getElementById("passo-otp").hidden = false;
 });
 
@@ -358,6 +379,7 @@ com autoridades está a confirmar por parecer jurídico.
 <section id="passo-otp" hidden>
 <h2>Confirmar o telefone</h2>
 <form id="otp">
+<p>Escreveu o número <strong id="numero-escrito"></strong>. Se não está certo, corrija-o em cima e carregue em Continuar.</p>
 <p>${VALIDADE_DO_CODIGO} Se passar, peça outro.</p>
 ${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>

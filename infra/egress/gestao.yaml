@@ -1,0 +1,9 @@
+# Lista de saidas de `gestao` — KAM-067 criterio 9; servico do KAM-653.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. A lista esta vazia de proposito: a pagina dos gestores so fala
+# com a base, na rede `data`, que nao e uma saida.
+
+version: 1
+servico: gestao
+por_omissao: negar
+destinos: []

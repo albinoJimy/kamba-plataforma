@@ -83,6 +83,13 @@ funcoes:
       o que a `gestao_leitura_abrir` escreveu. `EXECUTE` so do `kamba_batch`, que nao alcanca a tabela.
       `db/tests/test_leituras_dos_gestores.py`.
 
+  - funcao: platform.gestao_entrada_registar(p_facto text, p_pessoa text, p_sessao text)
+    adr: ADR-015
+    razao: >-
+      Escreve que alguem entrou, falhou ou saiu da pagina dos gestores (KAM-652). O `kamba_gestao` nao escreve em tabela
+      nenhuma. Nao toca na cadeia de auditoria, e das falhas guarda vinte por minuto. `EXECUTE` so do `kamba_gestao`.
+      `db/tests/test_entradas_dos_gestores.py`.
+
   - funcao: platform.append_payment_event(p_charge_id uuid, p_tipo_evento text, p_account_id uuid, p_valor_minor bigint, p_authn_method text, p_authn_ok boolean, p_decisao text, p_motivo text, p_actor_kind text, p_actor_id uuid, p_provider_event_id text, p_payload jsonb, p_ocorrido_at timestamp with time zone)
     adr: ADR-015
     razao: >-

@@ -111,9 +111,21 @@ export type Fase = (typeof FASES)[number];
  */
 export const FASES_MORTAS: readonly Fase[] = ["rejeitado", "abandonado", "cancelado"];
 
-/** Um caso vivo é o que o índice único de `nif_hmac` cobre. */
+/** Um caso vivo é um que ainda pode vir a ser uma loja. */
 export function faseViva(fase: Fase): boolean {
   return !FASES_MORTAS.includes(fase);
+}
+
+/** As fases em que ninguém provou ainda ter o telefone do caso. */
+export const FASES_POR_PROVAR: readonly Fase[] = ["registo", "otp_pendente"];
+
+/**
+ * Este caso reserva o NIF dele? **Só um vivo com o telefone provado** (KAM-662), e é o predicado do índice `onboarding_nif_vivo`.
+ * Enquanto ninguém o provou, o telefone pode estar errado, ou o NIF ser de outro: reservá-lo prendia quem se enganou e deixava
+ * prender o NIF de qualquer loja. Cada telefone abre o seu caso, e fica com o NIF quem provar primeiro.
+ */
+export function reservaONif(fase: Fase): boolean {
+  return faseViva(fase) && !FASES_POR_PROVAR.includes(fase);
 }
 
 /** De onde veio o convite. Lista fechada do critério 1. */
@@ -222,7 +234,7 @@ export interface RepositorioDeCasos {
    * caso de uso que a tentasse em duas chamadas tinha uma corrida.
    */
   porChave(chave: string): Promise<Caso | null>;
-  /** O caso **vivo** com este `nif_hmac`, ou `null`. Ver `FASES_MORTAS`. */
+  /** O caso que **reserva** este `nif_hmac`, ou `null`. Ver `reservaONif`: um por provar não conta. */
   porNifHmac(hmac: string): Promise<Caso | null>;
   /** Os casos **vivos** com este `phone_hmac`. */
   porTelefoneHmac(hmac: string): Promise<readonly Caso[]>;
@@ -245,7 +257,11 @@ export interface RepositorioDeCasos {
    * que uma comparação de `id`.
    */
   criar(novo: CasoNovo, chave: string): Promise<{ readonly caso: Caso; readonly repetido: boolean }>;
-  /** Muda a fase. `false` se o caso não existe. */
+  /**
+   * Muda a fase. `false` se o caso não existe.
+   *
+   * @throws {CasoDuplicadoError} se a fase nova reserva o NIF e outro caso já o reservou (KAM-662).
+   */
   marcarFase(id: string, fase: Fase): Promise<boolean>;
   /** Acrescenta a marca, se ainda não estiver. `false` se o caso não existe. */
   acrescentarFlag(id: string, flag: Flag): Promise<boolean>;

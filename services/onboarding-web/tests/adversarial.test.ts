@@ -282,6 +282,8 @@ describe("KAM-086 adversarial (b): a matriz de doze duplicados", () => {
           m.relogio.agora,
         ),
       );
+      // So um telefone provado reserva o NIF (KAM-662).
+      if (i === 0) await m.registo.concluirOtp(referencias[0]!);
     }
 
     // **UM** caso para doze grafias.

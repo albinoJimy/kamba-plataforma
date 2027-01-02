@@ -6121,6 +6121,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       limitacoesParadas: async () => 1,
       casosParados: async () => 1,
       contasPorConfirmar: async () => 1,
+      contasPorSuspender: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
@@ -6157,6 +6158,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_limitacoes_paradas",
           "review_casos_parados",
           "review_contas_por_confirmar",
+          "review_contas_por_suspender",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);
@@ -6525,6 +6527,33 @@ async function grupoDaGestao(relatorio: Relatorio): Promise<void> {
     const ve = sonda.estado === 200 && canarios().every((c) => sonda.corpo.includes(c));
     relatorio.rotas.push(medida.executado ? { ...medida, nota: `gestor-ve-b=${ve ? "sim" : "nao"}` } : medida);
   }
+}
+
+/** As rotas da chave (KAM-652), atacadas com os valores de B em todos os campos e sem chave nenhuma. */
+async function grupoDaEntradaDaGestao(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const { criarGestao } = (await importarDoRepo("services/onboarding-web/src/gestao/app.ts")) as { criarGestao: (o: unknown) => AppHono };
+  const { Entrada, sitioDe } = (await importarDoRepo("services/onboarding-web/src/gestao/entrada.ts")) as {
+    Entrada: new (o: unknown) => unknown;
+    sitioDe: (e: string) => { origem: string };
+  };
+  const sitio = sitioDe("https://gestao.exemplo.test");
+  const entrada = new Entrada({ sitio, pessoas: async () => new Map(), escrever: async () => {} });
+  const app = criarGestao({ ler: async () => [{ id: "caso-de-b", nome: deB }], entrada });
+  const body = new URLSearchParams(
+    ["pessoa", "perfil", "credencial", "cliente", "autenticador", "assinatura", "algoritmo", "publica"].map((nome) => [nome, deB]),
+  ).toString();
+  const headers = { origin: sitio.origem, "content-type": "application/x-www-form-urlencoded", "x-kamba-tenant": ambiente("KAMBA_X01_TENANT_B") };
+  const item = "rota:onboarding-web:gestao/rotas_da_entrada:rotasDaEntrada:";
+  relatorio.rotas.push(
+    await medir("rota:onboarding-web:gestao/app:criarGestao:GET:/healthz", "GET", "/healthz", app),
+    await medir(`${item}GET:/entrar`, "GET", "/entrar", app),
+    await medir(`${item}POST:/entrar`, "POST", "/entrar", app, { method: "POST", body, headers }),
+    // Sem a origem da pagina: com ela, sair sem sessao leva a pagina de entrar.
+    await medir(`${item}POST:/sair`, "POST", "/sair", app, { method: "POST", body, headers: { ...headers, origin: "https://outro.exemplo.test" } }),
+    await medir(`${item}GET:/inscrever`, "GET", "/inscrever", app),
+    await medir(`${item}POST:/inscrever`, "POST", "/inscrever", app, { method: "POST", body, headers }),
+  );
 }
 
 // ------------------------- os documentos de uma loja nova, no publico (KAM-531)
@@ -7093,6 +7122,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   canais: grupoDosCanais,
   alertas: grupoDosAlertas,
   gestao: grupoDaGestao,
+  "gestao-entrada": grupoDaEntradaDaGestao,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.

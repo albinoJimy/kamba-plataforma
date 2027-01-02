@@ -37,9 +37,11 @@ class Falhou(Exception):
 class No:
     """O no falso: um Assistente que guarda o passo. `defeito` e o texto cujo turno grava o que nao devia."""
 
-    def __init__(self, defeito: str = "", *, flag: str = "ligada") -> None:
+    def __init__(self, defeito: str = "", *, flag: str = "ligada", sem_historia: bool = False) -> None:
         self.defeito, self.flag = defeito, flag
         self.estados: dict[str, str] = {}
+        self.passos: list[str] = []
+        self.sem_historia = sem_historia
         self.feitas: list[str] = []
         self.opcoes: list[str] = []
         self.clientes: list = []
@@ -61,12 +63,18 @@ class No:
             passo = "atendimento_inicial"
         if passo:
             self.estados[contacto] = passo
+            # O `confirm:` guarda a confirmacao; que se esta a espera do pagamento di-lo a encomenda.
+            self.passos.append("confirmacao_da_encomenda" if passo == "pagamento_pendente" else passo)
 
     def sql(self, _texto):
         opcoes = [{"id": i, "titulo": i} for i in self.opcoes]
         return [["r", "", json.dumps(opcoes).encode().hex()]]
 
     def um(self, texto):
+        if "q:abandono" in texto:
+            return "0"
+        if "q:passos" in texto:
+            return self.passos[-1] if self.sem_historia else ",".join(self.passos)
         contacto = texto.split("contact_id = '")[1].split("'")[0]
         return self.estados[contacto] if "q:estado" in texto or "q:guardado" in texto else str(self.feitas.count(contacto))
 
@@ -124,6 +132,11 @@ class TestMedicao(unittest.TestCase):
                 no = No(defeito)
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo], no.emitidos)
+
+    def test_so_o_ultimo_passo_guardado_reprova(self) -> None:
+        no = No(sem_historia=True)
+        self.assertFalse(no.correr())
+        self.assertFalse(no.emitidos["os passos da compra por ordem"], no.emitidos)
 
     def test_com_a_flag_desligada_nao_encomenda_nada(self) -> None:
         no = No(flag="")

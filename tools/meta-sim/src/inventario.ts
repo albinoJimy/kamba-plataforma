@@ -431,12 +431,13 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "packages/core-ts/tests/inscricao.registo.test.ts",
-    ocorrencias: 5,
+    ocorrencias: 6,
     razao:
       "o telefone do caso base e o segundo telefone dos ensaios de duplicado do " +
       "criterio 8: o telefone repetido com NIF diferente e a recuperacao de " +
       "sessao, onde se compara o destino do SMS da recuperacao com o do registo " +
-      "original para provar que ele vai ao numero REGISTADO e nao ao submetido",
+      "original para provar que ele vai ao numero REGISTADO e nao ao submetido. " +
+      "O terceiro e de quem repete a chave do pedido com outros dados (KAM-662)",
   },
   {
     ficheiro: "packages/core-ts/tests/inscricao.telefone_do_caso.test.ts",
@@ -449,12 +450,13 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "services/onboarding-web/tests/registo.test.ts",
-    ocorrencias: 2,
+    ocorrencias: 3,
     razao:
       "o telefone que o formulario submete pela rota HTTP, e um segundo para o " +
       "ensaio de isolamento entre dois casos. A bateria do servico existe para " +
       "medir que as barreiras estao LIGADAS ao pedido, e um pedido com um " +
-      "telefone que o modulo recusa nunca chega a exercitar a ligacao",
+      "telefone que o modulo recusa nunca chega a exercitar a ligacao. " +
+      "O outro e o numero certo de quem se enganou e corrige na mesma pagina (KAM-662)",
   },
   {
     ficheiro: "tools/isolamento/tests/condutor/rotas.ts",

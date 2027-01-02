@@ -81,12 +81,22 @@ def registou_um_pedido(estado: Mapping[str, Any]) -> bool:
 def _do_carrinho(deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> str:
     falta = entrega.entrega_em_falta(deps, carrinho)
     if falta is not None:
-        return _DA_ENTREGA[falta]
+        return da_entrega(falta)
     if carrinho.get("ponto_em_falta"):
         return PONTO_DE_LEVANTAMENTO
     passo = identificacao.passo_aberto(estado, deps.relogio())
     # Falta confirmar, e aqui cabem tambem o meio de pagamento e a mudanca de uma linha: di-los a ultima pergunta.
-    return POR_CONFIRMAR if passo is None else _DOS_DADOS.get(passo, OUTROS_DADOS)
+    return POR_CONFIRMAR if passo is None else dos_dados(passo)
+
+
+def da_entrega(falta: str) -> str:
+    """O ponto de uma pergunta da entrega."""
+    return _DA_ENTREGA[falta]
+
+
+def dos_dados(passo: str) -> str:
+    """O ponto de uma pergunta dos dados do cliente."""
+    return _DOS_DADOS.get(passo, OUTROS_DADOS)
 
 
 __all__ = [
@@ -106,6 +116,8 @@ __all__ = [
     "SEM_NADA_A_PERDER",
     "VARIANTE",
     "ZONA",
+    "da_entrega",
+    "dos_dados",
     "ponto_da_compra",
     "registou_um_pedido",
 ]

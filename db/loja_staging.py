@@ -1050,6 +1050,7 @@ class _Passo:
 
     Falha = Falha
     PERFIL_DO_STO: tuple[str, ...] = ()
+    DO_BOOTSTRAP_SE_HOUVER: tuple[str, ...] = ()
 
 
 class Loja:

@@ -47,6 +47,14 @@ GATILHO_EM = "/run/base-preparada"
 #: omissao sao 600 s, que e o `start_period` do Chatwoot e do LiteLLM, sem o puxar da imagem.
 PRAZO = 1200
 
+#: A pagina dos gestores (KAM-653). O que a liga vive no servidor e nao aqui, em dois ConfigMap opcionais que o
+#: `pagina-dos-gestores.sh` escreve: o endereco, e a lista das chaves de quem entra. Sem eles arranca desligada.
+GESTAO = "gestao"
+PESSOAS_DA_GESTAO = "gestao-pessoas"
+PASTA_DA_GESTAO = "/run/kamba-gestao"
+PORTA_DA_GESTAO = 3019
+TRAEFIK_DA_GESTAO = "traefik-gestao"
+
 PROXY = "proxy-saida"
 BORDA_SERVICO = "proxy-tls"
 PORTA_DA_ENTRADA = 8443
@@ -209,7 +217,12 @@ def montagem_dos_segredos(molde: str, chaves: list[str], amb: Ambiente = STAGING
     fontes: list[dict] = [{"configMap": {"name": molde}}]
     prefixo = PurePosixPath(valores.PASTA).relative_to(pasta)
     das_trocas = [c for c in chaves if amb.vem_das_trocas(c)]
-    if do_segredo := [c for c in chaves if c not in das_trocas]:
+    se_houver = [c for c in chaves if c in valores.OPCIONAIS]
+    if se_houver:
+        fontes.append({"secret": {
+            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in se_houver], "name": amb.segredo, "optional": True,
+        }})
+    if do_segredo := [c for c in chaves if c not in das_trocas and c not in se_houver]:
         fontes.append({"secret": {
             "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in do_segredo], "name": amb.segredo,
         }})
@@ -420,6 +433,11 @@ def pod(
         )
     if servico.com_lancador:
         montar(montagem_dos_segredos(f"{servico.nome}-segredos", chaves or [], amb))
+    if servico.nome == GESTAO:
+        montar((
+            {"configMap": {"name": PESSOAS_DA_GESTAO, "optional": True}, "name": "pessoas"},
+            {"mountPath": PASTA_DA_GESTAO, "name": "pessoas", "readOnly": True},
+        ))
     if espera_pela_base(servico):
         montar((
             {"configMap": {"name": MARCA, "optional": False}, "name": GATILHO},
@@ -441,6 +459,8 @@ def pod(
         contentor["args"] = comando
     if ambiente:
         contentor["env"] = ambiente
+    if servico.nome == GESTAO:
+        contentor["envFrom"] = [{"configMapRef": {"name": GESTAO, "optional": True}}]
     if servico.porta_publica:
         contentor["ports"] = [{"containerPort": servico.porta_publica, "name": "entrada"}]
     contentor |= {
@@ -581,7 +601,7 @@ def _tcp(*portas: int) -> list[dict]:
     return [{"port": p, "protocol": "TCP"} for p in portas]
 
 
-def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
+def politicas(redes: list[str], amb: Ambiente = STAGING, gestao: bool = False) -> list[dict]:
     """Tudo negado; cada rede do compose reaberta; o proxy, a borda e o DNS, um a um."""
     objectos = [_politica("negar-tudo", {}, ingress=[], egress=[])]
     for rede in redes:
@@ -623,6 +643,14 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
             }],
             "ports": _tcp(PORTA_DA_ENTRADA),
         }]),
+        # A pagina dos gestores (KAM-653): so o Traefik dela, que escuta na rede privada das pessoas. O publico nao.
+        *([_politica("entrada-da-gestao", {"matchLabels": {NOME: GESTAO}}, ingress=[{
+            "from": [{
+                "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
+                "podSelector": {"matchLabels": {NOME: TRAEFIK_DA_GESTAO}},
+            }],
+            "ports": _tcp(PORTA_DA_GESTAO),
+        }])] if gestao else []),
         _politica("nomes", {"matchExpressions": [{"key": NOME, "operator": "NotIn", "values": [DNS, PROXY]}]},
                   egress=[{"ports": resolver, "to": [{"podSelector": so_o_dns}]}]),
         # A saida dele, para a API do cluster e mais nada, poe-a o `aplicar`: os enderecos
@@ -738,7 +766,7 @@ def compor(raiz: Path, amb: Ambiente = STAGING) -> dict[str, str]:
     texto = lambda valor: yaml_estrito.escrever(valor, cabecalho)  # noqa: E731
     resultado = {
         f"{amb.manifestos}/00-espaco.yaml": texto(espaco(amb)),
-        f"{amb.manifestos}/10-rede.yaml": texto(_lista(politicas(redes_de(servicos), amb))),
+        f"{amb.manifestos}/10-rede.yaml": texto(_lista(politicas(redes_de(servicos), amb, GESTAO in servicos))),
         f"{amb.manifestos}/20-dns.yaml": texto(_lista(resolvedor(amb))),
         amb.borda: compor_borda(raiz, amb),
     }

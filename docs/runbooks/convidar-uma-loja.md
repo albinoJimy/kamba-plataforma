@@ -52,5 +52,7 @@ Se a linha não se escrever, não há convite. Uma linha pode não ter convite, 
 | «nao conheco este comando» | A consola do servidor é de uma versão anterior. Actualizá-la é ordem do fundador: em produção, [`instalar-producao.md`](instalar-producao.md) §8; em `staging`, o `acesso-de-excepcao.sh` do [README](../../infra/k3s/instalacao/README.md) |
 | «nao ha convite: nao li do cluster…» | Repete uma vez: o cluster pode não ter respondido. Se continuar, falta no servidor a chave `segredo_onboarding_assinatura` ou o endereço do registo (`ONBOARDING_ORIGEM`), ou um dos dois está mal escrito. Diz-se só a classe do erro, para a chave nunca aparecer |
 | O comerciante lê que a ligação já não serve | Passou do prazo, foi cortada ao copiar, ou a chave mudou. Emite outra |
-| O comerciante já enviou o formulário e perdeu a ligação | Não precisa de convite: volta em `/entrar/voltar` com o NIF, e o código vai por SMS para o telefone com que se registou |
-| Perdeu-a antes de enviar o formulário | Emite outra. Em `/entrar/voltar` ficava à espera de um SMS que não sai |
+| O comerciante já confirmou o telefone e perdeu a ligação | Não precisa de convite: volta em `/entrar/voltar` com o NIF, e o código vai por SMS para o telefone com que se registou |
+| Perdeu-a antes de confirmar o telefone, mesmo com o formulário enviado | Emite outra. Em `/entrar/voltar` ficava à espera de um SMS que não sai |
+| Enganou-se no telefone e o código não chega | Corrige o número no formulário e carrega em «Continuar»: o código vai para o novo (KAM-662). Se já fechou a página, emite outra ligação e ele preenche outra vez |
+| O número está certo e o código não chega, ou diz sempre que não está certo | Pode haver outro registo com este NIF e um telefone já confirmado: o código vai para esse. Pergunta-lhe se alguém da empresa já começou o registo. Se ninguém começou, é um NIF usado por outra pessoa: passa o caso a quem trata do código, sem dizer ao comerciante de quem é o telefone |

@@ -211,7 +211,7 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     const antes = relogio();
     // **Uma só resposta para tudo o que não acerta**: «sem desafio» dizia que o NIF não tem registo.
     if ((await x.otp.verificar(id, corpo["codigo"])) !== "acertou") return c.json({ certo: false }, 200);
-    await x.registo.concluirOtp(id);
+    if (!(await x.registo.concluirOtp(id))) return c.json({ certo: false }, 200);
     const chave = o.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
     c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, () => antes)));

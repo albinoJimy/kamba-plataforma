@@ -352,7 +352,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 135)  # KAM-643: a de retirar um produto da venda; KAM-651: as duas dos gestores, que nenhum processo serve ainda; KAM-627: a do endereco curto do painel; KAM-614: a de por outra; KAM-616: a do codigo da conta por SMS; KAM-606: a de tirar a fotografia; KAM-098: as sete de encerrar a loja e a do certificado; KAM-605: a do «ja transferi»; KAM-534: a da mensalidade; KAM-576: as duas da copia dos dados; KAM-580: as cinco do email de entrada; KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 139)  # KAM-652: quatro das da chave dos gestores (a quinta e a sonda tem o nome de outras); KAM-643: a de retirar um produto da venda; KAM-651: as duas dos gestores; KAM-627: a do endereco curto do painel; KAM-614: a de por outra; KAM-616: a do codigo da conta por SMS; KAM-606: a de tirar a fotografia; KAM-098: as sete de encerrar a loja e a do certificado; KAM-605: a do «ja transferi»; KAM-534: a da mensalidade; KAM-576: as duas da copia dos dados; KAM-580: as cinco do email de entrada; KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
@@ -615,6 +615,13 @@ class TestPassoDaBase(unittest.TestCase):
         self.assertEqual({n: ambiente[n] for n in nomes}, {n: f"valor-{i}" for i, n in enumerate(nomes)})
         self.assertNotIn("OUTRA", comando)
         self.assertEqual({comando[i + 1] for i, x in enumerate(comando) if x == "-e"} & set(nomes), set(nomes))
+
+    def test_a_senha_da_pagina_dos_gestores_vai_se_la_estiver(self):
+        nome = "KAMBA_SECRET_" + "DB_GESTAO_PASSWORD"
+        base = "".join(f"{n}=valor\n" for n in preparar_staging.DO_BOOTSTRAP)
+        for texto, vai in ((base, False), (base + f"{nome}=x\n", True)):
+            chamadas, _ = self._correr(preparar_staging.bootstrap, self._pilha(texto), (0, "", ""))
+            self.assertEqual(nome in chamadas[0].args[0], vai)
 
     def test_o_bootstrap_leva_as_senhas_todas_e_a_do_litellm(self):
         self.assertLessEqual(set(ligacao.VARIAVEL_DA_SENHA.values()), set(preparar_staging.DO_BOOTSTRAP))

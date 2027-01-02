@@ -134,6 +134,12 @@ servicos:
     - nome: os tres papeis
       maximo: 3
       porque: uma fase de cada vez, com uma ligacao por papel
+  # Uma so, e a troca sem sobreposicao: as sessoes vivem na memoria (KAM-653).
+  gestao:
+    - nome: a pagina dos gestores
+      maximo: 1
+      ficheiro: services/onboarding-web/src/gestao.ts
+      texto: "max: 1, connectionTimeoutMillis"
   onboarding-lote:
     - nome: o comando do atendimento de uma loja, corrido a mao, uma de cada vez
       maximo: 1
@@ -266,6 +272,8 @@ aberturas:
   - ficheiro: services/gwy/src/canais_internos.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/atendimento.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/gestao.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3

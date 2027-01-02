@@ -19,7 +19,7 @@ from . import (
     dados_do_cliente, dados_ficticios, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, foto_do_produto, frases, frases_de_perigo, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    loja_no_primeiro_passo, lote, menu, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
+    loja_no_primeiro_passo, lote, menu, navegabilidade, no_servidor, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, perguntas_do_perigo, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, registos_parados, releitura, reserva_cli, templates_da_loja,
     resposta_da_pessoa, resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, textos_do_parar, trocar, trocar_a_fotografia, valores, variantes, varios_clientes, yaml_estrito,
 )
@@ -111,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     f = comandos.add_parser("trocar-a-fotografia", help="o dono troca a fotografia de um produto pelo painel em staging, no no: medicao, nao gate (KAM-614)")
     jornada.argumentos(f)
     f = comandos.add_parser("frases", help="as frases que o cliente escreve por palavras dele, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-583)")
+    jornada.argumentos(f)
+    f = comandos.add_parser("navegabilidade", help="as 40 frases e os percursos do cliente, com o modelo verdadeiro, em staging, no no: medicao, nao gate (KAM-665)")
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
@@ -321,6 +323,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return foto_do_produto.comando(raiz, opcoes)
         if opcoes.comando == "trocar-a-fotografia":
             return trocar_a_fotografia.comando(raiz, opcoes)
+        if opcoes.comando == "navegabilidade":
+            return navegabilidade.comando(raiz, opcoes)
         if opcoes.comando == "frases":
             return frases.comando(raiz, opcoes)
         if opcoes.comando == "menu":

@@ -286,8 +286,11 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         "/alerta": "do `alertas-sms`: so o Alertmanager o chama, na rede `ops` (KAM-527)",
         "/interno/aviso-do-registo": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-531)",
         "/interno/certificado-da-saida": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-098)",
-        "/": "a lista dos gestores da KAMBA: nenhum processo a serve, e nunca se monta no `app.ts` (KAM-651)",
+        "/": "a lista dos gestores da KAMBA: serve-a o `gestao.ts`, noutra porta, so pela rede privada (KAM-651)",
         "/caso/x/x": "um caso, na pagina dos gestores: o mesmo que a lista (KAM-651)",
+        # O `/entrar` da pagina dos gestores tem o nome do do registo: a borda so chega a porta do registo.
+        "/sair": "da pagina dos gestores (KAM-652)",
+        "/inscrever": "preparar uma chave, na pagina dos gestores (KAM-652)",
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
@@ -306,6 +309,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
     "conversor": "abre os documentos das lojas novas: so o onboarding-lote o chama, na rede `documentos` (KAM-531)",
+    "gestao": "a pagina dos gestores: so pela rede privada das pessoas, com a entrada dela (KAM-653)",
     "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",

@@ -1405,6 +1405,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-652: so as funcoes da pagina dos gestores e do lote.
+        "gestao_entradas": {
+            "kamba_app": set(),
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
         "contract_proposal": {
             "kamba_app": set(),
@@ -3553,7 +3565,7 @@ COLUNAS_POR_PAPEL = {
         "botoes", "turno_iniciado_em", "template_nome", "template_parametros",
         "media_ref", "lista", "lista_titulo", "validade_ate", "pede_localizacao",
     },
-    ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at", "validade_ate"},
+    ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at", "passo_da_venda", "validade_ate"},
     # KAM-223 (revisao do canal do dono pelo painel): a mensagem insere-se
     # sem o `criado_at`, que vem do `DEFAULT`, e nao muda. KAM-232 (revisao
     # `0083`): o `message_id` tambem, porque o CHR grava o do WhatsApp
@@ -4678,6 +4690,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "idx.f_registar_norm_versao": set(),
     "idx.f_unaccent": {"kamba_app"},
     # platform
+    # KAM-663.
+    "platform.abandono_por_passo": {"kamba_app"},
     "platform.abrir_caso_de_reembolso": {"kamba_pay"},
     "platform.advance_case": {"kamba_batch"},
     "platform.append_payment_event": {"kamba_app", "kamba_pay", "kamba_pay_encomendas"},
@@ -4700,9 +4714,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
     "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
-    # KAM-651: a pagina dos gestores abre uma leitura e le-a. Sao as unicas duas dela.
+    # KAM-651: a pagina dos gestores abre uma leitura e le-a. E escreve quem entra (KAM-652).
     "platform.gestao_leitura_abrir": {"kamba_gestao"},
     "platform.gestao_leitura_linhas": {"kamba_gestao"},
+    "platform.gestao_entrada_registar": {"kamba_gestao"},
     "platform.gestao_leituras_encadear": {"kamba_batch"},
     "platform.canais_com_aviso": {"kamba_resolver"},
     "platform.canais_do_waba": {"kamba_resolver"},

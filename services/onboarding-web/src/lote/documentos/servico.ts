@@ -94,11 +94,12 @@ export const SQL_RECUSAR_PELA_CATEGORIA = `
 
 /**
  * O registo recusado mais recente com este NIF, sem outro vivo. O índice único do NIF só conhece os vivos;
- * o dono de um recusado precisa de lá voltar para ler porquê e recorrer.
+ * o dono de um recusado precisa de lá voltar para ler porquê e recorrer. Um por provar não conta (KAM-662): o código
+ * ia para o telefone dele, que pode estar errado ou ser de outra pessoa.
  */
 export const SQL_RECUSADO_COM_O_NIF = `
   SELECT c.id::text AS id, c.fase FROM platform.onboarding_case c
-   WHERE c.nif_hmac = ANY($1::bytea[]) AND c.fase NOT IN ('abandonado', 'cancelado')
+   WHERE c.nif_hmac = ANY($1::bytea[]) AND c.fase NOT IN ('registo', 'otp_pendente', 'abandonado', 'cancelado')
    ORDER BY (c.fase = 'rejeitado'), c.fase_at DESC LIMIT 1
 `;
 

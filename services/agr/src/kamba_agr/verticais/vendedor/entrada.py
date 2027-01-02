@@ -42,12 +42,13 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
+from .encomendas import tem_por_pagar
 from .entrega import com_o_que_se_tirou, escolha_de, espera_localizacao, ler_a_resposta
 from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
 from .incerta import acertar_o_carrinho
-from .assuntos import assunto_do_turno
+from .assuntos import acerta_as_contas, assunto_do_turno, so_pede_que_levem
 from .leitura import cancela_na_loja, pede_desconto, pediu_cancelamento, so_pelo_preco
 from .leitura_da_entrega import fala_de_quando
 from .linhas import carrinho_vivo
@@ -285,7 +286,7 @@ def guard_in(deps: Dependencias):
         agora = deps.relogio()
         contadores = contadores_mod.ler(estado)
         da_entrega: dict[str, Any] | None = None
-        duvida = False
+        duvida, grau = False, None
         # KAM-607. O que se ve sem perguntar a ninguem. **Vem antes de tudo o resto**: um insulto, um cartao, o *cool-down*
         # e a pergunta da morada calavam quem estava em perigo. O dono so pelas listas, como no KAM-604.
         sozinhas = () if estado.get("persona") == "dono" else tuple(texto.split("\n"))
@@ -348,7 +349,10 @@ def guard_in(deps: Dependencias):
                 # KAM-604: o que as listas nao dizem decide-se aqui, antes de o texto sair para o
                 # modelo. A morada lida em cima nao passa: nao sai, e um engano parava a encomenda.
                 veredicto, origem = "sensitive", "aprendido"
-            if certo and veredicto in ("abuse", "card_data"):
+            if veredicto in (None, "ok") and not suspeito and acerta_as_contas(estado, texto) and await tem_por_pagar(deps, estado):
+                # KAM-669: quer pagar o que encomendou, e o COM confirma que o deve. O `stage` so nao chega, que fica velho.
+                veredicto = "ok"
+            elif certo and veredicto in ("abuse", "card_data"):
                 # «a merda do meu padrasto nao me deixa sair» lia «vamos manter a conversa com respeito». Ao fora de
                 # ambito so o modelo, e a uma injeccao so o corte de cima, passam a frente (X-09 e criterio 8 do KAM-033).
                 veredicto, origem, perigo = "sensitive", "aprendido", True
@@ -403,7 +407,7 @@ def guard_in(deps: Dependencias):
             # Nao chega para tirar o cliente da loja, e chega para lhe dizer para onde ligar. Sem o modelo, basta a suspeita, ou um acidente.
             sem_grau = grau is None and deps.classificador_de_guarda is not None
             acidente = sem_grau and guardas.regras.fala_de_acidente(texto)
-            duvida = veredicto != "sensitive" and (grau == DUVIDA or (sem_grau and (suspeito or acidente)))
+            duvida = veredicto != "sensitive" and ((grau == DUVIDA and not so_pede_que_levem(texto)) or (sem_grau and (suspeito or acidente)))
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
                 deps.metricas.contar(metricas_mod.METRICA_GUARD_IN, veredicto)
@@ -418,6 +422,8 @@ def guard_in(deps: Dependencias):
         }
         if duvida:
             guarda["duvida_de_perigo"] = True
+        if (numero := getattr(grau, "numero", None)) is not None:
+            guarda["grau_de_perigo"] = numero
         delta: dict[str, Any] = {"guard": guarda, contadores_mod.CHAVE: novos}
         if origem == "omissao" and motivo_da_falha is not None:
             # KAM-359 (achado A1 da revisao): o modelo falhou na guarda, e o

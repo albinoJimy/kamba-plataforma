@@ -1719,7 +1719,7 @@ _DA_CONTA = (
     (LIGAR_AO_DONO,
      "pergunte se mudou a conta ou o NIF da loja, quando, e para que banco. Nao lhe diga o que esta aqui: quem o tem de dizer e ele",
      "peca-lhe os quatro ultimos algarismos do IBAN onde a loja recebe, e do NIF, e compare com os de agora",
-     "se ninguem provou que foi o dono: ligue JA. Se ao fim de 1 hora ele nao o confirmou, suspenda. Se o dono a confirmou com o codigo, tem 1 dia util"),
+     "se ninguem provou que foi o dono: ligue JA. Se passou 1 hora da mudanca e ele nao o confirmou, suspenda. Se o dono a confirmou com o codigo, tem 1 dia util"),
     (("nao-suspender", "ele disse a conta certa: a loja fica como esta, e a mudanca fica aceite"),
      ("suspender-loja", "ele nao mudou nada, engana-se na conta, ou nao o confirmou a tempo: os clientes deixam de poder comprar dentro de minutos. "
                         "So outra pessoa a levanta")),
@@ -2061,7 +2061,8 @@ def _casos_da_conta(casos: list[dict], suspensa: bool) -> str:
     detalhe = next((c["conta"] for c in casos if c.get("conta")), None)
     a_suspender = detalhe and detalhe["a_suspender"]
     parada = suspensa or bool(a_suspender)
-    linhas = [f"{principal['id']}  ha {_idade(max(c['segundos'] for c in casos))}  loja {principal['loja']} ({_limpo(principal['nome'])})"]
+    # A idade e a do principal: a de uma mudanca que o dono ja provou nao conta para a hora de suspender (KAM-664).
+    linhas = [f"{principal['id']}  ha {_idade(principal['segundos'])}  loja {principal['loja']} ({_limpo(principal['nome'])})"]
     mudancas = sorted((m for c in casos for m in (c.get("conta") or {}).get("mudancas") or []), key=lambda m: m["em"], reverse=True)
     prazos = [c["prazo"] for c in casos if c.get("prazo")]
     linhas.append("    " + ("URGENTE: " if grave and not parada else "") + CASOS[principal["especie"]][0])
