@@ -276,9 +276,10 @@ def com_entrega():
     r = escrever(cliente, "voltar")
     caso("E7", "voltar na zona", r, ids_de(r, "modo:"))
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
-    caso("E6", "ha como sair em: a morada", r, r["opcoes"])
+    caso("E6", "ha como sair em: a morada", r, tem("para voltar atr\u00e1s")(r))  # KAM-671: a saida vai por escrito
     r = escrever(cliente, "voltar")
-    caso("E7", "voltar na morada", r, ids_de(r, "zona:") or ids_de(r, "modo:"))
+    caso("E7", "voltar na morada", r, ids_de(r, "zona:"))
+    a_ver(tocar_no_id(cliente, "zona:" + norte["id"], "list_reply"))
     r = escrever(cliente, "onde fica a loja?")
     caso("I2", "a pergunta a meio responde-se", r, LOJA.search(r["texto"]))
     r = escrever(cliente, "Rua do Ensaio, casa azul, perto da escola")
