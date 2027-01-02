@@ -283,7 +283,7 @@ class TestOQueVende(ComAjuda):
             "o que têm à venda?", "vendem o quê?", "queria saber o que vendem", "que tipo de produtos têm?", "o que é que têm?",
             "mostra o que têm", "vocês têm catálogo?", "olá, tudo bem? o que vendem?", "oque vendem?", "que produtos tens?",
             "podem mostrar o catálogo?", "o que vende a loja?", "estão a vender o quê?", "boa tarde\ntudo bem?\no que vendem?",
-            "que produtos têm?\nmostra o catálogo", "que cenas têm aí?", "têm catálogo?", "podes mostrar o que vendem?",
+            "que produtos têm?\nmostra o catálogo", "o que vendem? que produtos têm?", "o que vendem? 😊", "que produtos têm?? bom dia", "que cenas têm aí?", "têm catálogo?", "podes mostrar o que vendem?",
         ):
             with self.subTest(frase):
                 conversa = self.conversa()
@@ -299,7 +299,7 @@ class TestOQueVende(ComAjuda):
             "que produtos têm para bebé?", "o que têm até 2000?", "mostra a camisa azul", "têm camisas?", "o que tem?", "produto",
             "o que é que a camisa tem?", "vendem arroz?", "quero 2 produtos", "qual é o produto mais barato?", "o que vendem de moda?",
             "o que vendem na outra loja?", "já vi os produtos", "pode enviar os produtos?", "mandem os produtos", "manda as coisas por favor", "olá\nobrigado",
-            "o que vendem?\ntêm camisas?", "não quero ver os produtos", "ver o menu", "o meu pedido",
+            "o que vendem?\ntêm camisas?", "o que vendem? têm camisas?", "não quero ver os produtos", "ver o menu", "o meu pedido",
         ):
             self.assertFalse(leitura_do_texto.pergunta_o_que_vende(frase), frase)
         self.conversa().turno("têm blusa branca?")
