@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.382 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.383 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7930,6 +7930,20 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 | Onde as compras param | `platform.abandono_por_passo(p_desde, p_ate)` | — | *proposta*. Por passo, quantas tentativas lá chegaram (`chegaram`), quantas lá pararam (`pararam`) e, destas, quantas por o cliente cancelar (`cancelaram`) e quantas com passagem a um colega (`com_colega`). Só a loja do contexto. Ficam de fora a conversa de ensaio e quem só veio tratar de uma encomenda que já tinha |
 | Tentativa de compra | — | — | *proposta*. Começa no primeiro passo, 24 horas depois do último, ou ao voltar a comprar depois de uma encomenda ou de um cancelamento. Só se conta depois de 24 horas sem passo nenhum |
 
+### 3.240 A rede privada das pessoas e a entrada da página dos gestores (KAM-653)
+
+*Emenda 1.383, **proposta**.* Sem DDL. O desenho está em `../docs/gestao.md` §7.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A porta da rede privada | `KAMBA_PORTA_DAS_PESSOAS` | — | *proposta*. Chave do `no.env` do `instalar.sh`: a porta UDP do WireGuard das pessoas. Nem a 51820 nem a 51821, que são do k3s. Vazia, não há rede |
+| O nome da página | `KAMBA_DOMINIO_DA_GESTAO` | — | *proposta*. Chave do `no.env`. Um nome só dela, com dois endereços no DNS: o público e o `10.90.0.1` |
+| A rede | `kamba-pessoas`, `10.90.0.0/24` | — | *proposta*. Interface e endereços, iguais em todos os servidores. O servidor é o `.1` |
+| O que um aparelho alcança | o perfil `pagina` ou `consola` | — | *proposta*. O segundo junta o SSH. Não é o perfil da pessoa na página, que diz o que ela decide |
+| O processo da página | `gestao` | — | *proposta*. Serviço da pilha de `staging`. Em produção só entra por ordem do fundador |
+| O que a liga | os `ConfigMap` `gestao` e `gestao-pessoas` | — | *proposta*. Escreve-os o `pagina-dos-gestores.sh`, e nenhuma instalação lhes mexe |
+| A entrada dela | `traefik-gestao`, e a `IngressClass` com o mesmo nome | — | *proposta*. Só escuta no `10.90.0.1:8443` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -8332,3 +8346,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.380 | Janeiro 2027 | **Emenda (*proposta*), KAM-662: só um telefone provado reserva o NIF.** O predicado do `onboarding_nif_vivo` e da `platform.registo_caso_vivo_por_nif`, e o índice novo `onboarding_nif_por_provar`. DDL na revisão `0226`. | Equipa KAMBÁ (redigido por agente) |
 | 1.381 | Janeiro 2027 | **Emenda (*proposta*), KAM-664: passou 1 hora e a conta mudada continua por decidir.** §3.237: a métrica `review_contas_por_suspender` e o alerta dela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.382 | Janeiro 2027 | **Emenda (*proposta*), KAM-663: em que passo as compras param.** §3.239 nova: a `agent_replies.passo_da_venda` e a função `platform.abandono_por_passo`. §3.80: a coluna nova. DDL na revisão `0227`. | Equipa KAMBÁ (redigido por agente) |
+| 1.383 | Janeiro 2027 | **Emenda (*proposta*), KAM-653: a rede privada das pessoas e a entrada da página dos gestores.** §3.240 nova: as duas chaves do `instalar.sh`, a rede, os perfis de um aparelho e o que liga a página. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

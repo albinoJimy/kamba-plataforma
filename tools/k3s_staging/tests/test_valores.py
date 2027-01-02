@@ -19,6 +19,8 @@ from k3s_staging import aplicar, fonte, valores
 RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
 CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
+#: O que o guiao poe no Secret: o que os moldes exigem, e o que se usa se la estiver (KAM-653).
+NO_SECRET = set(CLASSIFICACAO.base) | valores.OPCIONAIS
 
 #: Um `kubectl` falso: guarda os objectos num ficheiro JSON, e responde ao que o guiao pede.
 KUBECTL_FALSO = textwrap.dedent('''
@@ -123,7 +125,7 @@ class TestGuiao(Guiao):
         r = self.correr()
         self.assertEqual(r.returncode, 0, r.stderr)
         segredo = self.segredo()
-        self.assertEqual(set(segredo), set(CLASSIFICACAO.base))
+        self.assertEqual(set(segredo), NO_SECRET)
         for nome, valor in segredo.items():
             if len(valor) >= 8:
                 self.assertNotIn(valor, r.stdout + r.stderr, nome)
@@ -138,7 +140,7 @@ class TestGuiao(Guiao):
         antes = self.segredo()
         r = self.correr()
         self.assertEqual(self.segredo(), antes)
-        geradas = sum(1 for t, _ in CLASSIFICACAO.base.values() if t == "gerado")
+        geradas = sum(1 for t, _ in CLASSIFICACAO.base.values() if t == "gerado") + len(valores.OPCIONAIS)
         self.assertIn(f"0 geradas e {geradas} mantidas", r.stdout)
 
     def test_as_de_terceiros_ficam_vazias_ou_vem_do_ambiente_do_no(self):
@@ -169,6 +171,11 @@ class TestGuiao(Guiao):
                 self.assertRegex(segredo[nome], r"[0-9]")
                 self.assertRegex(segredo[nome], r"[A-Za-z]")
 
+    def test_as_opcionais_sao_as_do_passo_da_base(self):
+        """KAM-653: uma a mais de um lado so, e a senha nascia sem o papel, ou o papel sem ela."""
+        self.assertEqual(valores.OPCIONAIS, set(aplicar.preparar_staging(RAIZ).DO_BOOTSTRAP_SE_HOUVER))
+        self.assertEqual(valores.OPCIONAIS & set(CLASSIFICACAO.base), set())
+
     def test_recusa_outro_cluster_e_outro_pedido_antes_de_escrever(self):
         for marca in ("prod", "dev", ""):
             with self.subTest(marca):
@@ -185,7 +192,7 @@ class TestGuiao(Guiao):
     def test_os_nomes_e_a_versao_ao_lado_sem_valores(self):
         self.correr()
         nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
-        self.assertEqual((set(nomes["nomes"].split()), nomes["versao"]), (set(CLASSIFICACAO.base), "1"))
+        self.assertEqual((set(nomes["nomes"].split()), nomes["versao"]), (NO_SECRET, "1"))
         self.correr()
         nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
         self.assertEqual(nomes["versao"], "1", "sem mudanca, a versao fica")
@@ -198,7 +205,7 @@ class TestGuiao(Guiao):
         self.correr()
         chave = "KAMBA_SECRET_META_APP_SECRET"
         antes = self.versoes()
-        self.assertEqual(set(antes), set(CLASSIFICACAO.base))
+        self.assertEqual(set(antes), NO_SECRET)
         for falha in ("1", "2", "3"):
             with self.subTest(falha=falha):
                 novo = "dado-pelo-cofre-" + falha

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.382"
+versao_dicionario: "1.383"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -41240,6 +41240,86 @@ entradas:
     canonico: "—"
     literais: []
     nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "A porta da rede privada"
+    canonico: "KAMBA_PORTA_DAS_PESSOAS"
+    literais:
+      - "KAMBA_PORTA_DAS_PESSOAS"
+    nomes:
+      - "KAMBA_PORTA_DAS_PESSOAS"
+    nomes_nota:
+      - "no.env"
+      - "instalar.sh"
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "O nome da página"
+    canonico: "KAMBA_DOMINIO_DA_GESTAO"
+    literais:
+      - "KAMBA_DOMINIO_DA_GESTAO"
+    nomes:
+      - "KAMBA_DOMINIO_DA_GESTAO"
+    nomes_nota:
+      - "no.env"
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "A rede"
+    canonico: "kamba-pessoas, 10.90.0.0/24"
+    literais:
+      - "kamba-pessoas"
+    nomes:
+      - "kamba"
+      - "pessoas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "O que um aparelho alcança"
+    canonico: "o perfil pagina ou consola"
+    literais:
+      - "pagina"
+      - "consola"
+    nomes:
+      - "pagina"
+      - "consola"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "O processo da página"
+    canonico: "gestao"
+    literais:
+      - "gestao"
+    nomes:
+      - "gestao"
+    nomes_nota:
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "O que a liga"
+    canonico: "os ConfigMap gestao e gestao-pessoas"
+    literais:
+      - "ConfigMap"
+      - "gestao"
+      - "gestao-pessoas"
+    nomes:
+      - "ConfigMap"
+      - "gestao"
+      - "pessoas"
+    nomes_nota:
+      - "pagina"
+      - "dos"
+      - "gestores.sh"
+    variantes_literais: []
+  - seccao: "3.240"
+    conceito: "A entrada dela"
+    canonico: "traefik-gestao, e a IngressClass com o mesmo nome"
+    literais:
+      - "traefik-gestao"
+      - "IngressClass"
+    nomes:
+      - "traefik"
+      - "gestao"
+      - "IngressClass"
     nomes_nota: []
     variantes_literais: []
 

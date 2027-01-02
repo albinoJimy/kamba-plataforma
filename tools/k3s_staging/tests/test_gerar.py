@@ -74,7 +74,7 @@ class TestFonte(unittest.TestCase):
         nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos",
                   "com-reembolsos", "gwy-canais", "alertas-sms")  # os tres ultimos desde o KAM-592
         self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
-        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg"})
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "gestao"})  # KAM-653: a pagina dos gestores so entra em `prod` por ordem
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):
@@ -142,7 +142,7 @@ class TestSondaHttp(unittest.TestCase):
         self.assertEqual(com_http["agr"], ("/healthz", 8000))
         self.assertEqual(com_http["onboarding-provisionamento"], ("/healthz", 3015))
         self.assertEqual(com_http["worker-canal-ponte-agr"], ("/healthz", 3194))
-        self.assertEqual(len(com_http), 23)  # KAM-567: o `litellm`; KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404, o `gwy-canais` do KAM-515 e o `alertas-sms` do KAM-527
+        self.assertEqual(len(com_http), 24)  # KAM-653: a `gestao`; KAM-567: o `litellm`; KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404, o `gwy-canais` do KAM-515 e o `alertas-sms` do KAM-527
         self.assertEqual(com_http["litellm"], ("/health/liveliness", 4000))
         # Presos ao 127.0.0.1, ou sem GET: ficam com o `exec`.
         for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):

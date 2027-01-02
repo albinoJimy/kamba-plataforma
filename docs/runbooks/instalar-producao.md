@@ -197,7 +197,7 @@ python -m paridade --root .. abertura --ligar stock,meios  # se essa combinaçã
    bash consola/infra/k3s/instalacao/consola-de-producao.sh --chaves <ficheiro> --ordem '<quando e onde o fundador a deu>'
    ```
 
-3. Cada pessoa entra uma vez, pela rede privada, escreve `mensalidades` e `sair`. Se a sessão não abrir, a consola não está pronta.
+3. Cada pessoa entra uma vez, pela rede privada ([como se liga](rede-privada-e-pagina-dos-gestores.md)), escreve `mensalidades` e `sair`. Se a sessão não abrir, a consola não está pronta.
 
 Repete-se, **com a lista completa das chaves**, quando a instalação der o `AVISO` e quando a senha do `kamba_breakglass` mudar. Para fechar:
 `--retirar`. Nem isso nem **uma lista que só tira chaves** pedem ordem: uma chave roubada tira-se logo. O que o guião recusa no resto, com o código 3 e antes de escrever:
@@ -231,3 +231,4 @@ desse perfil. Quem administra usa o `k3s kubectl`.
 | 0.9 | 2026-12-30 | O §7 diz que a consola do servidor não funciona nem se actualiza em produção com o k3s (KAM-464) | Equipa KAMBÁ (redigido por agente) |
 | 0.10 | 2026-12-30 | O §8 diz como se põe a consola do servidor em produção; o controlo de versões passa a §9 (KAM-613) | Equipa KAMBÁ (redigido por agente) |
 | 0.11 | 2027-01-01 | O §8 diz que é pela consola que se emite o convite de uma loja (KAM-649) | Equipa KAMBÁ (redigido por agente) |
+| 0.12 | 2027-01-02 | O §8 aponta para o guia da rede privada (KAM-653) | Equipa KAMBÁ (redigido por agente) |
