@@ -24,7 +24,7 @@ async function montar(): Promise<Aberto> {
   const pessoas = await listaDePessoas(env, log);
   const sitio = sitioDe(exigir(env, "KAMBA_GESTAO_ENDERECO"));
   const onde = env["KAMBA_GESTAO_PORTEIRO_URL"]?.trim();
-  const base = await abrirBase(env, log, "KAMBA_GESTAO_DB_URL", "kamba_gestao", "onboarding-gestao");
+  const base = await abrirBase(env, log, "KAMBA_GESTAO_DB_URL", "kamba_gestao", "gestao");
   const entrada = new Entrada({
     sitio, pessoas, escrever: registoNaBase(base),
     recusou: (porque) => log.warn({ outcome: "gestao_entrada_recusada", error_code: porque }),

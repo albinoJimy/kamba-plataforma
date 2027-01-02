@@ -47,7 +47,7 @@ export async function abrirBase(env: NodeJS.ProcessEnv, log: Logger, variavel: s
   // shortcut: uma ligação chega para as poucas pessoas da KAMBÁ, rever com a soma do infra/ligacoes.yaml, que está no limite.
   const base = new pg.Pool({
     connectionString: exigir(env, variavel), max: 1, connectionTimeoutMillis: 5_000, statement_timeout: 20_000, lock_timeout: 5_000,
-    idle_in_transaction_session_timeout: 10_000, application_name: nome,
+    idle_in_transaction_session_timeout: 10_000, application_name: `onboarding-${nome}`,
   });
   vigiarConjunto(base, "ligacao_perdida", log);
   try {

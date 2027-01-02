@@ -17,7 +17,7 @@ async function montar(): Promise<Aberto> {
   const env = process.env;
   const pessoas = await listaDePessoas(env, log);
   const sitio = sitioDe(exigir(env, "KAMBA_GESTAO_ENDERECO"));
-  const base = await abrirBase(env, log, "KAMBA_GESTAO_PORTEIRO_DB_URL", "kamba_gestao_porteiro", "onboarding-gestao-porteiro");
+  const base = await abrirBase(env, log, "KAMBA_GESTAO_PORTEIRO_DB_URL", "kamba_gestao_porteiro", "gestao-porteiro");
   const app = criarPorteiro({
     sitio, pessoas, base,
     dizer: (que, codigo) => {
