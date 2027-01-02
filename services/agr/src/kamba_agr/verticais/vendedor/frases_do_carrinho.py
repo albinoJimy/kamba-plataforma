@@ -115,6 +115,8 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     textos = _mensagens_deste_turno(estado)
     if any(intencao_por_regras(t) == "humano" for t in textos):
         return None
+    if (juntos := _num_lote(vivo, [com_codigos(deps, t) for t in textos])) is not None:
+        return juntos
     lidos = {
         i: lido
         for i, t in enumerate(textos)
@@ -176,7 +178,8 @@ def _ler(
     if _SIM.match(dito) and not ultima.get("sku") and not aceitou_o_colega(estado, texto):
         return pedir("ver")
 
-    corrigida = corrige_a_quantidade(texto)
+    a_vista = ultima.get("sku")
+    corrigida = None if a_vista and a_vista not in qtys else corrige_a_quantidade(texto)
     if corrigida is not None and not corrigida.acima:
         # KAM-674. Com varios artigos pergunta-se em qual, e o numero fica para a resposta.
         return pedir("qtd" if corrigida.valor and len(qtys) == 1 else "alterar", n=corrigida.valor)
@@ -251,10 +254,32 @@ def _ler(
         return None
     if escolher == "alterar":
         # A resposta escrita a «que artigo?».
-        n = ultima.get("n") if n is None else n  # KAM-674: «afinal são 3», e depois o artigo
+        n = numero_por_atribuir(estado) if n is None else n
         return pedir("alterar", sku) if n is None else pedir("qtd", sku, n)
     if n is not None and _CORRIGE.search(dito):
         return pedir("qtd", sku, n)
+    return None
+
+
+def numero_por_atribuir(estado: Mapping[str, Any]) -> int | None:
+    """KAM-674. O numero de «afinal são 3», a espera de se dizer em qual: so vale na resposta logo a seguir."""
+    ultima = estado.get("ultima_oferta") or {}
+    if ultima.get("escolher") != "alterar" or not ultima.get("n"):
+        return None
+    return int(ultima["n"]) if int(estado.get("turn_seq") or 0) - int(ultima.get("turno") or 0) == 1 else None
+
+
+def _num_lote(vivo: Mapping[str, Any], textos: list[str]) -> dict[str, Any] | None:
+    """KAM-674. «afinal são 3» e «da camisa azul», em duas mensagens do mesmo turno."""
+    if len(textos) != 2:
+        return None
+    for numero, artigo in (textos, textos[::-1]):
+        corrigida, nomeados = corrige_a_quantidade(numero), _nomeados(vivo, sem_acento_minusculo(artigo))
+        if corrigida is None or not corrigida.valor or len(nomeados) != 1:
+            continue
+        nome = next(o["nome"] for o in vivo["ofertas"] if o["sku"] == nomeados[0])
+        if set(palavras_soltas(artigo)) <= _SO_O_NOME | nucleo_do_nome(nome) and "?" not in artigo:
+            return {"accao": "qtd", "sku": nomeados[0], "n": corrigida.valor, "repetir": False}
     return None
 
 

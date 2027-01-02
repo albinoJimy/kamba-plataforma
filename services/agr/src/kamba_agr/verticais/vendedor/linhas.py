@@ -659,9 +659,11 @@ async def tratar_toque(
     if indice is None and len(linhas) == 1:
         indice = 0
     sku = None if indice is None else str(linhas[indice]["sku"])
-    ultima = estado.get("ultima_oferta") or {}
-    if toque["accao"] == "alterar" and sku is not None and ultima.get("escolher") == "alterar" and ultima.get("n"):
-        return await _fazer(deps, estado, vivo, "qtd", sku, int(ultima["n"]))  # KAM-674: ja disse quantas
+    if toque["accao"] == "alterar" and sku is not None:
+        from .frases_do_carrinho import numero_por_atribuir  # la importa-se este modulo
+
+        if (n := numero_por_atribuir(estado)) is not None:
+            return await _fazer(deps, estado, vivo, "qtd", sku, n)  # KAM-674: ja disse quantas
     return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
 
 
@@ -842,7 +844,7 @@ async def _fazer(
             "ofertas": tuple(ofertas[str(l["sku"])] for l in linhas),
             "avisos": _avisos_com(estado, ALTERAR_QUAL if alterar else REMOVER_QUAL),
             # Sem `sku`: nenhum artigo e «esse», e o nome escrito a seguir responde a isto.
-            "ultima_oferta": {"escolher": accao, "n": n, "em": deps.relogio()},
+            "ultima_oferta": {"escolher": accao, "n": n, "turno": int(estado.get("turn_seq") or 0), "em": deps.relogio()},
             "cart": _renovado(deps, estado),
             "carrinho_do_turno": {
                 "recusadas": (),

@@ -372,40 +372,59 @@ def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = Fal
     return Leitura(1) if artigo else SEM_QUANTIDADE
 
 
-#: KAM-674. O que diz que um numero corrige o de antes: «afinal são 3», «muda para 3», «quero antes 3».
-_CORRIGEM: Final = frozenset(
-    "afinal alias antes sao era eram so apenas muda mudar mude altera alterar altere passa passar passe troca trocar troque "
-    "corrige corrigir corrija poe por ponha mete meta coloca faz faca deixa fica ficam fico prefiro vez".split()
+#: KAM-674. As partes de uma frase que **so** corrige o numero de antes. A frase casa inteira: um numero solto numa frase
+#: pode ser a posicao de uma lista («a 2, por favor»), uma hora («passa às 3»), um preco («faz a 8000») ou um tamanho.
+_N: Final = r"(\d{1,5}|(?:" + "|".join(sorted(PALAVRAS_DE_NUMERO - {"e", "mil"}, key=len, reverse=True)) + r")(?: e [a-z]+)?)"
+_SEP: Final = r"[\s,.;:!]+"
+_ANTES_DE_CORRIGIR: Final = (
+    r"^\W*(?:(?:nao(?= ?[,.;])|afinal|alias|desculpa|desculpe|olha|entao|melhor|ah|digo|mas|ok|sim|na verdade|mano|mana|chefe|kota|"
+    rf"enganei(?:-| )me|me enganei|nao (?:e|sao|era|eram|quero) {_N.replace('(', '(?:', 1)})(?:{_SEP}))*"
 )
-_A_VOLTA_DA_CORRECCAO: Final = frozenset(
-    "nao desculpa desculpe olha entao melhor ah digo mas ok sim mano mana chefe quero queria levo levar vou querer com para "
-    "pra isso isto a as quantidade unidade unid uni em de tudo favor pf pfv ja agora la".split()
+_UNIDADE: Final = rf"(?:\s+(?:{'|'.join(sorted(UNIDADES_DE_VENDA - {'dessas', 'desses', 'delas', 'deles'}, key=len, reverse=True))}))?"
+_DEPOIS_DE_CORRIGIR: Final = (
+    rf"{_UNIDADE}(?:{_SEP}(?:so|apenas|afinal|entao|por favor|pf|pfv|faz favor|obrigad[oa]|mano|mana|chefe|kota))*\W*$"
 )
-_NEGA: Final = re.compile(r"\bnao (?:sao|era|eram|quero|queria|muda|mudes|mude|altera|poe|ponha|mete|passa|faz|e)\b")
+_E_O_TOTAL: Final = r"(?:sao|eram?|vao ser|vai ser|ficam?|e (?:so|apenas))(?: (?:so|apenas|antes))*"
+_MUDA_PARA: Final = (
+    r"(?:(?:muda|mude|mudar|altera|altere|alterar|passa|passe|corrige|corrija|aumenta|aumente|diminui|baixa|reduz)"
+    r"(?: (?:isso|isto|a quantidade))? (?:para|pra)|(?:poe|ponha|mete|meta|coloca|coloque)(?: (?:antes|so))?)"
+)
+_QUER_ANTES: Final = (
+    r"(?:(?:quero|queria|levo|prefiro|fico com|vou querer) (?:antes|so|apenas|afinal)|(?:antes|so|apenas)(?: (?:quero|queria|levo))?)"
+)
+_CORRIGE_TUDO: Final = re.compile(rf"{_ANTES_DE_CORRIGIR}(?:{_E_O_TOTAL}|(?P<muda>{_MUDA_PARA})) (?P<n>{_N[1:]}{_DEPOIS_DE_CORRIGIR}")
+#: «Quero só 2», «afinal quero 2».
+_CORRIGE_O_QUE_QUER: Final = re.compile(
+    rf"(?:{_ANTES_DE_CORRIGIR}{_QUER_ANTES}|^\W*afinal{_SEP}(?:quero|queria|levo)) (?P<n>{_N[1:]}{_DEPOIS_DE_CORRIGIR}"
+)
+#: Com dois numeros nao se adivinha qual: pergunta-se.
+_CORRIGE_COM_DOIS: Final = re.compile(
+    rf"{_ANTES_DE_CORRIGIR}(?:(?:{_E_O_TOTAL}|{_MUDA_PARA}|{_QUER_ANTES}) {_N} ou {_N}"
+    rf"|em vez d[aeo]s? {_N}{_SEP}(?:(?:quero|queria|sao|poe|muda para|antes){_SEP})*{_N}"
+    rf"|(?:quero|queria|sao|poe) {_N} em vez d[aeo]s? {_N}){_DEPOIS_DE_CORRIGIR}"
+)
+#: «Muda para 42» tanto pode ser o tamanho. *Proposta*.
+_MUITAS_PARA_MUDAR: Final = 20
 
 
 def corrige_a_quantidade(texto: str) -> Leitura | None:
     """O novo numero de unidades, se a mensagem **so** corrige o de antes, sem dizer o artigo; `None` se nao (KAM-674).
 
-    Com dois numeros («em vez de 1, 4») nao se adivinha: e uma duvida, e pergunta-se.
-
-    >>> [corrige_a_quantidade(t) for t in ("afinal são 3", "muda para três", "quero 3", "são 3 camisas")]
+    >>> [corrige_a_quantidade(t) for t in ("afinal são 3", "muda para três", "quero 3", "passa às 3")]
     [Leitura(valor=3, duvida=False, acima=False), Leitura(valor=3, duvida=False, acima=False), None, None]
     """
-    normalizado = _normalizar(texto)
-    palavras = [p for p in _palavras(normalizado) if p not in ("|", "\n")]
-    if "?" in texto or _NEGA.search(normalizado):
+    if "?" in texto:
         return None
-    numeros = _numeros(palavras)
-    if not numeros or numeros[-1].artigo and palavras[-1] not in ("um", "uma"):
-        return None
-    dos_numeros = {i for n in numeros for i in range(n.inicio, n.fim + 1)}
-    outras = {_singular(p) if p not in _CORRIGEM | _A_VOLTA_DA_CORRECCAO else p for i, p in enumerate(palavras) if i not in dos_numeros}
-    if not outras & _CORRIGEM or not outras <= _CORRIGEM | _A_VOLTA_DA_CORRECCAO | {"ou", "e"}:
-        return None
-    if len(numeros) > 1 or not numeros[0].valor:
+    dito = re.sub(r"\s+", " ", _normalizar(texto))
+    if _CORRIGE_COM_DOIS.match(dito):
         return POR_PERGUNTAR
-    return ACIMA_DO_MAXIMO if numeros[0].valor > QUANTIDADE_MAXIMA else Leitura(numeros[0].valor)
+    casa = _CORRIGE_TUDO.match(dito) or _CORRIGE_O_QUE_QUER.match(dito)
+    if casa is None:
+        return None
+    lida = ler_quantidade(casa["n"], resposta=True)
+    if lida.valor is not None and lida.valor > _MUITAS_PARA_MUDAR and casa.groupdict().get("muda"):
+        return POR_PERGUNTAR
+    return None if lida == SEM_QUANTIDADE else lida
 
 
 def comeca_por_quantidade(texto: str, *, com_carrinho: bool = False) -> bool:

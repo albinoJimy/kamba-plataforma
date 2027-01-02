@@ -336,8 +336,12 @@ def cancela_na_loja(texto: str) -> bool:
 #: definido: «ando atrás do meu pedido» e «estou atrás de vocês» falam de outra coisa.
 _ANDA_A_PROCURA: Final = re.compile(
     r"\b(?:ando|andava|andei|estou|tou|to|estava|tava|estamos|andamos)(?: (?:mesmo|aqui|so|ja))? "
-    r"(?:(?:atr[aá]s|[aà] procura|em busca) (?:de(?= )(?! (?:voc[eê]s?|v[oó]s|ti|algu[eé]m|ajuda|resposta|informa))|(?=dum|duns))"
-    r"|a procurar(?: por)?(?= )(?! (?:o|a|os|as) )|a ver se (?:encontro|arranjo|acho)(?= ))\s*",
+    r"(?:(?:atr[aá]s|[aà] procura|em busca) (?:de(?= )|(?=dum|duns))"
+    r"|a procurar(?: por)?(?= )(?! (?:o|a|os|as) )|a ver se (?:encontro|arranjo|acho)(?= ))"
+    # Quem anda atras de uma pessoa, de uma resposta ou de um pedido nao procura um artigo.
+    r"(?!\s*(?:(?:d?um|d?uma|d?uns|d?umas|algum|alguma|[oa]s?) )?(?:voc[eê]s?|v[oó]s|ti|quem|algu[eé]m|pessoa|colega|gente|human[oa]|respons[aá]vel|"
+    r"funcion[aá]ri|atendente|operador|gerente|don[oa]\b|ajuda|apoio|respostas?|informa|explica|solu[cç]|contact|n[uú]mero|not[ií]cia|"
+    r"encomenda|pedido|entrega|dinheiro|reembolso|trabalho|emprego|loja))\s*",
     re.IGNORECASE,
 )
 
