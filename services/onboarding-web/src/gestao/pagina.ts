@@ -72,6 +72,8 @@ export function folha(nonce: string, titulo: string, pessoa: string, corpo: Segu
 
 const plural = (n: number): string => (n === 1 ? "1 caso à espera" : `${n} casos à espera`);
 
+const quando = (c: Caso): string => (c.segundos < 0 ? "" : ` · ${idade(c.segundos)}`);
+
 export function paginaDaLista(nonce: string, pessoa: string, grupos: readonly (readonly [Lista, readonly Caso[]])[], agora: Date): string {
   const por = grupos.flatMap(([, casos]) => casos).filter((c) => c.nota === "").length;
   const comCasos = grupos.filter(([, casos]) => casos.length > 0);
@@ -79,7 +81,7 @@ export function paginaDaLista(nonce: string, pessoa: string, grupos: readonly (r
 <div><h1>${por === 0 ? "Nada à espera" : plural(por)}</h1><p class="leve">Visto a ${dia(agora.toISOString())}. Volte a abrir a página para ver o que mudou.</p></div>
 ${comCasos.map(([lista, casos]) => html`<section><h2>${NOME_DA_LISTA[lista]}</h2><ul class="casos">${casos.map((c) => html`
 <li><a${new Seguro(c.urgente ? ' class="urgente-b"' : "")} href="/caso/${lista}/${encodeURIComponent(c.id)}">${c.urgente ? html`<span class="urgente">Ver primeiro</span>` : ""}
-<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}
+<strong>${c.titulo}</strong><span class="leve">${c.loja || "sem nome"}${quando(c)}${c.nota === "" ? "" : ` · ${c.nota}`}</span></a></li>`)}</ul></section>`)}
 ${grupos.some(([lista]) => lista === "mensalidades") ? html`<section><h2>As lojas e as contas</h2><p><a href="/mensalidades">O que cada loja paga</a></p><p><a href="/custos">Quanto custa cada loja</a></p>
 <p class="leve">Convidar um comerciante faz-se na consola do servidor: <code>convidar</code>.</p></section>` : ""}`);
 }
@@ -99,7 +101,7 @@ export function paginaDoCaso(nonce: string, pessoa: string, c: Caso, decide: boo
   const aqui = (r: Resposta): boolean => decide && regraDe(r.comando) !== undefined;
   const consola = c.respostas.some((r) => !aqui(r));
   return folha(nonce, c.titulo, pessoa, html`
-<div>${c.urgente ? html`<p class="urgente">Ver primeiro</p>` : ""}<h1>${c.titulo}</h1><p class="leve">${c.loja || "sem nome"} · ${idade(c.segundos)}</p></div>
+<div>${c.urgente ? html`<p class="urgente">Ver primeiro</p>` : ""}<h1>${c.titulo}</h1><p class="leve">${c.loja || "sem nome"}${quando(c)}</p></div>
 <section><h2>O que aconteceu</h2><p>${c.que}</p></section>
 ${c.factos.length === 0 ? "" : html`<section>${factosDe(c.factos)}</section>`}
 ${c.espera === "" ? "" : html`<section class="espera"><h2>Se ninguém decidir</h2><p>${c.espera}</p></section>`}

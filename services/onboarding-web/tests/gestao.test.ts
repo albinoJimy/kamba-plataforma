@@ -274,7 +274,7 @@ test("um registo diz porque veio, o que comparar, e quem o pode decidir", () => 
   assert.deepEqual(de({ documentos: null })?.documentos, []);
 });
 
-const DA_LOJA = linha({ tipo: "loja", id: LOJA, segundos: 0, estado: "ativa", parada: false, valor_minor: null, moeda: null, por_avisar: true,
+const DA_LOJA = linha({ tipo: "loja", id: LOJA, segundos: null, estado: "ativa", parada: false, valor_minor: null, moeda: null, por_avisar: true,
   proximo: "2027-02-01", proximo_minor: 4_800_000, idades: { parada: null },
   itens: [{ id: ID, tipo: "acordo", modulo: null, valor_minor: 300_000, de: "2027-01-01", ate: null, por: "ana", motivo: "acordo de ensaio" }] });
 const DA_CONTA: Linha = { tipo: "conta", id: ID, estado: "proposta", banco: "BAI", titular: "KAMBA", fim: "4321", propos: "ana", confirmou: null, segundos: 7200 };
@@ -299,11 +299,27 @@ test("um mês só conta como à espera quando alguém o pode resolver", () => {
   assert.match(de({ aprovou: ["rui"] })?.respostas[0]?.quem ?? "", /Se aprovar também, fecha/);
   const fechado = de({ aprovou: ["ana", "rui"] });
   assert.deepEqual([fechado?.nota, comandos(fechado)], ["já decidido", []]);
-  assert.match(de({ parada: true, idades: { parada: 7200, declarou: 60 } })?.espera ?? "", /continua parado/);
+  const parada = de({ parada: true, idades: { parada: 7200, declarou: 60 } });
+  assert.match(parada?.espera ?? "", /continua parado/);
+  assert.match(parada?.respostas[1]?.efeito ?? "", /não recebe SMS\. O assistente continua parado/);
+  assert.match(de({})?.respostas[1]?.efeito ?? "", /recebe o último aviso outra vez/);
+  // O que acontece se ninguém decidir, como a régua o faz.
+  assert.match(de({ declarou: null, aprovou: ["rui"] })?.espera ?? "", /não pára enquanto se espera pela segunda/);
+  assert.match(de({ estado: "suspensa" })?.espera ?? "", /suspensa, e enquanto o estiver não recebe avisos/);
+  assert.match(de({ declarou: { referencia: "FT-1", segura: false, recusou: null } })?.espera ?? "", /não segura o assistente/);
+  assert.match(de({ declarou: null })?.espera ?? "", /se não pagar o assistente da loja pára/);
+  assert.match(dela?.semResposta ?? "", /Já aprovou\. Falta outra pessoa/);
+  assert.deepEqual([dela?.antes, fechado?.antes], [[], []]);
+  // Só o último aviso promete a paragem, e quem o der de viva voz tem de o dizer, com os dias da régua.
+  const regua = /aviso: (\d+), paragem: (\d+)/.exec(readFileSync(new URL("../../../packages/core-ts/src/pagamentos/regua.ts", import.meta.url), "utf8"));
+  assert.equal(Number(regua?.[2]) - Number(regua?.[1]), 3);
+  assert.match(porDar?.respostas[1]?.efeito ?? "", /pode parar três dias depois/);
+  assert.match(JSON.stringify(porDar), /Não chegou ao dono","o último aviso"[\s\S]*número com que se registou/);
+  assert.doesNotMatch(de({ avisos: [{ id: ID, passo: "pedido" }] })?.respostas[2]?.efeito ?? "", /três dias/);
 });
 
 test("das outras linhas das mensalidades, só é caso a loja que não sabe o valor novo", () => {
-  const casos = casosDaLista("mensalidades", [DA_LOJA, { ...DA_LOJA, id: ID, por_avisar: false }, DA_CONTA]);
+  const casos = casosDaLista("mensalidades", [DA_LOJA, { ...DA_LOJA, id: ID, por_avisar: false }, { ...DA_LOJA, proximo_minor: null }, { ...DA_LOJA, estado: "suspensa" }, DA_CONTA]);
   assert.deepEqual(casos.map((c) => [c.id, c.respostas.map((r) => r.comando)]), [[LOJA, ["avisado"]]]);
   assert.match(JSON.stringify(casos[0]?.factos), /01\/02\/2027[\s\S]*48 000 Kz/);
 });
@@ -318,6 +334,18 @@ test("a página das mensalidades mostra todas as lojas, o que devem e a conta, e
   const vazia = (await abrir("/mensalidades", { mensalidades: [{ ...DA_LOJA, proximo_minor: null, por_avisar: false }] })).texto;
   assert.match(vazia, /sem preço, e por isso não se abre[\s\S]*Não há conta, e por isso nenhum mês se abre/);
   assert.match(vazia, /Em dia/);
+  assert.doesNotMatch(vazia, /Dizer-lho/);
+  const com = async (l: Linha, m: Linha = {}) => (await abrir("/mensalidades", { mensalidades: [{ ...DA_LISTA.mensalidades, ...l, ...m }, { ...DA_LOJA, ...l }, { ...DA_CONTA, estado: "activa", confirmou: "rui" }] })).texto;
+  assert.match(await com({ estado: "em_atraso" }), /<span>Em atraso</);
+  assert.match(await com({ estado: "suspensa" }), /<span>Suspensa: não se cobra</);
+  assert.match(await com({ estado: "em_atraso", parada: true, idades: { parada: 7200 } }), /<span>O assistente está parado há 2 horas</);
+  assert.match(await com({}, { aprovou: ["ana"], avisos: [{ id: ID, passo: "lembrete" }], declarou: { referencia: "FT-1", segura: false, recusou: null } }),
+    /referência FT-1\. Desta vez isso não segura o assistente\. Não lhe chegou: o lembrete\. Já viu o dinheiro: ana\./);
+  assert.match(await com({}), /Em uso\. Proposta por ana e confirmada por rui/);
+  // Quem deve há mais tempo lê-se primeiro, e quem não deve no fim.
+  const de = (id: string, nome: string, segundos: number): Linha[] => [{ ...DA_LISTA.mensalidades, loja: id, nome, segundos }, { ...DA_LOJA, id, loja: id, nome }];
+  const ordem = (await abrir("/mensalidades", { mensalidades: [{ ...DA_LOJA, id: "c", loja: "c", nome: "Em dia" }, ...de("a", "Recente", 60), ...de("b", "Antiga", 9000)] })).texto;
+  assert.deepEqual([...ordem.matchAll(/<strong>([^<]+)</g)].map((m) => m[1]), ["Antiga", "Recente", "Em dia"]);
 });
 
 test("as contas dos custos não passam por vírgula flutuante, e o que não se sabe diz-se", async () => {
@@ -332,7 +360,11 @@ test("as contas dos custos não passam por vírgula flutuante, e o que não se s
   assert.deepEqual(pedidas, ["custos"]);
   // 490,50 + 9,81 + 56.
   for (const o of [/01\/2027, que ainda não acabou/, /Custou-nos 556,31 Kz: modelo 490,50 Kz \(2 chamadas\), 2 SMS 56 Kz, imagens 9,81 Kz/, /está em teste até 20\/01\/2027/,
-    /Cobrou-se 45 000 Kz, e pagou 0 Kz/, /Deixou -556,31 Kz/, /1 chamada sem preço conhecido/, /1 SMS sem resposta/, /461 070 Kz a 716 130 Kz/, /pagam-no 11 a 17 lojas/]) assert.match(texto, o);
+    /Cobrou-se 45 000 Kz, e pagou 0 Kz/, /Deixou -556,31 Kz/, /1 chamada sem preço conhecido/, /1 SMS sem resposta do fornecedor\. Não se sabe se saiu/, /Deixou -556,31 Kz[\s\S]*a Meta: 3,92 Kz/, /461 070 Kz a 716 130 Kz/, /pagam-no 11 a 17 lojas/]) assert.match(texto, o);
+  const ordem = (await abrir("/custos", { custos: [{ mes: "2027-01-01", base_minor: null, lojas: [{ ...loja, nome: "Deixa mais", pago_minor: 4_500_000, meta_sem_preco: 1 }, { ...loja, nome: "Deixa menos", cobrado_minor: null, teste_ate: "2026-12-20" }] }] })).texto;
+  assert.deepEqual([...ordem.matchAll(/<strong>([^<]+)</g)].map((m) => m[1]), ["Deixa menos", "Deixa mais"]);
+  assert.match(ordem, /Há 1 mensagem sem preço/);
+  assert.doesNotMatch(ordem, /está em teste/);
   const sem = (await abrir("/custos", { custos: [{ mes: "2027-01-01", base_minor: null, lojas: [] }, { mes: "2026-12-01", base_minor: null, lojas: [] }] })).texto;
   assert.match(sem, /Nenhuma loja custou nem pagou nada[\s\S]*não tem preço de base/);
 });

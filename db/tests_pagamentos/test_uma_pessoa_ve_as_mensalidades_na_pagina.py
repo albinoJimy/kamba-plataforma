@@ -86,6 +86,9 @@ class TestAsMensalidadesNaPagina(NaPagina, so_as_sementes(mensalidade.TestODonoD
 
     def test_quem_leu_antes_da_primeira_aprovacao_le_outra_vez(self) -> None:
         cobranca = self.cobranca_do_ciclo(self.abrir())
+        # Com tudo o que envelhece: a declaracao e a paragem tambem tem idade.
+        self.declarar(cobranca)
+        self.semente.execute("UPDATE platform.subscriptions SET assistente_parado_em = now() WHERE tenant_id = %s", (self.tenant,))
         antes = self.pedido("mensalidades", cobranca, "aprovar-mes", pessoa="rui", valor_visto_minor=PRECO)
         time.sleep(1.1)
         self.assertEqual(json.loads(self.pedido("mensalidades", cobranca, "aprovar-mes"))["vista"], json.loads(antes)["vista"], "o tempo nao muda o que se leu")
@@ -193,6 +196,25 @@ class TestAsMensalidadesNaPagina(NaPagina, so_as_sementes(mensalidade.TestODonoD
         [fim] = re.findall(r"IBAN que acaba em (\d{4})", consola)
         self.assertIn(f"acaba em {fim} Proposta por ana", folha)
         self.assertNotRegex(json.dumps(linhas), r"AO\d{10}", "o IBAN inteiro nao sai da base")
+
+    def test_os_estados_sao_os_da_base_e_o_fim_e_o_que_o_dono_le(self) -> None:
+        cobranca = self.cobranca_do_ciclo(self.abrir())
+        self.semente.execute("UPDATE platform.payment_charges SET criado_at = criado_at - interval '2 days' WHERE tenant_id = %s", (self.tenant,))
+        self.semente.execute("UPDATE platform.subscriptions SET estado = 'em_atraso', assistente_parado_em = now() - interval '3 hours' WHERE tenant_id = %s", (self.tenant,))
+        self.semente.execute("SELECT l, l -> 'cobrancas' -> 0 FROM jsonb_array_elements(platform.mensalidades_ler() -> 'lojas') l WHERE l ->> 'loja' = %s", (self.tenant,))
+        loja, dela = self.semente.fetchone()
+        linhas = {l["tipo"]: l for l in self.linhas() if l.get("loja") == self.tenant}
+        for linha in linhas.values():
+            self.assertEqual((linha["estado"], linha["parada"]), ("em_atraso", True))
+            self.assertAlmostEqual(linha["idades"]["parada"], loja["parada"], delta=5)
+        self.assertGreaterEqual(loja["parada"], 10_800)
+        mes = linhas["mes"]
+        self.assertEqual((mes["id"], mes["inicio"]), (cobranca, dela["inicio"]))
+        self.assertAlmostEqual(mes["segundos"], dela["segundos"], delta=5)
+        self.assertGreaterEqual(mes["segundos"], 172_800)
+        self.semente.execute("SELECT (upper(periodo) - 1)::text FROM platform.billing_cycles WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(mes["fim"], self.semente.fetchone()[0])
+        self.assertIsNone(linhas["loja"]["segundos"])
 
     def test_a_descida_repoe_as_funcoes_e_as_listas(self) -> None:
         self.semente.execute("SELECT platform.gestao_leitura_abrir('ana', 'custos', repeat('0', 32))")

@@ -26,7 +26,7 @@ Mostra a conta onde recebemos, e de cada loja: o que paga no mês seguinte, o qu
 
 `custos <mês> <custo fixo em dólares>` mostra o que cada loja nos custou e quantas é preciso ter a pagar ([`../../ops/custo.md`](../../ops/custo.md) §8).
 
-Os dois também se lêem na página dos gestores (KAM-657), se estiver ligada, com os mesmos valores. Outro mês, outro câmbio ou o custo fixo verdadeiro pedem-se aqui.
+Os dois também se lêem na página dos gestores (KAM-657), se estiver ligada, com os mesmos valores. Lá, o fim de um mês é o último dia dele, e aqui é o dia seguinte. Outro mês, outro câmbio ou o custo fixo verdadeiro pedem-se aqui.
 
 ## 2. Uma loja transferiu
 
@@ -37,7 +37,7 @@ A página da loja pede que a descrição da transferência leve **os primeiros o
 
 1. Abre o extracto **do banco**, e não um comprovativo que a loja te mandou.
 2. `aprovar-mes <id>`: escreves o valor que viste e de onde vem («extracto de 13/01, linha 42»), sem telefone nem IBAN, e com a data escrita com barras.
-3. **Outra pessoa, com a chave dela**, faz o mesmo. Só então o mês fica pago, em cerca de vinte segundos, e um assistente parado volta em menos de um minuto.
+3. **Outra pessoa, com a chave dela**, faz o mesmo. Só então o mês fica pago, em cerca de vinte segundos, e o assistente, se parou por esse mês, volta em menos de um minuto.
 
 | O que a consola diz | O que fazer |
 |---|---|
@@ -62,7 +62,7 @@ Depois de `nao-encontrada`, o dono recebe o último aviso outra vez, e o assiste
 
 O SMS falhou, a loja não tem telemóvel confirmado, ou os SMS estão desligados. Enquanto não chegar, os dias não contam e o assistente não pára.
 
-Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Depois `avisado <id>`. Os dias contam a partir daí.
+Telefona ao dono, diz-lhe o valor, a data e onde vê a conta (painel, «Mensalidade»), **e nunca lhe dites o IBAN**. Se o que não chegou foi o último aviso, diz-lhe também que o assistente pára daí a três dias se não pagar. Depois `avisado <id>`. Os dias contam a partir daí.
 «Entregue» quer dizer que o fornecedor aceitou o SMS, e não que o dono o leu.
 
 ## 4. O preço
