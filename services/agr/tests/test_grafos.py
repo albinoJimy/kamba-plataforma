@@ -300,7 +300,7 @@ class TestLigacaoDoArranque(unittest.TestCase):
                 self.assertEqual(porta is not None, ligado)
         guarda = porta.__self__
         self.assertIs(guarda._abrir, arranque.ligar_para_o_estado_da_venda)
-        self.assertIs(guarda._passo, arranque.passo_do_turno)
+        self.assertIs(guarda._passo, arranque.passo_com_o_detalhe)
 
     def test_o_menu_de_entrada_so_se_liga_com_a_flag(self) -> None:
         """KAM-383: desligada por omissao, e so com o tradutor."""

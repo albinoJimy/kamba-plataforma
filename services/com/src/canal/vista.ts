@@ -129,9 +129,9 @@ export const SQL_SINCRONIZACAO_DO_CANAL = `
    WHERE tenant_id = $1 AND channel_id = $2::uuid
 `;
 
-/** O nível e o tecto do tenant (KAM-096). Só as quatro colunas que o `kamba_app` lê. */
+/** O nível do tenant (KAM-096), e quanto vale uma encomenda: o menor entre o tecto dele e o do plano, como no `cabeNoTecto` (KAM-439). */
 export const SQL_NIVEL_DO_TENANT = `
-  SELECT nivel, tecto_pedido_minor, currency
+  SELECT nivel, least(tecto_pedido_minor, platform.ten_tecto($1, 'manual_max_minor')) AS tecto_pedido_minor, currency
     FROM platform.trust_level
    WHERE tenant_id = $1
 `;

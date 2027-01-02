@@ -62,7 +62,8 @@ class TestOTodo(unittest.TestCase):
         # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`;
         # KAM-515: 31, com o `gwy-canais`; KAM-527: 32, com o `alertas-sms`.
         # KAM-531: 34, com o `conversor` e o `antivirus`.
-        self.assertEqual(len(SERVICOS), 34)
+        # KAM-653: 35, com a `gestao`; KAM-654: 36, com o `gestao-porteiro`.
+        self.assertEqual(len(SERVICOS), 36)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
@@ -648,6 +649,23 @@ class TestAPortaDaInternet(unittest.TestCase):
         self.assertIn("olha para", self.achados())
         del argumentos[onde]
         self.assertIn("todos os espacos", self.achados())
+
+    def test_cada_entrada_so_com_o_que_lhe_cabe(self) -> None:
+        """KAM-653: a da pagina dos gestores noutro endereco, noutra porta ou com as rotas da outra, punha-a na Internet."""
+        for nome, mexer in (
+            ("traefik-gestao", lambda p, c: c["ports"][0].pop("hostIP")),
+            ("traefik-gestao", lambda p, c: c["ports"][0].update(hostPort="443")),
+            ("traefik-gestao", lambda p, c: p.update(hostNetwork="true")),
+            ("traefik-gestao", lambda p, c: c["args"].remove("--providers.kubernetesingress.ingressclass=traefik-gestao")),
+            ("traefik", lambda p, c: c["args"].append("--providers.kubernetesingress.ingressclass=traefik-gestao")),
+        ):
+            self.objectos = lint.instalados(RAIZ)
+            modelo = self.do("Deployment", nome)["spec"]["template"]["spec"]
+            mexer(modelo, modelo["containers"][0])
+            self.assertIn(f"{nome}: ", self.achados())
+        self.objectos = lint.instalados(RAIZ)
+        self.do("Deployment", "traefik-gestao")["metadata"]["name"] = "outro"
+        self.assertIn("esperavam-se", self.achados())
 
     def test_a_pilha_nao_entra_no_espaco_da_entrada(self) -> None:
         self.objectos["rota-publica.yaml"].append({"kind": "Secret", "metadata": {"name": "valores", "namespace": "kamba-entrada"}})

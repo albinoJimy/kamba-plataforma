@@ -48,7 +48,7 @@ import pg from "pg";
 
 import { BASE_DESCARTAVEL, aceitarVigentes, activarTenant, criarCanal, criarTenant, ligar, pagamentoConfirmado } from "./apoio.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
-import { SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
+import { CONFIGURACAO_DA_CONFIANCA, SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
 import { RepositorioDeTrustSql } from "../src/trust/index.ts";
 // Por `../src`, e não pelo nome do pacote (KAM-312): a prova por mutação copia o
 // `dist` e recusa um teste do `core-ts` que o importe por especificador. É a
@@ -469,7 +469,7 @@ describe("a confiança gradual a correr contra a base", () => {
         [tenant],
       )
     ).rows.map((l) => l.actor_id);
-    assert.deepEqual(actor, ["sistema:2026-11-16.1"]);
+    assert.deepEqual(actor, [`sistema:${CONFIGURACAO_DA_CONFIANCA.versao}`]);
   });
 
   it("o order.delivered repetido recalcula duas vezes e escreve uma", async () => {

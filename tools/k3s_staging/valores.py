@@ -57,6 +57,10 @@ COMO_DO_NO = {"entrada", "pais"}
 #: antiga que continue no Secret nao chega ao Pod.
 DA_IMAGEM = frozenset({"KAMBA_COMMIT_SHA"})
 
+#: Os que o `segredos` gera e sem os quais a pilha se instala na mesma: as senhas da pagina dos gestores (KAM-653, KAM-654). O Pod que
+#: as le arranca sem elas, e a pagina fica desligada. Os mesmos do `DO_BOOTSTRAP_SE_HOUVER`, e um ensaio compara-os.
+OPCIONAIS = frozenset({"KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD"})
+
 #: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
 DO_BATCH = (
     "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL",
@@ -195,6 +199,9 @@ class Classificacao:
         passo = aplicar.preparar_staging(raiz)
         for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL, *configuracao.gerados):
             self._classificar(nome, True)
+        # KAM-652: a senha da pagina dos gestores. Sem ela instala-se na mesma, e a pagina fica desligada.
+        for nome in passo.DO_BOOTSTRAP_SE_HOUVER:
+            self._classificar(nome, False)
         # Um cifrado que o servico dele nao le era um criptograma que ninguem abre (KAM-296).
         for nome, como in configuracao.cifrados.items():
             servico = servicos.get(como["no"])
@@ -270,7 +277,7 @@ def _converter(modelo: str, classificacao: Classificacao, exigida: bool, lidos: 
         if nome in c.valores:
             partes.append(_aspas(c.valores[nome]))
             continue
-        if nome in classificacao.base or nome in classificacao.anteriores:
+        if nome in classificacao.base or nome in classificacao.anteriores or nome in OPCIONAIS:
             lidos.add(nome)
         if (op.endswith("?") or exigida) and (nome in classificacao.base or compostos(nome) is not None):
             # A mensagem do compose nao vai: o `sh` ja diz o nome que falta.
@@ -310,7 +317,7 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
         f"# Os valores leem-se de {PASTA}, um ficheiro por chave, do Secret `{c.ambiente.segredo}`.",
     ]
     # Uma chave anterior so existe a meio de uma troca (KAM-577): sem ficheiro, fica por definir.
-    leituras = [("[ ! -r %s ] || " % f"{PASTA}/{n}" if c.ambiente.vem_das_trocas(n) else "")
+    leituras = [("[ ! -r %s ] || " % f"{PASTA}/{n}" if c.ambiente.vem_das_trocas(n) or n in OPCIONAIS else "")
                 + f"IFS= read -r {n} < {PASTA}/{n} || :" for n in sorted(lidos)]
     sobra = sorted((lidos | set(montados)) - set(servico.do_deploy))
     fecho = [f"unset {' '.join(sobra)}"] if sobra else []
@@ -602,7 +609,7 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "forma_do_nome": aplicar._NOME_PUBLICO.pattern,
         "dados": dict(dados),
         "so": sorted(set(so)),
-        "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},
+        "nomes": {n: list(t) for n, t in sorted({**{n: ("gerado", forma(n)) for n in OPCIONAIS}, **classificacao.base}.items())},
         # KAM-296: os cifrados, o codigo que cifra no servico, e o lancador que lhe da o ambiente.
         "cifrados": {n: classificacao.configuracao.cifrados[n] for n, (t, _) in classificacao.base.items()
                      if t == "cifrado"},

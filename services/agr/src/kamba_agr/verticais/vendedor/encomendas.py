@@ -227,16 +227,20 @@ async def acerto_do_estagio(deps: Dependencias, estado: Mapping[str, Any]) -> di
     pergunta nesse estagio, e **nunca levanta**: sem a leitura fica como estava, porque o texto de quem
     tem um pedido por pagar serve tambem a quem ja o pagou.
     """
+    return {"stage": "done"} if await tem_por_pagar(deps, estado) is False else {}
+
+
+async def tem_por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> bool | None:
+    """Se ha uma encomenda por pagar, perguntado ao COM so no `awaiting_payment`. `None` e nao se saber."""
     if estado.get("stage") != "awaiting_payment" or deps.encomendas_abertas is None:
-        return {}
+        return None
     try:
         lidas = await asyncio.wait_for(ler_as_abertas(deps, estado), PRAZO_DO_ESTAGIO_S)
     except Exception:  # noqa: BLE001 — o COM em baixo ou lento
-        return {}
+        return None
     # A vencida conta: quem pagou no fim do prazo ainda tem de poder dizer «já paguei».
     # Com a entrega em curso e numerario (KAM-408), e paga-se a porta.
-    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)
-    return {} if por_pagar else {"stage": "done"}
+    return any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)
 
 
 #: KAM-411, *proposta*.
@@ -732,6 +736,7 @@ __all__ = [
     "frase_do_estado",
     "ler_abertas",
     "acerto_do_estagio",
+    "tem_por_pagar",
     "ler_as_abertas",
     "lista",
     "payment_resume",

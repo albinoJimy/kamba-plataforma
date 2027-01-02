@@ -142,7 +142,7 @@ sequenceDiagram
 
 | # | Passo | Como é automatizado | Intervenção humana (só por excepção) | Tempo-alvo (*proposta*) |
 |---|---|---|---|---|
-| 1 | Entrada e registo | Formulário com NIF, telefone, categoria; validação de formato; detecção de duplicados por NIF, telefone, dispositivo e IP; limites de taxa e desafio anti-bot | Duplicado ambíguo | 5 min |
+| 1 | Entrada e registo | Formulário com NIF, telefone, categoria; validação de formato; detecção de duplicados por NIF, telefone, dispositivo e IP (só um registo com o telefone provado reserva o NIF: KAM-662); limites de taxa e desafio anti-bot | Duplicado ambíguo | 5 min |
 | 2 | Prova de posse do telefone | OTP por SMS (agregador local) ou por WhatsApp; o número ligado depois pelo ES tem de coincidir com o telefone do dono | Falha repetida de OTP | 2 min |
 | 3 | KYC K1 automático | Carregamento de NIF, alvará e BI; OCR/visão extrai campos e compara com os declarados; consistência entre nome, NIF e alvará; *score* de risco | Confiança de OCR baixa; incoerência; risco alto | 10 min + ≤ 1 dia útil se for à fila |
 | 4 | Screening de categoria | Classificador (LLM barato + regras Meta ∪ lei; §8) sobre categoria declarada e títulos de produtos: **permitida** aprova, **bloqueada** rejeita com motivo, **condicional** vai à fila | Só categorias condicionais e recursos | imediato |
@@ -514,7 +514,7 @@ Escada de sanção (*proposta*): aviso → limitação (sem novos produtos/lista
 |---|---|---|
 | **K0** declarado | NIF e nome declarados | só demo; sem produção |
 | **K1** documental (**automático** no Piloto, §4.1) | NIF, alvará/licença comercial, titular identificado, conta bancária da PME; OCR/visão e verificação de consistência, com fila humana por excepção | activação; tecto de valor por pedido (*proposta*: 150.000 Kz, com tecto inicial mais baixo e subida por histórico, §4.1) |
-| **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (*proposta*: 500.000 Kz); elegibilidade a funcionalidades de crédito futuras |
+| **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (500.000 Kz, com a visita **e** 20 vendas: decisão do fundador de 2027-01-02, KAM-439 e KAM-677); elegibilidade a funcionalidades de crédito futuras |
 
 **Como o K1 corre (`P`, KAM-531, atrás da `KAMBA_DOCUMENTOS_DA_LOJA`, desligada em produção).** Depois de provar o telefone, o dono entrega os quatro
 documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas (*propostas*).

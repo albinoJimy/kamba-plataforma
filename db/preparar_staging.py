@@ -64,6 +64,8 @@ SENHA_DO_LITELLM = "KAMBA_SECRET_" + "DB_LITELLM_PASSWORD"
 DO_BOOTSTRAP = (*COMUNS, *SENHAS, SENHA_DO_LITELLM)
 #: So em producao: `staging` nao tem copia (ADR-L013). Sem ela o papel nao nasce, e a base nunca se copia (KAM-575).
 DO_BOOTSTRAP_DE_PROD = (*DO_BOOTSTRAP, "KAMBA_SECRET_" + "DB_COPIA_PASSWORD")
+#: As que o bootstrap usa se la estiverem. Sem as da pagina dos gestores, os papeis dela ficam sem entrar (KAM-652, KAM-654).
+DO_BOOTSTRAP_SE_HOUVER = ("KAMBA_SECRET_" + "DB_GESTAO_PASSWORD", "KAMBA_SECRET_" + "DB_GESTAO_PORTEIRO_PASSWORD")
 DO_ALEMBIC = ("KAMBA_DB_NAME", "KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD")
 DO_PAPEL = (*COMUNS, "CHATWOOT_DB_USER", "CHATWOOT_DB_PASSWORD")
 #: As que o papel le se la estiverem.
@@ -134,6 +136,10 @@ class Pilha:
     def construir(self) -> None:
         self.exigir(["docker", "build", "-q", "-f", "db/Dockerfile", "-t", self.imagem, "."])
 
+    def tem(self, nome: str) -> bool:
+        """Ha valor para este nome? A pilha do cluster responde sem o ler."""
+        return bool(self.valores.get(nome))
+
     def na_base(self, nomes: tuple[str, ...], *comando: str) -> str:
         em_falta = [n for n in nomes if not self.valores.get(n)]
         if em_falta:
@@ -151,12 +157,16 @@ class Pilha:
 # ------------------------------------------------------------------ os passos
 
 
+def _com_as_que_houver(pilha: Pilha, nomes: tuple[str, ...]) -> tuple[str, ...]:
+    return nomes + tuple(n for n in DO_BOOTSTRAP_SE_HOUVER if pilha.tem(n))
+
+
 def bootstrap(pilha: Pilha) -> str:
-    return pilha.na_base(DO_BOOTSTRAP, "python", "db/bootstrap.py")
+    return pilha.na_base(_com_as_que_houver(pilha, DO_BOOTSTRAP), "python", "db/bootstrap.py")
 
 
 def bootstrap_de_prod(pilha: Pilha) -> str:
-    return pilha.na_base(DO_BOOTSTRAP_DE_PROD, "python", "db/bootstrap.py")
+    return pilha.na_base(_com_as_que_houver(pilha, DO_BOOTSTRAP_DE_PROD), "python", "db/bootstrap.py")
 
 
 def alembic(pilha: Pilha) -> str:

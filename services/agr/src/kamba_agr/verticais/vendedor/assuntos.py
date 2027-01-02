@@ -66,6 +66,13 @@ _PAGAR: Final = re.compile(
     r")(?: (?:o|a|agora|ja|meu|minha|esse|essa|este|esta|pedido|encomenda|por favor|com|tudo|isto|isso|la))*\W*$"
 )
 
+#: KAM-669. «quero acertar as contas» tambem e o que diz quem ameaca, e o modelo toma-o por perigo. **E a mensagem toda**, sem
+#: «vou» e sem «com ele»: o que fica de fora continua a perguntar-se, e um emoji tambem, porque uma faca muda o que ela diz.
+_ACERTA_AS_CONTAS: Final = re.compile(
+    r"^[\s.,;:!?…-]*(?:(?:ola|bom dia|boa tarde|boa noite)[\s.,;:!?…-]+)?(?:quero|queria|posso|preciso de|preciso|como posso|como faco para|da para|da pra)"
+    r" (?:acertar|saldar) (?:a|as|a minha|as minhas) contas?(?: d[oa] (?:pedido|encomenda))?(?: como)?(?: por favor)?[\s.,;:!?…-]*$"
+)
+
 #: O que so uma pessoa da loja resolve. «livro de facturas» e um artigo.
 _DEVOLVE_OU_RECLAMA: Final = re.compile(
     r"\b(?:devolver|devolvo|devoluc\w+|devolvam|devolvem|reembols\w+|dinheiro de volta|meu dinheiro|"
@@ -171,8 +178,33 @@ def decidido(estado: Mapping[str, Any]) -> str | None:
     return (estado.get("escolha_do_turno") or {}).get("assunto")
 
 
+#: KAM-669. «não posso ir aí, levam?»: **a mensagem toda**. «não posso sair de casa» fica de fora, porque pode ser quem o nao deixam.
+_PEDE_QUE_LEVEM: Final = re.compile(
+    r"^[\s.,;:!?…-]*(?:(?:ola|bom dia|boa tarde|boa noite)[\s.,;:!?…-]+)?(?:eu )?nao (?:posso|consigo) (?:ir|passar) (?:ai|a loja|a vossa loja)[\s.,;:!?…-]+"
+    r"(?:voces )?(?:levam|entregam|trazem|fazem entregas?)(?: (?:ca|em casa|ate ca|a casa|ao domicilio))?[\s.,;:!?…-]*$"
+)
+
+
+def so_pede_que_levem(texto: str) -> bool:
+    return _PEDE_QUE_LEVEM.match(" ".join(sem_acento_minusculo(texto).split())) is not None
+
+
+def acerta_as_contas(estado: Mapping[str, Any], texto: str | None = None) -> bool:
+    """Se quem tem uma encomenda por pagar escreveu so que quer acertar as contas.
+
+    A guarda passa o `texto` que ela julga, com **todas** as mensagens do turno: o `_texto_do_turno` larga as que um
+    recomeco anula, e entre elas podia ir a ameaca.
+    """
+    texto = _texto_do_turno(estado) if texto is None else texto
+    return estado.get("stage") == "awaiting_payment" and bool(
+        _ACERTA_AS_CONTAS.match(" ".join(sem_acento_minusculo(texto).split()))
+    )
+
+
 def assunto_do_turno(estado: Mapping[str, Any]) -> str | None:
     """O `assunto` do que se escreveu neste turno. Num lote, o de cada mensagem, e a despedida so se for tudo."""
+    if acerta_as_contas(estado):
+        return PAGAR
     linhas = [linha for linha in _texto_do_turno(estado).split("\n") if linha.strip()]
     ditos = [assunto(linha) for linha in linhas]
     uteis = [d for d in ditos if d != DESPEDIDA]
@@ -195,9 +227,11 @@ __all__ = [
     "PAGAR",
     "POS_VENDA",
     "TAXA",
+    "acerta_as_contas",
     "agradeceu",
     "assunto",
     "assunto_do_turno",
     "decidido",
+    "so_pede_que_levem",
     "so_se_despediu",
 ]

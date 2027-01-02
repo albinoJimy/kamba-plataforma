@@ -20,6 +20,7 @@ from kamba_agr.admissao import Admissao, Tectos
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.tls import estado_da_venda as guarda
 from kamba_agr.tls.estado_da_venda import PassoDaVenda
+from kamba_agr.saida import INICIO_DO_TURNO
 from kamba_agr.turno import ExecutorDeTurnos, Palavra
 from kamba_agr.verticais.vendedor import estado_da_venda as ev
 from test_carrinho_de_varias_linhas import CAMISA, ComVariasLinhas, _loja
@@ -40,6 +41,10 @@ class _Passos:
 
     def passo(self, fim: dict[str, Any]) -> PassoDaVenda | None:
         return ev.passo_do_turno(fim, self.conversa.relogio())  # type: ignore[attr-defined]
+
+    def detalhe(self, fim: dict[str, Any]) -> str | None:
+        """KAM-663: o que se perguntou dentro do passo."""
+        return ev.passo_com_o_detalhe(fim, self.conversa.relogio()).detalhe  # type: ignore[attr-defined,union-attr]
 
     def assertPasso(self, fim: dict[str, Any], estado: str) -> None:  # noqa: N802
         passo = self.passo(fim)
@@ -93,7 +98,9 @@ class TestUmTurnoPorEstado(_Passos, ComRevisao):
         self.assertPasso(self.toca(self.opcao("Alterar")), ev.CARRINHO)
 
     def test_s09_o_ponto_por_escolher_e_a_muda_lo(self) -> None:
-        self.assertPasso(self.diz("quero comprar uma camisa azul"), ev.ESCOLHA_DA_ENTREGA)
+        fim = self.diz("quero comprar uma camisa azul")
+        self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+        self.assertEqual(self.detalhe(fim), "ponto_de_levantamento")
         self.toca(f"ponto:{TALATONA['id']}")
         self.toca(self.opcao("Alterar"))
         self.assertPasso(self.toca(self.opcao("Ponto de levantamento")), ev.ESCOLHA_DA_ENTREGA)
@@ -216,18 +223,24 @@ class TestCarrinhoVencido(_Passos, ComVariasLinhas):
 
 class TestS08(_Passos, ComDados):
     def test_o_nome_por_dizer(self) -> None:
-        self.assertPasso(self.diz("quero comprar uma camisa azul"), ev.IDENTIFICACAO_DO_CLIENTE)
-        self.assertPasso(self.escreve(NOME), ev.IDENTIFICACAO_DO_CLIENTE)
+        for fim, detalhe in ((self.diz("quero comprar uma camisa azul"), "nome"), (self.escreve(NOME), "contacto")):
+            self.assertPasso(fim, ev.IDENTIFICACAO_DO_CLIENTE)
+            self.assertEqual(self.detalhe(fim), detalhe)
 
 
 class TestS09AoDomicilio(_Passos, ComEntrega):
     """KAM-395: enquanto falta uma pergunta da entrega, a venda esta na escolha dela."""
 
     def test_s09_da_modalidade_a_morada(self) -> None:
-        self.assertPasso(self.comprar(), ev.ESCOLHA_DA_ENTREGA)
-        self.assertPasso(self.toca(RECEBER), ev.ESCOLHA_DA_ENTREGA)
-        self.assertPasso(self.toca(f"zona:{MAIANGA['id']}"), ev.ESCOLHA_DA_ENTREGA)
-        self.assertPasso(self.toca(next(iter(self.lista))), ev.ESCOLHA_DA_ENTREGA)
+        for turno, detalhe in (
+            (self.comprar, "modalidade"),
+            (lambda: self.toca(RECEBER), "zona"),
+            (lambda: self.toca(f"zona:{MAIANGA['id']}"), "bairro"),
+            (lambda: self.toca(next(iter(self.lista))), "morada"),
+        ):
+            fim = turno()
+            self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+            self.assertEqual(self.detalhe(fim), detalhe)
         self.assertPasso(self.diz(MORADA), ev.REVISAO_DA_ENCOMENDA)
         self.assertPasso(self.toca("modo:mudar"), ev.ESCOLHA_DA_ENTREGA)
 

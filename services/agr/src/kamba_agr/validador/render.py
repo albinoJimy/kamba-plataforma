@@ -228,15 +228,37 @@ _DIGITO: Final = re.compile(r"\d")
 #: «Camisa 99 999 Kz» citaria um preco sem *fact*. Recusa-se a renderizar, no
 #: sitio onde o dado entra, em vez de confiar que a camada 2 o apanha (nao
 #: apanha: o intervalo esta reservado).
-#: **Inclui um nome que acaba em digitos**, e a razao e um falso aceite medido
-#: pela revisao adversarial: com a oferta `("SKU-9", "Camisa 12")` e um *fact* de
-#: 500 Kz, o texto «SKU-9 - Camisa 12 500 Kz» era **aceite** — o intervalo do
-#: nome engolia o `12`, sobrava «500 Kz» que casa o *fact*, e o cliente lia
-#: 12 500 Kz num produto de 500 Kz. Digitos **no meio** de um nome nao tem este
-#: problema («Vestido 2 pecas»), porque nao se colam ao numero seguinte; no fim,
-#: colam-se sempre.
+#: **Os algarismos de um modelo ou de uma medida nao sao preco** (KAM-667): «HP
+#: Pavilion 15», «OptiPlex 7020», «Galaxy A15 128GB» ou «Powerbank 20000 mAh» sao nomes
+#: de loja, e recusa-los calava a resposta inteira. Recusa-se a moeda, e o que se le como
+#: valor sem ela: milhares agrupados («12.500»), cinco ou mais algarismos («Promo50000»),
+#: centimos («2500,00»), um numero a seguir a uma palavra de preco («Camisa a 2500»), um
+#: telefone, e um nome sem letra nenhuma. Seguido de uma medida, ou colado a uma sigla
+#: («i5-12400», «10400F»), e modelo.
+#:
+#: **Um nome que acaba em digitos** recusava-se aqui por um falso aceite: com a oferta
+#: «Camisa 12» e um *fact* de 500 Kz, «Camisa 12 500 Kz» era aceite, porque o intervalo
+#: do nome engolia o `12`. Esse buraco fecha-se agora onde nasce, no `extraccao.py`
+#: (`_DEPOIS_DE_UM_NOME_EM_DIGITOS`).
+#:
+#: shortcut: quatro algarismos soltos sem palavra de preco passam («Camisa 2500» nao se
+#: distingue de «OptiPlex 7020»), e dois numeros que se leem como milhares («Poco X6 12 512»)
+#: ou cinco soltos («Powerbank 10000») continuam recusados, com o aviso do KAM-301 a loja;
+#: rever com o catalogo da primeira loja.
+_MEDIDA: Final = (
+    r"(?:[KMGT]B|m?Ah|k?W|watts?|kVA|VA|BTUs?|lm|l[uú]mens?|[KMG]?Hz|DPI|PPP|rpm|PSI|Pa|"
+    r"ml|cl|lt?|litros?|mm|cm|metros?|mc?g|k?g|gr|UI|p[aá]ginas?|folhas?|rolos?|pe[cç]as?|unidades)"
+)
+_MILHARES: Final = r"\d{1,3}(?:[ .,'’\u00a0\u202f]\d{3})++"
 _PRECO_NO_NOME: Final = re.compile(
-    r"(?:Kz|KZ|kz|AOA|kwanzas?|Kwanzas?)|\d{1,3}(?:[ .,]\d{3})+|\d{4,}|\d\s*$",
+    r"Kz|AOA|kwanzas?|[$€£]|\b(?:USD|EUR)\b|\d\s*paus\b"
+    r"|\d{3}-\d{3}-\d{3}"
+    r"|\d{3,}[.,]\d{2}(?!\d)"
+    r"|^[^A-Za-zÀ-ÿ]*\d[^A-Za-zÀ-ÿ]*$"
+    rf"|(?:(?:(?<![A-Za-zÀ-ÿ\d.,/-])|(?<=[A-Za-zÀ-ÿ]{{4}})[-/:]?|(?<=\s)-)(?:{_MILHARES}|\d{{5,}}+)"
+    r"|\b(?:(?-i:a)|por|s[oó]|desde|apenas|agora|antes|oferta|valor|cust[ao]|pre[cç]o|promo[a-zçã]*)"
+    r"(?:\s+de\b)?\s*[:=-]?\s*\d{3,4}+)"
+    rf"(?!\d|[A-Za-z]{{1,2}}\b|\s?{_MEDIDA}\b)",
     re.IGNORECASE,
 )
 

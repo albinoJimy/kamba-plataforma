@@ -13,7 +13,7 @@ import time
 import unittest
 from pathlib import Path
 
-from k3s_staging import aplicar, fonte, lint, trocar, valores, versoes
+from k3s_staging import aplicar, fonte, gerar, lint, trocar, valores, versoes
 from k3s_staging.ambiente import STAGING
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -225,9 +225,13 @@ class ComCluster(unittest.TestCase):
         return self.valores(STAGING.segredo_das_trocas)
 
     def resumos(self) -> dict[str, str]:
-        """O que a instalacao seguinte poria no resumo de cada servico (KAM-610)."""
+        """O que a instalacao seguinte poria no resumo de cada servico (KAM-610).
+
+        Sem a `gestao` (KAM-653) e o porteiro (KAM-654): a unica chave de cada um ainda nao existe aqui, e nascem sem numero. Troca-se uma vez,
+        desligada, quando o registo das versoes aparece.
+        """
         dados = self.estado()["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
-        return {n: versoes.do_servico(dados, o, (STAGING.segredo, STAGING.segredo_das_trocas)) for n, o in IMPLANTACOES.items()}
+        return {n: versoes.do_servico(dados, o, (STAGING.segredo, STAGING.segredo_das_trocas)) for n, o in IMPLANTACOES.items() if n not in gerar.DA_GESTAO}
 
     def retiradas(self, nome: str) -> list[str]:
         return [v for n, v in self.trocas().items() if n.startswith(f"RETIRADA.{nome}.")]

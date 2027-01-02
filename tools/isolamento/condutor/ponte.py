@@ -98,6 +98,8 @@ GRUPOS = (
     # KAM-527: os alertas graves por SMS, com o que se sabe de B no alerta. Sem base.
     "alertas",
     "gestao",
+    "gestao-entrada",
+    "gestao-decisoes",
     "contacto",
     "com-interna",
     "inscricao",

@@ -26,6 +26,8 @@
  *    telefone submetido. Quem submeteu o formulário recebe um bilhete que só
  *    serve com um código que lhe não chega. O critério 8 pede isto por extenso,
  *    e é o que faz o caminho ser seguro apesar de ser indistinguível.
+ *    **Registado quer dizer provado** (KAM-662): um caso cujo telefone ninguém confirmou não prende o NIF, e quem
+ *    se enganou no número volta a submeter com o certo e começa outro. Fica com o NIF quem provar primeiro.
  * 3. **O caminho de recuperação também escreve.** Conta a tentativa de
  *    recuperação deste `nif_hmac` numa janela de 24 h. Não é maquilhagem de
  *    tempo: é o número que a fila de revisão precisa para ver um NIF a ser
@@ -87,13 +89,13 @@
  * errar.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { eBaseOcupada, insistirUmaVez } from "../ligacoes_pg.ts";
 import { SmsError, validarChave } from "../sms/contrato.ts";
 
 import type { Alerta, Caso, Flag, Origem, RepositorioDeCasos, Relogio } from "./contrato.ts";
-import { CasoDuplicadoError, ChaveReutilizadaError } from "./contrato.ts";
+import { CasoDuplicadoError, FASES_POR_PROVAR } from "./contrato.ts";
 import { AbusoError, AntiAbuso, JANELA_DO_DISPOSITIVO_MS, type DesafioEmitido } from "./antiabuso.ts";
 import {
   DOMINIOS,
@@ -317,14 +319,26 @@ export class Registo {
    * KYC, e a página que a retoma devia abrir passava a responder 409. Achado
    * da revisão adversarial do KAM-093. Num caso que já passou o OTP, acertar
    * outra vez é só a prova de posse que a sessão precisa.
+   *
+   * Devolve também `false` se outro registo do mesmo NIF provou primeiro o telefone dele (KAM-662). Este fica por
+   * provar, e quem chama **não abre sessão**, nem diz porquê: era dizer que o NIF já tem dono.
+   *
+   * @throws {RegistoRecusado} `indisponivel`, sem saber se há um recusado deste NIF
    */
   async concluirOtp(id: string): Promise<boolean> {
     // O código já se gastou: sem insistir, a base ocupada obrigava o dono a pedir outro (KAM-539).
     return insistirUmaVez(async () => {
       const caso = await this.#repositorio.porId(id);
       if (caso === null) return false;
-      if (caso.fase !== "registo" && caso.fase !== "otp_pendente") return true;
-      return this.#repositorio.marcarFase(id, "kyc_pendente");
+      if (!FASES_POR_PROVAR.includes(caso.fase)) return true;
+      // Um registo recusado de que o dono ainda pode recorrer também conta: provar outro por cima tirava-lhe o recurso.
+      if ((await this.#recusadoComEsteNif([caso.nifHmac])) !== null) return false;
+      try {
+        return await this.#repositorio.marcarFase(id, "kyc_pendente");
+      } catch (erro) {
+        if (!(erro instanceof CasoDuplicadoError)) throw erro;
+        return false;
+      }
     });
   }
 
@@ -361,9 +375,12 @@ export class Registo {
       throw new RegistoRecusado(codigo, erro.recusa);
     }
 
-    const existente = (await this.#casoComEsteNif(campos.nif)) ?? (await this.#recusadoComEsteNif(campos.nif));
+    const existente = (await this.#casoComEsteNif(campos.nif)) ?? (await this.#recusadoComEsteNif(campos.nif.hmacs));
+    const comOTelefone = existente === null ? await this.#casosComEsteTelefone(campos.telefone) : [];
+    const porProvar = comOTelefone.find((c) => ePorProvarDeste(c, campos.nif));
+    if (porProvar !== undefined) return this.#recuperar(porProvar, campos.chave, redeHmac, dispositivoHmac);
     return existente === null
-      ? this.#criar(origem, campos, redeHmac, dispositivoHmac)
+      ? this.#criar(origem, campos, comOTelefone, redeHmac, dispositivoHmac)
       : this.#recuperar(existente, campos.chave, redeHmac, dispositivoHmac);
   }
 
@@ -444,19 +461,18 @@ export class Registo {
   async #criar(
     origem: Origem,
     campos: Campos,
+    comOTelefone: readonly Caso[],
     redeHmac: string | null,
     dispositivoHmac: string | null,
   ): Promise<Aceite> {
     const agora = this.#relogio();
     const flags: Flag[] = [];
 
-    // Critério 8, primeira metade: telefone repetido com NIF diferente. O
-    // `porTelefoneHmac` devolve só casos **vivos**, e o `porNifHmac` acabou de
-    // devolver `null` para o nosso NIF — logo qualquer caso vivo que partilhe
-    // este telefone tem, por força, outro `nif_hmac`. A comparação explícita
-    // era uma condição sempre verdadeira, e uma condição sempre verdadeira num
-    // caminho de segurança é pior do que a sua ausência: parece medida e não é.
-    const comOTelefone = await this.#casosComEsteTelefone(campos.telefone);
+    // Critério 8, primeira metade: telefone repetido com NIF diferente. Os
+    // casos são só os **vivos**, e quem aqui chega já se sabe que nenhum é do
+    // nosso NIF: o que o reserva e o que está por provar com este telefone
+    // recuperaram-se antes. Comparar outra vez era uma condição sempre
+    // verdadeira, que parece medida e não é.
     if (comOTelefone.length > 0) flags.push("duplicado_ambiguo");
 
     // Critério 8, segunda metade: três ou mais casos em 24 h do mesmo
@@ -491,11 +507,6 @@ export class Registo {
         campos.chave,
       );
     } catch (erro) {
-      // Uma chave de idempotência com **outro** corpo não é uma repetição: é um
-      // conflito. Ver `ChaveReutilizadaError` no `./memoria.ts`.
-      if (erro instanceof ChaveReutilizadaError) {
-        throw new RegistoRecusado("campo", "chave_reutilizada");
-      }
       // **A corrida de dois pedidos com o mesmo NIF novo.** Os dois passam pelo
       // `#casoComEsteNif` antes de qualquer escrita, e o segundo bate na
       // unicidade. A primeira versão deixava este erro subir até ao `onError` do
@@ -503,7 +514,10 @@ export class Registo {
       // ser registado agora mesmo». Achado da revisão adversarial. A resposta
       // certa é a mesma que o caso já registado teria: recuperar.
       if (!(erro instanceof CasoDuplicadoError)) throw erro;
-      const entretanto = await this.#casoComEsteNif(campos.nif);
+      const entretanto =
+        (await this.#casoComEsteNif(campos.nif)) ??
+        (await this.#casosComEsteTelefone(campos.telefone)).find((c) => ePorProvarDeste(c, campos.nif)) ??
+        null;
       if (entretanto === null) throw erro;
       return this.#recuperar(entretanto, campos.chave, redeHmac, dispositivoHmac);
     }
@@ -520,8 +534,8 @@ export class Registo {
     // mandava o código para o telefone **novo** enquanto o caso guardava o
     // `phone_hmac` do primeiro: a posse provada era de um número que o caso não
     // tinha, e isso esvazia a garantia do critério 5. Achado da revisão
-    // adversarial. (O `ChaveReutilizadaError` acima já recusa o caso em que o
-    // NIF difere; este fecha o caso em que só o telefone difere.)
+    // adversarial. (Desde o KAM-662 a chave guardada leva o NIF e o telefone, e
+    // as duas coisas já não diferem; fica a regra.)
     const destino = repetido ? await this.#repositorio.telefoneDe(caso.id) : campos.telefone;
     // Nunca o do pedido em vez dele: pode ser o de quem já não é o dono (KAM-545).
     if (destino === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
@@ -657,11 +671,11 @@ export class Registo {
     return null;
   }
 
-  async #recusadoComEsteNif(nif: Nif): Promise<Caso | null> {
+  async #recusadoComEsteNif(nifHmacs: readonly string[]): Promise<Caso | null> {
     if (this.#recusado === undefined) return null;
     let id: string | null;
     try {
-      id = await this.#recusado(nif.hmacs);
+      id = await this.#recusado(nifHmacs);
     } catch {
       // Abrir um registo novo por não se saber do antigo tirava ao dono o recurso dele.
       throw new RegistoRecusado("indisponivel", "recusado_por_ler");
@@ -690,6 +704,9 @@ export class Registo {
   #campos(pedido: PedidoDeRegisto): Campos {
     try {
       const temEmail = typeof pedido.email === "string" && pedido.email.trim() !== "";
+      const nif = new Nif(pedido.nif, this.#anelDoPepper);
+      const telefone = new Telefone(pedido.telefone, this.#anelDoPepper);
+      const chave = validarChave(typeof pedido.chaveDeIdempotencia === "string" ? pedido.chaveDeIdempotencia : "");
       return {
         nomeNegocio: normalizarTexto(pedido.nomeNegocio, "nome_negocio"),
         categoria: normalizarTexto(pedido.categoria, "categoria"),
@@ -697,10 +714,10 @@ export class Registo {
         // `./identificadores.ts` e o que faz a procura de duplicados sobreviver
         // a uma rotacao do *pepper*. O `hmac` que se escreve continua a ser o
         // da actual.
-        nif: new Nif(pedido.nif, this.#anelDoPepper),
-        telefone: new Telefone(pedido.telefone, this.#anelDoPepper),
+        nif,
+        telefone,
         email: temEmail ? new Email(pedido.email) : null,
-        chave: validarChave(typeof pedido.chaveDeIdempotencia === "string" ? pedido.chaveDeIdempotencia : ""),
+        chave: chaveDoRegisto(chave, nif, telefone),
       };
     } catch (erro) {
       if (erro instanceof IdentificadorInvalidoError) {
@@ -727,6 +744,22 @@ export class Registo {
     const limpo = dispositivo.trim().slice(0, 256);
     return hmacDe(this.#chave, DOMINIOS.dispositivo, limpo).toString("hex");
   }
+}
+
+/** O mesmo registo submetido outra vez, antes de alguém provar o telefone dele. */
+function ePorProvarDeste(caso: Caso, nif: Nif): boolean {
+  return FASES_POR_PROVAR.includes(caso.fase) && nif.hmacs.includes(caso.nifHmac);
+}
+
+/**
+ * A chave que se guarda leva o NIF e o telefone, pelos HMAC deles: corrigir um dos dois é outro pedido (KAM-662).
+ *
+ * Recusar a mesma chave com outros dados dizia se um NIF está registado: a recuperação não guarda a chave, e por isso o segundo
+ * pedido dava 400 num NIF livre e 200 num registado. Achado da revisão adversarial.
+ */
+function chaveDoRegisto(chave: string, nif: Nif, telefone: Telefone): string {
+  const resumo = createHash("sha256").update(`${chave}\0${nif.hmac}\0${telefone.hmac}`).digest("hex");
+  return `${chave.slice(0, 63)}.${resumo}`;
 }
 
 /** Os campos do formulário, já normalizados. Interno. */

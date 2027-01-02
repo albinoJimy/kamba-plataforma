@@ -31,7 +31,7 @@ const CONHECIDOS: Record<string, string[]> = {
   // A classe e a rota do `onboarding-lote`; daqui só se lê o nome da credencial e dos caminhos.
   "lote/interno.ts": ["servirRotaInterna(", "agendar(", "setInterval(", ".correr("],
   // Correm no telefone de quem abre a página.
-  "pagina.ts": ["setTimeout(", "setInterval("],
+  "pagina.ts": ["setTimeout(", "setTimeout(", "setInterval("],
   "pagina_guia.ts": ["setTimeout(", "setTimeout("],
   "painel/importacao.ts": ["setTimeout("],
   "painel/assistente.ts": ["setTimeout("],

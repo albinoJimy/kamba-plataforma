@@ -96,6 +96,9 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     contentor = especificacao["containers"][0]
     # KAM-490: um gancho pode correr comandos. So passa a espera a saida que o `saida_de` da a este servico, tal e qual.
     esperado = DO_CONTENTOR | ({"lifecycle"} if contentor.get("lifecycle") == gerar.saida_de(nome) else set())
+    # KAM-653: o que liga a pagina dos gestores vem de um ConfigMap do servidor, e so ela e o porteiro dela leem um inteiro.
+    if nome in gerar.DA_GESTAO and contentor.get("envFrom") == [{"configMapRef": {"name": gerar.GESTAO, "optional": True}}]:
+        esperado |= {"envFrom"}
     achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - esperado)]
     contexto = contentor.get("securityContext", {})
     do_pod = especificacao.get("securityContext", {})
@@ -199,7 +202,7 @@ def moldes(objectos: Objectos) -> dict[str, str]:
 
 def _segredo_como(fontes: list, nome: str, molde: str | None, amb: Ambiente = STAGING) -> bool:
     """O molde do servico, as chaves que ele le e mais nenhuma, e o lancador de `prod`."""
-    if molde is None or len(fontes) not in (2, 3, 4):
+    if molde is None or len(fontes) not in (2, 3, 4, 5):
         return False
     if fontes[0] != ("configMap", {"name": f"{nome}-segredos"}) or fontes[-1] != ("configMap", {"name": "lancador"}):
         return False
@@ -214,7 +217,10 @@ def _segredo_como(fontes: list, nome: str, molde: str | None, amb: Ambiente = ST
         itens = [{"key": n, "path": f"valores/{n}"} for n in chaves]
         return [("secret", {"items": itens, "name": segredo, **resto})] if chaves else []
 
-    esperadas = fonte_de([n for n in nomes if n not in das_trocas], amb.segredo) + fonte_de(
+    # KAM-653: a que se usa se la estiver vem do mesmo Secret, mas a falta dela nao prende o Pod.
+    se_houver = [n for n in nomes if n in valores.OPCIONAIS]
+    certas = [n for n in nomes if n not in das_trocas and n not in se_houver]
+    esperadas = fonte_de(se_houver, amb.segredo, optional=True) + fonte_de(certas, amb.segredo) + fonte_de(
         das_trocas, amb.segredo_das_trocas, optional=True)
     return [(t, {**s, "items": sorted(s.get("items", []), key=lambda i: i["key"])}) for t, s in fontes[1:-1]] == esperadas
 
@@ -293,7 +299,12 @@ def _como_no_compose(
         "os ficheiros": {
             (m["mountPath"], m.get("readOnly", False))
             for m in montagens if "configMap" in volumes[m["name"]] and m["name"] != gerar.GATILHO
-        } == {(d, True) for o, d, _ in servico.volumes if o.startswith(".")},
+        } == {(d, True) for o, d, _ in servico.volumes if o.startswith(".")}
+        | ({(gerar.PASTA_DA_GESTAO, True)} if nome in gerar.DA_GESTAO else set()),
+        # KAM-653: a lista de quem entra e do servidor; sem ela a pagina arranca, e nao deixa entrar ninguem.
+        "a lista das pessoas": volumes.get("pessoas", {}) == (
+            {"configMap": {"name": gerar.PESSOAS_DA_GESTAO, "optional": True}, "name": "pessoas"}
+            if nome in gerar.DA_GESTAO else {}),
         "uma montagem por volume": len(por_volume) == len(montagens)
         and set(por_volume) == {v["name"] for v in especificacao.get("volumes", [])},
         "um ficheiro so": all(
@@ -311,6 +322,7 @@ Lado = tuple[str, Mapping[str, str]] | None
 FORA: dict[str, Lado] = {
     "mundo": None,
     "traefik": ("kube-system", {gerar.NOME: "traefik"}),
+    "traefik-gestao": ("kube-system", {gerar.NOME: gerar.TRAEFIK_DA_GESTAO}),
     "kube-system": ("kube-system", {gerar.NOME: "outro"}),
     "default": ("default", {gerar.NOME: "traefik"}),
 }
@@ -426,7 +438,7 @@ def caminhos(objectos: Objectos, amb: Ambiente = STAGING) -> set[Caminho]:
 def caminhos_do_compose(
     servicos: Mapping[str, fonte.Servico], saem: set[str], portas: frozenset[Porta], amb: Ambiente = STAGING
 ) -> set[Caminho]:
-    """O que as redes do compose deixam, com as cinco diferencas fechadas.
+    """O que as redes do compose deixam, com as seis diferencas fechadas.
 
     1. o `proxy-saida` so recebe de quem tem destinos na lista dele, e so na porta dele;
        no compose, qualquer servico da rede `app` chegava la;
@@ -434,7 +446,8 @@ def caminhos_do_compose(
        e nao fala com ele;
     3. o resolvedor de nomes, que no compose e do Docker;
     4. a entrada da borda vem so do Traefik, em vez de uma porta publicada;
-    5. o `proxy-saida` chega ao Traefik, que e a nossa entrada publica (KAM-522).
+    5. o `proxy-saida` chega ao Traefik, que e a nossa entrada publica (KAM-522);
+    6. a pagina dos gestores recebe do Traefik dela, que so escuta na rede privada, e nunca do publico (KAM-653).
 
     Um passo da base fala com as redes do servico que o leva, e nunca sai.
     """
@@ -448,6 +461,8 @@ def caminhos_do_compose(
     if amb.saidas:
         resultado |= {(gerar.PROXY, "mundo", int(porta), "TCP") for _, porta, _ in OUTRAS_SAIDAS}
     resultado |= {(gerar.PROXY, "traefik", gerar.PORTA_DO_TRAEFIK, "TCP")}
+    if gerar.GESTAO in servicos:
+        resultado |= {("traefik-gestao", gerar.GESTAO, gerar.PORTA_DA_GESTAO, "TCP")}
     for x in ("TCP", "UDP"):
         resultado |= {(n, gerar.DNS, 1053, x) for n in (*dentro, IMPREVISTO)}
         # So o proxy resolve nomes de fora, no resolvedor do no, que nao se sabe onde esta.
@@ -704,6 +719,11 @@ ESPACO_DA_ENTRADA = "kamba-entrada"
 #: Quem o Traefik e para a API: a conta dele, e os grupos em que ela entra sem ninguem a nomear.
 _CONTA_DO_TRAEFIK = ("kube-system", "traefik")
 _GRUPOS_DO_TRAEFIK = {"system:serviceaccounts", "system:serviceaccounts:kube-system", "system:authenticated"}
+#: As duas entradas: o que cada uma publica no servidor, e a classe de rotas que monta.
+_ENTRADAS_DO_TRAEFIK = {
+    "traefik": ({("", "@PORTA_HTTP@"), ("", "@PORTA_DA_ENTRADA@")}, ["traefik"]),
+    "traefik-gestao": ({("10.90.0.1", "8443")}, ["traefik-gestao"]),
+}
 #: O que a conta le em todo o cluster. Nada disto tem um valor.
 _LE_NO_CLUSTER = {"nodes", "ingressclasses"}
 #: O que o espaco da entrada pode ter nos manifestos: a rota, o caminho ate a borda, a regra de rede e o papel.
@@ -785,13 +805,21 @@ def porta_da_internet(ficheiros: Objectos) -> list[str]:
     # Pelo nome ou pela imagem, e nao pela conta: com outra conta, tudo o que esta acima olhava para a errada.
     traefiks = [
         o for o in objectos if isinstance(o.get("spec"), dict) and isinstance(o["spec"].get("template"), dict)
-        and (o["metadata"]["name"] == "traefik"
+        and (o["metadata"]["name"] in _ENTRADAS_DO_TRAEFIK
              or any("traefik" in str(c.get("image")) for c in o["spec"]["template"]["spec"]["containers"]))
     ]
-    if len(traefiks) != 1:
-        achados.append(f"traefik: esperava-se um, e ha {len(traefiks)}")
+    if (nomes_ := sorted(o["metadata"]["name"] for o in traefiks)) != sorted(_ENTRADAS_DO_TRAEFIK):
+        achados.append(f"traefik: esperavam-se {sorted(_ENTRADAS_DO_TRAEFIK)}, e ha {nomes_}")
     for o in traefiks:
         modelo = o["spec"]["template"]["spec"]
+        # KAM-653: o da pagina dos gestores so se publica no endereco da rede privada, e os dois nao montam a mesma rota.
+        publica = {(p.get("hostIP", ""), p["hostPort"]) for c in modelo["containers"] for p in c.get("ports") or [] if "hostPort" in p}
+        classe = [a.partition("=")[2] for c in modelo["containers"] for a in c.get("args") or []
+                  if a.startswith("--providers.kubernetesingress.ingressclass")]
+        if (publica, classe) != _ENTRADAS_DO_TRAEFIK.get(o["metadata"]["name"]):
+            achados.append(f"{o['metadata']['name']}: publica {sorted(publica)} na classe {classe}, e nao so o que lhe cabe")
+        if modelo.get("hostNetwork"):
+            achados.append(f"{o['metadata']['name']}: na rede do no, onde o endereco da porta nao conta")
         if (o["metadata"].get("namespace"), modelo.get("serviceAccountName")) != _CONTA_DO_TRAEFIK:
             achados.append(f"traefik: corre com a conta `{modelo.get('serviceAccountName')}`, e nao com a que aqui se confere")
         if any("emptyDir" not in v for v in modelo.get("volumes") or []):

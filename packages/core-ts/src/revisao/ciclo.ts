@@ -57,7 +57,7 @@ import { VarrimentoComFalhasError } from "./entradas.ts";
 import { MetricasDaRevisao, type Contador, type LinhaDaVista } from "./metricas.ts";
 import { SQL_NOMES_PARADOS } from "./nomes.ts";
 import type { ResultadoDaAbertura, ServicoDeRevisao } from "./servico.ts";
-import { SQL_CASOS_PARADOS, SQL_CONTADORES, SQL_CONTAS_POR_CONFIRMAR, SQL_LIMITACOES_PARADAS, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
+import { SQL_CASOS_PARADOS, SQL_CONTADORES, SQL_CONTAS_POR_CONFIRMAR, SQL_CONTAS_POR_SUSPENDER, SQL_LIMITACOES_PARADAS, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
 
 /** O que as métricas lêem da fila: a `v_review_sla` e o `SQL_CONTADORES`. */
 export interface LeitorDaFila {
@@ -69,6 +69,7 @@ export interface LeitorDaFila {
   limitacoesParadas(): Promise<number>;
   casosParados(): Promise<number>;
   contasPorConfirmar(): Promise<number>;
+  contasPorSuspender(): Promise<number>;
 }
 
 /**
@@ -230,25 +231,28 @@ export class CicloDaFila {
     }
     try {
       const { leitor } = this.#o;
-      const [vista, contadores, nomesParados, limitacoesParadas, casosParados, contasPorConfirmar] = await Promise.all([
+      const [vista, contadores, nomesParados, limitacoesParadas, casosParados, contasPorConfirmar, contasPorSuspender] = await Promise.all([
         leitor.vista(),
         leitor.contadores(),
         leitor.nomesParados(),
         leitor.limitacoesParadas(),
         leitor.casosParados(),
         leitor.contasPorConfirmar(),
+        leitor.contasPorSuspender(),
       ]);
       this.metricas.actualizar(vista, contadores, this.#o.feriados ?? FERIADOS_POR_OMISSAO);
       this.metricas.nomesParados = nomesParados;
       this.metricas.limitacoesParadas = limitacoesParadas;
       this.metricas.casosParados = casosParados;
       this.metricas.contasPorConfirmar = contasPorConfirmar;
+      this.metricas.contasPorSuspender = contasPorSuspender;
     } catch {
       // Sem leitura as séries saem, e os alertas dão pela falta delas.
       this.metricas.nomesParados = null;
       this.metricas.limitacoesParadas = null;
       this.metricas.casosParados = null;
       this.metricas.contasPorConfirmar = null;
+      this.metricas.contasPorSuspender = null;
       falhas.push("medir");
     }
     return { nomes, entraram, alertas, reaplicados, porReaplicar, aprovados, provisionados, falhas };
@@ -335,6 +339,10 @@ export class LeitorDaFilaSql implements LeitorDaFila {
 
   async contasPorConfirmar(): Promise<number> {
     return Number((await this.#cliente.query<{ n: number }>(SQL_CONTAS_POR_CONFIRMAR)).rows[0]!.n);
+  }
+
+  async contasPorSuspender(): Promise<number> {
+    return Number((await this.#cliente.query<{ n: number }>(SQL_CONTAS_POR_SUSPENDER)).rows[0]!.n);
   }
 
   async contadores(): Promise<readonly Contador[]> {

@@ -4,9 +4,11 @@
  * ```text
  * K1 completo, sem nível ─────────────► nível 0   (k1_completo)
  * nível 0 + subida cumprida ──────────► nível 1   (historico_independente)
- * nível 1 + sanção em vigor ──────────► nível 0   (sancao)
- * nível 1 + disputa aceite depois ────► nível 0   (disputa_aceite)
- * nível 1 + sinal alto depois ────────► nível 0   (sinal_alto)
+ * nível 1 + visita + subida cumprida ─► nível 2   (historico_independente), fechado até ao KAM-677
+ * nível 1 ou 2 + sanção em vigor ─────► nível 0   (sancao)
+ * nível 1 ou 2 + disputa aceite depois► nível 0   (disputa_aceite)
+ * nível 1 ou 2 + sinal alto depois ───► nível 0   (sinal_alto)
+ * nível 2 com o 2 fechado ────────────► nível 1   (recalibracao)
  * tecto gravado ≠ tecto da config ────► o mesmo   (recalibracao)
  * ```
  *
@@ -26,6 +28,7 @@ import {
   CONFIGURACAO_DA_CONFIANCA,
   type ConfiguracaoDaConfianca,
   type NivelDeConfianca,
+  type PatamaresDeHistorico,
   validarConfiguracao,
 } from "./config.ts";
 import { contar, cumpreSubida, inicioDaLeitura, type PedidoCandidato } from "./elegibilidade.ts";
@@ -61,6 +64,8 @@ export interface FactosDoTenant {
   readonly ultimoSinalAlto: Date | null;
   /** `limitacao` ou acima em vigor (`RestricoesEmVigor.tectoNoNivelZero`). */
   readonly sancaoEmVigor: boolean;
+  /** Há uma visita registada à loja? Só conta para o nível 2. Por omissão, não. */
+  readonly visitada?: boolean;
 }
 
 export interface Decisao {
@@ -79,6 +84,21 @@ export function marcoDaElegibilidade(f: FactosDoTenant): Date {
     (d): d is Date => d instanceof Date,
   );
   return new Date(Math.max(0, ...marcos.map((d) => d.getTime())));
+}
+
+/**
+ * O nível seguinte de quem está em `nivel`, e os pedidos que pede; `null` sem subida aberta.
+ *
+ * **Um degrau de cada vez**: o 2 só a partir do 1, com os pedidos entregues depois de lá chegar (o
+ * `marcoDaElegibilidade`). O 2 pede ainda a visita, que se vê no `decidirNivel`.
+ */
+export function subidaDe(
+  nivel: NivelDeConfianca,
+  c: ConfiguracaoDaConfianca,
+): { readonly nivel: NivelDeConfianca; readonly patamares: PatamaresDeHistorico } | null {
+  if (nivel === 0 && c.niveis[1].atribuivel) return { nivel: 1, patamares: c.patamares };
+  if (nivel === 1 && c.niveis[2].atribuivel) return { nivel: 2, patamares: c.patamaresDoNivel2 };
+  return null;
 }
 
 /** O que escrever em `trust_level`, ou `null` quando nada muda. */
@@ -101,9 +121,13 @@ export function decidirNivel(
     if (depois(f.ultimoSinalAlto, actual.desde)) return no(0, "sinal_alto");
   }
 
-  if (actual.nivel === 0 && !f.sancaoEmVigor && c.niveis[1].atribuivel) {
-    const n = contar(f.pedidos, c, agora, marcoDaElegibilidade(f));
-    if (cumpreSubida(n, c)) return no(1, "historico_independente");
+  // O nível 2 fechado outra vez: quem lá está volta ao 1.
+  if (actual.nivel === 2 && !c.niveis[2].atribuivel) return no(1, "recalibracao");
+
+  const subida = f.sancaoEmVigor ? null : subidaDe(actual.nivel, c);
+  if (subida !== null && (subida.nivel !== 2 || f.visitada === true)) {
+    const n = contar(f.pedidos, subida.patamares, agora, marcoDaElegibilidade(f));
+    if (cumpreSubida(n, subida.patamares)) return no(subida.nivel, "historico_independente");
   }
 
   const tecto = c.niveis[actual.nivel].tectoPedidoMinor.valor;
@@ -149,6 +173,8 @@ export interface DependenciasDaConfianca {
   readonly restricoes: LeitorDeRestricoes;
   /** O nome do consumidor de T&S que marca a independência (`events_consumed.consumer`). */
   readonly consumidorDeTrust: string;
+  /** A visita registada à loja (KAM-677). Sem ela, ninguém foi visitado. */
+  readonly visitada?: (tenantId: string) => Promise<boolean>;
   readonly configuracao?: ConfiguracaoDaConfianca;
   readonly relogio?: () => Date;
 }
@@ -190,11 +216,11 @@ export class ServicoDeConfianca {
     await r.trancar(tenantId);
     const actual = await r.nivel(tenantId);
     const k1Completo = actual === null ? await r.k1Completo(tenantId) : true;
-    const p = this.#c.patamares;
+    const p = actual === null ? undefined : subidaDe(actual.nivel, this.#c)?.patamares;
     const lidos =
-      actual?.nivel === 0
-        ? await r.pedidosEntregues(tenantId, inicioDaLeitura(this.#c, agora), p.valorMinimoMinor.valor, p.janelaAntiFraudeDias.valor)
-        : [];
+      p === undefined
+        ? []
+        : await r.pedidosEntregues(tenantId, inicioDaLeitura(p, agora), p.valorMinimoMinor.valor, p.janelaAntiFraudeDias.valor);
     const pedidos: PedidoCandidato[] = [];
     for (const l of lidos) {
       const independencia = await this.#d.independencia.independencia(tenantId, l.orderId, this.#d.consumidorDeTrust);
@@ -202,8 +228,9 @@ export class ServicoDeConfianca {
     }
     const negativos = actual === null ? { ultimaDisputaAceite: null, ultimoSinalAlto: null } : await r.factosNegativos(tenantId);
     const { tectoNoNivelZero } = await this.#d.restricoes.restricoes(tenantId);
+    const visitada = actual?.nivel === 1 && (await this.#d.visitada?.(tenantId)) === true;
     const decisao = decidirNivel(
-      { actual, k1Completo, pedidos, ...negativos, sancaoEmVigor: tectoNoNivelZero },
+      { actual, k1Completo, pedidos, ...negativos, sancaoEmVigor: tectoNoNivelZero, visitada },
       this.#c,
       agora,
     );

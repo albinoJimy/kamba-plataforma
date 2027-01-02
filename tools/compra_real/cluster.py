@@ -379,6 +379,7 @@ class _Passo:
         pass
 
     PERFIL_DO_STO: tuple[str, ...] = ()
+    DO_BOOTSTRAP_SE_HOUVER: tuple[str, ...] = ()
 
 
 class Pilha(aplicar.PilhaDoCluster):

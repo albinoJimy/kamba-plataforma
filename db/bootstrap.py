@@ -102,6 +102,10 @@ E o da pagina dos gestores (KAM-651). **Existe sempre**, porque a revisao 0224 l
 
     kamba_gestao    abre e le uma lista do que a KAMBA decide a mao, e nao decide
                     nada. Nenhum privilegio de tabela.
+
+E o do processo que decide por ela (KAM-654, revisao 0229), nas mesmas condicoes:
+
+    kamba_gestao_porteiro   executa a `gestao_decidir`, e mais nada.
 """
 
 from __future__ import annotations
@@ -204,6 +208,11 @@ PAPEL_DA_GESTAO = "kamba_gestao"
 VARIAVEL_DO_PAPEL_DA_GESTAO = "KAMBA_SECRET_DB_GESTAO_PASSWORD"
 #: O tecto de ligacoes (proposta) nao o muda o proprio papel: e o que limita quem tomar a pagina.
 ATRIBUTOS_DA_GESTAO = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 4"
+#: O do processo que confere a assinatura de cada decisao (KAM-654), com o mesmo tecto.
+PAPEL_DO_PORTEIRO = "kamba_gestao_porteiro"
+VARIAVEL_DO_PAPEL_DO_PORTEIRO = "KAMBA_SECRET_DB_GESTAO_PORTEIRO_PASSWORD"
+#: Os dois, que o `_papeis_da_gestao` trata por igual.
+PAPEIS_DA_GESTAO = {PAPEL_DA_GESTAO: VARIAVEL_DO_PAPEL_DA_GESTAO, PAPEL_DO_PORTEIRO: VARIAVEL_DO_PAPEL_DO_PORTEIRO}
 
 
 def _executar_formatado(cursor, modelo: str, *argumentos: str) -> None:
@@ -255,7 +264,7 @@ def _revogar_pertencas(cursor, feito: list[str]) -> None:
     """Nenhum dos papeis pertence a outro papel, nem tem membros, alem das
     `PERTENCAS` e a do papel da copia; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
     tambem, para o `_repor_pertencas` a conceder de novo."""
-    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, PAPEL_DA_GESTAO]
+    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA, *PAPEIS_DA_GESTAO]
     cursor.execute(
         "SELECT g.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option "
         "FROM pg_auth_members a "
@@ -293,9 +302,8 @@ def _papel_da_copia(cursor, base: str, senha: str, feito: list[str]) -> None:
     feito.append(f"papel {papel}: garantido, com as funcoes da copia na base {base}")
 
 
-def _papel_da_gestao(cursor, base: str, senha: str, feito: list[str]) -> None:
-    """O papel `kamba_gestao` (KAM-651): existe sempre, e so entra com palavra-passe no ambiente."""
-    papel = PAPEL_DA_GESTAO
+def _papel_da_gestao(cursor, base: str, papel: str, senha: str, feito: list[str]) -> None:
+    """Um dos `PAPEIS_DA_GESTAO` (KAM-651, KAM-654): existe sempre, e so entra com palavra-passe no ambiente."""
     cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (papel,))
     verbo = "CREATE" if cursor.fetchone() is None else "ALTER"
     cursor.execute(f"{verbo} ROLE {papel} {'LOGIN' if senha else 'NOLOGIN'} {ATRIBUTOS_DA_GESTAO}")
@@ -308,7 +316,7 @@ def _papel_da_gestao(cursor, base: str, senha: str, feito: list[str]) -> None:
         _executar_formatado(cursor, "REVOKE CONNECT ON DATABASE %I FROM %I", base, papel)
     feito.append(f"papel {papel}: garantido, " + (
         "e entra com a palavra-passe do ambiente" if senha
-        else f"e nao entra ({VARIAVEL_DO_PAPEL_DA_GESTAO} nao definida: a pagina dos gestores fica desligada)"))
+        else f"e nao entra ({PAPEIS_DA_GESTAO[papel]} nao definida: a pagina dos gestores fica desligada)"))
 
 
 def _trincos_so_dos_servicos(cursor, feito: list[str]) -> None:
@@ -439,7 +447,8 @@ def aplicar(ambiente=None) -> list[str]:
         if cursor.fetchone() is not None:
             _litellm_fora_da_plataforma(cursor, base, feito)
 
-        _papel_da_gestao(cursor, base, fonte.get(VARIAVEL_DO_PAPEL_DA_GESTAO, ""), feito)
+        for papel, variavel in PAPEIS_DA_GESTAO.items():
+            _papel_da_gestao(cursor, base, papel, fonte.get(variavel, ""), feito)
         _trincos_so_dos_servicos(cursor, feito)
         _revogar_pertencas(cursor, feito)
         _repor_pertencas(cursor, feito)

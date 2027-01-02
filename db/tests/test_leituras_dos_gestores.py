@@ -23,17 +23,23 @@ LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
 LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer")
 
 
+def _ligar_da_pagina(caso: unittest.TestCase):
+    """Uma ligacao com o papel da pagina, que fecha no fim do ensaio."""
+    destino = ligacao.alvo()
+    conexao = pg8000.dbapi.connect(
+        user=bootstrap.PAPEL_DA_GESTAO, password=os.environ[bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO],
+        host=destino.host, port=destino.porta, database=destino.base, application_name="kamba-db:ensaio-gestao")
+    caso.addCleanup(conexao.close)
+    return conexao
+
+
 class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
     def setUp(self) -> None:
         super().setUp()
         self.pessoa = f"ensaio-{uuid.uuid4().hex[:12]}"
         self._actores.append(self.pessoa)
         self.sessao = uuid.uuid4().hex
-        destino = ligacao.alvo()
-        self.conexao = pg8000.dbapi.connect(
-            user=bootstrap.PAPEL_DA_GESTAO, password=os.environ[bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO],
-            host=destino.host, port=destino.porta, database=destino.base, application_name="kamba-db:ensaio-gestao")
-        self.addCleanup(self.conexao.close)
+        self.conexao = _ligar_da_pagina(self)
         self.cursor = self.conexao.cursor()
 
         def limpar() -> None:
@@ -128,7 +134,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         self.addCleanup(limpar)
         consola = self.ligar("breakglass").cursor()
         consola.execute("SELECT platform.breakglass_ler('paradas', '')")
-        sem_idade = lambda linhas: [{k: v for k, v in l.items() if k != "segundos"} for l in linhas]  # noqa: E731
+        sem_idade = lambda linhas: [{k: v for k, v in l.items() if k not in ("segundos", "vista")} for l in linhas]  # noqa: E731
         lidas = sem_idade(self._ler("paradas", self._abrir("paradas")))
         self.assertIn(loja, [l["loja"] for l in lidas])
         self.assertEqual(lidas, sem_idade(consola.fetchone()[0]))
@@ -202,7 +208,7 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
             "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'public') "
             "AND has_schema_privilege('kamba_gestao', n.oid, 'USAGE') "
             "AND has_function_privilege('kamba_gestao', p.oid, 'EXECUTE') ORDER BY 1")]
-        self.assertEqual(executa, ["gestao_leitura_abrir", "gestao_leitura_linhas"])
+        self.assertEqual(executa, ["gestao_entrada_registar", "gestao_leitura_abrir", "gestao_leitura_linhas"])
         alcanca = self.consultar(
             "SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
             "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%%' "
@@ -251,16 +257,8 @@ class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
             admin.commit()
         self.addCleanup(limpar)
 
-    def _da_pagina(self):
-        destino = ligacao.alvo()
-        conexao = pg8000.dbapi.connect(
-            user=bootstrap.PAPEL_DA_GESTAO, password=os.environ[bootstrap.VARIAVEL_DO_PAPEL_DA_GESTAO],
-            host=destino.host, port=destino.porta, database=destino.base)
-        self.addCleanup(conexao.close)
-        return conexao
-
     def test_a_consola_escreve_com_todas_as_ligacoes_da_pagina_a_prender(self) -> None:
-        presas = [self._da_pagina() for _ in range(4)]
+        presas = [_ligar_da_pagina(self) for _ in range(4)]
         for conexao in presas:
             c = conexao.cursor()
             # Todas as listas, abertas e lidas, sem confirmar nada.
@@ -274,7 +272,7 @@ class TestAConsolaNaoDependeDaPagina(_ComCadeiaDePlataforma):
             c.execute(LINHAS, ("paradas", chave))
         # O tecto de ligacoes e do papel, e nao da pagina.
         with self.assertRaises(pg8000.dbapi.Error) as erro:
-            self._da_pagina()
+            _ligar_da_pagina(self)
         self.assertEqual(sqlstate(erro.exception), "53300")
         with self.assertRaises(pg8000.dbapi.Error):
             presas[0].cursor().execute("ALTER ROLE kamba_gestao CONNECTION LIMIT 50")

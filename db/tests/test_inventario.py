@@ -3185,6 +3185,8 @@ INVENTARIO["agent_replies"] = {
     "lista": ("jsonb", SIM, None, "nao — ids de opcao e titulos do catalogo, escritos pelo AGR"),
     "lista_titulo": ("text", SIM, None, "nao — o texto do botao, do AGR"),
     "pede_localizacao": ("boolean", NAO, "false", "nao"),
+    # KAM-663: um valor de uma lista fechada.
+    "passo_da_venda": ("text", SIM, None, "nao — o passo em que o turno deixou a venda"),
 }
 
 #: A mensagem que entra no AGR (KAM-223, revisao do canal do dono pelo
@@ -3839,6 +3841,31 @@ INVENTARIO["gestao_leituras"] = {
     "sessao": ("text", NAO, None, "nao"),
     "aberta_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: Quem entrou, falhou e saiu da pagina dos gestores (KAM-652, revisao `0225`).
+INVENTARIO["gestao_entradas"] = {
+    "id": ("bigint", NAO, None, "nao"),
+    "facto": ("text", NAO, None, "nao"),
+    "pessoa": ("text", SIM, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "sessao": ("text", SIM, None, "nao"),
+    "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "encadeada_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: O que cada pessoa assinou na pagina dos gestores, e o que deu (KAM-654).
+INVENTARIO["gestao_assinaturas"] = {
+    "resumo": ("text", NAO, None, "nao"),
+    "numero": ("text", NAO, None, "nao"),
+    "pessoa": ("text", NAO, None, "nao: o codigo de quem trabalha na KAMBA, como na consola"),
+    "credencial": ("text", NAO, None, "nao: o nome de uma chave de quem trabalha na KAMBA"),
+    "chave_publica": ("bytea", NAO, None, "nao"),
+    "pedido": ("text", NAO, None, "nao: ids, valor e o motivo que a pessoa escreveu, sem telefone nem IBAN"),
+    "cliente": ("bytea", NAO, None, "nao"),
+    "autenticador": ("bytea", NAO, None, "nao"),
+    "assinatura": ("bytea", NAO, None, "nao"),
+    "desfecho": ("text", NAO, None, "nao"),
+    "feita_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
 #: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
@@ -5443,6 +5470,8 @@ class TestInventario(ComBase):
             # final por caso, um pagamento por encomenda e uma entrada por pedido.
             "refund_decisions_final_uq": True,
             # KAM-651: as aberturas por encadear.
+            "gestao_entradas_falhas_idx": False,
+            "gestao_entradas_por_encadear_idx": False,
             "gestao_leituras_por_encadear_idx": False,
             "bank_entries_pagamento_uq": True,
             "bank_entries_pedido_uq": True,
@@ -5590,6 +5619,9 @@ class TestInventario(ComBase):
             "onboarding_aviso_por_dar_idx": False,
             "onboarding_guia_iniciado_idx": False,
             "onboarding_guia_phone_number_idx": False,
+            # KAM-662: so os que provaram o telefone. O outro indice impede dois
+            # registos por provar com o mesmo NIF e o mesmo telefone.
+            "onboarding_nif_por_provar": True,
             "onboarding_nif_vivo": True,
             # KAM-197: o pedido que abriu um caso de reembolso abre-o **uma**
             # vez. Unico, e e a idempotencia do criterio 1 imposta pela base;
@@ -6330,6 +6362,7 @@ class TestInventario(ComBase):
                     # linha e da classe `arte`, e nenhuma imagem com *template*.
                     "agent_replies_media_ref_ck",
                     "agent_replies_media_sem_template_ck",
+                    "agent_replies_passo_da_venda_ck",
                     "agent_replies_pkey",
                     # KAM-221 (0076): a paridade nome/parametros, a forma do
                     # nome da Meta e nenhum parametro nulo.
@@ -7115,6 +7148,16 @@ class TestInventario(ComBase):
                     # propria maquina produz. Aqui e pior, porque ninguem
                     # escreve essas duas colunas neste ticket: o
                     # compare-and-set e do KAM-034.
+                    "gestao_assinaturas_numero_uq",
+                    "gestao_assinaturas_pedido_ck",
+                    "gestao_assinaturas_pessoa_ck",
+                    "gestao_assinaturas_pkey",
+                    "gestao_assinaturas_resumo_ck",
+                    "gestao_entradas_facto_ck",
+                    "gestao_entradas_pessoa_ck",
+                    "gestao_entradas_pkey",
+                    "gestao_entradas_quem_ck",
+                    "gestao_entradas_sessao_ck",
                     "gestao_leituras_lista_ck",
                     "gestao_leituras_pessoa_ck",
                     "gestao_leituras_pkey",

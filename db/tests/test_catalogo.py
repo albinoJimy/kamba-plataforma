@@ -206,7 +206,7 @@ class TestConvencoes(ComBase):
             # (a `manual_confirmar` escreve-o como dono) e a leitura e de ops.
             # Um `uuid` aleatorio tirava-lhe a ordem de chegada, que e o que um
             # painel de sinais le primeiro.
-            "fraud_signals",
+            "gestao_entradas", "fraud_signals",
         }
         # **So tabelas de base**, e a restricao entrou no KAM-053 pela razao que
         # o `test_tenant_id_e_not_null_e_vem_primeiro_num_indice` ja escreve: o
@@ -537,6 +537,8 @@ class TestConvencoes(ComBase):
              # KAM-054: entra entre `events_outbox` e `payment_callbacks_inbox`
              # («e» < «f» < «p»).
              ("fraud_signals", "id", "a"),
+             # KAM-652: a ordem das entradas na pagina dos gestores.
+             ("gestao_entradas", "id", "a"),
              ("payment_callbacks_inbox", "id", "a"),
              ("payment_events", "id", "a"),
              ("tool_audit", "id", "a")],
@@ -778,6 +780,10 @@ class TestConvencoes(ComBase):
                 # `lg`/`media`, `pa` para o par dos confirmadores e `re`
                 # depois de `price_quotes`.
                 ("fraud_signals", "id", "bigint", None),
+                # KAM-654: o resumo de uma decisao assinada.
+                ("gestao_assinaturas", "resumo", "text", None),
+                # KAM-652: uma linha por entrada, falha ou saida da mesma pagina.
+                ("gestao_entradas", "id", "bigint", None),
                 # KAM-651: a chave de uma leitura da pagina dos gestores, so o resumo.
                 ("gestao_leituras", "chave_hash", "bytea", None),
                 ("handoff_accounts", "provedor", "text", None),
@@ -2707,13 +2713,17 @@ class TestPapeis(ComBase):
         **O decimo quarto e o `kamba_gestao` do KAM-651**: a pagina dos gestores.
         Le listas por duas portas e nao decide nada; mede-se em
         `test_leituras_dos_gestores.py`.
+
+        **O decimo quinto e o `kamba_gestao_porteiro` do KAM-654**: confere as
+        assinaturas dessa pagina e decide por uma so porta; mede-se em
+        `tests_pagamentos/test_uma_pessoa_assina_na_pagina.py`.
         """
         self.assertEqual(
             set(self.atributos()),
             {"kamba_migrator", "kamba_app", "kamba_batch", "kamba_resolver",
              "kamba_identity", "kamba_audit", "kamba_agr", "kamba_pay_hooks",
              "kamba_pay", "kamba_litellm", "kamba_breakglass", "kamba_pay_encomendas",
-             "kamba_copia", "kamba_gestao"},
+             "kamba_copia", "kamba_gestao", "kamba_gestao_porteiro"},
         )
 
     def test_nenhum_e_superutilizador_nem_cria_bases_ou_papeis(self) -> None:
@@ -2767,6 +2777,8 @@ class TestPapeis(ComBase):
                 "kamba_copia": False,
                 # KAM-651: le por duas portas `SECURITY DEFINER`, e nenhuma tabela.
                 "kamba_gestao": False,
+                # KAM-654: decide por uma porta, e nenhuma tabela.
+                "kamba_gestao_porteiro": False,
                 # KAM-259: o portao do acesso de excepcao escreve a cadeia de
                 # plataforma pela porta `SECURITY DEFINER`, e e a politica
                 # `breakglass_registo` do dono que o deixa. Com `BYPASSRLS`

@@ -224,6 +224,13 @@ def exigidas_em_prod(raiz: Path) -> set[tuple[str, str]]:
     }
 
 
+def _nomes_no_cluster(cluster: Cluster, amb: Ambiente) -> tuple[dict[str, str], set[str]]:
+    """O ConfigMap com os nomes das chaves do Secret, e os nomes. **Nunca le o Secret** (ver abaixo)."""
+    lido = cluster.exigir("get", "configmap", amb.nomes_do_segredo, "--ignore-not-found", "-o", "json").strip()
+    dados = (json.loads(lido).get("data") or {}) if lido else {}
+    return dados, set(dados.get("nomes", "").split())
+
+
 def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> dict[str, str]:
     """As chaves que os moldes leem, todas no Secret; devolve a versao de cada uma (`versoes.do_servico`).
 
@@ -231,12 +238,8 @@ def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Class
     inteiro ao `kubectl` desta maquina (achado da revisao do KAM-294). Le o ConfigMap que o guiao
     escreve ao lado, com os nomes e a versao.
     """
-    lido = cluster.exigir(
-        "get", "configmap", classificacao.configuracao.ambiente.nomes_do_segredo, "--ignore-not-found", "-o", "json",
-    ).strip()
-    dados = (json.loads(lido).get("data") or {}) if lido else {}
-    nomes_ = dados.get("nomes", "").split()
-    em_falta = sorted(set(classificacao.base) - set(nomes_))
+    dados, nomes_ = _nomes_no_cluster(cluster, classificacao.configuracao.ambiente)
+    em_falta = sorted(set(classificacao.base) - nomes_)
     if em_falta:
         raise Recusado(
             f"o Secret `{classificacao.configuracao.ambiente.segredo}` nao tem {len(em_falta)} chave(s): corra antes "
@@ -623,19 +626,25 @@ class PilhaDoCluster:
                                  "--field-selector=status.phase=Running")
         raise self.passo.Falha(f"o passo pede uma forma que o cluster nao traduz: {comando[0]}")
 
+    def tem(self, nome: str) -> bool:
+        """Ha chave com este nome no Secret? O valor pode vir vazio, e quem o le trata-o como se nao houvesse."""
+        return nome in self.valores or nome in _nomes_no_cluster(self.cluster, self.amb)[1]
+
     def na_base(self, pedidas: tuple[str, ...], *comando: str) -> str:
         """Os passos da base: o que pedem, lido do Secret ou da configuracao, e mais nada."""
         base = self.classificacao.base
         # O `DO_BOOTSTRAP` repete o `POSTGRES_PASSWORD` (e do admin e de um papel), e a API recusa
         # dois itens com o mesmo caminho (medido no no).
         pedidas = tuple(dict.fromkeys(pedidas))
-        sem_origem = [n for n in pedidas if n not in self.valores and n not in base]
+        # So se pedem quando o Secret as tem (`tem`), mesmo que nenhum molde as leia.
+        opcionais = set(self.passo.DO_BOOTSTRAP_SE_HOUVER)
+        sem_origem = [n for n in pedidas if n not in self.valores and n not in base and n not in opcionais]
         if sem_origem:
             raise self.passo.Falha("o passo pede o que nenhum molde le: " + ", ".join(sem_origem))
-        lidas = sorted(n for n in pedidas if n in base)
+        lidas = sorted(n for n in pedidas if n not in self.valores)
         linhas = [f"IFS= read -r {n} < {valores_mod.PASTA}/{n} || :" for n in lidas]
         linhas += [f'{n}="{valores_mod._aspas(self.valores[n])}"' for n in pedidas if n in self.valores]
-        linhas += [f'{n}="${{{n}:?}}"' for n in lidas] + ['KAMBA_DB_HOST="postgres"', 'KAMBA_DB_PORT="5432"']
+        linhas += [f'{n}="${{{n}{"" if n in opcionais else ":?"}}}"' for n in lidas] + ['KAMBA_DB_HOST="postgres"', 'KAMBA_DB_PORT="5432"']
         uid = segredos.UID_POR_NOME["nobody"]
         return self._trabalho(
             self.imagens[DB], list(comando), (uid, uid), [("/tmp", "64Mi")], ("data",), gerar.recursos(1024, "1.0"),

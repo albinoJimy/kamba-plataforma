@@ -158,10 +158,11 @@ class TestCaso(ComBase):
 
     def test_o_nif_e_unico_entre_casos_vivos_e_so_entre_eles(self) -> None:
         nif = hashlib.sha256(b"nif de ensaio").digest()
-        caso(self.cursor, nif_hmac=nif)
-        self.assertErroSql(VIOLACAO_DE_UNICIDADE, self.cursor, f"INSERT INTO {CASO} (origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac) VALUES ('convite', 'n', 'moda', '\\x01', %s, '\\x02', %s)", (nif, hashlib.sha256(b"t").digest()))
+        # So os que provaram o telefone o reservam (KAM-662).
+        caso(self.cursor, nif_hmac=nif, fase="kyc_pendente")
+        self.assertErroSql(VIOLACAO_DE_UNICIDADE, self.cursor, f"INSERT INTO {CASO} (fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac) VALUES ('kyc_pendente', 'convite', 'n', 'moda', '\\x01', %s, '\\x02', %s)", (nif, hashlib.sha256(b"t").digest()))
         self.cursor.execute(f"UPDATE {CASO} SET fase = 'rejeitado' WHERE nif_hmac = %s", (nif,))
-        caso(self.cursor, nif_hmac=nif)
+        caso(self.cursor, nif_hmac=nif, fase="kyc_pendente")
 
     def test_fase_fora_do_dominio_e_recusada(self) -> None:
         for fase in ("pronto", "ativo", "estado"):
