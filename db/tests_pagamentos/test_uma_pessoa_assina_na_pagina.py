@@ -396,11 +396,11 @@ class TestAsAssinaturas(NaPagina, so_as_sementes(casos.TestResponderAosCasos)):
         self.semente.execute("SELECT prosrc FROM pg_proc WHERE proname = 'gestao_decidir'")
         corpo = self.semente.fetchone()[0]
         proprios = set(re.findall(r"(?:RETURN|v_desfecho :=) '([a-z_]+)'", corpo))
-        self.assertEqual(proprios, {"assinatura_repetida", "caso_fora_da_lista", "caso_mudou", "valor_diferente"})
+        self.assertEqual(proprios, {"assinatura_repetida", "caso_fora_da_lista", "caso_mudou", "valor_diferente", "documento_desconhecido"})
         # E a pagina diz em portugues tudo o que a base lhe pode responder.
         self.semente.execute("SELECT string_agg(prosrc, ' ') FROM pg_proc WHERE proname = ANY(%s)", (
             ["retido_decidir", "confirmacoes_suspender", "confirmacoes_levantar", "anomalia_marcar_vista", "revisao_limitacao_decidir", "revisao_nome_decidir",
-             "revisao_saga_decidir", "revisao_caso_responder"],))
+             "revisao_saga_decidir", "revisao_caso_responder", "revisao_documentos_abrir", "revisao_documentos_decidir"],))
         da_base = set(re.findall(r"'([a-z_]+)'", self.semente.fetchone()[0])) & set(bg.DESFECHOS)
         so_na_consola = {
             # Desfazer uma loja e parar uma so pessoa.

@@ -279,6 +279,21 @@ class TestARedeDasPessoas(unittest.TestCase):
             mais = menos.replace(" pagina ", " consola ").replace(" nomes ", " pagamentos ")
             self.assertEqual(self.correr(guiao, mais, ambiente="prod", config=config)[0], 3)
 
+    def test_ver_documentos_e_decidir_pagamentos_na_mesma_pessoa_pede_ordem_tambem_em_staging(self) -> None:
+        config = "KAMBA_ENV=staging\nKAMBA_DOMINIO=l.test\nKAMBA_DOMINIO_DA_GESTAO=g.test\n"
+        junta = "ana pagamentos x\nrui pagamentos+documentos y\n"
+        correr = lambda lista, *opcoes: self.correr("pagina-dos-gestores.sh", lista, *opcoes, config=config)  # noqa: E731
+        codigo, erro = correr(junta)
+        self.assertEqual((codigo, "rui com os dois perfis" in erro), (3, True), erro)
+        self.assertEqual(correr(junta, "--ordem", "a 2 de Janeiro, no chat")[0], 4)
+        self.assertEqual(correr("ana pagamentos x\nrui documentos y\n")[0], 4)
+        # A que ja la esta com ordem nao a volta a pedir; outra chave com os dois, sim.
+        ja = self.pasta / "etc/kamba/pagina-dos-gestores"
+        ja.mkdir(parents=True)
+        (ja / "pessoas").write_text(junta, encoding="utf-8")
+        self.assertEqual(correr(junta + "eva nomes z\n")[0], 4)
+        self.assertEqual(correr(junta + "rui pagamentos+documentos w\n")[0], 3)
+
     def _da_pagina(self, chamada: str, kc: str) -> subprocess.CompletedProcess[str]:
         """As funcoes do guiao com um cluster falso, que escreve o que lhe pedem em `pedidos`."""
         texto = (INSTALACAO / "pagina-dos-gestores.sh").read_text(encoding="utf-8")

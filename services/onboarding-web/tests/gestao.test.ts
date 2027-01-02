@@ -4,16 +4,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { MARCAS as MARCAS_DO_KYC } from "@kamba/core-ts/kyc";
+
 import { criarGestao } from "../src/gestao/app.ts";
 import { type Consultavel, type Gestor, SQL_ABRIR, SQL_LINHAS, leiturasDaBase } from "../src/gestao/leituras.ts";
 import { SQL_ENCADEAR_LEITURAS, encadearLeituras } from "../src/lote/gestao.ts";
-import { ANOMALIAS, CAUSAS_DO_TESTE, ESPECIES, LISTAS, type Linha, type Lista, casosDaLista, dinheiro, idade } from "../src/gestao/textos.ts";
+import { ANOMALIAS, CAUSAS_DO_TESTE, ESPECIES, LISTAS, type Linha, type Lista, MARCAS, casosDaLista, dinheiro, idade, revisorDe } from "../src/gestao/textos.ts";
 
 const CONSOLA = readFileSync(new URL("../../../infra/modules/host-base/kamba_breakglass.py", import.meta.url), "utf8");
 const MIGRACAO = readFileSync(new URL("../../../db/migrations/versions/0224_leituras_dos_gestores.py", import.meta.url), "utf8");
+const DOS_DOCUMENTOS = readFileSync(new URL("../../../db/migrations/versions/0232_documentos_na_pagina.py", import.meta.url), "utf8");
 const LOJA = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";
-const ANA: Gestor = { pessoa: "ana", perfil: "pagamentos", sessao: "0".repeat(32) };
+const ANA: Gestor = { pessoa: "ana", perfil: "pagamentos+documentos", sessao: "0".repeat(32) };
 
 /** As chaves de um dicionário da consola, lidas do ficheiro dela: `NOME = {` até à chaveta que fecha a linha. */
 function chavesDaConsola(nome: string): string[] {
@@ -30,6 +33,8 @@ const DA_LISTA: Record<Lista, Linha> = {
   anomalias: linha({ tipo: "pagamento_duplicado", gravidade: 4, cobranca: ID, numero: "Q7M2K9TD", metodo: "manual", valor_minor: 150, moeda: "AOA", ultima: 60, pessoa: null }),
   limitacoes: linha({ origem: "recurso", limitada_ha: 90_000, sinais: { nao_entrega: 3 } }),
   nomes: linha({ produto: "Faca de cozinha", categoria: null, regras: ["armas"] }),
+  documentos: linha({ tipo: "kyc", recurso: false, categoria: "moda", razoes: "marcas=nif_divergente;score=40", duas_pessoas: false, espera_pelo_dono: false,
+    aprovacoes: 0, aprovaram: null, decidiram: null, documentos: [{ id: ID, tipo: "bi", marcas: ["ilegivel"], segundos: 60 }] }),
   "por-nascer": linha({ passo: "chave_llm", causa: "TimeoutError" }),
 };
 const mudanca = (em: string, mais: Linha = {}): Linha => ({
@@ -55,7 +60,7 @@ test("a página conhece cada tipo de caso, de anomalia e de causa que a consola 
 });
 
 test("as respostas de cada tipo de caso são as da consola, e cada comando existe lá", () => {
-  const comandos = [...chavesDaConsola("ACCOES_DE_PAGAMENTOS"), ...chavesDaConsola("ACCOES_DE_NOMES")];
+  const comandos = [...chavesDaConsola("ACCOES_DE_PAGAMENTOS"), ...chavesDaConsola("ACCOES_DE_NOMES"), ...chavesDaConsola("ACCOES_DE_DOCUMENTOS")];
   for (const lista of LISTAS) {
     for (const r of casosDaLista(lista, [DA_LISTA[lista]])[0]?.respostas ?? []) assert.ok(comandos.includes(r.comando), r.comando);
   }
@@ -72,12 +77,14 @@ test("as respostas de cada lista são estas, e pedem as pessoas que a consola pe
   const das = (lista: Lista, mais: Linha = {}) => casosDaLista(lista, [{ ...DA_LISTA[lista], ...mais }])[0]?.respostas ?? [];
   const esperadas: Record<string, string[]> = {
     retidos: ["libertar", "recusar", "parar"], paradas: ["retomar"], anomalias: ["anomalia-vista", "parar"], limitacoes: ["nao-limitar", "limitar"],
-    nomes: ["aprovar-nome", "recusar-nome"], "por-nascer": ["repetir-loja", "desfazer-loja"],
+    nomes: ["aprovar-nome", "recusar-nome"], "por-nascer": ["repetir-loja", "desfazer-loja"], documentos: ["aprovar-caso", "recusar-caso", "pedir-documento"],
   };
   for (const [lista, comandos] of Object.entries(esperadas)) assert.deepEqual(das(lista as Lista).map((r) => r.comando), comandos);
   const quantas = (t: string) => /duas pessoas|outra pessoa|uma pessoa/i.exec(t)?.[0].toLowerCase();
   for (const r of [...LISTAS.flatMap((l) => das(l, { aprovou: null })), ...Object.values(ESPECIES).flatMap((e) => e.respostas)]) {
     const naConsola = new RegExp(`^ {4}"${r.comando}": "${r.comando} (.*)"`, "m").exec(CONSOLA)?.[1] ?? "";
+    // O pedido de um documento é de quem estiver, e a consola não o diz na ajuda.
+    if (r.comando === "pedir-documento") continue;
     assert.ok(quantas(naConsola), r.comando);
     assert.equal(quantas(r.quem), quantas(naConsola), r.comando);
   }
@@ -111,7 +118,8 @@ test("o que muda com o caso diz-se: dinheiro ou transferência, uma pessoa parad
 
 test("as listas são as que a base deixa abrir", () => {
   const naBase = /CHECK \(lista IN \(([^)]+)\)/.exec(MIGRACAO)?.[1]?.match(/[a-z-]+/g);
-  assert.deepEqual([...LISTAS].sort(), naBase?.sort());
+  assert.match(DOS_DOCUMENTOS, /_listas\(f"\{AS_DE_ANTES\}, 'documentos'"\)/);
+  assert.deepEqual([...LISTAS].sort(), [...(naBase ?? []), "documentos"].sort());
 });
 
 test("cada caso diz o que aconteceu, e ou o que se decide ou o que fazer", () => {
@@ -220,6 +228,48 @@ test("quem só tem nomes só lê nomes", async () => {
   const r = await abrir(`/caso/retidos/${ID}`, DA_LISTA_TODA, nomes);
   assert.equal(r.estado, 404);
   assert.deepEqual(r.pedidas, []);
+});
+
+test("só o perfil dos documentos lê os registos, e ele não lê mais nada", async () => {
+  const com = (perfil: string) => ({ ...ANA, perfil });
+  assert.deepEqual((await abrir("/", DA_LISTA_TODA, com("documentos"))).pedidas, ["documentos"]);
+  assert.equal((await abrir("/", DA_LISTA_TODA, com("pagamentos"))).pedidas.includes("documentos"), false);
+  for (const perfil of ["pagamentos", "nomes"]) {
+    const r = await abrir(`/caso/documentos/${ID}`, DA_LISTA_TODA, com(perfil));
+    assert.deepEqual([r.estado, r.pedidas], [404, []], perfil);
+  }
+  assert.deepEqual((await abrir("/", DA_LISTA_TODA, ANA)).pedidas, [...LISTAS]);
+});
+
+test("um registo diz porque veio, o que comparar, e quem o pode decidir", () => {
+  const de = (mais: Linha, pessoa = "ana") => casosDaLista("documentos", [{ ...DA_LISTA.documentos, ...mais }], pessoa)[0];
+  const t = JSON.stringify(de({}));
+  assert.match(t, /o NIF do documento não é o do registo/);
+  assert.match(t, /Bilhete de identidade, há 1 minuto\. Aviso: não se conseguiu ler/);
+  assert.match(t, /pode ter sido engano a escrever[\s\S]*Se a loja é sua/);
+  // A mesma conta que a base faz com o código de cada pessoa.
+  assert.equal(revisorDe("ana"), "4474c432-ebcb-6cf2-60a2-2715d997685d");
+  const [ana, rui] = [revisorDe("ana"), revisorDe("rui")];
+  const comandos = (c: ReturnType<typeof de>) => c?.respostas.map((r) => r.comando);
+  const dela = de({ duas_pessoas: true, aprovacoes: 1, aprovaram: [ana] });
+  assert.deepEqual([dela?.nota, comandos(dela)], ["já aprovou, falta outra pessoa", ["recusar-caso", "pedir-documento"]]);
+  const doutra = de({ duas_pessoas: true, aprovacoes: 1, aprovaram: [rui] });
+  assert.equal(doutra?.nota, "");
+  assert.match(doutra?.respostas[0]?.quem ?? "", /^Outra pessoa já aprovou\. Se aprovar também, fecha/);
+  assert.match(de({ duas_pessoas: true })?.respostas[0]?.quem ?? "", /duas pessoas/);
+  // O recurso decide-o outra pessoa, não pede documentos, e quem decidiu antes nem os abre.
+  const recurso = { recurso: true, decidiram: [rui] };
+  assert.deepEqual(comandos(de(recurso)), ["aprovar-caso", "recusar-caso"]);
+  const dele = de(recurso, "rui");
+  assert.deepEqual([dele?.nota, comandos(dele), dele?.documentos.length], ["tem de ser outra pessoa", [], 0]);
+  assert.match(dele?.semResposta ?? "", /O recurso decide-o outra pessoa/);
+  assert.deepEqual(comandos(de({ tipo: "categoria", razoes: "regras=armas;origem=regras" })), ["aprovar-caso", "recusar-caso"]);
+  assert.equal(de({ espera_pelo_dono: true })?.nota, "espera pelo dono");
+  assert.deepEqual(de({ documentos: null })?.documentos, []);
+});
+
+test("a página explica todas as marcas que o sistema põe num documento", () => {
+  assert.deepEqual(Object.keys(MARCAS).sort(), [...MARCAS_DO_KYC].sort());
 });
 
 test("se uma lista falhar não se mostra nenhuma, e a causa não sai", async () => {

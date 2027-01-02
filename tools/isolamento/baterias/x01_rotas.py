@@ -840,6 +840,9 @@ ROTAS_DAS_DECISOES_DA_GESTAO = (
       for rota in ("GET:/decidir/:lista/:id/:resposta", "POST:/decidir/:lista/:id/:resposta", "POST:/assinar")),
     *(f"rota:onboarding-web:gestao/porteiro:{rota}"
       for rota in ("criarPorteiro:GET:/healthz", "criarPorteiro:GET:/numero", "decidir:POST:/decidir")),
+    # KAM-656: pedir os documentos de um registo, e as paginas de um. O armazem falso entrega os de B a quem la chegar.
+    "rota:onboarding-web:gestao/rotas_das_decisoes:comCaso:GET:/ver/:lista/:id",
+    "rota:onboarding-web:gestao/documentos:rotaDosDocumentos:POST:/documento",
 )
 
 registar_caso(

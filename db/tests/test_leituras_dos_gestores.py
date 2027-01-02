@@ -19,8 +19,8 @@ from tests.test_breakglass import _ComCadeiaDePlataforma, _desligar, _religar
 
 ABRIR = "SELECT platform.gestao_leitura_abrir(%s, %s, %s)"
 LINHAS = "SELECT platform.gestao_leitura_linhas(%s, %s)"
-#: As sete da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
-LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer")
+#: As oito da pagina. E a mao de proposito: uma a mais na base tem de avermelhar aqui.
+LISTAS = ("casos", "retidos", "paradas", "anomalias", "limitacoes", "nomes", "por-nascer", "documentos")
 
 
 def _ligar_da_pagina(caso: unittest.TestCase):
@@ -186,7 +186,8 @@ class TestLeiturasDosGestores(_ComCadeiaDePlataforma):
         esperadas = json.loads((Path(__file__).parent / "chaves_da_gestao.json").read_text(encoding="utf-8"))
         self.assertEqual(set(esperadas), set(LISTAS))
         juntas = set(re.findall(r"jsonb_build_object\('(loja)', v_loja\.id, '(nome)'", corpo)[0])
-        for lista, chaves in esperadas.items():
+        # A dos registos vem de outra funcao, e confere-a o `test_uma_pessoa_ve_os_documentos.py`.
+        for lista, chaves in ((l, c) for l, c in esperadas.items() if l != "documentos"):
             with self.subTest(lista=lista):
                 ramo = corpo.split(f"WHEN '{lista}' THEN\n", 1)[1].split("INTO v_linhas", 1)[0]
                 ramo = re.sub(r" IN \([^)]*\)", "", ramo)

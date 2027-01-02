@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.389 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.390 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7882,10 +7882,10 @@ não repetir o envio; o registo diz `painel_fotografia_por_por`.
 |---|---|---|---|
 | Papel da página na base | `kamba_gestao` | — | *proposta*. Criado sempre pelo `db/bootstrap.py`. Só executa as funções da página (esta secção e a §3.238): não lê tabelas nem decide |
 | Palavra-passe dele | `KAMBA_SECRET_DB_GESTAO_PASSWORD` | — | *proposta*. Sem ela, o papel existe e não entra |
-| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer` |
+| Abrir uma leitura | `platform.gestao_leitura_abrir(p_pessoa, p_lista, p_sessao)` | — | *proposta*. Regista a leitura na `platform.gestao_leituras` e devolve uma chave. Recusa com uma leitura por encadear há mais de quinze minutos. Listas: `casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos` |
 | Ler a lista aberta | `platform.gestao_leitura_linhas(p_lista, p_chave)` | — | *proposta*. Devolve a lista da `platform.breakglass_ler`, se a abertura for dessa lista, de outra transacção já confirmada e de há menos de um minuto |
 | O registo de cada leitura | `platform.gestao_leituras` (`chave_hash`, `pessoa`, `lista`, `sessao`, `aberta_at`, `encadeada_at`) | — | *proposta*. Nenhum papel a alcança. As linhas encadeadas apagam-se aos 90 dias |
-| As listas da página | `gestao_leituras.lista` ∈ {`casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`} | — | *proposta*. São comandos da consola com o mesmo nome |
+| As listas da página | `gestao_leituras.lista` ∈ {`casos`, `retidos`, `paradas`, `anomalias`, `limitacoes`, `nomes`, `por-nascer`, `documentos`} | — | *proposta*. São comandos da consola com o mesmo nome |
 | Passá-las para a auditoria | `platform.gestao_leituras_encadear()` | — | *proposta*. Corre no `onboarding-lote`, a cada volta. Escreve um `breakglass.action` na cadeia de plataforma, com a pessoa em `actor_id`, `gestao/<lista>/<sessão>` em `entity_id` e o resumo da chave em `payload_hash`. A página não escreve na cadeia, para não a poder prender |
 
 ### 3.237 O que os testes exploratórios mudaram na conversa, no painel e no atendimento (KAM-638 a KAM-648, KAM-661)
@@ -8018,6 +8018,19 @@ os dois. Os textos ao cliente são proposta ao fundador.
 **Um «não» não muda o estado da encomenda.** Passa a conversa a um colega, com o motivo `reclamacao_grave` e o número do pedido na
 nota. Duas reclamações de pessoas diferentes que pagaram, em 30 dias, já são um sinal de risco da loja (§3.57). O que se faz ao dinheiro
 é do KAM-676.
+
+### 3.245 Os documentos de um registo na página dos gestores (KAM-656)
+
+*Emenda 1.390, **proposta**.* O desenho está em `../docs/gestao.md` §4. DDL na revisão `0232`. As funções que abrem e decidem são as da consola, do §3.169.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Abrir os documentos de um registo | `ver-documentos`, no campo `resposta` do texto de `gestao_assinaturas.pedido` | — | *proposta*. Assina-se como uma decisão e não decide nada. Uma assinatura abre os documentos de um só caso, com uma linha de auditoria por cada um |
+| O documento que se pede ao dono | `documento`, no mesmo texto | — | *proposta*. Só em `pedir-documento`, com os quatro tipos que a consola aceita. O texto passa a `v` = 3 |
+| A chave que abre um documento | o resumo fica em `platform.kyc_acesso.token_sha256` | — | *proposta*. Na página, é o SHA-256 da assinatura seguida do identificador do documento, em base64url. A página e a base fazem a mesma conta, e por isso a chave não viaja do porteiro para a página |
+| Quem já aprovou, e quem decidiu a primeira vez | `aprovaram` e `decidiram`, nas linhas da `platform.revisao_documentos_ler()` | — | *proposta*. Listas de `revisor_id`, que é o resumo do código da pessoa. Quem lê reconhece-se, e não lê o nome de ninguém |
+| Os perfis de uma pessoa na página | `pagamentos+documentos`, além dos três simples | — | *proposta*. Na lista do servidor. Este pede a ordem do fundador em qualquer ambiente |
+| Onde a página pede as páginas de um documento | `KAMBA_GESTAO_DOCUMENTOS_URL` | — | *proposta*. O `onboarding-web`. Sem ela, os documentos só se abrem na consola |
 
 ## 4. Itens que continuam por decidir
 
@@ -8428,3 +8441,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.387 | Janeiro 2027 | **Emenda (*proposta*), KAM-655: as decisões de duas pessoas na página dos gestores.** §3.243 nova: o valor visto e a prova no texto assinado, quando aprovou a primeira pessoa, e a função do que se decidiu há pouco. DDL na revisão `0230`. | Equipa KAMBÁ (redigido por agente) |
 | 1.388 | Janeiro 2027 | **Emenda (*proposta*), KAM-675: o cliente diz se recebeu.** §3.244 nova: a `COM_PERGUNTA_SE_RECEBEU`, as duas colunas da `order_deliveries` e as mesmas no `order_delivery_log`, a `/internal/confirm-receipt`, a `recepcaoPorConfirmar` e o que conta para a confiança. §3.124: as tabelas passam a dezoito e a catorze colunas. A lista das rotas do COM passa a dizer quantas são. DDL na revisão `0231`. | Equipa KAMBÁ (redigido por agente) |
 | 1.389 | Janeiro 2027 | **Emenda (*proposta*), KAM-670: o cliente vê o que a loja vende.** §3.125: a linha `menu:vende` e dois valores do registo da entrada. §3.135: o filtro `categorias` = `todas` e a chave `da_loja` da `ajuda`. §3.31: a versão 1.31.3 do grafo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.387 | Janeiro 2027 | **Emenda (*proposta*), KAM-655: as decisões de duas pessoas na página dos gestores.** §3.244 nova: o valor visto e a prova no texto assinado, quando aprovou a primeira pessoa, e a função do que se decidiu há pouco. DDL na revisão `0231`. | Equipa KAMBÁ (redigido por agente) |
+| 1.390 | Janeiro 2027 | **Emenda (*proposta*), KAM-656: os documentos de um registo na página dos gestores.** §3.245 nova: a assinatura que os abre, a chave que sai dela, quem já aprovou e os perfis. §3.236: `documentos` nas listas. DDL na revisão `0232`. | Equipa KAMBÁ (redigido por agente) |

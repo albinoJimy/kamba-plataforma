@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.389"
+versao_dicionario: "1.390"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -40910,6 +40910,7 @@ entradas:
       - "nomes"
       - "por"
       - "nascer"
+      - "documentos"
     variantes_literais: []
   - seccao: "3.236"
     conceito: "Ler a lista aberta"
@@ -40946,7 +40947,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.236"
     conceito: "As listas da página"
-    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer}"
+    canonico: "gestao_leituras.lista ∈ {casos, retidos, paradas, anomalias, limitacoes, nomes, por-nascer, documentos}"
     literais:
       - "gestao_leituras.lista"
       - "casos"
@@ -40956,6 +40957,7 @@ entradas:
       - "limitacoes"
       - "nomes"
       - "por-nascer"
+      - "documentos"
     nomes:
       - "gestao_leituras.lista"
       - "casos"
@@ -40966,6 +40968,7 @@ entradas:
       - "nomes"
       - "por"
       - "nascer"
+      - "documentos"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.236"
@@ -41841,6 +41844,76 @@ entradas:
       - "recebeu"
       - "respondeu_at"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Abrir os documentos de um registo"
+    canonico: "ver-documentos, no campo resposta do texto de gestao_assinaturas.pedido"
+    literais:
+      - "ver-documentos"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes:
+      - "ver"
+      - "documentos"
+      - "resposta"
+      - "gestao_assinaturas.pedido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "O documento que se pede ao dono"
+    canonico: "documento, no mesmo texto"
+    literais:
+      - "documento"
+    nomes:
+      - "documento"
+    nomes_nota:
+      - "pedir"
+      - "documento"
+      - "v"
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "A chave que abre um documento"
+    canonico: "o resumo fica em platform.kyc_acesso.token_sha256"
+    literais:
+      - "platform.kyc_acesso.token_sha256"
+    nomes:
+      - "platform.kyc_acesso.token_sha256"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Quem já aprovou, e quem decidiu a primeira vez"
+    canonico: "aprovaram e decidiram, nas linhas da platform.revisao_documentos_ler()"
+    literais:
+      - "aprovaram"
+      - "decidiram"
+      - "platform.revisao_documentos_ler()"
+    nomes:
+      - "aprovaram"
+      - "decidiram"
+      - "platform.revisao_documentos_ler"
+    nomes_nota:
+      - "revisor_id"
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Os perfis de uma pessoa na página"
+    canonico: "pagamentos+documentos, além dos três simples"
+    literais:
+      - "pagamentos+documentos"
+    nomes:
+      - "pagamentos"
+      - "documentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.245"
+    conceito: "Onde a página pede as páginas de um documento"
+    canonico: "KAMBA_GESTAO_DOCUMENTOS_URL"
+    literais:
+      - "KAMBA_GESTAO_DOCUMENTOS_URL"
+    nomes:
+      - "KAMBA_GESTAO_DOCUMENTOS_URL"
+    nomes_nota:
+      - "onboarding"
+      - "web"
     variantes_literais: []
 
 tabelas:
@@ -44966,6 +45039,13 @@ tabelas:
     assinatura: "platform.gestao_decididos(p_lista)"
     seccao: "3.243"
     conceito: "O que se decidiu há pouco"
+  - nome: "revisao_documentos_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.revisao_documentos_ler()"
+    seccao: "3.245"
+    conceito: "Quem já aprovou, e quem decidiu a primeira vez"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -47743,6 +47823,7 @@ dominios:
       - "limitacoes"
       - "nomes"
       - "por-nascer"
+      - "documentos"
     seccao: "3.236"
     conceito: "As listas da página"
     so_no_registo: false
